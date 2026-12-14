@@ -133,6 +133,8 @@ export function createGuide(o: {
   const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next]);
   const arrow = el('div', { class: 'lc-tutor-point', attrs: { 'data-ui': 'tutor-point', 'aria-hidden': 'true', hidden: '' }, html: ARROW });
   const ring = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-ring', 'aria-hidden': 'true', hidden: '' } });
+  // (Home 06b5) The bubble over the door a note calls "this door" (the wish she tapped), ringed as a tray piece is.
+  const doorRing = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-door', 'aria-hidden': 'true', hidden: '' } });
   const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ghost.setAttribute('class', 'lc-tutor-ghost');
   ghost.setAttribute('data-ui', 'tutor-ghost');
@@ -149,7 +151,7 @@ export function createGuide(o: {
   ghost.style.display = 'none';
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
-  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
+  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, doorRing, arrow, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
   // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
   note.addEventListener('pointerdown', (e) => o.openLog && e.stopPropagation());
@@ -786,7 +788,9 @@ export function createGuide(o: {
         return beside ? [beside.x + 0.5, beside.y, beside.z + 0.5] : onTop ? [onTop.x + 0.5, onTop.y, onTop.z + 0.5] : null;
       case 'fire': {
         const p = firePoint(o.stage);
-        return p ? [p.x, p.y + 0.9, p.z] : null;
+        // (Home 06b5) Just over the flames (the point is their top already): at 0.9 above it the arrow hung
+        // some 70 px over a small fire, pointing at the sky, and a tap under it missed the fire.
+        return p ? [p.x, p.y + 0.3, p.z] : null;
       }
       case 'skiff':
         return skiffPoint();
@@ -891,16 +895,30 @@ export function createGuide(o: {
     n.hidden = false;
     n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
-  const ringAt = (n: HTMLElement, r0: DOMRect): void => {
+  const ringAt = (n: HTMLElement, r0: DOMRect, on = ring): void => {
     const r = n.getBoundingClientRect();
-    place(ring, r.left - r0.left - 4, r.top - r0.top - 4);
-    ring.style.width = `${Math.round(r.width + 8)}px`;
-    ring.style.height = `${Math.round(r.height + 8)}px`;
-    if (ringFor !== n) {
+    place(on, r.left - r0.left - 4, r.top - r0.top - 4);
+    on.style.width = `${Math.round(r.width + 8)}px`;
+    on.style.height = `${Math.round(r.height + 8)}px`;
+    if (on !== ring) on.style.borderRadius = '14px';
+    else if (ringFor !== n) {
       ringFor = n;
       const round = getComputedStyle(n).borderRadius;
       ring.style.borderRadius = !round || round === '0px' ? '12px' : `calc(${round.split(' ')[0]} + 4px)`;
     }
+  };
+  /** (Home 06b5) The bubble over the tapped wish's door, while the note about it ("this door") is up: or null. */
+  const askedBubble = (): HTMLElement | null => {
+    if (!asking || noteUp() !== 'wish-answer') return null;
+    const w = asking.w;
+    const [ex, ey] = o.worldToScreen([keyX(w.at) + 0.5, keyY(w.at) * CELL_H + 1.35, keyZ(w.at) + 0.5]);
+    let best: HTMLElement | null = null, bestD = 24;
+    for (const n of document.querySelectorAll<HTMLElement>('[data-ui="wish"]')) {
+      if (n.dataset.good !== w.good) continue;
+      const d = Math.hypot(parseFloat(n.style.left) - ex, parseFloat(n.style.top) - ey);
+      if (d < bestD) [best, bestD] = [n, d];
+    }
+    return best;
   };
   const point = (): void => {
     const host = parent();
@@ -910,6 +928,7 @@ export function createGuide(o: {
     if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
       hide(arrow);
       hide(ring);
+      hide(doorRing);
       ghost.style.display = 'none';
       return;
     }
@@ -994,6 +1013,9 @@ export function createGuide(o: {
       ringOn = true;
     }
     ring.dataset.kind = look ? 'look' : 'tap';
+    const door = askedBubble();
+    if (door) ringAt(door, r0, doorRing);
+    else hide(doorRing);
     if (!ringOn) hide(ring);
     if (!arrowOn) hide(arrow);
     ghost.style.display = ghostOn ? '' : 'none';
@@ -1027,7 +1049,7 @@ export function createGuide(o: {
       {
         hit: (o2, d) => hitBox(o2, d, { x: fx, y: ground, z: fz }, { x: fx + 1, y: top, z: fz + 1 }),
         act: () => void fireTapped(o.stage),
-        ...(asked ? { near: { at: { x: p.x, y: p.y + 0.45, z: p.z }, px: 26 } } : {}),
+        ...(asked ? { near: { at: { x: p.x, y: p.y + 0.15, z: p.z }, px: 26 } } : {}),
       },
     ];
   };
@@ -1095,6 +1117,13 @@ export function createGuide(o: {
           const stepper = visible('[data-ui="length"]')?.getBoundingClientRect();
           const half = Math.min(350, hr.width - 32) / 2;
           if (stepper && stepper.left < hr.left + hr.width / 2 + half && stepper.right > hr.left + hr.width / 2 - half) top = Math.min(top, stepper.top);
+          // (Home 06b5) A row the tray opens over itself (the House's kinds, the colours) is the tray's too: a note
+          // of two lines lay over the House's kinds. It goes above whichever is open under it.
+          for (const pop of document.querySelectorAll<HTMLElement>('.lc-pop')) {
+            if (pop.hidden || pop.closest('[hidden]') || pop.offsetParent === null) continue;
+            const r = pop.getBoundingClientRect();
+            if (r.height > 0 && r.top < top && r.bottom > top - 160 && r.left < hr.left + hr.width / 2 + half && r.right > hr.left + hr.width / 2 - half) top = r.top;
+          }
           note.style.bottom = `${Math.round(hr.bottom - top + 8)}px`;
         }
       }
