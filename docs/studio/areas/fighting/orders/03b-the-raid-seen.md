@@ -66,3 +66,19 @@ Two more for the opening ten turns, both in `sloop.show.ts`: the sloop now takes
 draws at most three holes, so hits four and five show nothing (draw all five); and the drawn sloop sails
 at `SLOOP.speed`, which 05c moved to 1.2: look that its wake and sail still read right. Start from the
 trunk with 05c and 05d merged.
+
+## Director's notes (2026-12-14, the start)
+
+Start from the trunk as it is now (05e, 05f, 10a to 10c and Home 12, no workers, all merged). Since these notes
+were first written:
+- The duel's loose ends are mostly seen (05e square on, 10b the circle). Of the opening ten turns keep only two: the
+  sloop's holes for hits four and five (`sloop.show.ts`, draw all five), and its wake and sail at speed 1.2. Five
+  turns at most, then the raid.
+- Today's `ready=raid` has a Cannon and a Lightning in it. Keep that scene under the new id `raid-cannon` (lines
+  only in `lights-ready.ts`, with its `sees` line), and make `raid` the first raid as above, no defence.
+- No workers: a burnt building is a ruin and pays nothing until mended; its people sit by the fire. Nothing asks
+  for hands.
+- The menu's Raiders switch and its guide line stand: while it is off no raid comes. Your scenes set it on.
+- Ripe bubbles: at most three kinds show before the Flag (Home 06c). The raid's own lines go on the shared paper
+  card only; do not add bubbles.
+- Port 5338. One browser only while Derek plays: use `tools/turn.sh gpu` for every browser.
