@@ -106,4 +106,65 @@ the two hit/short calls only), `src/life/lights/towns/start.ts` (the trader bubb
 
 ## Asks
 
+- **The relight's lack at the helm still goes to the toast (top), not the passing line.** Every lack line in
+  sea/start.ts now goes through `sayLack` → `passLine` (the act world's `tell`, kit, chain hold, the relight
+  refusals, `voyage.on('refused')`), and the sink sends lines to the bottom whenever she is steered. In the
+  beacon scene, though, E on a lacking "Relight Firstlight · 400 gold" still shows "Relighting Firstlight takes
+  400 gold" as the toast. So that press is said by a path outside these files, most likely the job frame's helm
+  (src/empire/jobs/helm.ts, 08b's) calling `host.tell`. Ask: whoever owns helm.ts should say it with
+  `passLine(stage, { key: 'sea-told', text })` from src/life/lights/tag/passing.ts.
+- **Said pills still using `lc-sea-pop`:** the find pill (src/ui/lights/finds.ts, `find-bubble:`, hidden at the
+  helm by CSS) and src/life/lights/sea/driftwood.show.ts. Their owners should move them to `passLine` or the
+  tag's `lc-act-in`.
+- **The red fort's guarded words** (red-fort.show.ts, 08b) are said with life 1e9. They now pass after 3.2 s,
+  which is right for a passing line. If she is already within 40 of the beacon when the scene loads in the town
+  view, they go to the toast. 08b may want to say them again on taking the helm.
+- **The logbook tap pointing at a row's `at`** (todo.ts `TodoLine.at`) needs src/ui/lights/logbook.ts or
+  guide/index.ts. The rows are listed, but a tap on one does not yet turn the eye there.
+- **Name plates** ("Longship", "A burnt longship, adrift") now pass at the bottom like every other show.say
+  line. If any of them should stay over the thing as a tag, they need a tag (and a reason to click it).
+
 ## Result   (the builder fills this in, then stops)
+
+Built on `studio/platform/13-the-clickable-tag`, commits dd779f11 and the one with this Result.
+
+- **Tag** (src/life/lights/tag/tag.ts, tag.css):
+  - `actTag`, `tagWords`, `setHow` and `shakeTag`. Tags with words carry a click mark at their right end, or the
+    E key cap on the helm's ringed act (never on touch).
+  - A lacking tag's cap is dimmed and its border dashed. It shakes, and the lack is said as a passing line.
+  - The sea's PriceTag and the trader's "Trade" are made by `actTag`. Wordless picture tags wear no mark.
+  - The wheel's tag says "Take the helm" (`sea.take-helm`, in all nine languages, sea.lines.ts).
+  - Deviation: the hover lift is `top: -2px`, not a transform, because bubbles are placed by their
+    `style.transform`. Tags fade in with the new `lc-act-in` class, so `.lc-sea-pop` now means said pills only.
+- **Hand** (src/ui/lights/index.ts, taps.ts `tapTargetAt`): the canvas cursor is a pointer over tap targets and
+  met towns. Deviation: it follows the interface's own tap condition (`tray.state.idle || !isMischiefTool(item)`),
+  not "nothing held", because the tray holds "Auto" by default.
+  - Storyteller (`--wait 25000`, once he sits): a hand around him at about x 848–908, y 348–396, none on the sand
+    round the fire.
+  - Tide: a hand on the barrel at about x 164–212, y 396–444, none on the sand.
+- **Passing line** (tag/passing.ts, sea/start.ts): `show.say` goes to `passLine`, and no floating said pills
+  are made. When she is steered or at a job it is a line above the keys line (and above the frame's hint), at
+  most two, 3.2 s. Otherwise it is the toast.
+  - The gun's "A hit!" and "Short" are deleted (gun.show.ts, and gun.lines.ts in all nine languages).
+  - gun, 30 s of sailing and firing: `.lc-sea-pop` stayed empty, and no hit or short was said.
+  - red-fort, 30 s: the only pop was the find pill (finds.ts, not mine, see Asks). The guarded words came once
+    above the keys line on coming back within reach.
+- **Logbook hook** (src/life/lights/todo.ts, ui/lights/guide/todo.ts): `addTodos(stage, source)`. The rows are
+  listed after the town stops, never done, and go when their source stops giving them. No show registers one
+  yet.
+- **Not done:** a lack said by E at the helm (the relight) still reaches the toast. See Asks.
+- **Pictures, 1440×900 at scale 1** (`.context/platform-13/` in this worktree; each was opened and looked at, no
+  overlaps):
+  - pier-tags.png (quay, hovered and lifted) and launch-tags.png
+  - helm-e.png (squads-fort)
+  - helm-lacking.png (beacon, after spending gold on blocks: dashed, cap dimmed)
+  - passing.png (beacon after E: the longship's name line passing above the keys line; the lack is still in the
+    toast)
+  - hand-storyteller.png and hand-tide.png
+  - Script: src/life/lights/tag/testing/shots.mjs (port 5359; `--only`, `--wait`).
+- **Checks:**
+  - tag, taps, todo and content tests: 89 passed. Sea folder in parts: 96 and 45 passed. Every-scene seed 7,
+    parts 0, 1, 2, 3 and 5: passed.
+  - The berth seeds tests were not run: they are world-gen, and one hung a worker.
+  - Typecheck and eslint on my files are clean.
+  - Free digest: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1, unchanged.
