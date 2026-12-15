@@ -1,10 +1,12 @@
 // The ground fight (Fighting, order 09a): her squads ashore, and a fort's men. Pure. Drawn and clicked by 09b.
 //
 // Ashore: a squad set down by a landing (06a's `landed`) or sent over a bridge (`cross`) stands where it was put with
-// all its kind's men. She orders squads as she orders ships (06a's shape): `pick(squad)`, `add`, `all`, `drop`, then
-// `marchTo(x, z)` (over ground and bridges only, by the settlers' way-finding handed in with `way(fn)`, else the
-// rules' own over land and bridge squares; GROUND.pace columns a second) or `storm(garrison)` (to its way in). With
-// no order a squad holds where it is and fights what comes within GROUND.meet columns.
+// all its kind's men. (Order 11) Nothing is picked: a squad ashore with nothing to do storms the nearest garrison not
+// beaten within GROUND.seek columns by itself (to its way in, over ground and bridges only, by the settlers'
+// way-finding handed in with `way(fn)`, else the rules' own over land and bridge squares; GROUND.pace columns a
+// second), and looks again every GROUND.look seconds while it finds none it can reach. With none it holds where it
+// is and fights what comes within GROUND.meet columns. (`pick`, `marchTo` and `storm` stay for the tests and the
+// old fight; no Empire screen calls them.)
 //
 // A garrison (./garrisons.ts, `ctx.claimGarrison`) stands at its way in: its gate, or its place with no gate. A wall
 // stops a squad: at a shut gate the squads storming it break it, one squad in GROUND.gate seconds, two or more in
@@ -56,6 +58,9 @@ export const GROUND = {
   breakers: ['bomb', 'big-one'] as readonly string[],
   /** Things to draw stay readable this many seconds. */
   kept: 8,
+  /** (Order 11) A squad with nothing to do storms the nearest garrison within this many columns; looks again this often (seconds). */
+  seek: 48,
+  look: 3,
 } as const;
 
 export type GroundOrder = { kind: 'march'; x: number; z: number } | { kind: 'storm'; garrison: string };
@@ -435,6 +440,24 @@ export default defineRules<GroundBag, Ground>({
       }
       return n;
     };
+    /** (Order 11) When each squad last looked for a garrison it could reach (not saved). */
+    const looked = new Map<number, number>();
+    /** A squad with nothing to do storms the nearest garrison not beaten it can reach: true if it set off. */
+    const storms = (id: number, tr: Omit<Trooper, 'id'>): boolean => {
+      if (tr.order || tr.back || (looked.get(id) ?? -Infinity) > s.played - GROUND.look) return false;
+      looked.set(id, s.played);
+      const open = garrisonsOf(ctx)
+        .filter((g) => !stateOf(ctx, g.id).beaten && dist(wayIn(g), tr) <= GROUND.seek)
+        .sort((a, b) => dist(wayIn(a), tr) - dist(wayIn(b), tr) || (a.id < b.id ? -1 : 1));
+      for (const g of open) {
+        const way = wayTo(tr, wayIn(g));
+        if (!way) continue;
+        tr.order = { kind: 'storm', garrison: g.id };
+        tr.way = way;
+        return true;
+      }
+      return false;
+    };
     const api: Ground = {
       get picked() {
         return [...bag.picked];
@@ -559,6 +582,7 @@ export default defineRules<GroundBag, Ground>({
             changed = true;
           }
         bag.picked = bag.picked.filter((id) => api.pickable(id));
+        for (const [k, tr] of Object.entries(bag.troops)) if (here(Number(k)) && storms(Number(k), tr)) changed = true;
         const w = world();
         if (w.troops.length === 0 && w.claims.every((g) => (w.states[g.id]?.fell.length ?? 0) === 0)) {
           strip();
