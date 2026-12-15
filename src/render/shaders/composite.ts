@@ -347,6 +347,20 @@ float edge(vec2 uv, float thick){
 #endif
 }
 
+#if defined(LIGHT_MIST) && defined(PERSP)
+// (Slice 03c) The cloud's billows over a point of the sea seen from an eye, 0.5 their mean; cpp is how many
+// columns one pixel spans there. Toward the horizon they settle to the mean slowly, over many rows, the small
+// billows before the big ones, so the far cloud has no edge.
+float mistMottEye(vec2 xz, float cpp, float fine){
+  float farA = 1.0 - smoothstep(0.5, 6.0, cpp), farB = 1.0 - smoothstep(1.0, 14.0, cpp);
+  return 0.5 + (0.55 * (n2(xz * 0.045) - 0.5) + 0.35 * fine) * farA + 0.45 * (n2(xz * 0.013 + 7.0) - 0.5) * farB;
+}
+// ... and the columns one pixel spans where a ray from the eye meets the sea, t along it (rayY: its rise).
+float mistCppEye(float t, float rayY){
+  return t / max(uFocal * uPR, 1e-3) / max(-rayY, 1e-3);
+}
+#endif
+
 void main(){
   vec2 fc = gl_FragCoord.xy / uPR;     // CSS pixels, so grain and wobble do not depend on the pixel ratio
   vec2 fw = fc - uOrigin;              // ... and these follow the world when the view pans
@@ -659,14 +673,22 @@ void main(){
     float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
 #ifdef PERSP
     float cpp = wp.x < -1e4 ? 1e4 : length(fwidth(wp.xz));   // (the sky: no world point, no mottle)
+    // (Slice 03c) On the water the columns a pixel spans are worked out from the ray, not from fwidth: far out the
+    // depth's steps made fwidth jump from row to row, and the mottle stopped along a hard line across the sea.
+    float atSea = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
+    cpp = mix(cpp, mistCppEye(length(wp - uEye), upM), atSea);
 #else
     float cpp = 1.0 / max(uCss, 1e-3);
 #endif
-    float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
     float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
     // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
+#ifdef PERSP
+    vec3 mc = mistTone(mistMottEye(wp.xz, cpp, fine));
+#else
+    float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
     float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
     vec3 mc = mistTone(0.5 + (mott - 0.5 + 0.35 * fine) * far_);
+#endif
     float lampSeen = mistLampSeen(wp.xz);
     float tall = 0.0;
 #ifdef PERSP
@@ -677,8 +699,11 @@ void main(){
     {
       tall = (1.0 - bg) * (1.0 - seen) * (1.0 - lit) * (1.0 - lampSeen) * smoothstep(uFogY + 0.1, uFogY + 0.7, wp.y);
       if (tall > 0.0) {
-        vec2 behind = rayM.y < -1e-4 ? (uEye + rayM * ((uFogY - uEye.y) / rayM.y)).xz : vec2(-1e5);
-        mc = mix(mc, mistToneBehind(behind, 0.5), tall);
+        float tB = rayM.y < -1e-4 ? (uFogY - uEye.y) / rayM.y : -1.0;
+        vec2 behind = tB > 0.0 ? (uEye + rayM * tB).xz : vec2(-1e5);
+        // (Slice 03c: with the billows the water behind it has there, so the hill does not stand as a flat block.)
+        float mB = tB > 0.0 ? mistMottEye(behind, mistCppEye(tB * length(rayM), upM), 0.0) : 0.5;
+        mc = mix(mc, mistToneBehind(behind, mB), tall);
       }
     }
     // (Slice 01c) The wonders stand over the mist: a wonder's pieces within its sight of the eye show through the
