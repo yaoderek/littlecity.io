@@ -18,10 +18,17 @@ export default defineAct({
     const g = contentOf(w.empire, ground);
     if (!f || !g || f.carrying() <= 0) return [];
     const out: { id: string; x: number; z: number; reach: number; r: number }[] = [];
+    const boat = w.voyage.boat;
     for (const gar of g.garrisons()) {
       if (gar.beaten) continue;
       const at = gar.gate ?? gar;
-      const b = f.beach(at.x, at.z);
+      // The beach nearest its gate that her ships can reach: the gate's own, else one on the way from the gate to her
+      // (a gate may lie nearer a pond or the far shore than the water she is on).
+      let b = f.beach(at.x, at.z);
+      for (let i = 1; b && !f.canLand(b.x, b.z) && i <= 6; i++) {
+        const k = i / 6;
+        b = f.beach(at.x + (boat.x - at.x) * k, at.z + (boat.z - at.z) * k);
+      }
       if (b) out.push({ id: `land-${gar.id}`, x: b.x, z: b.z, reach: LAND_REACH, r: 1.6 });
     }
     return out;

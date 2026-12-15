@@ -88,7 +88,10 @@ export const FLEET = {
  * closes to `inside` columns inside her gun's reach, and comes back to her line once her foe is `leash` from her.
  * Tuned in `fleet-fort` played at the helm (steering at them, firing at the nearest): at `inside` 2 she won 3 of 7
  * (the longships go for her boat, and its four hits went first); at 2.5 she won 3 of 3 with two or three hits on
- * her; at 3, 6 of 6; at 4, 5 of 5, rarely touched.
+ * her; at 3, 6 of 6; at 4, 5 of 5, rarely touched. Then her ships stopped holding each other fast on the way in
+ * (their room kept only near the foe, held ways laid round foes too) and the fights got shorter: at 2.5 she won 5 of
+ * 5 in 20 to 28 s with two or three hits of four on her, none of hers lost; at 2, 2 of 2 in 19 s; engaging within 12
+ * instead of 18, 2 of 2 in 30 to 37 s. Kept at 2.5: what can still go wrong is her own boat.
  */
 export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
 

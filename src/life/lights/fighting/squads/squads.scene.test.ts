@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { readyScene, Stage } from '@/app/lights-ready';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import { LAND_REACH } from '@/life/lights/sea/acts/land.act';
+import land, { LAND_REACH } from '@/life/lights/sea/acts/land.act';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import fleet from '../fleet/fleet.rules';
@@ -43,10 +43,12 @@ describe("the squads' scenes", () => {
     const g = contentOf(e, ground)!;
     expect(e.squads().map((q) => g.kindOf(q.id))).toEqual(['spears', 'spears', 'ladders']);
     expect(g.garrisons()).toEqual([expect.objectContaining({ id: 'red-fort', men: 16, wall: 'timber', standing: 16, open: false, beaten: false })]);
-    const gar = g.garrisons()[0]!;
-    const beach = f.beach(gar.gate!.x, gar.gate!.z);
-    expect(beach).toBeTruthy();
+    // E: the pill's beach (the act's own target) lies within its reach, it can, and landing sends both cogs in.
+    const [beach] = land.targets({ empire: e, voyage: { boat: voyage } } as never);
+    expect(beach).toMatchObject({ id: 'land-red-fort' });
     expect(Math.hypot(beach!.x - voyage!.x, beach!.z - voyage!.z)).toBeLessThan(LAND_REACH);
+    expect(f.canLand(beach!.x, beach!.z)).toBe(true);
+    expect(f.landAt(beach!.x, beach!.z)).toBe(2);
   });
 
   test('squads-bridge: three squads ashore; 20 men behind iron, open on their side, 12 columns on; nothing picked, they storm it by themselves', { timeout: 120_000 }, () => {
