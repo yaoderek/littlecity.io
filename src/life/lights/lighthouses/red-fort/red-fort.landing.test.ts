@@ -38,7 +38,7 @@ for (const seed of [7, 1, 12, 23])
     const f = contentOf(e, fleet)!, g = contentOf(e, gun)!;
     const v = r.boot.state.voyage as { craft: number; ships: Record<string, { x: number; z: number; heading: number }> };
     const her = v.ships[String(v.craft)]!;
-    const craft = { kind: 'galleon', ship: v.craft };
+    const craft = { kind: 'galleon' as const, ship: v.craft };
     const nation = r.boot.plan.nations!.find((n) => n.id === NATION)!;
     const beach = f.beach(nation.gate.x + 0.5, nation.gate.z + 0.5)!;
     expect(beach).not.toBeNull();

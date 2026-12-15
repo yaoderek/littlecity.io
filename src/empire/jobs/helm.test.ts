@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { HELM_VIEW, helmJob, takeHerHelm, TILT, type HelmClick } from './helm';
+import { askHelm, HELM_VIEW, helmJob, takeHerHelm, TILT, type HelmClick } from './helm';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
@@ -176,5 +176,24 @@ describe('(Lighthouses 08b) the craft she takes', () => {
     const job = helmJob();
     expect(job.start(ctx, { voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, craft: () => 7 })).toBe(true);
     expect(took).toEqual([7]);
+  });
+  test('(08c) a ship asked for by her tag at the pier: the next helm job takes it, once; never while at a helm', () => {
+    const { v, took } = fleetOf([3, 4]);
+    const voyage = Object.assign(v, { repaired: true, relighting: null, launching: false, helm: false, boat: { x: 100, z: 100, heading: 0, speed: 0, throttle: 0 }, steer: 0, throttle: 0, on: () => () => {}, reached: null, course: null });
+    const inner = voyage.takeHelm.bind(voyage);
+    (voyage as { takeHelm(on: boolean | number): boolean }).takeHelm = (on) => ((voyage as { helm: boolean }).helm = inner(on) && on !== false);
+    const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: () => {}, hint: () => {}, show: () => {}, leave: () => {} };
+    const target = { voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, craft: () => undefined };
+    expect(askHelm(voyage, 4)).toBe(true);
+    const job = helmJob();
+    expect(job.start(ctx, target)).toBe(true);
+    expect(took).toEqual([4]);
+    expect(voyage.craft.ship).toBe(4);
+    // At a helm: nothing is asked.
+    expect(askHelm(voyage, 3)).toBe(false);
+    // Asked once: the next job takes what the target names (here the one she was last at).
+    (voyage as { helm: boolean }).helm = false;
+    expect(helmJob().start(ctx, target)).toBe(true);
+    expect(took).toEqual([4, 4]);
   });
 });
