@@ -7,7 +7,7 @@ import '@/core/vocab';
 declare module '@/core/vocab' {
   interface RoleVocab {
     // R-K04: a long house, one square wide and three or more long, with a fenced yard of bare ground along its
-    // whole length: it trains the town's squads (src/empire/lights: `barracks()`, `train`).
+    // whole length. Scenery since Slice 03 cut the squads it trained.
     'barracks': 'house';
   }
   interface PropVocab {

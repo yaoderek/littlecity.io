@@ -1,6 +1,7 @@
-// The Red Fort's rules (number 6: the Red Sails' fort, guarded by five longships at their berths and twelve men
-// behind a timber gate; both beaten, the nation is beaten and the fort's beacon relit, free and at once) through
-// createEmpire on seed 7's world; an old save in which the old fight beat them loads lit and asks nothing.
+// The Red Fort's rules (number 6: the Red Sails' fort, guarded by five longships at their berths; all five sunk, the
+// nation is beaten and the fort's beacon relit, free and at once) through createEmpire on seed 7's world; an old
+// save in which the old fight beat them loads lit and asks nothing; one taken with the harbour open and the garrison
+// still standing (before Slice 03 cut it) is won at once.
 import '@/life/lights/towns/grow';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
@@ -12,12 +13,11 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { FORT_REACH } from '@/empire/lights/fighting/tuning';
 import { generateEmpireWorld } from '@/world/big/empire-world';
 import longship, { BERTH, LONGSHIP, longshipId } from '../../fighting/foes/longship/longship.rules';
-import { garrisonsOf, stateOf } from '../../fighting/squads/garrisons';
 import { addLines } from '@/i18n';
 import lines from './red-fort.lines';
 
 addLines(lines.byLang);
-import redFort, { BAND, GARRISON, MEN, N, NATION, SHIPS, siteOf } from './red-fort.rules';
+import redFort, { BAND, N, NATION, SHIPS, siteOf } from './red-fort.rules';
 
 afterAll(() => setMapSize(48));
 
@@ -90,7 +90,7 @@ describe('the Red Fort', () => {
     expect(e.gold).toBe(5000);
   });
 
-  test('guarded: five longships at their berths, the garrison of twelve behind a timber gate', () => {
+  test('guarded: five longships at their berths', () => {
     const e = fresh();
     tick(e, 2);
     const ships = theirs(e);
@@ -101,13 +101,11 @@ describe('the Red Fort', () => {
       expect(Math.hypot(f.x - site.berths[i]!.x, f.z - site.berths[i]!.z)).toBeLessThanOrEqual(BERTH.reach * Math.SQRT2);
       expect(f.home).toMatchObject({ r: site.home.r });
     });
-    const g = garrisonsOf(kept!).find((x) => x.id === GARRISON)!;
-    expect(g).toMatchObject({ men: MEN, wall: 'timber', gate: { x: FORT.gate.x, z: FORT.gate.z } });
     expect(contentOf(e, redFort)!.open()).toBe(false);
     expect(contentOf(e, redFort)!.afloat()).toBe(SHIPS);
   });
 
-  test('their ships sunk stay sunk through a save; all five down, the harbour is open (said once)', () => {
+  test('their ships sunk stay sunk through a save; all five down, the fort is hers', () => {
     const e = fresh();
     tick(e, 2);
     sink(0);
@@ -130,22 +128,17 @@ describe('the Red Fort', () => {
     tick(back, 1);
     const b = contentOf(back, redFort)!;
     expect(b.open()).toBe(true);
-    expect(b.untold()).toBe(true);
-    b.tell();
-    expect(b.untold()).toBe(false);
-    expect(b.beaten()).toBe(false);
-    expect(back.relight(ID)).toBeNull();
+    expect(b.beaten()).toBe(true);
     const again = opened(snap(back));
     tick(again, 2);
     expect(theirs(again)).toHaveLength(0);
-    expect(contentOf(again, redFort)!.open()).toBe(true);
-    expect(contentOf(again, redFort)!.untold()).toBe(false);
+    expect(contentOf(again, redFort)!.beaten()).toBe(true);
   });
 
-  test('the garrison beaten before the harbour is open wins nothing; after, the Red Sails are beaten and it is relit at once', () => {
+  test('four sunk wins nothing; the fifth, and the Red Sails are beaten and it is relit at once', () => {
     const e = fresh();
     tick(e, 2);
-    stateOf(kept!, GARRISON).beaten = true;
+    for (let i = 0; i < SHIPS - 1; i++) sink(i);
     tick(e, 2);
     expect(contentOf(e, redFort)!.beaten()).toBe(false);
     for (let i = 0; i < SHIPS; i++) sink(i);
@@ -185,7 +178,6 @@ describe('the Red Fort', () => {
     expect(contentOf(e, redFort)!.beaten()).toBe(true);
     expect(contentOf(e, redFort)!.site()).toBeNull();
     expect(theirs(e)).toHaveLength(0);
-    expect(garrisonsOf(kept!).some((g) => g.id === GARRISON)).toBe(false);
     expect(e.assaultDue).toBeNull();
     for (const name of ['save-neither', 'save-beacon-lit', 'save-chain-broken']) {
       const o = opened(fixture(name), false);
@@ -195,6 +187,14 @@ describe('the Red Fort', () => {
       tick(o, 2);
       expect(theirs(o)).toHaveLength(SHIPS);
     }
+    // (Slice 03) Taken with the harbour open and the garrison still standing (the landing to come): won at once, its
+    // garrison's bag and `told` read and dropped.
+    const waiting = { ...(createEmpire(7, null, 0).snapshot() as Record<string, unknown>), chapter: 6, gold: 5000 } as Record<string, unknown>;
+    waiting.content = { 'red-fort': { site: siteOf(FORT), sunk: [0, 1, 2, 3, 4], laid: [0, 1, 2, 3, 4], open: true, told: true, beaten: false }, squads: { kinds: {}, mend: {}, garrisons: { 'red-fort': { beaten: false, standing: 12 } } } };
+    const w = opened(waiting);
+    expect(() => tick(w, 2)).not.toThrow();
+    expect(contentOf(w, redFort)!.beaten()).toBe(true);
+    expect(stateOfSix(w)).toBe('lit');
     // A broken bag reads as none.
     const broken = { ...(createEmpire(7, null, 0).snapshot() as Record<string, unknown>), content: { 'red-fort': { site: { middle: 'x' }, sunk: [9, -1, 'a'], open: 3 } } };
     const b = opened(broken);
@@ -204,8 +204,8 @@ describe('the Red Fort', () => {
 
   test('its lines, in all nine languages', () => {
     for (const lang of ['en', 'zh', 'es', 'fr', 'pt', 'ja', 'ko', 'de', 'tr'] as const) {
-      for (const k of ['red-fort.guarded', 'red-fort.open', 'red-fort.gift', 'red-fort.ships', 'red-fort.gate']) expect((lines.byLang[lang] as Record<string, unknown>)[k], `${lang} ${k}`).toBeTruthy();
-      for (const k of ['red-fort.ships', 'red-fort.gate']) {
+      expect(Object.keys(lines.byLang[lang]).sort(), lang).toEqual(['red-fort.gift', 'red-fort.ships']);
+      for (const k of ['red-fort.ships']) {
         const v = (lines.byLang[lang] as Record<string, string | { other: string }>)[k]!;
         expect(typeof v === 'string' ? v : v.other, `${lang} ${k}`).toContain('{n}');
       }
@@ -213,6 +213,5 @@ describe('the Red Fort', () => {
     // (08b) What is left, as the tag says it.
     expect(lines.line('red-fort.ships', { n: 3 })).toBe('Sink their longships: 3 left');
     expect(lines.line('red-fort.ships', { n: 1 })).toBe('Sink their longship: 1 left');
-    expect(lines.line('red-fort.gate', { n: 12 })).toBe('Storm the gate: 12 men');
   });
 });

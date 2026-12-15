@@ -1,15 +1,13 @@
 // The Red Fort, number 6 of the chain (docs/studio/areas/lighthouses.md, "The ten"): the Red Sails' fort, its
-// great beacon kept dark at its heart, won by war and never bought. Two guards, beaten one after the other:
+// great beacon kept dark at its heart, won by war and never bought. One guard:
 //
 //   their ships   five longships (Fighting's armed foe, ../../fighting/foes/longship/longship.rules.ts) lying at
 //                 their berths by the fort's jetty; their home water a circle round the harbour, so they come out
 //                 to her ships as hers come near, and are fought by the fleet's rules as they are. Sunk ones stay
 //                 sunk (kept here as well as in the longships' bag). All five down, the harbour is open.
-//   the fort      its garrison, the squads' `red-fort` claim at its gate (MEN men behind a timber wall and a shut
-//                 gate, `ctx.claimGarrison`), stormed by her squads landed on its beach (../../fighting/squads/).
 //
-// Both beaten, the Red Sails are beaten at once (`state.nations['red-sails'].beaten`, as the old fight's
-// `fortTaken` sets it): the chain reads a fort whose nation is beaten as lit, so the relight is free and at once,
+// (Slice 03: its garrison, stormed by squads landed on its beach, was cut with the squads.) Its ships beaten, the
+// Red Sails are beaten at once (`state.nations['red-sails'].beaten`, as the old fight's `fortTaken` set it): the chain reads a fort whose nation is beaten as lit, so the relight is free and at once,
 // with the four gifts (its great light, the fort's 60, comes by the `beaten` event; the lit water by the sea's
 // rules); a raid of theirs under way is closed, and no assault ever comes again (Fighting's war reads `beaten`).
 //
@@ -18,35 +16,26 @@
 // boot, a scene when it is made), and it is kept in the bag.
 //
 // Its bag (`state.content['red-fort']`): `site` (once handed over), `sunk` (which of the five lie sunk), `open` (all
-// five down), `told` (the open harbour's line said), `beaten` (both down and the nation beaten). An old save has
-// none: dead and untouched, and laid afresh once the site is handed over. A save in which the old fight already
+// five down), `told` (an old save's: the open harbour's line said, read and kept), `beaten` (all down and the
+// nation beaten). An old save taken with the harbour open and the garrison standing is won on its first tick. One
+// with none: dead and untouched, and laid afresh once the site is handed over. A save in which the old fight already
 // beat them reads `beaten` at once and lays nothing.
 //
 // On a world with no Red Sails fort (number 6 a plain headland), it is a plain lighthouse at CHAIN.six.
 
 import { key } from '@/core/grid';
-import { garrisonBeaten } from '@/empire/lights/fighting/rules';
 import type { LighthouseClaim, LighthouseHandle } from '@/empire/lights/lighthouses/claim';
 import { CHAIN } from '@/empire/lights/lighthouses/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { beaten as allSunk, layLongships } from '../../fighting/foes/longship/longship.rules';
-import { garrisonsOf } from '../../fighting/squads/garrisons';
 
-/** Its number in the chain, its nation, its band of longships and its garrison (both `red-fort`). */
+/** Its number in the chain, its nation and its band of longships. */
 export const N = 6;
 export const NATION = 'red-sails' as const;
 export const BAND = 'red-fort';
-export const GARRISON = 'red-fort';
-/**
- * Their ships and their men (docs/studio/areas/lighthouses.md, "The ten": 5 longships, 20 men). (Lighthouses 08c)
- * Twelve men, not twenty: her two squads of spears with ladders (16 men) lost to twenty more often than not
- * (ground.sizing: 3 in 5 won), and the plain play, both landed and storming, is to win the gate in 2 to 4 minutes,
- * losing a few men. The squads' fighting rules are not changed; the claim is made afresh each session, so a save
- * from before has twelve at its gate.
- */
+/** Their ships (docs/studio/areas/lighthouses.md, "The ten": 5 longships). */
 export const SHIPS = 5;
-export const MEN = 12;
 /** Their home water reaches this many columns past the farthest of the berths, the mouth and the landing. */
 export const PAST = 12;
 
@@ -85,14 +74,11 @@ export interface RedFortBag {
 export interface RedFort extends LighthouseHandle {
   /** Where things are (null until handed over). */
   site(): FortSite | null;
-  /** Hands over where things are (once: later calls do nothing). Lays their ships and claims the garrison. */
+  /** Hands over where things are (once: later calls do nothing). Lays their ships. */
   settle(world: FortWorld): void;
-  /** Their five ships are down: the harbour is open to her squads. */
+  /** Their five ships are down (and the fort is hers). */
   open(): boolean;
-  /** The open harbour's line wants saying (once in a save); `tell()` marks it said. */
-  untold(): boolean;
-  tell(): void;
-  /** Both beaten: the Red Sails are beaten, the fort is hers. */
+  /** Its ships beaten: the Red Sails are beaten, the fort is hers. */
   beaten(): boolean;
   /** Their ships still afloat. */
   afloat(): number;
@@ -171,12 +157,10 @@ export default defineRules<RedFortBag, RedFort>({
     const bandShips = (): { sunk: boolean; taken: number }[] =>
       ((s.content.longship as { bands?: Record<string, { ships?: { sunk: boolean; taken: number }[] }> } | undefined)?.bands?.[BAND]?.ships ?? []);
 
-    /** Their ships laid at their berths, the sunk ones left out; their garrison claimed at the gate. */
+    /** Their ships laid at their berths, the sunk ones left out. */
     function lay(): void {
       const site = bag.site;
       if (!site || beaten()) return;
-      // (One laid by a scene of the squads' own, squads-fort's 16 at the beacon, is left as it is.)
-      if (!garrisonsOf(ctx).some((g) => g.id === GARRISON)) ctx.claimGarrison(GARRISON, site.middle, MEN, 'timber', site.gate);
       if (bag.open) return;
       if (bandShips().length > 0) return;
       // (Lighthouses 08b) Laid once the water is known, so they lie apart off the jetty (the tick lays them then).
@@ -219,10 +203,6 @@ export default defineRules<RedFortBag, RedFort>({
           ctx.emit('changed', null);
         },
         open: () => bag.open || beaten(),
-        untold: () => bag.open && !bag.told && !beaten(),
-        tell() {
-          bag.told = true;
-        },
         beaten,
         afloat: () => (bag.open || beaten() ? 0 : bandShips().filter((x) => !x.sunk).length),
       },
@@ -254,7 +234,7 @@ export default defineRules<RedFortBag, RedFort>({
           bag.open = true;
           changed = true;
         }
-        if (bag.open && garrisonBeaten(ctx, GARRISON)) {
+        if (bag.open) {
           win();
           changed = true;
         }

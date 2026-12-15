@@ -33,10 +33,9 @@ export interface Ctx {
   homes: number;
   homesAll: number;
   homeList: Home[];
-  /** Stage 5a: where the sea is; the bridges' squares (columns); the barracks. */
+  /** Stage 5a: where the sea is; the bridges' squares (columns). */
   isWater: ((x: number, z: number) => boolean) | null;
   bridgeSquares: Set<number>;
-  barracksList: { key: string; at: CellKey; town: string }[];
   /** What is the player's (the last look's). */
   owner: Owner | null;
   ownerWorld: World | null;
@@ -158,8 +157,6 @@ export interface Ctx {
   powerPrice(p: Power): number;
   /** A rules claims stone at a place (a sealed lighthouse's cap) that only the Big One breaks; `broken(ctx, id)` in fighting/rules.ts answers (src/life/lights/fighting/powers/powers.ts). */
   claimStone(id: string, where: { x: number; z: number }): void;
-  /** A rules claims a fort's men (src/life/lights/fighting/squads/garrisons.ts): its place, men, wall ('none' | 'timber' | 'iron') and way in (a gate, `open: true`: the open side of the wall, or null); `beaten(ctx, id)` answers. */
-  claimGarrison(id: string, where: { x: number; z: number }, men: number, wall: 'none' | 'timber' | 'iron', gate: { x: number; z: number; open?: boolean } | null): void;
   warTick(): boolean;
   closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
   endExpedition(): void;

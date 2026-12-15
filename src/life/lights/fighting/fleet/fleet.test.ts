@@ -1,12 +1,13 @@
 // The fleet that follows her (order 11): her ships cast off with her and keep a loose line round her, hulls never
 // overlapping; they fire by themselves at what is in reach, at hers first; let go near home they go home; the E
-// landing; beaten ships sink and are lost (order 12); old saves and broken bags.
+// beaten ships sink and are lost (order 12); old saves and broken bags. (Slice 03: the E landing is gone; an old
+// save's squads ashore and its landing orders are read and dropped.)
 import { beforeAll, describe, expect, test } from 'vitest';
 import { tellHer, type FoeArms, type FoeClaim, type FoeMoves } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, loadContentRules } from '@/empire/lights/shared/content';
 import duel from '../duel/duel.rules';
 import { GUN, own } from '@/life/lights/sea/acts/gun.rules';
-import { FLEET, FLEET_FIGHT, FLEET_GUN, landed, type Landed } from './fleet.rules';
+import { FLEET, FLEET_FIGHT, FLEET_GUN } from './fleet.rules';
 import { addLines } from '@/i18n';
 import type { ShipKind } from '@/empire/lights-api';
 import { directionOf, hullOf, overlapOf } from '@/empire/voyage/sailing';
@@ -291,55 +292,6 @@ describe('they fire by themselves, hers first (order 11)', () => {
   });
 });
 
-describe('the landing, by E (order 11)', () => {
-  const shore = (x: number): boolean => x >= 120;
-  test('a landing point is ashore within 3 columns of water; a beach is found by a fort inland', () => {
-    const w = fleetSea({ land: shore });
-    expect(w.f.canLand(121.5, 100.5)).toBe(true);
-    expect(w.f.canLand(122.9, 100.5)).toBe(true);
-    expect(w.f.canLand(126.5, 100.5)).toBe(false);
-    expect(w.f.canLand(110.5, 100.5)).toBe(false);
-    expect(w.f.beach(135.5, 100.5)).toEqual({ x: 122.5, z: 100.5 });
-    expect(w.f.beach(190.5, 100.5)).toBeNull();
-    // Nobody with her: nobody sent.
-    expect(w.f.landAt(121.5, 100.5)).toBe(0);
-  });
-
-  test('never by a pond or a stream her ships cannot reach (06b)', () => {
-    const pond = (x: number, z: number): boolean => x >= 126 && x < 129 && z >= 99 && z < 102;
-    const w = fleetSea({ land: (x, z) => x >= 120 && !pond(x, z) });
-    expect(w.f.canLand(124.5, 100.5)).toBe(false);
-    expect(w.f.canLand(121.5, 100.5)).toBe(true);
-  });
-
-  test('the ships with her carrying squads run in and set each down once, 4 s a squad; empty, they rejoin her', () => {
-    const w = fleetSea({ land: shore, squads: [{ id: 1, ship: 1 }, { id: 2, ship: 1 }, { id: 3, ship: 2 }] });
-    const heard: Landed[] = [];
-    landed(w.ctx(), (l) => heard.push(l));
-    const her = helm(w, HOME.x + 1, HOME.z - 4, 270, 2);
-    w.run(40, (t) => {
-      if (her.x > 104) her.set(270, 0);
-      her.tell(t);
-    });
-    expect(w.f.carrying()).toBe(3);
-    expect(w.f.landAt(121.5, 100.5)).toBe(2);
-    expect(w.f.ships().find((s) => s.ship === 1)!.order).toMatchObject({ kind: 'land', x: 121.5, z: 100.5 });
-    expect(w.f.carrying()).toBe(0);
-    w.run(90, her.tell);
-    expect(heard.map((l) => l.squad).sort()).toEqual([1, 2, 3]);
-    const [a, b] = heard.filter((l) => l.ship === 1);
-    expect(b!.at - a!.at).toBeCloseTo(FLEET.setDown, 1);
-    expect(heard.every((l) => l.x === 121.5 && l.z === 100.5)).toBe(true);
-    const snap = w.e.snapshot() as { squads: { id: number; state: string; ship: number | null }[] };
-    expect(snap.squads.map((q) => [q.id, q.state, q.ship])).toEqual([[1, 'ashore', null], [2, 'ashore', null], [3, 'ashore', null]]);
-    for (const k of [1, 2] as const) {
-      const s = w.f.ships().find((x) => x.ship === k)!;
-      expect([s.order, s.following], `ship ${k}`).toEqual([null, true]);
-      expect(shore(Math.floor(s.x))).toBe(false);
-    }
-  });
-});
-
 describe('saved, old saves, broken bags, lines (order 11)', () => {
   test('a save of before order 11 loads: its picked ships and clicked sail and fire orders are let go, the ships lie where they were', () => {
     const w = fleetSea();
@@ -372,26 +324,21 @@ describe('saved, old saves, broken bags, lines (order 11)', () => {
   });
 
   test('a broken or missing bag never throws, and reads as nothing', () => {
-    const empty = { home: null, piers: [], out: {}, ashore: {}, shots: 0, said: false };
+    const empty = { home: null, piers: [], out: {}, shots: 0, said: false };
     expect(fleet.read(undefined)).toEqual(empty);
     for (const bad of [null, 7, 'fleet', [], { home: 'x', picked: 5, out: [], ashore: 3, shots: -2, said: 'yes' }, { picked: [1, 'nope', 'cog-x'], out: { 'cog-1': { x: 'a' }, zz: { x: 1, z: 1 } }, ashore: { a: {} } }])
       expect(fleet.read(bad)).toEqual(empty);
     const r = fleet.read({ picked: ['cog-1', 'cog-1', 'first'], out: { 'cog-1': { x: 3, z: 4, order: { kind: 'fire' } } }, ashore: { 2: { x: 1, z: 2 } } });
     expect(r.out['cog-1']).toEqual({ x: 3, z: 4, heading: 0, order: null });
-    expect(r.ashore['2']).toEqual({ x: 1, z: 2, at: 0 });
+    // (Slice 03) An old save's squads ashore and a ship's landing order: read and dropped.
+    expect(r).not.toHaveProperty('ashore');
+    expect(fleet.read({ out: { 'cog-9': { x: 5, z: 5, order: { kind: 'land', x: 1, z: 1 } } } }).out['cog-9']).toEqual({ x: 5, z: 5, heading: 0, order: null });
     for (const bag of [null, 'x', { out: { 'cog-9': { x: 5, z: 5, order: { kind: 'land', x: 1, z: 1, wx: 'no' } } }, picked: ['cog-9'] }])
       expect(() => fleetSea({ saved: { content: { fleet: bag, gun: { fitted: true } } } }).run(2)).not.toThrow();
   });
 
   test('her lines', () => {
-    expect([lines.line('fleet.follow'), lines.line('fleet.landE')]).toEqual(['Your ships follow you and fire on their own at any enemy in reach, first at the one you fire at', 'Land the squads']);
-    for (const l of Object.values(lines.byLang)) expect(Object.keys(l).sort()).toEqual(['fleet.ashore', 'fleet.follow', 'fleet.landE']);
-    // (Lighthouses 08c) As each squad lands, how many are ashore, in all nine languages.
-    expect(lines.line('fleet.ashore', { n: 2 })).toBe('2 squads ashore');
-    expect(lines.line('fleet.ashore', { n: 1 })).toBe('1 squad ashore');
-    for (const l of Object.values(lines.byLang)) {
-      const v = (l as Record<string, string | { other: string }>)['fleet.ashore']!;
-      expect(typeof v === 'string' ? v : v.other).toContain('{n}');
-    }
+    expect(lines.line('fleet.follow')).toBe('Your ships follow you and fire on their own at any enemy in reach, first at the one you fire at');
+    for (const l of Object.values(lines.byLang)) expect(Object.keys(l).sort()).toEqual(['fleet.follow']);
   });
 });

@@ -6,7 +6,7 @@ import { PIER_HELM, pierHelmShips, standTags, type Rect } from './pier-helm';
 
 const ship = (ship: number | 'first', o: Partial<FleetShipView> = {}): FleetShipView => ({
   ship, key: ship === 'first' ? 'first' : `cog-${ship}`, kind: ship === 'first' ? 'first' : 'cog', x: 0, z: 0, heading: 0,
-  out: false, order: null, following: false, helm: false, guns: 0, squads: 0, ...o,
+  out: false, order: null, following: false, helm: false, guns: 0, ...o,
 });
 const meets = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 

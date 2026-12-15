@@ -6,7 +6,7 @@ import { rand } from '@/core/rand';
 import { CANNON_REACH, defend, markFor, type Defences } from './defence';
 import { endLine, outcomeOf, planRaid, type RaidBuilding, type RaidPlan, type RaidPlanInput, type RaidWho } from './raid-plan';
 import { raidSize } from './raids';
-import { DEFENCE, SQUAD } from './tuning';
+import { DEFENCE } from './tuning';
 import { SPECIAL } from '../shared/tuning';
 
 const BEACH = { x: 100, z: 100 };
@@ -242,13 +242,12 @@ describe('a Cannon by itself', () => {
     expect(defend(plan, NONE, 9).outcome).toEqual(outcomeOf(plan));
   });
 
-  test('prices unchanged: the Cannon 250 gold, a squad 2,000', () => {
+  test('prices unchanged: the Cannon 250 gold', () => {
     expect(SPECIAL.cannon.price).toBe(250);
-    expect(SQUAD.price).toBe(2000);
   });
 });
 
-describe("a castle's troop and a squad at home", () => {
+describe("a castle's troop", () => {
   test('a troop within 10 columns of the beach and nothing else: the first raid burns nothing (300 seeds)', () => {
     for (let seed = 1; seed <= 300; seed++) {
       const plan = planRaid(inputFor(seed, SIZES[0]!));
@@ -296,24 +295,12 @@ describe("a castle's troop and a squad at home", () => {
     expect(late.outcome.burnt.map((b) => b.id)).toEqual(['h']);
   });
 
-  test('a squad at home does the same from its barracks, and a troop and a squad go for different parties', () => {
-    for (let seed = 1; seed <= 100; seed++) {
-      const plan = planRaid(inputFor(seed, SIZES[11]!));
-      const alone = defend(plan, { cannons: [], squads: [landAt(seed, 'barracks', 0, 10)] }, seed);
-      expect(alone.marches[0]!.by).toBe('squad');
-      expect(alone.outcome.burnt.length).toBeLessThanOrEqual(outcomeOf(plan).burnt.length);
-      const both = defend(plan, { cannons: [], troops: [landAt(seed, 'yard', 0, 10)], squads: [landAt(seed, 'barracks', 0, 10)] }, seed);
-      const [a, b] = both.marches;
-      if (a!.party !== null && b!.party !== null) expect(a!.party).not.toBe(b!.party);
-    }
-  });
-
-  test('together: a Cannon, a troop and a squad save more than any one of them', () => {
+  test('together: a Cannon and a troop save more than either of them', () => {
     let cannon = 0, troop = 0, all = 0;
     for (const size of SIZES) {
       cannon += burntOver(size, (seed) => ({ cannons: [landAt(seed, 'cannon', 2, 12)] })).kept;
       troop += burntOver(size, (seed) => ({ cannons: [], troops: [landAt(seed, 'yard', 0, 10)] })).kept;
-      all += burntOver(size, (seed) => ({ cannons: [landAt(seed, 'cannon', 2, 12)], troops: [landAt(seed, 'yard', 0, 10)], squads: [landAt(seed, 'barracks', 0, 10)] })).kept;
+      all += burntOver(size, (seed) => ({ cannons: [landAt(seed, 'cannon', 2, 12)], troops: [landAt(seed, 'yard', 0, 10)] })).kept;
     }
     expect(all).toBeLessThan(cannon);
     expect(all).toBeLessThan(troop);

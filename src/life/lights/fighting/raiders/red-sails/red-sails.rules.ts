@@ -14,7 +14,7 @@ export default defineRaider({
   comes: { assault: 'red-sails' },
   odds: () => 0,
   // Asked for as a raid (a prepared scene): their smallest assault, three longships of four.
-  size: () => assaultSize('red-sails', 0, 0),
+  size: () => assaultSize('red-sails', 0),
   shape: {
     raidersMin: ASSAULT.shipsMin * ASSAULT.raidersPerShip,
     raidersMax: ASSAULT.shipsMax * ASSAULT.raidersPerShip,

@@ -90,19 +90,12 @@ export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
 export const POWER = { lightning: 60, bomb: 200, 'big-one': 1000, growth: 1.15 } as const;
 
 /**
- * Stage 5a, chapter 6: soldiers, warships, bridges, the nations.
- * A squad: 2,000 gold (Platform 05; was 4,000: 10.7 minutes of chapter 6's town, 3.1 g/s with its route since Platform 05b (7.4 at 4.5); two of them
- * and the cogs are the war's chest, at 300 the Red Sails fell 25 minutes into the chapter) and eight people of its
- * town, trained in two minutes of clock time. A cog carries one gun and one squad; a galleon six guns a side and three squads. The
- * player at the helm aims the flagship's guns: they count twice.
+ * Stage 5a, chapter 6: warships, bridges, the nations.
+ * A cog carries one gun; a galleon six a side. The player at the helm aims the flagship's guns: they count twice.
  */
-export const SQUAD = { price: 2000, people: 8, minutes: 2 } as const;
-
 export const SHIP_WAR = {
   guns: { skiff: 0, cog: 1, galleon: 12 },
-  carries: { skiff: 0, cog: 1, galleon: 3 },
   helm: 2,
-  squadSoldiers: 8,
 } as const;
 
 /**
@@ -140,7 +133,6 @@ export const ASSAULT = {
   shipsMin: 3,
   shipsMax: 5,
   defencePerShip: 3,
-  squadWorth: 2,
   raidersPerShip: 4,
   weakenFor: 1800,
   weakenShips: 1,

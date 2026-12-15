@@ -137,9 +137,8 @@ describe('pacing, chapter 6 (first half)', () => {
       expect(r.redAt, who).not.toBeNull();
       expect(r.redAt! - r.ch5At!, who).toBeGreaterThanOrEqual(50);
       expect(r.redAt! - r.ch5At!, who).toBeLessThanOrEqual(90);
-      expect(r.fleetMade, who).toBe('3 cogs, 2 squads');
+      expect(r.fleetMade, who).toBe('3 cogs');
       expect(r.assaults, who).toBeGreaterThanOrEqual(1);
-      expect(r.squadAt, who).not.toBeNull();
     }
   });
 

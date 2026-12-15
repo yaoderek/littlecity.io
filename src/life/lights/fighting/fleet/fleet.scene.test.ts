@@ -31,7 +31,7 @@ const open = (scene: typeof command) => {
 };
 
 describe("fleet command's scenes", () => {
-  test('fleet-command (order 11): at the helm 12 columns out, her gun fitted; three cogs in her line astern, each with a gun, one squad aboard; a hulk 15 out; two longships holding 30 out', { timeout: 120_000 }, () => {
+  test('fleet-command (order 11): at the helm 12 columns out, her gun fitted; three cogs in her line astern, each with a gun; a hulk 15 out; two longships holding 30 out', { timeout: 120_000 }, () => {
     const e = open(command);
     const f = contentOf(e, fleet)!;
     const home = (e.snapshot() as { content: { fleet: { home: { x: number; z: number } }; gun: { fitted: boolean } } }).content;
@@ -47,7 +47,6 @@ describe("fleet command's scenes", () => {
       expect(Math.hypot(c.x - voyage!.x, c.z - voyage!.z)).toBeLessThan(12);
     }
     for (const a of cogs) for (const b of cogs) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(3 - 1e-9);
-    expect(cogs.map((c) => c.squads).sort()).toEqual([0, 0, 1]);
     const hk = contentOf(e, hulk)!.at!;
     // (Order 11) 15 out and up to 12 aside, off her ships' way to the longships.
     const hd = Math.hypot(hk.x - pier.x, hk.z - pier.z);

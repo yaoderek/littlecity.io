@@ -192,10 +192,9 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       const id = s.sea.nextSunk++;
       const sh = c.ship === null ? null : s.ships.find((x) => x.id === c.ship) ?? null;
       if (sh) {
-        // She goes down with her place in the fleet; her squads take to the boats and come home.
+        // She goes down with her place in the fleet.
         s.ships = s.ships.filter((x) => x !== sh);
         if (s.flagship === sh.id) s.flagship = null;
-        for (const q of s.squads) if (q.ship === sh.id) Object.assign(q, { ship: null, state: 'ready' });
       }
       const kit = sh ? { oil: true, glass: true, grapnel: true } : { ...s.sea.kit };
       s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, kit, hold: {} });
@@ -263,8 +262,6 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         route: sh.route,
         yard: sh.yard,
         guns: SHIP_WAR.guns[sh.kind],
-        carries: SHIP_WAR.carries[sh.kind],
-        aboard: s.squads.filter((q) => q.ship === sh.id).map((q) => q.id),
         inFleet: !!sh.inFleet,
       }));
     },

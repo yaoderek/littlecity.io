@@ -25,9 +25,8 @@ export interface ChapterFacts {
   /** Chapter 3: the boat repaired, dead beacons relit. */
   boatRepaired: boolean;
   beaconsRelit: number;
-  /** Chapter 6 (this half): a bridge built, a squad trained, the Red Sails beaten. */
+  /** Chapter 6 (this half): a bridge built, the Red Sails beaten. */
   bridge?: boolean;
-  squad?: boolean;
   redSails?: boolean;
   /** Chapter 5: a shipyard standing, a ship launched (people is `people`; an Empire's bar has no happiness, Home 12d). */
   shipyard?: boolean;
@@ -44,7 +43,7 @@ const LINES: Record<number, string> = {
   4: phrase('Trade with a survivor town, and see off a raid or mend after it'),
   5: phrase('Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching'),
   // Chapter 6, its first half (Stage 5a): the Red Sails; the other two nations come in Stage 5b.
-  6: phrase('Build a bridge, train a squad, and beat the Red Sails'),
+  6: phrase('Build a bridge and beat the Red Sails'),
 };
 
 /** The goal of `chapter` as The town asks shows it. */
@@ -59,7 +58,7 @@ export function goalOf(chapter: number, f: ChapterFacts): Goal {
       done: (f.people >= CH5.people ? 1 : 0) + (f.shipyard ? 1 : 0) + (f.launched ? 1 : 0),
       of: 3,
     };
-  return { line: LINES[6]!, done: (f.bridge ? 1 : 0) + (f.squad ? 1 : 0) + (f.redSails ? 1 : 0), of: 3 };
+  return { line: LINES[6]!, done: (f.bridge ? 1 : 0) + (f.redSails ? 1 : 0), of: 2 };
 }
 
 /** The special pieces that join the tray when `chapter` begins (Stall, Windmill and Fountain in 2; …). */

@@ -1,12 +1,13 @@
-// Stage 5a, chapter 6's first half: bridges, an ally, squads, warships, the Red Sails (design 10, 11, 12).
+// Stage 5a, chapter 6's first half: bridges, an ally, warships, the Red Sails (design 10, 11, 12). (Slice 03: the
+// squads, the barracks' training and the landing are gone; an old save's squads are read and dropped.)
 
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type EmpireEvents } from '../lights-api';
 import { play, town, TOWNS } from './testing';
-import { ASSAULT, BRIDGE, FORT_REACH, FORTS, JOIN, RAID, SQUAD } from './tuning';
-import { landFight, seaFight } from './fighting/war';
+import { ASSAULT, BRIDGE, FORT_REACH, FORTS, JOIN, RAID } from './tuning';
+import { seaFight } from './fighting/war';
 
 const FORT = { id: 'red-sails' as const, x: 200, z: 60 };
 
@@ -57,39 +58,6 @@ describe('bridges', () => {
 });
 
 /** A town with a barracks (the Pieces owner's building: here a house given the role by hand). */
-function withBarracks(gold: number) {
-  const { e, t } = chapter6(gold, (b) => {
-    b.house(6, 6, { w: 5, d: 4, floors: 2 }); // 20 people
-    b.house(20, 6, { w: 4, d: 2 });
-  });
-  const pit = [...t.shape.structures.values()].find((s) => s.kind === 'house' && s.cells.some((c) => (c & 63) === 20))!;
-  (t.shape.roles as unknown as Map<number, { role: string; rule: string }>).set(pit.id, { role: 'barracks', rule: 'test' });
-  e.see(t.world, t.shape, t.dressing, null);
-  return { e, t };
-}
-
-describe('squads', () => {
-  test('a squad: its price in gold and eight people of its town, trained after two minutes of clock time', () => {
-    const { e } = withBarracks(SQUAD.price + 1000);
-    let t = play(e, 400);
-    const people = e.people;
-    expect(people).toBeGreaterThanOrEqual(SQUAD.people);
-    const [b] = e.barracks();
-    expect(b).toMatchObject({ price: SQUAD.price, people: SQUAD.people, can: true });
-    expect(e.train(b!.key)).toBe(true);
-    expect(e.people).toBe(people - SQUAD.people);
-    expect(e.gold).toBeLessThanOrEqual(1000 + 400 * 3);
-    const trained: EmpireEvents['trained'][] = [];
-    e.on('trained', (p) => trained.push(p));
-    t = play(e, 60, t);
-    expect(trained).toEqual([]);
-    play(e, 61, t);
-    expect(trained.length).toBe(1);
-    expect(e.squads()[0]).toMatchObject({ state: 'ready' });
-    expect(e.goal.done).toBeGreaterThanOrEqual(1);
-  });
-});
-
 describe('the Red Sails', () => {
   test('noticed: the first assault due five minutes on; an idle game is never attacked', () => {
     const { e, t } = chapter6(500, (b) => b.house(6, 6, { w: 4, d: 2 }));
@@ -130,27 +98,24 @@ describe('the Red Sails', () => {
     expect(RAID.touchedWithin).toBe(120);
   });
 
-  test('"a few cogs with cannon and two squads" take their fort once an assault has been beaten off (weakened); a galleon wins the sea alone', () => {
-    const weak = { ships: FORTS['red-sails'].ships - ASSAULT.weakenShips, garrison: FORTS['red-sails'].garrison - ASSAULT.weakenGarrison };
+  test('"a few cogs with cannon" take their fort once an assault has been beaten off (weakened); a galleon wins the sea alone', () => {
+    const weak = { ships: FORTS['red-sails'].ships - ASSAULT.weakenShips };
     expect(seaFight([1, 1, 1], 1, weak.ships).won).toBe(true);
     expect(seaFight([1, 1, 1], 1, FORTS['red-sails'].ships).won).toBe(false); // at full strength: beat an assault first
     expect(seaFight([1, 1], 1, weak.ships).won).toBe(false);
     expect(seaFight([12], 12, FORTS['red-sails'].ships)).toMatchObject({ won: true, oursLost: 0 });
-    expect(landFight(2, weak.garrison)).toBe(true);
-    expect(landFight(2, FORTS['red-sails'].garrison)).toBe(false);
-    expect(landFight(3, FORTS['red-sails'].garrison)).toBe(true); // a galleon's three squads
   });
 });
 
 describe('the expedition', () => {
   const cog = (id: number) => ({ id, kind: 'cog', state: 'idle', startedAt: 0, yard: 'y', route: null });
-  const squad = (id: number, ship: number) => ({ id, barracks: 'b', town: 'landing', state: 'aboard', ship, startedAt: 0 });
 
-  function ready(gold = 0) {
+  function ready(gold = 0, extra: Record<string, unknown> = {}) {
     const { e, t } = chapter6(gold, (b) => b.house(6, 6, { w: 4, d: 2 }), {
       ships: [cog(1), cog(2), cog(3)],
-      squads: [squad(1, 1), squad(2, 2)],
+      ...extra,
       nations: { 'red-sails': { noticed: true, nextAt: 99999, count: 1, under: null, weakUntil: 99999, lost: 0, rebuiltAt: 0, beaten: false } },
+      ...extra,
     });
     e.see(t.world, t.shape, t.dressing, null);
     e.setFlagship(1);
@@ -159,22 +124,25 @@ describe('the expedition', () => {
     return e;
   }
 
-  test('sails, fights, lands, relights their beacon: a great light of reach 60; their attacks stop; chapter 6 counts it', () => {
+  test('sails, fights, wins and relights their beacon: a great light of reach 60; their attacks stop; chapter 6 counts it', () => {
     const e = ready();
     const log: string[] = [];
-    e.on('fleetSailed', (p) => log.push(`sailed ${p.ships.length} ${p.squads.length}`));
+    let light: unknown = null;
+    e.on('fleetSailed', (p) => log.push(`sailed ${p.ships.length}`));
     e.on('battle', (p) => log.push(`battle ${p.ships}`));
-    e.on('landed', (p) => log.push(`landed ${p.squads.length} ${p.garrison}`));
-    e.on('beaten', (p) => log.push(`beaten ${p.light.reach}`));
+    e.on('beaten', (p) => {
+      log.push(`beaten ${p.light.reach}`);
+      light = p.light;
+    });
     expect(e.sendFleet('red-sails')).toBe(true);
     const theirs = e.battleBegun('red-sails');
     const fight = seaFight([1, 1, 1], 1, theirs);
+    expect(fight.won).toBe(true);
     expect(e.battleOver('red-sails', { theirsLost: fight.theirsLost, oursLost: fight.oursLost ? [3] : [], won: fight.won })).toBe(true);
-    expect(e.landing('red-sails')).toBe(true);
-    const light = e.fortTaken('red-sails')!;
     expect(light).toEqual({ id: 'fort:red-sails', x: FORT.x, z: FORT.z, great: true, reach: FORT_REACH });
-    const weak = { ships: FORTS['red-sails'].ships - ASSAULT.weakenShips, garrison: FORTS['red-sails'].garrison - ASSAULT.weakenGarrison };
-    expect(log).toEqual(['sailed 3 2', `battle ${weak.ships}`, `landed 2 ${weak.garrison}`, `beaten ${FORT_REACH}`]);
+    const weak = { ships: FORTS['red-sails'].ships - ASSAULT.weakenShips };
+    expect(log).toEqual(['sailed 3', `battle ${weak.ships}`, `beaten ${FORT_REACH}`]);
+    expect(e.expedition()).toBeNull();
     expect(e.nations()[0]!.beaten).toBe(true);
     expect(e.assaultDue).toBeNull();
     expect(e.lights()).toContainEqual(light);
@@ -182,27 +150,30 @@ describe('the expedition', () => {
     expect(back.lights()).toContainEqual(light);
   });
 
-  test('a lost expedition costs the ships and squads sent and nothing else; never stuck', () => {
+  test('a lost expedition costs the ships sent and nothing else; never stuck', () => {
     const e = ready(777);
     const blocks = e.blocks;
     e.sendFleet('red-sails');
     e.battleBegun('red-sails');
     e.battleOver('red-sails', { theirsLost: 1, oursLost: [1, 2, 3], won: false });
     expect(e.ships()).toEqual([]);
-    expect(e.squads()).toEqual([]);
     expect(e.gold).toBe(777);
     expect(e.blocks).toBe(blocks);
     expect(e.nations()[0]!.beaten).toBe(false);
     expect(e.nations()[0]!.strength).toBe(FORTS['red-sails'].ships - ASSAULT.weakenShips - 1);
-    // A fort lost ashore: only the squads ashore.
-    const f = ready();
-    f.sendFleet('red-sails');
-    f.battleBegun('red-sails');
-    f.battleOver('red-sails', { theirsLost: 4, oursLost: [], won: true });
-    f.landing('red-sails');
-    expect(f.fortLost('red-sails')).toBe(true);
-    expect(f.squads()).toEqual([]);
-    expect(f.ships().length).toBe(3);
+  });
+
+  test('an old save (Slice 03): its squads, its next squad and an expedition at the landing are read and dropped; the fight goes on at sea', () => {
+    const squad = (id: number, ship: number) => ({ id, barracks: 'b', town: 'landing', state: 'ashore', ship, startedAt: 0 });
+    const e = ready(0, { squads: [squad(1, 1), squad(2, 2)], nextSquad: 3, expedition: { nation: 'red-sails', ships: [1, 2, 3], squads: [1, 2], phase: 'landing' } });
+    const snap = e.snapshot() as Record<string, unknown>;
+    expect(snap.squads).toBeUndefined();
+    expect(snap.nextSquad).toBeUndefined();
+    expect(e.expedition()).toMatchObject({ nation: 'red-sails', phase: 'battle' });
+    expect(e.expedition()).not.toHaveProperty('squads');
+    expect(e.battleOver('red-sails', { theirsLost: 4, oursLost: [], won: true })).toBe(true);
+    expect(e.nations()[0]!.beaten).toBe(true);
+    expect(e.ships().length).toBe(3);
   });
 });
 

@@ -1,22 +1,20 @@
 // Prepared scenes of the fleet against the Red Sails (docs/lights/HOW-TO-WORK.md, "Prepared scenes"). Owner: Fighting.
 //
 //   fleet     chapter 6: the town with its shipyard (the ships' scene's way), three cogs built and launched one
-//             after another, two squads aboard the second and third, the Red Sails noticed and weakened (an assault
-//             beaten off). The page opens at the helm of her first boat just off her own pier, her three cogs in her
+//             after another, the Red Sails noticed and weakened (an assault beaten off). The page opens at the helm of her first boat just off her own pier, her three cogs in her
 //             line astern of her (as `fleet-fort` lays them: ../../life/lights/fighting/fleet/scenes.ts): cast off and
 //             they follow her.
 //   seafight  the old fight's sea fight (order 06d deleted that fight): opens as `fleet-fort` does.
-//   landing   the old fight's landing: opens as `red-fort-landing` does.
 //   relight   the old fight's relight of their beacon: opens as `red-fort-won` does.
 //
 // The fleet scene's state is also the base every scene file `from: 'fleet'` starts from (fleet-fort, red-fort,
-// squads-fort, …): those get the cogs, the squads and the Red Sails, never her at the helm.
+// …): those get the cogs and the Red Sails, never her at the helm. (Slice 03: `landing` is gone with the squads; its
+// old link opens `red-fort`.)
 //
 // Reached from src/app/lights-ready.ts (marked lines). Made the honest way where a call can make it: the yard by
 // real edits, the cogs paid for and built on the rules' clock (`buildShip`), `setFlagship`, `setFleet`, `notice`.
-// WRITTEN (no call makes them yet): chapter 6 (chapter 5's goal of eighty people is an hour of play), the two squads
-// aboard (written, not trained: the scene has no barracks built; training two is four minutes of the rules' clock and
-// 8,000 gold), the Red Sails weakened (an assault beaten off is 25 minutes of play after they notice), the gold for
+// WRITTEN (no call makes them yet): chapter 6 (chapter 5's goal of eighty people is an hour of play), the Red Sails
+// weakened (an assault beaten off is 25 minutes of play after they notice), the gold for
 // the cogs; the ships' clock moved with the save's (as the ships' scenes do).
 
 import type { NationId } from '@/empire/lights-api';
@@ -30,17 +28,16 @@ import type { Ready, Scene, Stage } from '../lights-ready';
 import type { SceneHandle } from './scene';
 import { chapter5 } from './ships';
 
-export type BattleSceneId = 'fleet' | 'seafight' | 'landing' | 'relight';
+export type BattleSceneId = 'fleet' | 'seafight' | 'relight';
 
 export const BATTLE_SCENES: readonly (Scene & { id: BattleSceneId })[] = [
-  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: at the helm of her first boat just off her own pier, her three cogs in her line astern, two squads aboard, the Red Sails weakened. Cast off and her ships follow her.' },
+  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: at the helm of her first boat just off her own pier, her three cogs in her line astern, the Red Sails weakened. Cast off and her ships follow her.' },
   { id: 'seafight', name: 'The sea fight', sees: 'Opens as “Fleet against five longships” (fleet-fort): at the helm, her ships in her line astern, five longships just out in the mist.' },
-  { id: 'landing', name: 'The landing', sees: 'Opens as “The Red Fort: the harbour open” (red-fort-landing): their five sunk, her ships off the landing beach below the gate.' },
   { id: 'relight', name: 'Relight their beacon', sees: 'Opens as “The Red Fort, the Red Sails beaten” (red-fort-won): the fort hers, its great beacon lit.' },
 ];
 
 /** The old fight's later moments open as the new fight's scene files do (their ids). */
-export const BATTLE_AS: Readonly<Partial<Record<BattleSceneId, string>>> = { seafight: 'fleet-fort', landing: 'red-fort-landing', relight: 'red-fort-won' };
+export const BATTLE_AS: Readonly<Partial<Record<BattleSceneId, string>>> = { seafight: 'fleet-fort', relight: 'red-fort-won' };
 
 const NATION: NationId = 'red-sails';
 
@@ -56,7 +53,7 @@ function launch(st: Stage, yard: string): number | null {
   return id;
 }
 
-/** The fleet scene's state: three cogs, two squads aboard, the flagship and her fleet, the Red Sails noticed and weakened. */
+/** The fleet scene's state: three cogs, the flagship and her fleet, the Red Sails noticed and weakened. */
 export function fleetReady(st: Stage): { ships: number[] } {
   chapter5(st);
   const yard = st.e.yards()[0];
@@ -69,11 +66,9 @@ export function fleetReady(st: Stage): { ships: number[] } {
       if (id !== null) ships.push(id);
     }
   }
-  // WRITTEN: chapter 6, two squads aboard the second and third cogs, the Red Sails weakened (see the head).
+  // WRITTEN: chapter 6, the Red Sails weakened (see the head).
   const s = st.e.snapshot() as Record<string, unknown>;
   s.chapter = 6;
-  s.squads = ships.slice(1, 3).map((ship, i) => ({ id: i + 1, barracks: 'barracks', town: 'landing', state: 'aboard', ship, startedAt: st.clock }));
-  s.nextSquad = 3;
   st.e = st.fresh(s);
   st.look();
   st.e.notice(NATION);

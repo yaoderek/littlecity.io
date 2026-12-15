@@ -41,7 +41,7 @@ import { worksScene, WORKS_SCENE } from './ready/pieces';
 import { chainsScene, CHAINS_SCENE, lookOver } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
-import { BARRACKS_SCENE, barracksScene, BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge, the barracks
+import { BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge
 import { BATTLE_AS, BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Fighting: the fleet at the helm; the old fight's three open as the new fight's scenes
 import { collectExports } from '@/core/discover';
 import { pastMarks } from '@/life/lights/home/scenes/settlers.scene';
@@ -50,7 +50,7 @@ import { isFoundScene, type FoundScene, type SceneHandle, type SceneKit } from '
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'fresh' | 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid-cannon' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId | BattleSceneId;
+export type SceneId = 'fresh' | 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid-cannon' | 'trader' | 'chains' | 'works' | 'bridge' | ShipSceneId | NationSceneId | BattleSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -79,7 +79,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'raid-cannon', name: 'A raid, the Cannon by the shore', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
   ...NATION_SCENES, // Nations (Stage 5a): ./ready/nations.ts
-  BRIDGE_SCENE, BARRACKS_SCENE, // Pieces (Stage 5a): ./ready/pieces5.ts
+  BRIDGE_SCENE, // Pieces (Stage 5a): ./ready/pieces5.ts
   ...BATTLE_SCENES, // Battle (Stage 5a): ./ready/battle.ts
 ];
 
@@ -803,8 +803,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       break;
     }
     case 'bridge':
-    case 'barracks':
-      look = (id === 'bridge' ? bridgeScene : barracksScene)(st, town).look; // Pieces (Stage 5a): ./ready/pieces5.ts
+      look = bridgeScene(st, town).look; // Pieces (Stage 5a): ./ready/pieces5.ts
       break;
     case 'chains': {
       const r = chainsScene(st, night);
@@ -855,7 +854,6 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     // Fighting (order 06d): the fleet at the helm; the base of every scene file `from: 'fleet'` (./ready/battle.ts).
     case 'fleet':
     case 'seafight':
-    case 'landing':
     case 'relight': {
       const made = battleScene(id, st, state, seed, !found);
       look = made.look;
@@ -906,6 +904,13 @@ export const CUT_SCENES: Readonly<Record<string, string>> = {
   lamplighter: 'town',
   'fire-circle': 'night',
   'fire-circle-town': 'town',
+  // Squads, the barracks' drill, landing with E and the fort's garrison (Slice 03 item 3).
+  barracks: 'town',
+  'squads-barracks': 'town',
+  'squads-bridge': 'bridge',
+  'squads-fort': 'red-fort',
+  'red-fort-landing': 'red-fort',
+  landing: 'red-fort',
 };
 
 /** A scene's boot for the address (and, in a page, the camera and the flag once it is up); the list for `scenes`. */

@@ -67,14 +67,13 @@ export interface LightsState {
   };
   /** Stage 4: the player's ships (building on clock time from `startedAt`), a ship ever launched, the blocks the sawpits and quarries are cutting. */
   ships: { id: number; kind: ShipKind; state: 'building' | 'idle' | 'route'; startedAt: number; yard: string; route: string | null; inFleet?: boolean }[];
-  /** Stage 5a: squads; the flagship; bridges' gold taken and whether one was ever built; the nations; the expedition under way; forts taken. */
-  squads: { id: number; barracks: string; town: string; state: 'training' | 'ready' | 'aboard' | 'ashore'; ship: number | null; startedAt: number }[];
-  nextSquad: number;
+  /** Stage 5a: the flagship; bridges' gold taken and whether one was ever built; the nations; the expedition under way; forts taken.
+   * (An old save's `squads` and `nextSquad`, and an expedition's `squads` and `landing` phase, are read and dropped: Slice 03.) */
   flagship: number | null;
   bridgeCharged: number;
   bridgeBuilt: boolean;
   nations: Partial<Record<NationId, { noticed: boolean; nextAt: number | null; count: number; under: { id: number; startedAt: number } | null; weakUntil: number; lost: number; rebuiltAt: number; beaten: boolean }>>;
-  expedition: { nation: NationId; ships: number[]; squads: number[]; phase: 'sailing' | 'battle' | 'landing' } | null;
+  expedition: { nation: NationId; ships: number[]; phase: 'sailing' | 'battle' } | null;
   forts: { id: NationId; x: number; z: number }[];
   nextShip: number;
   launchedEver: boolean;
@@ -151,8 +150,6 @@ export function newState(seed: number, now: number): LightsState {
     night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
     ships: [],
     nextShip: 1,
-    squads: [],
-    nextSquad: 1,
     flagship: null,
     bridgeCharged: 0,
     bridgeBuilt: false,
@@ -268,13 +265,6 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.launchedEver = o.launchedEver === true;
   // Stage 5a (absent in older saves: the defaults stand).
   for (const [i, x] of (Array.isArray(o.ships) ? (o.ships as Record<string, unknown>[]) : []).entries()) if (s.ships[i] && x?.inFleet === true) s.ships[i]!.inFleet = true;
-  if (Array.isArray(o.squads))
-    for (const q of o.squads as Record<string, unknown>[]) {
-      if (!q || typeof q.barracks !== 'string') continue;
-      const state = q.state === 'training' || q.state === 'aboard' || q.state === 'ashore' ? q.state : 'ready';
-      s.squads.push({ id: num(q.id, 0), barracks: q.barracks, town: typeof q.town === 'string' ? q.town : 'landing', state, ship: typeof q.ship === 'number' ? q.ship : null, startedAt: num(q.startedAt, 0) });
-    }
-  s.nextSquad = Math.max(1, num(o.nextSquad, 1), ...s.squads.map((q) => q.id + 1));
   s.flagship = typeof o.flagship === 'number' ? o.flagship : null;
   s.bridgeCharged = Math.max(0, num(o.bridgeCharged, 0));
   s.bridgeBuilt = o.bridgeBuilt === true;
@@ -296,8 +286,9 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   const ex = o.expedition ? rec(o.expedition) : null;
   if (ex && NATION_IDS.includes(ex.nation as NationId)) {
     const nums = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is number => typeof v === 'number') : []);
-    const phase = ex.phase === 'battle' || ex.phase === 'landing' ? ex.phase : 'sailing';
-    s.expedition = { nation: ex.nation as NationId, ships: nums(ex.ships), squads: nums(ex.squads), phase };
+    // (An old save's `landing` phase was after a won sea fight: it is a battle again, to be reported.)
+    const phase = ex.phase === 'battle' || ex.phase === 'landing' ? 'battle' : 'sailing';
+    s.expedition = { nation: ex.nation as NationId, ships: nums(ex.ships), phase };
   }
   if (Array.isArray(o.forts)) for (const f of o.forts as Record<string, unknown>[]) if (f && NATION_IDS.includes(f.id as NationId)) s.forts.push({ id: f.id as NationId, x: num(f.x, 0), z: num(f.z, 0) });
   for (const [k, v] of Object.entries(rec(o.cut))) if (num(v, -1) >= 0) s.cut[k] = v as number;
