@@ -72,6 +72,10 @@ lighthouse content beyond that (13c and 13d do).
    `done: false`, the row's tap pointing the guide at `at` when it has one (as `townStops` rows do). No content
    adds rows in this order (13d does); the test adds one and reads it back.
 
+**Wordless picture tags** (wishes, hands, find bubbles, ripe bubbles; director, 2026-12-14): no click mark on a tag
+with a picture and no words; the hover lift and the hand cursor say it. Only tags with words carry the E key cap or
+the click mark.
+
 ## Done when
 1. In `launch` and `quay`: every tag on her pier shows its click mark; hovering one lifts it and shows the hand;
    at the helm the ringed act word shows the E key cap, and a lacking one shows its words dimmed and shakes with a

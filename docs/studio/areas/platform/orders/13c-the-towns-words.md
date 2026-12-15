@@ -31,8 +31,9 @@ as the toast). Town tags show the click mark, never the E key cap: there is no E
 3. **Found!** (row 37, `src/ui/lights/finds.ts:250`). The floating "Found!" and its leader go. `passLine` "Found:
    {name}" (new key `finds.found-line`), with the find's bell as today. The find's own bubble (row 38) and its
    map pin stay.
-4. **The Flag's name plate** (row 43, `src/ui/lights/guide/town-name.ts:65`). The plate goes; at the Flag's
-   cheer `passLine` "{town} is founded" (new key `flag.founded`). The cheer's sound and banner stay.
+4. **The Flag's name plate** (row 43, `src/ui/lights/guide/town-name.ts:65`). It stays (Derek liked it, 06b8) and
+   becomes clickable: `actTag({ words: <the town's name>, how: 'click', act: <open the town's card, as its map pin
+   does> })`, keeping the cream plate's look. The cheer's sound and banner stay. (Director, 2026-12-14.)
 5. **The pencilled plot** (row 44, `src/ui/lights/pencil.ts:41`). It becomes `actTag({ words: "Build the {name}
    here" + its pay as today, how: 'click', act })`, its act putting the plot's first piece in the tray's hand
    (`tray.select(<first piece>)`, the way the almanac's "build" does) with the guide pointing at the plot. New
