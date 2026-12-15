@@ -29,4 +29,5 @@ export default defineRegion({
   ],
   roads: [],
   buoys: [],
+  title: { x: 440, z: 612 },
 });

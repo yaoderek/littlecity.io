@@ -34,6 +34,8 @@ export interface Region {
   roads: readonly RoadLight[];
   /** Its bell buoys (none yet). */
   buoys: readonly { x: number; z: number }[];
+  /** (World 08) Where its name is written on the map (chart columns), clear of its places' names; absent: its block's middle. */
+  title?: { x: number; z: number };
 }
 
 export const defineRegion = (r: Region): Region => Object.freeze(r);

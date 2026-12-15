@@ -85,7 +85,7 @@ function read(st: State, layer: HTMLElement): void {
       `font-style:italic;color:${hers[i] ? GOLD : '#3a2f2a'};opacity:${hers[i] ? 1 : 0.62}"></span>`;
     el.querySelector('.lc-chain-label')!.textContent = cap(t(`${r.id}.name`));
     layer.append(el);
-    return { id: `region:${r.id}`, x: r.block[0] * BLOCK + BLOCK / 2, z: r.block[1] * BLOCK + BLOCK / 2, el };
+    return { id: `region:${r.id}`, x: r.title?.x ?? r.block[0] * BLOCK + BLOCK / 2, z: r.title?.z ?? r.block[1] * BLOCK + BLOCK / 2, el };
   });
   for (const p of list) {
     const el = document.createElement('div');
@@ -101,7 +101,7 @@ function read(st: State, layer: HTMLElement): void {
       `<span class="lc-chain-label" style="left:${DOT}px;top:0;font-weight:500;opacity:${done && !tag ? 0.7 : 0.95}"><span class="lc-place-name"></span>` +
       (tag && !done ? `<span class="lc-place-tag" style="font-size:10px;color:${RED}"></span>` : '') +
       `</span>`;
-    el.querySelector('.lc-place-name')!.textContent = placeName(p);
+    el.querySelector('.lc-place-name')!.textContent = cap(placeName(p));
     const tg = el.querySelector('.lc-place-tag');
     if (tg && tag) tg.textContent = t(tag);
     layer.append(el);
