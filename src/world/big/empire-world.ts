@@ -35,7 +35,7 @@ import { MAT_RIVER } from '@/terrain/terrain2';
 import { placeFinds, type Find } from './finds';
 import { reserveTowns, settleTowns, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
-import { placeLighthouses, type WorldLighthouse } from './lighthouses';
+import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthouses';
 import { CHART_SIZE, NEAR_SIZE } from './chart';
 import { stampWonders, type WorldWonder } from './wonders';
 
@@ -360,10 +360,19 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
   const blocks = new Map(near.world.blocks), floors = new Map(near.world.floors), edges = new Map(near.world.edges);
   const stamped = withWonders ? stampWonders({ size, height, material, blocks, floors, edges, nextSeq: near.world.nextSeq }) : { wonders: [], nextSeq: near.world.nextSeq };
   const landing = landingOnChart(near.plan.landing, n);
+  // (Slice 01c) The wonders' lights join the chain after the Great one, dark, each a beacon find at its foot.
+  const lit = wonderLights(stamped.wonders, height, size, landing.fire);
   return {
     world: { ...near.world, nextSeq: stamped.nextSeq, blocks, floors, edges },
     terrain: { ...near.terrain, height, material },
-    plan: { ...near.plan, size, landing, wonders: stamped.wonders },
+    plan: {
+      ...near.plan,
+      size,
+      landing,
+      wonders: stamped.wonders,
+      lighthouses: [...(near.plan.lighthouses ?? []), ...lit],
+      finds: [...near.plan.finds, ...lit.map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass }))],
+    },
   };
 }
 

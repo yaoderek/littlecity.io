@@ -260,6 +260,10 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     // Tapped on its own stones.
     for (const b of lay.buildings) for (const c of b.cells) d.taps.push({ x: keyX(c) + 0.5, y: (keyY(c) + 0.5) * CELL_H, z: keyZ(c) + 0.5, r: 0.62 });
     if (d.taps.length === 0) d.taps.push({ x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 0.4, z: f.z + 0.5, r: 1.2 });
+  } else if (f.kind === 'beacon' && f.id.startsWith('wonder-')) {
+    // (Slice 01c) A wonder's light: no beacon tower, the wonder is its tower. Its find is the water at its foot.
+    d.top = { x: f.x + 0.5, y: SEA_Y + 2.4, z: f.z + 0.5 };
+    d.taps = [{ x: f.x + 0.5, y: SEA_Y + 0.2, z: f.z + 0.5, r: 1.6 }];
   } else if (f.kind === 'beacon') {
     const lay = beaconLay(shape, f);
     const p = lay.foot;

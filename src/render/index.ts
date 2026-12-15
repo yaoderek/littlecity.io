@@ -82,7 +82,7 @@ import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { coverOf } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
-import { LAMP_REACH, MAX_LAMPS } from './mist';
+import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
@@ -323,6 +323,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistReveal: { value: new THREE.Vector4() },
     uMistTime: { value: 0 },
     uMistLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
+    // (Slice 01c) The wonders' boxes: their pieces stand over the mist (mist.ts WONDER_SIGHT).
+    uMistWonders: { value: WONDER_BOXES.map(([x0, z0, x1, z1]) => new THREE.Vector4(x0, z0, x1, z1)) },
     // The weather on the cloud: how far the wind has carried its banks (x, z), the fog, the rain.
     uMistSky: { value: new THREE.Vector4() },
     // The cloud's colours through the day (render/cloud.ts), set each frame while a mist is drawn.
@@ -639,7 +641,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let others: { x: number; z: number; reach: number }[] = [];
   const putLamps = (): void => {
     const u = mistUniforms.uMistLamps.value;
-    const all = [...(lamp ? [{ x: lamp.x, z: lamp.z, reach: LAMP_REACH }] : []), ...others];
+    const all = [...(lamp ? [{ x: lamp.x, z: lamp.z, reach: Math.max(LAMP_REACH, NEAR_CLEAR) }] : []), ...others];
     u.forEach((v, i) => {
       const s = all[i];
       if (s) v.set(s.x, s.z, s.reach, 1);
@@ -980,7 +982,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       lens = null;
       return;
     }
-    const f = (lens = eyeFrame(eyePose, width, height, false));
+    // (The one big world has no map's centre to keep to: an eye far from its middle drew nothing nearer than
+    // its distance from there less EYE_REACH, about 65 columns off home, so her own boat and the lighthouse
+    // beside her were never drawn at the helm. The Free island keeps its own.)
+    const f = (lens = eyeFrame(eyePose, width, height, Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT));
     perspCamera.fov = (Math.atan(f.tanY) * 2 * 180) / Math.PI;
     perspCamera.aspect = width / height;
     perspCamera.near = f.near;

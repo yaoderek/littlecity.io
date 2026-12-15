@@ -681,6 +681,12 @@ void main(){
         mc = mix(mc, mistToneBehind(behind, 0.5), tall);
       }
     }
+    // (Slice 01c) The wonders stand over the mist: a wonder's pieces within its sight of the eye show through the
+    // cloud, softened by distance but plain as a shape, never gone into the bank.
+    float wonder = (1.0 - bg) * mistWonder(wp, uEye.xz, uFogY);
+    tall *= 1.0 - wonder;
+#else
+    float wonder = 0.0;
 #endif
     // Explored ground (Derek, 2026-12-09: "boats should blaze a path outwards"): the mist lifted to a thin
     // veil, so the sea, the coasts and what stands there show in their own colours, a little paler and
@@ -698,6 +704,7 @@ void main(){
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
     float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
     fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, lampSeen) * low * (1.0 - step(0.996, glow));
+    fogged *= 1.0 - wonder;
     // (By night open water is moonlit: lighter and bluer than the night's cloud.)
     g += night * water * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a

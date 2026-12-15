@@ -87,8 +87,12 @@ describe("The chain's names", () => {
   test('eleven names by number, and by id', () => {
     expect(Array.from({ length: 11 }, (_, i) => nameOf(i + 1))).toEqual(['Firstlight', 'The Dry Lamp', 'The Fallen Tower', "Wreckers' Rock", 'The Mole Light', 'The Red Fort', 'The Iron Wall', 'The Anchorage', 'The Sealed Light', 'The Gate', 'The Great Lighthouse']);
     expect(nameOf(0)).toBe('');
-    expect(nameOf(12)).toBe('');
+    // (Slice 01c) 12 to 20: the wonders' lights, in the chart's order.
+    expect(nameOf(12)).toBe('The World Tree');
+    expect(nameOf(20)).toBe('The Floating Isles');
+    expect(nameOf(21)).toBe('');
     const { e } = opened(scene);
+    expect(lighthouseName(e, 'wonder-world-tree')).toBe('The World Tree');
     expect(lighthouseName(e, 'beacon-4')).toBe("Wreckers' Rock");
     expect(lighthouseName(e, 'fort:red-sails')).toBe('The Red Fort');
     expect(lighthouseName(e, GREAT.id)).toBe('The Great Lighthouse');
