@@ -23,14 +23,6 @@ describe('the almanac’s pages', () => {
     const thrower = { suggestions: () => [], snapshot: () => { throw new Error('x'); } } as unknown as Parameters<typeof almanacPages>[0];
     expect(almanacPages(thrower, null)).toEqual({ next: [], found: [], offered: [], made: 0 });
   });
-  test('(Home 08c2) a building the storyteller told of and not found yet leads the page, ribboned; once found it is on the facing page', () => {
-    const told = almanacPages(empire([], ['park', 'lookout-cottage', 'plinth', 'orchard']), null, ['orchard']);
-    expect(told.next).toEqual(['orchard', 'park', 'lookout-cottage']);
-    expect(told.offered.filter((x) => x === 'orchard')).toHaveLength(1);
-    const found = almanacPages(empire(['orchard'], ['park', 'plinth']), null, ['orchard']);
-    expect(found.next).toEqual(['park', 'plinth']);
-    expect(found.found).toContain('orchard');
-  });
 });
 
 describe('a building drawn as its Blocks', () => {

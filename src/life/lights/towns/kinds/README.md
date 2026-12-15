@@ -12,7 +12,6 @@ who comes from her pier. Today `harbour/` covers every character.
 3. `<name>.rules.ts` default-exports `defineKind({...})` (`src/empire/lights/neighbours/slots.ts`):
    - `name`: the folder's; `covers`: the characters;
    - `makes`: by character, the goods one of which a town of it makes (match the town-maker's `MAKES`);
-   - `wants`: want folders' names in order (`../wants/`);
    - `lines`: keys of its lines file: `greet` by stance (`wary`, `neutral`, `friendly`), `makes` ({good}),
      `terms` ({gold}: her price to join), `redSails` (said, when she is not wary, of a nation placed and not yet met: `../../nations/`);
      each may use {town};

@@ -4,7 +4,7 @@
 // .context/platform-13/.
 //
 //   npm run -s build
-//   tools/turn.sh gpu node src/life/lights/tag/testing/shots.mjs [--only quay,launch,storyteller,tide,gun,red-fort]
+//   tools/turn.sh gpu node src/life/lights/tag/testing/shots.mjs [--only quay,launch,gun,red-fort]
 //
 // It serves dist/ itself on port 5359 (vite preview) and stops it at the end. What each run reads is printed.
 
@@ -35,33 +35,6 @@ const tags = (page) =>
         return { ui: b.dataset.ui, how: b.dataset.how, lacking: b.classList.contains('lc-sea-lacking'), words: b.querySelector('b')?.textContent ?? '', mark: !!b.querySelector('.lc-act-how'), x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
       }),
   );
-
-/** The hand over the canvas: a grid of points, each read after the pointer moves there. */
-async function hands(page, step = 24, box = [20, 60, 1420, 860]) {
-  const out = [];
-  for (let y = box[1]; y < box[3]; y += step)
-    for (let x = box[0]; x < box[2]; x += step) {
-      await page.mouse.move(x, y);
-      const c = await page.evaluate(() => document.querySelector('canvas')?.style.cursor ?? '');
-      if (c === 'pointer') out.push([x, y]);
-    }
-  return out;
-}
-
-/** Marks the points read as a hand (small rings) for the picture, then takes them away. */
-const ring = (page, pts) =>
-  page.evaluate((pts) => {
-    const d = document.createElement('div');
-    d.id = 'p13-rings';
-    d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999';
-    for (const [x, y] of pts) {
-      const s = document.createElement('div');
-      s.style.cssText = `position:absolute;left:${x - 4}px;top:${y - 4}px;width:8px;height:8px;border-radius:50%;border:2px solid #d33`;
-      d.appendChild(s);
-    }
-    document.body.appendChild(d);
-  }, pts);
-const unring = (page) => page.evaluate(() => document.getElementById('p13-rings')?.remove());
 
 /** For `secs`: the said pills (`.lc-sea-pop`) and the passing lines seen, sampled every 250 ms. */
 async function watch(page, secs, fire) {
@@ -115,23 +88,6 @@ const RUNS = {
     await page.evaluate(() => void window.__lc.sea.takeHelm());
     await page.waitForTimeout(2500);
     console.log('   at the helm', JSON.stringify(await tags(page)));
-  },
-  async storyteller(page) {
-    await page.waitForTimeout(Number(flags.wait ?? 4000));
-    console.log('   he', JSON.stringify(await page.evaluate(() => window.__lc.storyteller?.debug?.() ?? null)));
-    const pts = [...(await hands(page)), ...(await hands(page, 8, [760, 300, 1000, 460]))];
-    console.log('   hand at', pts.length, 'points', JSON.stringify(pts.slice(0, 40)));
-    await ring(page, pts);
-    await shot(page, 'hand-storyteller');
-    await unring(page);
-  },
-  async tide(page) {
-    await page.waitForTimeout(4000);
-    const pts = await hands(page);
-    console.log('   hand at', pts.length, 'points', JSON.stringify(pts.slice(0, 40)));
-    await ring(page, pts);
-    await shot(page, 'hand-tide');
-    await unring(page);
   },
   async gun(page) {
     await page.evaluate(() => void window.__lc.sea.takeHelm());

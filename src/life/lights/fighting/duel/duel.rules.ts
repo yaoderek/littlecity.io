@@ -45,7 +45,6 @@ import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, tak
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
-import { neighboursBag } from '@/empire/lights/neighbours/bag';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
@@ -367,15 +366,8 @@ export default defineRules<DuelBag, Duel>({
     const tell = (what: Told['what'], foe: string | null, n?: number, more?: Partial<Told>): void => {
       told.push({ what, at: s.played, foe, ...(n === undefined ? {} : { n }), ...more });
     };
-    /** What was aboard this craft goes down with her: the first boat's hold. (Slice 01: nothing rides for the lighthouses.) */
-    const loseCargo = (c: FoeCraft): LostWith | null => {
-      // (Slice 01: no oil or blocks go aboard any more; only the towns' hold.)
-      if (c.ship !== null) return null;
-      const nb = neighboursBag(s);
-      const goods = nb.hold;
-      nb.hold = null;
-      return goods ? { oil: 0, blocks: 0, goods } : null;
-    };
+    /** What was aboard this craft goes down with her: nothing rides any more (Slice 01: no oil or blocks; Slice 03: no towns' hold). */
+    const loseCargo = (_c: FoeCraft): LostWith | null => null;
     /** The guns fitted on this craft go down with her. */
     const loseGuns = (key: string): void => {
       const g = s.content.gun as { fitted?: boolean; fits?: Record<string, unknown> } | undefined;

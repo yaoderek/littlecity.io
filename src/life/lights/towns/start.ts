@@ -254,7 +254,7 @@ export function startTowns(host: TownsHost): Towns {
     if (p) piers.set(tw.id, p);
   }
   const stand = groundAt(world, host.height, size);
-  useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: ringBell, home: { x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 } });
+  useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: ringBell });
   const offMet = empire.on('met', () => (readIn = 0));
   const offTraded = empire.on('traded', () => (readIn = 0));
   // (Neighbours 05) A town joins (asked, or a lighthouse relit): her banner changes at the next read, her people

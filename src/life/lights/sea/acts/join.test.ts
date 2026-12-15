@@ -10,8 +10,6 @@ import { orchardTown, play, town, TOWNS } from '@/empire/lights/testing';
 import { addLines } from '@/i18n';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
 import harbourLines from '@/life/lights/towns/kinds/harbour/harbour.lines';
-import apples from '@/life/lights/towns/wants/apples/apples.rules';
-import applesLines from '@/life/lights/towns/wants/apples/apples.lines';
 import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
 import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
 import { useTownsAtSea } from '@/life/lights/towns/hail';
@@ -25,9 +23,8 @@ import lines from './towns.lines';
 addLines(lines.byLang);
 addLines(actsLines.byLang);
 addLines(harbourLines.byLang);
-addLines(applesLines.byLang);
 
-const CONTENT = [harbour, apples, blocks, aLoad];
+const CONTENT = [harbour, blocks, aLoad];
 const HALE = { ...TOWNS[0]!, character: 'harbour' as const };
 const BERTH = { x: 110, z: 90 };
 const hale: WorldTown = { ...HALE, berth: BERTH, banner: { x: 120, y: 2, z: 90 }, cells: 0 } as WorldTown;
@@ -85,9 +82,9 @@ describe('asking a town to join', () => {
     expect(e.gold).toBe(200);
     expect(e.towns().find((q) => q.id === 'hale')!.joined).toBe(true);
     expect(neighboursOf(e).joinPrice('far')).toBe(1200);
-    // Joined: she is yours; nothing more is asked at her pier (no join, no hail, no give).
+    // Joined: she is yours; nothing more is asked at her pier (no join, no hail).
     expect(inReach(allActs(), w).some((q) => q.act.name === 'join')).toBe(false);
-    expect(inReach(allActs(), w).some((q) => q.act.name === 'hail' || q.act.name === 'give')).toBe(false);
+    expect(inReach(allActs(), w).some((q) => q.act.name === 'hail')).toBe(false);
   });
 
   it('short of gold the word stays and E says "Not enough gold yet", taking nothing', () => {
@@ -103,12 +100,12 @@ describe('asking a town to join', () => {
     expect(e.towns().find((q) => q.id === 'hale')!.joined).toBe(false);
   });
 
-  it('not friendly: no join word, her hail as before', () => {
+  it('not friendly: no join word, and no second hail (she is hailed already)', () => {
     const e = empire(1000, STANDING.start);
     atSea(e);
     const w = world(e);
     expect(inReach(allActs(), w).some((q) => q.act.name === 'join')).toBe(false);
-    expect(ringed(inReach(allActs(), w), null)?.act.word(w, ringed(inReach(allActs(), w), null)!.target)).toBe('Ask Hale what she needs');
+    expect(inReach(allActs(), w).some((q) => q.act.name === 'hail')).toBe(false);
   });
 
   it('her joining is played once: her people asked onto her pier, and "Hale is yours" said once after a moment', () => {

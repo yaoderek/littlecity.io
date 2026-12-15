@@ -581,7 +581,7 @@ export function createLightsUi(o: {
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
-      // storyteller, the tide's piece) or a met town; nothing held in the tray and no card open.
+      // visitor) or a met town; nothing held in the tray and no card open.
       // (Only its own hand: the interface's grab while a view is dragged is left alone.)
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;

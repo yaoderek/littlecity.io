@@ -889,10 +889,30 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
 
 // ── the shell's door: bootLights calls this for ?empire=new&ready=… and ?empire=scenes ───────────────
 
+/**
+ * (Slice 03.) Scenes that only showed a thing since cut from the game: each old link opens the nearest kept
+ * scene instead of the list.
+ */
+export const CUT_SCENES: Readonly<Record<string, string>> = {
+  // Take-on, give and the alongside-pier rules.
+  'take-on': 'trader',
+  'take-on-berth': 'trader',
+  'take-on-creek': 'trader',
+  // The tide's keepsakes, the storyteller, the lamplighter and the fire circle.
+  tide: 'town',
+  keepsakes: 'town',
+  'keepsakes-night': 'night',
+  storyteller: 'town',
+  lamplighter: 'town',
+  'fire-circle': 'night',
+  'fire-circle-town': 'town',
+};
+
 /** A scene's boot for the address (and, in a page, the camera and the flag once it is up); the list for `scenes`. */
 export function readyBoot(params: URLSearchParams, now: number, say: string[]): LightsBoot {
   const asked = params.get('empire');
-  const name = params.get('ready') as SceneId | null;
+  const ready = params.get('ready');
+  const name = (ready !== null && Object.hasOwn(CUT_SCENES, ready) ? CUT_SCENES[ready]! : ready) as SceneId | null;
   const scene = SCENES.find((s) => s.id === name && !s.stub) ?? (name === 'fresh' ? { id: 'fresh' as const } : undefined);
   const found = scene ? undefined : FOUND.find((s) => s.id === name);
   const seed = params.has('seed') ? Number(params.get('seed')) | 0 : 7;

@@ -4,7 +4,6 @@
 
 import { describe, expect, test } from 'vitest';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
-import apples from '@/life/lights/towns/wants/apples/apples.rules';
 import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
 import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
 import redSails from '@/life/lights/nations/red-sails/red-sails.rules';
@@ -14,7 +13,7 @@ import { JOIN, STANDING, TOWN_DAY } from '../tuning';
 import { NEIGHBOURS_BAG } from './bag';
 import { neighboursOf } from './rules';
 
-const CONTENT = [harbour, apples, blocks, aLoad, redSails];
+const CONTENT = [harbour, blocks, aLoad, redSails];
 
 /** An empire in chapter 4 with the towns' content, seeing the orchard town; `extra` laid over its save. */
 function start(extra: Record<string, unknown> = {}) {
@@ -27,15 +26,6 @@ function start(extra: Record<string, unknown> = {}) {
   const at = play(e, 1);
   return { e, at, n: neighboursOf(e), standing: (id: string) => e.towns().find((x) => x.id === id)!.standing };
 }
-/** The same, its orchard holding `apples` (Home's stock, of which 10 are kept). */
-function withApples(apples: number, extra: Record<string, unknown> = {}) {
-  const first = start(extra);
-  const orchard = first.e.producers().find((p) => p.kind === 'orchard')!;
-  const snap = first.e.snapshot() as { content: Record<string, Record<string, unknown>> };
-  snap.content['@home'] = { ...snap.content['@home'], stock: { [orchard.key]: { apples } } };
-  return start({ ...snap, ...extra });
-}
-
 describe('the hail', () => {
   test('meets a town not met and gives +5 once; a second hail gives nothing', () => {
     const { e, n, standing } = start();
@@ -57,28 +47,27 @@ describe('the hail', () => {
     expect(standing('hale')).toBe(STANDING.start + STANDING.hailed);
   });
 
-  test('what she says: greeting by stance, her make, her want; her terms when friendly; red sails when placed and not met (friendly or neutral towns)', () => {
+  test('what she says: greeting by stance, her make; her terms when friendly; red sails when placed and not met (friendly or neutral towns)', () => {
     const { e, n } = start();
     const keys = () => n.hailWords('hale').map((w) => w.key);
-    expect(keys()).toEqual(['harbour.greetNeutral', 'harbour.makes', 'apples.asks']);
+    expect(keys()).toEqual(['harbour.greetNeutral', 'harbour.makes']);
     expect(n.hailWords('hale')[1]).toMatchObject({ town: 'Hale', good: 'wool' });
-    expect(n.hailWords('hale')[2]).toMatchObject({ good: 'apples' });
 
     const snap = e.snapshot() as { towns: Record<string, { standing: number }> };
     snap.towns.hale!.standing = STANDING.friendly;
     const f = start(snap);
-    expect(f.n.hailWords('hale').map((w) => w.key)).toEqual(['harbour.greetFriendly', 'harbour.makes', 'apples.asks', 'harbour.terms']);
-    expect(f.n.hailWords('hale')[3]!.gold).toBe(JOIN.prices[0]);
+    expect(f.n.hailWords('hale').map((w) => w.key)).toEqual(['harbour.greetFriendly', 'harbour.makes', 'harbour.terms']);
+    expect(f.n.hailWords('hale')[2]!.gold).toBe(JOIN.prices[0]);
 
     // (Neighbours 06) The Red Sails placed, her entry installed: a neutral town warns of her; a wary one does not.
     snap.towns.hale!.standing = STANDING.start;
     const nu = start(snap);
     nu.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
-    expect(nu.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetNeutral', 'harbour.makes', 'apples.asks', 'harbour.redSails']);
+    expect(nu.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetNeutral', 'harbour.makes', 'harbour.redSails']);
     snap.towns.hale!.standing = 10;
     const w = start(snap);
     w.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
-    expect(w.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetWary', 'harbour.makes', 'apples.asks']);
+    expect(w.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetWary', 'harbour.makes']);
   });
 
   test('with no kind installed she says nothing (an empire made without its content)', () => {
@@ -86,48 +75,6 @@ describe('the hail', () => {
     const e = createEmpire(1, { ...base, chapter: 4 }, 0, []);
     e.setTowns(TOWNS);
     expect(neighboursOf(e).hailWords('hale')).toEqual([]);
-    expect(neighboursOf(e).wantOf('hale')).toBeNull();
-  });
-});
-
-describe('her want, carried', () => {
-  test('the hold takes one load from Home\'s stock; refused at none, or with something aboard', () => {
-    const none = start();
-    expect(none.n.takeOn('apples')).toBe('none');
-    expect(none.n.hold).toBeNull();
-
-    const { e, n } = withApples(15);
-    const had = e.stock('apples');
-    expect(had).toBeGreaterThan(0);
-    expect(n.takeOn('apples')).toBeNull();
-    expect(n.hold).toBe('apples');
-    expect(e.stock('apples')).toBe(had - 1);
-    expect(n.takeOn('apples')).toBe('aboard');
-    expect(e.stock('apples')).toBe(had - 1);
-
-    // (Slice 01) An old save with oil aboard: nothing is carried any more, so the hold takes the load.
-    const loaded = withApples(15, { chain: { ...(e.snapshot() as { chain: Record<string, unknown> }).chain, aboard: { oil: 1, blocks: 0, craft: null, since: 0, sunk: false } } });
-    expect(loaded.n.takeOn('apples')).toBeNull();
-  });
-
-  test('given at her pier: +8, her want met, the next of her kind\'s list hers (none after apples); saved', () => {
-    const { e, n, standing } = withApples(15);
-    n.hail('hale');
-    expect(n.give('hale')).toBe('empty');
-    expect(n.wantOf('hale')!.name).toBe('apples');
-    n.takeOn('apples');
-    const before = standing('hale');
-    expect(n.give('hale')).toBeNull();
-    expect(standing('hale')).toBe(before + STANDING.want);
-    expect(n.hold).toBeNull();
-    expect(n.wantsMet('hale')).toEqual(['apples']);
-    expect(n.wantOf('hale')).toBeNull();
-
-    const back = createEmpire(1, e.snapshot(), 0, CONTENT);
-    back.setTowns(TOWNS);
-    expect(neighboursOf(back).wantsMet('hale')).toEqual(['apples']);
-    expect(neighboursOf(back).wantOf('hale')).toBeNull();
-    expect(neighboursOf(back).hailed('hale')).toBe(true);
   });
 });
 
@@ -244,7 +191,7 @@ describe('joining for a price', () => {
 });
 
 describe('a save from before this order', () => {
-  test('loads with every town\'s stance and route as it was, met towns read as hailed, the hold empty', () => {
+  test('loads with every town\'s stance and route as it was, met towns read as hailed; a cut hold and wants met are dropped', () => {
     const first = start();
     const snap = first.e.snapshot() as { towns: Record<string, Record<string, unknown>>; content: Record<string, unknown> };
     snap.towns = {
@@ -261,13 +208,19 @@ describe('a save from before this order', () => {
     const n = neighboursOf(old);
     expect(n.hailed('hale')).toBe(true);
     expect(n.hail('hale')).toBe(false);
-    expect(n.hold).toBeNull();
     expect(n.joinPrice('hale')).toBe(800);
+
+    // (Slice 03) A bag from before take-on and give were cut: its hold, wants met and loads are read and dropped.
+    snap.content[NEIGHBOURS_BAG] = { towns: { hale: { hailed: true, met: ['apples'], loads: 1, quiet: 3 } }, hold: 'apples', joins: 1 };
+    const cut = createEmpire(1, snap, 0, CONTENT);
+    cut.setTowns(TOWNS);
+    expect(neighboursOf(cut).hailed('hale')).toBe(true);
+    expect(neighboursOf(cut).joinPrice('hale')).toBe(JOIN.prices[1]);
+    expect(JSON.stringify((cut.snapshot() as { content: Record<string, unknown> }).content[NEIGHBOURS_BAG])).not.toMatch(/hold|loads|apples/);
 
     snap.content[NEIGHBOURS_BAG] = { towns: 'broken', hold: 'gold', joins: -4 };
     const broken = createEmpire(1, snap, 0, CONTENT);
     broken.setTowns(TOWNS);
-    expect(neighboursOf(broken).hold).toBeNull();
     expect(broken.towns()[0]!.stance).toBe('friendly');
   });
 });
