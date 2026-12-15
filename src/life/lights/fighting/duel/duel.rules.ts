@@ -44,6 +44,7 @@ import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
 import { neighboursBag } from '@/empire/lights/neighbours/bag';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -299,6 +300,11 @@ interface Aim {
   away: boolean;
 }
 
+/** What the duel has told on each context (its `told`), for other rules to read (Slice 02: the wreckage of a sunk ship of hers). */
+const toldBy = new WeakMap<Ctx, () => readonly Told[]>();
+/** The duel's `told` on this context, the last DUEL.kept seconds' (none before the duel is installed). */
+export const duelTold = (ctx: Ctx): readonly Told[] => toldBy.get(ctx)?.() ?? [];
+
 export default defineRules<DuelBag, Duel>({
   name: 'duel',
   read(saved) {
@@ -345,6 +351,7 @@ export default defineRules<DuelBag, Duel>({
     let balls: DuelBall[] = [];
     let falls: DuelFall[] = [];
     let told: Told[] = [];
+    toldBy.set(ctx, () => told);
     /** The prizes seen last tick (null until the first: a prize loaded from a save is not news). */
     let prizesSeen: Set<string> | null = null;
 

@@ -11,7 +11,7 @@
 // A ball of hers (or her fleet's) that strikes a gun is a blast on its tower (`blasts`, drawn and done by the blast
 // show). Only blasts break a tower: a tower blasted to rubble loses its gun, and the gun is gone for good (its
 // tower is the world's, and the world keeps its ruins: src/life/mischief, `keep`). A gun lost is told (`lost`):
-// the wreckage of its tower floats where it fell.
+// the wreckage of its tower floats where it fell (`gunsLostOf`, read by ../wreckage).
 //
 // While any gun of a wonder stands its light cannot be lit: `gunsStanding(ctx, id)` says how many stand, for the
 // wonder's light to ask (its guard).
@@ -106,6 +106,10 @@ export function gunStands(w: World, cell: CellKey): boolean {
 }
 
 const byCtx = new WeakMap<Ctx, () => readonly WonderGun[]>();
+const lostBy = new WeakMap<Ctx, () => readonly GunLost[]>();
+
+/** The guns lost on this context, the last minute's (the wreckage of their towers: ../wreckage). */
+export const gunsLostOf = (ctx: Ctx): readonly GunLost[] => lostBy.get(ctx)?.() ?? [];
 
 /** How many of a wonder's guns stand now (0: none, or it has none): while any stands, its light cannot be lit. */
 export function gunsStanding(ctx: Ctx, wonder: string): number {
@@ -156,6 +160,7 @@ export default defineRules<Record<string, never>, WonderGuns>({
       return up;
     };
     byCtx.set(ctx, standingNow);
+    lostBy.set(ctx, () => lost);
 
     ctx.claimFoes(
       OWNER,

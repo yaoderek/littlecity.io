@@ -82,8 +82,12 @@ describe('the acts at sea', () => {
     const fitted = world(finds, { x: 20.5, z: 20.5 }, { town: () => (rowed++, true) });
     const again = inReach(allActs(), fitted).find((o) => o.target.id === 'wreck-a')!;
     expect(again.act.word(fitted, again.target)).toBe('Salvage');
+    // (Slice 02) No boat is rowed: the wreck is salvaged at once.
+    let salvaged = 0;
+    (fitted.empire as unknown as { salvage: () => unknown }).salvage = () => (salvaged++, { gold: 0, blocks: 0 });
     expect(again.act.do(fitted, again.target)).toBe(true);
-    expect(rowed).toBe(1);
+    expect(rowed).toBe(0);
+    expect(salvaged).toBe(1);
   });
 
   it('casts the net: 25 gold of fish once the net is aboard, once a town day for each shoal', () => {

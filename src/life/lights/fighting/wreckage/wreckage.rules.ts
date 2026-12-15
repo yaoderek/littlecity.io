@@ -1,0 +1,192 @@
+// Wreckage (Slice 02, item 3). Pure.
+//
+// What goes down leaves wreckage on the water: a foe's ship sunk (any owner's but the hulk's, whose timber is its
+// own: ../foes/hulk), a ship of hers sunk (the duel's told `sunk` and `fleet-sunk`), and a gun tower of a wonder
+// fallen (../wonder-guns `lost`). It floats where it went down for WRECK.floats seconds, then goes under. Any ship
+// of hers (`shipsSeen`: hers at the helm and her fleet's) that comes within WRECK.pick of it sails through it and
+// takes it at once: its gold and its blocks go to her store there and then (`payGold` / `addBlocks`, why
+// 'salvage': the coin rises from where it floated), and the drawing says "+N gold" as it passes
+// (./wreckage.show.ts). There is no boat to put out, no heaving to and nothing to tow.
+//
+// A foe is sunk, here, when it leaves the foes' list (or stops being afloat) with its last hit fresh (within
+// WRECK.fresh seconds) or with no more than one hit left; a foe that strikes its flag (a prize) is not.
+//
+// Its bag (`state.content.wreckage`): the wreckage afloat (where, since when, what it is worth) and a counter for
+// its ids. What was taken is kept a few seconds for the drawing, not saved.
+
+import { key } from '@/core/grid';
+import { foesOf, prizesOf, shipsSeen } from '@/empire/lights/fighting/foes';
+import type { Ctx } from '@/empire/lights/shared/context';
+import { defineRules } from '@/empire/lights/shared/content';
+import { duelTold } from '../duel/duel.rules';
+import { gunsLostOf } from '../wonder-guns/wonder-guns.rules';
+
+export const WRECK = {
+  /** Seconds it floats. */
+  floats: 60,
+  /** Columns from a ship's middle at which she sails through it. */
+  pick: 2.4,
+  /** Seconds after a foe's last hit within which its going is a sinking. */
+  fresh: 4,
+  /** Seconds a taking is kept for the drawing. */
+  told: 5,
+  /** What each leaves: gold and blocks. A ship of hers by its kind (another kind: `ship`). */
+  foe: { gold: 30, blocks: 3 },
+  gun: { gold: 50, blocks: 6 },
+  ship: { gold: 20, blocks: 4 },
+  kinds: { first: { gold: 5, blocks: 2 }, dinghy: { gold: 5, blocks: 1 }, cog: { gold: 20, blocks: 4 }, galleon: { gold: 45, blocks: 8 } } as Record<string, { gold: number; blocks: number }>,
+  /** At most this many afloat at once (the oldest goes under first). */
+  most: 12,
+} as const;
+
+/** Owners whose foes leave no wreckage here (they have their own, or are not ships). */
+const NOT = new Set(['hulk', 'wonder-guns']);
+
+export type WreckFrom = 'foe' | 'ship' | 'gun';
+
+/** Wreckage afloat: its id, where (columns), since when (seconds of play), what went down, and what it is worth. */
+export interface Wreck {
+  id: number;
+  x: number;
+  z: number;
+  at: number;
+  from: WreckFrom;
+  gold: number;
+  blocks: number;
+}
+
+/** Wreckage taken: which, by which of her ships (its key), when (seconds of play). */
+export interface WreckTaken {
+  wreck: Wreck;
+  by: string;
+  at: number;
+}
+
+interface WreckageBag {
+  afloat: Wreck[];
+  n: number;
+}
+
+export interface Wreckage {
+  /** The wreckage afloat now. */
+  readonly afloat: readonly Wreck[];
+  /** Wreckage taken, the last WRECK.told seconds'. */
+  readonly taken: readonly WreckTaken[];
+  /** Seconds of play now (the drawing's clock for its float). */
+  readonly now: number;
+  /** Leaves wreckage at (x, z) now (`from` says what went down; its worth is WRECK's for that). */
+  leave(x: number, z: number, from: WreckFrom, kind?: string): Wreck;
+}
+
+const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+function readWreck(v: unknown): Wreck | null {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  if (typeof o.x !== 'number' || typeof o.z !== 'number' || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
+  const from: WreckFrom = o.from === 'ship' || o.from === 'gun' ? o.from : 'foe';
+  return { id: num(o.id, 0), x: o.x, z: o.z, at: num(o.at, 0), from, gold: Math.max(0, Math.floor(num(o.gold, 0))), blocks: Math.max(0, Math.floor(num(o.blocks, 0))) };
+}
+
+/** What wreckage of `from` (and, a ship of hers, of `kind`) is worth. */
+export function worthOf(from: WreckFrom, kind?: string): { gold: number; blocks: number } {
+  if (from === 'gun') return WRECK.gun;
+  if (from === 'foe') return WRECK.foe;
+  return (kind && WRECK.kinds[kind]) || WRECK.ship;
+}
+
+export default defineRules<WreckageBag, Wreckage>({
+  name: 'wreckage',
+  read(v) {
+    const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+    const afloat = (Array.isArray(o.afloat) ? o.afloat : []).map(readWreck).filter((w): w is Wreck => !!w);
+    return { afloat, n: Math.max(num(o.n, 0), ...afloat.map((w) => w.id + 1)) };
+  },
+  install({ ctx, bag }) {
+    const s = ctx.s;
+    let taken: WreckTaken[] = [];
+    /** Each foe as last seen: where, its hits, and when it was last hit (seconds of play). */
+    let seen = new Map<string, { x: number; z: number; owner: string; hits: number; taken: number; hitAt: number }>();
+    /** Told sinkings and lost guns already left as wreckage. */
+    const done = new WeakSet<object>();
+
+    const leave = (x: number, z: number, from: WreckFrom, kind?: string): Wreck => {
+      const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...worthOf(from, kind) };
+      bag.afloat.push(w);
+      if (bag.afloat.length > WRECK.most) bag.afloat.splice(0, bag.afloat.length - WRECK.most);
+      return w;
+    };
+
+    /** Foes gone down since the last tick. */
+    const foesSunk = (c: Ctx): boolean => {
+      let changed = false;
+      const now = new Map<string, { x: number; z: number; owner: string; hits: number; taken: number; hitAt: number }>();
+      for (const f of foesOf(c)) {
+        if (NOT.has(f.owner) || !f.afloat) continue;
+        const was = seen.get(f.id);
+        now.set(f.id, { x: f.x, z: f.z, owner: f.owner, hits: f.hits, taken: f.taken, hitAt: was && f.taken > was.taken ? s.played : (was?.hitAt ?? -Infinity) });
+      }
+      if (seen.size) {
+        const prizes = new Set(prizesOf(c).map((p) => p.id));
+        for (const [id, f] of seen) {
+          if (now.has(id) || prizes.has(id)) continue;
+          if (s.played - f.hitAt <= WRECK.fresh || f.taken >= f.hits - 1) {
+            leave(f.x, f.z, 'foe');
+            changed = true;
+          }
+        }
+      }
+      seen = now;
+      return changed;
+    };
+
+    return {
+      tick() {
+        let changed = foesSunk(ctx);
+        for (const t of duelTold(ctx)) {
+          if ((t.what !== 'sunk' && t.what !== 'fleet-sunk') || !t.sunk || done.has(t)) continue;
+          done.add(t);
+          leave(t.sunk.x, t.sunk.z, 'ship', t.sunk.kind);
+          changed = true;
+        }
+        for (const l of gunsLostOf(ctx)) {
+          if (done.has(l)) continue;
+          done.add(l);
+          leave(l.x, l.z, 'gun');
+          changed = true;
+        }
+        // Her ships sail through it: taken at once.
+        if (bag.afloat.length) {
+          const ships = shipsSeen(ctx);
+          const left: Wreck[] = [];
+          for (const w of bag.afloat) {
+            const by = ships.find((o) => Math.hypot(o.x - w.x, o.z - w.z) <= WRECK.pick);
+            if (by) {
+              const at = key(Math.max(0, Math.floor(w.x)), 0, Math.max(0, Math.floor(w.z)));
+              if (w.gold > 0) ctx.payGold(w.gold, at, 'salvage');
+              if (w.blocks > 0) ctx.addBlocks(w.blocks, at, 'salvage');
+              taken.push({ wreck: w, by: by.key, at: s.played });
+              changed = true;
+            } else if (s.played - w.at >= WRECK.floats) changed = true;
+            else left.push(w);
+          }
+          bag.afloat = left;
+        }
+        if (taken.length && taken[0]!.at < s.played - WRECK.told) taken = taken.filter((t) => t.at >= s.played - WRECK.told);
+        if (changed) ctx.emit('changed', null);
+        return changed;
+      },
+      api: {
+        get afloat() {
+          return bag.afloat;
+        },
+        get taken() {
+          return taken;
+        },
+        get now() {
+          return s.played;
+        },
+        leave,
+      },
+    };
+  },
+});
