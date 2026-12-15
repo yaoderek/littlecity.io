@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { askHelm, HELM_VIEW, helmJob, takeHerHelm, TILT, type HelmClick } from './helm';
+import { askHelm, HELM_VIEW, helmJob, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
@@ -195,5 +195,47 @@ describe('(Lighthouses 08b) the craft she takes', () => {
     (voyage as { helm: boolean }).helm = false;
     expect(helmJob().start(ctx, target)).toBe(true);
     expect(took).toEqual([4, 4]);
+  });
+});
+
+describe('(Slice 01b) the eye near a wonder', () => {
+  test('within reach and looking at it, the eye draws back slowly until the whole of it shows, and eases back in as she sails off; never a snap', () => {
+    const boat = { x: 100, z: 100, heading: 0, speed: 0, throttle: 0 };
+    const voyage = { repaired: true, relighting: null, launching: false, helm: false, boat, held: 0, rough: 0, reached: null, course: null, steer: 0, throttle: 0, craft: { kind: 'first', ship: null }, takeHelm: () => {}, on: () => () => {}, isLit: () => false };
+    const eyes: EyePose[] = [];
+    const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: (p) => eyes.push(p), hint: () => {}, show: () => {}, leave: () => {} };
+    // A wonder 64 columns ahead of her bow (heading 0 looks toward -z), 70 high and 40 across; null once she is off.
+    let there = true;
+    const wonder = { x: 100, z: 36, top: 70, across: 40 };
+    const job = helmJob();
+    job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, mouseLook: true, wonder: () => (there ? wonder : null) });
+    const far = (): number => Math.hypot(eyes[eyes.length - 1]!.eye[0] - boat.x, eyes[eyes.length - 1]!.eye[2] - boat.z);
+    job.step(0.05, none);
+    const close = far();
+    let last = close, jump = 0;
+    for (let i = 0; i < 200; i++) {
+      job.step(0.05, none);
+      jump = Math.max(jump, Math.abs(far() - last));
+      last = far();
+    }
+    // Drawn well back; the whole of it in the picture: its top and her hull both inside the view's height.
+    expect(last).toBeGreaterThan(close + 10);
+    const e = eyes[eyes.length - 1]!;
+    const toEye = Math.hypot(e.eye[0] - wonder.x, e.eye[2] - wonder.z);
+    const topAngle = (Math.atan2(wonder.top - e.eye[1], toEye) * 180) / Math.PI;
+    const hullAngle = (Math.atan2(-e.eye[1], far()) * 180) / Math.PI;
+    expect(topAngle).toBeLessThan(e.pitch + e.fov / 2);
+    expect(hullAngle).toBeGreaterThan(e.pitch - e.fov / 2);
+    // Sailed off (out of reach): it eases back in behind her.
+    there = false;
+    for (let i = 0; i < 200; i++) {
+      job.step(0.05, none);
+      jump = Math.max(jump, Math.abs(far() - last));
+      last = far();
+    }
+    expect(last).toBeLessThan(close + 2);
+    // Never more than a step's small share at once.
+    expect(jump).toBeLessThan(2);
+    expect(WONDER.ease).toBeLessThan(1.5);
   });
 });

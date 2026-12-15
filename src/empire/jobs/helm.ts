@@ -25,7 +25,8 @@
 //
 // The chase eye follows her heading a moment late (a turn is felt), rides the swell a little, pulls back
 // as she gathers way, rises over land that would stand between it and her, and near a beacon draws back
-// to hold her and its lamp together.
+// to hold her and its lamp together. (Slice 01b) Near a wonder it pulls back and up, slowly, so the whole of it
+// shows, and eases back in as she sails off or looks away.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { t } from '@/i18n';
@@ -44,6 +45,11 @@ export interface HelmTarget {
   brail(on: boolean): void;
   /** The land's height at a column (terrain levels, 0 for the sea): the eye keeps her in sight over it. */
   ground?(x: number, z: number): number;
+  /**
+   * (Slice 01b) The standing wonder nearest her within `WONDER.reach` of its edge: its middle, its top's height
+   * over the sea and its width (world units), or null. The eye draws back to show the whole of it.
+   */
+  wonder?(x: number, z: number): { x: number; z: number; top: number; across: number } | null;
   /** Where a find is (a beacon's lamp is held in view beside her). */
   find?(id: string): { x: number; z: number; kind: string } | null;
   /** A phone: the stick's words instead of the keys'. */
@@ -132,12 +138,26 @@ export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZ
  */
 export const TILT = { lift: 10, ahead: 9, up: 5, down: 8, per: 0.5 } as const;
 
+/**
+ * (Slice 01b) The eye near a wonder: whole within `full` columns of its edge, nothing past `reach`; it eases
+ * there at `ease` a second (slow: never a snap); `room` the margin round the whole of it in the picture, and
+ * `rise` how high the eye climbs and `aim` the height it looks at, as shares of its height; `elev` the eye's
+ * height over her (degrees) there, low, so her ship and the whole wonder share the picture.
+ */
+export const WONDER = { full: 50, reach: 90, ease: 0.7, room: 1.3, rise: 0.1, aim: 0.42, elev: 11 } as const;
+
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
 /** The eye rises at most this much over land between it and her. */
 const LIFT = 4;
 /** Half the hull's length (world units). */
 const HALF = 1.55;
+
+/** 0 below 0, 1 above 1, eased between. */
+const smooth = (t: number): number => {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+};
 
 export function helmJob(): HelmJob {
   let ctx: JobContext | null = null;
@@ -148,6 +168,10 @@ export function helmJob(): HelmJob {
   let pull = 0;
   let lift = 0;
   let near = 0;
+  /** (Slice 01b) How far the eye has drawn back to show a wonder whole (0 to 1). */
+  let wonderK = 0;
+  /** (Slice 01b) The wonder the eye last drew back for: held while it eases back in after she sails off. */
+  let lastWonder: { x: number; z: number; top: number; across: number } | null = null;
   let dragged = 0;
   let tookBack = 0;
   let userYaw = 0;
@@ -194,6 +218,8 @@ export function helmJob(): HelmJob {
       pull = 0;
       lift = 0;
       near = 0;
+      wonderK = 0;
+      lastWonder = null;
       dragged = 0;
       tookBack = 0;
       userYaw = userElev = 0;
@@ -271,20 +297,43 @@ export function helmJob(): HelmJob {
       const lamp = f && f.kind === 'beacon' && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) < 16 ? { x: f.x + 0.5, z: f.z + 0.5, y: (target.ground?.(f.x, f.z) ?? 1) * CELL_H + 4.6 } : null;
       near += ((lamp ? 1 : 0) - near) * Math.min(1, dt * 1.5);
       const nearA = near * auto;
-      const back = CHASE.back + pull * 1.5 + nearA * 4;
-      const up = CHASE.up + pull * 0.4 + nearA * 2.2;
+      // (Slice 01b) A wonder near, and the view toward it: back and up until the whole of it shows. By her place
+      // and the view's way, eased slowly, so the eye never snaps; sailing off or looking away eases it back in.
+      const found = target.wonder?.(boat.x, boat.z) ?? null;
+      if (found) lastWonder = found;
+      else if (wonderK < 0.001) lastWonder = null;
+      const wd = lastWonder;
+      let wonderWant = 0, wonderBack = 0, wonderUp = 0;
+      if (wd) {
+        const dx = wd.x - boat.x, dz = wd.z - boat.z;
+        const dw = Math.max(1, Math.hypot(dx, dz));
+        const half = wd.across / 2;
+        const vr = ((camYaw + userYaw) * Math.PI) / 180;
+        const facing = (-Math.sin(vr) * dx - Math.cos(vr) * dz) / dw;
+        wonderWant = !found ? 0 : smooth(1 - (dw - half - WONDER.full) / (WONDER.reach - WONDER.full)) * smooth((facing - 0.2) / 0.5);
+        const tanV = Math.tan((CHASE.fov * Math.PI) / 360);
+        const need = WONDER.room * Math.max(wd.top / 2 / tanV, half / (tanV * target.aspect()));
+        wonderBack = Math.max(0, need - dw);
+        wonderUp = wd.top * WONDER.rise;
+      }
+      wonderK += (wonderWant - wonderK) * Math.min(1, dt * WONDER.ease);
+      const wk = wonderK * auto;
+      const back = CHASE.back + pull * 1.5 + nearA * 4 + wk * wonderBack;
+      const up = CHASE.up + pull * 0.4 + nearA * 2.2 + wk * wonderUp;
       // Round her: the chase line turned by the player's look, its height and distance theirs within limits.
       const D = Math.hypot(back, up) * zoom;
       const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, (Math.atan2(up, back) * 180) / Math.PI + userElev));
       userElev = elev - (Math.atan2(up, back) * 180) / Math.PI;
       const yr = ((camYaw + userYaw) * Math.PI) / 180;
       const lx = -Math.sin(yr), lz = -Math.cos(yr);
-      const hd = D * Math.cos((elev * Math.PI) / 180);
+      // (Slice 01b) Near a wonder the eye comes down low behind her: her ship and the whole of it in one picture.
+      const eyeElev = elev + (WONDER.elev - elev) * wk;
+      const hd = D * Math.cos((eyeElev * Math.PI) / 180);
       const port = CHASE.port * auto;
       const ex = boat.x - lx * hd + lz * port;
       const ez = boat.z - lz * hd - lx * port;
       // Over land between the eye and her it rises until she is clear (not while the player looks).
-      const base = SEA_Y + D * Math.sin((elev * Math.PI) / 180);
+      const base = SEA_Y + D * Math.sin((eyeElev * Math.PI) / 180);
       const need = blocked(ex, base + lift, ez, boat.x, boat.z) * 1.2 * auto;
       const want = need > 0 ? Math.min(LIFT, lift + need) : auto > 0.5 && blocked(ex, base, ez, boat.x, boat.z) > 0 ? lift : 0;
       lift += (want - lift) * Math.min(1, dt * (want > lift ? 2.5 : 0.8));
@@ -299,6 +348,12 @@ export function helmJob(): HelmJob {
         tz += (((boat.z + lamp.z) / 2) - tz) * nearA;
         ty += (lamp.y * 0.45 - ty) * nearA;
       }
+      if (wd && wk > 0) {
+        // (Slice 01b) It looks at the wonder's middle, a little under half way up (her ship stays in the picture).
+        tx += (wd.x - tx) * wk;
+        tz += (wd.z - tz) * wk;
+        ty += (wd.top * WONDER.aim - ty) * wk;
+      }
       tx += (boat.x - tx) * (1 - auto);
       tz += (boat.z - tz) * (1 - auto);
       // (Over her masthead, not at her hull: the horizon and what stands above the mist stay in the picture.)
@@ -306,7 +361,7 @@ export function helmJob(): HelmJob {
       const yaw = headingOf(tx - ex, tz - ez);
       const pitch = (Math.atan2(ty - ey, Math.hypot(tx - ex, tz - ez)) * 180) / Math.PI;
       // (Fighting 10d) The mouse's tilt, about the eye: up sends the view's middle out over the water, down brings it in.
-      lastEye = { eye: [ex, ey, ez], yaw, pitch: pitch + (ml ? tilt : 0), fov: CHASE.fov + pull * 4 };
+      lastEye = { eye: [ex, ey, ez], yaw, pitch: pitch + (ml ? tilt : 0) * (1 - wk), fov: CHASE.fov + pull * 4 };
       ctx.eye(lastEye);
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.

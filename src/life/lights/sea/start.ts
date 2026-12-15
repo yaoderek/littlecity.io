@@ -29,7 +29,7 @@ import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
-import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
+import { helmJob, WONDER, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -473,6 +473,20 @@ export function startSea(host: SeaHost): Sea {
     brail: (on: boolean) => (show.brailed = on),
     ground: (x: number, z: number) => (x >= 0 && z >= 0 && x < plan.size && z < plan.size ? (host.height[x + z * plan.size] ?? 0) : 0),
     find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
+    // (Slice 01b) The standing wonder nearest her: the helm's eye draws back to show the whole of it.
+    wonder: (x: number, z: number) => {
+      let best: { x: number; z: number; top: number; across: number } | null = null;
+      let bd = Infinity;
+      for (const w of plan.wonders ?? []) {
+        if (!w.built || w.top === undefined) continue;
+        const across = Math.max(w.box[2] - w.box[0], w.box[3] - w.box[1]);
+        const d = Math.hypot(w.x - x, w.z - z);
+        if (d > across / 2 + WONDER.reach || d >= bd) continue;
+        bd = d;
+        best = { x: w.x + 0.5, z: w.z + 0.5, top: (w.top + 1) * CELL_H, across };
+      }
+      return best;
+    },
     touch,
     mouseLook: true,
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
