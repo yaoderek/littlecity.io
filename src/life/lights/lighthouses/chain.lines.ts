@@ -2,7 +2,7 @@
 // (`chain.name-1` Firstlight … `chain.name-10` The Gate, `chain.name-11` the Great one, and Slice 01c's
 // `chain.name-12` … `chain.name-20`, the wonders' lights in the chart's order), and the relight's one
 // word at the helm with that lighthouse's own price (Slice 01: "Light it · 1,200 gold", E does it), and what it
-// says when she is short of gold ("Need 1,200 gold"). `nameOf` and `lighthouseName` (./chain.ts) say a name.
+// says when she is short of gold ("Need 1,200 gold"); and (World 04) the Great one's lock, `chain.great-locked`. `nameOf` and `lighthouseName` (./chain.ts) say a name.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('chain', {
@@ -28,6 +28,7 @@ export default defineLines('chain', {
     'chain.name-19': 'The Colossus',
     'chain.name-20': 'The Floating Isles',
     'chain.relight': 'Light it · {gold} gold',
+    'chain.great-locked': 'It lights only when every other light on the chart burns.',
     'chain.takes': 'Need {gold} gold',
   },
   zh: {
@@ -52,6 +53,7 @@ export default defineLines('chain', {
     'chain.name-19': '巨像',
     'chain.name-20': '浮空群岛',
     'chain.relight': '点亮 · {gold} 金币',
+    'chain.great-locked': '海图上其他所有的灯都点亮后，它才能点亮。',
     'chain.takes': '需要 {gold} 金币',
   },
   es: {
@@ -76,6 +78,7 @@ export default defineLines('chain', {
     'chain.name-19': 'El Coloso',
     'chain.name-20': 'Las Islas Flotantes',
     'chain.relight': 'Encenderlo · {gold} de oro',
+    'chain.great-locked': 'Solo se enciende cuando arden todas las demás luces de la carta.',
     'chain.takes': 'Hacen falta {gold} de oro',
   },
   fr: {
@@ -100,6 +103,7 @@ export default defineLines('chain', {
     'chain.name-19': 'Le Colosse',
     'chain.name-20': 'Les Îles flottantes',
     'chain.relight': 'L’allumer · {gold} pièces d’or',
+    'chain.great-locked': 'Il ne s’allume que lorsque toutes les autres lumières de la carte brûlent.',
     'chain.takes': 'Il faut {gold} pièces d’or',
   },
   pt: {
@@ -124,6 +128,7 @@ export default defineLines('chain', {
     'chain.name-19': 'O Colosso',
     'chain.name-20': 'As Ilhas Flutuantes',
     'chain.relight': 'Acender · {gold} de ouro',
+    'chain.great-locked': 'Só se acende quando todas as outras luzes da carta estiverem acesas.',
     'chain.takes': 'Precisa de {gold} de ouro',
   },
   ja: {
@@ -148,6 +153,7 @@ export default defineLines('chain', {
     'chain.name-19': '巨像',
     'chain.name-20': '浮かぶ島々',
     'chain.relight': 'ともす・{gold}金貨',
+    'chain.great-locked': '海図のほかの灯がすべてともったとき、はじめてともせる。',
     'chain.takes': '{gold}金貨いる',
   },
   ko: {
@@ -172,6 +178,7 @@ export default defineLines('chain', {
     'chain.name-19': '거상',
     'chain.name-20': '떠다니는 섬들',
     'chain.relight': '불 밝히기 · {gold}골드',
+    'chain.great-locked': '해도의 다른 불이 모두 켜져야 밝힐 수 있다.',
     'chain.takes': '{gold}골드가 필요해요',
   },
   de: {
@@ -196,6 +203,7 @@ export default defineLines('chain', {
     'chain.name-19': 'Der Koloss',
     'chain.name-20': 'Die schwebenden Inseln',
     'chain.relight': 'Anzünden · {gold} Gold',
+    'chain.great-locked': 'Er lässt sich erst anzünden, wenn alle anderen Lichter der Karte brennen.',
     'chain.takes': 'Braucht {gold} Gold',
   },
   tr: {
@@ -220,6 +228,7 @@ export default defineLines('chain', {
     'chain.name-19': 'Dev Heykel',
     'chain.name-20': 'Yüzen Adalar',
     'chain.relight': 'Yak · {gold} altın',
+    'chain.great-locked': 'Ancak haritadaki diğer bütün ışıklar yanınca yakılabilir.',
     'chain.takes': '{gold} altın gerekli',
   },
 });

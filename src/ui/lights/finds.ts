@@ -112,6 +112,8 @@ export function guardedWords(empire: (Pick<Empire, 'lighthouses' | 'relightBlock
   } catch {
     return null;
   }
+  // (World 04) The Great one sleeps till every other light burns: its one line says so.
+  if (n === 11 && block === 'asleep') return t('chain.great-locked');
   const key = n === undefined ? undefined : GUARD_WORDS[n];
   if (block !== 'guarded' || !key) return null;
   const said = t(key, { gold: goldText(gold) });

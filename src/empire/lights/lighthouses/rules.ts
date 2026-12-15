@@ -89,12 +89,13 @@ export function installLighthouses(ctx: Ctx): void {
     if (l.n === 6) return CHAIN.six;
     return CHAIN.gold[Math.min(CHAIN.gold.length, Math.max(1, l.n)) - 1]!;
   }
-  /** Why one cannot be bought whatever the gold: a fort (beat its nation), or the Great one before all ten are lit. */
+  /** Why one cannot be bought whatever the gold: a fort (beat its nation), or the Great one before every other is lit. */
   function lighthouseRefuses(id: string): 'fort' | 'great' | null {
     const l = placeOf(id);
     if (!l) return null;
     if (l.kind === 'fort') return 'fort';
-    if (l.n === GREAT.n && lighthouseList().some((o) => o.n !== GREAT.n && o.kind !== 'wonder' && !lighthouseLit(o.id))) return 'great';
+    // (World 04) The Great one lights last of all: after every other light of the chain, the wonders' too.
+    if (l.n === GREAT.n && lighthouseList().some((o) => o.n !== GREAT.n && !lighthouseLit(o.id))) return 'great';
     return null;
   }
   /** A lit lighthouse's great light and lit water: the Great one's clear the whole map. */

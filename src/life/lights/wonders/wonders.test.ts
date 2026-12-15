@@ -5,7 +5,10 @@ import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { placedInfo } from '@/core/kinds';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
+import { makeBabel } from './babel';
 import { channelOf, makeColossus } from './colossus';
+import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
+import { makeGreatLighthouse } from './great-lighthouse';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
@@ -43,6 +46,9 @@ describe.each([
   ['upside-down', makeUpsideDown],
   ['sky-village', makeSkyVillage],
   ['colossus', makeColossus],
+  ['babel', makeBabel],
+  ['floating-isles', makeFloatingIsles],
+  ['great-lighthouse', makeGreatLighthouse],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
@@ -74,5 +80,53 @@ describe('the Colossus', () => {
     expect(over.length).toBeGreaterThan(0);
     expect(w.light.x).toBeGreaterThan(x1);
     expect(w.light.y).toBeGreaterThan(55);
+  });
+});
+
+describe('the Babel Spire', () => {
+  const w = makeBabel();
+  test('its light is the top of the far sea but the Great Lighthouse, and six gallery ledges on three tiers are flat and free (World 04)', () => {
+    expect(w.light.y).toBeGreaterThanOrEqual(60);
+    const ledges = w.ledges ?? [];
+    expect(ledges.length).toBe(6);
+    expect(new Set(ledges.map((l) => l.y)).size).toBeGreaterThanOrEqual(3);
+    onOwnMap(w.across, () => {
+      const at = new Map(w.blocks.map(([c, b]) => [c, b.kind]));
+      for (const l of ledges) {
+        // A deck under it, nothing on it.
+        expect(at.get(key(l.x, l.y - 1, l.z))).toBe('arch');
+        expect(at.has(key(l.x, l.y, l.z))).toBe(false);
+      }
+    });
+  });
+});
+
+describe('the Floating Isles', () => {
+  const w = makeFloatingIsles();
+  test('every waterfall leaves a brook at the edge of a green, and every rope bridge joins the edges of two greens (World 04)', () => {
+    onOwnMap(w.across, () => {
+      const at = new Map(w.blocks.map(([c, b]) => [c, b.kind]));
+      const falls = islesFalls();
+      expect(falls.length).toBeGreaterThanOrEqual(5);
+      for (const f of falls) {
+        expect(at.get(key(f.x, f.y, f.z))).toBe('fountain');
+        expect(at.get(key(f.x, f.y - 1, f.z))).toBe('marble');
+        // Nothing of the isle beyond the lip on the side it falls.
+        expect(at.has(key(f.x + f.dx, f.y - 1, f.z + f.dz))).toBe(false);
+      }
+      for (const { a, b } of islesBridges()) {
+        expect(at.get(key(a.x, a.y - 1, a.z))).toBe('marble');
+        expect(at.get(key(b.x, b.y - 1, b.z))).toBe('marble');
+        expect(a.y).not.toBe(b.y);
+      }
+    });
+  });
+});
+
+describe('the Great Lighthouse', () => {
+  test('its light is the top of the sky, above the light of every other wonder (World 04)', () => {
+    const w = makeGreatLighthouse();
+    expect(w.light.y).toBe(63);
+    for (const other of [makeBabel(), makeColossus(), makeFloatingIsles(), makeSkyVillage(), makeUpsideDown()]) expect(other.light.y).toBeLessThan(w.light.y);
   });
 });

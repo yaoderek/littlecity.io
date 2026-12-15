@@ -4,8 +4,11 @@
 // the town maker (src/life/lights/towns/grow.ts), so whoever makes a world with towns makes it with its wonders.
 
 import { setWonderMaker } from '@/world/big/wonders';
+import { makeBabel } from './babel';
 import { makeCathedral } from './cathedral';
 import { makeColossus } from './colossus';
+import { makeFloatingIsles } from './floating-isles';
+import { makeGreatLighthouse } from './great-lighthouse';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
 import { makeWorldTree } from './world-tree';
@@ -15,3 +18,6 @@ setWonderMaker('cathedral', makeCathedral);
 setWonderMaker('upside-down', makeUpsideDown);
 setWonderMaker('sky-village', makeSkyVillage);
 setWonderMaker('colossus', makeColossus);
+setWonderMaker('babel', makeBabel);
+setWonderMaker('floating-isles', makeFloatingIsles);
+setWonderMaker('great-lighthouse', makeGreatLighthouse);
