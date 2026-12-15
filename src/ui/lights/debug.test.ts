@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createEmpire, type Empire } from '@/empire/lights-api';
 import { createDebugClock, keepTopped, NEVER_SHORT, sceneLink } from '@/app/debug';
 import { HELM_VIEW } from '@/empire/jobs/helm';
-import { CAMERA_KNOBS, createFps, debugActions, isPanelKey, SKY_PICKS, SPEED_PICKS, stepKnob, type DebugPanelHost, type SkyPick } from './debug';
+import { FLEET_FIGHT } from '@/life/lights/fighting/fleet/fleet.rules';
+import { CAMERA_KNOBS, createFps, FLEET_KNOBS, debugActions, isPanelKey, SKY_PICKS, SPEED_PICKS, stepKnob, type DebugPanelHost, type SkyPick } from './debug';
 import { stormSearch, stormSkipped } from './debug-address';
 
 function host(e: Empire | null): DebugPanelHost & { skies: SkyPick[]; raids: number; q: string; holds: [string, boolean][] } {
@@ -134,5 +135,20 @@ describe('the Camera row (Fighting 10c, 10d)', () => {
     stepKnob(zout!, 1);
     expect(HELM_VIEW.maxZoom).toBeCloseTo(was.maxZoom + 0.2, 5);
     Object.assign(HELM_VIEW, was);
+  });
+});
+
+describe('the Fleet row (Fighting 11)', () => {
+  it('sets how her following ships fight, live, within limits', () => {
+    const was = { ...FLEET_FIGHT };
+    const [engage, inside, leash] = FLEET_KNOBS;
+    expect(engage!.label).toBe('Fight within');
+    expect(stepKnob(engage!, 1)).toBe(was.engage + 1);
+    expect(FLEET_FIGHT.engage).toBe(was.engage + 1);
+    for (let i = 0; i < 40; i++) stepKnob(inside!, -1);
+    expect(FLEET_FIGHT.inside).toBe(0);
+    for (let i = 0; i < 80; i++) stepKnob(leash!, 1);
+    expect(FLEET_FIGHT.leash).toBe(60);
+    Object.assign(FLEET_FIGHT, was);
   });
 });

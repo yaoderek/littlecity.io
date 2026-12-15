@@ -19,7 +19,7 @@ describe("the squads' lines", () => {
 
   test('read through t()', () => {
     expect(t('ladders.price', { name: t('ladders.name'), n: 1200 })).toBe('Ladders · 1,200 gold');
-    expect(t('ground.storm')).toBe('Storm the gate');
+    expect(t('ground.gate')).toBe('The gate is down.');
     expect(t('ground.won')).toBe('The fort is yours.');
     setLanguage('de');
     expect(t('ground.back')).toBe('Sie ziehen sich zu den Booten zurück.');

@@ -1,36 +1,36 @@
-// Fleet command (Fighting, order 06a): she picks ships and clicks. Pure. Drawn and clicked by 06b.
+// Her fleet (Fighting, order 06a; order 11: it follows her). Pure. Drawn by 06b and 11.
 //
-// Picked: `pick(ship)` picks one (and drops the rest), `add(ship)` adds one, `all()` takes every ship that may be
-// picked, `drop()` lets all go. A ship is `'first'` (the first boat) or a shipyard ship's id. The first boat (mended,
-// not sunk) and every shipyard ship lying idle may be picked while not crippled; the one whose helm she holds too.
+// Nothing is picked and no order is clicked. She sails her own ship at the helm (`atHelmOf`); when she casts off
+// from home (FLEET.castOff columns off the home pier) every ship of hers afloat and not crippled sails with her: a
+// loose line abreast and astern of her (`stations`), FLEET.apart columns of water between hulls, at the slower of her
+// pace and theirs. Where a station lies over land a ship takes her wake instead. When she lets go of the helm they
+// lie where they are round her, or near home go home to their moorings. A ship is `'first'` (the first boat) or a
+// shipyard ship's id.
 //
-// Three orders, given to what is picked: `sailTo(x, z)`, `fireAt(foe)`, `landAt(x, z)` (a point ashore within
-// FLEET.shore columns of water). An order stands until it is done or another is given. A ship in her hand (she
-// holds its helm) is hers to steer: orders skip her, and a standing order waits while she holds it.
+// Firing: every ship of hers fires by herself each reload, her ring at 02a's `own` (one ball in two hits): at the
+// foe she last hit or fired at (`target`: her hits are seen as a foe's hits that were not the fleet's; what she fires
+// at the shell tells with `mark`) if it bears in reach, else at the nearest foe that does. In a fight (her target,
+// or an armed foe, within FLEET_FIGHT.engage of her) each gunned ship leaves the line for her own station round that foe,
+// FLEET_FIGHT.inside columns inside her gun's reach, side on, and comes back to her line once it is beaten or left
+// FLEET_FIGHT.leash behind. A ship with no gun keeps out of the nearest armed foe's reach. Foes fire back by the duel's
+// rule (src/life/lights/fighting/duel/): every ship out is claimed for the foes to see (`claimShips`), and so is a
+// ship moored where a foe's home holds her.
 //
-// Sailing: each ship makes for her own point at her kind's speed (Sea's CRAFT, times the duel's `craftPace`), over
-// water only and round land, by a way found over the water cells (as the battle's passage finds a course, here on
-// the rules' own `isWater`). The ships of one order are given points FLEET.apart columns apart round the point she
-// clicked, and no ship of hers ever lays her hull over another's (Sea 19d: two may share a column, their hulls apart).
+// Beaten: at her last hit a ship is crippled (the duel's): she leaves the line and makes for her mooring at the home
+// pier at her crippled pace; there she lies, seen by no foe, to be mended.
 //
-// Firing: a ship under `fireAt` closes to FLEET.inside columns inside her gun's reach and turns a side to the foe.
-// Every ship of hers not in her hand fires by herself each reload, her ring at 02a's `own` (one ball in two hits):
-// at her order's foe if it bears in reach, else at the nearest foe that does. A ship with no gun keeps out of the
-// nearest armed foe's reach. Foes fire back by the duel's rule (src/life/lights/fighting/duel/): every ship given
-// an order is claimed for the foes to see (`claimShips`), and so is a ship moored where a foe's home holds her.
-//
-// Beaten: at her last hit a ship is crippled (the duel's): she leaves her order and the picked, and makes for her
-// mooring at the home pier at her crippled pace; there she lies, seen by no foe, to be mended.
-//
-// Landing: a ship under `landAt` runs in to the water off that shore and sets down each squad aboard, one every
-// FLEET.setDown seconds (the squad is `ashore`, `landed` tells the squads' rules); empty, she stands FLEET.standOff
-// columns off the landing point.
+// Landing (the helm's E, ../../sea/acts/land.act.ts): `landAt(x, z)`, a point ashore within FLEET.shore columns of
+// water: the ships with her that carry squads run in to the water off it and set each squad down, one every
+// FLEET.setDown seconds (the squad is `ashore`, `landed` tells the squads' rules, who storm by themselves); empty,
+// they come back to her line.
 //
 // Where ships lie at home: the home pier (`moor(x, z)`, told by the shell: the first boat's berth) and the open water
-// round it, FLEET.moor columns apart, the first boat first, then by id. A ship never given an order lies there.
+// round it, FLEET.moor columns apart, the first boat first, then by id.
 //
-// Its bag (`state.content.fleet`): the home pier, what is picked, each ship out (where, her bow, her order), the
-// squads set ashore and where, the shots fired. Balls in the air and reloads are not saved.
+// Its bag (`state.content.fleet`): the home pier, each ship out (where, her bow, what she is about: a landing or
+// home; a picked list and the old clicked orders of a save from before order 11 are let go, and those ships join
+// her or go home), the squads set ashore and where, the shots fired, and whether the one line was said. Balls in the
+// air, reloads and her target are not saved.
 
 import { rand } from '@/core/rand';
 import { atHelmOf, claimShips, craftKey, crippledOf, FOE_HULL, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
@@ -45,8 +45,8 @@ import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voya
 
 export const FLEET = {
   /**
-   * Columns apart the ships of one order stop (middle to middle; the Keeper keeps their hulls off each other there).
-   * (06c: kept at 2. At 3, Sea's solid-check has nine fewer of 200 fleet orders get there, and it stood at its floor.)
+   * (Order 11) Columns of water between the hulls of her line (edge to edge, abreast and astern). Before 11, the
+   * columns apart the ships of one clicked order stopped, middle to middle (the sea's solid check still sails so).
    */
   apart: 2,
   /** (Before Sea 19d: never nearer another ship of hers, middle to middle. Now only her hulls never overlap.) */
@@ -61,21 +61,39 @@ export const FLEET = {
   mooring: 16,
   /** Within this many columns of her point she is there. */
   arrive: 0.5,
-  /** Under `fireAt`: closes to this many columns inside her gun's reach. */
-  inside: 2,
   /** A ship with no gun keeps this many columns outside a foe's reach. */
   keepOut: 2,
-  /** A landing point is ashore within this many columns of water; seconds to set down a squad; columns an empty ship stands off. */
+  /** A landing point is ashore within this many columns of water; seconds to set down a squad. */
   shore: 3,
+  /** How far from a garrison its beach is looked for (columns). */
+  beach: 30,
   setDown: 4,
-  standOff: 4,
   /** Way-finding: columns of sea round the ships and their point it looks over, at least. */
   box: 24,
   /** (Sea 19d) Seconds she makes no way before her way is laid again from where she lies. */
   relay: 1.5,
   /** Seconds the things to draw (falls, what happened) stay readable. */
   kept: 8,
+  /** (Order 11) Columns off the home pier she must sail at the helm before her ships cast off with her. */
+  castOff: 6,
+  /** (Order 11) Within this many columns of her station a ship keeps it straight (further: she finds her way to it). */
+  near: 5,
+  /** (Order 11) Columns a second over her pace a ship gains on her station, for each column she lies off it. */
+  gain: 0.8,
 } as const;
+
+/**
+ * (Order 11) The fight's numbers, a plain object the playtest panel's Fleet row sets live (src/ui/lights/debug.ts;
+ * a reload puts them back): a fight is her target, or an armed foe, within `engage` columns of her; a ship in it
+ * closes to `inside` columns inside her gun's reach, and comes back to her line once her foe is `leash` from her.
+ * Tuned in `fleet-fort` played at the helm (steering at them, firing at the nearest): at `inside` 2 she won 3 of 7
+ * (the longships go for her boat, and its four hits went first); at 2.5 she won 3 of 3 with two or three hits on
+ * her; at 3, 6 of 6; at 4, 5 of 5, rarely touched. Then her ships stopped holding each other fast on the way in
+ * (their room kept only near the foe, held ways laid round foes too) and the fights got shorter: at 2.5 she won 5 of
+ * 5 in 20 to 28 s with two or three hits of four on her, none of hers lost; at 2, 2 of 2 in 19 s; engaging within 12
+ * instead of 18, 2 of 2 in 30 to 37 s. Kept at 2.5: what can still go wrong is her own boat.
+ */
+export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
 
 /**
  * Her gun as 02a sets it (src/life/lights/sea/acts/gun.rules.ts `GUN` and `own`; the rules may not import a life
@@ -90,6 +108,10 @@ const HALF = 1.5;
 /** One of her ships: the first boat, or a shipyard ship by id. */
 export type FleetShip = number | 'first';
 
+/**
+ * What a ship out is about. With none she keeps her station in her line (or lies where she is, her not at the helm).
+ * `fire` is a fight she is in, chosen each tick (never saved); `sail` is the sea's solid check's (never saved).
+ */
 export type FleetOrder =
   | { kind: 'sail'; x: number; z: number }
   | { kind: 'fire'; foe: string }
@@ -111,12 +133,13 @@ export interface Ashore {
 
 export interface FleetBag {
   home: { x: number; z: number } | null;
-  picked: string[];
   /** Each ship out of harbour by her key (`first`, `cog-3`). */
   out: Record<string, Out>;
   /** Squads set down by a landing, by id: where and when. */
   ashore: Record<string, Ashore>;
   shots: number;
+  /** (Order 11) The one line, that her ships follow her and fire by themselves, was said. */
+  said: boolean;
 }
 
 /** A ball in the air from one of her ships. */
@@ -168,42 +191,62 @@ export interface FleetShipView {
   /** Out of harbour (false: moored at the home pier). */
   out: boolean;
   order: FleetOrder | null;
-  picked: boolean;
+  /** (Order 11) Out with her, in her line or in a fight. */
+  following: boolean;
   helm: boolean;
   crippled: boolean;
   guns: number;
   squads: number;
 }
 
+/** (Order 11) A foe within reach of a ship of hers: the drawing's red ring. */
+export interface InReach {
+  foe: string;
+  x: number;
+  z: number;
+  r: number;
+  /** Her target: the one she last hit or fired at. */
+  hers: boolean;
+}
+
 export interface Fleet {
-  /** What is picked, in the order picked. */
-  readonly picked: readonly FleetShip[];
-  pickable(ship: FleetShip): boolean;
-  /** Picks this ship alone. False: she may not be picked. */
-  pick(ship: FleetShip): boolean;
-  /** Adds this ship to the picked. */
-  add(ship: FleetShip): boolean;
-  /** Picks every ship that may be: how many. */
-  all(): number;
-  drop(): void;
-  /** The picked (but the one in her hand) sail there, FLEET.apart apart: how many were ordered. */
-  sailTo(x: number, z: number): number;
-  /** The picked close on this foe and fire until it is beaten: how many were ordered. */
-  fireAt(foe: string): number;
-  /** A point ashore within FLEET.shore columns of water. */
+  /** She is at the helm and cast off from home: her ships are with her. */
+  leading(): boolean;
+  /** The foe she last hit or fired at (null: none afloat). Not saved. */
+  readonly target: string | null;
+  /** The shell tells what she fired at (her aimed ball's foe). */
+  mark(foe: string): void;
+  /** Every foe afloat within reach of a ship of hers. */
+  inReach(): InReach[];
+  /** A point ashore within FLEET.shore columns of water her ships can reach. */
   canLand(x: number, z: number): boolean;
-  /** The picked run in there and set their squads down: how many were ordered. */
+  /** The beach nearest (x, z): a point ashore within FLEET.shore columns of water, within FLEET.beach columns of it (null: none). Kept. */
+  beach(x: number, z: number): { x: number; z: number } | null;
+  /** The ships with her that carry squads run in there and set them down: how many were sent. */
   landAt(x: number, z: number): number;
-  order(ship: FleetShip): FleetOrder | null;
+  /** Squads aboard the ships with her (not crippled, not landing already). */
+  carrying(): number;
   ships(): FleetShipView[];
   readonly balls: readonly FleetBall[];
   readonly falls: readonly FleetFall[];
   readonly told: readonly FleetTold[];
   readonly ashore: Readonly<Record<string, Ashore>>;
+  /** The one line was said (and is said no more). */
+  readonly said: boolean;
+  say(): void;
   /** The home pier (the shell tells it: the first boat's berth). */
   moor(x: number, z: number): void;
-  /** Lays a ship out at (x, z) now, no order (a prepared scene, or the shell). */
+  /** Lays a ship out at (x, z) now (a prepared scene, or the shell). */
   lay(ship: FleetShip, x: number, z: number, heading: number): boolean;
+  /** The shell tells where each ship lies drawn (her berth): a ship casting off with her starts from there. */
+  drawn(fn: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null): void;
+  /** (Before order 11 these picked ships; nothing is picked now. Kept for the Red Fort's scenes, which call them: they do nothing.) */
+  add(ship: FleetShip): boolean;
+  drop(): void;
+  /** (The sea's solid check only, never the game) how many ships `sailTo` sends. */
+  all(): number;
+  /** (The sea's solid check only, never the game) every ship afloat but hers sails there, FLEET.apart apart: how many. */
+  sailTo(x: number, z: number): number;
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -212,8 +255,7 @@ const fin = (...v: unknown[]): boolean => v.every((x) => typeof x === 'number' &
 
 function readOrder(x: unknown): FleetOrder | null {
   const o = rec(x);
-  if (o.kind === 'sail' && fin(o.x, o.z)) return { kind: 'sail', x: o.x as number, z: o.z as number };
-  if (o.kind === 'fire' && typeof o.foe === 'string') return { kind: 'fire', foe: o.foe };
+  // (Order 11) A clicked `sail` or `fire` of an older save is let go: the ship joins her line, or goes home.
   if (o.kind === 'land' && fin(o.x, o.z, o.wx, o.wz)) return { kind: 'land', x: o.x as number, z: o.z as number, wx: o.wx as number, wz: o.wz as number, since: fin(o.since) ? (o.since as number) : null };
   if (o.kind === 'home') return { kind: 'home' };
   return null;
@@ -260,10 +302,10 @@ export default defineRules<FleetBag, Fleet>({
     }
     return {
       home: fin(h.x, h.z) ? { x: h.x as number, z: h.z as number } : null,
-      picked: Array.isArray(o.picked) ? [...new Set(o.picked.filter((k): k is string => typeof k === 'string' && /^(first|(cog|galleon|skiff)-\d+)$/.test(k)))] : [],
       out,
       ashore,
       shots: Math.max(0, Math.floor(num(o.shots, 0))),
+      said: o.said === true,
     };
   },
   install({ ctx, bag, seed }) {
@@ -286,6 +328,7 @@ export default defineRules<FleetBag, Fleet>({
         seaWas = sea;
         solid = sea ? solidOfSea(sea) : null;
         fields.clear();
+        beaches.clear();
         moorCache = null;
       }
       return sea;
@@ -307,9 +350,19 @@ export default defineRules<FleetBag, Fleet>({
     };
     /** (Fighting 06c) A hull with FLEET.room of water all round it: what a foe, or another of hers in a fight, keeps off. */
     const roomy = (b: HullBox): HullBox => ({ ...b, long: b.long + 2 * FLEET.room, beam: b.beam + 2 * FLEET.room });
-    /** (Fighting 06c) In a fight (under a fire order): two of hers keep FLEET.room apart if either is; else hull off hull, as Sea laid it. */
+    /** (Fighting 06c) In a fight: her hull as drawn (boxOf). */
     const fighting = (key: string): boolean => bag.out[key]?.order?.kind === 'fire';
-    const roomIf = (a: string, b: string, h: HullBox): HullBox => (fighting(a) || fighting(b) ? roomy(h) : h);
+    /**
+     * (Order 11) In a fight and near her foe (within her reach and FLEET.room): there two of hers keep their room. On
+     * the way to it they sail hull off hull, as in her line (else, laid close in her line, they hold each other fast).
+     */
+    const engaged = (key: string): boolean => {
+      const o = bag.out[key], foe = o?.order?.kind === 'fire' ? o.order.foe : null;
+      if (!o || !foe) return false;
+      const f = foesOf(ctx).find((x) => x.id === foe);
+      return !!f && Math.hypot(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + FLEET.room;
+    };
+    const roomIf = (a: string, b: string, h: HullBox): HullBox => (engaged(a) || engaged(b) ? roomy(h) : h);
     /** (Fighting 06c) Every foe afloat near (x, z), its hull with FLEET.room round it. */
     const foeHulls = (x: number, z: number, within: number): HullBox[] =>
       foesOf(ctx)
@@ -412,6 +465,8 @@ export default defineRules<FleetBag, Fleet>({
 
     // ── the way over water ──
     const fields = new Map<string, Field>();
+    /** Each garrison's beach as found (by the column asked from), until the sea changes. */
+    const beaches = new Map<string, { x: number; z: number } | null>();
     function fieldTo(tx: number, tz: number, from: readonly { x: number; z: number }[]): Field {
       const far = Math.max(0, ...from.map((p) => Math.hypot(p.x - tx, p.z - tz)));
       const r = Math.ceil((far + FLEET.box) / 16) * 16;
@@ -480,15 +535,28 @@ export default defineRules<FleetBag, Fleet>({
     }
     claimShips(ctx, 'fleet', seenByFoes);
 
-    // ── picking and orders ──
-    const pickable = (ship: FleetShip): boolean => {
-      const key = keyOf(ship);
-      return !!key && afloat().includes(key) && !crippled(key);
-    };
-    /** Gives each picked ship (but the one in her hand) her order: how many. */
-    function give(make: (keys: string[]) => Map<string, FleetOrder>): number {
+    // ── her, and who is with her ──
+    /** Her target (not saved), and each foe's hits as last seen (a hit not the fleet's is hers). */
+    let target: string | null = null;
+    const takenWas = new Map<string, number>();
+    /** Where she was at the helm last (not saved: after a load her ships lie where they are), and her pace. */
+    let herWas: { x: number; z: number; t: number } | null = null;
+    let herPace = 0;
+    /** Her wake: where she has been at the helm, a column apart, the newest first (a station over land takes it). */
+    let wake: { x: number; z: number }[] = [];
+    let drawnAt: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null = null;
+    /** She is at the helm and cast off: off the home pier, or with ships of hers already out with her. */
+    const leading = (): boolean => {
+      const her = atHelmOf(ctx);
+      if (!her) return false;
       const hk = helmKey();
-      const keys = bag.picked.filter((k) => k !== hk && afloat().includes(k) && !crippled(k) && whereOf(k));
+      if (!bag.home || Math.hypot(her.x - bag.home.x, her.z - bag.home.z) > FLEET.castOff) return true;
+      return Object.entries(bag.out).some(([k, o]) => k !== hk && o.order?.kind !== 'home' && o.order?.kind !== 'sail');
+    };
+    /** Gives each of these ships her order from where she lies: how many. */
+    function give(keys: string[], make: (keys: string[]) => Map<string, FleetOrder>): number {
+      const hk = helmKey();
+      keys = keys.filter((k) => k !== hk && afloat().includes(k) && !crippled(k) && whereOf(k));
       if (!keys.length) return 0;
       const orders = make(keys);
       for (const [k, order] of orders) {
@@ -497,6 +565,89 @@ export default defineRules<FleetBag, Fleet>({
       }
       if (orders.size) ctx.emit('changed', null);
       return orders.size;
+    }
+    /** The ships with her (out, not crippled, not going home), her own aside, in her list's order. */
+    const withHer = (): string[] => {
+      const hk = helmKey();
+      return afloat().filter((k) => k !== hk && bag.out[k] && !crippled(k) && bag.out[k]!.order?.kind !== 'home');
+    };
+    /**
+     * Her line: a station for each ship with her, abreast of her first (starboard, then port), then astern, rows of
+     * three; FLEET.apart columns of water between hulls. Over land (or nearer it than a hull lies), her wake.
+     */
+    function stations(keys: string[], her: { x: number; z: number; heading: number }): Map<string, { x: number; z: number; heading: number }> {
+      const out = new Map<string, { x: number; z: number; heading: number }>();
+      if (!keys.length) return out;
+      seaNow();
+      const sizes = [helmKey() ?? 'first', ...keys].map((k) => boxOf(k, 0, 0, 0));
+      const long = Math.max(...sizes.map((b) => b.long)), beam = Math.max(...sizes.map((b) => b.beam));
+      const side = beam + FLEET.apart, back = long + FLEET.apart;
+      const [fx, fz] = directionOf(her.heading);
+      // (Her right hand: the bow's way turned a quarter clockwise, seen from above.)
+      const rx = -fz, rz = fx;
+      const slots: [number, number][] = [[0, 1], [0, -1], [1, 0], [1, 1], [1, -1], [0, 2], [0, -2], [2, 0], [2, 1], [2, -1], [1, 2], [1, -2]];
+      keys.forEach((k, i) => {
+        const [row, col] = slots[i] ?? [3 + Math.floor((i - slots.length) / 3), ((i - slots.length) % 3) - 1];
+        const x = her.x - fx * row * back + rx * col * side, z = her.z - fz * row * back + rz * col * side;
+        const fits = water(x, z) && (!solid || depthIn(solid, boxOf(k, x, z, her.heading)) <= SOLID_TOL);
+        if (fits) {
+          out.set(k, { x, z, heading: her.heading });
+          return;
+        }
+        // Her wake, (i + 1) of her lengths astern along it.
+        let want = (i + 1) * back, at = { x: her.x, z: her.z };
+        for (const p of wake) {
+          const d = Math.hypot(p.x - at.x, p.z - at.z);
+          if (d >= want) {
+            at = { x: at.x + ((p.x - at.x) * want) / d, z: at.z + ((p.z - at.z) * want) / d };
+            break;
+          }
+          want -= d;
+          at = p;
+        }
+        out.set(k, { x: at.x, z: at.z, heading: her.heading });
+      });
+      return out;
+    }
+    /** The foe this ship fights now (her target first), or null: no fight near her. */
+    function fightFor(key: string, her: { x: number; z: number }, foes: Foe[]): Foe | null {
+      if (gunsOf(key) <= 0) return null;
+      const near = (f: Foe, r: number): boolean => f.taken < f.hits && Math.hypot(f.x - her.x, f.z - her.z) <= r;
+      const was = bag.out[key]?.order;
+      const t = target ? foes.find((f) => f.id === target) : undefined;
+      if (t && near(t, was?.kind === 'fire' && was.foe === t.id ? FLEET_FIGHT.leash : FLEET_FIGHT.engage)) return t;
+      if (was?.kind === 'fire') {
+        const f = foes.find((x) => x.id === was.foe);
+        if (f && f.armed && near(f, FLEET_FIGHT.leash)) return f;
+      }
+      const o = whereOf(key)!;
+      let best: Foe | null = null, bd = Infinity;
+      for (const f of foes) {
+        const d = Math.hypot(f.x - o.x, f.z - o.z);
+        if (f.armed && near(f, FLEET_FIGHT.engage) && d < bd) [best, bd] = [f, d];
+      }
+      return best;
+    }
+    /** Keeps her station: straight to it when near and clear, else by her way over water. */
+    function keep(key: string, o: Out, st: { x: number; z: number; heading: number }, dt: number): void {
+      const d = Math.hypot(st.x - o.x, st.z - o.z);
+      if (d > FLEET.near) {
+        sail(key, o, st.x, st.z, dt);
+        return;
+      }
+      ways.delete(key);
+      under.delete(key);
+      const want = d > 0.75 ? headingOf(st.x - o.x, st.z - o.z) : st.heading;
+      const turn = turnFrom(o.heading, want);
+      const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), turnOf(key) * dt) + 360) % 360;
+      // At the slower of her pace and hers: her own top, or her pace and a little to close the distance.
+      const pace = Math.min(speedOf(key), herPace + d * FLEET.gain);
+      // (Bow first: way is eased while she is far off the way to her station.)
+      const ease = d > 0.75 ? Math.max(0.15, Math.cos((Math.min(90, Math.abs(turnFrom(h, want))) * Math.PI) / 180)) : 1;
+      const go = Math.min(d, pace * ease * dt);
+      const x = o.x + (d > 1e-9 ? ((st.x - o.x) / d) * go : 0), z = o.z + (d > 1e-9 ? ((st.z - o.z) / d) * go : 0);
+      if (hullOk(key, o, x, z, h) && roomOk(key, o, x, z, h)) [o.x, o.z, o.heading] = [x, z, h];
+      else if (hullOk(key, o, o.x, o.z, h) && roomOk(key, o, o.x, o.z, h)) o.heading = h;
     }
     /** Points FLEET.apart apart round (tx, tz) on water reachable from there, nearest first; the ships, nearest first, take them in turn. */
     function spread(keys: string[], tx: number, tz: number): Map<string, { x: number; z: number }> | null {
@@ -540,8 +691,7 @@ export default defineRules<FleetBag, Fleet>({
           if (water(px, pz)) near.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z) });
         }
       near.sort((a, b) => a.d - b.d);
-      const hk = helmKey();
-      const keys = bag.picked.filter((k) => k !== hk && afloat().includes(k));
+      const keys = withHer().filter((k) => squadsOn(k).length > 0);
       const from = (keys.length ? keys : afloat()).map((k) => whereOf(k)).filter((p): p is { x: number; z: number; heading: number } => !!p && fin(p.x, p.z));
       if (!from.length) return near[0] ? { x: near[0].x, z: near[0].z } : null;
       // Reached: a way over water from it to within two columns of one of hers (she may lie hard by a pier).
@@ -555,14 +705,6 @@ export default defineRules<FleetBag, Fleet>({
     }
 
     // ── moving one ship a step ──
-    function others(key: string): { x: number; z: number }[] {
-      const out: { x: number; z: number }[] = [];
-      for (const k of afloat()) if (k !== key) {
-        const p = whereOf(k);
-        if (p) out.push(p);
-      }
-      return out;
-    }
     /** Sails a ship toward (tx, tz) for dt; true: she is there (or as near as her hull lies clear of it). */
     function sail(key: string, o: Out, tx: number, tz: number, dt: number): boolean {
       if (Math.hypot(tx - o.x, tz - o.z) <= FLEET.arrive) return true;
@@ -618,7 +760,8 @@ export default defineRules<FleetBag, Fleet>({
       if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * Math.hypot(tx - o.x, tz - o.z)) || w.astern < 0 || Math.hypot(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
         const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
         // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
-        const lying: HullBox[] = [];
+        // (Order 11) And every foe afloat near, its room round it: a hulk or a longship lying across her way.
+        const lying: HullBox[] = held > 0 ? foeHulls(o.x, o.z, 40) : [];
         if (held % 2 === 1)
           for (const k2 of afloat()) {
             if (k2 === key || under.has(k2)) continue;
@@ -756,62 +899,66 @@ export default defineRules<FleetBag, Fleet>({
     };
 
     const api: Fleet = {
-      get picked() {
-        return bag.picked.map(shipOf);
+      leading,
+      get target() {
+        return target;
       },
-      pickable,
-      pick(ship) {
-        const key = keyOf(ship);
-        if (!key || !pickable(ship)) return false;
-        bag.picked = [key];
-        return true;
+      mark(foe) {
+        if (typeof foe === 'string' && foesOf(ctx).some((f) => f.id === foe && f.afloat)) target = foe;
       },
-      add(ship) {
-        const key = keyOf(ship);
-        if (!key || !pickable(ship)) return false;
-        if (!bag.picked.includes(key)) bag.picked.push(key);
-        return true;
-      },
-      all() {
-        bag.picked = afloat().filter((k) => !crippled(k));
-        return bag.picked.length;
-      },
-      drop() {
-        bag.picked = [];
-      },
-      sailTo(x, z) {
-        if (!fin(x, z) || !water(x, z)) return 0;
-        return give((keys) => {
-          const spots = spread(keys, x, z);
-          const out = new Map<string, FleetOrder>();
-          for (const [k, p] of spots ?? []) out.set(k, { kind: 'sail', x: p.x, z: p.z });
-          return out;
-        });
-      },
-      fireAt(foe) {
-        const f = foesOf(ctx).find((x) => x.id === foe && x.afloat);
-        if (!f) return 0;
-        return give((keys) => new Map(keys.map((k) => [k, { kind: 'fire', foe } as FleetOrder])));
+      inReach() {
+        const mine = afloat()
+          .filter((k) => !crippled(k) && gunsOf(k) > 0 && (k === helmKey() || bag.out[k]))
+          .map((k) => whereOf(k))
+          .filter((p): p is NonNullable<typeof p> => !!p);
+        return foesOf(ctx)
+          .filter((f) => f.afloat && f.taken < f.hits && mine.some((p) => reachOf(p, f) <= FLEET_GUN.reach))
+          .map((f) => ({ foe: f.id, x: f.x, z: f.z, r: f.r, hers: f.id === target }));
       },
       canLand: (x, z) => shoreWater(x, z) !== null,
+      beach(x, z) {
+        if (!fin(x, z) || !ctx.isWater) return null;
+        const k = `${Math.floor(x)},${Math.floor(z)}`;
+        if (beaches.has(k)) return beaches.get(k)!;
+        const cx = Math.floor(x), cz = Math.floor(z);
+        const wet = (px: number, pz: number): boolean => {
+          for (let dz = -FLEET.shore; dz <= FLEET.shore; dz++) for (let dx = -FLEET.shore; dx <= FLEET.shore; dx++) if (water(px + dx, pz + dz)) return true;
+          return false;
+        };
+        let best: { x: number; z: number } | null = null;
+        // Ring by ring outward: the first ring with a dry column by the water holds the nearest.
+        for (let r = 0; r <= FLEET.beach && !best; r++) {
+          let d = Infinity;
+          for (let dz = -r; dz <= r; dz++)
+            for (let dx = -r; dx <= r; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+              const px = cx + dx + 0.5, pz = cz + dz + 0.5;
+              if (water(px, pz) || !wet(px, pz)) continue;
+              const e = Math.hypot(px - x, pz - z);
+              if (e < d) [d, best] = [e, { x: px, z: pz }];
+            }
+        }
+        beaches.set(k, best);
+        return best;
+      },
       landAt(x, z) {
         const w = shoreWater(x, z);
         if (!w) return 0;
-        return give((keys) => {
-          const spots = spread(keys, w.x, w.z);
+        const keys = withHer().filter((k) => squadsOn(k).length > 0 && bag.out[k]!.order?.kind !== 'land');
+        return give(keys, (ks) => {
+          const spots = spread(ks, w.x, w.z);
           const out = new Map<string, FleetOrder>();
           for (const [k, p] of spots ?? []) out.set(k, { kind: 'land', x, z, wx: p.x, wz: p.z, since: null });
           return out;
         });
       },
-      order(ship) {
-        const key = keyOf(ship);
-        return key ? (bag.out[key]?.order ?? null) : null;
-      },
+      carrying: () => withHer().reduce((n, k) => n + (bag.out[k]!.order?.kind === 'land' ? 0 : squadsOn(k).length), 0),
       ships() {
         const hk = helmKey();
+        const lead = leading();
         return afloat().map((key) => {
           const at = whereOf(key) ?? { x: NaN, z: NaN, heading: 0 };
+          const o = bag.out[key];
           return {
             ship: shipOf(key),
             key,
@@ -819,9 +966,9 @@ export default defineRules<FleetBag, Fleet>({
             x: at.x,
             z: at.z,
             heading: at.heading,
-            out: !!bag.out[key],
-            order: bag.out[key]?.order ?? null,
-            picked: bag.picked.includes(key),
+            out: !!o,
+            order: o?.order ?? null,
+            following: lead && key !== hk && !!o && !crippled(key) && o.order?.kind !== 'home' && o.order?.kind !== 'sail',
             helm: key === hk,
             crippled: crippled(key),
             guns: gunsOf(key),
@@ -841,6 +988,12 @@ export default defineRules<FleetBag, Fleet>({
       get ashore() {
         return bag.ashore;
       },
+      get said() {
+        return bag.said;
+      },
+      say() {
+        bag.said = true;
+      },
       moor(x, z) {
         if (!fin(x, z)) return;
         bag.home = { x, z };
@@ -852,7 +1005,37 @@ export default defineRules<FleetBag, Fleet>({
         bag.out[key] = { x, z, heading, order: null };
         return true;
       },
+      drawn(fn) {
+        drawnAt = typeof fn === 'function' ? fn : null;
+      },
+      add: (ship) => {
+        const key = keyOf(ship);
+        return !!key && afloat().includes(key);
+      },
+      drop() {},
+      all: () => afloat().filter((k) => k !== helmKey() && !crippled(k)).length,
+      sailTo(x, z) {
+        if (!fin(x, z) || !water(x, z)) return 0;
+        return give(afloat(), (keys) => {
+          const spots = spread(keys, x, z);
+          const out = new Map<string, FleetOrder>();
+          for (const [k, p] of spots ?? []) out.set(k, { kind: 'sail', x: p.x, z: p.z });
+          return out;
+        });
+      },
     };
+
+    /** A ship casts off with her: from where she lies drawn (her berth), else her mooring. */
+    function castOff(key: string): void {
+      let at: { x: number; z: number; heading: number } | null;
+      try {
+        at = drawnAt?.(shipOf(key)) ?? null;
+      } catch {
+        at = null;
+      }
+      if (!at || !fin(at.x, at.z, at.heading)) at = whereOf(key);
+      if (at) bag.out[key] = { x: at.x, z: at.z, heading: at.heading, order: null };
+    }
 
     return {
       tick(dt) {
@@ -865,17 +1048,43 @@ export default defineRules<FleetBag, Fleet>({
           const w = foeWas.get(f.id);
           if (w && t > w.t) foeWas.set(f.id, { x: f.x, z: f.z, t, vx: (f.x - w.x) / (t - w.t), vz: (f.z - w.z) / (t - w.t) });
           else if (!w) foeWas.set(f.id, { x: f.x, z: f.z, t, vx: 0, vz: 0 });
+          // A hit the fleet did not give is hers: that foe is her target.
+          const was = takenWas.get(f.id);
+          if (was !== undefined && f.taken > was && atHelmOf(ctx)) target = f.id;
+          takenWas.set(f.id, f.taken);
         }
-        // Ships gone (sold, sunk, sent on a route) are out no more; the picked are only those that may be.
+        if (target && !foes.some((f) => f.id === target && f.taken < f.hits)) target = null;
+        // Her pace and her wake.
+        const her = atHelmOf(ctx);
+        if (her) {
+          if (herWas && t > herWas.t) herPace = 0.7 * herPace + 0.3 * Math.min(4, Math.hypot(her.x - herWas.x, her.z - herWas.z) / (t - herWas.t));
+          herWas = { x: her.x, z: her.z, t };
+          if (!wake.length || Math.hypot(wake[0]!.x - her.x, wake[0]!.z - her.z) >= 1) wake = [{ x: her.x, z: her.z }, ...wake.slice(0, 80)];
+        } else herPace = 0;
+        // Ships gone (sold, sunk, sent on a route) are out no more.
         for (const k of Object.keys(bag.out)) if (!ships.includes(k)) delete bag.out[k];
-        const picked = bag.picked.filter((k) => ships.includes(k) && !crippled(k));
-        if (picked.length !== bag.picked.length) bag.picked = picked;
+        const lead = leading();
+        // Cast off with her: every ship of hers afloat and whole; coming home, back to her.
+        if (lead)
+          for (const key of ships) {
+            if (key === hk || crippled(key)) continue;
+            const o = bag.out[key];
+            if (!o) {
+              castOff(key);
+              changed = true;
+            } else if (o.order?.kind === 'home') {
+              o.order = null;
+              changed = true;
+            }
+          }
+        const line = lead && her ? stations(withHer().filter((k) => bag.out[k]!.order?.kind !== 'land' && bag.out[k]!.order?.kind !== 'sail'), her) : new Map<string, { x: number; z: number; heading: number }>();
+        // Let go of the helm near home, her ships go home; further off they lie where they are.
+        const nearHome = !!bag.home && !!herWas && Math.hypot(herWas.x - bag.home.x, herWas.z - bag.home.z) <= FLEET.mooring;
         for (const key of ships) {
           const o = bag.out[key];
           // In her hand: where she is, and nothing else.
           if (key === hk) {
-            const h = atHelmOf(ctx)!;
-            if (o) Object.assign(o, { x: h.x, z: h.z, heading: h.heading });
+            if (o) Object.assign(o, { x: her!.x, z: her!.z, heading: her!.heading });
             continue;
           }
           // Crippled: home to her mooring, then out no more.
@@ -884,7 +1093,21 @@ export default defineRules<FleetBag, Fleet>({
             tell('home', key);
             changed = true;
           }
+          if (o && !lead && !crippled(key) && nearHome && (o.order === null || o.order.kind === 'fire')) {
+            o.order = { kind: 'home' };
+            changed = true;
+          }
           if (o) {
+            // In a fight near her: to her station round the foe; out of it, back to her line.
+            if (lead && her && !crippled(key) && (o.order === null || o.order.kind === 'fire')) {
+              const f = fightFor(key, her, foes);
+              const now: FleetOrder | null = f ? { kind: 'fire', foe: f.id } : null;
+              if ((o.order?.kind === 'fire' ? o.order.foe : null) !== (f?.id ?? null)) {
+                o.order = now;
+                if (!f) tell('done', key);
+                changed = true;
+              }
+            } else if (!lead && o.order?.kind === 'fire') o.order = null;
             const order = o.order;
             if (order?.kind === 'home') {
               const m = mooringOf(key);
@@ -900,21 +1123,14 @@ export default defineRules<FleetBag, Fleet>({
                 changed = true;
               }
             } else if (order?.kind === 'fire') {
-              const f = foes.find((x) => x.id === order.foe);
-              if (!f || f.taken >= f.hits) {
-                o.order = null;
-                tell('done', key);
-                changed = true;
-              } else {
-                const guns = gunsOf(key);
-                const stand = guns > 0 ? FLEET_GUN.reach - FLEET.inside : (f.armed?.reach ?? 0) + FLEET.keepOut;
-                const d = Math.hypot(f.x - o.x, f.z - o.z);
-                // (Fighting 06c) Out of range, to her own station round it (never all to one point); in range, or
-                // there, her side to it. (Never off it again as it closes: it is fought, not run from.)
-                const st = stationOn(key, f, stand);
-                if (d > stand + 0.25 && (!st || Math.hypot(st.x - o.x, st.z - o.z) > 1)) sail(key, o, st ? st.x : f.x, st ? st.z : f.z, dt);
-                else if (guns > 0) broadside(key, o, f.x, f.z, dt);
-              }
+              const f = foes.find((x) => x.id === order.foe)!;
+              const stand = FLEET_GUN.reach - FLEET_FIGHT.inside;
+              const d = Math.hypot(f.x - o.x, f.z - o.z);
+              // (Fighting 06c) Out of range, to her own station round it (never all to one point); in range, or
+              // there, her side to it. (Never off it again as it closes: it is fought, not run from.)
+              const st = stationOn(key, f, stand);
+              if (d > stand + 0.25 && (!st || Math.hypot(st.x - o.x, st.z - o.z) > 1)) sail(key, o, st ? st.x : f.x, st ? st.z : f.z, dt);
+              else broadside(key, o, f.x, f.z, dt);
             } else if (order?.kind === 'land') {
               if (order.since === null) {
                 if (sail(key, o, order.wx, order.wz, dt)) {
@@ -939,25 +1155,25 @@ export default defineRules<FleetBag, Fleet>({
                   order.since = t;
                   changed = true;
                 }
+                // Empty: back to her line (or, her not at the helm, she lies off the beach).
                 if (!squadsOn(key).length) {
-                  // Empty: stand off FLEET.standOff columns from the landing point, on the water nearest her.
-                  const off = standOff(key, o, order.x, order.z);
-                  o.order = off ? { kind: 'sail', ...off } : null;
+                  o.order = null;
                   changed = true;
                 }
               }
-            } else if (gunsOf(key) === 0) {
-              // No order, no gun: out of the nearest armed foe's reach.
+            } else {
+              // No gun, an armed foe near: out of its reach. Else her station in the line (her not leading: she lies).
               let near: Foe | null = null, nd = Infinity;
-              for (const f of foes) {
-                const d = Math.hypot(f.x - o.x, f.z - o.z);
-                if (f.armed && d < f.armed.reach + FLEET.keepOut && d < nd) [near, nd] = [f, d];
-              }
+              if (gunsOf(key) === 0)
+                for (const f of foes) {
+                  const d = Math.hypot(f.x - o.x, f.z - o.z);
+                  if (f.armed && d < f.armed.reach + FLEET.keepOut && d < nd) [near, nd] = [f, d];
+                }
+              const st = line.get(key);
               if (near) {
-                const away = headingOf(o.x - near.x, o.z - near.z);
-                const [dx, dz] = directionOf(away);
+                const [dx, dz] = directionOf(headingOf(o.x - near.x, o.z - near.z));
                 sail(key, o, o.x + dx * 4, o.z + dz * 4, dt);
-              }
+              } else if (st) keep(key, o, st, dt);
             }
           }
           const at = whereOf(key);
@@ -973,7 +1189,11 @@ export default defineRules<FleetBag, Fleet>({
           const f = foesOf(ctx).find((x) => x.id === b.foe);
           const hit = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
           falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
-          if (hit) strikeFoe(ctx, b.foe);
+          if (hit) {
+            strikeFoe(ctx, b.foe);
+            const g = foesOf(ctx).find((x) => x.id === b.foe);
+            if (g) takenWas.set(g.id, g.taken);
+          }
           changed = true;
         }
         balls = flying;
@@ -983,23 +1203,5 @@ export default defineRules<FleetBag, Fleet>({
       },
       api,
     };
-
-    /** Water FLEET.standOff columns from (x, z), the nearest such to her (null: none in sight). */
-    function standOff(key: string, o: Out, x: number, z: number): { x: number; z: number } | null {
-      let best: { x: number; z: number; d: number } | null = null;
-      const r = FLEET.standOff;
-      // Not where another ship of hers lies or is bound.
-      const taken: { x: number; z: number }[] = others(key);
-      for (const [k, v] of Object.entries(bag.out)) if (k !== key && v.order?.kind === 'sail') taken.push(v.order);
-      for (let a = 0; a < 360; a += 15) {
-        const [dx, dz] = directionOf(a);
-        const px = x + dx * r, pz = z + dz * r;
-        if (!water(px, pz) || !N8.every(([u, v]) => water(px + u, pz + v))) continue;
-        if (taken.some((p) => Math.hypot(p.x - px, p.z - pz) < FLEET.apart)) continue;
-        const d = Math.hypot(px - o.x, pz - o.z);
-        if (!best || d < best.d) best = { x: px, z: pz, d };
-      }
-      return best ? { x: best.x, z: best.z } : null;
-    }
   },
 });
