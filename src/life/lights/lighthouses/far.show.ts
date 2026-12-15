@@ -32,7 +32,7 @@ import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import type { EyePose } from '@/render/api';
 import type { ShapePlan } from '@/resolve/plan';
-import { GREAT, GREAT_TALL } from './chain';
+import { GREAT, GREAT_TALL, greatOnWonder } from './chain';
 
 /** Sea's own (src/life/lights/sea/start.ts `standing`, `offRelit`, `rehearse`): the cloud's top where a far shape's foot stands, a tower's head and its lamp over its rock, home's fire over its ground. */
 const CLOUD_TOP = 1.1;
@@ -259,7 +259,7 @@ function lookRound(st: State, empire: Empire, from: { x: number; z: number }): v
   st.great = null;
   if (!host) return;
   for (const l of empire.lighthouses()) {
-    if (l.n === GREAT.n && l.state !== 'lit') st.great = { x: l.x + 0.5, z: l.z + 0.5, head: headOver(st, l.x, l.z, towerOf(l.id)) };
+    if (l.n === GREAT.n && l.state !== 'lit' && !greatOnWonder(l.x, l.z)) st.great = { x: l.x + 0.5, z: l.z + 0.5, head: headOver(st, l.x, l.z, towerOf(l.id)) };
     if (l.state === 'lit' || shows(Math.hypot(l.x + 0.5 - from.x, l.z + 0.5 - from.z), st.sight) < 0.5) continue;
     if (host.finds.some((f) => f.id === l.id) && !host.rules.status(l.id).found) empire.found(l.id);
   }

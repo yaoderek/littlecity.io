@@ -40,7 +40,7 @@ import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { Empire } from '@/empire/lights-api';
-import { GREAT, GREAT_TALL, GREAT_WIDE } from '@/life/lights/lighthouses/chain';
+import { GREAT, GREAT_TALL, GREAT_WIDE, greatOnWonder } from '@/life/lights/lighthouses/chain';
 import { lampOf, ownTower } from '@/life/lights/lighthouses/slot';
 import { glintMesh } from '@/parts/lights/art';
 import { hearthMesh, smokePuffMesh } from '@/parts/lights/landfall';
@@ -260,8 +260,9 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     // Tapped on its own stones.
     for (const b of lay.buildings) for (const c of b.cells) d.taps.push({ x: keyX(c) + 0.5, y: (keyY(c) + 0.5) * CELL_H, z: keyZ(c) + 0.5, r: 0.62 });
     if (d.taps.length === 0) d.taps.push({ x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 0.4, z: f.z + 0.5, r: 1.2 });
-  } else if (f.kind === 'beacon' && f.id.startsWith('wonder-')) {
+  } else if (f.kind === 'beacon' && (f.id.startsWith('wonder-') || (f.id === GREAT.id && greatOnWonder(f.x, f.z)))) {
     // (Slice 01c) A wonder's light: no beacon tower, the wonder is its tower. Its find is the water at its foot.
+    // (World 05) So the Great one at the Great Lighthouse's foot: its light is the wonder's own top.
     d.top = { x: f.x + 0.5, y: SEA_Y + 2.4, z: f.z + 0.5 };
     d.taps = [{ x: f.x + 0.5, y: SEA_Y + 0.2, z: f.z + 0.5, r: 1.6 }];
   } else if (f.kind === 'beacon') {

@@ -16,7 +16,7 @@
 // It is a thin wisp (Lighthouses 06): a third of a column wide at the fire, never higher than the tower's lamp.
 // Caps: 12 casks and 8 courses drawn at one foot, 3 lanterns, 9 soft puffs in the one wisp of smoke.
 
-import { slotBox, slotOf } from '@/world/big/chart';
+import { greatOnWonder } from '@/life/lights/lighthouses/chain';
 import { GREAT_N } from '@/world/big/lighthouses';
 import { CELL_H } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
@@ -166,10 +166,7 @@ const states = new WeakMap<LifeStage, State>();
 
 /** (World 04) The Great one standing at the Great Lighthouse's foot (in its slot): the wonder is its tower too. */
 function onGreatWonder(l: { n: number; x: number; z: number }): boolean {
-  const slot = l.n === GREAT_N ? slotOf('great-lighthouse') : undefined;
-  if (!slot) return false;
-  const [x0, z0, x1, z1] = slotBox(slot);
-  return l.x >= x0 && l.x < x1 && l.z >= z0 && l.z < z1;
+  return l.n === GREAT_N && greatOnWonder(l.x, l.z);
 }
 
 /** Every lighthouse of the chain, told to whoever draws it, when anything of it has changed. */

@@ -4,6 +4,7 @@
 // map's marks and the far beam. Pure but for `t()`.
 
 import type { Empire } from '@/empire/lights-api';
+import { slotBox, slotOf } from '@/world/big/chart';
 import lines from './chain.lines';
 
 /** The Great one's number and id (src/empire/lights/lighthouses/tuning.ts GREAT; the world's GREAT_N, GREAT_ID). */
@@ -12,6 +13,17 @@ export const GREAT = { n: 11, id: 'great' } as const;
 export const GREAT_TALL = 2;
 /** And this many times as broad (the world's tower; twice the height on a lesser one's width would be a needle). */
 export const GREAT_WIDE = 1.5;
+
+/** How far outside the Great Lighthouse's slot its foot may lie: the find stands in open water off the island's shore (src/world/big/lighthouses.ts OPEN_SEA), which can be past the slot's edge. */
+const GREAT_FOOT_OFF = 8;
+
+/** (World 04, 05) Whether the Great one at (x, z) stands at the Great Lighthouse's foot (in or just off its slot): the wonder is its tower then, and no plain tower is drawn for it (./plain.show.ts, ../finds/finds.system.ts). */
+export function greatOnWonder(x: number, z: number): boolean {
+  const slot = slotOf('great-lighthouse');
+  if (!slot) return false;
+  const [x0, z0, x1, z1] = slotBox(slot);
+  return x >= x0 - GREAT_FOOT_OFF && x < x1 + GREAT_FOOT_OFF && z >= z0 - GREAT_FOOT_OFF && z < z1 + GREAT_FOOT_OFF;
+}
 
 type NameKey = Parameters<typeof lines.line>[0];
 
