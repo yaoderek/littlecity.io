@@ -96,7 +96,7 @@ function reefLand(s: Shape, seed: number): { h: Uint8Array; rock: Uint8Array } {
     return [[ox, oz], [ox - Math.cos(a) * (d + 2), oz - Math.sin(a) * (d + 2)]] as Pt[];
   });
   // Pools inside: still water ringed by rock.
-  const pools = Array.from({ length: 2 + Math.floor(roll() * 2) }, () => [mid + (roll() - 0.5) * s.r, mid + (roll() - 0.5) * s.r, 0.8 + roll()] as const);
+  const pools = Array.from({ length: 5 + Math.floor(roll() * 3) }, () => [mid + (roll() - 0.5) * s.r * 1.4, mid + (roll() - 0.5) * s.r * 1.4, 1 + roll() * 1.2] as const);
   for (let z = 0; z < A; z++) {
     for (let x = 0; x < A; x++) {
       const cx = x + 0.5, cz = z + 0.5;
