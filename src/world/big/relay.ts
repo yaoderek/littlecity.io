@@ -12,7 +12,9 @@
 //   4. Her pieces beyond the near sea keep their ground: `ground` (the record's, or for shape 4 the old recipes'
 //      land at their old slots), her land edits there merged into it.
 //   5. Lit and taken states are kept by id: a lit or taken wonder's light moves with it, and it is stamped
-//      without its cannons. An outer light or mend whose id is gone is dropped.
+//      without its cannons. An outer light or mend whose id is gone is dropped. (World 08) So are a guarded
+//      place's: one taken or done (`content.places`: an outpost taken, an armed watchtower blasted) is stamped
+//      without its cannons, and its sea light (`place:<id>`) moves with it.
 //   6. Outer `seen` and outer land edits go (those under her pieces are in her ground already).
 //   7. Ships whose saved pose lies beyond the near sea open at her home berth (their pose is forgotten).
 //
@@ -22,6 +24,7 @@
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
+import { packRuin } from '@/world/damage';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { CHART_SIZE, NEAR_SIZE, SLOTS, SLOTS_4, slotBox } from './chart';
 import { worldsSeq } from './save';
@@ -156,8 +159,16 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const litIds = new Set(relit.map((r) => rec(r)?.id).filter((id): id is string => typeof id === 'string'));
   const won = rec(rec(empire?.content)?.conquest)?.won;
   const taken = new Set(Array.isArray(won) ? won.filter((x): x is string => typeof x === 'string') : []);
-  const gunless = (g.plan.wonders ?? []).filter((v) => v.built && (taken.has(v.id) || litIds.has(`wonder-${v.id}`))).map((v) => v.box);
+  const placesBag = rec(rec(empire?.content)?.places);
+  const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
+  const quiet = new Set([...strs(placesBag?.taken), ...strs(placesBag?.done)]);
+  const gunless = [
+    ...(g.plan.wonders ?? []).filter((v) => v.built && (taken.has(v.id) || litIds.has(`wonder-${v.id}`))).map((v) => v.box),
+    ...(g.plan.places ?? []).filter((p) => quiet.has(p.id)).map((p) => p.box),
+  ];
   const inGunless = (c: CellKey): boolean => gunless.some(([x0, z0, x1, z1]) => keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1);
+  const camps = (g.plan.places ?? []).filter((p) => p.kind === 'raider-camp' && quiet.has(p.id)).map((p) => p.box);
+  const inCamp = (c: CellKey): boolean => camps.some(([x0, z0, x1, z1]) => keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1);
 
   // 3. The outer sea stamped anew, numbered on from the record's.
   const from = w.nextSeq;
@@ -165,7 +176,8 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const outer = [...g.world.blocks].filter(([c]) => !nearCell(c)).sort((a, b) => a[1].seq - b[1].seq);
   for (const [c, b] of outer) {
     if (cols.has(colOf(c)) || (b.kind === 'cannon' && inGunless(c))) continue;
-    blocks.set(c, { ...b, seq: seq++ });
+    // (World 08) A done raider camp's tents lie as its blast left them.
+    blocks.set(c, b.kind === 'stall' && inCamp(c) ? { ...b, seq: seq++, ruin: packRuin({ stage: 3, cause: 'blast' }) } : { ...b, seq: seq++ });
   }
   for (const [c, f] of g.world.floors) if (!nearCell(c) && !cols.has(colOf(c))) floors.set(c, f);
   const stampedEdges: number[] = [];
@@ -201,7 +213,7 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
     // A wonder's sea light (`wonder:<id>`) moves with it.
     const sea = rec(empire.sea);
     if (sea && Array.isArray(sea.seaLights)) {
-      const wonders = new Map((g.plan.wonders ?? []).map((v) => [`wonder:${v.id}`, v]));
+      const wonders = new Map<string, { x: number; z: number }>([...(g.plan.wonders ?? []).map((v): [string, { x: number; z: number }] => [`wonder:${v.id}`, v]), ...(g.plan.places ?? []).map((p): [string, { x: number; z: number }] => [`place:${p.id}`, p])]);
       empire.sea = {
         ...sea,
         seaLights: (sea.seaLights as unknown[]).map((l) => {

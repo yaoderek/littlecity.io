@@ -12,6 +12,7 @@
 // berth there once the Red Gate is taken.
 
 import { key } from '@/core/grid';
+import type { Ctx } from '@/empire/lights/shared/context';
 import { defineRules } from '@/empire/lights/shared/content';
 import { placesOn, type WorldPlace } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
@@ -101,6 +102,10 @@ export interface Places {
   readonly stamp: number;
 }
 
+/** (World 08) Each empire's places, by its context: the guarded places' rules (src/life/lights/places) take them through it. */
+const byCtx = new WeakMap<Ctx, Places>();
+export const placesOf = (ctx: Ctx): Places | null => byCtx.get(ctx) ?? null;
+
 const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
 
 export default defineRules<PlacesBag, Places>({
@@ -140,77 +145,77 @@ export default defineRules<PlacesBag, Places>({
       }
       return best;
     };
-    return {
-      api: {
-        all,
-        deal,
-        done,
-        lack(id) {
-          return deal(id) === 'chart' && s.gold < CHART_PRICE ? { gold: CHART_PRICE - s.gold } : null;
-        },
-        visit(id) {
-          const p = byId(id), d = deal(id);
-          if (!p || !d) return null;
-          const at = spotOf(p);
-          const cell = key(at.x, at.y, at.z);
-          stamp++;
-          if (d === 'hermit') {
-            const n = nextToName(p);
-            if (n) bag.named.push(n.id);
-            if (!done(id)) bag.done.push(id);
-            ctx.emit('changed', null);
-            return { deal: d, gold: 0, blocks: 0, named: n?.id ?? null };
-          }
-          if (d === 'harbour') {
-            if (!done(id)) bag.done.push(id);
-            ctx.emit('changed', null);
-            return { deal: d, gold: 0, blocks: 0 };
-          }
-          if (d === 'chart') {
-            if (s.gold < CHART_PRICE) return null;
-            s.gold -= CHART_PRICE;
-            bag.charts.push(p.region);
-            bag.done.push(id);
-            ctx.emit('changed', null);
-            return { deal: d, gold: -CHART_PRICE, blocks: 0 };
-          }
-          const pay = PLACE_PAY[d];
-          bag.done.push(id);
-          if (pay.blocks) ctx.addBlocks(pay.blocks, cell, 'salvage');
-          if (pay.gold) ctx.payGold(pay.gold, cell, 'discovery');
-          ctx.emit('changed', null);
-          return { deal: d, gold: pay.gold, blocks: pay.blocks };
-        },
-        taken: isTaken,
-        takenIds: () => bag.taken,
-        take(id) {
-          const p = byId(id);
-          if (!p || isTaken(id)) return false;
-          bag.taken.push(id);
+    const api: Places = {
+      all,
+      deal,
+      done,
+      lack(id) {
+        return deal(id) === 'chart' && s.gold < CHART_PRICE ? { gold: CHART_PRICE - s.gold } : null;
+      },
+      visit(id) {
+        const p = byId(id), d = deal(id);
+        if (!p || !d) return null;
+        const at = spotOf(p);
+        const cell = key(at.x, at.y, at.z);
+        stamp++;
+        if (d === 'hermit') {
+          const n = nextToName(p);
+          if (n) bag.named.push(n.id);
           if (!done(id)) bag.done.push(id);
-          stamp++;
-          // Its water lit (saved with the sea's lights), its land's great light into the field, its buildings hers and its rate paid (./taken.ts).
-          s.sea.seaLights = s.sea.seaLights.filter((l) => l.id !== `place:${id}`);
-          s.sea.seaLights.push({ id: `place:${id}`, x: p.x, z: p.z, reach: TAKEN.water });
-          ctx.emit('relit', { id: `place:${id}`, light: takenLight({ id, x: p.x, z: p.z }) });
-          ctx.restaff();
           ctx.emit('changed', null);
-          return true;
-        },
-        finish(id) {
-          if (!byId(id) || done(id)) return;
+          return { deal: d, gold: 0, blocks: 0, named: n?.id ?? null };
+        }
+        if (d === 'harbour') {
+          if (!done(id)) bag.done.push(id);
+          ctx.emit('changed', null);
+          return { deal: d, gold: 0, blocks: 0 };
+        }
+        if (d === 'chart') {
+          if (s.gold < CHART_PRICE) return null;
+          s.gold -= CHART_PRICE;
+          bag.charts.push(p.region);
           bag.done.push(id);
-          stamp++;
           ctx.emit('changed', null);
-        },
-        marked(id) {
-          const p = byId(id);
-          return !!p && (bag.charts.includes(p.region) || bag.named.includes(id) || done(id));
-        },
-        get stamp() {
-          return stamp + bag.done.length + bag.charts.length + bag.named.length + bag.taken.length;
-        },
+          return { deal: d, gold: -CHART_PRICE, blocks: 0 };
+        }
+        const pay = PLACE_PAY[d];
+        bag.done.push(id);
+        if (pay.blocks) ctx.addBlocks(pay.blocks, cell, 'salvage');
+        if (pay.gold) ctx.payGold(pay.gold, cell, 'discovery');
+        ctx.emit('changed', null);
+        return { deal: d, gold: pay.gold, blocks: pay.blocks };
+      },
+      taken: isTaken,
+      takenIds: () => bag.taken,
+      take(id) {
+        const p = byId(id);
+        if (!p || isTaken(id)) return false;
+        bag.taken.push(id);
+        if (!done(id)) bag.done.push(id);
+        stamp++;
+        // Its water lit (saved with the sea's lights), its land's great light into the field, its buildings hers and its rate paid (./taken.ts).
+        s.sea.seaLights = s.sea.seaLights.filter((l) => l.id !== `place:${id}`);
+        s.sea.seaLights.push({ id: `place:${id}`, x: p.x, z: p.z, reach: TAKEN.water });
+        ctx.emit('relit', { id: `place:${id}`, light: takenLight({ id, x: p.x, z: p.z }) });
+        ctx.restaff();
+        ctx.emit('changed', null);
+        return true;
+      },
+      finish(id) {
+        if (!byId(id) || done(id)) return;
+        bag.done.push(id);
+        stamp++;
+        ctx.emit('changed', null);
+      },
+      marked(id) {
+        const p = byId(id);
+        return !!p && (bag.charts.includes(p.region) || bag.named.includes(id) || done(id));
+      },
+      get stamp() {
+        return stamp + bag.done.length + bag.charts.length + bag.named.length + bag.taken.length;
       },
     };
+    byCtx.set(ctx, api);
+    return { api };
   },
 });

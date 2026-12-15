@@ -13,7 +13,9 @@
 // the same. A recipe holds no stairs (their turn is not followed here).
 //
 // MARKS say where a place does its one thing: `pier` (her boat comes alongside), `find` (a thing to take),
-// `door` (a house to call at), `light`, `guns`, `chest`. Each is a column and the level she would stand on.
+// `door` (a house to call at), `light`, `guns`, `chest`; (World 08) `flag` (a guarded place's flagstaff, drawn by
+// src/life/lights/places/guarded.show.ts) and `camp` (a raider camp's fire). Each is a column and the level she
+// would stand on.
 
 import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
@@ -21,7 +23,7 @@ import { hash } from '@/core/rand';
 import type { Block } from '@/core/world';
 import type { StampInput } from './wonders';
 
-export type MarkKind = 'pier' | 'find' | 'door' | 'light' | 'guns' | 'chest';
+export type MarkKind = 'pier' | 'find' | 'door' | 'light' | 'guns' | 'chest' | 'flag' | 'camp';
 
 /**
  * (World 08) A guarded place: its recipe marks `guns`, cannons of blocks that fight as a guarded wonder's do
