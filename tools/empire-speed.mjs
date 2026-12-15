@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+/* global setTimeout, clearTimeout, PerformanceObserver, performance, requestAnimationFrame, MutationObserver */
+// Empire's speed in the BUILT game (Platform 14): how long until the first playable frame, and how steady the
+// frames are after, at home, at the helm in open sea and at a wonder. Through tools/turn.sh gpu only, after a
+// `npx vite build` into the folder named:
+//
+//   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
+//        [--seconds 10] [--shots dir] [--label now] [--profile] [--quality auto|0]
+//
+// For each scene, at 1440 × 900 and 1x (Derek's screen): the page's load, the loader gone (the first frame
+// drawn), then `seconds` of frame gaps (median, 95th, worst, frames over 50 ms) with the governor running
+// (?quality=auto), and the level it settled on (0 the sharpest; a level marked rough is fewer pixels than the
+// screen, the blur). --profile takes a CPU profile of the start (navigation to the loader gone) and prints
+// the functions the time went to (build with `--minify false` for their names).
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { launchBrowser } from './lib/browser.mjs';
+import { parseArgs, ROOT } from './lib/vite.mjs';
+
+const { flags } = parseArgs(process.argv.slice(2));
+const dist = path.resolve(ROOT, flags.dist ?? 'dist');
+const port = Number(flags.port ?? 5391);
+const seconds = Number(flags.seconds ?? 10);
+const label = flags.label ?? 'now';
+const quality = flags.quality ?? 'auto';
+const shots = flags.shots ? path.resolve(ROOT, flags.shots) : null;
+if (shots) fs.mkdirSync(shots, { recursive: true });
+const SCENES = {
+  home: '?empire=new&seed=7',
+  'open-sea': '?empire=new&ready=open-sea&seed=7',
+  colossus: '?empire=new&ready=colossus&seed=7',
+};
+const names = String(flags.scenes ?? 'home,open-sea,colossus').split(',');
+
+const sorted = (xs) => [...xs].sort((a, b) => a - b);
+const pct = (xs, p) => (xs.length ? sorted(xs)[Math.min(xs.length - 1, Math.floor(xs.length * p))] : NaN);
+
+const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+await new Promise((resolve, reject) => {
+  const t = setTimeout(() => reject(new Error('preview did not start')), 30000);
+  server.stdout.on('data', (d) => {
+    if (String(d).includes(String(port))) {
+      clearTimeout(t);
+      resolve();
+    }
+  });
+  server.on('exit', (c) => reject(new Error(`preview exited ${c}`)));
+});
+
+const browser = await launchBrowser();
+try {
+  for (const name of names) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(() => {
+      try {
+        window.localStorage.setItem('lc:welcomed', '1');
+      } catch {
+        // no storage
+      }
+      const w = window;
+      w.__speed = { done: 0, gaps: [], longTasks: [] };
+      const watch = () => {
+        const el = document.querySelector('.lc-loading');
+        if (!el) return false;
+        const mo = new MutationObserver(() => {
+          if (el.dataset.state === 'done' && !w.__speed.done) w.__speed.done = performance.now();
+        });
+        mo.observe(el, { attributes: true });
+        return true;
+      };
+      if (!watch()) document.addEventListener('DOMContentLoaded', watch);
+      let last = 0;
+      const tick = (t) => {
+        if (w.__speed.done && last) w.__speed.gaps.push(t - last);
+        last = t;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      try {
+        new PerformanceObserver((l) => {
+          for (const e of l.getEntries()) w.__speed.longTasks.push([Math.round(e.startTime), Math.round(e.duration)]);
+        }).observe({ type: 'longtask', buffered: true });
+      } catch {
+        // no long tasks here
+      }
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+    let cdp = null;
+    if (flags.profile) {
+      cdp = await ctx.newCDPSession(page);
+      await cdp.send('Profiler.enable');
+      await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+      await cdp.send('Profiler.start');
+    }
+    const url = `http://127.0.0.1:${port}/${SCENES[name] ?? name}&quality=${quality}`;
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__speed.done > 0, null, { timeout: 90000, polling: 100 });
+    if (cdp) {
+      const { profile } = await cdp.send('Profiler.stop');
+      summarize(profile);
+    }
+    const start = await page.evaluate(() => ({ done: window.__speed.done, nav: performance.getEntriesByType('navigation')[0]?.loadEventEnd ?? 0 }));
+    await page.waitForTimeout(seconds * 1000);
+    const r = await page.evaluate(() => {
+      const q = window.__lc?.quality?.();
+      const c = window.__lc?.costs?.() ?? [];
+      return { gaps: window.__speed.gaps, longTasks: window.__speed.longTasks, level: q?.level ?? null, levels: q?.levels ?? [], costs: c };
+    });
+    // The steady part: the last two thirds of the window (the first third is the stream and the dressing arriving).
+    const g = r.gaps;
+    const steady = g.slice(Math.floor(g.length / 3));
+    const lv = r.levels[r.level] ?? {};
+    const lvName = r.level === null ? '?' : `${r.level}${lv.rough ? ' ROUGH' : ''} (ratio ${lv.pixelRatio}, ss ${lv.superSample}${lv.halfInk ? ', half ink' : ''})`;
+    const life = pct(r.costs.map((x) => x[0]), 0.5), draw = pct(r.costs.map((x) => x[1]), 0.5);
+    const firstLong = r.longTasks.filter((x) => x[0] < start.done + 50).reduce((a, x) => a + x[1], 0);
+    console.log(
+      `[${label}] ${name.padEnd(9)} first frame ${(start.done / 1000).toFixed(2)} s (load event ${(start.nav / 1000).toFixed(2)} s, long tasks before ${(firstLong / 1000).toFixed(2)} s)` +
+        `  | after: ${g.length} frames, median ${pct(g, 0.5).toFixed(1)} p95 ${pct(g, 0.95).toFixed(1)} worst ${Math.max(...g).toFixed(0)} ms, over 50: ${g.filter((x) => x > 50).length}` +
+        `  | steady median ${pct(steady, 0.5).toFixed(1)} p95 ${pct(steady, 0.95).toFixed(1)} ms` +
+        `  | js life ${life?.toFixed(1)} draw ${draw?.toFixed(1)} ms | level ${lvName}` +
+        (errors.length ? `  | errors ${errors.length}: ${errors[0]}` : ''),
+    );
+    if (shots) await page.screenshot({ path: path.join(shots, `${label}-${name}.png`) });
+    await ctx.close();
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}
+
+/** Self time by function (top 25), and time under a few named functions (inclusive). */
+function summarize(profile) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const self = new Map();
+  const dt = profile.timeDeltas;
+  const counts = new Map();
+  for (let i = 0; i < profile.samples.length; i++) counts.set(profile.samples[i], (counts.get(profile.samples[i]) ?? 0) + (dt[i] ?? 0));
+  const parent = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  const nameOf = (n) => `${n.callFrame.functionName || '(anon)'} ${path.basename(n.callFrame.url || '')}:${n.callFrame.lineNumber + 1}`;
+  const incl = new Map();
+  for (const [id, us] of counts) {
+    const n = byId.get(id);
+    const k = nameOf(n);
+    self.set(k, (self.get(k) ?? 0) + us);
+    // inclusive: every distinct function on the stack
+    const seen = new Set();
+    for (let p = id; p !== undefined; p = parent.get(p)) {
+      const kk = nameOf(byId.get(p));
+      if (seen.has(kk)) continue;
+      seen.add(kk);
+      incl.set(kk, (incl.get(kk) ?? 0) + us);
+    }
+  }
+  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => `    ${(us / 1000).toFixed(0).padStart(6)} ms  ${k}`).join('\n');
+  console.log('  self time, top 25:\n' + top(self, 25));
+  console.log('  inclusive, top 45:\n' + top(incl, 45));
+}
