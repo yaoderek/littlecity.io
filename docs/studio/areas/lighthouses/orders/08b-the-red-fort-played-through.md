@@ -60,4 +60,46 @@ not `fighting/duel/`, not the turnback rule.
 
 ## Asks
 
+- Outside my list, touched because the design needed them (please look): `src/life/lights/sea/start.ts` (the helm's
+  target gives `craft` from the duel's `next()` when her first boat is lost; a guard in `takeHelm`);
+  `src/life/lights/sea/boat.system.ts` (a yard ship at the helm: the first boat's meshes are hidden, her pose kept);
+  `src/life/lights/fighting/fleet/fleet.show.ts` (the ship at the helm gets her pose from the voyage, so Ships draws
+  the galleon where she is: before this, a galleon's or cog's helm was drawn as the first boat).
+- Coordinator item 1 (lack lines through `passLine`): `src/empire/jobs/helm.ts` says nothing itself; every lack in
+  `sea/start.ts` and `sea/acts/` already goes through `sayLack` -> `passLine('sea-told')`. The toast must come from
+  the sink in `sea/start.ts` line ~707 (`steerNow || frame.active` false at that moment sends it to `host.tell`).
+  Not fixed: Platform's sink.
+- Picking a craft at a pier has no UI: the helm takes the craft last at the helm (or the duel's next ship).
+- Seeds 1, 12 and 23 have no yard ships in the `fleet` base scene, so the red-fort scenes fall back to the look
+  unchanged there; the hulls test covers those seeds at rule level.
+- The play-through: E lands only the squads on ships near her; the second cog never came near enough, and one squad
+  of spears does not take 20 men in 2 minutes. Needs a fighting look (squads from every cog within reach of the
+  beach, or the cogs closing on her when she lies to).
+- The fort's passing line at the top-left edge when the beacon is off screen (gate.png): the said-line placing is
+  Platform's.
+
 ## Result   (the builder fills this in, then stops)
+
+Done:
+1. The helm takes the ship she picks, or the duel's next ship; a won fort's jetty is a pier of hers. The longships
+   lie apart off the jetty's planks (seeds 7, 1, 12, 23: least gap at rest 2.36 to 2.53, woken 1.41 to 1.51).
+   Commits af741810, 1ef72b5a.
+2. The garrison: 20 red-coated men in two ranks at the gate (pikes levelled as a squad comes within 9), falling as
+   the squads beat them. The fort's words say what is left ("Sink their longships: N left", then "Storm the gate:
+   N men", nine languages). Since Platform 13 these are a passing line, said again as she takes the helm.
+3. `red-fort`, `red-fort-landing`, `red-fort-won` and `squads-fort` open by day with lights 1 to 5 lit
+   (`litBefore`). `red-fort`: at her galleon's helm 30 off the jetty, three cogs astern, two spear squads aboard.
+   The landing scene is at the galleon's helm too. The galleon at the helm is now drawn as the galleon. No "too
+   rough" or "taking water" showed in any run. Commit 0ef5a1f7, merged with lights/main (Platform 13).
+5. Targeted tests (red-fort, fleet, squads scenes, helm, tag): 56 passed. Typecheck and eslint clean. The Free
+   digest is unchanged (78d81893...).
+
+Not done (out of turns):
+- Five play-through runs. Two full runs were played (seed 7, 200 s each, driver
+  `.context/lighthouses-08b/play.mjs`):
+  - Run A: all five longships sunk at 71 s, no ships lost, one squad landed at 96 s, fort not won by 200 s.
+  - Run B: all five sunk at 42 s, no ships lost, one squad landed at 63 s, fort not won by 200 s (the second
+    squad's cog never came near).
+  - An earlier short run that sailed into the middle of them lost the galleon at about 35 s.
+- The every-scene check on seeds 7/1/12/23.
+- The `won` and `fight` pictures. Saved and opened: `approach.png` and `gate.png` (both by day).

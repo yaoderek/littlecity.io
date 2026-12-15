@@ -11,8 +11,9 @@
 //     (the squads' figure, ../../fighting/squads/figure.ts), pikes levelled as her squads come near; as the squads
 //     beat them they fall where they stand, and lie a while (the nation's own guards at the gate step aside,
 //     `setGarrisonAshore`). One stood again stands in his place again;
-//   - while it stands, a tag over the beacon as she nears it, saying what is left: "Sink their longships: 3
-//     left" while any float, then "Storm the gate: 12 men" (said again as the count changes);
+//   - while it stands, as she nears it, a passing line saying what is left (Platform 13: a word nobody acts on is
+//     never a tag): "Sink their longships: 3 left" while any float, then "Storm the gate: 12 men" (said again as
+//     the count changes, and as she takes the helm);
 //   - all five down, once: "Their harbour is open: land your squads", over the landing beach;
 //   - (08b) beaten, its jetty is a pier of hers (the fleet's `pier`): her ships moor round it.
 //
@@ -27,7 +28,7 @@ import { empireOf } from '@/life/lights/empire';
 import { nationsOf, setBattleShips, setGarrisonAshore } from '@/life/lights/nations/show';
 import { groundY, isLand } from '@/life/lights/paths';
 import { hullOf } from '@/life/lights/sea/boat.system';
-import { sayAtSea } from '@/life/lights/sea/show';
+import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { soldierLook } from '@/parts/people/person';
 import type { ShapePlan } from '@/resolve/plan';
 import type { WorldNation } from '@/world/big/nations';
@@ -67,6 +68,8 @@ interface State {
   men: Man[];
   /** The nation's own guards stepped aside for ours. */
   ashore: boolean;
+  /** She had the helm last frame (taking it, the fort's words are said again). */
+  helm: boolean;
   time: number;
   off: () => void;
 }
@@ -126,7 +129,7 @@ export default defineSystem<State>({
   id: 'lights.lighthouses.red-fort',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, fort: null, shape: null, out: 0, unsay: null, said: '', men: [], ashore: false, time: 0, off: () => {} };
+    const st: State = { stage: ctx.stage, empire: null, fort: null, shape: null, out: 0, unsay: null, said: '', men: [], ashore: false, helm: false, time: 0, off: () => {} };
     // Number 6 is spoken for: the plain drawing puts nothing there (the fort is the nation's to draw).
     st.off = drawLighthouse({ n: N, tower: false, show() {} });
     return st;
@@ -177,6 +180,10 @@ export default defineSystem<State>({
     // The tag over the beacon while it stands and she is near: what is left.
     const hull = hullOf(st.stage);
     const want = !beaten && !!hull && Math.hypot(hull.x - fort.beacon.x, hull.z - fort.beacon.z) <= TAG.near;
+    // (Platform 13) The words are a passing line: said again as she takes the helm.
+    const helm = !!seaOf(st.stage)?.voyage.helm;
+    if (helm && !st.helm) st.said = '';
+    st.helm = helm;
     const afloat = me.afloat();
     const text = !want ? '' : afloat > 0 ? lines.line('red-fort.ships', { n: afloat }) : lines.line('red-fort.gate', { n: Math.max(0, Math.ceil(gar?.standing ?? MEN)) });
     if (text !== st.said) {
