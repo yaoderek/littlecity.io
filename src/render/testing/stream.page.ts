@@ -44,14 +44,23 @@ function stamps(): { world: World; terrain: Terrain; id: string; blocks: number 
   );
 }
 
+/** CPU milliseconds of the last step: life, and the view (of which building what streams in). */
+let lastStep = { life: 0, view: 0, spread: 0 };
 function step(dt: number): void {
+  const t0 = performance.now();
   life!.update(signals!.advance(dt));
+  const t1 = performance.now();
   view!.render(signals!);
+  lastStep = { life: t1 - t0, view: performance.now() - t1, spread: view!.spreadMs?.() ?? 0 };
 }
 
 /** Frame gaps (ms) over `seconds`, the view's numbers at the end, and the heap before and after. */
-async function measure(seconds: number, move?: (t: number) => void): Promise<{ gaps: number[]; stats: ReturnType<TownView['stats']>; heap: [number, number] }> {
+async function measure(
+  seconds: number,
+  move?: (t: number) => void,
+): Promise<{ gaps: number[]; slow: { gap: number; life: number; view: number; spread: number }[]; stats: ReturnType<TownView['stats']>; heap: [number, number] }> {
   const gaps: number[] = [];
+  const slow: { gap: number; life: number; view: number; spread: number }[] = [];
   const h0 = heap();
   let last = await frame();
   const t0 = last;
@@ -60,14 +69,16 @@ async function measure(seconds: number, move?: (t: number) => void): Promise<{ g
     step(1 / 60);
     const now = await frame();
     gaps.push(now - last);
+    if (now - last > 50) slow.push({ gap: now - last, ...lastStep });
     last = now;
   }
-  return { gaps, stats: view!.stats(), heap: [h0, heap()] };
+  return { gaps, slow, stats: view!.stats(), heap: [h0, heap()] };
 }
 
 const api = {
   /** Builds the world and draws its first frame. Times: the stand-ins (test set-up only), then what a player waits for. */
-  async load(size = 256, opts: { mist?: boolean } = {}) {
+  async load(size = 256, opts: { mist?: boolean; whole?: boolean } = {}) {
+    (globalThis as { __lcWhole?: boolean }).__lcWhole = opts.whole === true;
     const t0 = performance.now();
     const st = stamps();
     const t1 = performance.now();
@@ -102,6 +113,7 @@ const api = {
       lands: ow.lands.map((l) => ({ id: l.id, x0: l.x0, z0: l.z0, side: l.side, town: l.town })),
       blocks: ow.world.blocks.size,
       structures: shape.structures.size,
+      big: [...shape.structures.values()].filter((s) => s.cells.length >= 150).map((s) => s.cells.length),
       props: dressing.props.length,
       ms: { standIns: t1 - t0, world: t2 - t1, resolve: t3 - t2, view: t4 - t3, firstFrame: t5 - t4, load: t5 - t1 },
       heap: heap(),
@@ -129,6 +141,12 @@ const api = {
     const len = Math.hypot(x1 - x0, z1 - z0);
     const yaw = (Math.atan2(-(x1 - x0), -(z1 - z0)) * 180) / Math.PI;
     const samples: { t: number; heap: number; gpu: unknown }[] = [];
+    // Put her at the start and let the world settle there first (that is a jump, not sailing).
+    api.helm(x0, z0, yaw);
+    for (let i = 0; i < 30; i++) {
+      step(1 / 60);
+      await frame();
+    }
     let next = 0;
     const r = await measure(len / speed, (t) => {
       const f = Math.min(1, (t * speed) / len);

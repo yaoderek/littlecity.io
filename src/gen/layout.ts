@@ -17,6 +17,8 @@ export interface Layout {
   socket(id: string): Mat4 | null;
   /** World frame (and line span) of a prop or actor; null for free-roaming actors and broken anchors. */
   item(id: string): Placement | null;
+  /** Forgets what was worked out for these sockets and items (their anchors changed); the rest stays as it was. */
+  forget(sockets: Iterable<string>, items: Iterable<string>): void;
 }
 
 export interface LayoutInput {
@@ -91,5 +93,10 @@ export function createLayout(input: LayoutInput): Layout {
     return result;
   };
 
-  return { socket, item };
+  const forget = (socketIds: Iterable<string>, itemIds: Iterable<string>): void => {
+    for (const id of socketIds) socketCache.delete(id);
+    for (const id of itemIds) itemCache.delete(id);
+  };
+
+  return { socket, item, forget };
 }

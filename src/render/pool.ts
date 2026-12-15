@@ -154,6 +154,18 @@ export class VertexPool {
     this.max.fill(-Infinity);
   }
 
+  /** Empties the pool and gives its arrays back: a big world's chunk gone back to its silhouette (render/stream.ts). */
+  release(): void {
+    this.clear();
+    this.position = new Float32Array(0);
+    this.normal = new Int8Array(0);
+    this.color = new Uint8Array(0);
+    this.ink = new Uint16Array(0);
+    this.slot = new Uint16Array(0);
+    this.capacity = 0;
+    this.generation++;
+  }
+
   private retire(e: PoolEntry): void {
     if (e.count > 0) {
       this.position.fill(0, e.offset * 3, (e.offset + e.count) * 3);

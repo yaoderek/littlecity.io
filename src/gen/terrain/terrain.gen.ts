@@ -877,7 +877,8 @@ function slabOutline(): { x: number; z: number; nx: number; nz: number }[] {
   return out;
 }
 
-function emitSlab(b: MeshBuilder, chunk: Chunk): void {
+/** The world's edge where it passes through a chunk (exported for the far silhouette, render/stream.ts). */
+export function emitSlab(b: MeshBuilder, chunk: Chunk): void {
   const outline = slabOutline();
   const y0 = SEA_Y, y1 = SEA_Y - TERRAIN.seaDepth, y2 = y1 - TERRAIN.earthDepth * 0.72, y3 = y1 - TERRAIN.earthDepth;
   const bands: [number, number, string, number, string][] = [
@@ -928,6 +929,19 @@ export function buildTerrainChunk(chunk: Chunk, plan: ShapePlan): MeshBuilder {
 }
 
 /**
+ * Rows z0–z1 of a chunk's terrain, column for column as buildTerrainChunk draws them (the world's edge with
+ * the last rows). A big world builds a chunk coming into view a few rows a frame (render/stream.ts).
+ */
+export function terrainRows(chunk: Chunk, plan: ShapePlan, z0: number, z1: number): MeshData {
+  const g = groundOf(plan);
+  const rivers = riverField(plan.terrain);
+  const b = new MeshBuilder({ ink: 'terrain' });
+  for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers);
+  if (z1 >= chunk.z1) emitSlab(b, chunk);
+  return b.build();
+}
+
+/**
  * A chunk as it was last built. A piece put down at a step in the ground (by the shore, on a terrace)
  * squares a corner or two of the land: of the chunk's 256 columns only the few that asked about those
  * corners are drawn again, and the rest is copied. (Drawn whole, the sea and the land of the chunk were
@@ -945,6 +959,11 @@ interface Kept {
 /** One of each chunk: the island on screen. */
 const keptChunks = new Map<string, Kept>();
 const NOTHING_ASKED = new Int32Array(0);
+
+/** Forgets a chunk's kept mesh (a big world's chunk gone back to its silhouette: its memory is freed). */
+export function forgetTerrainChunk(chunk: Chunk): void {
+  keptChunks.delete(`${chunk.cx}:${chunk.cz}`);
+}
 
 const cut = (m: MeshData, from: number, to: number): MeshData => ({
   position: m.position.subarray(from * 3, to * 3),

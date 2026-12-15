@@ -1,0 +1,195 @@
+// A big world, streamed (World 02, "a world that big draws fast"). On a map bigger than the Free island only
+// the chunks near her are built in full blocks; the rest of the world is drawn as a cheap silhouette: every
+// structure as plain boxes in its own colour, the land as one block a column, the sea as one sheet a chunk.
+// Chunks come in, nearest first, as she sails toward them (a few milliseconds a frame, the silhouette shown
+// until the chunk is whole) and go back to the silhouette when she has sailed on, their geometry freed.
+//
+// This file is the pure part: which chunks are near, and the silhouette meshes. The view (./index.ts) does
+// the building and the swapping.
+
+import { CELL_H, columnIndex, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z, unedge, type Chunk } from '@/core/grid';
+import { isFloorKind, type StructureKind } from '@/core/kinds';
+import { hashCombine } from '@/core/rand';
+import { MAT, type Terrain } from '@/core/world';
+import { EDGE_FAR, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { emitSlab } from '@/gen/terrain/terrain.gen';
+import type { Structure } from '@/resolve/plan';
+import { PALETTE, rampColor } from '@/style/palette';
+import { terraceGrass } from '@/style/terrain';
+
+/** A chunk this close to her (columns, to its nearest edge) is built in full. */
+export const NEAR = 72;
+/** A full chunk this far from her goes back to its silhouette. (Between the two it stays as it is.) */
+export const FAR = 96;
+/** Within this of her, a chunk that is not full is built at once (a jump: the first frame, a sail-to). */
+export const SNAP = 40;
+/** A focus that moved further than this in one frame jumped. */
+export const JUMP = 24;
+/** A structure of this many cells or more is built once and kept (one generator call can take 100 ms). */
+export const BIG = 150;
+/** A structure that took this long (ms) to build is kept too, once built. */
+export const HEAVY_MS = 12;
+/** A chunk coming in builds its land in this many strips of rows, one or two a frame. */
+export const ROW_STRIPS = 8;
+/** Milliseconds a frame may spend building a chunk that is coming in. */
+export const STREAM_MS = 5;
+
+export const chunkKey = (c: { cx: number; cz: number }): string => `${c.cx}:${c.cz}`;
+
+/** Distance (columns) from the point (x, z) to the nearest point of the chunk's square. */
+export function chunkDistance(c: Chunk, x: number, z: number): number {
+  const dx = Math.max(c.x0 - x, 0, x - (c.x1 + 1));
+  const dz = Math.max(c.z0 - z, 0, z - (c.z1 + 1));
+  return Math.hypot(dx, dz);
+}
+
+/**
+ * What to change for a focus at (x, z): the chunks to bring in (not full, within NEAR), nearest first; and
+ * the full ones to send back (beyond FAR).
+ */
+export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number): { enter: Chunk[]; leave: string[] } {
+  const enter: { c: Chunk; d: number }[] = [];
+  const leave: string[] = [];
+  for (const c of chunks) {
+    const d = chunkDistance(c, x, z);
+    const k = chunkKey(c);
+    if (full.has(k)) {
+      if (d > FAR) leave.push(k);
+    } else if (d <= NEAR) enter.push({ c, d });
+  }
+  enter.sort((a, b) => a.d - b.d);
+  return { enter: enter.map((e) => e.c), leave };
+}
+
+/** Box inset per kind (as the stand-in generator draws them), so a fence or a tree is not a block. */
+const INSET: Partial<Record<StructureKind, number>> = {
+  tree: 0.25,
+  fountain: 0.15,
+  stall: 0.12,
+  pillar: 0.3,
+  fence: 0.4,
+  wall: 0.3,
+  windmill: 0.15,
+  tower: 0.08,
+  lighthouse: 0.12,
+};
+const insetOf = (k: StructureKind): number => INSET[k] ?? 0;
+/** A cell this filled hides the face of a neighbour against it. */
+const FULL = 0.15;
+
+const cellOf = (x: number, y: number, z: number): number => x + z * 4096 + y * 16777216;
+
+/**
+ * The structures of one chunk as a silhouette: each column of cells of one structure a single box (faces
+ * against a full neighbour left out), floors as thin slabs, walls and fences as thin boxes, every structure
+ * in its own colour and outline. Some thirty times fewer vertices than the full blocks.
+ */
+export function silhouetteOf(structures: readonly Structure[], terrain: Terrain): MeshData {
+  const b = new MeshBuilder({ ink: 'far' });
+  const full = new Set<number>();
+  for (const s of structures) {
+    if (isFloorKind(s.kind) || insetOf(s.kind) > FULL) continue;
+    for (const c of s.cells) full.add(cellOf(keyX(c), keyY(c), keyZ(c)));
+  }
+  const ground = (x: number, z: number): number => (x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z ? terrain.height[columnIndex(x, z)]! : 0);
+  const fullRun = (x: number, z: number, y0: number, y1: number): boolean => {
+    for (let y = y0; y <= y1; y++) if (!full.has(cellOf(x, y, z)) && y >= ground(x, z)) return false;
+    return true;
+  };
+  for (const s of structures) {
+    b.setColor(rampColor(s.kind, s.color)).setPattern(PATTERN.none).setInk(s.id);
+    if (isFloorKind(s.kind)) {
+      for (const c of s.cells) {
+        const x = keyX(c), y = keyY(c) * CELL_H, z = keyZ(c);
+        b.box([x, y, z], [x + 1, y + 0.04, z + 1], { only: ['top'] });
+      }
+      continue;
+    }
+    const inset = insetOf(s.kind);
+    const solid = inset <= FULL;
+    // Each column's cells, as runs from the bottom up.
+    const columns = new Map<number, number[]>();
+    for (const c of s.cells) {
+      const k = keyX(c) + keyZ(c) * 4096;
+      let ys = columns.get(k);
+      if (!ys) columns.set(k, (ys = []));
+      ys.push(keyY(c));
+    }
+    for (const [k, ys] of columns) {
+      const x = k % 4096, z = Math.floor(k / 4096);
+      ys.sort((p, q) => p - q);
+      for (let i = 0; i < ys.length; ) {
+        let j = i;
+        while (j + 1 < ys.length && ys[j + 1] === ys[j]! + 1) j++;
+        const y0 = ys[i]!, y1 = ys[j]!;
+        i = j + 1;
+        const skip: ('top' | 'bottom' | 'n' | 's' | 'e' | 'w')[] = [];
+        if (full.has(cellOf(x, y1 + 1, z))) skip.push('top');
+        if (y0 <= ground(x, z) || full.has(cellOf(x, y0 - 1, z))) skip.push('bottom');
+        if (solid) {
+          if (fullRun(x, z - 1, y0, y1)) skip.push('n');
+          if (fullRun(x, z + 1, y0, y1)) skip.push('s');
+          if (fullRun(x + 1, z, y0, y1)) skip.push('e');
+          if (fullRun(x - 1, z, y0, y1)) skip.push('w');
+        }
+        if (skip.length < 6) b.box([x + inset, y0 * CELL_H, z + inset], [x + 1 - inset, (y1 + 1) * CELL_H, z + 1 - inset], { skip });
+      }
+    }
+    for (const e of s.edges) {
+      const { cell, side } = unedge(e);
+      const x = keyX(cell), y = keyY(cell) * CELL_H, z = keyZ(cell);
+      const h = s.kind === 'wall' ? 0.5 : 0.35;
+      if (side === 'E') b.box([x + 0.95, y, z], [x + 1.05, y + h, z + 1], { skip: ['bottom'] });
+      else b.box([x, y, z + 0.95], [x + 1, y + h, z + 1.05], { skip: ['bottom'] });
+    }
+  }
+  return b.build();
+}
+
+/** How far below the sea the far land's blocks reach (they stand on the sea floor, out of sight). */
+const FOOT = SEA_Y - 0.3;
+
+/**
+ * One chunk's land and sea as a silhouette: each land column one block (its top grass, sand or rock, its sides
+ * earth, a side against a column as high left out), the sea one sheet, and the world's edge as it is.
+ */
+export function farTerrain(chunk: Chunk, terrain: Terrain): MeshData {
+  const b = new MeshBuilder({ ink: 'terrain' });
+  const h = (x: number, z: number): number => (x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z ? terrain.height[columnIndex(x, z)]! : 0);
+  for (let z = chunk.z0; z <= chunk.z1; z++) {
+    for (let x = chunk.x0; x <= chunk.x1; x++) {
+      const level = h(x, z);
+      if (level <= 0) continue;
+      const mat = terrain.material[columnIndex(x, z)];
+      const top = level * CELL_H;
+      if (mat === MAT.sand) b.setColor(PALETTE.sand).setPattern(PATTERN.sand);
+      else if (mat === MAT.rock) b.setColor(PALETTE.rock).setPattern(PATTERN.rock);
+      else b.setColor(terraceGrass(level)).setPattern(PATTERN.grass);
+      b.setEdge(EDGE_FAR).setInk(`ground${level}`);
+      b.box([x, FOOT, z], [x + 1, top, z + 1], { only: ['top'] });
+      const sides: ('n' | 's' | 'e' | 'w')[] = [];
+      if (h(x, z - 1) < level) sides.push('n');
+      if (h(x, z + 1) < level) sides.push('s');
+      if (h(x + 1, z) < level) sides.push('e');
+      if (h(x - 1, z) < level) sides.push('w');
+      if (sides.length > 0) {
+        b.setColor(mat === MAT.rock ? PALETTE.rock : PALETTE.dirt).setPattern(mat === MAT.rock ? PATTERN.rock : PATTERN.earth);
+        b.box([x, FOOT, z], [x + 1, top, z + 1], { only: sides });
+      }
+    }
+  }
+  // The sea: one sheet, a hair over the chunk's square so it meets a full neighbour's finer sheet with no crack.
+  const o = 0.02;
+  b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
+  b.box([chunk.x0 - o, SEA_Y, chunk.z0 - o], [chunk.x1 + 1 + o, SEA_Y, chunk.z1 + 1 + o], { only: ['top'] });
+  emitSlab(b, chunk);
+  return b.build();
+}
+
+/** What a chunk's silhouette is drawn from: equal hashes, the same silhouette. */
+export function farHash(chunk: Chunk, structures: readonly Structure[], terrain: Terrain, salt = 0): number {
+  let h = hashCombine(salt, chunk.cx, chunk.cz, structures.length);
+  for (const s of structures) h = hashCombine(h, s.hash);
+  for (let z = chunk.z0; z <= chunk.z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) h = hashCombine(h, terrain.height[columnIndex(x, z)]!, terrain.material[columnIndex(x, z)]!);
+  return h;
+}

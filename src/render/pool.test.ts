@@ -181,3 +181,19 @@ describe('SlotTable', () => {
     expect(t.dirty).toBe(true);
   });
 });
+
+describe('VertexPool.release', () => {
+  test('gives its arrays back and bumps the generation, and can be filled again', () => {
+    const pool = new VertexPool();
+    pool.put('a', 1, box(0));
+    const gen = pool.generation;
+    pool.release();
+    expect(pool.count).toBe(0);
+    expect(pool.capacity).toBe(0);
+    expect(pool.position.length).toBe(0);
+    expect(pool.generation).toBeGreaterThan(gen);
+    pool.put('b', 1, box(1));
+    expect(pool.count).toBe(VERTS);
+    expect(pool.position[0]).toBe(1);
+  });
+});

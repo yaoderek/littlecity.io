@@ -14,6 +14,8 @@ export class PoolMesh {
   private geometry = new THREE.BufferGeometry();
   private generation = -1;
   private readonly views: THREE.Mesh[] = [];
+  /** Kept out of sight while true (a big world's chunk still coming in, render/stream.ts). */
+  held = false;
 
   constructor(material: THREE.Material, overlayMaterial: THREE.Material, private readonly cull: boolean) {
     this.mesh = new THREE.Mesh(this.geometry, material);
@@ -77,8 +79,8 @@ export class PoolMesh {
     }
     this.geometry.setDrawRange(0, pool.count);
     const live = pool.count - pool.garbage > 0;
-    this.mesh.visible = live && pool.solidEntries > 0;
-    this.overlay.visible = live && pool.beamEntries > 0;
+    this.mesh.visible = live && !this.held && pool.solidEntries > 0;
+    this.overlay.visible = live && !this.held && pool.beamEntries > 0;
     if (this.cull && live) {
       // Generous: lifted structures bounce and trees sway a little outside their rest bounds.
       const { min, max } = pool;

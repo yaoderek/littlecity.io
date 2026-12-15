@@ -3,7 +3,7 @@
 // A big world, measured (World 02): eight showcase wonders stamped on a big map (./stream.page.ts), drawn at
 // 1440 × 900. Through tools/turn.sh gpu only:
 //
-//   tools/turn.sh gpu node src/render/testing/stream.mjs [--size 256] [--sail 120] [--speed 2.6] [--mist] [--shots dir] [--label x]
+//   tools/turn.sh gpu node src/render/testing/stream.mjs [--size 256] [--sail 120] [--speed 2.6] [--mist] [--whole] [--shots dir] [--label x]
 //
 // Prints: load time (resolve, view, first frame), then at her helm and from above the frame gaps (median,
 // 95th, worst), draw calls, triangles, the geometry held on the graphics card and the JS heap; then a sail
@@ -31,7 +31,7 @@ const line = (name, r) => {
   const fps = (1000 * g.length) / g.reduce((a, b) => a + b, 0);
   console.log(
     `  ${name.padEnd(22)} ${fps.toFixed(1).padStart(5)} fps  gaps median ${pct(g, 0.5).toFixed(1)} / p95 ${pct(g, 0.95).toFixed(1)} / worst ${Math.max(...g).toFixed(1)} ms` +
-      `  over 50 ms: ${g.filter((x) => x > 50).length}  draws ${r.stats.drawCalls}  tris ${(r.stats.triangles / 1000).toFixed(0)}k` +
+      `  over 50 ms: ${g.filter((x) => x > 50).length}${r.slow?.length ? ` [${r.slow.slice(0, 6).map((s) => `${s.gap.toFixed(0)}: life ${s.life.toFixed(0)} view ${s.view.toFixed(0)} stream ${s.spread.toFixed(0)}`).join('; ')}]` : ''}  draws ${r.stats.drawCalls}  tris ${(r.stats.triangles / 1000).toFixed(0)}k` +
       `  gpu ${r.stats.gpu ? `${(r.stats.gpu.vertices / 1e6).toFixed(2)}M verts, ${mb(r.stats.gpu.bytes)}` : '?'}  heap ${r.heap[1].toFixed(0)} MB`,
   );
 };
@@ -43,8 +43,9 @@ try {
   const { page, errors } = await openPage(browser, `${server.url}/src/render/testing/stream.html`, { width: 1440, height: 900 });
   await page.waitForFunction(() => window.__stream !== undefined, null, { timeout: 60000 });
   const pageMs = Date.now() - t0;
-  const ld = await page.evaluate(({ size, mist }) => window.__stream.load(size, { mist }), { size, mist: !!flags.mist });
+  const ld = await page.evaluate(({ size, mist, whole }) => window.__stream.load(size, { mist, whole }), { size, mist: !!flags.mist, whole: !!flags.whole });
   console.log(`\nA big world [${label}]: ${ld.size} a side, ${ld.blocks} blocks, ${ld.structures} structures, ${ld.props} props`);
+  console.log(`  structures of 150 cells or more: ${ld.big.length} (${ld.big.reduce((a, b) => a + b, 0)} cells)`);
   console.log(`  wonders: ${ld.wonders.map((w) => `${w.id} ${w.blocks}`).join(', ')}`);
   console.log(`  page ${pageMs} ms; stand-ins ${ld.ms.standIns.toFixed(0)} ms (set-up, not counted)`);
   console.log(
@@ -71,15 +72,24 @@ try {
   line('from above (all)', above);
   if (shots) await page.screenshot({ path: path.join(shots, `${label}-above.png`) });
   if (sailS > 0) {
-    // Corner to corner, along the diagonal, at the given speed, for at most sailS seconds.
+    // Corner to corner, along the diagonal, at the given speed, for at most sailS seconds. The heap is read
+    // after a collection before and after (what stays, not what waits for the collector); the geometry held
+    // every ten seconds along the way.
+    const cdp = await page.context().newCDPSession(page);
+    const heapNow = async () => {
+      await cdp.send('HeapProfiler.collectGarbage');
+      return (await cdp.send('Runtime.getHeapUsage')).usedSize;
+    };
     const len = Math.min(speed * sailS, Math.hypot(size - 40, size - 40));
     const k = len / Math.hypot(size - 40, size - 40);
-    const sail = await page.evaluate(({ x1, z1, speed }) => window.__stream.sail(20, 20, x1, z1, speed, 10), { x1: 20 + (size - 40) * k, z1: 20 + (size - 40) * k, speed });
+    const x1 = 20 + (size - 40) * k;
+    const h0 = await heapNow();
+    await page.evaluate(() => window.__stream.measure(1));
+    const sail = await page.evaluate(({ x1, speed }) => window.__stream.sail(20, 20, x1, x1, speed, 10), { x1, speed });
+    const h1 = await heapNow();
     line(`sailing ${speed}/s`, sail);
-    console.log(
-      '  along the way: ' +
-        sail.samples.map((s) => `${s.t.toFixed(0)}s ${s.heap.toFixed(0)}MB/${s.gpu ? mb(s.gpu.bytes) : '?'}`).join('  '),
-    );
+    console.log(`  heap after a collection: ${mb(h0)} before, ${mb(h1)} after`);
+    console.log('  geometry held along the way: ' + sail.samples.map((s) => `${s.t.toFixed(0)}s ${s.gpu ? mb(s.gpu.bytes) : '?'}`).join('  '));
     if (shots) await page.screenshot({ path: path.join(shots, `${label}-sail-end.png`) });
   }
   if (errors.length) console.log(`  page errors:\n    ${errors.slice(0, 5).join('\n    ')}`);
