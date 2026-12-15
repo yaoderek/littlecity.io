@@ -4,48 +4,60 @@
 // rise and the bang is heard (src/life/mischief, not changed). A ball that meets no block keeps its splash.
 //
 // Every gun that fires balls through rules is watched here: her own (../../sea/acts/gun.rules.ts) and a wonder's
-// guns of blocks (../wonder-guns). Each fall is blasted once.
+// guns of blocks (../wonder-guns: a strike on a gun is a blast on its tower, and its balls a blast where they fall
+// by her ship). Each fall is blasted once, and two in the same place in the same moment (her ball on a tower
+// that also struck the gun there) are one blast.
 
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { mischiefOf } from '@/life/mischief/director';
 import gun from '../../sea/acts/gun.rules';
-import { SHOT } from './arc';
+import { FALL_Y, SHOT } from './arc';
 
-/** A fall that came down on blocks: where, at what height, and when (seconds of play). */
+/** A fall to blast: where, and at what height (world units; left out: its source's). */
 export interface BlockFall {
   x: number;
   y?: number;
   z: number;
-  at: number;
 }
 
-/** Other rules' falls on blocks, asked for each frame (a wonder's guns add theirs: `blastsFrom`). */
-const sources: ((stage: LifeStage) => readonly BlockFall[])[] = [];
-/** Adds a source of falls to blast (once, at module load). */
-export function blastsFrom(f: (stage: LifeStage) => readonly BlockFall[]): void {
-  sources.push(f);
+/** Other rules' falls to blast, asked for each frame, each with the height of a fall that names none. */
+const sources: { list: (stage: LifeStage) => readonly BlockFall[]; y: number | null }[] = [];
+/** Adds a source of falls to blast (once, at module load); `y`: the height of a fall that names none (null: only those that do). */
+export function blastsFrom(list: (stage: LifeStage) => readonly BlockFall[], y: number | null = FALL_Y): void {
+  sources.push({ list, y });
 }
+
+/** Two blasts this near (columns) within this many seconds are one. */
+const ONE = { near: 1.2, within: 0.4 } as const;
 
 interface State {
   stage: LifeStage;
   seen: WeakSet<object>;
+  /** The blasts of the last moment: where, and seconds since. */
+  recent: { x: number; z: number; age: number }[];
 }
 
 export default defineSystem<State>({
   id: 'lights.fighting.blast',
   order: 44,
-  create: (ctx) => ({ stage: ctx.stage, seen: new WeakSet() }),
-  update(st) {
+  create: (ctx) => ({ stage: ctx.stage, seen: new WeakSet(), recent: [] }),
+  update(st, dt) {
+    for (const r of st.recent) r.age += dt;
+    st.recent = st.recent.filter((r) => r.age < ONE.within);
     const empire = empireOf(st.stage);
     if (!empire) return;
     const g = contentOf(empire, gun);
-    for (const falls of [g ? g.falls : [], ...sources.map((f) => f(st.stage))])
-      for (const f of falls) {
-        if (f.y === undefined || st.seen.has(f)) continue;
+    for (const { list, y } of [{ list: () => g?.falls ?? [], y: null }, ...sources]) {
+      for (const f of list(st.stage)) {
+        const at = f.y ?? y;
+        if (at === null || st.seen.has(f)) continue;
         st.seen.add(f);
-        mischiefOf(st.stage).blastNow([f.x, f.y, f.z], SHOT.power);
+        if (st.recent.some((r) => Math.hypot(r.x - f.x, r.z - f.z) < ONE.near)) continue;
+        st.recent.push({ x: f.x, z: f.z, age: 0 });
+        mischiefOf(st.stage).blastNow([f.x, at, f.z], SHOT.power);
       }
+    }
   },
 });

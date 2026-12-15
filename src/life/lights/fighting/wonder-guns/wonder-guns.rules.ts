@@ -1,0 +1,226 @@
+// A guarded wonder's guns of blocks (Slice 02, item 2). Pure.
+//
+// A guarded wonder (the chart's slots with `guarded`, @/world/big/chart) may stand gun towers of blocks: a tower of
+// stone with a cannon block on its top (the Colossus's four round its harbour, ../../wonders/colossus.ts). Each is
+// found in the world by its cannon (`gunsIn`, once the wonder is in the world) and stands while its cannon is
+// whole (under stage 2) and the storey under it is not rubble. A gun that stands is an armed foe (the duel's,
+// ../duel/duel.rules.ts): it fires on the nearest of her ships within WGUN.reach, a ring closing round her and the
+// ball on its way, a hit the duel's own; it never moves, and always shows her its side. Each ball that falls is a
+// blast where it falls (../blast/blast.show.ts reads the duel's falls of these guns: `isWonderGun`).
+//
+// A ball of hers (or her fleet's) that strikes a gun is a blast on its tower (`blasts`, drawn and done by the blast
+// show). Only blasts break a tower: a tower blasted to rubble loses its gun, and the gun is gone for good (its
+// tower is the world's, and the world keeps its ruins: src/life/mischief, `keep`). A gun lost is told (`lost`):
+// the wreckage of its tower floats where it fell.
+//
+// While any gun of a wonder stands its light cannot be lit: `gunsStanding(ctx, id)` says how many stand, for the
+// wonder's light to ask (its guard).
+//
+// Its bag (`state.content['wonder-guns']`) is empty: everything is read from the world.
+
+import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import type { World } from '@/core/world';
+import type { FoeClaim } from '@/empire/lights/fighting/foes';
+import { shipsSeen } from '@/empire/lights/fighting/foes';
+import type { Ctx } from '@/empire/lights/shared/context';
+import { defineRules } from '@/empire/lights/shared/content';
+import { headingOf } from '@/empire/voyage/sailing';
+import { SLOTS, slotBox } from '@/world/big/chart';
+import { ruinStage } from '@/world/damage';
+
+export const WGUN = {
+  /** Its reach (columns, the tower to her middle), seconds to lay it, seconds after which it fires whatever its ring, its reload. */
+  reach: 18,
+  lay: 2.4,
+  wait: 4,
+  reload: 6,
+  /** Its hull as a foe (columns): small, a tower's. */
+  r: 0.6,
+  /** Seconds of play between looks for a wonder's guns while none is found (the wonder not yet in the world). */
+  look: 3,
+  /** Levels looked through for cannons. */
+  levels: 40,
+} as const;
+
+/** The owner's name of its foes, and the start of each gun's id. */
+export const OWNER = 'wonder-guns';
+export const isWonderGun = (id: string): boolean => id.startsWith('wgun-');
+
+/** A gun of a wonder: its id, its wonder's, its cannon's cell, where it stands (columns) and its muzzle's height (world units). */
+export interface WonderGun {
+  id: string;
+  wonder: string;
+  cell: CellKey;
+  x: number;
+  z: number;
+  muzzle: number;
+}
+
+/** A blast due on a gun's tower: where (world units) and when (seconds of play). */
+export interface TowerBlast {
+  x: number;
+  y: number;
+  z: number;
+  at: number;
+}
+
+/** A gun lost: where its tower stood, when (seconds of play), and its cannon's cell if the cannon is still up there (not yet rubble). */
+export interface GunLost {
+  id: string;
+  wonder: string;
+  x: number;
+  z: number;
+  at: number;
+  up: CellKey | null;
+}
+
+export interface WonderGuns {
+  /** Every gun found, standing or not. */
+  readonly all: readonly WonderGun[];
+  /** The guns that stand now. */
+  standing(wonder?: string): readonly WonderGun[];
+  /** Blasts due on towers (a strike on a gun), the last few seconds'. */
+  readonly blasts: readonly TowerBlast[];
+  /** Guns lost, the last minute's. */
+  readonly lost: readonly GunLost[];
+}
+
+/** The cannons inside a box of columns (x0 ≤ x < x1, z0 ≤ z < z1) in the world: each gun's cell, sorted. */
+export function gunsIn(w: World, box: readonly [number, number, number, number]): CellKey[] {
+  const out: CellKey[] = [];
+  for (let z = box[1]; z < box[3]; z++)
+    for (let x = box[0]; x < box[2]; x++)
+      for (let y = 1; y < WGUN.levels; y++) {
+        const c = key(x, y, z);
+        if (w.blocks.get(c)?.kind === 'cannon') out.push(c);
+      }
+  return out.sort((a, b) => a - b);
+}
+
+/** A gun stands: its cannon is whole (under stage 2) and the storey under it stands (not rubble). */
+export function gunStands(w: World, cell: CellKey): boolean {
+  const gun = w.blocks.get(cell);
+  if (!gun || gun.kind !== 'cannon' || ruinStage(gun.ruin) >= 2) return false;
+  const under = w.blocks.get(key(keyX(cell), keyY(cell) - 1, keyZ(cell)));
+  return !!under && ruinStage(under.ruin) < 3;
+}
+
+const byCtx = new WeakMap<Ctx, () => readonly WonderGun[]>();
+
+/** How many of a wonder's guns stand now (0: none, or it has none): while any stands, its light cannot be lit. */
+export function gunsStanding(ctx: Ctx, wonder: string): number {
+  return (byCtx.get(ctx)?.() ?? []).filter((g) => g.wonder === wonder).length;
+}
+
+export default defineRules<Record<string, never>, WonderGuns>({
+  name: 'wonder-guns',
+  read: () => ({}),
+  install({ ctx }) {
+    const s = ctx.s;
+    const all: WonderGun[] = [];
+    /** The wonders whose guns were found (a wonder with none found is looked for again, every WGUN.look seconds). */
+    const found = new Set<string>();
+    let lookedAt = -Infinity, lookedIn: World | null = null;
+    let up: WonderGun[] = [];
+    let upIn: World | null = null;
+    let blasts: TowerBlast[] = [];
+    let lost: GunLost[] = [];
+    /** The guns that stood at the last tick (a gun gone from it since is lost). */
+    let stood = new Set<WonderGun>();
+    /** Each gun's heading: its side to the nearest of her ships (it never moves; the duel fires from its side). */
+    const headings = new Map<string, number>();
+
+    const look = (): void => {
+      const w = ctx.world;
+      if (!w || w === lookedIn || s.played - lookedAt < WGUN.look) return;
+      lookedAt = s.played;
+      lookedIn = w;
+      for (const slot of SLOTS) {
+        if (!slot.guarded || found.has(slot.id)) continue;
+        const cells = gunsIn(w, slotBox(slot));
+        if (!cells.length) continue;
+        found.add(slot.id);
+        cells.forEach((cell, i) =>
+          all.push({ id: `wgun-${slot.id}-${i}`, wonder: slot.id, cell, x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, muzzle: (keyY(cell) + 0.45) * CELL_H }),
+        );
+        upIn = null;
+      }
+    };
+    const standingNow = (): WonderGun[] => {
+      const w = ctx.world;
+      if (!w) return [];
+      if (w !== upIn) {
+        up = all.filter((g) => gunStands(w, g.cell));
+        upIn = w;
+      }
+      return up;
+    };
+    byCtx.set(ctx, standingNow);
+
+    ctx.claimFoes(
+      OWNER,
+      () =>
+        standingNow().map(
+          (g): FoeClaim => ({
+            id: g.id,
+            x: g.x,
+            z: g.z,
+            r: WGUN.r,
+            hits: 999,
+            taken: 0,
+            afloat: true,
+            heading: headings.get(g.id) ?? 0,
+            armed: { reach: WGUN.reach, lay: WGUN.lay, wait: WGUN.wait, reload: WGUN.reload },
+            moves: 'drift',
+            muzzle: g.muzzle,
+          }),
+        ),
+      (id) => {
+        // A ball on a gun: a blast on its tower, a little under the cannon.
+        const g = all.find((x) => x.id === id);
+        if (g) blasts.push({ x: g.x, y: g.muzzle - CELL_H, z: g.z, at: s.played });
+      },
+    );
+
+    return {
+      tick() {
+        look();
+        if (!all.length) return false;
+        const now = standingNow();
+        let changed = false;
+        for (const g of stood) {
+          if (now.includes(g)) continue;
+          const cannon = ctx.world?.blocks.get(g.cell);
+          lost.push({ id: g.id, wonder: g.wonder, x: g.x, z: g.z, at: s.played, up: cannon && ruinStage(cannon.ruin) < 3 ? g.cell : null });
+          changed = true;
+        }
+        stood = new Set(now);
+        // Each gun's side to the nearest of her ships.
+        const ships = now.length ? shipsSeen(ctx) : [];
+        for (const g of now) {
+          let best: { x: number; z: number } | null = null, d = Infinity;
+          for (const o of ships) {
+            const dd = Math.hypot(o.x - g.x, o.z - g.z);
+            if (dd < d) [best, d] = [o, dd];
+          }
+          if (best) headings.set(g.id, (headingOf(best.x - g.x, best.z - g.z) + 90) % 360);
+        }
+        if (blasts.length && blasts[0]!.at < s.played - 5) blasts = blasts.filter((b) => b.at >= s.played - 5);
+        if (lost.length && lost[0]!.at < s.played - 60) lost = lost.filter((l) => l.at >= s.played - 60);
+        return changed;
+      },
+      api: {
+        get all() {
+          return all;
+        },
+        standing: (wonder) => standingNow().filter((g) => !wonder || g.wonder === wonder),
+        get blasts() {
+          return blasts;
+        },
+        get lost() {
+          return lost;
+        },
+      },
+    };
+  },
+});

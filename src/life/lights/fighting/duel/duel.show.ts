@@ -232,11 +232,11 @@ function warm(st: State): void {
   st.hooks = Array.from({ length: ROPES.n }, () => st.stage.spawnMesh(grapnelMesh(), HIDDEN));
 }
 
-/** A foe's rail on the side it shows `to`: a little out from its middle, over the water. */
-function railOf(foe: { x: number; z: number; r?: number }, to: { x: number; z: number }): { x: number; y: number; z: number } {
+/** A foe's rail on the side it shows `to`: a little out from its middle, over the water (a gun on a tower: at its muzzle, Slice 02). */
+function railOf(foe: { x: number; z: number; r?: number; muzzle?: number }, to: { x: number; z: number }): { x: number; y: number; z: number } {
   const dx = to.x - foe.x, dz = to.z - foe.z, d = Math.hypot(dx, dz) || 1;
   const out = Math.min(0.55, foe.r ?? 0.55);
-  return { x: foe.x + (dx / d) * out, y: SEA_Y + 0.62, z: foe.z + (dz / d) * out };
+  return { x: foe.x + (dx / d) * out, y: foe.muzzle ?? SEA_Y + 0.62, z: foe.z + (dz / d) * out };
 }
 
 /**
