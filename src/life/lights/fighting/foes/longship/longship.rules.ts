@@ -10,7 +10,7 @@
 // Its bag (`state.content.longship`): each band by its id: each ship's place, bow, hits taken and sunk; and each
 // band asked for before the water was known.
 
-import { HELM } from '@/empire/voyage/sailing';
+import { directionOf, HELM, hullGap } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -48,6 +48,50 @@ export const LONGSHIP = {
   most: 40,
 } as const;
 
+/**
+ * (Lighthouses 08b) Longships laid at berths (a harbour's own, `layLongships`) lie apart: each a little off its berth
+ * if it must, its bow kept, with BERTH.apart columns of water between hulls as drawn, and its hull and its oars
+ * (BERTH.oars past its beam each side) on water nothing is built in (off the pier's planks). Searched BERTH.reach
+ * columns round its berth, sideways first; a berth with no such water nearby keeps its point.
+ */
+export const BERTH = { apart: 2, oars: 0.9, step: 0.5, reach: 8 } as const;
+
+/** Moved apart off the berths, and off these columns besides (`layLongships`). */
+export interface Apart {
+  off(x: number, z: number): boolean;
+}
+
+/** Berths moved apart on this water (`sea`: whole columns a craft may lie in). Pure. */
+export function berthsApart(at: readonly { x: number; z: number; heading: number }[], sea: (x: number, z: number) => boolean): { x: number; z: number; heading: number }[] {
+  const half = LONGSHIP_LONG / 2, wide = LONGSHIP_BEAM / 2 + BERTH.oars;
+  const fits = (x: number, z: number, heading: number): boolean => {
+    const [fx, fz] = directionOf(heading);
+    for (let u = -half; u <= half + 1e-9; u += 0.25)
+      for (let v = -wide; v <= wide + 1e-9; v += 0.25) if (!sea(Math.floor(x + u * fx - v * fz), Math.floor(z + u * fz + v * fx))) return false;
+    return true;
+  };
+  const offs: { s: number; a: number; c: number }[] = [];
+  const n = Math.round(BERTH.reach / BERTH.step);
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) offs.push({ s: i * BERTH.step, a: j * BERTH.step, c: Math.hypot(i * BERTH.step, 1.5 * j * BERTH.step) });
+  offs.sort((p, q) => p.c - q.c || Math.abs(p.a) - Math.abs(q.a) || p.s - q.s || p.a - q.a);
+  const out: { x: number; z: number; heading: number }[] = [];
+  for (const b of at) {
+    const [fx, fz] = directionOf(b.heading);
+    let got: { x: number; z: number; heading: number } | null = null;
+    for (const o of offs) {
+      const p = { x: b.x + o.a * fx - o.s * fz, z: b.z + o.a * fz + o.s * fx, heading: b.heading };
+      if (!fits(p.x, p.z, p.heading)) continue;
+      const box = { ...p, long: LONGSHIP_LONG, beam: LONGSHIP_BEAM };
+      if (out.every((q) => hullGap(box, { ...q, long: LONGSHIP_LONG, beam: LONGSHIP_BEAM }) >= BERTH.apart - 1e-9)) {
+        got = p;
+        break;
+      }
+    }
+    out.push(got ?? { x: b.x, z: b.z, heading: b.heading });
+  }
+  return out;
+}
+
 export interface LongshipShip {
   x: number;
   z: number;
@@ -71,7 +115,7 @@ export interface Longships {
   /** Places band `id` of n longships on the open water nearest `home`, its home water a circle of `radius`; nothing if already placed. */
   place(id: string, n: number, home: { x: number; z: number }, radius: number): void;
   /** Lays band `id` at these points now (a prepared scene), its home water the circle `home`. */
-  lay(id: string, at: readonly { x: number; z: number; heading: number }[], home: { x: number; z: number; r: number }): void;
+  lay(id: string, at: readonly { x: number; z: number; heading: number }[], home: { x: number; z: number; r: number }, apart?: Apart): void;
   /** Every longship of band `id` is sunk (false: no such band). */
   beaten(id: string): boolean;
   /** Longships of band `id` still afloat. */
@@ -103,9 +147,11 @@ export function placeLongships(ctx: Ctx, id: string, n: number, home: { x: numbe
 /**
  * (Lighthouses 08) Lays band `id` at these points now, its home water the circle `home`: a lighthouse's own harbour
  * (the Red Fort's berths by their jetty), not the open water `placeLongships` looks for. Replaces any band of that id.
+ * `apart` (08b): moved apart off the berths as `berthsApart` does, once the water is known, off the columns `off`
+ * names besides (a pier drawn by its nation, not built).
  */
-export function layLongships(ctx: Ctx, id: string, at: readonly { x: number; z: number; heading: number }[], home: { x: number; z: number; r: number }): void {
-  byCtx.get(ctx)?.lay(id, at, home);
+export function layLongships(ctx: Ctx, id: string, at: readonly { x: number; z: number; heading: number }[], home: { x: number; z: number; r: number }, apart?: Apart): void {
+  byCtx.get(ctx)?.lay(id, at, home, apart);
 }
 
 /** Every longship of band `id` is sunk. */
@@ -204,9 +250,12 @@ export default defineRules<LongshipBag, Longships>({
         const c = { x: home.x, z: home.z, r: radius, n: k };
         if (!settle(id, c)) bag.waiting[id] = c;
       },
-      lay(id, at, home) {
-        const ships = at.filter((p) => [p.x, p.z, p.heading].every(Number.isFinite)).slice(0, LONGSHIP.most);
+      lay(id, at, home, apart) {
+        let ships = at.filter((p) => [p.x, p.z, p.heading].every(Number.isFinite)).slice(0, LONGSHIP.most);
         if (!ships.length) return;
+        // (Lighthouses 08b) A harbour's berths (`apart`) moved apart on the water as it is now.
+        const sea = apart ? craftSea(ctx.isWater, ctx.world) : null;
+        if (sea && apart) ships = berthsApart(ships, (x, z) => sea(x, z) && !apart.off(x, z));
         bag.bands[id] = { home: { x: home.x, z: home.z, r: Math.max(1, home.r) }, ships: ships.map((p) => ({ x: p.x, z: p.z, heading: p.heading, taken: 0, sunk: false })) };
         delete bag.waiting[id];
       },

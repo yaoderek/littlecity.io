@@ -11,14 +11,19 @@ import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { FORT_REACH } from '@/empire/lights/fighting/tuning';
 import { generateEmpireWorld } from '@/world/big/empire-world';
-import longship, { LONGSHIP, longshipId } from '../../fighting/foes/longship/longship.rules';
+import longship, { BERTH, LONGSHIP, longshipId } from '../../fighting/foes/longship/longship.rules';
 import { garrisonsOf, stateOf } from '../../fighting/squads/garrisons';
+import { addLines } from '@/i18n';
 import lines from './red-fort.lines';
+
+addLines(lines.byLang);
 import redFort, { BAND, GARRISON, MEN, N, NATION, SHIPS, siteOf } from './red-fort.rules';
 
 afterAll(() => setMapSize(48));
 
-const { plan } = generateEmpireWorld(7);
+const { plan, terrain } = generateEmpireWorld(7);
+const SIZE = Math.round(Math.sqrt(terrain.height.length));
+const wet = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE && z < SIZE && terrain.height[x + z * SIZE] === 0;
 const FORT = plan.nations.find((n) => n.id === NATION)!;
 const ID = 'fort:red-sails';
 let kept: Ctx | null = null;
@@ -41,6 +46,7 @@ function opened(saved: unknown, settle = true): Empire {
   e.setFinds(plan.finds);
   e.setLighthouses(plan.lighthouses);
   e.setNations(plan.nations.map((n) => ({ id: n.id, x: n.x, z: n.z })));
+  e.setWater(wet);
   if (settle) contentOf(e, redFort)!.settle(FORT);
   return e;
 }
@@ -91,8 +97,8 @@ describe('the Red Fort', () => {
     expect(ships).toHaveLength(SHIPS);
     const site = siteOf(FORT);
     ships.forEach((f, i) => {
-      expect(f.x).toBeCloseTo(site.berths[i]!.x, 0);
-      expect(f.z).toBeCloseTo(site.berths[i]!.z, 0);
+      // (Lighthouses 08b) At their berths, or a little off them so they lie apart.
+      expect(Math.hypot(f.x - site.berths[i]!.x, f.z - site.berths[i]!.z)).toBeLessThanOrEqual(BERTH.reach * Math.SQRT2);
       expect(f.home).toMatchObject({ r: site.home.r });
     });
     const g = garrisonsOf(kept!).find((x) => x.id === GARRISON)!;
@@ -198,7 +204,15 @@ describe('the Red Fort', () => {
 
   test('its lines, in all nine languages', () => {
     for (const lang of ['en', 'zh', 'es', 'fr', 'pt', 'ja', 'ko', 'de', 'tr'] as const) {
-      for (const k of ['red-fort.guarded', 'red-fort.open', 'red-fort.gift']) expect((lines.byLang[lang] as Record<string, string>)[k], `${lang} ${k}`).toBeTruthy();
+      for (const k of ['red-fort.guarded', 'red-fort.open', 'red-fort.gift', 'red-fort.ships', 'red-fort.gate']) expect((lines.byLang[lang] as Record<string, unknown>)[k], `${lang} ${k}`).toBeTruthy();
+      for (const k of ['red-fort.ships', 'red-fort.gate']) {
+        const v = (lines.byLang[lang] as Record<string, string | { other: string }>)[k]!;
+        expect(typeof v === 'string' ? v : v.other, `${lang} ${k}`).toContain('{n}');
+      }
     }
+    // (08b) What is left, as the tag says it.
+    expect(lines.line('red-fort.ships', { n: 3 })).toBe('Sink their longships: 3 left');
+    expect(lines.line('red-fort.ships', { n: 1 })).toBe('Sink their longship: 1 left');
+    expect(lines.line('red-fort.gate', { n: 12 })).toBe('Storm the gate: 12 men');
   });
 });

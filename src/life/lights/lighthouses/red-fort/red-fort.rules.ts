@@ -52,6 +52,8 @@ export interface FortWorld {
   berths: readonly { x: number; z: number; yaw: number }[];
   mouth: { x: number; z: number };
   landing: { x: number; z: number };
+  /** (08b) Its piers (drawn by the nation, not built): the longships lie off their planks. */
+  piers?: readonly { x: number; z: number; dx: number; dz: number; n: number }[];
 }
 
 /** Where things are, kept: the fort's middle, its gate, their berths (heading as the sea's), their home water. */
@@ -60,6 +62,8 @@ export interface FortSite {
   gate: { x: number; z: number };
   berths: { x: number; z: number; heading: number }[];
   home: { x: number; z: number; r: number };
+  /** (08b) The piers' columns (none in a save from before). */
+  piers?: { x: number; z: number }[];
 }
 
 export interface RedFortBag {
@@ -103,7 +107,8 @@ export function siteOf(w: FortWorld): FortSite {
   const pts = [...berths, mouth, landing];
   const c = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, z: pts.reduce((a, p) => a + p.z, 0) / pts.length };
   const r = Math.max(...pts.map((p) => Math.hypot(p.x - c.x, p.z - c.z))) + PAST;
-  return { middle, gate: { x: w.gate.x, z: w.gate.z }, berths, home: { ...c, r } };
+  const piers = (w.piers ?? []).flatMap((p) => Array.from({ length: Math.max(0, Math.min(16, p.n)) }, (_, i) => ({ x: p.x + p.dx * i, z: p.z + p.dz * i })));
+  return { middle, gate: { x: w.gate.x, z: w.gate.z }, berths, home: { ...c, r }, piers };
 }
 
 function berthsIn(x: unknown): number[] {
@@ -116,7 +121,8 @@ function readSite(x: unknown): FortSite | null {
   const r = rec(o.home).r;
   if (!middle || !gate || !home || !fin(r) || !Array.isArray(o.berths)) return null;
   const berths = o.berths.map((b) => rec(b)).filter((b) => fin(b.x, b.z, b.heading)).slice(0, SHIPS).map((b) => ({ x: b.x as number, z: b.z as number, heading: b.heading as number }));
-  return berths.length ? { middle, gate, berths, home: { ...home, r: r as number } } : null;
+  const piers = Array.isArray(o.piers) ? o.piers.map((p) => at(p)).filter((p): p is { x: number; z: number } => !!p).slice(0, 64) : [];
+  return berths.length ? { middle, gate, berths, home: { ...home, r: r as number }, ...(piers.length ? { piers } : {}) } : null;
 }
 
 export default defineRules<RedFortBag, RedFort>({
@@ -168,9 +174,12 @@ export default defineRules<RedFortBag, RedFort>({
       if (!garrisonsOf(ctx).some((g) => g.id === GARRISON)) ctx.claimGarrison(GARRISON, site.middle, MEN, 'timber', site.gate);
       if (bag.open) return;
       if (bandShips().length > 0) return;
+      // (Lighthouses 08b) Laid once the water is known, so they lie apart off the jetty (the tick lays them then).
+      if (!ctx.isWater) return;
       const afloat = site.berths.map((b, i) => ({ b, i })).filter(({ i }) => !bag.sunk.includes(i));
       bag.laid = afloat.map(({ i }) => i);
-      layLongships(ctx, BAND, afloat.map(({ b }) => b), site.home);
+      const planks = new Set((site.piers ?? []).map((p) => `${Math.floor(p.x)},${Math.floor(p.z)}`));
+      layLongships(ctx, BAND, afloat.map(({ b }) => b), site.home, { off: (x, z) => planks.has(`${x},${z}`) });
     }
     lay();
 

@@ -757,6 +757,12 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
       stroke(st, { life: 2, x: x + sx * RIG.stern, z: z + sz * RIG.stern, yaw: yaw + Math.PI, len: 0.6 + way * 0.6, vx: 0, vz: 0, wind: false });
     }
   }
+  // (Lighthouses 08b) A ship of hers at the helm (her galleon, a cog): the Ships owner draws that ship where she is
+  // (the fleet's drawing gives her pose); the first boat is not drawn over her. Her pose stays (tags, the gun, wake).
+  if (v.craft.ship !== null) {
+    for (const h of [st.hull, st.sail, ...st.sails, st.furl, st.pennant, st.lantern, st.lanternDark, st.dinghy]) h?.setMatrix(HIDDEN);
+    for (const w of [st.helmsman, ...st.hands, ...st.bailers]) w?.hide();
+  }
   wind(st, x, z, w, dt);
 }
 

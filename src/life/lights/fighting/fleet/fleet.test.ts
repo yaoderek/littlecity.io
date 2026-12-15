@@ -113,6 +113,48 @@ describe('her ships follow her (order 11)', () => {
     expect(w.f.ships().filter((s) => s.ship !== 'first').every((s) => !s.out)).toBe(true);
   });
 
+  test("(Lighthouses 08b) a won fort's jetty is a pier of hers: let go there, they moor round it and stay; she casts off from it and they come", () => {
+    const w = fleetSea();
+    const JETTY = { x: HOME.x + 60.5, z: HOME.z + 0.5 };
+    w.f.pier(JETTY.x, JETTY.z);
+    w.f.pier(JETTY.x + 1, JETTY.z);
+    expect(w.f.piers).toEqual([JETTY]);
+    const her = helm(w, HOME.x + 1, HOME.z - 4, 270, 1.8);
+    w.run((JETTY.x - HOME.x - 1) / 1.8, her.tell);
+    her.set(270, 0);
+    w.run(1, her.tell);
+    w.run(1);
+    const cogs = () => w.f.ships().filter((s) => s.ship !== 'first');
+    expect(cogs().every((s) => s.order?.kind === 'home')).toBe(true);
+    w.run(60);
+    for (const s of cogs()) {
+      expect(s.out && s.order === null, s.key).toBe(true);
+      expect(Math.hypot(s.x - JETTY.x, s.z - JETTY.z), s.key).toBeLessThan(FLEET.mooring);
+      expect(Math.hypot(s.x - HOME.x, s.z - HOME.z), s.key).toBeGreaterThan(40);
+    }
+    const lie = cogs();
+    for (const a of lie) for (const b of lie) if (a !== b) expect(overlapOf(box(a), box(b))).toBe(0);
+    const moored = cogs().map((s) => [s.x, s.z]);
+    w.run(20);
+    expect(cogs().map((s) => [s.x, s.z])).toEqual(moored);
+    expect(w.f.leading()).toBe(false);
+    // Saved and loaded, they lie there still.
+    const saved = w.e.snapshot() as { content: Record<string, unknown> };
+    const again = fleetSea({ saved: { content: JSON.parse(JSON.stringify(saved.content)) } });
+    expect(again.f.piers).toEqual([JETTY]);
+    again.run(5);
+    expect(again.f.ships().filter((s) => s.ship !== 'first').map((s) => [s.x, s.z])).toEqual(moored);
+    // At the helm by the jetty she has not cast off; out past it, they come with her.
+    const off = helm(w, JETTY.x, JETTY.z - 1, 0, 1.8);
+    w.run(0.5, off.tell);
+    expect(w.f.leading()).toBe(false);
+    w.run(8, off.tell);
+    expect(w.f.leading()).toBe(true);
+    w.run(10, off.tell);
+    expect(cogs().every((s) => s.out && s.order?.kind !== 'home')).toBe(true);
+    expect(cogs().some((s) => Math.hypot(s.x - moored[0]![0]!, s.z - moored[0]![1]!) > 3)).toBe(true);
+  });
+
   test('a ship in her hand is not one of the line: she steers it, and the others follow', () => {
     const w = fleetSea();
     const ctx = w.ctx();
@@ -330,7 +372,7 @@ describe('saved, old saves, broken bags, lines (order 11)', () => {
   });
 
   test('a broken or missing bag never throws, and reads as nothing', () => {
-    const empty = { home: null, out: {}, ashore: {}, shots: 0, said: false };
+    const empty = { home: null, piers: [], out: {}, ashore: {}, shots: 0, said: false };
     expect(fleet.read(undefined)).toEqual(empty);
     for (const bad of [null, 7, 'fleet', [], { home: 'x', picked: 5, out: [], ashore: 3, shots: -2, said: 'yes' }, { picked: [1, 'nope', 'cog-x'], out: { 'cog-1': { x: 'a' }, zz: { x: 1, z: 1 } }, ashore: { a: {} } }])
       expect(fleet.read(bad)).toEqual(empty);
