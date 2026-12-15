@@ -34,7 +34,7 @@ finished phases move to `LOG.md`.
 
 ## Next (in order)
 
-1. The campaign first (Derek, 2026-12-14: "have you actually built out the campaign"): Lighthouses 08 the Red Fort and 07b running; then Fighting 06d deletes the old fight, then 7 the Iron Wall, 9 the Sealed Light, 8 the Anchorage, 10 the Gate, the Great Lighthouse's boss. Home 08c the storyteller (order written) after. Then: the fix cards (one Sea order at a time). 07 and 08 on Home 08 (visits). Port 5311 is held by an old preview from wt-lights-x-perf. He praised the colour: no order on the plum sea.
+1. The campaign first (Derek, 2026-12-14: "have you actually built out the campaign"): Fighting 11 the fleet follows her, then 12 beaten she sinks (Derek's notes); Lighthouses 08 the Red Fort and 07b running; then Fighting 06d deletes the old fight, then 7 the Iron Wall, 9 the Sealed Light, 8 the Anchorage, 10 the Gate, the Great Lighthouse's boss. Home 08c the storyteller (order written) after. Then: the fix cards (one Sea order at a time). 07 and 08 on Home 08 (visits). Port 5311 is held by an old preview from wt-lights-x-perf. He praised the colour: no order on the plum sea.
 2. The first ten minutes come first (not wide before solid). Browser slots after his notes, in order: Lighthouses 06 firstlight card, Sea 11, Sea 09. No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5343. The full unit run at 4fe70472: 22 of 4,975 failed; time-outs aside, the Free scenarios L27 and L32, the guide's barracks picture (mine, browser) and every-scene boat-mend and boat-oil, a home nobody reaches (19f). Fix cards from 06b6: the pale House ghost after taps with Auto; the ripe note swapping places. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
@@ -69,7 +69,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 
 ## Decisions (newest first)
 
-- 2026-12-14, Derek: no edge turn at the helm, the view follows the mouse (10d; the pointer locked, Esc frees it). 2026-12-14: no fleet orders: her fleet follows her helm and fires by itself, at her target first; E lands squads, who storm alone (11).
+- 2026-12-14, Derek: no edge turn at the helm, the view follows the mouse (10d; the pointer locked, Esc frees it). 2026-12-14: no fleet orders: her fleet follows her helm and fires by itself, at her target first; E lands squads, who storm alone (11). Beaten, her ship sinks and she is back at her own pier, ship whole, cargo lost; fleet ships sink for good (12, after 11).
 - 2026-12-13, Derek: no worker mechanic: a building works and pays the moment it stands (Home 12). Boats through piers "unacceptable" (Sea 19).
 - 2026-12-13, Derek: every agent on Opus 5.5, never Fable (the Fable limit ran out). Handbook and unstarted orders changed.
 - 2026-12-13, Derek: no robot player, "that could just be me"; "build first, and I'll test and refine". He
