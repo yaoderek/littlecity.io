@@ -20,6 +20,8 @@
 import { MIST } from '@/gen/airborne';
 import { PATTERN, type MeshData } from '@/gen/mesh';
 
+/** Bytes a vertex takes (the layout above). */
+export const VERTEX_BYTES = 26;
 /** `edge` is stored as a uint16 in units of 1 / EDGE_SCALE. */
 export const EDGE_SCALE = 256;
 const EDGE_MAX = 65535;
@@ -150,6 +152,18 @@ export class VertexPool {
     this.slotDirty = [];
     this.min.fill(Infinity);
     this.max.fill(-Infinity);
+  }
+
+  /** Empties the pool and gives its arrays back: a big world's chunk gone back to its silhouette (render/stream.ts). */
+  release(): void {
+    this.clear();
+    this.position = new Float32Array(0);
+    this.normal = new Int8Array(0);
+    this.color = new Uint8Array(0);
+    this.ink = new Uint16Array(0);
+    this.slot = new Uint16Array(0);
+    this.capacity = 0;
+    this.generation++;
   }
 
   private retire(e: PoolEntry): void {

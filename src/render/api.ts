@@ -107,6 +107,11 @@ export interface ViewStats {
   rebuild?: { generators: number; layers: number; parts: number; view: number; structures: number; vertices: number };
   /** Added for mischief. Structures whose new drawing is still waiting (setTown's `spread`); their old one shows meanwhile. */
   pending: number;
+  /**
+   * Added by World 02. The geometry the view holds on the graphics card: vertices in use, and the bytes of the
+   * buffers that hold them (with their room to grow).
+   */
+  gpu?: { vertices: number; bytes: number; by?: Record<string, number> };
 }
 
 export interface ViewOptions {

@@ -24,14 +24,14 @@
 // (light beams, the ghost preview).
 
 import * as THREE from 'three';
-import { allChunks, CELL_H, CHUNK, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
+import { allChunks, CELL_H, CHUNK, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
 import type { PartOutput } from '@/gen/api';
 import { createLayout, type Layout } from '@/gen/layout';
 import { MeshBuilder, parseColor, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage, Signals, SpawnSpec } from '@/life/api';
-import type { Actor, DressingPlan, Prop, ShapePlan, Structure, StructureId } from '@/resolve/plan';
+import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, StructureId } from '@/resolve/plan';
 import { seasonOf, weatherOf } from '@/life/season';
 import { GRADE, LOOK } from '@/style/look';
 import { PALETTE } from '@/style/palette';
@@ -62,7 +62,7 @@ import { WARM_LIGHTS, warmLights } from './warmlight';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
-import { hazy } from './pool';
+import { hazy, VERTEX_BYTES } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
@@ -72,7 +72,8 @@ import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './pa
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
-import { buildTerrainColumns } from '@/gen/terrain/terrain.gen';
+import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows } from '@/gen/terrain/terrain.gen';
+import { chunkDistance, chunkKey, farHash, farTerrain, HEAVY_MS, JUMP, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -845,6 +846,31 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const ghostScene = new THREE.Scene().add(dynamic.addView(ghostMaterial));
   const ghostPostScene = new THREE.Scene().add(screenMesh(ghostComposite));
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
+  // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
+  // drawn as a silhouette in pools of their own, made when first needed. The Free island is never streamed.
+  // (The bench, render/testing/stream.mjs, turns it off to measure the world drawn whole.)
+  const streaming = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT && (globalThis as { __lcWhole?: boolean }).__lcWhole !== true;
+  /** Structures kept built when their chunk goes back to its silhouette: the big ones, and any that took long to build. */
+  const kept = new Set<StructureId>();
+  const chunkList = allChunks();
+  /** Chunks built in full, or coming in (that one held out of sight until it is whole). */
+  const full = new Set<string>();
+  let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[] } | null = null;
+  const farPools = new Map<string, PoolMesh>();
+  const farHashes = new Map<string, number>();
+  /** The plan's structures by chunk, as of the last syncShape (streaming only). */
+  let byChunk = new Map<string, Structure[]>();
+  let focusAt: [number, number] | null = null;
+  if (streaming) for (const p of chunkPools.values()) p.held = true;
+  const farPool = (k: string): PoolMesh => {
+    let p = farPools.get(k);
+    if (!p) {
+      p = addPool(true);
+      farPools.set(k, p);
+      allPools.push(p);
+    }
+    return p;
+  };
   // The debug handle on the moving things' pool (tools): vertices drawn, and how many of them are retired.
   (globalThis as { __lcMovers?: { count: number; garbage: number } }).__lcMovers = movers.pool;
   const chunkKeyOf = (x: number, z: number): string => `${Math.floor(x / CHUNK)}:${Math.floor(z / CHUNK)}`;
@@ -1025,7 +1051,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // ── building geometry ────────────────────────────────────────────────────
   const dropAll = (): void => {
     groundMotion.clear();
-    for (const p of chunkPools.values()) p.pool.clear();
+    for (const p of chunkPools.values()) {
+      p.pool.clear();
+      p.held = streaming;
+    }
+    for (const p of farPools.values()) p.pool.release();
+    full.clear();
+    farHashes.clear();
+    arriving = null;
+    focusAt = null;
     for (const d of structures.values()) {
       d.alive = false;
       slots.release(d.slot);
@@ -1093,6 +1127,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     } else {
       structures.set(s.id, { hash: s.hash, chunk, anchors: out.anchors, cells: s.cells, edges: s.edges, slot: 0, lifts: 0, alive: true });
     }
+    // A big world: a structure in a chunk that is not shown whole stands on nothing's map yet.
+    if (streaming && !whole(chunk)) hideAnchors(out);
     return moved;
   };
 
@@ -1110,19 +1146,31 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       invalidate();
       spread = false;
     }
-    const { generators, parts } = reg;
-    for (const [id, d] of structures) {
-      if (next.structures.has(id)) continue;
-      chunkPools.get(d.chunk)!.pool.remove(`s:${id}`);
-      d.alive = false;
-      slots.release(d.slot);
-      setAnchors(d.anchors, {});
-      structures.delete(id);
+    for (const [id, d] of structures) if (!next.structures.has(id)) dropStructure(id, d);
+    if (streaming) {
+      byChunk = new Map();
+      for (const s of next.structures.values()) {
+        const k = structureChunk(s);
+        let list = byChunk.get(k);
+        if (!list) byChunk.set(k, (list = []));
+        list.push(s);
+      }
     }
     const changed = new Map<StructureId, Structure>();
     for (const s of next.structures.values()) {
       const old = structures.get(s.id);
       if (old && old.hash === s.hash) continue;
+      if (streaming) {
+        // Far: its chunk's silhouette draws it (and one that moved out to there is taken down). Coming in: the
+        // stream builds it a little a frame.
+        const k = structureChunk(s);
+        const big = s.cells.length >= BIG;
+        if (!full.has(k) && !big) {
+          if (old) dropStructure(s.id, old);
+          continue;
+        }
+        if (!old && !big && arriving && chunkKey(arriving.chunk) === k) continue;
+      }
       // Only what stayed put may wait: a building the land carried down must not float over the crater.
       // The player's own edit ('waiting') leaves waiting only what was already.
       const may = spread === true || (spread === 'waiting' && pending.has(s.id));
@@ -1133,20 +1181,242 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // render() gets to it.
     const queue = oldestFirst(pending, [...changed.keys()]);
     pending = new Set(spread === true && budget ? buildWithin(queue, (id) => buildStructure(changed.get(id)!, next), REBUILD_BUDGET_MS) : queue);
+    for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
+    if (streaming) for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
+  };
+
+  /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
+  const dropStructure = (id: StructureId, d: DrawnStructure): void => {
+    kept.delete(id);
+    chunkPools.get(d.chunk)!.pool.remove(`s:${id}`);
+    d.alive = false;
+    slots.release(d.slot);
+    setAnchors(d.anchors, {});
+    structures.delete(id);
+    pending.delete(id);
+  };
+
+  /** Draws whatever changed of one chunk's layers (the land and the sea, the supports). */
+  const syncLayers = (chunk: Chunk, next: ShapePlan): void => {
+    const { generators, parts } = registries!;
+    const k = chunkKey(chunk);
     for (const layer of generators.layers()) {
-      for (const chunk of allChunks()) {
-        const k = `${chunk.cx}:${chunk.cz}`;
-        const id = `l:${layer.layer}:${k}`;
-        const t = performance.now();
-        const hash = layer.hash(chunk, next);
-        const old = layers.get(id);
-        const out = old && old.hash === hash ? null : layer.build(chunk, next, parts);
-        spent.layers += performance.now() - t;
-        if (!out) continue;
-        spent.vertices += out.mesh.position.length / 3;
-        chunkPools.get(k)!.pool.put(id, hash, out.mesh, 0);
-        setAnchors(old?.anchors, out.anchors);
-        layers.set(id, { hash, anchors: out.anchors });
+      const id = `l:${layer.layer}:${k}`;
+      const t = performance.now();
+      const hash = layer.hash(chunk, next);
+      const old = layers.get(id);
+      const out = old && old.hash === hash ? null : layer.build(chunk, next, parts);
+      spent.layers += performance.now() - t;
+      if (!out) continue;
+      spent.vertices += out.mesh.position.length / 3;
+      const pool = chunkPools.get(k)!.pool;
+      pool.put(id, hash, out.mesh, 0);
+      setAnchors(old?.anchors, out.anchors);
+      layers.set(id, { hash, anchors: out.anchors });
+      // (A big world's chunk that came in a few rows at a time: the rows give way to the whole.)
+      for (let n = 0; n < ROW_STRIPS; n++) if (layers.delete(`l:${layer.layer}#${n}:${k}`)) pool.remove(`l:${layer.layer}#${n}:${k}`);
+    }
+  };
+
+  // ── a big world, streamed (./stream.ts) ──────────────────────────────────
+  // A chunk's pool is held out of sight unless the chunk is full and whole; what is out of sight has no
+  // anchors in the standing map, so nothing stands on it. A big structure (BIG cells or more: one generator
+  // call can take a tenth of a second) is built when the town is set and kept, so no chunk coming in waits
+  // on it.
+  const whole = (k: string): boolean => full.has(k) && (!arriving || chunkKey(arriving.chunk) !== k);
+  const hideAnchors = (d: { anchors: Record<string, Mat4Like> }): void => {
+    for (const id in d.anchors) anchorFrames.delete(id);
+  };
+  /** Draws a chunk's silhouette again if what it is drawn from changed. */
+  const syncFar = (chunk: Chunk, next: ShapePlan): void => {
+    const k = chunkKey(chunk);
+    const list = byChunk.get(k) ?? [];
+    const hash = farHash(chunk, list, next.terrain, styleVersion());
+    if (farHashes.get(k) === hash) return;
+    farHashes.set(k, hash);
+    const p = farPool(k);
+    p.pool.put('f:s', hash, silhouetteOf(list, next.terrain), 0);
+    p.pool.put('f:t', hash, farTerrain(chunk, next.terrain), 0);
+  };
+  /** A full chunk goes back to its silhouette: its structures (but the big ones) and layers are taken down, its memory freed. */
+  const sendBack = (chunk: Chunk, next: ShapePlan): void => {
+    const k = chunkKey(chunk);
+    const p = chunkPools.get(k)!;
+    for (const [id, d] of structures) {
+      if (d.chunk !== k) continue;
+      if (kept.has(id) || d.cells.length >= BIG) hideAnchors(d);
+      else dropStructure(id, d);
+    }
+    const tail = `:${k}`;
+    for (const [id, l] of layers) {
+      if (!id.endsWith(tail)) continue;
+      setAnchors(l.anchors, {});
+      layers.delete(id);
+      p.pool.remove(id);
+    }
+    if (p.pool.entries.size === 0) p.pool.release();
+    p.held = true;
+    forgetTerrainChunk(chunk);
+    full.delete(k);
+    if (arriving?.chunk === chunk) arriving = null;
+    syncFar(chunk, next);
+  };
+  /** What of an arriving chunk is still to build. */
+  const toBuild = (k: string): StructureId[] =>
+    (byChunk.get(k) ?? []).filter((s) => structures.get(s.id)?.hash !== s.hash).map((s) => s.id);
+  /**
+   * Starts bringing a chunk in: its land first (the island's terrain a few rows at a time: a whole chunk of
+   * coast can take 40 ms), then its structures a few a frame, all of it hidden until whole.
+   */
+  const bringIn = (chunk: Chunk, next: ShapePlan): void => {
+    const k = chunkKey(chunk);
+    full.add(k);
+    chunkPools.get(k)!.held = true;
+    const tasks: (() => void)[] = [];
+    const terrain = registries!.generators.layers().find((l) => l === terrainLayer);
+    const wholeId = `l:terrain:${k}`;
+    if (terrain && !layers.has(wholeId)) {
+      const rows = Math.ceil((chunk.z1 - chunk.z0 + 1) / ROW_STRIPS);
+      for (let n = 0; n < ROW_STRIPS; n++) {
+        const z0 = chunk.z0 + n * rows, z1 = Math.min(chunk.z1, z0 + rows - 1);
+        tasks.push(() => {
+          if (layers.has(wholeId) || z0 > z1) return;
+          const id = `l:terrain#${n}:${k}`;
+          chunkPools.get(k)!.pool.put(id, 0, terrainRows(chunk, next, z0, z1), 0);
+          layers.set(id, { hash: 0, anchors: {} });
+        });
+      }
+      tasks.push(() => {
+        if (!layers.has(wholeId)) layers.set(wholeId, { hash: terrain.hash(chunk, next), anchors: {} });
+      });
+    }
+    tasks.push(() => syncLayers(chunk, next));
+    arriving = { chunk, tasks, queue: toBuild(k) };
+  };
+  /** Builds the arriving chunk within the budget; true when it is whole (shown, its anchors in, its silhouette freed). */
+  const stepArrival = (next: ShapePlan, budgetMs: number): boolean => {
+    const a = arriving!;
+    const k = chunkKey(a.chunk);
+    const t0 = performance.now();
+    if (a.tasks.length > 0) {
+      a.tasks = buildWithin(a.tasks, (task) => task(), budgetMs);
+      if (a.tasks.length > 0 || performance.now() - t0 >= budgetMs) return false;
+    }
+    const build = (id: StructureId): void => {
+      const s = next.structures.get(id);
+      if (!s || structureChunk(s) !== k || structures.get(id)?.hash === s.hash) return;
+      const tb = performance.now();
+      buildStructure(s, next);
+      // One that took a frame's worth to build is not built again on the next visit.
+      if (performance.now() - tb > HEAVY_MS) kept.add(id);
+    };
+    a.queue = buildWithin(a.queue, build, budgetMs - (performance.now() - t0));
+    if (a.queue.length > 0) return false;
+    a.queue = toBuild(k);
+    if (a.queue.length > 0) return false;
+    arriving = null;
+    for (const d of structures.values()) if (d.chunk === k) for (const id in d.anchors) anchorFrames.set(id, d.anchors[id]!);
+    chunkPools.get(k)!.held = false;
+    farPools.get(k)?.pool.release();
+    farHashes.delete(k);
+    return true;
+  };
+  /** Where the stream centres: a little ahead of an eye, or the middle of the builder's view. */
+  const focusPoint = (): [number, number] => {
+    if (eyePose) {
+      const y = (eyePose.yaw * Math.PI) / 180;
+      return [eyePose.eye[0] - Math.sin(y) * 16, eyePose.eye[2] - Math.cos(y) * 16];
+    }
+    return [shown.target[0], shown.target[2]];
+  };
+  /** The props and actors standing in each chunk (on a structure: the structure's chunk), for the dressing to follow a chunk. */
+  type InChunk = { props: Prop[]; actors: Actor[]; sockets: string[] };
+  let itemIndex: { shape: ShapePlan; dressing: DressingPlan; by: Map<string, InChunk> } | null = null;
+  const itemsIn = (k: string): InChunk | undefined => {
+    if (!shape || !dressing) return undefined;
+    if (!itemIndex || itemIndex.shape !== shape || itemIndex.dressing !== dressing) {
+      const plan = shape;
+      const sockets = new Map<string, Socket>();
+      for (const so of plan.sockets) sockets.set(so.id, so);
+      for (const so of dressing.sockets) sockets.set(so.id, so);
+      const ofSocket = (id: string): string | null => {
+        const so = sockets.get(id);
+        if (!so) return null;
+        const st = so.structure !== undefined ? plan.structures.get(so.structure) : undefined;
+        return st ? structureChunk(st) : chunkKeyOf(keyX(so.cell), keyZ(so.cell));
+      };
+      const ofAnchor = (at: Anchor | null): string | null =>
+        !at ? null : 'socket' in at ? ofSocket(at.socket) : 'cell' in at ? chunkKeyOf(keyX(at.cell), keyZ(at.cell)) : ofSocket(at.from);
+      const by = new Map<string, InChunk>();
+      const entry = (c: string): InChunk => {
+        let e = by.get(c);
+        if (!e) by.set(c, (e = { props: [], actors: [], sockets: [] }));
+        return e;
+      };
+      for (const id of sockets.keys()) {
+        const c = ofSocket(id);
+        if (c) entry(c).sockets.push(id);
+      }
+      for (const p of dressing.props) {
+        const c = ofAnchor(p.at);
+        if (c) entry(c).props.push(p);
+      }
+      for (const ac of dressing.actors) {
+        const c = ofAnchor(ac.at);
+        if (c) entry(c).actors.push(ac);
+      }
+      itemIndex = { shape: plan, dressing, by };
+    }
+    return itemIndex.by.get(k);
+  };
+  /** A frame's streaming: far chunks sent back, near ones brought in (at once within SNAP after a jump). */
+  const streamStep = (next: ShapePlan): void => {
+    const [x, z] = focusPoint();
+    const jumped = !focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP;
+    focusAt = [x, z];
+    const plan = streamPlan(chunkList, full, x, z);
+    const changed: string[] = [];
+    for (const k of plan.leave) {
+      sendBack(chunkList.find((c) => chunkKey(c) === k)!, next);
+      changed.push(k);
+    }
+    if (jumped) {
+      if (arriving) {
+        const k = chunkKey(arriving.chunk);
+        if (stepArrival(next, Infinity)) changed.push(k);
+      }
+      for (const c of plan.enter) {
+        if (chunkDistance(c, x, z) > SNAP) break;
+        bringIn(c, next);
+        stepArrival(next, Infinity);
+        changed.push(chunkKey(c));
+      }
+    }
+    const t0 = performance.now();
+    let i = 0;
+    while (performance.now() - t0 < STREAM_MS) {
+      if (!arriving) {
+        while (i < plan.enter.length && full.has(chunkKey(plan.enter[i]!))) i++;
+        if (i >= plan.enter.length) break;
+        bringIn(plan.enter[i]!, next);
+      }
+      const k = chunkKey(arriving!.chunk);
+      if (!stepArrival(next, STREAM_MS - (performance.now() - t0))) break;
+      changed.push(k);
+    }
+    if (changed.length > 0 && dressing) {
+      // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
+      // items (worked out again from scratch, every socket life asks for costs a long frame).
+      if (changed.length > 8 || !layout) {
+        rebuildLayout();
+        syncDressing(dressing, true);
+      } else {
+        for (const k of changed) {
+          const only = itemsIn(k);
+          if (!only) continue;
+          layout.forget(only.sockets, [...only.props, ...only.actors].map((it) => it.id));
+          syncDressing(dressing, true, only);
+        }
       }
     }
   };
@@ -1237,7 +1507,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * `onlyMoved` (a drain's sync, with no life.sync after it): an item whose mesh and place are as they
    * were keeps whatever pose and visibility life gave it.
    */
-  const syncDressing = (next: DressingPlan, onlyMoved = false): void => {
+  const syncDressing = (next: DressingPlan, onlyMoved = false, only?: { props: readonly Prop[]; actors: readonly Actor[] }): void => {
     const seen = new Set<string>();
     const live = new Set<string>();
     const where = getLayout()!;
@@ -1269,8 +1539,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // and are shown: their behaviour places them.
       slots.setVisible(it.slot, placed !== null || item.at === null);
     };
-    for (const p of next.props) visit(p, 'prop');
-    for (const a of next.actors) visit(a, 'actor');
+    for (const p of only?.props ?? next.props) visit(p, 'prop');
+    for (const a of only?.actors ?? next.actors) visit(a, 'actor');
+    // (Only some of them: the rest stand as they were.)
+    if (only) return;
     for (const [id, it] of items) {
       if (seen.has(id)) continue;
       removeItem(id, it);
@@ -1873,6 +2145,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (moved && dressing) syncDressing(dressing, true);
         spreadMs = performance.now() - spreadFrom;
       }
+      if (streaming && shape) {
+        const t = performance.now();
+        streamStep(shape);
+        spreadMs += performance.now() - t;
+      }
       busy = false;
       // Camera damping runs on life time, which is already clamped to 100 ms a step.
       const seconds = signals.time.seconds;
@@ -2321,7 +2598,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
 
     stats(): ViewStats {
-      return { drawCalls, triangles, rebuildMs, rebuild: { ...lastSpent }, pending: pending.size };
+      let capacity = 0, used = 0;
+      const by: Record<string, number> = {};
+      for (const p of allPools) {
+        capacity += p.pool.capacity;
+        used += p.pool.count;
+        for (const e of p.pool.entries.values()) {
+          const k = e.key.startsWith('l:') ? e.key.slice(0, e.key.indexOf(':', 2)) : e.key.slice(0, 2);
+          by[k] = (by[k] ?? 0) + e.count;
+        }
+      }
+      return { drawCalls, triangles, rebuildMs, rebuild: { ...lastSpent }, pending: pending.size, gpu: { vertices: used, bytes: capacity * VERTEX_BYTES, by } };
     },
     pending: () => pending.size,
     spreadMs: () => spreadMs,
