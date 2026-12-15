@@ -11,10 +11,10 @@
 //     (the squads' figure, ../../fighting/squads/figure.ts), pikes levelled as her squads come near; as the squads
 //     beat them they fall where they stand, and lie a while (the nation's own guards at the gate step aside,
 //     `setGarrisonAshore`). One stood again stands in his place again;
-//   - while it stands, as she nears it, a passing line saying what is left (Platform 13: a word nobody acts on is
+//   - while it stands, as she nears it at the helm, a passing line saying what is left (Platform 13: a word nobody acts on is
 //     never a tag): "Sink their longships: 3 left" while any float, then "Storm the gate: 12 men" (said again as
 //     the count changes, and as she takes the helm);
-//   - all five down, once: "Their harbour is open: land your squads", over the landing beach;
+//   - all five down, once (at the helm): "Their harbour is open: land your squads", over the landing beach;
 //   - (08b) beaten, its jetty is a pier of hers (the fleet's `pier`): her ships moor round it.
 //
 // Beaten, the nation's ships are its own again (two kept as hers, its drawing's own), and the gift's line is
@@ -177,11 +177,12 @@ export default defineSystem<State>({
       if (st.men.every((m) => m.down === Infinity || (m.down !== null && m.down >= GARRISON_LOOK.fall + GARRISON_LOOK.lie))) dropMen(st);
       else drawMen(st, fort, st.men.length, 0, false, dt);
     }
-    // The tag over the beacon while it stands and she is near: what is left.
+    // While it stands and she is near: what is left.
     const hull = hullOf(st.stage);
-    const want = !beaten && !!hull && Math.hypot(hull.x - fort.beacon.x, hull.z - fort.beacon.z) <= TAG.near;
-    // (Platform 13) The words are a passing line: said again as she takes the helm.
+    // (Platform 13) The words are a passing line: said again as she takes the helm. (08c) Said only at the helm:
+    // off it, a passing line is the town view's toast at the screen's top-left edge, and nothing of the fort's is.
     const helm = !!seaOf(st.stage)?.voyage.helm;
+    const want = helm && !beaten && !!hull && Math.hypot(hull.x - fort.beacon.x, hull.z - fort.beacon.z) <= TAG.near;
     if (helm && !st.helm) st.said = '';
     st.helm = helm;
     const afloat = me.afloat();
@@ -191,8 +192,8 @@ export default defineSystem<State>({
       st.unsay = text ? sayAtSea({ ui: 'sea-guarded', text, x: fort.beacon.x, y: fort.beacon.y + TAG.y, z: fort.beacon.z, life: 1e9 }, st.stage) : null;
       st.said = text;
     }
-    // The harbour opened: said once, over the landing beach.
-    if (me.untold()) {
+    // The harbour opened: said once, at the helm (08c: never the toast), over the landing beach.
+    if (helm && me.untold()) {
       me.tell();
       const l = fort.landing;
       sayAtSea({ ui: 'sea-open', text: lines.line('red-fort.open'), x: l.x + 0.5, y: fort.beacon.y + OPEN.y, z: l.z + 0.5, life: OPEN.life }, st.stage);

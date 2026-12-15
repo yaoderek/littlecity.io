@@ -44,7 +44,8 @@ import { FIGHT_OVER } from '../duel/duel.show';
 import groundLines from '../squads/ground.lines';
 import ground, { type GroundTold } from '../squads/ground.rules';
 import lines from './fleet.lines';
-import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
+import { PierHelms } from './pier-helm';
+import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView, type FleetTold } from './fleet.rules';
 import { readScale, ZoomedFx } from './readable';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -119,6 +120,10 @@ interface State {
   seenAims: WeakSet<Ball>;
   seenHits: WeakSet<DuelFall>;
   seenTold: WeakSet<GroundTold>;
+  /** (Lighthouses 08c) "Take the helm" over each ship of hers at her pier. */
+  pierHelms: PierHelms;
+  /** (Lighthouses 08c) Her fleet's landings seen (null: none looked at yet; those there at the first look are old). */
+  seenLanded: WeakSet<FleetTold> | null;
   squads: Map<number, Drawn>;
   holds: { fight: boolean; quiet: number };
   raids: Pick<Empire, 'holdRaids'> | null;
@@ -323,6 +328,18 @@ function drawSquads(st: State, empire: Town, dt: number): void {
     const text = groundLines.line(t.what === 'gate' ? 'ground.gate' : t.what === 'back' ? 'ground.back' : 'ground.won');
     sayAtSea({ ui: `ground-${t.what}`, text, x: p.x, y: groundAt(st, p.x, p.z) + 2.4, z: p.z, life: 3.5 }, st.stage);
   }
+  // (Lighthouses 08c) Each squad set down, once, a passing line: how many of hers are ashore ("2 squads ashore").
+  const f = contentOf(empire, fleet);
+  const fresh = !st.seenLanded;
+  const seen = (st.seenLanded ??= new WeakSet());
+  for (const t of f?.told ?? []) {
+    if (t.what !== 'landed' || seen.has(t)) continue;
+    seen.add(t);
+    if (fresh) continue;
+    const n = Object.keys(f?.ashore ?? {}).length;
+    const at = t.squad !== undefined ? f?.ashore[String(t.squad)] : undefined;
+    if (n > 0 && at) sayAtSea({ ui: 'fleet-ashore', text: lines.line('fleet.ashore', { n }), x: at.x, y: groundAt(st, at.x, at.z) + 2.4, z: at.z, life: 3.5 }, st.stage);
+  }
 }
 
 export default defineSystem<State>({
@@ -331,7 +348,7 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = {
       stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(), rings: [], target: null,
-      flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), seenHits: new WeakSet(), seenTold: new WeakSet(),
+      flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), seenHits: new WeakSet(), seenTold: new WeakSet(), seenLanded: null, pierHelms: new PierHelms(),
       squads: new Map(), holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
     };
     useFleetPoses(ctx.stage, (id) => st.poses.get(id) ?? null);
@@ -400,8 +417,11 @@ export default defineSystem<State>({
     else if (h.fight && h.quiet >= FIGHT_OVER) st.raids?.holdRaids('fleet', (h.fight = false));
 
     drawSquads(st, empire, dt);
+    const sea = seaOf(st.stage);
+    st.pierHelms.update(sea?.voyage ?? null, f.ships(), !sea || !!sea.hidden?.());
   },
   dispose(st) {
+    st.pierHelms.release();
     for (const off of st.off) off();
     st.hooked?.drawn(null);
     for (const r of st.rings) r.release();
@@ -415,6 +435,7 @@ export default defineSystem<State>({
 });
 
 function hideAll(st: State): void {
+  st.pierHelms.update(null, [], true);
   for (const r of st.rings) r.setMatrix(HIDDEN);
   st.target?.setMatrix(HIDDEN);
   st.poses.clear();

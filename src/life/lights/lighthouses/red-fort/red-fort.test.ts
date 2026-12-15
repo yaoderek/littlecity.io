@@ -1,4 +1,4 @@
-// The Red Fort's rules (number 6: the Red Sails' fort, guarded by five longships at their berths and twenty men
+// The Red Fort's rules (number 6: the Red Sails' fort, guarded by five longships at their berths and twelve men
 // behind a timber gate; both beaten, the nation is beaten and the fort's beacon relit, free and at once) through
 // createEmpire on seed 7's world; an old save in which the old fight beat them loads lit and asks nothing.
 import '@/life/lights/towns/grow';
@@ -90,7 +90,7 @@ describe('the Red Fort', () => {
     expect(e.gold).toBe(5000);
   });
 
-  test('guarded: five longships at their berths, the garrison of twenty behind a timber gate', () => {
+  test('guarded: five longships at their berths, the garrison of twelve behind a timber gate', () => {
     const e = fresh();
     tick(e, 2);
     const ships = theirs(e);

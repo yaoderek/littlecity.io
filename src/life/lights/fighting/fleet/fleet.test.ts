@@ -385,6 +385,13 @@ describe('saved, old saves, broken bags, lines (order 11)', () => {
 
   test('her lines', () => {
     expect([lines.line('fleet.follow'), lines.line('fleet.landE')]).toEqual(['Your ships follow you and fire on their own at any enemy in reach, first at the one you fire at', 'Land the squads']);
-    for (const l of Object.values(lines.byLang)) expect(Object.keys(l).sort()).toEqual(['fleet.follow', 'fleet.landE']);
+    for (const l of Object.values(lines.byLang)) expect(Object.keys(l).sort()).toEqual(['fleet.ashore', 'fleet.follow', 'fleet.landE']);
+    // (Lighthouses 08c) As each squad lands, how many are ashore, in all nine languages.
+    expect(lines.line('fleet.ashore', { n: 2 })).toBe('2 squads ashore');
+    expect(lines.line('fleet.ashore', { n: 1 })).toBe('1 squad ashore');
+    for (const l of Object.values(lines.byLang)) {
+      const v = (l as Record<string, string | { other: string }>)['fleet.ashore']!;
+      expect(typeof v === 'string' ? v : v.other).toContain('{n}');
+    }
   });
 });

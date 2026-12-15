@@ -19,7 +19,7 @@
 //               stick takes the helm back ("You have the helm")
 //   the craft   (Lighthouses 08b) any ship of hers lying whole, the galleon too: the one the target names (her first
 //               boat lost, the ship the duel's `next()` names), else the one she was last at the helm of, else her
-//               first boat (`takeHerHelm`)
+//               first boat (`takeHerHelm`); (08c) a ship asked for by her tag at the pier first (`askHelm`)
 //   Leave       the frame's button or Escape: she is left where she is (beside a find she lies there; near
 //               a shore she comes in), and the builder's view comes back over her
 //
@@ -77,6 +77,18 @@ export function takeHerHelm(v: Voyage, pick: true | number | null | undefined): 
   const last = v.craft.ship;
   if (last !== null && v.takeHelm(last)) return true;
   return v.takeHelm(true);
+}
+
+/** (Lighthouses 08c) The ship a tag at her pier asked for, taken as the helm job starts next (`askHelm`). */
+const asked = new WeakMap<Voyage, number>();
+/**
+ * (Lighthouses 08c) A ship of hers at her pier asked for ("Take the helm" over her): the next helm job takes that
+ * ship's helm, whatever the target names. False: she is at a helm now (nothing asked).
+ */
+export function askHelm(v: Voyage, ship: number): boolean {
+  if (v.helm) return false;
+  asked.set(v, ship);
+  return true;
 }
 
 /**
@@ -190,7 +202,10 @@ export function helmJob(): HelmJob {
       auto = 1;
       mouseYaw = v.boat.heading;
       tilt = 0;
-      takeHerHelm(v, tg.craft?.());
+      // (08c) A ship asked for at her pier first.
+      const pick = asked.get(v);
+      asked.delete(v);
+      if (pick === undefined || !takeHerHelm(v, pick)) takeHerHelm(v, tg.craft?.());
       if (!v.helm) return false;
       offs = [v.on('helm', () => (tookBack = 3))];
       tg.brail(false);
