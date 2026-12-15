@@ -6,7 +6,7 @@
 //
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
-//        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]]
+//        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
 //
 // For each scene, at 1440 × 900 and 1x (Derek's screen): the page's load, the loader gone (the first frame
 // drawn), then `seconds` of frame gaps (median, 95th, worst, frames over 50 ms) with the governor running
@@ -268,4 +268,10 @@ function summarize(profile) {
     for (const r of [...runs].sort((a, b) => b.us - a.us).slice(0, 4)) console.log(`  one of ${(r.us / 1000).toFixed(0)} ms:\n` + top(inclOf(r.ids), 22));
   }
   console.log('  inclusive, top 45:\n' + top(incl, 45));
+  // (Platform 14c) --watch a,b: the whole run's time under functions of these names (inclusive), however small.
+  if (flags.watch) {
+    const names = String(flags.watch).split(',');
+    const hit = new Map([...incl].filter(([k]) => names.includes(k.split(' ')[0])));
+    console.log('  watched, inclusive:\n' + (top(hit, 40) || '    (none sampled)'));
+  }
 }
