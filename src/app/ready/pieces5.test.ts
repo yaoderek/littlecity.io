@@ -11,8 +11,9 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { columnIndex, key, setMapSize } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import { BRIDGE_REACH } from '@/empire/light';
-import { resolveDressing, resolveShape } from '@/resolve/index';
-import type { ShapePlan } from '@/resolve/plan';
+import { createDistrictResolver } from '@/resolve/districts';
+import { resolveShape } from '@/resolve/index';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { islandOf } from '@/terrain/land';
 import { applyEdit, canApply, setBuildGate } from '@/world/world';
 import { readyBoot } from '../lights-ready';
@@ -30,9 +31,14 @@ function open(scene: string) {
   const boot: LightsBoot = readyBoot(new URLSearchParams(`empire=new&ready=${scene}`), NOW, []);
   let clock = NOW + 300;
   let world: World = boot.world;
-  let shape: ShapePlan = resolveShape(world, boot.terrain);
+  // (Platform 15b) Worked out as the game works an Empire world out (src/app/game.ts): district by district, each in
+  // its own box, taking the districts the scene worked out and handed on (Platform 14c). Not the whole 1024 world at
+  // once: its shape on every edit and its dressing three times took 65 to 88 s, past the timeout.
+  const resolver = createDistrictResolver(boot.terrain);
+  let shape: ShapePlan = resolver.update(world);
+  let dressing: DressingPlan = resolver.poll()!.dressing;
   const run: LightsRun = runLights(boot, world, shape, () => {}, () => clock);
-  run.dressed(world, shape, resolveDressing(shape));
+  run.dressed(world, shape, dressing);
   const e = run.empire;
   const tick = (): void => {
     clock += 250;
@@ -44,13 +50,21 @@ function open(scene: string) {
     const a = e.allows([ed]);
     if (!a.ok) return a.why === 'gold' ? 'gold' : false;
     world = applyEdit(world, boot.terrain, ed);
-    shape = resolveShape(world, boot.terrain);
+    shape = resolver.update(world);
     run.update(world, shape);
     tick();
     return true;
   };
   const height = (x: number, z: number): number => islandOf(world, boot.terrain).height[columnIndex(x, z)]!;
-  return { boot, run, e, edit, tick, height, world: () => world, shape: () => shape };
+  /** The walking graph of the world as it is now: the districts' dressing, joined (an unchanged world keeps its last). */
+  let dressedWorld = world;
+  const nav = (): DressingPlan['nav'] => {
+    const r = resolver.poll();
+    if (r && r.shape.world === world) [dressing, dressedWorld] = [r.dressing, world];
+    if (dressedWorld !== world) throw new Error('the districts are not dressed for the world as it is');
+    return dressing.nav;
+  };
+  return { boot, run, e, edit, tick, height, nav, world: () => world, shape: () => shape };
 }
 
 const arch = (x: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, 0, z), kind: 'arch', color: 'auto', from: null });
@@ -110,7 +124,7 @@ describe('ready=bridge', () => {
     expect(o.e.gold).toBeGreaterThanOrEqual(300);
     // (Blocks: an Arch is one; the first stone bridge is a discovery of the almanac's, and pays its own prize.)
     // People walk it: the islet's ground and the town's are one part of the walking graph.
-    const nav = resolveDressing(o.shape()).nav;
+    const nav = o.nav();
     const node = (x: number, z: number): number => nav.nodeAt.get(key(x, o.height(x, z), z)) ?? -1;
     const [sx, sz] = [2 * span[0]![0] - span[1]![0], 2 * span[0]![1] - span[1]![1]];
     const shore = node(sx, sz), there = node(near[0]![0], near[0]![1]), deck = nav.nodeAt.get(key(lx, 1, lz)) ?? -1;
@@ -129,7 +143,7 @@ describe('ready=bridge', () => {
     expect(o.edit({ type: 'placeBlock', cell: key(hx, o.height(hx, hz), hz), kind: 'house', color: 'auto', from: null })).toBe(true);
     for (const [x, z] of [...span].reverse()) expect(o.edit(erase(x, z))).toBe(true);
     expect(o.run.landClear(hx, hz), 'the house on the islet keeps its light').toBe(true);
-    const nav2 = resolveDressing(o.shape()).nav;
+    const nav2 = o.nav();
     const n2 = (x: number, z: number): number => nav2.nodeAt.get(key(x, o.height(x, z), z)) ?? -1;
     const islet2 = islet.find(([x, z]) => (x !== hx || z !== hz) && n2(x, z) >= 0)!;
     expect(nav2.part[n2(sx, sz)]).not.toBe(nav2.part[n2(islet2[0], islet2[1])]);
