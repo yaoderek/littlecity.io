@@ -56,7 +56,7 @@ export interface WreckersRock extends LighthouseHandle {
 
 /**
  * Their ship's station off the rock at `at`: open water on its seaward side, toward `from` (LEE says how it is
- * chosen), clear of `off` (where a boat lies off the tower). Pure. Null: none within LEE.far.
+ * chosen), clear of `off` (where a boat lies off the tower); failing that, the best all round it. Pure. Null: none.
  */
 export function leeOf(at: { x: number; z: number }, from: { x: number; z: number } | null, water: (x: number, z: number) => boolean, off: { x: number; z: number } | null = null): { x: number; z: number } | null {
   const cx = at.x + 0.5, cz = at.z + 0.5;
@@ -66,23 +66,34 @@ export function leeOf(at: { x: number; z: number }, from: { x: number; z: number
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (water(x + dx, z + dz)) n++;
     return n;
   };
-  const all = (2 * LEE.clear + 1) ** 2;
-  let best: { x: number; z: number } | null = null, score = -Infinity;
-  for (let t = 0; t <= (from ? LEE.spread : 180); t += 10)
-    for (const side of t === 0 ? [1] : [1, -1]) {
-      const a = toward + (side * t * Math.PI) / 180;
-      for (let r = LEE.near; r <= LEE.far; r++) {
-        const x = Math.floor(cx + Math.cos(a) * r), z = Math.floor(cz + Math.sin(a) * r);
-        if (off && Math.hypot(x + 0.5 - (off.x + 0.5), z + 0.5 - (off.z + 0.5)) < LEE.room) continue;
-        if (square(x, z, LEE.clear) < all) continue;
-        // (The most open water round it, then the straightest toward her, then the nearest the rock.)
-        const s = square(x, z, LEE.open) - t * 0.4 - r * 0.2;
-        if (s > score) {
-          score = s;
-          best = { x: x + 0.5, z: z + 0.5 };
+  // Toward her first; failing that (a rock in a narrow sound: 07b, seed 23), anywhere round it a little further out;
+  // failing that, with less clear water round it.
+  const tries = [
+    { spread: from ? LEE.spread : 180, far: LEE.far, clear: LEE.clear },
+    { spread: 180, far: LEE.far + 4, clear: LEE.clear },
+    { spread: 180, far: LEE.far + 4, clear: LEE.clear - 1 },
+  ];
+  let best: { x: number; z: number } | null = null;
+  for (const go of tries) {
+    const all = (2 * go.clear + 1) ** 2;
+    let score = -Infinity;
+    for (let t = 0; t <= go.spread; t += 10)
+      for (const side of t === 0 || t === 180 ? [1] : [1, -1]) {
+        const a = toward + (side * t * Math.PI) / 180;
+        for (let r = LEE.near; r <= go.far; r++) {
+          const x = Math.floor(cx + Math.cos(a) * r), z = Math.floor(cz + Math.sin(a) * r);
+          if (off && Math.hypot(x + 0.5 - (off.x + 0.5), z + 0.5 - (off.z + 0.5)) < LEE.room) continue;
+          if (square(x, z, go.clear) < all) continue;
+          // (The most open water round it, then the straightest toward her, then the nearest the rock.)
+          const s = square(x, z, LEE.open) - t * 0.4 - r * 0.2;
+          if (s > score) {
+            score = s;
+            best = { x: x + 0.5, z: z + 0.5 };
+          }
         }
       }
-    }
+    if (best) break;
+  }
   return best;
 }
 

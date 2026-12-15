@@ -84,6 +84,12 @@ describe("Wreckers' Rock", () => {
     const cape = (x: number, z: number): boolean => water(x, z) && !(x >= 146 && x < 158 && z >= 96 && z < 112);
     const swung = leeOf({ x: 160, z: 100 }, { x: 20, z: 100 }, cape)!;
     expect(swung.z).toBeLessThan(97);
+    // Land all along her side (a rock in a sound): the station is found round it, never on the landing.
+    const sound = (x: number, z: number): boolean => water(x, z) && x >= 158;
+    const round = leeOf({ x: 160, z: 100 }, { x: 20, z: 100 }, sound)!;
+    expect(round).not.toBeNull();
+    for (let dz = -LEE.clear + 1; dz <= LEE.clear - 1; dz++) for (let dx = -LEE.clear + 1; dx <= LEE.clear - 1; dx++) expect(sound(Math.floor(round.x) + dx, Math.floor(round.z) + dz)).toBe(true);
+    expect(Math.hypot(round.x - 160.5, round.z - 100.5)).toBeGreaterThanOrEqual(LEE.near - 1);
     expect(leeOf({ x: 160, z: 100 }, null, () => false)).toBeNull();
   });
 
