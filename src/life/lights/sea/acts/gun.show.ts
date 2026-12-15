@@ -3,8 +3,8 @@
 // powder smoke at her rail and the ball on a low arc with a short pencilled trail for its 0.9 s; where it comes
 // down a splash and a ring on the water (a miss) or splinters and dust off the foe (a hit; the hole is the
 // foe's own to draw). Two of the crew reload at the gun for the 3.6 s, bent to it, and stand clear once it is
-// loaded. "A hit!" and "Short" are said once each in a spell at the helm, in the sea's own pill, and then left
-// to the splash and the splinters. No bar, no number, no timer.
+// loaded. A hit or a miss is said by the splash and the splinters alone (Platform 13: no word). No bar, no
+// number, no timer.
 //
 // At the home pier, until it is bought, the gun stands on the pier by the kit's crates with the shared pill
 // "Gun · 250 gold" on its stalk; bought, it is gone from the pier and stands on her deck.
@@ -34,6 +34,7 @@ import { cached } from '@/parts/lights/art';
 import { flatStart } from '@/render/sea/plan';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, swivelGunMesh, timberMesh } from '@/parts/lights/battle';
 import lines from './gun.lines';
+import { actTag, tagWords } from '../../tag/tag';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
 
@@ -200,9 +201,9 @@ export class PriceTag {
     delete el.dataset.stand;
     if (el.hidden) {
       el.hidden = false;
-      el.classList.remove('lc-sea-pop');
+      el.classList.remove('lc-act-in');
       void el.offsetWidth;
-      el.classList.add('lc-sea-pop');
+      el.classList.add('lc-act-in');
     }
     el.style.setProperty('--lift', `${lift}px`);
     el.style.setProperty('--fly', `${Math.round(fly)}px`);
@@ -215,26 +216,16 @@ export class PriceTag {
     if (!this.el) {
       const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
       if (!layer) return null;
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'lc-sea-bubble lc-sea-tag';
-      el.dataset.ui = this.ui;
-      el.hidden = true;
-      el.addEventListener('pointerdown', (e) => e.stopPropagation());
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.press(el);
-      });
+      // (Platform 13) A clickable tag (../../tag/tag.ts): the click mark at its right end, the lift and the hand.
+      const el: HTMLButtonElement = actTag({ ui: this.ui, how: 'click', act: () => this.press(el) });
+      el.classList.add('lc-sea-tag');
       layer.appendChild(el);
       this.el = el;
     }
     const el = this.el;
     if (this.text !== text) {
       this.text = text;
-      el.innerHTML = '<i></i>';
-      const b = document.createElement('b');
-      b.textContent = text;
-      el.appendChild(b);
+      tagWords(el, '<i></i>', text);
     }
     return el;
   }
@@ -275,8 +266,6 @@ interface State {
   spare: { h: InstanceHandle; trail: InstanceHandle }[];
   seenBalls: WeakSet<Ball>;
   seenFalls: WeakSet<Fall>;
-  /** "A hit!" and "Short" already said in this spell at the helm. */
-  said: { hit: boolean; short: boolean };
   n: number;
   m: number[];
   m2: number[];
@@ -413,7 +402,7 @@ export default defineSystem<State>({
   order: 43,
   create: (ctx) => ({
     stage: ctx.stage, fx: new Fx(ctx.stage), back: [], tag: new PriceTag((el) => buy(ctx.stage, el)), side: 0, deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, reload: GUN.reload, at: null,
-    flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), said: { hit: false, short: false }, n: 0,
+    flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), n: 0,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0),
   }),
   update(st, dt, signals) {
@@ -432,7 +421,6 @@ export default defineSystem<State>({
     const first = voyage.craft.kind === 'first';
     if (show) offer(st, g, show, hull);
     const helm = voyage.helm;
-    if (!helm) st.said = { hit: false, short: false };
     st.since += dt;
     st.kick = Math.max(0, st.kick - dt / 0.5);
 
@@ -514,25 +502,12 @@ export default defineSystem<State>({
       f.trail.setMatrix(u < 0.04 ? HIDDEN : fly(x, y, z, Math.atan2(dx, dz), Math.atan2(vy, far || 1), 0, grown, st.m));
     }
 
-    // ── the falls: a splash, or splinters off the foe; the word once for each kind ──
+    // ── the falls: a splash, or splinters off the foe (they say it: no word, Platform 13) ──
     for (const f of g.falls) {
       if (st.seenFalls.has(f)) continue;
       st.seenFalls.add(f);
       if (f.hit) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5);
       else splashAt(st.fx, st.stage, f.x, f.z);
-      const kind = f.hit ? 'hit' : 'short';
-      if (!st.said[kind] && helm) {
-        st.said[kind] = true;
-        // A hit rides with the foe it struck; "short" with her, who fired it (the splash stays where it fell).
-        const stage = st.stage;
-        const follow = f.hit
-          ? () => {
-              const q = g.foes().find((x) => x.id === f.foe);
-              return q ? { x: q.x, y: SEA_Y, z: q.z } : null;
-            }
-          : () => hullOf(stage);
-        sayKept(st.back, st.stage, { ui: `sea-gun-${kind}`, text: lines.line(f.hit ? 'gun.hit' : 'gun.short'), x: f.x, y: SEA_Y + (f.hit ? 2.3 : 1.2), z: f.z, follow });
-      }
     }
 
     // ── two of the crew at the gun: bent to it while it is loaded again, standing clear once it is ──

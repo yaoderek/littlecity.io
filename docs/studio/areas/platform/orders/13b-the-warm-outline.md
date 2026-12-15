@@ -1,7 +1,8 @@
 # 13b The warm outline: whatever can be acted on glows under the pointer, and under the helm's circle      (core)
 Model: Opus   Branch: studio/platform/13b-the-warm-outline   From: lights/main with Platform 13 merged
-Starts: after 13 merges. Browser: yes, port 5360 (may run beside 13c on 5361: 13c changes no `targets()`, no
-`TapTarget` and nothing under `src/render/`; and beside 13d, which touches neither). About 130 turns: stop at 150.
+Starts: now (13 merged as `5e366380`). Browser: yes, port 5360. Lighthouses 08b runs beside on 5363 and owns
+`lighthouses/red-fort/`, `src/empire/jobs/helm.ts` and the squads' figure; 13c follows on 5361 when 08b is done (it
+changes no `targets()`, no `TapTarget`, nothing under `src/render/`). About 130 turns: stop at 150.
 Lines 1 and 2 come first.
 
 The survey: `docs/studio/areas/platform/survey-every-word-in-the-world.md`, part C (everything that takes a click
@@ -73,9 +74,14 @@ same when the centre circle is on it. Nothing that can't be acted on does. 13 ga
 `src/render/index.ts` (the hover pass, beside the ghost), `src/life/api.ts` (`hover` on `LifeStage`), its
 implementation in the stage maker, `src/life/lights/taps.ts`, the act target type in `src/life/lights/sea/acts/`,
 `src/life/lights/sea/start.ts` (`helmClick`, `helmTaker`, the helm's update), `src/ui/lights/index.ts` (`hover`), and
-one `outline()` per owner listed in line 2. Not `battle/`, not `lighthouses/red-fort/` while Lighthouses 08b is
-running (its fort's targets get their outline in 13d), not `fighting/duel/` or `fighting/fleet/` while Fighting 12
-is running (same).
+one `outline()` per owner listed in line 2. Not `lighthouses/red-fort/` or `src/empire/jobs/helm.ts` (Lighthouses 08b is
+running; the fort's targets get their outline in 13d). `battle/` is deleted (06d).
+
+What 13 built that you stand on (read its Result): `tapTargetAt(stage, ray)` in `taps.ts` is the one test the town
+view's hand uses (`ui/lights/index.ts` near line 419); the hand follows the tap condition
+`tray.state.idle || !isMischiefTool(item)`, not "nothing held" (the tray holds Auto by default): the glow follows
+the same. Tags are `actTag` buttons (`src/life/lights/tag/tag.ts`), and `.lc-act-tag.lc-act-hot` already lifts a tag
+(tag.css): set that class, do not restyle it. Tag lift is `top: -2px` because bubbles are placed by transform.
 
 ## Asks
 

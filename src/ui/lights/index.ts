@@ -39,14 +39,15 @@ import type { FireEmpire } from '@/life/lights/shore/fire';
 import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
 import { aboardOn } from '@/life/lights/settlers.system';
 import { mendQuote } from '@/life/lights/raid/defence.system';
-import { createTownsUi, type TownsSource, type TownsUi } from './towns';
+import { createTownsUi, metTownNear, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createMendCursor } from './mend';
 import { createWishes } from './wanted';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
-import { addTapTargets, hitSphere, type TapTarget } from '@/life/lights/taps';
+import { isMischiefTool } from '../pieces';
+import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
 import chainLines from './guide/chain.lines';
 import { createFlagName, townName } from './guide/town-name';
@@ -159,6 +160,8 @@ export function createLightsUi(o: {
   const empire = (): Empire => o.host.empire;
   let tray: Tray | null = null;
   let root: HTMLElement | null = null;
+  // (Platform 13) The canvas, for the hand over what a click would act on (`hover`).
+  let canvasEl: HTMLCanvasElement | null = null;
   let refusal: LightsRefusal | null = null;
   /** (Home 06b7) Where the pointer last rested (canvas pixels), and where it rested at a tap the town took (no preview there). */
   let pointer: { x: number; y: number } | null = null;
@@ -406,6 +409,21 @@ export function createLightsUi(o: {
     lightsTray.close();
     tray?.closePopups();
   };
+  /** (Platform 13) Would a click at this point of the canvas act on something of the town's (nothing done now)? */
+  const pointerTakes = (x: number, y: number): boolean => {
+    // (Held as a click is: anything but a mischief tool lets the town's taps take the click first, ../interface.ts
+    // `use`; the tray's Auto is held from the start, so "nothing held" would never show the hand.)
+    if (!view || !tray || !(tray.state.idle || !isMischiefTool(tray.state.item)) || gold.isOpen || asks.isOpen || logbook.isOpen || (towns?.open ?? null) !== null) return false;
+    const r = view.screenToRay?.(x, y);
+    if (!r) return false;
+    if (tapTargetAt(view.stage, r)) return true;
+    // (A met survivor town, found as a tap finds it: where the ray meets the ground's first level.)
+    const list = o.host.towns?.list;
+    const dy = r.dir[1];
+    if (!list || !(dy < -1e-3)) return false;
+    const k = (CELL_H - r.origin[1]) / dy;
+    return k > 0 && metTownNear(list, empire().towns(), r.origin[0] + r.dir[0] * k, r.origin[2] + r.dir[2] * k) !== null;
+  };
   const toggle = (c: Card): void => {
     if (c.isOpen) return void c.close();
     only(c);
@@ -542,6 +560,14 @@ export function createLightsUi(o: {
       hovering = x !== null;
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
+      // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
+      // storyteller, the tide's piece) or a met town; nothing held in the tray and no card open.
+      // (Only its own hand: the interface's grab while a view is dragged is left alone.)
+      if (!canvasEl) return;
+      const now = canvasEl.style.cursor;
+      if (now !== '' && now !== 'pointer') return;
+      const want = x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
+      if (now !== want) canvasEl.style.cursor = want;
     },
     noPreview(x, y) {
       // (Home 06b7) After a tap the town took (a bubble gathered, the fire paid), nothing hangs under the pointer
@@ -556,6 +582,7 @@ export function createLightsUi(o: {
     attach(t0, r, canvas) {
       tray = t0;
       root = r;
+      canvasEl = canvas;
       r.classList.add('lc-lights');
       if (reach) r.append(reach.el);
       r.append(count.el, gold.el, asks.el, logbook.el);
