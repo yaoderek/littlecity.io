@@ -61,3 +61,10 @@ How it felt: the break itself is good. The mushroom cloud is the Big One's own a
 The scenes: `ready=sealed-light` (her boat 7 columns off it with three cogs astern, sealed, 5,200 gold: enough for the Big One and the price), `ready=sealed-light-broken` (broken, the 4,000 to pay) and `ready=sealed-light-won` (relit, the Monument in her tray). Every-scene passed for those three and power-stone on seeds 7, 1, 23 and 12. The tests in my folder, `src/life/lights/lighthouses`, `fighting/powers`, `raid` and `ui/lights/finds` pass; typecheck and eslint on my files are clean. Its line is under "The ten" in `docs/studio/areas/lighthouses.md`, and its words are in all nine languages in `sealed-light.lines.ts`.
 
 Pictures in `.context/lighthouses-09/`: `sealed.png` (it beside number 10), `falling.png` (the Big One coming down), `cracking-4.png` (the cap just fallen beside the smoke), `broken.png`, `relit.png` (lit, with the gift line), `gift.png` (the Monument ×1 in the tray).
+
+## After the merge (director, 2026-12-14)
+Merged: the Free line held, typecheck and lint clean, 124 tests passed. Seen: `sealed.png` reads as the Grey Court's
+(grey stone, a dome, a pennant) beside the dark plain tower; `broken.png` the cap open but small at that distance, the
+smoke column long. Left: two cogs drawn into each other in its scene (hulls must never overlap); the Big One only
+from the bar after Leave (no power at the helm); the scene at the helm of the first boat, not a cog; the corner tag;
+"Relight" on the tag before the bomb lands.
