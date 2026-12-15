@@ -140,14 +140,14 @@ describe("(Slice 01c) the wonders' lights", () => {
   const tree: Find = { id: 'wonder-world-tree', kind: 'beacon', x: 307, z: 109, landmass: -1 };
   const colossus: Find = { id: 'wonder-colossus', kind: 'beacon', x: 211, z: 436, landmass: -1 };
   function withWonders(content: readonly ContentRules[] = []): Empire {
-    const e = createEmpire(1, { ...base, chapter: 4, gold: 10_000, blocksIn: 200, boatRepaired: true, seen: [...FINDS, tree, colossus].map((f) => f.id), fire: { level: 1, x: 77, z: 97 } }, 0, content);
+    const e = createEmpire(1, { ...base, chapter: 4, gold: 20_000, blocksIn: 200, boatRepaired: true, seen: [...FINDS, tree, colossus].map((f) => f.id), fire: { level: 1, x: 77, z: 97 } }, 0, content);
     e.setFinds([...FINDS, tree, colossus]);
     const places: LighthousePlace[] = FINDS.map((f, i) => ({ n: f.id === 'great' ? 11 : i + 1, id: f.id, x: f.x, z: f.z, kind: f.id === 'great' ? 'great' : 'headland', off: { x: f.x, z: f.z } }));
     e.setLighthouses([...places, { n: 12, id: tree.id, x: tree.x, z: tree.z, kind: 'wonder', off: { x: tree.x, z: tree.z } }, { n: 19, id: colossus.id, x: colossus.x, z: colossus.z, kind: 'wonder', off: { x: colossus.x, z: colossus.z } }]);
     return e;
   }
 
-  test('dark, lit with E for gold, dearer farther out; never the next or holding back the Great one', () => {
+  test('dark, lit with E for gold, dearer farther out; never the next; the Great one waits for every wonder too', () => {
     const e = withWonders();
     const near = e.lighthousePrice(tree.id)!.gold, far = e.lighthousePrice(colossus.id)!.gold;
     expect(near).toBe(2800);
@@ -155,11 +155,13 @@ describe("(Slice 01c) the wonders' lights", () => {
     expect(e.lighthouses().find((l) => l.id === tree.id)?.state).toBe('dead');
     expect(e.nextLighthouse()?.id).toBe('beacon');
     for (const id of ['beacon', 'beacon-2', 'beacon-3', 'beacon-4']) e.relight(id);
-    // With the chain's own lit, the Great one is next: a dark wonder never stands in its way.
-    expect(e.relightBlock('great')).not.toBe('asleep');
+    // (World 04) The goal is every light, then the Great one: a dark wonder holds it asleep.
+    expect(e.relightBlock('great')).toBe('asleep');
     const gold = e.gold;
     const light = e.relight(tree.id);
     expect(e.gold).toBe(gold - near);
+    e.relight(colossus.id);
+    expect(e.relightBlock('great')).not.toBe('asleep');
     // Its light clears the whole wonder from its foot.
     expect(light?.reach).toBe(wonderReach(tree.id));
     expect(e.lights().some((l) => l.id === `beacon:${tree.id}` && l.reach === wonderReach(tree.id))).toBe(true);
