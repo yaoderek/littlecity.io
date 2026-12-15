@@ -47,7 +47,7 @@ import { columnTops, fitTops } from '@/render/camera';
 import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import { dressedByDistance, setDressFocus } from '@/resolve/districts';
+import { dressedByDistance, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -308,6 +308,37 @@ let forumVisit: {
   closeBanner(): void;
 } | null = null;
 
+// (World 06) Whose a piece is goes by the empire's baseSeq and the ranges the world laid since (a moved save).
+// (Platform 14d: worked out before the game, whose first shape works out her own districts wherever they are.)
+const mineNow = ((): ((w: World) => boolean) | null => {
+  if (!lightsBoot) return null;
+  const owned = mineOf((lightsBoot.state.empire as Record<string, unknown> | undefined) ?? null);
+  const mineFrom = owned.baseSeq ?? start.world.nextSeq;
+  const hasMine = new WeakMap<World, boolean>();
+  return (w: World): boolean => {
+    let got = hasMine.get(w);
+    if (got === undefined) {
+      got = false;
+      for (const b of w.blocks.values()) if (!worldsSeq(b.seq, mineFrom, owned.laid)) got = true;
+      hasMine.set(w, got);
+    }
+    return got;
+  };
+})();
+// (Platform 14d) Empire: the game's first shape is worked out round the fire (the camera opens there), round her
+// boat where it lies (at the helm the camera opens on it) and her own districts; the far ones follow after the
+// first frame, a few milliseconds a frame (`grew` below). The focus that follows the camera replaces this one
+// once the view has its camera.
+if (lightsBoot && mineNow) {
+  const fire = lightsBoot.plan.landing.fire;
+  const boat = lightsBoot.state.voyage as { x?: unknown; z?: unknown } | undefined;
+  const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
+  const mine = mineNow;
+  const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
+    lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= SHAPE_NEAR;
+  setDressFocus({ lazyShapes: true, at: () => ({ x: fire.x, z: fire.z }), keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
+}
+
 const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]) {
@@ -323,6 +354,13 @@ const game = createGame(tiered(start), {
       if (e.type === 'placeBlock') signals.emit('blockLanded', e.cell);
       if (e.type === 'eraseBlock') signals.emit('blockRemoved', e.cell);
     }
+    townWork += performance.now() - t;
+  },
+  grew(shape: ShapePlan) {
+    // (Platform 14d) Far districts worked out after the start: their buildings are drawn a few a frame. Life, the
+    // rules and the interface take the shape from the dressing poll() hands on with it (by distance, a step a frame).
+    const t = performance.now();
+    view.setTown(shape, null, { spread: true });
     townWork += performance.now() - t;
   },
   changed() {
@@ -782,21 +820,11 @@ const DRESS_SLICE_MS = 4;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
-if (lightsBoot) {
-  // (World 06) Whose a piece is goes by the empire's baseSeq and the ranges the world laid since (a moved save).
-  const owned = mineOf((lightsBoot.state.empire as Record<string, unknown> | undefined) ?? null);
-  const mineFrom = owned.baseSeq ?? start.world.nextSeq;
-  const hasMine = new WeakMap<World, boolean>();
-  const mine = (w: World): boolean => {
-    let got = hasMine.get(w);
-    if (got === undefined) {
-      got = false;
-      for (const b of w.blocks.values()) if (!worldsSeq(b.seq, mineFrom, owned.laid)) got = true;
-      hasMine.set(w, got);
-    }
-    return got;
-  };
+if (lightsBoot && mineNow) {
+  const mine = mineNow;
   setDressFocus({
+    // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
+    lazyShapes: true,
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
     at: () => {

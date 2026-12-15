@@ -11,7 +11,7 @@
 import type { Terrain, World } from '@/core/world';
 import type { ResolveOptions } from './engine/api';
 import { allRules } from './engine/discover';
-import { dressingStageSteps, runDressingStage, runShapeStage } from './engine/run';
+import { dressingStageSteps, runDressingStage, runShapeStage, shapeStageSteps } from './engine/run';
 import { islandOf } from '@/terrain/land';
 import { resolveKinds } from './kinds';
 import { buildNav } from './nav';
@@ -34,6 +34,18 @@ export function resolveShape(w: World, t: Terrain, opts: ResolveOptions = {}): S
     opts.rules ?? allRules(),
     opts,
   );
+}
+
+/** (Platform 14d) resolveShape a rule at a time (./engine/run.ts shapeStageSteps): the same plan at the end. */
+export function* resolveShapeSteps(w: World, t: Terrain, opts: ResolveOptions = {}): Generator<void, ShapePlan> {
+  t = islandOf(w, t);
+  const kinds = resolveKinds(w, t);
+  yield;
+  const { structures, structureAt, floorAt, edgeAt } = buildStructures(w, t, kinds);
+  yield;
+  const supports = resolveSupports(w, t, kinds);
+  yield;
+  return yield* shapeStageSteps({ world: w, terrain: t, kinds, structures, structureAt, floorAt, edgeAt, supports }, opts.rules ?? allRules(), opts);
 }
 
 export function resolveDressing(shape: ShapePlan, opts: ResolveOptions = {}): DressingPlan {
