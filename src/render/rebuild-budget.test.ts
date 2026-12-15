@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildWithin, oldestFirst, sameAnchors, sameKeys } from './rebuild-budget';
+import { buildWithin, oldestFirst, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 
 /** A clock that moves on by `cost` milliseconds each time something is built. */
 function setup(cost: number) {
@@ -68,5 +68,41 @@ describe('what may wait', () => {
     expect(sameAnchors({ door }, { door: door.map((v, i) => (i === 13 ? 0 : v)) })).toBe(false); // sunk a level
     expect(sameAnchors({ door }, { door, sign: door })).toBe(false);
     expect(sameAnchors({ door }, { sign: door })).toBe(false);
+  });
+});
+
+describe('building in steps within a budget (Platform 16)', () => {
+  /** Each id needs `steps[id]` steps of 2 ms; a build goes on until its deadline. */
+  function stepper(steps: Record<number, number>) {
+    let now = 0;
+    const left = { ...steps };
+    const done: number[] = [];
+    const step = (id: number, until: number): boolean => {
+      do {
+        now += 2;
+        left[id]!--;
+      } while (left[id]! > 0 && now < until);
+      if (left[id]! > 0) return false;
+      done.push(id);
+      return true;
+    };
+    return { done, step, clock: () => now, left };
+  }
+
+  test('a big one stops at the deadline and stays first, to go on next frame', () => {
+    const { done, step, clock, left } = stepper({ 1: 9, 2: 1 });
+    expect(stepWithin([1, 2], step, 6, clock)).toEqual([1, 2]);
+    expect(left[1]).toBe(6);
+    expect(stepWithin([1, 2], step, 6, clock)).toEqual([1, 2]);
+    expect(stepWithin([1, 2], step, 6, clock)).toEqual([2]);
+    expect(done).toEqual([1]);
+    expect(stepWithin([2], step, 6, clock)).toEqual([]);
+    expect(done).toEqual([1, 2]);
+  });
+
+  test('small ones go as buildWithin', () => {
+    const { done, step, clock } = stepper({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 });
+    expect(stepWithin([1, 2, 3, 4, 5], step, 6, clock)).toEqual([4, 5]);
+    expect(done).toEqual([1, 2, 3]);
   });
 });

@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { allChunks, CELL_H, CHUNK, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
-import type { PartOutput } from '@/gen/api';
+import type { GenOutput, PartOutput } from '@/gen/api';
 import { createLayout, type Layout } from '@/gen/layout';
 import { MeshBuilder, parseColor, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage, Signals, SpawnSpec } from '@/life/api';
@@ -61,7 +61,7 @@ import {
 import { gradeAt } from './grade';
 import { WARM_LIGHTS, warmLights } from './warmlight';
 import { qualityLevels, type Quality } from './quality';
-import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys } from './rebuild-budget';
+import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { hazy, VERTEX_BYTES } from './pool';
 import { PoolMesh } from './poolmesh';
@@ -935,6 +935,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** Structures drawn at an old hash, oldest first, rebuilt a few a frame by render() (setTown's `spread`). */
   let pending = new Set<StructureId>();
+  /** (Platform 16) Big pieces part drawn: their generators' steps, kept between frames (stepStructure). */
+  const drawing = new Map<StructureId, { hash: number; it: Iterator<unknown, GenOutput>; ms: number }>();
   /** Milliseconds the last frame spent building what waited (ViewApi.spreadMs). */
   let spreadMs = 0;
   /** A setTown or setDressing ran since the last frame: that frame does no deferred rebuilding. */
@@ -1098,6 +1100,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       slots.release(d.slot);
     }
     structures.clear();
+    drawing.clear();
     layers.clear();
     partOutputs.clear();
     spawnOutputs.clear();
@@ -1119,6 +1122,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const d of structures.values()) d.hash = NaN;
     for (const d of layers.values()) d.hash = NaN;
     for (const it of items.values()) it.hash = NaN;
+    drawing.clear();
     partOutputs.clear();
     spawnOutputs.clear();
   };
@@ -1140,10 +1144,38 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Draws a structure; true if any of its anchor frames moved (or it is new). */
   const buildStructure = (s: Structure, next: ShapePlan): boolean => {
     const { generators, parts } = registries!;
-    const old = structures.get(s.id);
+    drawing.delete(s.id);
     const t = performance.now();
     const out = generators.build(s, next, parts);
     spent.generators += performance.now() - t;
+    return putStructure(s, out);
+  };
+  /**
+   * (Platform 16) A big world's piece drawn within `until` (a `performance.now()` deadline): its generator's steps
+   * (an arch a cell a step) go on from where the last frame left them, and the drawing goes in only once whole.
+   * Null while it is unfinished; then as buildStructure. A piece whose hash moved starts again. Elsewhere (the
+   * Free build) it is buildStructure.
+   */
+  const stepStructure = (s: Structure, next: ShapePlan, until: number): boolean | null => {
+    if (!streaming) return buildStructure(s, next);
+    const { generators, parts } = registries!;
+    let job = drawing.get(s.id);
+    if (!job || job.hash !== s.hash) drawing.set(s.id, (job = { hash: s.hash, it: generators.steps(s, next, parts), ms: 0 }));
+    const t = performance.now();
+    let r = job.it.next();
+    while (!r.done && performance.now() < until) r = job.it.next();
+    const ms = performance.now() - t;
+    spent.generators += ms;
+    job.ms += ms;
+    if (!r.done) return null;
+    drawing.delete(s.id);
+    // One that took a frame's worth in all is not built again on the next visit.
+    if (job.ms > HEAVY_MS) kept.add(s.id);
+    return putStructure(s, r.value);
+  };
+  /** Puts a structure's new drawing in its chunk's pool; true if any of its anchor frames moved (or it is new). */
+  const putStructure = (s: Structure, out: GenOutput): boolean => {
+    const old = structures.get(s.id);
     spent.structures++;
     spent.vertices += out.mesh.position.length / 3;
     const chunk = structureChunk(s);
@@ -1218,7 +1250,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // Spread (mischief): oldest first, and what does not fit in the budget keeps its old drawing;
     // render() gets to it.
     const queue = oldestFirst(pending, [...changed.keys()]);
-    pending = new Set(spread === true && budget ? buildWithin(queue, (id) => buildStructure(changed.get(id)!, next), REBUILD_BUDGET_MS) : queue);
+    pending = new Set(spread === true && budget ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, REBUILD_BUDGET_MS) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     if (streaming) for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
   };
@@ -1231,6 +1263,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     slots.release(d.slot);
     setAnchors(d.anchors, {});
     structures.delete(id);
+    drawing.delete(id);
     pending.delete(id);
   };
 
@@ -1340,15 +1373,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       a.tasks = buildWithin(a.tasks, (task) => task(), budgetMs);
       if (a.tasks.length > 0 || performance.now() - t0 >= budgetMs) return false;
     }
-    const build = (id: StructureId): void => {
+    const build = (id: StructureId, until: number): boolean => {
       const s = next.structures.get(id);
-      if (!s || structureChunk(s) !== k || structures.get(id)?.hash === s.hash) return;
-      const tb = performance.now();
-      buildStructure(s, next);
-      // One that took a frame's worth to build is not built again on the next visit.
-      if (performance.now() - tb > HEAVY_MS) kept.add(id);
+      if (!s || structureChunk(s) !== k || structures.get(id)?.hash === s.hash) return true;
+      // (Platform 16) A big one may take a few frames (stepStructure keeps a heavy one built, as this did).
+      return stepStructure(s, next, until) !== null;
     };
-    a.queue = buildWithin(a.queue, build, budgetMs - (performance.now() - t0));
+    a.queue = stepWithin(a.queue, build, budgetMs - (performance.now() - t0));
     if (a.queue.length > 0) return false;
     a.queue = toBuild(k);
     if (a.queue.length > 0) return false;
@@ -2249,14 +2280,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const plan = shape;
         let moved = false;
         pending = new Set(
-          buildWithin(
+          stepWithin(
             [...pending],
-            (id) => {
+            (id, until) => {
               const s = plan.structures.get(id);
               const d = structures.get(id);
               // Gone, or already drawn as it is now: dropped. (Platform 14d: a big world's new big piece is built.)
               // (14e: a near district's new piece is built while its chunk is shown whole.)
-              if (s && (d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s))))) moved = buildStructure(s, plan) || moved;
+              // (Platform 16: a big one over a few frames, kept first in the queue until whole.)
+              if (!s || !(d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s))))) return true;
+              const m = stepStructure(s, plan, until);
+              if (m === null) return false;
+              moved = m || moved;
+              return true;
             },
             REBUILD_BUDGET_MS,
           ),

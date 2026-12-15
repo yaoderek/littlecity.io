@@ -46,3 +46,16 @@ export function buildWithin<T>(ids: readonly T[], build: (id: T) => void, budget
   }
   return [];
 }
+
+/**
+ * (Platform 16) As buildWithin, but a build may stop unfinished at the deadline it is given (`step` returns false):
+ * it stays first in what is left, to go on in the next frame. The first always makes progress.
+ */
+export function stepWithin<T>(ids: readonly T[], step: (id: T, until: number) => boolean, budgetMs: number, clock: () => number = () => performance.now()): T[] {
+  const start = clock();
+  for (let i = 0; i < ids.length; i++) {
+    if (!step(ids[i]!, start + budgetMs)) return ids.slice(i);
+    if (clock() - start >= budgetMs) return ids.slice(i + 1);
+  }
+  return [];
+}
