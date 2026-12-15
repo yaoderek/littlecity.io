@@ -147,14 +147,6 @@ export const STOPS: readonly TodoStop[] = [
     pays: () => ({ good: 'loaves' }),
   },
   {
-    id: 'wish',
-    steps: ['wish'],
-    want: (f) => f.chapter <= 2,
-    done: (f) => f.seen.has('wish') || f.taught.has('wish') || f.chapter > 2,
-    text: () => lines.line('logbook.wish'),
-    picture: () => ({ icon: 'heart' }),
-  },
-  {
     id: 'people',
     steps: ['homes', 'town-homes'],
     want: (f) => f.chapter <= 2,
@@ -165,7 +157,7 @@ export const STOPS: readonly TodoStop[] = [
   },
   {
     id: 'goods',
-    steps: ['wish-goods'],
+    steps: [],
     want: (f) => f.chapter === 2 && !!f.offer && f.offer.people === 0 && f.offer.goods > 0,
     done: (f) => f.chapter > 2 || (!!f.offer && f.offer.goods === 0),
     text: () => lines.line('logbook.goods'),

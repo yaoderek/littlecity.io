@@ -2,7 +2,7 @@
 // was bought: the homes, the orchard and the Stall of `first-sale`, and now the town's first chain standing
 // east of the fire (a wheat field, the Windmill beside it, a shop on a small plaza that bakes). Loaves have
 // reached a home, so the next idea is a wish: a home that lacks a good shows it as one small picture over
-// its door (src/ui/lights/wanted.ts), and a tap on it opens the almanac at what would answer it.
+// its door. (Slice 01b: the picture over the door is gone; the scene is the chain town and the rules' wishes.)
 
 import { defineScene } from '@/app/ready/scene';
 import type { Piece, Stage } from '@/app/lights-ready';
