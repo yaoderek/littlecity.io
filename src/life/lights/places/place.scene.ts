@@ -56,7 +56,11 @@ export function offPlace(kit: SceneKit, which: string, off = 25): OnBoat | null 
       for (const r of [r0, r0 + 4, r0 + 8, r0 - 4]) {
         const x = p.x + 0.5 + r * Math.cos(a), z = p.z + 0.5 + r * Math.sin(a);
         const heading = headingOf(p.x + 0.5 - x, p.z + 0.5 - z);
-        if (hullFits(solid, x, z, heading)) return boatAt(kit, x, z, heading);
+        if (hullFits(solid, x, z, heading)) {
+          // (A wonder near by has had its look round: the scene is the place, not the wonder; src/life/lights/sea/start.ts `seaWondersSeen`.)
+          kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((w) => w.id);
+          return boatAt(kit, x, z, heading);
+        }
       }
     }
   }
