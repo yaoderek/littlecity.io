@@ -99,20 +99,22 @@ export function findName(f: Find, done: boolean, chain?: Pick<Empire, 'lighthous
  * (Lighthouses 07b) A lighthouse whose guard has its own words (its folder's `<name>.guarded` line, said by its tag at
  * sea too), by its number in the chain. While that guard holds, its card says them in place of its price.
  */
-const GUARD_WORDS: Readonly<Record<number, string>> = { 4: 'wreckers-rock.guarded' };
+// (Lighthouses 09) The Sealed Light's words name the Big One's price now (`{gold}`: the powers' own, dearer for each bought).
+const GUARD_WORDS: Readonly<Record<number, string>> = { 4: 'wreckers-rock.guarded', 9: 'sealed-light.guarded' };
 
 /** The guard's words while this lighthouse is guarded and its guard has words, else null (the card offers its price). */
-export function guardedWords(empire: Pick<Empire, 'lighthouses' | 'relightBlock'> | null | undefined, id: string): string | null {
-  let n: number | undefined, block: string | null;
+export function guardedWords(empire: (Pick<Empire, 'lighthouses' | 'relightBlock'> & Partial<Pick<Empire, 'powers'>>) | null | undefined, id: string): string | null {
+  let n: number | undefined, block: string | null, gold = 0;
   try {
     n = empire?.lighthouses?.().find((l) => l.id === id)?.n;
     block = n === undefined ? null : (empire?.relightBlock?.(id) ?? null);
+    gold = empire?.powers?.().find((p) => p.power === 'big-one')?.price ?? 0;
   } catch {
     return null;
   }
   const key = n === undefined ? undefined : GUARD_WORDS[n];
   if (block !== 'guarded' || !key) return null;
-  const said = t(key);
+  const said = t(key, { gold: goldText(gold) });
   return said === key ? null : said;
 }
 
