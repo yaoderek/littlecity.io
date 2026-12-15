@@ -43,6 +43,8 @@ export function chunkDistance(c: Chunk, x: number, z: number): number {
   return Math.hypot(dx, dz);
 }
 
+const keysOf = new WeakMap<readonly Chunk[], string[]>();
+
 /**
  * What to change for a focus at (x, z): the chunks to bring in (not full, within NEAR), nearest first; and
  * the full ones to send back (beyond FAR).
@@ -50,9 +52,13 @@ export function chunkDistance(c: Chunk, x: number, z: number): number {
 export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number): { enter: Chunk[]; leave: string[] } {
   const enter: { c: Chunk; d: number }[] = [];
   const leave: string[] = [];
-  for (const c of chunks) {
+  // (Platform 16) The keys written once per list, not a few thousand strings a frame.
+  let keys = keysOf.get(chunks);
+  if (!keys) keysOf.set(chunks, (keys = chunks.map(chunkKey)));
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i]!;
     const d = chunkDistance(c, x, z);
-    const k = chunkKey(c);
+    const k = keys[i]!;
     if (full.has(k)) {
       if (d > FAR) leave.push(k);
     } else if (d <= NEAR) enter.push({ c, d });

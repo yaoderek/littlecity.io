@@ -190,11 +190,24 @@ function nearOf(input: WorldMapInput, near: Uint8Array, x0 = 0, z0 = 0, x1 = inp
   }
 }
 
-/** Prepares a world for painting. `was` (the world painted before, same land) keeps its sea depth. */
+/**
+ * Prepares a world for painting. `was` (the world painted before, same land) keeps its sea depth, and (Platform 16)
+ * what is near each column away from where the two differ: a district coming in on the big world is worked out
+ * where it changed, not over all of the map's million columns.
+ */
 export function chartWorld(input: WorldMapInput, was?: ChartWorld | null): ChartWorld {
   const { size, height } = input;
-  const near = new Uint8Array(size * size);
-  nearOf(input, near);
+  let near: Uint8Array;
+  // What is near a column reads two columns round it; dirtyRect's margin (3) covers that.
+  const rect = was && was.input.size === size ? dirtyRect(was.input, input) : undefined;
+  if (rect === null) near = was!.near;
+  else if (rect) {
+    near = was!.near.slice();
+    nearOf(input, near, ...rect);
+  } else {
+    near = new Uint8Array(size * size);
+    nearOf(input, near);
+  }
   let deep: Float32Array;
   if (was && was.input.size === size && was.input.height === height) deep = was.deep;
   else {
