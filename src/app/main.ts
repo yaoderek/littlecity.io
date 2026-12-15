@@ -47,6 +47,8 @@ import { columnTops, fitTops } from '@/render/camera';
 import { createGovernor, deviceLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { dressedByDistance, setDressFocus } from '@/resolve/districts';
+import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
 import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
@@ -772,6 +774,37 @@ function render(): void {
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
+// (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
+// streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
+// pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
+if (lightsBoot) {
+  const mineFrom = (lightsBoot.state.empire as { baseSeq?: number | null } | undefined)?.baseSeq ?? start.world.nextSeq;
+  const hasMine = new WeakMap<World, boolean>();
+  const mine = (w: World): boolean => {
+    let got = hasMine.get(w);
+    if (got === undefined) {
+      got = false;
+      for (const b of w.blocks.values()) if (b.seq >= mineFrom) got = true;
+      hasMine.set(w, got);
+    }
+    return got;
+  };
+  setDressFocus({
+    at: () => {
+      const f = view.streamFocus?.();
+      return f ? { x: f[0], z: f[1] } : null;
+    },
+    keepVersion: () => lightsRun?.landMask.version ?? -1,
+    keep: (w, [x0, z0, x1, z1]) => {
+      if (mine(w)) return true;
+      const mask = lightsRun?.landMask;
+      if (!mask) return false;
+      // (Every second column: a light's clear disc is wider than that.)
+      for (let z = Math.max(0, z0); z < z1; z += 2) for (let x = Math.max(0, x0); x < x1; x += 2) if (mask.clear(x, z)) return true;
+      return false;
+    },
+  });
+}
 // The town plays it (src/life/lights): the Empire, where the wreck lies and the rocks a settler fishes from.
 if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire, lightsBoot.plan.landing.cove) });
 // (Shore, Round A: the far light of the first night answers from the way of chapter 3's dead beacon.)
@@ -1027,7 +1060,13 @@ const qualities = view.quality?.().levels ?? [];
 const qualityScreen = `${levelCount}@${window.devicePixelRatio}`;
 function rememberedLevel(): number {
   const [screen, level] = (storage()?.getItem(QUALITY_KEY) ?? '').split(':');
-  return screen === qualityScreen ? Number(level) | 0 : 0;
+  let at = screen === qualityScreen ? Number(level) | 0 : 0;
+  // (Platform 14.) Empire never opens on a rough level remembered from last time: a stall there (the graphics
+  // card shared, a start full of long frames) sent it to the softest, and every visit after opened blurry on a
+  // machine that draws the sharp levels fine. It starts at the roughest that is not rough; the governor still
+  // goes down from there if this visit is slow too.
+  if (lightsBoot) while (at > 0 && qualities[at]?.rough) at--;
+  return at;
 }
 const firstLevel = governed
   ? Math.max(
@@ -1111,7 +1150,9 @@ function frame(now: number): void {
     lastDressed = now;
     busyFrames = BUSY_FRAMES;
     view.setDressing(ready.dressing);
-    life.sync(ready);
+    // (Platform 14.) Districts dressed as she came near: their boats were always there.
+    if (dressedByDistance(ready.dressing)) asSettled(() => life.sync(ready!));
+    else life.sync(ready);
     lastReady = ready;
     if (oneWorld || lightsBoot) syncedAt = view.getCamera().target;
     lightsRun?.dressed(game.world, ready.shape, ready.dressing);

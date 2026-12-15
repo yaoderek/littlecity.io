@@ -1978,6 +1978,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     gpu() {
       return gpuName;
     },
+    streamFocus() {
+      return focusPoint();
+    },
     quality() {
       return { level, levels: levels.map((q) => ({ ...q })) };
     },

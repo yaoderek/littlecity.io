@@ -336,6 +336,25 @@ function edgesAround(cell: CellKey): EdgeKey[] {
   return out;
 }
 
+/**
+ * Platform 14: edits applied in place. Inside `withEditsInPlace(fn)` an edit writes into the world's own maps
+ * instead of a copy of them (the same edits in the same order, so the same world: only no copy is made). A
+ * recipe that places thousands of pieces one by one copied every map at every piece (a wonder took seconds,
+ * all at the Empire's start); in place it is one write a piece. Only for a world the caller alone holds (a
+ * wonder on its own map): any World taken before an edit inside it sees the edit too.
+ */
+let inPlace = false;
+const owned = <K, V>(m: ReadonlyMap<K, V>): Map<K, V> => (inPlace ? (m as Map<K, V>) : new Map(m));
+export function withEditsInPlace<T>(fn: () => T): T {
+  const was = inPlace;
+  inPlace = true;
+  try {
+    return fn();
+  } finally {
+    inPlace = was;
+  }
+}
+
 /** Applies a legal edit and returns a new World; the input is untouched. Throws if canApply says no. */
 export function applyEdit(w: World, t: Terrain, e: Edit): World {
   const v = canApply(w, t, e);
@@ -349,7 +368,7 @@ export function applyEdit(w: World, t: Terrain, e: Edit): World {
       else color = bareGroundColor(w.seed, e.cell, e.kind);
       let rot: Rot = 0;
       if (e.kind === 'stairs') rot = e.rot ?? stairsUpDirs(w, t, e.cell)[0] ?? 0;
-      const blocks = new Map(w.blocks);
+      const blocks = owned(w.blocks);
       // Only a house keeps a style (design section 7: Auto blocks have none); 0 is Random and is not stored.
       const style = e.kind === 'house' && e.style ? e.style : 0;
       blocks.set(e.cell, style ? { kind: e.kind, color, rot, seq: w.nextSeq, style } : { kind: e.kind, color, rot, seq: w.nextSeq });
@@ -357,50 +376,50 @@ export function applyEdit(w: World, t: Terrain, e: Edit): World {
       return afterBlockChange(next, t, e.cell);
     }
     case 'placeFloor': {
-      const floors = new Map(w.floors);
+      const floors = owned(w.floors);
       floors.set(e.cell, e.floor);
       return { ...w, floors };
     }
     case 'placeEdge': {
-      const edges = new Map(w.edges);
+      const edges = owned(w.edges);
       edges.set(e.edge, e.kind);
       return { ...w, edges };
     }
     case 'eraseBlock': {
-      const blocks = new Map(w.blocks);
+      const blocks = owned(w.blocks);
       blocks.delete(e.cell);
       const next: World = { ...w, blocks };
       return afterErase(next, t, e.cell);
     }
     case 'eraseFloor': {
-      const floors = new Map(w.floors);
+      const floors = owned(w.floors);
       floors.delete(e.cell);
       return { ...w, floors };
     }
     case 'eraseEdge': {
-      const edges = new Map(w.edges);
+      const edges = owned(w.edges);
       edges.delete(e.edge);
       return { ...w, edges };
     }
     case 'setKind': {
-      const blocks = new Map(w.blocks);
+      const blocks = owned(w.blocks);
       blocks.set(e.cell, { ...w.blocks.get(e.cell)!, kind: e.kind });
       return afterBlockChange({ ...w, blocks }, t, e.cell);
     }
     case 'setRot': {
-      const blocks = new Map(w.blocks);
+      const blocks = owned(w.blocks);
       blocks.set(e.cell, { ...w.blocks.get(e.cell)!, rot: e.rot });
       return { ...w, blocks };
     }
     case 'paint': {
-      const blocks = new Map(w.blocks);
+      const blocks = owned(w.blocks);
       blocks.set(e.cell, { ...w.blocks.get(e.cell)!, color: e.color });
       return { ...w, blocks };
     }
     case 'setRuin':
     case 'repair': {
       // The block keeps everything else (kind, colour, style, seq): repairing restores exactly what was built.
-      const blocks = new Map(w.blocks);
+      const blocks = owned(w.blocks);
       const { ruin: _old, ...rest } = w.blocks.get(e.cell)!;
       const ruin = e.type === 'setRuin' ? e.ruin : 0;
       blocks.set(e.cell, ruin ? { ...rest, ruin } : rest);
@@ -446,7 +465,7 @@ function afterBlockChange(next: World, t: Terrain, cell: CellKey): World {
   const block = next.blocks.get(cell)!;
   let floors = next.floors;
   if (floors.has(cell) && !blockKeepsFloor(next, t, cell, block.kind)) {
-    const f = new Map(floors);
+    const f = owned(floors);
     f.delete(cell);
     floors = f;
   }
@@ -455,7 +474,7 @@ function afterBlockChange(next: World, t: Terrain, cell: CellKey): World {
     for (const e of edgesAround(cell)) {
       if (!next.edges.has(e)) continue;
       const [a, b] = edgeCells(e);
-      if (isSolid(next, t, a) && isSolid(next, t, b)) (edges ??= new Map(next.edges)).delete(e);
+      if (isSolid(next, t, a) && isSolid(next, t, b)) (edges ??= owned(next.edges)).delete(e);
     }
   }
   return floors === next.floors && !edges ? next : { ...next, floors, edges: edges ?? next.edges };
@@ -471,13 +490,13 @@ function afterErase(next: World, t: Terrain, cell: CellKey): World {
   if (up === NO_CELL) return next;
   let floors = next.floors;
   if (floors.has(up) && !onWalkableTop(next, t, up)) {
-    const f = new Map(floors);
+    const f = owned(floors);
     f.delete(up);
     floors = f;
   }
   let edges: Map<EdgeKey, EdgeKind> | null = null;
   for (const e of edgesAround(up)) {
-    if (next.edges.has(e) && !edgeIsValid(next, t, e)) (edges ??= new Map(next.edges)).delete(e);
+    if (next.edges.has(e) && !edgeIsValid(next, t, e)) (edges ??= owned(next.edges)).delete(e);
   }
   return floors === next.floors && !edges ? next : { ...next, floors, edges: edges ?? next.edges };
 }

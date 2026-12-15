@@ -10,7 +10,7 @@ import { keyY, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { MAT, type Terrain } from '@/core/world';
 import { TownBuilder } from '@/scenario/builder';
 import type { Wonder } from '@/world/big/wonders';
-import { emptyWorld, withoutBuildGate } from '@/world/world';
+import { emptyWorld, withEditsInPlace, withoutBuildGate } from '@/world/world';
 
 /** A small seeded generator, so a wonder is the same every time (the showcase kit's). */
 export function dice(seed: number): () => number {
@@ -35,12 +35,16 @@ export const attempt = (f: () => void): boolean => {
   }
 };
 
-/** Runs `f` on a map `across` columns a side, by the game's own rules alone; the map open before is put back. */
+/**
+ * Runs `f` on a map `across` columns a side, by the game's own rules alone; the map open before is put back.
+ * (Platform 14: its edits are written in place, @/world/world `withEditsInPlace`: the wonder's world is its
+ * builder's alone, and a recipe of thousands of pieces took seconds copying the world at every one.)
+ */
 export function onOwnMap<T>(across: number, f: () => T): T {
   const was = SIZE_X;
   setMapSize(across);
   try {
-    return withoutBuildGate(f);
+    return withoutBuildGate(() => withEditsInPlace(f));
   } finally {
     setMapSize(was);
   }
@@ -71,15 +75,17 @@ export function builder(t: Terrain, name: string): TownBuilder {
 
 /**
  * Tries `f` as one piece of the plan: if any step of it is refused, everything it placed is taken back (the
- * world is never changed in place: the one before is kept) and false is returned.
+ * world is as it was before) and false is returned.
  */
 export function tryAll(b: TownBuilder, f: () => void): boolean {
+  // (Edits are written in place on a wonder's own map, onOwnMap: what was there is copied to be put back.)
   const was = b.world;
+  const kept = { blocks: new Map(was.blocks), floors: new Map(was.floors), edges: new Map(was.edges) };
   try {
     f();
     return true;
   } catch (e) {
-    b.world = was;
+    b.world = { ...was, ...kept };
     return false;
   }
 }

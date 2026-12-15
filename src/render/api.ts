@@ -218,6 +218,8 @@ export interface TownView {
   quality?(): { level: number; levels: { pixelRatio: number; superSample: number; halfInk: boolean; rough?: true }[] };
   /** The graphics driver's name, as the browser tells it ('' where it does not). */
   gpu?(): string;
+  /** (Platform 14.) The column the world streams in round (a little ahead of an eye, or the middle of the view). */
+  streamFocus?(): [number, number];
   /** Changes to a level (an index into quality().levels). */
   setQuality?(level: number): void;
   /**
