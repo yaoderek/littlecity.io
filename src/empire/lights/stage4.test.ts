@@ -27,7 +27,7 @@ describe('the shipyard', () => {
     expect(e.buildShip(yard!.key, 'cog')).toBe(true);
     expect(e.gold).toBe(gold - SHIPS.cog.price);
     expect(e.buildShip(yard!.key, 'cog')).toBe(false); // the slip is taken
-    e.tick(120_000, 1);
+    e.tick(SHIPS.cog.minutes * 30_000, 1); // half her time on the slip
     expect(e.ships()[0]).toMatchObject({ kind: 'cog', state: 'building' });
     expect(e.ships()[0]!.progress).toBeCloseTo(0.5, 1);
     // Away for an hour: she is launched on return.

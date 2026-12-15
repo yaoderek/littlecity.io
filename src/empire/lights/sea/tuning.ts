@@ -64,11 +64,12 @@ export const TIMBER_STAND = 4;
  * Platform 05, at the shipyard's town (1.68 g/s): skiff 1.5 min, cog 4 min (it was 600: the model's first cog came
  * 80 minutes after its yard); the galleon 27 min of an 80-people town with one route (3.1 g/s since Platform 05b's
  * route rate; 4.5 before), 21 with two (4.05), 17 with three (5.0).
+ * Derek, 2026-12-14: "make the shipyard build way faster": skiff 15 s, cog 30 s, galleon 90 s (were 2, 4, 12 min).
  */
 export const SHIPS = {
-  skiff: { price: 150, minutes: 2, slip: 0, trades: false },
-  cog: { price: 400, minutes: 4, slip: 6, trades: true },
-  galleon: { price: 5000, minutes: 12, slip: 8, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
+  skiff: { price: 150, minutes: 0.25, slip: 0, trades: false },
+  cog: { price: 400, minutes: 0.5, slip: 6, trades: true },
+  galleon: { price: 5000, minutes: 1.5, slip: 8, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
 } as const;
 
 export const SHIP_KINDS = ['skiff', 'cog', 'galleon'] as const;
