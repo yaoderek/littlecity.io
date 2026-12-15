@@ -47,6 +47,7 @@ import { collectExports } from '@/core/discover';
 import { pastMarks } from '@/life/lights/home/scenes/settlers.scene';
 import { PAST_STALL } from '@/life/lights/home/scenes/first-sale.scene';
 import { isFoundScene, type FoundScene, type SceneHandle, type SceneKit } from './ready/scene'; // Scenes found by file name (*.scene.ts)
+import { bakesAt } from '@/rules/life/L23.jobs.rule'; // (Platform 15b) the shop's roll, so the market keeps a shopkeeper
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -111,6 +112,8 @@ export interface Piece {
   phase: 'first' | 'town' | 'last';
   /** A piece the scene cannot do without (the fit weighs it). */
   key?: boolean;
+  /** (Platform 15b) A shop that keeps a shopkeeper, not a baker (see Stage.put). */
+  keeper?: boolean;
 }
 
 const FIRE7 = { x: 72, z: 93 };
@@ -141,7 +144,7 @@ export const TOWN: readonly Piece[] = [
   { id: 'stall-2', kind: 'stall', cols: [[77, 96]], phase: 'town', key: true },
   { id: 'fountain', kind: 'fountain', cols: [[76, 99]], phase: 'town' },
   { id: 'shop-1', kind: 'house', cols: rect(74, 100, 75, 100), floors: 2, color: 5, phase: 'town', key: true },
-  { id: 'shop-2', kind: 'house', cols: rect(78, 97, 78, 98), floors: 2, color: 1, phase: 'town', key: true },
+  { id: 'shop-2', kind: 'house', cols: rect(78, 97, 78, 98), floors: 2, color: 1, phase: 'town', key: true, keeper: true },
   // Cottages.
   { id: 'h2', kind: 'house', cols: rect(65, 96, 66, 97), floors: 2, color: 6, phase: 'town', key: true },
   // (Platform 06: by the fire's other side, as near it as it was, so the town goes up in the same order.)
@@ -453,6 +456,12 @@ export class Stage {
   }
   private put(b: TownBuilder, p: Piece): void {
     const cols = this.colsOf(p);
+    // (Platform 15b) A shop's baker or shopkeeper is rolled on its id, the number of its first block (L23), and a shop
+    // with a baker is a bakery. The world's own pieces come first, so the roll moves whenever the world gains some:
+    // after World 07's places both plaza shops rolled a baker, and the market showed two bakeries and no shop. A
+    // keeper's first block takes the next number that rolls a shopkeeper (numbers skipped, as when a player takes a
+    // piece back up), so the market always has its shop beside its bakery.
+    if (p.keeper) while (bakesAt(b.world.seed, b.world.nextSeq)) b.world = { ...b.world, nextSeq: b.world.nextSeq + 1 };
     for (const [x, z] of cols) {
       switch (p.kind) {
         case 'house':
