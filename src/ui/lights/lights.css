@@ -548,3 +548,9 @@
 
 /* The almanac's button takes a discovery's stars: a small bump as they land (src/ui/lights/index.ts). */
 .lc-lights [data-ui='guide-button'].lc-bump { animation: lc-coin-bump 0.36s ease-out; }
+
+/* (Slice 01b) One thing on screen (src/ui/lights/index.ts ONE_THING): what waits behind the one thing shown. */
+.lc-lights .lc-waits { visibility: hidden !important; }
+/* (Slice 01b) The keys' line wraps in the room left of the build bar (index.ts fitKeys), never over it. */
+.lc-lights .lc-keys { flex-wrap: wrap; row-gap: 4px; white-space: normal; }
+.lc-lights .lc-keys .lc-key { white-space: nowrap; }

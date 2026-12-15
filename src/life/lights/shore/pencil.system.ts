@@ -22,14 +22,10 @@ interface State {
   empire: TownEmpire | null;
   off: () => void;
   now: (Pencil & { age: number; h: InstanceHandle }) | null;
-  /** The next plot, marked once the Discovery just made has been shown (its line and name have the ground to themselves). */
-  later: { at: number; entry: string; wait: number } | null;
 }
 
 const M = new Array<number>(16).fill(0);
 
-/** Seconds from a Discovery to the next plot's pencil: the Discovery's own line and name are shown first (../discovery.system.ts). */
-export const AFTER_DISCOVERY = 4.8;
 /** (Home 06a2) Columns a plot keeps clear of the wreck's middle and of the fire's. */
 const WRECK_CLEAR = 4.5;
 const FIRE_CLEAR = 3;
@@ -37,11 +33,6 @@ const FIRE_CLEAR = 3;
 function drop(st: State): void {
   st.now?.h.release();
   st.now = null;
-}
-
-function mark(st: State, at: number, discovered: string): void {
-  const next = (st.empire as PencilEmpire | null)?.suggestions?.().find((s) => s.entry !== discovered)?.entry;
-  if (next) markEntry(st, at, next);
 }
 
 /** (Home 06a4) How far out a plot is looked for when the ground near the house will not do (columns). */
@@ -193,7 +184,7 @@ export default defineSystem<State>({
   id: 'lights.shore.pencil',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, empire: null, off: () => {}, now: null, later: null };
+    const st: State = { stage: ctx.stage, shape: null, empire: null, off: () => {}, now: null };
     states.set(ctx.stage, st);
     const unkeep = addTapKeeps(ctx.stage, (o, d) => onMarked(st, o, d));
     keeps.set(st, unkeep);
@@ -209,19 +200,13 @@ export default defineSystem<State>({
       st.off();
       st.off = () => {};
       drop(st);
-      st.later = null;
       st.empire = e;
       if (e)
         st.off = e.on('discovered', (d) => {
-          // That building made: its outline goes (fading); then the next is marked beside it.
+          // That building made: its outline goes (fading). (Slice 01b: nothing pencil-drawn appears unless she
+          // asked for it, from the almanac or the logbook: no next plot is marked by itself.)
           if (st.now && st.now.entry === d.entry) st.now.age = Math.max(st.now.age, PENCIL_FOR - 10);
-          if (!st.now || st.now.age >= PENCIL_FOR - 10) st.later = { at: d.at, entry: d.entry, wait: AFTER_DISCOVERY };
         });
-    }
-    if (st.later && (st.later.wait -= dt) <= 0) {
-      const l = st.later;
-      st.later = null;
-      if (!st.now || st.now.age >= PENCIL_FOR - 10) mark(st, l.at, l.entry);
     }
     const p = st.now;
     if (!p) return;

@@ -90,6 +90,21 @@ export interface LightsHost {
 const PEEK_MS = 6000;
 /** (Home 09) A Discovery's stars are drawn about this many px across whatever the zoom (Free build's STAR_PX). */
 const STAR_PX = 24;
+/**
+ * (Slice 01b) One thing on screen: what asks for her attention, first to last. The first group that wants the
+ * screen shows; the ones after it wait (hidden, their own time running on), so a card never stacks on a card.
+ * A line answering her own press (a toast) comes first, then a find or a Discovery told once, the passing line
+ * under the count, the guide's note, and last the goal line peeking out under the count.
+ */
+const ONE_THING: readonly { wants: string; hide: string }[] = [
+  { wants: '.lc-toast', hide: '.lc-toasts' },
+  { wants: '.lc-unlock', hide: '.lc-unlock' },
+  { wants: '[data-ui="count-line"]', hide: '[data-ui="count-line"]' },
+  { wants: '[data-ui="tutor-note"].lc-tutor-in', hide: '[data-ui="tutor"]' },
+  { wants: '[data-ui="goal-line"]', hide: '[data-ui="goal-line"]' },
+];
+/** (Slice 01b) Frames between looks at the keys' line beside the build bar. */
+const KEYS_EVERY = 20;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
 const MAP_ZOOM = 0.5;
 
@@ -271,6 +286,31 @@ export function createLightsUi(o: {
     const cell = o.cellAt!(x, y);
     return cell === null ? null : mendQuote(view.stage, cell);
   }) : null;
+  // (Slice 01b) One thing on screen (ONE_THING): the first group that wants the screen shows, the rest wait.
+  const showing = (n: HTMLElement): boolean => !n.closest('[hidden]') && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0.05;
+  const oneThing = (): void => {
+    if (!root) return;
+    let taken = false;
+    for (const g of ONE_THING) {
+      const wants = [...root.querySelectorAll<HTMLElement>(g.wants)].some(showing);
+      for (const n of root.querySelectorAll<HTMLElement>(g.hide)) n.classList.toggle('lc-waits', taken);
+      if (wants) taken = true;
+    }
+  };
+  // (Slice 01b) The keys' line never lies over the build bar: it wraps in the room left of the bar.
+  let keysIn = 0;
+  const fitKeys = (): void => {
+    if (!root || ++keysIn < KEYS_EVERY) return;
+    keysIn = 0;
+    const keys = root.querySelector<HTMLElement>('.lc-keys');
+    const bar = root.querySelector<HTMLElement>('.lc-tray-card');
+    if (!keys) return;
+    const b = bar?.getBoundingClientRect();
+    const k = keys.getBoundingClientRect();
+    const room = b && b.width > 0 ? Math.floor(b.left - k.left - 14) : 0;
+    const want = room > 0 ? `${room}px` : '';
+    if (keys.style.maxWidth !== want) keys.style.maxWidth = want;
+  };
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
   const heldWas = new Map<string, number>();
   /** (Home 06b2) The Flags held last frame: the last one planted puts the tool down. */
@@ -734,6 +774,8 @@ export function createLightsUi(o: {
         dirty = false;
         lightsTray.paint();
       }
+      oneThing();
+      fitKeys();
       // The open card follows the Empire a few times a second.
       if (++refreshIn >= 15) {
         refreshIn = 0;
