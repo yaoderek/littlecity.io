@@ -30,7 +30,7 @@ import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import { HULL, hullGap, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
-import { nearestClear } from '@/empire/voyage/solid';
+import { depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
@@ -359,6 +359,43 @@ export function clearMooring(p: Pose, kind: ShipKind, solid: Solid | null): Pose
   return { x: at.x, z: at.z, yaw: at.heading === h ? p.yaw : yawOf(at.heading) };
 }
 
+/** (Sea 22b) Water kept between idle hulls lying apart (columns, edge to edge, by the rules' hulls: the drawn ones are up to 0.8 longer), and how far out she may be moved for it. */
+const APART = 1.5;
+const APART_REACH = 16;
+
+/**
+ * (Sea 22b) Where she lies, moved to the nearest place where her whole hull is clear of every other hull by APART
+ * (her sisters lying or coming to lie, the first boat, the trader's and the route's places: `othersOf`), on open,
+ * lit water clear of land and anything built; her heading kept. A quay or a yard with four ships of mixed sizes
+ * laid them hull in hull: a slot a ship's length out was a cog's length, never a galleon's. None within reach:
+ * where it was.
+ */
+function apart(st: State, d: Drawn, p: Pose, sea: Sea): Pose {
+  const shape = st.shape;
+  if (!shape) return p;
+  const others = othersOf(st, d, sea, null);
+  const [long, beam] = hullOf(d.kind);
+  const heading = headingOf(p.yaw);
+  const free = (x: number, z: number): boolean => {
+    const me: HullBox = { x, z, heading, long, beam };
+    return others.every((o) => hullGap(me, o) >= APART);
+  };
+  if (free(p.x, p.z)) return p;
+  const lit = st.show!.lit;
+  for (let r = 1; r <= APART_REACH; r += 0.5) {
+    const n = Math.max(8, Math.ceil(2 * Math.PI * r));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      const q = { x, z, yaw: p.yaw };
+      if (!lit(x, z) || !clearAt(shape, q, d.kind)) continue;
+      if (sea.solid && depthIn(sea.solid, { x, z, heading, long, beam }) > SOLID_TOL) continue;
+      if (free(x, z)) return q;
+    }
+  }
+  return p;
+}
+
 /** Where an idle ship should lie, found (once) from her yard or the quay: (Sea 06b) at a berth there if one is free. */
 function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', sea: Sea): void {
   const show = st.show!;
@@ -375,7 +412,7 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
       const taken = [...st.ships.values()].filter((o) => o !== d && o.at === 'yard' && o.moor && !o.ply).map((o) => o.slot);
       const m = yardMooring(shape, g, d.kind, taken, show.lit);
       if (m) {
-        d.moor = m.pose;
+        d.moor = apart(st, d, m.pose, sea);
         d.slot = m.slot;
         d.at = 'yard';
         return;
@@ -388,7 +425,7 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
   if (q) {
     // (Slot 0 is the route's berth at the quay: the idle lie further out.)
     const k = [...st.ships.values()].filter((o) => o !== d && o.at === 'quay' && o.moor && !o.ply).length + 1;
-    d.moor = quayLie(shape, q, show.size, d.kind, k, show.lit);
+    d.moor = apart(st, d, quayLie(shape, q, show.size, d.kind, k, show.lit), sea);
     d.at = 'quay';
     d.slot = k;
     return;
@@ -397,7 +434,7 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
   // the home pier, FLEET.moor clear of her sisters), never left at the world's corner where nobody sees her.
   const e = empireOf(st.stage);
   const m = e ? contentOf(e, fleet)?.ships().find((v) => v.ship === d.id && !v.out) : undefined;
-  if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) d.moor = { x: m.x, z: m.z, yaw: yawOf(m.heading) };
+  if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) d.moor = apart(st, d, { x: m.x, z: m.z, yaw: yawOf(m.heading) }, sea);
 }
 
 /** (Sea 06b) The home pier: the quay's dock run from its head back to the shore, or null (a landing beach, no quay). */
@@ -409,11 +446,11 @@ function harbourPier(st: State): Pier | null {
 }
 
 /**
- * (Sea 06b) Lays her at her berth at this pier (berths.ts, by ./harbour.ts): clear of land and anything built, of every
- * hull lying or moored there (the first boat, the trader's cog, her sisters at their berths), and of the quay's own
- * place where a ship on her route and the trader come alongside. False: no berth (and no anchorage, unless `anchor`).
+ * Every hull an idle ship must lie clear of: the other craft afloat (not hers), the first boat, her sisters (at rest,
+ * or on their way to rest, where they will lie; else where they are now) and the quay's own places (where a ship on
+ * her route and the trader come alongside). `pier`: the trader's place reckoned along it (else the home pier's).
  */
-function berthAt(st: State, d: Drawn, pier: Pier, at: 'yard' | 'quay', sea: Sea, anchor: boolean): boolean {
+function othersOf(st: State, d: Drawn, sea: Sea, pier: Pier | null): HullBox[] {
   const others: HullBox[] = [];
   for (const h of sea.hulls) if (h.what !== `ship:${d.id}` && !h.what.startsWith('ship:')) others.push(h);
   if (sea.first) others.push(sea.first);
@@ -438,10 +475,23 @@ function berthAt(st: State, d: Drawn, pier: Pier, at: 'yard' | 'quay', sea: Sea,
     const c = len / 2 - 0.5;
     others.push({ x: wx + (dx / n) * c, z: wz + (dz / n) * c, heading: headingOf(Math.atan2(dx, dz)), long: len, beam });
     // (The trader's cog moors at the quay's water alongside the pier, a little out from it: her place kept too.)
-    const ax = -pier.dz, az = pier.dx;
-    const out = (wx - pier.x) * ax + (wz - pier.z) * az >= 0 ? 1 : -1;
-    others.push({ x: wx + ax * out * 0.75, z: wz + az * out * 0.75, heading: headingOf(Math.atan2(pier.dx, pier.dz)), long: long + 1.5, beam: beam + 1.2 });
+    const along = pier ?? harbourPier(st);
+    if (along) {
+      const ax = -along.dz, az = along.dx;
+      const out = (wx - along.x) * ax + (wz - along.z) * az >= 0 ? 1 : -1;
+      others.push({ x: wx + ax * out * 0.75, z: wz + az * out * 0.75, heading: headingOf(Math.atan2(along.dx, along.dz)), long: long + 1.5, beam: beam + 1.2 });
+    }
   }
+  return others;
+}
+
+/**
+ * (Sea 06b) Lays her at her berth at this pier (berths.ts, by ./harbour.ts): clear of land and anything built, of every
+ * hull lying or moored there (the first boat, the trader's cog, her sisters at their berths), and of the quay's own
+ * place where a ship on her route and the trader come alongside. False: no berth (and no anchorage, unless `anchor`).
+ */
+function berthAt(st: State, d: Drawn, pier: Pier, at: 'yard' | 'quay', sea: Sea, anchor: boolean): boolean {
+  const others = othersOf(st, d, sea, pier);
   const [lie] = harbourLies(pier, [{ id: d.id, kind: d.kind }], sea.solid, others, st.show!.lit);
   // (Nowhere fits, not even at anchor: the rule's last place may be out in the mist or on something: the old place.)
   if (lie && !st.show!.lit(lie.x, lie.z)) return false;
@@ -570,12 +620,15 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   // again), her mooring is moved out to open water, and she glides there if she is drawn already.
   if (d.moor && !d.ply && sea.solid && d.clearOf !== sea.solid) {
     d.clearOf = sea.solid;
-    const m = clearMooring(d.moor, d.kind, sea.solid);
+    // (Sea 22b) Moved out to where no sister lies either: `nearestClear` reads only what is built and land.
+    const out = clearMooring(d.moor, d.kind, sea.solid);
+    const m = out !== d.moor ? apart(st, d, out, sea) : out;
     if (m !== d.moor) {
       // (Moved out of something built: no longer at her berth.)
       d.berth = null;
       d.way = null;
-      if (d.m[15] === 1 && !d.glide) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
+      // (Sea 22b) Drawn already where she was: not at the world's corner, where she waits before she first lies.
+      if (d.m[15] === 1 && !d.glide && (d.x !== 0 || d.z !== 0)) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
       d.moor = m;
     }
   }

@@ -123,6 +123,19 @@ const fleetOfStage = (stage: LifeStage): Fleet | null => {
 /** A ship of hers drawn by Ships: a shipyard ship (the first boat is the sea's own). */
 const yardShip = (s: FleetShipView): s is FleetShipView & { ship: number } => s.ship !== 'first';
 
+/**
+ * (Sea 22b) Her ships not out with the fleet where the Ships owner draws them (at their berths and moorings, apart):
+ * the rules' own mooring is a spot round the home pier, not where she lies, so a tag stood there was over no ship.
+ */
+function asDrawn(stage: LifeStage, ships: FleetShipView[]): FleetShipView[] {
+  const drawn = new Map(fleetOf(stage).map((d) => [d.id, d]));
+  return ships.map((s) => {
+    const d = typeof s.ship === 'number' && !s.out && !s.helm ? drawn.get(s.ship) : undefined;
+    // (Heading: the helm's degrees, 0 toward −z, of her drawn yaw, bow +Z.)
+    return d ? { ...s, x: d.x, z: d.z, heading: ((((d.yaw * 180) / Math.PI + 180) % 360) + 360) % 360 } : s;
+  });
+}
+
 /** Her heading in degrees from a drawn yaw (Ships' yaw is the heading turned half round). */
 const headingOfYaw = (yaw: number): number => ((((yaw - Math.PI) * 180) / Math.PI) % 360 + 360) % 360;
 
@@ -333,7 +346,7 @@ export default defineSystem<State>({
     else if (h.fight && h.quiet >= FIGHT_OVER) st.raids?.holdRaids('fleet', (h.fight = false));
 
     const sea = seaOf(st.stage);
-    st.pierHelms.update(sea?.voyage ?? null, f.ships(), !sea || !!sea.hidden?.());
+    st.pierHelms.update(sea?.voyage ?? null, asDrawn(st.stage, f.ships()), !sea || !!sea.hidden?.());
   },
   dispose(st) {
     st.pierHelms.release();

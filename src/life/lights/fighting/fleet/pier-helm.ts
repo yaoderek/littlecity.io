@@ -1,6 +1,6 @@
 // (Lighthouses 08c) "Take the helm" over each ship of hers lying at her pier with its helm free (the won fort's
-// jetty, her home pier), while she is at no helm: a clickable tag (../../tag/tag.ts), one a ship, each stood clear
-// of every hull on the screen and of the others. A click asks the helm job for that ship (src/empire/jobs/helm.ts
+// jetty, her home pier), while she is at no helm: a clickable tag (../../tag/tag.ts), one a ship. (Sea 22b) Shown
+// only over the ship under the pointer, over her own masthead (`pointedAt`). A click asks the helm job for that ship (src/empire/jobs/helm.ts
 // `askHelm`) and takes the helm as the sea's wheel does (`window.__lc.sea.takeHelm()`, the handle the prepared
 // scenes take it by). Put away with the sea's pills, a job, an eye in the sky or the map. Caps: CAP tags.
 
@@ -51,6 +51,24 @@ export function standTags(anchors: readonly { x: number; y: number }[], w: numbe
   });
 }
 
+/**
+ * (Sea 22b) The ship under the pointer: the one whose area (her hull up through her tag) holds it, the nearest
+ * middle where they overlap; -1: none (or no pointer).
+ */
+export function pointedAt(p: { x: number; y: number } | null, areas: readonly Rect[]): number {
+  if (!p) return -1;
+  let best = -1, bd = Infinity;
+  areas.forEach((r, i) => {
+    if (p.x < r.x0 || p.x > r.x1 || p.y < r.y0 || p.y > r.y1) return;
+    const d = Math.hypot(p.x - (r.x0 + r.x1) / 2, p.y - (r.y0 + r.y1) / 2);
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
 /** A hull as drawn, its four corners on the screen: their bounding rectangle. */
 function hullRect(on: (p: [number, number, number]) => [number, number], s: { x: number; z: number; heading: number; kind: string }): Rect {
   const [long, beam] = drawnHullOf(s.kind as CraftKind);
@@ -70,54 +88,78 @@ function hullRect(on: (p: [number, number, number]) => [number, number], s: { x:
 
 const takeTheHelm = (): void => void (globalThis as { __lc?: { sea?: { takeHelm?(): boolean } | null } }).__lc?.sea?.takeHelm?.();
 
-/** The tags, made in the sea's layer as asked for, one a ship. */
+/**
+ * The tags, made in the sea's layer as asked for, one a ship. (Sea 22b) Only the ship under the pointer shows hers,
+ * over her own masthead: ships lying side by side at a yard all tagged at once stood a pile of tags over nobody's.
+ */
 export class PierHelms {
   private tags = new Map<number, HTMLButtonElement>();
+  /** Where the pointer is (client pixels), and the listener that keeps it. */
+  private pointer: { x: number; y: number } | null = null;
+  private onMove: ((e: PointerEvent) => void) | null = null;
 
   /** Each frame. `all`: every ship of hers as the fleet's rules see them; `hidden`: the sea's pills are put away. */
   update(voyage: Voyage | null, all: readonly FleetShipView[], hidden: boolean): void {
     const view = appView();
     const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
     const ships = !voyage || hidden || inJob() || !view?.worldToScreen || view.getEyeCamera?.() || !w || !h ? [] : pierHelmShips(all, voyage.helm);
-    const want = new Set(ships.map((s) => s.ship as number));
-    for (const [id, el] of this.tags) if (!want.has(id)) el.hidden = true;
-    if (!ships.length || !voyage) return;
+    if (!this.onMove && typeof window !== 'undefined') {
+      this.onMove = (e) => void (this.pointer = { x: e.clientX, y: e.clientY });
+      window.addEventListener('pointermove', this.onMove, { passive: true });
+    }
+    if (!ships.length || !voyage) {
+      for (const el of this.tags.values()) el.hidden = true;
+      return;
+    }
     const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
     if (!layer) return;
     const on = (p: [number, number, number]): [number, number] => view!.worldToScreen!(p);
     const words = seaLines.line('sea.take-helm') || t('Take the helm');
-    const els = ships.map((s) => {
-      const id = s.ship as number;
+    const tagOf = (id: number): HTMLButtonElement => {
       let el = this.tags.get(id);
       if (!el) {
         el = actTag({ ui: 'sea-take-helm', words, how: 'click', act: () => (askHelm(voyage, id) ? takeTheHelm() : undefined) });
         el.dataset.ship = String(id);
+        el.hidden = true;
         layer.appendChild(el);
         this.tags.set(id, el);
       }
       return el;
-    });
-    // Measured shown (hidden, a button has no size).
-    for (const el of els) el.hidden = false;
-    const hulls = all.filter((s) => s.kind !== 'first' || !s.helm).map((s) => hullRect(on, s));
+    };
+    // Her area: her hull as drawn, up through her masthead and the tag standing over it (so the pointer can reach it).
+    const shown = [...this.tags.values()].find((el) => !el.hidden);
+    const th = shown?.offsetHeight || 26;
     const anchors = ships.map((s) => {
       const [x, y] = on([s.x, SEA_Y + PIER_HELM.up, s.z]);
       return { x, y };
     });
-    const tw = Math.max(...els.map((el) => el.offsetWidth || 110)), th = Math.max(...els.map((el) => el.offsetHeight || 26));
-    standTags(anchors, tw, th, hulls).forEach((r, i) => {
-      const el = els[i]!;
-      if (!r || r.x1 < 0 || r.y1 < 0 || r.x0 > w || r.y0 > h) {
-        el.hidden = true;
-        return;
-      }
-      // (The sea's pill stands with its foot at its point, 8 pixels up: ./sea.css.)
-      el.style.transform = `translate(${Math.round((r.x0 + r.x1) / 2)}px, ${Math.round(r.y1 + 8)}px)`;
+    const areas = ships.map((s, i) => {
+      const r = hullRect(on, s), a = anchors[i]!;
+      return { x0: Math.min(r.x0, a.x - 20), y0: Math.min(r.y0, a.y - th - 16), x1: Math.max(r.x1, a.x + 20), y1: r.y1 };
     });
+    const box = (view!.canvas as { getBoundingClientRect?(): DOMRect } | undefined)?.getBoundingClientRect?.();
+    const p = this.pointer && box ? { x: this.pointer.x - box.left, y: this.pointer.y - box.top } : null;
+    const i = pointedAt(p, areas);
+    const id = i >= 0 ? (ships[i]!.ship as number) : -1;
+    for (const [k, el] of this.tags) if (k !== id) el.hidden = true;
+    if (i < 0) return;
+    const el = tagOf(id);
+    // Measured shown (hidden, a button has no size).
+    el.hidden = false;
+    const [r] = standTags([anchors[i]!], el.offsetWidth || 110, el.offsetHeight || 26, []);
+    if (!r || r.x1 < 0 || r.y1 < 0 || r.x0 > w || r.y0 > h) {
+      el.hidden = true;
+      return;
+    }
+    // (The sea's pill stands with its foot at its point, 8 pixels up: ./sea.css.)
+    el.style.transform = `translate(${Math.round((r.x0 + r.x1) / 2)}px, ${Math.round(r.y1 + 8)}px)`;
   }
 
   release(): void {
     for (const el of this.tags.values()) el.remove();
     this.tags.clear();
+    if (this.onMove && typeof window !== 'undefined') window.removeEventListener('pointermove', this.onMove);
+    this.onMove = null;
+    this.pointer = null;
   }
 }
