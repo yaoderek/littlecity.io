@@ -21,6 +21,32 @@ every run was a large part of the first build's cost.
 
 ---
 
+## 0. STOP: first principles before anything else (Derek, 2026-12-14)
+
+Every agent reads this before its order. Derek, after playing: "everything is confusing nothing fucking makes sense
+to play it's not intuitive ... the solution is like thinking about everything from first principles and just trying
+to make a fun experience first and then worry about filling it in later instead of trying to fill it in with random
+bullshit before it even started". His example: "I should just be able to like salvage normally first before you try
+to add like a little boat ... if I want to salvage a boat it should just add resource to my inventory or like if my
+boat gets sank it should just sink and I have to rebuild a new one right it's just common sense". And, on the Red
+Fort: "it's literally just like fucking bunch of stick huts ... I'm thinking like giant mega structures, like castles.
+You want a feeling of wonder."
+
+What this means for every order from now on:
+- The plain, common-sense version of a mechanic comes first, and it must be fun on its own. No detail, no extra
+  step, no little figure or boat on top of it until Derek has played the plain one and liked it.
+- A mechanic a new player cannot understand in one look is wrong, however detailed. Fewer mechanics, each obvious.
+- Places worth sailing to are wonders at Global Village scale (`.context/wt-showcase/.context/showcase/babel.png`,
+  `angkor.png`, `great-wall.png`), not a handful of small meshes.
+- The whole world is wonders, not generated towns (Derek: "I don't expect like random auto-generated cities just all
+  around. I want actual megastructures. If you're gonna build an explorable world, it better be interesting"): the
+  upside-down city, the floating sky village, Babel, built from the game's own pieces.
+- Reuse one primitive instead of inventing many (Derek: "when you shoot a cannon, it should just be like a bomb
+  explosion ... then if I shot a bomb out of a cannon, it could blow up buildings"): one blast breaks any block,
+  sinks any ship; one pickup; one gold.
+- Building is paused until the loop in `FIRST-PRINCIPLES.md` is agreed with Derek. Nothing is merged that adds a
+  mechanic.
+
 ## 1. What we are making
 
 **Little City** is Derek's hand-drawn browser city builder (TypeScript, Vite, Vitest, Playwright, Three.js),
