@@ -1,6 +1,7 @@
 // (Lighthouses 08c) E lands every squad: from `red-fort-landing` (seeds 7, 1, 12, 23), one cog carrying a squad laid
 // far off (FAR columns from the beach), her at her galleon's helm lying to off the beach. E (the land act's `landAt`
-// at the beach) and a wait: both squads ashore, and no two of her hulls overlapping as drawn on the way.
+// at the beach) and a wait: both squads ashore, and no two of her hulls overlapping as drawn on the way. Then played
+// on, nothing picked: ashore, they storm the gate by themselves and win it, losing a few men (the plain play).
 import { beforeAll, expect, test } from 'vitest';
 import { readyScene, Stage } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
@@ -10,7 +11,8 @@ import { drawnHullOf, headingOf, hullGap, type HullBox } from '@/empire/voyage/s
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import gun from '../../sea/acts/gun.rules';
 import fleet from '../../fighting/fleet/fleet.rules';
-import { NATION } from './red-fort.rules';
+import ground from '../../fighting/squads/ground.rules';
+import redFort, { GARRISON, MEN, NATION } from './red-fort.rules';
 import landing from './red-fort-landing.scene';
 
 const NOW = 1_700_000_000_000;
@@ -28,6 +30,11 @@ for (const seed of [7, 1, 12, 23])
     const height = new Stage(seed).g.terrain.height;
     const wet = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && height[x + z * EMPIRE_SIZE] === 0;
     e.setWater(wet);
+    const { plan } = r.boot;
+    e.setFire(plan.landing.fire.x, plan.landing.fire.z);
+    e.setFinds(plan.finds);
+    e.setLighthouses(plan.lighthouses ?? []);
+    e.setNations((plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z })));
     const f = contentOf(e, fleet)!, g = contentOf(e, gun)!;
     const v = r.boot.state.voyage as { craft: number; ships: Record<string, { x: number; z: number; heading: number }> };
     const her = v.ships[String(v.craft)]!;
@@ -84,4 +91,16 @@ for (const seed of [7, 1, 12, 23])
     console.log(`seed ${seed}: ${ashore.size} of ${want} squads ashore by ${(t - t0).toFixed(1)} s; least water between hulls ${least.toFixed(2)} (${worst})`);
     expect(ashore.size).toBe(want);
     expect(least, worst).toBeGreaterThan(0);
+    // On, nothing picked, until the gate is won (and the Red Sails beaten: their five sunk before).
+    const gr = contentOf(e, ground)!;
+    const men = (): number => gr.troops().reduce((n, x) => n + x.men, 0);
+    const gar = (): { men: number; beaten: boolean } => gr.garrisons().find((x) => x.id === GARRISON)!;
+    expect(gar().men).toBe(MEN);
+    const had = men(), t1 = t;
+    while (!gar().beaten && t - t1 < 240) step(0.25);
+    console.log(`seed ${seed}: the gate won ${gar().beaten} in ${(t - t1).toFixed(0)} s of landing; ${had - men()} of ${had} men lost`);
+    expect(gar().beaten).toBe(true);
+    expect(had - men()).toBeLessThan(had / 2);
+    step(0.25);
+    expect(contentOf(e, redFort)!.beaten()).toBe(true);
   });

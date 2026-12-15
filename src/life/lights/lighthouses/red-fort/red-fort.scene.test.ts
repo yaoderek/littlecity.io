@@ -6,10 +6,11 @@ import { readyScene, Stage } from '@/app/lights-ready';
 import { createEmpire, type Empire } from '@/empire/lights-api';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import hulk from '../../fighting/foes/hulk/hulk.rules';
 import longship, { BERTH } from '../../fighting/foes/longship/longship.rules';
 import fleet from '../../fighting/fleet/fleet.rules';
 import redFort, { BAND, NATION, SHIPS } from './red-fort.rules';
-import harbour, { HELM_OFF } from './red-fort.scene';
+import harbour, { HELM_OFF, NO_HULK } from './red-fort.scene';
 import landing from './red-fort-landing.scene';
 import won from './red-fort-won.scene';
 
@@ -113,4 +114,19 @@ describe("the Red Fort's scenes", () => {
     const moved = first().filter((x, i) => Math.hypot(x.x - rest[i]!.x, x.z - rest[i]!.z) > 2);
     expect(moved.length).toBeGreaterThan(0);
   });
+  // (08c) On the dev site, `ready=red-fort&seed=7` said "Sunk. Her timber floats." within 14 s: a burnt hulk come by
+  // her, sunk by her fleet. None at the fort's opening, and none comes for an hour of play.
+  for (const scene of [harbour, landing])
+    test(`${scene.id}: no hulk adrift by her and none sunk as she comes to the fort`, { timeout: 120_000 }, () => {
+      const { e } = open(scene);
+      tick(e, 1);
+      const h = contentOf(e, hulk)!;
+      const sunk = h.sunk;
+      expect(h.id).toBeNull();
+      tick(e, 120);
+      expect(h.id).toBeNull();
+      expect(h.sunk).toBe(sunk);
+      expect(h.timber).toBeNull();
+      expect(NO_HULK).toBeGreaterThanOrEqual(3600);
+    });
 });

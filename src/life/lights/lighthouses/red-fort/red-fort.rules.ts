@@ -38,9 +38,15 @@ export const N = 6;
 export const NATION = 'red-sails' as const;
 export const BAND = 'red-fort';
 export const GARRISON = 'red-fort';
-/** Their ships and their men (docs/studio/areas/lighthouses.md, "The ten": 5 longships, 20 men). */
+/**
+ * Their ships and their men (docs/studio/areas/lighthouses.md, "The ten": 5 longships, 20 men). (Lighthouses 08c)
+ * Twelve men, not twenty: her two squads of spears with ladders (16 men) lost to twenty more often than not
+ * (ground.sizing: 3 in 5 won), and the plain play, both landed and storming, is to win the gate in 2 to 4 minutes,
+ * losing a few men. The squads' fighting rules are not changed; the claim is made afresh each session, so a save
+ * from before has twelve at its gate.
+ */
 export const SHIPS = 5;
-export const MEN = 20;
+export const MEN = 12;
 /** Their home water reaches this many columns past the farthest of the berths, the mouth and the landing. */
 export const PAST = 12;
 
