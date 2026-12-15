@@ -49,6 +49,11 @@ declare module '@/core/vocab' {
     'barge': true;
     'barge.look': number;
     'barge.load': number; // 0 sacks, 1 hay, 2 barrels
+    // (Sea 22) Empire's yard only: the long light pathfinder and the low dark frigate.
+    'pathfinder': true;
+    'pathfinder.look': number;
+    'frigate': true;
+    'frigate.look': number;
     // A sail, or the yard it is furled on. Frame: the middle of its yard, on the mast's fore side.
     'ship-sail': true;
     'ship-sail/cloth': true; //  the cloth, hanging from the yard (scaled down to furl it)

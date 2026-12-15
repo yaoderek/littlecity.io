@@ -11,7 +11,10 @@
 //     src/ui/lights/shipyard.ts, through `openYard` / `openShip`);
 //   - a skiff: a second small boat at the helm (src/empire/jobs/helm.ts, the Voyage owner's job, given her own
 //     voyage: she sails and sees as the boat does, within the skiff's band); kept where the helm left her;
-//   - marks the map: each ship on a route as a small hull where she is, her route a faint dotted line.
+//   - marks the map: each ship on a route as a small hull where she is, her route a faint dotted line;
+//   - (Sea 22) a launch: her name on a plate as she splashes in and one line offering her helm (./launch-plate.ts);
+//     `helm(id)` takes any idle ship's helm, every kind (the sea's own voyage, as her pier's tag does), the skiff
+//     her own as before.
 //
 // Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and the skiff's place.
 
@@ -19,7 +22,7 @@ import { keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
-import type { HelmTarget } from '@/empire/jobs/helm';
+import { askHelm, type HelmTarget } from '@/empire/jobs/helm';
 import { headingOf, type SeaWind } from '@/empire/voyage/sailing';
 import { createVoyage, sweep, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
 import { builtOnWater } from '@/empire/voyage/solid';
@@ -33,6 +36,7 @@ import { addTapTargets, hitSphere } from '../taps';
 import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
+import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
 import { useShips, type ShipsShow } from './show';
@@ -86,7 +90,7 @@ export function nearestLamps<T extends { x: number; z: number }>(ships: readonly
 export interface Ships {
   readonly director: Director;
   frame(dt: number): void;
-  /** Takes a skiff's helm. */
+  /** Takes a ship's helm: the skiff her own, any other the sea's (false: not now). */
   helm(id: number): boolean;
   /** Over a yard's slip (its card stands beside it), or null. */
   yardTop(key: string): { x: number; y: number; z: number } | null;
@@ -315,6 +319,43 @@ export function startShips(host: ShipsHost): Ships {
     }
   };
 
+  // (Sea 22) A ship of any kind but the skiff: the sea's voyage takes her (`askHelm` and the sea's wheel, as her
+  // pier's tag does); at a helm already, the voyage goes over to her at once (the ship left lies or follows as now).
+  const seaHelm = (id: number): boolean => {
+    const sea = (globalThis as { __lc?: { sea?: { voyage?: Voyage | null; takeHelm?(): boolean } | null } }).__lc?.sea;
+    const v = sea?.voyage;
+    if (!v || !sea?.takeHelm) return false;
+    if (v.helm) return v.takeHelm(id);
+    return askHelm(v, id) && sea.takeHelm();
+  };
+  const skiffHelm = (id: number): boolean => {
+    if (!skiff || skiff.id !== id) return false;
+    const v = skiff.voyage;
+    const target: HelmTarget = {
+      voyage: v,
+      aspect: () => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight),
+      follow: (x, z) => view.setCamera({ target: [x, 0.5, z] }),
+      brail: () => undefined,
+      ground: (x, z) => (x >= 0 && z >= 0 && x < size && z < size ? (host.height[x + z * size] ?? 0) : 0),
+      find: (fid) => plan.finds.find((f) => f.id === fid) ?? null,
+      touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
+    };
+    return host.jobs.frame.start('helm', target);
+  };
+  const helm = (id: number): boolean => {
+    const s = director.ships.find((x) => x.id === id);
+    if (!s || s.state === 'building') return false;
+    return s.kind === 'skiff' ? skiffHelm(id) || seaHelm(id) : seaHelm(id);
+  };
+  const launches = startLaunches({
+    view,
+    parent: host.parent,
+    stage: view.stage,
+    kindOf: (id) => director.ships.find((x) => x.id === id)?.kind ?? null,
+    helm,
+    busy: () => host.busy(),
+  });
+
   let onMap = false;
   return {
     director,
@@ -346,21 +387,9 @@ export function startShips(host: ShipsHost): Ships {
       onMap = cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       drawMap(!host.busy() && onMap);
       partCloud(dt);
+      launches.frame(dt);
     },
-    helm(id) {
-      if (!skiff || skiff.id !== id) return false;
-      const v = skiff.voyage;
-      const target: HelmTarget = {
-        voyage: v,
-        aspect: () => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight),
-        follow: (x, z) => view.setCamera({ target: [x, 0.5, z] }),
-        brail: () => undefined,
-        ground: (x, z) => (x >= 0 && z >= 0 && x < size && z < size ? (host.height[x + z * size] ?? 0) : 0),
-        find: (fid) => plan.finds.find((f) => f.id === fid) ?? null,
-        touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
-      };
-      return host.jobs.frame.start('helm', target);
-    },
+    helm,
     yardTop,
     shipTop,
     way: (id) => (fleetOf(view.stage).find((s) => s.id === id)?.walled ? wayLines.line('way.walled') : null),
@@ -368,6 +397,7 @@ export function startShips(host: ShipsHost): Ships {
     dispose() {
       offTaps();
       offJob();
+      launches.dispose();
       view.setLamps?.([]);
       if (skiff && host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       keepSkiff();

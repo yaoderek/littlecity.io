@@ -62,7 +62,8 @@ export const HULL: readonly [length: number, beam: number] = [3.1, 1.25];
 export const SKIFF_SCALE = 0.72;
 
 /** The drawing a ship of this kind is built and sails in, and its scale (src/life/lights/ships draws her by it). */
-export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon'; scale: number } {
+export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate'; scale: number } {
+  if (kind === 'pathfinder' || kind === 'frigate') return { hull: kind, scale: 1 };
   return kind === 'galleon' ? { hull: 'galleon', scale: 1 } : { hull: 'cog', scale: kind === 'skiff' ? SKIFF_SCALE : 1 };
 }
 
@@ -71,7 +72,13 @@ export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon'; scale: num
  * meshes at look 0 (src/parts/actors/ships; fighting/fleet/hulls.test.ts holds them): the rudder astern, the beak
  * ahead, the wales abeam. Columns at scale 1. The galleon's bowsprit rising over the bow is left out.
  */
-const PAST_RIG = { cog: { stern: 0.3, bow: 0.47, beam: 0.06 }, galleon: { stern: 0.17, bow: 0.16, beam: 0.07 } } as const;
+const PAST_RIG = {
+  cog: { stern: 0.3, bow: 0.47, beam: 0.06 },
+  galleon: { stern: 0.17, bow: 0.16, beam: 0.07 },
+  // (Sea 22) The pathfinder's rudder and stem; the frigate's rudder and short beak.
+  pathfinder: { stern: 0.26, bow: 0.12, beam: 0.05 },
+  frigate: { stern: 0.17, bow: 0.1, beam: 0.06 },
+} as const;
 
 /** Her drawn hull, bow and stern along her (+ ahead of where she is drawn from) and its beam, columns at her scale. */
 function drawnOf(kind: ShipKind): { bow: number; stern: number; beam: number } {

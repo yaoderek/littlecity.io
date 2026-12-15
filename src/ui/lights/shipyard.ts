@@ -1,30 +1,34 @@
 // The shipyard's menu and a ship's card (design 12; CONTRACTS Stage 4). Owner: Ships.
 //
-//   the shipyard's card   a tap on a shipyard: what its slip can build, a row each: her hull drawn, her name and
-//                         her price in gold, one line of what she is for, one button (Sea order 06: no minutes, no
-//                         bar). A ship the slip cannot take yet is pencilled in, with what it lacks ("Needs a
-//                         longer slip"). Short of gold: the price shakes. While one is on the slip the card shows
-//                         her; the yard itself shows how far she has come (keel and ribs, planked, masted).
+//   the shipyard's card   a tap on a shipyard: what its slip can build, in two rows (Sea 22): Explore (skiff,
+//                         pathfinder) and Fight (cog, galleon, frigate). A ship each: her hull drawn, her name, her
+//                         price in gold on her one button, and three plain bars: Speed, Guns, Sight (her lamp's
+//                         reach). A ship the slip cannot take yet is pencilled in, with what it lacks ("Needs a
+//                         longer slip"). Short of gold: the price shakes. While one is on the slip the card says what
+//                         the wrights are at and the seconds left, in words ("ribs going up · 20 s"); the yard
+//                         itself shows it (keel, ribs, planks, mast).
 //   a ship's card         a tap on a ship of the player's lying idle: a cog or a galleon offers "Trade with <town>"
 //                         for each friendly town without a route; on her route, whom she trades with and "Call her
-//                         home"; a skiff, "Take the helm". On a route built across from shore to shore (Sea 19c), the
+//                         home"; every idle ship, "Take the helm" (Sea 22: every kind). On a route built across from shore to shore (Sea 19c), the
 //                         line the ships say for it (src/life/lights/ships/way.lines.ts) under whom she trades with.
 //
 // One card at a time, the trader's card's manner and sizes (src/ui/lights/towns.ts), beside what it is about.
 // Nothing here decides anything: prices, slips and routes are the rules'; the yard and the ships are drawn by the
 // town (src/life/lights/ships).
 //
-//   ┌──────────────────────────┐
-//   │ Shipyard               ✕ │
-//   │ [⛵] Skiff       150 gold │
-//   │      Scouts near home    │
-//   │      [Build]             │
-//   │ [⛵] Cog         600 gold │
-//   │ …                        │
-//   └──────────────────────────┘
+//   ┌──────────────────────────────┐
+//   │ Shipyard                   ✕ │
+//   │ EXPLORE                      │
+//   │ [⛵] Skiff   [Build 150 gold] │
+//   │      Speed  Guns   Sight     │
+//   │      ▬▬▬▬   ·      ▬▬        │
+//   │ [⛵] Pathfinder   …           │
+//   │ FIGHT                        │
+//   │ …                            │
+//   └──────────────────────────────┘
 
 import type { Vec3 } from '@/core/mat4';
-import { SHIPS } from '@/empire/lights/tuning';
+import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_ROWS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { cardBandIn } from './bounds';
@@ -41,7 +45,7 @@ export interface ShipyardSource {
   slip?(key: string): number | null;
   /** The world's survivor towns (their names). */
   towns: readonly { id: string; name: string }[];
-  /** Take a skiff's helm. Absent: her card does not offer it. */
+  /** Take an idle ship's helm (Sea 22: every kind). Absent: her card does not offer it. */
   helm?(id: number): boolean;
   /** (Sea 19c) Her card's line when her route is built across from shore to shore (she waits at her berth), or null. */
   way?(id: number): string | null;
@@ -63,6 +67,11 @@ export interface ShipyardUi {
 const INK = 'stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"';
 const HULL = '#a9784a';
 const CLOTH = '#efe7d6';
+const LIGHT = '#cfa56f';
+const DARK = '#5b4232';
+const OCHRE = '#d9a63a';
+const PORT = '#2a211c';
+const LAMPLIT = '#ffd36e';
 
 /** A small drawn picture of each ship, 32 × 24: her hull on a line of water, her masts and sails. */
 const ART: Record<ShipKind, string> = {
@@ -79,6 +88,20 @@ const ART: Record<ShipKind, string> = {
     `<path d="M3 14h26l-3.5 6.5h-19z" fill="${HULL}" ${INK}/><path d="M22 14v-3h6.5l-1 3" fill="${HULL}" ${INK}/>` +
     `<path d="M9 14V5M16 14V2M22.5 11V5" fill="none" ${INK}/>` +
     `<path d="M6 6h6c.4 2 .4 4 0 6H6c-.4-2-.4-4 0-6zM12.5 3.5h7c.4 2.3.4 4.6 0 7h-7c-.4-2.4-.4-4.7 0-7zM20 6h5c.3 1.7.3 3.3 0 4.5h-5c-.3-1.2-.3-2.8 0-4.5z" fill="${CLOTH}" ${INK}/>`,
+  // (Sea 22) Long and light, one tall mast with two sails, her lantern on its post at the bow.
+  pathfinder:
+    `<path d="M1 21.5c6 1.2 24 1.2 30 0" fill="none" ${INK} opacity=".45"/>` +
+    `<path d="M3 16.5h25.5l-2.8 3.6H6.2z" fill="${LIGHT}" ${INK}/><path d="M28 16.5v-4.6" fill="none" ${INK}/>` +
+    `<path d="M15 16.5V1.5" fill="none" ${INK}/>` +
+    `<path d="M10.8 2.6h8.4c.4 1.6.4 3.2 0 4.6h-8.4c-.4-1.4-.4-3 0-4.6zM9.8 8.3h10.4c.5 2.2.5 4.3 0 6.4H9.8c-.5-2.1-.5-4.2 0-6.4z" fill="${CLOTH}" ${INK}/>` +
+    `<circle cx="28" cy="10.4" r="1.7" fill="${LAMPLIT}" ${INK}/>`,
+  // (Sea 22) Low, dark and broad, two rows of gun ports, three masts.
+  frigate:
+    `<path d="M1 21.5c6 1.3 24 1.3 30 0" fill="none" ${INK} opacity=".45"/>` +
+    `<path d="M2 13.5h28l-3.2 7H5.2z" fill="${DARK}" ${INK}/><path d="M3 16.4h26.6" fill="none" stroke="${OCHRE}" stroke-width="1.2"/>` +
+    `<path d="M7 15h1.4M11 15h1.4M15 15h1.4M19 15h1.4M23 15h1.4M8.2 18.3h1.4M12.2 18.3h1.4M16.2 18.3h1.4M20.2 18.3h1.4" fill="none" stroke="${PORT}" stroke-width="1.5"/>` +
+    `<path d="M9 13.5V5M16 13.5V2M23 13.5V5.5" fill="none" ${INK}/>` +
+    `<path d="M6.2 6h5.6c.4 2 .4 4 0 6H6.2c-.4-2-.4-4 0-6zM12.6 3.2h6.8c.4 2.3.4 4.7 0 7h-6.8c-.4-2.3-.4-4.7 0-7zM20 6.5h6c.3 1.6.3 3.3 0 4.8h-6c-.3-1.5-.3-3.2 0-4.8z" fill="${CLOTH}" ${INK}/>`,
 };
 
 /** A ship's picture for a card's row. */
@@ -88,12 +111,40 @@ export function shipPicture(kind: ShipKind): string {
 
 /** A ship's name as the cards write it. */
 export function shipName(kind: ShipKind): string {
-  return kind === 'skiff' ? t('Skiff') : kind === 'cog' ? t('Cog') : t('Galleon');
+  return kind === 'skiff' ? t('Skiff') : kind === 'cog' ? t('Cog') : kind === 'galleon' ? t('Galleon') : kind === 'pathfinder' ? t('Pathfinder') : t('Frigate');
 }
 
 /** What each ship is for, in one line. */
 export function shipFor(kind: ShipKind): string {
+  if (kind === 'pathfinder') return t('Sails far into the dark');
+  if (kind === 'frigate') return t('Built to fight');
   return kind === 'skiff' ? t('Scouts near home') : kind === 'cog' ? t('Trades with a friendly town') : t('Long trade and war');
+}
+
+/**
+ * (Sea 22) Her three bars, 0–1: Speed (her top speed, the fastest's full), Guns (her guns a minute: how many, and how
+ * soon they are loaded again, the best's full) and Sight (her lamp's reach, the longest's full).
+ */
+export function shipBars(kind: ShipKind): { speed: number; guns: number; sight: number } {
+  const kinds = Object.keys(SHIPS) as ShipKind[];
+  const fire = (k: ShipKind): number => (SHIP_WAR.guns[k] ?? 0) / quickOf(k);
+  const most = (f: (k: ShipKind) => number): number => Math.max(...kinds.map(f));
+  return {
+    speed: CRAFT[kind].top / most((k) => CRAFT[k].top),
+    guns: fire(kind) / most(fire),
+    sight: LAMP[kind] / most((k) => LAMP[k]),
+  };
+}
+
+/** (Sea 22) What the slip is at, as the card says it. */
+export function stageWords(stage: BuildStage): string {
+  return stage === 'keel' ? t('laying the keel') : stage === 'ribs' ? t('ribs going up') : stage === 'planks' ? t('planking her') : t('stepping the mast');
+}
+
+/** (Sea 22) The slip's line while she is building: what the wrights are at, and the seconds left. */
+export function slipLine(kind: ShipKind, progress: number): string {
+  const left = Math.max(1, Math.ceil(SHIPS[kind].minutes * 60 * (1 - Math.max(0, Math.min(1, progress)))));
+  return t('{stage} · {seconds} s', { stage: stageWords(buildStageOf(progress).stage), seconds: left });
 }
 
 /** The slipways a ship needs (the rules' tuning). */
@@ -106,10 +157,14 @@ export function offersOf(y: Pick<Yard, 'slip' | 'offers'>, gold: number): { kind
   return y.offers.map((x) => ({ kind: x.kind, price: x.price, minutes: x.minutes, fits: y.slip >= slipFor(x.kind), need: slipFor(x.kind), short: gold < x.price }));
 }
 
-/** What a ship's card offers: the helm (a skiff), her route and "Call her home", or the friendly towns she may trade with. */
+/**
+ * What a ship's card offers: the helm (a skiff), her route and "Call her home", or the friendly towns she may trade
+ * with. (Sea 22) Every idle ship's card also offers her helm (`createShipyardUi`).
+ */
 export type ShipOffer = { kind: 'helm' } | { kind: 'trading'; town: string } | { kind: 'towns'; towns: string[] } | { kind: 'none' };
 export function shipOffer(s: Pick<Ship, 'kind' | 'state' | 'route'>, towns: readonly Pick<TownState, 'id' | 'met' | 'stance'>[], ships: readonly Pick<Ship, 'state' | 'route'>[]): ShipOffer {
-  if (s.kind === 'skiff') return { kind: 'helm' };
+  // (Sea 22) A ship that does not trade (the skiff, the pathfinder, the frigate): her helm.
+  if (!SHIPS[s.kind].trades) return { kind: 'helm' };
   if (s.state === 'route' && s.route) return { kind: 'trading', town: s.route };
   const taken = new Set(ships.filter((x) => x.state === 'route' && x.route).map((x) => x.route!));
   const free = towns.filter((x) => x.stance === 'friendly' && x.met && !taken.has(x.id)).map((x) => x.id);
@@ -157,21 +212,31 @@ export function createShipyardUi(o: {
   const townName = (id: string): string => o.source.towns.find((x) => x.id === id)?.name ?? id;
 
   // ── the shipyard's card ──────────────────────────────────────────────
+  /** (Sea 22) Her three plain bars, each with its word over it. */
+  const barsOf = (kind: ShipKind): HTMLElement => {
+    const b = shipBars(kind);
+    const bar = (what: string, word: string, k: number): HTMLElement =>
+      el('span', { class: 'lc-ship-bar', attrs: { 'data-bar': what } }, [el('span', { class: 'lc-ship-bar-word', text: word }), el('span', { class: 'lc-ship-bar-track' }, [el('span', { class: 'lc-ship-bar-fill', attrs: { style: `width:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%` } })])]);
+    return el('p', { class: 'lc-ship-bars' }, [bar('speed', t('Speed'), b.speed), bar('guns', t('Guns'), b.guns), bar('sight', t('Sight'), b.sight)]);
+  };
   const offerRow = (y: Yard, offer: ReturnType<typeof offersOf>[number]): HTMLElement => {
     const { fits } = offer;
     const price = el('span', { class: 'lc-ship-price', attrs: { 'data-ui': `price-${offer.kind}` }, text: t('{gold} gold', { gold: offer.price.toLocaleString() }) });
-    const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(offer.kind) }), el('span', { class: 'lc-ship-name', text: shipName(offer.kind) }), price]);
-    // What she is for, and her one button beside it (or why the slip cannot take her).
-    const foot = el('p', { class: 'lc-ship-foot' }, [el('span', { class: 'lc-deal-line', text: shipFor(offer.kind) })]);
-    if (!fits) foot.append(el('span', { class: 'lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: t('Needs a longer slip') }));
+    const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(offer.kind) }), el('span', { class: 'lc-ship-name', attrs: { title: shipFor(offer.kind) }, text: shipName(offer.kind) })]);
+    // Her one button with her price on it (or, pencilled, her price and why the slip cannot take her).
+    if (!fits) head.append(price);
     else {
-      const b = el('button', { class: 'lc-text-btn lc-ship-build', text: t('Build'), attrs: { type: 'button', 'data-ui': `build-${offer.kind}`, ...(offer.short ? { 'aria-disabled': 'true' } : {}) } });
+      const b = el('button', { class: 'lc-text-btn lc-ship-build', attrs: { type: 'button', 'data-ui': `build-${offer.kind}`, ...(offer.short ? { 'aria-disabled': 'true' } : {}) } }, [el('span', { class: 'lc-ship-build-word', text: t('Build') }), price]);
       b.addEventListener('click', (ev) => build(y.key, offer.kind, offer.price, price, ev));
-      foot.append(b);
+      head.append(b);
     }
-    const words = el('div', { class: 'lc-deal-words' }, [head, foot]);
+    const rows: HTMLElement[] = [head, barsOf(offer.kind)];
+    if (!fits) rows.push(el('p', { class: 'lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: t('Needs a longer slip') }));
+    const words = el('div', { class: 'lc-deal-words' }, rows);
     return el('div', { class: `lc-deal lc-ship-offer${fits ? '' : ' lc-ship-too-big'}`, attrs: { 'data-offer': offer.kind } }, [words]);
   };
+  /** (Sea 22) A row's heading: Explore or Fight. */
+  const rowHead = (row: keyof typeof SHIP_ROWS): HTMLElement => el('p', { class: 'lc-ship-row', attrs: { 'data-row': row }, text: row === 'explore' ? t('Explore') : t('Fight') });
   const build = (yardKey: string, kind: ShipKind, gold: number, price: HTMLElement, ev: MouseEvent): void => {
     const e = o.empire();
     if (e.gold < gold) {
@@ -192,17 +257,28 @@ export function createShipyardUi(o: {
     if (!y) return void api.close();
     const e = o.empire();
     const on = y.building !== null ? shipOf(y.building) : null;
-    const st = `y|${k}|${slipOf(y)}|${on ? `${on.id}:${on.kind}` : '-'}|${y.offers.map((x) => `${x.kind}${x.price}${e.gold >= x.price}`).join(',')}`;
+    const st = `y|${k}|${slipOf(y)}|${on ? `${on.id}:${on.kind}:${slipLine(on.kind, on.progress)}` : '-'}|${y.offers.map((x) => `${x.kind}${x.price}${e.gold >= x.price}`).join(',')}`;
     if (st === key) return;
     key = st;
     card.dataset.yard = k;
     title.replaceChildren(el('span', { text: t('Shipyard') }));
     if (on) {
       const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(on.kind) }), el('span', { class: 'lc-ship-name', text: t('On the slip: {ship}', { ship: shipName(on.kind) }) })]);
-      body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, el('p', { class: 'lc-deal-line', text: shipFor(on.kind) })])]));
+      const words = el('p', { class: 'lc-ship-stage', attrs: { 'data-ui': 'slip-stage' }, text: slipLine(on.kind, on.progress) });
+      body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, words, barsOf(on.kind)])]));
       return;
     }
-    body.replaceChildren(...offersOf({ slip: slipOf(y), offers: y.offers }, e.gold).map((x) => offerRow(y, x)));
+    const offers = offersOf({ slip: slipOf(y), offers: y.offers }, e.gold);
+    const rows: HTMLElement[] = [];
+    for (const row of ['explore', 'fight'] as const) {
+      const mine = offers.filter((x) => (SHIP_ROWS[row] as readonly string[]).includes(x.kind));
+      if (!mine.length) continue;
+      rows.push(rowHead(row), ...mine.map((x) => offerRow(y, x)));
+    }
+    // (Any kind in neither row, at the end.)
+    const rest = offers.filter((x) => !(Object.values(SHIP_ROWS) as readonly (readonly string[])[]).some((r) => r.includes(x.kind)));
+    rows.push(...rest.map((x) => offerRow(y, x)));
+    body.replaceChildren(...rows);
   };
   // ── a ship's card ────────────────────────────────────────────────────
   const fillShip = (id: number): void => {
@@ -218,7 +294,7 @@ export function createShipyardUi(o: {
     title.replaceChildren(el('span', { class: 'lc-deal-pic', html: shipPicture(s.kind) }), el('span', { text: shipName(s.kind) }));
     const rows: HTMLElement[] = [];
     if (offer.kind === 'helm') {
-      rows.push(el('p', { class: 'lc-deal-line', text: shipFor('skiff') }));
+      rows.push(el('p', { class: 'lc-deal-line', text: shipFor(s.kind) }));
       if (o.source.helm) {
         const b = el('button', { class: 'lc-text-btn lc-primary', text: t('Take the helm'), attrs: { type: 'button', 'data-act': 'helm' } });
         b.addEventListener('click', () => {
@@ -253,6 +329,14 @@ export function createShipyardUi(o: {
         acts.append(b);
       }
       rows.push(acts);
+    }
+    // (Sea 22) Every idle ship's helm, whatever her kind (a skiff's is offered above).
+    if (offer.kind !== 'helm' && s.state === 'idle' && o.source.helm) {
+      const b = el('button', { class: 'lc-text-btn lc-primary', text: t('Take the helm'), attrs: { type: 'button', 'data-act': 'helm' } });
+      b.addEventListener('click', () => {
+        if (o.source.helm!(id)) api.close();
+      });
+      rows.push(el('div', { class: 'lc-find-acts' }, [b]));
     }
     body.replaceChildren(...rows);
   };

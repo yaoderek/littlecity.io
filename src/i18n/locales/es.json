@@ -1034,5 +1034,19 @@
   "Farming village": "Aldea de granjas",
   "Hill town": "Pueblo de colina",
   "Garden town": "Pueblo de jardines",
-  "Welcome to Empire mode": "Bienvenido al modo Imperio"
+  "Welcome to Empire mode": "Bienvenido al modo Imperio",
+  "Pathfinder": "Explorador",
+  "Frigate": "Fragata",
+  "Sails far into the dark": "Navega lejos en la oscuridad",
+  "Built to fight": "Hecha para combatir",
+  "laying the keel": "poniendo la quilla",
+  "ribs going up": "levantando las cuadernas",
+  "planking her": "forrando el casco",
+  "stepping the mast": "arbolando el mástil",
+  "{stage} · {seconds} s": "{stage} · {seconds} s",
+  "Speed": "Rapidez",
+  "Guns": "Cañones",
+  "Sight": "Vista",
+  "Explore": "Explorar",
+  "Fight": "Combatir"
 }

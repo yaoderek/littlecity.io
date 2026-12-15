@@ -1,0 +1,89 @@
+// (Sea 22) The man-o'-war as it is seen, drawn from its rules (./warship.rules.ts) and nothing else: a galleon's
+// hull and rig in a dark war livery (WARSHIP_LOOK), riding the swell and leaving a wake as it hunts. At its last
+// ball it settles by the stern, lists and goes under in DOWN seconds. Caps: four.
+
+import { SEA_Y } from '@/core/grid';
+import type { Mat4 } from '@/core/mat4';
+import { contentOf } from '@/empire/lights/shared/content';
+import { directionOf, hullMiddleOf } from '@/empire/voyage/sailing';
+import { defineSystem, type LifeStage } from '@/life/api';
+import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
+import { empireOf } from '@/life/lights/empire';
+import { drawingOf } from '@/life/lights/ships/director';
+import { fly } from '@/life/motion/pose';
+import { ShipBody } from '@/life/ships/body';
+import warship from './warship.rules';
+
+/** Its livery: a dark one of the galleon's (oxblood upper works, a white wale: a war livery). */
+export const WARSHIP_LOOK = 3;
+const DOWN = 3;
+const CAP = 4;
+const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+
+interface Drawn {
+  body: ShipBody;
+  x: number;
+  z: number;
+  yaw: number;
+  swell: Swell;
+  sink: number;
+  wake: number;
+  m: Mat4;
+}
+
+interface State {
+  stage: LifeStage;
+  ships: Map<string, Drawn>;
+}
+
+export default defineSystem<State>({
+  id: 'lights.fighting.warship',
+  order: 44,
+  create: (ctx) => ({ stage: ctx.stage, ships: new Map() }),
+  update(st, dt, signals) {
+    const empire = empireOf(st.stage);
+    const ws = empire ? contentOf(empire, warship) : null;
+    const t = signals.time.seconds;
+    const { scale } = drawingOf('galleon');
+    const live = new Set<string>();
+    for (const [id, s] of Object.entries(ws?.ships ?? {})) {
+      if (live.size >= CAP) break;
+      let d = st.ships.get(id);
+      if (s.sunk && (!d || d.sink >= 1)) continue;
+      live.add(id);
+      const [fx, fz] = directionOf(s.heading);
+      const yaw = Math.atan2(fx, fz);
+      if (!d) {
+        d = { body: new ShipBody(st.stage, 'galleon', WARSHIP_LOOK, HIDDEN, 0), x: s.x, z: s.z, yaw, swell: { heave: 0, roll: 0, pitch: 0 }, sink: 0, wake: 0, m: new Array<number>(16).fill(0) };
+        d.body.setAll(1);
+        st.ships.set(id, d);
+      }
+      const moved = Math.hypot(s.x - d.x, s.z - d.z);
+      d.x = s.x;
+      d.z = s.z;
+      let dy = yaw - d.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      d.yaw += dy * Math.min(1, dt * 4);
+      if (s.sunk) d.sink = Math.min(1, d.sink + dt / DOWN);
+      d.wake -= dt;
+      if (moved > 0.01 && d.wake <= 0 && !s.sunk) {
+        wakeRing(st.stage, d.x - fx * 2.4, d.z - fz * 2.4, 0.4, 2.6, 1.6);
+        d.wake = 0.5;
+      }
+      swellAt(t, 0.31, 3.2, 0.8, d.swell);
+      const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw), mid = hullMiddleOf('galleon');
+      const k = d.sink;
+      fly(d.x - sin * mid, SEA_Y + d.swell.heave * 0.5 - k * k * 3.2, d.z - cos * mid, d.yaw, d.swell.pitch * 0.5 - k * 0.3, d.swell.roll * 0.5 + k * 0.45, scale, d.m);
+      d.body.pose(d.m, d.yaw + 1.2, scale);
+    }
+    for (const [id, d] of st.ships) {
+      if (live.has(id)) continue;
+      d.body.release();
+      st.ships.delete(id);
+    }
+  },
+  dispose(st) {
+    for (const d of st.ships.values()) d.body.release();
+    st.ships.clear();
+  },
+});

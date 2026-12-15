@@ -1034,5 +1034,19 @@
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
   "Garden town": "Ville-jardin",
-  "Welcome to Empire mode": "Bienvenue dans le mode Empire"
+  "Welcome to Empire mode": "Bienvenue dans le mode Empire",
+  "Pathfinder": "Éclaireur",
+  "Frigate": "Frégate",
+  "Sails far into the dark": "Va loin dans le noir",
+  "Built to fight": "Faite pour combattre",
+  "laying the keel": "pose de la quille",
+  "ribs going up": "les membrures montent",
+  "planking her": "pose du bordé",
+  "stepping the mast": "mâtage",
+  "{stage} · {seconds} s": "{stage} · {seconds} s",
+  "Speed": "Vitesse",
+  "Guns": "Canons",
+  "Sight": "Vue",
+  "Explore": "Explorer",
+  "Fight": "Combattre"
 }

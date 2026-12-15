@@ -1030,5 +1030,19 @@
   "Farming village": "Çiftçi köyü",
   "Hill town": "Tepe kasabası",
   "Garden town": "Bahçe kasabası",
-  "Welcome to Empire mode": "İmparatorluk moduna hoş geldin"
+  "Welcome to Empire mode": "İmparatorluk moduna hoş geldin",
+  "Pathfinder": "Kâşif",
+  "Frigate": "Firkateyn",
+  "Sails far into the dark": "Karanlığa uzaklara açılır",
+  "Built to fight": "Savaşmak için yapıldı",
+  "laying the keel": "omurga kızağa konuyor",
+  "ribs going up": "kaburgalar yükseliyor",
+  "planking her": "kaplama tahtaları çakılıyor",
+  "stepping the mast": "direk dikiliyor",
+  "{stage} · {seconds} s": "{stage} · {seconds} sn",
+  "Speed": "Hız",
+  "Guns": "Toplar",
+  "Sight": "Görüş",
+  "Explore": "Keşif",
+  "Fight": "Savaş"
 }

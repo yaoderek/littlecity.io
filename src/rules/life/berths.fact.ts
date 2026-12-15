@@ -70,8 +70,13 @@ export interface Harbour {
 }
 
 /** The hull each ship keeps clear with (its drawn hull plus a little; see rig.ts). */
-export function hullSize(ship: BigShip | 'barge'): HullSize {
+export function hullSize(ship: BigShip | 'barge' | 'pathfinder' | 'frigate'): HullSize {
   switch (ship) {
+    // (Sea 22) Empire's built ships only, never a caller in a town: their rigs' ends (rig.ts) with the cog's margin.
+    case 'pathfinder':
+      return { stern: -2.6, bow: 2.75, halfBeam: 0.6 };
+    case 'frigate':
+      return { stern: -2.75, bow: 3.45, halfBeam: 0.95 };
     case 'galleon':
       return { stern: -2.85, bow: 3.55, halfBeam: SHIPS.galleonBeam / 2 };
     case 'cog':

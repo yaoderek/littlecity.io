@@ -63,7 +63,7 @@ export const DUEL = {
   flight: 0.9,
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
-  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1 } as Record<string, number>,
+  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10 } as Record<string, number>,
   /** (Fighting 12) Seconds her ship takes to go down at her last hit, and the view's fade out (and in again at home). */
   down: 3,
   dark: 0.9,

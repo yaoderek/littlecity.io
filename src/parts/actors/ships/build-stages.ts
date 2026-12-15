@@ -25,17 +25,20 @@ import { tube } from '@/parts/ground/kit';
 import { RAMPS } from '@/style/palette';
 import { SHIPYARD } from '@/style/shipyard';
 import { drawCog } from './cog.part';
+import { drawFrigate } from './frigate.part';
 import { drawGalleon } from './galleon.part';
+import { drawPathfinder } from './pathfinder.part';
 import { shipPaint } from './paint';
 import { rigOf } from './rig';
 
-export type YardKind = 'cog' | 'galleon';
+/** (Sea 22) The pathfinder and the frigate are Little Empire's own; Free build's yard builds only the first two. */
+export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate';
 
 /** The ink namespace of every stage's drawing (one, so a stage and the next share their surfaces). */
 const INK = 'shipyard-hull';
 
 /** How many ribs each kind is framed with, and how many strakes it is planked in. */
-const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13 };
+const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13 };
 const STRAKES = 7;
 /** The paint goes on to these heights (hull frame), one band a step: none, bottom and boot, to the wale, the upper works, all. */
 const PAINT = [-9, 0.08, 0.3, 0.62, 9];
@@ -91,8 +94,10 @@ function full(kind: YardKind, look: number): Full {
   const b = new MeshBuilder({ ink: INK });
   const rig = rigOf(kind, look);
   if (kind === 'cog') drawCog(b, rig, shipPaint(look, 'cog'));
+  else if (kind === 'pathfinder') drawPathfinder(b, rig, shipPaint(look, 'cog'));
+  else if (kind === 'frigate') drawFrigate(b, rig, shipPaint(look, 'galleon'));
   else drawGalleon(b, rig, shipPaint(look, 'galleon'));
-  const skin = new Set(['hull', 'wale', 'wale2'].map((n) => b.inkOf(n)));
+  const skin = new Set([...['hull', 'wale', 'wale2'], ...(kind === 'pathfinder' ? ['band'] : [])].map((n) => b.inkOf(n)));
   const rigNames = ['mast', 'mast-top', 'rigging', 'bowsprit'];
   for (let i = 0; i < 3; i++) rigNames.push(`mast${i}`, `mast${i}-top`, `lantern${i}-iron`, `lantern${i}-glow`);
   f = { mesh: b.build(), skin, rig: new Set(rigNames.map((n) => b.inkOf(n))) };

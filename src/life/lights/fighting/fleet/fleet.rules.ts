@@ -29,7 +29,7 @@
 
 import { rand } from '@/core/rand';
 import { atHelmOf, claimShips, craftKey, goneOf, FOE_HULL, foeById, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
-import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
+import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT } from '@/empire/lights/sea/tuning';
@@ -261,7 +261,7 @@ export default defineRules<FleetBag, Fleet>({
     const out: Record<string, Out> = {};
     for (const [k, raw] of Object.entries(rec(o.out))) {
       const v = rec(raw);
-      if (!/^(first|(cog|galleon|skiff)-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
+      if (!/^(first|(cog|galleon|skiff|pathfinder|frigate)-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
       const order = readOrder(v.order);
       // (Fighting 12) A ship going home in the save (a crippled one, before order 12) lies at her mooring, whole.
       if (order?.kind === 'home' && !order.at) continue;
@@ -387,7 +387,7 @@ export default defineRules<FleetBag, Fleet>({
       if (key === 'first') return rec(s.content.gun).fitted === true ? 1 : 0;
       const kind = key.slice(0, key.lastIndexOf('-')) as keyof typeof SHIP_WAR.guns;
       const g = SHIP_WAR.guns[kind] ?? 0;
-      return kind === 'galleon' ? g / 2 : g;
+      return twoSided(kind) ? g / 2 : g;
     };
     const speedOf = (key: string): number => {
       const kind = (key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'))) as keyof typeof CRAFT;
@@ -895,9 +895,10 @@ export default defineRules<FleetBag, Fleet>({
       }
       if (!foe) return;
       const side = ok(foe)!;
-      const slot = `${key}:${key.startsWith('galleon') ? side : 'all'}`;
+      const kind = key.slice(0, key.lastIndexOf('-'));
+      const slot = `${key}:${twoSided(kind) ? side : 'all'}`;
       if ((loaded.get(slot) ?? 0) > t + 1e-6) return;
-      loaded.set(slot, t + FLEET_GUN.reload);
+      loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload));
       const w = foeWas.get(foe.id);
       const cx = foe.x + (w?.vx ?? 0) * FLEET_GUN.flight, cz = foe.z + (w?.vz ?? 0) * FLEET_GUN.flight;
       for (let i = 0; i < guns; i++) {
