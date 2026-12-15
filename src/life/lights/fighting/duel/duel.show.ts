@@ -42,6 +42,7 @@ import { tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, timberMesh } from '@/parts/lights/battle';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
+import { ARC } from '../blast/arc';
 import { readScale, ZoomedFx } from '../fleet/readable';
 import lines from './duel.lines';
 import duel, { type Duel, type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
@@ -53,7 +54,7 @@ const FOE_RED = '#c8362f', UNDER = '#fff1d6';
 /** The foe's ring: its strokes, how wide the red line and the pale one under it (columns), how far over the water. */
 const RING = { strokes: 44, red: 0.032, under: 0.075, lift: 0.05, clear: 0.12, aim: 0.7, rings: 4, lead: 4 } as const;
 /** The foe's ball: its arc over the straight line, its size (the gun's own). */
-const ARC = { base: 0.5, by: 0.07 } as const, BALL = 0.8;
+const BALL = 0.8;
 /**
  * The fight is over this many seconds after the last foe stopped bearing on her (no ring, no ball, no grapnel):
  * longer than a foe's `wait` and `reload`, so a chase with its side turned away a while is still the fight.

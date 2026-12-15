@@ -26,6 +26,8 @@
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
+import { ruinStage } from '@/world/damage';
+import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
@@ -590,6 +592,35 @@ export function startSea(host: SeaHost): Sea {
     const l = Math.hypot(d[0]!, d[2]!);
     return l > 1e-6 ? { x: o[0]! + (d[0]! / l) * 400, z: o[2]! + (d[2]! / l) * 400 } : null;
   };
+  /**
+   * (2026-12-15, Derek: "if there's a wall you can aim up on it a bit") Where her aim first meets what stands (a
+   * block that is not rubble, or the land) within her reach and a few cells over the water: the point a little inside
+   * it, at its height. Past that, or with nothing in the way, where the ray meets the water (`waterAt`).
+   */
+  const aimTarget = (ray: Ray): { x: number; z: number; y?: number } | null => {
+    const sea = waterAt(ray);
+    const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
+    const len = Math.hypot(d[0]!, d[1]!, d[2]!);
+    if (!sea || len < 1e-9 || d[1]! >= 0) return sea;
+    const b = voyage.boat, g = contentOf(empire, gun);
+    const reach = (g?.reach(voyage.craft as Parameters<Gun['reach']>[0]) ?? 0) + 1;
+    const w = host.world();
+    const k = (0.5 * CELL_H - o[1]!) / d[1]!;
+    const step = 0.15 / len;
+    for (let t = 0; t < k; t += step) {
+      const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
+      if (y > SEA_Y + AIM_CLIMB + CELL_H || Math.hypot(x - b.x, z - b.z) > reach) continue;
+      const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
+      if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
+      const land = (host.height[cx + cz * plan.size] ?? 0) > cy;
+      const bl = land ? null : w.blocks.get(key(cx, cy, cz));
+      if (!land && !(bl && ruinStage(bl.ruin) < 3)) continue;
+      // (Her own rail and the hull she stands on are never what she aims at.)
+      if (Math.hypot(x - b.x, z - b.z) < 2) continue;
+      return { x, z, y };
+    }
+    return sea;
+  };
   /** (Fighting 10b) Fired at the circle: the circle swells once (read by the frame). */
   let aimFired = false;
   /**
@@ -597,7 +628,7 @@ export function startSea(host: SeaHost): Sea {
    * the gun's `fireAt`: held inside her reach, as the circle shows). Unloaded, it does nothing: the
    * circle, still open, says why.
    */
-  const onHelmClick = (point: { x: number; z: number } | null): void => {
+  const onHelmClick = (point: { x: number; z: number; y?: number } | null): void => {
     const g = contentOf(empire, gun);
     if (!point || !g || !g.aim(point)?.gun) return;
     if (g.fireAt(point)) aimFired = true;
@@ -650,7 +681,7 @@ export function startSea(host: SeaHost): Sea {
     }
     const ray: Ray = mouse ? eyeRay(eye, ...aimPoint(), W(), H()) : eyeRay(eye, x, y, W(), H());
     if (townTap(view.stage, ray)) return;
-    onHelmClick(waterAt(ray));
+    onHelmClick(aimTarget(ray));
   };
   // The view eased to a point and zoom (the repair, the relight), over `seconds`: never a jump.
   let glide: { from: { x: number; y: number; z: number; zoom: number }; to: { x: number; y: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
@@ -848,12 +879,12 @@ export function startSea(host: SeaHost): Sea {
   aimSvg.append(aimReach, aimUnder, aimGhost, aimLine);
   layer.appendChild(aimSvg);
   /** What the circle drew last (for pictures and tests): where, how big, how far loaded (1: loaded), at the reach. */
-  let aimDrawn: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null = null;
+  let aimDrawn: { x: number; z: number; y?: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null = null;
   /** A line through water points as the eye sees them (null: some behind the eye). */
-  const waterLine = (eye: EyePose, pts: readonly (readonly [number, number])[], close: boolean): string | null => {
+  const waterLine = (eye: EyePose, pts: readonly (readonly [number, number])[], close: boolean, y = SEA_Y + 0.05): string | null => {
     let d = '';
     for (let i = 0; i < pts.length; i++) {
-      const p = projectEye(eye, [pts[i]![0], SEA_Y + 0.05, pts[i]![1]], W(), H());
+      const p = projectEye(eye, [pts[i]![0], y, pts[i]![1]], W(), H());
       if (!p) return null;
       d += `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
     }
@@ -865,7 +896,7 @@ export function startSea(host: SeaHost): Sea {
   /** The circle at the view's middle, drawn through the eye in use; hidden with no gun, or on a phone (a tap fires where it taps). */
   const drawAim = (eye: EyePose | null, on: boolean): void => {
     const g = on && eye && !touch ? contentOf(empire, gun) : null;
-    const want = g && eye ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null;
+    const want = g && eye ? aimTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null;
     const a = g && want ? g.aim(want) : null;
     if (!g || !eye || !want || !a || !a.gun) {
       aimSvg.style.display = 'none';
@@ -881,8 +912,10 @@ export function startSea(host: SeaHost): Sea {
     const atReach = Math.hypot(want.x - b.x, want.z - b.z) > reach + 1e-3;
     // (Open from the circle's far side as the eye looks, round clockwise as seen from above.)
     const far = Math.atan2(-Math.cos((eye.yaw * Math.PI) / 180), -Math.sin((eye.yaw * Math.PI) / 180));
-    const ring = waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2, 48), true);
-    const open = part >= 1 ? ring : waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2 * part, Math.max(2, Math.ceil(48 * part))), false);
+    // (Laid up a wall, the circle is drawn at that height.)
+    const ringY = a.y ?? SEA_Y + 0.05;
+    const ring = waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2, 48), true, ringY);
+    const open = part >= 1 ? ring : waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2 * part, Math.max(2, Math.ceil(48 * part))), false, ringY);
     if (!ring || !open) {
       aimSvg.style.display = 'none';
       aimDrawn = null;
@@ -903,7 +936,7 @@ export function startSea(host: SeaHost): Sea {
       aimSvg.classList.add('lc-sea-ring-on');
     }
     aimSvg.style.display = 'block';
-    aimDrawn = { x: a.x, z: a.z, r: a.r, gun: a.gun, loaded: a.loaded, part, atReach };
+    aimDrawn = { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, part, atReach };
     show.aim = { x: a.x, z: a.z };
   };
   // The mark at the screen's edge for a foe that fires at her from out of the view (order 10): a small arrowhead.

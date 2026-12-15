@@ -385,7 +385,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // Pieces (Stage 5a, marked): the rules are told where the sea is, so Path, Plaza or Arch over water is a bridge
   // (its gold past six squares in a span). The ground as the plans have it now (land raised or lowered counts).
   guarded('water', () =>
-    empire.setWater((x, z) => x >= 0 && z >= 0 && x < boot.plan.size && z < boot.plan.size && shapeNow.terrain.height[x + z * boot.plan.size] === 0),
+    empire.setWater(
+      (x, z) => x >= 0 && z >= 0 && x < boot.plan.size && z < boot.plan.size && shapeNow.terrain.height[x + z * boot.plan.size] === 0,
+      (x, z) => (x >= 0 && z >= 0 && x < boot.plan.size && z < boot.plan.size ? shapeNow.terrain.height[x + z * boot.plan.size]! : 0),
+    ),
   );
   guarded('first look', () => empire.see(world, shape, null, landMask));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */

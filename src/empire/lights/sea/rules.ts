@@ -247,8 +247,9 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       emit('changed', null);
       return true;
     },
-    setWater(fn) {
+    setWater(fn, ground) {
       ctx.isWater = fn;
+      ctx.ground = ground ?? null;
     },
     bridgePrice: (edits) => ctx.bridgeExtra(edits),
     ships() {

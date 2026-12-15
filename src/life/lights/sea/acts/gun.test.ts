@@ -13,6 +13,7 @@ import gunAct, { FOE_LONG } from './gun.act';
 import lines from './gun.lines';
 import { SLOOP, SLOOP_BEAM, SLOOP_LONG } from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import gun, { flightOf, GUN, GUNS, landing, own, type GunHer } from './gun.rules';
+import { AIM_CLIMB, FALL_Y } from '../../fighting/blast/arc';
 
 addLines(lines.byLang);
 
@@ -373,6 +374,15 @@ describe("the ship's gun", () => {
       left.run(0);
       left.e.tick(5000, 5);
       expect(left.g.aim(off(90, 5))).toBeNull();
+    });
+
+    it('lays a point up what stands in her way a little, never past three cells; held back to her reach, on the water (2026-12-15)', () => {
+      const s = sea();
+      const wall = s.g.aim({ ...off(90, 9), y: FALL_Y + 1.2 })!;
+      expect(wall.y).toBeCloseTo(FALL_Y + 1.2, 9);
+      expect(s.g.aim({ ...off(90, 9), y: 40 })!.y).toBeCloseTo(FALL_Y + AIM_CLIMB, 9);
+      expect(s.g.aim({ ...off(90, 40), y: FALL_Y + 1.2 })!.y).toBeUndefined();
+      expect(s.g.aim(off(90, 9))!.y).toBeUndefined();
     });
 
     it('fires at the point: in the air longer the farther it goes; what the circle touches is hit, no dice; then loading', () => {

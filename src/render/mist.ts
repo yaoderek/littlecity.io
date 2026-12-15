@@ -457,7 +457,9 @@ export const MAX_LAMPS = 4;
  * shape. Its share let through: `near` close by, `far` at the edge of its sight, gone over the last `fade`.
  */
 export const WONDER_BOXES: readonly (readonly [number, number, number, number])[] = SLOTS.map(slotBox);
-export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5 } as const;
+/** `close`: under whole cloud a wonder is its silhouette, its own colours and lines coming through from `close` + 30
+ * columns in to `close` (composite.ts). */
+export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5, close: 35 } as const;
 export const SPREAD_SMALL = 0.5;
 
 /**
@@ -654,6 +656,7 @@ float mistBillow(vec2 xz){
 // now, every frame, its bank billowed like the rest; no border, nothing owned. 0 to 1.
 // (Slice 01c) A wonder's piece (a point over the water, \`fogY\` the waterline) within its sight of the eye: how much
 // of the cloud over it is let through (0: none).
+#define SIL_CLOSE ${WONDER_SIGHT.close.toFixed(1)}
 float mistWonder(vec3 wp, vec2 eye, float fogY){
   if (wp.y < fogY + 0.6) return 0.0;
   float inside = 0.0;

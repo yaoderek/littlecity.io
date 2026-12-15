@@ -36,6 +36,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import duel, { type DuelFall } from '../duel/duel.rules';
 import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
+import { ARC } from '../blast/arc';
 import { PierHelms } from './pier-helm';
 import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
 import { readScale, ZoomedFx } from './readable';
@@ -44,7 +45,7 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The ring's red, dim under a foe in reach and bright under hers. */
 const UNDER = '#fff1d6', RED = '#c2412f', BRIGHT = '#ff6a3d';
 /** The ball's arc and size (the duel's). */
-const ARC = { base: 0.5, by: 0.07 } as const, BALL = 0.8;
+const BALL = 0.8;
 const CAP = { rings: 8 } as const;
 /** Her aimed ball is about the foe nearest where it falls, within so many columns past its circle and the foe's hull. */
 const AIMED = 3;

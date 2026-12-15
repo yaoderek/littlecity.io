@@ -52,6 +52,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
     homesAll: 0,
     homeList: [],
     isWater: null,
+    ground: null,
     bridgeSquares: new Set<number>(),
     owner: null,
     ownerWorld: null,

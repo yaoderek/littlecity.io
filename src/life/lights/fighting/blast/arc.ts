@@ -10,8 +10,16 @@ import { CELL_H, SEA_Y, key } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 
-/** The ball's arc: how high over the straight line (world units), by the columns it flies. */
-export const ARC = { base: 0.5, by: 0.07 } as const;
+/**
+ * The ball's arc: how high over the straight line (world units), by the columns it flies. (2026-12-15, Derek: the
+ * low arc ran too flat, so a ball laid on the water behind a low wall or a rise came down on it short of the circle;
+ * from 0.5 + 0.07 a column to a lob that comes down on the circle: at her long gun's 15 columns, 3.9 high.)
+ */
+export const ARC = { base: 0.9, by: 0.2 } as const;
+/** How far up her hand may lay a ball on what stands in her way (world units over the water: three cells). */
+export const AIM_CLIMB = 3 * CELL_H;
+/** The land's height (cells) of a column, 0 at sea: a ball meets the ground as it meets a block. */
+export type Ground = (x: number, z: number) => number;
 
 /**
  * The blast of one ball on blocks (the Free bomb is power 1): stone goes to rubble within 0.95 × power × 0.7 of
@@ -46,16 +54,18 @@ export interface Strike {
   u: number;
 }
 
-/** A block stops a ball while it stands (rubble does not). */
-function stands(w: World, x: number, y: number, z: number): boolean {
+/** A block stops a ball while it stands (rubble does not); so does the land (a ball never passes through a hill). */
+function stands(w: World | null, ground: Ground | null, x: number, y: number, z: number): boolean {
   if (x < 0 || z < 0 || y < 0 || y > 63) return false;
+  if (ground && y < ground(x, z)) return true;
+  if (!w) return false;
   const b = w.blocks.get(key(x, y, z));
   return !!b && ruinStage(b.ruin) < 3;
 }
 
 /** The first standing block along the arc (from SHOT.from along), or null: the ball comes down where it was laid. */
-export function strikeOf(w: World | null, a: ArcEnds): Strike | null {
-  if (!w) return null;
+export function strikeOf(w: World | null, a: ArcEnds, ground: Ground | null = null): Strike | null {
+  if (!w && !ground) return null;
   const far = Math.hypot(a.to.x - a.from.x, a.to.z - a.from.z);
   const len = far + Math.abs(a.to.y - a.from.y) + 1;
   const steps = Math.max(2, Math.ceil(len / SHOT.step));
@@ -63,12 +73,24 @@ export function strikeOf(w: World | null, a: ArcEnds): Strike | null {
   for (let i = 0; i <= steps; i++) {
     const u = start + ((1 - start) * i) / steps;
     const p = arcAt(a, u);
-    if (stands(w, Math.floor(p.x), Math.floor(p.y / CELL_H), Math.floor(p.z))) return { x: p.x, y: p.y, z: p.z, u };
+    if (stands(w, ground, Math.floor(p.x), Math.floor(p.y / CELL_H), Math.floor(p.z))) return { x: p.x, y: p.y, z: p.z, u };
   }
   return null;
 }
 
-/** A ball laid from (fromX, fromZ) at the muzzle's height to (x, z) just over the water: where it meets blocks first. */
-export function shotOf(w: World | null, fromX: number, fromZ: number, x: number, z: number, fromY = MUZZLE_Y): Strike | null {
-  return strikeOf(w, { from: { x: fromX, y: fromY, z: fromZ }, to: { x, y: FALL_Y, z } });
+/**
+ * A ball laid from (fromX, fromZ) at the muzzle's height to (x, z) just over the water (or at `toY`, where her hand
+ * laid it up a wall): where it meets blocks or the land first.
+ */
+export function shotOf(
+  w: World | null,
+  fromX: number,
+  fromZ: number,
+  x: number,
+  z: number,
+  fromY = MUZZLE_Y,
+  toY = FALL_Y,
+  ground: Ground | null = null,
+): Strike | null {
+  return strikeOf(w, { from: { x: fromX, y: fromY, z: fromZ }, to: { x, y: toY, z } }, ground);
 }

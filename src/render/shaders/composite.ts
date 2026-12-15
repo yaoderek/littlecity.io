@@ -733,6 +733,21 @@ void main(){
     float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
     fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, lampSeen) * low * (1.0 - step(0.996, glow));
     fogged *= 1.0 - wonder;
+    // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and
+    // colours "break immersion".) A wonder's piece standing in whole cloud (nothing has seen it, no light or lamp on
+    // it) is drawn as its silhouette: one warm shade of the bank, deeper the nearer it stands, with only a breath of
+    // its own light and shade for form, and no ink. Its own colours and lines come through only as she sails in close
+    // (from SIL_CLOSE to SIL_CLOSE + 30 columns), and wholly once its water is seen or lit.
+    float silK = 0.0;
+    vec3 silC = mc;
+#ifdef PERSP
+    {
+      float dW = length(wp.xz - uEye.xz);
+      silK = clamp(wonder * 2.0, 0.0, 1.0) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
+      float form = clamp(dot(g, LUM) / max(dot(mc, LUM), 1e-3), 0.5, 1.3);
+      silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
+    }
+#endif
     // (By night open water is moonlit: lighter and bluer than the night's cloud.)
     g += night * water * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
@@ -751,6 +766,7 @@ void main(){
     float foot = smoothstep(-1.5, -0.3, gMistEdge) * (1.0 - smoothstep(-0.3, 0.5, gMistEdge)) * low;
     g *= mix(vec3(1.0), vec3(0.88, 0.91, 0.99), foot * uMistSnow * (1.0 - night));
     g = mix(g, under, fogged);
+    g = mix(g, silC, silK);
 #ifdef PERSP
     // By day from the water there is a sky over the mist, as dusk and night have (art-2 fix 2): at 60% at the
     // top, grading down into the cloud at the horizon.
@@ -764,6 +780,7 @@ void main(){
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
     // so nothing stands in ink on ground already gone to pencil).
     e *= mix(1.0, 0.75 * seen, pow(fogged, 0.6));
+    e *= 1.0 - silK;
     mistGrain = fogged;
   }
 #endif

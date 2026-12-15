@@ -35,6 +35,8 @@ export interface Ctx {
   homeList: Home[];
   /** Stage 5a: where the sea is; the bridges' squares (columns). */
   isWater: ((x: number, z: number) => boolean) | null;
+  /** The land's height (cells) of a column, 0 at sea (2026-12-15: her balls meet the land), or null: not told. */
+  ground: ((x: number, z: number) => number) | null;
   bridgeSquares: Set<number>;
   /** What is the player's (the last look's). */
   owner: Owner | null;

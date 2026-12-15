@@ -488,8 +488,11 @@ export interface Empire {
   homeTowns(): readonly HomeTown[];
 
   // ── Stage 5a: across the water, and the Red Sails ──
-  /** Where the sea is (the world's terrain), once at boot: Path, Plaza or Arch laid over water is a bridge. */
-  setWater(isWater: (x: number, z: number) => boolean): void;
+  /**
+   * Where the sea is (the world's terrain), once at boot: Path, Plaza or Arch laid over water is a bridge. `ground`:
+   * the land's height (cells) of a column, 0 at sea, so her balls come down on a hill and never pass through it.
+   */
+  setWater(isWater: (x: number, z: number) => boolean, ground?: (x: number, z: number) => number): void;
   /** Gold the bridge squares of these edits would cost (free up to six squares in a span, gold beyond). */
   bridgePrice(edits: readonly Edit[]): number;
   /** Ask a survivor town to join (standing 80, a route run ten minutes of play): event `joined`. */

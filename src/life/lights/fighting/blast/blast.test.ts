@@ -35,12 +35,24 @@ describe('a shot on blocks', () => {
     expect(shotOf(world, 8.5, 10.5, 21.5, 10.5)).toBeNull();
   });
 
-  test('a ball over open water meets nothing; one low over a wall stops at it', () => {
-    const wall: [number, Block][] = [0, 1, 2].map((y) => [key(15, y, 10), { kind: 'wall', color: 0, rot: 0, seq: y + 1 }]);
-    const w: World = { ...emptyWorld(3), blocks: new Map(wall) };
+  test('a ball over open water meets nothing; one into a tall wall stops at it; the lob clears a low one', () => {
+    const wall: [number, Block][] = [0, 1, 2, 3, 4, 5].map((y) => [key(15, y, 10), { kind: 'wall', color: 0, rot: 0, seq: y + 1 }]);
+    const low: [number, Block][] = [0, 1, 2].map((y) => [key(15, y, 30), { kind: 'wall', color: 0, rot: 0, seq: y + 10 }]);
+    const w: World = { ...emptyWorld(3), blocks: new Map([...wall, ...low]) };
     expect(shotOf(w, 8.5, 20.5, 19.5, 20.5)).toBeNull();
     const s = shotOf(w, 8.5, 10.5, 19.5, 10.5)!;
     expect(Math.floor(s.x)).toBe(15);
+    // (2026-12-15, Derek: the ball ran too flat and came down short on a low wall before the circle.)
+    expect(shotOf(w, 8.5, 30.5, 19.5, 30.5)).toBeNull();
+  });
+
+  test('a ball meets the land: it comes down on a hill in its way, never through it', () => {
+    // A ridge six cells high across columns 14 to 15; the sea either side.
+    const ground = (x: number) => (x === 14 || x === 15 ? 6 : 0);
+    const s = shotOf(null, 8.5, 10.5, 19.5, 10.5, undefined, undefined, ground)!;
+    expect(s).not.toBeNull();
+    expect(Math.floor(s.x)).toBe(14);
+    expect(shotOf(null, 8.5, 10.5, 12.5, 10.5, undefined, undefined, ground)).toBeNull();
   });
 
   test("her gun's fall on a tower is on the blocks: it has a height, and comes down sooner", () => {
