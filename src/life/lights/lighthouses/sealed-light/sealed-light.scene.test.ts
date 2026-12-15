@@ -1,11 +1,12 @@
-// The Sealed Light's three prepared scenes (order Lighthouses 09), opened as the shell opens them on seed 7: at a
-// cog's helm off number 9, sealed (guarded, its card naming the Big One), broken (its price offered), relit (its
+// The Sealed Light's three prepared scenes (order Lighthouses 09), opened as the shell opens them on seed 7: lying
+// off number 9 with her cogs astern, sealed (guarded, its card naming the Big One), broken (its price offered), relit (its
 // Monument given). (Breaking it by the drawer is ./sealed-light.test.ts; the drop in the game, the order's line 3.)
 import { beforeAll, describe, expect, test } from 'vitest';
 import { readyScene, Stage } from '@/app/lights-ready';
 import { createEmpire, type Empire } from '@/empire/lights-api';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import fleet from '../../fighting/fleet/fleet.rules';
 import powers from '../../fighting/powers/powers.rules';
 import sealed, { N } from './sealed-light.rules';
 import scene, { GOLD } from './sealed-light.scene';
@@ -18,7 +19,7 @@ beforeAll(async () => {
 });
 
 let sea: Stage | null = null;
-type Voyage = { x: number; z: number; craft?: number; ships?: Record<string, { x: number; z: number }> };
+type Voyage = { x: number; z: number };
 function open(s: typeof scene): { e: Empire; voyage: Voyage | null } {
   const r = readyScene(s.from, 7, NOW, [], s);
   const { plan } = r.boot;
@@ -40,7 +41,7 @@ const nine = (e: Empire) => e.lighthouses().find((l) => l.n === N)!;
 const monuments = (e: Empire) => e.specials().find((s) => s.piece === 'monument')?.held ?? 0;
 
 describe("the Sealed Light's scenes", () => {
-  test('sealed-light: at a cog\'s helm off number 9, sealed and guarded, gold for the Big One and the price', { timeout: 120_000 }, () => {
+  test('sealed-light: off number 9, her cogs astern, sealed and guarded, gold for the Big One and the price', { timeout: 120_000 }, () => {
     const { e, voyage } = open(scene);
     const me = nine(e);
     expect(me.state).toBe('dead');
@@ -48,10 +49,11 @@ describe("the Sealed Light's scenes", () => {
     expect(e.relightBlock(me.id)).toBe('guarded');
     expect(e.gold).toBe(GOLD);
     expect(GOLD).toBeGreaterThanOrEqual(4000 + contentOf(e, powers)!.price('big-one'));
-    // At a cog's helm, lying off it.
-    expect(typeof voyage?.craft).toBe('number');
-    const at = voyage!.ships![String(voyage!.craft)]!;
-    expect(Math.hypot(at.x - (me.x + 0.5), at.z - (me.z + 0.5))).toBeLessThan(8);
+    // Lying off it, her three cogs astern.
+    expect(Math.hypot(voyage!.x - (me.x + 0.5), voyage!.z - (me.z + 0.5))).toBeLessThan(7);
+    const cogs = contentOf(e, fleet)!.ships().filter((s) => s.kind === 'cog');
+    expect(cogs).toHaveLength(3);
+    for (const c of cogs) expect(Math.hypot(c.x - voyage!.x, c.z - voyage!.z)).toBeLessThan(12);
     for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) expect(e.lighthouses().find((l) => l.n === n)?.state).toBe('lit');
   });
 

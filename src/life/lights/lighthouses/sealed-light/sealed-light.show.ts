@@ -48,8 +48,9 @@ const HEIGHT = { bowl: H.floor + 0.18, top: H.drum + 0.12 } as const;
 /** The seaward part that falls: its middle is the front (+z, angle π/2) and it spans this much of the round. */
 const GAP = 3.9;
 const GAP_FROM = Math.PI / 2 - GAP / 2;
-/** The fall: seconds the cap holds after the Big One's drop (its own fall), seconds the piece falls, how far out it lands. */
-const FALL = { hold: NUKE.fall + 0.15, drop: 1.25, out: 1.15 } as const;
+/** The fall: seconds the cap holds after the Big One's drop (its own fall, then the fireball lifting off the ground so the
+ *  break is seen), seconds the piece falls, how far out it lands. */
+const FALL = { hold: NUKE.fall + 1.2, drop: 1.25, out: 1.15 } as const;
 /** How near she comes before the tag is put up; its height over the foot. */
 const TAG = { near: 24, y: 6 } as const;
 const LOOK = {
@@ -59,8 +60,8 @@ const LOOK = {
   cornice: '#8a8f96',
   cap: '#c4c7ca',
   rim: '#b6babe',
-  inside: '#4a4c52',
-  floor: '#3b3d42',
+  inside: '#686b71',
+  floor: '#595b60',
   walled: '#cfd0ce',
   mortar: '#8c8f92',
   lintel: '#7a7f86',

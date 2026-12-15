@@ -5,7 +5,7 @@ import { setUp } from './sealed-light.scene';
 export default defineScene({
   id: 'sealed-light-won',
   name: 'The Sealed Light, relit',
-  sees: 'The Sealed Light (number 9) broken open and relit, its fire burning in the open lantern room; its gift given, a Monument piece from the Grey Court, hers to build. At the helm of a cog lying off it.',
+  sees: 'The Sealed Light (number 9) broken open and relit, its fire burning in the open lantern room; its gift given, a Monument piece from the Grey Court, hers to build. Lying off it, her cogs astern.',
   from: 'fleet',
   make: (kit) => setUp(kit, 'won'),
 });
