@@ -1,52 +1,14 @@
-// The flag going up (design 4, chapter 2's end), meshes only: src/life/lights/flag.system.ts plays it.
-// The home Flag's own drawing (src/gen/flag/draw.ts, the pieces owner's) split in two so the banner can
-// run up the pole: the foot and the pole with its ball, and the banner alone, each built exactly as the
-// Flag draws them, so that when the banner reaches the top the placed Flag takes their place unseen.
+// A flag's banner alone, meshes only: the banner nations and towns fly (nations.system, towns.system). It was
+// split off the home Flag's own drawing (src/gen/flag/draw.ts) for the Flag going up, cut in Slice 03b.
 //
-// Frames: as drawFlag's (standing on the cell's floor centre, the banner flying toward +X); the banner
-// built with its hoist from y = 0 (whoever draws it lifts it up the pole).
+// Frame: the banner flying toward +X, built with its hoist from y = 0 (whoever draws it lifts it up the pole).
 
-import { compose, rotationZ, translation, type Vec3 } from '@/core/mat4';
+import type { Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { bandColor, bannerColor, drawFlagGround } from '@/gen/flag/draw';
+import { bandColor, bannerColor } from '@/gen/flag/draw';
 import { FLAG } from '@/style/flag';
-import { PALETTE } from '@/style/palette';
-import { cached } from './art';
 
-/** The foot's height: the pole (and the banner's frame) stand on it. */
-export const FOOT = 0.14;
-
-/** How high over the foot the banner's hoist starts when it is at the top, under the ball. */
-export function bannerTop(): number {
-  return FLAG.pole - 0.06 - FLAG.hoist;
-}
-
-/** The pole's lean, as the Flag draws it. */
-export const poleLean = (wobble: number): number => (wobble - 0.5) * 0.02;
-
-/** The Flag's stone foot, the bench and notice board by it, and its white pole with the gold ball, without the banner. */
-export function flagPoleMesh(wobble: number): MeshData {
-  const b = new MeshBuilder({ ink: 'lights-flag-pole' });
-  const wob = wobble;
-  b.with({ color: PALETTE.stoneShade, pattern: PATTERN.stone, ink: 'foot' }, () => {
-    b.boxAt([0, 0, 0], [0.34, 0.07, 0.34], { skip: ['bottom'] });
-    b.boxAt([0, 0.07, 0], [0.2, 0.07, 0.2], { skip: ['bottom'] });
-  });
-  // The bench and the notice board round its foot (Stage 4), as the Flag draws them.
-  drawFlagGround(b);
-  const H = FLAG.pole;
-  b.at(compose(translation(0, FOOT, 0), rotationZ(poleLean(wob))), () => {
-    b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: 'pole' }, () => {
-      b.lathe([[0.042, 0], [0.034, H * 0.33], [0.046, H * 0.33], [0.046, H * 0.35], [0.032, H * 0.35], [0.022, H]], { segments: 8, capTop: true });
-    });
-    b.with({ color: PALETTE.yellow, pattern: PATTERN.none, ink: 'ball' }, () => {
-      b.lathe([[0, H - 0.005], [0.04, H + 0.02], [0.05, H + 0.055], [0.04, H + 0.09], [0, H + 0.11]], { segments: 8 });
-    });
-  });
-  return b.build();
-}
-
-/** The Flag's banner alone, its hoist from y = 0 (drawn in the pole's frame: frame · T(0, FOOT) · Rz(lean) · T(0, y)). */
+/** A banner alone, its hoist from y = 0. */
 export function flagBannerMesh(color: number, wobble: number): MeshData {
   const b = new MeshBuilder({ ink: 'lights-flag-banner' });
   const field = bannerColor(color);
@@ -85,19 +47,4 @@ function banner(b: MeshBuilder, y0: number, hoist: number, fly: number, field: s
     }
   }
   b.setSway(0);
-}
-
-/**
- * A hat thrown up at the flag's top (art-1 fix 16: the scuffle's dark hat read as a black lump in the air):
- * straw with a red band, its brim wide, about 0.2 across, standing at the origin.
- */
-export function cheerHatMesh(): MeshData {
-  return cached('lights-cheer-hat', () => {
-    const b = new MeshBuilder({ ink: 'lights-cheer-hat' });
-    b.setInk('straw').setColor(PALETTE.yellow).setPattern(PATTERN.thatch);
-    b.lathe([[0, 0], [0.1, 0], [0.1, 0.012], [0.055, 0.018], [0.052, 0.07], [0.042, 0.085], [0, 0.088]], { segments: 14 });
-    b.setInk('band').setColor(PALETTE.red).setPattern(PATTERN.none);
-    b.lathe([[0.055, 0.02], [0.054, 0.036]], { segments: 14 });
-    return b.build();
-  });
 }
