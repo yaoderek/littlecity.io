@@ -1,12 +1,16 @@
-// The barracks (R-K04, K11; Empire only): what makes one, what does not, and that Free build, which can never hold
-// a Flag, never has one with the same blocks.
+// The barracks (R-K04, K11; Empire only): what makes one, what does not, and that Free build, on its 48 island
+// (never an Empire's world, src/rules/roles/work-yard.lib.ts inEmpire), never has one with the same blocks.
 
 import { describe, expect, test } from 'vitest';
-import { keyX, keyZ } from '@/core/grid';
+import { keyX, keyZ, MAP_DEFAULT } from '@/core/grid';
 import { resolveTown } from '@/resolve/index';
 import type { ShapePlan } from '@/resolve/plan';
 import { TerrainBuilder, TownBuilder } from '@/scenario';
+import { withMapSize } from '@/townmaker/oneworld';
 import { emptyWorld } from '@/world/world';
+
+/** An Empire's world is a map wider than the island; 64 keeps every key as on 48. */
+const EMPIRE_MAP = 64;
 
 function ground() {
   const t = new TerrainBuilder(4);
@@ -16,9 +20,13 @@ function ground() {
 
 /**
  * The town: a long house four squares long (x 10–13, z 30) facing a lane to the north, its yard of bare ground
- * south of it (z 31–32) fenced on its three open sides; the rest of the town well away; with `flag` the Flag.
+ * south of it (z 31–32) fenced on its three open sides; the rest of the town well away. On an Empire's map, or
+ * with `free` on Free build's island.
  */
-function town(o: { flag?: boolean; house?: (b: TownBuilder) => void; yard?: (b: TownBuilder) => void; fence?: (b: TownBuilder) => void } = {}) {
+function town(o: { free?: boolean; house?: (b: TownBuilder) => void; yard?: (b: TownBuilder) => void; fence?: (b: TownBuilder) => void } = {}) {
+  return withMapSize(o.free ? MAP_DEFAULT : EMPIRE_MAP, () => build(o));
+}
+function build(o: Parameters<typeof town>[0] & object) {
   const t = ground();
   const b = new TownBuilder(emptyWorld(4), t);
   (o.house ?? ((x) => x.house(10, 30, { floors: 1, w: 4, d: 1, color: 2 })))(b);
@@ -30,7 +38,6 @@ function town(o: { flag?: boolean; house?: (b: TownBuilder) => void; yard?: (b: 
     }))(b);
   o.yard?.(b);
   b.house(34, 34, { floors: 2, w: 2, d: 2 }).path(30, 36, 40, 36);
-  if (o.flag !== false) b.plaza(36, 30, 38, 32).put('flag', 37, 31);
   return resolveTown(b.world, t);
 }
 
@@ -55,8 +62,8 @@ describe('the barracks (Empire only)', () => {
     expect(other.map((p) => `${p.type}/${p.variant}`)).toEqual([]);
   });
 
-  test('Free build (no Flag can stand there): the same blocks make no barracks and draw nothing of one', () => {
-    const { shape, dressing } = town({ flag: false });
+  test('Free build (its island is never an Empire’s): the same blocks make no barracks and draw nothing of one', () => {
+    const { shape, dressing } = town({ free: true });
     expect(roles(shape, 'barracks')).toBe(0);
     expect(dressing.props.some((p) => p.type === 'barracks')).toBe(false);
   });

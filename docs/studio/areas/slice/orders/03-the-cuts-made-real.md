@@ -115,3 +115,49 @@ The wishes, the chains, the Flag and the almanac are deleted for real. 105 files
 1. `ready=town` and `ready=away` now open in chapter 3. Their people and earning stall already finish chapter 2, now that there is no Flag to raise. The tests now expect this. The away return pays 2,059 (the bound is now 2,200).
 2. The Sawpit and Quarry recipes still need a Flag block. The Flag block kind is kept as towns' scenery, but a player can no longer place one, so these two yards cannot be built. They need a different marker in a follow-up.
 3. Kept on purpose: the economic links (gold per second), the lighthouse chain (`CHAIN`), the ripe bubbles, and Nations' flag colours.
+
+### 03e: the Sawpit and Quarry work without a Flag (branch `studio/slice/03e-yards-no-flag`)
+
+Done. In an Empire's world, a yard becomes a Sawpit or a Quarry by its own conditions: a small house beside it,
+and the woods or a rock face. No piece has to stand anywhere for this.
+
+- **Gate:** `inEmpire()` in `src/rules/roles/work-yard.lib.ts` is `SIZE_X > MAP_DEFAULT`, meaning the map is
+  wider than the island. The game already uses this test to pick the district resolver (`src/app/game.ts`) and
+  the world map (`src/render/index.ts`). An Empire's world is always its big chart. Free build only ever opens
+  the 48 island. `underFlag` is gone.
+  - The barracks (R-K04, its only other caller) uses the same gate.
+  - An old save with a Flag still standing keeps its yards, because its world is as wide as ever (tested).
+- **Words:**
+  - The rules' `about:` texts and the headers of R-K01, R-K02, R-K04, `barracks.lib.ts` and K11 no longer say a
+    yard needs a Flag.
+  - The Sawpit and Quarry how lines in `src/guide/entries.ts` drop "on an island with your Flag" in all nine
+    languages.
+  - The two guide recipes no longer place a Flag.
+- **Tests:**
+  - `work-yard`, `barracks`, `yards` and `yards.system` are now built on a 64 map, which is an Empire's map
+    with every key the same as on 48. Free build is the 48 island, and no test places a Flag. The new test is
+    "an Empire world with no Flag gets a Sawpit".
+  - `guide.test` works Empire's entries out on a 64 map.
+  - `stage4.test` lost "a second town by Flag". That feature went with the Flag in 03b, and the test already
+    failed on the trunk.
+  - `pieces.test` (ready=works) counts the drawn yards on the near sea only (see Asks).
+  - Run, all passing: work-yard, barracks, yards, yards.system, goods, stage4, guide, i18n, content,
+    empire-kinds, props, opening/before, ready pieces, work, town and scene. `pieces.test` needs
+    `--testTimeout=200000` on a loaded machine.
+  - `tsc` is clean, and eslint is clean on the changed files. The Free digest is `78d81893…`.
+- **Picture:** `.context/slice-03e/works.png`, from the built game (`vite build` + preview on 5385,
+  `?empire=new&ready=works&seed=7`, 1440×900). The sawpit's shed stands by the wood on the left and the
+  quarry's cut face at the rock on the top right. All four yards are staffed, and the page has no "flag" text.
+  Before this change the scene showed no yards at all.
+
+**Asks**
+1. **The wonders now have yards too.** Each wonder is its own district, and before this change none had a Flag,
+   so none had yards. Now the hand-made wonders' cottages with a patch of path beside woods or rock become
+   sawpits and quarries. A whole-world resolve of ready=works finds 59 sawpits and 12 quarries on the far chart
+   (around x 424–462, z 168–473), each drawn with its saw shed or cut face and stone cart. If that is unwanted,
+   the gate could also leave out the wonders' land, but rules cannot see it today, so that needs a call from the
+   director or the World area. No barracks appeared there.
+2. The almanac pictures `public/guide/sawpit.webp` and `quarry.webp` were drawn with the old Flag recipes.
+   `tools/guide` draws on the 48 island, where the yards are now plain cottages, so redrawing them would need it
+   to open a wider map for Empire's entries.
+3. The `?size=256` one-world debug address (not Free build, nothing saved) now gets yards as well.

@@ -28,7 +28,7 @@ function corner(a: Dir4, b: Dir4): CellPos {
 type Thing = { variant: 'ground' | 'target' | 'banner' | 'shields' | 'spear-rack' | 'back-door'; pos: CellPos; face: Dir4; look?: number };
 type Data = { cell: CellKey; things: Thing[]; claims: 'all' | CellPos[]; also?: Slot[] };
 
-/** The empire's colour: the first Flag placed (its palette index), as the Flag's banner flies it. */
+/** The empire's colour: the first Flag placed (its palette index), as the Flag's banner flies it; 0 where none stands (Slice 03b took the Flag away). */
 function flagColour(world: { blocks: ReadonlyMap<CellKey, { kind: string; color: number; seq: number }> }): number {
   let best = 0, seq = Infinity;
   for (const b of world.blocks.values()) if (b.kind === 'flag' && b.seq < seq) [best, seq] = [b.color, b.seq];

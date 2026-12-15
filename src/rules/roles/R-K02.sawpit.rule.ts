@@ -1,6 +1,6 @@
 // R-K02 · tier 2 · Sawpit (Empire only; Stage 4, chapter 5; pieces owner). A small house with a work yard
 // of path at the edge of the woods (./work-yard.lib.ts: 2–4 squares of path joined to nothing, beside the
-// house, three trees or more within three columns of it, no rock face), on an island with the Flag.
+// house, three trees or more within three columns of it, no rock face), anywhere in an Empire's world.
 //
 // The house takes the role 'sawpit'. Socket 'work-yard' on the yard's first cell, dir along it to the
 // second: K10 draws the open saw shed over the pit there, two squares long, a log on its trestles; and
@@ -21,7 +21,7 @@ export default defineRule<WorkYard>({
   tier: 2,
   priority: 9946,
   townWide: true,
-  about: 'Reads: an Empire Flag anywhere on the land; path regions of 2–4 squares; the house beside one (storeys, footprint); trees within 3 of the yard. Claims: the role. Declares the work-yard socket.',
+  about: 'Reads: whether the world is an Empire’s (its map wider than the island); path regions of 2–4 squares; the house beside one (storeys, footprint); trees within 3 of the yard. Claims: the role. Declares the work-yard socket.',
   find(ctx) {
     return workYards(ctx, 'sawpit').map((y) => ({ anchor: ctx.facts.structures.get(y.house)!.cells[0]!, structure: y.house, data: y }));
   },

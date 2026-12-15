@@ -1,13 +1,16 @@
 // The guide is never wrong (design section 7): every entry's recipe, built
 // with the scenario builder and run through the real rules, makes the
 // building its sentence promises; every special role has an entry; every
-// entry has its picture and no picture is left over.
+// entry has its picture and no picture is left over. Empire's entries are worked out on an Empire's map (wider than
+// the island), as its world is: its yards need no piece placed there (src/rules/roles/work-yard.lib.ts inEmpire).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { MAP_DEFAULT } from '@/core/grid';
 import type { Role } from '@/core/vocab';
 import { resolveScenario } from '@/scenario';
+import { withMapSize } from '@/townmaker/oneworld';
 import { COLLECTION } from './collection';
 import { EMPIRE_ENTRIES, EMPIRE_GROUPS, ENTRIES, GROUPS, guideScenario, NOT_SPECIAL, provenRoles } from './entries';
 import { contentsOf, holds } from './proof';
@@ -18,7 +21,7 @@ describe('every recipe makes its building', () => {
     ...(e.also ?? []).map((_, i) => [`${e.id}, other way ${i + 1}`, e, i] as const),
   ]);
   test.each(cases)('%s', (_name, entry, also) => {
-    const r = resolveScenario(guideScenario(entry, also));
+    const r = withMapSize(EMPIRE_ENTRIES.includes(entry) ? 64 : MAP_DEFAULT, () => resolveScenario(guideScenario(entry, also)));
     const town = contentsOf(r.shape, r.dressing);
     const found = [...town.roles].sort().join(', ');
     expect(holds(entry.proof, town), `${entry.id}: ${JSON.stringify(entry.proof)}; the recipe made: ${found}`).toBe(true);

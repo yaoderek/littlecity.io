@@ -1,13 +1,25 @@
 // The working yards as the town sees them (./yards.ts): found from the role rules' sockets with the rules' own
-// producer keys, and the stock: a plank or stone a cut, six at most, spent from the fullest.
-import { describe, expect, test } from 'vitest';
+// producer keys, and the stock: a plank or stone a cut, six at most, spent from the fullest. The town on an Empire's
+// map (wider than the island: no Flag need stand, src/rules/roles/work-yard.lib.ts inEmpire), or Free build's island.
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { MAP_DEFAULT, setMapSize } from '@/core/grid';
 import { findProducers } from '@/empire/lights/gold';
 import { resolveTown } from '@/resolve/index';
 import { TerrainBuilder, TownBuilder } from '@/scenario';
+import { withMapSize } from '@/townmaker/oneworld';
 import { emptyWorld } from '@/world/world';
 import { onMap, Stock, STACK_FIRST, STACK_MOST, yardsOf } from './yards';
 
-function town(flag = true) {
+/** An Empire's world is a map wider than the island; 64 keeps every key as on 48. */
+const EMPIRE_MAP = 64;
+beforeEach(() => setMapSize(EMPIRE_MAP));
+afterEach(() => setMapSize(MAP_DEFAULT));
+
+/** The town on the map open (an Empire's), or with `free` on Free build's island. */
+function town(free = false) {
+  return free ? withMapSize(MAP_DEFAULT, build) : build();
+}
+function build() {
   const t = new TerrainBuilder(4);
   t.flat(1);
   t.rect(4, 4, 44, 19, 3);
@@ -15,7 +27,6 @@ function town(flag = true) {
   const b = new TownBuilder(emptyWorld(4), ground);
   b.house(10, 30, { floors: 1, w: 2, d: 2 }).path(12, 30, 13, 30).put('tree', 14, 28).put('tree', 15, 30).put('tree', 13, 32);
   b.house(24, 21, { floors: 1, w: 2, d: 1 }).path(26, 20, 26, 21);
-  if (flag) b.put('flag', 37, 31);
   return resolveTown(b.world, ground);
 }
 
@@ -39,7 +50,7 @@ describe('the yards', () => {
   });
 
   test('none in Free build', () => {
-    expect(yardsOf(town(false).shape)).toEqual([]);
+    expect(yardsOf(town(true).shape)).toEqual([]);
   });
 
   test('the stock: starts with a little, a cut adds one (six at most), spending takes from the fullest', () => {

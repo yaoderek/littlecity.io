@@ -2,8 +2,9 @@
 // promises: a sawpit and a quarry at work, a second of each beside an empty house at work too (Home 12: every
 // place works the moment it stands), 12 blocks.
 import { afterAll, describe, expect, test } from 'vitest';
-import { setMapSize } from '@/core/grid';
+import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
+import { NEAR_SIZE } from '@/world/big/chart';
 import { setBuildGate } from '@/world/world';
 import { isShut } from '@/life/lights/work/shut';
 import { readyBoot } from '../lights-ready';
@@ -49,8 +50,10 @@ describe('ready=works', () => {
         expect(isShut(y), `${kind} not shut: ${why}`).toBe(false); // a yard makes blocks, not gold: no rate
       }
     }
-    // The yards are drawn: the saw shed, the cut face and the stone cart.
-    const variants = dressing.props.filter((p) => p.type === 'work-yard').map((p) => p.variant).sort();
+    // The yards are drawn: the saw shed, the cut face and the stone cart. (On the near sea, the player's: since
+    // Slice 03e a yard needs no Flag, so the wonders' own cottages with a patch of path have theirs too.)
+    const near = (c: number): boolean => keyX(c) < NEAR_SIZE && keyZ(c) < NEAR_SIZE;
+    const variants = dressing.props.filter((p) => p.type === 'work-yard' && 'cell' in p.at && near((p.at as { cell: number }).cell)).map((p) => p.variant).sort();
     expect(variants).toEqual(['cut-face', 'cut-face', 'saw-shed', 'saw-shed', 'stone-cart', 'stone-cart']);
     // An empty house: more homes than people.
     expect(e.homes, why).toBeGreaterThan(e.people);
