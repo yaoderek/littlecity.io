@@ -14,7 +14,8 @@
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
-import { headingOf } from '@/empire/voyage/sailing';
+import type { CraftKind } from '@/empire/lights/sea/tuning';
+import { drawnHullOf, headingOf, hullGap } from '@/empire/voyage/sailing';
 import type { WorldNation } from '@/world/big/nations';
 import { inTheDay } from '../../fighting/day';
 import fleet from '../../fighting/fleet/fleet.rules';
@@ -27,6 +28,8 @@ import redFort, { N, NATION, SHIPS, siteOf } from './red-fort.rules';
 export const OFF = { out: 5, apart: 6, seen: 12 } as const;
 /** How far off their jetty her galleon lies in the harbour scene (columns), her bow on it (to HELM_OFF + 12 where the water is narrow). */
 export const HELM_OFF = 30;
+/** (08c) Seconds of play before a burnt hulk may come by her in the fort's scenes. */
+export const NO_HULK = 3600;
 
 type Phase = 'harbour' | 'landing' | 'won';
 type Ship = { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null };
@@ -62,12 +65,28 @@ function atHerHelm({ st, state }: Pick<SceneKit, 'st' | 'state'>, id: number, x:
   state.voyage = { craft: id, ships: { [String(id)]: { x, z, heading } } };
 }
 
+/**
+ * (08c) Three cogs of hers on every seed: the `fleet` base launches them from the town's yard where it has one (seed
+ * 7); where it has none (seeds 1, 12, 23) they are WRITTEN, as the galleon is, so every seed's fort plays.
+ */
+function threeCogs(st: SceneKit['st']): void {
+  const s = st.e.snapshot() as Record<string, unknown> & { ships: Ship[]; nextShip?: number };
+  const have = s.ships.filter((x) => x.kind === 'cog').length;
+  if (have >= 3) return;
+  let id = Math.max(0, ...s.ships.map((x) => x.id));
+  for (let i = have; i < 3; i++) s.ships.push({ id: ++id, kind: 'cog', state: 'idle', startedAt: 0, yard: s.ships[0]?.yard ?? '', route: null });
+  s.nextShip = id + 1;
+  st.e = st.fresh(s);
+  st.look();
+}
+
 /** The scene of `phase`; null (the look unchanged) on a world with no fort of theirs. */
 export function setUp(kit: SceneKit, phase: Phase): SceneKit['look'] | null {
   const { st, seed, look } = kit;
   const nation = (st.g.plan.nations ?? []).find((n) => n.id === NATION) as WorldNation | undefined;
   if (!nation) return null;
   const site = siteOf(nation);
+  threeCogs(st);
   const cogs = (st.e.snapshot() as { ships: Ship[] }).ships.filter((x) => x.kind === 'cog').slice(0, 3);
   if (cogs.length < 2) return null;
   litBefore(kit);
@@ -86,6 +105,10 @@ export function setUp(kit: SceneKit, phase: Phase): SceneKit['look'] | null {
       ships.push({ id, kind: 'galleon', state: 'idle', startedAt: 0, yard: ships[0]?.yard ?? '', route: null });
       s.nextShip = id + 1;
       const content = s.content as Record<string, unknown>;
+      // (08c) No burnt hulk adrift by her as she comes to the fort, and none for an hour of play: her ships would
+      // sink it at once ("Sunk. Her timber floats." before any fight, seen on the dev site at fc36931d).
+      const played = typeof s.played === 'number' ? s.played : 0;
+      content.hulk = { ...(content.hulk as object | undefined), at: null, taken: 0, timber: null, next: played + NO_HULK };
       const all = Array.from({ length: SHIPS }, (_, i) => i);
       if (phase === 'landing') content['red-fort'] = { site, sunk: all, laid: all, open: true, told: false, beaten: false };
       if (phase === 'won') {
@@ -161,11 +184,19 @@ export function setUp(kit: SceneKit, phase: Phase): SceneKit['look'] | null {
   const h = headingOf(to.x - at.x, to.z - at.z);
   // (Where the water is too narrow for them abreast there, the rest lie further out, toward the mouth.)
   const apart = phase === 'landing' ? 3.5 : OFF.apart;
+  // (08c) Each her own hull's room: a column taken only with a column of water between her hull as drawn and every
+  // hull laid before her (her galleon's is half as long again as a cog's).
   const spots: { x: number; z: number }[] = [];
+  const hullAt = (i: number, q: { x: number; z: number }) => {
+    const [long, beam] = drawnHullOf((mine[i]?.kind ?? 'cog') as CraftKind);
+    return { x: q.x, z: q.z, heading: h, long, beam };
+  };
   for (let k = 0; k <= 12 && spots.length < mine.length; k++) {
     const p = { x: at.x + (at.x - to.x) * 0.1 * k, z: at.z + (at.z - to.z) * 0.1 * k };
     for (const q of abreast(st, p.x, p.z, h, mine.length, apart)) {
-      if (spots.length < mine.length && spots.every((o) => Math.hypot(o.x - q.x, o.z - q.z) >= apart - 0.75)) spots.push(q);
+      if (spots.length >= mine.length) break;
+      const b = hullAt(spots.length, q);
+      if (spots.every((o, j) => Math.hypot(o.x - q.x, o.z - q.z) >= apart - 0.75 && hullGap(b, hullAt(j, o)) >= 1)) spots.push(q);
     }
   }
   // (08b) She at her galleon's helm where it lies (the landing: E lands her squads on the beach).

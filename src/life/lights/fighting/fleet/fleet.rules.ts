@@ -68,6 +68,13 @@ export const FLEET = {
   /** How far from a garrison its beach is looked for (columns). */
   beach: 30,
   setDown: 4,
+  /**
+   * (Lighthouses 08c) E lands the squads on every ship of hers carrying any within `landFrom` columns of the point
+   * ashore, not only the ones in her line; each lies off the beach with FLEET.room of water round her hull as drawn,
+   * and one held on her run in within `wade` columns of the point ashore sets her squads down where she lies.
+   */
+  landFrom: 40,
+  wade: 6,
   /** Way-finding: columns of sea round the ships and their point it looks over, at least. */
   box: 24,
   /** (Sea 19d) Seconds she makes no way before her way is laid again from where she lies. */
@@ -108,6 +115,9 @@ export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
  * it does not bear; seconds in the air; reload; the ring nobody's hand is on (one ball in two hits a FOE_HULL).
  */
 export const FLEET_GUN = { reach: 12, arc: 35, flight: 0.9, reload: 3.6, own: FOE_HULL * Math.SQRT2 } as const;
+
+/** (Lighthouses 08c) Her pace at the helm (columns a second) under which she lies to: her ships lay their ways round her. */
+const LYING = 0.5;
 
 /** Half a hull (columns): reach is measured from her bow, middle or stern. */
 const HALF = 1.5;
@@ -563,7 +573,16 @@ export default defineRules<FleetBag, Fleet>({
     // Keeper on it (the Keeper's step: other ships of hers kept off, the bow brought round before she stays put). Laid
     // again when her point moves (a foe she closes on), when anything is built, or when she has been held
     // FLEET.relay seconds. Not saved: laid again from where she lies.
-    const under = new Set<string>();
+    // (Lighthouses 08c) When each was last under way (seconds of play): one that sails no more (her landing done,
+    // no station for her) lies still, and is laid round, from half a second on.
+    const underAt = new Map<string, number>();
+    const under = {
+      has: (k: string): boolean => s.played - (underAt.get(k) ?? -Infinity) <= 0.5,
+      add: (k: string): void => void underAt.set(k, s.played),
+      delete: (k: string): boolean => underAt.delete(k),
+    };
+    /** (Lighthouses 08c) Each ship's nearest yet to the point she sails for, and since when (seconds of play). */
+    const gaining = new Map<string, { tx: number; tz: number; best: number; since: number }>();
     const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number; held: number; clear: { moves: { heading: number; by: number }[]; wait: number } | null; quit: boolean }>();
 
     // ── her ships, for the foes to see ──
@@ -646,16 +665,20 @@ export default defineRules<FleetBag, Fleet>({
         }
         // Her wake, (i + 1) of her lengths astern along it.
         let want = (i + 1) * back, at = { x: her.x, z: her.z };
+        let found = false;
         for (const p of wake) {
           const d = Math.hypot(p.x - at.x, p.z - at.z);
           if (d >= want) {
             at = { x: at.x + ((p.x - at.x) * want) / d, z: at.z + ((p.z - at.z) * want) / d };
+            found = true;
             break;
           }
           want -= d;
           at = p;
         }
-        out.set(k, { x: at.x, z: at.z, heading: her.heading });
+        // (Lighthouses 08c) Her wake shorter than that (she has lain to there): no station, she lies where she is
+        // (before, the wake's end, under her own hull, drew the ship onto her).
+        if (found) out.set(k, { x: at.x, z: at.z, heading: her.heading });
       });
       return out;
     }
@@ -728,6 +751,49 @@ export default defineRules<FleetBag, Fleet>({
       });
       return out;
     }
+    /**
+     * (Lighthouses 08c) Where each ship landing at (ax, az) lies off its beach: water reachable from (tx, tz), her hull
+     * as drawn (her bow on the point ashore) on open water and FLEET.room clear of every other ship of hers (where the
+     * others lie now, hers at the helm among them, and the spots already given), nearest the point ashore first; the
+     * ships, nearest first, take them in turn. Null: not one fits (the old spread is used).
+     */
+    function landSpots(keys: string[], tx: number, tz: number, ax: number, az: number): Map<string, { x: number; z: number }> | null {
+      seaNow();
+      const from = keys.map((k) => whereOf(k)!);
+      const f = fieldTo(tx, tz, from);
+      if (stepsAt(f, tx, tz) !== 0) return null;
+      const hk = helmKey(), her = atHelmOf(ctx);
+      const taken: HullBox[] = afloat()
+        .filter((k) => !keys.includes(k) && !gone(k))
+        .map((k) => {
+          const p = k === hk && her ? her : whereOf(k);
+          return p && fin(p.x, p.z) ? drawn(k, p) : null;
+        })
+        .filter((b): b is HullBox => !!b);
+      const cx = Math.floor(tx), cz = Math.floor(tz), R = 10;
+      const cands: { x: number; z: number; d: number }[] = [];
+      for (let dz = -R; dz <= R; dz++)
+        for (let dx = -R; dx <= R; dx++) {
+          const x = cx + dx + 0.5, z = cz + dz + 0.5;
+          if (stepsAt(f, x, z) < 0 || !water(x, z)) continue;
+          cands.push({ x, z, d: Math.hypot(x - ax, z - az) });
+        }
+      cands.sort((a, b) => a.d - b.d || a.x - b.x || a.z - b.z);
+      const ships = keys.map((k, i) => ({ k, d: Math.hypot(from[i]!.x - ax, from[i]!.z - az) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+      const out = new Map<string, { x: number; z: number }>();
+      for (const sh of ships) {
+        for (const c of cands) {
+          const h = headingOf(ax - c.x, az - c.z);
+          const b = drawn(sh.k, { x: c.x, z: c.z, heading: h });
+          if (solid && depthIn(solid, boxOf(sh.k, c.x, c.z, h)) > SOLID_TOL) continue;
+          if (taken.some((o) => hullGap(b, o) < FLEET.room)) continue;
+          out.set(sh.k, { x: c.x, z: c.z });
+          taken.push(b);
+          break;
+        }
+      }
+      return out.size === keys.length ? out : null;
+    }
     /** The water nearest a point ashore, its column within FLEET.shore columns of a water column, that her picked
      *  ships (none picked: any of hers afloat) can reach by water: never a pond or a stream cut off from the sea
      *  (null: none, or the point is not ashore). */
@@ -762,6 +828,17 @@ export default defineRules<FleetBag, Fleet>({
       if (!solid) return false;
       const box = boxOf(key, 0, 0, 0);
       let w = ways.get(key);
+      // (Lighthouses 08c) No nearer her point in FLEET.relay * 2 seconds (eased off another of hers each tick, her way
+      // laid afresh each tick from there, so never seen held): she is held, and her way is laid round them.
+      {
+        const d = Math.hypot(tx - o.x, tz - o.z), p = gaining.get(key);
+        if (!p || Math.hypot(p.tx - tx, p.tz - tz) > 1 || d < p.best - 0.5 || s.played < p.since) gaining.set(key, { tx, tz, best: d, since: s.played });
+        else if (w && s.played - p.since >= FLEET.relay * 2) {
+          w.keeper.waited = Math.max(w.keeper.waited, FLEET.relay);
+          if (w.astern < 0) w.astern = 0;
+          gaining.set(key, { tx, tz, best: d, since: s.played });
+        }
+      }
       // (Second builder) Held FLEET.relay seconds (a ship of hers lying across her way, her bow hard by a pier): her way
       // is laid again from where she lies, round her ships lying still as round a pier; held so again, she backs astern
       // her own length, slowly, else edges across either side, as far as her hull lies clear, and lays it again there.
@@ -812,6 +889,10 @@ export default defineRules<FleetBag, Fleet>({
         // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
         // (Order 11) And every foe afloat near, its room round it: a hulk or a longship lying across her way.
         const lying: HullBox[] = held > 0 ? foeHulls(o.x, o.z, 40) : [];
+        // (Lighthouses 08c) Hers at the helm lying to (as at a landing): her hull as drawn, its room round it, laid
+        // round from the first (else a way past her bow is laid again each tick as she is eased off her, for ever).
+        const hk = helmKey(), her = atHelmOf(ctx);
+        if (hk && hk !== key && her && herPace < LYING && Math.hypot(her.x - o.x, her.z - o.z) <= 40) lying.push(roomy(drawn(hk, her)));
         if (held % 2 === 1)
           for (const k2 of afloat()) {
             if (k2 === key || under.has(k2)) continue;
@@ -994,9 +1075,15 @@ export default defineRules<FleetBag, Fleet>({
       landAt(x, z) {
         const w = shoreWater(x, z);
         if (!w) return 0;
-        const keys = withHer().filter((k) => squadsOn(k).length > 0 && bag.out[k]!.order?.kind !== 'land');
+        // (Lighthouses 08c) Every ship of hers carrying squads within FLEET.landFrom of it, in her line or lying off.
+        const hk = helmKey();
+        const keys = afloat().filter((k) => {
+          if (k === hk || gone(k) || !squadsOn(k).length || bag.out[k]?.order?.kind === 'land') return false;
+          const p = whereOf(k);
+          return !!p && Math.hypot(p.x - x, p.z - z) <= FLEET.landFrom;
+        });
         return give(keys, (ks) => {
-          const spots = spread(ks, w.x, w.z);
+          const spots = landSpots(ks, w.x, w.z, x, z) ?? spread(ks, w.x, w.z);
           const out = new Map<string, FleetOrder>();
           for (const [k, p] of spots ?? []) out.set(k, { kind: 'land', x, z, wx: p.x, wz: p.z, since: null });
           return out;
@@ -1189,7 +1276,11 @@ export default defineRules<FleetBag, Fleet>({
               else broadside(key, o, f.x, f.z, dt);
             } else if (order?.kind === 'land') {
               if (order.since === null) {
-                if (sail(key, o, order.wx, order.wz, dt)) {
+                // (Lighthouses 08c) There, or held on her run in within FLEET.wade of the point ashore (held again
+                // and again, her water taken by the others lying there: within twice that): she lies to, they wade.
+                const there = sail(key, o, order.wx, order.wz, dt);
+                const held = ways.get(key)?.held ?? 0, off = Math.hypot(o.x - order.x, o.z - order.z);
+                if (there || (held > 0 && off <= FLEET.wade) || (held > 2 && off <= FLEET.wade * 2)) {
                   order.since = t;
                   changed = true;
                 }
@@ -1250,14 +1341,28 @@ export default defineRules<FleetBag, Fleet>({
               if (gap >= FLEET.clear) continue;
               const d = Math.hypot(o.x - p.x, o.z - p.z) || 1e-6, ux = (o.x - p.x) / d || 1, uz = (o.z - p.z) / d;
               const step = Math.min(FLEET.clear - gap + 0.01, FLEET.ease * dt);
+              let eased = false;
               for (const [vx, vz] of [[ux, uz], [-uz, ux], [uz, -ux]] as const) {
                 const x = o.x + vx * step, z = o.z + vz * step;
                 if (water(x, z) && hullOk(k, o, x, z, o.heading) && hullGap(drawn(k, { x, z, heading: o.heading }), drawn(m, p)) > gap) {
                   [o.x, o.z] = [x, z];
                   changed = true;
+                  eased = true;
                   break;
                 }
               }
+              // (Lighthouses 08c) She can be eased no way (hard by the shore), or both under way into each other: the
+              // other is too, if not hers at the helm.
+              const q = m === hk ? null : bag.out[m];
+              if (q && (!eased || hullGap(drawn(k, o), drawn(m, q)) < FLEET.clear / 2))
+                for (const [vx, vz] of [[-ux, -uz], [uz, -ux], [-uz, ux]] as const) {
+                  const x = q.x + vx * step, z = q.z + vz * step;
+                  if (water(x, z) && hullOk(m, q, x, z, q.heading) && hullGap(drawn(m, { x, z, heading: q.heading }), drawn(k, o)) > gap) {
+                    [q.x, q.z] = [x, z];
+                    changed = true;
+                    break;
+                  }
+                }
             }
           }
         }
