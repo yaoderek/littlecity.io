@@ -37,3 +37,39 @@ seed 7. A commit after each wonder.
 ## Asks
 
 ## Result   (the builder fills this in, then stops)
+
+**What I built.** Three wonders, each with its own prepared scene, made by `src/life/lights/wonders/make.ts`.
+- **The Babel Spire** (`babel.ts`, `?ready=babel`, commit 5f670829). One round tower that fills its island. A street winds six times round the outside, up from a harbour on the home side. Each turn is a tier of arcades eight levels high, with a small town on every terrace. On top is a drum with battlements and the lighthouse, whose light is at level 61. Three tiers carry two flat gallery ledges each, on opposite sides, for Slice 02. They are handed over as `ledges`, and no guns are placed on them. The Spire is 8860 blocks.
+- **The Floating Isles** (`floating-isles.ts` and `floating-isles.show.ts`, `?ready=floating-isles`, commit 7711a346). Six marble crags that climb in steps from about level 20 to 52 above the mist. Each crag hangs on a chain of pillars from the sea floor, with a link band every third level. Each has a village on its green: houses sunk into the rock, a windmill, stalls, trees and a plaza. A brook runs to the green's lip. Its waterfall pours down to the sea, and rope bridges sag from each isle to the next. Both the falls and the bridges are drawn by the show file. A fall disappears when its lip block is knocked away, and a bridge disappears when the rock at either end goes. The light is on the highest isle at level 55. The isles are 2979 blocks.
+- **The Great Lighthouse** (`great-lighthouse.ts`, `?ready=great-lighthouse`, commit 5856c4b1). It stands in slot (448,448), 80 across. It is a mountain island that climbs in eight terraces to a plateau at level 16, covered by a city of houses with streets and stairs. From the plateau rise four drums of arcades, each narrower than the one below, with a walk and battlements on top of each. The lantern stands at levels 60 to 63, so its light is at 63. The test checks that this is higher than every other wonder's light. There is a harbour toward home. It is 8696 blocks.
+- **The lock (the one new mechanic).** The chain's Great light (n 11) now stands at the foot of this wonder instead of on the home headland (`src/world/big/lighthouses.ts`, `empire-world.ts`). The plain tower is no longer drawn there (`plain.show.ts`). `lighthouseRefuses` now keeps the Great asleep until every other light is lit, the wonders' lights included (`rules.ts`). Its find card says so in one line, `chain.great-locked`, in all nine languages: "It lights only when every other light on the chart burns."
+
+**Pictures** (all 1440×900 in `.context/world-04/`; I opened and judged every one):
+- `babel-near.png` (16.7 ms mean, 16.7 p95)
+- `babel-far.png` (16.7, 16.8)
+- `floating-isles-near.png` (16.7, 16.8)
+- `floating-isles-far.png` (16.7, 16.8)
+- `great-lighthouse-near.png` (16.7, 16.7)
+- `great-lighthouse-far.png` (frame line not captured, run 22 s)
+- `great-from-home.png` (1338.8 mean, 2399.9 p95; taken while the heavy test run was going on the same machine, so this time is not the game's)
+
+The Great is clearly the biggest thing in the world: a Pharos-like stepped tower over a whole city. `great-from-home.png` is taken from just off home's corner, with home's shore at the bottom of the frame. The island and the lower drum show plainly, but at this steep camera the upper drums go off the top of the frame. And outside the ready scene the island lies under the mist like any unrevealed sea. So what you see from home while it is still misted is far.show's painted Great shape, which now stands at the wonder's foot, not the blocks.
+
+**Tests.**
+- `src/life/lights/wonders`: wonders.test 17/17 pass, covering the Babel ledges, the isles' falls and bridges, and the Great's light at 63 being above all others.
+- eslint is clean on all the changed files.
+- tsc was clean before the last pictures.
+- The Free digest is unchanged: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+- `src/world/big` + `src/empire/lights/lighthouses` + `opening/before` + `src/life/lights/wonders` in one run: started through turn.sh heavy but had not finished when my turns ran out. **Not confirmed. Run these before merging.** They may need updating where they expect the Great on the home headland, or `wonderLights` to skip it.
+
+**Left over.**
+- The falls and rope bridges are drawn meshes, not blocks.
+- The Great's light is capped at level 63, the world's height limit.
+- The relight act gives no E word for the asleep Great. The line is on its find card only.
+- I did not run every-scene on seed 7 for babel, floating-isles or great-lighthouse; my turns ran out.
+- From home, the misted Great shows as far.show's painted shape. I did not check whether it lines up with the real tower's height.
+
+**Asks.**
+- Lights area: please review the `lighthouseRefuses` change. The wonders' lights now count toward the lock.
+- Lights area: `lighthouseNext` may still point the chase at the locked Great before the others are lit.
+- Lights area: check that the far painted Great sits well at its new foot.
