@@ -20,7 +20,7 @@
 //
 // (World 01.) The world is made on the near sea, NEAR_SIZE a side (as every Empire's always was), and laid in
 // the first corner of the hand-made chart (./chart.ts, CHART_SIZE a side): the same columns, the same cell
-// keys, the sea round it only wider. An Empire begun on the chart (landing 4) also has its wonders stamped
+// keys, the sea round it only wider. An Empire begun on the chart (landing 4, and 5 on the wide chart) also has its wonders stamped
 // into their slots beyond the near sea (./wonders.ts); one saved before it has open sea there.
 //
 // Pure and seeded. `plan` is plain data later stages read: the landing and its fire, every landmass with
@@ -295,7 +295,9 @@ const HOME_ACROSS: [number, number] = [62, 72];
  */
 export function generateEmpireWorld(seed: number, opts: { nations?: boolean; landing?: Shape } = {}): EmpireWorld {
   const landing = opts.landing ?? 1;
-  return onChart(nearWorld(seed, { nations: opts.nations, landing: landing === 4 ? 3 : landing }), landing === 4);
+  // (World 06) 4 and 5 are both the near sea landed as 3 on the chart with its wonders: the chart is the wide one now,
+  // so a shape 4 save's wonders stand at the new slots (its record is moved there on load, ./save.ts `relayRecord`).
+  return onChart(nearWorld(seed, { nations: opts.nations, landing: landing >= 4 ? 3 : (landing as 1 | 2 | 3) }), landing >= 4);
 }
 
 /** The seeded world on the near sea (NEAR_SIZE a side), as every Empire's world was made before the chart. */
@@ -333,15 +335,16 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: 1 | 2 | 3 }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 4;
+export const LANDING = 5;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
- * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders).
+ * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
+ * chart, 1024 a side, the wonders spread out). 4 is never made new: a shape 4 save is moved onto 5 when it opens.
  */
-export type Shape = 1 | 2 | 3 | 4;
+export type Shape = 1 | 2 | 3 | 4 | 5;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 ? v : 1;
 }
 
 /**
@@ -391,7 +394,7 @@ export function landingOnChart(l: WorldPlan['landing'], n = NEAR_SIZE): WorldPla
 export function generateLanding(seed: number, opts: { landing?: Shape } = {}): Pick<EmpireWorld, 'terrain'> & { landing: WorldPlan['landing']; blocks: ReadonlyMap<CellKey, Block> } {
   // (World 01: a landing on the chart is shaped as 3; the landing alone is on the near sea's own map.)
   const v = opts.landing ?? LANDING;
-  const g = generate(seed, 0, false, v === 4 ? 3 : v, true, 0);
+  const g = generate(seed, 0, false, v >= 4 ? 3 : (v as 1 | 2 | 3), true, 0);
   return { terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks };
 }
 
