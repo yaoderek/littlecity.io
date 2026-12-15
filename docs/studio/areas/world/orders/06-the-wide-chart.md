@@ -197,5 +197,130 @@ Results in this folder.
 
 ## Asks
 (the builder writes asks to other areas here)
+- **Platform (14b, `src/app/main.ts`):** about line 781, `mineFrom` still tests `seq >= baseSeq` for "hers". After a
+  re-lay the world's new outer pieces have seqs above `baseSeq`. It should ask `isWorlds(seq, state)` from
+  `src/empire/lights/shared/own.ts`, which knows the `laid` ranges. I kept out of main.ts as the brief asked.
+- **Platform / Resolve (touched outside my area, for the size; output unchanged, free digest unchanged):**
+  - `src/resolve/engine/reuse.ts`: the reuse box now starts at `Infinity`/`-1`, not at 99. At 99 every scope on the
+    wide chart reached column 99 and districts were dressed again for nothing.
+  - `src/rules/roles/cannon-aim.ts`: `seaAim` searches ring by ring. A new test compares it with the old full
+    scan.
+  - `src/render/index.ts`: far silhouettes are pooled `FAR_TILE` = 4 chunks a side. With one pool per chunk the
+    wide chart had about 5,800 draw calls a frame.
+  - `src/rules/life/ship-routes.ts` and `sea-lanes.fact.ts`: mask hashes are taken a word at a time (`maskHash`).
+  - Not changed: `src/resolve/facts/lib.ts:91` and `src/rules/.../facades.fact.ts:176` also start boxes at 99, the
+    same trap. Look at them.
+- **Look (`cloud.ts`):** `seaInto` packing caps coordinates at 511. Mist and cloud beyond 511 need a wider packing.
+- **Lighthouses:** when road lights come (step 6, not done), `lighthouseRefuses` in
+  `src/empire/lights/lighthouses/rules.ts` must count only lights n 1 to 20 toward the Great's lock. Road lights are
+  numbered from 21.
 
 ## Result   (the builder fills this in, then stops)
+
+**Done: the save-safe core.** That is the chart, the moved wonders, and the old-save move with its fixture test,
+the parts the brief named. Steps 4 (regions), 6 (road lights and bell buoys) and 9 (scenes and fly-over) are not
+done; see Next. Branch `studio/world/06-wide-chart`, not merged or pushed.
+
+Commits:
+- `d7976f64` **Step 1.** A real old save, written by the trunk's own code before any change:
+  `src/world/big/fixtures/shape4-save.json` and the `make-shape4-save.mjs` that wrote it. It is landing shape 4,
+  seed 7, on the 512 chart, and holds:
+  - her 40 pieces round the fire;
+  - 5 pieces on ground she raised on the Cathedral's old island;
+  - the World Tree lit;
+  - a cog at home and a skiff out at (300, 300).
+- `6aff6102` **Step 2.** Keys to 10 bits, MAP_MAX 1024. Every key and column key below 512 is the number it was.
+  `grid.test` checks that against a copy of the trunk's functions over every column of 512 × 512.
+- `0e4e992b` **Steps 3 and 5.** CHART_SIZE is 1024 in sixteen blocks of 256, with one wonder in the middle of its
+  own block and none in the near sea's. A new Empire lands as shape 5. The near sea is unchanged: `before.test`
+  and `no-throw` pass without re-taking a fingerprint. Wonder places:
+
+  | Wonder | x, z |
+  |---|---|
+  | World Tree | 412, 96 |
+  | Upside-down | 652, 150 |
+  | Cathedral | 392, 372 |
+  | Sky Village | 104, 404 |
+  | Babel | 904, 128 |
+  | Sea Wall | 628, 424 |
+  | Star Fortress | 360, 660 |
+  | Colossus | 388, 904 |
+  | Floating Isles | 650, 630 |
+  | Great | 896, 896 |
+
+- `31cd0882` **Step 7.** The old-save move, as WORLD-PLAN §3:
+  - `relay.ts` and `outerHash()`, with a recipe `version`;
+  - the `laid` ranges, with `isWorlds()` replacing every `seq >= baseSeq` test in my files;
+  - `ground` kept under her outer pieces;
+  - lit and taken states kept by id;
+  - outer ships brought to her home berth.
+
+  `save-shape5.test.ts` opens the fixture through `bootLights` from a shelf, as a player would. It checks every
+  point in step 7, then saves and opens again to show that nothing changes.
+- `2991213a` **Step 8.**
+  - CHAIN.map follows the chart.
+  - Wonder prices are 12 a column up to 400, then 4 a column, rounded to 100 and capped at 7,000.
+  - A light's footprint key is `x | z << 11`.
+- `4d86b293` **Speed and a trap.**
+  - Reuse scopes start empty.
+  - Gun aim searches ring by ring.
+  - SLOTS stay in the trunk's order. A wonder's light number is 12 plus its index in SLOTS, so reordering SLOTS
+    loses her lit wonders.
+  - The gun, pin and conquest tests now take the Colossus from `slotOf`.
+- `96147d83` Far silhouettes are pooled 4 × 4 chunks.
+- `8d4704e7` Sea masks are hashed a word at a time.
+
+Tests (`tools/turn.sh heavy`, targeted):
+- Last run, all pass: `core/grid`, `world/big/chart`, `world/big/save-shape5`, `opening/before`,
+  `roles/cannon-aim`, `resolve/districts-lazy`, `rules/life/ship-routes`, `life/boats`.
+- Earlier during the work: `src/world/big` (with no-throw), `empire/lights/shared`, `empire/lights/lighthouses`,
+  `life/lights/wonders`, and the wonder-guns, pins and conquest tests.
+- Two failures were already failing on the trunk before this work: `staffing.test` ("a new town's places pay…") and
+  `own.test` ("an allied town…").
+- tsc and eslint are clean on the changed files.
+- The free digest is `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` before and after.
+
+Speed (`tools/empire-speed.mjs`, 1440 × 900, first frame = loader gone):
+- Before the speed commits, the branch was much slower: home 5.71 s against the trunk's 4.08 s, open sea 9.61 s
+  against 6.42 s. The far pools also gave about 5,800 draws a frame.
+- Last pair, same session, branch then trunk:
+
+  | Scene | Branch first frame | Trunk first frame | Steady frame |
+  |---|---|---|---|
+  | Home | 5.63 s | 4.95 s | 16.7 ms on both |
+  | Open sea | 8.89 s | 8.33 s | 16.7 ms on both |
+
+  Draw is 2.8 to 4.0 ms on the branch against 1.0 to 2.9 ms on the trunk.
+- **The bigger map still starts about 0.6 to 0.7 s slower.** This misses the brief's "must not make startup
+  slower". The machine is shared, so single runs vary by about ±0.8 s.
+- Generating seed 7 takes about 1.7 s on both 512 and 1024, inside the +1.5 s rule.
+
+Pictures in `.context/world-06/`, 1440 × 900, each one opened:
+- `world-map-cathedral.png`: the map (M) zoomed out over the whole chart. Home is at the top left and the Drowned
+  Cathedral at its new place in the middle; the mist covers the rest.
+- `world-map.png`: the same view from a new Empire. Only home shows.
+- `cathedral.png`: `ready=cathedral`, the Cathedral standing at its new slot.
+- Not taken, because their scenes do not exist yet: `chart.png`, `road.png`, `old-save-home.png`,
+  `old-save-cathedral.png`, `world-tree-far.png`.
+
+Next (a fresh order each):
+1. **Start time.** Close the remaining 0.6 s. Profile of the open-sea start, branch against trunk:
+
+   | Cost | Branch | Trunk |
+   |---|---|---|
+   | dressingRules | 3.0 s | 1.3 s |
+   | L41 river-barge fact | 2.2 s | 0.9 s |
+   | L42 `passingLine` | 1.2 s | — |
+   | `seaField` | 0.9 s | 0.2 s |
+   | `computeLane` | 0.7 s | — |
+   | `largestSquare` | 0.46 s | 0.09 s |
+
+   All of these allocate or scan full-map arrays: `lazySeaField`'s 2049² `Float32Array` per field,
+   `columnDistance`, the obstacle masks. They should be limited to the scan box.
+2. **Step 4, regions.** Fifteen region files, `REGIONS` and `regionOf`, and the names on the map in nine languages.
+3. **Step 6, road lights and bell buoys.** Includes the reach test on seeds 1 to 12, the buoy said-line in nine
+   languages, and the Lighthouses lock (see Asks).
+4. **Step 9, scenes.** `ready=chart`, `road`, `old-save` and `flyover`, then the five pictures listed in "Done
+   when", and the fly-over numbers. `open-sea.scene.ts`'s note that three wonders stand ahead is no longer true with
+   the wonders moved: re-aim it or reword it.
+
