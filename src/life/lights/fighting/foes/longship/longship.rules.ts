@@ -100,6 +100,14 @@ export function placeLongships(ctx: Ctx, id: string, n: number, home: { x: numbe
   byCtx.get(ctx)?.place(id, n, home, radius);
 }
 
+/**
+ * (Lighthouses 08) Lays band `id` at these points now, its home water the circle `home`: a lighthouse's own harbour
+ * (the Red Fort's berths by their jetty), not the open water `placeLongships` looks for. Replaces any band of that id.
+ */
+export function layLongships(ctx: Ctx, id: string, at: readonly { x: number; z: number; heading: number }[], home: { x: number; z: number; r: number }): void {
+  byCtx.get(ctx)?.lay(id, at, home);
+}
+
 /** Every longship of band `id` is sunk. */
 export function beaten(ctx: Ctx, id: string): boolean {
   return byCtx.get(ctx)?.beaten(id) ?? false;
