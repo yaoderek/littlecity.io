@@ -2,7 +2,7 @@
 // highlighted with a red pin"). Pure: read from the rules, drawn by ./pins.show.ts.
 //
 // Near a guarded place, every gun of it that stands is pinned: a guarded wonder's guns of blocks
-// (../wonder-guns) while she is within its half-width and PIN.near columns of its middle; the Red Fort's longships
+// (../wonder-guns; World 08: a guarded place's too) while she is within its half-width and PIN.near columns of its middle; the Red Fort's longships
 // afloat (../../lighthouses/red-fort) while the Red Sails are not beaten and she is within their home water and
 // PIN.near columns more. A gun lost (its tower in rubble, its longship sunk) is no longer pinned; a place
 // conquered has none left.
@@ -10,7 +10,6 @@
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Foe } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
-import { slotOf } from '@/world/big/chart';
 import redFort, { BAND } from '../../lighthouses/red-fort/red-fort.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 
@@ -47,8 +46,7 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
     for (const g of guns.standing()) {
       let close = near.get(g.wonder);
       if (close === undefined) {
-        const slot = slotOf(g.wonder);
-        close = !!slot && Math.hypot(slot.x - her.x, slot.z - her.z) <= slot.across / 2 + PIN.near;
+        close = Math.hypot(g.near.x - her.x, g.near.z - her.z) <= g.near.r + PIN.near;
         near.set(g.wonder, close);
       }
       if (close) out.push({ id: g.id, x: g.x, y: g.muzzle + PIN.overGun, z: g.z });

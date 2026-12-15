@@ -16,6 +16,11 @@
 // While any gun of a wonder stands its light cannot be lit: `gunsStanding(ctx, id)` says how many stand, for the
 // wonder's light to ask (its guard).
 //
+// (World 08) A guarded place of the chart (an outpost, an armed watchtower: @/world/big/places `isGuarded`) has
+// guns of blocks too, found and fought the same way: `guardedBoxes` is the one list looked through, the guarded
+// slots and the guarded places, and `gunsStanding(ctx, id)` answers for a place's id as for a wonder's. A gun's
+// `wonder` is the id of what it guards, whichever it is.
+//
 // Its bag (`state.content['wonder-guns']`) is empty: everything is read from the world.
 
 import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
@@ -27,6 +32,8 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { SLOTS, slotBox } from '@/world/big/chart';
 import { WONDER_N } from '@/world/big/lighthouses';
+import { isGuarded, placesOn } from '@/world/big/places';
+import { REGIONS } from '@/world/big/regions';
 import { ruinStage } from '@/world/damage';
 
 export const WGUN = {
@@ -50,11 +57,30 @@ export const isWonderGun = (id: string): boolean => id.startsWith('wgun-');
 /** A gun of a wonder: its id, its wonder's, its cannon's cell, where it stands (columns) and its muzzle's height (world units). */
 export interface WonderGun {
   id: string;
+  /** What it guards: a wonder's slot id, or (World 08) a guarded place's id. */
   wonder: string;
   cell: CellKey;
   x: number;
   z: number;
   muzzle: number;
+  /** (World 08) What it guards: its middle and half its width (columns), for the pins (../pins). */
+  near: { x: number; z: number; r: number };
+}
+
+/** (World 08) A thing with guns of blocks: a guarded wonder's slot, or a guarded place; its box and middle (columns). */
+export interface GuardedBox {
+  id: string;
+  box: readonly [number, number, number, number];
+  x: number;
+  z: number;
+  r: number;
+}
+
+/** (World 08) Every box looked through for guns: the guarded slots, then the guarded places of the chart's regions. */
+export function guardedBoxes(seed: number): GuardedBox[] {
+  const out: GuardedBox[] = SLOTS.filter((s) => s.guarded).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2 }));
+  for (const p of placesOn(REGIONS, seed)) if (isGuarded(p)) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2 });
+  return out;
 }
 
 /** A blast due on a gun's tower: where (world units) and when (seconds of play). */
@@ -124,9 +150,10 @@ export function gunsStanding(ctx: Ctx, wonder: string): number {
 export default defineRules<Record<string, never>, WonderGuns>({
   name: 'wonder-guns',
   read: () => ({}),
-  install({ ctx }) {
+  install({ ctx, seed }) {
     const s = ctx.s;
     const all: WonderGun[] = [];
+    let boxes: GuardedBox[] | null = null;
     /** The wonders whose guns were found (a wonder with none found is looked for again, every WGUN.look seconds). */
     const found = new Set<string>();
     let lookedAt = -Infinity, lookedIn: World | null = null;
@@ -144,13 +171,14 @@ export default defineRules<Record<string, never>, WonderGuns>({
       if (!w || w === lookedIn || s.played - lookedAt < WGUN.look) return;
       lookedAt = s.played;
       lookedIn = w;
-      for (const slot of SLOTS) {
-        if (!slot.guarded || found.has(slot.id)) continue;
-        const cells = gunsIn(w, slotBox(slot));
+      for (const g of (boxes ??= guardedBoxes(seed))) {
+        if (found.has(g.id)) continue;
+        const cells = gunsIn(w, g.box);
         if (!cells.length) continue;
-        found.add(slot.id);
+        found.add(g.id);
+        const near = { x: g.x, z: g.z, r: g.r };
         cells.forEach((cell, i) =>
-          all.push({ id: `wgun-${slot.id}-${i}`, wonder: slot.id, cell, x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, muzzle: (keyY(cell) + 0.45) * CELL_H }),
+          all.push({ id: `wgun-${g.id}-${i}`, wonder: g.id, cell, x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, muzzle: (keyY(cell) + 0.45) * CELL_H, near }),
         );
         upIn = null;
       }

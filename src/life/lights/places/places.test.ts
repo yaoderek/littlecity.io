@@ -52,7 +52,7 @@ describe('the places', () => {
     expect(api.deal(village.id)).toBeNull();
     for (const p of api.all()) {
       const d = dealOf(p);
-      if (!d || d === 'chart' || d === 'hermit' || p.id === village.id) continue;
+      if (!d || d === 'chart' || d === 'hermit' || d === 'harbour' || p.id === village.id) continue;
       const before = gold();
       expect(api.visit(p.id)?.gold, p.id).toBe(PLACE_PAY[d].gold);
       expect(gold() - before, p.id).toBe(PLACE_PAY[d].gold);

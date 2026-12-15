@@ -11,11 +11,20 @@
 // quiet: an old save, or a wonder whose guns were all down before this session first saw one stand (its light
 // lit, or every gun found already fallen), or a nation beaten when the save was loaded. Nothing else is saved;
 // an old save's missing or broken bag reads as nothing won.
+//
+// (World 08) A guarded place taken (an outpost: its guns down and its sloop gone, the places rules' `taken`) is
+// conquered too, as 'place:<id>', quiet if it was taken when the save was loaded; and a region of the chart that
+// is hers (@/empire/lights/places/territory.ts: its wonder lit, its outposts taken) as 'region:<id>', quiet if it
+// was hers already when the save was loaded.
 
 import type { Ctx } from '@/empire/lights/shared/context';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { NationId } from '@/empire/lights-api';
 import { SLOTS, type WonderSlot } from '@/world/big/chart';
+import { takenOf } from '@/empire/lights/places/taken';
+import { regionHers } from '@/empire/lights/places/territory';
+import { placesOn, type WorldPlace } from '@/world/big/places';
+import { REGIONS } from '@/world/big/regions';
 import { gunsFound, gunsStanding } from '../wonder-guns/wonder-guns.rules';
 
 export const CONQUEST = {
@@ -46,6 +55,10 @@ export interface Conquest {
 export const GUARDED: readonly WonderSlot[] = SLOTS.filter((s) => s.guarded && s.id !== 'great-lighthouse');
 export const fortId = (nation: NationId | string): string => `fort:${nation}`;
 export const isFort = (id: string): boolean => id.startsWith('fort:');
+export const placeConquest = (place: string): string => `place:${place}`;
+export const isPlace = (id: string): boolean => id.startsWith('place:');
+export const regionConquest = (region: string): string => `region:${region}`;
+export const isRegion = (id: string): boolean => id.startsWith('region:');
 
 const read = (saved: unknown): ConquestBag => {
   const won = saved && typeof saved === 'object' ? (saved as { won?: unknown }).won : null;
@@ -61,12 +74,17 @@ const beatenNations = (ctx: Ctx): string[] =>
 export default defineRules<ConquestBag, Conquest>({
   name: 'conquest',
   read,
-  install({ ctx, bag }) {
+  install({ ctx, bag, seed }) {
     const s = ctx.s;
+    let places: WorldPlace[] | null = null;
+    /** The regions hers when the save was loaded (each a quiet conquest). */
+    let hersAtLoad: Set<string> | null = null;
     /** Wonders seen this session with a gun standing: their last gun falling is a conquest made in play. */
     const fought = new Set<string>();
     /** The nations beaten when the save was loaded (each a quiet conquest). */
     let atLoad: Set<string> | null = null;
+    /** The places taken when the save was loaded (each a quiet conquest). */
+    let takenAtLoad: Set<string> | null = null;
     let fresh: Fresh[] = [];
     const isWon = (id: string): boolean => bag.won.includes(id);
     const win = (id: string, said: boolean): void => {
@@ -94,6 +112,26 @@ export default defineRules<ConquestBag, Conquest>({
           if (isWon(id)) continue;
           win(id, !atLoad.has(n));
           changed = true;
+        }
+        const taken = takenOf(ctx);
+        takenAtLoad ??= new Set(taken.map((p) => p.id));
+        for (const p of taken) {
+          const id = placeConquest(p.id);
+          if (isWon(id)) continue;
+          win(id, !takenAtLoad.has(p.id));
+          changed = true;
+        }
+        if (REGIONS.some((r) => !isWon(regionConquest(r.id)))) {
+          const ids = new Set(taken.map((p) => p.id));
+          places ??= placesOn(REGIONS, seed);
+          const hers = REGIONS.filter((r) => regionHers(r, places!, (l) => ctx.lighthouseLit(l), (id) => ids.has(id))).map((r) => r.id);
+          hersAtLoad ??= new Set(hers);
+          for (const r of hers) {
+            const id = regionConquest(r);
+            if (isWon(id)) continue;
+            win(id, !hersAtLoad.has(r));
+            changed = true;
+          }
         }
         if (fresh.length && fresh[0]!.at < s.played - CONQUEST.fresh) fresh = fresh.filter((f) => f.at >= s.played - CONQUEST.fresh);
         return changed;

@@ -16,6 +16,7 @@ import { findPieceYards } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
 import { isWorlds, ownerOf } from './own';
+import { takenOf } from '../places/taken';
 
 export function installLook(ctx: Ctx): void {
   const s = ctx.s;
@@ -41,6 +42,8 @@ export function installLook(ctx: Ctx): void {
     const joinedAt = [
       ...ctx.townList.filter((t) => ctx.townOf(t.id).joined).map((t) => ({ x: t.x, z: t.z })),
       ...s.forts.filter((f) => s.nations[f.id]?.beaten).map((f) => ({ x: f.x, z: f.z })),
+      // (World 08) The guarded places she has taken.
+      ...takenOf(ctx).map((p) => ({ x: p.x, z: p.z })),
     ];
     const ownKey = `${s.baseSeq}|${s.laid.length}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}`;
     if (!ctx.owner || ctx.ownerWorld !== w || ctx.ownerMask !== mask || ctx.ownerKey !== ownKey) {

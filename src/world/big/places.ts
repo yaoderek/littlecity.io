@@ -23,6 +23,12 @@ import type { StampInput } from './wonders';
 
 export type MarkKind = 'pier' | 'find' | 'door' | 'light' | 'guns' | 'chest';
 
+/**
+ * (World 08) A guarded place: its recipe marks `guns`, cannons of blocks that fight as a guarded wonder's do
+ * (src/life/lights/fighting/wonder-guns): an outpost, an armed watchtower.
+ */
+export const isGuarded = (p: { readonly marks: readonly { kind: MarkKind }[] }): boolean => p.marks.some((m) => m.kind === 'guns');
+
 export interface PlaceMark {
   kind: MarkKind;
   x: number;
