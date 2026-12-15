@@ -23,7 +23,7 @@ afterAll(() => {
 });
 
 const NOW = 1_800_000_000_000;
-const KINDS = ['fishing-village', 'trading-post', 'lone-house', 'wreck', 'small-island', 'ruin', 'shrine', 'watchtower'];
+const KINDS = ['fishing-village', 'trading-post', 'lone-house', 'wreck', 'small-island', 'ruin', 'shrine', 'watchtower', 'reef'];
 
 const boatOf = (boot: ReturnType<typeof readyBoot>) => boot.state.voyage as { x: number; z: number; heading: number };
 /** The bow's bearing off `heading` to (x, z), in radians (0 dead ahead). */
@@ -48,6 +48,20 @@ test('each place scene lies off its place, its bow to it, the mist cleared over 
     expect(boot.seen[p.x + p.z * EMPIRE_SIZE], scene).toBeGreaterThan(0);
   }
 }, 200_000);
+
+test('(K1) the reef’s way-through scene lays her boat inside the reef, in its way, her hull clear of its rock', async () => {
+  const { hullFits } = await import('@/empire/voyage/sailing');
+  const { solidOf } = await import('@/empire/voyage/voyage');
+  const boot = readyBoot(new URLSearchParams('empire=new&ready=place-reef-through&seed=7'), NOW, []);
+  const p = (boot.plan.places ?? []).find((q) => q.region === 'greenwood' && q.kind === 'reef')!;
+  const v = boatOf(boot);
+  expect(v.x).toBeGreaterThan(p.box[0]);
+  expect(v.x).toBeLessThan(p.box[2]);
+  expect(v.z).toBeGreaterThan(p.box[1]);
+  expect(v.z).toBeLessThan(p.box[3]);
+  expect(hullFits(solidOf(EMPIRE_SIZE, boot.terrain.height, []).solid, v.x, v.z, v.heading)).toBe(true);
+  expect(boot.seen[p.x + p.z * EMPIRE_SIZE]).toBeGreaterThan(0);
+}, 60_000);
 
 test('the Greenwood scene starts just past the near sea, its bow to the World Tree', async () => {
   const { headingOf } = await import('@/empire/voyage/sailing');
