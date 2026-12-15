@@ -167,6 +167,8 @@ function look(st: State): void {
   const e = st.empire, host = findsOf(st.stage), shape = st.shape;
   if (!e || !host || !shape) return;
   for (const l of e.lighthouses()) {
+    // (Slice 01c) A wonder's light has no tower: the wonder is its tower.
+    if (l.kind === 'wonder') continue;
     const claim = drawingOf(l.n);
     let seen: LighthouseSeen | null = null;
     if (host.rules.status(l.id).found) seen = { n: l.n, id: l.id, state: l.state, given: { ...(st.given[l.id] ?? {}) }, owed: {}, ...footOf(st, shape, l) };

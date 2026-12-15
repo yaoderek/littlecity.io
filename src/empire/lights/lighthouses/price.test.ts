@@ -8,6 +8,7 @@ import { defineRules, type ContentRules } from '../shared/content';
 import type { LighthouseHandle } from './claim';
 import { newChain, readChain } from './state';
 import { CHAIN } from './tuning';
+import { wonderReach } from './wonders';
 
 const FINDS: Find[] = [
   { id: 'beacon', kind: 'beacon', x: 100, z: 100, landmass: 1 },
@@ -132,6 +133,54 @@ describe('plain lighthouses (nobody claims them)', () => {
     e.setLighthouses([...places, { n: 6, id: 'fort:red-sails', x: 10, z: 10, kind: 'fort', off: { x: 10, z: 12 } }]);
     expect(e.relightBlock('great')).toBe('asleep');
     expect(e.relightBlock('fort:red-sails')).toBe('fort');
+  });
+});
+
+describe("(Slice 01c) the wonders' lights", () => {
+  const tree: Find = { id: 'wonder-world-tree', kind: 'beacon', x: 307, z: 109, landmass: -1 };
+  const colossus: Find = { id: 'wonder-colossus', kind: 'beacon', x: 211, z: 436, landmass: -1 };
+  function withWonders(content: readonly ContentRules[] = []): Empire {
+    const e = createEmpire(1, { ...base, chapter: 4, gold: 10_000, blocksIn: 200, boatRepaired: true, seen: [...FINDS, tree, colossus].map((f) => f.id), fire: { level: 1, x: 77, z: 97 } }, 0, content);
+    e.setFinds([...FINDS, tree, colossus]);
+    const places: LighthousePlace[] = FINDS.map((f, i) => ({ n: f.id === 'great' ? 11 : i + 1, id: f.id, x: f.x, z: f.z, kind: f.id === 'great' ? 'great' : 'headland', off: { x: f.x, z: f.z } }));
+    e.setLighthouses([...places, { n: 12, id: tree.id, x: tree.x, z: tree.z, kind: 'wonder', off: { x: tree.x, z: tree.z } }, { n: 19, id: colossus.id, x: colossus.x, z: colossus.z, kind: 'wonder', off: { x: colossus.x, z: colossus.z } }]);
+    return e;
+  }
+
+  test('dark, lit with E for gold, dearer farther out; never the next or holding back the Great one', () => {
+    const e = withWonders();
+    const near = e.lighthousePrice(tree.id)!.gold, far = e.lighthousePrice(colossus.id)!.gold;
+    expect(near).toBe(2800);
+    expect(far).toBeGreaterThan(near);
+    expect(e.lighthouses().find((l) => l.id === tree.id)?.state).toBe('dead');
+    expect(e.nextLighthouse()?.id).toBe('beacon');
+    for (const id of ['beacon', 'beacon-2', 'beacon-3', 'beacon-4']) e.relight(id);
+    // With the chain's own lit, the Great one is next: a dark wonder never stands in its way.
+    expect(e.relightBlock('great')).not.toBe('asleep');
+    const gold = e.gold;
+    const light = e.relight(tree.id);
+    expect(e.gold).toBe(gold - near);
+    // Its light clears the whole wonder from its foot.
+    expect(light?.reach).toBe(wonderReach(tree.id));
+    expect(e.lights().some((l) => l.id === `beacon:${tree.id}` && l.reach === wonderReach(tree.id))).toBe(true);
+  });
+
+  test('a guarded wonder is held by the chain\'s guarded rule: its guns claim its number', () => {
+    let guns = true;
+    const guard = defineRules<object>({
+      name: 'test-guns',
+      read: () => ({}),
+      install({ ctx }) {
+        ctx.claimLighthouse({ n: 19, name: 'test-guns', gold: 4400, ready: () => !guns, gift: () => {} });
+        return {};
+      },
+    });
+    const e = withWonders([guard]);
+    expect(e.relightBlock(colossus.id)).toBe('guarded');
+    expect(e.relight(colossus.id)).toBeNull();
+    guns = false;
+    expect(e.relightBlock(colossus.id)).toBeNull();
+    expect(e.relight(colossus.id)).not.toBeNull();
   });
 });
 

@@ -15,9 +15,12 @@ export const GREAT_WIDE = 1.5;
 
 type NameKey = Parameters<typeof lines.line>[0];
 
-/** The name of the chain's number `n` (1 to 10, 11 the Great one), or '' for any other number. */
+/** (Slice 01c) The wonders' lights' last number (12 to 20, the chart's order: src/world/big/lighthouses.ts WONDER_N). */
+export const LAST_WONDER_N = 20;
+
+/** The name of the chain's number `n` (1 to 10, 11 the Great one, 12 to 20 the wonders), or '' for any other number. */
 export function nameOf(n: number): string {
-  return Number.isInteger(n) && n >= 1 && n <= GREAT.n ? lines.line(`chain.name-${n}` as NameKey) : '';
+  return Number.isInteger(n) && n >= 1 && n <= LAST_WONDER_N ? lines.line(`chain.name-${n}` as NameKey) : '';
 }
 
 /** The name of the lighthouse of this id, or null if it is none of the chain (an old world's beacon keeps "A dead beacon"). */

@@ -251,3 +251,34 @@ function ownerOf(plan: WorldPlan, height: Uint8Array): Int32Array {
   }
   return owner;
 }
+
+/** (Slice 01c) The first wonder's number in the chain: the wonders' lights follow the Great one, in the chart's order. */
+export const WONDER_N = 12;
+
+/**
+ * (Slice 01c) The wonders' lights, dark until she lights them with E for gold (Slice 01's plan: `wonder-<id>`, kept
+ * out of the chase and drawn without a beacon tower). Each built wonder but the Great Lighthouse's slot has one, its
+ * number WONDER_N on in the chart's order. It stands where she can come up beside it: the first open-sea column
+ * (OPEN_SEA from land) out from its light toward the fire, on the line between them, so E is at the wonder's foot
+ * on the side she sails in from. Pure: reads the wonders and the terrain.
+ */
+export function wonderLights(wonders: readonly { id: string; built: boolean; light?: { x: number; z: number } }[], height: Uint8Array, size: number, fire: P): WorldLighthouse[] {
+  const dl = distanceToLand(height, size, OPEN_SEA + 1);
+  const out: WorldLighthouse[] = [];
+  let n = WONDER_N;
+  for (const w of wonders) {
+    if (w.id === 'great-lighthouse') continue;
+    const num = n++;
+    if (!w.built || !w.light) continue;
+    const { x: lx, z: lz } = w.light;
+    const len = Math.hypot(fire.x - lx, fire.z - lz) || 1;
+    const ux = (fire.x - lx) / len, uz = (fire.z - lz) / len;
+    let foot: P | null = null;
+    for (let r = 1; r < len && !foot; r++) {
+      const x = Math.round(lx + ux * r), z = Math.round(lz + uz * r);
+      if (x >= 0 && z >= 0 && x < size && z < size && dl[x + z * size]! >= OPEN_SEA) foot = { x, z };
+    }
+    if (foot) out.push({ n: num, id: `wonder-${w.id}`, x: foot.x, z: foot.z, landmass: -1, kind: 'wonder', off: foot });
+  }
+  return out;
+}

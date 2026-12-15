@@ -22,6 +22,7 @@ import type { Ctx } from '../shared/context';
 import { LIT_WATER } from '../sea/tuning';
 import type { LighthouseClaim, LighthouseHandle } from './claim';
 import { CHAIN, GREAT } from './tuning';
+import { wonderGold, wonderReach } from './wonders';
 
 /** The claims made in this empire, by number (made by content in install, read by the chain's calls). */
 const claimsOf = new WeakMap<Ctx, Map<number, LighthouseClaim>>();
@@ -65,9 +66,9 @@ export function installLighthouses(ctx: Ctx): void {
     const l = placeOf(id);
     return !!l && l.kind === 'fort' && !!s.nations[l.id.replace(/^fort:/, '') as NationId]?.beaten;
   }
-  /** The next to chase: the lowest of 1 to 10 not lit; with all of them lit the Great one; with that lit, none. */
+  /** The next to chase: the lowest of 1 to 10 not lit; with all of them lit the Great one; with that lit, none. (Slice 01c: a wonder's light is never chased.) */
   function lighthouseNext(): LighthousePlace | null {
-    const all = lighthouseList();
+    const all = lighthouseList().filter((l) => l.kind !== 'wonder');
     return all.find((l) => l.n !== GREAT.n && !lighthouseLit(l.id)) ?? all.find((l) => l.n === GREAT.n && !lighthouseLit(l.id)) ?? null;
   }
   const claimed = claims(ctx);
@@ -82,6 +83,8 @@ export function installLighthouses(ctx: Ctx): void {
     if (l.kind === 'fort') return 0;
     const c = claimed.get(l.n);
     if (c) return Math.max(0, c.gold);
+    // (Slice 01c) A wonder's light: dearer the farther out on the chart.
+    if (l.kind === 'wonder') return wonderGold(l, s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : (lighthouseList()[0] ?? l));
     if (l.n === GREAT.n) return CHAIN.great;
     if (l.n === 6) return CHAIN.six;
     return CHAIN.gold[Math.min(CHAIN.gold.length, Math.max(1, l.n)) - 1]!;
@@ -91,14 +94,17 @@ export function installLighthouses(ctx: Ctx): void {
     const l = placeOf(id);
     if (!l) return null;
     if (l.kind === 'fort') return 'fort';
-    if (l.n === GREAT.n && lighthouseList().some((o) => o.n !== GREAT.n && !lighthouseLit(o.id))) return 'great';
+    if (l.n === GREAT.n && lighthouseList().some((o) => o.n !== GREAT.n && o.kind !== 'wonder' && !lighthouseLit(o.id))) return 'great';
     return null;
   }
   /** A lit lighthouse's great light and lit water: the Great one's clear the whole map. */
   function lighthouseReach(id: string): { light: number; water: number } | null {
     if (placeOf(id)?.n === GREAT.n || id === GREAT.id) return { light: greatLighthouseReach(CHAIN.map), water: Math.ceil(Math.hypot(CHAIN.map, CHAIN.map)) };
     const ground = claimOf(id)?.ground;
-    return typeof ground === 'number' && ground > 0 ? { light: ground, water: LIT_WATER } : null;
+    if (typeof ground === 'number' && ground > 0) return { light: ground, water: LIT_WATER };
+    // (Slice 01c) A wonder's light clears the whole wonder, land and water.
+    const wonder = placeOf(id)?.kind === 'wonder' ? wonderReach(id) : null;
+    return wonder ? { light: wonder, water: wonder } : null;
   }
 
   function begin(id: string): void {
@@ -162,7 +168,7 @@ export function lighthousesApi(ctx: Ctx): Partial<Empire> {
     },
     farLighthouse() {
       const all = ctx.lighthouseList();
-      const ten = all.filter((l) => l.n !== GREAT.n);
+      const ten = all.filter((l) => l.n !== GREAT.n && l.kind !== 'wonder');
       const lit = ten.filter((l) => ctx.lighthouseLit(l.id));
       const next = ctx.lighthouseNext();
       if (lit.length < CHAIN.farAfter || !next || next.n === GREAT.n) return null;

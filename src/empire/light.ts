@@ -20,6 +20,7 @@ import { phrase } from '@/core/phrase';
 import type { Edit, EditResult, World } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
+import { SLOTS, slotBox } from '@/world/big/chart';
 
 /** How far a small light reaches. */
 export const SMALL_REACH = 5;
@@ -382,6 +383,12 @@ const NOT_A_BUILDING: ReadonlySet<Role> = new Set<Role>(['grand-steps', 'quay-wa
  * building is a small light (reach 5). A structure with a block half-destroyed or worse gives no light,
  * except that a burnt Lighthouse stays as a sleeping great light (it lights nothing; it can be mended).
  */
+/** (Slice 01c) Inside a wonder's slot on the chart (src/world/big/chart.ts): the world's, never the player's. */
+const WONDER_BOXES = SLOTS.map(slotBox);
+function inWonder(x: number, z: number): boolean {
+  return WONDER_BOXES.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
+}
+
 export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[], towns: readonly { x: number; z: number }[] = []): Light[] {
   const out: Light[] = [...great];
   // Towns (Stage 3): a survivor town's buildings are theirs: they light nothing of the player's (its own light
@@ -415,6 +422,8 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
     const x = sx / cols.size;
     const z = sz / cols.size;
     if (towns.length && theirs(x, z)) continue;
+    // (Slice 01c) A wonder's pieces light nothing: it stands dark until its own light is lit (with E, for gold).
+    if (inWonder(x, z)) continue;
     if (lighthouse) out.push({ id: `lh:${s.id}`, x, z, great: true, reach: LIGHTHOUSE_REACH, ...(ruined.has(s.id) ? { asleep: true } : {}) });
     else if (!ruined.has(s.id)) out.push({ id: `s:${s.id}`, x, z, great: false, reach: SMALL_REACH });
   }
