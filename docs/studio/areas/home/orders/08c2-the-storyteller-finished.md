@@ -17,3 +17,30 @@ ribbon, nothing was seen, and his scene test is skipped. First `git merge lights
    your files, his tests and the almanac's, the Free line `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` unchanged.
 
 ## Result   (the builder fills this in, then stops)
+
+**Done.** All three points are done, in d07b3f9a and this commit.
+
+The ribbon works. When the storyteller tells of a building, his tag now names it ("He tells of a building not yet found: the Inn"), and the almanac puts that building first under "To try next" with a small red ribbon (12 by 17 px, in the palette's reds) on its card. Once the building is found, the ribbon goes, because found buildings sit on the found page. The name comes in through `nameToldWith(discoveryName)`, called from `src/ui/lights/almanac.ts`, so `src/life` does not import `src/ui`. A tap now picks the first suggestion he has not told of yet. The new line `storyteller.toldOf` is in all nine languages.
+
+The scene test is on. The rules now save whether he is in town (`in` in his bag, given to the visits deck as `here`), so a reload during a telling keeps him at the fire. Old saves, which have no `in`, read as "not in town". If another visitor holds the deck when a game loads, he is counted as gone and comes again later. The scene sees off whoever holds the deck (in the ready world that is the lying tide piece) and then brings him. He is at the fire within four frames.
+
+**Not done.** Nothing in the order is left.
+
+**Pictures.** These are in `.context/home-08c/`, taken in the built game at 1440×900, scale 1, and all opened and checked:
+- `08-lantern-coming.png`: he walks in along the shore at dusk, with the tag "A storyteller comes along the shore".
+- `08-sitting.png`: he sits at the fire, with the tag "The storyteller has a tale to tell".
+- `08-telling.png`: after a tap, the tag names the Inn and the Inn's ghost plan shows on the grass.
+- `08-ribbon.png`: the almanac is open, and the Inn leads "To try next" with the ribbon at its top right corner. The ribbon is small, overlaps nothing and reads at 1x.
+
+**Tests run.** All went through `tools/turn.sh heavy`:
+- The storyteller folder, the visits folder, `src/empire/lights/home`, and both almanac tests: 175 passed.
+- The typecheck and eslint on my files, both clean.
+- Every-scene for storyteller on seeds 7, 1, 23 and 12, all passing. I ran these from a temporary filtered copy of the every-scene test and then deleted it.
+- The Free line is still `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+**Traps.**
+- In unit tests the lines are not loaded, so `t()` returns the key. The told-line test therefore checks the keys, plus `{name}` in each language's text.
+- In the ready world, the tide piece holds the visits deck. A plain `bring('storyteller')` fails quietly there, which is why his scene test was skipped before.
+
+**Asks.**
+- The call `nameToldWith(discoveryName)` lives inside `createAlmanac`, because cards may not edit `src/app/lights.ts`. It would sit better where the shell wires the ui, so the name function is set once even if the almanac is never built. Whoever owns `src/app/lights.ts` can move this one line.
