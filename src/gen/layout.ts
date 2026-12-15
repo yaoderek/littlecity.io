@@ -19,6 +19,11 @@ export interface Layout {
   item(id: string): Placement | null;
   /** Forgets what was worked out for these sockets and items (their anchors changed); the rest stays as it was. */
   forget(sockets: Iterable<string>, items: Iterable<string>): void;
+  /**
+   * (Platform 14c) Districts' dressings come and go beside the rest (each with its own sockets, props and actors,
+   * none of them another's anchor): what the others' were worked out to stays.
+   */
+  change(added: readonly DressingPlan[], dropped: readonly DressingPlan[]): void;
 }
 
 export interface LayoutInput {
@@ -31,7 +36,7 @@ export interface LayoutInput {
 }
 
 export function createLayout(input: LayoutInput): Layout {
-  const { shape, dressing } = input;
+  const { shape } = input;
   const anchorOf =
     input.anchors instanceof Map
       ? (id: string): Mat4Like | undefined => (input.anchors as ReadonlyMap<string, Mat4Like>).get(id)
@@ -41,14 +46,15 @@ export function createLayout(input: LayoutInput): Layout {
   for (const s of shape.sockets) sockets.set(s.id, s);
   const items = new Map<string, Prop | Actor>();
   const props = new Map<string, Prop>();
-  if (dressing) {
+  const add = (dressing: DressingPlan): void => {
     for (const s of dressing.sockets) sockets.set(s.id, s);
     for (const p of dressing.props) {
       items.set(p.id, p);
       props.set(p.id, p);
     }
     for (const a of dressing.actors) items.set(a.id, a);
-  }
+  };
+  if (input.dressing) add(input.dressing);
 
   const socketCache = new Map<string, Mat4 | null>();
   const itemCache = new Map<string, Placement | null>();
@@ -98,5 +104,32 @@ export function createLayout(input: LayoutInput): Layout {
     for (const id of itemIds) itemCache.delete(id);
   };
 
-  return { socket, item, forget };
+  const change = (added: readonly DressingPlan[], dropped: readonly DressingPlan[]): void => {
+    for (const d of dropped) {
+      for (const s of d.sockets) {
+        sockets.delete(s.id);
+        socketCache.delete(s.id);
+      }
+      for (const p of d.props) {
+        items.delete(p.id);
+        props.delete(p.id);
+        itemCache.delete(p.id);
+      }
+      for (const a of d.actors) {
+        items.delete(a.id);
+        itemCache.delete(a.id);
+      }
+    }
+    // (The shape's own sockets stay, should a dropped dressing have named one too.)
+    if (dropped.length > 0) for (const s of shape.sockets) if (!sockets.has(s.id)) sockets.set(s.id, s);
+    for (const d of added) {
+      add(d);
+      forget(
+        d.sockets.map((s) => s.id),
+        [...d.props, ...d.actors].map((it) => it.id),
+      );
+    }
+  };
+
+  return { socket, item, forget, change };
 }

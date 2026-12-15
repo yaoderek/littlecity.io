@@ -31,6 +31,7 @@ import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Structure, Str
 import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf } from './joined';
+import { setDressingDelta } from './dressing-delta';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
@@ -215,6 +216,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
   let previewParts: Part[] = [];
   /** (Platform 14b) The district being dressed a slice a poll, and its steps. */
   let working: { p: Part; steps: Generator<void, DressingPlan> } | null = null;
+  /** (Platform 14c) The dressing handed on last, and the districts' dressings it was joined from. */
+  let joined: { dressing: DressingPlan; from: readonly DressingPlan[] } | null = null;
 
   /** The districts of a world, each with its shape (resolved now when it changed). */
   const partsFor = (world: World, keep: Map<string, Part>, extra: readonly Part[]): Part[] => {
@@ -337,7 +340,14 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
       const ds: DressingPlan[] = [];
       for (const p of order) if (p.dressing) ds.push(p.dressing);
       const dressing = joinDressings(ds);
-      if (!fresh) byDistance.add(dressing);
+      if (!fresh) {
+        byDistance.add(dressing);
+        if (joined && dressing !== joined.dressing) {
+          const now = new Set(ds), before = new Set(joined.from);
+          setDressingDelta(dressing, { from: joined.dressing, added: ds.filter((d) => !before.has(d)), dropped: joined.from.filter((d) => !now.has(d)) });
+        }
+      }
+      joined = { dressing, from: ds };
       return { shape, dressing };
     },
     preview(world) {
