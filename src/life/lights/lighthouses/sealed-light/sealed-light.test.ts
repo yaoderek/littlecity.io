@@ -7,6 +7,7 @@ import { CHAIN } from '@/empire/lights/lighthouses/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { addLines } from '@/i18n';
 import powers from '@/life/lights/fighting/powers/powers.rules';
+import { gateFor, spentWhereItFalls } from '@/life/lights/raid/pay';
 import { guardedWords } from '@/ui/lights/finds';
 import lines from './sealed-light.lines';
 import sealed, { BREAKER, COURT, N, STONE } from './sealed-light.rules';
@@ -97,6 +98,28 @@ describe('The Sealed Light', () => {
     const again = opened(snap as unknown as Record<string, unknown>);
     expect(contentOf(again, sealed)!.broken()).toBe(true);
     expect(again.relightBlock(ID)).toBeNull();
+  });
+
+  test('dropped from the Tools drawer (the Mischief gate, then the drop): spent where it falls, and the cap breaks', () => {
+    const e = opened();
+    const p = contentOf(e, powers)!;
+    const spent = spentWhereItFalls(gateFor(e, () => [], () => undefined), () => p);
+    // None held: refused, nothing owed.
+    expect(spent.gate('nuke', null)).toBe('No Big One held: buy it first');
+    spent.fell([TOWER.x, 1, TOWER.z]);
+    expect(p.held(BREAKER)).toBe(0);
+    expect(p.buyPower(BREAKER)).toBe(true);
+    // The gate lets it drop and owes it; the drop at the tower spends it there.
+    expect(spent.gate('nuke', null)).toBeNull();
+    expect(p.held(BREAKER)).toBe(1);
+    spent.fell([TOWER.x + 0.5, 3.2, TOWER.z - 1]);
+    expect(p.held(BREAKER)).toBe(0);
+    expect(contentOf(e, sealed)!.broken()).toBe(true);
+    // A second drop with nothing owed spends nothing; lightning is still spent at the gate.
+    spent.fell([TOWER.x, 1, TOWER.z]);
+    expect(p.buyPower('lightning')).toBe(true);
+    expect(spent.gate('torch', null)).toBeNull();
+    expect(p.held('lightning')).toBe(0);
   });
 
   test('broken but short of gold: it waits, still broken', () => {
