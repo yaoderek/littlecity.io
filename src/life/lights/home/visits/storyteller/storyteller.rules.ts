@@ -6,8 +6,9 @@
 // He comes again at each five more found (ten, fifteen, ...), never twice for the same count. No price, no gold.
 // Pure.
 //
-// Saved in its bag: only the ribbons (the entries he told of, in order). Old saves read none. The count he last
-// told at is the ribbons' number: one telling for each five found.
+// Saved in its bag: the ribbons (the entries he told of, in order) and whether he sits at the fire now, so a
+// town saved and opened at night still has him there (08c2). Old saves read no ribbons and him not in town. The
+// count he last told at is the ribbons' number: one telling for each five found.
 
 import { suggest } from '@/empire/lights/home/discover';
 import { deckOf, joinVisits, type Visits } from '@/empire/lights/home/visits';
@@ -23,6 +24,8 @@ export const STORYTELLER = {
 export interface StorytellerBag {
   /** The entries he told of, in order (one for each five found). */
   ribbons: string[];
+  /** (08c2) He is in the town now (came at dusk, not yet walked off). */
+  in: boolean;
 }
 
 export interface Storyteller {
@@ -44,7 +47,7 @@ export default defineRules<StorytellerBag, Storyteller>({
   read(raw) {
     const b = (raw ?? {}) as Partial<Record<keyof StorytellerBag, unknown>>;
     const ribbons = Array.isArray(b.ribbons) ? b.ribbons.filter((x): x is string => typeof x === 'string' && x.length > 0).filter((x, i, a) => a.indexOf(x) === i) : [];
-    return { ribbons };
+    return { ribbons, in: b.in === true };
   },
   install({ ctx, bag }) {
     const s = ctx.s;
@@ -53,7 +56,6 @@ export default defineRules<StorytellerBag, Storyteller>({
     const unfound = (): string[] => suggest(new Set(s.discovered), ctx.blocksLeft(), ok, Infinity, undefined, false).filter((x) => !bag.ribbons.includes(x));
     const fives = (): number => Math.floor(s.discovered.length / STORYTELLER.every);
     const owed = (): number => (fives() > bag.ribbons.length && unfound().length > 0 ? 1 : 0);
-    let here = false;
     let pending: string | undefined;
     let toldNow: string | null = null;
     const visits = joinVisits(ctx, {
@@ -62,8 +64,9 @@ export default defineRules<StorytellerBag, Storyteller>({
       leaves: 'dawn',
       after: 'dawn',
       owed,
+      here: () => bag.in,
       arrive() {
-        here = true;
+        bag.in = true;
         toldNow = null;
       },
       act() {
@@ -78,20 +81,23 @@ export default defineRules<StorytellerBag, Storyteller>({
         return true;
       },
       gone() {
-        here = false;
+        bag.in = false;
       },
     });
     return {
       tick() {
         // The deck notices each five found: he comes at the next dusk.
-        const was = here;
-        deckOf(ctx).step();
-        return here !== was;
+        const was = bag.in;
+        const deck = deckOf(ctx);
+        deck.step();
+        // Saved as in town but another visitor holds the deck on this load: he is not here (he comes again).
+        if (bag.in && deck.now !== 'storyteller') bag.in = false;
+        return bag.in !== was;
       },
       api: {
         ribbons: () => bag.ribbons,
         owed,
-        here: () => here,
+        here: () => visits.now === 'storyteller',
         tell(entry) {
           pending = entry;
           return visits.act('storyteller');

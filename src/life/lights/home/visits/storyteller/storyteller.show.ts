@@ -44,6 +44,18 @@ const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
+/** (08c2) A building's name as the player reads it, handed in from the interface (src/ui/lights/names.ts), so life never reads src/ui. Null: his tag says only that he told. */
+let nameOf: ((entry: string) => string) | null = null;
+/** The interface hands in how buildings are named; his tag then names the one he told of. */
+export function nameToldWith(fn: ((entry: string) => string) | null): void {
+  nameOf = fn;
+}
+/** His tag once he has told of `entry`: its name when it is known, else the plain line. */
+export function toldLine(entry: string): string {
+  const name = nameOf?.(entry);
+  return name ? lines.line('storyteller.toldOf', { name }) : lines.line('storyteller.told');
+}
+
 /** His staff with the lantern hung from its crook (the lantern lit). */
 export function staffMesh(): MeshData {
   return cached('storyteller-staff', () => {
@@ -225,7 +237,16 @@ function targets(st: State): readonly TapTarget[] {
       act() {
         const e = empireOf(st.stage);
         const sto = e ? contentOf(e, storyteller) : null;
-        if (!sto || !sto.tell()) return;
+        if (!e || !sto) return;
+        // The almanac's own next offered one without a ribbon (its left page), else the rules' pick.
+        let first: string | undefined;
+        try {
+          const offered = (e as { suggestions?(): readonly { entry: string }[] }).suggestions?.() ?? [];
+          first = offered.map((x) => x.entry).find((x) => !sto.ribbons().includes(x));
+        } catch {
+          first = undefined;
+        }
+        if (!sto.tell(first)) return;
         const entry = sto.told();
         if (!entry) return;
         st.told = entry;
@@ -330,7 +351,7 @@ export default defineSystem<State>({
       st.phase === 'coming'
         ? lines.line('storyteller.coming')
         : st.phase === 'sitting' && st.told && (st.toldAt === null || st.toldAt < TOLD)
-          ? lines.line('storyteller.told')
+          ? toldLine(st.told)
           : st.phase === 'sitting' && !st.told
             ? lines.line('storyteller.sits')
             : null;
