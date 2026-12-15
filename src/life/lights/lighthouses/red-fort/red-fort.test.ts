@@ -13,7 +13,10 @@ import { FORT_REACH } from '@/empire/lights/fighting/tuning';
 import { generateEmpireWorld } from '@/world/big/empire-world';
 import longship, { BERTH, LONGSHIP, longshipId } from '../../fighting/foes/longship/longship.rules';
 import { garrisonsOf, stateOf } from '../../fighting/squads/garrisons';
+import { addLines } from '@/i18n';
 import lines from './red-fort.lines';
+
+addLines(lines.byLang);
 import redFort, { BAND, GARRISON, MEN, N, NATION, SHIPS, siteOf } from './red-fort.rules';
 
 afterAll(() => setMapSize(48));
@@ -201,7 +204,15 @@ describe('the Red Fort', () => {
 
   test('its lines, in all nine languages', () => {
     for (const lang of ['en', 'zh', 'es', 'fr', 'pt', 'ja', 'ko', 'de', 'tr'] as const) {
-      for (const k of ['red-fort.guarded', 'red-fort.open', 'red-fort.gift']) expect((lines.byLang[lang] as Record<string, string>)[k], `${lang} ${k}`).toBeTruthy();
+      for (const k of ['red-fort.guarded', 'red-fort.open', 'red-fort.gift', 'red-fort.ships', 'red-fort.gate']) expect((lines.byLang[lang] as Record<string, unknown>)[k], `${lang} ${k}`).toBeTruthy();
+      for (const k of ['red-fort.ships', 'red-fort.gate']) {
+        const v = (lines.byLang[lang] as Record<string, string | { other: string }>)[k]!;
+        expect(typeof v === 'string' ? v : v.other, `${lang} ${k}`).toContain('{n}');
+      }
     }
+    // (08b) What is left, as the tag says it.
+    expect(lines.line('red-fort.ships', { n: 3 })).toBe('Sink their longships: 3 left');
+    expect(lines.line('red-fort.ships', { n: 1 })).toBe('Sink their longship: 1 left');
+    expect(lines.line('red-fort.gate', { n: 12 })).toBe('Storm the gate: 12 men');
   });
 });

@@ -1,51 +1,84 @@
 // The Red Fort, by the rules: `?empire=new&ready=red-fort` (order Lighthouses 08), and the two after it
 // (./red-fort-landing.scene.ts, ./red-fort-won.scene.ts) made by the same `setUp`.
 //
-//   red-fort          chapter 6: a galleon and three cogs lying off the fort's harbour just outside their home
-//                     water; spears aboard two cogs, ladders aboard one; the five longships at their berths by the
-//                     jetty; her own boat 20 columns off it, her bow on it (take the helm: the fort ahead, and the
-//                     longships come out to her). The water and the fort are explored.
+//   red-fort          chapter 6, by day, lights 1 to 5 lit (08b): she is at the helm of her galleon HELM_OFF columns
+//                     off their jetty, her bow on it, three cogs in her line astern, spears aboard two of them; the
+//                     five longships at their berths by the jetty (they come out to her as she comes in). The water
+//                     and the fort are explored.
 //   red-fort-landing  their five sunk, the harbour open ("Their harbour is open: land your squads"); her ships off
-//                     the landing beach below the gate.
+//                     the landing beach below the gate, she at her galleon's helm (E lands them).
 //   red-fort-won      the Red Sails beaten (as both are beaten): the fort hers, its beacon lit, her ships in their
 //                     harbour.
+// All three by day, lights 1 to 5 lit (WRITTEN: relit, no gift, as firstlight's `lieOff` writes them).
 // (How her ships fight, land and storm is the fleet's, Fighting 11: they follow her helm.)
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
-import { headingOf, hullFits } from '@/empire/voyage/sailing';
-import { solidOf } from '@/empire/voyage/voyage';
-import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import { headingOf } from '@/empire/voyage/sailing';
 import type { WorldNation } from '@/world/big/nations';
+import { inTheDay } from '../../fighting/day';
 import fleet from '../../fighting/fleet/fleet.rules';
-import { abreast, homePier } from '../../fighting/fleet/scenes';
+import { abreast, astern, homePier, openOf } from '../../fighting/fleet/scenes';
 import { writeSquads } from '../../fighting/squads/scenes';
 import { fitted } from '../../sea/scenes';
-import redFort, { NATION, SHIPS, siteOf } from './red-fort.rules';
+import redFort, { N, NATION, SHIPS, siteOf } from './red-fort.rules';
 
 /** How far outside their home water her ships lie, and how far apart; how far round the harbour the mist is lifted. */
 export const OFF = { out: 5, apart: 6, seen: 12 } as const;
-/** How far off their jetty her own boat lies in the harbour scene (columns), her bow on it. */
-export const HELM_OFF = 20;
+/** How far off their jetty her galleon lies in the harbour scene (columns), her bow on it (to HELM_OFF + 12 where the water is narrow). */
+export const HELM_OFF = 30;
 
 type Phase = 'harbour' | 'landing' | 'won';
 type Ship = { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null };
 
+/**
+ * (08b) The fort's scenes open by day with the five lights before it lit (WRITTEN: relit, no gift, as firstlight's
+ * `lieOff` writes them), so the water off it is in her light: no "too rough", no taking water.
+ */
+export function litBefore(kit: Pick<SceneKit, 'st' | 'state'>): void {
+  const { st, state } = kit;
+  inTheDay(state);
+  const lit = st.e.lighthouses().filter((l) => l.n >= 1 && l.n < N);
+  const s = st.e.snapshot() as Record<string, unknown> & { seen: string[]; relit: { id: string; x: number; z: number }[] };
+  for (const l of lit) {
+    if (!s.seen.includes(l.id)) s.seen.push(l.id);
+    if (!s.relit.some((r) => r.id === l.id)) s.relit.push({ id: l.id, x: l.x, z: l.z });
+  }
+  st.e = st.fresh(s);
+  // Their lights in the field, as the shell gives them back at boot.
+  for (const l of lit) {
+    const light = st.e.lights().find((x) => x.id === `beacon:${l.id}`);
+    if (light && !st.great.some((g) => g.id === light.id)) st.great.push(light);
+  }
+  st.look();
+}
+
+/** She at the helm of ship `id` where it lies (`state.voyage`: the craft last at the helm, and its pose), her gun fitted. */
+function atHerHelm({ st, state }: Pick<SceneKit, 'st' | 'state'>, id: number, x: number, z: number, heading: number): void {
+  const snap = st.e.snapshot() as { content: Record<string, unknown> };
+  snap.content.gun = { ...(snap.content.gun as object | undefined), fitted: true };
+  st.e = st.fresh(snap as unknown as Record<string, unknown>);
+  st.look();
+  state.voyage = { craft: id, ships: { [String(id)]: { x, z, heading } } };
+}
+
 /** The scene of `phase`; null (the look unchanged) on a world with no fort of theirs. */
-export function setUp({ st, state, seed, look }: SceneKit, phase: Phase): SceneKit['look'] | null {
+export function setUp(kit: SceneKit, phase: Phase): SceneKit['look'] | null {
+  const { st, seed, look } = kit;
   const nation = (st.g.plan.nations ?? []).find((n) => n.id === NATION) as WorldNation | undefined;
   if (!nation) return null;
   const site = siteOf(nation);
   const cogs = (st.e.snapshot() as { ships: Ship[] }).ships.filter((x) => x.kind === 'cog').slice(0, 3);
   if (cogs.length < 2) return null;
-  // WRITTEN: the galleon (launched from the same yard), spears aboard two cogs, ladders aboard the first; for the
-  // landing, their five sunk; for the won scene, the Red Sails beaten.
+  litBefore(kit);
+  // WRITTEN: the galleon (launched from the same yard), spears aboard two cogs (ladders too in the landing, as
+  // `squads-fort`); for the landing, their five sunk; for the won scene, the Red Sails beaten.
   writeSquads(
     st,
     [
       { kind: 'spears', state: 'aboard', ship: cogs[0]!.id },
       { kind: 'spears', state: 'aboard', ship: cogs[1]!.id },
-      { kind: 'ladders', state: 'aboard', ship: cogs[0]!.id },
+      ...(phase === 'landing' ? [{ kind: 'ladders' as const, state: 'aboard' as const, ship: cogs[1]!.id }] : []),
     ],
     (s) => {
       const ships = s.ships as Ship[];
@@ -79,10 +112,42 @@ export function setUp({ st, state, seed, look }: SceneKit, phase: Phase): SceneK
   const f = contentOf(st.e, fleet);
   if (!f) return null;
   const mine = f.ships().filter((s) => s.kind !== 'first').sort((a, b) => (a.kind === 'galleon' ? -1 : b.kind === 'galleon' ? 1 : 0));
-  // Where her ships lie: off the harbour, out past its mouth and just outside their water (the harbour scene);
-  // off the landing beach (the landing); in the harbour by its mouth (won).
+  const galleon = mine.find((s): s is typeof s & { ship: number } => s.kind === 'galleon' && typeof s.ship === 'number');
   const mouth = { x: nation.mouth.x + 0.5, z: nation.mouth.z + 0.5 };
   const land = { x: nation.landing.x + 0.5, z: nation.landing.z + 0.5 };
+  if (phase === 'harbour' && galleon) {
+    // (08b) She at her galleon's helm HELM_OFF columns off their jetty, out through the mouth, her bow on it; her
+    // three cogs in her line astern of her.
+    fitted(st);
+    const jetty = site.berths.reduce((a, b) => ({ x: a.x + b.x / site.berths.length, z: a.z + b.z / site.berths.length }), { x: 0, z: 0 });
+    let ux = mouth.x - jetty.x, uz = mouth.z - jetty.z;
+    const ul = Math.hypot(ux, uz) || 1;
+    [ux, uz] = [ux / ul, uz / ul];
+    const open = openOf(st);
+    const cogsOf = mine.filter((s) => s !== galleon);
+    for (let k = HELM_OFF; k <= HELM_OFF + 12; k++) {
+      const x = Math.floor(jetty.x + ux * k) + 0.5, z = Math.floor(jetty.z + uz * k) + 0.5;
+      if (!open(x, z)) continue;
+      const heading = headingOf(jetty.x - x, jetty.z - z);
+      const [me] = abreast(st, x, z, heading, 1, 0);
+      if (!me) continue;
+      // (Her galleon's hull is half as long again as a cog's: her line starts further astern than behind her first boat.)
+      const spots = astern(st, me.x, me.z, heading, cogsOf.length, 9, 7);
+      if (spots.length < cogsOf.length) continue;
+      // Explored: the water from their jetty out to her line, so she sails in in the clear.
+      for (let j = 0; j <= k + 16; j += 4) st.field.look(Math.round(jetty.x + ux * j), Math.round(jetty.z + uz * j), OFF.seen);
+      st.look();
+      atHerHelm(kit, galleon.ship, me.x, me.z, heading);
+      const f2 = contentOf(st.e, fleet) ?? f;
+      f2.lay(galleon.ship, me.x, me.z, heading);
+      cogsOf.forEach((s, i) => f2.lay(s.ship, spots[i]!.x, spots[i]!.z, heading));
+      f2.drop();
+      for (const s of mine) f2.add(s.ship);
+      return { ...look, x: me.x, z: me.z, zoom: 2.6, on: 'boat' };
+    }
+  }
+  // Where her ships lie: off the landing beach (the landing); in the harbour by its mouth (won; and the harbour
+  // scene where no water for her line is found off it).
   let dx = mouth.x - c.x, dz = mouth.z - c.z;
   const l = Math.hypot(dx, dz) || 1;
   [dx, dz] = [dx / l, dz / l];
@@ -103,35 +168,23 @@ export function setUp({ st, state, seed, look }: SceneKit, phase: Phase): SceneK
       if (spots.length < mine.length && spots.every((o) => Math.hypot(o.x - q.x, o.z - q.z) >= apart - 0.75)) spots.push(q);
     }
   }
-  mine.forEach((s, i) => spots[i] && f.lay(s.ship, spots[i]!.x, spots[i]!.z, h));
-  // Her own boat, HELM_OFF columns off their jetty toward the mouth, her bow on it (take the helm: the fort ahead).
-  if (phase === 'harbour') {
-    fitted(st);
-    const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
-    const jetty = site.berths.reduce((a, b) => ({ x: a.x + b.x / site.berths.length, z: a.z + b.z / site.berths.length }), { x: 0, z: 0 });
-    let ux = mouth.x - jetty.x, uz = mouth.z - jetty.z;
-    const ul = Math.hypot(ux, uz) || 1;
-    [ux, uz] = [ux / ul, uz / ul];
-    for (let k = HELM_OFF; k <= HELM_OFF + 8; k++) {
-      const x = Math.floor(jetty.x + ux * k) + 0.5, z = Math.floor(jetty.z + uz * k) + 0.5;
-      const heading = headingOf(jetty.x - x, jetty.z - z);
-      if (hullFits(solid, x, z, heading) && spots.every((o) => Math.hypot(o.x - x, o.z - z) >= 3)) {
-        state.voyage = { x, z, heading };
-        break;
-      }
-    }
-  }
-  f.drop();
-  for (const s of mine) f.add(s.ship);
+  // (08b) She at her galleon's helm where it lies (the landing: E lands her squads on the beach).
+  const g = galleon ? mine.indexOf(galleon) : -1;
+  if (galleon && spots[g]) atHerHelm(kit, galleon.ship, spots[g]!.x, spots[g]!.z, h);
+  const f2 = contentOf(st.e, fleet) ?? f;
+  mine.forEach((s, i) => spots[i] && f2.lay(s.ship, spots[i]!.x, spots[i]!.z, h));
+  f2.drop();
+  for (const s of mine) f2.add(s.ship);
+  if (phase === 'landing' && galleon && spots[g]) return { ...look, x: spots[g]!.x, z: spots[g]!.z, zoom: 2.6, on: 'boat' };
   // The camera between her ships and the fort.
-  const k = phase === 'harbour' ? 0.45 : 0.5;
-  return { ...look, x: at.x + (site.middle.x - at.x) * k, z: at.z + (site.middle.z - at.z) * k };
+  return { ...look, x: at.x + (site.middle.x - at.x) * 0.5, z: at.z + (site.middle.z - at.z) * 0.5 };
 }
 
 export default defineScene({
   id: 'red-fort',
   name: 'The Red Fort: their five longships',
-  sees: "A galleon and three cogs off the Red Sails' fort, spears aboard two cogs and ladders aboard one. Five longships lie at their berths by the jetty; her own boat lies 20 columns off it, her bow on it. Near the fort: \"The Red Sails hold it: sink their longships, then storm the gate\". Take the helm: the fort ahead; nearer, the longships come out to her.",
+  sees: "By day, lights 1 to 5 lit: at the helm of her galleon 30 columns off the Red Sails' jetty, her bow on it, three cogs in her line astern, spears aboard two of them. Five longships lie apart at their berths by the jetty; the fort's tag says \"Sink their longships: 5 left\". Sail in: they come out to her.",
   from: 'fleet',
   make: (kit) => setUp(kit, 'harbour') ?? kit.look,
+  up: (lc) => void lc.sea?.takeHelm(),
 });

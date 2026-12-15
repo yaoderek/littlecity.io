@@ -6,7 +6,7 @@ import { readyScene, Stage } from '@/app/lights-ready';
 import { createEmpire, type Empire } from '@/empire/lights-api';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import longship from '../../fighting/foes/longship/longship.rules';
+import longship, { BERTH } from '../../fighting/foes/longship/longship.rules';
 import fleet from '../../fighting/fleet/fleet.rules';
 import redFort, { BAND, NATION, SHIPS } from './red-fort.rules';
 import harbour, { HELM_OFF } from './red-fort.scene';
@@ -19,11 +19,13 @@ beforeAll(async () => {
 });
 
 let sea: Stage | null = null;
-let voyage: { x: number; z: number } | null = null;
+let voyage: { craft?: number; ships?: Record<string, { x: number; z: number }> } | null = null;
+let sky: { phase?: number } | null = null;
 function open(scene: typeof harbour): { e: Empire; plan: Stage['g']['plan'] } {
   const r = readyScene(scene.from, 7, NOW, [], scene);
   const { plan } = r.boot;
-  voyage = (r.boot.state as { voyage?: { x: number; z: number } }).voyage ?? null;
+  voyage = (r.boot.state as { voyage?: typeof voyage }).voyage ?? null;
+  sky = (r.boot.state as { sky?: typeof sky }).sky ?? null;
   const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
   const height = (sea ??= new Stage(7)).g.terrain.height;
   e.setWater((x, z) => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && height[x + z * EMPIRE_SIZE] === 0);
@@ -42,7 +44,7 @@ const tick = (e: Empire, n = 1): void => {
 };
 
 describe("the Red Fort's scenes", () => {
-  test('red-fort: her galleon and three cogs off the harbour, squads aboard; five longships at their berths', { timeout: 120_000 }, () => {
+  test('red-fort: by day, lights 1 to 5 lit; at her galleon\'s helm off the harbour, three cogs astern, two squads aboard; five longships at their berths', { timeout: 120_000 }, () => {
     const { e } = open(harbour);
     tick(e, 2);
     const me = contentOf(e, redFort)!;
@@ -50,16 +52,24 @@ describe("the Red Fort's scenes", () => {
     const site = me.site()!;
     const mine = contentOf(e, fleet)!.ships().filter((s) => s.kind !== 'first');
     expect(mine.map((s) => s.kind).sort()).toEqual(['cog', 'cog', 'cog', 'galleon']);
-    expect(mine.reduce((a, s) => a + s.squads, 0)).toBe(3);
+    expect(mine.reduce((a, s) => a + s.squads, 0)).toBe(2);
+    // (08b) Lights 1 to 5 lit, by day.
+    for (let n = 1; n <= 5; n++) expect(e.lighthouses().find((l) => l.n === n)?.state, `light ${n}`).toBe('lit');
+    expect(e.lighthouses().find((l) => l.n === 6)?.state).not.toBe('lit');
+    expect(typeof sky?.phase).toBe('number');
     for (const s of mine) expect(Math.hypot(s.x - site.home.x, s.z - site.home.z)).toBeGreaterThan(site.home.r - 3);
     const band = contentOf(e, longship)!.bands[BAND]!;
     expect(band.ships).toHaveLength(SHIPS);
     expect(me.open()).toBe(false);
-    // Her own boat 20 columns (or a little more) off their jetty.
+    // (08b) She at her galleon's helm, 30 columns (or a little more) off their jetty; her cogs further out.
+    const galleon = mine.find((s) => s.kind === 'galleon')!;
+    expect(voyage?.craft).toBe(galleon.ship);
+    const at = voyage!.ships![String(galleon.ship)]!;
     const jetty = site.berths.reduce((a, b) => ({ x: a.x + b.x / SHIPS, z: a.z + b.z / SHIPS }), { x: 0, z: 0 });
-    const off = Math.hypot(voyage!.x - jetty.x, voyage!.z - jetty.z);
+    const off = Math.hypot(at.x - jetty.x, at.z - jetty.z);
     expect(off).toBeGreaterThan(HELM_OFF - 1.5);
-    expect(off).toBeLessThan(HELM_OFF + 9);
+    expect(off).toBeLessThan(HELM_OFF + 14);
+    for (const s of mine) if (s !== galleon) expect(Math.hypot(s.x - jetty.x, s.z - jetty.z)).toBeGreaterThan(off);
   });
 
   test('red-fort-landing: their five sunk, the harbour open; her ships off the landing beach', { timeout: 120_000 }, () => {
@@ -77,6 +87,7 @@ describe("the Red Fort's scenes", () => {
   test('red-fort-won: the Red Sails beaten, number 6 lit, nothing laid', { timeout: 120_000 }, () => {
     const { e } = open(won);
     tick(e, 2);
+    for (let n = 1; n <= 5; n++) expect(e.lighthouses().find((l) => l.n === n)?.state, `light ${n}`).toBe('lit');
     expect(contentOf(e, redFort)!.beaten()).toBe(true);
     expect(e.lighthouses().find((l) => l.n === 6)?.state).toBe('lit');
     expect(e.nations().find((n) => n.id === NATION)?.beaten).toBe(true);
@@ -90,14 +101,16 @@ describe("the Red Fort's scenes", () => {
     const nation = plan.nations!.find((n) => n.id === NATION)!;
     const f = contentOf(e, fleet)!;
     const first = (): { x: number; z: number }[] => e.foes().filter((x) => x.id.startsWith(`longship-${BAND}-`) && x.afloat);
-    // Still at their berths while she lies off.
+    // Still at their berths (08b: spread apart, within BERTH.reach of the jetty's) while she lies off.
+    const rest = first();
+    rest.forEach((x, i) => expect(Math.hypot(x.x - site.berths[i]!.x, x.z - site.berths[i]!.z)).toBeLessThan(BERTH.reach * Math.SQRT2 + 0.5));
     tick(e, 8);
-    first().forEach((x, i) => expect(Math.hypot(x.x - site.berths[i]!.x, x.z - site.berths[i]!.z)).toBeLessThan(1.5));
+    first().forEach((x, i) => expect(Math.hypot(x.x - rest[i]!.x, x.z - rest[i]!.z)).toBeLessThan(1.5));
     // A cog laid at their mouth, inside their water: they come out.
     const cog = f.ships().find((s) => s.kind === 'cog')!;
     f.lay(cog.ship, nation.mouth.x + 0.5, nation.mouth.z + 0.5, 0);
     tick(e, 40);
-    const moved = first().filter((x, i) => Math.hypot(x.x - site.berths[i]!.x, x.z - site.berths[i]!.z) > 2);
+    const moved = first().filter((x, i) => Math.hypot(x.x - rest[i]!.x, x.z - rest[i]!.z) > 2);
     expect(moved.length).toBeGreaterThan(0);
   });
 });

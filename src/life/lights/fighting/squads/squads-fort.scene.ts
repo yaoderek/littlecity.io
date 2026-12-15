@@ -10,6 +10,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import type { WorldNation } from '@/world/big/nations';
 import { NATION, SHIPS, siteOf } from '../../lighthouses/red-fort/red-fort.rules';
+import { litBefore } from '../../lighthouses/red-fort/red-fort.scene';
 import fleet from '../fleet/fleet.rules';
 import { atTheHelm, homePier, openOf } from '../fleet/scenes';
 import { fitted } from '../../sea/scenes';
@@ -30,6 +31,8 @@ export default defineScene({
     const site = siteOf(nation);
     const cogs = (st.e.snapshot() as { ships: { id: number; kind: string }[] }).ships.filter((x) => x.kind === 'cog').slice(0, 2);
     if (cogs.length < 2) return look;
+    // (Lighthouses 08b) By day, lights 1 to 5 lit, as the Red Fort's own scenes open.
+    litBefore(kit);
     // WRITTEN: spears aboard each cog, ladders aboard the second; their five sunk, the harbour open (see the head).
     writeSquads(
       st,

@@ -370,6 +370,13 @@ export default defineSystem<State>({
     // ── her ships out: where Ships draws them ──
     const seen = new Set<number>();
     for (const s of st.ships) {
+      // (Lighthouses 08b) The ship she has at the helm is where her voyage has her (the first boat is not drawn).
+      if (yardShip(s) && s.helm && show.voyage.helm && show.voyage.craft.ship === s.ship) {
+        const helm = show.voyage.boat;
+        seen.add(s.ship);
+        st.poses.set(s.ship, { x: helm.x, z: helm.z, heading: helm.heading, speed: helm.speed, throttle: helm.throttle, sink: 0, list: 0 });
+        continue;
+      }
       if (!yardShip(s) || s.helm || !s.out || !Number.isFinite(s.x)) continue;
       seen.add(s.ship);
       const was = st.poses.get(s.ship);
