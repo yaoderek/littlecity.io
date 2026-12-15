@@ -31,6 +31,7 @@ import { CHAIN } from '@/empire/lights/lighthouses/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { beaten as allSunk, layLongships } from '../../fighting/foes/longship/longship.rules';
+import { garrisonsOf } from '../../fighting/squads/garrisons';
 
 /** Its number in the chain, its nation, its band of longships and its garrison (both `red-fort`). */
 export const N = 6;
@@ -163,7 +164,8 @@ export default defineRules<RedFortBag, RedFort>({
     function lay(): void {
       const site = bag.site;
       if (!site || beaten()) return;
-      ctx.claimGarrison(GARRISON, site.middle, MEN, 'timber', site.gate);
+      // (One laid by a scene of the squads' own, squads-fort's 16 at the beacon, is left as it is.)
+      if (!garrisonsOf(ctx).some((g) => g.id === GARRISON)) ctx.claimGarrison(GARRISON, site.middle, MEN, 'timber', site.gate);
       if (bag.open) return;
       if (bandShips().length > 0) return;
       const afloat = site.berths.map((b, i) => ({ b, i })).filter(({ i }) => !bag.sunk.includes(i));
