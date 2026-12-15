@@ -35,3 +35,38 @@ commit after each item.
 ## Asks
 
 ## Result   (the builder fills this in, then stops)
+
+Stopped at the turn limit. Items 1, 2 and 3 are deleted for real. Item 4 and the helm view are not done.
+
+**Deleted, by commit**
+
+- `27fb4b7b` Item 1 (99 files, +203 −5571). Deleted: take-on, give and the alongside-pier rules; the town wants; the tide's keepsakes; the storyteller, the lamplighter and the fire circle as mechanics. Also deleted: the visit and moment decks that only they used, with their tags, scenes, guide entries, tests and strings in all nine languages. Old saves' cut fields are read and dropped. Old `ready=` links for the cut scenes open the nearest kept scene.
+- `a292f1e2` Item 2 (18 files, +58 −1357). Deleted: the salvage boat with its davit, road and heave-to; the Esc recall; the voyage's raise and tow. A wreck's bubble now takes her crates at once, as E does. A save's raised-hull flag is read and dropped.
+- `e2d7537c` Item 3 (92 files, +300 −4671). Deleted: squads, the barracks' training, landing with E and the fort's garrison.
+- `7b832b8f` Item 3, fit-outs (24 files, +115 −245). Deleted: the spyglass, the grapnel, the lookout and the glass you held Space for. Far sight is now one 90 for every craft. Salvage needs nothing aboard. The kit is oil only. An old save's glass and grapnel, on her kit or on a sunk hull, are read and dropped, with a test.
+- `54206020` The fleet's way round (3 files, +51 −4). `wayRound` gives up after 60,000 looks (`ROUND_LOOKS`) and takes the nearest point it reached. A new test covers a closed ring and a wall. The duel test now follows item 1's cut hold.
+
+In total about 11,850 lines are deleted and 730 added.
+
+**Pictures** (1440×900, built game on port 5397; 5377 was held by a stale slice01c preview). I opened each one.
+
+- `.context/slice-03/home.png` (`ready=harbour`). Her harbour, with nothing from items 1–3 on screen. Item 4 still shows: wish bubbles over the houses and the Flag in the tray.
+- `.context/slice-03/town.png` (`ready=town`). Same as home: wish bubbles and the "Pick the Flag" hint (item 4) are still there.
+- `.context/slice-03/helm.png` and `helm-turned.png` (`ready=open-sea`). These show the cut line still there (see below). They are the before pictures, not a fix.
+
+**Tests**
+
+- Targeted unit tests for every file touched pass. For the last two commits that was kit, finds, steps, scenes, acts, hulk, firstlight, duel, fleet, budget and keepoff-budget. Sim, content and i18n pass too.
+- `tsc` is clean, and eslint is clean on the changed files.
+- The Free digest printed `78d81893…` after each item.
+- every-scene on seeds 7 and 12 was **not finished**. The runs queued behind other sessions and timed out at about 235 s with no summary. The same thing happened to `solid-check.test.ts`.
+
+**Left over**
+
+1. Item 4 is not started: wishes, chains, the Flag and the almanac. This includes `src/ui/lights/almanac.ts`, the `wish*`, `chain*` and `almanac` scenes, `flag-moment.ts`, the Flag in the tray, and the wish bubbles you can see in both pictures. It needs its own run.
+2. The helm cut line is not fixed. What I found: in `ready=open-sea` (eye at y≈6.8, pitch −19°, fov 56) a hard horizontal line runs across the sea at about y=195 of 900. It stays at the same screen height after a 100° turn. So it sits at a fixed angle about 2.2° below level, about 100–180 columns from the eye: a distance ring, not something in the world. The likely causes are the sea-mode haze ramp `uHazeAt = (SEA_EYE_FAR·0.3, ·0.92)` (from about 480 columns, in `src/render/index.ts` ~2386) and the `LIGHT_MIST` far settling (`cpp`/`far_`) in `src/render/shaders/composite.ts` ~606–660. Test it by setting each one flat in turn. The "opens low" part did not show in my run: zoom 1 opened at pitch −19°.
+3. The barracks building stays as scenery, and the sim keeps its long house.
+4. `red-fort.show` keeps an unused `shape` field.
+5. Some studio docs, and FIRST-PRINCIPLES' cut list, still name squads and the other cut things.
+6. The neighbours bag keeps an old save's hold until it is read, and then drops it.
+7. every-scene on seeds 7 and 12 and `solid-check` still need a run on a quiet machine, or in CI.
