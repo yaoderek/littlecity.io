@@ -58,6 +58,7 @@ import gun, { type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
+import { firstBoatTag } from '@/life/lights/fighting/fleet/pier-helm';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel, type LostWith } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetOf } from '../ships/fleet.system';
@@ -1320,7 +1321,8 @@ export function startSea(host: SeaHost): Sea {
       fill(wheelB, seaLines.line('sea.take-helm'));
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
-      place(wheelB, top, !away && lying && !relight && kitAboard.oil);
+      // (Sea 22c) With ships of hers tagged by her, her wheel shows only while she is under the pointer (pier-helm.ts).
+      place(wheelB, top, !away && lying && !relight && kitAboard.oil && firstBoatTag() !== false);
       // The kit's crates: laid out once she is mended and lies at her berth; a carried one is gone from the pier.
       const fitting = voyage.repaired && !voyage.launching && repairing(view.stage) === null;
       if (fitting && crates.length === 0 && KIT_PIECES.some((p) => !kitAboard[p])) layCrates(world);

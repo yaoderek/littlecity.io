@@ -486,13 +486,22 @@ function othersOf(st: State, d: Drawn, sea: Sea, pier: Pier | null): HullBox[] {
 }
 
 /**
+ * (Sea 22c) Water a ship keeps from every other hull at a berth (her yard's or the quay's): a big hull (longer than a
+ * cog: the pathfinder, the galleon, the frigate) keeps APART, as at a free mooring, so two big ships side by side
+ * never look drawn into each other; a cog the harbour's own LIE_GAP.
+ */
+export function berthGap(kind: ShipKind): number {
+  return hullOf(kind)[0] > hullOf('cog')[0] ? APART : LIE_GAP;
+}
+
+/**
  * (Sea 06b) Lays her at her berth at this pier (berths.ts, by ./harbour.ts): clear of land and anything built, of every
  * hull lying or moored there (the first boat, the trader's cog, her sisters at their berths), and of the quay's own
  * place where a ship on her route and the trader come alongside. False: no berth (and no anchorage, unless `anchor`).
  */
 function berthAt(st: State, d: Drawn, pier: Pier, at: 'yard' | 'quay', sea: Sea, anchor: boolean): boolean {
   const others = othersOf(st, d, sea, pier);
-  const [lie] = harbourLies(pier, [{ id: d.id, kind: d.kind }], sea.solid, others, st.show!.lit);
+  const [lie] = harbourLies(pier, [{ id: d.id, kind: d.kind }], sea.solid, others, st.show!.lit, berthGap(d.kind));
   // (Nowhere fits, not even at anchor: the rule's last place may be out in the mist or on something: the old place.)
   if (lie && !st.show!.lit(lie.x, lie.z)) return false;
   if (!lie || (lie.at === 'anchorage' && !anchor)) return false;

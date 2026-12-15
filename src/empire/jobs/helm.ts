@@ -32,7 +32,8 @@
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { t } from '@/i18n';
-import { HELM, headingOf } from '@/empire/voyage/sailing';
+import { HELM, HULL, headingOf, hullOf, mastheadOf } from '@/empire/voyage/sailing';
+import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { EyePose } from '@/render/api';
 import type { Job, JobContext, JobInput } from './types';
@@ -173,6 +174,30 @@ const LIFT = 4;
 /** Half the hull's length (world units). */
 const HALF = 1.55;
 
+/**
+ * (Sea 22c) The chase eye for a ship. `size`: how much farther off it stands, the larger of her hull's length
+ * (`hullOf`) over the first boat's, times `long`, and her tallest masthead over `top` columns (a tall mast wants
+ * more room than her length alone gives); `rise`: degrees higher round her for each unit of size past 1. So her
+ * whole hull and masts sit in the lower third of the picture with her sea and her lit water's edge ahead, while the
+ * view's middle (where the gun aims) stays as far past her bow as on the first boat, inside the long gun's reach.
+ * The boats (the first boat, the dinghy) are 1: the chase eye's own. The wheel's zoom is a share of the size, so
+ * its range scales with her.
+ */
+export const BIG = { long: 1.3, top: 2.2, rise: 15 } as const;
+
+const sizes = new Map<CraftKind, { size: number; half: number }>();
+/** (Sea 22c) A craft's chase-eye size (see BIG) and half her hull's length (columns, never under the first boat's). */
+export function helmSize(kind: CraftKind): { size: number; half: number } {
+  let got = sizes.get(kind);
+  if (!got) {
+    const long = hullOf(kind)[0];
+    const top = mastheadOf(kind);
+    got = { size: top === null ? 1 : Math.max(1, (long / HULL[0]) * BIG.long, top / BIG.top), half: Math.max(HALF, long / 2) };
+    sizes.set(kind, got);
+  }
+  return got;
+}
+
 /** 0 below 0, 1 above 1, eased between. */
 const smooth = (t: number): number => {
   const c = Math.max(0, Math.min(1, t));
@@ -213,6 +238,9 @@ export function helmJob(): HelmJob {
   let userYaw = 0;
   let userElev = 0;
   let zoom = 1;
+  /** (Sea 22c) The eye's size and her half length for her craft (`helmSize`), eased when the craft at the helm changes. */
+  let size = 1;
+  let half = HALF;
   let held = 0;
   let auto = 1;
   /** (Fighting 10d) With a mouse: the view's way on the water (degrees, as a heading) and its tilt. */
@@ -281,6 +309,7 @@ export function helmJob(): HelmJob {
       asked.delete(v);
       if (pick === undefined || !takeHerHelm(v, pick)) takeHerHelm(v, tg.craft?.());
       if (!v.helm) return false;
+      ({ size, half } = helmSize(v.craft.kind));
       offs = [v.on('helm', () => (tookBack = 3))];
       tg.brail(false);
       job.step(0, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 });
@@ -361,17 +390,22 @@ export function helmJob(): HelmJob {
       const lamp = f && f.kind === 'beacon' && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) < 16 ? { x: f.x + 0.5, z: f.z + 0.5, y: (target.ground?.(f.x, f.z) ?? 1) * CELL_H + 4.6 } : null;
       near += ((lamp ? 1 : 0) - near) * Math.min(1, dt * 1.5);
       const nearA = near * auto;
+      // (Sea 22c) Her size: eased, so a change of craft (her dinghy after a foundering) never snaps the view.
+      const big = helmSize(v.craft.kind);
+      size += (big.size - size) * Math.min(1, dt * 2);
+      half += (big.half - half) * Math.min(1, dt * 2);
       const back = CHASE.back + pull * 1.5 + nearA * 4;
       const up = CHASE.up + pull * 0.4 + nearA * 2.2;
       // Round her: the chase line turned by the player's look, its height and distance theirs within limits.
-      const D = Math.hypot(back, up) * zoom;
-      const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, (Math.atan2(up, back) * 180) / Math.PI + userElev));
-      userElev = elev - (Math.atan2(up, back) * 180) / Math.PI;
+      const D = Math.hypot(back, up) * zoom * size;
+      const own = (Math.atan2(up, back) * 180) / Math.PI + (size - 1) * BIG.rise;
+      const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, own + userElev));
+      userElev = elev - own;
       const yr = ((camYaw + userYaw) * Math.PI) / 180;
       const lx = -Math.sin(yr), lz = -Math.cos(yr);
       const eyeElev = elev;
       const hd = D * Math.cos((eyeElev * Math.PI) / 180);
-      const port = CHASE.port * auto;
+      const port = CHASE.port * auto * size;
       const ex = boat.x - lx * hd + lz * port;
       const ez = boat.z - lz * hd - lx * port;
       // Over land between the eye and her it rises until she is clear (not while the player looks).
@@ -383,7 +417,8 @@ export function helmJob(): HelmJob {
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
       // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
       const ax = ml ? lx : fx, az = ml ? lz : fz;
-      const ahead = HALF + (ml ? TILT.ahead : CHASE.ahead);
+      // (Sea 22c: past her own bow; the mouse's middle as far past it on every craft, the chase eye's scaled with her.)
+      const ahead = half + (ml ? TILT.ahead : CHASE.ahead * size);
       let tx = boat.x + ax * ahead, tz = boat.z + az * ahead, ty = SEA_Y;
       if (lamp) {
         tx += (((boat.x + lamp.x) / 2) - tx) * nearA;
@@ -393,7 +428,7 @@ export function helmJob(): HelmJob {
       tx += (boat.x - tx) * (1 - auto);
       tz += (boat.z - tz) * (1 - auto);
       // (Over her masthead, not at her hull: the horizon and what stands above the mist stay in the picture.)
-      ty += (SEA_Y + 2.6 - ty) * (1 - auto);
+      ty += (SEA_Y + 2.6 * size - ty) * (1 - auto);
       // A wonder's look round: the eye out at it, eased from her own view and back (the same eye, so never a snap).
       wonderK += ((look ? 1 : 0) - wonderK) * Math.min(1, dt * WONDER.ease);
       if (look) lastWonder = look.w;

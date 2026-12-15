@@ -3,6 +3,9 @@
 // only over the ship under the pointer, over her own masthead (`pointedAt`). A click asks the helm job for that ship (src/empire/jobs/helm.ts
 // `askHelm`) and takes the helm as the sea's wheel does (`window.__lc.sea.takeHelm()`, the handle the prepared
 // scenes take it by). Put away with the sea's pills, a job, an eye in the sky or the map. Caps: CAP tags.
+// (Sea 22c) The first boat's own wheel tag (src/life/lights/sea/start.ts) is folded in: while any ship of hers lies
+// tagged here, the first boat is one more hull under the pointer, and her wheel shows only while she is the one
+// pointed at (`firstBoatTag`), so one tag stands at a time. With no ship of hers by, her wheel stands as ever.
 
 import { SEA_Y } from '@/core/grid';
 import { askHelm } from '@/empire/jobs/helm';
@@ -86,6 +89,15 @@ function hullRect(on: (p: [number, number, number]) => [number, number], s: { x:
   return r;
 }
 
+/** (Sea 22c) Her first boat's wheel: null, no ship of hers is tagged here (it stands as ever); else whether she is the hull under the pointer. */
+let firstPointed: boolean | null = null;
+/** (Sea 22c) Whether the first boat's wheel tag may stand (src/life/lights/sea/start.ts): see `firstPointed`. */
+export function firstBoatTag(): boolean | null {
+  return firstPointed;
+}
+/** Her first boat's wheel stands this high over the water (world units; ../../sea/start.ts sets it over her mast). */
+const FIRST_UP = 2.2;
+
 const takeTheHelm = (): void => void (globalThis as { __lc?: { sea?: { takeHelm?(): boolean } | null } }).__lc?.sea?.takeHelm?.();
 
 /**
@@ -109,6 +121,7 @@ export class PierHelms {
     }
     if (!ships.length || !voyage) {
       for (const el of this.tags.values()) el.hidden = true;
+      firstPointed = null;
       return;
     }
     const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
@@ -137,9 +150,15 @@ export class PierHelms {
       const r = hullRect(on, s), a = anchors[i]!;
       return { x0: Math.min(r.x0, a.x - 20), y0: Math.min(r.y0, a.y - th - 16), x1: Math.max(r.x1, a.x + 20), y1: r.y1 };
     });
+    // (Sea 22c) The first boat, last: her hull up through her own wheel tag.
+    const fb = voyage.first;
+    const fr = hullRect(on, { x: fb.x, z: fb.z, heading: fb.heading, kind: 'first' }), [fx, fy] = on([fb.x, SEA_Y + FIRST_UP, fb.z]);
+    areas.push({ x0: Math.min(fr.x0, fx - 20), y0: Math.min(fr.y0, fy - th - 16), x1: Math.max(fr.x1, fx + 20), y1: fr.y1 });
     const box = (view!.canvas as { getBoundingClientRect?(): DOMRect } | undefined)?.getBoundingClientRect?.();
     const p = this.pointer && box ? { x: this.pointer.x - box.left, y: this.pointer.y - box.top } : null;
-    const i = pointedAt(p, areas);
+    const pointed = pointedAt(p, areas);
+    firstPointed = pointed === ships.length;
+    const i = pointed < ships.length ? pointed : -1;
     const id = i >= 0 ? (ships[i]!.ship as number) : -1;
     for (const [k, el] of this.tags) if (k !== id) el.hidden = true;
     if (i < 0) return;
@@ -161,5 +180,6 @@ export class PierHelms {
     if (this.onMove && typeof window !== 'undefined') window.removeEventListener('pointermove', this.onMove);
     this.onMove = null;
     this.pointer = null;
+    firstPointed = null;
   }
 }
