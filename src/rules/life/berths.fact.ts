@@ -269,9 +269,23 @@ export function planningField(f: Facts, berth: Berth | null, extra: Iterable<num
   return seaField(planningMask(f, berth, extra));
 }
 
+/**
+ * (Platform 14c) A town's obstacle columns, worked out once for its terrain and pieces: a harbour asks for a new
+ * field each time a ship moves alongside, and on a big map the land and every piece were walked again each time.
+ * Callers get a copy.
+ */
+const SHORES = new WeakMap<object, WeakMap<object, Uint8Array>>();
+function shoreOf(f: Facts): Uint8Array {
+  let byKinds = SHORES.get(f.terrain);
+  if (!byKinds) SHORES.set(f.terrain, (byKinds = new WeakMap()));
+  let m = byKinds.get(f.kinds);
+  if (!m || m.length !== SIZE_X * SIZE_Z) byKinds.set(f.kinds, (m = obstacleColumns(f.terrain, f.kinds)));
+  return m;
+}
+
 /** The obstacle columns of planningField (1 = blocked), without the field worked out from them. */
 export function planningMask(f: Facts, berth: Berth | null, extra: Iterable<number> = []): Uint8Array {
-  const blocked = obstacleColumns(f.terrain, f.kinds);
+  const blocked = shoreOf(f).slice();
   const own = new Set(berth?.water ?? []);
   if (f.shapeReady) {
     for (const s of socketsOfType(f, 'mooring')) {

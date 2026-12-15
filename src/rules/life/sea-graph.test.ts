@@ -4,16 +4,22 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { columnIndex, inScan, setMapSize, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { departureSteps, eagerSeaField, graphFrom, lazySeaField, planDeparture, runToEnd, seaFieldUncached, type Graph, type HullSize, type Mooring, type SeaField } from './ship-routes';
+import { costAt, departureSteps, eagerSeaField, graphFrom, lazySeaField, planDeparture, prevAt, runToEnd, seaFieldUncached, type Graph, type HullSize, type Mooring, type SeaField } from './ship-routes';
+
+/** A graph as it was before Platform 14c: costs and the columns before, over the whole map. */
+interface MapGraph {
+  cost: Float64Array;
+  prev: Int32Array;
+}
 
 afterAll(() => setMapSize(48));
 
 /** The search as it was before Platform 09 (ship-routes.ts at b29c2018), word for word but for its name. */
-function searchBefore(field: SeaField, sx: number, sz: number, r: number): Graph {
+function searchBefore(field: SeaField, sx: number, sz: number, r: number): MapGraph {
   const n = SIZE_X * SIZE_Z;
   const cost = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
-  const g: Graph = { field, r, cost, prev };
+  const g: MapGraph = { cost, prev };
   if (!inScan(sx, sz)) return g;
   // (Perf, Lights: each column's room is read once, not once for each of its eight neighbours, and the queue
   // is kept in typed arrays. The same order of settling as before: least cost first, then least column, a
@@ -108,12 +114,14 @@ function islands(seed: number, n: number): Uint8Array {
   return m;
 }
 
-function sameGraph(a: Graph, b: Graph): void {
-  expect(b.cost.length).toBe(a.cost.length);
+function sameGraph(a: MapGraph, b: Graph): void {
   let costs = 0, prevs = 0;
-  for (let i = 0; i < a.cost.length; i++) {
-    if (!Object.is(a.cost[i], b.cost[i])) costs++;
-    if (a.prev[i] !== b.prev[i]) prevs++;
+  for (let z = 0; z < SIZE_Z; z++) {
+    for (let x = 0; x < SIZE_X; x++) {
+      const i = columnIndex(x, z);
+      if (!Object.is(a.cost[i], costAt(b, x, z))) costs++;
+      if (a.prev[i] !== prevAt(b, x, z)) prevs++;
+    }
   }
   expect([costs, prevs]).toEqual([0, 0]);
 }
@@ -151,6 +159,8 @@ describe('the sea graph (Platform 09)', () => {
       const from = openAt(f, 9);
       const g = graphFrom(f, from, 1.1);
       expect(g.cost.filter((c) => c < Infinity).length).toBeGreaterThan(500);
+      // (Platform 14c) It keeps the box's columns only.
+      expect(g.cost.length).toBe(60 * 60);
       sameGraph(searchBefore(seaFieldUncached(m.slice()), Math.floor(from[0]), Math.floor(from[1]), 1.1), g);
     });
   });

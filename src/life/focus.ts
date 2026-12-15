@@ -27,6 +27,11 @@ export function asleepAt(x: number, z: number): boolean {
   return dx * dx + dz * dz > reach * reach;
 }
 
+/** (Platform 14c) Life far from the view sleeps (Empire): `asleepAt` can be true somewhere. */
+export function lifeSleeps(): boolean {
+  return set && reach !== Infinity;
+}
+
 /** The middle of the view, or null before the page has said. */
 export function lifeFocus(): { x: number; z: number } | null {
   return set ? { x: fx, z: fz } : null;
