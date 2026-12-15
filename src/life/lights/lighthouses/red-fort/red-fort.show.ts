@@ -26,7 +26,7 @@ import lines from './red-fort.lines';
 import redFort, { N, NATION, SHIPS } from './red-fort.rules';
 
 /** How near she comes before the tag is put up; its height over the beacon's foot. The open harbour's line: its height and seconds. */
-const TAG = { near: 34, y: 7.5 } as const;
+const TAG = { near: 40, y: 7.5 } as const;
 const OPEN = { y: 3.2, life: 8 } as const;
 
 interface State {

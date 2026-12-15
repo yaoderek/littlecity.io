@@ -1,32 +1,38 @@
 // The Red Fort, by the rules: `?empire=new&ready=red-fort` (order Lighthouses 08), and the two after it
 // (./red-fort-landing.scene.ts, ./red-fort-won.scene.ts) made by the same `setUp`.
 //
-//   red-fort          chapter 6: a galleon and three cogs, all picked, lying off the fort's harbour just outside
-//                     their home water; spears aboard two cogs, ladders aboard one; the five longships at their
-//                     berths by the jetty. The water and the fort are explored. Click a longship, then the next:
-//                     they come out to her, and are fought as the fleet's rules fight.
+//   red-fort          chapter 6: a galleon and three cogs lying off the fort's harbour just outside their home
+//                     water; spears aboard two cogs, ladders aboard one; the five longships at their berths by the
+//                     jetty; her own boat 20 columns off it, her bow on it (take the helm: the fort ahead, and the
+//                     longships come out to her). The water and the fort are explored.
 //   red-fort-landing  their five sunk, the harbour open ("Their harbour is open: land your squads"); her ships off
-//                     the landing beach below the gate. `Land here`, then storm the gate.
+//                     the landing beach below the gate.
 //   red-fort-won      the Red Sails beaten (as both are beaten): the fort hers, its beacon lit, her ships in their
 //                     harbour.
+// (How her ships fight, land and storm is the fleet's, Fighting 11: they follow her helm.)
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
-import { headingOf } from '@/empire/voyage/sailing';
+import { headingOf, hullFits } from '@/empire/voyage/sailing';
+import { solidOf } from '@/empire/voyage/voyage';
+import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import type { WorldNation } from '@/world/big/nations';
 import fleet from '../../fighting/fleet/fleet.rules';
 import { abreast, homePier } from '../../fighting/fleet/scenes';
 import { writeSquads } from '../../fighting/squads/scenes';
+import { fitted } from '../../sea/scenes';
 import redFort, { NATION, SHIPS, siteOf } from './red-fort.rules';
 
 /** How far outside their home water her ships lie, and how far apart; how far round the harbour the mist is lifted. */
 export const OFF = { out: 5, apart: 6, seen: 12 } as const;
+/** How far off their jetty her own boat lies in the harbour scene (columns), her bow on it. */
+export const HELM_OFF = 20;
 
 type Phase = 'harbour' | 'landing' | 'won';
 type Ship = { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null };
 
 /** The scene of `phase`; null (the look unchanged) on a world with no fort of theirs. */
-export function setUp({ st, seed, look }: SceneKit, phase: Phase): SceneKit['look'] | null {
+export function setUp({ st, state, seed, look }: SceneKit, phase: Phase): SceneKit['look'] | null {
   const nation = (st.g.plan.nations ?? []).find((n) => n.id === NATION) as WorldNation | undefined;
   if (!nation) return null;
   const site = siteOf(nation);
@@ -98,6 +104,23 @@ export function setUp({ st, seed, look }: SceneKit, phase: Phase): SceneKit['loo
     }
   }
   mine.forEach((s, i) => spots[i] && f.lay(s.ship, spots[i]!.x, spots[i]!.z, h));
+  // Her own boat, HELM_OFF columns off their jetty toward the mouth, her bow on it (take the helm: the fort ahead).
+  if (phase === 'harbour') {
+    fitted(st);
+    const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
+    const jetty = site.berths.reduce((a, b) => ({ x: a.x + b.x / site.berths.length, z: a.z + b.z / site.berths.length }), { x: 0, z: 0 });
+    let ux = mouth.x - jetty.x, uz = mouth.z - jetty.z;
+    const ul = Math.hypot(ux, uz) || 1;
+    [ux, uz] = [ux / ul, uz / ul];
+    for (let k = HELM_OFF; k <= HELM_OFF + 8; k++) {
+      const x = Math.floor(jetty.x + ux * k) + 0.5, z = Math.floor(jetty.z + uz * k) + 0.5;
+      const heading = headingOf(jetty.x - x, jetty.z - z);
+      if (hullFits(solid, x, z, heading) && spots.every((o) => Math.hypot(o.x - x, o.z - z) >= 3)) {
+        state.voyage = { x, z, heading };
+        break;
+      }
+    }
+  }
   f.drop();
   for (const s of mine) f.add(s.ship);
   // The camera between her ships and the fort.
@@ -108,7 +131,7 @@ export function setUp({ st, seed, look }: SceneKit, phase: Phase): SceneKit['loo
 export default defineScene({
   id: 'red-fort',
   name: 'The Red Fort: their five longships',
-  sees: "A galleon and three cogs, picked, off the Red Sails' fort, spears aboard two cogs and ladders aboard one. Five longships lie at their berths by the jetty. Near the fort: \"The Red Sails hold it: sink their longships, then storm the gate\". Click a longship: they come out to her ships.",
+  sees: "A galleon and three cogs off the Red Sails' fort, spears aboard two cogs and ladders aboard one. Five longships lie at their berths by the jetty; her own boat lies 20 columns off it, her bow on it. Near the fort: \"The Red Sails hold it: sink their longships, then storm the gate\". Take the helm: the fort ahead; nearer, the longships come out to her.",
   from: 'fleet',
   make: (kit) => setUp(kit, 'harbour') ?? kit.look,
 });
