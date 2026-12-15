@@ -5,6 +5,7 @@ import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { placedInfo } from '@/core/kinds';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
+import { makeBabel } from './babel';
 import { channelOf, makeColossus } from './colossus';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
@@ -43,6 +44,7 @@ describe.each([
   ['upside-down', makeUpsideDown],
   ['sky-village', makeSkyVillage],
   ['colossus', makeColossus],
+  ['babel', makeBabel],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
@@ -74,5 +76,23 @@ describe('the Colossus', () => {
     expect(over.length).toBeGreaterThan(0);
     expect(w.light.x).toBeGreaterThan(x1);
     expect(w.light.y).toBeGreaterThan(55);
+  });
+});
+
+describe('the Babel Spire', () => {
+  const w = makeBabel();
+  test('its light is the top of the far sea but the Great Lighthouse, and six gallery ledges on three tiers are flat and free (World 04)', () => {
+    expect(w.light.y).toBeGreaterThanOrEqual(60);
+    const ledges = w.ledges ?? [];
+    expect(ledges.length).toBe(6);
+    expect(new Set(ledges.map((l) => l.y)).size).toBeGreaterThanOrEqual(3);
+    onOwnMap(w.across, () => {
+      const at = new Map(w.blocks.map(([c, b]) => [c, b.kind]));
+      for (const l of ledges) {
+        // A deck under it, nothing on it.
+        expect(at.get(key(l.x, l.y - 1, l.z))).toBe('arch');
+        expect(at.has(key(l.x, l.y, l.z))).toBe(false);
+      }
+    });
   });
 });

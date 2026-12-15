@@ -30,6 +30,8 @@ export interface Wonder {
   light: { x: number; y: number; z: number };
   /** Its highest piece's level (for the far silhouette). */
   top: number;
+  /** (World 04) Flat ledges where a gun tower may stand (its own map's columns, and the level a piece stands on). */
+  ledges?: readonly { x: number; y: number; z: number }[];
 }
 
 /** A wonder on the chart, as the plan says it. */
@@ -49,6 +51,8 @@ export interface WorldWonder {
   top?: number;
   /** Its pieces' cells on the chart (the world's own: never the player's). */
   cells?: CellKey[];
+  /** (World 04) Flat ledges where a gun tower may stand: columns on the chart and the level a piece stands on. */
+  ledges?: { x: number; y: number; z: number }[];
 }
 
 export type WonderMaker = () => Wonder;
@@ -113,7 +117,8 @@ export function stampWonders(o: StampInput, slots: readonly WonderSlot[] = SLOTS
     for (const [c, f] of w.floors) o.floors.set(move(c), f);
     // An edge's key is its cell's key twice, and one for its south side.
     for (const [e, k] of w.edges) o.edges.set(move(e >> 1) * 2 + (e & 1), k);
-    wonders.push({ ...base, built: true, light: { x: w.light.x + x0, y: w.light.y, z: w.light.z + z0 }, top: w.top, cells });
+    const ledges = w.ledges?.map((l) => ({ x: l.x + x0, y: l.y, z: l.z + z0 }));
+    wonders.push({ ...base, built: true, light: { x: w.light.x + x0, y: w.light.y, z: w.light.z + z0 }, top: w.top, cells, ...(ledges ? { ledges } : {}) });
   }
   return { wonders, nextSeq: seq };
 }
