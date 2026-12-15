@@ -28,7 +28,7 @@
 // air, reloads and her target are not saved.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, claimShips, craftKey, goneOf, FOE_HULL, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { atHelmOf, claimShips, craftKey, goneOf, FOE_HULL, foeById, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -339,7 +339,7 @@ export default defineRules<FleetBag, Fleet>({
     const engaged = (key: string): boolean => {
       const o = bag.out[key], foe = o?.order?.kind === 'fire' ? o.order.foe : null;
       if (!o || !foe) return false;
-      const f = foesOf(ctx).find((x) => x.id === foe);
+      const f = foeById(ctx, foe);
       return !!f && Math.hypot(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + FLEET.room;
     };
     const roomIf = (a: string, b: string, h: HullBox): HullBox => (engaged(a) || engaged(b) ? roomy(h) : h);
@@ -1175,12 +1175,12 @@ export default defineRules<FleetBag, Fleet>({
             flying.push(b);
             continue;
           }
-          const f = foesOf(ctx).find((x) => x.id === b.foe);
+          const f = foeById(ctx, b.foe);
           const hit = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
           falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
           if (hit) {
             strikeFoe(ctx, b.foe);
-            const g = foesOf(ctx).find((x) => x.id === b.foe);
+            const g = foeById(ctx, b.foe);
             if (g) takenWas.set(g.id, g.taken);
           }
           changed = true;

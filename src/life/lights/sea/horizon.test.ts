@@ -2,7 +2,7 @@
 // And the sea's numbers carried in the cloud's colours (render/cloud.ts `seaInto`), read back as the shader does.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { cloudAt, seaInto, setSeaLook, type Cloud } from '@/render/cloud';
+import { cloudAt, SEA_HALVES, seaInto, setSeaLook, type Cloud } from '@/render/cloud';
 import { LAMP_REACH, setLampReach } from '@/render/mist';
 import { MIN_TALL, shows, tall } from './horizon';
 
@@ -59,12 +59,26 @@ describe("the sea's numbers in the cloud's colours", () => {
     all.forEach((v, i) => expect(fract(v) * 2).toBeCloseTo(back[i]!, 5));
     lights.forEach((l, k) => {
       const a = Math.floor(all[2 * k]!) - 2, b = Math.floor(all[2 * k + 1]!) - 2;
-      expect((a % 512) / 2).toBeCloseTo(l.x, 5);
-      expect((b % 512) / 2).toBeCloseTo(l.z, 5);
-      expect(Math.floor(a / 512) + 8 * Math.floor(b / 512)).toBe(l.reach);
+      expect((a % SEA_HALVES) / 2).toBeCloseTo(l.x, 5);
+      expect((b % SEA_HALVES) / 2).toBeCloseTo(l.z, 5);
+      expect(Math.floor(a / SEA_HALVES) + 8 * Math.floor(b / SEA_HALVES)).toBe(l.reach);
     });
     expect((Math.floor(all[8]!) - 2) / 63).toBe(1);
     expect(c.rim[3]).toBe(plain.rim[3]);
+  });
+
+  it('carries lights across the whole 1024 chart (Platform 14d: it stopped at 511), the colours kept as a float32 would', () => {
+    const lights = [{ x: 1023.5, z: 1023.5, reach: 63 }, { x: 512, z: 900.5, reach: 7 }, { x: 767, z: 0, reach: 56 }, { x: 256, z: 1000, reach: 0 }];
+    const c = seaInto(plain, { lights, heavy: 0.5 });
+    const all = [...c.lit, ...c.shade, c.rim[0], c.rim[1], c.rim[2]].map((v) => Math.fround(v));
+    const back = [...plain.lit, ...plain.shade, plain.rim[0], plain.rim[1], plain.rim[2]];
+    all.forEach((v, i) => expect(Math.abs(fract(v) * 2 - back[i]!)).toBeLessThan(1 / 256));
+    lights.forEach((l, k) => {
+      const a = Math.floor(all[2 * k]!) - 2, b = Math.floor(all[2 * k + 1]!) - 2;
+      expect((a % SEA_HALVES) / 2).toBe(l.x);
+      expect((b % SEA_HALVES) / 2).toBe(l.z);
+      expect(Math.floor(a / SEA_HALVES) + 8 * Math.floor(b / SEA_HALVES)).toBe(l.reach);
+    });
   });
 
   it("the lamp's pool: today's cleared sight when full, a hand's width when out, and back when the sea is put away", () => {

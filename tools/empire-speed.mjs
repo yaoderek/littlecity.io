@@ -7,6 +7,10 @@
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
 //        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
+//        [--throttle rate,s]
+//
+// (Platform 14d) --throttle 4,6: the processor slowed four times from the page's start until 6 s after the loader
+// went (a start full of long frames, as on a shared or slower machine), to see what the governor does with it.
 //
 // For each scene, at 1440 × 900 and 1x (Derek's screen): the page's load, the loader gone (the first frame
 // drawn), then `seconds` of frame gaps (median, 95th, worst, frames over 50 ms) with the governor running
@@ -106,9 +110,16 @@ try {
       await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
       await cdp.send('Profiler.start');
     }
+    const throttle = flags.throttle ? String(flags.throttle).split(',').map(Number) : null;
+    const slow = throttle ? await ctx.newCDPSession(page) : null;
+    if (slow) await slow.send('Emulation.setCPUThrottlingRate', { rate: throttle[0] });
     const url = `http://127.0.0.1:${port}/${SCENES[name] ?? name}&quality=${quality}`;
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__speed.done > 0, null, { timeout: 90000, polling: 100 });
+    if (slow) {
+      await page.waitForTimeout((throttle[1] ?? 0) * 1000);
+      await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    }
     if (cdp) {
       const { profile } = await cdp.send('Profiler.stop');
       summarize(profile);

@@ -1208,6 +1208,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // The player's own edit ('waiting') leaves waiting only what was already.
       const may = spread === true || (spread === 'waiting' && pending.has(s.id));
       if (may && old && sameKeys(old.cells, s.cells) && sameKeys(old.edges, s.edges)) changed.set(s.id, s);
+      // (Platform 14d) A big world's far district worked out after the start: its big pieces (a wonder) are built
+      // a few a frame, as mischief's rebuilds are, not all in the frame it came in.
+      else if (spread === true && streaming && !old && s.cells.length >= BIG) changed.set(s.id, s);
       else buildStructure(s, next);
     }
     // Spread (mischief): oldest first, and what does not fit in the budget keeps its old drawing;
@@ -2249,8 +2252,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             (id) => {
               const s = plan.structures.get(id);
               const d = structures.get(id);
-              // Gone, or already drawn as it is now: dropped.
-              if (s && d && d.hash !== s.hash) moved = buildStructure(s, plan) || moved;
+              // Gone, or already drawn as it is now: dropped. (Platform 14d: a big world's new big piece is built.)
+              if (s && (d ? d.hash !== s.hash : streaming && s.cells.length >= BIG)) moved = buildStructure(s, plan) || moved;
             },
             REBUILD_BUDGET_MS,
           ),

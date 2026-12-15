@@ -171,6 +171,8 @@ interface Claimed {
 
 interface Registry {
   claims: Map<string, Claimed>;
+  /** (Platform 14d) The owners' names in order, kept until a claim is made. */
+  owners: string[] | null;
   her: FoeHer | null;
   gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
@@ -187,7 +189,7 @@ export interface Veil {
 const registries = new WeakMap<object, Registry>();
 const registryOf = (ctx: Ctx): Registry => {
   let r = registries.get(ctx);
-  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, gone: null, ships: new Map(), veils: new Map() }));
+  if (!r) registries.set(ctx, (r = { claims: new Map(), owners: null, her: null, gone: null, ships: new Map(), veils: new Map() }));
   return r;
 };
 
@@ -211,49 +213,106 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
   };
 }
 
-/** Every foe claimed, in the owners' order (by name); a claim whose list throws or lies has none. */
+/** The owners' names in order (by name). */
+const ownersOf = (reg: Registry): string[] => (reg.owners ??= [...reg.claims.keys()].sort());
+
+/** An owner's list now (one that throws or lies has none). */
+function listOf(c: Claimed): readonly FoeClaim[] {
+  let list: readonly FoeClaim[];
+  try {
+    list = c.list();
+  } catch {
+    list = [];
+  }
+  return Array.isArray(list) ? list : [];
+}
+
+const soundClaim = (f: FoeClaim): boolean => !!f && typeof f.id === 'string' && Number.isFinite(f.x) && Number.isFinite(f.z);
+const told = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * One foe as its claim says (the fields in the order they always came). `veiled`, the veils now, and `seen`, her
+ * ships a foe sees (asked once a listing, and only when a foe is armed and there are veils).
+ */
+function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => readonly SeenShip[]): Foe {
+  const foe: Foe = {
+    id: f.id,
+    owner,
+    x: f.x,
+    z: f.z,
+    r: Math.max(0.05, finite(f.r, FOE_HULL)),
+    hits: Math.max(1, Math.floor(finite(f.hits, 1))),
+    taken: Math.max(0, Math.floor(finite(f.taken, 0))),
+    afloat: f.afloat !== false,
+    heading: told(f.heading) ? f.heading : null,
+  };
+  if (told(f.long) && f.long > 0) foe.long = f.long;
+  if (told(f.beam) && f.beam > 0) foe.beam = f.beam;
+  if (told(f.muzzle)) foe.muzzle = f.muzzle;
+  const arms = armsOf(f);
+  if (arms) {
+    foe.armed = arms.armed;
+    foe.boards = arms.boards;
+    foe.moves = arms.moves;
+    foe.home = arms.home;
+    foe.speed = arms.speed;
+  }
+  // An armed foe's gun laid at a ship in a veil never draws tight: its lay is endless while the nearest it sees is veiled.
+  if (veiled.length > 0 && foe.armed) {
+    let near: SeenShip | null = null, d = Infinity;
+    for (const o of seen()) {
+      const dd = Math.hypot(o.x - foe.x, o.z - foe.z);
+      if (dd < d) [near, d] = [o, dd];
+    }
+    if (near && inVeils(veiled, near.x, near.z)) foe.armed = { ...foe.armed, lay: Infinity };
+  }
+  return foe;
+}
+
+/** Her ships a foe sees, worked out once a listing when first asked. */
+const seenOnce = (ctx: Ctx): (() => readonly SeenShip[]) => {
+  let seen: readonly SeenShip[] | null = null;
+  return () => (seen ??= shipsSeen(ctx));
+};
+
+/**
+ * Every foe claimed, in the owners' order (by name); a claim whose list throws or lies has none. (Platform 14d:
+ * the owners' order kept between claims, her ships seen asked once a listing, and no object made but the foe.)
+ */
 export function foesOf(ctx: Ctx): Foe[] {
   const out: Foe[] = [];
   const reg = registryOf(ctx);
-  const claims = reg.claims;
   const veiled = reg.veils.size > 0 ? veilsOf(ctx) : [];
-  for (const owner of [...claims.keys()].sort()) {
-    let list: readonly FoeClaim[];
-    try {
-      list = claims.get(owner)!.list();
-    } catch {
-      list = [];
-    }
-    for (const f of Array.isArray(list) ? list : []) {
-      if (!f || typeof f.id !== 'string' || !Number.isFinite(f.x) || !Number.isFinite(f.z)) continue;
-      out.push({
-        id: f.id,
-        owner,
-        x: f.x,
-        z: f.z,
-        r: Math.max(0.05, finite(f.r, FOE_HULL)),
-        hits: Math.max(1, Math.floor(finite(f.hits, 1))),
-        taken: Math.max(0, Math.floor(finite(f.taken, 0))),
-        afloat: f.afloat !== false,
-        heading: typeof f.heading === 'number' && Number.isFinite(f.heading) ? f.heading : null,
-        ...(typeof f.long === 'number' && Number.isFinite(f.long) && f.long > 0 ? { long: f.long } : {}),
-        ...(typeof f.beam === 'number' && Number.isFinite(f.beam) && f.beam > 0 ? { beam: f.beam } : {}),
-        ...(typeof f.muzzle === 'number' && Number.isFinite(f.muzzle) ? { muzzle: f.muzzle } : {}),
-        ...armsOf(f),
-      });
-      // An armed foe's gun laid at a ship in a veil never draws tight: its lay is endless while the nearest it sees is veiled.
-      const last = out[out.length - 1]!;
-      if (veiled.length > 0 && last.armed) {
-        let near: SeenShip | null = null, d = Infinity;
-        for (const o of shipsSeen(ctx)) {
-          const dd = Math.hypot(o.x - last.x, o.z - last.z);
-          if (dd < d) [near, d] = [o, dd];
-        }
-        if (near && inVeils(veiled, near.x, near.z)) last.armed = { ...last.armed, lay: Infinity };
+  const seen = seenOnce(ctx);
+  for (const owner of ownersOf(reg)) for (const f of listOf(reg.claims.get(owner)!)) if (soundClaim(f)) out.push(foeOf(owner, f, veiled, seen));
+  return out;
+}
+
+/**
+ * (Platform 14d) The foe of this id, as `foesOf(ctx).find((f) => f.id === id)` has it (the first of that id in the
+ * owners' order): every owner is asked its list as there, but only that foe is made.
+ */
+export function foeById(ctx: Ctx, id: string): Foe | undefined {
+  const reg = registryOf(ctx);
+  let found: { owner: string; f: FoeClaim } | null = null;
+  for (const owner of ownersOf(reg)) {
+    const list = listOf(reg.claims.get(owner)!);
+    if (found) continue;
+    for (const f of list) {
+      if (soundClaim(f) && f.id === id) {
+        found = { owner, f };
+        break;
       }
     }
   }
-  return out;
+  if (!found) return undefined;
+  return foeOf(found.owner, found.f, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx));
+}
+
+/** (Platform 14d) The claims as their owners list them now, by owner in order: the tests' old foesOf reads them. */
+export function foeClaimsOf(ctx: Ctx): { owner: string; list: () => readonly FoeClaim[] }[] {
+  const reg = registryOf(ctx);
+  return ownersOf(reg).map((owner) => ({ owner, list: reg.claims.get(owner)!.list }));
 }
 
 /** A prize's length and beam when both are told and sound. */
@@ -264,7 +323,7 @@ const sizeOf = (p: Prize): { long?: number; beam?: number } =>
 export function prizesOf(ctx: Ctx): (Prize & { owner: string })[] {
   const out: (Prize & { owner: string })[] = [];
   const claims = registryOf(ctx).claims;
-  for (const owner of [...claims.keys()].sort()) {
+  for (const owner of ownersOf(registryOf(ctx))) {
     let list: readonly Prize[];
     try {
       list = claims.get(owner)!.hands.prizes?.() ?? [];
@@ -288,7 +347,7 @@ export function takePrize(ctx: Ctx, id: string): boolean {
 /** Moves a foe (the duel's `hold` and `hunt`): its owner is told. False: no such foe, or its owner moves it itself. */
 export function moveFoe(ctx: Ctx, id: string, x: number, z: number, heading: number): boolean {
   if (![x, z, heading].every(Number.isFinite)) return false;
-  const foe = foesOf(ctx).find((f) => f.id === id);
+  const foe = foeById(ctx, id);
   const moved = foe && registryOf(ctx).claims.get(foe.owner)!.hands.moved;
   if (!moved) return false;
   moved(id, x, z, heading);
@@ -297,7 +356,7 @@ export function moveFoe(ctx: Ctx, id: string, x: number, z: number, heading: num
 
 /** Its hits are forgotten (a fight broken off long ago): its owner is told. */
 export function wholeFoe(ctx: Ctx, id: string): boolean {
-  const foe = foesOf(ctx).find((f) => f.id === id);
+  const foe = foeById(ctx, id);
   const whole = foe && registryOf(ctx).claims.get(foe.owner)!.hands.whole;
   if (!whole) return false;
   whole(id);
@@ -317,7 +376,7 @@ export function goneOf(ctx: Ctx, craft: FoeCraft): boolean {
 
 /** One ball hit this foe: its owner is told. False: no such foe now. */
 export function strikeFoe(ctx: Ctx, id: string): boolean {
-  const foe = foesOf(ctx).find((f) => f.id === id);
+  const foe = foeById(ctx, id);
   if (!foe) return false;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
   return true;
@@ -413,6 +472,7 @@ export function installFoes(ctx: Ctx): void {
   const reg = registryOf(ctx);
   ctx.claimFoes = (name, list, struck, hands) => {
     reg.claims.set(name, { list, struck, hands: hands ?? {} });
+    reg.owners = null;
   };
 }
 

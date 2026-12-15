@@ -44,10 +44,10 @@ import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
-import { createGovernor, deviceLevel, startLevel } from '@/render/quality';
+import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import { dressedByDistance, setDressFocus } from '@/resolve/districts';
+import { dressedByDistance, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -308,6 +308,37 @@ let forumVisit: {
   closeBanner(): void;
 } | null = null;
 
+// (World 06) Whose a piece is goes by the empire's baseSeq and the ranges the world laid since (a moved save).
+// (Platform 14d: worked out before the game, whose first shape works out her own districts wherever they are.)
+const mineNow = ((): ((w: World) => boolean) | null => {
+  if (!lightsBoot) return null;
+  const owned = mineOf((lightsBoot.state.empire as Record<string, unknown> | undefined) ?? null);
+  const mineFrom = owned.baseSeq ?? start.world.nextSeq;
+  const hasMine = new WeakMap<World, boolean>();
+  return (w: World): boolean => {
+    let got = hasMine.get(w);
+    if (got === undefined) {
+      got = false;
+      for (const b of w.blocks.values()) if (!worldsSeq(b.seq, mineFrom, owned.laid)) got = true;
+      hasMine.set(w, got);
+    }
+    return got;
+  };
+})();
+// (Platform 14d) Empire: the game's first shape is worked out round the fire (the camera opens there), round her
+// boat where it lies (at the helm the camera opens on it) and her own districts; the far ones follow after the
+// first frame, a few milliseconds a frame (`grew` below). The focus that follows the camera replaces this one
+// once the view has its camera.
+if (lightsBoot && mineNow) {
+  const fire = lightsBoot.plan.landing.fire;
+  const boat = lightsBoot.state.voyage as { x?: unknown; z?: unknown } | undefined;
+  const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
+  const mine = mineNow;
+  const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
+    lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= SHAPE_NEAR;
+  setDressFocus({ lazyShapes: true, at: () => ({ x: fire.x, z: fire.z }), keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
+}
+
 const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]) {
@@ -323,6 +354,13 @@ const game = createGame(tiered(start), {
       if (e.type === 'placeBlock') signals.emit('blockLanded', e.cell);
       if (e.type === 'eraseBlock') signals.emit('blockRemoved', e.cell);
     }
+    townWork += performance.now() - t;
+  },
+  grew(shape: ShapePlan) {
+    // (Platform 14d) Far districts worked out after the start: their buildings are drawn a few a frame. Life, the
+    // rules and the interface take the shape from the dressing poll() hands on with it (by distance, a step a frame).
+    const t = performance.now();
+    view.setTown(shape, null, { spread: true });
     townWork += performance.now() - t;
   },
   changed() {
@@ -782,21 +820,11 @@ const DRESS_SLICE_MS = 4;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
-if (lightsBoot) {
-  // (World 06) Whose a piece is goes by the empire's baseSeq and the ranges the world laid since (a moved save).
-  const owned = mineOf((lightsBoot.state.empire as Record<string, unknown> | undefined) ?? null);
-  const mineFrom = owned.baseSeq ?? start.world.nextSeq;
-  const hasMine = new WeakMap<World, boolean>();
-  const mine = (w: World): boolean => {
-    let got = hasMine.get(w);
-    if (got === undefined) {
-      got = false;
-      for (const b of w.blocks.values()) if (!worldsSeq(b.seq, mineFrom, owned.laid)) got = true;
-      hasMine.set(w, got);
-    }
-    return got;
-  };
+if (lightsBoot && mineNow) {
+  const mine = mineNow;
   setDressFocus({
+    // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
+    lazyShapes: true,
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
     at: () => {
@@ -1074,9 +1102,22 @@ function rememberedLevel(): number {
   // card shared, a start full of long frames) sent it to the softest, and every visit after opened blurry on a
   // machine that draws the sharp levels fine. It starts at the roughest that is not rough; the governor still
   // goes down from there if this visit is slow too.
-  if (lightsBoot) while (at > 0 && qualities[at]?.rough) at--;
+  // (Platform 14d) Nor on a soft one: the ink at half resolution on a 1x screen is the blur too.
+  if (lightsBoot) while (at > 0 && softLevel(qualities[at])) at--;
   return at;
 }
+/**
+ * (Platform 14d) Empire: the soft levels (half-resolution ink on a 1x screen, and the rough ones) are gone down to
+ * only after this many slow windows in a row (2 s each), and a window that is merely not slow there starts the
+ * way back up. Derek's "really blurry" (2026-12-15): a start or a sail with a few long frames took a 2560 x 1440
+ * view from 1.5 times super-sampled straight to the half-resolution ink, which was then remembered, and only five
+ * windows of a perfect 60 a second (never while sailing) brought it back.
+ */
+const EMPIRE_GOVERNOR = { roughWindows: 4, climbFromRough: true, climbWindows: 3 } as const;
+/** (Platform 14d) Empire: the governor is not told of frames until this long after the loader went (the start's load). */
+const GOVERNOR_GRACE_MS = 5000;
+/** When the loader went (performance.now()), or 0 while it is up. */
+let loaderGoneAt = 0;
 const firstLevel = governed
   ? Math.max(
       startLevel(qualities, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight),
@@ -1087,7 +1128,11 @@ const firstLevel = governed
 if (firstLevel > 0) view.setQuality?.(firstLevel);
 if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
-const governor = governed ? createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true) : null;
+const governor = governed
+  ? lightsBoot
+    ? createGovernor(levelCount, firstLevel, (i) => softLevel(qualities[i]), EMPIRE_GOVERNOR)
+    : createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true)
+  : null;
 let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
@@ -1120,7 +1165,7 @@ function frame(now: number): void {
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   frameDrawn(now - last, governor?.level ?? 0);
-  if (governor) {
+  if (governor && (!lightsBoot || (loaderGoneAt > 0 && now - loaderGoneAt > GOVERNOR_GRACE_MS))) {
     // A change of sharpness waits for the picture to be moving, where it does not show.
     const c = view.getCamera();
     const pose = `${c.yaw}|${c.pitch}|${c.zoom}|${c.target.join(',')}`;
@@ -1309,6 +1354,7 @@ function frame(now: number): void {
   if (loaderDue && view.started?.() !== false) {
     loaderDue = false;
     dismissLoader();
+    loaderGoneAt ||= performance.now();
   }
   ui?.frame();
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).

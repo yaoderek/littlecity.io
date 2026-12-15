@@ -106,12 +106,7 @@ interface StageEnv {
   outPerRule?: boolean;
 }
 
-function runParts(rules: readonly Rule[], env: StageEnv): void {
-  const steps = partSteps(rules, env);
-  while (!steps.next().done);
-}
-
-/** runParts a rule at a time: it yields after each rule (and after each part's beforePart). */
+/** The stage's rules part by part, a rule at a time: it yields after each rule (and after each part's beforePart). */
 function* partSteps(rules: readonly Rule[], env: StageEnv): Generator<void, void> {
   const sorted = sortedRules(rules);
   const { ctx, claims, inherited, opts } = env;
@@ -235,6 +230,15 @@ const DRESSING_ONLY = 'is only available to decoration, urban and life rules (th
 // ──────────────────────────────────────────────────────────────── shape ──
 
 export function runShapeStage(base: FactsBase, rules: readonly Rule[], opts: ResolveOptions = {}): ShapePlan {
+  const steps = shapeStageSteps(base, rules, opts);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** (Platform 14d) runShapeStage a rule at a time (it yields after each rule): the same plan at the end. */
+export function* shapeStageSteps(base: FactsBase, rules: readonly Rule[], opts: ResolveOptions = {}): Generator<void, ShapePlan> {
   const facts = createFacts(base);
   const roles = new Map<StructureId, { role: Role; rule: string }>();
   const tags = new Map<StructureId, Set<Tag>>();
@@ -351,7 +355,7 @@ export function runShapeStage(base: FactsBase, rules: readonly Rule[], opts: Res
     },
   });
 
-  runParts(rules, {
+  yield* partSteps(rules, {
     parts: SHAPE_PARTS,
     ctx: { facts, plan, dressing: null, seed: base.world.seed },
     inherited: null,

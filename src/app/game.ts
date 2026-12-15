@@ -45,6 +45,11 @@ export interface GameEvents {
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]): void;
   /** The world or the history changed: refresh buttons, schedule a save. */
   changed?(): void;
+  /**
+   * (Platform 14d) The same world's shape grew: far districts worked out after the start (src/resolve/districts.ts,
+   * lazyShapes) are in it now. Draw it; its dressing is the one poll() hands on with it.
+   */
+  grew?(shape: ShapePlan): void;
 }
 
 export interface Game {
@@ -228,7 +233,14 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     redo: () => batch === null && canRedo(history) && step(redo(history)),
     peek: (way) => (batch !== null ? null : way === 'undo' ? (history.past[history.past.length - 1] ?? null) : (history.future[0] ?? null)),
     preview: (w) => resolver.preview(w),
-    poll: () => resolver.poll(),
+    poll() {
+      const r = resolver.poll();
+      if (r && r.shape !== shape && r.shape.world === world) {
+        shape = r.shape;
+        events.grew?.(shape);
+      }
+      return r;
+    },
     restart(next) {
       batch = null;
       sealed = false;
