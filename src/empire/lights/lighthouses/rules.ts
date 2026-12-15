@@ -82,7 +82,7 @@ export function installLighthouses(ctx: Ctx): void {
     if (!l) return null;
     if (l.kind === 'fort') return 0;
     const c = claimed.get(l.n);
-    if (c) return Math.max(0, c.gold);
+    if (c && typeof c.gold === 'number') return Math.max(0, c.gold);
     // (Slice 01c) A wonder's light: dearer the farther out on the chart.
     if (l.kind === 'wonder') return wonderGold(l, s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : (lighthouseList()[0] ?? l));
     if (l.n === GREAT.n) return CHAIN.great;

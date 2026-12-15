@@ -20,8 +20,8 @@ export interface LighthouseClaim {
   n: number;
   /** Its folder's name (the `lighthouseGift` event's `name`). */
   name: string;
-  /** Its price in gold, taken last and whole. */
-  gold: number;
+  /** Its price in gold, taken last and whole (none: the number's own price, a wonder's by its distance). */
+  gold?: number;
   /** Columns of land its light clears (default BEACON_REACH, 16). */
   ground?: number;
   /** Its guard and its trick in one question: may the price be paid now? (Default: yes.) */

@@ -26,6 +26,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { defineRules } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { SLOTS, slotBox } from '@/world/big/chart';
+import { WONDER_N } from '@/world/big/lighthouses';
 import { ruinStage } from '@/world/damage';
 
 export const WGUN = {
@@ -160,6 +161,10 @@ export default defineRules<Record<string, never>, WonderGuns>({
       return up;
     };
     byCtx.set(ctx, standingNow);
+    // Each guarded wonder's light (numbered as src/world/big/lighthouses.ts `wonderLights`) waits for its guns.
+    SLOTS.filter((sl) => sl.id !== 'great-lighthouse').forEach((slot, i) => {
+      if (slot.guarded) ctx.claimLighthouse({ n: WONDER_N + i, name: `wonder-${slot.id}`, ready: () => gunsStanding(ctx, slot.id) === 0, gift: () => {} });
+    });
     lostBy.set(ctx, () => lost);
 
     ctx.claimFoes(
