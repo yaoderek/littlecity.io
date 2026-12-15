@@ -41,7 +41,7 @@
 // A save from before order 12 with a craft crippled (all its hits taken) loads it whole: the first boat at her berth.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
+import { atHelmOf, craftKey, foeById, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -714,7 +714,7 @@ export default defineRules<DuelBag, Duel>({
     function ring(id: string): DuelRing | null {
       const a = aims.get(id);
       const her = a?.on ? seen.find((o) => o.key === a.on) : undefined;
-      const f = her ? foesOf(ctx).find((x) => x.id === id) : undefined;
+      const f = her ? foeById(ctx, id) : undefined;
       if (!her || !a || !f?.armed || a.bore === null || a.due === null) return null;
       const t = s.played, lay = f.armed.lay;
       return { foe: id, craft: her.key, ...centre(her), r: ringOf(a, f), in: Math.max(0, a.due - t), closing: t >= a.due - lay - 1e-9 };
@@ -857,7 +857,7 @@ export default defineRules<DuelBag, Duel>({
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
           if (hit) hurt(now!.craft, 1);
           // A boarder whose ball struck her at the helm closes to lay alongside.
-          const by = aims.get(b.foe), bf = by && foesOf(ctx).find((x) => x.id === b.foe);
+          const by = aims.get(b.foe), bf = by && foeById(ctx, b.foe);
           if (hit && by && bf?.boards && now!.helm && !gone(now!.craft)) by.closing = true;
           changed = true;
         }
