@@ -159,3 +159,8 @@
 .lc-almanac-asked { outline: 2px dashed var(--lc-ink); outline-offset: -1px; background: color-mix(in srgb, #f6c66a 26%, transparent); animation: lc-almanac-asked 1.1s ease-in-out 2; }
 @keyframes lc-almanac-asked { 0%, 100% { outline-offset: -1px; } 50% { outline-offset: 3px; } }
 @media (prefers-reduced-motion: reduce) { .lc-almanac-asked { animation: none; } }
+
+/* (Home 08c2) What the storyteller told of: a small red ribbon pinned at its drawing's top corner, the page's own size of mark. */
+.lc-almanac-try[data-ribbon] { position: relative; }
+.lc-almanac-ribbon { position: absolute; top: 1px; right: 8px; width: 12px; height: 17px; display: block; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--lc-ink) 25%, transparent)); }
+.lc-almanac-ribbon svg { display: block; width: 100%; height: 100%; }

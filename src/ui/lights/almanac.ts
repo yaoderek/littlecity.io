@@ -23,6 +23,9 @@ import { BEFORE_GOLD, PENCIL as PLOT } from '@/empire/lights/home/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { COLLECTION } from '@/guide/collection';
 import firstShape, { PAY, SHAPE_ENTRY, shapeOfEntry, type Shape } from '@/life/lights/home/first-shape/first-shape.rules';
+import storytellerLines from '@/life/lights/home/visits/storyteller/storyteller.lines';
+import storyteller from '@/life/lights/home/visits/storyteller/storyteller.rules';
+import { nameToldWith } from '@/life/lights/home/visits/storyteller/storyteller.show';
 import { recipePieces, type RecipePiece } from '@/life/lights/shore/pencil';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { el, iconButton } from '../dom';
@@ -199,7 +202,7 @@ export function plotPaysOf(e: Empire, entry: string): number | null {
 }
 
 /** What the Empire's almanac shows now: three to try next, everything found, and what is offered (pure but for the rules it reads). */
-export function almanacPages(e: AlmanacEmpire, shapes: readonly Shape[] | null): { next: string[]; found: string[]; offered: string[]; made: number } {
+export function almanacPages(e: AlmanacEmpire, shapes: readonly Shape[] | null, ribbons: readonly string[] = []): { next: string[]; found: string[]; offered: string[]; made: number } {
   const firsts = shapes ? (['beside', 'top'] as const).filter((x) => !shapes.includes(x)).map((x) => SHAPE_ENTRY[x]) : [];
   let offered: string[] = firsts;
   let made: string[];
@@ -210,6 +213,9 @@ export function almanacPages(e: AlmanacEmpire, shapes: readonly Shape[] | null):
   } catch {
     made = [];
   }
+  // (Home 08c2) What the storyteller told of and is not found yet leads the page to try next, ribboned.
+  const told = ribbons.filter((x) => !made.includes(x));
+  offered = [...told, ...offered.filter((x) => !told.includes(x))];
   return { next: offered.slice(0, 3), found: [...(shapes ?? []).map((x) => SHAPE_ENTRY[x]), ...made], offered, made: made.length };
 }
 
@@ -221,6 +227,9 @@ export function sideFor(fireX: number | null, width: number): 'left' | 'right' {
 // A drawing not found yet is the same drawing in pencil alone: its dark lines kept, in pencil's colour, the
 // paint and the grass let go (never a grey smudge of the picture).
 const PENCIL = `<svg class="lc-almanac-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="lc-almanac-pencil" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.33  0 0 0 0 0.30  0 0 0 0 0.28  -1.8 -3.54 -0.66 0 4.3" result="ink"/><feComposite in="ink" in2="SourceAlpha" operator="in"/></filter></svg>`;
+
+// (Home 08c2) The storyteller's ribbon: a short band of red cloth with two tails, pinned at a drawing's corner.
+const RIBBON = `<svg viewBox="0 0 12 17" width="12" height="17" aria-hidden="true" focusable="false"><path d="M1 0.5h10v15.5l-5-4.2-5 4.2z" fill="${PALETTE.red}" stroke="${PALETTE.redDark}" stroke-width="1" stroke-linejoin="round"/><path d="M1.5 3h9" stroke="#fffaf0" stroke-width="0.9" opacity="0.7"/></svg>`;
 
 /** (Home 06b2) The sheet's heading: the town's name once the Flag is up (the Flag is known, or the story is past it); before, none. */
 export function townHeading(o: { flag: boolean; chapter: number; name(): string }): string | null {
@@ -237,6 +246,8 @@ export interface AlmanacOptions {
 }
 
 export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Almanac {
+  // (Home 08c2) The storyteller's tag names what he told of in the almanac's own names (life never reads src/ui).
+  nameToldWith(discoveryName);
   // (Free build's almanac button, the same picture: one look per thing.)
   const button = iconButton('guide', lines.line('almanac.open'), { class: 'lc-round lc-almanac-open', attrs: { hidden: '', 'data-ui': 'almanac-open', 'aria-expanded': 'false' } });
   // (Home 06b2) From the Flag on the sheet is headed with the town's name (a proper name, the same in every language).
@@ -253,6 +264,16 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
       return null;
     }
   };
+  const ribbons = (): readonly string[] => {
+    try {
+      return contentOf(empire(), storyteller)?.ribbons() ?? [];
+    } catch {
+      return [];
+    }
+  };
+  /** (Home 08c2) A small ribbon pinned to the corner of a drawing the storyteller told of. */
+  const ribbon = (): HTMLElement =>
+    el('span', { class: 'lc-almanac-ribbon', html: RIBBON, attrs: { 'data-ui': 'almanac-ribbon', title: storytellerLines.line('storyteller.ribbon'), role: 'img', 'aria-label': storytellerLines.line('storyteller.ribbon') } });
   const choose = (entry: string): void => {
     api.close();
     if (!shapeOfEntry(entry)) o.pencil?.(entry);
@@ -270,7 +291,8 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   const fill = (): void => {
     const e = empire();
     const have = shapes();
-    const p = almanacPages(e, have);
+    const told = ribbons();
+    const p = almanacPages(e, have, told);
     const name = o.town?.() ?? null;
     town.hidden = !name;
     town.textContent = name ?? '';
@@ -282,7 +304,9 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
         p.next.map((entry) => {
           const pieces = piecesOf(entry);
           const n = paysOf(e, entry, have, p.made);
-          return el('button', { class: 'lc-almanac-try', attrs: { type: 'button', 'data-entry': entry }, on: { click: () => choose(entry) } }, [
+          const ribboned = told.includes(entry);
+          return el('button', { class: 'lc-almanac-try', attrs: { type: 'button', 'data-entry': entry, ...(ribboned ? { 'data-ribbon': '' } : {}) }, on: { click: () => choose(entry) } }, [
+            ...(ribboned ? [ribbon()] : []),
             drawing(entry, 112, 84),
             el('b', { text: discoveryName(entry) }),
             el('span', { class: 'lc-almanac-make', html: drawBlocks(pieces, true) }),
