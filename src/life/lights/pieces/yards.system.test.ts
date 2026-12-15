@@ -1,19 +1,27 @@
 // The working yards at work (yards.system.ts), headless: sawyers and quarrymen at work where staffed, nobody
 // where shut, the stock up by a cut and down by a spend, the pair walking out when hands are given, a log
-// carried in from the wood; nothing at all in Free build.
+// carried in from the wood; nothing at all in Free build. On an Empire's map (wider than the island: no Flag need
+// stand, src/rules/roles/work-yard.lib.ts inEmpire), Free build's on its 48 island.
 
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { MAP_DEFAULT, setMapSize } from '@/core/grid';
 import { findProducers } from '@/empire/lights/gold';
 import { createSignals } from '@/life/signals';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { TerrainBuilder, TownBuilder } from '@/scenario';
+import { withMapSize } from '@/townmaker/oneworld';
 import { emptyWorld } from '@/world/world';
 import { recordingStage } from '../../testing/stage';
 import { useEmpire, type Producer } from '../empire';
 import { fakeEmpire } from '../testing/fake';
 import yards, { yardsOn } from './yards.system';
 
-function town(flag = true) {
+/** An Empire's world is a map wider than the island; 64 keeps every key as on 48. */
+const EMPIRE_MAP = 64;
+beforeEach(() => setMapSize(EMPIRE_MAP));
+afterEach(() => setMapSize(MAP_DEFAULT));
+
+function town() {
   const t = new TerrainBuilder(4);
   t.flat(1);
   t.rect(4, 4, 44, 19, 3);
@@ -21,13 +29,12 @@ function town(flag = true) {
   const b = new TownBuilder(emptyWorld(4), ground);
   b.house(10, 30, { floors: 1, w: 2, d: 2 }).path(12, 30, 13, 30).put('tree', 14, 28).put('tree', 15, 30).put('tree', 13, 32);
   b.house(24, 21, { floors: 1, w: 2, d: 1 }).path(26, 20, 26, 21);
-  if (flag) b.put('flag', 37, 31);
   const shape = resolveShape(b.world, ground);
   return { shape, dressing: resolveDressing(shape) };
 }
 
-function run(staffed: boolean, flag = true) {
-  const t = town(flag);
+function run(staffed: boolean) {
+  const t = town();
   const producers: Producer[] = findProducers(t.shape, t.dressing, null)
     .filter((f) => f.kind === 'sawpit' || f.kind === 'quarry')
     .map((f) => ({ key: f.key, kind: f.kind, at: f.at, rate: 0, staffed, worker: staffed ? f.at : null }));
@@ -109,9 +116,11 @@ describe('the working yards at work', () => {
   });
 
   test('Free build: no yards, nothing drawn', () => {
-    const r = run(true, false);
-    r.step(2);
-    expect(r.on().yards).toEqual([]);
-    expect(r.rec.spawned.length).toBe(0);
+    withMapSize(MAP_DEFAULT, () => {
+      const r = run(true);
+      r.step(2);
+      expect(r.on().yards).toEqual([]);
+      expect(r.rec.spawned.length).toBe(0);
+    });
   });
 });

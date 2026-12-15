@@ -17,8 +17,8 @@
 // paths all spoil it) is not a garden, a paddock or a back yard by accident: a back garden is planted, a paddock
 // is bigger and stands off by itself, and nobody fences an empty strip the length of a house for nothing.
 //
-// EMPIRE ONLY: as the work yards (./work-yard.lib.ts), only on land a Flag stands on. A Flag is an Empire-only
-// kind: Free build can never place one, so no Free build town ever has a barracks.
+// EMPIRE ONLY: as the work yards (./work-yard.lib.ts inEmpire), only in an Empire's world, its map wider than
+// the island: Free build only ever opens the 48 island, so no Free build town ever has a barracks.
 
 import { DIR4, edgeOf, keyX, keyY, keyZ, neighbor, NO_CELL, columnIndex, inColumnBounds, type CellKey, type Dir4 } from '@/core/grid';
 import type { Facts } from '@/resolve/facts/api';

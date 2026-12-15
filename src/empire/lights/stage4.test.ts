@@ -1,5 +1,5 @@
-// Stage 4, chapter 5 "The town works": the shipyard and its ships, routes, sawpits and quarries, a second town
-// by Flag, chapter 5's goal.
+// Stage 4, chapter 5 "The town works": the shipyard and its ships, routes, sawpits and quarries, chapter 5's goal.
+// (Slice 03e: the second town a Flag founded went with the Flag in Slice 03b; its test with it.)
 
 import { describe, expect, test } from 'vitest';
 import { ENTRIES, guideScenario } from '@/guide/entries';
@@ -75,31 +75,6 @@ describe('sawpits and quarries', () => {
     expect(e.producers().find((p) => p.kind === 'sawpit')!.staffed).toBe(true);
     expect(cut.length).toBeGreaterThanOrEqual(2);
     expect(cut.length).toBeLessThanOrEqual(4);
-  });
-});
-
-describe('a second town by Flag', () => {
-  test('a flag more than 40 columns from the landing founds a town: its people are its own, and its places work at once', () => {
-    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, chapter: 5, baseSeq: 1 }, 0);
-    e.setFire(6, 6);
-    const t = town((b) => {
-      b.house(6, 8, { w: 4, d: 2 }); // the landing: 4 people
-      b.put('stall', 8, 12);
-      b.put('flag', 42, 42);
-      b.put('stall', 40, 40); // the new town has a stall and nobody yet
-    });
-    e.see(t.world, t.shape, t.dressing, null);
-    play(e, BOAT_EVERY * 3);
-    const towns = e.homeTowns();
-    expect(towns.map((x) => x.id)).toEqual(['landing', expect.stringMatching(/^flag@/)]);
-    expect(towns[0]).toMatchObject({ people: 4, homes: 4 });
-    expect(towns[1]).toMatchObject({ people: 0, homes: 0 });
-    const stalls = e.producers().filter((p) => p.kind === 'stall');
-    // (Home 12) Every place works: the new town's stall too, with nobody living there yet (its worker at the stall).
-    expect(stalls.filter((p) => p.staffed).length).toBe(2);
-    const theirs = stalls.find((p) => p.worker === p.at);
-    expect(theirs).toBeDefined();
   });
 });
 

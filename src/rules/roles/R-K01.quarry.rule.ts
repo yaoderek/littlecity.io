@@ -1,6 +1,6 @@
 // R-K01 · tier 2 · Quarry (Empire only; Stage 4, chapter 5; pieces owner). A small house with a work yard
 // of path at the foot of a rock face (./work-yard.lib.ts: 2–4 squares of path joined to nothing, beside the
-// house, one of them beside land standing 2 levels or more over it), on an island with the empire's Flag.
+// house, one of them beside land standing 2 levels or more over it), anywhere in an Empire's world.
 //
 // The house takes the role 'quarry' and the tag 'stone-ground' (the quarryman's cottage is stone below,
 // as a cliff house is). Sockets for its work: 'quarry-face' on the yard cell under the rock (dir toward
@@ -22,7 +22,7 @@ export default defineRule<WorkYard>({
   tier: 2,
   priority: 9947,
   townWide: true,
-  about: 'Reads: an Empire Flag anywhere on the land; path regions of 2–4 squares; the house beside one (storeys, footprint); terrain beside the yard. Claims: the role. Tags stone-ground. Declares the quarry-face and work-yard sockets.',
+  about: 'Reads: whether the world is an Empire’s (its map wider than the island); path regions of 2–4 squares; the house beside one (storeys, footprint); terrain beside the yard. Claims: the role. Tags stone-ground. Declares the quarry-face and work-yard sockets.',
   find(ctx) {
     return workYards(ctx, 'quarry').map((y) => ({ anchor: ctx.facts.structures.get(y.house)!.cells[0]!, structure: y.house, data: y }));
   },

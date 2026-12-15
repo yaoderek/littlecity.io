@@ -1861,20 +1861,20 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     pad: 0,
     frame: [18, 18, 22, 20, 4],
   },
-  // Stage 4, chapter 5 "The town works" (pieces owner): the working yards, recognised in Empire only
-  // (src/rules/roles/work-yard.lib.ts). Each recipe has its Flag: without one the same blocks are a cottage.
+  // Stage 4, chapter 5 "The town works" (pieces owner): the working yards, recognised in an Empire's world only
+  // (src/rules/roles/work-yard.lib.ts inEmpire: a map wider than the island). No piece need stand for them, so
+  // the recipes are plain blocks; on Free build's 48 island the same blocks are a cottage.
   {
     id: 'sawpit',
     group: 'empire',
     name: 'Sawpit',
-    how: 'Lay two squares of Path beside a small house at the edge of the woods, joined to no other path, on an island with your Flag. While someone works there, its sawyers cut you a block every minute.',
+    how: 'Lay two squares of Path beside a small house at the edge of the woods, joined to no other path. While someone works there, its sawyers cut you a block every minute.',
     proof: { role: 'sawpit' },
     seed: 7303,
     build(b) {
       b.house(17, 17, { floors: 1, w: 2, d: 2, color: 2 });
       b.path(19, 17, 20, 17);
       b.put('tree', 22, 15).put('tree', 22, 18).put('tree', 20, 20).put('tree', 23, 17);
-      b.put('flag', 15, 20, { color: 2 });
     },
     view: FRONT,
     frame: [17, 15, 23, 20, 3],
@@ -1883,7 +1883,7 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     id: 'quarry',
     group: 'empire',
     name: 'Quarry',
-    how: 'Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path, on an island with your Flag. While someone works there, its quarrymen cut you a block every minute.',
+    how: 'Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path. While someone works there, its quarrymen cut you a block every minute.',
     proof: { role: 'quarry' },
     seed: 7304,
     ground: (t) => {
@@ -1893,7 +1893,6 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     build(b) {
       b.house(17, 17, { floors: 1, w: 2, d: 1, color: 5 });
       b.path(19, 16, 19, 17);
-      b.put('flag', 15, 19, { color: 5 });
     },
     view: FRONT,
     frame: [16, 14, 21, 18, 4],

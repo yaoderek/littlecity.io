@@ -19,12 +19,12 @@
 // that goes nowhere is not made by accident, and the woods or the rock face beside it says what work it is.
 // The same grammar for both, so learning one teaches the other.
 //
-// EMPIRE ONLY: a yard is a work yard only on land a Flag stands on (any Flag in the world being worked out:
-// the game works a big map out island by island, src/resolve/districts.ts, so this is "an island with your
-// Flag"). A Flag is a kind of Empire only (src/core/kinds.ts empireOnly): Free build can never place one, its
-// share code cannot hold one, and so no Free build town ever has a sawpit or a quarry.
+// EMPIRE ONLY: a yard is a work yard only in an Empire's world, known by its map (inEmpire below): wider than
+// the island every Free build town stands on. No piece need stand for it (Slice 03e: the Flag that once gated
+// it is gone). Free build only ever opens the 48 island, so no Free build town ever has a sawpit or a quarry,
+// and an old Empire with a Flag still standing keeps its yards (its world is as wide as ever).
 
-import { columnIndex, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { columnIndex, inColumnBounds, key, keyX, keyY, keyZ, MAP_DEFAULT, neighbor, NO_CELL, SIZE_X, type CellKey, type Dir4 } from '@/core/grid';
 import type { RuleContext } from '@/resolve/engine/api';
 import { structureInfo } from '@/resolve/facts/structure.fact';
 import type { Facts } from '@/resolve/facts/api';
@@ -52,21 +52,13 @@ export interface WorkYard {
   face?: { cell: CellKey; dir: Dir4; rise: number };
 }
 
-const flagged = new WeakMap<object, boolean>();
-/** Does a Flag stand in the world being worked out (an island with the empire's Flag)? */
-export function underFlag(facts: Facts): boolean {
-  let v = flagged.get(facts.structures);
-  if (v === undefined) {
-    v = false;
-    for (const s of facts.structures.values()) {
-      if (s.kind === 'flag') {
-        v = true;
-        break;
-      }
-    }
-    flagged.set(facts.structures, v);
-  }
-  return v;
+/**
+ * Is the world being worked out an Empire's? Its map is wider than the island (MAP_DEFAULT): an Empire's world
+ * is always its big chart (src/world/big/empire-world.ts EMPIRE_SIZE), Free build's never is. The same test
+ * picks the district resolver (src/app/game.ts) and turns on the world map (src/render/index.ts).
+ */
+export function inEmpire(): boolean {
+  return SIZE_X > MAP_DEFAULT;
 }
 
 const groundOf = (f: Facts, x: number, z: number): number => (inColumnBounds(x, z) ? f.terrain.height[columnIndex(x, z)]! : 0);
@@ -143,12 +135,12 @@ function yardShape(f: Facts, s: Structure): boolean {
 
 /**
  * The work yards of the town of `kind`, each with its house: for the role rules (a house already given a role,
- * a quarry's, is passed over). Empty unless a Flag stands on this land. Each yard serves one house (the
+ * a quarry's, is passed over). Empty outside an Empire's world. Each yard serves one house (the
  * lowest id touching it) and each house one yard.
  */
 export function workYards(ctx: RuleContext, kind: 'sawpit' | 'quarry'): WorkYard[] {
   const f = ctx.facts;
-  if (!underFlag(f)) return [];
+  if (!inEmpire()) return [];
   const out: WorkYard[] = [];
   const used = new Set<StructureId>();
   for (const s of f.structures.values()) {
