@@ -7,6 +7,7 @@ import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
 import { makeBabel } from './babel';
 import { channelOf, makeColossus } from './colossus';
+import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
@@ -45,6 +46,7 @@ describe.each([
   ['sky-village', makeSkyVillage],
   ['colossus', makeColossus],
   ['babel', makeBabel],
+  ['floating-isles', makeFloatingIsles],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
@@ -92,6 +94,28 @@ describe('the Babel Spire', () => {
         // A deck under it, nothing on it.
         expect(at.get(key(l.x, l.y - 1, l.z))).toBe('arch');
         expect(at.has(key(l.x, l.y, l.z))).toBe(false);
+      }
+    });
+  });
+});
+
+describe('the Floating Isles', () => {
+  const w = makeFloatingIsles();
+  test('every waterfall leaves a brook at the edge of a green, and every rope bridge joins the edges of two greens (World 04)', () => {
+    onOwnMap(w.across, () => {
+      const at = new Map(w.blocks.map(([c, b]) => [c, b.kind]));
+      const falls = islesFalls();
+      expect(falls.length).toBeGreaterThanOrEqual(5);
+      for (const f of falls) {
+        expect(at.get(key(f.x, f.y, f.z))).toBe('fountain');
+        expect(at.get(key(f.x, f.y - 1, f.z))).toBe('marble');
+        // Nothing of the isle beyond the lip on the side it falls.
+        expect(at.has(key(f.x + f.dx, f.y - 1, f.z + f.dz))).toBe(false);
+      }
+      for (const { a, b } of islesBridges()) {
+        expect(at.get(key(a.x, a.y - 1, a.z))).toBe('marble');
+        expect(at.get(key(b.x, b.y - 1, b.z))).toBe('marble');
+        expect(a.y).not.toBe(b.y);
       }
     });
   });
