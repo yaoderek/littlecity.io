@@ -7,7 +7,9 @@
 //
 // `--far 1` pulls the camera back (the wonder from afar); `--tilt 120` moves the cursor up the screen (at the helm the
 // view follows it: looks up), `--pan 200` to the side; `--leave 1` leaves the helm; `--pose yaw,pitch,zoom,x,level,z`
-// sets the town's camera. Output: .context/world-01/<name>.png
+// sets the town's camera; `--out world-03` the folder under .context (world-01 if not given); `--url http://…` a
+// server already running (the built game under `vite preview`) instead of the dev server. Output:
+// .context/<out>/<name>.png
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,10 +19,10 @@ import { parseArgs, ROOT, startServer } from '../../../../../tools/lib/vite.mjs'
 const { flags, positional } = parseArgs(process.argv.slice(2));
 const scene = positional[0] ?? 'world-tree';
 const name = positional[1] ?? scene;
-const outDir = path.resolve(ROOT, '.context/world-01');
+const outDir = path.resolve(ROOT, '.context', String(flags.out ?? 'world-01'));
 fs.mkdirSync(outDir, { recursive: true });
 
-const server = await startServer();
+const server = flags.url ? { url: String(flags.url).replace(/\/$/, ''), close: async () => {} } : await startServer();
 const browser = await launchBrowser();
 let failed = false;
 const began = Date.now();

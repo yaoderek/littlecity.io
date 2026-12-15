@@ -45,14 +45,14 @@ export interface WonderSlot {
 export const SLOTS: readonly WonderSlot[] = [
   // The middle sea: wonders to sail to, unguarded, a day's sail from home.
   { id: 'world-tree', name: 'The World Tree', ring: 'middle', x: 336, z: 112, across: 80, guarded: false },
-  { id: 'upside-down', name: 'The Upside-Down City', ring: 'middle', x: 332, z: 212, across: 48, guarded: false },
+  { id: 'upside-down', name: 'The Upside-Down City', ring: 'middle', x: 332, z: 212, across: 64, guarded: false },
   { id: 'cathedral', name: 'The Drowned Cathedral', ring: 'middle', x: 212, z: 328, across: 64, guarded: false },
-  { id: 'sky-village', name: 'The Sky Village', ring: 'middle', x: 104, z: 336, across: 56, guarded: false },
+  { id: 'sky-village', name: 'The Sky Village', ring: 'middle', x: 104, z: 336, across: 64, guarded: false },
   // The far sea: guarded, late.
   { id: 'babel', name: 'The Babel Spire', ring: 'far', x: 456, z: 72, across: 56, guarded: true },
   { id: 'sea-wall', name: 'The Sea Wall', ring: 'far', x: 452, z: 196, across: 64, guarded: true },
   { id: 'star-fortress', name: 'The Star Fortress', ring: 'far', x: 336, z: 336, across: 64, guarded: true },
-  { id: 'colossus', name: 'The Colossus', ring: 'far', x: 200, z: 452, across: 56, guarded: true },
+  { id: 'colossus', name: 'The Colossus', ring: 'far', x: 200, z: 452, across: 64, guarded: true },
   { id: 'floating-isles', name: 'The Floating Isles', ring: 'far', x: 72, z: 456, across: 56, guarded: true },
   // The last: the Great Lighthouse, the biggest thing in the world, seen from everywhere once the mist thins.
   { id: 'great-lighthouse', name: 'The Great Lighthouse', ring: 'last', x: 448, z: 448, across: 80, guarded: true },
