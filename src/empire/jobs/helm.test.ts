@@ -198,44 +198,76 @@ describe('(Lighthouses 08b) the craft she takes', () => {
   });
 });
 
-describe('(Slice 01b) the eye near a wonder', () => {
-  test('within reach and looking at it, the eye draws back slowly until the whole of it shows, and eases back in as she sails off; never a snap', () => {
+describe("a wonder's look round (Derek, 2026-12-15: the view stays his)", () => {
+  const setup = (firstVisit: (id: string) => boolean) => {
     const boat = { x: 100, z: 100, heading: 0, speed: 0, throttle: 0 };
     const voyage = { repaired: true, relighting: null, launching: false, helm: false, boat, held: 0, rough: 0, reached: null, course: null, steer: 0, throttle: 0, craft: { kind: 'first', ship: null }, takeHelm: () => {}, on: () => () => {}, isLit: () => false };
     const eyes: EyePose[] = [];
-    const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: (p) => eyes.push(p), hint: () => {}, show: () => {}, leave: () => {} };
-    // A wonder 64 columns ahead of her bow (heading 0 looks toward -z), 70 high and 40 across; null once she is off.
-    let there = true;
-    const wonder = { x: 100, z: 36, top: 70, across: 40 };
+    const shown: string[] = [];
+    const clicks: number[] = [];
+    const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: (p) => eyes.push(p), hint: () => {}, show: (c) => void shown.push(c.title), leave: () => {} };
+    // A wonder 64 columns ahead of her bow (heading 0 looks toward -z), 70 high and 40 across.
+    const wonder = { id: 'colossus', name: 'The Colossus', x: 100, z: 36, top: 70, across: 40 };
     const job = helmJob();
-    job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, mouseLook: true, wonder: () => (there ? wonder : null) });
-    const far = (): number => Math.hypot(eyes[eyes.length - 1]!.eye[0] - boat.x, eyes[eyes.length - 1]!.eye[2] - boat.z);
+    job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, mouseLook: true, wonder: () => wonder, firstVisit, click: () => void clicks.push(1) });
+    const last = (): EyePose => eyes[eyes.length - 1]!;
+    const fromHer = (): number => Math.hypot(last().eye[0] - boat.x, last().eye[2] - boat.z);
+    return { job, wonder, shown, clicks, last, fromHer };
+  };
+
+  test('near a wonder already seen the eye stays on her: no pull-back, whatever the view looks at', () => {
+    const { job, fromHer } = setup(() => false);
     job.step(0.05, none);
-    const close = far();
-    let last = close, jump = 0;
-    for (let i = 0; i < 200; i++) {
+    const close = fromHer();
+    for (let i = 0; i < 300; i++) job.step(0.05, { ...none, dx: i < 100 ? 0 : 2 });
+    expect(Math.abs(fromHer() - close)).toBeLessThan(1);
+    expect(job.showing()).toBeNull();
+  });
+
+  test('coming into its waters the first time, the eye swings out round the whole of it, its name up, then back to her by itself; never a snap', () => {
+    let asked = 0;
+    const { job, wonder, shown, last, fromHer } = setup(() => ++asked === 1);
+    job.step(0.05, none);
+    expect(asked).toBe(1);
+    expect(shown).toEqual(['The Colossus']);
+    expect(job.showing()).toBe('colossus');
+    let prev = last().eye, jump = 0, out = 0, sawWhole = false;
+    for (let i = 0; i < Math.ceil((WONDER.hold + 6) / 0.05); i++) {
       job.step(0.05, none);
-      jump = Math.max(jump, Math.abs(far() - last));
-      last = far();
+      const e = last();
+      jump = Math.max(jump, Math.hypot(e.eye[0] - prev[0], e.eye[1] - prev[1], e.eye[2] - prev[2]));
+      prev = e.eye;
+      const toEye = Math.hypot(e.eye[0] - wonder.x, e.eye[2] - wonder.z);
+      out = Math.max(out, toEye);
+      const topAngle = (Math.atan2(wonder.top - e.eye[1], toEye) * 180) / Math.PI;
+      const footAngle = (Math.atan2(-e.eye[1], toEye) * 180) / Math.PI;
+      if (topAngle < e.pitch + e.fov / 2 && footAngle > e.pitch - e.fov / 2) sawWhole = true;
     }
-    // Drawn well back; the whole of it in the picture: its top and her hull both inside the view's height.
-    expect(last).toBeGreaterThan(close + 10);
-    const e = eyes[eyes.length - 1]!;
-    const toEye = Math.hypot(e.eye[0] - wonder.x, e.eye[2] - wonder.z);
-    const topAngle = (Math.atan2(wonder.top - e.eye[1], toEye) * 180) / Math.PI;
-    const hullAngle = (Math.atan2(-e.eye[1], far()) * 180) / Math.PI;
-    expect(topAngle).toBeLessThan(e.pitch + e.fov / 2);
-    expect(hullAngle).toBeGreaterThan(e.pitch - e.fov / 2);
-    // Sailed off (out of reach): it eases back in behind her.
-    there = false;
-    for (let i = 0; i < 200; i++) {
-      job.step(0.05, none);
-      jump = Math.max(jump, Math.abs(far() - last));
-      last = far();
-    }
-    expect(last).toBeLessThan(close + 2);
-    // Never more than a step's small share at once.
-    expect(jump).toBeLessThan(2);
-    expect(WONDER.ease).toBeLessThan(1.5);
+    expect(sawWhole).toBe(true);
+    expect(out).toBeGreaterThan(60);
+    // Back on her, asked once only (still in its waters), and the eye moved a step's small share at a time.
+    expect(fromHer()).toBeLessThan(14);
+    expect(job.showing()).toBeNull();
+    expect(asked).toBe(1);
+    expect(jump).toBeLessThan(6);
+  });
+
+  test('its name asks for it again; a fresh steering key ends it, a click during it fires nothing', () => {
+    const { job, clicks, fromHer } = setup(() => false);
+    job.step(0.05, none);
+    const close = fromHer();
+    expect(job.showWonder()).toBe(true);
+    // A click ends it and fires nothing; asked again it begins again.
+    job.step(0.05, { ...none, click: { x: 5, y: 5 } });
+    expect(clicks).toEqual([]);
+    expect(job.showWonder()).toBe(true);
+    // W still held from before it began: not yet; let go and pressed again: it ends.
+    for (let i = 0; i < 20; i++) job.step(0.05, { ...none, moveY: 1 });
+    expect(job.showing()).toBe('colossus');
+    job.step(0.05, none);
+    job.step(0.05, { ...none, moveY: 1 });
+    for (let i = 0; i < 160; i++) job.step(0.05, none);
+    expect(job.showing()).toBeNull();
+    expect(Math.abs(fromHer() - close)).toBeLessThan(2);
   });
 });

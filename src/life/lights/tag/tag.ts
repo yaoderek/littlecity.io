@@ -2,7 +2,7 @@
 // something, and it shows how. Owner: Platform.
 //
 // `actTag` makes it: the sea's paper pill (`.lc-sea-bubble`, ../sea/sea.css) with its picture, its words and, at its
-// right end, one `span.lc-act-how`: the E key cap where E does it (the ringed act at a helm, never on touch), else a
+// right end, one `span.lc-act-how`: the E (or Q) key cap where that key does it (the ringed act at a helm, never on touch), else a
 // small click mark (a fingertip with two taps). A tag with a picture and no words wears no mark: its hover lift and
 // the hand cursor say it (./tag.css). `setHow` changes the how, and dims it (`can = false`: what is lacking, the
 // dashed border). `tagWords` sets its picture and words and keeps the mark.
@@ -11,7 +11,7 @@
 
 import './tag.css';
 
-export type How = 'e' | 'click';
+export type How = 'e' | 'q' | 'click';
 
 /** The click mark: a pointer hand's fingertip with two short taps above it, 10 px, in the ink at 60 %. */
 export const CLICK_MARK =
@@ -66,14 +66,14 @@ export function tagWords(b: HTMLElement, picture: string, words: string): void {
 export function setHow(b: HTMLElement, how: How, can = true): void {
   const h = howOf.get(b);
   if (!h) return;
-  const shown: How = how === 'e' && noHover() ? 'click' : how;
+  const shown: How = how !== 'click' && noHover() ? 'click' : how;
   const k = `${shown}|${can ? 1 : 0}`;
   b.classList.toggle('lc-sea-lacking', !can);
   if (h.k === k) return;
   h.k = k;
   b.dataset.how = shown;
-  if (shown === 'e') {
-    h.el.innerHTML = '<kbd>E</kbd>';
+  if (shown !== 'click') {
+    h.el.innerHTML = `<kbd>${shown.toUpperCase()}</kbd>`;
     h.el.removeAttribute('aria-hidden');
   } else {
     h.el.innerHTML = CLICK_MARK;

@@ -19,7 +19,7 @@ export interface FrameInput extends JobInput {
 }
 
 /** Keys a job takes (KeyboardEvent.code). */
-export const JOB_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'Enter']);
+export const JOB_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'Enter', 'KeyQ']);
 
 export interface InputGather {
   key(code: string, down: boolean): void;
@@ -126,6 +126,7 @@ export function createInputGather(): InputGather {
         // Voyage (Stage 2, marked): Space by itself, for the helm's eyes.
         space: tapped.has('Space'),
         act: tapped.has('KeyE') || tapped.has('Enter'),
+        look: tapped.has('KeyQ'),
       };
       wentDown = cameUp = false;
       tapped.clear();

@@ -47,6 +47,8 @@ export interface JobInput {
   space?: boolean;
   /** Voyage (Stage 2, marked): E or Enter went down this frame (do the nearest thing in reach). */
   act?: boolean;
+  /** Q went down this frame: the helm's look round the wonder in reach (src/empire/jobs/helm.ts). */
+  look?: boolean;
   /** Voyage (Stage 2, marked), a job with `freePointer`: a click or tap this frame (CSS pixels on the canvas), and the wheel's turn. */
   click?: { x: number; y: number } | null;
   wheel?: number;

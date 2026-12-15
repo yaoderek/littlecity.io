@@ -29,7 +29,7 @@ import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
-import { helmJob, WONDER, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
+import { helmJob, WONDER, type HelmClick, type HelmJob, type HelmWonder } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -473,9 +473,9 @@ export function startSea(host: SeaHost): Sea {
     brail: (on: boolean) => (show.brailed = on),
     ground: (x: number, z: number) => (x >= 0 && z >= 0 && x < plan.size && z < plan.size ? (host.height[x + z * plan.size] ?? 0) : 0),
     find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
-    // (Slice 01b) The standing wonder nearest her: the helm's eye draws back to show the whole of it.
+    // The standing wonder nearest her: its look round (the helm's eye, on her first coming or from its name's tag).
     wonder: (x: number, z: number) => {
-      let best: { x: number; z: number; top: number; across: number } | null = null;
+      let best: HelmWonder | null = null;
       let bd = Infinity;
       for (const w of plan.wonders ?? []) {
         if (!w.built || w.top === undefined) continue;
@@ -483,9 +483,17 @@ export function startSea(host: SeaHost): Sea {
         const d = Math.hypot(w.x - x, w.z - z);
         if (d > across / 2 + WONDER.reach || d >= bd) continue;
         bd = d;
-        best = { x: w.x + 0.5, z: w.z + 0.5, top: (w.top + 1) * CELL_H, across };
+        best = { id: w.id, name: lighthouseName(empire, `wonder-${w.id}`) ?? w.name, x: w.x + 0.5, z: w.z + 0.5, top: (w.top + 1) * CELL_H, across };
       }
       return best;
+    },
+    drawn: () => !document.querySelector('.lc-loading'),
+    // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
+    firstVisit: (id: string) => {
+      const seen = Array.isArray(host.state.seaWondersSeen) ? (host.state.seaWondersSeen as unknown[]).filter((v): v is string => typeof v === 'string') : [];
+      if (seen.includes(id)) return false;
+      host.state.seaWondersSeen = [...seen, id];
+      return true;
     },
     touch,
     mouseLook: true,
@@ -1126,6 +1134,23 @@ export function startSea(host: SeaHost): Sea {
     horizon.answer({ x: f.x + 0.5, z: f.z + 0.5, head: Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 4.6 }, next ? { id: next.id, x: next.x + 0.5, z: next.z + 0.5 } : null);
     if (next) empire.found(next.id);
   });
+  // A wonder's name over it while she is in its waters at the helm: Q (the helm's own key), or a click with the cursor
+  // free, shows its look round (src/empire/jobs/helm.ts).
+  const wonderTag = actTag({ ui: 'sea-wonder-name', how: 'q', act: () => void helm.showWonder() });
+  layer.appendChild(wonderTag);
+  let wonderTagFor = '';
+  const placeWonderTag = (): void => {
+    const at = host.jobs.frame.active === 'helm' ? helmTarget.wonder(voyage.boat.x, voyage.boat.z) : null;
+    if (!at || helm.showing()) {
+      wonderTag.hidden = true;
+      return;
+    }
+    if (wonderTagFor !== at.name) tagWords(wonderTag, '', (wonderTagFor = at.name));
+    const [sx, sy] = view.worldToScreen([at.x, at.top + 2, at.z]);
+    const W0 = view.canvas.clientWidth, H0 = view.canvas.clientHeight;
+    wonderTag.hidden = false;
+    wonderTag.style.transform = `translate(${Math.round(Math.max(60, Math.min(W0 - 60, sx)))}px, ${Math.round(Math.max(96, Math.min(H0 - 140, sy)))}px)`;
+  };
   // At the helm the frame's caption holds up each find's name as it comes out of the mist.
   const offFound = empire.on('found', (f) => {
     if (host.jobs.frame.active !== 'helm') return;
@@ -1268,6 +1293,7 @@ export function startSea(host: SeaHost): Sea {
         const [sx, sy] = view.worldToScreen([q.at.x, q.at.y, q.at.z]);
         q.el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(Math.max(96, sy))}px)`;
       }
+      placeWonderTag();
       stepView(dt);
       since += dt;
       if (since > 2 && (Math.hypot(b.x - savedAt.x, b.z - savedAt.z) > 1 || Math.abs(b.heading - savedAt.h) > 10)) {
@@ -1579,6 +1605,7 @@ export function startSea(host: SeaHost): Sea {
     dispose() {
       offFound();
       offRelit();
+      wonderTag.remove();
       offHerTap();
       offMistTap();
       setAtHelm(false);
