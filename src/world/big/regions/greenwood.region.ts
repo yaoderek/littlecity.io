@@ -26,6 +26,7 @@ export default defineRegion({
     { id: 'old-sawmill', kind: 'ruin', variant: 0, x: 340, z: 226 },
     { id: 'green-stones', kind: 'shrine', variant: 0, x: 330, z: 112 },
     { id: 'fallen-watch', kind: 'watchtower', variant: 0, x: 436, z: 20 },
+    { id: 'gull-arch', kind: 'stack', variant: 1, x: 314, z: 150, turn: 1, mirror: false },
   ],
   roads: [],
   buoys: [],
