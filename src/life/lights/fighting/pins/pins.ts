@@ -1,0 +1,77 @@
+// Which guns wear a red pin (Fighting 13, Derek's note: "when you go to a fight, the firing cannons should be
+// highlighted with a red pin"). Pure: read from the rules, drawn by ./pins.show.ts.
+//
+// Near a guarded place, every gun of it that stands is pinned: a guarded wonder's guns of blocks
+// (../wonder-guns) while she is within its half-width and PIN.near columns of its middle; the Red Fort's longships
+// afloat (../../lighthouses/red-fort) while the Red Sails are not beaten and she is within their home water and
+// PIN.near columns more. A gun lost (its tower in rubble, its longship sunk) is no longer pinned; a place
+// conquered has none left.
+
+import { CELL_H, SEA_Y } from '@/core/grid';
+import type { Foe } from '@/empire/lights/fighting/foes';
+import { contentOf } from '@/empire/lights/shared/content';
+import { slotOf } from '@/world/big/chart';
+import redFort, { BAND } from '../../lighthouses/red-fort/red-fort.rules';
+import wonderGuns from '../wonder-guns/wonder-guns.rules';
+
+export const PIN = {
+  /** Columns past a wonder's half-width, or the fort's home water, within which its guns are pinned. */
+  near: 40,
+  /** A pin's tip stands this far over a gun's muzzle (world units): just over the cannon block. */
+  overGun: CELL_H * 0.75,
+  /** A pin's tip over the water by a longship (world units): over its masthead. */
+  overShip: 3.4,
+  /** Pointers at the screen's edge closer than this (CSS pixels) are one. */
+  apart: 22,
+} as const;
+
+/** A gun pinned: its foe id (the duel's: its balls are told by it) and where its pin's tip stands (world units). */
+export interface Pinned {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** What the pins read: the Empire's rules (by `contentOf`) and its foes. */
+export type PinSource = object & { foes(): readonly Foe[] };
+
+const longshipOf = (id: string): boolean => id.startsWith(`longship-${BAND}-`);
+
+/** The guns pinned now, with her at (x, z). */
+export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
+  const out: Pinned[] = [];
+  const guns = contentOf(e, wonderGuns);
+  if (guns) {
+    const near = new Map<string, boolean>();
+    for (const g of guns.standing()) {
+      let close = near.get(g.wonder);
+      if (close === undefined) {
+        const slot = slotOf(g.wonder);
+        close = !!slot && Math.hypot(slot.x - her.x, slot.z - her.z) <= slot.across / 2 + PIN.near;
+        near.set(g.wonder, close);
+      }
+      if (close) out.push({ id: g.id, x: g.x, y: g.muzzle + PIN.overGun, z: g.z });
+    }
+  }
+  const fort = contentOf(e, redFort);
+  const home = fort && !fort.beaten() ? fort.site()?.home : null;
+  if (home && Math.hypot(home.x - her.x, home.z - her.z) <= home.r + PIN.near) {
+    for (const f of e.foes()) if (longshipOf(f.id) && f.afloat) out.push({ id: f.id, x: f.x, y: SEA_Y + PIN.overShip, z: f.z });
+  }
+  return out;
+}
+
+/** A pointer at the screen's edge (CSS pixels, its turn in degrees: 0 points right). */
+export interface Pointer {
+  x: number;
+  y: number;
+  turn: number;
+}
+
+/** Pointers closer than PIN.apart to one before them are dropped, and any within PIN.apart of `taken` (the sea's own edge mark). */
+export function spread(ps: readonly Pointer[], taken: readonly { x: number; y: number }[] = []): Pointer[] {
+  const out: Pointer[] = [];
+  for (const p of ps) if (![...taken, ...out].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < PIN.apart)) out.push(p);
+  return out;
+}
