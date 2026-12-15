@@ -70,3 +70,30 @@ In total about 11,850 lines are deleted and 730 added.
 5. Some studio docs, and FIRST-PRINCIPLES' cut list, still name squads and the other cut things.
 6. The neighbours bag keeps an old save's hold until it is read, and then drops it.
 7. every-scene on seeds 7 and 12 and `solid-check` still need a run on a quiet machine, or in CI.
+
+### Item 4 (Slice 03b, `studio/slice/03b-wishes-flag`)
+
+The wishes, the chains, the Flag and the almanac are deleted for real. 105 files changed: 857 lines added, 4,680 removed.
+- **Deleted:** `almanac.ts/.css/.lines`, `flag-moment.ts`, `flag.system.ts`, `flagview.ts`, `answer.ts`, `guide/chain.lines.ts`, `guide/offer.ts`, `guide/town-name.ts`, the `wish`, `first-mill` and `almanac` scenes, their tests, and `public/guide/flag.webp`.
+- **Also removed:** their guide steps, their logbook to-dos, the Flag in the tray and in Empire's almanac entries, and their strings in all nine languages.
+- **Kept:** the Free game's own almanac and its Flag piece.
+- **Old saves:** they load and drop `wish`, `chain`, `flag` and `almanac` from the once list, along with `flagOffered`, an owned or bought Flag, and the Flag's price (`ideas.test.ts`).
+- **Old links:** `flag`, `wish` and `wishes` open `town`; `first-mill` opens `first-block`; `almanac` opens `second-block` (`lights-ready.test.ts`).
+- **Other changes:**
+  - Chapter 2's goal is now 12 people and a stall earning (`of: 2`).
+  - The Fallen Tower's gift is now a Monument.
+  - The pride line asks for "a monument".
+  - The guide and logbook point at the Logbook.
+  - `red-fort.show` lost its unused `shape`.
+  - FIRST-PRINCIPLES, STUDIO.md and `areas/home.md` say these things are gone.
+- **Picture:** `.context/slice-03b/home.png`, taken in the built game (`?empire=new&ready=harbour&seed=7`, 1440x900, port 5381). It shows no wish bubble, no Flag in the tray and no almanac button; the page has no "wish" or "flag" text. The bubbles over the homes are the kept ripe bubbles.
+- **Checks:**
+  - `tsc` is clean, and eslint is clean on the changed files.
+  - The Free digest is `78d81893…`.
+  - Targeted tests pass: steps, todo, towns-todo, words, debug (both), debug-save, ideas, chapters, empire, ledger, goods, finished-goods, loaf, fallen-tower, town, second-block, lights-ready, guide, i18n and content.
+  - `first-roof.test.ts` (multi-seed) timed out on a loaded machine and still needs a run; its only change is a removed almanac check.
+
+**Asks**
+1. `ready=town` and `ready=away` now open in chapter 3. Their people and earning stall already finish chapter 2, now that there is no Flag to raise. The tests now expect this. The away return pays 2,059 (the bound is now 2,200).
+2. The Sawpit and Quarry recipes still need a Flag block. The Flag block kind is kept as towns' scenery, but a player can no longer place one, so these two yards cannot be built. They need a different marker in a follow-up.
+3. Kept on purpose: the economic links (gold per second), the lighthouse chain (`CHAIN`), the ripe bubbles, and Nations' flag colours.
