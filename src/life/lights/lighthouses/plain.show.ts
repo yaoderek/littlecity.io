@@ -9,8 +9,8 @@
 // Everything is drawn bigger than life (`FOOT`), so from 20 columns two casks are still two.
 //
 // It is also the slot's screen half (./slot.ts): every lighthouse in sight is told to its own drawing when it
-// has one (`drawLighthouse`), and for that number this draws nothing. What has been given is read once from
-// the save (`chain.given`) and kept up by the rules' `carried`; nothing here is saved.
+// has one (`drawLighthouse`), and for that number this draws nothing. (Slice 01: nothing is carried up any more, so
+// what is given stays empty: a contested one shows its lanterns and fire only.) Nothing here is saved.
 // The smoke is the game's soft wash (the MIST pattern, as a chimney's), told of over the mist so it shows from
 // the helm at 20 columns by day and by night (the overlay's own word for it: param c = -2, surface.ts).
 // It is a thin wisp (Lighthouses 06): a third of a column wide at the fire, never higher than the tower's lamp.
@@ -162,33 +162,6 @@ function footOf(st: State, shape: ShapePlan, l: { x: number; z: number }): Pick<
 
 const states = new WeakMap<LifeStage, State>();
 
-/**
- * Where the rower stands to set down what he carries up to the lighthouse `id` (the sea's boat.system.ts walks
- * him there): on dry ground beside its working stage: the first side whose ground lies within a step of the planks' height
- * (the tower's side first, in plain sight), or failing that the side whose ground lies nearest it.
- * Null when it is none of the chain or nothing is known of the ground yet (he goes to the tower's foot).
- */
-export function setDownAt(stage: LifeStage, id: string): { x: number; z: number } | null {
-  const st = states.get(stage), shape = st?.shape;
-  const l = st?.empire?.lighthouses().find((q) => q.id === id);
-  if (!st || !shape || !l) return null;
-  const { foot, front } = footOf(st, shape, l);
-  const g = footLay(foot.x, foot.z, front, { oil: Math.min(12, st.given[id]?.oil ?? 0), blocks: Math.min(80, st.given[id]?.blocks ?? 0) }).stage;
-  const y = Math.max(foot.y, groundY(shape, g.x, g.z)) + 0.1;
-  const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw);
-  // The tower's side first, then each end, then the seaward side.
-  let best: { x: number; z: number } | null = null, miss = Infinity;
-  for (const [out, side] of [[-(g.deep / 2 + 0.3), 0], [0, -(g.wide / 2 + 0.3)], [0, g.wide / 2 + 0.3], [g.deep / 2 + 0.3, 0]] as const) {
-    const x = g.x + fx * out + fz * side, z = g.z + fz * out - fx * side;
-    const gy = groundY(shape, x, z);
-    const off = Math.abs(gy - y);
-    if (gy < CELL_H * 0.99) continue;
-    if (off < 0.8) return { x, z };
-    if (off < miss - 0.05) [best, miss] = [{ x, z }, off];
-  }
-  return best;
-}
-
 /** Every lighthouse of the chain, told to whoever draws it, when anything of it has changed. */
 function look(st: State): void {
   const e = st.empire, host = findsOf(st.stage), shape = st.shape;
@@ -196,7 +169,7 @@ function look(st: State): void {
   for (const l of e.lighthouses()) {
     const claim = drawingOf(l.n);
     let seen: LighthouseSeen | null = null;
-    if (host.rules.status(l.id).found) seen = { n: l.n, id: l.id, state: l.state, given: { ...(st.given[l.id] ?? {}) }, owed: { ...(e.owed(l.id) ?? {}) }, ...footOf(st, shape, l) };
+    if (host.rules.status(l.id).found) seen = { n: l.n, id: l.id, state: l.state, given: { ...(st.given[l.id] ?? {}) }, owed: {}, ...footOf(st, shape, l) };
     // Its own drawing speaks for its number and the plain one steps aside there (./slot.ts `tell`); else the plain one.
     if (claim) st.own.set(l.n, claim);
     else st.own.delete(l.n);
@@ -212,16 +185,8 @@ function listen(st: State, e: Empire | null): void {
   st.told.clear();
   st.again = 0;
   if (!e) return;
-  // What stood there when the game was opened: the save's own record (an old save has none).
-  const saved = (e.snapshot() as { chain?: { given?: Record<string, Paid> } }).chain?.given;
-  if (saved && typeof saved === 'object') for (const [id, g] of Object.entries(saved)) st.given[id] = { ...g };
-  st.offs.push(
-    e.on('carried', (p) => {
-      (st.given[p.id] ??= {})[p.what] = p.given;
-      st.again = 0;
-    }),
-    e.on('relit', () => (st.again = 0)),
-  );
+  // (Slice 01: nothing is carried out to a lighthouse any more; `given` stays empty.)
+  st.offs.push(e.on('relit', () => (st.again = 0)));
 }
 
 export default defineSystem<State>({

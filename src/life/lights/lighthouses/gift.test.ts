@@ -5,12 +5,11 @@ import { readyScene } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights-api';
 import { addLines } from '@/i18n';
 import { resolveDressing, resolveShape } from '@/resolve/index';
-import dryLamp from './dry-lamp/dry-lamp.rules';
 import fallenTower from './fallen-tower/fallen-tower.rules';
 import firstlightLines from './firstlight/firstlight.lines';
 import firstlight from './firstlight/firstlight.rules';
 import lines from './price.lines';
-import scene, { N } from './price.scene';
+import scene, { N } from './light-it/light-it.scene';
 import { giftLine } from './price.show';
 
 addLines(lines.byLang);
@@ -24,12 +23,12 @@ describe('the gift named', () => {
     expect(giftLine('nobody-speaks-for-it', 0)).toBeNull();
   });
 
-  test("the price's scene: carried and relit, the gift is called once; the save loaded again calls none, and a second relight is refused", () => {
+  test("the light-it scene: lit at once, the gift is called once; the save loaded again calls none, and a second relight is refused", () => {
     const now = 1_700_000_000_000;
     const r = readyScene(scene.from, 7, now, [], scene);
     const { plan, state, world, terrain } = r.boot;
     const open = (saved: unknown) => {
-      const e = createEmpire(7, saved as typeof state.empire, now, [firstlight, dryLamp, fallenTower]);
+      const e = createEmpire(7, saved as typeof state.empire, now, [firstlight, fallenTower]);
       e.setFire(plan.landing.fire.x, plan.landing.fire.z);
       e.setFinds(plan.finds);
       e.setLighthouses(plan.lighthouses ?? []);
@@ -41,8 +40,6 @@ describe('the gift named', () => {
     };
     const { e, gifts } = open(state.empire);
     const two = e.lighthouses().find((l) => l.n === N)!;
-    e.load('oil');
-    e.carryUp(two.id);
     expect(gifts).toEqual([]);
     expect(e.relight(two.id)).not.toBeNull();
     expect(gifts).toEqual([two.id]);

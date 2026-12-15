@@ -1,14 +1,12 @@
 // Firstlight's prepared scene: `?empire=new&ready=firstlight`. The voyage's scene (chapter 3), the first boat
 // fitted out and lying off number 1 with 1,000 gold, the helm not taken, so the relight offer shows at once:
-// "Relight Firstlight · 400 gold".
+// "Light it · 400 gold".
 //
-// `lieOff` is the three first lighthouses' scenes' one helper (dry-lamp and fallen-tower import it): what is
-// already lit, carried up or aboard is WRITTEN into the save the scene starts from (`relit`, `chain.given`,
-// `chain.aboard`, `chain.begun`), never paid for, so the scene holds whatever the prices become; a lighthouse
-// lit that way has not given its gift. Then the boat lies within 6 columns of number `n`, afloat.
+// `lieOff` is the lighthouses' scenes' one helper (fallen-tower and light-it import it): what is already lit is
+// WRITTEN into the save the scene starts from (`relit`), never paid for, so the scene holds whatever the prices
+// become; a lighthouse lit that way has not given its gift. Then the boat lies within 6 columns of number `n`, afloat.
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
-import type { Carried } from '@/empire/lights-api';
 import { headingOf, hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { fitted } from '@/life/lights/sea/scenes';
@@ -25,10 +23,6 @@ export interface LieOff {
   gold: number;
   /** Numbers already lit (WRITTEN: relit, no gift). */
   lit?: readonly number[];
-  /** Already carried up to number n (WRITTEN: set down, contested). */
-  given?: Partial<Record<Carried, number>>;
-  /** Aboard the first boat, on the way to it (WRITTEN). */
-  aboard?: Partial<Record<Carried, number>>;
 }
 
 /** Sets the save up for lying off number `o.n` and puts the boat there; returns where the camera looks. */
@@ -39,18 +33,12 @@ export function lieOff({ st, state, look }: SceneKit, o: LieOff): SceneKit['look
   const me = at(o.n);
   if (!me) return look;
   // WRITTEN: the save the scene starts from.
-  const s = st.e.snapshot() as Record<string, unknown> & { gold: number; seen: string[]; relit: { id: string; x: number; z: number }[]; sea: { nextSunk?: number } };
+  const s = st.e.snapshot() as Record<string, unknown> & { gold: number; seen: string[]; relit: { id: string; x: number; z: number }[] };
   s.gold = o.gold;
   const lit = (o.lit ?? []).map(at).filter((l): l is NonNullable<typeof l> => !!l);
   for (const l of [...lit, me]) if (!s.seen.includes(l.id)) s.seen.push(l.id);
   for (const l of lit) if (!s.relit.some((r) => r.id === l.id)) s.relit.push({ id: l.id, x: l.x, z: l.z });
-  const given = Object.fromEntries(Object.entries(o.given ?? {}).filter(([, n]) => (n ?? 0) > 0));
-  const aboard = { oil: o.aboard?.oil ?? 0, blocks: o.aboard?.blocks ?? 0 };
-  s.chain = {
-    begun: Object.keys(given).length ? [me.id] : [],
-    given: Object.keys(given).length ? { [me.id]: given } : {},
-    aboard: { ...aboard, craft: 'first', since: s.sea?.nextSunk ?? 0, sunk: null },
-  };
+  s.chain = { begun: [] };
   st.e = st.fresh(s);
   // Their lights in the field, as the shell gives them back at boot (lights()).
   for (const l of lit) {
@@ -88,7 +76,7 @@ export function lieOff({ st, state, look }: SceneKit, o: LieOff): SceneKit['look
 export default defineScene({
   id: 'firstlight',
   name: 'Firstlight',
-  sees: 'The fitted first boat lying off Firstlight (number 1) with 1,000 gold, the helm not taken: the pill "Relight Firstlight · 400 gold". Tap it: lit, and the keeper\'s store, 24 blocks, comes home.',
+  sees: 'The fitted first boat lying off Firstlight (number 1) with 1,000 gold, the helm not taken: the pill "Light it · 400 gold". E: lit, and the keeper\'s store, 24 blocks, comes home.',
   from: 'voyage',
   make: (kit) => lieOff(kit, { n: N, gold: 1000 }),
 });

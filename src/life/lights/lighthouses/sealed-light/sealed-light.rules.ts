@@ -3,7 +3,7 @@
 // Big One (../../fighting/powers/big-one/), dropped within its reach of the tower, breaks the stone this claims at
 // the tower (`ctx.claimStone`, answered by `broken`). While the cap stands the price cannot be paid (its guard,
 // `ready`) and no Relight is offered; broken, it is a lighthouse like the others, for its gold (CHAIN.gold[8]).
-// Its gift: a Monument piece in her tray, once (as the Dry Lamp gives its Lighthouse piece).
+// Its gift: a Monument piece in her tray, once (as Firstlight gives its store).
 //
 // Its taking begins (contested) the moment the cap is broken. Nothing here is ever lost: once broken it is kept in
 // its own bag, whatever becomes of the powers' (a save whose powers' bag was lost keeps its broken cap).
@@ -45,7 +45,6 @@ export default defineRules<SealedBag, SealedLight>({
       n: N,
       name: 'sealed-light',
       gold: CHAIN.gold[N - 1]!,
-      carried: CHAIN.carried[N] ?? [],
       ready: () => isBroken(),
       gift: () => ctx.givePiece('monument', COURT),
     });
@@ -64,7 +63,6 @@ export default defineRules<SealedBag, SealedLight>({
           return me.place;
         },
         state: () => me.state(),
-        given: (what) => me.given(what),
         begin: () => me.begin(),
         broken: isBroken,
         stone: () => {

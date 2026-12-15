@@ -314,7 +314,7 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
     },
     takeOn(good) {
       const b = neighboursBag(s);
-      if (b.hold !== null || s.chain.aboard.oil + s.chain.aboard.blocks > 0) return 'aboard';
+      if (b.hold !== null) return 'aboard';
       if (!spendStock(ctx, good)) return 'none';
       b.hold = good;
       emit('changed', null);

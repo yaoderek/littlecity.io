@@ -159,7 +159,6 @@ export default defineRules<RedFortBag, RedFort>({
       get gold() {
         return !me || fortHere() ? CHAIN.gold[N - 1]! : CHAIN.six;
       },
-      carried: [],
       ready: () => !fortHere() || beaten(),
       gift: () => {
         const p = me?.place;
@@ -211,7 +210,6 @@ export default defineRules<RedFortBag, RedFort>({
           return handle.place;
         },
         state: () => handle.state(),
-        given: (what) => handle.given(what),
         begin: () => handle.begin(),
         site: () => bag.site,
         settle(world) {

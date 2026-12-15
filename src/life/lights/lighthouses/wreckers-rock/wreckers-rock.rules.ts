@@ -108,7 +108,6 @@ export default defineRules<WreckersBag, WreckersRock>({
       n: N,
       name: 'wreckers-rock',
       gold: CHAIN.gold[N - 1]!,
-      carried: CHAIN.carried[N] ?? [],
       ready: beaten,
       gift: () => {
         const at = me.place;
@@ -121,7 +120,6 @@ export default defineRules<WreckersBag, WreckersRock>({
           return me.place;
         },
         state: () => me.state(),
-        given: (what) => me.given(what),
         begin: () => me.begin(),
         beaten,
         woke,

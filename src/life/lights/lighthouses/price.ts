@@ -1,58 +1,11 @@
-// The price seen (Lighthouses 05), the part with no drawing in it: what stands on the pier's end and what one
-// click loads, where a thing stands on the pier, and how what has been carried up is laid out at a tower's foot.
-// The shows (./price.show.ts, ./plain.show.ts) and the sea's shell (the tags and the pill) read these, so the
-// tag, the click and the drawing never disagree.
-import type { Carried, Empire } from '@/empire/lights-api';
-import { CARGO } from '@/empire/lights/lighthouses/tuning';
+// The working stage at a tower's foot (Lighthouses 05): how it is laid, for ./plain.show.ts and a lighthouse's own
+// drawing. (Slice 01: nothing is carried out to a lighthouse any more; the pier's loads are gone, and `given` is
+// what an older drawing is still handed: empty.)
 
-export const CARRIED: readonly Carried[] = ['oil', 'blocks'];
-export type Paid = Partial<Record<Carried, number>>;
+export type Paid = Partial<Record<'oil' | 'blocks', number>>;
 
-/** A thing on the pier's end: how much of it the pointed-out lighthouses still want fetched, and the next boatload (`n`, 0 when she is full) with its gold. */
-export interface PierLoad {
-  what: Carried;
-  left: number;
-  n: number;
-  gold: number;
-}
-
-/**
- * What stands on the pier: each thing the pointed-out lighthouses (the next one and the far one) still want
- * that is not aboard yet. Nothing owed, nothing on the pier. The boatload is the first boat's (`load(what)`).
- */
-export function pierLoads(e: Pick<Empire, 'nextLighthouse' | 'farLighthouse' | 'owed' | 'aboard'>): PierLoad[] {
-  const ids = [...new Set([e.nextLighthouse()?.id, e.farLighthouse()?.id].filter((id): id is string => !!id))];
-  const has = e.aboard();
-  const out: PierLoad[] = [];
-  for (const what of CARRIED) {
-    const left = ids.reduce((n, id) => n + (e.owed(id)?.[what] ?? 0), 0) - has[what];
-    if (left <= 0) continue;
-    const n = Math.max(0, Math.min(CARGO[what].trip.first - has[what], left));
-    out.push({ what, left, n, gold: what === 'oil' ? n * CARGO.oil.gold : 0 });
-  }
-  return out;
-}
-
-/** The pier as the sea's shell tells it (`SeaShow.pier`). */
-export interface Pier {
-  x: number;
-  z: number;
-  seaward: { x: number; z: number };
-  /** (Sea 16j) The quay: the dry shore nearest the pier's column, inshore of the berths (the middle of a column), or none. */
-  quay?: { x: number; z: number } | null;
-}
-
-/**
- * Where a thing stands to be loaded: on the quay inshore of the berths when there is one (Sea 16j: so its tag
- * stands over the shore, not over the ships berthed along the pier), else on the pier's end nearest her berth.
- * Alone, in the column's middle (on the pier's end a little toward her); with the other thing, the two side by
- * side across the pier.
- */
-export function pierSpot(pier: Pier, what: Carried, both: boolean): { x: number; z: number } {
-  const side = both ? (what === 'oil' ? -0.25 : 0.25) : 0;
-  const at = pier.quay ?? pier, toward = pier.quay ? 0 : 0.12;
-  return { x: at.x + pier.seaward.x * toward + pier.seaward.z * side, z: at.z + pier.seaward.z * toward - pier.seaward.x * side };
-}
+/** Blocks a course stands for (the first boat's old boatload). */
+const COURSE = 10;
 
 export interface Spot {
   x: number;
@@ -87,7 +40,7 @@ export function footLay(x: number, z: number, front: number, given: Paid): FootL
   const fx = Math.sin(front), fz = Math.cos(front);
   const sx = fz, sz = -fx;
   const at = (out: number, side: number): { x: number; z: number } => ({ x: x + fx * out + sx * (side + FOOT.aside), z: z + fz * out + sz * (side + FOOT.aside) });
-  const oil = Math.max(0, Math.floor(given.oil ?? 0)), courses = Math.ceil(Math.max(0, given.blocks ?? 0) / CARGO.blocks.trip.first);
+  const oil = Math.max(0, Math.floor(given.oil ?? 0)), courses = Math.ceil(Math.max(0, given.blocks ?? 0) / COURSE);
   // Along the stage: the courses, the casks (six to a row; more stand in a second row behind), the fire's end.
   const perRow = Math.min(6, oil);
   const caskRun = perRow > 0 ? (perRow - 1) * FOOT.gap + 0.55 : 0, courseRun = courses > 0 ? 1.5 * FOOT.course : 0;
