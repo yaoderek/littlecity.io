@@ -13,7 +13,7 @@ import type { Place, PlaceMark } from '@/world/big/places';
 import { attempt, dice } from '../../wonders/kit';
 import { broken, makePlace } from '../lib';
 
-export const version = 1;
+export const version = 2;
 
 type Pt = readonly [number, number];
 
@@ -121,28 +121,46 @@ function reefLand(s: Shape, seed: number): { h: Uint8Array; rock: Uint8Array } {
       if (s.ways.some((w) => toLine(cx, cz, w.pts) < HALF_WAY) || (s.pool && Math.hypot(cx - A / 2, cz - A / 2) < s.pool)) h[x + z * A] = 0;
     }
   }
-  // Rock or sand: sand bars where the rock meets open water on the reef's lee half (its south-east), rock elsewhere;
-  // boulders (a level up) on rock with rock all round, never by a way.
-  const lee = roll() * Math.PI * 2;
+  // (K1b) All of it rock at height 1, the lowest land there is: what stands higher, the heads, is drawn over it
+  // (./reef.look.ts), and so is its awash top. No water is left that the world's dressing takes for a pond or an
+  // inlet (reeds and lily pads grow there): a column of water with rock on three sides is made rock, again and
+  // again until none is left, and so is any water no boat can reach from the open sea. The ways and the pool
+  // are never filled.
   const at = (x: number, z: number): number => (x < 0 || z < 0 || x >= A || z >= A ? 0 : h[x + z * A]!);
-  for (let z = 0; z < A; z++) {
-    for (let x = 0; x < A; x++) {
-      const i = x + z * A;
-      if (!h[i]) continue;
-      const ang = Math.atan2(z - mid, x - mid);
-      const shore = !at(x - 1, z) || !at(x + 1, z) || !at(x, z - 1) || !at(x, z + 1);
-      const leeSide = Math.cos(ang - lee) > 0.35 && Math.hypot(x + 0.5 - mid, z + 0.5 - mid) > s.r * 0.55;
-      rock[i] = shore && leeSide && roll() < 0.7 ? 0 : 1;
+  const keep = (x: number, z: number): boolean =>
+    s.ways.some((w) => toLine(x + 0.5, z + 0.5, w.pts) < HALF_WAY + 0.5) || (s.pool !== undefined && Math.hypot(x + 0.5 - mid, z + 0.5 - mid) < s.pool + 0.5);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let z = 0; z < A; z++) {
+      for (let x = 0; x < A; x++) {
+        if (h[x + z * A] || keep(x, z)) continue;
+        if ((at(x - 1, z) > 0 ? 1 : 0) + (at(x + 1, z) > 0 ? 1 : 0) + (at(x, z - 1) > 0 ? 1 : 0) + (at(x, z + 1) > 0 ? 1 : 0) >= 3) {
+          h[x + z * A] = 1;
+          changed = true;
+        }
+      }
     }
   }
-  for (let z = 1; z < A - 1; z++) {
-    for (let x = 1; x < A - 1; x++) {
-      const i = x + z * A;
-      if (!rock[i] || !h[i]) continue;
-      let all = true;
-      for (let dz = -1; dz <= 1 && all; dz++) for (let dx = -1; dx <= 1 && all; dx++) all = at(x + dx, z + dz) > 0 && rock[x + dx + (z + dz) * A] === 1;
-      if (all && s.ways.every((w) => toLine(x + 0.5, z + 0.5, w.pts) > HALF_WAY + 2) && roll() < 0.3) h[i] = 2;
+  const sea = new Uint8Array(A * A), q: number[] = [];
+  for (let i = 0; i < A; i++) {
+    for (const [x, z] of [[i, 0], [i, A - 1], [0, i], [A - 1, i]] as const) {
+      if (h[x + z * A] || sea[x + z * A]) continue;
+      sea[x + z * A] = 1;
+      q.push(x + z * A);
     }
+  }
+  while (q.length) {
+    const c = q.pop()!, x = c % A, z = (c - x) / A;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const a = x + dx, b = z + dz;
+      if (a < 0 || b < 0 || a >= A || b >= A || h[a + b * A] || sea[a + b * A]) continue;
+      sea[a + b * A] = 1;
+      q.push(a + b * A);
+    }
+  }
+  for (let i = 0; i < A * A; i++) {
+    if (!h[i] && !sea[i]) h[i] = 1;
+    if (h[i]) rock[i] = 1;
   }
   return { h, rock };
 }
@@ -182,7 +200,7 @@ export function make(variant: number, seed: number): Place {
       const marks: PlaceMark[] = [{ kind: 'pier', x: Math.min(A - 1, Math.max(0, Math.round(mx + ((nx - mx) / len) * 1))), y: 0, z: Math.min(A - 1, Math.max(0, Math.round(mz + ((nz - mz) / len) * 1))) }];
       return marks;
     },
-    (x, z) => rock[x + z * A] === 1 || (s.pool !== undefined && Math.hypot(x + 0.5 - A / 2, z + 0.5 - A / 2) < s.pool + 1),
+    (x, z) => rock[x + z * A] === 1 || h[x + z * A]! > 0,
   );
 }
 

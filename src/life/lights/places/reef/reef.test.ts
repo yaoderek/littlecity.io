@@ -8,6 +8,7 @@ import { directionOf, HULL, headingOf, hullFits, hullOf, stepBoat, type Boat, ty
 import { generateEmpireWorld, LANDING, EMPIRE_SIZE } from '@/world/big/empire-world';
 import { placeOf, poseOf } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
+import { reefLook } from './reef.look';
 import { waysOf } from './reef.place';
 
 afterAll(() => setMapSize(48));
@@ -39,7 +40,7 @@ function fits(solid: (x: number, z: number) => boolean, x: number, z: number, he
 }
 
 describe('the reef', () => {
-  test.each(VARIANTS)('variant %i: 20 to 40 across, rock just over the water, warm stone and sand, never grass', (v) => {
+  test.each(VARIANTS)('variant %i: 20 to 40 across, rock at the lowest land there is, all rock (its heads and its look are drawn: reef.look.ts)', (v) => {
     const { p, A } = solidOf(v);
     expect(A).toBeGreaterThanOrEqual(20);
     expect(A).toBeLessThanOrEqual(40);
@@ -48,8 +49,8 @@ describe('the reef', () => {
       const h = p.height[i]!;
       if (!h) continue;
       land++;
-      expect(h).toBeLessThanOrEqual(2);
-      expect([MAT.rock, MAT.sand]).toContain(p.material[i]);
+      expect(h).toBe(1);
+      expect(p.material[i]).toBe(MAT.rock);
     }
     // A maze, not an island: a good part of it rock, a good part water.
     expect(land / (A * A)).toBeGreaterThan(0.25);
@@ -182,6 +183,28 @@ describe('the reef', () => {
       }
     }
   }, 60_000);
+
+  test.each(VARIANTS)('variant %i: its look stands on its rock, never out over the water she sails, and is not heavy', (v) => {
+    const { A, mask } = solidOf(v);
+    const land = (x: number, z: number): number => (x >= 0 && z >= 0 && x < A && z < A ? mask[x + z * A]! : 0);
+    const m = reefLook(land, [0, 0, A, A], 99);
+    const n = m.position.length / 3;
+    expect(n).toBeGreaterThan(1000);
+    expect(n).toBeLessThan(200_000);
+    // Anything standing up off the awash top (a head, a gull) is within half a column of rock.
+    const near = (x: number, z: number): boolean => {
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const cx = Math.floor(x) + dx, cz = Math.floor(z) + dz;
+        if (!land(cx, cz)) continue;
+        if (Math.hypot(Math.max(cx - x, 0, x - cx - 1), Math.max(cz - z, 0, z - cz - 1)) <= 0.5) return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < n; i++) {
+      const x = m.position[i * 3]!, y = m.position[i * 3 + 1]!, z = m.position[i * 3 + 2]!;
+      if (y > 0.86) expect(near(x, z), `${v}: ${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`).toBe(true);
+    }
+  });
 
   test.skip('dump', () => {
     for (const v of VARIANTS) {
