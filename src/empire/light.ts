@@ -412,7 +412,7 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
     for (const c of s.cells) {
       const x = keyX(c);
       const z = keyZ(c);
-      const k = x | (z << 9);
+      const k = x | (z << 11); // (World 06: the chart is 1024 a side)
       if (cols.has(k)) continue;
       cols.add(k);
       sx += x;
