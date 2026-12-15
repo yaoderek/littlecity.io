@@ -86,8 +86,11 @@ export const FLEET = {
  * (Order 11) The fight's numbers, a plain object the playtest panel's Fleet row sets live (src/ui/lights/debug.ts;
  * a reload puts them back): a fight is her target, or an armed foe, within `engage` columns of her; a ship in it
  * closes to `inside` columns inside her gun's reach, and comes back to her line once her foe is `leash` from her.
+ * Tuned in `fleet-fort` played at the helm (steering at them, firing at the nearest): at `inside` 2 she won 3 of 7
+ * (the longships go for her boat, and its four hits went first); at 2.5 she won 3 of 3 with two or three hits on
+ * her; at 3, 6 of 6; at 4, 5 of 5, rarely touched.
  */
-export const FLEET_FIGHT = { engage: 18, inside: 2, leash: 26 };
+export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
 
 /**
  * Her gun as 02a sets it (src/life/lights/sea/acts/gun.rules.ts `GUN` and `own`; the rules may not import a life
@@ -344,9 +347,19 @@ export default defineRules<FleetBag, Fleet>({
     };
     /** (Fighting 06c) A hull with FLEET.room of water all round it: what a foe, or another of hers in a fight, keeps off. */
     const roomy = (b: HullBox): HullBox => ({ ...b, long: b.long + 2 * FLEET.room, beam: b.beam + 2 * FLEET.room });
-    /** (Fighting 06c) In a fight: two of hers keep FLEET.room apart if either is; else hull off hull, as Sea laid it. */
+    /** (Fighting 06c) In a fight: her hull as drawn (boxOf). */
     const fighting = (key: string): boolean => bag.out[key]?.order?.kind === 'fire';
-    const roomIf = (a: string, b: string, h: HullBox): HullBox => (fighting(a) || fighting(b) ? roomy(h) : h);
+    /**
+     * (Order 11) In a fight and near her foe (within her reach and FLEET.room): there two of hers keep their room. On
+     * the way to it they sail hull off hull, as in her line (else, laid close in her line, they hold each other fast).
+     */
+    const engaged = (key: string): boolean => {
+      const o = bag.out[key], foe = o?.order?.kind === 'fire' ? o.order.foe : null;
+      if (!o || !foe) return false;
+      const f = foesOf(ctx).find((x) => x.id === foe);
+      return !!f && Math.hypot(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + FLEET.room;
+    };
+    const roomIf = (a: string, b: string, h: HullBox): HullBox => (engaged(a) || engaged(b) ? roomy(h) : h);
     /** (Fighting 06c) Every foe afloat near (x, z), its hull with FLEET.room round it. */
     const foeHulls = (x: number, z: number, within: number): HullBox[] =>
       foesOf(ctx)
@@ -584,7 +597,6 @@ export default defineRules<FleetBag, Fleet>({
           const d = Math.hypot(p.x - at.x, p.z - at.z);
           if (d >= want) {
             at = { x: at.x + ((p.x - at.x) * want) / d, z: at.z + ((p.z - at.z) * want) / d };
-            want = 0;
             break;
           }
           want -= d;
@@ -745,7 +757,8 @@ export default defineRules<FleetBag, Fleet>({
       if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * Math.hypot(tx - o.x, tz - o.z)) || w.astern < 0 || Math.hypot(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
         const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
         // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
-        const lying: HullBox[] = [];
+        // (Order 11) And every foe afloat near, its room round it: a hulk or a longship lying across her way.
+        const lying: HullBox[] = held > 0 ? foeHulls(o.x, o.z, 40) : [];
         if (held % 2 === 1)
           for (const k2 of afloat()) {
             if (k2 === key || under.has(k2)) continue;
@@ -919,7 +932,7 @@ export default defineRules<FleetBag, Fleet>({
               const px = cx + dx + 0.5, pz = cz + dz + 0.5;
               if (water(px, pz) || !wet(px, pz)) continue;
               const e = Math.hypot(px - x, pz - z);
-              if (e < d) (d = e), (best = { x: px, z: pz });
+              if (e < d) [d, best] = [e, { x: px, z: pz }];
             }
         }
         beaches.set(k, best);
@@ -1011,7 +1024,7 @@ export default defineRules<FleetBag, Fleet>({
 
     /** A ship casts off with her: from where she lies drawn (her berth), else her mooring. */
     function castOff(key: string): void {
-      let at: { x: number; z: number; heading: number } | null = null;
+      let at: { x: number; z: number; heading: number } | null;
       try {
         at = drawnAt?.(shipOf(key)) ?? null;
       } catch {

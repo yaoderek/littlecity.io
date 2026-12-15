@@ -87,3 +87,30 @@ export function oneSquadAboard(st: Stage, extra?: (s: Record<string, unknown>) =
   st.e = st.fresh(s);
   st.look();
 }
+
+/**
+ * (Order 11) Her first boat out at (x, z), her bow `heading`, her gun fitted (WRITTEN, not bought), for the scene's
+ * `up` to take her helm there (`lc.sea.takeHelm()`): her ships cast off with her on the first tick at the helm.
+ */
+export function atTheHelm(kit: { st: Stage; state: Record<string, unknown> }, x: number, z: number, heading: number): void {
+  const { st, state } = kit;
+  const snap = st.e.snapshot() as { content: Record<string, unknown> };
+  snap.content.gun = { ...(snap.content.gun as object | undefined), fitted: true };
+  st.e = st.fresh(snap as unknown as Record<string, unknown>);
+  st.look();
+  state.voyage = { x, z, heading };
+}
+
+/**
+ * (Order 11) Her ships laid in her line astern of her (x, z, heading): two abreast `back` columns astern, the rest in
+ * rows `rows` columns behind (wider where a galleon lies in the first row: her hull is half as long again as a cog's).
+ */
+export function astern(st: Stage, x: number, z: number, heading: number, n: number, back = 4, rows = 5): { x: number; z: number }[] {
+  const [dx, dz] = directionOf(heading);
+  const out: { x: number; z: number }[] = [];
+  for (let row = 0; out.length < n && row < 4; row++) {
+    const k = back + row * rows;
+    out.push(...abreast(st, x - dx * k, z - dz * k, heading, Math.min(row === 0 ? 2 : 3, n - out.length), FORT_SCENE.apart).filter((p) => out.every((q) => Math.hypot(q.x - p.x, q.z - p.z) >= 3) && Math.hypot(p.x - x, p.z - z) >= 3));
+  }
+  return out.slice(0, n);
+}

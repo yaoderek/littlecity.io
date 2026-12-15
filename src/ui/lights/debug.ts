@@ -11,9 +11,11 @@
 // What it changes goes through what is already there: the rules' own hooks (Empire.debug: topUp, openAll;
 // holdRaids), the sky's glideTime, the debug clock's speed, the defence's raid(), and the address. (Fighting 10c, 10d)
 // The Camera row sets the helm's view live: HELM_VIEW (src/empire/jobs/helm.ts), the mouse's look and the zoom
-// limits, a plain object read every frame; a reload puts it back.
+// limits, a plain object read every frame; a reload puts it back. (Fighting 11) The Fleet row sets how her following
+// ships fight, live: FLEET_FIGHT (src/life/lights/fighting/fleet/fleet.rules.ts), read every tick; a reload puts it back.
 
 import { HELM_VIEW } from '@/empire/jobs/helm';
+import { FLEET_FIGHT } from '@/life/lights/fighting/fleet/fleet.rules';
 import type { Empire } from '@/empire/lights-api';
 import { el, iconButton } from '../dom';
 import { stormSearch, stormSkipped } from './debug-address';
@@ -47,6 +49,12 @@ export const CAMERA_KNOBS: readonly CameraKnob[] = [
   { label: 'Mouse look', get: () => HELM_VIEW.look, set: (v) => void (HELM_VIEW.look = v), step: 0.025, min: 0.025, max: 0.6, show: (v) => `${v.toFixed(3)}°/px` },
   { label: 'Zoom in to', get: () => HELM_VIEW.minZoom, set: (v) => void (HELM_VIEW.minZoom = v), step: 0.05, min: 0.2, max: 1, show: (v) => `${v.toFixed(2)}×` },
   { label: 'Zoom out to', get: () => HELM_VIEW.maxZoom, set: (v) => void (HELM_VIEW.maxZoom = v), step: 0.2, min: 1, max: 6, show: (v) => `${v.toFixed(1)}×` },
+];
+/** (Fighting 11) How her following ships fight: how near her a foe draws them out of her line, how far inside their reach they close, how far behind they let it go. */
+export const FLEET_KNOBS: readonly CameraKnob[] = [
+  { label: 'Fight within', get: () => FLEET_FIGHT.engage, set: (v) => void (FLEET_FIGHT.engage = v), step: 1, min: 6, max: 40, show: (v) => `${v} cols` },
+  { label: 'Close inside reach by', get: () => FLEET_FIGHT.inside, set: (v) => void (FLEET_FIGHT.inside = v), step: 0.5, min: 0, max: 8, show: (v) => `${v} cols` },
+  { label: 'Let go at', get: () => FLEET_FIGHT.leash, set: (v) => void (FLEET_FIGHT.leash = v), step: 1, min: 10, max: 60, show: (v) => `${v} cols` },
 ];
 /** A knob moved one step down (−1) or up (+1), held within its limits; the new number. */
 export function stepKnob(k: CameraKnob, dir: -1 | 1): number {
@@ -211,6 +219,7 @@ export function mountDebugPanel(parent: HTMLElement, host: DebugPanelHost, link:
       raidSays,
     ),
     row('Camera at the helm', ...CAMERA_KNOBS.map(knob)),
+    row('Fleet', ...FLEET_KNOBS.map(knob)),
     row('Storm', check('Skip the opening storm', stormSkipped(host.search()), act.skipStorm)),
     row('Scenes', scenes),
   );

@@ -1,21 +1,22 @@
-// The Red Fort's sea, by the rules: `?empire=new&ready=fleet-fort` (order 06a). Chapter 6: a galleon and three
-// cogs out at sea, picked, the water before them explored, five longships just out in the mist beyond (06c: they
-// come out to her, and the fight is fought in the clear). One `Fire at her` after another
-// wins in four fights of five (fleet.sizing.test.ts); three cogs alone lose.
+// The Red Fort's sea, by the rules: `?empire=new&ready=fleet-fort` (order 06a; order 11: she leads). Chapter 6: her
+// first boat out at sea at the helm, her gun fitted, a galleon and three cogs in her line astern, the water before
+// them explored, five longships just out in the mist beyond (06c: they come out to her, and the fight is fought in
+// the clear). Her ships fire by themselves, first at the one she fires at (fleet.sizing.test.ts: she wins four in five).
 
 import { defineScene } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import longship from '../foes/longship/longship.rules';
 import fleet from './fleet.rules';
-import { abreast, FORT_SCENE, homePier, oneSquadAboard, outward } from './scenes';
+import { abreast, astern, atTheHelm, FORT_SCENE, homePier, oneSquadAboard, outward } from './scenes';
 
 export default defineScene({
   id: 'fleet-fort',
   name: 'Fleet against five longships',
-  sees: 'A galleon and three cogs out at sea, all picked, the water before them explored, five longships just out in the mist beyond. They come out to her: click one longship, then the next, and the fight is fought in the clear. The galleon and the cogs beat them; three cogs alone would not.',
+  sees: 'At the helm of her first boat out at sea, a galleon and three cogs in her line astern, the water before them explored, five longships just out in the mist beyond. They come out to her: her ships follow her and fire by themselves, first at the one she fires at.',
   from: 'fleet',
-  make({ st, seed, look }) {
+  make(kit) {
+    const { st, seed, look } = kit;
     // WRITTEN: the galleon, launched from the same yard (a quarter of an hour of gold).
     oneSquadAboard(st, (s) => {
       const ships = s.ships as { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null }[];
@@ -32,10 +33,13 @@ export default defineScene({
     if (h === null) return look;
     const [dx, dz] = directionOf(h);
     const P = (k: number) => ({ x: home.x + dx * k, z: home.z + dz * k });
-    const spots = abreast(st, P(out).x, P(out).z, h, mine.length, FORT_SCENE.apart);
-    mine.forEach((s, i) => spots[i] && f.lay(s.ship, spots[i]!.x, spots[i]!.z, h));
-    f.drop();
-    for (const s of mine) f.add(s.ship);
+    // Her at the helm a little ahead, her ships in her line astern of her.
+    const [me] = abreast(st, P(out + 2).x, P(out + 2).z, h, 1, 0);
+    if (!me) return look;
+    const spots = astern(st, me.x, me.z, h, mine.length, 4, 7);
+    atTheHelm(kit, me.x, me.z, h);
+    const f2 = contentOf(st.e, fleet) ?? f;
+    mine.forEach((s, i) => spots[i] && f2.lay(s.ship, spots[i]!.x, spots[i]!.z, h));
     // (Fighting 06c) The mist lifted over the water between: her look from the pier out to a column short of them,
     // so they lie just out in the mist and come out of it to her, and the fight is fought in the clear.
     for (let k = 0; k <= far - FORT_SCENE.edge - FORT_SCENE.seen; k++) st.field.look(Math.round(P(k).x), Math.round(P(k).z), FORT_SCENE.seen);
@@ -47,7 +51,8 @@ export default defineScene({
     const back = far + 6, front = out - FORT_SCENE.reach, mid = (back + front) / 2, c = P(mid);
     const r = Math.max((back - front) / 2, ...[...at, ...spots].map((p) => Math.hypot(p.x - c.x, p.z - c.z) + FORT_SCENE.reach));
     contentOf(st.e, longship)?.lay('fort', at.map((p) => ({ ...p, heading: (h + 180) % 360 })), { ...c, r });
-  // The camera between the two, a little toward her ships (they lie nearer the bottom of the view, under the bar).
-  return { ...look, ...P((out + far) / 2 - 3) };
+    // The camera on her boat: the helm is taken as the page is up.
+    return { ...look, x: me.x, z: me.z, zoom: 2.6, on: 'boat' };
   },
+  up: (lc) => void lc.sea?.takeHelm(),
 });
