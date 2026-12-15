@@ -136,15 +136,15 @@ function build(): Wonder {
     };
     const spots = [toward(MX, MZ, 2.6), toward(ax, az, 5.2), toward(cx, cz, 5.2)];
     for (const [px, pz] of spots) {
-      // The cannon just inside the parapet, on the bastion's grass.
+      // The cannon up on the bastion's stone face, in an embrasure of its parapet, run out over the sea.
       let best: [number, number] | null = null;
       for (const [dx, dz] of NEAR) {
         const x = Math.floor(px) + dx, z = Math.floor(pz) + dz;
-        if (b.ground(x, z) === 0 || sd(x, z) > -1.15 || nearTip(x, z) >= 7.5 || taken(x, b.ground(x, z), z)) continue;
+        if (b.ground(x, z) === 0 || sd(x, z) <= -1.15 || nearTip(x, z) >= 7.5 || !taken(x, BASTION - 1, z) || taken(x, BASTION, z)) continue;
         best = [x, z];
         break;
       }
-      if (best && attempt(() => b.block('cannon', best[0], b.ground(best[0], best[1]), best[1]))) guns++;
+      if (best && attempt(() => b.block('cannon', best[0], BASTION, best[1]))) guns++;
     }
     // The sentry turret on the very tip.
     const [sx, sz] = toward(MX, MZ, 1.2);

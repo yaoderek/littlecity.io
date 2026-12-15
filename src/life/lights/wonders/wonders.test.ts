@@ -11,6 +11,7 @@ import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
 import { makeGreatLighthouse } from './great-lighthouse';
 import { gateOf, makeSeaWall } from './sea-wall';
 import { harbourOf, makeStarFortress } from './star-fortress';
+import { WGUN } from '../fighting/wonder-guns/wonder-guns.rules';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
@@ -179,5 +180,32 @@ describe('the Star Fortress (World 05)', () => {
     for (let z = basin[3] + 1; z < w.across; z++) for (let x = channel[0]; x <= channel[1]; x++) expect(w.height[x + z * w.across]).toBe(0);
     const low = onOwnMap(w.across, () => w.blocks.filter(([c]) => keyX(c) >= channel[0] && keyX(c) <= channel[1] && keyZ(c) > basin[3] && keyY(c) < 12));
     expect(low).toEqual([]);
+  });
+});
+
+describe('guns on Babel and the Floating Isles (World 05)', () => {
+  test("a gun on every one of Babel's gallery ledges: a cannon on a short stone tower standing on the ledge, under WGUN.levels", () => {
+    const w = makeBabel();
+    const guns = cannons(w);
+    expect(guns.length).toBe(w.ledges!.length);
+    onOwnMap(w.across, () => {
+      const at = new Map(w.blocks.map(([c, b]) => [c, b.kind]));
+      for (const g of guns) {
+        expect(at.get(key(g.x, g.y - 1, g.z))).toBe('tower');
+        expect(g.y).toBeLessThan(WGUN.levels);
+      }
+    });
+  });
+  test('a gun on every isle\'s rim (two on the highest), each a cannon on a short stone tower, under WGUN.levels', () => {
+    const w = makeFloatingIsles();
+    const guns = cannons(w);
+    expect(guns.length).toBe(7);
+    onOwnMap(w.across, () => {
+      const at = new Map(w.blocks.map(([c, b]) => [c, b.kind]));
+      for (const g of guns) {
+        expect(at.get(key(g.x, g.y - 1, g.z))).toBe('tower');
+        expect(g.y).toBeLessThan(WGUN.levels);
+      }
+    });
   });
 });

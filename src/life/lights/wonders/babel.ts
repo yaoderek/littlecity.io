@@ -6,7 +6,7 @@
 // the wall behind, a flight of steps wherever the street climbs, trees and stalls), and over the last turn the
 // summit: a drum of arcades crowned with battlements, the lighthouse in the middle of its roof, the light at
 // level 61. On three tiers the tower carries flat gallery ledges, two a tier on opposite sides, standing out
-// over the turn below: the places a gun tower may stand (`ledges`, handed over with the wonder; no guns here).
+// over the turn below (`ledges`, handed over with the wonder), each with a short gun tower on it, a cannon on top.
 //
 // How it stands: every column of the tower has the level of its street (sea 0, shore 1, the street climbing
 // RISE levels a turn). A column with a drop of two or more beside it is wall, built of arches from the foot of the
@@ -37,6 +37,8 @@ const DRUM = 57;
 const STONE = 6, COPE = 3;
 /** The tiers that carry gallery ledges (two each, on opposite sides). */
 const GALLERY_TIERS = [1, 3, 4] as const;
+/** (World 05) The storeys of the stone tower under each ledge's cannon. */
+const GUN_TOWER = 2;
 
 export function makeBabel(): Wonder {
   return onOwnMap(ACROSS, build);
@@ -108,6 +110,11 @@ function build(): Wonder {
       if (cells.some(([x, z]) => level(x, z) - 1 >= y)) continue;
       for (const [x, z] of cells) attempt(() => b.block('arch', x, y, z, { color: COPE }));
       ledges.push({ x: wall[0] + ox, y: y + 1, z: wall[1] + oz });
+      // (World 05) Its gun: a short stone tower on the ledge's outer middle, a cannon on its top.
+      const gx = wall[0] + ox * 2, gz = wall[1] + oz * 2;
+      let up = 0;
+      while (up < GUN_TOWER && attempt(() => b.block('tower', gx, y + 1 + up, gz, { color: COPE }))) up++;
+      if (up === GUN_TOWER) attempt(() => b.block('cannon', gx, y + 1 + up, gz));
     }
   }
 
