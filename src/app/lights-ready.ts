@@ -42,7 +42,7 @@ import { chainsScene, CHAINS_SCENE, lookOver } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
 import { BARRACKS_SCENE, barracksScene, BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge, the barracks
-import { BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Battle (Stage 5a): the fleet, the sea fight, the landing, the relight
+import { BATTLE_AS, BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Fighting: the fleet at the helm; the old fight's three open as the new fight's scenes
 import { collectExports } from '@/core/discover';
 import { pastMarks } from '@/life/lights/home/scenes/settlers.scene';
 import { PAST_CHAIN } from '@/life/lights/home/scenes/wish.scene';
@@ -727,6 +727,9 @@ function cannonSpot(st: Stage): { x: number; z: number } | null {
 
 /** Builds a scene's boot. `now` is the page's clock (ms). */
 export function readyScene(id: SceneId, seed: number, now: number, say: string[] = [], found?: FoundScene): Ready {
+  // (Fighting 06d) The old fight's sea fight, landing and relight open as the new fight's scene files do.
+  const as = BATTLE_AS[id as BattleSceneId];
+  if (!found && as) found = FOUND.find((f) => f.id === as);
   const st = new Stage(seed);
   const state: Record<string, unknown> = {};
   const centre = (ids: string[]): { x: number; z: number } => {
@@ -738,6 +741,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   let then: Ready['then'];
   let shipClock: ((snapshot: Record<string, unknown>, now: number, clock: number) => void) | undefined;
   let after: readonly After[] | undefined;
+  let up = found?.up;
   switch (id) {
     case 'fresh': {
       // (Platform 06.) Nothing done: the camera is the shell's, as for a new Empire.
@@ -848,14 +852,15 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       shipClock = made.clock;
       break;
     }
-    // Battle (Stage 5a, marked): the fleet, the sea fight, the landing, the relight (./ready/battle.ts).
+    // Fighting (order 06d): the fleet at the helm; the base of every scene file `from: 'fleet'` (./ready/battle.ts).
     case 'fleet':
     case 'seafight':
     case 'landing':
     case 'relight': {
-      const made = battleScene(id, st, state);
+      const made = battleScene(id, st, state, seed, !found);
       look = made.look;
       shipClock = made.clock;
+      up ??= made.up;
       break;
     }
     default:
@@ -867,7 +872,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     // (Platform 06.) The landing as a new Empire has it (src/app/lights.ts, bootLights' `fresh`): its number,
     // nothing built, no rules' record, and `fresh`, so the opening plays.
     const boot: LightsBoot = { world: st.g.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state: { ...state, landing: LANDING }, say, keeps: false, fresh: true, shelf: null };
-    return { boot, look, at: st.at, ...(found?.up ? { up: found.up } : {}) };
+    return { boot, look, at: st.at, ...(up ? { up } : {}) };
   }
   // The save's clock (WRITTEN): the moment the page opens; two hours earlier for the return.
   const snapshot = st.e.snapshot() as Record<string, unknown>;
@@ -879,7 +884,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   state.sky = { phase: phaseAt(st.play), year: FIRST_YEAR };
   state.landing = LANDING;
   const boot: LightsBoot = { world: st.b.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state, say, keeps: false, fresh: false, shelf: null };
-  return { boot, look, ...(then ? { then } : {}), ...(after ? { after } : {}), at: st.at, ...(found?.up ? { up: found.up } : {}) };
+  return { boot, look, ...(then ? { then } : {}), ...(after ? { after } : {}), at: st.at, ...(up ? { up } : {}) };
 }
 
 // ── the shell's door: bootLights calls this for ?empire=new&ready=… and ?empire=scenes ───────────────

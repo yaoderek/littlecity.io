@@ -25,7 +25,7 @@ import { fly, mulInto, place } from '@/life/motion/pose';
 const STEADY: number[] = new Array<number>(16).fill(0);
 
 import { raidsOf } from '@/life/raid/raids';
-import { battlePose } from '../battle/afloat';
+import { fleetPose as battlePose } from '../fighting/fleet/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';

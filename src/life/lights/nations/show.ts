@@ -54,8 +54,8 @@ export function nationsOf(stage: LifeStage): NationsShow | null {
 }
 
 /**
- * The Battle owner's seam (src/life/lights/battle): `n` of a nation's longships are theirs to draw now (their sea
- * fight: from the nation's berths, the first `n` that lie there), or 0 to give them back.
+ * The fights' seam (the Red Fort's show, ../lighthouses/red-fort/): `n` of a nation's longships are theirs to draw
+ * now (their sea fight: from the nation's berths, the first `n` that lie there), or 0 to give them back.
  */
 export function setBattleShips(stage: LifeStage, nation: NationId, n: number): void {
   const s = shows.get(stage);
