@@ -76,11 +76,10 @@ describe('the controls', () => {
     expect(h.skies).toEqual(['dawn', 'day', 'dusk', 'night', 'run']);
   });
 
-  it('the almanac full and the Flag plantable', () => {
+  it('everything found and known', () => {
     const e = createEmpire(1, null, 0);
     expect(debugActions(host(e)).openAll()).toBe(true);
-    expect(e.knows('flag')).toBe(true);
-    expect(e.specials().find((p) => p.piece === 'flag')?.held).toBeGreaterThanOrEqual(1);
+    expect(e.knows('buying')).toBe(true);
     expect(debugActions(host(null)).openAll()).toBe(false);
   });
 

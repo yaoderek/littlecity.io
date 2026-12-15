@@ -5,45 +5,40 @@ import { boatSteps, type BoatFacts } from '@/empire/lights/sea/steps';
 import { addLines } from '@/i18n';
 import logbook from '../logbook.lines';
 import boatsteps from './boatsteps.lines';
-import chain from './chain.lines';
 import firstSale from './first-sale.lines';
 import { cardLine, factsAt, STEPS, taughtBefore, type Facts } from './steps';
 import { storyOf, todoDone, todoRows, type TodoStop } from './todo';
 
-for (const l of [chain, firstSale, logbook, boatsteps]) addLines(l.byLang);
+for (const l of [firstSale, logbook, boatsteps]) addLines(l.byLang);
 
 const STALL = { price: 170, blocks: null, held: 0, built: 1, earning: 1 };
 const KNOWS = { people: true, orchard: true, gold: true, buying: true };
-const MILL = { price: 90, held: 0, built: 0 };
 const bought = (over: Partial<Facts> = {}): Facts =>
-  factsAt({ chapter: 2, goldShown: true, stall: STALL, knows: KNOWS, people: 6, homes: 6, gold: 20, flag: { held: 1, raised: false }, flagOffered: false, chain: { gardens: 0, field: false, mill: MILL, plazas: 0, bakery: false }, ...over });
+  factsAt({ chapter: 2, goldShown: true, stall: STALL, knows: KNOWS, people: 6, homes: 6, gold: 20, ...over });
 
 describe("the logbook's To do", () => {
-  test("the first line is the goal card's, then the story's next stops, three in all", () => {
+  test("the first line is the goal card's, then the story's next stop (Slice 03b: the chain's stops are gone)", () => {
     const f = bought();
     const rows = todoRows(f);
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.id).toBe('people');
     expect(rows[0]!.text).toBe(cardLine(f));
-    expect(rows.map((r) => r.id)).toEqual(['field', 'mill', 'plaza']);
-    expect(rows[0]!.cost).toEqual({ free: true });
-    expect(rows[1]!.cost).toEqual({ gold: MILL.price });
-    expect(rows[1]!.pays).toEqual({ good: 'flour' });
+    expect(cardLine(f)).toBe('6 more people');
+    expect(cardLine(bought({ people: 11 }))).toBe('1 more person');
   });
 
   test('a stop done leaves; the next moves up', () => {
-    const f = bought({ chain: { gardens: 4, field: true, mill: MILL, plazas: 0, bakery: false } });
-    expect(todoDone(f, 'field')).toBe(true);
-    expect(todoDone(f, 'mill')).toBe(false);
+    const f = bought({ people: 12, homes: 12 });
+    expect(todoDone(f, 'people')).toBe(true);
     const rows = todoRows(f);
-    expect(rows[0]!.id).toBe('mill');
-    expect(rows.some((r) => r.id === 'field')).toBe(false);
+    expect(rows.some((r) => r.id === 'people')).toBe(false);
   });
 
   test("the boat's steps join before the beacon, from the rules' own list", () => {
     const r: BoatFacts = { chapter: 3, gold: 250, repaired: false, pier: false, oil: false, sailed: false, mendGold: 150, oilGold: 60 };
     const f = factsAt({ chapter: 3, gold: 250, boat: { repaired: false, cost: 150, oil: false, pier: false }, boatSteps: boatSteps(r), taught: new Set([...taughtBefore(STEPS, 3), 'chapter-3']) });
     const ids = storyOf(f).map((s) => s.id);
-    expect(ids.indexOf('beacon')).toBeGreaterThan(ids.indexOf('flag'));
+    expect(ids.indexOf('beacon')).toBeGreaterThan(ids.indexOf('people'));
     const rows = todoRows(f);
     expect(rows[0]!.steps).toEqual(['boat-pier']);
     expect(rows.length).toBeGreaterThan(1);
@@ -55,13 +50,6 @@ describe("the logbook's To do", () => {
     const story = storyOf(f, [extra]);
     expect(story.map((s) => s.id)).toContain('extra');
     expect(todoDone(f, 'extra', { story })).toBe(false);
-  });
-
-  test("the Windmill's line has its price before its step (Home 06b5)", () => {
-    const mill = (f: Facts) => storyOf(f).find((x) => x.id === 'mill')!.cost!(f);
-    expect(mill(bought({ chain: undefined, chapter: 1 }))).toEqual({ gold: 90 });
-    expect(mill(bought({ chain: { gardens: 0, field: false, mill: null, plazas: 0, bakery: false } }))).toEqual({ gold: 90 });
-    expect(mill(bought({ chain: { gardens: 0, field: false, mill: { price: 117, held: 0, built: 1 }, plazas: 0, bakery: false } }))).toEqual({ gold: 117 });
   });
 });
 

@@ -90,8 +90,8 @@ const LOW = 0.9;
 /**
  * The goal line, never stale (art-1 fix 10): the chapter's own goal until something of it is met, then what
  * is left. Chapter 1: the roof and the fire before dark, then (the house up, night falling) the night's own
- * line. Chapter 2: what is still to do of twelve people, a stall earning and the flag ("7 more people, and
- * raise the flag"). Later chapters: the goal as the rules say it.
+ * line. Chapter 2: what is still to do of twelve people and a stall earning ("7 more people, and get a stall
+ * earning"). Later chapters: the goal as the rules say it.
  */
 export function goalWords(e: GoalFacts): string {
   const g = e.goal;
@@ -113,24 +113,14 @@ export function goalWords(e: GoalFacts): string {
   if (e.chapter !== 2) return say(g.line);
   const n = Math.max(0, FIRST_SETTLERS - e.people);
   const stall = e.producers().some((p) => p.kind === 'stall' && p.staffed && p.rate > 0);
-  // The flag is what is left of the count once the people and the stall are taken off it.
-  const flag = g.done - (n === 0 ? 1 : 0) - (stall ? 1 : 0) > 0;
-  const key = `${n > 0 ? 'p' : ''}${stall ? '' : 's'}${flag ? '' : 'f'}`;
+  const key = `${n > 0 ? 'p' : ''}${stall ? '' : 's'}`;
   switch (key) {
-    case 'psf':
-      return t({ one: '{n} more person, get a stall earning and raise the flag', other: '{n} more people, get a stall earning and raise the flag' }, { n });
     case 'ps':
       return t({ one: '{n} more person, and get a stall earning', other: '{n} more people, and get a stall earning' }, { n });
-    case 'pf':
-      return t({ one: '{n} more person, and raise the flag', other: '{n} more people, and raise the flag' }, { n });
     case 'p':
       return t({ one: '{n} more person to settle', other: '{n} more people to settle' }, { n });
-    case 'sf':
-      return t('Get a stall earning and raise the flag');
     case 's':
       return t('Get a stall earning');
-    case 'f':
-      return t('Raise the flag');
     default:
       return say(g.line);
   }
@@ -148,7 +138,7 @@ export function wantLine(want: Want): string {
     case 'fun':
       return t('Your people want somewhere to play: a playing field near the homes');
     case 'pride':
-      return t('Your people want something to be proud of: a chapel, a clock tower or the flag');
+      return t('Your people want something to be proud of: a chapel, a clock tower or a monument');
     case 'safety':
       return t('Your people want to feel safe: walls, a cannon, no ruins left standing');
   }
@@ -165,7 +155,7 @@ export function entryOf(id: string): { id: string; name: string; how: string } |
 /** The pieces that cost Blocks (design 7.1): the Build drawer's, and Fence and Wall at one per three squares. */
 export const STRUCTURAL: ReadonlySet<string> = new Set(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar', 'fence', 'wall']);
 /** The pieces bought with gold one at a time (design 7.1). */
-export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'flag', 'monument']);
+export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument']);
 
 /** Stage 3: the chapter from which the Tools drawer holds the Hand, the Mallet, Mend and the powers. */
 export const TOOLS_FROM = 4;

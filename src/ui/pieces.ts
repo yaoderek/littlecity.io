@@ -40,7 +40,9 @@ export interface TrayItem {
 export const EMPIRE_TOOL_IDS: readonly MischiefToolId[] = ['hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke'];
 
 /** Empire: the special pieces bought with gold, in one group at the end of the Build drawer, in the order they arrive (art-1 fix 8). */
-export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'flag', 'monument'] as PieceId[];
+export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument'] as PieceId[];
+/** (Slice 03b) Empire's tray has no Flag: it is deleted from the game. The kind stays for towns' scenery. */
+const NOT_ON_EMPIRE_TRAY: ReadonlySet<string> = new Set(['flag']);
 
 const pieceInfo = (empire = false): Partial<Record<PieceId, { label: string; hint: string; drawer: DrawerId; order: number }>> => {
   const info = freeInfo(empire);
@@ -156,6 +158,7 @@ export function drawerItems(drawer: DrawerId, empire = false): TrayItem[] {
 function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
   const info = pieceInfo(empire);
   return allPieceIds(empire)
+    .filter((id) => !empire || !NOT_ON_EMPIRE_TRAY.has(id))
     .map((id, index) => ({ item: trayItem(id, empire), order: info[id]?.order ?? 100 + index }))
     .filter(({ item }) => item.drawer === drawer)
     .sort((a, b) => a.order - b.order)

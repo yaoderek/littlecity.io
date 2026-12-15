@@ -13,7 +13,7 @@ import { labelsOn, type TownLabel } from '@/life/lights/discovery.system';
 import { shapeOfEntry } from '@/life/lights/home/first-shape/first-shape.rules';
 import { el } from '../dom';
 import { entryOf } from './words';
-import './almanac.css';
+import './recipes.css';
 
 /** The name of an entry as the player reads it (the first shapes' are their own lines). */
 export const discoveryName = (entry: string): string => (shapeOfEntry(entry) ? t(entry) : (entryOf(entry)?.name ?? entry));

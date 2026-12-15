@@ -1,5 +1,5 @@
 // Pencil on the ground (discovery-a proposal 8): the little picture over the outline the town draws
-// (src/life/lights/shore/pencil.system.ts). Owner: Shore (src/ui/lights). No card: the almanac's own small
+// (src/life/lights/shore/pencil.system.ts). Owner: Shore (src/ui/lights). No card: the logbook's own small
 // picture of the building, the size of The town asks' thumbnails, resting over the outline's middle and
 // fading with it, with its name (Home 05) and what it brings made in the plot (Home 05d: the sheet's number
 // with the plot's half as much again, so the chip and the Blocks that fly agree). It never takes a click
@@ -12,7 +12,7 @@ import { key, type CellKey } from '@/core/grid';
 import { el } from '../dom';
 import { pictureUrl } from '../guide';
 import { darkOn } from '@/life/lights/shore/firepool.system';
-import lines from './almanac.lines';
+import lines from './logbook.lines';
 import { blockIcon } from './block-icon';
 import { discoveryName } from './names';
 
@@ -49,7 +49,7 @@ export function createPencilPicture(
     paid = n;
     pay.hidden = n === null;
     if (n !== null) {
-      payText.textContent = lines.line('almanac.pay', { n });
+      payText.textContent = lines.line('logbook.pay-blocks', { n });
       pay.dataset.pay = String(n);
     }
   };

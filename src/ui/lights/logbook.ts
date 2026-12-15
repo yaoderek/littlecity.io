@@ -1,20 +1,18 @@
-// The Empire's logbook (Home 09). Owner: Home. Derek: "You don't need to show the things you've already
-// found: that's what the almanac is for. Make it very obvious, maybe give it an icon: the logbook, the
-// mission book… build this and this."
+// The Empire's logbook (Home 09). Owner: Home. Derek: "Make it very obvious, maybe give it an icon: the
+// logbook, the mission book… build this and this." (The almanac it stood beside is cut, Slice 03b.)
 //
-// Its own button, with its own drawing (a ship's log, bound, with a ticked list on its label), beside the
-// almanac's and the same size (the almanac's `lc-round`). The goal line under the count and the guide's note
-// open it too. One sheet beside the town, as the almanac's: on the side away from the fire, the town alive
-// behind it; Esc, its button or a tap outside closes it.
+// Its own button, with its own drawing (a ship's log, bound, with a ticked list on its label), in the corner
+// where Free build's almanac button stands, the same size (`lc-round`). The goal line under the count and the
+// guide's note open it too. One sheet beside the town: on the side away from the fire, the town alive behind
+// it; Esc, its button or a tap outside closes it.
 //
 //   To do    the story's next steps as short orders (./guide/todo.ts): the first is the one to do now, in
 //            full ink, and is what the goal card says; the next two are fainter. Each has a small drawing of
 //            the thing, what it costs and what it pays. A step done is ticked, then leaves. A tap on one
 //            closes the sheet and the guide points where it is done (the marked square, or the piece on the
-//            bar), as a wish's tap does.
-//   To try   up to three combinations not yet found (the almanac's own three, `almanacPages`), drawn with
-//            their pieces, each with what it pays: Blocks, and gold too once the town knows gold. A tap
-//            pencils its plot, as the almanac's does. What is found is the almanac's, not shown here.
+//            bar).
+//   To try   up to three combinations not yet found (`recipePages`, ./recipes.ts), drawn with their pieces,
+//            each with what it pays: Blocks, and gold too once the town knows gold. A tap pencils its plot.
 
 import { recipeOf } from '@/empire/lights/home/discover';
 import { discoveryPays } from '@/empire/lights/home/rules';
@@ -26,8 +24,7 @@ import { PALETTE, RAMPS } from '@/style/palette';
 import { el } from '../dom';
 import { hasIcon, icon } from '../icons';
 import type { Empire } from './api';
-import { almanacPages, drawBlocks, drawingUrl, kindsOf, paysOf, sideFor } from './almanac';
-import almanacLines from './almanac.lines';
+import { drawBlocks, drawingUrl, kindsOf, paysOf, recipePages, sideFor } from './recipes';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { goodPicture } from './goods';
@@ -51,7 +48,7 @@ const bookIcon = (): string =>
 /** The first boat, small: a hull and a sail (the helm's to-do). */
 const BOAT = `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="${PALETTE.ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 30 L41 30 L35 39 L13 39 Z" fill="${RAMPS.wood[3]}"/><path d="M24 30 L24 7"/><path d="M25.5 9 L37 27 L25.5 27 Z" fill="${PALETTE.white}"/><path d="M4 42 Q10 39.5 16 42 T28 42 T40 42 T46 41" stroke="${PALETTE.sea}"/></svg>`;
 
-/** The first shapes' own recipes: two House Blocks (as the almanac draws them). */
+/** The first shapes' own recipes: two House Blocks. */
 const SHAPES: Readonly<Record<Shape, readonly RecipePiece[]>> = {
   beside: [{ x: 0, y: 0, z: 0, kind: 'house', flat: false }, { x: 1, y: 0, z: 0, kind: 'house', flat: false }],
   top: [{ x: 0, y: 0, z: 0, kind: 'house', flat: false }, { x: 0, y: 1, z: 0, kind: 'house', flat: false }],
@@ -115,7 +112,7 @@ function costOf(c: TodoCost | null): HTMLElement | null {
 function paysOfRow(p: TodoPay | null, arrow: boolean): HTMLElement | null {
   if (!p) return null;
   const parts: HTMLElement[] = [];
-  if (p.blocks) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'blocks' } }, [el('span', { html: blockIcon('lc-logbook-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: almanacLines.line('almanac.pay', { n: p.blocks }) })]));
+  if (p.blocks) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'blocks' } }, [el('span', { html: blockIcon('lc-logbook-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-blocks', { n: p.blocks }) })]));
   if (p.gold === true) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.earns') })]));
   else if (p.gold) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-gold', { gold: goldText(p.gold) }) })]));
   if (p.good) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'good', 'data-good': p.good }, html: goodPicture(p.good, 'lc-logbook-good') }));
@@ -123,10 +120,10 @@ function paysOfRow(p: TodoPay | null, arrow: boolean): HTMLElement | null {
   return parts.length ? el('span', { class: 'lc-logbook-pays' }, [...(arrow ? [el('span', { class: 'lc-logbook-arrow', text: '→', attrs: { 'aria-hidden': 'true' } })] : []), ...parts]) : null;
 }
 
-/** A kind the tray has no picture of: a tile of its ground's colour (as the almanac's). */
+/** A kind the tray has no picture of: a tile of its ground's colour. */
 const tile = (): string => `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14 L42 24 L24 34 L6 24 Z" fill="${PALETTE.grass}" stroke="${PALETTE.ink}" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
-/** What a combination not yet found pays: its Blocks (the almanac's sum) and, once the town knows gold, its gold. */
+/** What a combination not yet found pays: its Blocks (`paysOf`) and, once the town knows gold, its gold. */
 export function triesPay(e: LogEmpire, entry: string, shapes: readonly Shape[] | null, made: number): { blocks: number; gold: number } {
   const blocks = paysOf(e, entry, shapes, made);
   if (shapeOfEntry(entry) || !e.knows('gold')) return { blocks, gold: 0 };
@@ -142,10 +139,10 @@ export function createLogbook(empire: () => Empire, o: LogbookOptions = {}): Log
     title: label,
     attrs: { type: 'button', 'aria-label': label, 'data-ui': 'logbook-open', 'aria-expanded': 'false' },
   }, [el('span', { class: 'lc-btn-icon', html: bookIcon() })]);
-  const todo = el('div', { class: 'lc-almanac-page lc-logbook-todo', attrs: { 'data-ui': 'logbook-todo' } });
-  const tries = el('div', { class: 'lc-almanac-page lc-logbook-tries', attrs: { 'data-ui': 'logbook-try' } });
-  const sheet = el('div', { class: 'lc-card lc-almanac-sheet lc-logbook-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'logbook' } }, [todo, tries]);
-  const root = el('div', { class: 'lc-almanac lc-logbook', attrs: { hidden: '', 'data-ui': 'logbook-ground', 'data-side': 'right' } }, [sheet]);
+  const todo = el('div', { class: 'lc-recipe-page lc-logbook-todo', attrs: { 'data-ui': 'logbook-todo' } });
+  const tries = el('div', { class: 'lc-recipe-page lc-logbook-tries', attrs: { 'data-ui': 'logbook-try' } });
+  const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-logbook-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'logbook' } }, [todo, tries]);
+  const root = el('div', { class: 'lc-recipe lc-logbook', attrs: { hidden: '', 'data-ui': 'logbook-ground', 'data-side': 'right' } }, [sheet]);
   let isOpen = false;
   /** The To do's lines last seen, and those since done: ticked, then gone. */
   let last: TodoRow[] = [];
@@ -220,29 +217,29 @@ export function createLogbook(empire: () => Empire, o: LogbookOptions = {}): Log
   const drawTries = (): void => {
     const e = empire();
     const have = shapes();
-    const p = almanacPages(e, have);
+    const p = recipePages(e, have);
     const next = p.next.filter((x) => !p.found.includes(x)).slice(0, 3);
     tries.hidden = next.length === 0;
     tries.replaceChildren(
       el('h3', { text: lines.line('logbook.try') }),
       el(
         'div',
-        { class: 'lc-almanac-three' },
+        { class: 'lc-recipe-three' },
         next.map((entry) => {
           const pieces = piecesOf(entry);
           const pay = triesPay(e, entry, have, p.made);
-          return el('button', { class: 'lc-almanac-try lc-logbook-tryone', attrs: { type: 'button', 'data-entry': entry }, on: { click: () => choose(entry) } }, [
-            el('img', { class: 'lc-almanac-drawing', attrs: { src: drawingUrl(entry), alt: '', width: '112', height: '84', decoding: 'async', draggable: 'false' } }),
+          return el('button', { class: 'lc-recipe-try lc-logbook-tryone', attrs: { type: 'button', 'data-entry': entry }, on: { click: () => choose(entry) } }, [
+            el('img', { class: 'lc-recipe-drawing', attrs: { src: drawingUrl(entry), alt: '', width: '112', height: '84', decoding: 'async', draggable: 'false' } }),
             el('b', { text: discoveryName(entry) }),
-            el('span', { class: 'lc-almanac-make', html: drawBlocks(pieces, true) }),
+            el('span', { class: 'lc-recipe-make', html: drawBlocks(pieces, true) }),
             el(
               'span',
-              { class: 'lc-almanac-kinds' },
-              kindsOf(pieces).map((k) => el('span', { class: 'lc-almanac-kind', attrs: { 'data-kind': k.kind } }, [el('span', { html: hasIcon(k.kind) ? icon(k.kind) : tile(), attrs: { 'aria-hidden': 'true' } }), el('span', { text: `×${k.n}` })])),
+              { class: 'lc-recipe-kinds' },
+              kindsOf(pieces).map((k) => el('span', { class: 'lc-recipe-kind', attrs: { 'data-kind': k.kind } }, [el('span', { html: hasIcon(k.kind) ? icon(k.kind) : tile(), attrs: { 'aria-hidden': 'true' } }), el('span', { text: `×${k.n}` })])),
             ),
             el('span', { class: 'lc-logbook-trypay' }, [
-              el('span', { class: 'lc-almanac-pay', attrs: { 'data-pay': String(pay.blocks) } }, [el('span', { html: blockIcon('lc-almanac-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: almanacLines.line('almanac.pay', { n: pay.blocks }) })]),
-              ...(pay.gold > 0 ? [el('span', { class: 'lc-almanac-pay', attrs: { 'data-gold': String(pay.gold) } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-gold', { gold: goldText(pay.gold) }) })])] : []),
+              el('span', { class: 'lc-recipe-pay', attrs: { 'data-pay': String(pay.blocks) } }, [el('span', { html: blockIcon('lc-recipe-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-blocks', { n: pay.blocks }) })]),
+              ...(pay.gold > 0 ? [el('span', { class: 'lc-recipe-pay', attrs: { 'data-gold': String(pay.gold) } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-gold', { gold: goldText(pay.gold) }) })])] : []),
             ]),
           ]);
         }),
