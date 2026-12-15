@@ -76,7 +76,8 @@ describe("fleet command's scenes", () => {
     const mx = mine.reduce((a, s) => a + s.x, 0) / 4, mz = mine.reduce((a, s) => a + s.z, 0) / 4;
     const lx = band.ships.reduce((a, s) => a + s.x, 0) / 5, lz = band.ships.reduce((a, s) => a + s.z, 0) / 5;
     // (Order 11) Her ships lie astern of her: the band lies FORT_SCENE.fort beyond the pier's `out`, ahead of her.
-    expect(Math.abs(Math.hypot(lx - mx, lz - mz) - FORT_SCENE.fort)).toBeLessThan(7);
+    // (Fighting 12) Her line lies 6 astern, not 4, so hulls never overlap: the middle of her line is that much further back.
+    expect(Math.abs(Math.hypot(lx - mx, lz - mz) - FORT_SCENE.fort)).toBeLessThan(10);
     expect(Math.hypot(lx - voyage!.x, lz - voyage!.z)).toBeLessThan(Math.hypot(lx - mx, lz - mz));
     // The water between explored (the mist lifted there).
     expect(clear((mx + lx) / 2, (mz + lz) / 2)).toBe(true);
