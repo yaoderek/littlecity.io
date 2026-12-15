@@ -38,12 +38,15 @@ import { settleNations, type WorldNation } from './nations';
 import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthouses';
 import { CHART_SIZE, NEAR_SIZE } from './chart';
 import { stampWonders, type WorldWonder } from './wonders';
+import { stampPlaces, type WorldPlace } from './places';
+import { REGIONS } from './regions';
 
 export type { Find, FindKind } from './finds';
 export type { WorldTown } from './towns';
 export type { WorldNation } from './nations';
 export type { WorldLighthouse } from './lighthouses';
 export type { WorldWonder } from './wonders';
+export type { WorldPlace } from './places';
 
 /** The empire's map, columns a side: the hand-made chart's (World 01; the seeded world fills its first NEAR_SIZE corner). */
 export const EMPIRE_SIZE = CHART_SIZE;
@@ -169,6 +172,11 @@ export interface WorldPlan {
    * rest open sea kept for them. None in an Empire begun before the chart (landing 1 to 3).
    */
   wonders: WorldWonder[];
+  /**
+   * (World 07.) The chart's ordinary places (./places.ts), each in its region beyond the near sea, stamped after the
+   * wonders. None in an Empire begun before the chart.
+   */
+  places?: WorldPlace[];
 }
 
 export interface EmpireWorld {
@@ -362,18 +370,21 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
   setMapSize(size);
   const blocks = new Map(near.world.blocks), floors = new Map(near.world.floors), edges = new Map(near.world.edges);
   const stamped = withWonders ? stampWonders({ size, height, material, blocks, floors, edges, nextSeq: near.world.nextSeq }) : { wonders: [], nextSeq: near.world.nextSeq };
+  // (World 07) The ordinary places, after the wonders: their pieces numbered on from theirs.
+  const placed = withWonders ? stampPlaces({ size, height, material, blocks, floors, edges, nextSeq: stamped.nextSeq }, REGIONS, near.world.seed) : { places: [], nextSeq: stamped.nextSeq };
   const landing = landingOnChart(near.plan.landing, n);
   // (Slice 01c) The wonders' lights join the chain after the Great one, dark, each a beacon find at its foot.
   const lit = wonderLights(stamped.wonders, height, size, landing.fire);
   const moved = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
   return {
-    world: { ...near.world, nextSeq: stamped.nextSeq, blocks, floors, edges },
+    world: { ...near.world, nextSeq: placed.nextSeq, blocks, floors, edges },
     terrain: { ...near.terrain, height, material },
     plan: {
       ...near.plan,
       size,
       landing,
       wonders: stamped.wonders,
+      places: placed.places,
       // (World 04) With the Great Lighthouse built, the Great one is its light: the near sea's is taken away.
       lighthouses: [...(near.plan.lighthouses ?? []).filter((l) => !moved.has(l.id)), ...lit],
       finds: [...near.plan.finds.filter((f) => !moved.has(f.id)), ...lit.map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass }))],

@@ -179,3 +179,109 @@ every region card uses, so make the Greenwood the clean example a card copies.
 (the builder writes asks to other areas here)
 
 ## Result   (the builder fills this in, then stops)
+
+**Commits** on `studio/world/07-greenwood`, from `lights/main` f9c3be22:
+- 028d8310: the place slot, eight kinds and Greenhaven, the Greenwood's table.
+- 5bf91e15: what each place pays, once, and E to call at it.
+- f79e7230: the scenes and the marks on the map.
+- f9a883af: a place scene opens on the place, not on a nearby wonder's first look round.
+
+**Done**
+- **The slot** (`src/world/big/places.ts`):
+  - It has `setPlaceMaker`, `placeOf` (built once per page and cached), `stampPlaces` and `placesOn` (the same
+    layout without the cells, for the rules).
+  - `stampPlaces` runs after `stampWonders`: land only over open sea, then pieces with seqs numbered on.
+  - Turn, mirror, house colours within the region's palette, and the chest (one small island in three) are all
+    seeded by the place's id.
+  - Marks are `pier`, `find`, `door`, `light`, `guns` and `chest`.
+  - Recipes are `src/life/lights/places/<kind>/<kind>.place.ts`. They are built with the shared kit
+    (`kit.ts` gets `handPlace`; no wonder changed) and found by glob in `places/make.ts`.
+  - `make.ts` is imported in `towns/grow.ts`, beside `wonders/make`.
+  - Every recipe's `version` and the region tables are folded into the outer hash (`relay.ts`). A save made before
+    this order is laid out again with the places and loses nothing (`save-shape5.test.ts`, new test).
+- **The region table, the simplest way.** `src/world/big/regions/{region,index,greenwood.region}.ts`: the
+  Greenwood is block [1,0], palette wood and red, ten places, and `roads`/`buoys` lists that are empty for now.
+- **Eight kinds plus Greenhaven**, each one variant, existing piece kinds only:
+  - fishing-village;
+  - trading-post;
+  - lone-house;
+  - wreck;
+  - small-island (round, long, two humps);
+  - ruin;
+  - shrine;
+  - watchtower (ruined);
+  - greenhaven: river-mouth timber town, windmill, rafts, pines.
+- **Payments** (`src/empire/lights/places/{tuning,places.rules}.ts`), one-time only, using the order's figures.
+  - A coin shows on every paying click.
+  - The trading post's chart (100) marks every place in its region.
+  - The hermit names the nearest place she has not done and marks it on her map. Each visit names the next one.
+  - E is a sea act (`src/life/lights/sea/acts/place.act.ts`). Its ring sits at the place's pier mark, or on the
+    wreck itself.
+- **Lines**: every name, speaker line, offer and tag goes through `t()` in nine languages, in the `<kind>.lines.ts`
+  files, `greenhaven.lines.ts` and `regions/greenwood.lines.ts` (the names). A test checks all nine languages and
+  a name for every place.
+- **Map marks**: `src/life/lights/places/marks.show.ts` (DOM, map mode only). It draws a dot and the name in the
+  chain's pencil for every marked place, dimmed once done. It never draws at sea.
+- **Scenes**:
+  - `ready=place-<kind>` ×8 and `ready=greenhaven`: her boat 25 off the place (from its edge for big ones), bow on
+    it, its waters lit. A nearby wonder counts as already seen, so its first-arrival look round does not cover
+    the place.
+  - `ready=greenwood`: as you ordered, at the near sea's edge (x 256 to 300), heading for the World Tree, with
+    lights lit along the way. This scene keeps the tree's real first-arrival look round.
+- **Place moves**: fern-isle moved from (484, 34) to (488, 34), to keep 12 from the block line. No other place moved.
+- **Stamping all places**: 2.5 ms cold, 3.2 ms warm. The whole world takes about 1.76 s.
+- **Pictures**, all opened, in `.context/world-07/`:
+  - `place-{fishing-village,trading-post,lone-house,wreck,small-island,ruin,shrine,watchtower}.png`;
+  - `greenhaven.png`;
+  - `greenwood-sail.png`;
+  - `greenwood-map.png`: all ten places marked after buying Mill Landing's chart (gold 1201 to 1120 at E; Mill
+    Landing is dimmed because it is done);
+  - `world-tree-from-alder-cove.png`;
+  - `greenwood-chart-bought.png`, an extra.
+- **Tests**, through `turn.sh heavy`, all pass:
+  - `src/world/big/regions/places.test.ts`, seeds 1 to 12 (spacing, block lines, wonders, size, marks; the road
+    light and buoy check runs against empty lists);
+  - `save-shape5` and `save`;
+  - `world/big` chart, finds, lighthouses, towns and nations;
+  - the no-throw files 001 to 010;
+  - `src/life/lights/places/{places,scenes}.test.ts`;
+  - `opening/before.test.ts`;
+  - the wonders tests: `wonders` and `in-place`;
+  - content, i18n and acts;
+  - every-scene for the ten new scenes on seed 7;
+  - eslint on my files, and tsc.
+- **Free line**: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, before and after.
+
+**Speed** (`tools/empire-speed.mjs`, runs alternated with trunk; the machine was noisy):
+- **Start, home**: 5.00 s before, 5.17 s after, so +0.17 s, inside the 0.2 s budget.
+- **Start, open-sea scene**: 7.02 s before, 7.35 s after, so **+0.32 s, over budget.**
+  - The cause: the ready Stage (`lights-ready.ts`, `createDistrictResolver(terrain, {}, true)`) has no dress focus,
+    so every district on the chart gets dressed, places included. Dressed districts went from 58 to 68.
+  - In the real game the resolver dresses only within `DRESS_NEAR` of her (`setDressFocus`), so places stream by
+    distance and none far away is dressed at start.
+  - The fix is in Platform 14d's files (`districts.ts` and the Stage), so it is an ask below. A temporary focus
+    from my side is not safe because `kept` is sticky.
+- **Sailing** (`--sail 420,200 --fast 8 --settle 2`, 20 s): p95 stayed at 33.3 to 33.4 ms in 3 of 4 runs, with one
+  noisy run at 50.
+  - Frames over 25 ms: 72 to 146 before, 127 to 168 after.
+  - The profile shows only the general streaming and dressing costs, nothing specific to places.
+
+**Not done**
+- Per-kind `<kind>.rules.ts` and `<kind>.test.ts`. The rules are one table in `places.rules.ts` and the tests one
+  file in `places.test.ts`; nine near-identical files would only repeat a switch.
+- Fishing village: the two boats tied up at its pier, and her ships berthing there after the headman.
+- Small island: building on it once lit. It is plain land; whether her build rules accept it was not checked.
+- Wreck: it is taken by E at the wreck, not by sailing through it as `finds.ts` wrecks are.
+- Greenhaven's bridge is planks across the river, not arches.
+- Road lights, buoys and the flyover scene: World 06 did not build them, so the flyover worst frame and heap were
+  not measured.
+- The order's "two small wooded islands" are there (Fern Isle and Mossback), but the table has ten places, not a
+  dozen.
+
+**Asks**
+- **Platform 14d**: give the ready Stage a dress focus (the scene's boat or look), so prepared scenes dress only near
+  districts. That brings open-sea start back inside budget and also stops dressing far wonders.
+- **Sea**: `place.act.ts` sits in Sea's `acts/` folder, as the act slot requires, and I added `place` to the act list
+  in `acts.test.ts`. Please look it over.
+- **Next region card**: copy `regions/greenwood.region.ts` plus a `<region>.lines.ts` with its names. The place
+  recipes are shared.

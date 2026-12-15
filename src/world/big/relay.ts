@@ -26,6 +26,8 @@ import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { CHART_SIZE, NEAR_SIZE, SLOTS, SLOTS_4, slotBox } from './chart';
 import { worldsSeq } from './save';
 import { wonderOf, wonderVersion } from './wonders';
+import { placeVersions } from './places';
+import { REGIONS } from './regions';
 import type { EmpireWorld } from './empire-world';
 
 /** [column index, height, material] under a piece of hers beyond the near sea. */
@@ -35,6 +37,15 @@ export type Ground = [number, number, number];
 export function outerHash(): number {
   let h = hash(CHART_SIZE, 'outer', SLOTS.length);
   for (const s of SLOTS) h = hash(h, s.id, s.x, s.z, s.across, s.guarded ? 1 : 0, wonderVersion(s.id));
+  // (World 07) The regions' tables and every place recipe's version: a new or moved place lays the outer sea anew.
+  // (With no region and no recipe the number is World 06's: a save of then was laid on what that number said.)
+  const kinds = placeVersions();
+  if (!REGIONS.length && !kinds.length) return h >>> 0;
+  for (const r of REGIONS) {
+    h = hash(h, 'region', r.id, r.block[0], r.block[1], r.palette.join(','));
+    for (const p of r.places) h = hash(h, p.id, p.kind, p.variant, p.x, p.z, p.turn ?? -1, p.mirror === undefined ? -1 : p.mirror ? 1 : 0, p.chest === undefined ? -1 : p.chest ? 1 : 0);
+  }
+  for (const [k, v] of kinds) h = hash(h, 'kind', k, v);
   return h >>> 0;
 }
 
@@ -157,7 +168,18 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
     blocks.set(c, { ...b, seq: seq++ });
   }
   for (const [c, f] of g.world.floors) if (!nearCell(c) && !cols.has(colOf(c))) floors.set(c, f);
-  for (const [e, k] of g.world.edges) if (!nearCell(e >> 1) && !cols.has(colOf(e >> 1))) edges.set(e, k);
+  const stampedEdges: number[] = [];
+  for (const [e, k] of g.world.edges) {
+    if (nearCell(e >> 1) || cols.has(colOf(e >> 1))) continue;
+    edges.set(e, k);
+    stampedEdges.push(e);
+  }
+  // (World 07) The outer sea's own fences and walls (a fishing village's nets) are the world's, not hers: her
+  // `naturalEdges` are the near sea's as saved, and the outer sea's as stamped now.
+  if (empire && Array.isArray(empire.naturalEdges)) {
+    const kept = (empire.naturalEdges as unknown[]).filter((e): e is number => typeof e === 'number' && (nearCell(e >> 1) || cols.has(colOf(e >> 1))));
+    empire.naturalEdges = [...kept, ...stampedEdges].sort((a, b) => a - b);
+  }
   if (empire && seq > from) empire.laid = [...laid, [from, seq]];
   else if (empire) empire.laid = laid;
 
