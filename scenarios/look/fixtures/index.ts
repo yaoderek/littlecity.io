@@ -8,7 +8,7 @@
 // other kind and part still comes from discovery (or its placeholder).
 // Importing this module installs that (src/render/registries.ts).
 
-import type { GeneratorRegistry, PartRegistry } from '@/gen/api';
+import { oneStep, type GeneratorRegistry, type PartRegistry } from '@/gen/api';
 import { collectGenerators, collectParts, allGenerators, allParts } from '@/gen/discover';
 import { overrideRegistries } from '@/render/registries';
 
@@ -24,6 +24,7 @@ export const lookGenerators: GeneratorRegistry = {
   has: (kind) => fixtureGenerators.has(kind) || allGenerators().has(kind),
   forKind: (kind) => (fixtureGenerators.has(kind) ? fixtureGenerators.forKind(kind) : allGenerators().forKind(kind)),
   build: (s, plan, parts) => lookGenerators.forKind(s.kind).build(s, plan, parts),
+  steps: (s, plan, parts) => oneStep(() => lookGenerators.build(s, plan, parts)),
   layers: () => [...allGenerators().layers(), ...fixtureGenerators.layers()],
 };
 

@@ -243,7 +243,7 @@ function readOrder(x: unknown): FleetOrder | null {
 const shipOf = (key: string): FleetShip => (key === 'first' ? 'first' : Number(key.slice(key.lastIndexOf('-') + 1)));
 
 /** A way over water to one point: steps to it from each water cell in a box round it (-1: none). */
-interface Field {
+export interface Field {
   x0: number;
   z0: number;
   w: number;
@@ -252,6 +252,49 @@ interface Field {
 }
 
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+
+/** The way over water from (cx, cz), steps of 8 ways within `r` (a field of steps, -1 where not come to). A hull fits
+ *  water with water all round it, but within 2 of the start (a shore, a pier), and never cuts a corner of land.
+ *  (Platform 16) With `goals`, it stops once the nearest goal's ring is all laid: every goal as few steps away as the
+ *  nearest has its steps, as the whole field would give them; farther ones may read -1. */
+export function layWay(cx: number, cz: number, r: number, water: (x: number, z: number) => boolean, goals?: readonly { x: number; z: number }[]): Field {
+  const x0 = cx - r, z0 = cz - r, w = 2 * r + 1, h = 2 * r + 1;
+  const goal = new Set<number>();
+  for (const g of goals ?? []) {
+    const gx = Math.floor(g.x) - x0, gz = Math.floor(g.z) - z0;
+    if (gx >= 0 && gz >= 0 && gx < w && gz < h) goal.add(gx + gz * w);
+  }
+  let stop = Infinity;
+  const d = new Int32Array(w * h).fill(-1);
+  const wet = new Int8Array(w * h);
+  const isWet = (x: number, z: number): boolean => {
+    if (x < x0 || z < z0 || x >= x0 + w || z >= z0 + h) return false;
+    const i = x - x0 + (z - z0) * w;
+    // (Sea 19b) A way a hull fits down: water with water all round it, but at the point itself (a shore, a pier).
+    if (!wet[i]) wet[i] = water(x, z) && (Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= 2 || N8.every(([a, b]) => water(x + a, z + b))) ? 1 : 2;
+    return wet[i] === 1;
+  };
+  if (isWet(cx, cz)) {
+    const q: number[] = [cx - x0 + (cz - z0) * w];
+    d[q[0]!] = 0;
+    if (goal.has(q[0]!)) stop = 0;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k]!, x = (i % w) + x0, z = Math.floor(i / w) + z0;
+      if (d[i]! >= stop) break; // the nearest goal's ring is all laid
+      for (const [dx, dz] of N8) {
+        const nx = x + dx, nz = z + dz;
+        if (!isWet(nx, nz)) continue;
+        if (dx && dz && (!isWet(x + dx, z) || !isWet(x, z + dz))) continue; // no cutting a corner of land
+        const j = nx - x0 + (nz - z0) * w;
+        if (d[j] !== -1) continue;
+        d[j] = d[i]! + 1;
+        if (goal.has(j) && d[j]! < stop) stop = d[j]!;
+        q.push(j);
+      }
+    }
+  }
+  return { x0, z0, w, h, d };
+}
 
 export default defineRules<FleetBag, Fleet>({
   name: 'fleet',
@@ -456,7 +499,8 @@ export default defineRules<FleetBag, Fleet>({
 
     // ── the way over water ──
     const fields = new Map<string, Field>();
-    function fieldTo(tx: number, tz: number, from: readonly { x: number; z: number }[]): Field {
+    /** (Platform 16) With `goals` the way is laid only as far as the nearest of them (`layWay`); not kept for others. */
+    function fieldTo(tx: number, tz: number, from: readonly { x: number; z: number }[], goals?: readonly { x: number; z: number }[]): Field {
       const far = Math.max(0, ...from.map((p) => Math.hypot(p.x - tx, p.z - tz)));
       const r = Math.ceil((far + FLEET.box) / 16) * 16;
       const cx = Math.floor(tx), cz = Math.floor(tz);
@@ -464,34 +508,9 @@ export default defineRules<FleetBag, Fleet>({
       seaNow();
       const had = fields.get(key);
       if (had) return had;
-      const x0 = cx - r, z0 = cz - r, w = 2 * r + 1, h = 2 * r + 1;
-      const d = new Int32Array(w * h).fill(-1);
-      const wet = new Int8Array(w * h);
-      const isWet = (x: number, z: number): boolean => {
-        if (x < x0 || z < z0 || x >= x0 + w || z >= z0 + h) return false;
-        const i = x - x0 + (z - z0) * w;
-        // (Sea 19b) A way a hull fits down: water with water all round it, but at the point itself (a shore, a pier).
-        if (!wet[i]) wet[i] = water(x, z) && (Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= 2 || N8.every(([a, b]) => water(x + a, z + b))) ? 1 : 2;
-        return wet[i] === 1;
-      };
-      if (isWet(cx, cz)) {
-        const q: number[] = [cx - x0 + (cz - z0) * w];
-        d[q[0]!] = 0;
-        for (let k = 0; k < q.length; k++) {
-          const i = q[k]!, x = (i % w) + x0, z = Math.floor(i / w) + z0;
-          for (const [dx, dz] of N8) {
-            const nx = x + dx, nz = z + dz;
-            if (!isWet(nx, nz)) continue;
-            if (dx && dz && (!isWet(x + dx, z) || !isWet(x, z + dz))) continue; // no cutting a corner of land
-            const j = nx - x0 + (nz - z0) * w;
-            if (d[j] !== -1) continue;
-            d[j] = d[i]! + 1;
-            q.push(j);
-          }
-        }
-      }
+      const f = layWay(cx, cz, r, water, goals);
+      if (goals) return f;
       if (fields.size > 48) fields.clear();
-      const f = { x0, z0, w, h, d };
       fields.set(key, f);
       return f;
     }
@@ -836,15 +855,19 @@ export default defineRules<FleetBag, Fleet>({
         if (kept && kept.foe === f.id && s.played - kept.at < 1) return kept.p;
         const o = whereOf(key);
         const e = stand + 2;
-        const fld = o ? fieldTo(o.x, o.z, [{ x: f.x + e, z: f.z }, { x: f.x - e, z: f.z }, { x: f.x, z: f.z + e }, { x: f.x, z: f.z - e }]) : null;
-        let best: { x: number; z: number } | null = null, bd = Infinity;
+        const ring: { x: number; z: number }[] = [];
         for (const r of [stand, stand - 1.5, stand - 3])
           for (let k = 0; k < 24; k++) {
             const a = (k / 24) * 2 * Math.PI, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
-            if (!open(x, z)) continue;
-            const d = fld ? stepsAt(fld, x, z) : 0;
-            if (d >= 0 && d < bd) [best, bd] = [{ x, z }, d];
+            if (open(x, z)) ring.push({ x, z });
           }
+        // (Platform 16) Laid only as far as the nearest open point: the nearest is all that is asked of it.
+        const fld = o ? fieldTo(o.x, o.z, [{ x: f.x + e, z: f.z }, { x: f.x - e, z: f.z }, { x: f.x, z: f.z + e }, { x: f.x, z: f.z - e }], ring) : null;
+        let best: { x: number; z: number } | null = null, bd = Infinity;
+        for (const { x, z } of ring) {
+          const d = fld ? stepsAt(fld, x, z) : 0;
+          if (d >= 0 && d < bd) [best, bd] = [{ x, z }, d];
+        }
         landStations.set(key, { foe: f.id, at: s.played, p: best });
         return best;
       }

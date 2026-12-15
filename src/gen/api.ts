@@ -165,6 +165,12 @@ export interface GeneratorDef {
    * role, tags, features and sockets, and its immediate surroundings.
    */
   build(s: Structure, plan: ShapePlan, parts: PartRegistry): GenOutput;
+  /**
+   * (Platform 16) Optional: the same drawing in steps, for a piece too big to draw in one frame (an arch of a
+   * few hundred cells). Each `next()` draws a little; the last returns exactly what `build` would. `build` is
+   * then `finishSteps(steps(…))`, so the two never differ.
+   */
+  steps?(s: Structure, plan: ShapePlan, parts: PartRegistry): Iterator<unknown, GenOutput>;
 }
 export interface Generator extends GeneratorDef {
   readonly $type: 'generator';
@@ -173,6 +179,17 @@ export interface Generator extends GeneratorDef {
 /** `export default` the result from a `*.gen.ts` file. One generator per structure kind. */
 export function defineGenerator(g: GeneratorDef): Generator {
   return Object.freeze({ ...g, $type: 'generator' as const });
+}
+/** (Platform 16) Runs a generator's steps to the end: its drawing, all at once. */
+export function finishSteps<T>(it: Iterator<unknown, T>): T {
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+/** (Platform 16) One step that draws it all: what a generator with no `steps` of its own is built in. */
+export function oneStep<T>(build: () => T): Iterator<unknown, T> {
+  return { next: () => ({ done: true, value: build() }) };
 }
 export function isGenerator(x: unknown): x is Generator {
   return typeof x === 'object' && x !== null && (x as { $type?: unknown }).$type === 'generator';
@@ -206,6 +223,8 @@ export interface GeneratorRegistry {
   forKind(kind: StructureKind): Generator;
   /** Shorthand: forKind(s.kind).build(s, plan, parts). */
   build(s: Structure, plan: ShapePlan, parts: PartRegistry): GenOutput;
+  /** (Platform 16) The kind's drawing in steps (`GeneratorDef.steps`), or in one step if it has none. */
+  steps(s: Structure, plan: ShapePlan, parts: PartRegistry): Iterator<unknown, GenOutput>;
   layers(): readonly Layer[];
 }
 
@@ -237,6 +256,10 @@ export function createGeneratorRegistry(
     has: (kind) => byKind.has(kind),
     forKind,
     build: (s, plan, parts) => forKind(s.kind).build(s, plan, parts),
+    steps: (s, plan, parts) => {
+      const g = forKind(s.kind);
+      return g.steps ? g.steps(s, plan, parts) : oneStep(() => g.build(s, plan, parts));
+    },
     layers: () => sortedLayers,
   };
 }

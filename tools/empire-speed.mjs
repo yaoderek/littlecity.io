@@ -113,7 +113,8 @@ try {
     const throttle = flags.throttle ? String(flags.throttle).split(',').map(Number) : null;
     const slow = throttle ? await ctx.newCDPSession(page) : null;
     if (slow) await slow.send('Emulation.setCPUThrottlingRate', { rate: throttle[0] });
-    const url = `http://127.0.0.1:${port}/${SCENES[name] ?? name}&quality=${quality}`;
+    // (Platform 16) Any other name is a prepared scene: `?empire=new&ready=<name>&seed=7`.
+    const url = `http://127.0.0.1:${port}/${SCENES[name] ?? `?empire=new&ready=${name}&seed=7`}&quality=${quality}`;
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__speed.done > 0, null, { timeout: 90000, polling: 100 });
     if (slow) {
@@ -147,25 +148,43 @@ try {
       // (Platform 14b) Sailing at full speed: her course set for a far point (`--sail x,z`), the frames counted
       // from then on (the stutter of districts coming near). `--fast v` instead glides her straight there at v columns
       // a second (her top is about 2.6; the helm's course may stop short in the mist).
-      const [sx, sz] = String(flags.sail).split(',').map(Number);
-      sailFrom = await page.evaluate(([x, z, fast]) => {
+      // (Platform 16) `--sail ahead,d`: d columns along her bow, whatever the scene (default 400).
+      const ahead = String(flags.sail).startsWith('ahead');
+      const [sx, sz] = ahead ? [Number(String(flags.sail).split(',')[1] ?? 400), NaN] : String(flags.sail).split(',').map(Number);
+      sailFrom = await page.evaluate(([x0, z0, fast, ahead]) => {
         const lc = window.__lc;
         lc.sea?.takeHelm();
+        let x = x0, z = z0;
+        if (ahead) {
+          const b = lc.sea.voyage.boat;
+          const a = (b.heading * Math.PI) / 180; // degrees, the bow at (−sin, −cos) (sailing.ts headingOf)
+          x = b.x - Math.sin(a) * x0;
+          z = b.z - Math.cos(a) * x0;
+        }
         const ok = lc.sea?.sail({ id: 'speed', kind: 'shoal', x, z });
         if (fast > 0) {
           // A stress: she glides straight for (x, z) at `fast` columns a second, whatever the helm would do.
           const v = lc.sea.voyage;
-          const b0 = v.boat;
-          const len = Math.hypot(x - b0.x, z - b0.z), ux = (x - b0.x) / len, uz = (z - b0.z) / len;
           let last = performance.now();
           const push = (t) => {
             const dt = Math.min(0.1, (t - last) / 1000);
             last = t;
             const b = v.boat;
             if (Math.hypot(x - b.x, z - b.z) > 2) {
-              b.x += ux * fast * dt;
-              b.z += uz * fast * dt;
-              b.heading = Math.atan2(uz, ux);
+              // (Platform 16) Never through land: the straight line first, else the nearest turn off it whose next
+              // few columns are open water (a hull pushed into land makes the voyage search for clear water on every
+              // change of the world, a cost no player's helm meets).
+              const tx = x - b.x, tz = z - b.z, tl = Math.hypot(tx, tz);
+              const open = (dx, dz) => [1, 2, 3, 4].every((k) => !v.solid?.(b.x + dx * k, b.z + dz * k));
+              for (const deg of [0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 130, -130]) {
+                const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+                const dx = (tx / tl) * c - (tz / tl) * s, dz = (tx / tl) * s + (tz / tl) * c;
+                if (!open(dx, dz)) continue;
+                b.x += dx * fast * dt;
+                b.z += dz * fast * dt;
+                b.heading = (((Math.atan2(-dx, -dz) * 180) / Math.PI) % 360 + 360) % 360;
+                break;
+              }
             }
             requestAnimationFrame(push);
           };
@@ -174,7 +193,7 @@ try {
         window.__speed.sailing = performance.now();
         window.__speed.sailOk = ok;
         return window.__speed.sailing;
-      }, [sx, sz, Number(flags.fast ?? 0)]);
+      }, [sx, sz, Number(flags.fast ?? 0), ahead]);
     }
     await page.waitForTimeout(seconds * 1000);
     if (sailProf) summarize((await sailProf.send('Profiler.stop')).profile);

@@ -89,6 +89,26 @@ describe('the map of the one world', () => {
     expect(out).toEqual(worldMapPixels(b));
   });
 
+  test('worked out from the world before, only where it changed: the same as worked out afresh (Platform 16)', () => {
+    const a = { size, height, material, cover };
+    const before = chartWorld(a);
+    // Something built at the island's edge, a wood cleared, and (a new height array) land raised out of the sea.
+    const cover2 = cover.slice();
+    cover2[28 + 32 * size] = COVER.roof;
+    for (let x = 14; x < 19; x++) cover2[x + 36 * size] = 0;
+    const height2 = height.slice();
+    for (let z = 10; z < 13; z++) for (let x = 40; x < 44; x++) height2[x + z * size] = 2;
+    for (const b of [{ ...a, cover: cover2 }, { ...a, cover: cover2, height: height2 }, { ...a, cover: cover.slice() }]) {
+      const was = chartWorld(b, before);
+      const fresh = chartWorld(b);
+      expect(was.near).toEqual(fresh.near);
+      const out = new Uint8ClampedArray(px);
+      const p = chartPainter(was, out, dirtyRect(a, b) ?? undefined);
+      while (!p.step(64));
+      if (b.height === height) expect(out).toEqual(worldMapPixels(b));
+    }
+  });
+
   test('the coast is smoothed off the square columns: a corner is rounded, a stair is no stair', () => {
     // Alpha holds the smoothed land: at a square corner of land (the island's top-right is round, but any
     // convex corner), the pixel at the very corner is sea.

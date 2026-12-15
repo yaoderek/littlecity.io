@@ -27,7 +27,7 @@
 import { CELL_H, columnIndex, DIR4, inColumnBounds, keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
-import type { GenOutput, GeneratorRegistry } from '@/gen/api';
+import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
 import { hashStructure } from '@/resolve/engine/hash';
 import { mergeMeshes, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
@@ -974,30 +974,37 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     floats -= cache.get(id)?.floats ?? 0;
     cache.delete(id);
   };
+  const build: GeneratorRegistry['build'] = (s, plan, parts) => {
+    if (!s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) {
+      drop(s.id);
+      return reg.build(s, plan, parts);
+    }
+    const key = hashStructure(s, plan, true);
+    const style = styleVersion();
+    let e = cache.get(s.id);
+    if (e && e.key === key && e.style === style && e.parts === parts) {
+      if (e.hash === s.hash) return e.out;
+    } else {
+      const intact = reg.build(s, plan, parts);
+      e = { key, style, parts, intact, floats: meshFloats(intact.mesh), hash: 0, out: intact };
+    }
+    e.out = damageOutput(e.intact, s, plan);
+    e.hash = s.hash;
+    drop(s.id);
+    cache.set(s.id, e);
+    floats += e.floats;
+    // ponytail: FIFO by insertion (a refresh moves an entry to the back); a true LRU on hit is the upgrade if it ever thrashes.
+    while (floats > intactCache.maxFloats && cache.size > 1) drop(cache.keys().next().value!);
+    return e.out;
+  };
   return {
     ...reg,
-    build: (s, plan, parts) => {
-      if (!s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) {
-        drop(s.id);
-        return reg.build(s, plan, parts);
-      }
-      const key = hashStructure(s, plan, true);
-      const style = styleVersion();
-      let e = cache.get(s.id);
-      if (e && e.key === key && e.style === style && e.parts === parts) {
-        if (e.hash === s.hash) return e.out;
-      } else {
-        const intact = reg.build(s, plan, parts);
-        e = { key, style, parts, intact, floats: meshFloats(intact.mesh), hash: 0, out: intact };
-      }
-      e.out = damageOutput(e.intact, s, plan);
-      e.hash = s.hash;
+    build,
+    // (Platform 16) A sound piece in its kind's steps; a damaged one (its sound drawing cached) in one.
+    steps: (s, plan, parts) => {
+      if (s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) return oneStep(() => build(s, plan, parts));
       drop(s.id);
-      cache.set(s.id, e);
-      floats += e.floats;
-      // ponytail: FIFO by insertion (a refresh moves an entry to the back); a true LRU on hit is the upgrade if it ever thrashes.
-      while (floats > intactCache.maxFloats && cache.size > 1) drop(cache.keys().next().value!);
-      return e.out;
+      return reg.steps(s, plan, parts);
     },
     intact: reg,
     // The latest damaged drawing, without building one (null for a sound or never-drawn structure).

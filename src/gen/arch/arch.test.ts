@@ -189,3 +189,27 @@ describe('arch generator', () => {
     expect(between.size).toBe(0);
   });
 });
+
+describe('an arch drawn in steps (Platform 16)', () => {
+  test('a long arch in steps, one at a time, draws exactly what build draws', () => {
+    const t = town(
+      (b) => {
+        for (let z = 16; z <= 21; z++) b.block('arch', 10, 0, z);
+      },
+      { terrain: (tb) => tb.flat(1).water(4, 16, 43, 21) },
+    );
+    const s = t.at(10, 0, 18);
+    const whole = allGenerators().build(s, t.plan, allParts());
+    const it = allGenerators().steps(s, t.plan, allParts());
+    let n = 0;
+    let r = it.next();
+    while (!r.done) {
+      n++;
+      r = it.next();
+    }
+    expect(n).toBeGreaterThan(3); // a step a cell, and one for the features
+    const out = r.value;
+    expect(out.anchors).toEqual(whole.anchors);
+    for (const k of Object.keys(whole.mesh) as (keyof typeof whole.mesh)[]) expect(out.mesh[k]).toEqual(whole.mesh[k]);
+  });
+});
