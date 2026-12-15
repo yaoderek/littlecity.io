@@ -76,9 +76,15 @@ export interface Wreckage {
   readonly taken: readonly WreckTaken[];
   /** Seconds of play now (the drawing's clock for its float). */
   readonly now: number;
-  /** Leaves wreckage at (x, z) now (`from` says what went down; its worth is WRECK's for that). */
-  leave(x: number, z: number, from: WreckFrom, kind?: string): Wreck;
+  /** Leaves wreckage at (x, z) now (`from` says what went down; its worth is WRECK's for that, or `worth`). */
+  leave(x: number, z: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }): Wreck;
 }
+
+/** (World 08) Each empire's wreckage, by its context: other rules leave some through `leaveWreck`. */
+const byCtx = new WeakMap<Ctx, Wreckage>();
+
+/** (World 08) Leaves wreckage of `worth` at (x, z) (a raider camp's stash floating out): null without the wreckage rules. */
+export const leaveWreck = (ctx: Ctx, x: number, z: number, worth: { gold: number; blocks: number }): Wreck | null => byCtx.get(ctx)?.leave(x, z, 'foe', undefined, worth) ?? null;
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
@@ -122,9 +128,9 @@ export default defineRules<WreckageBag, Wreckage>({
         }
       return { x, z };
     };
-    const leave = (x0: number, z0: number, from: WreckFrom, kind?: string): Wreck => {
+    const leave = (x0: number, z0: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }): Wreck => {
       const { x, z } = afloatNear(x0, z0);
-      const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...worthOf(from, kind) };
+      const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind)) };
       bag.afloat.push(w);
       if (bag.afloat.length > WRECK.most) bag.afloat.splice(0, bag.afloat.length - WRECK.most);
       return w;
@@ -152,6 +158,20 @@ export default defineRules<WreckageBag, Wreckage>({
       seen = now;
       return changed;
     };
+
+    const api: Wreckage = {
+      get afloat() {
+        return bag.afloat;
+      },
+      get taken() {
+        return taken;
+      },
+      get now() {
+        return s.played;
+      },
+      leave,
+    };
+    byCtx.set(ctx, api);
 
     return {
       tick() {
@@ -189,18 +209,7 @@ export default defineRules<WreckageBag, Wreckage>({
         if (changed) ctx.emit('changed', null);
         return changed;
       },
-      api: {
-        get afloat() {
-          return bag.afloat;
-        },
-        get taken() {
-          return taken;
-        },
-        get now() {
-          return s.played;
-        },
-        leave,
-      },
+      api,
     };
   },
 });

@@ -4,9 +4,20 @@
 // map as the lighthouses of the chain are (src/ui/lights/finds.ts `drawChain`): a small dot where it lies and its name
 // beside it, in the chain's pencil. Only on the map (the interface's `lc-lights-map`): at sea a place says its name on
 // its hover tag alone. Read a few times a second, placed every frame while the map is open. Nothing here is saved.
+//
+// (World 08) A guarded place (an outpost, an armed watchtower, a raider camp) is always marked: a red dot and what it
+// is under its name till it is taken or done, then a gold dot. Each region with a table has its name written large
+// over its block, in ink, or in her gold once the region is hers (the conquest rules' `region:<id>`, ../fighting/
+// conquest): the wash there says the same.
 
 import { contentOf } from '@/empire/lights/shared/content';
 import places from '@/empire/lights/places/places.rules';
+import { t } from '@/i18n';
+import { BLOCK } from '@/world/big/chart';
+import { REGIONS } from '@/world/big/regions';
+import type { WorldPlace } from '@/world/big/places';
+import conquest, { regionConquest } from '../fighting/conquest/conquest.rules';
+import { isArmedTower } from './guarded.rules';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { placeName } from '@/life/lights/sea/acts/place.act';
@@ -16,6 +27,13 @@ import { appView } from '@/life/lights/view';
 /** Seconds between two reads of which places are marked. */
 const READ = 0.3;
 const DOT = 7;
+const RED = '#c8412f';
+const GOLD = 'rgb(214, 146, 28)';
+
+/** A guarded place's tag (what it is), or null: not guarded. */
+const guardTag = (p: WorldPlace): string | null =>
+  p.kind === 'outpost' ? 'outpost.tag' : p.kind === 'raider-camp' ? 'raider-camp.tag' : isArmedTower(p) ? 'watchtower.armed' : null;
+const cap = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
 interface Mark {
   id: string;
@@ -48,25 +66,47 @@ function layerOf(st: State): HTMLElement | null {
 function read(st: State, layer: HTMLElement): void {
   const empire = empireOf(st.stage);
   const api = empire ? contentOf(empire, places) : null;
-  const list = api ? api.all().filter((p) => api.marked(p.id)) : [];
-  const key = list.map((p) => `${p.id}:${api!.done(p.id) ? 1 : 0}`).join('|');
+  const won = empire ? contentOf(empire, conquest) : null;
+  const list = api ? api.all().filter((p) => api.marked(p.id) || guardTag(p) !== null) : [];
+  const over = (p: WorldPlace): boolean => !!api && (api.done(p.id) || api.taken(p.id));
+  const hers = REGIONS.map((r) => !!won?.isWon(regionConquest(r.id)));
+  const key = list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${hers.join(',')}`;
   if (key === st.key) return;
   st.key = key;
   for (const m of st.marks) m.el.remove();
-  st.marks = list.map((p) => {
+  st.marks = REGIONS.map((r, i) => {
+    const el = document.createElement('div');
+    el.dataset.ui = 'region-mark';
+    el.dataset.region = r.id;
+    el.dataset.hers = hers[i] ? '1' : '0';
+    el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
+    el.innerHTML =
+      `<span class="lc-chain-label" style="left:0;top:0;transform:translate(-50%,-50%);font-size:17px;letter-spacing:0.06em;` +
+      `font-style:italic;color:${hers[i] ? GOLD : '#3a2f2a'};opacity:${hers[i] ? 1 : 0.62}"></span>`;
+    el.querySelector('.lc-chain-label')!.textContent = cap(t(`${r.id}.name`));
+    layer.append(el);
+    return { id: `region:${r.id}`, x: r.title?.x ?? r.block[0] * BLOCK + BLOCK / 2, z: r.title?.z ?? r.block[1] * BLOCK + BLOCK / 2, el };
+  });
+  for (const p of list) {
     const el = document.createElement('div');
     el.dataset.ui = 'place-mark';
     el.dataset.place = p.id;
     el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
-    const done = api!.done(p.id);
+    const done = over(p);
+    const tag = guardTag(p);
+    const dot = tag ? (done ? GOLD : RED) : done ? '#a99c8c' : '#3a2f2a';
     el.innerHTML =
       `<span style="position:absolute;left:${-DOT / 2}px;top:${-DOT / 2}px;width:${DOT}px;height:${DOT}px;border-radius:50%;` +
-      `background:${done ? '#a99c8c' : '#3a2f2a'};box-shadow:0 0 0 2px #fbf7ee"></span>` +
-      `<span class="lc-chain-label" style="left:${DOT}px;top:0;font-weight:500;opacity:${done ? 0.7 : 0.95}"></span>`;
-    el.querySelector('.lc-chain-label')!.textContent = placeName(p);
+      `background:${dot};box-shadow:0 0 0 2px #fbf7ee"></span>` +
+      `<span class="lc-chain-label" style="left:${DOT}px;top:0;font-weight:500;opacity:${done && !tag ? 0.7 : 0.95}"><span class="lc-place-name"></span>` +
+      (tag && !done ? `<span class="lc-place-tag" style="font-size:10px;color:${RED}"></span>` : '') +
+      `</span>`;
+    el.querySelector('.lc-place-name')!.textContent = cap(placeName(p));
+    const tg = el.querySelector('.lc-place-tag');
+    if (tg && tag) tg.textContent = t(tag);
     layer.append(el);
-    return { id: p.id, x: p.x, z: p.z, el };
-  });
+    st.marks.push({ id: p.id, x: p.x, z: p.z, el });
+  }
 }
 
 export default defineSystem<State>({

@@ -1,10 +1,12 @@
 // The Greenwood's names (World 07): the region's and its places', keyed by the region table's ids
-// (src/world/big/regions/greenwood.region.ts). Shown on the map and on the word of a place that does something.
+// (src/world/big/regions/greenwood.region.ts). Shown on the map and on the word of a place that does something;
+// (World 08) `.hers` said at the top when the region is hers (its wonder lit: @/empire/lights/places/territory.ts).
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('greenwood', {
   en: {
     'greenwood.name': 'the Greenwood',
+    'greenwood.hers': 'The Greenwood is yours.',
     'greenwood.greenhaven': 'Greenhaven',
     'greenwood.alder-cove': 'Alder Cove',
     'greenwood.mill-landing': 'Mill Landing',
@@ -18,6 +20,7 @@ export default defineLines('greenwood', {
   },
   zh: {
     'greenwood.name': '绿林',
+    'greenwood.hers': '绿林归你了。',
     'greenwood.greenhaven': '绿港',
     'greenwood.alder-cove': '赤杨湾',
     'greenwood.mill-landing': '磨坊渡口',
@@ -31,6 +34,7 @@ export default defineLines('greenwood', {
   },
   es: {
     'greenwood.name': 'el Bosqueverde',
+    'greenwood.hers': 'El Bosqueverde ahora te pertenece.',
     'greenwood.greenhaven': 'Puertoverde',
     'greenwood.alder-cove': 'Cala de los Alisos',
     'greenwood.mill-landing': 'Embarcadero del Molino',
@@ -44,6 +48,7 @@ export default defineLines('greenwood', {
   },
   fr: {
     'greenwood.name': 'le Bois-Vert',
+    'greenwood.hers': 'Le Bois-Vert t’appartient.',
     'greenwood.greenhaven': 'Havrevert',
     'greenwood.alder-cove': 'l’Anse aux Aulnes',
     'greenwood.mill-landing': 'le Débarcadère du Moulin',
@@ -57,6 +62,7 @@ export default defineLines('greenwood', {
   },
   pt: {
     'greenwood.name': 'o Bosque Verde',
+    'greenwood.hers': 'O Bosque Verde agora te pertence.',
     'greenwood.greenhaven': 'Porto Verde',
     'greenwood.alder-cove': 'Enseada dos Amieiros',
     'greenwood.mill-landing': 'Cais do Moinho',
@@ -70,6 +76,7 @@ export default defineLines('greenwood', {
   },
   ja: {
     'greenwood.name': '緑の森',
+    'greenwood.hers': '緑の森はあなたのものだ。',
     'greenwood.greenhaven': 'グリーンヘイブン',
     'greenwood.alder-cove': 'ハンノキ入り江',
     'greenwood.mill-landing': '水車の船着き場',
@@ -83,6 +90,7 @@ export default defineLines('greenwood', {
   },
   ko: {
     'greenwood.name': '푸른숲',
+    'greenwood.hers': '푸른숲이 이제 당신의 것이다.',
     'greenwood.greenhaven': '그린헤이븐',
     'greenwood.alder-cove': '오리나무 만',
     'greenwood.mill-landing': '방앗간 나루',
@@ -96,6 +104,7 @@ export default defineLines('greenwood', {
   },
   de: {
     'greenwood.name': 'der Grünwald',
+    'greenwood.hers': 'Der Grünwald gehört dir.',
     'greenwood.greenhaven': 'Grünhafen',
     'greenwood.alder-cove': 'Erlenbucht',
     'greenwood.mill-landing': 'Mühlenanleger',
@@ -109,6 +118,7 @@ export default defineLines('greenwood', {
   },
   tr: {
     'greenwood.name': 'Yeşilorman',
+    'greenwood.hers': 'Yeşilorman artık senin.',
     'greenwood.greenhaven': 'Yeşilliman',
     'greenwood.alder-cove': 'Kızılağaç Koyu',
     'greenwood.mill-landing': 'Değirmen İskelesi',

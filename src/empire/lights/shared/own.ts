@@ -44,7 +44,7 @@ export function ownerOf(
   mask: LightMask | null,
   mine: Mine,
   mended: readonly { x: number; z: number }[],
-  /** Stage 5a: towns that joined the empire, and forts taken (their buildings are the player's). */
+  /** Stage 5a: towns that joined the empire, and forts taken (their buildings are the player's); World 08: guarded places taken (../places/taken.ts). */
   joined: readonly { x: number; z: number }[] = [],
 ): Owner {
   const clear = (c: CellKey) => !mask || mask.clear(keyX(c), keyZ(c));

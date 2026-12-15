@@ -149,5 +149,78 @@ guns are plain `cannon` blocks, found in the world the way a guarded wonder's ar
 
 ## Asks
 (the builder writes asks to other areas here)
+- **Platform**: the ready Stage dresses every district on the chart (World 07's ask). With eleven more places, the
+  Greenwood scene's start went 7.45 s to 8.06 s; the home start did not move. Platform 14e (merged after this branch
+  began) may already cover it; re-measure after the merge.
+- **Fighting** (files touched outside this order's list, each a few lines, for review): conquest rules, lines and show
+  (places and regions conquered), `pins/pins.ts` (pins on a place's guns), `wreckage.rules.ts` (a blasted tower's
+  float), `wonder-guns.rules.ts` (the widening).
+- **Town / shared** (a few lines each): `shared/light.ts` and `shared/look.ts` (a taken place's great light),
+  `home/rules.ts` (its rate in gold a second), `own.ts` (a comment only).
+- **World 06 / Sea** (a few lines each): `world/big/relay.ts` (taken and done places stamped gunless, a beaten camp's
+  stalls stamped ruined), `sea/acts/place.act.ts` (the harbourmaster's deal), `regions/region.ts` (an optional
+  `title` spot for the region's name on the map).
 
 ## Result   (the builder fills this in, then stops)
+
+**Done** (branch `studio/world/08-red-sails-waters`, five commits on cbac8fc8):
+1. **Guns on places**: `wonder-guns` finds a guarded place's cannons in its box as it does a wonder's
+   (`gunsStanding`/`gunsFound` answer for a place id); the five `-guns` scenes pass. Fighting 13's red pins follow
+   them, and its conquest now covers places (`place:<id>`) and regions (`region:<id>`, quiet if already hers at load):
+   no second conquest.
+2. **Three guarded kinds**:
+   - `outpost` (variants 0 square, 1 long mole): its guns, a patrol sloop that wakes as she nears and hunts her,
+     taken when no gun stands and the sloop has struck. A taken outpost lights 16 columns of her land, its buildings
+     are hers (`joined`), it pays 0.3 gold a second, its flag is hauled down and hers run up, its sloop never sails
+     again.
+   - `watchtower` variant 1, armed: one cannon; its fall floats its wreckage.
+   - `raider-camp`: tents, a watchfire, longships drawn up, a chest; two longships put out within 40, both sunk and
+     the stash floats out (120 gold, 10 blocks), the camp stays empty and its tents fall to rubble (kept through a
+     re-lay).
+3. **Territory**: `territory.ts` `regionHers` (tested). On the map a guarded place has a red dot and a red tag until
+   taken or done, then a gold dot. The region's name is written on the map in ink, and in her gold when hers, with
+   Fighting 13's gold wash over its whole block. `save-shape5` has the case: a taken outpost and a beaten camp stay so
+   through a re-lay, gunless, ruined, the bag kept.
+4. **The Red Sails' Waters** filled, all eleven places at the order's spots: **no moves**. Red Harbour: 26 Tudor
+   red-roofed houses round a walled basin, a stone boom of arches with a gap and tower pier heads, a market of
+   stalls, two friendly longships afloat inside. E at its pier: the harbourmaster's shut line, and once the Red Gate
+   is taken one of three open lines.
+5. **Lines** in nine languages: names, hover tags, near-lines ("Cinder Point: a Red Sails outpost. Silence its guns
+   and sink its sloop, and it is yours."), the harbourmaster's lines, the conquered lines, "The Red Sails' Waters are
+   yours."
+6. **Scenes**: `place-outpost`, `place-outpost-taken` (extra, for the picture), `place-watchtower-armed`,
+   `place-raider-camp`, `red-harbour`, `red-sails-waters`, `red-sails-hers`. Tests for each in
+   `places/scenes.test.ts`.
+
+Also fixed on the way: place names on the map now start with a capital ("The Red Gate", World 07's "The Old Sawmill").
+
+**Pictures** (1440 × 900, `.context/world-08/` in the worktree): `outpost-fight.png` (red pins on its four guns, its
+sloop), `outpost-taken.png` (her flag, no guns), `watchtower-armed.png`, `raider-camp.png`, `red-harbour.png`,
+`red-sails-sail.png`, `red-sails-hers-map.png` (the block washed gold, the name in gold, gold dots).
+
+**Tests** (`tools/turn.sh heavy`, targeted): wonder-guns, `life/lights/places` (places, scenes), `empire/lights/places`
+(territory), `world/big` regions places.test, save-shape5, no-throw (four of its fifty slices), `opening/before.test.ts`, `i18n/content.test.ts`;
+every-scene (a throwaway copy limited to my seven scenes and the five `-guns` scenes, seed 7): all pass. eslint clean
+on my files; tsc clean. World 07's own place-scenes test passes alone (95 s); beside browser runs it hit its 200 s limit once (each
+boot lays eleven more places).
+
+**Free line**: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` before and after.
+
+**Speed** (`tools/empire-speed.mjs --quality 0`, 1440 × 900, base cbac8fc8 against this branch):
+- **Home start**: 4.40 s before, 4.35 s after. No growth.
+- **Sailing** from the Greenwood scene toward Cinder Point (`--sail 290,640 --fast 8 --settle 2 --seconds 50`, to
+  z 480, the Red Sails' places streaming in), two runs each: p95 16.8 ms before and after, **no growth**. p99 33.3
+  before, 50 to 67 after; frames over 25 ms 37 to 55 before, 85 to 130 after: the new places dressing as she nears.
+- The Greenwood scene's start: 7.45 s before, 8.06 s after (the ready Stage dresses every district; see Asks).
+
+**Not done, or done differently**
+- **Fly-over**: there is no `ready=flyover` (World 06 did not build it), so neither its worst frame nor heap was
+  measured. No road lights or buoys exist either; `red-sails-waters` starts at the block's corner nearest home.
+- **Outpost flags** are drawn by a show (`guarded.show.ts`), not flag blocks: three readers scan flag blocks for her
+  colour and would count an outpost's.
+- **Ships may berth** at Red Harbour only in words (the harbourmaster's open line) and the gap in its boom; no new berth
+  mechanic.
+- **Red Harbour is 40 across**, not 44: World 07's test caps a signature at 40.
+- **The armed watchtower** pays as wreckage does (`WRECK.gun`: 50 gold, 6 blocks), not 40 and 12.
+- **The sloop** holds off the pier, then hunts; it does not circle 40 out.
+- **Speed**: frames over 25 ms grew while the new places stream in; p95 did not. Not profiled further.

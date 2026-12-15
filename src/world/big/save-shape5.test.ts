@@ -171,4 +171,25 @@ describe('an Empire saved on the 512 chart (landing shape 4) opens on the wide c
       expect(p.cells.filter((c) => a.world.blocks.has(c)).length, p.id).toBeGreaterThan(0);
     }
   }, 120_000);
+  // (World 08) A save where she has taken an outpost and beaten a raider camp: laid anew (a recipe changed), the
+  // outpost comes back taken and without its guns, its light kept by id, and the camp's tents lie in rubble.
+  test('a taken outpost and a beaten camp stay so when the sea is laid again', async () => {
+    const rec = oldRecord() as { state: { empire: Record<string, unknown> } };
+    rec.state.empire.content = { places: { done: ['scorch-bay'], taken: ['cinder-point'], named: [], charts: [] } };
+    const shelf = memoryShelf(rec);
+    const b = (await bootLights(params, 14, async () => shelf))!;
+    const box = (id: string): [number, number, number, number] => (b.plan.places ?? []).find((p) => p.id === id)!.box;
+    const inBox = (c: CellKey, [x0, z0, x1, z1]: [number, number, number, number]): boolean => keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1;
+    const pieces = (id: string): Block[] => [...b.world.blocks].filter(([c]) => inBox(c, box(id))).map(([, p]) => p);
+    expect(pieces('cinder-point').length).toBeGreaterThan(10);
+    expect(pieces('cinder-point').filter((p) => p.kind === 'cannon')).toEqual([]);
+    // Tallow Rock, not taken, keeps its guns.
+    expect(pieces('tallow-rock').filter((p) => p.kind === 'cannon').length).toBeGreaterThanOrEqual(2);
+    const tents = pieces('scorch-bay').filter((p) => p.kind === 'stall');
+    expect(tents.length).toBeGreaterThan(0);
+    for (const t of tents) expect(t.ruin ?? 0).toBeGreaterThan(0);
+    const bag = (b.state.empire as { content: { places: { taken: string[]; done: string[] } } }).content.places;
+    expect(bag.taken).toEqual(['cinder-point']);
+    expect(bag.done).toEqual(['scorch-bay']);
+  }, 120_000);
 });

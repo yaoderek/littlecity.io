@@ -1,5 +1,6 @@
 // (World 07) Call at a place of the chart: a fishing village's pier, a trading post's chart, a hermit's door, a
-// wrecked barge, a small island's chest, a ruin's relic, a ring of stones, a fallen watchtower, Greenhaven's quay
+// wrecked barge, a small island's chest, a ruin's relic, a ring of stones, a fallen watchtower, Greenhaven's quay,
+// (World 08) Red Harbour's harbourmaster, shut to her till the Red Gate is hers
 // (@/empire/lights/places/places.rules.ts says what each pays, once). The ring lies at the place's pier, or on the
 // wreck; the word above it is the place's name and what E does there; what is found is said as it is done.
 // Owner: World (its rules), in Sea's folder by the act slot's rule.
@@ -7,7 +8,7 @@
 import { hash } from '@/core/rand';
 import { t } from '@/i18n';
 import { contentOf } from '@/empire/lights/shared/content';
-import places, { type Places } from '@/empire/lights/places/places.rules';
+import places, { HARBOUR_GATE, type Places } from '@/empire/lights/places/places.rules';
 import { CHART_PRICE, PLACE_REACH } from '@/empire/lights/places/tuning';
 import type { WorldPlace } from '@/world/big/places';
 import { defineAct, type ActWorld } from './act';
@@ -65,6 +66,7 @@ export default defineAct({
       : v.deal === 'relic' ? t('ruin.relic')
       : v.deal === 'stones' ? t('shrine.stones')
       : v.deal === 'tower' ? t('watchtower.said')
+      : v.deal === 'harbour' ? (api.taken(HARBOUR_GATE) ? t(`red-harbour.open-${pick(p, 3)}`) : t('red-harbour.shut'))
       : t(`greenhaven.reeve-${pick(p, 3)}`);
     w.tell(line);
     return true;

@@ -3,6 +3,7 @@
 
 import { BEACON_REACH, FIRE_REACH, greatLighthouseReach, type Light } from '../../light';
 import { CHAIN, GREAT } from '../lighthouses/tuning';
+import { takenLight, takenOf } from '../places/taken';
 import type { Empire, NationId } from '../../lights-api';
 import { FIRE_LEVELS, FORT_REACH } from '../tuning';
 import type { Ctx } from './context';
@@ -40,6 +41,8 @@ export function lightApi(ctx: Ctx): Partial<Empire> {
           return ground === undefined ? light : { ...light, reach: ground };
         }),
         ...s.forts.filter((f) => s.nations[f.id]?.beaten).map(ctx.fortLight),
+        // (World 08) The guarded places she has taken.
+        ...takenOf(ctx).map(takenLight),
       ];
     },
   };

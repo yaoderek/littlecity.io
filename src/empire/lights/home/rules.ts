@@ -22,6 +22,8 @@ import { type Reach, reachOf } from './reach';
 import { EATEN, FIRST_DUSK, STOCK } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
+import { takenOf } from '../places/taken';
+import { TAKEN } from '../places/tuning';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
 const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach; prizeTown(): PrizeTown; shownRate(): number }>();
@@ -269,6 +271,11 @@ export function installHome(ctx: Ctx): void {
       const r = SHIP_ROUTE.rate * (ctx.townOf(sh.route).standing / STANDING.friendly) * f;
       ctx.rate += r;
       ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+    }
+    // (World 08) A guarded place she has taken pays a steady rate, shown in her gold a second (no coin: ../places).
+    for (const p of shore === null ? [] : takenOf(ctx)) {
+      ctx.rate += TAKEN.rate;
+      ctx.list.push({ key: `place@${p.id}`, kind: 'route', at: shore!, rate: TAKEN.rate, staffed: true, worker: null });
     }
     // The rock fisher is a worker of the town, earning through the stall she feeds.
     if (s.taught.fisher) ctx.list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true, worker: s.taught.fisher.home });
