@@ -11,7 +11,7 @@ import { headingOf } from '@/empire/voyage/sailing';
 import type { WorldNation } from '@/world/big/nations';
 import { NATION, SHIPS, siteOf } from '../../lighthouses/red-fort/red-fort.rules';
 import fleet from '../fleet/fleet.rules';
-import { abreast, astern, atTheHelm, homePier } from '../fleet/scenes';
+import { atTheHelm, homePier, openOf } from '../fleet/scenes';
 import { groundOf, writeSquads } from './scenes';
 
 /** The fort's men in this scene; how far round the fort and the beach the mist is lifted (columns). */
@@ -47,15 +47,33 @@ export default defineScene({
     const beach = { x: nation.landing.x + 0.5, z: nation.landing.z + 0.5 }, mouth = { x: nation.mouth.x + 0.5, z: nation.mouth.z + 0.5 };
     for (const p of [site.middle, site.gate, beach, mouth]) st.field.look(Math.round(p.x), Math.round(p.z), SQUADS_FORT.seen);
     st.look();
-    // Her boat off the beach, a quarter of the way out to the harbour's mouth, her bow on the beach.
-    const off = { x: beach.x + (mouth.x - beach.x) * 0.25, z: beach.z + (mouth.z - beach.z) * 0.25 };
-    const h = headingOf(beach.x - off.x, beach.z - off.z);
-    const [me] = abreast(st, off.x, off.z, h, 1, 0);
+    // Her boat off the beach E lands on (the fleet's beach nearest the gate, as the land act finds it), on the open
+    // water nearest it, her bow on it, so the beach is in reach of E; her two cogs on the open water nearest her
+    // that lies further from the beach than she does (astern of her), three columns clear of her and each other.
+    const landing = contentOf(st.e, fleet)?.beach(site.gate.x, site.gate.z);
+    if (landing) [beach.x, beach.z] = [landing.x, landing.z];
+    const open = openOf(st);
+    const near = (x: number, z: number, r: number, ok: (q: { x: number; z: number }) => boolean) => {
+      const out: { x: number; z: number; d: number }[] = [];
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const q = { x: Math.floor(x + dx) + 0.5, z: Math.floor(z + dz) + 0.5 };
+          if (open(q.x, q.z) && ok(q)) out.push({ ...q, d: Math.hypot(q.x - x, q.z - z) });
+        }
+      }
+      return out.sort((p, q) => p.d - q.d);
+    };
+    const me = near(beach.x, beach.z, SQUADS_FORT.seen, (q) => Math.hypot(q.x - beach.x, q.z - beach.z) >= 3)[0];
     if (!me) return look;
+    const h = headingOf(beach.x - me.x, beach.z - me.z);
     atTheHelm(kit, me.x, me.z, h);
     const f = contentOf(st.e, fleet);
     if (!f) return look;
-    const spots = astern(st, me.x, me.z, h, 2);
+    const spots: { x: number; z: number }[] = [];
+    const far = Math.hypot(me.x - beach.x, me.z - beach.z);
+    for (const q of near(me.x, me.z, 10, (q) => Math.hypot(q.x - beach.x, q.z - beach.z) > far)) {
+      if (spots.length < 2 && [me, ...spots].every((o) => Math.hypot(o.x - q.x, o.z - q.z) >= 3)) spots.push(q);
+    }
     cogs.forEach((c, i) => spots[i] && f.lay(c.id, spots[i]!.x, spots[i]!.z, h));
     groundOf(st)?.lay('red-fort', site.middle, SQUADS_FORT.men, 'timber', site.gate);
     return { ...look, x: me.x, z: me.z, zoom: 2.6, on: 'boat' };
