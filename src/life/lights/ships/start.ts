@@ -30,6 +30,7 @@ import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { raidsOf } from '@/life/raid/raids';
 import { anchorOf, launchedOn, onSlip, type ShipyardChain } from '@/life/town/chains/shipyard';
+import { PIECE } from '@/empire/lights/sea/yard';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { traderWay } from '@/world/big/towns';
 import { addTapTargets, hitSphere } from '../taps';
@@ -393,7 +394,13 @@ export function startShips(host: ShipsHost): Ships {
     yardTop,
     shipTop,
     way: (id) => (fleetOf(view.stage).find((s) => s.id === id)?.walled ? wayLines.line('way.walled') : null),
-    slip: (key) => yardGeo(key)?.n ?? null,
+    // (Sea 22b) A yard of pieces: its slip as the rules count it (six for each whole six: ../../../empire/lights/sea/
+    // yard.ts), so the card never offers what the rules refuse (a slip of ten drawn is a slipway of six).
+    slip: (key) => {
+      const n = yardGeo(key)?.n;
+      if (n === undefined) return null;
+      return show.pieceYards().some((y) => y.key === key) ? Math.floor(n / PIECE.slip.along) * PIECE.slip.along : n;
+    },
     dispose() {
       offTaps();
       offJob();

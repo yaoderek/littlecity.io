@@ -8,6 +8,7 @@
 import type { Stage } from '@/app/lights-ready';
 import { SHIPS } from '@/empire/lights/sea/tuning';
 import type { ShipKind } from '@/empire/lights-api';
+import { partPhases } from '@/life/signals';
 
 /** Plays on until the first yard's slip is clear (the base scene's cog launched). */
 export function clearSlip(st: Stage): void {
@@ -37,4 +38,13 @@ export function writtenShip(st: Stage, kind: ShipKind): number | null {
   st.e = st.fresh(s as unknown as Record<string, unknown>);
   st.look();
   return st.e.ships().some((x) => x.id === id) ? id : null;
+}
+
+/**
+ * (Sea 22b) The sky put at mid-morning as the page comes up (a scene's `up`): the stage's sky runs on with every
+ * second it plays, and a scene that builds a ship first opens in the night. The sky runs on from there as ever.
+ */
+export function byDay(lc: unknown): void {
+  const day = partPhases().day;
+  (lc as { signals?: { setPhase(p: number): void } }).signals?.setPhase(day.start + (day.end - day.start) * 0.3);
 }
