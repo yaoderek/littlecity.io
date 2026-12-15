@@ -10,6 +10,7 @@ import { channelOf, makeColossus } from './colossus';
 import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
 import { makeGreatLighthouse } from './great-lighthouse';
 import { gateOf, makeSeaWall } from './sea-wall';
+import { harbourOf, makeStarFortress } from './star-fortress';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
@@ -51,6 +52,7 @@ describe.each([
   ['floating-isles', makeFloatingIsles],
   ['great-lighthouse', makeGreatLighthouse],
   ['sea-wall', makeSeaWall],
+  ['star-fortress', makeStarFortress],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
@@ -161,5 +163,21 @@ describe('the Sea Wall (World 05)', () => {
     expect(guns.length).toBeGreaterThanOrEqual(6);
     expect(guns.length).toBeLessThanOrEqual(8);
     for (const c of guns) expect(nearWater(w, c.x, c.z, 10)).toBe(true);
+  });
+});
+
+describe('the Star Fortress (World 05)', () => {
+  const w = makeStarFortress();
+  test('a dozen guns or more, every one within her gun\'s reach of open water', () => {
+    const guns = cannons(w);
+    expect(guns.length).toBeGreaterThanOrEqual(12);
+    for (const c of guns) expect(nearWater(w, c.x, c.z, 10)).toBe(true);
+  });
+  test('a harbour inside: the basin and the channel out to the sea are open water, nothing over the channel under OVERHEAD', () => {
+    const { basin, channel } = harbourOf();
+    for (let z = basin[1]; z <= basin[3]; z++) for (let x = basin[0]; x <= basin[2]; x++) expect(w.height[x + z * w.across]).toBe(0);
+    for (let z = basin[3] + 1; z < w.across; z++) for (let x = channel[0]; x <= channel[1]; x++) expect(w.height[x + z * w.across]).toBe(0);
+    const low = onOwnMap(w.across, () => w.blocks.filter(([c]) => keyX(c) >= channel[0] && keyX(c) <= channel[1] && keyZ(c) > basin[3] && keyY(c) < 12));
+    expect(low).toEqual([]);
   });
 });
