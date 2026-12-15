@@ -18,6 +18,8 @@
 // A field is made again only when the mask's version changes. Nothing in it moves but the light's front
 // as it spreads (revealOf, below; the view blends the field before and after it on the card).
 
+import { SLOTS, slotBox } from '@/world/big/chart';
+
 /** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
 export const SEEN_SOFT = 2;
 /** How much of the mist still lies over explored ground, by day and at night (unexplored is 1). */
@@ -448,6 +450,14 @@ export const LAMP_HAND = 2.2;
 export const NEAR_CLEAR = 9;
 /** Ships whose clearings the view draws at once (the boat, cogs on their routes, a visiting trader's cog). */
 export const MAX_LAMPS = 4;
+
+/**
+ * (Slice 01c) The wonders stand over the mist: their slots' boxes on the chart (columns x0, z0, x1, z1), and how far
+ * from the eye (columns) a wonder's pieces still show through the cloud, softened with distance but plain as a
+ * shape. Its share let through: `near` close by, `far` at the edge of its sight, gone over the last `fade`.
+ */
+export const WONDER_BOXES: readonly (readonly [number, number, number, number])[] = SLOTS.map(slotBox);
+export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5 } as const;
 export const SPREAD_SMALL = 0.5;
 
 /**
@@ -542,6 +552,7 @@ uniform vec2 uMistSize;      // the world's size in columns, and one over it
 uniform vec4 uMistReveal;    // the light's front: its lamp (x, z, columns), its radius, and 1 growing, -1 closing, 0 still
 uniform float uMistTime;     // seconds: the edge's outline drifts, slowly
 uniform vec4 uMistLamps[${MAX_LAMPS}]; // ships parting the cloud: x, z (columns), reach, 1 if there
+uniform vec4 uMistWonders[${WONDER_BOXES.length}]; // (Slice 01c) the wonders' boxes: x0, z0, x1, z1 (columns)
 uniform vec4 uMistSky;       // the weather on it: the wind's carry of the banks (x, z, columns), fog, rain
 uniform vec3 uCloudLit;      // the cloud's sunlit tops, its shaded undersides, its rim (render/cloud.ts)
 uniform vec3 uCloudShade;
@@ -638,6 +649,19 @@ float mistBillow(vec2 xz){
 }
 // Ships part the cloud round them as they go (setLamps): within a ship's reach the ground counts as explored
 // now, every frame, its bank billowed like the rest; no border, nothing owned. 0 to 1.
+// (Slice 01c) A wonder's piece (a point over the water, \`fogY\` the waterline) within its sight of the eye: how much
+// of the cloud over it is let through (0: none).
+float mistWonder(vec3 wp, vec2 eye, float fogY){
+  if (wp.y < fogY + 0.6) return 0.0;
+  float inside = 0.0;
+  for (int i = 0; i < ${WONDER_BOXES.length}; i++) {
+    vec4 b = uMistWonders[i];
+    if (wp.x >= b.x && wp.z >= b.y && wp.x < b.z && wp.z < b.w) inside = 1.0;
+  }
+  float d = length(wp.xz - eye);
+  return inside * mix(${WONDER_SIGHT.near.toFixed(2)}, ${WONDER_SIGHT.far.toFixed(2)}, smoothstep(40.0, ${WONDER_SIGHT.reach.toFixed(1)}, d))
+    * (1.0 - smoothstep(${(WONDER_SIGHT.reach - WONDER_SIGHT.fade).toFixed(1)}, ${WONDER_SIGHT.reach.toFixed(1)}, d));
+}
 float mistLampSeen(vec2 xz){
   float s = 0.0;
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
