@@ -85,7 +85,8 @@ opened:
 
 **Every icon or card still shown in the first ten minutes, and what a click on it does:**
 - Ripe bubbles over trees and fields (logs, wheat, fruit): a click gathers them; they fly to the count.
-- "A barrel washed in" (world tag on the beach): a click (or E near it) fetches the barrel; its blocks come home.
+- "A barrel washed in" (the tide's tag on the wet sand): one tap and what it held rises at once (a coin for its
+  gold, a card for its blocks), and two people carry the piece up to where it is kept (`tide.show.ts`).
 - E tags ("Take the helm", "Light it · N gold", "Need N gold"): E or a click does it; "Need" does nothing until
   the gold is there.
 - The guide's note (bottom middle): read-only. It goes when she does what it says; it is the one thing on
