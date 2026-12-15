@@ -10,6 +10,9 @@
 //   @/world/big/relay.ts).
 // - RED HARBOUR's friendly longships, afloat at its `camp` marks on the water.
 //
+// The first time the view comes within NEAR of a guarded place not yet beaten, what it is and how it is beaten is
+// said once on the passing line (../tag/passing.ts): it is not a tag, nothing there is clicked.
+//
 // Streamed by distance: a place is drawn only while the middle of the view is within STREAM of it (@/life/focus),
 // so the outer sea's places cost nothing till she sails near. Nothing here is saved.
 
@@ -35,8 +38,11 @@ import { empireOf } from '../empire';
 import longships from '../fighting/foes/longship/longship.rules';
 import { LONGSHIP_SIZE } from '../fighting/foes/longship/longship.show';
 import { nationsOf } from '../nations/show';
+import { t } from '@/i18n';
+import { placeName } from '../sea/acts/place.act';
+import { passLine } from '../tag/passing';
 import { appView, rough } from '../view';
-import { bandOf } from './guarded.rules';
+import { bandOf, isArmedTower } from './guarded.rules';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Columns from the middle of the view within which a place is drawn. */
@@ -45,6 +51,8 @@ const STREAM = 140;
 const READ = 0.4;
 /** Her banner's size on an outpost's pole (the Red Fort's). */
 const OURS_K = 0.78;
+/** Columns from the middle of the view at which a guarded place says what it is. */
+const NEAR = 70;
 /** A tent's blast (a bomb is 1). */
 const TENT_BLAST = 0.55;
 
@@ -76,10 +84,16 @@ interface State {
   done: Set<string>;
   out: Set<string>;
   blasted: Set<string>;
+  said: Set<string>;
   readIn: number;
 }
 
-const isShown = (p: WorldPlace): boolean => p.kind === 'outpost' || p.kind === 'raider-camp' || p.kind === 'red-harbour';
+/** A guarded place's line as she comes near, or null. */
+const nearLine = (p: WorldPlace): string | null =>
+  p.kind === 'outpost' ? 'outpost.near' : p.kind === 'raider-camp' ? 'raider-camp.near' : isArmedTower(p) ? 'watchtower.armed-near' : null;
+
+const cap = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+const isShown = (p: WorldPlace): boolean => p.kind === 'outpost' || p.kind === 'raider-camp' || p.kind === 'red-harbour' || isArmedTower(p);
 
 function spawn(st: State, p: WorldPlace): Drawn {
   const stage = st.stage, M = st.m;
@@ -243,7 +257,7 @@ function read(st: State): WorldPlace[] {
 
 export default defineSystem<State>({
   id: 'lights.guarded-places',
-  create: (ctx) => ({ stage: ctx.stage, m: new Array(16).fill(0) as Mat4, world: null, drawn: new Map(), taken: new Set(), done: new Set(), out: new Set(), blasted: new Set(), readIn: 0 }),
+  create: (ctx) => ({ stage: ctx.stage, m: new Array(16).fill(0) as Mat4, world: null, drawn: new Map(), taken: new Set(), done: new Set(), out: new Set(), blasted: new Set(), said: new Set(), readIn: 0 }),
   sync(st, next) {
     st.world = next.shape.world;
   },
@@ -253,7 +267,13 @@ export default defineSystem<State>({
       const list = read(st);
       const f = lifeFocus();
       for (const p of list) {
-        const near = !f || Math.hypot(p.x - f.x, p.z - f.z) <= STREAM;
+        const far = f ? Math.hypot(p.x - f.x, p.z - f.z) : 0;
+        const near = !f || far <= STREAM;
+        const line = nearLine(p);
+        if (f && line && far <= NEAR && !st.said.has(p.id) && !st.taken.has(p.id) && !st.done.has(p.id)) {
+          st.said.add(p.id);
+          passLine(st.stage, { key: `guarded:${p.id}`, text: cap(t(line, { name: placeName(p) })), life: 6 });
+        }
         const d = st.drawn.get(p.id);
         if (near && !d) st.drawn.set(p.id, spawn(st, p));
         else if (!near && d) {

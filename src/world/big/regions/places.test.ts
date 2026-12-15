@@ -3,7 +3,7 @@
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyZ, setMapSize } from '@/core/grid';
-import { BLOCK, CHART_SIZE } from '../chart';
+import { BLOCK, CHART_SIZE, SLOTS } from '../chart';
 import { generateEmpireWorld, LANDING, type EmpireWorld } from '../empire-world';
 import { placeOf, poseOf, turnXZ } from '../places';
 import { REGIONS } from './index';
@@ -25,13 +25,14 @@ const fromLine = (v: number): number => Math.min(v % BLOCK, BLOCK - 1 - (v % BLO
 describe('the regions’ places', () => {
   test('every place in a table has a recipe, and each id is one place', () => {
     expect(REGIONS.map((r) => r.id)).toContain('greenwood');
+    expect(REGIONS.map((r) => r.id)).toContain('red-sails-waters');
     for (const r of REGIONS) {
       expect(new Set(r.places.map((p) => p.id)).size, r.id).toBe(r.places.length);
       expect(r.places.filter((p) => p.signature).length, r.id).toBeLessThanOrEqual(1);
       for (const p of r.places) expect(placeOf(p.kind, p.variant), `${r.id}.${p.id}`).not.toBeNull();
     }
     const kinds = new Set(REGIONS.flatMap((r) => r.places.map((p) => p.kind)));
-    for (const k of ['fishing-village', 'trading-post', 'lone-house', 'wreck', 'small-island', 'ruin', 'shrine', 'watchtower']) expect(kinds).toContain(k);
+    for (const k of ['fishing-village', 'trading-post', 'lone-house', 'wreck', 'small-island', 'ruin', 'shrine', 'watchtower', 'outpost', 'raider-camp']) expect(kinds).toContain(k);
   });
 
   test('places at least 40 apart middle to middle and 10 edge to edge', () => {
@@ -75,8 +76,12 @@ describe('the regions’ places', () => {
         expect(world.blocks.has(c), p.id).toBe(true);
         expect(Math.min(fromLine(keyX(c)), fromLine(keyZ(c))), `${p.id} piece`).toBeGreaterThanOrEqual(12);
       }
-      // Nothing within 24 of a wonder's box.
-      for (const w of plan.wonders ?? []) expect(gap(p.box, w.box), `${p.id}–${w.id}`).toBeGreaterThanOrEqual(24);
+      // Nothing within 24 of a wonder's box; (World 08) but a guarded wonder's outposts, which may stand in its ring
+      // (clear of its box by 6).
+      for (const w of plan.wonders ?? []) {
+        const ring = p.kind === 'outpost' && !!SLOTS.find((s) => s.id === w.id)?.guarded && p.region === REGIONS.find((r) => r.wonder === w.id)?.id;
+        expect(gap(p.box, w.box), `${p.id}–${w.id}`).toBeGreaterThanOrEqual(ring ? 6 : 24);
+      }
       // None on a road light or a bell buoy. (No region has any yet: World 06's step 6 is not built, so these lists
       // are empty and this is a check kept for when they come.)
       for (const r of REGIONS) {
