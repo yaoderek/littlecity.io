@@ -1017,5 +1017,19 @@
   "Farming village": "农家小村",
   "Hill town": "山丘小镇",
   "Garden town": "花园小镇",
-  "Welcome to Empire mode": "欢迎来到帝国模式"
+  "Welcome to Empire mode": "欢迎来到帝国模式",
+  "Pathfinder": "探路船",
+  "Frigate": "护卫舰",
+  "Sails far into the dark": "驶向远方的黑暗",
+  "Built to fight": "为战斗而造",
+  "laying the keel": "正在铺龙骨",
+  "ribs going up": "正在立肋骨",
+  "planking her": "正在铺船壳板",
+  "stepping the mast": "正在竖桅杆",
+  "{stage} · {seconds} s": "{stage} · {seconds} 秒",
+  "Speed": "速度",
+  "Guns": "火炮",
+  "Sight": "视野",
+  "Explore": "探索",
+  "Fight": "战斗"
 }

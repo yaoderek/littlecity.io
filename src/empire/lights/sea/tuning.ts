@@ -16,7 +16,7 @@ export const KIT_PIECES: readonly KitPiece[] = ['oil'];
 export const LIT_WATER = 30;
 
 /** A lamp's reach past lit water, columns, by what sails: the first boat and a skiff 45, a cog 80, a galleon 140. The dinghy has none. */
-export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140 } as const;
+export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100 } as const;
 /** Past her lamp's reach she ships water over this many columns; at its end she founders. */
 export const TAKING = 8;
 /** Her top speed in a heavy sea (past her reach, or in a rough patch she does not ride); a cog or galleon riding a rough patch. */
@@ -28,6 +28,10 @@ export const CRAFT = {
   skiff: { top: 3.0, turn: 50 },
   cog: { top: 2.2, turn: 36 },
   galleon: { top: 1.9, turn: 28 },
+  /** (Sea 22, World's S-pathfinder) The explorer: nearly a skiff's pace on a long hull. */
+  pathfinder: { top: 2.8, turn: 46 },
+  /** (Sea 22, World's F-frigate) The fighting ship: faster and handier than the galleon. */
+  frigate: { top: 2.4, turn: 40 },
   dinghy: { top: 1.5, turn: 60 },
 } as const;
 export type CraftKind = keyof typeof CRAFT;
@@ -68,9 +72,29 @@ export const SHIPS = {
   skiff: { price: 150, minutes: 0.25, slip: 0, trades: false },
   cog: { price: 400, minutes: 0.5, slip: 6, trades: true },
   galleon: { price: 5000, minutes: 1.5, slip: 8, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
+  // (Sea 22, World's cards S-pathfinder and F-frigate) The explorer, 45 s on a six slip; the fighting ship, 60 s on an
+  // eight. Neither trades: one is for the edge of the dark, the other for a fight.
+  pathfinder: { price: 1800, minutes: 0.75, slip: 6, trades: false },
+  frigate: { price: 2400, minutes: 1, slip: 8, trades: false },
 } as const;
 
-export const SHIP_KINDS = ['skiff', 'cog', 'galleon'] as const;
+export const SHIP_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate'] as const;
+
+/** (Sea 22) The yard's two rows: ships for exploring and ships for fighting, each cheapest first. */
+export const SHIP_ROWS = { explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate'] } as const;
+
+/**
+ * (Sea 22) What the slip is doing, by the rules' progress (0–1): the keel laid, the ribs going up, the planking,
+ * the mast stepped; a quarter each. The yard draws the hull at the stage (src/life/lights/ships/yard.system.ts)
+ * and its card says it in words with the seconds left (src/ui/lights/shipyard.ts).
+ */
+export const BUILD_STAGES = ['keel', 'ribs', 'planks', 'mast'] as const;
+export type BuildStage = (typeof BUILD_STAGES)[number];
+export function buildStageOf(progress: number): { stage: BuildStage; within: number } {
+  const p = Math.max(0, Math.min(0.999999, progress)) * BUILD_STAGES.length;
+  const i = Math.floor(p);
+  return { stage: BUILD_STAGES[i]!, within: p - i };
+}
 
 /**
  * A ship on a route to a friendly town: 0.42 gold/s at standing 50 (Home 03's ×0.35 of the old 1.2, Platform 05b),

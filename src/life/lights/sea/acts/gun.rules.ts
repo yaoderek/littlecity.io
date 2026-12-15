@@ -40,7 +40,7 @@ import { craftKey, goneOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type 
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
-import { SHIP_WAR } from '@/empire/lights/tuning';
+import { broadside, reloadOf, SHIP_WAR } from '@/empire/lights/tuning';
 import { directionOf } from '@/empire/voyage/sailing';
 import { shotOf, SHOT } from '../../fighting/blast/arc';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
@@ -88,7 +88,7 @@ export const own = FOE_HULL * Math.SQRT2;
 /** Half her hull (columns): reach is measured from her bow, her middle or her stern (as ./act.ts does). */
 const HALF = 1.5;
 
-export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'dinghy';
+export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'dinghy';
 
 /** Where she is and what she is, as the act tells it at the helm. */
 export interface GunHer {
@@ -254,7 +254,7 @@ export default defineRules<GunBag, Gun>({
     /** The weapons on a craft, the longest reach first (none going down: Fighting 12). */
     const armsOf = (craft: GunHer['craft']): GunKind[] => {
       if (goneOf(ctx, craft)) return [];
-      if (craft.kind !== 'first' && craft.kind !== 'cog' && craft.kind !== 'galleon') return [];
+      if (craft.kind === 'skiff' || craft.kind === 'dinghy') return [];
       const names = new Set(bag.fits?.[craftKey(craft)] ?? []);
       return GUNS.filter((g) => (g === LONG ? longOf(craft) > 0 : names.has(g.name) && g.fits.includes(craft.kind as GunCraft)));
     };
@@ -274,7 +274,7 @@ export default defineRules<GunBag, Gun>({
     const gunKey = (g: GunKind, h: GunHer, f: { x: number; z: number }): string => {
       const c = h.craft.kind === 'first' ? 'first' : `${h.craft.kind}-${h.craft.ship ?? 0}`;
       if (g !== LONG) return `${c}:${g.name}`;
-      return h.craft.kind === 'galleon' ? `${c}-${offBow(h, f).side}` : c;
+      return broadside(h.craft.kind) ? `${c}-${offBow(h, f).side}` : c;
     };
     const isLoaded = (g: GunKind, h: GunHer, f: { x: number; z: number }): boolean => (loaded.get(gunKey(g, h, f)) ?? 0) <= s.played + 1e-6;
     /** Seconds till this gun is loaded aiming at a point (0: loaded). */
@@ -463,7 +463,7 @@ export default defineRules<GunBag, Gun>({
             balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight }));
           }
           bag.shots++;
-          loaded.set(gunKey(g, h, f), t + g.reload);
+          loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload));
           gunFiredAt(ctx, h.x, h.z); // (a town in reach of her gun cools: Neighbours 02b)
           return true;
         },
@@ -483,7 +483,7 @@ export default defineRules<GunBag, Gun>({
             balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r } }));
           }
           bag.shots++;
-          loaded.set(gunKey(g, h, a), t + (g.handReload ?? g.reload));
+          loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload));
           gunFiredAt(ctx, h.x, h.z);
           return true;
         },

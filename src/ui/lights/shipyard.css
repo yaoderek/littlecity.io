@@ -4,13 +4,10 @@
 .lc-ship-pic { width: 30px; height: 22px; }
 /* The yard's card: each boat's hull drawn larger. */
 .lc-yard-card .lc-ship-offer .lc-ship-pic, .lc-yard-card .lc-ship-building .lc-ship-pic { width: 36px; height: 27px; }
-.lc-yard-card .lc-ship-foot .lc-deal-line { padding-left: 43px; }
-/* A boat not yet for this slip: what it lacks on its own line under what she is for. */
-.lc-yard-card .lc-ship-too-big .lc-ship-foot { flex-direction: column; align-items: flex-start; gap: 0; }
 .lc-yard-card .lc-ship-too-big .lc-ship-why { max-width: none; padding-left: 43px; text-align: left; }
 .lc-yard-card .lc-deal-head { flex-wrap: nowrap; }
 .lc-ship-name { font-weight: 700; }
-/* Her price and minutes, at the row's end; it shakes when the gold is short. */
+/* Her price, on her button (pencilled: at the row's end); it shakes when the gold is short. */
 .lc-ship-price { display: inline-block; margin-left: auto; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .lc-ship-price.lc-shake { animation: lc-shake 0.34s ease-in-out; color: var(--lc-refuse); }
 /* Not yet for this slip: pencilled in (her lines dashed and grey, no paint), with what it lacks. */
@@ -21,10 +18,31 @@
 .lc-ship-too-big .lc-ship-price,
 .lc-ship-too-big .lc-deal-line { opacity: 0.45; }
 .lc-ship-why { flex: none; max-width: 52%; font-size: 12px; font-weight: 600; font-style: italic; opacity: 0.8; text-align: right; }
-/* Her line and her button on one row: a row is two lines, so three ships fit the card without scrolling. */
-.lc-lights-card-body .lc-ship-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
-.lc-ship-foot .lc-deal-line { padding-left: 37px; }
 .lc-ship-build { flex: none; min-width: 62px; padding-top: 3px; padding-bottom: 3px; }
 .lc-ship-build[aria-disabled='true'] { opacity: 0.55; }
 .lc-ship-trading { font-weight: 700; }
 .lc-ship-towns { flex-direction: column; }
+
+/* (Sea 22) The yard's two rows, Explore and Fight: a small heading each; a ship a row of two lines (her hull, her
+   name and her button with the price on it; under them three plain bars, each with its word). The card keeps the
+   trader's card's width: the body only takes the close button's margin below the title. */
+.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; }
+.lc-ship-row { margin: 7px 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
+.lc-ship-row:first-child { margin-top: 2px; }
+.lc-yard-card .lc-ship-offer { margin-bottom: 6px; }
+.lc-yard-card .lc-ship-offer .lc-deal-words p { margin: 0; }
+.lc-yard-card .lc-ship-offer .lc-ship-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-yard-card .lc-ship-build { display: inline-flex; align-items: baseline; gap: 5px; margin-left: auto; padding-left: 9px; padding-right: 9px; }
+.lc-yard-card .lc-ship-build .lc-ship-price { margin-left: 0; }
+.lc-yard-card .lc-ship-too-big .lc-deal-head .lc-ship-price { margin-left: auto; }
+.lc-ship-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding-left: 43px; margin: 0; }
+.lc-ship-bar { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lc-ship-bar-word { font-size: 10px; line-height: 1.15; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-ship-bar-track { display: block; height: 4px; border-radius: 2px; background: rgba(58, 47, 42, 0.13); overflow: hidden; }
+.lc-ship-bar-fill { display: block; height: 100%; border-radius: 2px; background: #c08a48; }
+.lc-ship-too-big .lc-ship-bars { opacity: 0.45; }
+.lc-ship-too-big .lc-ship-bar-fill { background: repeating-linear-gradient(90deg, #8a8178 0 3px, transparent 3px 5px); }
+.lc-yard-card .lc-ship-too-big p.lc-ship-why { margin: 2px 0 0; }
+/* On the slip: what the wrights are at and the seconds left, in words. */
+.lc-ship-stage { padding-left: 43px; font-size: 12.5px; font-weight: 600; }
+.lc-yard-card .lc-ship-building .lc-ship-bars { margin-top: 4px; }

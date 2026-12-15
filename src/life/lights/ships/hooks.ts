@@ -21,7 +21,7 @@ export interface YardOrder {
   /** The rules' ship id. */
   ship: number;
   /** The drawing the hull is built in, and its scale (a skiff: a small cog). */
-  hull: 'cog' | 'galleon';
+  hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate';
   scale: number;
   /** The look of her paint (a seed). */
   look: number;

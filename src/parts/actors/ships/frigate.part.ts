@@ -1,0 +1,77 @@
+// (Sea 22) The frigate: Little Empire's fighting ship, built in a four-piece yard. Owner: Sea. Never drawn in Free build.
+//
+//   the hull     low and broad, nearly flat in her sheer, dark wood all over with an ochre band along each gun deck
+//   two decks    two rows of gun ports down each side, the lower row just over the water
+//   the masts    three, shorter than a galleon's, courses and topsails on two, a lateen aft
+//
+// Frame: afloat, +Z the bow.
+
+import { compose, rotationX, translation, type Vec3 } from '@/core/mat4';
+import { definePart } from '@/gen/api';
+import { PALETTE, RAMPS } from '@/style/palette';
+import { drawShipHull, sidePanel, wale } from './hull';
+import { drawMast, line, lantern, prism, shrouds } from './kit';
+import { shipPaint, type ShipPaint } from './paint';
+import { onMast, rigOf, type ShipRig } from './rig';
+
+/** Her gun ports' stations along her and the two decks' heights (hull frame). */
+export const FRIGATE_PORTS = { t: [0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76], decks: [0.24, 0.5] } as const;
+
+export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint): void {
+  // Dark: the darkest wood all over, an ochre band along each row of ports.
+  const dark: ShipPaint = { ...paint, hull: RAMPS.wood[7]!, upper: RAMPS.wood[7]!, wale: PALETTE.yellow, rail: RAMPS.wood[5]!, bulkhead: RAMPS.wood[3]! };
+  const hull = drawShipHull(b, rig.spec, dark, { boot: 0.06, wale: [0.15, 0.18], waleOut: 0.03 });
+  wale(b, hull, 0.41, 0.44, 0.025, 0.03, 0.95, PALETTE.yellow, 'wale2');
+
+  // Two gun decks showing: a row of ports above each band.
+  b.with({ color: PALETTE.ink, ink: 'ports' }, () => {
+    for (const y of FRIGATE_PORTS.decks) for (const t of FRIGATE_PORTS.t) for (const side of [1, -1]) sidePanel(b, hull, t, y + 0.075, 0.12, 0.1, side, 0.016);
+  });
+
+  // The rudder; a short beak under the bowsprit.
+  b.with({ color: RAMPS.wood[7]!, ink: 'rudder' }, () => {
+    const zs = (y: number): number => hull.z(0, y);
+    prism(b, [[zs(-0.3) - 0.2, -0.3], [zs(-0.3), -0.3], [zs(0.85), 0.85], [zs(0.85) - 0.07, 0.85], [zs(0.2) - 0.2, 0.2]], () => 0.035);
+  });
+  const zs = (y: number): number => hull.z(1, y);
+  b.with({ color: RAMPS.wood[7]!, ink: 'beak' }, () => {
+    prism(b, [[zs(0.2) - 0.15, 0.2], [zs(0.45) + 0.5, 0.45], [zs(0.5) + 0.5, 0.52], [zs(0.66) - 0.1, 0.66]], (z) => 0.08 - 0.05 * Math.min(1, Math.max(0, (z - zs(0.45)) / 0.5)));
+  });
+
+  // Masts, bowsprit, rigging.
+  rig.masts.forEach((m, i) => drawMast(b, m, paint.spar, RAMPS.wood[3]!, `mast${i}`));
+  const bsFoot: Vec3 = [0, 0.78, hull.z(0.94, 0.76)];
+  const elev = 0.38, bsLen = 1.9;
+  b.with({ color: paint.spar, ink: 'bowsprit' }, () => {
+    b.at(compose(translation(bsFoot[0], bsFoot[1], bsFoot[2]), rotationX(Math.PI / 2 - elev)), () => b.lathe([[0.06, -0.3], [0.03, bsLen], [0, bsLen + 0.02]], { segments: 7 }));
+  });
+  const bs = (f: number): Vec3 => [0, bsFoot[1] + Math.sin(elev) * bsLen * f, bsFoot[2] + Math.cos(elev) * bsLen * f];
+  b.with({ color: paint.rope, ink: 'rigging' }, () => {
+    for (const m of rig.masts) {
+      shrouds(b, onMast(m, (m.top ?? m.head * 0.6) - 0.04), (dz) => {
+        const tt = hull.t(m.z + dz - 0.2);
+        const y = hull.rail(tt);
+        return [hull.outer(tt, y) + 0.04, y, hull.z(tt, y)];
+      }, 2, 0.2);
+    }
+    const [fore, main, miz] = rig.masts as [typeof rig.masts[0], typeof rig.masts[0], typeof rig.masts[0]];
+    line(b, onMast(main, main.top! + 0.05), onMast(fore, fore.foot + 0.25));
+    line(b, onMast(fore, fore.top! + 0.05), bs(0.6));
+    line(b, onMast(fore, fore.head - 0.1), bs(0.97));
+    line(b, onMast(miz, miz.top! + 0.04), onMast(main, 1.0));
+  });
+
+  // A hatch amidships, and her stern lantern.
+  b.with({ color: RAMPS.wood[5]!, ink: 'hatch' }, () => b.boxAt([0, 0.6, hull.z(0.4, 0.6)], [0.4, 0.06, 0.26], { skip: ['bottom'] }));
+  rig.lanterns.forEach(([x, y, z], i) => lantern(b, x, y, z, 0.08, `lantern${i}`));
+}
+
+export default definePart({
+  actor: 'frigate',
+  build(item, ctx) {
+    const look = Math.abs(Math.round(item.params?.look ?? 0));
+    const b = ctx.mesh();
+    drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'));
+    return { mesh: b.build(), animated: true };
+  },
+});

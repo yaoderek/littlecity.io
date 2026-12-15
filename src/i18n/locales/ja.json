@@ -1017,5 +1017,19 @@
   "Farming village": "農村",
   "Hill town": "丘の町",
   "Garden town": "庭の町",
-  "Welcome to Empire mode": "エンパイアモードへようこそ"
+  "Welcome to Empire mode": "エンパイアモードへようこそ",
+  "Pathfinder": "探検船",
+  "Frigate": "フリゲート",
+  "Sails far into the dark": "闇の奥まで進む",
+  "Built to fight": "戦うための船",
+  "laying the keel": "竜骨を据えています",
+  "ribs going up": "肋材を立てています",
+  "planking her": "外板を張っています",
+  "stepping the mast": "マストを立てています",
+  "{stage} · {seconds} s": "{stage} · あと{seconds}秒",
+  "Speed": "速さ",
+  "Guns": "大砲",
+  "Sight": "視界",
+  "Explore": "探検",
+  "Fight": "戦い"
 }

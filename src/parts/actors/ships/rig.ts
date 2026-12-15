@@ -14,7 +14,8 @@ import { rand } from '@/core/rand';
 import { freighterRig } from './freighter-rig';
 import { shipShape, smooth, type ShipHull, type ShipHullSpec } from './hull';
 
-export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter'] as const;
+// (Sea 22) The pathfinder and the frigate, Little Empire's yard ships, come last: the parts carry a kind as its index.
+export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate'] as const;
 export type ShipKind = (typeof SHIP_KINDS)[number];
 
 export interface Mast {
@@ -296,6 +297,123 @@ function barge(look: number): ShipRig {
   };
 }
 
+/**
+ * (Sea 22) The pathfinder: Little Empire's explorer. Long and light, low in the water, one tall mast carrying a
+ * course and a topsail, and a lantern on a post at the bow. Read at a glance: half again a cog's length, half her
+ * beam, her mast the tallest single stick on the sea.
+ */
+function pathfinder(look: number): ShipRig {
+  const r = (what: string): number => rand(look, 'pathfinder-rig', what);
+  const spec: ShipHullSpec = {
+    length: 5.0,
+    beam: 1.08,
+    draft: 0.24,
+    widest: 0.48,
+    widestY: 0.2,
+    transom: 0.36,
+    bowPoint: 1.15,
+    stemRake: 0.42,
+    transomRake: 0.3,
+    round: 0.34,
+    vee: 0.8,
+    tumble: 0.04,
+    rail: railOf(0.46, 0.66, 0.15, 0.64, 0.86),
+    decks: [
+      { t0: 0, t1: 0.15, y: 0.66 },
+      { t0: 0.15, t1: 0.86, y: 0.36 },
+      { t0: 0.86, t1: 1, y: 0.56 },
+    ],
+    skin: 0.045,
+    stations: [0, 0.04, 0.09, 0.15, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76, 0.82, 0.86, 0.9, 0.94, 0.97, 1],
+  };
+  const hull = shipShape(spec);
+  const main = mast(hull, 0.56, 5.4, 0.08, 4.05, 0.03 + 0.02 * r('rake'));
+  const k = 1 + (r('sails') - 0.5) * 0.06;
+  const bowY = spec.rail(1) + 0.55;
+  return {
+    kind: 'pathfinder',
+    spec,
+    hull,
+    stern: hull.z(0, 0) - 0.12,
+    bow: hull.z(1, 0.3) + 0.1,
+    halfBeam: spec.beam / 2,
+    masts: [main],
+    sails: [
+      { kind: 'square', mast: 0, at: onMast(main, 2.55), head: 1.85 * k, foot: 2.05 * k, drop: 1.85, belly: 0.36, order: 1 },
+      { kind: 'square', mast: 0, at: onMast(main, 4.35), head: 1.2 * k, foot: 1.6 * k, drop: 1.4, belly: 0.26, order: 0 },
+    ],
+    pennant: { at: onMast(main, main.head - 0.02), length: 1.6 },
+    ensign: { at: [0, spec.rail(0) + 0.6, hull.z(0, spec.rail(0)) + 0.06], length: 0.45 },
+    gangway: [hull.outer(0.5, spec.rail(0.5)), spec.rail(0.5), hull.z(0.5, 0.36)],
+    // Her lantern on its post over the stem (the part draws the post), and a small one astern.
+    lanterns: [[0, bowY, hull.z(1, spec.rail(1)) + 0.02], [0, spec.rail(0) + 0.22, hull.z(0, spec.rail(0)) + 0.1]],
+    oars: null,
+    crew: [[0.2, 0.36, hull.z(0.66, 0.36)], [-0.2, 0.36, hull.z(0.34, 0.36)], [0, 0.66, hull.z(0.08, 0.66)]],
+  };
+}
+
+/**
+ * (Sea 22) The frigate: Little Empire's fighting ship. Low, broad and dark, her sheer nearly flat (no tall castle),
+ * two rows of gun ports down each side, three shorter masts than the galleon's. Built to come about fast and fire.
+ */
+function frigate(look: number): ShipRig {
+  const r = (what: string): number => rand(look, 'frigate-rig', what);
+  const spec: ShipHullSpec = {
+    length: 5.3,
+    beam: 1.78,
+    draft: 0.34,
+    widest: 0.47,
+    widestY: 0.3,
+    transom: 0.6,
+    bowPoint: 0.8,
+    stemRake: 0.4,
+    transomRake: 0.14,
+    round: 0.3,
+    vee: 0.66,
+    tumble: 0.12,
+    rail: railOf(0.7, 0.92, 0.2, 0.8, 0.85),
+    decks: [
+      { t0: 0, t1: 0.2, y: 0.9 },
+      { t0: 0.2, t1: 0.85, y: 0.6 },
+      { t0: 0.85, t1: 1, y: 0.76 },
+    ],
+    skin: 0.05,
+    stations: [0, 0.04, 0.1, 0.16, 0.2, 0.24, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.85, 0.89, 0.93, 0.97, 1],
+  };
+  const hull = shipShape(spec);
+  const rake = 0.03 + 0.03 * r('rake');
+  const masts = [
+    mast(hull, 0.74, 3.7, 0.07, 2.3, rake * 0.6),
+    mast(hull, 0.5, 4.2, 0.08, 2.6, rake),
+    mast(hull, 0.24, 3.1, 0.055, 2.1, rake * 1.3),
+  ];
+  const [fore, main, miz] = masts as [Mast, Mast, Mast];
+  const k = 1 + (r('sails') - 0.5) * 0.06;
+  const sternZ = hull.z(0, spec.rail(0));
+  return {
+    kind: 'frigate',
+    spec,
+    hull,
+    stern: hull.z(0, 0) - 0.05,
+    bow: hull.z(1, 0.5) + 0.55,
+    halfBeam: spec.beam / 2,
+    masts,
+    sails: [
+      { kind: 'square', mast: 0, at: onMast(fore, 2.2), head: 1.6 * k, foot: 1.85 * k, drop: 1.2, belly: 0.3, order: 2 },
+      { kind: 'square', mast: 0, at: onMast(fore, 3.25), head: 1.05 * k, foot: 1.4 * k, drop: 0.9, belly: 0.22, order: 0 },
+      { kind: 'square', mast: 1, at: onMast(main, 2.5), head: 1.8 * k, foot: 2.05 * k, drop: 1.4, belly: 0.34, order: 3 },
+      { kind: 'square', mast: 1, at: onMast(main, 3.7), head: 1.15 * k, foot: 1.55 * k, drop: 1.0, belly: 0.25, order: 1 },
+      { kind: 'lateen', mast: 2, at: onMast(miz, 1.9), head: 0, foot: 0, drop: 0, belly: 0.2, yardFore: [0, -0.55, 0.85], yardAft: [0, 0.9, -1.4], order: 4 },
+    ],
+    pennant: { at: onMast(main, main.head - 0.02), length: 1.5 },
+    ensign: { at: [0, spec.rail(0) + 0.55, sternZ - 0.12], length: 0.55 },
+    gangway: [hull.outer(0.55, spec.rail(0.55)), spec.rail(0.55), hull.z(0.55, 0.6)],
+    lanterns: [[0, spec.rail(0) + 0.2, sternZ + 0.02]],
+    oars: null,
+    crew: [[0.3, 0.6, hull.z(0.6, 0.6)], [-0.3, 0.6, hull.z(0.42, 0.6)], [0, 0.9, hull.z(0.1, 0.9)], [-0.2, 0.76, hull.z(0.9, 0.76)]],
+  };
+}
+
 const RIGS = new Map<string, ShipRig>();
 
 /** The rig of a ship of this kind and look (cached: rigs are pure). */
@@ -303,7 +421,14 @@ export function rigOf(kind: ShipKind, look = 0): ShipRig {
   const k = `${kind}:${look}`;
   let rig = RIGS.get(k);
   if (!rig) {
-    rig = kind === 'galleon' ? galleon(look) : kind === 'cog' ? cog(look) : kind === 'galley' ? galley(look) : kind === 'freighter' ? freighterRig(look) : barge(look);
+    rig =
+      kind === 'galleon' ? galleon(look)
+      : kind === 'cog' ? cog(look)
+      : kind === 'galley' ? galley(look)
+      : kind === 'freighter' ? freighterRig(look)
+      : kind === 'pathfinder' ? pathfinder(look)
+      : kind === 'frigate' ? frigate(look)
+      : barge(look);
     RIGS.set(k, rig);
   }
   return rig;

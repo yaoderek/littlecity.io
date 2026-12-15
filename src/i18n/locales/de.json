@@ -1034,5 +1034,19 @@
   "Farming village": "Bauerndorf",
   "Hill town": "Bergstadt",
   "Garden town": "Gartenstadt",
-  "Welcome to Empire mode": "Willkommen im Imperium-Modus"
+  "Welcome to Empire mode": "Willkommen im Imperium-Modus",
+  "Pathfinder": "Pfadfinder",
+  "Frigate": "Fregatte",
+  "Sails far into the dark": "Segelt weit ins Dunkel",
+  "Built to fight": "Für den Kampf gebaut",
+  "laying the keel": "der Kiel wird gelegt",
+  "ribs going up": "die Spanten gehen hoch",
+  "planking her": "sie wird beplankt",
+  "stepping the mast": "der Mast wird gesetzt",
+  "{stage} · {seconds} s": "{stage} · {seconds} s",
+  "Speed": "Tempo",
+  "Guns": "Kanonen",
+  "Sight": "Sicht",
+  "Explore": "Erkunden",
+  "Fight": "Kämpfen"
 }

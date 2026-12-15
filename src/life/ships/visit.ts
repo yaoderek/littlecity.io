@@ -208,17 +208,19 @@ export const HARBOUR_WINDOW = 96;
 /** Radians a second a ship swings at the quay. */
 const SWING_RATE = 0.085;
 /** How often each kind is chosen when it fits (the biggest most often). */
-const WEIGHT: Record<ShipKind, () => number> = { galleon: () => 5, galley: () => 3, cog: () => 2, barge: () => 0, freighter: () => PORT.freighterWeight };
-const STAY: Record<ShipKind, () => number> = { galleon: () => SHIPS.galleonStay, cog: () => SHIPS.cogStay, galley: () => SHIPS.galleyStay, barge: () => 30, freighter: () => PORT.freighterStay };
+const WEIGHT: Record<ShipKind, () => number> = { galleon: () => 5, galley: () => 3, cog: () => 2, barge: () => 0, freighter: () => PORT.freighterWeight, pathfinder: () => 0, frigate: () => 0 };
+const STAY: Record<ShipKind, () => number> = { galleon: () => SHIPS.galleonStay, cog: () => SHIPS.cogStay, galley: () => SHIPS.galleyStay, barge: () => 30, freighter: () => PORT.freighterStay, pathfinder: () => 30, frigate: () => 30 };
 const GAP: Record<ShipKind, () => [number, number]> = {
   galleon: () => [SHIPS.galleonGapMin, SHIPS.galleonGapMax],
   cog: () => [SHIPS.cogGapMin, SHIPS.cogGapMax],
   galley: () => [SHIPS.galleyGapMin, SHIPS.galleyGapMax],
   barge: () => [30, 60],
   freighter: () => [SHIPS.galleonGapMin, SHIPS.galleonGapMax],
+  pathfinder: () => [30, 60],
+  frigate: () => [30, 60],
 };
-const CREW: Record<ShipKind, number> = { galleon: 3, cog: 2, galley: 2, barge: 1, freighter: 2 };
-const SIZE: Record<ShipKind, number> = { galleon: 0, galley: 1, cog: 2, barge: 3, freighter: -1 };
+const CREW: Record<ShipKind, number> = { galleon: 3, cog: 2, galley: 2, barge: 1, freighter: 2, pathfinder: 2, frigate: 3 };
+const SIZE: Record<ShipKind, number> = { galleon: 0, galley: 1, cog: 2, barge: 3, freighter: -1, pathfinder: 4, frigate: 5 };
 
 /** The berth a call names (the same numbers berths.fact.ts gives it). */
 export function berthOfCall(call: ActorOf<'ship-call'>, berths: readonly Berth[]): Berth | null {
