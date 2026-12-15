@@ -1,4 +1,4 @@
-# First principles (the director, 2026-12-14; waiting on Derek's yes)
+# First principles (the director, 2026-12-14; Derek's yes, same day)
 
 Derek, after playing: everything is confusing; the Red Fort is "a bunch of stick huts"; "I'm thinking like giant
 mega structures, like castles. You want a feeling of wonder." And: "this kind of rule about wonder should really
@@ -69,3 +69,27 @@ the fleet that follows and fires, sinking for good and buying another, the mist 
 One playable thing on the dev site, from a new game: home, a ship, one guarded wonder (the Red Sails' sea
 fortress at showcase scale), the one blast (ships sink, its walls and gun towers crumble), wreckage picked up by
 sailing through it, the fortress's light taken, sunk and bought again. Then Derek plays it. Nothing else first.
+
+## Derek's answers (2026-12-14)
+
+The world is designed by hand first, a real, cool world; the playable slice and the progression are worked
+backwards from it. The Red Fort's meshes are fine: it is an early enemy. The wonders are the mid and late game,
+far beyond it in scale. Cut oil, the Dry Lamp and the cask carrier: E at a lighthouse lights it. The wish bubbles
+over houses (a pink thought bubble with a fish that does nothing on a click) go. A world that big needs dynamic
+rendering: performance is designed in, not found later. Small details may stay or come back later; no runs are
+spent on them now.
+
+## The world chart (the director's design)
+
+A new world, 512 a side, open sea under mist. Home at the south, the scale growing outward like rings in water:
+- **Near home (early):** town-1, Wreckers' Rock, the Red Fort (meshes; early enemies, kept as they are).
+- **The middle sea:** the World Tree (a town in its boughs, the light in its crown), the Upside-Down City
+  hanging from its stalk, the Sky Village on stilts and arch bridges, the Drowned Cathedral (spires and a rose
+  window out of the sea, its light in the tallest spire).
+- **The far sea (guarded, late):** the Sea Wall across a strait, gun towers along it, blown through to pass; the
+  Colossus astride a harbour mouth, the light in its raised hand, sailed between its legs; the Babel Spire in
+  tiers with gun galleries; the Floating Isles chained to the sea floor, waterfalls off their edges; the Red
+  Sails' Star Fortress, dozens of guns, their flagship.
+- **The north, last:** the Great Lighthouse, a tower the size of a mountain, seen from everywhere once the mist
+  thins.
+Each wonder is seen from far off as a silhouette through the mist: that is what makes you sail.
