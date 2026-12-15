@@ -2,7 +2,7 @@
 // (Platform 07). The `beacon` scene (the fitted boat lying off the dead beacon, Relight offered, the gold to pay)
 // with the helm taken, and the guide already past chapter 3 so nothing of it stands over the water. Press E:
 // the beacon is relit, chapter 4 turns at the helm, and nothing but the ring, the lamp's number and "Leave"
-// shows; once the view lifts ashore (or Leave), "Chapter 4: Not alone…" is said within a second, once.
+// shows. (Slice 01b: chapter cards are gone; once she is left, the next note, never a chapter card.)
 
 import { defineScene } from '@/app/ready/scene';
 import { keptOf, STEPS, taughtBefore } from '@/ui/lights/guide/steps';
@@ -10,7 +10,7 @@ import { keptOf, STEPS, taughtBefore } from '@/ui/lights/guide/steps';
 export default defineScene({
   id: 'chapter-at-helm',
   name: 'A chapter turns at the helm',
-  sees: 'At the helm off the dead beacon with Relight offered: nothing over the sea. Press E: chapter 4 turns, still nothing over the sea; left (the view lifts ashore, or Leave), the chapter\'s card within a second.',
+  sees: 'At the helm off the dead beacon with Relight offered: nothing over the sea. Press E: chapter 4 turns, still nothing over the sea; left, the next note (no chapter card).',
   from: 'beacon',
   make({ state, look }) {
     // WRITTEN straight into the save: the guide as a player who has played chapter 3 through keeps it (every

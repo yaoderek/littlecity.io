@@ -264,12 +264,8 @@ export function promisedSaid(phase: 'waits' | 'kept', drawn: string | null, step
 const PEOPLE_2 = 12;
 const PEOPLE_5 = 80;
 
-/**
- * A chapter's beginning, marked once: its name and one line of story. (Platform 07) It waits while nothing can
- * be seen (at a helm, in a fight, while a film plays) and is said first the moment she is left; a chapter
- * already passed is done by that route, so only the latest chapter's card is ever owed.
- */
-const chapterMark = (n: number, text: () => string): Step => ({ id: `chapter-${n}`, chapter: n, kind: 'read', mark: true, when: (f) => f.chapter === n, done: (f) => f.chapter > n, text });
+// (Slice 01b) No chapter cards: a chapter's name and story line no longer stand on the screen. The logbook keeps
+// the goal. One thing on screen at a time.
 
 export const STEPS: readonly Step[] = [
   // (Fighting 03b) A raid's lines, said on this note over anything else while they stand (src/life/lights/raid/kept.ts):
@@ -381,7 +377,6 @@ export const STEPS: readonly Step[] = [
   },
 
   // ── 2. Staying ──
-  chapterMark(2, () => t('Chapter 2: Staying. People must eat.')),
   {
     id: 'sail',
     chapter: 2,
@@ -653,15 +648,6 @@ export const STEPS: readonly Step[] = [
   },
 
   // ── 3. Into the mist ──
-  {
-    // (Home 06b, step 7) After the Flag's moment nothing is said for FLAG_HUSH seconds; then this one note, the
-    // arrow over the beached boat; then the guide is quiet (chapter 3's own notes wait AFTER_FLAG seconds).
-    // A chapter 3 opened from a save has its card as before.
-    ...chapterMark(3, () => t('Chapter 3: Into the mist. Shapes show out there.')),
-    when: (f) => f.chapter === 3 && !flagQuiet(f, FLAG_HUSH),
-    text: (f) => (f.flagFor !== null && f.flagFor !== undefined ? chain.line('firstchain.boat') : t('Chapter 3: Into the mist. Shapes show out there.')),
-    point: (f) => (f.flagFor !== null && f.flagFor !== undefined ? [{ world: 'wreck' }] : []),
-  },
   // (Sea 16) The first boat, step by step: a pier, the mend, the lamp oil, the helm (./boat.ts), each read from
   // the rules' own list (`Facts.boatSteps`). They stand where `repair-save`, `repair`, `fit-out` and `helm` stood.
   ...boatGuide((f) => flagQuiet(f, AFTER_FLAG), item('dock')),
@@ -679,7 +665,6 @@ export const STEPS: readonly Step[] = [
   },
 
   // ── 4. Not alone ──
-  chapterMark(4, () => t('Chapter 4: Not alone. Smoke on the horizon.')),
   {
     id: 'trader',
     chapter: 4,
@@ -718,7 +703,6 @@ export const STEPS: readonly Step[] = [
   },
 
   // ── 5. The town works ──
-  chapterMark(5, () => t('Chapter 5: The town works. It does what you did by hand.')),
   {
     id: 'cart',
     chapter: 5,
@@ -764,8 +748,6 @@ export const STEPS: readonly Step[] = [
   },
 
   // ── 6, 7 ──
-  chapterMark(6, () => t('Chapter 6: Across the water. They will come for you.')),
-  chapterMark(7, () => t('Chapter 7: The Great Light. Rebuild it, and the mist lifts.')),
 ];
 
 /** A step once shown holds at least this long before another takes its place (s): nothing flickers. */

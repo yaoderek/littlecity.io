@@ -147,16 +147,9 @@ describe('the Flag, then quiet', () => {
     expect(flag.when(factsAt(chained({ people: 12, flagOffered: true })))).toBe(true);
   });
 
-  test('after the Flag: nothing for six seconds, one note at the beached boat, then chapter 3 waits', () => {
-    const mark = step('chapter-3');
+  test("after the Flag: no chapter card; the boat's steps wait AFTER_FLAG seconds", () => {
     const at3 = { chapter: 3, knows: { ...KNOWS, chain: true, flag: true }, boat: { repaired: false, cost: 20, oil: false } } as Partial<Facts>;
-    expect(mark.when(factsAt({ ...at3, flagFor: 0 }))).toBe(false);
-    expect(mark.when(factsAt({ ...at3, flagFor: FLAG_HUSH - 0.5 }))).toBe(false);
-    expect(mark.when(factsAt({ ...at3, flagFor: FLAG_HUSH + 0.5 }))).toBe(true);
-    expect(mark.text(factsAt({ ...at3, flagFor: 7 }))).toBe('Chapter 3: Into the mist. That boat could sail again.');
-    expect(mark.point?.(factsAt({ ...at3, flagFor: 7 }))).toEqual([{ world: 'wreck' }]);
-    // A chapter 3 opened from a save, with no moment seen: the chapter's line as it always was.
-    expect(mark.text(factsAt({ ...at3, flagFor: null }))).toBe('Chapter 3: Into the mist. Shapes show out there.');
+    expect(STEPS.some((s) => s.id === 'chapter-3')).toBe(false);
     for (const id of ['boat-pier', 'boat-mend']) {
       const gold = 40;
       at3.boat = { repaired: false, cost: 20, oil: false, pier: id === 'boat-mend' };

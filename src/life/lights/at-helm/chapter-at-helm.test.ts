@@ -1,6 +1,6 @@
 // `ready=chapter-at-helm` (./chapter-at-helm.scene.ts) opens as the shell opens it (src/app/lights-ready.ts
 // `readyScene`), seed 7: off the dead beacon with the helm taken, the guide past chapter 3; relit there, chapter
-// 4 turns at the helm and its card waits until she is left.
+// 4 turns at the helm and nothing is said there. (Slice 01b: no chapter card is said after either.)
 
 import { describe, expect, it } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
@@ -38,7 +38,7 @@ describe('ready=chapter-at-helm', () => {
     expect(took).toBe(1);
   });
 
-  it('relit at the helm, chapter 4 turns; nothing is said until she is left, then its card at once', () => {
+  it('relit at the helm, chapter 4 turns; nothing is said until she is left, and no chapter card then (Slice 01b)', () => {
     const r = readyScene(scene.from, 7, NOW, [], scene);
     const { plan } = r.boot;
     const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
@@ -52,6 +52,6 @@ describe('ready=chapter-at-helm', () => {
     expect(e.relight('beacon')).not.toBeNull();
     expect(e.chapter).toBe(4);
     for (let i = 0; i < 300; i++) expect(turn(p, facts(), true)).toBeNull();
-    expect(turn(p, facts(), false)).toBe('chapter-4');
+    expect(turn(p, facts(), false)).not.toBe('chapter-4');
   });
 });
