@@ -186,7 +186,7 @@ What is left in sailing, biggest first:
 
 ## 14c Result: harbour plans in a window, districts hand over only their own part, ready scenes lend their districts (item 3 half done)
 
-Branch `studio/platform-14c`: three commits, 8804acaa, 853a4066 and 0bfa9725. Measured on the built game (`vite build --minify false`; `tools/empire-speed.mjs`, port 5395, 1440 × 900), before = d04e37ac, with before and after run back to back. The Mac was shared with other sessions all through: frame gaps went up and down by 3× from one run to the next on the same build. The numbers below are the JS time spent inside named functions (`--watch`, added to the tool for this), which the noise leaves alone.
+Branch `studio/platform/14c-last-frames`: three commits, 8804acaa, 853a4066 and 0bfa9725. Measured on the built game (`vite build --minify false`; `tools/empire-speed.mjs`, port 5395, 1440 × 900), before = d04e37ac, with before and after run back to back. The Mac was shared with other sessions all through: frame gaps went up and down by 3× from one run to the next on the same build. The numbers below are the JS time spent inside named functions (`--watch`, added to the tool for this), which the noise leaves alone.
 
 **1. Ship visits (done, 8804acaa).** On a big map a harbour now plans its ships' ways in and out inside a window round the berth, not over the whole world:
 - The window is `HARBOUR_WINDOW` 96 columns each way, and its sea field is made with 32 more round it.
