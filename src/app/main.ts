@@ -88,6 +88,8 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { decodeTown, encodeTown, isTall, loadTown } from '@/world/save';
+import { mineOf } from '@/world/big/relay';
+import { worldsSeq } from '@/world/big/save';
 import type { PostTown } from '@/ui/forum-button';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { setLifeLow } from '@/life/quality';
@@ -781,13 +783,15 @@ const DRESS_SLICE_MS = 4;
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
 if (lightsBoot) {
-  const mineFrom = (lightsBoot.state.empire as { baseSeq?: number | null } | undefined)?.baseSeq ?? start.world.nextSeq;
+  // (World 06) Whose a piece is goes by the empire's baseSeq and the ranges the world laid since (a moved save).
+  const owned = mineOf((lightsBoot.state.empire as Record<string, unknown> | undefined) ?? null);
+  const mineFrom = owned.baseSeq ?? start.world.nextSeq;
   const hasMine = new WeakMap<World, boolean>();
   const mine = (w: World): boolean => {
     let got = hasMine.get(w);
     if (got === undefined) {
       got = false;
-      for (const b of w.blocks.values()) if (b.seq >= mineFrom) got = true;
+      for (const b of w.blocks.values()) if (!worldsSeq(b.seq, mineFrom, owned.laid)) got = true;
       hasMine.set(w, got);
     }
     return got;

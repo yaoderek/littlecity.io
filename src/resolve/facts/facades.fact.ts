@@ -173,7 +173,7 @@ export const facades = defineFact<Facades>('facades', (f) => {
     if (kept && kept.list === mine && keys.region(kept.x0, kept.z0, kept.x1, kept.z1, k2) && saltKey(k2, FACTS.alleyMin).a === kept.a && k2.b === kept.b) {
       digest = kept.digest;
     } else {
-      const box = { x0: 99, z0: 99, x1: -1, z1: -1 };
+      const box = { x0: Infinity, z0: Infinity, x1: -1, z1: -1 };
       const flags = mine.map((fc) => inAlley(look, neighbor(fc.cell, fc.dir), box));
       if (flags.some((v, i) => v !== mine![i]!.alley)) {
         mine = mine.map((x, i) => ({ ...x, alley: flags[i]! }));

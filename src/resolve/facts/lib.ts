@@ -88,7 +88,7 @@ export interface Box {
   y1: number;
 }
 export function boxOf(cells: readonly CellKey[]): Box {
-  const b: Box = { x0: 99, z0: 99, x1: -1, z1: -1, y0: 99, y1: -1 };
+  const b: Box = { x0: Infinity, z0: Infinity, x1: -1, z1: -1, y0: Infinity, y1: -1 }; // (World 06: was 99, a 48 map's)
   for (const c of cells) {
     const x = keyX(c), y = keyY(c), z = keyZ(c);
     if (x < b.x0) b.x0 = x;
