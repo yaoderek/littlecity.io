@@ -123,13 +123,15 @@ export type FleetOrder =
   | { kind: 'sail'; x: number; z: number }
   | { kind: 'fire'; foe: string }
   | { kind: 'land'; x: number; z: number; wx: number; wz: number; since: number | null }
-  | { kind: 'home' };
+  | { kind: 'home'; at?: { x: number; z: number } };
 
 interface Out {
   x: number;
   z: number;
   heading: number;
   order: FleetOrder | null;
+  /** (Lighthouses 08b) Lying moored at a pier of hers that is not home (`home` with `at` done): she leaves her there till she casts off. */
+  moored?: boolean;
 }
 
 export interface Ashore {
@@ -140,6 +142,8 @@ export interface Ashore {
 
 export interface FleetBag {
   home: { x: number; z: number } | null;
+  /** (Lighthouses 08b) Her other piers (a fort's jetty she has won): her ships moor there too, and cast off from there with her. */
+  piers: { x: number; z: number }[];
   /** Each ship out of harbour by her key (`first`, `cog-3`). */
   out: Record<string, Out>;
   /** Squads set down by a landing, by id: where and when. */
@@ -242,6 +246,9 @@ export interface Fleet {
   say(): void;
   /** The home pier (the shell tells it: the first boat's berth). */
   moor(x: number, z: number): void;
+  /** (Lighthouses 08b) A pier of hers besides home (a won fort's jetty): let go of the helm near it, her ships moor round it. */
+  pier(x: number, z: number): void;
+  readonly piers: readonly { x: number; z: number }[];
   /** Lays a ship out at (x, z) now (a prepared scene, or the shell). */
   lay(ship: FleetShip, x: number, z: number, heading: number): boolean;
   /** The shell tells where each ship lies drawn (her berth): a ship casting off with her starts from there. */
@@ -263,7 +270,10 @@ function readOrder(x: unknown): FleetOrder | null {
   const o = rec(x);
   // (Order 11) A clicked `sail` or `fire` of an older save is let go: the ship joins her line, or goes home.
   if (o.kind === 'land' && fin(o.x, o.z, o.wx, o.wz)) return { kind: 'land', x: o.x as number, z: o.z as number, wx: o.wx as number, wz: o.wz as number, since: fin(o.since) ? (o.since as number) : null };
-  if (o.kind === 'home') return { kind: 'home' };
+  if (o.kind === 'home') {
+    const a = rec(o.at);
+    return fin(a.x, a.z) ? { kind: 'home', at: { x: a.x as number, z: a.z as number } } : { kind: 'home' };
+  }
   return null;
 }
 
@@ -301,16 +311,25 @@ export default defineRules<FleetBag, Fleet>({
       if (!/^(first|(cog|galleon|skiff)-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
       const order = readOrder(v.order);
       // (Fighting 12) A ship going home in the save (a crippled one, before order 12) lies at her mooring, whole.
-      if (order?.kind === 'home') continue;
-      out[k] = { x: v.x as number, z: v.z as number, heading: num(v.heading, 0), order };
+      if (order?.kind === 'home' && !order.at) continue;
+      // (Lighthouses 08b) One on her way to moor at another pier of hers lies where she was, moored.
+      const moored = v.moored === true || order?.kind === 'home';
+      out[k] = { x: v.x as number, z: v.z as number, heading: num(v.heading, 0), order: order?.kind === 'home' ? null : order, ...(moored ? { moored: true } : {}) };
     }
     const ashore: Record<string, Ashore> = {};
     for (const [k, raw] of Object.entries(rec(o.ashore))) {
       const v = rec(raw);
       if (/^\d+$/.test(k) && fin(v.x, v.z)) ashore[k] = { x: v.x as number, z: v.z as number, at: num(v.at, 0) };
     }
+    const piers: { x: number; z: number }[] = [];
+    if (Array.isArray(o.piers))
+      for (const raw of o.piers.slice(0, 8)) {
+        const v = rec(raw);
+        if (fin(v.x, v.z)) piers.push({ x: v.x as number, z: v.z as number });
+      }
     return {
       home: fin(h.x, h.z) ? { x: h.x as number, z: h.z as number } : null,
+      piers,
       out,
       ashore,
       shots: Math.max(0, Math.floor(num(o.shots, 0))),
@@ -439,11 +458,13 @@ export default defineRules<FleetBag, Fleet>({
 
     // ── the home pier's moorings ──
     let moorCache: { key: string; spots: { x: number; z: number }[] } | null = null;
-    /** Open water round the home pier, FLEET.moor apart, nearest first (as many as she has ships). */
-    function moorings(n: number): { x: number; z: number }[] {
-      const home = bag.home;
+    /** Open water round the home pier (or another of hers), FLEET.moor apart, nearest first (as many as she has ships). */
+    function moorings(n: number, home: { x: number; z: number } | null = bag.home): { x: number; z: number }[] {
       if (!home || !seaNow()) return [];
-      const key = `${home.x},${home.z},${n}`;
+      // (Lighthouses 08b) At another pier of hers they lie as they came in, any way round: a hull's length and
+      // FLEET.apart between middles, so no two touch whichever way they lie.
+      const apart = home === bag.home ? FLEET.moor : Math.max(FLEET.moor, Math.max(...afloat().map((k) => drawn(k, { x: 0, z: 0, heading: 0 }).long)) + FLEET.apart);
+      const key = `${home.x},${home.z},${n},${apart}`;
       if (moorCache?.key === key) return moorCache.spots;
       const cx = Math.floor(home.x), cz = Math.floor(home.z);
       const cells: { x: number; z: number; d: number }[] = [];
@@ -456,17 +477,27 @@ export default defineRules<FleetBag, Fleet>({
       const spots: { x: number; z: number }[] = [];
       for (const c of cells) {
         if (spots.length >= n) break;
-        if (spots.every((p) => Math.hypot(p.x - c.x, p.z - c.z) >= FLEET.moor - 1e-9)) spots.push({ x: c.x, z: c.z });
+        if (spots.every((p) => Math.hypot(p.x - c.x, p.z - c.z) >= apart - 1e-9)) spots.push({ x: c.x, z: c.z });
       }
       moorCache = { key, spots };
       return spots;
     }
-    /** Where a ship lies moored (null: the home pier is not known). */
-    function mooringOf(key: string): { x: number; z: number } | null {
+    /** Where a ship lies moored (null: the home pier is not known), at home or at another pier of hers. */
+    function mooringOf(key: string, pier?: { x: number; z: number }): { x: number; z: number } | null {
       const all = afloat();
       const i = all.indexOf(key);
       if (i < 0) return null;
-      return moorings(all.length)[i] ?? null;
+      return moorings(all.length, pier ?? bag.home)[i] ?? null;
+    }
+    /** (Lighthouses 08b) The pier of hers nearest (x, z) within `r` columns: home, or another (null: none). */
+    function pierNear(x: number, z: number, r: number): { x: number; z: number; home: boolean } | null {
+      let best: { x: number; z: number; home: boolean } | null = null, bd = r;
+      const all = [...(bag.home ? [{ ...bag.home, home: true }] : []), ...bag.piers.map((p) => ({ ...p, home: false }))];
+      for (const p of all) {
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (d <= bd) (best = p), (bd = d);
+      }
+      return best;
     }
     /** Where a ship is now: in her hand, out, or moored. */
     function whereOf(key: string): { x: number; z: number; heading: number } | null {
@@ -566,8 +597,8 @@ export default defineRules<FleetBag, Fleet>({
       const her = atHelmOf(ctx);
       if (!her) return false;
       const hk = helmKey();
-      if (!bag.home || Math.hypot(her.x - bag.home.x, her.z - bag.home.z) > FLEET.castOff) return true;
-      return Object.entries(bag.out).some(([k, o]) => k !== hk && o.order?.kind !== 'home' && o.order?.kind !== 'sail');
+      if (!pierNear(her.x, her.z, FLEET.castOff)) return true;
+      return Object.entries(bag.out).some(([k, o]) => k !== hk && !o.moored && o.order?.kind !== 'home' && o.order?.kind !== 'sail');
     };
     /** Gives each of these ships her order from where she lies: how many. */
     function give(keys: string[], make: (keys: string[]) => Map<string, FleetOrder>): number {
@@ -1014,6 +1045,14 @@ export default defineRules<FleetBag, Fleet>({
         bag.home = { x, z };
         moorCache = null;
       },
+      pier(x, z) {
+        if (!fin(x, z) || pierNear(x, z, FLEET.moor)) return;
+        bag.piers.push({ x, z });
+        ctx.emit('changed', null);
+      },
+      get piers() {
+        return bag.piers;
+      },
       lay(ship, x, z, heading) {
         const key = keyOf(ship);
         if (!key || !fin(x, z, heading)) return false;
@@ -1087,14 +1126,16 @@ export default defineRules<FleetBag, Fleet>({
             if (!o) {
               castOff(key);
               changed = true;
-            } else if (o.order?.kind === 'home') {
-              o.order = null;
+            } else if (o.order?.kind === 'home' || o.moored) {
+              o.order = o.order?.kind === 'home' ? null : o.order;
+              delete o.moored;
               changed = true;
             }
           }
         const line = lead && her ? stations(withHer().filter((k) => bag.out[k]!.order?.kind !== 'land' && bag.out[k]!.order?.kind !== 'sail'), her) : new Map<string, { x: number; z: number; heading: number }>();
-        // Let go of the helm near home, her ships go home; further off they lie where they are.
-        const nearHome = !!bag.home && !!herWas && Math.hypot(herWas.x - bag.home.x, herWas.z - bag.home.z) <= FLEET.mooring;
+        // Let go of the helm near home, her ships go home; near another pier of hers, they moor round it; further
+        // off they lie where they are.
+        const nearPier = herWas ? pierNear(herWas.x, herWas.z, FLEET.mooring) : null;
         for (const key of ships) {
           const o = bag.out[key];
           // In her hand: where she is, and nothing else.
@@ -1102,8 +1143,8 @@ export default defineRules<FleetBag, Fleet>({
             if (o) Object.assign(o, { x: her!.x, z: her!.z, heading: her!.heading });
             continue;
           }
-          if (o && !lead && !gone(key) && nearHome && (o.order === null || o.order.kind === 'fire')) {
-            o.order = { kind: 'home' };
+          if (o && !lead && !gone(key) && nearPier && !o.moored && (o.order === null || o.order.kind === 'fire')) {
+            o.order = nearPier.home ? { kind: 'home' } : { kind: 'home', at: { x: nearPier.x, z: nearPier.z } };
             changed = true;
           }
           if (o) {
@@ -1119,9 +1160,12 @@ export default defineRules<FleetBag, Fleet>({
             } else if (!lead && o.order?.kind === 'fire') o.order = null;
             const order = o.order;
             if (order?.kind === 'home') {
-              const m = mooringOf(key);
+              const m = mooringOf(key, order.at);
               if (m && sail(key, o, m.x, m.z, dt)) {
-                delete bag.out[key];
+                if (order.at) {
+                  o.order = null;
+                  o.moored = true;
+                } else delete bag.out[key];
                 changed = true;
                 continue;
               }

@@ -8,7 +8,8 @@
 //     `setBattleShips`), for the band of longships laid there is drawn by its own show, and sinks;
 //   - while it stands, a tag over the beacon as she nears it: "The Red Sails hold it: sink their longships, then
 //     storm the gate";
-//   - all five down, once: "Their harbour is open: land your squads", over the landing beach.
+//   - all five down, once: "Their harbour is open: land your squads", over the landing beach;
+//   - (08b) beaten, its jetty is a pier of hers (the fleet's `pier`): her ships moor round it.
 //
 // Beaten, the nation's ships are its own again (two kept as hers, its drawing's own), and the gift's line is
 // price.show's. Caps: one tag, one line.
@@ -21,6 +22,7 @@ import { nationsOf, setBattleShips } from '@/life/lights/nations/show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { sayAtSea } from '@/life/lights/sea/show';
 import type { WorldNation } from '@/world/big/nations';
+import fleet from '../../fighting/fleet/fleet.rules';
 import { drawLighthouse } from '../slot';
 import lines from './red-fort.lines';
 import redFort, { N, NATION, SHIPS } from './red-fort.rules';
@@ -67,6 +69,13 @@ export default defineSystem<State>({
     if (!me || !fort) return;
     if (!me.site() && !me.beaten()) me.settle(fort);
     const beaten = me.beaten();
+    // (08b) Won, its jetty is a pier of hers: her ships moor there, and she casts off from it.
+    const p = fort.piers[0];
+    const fl = beaten && p ? contentOf(e!, fleet) : null;
+    if (fl && p) {
+      const jx = p.x + 0.5 + p.dx * (p.n / 2), jz = p.z + 0.5 + p.dz * (p.n / 2);
+      if (!fl.piers.some((q) => Math.hypot(q.x - jx, q.z - jz) < 1)) fl.pier(jx, jz);
+    }
     // Their drawn ships step aside while the band lies at their berths (and while it has sunk there).
     const out = beaten || !me.site() ? 0 : SHIPS;
     if (out !== st.out) {
