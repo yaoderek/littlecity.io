@@ -297,6 +297,18 @@ export class Director {
     return bomb;
   }
 
+  /**
+   * A bomb's blast now, with no bomb falling first (Empire's cannonballs, which come down on blocks: Slice 02).
+   * The same blast as a bomb's (`power` its size: a bomb is 1), drawn and heard the same. Free never calls it.
+   */
+  blastNow(point: readonly [number, number, number], power = 1): BlastEvent {
+    this.open();
+    const blast = this.engine.blast(point, power);
+    this.emit({ type: 'blast', bomb: this.nextBomb++, blast });
+    for (const cell of blast.lit) this.emit({ type: 'lit', cell });
+    return blast;
+  }
+
   /** Shockwaves on their way out, and the hits still ahead of each. */
   private waves: { t: number; hits: Hit[]; next: number }[] = [];
   /** Edits the director makes itself (the crater), handed to the game with the engine's on the next flush. */

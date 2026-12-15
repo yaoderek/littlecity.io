@@ -30,6 +30,10 @@
 // Its bag (`state.content.gun`): whether the first boat's long gun is fitted, how many shots have been fired (so
 // the same seed and moves give the same falls after a load), the other weapons fitted by craft (`fits`, by
 // `craftKey`) and each foe's part of a hit (`part`). Reloads and balls in the air are not saved.
+//
+// One blast (Slice 02): a ball whose arc meets a standing block on its way (a wall, a tower, a town's house) comes
+// down there (`shotOf`, ../../fighting/blast/arc.ts): its fall has the height it came down at (`y`), the drawing
+// makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
 import { rand } from '@/core/rand';
 import { craftKey, goneOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
@@ -38,6 +42,7 @@ import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { SHIP_WAR } from '@/empire/lights/tuning';
 import { directionOf } from '@/empire/voyage/sailing';
+import { shotOf, SHOT } from '../../fighting/blast/arc';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
 
 /** Every weapon in the slot, the longest reach first (found by file name). */
@@ -109,6 +114,8 @@ export interface Ball {
   lands: number;
   /** Fired by her hand at a point (order 10a, `fireAt`; `foe` is then ''): every hull touching this circle when it lands is hit. */
   circle?: { x: number; z: number; r: number };
+  /** (Slice 02) It comes down on blocks, at this height: a blast there. */
+  y?: number;
 }
 
 /** Where her hand points (order 10a): the point held in reach, the circle's radius, the weapon, its seconds to load. */
@@ -129,6 +136,8 @@ export interface Fall {
   z: number;
   at: number;
   hit: boolean;
+  /** (Slice 02) It came down on blocks, at this height: a blast there. */
+  y?: number;
 }
 
 export interface GunBag {
@@ -222,6 +231,12 @@ export default defineRules<GunBag, Gun>({
     /** When each gun (craft, weapon and side) is loaded again (seconds of play). */
     const loaded = new Map<string, number>();
     let balls: Ball[] = [];
+    /** (Slice 02) A ball whose arc meets a standing block comes down there, sooner: a blast, and every hull within SHOT.ships of it is hit. */
+    const onBlocks = (b: Ball): Ball => {
+      const on = shotOf(ctx.world, b.fromX, b.fromZ, b.x, b.z);
+      if (!on) return b;
+      return { ...b, x: on.x, z: on.z, y: on.y, lands: b.fired + (b.lands - b.fired) * on.u, circle: { x: on.x, z: on.z, r: Math.max(SHOT.ships, b.circle?.r ?? 0) } };
+    };
     let falls: Fall[] = [];
 
     const fresh = (): boolean => her !== null && s.played - her.at <= GUN.stale;
@@ -410,7 +425,7 @@ export default defineRules<GunBag, Gun>({
             const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
             const g = kindOf(b.gun ?? LONG.name) ?? LONG;
             for (const id of struck) hit(g, id);
-            falls.push({ foe: struck[0] ?? '', x: b.x, z: b.z, at: b.lands, hit: struck.length > 0 });
+            falls.push({ foe: struck[0] ?? '', x: b.x, z: b.z, at: b.lands, hit: struck.length > 0, ...(b.y === undefined ? {} : { y: b.y }) });
             changed = true;
             continue;
           }
@@ -445,7 +460,7 @@ export default defineRules<GunBag, Gun>({
           const n = ballsOf(g, h.craft);
           for (let i = 0; i < n; i++) {
             const { dx, dz } = landing(seed, bag.shots, i, r);
-            balls.push({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight });
+            balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight }));
           }
           bag.shots++;
           loaded.set(gunKey(g, h, f), t + g.reload);
@@ -465,7 +480,7 @@ export default defineRules<GunBag, Gun>({
           for (let i = 0; i < n; i++) {
             // (One ball lands at the point; a galleon's others spread inside the one circle.)
             const { dx, dz } = i === 0 ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, a.r);
-            balls.push({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r } });
+            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r } }));
           }
           bag.shots++;
           loaded.set(gunKey(g, h, a), t + (g.handReload ?? g.reload));
