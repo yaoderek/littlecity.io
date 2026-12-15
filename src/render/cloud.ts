@@ -111,20 +111,25 @@ export function setSeaLook(look: SeaLook | null): void {
 export function seaLook(): SeaLook | null {
   return seaTold;
 }
+/** Half columns a light's x or z is carried in by `seaInto` (the 1024 chart). */
+export const SEA_HALVES = 2048;
+
 /**
  * Sea 03's first carriage, which nothing drawn reads any more (Sea 03e): the sea's numbers in the whole part of
- * a cloud's nine colour numbers, each v becoming 2 + n + v / 2, n a whole number under 4096. Light k is in
- * numbers 2k and 2k + 1 (lit r g b, shade r g b, rim r g, in that order): its x and z in half columns (0 to 511)
- * and its reach (0 to 63) split three bits to each; the rim's blue carries `heavy` in 63 steps. Kept, with
+ * a cloud's nine colour numbers, each v becoming 2 + n + v / 2, n a whole number under 16384. Light k is in
+ * numbers 2k and 2k + 1 (lit r g b, shade r g b, rim r g, in that order): its x and z in half columns (0 to
+ * 2047: the whole 1024 chart, Platform 14d; it stopped at 511 before) and its reach (0 to 63) split three bits
+ * to each; the rim's blue carries `heavy` in 63 steps. The same nine numbers, nothing more held: at 16386 a
+ * float32 still keeps the colour to 1/256. Kept, with
  * `cloudAt`'s last line, only because src/life/lights/sea/horizon.test.ts still asserts it (the order's Asks).
  */
 export function seaInto(c: Cloud, look: SeaLook): Cloud {
   const n = new Array<number>(9).fill(0);
   look.lights.slice(0, SEA_LIGHTS).forEach((l, k) => {
     const reach = Math.max(0, Math.min(63, Math.round(l.reach)));
-    const half = (v: number): number => Math.max(0, Math.min(511, Math.round(v * 2)));
-    n[2 * k] = half(l.x) + 512 * (reach & 7);
-    n[2 * k + 1] = half(l.z) + 512 * (reach >> 3);
+    const half = (v: number): number => Math.max(0, Math.min(SEA_HALVES - 1, Math.round(v * 2)));
+    n[2 * k] = half(l.x) + SEA_HALVES * (reach & 7);
+    n[2 * k + 1] = half(l.z) + SEA_HALVES * (reach >> 3);
   });
   n[8] = Math.round(Math.max(0, Math.min(1, look.heavy)) * 63);
   const put = (v: number, i: number): number => 2 + n[i]! + Math.max(0, Math.min(1, v)) / 2;
