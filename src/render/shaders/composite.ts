@@ -661,6 +661,9 @@ void main(){
 #ifdef PERSP
     // (Sea 03e: from the water the far cloud is sunlit where the look passes over lit water.)
     gSeaCalm = seaAcross(uEye.xz, rayM.xz);
+    // (Slice 03d) From an eye in lit water the explored dark water past it is light warm cloud. By where the eye is,
+    // not where it looks: from out in the dark the veil round her must not open and close as the view turns.
+    gSeaFair = seaOn() * (1.0 - smoothstep(-1.0, 3.0, seaEdge(uEye.xz)));
 #endif
     float lit = m.r, seen = m.g;
     vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
