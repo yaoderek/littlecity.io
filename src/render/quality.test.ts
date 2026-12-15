@@ -1,7 +1,7 @@
 // The quality levels and the governor that steps through them (src/render/quality.ts).
 
 import { describe, expect, test } from 'vitest';
-import { createGovernor, deviceLevel, GOVERNOR, qualityLevels, startLevel } from './quality';
+import { createGovernor, deviceLevel, GOVERNOR, qualityLevels, softLevel, startLevel } from './quality';
 
 describe('levels', () => {
   test('sharpest first: super-sampling goes first, then the pixel ratio toward 2, the half-resolution ink last', () => {
@@ -322,5 +322,62 @@ describe('what the device says it is', () => {
   test('anything else starts as before', () => {
     const l = qualityLevels(1);
     for (const gpu of ['', 'Apple GPU', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1)', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)', 'Adreno (TM) 750', 'Mali-G715']) expect(deviceLevel(l, { gpu })).toBe(0);
+  });
+});
+
+describe('Empire: the soft levels (Platform 14d)', () => {
+  // Derek, 2026-12-15, 2560 x 1440 at 1x: "it's really blurry". The half-resolution ink on a 1x screen is soft.
+  const levels = qualityLevels(1);
+  const soft = (i: number): boolean => softLevel(levels[i]);
+  const opts = { roughWindows: 4, climbFromRough: true, climbWindows: 3 };
+  const halfInk = levels.findIndex((q) => q.halfInk);
+
+  test('the half-resolution ink is soft on a 1x screen, not on a 2x or 3x one', () => {
+    expect(levels.map((q) => softLevel(q))).toEqual([false, false, false, true, true, true]);
+    expect(qualityLevels(2).some((q) => q.halfInk && softLevel(q))).toBe(false);
+  });
+
+  /** A governor fed `gap(level, t)` for `seconds`; the levels it went to, and where it ends. */
+  function drive(gap: (level: number, t: number) => number, seconds: number, withOpts: boolean, start = 1) {
+    const g = withOpts ? createGovernor(levels.length, start, soft, opts) : createGovernor(levels.length, start, soft);
+    const path: number[] = [];
+    let softMs = 0;
+    for (let t = 0; t < seconds * 1000; ) {
+      const d = gap(g.level, t);
+      t += d;
+      const to = g.frame(d, true);
+      if (to !== null) path.push(to);
+      if (soft(g.level)) softMs += d;
+    }
+    return { level: g.level, path, softMs };
+  }
+
+  test('a slow stretch of a few seconds (a stall, a district coming in) never goes soft', () => {
+    // Six seconds of 60 ms frames, then a steady 60 a second: from 1.5 times super-sampled.
+    const burst = (_l: number, t: number): number => (t > 2000 && t < 8000 ? 60 : 16.7);
+    const before = drive(burst, 60, false);
+    expect(before.path.some((l) => soft(l))).toBe(true); // what it did: two levels at once, to the half ink
+    const after = drive(burst, 60, true);
+    expect(after.path.every((l) => !soft(l))).toBe(true);
+    expect(after.softMs).toBe(0);
+  });
+
+  test('a long slow stretch still goes soft, and climbs back once frames are not slow, though not perfect', () => {
+    // 30 s of frames of 50 ms at the sharpest, 6 ms less a level down (fine at a soft one), then frames of 17 to 19 ms with a hitch now
+    // and then: not "fast" (a perfect 60), only not slow. Before, it stayed soft for good.
+    const hitchy = (n: number): number => (n % 13 === 0 ? 40 : 17 + (n % 3));
+    let n = 0;
+    const gap = (l: number, t: number): number => (n++, t < 30_000 ? (soft(l) ? 16.7 : 50 - 6 * l) : hitchy(n));
+    const after = drive(gap, 120, true, 0);
+    expect(after.path.some((l) => soft(l))).toBe(true);
+    expect(soft(after.level)).toBe(false);
+    n = 0;
+    const before = drive(gap, 120, false, 0);
+    expect(soft(before.level)).toBe(true);
+  });
+
+  test('a fast machine at the usual level stays there', () => {
+    expect(drive(() => 16.7, 120, true, 0).path).toEqual([]);
+    expect(halfInk).toBe(3);
   });
 });

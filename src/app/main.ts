@@ -44,7 +44,7 @@ import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
-import { createGovernor, deviceLevel, startLevel } from '@/render/quality';
+import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, setDressFocus } from '@/resolve/districts';
@@ -1074,9 +1074,22 @@ function rememberedLevel(): number {
   // card shared, a start full of long frames) sent it to the softest, and every visit after opened blurry on a
   // machine that draws the sharp levels fine. It starts at the roughest that is not rough; the governor still
   // goes down from there if this visit is slow too.
-  if (lightsBoot) while (at > 0 && qualities[at]?.rough) at--;
+  // (Platform 14d) Nor on a soft one: the ink at half resolution on a 1x screen is the blur too.
+  if (lightsBoot) while (at > 0 && softLevel(qualities[at])) at--;
   return at;
 }
+/**
+ * (Platform 14d) Empire: the soft levels (half-resolution ink on a 1x screen, and the rough ones) are gone down to
+ * only after this many slow windows in a row (2 s each), and a window that is merely not slow there starts the
+ * way back up. Derek's "really blurry" (2026-12-15): a start or a sail with a few long frames took a 2560 x 1440
+ * view from 1.5 times super-sampled straight to the half-resolution ink, which was then remembered, and only five
+ * windows of a perfect 60 a second (never while sailing) brought it back.
+ */
+const EMPIRE_GOVERNOR = { roughWindows: 4, climbFromRough: true, climbWindows: 3 } as const;
+/** (Platform 14d) Empire: the governor is not told of frames until this long after the loader went (the start's load). */
+const GOVERNOR_GRACE_MS = 5000;
+/** When the loader went (performance.now()), or 0 while it is up. */
+let loaderGoneAt = 0;
 const firstLevel = governed
   ? Math.max(
       startLevel(qualities, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight),
@@ -1087,7 +1100,11 @@ const firstLevel = governed
 if (firstLevel > 0) view.setQuality?.(firstLevel);
 if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
-const governor = governed ? createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true) : null;
+const governor = governed
+  ? lightsBoot
+    ? createGovernor(levelCount, firstLevel, (i) => softLevel(qualities[i]), EMPIRE_GOVERNOR)
+    : createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true)
+  : null;
 let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
@@ -1120,7 +1137,7 @@ function frame(now: number): void {
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   frameDrawn(now - last, governor?.level ?? 0);
-  if (governor) {
+  if (governor && (!lightsBoot || (loaderGoneAt > 0 && now - loaderGoneAt > GOVERNOR_GRACE_MS))) {
     // A change of sharpness waits for the picture to be moving, where it does not show.
     const c = view.getCamera();
     const pose = `${c.yaw}|${c.pitch}|${c.zoom}|${c.target.join(',')}`;
@@ -1309,6 +1326,7 @@ function frame(now: number): void {
   if (loaderDue && view.started?.() !== false) {
     loaderDue = false;
     dismissLoader();
+    loaderGoneAt ||= performance.now();
   }
   ui?.frame();
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).

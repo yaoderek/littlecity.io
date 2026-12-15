@@ -172,7 +172,29 @@ export interface Governor {
   frame(gapMs: number, moving: boolean, busy?: boolean, work?: number): number | null;
 }
 
-export function createGovernor(levels: number, start = 0, rough: (level: number) => boolean = () => false): Governor {
+/**
+ * (Platform 14d) A soft level: fewer pixels than the screen (rough), or the ink at half resolution on a screen
+ * of one or so device pixels per CSS pixel, where a line is a third of a pixel's worth of detail short and reads
+ * as a blur (Derek, 2026-12-15, a 2560 x 1440 screen at 1x: "it's really blurry").
+ */
+export function softLevel(q: Quality | undefined): boolean {
+  return q !== undefined && (q.rough === true || (q.halfInk && q.pixelRatio < 1.5));
+}
+
+/** (Platform 14d) How a governor treats its rough levels (the `rough` it is given). Without these, as before. */
+export interface GovernorOptions {
+  /**
+   * Slow windows in a row before it goes down to a rough level: a stretch that long, not a stall or a start's
+   * load. Until then it goes down only as far as the last level that is not rough.
+   */
+  roughWindows?: number;
+  /** On a rough level, a window that is merely not slow counts toward trying a level up (by `climbWindows`). */
+  climbFromRough?: boolean;
+  /** Windows in a row to try a level up from a rough one (with `climbFromRough`). */
+  climbWindows?: number;
+}
+
+export function createGovernor(levels: number, start = 0, rough: (level: number) => boolean = () => false, opts: GovernorOptions = {}): Governor {
   let level = Math.max(0, Math.min(levels - 1, start));
   let clock = 0;
   let quietUntil = GOVERNOR.settle;
@@ -291,7 +313,9 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
           slowRun = 0;
           return null;
         }
-        const to = below(median);
+        let to = below(median);
+        // (Platform 14d) A rough level only after a long slow stretch: short of it, the last that is not rough.
+        if (opts.roughWindows !== undefined && slowRun < opts.roughWindows) while (to > level && rough(to)) to--;
         // Straight down takes two windows to believe: one may be a stall that is already over.
         const sure = median > GOVERNOR.crawl ? slowRun >= 2 : slowRun >= GOVERNOR.slowWindows || verySlow;
         if (!sure) return null;
@@ -331,9 +355,12 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
       }
       slowRun = 0;
       if (trial && clock > trial.until) trial = null;
-      if (verdict === 'fast') {
+      // (Platform 14d) On a rough level, frames that are no longer slow are enough to try the way back up.
+      const climb = opts.climbFromRough === true && rough(level) && verdict === 'ok';
+      if (verdict === 'fast' || climb) {
         fastRun++;
-        if (fastRun >= GOVERNOR.fastWindows && level > 0 && clock >= noUpUntil) {
+        const want = rough(level) && opts.climbWindows !== undefined ? opts.climbWindows : GOVERNOR.fastWindows;
+        if (fastRun >= want && level > 0 && clock >= noUpUntil) {
           // After a stall: back to where it was, in one step. (Too much after all: the trial says so.)
           pending = { to: before !== null && before < level ? before : level - 1, since: clock, up: true };
           before = null;
