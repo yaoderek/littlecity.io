@@ -495,7 +495,10 @@ export default defineRules<FleetBag, Fleet>({
       const all = [...(bag.home ? [{ ...bag.home, home: true }] : []), ...bag.piers.map((p) => ({ ...p, home: false }))];
       for (const p of all) {
         const d = Math.hypot(p.x - x, p.z - z);
-        if (d <= bd) (best = p), (bd = d);
+        if (d <= bd) {
+          best = p;
+          bd = d;
+        }
       }
       return best;
     }
