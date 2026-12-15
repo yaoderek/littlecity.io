@@ -9,9 +9,7 @@ import { createEmpire, type EmpireEvents, IDEAS } from '../../lights-api';
 import { FIRST_DAWN, FIRST_DARK } from '../sky';
 import { knowingGold, orchardTown, play, played, town } from '../testing';
 import { BEFORE_GOLD, FIRST_DUSK, RIPEN, SPECIAL, WRECK_BLOCKS } from '../tuning';
-import type { Ctx } from '../shared/context';
-import { newState } from '../shared/state';
-import { HOME_BAG, ideasOf } from './ideas';
+import { HOME_BAG } from './ideas';
 import { skyFromDawn } from './rules';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
@@ -42,18 +40,16 @@ describe('ideas', () => {
     expect(e.knows('shape')).toBe(true);
   });
 
-  test('the almanac, apples eaten and a wish answered are taught by the shell once, and kept in the save', () => {
+  test('apples eaten are taught by the shell once, and kept in the save', () => {
     const e = createEmpire(1, null, 0);
-    for (const idea of ['almanac', 'orchard', 'wish'] as const) {
-      expect(e.knows(idea)).toBe(false);
-      e.teach(idea);
-      expect(e.knows(idea)).toBe(true);
-    }
+    expect(e.knows('orchard')).toBe(false);
+    e.teach('orchard');
+    expect(e.knows('orchard')).toBe(true);
     // The facts are not taught: gold is known by gold.
     e.teach('gold');
     expect(e.knows('gold')).toBe(false);
     const again = createEmpire(1, e.snapshot(), 0);
-    for (const idea of ['almanac', 'orchard', 'wish'] as const) expect(again.knows(idea)).toBe(true);
+    expect(again.knows('orchard')).toBe(true);
     expect(again.knows('gold')).toBe(false);
   });
 
@@ -75,30 +71,35 @@ describe('ideas', () => {
     expect(e.knows('buying')).toBe(true);
   });
 
-  test('a loaf carried to where it is sold or eaten is the chain, and stays known', () => {
-    const s = newState(1, 0);
-    const ctx = { s, homes: 0, found: [], links: [] as { good: string; share: number }[], flags: 0, homeTownsAt: [] } as unknown as Ctx;
-    const ideas = ideasOf(ctx);
-    expect(ideas.knows('chain')).toBe(false);
-    ctx.links = [{ good: 'loaves', share: 0.5 }] as unknown as Ctx['links'];
-    ideas.notice();
-    ctx.links = [];
-    expect(ideas.knows('chain')).toBe(true);
-    expect(s.content[HOME_BAG]).toEqual({ once: ['chain'] });
-  });
-
-  test('the Flag planted is the flag', () => {
-    const e = createEmpire(1, null, 0);
-    played((b) => b.put('flag', 18, 10), e);
-    expect(e.knows('flag')).toBe(true);
+  // (Slice 03b) The almanac, the wishes, Home's first chain and the Flag are cut: an old save's ideas of them,
+  // its Flag offer and its held Flags are dropped on load, and the rest of it opens as it was.
+  test('an old save with the cut ideas, the Flag offered and Flags held loads, and drops them', () => {
+    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
+    const old = {
+      ...base,
+      chapter: 2,
+      gold: 77,
+      content: { [HOME_BAG]: { once: ['orchard', 'almanac', 'wish', 'chain', 'flag'], flagOffered: true, sold: [] } },
+      owned: { flag: 1, stall: 1 },
+      bought: { specials: { flag: 2, stall: 1 } },
+    };
+    const e = createEmpire(1, JSON.parse(JSON.stringify(old)), 0);
+    expect(e.chapter).toBe(2);
+    expect(e.gold).toBe(77);
+    expect(e.knows('orchard')).toBe(true);
+    expect(e.specials().some((p) => (p.piece as string) === 'flag')).toBe(false);
+    const bag = (e.snapshot() as { content: Record<string, { once?: string[]; flagOffered?: unknown }> }).content[HOME_BAG]!;
+    expect(bag.once).toEqual(['orchard']);
+    expect('flagOffered' in bag).toBe(false);
+    const raw = JSON.stringify(e.snapshot());
+    expect(raw).not.toContain('"flag"');
   });
 
   test('an old save knows what its numbers show, and opens as it was', () => {
     const e = createEmpire(1, saved, 0);
     expect(e.gold).toBe(saved.gold);
     expect(e.chapter).toBe(saved.chapter);
-    for (const idea of ['gold', 'almanac', 'fire'] as const) expect(e.knows(idea)).toBe(true);
-    expect(e.knows('wish')).toBe(false);
+    for (const idea of ['gold', 'fire'] as const) expect(e.knows(idea)).toBe(true);
     // An old save with no gold but a stall standing knows gold, and its stall earns.
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const old = createEmpire(1, { ...base, content: undefined, chapter: 2, gold: 0, people: 4, night: { first: 'done' } }, 0);

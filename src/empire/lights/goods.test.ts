@@ -1,12 +1,11 @@
-// What goods are for (Home 03): goods eaten at home make happiness; the wishes of the homes that lack them.
+// What goods are for (Home 03): goods eaten at home make happiness.
 
 import { describe, expect, test } from 'vitest';
 import { resolveScenario, scenario } from '@/scenario';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
-import { createEmpire, type Empire, type EmpireEvents } from '../lights-api';
-import type { Good } from '../lights-api';
-import { happyOf, type HomeGoods, wishesOf } from './home/goods';
-import { keyX, keyZ, setMapSize } from '@/core/grid';
+import { createEmpire, type Empire } from '../lights-api';
+import { happyOf } from './home/goods';
+import { setMapSize } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
 import { FOUND, readyBoot, readyScene } from '@/app/lights-ready';
@@ -89,76 +88,6 @@ describe('eaten', () => {
   test('the same buildings 30 steps from the homes score under 50', () => {
     const e = settled(coreSet(false));
     expect(e.happiness).toBeLessThan(50);
-    // The far homes wish for what is made but does not reach them, with the seller that could hold it.
-    const w = e.wishes();
-    expect(w.length).toBe(3);
-    for (const x of w) {
-      expect(x.why).toBe('far');
-      expect(x.seller).not.toBeNull();
-    }
-  });
-});
-
-describe('wishes', () => {
-  test('at most three, worst home first; each a home and the one good it lacks, the building that makes it', () => {
-    const e = createEmpire(1, null, 0);
-    played((b) => {
-      b.house(10, 10, { w: 2, d: 2 }).house(20, 10, { w: 2, d: 2 }).house(30, 10, { w: 2, d: 2 }).house(10, 20, { w: 2, d: 2 });
-      b.put('tree', 30, 13);
-    }, e);
-    play(e, BOAT_EVERY * 4);
-    expect(e.people).toBeGreaterThan(2);
-    const w = e.wishes();
-    expect(w.length).toBe(3);
-    for (const x of w) {
-      expect(x.why).toBe('unmade');
-      // People are known, so the orchard is offered: apples are wished for, the orchard named.
-      expect(x.good).toBe('apples');
-      expect(x.build).toBe('orchard');
-      expect(x.entry).toBe('orchard');
-    }
-    expect(e.lowestWant).toBe('food');
-  });
-
-  test('a wish answered fires once', () => {
-    const e = createEmpire(1, null, 0);
-    const got: EmpireEvents['wishAnswered'][] = [];
-    e.on('wishAnswered', (p) => got.push(p));
-    const home = (b: TownBuilder) => b.house(10, 10, { w: 4, d: 2 });
-    const { t } = played(home, e);
-    let at = play(e, BOAT_EVERY * 3);
-    const before = e.wishes();
-    expect(before[0]).toMatchObject({ good: 'apples', why: 'unmade' });
-    // An orchard beside the home: apples reach it.
-    const withOrchard = (b: TownBuilder) => {
-      home(b);
-      for (let x = 10; x <= 14; x += 2) for (let z = 14; z <= 16; z += 2) b.put('tree', x, z);
-    };
-    const t2 = resolveScenario(scenario({ name: 'lights.rules', seed: 1, terrain: 'flat', build: withOrchard }));
-    e.see(t2.world, t2.shape, t2.dressing, null);
-    at = play(e, BOAT_EVERY, at);
-    expect(got.length).toBe(1);
-    expect(got[0]).toMatchObject({ home: before[0]!.home, good: 'apples' });
-    expect(e.knows('wish')).toBe(true);
-    expect(e.knows('orchard')).toBe(true); // apples eaten at home
-    e.see(t2.world, t2.shape, t2.dressing, null);
-    play(e, 10, at);
-    expect(got.length).toBe(1);
-    expect(e.wishes().every((x) => x.good !== 'apples' || x.home !== before[0]!.home)).toBe(true);
-    void t;
-  });
-
-  test('there is always a wish until every home has five goods; worst home first', () => {
-    const h = (id: number, goods: Good[], green = false): HomeGoods => ({ id, door: id, goods: new Set(goods), green, happy: happyOf(goods.length, green) });
-    const five: Good[] = ['apples', 'fish', 'loaves', 'grain', 'flour'];
-    expect(wishesOf([h(1, five), h(2, five, true)], [], () => true, 3)).toEqual([]);
-    const w = wishesOf([h(1, five), h(2, ['fish'], true), h(3, ['fish']), h(4, ['apples', 'fish'])], [], () => true, 3);
-    expect(w.map((x) => x.home)).toEqual([3, 2, 4]);
-    expect(w.map((x) => x.good)).toEqual(['apples', 'apples', 'loaves']);
-    // Nothing offered: a maker is named anyway.
-    expect(wishesOf([h(1, [])], [], () => false, 3)[0]).toMatchObject({ good: 'apples', why: 'unmade', build: 'orchard' });
-    // Only what the player is offered: with the orchard not yet offered, the next good whose maker is.
-    expect(wishesOf([h(1, [])], [], (k) => k === 'pier', 3)[0]).toMatchObject({ good: 'fish', build: 'pier', entry: 'pier' });
   });
 });
 
@@ -183,7 +112,10 @@ describe('gold', () => {
     run.frame(0.25);
     const paid = run.empire.gold - left;
     expect(paid).toBeGreaterThan(500);
-    expect(paid).toBeLessThan(2000); // 20,615 before Home 03
+    // (Slice 03b) No Flag to raise: the town's twelve people and earning stall finish chapter 2, and chapter 3's
+    // town pays a little more on the return (2,059 seen). Still bounded by the full tills.
+    expect(run.empire.chapter).toBe(3);
+    expect(paid).toBeLessThan(2200); // 20,615 before Home 03
     setBuildGate(null);
     setMapSize(48);
   });
@@ -207,34 +139,26 @@ describe('offered in turn', () => {
   const facts = (o: Partial<OfferFacts> & { ideas?: string[] } = {}): OfferFacts => ({
     knows: (i) => (o.ideas ?? []).includes(i),
     people: o.people ?? 0,
-    bestGoods: o.bestGoods ?? 0,
     built: o.built ?? new Set(),
-    flags: o.flags ?? 0,
   });
-  test('orchard once people; stall once orchard; the buying four; pier and inn once chain', () => {
+  test('orchard once people; stall once orchard; the buying six (the pier and inn with them since the first chain was cut)', () => {
     expect(offered('orchard', facts())).toBe(false);
     expect(offered('orchard', facts({ ideas: ['people'] }))).toBe(true);
     expect(offered('stall', facts({ ideas: ['people'] }))).toBe(false);
     expect(offered('stall', facts({ ideas: ['orchard'] }))).toBe(true);
-    for (const k of ['sawpit', 'wheat-field', 'windmill', 'bakery']) {
+    for (const k of ['sawpit', 'wheat-field', 'windmill', 'bakery', 'pier', 'inn']) {
       expect(offered(k, facts({ ideas: ['orchard'] }))).toBe(false);
       expect(offered(k, facts({ ideas: ['buying'] }))).toBe(true);
-    }
-    for (const k of ['pier', 'inn']) {
-      expect(offered(k, facts({ ideas: ['buying'] }))).toBe(false);
-      expect(offered(k, facts({ ideas: ['chain'] }))).toBe(true);
     }
     // What is built stays offered (an old save loses nothing); what is not offered in turn is not judged.
     expect(offered('pier', facts({ built: new Set(['pier']) }))).toBe(true);
     expect(offered('house', facts())).toBeUndefined();
   });
 
-  test('the Flag at 12 people and two finished goods at one home; then three at a time, two of the last three built', () => {
-    expect(offered('flag', facts({ people: 12, bestGoods: 1 }))).toBe(false);
-    expect(offered('flag', facts({ people: 11, bestGoods: 2 }))).toBe(false);
-    expect(offered('flag', facts({ people: 12, bestGoods: 2 }))).toBe(true);
-    expect(offered('paddock', facts())).toBe(false);
-    const flagged = { flags: 1 };
+  test('the later producers from 12 people, three at a time, two of the last three built; the Flag is offered no more', () => {
+    expect(offered('flag', facts({ people: 40 }))).toBeUndefined();
+    expect(offered('paddock', facts({ people: 11 }))).toBe(false);
+    const flagged = { people: 12 };
     for (const k of LATER[0]!) expect(offered(k, facts(flagged))).toBe(true);
     expect(offered('barn', facts(flagged))).toBe(false);
     expect(offered('barn', facts({ ...flagged, built: new Set(['paddock']) }))).toBe(false);
@@ -256,7 +180,7 @@ describe('offered in turn', () => {
 });
 
 describe('seen', () => {
-  test('ready=goods: the near row eats and is happy; the wishes are the far row, far from the market', () => {
+  test('ready=goods: the near row eats and is happy', () => {
     const NOW = 1_800_000_000_000;
     const found = FOUND.find((s) => s.id === 'goods')!;
     const r = readyScene(found.from, 7, NOW, [], found);
@@ -268,14 +192,6 @@ describe('seen', () => {
     run.frame(0.25);
     const e = run.empire;
     expect(e.happiness).toBeGreaterThanOrEqual(65); // 69 since homes eat finished things only (Home 06e)
-    const stalls = ['stall-1', 'stall-2'].flatMap((id) => r.at.get(id) ?? []);
-    const w = e.wishes();
-    expect(w.length).toBe(3);
-    for (const x of w) {
-      const d = Math.min(...stalls.map(([sx, sz]) => Math.abs(sx - keyX(x.at)) + Math.abs(sz - keyZ(x.at))));
-      expect(d).toBeGreaterThan(EATEN.source);
-      expect(x).toMatchObject({ why: 'far', good: 'apples' }); // the orchard stands; its apples do not reach
-    }
     setBuildGate(null);
     setMapSize(48);
   });

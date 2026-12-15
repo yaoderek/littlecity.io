@@ -76,7 +76,6 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
     townList: [],
     pencilled: null,
     firstHome: null,
-    flags: 0,
     natural: new Set<EdgeKey>(s.naturalEdges),
     list: [],
     byKey: new Map<string, Producer>(),
@@ -126,7 +125,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
 /**
  * (Platform 10) The playtest panel's hooks (`Empire.debug`): called only by the shell's debug mode (src/app/debug.ts).
  * They write the state as a prepared scene does (src/app/lights-ready.ts, WRITTEN): gold, the Blocks brought in,
- * the almanac's found list, Home's bag of ideas (HOME_BAG: `once`, `flagOffered`), and one Flag owned.
+ * the almanac's found list and Home's bag of ideas (HOME_BAG: `once`).
  */
 function debugHooks(ctx: Ctx): EmpireDebug {
   const s = ctx.s;
@@ -148,11 +147,10 @@ function debugHooks(ctx: Ctx): EmpireDebug {
     openAll() {
       for (const e of COLLECTION) if (!s.discovered.includes(e.id)) s.discovered.push(e.id);
       const bag = s.content[HOME_BAG];
-      const b = (bag && typeof bag === 'object' ? bag : {}) as { once?: unknown; flagOffered?: boolean };
+      const b = (bag && typeof bag === 'object' ? bag : {}) as { once?: unknown };
       const once = Array.isArray(b.once) ? (b.once as unknown[]) : [];
       for (const idea of IDEAS) if (!once.includes(idea)) once.push(idea);
-      s.content[HOME_BAG] = Object.assign(b, { once, flagOffered: true });
-      if (ctx.held('flag') < 1) ctx.givePiece('flag', 1 - ctx.held('flag'));
+      s.content[HOME_BAG] = Object.assign(b, { once });
       ctx.emit('changed', null);
     },
   };

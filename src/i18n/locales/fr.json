@@ -43,7 +43,7 @@
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "La brume est trop épaisse pour construire ici : construis d’abord plus près, chaque maison éclaire la terre autour d’elle.",
   "This is their town.": "C’est leur ville.",
   "Get a roof up and a fire lit before dark": "Dresse un toit et allume un feu avant la nuit",
-  "Settle twelve people, get a stall earning and raise the flag": "Installe douze personnes, fais rapporter un étal et hisse le Drapeau",
+  "Settle twelve people and get a stall earning": "Installe douze personnes et fais rapporter un étal",
   "Repair the boat and relight a dead beacon": "Répare le bateau et rallume un fanal éteint",
   "Trade with a survivor town, and see off a raid or mend after it": "Commerce avec une ville de survivants, et repousse un raid ou répare après",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "Atteins 80 habitants et mets à l’eau un navire depuis un chantier naval : un long quai vers le large, un quai le long du rivage, une petite maison et une haute, qui se touchent",
@@ -334,8 +334,6 @@
   "The Stall is yours. Pick it from the tray and set it down.": "L’Étal est à toi. Prends-le sur le plateau et pose-le.",
   "Something is ripe. Tap its bubble to gather it.": "Quelque chose est mûr. Touche sa bulle pour le récolter.",
   "Tap the fire to build it up. More light is more land.": "Touche le feu pour le faire grandir. Plus de lumière, c’est plus de terre.",
-  "Tap the ground in your town to plant the Flag.": "Touche le sol de ta ville pour planter le Drapeau.",
-  "Pick the Flag from the tray and plant it. The town is yours.": "Prends le Drapeau sur le plateau et plante-le. La ville est à toi.",
   "A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.": "Un Étal coûte {gold} pièces d’or. Les découvertes rapportent : touche l’objectif pour des idées.",
   "A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.": "Un Étal coûte {gold} pièces d’or. Les découvertes rapportent : bâtis une des idées ci-dessous.",
   "Boats bring people while homes stand empty. More are on the way.": "Les bateaux amènent des gens tant qu’il y a des maisons vides. D’autres arrivent.",
@@ -350,7 +348,7 @@
   "A handcart needs a paved lane. Lay Path from the maker to the seller.": "Une charrette à bras veut une voie pavée. Pose du Chemin du producteur au vendeur.",
   "Tap the shipyard to lay down a ship.": "Touche le chantier naval pour mettre un navire en chantier.",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "Touche le chantier naval et envoie ta cogue vers une ville amie : de l’or régulier.",
-  "The town needs a shipyard. The almanac shows how to make one.": "La ville a besoin d’un chantier naval. L’almanach montre comment en faire un.",
+  "The town needs a shipyard. The logbook shows how to make one.": "La ville a besoin d’un chantier naval. Le journal de bord montre comment en faire un.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Encore {n} personne à loger. Les bateaux viennent aux maisons vides.",
     "other": "Encore {n} personnes à loger. Les bateaux viennent aux maisons vides."
@@ -423,29 +421,19 @@
   "Get a roof up by the fire before morning": "Monte un toit près du feu avant le matin",
   "Keep the fire in: tap a spar on the sand to throw it on": "Garde le feu : touche un espar sur le sable pour l’y jeter",
   "See off a raid, or mend after it": "Repousse un raid, ou répare après",
-  "{n} more people, get a stall earning and raise the flag": {
-    "one": "Encore {n} personne, fais rapporter un étal et hisse le Drapeau",
-    "other": "Encore {n} personnes, fais rapporter un étal et hisse le Drapeau"
-  },
   "{n} more people, and get a stall earning": {
     "one": "Encore {n} personne, et fais rapporter un étal",
     "other": "Encore {n} personnes, et fais rapporter un étal"
-  },
-  "{n} more people, and raise the flag": {
-    "one": "Encore {n} personne, et hisse le Drapeau",
-    "other": "Encore {n} personnes, et hisse le Drapeau"
   },
   "{n} more people to settle": {
     "one": "Encore {n} personne à installer",
     "other": "Encore {n} personnes à installer"
   },
-  "Get a stall earning and raise the flag": "Fais rapporter un étal et hisse le Drapeau",
   "Get a stall earning": "Fais rapporter un étal",
-  "Raise the flag": "Hisse le Drapeau",
   "Your people want more to eat: fish or bread brought to a stall": "Vos habitants veulent mieux manger : du poisson ou du pain apportés à un étal",
   "Your people want green: gardens and trees near the homes": "Vos habitants veulent de la verdure : jardins et arbres près des maisons",
   "Your people want somewhere to play: a playing field near the homes": "Vos habitants veulent un endroit où jouer : un terrain près des maisons",
-  "Your people want something to be proud of: a chapel, a clock tower or the flag": "Vos habitants veulent de quoi être fiers : une chapelle, une tour de l’horloge ou le drapeau",
+  "Your people want something to be proud of: a chapel, a clock tower or a monument": "Vos habitants veulent de quoi être fiers : une chapelle, une tour de l’horloge ou un monument",
   "Your people want to feel safe: walls, a cannon, no ruins left standing": "Vos habitants veulent se sentir en sécurité : des murs, un canon, aucune ruine debout",
   "Trade with a survivor town": "Commerce avec une ville de survivants",
   "friendly": "amicale",
@@ -568,8 +556,6 @@
   "Cannon: fires on raiders' ships, on a tower, a wall top or the shore": "Canon : tire sur les navires des pillards, sur une tour, un haut de mur ou le rivage",
   "Flag": "Drapeau",
   "Flag: plant it to make an island yours": "Drapeau : plante-le pour qu’une île soit à toi",
-  "Flag: plant it in your town and the town is yours": "Drapeau : plante-le dans ta ville et la ville est à toi",
-  "Flag: plant it {n} or more squares from your towns to start a new town there": "Drapeau : plante-le à {n} cases ou plus de tes villes pour y fonder une nouvelle ville",
   "Monument": "Monument",
   "Monument: a marble column with a lamp held high, for the town to be proud of": "Monument : une colonne de marbre qui tient une lampe bien haut, la fierté de la ville",
   "Path": "Chemin",

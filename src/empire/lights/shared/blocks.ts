@@ -25,7 +25,6 @@ const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
   windmill: 'windmill',
   lighthouse: 'lighthouse',
   cannon: 'cannon',
-  flag: 'flag',
   monument: 'monument',
 };
 /** Specials whose pieces stack into one building (a storey on its own kind costs a block). */

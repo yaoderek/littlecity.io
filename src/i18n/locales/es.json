@@ -43,7 +43,7 @@
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "La niebla es demasiado espesa para construir aquí: construye antes más cerca, cada casa ilumina la tierra a su alrededor.",
   "This is their town.": "Este es su pueblo.",
   "Get a roof up and a fire lit before dark": "Levanta un tejado y enciende un fuego antes de que oscurezca",
-  "Settle twelve people, get a stall earning and raise the flag": "Asienta a doce personas, haz que un puesto dé dinero e iza la Bandera",
+  "Settle twelve people and get a stall earning": "Asienta a doce personas y haz que un puesto dé dinero",
   "Repair the boat and relight a dead beacon": "Repara el barco y vuelve a encender una almenara apagada",
   "Trade with a survivor town, and see off a raid or mend after it": "Comercia con un pueblo de supervivientes, y rechaza un saqueo o repara lo dañado después",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "Llega a 80 personas y bota un barco desde un astillero: un muelle largo hacia el agua, un muelle a lo largo de la orilla, una casa pequeña y una alta, juntos",
@@ -334,8 +334,6 @@
   "The Stall is yours. Pick it from the tray and set it down.": "El Puesto es tuyo. Tómalo de la bandeja y colócalo.",
   "Something is ripe. Tap its bubble to gather it.": "Algo está maduro. Toca su burbuja para recogerlo.",
   "Tap the fire to build it up. More light is more land.": "Toca el fuego para avivarlo. Más luz es más tierra.",
-  "Tap the ground in your town to plant the Flag.": "Toca el suelo de tu pueblo para plantar la Bandera.",
-  "Pick the Flag from the tray and plant it. The town is yours.": "Toma la Bandera de la bandeja y plántala. El pueblo es tuyo.",
   "A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.": "Un Puesto cuesta {gold} de oro. Los descubrimientos pagan: toca la meta para ver ideas.",
   "A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.": "Un Puesto cuesta {gold} de oro. Los descubrimientos pagan: construye una de las ideas de abajo.",
   "Boats bring people while homes stand empty. More are on the way.": "Los botes traen gente mientras haya casas vacías. Vienen más en camino.",
@@ -350,7 +348,7 @@
   "A handcart needs a paved lane. Lay Path from the maker to the seller.": "Una carretilla necesita un camino pavimentado. Traza Camino del productor al vendedor.",
   "Tap the shipyard to lay down a ship.": "Toca el astillero para empezar un barco.",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "Toca el astillero y envía tu coca a un pueblo amigo: oro constante.",
-  "The town needs a shipyard. The almanac shows how to make one.": "El pueblo necesita un astillero. El almanaque muestra cómo hacerlo.",
+  "The town needs a shipyard. The logbook shows how to make one.": "El pueblo necesita un astillero. La bitácora muestra cómo hacerlo.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Falta alojar a {n} persona. Los botes vienen a las casas vacías.",
     "other": "Faltan {n} personas por alojar. Los botes vienen a las casas vacías."
@@ -423,29 +421,19 @@
   "Get a roof up by the fire before morning": "Levanta un techo junto al fuego antes del amanecer",
   "Keep the fire in: tap a spar on the sand to throw it on": "Mantén el fuego: toca un palo de la arena para echarlo",
   "See off a raid, or mend after it": "Rechaza un ataque, o repara después",
-  "{n} more people, get a stall earning and raise the flag": {
-    "one": "{n} persona más, haz que un puesto dé dinero e iza la Bandera",
-    "other": "{n} personas más, haz que un puesto dé dinero e iza la Bandera"
-  },
   "{n} more people, and get a stall earning": {
     "one": "{n} persona más, y haz que un puesto dé dinero",
     "other": "{n} personas más, y haz que un puesto dé dinero"
-  },
-  "{n} more people, and raise the flag": {
-    "one": "{n} persona más, e iza la Bandera",
-    "other": "{n} personas más, e iza la Bandera"
   },
   "{n} more people to settle": {
     "one": "Falta asentar a {n} persona",
     "other": "Faltan {n} personas por asentar"
   },
-  "Get a stall earning and raise the flag": "Haz que un puesto dé dinero e iza la Bandera",
   "Get a stall earning": "Haz que un puesto dé dinero",
-  "Raise the flag": "Iza la Bandera",
   "Your people want more to eat: fish or bread brought to a stall": "Tu gente quiere comer más: pescado o pan llevados a un puesto",
   "Your people want green: gardens and trees near the homes": "Tu gente quiere verde: jardines y árboles cerca de las casas",
   "Your people want somewhere to play: a playing field near the homes": "Tu gente quiere un sitio para jugar: un campo de juego cerca de las casas",
-  "Your people want something to be proud of: a chapel, a clock tower or the flag": "Tu gente quiere algo de lo que estar orgullosa: una capilla, una torre del reloj o la bandera",
+  "Your people want something to be proud of: a chapel, a clock tower or a monument": "Tu gente quiere algo de lo que estar orgullosa: una capilla, una torre del reloj o un monumento",
   "Your people want to feel safe: walls, a cannon, no ruins left standing": "Tu gente quiere sentirse segura: murallas, un cañón y ninguna ruina en pie",
   "Trade with a survivor town": "Comercia con un pueblo de supervivientes",
   "friendly": "amistoso",
@@ -568,8 +556,6 @@
   "Cannon: fires on raiders' ships, on a tower, a wall top or the shore": "Cañón: dispara a los barcos de los saqueadores, sobre una torre, lo alto de un muro o la orilla",
   "Flag": "Bandera",
   "Flag: plant it to make an island yours": "Bandera: plántala para que una isla sea tuya",
-  "Flag: plant it in your town and the town is yours": "Bandera: plántala en tu pueblo y el pueblo será tuyo",
-  "Flag: plant it {n} or more squares from your towns to start a new town there": "Bandera: plántala a {n} casillas o más de tus pueblos para fundar allí un pueblo nuevo",
   "Monument": "Monumento",
   "Monument: a marble column with a lamp held high, for the town to be proud of": "Monumento: una columna de mármol con una lámpara en alto, el orgullo del pueblo",
   "Path": "Camino",

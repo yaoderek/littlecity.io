@@ -13,7 +13,6 @@ export function installProgress(ctx: Ctx): void {
       nightPassed: nightPassed(),
       people: ctx.awake(),
       stallEarning: ctx.list.some((p) => p.kind === 'stall' && p.staffed && p.rate > 0),
-      flags: ctx.flags,
       boatRepaired: s.boatRepaired,
       bridge: s.bridgeBuilt,
       redSails: !!s.nations['red-sails']?.beaten,

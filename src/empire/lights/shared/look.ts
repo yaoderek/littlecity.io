@@ -37,17 +37,14 @@ export function installLook(ctx: Ctx): void {
     ctx.world = w;
     const ruined = ruinedStructures(shape);
     // Only the player's own things count (own.ts): the player's pieces, a mended ruin, an ally's town.
-    const playerFlags: [CellKey, number][] = [];
-    for (const [c, b] of w.blocks) if (b.kind === 'flag' && !b.ruin && b.seq >= (s.baseSeq ?? 0)) playerFlags.push([c, b.seq]);
-    const flagCells = playerFlags.sort((a, b) => a[1] - b[1]).map(([c]) => c);
     // The same world, light and mends: the same owner (its readings of the dressing are kept).
     const joinedAt = [
       ...ctx.townList.filter((t) => ctx.townOf(t.id).joined).map((t) => ({ x: t.x, z: t.z })),
       ...s.forts.filter((f) => s.nations[f.id]?.beaten).map((f) => ({ x: f.x, z: f.z })),
     ];
-    const ownKey = `${s.baseSeq}|${mask?.version ?? -1}|${s.mended.length}|${flagCells.join(',')}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}`;
+    const ownKey = `${s.baseSeq}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}`;
     if (!ctx.owner || ctx.ownerWorld !== w || ctx.ownerMask !== mask || ctx.ownerKey !== ownKey) {
-      ctx.owner = ownerOf(w, mask, s.baseSeq ?? 0, s.mended, flagCells, joinedAt);
+      ctx.owner = ownerOf(w, mask, s.baseSeq ?? 0, s.mended, joinedAt);
       ctx.ownerWorld = w;
       ctx.ownerMask = mask;
       ctx.ownerKey = ownKey;
@@ -84,19 +81,16 @@ export function installLook(ctx: Ctx): void {
       (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && own.mine(st.cells),
     );
     ctx.homeList = homesFor(awakeHouses, dressing?.nav ?? null);
-    // Stage 4: the player's own towns: the landing, and each Flag planted more than FLAG_TOWN.apart columns from
-    // every town before it. A building belongs to the town whose anchor is nearest.
+    // Stage 4: the player's own towns: the landing, and each town that joined more than FLAG_TOWN.apart columns
+    // from every town before it (the Flag that once founded one is cut, Slice 03b). A building belongs to the
+    // town whose anchor is nearest.
     const landing = s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : null;
     const firstHouse = awakeHouses[0]?.cells[0];
-    const anchor0 = landing ?? (flagCells[0] !== undefined ? { x: keyX(flagCells[0]), z: keyZ(flagCells[0]) } : firstHouse !== undefined ? { x: keyX(firstHouse), z: keyZ(firstHouse) } : { x: 0, z: 0 });
-    ctx.homeTownsAt = [{ id: 'landing', x: anchor0.x, z: anchor0.z, flag: flagCells[0] ?? key(anchor0.x, 0, anchor0.z) }];
+    const anchor0 = landing ?? (firstHouse !== undefined ? { x: keyX(firstHouse), z: keyZ(firstHouse) } : { x: 0, z: 0 });
+    ctx.homeTownsAt = [{ id: 'landing', x: anchor0.x, z: anchor0.z, flag: key(anchor0.x, 0, anchor0.z) }];
     for (const t of ctx.townList)
       if (ctx.townOf(t.id).joined && ctx.homeTownsAt.every((h) => (h.x - t.x) ** 2 + (h.z - t.z) ** 2 > FLAG_TOWN.apart ** 2))
         ctx.homeTownsAt.push({ id: `ally@${t.id}`, x: t.x, z: t.z, flag: key(t.x, 0, t.z) });
-    for (const c of flagCells) {
-      const x = keyX(c), z = keyZ(c);
-      if (ctx.homeTownsAt.every((t) => (t.x - x) ** 2 + (t.z - z) ** 2 > FLAG_TOWN.apart ** 2)) ctx.homeTownsAt.push({ id: `flag@${c}`, x, z, flag: c });
-    }
     const nearestTown = (x: number, z: number) => {
       let best = 0;
       let bd = Infinity;
@@ -161,7 +155,6 @@ export function installLook(ctx: Ctx): void {
     }
     ctx.walks = findWalks(ctx.found, ctx.homeList, dressing?.nav ?? null);
     ctx.lastMask = mask;
-    ctx.flags = flagCells.filter((c) => own.clear(c)).length;
     ctx.halls = 0;
     ctx.warehouses = 0;
     for (const [id, r] of shape.roles) {

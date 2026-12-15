@@ -1,7 +1,7 @@
 // (Home 06d, line 3; again in 06e, line 4) The loaf under fifteen: a measurement for the director, rules only. A
 // town with a wheat field, a Windmill, a bakery, an orchard and a Stall, laid in the order a player builds it:
-// who is staffed as people come, when a loaf is sold, when the Flag is offered, and what the homes wish for on
-// the way (with each wish's answer). The numbers it prints go in the order's Result.
+// who is staffed as people come and when a loaf is sold. The numbers it prints go in the order's Result.
+// (Slice 03b: the Flag's offer and the homes' wishes it also measured are cut.)
 
 import { describe, expect, test } from 'vitest';
 import type { TownBuilder } from '@/scenario/builder';
@@ -27,19 +27,16 @@ const chainTown = (b: TownBuilder) => {
 };
 
 /**
- * The people when loaves first reach the Stall, and when the Flag is first offered. 06e measured 14 and 14;
- * Home 12 (every place works, whatever the people): loaves reach the Stall before anyone lives here, and the
- * Flag is offered with 12.
+ * The people when loaves first reach the Stall. 06e measured 14; Home 12 (every place works, whatever the
+ * people): loaves reach the Stall before anyone lives here.
  */
 const SOLD_WITH = 0;
-const FLAG_WITH = 12;
 
 describe('the loaf under fifteen (a measurement)', () => {
   test('a town of twelve with the first chain, an orchard and a Stall', () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const rows: string[] = [];
     let soldWith = 0;
-    let flagWith = 0;
     {
       // Gold known and sold (a Stall stands), chapter 2, the town laid at once; its people come by the boats.
       const e = createEmpire(1, { ...base, chapter: 2, content: { '@home': { once: ['gold', 'buying'], sold: true } } }, 0);
@@ -51,19 +48,12 @@ describe('the loaf under fifteen (a measurement)', () => {
       let at = { play: 0, now: 0 };
       let loafAt: number | null = null;
       let soldAt: number | null = null;
-      let flagAt: number | null = null;
       const trace: string[] = [];
       for (let s = 0; s < 300; s += 1) {
         at = play(e, 1, at);
         const staffedNow = e.producers().filter((p) => p.staffed).map((p) => p.kind).join(',');
-        const said = (a: ReturnType<typeof e.wishAnswer>) => (!a ? 'none' : a.kind === 'build' ? `build(${a.piece})` : `nearer(${a.piece})`);
-        const wishNow = e.wishes().map((w) => `${w.home}:${w.good}=${said(e.wishAnswer(w))}`).join(' ');
-        const line = `${e.people} [${staffedNow}] wishes ${wishNow || '-'} flag ${e.flagOffer().offered ? 'offered' : `short ${e.flagOffer().peopleShort}p/${e.flagOffer().goodsShort}g`} goods ${e.flagOffer().goods.join(',')}`;
+        const line = `${e.people} [${staffedNow}]`;
         if (trace.at(-1)?.slice(trace.at(-1)!.indexOf(' ') + 1) !== line) trace.push(`${at.play} ${line}`);
-        if (flagAt === null && e.flagOffer().offered) {
-          flagAt = at.play;
-          flagWith = e.people;
-        }
         const loaves = e.links().filter((l) => l.good === 'loaves' && l.share > 0);
         const flour = e.links().some((l) => l.good === 'flour' && l.share > 0);
         if (loafAt === null && flour) loafAt = at.play;
@@ -88,10 +78,6 @@ describe('the loaf under fifteen (a measurement)', () => {
           loavesAtStallAt: soldAt,
           firstLoafByCadence: cadence === null ? null : Math.round(cadence),
           chain,
-          wishes: e.wishes().map((w) => w.good),
-          flag: e.flagOffer(),
-          flagOfferedAt: flagAt,
-          flagOfferedWith: flagWith,
           trace,
         }),
       );
@@ -99,6 +85,6 @@ describe('the loaf under fifteen (a measurement)', () => {
     console.log(`LOAF\n${rows.join('\n')}`);
     expect(rows.length).toBe(1);
     // What was measured for 06e (the order's Result).
-    expect([soldWith, flagWith]).toEqual([SOLD_WITH, FLAG_WITH]);
+    expect(soldWith).toBe(SOLD_WITH);
   });
 });

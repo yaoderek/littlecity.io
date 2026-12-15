@@ -43,7 +43,7 @@
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "안개가 너무 짙어서 여기에는 지을 수 없어요. 먼저 가까이에 지으세요. 집마다 주변 땅을 밝혀 줘요.",
   "This is their town.": "여기는 그들의 마을이에요.",
   "Get a roof up and a fire lit before dark": "어두워지기 전에 지붕을 올리고 불을 피우세요",
-  "Settle twelve people, get a stall earning and raise the flag": "열두 명을 정착시키고, 노점으로 돈을 벌고, 깃발을 올리세요",
+  "Settle twelve people and get a stall earning": "열두 명을 정착시키고 노점으로 돈을 버세요",
   "Repair the boat and relight a dead beacon": "배를 고치고 꺼진 봉화에 다시 불을 붙이세요",
   "Trade with a survivor town, and see off a raid or mend after it": "생존자 마을과 교역하고, 약탈을 물리치거나 그 뒤에 고치세요",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "80명으로 늘리고 조선소에서 배를 진수하세요. 물로 뻗은 긴 부두, 해안을 따라 놓인 부두, 작은 집과 높은 집을 서로 붙여 놓아요",
@@ -328,8 +328,6 @@
   "The Stall is yours. Pick it from the tray and set it down.": "노점은 이제 당신 거예요. 트레이에서 집어서 놓으세요.",
   "Something is ripe. Tap its bubble to gather it.": "무언가 익었어요. 말풍선을 탭해서 거두세요.",
   "Tap the fire to build it up. More light is more land.": "모닥불을 탭해서 키우세요. 빛이 넓어지면 땅도 넓어져요.",
-  "Tap the ground in your town to plant the Flag.": "마을 땅을 탭해서 깃발을 꽂으세요.",
-  "Pick the Flag from the tray and plant it. The town is yours.": "트레이에서 깃발을 집어 꽂으세요. 이 마을은 당신의 것이에요.",
   "A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.": "노점은 {gold}골드예요. 발견하면 벌 수 있어요: 목표를 탭해서 아이디어를 보세요.",
   "A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.": "노점은 {gold}골드예요. 발견하면 벌 수 있어요: 아래 아이디어 중 하나를 지으세요.",
   "Boats bring people while homes stand empty. More are on the way.": "빈집이 있는 동안 배가 사람들을 데려와요. 더 오는 중이에요.",
@@ -344,7 +342,7 @@
   "A handcart needs a paved lane. Lay Path from the maker to the seller.": "손수레에는 포장된 길이 필요해요. 만드는 곳에서 파는 곳까지 길을 놓으세요.",
   "Tap the shipyard to lay down a ship.": "조선소를 탭해서 배를 짓기 시작하세요.",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "조선소를 탭해서 코그선을 우호적인 마을로 보내세요: 꾸준한 골드가 들어와요.",
-  "The town needs a shipyard. The almanac shows how to make one.": "마을에 조선소가 필요해요. 도감에 만드는 법이 있어요.",
+  "The town needs a shipyard. The logbook shows how to make one.": "마을에 조선소가 필요해요. 항해 일지에 만드는 법이 있어요.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n}명이 살 집이 더 필요해요. 빈집이 있으면 배가 와요."
   },
@@ -414,25 +412,17 @@
   "Get a roof up by the fire before morning": "아침이 오기 전에 불 곁에 지붕을 올리세요",
   "Keep the fire in: tap a spar on the sand to throw it on": "불을 지키세요: 모래 위의 나무 기둥을 탭해 던져 넣으세요",
   "See off a raid, or mend after it": "습격을 물리치거나, 그 뒤에 수리하기",
-  "{n} more people, get a stall earning and raise the flag": {
-    "other": "{n}명 더, 노점으로 돈을 벌고, 깃발을 올리세요"
-  },
   "{n} more people, and get a stall earning": {
     "other": "{n}명 더, 그리고 노점으로 돈을 버세요"
-  },
-  "{n} more people, and raise the flag": {
-    "other": "{n}명 더, 그리고 깃발을 올리세요"
   },
   "{n} more people to settle": {
     "other": "{n}명 더 정착시키세요"
   },
-  "Get a stall earning and raise the flag": "노점으로 돈을 벌고, 깃발을 올리세요",
   "Get a stall earning": "노점으로 돈을 버세요",
-  "Raise the flag": "깃발을 올리세요",
   "Your people want more to eat: fish or bread brought to a stall": "주민들이 더 먹고 싶어 해요: 생선이나 빵을 노점에 가져다주세요",
   "Your people want green: gardens and trees near the homes": "주민들이 초록을 원해요: 집 근처에 정원과 나무를",
   "Your people want somewhere to play: a playing field near the homes": "주민들이 놀 곳을 원해요: 집 근처에 운동장을",
-  "Your people want something to be proud of: a chapel, a clock tower or the flag": "주민들이 자랑할 것을 원해요: 예배당, 시계탑 또는 깃발",
+  "Your people want something to be proud of: a chapel, a clock tower or a monument": "주민들이 자랑할 것을 원해요: 예배당, 시계탑 또는 기념비",
   "Your people want to feel safe: walls, a cannon, no ruins left standing": "주민들이 안전하고 싶어 해요: 성벽과 대포, 폐허는 남기지 않기",
   "Trade with a survivor town": "생존자 마을과 교역하기",
   "friendly": "우호적",
@@ -552,8 +542,6 @@
   "Cannon: fires on raiders' ships, on a tower, a wall top or the shore": "대포: 약탈자의 배를 쏴요. 탑, 담장 위, 해안에 놓아요",
   "Flag": "깃발",
   "Flag: plant it to make an island yours": "깃발: 꽂으면 섬이 내 것이 돼요",
-  "Flag: plant it in your town and the town is yours": "깃발: 내 마을에 꽂으면 마을이 내 것이 돼요",
-  "Flag: plant it {n} or more squares from your towns to start a new town there": "깃발: 내 마을들에서 {n}칸 이상 떨어진 곳에 꽂으면 그곳에 새 마을이 생겨요",
   "Monument": "기념비",
   "Monument: a marble column with a lamp held high, for the town to be proud of": "기념비: 등불을 높이 든 대리석 기둥, 마을의 자랑",
   "Path": "길",

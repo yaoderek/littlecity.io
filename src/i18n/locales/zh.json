@@ -43,7 +43,7 @@
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "这里雾太浓，无法建造：先在近处建造，每座房子都会照亮周围的土地。",
   "This is their town.": "这是他们的小镇。",
   "Get a roof up and a fire lit before dark": "天黑前盖起屋顶、点起篝火",
-  "Settle twelve people, get a stall earning and raise the flag": "安顿十二个人，让摊位赚钱，升起旗帜",
+  "Settle twelve people and get a stall earning": "安顿十二个人，让摊位赚钱",
   "Repair the boat and relight a dead beacon": "修好船，重新点燃一座熄灭的烽火台",
   "Trade with a survivor town, and see off a raid or mend after it": "和一座幸存者的小镇做买卖，并打退一次海盗袭击，或在之后修补好",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "发展到80人，并从造船厂让一艘船下水：一条伸进水里的长码头、一条沿岸的码头、一座矮房子和一座高房子，挨在一起",
@@ -328,8 +328,6 @@
   "The Stall is yours. Pick it from the tray and set it down.": "摊位是你的了。从托盘上拿起它，摆下去。",
   "Something is ripe. Tap its bubble to gather it.": "有东西熟了。点它的气泡收下来。",
   "Tap the fire to build it up. More light is more land.": "点火堆，把它烧旺。光越多，土地越多。",
-  "Tap the ground in your town to plant the Flag.": "点一下镇上的地面，插下旗帜。",
-  "Pick the Flag from the tray and plant it. The town is yours.": "从托盘上拿起旗帜插下去。这座小镇是你的了。",
   "A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.": "摊位要 {gold} 金币。新发现有奖励：点一下目标，看看能盖什么。",
   "A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.": "摊位要 {gold} 金币。新发现有奖励：照下面的点子盖一个。",
   "Boats bring people while homes stand empty. More are on the way.": "只要有空房子，船就会送人来。还有人在路上。",
@@ -344,7 +342,7 @@
   "A handcart needs a paved lane. Lay Path from the maker to the seller.": "手推车要走铺好的路。从做东西的地方铺小路到卖东西的地方。",
   "Tap the shipyard to lay down a ship.": "点造船厂，开工造一艘船。",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "点造船厂，派你的柯克船去友好的小镇：稳定的金币收入。",
-  "The town needs a shipyard. The almanac shows how to make one.": "小镇需要一座造船厂。图鉴里有建造方法。",
+  "The town needs a shipyard. The logbook shows how to make one.": "小镇需要一座造船厂。航海日志里有建造方法。",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "还要给{n}个人安家。有空房子，船就会来。"
   },
@@ -414,25 +412,17 @@
   "Get a roof up by the fire before morning": "天亮前在火边搭个屋顶",
   "Keep the fire in: tap a spar on the sand to throw it on": "别让火灭了：点沙滩上的木杆，把它丢进火里",
   "See off a raid, or mend after it": "击退一次袭击，或在袭击后修补",
-  "{n} more people, get a stall earning and raise the flag": {
-    "other": "再来{n}个人，让摊位赚钱，升起旗帜"
-  },
   "{n} more people, and get a stall earning": {
     "other": "再来{n}个人，再让摊位赚钱"
-  },
-  "{n} more people, and raise the flag": {
-    "other": "再来{n}个人，再升起旗帜"
   },
   "{n} more people to settle": {
     "other": "还要安顿{n}个人"
   },
-  "Get a stall earning and raise the flag": "让摊位赚钱，升起旗帜",
   "Get a stall earning": "让摊位赚钱",
-  "Raise the flag": "升起旗帜",
   "Your people want more to eat: fish or bread brought to a stall": "居民想吃得更好：把鱼或面包送到摊位上",
   "Your people want green: gardens and trees near the homes": "居民想要绿色：家附近的花园和树木",
   "Your people want somewhere to play: a playing field near the homes": "居民想要玩耍的地方：家附近的运动场",
-  "Your people want something to be proud of: a chapel, a clock tower or the flag": "居民想要引以为豪的东西：小教堂、钟楼或旗帜",
+  "Your people want something to be proud of: a chapel, a clock tower or a monument": "居民想要引以为豪的东西：小教堂、钟楼或纪念碑",
   "Your people want to feel safe: walls, a cannon, no ruins left standing": "居民想要安全感：城墙、大炮，不留废墟",
   "Trade with a survivor town": "和幸存者的小镇做一笔买卖",
   "friendly": "友好",
@@ -552,8 +542,6 @@
   "Cannon: fires on raiders' ships, on a tower, a wall top or the shore": "大炮：向海盗船开火，可放在塔楼、墙顶或岸边",
   "Flag": "旗帜",
   "Flag: plant it to make an island yours": "旗帜：插下它，岛就归你了",
-  "Flag: plant it in your town and the town is yours": "旗帜：插在你的城镇里，城镇就归你了",
-  "Flag: plant it {n} or more squares from your towns to start a new town there": "旗帜：插在离你的城镇 {n} 格或更远的地方，就能在那里建一座新城镇",
   "Monument": "纪念碑",
   "Monument: a marble column with a lamp held high, for the town to be proud of": "纪念碑：一根大理石柱，顶上高举一盏灯，让全镇引以为豪",
   "Path": "小路",
