@@ -17,6 +17,9 @@
 //               her bow, so where she is going is seen beside her. (Third person only: there are no bow's eyes.)
 //   Sail there  her course set from a find's card: she steers herself until a steering key, a drag or the
 //               stick takes the helm back ("You have the helm")
+//   the craft   (Lighthouses 08b) any ship of hers lying whole, the galleon too: the one the target names (her first
+//               boat lost, the ship the duel's `next()` names), else the one she was last at the helm of, else her
+//               first boat (`takeHerHelm`)
 //   Leave       the frame's button or Escape: she is left where she is (beside a find she lies there; near
 //               a shore she comes in), and the builder's view comes back over her
 //
@@ -56,6 +59,24 @@ export interface HelmTarget {
   act?(): void;
   /** What is in reach to do now (for the hint), or null. */
   inReach?(): string | null;
+  /**
+   * (Lighthouses 08b) Which craft she takes: a ship of hers by its id (her first boat lost: the ship the duel's `next()`
+   * names), true her first boat, null none. Not given, or undefined: the craft she was last at the helm of (a ship of
+   * hers she took, or picked at her pier: `Voyage.craft`), else her first boat.
+   */
+  craft?(): true | number | null | undefined;
+}
+
+/**
+ * (Lighthouses 08b) Takes the helm of the craft she sails: `pick` if given (a ship's id, or true for the first boat),
+ * else the ship she was last at the helm of if she still has it, else her first boat. False: none could be taken.
+ */
+export function takeHerHelm(v: Voyage, pick: true | number | null | undefined): boolean {
+  if (pick === null) return false;
+  if (pick !== undefined) return v.takeHelm(pick);
+  const last = v.craft.ship;
+  if (last !== null && v.takeHelm(last)) return true;
+  return v.takeHelm(true);
 }
 
 /**
@@ -169,7 +190,7 @@ export function helmJob(): HelmJob {
       auto = 1;
       mouseYaw = v.boat.heading;
       tilt = 0;
-      v.takeHelm(true);
+      takeHerHelm(v, tg.craft?.());
       if (!v.helm) return false;
       offs = [v.on('helm', () => (tookBack = 3))];
       tg.brail(false);

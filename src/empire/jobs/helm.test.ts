@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { HELM_VIEW, helmJob, TILT, type HelmClick } from './helm';
+import { HELM_VIEW, helmJob, takeHerHelm, TILT, type HelmClick } from './helm';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
@@ -20,6 +20,7 @@ function rig(speed = 0, touch = true) {
     course: null,
     steer: 0,
     throttle: 0,
+    craft: { kind: 'first', ship: null },
     takeHelm(on: boolean) {
       voyage.helm = on;
     },
@@ -119,5 +120,61 @@ describe('the helm', () => {
     job.step(0.05, { ...none, act: true });
     expect(clicks).toEqual([{ x: 300, y: 200 }]);
     expect(acts()).toBe(1);
+  });
+});
+
+describe('(Lighthouses 08b) the craft she takes', () => {
+  /** A voyage with these ships of hers lying whole; `last`: the ship she was last at the helm of. */
+  function fleetOf(ships: number[], last: number | null = null) {
+    const took: (boolean | number)[] = [];
+    const v = {
+      craft: { kind: last === null ? 'first' : 'galleon', ship: last },
+      takeHelm(on: boolean | number) {
+        took.push(on);
+        if (on === true || (typeof on === 'number' && ships.includes(on))) {
+          v.craft = { kind: on === true ? 'first' : 'galleon', ship: on === true ? null : on };
+          return true;
+        }
+        return false;
+      },
+    };
+    return { v: v as unknown as Voyage, took };
+  }
+
+  test('the ship the target names (her first boat lost: the duel names the next), not the first boat', () => {
+    const { v, took } = fleetOf([3, 4]);
+    expect(takeHerHelm(v, 4)).toBe(true);
+    expect(took).toEqual([4]);
+    expect(v.craft.ship).toBe(4);
+  });
+
+  test('none named: the ship she was last at the helm of (the galleon picked at her pier), while she has it', () => {
+    const { v, took } = fleetOf([3, 4], 4);
+    expect(takeHerHelm(v, undefined)).toBe(true);
+    expect(took).toEqual([4]);
+    const gone = fleetOf([3], 4);
+    expect(takeHerHelm(gone.v, undefined)).toBe(true);
+    expect(gone.took).toEqual([4, true]);
+    expect(gone.v.craft.ship).toBeNull();
+  });
+
+  test('never been at a ship: her first boat; null: nothing is taken', () => {
+    const { v, took } = fleetOf([3]);
+    expect(takeHerHelm(v, undefined)).toBe(true);
+    expect(took).toEqual([true]);
+    const none = fleetOf([3]);
+    expect(takeHerHelm(none.v, null)).toBe(false);
+    expect(none.took).toEqual([]);
+  });
+
+  test('the helm job takes the craft its target names', () => {
+    const { v, took } = fleetOf([7]);
+    const voyage = Object.assign(v, { repaired: true, relighting: null, launching: false, helm: false, boat: { x: 100, z: 100, heading: 0, speed: 0, throttle: 0 }, steer: 0, throttle: 0, on: () => () => {}, reached: null, course: null });
+    const inner = voyage.takeHelm.bind(voyage);
+    (voyage as { takeHelm(on: boolean | number): boolean }).takeHelm = (on) => ((voyage as { helm: boolean }).helm = inner(on) && on !== false);
+    const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: () => {}, hint: () => {}, show: () => {}, leave: () => {} };
+    const job = helmJob();
+    expect(job.start(ctx, { voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, craft: () => 7 })).toBe(true);
+    expect(took).toEqual([7]);
   });
 });

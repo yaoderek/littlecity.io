@@ -486,6 +486,13 @@ export function startSea(host: SeaHost): Sea {
     act: () => void doOffer(ringedNow()),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,
+    // (Lighthouses 08b) Her first boat lost: the ship the duel names next (an idle ship of hers); else the helm job's own
+    // choice (the ship she was last at the helm of, the galleon a scene sets her at, else her first boat).
+    craft: (): number | undefined => {
+      const d = contentOf(empire, duel);
+      const n = d?.firstLost ? d.next() : null;
+      return typeof n === 'number' ? n : undefined;
+    },
   };
 
   // ── at the helm: clicks act, E does the nearest thing in reach ──
@@ -637,7 +644,9 @@ export function startSea(host: SeaHost): Sea {
   const pxPerColumn = (zoom: number): number => (view.canvas.clientHeight / 48) * zoom;
   const takeHelm = (): boolean => {
     // (Fighting 12) Her first boat is lost and none is laid again: the shipyard is the way back to sea.
-    if (contentOf(empire, duel)?.firstLost && voyage.craft.kind === 'first') {
+    // (Lighthouses 08b: unless a ship of hers lies at home, whose helm she takes instead.)
+    const d = contentOf(empire, duel);
+    if (d?.firstLost && voyage.craft.kind === 'first' && typeof d.next() !== 'number') {
       host.tell(duelLines.line('duel.to-yard'));
       return false;
     }
