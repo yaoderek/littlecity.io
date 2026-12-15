@@ -76,3 +76,9 @@ Asks:
 - Their ship's gunnery is too weak to threaten a circling boat: 0 hits in 4 shots over two fights. Tuning it belongs to Fighting (`sloop.rules.ts`, which I was not to touch).
 - From 07, a click on the tower mid-fight still opens the find card over the fight. My script dismissed it with Escape.
 - Seed 23 shows two lighthouse towers side by side on that rock (`fight-2.png`). The other tower is not mine, so someone who owns the world should check it.
+
+## After the merge (director, 2026-12-14)
+Merged: the Free line held, typecheck and lint clean, 75 tests passed. Seen in `fight-1.png`: her boat in open water,
+their sloop out from the rock, the tags apart. Left: the fight is too easy (their gun hit nothing in two fights:
+Fighting, with 12), the lure's red on the water lost in the dusk mist (a renderer card), a click on the tower
+mid-fight still opens the find card, two towers on seed 23's rock.
