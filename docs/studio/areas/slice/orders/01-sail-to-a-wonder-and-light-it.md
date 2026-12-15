@@ -42,4 +42,67 @@ you touch. A commit after each line.
 
 ## Asks
 
+- **The Great Lighthouse's chart slot (448, 448) is open sea.** Moving it there (item 6) needs land made at the
+  slot first, which is world-making (`src/world/big/**`, World 03's ground). Who makes that land: World 03, or a
+  world order of its own? Until then the Great stays where `placeLighthouses` puts it.
+- **At the helm off number 2 (`ready=light-it`) the warm mist covers the lighthouse and her boat.** The tag
+  "Light it · 600 gold (E)" reads, but the tower it names is hidden until it is lit (`light-e.png`). The same
+  mist-over-the-boat look shows in `ready=chain` (a sea scene I did not change in that way), so it is the mist
+  round a seen but unlit place, not the price. The Look or World owner should decide whether a seen lighthouse
+  stands clear of the mist before it is lit; it fits item 5 (silhouettes above the mist).
+- After E at the helm the game leaves the helm for the lit lighthouse's catch view. For about a second the sea's
+  "W/S sail · A/D steer" hint sits over the build bar (`lit.png`, bottom). It is the sea shell's hand-over and
+  clears on its own; worth a look by whoever owns the shell's hint.
+
 ## Result   (the builder fills this in, then stops)
+
+**Done: item 1** (commit 6bab5224). E at a lighthouse with the gold lights it at once: "Light it · N gold" (E),
+"Need N gold" when short; the gold is taken whole at the press, the lamp catches (1.6 s) and the gift comes home.
+Deleted: the casks, Carry up (`carry-up.act.ts`, `carry.ts`), the block price, the oil cargo (`CHAIN.carried`,
+`CARGO`), the Dry Lamp folder, the pier load tags and the rower's errand (dinghy and carrier in `boat.system.ts`).
+The `given:` handles went from mole, sealed-light, wreckers-rock and red-fort. Old ready links `dry-lamp`, `price`
+and `price-blocks` open the new `light-it` scene. Old saves with `chain.given` or `chain.aboard` read as
+`{ begun }` and load unlit; their gold is whole (`price.test.ts`, `fallen-tower.test.ts`). The scene is
+`?empire=new&ready=light-it`: her boat at the helm off number 2 with 2,000 gold (`light-it.test.ts`). The Fallen
+Tower is plain gold now; only its gift line is left in `fallen-tower.lines.ts`.
+
+**Not done (left for a fresh order):**
+- Item 2: wonders' lights dark and lit the same way, prices by distance. Planned as wonder beacon finds
+  (`wonder-<id>` at `plan.wonders[].light`) with their own reach, kept out of `lighthouseNext` and drawn
+  without a beacon tower. It touches `src/world/big/**`, so it needs the no-throw and opening tests.
+- Item 3: no wish bubbles, and the icon list for the first ten minutes. Not started, so there is no list yet.
+- Item 4: the camera pulling back near a wonder.
+- Item 5: far silhouettes above the mist.
+- Item 6: the Great at (448, 448), the far islands in the 256 corner, and `CHAIN.map`. See Asks: the slot has no land.
+
+**Pictures** (1440 × 900, built game via `vite build` and `vite preview` on 5377, script `.context/slice-01/shoot.mjs`):
+- `.context/slice-01/light-e.png`: at the helm off number 2, the tag "Light it · 600 gold (E)". The mist hides
+  the tower and her boat (see Asks). The tag is plain and reads well.
+- `.context/slice-01/lit.png`: about 3.5 s after E. Number 2 is lit (flame and beam), the gold is 1,401 from 2,000,
+  "From its store: 12 blocks" is shown, and the found card names the Fallen Tower.
+- `home-far.png`, `tree-helm.png` and `town.png` were not taken: their items (3 to 6) are not built.
+
+**Tests run** (all through `tools/turn.sh heavy`, all pass):
+- typecheck (`tsc --noEmit`) and eslint `--max-warnings 0` on every changed file
+- vitest: lighthouses folders (light-it, firstlight, fallen-tower, gift, chain, chain.scene, price), mole,
+  red-fort (4 files), sealed-light (2), wreckers-rock, `src/empire/lights/lighthouses/price.test.ts`, voyage,
+  duel, acts, neighbours, i18n content
+- every-scene: seed 7, all six parts. Seeds 1, 12 and 23: parts 1 and 4 (the parts with `light-it`,
+  `fallen-tower`, `mole`, `sealed-light`, `red-fort`, `chain-great` and `duel`). Their other four parts were not
+  run for lack of turns.
+- Free digest unchanged: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+- No world-making file was changed (`world/big/lighthouses.ts` only gained the type name `'wonder'`, which is not used yet).
+
+**Kept, on purpose:**
+- the `Paid` type, `footLay` and `LighthouseSeen.given/owed`. `footLay` still draws casks and courses for
+  what was given, but given is always empty now, so nothing is drawn.
+- number 2's chart name "The Dry Lamp" (`chain.name-2`): it is only the place's name.
+- the `'moving'` block and the "Let her lie still first" line in `sea/start.ts`
+- the rower's state fields in `boat.system.ts` (always null now)
+- a bare beacon with no chain number keeps "Relight · N gold"
+
+**Traps:**
+- `t()` formats numbers itself: pass raw numbers.
+- zsh does not split `$FILES`: feed eslint and vitest a file list through `xargs`.
+- every-scene: three files at a time take about 190 s. A glob of six goes past the four-minute limit.
+- The voyage's `lit` event fires after CATCH (1.6 s), but the gold is gone at the press.
