@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  above, allChunks, below, chunkOf, DIR4, E, edgeCells, edgeKey, edgeOf, inBounds, key, keyX, keyY, keyZ, N, neighbor,
+  above, allChunks, below, chunkOf, COL_LIMIT, colKey, DIR4, E, edgeCells, edgeKey, edgeOf, inBounds, key, keyX, keyY, keyZ, N, neighbor,
   NO_CELL, opposite, S, SIZE_X, SIZE_Y, SIZE_Z, turn, unedge, unkey, W,
 } from './grid';
 
@@ -18,6 +18,26 @@ describe('grid', () => {
       }
     }
     expect(seen.size).toBe(SIZE_X * SIZE_Y * SIZE_Z);
+  });
+
+  test('(World 01) a 512 map: every column round-trips, and below 256 every key and column key is the number it always was', () => {
+    const old = (x: number, y: number, z: number): number => (x & 63) | ((z & 63) << 6) | (y << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
+    const cols = new Set<number>();
+    for (let z = 0; z < 512; z += 3) {
+      for (let x = 0; x < 512; x += 5) {
+        for (const y of [0, 17, 63]) {
+          const k = key(x, y, z);
+          expect([keyX(k), keyY(k), keyZ(k)]).toEqual([x, y, z]);
+          if (x < 256 && z < 256) expect(k).toBe(old(x, y, z));
+        }
+        const c = colKey(x, z);
+        expect(c).toBeLessThan(COL_LIMIT);
+        if (x < 256 && z < 256) expect(c).toBe(x | (z << 8));
+        cols.add(c);
+      }
+    }
+    expect(cols.size).toBe(Math.ceil(512 / 3) * Math.ceil(512 / 5));
+    expect(key(511, 63, 511)).toBeLessThan(1 << 24);
   });
 
   test('keys sort by y, then z, then x', () => {

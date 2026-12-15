@@ -1,0 +1,11 @@
+// The chart's wonders are built by their recipes here (World 01). Owner: World.
+//
+// The world (src/world/big) may not import the recipes (a later layer), so this hands them over: imported with
+// the town maker (src/life/lights/towns/grow.ts), so whoever makes a world with towns makes it with its wonders.
+
+import { setWonderMaker } from '@/world/big/wonders';
+import { makeCathedral } from './cathedral';
+import { makeWorldTree } from './world-tree';
+
+setWonderMaker('world-tree', makeWorldTree);
+setWonderMaker('cathedral', makeCathedral);

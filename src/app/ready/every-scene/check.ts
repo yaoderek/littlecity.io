@@ -13,7 +13,7 @@ import { afterAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { setBuildGate } from '@/world/world';
 import { resolveDressing, resolveShape } from '@/resolve/index';
-import { generateLanding, LANDING } from '@/world/big/empire-world';
+import { generateLanding, LANDING, landingOnChart } from '@/world/big/empire-world';
 import { faults } from '@/life/lights/opening/sound';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { FOUND, readyBoot, SCENES } from '../../lights-ready';
@@ -61,7 +61,7 @@ export function everyScene(seed: number, part: number, of: number): void {
         continue;
       }
       if (o.boot.state.landing !== LANDING) bad.push(`${id}: landing ${String(o.boot.state.landing)}`);
-      if (JSON.stringify(o.boot.plan.landing) !== JSON.stringify(land.landing)) bad.push(`${id}: not the new Empire's landing`);
+      if (JSON.stringify(o.boot.plan.landing) !== JSON.stringify(landingOnChart(land.landing))) bad.push(`${id}: not the new Empire's landing`);
     }
     expect(bad).toEqual([]);
   }, 230_000);

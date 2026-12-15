@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { greatLighthouseReach } from '@/empire/light';
+import { CHART_SIZE, NEAR_SIZE } from '@/world/big/chart';
 import { EMPIRE_SIZE, generateEmpireWorld } from '@/world/big/empire-world';
 import { createEmpire, type Empire } from '../../lights-api';
 import { BEACON } from '../tuning';
@@ -30,7 +31,9 @@ const at = (id: string) => plan.lighthouses.find((l) => l.id === id)!;
 
 describe('the chain on seed 7', () => {
   test('the tuning: the map, the first price', () => {
-    expect(CHAIN.map).toBe(EMPIRE_SIZE);
+    // (World 01.) The chain is the seeded world's, the chart's near sea.
+    expect(CHAIN.map).toBe(NEAR_SIZE);
+    expect(EMPIRE_SIZE).toBe(CHART_SIZE);
     expect(BEACON.price).toBe(CHAIN.gold[0]);
     expect(plan.lighthouses.map((l) => l.id)).toEqual(['beacon', 'beacon-2', 'beacon-3', 'beacon-4', 'beacon-5', 'fort:red-sails', 'beacon-7', 'beacon-8', 'beacon-9', 'beacon-10', GREAT.id]);
   });
@@ -103,15 +106,15 @@ describe('the chain on seed 7', () => {
     expect(e.beaconPrice).toBe(CHAIN.great);
     expect(e.farLighthouse()).toBeNull();
     const light = e.relight(GREAT.id)!;
-    expect(light.reach).toBe(greatLighthouseReach(EMPIRE_SIZE));
+    expect(light.reach).toBe(greatLighthouseReach(NEAR_SIZE));
     expect(e.gold).toBe(17_000);
     expect(e.nextLighthouse()).toBeNull();
     expect(e.beaconPrice).toBe(0);
     const water = e.litWater().find((w) => w.id === `beacon:${GREAT.id}`)!;
-    expect(water.reach).toBeGreaterThanOrEqual(Math.hypot(EMPIRE_SIZE, EMPIRE_SIZE));
+    expect(water.reach).toBeGreaterThanOrEqual(Math.hypot(NEAR_SIZE, NEAR_SIZE));
     // Reopened: still the Great one's reach.
     const again = opened(e.snapshot());
-    expect(again.lights().find((l) => l.id === `beacon:${GREAT.id}`)?.reach).toBe(greatLighthouseReach(EMPIRE_SIZE));
+    expect(again.lights().find((l) => l.id === `beacon:${GREAT.id}`)?.reach).toBe(greatLighthouseReach(NEAR_SIZE));
     expect(stateOf(again, GREAT.id)).toBe('lit');
   });
 

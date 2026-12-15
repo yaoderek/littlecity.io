@@ -18,6 +18,11 @@
 // Margins (columns from every edge of the map): everything of the first two bands (the home landmass,
 // the wilds and what they hold) MARGIN_HOME; the capital MARGIN_CAPITAL; any land at all MARGIN_LAND.
 //
+// (World 01.) The world is made on the near sea, NEAR_SIZE a side (as every Empire's always was), and laid in
+// the first corner of the hand-made chart (./chart.ts, CHART_SIZE a side): the same columns, the same cell
+// keys, the sea round it only wider. An Empire begun on the chart (landing 4) also has its wonders stamped
+// into their slots beyond the near sea (./wonders.ts); one saved before it has open sea there.
+//
 // Pure and seeded. `plan` is plain data later stages read: the landing and its fire, every landmass with
 // its band and what it holds (finds, towns and forts are placeholders here: a kind and a column), and
 // the pairs of landmasses near enough to bridge.
@@ -31,14 +36,17 @@ import { placeFinds, type Find } from './finds';
 import { reserveTowns, settleTowns, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
 import { placeLighthouses, type WorldLighthouse } from './lighthouses';
+import { CHART_SIZE, NEAR_SIZE } from './chart';
+import { stampWonders, type WorldWonder } from './wonders';
 
 export type { Find, FindKind } from './finds';
 export type { WorldTown } from './towns';
 export type { WorldNation } from './nations';
 export type { WorldLighthouse } from './lighthouses';
+export type { WorldWonder } from './wonders';
 
-/** The empire's map, columns a side. */
-export const EMPIRE_SIZE = 256;
+/** The empire's map, columns a side: the hand-made chart's (World 01; the seeded world fills its first NEAR_SIZE corner). */
+export const EMPIRE_SIZE = CHART_SIZE;
 /** Columns kept from every edge of the map: the first two bands, the capital, any land at all. */
 export const MARGIN_HOME = 48;
 export const MARGIN_CAPITAL = 40;
@@ -156,6 +164,11 @@ export interface WorldPlan {
    * last, so nothing earlier moves. Numbers 2 to 5 and 7 to 10 and the Great one are also `beacon` finds.
    */
   lighthouses: WorldLighthouse[];
+  /**
+   * (World 01.) The chart's wonders (./chart.ts), each in its slot beyond the near sea: built ones standing, the
+   * rest open sea kept for them. None in an Empire begun before the chart (landing 1 to 3).
+   */
+  wonders: WorldWonder[];
 }
 
 export interface EmpireWorld {
@@ -277,13 +290,19 @@ const BRIDGE = 12;
 const HOME_ACROSS: [number, number] = [62, 72];
 
 /**
- * The designed world for a seed. The map is opened at EMPIRE_SIZE while it is made and left open at
+ * The designed world for a seed. The map is opened at EMPIRE_SIZE when it is made and left open at
  * that size (the caller is about to play it).
  */
 export function generateEmpireWorld(seed: number, opts: { nations?: boolean; landing?: Shape } = {}): EmpireWorld {
+  const landing = opts.landing ?? 1;
+  return onChart(nearWorld(seed, { nations: opts.nations, landing: landing === 4 ? 3 : landing }), landing === 4);
+}
+
+/** The seeded world on the near sea (NEAR_SIZE a side), as every Empire's world was made before the chart. */
+function nearWorld(seed: number, opts: { nations?: boolean; landing: 1 | 2 | 3 }): EmpireWorld {
   // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the
   // finds no room, they are reserved again elsewhere.)
-  const landing = opts.landing ?? 1;
+  const landing = opts.landing;
   // (Home 04: and on the rarer seed where no reserving gives the finds room, about one in fifty, the next
   // island that can be shaped into a landing is taken. As landing 1 is shaped, that seed threw.)
   // (Platform 06: and where none of those can be made, the beacon and the wrecks take the best places there
@@ -314,12 +333,44 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 3;
-/** How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its crates on it). */
-export type Shape = 1 | 2 | 3;
+export const LANDING = 4;
+/**
+ * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
+ * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders).
+ */
+export type Shape = 1 | 2 | 3 | 4;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 ? v : 1;
+  return v === 2 || v === 3 || v === 4 ? v : 1;
+}
+
+/**
+ * The near sea's world laid in the chart's first corner (see the header): every column, piece and point where it
+ * was, the rest of the chart open sea, and (`withWonders`) the wonders stamped in their slots. Leaves the map open
+ * at the chart's size.
+ */
+function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
+  const n = near.plan.size, size = CHART_SIZE;
+  const height = new Uint8Array(size * size), material = new Uint8Array(size * size);
+  for (let z = 0; z < n; z++) {
+    height.set(near.terrain.height.subarray(z * n, z * n + n), z * size);
+    material.set(near.terrain.material.subarray(z * n, z * n + n), z * size);
+  }
+  setMapSize(size);
+  const blocks = new Map(near.world.blocks), floors = new Map(near.world.floors), edges = new Map(near.world.edges);
+  const stamped = withWonders ? stampWonders({ size, height, material, blocks, floors, edges, nextSeq: near.world.nextSeq }) : { wonders: [], nextSeq: near.world.nextSeq };
+  const landing = landingOnChart(near.plan.landing, n);
+  return {
+    world: { ...near.world, nextSeq: stamped.nextSeq, blocks, floors, edges },
+    terrain: { ...near.terrain, height, material },
+    plan: { ...near.plan, size, landing, wonders: stamped.wonders },
+  };
+}
+
+/** A landing said on the near sea's own map (`generateLanding`'s), as the chart says it: its stream is said in
+ * column indices, so the same columns on the wider map. */
+export function landingOnChart(l: WorldPlan['landing'], n = NEAR_SIZE): WorldPlan['landing'] {
+  return { ...l, stream: l.stream.map((i) => (i % n) + Math.floor(i / n) * CHART_SIZE) };
 }
 
 /**
@@ -327,12 +378,14 @@ export function shapeOf(v: unknown): Shape {
  * before the rest of the world is made), with its trees. For looking at many seeds quickly.
  */
 export function generateLanding(seed: number, opts: { landing?: Shape } = {}): Pick<EmpireWorld, 'terrain'> & { landing: WorldPlan['landing']; blocks: ReadonlyMap<CellKey, Block> } {
-  const g = generate(seed, 0, false, opts.landing ?? LANDING, true, 0);
+  // (World 01: a landing on the chart is shaped as 3; the landing alone is on the near sea's own map.)
+  const v = opts.landing ?? LANDING;
+  const g = generate(seed, 0, false, v === 4 ? 3 : v, true, 0);
   return { terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks };
 }
 
-function generate(seed: number, variant: number, withNations: boolean, landingV: Shape, landingOnly: boolean, skip: number, lenient = false): EmpireWorld {
-  const size = EMPIRE_SIZE;
+function generate(seed: number, variant: number, withNations: boolean, landingV: 1 | 2 | 3, landingOnly: boolean, skip: number, lenient = false): EmpireWorld {
+  const size = NEAR_SIZE;
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
   const owner = new Int32Array(size * size).fill(-1);
@@ -701,6 +754,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     towns: grown.towns,
     nations: settled.nations,
     lighthouses: [],
+    wonders: [],
   };
   // The chain of lighthouses (./lighthouses.ts, Lighthouses), last of all: number 1 is the beacon above, 6 the
   // Red Sails' fort; the rest and the Great one are appended to the finds as dead beacons.

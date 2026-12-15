@@ -4,6 +4,8 @@
 // module once before `generateEmpireWorld` (the shell, src/app/lights.ts, does; so do the tests that make worlds).
 
 import { planTown } from '@/townmaker';
+// (World 01.) The chart's wonders are handed over with the towns: whoever makes a world, makes it whole.
+import '@/life/lights/wonders/make';
 import { setTownGrower } from '@/world/big/towns';
 
 setTownGrower((terrain, seed) => {

@@ -7,6 +7,7 @@ import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { FIRE_REACH, maskOf, SMALL_REACH, TETHER, type Light } from '@/empire/light';
 import { ruinStage } from '@/world/damage';
+import { NEAR_SIZE } from './chart';
 import { BANDS, bandOf, EMPIRE_SIZE, generateEmpireWorld, MARGIN_CAPITAL, MARGIN_HOME, MARGIN_LAND, SHAPED_FOR, type Band, type EmpireWorld } from './empire-world';
 
 afterAll(() => setMapSize(48));
@@ -60,7 +61,8 @@ describe('the empire world', () => {
     for (const c of plan.landing.stream) expect(terrain.height[c]).toBe(0);
     expect(world.blocks.size).toBeGreaterThanOrEqual(30);
     // (Nations, Stage 5a: the Red Sails' fort and harbour are pieces of theirs, sound, as a town's are.)
-    const inTown = (c: number): boolean => plan.towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 13) || plan.nations.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 22);
+    // (World 01: and the chart's wonders, whole and new, in their slots beyond the seeded world.)
+    const inTown = (c: number): boolean => plan.towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 13) || plan.nations.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 22) || plan.wonders.some((w) => keyX(c) >= w.box[0] && keyX(c) < w.box[2] && keyZ(c) >= w.box[1] && keyZ(c) < w.box[3]);
     for (const [c, b] of world.blocks) {
       // Trees, the old empire's ruins (damage stage 3) and the survivor towns (Stage 3, ./towns.test.ts).
       if (b.kind !== 'tree' && !inTown(c)) expect(ruinStage(b.ruin), b.kind).toBeGreaterThanOrEqual(2);
@@ -69,8 +71,9 @@ describe('the empire world', () => {
     // The capital toward the far corner, with the Great Lighthouse.
     const capital = lands[plan.capital.land]!;
     expect(capital.band).toBe('capital');
-    expect(plan.capital.x).toBeGreaterThan(n / 2);
-    expect(plan.capital.z).toBeGreaterThan(n / 2);
+    // (World 01: the far corner of the seeded world, the chart's near sea.)
+    expect(plan.capital.x).toBeGreaterThan(NEAR_SIZE / 2);
+    expect(plan.capital.z).toBeGreaterThan(NEAR_SIZE / 2);
     expect(capital.holds.some((h) => h.kind === 'great-lighthouse')).toBe(true);
     // Every band between has land, and holds what the design says.
     const of = (b: Band) => lands.filter((l) => l.band === b && !l.islet);
