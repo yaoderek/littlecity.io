@@ -69,7 +69,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 
 ## Decisions (newest first)
 
-- 2026-12-14, Derek: no edge turn at the helm, the view follows the mouse (10d; the pointer locked, Esc frees it). 2026-12-14: no fleet orders: her fleet follows her helm and fires by itself, at her target first; E lands squads, who storm alone (11). Beaten, her ship sinks and she is back at her own pier, ship whole, cargo lost; fleet ships sink for good (12, after 11).
+- 2026-12-14, Derek: no edge turn at the helm, the view follows the mouse (10d; the pointer locked, Esc frees it). 2026-12-14: no fleet orders: her fleet follows her helm and fires by itself, at her target first; E lands squads, who storm alone (11). Beaten, her ship sinks and is gone for good, she is back on her pier and buys another (12, after 11); the shipyard builds in 15 to 90 s.
 - 2026-12-13, Derek: no worker mechanic: a building works and pays the moment it stands (Home 12). Boats through piers "unacceptable" (Sea 19).
 - 2026-12-13, Derek: every agent on Opus 5.5, never Fable (the Fable limit ran out). Handbook and unstarted orders changed.
 - 2026-12-13, Derek: no robot player, "that could just be me"; "build first, and I'll test and refine". He
