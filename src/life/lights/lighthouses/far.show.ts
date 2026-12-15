@@ -85,17 +85,14 @@ interface State {
   off: (() => void) | null;
   own: { layer: HTMLElement; canvas: HTMLCanvasElement; horizon: Horizon } | null;
   beam: Beam | null;
-  /** Far sight now, eased as Sea eases its own (90 columns; the glass, Space held, doubles it). */
+  /** Far sight now, eased as Sea eases its own (90 columns; Slice 03 cut the spyglass). */
   sight: number;
-  glass: boolean;
   /** Seconds to the next look for lighthouses standing in sight. */
   look: number;
   /** The Great one while it is dead (read at each look): where its far shape stands. */
   great: { x: number; z: number; head: number } | null;
   /** Whether the last frame drew anything of its own over its horizon (so the next clears it). */
   drew: boolean;
-  onKey: ((e: KeyboardEvent) => void) | null;
-  onBlur: (() => void) | null;
 }
 
 const live = new Set<State>();
@@ -268,16 +265,7 @@ function lookRound(st: State, empire: Empire, from: { x: number; z: number }): v
 export default defineSystem<State>({
   id: 'lights.lighthouses.far',
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, empire: null, off: null, own: null, beam: null, sight: 90, glass: false, look: 0, great: null, drew: false, onKey: null, onBlur: null };
-    if (typeof window !== 'undefined') {
-      st.onKey = (e) => {
-        if (e.code === 'Space') st.glass = e.type === 'keydown';
-      };
-      st.onBlur = () => void (st.glass = false);
-      window.addEventListener('keydown', st.onKey);
-      window.addEventListener('keyup', st.onKey);
-      window.addEventListener('blur', st.onBlur);
-    }
+    const st: State = { stage: ctx.stage, shape: null, empire: null, off: null, own: null, beam: null, sight: 90, look: 0, great: null, drew: false };
     live.add(st);
     return st;
   },
@@ -300,7 +288,7 @@ export default defineSystem<State>({
     const view = appView();
     if (!empire?.farLighthouse || !sea || !view?.canvas || !view.worldToScreen || typeof document === 'undefined') return quiet(st);
     const far = empire.farSight();
-    st.sight += ((st.glass ? far : Math.min(90, far)) - st.sight) * Math.min(1, dt * 2.5);
+    st.sight += (far - st.sight) * Math.min(1, dt * 2.5);
     if (st.beam) {
       st.beam.t += dt;
       if (st.beam.t > ANSWER.swing + ANSWER.rest + ANSWER.fade) st.beam = null;
@@ -353,10 +341,5 @@ export default defineSystem<State>({
     live.delete(st);
     st.off?.();
     st.own?.horizon.dispose();
-    if (typeof window !== 'undefined' && st.onKey && st.onBlur) {
-      window.removeEventListener('keydown', st.onKey);
-      window.removeEventListener('keyup', st.onKey);
-      window.removeEventListener('blur', st.onBlur);
-    }
   },
 });

@@ -674,56 +674,10 @@ export function bottleMesh(): MeshData {
 
 // ───────────────────────────────────────────── the boat's kit (Sea, order 04) ──
 
-const KIT_LOOK = { rope: '#d9c59c', iron: '#3b3632', brass: '#c9a04a', oil: '#e0a23a', cork: '#c8a06a', tin: '#8d8f8c' } as const;
+const KIT_LOOK = { oil: '#e0a23a', cork: '#c8a06a', tin: '#8d8f8c' } as const;
 
-/** A coil of line about 0.26 across lying at the origin, its iron grapnel laid on it. */
-function coilInto(b: MeshBuilder): void {
-  b.with({ color: KIT_LOOK.rope, ink: 'kit-rope', pattern: PATTERN.none }, () => {
-    for (let k = 0; k < 3; k++) {
-      const r = 0.12 - k * 0.012, pts: Vec3[] = [];
-      for (let i = 0; i <= 14; i++) pts.push([Math.cos((i / 14) * Math.PI * 2 + k) * r, 0.02 + k * 0.03, Math.sin((i / 14) * Math.PI * 2 + k) * r]);
-      tube(b, pts, 0.017, { seg: 5 });
-    }
-  });
-  b.with({ color: KIT_LOOK.iron, ink: 'kit-hook', pattern: PATTERN.none }, () => {
-    // The shank lying across the coil, three flukes curling back from its head.
-    stick(b, [-0.1, 0.1, 0.02], [0.1, 0.13, -0.02], 0.016);
-    for (const a of [0, 2.1, 4.2]) {
-      const uy = Math.cos(a) * 0.07, uz = Math.sin(a) * 0.07;
-      tube(b, [[0.1, 0.13, -0.02], [0.13, 0.13 + uy * 0.6, -0.02 + uz * 0.6], [0.09, 0.13 + uy, -0.02 + uz], [0.04, 0.13 + uy * 0.95, -0.02 + uz * 0.95]], [0.013, 0.012, 0.01, 0.006], { seg: 5 });
-    }
-  });
-}
-
-/** A brass spyglass about 0.26 long, drawn out: its eye end at the origin, pointing +Z. */
-function glassInto(b: MeshBuilder): void {
-  b.at(rotationX(Math.PI / 2), () => {
-    b.with({ color: KIT_LOOK.brass, ink: 'kit-glass', pattern: PATTERN.none }, () =>
-      b.lathe([[0.016, 0], [0.016, 0.08], [0.022, 0.08], [0.022, 0.17], [0.03, 0.17], [0.03, 0.26], [0, 0.26]], { segments: 8, capBottom: true }),
-    );
-  });
-}
-
-/** The spyglass in the lookout's hand: its eye end at the origin, pointing +Z. */
-export function spyglassMesh(): MeshData {
-  return cached('kit-spyglass', () => {
-    const b = new MeshBuilder({ ink: 'kit-spyglass' });
-    glassInto(b);
-    return b.build();
-  });
-}
-
-/** The coiled line and its grapnel as they lie on her stern. */
-export function grapnelCoilMesh(): MeshData {
-  return cached('kit-grapnel', () => {
-    const b = new MeshBuilder({ ink: 'kit-grapnel' });
-    coilInto(b);
-    return b.build();
-  });
-}
-
-/** One of the kit's crates on the pier, about 0.4 across, with what is in it shown on its lid: a can of lamp oil, a spyglass, a grapnel on its coil. */
-export function kitCrateMesh(piece: 'oil' | 'glass' | 'grapnel'): MeshData {
+/** The kit's crate on the pier, about 0.4 across, its can of lamp oil shown on its lid (Slice 03 cut the spyglass's and the grapnel's crates). */
+export function kitCrateMesh(piece: 'oil'): MeshData {
   return cached(`kit-crate-${piece}`, () => {
     const b = new MeshBuilder({ ink: `kit-crate-${piece}` });
     b.setColor(E.crate).setPattern(PATTERN.planks).setInk('crate');
@@ -731,7 +685,7 @@ export function kitCrateMesh(piece: 'oil' | 'glass' | 'grapnel'): MeshData {
     b.setColor(E.crateBand).setPattern(PATTERN.none).setInk('bands');
     for (const z of [-0.13, 0.13]) b.boxAt([0, -0.004, z], [0.415, 0.31, 0.04]);
     b.at(translation(0, 0.3, 0), () => {
-      if (piece === 'oil') {
+      {
         // A tin can of oil with a spout and a wire handle, an amber glass jar beside it.
         b.with({ color: KIT_LOOK.tin, ink: 'kit-can', pattern: PATTERN.none }, () => {
           b.at(translation(-0.06, 0, 0.02), () => b.lathe([[0.07, 0], [0.07, 0.13], [0.03, 0.17], [0.03, 0.19], [0, 0.19]], { segments: 8, capBottom: true }));
@@ -739,11 +693,7 @@ export function kitCrateMesh(piece: 'oil' | 'glass' | 'grapnel'): MeshData {
         });
         b.with({ color: KIT_LOOK.oil, ink: 'kit-oil', pattern: PATTERN.glass }, () => b.at(translation(0.1, 0, -0.07), () => b.lathe([[0.045, 0], [0.05, 0.02], [0.05, 0.09], [0.022, 0.12], [0.022, 0.14]], { segments: 8, capBottom: true })));
         b.with({ color: KIT_LOOK.cork, ink: 'kit-cork', pattern: PATTERN.none }, () => b.at(translation(0.1, 0, -0.07), () => b.lathe([[0.02, 0.135], [0.02, 0.165], [0, 0.165]], { segments: 6 })));
-      } else if (piece === 'glass') {
-        // The glass lying across the lid on a folded cloth.
-        b.with({ color: PALETTE.paper, ink: 'kit-cloth', pattern: PATTERN.none }, () => b.boxAt([0, 0, 0], [0.3, 0.015, 0.2]));
-        b.at(compose(translation(-0.12, 0.05, -0.05), rotationY(1.2)), () => glassInto(b));
-      } else coilInto(b);
+      }
     });
     return b.build();
   });

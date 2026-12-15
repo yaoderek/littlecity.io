@@ -1,5 +1,5 @@
 // The join's prepared scene (Neighbours 05): `?empire=new&ready=join`. Chapter 4 (from the trader's scene), the
-// first survivor town met, hailed and friendly, her apples given (her barrel on her pier), 1,000 gold, and the boat
+// first survivor town met, hailed and friendly, 1,000 gold, and the boat
 // at the helm five columns off her pier, her bow toward it. Her pier wears "Ask <name> to join: 800 gold"; E pays:
 // her banner comes down and your Flag's colours go up, her people cheer on her pier, her light is yours, and
 // "<name> is yours" is said once. Then the build bar works inside her light.
@@ -35,17 +35,17 @@ export function offBerth({ st, state, look }: SceneKit, town: WorldTown, off = H
   return look;
 }
 
-/** WRITTEN: a town met, hailed, at `standing`, her wants `met` given. */
-export function metTown(snap: Snap, id: string, standing: number, met: readonly string[]): void {
+/** WRITTEN: a town met and hailed, at `standing`. */
+export function metTown(snap: Snap, id: string, standing: number): void {
   snap.towns[id] = { ...snap.towns[id]!, met: true, standing };
-  const bag = (snap.content['@neighbours'] ??= { towns: {}, hold: null, joins: 0 }) as { towns: Record<string, unknown> };
-  bag.towns = { ...(bag.towns ?? {}), [id]: { hailed: true, met: [...met], loads: 0, quiet: null } };
+  const bag = (snap.content['@neighbours'] ??= { towns: {}, joins: 0 }) as { towns: Record<string, unknown> };
+  bag.towns = { ...(bag.towns ?? {}), [id]: { hailed: true, quiet: null } };
 }
 
 export default defineScene({
   id: 'join',
   name: 'A town asked to join',
-  sees: 'Chapter 4 at the helm, five columns off the first survivor town’s pier with 1,000 gold; she is friendly, her apples given, and her pier wears "Ask <name> to join: 800 gold". E: her banner down and your Flag’s colours up, her people cheering on her pier, "<name> is yours"; then build inside her light.',
+  sees: 'Chapter 4 at the helm, five columns off the first survivor town’s pier with 1,000 gold; she is friendly, and her pier wears "Ask <name> to join: 800 gold". E: her banner down and your Flag’s colours up, her people cheering on her pier, "<name> is yours"; then build inside her light.',
   from: 'trader',
   make(kit) {
     const { st, look } = kit;
@@ -53,7 +53,7 @@ export default defineScene({
     if (!town) return look;
     const snap = st.e.snapshot() as Snap;
     snap.gold = GOLD;
-    metTown(snap, town.id, STANDING, ['apples']);
+    metTown(snap, town.id, STANDING);
     st.e = st.fresh(snap as unknown as Record<string, unknown>);
     st.look();
     return offBerth(kit, town);

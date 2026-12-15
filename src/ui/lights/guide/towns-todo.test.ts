@@ -1,6 +1,5 @@
-// (Neighbours 03) The logbook's stop for the nearest town in sight: Hail her while unmet, Carry her want while it
-// is open, Ask her to join once she is friendly; with her picture. None while nothing is in sight. (05) The Mole
-// town's: her bread, then the Mole Light.
+// (Neighbours 03) The logbook's stop for the nearest town in sight: Hail her while unmet, Ask her to join once she
+// is friendly; with her picture. None while nothing is in sight. (05) The Mole town's: the Mole Light.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { createEmpire, type Empire } from '@/empire/lights-api';
@@ -8,11 +7,9 @@ import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { orchardTown, play, town, TOWNS } from '@/empire/lights/testing';
 import { addLines } from '@/i18n';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
-import apples from '@/life/lights/towns/wants/apples/apples.rules';
 import { noteSighted, useTownsAtSea } from '@/life/lights/towns/hail';
 import lines from '@/life/lights/sea/acts/towns.lines';
 import type { WorldTown } from '@/world/big/towns';
-import loaves from '@/life/lights/towns/wants/loaves/loaves.rules';
 import mole from '@/life/lights/lighthouses/mole/mole.rules';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
 import type { Find, Town } from '@/empire/lights-api';
@@ -23,8 +20,8 @@ addLines(chainLines.byLang);
 const HALE = { ...TOWNS[0]!, character: 'harbour' as const };
 
 function empire(extra: Record<string, unknown> = {}): Empire {
-  const base = createEmpire(1, null, 0, [harbour, apples]).snapshot() as Record<string, unknown>;
-  const e = createEmpire(1, { ...base, chapter: 4, gold: 0, baseSeq: 1, boatRepaired: true, ...extra }, 0, [harbour, apples]);
+  const base = createEmpire(1, null, 0, [harbour]).snapshot() as Record<string, unknown>;
+  const e = createEmpire(1, { ...base, chapter: 4, gold: 0, baseSeq: 1, boatRepaired: true, ...extra }, 0, [harbour]);
   e.setTowns([HALE]);
   e.setLighthouses([]);
   const t = town(orchardTown);
@@ -38,7 +35,7 @@ const texts = (): string[] => townStops().map((s) => s.text(null as never));
 afterEach(() => useTownsAtSea(null));
 
 describe("the logbook's stop for a town", () => {
-  it('Hail her while unmet, Carry her apples while her want is open, with her picture; none out of sight', () => {
+  it('Hail her while unmet, with her picture; none out of sight; hailed and not friendly, nothing', () => {
     const e = empire();
     useTownsAtSea({ empire: e, towns: [hale], piers: new Map(), stand: () => 0, bell: () => {} });
     expect(townStops()).toEqual([]);
@@ -46,24 +43,24 @@ describe("the logbook's stop for a town", () => {
     expect(texts()).toEqual(['Hail Hale']);
     expect(townStops()[0]!.picture(null as never)).toEqual({ icon: 'town-harbour' });
     neighboursOf(e).hail('hale');
-    expect(texts()).toEqual(['Carry Hale her apples']);
+    expect(texts()).toEqual([]);
   });
 
-  it('Ask her to join for her price once she is friendly and her want is met', () => {
+  it('Ask her to join for her price once she is friendly', () => {
     const snap = empire().snapshot() as { towns: Record<string, { standing: number; met: boolean }>; content: Record<string, unknown> };
     snap.towns.hale = { ...snap.towns.hale!, met: true, standing: 80 };
-    snap.content['@neighbours'] = { towns: { hale: { hailed: true, met: ['apples'], loads: 0, quiet: 0 } }, hold: null, joins: 0 };
+    snap.content['@neighbours'] = { towns: { hale: { hailed: true, quiet: 0 } }, joins: 0 };
     const e = empire(snap as unknown as Record<string, unknown>);
     useTownsAtSea({ empire: e, towns: [hale], piers: new Map(), stand: () => 0, bell: () => {} });
     noteSighted('hale');
     expect(texts()).toEqual(['Ask Hale to join: 800 gold']);
   });
 
-  it('the Mole town: "Carry Penmarsh her loaves, then relight The Mole Light", then its relight', () => {
+  it('the Mole town: its relight', () => {
     const PEN: Town & { character: 'harbour' } = { id: 'pen', name: 'Penmarsh', x: 214, z: 104, landmass: 3, seed: 5, makes: 'wool', wants: 'apples', character: 'harbour' };
     const finds = [1, 2, 3, 4, 5].map((n) => ({ id: n === 1 ? 'beacon' : `beacon-${n}`, kind: 'beacon', x: 60 + n * 30, z: 100, landmass: 1 }) as Find);
     const open = (content: Record<string, unknown>): Empire => {
-      const all = [harbour, apples, loaves, mole];
+      const all = [harbour, mole];
       const base = createEmpire(1, null, 0, all).snapshot() as Record<string, unknown>;
       const e = createEmpire(1, { ...base, chapter: 4, gold: 0, boatRepaired: true, towns: { pen: { met: true, standing: 80 } }, content }, 0, all);
       e.setTowns([HALE, PEN]);
@@ -75,9 +72,7 @@ describe("the logbook's stop for a town", () => {
       useTownsAtSea({ empire: e, towns: [hale, pen], piers: new Map(), stand: () => 0, bell: () => {} });
       noteSighted('pen');
     };
-    see(open({ '@neighbours': { towns: { pen: { hailed: true, met: [] } } } }));
-    expect(texts()).toEqual(['Carry Penmarsh her bread, then relight The Mole Light']);
-    see(open({ '@neighbours': { towns: { pen: { hailed: true, met: ['loaves'] } } } }));
+    see(open({ '@neighbours': { towns: { pen: { hailed: true } } } }));
     expect(texts()).toEqual(['Relight The Mole Light: Penmarsh joins you']);
   });
 });

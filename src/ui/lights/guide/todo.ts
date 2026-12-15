@@ -23,7 +23,7 @@ import { nameOf } from '@/life/lights/lighthouses/chain';
 import mole, { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
-import { goldText, goodName } from '../words';
+import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, chained, fieldLaid, firstStep, millUp, peopleShort, STEPS, type Facts, type Step } from './steps';
 
@@ -200,10 +200,9 @@ export function boatStops(f: Facts): TodoStop[] {
 }
 
 /**
- * (Neighbours 03) The nearest town in sight, one stop: "Hail Haverstock" while she is not hailed, "Carry
- * Haverstock her apples" while her want is open, "Ask Haverstock to join: 800 gold" once she is friendly (its
- * act is Neighbours 05's); with her picture. None while there is nothing to do for her. (05) The Mole town:
- * "Carry Penmarsh her loaves, then relight The Mole Light", then "Relight The Mole Light: Penmarsh joins you".
+ * (Neighbours 03) The nearest town in sight, one stop: "Hail Haverstock" while she is not hailed, "Ask
+ * Haverstock to join: 800 gold" once she is friendly (its act is Neighbours 05's); with her picture. None while
+ * there is nothing to do for her. (05) The Mole town: "Relight The Mole Light: Penmarsh joins you".
  * Joined, the stop is done: the nearest town in sight not joined is the next (./start.ts skips joined towns).
  */
 export function townStops(): TodoStop[] {
@@ -212,22 +211,17 @@ export function townStops(): TodoStop[] {
   const { town: tw, empire } = sight;
   const n = neighboursOf(empire);
   const st = empire.towns().find((q) => q.id === tw.id);
-  const want = n.hailed(tw.id) ? n.wantOf(tw.id) : null;
   const price = n.joinPrice(tw.id);
-  // (Neighbours 05) The Mole town is the Mole Light's: her bread, then its relight, and she joins.
+  // (Neighbours 05) The Mole town is the Mole Light's: its relight, and she joins.
   const held = contentOf(empire, mole)?.town();
   const light = nameOf(MOLE_N);
   const text = !n.hailed(tw.id)
     ? townLines.line('towns.hail', { town: tw.name })
     : held && held.id === tw.id && n.joinWhy(tw.id) === 'lighthouse'
-      ? held.met
-        ? townLines.line('towns.mole-relight', { town: tw.name, light })
-        : townLines.line('towns.mole', { town: tw.name, good: goodName(want?.good ?? (held.want as Good)), light })
-      : want
-        ? townLines.line('towns.carry', { town: tw.name, good: goodName(want.good) })
-        : st?.stance === 'friendly' && !st.joined && price !== null
-          ? townLines.line('towns.join', { town: tw.name, gold: goldText(price) })
-          : null;
+      ? townLines.line('towns.mole-relight', { town: tw.name, light })
+      : st?.stance === 'friendly' && !st.joined && price !== null
+        ? townLines.line('towns.join', { town: tw.name, gold: goldText(price) })
+        : null;
   if (text === null) return [];
   return [{ id: `town-${tw.id}`, steps: [], want: (f) => f.chapter >= 4, done: () => false, text: () => text, picture: () => ({ icon: `town-${tw.character}` }) }];
 }

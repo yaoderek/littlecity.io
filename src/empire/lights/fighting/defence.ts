@@ -15,8 +15,8 @@
 //            for the ship (driven back, counted with the parties a troop drives back). A man thrown by her
 //            hand in the town (a tap, not a ball) is not this: his partner fires the building alone.
 //   troops   each castle's troop (Free build's keep, or a yard walled with a gatehouse or turret: the base
-//            game's garrison), where its yard is; squads, each squad at home (ready, not aboard), where its
-//            barracks is. One within DEFENCE.forms (20) columns of the beach forms up at the bell and marches
+//            game's garrison), where its yard is (Slice 03: the squads at home are gone). One within
+//            DEFENCE.forms (20) columns of the beach forms up at the bell and marches
 //            at the first keel's touch, DEFENCE.march (1.5) columns a second, for the party it reaches first
 //            (each marcher another party). Within DEFENCE.meet columns of one of its men it drives them back:
 //            every raider of that longship not yet at his building turns for the ship, and a torch at the eaves
@@ -54,8 +54,6 @@ export interface Defences {
   cannons: readonly At[];
   /** Each castle's troop: where its yard is. */
   troops?: readonly At[];
-  /** Each squad at home (ready, not aboard): where its barracks is. */
-  squads?: readonly At[];
   /** A Cannon she has taken: which, from when until when (null: still), and the shots she asked for. */
   hand?: DefenceHand | null;
   /** Powers used on the raid: when, where and how wide (columns). */
@@ -105,8 +103,8 @@ export interface DefenceKind {
   rides: readonly string[];
   /** Columns from the beach within which a piece of it acts (Infinity: anywhere; a gun or a marcher keeps its own reach as well). */
   reach: number;
-  /** It stands with the Cannons, the castles' troops or the squads at home. */
-  joins?: 'cannons' | 'troops' | 'squads';
+  /** It stands with the Cannons or the castles' troops. */
+  joins?: 'cannons' | 'troops';
   /** What it does to the plan at the bell. */
   bell?: DefenceBell;
 }
@@ -123,8 +121,8 @@ export function isDefenceRules(x: unknown): x is DefenceRules {
 }
 
 /** Her pieces as the defences known stand on them: the guns and marchers added, and each bell with where it stands. */
-function gather(d: Defences | null | undefined, beach: At): { cannons: At[]; troops: At[]; squads: At[]; bells: { at: At; bell: DefenceBell }[] } {
-  const out = { cannons: [] as At[], troops: [] as At[], squads: [] as At[], bells: [] as { at: At; bell: DefenceBell }[] };
+function gather(d: Defences | null | undefined, beach: At): { cannons: At[]; troops: At[]; bells: { at: At; bell: DefenceBell }[] } {
+  const out = { cannons: [] as At[], troops: [] as At[], bells: [] as { at: At; bell: DefenceBell }[] };
   const kinds: readonly DefenceKind[] = Array.isArray(d?.kinds) ? (d.kinds as readonly DefenceKind[]).filter((k) => k && Array.isArray(k.rides)) : [];
   const pieces: readonly DefencePiece[] = Array.isArray(d?.pieces) ? (d.pieces as readonly DefencePiece[]) : [];
   for (const piece of pieces) {
@@ -132,7 +130,7 @@ function gather(d: Defences | null | undefined, beach: At): { cannons: At[]; tro
     if (!p || typeof piece.kind !== 'string') continue;
     for (const k of kinds) {
       if (!k.rides.includes(piece.kind) || !(dist(p, beach) <= (typeof k.reach === 'number' ? k.reach : -1))) continue;
-      if (k.joins === 'cannons' || k.joins === 'troops' || k.joins === 'squads') out[k.joins].push(p);
+      if (k.joins === 'cannons' || k.joins === 'troops') out[k.joins].push(p);
       if (k.bell) out.bells.push({ at: p, bell: k.bell });
     }
   }
@@ -186,10 +184,10 @@ export interface DefenceShot {
   hit: boolean;
 }
 
-/** A troop or squad out against the raid: whence, when it set out, whom it met, when and where. */
+/** A troop out against the raid: whence, when it set out, whom it met, when and where. */
 export interface DefenceMarch {
-  by: 'troop' | 'squad';
-  /** Its place in `troops` or `squads`. */
+  by: 'troop';
+  /** Its place in `troops`. */
   i: number;
   from: At;
   /** When it marched (the first keel's touch), or null: too far from the beach, it stayed at home. */
@@ -371,7 +369,6 @@ export function defend(given: RaidPlan, defences: Defences, seed: number): Defen
   };
   const marchers: Marcher[] = [
     ...[...listOf(defences?.troops), ...kept.troops].map((p, i) => ({ by: 'troop' as const, i, p })),
-    ...[...listOf(defences?.squads), ...kept.squads].map((p, i) => ({ by: 'squad' as const, i, p })),
   ].map(({ by, i, p }) => ({
     m: { by, i, from: p, sets: null, party: null, ship: null, meets: null, at: null },
     pos: { ...p },
@@ -459,7 +456,7 @@ export function defend(given: RaidPlan, defences: Defences, seed: number): Defen
       air.push({ shot, aim: to });
       handReady = onStep(t + DEFENCE.reload);
     }
-    // The troops and squads: out at the first keel's touch, for the party each reaches first.
+    // The troops: out at the first keel's touch, for the party each reaches first.
     for (const g of marchers) march(g, t);
     // Each Cannon by itself, loaded, at the most pressing thing in its reach.
     cannons.forEach((c, k) => {
@@ -563,7 +560,7 @@ export function defend(given: RaidPlan, defences: Defences, seed: number): Defen
   }
 }
 
-/** A troop or squad on the march (`m` is what the answer shows). */
+/** A troop on the march (`m` is what the answer shows). */
 interface Marcher {
   m: DefenceMarch;
   pos: At;

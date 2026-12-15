@@ -16,7 +16,7 @@
 //                it: its name, one line, and what can be done ("Sail there", "Salvage", "Relight: 900
 //                gold", "Mend"); nothing else
 //
-// The town's side (drawing, bubbles, the rowing boat, the builders) is src/life/lights/finds; this file
+// The town's side (drawing, bubbles, the builders) is src/life/lights/finds; this file
 // gives it the `FindsHost` (`useFinds`) built from what the shell hands the interface.
 
 import type { Vec3 } from '@/core/mat4';

@@ -269,7 +269,7 @@ describe('one ship against one ship', () => {
     expect(two.d.next()).toBe(3);
   });
 
-  test('what was aboard goes down with her and is said once on arrival; a ship of her fleet sinks at once and leaves her ships', () => {
+  test('nothing rides aboard to go down with her (Slice 03 cut the towns\' hold); a ship of her fleet sinks at once and leaves her ships', () => {
     const s = sea(mark({ at: BEAM }), {
       saved: {
         content: { gun: { fitted: true }, '@neighbours': { hold: 'apples' } },
@@ -284,9 +284,7 @@ describe('one ship against one ship', () => {
     expect(s.d.hull({ kind: 'cog', ship: 5 }).sunk).toBe(true);
     s.run(0.2);
     s.d.wounded({ kind: 'first', ship: null }, 4);
-    expect((s.snap() as unknown as { content: Record<string, { hold: unknown }> }).content['@neighbours']!.hold).toBeNull();
     s.run(DUEL.down + DUEL.dark + 0.3, false);
-    expect(s.d.layHome()).toEqual({ oil: 0, blocks: 0, goods: 'apples' });
     expect(s.d.layHome()).toBeNull();
     expect(lines.line('duel.lost-with', { what: '2 casks of oil, 3 blocks' })).toBe('Lost with her: 2 casks of oil, 3 blocks');
   });

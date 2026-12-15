@@ -1,4 +1,4 @@
-// The Red Fort's three prepared scenes (order Lighthouses 08), opened as the shell opens them on seed 7, and their
+// The Red Fort's two prepared scenes (the landing's cut, Slice 03) (order Lighthouses 08), opened as the shell opens them on seed 7, and their
 // longships coming out when one of her ships comes into their water. (The fight itself is played once Fighting 11
 // makes the fleet follow her helm; the win by the rules is ./red-fort.test.ts.)
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -11,7 +11,6 @@ import longship, { BERTH } from '../../fighting/foes/longship/longship.rules';
 import fleet from '../../fighting/fleet/fleet.rules';
 import redFort, { BAND, NATION, SHIPS } from './red-fort.rules';
 import harbour, { HELM_OFF, NO_HULK } from './red-fort.scene';
-import landing from './red-fort-landing.scene';
 import won from './red-fort-won.scene';
 
 const NOW = 1_700_000_000_000;
@@ -45,7 +44,7 @@ const tick = (e: Empire, n = 1): void => {
 };
 
 describe("the Red Fort's scenes", () => {
-  test('red-fort: by day, lights 1 to 5 lit; at her galleon\'s helm off the harbour, three cogs astern, two squads aboard; five longships at their berths', { timeout: 120_000 }, () => {
+  test('red-fort: by day, lights 1 to 5 lit; at her galleon\'s helm off the harbour, three cogs astern; five longships at their berths', { timeout: 120_000 }, () => {
     const { e } = open(harbour);
     tick(e, 2);
     const me = contentOf(e, redFort)!;
@@ -53,7 +52,6 @@ describe("the Red Fort's scenes", () => {
     const site = me.site()!;
     const mine = contentOf(e, fleet)!.ships().filter((s) => s.kind !== 'first');
     expect(mine.map((s) => s.kind).sort()).toEqual(['cog', 'cog', 'cog', 'galleon']);
-    expect(mine.reduce((a, s) => a + s.squads, 0)).toBe(2);
     // (08b) Lights 1 to 5 lit, by day.
     for (let n = 1; n <= 5; n++) expect(e.lighthouses().find((l) => l.n === n)?.state, `light ${n}`).toBe('lit');
     expect(e.lighthouses().find((l) => l.n === 6)?.state).not.toBe('lit');
@@ -71,18 +69,6 @@ describe("the Red Fort's scenes", () => {
     expect(off).toBeGreaterThan(HELM_OFF - 1.5);
     expect(off).toBeLessThan(HELM_OFF + 14);
     for (const s of mine) if (s !== galleon) expect(Math.hypot(s.x - jetty.x, s.z - jetty.z)).toBeGreaterThan(off);
-  });
-
-  test('red-fort-landing: their five sunk, the harbour open; her ships off the landing beach', { timeout: 120_000 }, () => {
-    const { e, plan } = open(landing);
-    tick(e, 2);
-    const me = contentOf(e, redFort)!;
-    expect(me.open()).toBe(true);
-    expect(me.untold()).toBe(true);
-    expect(contentOf(e, longship)!.afloat(BAND)).toBe(0);
-    const land = plan.nations!.find((n) => n.id === NATION)!.landing;
-    const mine = contentOf(e, fleet)!.ships().filter((s) => s.kind !== 'first');
-    for (const s of mine) expect(Math.hypot(s.x - land.x, s.z - land.z)).toBeLessThan(20);
   });
 
   test('red-fort-won: the Red Sails beaten, number 6 lit, nothing laid', { timeout: 120_000 }, () => {
@@ -116,7 +102,7 @@ describe("the Red Fort's scenes", () => {
   });
   // (08c) On the dev site, `ready=red-fort&seed=7` said "Sunk. Her timber floats." within 14 s: a burnt hulk come by
   // her, sunk by her fleet. None at the fort's opening, and none comes for an hour of play.
-  for (const scene of [harbour, landing])
+  for (const scene of [harbour])
     test(`${scene.id}: no hulk adrift by her and none sunk as she comes to the fort`, { timeout: 120_000 }, () => {
       const { e } = open(scene);
       tick(e, 1);

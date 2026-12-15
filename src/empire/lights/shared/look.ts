@@ -134,15 +134,6 @@ export function installLook(ctx: Ctx): void {
     }
     // Sea 06: the shipyards of four pieces (slip, quay, timber shed, sail loft set touching), ../sea/yard.ts.
     if (ctx.isWater) for (const y of findPieceYards(w, ctx.isWater, own.mine, oldYard)) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip });
-    // Stage 5a: barracks (the Pieces owner's recognised building, role `barracks`) and the town each stands in.
-    ctx.barracksList = [];
-    for (const [id, r] of shape.roles) {
-      if ((r.role as string) !== 'barracks' || ruined.has(id)) continue;
-      const st = shape.structures.get(id);
-      if (!st || !own.mine(st.cells)) continue;
-      const anchor = Math.min(...st.cells);
-      ctx.barracksList.push({ key: `barracks@${anchor}`, at: anchor, town: ctx.homeTownsAt[nearestTown(keyX(anchor), keyZ(anchor))]?.id ?? 'landing' });
-    }
     // Bridges: the player's Path, Plaza or Arch over water; a span's squares past six cost gold, taken (or given
     // back) as they are seen.
     ctx.bridgeSquares = new Set();

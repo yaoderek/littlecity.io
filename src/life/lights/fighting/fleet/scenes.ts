@@ -77,13 +77,10 @@ export function abreast(st: Stage, x: number, z: number, heading: number, n: num
   return out;
 }
 
-/** One squad aboard the first of the old scene's cogs, no other (WRITTEN: the old scene wrote two). */
-export function oneSquadAboard(st: Stage, extra?: (s: Record<string, unknown>) => void): void {
-  const s = st.e.snapshot() as { ships: { id: number; kind: string }[]; squads: unknown[]; nextSquad: number } & Record<string, unknown>;
-  const cog = s.ships.find((x) => x.kind === 'cog');
-  s.squads = cog ? [{ id: 1, barracks: 'barracks', town: 'landing', state: 'aboard', ship: cog.id, startedAt: 0 }] : [];
-  s.nextSquad = 2;
-  extra?.(s);
+/** The save WRITTEN by `edit` (the scene's ships), and the Stage looked again. */
+export function written(st: Stage, edit: (s: Record<string, unknown>) => void): void {
+  const s = st.e.snapshot() as Record<string, unknown>;
+  edit(s);
   st.e = st.fresh(s);
   st.look();
 }

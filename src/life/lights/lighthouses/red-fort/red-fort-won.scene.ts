@@ -1,4 +1,4 @@
-// The Red Fort won: `?empire=new&ready=red-fort-won` (./red-fort.scene.ts says all three).
+// The Red Fort won: `?empire=new&ready=red-fort-won` (./red-fort.scene.ts says both).
 import { defineScene } from '@/app/ready/scene';
 import { setUp } from './red-fort.scene';
 

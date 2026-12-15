@@ -33,7 +33,7 @@ describe('the acts at sea', () => {
   it('finds every act file by its name', () => {
     const files = readdirSync(here).filter((f) => f.endsWith('.act.ts')).map((f) => f.replace(/\.act\.ts$/, '')).sort();
     expect(allActs().map((a) => a.name)).toEqual(files);
-    expect(files).toEqual(['castaways', 'give', 'gun', 'hail', 'join', 'land', 'mend', 'net', 'read', 'relight', 'salvage', 'take', 'take-on']);
+    expect(files).toEqual(['castaways', 'gun', 'hail', 'join', 'mend', 'net', 'read', 'relight', 'salvage', 'take']);
   });
 
   it('refuses an act not named as its file is, and two of one name', () => {
@@ -65,15 +65,15 @@ describe('the acts at sea', () => {
     expect(fromHer({ x: 10, z: 10, heading: 0 }, 13, 10)).toBeCloseTo(3, 5);
   });
 
-  it('says what is lacking in place of the act: no grapnel, no light', () => {
+  it('says what is lacking in place of the act: no light (a seen wreck needs nothing more since Slice 03)', () => {
     const finds = [{ id: 'wreck-a', kind: 'wreck', x: 20, z: 18 }, { id: 'hut', kind: 'ruin', x: 22, z: 21 }];
     let rowed = 0;
     const bare = world(finds, { x: 20.5, z: 20.5 }, { mist: () => 1, town: () => (rowed++, true) });
-    (bare.empire as unknown as { salvageWhy: () => string | null }).salvageWhy = () => 'no-grapnel';
+    (bare.empire as unknown as { salvageWhy: () => string | null }).salvageWhy = () => 'done';
     const offers = inReach(allActs(), bare);
     const wreck = offers.find((o) => o.target.id === 'wreck-a')!, hut = offers.find((o) => o.target.id === 'hut')!;
     expect(wreck.act.name).toBe('salvage');
-    expect(wreck.act.word(bare, wreck.target)).toBe('Needs a grapnel');
+    expect(wreck.act.word(bare, wreck.target)).toBe('Salvage');
     expect(wreck.act.can(bare, wreck.target)).toBe(false);
     expect(wreck.act.do(bare, wreck.target)).toBe(false);
     expect(hut.act.word(bare, hut.target)).toBe('Needs a light near');

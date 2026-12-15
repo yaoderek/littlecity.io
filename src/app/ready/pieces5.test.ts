@@ -5,7 +5,7 @@
 //              up, the light goes back to the cloud and the islet is an island again (a house built there meanwhile
 //              keeps its own light: a house within 45 of a great light always does). A span of nine costs 40 gold
 //              for each square past six, taken when laid and given back when taken up.
-//   barracks   the scene's barracks recognised, one squad ready (drilling), and the next a tap away.
+//   barracks   cut with the squads (Slice 03): its old link opens the town.
 
 import { afterAll, describe, expect, test } from 'vitest';
 import { columnIndex, key, setMapSize } from '@/core/grid';
@@ -185,22 +185,13 @@ describe('ready=bridge', () => {
   });
 });
 
-describe('ready=barracks', () => {
-  test('a barracks by the town, one squad trained, 5,000 gold and the next squad a tap away', () => {
-    const o = open('barracks');
-    const b = o.e.barracks();
-    expect(b, 'the barracks is recognised').toHaveLength(1);
-    const squads = o.e.squads();
-    expect(squads.filter((q) => q.state === 'ready')).toHaveLength(1);
-    expect(o.e.gold).toBeGreaterThanOrEqual(5000);
-    expect(b[0]!.training).toBeNull();
-    expect(b[0]!.can, JSON.stringify(b[0])).toBe(true);
-    // Drawn: the drill yard, the target, the banner, the porch.
-    const props = resolveDressing(o.shape()).props.filter((p) => p.type === 'barracks').map((p) => p.variant);
-    for (const v of ['ground', 'target', 'banner', 'back-door', 'spear-rack']) expect(props, v).toContain(v);
-    // The tap: a second squad in training.
-    expect(o.e.train(b[0]!.key)).toBe(true);
-    expect(o.e.squads().filter((q) => q.state === 'training')).toHaveLength(1);
+describe('ready=barracks (cut, Slice 03)', () => {
+  test('its old link opens the town', () => {
+    const say: string[] = [];
+    const a = readyBoot(new URLSearchParams('empire=new&ready=barracks'), NOW, say);
+    const b = readyBoot(new URLSearchParams('empire=new&ready=town'), NOW, []);
+    expect(say.join(' ')).not.toContain('No prepared scene');
+    expect(a.state).toEqual(b.state);
   });
 });
 

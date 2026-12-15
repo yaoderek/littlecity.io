@@ -74,24 +74,24 @@ describe("Sea's prepared scenes", () => {
     }
   });
 
-  it('fitout: mended at her berth with nothing aboard and 400 gold; the three are bought, and no more than once', () => {
+  it('fitout: mended at her berth with nothing aboard and 400 gold; her oil is bought, and no more than once', () => {
     const { state, lying } = opened(fitout);
     // (The shell makes the Empire from the record's saved state, through JSON as a save is read.)
     const e = createEmpire(7, JSON.parse(JSON.stringify(state.empire)), NOW);
     expect(e.boat.repaired).toBe(true);
-    expect(e.kit).toEqual({ oil: false, glass: false, grapnel: false });
+    expect(e.kit).toEqual({ oil: false });
     expect(e.gold).toBe(400);
     // (She lies at her berth: the scene moved her nowhere.)
     expect(lying ?? null).toBeNull();
     expect(e.castOff()).toBe('no-oil');
-    for (const [piece, gold] of [['oil', 60], ['glass', 80], ['grapnel', 80]] as const) {
+    for (const [piece, gold] of [['oil', 60]] as const) {
       const had = e.gold;
       expect(e.fitOut(piece)).toBe(true);
       expect(had - e.gold).toBe(gold);
       expect(e.fitOut(piece)).toBe(false);
     }
-    expect(e.kit).toEqual({ oil: true, glass: true, grapnel: true });
-    expect(e.gold).toBe(180);
+    expect(e.kit).toEqual({ oil: true });
+    expect(e.gold).toBe(340);
     expect(e.castOff()).toBeNull();
   });
 
@@ -127,7 +127,7 @@ describe("Sea's prepared scenes", () => {
     expect(e.boat.repaired).toBe(false);
     expect(e.gold).toBe(250);
     expect(docksOf(r)).toHaveLength(3);
-    expect(e.kit).toEqual({ oil: false, glass: false, grapnel: false });
+    expect(e.kit).toEqual({ oil: false });
   });
 
   it('boat-oil: mended by the rules at her pier (refused with none), nothing aboard, 100 gold; the oil is the step', () => {

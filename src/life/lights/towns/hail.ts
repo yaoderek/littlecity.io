@@ -2,16 +2,11 @@
 //
 // Sailing up to a survivor town, her pier wears "Hail <name>": E rings the ship's bell, her name stands over
 // the town (as a lighthouse found is named), her banner runs up (./towns.system.ts, once she is met), and she
-// says over her pier, one line at a time, what the neighbours' rules give her to say (`hailWords`). Hailed
-// again she says her want again. The boat takes a load on at Home's pier ("Take on 10 apples", the good the
-// nearest town's open want asks) and gives it to her at hers; the carrying is drawn by ./hail.show.ts.
+// says over her pier, one line at a time, what the neighbours' rules give her to say (`hailWords`). A town is
+// hailed once. (Slice 03: her want, a load taken on at Home's pier and given at hers, and the bringing in
+// alongside a pier, are cut.)
 //
-// (Neighbours 03b, Sea 21) Before the crates move she is brought in alongside the pier: the voyage's one way
-// alongside (src/empire/voyage/alongside.ts, `comeAlongside`) brings her round to its open side over the water and
-// lays her a hand's width off it (`bringingIn`; ./hail.show.ts waits for it). The crates then go over the pier's
-// edge, never across open water.
-//
-// The sea's acts (src/life/lights/sea/acts/{hail,take-on,give}.act.ts) read the towns from here: ./start.ts
+// The sea's acts (src/life/lights/sea/acts/{hail,join}.act.ts) read the towns from here: ./start.ts
 // hands them in (`useTownsAtSea`) and plays the lines (`tickHail`). With none handed in (the Free build, a
 // test that makes none), no town is offered.
 
@@ -23,19 +18,14 @@ import { contentOf } from '@/empire/lights/shared/content';
 import mole from '../lighthouses/mole/mole.rules';
 import { num, t } from '@/i18n';
 import type { WorldTown } from '@/world/big/towns';
-import type { Voyage } from '@/empire/voyage/voyage';
 import { directionOf } from '@/empire/voyage/sailing';
 import { fromHer, type ActTarget, type ActWorld } from '../sea/acts/act';
 import { sayAtSea } from '../sea/show';
 
-/** A load carried for a town, as the word counts it: "Take on 10 apples". */
-export const LOAD = 10;
 /** Columns from her within which a town's acts are offered (her pier lies across her berth). */
 export const TOWN_REACH = 6;
 /** Seconds each of her lines is held, at least (and a little more for a long one). */
 const LINE_LIFE = 3.4;
-/** (03b) Water between her side and the pier lying alongside (columns): a hand's width (the voyage's, Sea 21). */
-export { HAND } from '@/empire/voyage/alongside';
 
 /** A place and way for her to lie (columns, degrees). */
 export interface Pose {
@@ -43,9 +33,6 @@ export interface Pose {
   z: number;
   heading: number;
 }
-
-/** (Sea 21) The voyage asked to bring her alongside (its `coming` says she is still on her way). */
-let bringing: Pick<Voyage, 'coming'> | null = null;
 
 /** A place to stand (world units: x, the foot's y, z). */
 export interface Spot {
@@ -70,8 +57,6 @@ export interface TownsAtSea {
   stand(x: number, z: number): number | null;
   /** The ship's bell (silent in tests). */
   bell(): void;
-  /** (03b) Home's middle (its fire): Home's pier is walked up toward it. Left out: no carriers at Home. */
-  home?: { x: number; z: number };
 }
 
 let inUse: TownsAtSea | null = null;
@@ -80,20 +65,13 @@ let sighted: string | null = null;
 /** Her lines waiting to be said, in order, and the seconds until the next. */
 let queue: { text: string; x: number; y: number; z: number; ui: string }[] = [];
 let wait = 0;
-/** Carrying asked of the show (./hail.show.ts takes them in order). */
-const carries: Carry[] = [];
-
-export type Carry = { kind: 'aboard'; good: Good } | { kind: 'ashore'; town: string; good: Good; met: boolean };
-
-/** The towns at sea now (./start.ts; null: none). Handing in null forgets the lines and the carrying asked. */
+/** The towns at sea now (./start.ts; null: none). Handing in null forgets the lines. */
 export function useTownsAtSea(s: TownsAtSea | null): void {
   inUse = s;
   rings.clear();
   sighted = null;
-  bringing = null;
   queue = [];
   wait = 0;
-  carries.length = 0;
 }
 
 export function townsAtSea(): TownsAtSea | null {
@@ -109,11 +87,6 @@ export function noteSighted(id: string | null): void {
 export function townInSight(): { town: WorldTown; empire: Empire } | null {
   const tw = sighted ? inUse?.towns.find((q) => q.id === sighted) : undefined;
   return tw && inUse ? { town: tw, empire: inUse.empire } : null;
-}
-
-/** The carrying asked since last taken (./hail.show.ts). */
-export function takeCarries(): Carry[] {
-  return carries.splice(0);
 }
 
 /** A good's name, as the shared words name it ("apples", "bread" for loaves). */
@@ -180,11 +153,6 @@ export function groundAt(world: World, height: ArrayLike<number>, size: number):
 
 // ── what the acts are offered on ──
 
-/** Home's berth, where she lies at her own pier (the full voyage has it; a test's may not). */
-function homeBerth(w: ActWorld): { x: number; z: number } | null {
-  return (w.voyage as Partial<Pick<Voyage, 'berth'>>).berth ?? null;
-}
-
 const seenAt = (w: ActWorld, tw: WorldTown): boolean => w.mist(tw.berth.x, tw.berth.z) > 0 || w.mist(Math.round(tw.x), Math.round(tw.z)) > 0;
 
 const townTarget = (tw: WorldTown): ActTarget => ({ id: tw.id, ...ringOf(tw), reach: TOWN_REACH });
@@ -229,104 +197,18 @@ export function hailTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
   // (05) A friendly town that may be asked to join wears the join instead (../sea/acts/join.act.ts).
   const asked = (id: string): boolean => n.hailed(id) && (n.joinWhy(id) === null || n.joinWhy(id) === 'gold');
-  // The Mole town given her want waits only for her light: its relight is the word there, not "what she needs".
+  // The Mole town waits only for her light: its relight is the word there.
   const held = contentOf(w.empire, mole)?.town();
-  const waits = (id: string): boolean => n.joinWhy(id) === 'lighthouse' && held?.id === id && held.met;
-  // A town joined is yours: nothing more is asked of her at her pier.
-  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !asked(tw.id) && !waits(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
-}
-
-/** A town whose want asks for what is in the hold: given at her berth. */
-export function giveTargets(w: ActWorld): ActTarget[] {
-  const n = neighboursOf(w.empire);
-  const hold = n.hold;
-  if (hold === null) return [];
-  return (inUse?.towns ?? []).filter((tw) => n.hailed(tw.id) && n.joinWhy(tw.id) !== 'joined' && n.wantOf(tw.id)?.good === hold && seenAt(w, tw)).map(townTarget);
-}
-
-/** The good the nearest hailed town's open want asks (nearest her), and that town; null: none. */
-export function wantedNow(w: ActWorld): { town: WorldTown; good: Good } | null {
-  const n = neighboursOf(w.empire);
-  const b = w.voyage.boat;
-  let best: { town: WorldTown; good: Good; d: number } | null = null;
-  for (const tw of inUse?.towns ?? []) {
-    const want = n.hailed(tw.id) && n.joinWhy(tw.id) !== 'joined' ? n.wantOf(tw.id) : null;
-    if (!want) continue;
-    const d = Math.hypot(tw.berth.x - b.x, tw.berth.z - b.z);
-    if (!best || d < best.d) best = { town: tw, good: want.good, d };
-  }
-  return best ? { town: best.town, good: best.good } : null;
-}
-
-/** The id the take-on act is offered on: Home's pier. */
-export const HOME_PIER = 'home-pier';
-
-/** Home's pier, while the hold is empty and the good a town wants is in stock. */
-export function takeOnTargets(w: ActWorld): ActTarget[] {
-  const at = homeBerth(w);
-  if (!at || !inUse) return [];
-  const want = wantedNow(w);
-  if (!want || neighboursOf(w.empire).hold !== null || w.empire.stock(want.good) <= 0) return [];
-  // (03b: as far as a town's pier: "Sail there" home stops her four columns off her berth.)
-  return [{ id: HOME_PIER, x: at.x, z: at.z, reach: TOWN_REACH, r: 1.8 }];
+  const waits = (id: string): boolean => n.hailed(id) && n.joinWhy(id) === 'lighthouse' && held?.id === id;
+  // A town joined is yours, and a town hailed has said her piece: nothing more is asked of her at her pier.
+  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !n.hailed(tw.id) && !asked(tw.id) && !waits(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
 }
 
 /** A town's act is in reach of her now (the net is not offered then). */
 export function townActNear(w: ActWorld): boolean {
   const b = w.voyage.boat;
   const near = (ts: ActTarget[]): boolean => ts.some((q) => fromHer(b, q.x, q.z) <= q.reach);
-  return near(takeOnTargets(w)) || near((inUse?.towns ?? []).filter((tw) => seenAt(w, tw)).map(townTarget));
-}
-
-// ── alongside (03b; Sea 21: the voyage's one way in) ──
-
-/** The voyage's own pieces an act's world may carry (the full voyage has them; a test's may not). */
-type Full = Partial<Pick<Voyage, 'comeAlongside' | 'pierAt' | 'coming'>>;
-
-/** Bring her in alongside the pier whose column is `head`; false: no pier, or no place by it she can reach (she lies where she is). */
-function bringIn(w: ActWorld, head: { x: number; z: number } | null): boolean {
-  const v = w.voyage as ActWorld['voyage'] & Full;
-  if (!head || typeof v.comeAlongside !== 'function' || typeof v.pierAt !== 'function') return false;
-  if (!v.comeAlongside(v.pierAt(head.x, head.z))) return false;
-  bringing = v as Pick<Voyage, 'coming'>;
-  return true;
-}
-
-/** (05) Bring her in alongside a town's pier, as a hail does; false: no pier, or no place fits. */
-export function bringAlongside(w: ActWorld, id: string): boolean {
-  return bringIn(w, inUse?.piers.get(id)?.head ?? null);
-}
-
-/** She is being brought in alongside now (./hail.show.ts waits before the crates move). */
-export function bringingIn(): boolean {
-  if (bringing && !bringing.coming) bringing = null;
-  return bringing !== null;
-}
-
-/** Home's pier's head: the standing column nearest her berth (world units, a column's middle), or null. */
-export function headNear(berth: { x: number; z: number } | null): { x: number; z: number } | null {
-  if (!berth || !inUse) return null;
-  let best: { x: number; z: number; d: number } | null = null;
-  for (let dz = -3; dz <= 3; dz++)
-    for (let dx = -3; dx <= 3; dx++) {
-      const x = Math.floor(berth.x) + dx + 0.5, z = Math.floor(berth.z) + dz + 0.5;
-      if (inUse.stand(x, z) === null) continue;
-      const d = Math.hypot(x - berth.x, z - berth.z);
-      if (!best || d < best.d) best = { x, z, d };
-    }
-  return best ? { x: best.x, z: best.z } : null;
-}
-
-/** (03b) Home's pier as her carriers walk it: its head beside her berth, then up toward Home's middle; null: none. */
-export function homePierAt(berth: { x: number; z: number } | null): TownPier | null {
-  const head = headNear(berth);
-  const s = inUse;
-  if (!head || !s?.home) return null;
-  const y = s.stand(head.x, head.z)!;
-  const col = { x: Math.floor(head.x), z: Math.floor(head.z) };
-  // (Columns, as `upFrom` walks them; no world's edge to keep off here but the walk's own five steps.)
-  const up = upFrom(col, s.home, (x, z) => s.stand(x + 0.5, z + 0.5), 1 << 16);
-  return { head: { x: head.x, y, z: head.z }, up };
+  return near((inUse?.towns ?? []).filter((tw) => seenAt(w, tw)).map(townTarget));
 }
 
 // ── what doing them shows ──
@@ -365,7 +247,7 @@ export function nameAt(tw: WorldTown, her: Pose): { x: number; z: number } {
   return { x: best!.x, z: best!.z };
 }
 
-/** E on "Hail <name>": the bell and her name the first time, and her lines; hailed again, her want again. */
+/** E on "Hail <name>": the bell, her name and her lines. */
 export function hailTown(w: ActWorld, id: string): boolean {
   const tw = inUse?.towns.find((q) => q.id === id);
   if (!tw) return false;
@@ -381,35 +263,7 @@ export function hailTown(w: ActWorld, id: string): boolean {
     const at = nameAt(tw, w.voyage.boat);
     sayAtSea({ ui: 'town-name', text: tw.name, x: at.x, y: Math.max(tw.banner.y + 0.2, SEA_Y + 2), z: at.z, life: 4, name: true });
     sayOverPier(tw, words, 1.4);
-  } else {
-    const want = n.wantOf(id);
-    sayOverPier(tw, want ? [hailLine({ key: want.lines.asks, town: tw.name, good: want.good })] : words.slice(0, 1), 0);
-  }
-  return true;
-}
-
-/** E on "Take on 10 apples" at Home's pier: one load into the hold, and two of the town's people carry it down. */
-export function takeOn(w: ActWorld): boolean {
-  const want = wantedNow(w);
-  if (!want || neighboursOf(w.empire).takeOn(want.good) !== null) return false;
-  bringIn(w, headNear(homeBerth(w)));
-  carries.push({ kind: 'aboard', good: want.good });
-  return true;
-}
-
-/** E on "Give Haverstock her apples" at her pier: the load landed toward her want; her people carry it up, and she thanks you if it is met. */
-export function giveTown(w: ActWorld, id: string): boolean {
-  const tw = inUse?.towns.find((q) => q.id === id);
-  const n = neighboursOf(w.empire);
-  const want = n.wantOf(id);
-  const good = n.hold;
-  if (!tw || !want || good === null) return false;
-  const before = n.wantsMet(id).length;
-  if (n.give(id) !== null) return false;
-  const met = n.wantsMet(id).length > before;
-  bringIn(w, inUse?.piers.get(id)?.head ?? null);
-  carries.push({ kind: 'ashore', town: id, good, met });
-  if (met) sayOverPier(tw, [hailLine({ key: want.lines.thanks, town: tw.name })], 2.4);
+  } else sayOverPier(tw, words.slice(0, 1), 0);
   return true;
 }
 

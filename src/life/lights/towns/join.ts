@@ -15,7 +15,7 @@ import { SEA_Y } from '@/core/grid';
 import type { WorldTown } from '@/world/big/towns';
 import { sayAtSea } from '../sea/show';
 import type { ActTarget, ActWorld } from '../sea/acts/act';
-import { bringAlongside, ringOf, TOWN_REACH, townsAtSea } from './hail';
+import { ringOf, TOWN_REACH, townsAtSea } from './hail';
 import lines from '../sea/acts/towns.lines';
 
 /** Seconds her "is yours" is held over her pier. */
@@ -57,9 +57,7 @@ export function askToJoin(w: ActWorld, id: string): boolean {
     w.tell(lines.line('towns.join-short', {}));
     return false;
   }
-  if (!w.empire.askToJoin(id)) return false;
-  bringAlongside(w, id);
-  return true;
+  return w.empire.askToJoin(id);
 }
 
 /** (./start.ts, on the rules' `joined`) Play her joining: her people on her pier, and her line once. */

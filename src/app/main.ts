@@ -52,14 +52,12 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
-import { startBarracksBubble, type BarracksBubble } from './barracks-dev';
 import { stormSearch } from '@/ui/lights/debug-address';
 import { createDebugClock, debugAsked, keepTopped, saveKeyOf, sceneLink } from './debug';
 import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
 import { findsFromPlan } from '@/life/lights/finds/finds';
-import { recallSalvage } from '@/life/lights/finds/rowing';
 import { atHelm } from '@/life/lights/at-helm/at-helm';
 import { layBeach, openingFocus } from '@/life/lights/beach';
 import type { Light } from '@/empire/light';
@@ -360,8 +358,6 @@ let jobs: EmpireJobs | null = null;
 let flagMoment: FlagMoment | null = null;
 /** Defence owner: the gun job's bubbles and the raids' dev handle (null outside Empire). */
 let defence: LightsDefence | null = null;
-/** Pieces (Stage 5a): the barracks' bubble (`window.__lc.barracks.train()`). */
-let barracksBubble: BarracksBubble | null = null;
 function syncJobs(): void {
   if (jobs || !lightsBoot || !lightsRun || !ui) return;
   // The real Empire pays; the jobs' own state (felled trees regrowing) is kept beside it in what is saved
@@ -387,8 +383,6 @@ function syncJobs(): void {
   jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
   // Defence owner: manning a gun in a raid (src/app/lights.ts, startLightsDefence).
   defence = startLightsDefence({ view, jobs, parent: ui.el, hud: ui.hud });
-  // Pieces (Stage 5a, marked): the barracks' plain bubble and dev handle, until the Interface owner's menu.
-  barracksBubble = startBarracksBubble({ view, parent: ui.el, empire: () => run.empire, hidden: () => ui?.hud.hidden === true || jobs?.frame.active != null });
   // ── Voyage owner (Stage 2, marked): the boat, the helm, the bubbles and the finds' names (src/life/lights/sea) ──
   const boot = lightsBoot;
   const hud = ui.hud;
@@ -477,8 +471,7 @@ function syncJobs(): void {
   jobs.frame.escapeFirst = () => {
     const a = ui?.lights?.closeAll() ?? false;
     const b = shipyardUi?.close() ?? false;
-    // (Sea 17) With no card to close, Esc calls the salvage boat back while it is away.
-    return a || b || recallSalvage();
+    return a || b;
   };
   const opening = (then: () => void): void => {
     ui?.lights?.closeAll();
@@ -1172,7 +1165,6 @@ function frame(now: number): void {
   ships?.frame(Math.min(0.1, real));
   shipyardUi?.frame(ships?.onMap ?? false);
   defence?.frame();
-  barracksBubble?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -1301,10 +1293,6 @@ window.__lc = {
   /** Fighting 03b: each kept raid's times read from the game (bell, keel, horn, pushed off, end line), for pictures. */
   get raidTimes() {
     return lightsRaidsOf(view.stage)?.times ?? null;
-  },
-  /** Pieces (Stage 5a): `barracks.train()` trains a squad at the first barracks that can; `barracks.state()`. */
-  get barracks() {
-    return barracksBubble;
   },
   /** Voyage (Stage 2): the boat, the helm (`sea.takeHelm()`), for tests and pictures. */
   get sea() {

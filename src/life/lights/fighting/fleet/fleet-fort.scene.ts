@@ -9,7 +9,7 @@ import { directionOf } from '@/empire/voyage/sailing';
 import longship from '../foes/longship/longship.rules';
 import fleet from './fleet.rules';
 import { inTheDay } from '../day';
-import { abreast, astern, atTheHelm, FORT_SCENE, homePier, oneSquadAboard, outward } from './scenes';
+import { abreast, astern, atTheHelm, FORT_SCENE, homePier, outward, written } from './scenes';
 
 export default defineScene({
   id: 'fleet-fort',
@@ -20,7 +20,7 @@ export default defineScene({
     const { st, seed, look } = kit;
     inTheDay(kit.state);
     // WRITTEN: the galleon, launched from the same yard (a quarter of an hour of gold).
-    oneSquadAboard(st, (s) => {
+    written(st, (s) => {
       const ships = s.ships as { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null }[];
       const id = Math.max(0, ...ships.map((x) => x.id)) + 1;
       ships.push({ id, kind: 'galleon', state: 'idle', startedAt: 0, yard: ships[0]?.yard ?? '', route: null });

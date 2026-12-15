@@ -11,7 +11,7 @@ import { FIND_REACH } from '@/world/big/finds';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { applyEdit, canApply, setBuildGate } from '@/world/world';
 import { landingsOf, planRaid, raidField } from '@/life/raid/site';
-import { readyBoot, readyScene, SCENES, type SceneId } from './lights-ready';
+import { CUT_SCENES, FOUND, readyBoot, readyScene, SCENES, type SceneId } from './lights-ready';
 import { runLights, skyNow, type LightsBoot, type LightsRun } from './lights';
 
 afterAll(() => {
@@ -51,6 +51,18 @@ describe('prepared scenes', () => {
     const b = readyBoot(new URLSearchParams('empire=new&ready=nothing'), NOW, say);
     expect(b.keeps).toBe(false);
     expect(say[0]).toContain('scenes');
+  });
+
+  test('(Slice 03) a cut scene is gone from the list, and its old link opens the nearest kept scene', () => {
+    const kept = new Set<string>([...SCENES.map((s) => s.id), ...FOUND.map((s) => s.id)]);
+    for (const [cut, to] of Object.entries(CUT_SCENES)) {
+      expect(kept.has(cut), cut).toBe(false);
+      expect(kept.has(to), `${cut} -> ${to}`).toBe(true);
+    }
+    const say: string[] = [];
+    const b = readyBoot(new URLSearchParams('empire=new&ready=take-on'), NOW, say);
+    expect(say.join(' ')).not.toContain('No prepared scene');
+    expect(b.state.empire).toBeTruthy();
   });
 
   test('night: chapter 1, one house, the first night just fallen, five spars on the sand to throw on', () => {

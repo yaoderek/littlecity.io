@@ -39,7 +39,6 @@ import { Walker, type Pt } from '../walker';
 import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh } from './meshes';
 import { rigOf } from './rig';
 import { seaOf, type SeaShow } from './show';
-import { heavingTo } from '../finds/rowing';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The repair, seconds from the moment she is mended: walking down, mending, the mast, the push, the settle. */
@@ -575,12 +574,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // The sail fills with her way and furls as she stops (a look: nothing is set by the player).
   // (Held at her lamp's end, or pinned on a shore, with the helm asking for way: the sail stays set, shortened.)
   const asked = v.helm && v.throttle > 0.1 ? 0.5 : 0;
-  // (Sea 17) Hove to while her salvage boat is away: the sail comes down at once, seen within the second.
-  const hove = heavingTo();
   // (Sea 11) Her rig as a fight tells it: torn, the sail drawn has a rent at each hit she has taken; lowered, it
   // comes down on the yard.
   const rig = rigOf(st.stage);
-  const struck = hove || rig.lowered;
+  const struck = rig.lowered;
   const cloth = st.sails[Math.max(0, Math.min(SAIL_RENTS, rig.torn))] ?? st.sail!;
   if (cloth !== st.sail) {
     st.sail!.setMatrix(HIDDEN);

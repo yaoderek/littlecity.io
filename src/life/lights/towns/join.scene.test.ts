@@ -65,7 +65,7 @@ describe.each([7, 1])('ready=join, seed %i', (seed) => {
 });
 
 describe.each([7, 1])('ready=mole, seed %i', (seed) => {
-  test('1 to 4 lit, lying off the Mole Light with her want aboard; guarded until given; given and relit, the Mole town joins', () => {
+  test('1 to 4 lit, lying off the Mole Light, its relight offered; relit, the Mole town joins', () => {
     const { boot, e } = open('mole', seed);
     const me = contentOf(e, mole)!;
     const at = me.place!;
@@ -75,13 +75,7 @@ describe.each([7, 1])('ready=mole, seed %i', (seed) => {
     const t = me.town()!;
     const n = neighboursOf(e);
     expect(n.hailed(t.id)).toBe(true);
-    expect(n.hold).toBe(n.wantOf(t.id)!.good);
-    expect(n.wantOf(t.id)!.name).toBe(t.want);
-    expect(e.relightBlock(at.id)).toBe('guarded');
-    // Guarded, the light wears no relight word: her pier's give is the word there (else E could never give).
     const w = { empire: e, finds: [{ kind: 'beacon', id: at.id, x: at.x, z: at.z }], status: () => ({ found: true, done: false }) } as unknown as ActWorld;
-    expect(relightAct.targets(w).length).toBe(0);
-    expect(n.give(t.id)).toBeNull();
     expect(e.relightBlock(at.id)).toBeNull();
     expect(relightAct.targets(w).length).toBe(1);
     expect(e.relight(at.id)).not.toBeNull();

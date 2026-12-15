@@ -5,10 +5,8 @@
 //               map's mark are the interface's, on the Empire's `found` event)
 //   a wreck     on her reef, broken, her ribs bare, a torn sail, gulls on her, her crates on her deck. With the
 //               boat lying by her, a bubble (drawn by the interface as the sea's paper pill: `findBubbles`); a
-//               tap and a davit at her side puts the rowing boat out (./davit.ts), a settler rows it across clear
-//               of the wreck's rocks, the crates are lifted down into it one by one, he rows them back alongside
-//               her, it is hoisted clear, and only then do the rules pay (`salvage`): the blocks
-//               fly to the Blocks count as cards, the gold rises as the rules' coin
+//               tap (or E alongside) takes her crates at once and the rules pay (`salvage`): the crates are
+//               gone from her deck, the blocks fly to the Blocks count, the gold rises as the rules' coin
 //   its reef    the voyage's rock columns (`find.reef`) heaped with broken wet rock, weed and foam round each
 //   a ruin      the old empire's buildings (the world's own ruined blocks) with ivy on their walls, moss, a
 //               fallen column, a carved stone, a lone arch or a temple's steps, crows on the broken tops.
@@ -62,17 +60,9 @@ import { empireOf } from '../empire';
 import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { appView, capFor, rough } from '../view';
-import { seaOf } from '../sea/show';
 import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from './finds';
 import { beaconLay, ruinLay, timberTrees, wreckLay, type BeaconLay, type RuinLay, type WreckLay } from './layout';
-import { heaveTo } from './heave';
-import { layRoad, roadClear, ROW, rowingOn, rowOn, rowPose, STAND, wreckHull, type P, type Road, type RoadWorld, type Rowing } from './road';
-import { rowingNow } from './rowing';
 import { reefPlaces, rocksOf, type Rock } from './rocks';
-import { BOAT_LOOK, DAVIT, DAVIT_REACH, DAVIT_TIME, davitMatrices, davitMesh, fallMesh, fallTo, hookMesh, OUT_TOTAL, railOf } from './davit';
-import { PointWay } from '@/empire/voyage/keepoff';
-import { directionOf, HULL, hullOf, type HullBox } from '@/empire/voyage/sailing';
-import { WRECK_KEEP } from '@/empire/voyage/voyage';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
@@ -150,32 +140,6 @@ interface Drawn {
   taps: { x: number; y: number; z: number; r: number }[];
 }
 
-interface Row {
-  find: Find;
-  h: InstanceHandle;
-  crates: InstanceHandle[];
-  road: Road;
-  /** Where she lay when the road was laid. */
-  her: HullBox;
-  /** Put out by the davit, rowing out, loading alongside the wreck, rowing back, hoisted clear (and paid), swung in and stowed. */
-  phase: 'lower' | 'out' | 'load' | 'back' | 'hoist' | 'aboard';
-  /** Seconds in this phase. */
-  t: number;
-  rowing: Rowing | null;
-  /** Seconds rowed (the stroke keeps one beat the whole way). */
-  rowed: number;
-  paid: boolean;
-  /** Called back (Esc): nothing more is loaded or paid. */
-  recalled: boolean;
-  /** At the helm: her heaving to, let go once the boat is aboard. */
-  heave: ReturnType<typeof heaveTo> | null;
-  pose: { x: number; z: number; yaw: number };
-  /** How high over the water it hangs (lowered and taken up at her side). */
-  y: number;
-  /** (Sea 17b) The davit it is put out and taken up by: its post's foot and the way out from her side (where she lay as `her`), her rail's height, its fall's length now. */
-  davit: { post: InstanceHandle; fall: InstanceHandle; hook: InstanceHandle; foot: P; out: P; rail: number; len: number; swing: number };
-}
-
 interface State {
   stage: LifeStage;
   signals: Signals;
@@ -184,7 +148,6 @@ interface State {
   shape: ShapePlan | null;
   drawn: Map<string, Drawn>;
   again: number;
-  rows: Row[];
   /** The good timber's trees standing when last looked (a fall is a felling). */
   timberWas: Set<CellKey> | null;
   /** The ruins' buildings the town leaves as they are (not yet mended). */
@@ -231,7 +194,7 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     for (const c of places.feet) add(reefFootMesh(c.look), place(c.x, SEA_Y, c.z, c.yaw, c.wide, 1, c.wide, M));
     const m = fly(lay.hull.x, lay.hull.y, lay.hull.z, lay.hull.yaw, lay.hull.pitch, lay.hull.roll, 1, new Array<number>(16));
     const hull = stage.spawnMesh(reefWreckMesh(true), m);
-    // Her crates, apart from her, so they can be lifted down into the rowing boat.
+    // Her crates on her deck, apart from her, so they go once she is salvaged.
     const cargo = status.done ? [] : wreckCargo().map((c) => stage.spawnMesh(crateMesh(), cratePose(m, c)));
     d.wreck = { lay, hull, matrix: m, cargo, rocks: rocksOf(places) };
     lay.perches.slice(0, capFor(3, 2, 0)).forEach((p, i) => d.sitters.push(sitter(stage.spawn({ actor: 'gull' }, HIDDEN), p, hash(st.seed, f.id, 'gull', i), 1.6)));
@@ -571,341 +534,6 @@ function drawTimber(st: State, d: Drawn): Set<CellKey> {
   return standing;
 }
 
-// ─────────────────────────────────────────────────── salvage, by rowing boat ──
-//
-// (Sea 17) On E (or the bubble's tap) her boat is put over her side nearest the wreck while she loses her way (at
-// the helm she heaves to: ./heave.ts), rows a road clear of every hull and of land (./road.ts) to lie off the
-// wreck's side, takes the crates down one by one, comes about in an arc and rows back to come alongside her where
-// she lies: the crates go up and are paid there, and the boat is taken aboard. Esc (./rowing.ts) calls it back:
-// it returns with what it has loaded (nothing loaded, nothing paid). No road clear: it does not put off.
-
-/** Her hull now: the craft at the helm (or last at it), else the boat the finds are told of. */
-function herBox(st: State): HullBox | null {
-  const v = seaOf(st.stage)?.voyage;
-  if (v) {
-    const [long, beam] = hullOf(v.craft.kind);
-    return { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long, beam };
-  }
-  const b = st.host?.boat();
-  return b ? { x: b.x, z: b.z, heading: 0, long: HULL[0], beam: HULL[1] } : null;
-}
-
-/** What the boat's road keeps clear of: every hull afloat (hers and the wreck's among them), land, and what is built on the water. */
-function roadWorld(st: State, f: Find, d: Drawn, her: HullBox): RoadWorld {
-  const v = seaOf(st.stage)?.voyage;
-  const shape = st.shape!;
-  const land = (x: number, z: number): boolean => groundY(shape, x, z) > 0;
-  // (The voyage keeps every hull off a ring round each wreck: the boat may go in to this one's side, where it is water.)
-  const solid = v ? (x: number, z: number): boolean => (Math.hypot(Math.floor(x) - f.x, Math.floor(z) - f.z) <= WRECK_KEEP ? land(x, z) : v.solid(x, z)) : land;
-  const lay = d.wreck!.lay.hull;
-  const hulls: HullBox[] = [...(v?.afloat() ?? []), her, wreckHull(lay.x, lay.z, lay.yaw)];
-  // (Sea 17b) Every rock drawn on the wreck's reef, as land is.
-  return { solid, hulls, rocks: d.wreck!.rocks, ...(v ? {} : { size: Math.round(Math.sqrt(shape.terrain.height.length)) }) };
-}
-
-/** The road from her to a wreck now, or null: none clear. */
-function roadTo(st: State, f: Find): { road: Road; her: HullBox } | null {
-  const d = st.drawn.get(f.id);
-  const her = herBox(st);
-  if (!d?.wreck || !her) return null;
-  const lay = d.wreck.lay.hull;
-  const road = layRoad(her, wreckHull(lay.x, lay.z, lay.yaw), roadWorld(st, f, d, her));
-  return road ? { road, her } : null;
-}
-
-/** A point carried with her from where she lay (`from`) to where she lies (`to`). */
-function carried(p: P, from: HullBox, to: HullBox): P {
-  const [ax, az] = directionOf(from.heading), [bx, bz] = directionOf(to.heading);
-  const dx = p.x - from.x, dz = p.z - from.z;
-  const u = dx * ax + dz * az, w = -dx * az + dz * ax;
-  return { x: to.x + u * bx - w * bz, z: to.z + u * bz + w * bx };
-}
-const turnOf = (from: HullBox, to: HullBox): number => ((from.heading - to.heading) * Math.PI) / 180;
-
-function startRow(st: State, f: Find): boolean {
-  if (st.rows.length > 0) return false;
-  const laid = roadTo(st, f);
-  if (!laid) return false;
-  const v = seaOf(st.stage)?.voyage;
-  const heave = v?.helm ? heaveTo(v) : null;
-  const h = st.stage.spawn({ actor: 'rower', params: { look: BOAT_LOOK } }, HIDDEN);
-  const { road, her } = laid;
-  const rail = railOf(her.beam);
-  // The davit's post on her rail, in from where the boat lies alongside; its arm swings out the way out from her side.
-  const foot = { x: road.side.x - road.off.x * DAVIT_REACH, z: road.side.z - road.off.z * DAVIT_REACH };
-  const davit = { post: st.stage.spawnMesh(davitMesh(), HIDDEN), fall: st.stage.spawnMesh(fallMesh(), HIDDEN), hook: st.stage.spawnMesh(hookMesh(), HIDDEN), foot, out: road.off, rail, len: 0.1, swing: 0 };
-  st.rows.push({ find: f, h, crates: [], road, her, phase: 'lower', t: 0, rowing: null, rowed: 0, paid: false, recalled: false, heave, pose: { x: foot.x - road.off.x * DAVIT_REACH, z: foot.z - road.off.z * DAVIT_REACH, yaw: road.putOff }, y: rail + DAVIT.stowed, davit });
-  rowingNow.takeRecall();
-  rowingNow.set(f.id, !!heave);
-  return true;
-}
-
-/** The boat has pulled away: the road moved with her (she may have drifted as she lost her way), else laid afresh. */
-function settleRoad(st: State, row: Row): boolean {
-  const her = herBox(st);
-  const d = st.drawn.get(row.find.id);
-  if (!her || !d?.wreck) return false;
-  const turn = turnOf(row.her, her);
-  const move = (pts: readonly P[]): P[] => pts.map((p) => carried(p, row.her, her));
-  const w = roadWorld(st, row.find, d, her);
-  const moved: Road = { ...row.road, out: move(row.road.out), back: move(row.road.back), at: carried(row.road.at, row.her, her), putOff: row.road.putOff + turn };
-  const tip = carried({ x: row.davit.foot.x + row.davit.out.x, z: row.davit.foot.z + row.davit.out.z }, row.her, her);
-  row.davit.foot = carried(row.davit.foot, row.her, her);
-  row.davit.out = { x: tip.x - row.davit.foot.x, z: tip.z - row.davit.foot.z };
-  if (roadClear(moved.out.slice(1), w) && roadClear(moved.back.slice(0, -1), w)) {
-    row.road = moved;
-  } else {
-    const lay = d.wreck.lay.hull;
-    const fresh = layRoad(her, wreckHull(lay.x, lay.z, lay.yaw), w);
-    if (!fresh) return false;
-    // (From where the boat lies now, and back under the davit.)
-    const home = { x: row.davit.foot.x + row.davit.out.x * (DAVIT_REACH + STAND), z: row.davit.foot.z + row.davit.out.z * (DAVIT_REACH + STAND) };
-    row.road = { ...fresh, out: [{ x: row.pose.x, z: row.pose.z }, ...fresh.out], back: [...fresh.back, home] };
-  }
-  row.her = her;
-  return true;
-}
-
-/** The road as far as `s` along a rowing, every quarter column. */
-function sampled(r: Rowing, s0: number, s1: number): P[] {
-  const out: P[] = [];
-  const n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / 0.25));
-  for (let k = 0; k <= n; k++) {
-    const p = r.way.at(s0 + ((s1 - s0) * k) / n);
-    out.push({ x: p.x, z: p.z });
-  }
-  return out;
-}
-
-/** Called back (Esc): lowered, it goes up again; rowing out, it loses way and rows home the way it came; loading, the crates go back on her deck first. */
-function recall(row: Row): void {
-  // (Coming back already, or aboard: it comes on with what it has.)
-  if (row.recalled || row.phase === 'back' || row.phase === 'aboard') return;
-  row.recalled = true;
-  if (row.phase === 'lower') {
-    // Being put out: taken up from wherever it hangs (hoisted if it is already going down, else swung back in).
-    const low = row.t - DAVIT_TIME.up - DAVIT_TIME.swing;
-    if (low > 0) {
-      row.phase = 'hoist';
-      row.t = DAVIT_TIME.hoist * (1 - Math.min(1, low / DAVIT_TIME.lower));
-    } else {
-      row.phase = 'aboard';
-      row.t = DAVIT_TIME.swing * (1 - row.davit.swing);
-    }
-  } else if (row.phase === 'out' && row.rowing) {
-    // Brought to rest within its stopping way, then home along what it rowed.
-    const r = row.rowing;
-    const stop = Math.min(r.way.length, r.s + (r.v * r.v) / (2 * (ROW.pace / ROW.gather) * 1.6) + 0.05);
-    r.way = new PointWay(sampled(r, 0, stop));
-  }
-}
-
-function pay(st: State, row: Row): void {
-  row.paid = true;
-  const got = st.host!.rules.salvage(row.find.id);
-  const p = row.pose;
-  for (const c of row.crates) c.release();
-  row.crates = [];
-  if (!got) return;
-  // The crates go up as blocks to the Blocks count; the gold is one coin from where they are landed (Home 10:
-  // the rules count it out at the find's own cell, which may be far off the screen).
-  const y = SEA_Y + row.y + 0.3;
-  if (got.gold > 0) coinFrom(st.stage, p.x, y, p.z, keyOf(row.find.x, 0, row.find.z));
-  riseTo(st.stage, p.x, y, p.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
-}
-
-/** Where crate i rides in the rowing boat (its stern sheets), the boat at (x, z) heading `yaw`. */
-function inBoat(x: number, z: number, yaw: number, y: number, i: number): Mat4Like {
-  const back = -0.2 - i * 0.15;
-  return place(x + Math.sin(yaw) * back, y + 0.07 + (i === 2 ? 0.12 : 0), z + Math.cos(yaw) * back, yaw + i * 0.4, 0.55, 0.55, 0.55, M2);
-}
-
-/** The davit's foot and way out now (carried with her from where she lay when they were set). */
-function davitNow(st: State, row: Row): { foot: P; out: P } {
-  const her = herBox(st) ?? row.her;
-  const tip = carried({ x: row.davit.foot.x + row.davit.out.x, z: row.davit.foot.z + row.davit.out.z }, row.her, her);
-  const foot = carried(row.davit.foot, row.her, her);
-  return { foot, out: { x: tip.x - foot.x, z: tip.z - foot.z } };
-}
-
-/** Under the davit's head, the arm swung `k` of the way out (0 in over her deck, 1 out over the water). */
-function underArm(row: Row, at: { foot: P; out: P }, k: number): { x: number; z: number; yaw: number } {
-  // In and out through the end of her away from the wreck (the boat swings over her rail there).
-  const o = Math.atan2(at.out.x, at.out.z);
-  const aft = { x: -Math.sin(row.road.putOff), z: -Math.cos(row.road.putOff) };
-  const turn = at.out.x * aft.z - at.out.z * aft.x > 0 ? -1 : 1;
-  const yaw = o + turn * Math.PI * (1 - k);
-  return { x: at.foot.x + Math.sin(yaw) * DAVIT_REACH, z: at.foot.z + Math.cos(yaw) * DAVIT_REACH, yaw };
-}
-
-const DAVIT_M = { post: new Array<number>(16).fill(0), fall: new Array<number>(16).fill(0), hook: new Array<number>(16).fill(0) };
-
-function rowStep(st: State, row: Row, dt: number): boolean {
-  const d = st.drawn.get(row.find.id);
-  if (rowingNow.takeRecall()) recall(row);
-  row.t += dt;
-  row.heave?.step(dt);
-  const ease = (k: number): number => easeInOut(Math.max(0, Math.min(1, k)));
-  const T = DAVIT_TIME;
-  const dv = row.davit;
-  const at = davitNow(st, row);
-  const hang = dv.rail + DAVIT.hang, stowed = dv.rail + DAVIT.stowed;
-  let up = 1;
-  let armYaw: number | null = null;
-  let hooked = true;
-  let pull = 0;
-  switch (row.phase) {
-    case 'lower': {
-      // Up out of her waist as the post rises, swung out over her side, lowered to the water; she loses her way meanwhile.
-      up = ease(row.t / T.up);
-      dv.swing = ease((row.t - T.up) / T.swing);
-      const arm = underArm(row, at, dv.swing);
-      armYaw = arm.yaw;
-      row.pose = { x: arm.x, z: arm.z, yaw: row.road.putOff + turnOf(row.her, herBox(st) ?? row.her) };
-      row.y = row.t < T.up + T.swing ? stowed + (hang - stowed) * up : hang * (1 - ease((row.t - T.up - T.swing) / T.lower));
-      // Shoved off her side, clear to turn.
-      if (row.t > OUT_TOTAL) {
-        const k = ease((row.t - OUT_TOTAL) / DAVIT_TIME.shove), to = row.road.out[0]!;
-        row.pose = { ...row.pose, x: arm.x + (to.x - arm.x) * k, z: arm.z + (to.z - arm.z) * k };
-      }
-      if (row.t < Math.max(OUT_TOTAL + DAVIT_TIME.shove, ROW.heave)) break;
-      if (!settleRoad(st, row)) {
-        // (Nothing clear any more: taken up again, nothing done.)
-        row.recalled = true;
-        row.phase = 'hoist';
-        row.t = 0;
-        break;
-      }
-      row.y = 0;
-      row.phase = 'out';
-      row.t = 0;
-      row.rowing = rowingOn(row.road.out, row.pose.yaw);
-      break;
-    }
-    case 'out':
-    case 'back': {
-      const r = row.rowing!;
-      const done = rowOn(r, dt, row.rowed);
-      row.rowed += dt;
-      row.pose = rowPose(r);
-      row.y = 0;
-      pull = r.v > 0.2 ? Math.max(0, Math.sin(row.rowed * ROW.stroke * Math.PI * 2)) : 0;
-      // Unhooked as it pulls away; the fall comes down for it as it comes in alongside.
-      hooked = row.phase === 'back' && r.way.length - r.s < 1.4;
-      if (!done) break;
-      row.t = 0;
-      // (Come to rest alongside her, under the davit: hoisted clear before anything is paid.)
-      if (row.phase === 'back') row.phase = 'hoist';
-      else if (row.recalled) {
-        row.phase = 'back';
-        row.rowing = rowingOn(sampled(r, r.way.length, 0), row.pose.yaw, row.road.putOff);
-      } else row.phase = 'load';
-      break;
-    }
-    case 'load': {
-      hooked = false;
-      if (row.recalled) {
-        // Called back while loading: what was lifted down goes back on her deck, quickly, then home empty.
-        row.t -= dt * 4;
-        if (row.t <= ROW.first) {
-          row.phase = 'back';
-          row.rowing = rowingOn(row.road.back, row.pose.yaw, row.road.putOff);
-        }
-      } else if (row.t >= ROW.load && d?.wreck) {
-        // Handed down: the crates ride in the boat from here.
-        row.crates = d.wreck.cargo;
-        d.wreck.cargo = [];
-        row.phase = 'back';
-        row.t = 0;
-        row.rowing = rowingOn(row.road.back, row.pose.yaw, row.road.putOff);
-      }
-      break;
-    }
-    case 'hoist': {
-      // Hauled in alongside by the fall, then hoisted clear of the water under the davit's head; only then are the
-      // crates handed up and paid.
-      const arm = underArm(row, at, 1);
-      armYaw = arm.yaw;
-      const k = Math.min(1, dt * 14);
-      // (Squared to her by the fall as it comes in: along her, whichever of her two ways it lies nearer.)
-      const off = Math.atan2(Math.sin(row.road.putOff - row.pose.yaw), Math.cos(row.road.putOff - row.pose.yaw));
-      const square = Math.abs(off) <= Math.PI / 2 ? off : off - Math.sign(off) * Math.PI;
-      row.pose = { x: row.pose.x + (arm.x - row.pose.x) * k, z: row.pose.z + (arm.z - row.pose.z) * k, yaw: row.pose.yaw + square * k };
-      row.y = Math.max(row.y, hang * ease((row.t - DAVIT_TIME.haul) / T.hoist));
-      if (row.t < DAVIT_TIME.haul + T.hoist) break;
-      if (!row.paid && !row.recalled) pay(st, row);
-      row.phase = 'aboard';
-      row.t = 0;
-      break;
-    }
-    case 'aboard': {
-      // Swung in over her rail, set down in her waist, and the post goes down.
-      dv.swing = 1 - ease(row.t / T.swing);
-      const arm = underArm(row, at, dv.swing);
-      armYaw = arm.yaw;
-      row.pose = { x: arm.x, z: arm.z, yaw: row.pose.yaw };
-      const down = ease((row.t - T.swing) / T.stow);
-      row.y = hang + (stowed - hang) * down;
-      up = 1 - down;
-      if (row.t >= T.swing + T.stow) {
-        row.h.release();
-        for (const c of row.crates) c.release();
-        dv.post.release();
-        dv.fall.release();
-        dv.hook.release();
-        row.heave?.release();
-        rowingNow.set(null, false);
-        return false;
-      }
-      break;
-    }
-  }
-  const { x, z, yaw } = row.pose;
-  const afloat = row.y <= 0.001;
-  const bob = afloat ? Math.sin(st.signals.time.seconds * 1.8 + row.find.x) * 0.012 : 0;
-  const y = SEA_Y + row.y + bob;
-  // (The stroke shows as the boat's surge: its bow lifts a little on each pull.)
-  row.h.setMatrix(fly(x, y, z, yaw, -pull * 0.035, bob * 2, 2, M));
-  // The davit: swung out and waiting while the boat is away; its fall hooked to the boat's sling, or hauled up short.
-  const want = hooked ? fallTo({ y: SEA_Y + dv.rail }, y) : 0.1;
-  dv.len = row.phase === 'lower' || row.phase === 'hoist' || row.phase === 'aboard' ? want : dv.len + (want - dv.len) * Math.min(1, dt * 6);
-  davitMatrices({ x: at.foot.x, y: SEA_Y + dv.rail, z: at.foot.z, yaw: armYaw ?? Math.atan2(at.out.x, at.out.z), up, fall: dv.len }, DAVIT_M);
-  dv.post.setMatrix(DAVIT_M.post);
-  dv.fall.setMatrix(DAVIT_M.fall);
-  dv.hook.setMatrix(DAVIT_M.hook);
-  if (row.phase === 'load' && d?.wreck) {
-    // Alongside her: the crates lifted off her deck, up over her rail and down into the boat, one by one.
-    const spots = wreckCargo();
-    d.wreck.cargo.forEach((c, i) => {
-      const k = Math.max(0, Math.min(1, (row.t - ROW.first - i * ROW.crate) / ROW.crate));
-      const from = apply(d.wreck!.matrix, spots[i]!.at);
-      if (k <= 0) return void c.setMatrix(cratePose(d.wreck!.matrix, spots[i]!));
-      const to = inBoat(x, z, yaw, y, i);
-      const tx = to[12]!, ty = to[13]!, tz = to[14]!;
-      const s = spots[i]!.scale + (0.55 - spots[i]!.scale) * k;
-      const e = easeInOut(k);
-      c.setMatrix(place(from.x + (tx - from.x) * e, from.y + (ty - from.y) * e + arc(k) * 0.55, from.z + (tz - from.z) * e, yaw + i * 0.4 * k, s, s, s, M2));
-    });
-  } else row.crates.forEach((c, i) => c.setMatrix(inBoat(x, z, yaw, y, i)));
-  return true;
-}
-
-/** Every 0.5 s: the wrecks in reach of her that have no clear road now (the act's word says so). */
-function lookRoads(st: State): void {
-  const her = herBox(st);
-  const blocked = new Set<string>();
-  if (her && st.rows.length === 0 && st.host) {
-    for (const d of st.drawn.values()) {
-      if (!d.wreck || st.host.rules.status(d.find.id).done) continue;
-      if (Math.hypot(d.wreck.lay.hull.x - her.x, d.wreck.lay.hull.z - her.z) > SALVAGE_NEAR) continue;
-      if (!roadTo(st, d.find)) blocked.add(d.find.id);
-    }
-  }
-  rowingNow.blocked(blocked);
-}
-/** Columns from her middle within which a wreck's road is looked at (the act's reach and her half-length, and more). */
-const SALVAGE_NEAR = 8;
-
 // ───────────────────────────────────────────────────────────── the frame ──
 
 /** Taps a find's bubble (the interface's pill): a wreck's salvage, a ruin's mend; a bottle picked up. True if it was done. */
@@ -917,10 +545,15 @@ export function tapBubble(stage: LifeStage, id: string): boolean {
   if (!f) return false;
   const b = st.bubbles.get(id);
   if (b) fxOf(stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.3 + t * 0.6, 0.3 + t * 0.6, 0.3 + t * 0.6, out), { smooth: true });
-  if (f.kind === 'wreck') return startRow(st, f);
-  if (f.kind === 'fragment') {
-    const got = host.rules.salvage(id);
-    return !!got;
+  if (f.kind === 'wreck' || f.kind === 'fragment') {
+    // (Slice 03) Her crates are taken at once, as E alongside takes them (../sea/acts/salvage.act.ts): the coin
+    // rises from the wreck as it is tapped, and her blocks fly to the Blocks count.
+    const got = host.rules.status(id).done ? null : host.rules.salvage(id);
+    if (!got) return false;
+    const at = b ?? { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
+    if (got.gold > 0) coinFrom(stage, at.x, at.y, at.z, keyOf(f.x, 0, f.z));
+    if (got.blocks > 0) riseTo(stage, at.x, at.y, at.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
+    return true;
   }
   if (f.kind === 'ruin') {
     if (!host.rules.mend(id)) return false;
@@ -988,9 +621,7 @@ function frame(st: State, dt: number): void {
   if (st.again <= 0) {
     st.again = 0.5;
     look(st);
-    lookRoads(st);
   }
-  st.rows = st.rows.filter((r) => rowStep(st, r, dt));
   st.bubbles.clear();
   const boat = host.boat();
   for (const d of st.drawn.values()) {
@@ -998,6 +629,11 @@ function frame(st: State, dt: number): void {
     sit(d, dt, seconds);
     const s = host.rules.status(f.id);
     if (d.beacon) drawBeacon(st, d, dt, s.done);
+    if (d.wreck && s.done && d.wreck.cargo.length > 0) {
+      // Salvaged: her crates are gone from her deck.
+      for (const h of d.wreck.cargo) h.release();
+      d.wreck.cargo = [];
+    }
     if (d.shoal) drawShoal(st, d, dt);
     if (d.bottle) drawBottle(st, d, dt, s.done);
     if (d.ruin && !d.ruin.mended && s.done) {
@@ -1009,7 +645,7 @@ function frame(st: State, dt: number): void {
         for (const h of d.ruin.ivy) h.setMatrix(HIDDEN);
       }
     }
-    const kind = st.rows.some((r) => r.find.id === f.id) ? null : bubbleOf(f, s, host.mist(f.x, f.z), boat);
+    const kind = bubbleOf(f, s, host.mist(f.x, f.z), boat);
     if (!kind) continue;
     const at = kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
     st.bubbles.set(f.id, { ...at, kind });
@@ -1035,17 +671,6 @@ function targets(st: State): TapTarget[] {
 function clear(st: State): void {
   for (const d of st.drawn.values()) release(d);
   st.drawn.clear();
-  for (const r of st.rows) {
-    r.h.release();
-    for (const c of r.crates) c.release();
-    r.davit.post.release();
-    r.davit.fall.release();
-    r.davit.hook.release();
-    r.heave?.release();
-  }
-  rowingNow.set(null, false);
-  rowingNow.blocked(new Set());
-  st.rows = [];
   st.bubbles.clear();
   st.timberWas = null;
   st.keep = new Set();
@@ -1093,14 +718,13 @@ export function findBubbles(stage: LifeStage): { id: string; kind: 'salvage' | '
 }
 
 /** The finds as the town draws them (tests, the pictures). */
-export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: string; kind: string }[]; rows: { id: string; leg: number; loaded: boolean }[]; keep: number[]; clean: string[]; lit: { id: string; t: number; warm: boolean }[]; firs: number; sitters: number; cargo: number } | null {
+export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: string; kind: string }[]; keep: number[]; clean: string[]; lit: { id: string; t: number; warm: boolean }[]; firs: number; sitters: number; cargo: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   const ds = [...st.drawn.values()];
   return {
     drawn: ds.map((d) => d.find.id),
     bubbles: [...st.bubbles].map(([id, b]) => ({ id, kind: b.kind })),
-    rows: st.rows.map((r) => ({ id: r.find.id, leg: r.phase === 'back' || r.phase === 'hoist' || r.phase === 'aboard' ? 1 : 0, loaded: r.phase === 'back' || r.phase === 'hoist' || r.phase === 'aboard' })),
     keep: [...st.keep],
     clean: ds.filter((d) => d.wreck && d.wreck.cargo.length === 0).map((d) => d.find.id),
     lit: ds.filter((d) => d.beacon).map((d) => ({ id: d.find.id, t: d.beacon!.t, warm: d.beacon!.warm })),
@@ -1114,7 +738,7 @@ export default defineSystem<State>({
   id: 'lights.finds',
   order: 43,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, host: null, shape: null, drawn: new Map(), again: 0, rows: [], timberWas: null, keep: new Set(), bubbles: new Map(), untap: () => {} };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, host: null, shape: null, drawn: new Map(), again: 0, timberWas: null, keep: new Set(), bubbles: new Map(), untap: () => {} };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     // The ruins of the old empire wait for the player: the town's own mending leaves them be.
     // (Until the finds are given, in an empire every ruin waits: the old empire's must never start mending

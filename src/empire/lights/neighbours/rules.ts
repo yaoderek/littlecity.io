@@ -1,26 +1,25 @@
 // Neighbours' rules: other towns, traders, standing, nations and their forts. Owner: Neighbours.
 // installNeighbours() puts the rules other areas call onto the context; neighboursApi() is Neighbours' part of the
-// Empire, and what the Empire's type does not name yet (Neighbours 02: the hail, her want carried, joining for a
-// price, a gun fired by her) is read with `neighboursOf(empire)`.
+// Empire, and what the Empire's type does not name yet (Neighbours 02: the hail, joining for a price, a gun fired
+// by her) is read with `neighboursOf(empire)`.
 //
-// Standing (Neighbours 02, tuning.ts STANDING): hailed +5 once, a deal +4, her want carried +8, her trader leaving
+// Standing (Neighbours 02, tuning.ts STANDING): hailed +5 once, a deal +4, her trader leaving
 // with nothing -3, a gun fired within her reach -10; a town day with none of these drifts her 1 toward 25. Her
-// want, her trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
+// trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
 
 import type { CellKey } from '@/core/grid';
 import type { Empire, Good, NationId, Town, TownState } from '../../lights-api';
 import { fortNow } from '../fighting/war';
-import { HOME_BAG } from '../home/ideas';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
-import { ASSAULT, BLOCK_PRICE, GATHER_TIMEOUT, JOIN, RAID, STANDING, STOCK, TOWN_DAY, TRADE } from '../tuning';
+import { ASSAULT, BLOCK_PRICE, GATHER_TIMEOUT, JOIN, RAID, STANDING, TOWN_DAY, TRADE } from '../tuning';
 import { neighboursBag, townBag } from './bag';
 import { gunFiredAt } from './guns';
 import { nationsOf, unseenIn, warnsAt } from './nations';
-import { cargoOf, kindFor, wantsOf, type KindDef, type WantDef } from './slots';
+import { cargoOf, kindFor, type KindDef } from './slots';
 import { drawDeals, stanceOf } from './towns';
 
-/** One line of a town's hail, by key (her kind's or her want's `*.lines.ts`): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
+/** One line of a town's hail, by key (her kind's `*.lines.ts`): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
 export interface HailWord {
   key: string;
   town: string;
@@ -37,20 +36,10 @@ export interface Neighbours {
   hail(id: string): boolean;
   /** Whether she has been hailed. */
   hailed(id: string): boolean;
-  /** What she says when hailed, in order: a greeting by stance, her make, her want (if she has one), her terms (friendly, not joined), a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
+  /** What she says when hailed, in order: a greeting by stance, her make, her terms (friendly, not joined), a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
   hailWords(id: string): readonly HailWord[];
-  /** The want she has now (a want folder's), or null (none left, or none installed). */
-  wantOf(id: string): WantDef | null;
-  /** The wants she has had met, by name. */
-  wantsMet(id: string): readonly string[];
   /** Her kind (a kind folder's), or null (none installed). */
   kindOf(id: string): KindDef | null;
-  /** What is in the boat's hold for a town: one load of a good, or null. */
-  readonly hold: Good | null;
-  /** At Home's pier: one load of `good` goes into the hold, spending one of `stock(good)`. Null: aboard; else why not. */
-  takeOn(good: Good): 'none' | 'aboard' | null;
-  /** At her pier: the load in the hold is landed toward her want (met when its loads are in: +8, the next want hers). Null: landed; else why not. */
-  give(id: string): 'unknown' | 'empty' | 'unwanted' | null;
   /** What asking her to join costs now (800 for the first town asked, 1,200 after), or null (joined, or unknown). */
   joinPrice(id: string): number | null;
   /** Why she cannot be asked to join now, or null (she can): not friendly, the gold short, joined already, held by a lighthouse (she joins when it is relit). */
@@ -65,13 +54,12 @@ export function neighboursOf(e: Empire): Neighbours {
 }
 
 /**
- * (Neighbours 05) A lighthouse's hold on a town: the Mole Light's on the town of its mole. She asks the want it
- * names first, until it is met; she is never asked to join for gold, and joins when the lighthouse is relit
- * (`joinTown`). The claim's folder says which town and which want (`holdTown`), read each time: none, no hold.
+ * (Neighbours 05) A lighthouse's hold on a town: the Mole Light's on the town of its mole. She is never asked to
+ * join for gold, and joins when the lighthouse is relit (`joinTown`). The claim's folder says which town
+ * (`holdTown`), read each time: none, no hold.
  */
 export interface TownHold {
   town: string;
-  want: string;
 }
 const holds = new WeakMap<Ctx, () => TownHold | null>();
 
@@ -80,7 +68,7 @@ export function holdTown(ctx: Ctx, of: () => TownHold | null): void {
   holds.set(ctx, of);
 }
 
-/** The town a lighthouse holds now, and the want it names, or null. */
+/** The town a lighthouse holds now, or null. */
 export function heldTown(ctx: Ctx): TownHold | null {
   return holds.get(ctx)?.() ?? null;
 }
@@ -146,30 +134,9 @@ export function installNeighbours(ctx: Ctx): void {
     const pier = ctx.found.find((p) => p.kind === 'pier');
     return pier?.at ?? ctx.found[0]?.at ?? ctx.firstHome;
   }
-  /** The want she has now: her kind's list from the one of her own good (else its first), the first not met, never her own make. */
-  function wantNow(id: string): WantDef | null {
-    const town = ctx.townList.find((t) => t.id === id);
-    if (!town) return null;
-    const all = wantsOf(ctx);
-    const met = townBag(s, id).met;
-    // (Neighbours 05) The want a lighthouse's hold names comes first, until it is met.
-    const hold = heldTown(ctx);
-    const pinned = hold?.town === id ? all.find((w) => w.name === hold.want) : undefined;
-    if (pinned && !met.includes(pinned.name)) return pinned;
-    const kind = kindFor(ctx, characterOf(town));
-    if (!kind) return null;
-    const list = kind.wants.map((n) => all.find((w) => w.name === n)).filter((w): w is WantDef => !!w && w.good !== town.makes);
-    if (list.length === 0) return null;
-    const from = Math.max(0, list.findIndex((w) => w.good === town.wants));
-    for (let i = 0; i < list.length; i++) {
-      const w = list[(from + i) % list.length]!;
-      if (!met.includes(w.name)) return w;
-    }
-    return null;
-  }
   /** The deals of her trader's `call`-th call: her cargo's, else today's two. */
   function dealsOf(t: Town, call: number) {
-    const wants = wantNow(t.id)?.good ?? t.wants;
+    const wants = t.wants;
     // Her blocks are priced off the first block's price, not the player's climb: always the cheapest blocks.
     const blockPrice = (n: number) => BLOCK_PRICE.first * n;
     const cargo = cargoOf(ctx);
@@ -241,24 +208,11 @@ export function installNeighbours(ctx: Ctx): void {
     return fortNow(id, n.lost, n.weakUntil > s.played);
   }
   Object.assign(ctx, { townOf, addStanding, landingAt, traderTick, dealDone, canJoin, nation, fortOf });
-  hooks.set(ctx, { wantNow, joinPrice, joinWhy });
+  hooks.set(ctx, { joinPrice, joinWhy });
 }
 
 /** Neighbours' own hooks on a context (not the shared Ctx's: neighboursApi reads them). */
-const hooks = new WeakMap<Ctx, { wantNow(id: string): WantDef | null; joinPrice(id: string): number | null; joinWhy(id: string): ReturnType<Neighbours['joinWhy']> }>();
-
-/** Spends one load of `good` from Home's sellers' stock (the one with most above what they keep): false if none. */
-function spendStock(ctx: Ctx, good: Good): boolean {
-  const bag = ctx.s.content[HOME_BAG] as { stock?: Record<string, Partial<Record<Good, number>>> } | undefined;
-  let best: Partial<Record<Good, number>> | null = null;
-  for (const [k, r] of Object.entries(bag?.stock ?? {})) {
-    if (!ctx.byKey.has(k) || Math.floor(r[good] ?? 0) - STOCK.keep < 1) continue;
-    if (!best || (r[good] ?? 0) > (best[good] ?? 0)) best = r;
-  }
-  if (!best) return false;
-  best[good] = (best[good] ?? 0) - 1;
-  return true;
-}
+const hooks = new WeakMap<Ctx, { joinPrice(id: string): number | null; joinWhy(id: string): ReturnType<Neighbours['joinWhy']> }>();
 
 export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
   const s = ctx.s;
@@ -295,47 +249,15 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       const st = ctx.townOf(id);
       const stance = stanceOf(st.standing);
       const out: HailWord[] = [];
-      const want = my.wantNow(id);
       if (kind) out.push({ key: kind.lines.greet[stance], town: town.name }, { key: kind.lines.makes, town: town.name, good: town.makes });
-      if (want) out.push({ key: want.lines.asks, town: town.name, good: want.good });
       if (kind && stance === 'friendly' && !st.joined && my.joinPrice(id) !== null) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
       // (Neighbours 06) Each nation installed, placed and not yet noticed: a friendly or neutral town warns of her.
       if (kind && warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: kind.lines[n.warns], town: town.name });
       return out;
     },
-    wantOf: (id) => my.wantNow(id),
-    wantsMet: (id) => (townAt(id) ? [...townBag(s, id).met] : []),
     kindOf(id) {
       const town = townAt(id);
       return town ? kindFor(ctx, characterOf(town)) : null;
-    },
-    get hold() {
-      return neighboursBag(s).hold;
-    },
-    takeOn(good) {
-      const b = neighboursBag(s);
-      if (b.hold !== null) return 'aboard';
-      if (!spendStock(ctx, good)) return 'none';
-      b.hold = good;
-      emit('changed', null);
-      return null;
-    },
-    give(id) {
-      if (!townAt(id)) return 'unknown';
-      const b = neighboursBag(s);
-      if (b.hold === null) return 'empty';
-      const want = my.wantNow(id);
-      if (!want || want.good !== b.hold) return 'unwanted';
-      b.hold = null;
-      const t = townBag(s, id);
-      t.loads++;
-      if (t.loads >= want.loads) {
-        t.loads = 0;
-        t.met.push(want.name);
-        ctx.addStanding(id, want.standing);
-      }
-      emit('changed', null);
-      return null;
     },
     joinPrice: (id) => my.joinPrice(id),
     joinWhy: (id) => my.joinWhy(id),

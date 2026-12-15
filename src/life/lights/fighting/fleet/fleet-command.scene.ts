@@ -1,6 +1,6 @@
 // Her fleet's prepared scene: `?empire=new&ready=fleet-command` (order 06a asks for `fleet`; the old Battle scene
 // still holds that name, src/app/ready/battle.ts). Chapter 6 (order 11): at the helm of her first boat 12 columns
-// out, her gun fitted, three cogs in her line astern, each with her gun, a squad aboard the first; a burnt hulk 15
+// out, her gun fitted, three cogs in her line astern, each with her gun; a burnt hulk 15
 // columns out; two longships holding their water 30 columns out. Sail: they follow; fire: they fire too.
 
 import { defineScene } from '@/app/ready/scene';
@@ -9,16 +9,15 @@ import { directionOf } from '@/empire/voyage/sailing';
 import hulk from '../foes/hulk/hulk.rules';
 import longship from '../foes/longship/longship.rules';
 import fleet from './fleet.rules';
-import { abreast, astern, atTheHelm, FLEET_SCENE, homePier, oneSquadAboard, outward } from './scenes';
+import { abreast, astern, atTheHelm, FLEET_SCENE, homePier, outward } from './scenes';
 
 export default defineScene({
   id: 'fleet-command',
   name: 'Fleet command',
-  sees: 'Chapter 6: at the helm of her first boat 12 columns out, three cogs in her line astern, each with a gun, a squad aboard one; a burnt hulk 15 columns out and two longships holding 30 columns out. Sail and they follow; they fire by themselves, first at what she fires at.',
+  sees: 'Chapter 6: at the helm of her first boat 12 columns out, three cogs in her line astern, each with a gun; a burnt hulk 15 columns out and two longships holding 30 columns out. Sail and they follow; they fire by themselves, first at what she fires at.',
   from: 'fleet',
   make(kit) {
     const { st, seed, look } = kit;
-    oneSquadAboard(st);
     const home = homePier(st, seed);
     const h = outward(st, home.x, home.z, FLEET_SCENE.hulk - 2, FLEET_SCENE.longships + 2) ?? outward(st, home.x, home.z, 8, FLEET_SCENE.longships);
     if (h === null) return look;

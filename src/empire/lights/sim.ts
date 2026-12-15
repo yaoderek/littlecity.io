@@ -24,7 +24,7 @@ import { ENTRIES } from '@/guide/entries';
 import { recipeOf } from './home/discover';
 import { skyAt } from './sky';
 import { town } from './testing';
-import { landFight, seaFight } from './fighting/war';
+import { seaFight } from './fighting/war';
 import { SHIPS } from './tuning';
 
 /** Seconds of play a model player takes to place one piece (choosing the spot, turning the view): 1.5 was a machine's pace. */
@@ -64,14 +64,12 @@ const SIM_FIRE = { x: 12, z: 12 };
 export const FIRE_KEPT = 40;
 /**
  * Chapter 6: the model explores toward the Red Sails (a voyage with its cog) for this many seconds of play after
- * chapter 5 before they notice it; it sends "a few cogs with cannon and two squads"; the sail to their fort and
- * the landing take these many seconds.
+ * chapter 5 before they notice it; it sends "a few cogs with cannon"; the sail to their fort takes this many
+ * seconds.
  */
 export const EXPLORE = 1200;
 export const WAR_COGS = 3;
-export const WAR_SQUADS = 2;
 export const SAIL_TO_FORT = 180;
-export const LANDING_SECONDS = 120;
 const SIM_FORTS = [{ id: 'red-sails' as const, x: 200, z: 60 }];
 /** A cog's price (the model lays one down as soon as it can): the rules' own. */
 const SHIPS_PRICE_COG = SHIPS.cog.price;
@@ -147,8 +145,8 @@ function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
       (b) => void b.house(30, 30, { w: 3, color: 5 }).tower(33, 30, { floors: 4 }), // a chapel
       row(27, 6),
       (b) => void b.fenceAround(36, 30, 42, 33, 'wall'),
-      // Chapter 6: a barracks (a long house beside a fenced yard: the Pieces owner's recognised building; here
-      // given its role by hand, see townOf) and a bridge (a lane over the water row the model is told of).
+      // Chapter 6: a long house beside a fenced yard (a barracks once; Slice 03 cut the squads it trained) and a
+      // bridge (a lane over the water row the model is told of).
       (b) => void b.house(40, 22, { w: 3, d: 2, color: 3 }).fenceAround(40, 25, 42, 27),
       (b) => void b.path(4, 35, 9, 35),
     );
@@ -163,7 +161,7 @@ function townOf(variant: number, mask: number): ReturnType<typeof town> {
   let t = towns.get(k);
   if (!t) {
     const order = buildOrder(variant);
-    towns.set(k, (t = withBarracks(town((b) => order.forEach((f, i) => mask & (1 << i) && f(b)), (variant % 100) + 1, terrainOf(variant)), variant, mask)));
+    towns.set(k, (t = town((b) => order.forEach((f, i) => mask & (1 << i) && f(b)), (variant % 100) + 1, terrainOf(variant))));
   }
   return t;
 }
@@ -173,17 +171,8 @@ function terrainOf(variant: number): 'flat' | ((t: TerrainBuilder) => void) {
 }
 /** The chapter a step of the build order waits for (chapter 5's steps). */
 const stepChapter = (i: number): number => (i >= 20 ? 6 : i >= 8 ? 5 : 0);
-/** The barracks step, and the column its house stands on (its role is given by hand until Pieces recognises it). */
-const BARRACKS_STEP = 20;
 /** The row the model is told is water (a bridge laid over it): z = 35, the sea's edge. */
 const BRIDGE_ROW = 35;
-/** Gives the barracks its role in a resolved town that holds the barracks step. */
-function withBarracks<T extends ReturnType<typeof town>>(t: T, variant: number, mask: number): T {
-  if (variant < 100 || !(mask & (1 << BARRACKS_STEP))) return t;
-  const id = t.shape.structureAt.get(key(40, 1, 22));
-  if (id !== undefined) (t.shape.roles as unknown as Map<number, { role: string; rule: string }>).set(id, { role: 'barracks', rule: 'sim' });
-  return t;
-}
 
 /** The town of `mask` with its first house burnt out (a raid's work). */
 const burntTowns = new Map<string, ReturnType<typeof town>>();
@@ -198,7 +187,6 @@ function ruinedTownOf(variant: number, mask: number): ReturnType<typeof town> {
       order.forEach((f, i) => mask & (1 << i) && f(b));
       for (let dx = 0; dx < 2; dx++) for (let dz = 0; dz < 2; dz++) b.edit({ type: 'setRuin', cell: key(ox + dx, 1, oz + dz), ruin: packRuin({ stage: 3, cause: 'fire' }) });
     }, (variant % 100) + 1, terrainOf(variant));
-    t = withBarracks(t, variant, mask);
     burntTowns.set(k, t);
   }
   return t;
@@ -277,7 +265,6 @@ export interface SimResult {
   /** Chapter 6's first half (with `upTo` 6): minutes of play at each milestone, the fleet sent, assaults sat through first, an 8-hour return at its start. */
   noticedAt: number | null;
   firstAssaultAt: number | null;
-  squadAt: number | null;
   fleetAt: number | null;
   sailedAt: number | null;
   redAt: number | null;
@@ -403,10 +390,9 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let people80At: number | null = null;
   let ch5At: number | null = null;
   let ch5Snap: { snap: unknown; now: number; built: number } | null = null;
-  // Chapter 6: when the Red Sails noticed, the first squad, the fleet ready (and what it is), sailed, beaten;
+  // Chapter 6: when the Red Sails noticed, the fleet ready (and what it is), sailed, beaten;
   // the assaults sat through; the assault under way and the expedition's next step.
   let noticedAt: number | null = null;
-  let squadAt: number | null = null;
   let fleetAt: number | null = null;
   let sailedAt: number | null = null;
   let redAt: number | null = null;
@@ -414,7 +400,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let assaults = 0;
   let fleetMade = '';
   let assaultOn: { id: number; endsAt: number } | null = null;
-  let voyage: { step: 'battle' | 'land'; at: number } | null = null;
+  let voyage: { step: 'battle'; at: number } | null = null;
   let ch6Snap: { snap: unknown; now: number; built: number } | null = null;
   let crates: { id: number; last: number; at: number }[] = [];
   let raidOn: { id: number; endsAt: number } | null = null;
@@ -462,7 +448,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         assaultOn = null;
         // An expedition under way when the sitting ended is taken up where it was.
         const ex = e.expedition();
-        voyage = !ex ? null : ex.phase === 'landing' ? { step: 'land', at: play + LANDING_SECONDS } : { step: 'battle', at: play + SAIL_TO_FORT };
+        voyage = !ex ? null : { step: 'battle', at: play + SAIL_TO_FORT };
         if (ex && ex.phase === 'battle') e.battleOver('red-sails', { theirsLost: 0, oursLost: [], won: false });
       }
       see(built);
@@ -527,7 +513,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
           noticedAt = play / 60;
           say('the Red Sails have noticed us');
         }
-        if (squadAt === null && e.squads().some((q) => q.state !== 'training')) squadAt = play / 60;
         if (e.nations()[0]?.beaten) {
           redAt = play / 60;
           say('the Red Sails are beaten');
@@ -535,8 +520,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         }
         const a = assaultOn as { id: number; endsAt: number } | null;
         if (a && play >= a.endsAt) {
-          // The town's guns and squads save half, the player's hands the rest: with a squad at home nothing burns.
-          const guarded = e.squads().some((q) => q.state === 'ready' || q.state === 'aboard');
+          // The town's guns and her fleet at home save it: with ships afloat at home nothing burns.
+          const guarded = e.ships().some((x) => x.state !== 'building');
           e.assaultOver(a.id, { repelled: true, burnt: guarded ? 0 : 1, stolen: !guarded });
           assaultOn = null;
           if (!guarded) {
@@ -546,7 +531,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
           }
           say(`the assault is beaten off${guarded ? '' : ': a house burnt'}`);
         }
-        // The expedition, once sailed: the sea fight, the landing, the beacon (the model's fights, war.ts).
+        // The expedition, once sailed: the sea fight, won takes their fort (the model's fights, war.ts).
         if (voyage && play >= voyage.at) {
           const v = voyage;
           voyage = null;
@@ -555,23 +540,11 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
             const ships = e.ships().filter((x) => e.fleet().includes(x.id) || x.id === e.flagship);
             const flag = ships.find((x) => x.id === e.flagship);
             const fight = seaFight(ships.map((x) => x.guns ?? 0), flag?.guns ?? 0, theirs);
-            // Their shot falls on the ships with no squads aboard first (the squads stay with the flagship's side).
-            const order = ships.filter((x) => x.id !== e.flagship).sort((p, q) => (p.aboard?.length ?? 0) - (q.aboard?.length ?? 0));
+            const order = ships.filter((x) => x.id !== e.flagship);
             const lost = order.slice(0, fight.oursLost).map((x) => x.id);
             e.battleOver('red-sails', { theirsLost: fight.theirsLost, oursLost: fight.won ? lost : ships.map((x) => x.id), won: fight.won });
             say(`the sea fight: ${fight.won ? 'won' : 'lost'} (${theirs} of theirs, ${lost.length} of ours lost)`);
-            if (fight.won) voyage = { step: 'land', at: play + LANDING_SECONDS };
-          } else {
-            e.landing('red-sails');
-            const garrison = e.nations()[0]!.garrison;
-            const ashore = e.squads().filter((q) => q.state === 'ashore').length;
-            if (landFight(ashore, garrison)) {
-              e.fortTaken('red-sails');
-              say('their beacon relit');
-            } else {
-              e.fortLost('red-sails');
-              say('the landing failed');
-            }
+            if (fight.won) say('their beacon relit');
           }
         }
       }
@@ -680,34 +653,26 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         continue;
       }
       if (upTo >= 6 && e.chapter >= 6 && !voyage) {
-        // Chapter 6: two squads, three cogs (one already trading), then the fleet sails.
-        const barracks = e.barracks()[0];
-        const squads = e.squads();
-        if (barracks && squads.length < WAR_SQUADS && barracks.can && e.gold >= barracks.price + GOLD_KEPT && e.train(barracks.key)) {
-          say('a squad in training');
-          continue;
-        }
+        // Chapter 6: three cogs (one already trading), then the fleet sails.
         const cogs = e.ships().filter((x) => x.kind === 'cog');
         const yard6 = e.yards()[0];
         if (yard6 && cogs.length < WAR_COGS && yard6.building === null && e.gold >= SHIPS_PRICE_COG + GOLD_KEPT && e.buildShip(yard6.key, 'cog')) {
           say('a war cog on the slip');
           continue;
         }
-        const ready = squads.filter((q) => q.state === 'ready' || q.state === 'aboard');
         const afloat = cogs.filter((x) => x.state !== 'building');
-        // It strikes while their fort is weakened by a beaten assault: "a few cogs with cannon and two squads".
+        // It strikes while their fort is weakened by a beaten assault: "a few cogs with cannon".
         const red = e.nations()[0];
-        if (red?.noticed && red.weakenedFor > SAIL_TO_FORT + LANDING_SECONDS && ready.length >= WAR_SQUADS && afloat.length >= WAR_COGS) {
+        if (red?.noticed && red.weakenedFor > SAIL_TO_FORT && afloat.length >= WAR_COGS) {
           fleetAt ??= play / 60;
           e.setFlagship(afloat[0]!.id);
           for (const c of afloat) e.setFleet(c.id, true);
-          ready.forEach((q, i) => e.board(q.id, afloat[i % afloat.length]!.id));
           if (e.sendFleet('red-sails')) {
             sailedAt ??= play / 60;
-            fleetMade = `${afloat.length} cogs, ${ready.length} squads`;
+            fleetMade = `${afloat.length} cogs`;
             voyage = { step: 'battle', at: play + SAIL_TO_FORT };
             say(`the fleet sails: ${fleetMade}`);
-            busy = SAIL_TO_FORT + LANDING_SECONDS;
+            busy = SAIL_TO_FORT;
             waiting = false; // at sea with the fleet, not passing the time
             continue;
           }
@@ -737,8 +702,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         startJob('fishing'); // the mend is paid in gold
         continue;
       }
-      // Her lamp oil (she cannot cast off without it) and the grapnel (for the wreck), bought once each.
-      const kitLack = (['oil', 'grapnel'] as const).find((p) => !e.kit[p]);
+      // Her lamp oil (she cannot cast off without it), bought once.
+      const kitLack = (['oil'] as const).find((p) => !e.kit[p]);
       if (kitLack) {
         if (e.fitOut(kitLack)) say(`fitted out: ${kitLack}`);
         else startJob('fishing');
@@ -877,7 +842,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, sparAt, fireAt, sparsFed, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, links0At, cartAt, yardAt, launchAt, routeAt, people80At, ch5At, away8, away8Chapter, noticedAt, firstAssaultAt, squadAt, fleetAt, sailedAt, redAt, fleetMade, assaults, away8ch6, order, longestIdle, unmakeable, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, sparAt, fireAt, sparsFed, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, links0At, cartAt, yardAt, launchAt, routeAt, people80At, ch5At, away8, away8Chapter, noticedAt, firstAssaultAt, fleetAt, sailedAt, redAt, fleetMade, assaults, away8ch6, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
 /** Every kind of player on `seeds` seeds, through chapter `upTo`'s end (2: the flag). */

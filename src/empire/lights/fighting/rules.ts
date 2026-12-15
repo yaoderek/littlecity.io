@@ -1,4 +1,4 @@
-// Fighting's rules: raids, cannon, battles at sea and ashore, squads, Mend, powers. Owner: Fighting.
+// Fighting's rules: raids, cannon, battles at sea, Mend, powers. Owner: Fighting.
 // installFighting() puts the rules other areas call onto the context; fightingApi() is Fighting's part of the Empire.
 
 import { rand } from '@/core/rand';
@@ -12,13 +12,9 @@ import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
 import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
-import { canTrain, firstSquad, mendTick, trainedShare, trainSquad, trainTick } from '@/life/lights/fighting/squads/squads';
-import { installGarrisons } from '@/life/lights/fighting/squads/garrisons';
 
 /** A claimed stone is broken (only the Big One breaks one): Lighthouse 9 asks it of its sealed cap. */
 export { broken } from '@/life/lights/fighting/powers/powers';
-/** A claimed garrison is beaten by her squads ashore: Lighthouses 6 and 7 ask it of their forts (`ctx.claimGarrison`). */
-export { beaten as garrisonBeaten } from '@/life/lights/fighting/squads/garrisons';
 
 /** Fighting's own bag of the save (`s.content['@fighting']`, raids.ts): whether a raid has burnt anything yet (the end line's Mend hint), the raids' kinds. */
 export { FIGHTING_BAG };
@@ -42,7 +38,6 @@ const holds = (ctx: Ctx): RaidHolds => {
 export function installFighting(ctx: Ctx): void {
   installFoes(ctx);
   installPowers(ctx);
-  installGarrisons(ctx);
   const s = ctx.s;
   const emit = ctx.emit;
   const held = holds(ctx);
@@ -141,12 +136,9 @@ export function installFighting(ctx: Ctx): void {
   function powerPrice(p: Power): number {
     return priceOf(ctx, p);
   }
-  /** Squads trained on clock time; nations' assaults only while the game is played; their fleets rebuilt. */
+  /** Nations' assaults only while the game is played; their fleets rebuilt. */
   function warTick(): boolean {
-    // Each squad trains for its own kind's seconds (squads/<name>/); one sent home is whole again after its time.
-    let changed = trainTick(ctx);
-    if (changed) ctx.checkChapter();
-    if (mendTick(ctx)) changed = true;
+    let changed = false;
     for (const id of NATION_IDS) {
       const n = s.nations[id];
       if (!n || !n.noticed || n.beaten) continue;
@@ -162,8 +154,7 @@ export function installFighting(ctx: Ctx): void {
       // Only while playing: an idle game is never attacked (Review Focus 1).
       if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) continue;
       const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && b.seq >= (s.baseSeq ?? 0)).length : 0;
-      const home = s.squads.filter((q) => q.state === 'ready').length;
-      const size = assaultSize(id, cannons, home);
+      const size = assaultSize(id, cannons);
       const aid = s.raid.nextId++;
       assaultRaider(ctx, aid, id);
       n.under = { id: aid, startedAt: s.played };
@@ -194,23 +185,17 @@ export function installFighting(ctx: Ctx): void {
     emit('changed', null);
     return { stolen, burnt, seenOff: burnt === 0 };
   }
-  /** The expedition comes home: its squads land again as ready, its ships back to idle. */
+  /** The expedition comes home: its ships back to idle. */
   function endExpedition(): void {
-    const ex = s.expedition;
-    if (!ex) return;
-    for (const q of s.squads) if (ex.squads.includes(q.id) && q.state !== 'training') q.state = q.ship !== null ? 'aboard' : 'ready';
+    if (!s.expedition) return;
     s.expedition = null;
   }
-  /** Ships and the squads aboard them are lost; nothing else (never stuck: gold, blocks and the town stand). */
+  /** Ships are lost; nothing else (never stuck: gold, blocks and the town stand). */
   function loseShips(ids: readonly number[]): void {
     const lost = new Set(ids);
     s.ships = s.ships.filter((sh) => !lost.has(sh.id));
-    s.squads = s.squads.filter((q) => !(q.ship !== null && lost.has(q.ship)));
     if (s.flagship !== null && lost.has(s.flagship)) s.flagship = null;
-    if (s.expedition) {
-      s.expedition.ships = s.expedition.ships.filter((x) => !lost.has(x));
-      s.expedition.squads = s.expedition.squads.filter((x) => s.squads.some((q) => q.id === x));
-    }
+    if (s.expedition) s.expedition.ships = s.expedition.ships.filter((x) => !lost.has(x));
     ctx.restaff();
   }
   Object.assign(ctx, { raidFrom, raidTick, closeRaid, mendPrice, powerPrice, warTick, closeAssault, endExpedition, loseShips });
@@ -222,30 +207,6 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
   const held = holds(ctx);
   return {
     ...foesApi(ctx),
-    barracks() {
-      return ctx.barracksList.map((b) => {
-        const on = s.squads.find((q) => q.barracks === b.key && q.state === 'training');
-        const t = ctx.homeTownsAt.findIndex((h) => h.id === b.town);
-        // The first kind's (squads/<name>/ `first`): what `train(key)` trains. The other kinds: the ground's `kinds()`.
-        const first = firstSquad();
-        return {
-          key: b.key,
-          at: b.at,
-          town: b.town,
-          price: first.price,
-          people: first.people,
-          training: on ? { squad: on.id, progress: trainedShare(ctx, on) } : null,
-          can: !on && s.gold >= first.price && (ctx.townPeople[Math.max(0, t)] ?? 0) >= first.people,
-        };
-      });
-    },
-    train(key_) {
-      // The first kind; a kind by name through the squads' slot (squads/squads.ts `trainSquad`).
-      return canTrain(ctx, key_, firstSquad()) && trainSquad(ctx, key_, null);
-    },
-    squads() {
-      return s.squads.map((q) => ({ id: q.id, barracks: q.barracks, town: q.town, state: q.state, ship: q.ship }));
-    },
     fleet: () => s.ships.filter((sh) => sh.inFleet).map((sh) => sh.id),
     setFleet(ship, on) {
       const sh = s.ships.find((x) => x.id === ship);
@@ -279,22 +240,6 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
       emit('changed', null);
       return true;
     },
-    board(squad, ship) {
-      const q = s.squads.find((x) => x.id === squad);
-      if (!q || q.state === 'training' || q.state === 'ashore' || s.expedition) return false;
-      if (ship === null) {
-        q.ship = null;
-        q.state = 'ready';
-        return true;
-      }
-      const sh = s.ships.find((x) => x.id === ship);
-      if (!sh || sh.state === 'building') return false;
-      if (s.squads.filter((x) => x.ship === ship).length >= SHIP_WAR.carries[sh.kind]) return false;
-      q.ship = ship;
-      q.state = 'aboard';
-      emit('changed', null);
-      return true;
-    },
     get assaultDue() {
       let best: number | null = null;
       for (const id of NATION_IDS) {
@@ -311,7 +256,7 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
     },
     expedition() {
       const ex = s.expedition;
-      return ex ? { nation: ex.nation, ships: [...ex.ships], squads: [...ex.squads], phase: ex.phase } : null;
+      return ex ? { nation: ex.nation, ships: [...ex.ships], phase: ex.phase } : null;
     },
     sendFleet(id) {
       const n = ctx.nation(id);
@@ -320,14 +265,13 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
       if (!ships.includes(s.flagship)) ships.push(s.flagship);
       const flag = s.ships.find((sh) => sh.id === s.flagship);
       if (!flag || SHIP_WAR.guns[flag.kind] === 0) return false; // the flagship must be able to fight
-      const squads = s.squads.filter((q) => q.ship !== null && ships.includes(q.ship) && q.state === 'aboard').map((q) => q.id);
       for (const sh of s.ships) if (ships.includes(sh.id) && sh.state === 'route') {
         sh.state = 'idle';
         sh.route = null;
       }
-      s.expedition = { nation: id, ships, squads, phase: 'sailing' };
+      s.expedition = { nation: id, ships, phase: 'sailing' };
       ctx.restaff();
-      emit('fleetSailed', { nation: id, ships, squads });
+      emit('fleetSailed', { nation: id, ships });
       emit('changed', null);
       return true;
     },
@@ -346,43 +290,20 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
       n.lost = Math.min(FORTS[id].ships, n.lost + Math.max(0, r.theirsLost));
       n.rebuiltAt = s.played;
       ctx.loseShips(r.oursLost.filter((x) => ex.ships.includes(x)));
-      if (!r.won || ex.squads.length === 0) ctx.endExpedition();
-      else ex.phase = 'landing';
-      emit('changed', null);
-      return true;
-    },
-    landing(id) {
-      const ex = s.expedition;
-      if (!ex || ex.nation !== id || ex.phase !== 'landing') return false;
-      for (const q of s.squads) if (ex.squads.includes(q.id)) q.state = 'ashore';
-      emit('landed', { nation: id, squads: ex.squads, garrison: ctx.fortOf(id).garrison });
-      return true;
-    },
-    fortTaken(id) {
-      const ex = s.expedition;
+      // (Slice 03) No landing any more: a sea fight won takes their fort at once.
       const fort = s.forts.find((f) => f.id === id);
-      if (!ex || ex.nation !== id || ex.phase !== 'landing' || !fort) return null;
-      const n = ctx.nation(id);
+      if (!r.won || !fort) {
+        ctx.endExpedition();
+        emit('changed', null);
+        return true;
+      }
       n.beaten = true;
       n.under = null;
       n.nextAt = null;
-      for (const q of s.squads) if (ex.squads.includes(q.id)) q.state = q.ship !== null ? 'aboard' : 'ready';
       s.expedition = null;
-      const light = ctx.fortLight(fort);
-      emit('beaten', { nation: id, light });
+      emit('beaten', { nation: id, light: ctx.fortLight(fort) });
       ctx.owner = null;
       ctx.checkChapter();
-      emit('changed', null);
-      return light;
-    },
-    fortLost(id) {
-      const ex = s.expedition;
-      if (!ex || ex.nation !== id) return false;
-      const ashore = s.squads.filter((q) => ex.squads.includes(q.id) && q.state === 'ashore').map((q) => q.id);
-      s.squads = s.squads.filter((q) => !ashore.includes(q.id));
-      emit('fortLost', { nation: id, squads: ashore });
-      s.expedition = null;
-      ctx.restaff();
       emit('changed', null);
       return true;
     },

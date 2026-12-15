@@ -5,7 +5,7 @@
 import type { SeaLight } from './water';
 import { CRAFT, KIT_PIECES, type CraftKind, type KitPiece } from './tuning';
 
-/** A hull lying where she sank: kept for good (never expires) until raised and towed home. */
+/** A hull lying where she sank: kept for good (never expires). A save's `raised` (Slice 03: raising is cut) is read and dropped. */
 export interface Sunk {
   id: number;
   /** What she was: the first boat or a shipyard's kind. */
@@ -18,8 +18,6 @@ export interface Sunk {
   kit: Record<KitPiece, boolean>;
   /** Her hold (good: count), kept. */
   hold: Record<string, number>;
-  /** Paid for and in tow (a reopened game finds her where she last lay; raising her again is free). */
-  raised: boolean;
 }
 
 export interface SeaState {
@@ -37,14 +35,15 @@ export interface SeaState {
 }
 
 export function newSea(): SeaState {
-  return { kit: { oil: false, glass: false, grapnel: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false };
+  return { kit: { oil: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false };
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {});
 const kitOf = (x: unknown, all: boolean): Record<KitPiece, boolean> => {
   const k = rec(x);
-  return { oil: all || k.oil === true, glass: all || k.glass === true, grapnel: all || k.grapnel === true };
+  // An old save's spyglass and grapnel (cut in Slice 03) are read and dropped.
+  return { oil: all || k.oil === true };
 };
 
 /** Sea's part of a saved state read back. `mended`: the save's boat is mended (an older save then has all the kit). */
@@ -73,7 +72,6 @@ export function readSea(saved: unknown, mended: boolean): SeaState {
         z: num(h.z, 0),
         kit: kitOf(h.kit, false),
         hold,
-        raised: h.raised === true,
       });
     }
   s.nextSunk = Math.max(1, num(o.nextSunk, 1), ...s.sunk.map((h) => h.id + 1));

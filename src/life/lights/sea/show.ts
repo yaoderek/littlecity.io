@@ -88,7 +88,7 @@ export interface SeaPier {
   quay?: { x: number; z: number } | null;
 }
 
-export type KitPiece = 'oil' | 'glass' | 'grapnel';
+export type KitPiece = 'oil';
 
 /** A crate's hop when she is clicked with no oil aboard: seconds, and how high. */
 export const HOP = { seconds: 0.5, high: 0.32 } as const;

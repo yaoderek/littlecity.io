@@ -1,7 +1,7 @@
 // The fleet's prepared scenes (./battle.ts): each built headlessly and opened as the shell opens an empire (runLights
 // over the boot, with every content's rules), and checked for what its line in the list promises. Since order 06d
 // deleted the old fight, `fleet` opens at the helm with her ships astern at her own pier, and the old fight's
-// `seafight`, `landing` and `relight` open as the new fight's `fleet-fort`, `red-fort-landing` and `red-fort-won`.
+// `seafight` and `relight` open as the new fight's `fleet-fort` and `red-fort-won`; `landing` (Slice 03) opens `red-fort`.
 // And an old save taken mid-expedition opens through the shell with the fight forgotten.
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -43,10 +43,10 @@ const scene = (id: string): LightsBoot => readyBoot(new URLSearchParams(`empire=
 
 describe('the fleet’s prepared scenes', () => {
   test('listed once each, none removed', () => {
-    for (const id of ['fleet', 'seafight', 'landing', 'relight']) expect(SCENES.filter((s) => s.id === id).length).toBe(1);
+    for (const id of ['fleet', 'seafight', 'relight']) expect(SCENES.filter((s) => s.id === id).length).toBe(1);
   });
 
-  test('fleet: chapter 6, three cogs, the flagship and two with her, two squads aboard, the Red Sails weakened, at their real fort', { timeout: 120_000 }, () => {
+  test('fleet: chapter 6, three cogs, the flagship and two with her, the Red Sails weakened, at their real fort', { timeout: 120_000 }, () => {
     const boot = scene('fleet');
     const e = open(boot);
     expect(e.chapter).toBe(6);
@@ -54,7 +54,6 @@ describe('the fleet’s prepared scenes', () => {
     expect(ships.length).toBe(3);
     expect(e.flagship).toBe(ships[0]!.id);
     expect(e.fleet().length).toBeGreaterThanOrEqual(2);
-    expect(e.squads().filter((q) => q.state === 'aboard').length).toBe(2);
     const n = e.nations().find((x) => x.id === 'red-sails')!;
     expect(n).toMatchObject({ noticed: true, strength: FORTS['red-sails'].ships - ASSAULT.weakenShips, garrison: FORTS['red-sails'].garrison - ASSAULT.weakenGarrison });
     // No stand-in fort: the rules' fort of theirs is the world's.
@@ -114,18 +113,21 @@ describe('the fleet’s prepared scenes', () => {
     expect((a.state.empire as { expedition: unknown }).expedition).toBeNull();
   });
 
-  test('an old save taken mid-landing opens through the shell with the fight forgotten: her ships at home, whole, the squads aboard again', { timeout: 120_000 }, () => {
+  test('an old save taken mid-landing opens through the shell with the fight forgotten: her ships at home, whole, its squads dropped', { timeout: 120_000 }, () => {
     const boot = scene('fleet');
-    const snap = boot.state.empire as { ships: { id: number }[]; squads: { id: number; state: string; ship: number | null }[]; expedition: unknown };
-    // The old fight's fields (before order 06d deleted it): the expedition under way, its squads ashore,
-    // and the shell's record of a prepared moment it took up once.
-    snap.expedition = { nation: 'red-sails', ships: snap.ships.map((s) => s.id), squads: snap.squads.map((q) => q.id), phase: 'landing' };
-    for (const q of snap.squads) q.state = 'ashore';
+    const snap = boot.state.empire as { ships: { id: number }[]; squads?: unknown; nextSquad?: number; expedition: unknown };
+    // The old fight's fields (before order 06d deleted it, and the squads before Slice 03): the expedition under way,
+    // its squads ashore, and the shell's record of a prepared moment it took up once.
+    snap.squads = [1, 2].map((id, i) => ({ id, barracks: 'barracks', town: 'landing', state: 'ashore', ship: snap.ships[i + 1]?.id ?? null, startedAt: 0 }));
+    snap.nextSquad = 3;
+    snap.expedition = { nation: 'red-sails', ships: snap.ships.map((s) => s.id), squads: [1, 2], phase: 'landing' };
     boot.state.battle = { ready: 'landing' };
     const e = open(boot);
     expect(e.expedition()).toBeNull();
     expect(e.ships().filter((s) => s.kind === 'cog').map((s) => s.state)).toEqual(['idle', 'idle', 'idle']);
-    expect(e.squads().map((q) => q.state)).toEqual(['aboard', 'aboard']);
+    const back = e.snapshot() as Record<string, unknown>;
+    expect(back.squads).toBeUndefined();
+    expect(back.nextSquad).toBeUndefined();
     expect(e.setFleet(e.ships()[1]!.id, true)).toBe(true);
   });
 });

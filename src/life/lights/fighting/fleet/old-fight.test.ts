@@ -1,6 +1,6 @@
 // Old saves from the old fight (order 06d deleted its folder): a save taken mid-expedition (sailing, in
-// the sea fight, or in the landing with the squads ashore) loads with her ships at home, whole, the squads aboard
-// again and the fight forgotten, and never throws; a save in which the old fight beat the Red Sails keeps them
+// the sea fight, or in the landing with the squads ashore) loads with her ships at home, whole, the squads dropped
+// (Slice 03) and the fight forgotten, and never throws; a save in which the old fight beat the Red Sails keeps them
 // beaten and their fort lit. The saves are written from the old fight's fields as the rules kept them before 06d.
 
 import '@/life/lights/towns/grow';
@@ -41,7 +41,7 @@ function midFight(phase: 'sailing' | 'battle' | 'landing'): Record<string, unkno
 }
 
 describe('old saves from the old fight', () => {
-  test.each(['sailing', 'battle', 'landing'] as const)('taken mid-expedition (%s): her ships at home and whole, the squads aboard, the fight forgotten', (phase) => {
+  test.each(['sailing', 'battle', 'landing'] as const)('taken mid-expedition (%s): her ships at home and whole, the squads dropped (Slice 03), the fight forgotten', (phase) => {
     const e = createEmpire(1, midFight(phase), 1000, [oldFight]);
     expect(e.expedition()).toBeNull();
     expect(e.ships().map((s) => [s.id, s.state])).toEqual([
@@ -49,15 +49,11 @@ describe('old saves from the old fight', () => {
       [2, 'idle'],
       [3, 'idle'],
     ]);
-    expect(e.squads().map((q) => [q.id, q.state, q.ship])).toEqual([
-      [1, 'aboard', 2],
-      [2, 'aboard', 3],
-    ]);
+    expect((e.snapshot() as Record<string, unknown>).squads).toBeUndefined();
     expect(e.flagship).toBe(1);
     // Not beaten, nothing lost; free to be ordered again.
     expect(e.nations().find((n) => n.id === NATION)?.beaten).toBe(false);
     expect(e.setFleet(2, true)).toBe(true);
-    expect(e.board(1, 1)).toBe(true);
     // Saved and loaded again: still forgotten.
     const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 2000, [oldFight]);
     expect(back.expedition()).toBeNull();

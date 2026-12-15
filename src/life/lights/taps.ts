@@ -73,7 +73,7 @@ export function tapsDrawn(stage: LifeStage, ray: Ray): boolean {
 
 /**
  * (Platform 13) The thing drawn over the town that a click along this ray would take (a bubble, a hand, the
- * storyteller, the tide's piece: a target that says where it is drawn), doing nothing; null: none. The town view's
+ * visitor: a target that says where it is drawn), doing nothing; null: none. The town view's
  * hover asks it, for the hand cursor (src/ui/lights/index.ts `hover`).
  */
 export function tapTargetAt(stage: LifeStage, ray: Ray): TapTarget | null {

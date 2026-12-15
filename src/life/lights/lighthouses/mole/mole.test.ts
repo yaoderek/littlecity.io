@@ -1,5 +1,4 @@
-// The Mole Light's rules (number 5: held by the town of its mole; carry her the bread she wants, then its gold;
-// relit, she joins for no gold) through createEmpire with the neighbours' content; an old save loads.
+// The Mole Light's rules (number 5: held by the town of its mole; its gold; relit, she joins for no gold) through createEmpire with the neighbours' content; an old save loads.
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type Empire, type EmpireEvents, type Find, type Town } from '@/empire/lights-api';
 import { CHAIN } from '@/empire/lights/lighthouses/tuning';
@@ -8,8 +7,6 @@ import { STANDING } from '@/empire/lights/neighbours/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { play } from '@/empire/lights/testing';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
-import apples from '@/life/lights/towns/wants/apples/apples.rules';
-import loaves from '@/life/lights/towns/wants/loaves/loaves.rules';
 import lines from './mole.lines';
 import mole, { moleTownOf, N } from './mole.rules';
 
@@ -21,7 +18,7 @@ const harbourOf = (t: Town) => ({ ...t, character: 'harbour' as const });
 const GOLD = CHAIN.gold[N - 1]!;
 const LIT = FINDS.slice(0, 4).map((f) => ({ id: f.id, x: f.x, z: f.z }));
 const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-const CONTENT = [mole, harbour, apples, loaves];
+const CONTENT = [mole, harbour];
 
 /** Chapter 4, the boat mended, 1 to 4 lit, every beacon seen; Penmarsh met and friendly; `over` laid on the save. */
 function opened(over: Record<string, unknown> = {}, pen: Town = PEN): Empire {
@@ -43,34 +40,17 @@ function heard<K extends keyof EmpireEvents>(e: Empire, k: K): EmpireEvents[K][]
 const joined = (e: Empire, id: string) => e.towns().find((t) => t.id === id)!.joined === true;
 
 describe('The Mole Light', () => {
-  test('held by the town of its mole: she wants bread first, is never asked to join for gold, and it is guarded until her want is met', () => {
+  test('held by the town of its mole: never asked to join for gold; relit for its gold, she joins for no gold, once; the next town still 800', () => {
     const e = opened();
     const me = contentOf(e, mole)!;
     expect(me.place).toMatchObject({ n: 5, id: 'beacon-5' });
-    expect(me.town()).toEqual({ id: 'pen', name: 'Penmarsh', want: 'loaves', met: false });
+    expect(me.town()).toEqual({ id: 'pen', name: 'Penmarsh' });
     const n = neighboursOf(e);
-    expect(n.wantOf('pen')?.name).toBe('loaves');
     expect(n.joinWhy('pen')).toBe('lighthouse');
     expect(n.joinPrice('pen')).toBeNull();
     // Her terms are not in her hail; Hale's still are.
     expect(n.hailWords('pen').map((w) => w.key)).not.toContain('harbour.terms');
     expect(n.hailWords('hale').map((w) => w.key)).toContain('harbour.terms');
-    expect(me.state()).toBe('dead');
-    expect(e.relightBlock('beacon-5')).toBe('guarded');
-    expect(e.relight('beacon-5')).toBeNull();
-    expect(e.gold).toBe(5000);
-  });
-
-  test('her bread given: contested, then its gold last and whole; relit, she joins for no gold, once; the next town still 800', () => {
-    const e = opened({ content: { '@neighbours': { hold: 'loaves', towns: { pen: { hailed: true, met: [] } } } } });
-    const me = contentOf(e, mole)!;
-    const n = neighboursOf(e);
-    expect(n.give('pen')).toBeNull();
-    expect(me.town()!.met).toBe(true);
-    play(e, 1);
-    expect(me.state()).toBe('contested');
-    // Met, her next want is her kind's again; she is still the Mole Light's until it is lit.
-    expect(n.joinWhy('pen')).toBe('lighthouse');
     expect(e.relightBlock('beacon-5')).toBeNull();
     const joins = heard(e, 'joined');
     const gifts = heard(e, 'lighthouseGift');
@@ -92,23 +72,17 @@ describe('The Mole Light', () => {
     expect(g2).toEqual([]);
   });
 
-  test('a town that bakes her own bread wants apples instead', () => {
-    const e = opened({}, { ...PEN, makes: 'loaves' });
-    expect(contentOf(e, mole)!.town()!.want).toBe('apples');
-    expect(neighboursOf(e).wantOf('pen')?.name).toBe('apples');
-  });
-
   test('the town of its mole: the nearest after the first, none without a place', () => {
     expect(moleTownOf({ x: 210, z: 100 }, [HALE, PEN, { ...HALE, id: 'x', x: 300, z: 300 }])?.id).toBe('pen');
     expect(moleTownOf({ x: 120, z: 40 }, [HALE])).toBeNull();
     expect(moleTownOf(null, [HALE, PEN])).toBeNull();
   });
 
-  test('an old save loads: no bag of its own, no neighbours bag, a broken one; lit before this (no hold, never joined by it)', () => {
-    for (const bag of [undefined, null, 'junk', 7, []]) {
+  test('an old save loads: no bag of its own, no neighbours bag, a broken one, her bread carried (cut); lit before this (no hold, never joined by it)', () => {
+    for (const bag of [undefined, null, 'junk', 7, [], { hold: 'loaves', towns: { pen: { hailed: true, met: ['loaves'], loads: 1 } } }]) {
       const e = opened({ content: { mole: bag, '@neighbours': bag } });
       expect(contentOf(e, mole)!.state()).toBe('dead');
-      expect(neighboursOf(e).wantOf('pen')?.name).toBe('loaves');
+      expect(neighboursOf(e).joinWhy('pen')).toBe('lighthouse');
     }
     const lit = opened({ relit: [...LIT, { id: 'beacon-5', x: FINDS[4]!.x, z: 100 }] });
     expect(contentOf(lit, mole)!.state()).toBe('lit');

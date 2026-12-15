@@ -123,43 +123,19 @@ export interface Ship {
   route: string | null;
   /** The shipyard she was built at (its key). */
   yard: string;
-  /** Stage 5a: her guns (a cog one, a galleon six a side), the squads she can carry, and those aboard. */
+  /** Stage 5a: her guns (a cog one, a galleon six a side). */
   guns?: number;
-  carries?: number;
-  aboard?: readonly number[];
   /** Stage 5a: sailing with the flagship. */
   inFleet?: boolean;
 }
 
-/** Stage 5a: a barracks of the player's (Pieces: a long House beside a fenced yard) and its menu. */
-export interface Barracks {
-  key: string;
-  at: CellKey;
-  /** The home town it stands in. */
-  town: string;
-  /** A squad's price in gold and the people it takes from that town. */
-  price: number;
-  people: number;
-  /** A squad in training here (its id, 0–1), or null. */
-  training: { squad: number; progress: number } | null;
-  can: boolean;
-}
-/** Stage 5a: a squad of soldiers. */
-export interface Squad {
-  id: number;
-  barracks: string;
-  town: string;
-  state: 'training' | 'ready' | 'aboard' | 'ashore';
-  /** The ship carrying her, when aboard. */
-  ship: number | null;
-}
 /** Stage 5a: a hostile nation (design 11.2). The first is the Red Sails. */
 export type NationId = 'red-sails' | 'iron-fleet' | 'grey-court';
 export interface Nation {
   id: NationId;
   /** It has noticed the player (its waters came within reach of the player's light or an explored swath). */
   noticed: boolean;
-  /** Its fort's ships and garrison (soldiers) now. */
+  /** Its fort's ships and the men on its walls now. */
   strength: number;
   garrison: number;
   /** Seconds of play its fort stays weakened after a beaten assault (0: not weakened). */
@@ -411,16 +387,11 @@ export interface EmpireEvents {
   launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
   /** Stage 5a: a survivor town joined the empire: its light is the player's now (drop the `Light.town` flag). */
   joined: { town: string };
-  /** Stage 5a: a squad is trained and drills in its barracks' yard. */
-  trained: { squad: number; barracks: string };
   /** Stage 5a: a nation's assault: its sails leave its waters (on the map at once), landing in `landsIn` seconds of play. */
   assault: { id: number; nation: NationId; ships: number; raiders: number; from: { x: number; z: number }; landsIn: number };
-  /** Stage 5a: the expedition: the fleet sails; their ships come out; the sea fight is over; the squads are ashore. */
-  fleetSailed: { nation: NationId; ships: readonly number[]; squads: readonly number[] };
+  /** Stage 5a: the expedition: the fleet sails; their ships come out. */
+  fleetSailed: { nation: NationId; ships: readonly number[] };
   battle: { nation: NationId; ships: number };
-  landed: { nation: NationId; squads: readonly number[]; garrison: number };
-  /** Stage 5a: the landing failed: the squads ashore are lost, the survivors sail home. */
-  fortLost: { nation: NationId; squads: readonly number[] };
   /** Stage 5a: a nation beaten: its fort's beacon relit (the great light of reach 60). */
   beaten: { nation: NationId; light: Light };
   /** The first of an almanac building: stars, its name, the prize (already counted). */
@@ -539,18 +510,12 @@ export interface Empire {
   bridgePrice(edits: readonly Edit[]): number;
   /** Ask a survivor town to join (standing 80, a route run ten minutes of play): event `joined`. */
   askToJoin(town: string): boolean;
-  barracks(): readonly Barracks[];
-  /** Pay for a squad and take its people; trained after two minutes of clock time (event `trained`). */
-  train(barracks: string): boolean;
-  squads(): readonly Squad[];
   /** The ships sailing with the flagship. */
   fleet(): readonly number[];
   setFleet(ship: number, on: boolean): boolean;
   /** The ship the player steers (any ship of the player's), or null. */
   readonly flagship: number | null;
   setFlagship(ship: number | null): boolean;
-  /** Put a ready squad aboard a ship of the fleet (a cog carries one, a galleon three); null takes her off. */
-  board(squad: number, ship: number | null): boolean;
   /** The nations' forts (`WorldPlan`, the Nations owner's), once at boot (not saved: the world gives them back). */
   setNations(forts: readonly { id: NationId; x: number; z: number }[]): void;
   nations(): readonly Nation[];
@@ -561,19 +526,13 @@ export interface Empire {
   /** Defence reports an assault's end once (as `raidOver`): the loss is taken; a beaten assault weakens their fort. */
   assaultOver(id: number, r: { repelled: boolean; burnt: number; stolen: boolean }): RaidLoss | null;
   /** The expedition under way (it survives a save: Battle takes it up where it was), or null. */
-  expedition(): { nation: NationId; ships: readonly number[]; squads: readonly number[]; phase: 'sailing' | 'battle' | 'landing' } | null;
-  /** "Send the fleet": the fleet (flagship and those with her, squads aboard) sails for the nation's fort. */
+  expedition(): { nation: NationId; ships: readonly number[]; phase: 'sailing' | 'battle' } | null;
+  /** "Send the fleet": the fleet (flagship and those with her) sails for the nation's fort. */
   sendFleet(nation: NationId): boolean;
   /** Battle: their ships come out (event `battle`). */
   battleBegun(nation: NationId): number;
-  /** Battle reports the sea fight once: ships lost on each side. */
+  /** Battle reports the sea fight once: ships lost on each side. Won, their fort is taken at once (event `beaten`). */
   battleOver(nation: NationId, r: BattleResult): boolean;
-  /** Battle: the squads are put ashore (event `landed`). */
-  landing(nation: NationId): boolean;
-  /** The squads reached the fort's beacon: relight it. Answers the great light (reach 60) for the shell. */
-  fortTaken(nation: NationId): Light | null;
-  /** The landing failed: the squads ashore are lost; the survivors sail home. */
-  fortLost(nation: NationId): boolean;
   /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
   setFire(x: number, z: number): void;
   /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */
@@ -669,16 +628,16 @@ export interface Empire {
   mend(id: string): boolean;
 
   // ── Sea: the voyage's rules (src/empire/lights/sea/: lit water, the lamp, the kit, foundering, the tow) ──
-  /** The first boat's kit: lamp oil (needed to cast off), the spyglass, the grapnel. Each bought once and kept. */
+  /** The first boat's kit: lamp oil (needed to cast off), bought once and kept. */
   readonly kit: Readonly<Record<KitPiece, boolean>>;
   /** Buy a piece of kit for the mended boat (KIT's gold). False: not mended, already aboard, or too little gold. */
   fitOut(piece: KitPiece): boolean;
   /** Why a craft cannot cast off now (`no-oil`: the first boat has no lamp oil), or null. `going`: she casts off now (null), and the first boat's steps are done (Sea 15). */
   castOff(craft?: 'first' | number, going?: boolean): 'no-oil' | 'unmended' | null;
-  /** How far a craft sees far shapes over the mist: 90 columns, 180 with the spyglass (ships from a yard carry one). */
+  /** How far a craft sees far shapes over the mist: 90 columns for every craft. */
   farSight(craft?: 'first' | number): number;
-  /** Why a seen find cannot be salvaged now: `no-grapnel` for a wreck or the timber with no grapnel aboard any craft; null when it can be. */
-  salvageWhy(id: string): 'no-grapnel' | 'unseen' | 'done' | 'not-salvage' | null;
+  /** Why a seen find cannot be salvaged now, or null when it can be. */
+  salvageWhy(id: string): 'unseen' | 'done' | 'not-salvage' | null;
   /** Lit water's sources the rules know (relit beacons, lit lighthouses and forts, the sea lights); the shell adds the home pier. */
   litWater(): readonly SeaLight[];
   /** Sea lights (the lightship, bell buoys), saved: lit water of their own reach. */
@@ -701,10 +660,6 @@ export interface Empire {
   sunk(): readonly Sunk[];
   /** A craft founders at a point (the voyage, with wrecks on): she becomes a sunk record; answers its id. */
   sink(craft: { kind: Exclude<CraftKind, 'dinghy'>; ship: number | null; x: number; z: number }): number;
-  /** Pay to raise a sunk hull (a quarter of her kind's price; free if already paid): null when she is in tow, else why not. */
-  raise(sunkId: number): 'gold' | 'none' | null;
-  /** A towed hull reached the home pier or a yard's quay: afloat again with her kit and hold whole. */
-  afloat(sunkId: number): boolean;
   /** A raid has reached this empire: safety counts from now on (raids call it themselves). */
   setRaided(): void;
   /** Every foe in the world now (fighting/foes.ts): what the guns may fire at, by whose rules, hits taken. */

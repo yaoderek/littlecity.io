@@ -1,10 +1,11 @@
-// The towns' three slots (Neighbours 02), found by file name under src/life/lights/towns/: a town's want
-// (`wants/<name>/`), a trader's cargo (`cargo/<name>/`) and a kind of town (`kinds/<name>/`). Owner: Neighbours.
+// The towns' two slots (Neighbours 02), found by file name under src/life/lights/towns/: a trader's cargo
+// (`cargo/<name>/`) and a kind of town (`kinds/<name>/`). Owner: Neighbours. (Slice 03: a town's want, carried
+// to her by the boat, is cut.)
 //
-// Each folder's `<name>.rules.ts` `export default`s `defineWant`, `defineCargo` or `defineKind`: content rules
+// Each folder's `<name>.rules.ts` `export default`s `defineCargo` or `defineKind`: content rules
 // (../shared/content.ts) that tell the neighbours' rules of the entry when installed, as a raider's folder does
 // (../fighting/raids.ts). Nothing here names an entry. With none installed (an empire made without its content,
-// as most tests make one), the rules are as they were before: her want is none, her trader brings today's two
+// as most tests make one), the rules are as they were before: her trader brings today's two
 // deals (towns.ts `drawDeals`), and a hail says nothing.
 //
 // What an entry says lives in its own `<name>.lines.ts`; the entry names its lines by key.
@@ -18,23 +19,6 @@ import type { Seller } from './towns';
 export type { Character };
 /** The town-maker's characters (src/world/big/towns.ts `Character`): a kind of town covers some of them. */
 export const CHARACTERS: readonly Character[] = ['harbour', 'marble', 'castle', 'market', 'river', 'farming', 'hill', 'gardens'];
-
-// ── a town's want ───────────────────────────────────────────────────────
-
-export interface WantDef {
-  /** Its folder's name. */
-  name: string;
-  /** The good she wants carried to her. */
-  good: Good;
-  /** Loads carried to her pier to meet it (the boat's hold takes one at a time). */
-  loads: number;
-  /** Standing when it is met (STANDING.want, 8, unless it says). */
-  standing: number;
-  /** Its lines (keys of its own `<name>.lines.ts`): her asking, said in her hail; her thanks, when it is met. */
-  lines: { asks: string; thanks: string };
-  /** What she sets on her pier once it is met, for good (drawn by the towns' show, order 04). */
-  sets: string;
-}
 
 // ── a trader's cargo ────────────────────────────────────────────────────
 
@@ -77,8 +61,6 @@ export interface KindDef {
   covers: readonly Character[];
   /** What she makes, by character (the town-maker's MAKES: one of these is drawn for each town). */
   makes: Partial<Record<Character, readonly Good[]>>;
-  /** Her wants in order (want folders' names): the first she has is the one of her own good, if listed, else the first. */
-  wants: readonly string[];
   /** Her hail's lines (keys of its own `<name>.lines.ts`): a greeting by stance, her make ({good}), her terms ({gold}), a warning of red sails. */
   lines: { greet: Record<Stance, string>; makes: string; terms: string; redSails: string };
   /** Her pier life by stance. */
@@ -88,43 +70,24 @@ export interface KindDef {
 // ── what is installed, by empire ────────────────────────────────────────
 
 interface Installed {
-  wants: WantDef[];
   cargo: CargoDef[];
   kinds: KindDef[];
 }
 const installed = new WeakMap<object, Installed>();
 function of(ctx: Ctx): Installed {
   let i = installed.get(ctx);
-  if (!i) installed.set(ctx, (i = { wants: [], cargo: [], kinds: [] }));
+  if (!i) installed.set(ctx, (i = { cargo: [], kinds: [] }));
   return i;
 }
 const byName = <T extends { name: string }>(a: T, b: T) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-/** Every want installed, by name. */
-export const wantsOf = (ctx: Ctx): readonly WantDef[] => of(ctx).wants;
 /** Every cargo installed: what she brings first, then what she takes, each by name. */
 export const cargoOf = (ctx: Ctx): readonly CargoDef[] => of(ctx).cargo;
 /** Every kind installed, by name. */
 export const kindsOf = (ctx: Ctx): readonly KindDef[] => of(ctx).kinds;
 
-export type WantRules = ContentRules<object, WantDef> & { readonly want: WantDef };
 export type CargoRules = ContentRules<object, CargoDef> & { readonly cargo: CargoDef };
 export type KindRules = ContentRules<object, KindDef> & { readonly kind: KindDef };
-
-/** A town's want: `export default defineWant({...})` in `wants/<name>/<name>.rules.ts`. */
-export function defineWant(want: WantDef): WantRules {
-  const rules = defineRules<object, WantDef>({
-    name: want.name,
-    read: () => ({}),
-    install({ ctx }) {
-      const list = of(ctx).wants;
-      if (!list.some((w) => w.name === want.name)) list.push(want);
-      list.sort(byName);
-      return { api: want };
-    },
-  });
-  return Object.freeze({ ...rules, want });
-}
 
 /** A trader's cargo: `export default defineCargo({...})` in `cargo/<name>/<name>.rules.ts`. */
 export function defineCargo(cargo: CargoDef): CargoRules {
