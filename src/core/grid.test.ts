@@ -40,6 +40,47 @@ describe('grid', () => {
     expect(key(511, 63, 511)).toBeLessThan(1 << 24);
   });
 
+  test('(World 06) a 1024 map: below 512 every key and column key is the number the 512 chart gave it', () => {
+    // The trunk's functions before World 06, copied as they were: the table every old save's keys were written by.
+    const was = (x: number, y: number, z: number): number => (x & 63) | ((z & 63) << 6) | (y << 12) | (((x >> 6) & 3) << 18) | (((z >> 6) & 3) << 20) | ((x >> 8) << 22) | ((z >> 8) << 23);
+    const wasCol = (x: number, z: number): number => (x < 256 && z < 256 ? x | (z << 8) : (x & 255) | ((z & 255) << 8) | ((x >> 8) << 16) | ((z >> 8) << 17));
+    let wrong = 0;
+    for (let z = 0; z < 512; z++) {
+      for (let x = 0; x < 512; x++) {
+        if (colKey(x, z) !== wasCol(x, z)) wrong++;
+        for (const y of [0, 1, 9, 31, 63]) if (key(x, y, z) !== was(x, y, z)) wrong++;
+      }
+    }
+    expect(wrong).toBe(0);
+  });
+
+  test('(World 06) a 1024 map: keys round-trip at the block lines, and no two cells share one', () => {
+    const at = [0, 255, 256, 511, 512, 767, 768, 1023];
+    for (const x of at) {
+      for (const z of at) {
+        for (const y of [0, 63]) {
+          const k = key(x, y, z);
+          expect([keyX(k), keyY(k), keyZ(k)]).toEqual([x, y, z]);
+          // An edge's key is its cell's twice and its side: below 2^53, and its cell read back by a 32-bit shift.
+          expect(edgeKey(x, y, z, 'S')).toBeLessThan(2 ** 31);
+          expect(unedge(edgeKey(x, y, z, 'S')).cell).toBe(k);
+        }
+        expect(colKey(x, z)).toBeLessThan(COL_LIMIT);
+      }
+    }
+    const keys = new Set<number>(), cols = new Set<number>();
+    let n = 0;
+    for (let z = 0; z < 1024; z += 7) {
+      for (let x = 0; x < 1024; x += 7) {
+        cols.add(colKey(x, z));
+        for (let y = 0; y < 64; y++, n++) keys.add(key(x, y, z));
+      }
+    }
+    expect(keys.size).toBe(n);
+    expect(cols.size).toBe(Math.ceil(1024 / 7) ** 2);
+    expect(key(1023, 63, 1023)).toBeLessThan(1 << 26);
+  });
+
   test('keys sort by y, then z, then x', () => {
     expect(key(5, 0, 0)).toBeLessThan(key(0, 0, 1));
     expect(key(47, 0, 47)).toBeLessThan(key(0, 1, 0));

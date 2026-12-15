@@ -12,10 +12,12 @@ import { gunSea } from '../guns/sea';
 import wonderGuns, { WGUN } from '../wonder-guns/wonder-guns.rules';
 import { PIN, pinsOf, spread, type PinSource } from './pins';
 
-/** Two gun towers in the Colossus's slot, either side of its mouth: four storeys of stone, a cannon on top. */
+/** Two gun towers in the Colossus's slot (World 06: wherever the chart puts it), either side of its mouth: four
+ * storeys of stone, a cannon on top. */
+const COLOSSUS = slotOf('colossus')!;
 const TOWERS = [
-  { x: 189, z: 447 },
-  { x: 211, z: 447 },
+  { x: COLOSSUS.x - 11, z: COLOSSUS.z - 5 },
+  { x: COLOSSUS.x + 11, z: COLOSSUS.z - 5 },
 ];
 const towers = (): World => {
   const blocks = new Map<number, Block>();
@@ -45,7 +47,7 @@ describe('the red pins', () => {
       },
     });
     const sea = gunSea({ more: [land, wonderGuns] });
-    Object.assign(sea.her, { x: 200, z: 430 });
+    Object.assign(sea.her, { x: COLOSSUS.x, z: COLOSSUS.z - 22 });
     sea.run(WGUN.look + 0.5);
     const e = sea.e as unknown as PinSource;
     const near = pinsOf(e, sea.her);

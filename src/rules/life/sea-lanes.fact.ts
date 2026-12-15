@@ -27,6 +27,7 @@ import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
 import { defineFact } from '@/resolve/facts/api';
 import { BOATS } from '@/style/boats';
+import { maskHash, sameBytes } from './ship-routes';
 
 export interface LanePoint {
   x: number;
@@ -206,9 +207,8 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>)
   // (Perf, Lights: the lane is a function of the obstacles and these; a house placed ashore changes none of
   // them, and the district it stands in is dressed again on every edit. The last few lanes are kept.)
   const salt = `${reverse}|${cx}|${cz}|${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}|${BOATS.laneClear}|${BOATS.laneEdge}|${BOATS.laneMin}`;
-  let hash = 2166136261;
-  for (let i = 0; i < obstacle.length; i++) hash = Math.imul(hash ^ obstacle[i]!, 16777619);
-  const hit = lanes.findIndex((l) => l.hash === hash && l.salt === salt && l.obstacle.length === obstacle.length && l.obstacle.every((b, i) => b === obstacle[i]));
+  const hash = maskHash(obstacle);
+  const hit = lanes.findIndex((l) => l.hash === hash && l.salt === salt && sameBytes(l.obstacle, obstacle));
   if (hit >= 0) {
     const [l] = lanes.splice(hit, 1);
     lanes.unshift(l!);

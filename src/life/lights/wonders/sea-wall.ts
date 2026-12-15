@@ -70,6 +70,10 @@ function levelOf(x: number, z: number): number {
   return Math.max(1, Math.min(16, 2 * Math.round(h / 2)));
 }
 
+/** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
+ * near sea is laid anew round her pieces (src/world/big/relay.ts). */
+export const version = 1;
+
 export function makeSeaWall(): Wonder {
   return onOwnMap(ACROSS, build);
 }

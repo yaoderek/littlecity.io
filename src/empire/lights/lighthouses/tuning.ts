@@ -18,8 +18,8 @@ export const CHAIN = {
   far: 105,
   /** How many of the ten are lit before the far lighthouse is shown. */
   farAfter: 3,
-  /** The empire map's side (EMPIRE_SIZE; a test holds them equal): the Great one's reach is set by it. */
-  map: 256,
+  /** The empire map's side (EMPIRE_SIZE, the wide chart's: World 06; a test holds them equal): the Great one's reach is set by it. */
+  map: 1024,
   /** A plain lighthouse's gift (a number nobody claims): blocks. */
   plainGift: 12,
   /** Wreckers' Rock's gift (number 4): their hoard, gold home once when it is relit. */

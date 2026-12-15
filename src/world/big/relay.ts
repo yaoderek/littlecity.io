@@ -1,0 +1,229 @@
+// The old-save move (World 06; docs/studio/areas/world/WORLD-PLAN.md §3). Owner: World. Pure.
+//
+// The sea beyond the near sea comes from the seed and the chart (its slots, each recipe's version, the regions).
+// When those change, a kept Empire's outer sea is laid anew round her: a record of landing shape 4 (the 512 chart,
+// the wonders at their first slots), or one of shape 5 whose saved `outer` hash is not today's. Players never lose
+// their towns, so:
+//
+//   1. Everything inside the near sea stays exactly as saved.
+//   2. Beyond it, the world's own pieces go: those numbered below `baseSeq`, or inside a `laid` range.
+//   3. The outer sea is stamped anew from today's world, numbered on from the record's `nextSeq`; that range is
+//      pushed onto the empire's `laid`, so the rules count it the world's (./save.ts `worldsSeq`).
+//   4. Her pieces beyond the near sea keep their ground: `ground` (the record's, or for shape 4 the old recipes'
+//      land at their old slots), her land edits there merged into it.
+//   5. Lit and taken states are kept by id: a lit or taken wonder's light moves with it, and it is stamped
+//      without its cannons. An outer light or mend whose id is gone is dropped.
+//   6. Outer `seen` and outer land edits go (those under her pieces are in her ground already).
+//   7. Ships whose saved pose lies beyond the near sea open at her home berth (their pose is forgotten).
+//
+// Nothing of the world's is stamped on a column where a piece of hers stands. Floors and edges beyond the near sea
+// carry no number: those on a column of hers are kept, the rest are the world's and go.
+
+import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { hash } from '@/core/rand';
+import { MAT, type Block, type Terrain, type World } from '@/core/world';
+import type { EdgeKind, FloorKind } from '@/core/kinds';
+import { CHART_SIZE, NEAR_SIZE, SLOTS, SLOTS_4, slotBox } from './chart';
+import { worldsSeq } from './save';
+import { wonderOf, wonderVersion } from './wonders';
+import type { EmpireWorld } from './empire-world';
+
+/** [column index, height, material] under a piece of hers beyond the near sea. */
+export type Ground = [number, number, number];
+
+/** Today's outer sea, as a number: a kept Empire's saved one differing means its outer sea is laid anew. */
+export function outerHash(): number {
+  let h = hash(CHART_SIZE, 'outer', SLOTS.length);
+  for (const s of SLOTS) h = hash(h, s.id, s.x, s.z, s.across, s.guarded ? 1 : 0, wonderVersion(s.id));
+  return h >>> 0;
+}
+
+const near = (x: number, z: number): boolean => x < NEAR_SIZE && z < NEAR_SIZE;
+const nearCell = (c: CellKey): boolean => near(keyX(c), keyZ(c));
+const rec = (x: unknown): Record<string, unknown> | null => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+/** What the empire's state says of whose a piece is: its `baseSeq` (null: nothing is hers yet) and `laid`. */
+export function mineOf(empire: Record<string, unknown> | null): { baseSeq: number | null; laid: [number, number][] } {
+  const b = empire?.baseSeq;
+  const laid = Array.isArray(empire?.laid) ? (empire.laid as unknown[]).filter((r): r is [number, number] => Array.isArray(r) && r.length === 2 && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[0] < r[1]) : [];
+  return { baseSeq: isNum(b) ? b : null, laid };
+}
+
+/** Her pieces' columns beyond the near sea (column index on a `size` map). */
+export function herOuterColumns(w: World, empire: Record<string, unknown> | null, size: number): Set<number> {
+  const { baseSeq, laid } = mineOf(empire);
+  const out = new Set<number>();
+  if (baseSeq === null) return out;
+  for (const [c, b] of w.blocks) if (!nearCell(c) && !worldsSeq(b.seq, baseSeq, laid)) out.add(keyX(c) + keyZ(c) * size);
+  return out;
+}
+
+/** The ground under her pieces beyond the near sea, as the terrain has it now (written into the record). */
+export function groundOf(w: World, empire: Record<string, unknown> | null, t: Terrain, size: number): Ground[] {
+  return [...herOuterColumns(w, empire, size)].sort((a, b) => a - b).map((i) => [i, t.height[i]!, t.material[i]!]);
+}
+
+/** Lays her ground into the terrain (in place). */
+export function applyGround(t: Terrain, ground: readonly Ground[]): void {
+  for (const [i, h, m] of ground) {
+    if (i < 0 || i >= t.height.length) continue;
+    t.height[i] = h;
+    t.material[i] = m;
+  }
+}
+
+/** A shape 4 record's ground at a column of the wider map: the old recipe's land at its old slot, or open sea. */
+function ground4(x: number, z: number): [number, number] {
+  for (const s of SLOTS_4) {
+    const [x0, z0, x1, z1] = slotBox(s);
+    if (x < x0 || z < z0 || x >= x1 || z >= z1) continue;
+    const w = wonderOf(s.id);
+    if (!w || w.across !== s.across) return [0, MAT.water];
+    const j = x - x0 + (z - z0) * w.across;
+    return w.height[j]! > 0 ? [w.height[j]!, w.material[j]!] : [0, MAT.water];
+  }
+  return [0, MAT.water];
+}
+
+export interface Laid {
+  world: World;
+  seen: Uint8Array;
+  /** The record's state, moved (a copy: the empire's state inside it too). */
+  state: Record<string, unknown>;
+  ground: Ground[];
+}
+
+/**
+ * Lays a kept Empire's outer sea anew round her (see the header). `read`: the record as read (the map open at `g`'s
+ * size); `g`: today's world on its seed; `shape`: the landing shape the record was saved with (4 or 5).
+ */
+export function relayRecord(read: { world: World; seen: Uint8Array; state: Record<string, unknown>; ground: readonly Ground[] }, g: EmpireWorld, shape: number): Laid {
+  const size = g.plan.size;
+  const state: Record<string, unknown> = { ...read.state };
+  const empire = rec(state.empire) ? { ...(state.empire as Record<string, unknown>) } : null;
+  if (empire) state.empire = empire;
+  const { baseSeq, laid } = mineOf(empire);
+  const isHers = (seq: number): boolean => baseSeq !== null && !worldsSeq(seq, baseSeq, laid);
+  const w = read.world;
+
+  // 1, 2. The near sea as saved; beyond it, her pieces only.
+  const blocks = new Map<CellKey, Block>();
+  const cols = new Set<number>();
+  for (const [c, b] of w.blocks) {
+    if (nearCell(c)) blocks.set(c, b);
+    else if (isHers(b.seq)) {
+      blocks.set(c, b);
+      cols.add(keyX(c) + keyZ(c) * size);
+    }
+  }
+  const colOf = (c: CellKey): number => keyX(c) + keyZ(c) * size;
+  const floors = new Map<CellKey, FloorKind>();
+  for (const [c, f] of w.floors) if (nearCell(c) || cols.has(colOf(c))) floors.set(c, f);
+  const edges = new Map<number, EdgeKind>();
+  for (const [e, k] of w.edges) if (nearCell(e >> 1) || cols.has(colOf(e >> 1))) edges.set(e, k);
+
+  // 4, 6. Her ground beyond the near sea (her land edits there merged in); every other outer land edit goes.
+  const saved = new Map<number, [number, number]>();
+  for (const [i, h, m] of read.ground) saved.set(i, [h, m]);
+  const land = new Map<number, number>();
+  const ground: Ground[] = [];
+  for (const [i, h] of w.terrainEdits ?? []) if (near(i % size, Math.floor(i / size))) land.set(i, h);
+  for (const i of [...cols].sort((a, b) => a - b)) {
+    let [h, m] = saved.get(i) ?? (shape === 4 ? ground4(i % size, Math.floor(i / size)) : [g.terrain.height[i]!, g.terrain.material[i]!]);
+    const edit = w.terrainEdits?.get(i);
+    if (edit !== undefined) {
+      h = edit;
+      if (h > 0 && (m === MAT.water || m > MAT.rock)) m = MAT.grass;
+      if (h === 0) m = MAT.water;
+    }
+    ground.push([i, h, m]);
+  }
+
+  // 5. Lit and taken wonders: stamped without their cannons.
+  const relit = Array.isArray(empire?.relit) ? (empire.relit as unknown[]) : [];
+  const litIds = new Set(relit.map((r) => rec(r)?.id).filter((id): id is string => typeof id === 'string'));
+  const won = rec(rec(empire?.content)?.conquest)?.won;
+  const taken = new Set(Array.isArray(won) ? won.filter((x): x is string => typeof x === 'string') : []);
+  const gunless = (g.plan.wonders ?? []).filter((v) => v.built && (taken.has(v.id) || litIds.has(`wonder-${v.id}`))).map((v) => v.box);
+  const inGunless = (c: CellKey): boolean => gunless.some(([x0, z0, x1, z1]) => keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1);
+
+  // 3. The outer sea stamped anew, numbered on from the record's.
+  const from = w.nextSeq;
+  let seq = from;
+  const outer = [...g.world.blocks].filter(([c]) => !nearCell(c)).sort((a, b) => a[1].seq - b[1].seq);
+  for (const [c, b] of outer) {
+    if (cols.has(colOf(c)) || (b.kind === 'cannon' && inGunless(c))) continue;
+    blocks.set(c, { ...b, seq: seq++ });
+  }
+  for (const [c, f] of g.world.floors) if (!nearCell(c) && !cols.has(colOf(c))) floors.set(c, f);
+  for (const [e, k] of g.world.edges) if (!nearCell(e >> 1) && !cols.has(colOf(e >> 1))) edges.set(e, k);
+  if (empire && seq > from) empire.laid = [...laid, [from, seq]];
+  else if (empire) empire.laid = laid;
+
+  // 5. Lights and mends by id: moved to the new plan's place; an outer one whose id is gone is dropped.
+  const places = new Map<string, { x: number; z: number }>();
+  for (const f of g.plan.finds) places.set(f.id, f);
+  for (const l of g.plan.lighthouses ?? []) places.set(l.id, l);
+  const moveAll = (list: unknown): unknown[] =>
+    (Array.isArray(list) ? list : []).flatMap((r) => {
+      const o = rec(r);
+      if (!o || typeof o.id !== 'string') return [r];
+      const at = places.get(o.id);
+      if (at) return [{ ...o, x: at.x, z: at.z }];
+      return isNum(o.x) && isNum(o.z) && !near(Math.floor(o.x), Math.floor(o.z)) ? [] : [r];
+    });
+  if (empire) {
+    empire.relit = moveAll(empire.relit);
+    empire.mended = moveAll(empire.mended);
+    // A wonder's sea light (`wonder:<id>`) moves with it.
+    const sea = rec(empire.sea);
+    if (sea && Array.isArray(sea.seaLights)) {
+      const wonders = new Map((g.plan.wonders ?? []).map((v) => [`wonder:${v.id}`, v]));
+      empire.sea = {
+        ...sea,
+        seaLights: (sea.seaLights as unknown[]).map((l) => {
+          const o = rec(l);
+          const v = o && typeof o.id === 'string' ? wonders.get(o.id) : undefined;
+          return v ? { ...o, x: v.x, z: v.z } : l;
+        }),
+      };
+    }
+  }
+
+  // 6. What she had seen beyond the near sea is under the mist again.
+  const seen = new Uint8Array(size * size);
+  for (let z = 0; z < NEAR_SIZE; z++) seen.set(read.seen.subarray(z * size, z * size + NEAR_SIZE), z * size);
+
+  // 7. Ships beyond the near sea open at her home berth.
+  const voyage = rec(state.voyage);
+  if (voyage) {
+    const v: Record<string, unknown> = { ...voyage };
+    const away = (p: unknown): boolean => {
+      const o = rec(p);
+      return !!o && isNum(o.x) && isNum(o.z) && !near(Math.floor(o.x), Math.floor(o.z));
+    };
+    if (away(v)) {
+      delete v.x;
+      delete v.z;
+      delete v.heading;
+    }
+    const ships = rec(v.ships);
+    if (ships) {
+      const kept: Record<string, unknown> = {};
+      for (const [id, p] of Object.entries(ships)) if (!away(p)) kept[id] = p;
+      v.ships = kept;
+      if (typeof v.craft === 'number' && !(String(v.craft) in kept)) delete v.craft;
+    }
+    if (away(v.dinghy)) {
+      delete v.dinghy;
+      if (v.craft === 'dinghy') delete v.craft;
+    }
+    state.voyage = v;
+  }
+
+  const world: World = { ...w, nextSeq: seq, blocks, floors, edges };
+  if (land.size) world.terrainEdits = land;
+  else delete world.terrainEdits;
+  return { world, seen, state, ground };
+}

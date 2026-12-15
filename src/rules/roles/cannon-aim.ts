@@ -39,8 +39,18 @@ export const dirOf = (heading: number): [dx: number, dz: number] => [Math.sin(he
 export function seaAim(terrain: Terrain, cell: CellKey, blocked: (x: number, z: number) => boolean = () => false): number {
   const cx = keyX(cell), cz = keyZ(cell);
   const open = (x: number, z: number): boolean => terrain.height[columnIndex(x, z)] === 0 && !blocked(x, z);
+  // The nearest open column in the scan, found ring by ring outward (World 06: the same answer as scanning every
+  // column, without reading a whole 1024 chart for each gun): a ring r squares out holds nothing nearer than r.
   let best = Infinity;
-  for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (open(x, z)) best = Math.min(best, Math.hypot(x - cx, z - cz));
+  const far = Math.max(cx - SCAN_X0, SCAN_X1 - 1 - cx, cz - SCAN_Z0, SCAN_Z1 - 1 - cz);
+  for (let r = 0; r <= far && r <= best; r++) {
+    for (let z = Math.max(SCAN_Z0, cz - r); z <= Math.min(SCAN_Z1 - 1, cz + r); z++) {
+      const edge = z === cz - r || z === cz + r;
+      for (let x = Math.max(SCAN_X0, cx - r); x <= Math.min(SCAN_X1 - 1, cx + r); x += edge || x === cx + r ? 1 : Math.max(1, cx + r - x)) {
+        if (open(x, z)) best = Math.min(best, Math.hypot(x - cx, z - cz));
+      }
+    }
+  }
   if (best === Infinity) return 8;
   const reach = best + 3;
   let sx = 0, sz = 0;

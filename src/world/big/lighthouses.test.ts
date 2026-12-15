@@ -117,7 +117,7 @@ describe('the chain of lighthouses', () => {
     `);
     // (World 01.) The chain is the seeded world's, in the chart's near sea.
     expect(NEAR_SIZE).toBe(256);
-    expect(EMPIRE_SIZE).toBe(512);
+    expect(EMPIRE_SIZE).toBe(1024);
   });
 
   // Hashes of the plan before the chain was placed (lands, towns, nations, the finds that were) and of the terrain.

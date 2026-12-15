@@ -15,7 +15,7 @@ import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
 import { findPieceYards } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
-import { ownerOf } from './own';
+import { isWorlds, ownerOf } from './own';
 
 export function installLook(ctx: Ctx): void {
   const s = ctx.s;
@@ -26,7 +26,7 @@ export function installLook(ctx: Ctx): void {
       s.naturalEdges = edgesOf(w);
       ctx.natural = new Set(s.naturalEdges);
     }
-    const now = spentIn(w, s.baseSeq, ctx.natural);
+    const now = spentIn(w, s, ctx.natural);
     // A ruin of the player's that is gone now was erased: its cost is written off, not given back.
     if (ctx.spent)
       for (const [cell, c] of ctx.spent.ruins) {
@@ -42,9 +42,9 @@ export function installLook(ctx: Ctx): void {
       ...ctx.townList.filter((t) => ctx.townOf(t.id).joined).map((t) => ({ x: t.x, z: t.z })),
       ...s.forts.filter((f) => s.nations[f.id]?.beaten).map((f) => ({ x: f.x, z: f.z })),
     ];
-    const ownKey = `${s.baseSeq}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}`;
+    const ownKey = `${s.baseSeq}|${s.laid.length}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}`;
     if (!ctx.owner || ctx.ownerWorld !== w || ctx.ownerMask !== mask || ctx.ownerKey !== ownKey) {
-      ctx.owner = ownerOf(w, mask, s.baseSeq ?? 0, s.mended, joinedAt);
+      ctx.owner = ownerOf(w, mask, s, s.mended, joinedAt);
       ctx.ownerWorld = w;
       ctx.ownerMask = mask;
       ctx.ownerKey = ownKey;
@@ -134,7 +134,7 @@ export function installLook(ctx: Ctx): void {
     if (ctx.isWater) {
       const water = ctx.isWater;
       for (const [c, f] of w.floors) if ((f === 'path' || f === 'plaza') && water(keyX(c), keyZ(c)) && own.mine([c])) ctx.bridgeSquares.add(ctx.colOf(c));
-      for (const [c, b] of w.blocks) if (b.kind === 'arch' && water(keyX(c), keyZ(c)) && b.seq >= (s.baseSeq ?? 0)) ctx.bridgeSquares.add(ctx.colOf(c));
+      for (const [c, b] of w.blocks) if (b.kind === 'arch' && water(keyX(c), keyZ(c)) && !isWorlds(b.seq, s)) ctx.bridgeSquares.add(ctx.colOf(c));
     }
     if (ctx.bridgeSquares.size > 0) s.bridgeBuilt = true;
     const owed = ctx.bridgeGold(ctx.bridgeSquares);

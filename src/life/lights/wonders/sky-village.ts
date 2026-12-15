@@ -29,6 +29,10 @@ const tierOf = (i: number, j: number): number => {
 };
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
+/** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
+ * near sea is laid anew round her pieces (src/world/big/relay.ts). */
+export const version = 1;
+
 export function makeSkyVillage(): Wonder {
   return onOwnMap(ACROSS, build);
 }

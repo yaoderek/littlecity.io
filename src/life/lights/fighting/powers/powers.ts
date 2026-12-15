@@ -13,6 +13,7 @@ import type { Power } from '@/empire/lights-api';
 import { claimVeils, foesOf, moveFoe, shipsSeen, strikeFoe, type Veil } from '@/empire/lights/fighting/foes';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { POWER } from '@/empire/lights/tuning';
+import { isWorlds } from '@/empire/lights/shared/own';
 import { collectPowers, type PowerKind } from './define';
 
 export const POWERS: readonly PowerKind[] = collectPowers(import.meta.glob('/src/life/lights/fighting/powers/*/*.rules.ts', { eager: true }));
@@ -236,9 +237,8 @@ export function usePowerOf(ctx: Ctx, name: string, at?: PowerAt): PowerUse | nul
     }
     const end = line.b;
     if (p.own.ruins > 0 && !water(ctx, end.x, end.z) && ctx.world) {
-      const from = ctx.s.baseSeq ?? 0;
       for (const [k, b] of ctx.world.blocks) {
-        if ((b.kind !== 'dock' && b.kind !== 'stall') || b.seq < from || b.ruin) continue;
+        if ((b.kind !== 'dock' && b.kind !== 'stall') || isWorlds(b.seq, ctx.s) || b.ruin) continue;
         if (Math.hypot(keyX(k) - end.x, keyZ(k) - end.z) <= p.own.ruins) use.ruins.push(k);
       }
       use.ruins.sort((a, b) => a - b);

@@ -88,10 +88,22 @@ export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
+/** (World 06) A mask's hash for the caches, four bytes at a time where it is aligned to it (the wide chart's is a million). */
+export function maskHash(m: Uint8Array): number {
+  let hash = 2166136261, i = 0;
+  if (m.byteOffset % 4 === 0) {
+    const n = m.length >> 2;
+    const w = new Uint32Array(m.buffer, m.byteOffset, n);
+    for (let k = 0; k < n; k++) hash = Math.imul(hash ^ w[k]!, 16777619);
+    i = n << 2;
+  }
+  for (; i < m.length; i++) hash = Math.imul(hash ^ m[i]!, 16777619);
+  return hash;
+}
+
 /** The field for a mask, worked out once per shape of shore: nearly every resolve asks again with the same columns. */
 export function seaField(blocked: Uint8Array): SeaField {
-  let hash = 2166136261;
-  for (let i = 0; i < blocked.length; i++) hash = Math.imul(hash ^ blocked[i]!, 16777619);
+  const hash = maskHash(blocked);
   // (Perf, Lights: compared four bytes at a time, without a call per byte: a 256 world's mask is 65,536.)
   const at = recent.findIndex((r) => r.hash === hash && sameBytes(r.key, blocked));
   if (at >= 0) {

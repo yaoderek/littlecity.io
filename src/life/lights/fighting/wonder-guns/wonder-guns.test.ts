@@ -7,12 +7,16 @@ import type { Block, World } from '@/core/world';
 import { foesOf } from '@/empire/lights/fighting/foes';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
+import { slotBox, slotOf } from '@/world/big/chart';
 import { emptyWorld } from '@/world/world';
 import { gunSea } from '../guns/sea';
 import wonderGuns, { gunsIn, gunStands, gunsStanding, WGUN } from './wonder-guns.rules';
 
-/** A gun tower in the Colossus's slot (x 168 to 232, z 420 to 484): four storeys of stone, a cannon on top. */
-const AT = { x: 189, z: 447 };
+/** A gun tower in the Colossus's slot (World 06: wherever the chart puts it), 11 west and 5 north of its middle: four
+ * storeys of stone, a cannon on top. */
+const SLOT = slotOf('colossus')!;
+const BOX = slotBox(SLOT);
+const AT = { x: SLOT.x - 11, z: SLOT.z - 5 };
 const tower = (): World => {
   const blocks = new Map<number, Block>();
   for (let y = 1; y <= 4; y++) blocks.set(key(AT.x, y, AT.z), { kind: 'tower', color: 4, rot: 0, seq: y });
@@ -29,7 +33,7 @@ const ruined = (w: World, y: number, stage: number): World => {
 describe("a wonder's guns of blocks", () => {
   test('a gun stands while its cannon is whole and the storey under it is not rubble', () => {
     const w = tower();
-    const cells = gunsIn(w, [168, 420, 232, 484]);
+    const cells = gunsIn(w, BOX);
     expect(cells).toEqual([key(AT.x, 5, AT.z)]);
     expect(gunStands(w, cells[0]!)).toBe(true);
     expect(gunStands(ruined(w, 4, 2), cells[0]!)).toBe(true);

@@ -25,6 +25,10 @@ const W = 15, E = 44, N = 25, S = 38;
 /** The crossing: four square, its spire's foot. */
 const X0 = 37, X1 = 40, Z0 = 30, Z1 = 33;
 
+/** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
+ * near sea is laid anew round her pieces (src/world/big/relay.ts). */
+export const version = 1;
+
 export function makeCathedral(): Wonder {
   return onOwnMap(ACROSS, build);
 }

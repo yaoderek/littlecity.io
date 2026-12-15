@@ -9,13 +9,18 @@
 //
 // (World 01.) A record made on a smaller map (an Empire saved before the chart: 256 a side) opens on the map open
 // now when that is wider: its pieces keep their cells (a cell's key is the same number on both), and its reshaped
-// land and what it had seen are moved to the same columns of the wider map.
+// land and what it had seen are moved to the same columns of the wider map. (World 06: a record of the 512 chart opens on
+// the 1024 one the same way; its pieces below 512 keep their keys, @/core/grid `key`.)
+//
+// (World 06) `ground`: the columns under her own pieces beyond the near sea, as they stood (height and material).
+// The world beyond the near sea comes back from the seed, and may be laid anew (./relay.ts); her ground is put back
+// over it when the record opens, so nothing of hers ever floats or sinks.
 
 import { cellInGrid, validPlacedKind } from '@/world/world';
 import { EDGE_KINDS, FLOOR_KINDS, PALETTE_SIZE, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import { SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
 import type { Block, Rot, World } from '@/core/world';
-import { NEAR_SIZE } from './chart';
+import { CHART_SIZE_4, NEAR_SIZE } from './chart';
 
 /** This code writes records of this version; it reads every version up to it. */
 export const RECORD_VERSION = 1;
@@ -38,11 +43,13 @@ export interface EmpireRecord {
   seen: Uint8Array;
   /** The empire's own state (later stages): kept as it is. */
   state: Record<string, unknown>;
+  /** (World 06) The ground under her pieces beyond the near sea: [column index, height, material]. */
+  ground?: [number, number, number][];
   /** When it was written (ms since 1970), for the newer of two copies. */
   saved: number;
 }
 
-export function toRecord(id: string, w: World, size: number, seen: Uint8Array, state: Record<string, unknown>, now: number): EmpireRecord {
+export function toRecord(id: string, w: World, size: number, seen: Uint8Array, state: Record<string, unknown>, now: number, ground: [number, number, number][] = []): EmpireRecord {
   return {
     v: RECORD_VERSION,
     id,
@@ -55,12 +62,13 @@ export function toRecord(id: string, w: World, size: number, seen: Uint8Array, s
     land: [...(w.terrainEdits ?? [])],
     seen: seen.slice(),
     state,
+    ...(ground.length ? { ground } : {}),
     saved: now,
   };
 }
 
 export type ReadResult =
-  | { ok: true; world: World; seen: Uint8Array; state: Record<string, unknown>; dropped: number }
+  | { ok: true; world: World; seen: Uint8Array; state: Record<string, unknown>; dropped: number; ground: [number, number, number][] }
   | { ok: false; why: 'newer' | 'damaged' };
 
 const isInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n);
@@ -71,7 +79,7 @@ export function readRecord(r: unknown): ReadResult {
     const rec = r as Partial<EmpireRecord> | null;
     if (!rec || typeof rec !== 'object' || !isInt(rec.v) || rec.v < 1) return { ok: false, why: 'damaged' };
     if (rec.v > RECORD_VERSION) return { ok: false, why: 'newer' };
-    if (!isInt(rec.seed) || !isInt(rec.size) || (rec.size !== SIZE_X && !(rec.size === NEAR_SIZE && SIZE_X > NEAR_SIZE)) || !Array.isArray(rec.blocks)) return { ok: false, why: 'damaged' };
+    if (!isInt(rec.seed) || !isInt(rec.size) || (rec.size !== SIZE_X && !((rec.size === NEAR_SIZE || rec.size === CHART_SIZE_4) && SIZE_X > rec.size)) || !Array.isArray(rec.blocks)) return { ok: false, why: 'damaged' };
     let dropped = 0;
     const blocks = new Map<CellKey, Block>();
     let top = 0;
@@ -120,11 +128,28 @@ export function readRecord(r: unknown): ReadResult {
       seen = new Uint8Array(n);
       for (let z = 0; z < was; z++) seen.set((rec.seen as Uint8Array).subarray(z * was, z * was + was), z * SIZE_X);
     }
+    const ground: [number, number, number][] = [];
+    for (const g of Array.isArray(rec.ground) ? rec.ground : []) {
+      const [i, h, m] = Array.isArray(g) ? g : [];
+      if (isInt(i) && i >= 0 && i < was * was && isInt(h) && h >= 0 && h <= 16 && isInt(m) && m >= 0 && m < 8) ground.push([moved(i), h, m]);
+      else dropped++;
+    }
     const nextSeq = isInt(rec.nextSeq) && rec.nextSeq > top ? rec.nextSeq : top + 1;
     const world: World = { version: 1, seed: rec.seed, terrainGen: 2, nextSeq, blocks, floors, edges, ...(land.size ? { terrainEdits: land } : {}) };
     const state = rec.state && typeof rec.state === 'object' ? (rec.state as Record<string, unknown>) : {};
-    return { ok: true, world, seen, state, dropped };
+    return { ok: true, world, seen, state, dropped, ground };
   } catch {
     return { ok: false, why: 'damaged' };
   }
+}
+
+/**
+ * (World 06) The piece numbered `seq` is the world's own, never hers: below the empire's `baseSeq` (what the world held
+ * when the empire first saw it), or inside one of the `laid` ranges [from, to) (the sea beyond the near sea laid anew
+ * when an old save was moved, ./relay.ts). src/empire/lights/shared/own.ts `isWorlds` asks this.
+ */
+export function worldsSeq(seq: number, baseSeq: number, laid: readonly (readonly [number, number])[] | undefined): boolean {
+  if (seq < baseSeq) return true;
+  if (laid) for (const [a, b] of laid) if (seq >= a && seq < b) return true;
+  return false;
 }

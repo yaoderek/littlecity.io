@@ -84,6 +84,8 @@ import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 
+/** (World 06) A big world's silhouettes are pooled this many chunks a side (a pool is a draw call in every pass). */
+const FAR_TILE = 4;
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
@@ -872,14 +874,29 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let byChunk = new Map<string, Structure[]>();
   let focusAt: [number, number] | null = null;
   if (streaming) for (const p of chunkPools.values()) p.held = true;
+  // (World 06.) Silhouettes share a pool a FAR_TILE × FAR_TILE square of chunks: one pool a chunk was one draw a
+  // chunk in every pass (the view, the grounding picture, the eye), 4096 of them on the 1024 chart.
+  const farTileOf = (k: string): string => {
+    const [cx, cz] = k.split(':').map(Number) as [number, number];
+    return `${Math.floor(cx / FAR_TILE)}:${Math.floor(cz / FAR_TILE)}`;
+  };
   const farPool = (k: string): PoolMesh => {
-    let p = farPools.get(k);
+    const t = farTileOf(k);
+    let p = farPools.get(t);
     if (!p) {
       p = addPool(true);
-      farPools.set(k, p);
+      farPools.set(t, p);
       allPools.push(p);
     }
     return p;
+  };
+  /** A chunk's silhouette taken down (its pool freed when it held no other chunk's). */
+  const dropFar = (k: string): void => {
+    const p = farPools.get(farTileOf(k));
+    if (!p) return;
+    p.pool.remove(`f:s:${k}`);
+    p.pool.remove(`f:t:${k}`);
+    if (p.pool.entries.size === 0) p.pool.release();
   };
   // The debug handle on the moving things' pool (tools): vertices drawn, and how many of them are retired.
   (globalThis as { __lcMovers?: { count: number; garbage: number } }).__lcMovers = movers.pool;
@@ -1248,8 +1265,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (farHashes.get(k) === hash) return;
     farHashes.set(k, hash);
     const p = farPool(k);
-    p.pool.put('f:s', hash, silhouetteOf(list, next.terrain), 0);
-    p.pool.put('f:t', hash, farTerrain(chunk, next.terrain), 0);
+    p.pool.put(`f:s:${k}`, hash, silhouetteOf(list, next.terrain), 0);
+    p.pool.put(`f:t:${k}`, hash, farTerrain(chunk, next.terrain), 0);
   };
   /** A full chunk goes back to its silhouette: its structures (but the big ones) and layers are taken down, its memory freed. */
   const sendBack = (chunk: Chunk, next: ShapePlan): void => {
@@ -1330,7 +1347,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     arriving = null;
     for (const d of structures.values()) if (d.chunk === k) for (const id in d.anchors) anchorFrames.set(id, d.anchors[id]!);
     chunkPools.get(k)!.held = false;
-    farPools.get(k)?.pool.release();
+    dropFar(k);
     farHashes.delete(k);
     return true;
   };
