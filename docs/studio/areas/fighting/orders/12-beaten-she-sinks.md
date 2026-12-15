@@ -55,5 +55,31 @@ Seen in the built game at 1440 × 900, every picture opened, in `.context/fighti
 crippled or mended, `src/empire/lights/fighting/`, `fighting/foes/longship*` (its choice of target). Not `src/life/lights/battle/` (06d), not the lighthouse folders.
 
 ## Asks
+- **Taking an idle ship's helm** (`src/empire/jobs/helm.ts`, not mine): the helm job always calls `v.takeHelm(true)`, so the first boat is always the one taken. When her first boat is lost and a cog lies at home, the rules (`next()`) know which ship she should take, but no UI does it yet. The helm job should take `next()`'s ship when `firstLost`.
+- **The yard is not marked.** The `to-yard` line is said, but there is no marker on the shipyard. That needs whoever owns the map markers (`src/app/lights*.ts`).
+- **On foot at her pier**: she is carried home and the view eases to her pier, but no figure of her is stood there (Voyage/helm own that).
+- **Cog-loss tuning not reached.** In fleet-fort her fleet never lost a cog in any fight I could play (12 seeds by script, plus a browser play lying to). Getting to about 1 in 3 needs stronger longships or a weaker fleet, and those numbers are pinned by `fleet.sizing.test.ts` and the tuning files I may not edit. A tuning order should set the longship's hits and reach together with the fleet's.
+- `src/empire/voyage/sailing.ts` comments still speak of a crippled ship (not mine).
+- A scene's own sky: `fighting/day.ts` pins fleet-fort and duel-lost to daytime with a one-shot setter on `state.sky`, because `readyScene` writes the sky after `make`. A real `sky` field on a scene def (in `src/app/lights-ready.ts`) would be cleaner.
+- If she sinks while at the helm of a shipyard ship (on a voyage), the voyage is not told; it is handled only for the first boat and for fleet ships.
 
 ## Result   (the builder fills this in, then stops)
+Branch `studio/fighting/12-beaten-she-sinks`, last commit `57854aec`.
+
+**Done**
+- At her last hit, or when boarded, her ship heels, settles and goes under in about 3 s, with a ring of foam and wreckage left on the water. Foes stop firing, and "Your ship is sunk" is said at the spot. The view fades to dusk-blue and clears with her home at her pier.
+- The ship is lost for good. Cargo (oil, blocks, a load of goods) is lost and said once on arrival ("Lost with her: …"). Gold is kept, except what boarders take.
+- If another ship lies at home, `next()` names it (the UI does not take its helm yet, see Asks). If there is none but a yard exists: "Your ship is lost: buy a new one at the shipyard".
+- Never stuck: with no yard, or no gold for the cheapest ship, the first boat is laid again at the pier, free, with no gun, and a line says why.
+- Fleet ships sink the same way ("One of your ships is sunk"), with their cargo, and leave the save.
+- A longship targets the nearest of her ships; hers first only when equally near.
+- Nothing crippled is left: no oars, no limp, no mend pill or price. Old saves with a crippled ship load whole at her berth (tested).
+- Coordinator asks: fleet-fort follow spacing fixed (astern 6). No two hulls overlap as drawn over 40 s on seeds 7, 1, 12 and 23 (`fort-play.test.ts`). fleet-fort and duel-lost open in daytime on all four seeds, and both pictures are in daylight.
+- Lines are in nine languages (`duel.lines.ts`). The old crippled/mend/no-blocks keys are removed.
+- Checks: 174 targeted tests pass (duel, fleet, fort-play, empire fighting, foes, sea/acts, raid). Every-scene passes for duel, duel-lost, duel-two, fleet, fleet-fort, gun and raid-thieves on seeds 7, 1, 12 and 23. Typecheck and eslint on my files are clean, and the Free digest still reads `78d81893…`.
+
+**fleet-fort, how it felt**: by scripted hand over 12 seeds (`FORT_SEEDS=12`), she won 11 of 12 (about 5 in 5), her boat was sunk in 1, and **no cog was lost in any fight**. In the browser her fleet won alone while she lay to, with 1 hit on the galleon. That is easier than the 4-in-5 / 1-in-3 target; see Asks.
+
+**Pictures** in `.context/fighting-12/`: `sinking.png` (duel-lost, daytime: heeled and settling, foam, the line), `home.png` (her pier, the first boat laid again with no gun, the "No shipyard…" line), `first-boat.png` (the same moment).
+**Not taken**: `fleet-sunk.png` and `yard.png`. Her fleet never lost a ship in fleet-fort, and the page has no way to wound one. The fleet sinking and the yard line are covered by tests only.
+
