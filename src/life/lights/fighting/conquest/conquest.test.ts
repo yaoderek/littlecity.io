@@ -6,13 +6,16 @@ import { key } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
+import { slotOf } from '@/world/big/chart';
 import { emptyWorld } from '@/world/world';
 import { gunSea } from '../guns/sea';
 import wonderGuns, { WGUN } from '../wonder-guns/wonder-guns.rules';
 import conquest from './conquest.rules';
 
-/** A gun tower in the Colossus's slot: four storeys of stone, a cannon on top (as ../wonder-guns/wonder-guns.test.ts). */
-const AT = { x: 189, z: 447 };
+/** A gun tower in the Colossus's slot, wherever the chart puts it: four storeys of stone, a cannon on top (as
+ * ../wonder-guns/wonder-guns.test.ts). */
+const SLOT = slotOf('colossus')!;
+const AT = { x: SLOT.x - 11, z: SLOT.z - 5 };
 const tower = (): World => {
   const blocks = new Map<number, Block>();
   for (let y = 1; y <= 4; y++) blocks.set(key(AT.x, y, AT.z), { kind: 'tower', color: 4, rot: 0, seq: y });

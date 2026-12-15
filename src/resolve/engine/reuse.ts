@@ -344,7 +344,7 @@ export class ShapeReuse {
   private boxOf(s: StructureId): Box {
     let box = this.boxes.get(s);
     if (box) return box;
-    box = { x0: 99, z0: 99, x1: -1, z1: -1 };
+    box = { x0: Infinity, z0: Infinity, x1: -1, z1: -1 }; // (World 06: was 99, a 48 map's: every box past column 99 reached back to it)
     const st = this.facts.structures.get(s)!;
     for (const c of st.cells) growBox(box, c);
     for (const e of st.edges) {

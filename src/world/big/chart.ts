@@ -59,18 +59,17 @@ export interface WonderSlot {
 }
 
 export const SLOTS: readonly WonderSlot[] = [
-  // Ring 1: wonders to sail to, unguarded, two minutes from home.
+  // In the trunk's order, never changed: each wonder's light is numbered 12 + its place here (lighthouses.ts
+  // WONDER_N), and saves and the chain read those numbers. Rings: 1 an easy sail, 2 further, 3 the far corners.
   { id: 'world-tree', name: 'The World Tree', ring: 1, x: 412, z: 96, across: 80, guarded: false },
-  { id: 'sky-village', name: 'The Sky Village', ring: 1, x: 104, z: 404, across: 64, guarded: false },
-  { id: 'cathedral', name: 'The Drowned Cathedral', ring: 1, x: 392, z: 372, across: 64, guarded: false },
-  // Ring 2.
   { id: 'upside-down', name: 'The Upside-Down City', ring: 2, x: 652, z: 150, across: 64, guarded: false },
+  { id: 'cathedral', name: 'The Drowned Cathedral', ring: 1, x: 392, z: 372, across: 64, guarded: false },
+  { id: 'sky-village', name: 'The Sky Village', ring: 1, x: 104, z: 404, across: 64, guarded: false },
+  { id: 'babel', name: 'The Babel Spire', ring: 3, x: 904, z: 128, across: 56, guarded: true },
   { id: 'sea-wall', name: 'The Sea Wall', ring: 2, x: 628, z: 424, across: 64, guarded: true },
   { id: 'star-fortress', name: 'The Star Fortress', ring: 2, x: 360, z: 660, across: 64, guarded: true },
-  { id: 'floating-isles', name: 'The Floating Isles', ring: 2, x: 650, z: 630, across: 56, guarded: true },
-  // Ring 3: guarded, late.
-  { id: 'babel', name: 'The Babel Spire', ring: 3, x: 904, z: 128, across: 56, guarded: true },
   { id: 'colossus', name: 'The Colossus', ring: 3, x: 388, z: 904, across: 64, guarded: true },
+  { id: 'floating-isles', name: 'The Floating Isles', ring: 2, x: 650, z: 630, across: 56, guarded: true },
   // The last: the Great Lighthouse, the biggest thing in the world, seen from everywhere once the mist thins.
   { id: 'great-lighthouse', name: 'The Great Lighthouse', ring: 'great', x: 896, z: 896, across: 80, guarded: true },
 ];
