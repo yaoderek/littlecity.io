@@ -50,7 +50,7 @@ describe('the list', () => {
       expect(e.how.endsWith('.')).toBe(true);
       expect(e.how.split(/[.!?](\s|$)/).filter((s) => s.trim().length > 1).length).toBeLessThanOrEqual(2);
     }
-    expect(EMPIRE_ENTRIES.map((e) => e.id)).toEqual(['cannon', 'flag', 'sawpit', 'quarry', 'monument']);
+    expect(EMPIRE_ENTRIES.map((e) => e.id)).toEqual(['cannon', 'sawpit', 'quarry', 'monument']);
   });
 
   test('every role in the game is either an entry or left out with a reason, never both', () => {
