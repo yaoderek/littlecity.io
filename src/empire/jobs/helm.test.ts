@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { askHelm, HELM_VIEW, helmJob, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
+import { askHelm, HELM_VIEW, helmJob, helmSize, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
@@ -269,5 +269,18 @@ describe("a wonder's look round (Derek, 2026-12-15: the view stays his)", () => 
     for (let i = 0; i < 160; i++) job.step(0.05, none);
     expect(job.showing()).toBeNull();
     expect(Math.abs(fromHer() - close)).toBeLessThan(2);
+  });
+});
+
+describe('(Sea 22c) the helm stands back by her size', () => {
+  test('the first boat and the dinghy keep the view they had', () => {
+    expect(helmSize('first').size).toBe(1);
+    expect(helmSize('dinghy').size).toBe(1);
+  });
+  test('a big ship is seen from further back, the tallest furthest', () => {
+    const cog = helmSize('cog').size, pathfinder = helmSize('pathfinder').size;
+    for (const k of ['pathfinder', 'galleon', 'frigate'] as const) expect(helmSize(k).size).toBeGreaterThan(1.5);
+    expect(pathfinder).toBeGreaterThan(cog);
+    expect(helmSize('galleon').half).toBeGreaterThan(helmSize('first').half);
   });
 });

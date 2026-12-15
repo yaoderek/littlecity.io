@@ -66,17 +66,17 @@ export function boxOf(kind: ShipKind, x: number, z: number, yaw: number): HullBo
 
 /**
  * Where each idle ship lies at this pier (in the order given; the ones in first keep the berths nearest the end):
- * never in anything solid (land, a pier, a quay), never within LIE_GAP of a hull lying there already (`others`), nor
- * of one another, and (if given) only in the player's light.
+ * never in anything solid (land, a pier, a quay), never within `gap` (LIE_GAP unless given) of a hull lying there
+ * already (`others`), nor of one another, and (if given) only in the player's light.
  */
-export function harbourLies<Id>(p: Pier, ships: readonly { id: Id; kind: ShipKind }[], solid: Solid | null, others: readonly HullBox[], lit: (x: number, z: number) => boolean = () => true): Lie<Id>[] {
+export function harbourLies<Id>(p: Pier, ships: readonly { id: Id; kind: ShipKind }[], solid: Solid | null, others: readonly HullBox[], lit: (x: number, z: number) => boolean = () => true, gap = LIE_GAP): Lie<Id>[] {
   const laid: HullBox[] = [];
   const kinds = new Map(ships.map((s) => [s.id, s.kind]));
   const out = berths(p, ships.map((s) => ({ id: s.id, kind: berthKind(s.kind) })), (l) => {
     const box = boxOf(kinds.get(l.id)!, l.x, l.z, l.yaw);
     if (solid && depthIn(solid, box) > SOLID_TOL) return false;
     if (!lit(l.x, l.z)) return false;
-    for (const o of [...others, ...laid]) if (hullGap(box, o) < LIE_GAP) return false;
+    for (const o of [...others, ...laid]) if (hullGap(box, o) < gap) return false;
     // (A place that fits is taken: `berths` lays them in order, so the next keeps off her.)
     laid.push(box);
     return true;

@@ -101,6 +101,16 @@ export function hullOf(kind: CraftKind): readonly [length: number, beam: number]
 }
 
 /**
+ * (Sea 22c) How high a ship's tallest masthead stands over the water (columns, her drawing's rig at its scale); a
+ * boat's (the first boat, the dinghy): null, the helm's view is laid for them as they are.
+ */
+export function mastheadOf(kind: CraftKind): number | null {
+  if (kind === 'first' || kind === 'dinghy') return null;
+  const d = drawingOf(kind);
+  return Math.max(...rigOf(d.hull, 0).masts.map((m) => m.head)) * d.scale;
+}
+
+/**
  * (Fighting 06c) A craft's hull as drawn, the size she keeps off at and is hit at in a fight (columns): a ship's
  * rudder to beak and wale to wale, under half a column longer than `hullOf`'s rig at either end; a boat's is
  * `hullOf`'s. (Sea's lanes and berths stay laid for `hullOf`: at the drawn size her harbour's lanes stop short.)
