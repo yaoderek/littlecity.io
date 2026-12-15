@@ -1,0 +1,105 @@
+# 13 The clickable tag, the hand, the passing line and the logbook's hook      (core, Derek's note)
+Model: Opus   Branch: studio/platform/13-the-clickable-tag   From: lights/main at ac9898c9 or later
+Starts: now. Browser: yes, port 5359 (Fighting 12 runs beside on 5357 and owns `src/life/lights/fighting/duel/`
+and `fighting/fleet/`; Fighting 06d on 5358 deletes `src/life/lights/battle/` and edits `main.ts`; Lighthouses
+08b comes next and owns `lighthouses/red-fort/` and the galleon's helm. Touch none of those). About 120 turns:
+stop at 140. Lines 1 to 3 come first: they are the piece every later order (13b, 13c, 13d) builds on.
+
+The survey this comes from: `docs/studio/areas/platform/survey-every-word-in-the-world.md` (rows are numbered
+there; "row N" below means that table).
+
+## Direction (Derek, 2026-12-14, his words)
+"its pissing me off that its nonobvious what is actually interactable and whats not why even show text if i cant
+click or interact it"
+
+## The design (the director's, decided)
+The rule: a tag floating over a thing exists only if acting on it does something, and it shows how. Words that
+can't be acted on are said once as a passing line at the bottom, and go in the logbook if they name a to-do. This
+order builds the four shared pieces and moves the sea's said pill onto the passing line. It converts no town or
+lighthouse content beyond that (13c and 13d do).
+
+1. **The tag.** A new folder `src/life/lights/tag/` with `tag.ts`, `tag.css`, `tag.test.ts`.
+   - `tag.ts` exports `actTag(o: { ui: string; words?: string; picture?: string; how: 'e' | 'click'; act: () => void }): HTMLButtonElement`
+     and `setHow(b: HTMLButtonElement, how: 'e' | 'click', can = true): void`.
+   - The button is `button.lc-sea-bubble.lc-act-tag` (it keeps the paper look of `.lc-sea-bubble`), with its
+     picture, its words, and at its right end one `span.lc-act-how`:
+     - `how: 'e'` (only where E does it: the ringed offer at a helm or a job, never on touch): `<kbd>E</kbd>`,
+       the key cap the act word wears today (`sea/start.ts:1520`).
+     - `how: 'click'`: a 10 px click mark (an inline SVG: a pointer hand's fingertip with two short taps, ink at
+       60 %), `aria-hidden`. On touch (`matchMedia('(hover: none)')`) the same mark: a finger is a click.
+     - `can = false`: the key cap or mark at 35 % and the class `lc-sea-lacking` (the dashed border of today).
+   - `tag.css`: `.lc-act-tag:hover, .lc-act-tag.lc-act-hot { transform: translateY(-2px); box-shadow: <the paper
+     shadow one step deeper>; cursor: pointer }`, a 120 ms ease; `.lc-sea-lacking` keeps `cursor: default` and
+     does not lift. `lc-act-hot` is the class the helm sets when the centre circle is on the tag (13b sets it; this
+     order adds the style).
+   - Every clickable world tag the survey lists in `src/life/lights/sea/start.ts` is made through `actTag`:
+     `bubble()` (`start.ts:673`) calls `actTag({ how: 'click', … })`, and `setWord` (`start.ts:~1520`) calls
+     `setHow(wordB, touch ? 'click' : 'e', can)`. Rows 1-8, 11 (the trader's "Trade", `towns/start.ts:291,403`)
+     and the `PriceTag` class (`sea/acts/gun.show.ts:178`, rows 34 and 35) get the mark this way: change only the
+     element's making in `PriceTag`, not its placing.
+   - Row 1, lacking: the word keeps the act's words with its key cap dimmed; E, Enter or a click on it shakes it
+     (the existing `lc-shake` if there is one, else a 240 ms side-to-side of 3 px) and says what is lacking as a
+     passing line (piece 3), instead of doing nothing.
+   - Row 4: the wheel gets words, "Take the helm" (new key `sea.take-helm`).
+2. **The hand in the town view.** Export the nearest-taker lookup from `src/life/lights/taps.ts` as
+   `tapTargetAt(stage, ray): TapTarget | null` (the body of the private `takerAt` with `drawn = true`; `tapAt`
+   keeps calling it). `src/ui/lights/index.ts` `hover(x, y)` (line 540) gets the ray the way `tap()` gets it and,
+   when nothing is held in the tray and no card is open, sets the canvas's `style.cursor` to `'pointer'` if
+   `tapTargetAt` or a met town (`towns.tapAt`'s test, without acting) answers, else back to `''`. If `hover` needs
+   the ray from `src/ui/interface.ts` (`hover` at line 1594), pass it in that one call: `lightsUi` is null in Free
+   build, so Free build does not change. The outline is 13b's; this order only sets the cursor.
+3. **The passing line.** A new `src/life/lights/tag/passing.ts`:
+   - `passLine(stage, l: { key: string; text: string; life?: number }): void` and the shell's
+     `setPassing(stage, sink: (l) => void)`. Default life 3.2 s. One line at a time per key: the same key again
+     while it shows replaces its words and restarts its time; at most two lines show, the older above.
+   - The sink, made in `src/life/lights/sea/start.ts` beside the keys line (`start.ts:656`): at a job (the helm,
+     the gun) a `div.lc-card.lc-job-hint.lc-pass` with `data-ui="pass"`, `pointer-events: none`, standing just
+     above the keys line (bottom: the keys line's top plus 8 px), same size and type as the keys line (copy, do
+     not upscale). In the town view the sink is `host.tell` (the toast), because the bottom of the town view holds
+     the tray and the guide's note. The sink is chosen when the line is said (is a job up), not when it is made.
+   - **The sea's said pill goes onto it.** `show.say` (`sea/start.ts:996`, behind `sayAtSea` in `sea/show.ts`)
+     calls `passLine(stage, { key: line.ui, text: line.text, life: line.life && line.life < 60 ? line.life + 1 : undefined })`
+     instead of making a floating pill. `x, y, z, follow` and `name` are no longer read (keep them in the
+     `SeaLine` type so no caller breaks; mark them `@deprecated` in its comment). A `life` of 60 s or more (the
+     guarded tags' 1e9) is said once with the default life. This alone takes rows 12-18, 20-33 off the world.
+   - Rows 19 (`sea-gun-hit`, `sea-gun-short`, `gun.show.ts:534`) stop being said at all: delete the two calls
+     and their lines (the splash says it).
+   - Saying a thing once is its owner's: the owners already hold their own flags (the fleet's `f.said`, the
+     towns' hail state). `passLine` keeps no memory beyond the lines showing.
+4. **The logbook's hook.** A new `src/life/lights/todo.ts`: `addTodos(stage, source: () => TodoLine[])` and
+   `todosOf(stage): TodoLine[]`, with `TodoLine { id: string; text: string; picture: string; at?: { x: number; z: number } }`.
+   `src/ui/lights/guide/todo.ts` `storyOf` (line 239) appends `todosOf(stage)` as rows after the town stops, each
+   `done: false`, the row's tap pointing the guide at `at` when it has one (as `townStops` rows do). No content
+   adds rows in this order (13d does); the test adds one and reads it back.
+
+## Done when
+1. In `launch` and `quay`: every tag on her pier shows its click mark; hovering one lifts it and shows the hand;
+   at the helm the ringed act word shows the E key cap, and a lacking one shows its words dimmed and shakes with a
+   passing line on E.
+2. In `storyteller` and `tide`, the canvas cursor is a hand over the storyteller and over the tide's piece, and not
+   over bare sand (read `canvas.style.cursor` in the browser, and say so in the Result).
+3. In `red-fort` and `gun`: no floating pill is ever made by `show.say` (`document.querySelectorAll('.lc-sea-pop')`
+   stays empty at the helm for 30 s of sailing and firing); the guarded words come once at the bottom above the
+   keys line; "A hit!" and "Short" are never said.
+4. Pictures in `.context/platform-13/`, at 1440×900: `pier-tags.png` (the pier's tags, one hovered, lifted),
+   `helm-e.png` (the E key cap on the ringed act), `helm-lacking.png`, `passing.png` (a passing line above the keys
+   line at the helm).
+5. Every new line (`sea.take-helm`, the lacking line if it needs a new frame) in nine languages through `t()` /
+   `defineLines`, in the same commit.
+6. Targeted tests: `src/life/lights/tag/`, `src/life/lights/taps.test.ts`, `src/life/lights/sea/` (its own tests),
+   `src/ui/lights/guide/` todo tests, every-scene by seed for `launch`, `quay`, `harbour`, `gun`, `red-fort`,
+   `storyteller`, `tide`; typecheck; eslint on your files; the Free line
+   `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` unchanged.
+
+## Yours to touch
+`src/life/lights/tag/` (new), `src/life/lights/todo.ts` (new), `src/life/lights/taps.ts` (the export only),
+`src/life/lights/sea/start.ts` (`bubble`, `setWord`, `show.say`, the keys line's neighbour), `src/life/lights/sea/show.ts`
+(the comment), `src/life/lights/sea/sea.css`, `src/life/lights/sea/acts/gun.show.ts` (`PriceTag`'s element and
+the two hit/short calls only), `src/life/lights/towns/start.ts` (the trader bubble's making only),
+`src/ui/lights/index.ts` (`hover`), `src/ui/interface.ts` (the one `lightsUi.hover` call, if needed),
+`src/ui/lights/guide/todo.ts` (`storyOf`). Not `fighting/duel/`, `fighting/fleet/`, `battle/`, `lighthouses/`,
+`main.ts`, `lights.ts`, `lights-ready.ts`, `empire.ts`, `tuning.ts`, `src/i18n`.
+
+## Asks
+
+## Result   (the builder fills this in, then stops)
