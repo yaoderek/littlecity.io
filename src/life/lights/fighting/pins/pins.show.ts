@@ -137,6 +137,7 @@ export default defineSystem<State>({
       const at = eyeToScreen(eye, [p.x, p.y, p.z], w, h);
       const on = !!at && at[0] >= FIGHT.seen && at[0] <= w - FIGHT.seen && at[1] >= FIGHT.seen && at[1] <= h - FIGHT.seen;
       pin.el.hidden = !on;
+      if (on && !pin.el.classList.contains('lc-pin-in')) pin.el.classList.add('lc-pin-in');
       if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
       else {
         const edge = edgeOf(eye, [p.x, p.y, p.z], w, h);

@@ -5,13 +5,17 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 16px;
-  height: 22px;
-  margin: -21px 0 0 -8px;
+  width: 18px;
+  height: 25px;
+  margin: -23px 0 0 -9px;
   pointer-events: none;
   transition: opacity 0.45s ease;
 }
-.lc-pin[hidden],
+/* Out of the view a pin is only hidden, not taken out, so it does not drop in again each time it comes back. */
+.lc-pin[hidden] {
+  display: block;
+  visibility: hidden;
+}
 .lc-pin-edge[hidden] {
   display: none;
 }
@@ -21,6 +25,9 @@
   height: 100%;
   transform-origin: 50% 100%;
   transition: transform 0.45s ease-in;
+}
+/* Its first time in the view it drops in (put on by the show then, never again). */
+.lc-pin.lc-pin-in .lc-pin-body {
   animation: lc-pin-in 0.35s ease-out both;
 }
 .lc-pin svg,
@@ -48,8 +55,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   box-sizing: border-box;
   border: 1.5px solid #c8362f;
   border-radius: 50%;

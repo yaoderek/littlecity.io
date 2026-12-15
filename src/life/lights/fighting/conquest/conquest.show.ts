@@ -5,8 +5,8 @@
 // name and "A hit!" are said), with three rising strokes of the ship's bell (the towns' bell, a step higher). Off the
 // helm it is the sea's passing line. Its guns' pins are gone with its guns (../pins).
 //
-// On the world map (M) every place she has conquered is hers to see: a warm gold wash (her colour, the ally band's)
-// over its region, inside a pencilled rim that wobbles as if drawn by hand: a wonder's slot, the Red Fort's home
+// On the world map (M) every place she has conquered is hers to see: a pale wash hatched in gold (her colour, the ally band's),
+// as a claimed land is on a chart, inside a gold rim and a pencil line that wobble as if drawn by hand: a wonder's slot, the Red Fort's home
 // water. It is drawn on its own canvas at the back of the sea's layer, easing in with the map. Nothing here is saved.
 
 import { SEA_Y } from '@/core/grid';
@@ -29,8 +29,12 @@ import conquest, { isFort } from './conquest.rules';
 export const WASH = {
   /** Her colour (the ally band's gold, src/parts/lights/towns.ts) and its wash's alpha over the map. */
   rgb: '240, 189, 60',
-  fill: 0.3,
-  rim: 0.9,
+  fill: 0.16,
+  rim: 0.95,
+  /** Its hatching: a deeper gold, this far apart (CSS pixels). */
+  deep: '214, 146, 28',
+  lines: 0.55,
+  hatch: 9,
   /** The pencil's (the sea's rings'). */
   ink: '58, 46, 38',
   pencil: 0.7,
@@ -105,7 +109,7 @@ function handRing(g: CanvasRenderingContext2D, cx: number, cy: number, r: number
   g.beginPath();
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * Math.PI * 2;
-    const k = 1 + 0.035 * Math.sin(3 * a + a0) + 0.02 * Math.sin(7 * a + a0 * 3);
+    const k = 1 + 0.018 * Math.sin(3 * a + a0) + 0.01 * Math.sin(7 * a + a0 * 3);
     const x = cx + Math.cos(a) * r * k, y = cy + Math.sin(a) * r * k;
     if (i === 0) g.moveTo(x, y);
     else g.lineTo(x, y);
@@ -145,14 +149,27 @@ function drawWash(st: State, e: Empire, ids: readonly string[], k: number): void
     const r = (Math.hypot(ex - cx, ey - cy) + Math.hypot(sx - cx, sy - cy)) / 2;
     if (!(r > 2) || cx < -r || cy < -r || cx > w + r || cy > h + r) continue;
     const seed = hash(id);
+    // A pale wash, hatched across in her gold as a claimed land is on a chart, inside a gold rim and its pencil line.
+    g.save();
     handRing(g, cx, cy, r, seed);
     g.fillStyle = `rgba(${WASH.rgb}, ${WASH.fill * k})`;
     g.fill();
+    g.clip();
+    g.beginPath();
+    for (let d = -2 * r; d <= 2 * r; d += WASH.hatch) {
+      g.moveTo(cx + d - r, cy + r);
+      g.lineTo(cx + d + r, cy - r);
+    }
+    g.lineWidth = 1.5;
+    g.strokeStyle = `rgba(${WASH.deep}, ${WASH.lines * k})`;
+    g.stroke();
+    g.restore();
+    handRing(g, cx, cy, r, seed);
     g.lineJoin = 'round';
     g.lineWidth = 3;
     g.strokeStyle = `rgba(${WASH.rgb}, ${WASH.rim * k})`;
     g.stroke();
-    handRing(g, cx, cy, r + 1.5, seed + 0.13);
+    handRing(g, cx, cy, r + 2, seed);
     g.lineWidth = 1.5;
     g.strokeStyle = `rgba(${WASH.ink}, ${WASH.pencil * k})`;
     g.stroke();
