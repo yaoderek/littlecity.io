@@ -3,6 +3,8 @@
 // stays flat when the map is bigger: the same eight to twelve landmasses on a map twice as wide, the focus in
 // the corner, dress no more than on the small map. A district she comes near is dressed one a poll, and one
 // she has sailed far from lets its dressing go. Without a focus, every district is dressed, as before.
+// Platform 14b: with a slice, a district she comes near is dressed a rule at a time over many polls, each
+// within the frame's budget, and comes out the same as dressed in one go.
 import { afterEach, describe, expect, test } from 'vitest';
 import { keyX, keyZ, setMapSize } from '@/core/grid';
 import type { DressingPlan } from './plan';
@@ -83,4 +85,42 @@ describe('district dressing by distance', () => {
     expect(inBox(last, k)).toBeGreaterThan(0);
     expect(inBox(last, c)).toBe(0);
   }, 60_000);
+
+  test('with a slice, a district coming near is dressed over many polls, each within its budget, and the same', () => {
+    setMapSize(512);
+    const ow = generateOneWorld(3, 512);
+    const list = districtsOf(ow.world, ow.terrain).list;
+    const centre = (i: number) => ({ x: (list[i]!.box[0] + list[i]!.box[2]) / 2, z: (list[i]!.box[1] + list[i]!.box[3]) / 2 });
+    // She starts at the first district and sails to the one furthest from it.
+    let b = 0;
+    const d0 = centre(0);
+    for (let i = 0; i < list.length; i++) if (Math.hypot(centre(i).x - d0.x, centre(i).z - d0.z) > Math.hypot(centre(b).x - d0.x, centre(b).z - d0.z)) b = i;
+    /** Dressed where she ends: by the whole district a poll (no slice), or a slice of `ms` on a clock that ticks 1 ms a reading. */
+    const sail = (ms: number | null): { ids: string[]; empty: number; steps: number[] } => {
+      let clock = 0, at = d0;
+      setDressFocus({ at: () => at, ...(ms === null ? {} : { slice: { ms, now: () => clock++ } }) });
+      const r = createDistrictResolver(ow.terrain);
+      r.update(ow.world);
+      let last = r.poll()!.dressing;
+      at = centre(b);
+      let empty = 0;
+      const steps: number[] = [];
+      for (let n = 0; n < 5000; n++) {
+        const from = clock;
+        const got = r.poll();
+        steps.push(clock - from);
+        if (got) last = got.dressing;
+        if (!got) empty++;
+        if (!got && empty > 50 && steps.slice(-20).every((s) => s === 0)) break;
+      }
+      return { ids: last.props.map((p) => p.id).sort(), empty, steps };
+    };
+    const whole = sail(null);
+    const sliced = sail(3);
+    // Worked out over many polls that gave nothing yet, each stopping at its budget: the clock read once to
+    // start and once after each rule (a rule is not cut short), so never more than the budget's ms and one.
+    expect(sliced.empty).toBeGreaterThan(whole.empty + 10);
+    expect(Math.max(...sliced.steps)).toBeLessThanOrEqual(3 + 1);
+    expect(sliced.ids).toEqual(whole.ids);
+  }, 120_000);
 });

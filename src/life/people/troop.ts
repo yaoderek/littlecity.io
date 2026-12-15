@@ -64,23 +64,41 @@ const p = (): TrackPoint => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, node: -1 });
 /** How far out from its walls a castle's patrol may go, in cells. */
 const RING = 3;
 
+/** (Platform 14b) A graph's nodes by area (16 columns square), each list lowest first: made once a graph. */
+const AREA = 16;
+const areas = new WeakMap<NavGraph, Map<number, number[]>>();
+/** The nodes standing in columns x0..x1, z0..z1 (inclusive), lowest first. */
+function nodesIn(nav: NavGraph, x0: number, z0: number, x1: number, z1: number): number[] {
+  let by = areas.get(nav);
+  if (!by) {
+    by = new Map();
+    for (let i = 0; i < nav.nodes.length; i++) {
+      const c = nav.nodes[i]!.cell;
+      const a = Math.floor(keyX(c) / AREA) + Math.floor(keyZ(c) / AREA) * 4096;
+      let l = by.get(a);
+      if (!l) by.set(a, (l = []));
+      l.push(i);
+    }
+    areas.set(nav, by);
+  }
+  const got: number[] = [];
+  for (let az = Math.floor(z0 / AREA); az <= Math.floor(z1 / AREA); az++) {
+    for (let ax = Math.floor(x0 / AREA); ax <= Math.floor(x1 / AREA); ax++) {
+      for (const i of by.get(ax + az * 4096) ?? []) {
+        const c = nav.nodes[i]!.cell;
+        const x = keyX(c), z = keyZ(c);
+        if (x >= x0 && x <= x1 && z >= z0 && z <= z1) got.push(i);
+      }
+    }
+  }
+  return got.sort((a, b) => a - b);
+}
+
 /**
  * The patrol: round the outside of the castle's footprint, keeping within RING cells of it; or, where no
  * loop can be walked, there and back along the longest stretch of that ring through the gate.
  */
 export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
-  // Columns outside the castle (reached from the map's edge without crossing it).
-  const out = new Uint8Array(SIZE_X * SIZE_Z);
-  const stack: number[] = [];
-  for (let x = 0; x < SIZE_X; x++) for (const z of [0, SIZE_Z - 1]) stack.push(columnIndex(x, z));
-  for (let z = 0; z < SIZE_Z; z++) for (const x of [0, SIZE_X - 1]) stack.push(columnIndex(x, z));
-  while (stack.length > 0) {
-    const k = stack.pop()!;
-    if (out[k] || castle.columns.has(k)) continue;
-    out[k] = 1;
-    const x = k % SIZE_X, z = Math.floor(k / SIZE_X);
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (inColumnBounds(x + dx, z + dz)) stack.push(columnIndex(x + dx, z + dz));
-  }
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const k of castle.columns) {
     x0 = Math.min(x0, k % SIZE_X);
@@ -88,18 +106,38 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
     z0 = Math.min(z0, Math.floor(k / SIZE_X));
     z1 = Math.max(z1, Math.floor(k / SIZE_X));
   }
+  // Columns outside the castle: reached from the map's edge without crossing it. (Platform 14b) Worked out only
+  // in a box one column wider than the ring, from the box's edge: every column outside the castle's own box
+  // reaches the map's edge in a straight line, so inside the box it is the same answer, and it costs the castle's
+  // size, not the map's.
+  const bx0 = Math.max(0, x0 - RING - 1), bz0 = Math.max(0, z0 - RING - 1), bx1 = Math.min(SIZE_X - 1, x1 + RING + 1), bz1 = Math.min(SIZE_Z - 1, z1 + RING + 1);
+  const bw = bx1 - bx0 + 1;
+  const out = new Uint8Array(bw * (bz1 - bz0 + 1));
+  const stack: number[] = [];
+  for (let x = bx0; x <= bx1; x++) for (const z of [bz0, bz1]) stack.push(columnIndex(x, z));
+  for (let z = bz0; z <= bz1; z++) for (const x of [bx0, bx1]) stack.push(columnIndex(x, z));
+  while (stack.length > 0) {
+    const k = stack.pop()!;
+    const x = k % SIZE_X, z = Math.floor(k / SIZE_X);
+    const o = x - bx0 + (z - bz0) * bw;
+    if (out[o] || castle.columns.has(k)) continue;
+    out[o] = 1;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (inColumnBounds(x + dx, z + dz) && x + dx >= bx0 && x + dx <= bx1 && z + dz >= bz0 && z + dz <= bz1) stack.push(columnIndex(x + dx, z + dz));
+  }
   const inRing = (node: number): boolean => {
     const c = nav.nodes[node]!.cell;
     const x = keyX(c), z = keyZ(c);
     if (x < x0 - RING || x > x1 + RING || z < z0 - RING || z > z1 + RING) return false;
-    return out[columnIndex(x, z)] === 1;
+    return out[x - bx0 + (z - bz0) * bw] === 1;
   };
+  // The ring's nodes, lowest first (from the graph's nodes by area: the searches below stay in it).
+  const ring = nodesIn(nav, x0 - RING, z0 - RING, x1 + RING, z1 + RING).filter(inRing);
   /** Breadth-first within the ring: the path from a to b, or null. */
   const search = (a: number, b: number): Route | null => {
-    const from = new Int32Array(nav.nodes.length).fill(-2);
-    const via = new Int32Array(nav.nodes.length).fill(-1);
+    const from = new Map<number, number>();
+    const via = new Map<number, number>();
     const queue = [a];
-    from[a] = -1;
+    from.set(a, -1);
     for (let h = 0; h < queue.length; h++) {
       const u = queue[h]!;
       if (u === b) break;
@@ -107,17 +145,17 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
         const li = nav.linkOf[k]!, l = nav.links[li]!;
         if (l.via === 'interior' || l.via === 'hop' || l.via === 'ladder') continue; // a column marches; it neither hops nor climbs
         const v = l.a === u ? l.b : l.a;
-        if (from[v] !== -2 || !inRing(v)) continue;
-        from[v] = u;
-        via[v] = li;
+        if (from.has(v) || !inRing(v)) continue;
+        from.set(v, u);
+        via.set(v, li);
         queue.push(v);
       }
     }
-    if (from[b] === -2) return null;
+    if (!from.has(b)) return null;
     const nodes: number[] = [], links: number[] = [];
-    for (let v = b; v !== -1; v = from[v]!) {
+    for (let v = b; v !== -1; v = from.get(v)!) {
       nodes.push(v);
-      if (from[v]! >= 0) links.push(via[v]!);
+      if (from.get(v)! >= 0) links.push(via.get(v)!);
     }
     return { nodes: nodes.reverse(), links: links.reverse(), cost: nodes.length };
   };
@@ -125,9 +163,9 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
   // The four corners just outside, each the nearest ring node (on the gate's side of the town).
   const corners = [[x0 - 1, z0 - 1], [x1 + 1, z0 - 1], [x1 + 1, z1 + 1], [x0 - 1, z1 + 1]].map(([cx, cz]) => {
     let best = -1, bestD = Infinity;
-    for (let i = 0; i < nav.nodes.length; i++) {
+    for (const i of ring) {
       const n = nav.nodes[i]!;
-      if (n.rot !== undefined || n.passage !== undefined || !inRing(i)) continue;
+      if (n.rot !== undefined || n.passage !== undefined) continue;
       if (gate >= 0 && nav.part[i] !== nav.part[gate]) continue;
       const d = Math.hypot(keyX(n.cell) - cx!, keyZ(n.cell) - cz!) + (n.clutter ? 1 : 0);
       if (d < bestD) {
@@ -161,8 +199,8 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
   if (start < 0) return null;
   const far = (from: number): number => {
     let best = from, bestLen = 0;
-    for (let i = 0; i < nav.nodes.length; i++) {
-      if (!inRing(i) || nav.part[i] !== nav.part[from]) continue;
+    for (const i of ring) {
+      if (nav.part[i] !== nav.part[from]) continue;
       const r = search(from, i);
       if (r && r.nodes.length > bestLen) {
         bestLen = r.nodes.length;

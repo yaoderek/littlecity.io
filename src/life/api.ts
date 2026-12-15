@@ -234,6 +234,11 @@ export function isSystem(x: unknown): x is System {
 export interface LifeRuntime {
   /** Tell life the town changed. */
   sync(town: Town): void;
+  /**
+   * (Platform 14b) The same as sync, a system at a time: each next() does one system's part (the last, the
+   * props and actors), so a big world's sync can be spread over frames. Nothing else syncs meanwhile.
+   */
+  syncSteps(town: Town): Generator<void, void>;
   /** Advance every system and behaviour. Call once per frame after signals.advance(). */
   update(dt: number): void;
   dispose(): void;

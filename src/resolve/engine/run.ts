@@ -107,13 +107,22 @@ interface StageEnv {
 }
 
 function runParts(rules: readonly Rule[], env: StageEnv): void {
+  const steps = partSteps(rules, env);
+  while (!steps.next().done);
+}
+
+/** runParts a rule at a time: it yields after each rule (and after each part's beforePart). */
+function* partSteps(rules: readonly Rule[], env: StageEnv): Generator<void, void> {
   const sorted = sortedRules(rules);
   const { ctx, claims, inherited, opts } = env;
   // One emitter per rule when it does not depend on the candidate (the shape stage).
   const outs = env.outPerRule ? new Map<Rule, RuleOut>() : null;
   const seed = ctx.seed;
   for (const part of env.parts) {
-    env.beforePart?.(part);
+    if (env.beforePart) {
+      env.beforePart(part);
+      yield;
+    }
     for (const rule of sorted) {
       if (rule.part !== part) continue;
       if (rule.townWide && opts.skipTownWide) continue;
@@ -166,6 +175,7 @@ function runParts(rules: readonly Rule[], env: StageEnv): void {
       }
       if (opts.clock) tr.ms = opts.clock() - t0;
       env.trace.push(tr);
+      yield;
     }
   }
 }
@@ -405,6 +415,24 @@ export function runDressingStage(
   hooks: DressingHooks,
   opts: ResolveOptions = {},
 ): DressingPlan {
+  const steps = dressingStageSteps(shape, rules, hooks, opts);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * (Platform 14b) runDressingStage a rule at a time: each `next()` runs one rule (or builds the walking graph),
+ * and the last returns the plan, the very same plan. Empire dresses a district she comes near a few
+ * milliseconds a frame with it. Whatever the caller sets round a step (a scan box) it sets round every step.
+ */
+export function* dressingStageSteps(
+  shape: ShapePlan,
+  rules: readonly Rule[],
+  hooks: DressingHooks,
+  opts: ResolveOptions = {},
+): Generator<void, DressingPlan> {
   if (!shape.facts.shapeReady) throw new Error('runDressingStage: the shape plan is not finished');
   const props: Prop[] = [];
   const actors: Actor[] = [];
@@ -470,7 +498,7 @@ export function runDressingStage(
     },
   });
 
-  runParts(rules, {
+  yield* partSteps(rules, {
     parts: DRESSING_PARTS,
     ctx: { facts: shape.facts, plan: shape, dressing: draft, seed: shape.world.seed },
     inherited: shape.claims,

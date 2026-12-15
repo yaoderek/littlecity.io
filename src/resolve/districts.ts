@@ -26,7 +26,7 @@ import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { islandOf } from '@/terrain/land';
 import type { ResolveOptions } from './engine/api';
 import { createFacts, type Fact } from './facts/api';
-import { dressingRules, resolveShape } from './index';
+import { dressingRules, dressingRuleSteps, resolveShape } from './index';
 import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Structure, StructureId } from './plan';
 import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
@@ -44,7 +44,10 @@ export interface DistrictSpec {
   own: Int32Array;
 }
 
-/** A district this close to the focus (columns, from its box) is dressed: beyond the stream's full chunks (FAR 96). */
+/**
+ * A district this close to the focus (columns, from its box) is dressed: beyond the stream's full chunks (FAR 96),
+ * so one dressed a little a frame (DressFocus.slice) is ready before she sees it.
+ */
 export const DRESS_NEAR = 120;
 /** A dressed district this far from the focus lets its dressing go (dressed again when she comes back). */
 export const DRESS_DROP = 176;
@@ -59,6 +62,12 @@ export interface DressFocus {
    */
   keep?(world: World, box: readonly [number, number, number, number]): boolean;
   keepVersion?(): number;
+  /**
+   * (Platform 14b) A district she comes near is dressed a rule at a time, `ms` a poll at most (`now` the clock),
+   * nearest first, and handed on once it is all dressed: no frame pays for a whole district. Without it, one
+   * whole district a poll.
+   */
+  slice?: { ms: number; now(): number };
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -204,6 +213,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
   let dressed = 0;
   /** Districts resolved for the ghost, kept so placing the previewed piece costs nothing more. */
   let previewParts: Part[] = [];
+  /** (Platform 14b) The district being dressed a slice a poll, and its steps. */
+  let working: { p: Part; steps: Generator<void, DressingPlan> } | null = null;
 
   /** The districts of a world, each with its shape (resolved now when it changed). */
   const partsFor = (world: World, keep: Map<string, Part>, extra: readonly Part[]): Part[] => {
@@ -266,10 +277,12 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
         }
         return p.kept ?? false;
       };
-      // A new shape dresses all it wants at once (the rules read it); a district she comes near, one a call.
+      // A new shape dresses all it wants at once (the rules read it); a district she comes near, one a call, or
+      // a slice of one a call (DressFocus.slice), the nearest first.
       const fresh = dressed !== version;
       let changed = false;
-      let added = 0;
+      let near: Part | null = null;
+      let nearD = Infinity;
       for (const p of order) {
         const d = focus ? boxDistance(p.spec.box, focus.x, focus.z) : 0;
         if (p.dressing) {
@@ -280,12 +293,44 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
           continue;
         }
         if (d > DRESS_NEAR && !kept(p)) continue;
-        if (!fresh && added > 0) continue;
+        if (!fresh) {
+          if (d < nearD) {
+            near = p;
+            nearD = d;
+          }
+          continue;
+        }
         const [x0, z0, x1, z1] = p.spec.box;
         p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
         dressCalls++;
-        added++;
         changed = true;
+      }
+      // (A district being dressed that is gone, dressed already or no longer wanted is dropped.)
+      if (working && (fresh || working.p.dressing || parts.get(working.p.key) !== working.p || (working.p !== near && !near))) working = null;
+      if (!fresh && near) {
+        const p = working?.p ?? near;
+        const [x0, z0, x1, z1] = p.spec.box;
+        const slice = dressFocus?.slice;
+        if (!slice) {
+          p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
+          dressCalls++;
+          changed = true;
+        } else {
+          working ??= { p, steps: dressingRuleSteps(p.shape, opts) };
+          const until = slice.now() + slice.ms;
+          const steps = working.steps;
+          for (;;) {
+            const r = withScanBox(x0, z0, x1, z1, () => steps.next());
+            if (r.done) {
+              p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, r.value));
+              dressCalls++;
+              changed = true;
+              working = null;
+              break;
+            }
+            if (slice.now() >= until) break;
+          }
+        }
       }
       if (!fresh && !changed) return null;
       dressed = version;

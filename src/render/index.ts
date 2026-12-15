@@ -88,6 +88,11 @@ import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 const GROUND_ITEMS = 4;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
 const FIRST_BUILD_MS = 8;
+/**
+ * (Platform 14b) Milliseconds a frame that a big map builds the items come into view after that (a district dressed
+ * as she came near: its houses' and trees' meshes): the rest the frames after, not all in one long frame.
+ */
+const SEEN_MS = 4;
 /** Longest the loader waits for a big map's first dressing to come (ms). */
 const FIRST_WAIT_MS = 2000;
 
@@ -207,6 +212,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   renderer.autoClear = false;
   renderer.setClearColor(0x000000, 0);
   renderer.info.autoReset = false;
+  // (Platform 14b) Asked once now, while nothing is drawn: three asks it the first time a texture with
+  // anisotropy is uploaded (the world map, as she sails), and the query waits for the graphics card (119 ms).
+  renderer.capabilities.getMaxAnisotropy();
   // A debug handle for measuring what the renderer holds (tools, browser tests): geometries, textures, programs.
   (globalThis as { __lcRenderer?: THREE.WebGLRenderer }).__lcRenderer = renderer;
 
@@ -1497,7 +1505,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** Draws what has come to be seen since it was planned (a big map's first dressing: some of it, see firstBuild). */
   const drawSeen = (): void => {
-    const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : Infinity;
+    const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : SIZE_X > MAP_DEFAULT ? performance.now() + SEEN_MS : Infinity;
     for (const [id, { item, span }] of unseen) {
       const it = items.get(id);
       if (it && !slots.isVisible(it.slot)) continue;
@@ -2107,11 +2115,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     started() {
       // A big map: the loader waits for the first dressing (a frame or two; never more than FIRST_WAIT_MS).
-      if (firstBuild === 'waiting' && SIZE_X > MAP_DEFAULT && !shownYet) {
-        const now = performance.now();
-        if (firstAsked < 0) firstAsked = now;
-        if (now - firstAsked < FIRST_WAIT_MS) return false;
-      }
+      const now = performance.now();
+      if (firstAsked < 0) firstAsked = now;
+      if (firstBuild === 'waiting' && SIZE_X > MAP_DEFAULT && !shownYet && now - firstAsked < FIRST_WAIT_MS) return false;
+      // (Platform 14b) ... and the first build no longer than that again: in a busy scene (the guns scenes) what
+      // comes into view kept it going, and the loader stood over her play. The rest is drawn a few ms a frame.
+      if (firstBuild === 'building' && now - firstAsked >= 2 * FIRST_WAIT_MS) firstBuild = 'done';
       const yes = starting === null && firstBuild !== 'building';
       // (Once the shell has been told so, the loader is gone: a first dressing after that builds whole, as it is seen.)
       if (yes) shownYet = true;
