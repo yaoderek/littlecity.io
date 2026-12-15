@@ -73,4 +73,3 @@ describe('through chapter 2', () => {
     expect(e.chapter).toBe(3);
   });
 });
-});

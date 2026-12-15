@@ -88,7 +88,8 @@ describe('prepared scenes', () => {
     expect(['dawn', 'day']).toContain(sky.part);
     const { e, frames } = open(boot);
     const why = JSON.stringify({ people: e.people, homes: e.homes, producers: e.producers().map((p) => `${p.kind}:${p.worker === null ? 'shut' : 'open'}`) });
-    expect(e.chapter, why).toBe(2);
+    // (Slice 03b) No Flag to raise: its people and earning stall finish chapter 2, so the town is in chapter 3.
+    expect(e.chapter, why).toBe(3);
     expect(e.people, why).toBeGreaterThanOrEqual(18);
     expect(e.producers().some((p) => p.kind === 'stall' && p.staffed && p.rate > 0), why).toBe(true);
     // (Home 12) Every place works the moment it stands: none shut, whatever the people.
@@ -163,10 +164,10 @@ describe('prepared scenes', () => {
     expect(e.gold).toBeGreaterThan(left + 500);
   });
 
-  test('another seed: the plan turns to fit its landing and the town still opens in chapter 2', () => {
+  test('another seed: the plan turns to fit its landing and the town still opens with chapter 2 done', () => {
     const r = readyScene('town', 3, NOW);
     const { e } = open(r.boot);
-    expect(e.chapter).toBe(2);
+    expect(e.chapter).toBe(3);
     expect(e.people).toBeGreaterThanOrEqual(12);
     expect(e.producers().some((p) => p.kind === 'stall' && p.staffed)).toBe(true);
   });
