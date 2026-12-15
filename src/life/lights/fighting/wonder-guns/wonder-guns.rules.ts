@@ -108,6 +108,10 @@ export function gunStands(w: World, cell: CellKey): boolean {
 
 const byCtx = new WeakMap<Ctx, () => readonly WonderGun[]>();
 const lostBy = new WeakMap<Ctx, () => readonly GunLost[]>();
+const allBy = new WeakMap<Ctx, readonly WonderGun[]>();
+
+/** How many of a wonder's guns were found in the world, standing or not (0: not looked for yet, or it has none): ../conquest reads it. */
+export const gunsFound = (ctx: Ctx, wonder: string): number => (allBy.get(ctx) ?? []).filter((g) => g.wonder === wonder).length;
 
 /** The guns lost on this context, the last minute's (the wreckage of their towers: ../wreckage). */
 export const gunsLostOf = (ctx: Ctx): readonly GunLost[] => lostBy.get(ctx)?.() ?? [];
@@ -161,6 +165,7 @@ export default defineRules<Record<string, never>, WonderGuns>({
       return up;
     };
     byCtx.set(ctx, standingNow);
+    allBy.set(ctx, all);
     // Each guarded wonder's light (numbered as src/world/big/lighthouses.ts `wonderLights`) waits for its guns.
     SLOTS.filter((sl) => sl.id !== 'great-lighthouse').forEach((slot, i) => {
       if (slot.guarded) ctx.claimLighthouse({ n: WONDER_N + i, name: `wonder-${slot.id}`, ready: () => gunsStanding(ctx, slot.id) === 0, gift: () => {} });

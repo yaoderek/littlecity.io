@@ -1,0 +1,171 @@
+// The red pins at the helm (Fighting 13), from ./pins.ts: a small red map pin over every gun pinned, in screen
+// space on the sea's layer, the size of the helm's own marks and no text. When a gun fires (a new ball of the duel's
+// from it), its pin pulses once and a thin ring goes out from its head; when a gun is lost, its pin fades and drops
+// away. A gun off the screen has a small red pointer at the screen's edge (fight-view's `edgeOf`, the sea's own edge
+// mark's margins) pointing the way to it; pointers at one place are one, and none stands on the sea's own mark (the
+// nearest foe firing from out of the view). Only at the helm, never over the map. Nothing here is saved.
+
+import type { EyePose } from '@/render/api';
+import { contentOf } from '@/empire/lights/shared/content';
+import { defineSystem, type LifeStage } from '@/life/api';
+import { empireOf } from '@/life/lights/empire';
+import { eyeToScreen } from '@/life/lights/sea/eye';
+import { edgeOf, FIGHT } from '@/life/lights/sea/fight-view';
+import { seaOf } from '@/life/lights/sea/show';
+import { appView } from '@/life/lights/view';
+import duel from '../duel/duel.rules';
+import { pinsOf, spread, type PinSource, type Pointer } from './pins';
+import './pins.css';
+
+const NS = 'http://www.w3.org/2000/svg';
+/** Seconds a lost gun's pin takes to fade (as pins.css). */
+const GONE = 0.45;
+
+interface Pin {
+  el: HTMLElement;
+  /** Seconds since its gun was lost, or null: it stands. */
+  gone: number | null;
+}
+
+interface State {
+  stage: LifeStage;
+  pins: Map<string, Pin>;
+  pointers: HTMLElement[];
+  /** The duel's balls of pinned guns seen so far (`foe@fired`): a ball not among them is a shot just fired. */
+  balls: Set<string>;
+}
+
+const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
+const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
+
+function svg(view: string, draw: (s: SVGSVGElement) => void): SVGSVGElement {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', view);
+  draw(s);
+  return s;
+}
+function shape(s: SVGSVGElement, tag: string, attrs: Record<string, string>): void {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  s.appendChild(el);
+}
+
+function makePin(layer: HTMLElement): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'lc-pin';
+  el.dataset.ui = 'fight-pin';
+  const body = document.createElement('div');
+  body.className = 'lc-pin-body';
+  body.appendChild(
+    svg('0 0 16 22', (s) => {
+      shape(s, 'path', { d: 'M 8 20.6 C 6.6 18.2 1.6 12.6 1.6 8 A 6.4 6.4 0 0 1 14.4 8 C 14.4 12.6 9.4 18.2 8 20.6 Z' });
+      shape(s, 'circle', { cx: '8', cy: '8', r: '2.4' });
+    }),
+  );
+  el.appendChild(body);
+  layer.appendChild(el);
+  return el;
+}
+
+function makePointer(layer: HTMLElement): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'lc-pin-edge';
+  el.dataset.ui = 'fight-pin-edge';
+  el.appendChild(svg('-9 -9 18 18', (s) => shape(s, 'path', { d: 'M -6 -6 L 8 0 L -6 6 L -3 0 Z' })));
+  layer.appendChild(el);
+  return el;
+}
+
+/** A pulse, once: the class taken off and put back so its animation runs again. */
+function pulse(el: HTMLElement): void {
+  el.classList.remove('lc-pin-fire');
+  void el.offsetWidth;
+  el.classList.add('lc-pin-fire');
+}
+
+/** Where the sea's own edge mark stands now, if it shows. */
+function seaMark(layer: HTMLElement): { x: number; y: number }[] {
+  const m = layer.querySelector<HTMLElement>('[data-ui="sea-edge"]');
+  if (!m || m.hidden) return [];
+  const t = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(m.style.transform);
+  return t ? [{ x: Number(t[1]), y: Number(t[2]) }] : [];
+}
+
+function clear(st: State): void {
+  for (const p of st.pins.values()) p.el.remove();
+  st.pins.clear();
+  for (const el of st.pointers) el.hidden = true;
+}
+
+export default defineSystem<State>({
+  id: 'lights.fighting.pins',
+  order: 46,
+  create: (ctx) => ({ stage: ctx.stage, pins: new Map(), pointers: [], balls: new Set() }),
+  update(st, dt) {
+    const e = empireOf(st.stage) as (PinSource & object) | null;
+    const voyage = seaOf(st.stage)?.voyage;
+    const view = appView();
+    const layer = layerOf();
+    const eye = (view?.getEyeCamera?.() as EyePose | null | undefined) ?? null;
+    if (!e || !voyage?.helm || !view?.canvas || !eye || !layer || mapK() > 0.05) return clear(st);
+    const w = view.canvas.clientWidth, h = view.canvas.clientHeight;
+    const pinned = pinsOf(e, voyage.boat);
+
+    // Shots just fired by a pinned gun: its pin pulses.
+    const d = contentOf(e, duel);
+    const ids = new Set(pinned.map((p) => p.id));
+    const balls = new Set<string>();
+    for (const b of d?.balls ?? []) {
+      if (!ids.has(b.foe)) continue;
+      const k = `${b.foe}@${b.fired}`;
+      balls.add(k);
+      if (!st.balls.has(k)) {
+        const pin = st.pins.get(b.foe);
+        if (pin) pulse(pin.el);
+      }
+    }
+    st.balls = balls;
+
+    const off: Pointer[] = [];
+    for (const p of pinned) {
+      let pin = st.pins.get(p.id);
+      if (!pin || pin.gone !== null) {
+        pin?.el.remove();
+        pin = { el: makePin(layer), gone: null };
+        st.pins.set(p.id, pin);
+      }
+      const at = eyeToScreen(eye, [p.x, p.y, p.z], w, h);
+      const on = !!at && at[0] >= FIGHT.seen && at[0] <= w - FIGHT.seen && at[1] >= FIGHT.seen && at[1] <= h - FIGHT.seen;
+      pin.el.hidden = !on;
+      if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
+      else {
+        const edge = edgeOf(eye, [p.x, p.y, p.z], w, h);
+        if (edge) off.push(edge);
+      }
+    }
+    // Lost: the pin fades and drops away, then is gone.
+    for (const [id, pin] of st.pins) {
+      if (ids.has(id)) continue;
+      if (pin.gone === null) {
+        pin.gone = 0;
+        pin.el.classList.add('lc-pin-gone');
+      } else if ((pin.gone += dt) >= GONE) {
+        pin.el.remove();
+        st.pins.delete(id);
+      }
+    }
+
+    const shown = spread(off, seaMark(layer));
+    shown.forEach((p, i) => {
+      const el = (st.pointers[i] ??= makePointer(layer));
+      el.hidden = false;
+      el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) rotate(${p.turn.toFixed(1)}deg)`;
+    });
+    for (let i = shown.length; i < st.pointers.length; i++) st.pointers[i]!.hidden = true;
+  },
+  dispose(st) {
+    clear(st);
+    for (const el of st.pointers) el.remove();
+    st.pointers = [];
+  },
+});
