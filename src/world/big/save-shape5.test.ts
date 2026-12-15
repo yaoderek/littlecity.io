@@ -15,6 +15,7 @@ import { isWorlds } from '@/empire/lights/shared/own';
 import { setBuildGate } from '@/world/world';
 import { CHART_SIZE, NEAR_SIZE, SLOTS } from './chart';
 import { LANDING } from './empire-world';
+import { placeVersions, setPlaceMaker, type PlaceMaker } from './places';
 import { outerHash } from './relay';
 
 afterAll(() => {
@@ -86,7 +87,12 @@ describe('an Empire saved on the 512 chart (landing shape 4) opens on the wide c
     expect((b.state.voyage as { ships?: Record<string, unknown> }).ships ?? {}).toEqual({});
     // What she has spent is what it was.
     const before = spentIn(
-      { ...b.world, blocks: new Map(fixture.blocks.map(([c, kind, color, rot, seq]) => [c as CellKey, { kind, color, rot, seq } as Block])) },
+      // (World 07: the fences and walls of the near sea; the outer sea's are today's places', the world's.)
+      {
+        ...b.world,
+        blocks: new Map(fixture.blocks.map(([c, kind, color, rot, seq]) => [c as CellKey, { kind, color, rot, seq } as Block])),
+        edges: new Map([...b.world.edges].filter(([k]) => kx(k >> 1) < NEAR_SIZE && kz(k >> 1) < NEAR_SIZE)),
+      },
       old.baseSeq,
       new Set(old.naturalEdges),
     );
@@ -117,5 +123,52 @@ describe('an Empire saved on the 512 chart (landing shape 4) opens on the wide c
       expect(again.terrain.height[i]).toBe(b.terrain.height[i]);
     }
     expect(e2.relit).toEqual(e.relit);
+  }, 120_000);
+
+  // (World 07) A save on the wide chart from before the places: its outer sea had none. Opened today, its outer sea
+  // is laid anew with them, and nothing of hers is lost.
+  test('a save from before the places is laid anew with them, losing nothing', async () => {
+    const recipes = import.meta.glob<{ make: PlaceMaker; version?: number }>('/src/life/lights/places/*/*.place.ts', { eager: true });
+    const kinds = placeVersions().map(([k]) => k);
+    expect(kinds.length).toBeGreaterThanOrEqual(8);
+    // Before: no recipes, so no places (as the trunk before World 07 laid it).
+    for (const k of kinds) setPlaceMaker(k, null);
+    const before = outerHash();
+    const shelf = memoryShelf(oldRecord());
+    const b = (await bootLights(params, 10, async () => shelf))!;
+    expect(b.plan.places ?? []).toEqual([]);
+    runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => 11);
+    await new Promise((r) => setTimeout(r, 30));
+    const e = b.state.empire as { baseSeq: number; laid: [number, number][]; relit: unknown[]; naturalEdges: number[] };
+    const spent = spentIn(b.world, e, new Set(e.naturalEdges));
+    const mine = [...b.world.blocks].filter(([, p]) => !isWorlds(p.seq, e));
+    // Today: the recipes back.
+    for (const [path, r] of Object.entries(recipes)) setPlaceMaker(path.split('/').at(-2)!, r.make, r.version ?? 1);
+    expect(outerHash()).not.toBe(before);
+    const a = (await bootLights(params, 12, async () => shelf))!;
+    const e2 = a.state.empire as typeof e;
+    expect(a.state.outer).toBe(outerHash());
+    // Her pieces: every one where it was, the same, still hers; what she has spent, the same.
+    expect(mine.length).toBeGreaterThanOrEqual(45);
+    for (const [c, p] of mine) {
+      const q = a.world.blocks.get(c);
+      expect(q?.kind, `${kx(c)},${kz(c)}`).toBe(p.kind);
+      expect(isWorlds(q!.seq, e2)).toBe(false);
+    }
+    const after = spentIn(a.world, e2, new Set(e2.naturalEdges));
+    expect(after.blocks).toBe(spent.blocks);
+    expect(after.squares).toBe(spent.squares);
+    expect(after.specials).toEqual(spent.specials);
+    expect(e2.relit).toEqual(e.relit);
+    // The places stand, the world's.
+    const places = a.plan.places ?? [];
+    expect(places.length).toBeGreaterThanOrEqual(10);
+    for (const p of places) {
+      for (const c of p.cells) {
+        const q = a.world.blocks.get(c);
+        if (q) expect(isWorlds(q.seq, e2), p.id).toBe(true);
+      }
+      expect(p.cells.filter((c) => a.world.blocks.has(c)).length, p.id).toBeGreaterThan(0);
+    }
   }, 120_000);
 });

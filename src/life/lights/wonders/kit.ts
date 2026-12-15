@@ -9,6 +9,7 @@
 import { keyY, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { MAT, type Terrain } from '@/core/world';
 import { TownBuilder } from '@/scenario/builder';
+import type { Place, PlaceMark } from '@/world/big/places';
 import type { Wonder } from '@/world/big/wonders';
 import { emptyWorld, withEditsInPlace, withoutBuildGate } from '@/world/world';
 
@@ -110,5 +111,18 @@ export function handOver(b: TownBuilder, across: number, light: { x: number; y: 
     edges: [...b.world.edges],
     light,
     top,
+  };
+}
+
+/** (World 07) What was built, handed over as an ordinary place (@/world/big/places `Place`), its marks with it. */
+export function handPlace(b: TownBuilder, across: number, marks: readonly PlaceMark[]): Place {
+  return {
+    across,
+    height: b.terrain.height,
+    material: b.terrain.material,
+    blocks: [...b.world.blocks].sort((p, q) => p[1].seq - q[1].seq),
+    floors: [...b.world.floors],
+    edges: [...b.world.edges],
+    marks,
   };
 }
