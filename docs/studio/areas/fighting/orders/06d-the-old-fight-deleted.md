@@ -60,5 +60,68 @@ only), `fighting/squads/squads-fort.scene.ts`, the debug panel's battle rows, th
 `fighting/duel/`, not the fleet's rules, not `lighthouses/`.
 
 ## Asks
+1. `src/empire/jobs/types.ts` still lists `'flagship'` in `JobId`, and a comment there and in `jobs/index.ts` points at
+   the deleted `./flagship.ts`. Not my file: the jobs owner can drop them.
+2. The old fight's expedition API in `src/empire/lights/fighting/rules.ts` (`sendFleet`, `battleBegun`, `battleOver`,
+   `landing`, `fortTaken`, `fortLost`) and `Empire.sendFleet` in `src/empire/lights-api.ts` now have no caller in the
+   game. sim.ts and the rules' own tests still use them. The rules' owner can retire them; `old-fight.rules.ts`
+   (below) is what keeps old saves safe once they go.
+3. New file outside the list: `src/life/lights/fighting/fleet/old-fight.rules.ts`, a content rule that ends an old
+   save's expedition on load (`ctx.endExpedition()`, `ctx.restaff()`). It was the only way to make old saves load
+   with her ships at home without editing the fleet's rules. Its test is `old-fight.test.ts` beside it.
+4. Lighthouses: `red-fort.show.ts` keeps the tag "The Red Sails hold it: sink their longships, then storm the gate"
+   over the beacon while the fort is not beaten, even once the harbour is open and their five are sunk (seen in
+   `squads-fort.png`). Once open it might read as the storm line instead.
+5. Sea or Lighthouses: at the real Red Fort, in the chapter-6 `fleet` base, her lamp is under a quarter (only her
+   home lights are lit), so squads-fort opens with "The water is too rough beyond your light. Turn back." It is a
+   warning only; she is inside her reach and does not founder. The Red Fort's own scenes start from the same base.
+   Either those scenes should light the way (a relit lighthouse on the route), or the note should hold off while her
+   squads have a fort to storm.
+6. The Done-when grep `lights/battle` also matches `@/parts/lights/battle` (the meshes folder, used by duel, longship,
+   hulk, gun, fleet.show and figure). That folder is not the old fight and stays. With `life/lights/battle\|\.\./battle/`
+   the grep prints nothing.
+7. Beyond the import lines: `fleet.show.ts` line 4's comment now names `./afloat.ts` (the grep needed it), and
+   `src/life/lights/nations/show.ts`'s comment on `setBattleShips` no longer names the deleted folder (the Red
+   Fort's show still uses that seam). `setGarrisonAshore` there now has no caller.
 
 ## Result   (the builder fills this in, then stops)
+Done, on `studio/fighting/06d-the-old-fight-deleted`:
+- `src/life/lights/battle/` is deleted. `afloat.ts` is now `fighting/fleet/afloat.ts` (`fleetPose`, `FleetPose`,
+  `useFleetPoses`; the old fight's own poses dropped). `figure.ts` (`Trooper`) is now `fighting/squads/figure.ts`.
+  `fleet.system.ts` and `fleet.show.ts` changed their import lines only (aliased so their bodies stay as they were).
+- `src/empire/jobs/flagship.ts` and its test are deleted: only the old fight's `battle/start.ts` used `flagshipJob`.
+- `src/app/main.ts`: the `startBattle` import, the `battle` handle, its frame call and the debug `battle` getter are
+  gone; nothing else changed.
+- Scenes (`src/app/ready/battle.ts`, `src/app/lights-ready.ts`): `fleet` opens at the helm of her first boat 12
+  columns off her own pier, her three cogs astern (`astern()`, `atTheHelm()`, as fleet-fort does it), and its line
+  says so. Scene files built `from: 'fleet'` still get the plain base (cogs at the quay, no helm), and the stand-in
+  fort is gone from that base, so every scene sees the real Red Sails' fort. `seafight` opens as `fleet-fort`,
+  `landing` as `red-fort-landing`, and `relight` as `red-fort-won` (the old fight's relight moment is the Red Fort
+  won). No scene id was removed.
+- `squads-fort` is now at the real Red Fort: their five sunk and the harbour open (the Red Fort's bag, as
+  red-fort-landing writes it), her boat on the open water nearest the beach E lands on (the fleet's beach nearest
+  the gate), her two cogs astern, her boat fitted out, 16 men behind timber and the gate.
+- Old saves: `fighting/fleet/old-fight.rules.ts` ends any expedition on load. Saves taken while sailing, in the sea
+  fight or in the landing open with her ships idle at home and whole, the squads aboard again, nothing lost, and she
+  is free to order the fleet. Broken expeditions never throw, and a save with none is unchanged. A save where the
+  old fight beat the Red Sails stays beaten with the fort lit (the `save-red-sails-beaten.json` fixture). Tested in
+  `old-fight.test.ts`, plus one old save through the shell in `battle.test.ts`.
+- Lines: 33 keys removed from all eight locales: the old fight's 30 plus the three named dead keys. Each was grepped
+  in `src` first; the only remaining matches were in comments. `lines.test.ts` passes.
+- Debug panel: `src/ui/lights/debug.ts` had no row that drove only the old fight, so nothing was removed there.
+
+Pictures (1440x900, built game, port 5358, opened and looked at), in `.context/fighting-06d/`:
+`fleet.png` (at the helm by her pier, her cogs astern), `red-fort.png` (ready=red-fort-landing: one fort, one beacon,
+her ships off the beach, "Their harbour is open: land your squads"), `squads-fort.png` (at the helm off the real
+fort's beach, "E Land the squads" ring on the beach by the gate; see Asks 4 and 5 for its two notes).
+
+Checks: typecheck clean. `grep -rn "life/lights/battle\|\.\./battle/" src` prints nothing. eslint is clean on every
+changed file. Targeted tests pass: battle.test.ts, old-fight.test.ts, fighting/fleet (not fleet.sizing),
+fighting/squads (not ground.sizing), fighting/raiders, foes, guns, defences/cannon, squad and troop,
+lighthouses/red-fort, empire/jobs, shared/content.test.ts, tools/translate/lines.test.ts. Every-scene seeds 7, 1, 12
+and 23 all pass. The Free digest is unchanged (78d81893f0ac28b8e2fbbaa8dc179c134e945fb1) after the delete, after the
+locale change and at the end. Not run: the two sizing simulations (over four minutes together; nothing they import
+changed).
+
+Traps: the fleet base is shared by nine scene files, so only the stand-alone `fleet` scene opens at the helm
+(`battleScene(..., alone)`). The land act aims at `fleet.beach(gate)`, not `nation.landing`, and LAND_REACH is 16.

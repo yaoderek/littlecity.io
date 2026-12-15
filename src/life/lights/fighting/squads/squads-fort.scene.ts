@@ -12,6 +12,7 @@ import type { WorldNation } from '@/world/big/nations';
 import { NATION, SHIPS, siteOf } from '../../lighthouses/red-fort/red-fort.rules';
 import fleet from '../fleet/fleet.rules';
 import { atTheHelm, homePier, openOf } from '../fleet/scenes';
+import { fitted } from '../../sea/scenes';
 import { groundOf, writeSquads } from './scenes';
 
 /** The fort's men in this scene; how far round the fort and the beach the mist is lifted (columns). */
@@ -43,6 +44,8 @@ export default defineScene({
       },
     );
     homePier(st, seed);
+    // Her boat fitted out (oil, glass, grapnel), as at the Red Fort's harbour: her lamp carries her this far from home.
+    fitted(st);
     // Explored: the fort, its beach and the water off it.
     const beach = { x: nation.landing.x + 0.5, z: nation.landing.z + 0.5 }, mouth = { x: nation.mouth.x + 0.5, z: nation.mouth.z + 0.5 };
     for (const p of [site.middle, site.gate, beach, mouth]) st.field.look(Math.round(p.x), Math.round(p.z), SQUADS_FORT.seen);
