@@ -1,7 +1,6 @@
 // The prepared scene of the working yards (Stage 4, pieces owner): `?empire=new&ready=works`.
 //
-// The chapter 2 town of `ready=town`, its home Flag planted on the plaza, and then, by real edits as a player
-// lays them (src/rules/roles/work-yard.lib.ts):
+// The chapter 2 town of `ready=town`, and then, by real edits as a player lays them (src/rules/roles/work-yard.lib.ts):
 //
 //   a sawpit     a small house at the edge of a wood, two squares of Path beside it joined to nothing:
 //                staffed, its sawyers at the saw and planks racked under its shed
@@ -232,24 +231,12 @@ export function roleAt(st: Stage, [x, z]: Col): string | null {
   return id === undefined ? null : (plans.shape.roles.get(id)?.role ?? null);
 }
 
-/** Builds the scene: the chapter 2 town, its Flag, the yards. */
+/** Builds the scene: the chapter 2 town and the yards. */
 export function worksScene(st: Stage, town: (st: Stage) => unknown): Works {
   town(st);
-  // What the player earned by chapter 5 (WRITTEN, as the other scenes: see Stage.grant), the Flag bought and
-  // planted on the plaza as chapter 2 ends, the fire built up to light the land round.
+  // What the player earned by chapter 5 (WRITTEN, as the other scenes: see Stage.grant), the fire built up to
+  // light the land round.
   st.grant({ gold: 9000, blocks: 300 });
-  st.e.buySpecial('flag');
-  const plaza = st.at.get('plaza') ?? [];
-  const cx = plaza.reduce((a, c) => a + c[0], 0) / Math.max(1, plaza.length), cz = plaza.reduce((a, c) => a + c[1], 0) / Math.max(1, plaza.length);
-  for (const [x, z] of [...plaza].sort((p, q) => Math.hypot(p[0] - cx, p[1] - cz) - Math.hypot(q[0] - cx, q[1] - cz))) {
-    const was = st.b.world;
-    try {
-      st.b.put('flag', x, z);
-      break;
-    } catch {
-      st.b.world = was;
-    }
-  }
   while (st.feedFire());
   st.look();
   const town0 = [...st.at.values()].flat();

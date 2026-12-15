@@ -39,7 +39,6 @@ import { raidsOf } from '../raid/raids';
 import type { Board, Chain, PlanStep } from '../town/board';
 import { reaches } from '../town/hands';
 import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire } from './empire';
-import { flagOn } from './flag.system';
 import { coinFrom, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
@@ -511,15 +510,6 @@ export default defineSystem<State>({
       return;
     }
     step(st, dt);
-    // (Home 06b4) While the town gathers at the Flag and the banner runs up, no bubble asks for a tap: the
-    // moment is hers. They come back as they were once the banner is up.
-    const flag = flagOn(ctx.stage)?.phase;
-    if (flag === 'gather' || flag === 'raise') {
-      st.pool.begin();
-      st.pool.end();
-      st.drawnAt.clear();
-      return;
-    }
     draw(st, signals.time.seconds, dt);
   },
   dispose(st) {

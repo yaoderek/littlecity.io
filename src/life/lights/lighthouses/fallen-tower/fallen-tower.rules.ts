@@ -1,5 +1,5 @@
 // The Fallen Tower, number 3 of the chain (docs/studio/areas/lighthouses.md, "The ten"): a ruined tower on an
-// island's headland. Its gift: a Flag found under the fallen stones, in her tray once, for a second town there.
+// island's headland. Its gift: a Monument found under the fallen stones, in her tray once (a Flag until the Flag was cut, Slice 03b).
 // (Slice 01: lit the plain way, E at it with its gold; nothing is carried out to it any more.)
 //
 // The chain does the rest (src/empire/lights/lighthouses/claim.ts): its place, dead, lit; the gold taken whole;
@@ -13,7 +13,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 
 /** Its number in the chain. */
 export const N = 3;
-/** Under the fallen stones: Flags into her tray, once, when it is relit. */
+/** Under the fallen stones: a Monument into her tray, once, when it is relit. */
 export const UNDER_THE_STONES = 1;
 
 export default defineRules<object, LighthouseHandle>({
@@ -24,7 +24,7 @@ export default defineRules<object, LighthouseHandle>({
       n: N,
       name: 'fallen-tower',
       gold: CHAIN.gold[N - 1]!,
-      gift: () => ctx.givePiece('flag', UNDER_THE_STONES),
+      gift: () => ctx.givePiece('monument', UNDER_THE_STONES),
     });
     return {
       api: {

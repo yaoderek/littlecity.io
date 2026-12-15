@@ -64,7 +64,6 @@ import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 import { setClearLand } from '@/life/lights/shore/clear';
 import { runOnOf } from '@/life/lights/shore/runon';
-import { createFlagMoment, type FlagMoment } from '@/ui/lights/flag-moment';
 import { shoreRock } from '@/life/lights/shore/rock';
 import { lendingOn } from '@/life/lights/work/lend.system';
 import { startSea, type Sea } from '@/life/lights/sea/start';
@@ -354,8 +353,6 @@ function followSky(run: LightsRun): void {
 // felled trees) live as long as the empire on one world: made once there is an interface to put them in
 // (src/app/lights.ts, startLightsJobs), stepped once a frame (the frame loop below).
 let jobs: EmpireJobs | null = null;
-/** Shore (Round A): the flag's moment (src/ui/lights/flag-moment.ts). */
-let flagMoment: FlagMoment | null = null;
 /** Defence owner: the gun job's bubbles and the raids' dev handle (null outside Empire). */
 let defence: LightsDefence | null = null;
 function syncJobs(): void {
@@ -1147,12 +1144,6 @@ function frame(now: number): void {
   lightsRun?.frame(real * speed);
   // Platform 10: never short. Every price was paid above; gold and Blocks are topped back up through the rules.
   if (debugOn?.neverShort && lightsRun) keepTopped(lightsRun.empire);
-  // Shore (Round A, mend 11, marked): the flag's moment: the view eases to it once, the interface put away while it runs up.
-  if (lightsRun && ui && view.nav && !flagMoment) {
-    const nav = view.nav;
-    flagMoment = createFlagMoment({ stage: view.stage, getCamera: () => view.getCamera(), aim: (p) => nav.aim(p), hud: ui.hud, blocks: () => game.world.blocks.keys() });
-  }
-  flagMoment?.frame();
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
   // Voyage owner (Stage 2, marked): the boat sails on real time (the town's clock may be held).

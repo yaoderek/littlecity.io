@@ -75,7 +75,6 @@ import { setAtHelm } from '../at-helm/at-helm';
 import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import './sea.css';
-import { flagOn } from '../flag.system';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
@@ -420,8 +419,6 @@ export function startSea(host: SeaHost): Sea {
     if (!tow) {
       // (A save opened with her pier standing: she lies there already.)
       if (seaAge < 1.2) return void layAtBerth();
-      // (Home 06b8) Not while the Flag goes up: the view stays on her town's moment, and she is floated round after.
-      if ((flagOn(view.stage)?.phase ?? null) !== null) return;
       if ((towIn -= dt) > 0) return;
       towIn = 0.5;
       const pts = towWay();

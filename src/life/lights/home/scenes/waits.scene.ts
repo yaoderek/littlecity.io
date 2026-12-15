@@ -6,8 +6,8 @@ import { defineScene } from '@/app/ready/scene';
 import ripe, { PAST_RIPE } from './ripe.scene';
 import { pastMarks } from './settlers.scene';
 
-/** The town's waits (the guide's steps of Home 06b3, and the Windmill's saving): left to say in this scene. */
-export const WAITS: readonly string[] = ['town-ripe', 'town-homes', 'wish-goods', 'chain-save'];
+/** The town's waits (the guide's steps of Home 06b3): left to say in this scene. */
+export const WAITS: readonly string[] = ['town-ripe', 'town-homes'];
 
 export default defineScene({
   id: 'waits',

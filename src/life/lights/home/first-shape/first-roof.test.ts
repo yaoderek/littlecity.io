@@ -63,7 +63,6 @@ describe('the first roof, on fifty landings', () => {
         expect(st.e.blocks, why).toBe(5);
         expect((st.e.snapshot() as { discovered: string[] }).discovered, why).toEqual([]);
         expect(contentOf(st.e, rules)!.found(), why).toEqual([]);
-        expect(st.e.knows('almanac'), why).toBe(false);
       }
     });
   }

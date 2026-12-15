@@ -199,26 +199,6 @@ try {
       await play(1000);
       await shot('discovery: blocks and gold flying to the counts');
       await play(4000);
-      // The flag.
-      await act((t) => {
-        const lc = window.__lc, grid = window.__grid;
-        const c = grid.key(t.x0 + 3, t.y, t.z0 + 2);
-        window.__flagOk = lc.edit({ type: 'placeBlock', cell: c, kind: 'flag', color: 'auto', from: null });
-      }, town);
-      await play(3000);
-      console.log('flag:', JSON.stringify(await act(async () => {
-        const { flagOn } = await import('/src/life/lights/flag.system.ts');
-        const { raidsOf } = await import('/src/life/raid/raids.ts');
-        const st = window.__lc.view.stage;
-        const b = raidsOf(st).board;
-        const people = b ? b.crowd.people : [];
-        return { on: flagOn(st), board: !!b, people: people.length, modes: people.map((p) => `${p.mode}:${p.visible}:${b.claimedBy(p)?.id ?? '-'}:${b.plans.get(p)?.chain.id ?? '-'}`).slice(0, 12) };
-      })));
-      await shot('the town gathers at the bare pole');
-      await play(9000);
-      await shot('the banner running up');
-      await play(4500);
-      await shot('hats in the air');
       await play(6000);
       // The mood.
       await act(() => (window.__fake.happiness = 85));
@@ -227,7 +207,6 @@ try {
       await act(() => (window.__fake.happiness = 20));
       await play(7000);
       await shot('an unhappy town: shutters shut, people hurrying');
-      console.log('flag placed:', await act(() => window.__flagOk));
     },
     async landfall() {
       await act(() => window.__lc.signals.hold('day'));

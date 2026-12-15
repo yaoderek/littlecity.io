@@ -1,4 +1,4 @@
-// The Fallen Tower's rules (number 3: its gold, lit at once; a Flag once) through
+// The Fallen Tower's rules (number 3: its gold, lit at once; a Monument once) through
 // createEmpire, and its prepared scene opened as the shell opens it (`readyScene`, seed 7).
 import { describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
@@ -31,7 +31,7 @@ function opened(over: Record<string, unknown> = {}): Empire {
   e.setFinds(FINDS);
   return e;
 }
-const tray = (e: Empire) => e.specials().find((s) => s.piece === 'flag')?.held ?? 0;
+const tray = (e: Empire) => e.specials().find((s) => s.piece === 'monument')?.held ?? 0;
 function heard<K extends keyof EmpireEvents>(e: Empire, k: K): EmpireEvents[K][] {
   const got: EmpireEvents[K][] = [];
   e.on(k, (p) => got.push(p));
@@ -39,7 +39,7 @@ function heard<K extends keyof EmpireEvents>(e: Empire, k: K): EmpireEvents[K][]
 }
 
 describe('The Fallen Tower', () => {
-  test('dead; E with the gold lights it at once; lit; a Flag once, in her tray before chapter 5', () => {
+  test('dead; E with the gold lights it at once; lit; a Monument once, in her tray before chapter 5', () => {
     const e = opened();
     const me = contentOf(e, fallenTower)!;
     expect(me.place).toMatchObject({ n: 3, id: 'beacon-3' });
@@ -69,7 +69,7 @@ describe('The Fallen Tower', () => {
     expect(e.gold).toBe(GOLD - 1);
   });
 
-  test('lit in an old save: lit, never given its Flag', () => {
+  test('lit in an old save: lit, never given its gift', () => {
     const e = opened({ relit: [...LIT, { id: 'beacon-3', x: 160, z: 100 }] });
     expect(contentOf(e, fallenTower)!.state()).toBe('lit');
     expect(e.relight('beacon-3')).toBeNull();
@@ -84,7 +84,7 @@ describe('The Fallen Tower', () => {
   });
 
   test('its gift line', () => {
-    expect(lines.byLang.en['fallen-tower.gift']).toBe('Under the fallen stones: a Flag');
+    expect(lines.byLang.en['fallen-tower.gift']).toBe('Under the fallen stones: a Monument');
   });
 });
 
@@ -108,11 +108,11 @@ describe("The Fallen Tower's scene", () => {
     expect(me.state()).toBe('dead');
     expect(e.relightBlock(at.id)).toBeNull();
     const gifts = heard(e, 'lighthouseGift');
-    // (Unseen by this test's empire, the home Flag planted in chapter 2 still counts as held: compare.)
-    const flags = tray(e);
+    // (Any Monument already held counts too: compare.)
+    const had = tray(e);
     expect(e.relight(at.id)).not.toBeNull();
     expect(gifts).toEqual([{ id: at.id, name: 'fallen-tower' }]);
-    expect(tray(e)).toBe(flags + UNDER_THE_STONES);
+    expect(tray(e)).toBe(had + UNDER_THE_STONES);
     expect(e.specials().find((s) => s.piece === 'lighthouse')?.held ?? 0).toBe(0); // number 2 lit without its gift
   });
 });

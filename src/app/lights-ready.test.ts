@@ -4,12 +4,11 @@
 // fails, the scene no longer shows what its card says, and the scene (not the test) is what to mend.
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
-import { mayBuild } from '@/empire/light';
 import type { Empire } from '@/empire/lights-api';
 import { createVoyage } from '@/empire/voyage/voyage';
 import { FIND_REACH } from '@/world/big/finds';
 import { resolveDressing, resolveShape } from '@/resolve/index';
-import { applyEdit, canApply, setBuildGate } from '@/world/world';
+import { setBuildGate } from '@/world/world';
 import { landingsOf, planRaid, raidField } from '@/life/raid/site';
 import { CUT_SCENES, FOUND, readyBoot, readyScene, SCENES, type SceneId } from './lights-ready';
 import { runLights, skyNow, type LightsBoot, type LightsRun } from './lights';
@@ -60,9 +59,11 @@ describe('prepared scenes', () => {
       expect(kept.has(to), `${cut} -> ${to}`).toBe(true);
     }
     const say: string[] = [];
-    const b = readyBoot(new URLSearchParams('empire=new&ready=take-on'), NOW, say);
-    expect(say.join(' ')).not.toContain('No prepared scene');
-    expect(b.state.empire).toBeTruthy();
+    for (const cut of ['take-on', 'flag', 'almanac']) {
+      const b = readyBoot(new URLSearchParams(`empire=new&ready=${cut}`), NOW, say);
+      expect(say.join(' '), cut).not.toContain('No prepared scene');
+      expect(b.state.empire, cut).toBeTruthy();
+    }
   });
 
   test('night: chapter 1, one house, the first night just fallen, five spars on the sand to throw on', () => {
@@ -104,12 +105,11 @@ describe('prepared scenes', () => {
     expect(e.fire.price).not.toBeNull();
     expect(e.gold).toBeGreaterThanOrEqual(e.fire.price!);
     expect(e.gold).toBeGreaterThanOrEqual(e.blockPrice(1));
-    // One more tree and one more fish teaches each trade; the flag is held, not raised (2 of 3).
+    // One more tree and one more fish teaches each trade. (Slice 03b: no Flag is held; the Flag is cut.)
     const a = Object.fromEntries(e.apprentices().map((x) => [x.trade, x]));
     expect(a.woodcutter!.of - a.woodcutter!.done).toBe(1);
     expect(a.fisher!.of - a.fisher!.done).toBe(1);
-    expect(e.goal.done).toBe(2);
-    expect(e.specials().find((s) => s.piece === 'flag')?.held).toBe(1);
+    expect(e.specials().some((s) => (s.piece as string) === 'flag')).toBe(false);
     // A settlers' boat due soon; an empty home for her.
     expect(e.homes).toBeGreaterThan(e.people);
     expect(e.boatDue).not.toBeNull();
@@ -126,20 +126,6 @@ describe('prepared scenes', () => {
     frames(30);
     expect(e.people).toBeGreaterThan(sizesPeople);
     expect(e.producers().filter((p) => p.kind !== 'route').every((p) => p.staffed && p.worker !== null), JSON.stringify(e.producers().map((p) => `${p.kind}:${p.worker}`))).toBe(true);
-  });
-
-  test('flag: the planted flag is a legal edit that meets chapter 2 and opens chapter 3', () => {
-    const r = readyScene('flag', 7, NOW);
-    expect(r.then?.flag).toBeDefined();
-    const { run, e } = open(r.boot);
-    expect(e.chapter).toBe(2);
-    const edit = { type: 'placeBlock', cell: r.then!.flag, kind: 'flag', color: 'auto', from: null } as const;
-    setBuildGate((x) => mayBuild(run.landMask, x));
-    expect(canApply(r.boot.world, r.boot.terrain, edit)).toEqual({ ok: true });
-    expect(e.allows([edit]).ok).toBe(true);
-    const w = applyEdit(r.boot.world, r.boot.terrain, edit);
-    run.update(w, resolveShape(w, r.boot.terrain));
-    expect(e.chapter).toBe(3);
   });
 
   test('voyage: chapter 3, the boat mended at her berth, 1,200 gold, a wreck found and not salvaged', () => {
