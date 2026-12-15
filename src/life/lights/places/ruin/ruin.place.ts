@@ -16,20 +16,25 @@ export function make(_variant: number, seed: number): Place {
     // The hall's walls, 7 by 7, gaps where they fell; the north wall two high.
     for (let i = 0; i < 7; i++) {
       const x = 7 + i, z = 7 + i;
-      if (i !== 3) stone(x, y, 7), stone(x, y + 1, 7);
+      if (i !== 3) {
+        stone(x, y, 7);
+        stone(x, y + 1, 7);
+      }
       if (i % 3 !== 1) stone(7, y, z);
       if (i % 2 === 0) stone(13, y, z);
       if (i < 2 || i > 4) stone(x, y, 13);
     }
     // The arch over the north door.
-    stone(9, y + 1, 7), stone(11, y + 1, 7);
+    stone(9, y + 1, 7);
+    stone(11, y + 1, 7);
     attempt(() => b.block('arch', 10, y + 1, 7, { color: STONE }));
     // Bits of the walls broken.
     for (const [x, z] of [[7, 9], [13, 12], [12, 13], [8, 13]] as const) broken(b, x, y, z, 2);
     broken(b, 13, y + 1, 7, 1);
     // A row of fallen columns south of the hall, one still up.
     for (const x of [8, 10, 12]) attempt(() => b.block('pillar', x, b.ground(x, 15), 15));
-    broken(b, 8, b.ground(8, 15), 15, 3), broken(b, 12, b.ground(12, 15), 15, 3);
+    broken(b, 8, b.ground(8, 15), 15, 3);
+    broken(b, 12, b.ground(12, 15), 15, 3);
     // The plinth at its heart.
     stone(10, y, 10);
     scatterTrees(b, roll, 0.2, (x, z) => x >= 6 && x <= 14 && z >= 6 && z <= 16);

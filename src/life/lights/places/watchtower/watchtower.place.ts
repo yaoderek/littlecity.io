@@ -17,7 +17,10 @@ export function make(variant: number, seed: number): Place {
     (b): PlaceMark[] => {
       const y = b.ground(4, 4);
       for (let f = 0; f < 3; f++) attempt(() => b.block('tower', 4, y + f, 4));
-      if (variant === 0) broken(b, 4, y + 2, 4, 2), broken(b, 4, y + 1, 4, 1);
+      if (variant === 0) {
+        broken(b, 4, y + 2, 4, 2);
+        broken(b, 4, y + 1, 4, 1);
+      }
       return [
         { kind: 'find', x: 4, y, z: 5 },
         { kind: 'pier', x: 4, y: 0, z: 7 },
