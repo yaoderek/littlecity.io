@@ -43,8 +43,8 @@ winnable by playing it the plain way.
 Seen in the built game at 1440 × 900, every picture opened, in `.context/lighthouses-08c/`. A commit after each line.
 1. Every squad lands, the ships close on the beach, with a test (two cogs with squads, one far: after E and a wait,
    both squads ashore, no two hulls overlapping).
-2. The gate winnable: five runs by script from `ready=red-fort` on seed 7 (08b's driver,
-   `.context/lighthouses-08b/play.mjs` in its worktree, copied into yours), the way Derek plays (W/A/D, mouse turns,
+2. The gate winnable: five runs by script from `ready=red-fort` on seed 7 (08b's driver is gone with
+   its worktree; write yours in `src/life/lights/lighthouses/red-fort/testing/play.mjs` and commit it), the way Derek plays (W/A/D, mouse turns,
    click fires, E lands). Say for each: won or not, the time, ships lost, men lost. At least four of five won.
 3. The pier tags, with a test; the four seeds' scenes with her ships.
 4. Pictures: `fight.png` (the longships out, rings, smoke, her fleet firing), `gate.png` (the squads at the gate,
