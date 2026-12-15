@@ -220,34 +220,41 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     active = [...running.values()];
   };
 
+  /** One system's sync a step (see LifeRuntime.syncSteps). */
+  function* syncSteps(next: Town): Generator<void, void> {
+    if (!systemCtx) {
+      systemCtx = { stage, signals, seed: next.shape.world.seed };
+      const ok: System[] = [];
+      for (const s of systems) {
+        try {
+          systemState.set(s, s.create(systemCtx));
+          ok.push(s);
+        } catch (error) {
+          report(`system '${s.id}' (create)`, error);
+        }
+      }
+      systems = ok;
+    }
+    for (const s of systems) {
+      try {
+        s.sync?.(systemState.get(s), next, town, systemCtx);
+      } catch (error) {
+        report(`system '${s.id}' (sync)`, error);
+      }
+      yield;
+    }
+    syncItems(next);
+    town = next;
+  }
   return {
     get counts() {
       return { behaviours: active.length, systems: systems.length };
     },
     sync(next) {
-      if (!systemCtx) {
-        systemCtx = { stage, signals, seed: next.shape.world.seed };
-        const ok: System[] = [];
-        for (const s of systems) {
-          try {
-            systemState.set(s, s.create(systemCtx));
-            ok.push(s);
-          } catch (error) {
-            report(`system '${s.id}' (create)`, error);
-          }
-        }
-        systems = ok;
-      }
-      for (const s of systems) {
-        try {
-          s.sync?.(systemState.get(s), next, town, systemCtx);
-        } catch (error) {
-          report(`system '${s.id}' (sync)`, error);
-        }
-      }
-      syncItems(next);
-      town = next;
+      const steps = syncSteps(next);
+      while (!steps.next().done);
     },
+    syncSteps,
     update(dt) {
       if (systemCtx) {
         for (let i = 0; i < systems.length; i++) {

@@ -99,3 +99,87 @@ What is left, biggest first (the next orders):
 - The river-barge rule's fact (0.5 to 1 s of the start's dressing), the first frame's meshes (`syncShape` 0.7 s),
   about 2 s of idle before the first frame (likely the shaders built before `started()`), silhouettes built for
   every chunk, and the survivor towns in `nearWorld` (0.8 s; they could build in place too).
+
+## 14b Result: no stutter while sailing (item 1 and the loader; items 2 and 3 not reached)
+
+Measured in the built game (`vite build --minify false`, `tools/empire-speed.mjs` through `tools/turn.sh gpu`,
+1440 × 900 at 1x). `lights/main` c38d612f is "before". "After" is this branch. Both were run on the same loaded Mac,
+back to back. The GPU is shared with other sessions, so a single run varies by about ±10 frames over 25 ms.
+
+Sailing in open sea (`--scenes open-sea --settle 6 --sail 200,440`, which glides her straight at the colossus;
+25 s, the frames while sailing):
+
+| run | frames | p95 | p99 | worst | over 25 ms | over 50 ms |
+|---|---|---|---|---|---|---|
+| before, `--fast 6` (reaches 192,294) | 1176 | 50.0 | 83.4 | 183 | 143 | 44 |
+| after, `--fast 6` | 1403 | 16.8 | 50.0 | 133 | 56 | 7 |
+| before, `--fast 14` (past the colossus, 208,513) | 1230 | 50.0 | 83.4 | 183 | 102 | 51 |
+| after, `--fast 14` | 1406 | 16.8 | 50.0 | 150 | 60 | 9 |
+
+Before this change, the quality governor dropped two levels on the plain sail because of the stutter. After it,
+it stays at level 0. The frame laps were timed inside the frame (temporary laps, now removed). Frames whose own
+dressing work (not drawing, not life's update) went over 25 ms fell from 51 to 10 in a 25 s sail.
+
+The start is unchanged: open-sea's first frame is 6.6 to 6.9 s before and 6.9 to 7.6 s after (noise). The guns
+scene (`?empire=new&ready=colossus-guns&seed=7`) goes from 8.90 to 7.57 s.
+
+What made the stutter, and what was done:
+1. **A district's dressing in one poll** (40 to 90 ms):
+   - The rule engine can now be stepped: `dressingStageSteps` in `src/resolve/engine/run.ts` and
+     `dressingRuleSteps` in `src/resolve/index.ts`. Each step runs one rule and the plan is the very same one.
+   - The district resolver dresses the nearest wanted district a slice at a time: `DressFocus.slice`, 4 ms a
+     frame (`DRESS_SLICE_MS` in main.ts). It hands the district on once it is complete. DRESS_NEAR 120 is already
+     past the stream's full chunks (96), so the district is ready before she sees it.
+   - Without a slice (Free, tests, the ready scenes' own resolver) nothing changes.
+2. **The garrison's patrol**: every castle flooded the whole map and searched every graph node (`patrolOf`,
+   60 to 80 ms whenever the dressing changed). It now looks only round its castle, with an area index of the
+   graph's nodes (`src/life/people/troop.ts`); the patrols are identical, checked against the old code over
+   every test castle. The garrison's router is only made when a rider rides.
+3. **Handing a dressing on all at once** (view, life, the rules and the interface in one frame):
+   - A dressing that came only of her sailing near now goes to the view in the first frame. Life follows over
+     the next frames, 5 ms a frame (`LifeRuntime.syncSteps`, one system a step). The rules (`lightsRun.dressed`)
+     and the interface come in the frame after that.
+   - No other dressing is worked out meanwhile, unless an edit was made; an edit's dressing goes ahead whole.
+   - The 32-column resync of life that follows the view also goes a few systems a frame in Empire.
+4. **The meshes of a district come into view**: `drawSeen` builds them 4 ms a frame on a big map (`SEEN_MS`,
+   src/render/index.ts), not all in one frame.
+5. **The world map's first upload** waited 119 ms for the graphics card on three's anisotropy query. That is
+   now asked once at the start.
+
+The loader in the guns scenes (item 4):
+- On a big map, the first build of what is in view (`firstBuild`, 8 ms a frame) ran until nothing visible was
+  left. In a busy scene, what kept coming into view kept it going, and `started()` stayed false with the sketch
+  over the play.
+- It now ends at most 4 s after the first frame was asked for; the rest is drawn 4 ms a frame.
+- Picture: `.context/platform-14b/colossus-guns-after.png` shows the guns scene playing with the loader gone.
+
+Checks:
+- Typecheck clean; eslint clean on the changed files.
+- Free build digest unchanged (`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`).
+- Tests pass: districts-lazy (one new test: with a slice, a district coming near is dressed over many polls,
+  none past its budget, and comes out the same as dressed whole), districts, engine run, troop, garrison,
+  runtime, pace, save, debug-save, no-throw 001-010, opening/before.
+
+Traps:
+- A `const` at module level in main.ts that is used by code running at load (the `setDressFocus` call) must be
+  declared above it. The bundle turns it into `var`, and the value is silently `undefined`, not an error.
+- Frame gaps in a headless browser here include other sessions' GPU work. To tell what is ours, use the JS time
+  inside the frame.
+
+What is left in sailing, biggest first:
+- **The harbour** (`src/life/ships/visit.ts`, `begin`): a ship starting a visit builds `planningField` over the
+  whole map (`obstacleColumns` and a `seaField` distance transform) and plans its way in from the map edge.
+  That costs 110 to 130 ms, once or twice in 25 s, and it grows fourfold at 1024 × 1024. Cache the base mask by
+  shape, or plan inside a window round the berth, or step it like `wayOutSteps`.
+- **One frame of 30 to 45 ms** a district: `view.setDressing` and the district join (`joinDressings`) walk the
+  whole world's dressing, and so does the stream's `itemsIn` index. They need a dressing that changes by
+  district, not a new whole one.
+- **Single heavy items**: one prop generator call can take 50 ms (`propOutput` in drawSeen), and a big
+  structure in a chunk coming in can take 40 to 60 ms (`stepArrival`). Neither can be cut by a budget. They need
+  to be built once and kept, like `BIG`/`HEAVY_MS`, or built ahead.
+- **One system's sync** can still be 20 to 26 ms in a step (people or garrison): `syncSteps` cannot split it.
+- **Items 2 and 3 of this order were not reached**:
+  - the far districts' shape resolve at the start (1.7 to 2 s, wonders 90%);
+  - the ready scenes' own whole-world resolver (`lights-ready.ts`).
+
+  Their notes in the Result above still stand.

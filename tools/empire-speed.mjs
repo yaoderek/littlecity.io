@@ -6,7 +6,7 @@
 //
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
-//        [--width 1440 --height 900]
+//        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]]
 //
 // For each scene, at 1440 × 900 and 1x (Derek's screen): the page's load, the loader gone (the first frame
 // drawn), then `seconds` of frame gaps (median, 95th, worst, frames over 50 ms) with the governor running
@@ -62,7 +62,7 @@ try {
         // no storage
       }
       const w = window;
-      w.__speed = { done: 0, gaps: [], longTasks: [], levelAt: [], lastLevel: -1 };
+      w.__speed = { done: 0, gaps: [], frames: [], longTasks: [], levelAt: [], lastLevel: -1 };
       const watch = () => {
         const el = document.querySelector('.lc-loading');
         if (!el) return false;
@@ -75,7 +75,10 @@ try {
       if (!watch()) document.addEventListener('DOMContentLoaded', watch);
       let last = 0;
       const tick = (t) => {
-        if (w.__speed.done && last) w.__speed.gaps.push(t - last);
+        if (w.__speed.done && last) {
+          w.__speed.gaps.push(t - last);
+          w.__speed.frames.push([t, t - last]);
+        }
         const q = w.__lc?.quality?.();
         if (q && q.level !== w.__speed.lastLevel) {
           w.__speed.lastLevel = q.level;
@@ -120,11 +123,55 @@ try {
       await page.waitForTimeout(Number(flags['profile-after']) * 1000);
       summarize((await after.send('Profiler.stop')).profile);
     }
+    let sailFrom = 0;
+    let sailProf = null;
+    if (flags.sail) {
+      if (flags.settle) await page.waitForTimeout(Number(flags.settle) * 1000);
+      if (flags['profile-sail']) {
+        sailProf = await ctx.newCDPSession(page);
+        await sailProf.send('Profiler.enable');
+        await sailProf.send('Profiler.setSamplingInterval', { interval: 200 });
+        await sailProf.send('Profiler.start');
+      }
+      // (Platform 14b) Sailing at full speed: her course set for a far point (`--sail x,z`), the frames counted
+      // from then on (the stutter of districts coming near). `--fast v` instead glides her straight there at v columns
+      // a second (her top is about 2.6; the helm's course may stop short in the mist).
+      const [sx, sz] = String(flags.sail).split(',').map(Number);
+      sailFrom = await page.evaluate(([x, z, fast]) => {
+        const lc = window.__lc;
+        lc.sea?.takeHelm();
+        const ok = lc.sea?.sail({ id: 'speed', kind: 'shoal', x, z });
+        if (fast > 0) {
+          // A stress: she glides straight for (x, z) at `fast` columns a second, whatever the helm would do.
+          const v = lc.sea.voyage;
+          const b0 = v.boat;
+          const len = Math.hypot(x - b0.x, z - b0.z), ux = (x - b0.x) / len, uz = (z - b0.z) / len;
+          let last = performance.now();
+          const push = (t) => {
+            const dt = Math.min(0.1, (t - last) / 1000);
+            last = t;
+            const b = v.boat;
+            if (Math.hypot(x - b.x, z - b.z) > 2) {
+              b.x += ux * fast * dt;
+              b.z += uz * fast * dt;
+              b.heading = Math.atan2(uz, ux);
+            }
+            requestAnimationFrame(push);
+          };
+          requestAnimationFrame(push);
+        }
+        window.__speed.sailing = performance.now();
+        window.__speed.sailOk = ok;
+        return window.__speed.sailing;
+      }, [sx, sz, Number(flags.fast ?? 0)]);
+    }
     await page.waitForTimeout(seconds * 1000);
+    if (sailProf) summarize((await sailProf.send('Profiler.stop')).profile);
     const r = await page.evaluate(() => {
       const q = window.__lc?.quality?.();
       const c = window.__lc?.costs?.() ?? [];
-      return { levelAt: window.__speed.levelAt, gaps: window.__speed.gaps, longTasks: window.__speed.longTasks, level: q?.level ?? null, levels: q?.levels ?? [], costs: c };
+      const b = window.__lc?.sea?.voyage?.boat;
+      return { boat: b ? [Math.round(b.x), Math.round(b.z)] : null, sailOk: window.__speed.sailOk, levelAt: window.__speed.levelAt, gaps: window.__speed.gaps, longTasks: window.__speed.longTasks, level: q?.level ?? null, levels: q?.levels ?? [], costs: c };
     });
     // The steady part: the last two thirds of the window (the first third is the stream and the dressing arriving).
     const g = r.gaps;
@@ -142,6 +189,15 @@ try {
         ` | long tasks after: ${r.longTasks.filter((x) => x[0] >= start.done).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t, d]) => `${d} ms at +${((t - start.done) / 1000).toFixed(1)}s`).join(', ')}` +
         (errors.length ? `  | errors ${errors.length}: ${errors[0]}` : ''),
     );
+    if (sailFrom) {
+      // Every frame gap since she set sail, the worst ten with when.
+      const sail = await page.evaluate((from) => window.__speed.frames.filter((f) => f[0] >= from), sailFrom);
+      const gs = sail.map((f) => f[1]);
+      console.log(
+        `  sailing (${r.sailOk ? 'course set' : 'NO COURSE'}, now at ${r.boat}): ${gs.length} frames, median ${pct(gs, 0.5).toFixed(1)} p95 ${pct(gs, 0.95).toFixed(1)} p99 ${pct(gs, 0.99).toFixed(1)} worst ${Math.max(...gs).toFixed(0)} ms, over 25: ${gs.filter((x) => x > 25).length}, over 50: ${gs.filter((x) => x > 50).length}` +
+          ` | worst: ${[...sail].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([t, d]) => `${d.toFixed(0)}@${((t - sailFrom) / 1000).toFixed(1)}s`).join(' ')}`,
+      );
+    }
     if (shots) await page.screenshot({ path: path.join(shots, `${label}-${name}.png`) });
     await ctx.close();
   }
@@ -176,5 +232,40 @@ function summarize(profile) {
   }
   const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => `    ${(us / 1000).toFixed(0).padStart(6)} ms  ${k}`).join('\n');
   console.log('  self time, top 25:\n' + top(self, 25));
+  // (Platform 14b) The long stretches of work (no idle between samples for over 30 ms): the time inside them by
+  // function (inclusive), and the five longest, each with its own top.
+  const runs = [];
+  let cur = null;
+  for (let i = 0; i < profile.samples.length; i++) {
+    const id = profile.samples[i];
+    const us = dt[i + 1] ?? 0;
+    const idle = byId.get(id).callFrame.functionName === '(idle)';
+    if (idle) {
+      if (cur && cur.us > 30000) runs.push(cur);
+      cur = null;
+      continue;
+    }
+    cur ??= { us: 0, ids: [] };
+    cur.us += us;
+    cur.ids.push([id, us]);
+  }
+  if (cur && cur.us > 30000) runs.push(cur);
+  const inclOf = (ids) => {
+    const m = new Map();
+    for (const [id, us] of ids) {
+      const seen = new Set();
+      for (let p = id; p !== undefined; p = parent.get(p)) {
+        const kk = nameOf(byId.get(p));
+        if (seen.has(kk)) continue;
+        seen.add(kk);
+        m.set(kk, (m.get(kk) ?? 0) + us);
+      }
+    }
+    return m;
+  };
+  if (runs.length) {
+    console.log(`  long stretches: ${runs.length}, ${(runs.reduce((a, r) => a + r.us, 0) / 1000).toFixed(0)} ms in all; inside them, top 40:\n` + top(inclOf(runs.flatMap((r) => r.ids)), 40));
+    for (const r of [...runs].sort((a, b) => b.us - a.us).slice(0, 4)) console.log(`  one of ${(r.us / 1000).toFixed(0)} ms:\n` + top(inclOf(r.ids), 22));
+  }
   console.log('  inclusive, top 45:\n' + top(incl, 45));
 }

@@ -208,8 +208,9 @@ function newFigure(stage: LifeStage, look: Look, ink: string): Figure {
 function build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Parameters<typeof createTroop>[3]): Garrison[] {
   const nav = dressing.nav;
   const castles = findCastles(shape, nav);
-  const router = createRouter(nav);
-  const squares = dressing.sockets.filter((s) => s.type === 'haunt-square').map((s) => nav.nodeAt.get(s.cell)).filter((n): n is number => n !== undefined);
+  // (Platform 14b) The router and the squares only when a rider rides (each costs the whole world's graph).
+  let router: ReturnType<typeof createRouter> | null = null;
+  let squares: number[] | null = null;
   const out: Garrison[] = [];
   for (const a of dressing.actors) {
     if (a.type !== 'garrison' && a.type !== 'rider') continue;
@@ -232,6 +233,8 @@ function build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Par
         return { look, rig: rigOf(look), fig: null };
       });
     } else {
+      router ??= createRouter(nav);
+      squares ??= dressing.sockets.filter((s) => s.type === 'haunt-square').map((s) => nav.nodeAt.get(s.cell)).filter((n): n is number => n !== undefined);
       const track = rideOf(nav, router, castle, squares);
       // Nowhere to ride (no street from the gate): the horse still stands tethered by it.
       const tether = tetherOf(nav, castle);

@@ -548,6 +548,7 @@ function open(next: GameStart): void {
   mischief.detach();
   const { seasonHolding, weatherHolding } = signals;
   life.dispose();
+  afterHand = null;
   // A new island must not wait out the old one's dressing interval and show its props meanwhile.
   lastDressed = -Infinity;
   pace.reset();
@@ -774,6 +775,8 @@ function render(): void {
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
+/** (Platform 14b) Milliseconds a frame Empire spends dressing a district she is coming near. */
+const DRESS_SLICE_MS = 4;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
@@ -790,6 +793,8 @@ if (lightsBoot) {
     return got;
   };
   setDressFocus({
+    // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
+    slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
     at: () => {
       const f = view.streamFocus?.();
       return f ? { x: f[0], z: f[1] } : null;
@@ -1090,6 +1095,21 @@ let syncedAt: readonly number[] = [0, 0, 0];
 const costs: [number, number][] = [];
 /** Empire: a dressing worked out in the last frame, handed on in this one, and what working it out took (ms). */
 let held: { ready: { shape: ShapePlan; dressing: DressingPlan }; ms: number } | null = null;
+/**
+ * (Platform 14b) Empire: a dressing that only came of her sailing near (districts dressed or let go), handed on
+ * a part a frame: the view first, then life a few systems a frame (`life`, null once done), then the rules
+ * and the interface. No other dressing is worked out meanwhile, unless an edit has been made since.
+ */
+let afterHand: {
+  ready: { shape: ShapePlan; dressing: DressingPlan };
+  life: Generator<void, void> | null;
+  /** Her boats were always there (Platform 14): a dressing that came of her sailing near. */
+  settled: boolean;
+  /** The rules and the interface are told too (not for life following the view). */
+  tell: boolean;
+} | null = null;
+/** (Platform 14b) Milliseconds a frame for life's share of a dressing handed on a part a frame. */
+const LIFE_SLICE_MS = 5;
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
 function frame(now: number): void {
@@ -1134,7 +1154,7 @@ function frame(now: number): void {
     ready = held.ready.shape === game.shape ? held.ready : null;
     pollMs = held.ms;
     held = null;
-  } else if (pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
+  } else if ((!afterHand || afterHand.ready.shape !== game.shape) && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
     ready = game.poll();
     const took = performance.now() - dressFrom;
     // Empire (Perf owner): a dressing that took long to work out is handed to the view, life and the rules
@@ -1149,15 +1169,24 @@ function frame(now: number): void {
   if (ready) {
     lastDressed = now;
     busyFrames = BUSY_FRAMES;
+    // (An edit's dressing does not wait for one handed on a part a frame: this one follows, whole.)
+    afterHand = null;
     view.setDressing(ready.dressing);
     // (Platform 14.) Districts dressed as she came near: their boats were always there.
-    if (dressedByDistance(ready.dressing)) asSettled(() => life.sync(ready!));
-    else life.sync(ready);
+    const byDistance = dressedByDistance(ready.dressing);
     lastReady = ready;
     if (oneWorld || lightsBoot) syncedAt = view.getCamera().target;
-    lightsRun?.dressed(game.world, ready.shape, ready.dressing);
-    view.drawSeen?.();
-    ui?.dressed(ready.dressing, ready.shape);
+    // (Platform 14b) Empire: districts that only came near (or were let go) reach life, the rules and the
+    // interface over the next frames, so no one frame carries it all; their meshes are built a few
+    // milliseconds a frame too (the view's drawSeen).
+    if (byDistance && lightsBoot) afterHand = { ready, life: life.syncSteps(ready), settled: true, tell: true };
+    else {
+      if (byDistance) asSettled(() => life.sync(ready!));
+      else life.sync(ready);
+      lightsRun?.dressed(game.world, ready.shape, ready.dressing);
+      view.drawSeen?.();
+      ui?.dressed(ready.dressing, ready.shape);
+    }
     const t = performance.now();
     pace.done(t, t - dressFrom + pollMs);
     dressCost = t - dressFrom + pollMs;
@@ -1170,6 +1199,29 @@ function frame(now: number): void {
       if (idle) idle(prepare, { timeout: 4000 });
       else setTimeout(prepare, 1500);
     }
+  } else if (afterHand) {
+    const h = afterHand;
+    const t0 = performance.now();
+    busyFrames = BUSY_FRAMES;
+    if (h.life) {
+      const steps = h.life;
+      const until = t0 + LIFE_SLICE_MS;
+      const step = (): void => {
+        while (!steps.next().done) if (performance.now() >= until) return;
+        h.life = null;
+      };
+      if (h.settled) asSettled(step);
+      else step();
+      if (h.life === null && !h.tell) afterHand = null;
+    } else {
+      afterHand = null;
+      // (An edit since: its own dressing follows, and tells them all.)
+      if (h.tell && h.ready.shape === game.shape) {
+        lightsRun?.dressed(game.world, h.ready.shape, h.ready.dressing);
+        ui?.dressed(h.ready.dressing, h.ready.shape);
+      }
+    }
+    townWork += performance.now() - t0;
   }
   // Fly mode moves the eye on real time (it carries on when the town's clock is held).
   ui?.fly.frame(real);
@@ -1227,9 +1279,12 @@ function frame(now: number): void {
     // Towns owner (Stage 3, marked): in Empire, life beyond the view sleeps (src/life/focus.ts): awake within the
     // view's half-diagonal on the ground and 24 columns more; 120 from an eye (the helm, fly) that sees far.
     setLifeFocus(fx, fz, lightsBoot ? wakeReach(cam) : Infinity);
-    if (lastReady && !ready && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
+    if (lastReady && !ready && !held && !afterHand && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
       syncedAt = [fx, 0, fz];
-      life.sync({ shape: game.shape, dressing: lastReady.dressing });
+      const town = { shape: game.shape, dressing: lastReady.dressing };
+      // (Platform 14b) Empire: a few systems a frame too (a whole sync was a 30 ms frame as she sailed).
+      if (lightsBoot) afterHand = { ready: town, life: life.syncSteps(town), settled: false, tell: false };
+      else life.sync(town);
     }
   }
   const lifeAt = performance.now();

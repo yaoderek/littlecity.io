@@ -11,7 +11,7 @@
 import type { Terrain, World } from '@/core/world';
 import type { ResolveOptions } from './engine/api';
 import { allRules } from './engine/discover';
-import { runDressingStage, runShapeStage } from './engine/run';
+import { dressingStageSteps, runDressingStage, runShapeStage } from './engine/run';
 import { islandOf } from '@/terrain/land';
 import { resolveKinds } from './kinds';
 import { buildNav } from './nav';
@@ -47,6 +47,11 @@ export function resolveDressing(shape: ShapePlan, opts: ResolveOptions = {}): Dr
  */
 export function dressingRules(shape: ShapePlan, opts: ResolveOptions = {}): DressingPlan {
   return runDressingStage(shape, opts.rules ?? allRules(), { buildNav }, opts);
+}
+
+/** (Platform 14b) dressingRules a rule at a time (./engine/run.ts dressingStageSteps): the same plan at the end. */
+export function dressingRuleSteps(shape: ShapePlan, opts: ResolveOptions = {}): Generator<void, DressingPlan> {
+  return dressingStageSteps(shape, opts.rules ?? allRules(), { buildNav }, opts);
 }
 
 /** Both stages at once (tests, tools, screenshots). */
