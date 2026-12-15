@@ -37,13 +37,18 @@ export function onBridge(f: Facts, cells: readonly CellKey[]): CellKey[] | null 
   const minY = Math.min(...cells.map(keyY));
   const lowest = cells.filter((c) => keyY(c) === minY);
   if (lowest.length === 0) return null;
-  let street = false, room = false;
+  // (Platform 14e) Each bridge once: a house of many cells on a long viaduct read the whole deck once per cell.
+  const bridges = new Set<number>();
   for (const c of lowest) {
     const under = below(c);
     const arch = under === NO_CELL ? undefined : runs.at(under);
     if (!arch) return null;
+    bridges.add(arch.run.structure);
+  }
+  let street = false, room = false;
+  for (const b of bridges) {
     // The whole bridge (every run of the arch structure: a deck two or more wide is several runs).
-    for (const run of runs.byStructure.get(arch.run.structure) ?? []) {
+    for (const run of runs.byStructure.get(b) ?? []) {
       for (const a of run.cells) {
         const top = above(a);
         if (f.world.floors.has(top)) street = true;

@@ -24,6 +24,11 @@
 // them out after the first frame, the nearest first, a rule at a time within the slice, and hands them on as a
 // new shape of the same world (a few at a time). Every district is there a few seconds after the start; what
 // the start works out is what is round her. A district once worked out stays.
+//
+// (Platform 14e.) A resolver may be handed a focus of its own (`createDistrictResolver(…, focus)`), used instead of
+// the page's: the ready scenes' Stage works out and dresses only what is round the fire and what the scene holds,
+// and lends its waiting districts (their steps unrun) with the ones it worked out: the game takes them as its own
+// waiting ones, so nobody works the far world out before the first frame.
 
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
 import { hashCombine } from '@/core/rand';
@@ -80,6 +85,13 @@ export interface DressFocus {
    * shape only once it is within SHAPE_NEAR or kept; the others follow after the first frame (see the header).
    */
   lazyShapes?: boolean;
+  /**
+   * (Platform 14e) Dressed within this of the focus (columns; DRESS_NEAR when not given). The ready scenes' Stage
+   * dresses only what it keeps (0): the rules read only the player's own districts' dressing.
+   */
+  dressNear?: number;
+  /** (Platform 14e) With lazyShapes: worked out at once within this of the focus (columns; SHAPE_NEAR when not given). */
+  shapeNear?: number;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -231,15 +243,16 @@ interface Part {
  * once by the next resolver made over the same island with the same options: a prepared scene works its world
  * out, and the game it hands the world to takes those districts as they are instead of working them out again.
  */
-const lent = new WeakMap<Terrain, { opts: ResolveOptions; parts: readonly Part[] }>();
+const lent = new WeakMap<Terrain, { opts: ResolveOptions; parts: readonly Part[]; waiting: readonly Waiting[] }>();
 const sameOptions = (a: ResolveOptions, b: ResolveOptions): boolean =>
   a.rules === b.rules && !!a.skipTownWide === !!b.skipTownWide && (a.maxTier ?? 3) === (b.maxTier ?? 3) && a.clock === b.clock;
 /** The districts lent over this island for these options, taken (each its own copy: the lender may go on using its own). */
-const borrow = (base: Terrain, opts: ResolveOptions): Part[] => {
+const borrow = (base: Terrain, opts: ResolveOptions): { parts: Part[]; waiting: Waiting[] } => {
   const l = lent.get(base);
-  if (!l || !sameOptions(l.opts, opts)) return [];
+  if (!l || !sameOptions(l.opts, opts)) return { parts: [], waiting: [] };
   lent.delete(base);
-  return l.parts.map((p) => ({ ...p, kept: undefined, keptAt: undefined }));
+  // (Platform 14e) A waiting one's steps begun are the lender's: the borrower begins its own.
+  return { parts: l.parts.map((p) => ({ ...p, kept: undefined, keptAt: undefined })), waiting: l.waiting.map((w) => ({ ...w, steps: null, done: w.done && { ...w.done, kept: undefined, keptAt: undefined } })) };
 };
 
 const sameCols = (a: Int32Array, b: Int32Array): boolean => {
@@ -257,8 +270,13 @@ function samePieces(a: World, b: World): boolean {
   return true;
 }
 
-/** `lends`: what it works out is lent to the next resolver made over the same island (see `lent`). */
-export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {}, lends = false): StagedResolver {
+/**
+ * `lends`: what it works out is lent to the next resolver made over the same island (see `lent`). `own`: (Platform
+ * 14e) this resolver's focus, used instead of the page's (`setDressFocus`); with `lazyShapes` it leaves far districts
+ * waiting even while it lends (they are lent waiting).
+ */
+export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {}, lends = false, own: DressFocus | null = null): StagedResolver {
+  const focusOf = (): DressFocus | null => own ?? dressFocus;
   /** The resolved districts, by key (box and size). */
   let parts = new Map<string, Part>();
   let shape: ShapePlan | null = null;
@@ -276,8 +294,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   /** (Platform 14d) Worked out since the last hand-on, not in the shape yet. */
   let grown: Part[] = [];
   /** (Platform 14d) Where to work shapes out round: the focus, when this resolver may leave far ones waiting. */
-  const lazyAt = (): { x: number; z: number } | null => (!lends && dressFocus?.lazyShapes ? (dressFocus.at() ?? null) : null);
-  const keptWorld = (w: World, box: readonly [number, number, number, number]): boolean => dressFocus?.keep?.(w, box) ?? false;
+  const lazyAt = (): { x: number; z: number } | null => {
+    const f = focusOf();
+    return f?.lazyShapes && (own || !lends) ? (f.at() ?? null) : null;
+  };
+  const keptWorld = (w: World, box: readonly [number, number, number, number]): boolean => focusOf()?.keep?.(w, box) ?? false;
 
   /**
    * The districts of a world, each with its shape (resolved now when it changed). (Platform 14d) With `wait`, a
@@ -302,7 +323,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       const unchanged = [keep.get(key), ...extra.filter((x) => x.key === key)].find(same);
       const prior = keep.get(key);
       // (Platform 14d) Far, nobody's and not in the shape yet: it waits (one that changed is worked out again now).
-      const far = !!wait && !prior && boxDistance(spec.box, wait.at.x, wait.at.z) > SHAPE_NEAR && !keptWorld(sub, spec.box);
+      const far = !!wait && !prior && boxDistance(spec.box, wait.at.x, wait.at.z) > (focusOf()?.shapeNear ?? SHAPE_NEAR) && !keptWorld(sub, spec.box);
       if (unchanged) {
         unchanged.rank = p;
         // One worked out already elsewhere (lent by the ready scenes' Stage) waits worked out: it comes in with
@@ -357,7 +378,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    */
   const growShapes = (focus: { x: number; z: number } | null): { shape: ShapePlan; dressing: DressingPlan } | null => {
     if (!shape) return null;
-    const slice = dressFocus?.slice;
+    const slice = focusOf()?.slice;
     const until = slice ? slice.now() + slice.ms : 0;
     let near = false;
     for (;;) {
@@ -406,29 +427,37 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     return { shape: shape!, dressing };
   };
 
+  /** (Platform 14e) The keepVersion the waiting list was made at (an own focus's keep may take some in since). */
+  let waitedAt: number | null = null;
   return {
     update(world) {
-      if (shape && shape.world === world) return shape;
+      if (shape && shape.world === world && (!own || waiting.size === 0 || (own.keepVersion?.() ?? 0) === waitedAt)) return shape;
+      waitedAt = own?.keepVersion?.() ?? null;
       const at = lazyAt();
+      // (Platform 14e) The first update takes what a ready scene's Stage lent: worked out, and waiting.
+      const took = shape || lends ? null : borrow(base, opts);
       // (Platform 14d) Those worked out but not yet handed on are as good as the shape's own.
-      const had = new Map([...waiting, ...grown.map((p): [string, Waiting] => [p.key, { ...p, steps: null, done: p, rank: p.rank ?? 0 }])]);
+      const had = new Map([...(took?.waiting ?? []).map((w): [string, Waiting] => [w.key, w]), ...waiting, ...grown.map((p): [string, Waiting] => [p.key, { ...p, steps: null, done: p, rank: p.rank ?? 0 }])]);
       const into = new Map<string, Waiting>();
-      const next = partsFor(world, parts, shape || lends ? previewParts : [...previewParts, ...borrow(base, opts)], at ? { into, had, at } : undefined);
+      const next = partsFor(world, parts, took ? [...previewParts, ...took.parts] : previewParts, at ? { into, had, at } : undefined);
       waiting = into;
       grown = [];
       previewParts = [];
-      if (lends) lent.set(base, { opts, parts: next });
+      if (lends) lent.set(base, { opts, parts: next, waiting: [...waiting.values()] });
+      // (Platform 14e) Asked again only for the keep: nothing new was taken in.
+      if (shape && shape.world === world && next.length === order.length && next.every((p, i) => p === order[i])) return shape;
       return commit(world, next);
     },
     poll() {
       if (!shape) return null;
-      const focus = dressFocus?.at() ?? null;
-      const kv = dressFocus?.keepVersion?.() ?? 0;
+      const df = focusOf();
+      const focus = df?.at() ?? null;
+      const kv = df?.keepVersion?.() ?? 0;
       const kept = (p: Part): boolean => {
-        if (p.kept || !dressFocus?.keep) return p.kept ?? false;
+        if (p.kept || !df?.keep) return p.kept ?? false;
         if (p.keptAt !== kv) {
           p.keptAt = kv;
-          p.kept = dressFocus.keep(p.world, p.spec.box);
+          p.kept = df.keep(p.world, p.spec.box);
         }
         return p.kept ?? false;
       };
@@ -447,7 +476,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           }
           continue;
         }
-        if (d > DRESS_NEAR && !kept(p)) continue;
+        if (d > (df?.dressNear ?? DRESS_NEAR) && !kept(p)) continue;
         if (!fresh) {
           if (d < nearD) {
             near = p;
@@ -465,7 +494,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (!fresh && near) {
         const p = working?.p ?? near;
         const [x0, z0, x1, z1] = p.spec.box;
-        const slice = dressFocus?.slice;
+        const slice = df?.slice;
         if (!slice) {
           p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
           dressCalls++;
