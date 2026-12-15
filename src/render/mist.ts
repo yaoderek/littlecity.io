@@ -440,6 +440,12 @@ export function setLampReach(lamp: number | null): void {
 }
 /** Columns of glow left round her when the lamp is at its end. */
 export const LAMP_HAND = 2.2;
+/**
+ * What she is near is never mist (Slice 01c): however low her lamp, the cloud stays parted this many columns
+ * round her boat, so her hull and a lighthouse she lies beside (within 6 columns) are always drawn. Her lamp's
+ * own warm pool over the water still thins with it.
+ */
+export const NEAR_CLEAR = 9;
 /** Ships whose clearings the view draws at once (the boat, cogs on their routes, a visiting trader's cog). */
 export const MAX_LAMPS = 4;
 export const SPREAD_SMALL = 0.5;
