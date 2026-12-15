@@ -70,3 +70,22 @@ In total about 11,850 lines are deleted and 730 added.
 5. Some studio docs, and FIRST-PRINCIPLES' cut list, still name squads and the other cut things.
 6. The neighbours bag keeps an old save's hold until it is read, and then drops it.
 7. every-scene on seeds 7 and 12 and `solid-check` still need a run on a quiet machine, or in CI.
+
+### 03c: the helm's line (branch `studio/slice/03c-helm-line`, commit `da0df3d9`)
+
+Done. The line came from the mist's far settling, `far_` in `src/render/shaders/composite.ts`. The haze ramp did not draw it: `uHaze.w` (`haze`) is already 0 in `src/render/index.ts`, so `uHazeAt` does nothing. What was wrong: the billows were faded to their mean over a narrow band of `cpp` (3.3 to 10 columns a pixel). `cpp` came from `fwidth` of the world point, and far out that point is rebuilt from the depth buffer's coarse steps, so `fwidth` jumped from row to row. The fade therefore happened in a few jagged rows about 2° below level, and the result was a hard line at a fixed distance from the eye. When `far_` was set flat, the line went away (`.context/slice-03c/flat-far.png`). The haze needed no such test because it is off.
+
+The fix applies only to the Empire's eye (`LIGHT_MIST` and `PERSP`). The builder view and the Free game are untouched.
+- On the water, `cpp` is now worked out from the ray (distance ÷ focal ÷ the ray's dip) instead of from `fwidth`, so it is smooth.
+- The billows now settle over many rows. The small ones fade first (cpp 0.5 to 6) and the big ones after (cpp 1 to 14). This is in `mistMottEye` / `mistCppEye`.
+- Unseen hills standing in the far bank had taken the bank's flat mean tone. Now that the water beside them keeps its billows further out, those hills stood out as pale square blocks. They now take the billows of the water behind them.
+- The mist colours are not changed, so the cloud stays warm cream and peach.
+
+**Pictures** (1440×900, I opened each one). The after pictures are from the built game (`vite build` + `vite preview` on 5383). The before pictures are from the dev server on 5383 with the change taken out; it is the same code.
+- `.context/slice-03c/before-open-sea.png` / `after-open-sea.png` (`ready=open-sea&seed=7`). In the before picture a thin dark line runs across at y≈180. In the after picture there is no line.
+- `.context/slice-03c/before-open-sea-turned.png` / `after-open-sea-turned.png` (view turned by the cursor). Before: the same line, plus square pale blocks where far hills stand in the bank. After: neither is there.
+- `.context/slice-03c/before-colossus-guns.png` / `after-colossus-guns.png`. Before: a hard line at y≈455 across the whole picture. After: the sea runs into the cloud softly.
+
+**Tests**: `src/render/packed.test.ts` and `warmlight.test.ts` pass. `tsc` is clean, and eslint is clean on `composite.ts`. The Free digest is still `78d81893…`. I did not run `perf:edit`: it measures edit cost in Node and never touches shaders. The shader adds about two noise reads per far-hill pixel.
+
+**Seen, not changed**: there is a soft dark umber band where the lit water meets the bank. This is the bank's shaded underside from `mistTone` (`under`, Sea 03e), and it is done on purpose. It is soft, not a line, but it does look a little dark and dusty in the open-sea picture. That is the director's call.
