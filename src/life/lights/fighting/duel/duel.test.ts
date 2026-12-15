@@ -272,7 +272,7 @@ describe('one ship against one ship', () => {
   test('what was aboard goes down with her and is said once on arrival; a ship of her fleet sinks at once and leaves her ships', () => {
     const s = sea(mark({ at: BEAM }), {
       saved: {
-        chain: { begun: [], given: {}, aboard: { oil: 2, blocks: 3, craft: 'first', since: 0, sunk: null } },
+        content: { gun: { fitted: true }, '@neighbours': { hold: 'apples' } },
         ships: [{ id: 5, kind: 'cog', state: 'idle', startedAt: 0, yard: '', route: null }],
         nextShip: 6,
       },
@@ -284,9 +284,9 @@ describe('one ship against one ship', () => {
     expect(s.d.hull({ kind: 'cog', ship: 5 }).sunk).toBe(true);
     s.run(0.2);
     s.d.wounded({ kind: 'first', ship: null }, 4);
-    expect((s.snap() as unknown as { chain: { aboard: { oil: number; blocks: number } } }).chain.aboard).toMatchObject({ oil: 0, blocks: 0 });
+    expect((s.snap() as unknown as { content: Record<string, { hold: unknown }> }).content['@neighbours']!.hold).toBeNull();
     s.run(DUEL.down + DUEL.dark + 0.3, false);
-    expect(s.d.layHome()).toEqual({ oil: 2, blocks: 3, goods: null });
+    expect(s.d.layHome()).toEqual({ oil: 0, blocks: 0, goods: 'apples' });
     expect(s.d.layHome()).toBeNull();
     expect(lines.line('duel.lost-with', { what: '2 casks of oil, 3 blocks' })).toBe('Lost with her: 2 casks of oil, 3 blocks');
   });

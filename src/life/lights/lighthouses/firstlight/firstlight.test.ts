@@ -8,7 +8,6 @@ import { contentOf, type ContentRules } from '@/empire/lights/shared/content';
 import { hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import dryLamp from '../dry-lamp/dry-lamp.rules';
 import fallenTower from '../fallen-tower/fallen-tower.rules';
 import lines from './firstlight.lines';
 import firstlight, { KEEPERS_STORE } from './firstlight.rules';
@@ -39,7 +38,6 @@ describe('Firstlight', () => {
     expect(me.place).toMatchObject({ n: 1, id: 'beacon' });
     expect(me.state()).toBe('dead');
     expect(e.lighthousePrice('beacon')).toEqual({ gold: CHAIN.gold[0] });
-    expect(e.owed('beacon')).toEqual({});
     expect(e.relightBlock('beacon')).toBeNull();
     const blocks = heard(e, 'blocks');
     const gifts = heard(e, 'lighthouseGift');
@@ -93,7 +91,7 @@ describe("Firstlight's scene", () => {
   test('the fitted boat afloat within 6 columns of number 1, 1,000 gold: the relight may be bought now', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     const { plan, terrain, state } = r.boot;
-    const e = createEmpire(7, state.empire, 1_700_000_000_000, [firstlight, dryLamp, fallenTower]);
+    const e = createEmpire(7, state.empire, 1_700_000_000_000, [firstlight, fallenTower]);
     e.setFire(plan.landing.fire.x, plan.landing.fire.z);
     e.setFinds(plan.finds);
     e.setLighthouses(plan.lighthouses ?? []);

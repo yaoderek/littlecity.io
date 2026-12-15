@@ -97,16 +97,16 @@ describe("The chain's names", () => {
     expect(lighthouseName({ lighthouses: () => { throw new Error('x'); } }, 'beacon')).toBeNull();
   });
 
-  test('the word at the helm, with the name and its own price', () => {
+  test('the word at the helm (Slice 01): Light it, with its own price', () => {
     const { e } = opened(off);
     const gold = e.lighthousePrice('beacon-4')!.gold;
-    expect(relightWord(e, 'beacon-4', gold)).toBe("Relight Wreckers' Rock · 1,200 gold");
-    expect(relightTakes(e, 'beacon-4', gold)).toBe("Relighting Wreckers' Rock takes 1,200 gold");
+    expect(relightWord(e, 'beacon-4', gold)).toBe('Light it · 1,200 gold');
+    expect(relightTakes(e, 'beacon-4', gold)).toBe('Need 1,200 gold');
     expect(relightWord(e, 'wreck-1', 900)).toBeNull();
     // The act's own word (src/life/lights/sea/acts/relight.act.ts): the one she lies off, not the next one's price.
     const w = { empire: e } as unknown as ActWorld;
-    expect(relight.word(w, { id: 'beacon-4', x: 0, z: 0, reach: 6 })).toBe("Relight Wreckers' Rock · 1,200 gold");
-    expect(relight.word(w, { id: 'beacon-5', x: 0, z: 0, reach: 6 })).toBe('Relight The Mole Light · 1,500 gold');
+    expect(relight.word(w, { id: 'beacon-4', x: 0, z: 0, reach: 6 })).toBe('Light it · 1,200 gold');
+    expect(relight.word(w, { id: 'beacon-5', x: 0, z: 0, reach: 6 })).toBe('Light it · 1,500 gold');
     // A beacon of no chain keeps the plain word.
     const bare = { empire: { lighthouses: () => [], lighthousePrice: () => null, beaconPrice: 900 } } as unknown as ActWorld;
     expect(relight.word(bare, { id: 'beacon', x: 0, z: 0, reach: 6 })).toBe('Relight · 900 gold');

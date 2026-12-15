@@ -87,7 +87,7 @@ describe('the chain on seed 7', () => {
   test('each one is bought at its own price, out of order too; a fort never; the Great one last', () => {
     const e = opened({ ...fixture('save-beacon-lit'), gold: 100_000 });
     for (const l of plan.lighthouses) e.found(l.id);
-    // Number 4 before 2 and 3: its own 1,200 (2 and 3 want oil and blocks carried out first: price.test.ts).
+    // Number 4 before 2 and 3: its own 1,200.
     expect(e.relight('beacon-4')).not.toBeNull();
     expect(e.gold).toBe(100_000 - 1200);
     expect(e.nextLighthouse()?.id).toBe('beacon-2');

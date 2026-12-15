@@ -44,7 +44,6 @@ import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
-import { newAboard } from '@/empire/lights/lighthouses/state';
 import { neighboursBag } from '@/empire/lights/neighbours/bag';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -361,18 +360,14 @@ export default defineRules<DuelBag, Duel>({
     const tell = (what: Told['what'], foe: string | null, n?: number, more?: Partial<Told>): void => {
       told.push({ what, at: s.played, foe, ...(n === undefined ? {} : { n }), ...more });
     };
-    /** What was aboard this craft goes down with her: the lighthouses' load if it rode in her, the first boat's hold. */
+    /** What was aboard this craft goes down with her: the first boat's hold. (Slice 01: nothing rides for the lighthouses.) */
     const loseCargo = (c: FoeCraft): LostWith | null => {
-      const a = s.chain.aboard, mine = c.ship === null ? a.craft === 'first' : a.craft === c.ship;
-      const oil = mine ? a.oil : 0, blocks = mine ? a.blocks : 0;
-      if (mine && (oil > 0 || blocks > 0)) s.chain.aboard = newAboard();
-      let goods: string | null = null;
-      if (c.ship === null) {
-        const nb = neighboursBag(s);
-        goods = nb.hold;
-        nb.hold = null;
-      }
-      return oil > 0 || blocks > 0 || goods ? { oil, blocks, goods } : null;
+      // (Slice 01: no oil or blocks go aboard any more; only the towns' hold.)
+      if (c.ship !== null) return null;
+      const nb = neighboursBag(s);
+      const goods = nb.hold;
+      nb.hold = null;
+      return goods ? { oil: 0, blocks: 0, goods } : null;
     };
     /** The guns fitted on this craft go down with her. */
     const loseGuns = (key: string): void => {

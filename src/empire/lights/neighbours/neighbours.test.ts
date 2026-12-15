@@ -105,8 +105,9 @@ describe('her want, carried', () => {
     expect(n.takeOn('apples')).toBe('aboard');
     expect(e.stock('apples')).toBe(had - 1);
 
+    // (Slice 01) An old save with oil aboard: nothing is carried any more, so the hold takes the load.
     const loaded = withApples(15, { chain: { ...(e.snapshot() as { chain: Record<string, unknown> }).chain, aboard: { oil: 1, blocks: 0, craft: null, since: 0, sunk: false } } });
-    expect(loaded.n.takeOn('apples')).toBe('aboard');
+    expect(loaded.n.takeOn('apples')).toBeNull();
   });
 
   test('given at her pier: +8, her want met, the next of her kind\'s list hers (none after apples); saved', () => {

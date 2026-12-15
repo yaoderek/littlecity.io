@@ -10,7 +10,7 @@ import { FIND_REACH } from '@/world/big/finds';
 import { LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
-import { BERTH_REACH, CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
+import { BERTH_REACH, CATCH, createVoyage, LOOK_STEP, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -317,7 +317,7 @@ describe('the boat', () => {
     expect(depthIn(v.solid, { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long: HULL[0], beam: HULL[1] })).toBeLessThanOrEqual(SOLID_TOL);
     // The world's edge is a shore.
     expect(v.solid(1, 128)).toBe(true);
-    expect(v.solid(255, 128)).toBe(true);
+    expect(v.solid(w.plan.size - 1, 128)).toBe(true);
   });
 
   test.each([3, 7, 11])('seed %i: nothing turns her back: out toward the capital the lamp thins, the sea grows heavy, and she is held at its end', (seed) => {
@@ -366,10 +366,9 @@ describe('the boat', () => {
     expect(turned).toBeLessThan(1e-6);
   });
 
-  test.each([3, 7, 11])('seed %i: lying off the dead beacon she relights it: rowing, climbing, the lamp, the light; and home', (seed) => {
+  test.each([3, 7, 11])('seed %i: lying off the dead beacon E lights it at once (Slice 01): the gold taken, the lamp catches; and home', (seed) => {
     const { v, w, rules } = boatIn(seed);
     sailTheWay(v, w);
-    expect(v.relight()).toBe('moving');
     v.takeHelm(false);
     for (let i = 0; i < 60; i++) v.step(0.1, WIND);
     expect(v.boat.speed).toBeLessThan(0.45);
@@ -377,15 +376,16 @@ describe('the boat', () => {
     let lit: { id: string; light: Light } | null = null;
     v.on('lit', (p) => (lit = p));
     expect(v.relight()).toBeNull();
-    expect(rules.gold).toBe(2000);
-    expect(v.relighting?.phase).toBe('row');
+    expect(rules.gold).toBe(1100);
+    expect(v.relighting?.phase).toBe('catch');
     expect(v.relight()).toBe('busy');
     let t = 0;
     while (!lit && t < 20) {
       v.step(0.1, WIND);
       t += 0.1;
     }
-    expect(t).toBeGreaterThanOrEqual(ROW + CLIMB + CATCH - 0.2);
+    expect(t).toBeGreaterThanOrEqual(CATCH - 0.2);
+    expect(t).toBeLessThan(CATCH + 0.5);
     expect(lit!.id).toBe('beacon');
     expect(rules.gold).toBe(1100);
     expect(lit!.light.reach).toBe(BEACON_REACH);
@@ -429,14 +429,14 @@ describe('the boat', () => {
     expect(rules.relit).toEqual([]);
   });
 
-  test('the offer asks the chain: not offered asleep, a fort, guarded or owed; offered short of gold (the price shows)', () => {
+  test('the offer asks the chain: not offered asleep, a fort or guarded; offered short of gold (the price shows)', () => {
     let block: ReturnType<NonNullable<VoyageRules['relightBlock']>> = null;
     const { v, w } = boatIn(3, { ...fakeRules(true, 100), relightBlock: () => block });
     sailTheWay(v, w);
     v.takeHelm(false);
     for (let i = 0; i < 60; i++) v.step(0.1, WIND);
     expect(v.offersRelight()).toBe(true);
-    for (const b of ['asleep', 'fort', 'guarded', 'owed'] as const) {
+    for (const b of ['asleep', 'fort', 'guarded'] as const) {
       block = b;
       expect(v.offersRelight(), b).toBe(false);
     }
@@ -508,62 +508,6 @@ describe('the boat', () => {
     back.takeHelm(true);
     const f = back.boat;
     expect(depthIn(back.solid, { x: f.x, z: f.z, heading: f.heading, long: HULL[0], beam: HULL[1] })).toBeLessThanOrEqual(SOLID_TOL);
-  });
-});
-
-describe('carrying up (Lighthouses 05)', () => {
-  test('lying off a lighthouse that still wants what is aboard she offers the carry, not the relight; the rower sets it down, no lamp is lit and no gold is asked', () => {
-    const owed = { oil: 4 }, has = { oil: 2, blocks: 0 };
-    const rules = Object.assign(fakeRules(), {
-      relightBlock: (): 'owed' | null => (owed.oil > 0 ? 'owed' : null),
-      owed: () => ({ ...owed }),
-      aboard: () => ({ ...has }),
-      carryUp: () => {
-        const n = Math.min(owed.oil, has.oil);
-        owed.oil -= n;
-        has.oil -= n;
-        return { oil: n, blocks: 0 };
-      },
-    });
-    const { v, w } = boatIn(7, rules);
-    sailTheWay(v, w);
-    expect(v.carryUp()).toBe('moving');
-    v.takeHelm(false);
-    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
-    expect(v.offersCarry()).toEqual({ id: 'beacon', oil: 2, blocks: 0 });
-    expect(v.offersRelight()).toBe(false);
-    let down: { id: string; oil: number; blocks: number } | null = null, lit = false;
-    v.on('carried', (p) => (down = p));
-    v.on('lit', () => (lit = true));
-    expect(v.carryUp()).toBeNull();
-    expect(v.relighting?.carry).toEqual({ oil: 2, blocks: 0 });
-    expect(v.carryUp()).toBe('busy');
-    let t = 0;
-    while (!down && t < 20) {
-      v.step(0.1, WIND);
-      t += 0.1;
-    }
-    expect(t).toBeGreaterThanOrEqual(ROW + CLIMB - 0.2);
-    expect(down).toEqual({ id: 'beacon', oil: 2, blocks: 0 });
-    expect(lit).toBe(false);
-    expect(rules.gold).toBe(2000);
-    expect(rules.relit).toEqual([]);
-    // The rower comes back; nothing aboard now, nothing to carry, and two casks still owed: no relight either.
-    for (let i = 0; i < 100; i++) v.step(0.1, WIND);
-    expect(v.relighting).toBeNull();
-    expect(v.offersCarry()).toBeNull();
-    expect(v.carryUp()).toBe('none');
-    expect(v.offersRelight()).toBe(false);
-  });
-
-  test('rules that know nothing of carrying (an old host): never offered', () => {
-    const { v, w } = boatIn(7);
-    sailTheWay(v, w);
-    v.takeHelm(false);
-    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
-    expect(v.offersCarry()).toBeNull();
-    expect(v.carryUp()).toBe('none');
-    expect(v.offersRelight()).toBe(true);
   });
 });
 

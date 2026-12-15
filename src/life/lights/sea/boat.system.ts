@@ -16,10 +16,8 @@
 //               strokes off the bow and a short trail astern, each gone in 2 s (sinking, never popping)
 //   her lantern at the masthead, drawn lit
 //   helmsman    a settler at the tiller while she is sailed, comes in or waits for a rower
-//   relighting  the dinghy is lowered from her side, a settler with a lantern on a pole rows ashore, walks
-//               up to the beacon and goes in at its foot; the lamp catches (the Finds owner's), he comes
-//               out, walks down and rows back aboard. `torchAt` says where his lantern is (the shell keeps a
-//               warm point there that never shrinks under 10 pixels)
+//   relighting  nothing of hers: E lights the lamp at once (Slice 01), so no rower goes ashore any more;
+//               `torchAt` and `rowerOut` stay for the shell and say none
 //
 // Caps: one boat; wake strokes 24 (12 on a phone, none at the rough levels); wind streaks 6 (3, 0).
 
@@ -34,12 +32,11 @@ const STEADY: number[] = new Array<number>(16).fill(0);
 import { wreckMesh } from '@/parts/lights/landfall';
 import type { ShapePlan } from '@/resolve/plan';
 import { HELM } from '@/empire/voyage/sailing';
-import { CLIMB, LAUNCH_WAIT, ROW, type Relighting } from '@/empire/voyage/voyage';
+import { LAUNCH_WAIT, type Relighting } from '@/empire/voyage/voyage';
 import { groundY, isLand } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
-import { setDownAt } from '../lighthouses/plain.show';
-import { boatMesh, capMesh, dinghyMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh } from './meshes';
+import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh } from './meshes';
 import { rigOf } from './rig';
 import { seaOf, type SeaShow } from './show';
 import { heavingTo } from '../finds/rowing';
@@ -51,11 +48,6 @@ export const REPAIR = { mend: 1.2, mast: 3.2, push: 3.6, afloat: 5.1, aboard: LA
 const WAKE = 0.55;
 /** The yard braced off square, radians. */
 const BRACE = (25 * Math.PI) / 180;
-/** The rower's way back aboard, seconds: out of the tower and down, rowing. */
-const BACK_WALK = 2.6;
-const BACK_ROW = 3;
-/** Lowering the dinghy from her side, seconds (part of the row). */
-const LOWER = 0.6;
 
 interface Stroke {
   h: InstanceHandle;
@@ -366,100 +358,6 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
     return false;
   }
   return t < REPAIR.aboard;
-}
-
-// ─────────────────────────────────────────────────────── the relighting ──
-
-function stepErrand(st: State, dt: number, seconds: number): void {
-  const show = st.show!;
-  const v = show.voyage;
-  const now = v.relighting;
-  if (now && (!st.errand || st.errand.r.id !== now.id)) st.errand = { r: { ...now }, back: null, inside: false };
-  const e = st.errand;
-  st.torch = null;
-  if (!e) return;
-  if (now) e.r = { ...now };
-  else if (e.back === null) e.back = 0;
-  st.dinghy ??= st.stage.spawnMesh(dinghyMesh(), HIDDEN);
-  if (!st.rower) {
-    st.rower = new Walker(st.stage, 0x1a3b, 5);
-    st.rower.still = 'sit';
-    st.rower.load = 'lantern';
-  }
-  const r = e.r;
-  const rower = st.rower;
-  const d = Math.max(0.6, Math.hypot(r.shore.x - r.from.x, r.shore.z - r.from.z));
-  const shore = { x: r.shore.x - ((r.shore.x - r.from.x) * 0.6) / d, z: r.shore.z - ((r.shore.z - r.from.z) * 0.6) / d };
-  const yawTo = Math.atan2(shore.x - r.from.x, shore.z - r.from.z);
-  const swell = swellAt(seconds, 0.3, 1.1, 0.6);
-  const lamp = { x: r.lamp.x, z: r.lamp.z };
-  // (Lighthouses 05b) Carrying up, he bears a cask (or a hod of blocks) from the shore to the stage at the tower's
-  // foot and sets it down there: no lantern, no door. Rowing, it rides before him (../lighthouses/price.show.ts).
-  const carry = r.carry ?? null;
-  const stageAt = carry ? setDownAt(st.stage, r.id) : null;
-  rower.load = !carry ? 'lantern' : e.back === null && r.phase !== 'row' ? (carry.oil > 0 ? 'barrel' : 'hod') : null;
-  const door = stageAt ?? { x: lamp.x - ((lamp.x - r.shore.x) * 0.9) / Math.max(0.9, Math.hypot(lamp.x - r.shore.x, lamp.z - r.shore.z)), z: lamp.z - ((lamp.z - r.shore.z) * 0.9) / Math.max(0.9, Math.hypot(lamp.x - r.shore.x, lamp.z - r.shore.z)) };
-  const rowAt = (u: number, back: boolean): void => {
-    const k = ease(clamp01(u));
-    const x = back ? shore.x + (r.from.x - shore.x) * k : r.from.x + (shore.x - r.from.x) * k;
-    const z = back ? shore.z + (r.from.z - shore.z) * k : r.from.z + (shore.z - r.from.z) * k;
-    const yaw = back ? yawTo + Math.PI : yawTo;
-    st.dinghy!.setMatrix(fly(x, SEA_Y - 0.02 + swell.heave, z, yaw, swell.pitch, swell.roll, 1, st.m3));
-    rower.still = 'sit';
-    rower.at({ x, y: SEA_Y + 0.08 + swell.heave, z }, yaw + Math.PI);
-  };
-  const beached = (): void => {
-    st.dinghy!.setMatrix(fly(shore.x, SEA_Y - 0.01, shore.z, yawTo, -0.05, 0, 1, st.m3));
-  };
-  if (e.back === null) {
-    if (r.phase === 'row') {
-      if (r.t < LOWER) {
-        // Lowered from her side: down from her rail to the water, the rower in it.
-        const k = ease(r.t / LOWER);
-        st.dinghy.setMatrix(fly(r.from.x, SEA_Y + 0.5 * (1 - k), r.from.z, yawTo, 0, 0, 1, st.m3));
-        rower.at({ x: r.from.x, y: SEA_Y + 0.08 + 0.5 * (1 - k), z: r.from.z }, yawTo + Math.PI);
-      } else rowAt((r.t - LOWER) / (ROW - LOWER), false);
-    } else {
-      beached();
-      if (r.phase === 'climb' && rower.still === 'sit') {
-        rower.still = 'stand';
-        rower.pace = 1.2;
-        rower.at({ x: shore.x, y: groundY(st.shape, r.shore.x, r.shore.z) + 0.02, z: shore.z }, yawTo);
-        rower.walk(overland(st.shape, r.shore, door));
-      }
-      // At the tower's foot he goes in (the lamp is lit from inside).
-      if (!carry && r.phase === 'climb' && rower.arrived && r.t > CLIMB * 0.5) e.inside = true;
-      if (!carry && r.phase === 'catch') e.inside = true;
-    }
-  } else {
-    e.back += dt;
-    if (e.back < BACK_WALK) {
-      beached();
-      if (e.inside) {
-        e.inside = false;
-        rower.still = 'stand';
-        rower.at({ x: door.x, y: groundY(st.shape, door.x, door.z) + 0.02, z: door.z }, yawTo + Math.PI);
-        rower.walk(overland(st.shape, door, shore));
-      } else if (carry && !e.turned && rower.still !== 'sit') {
-        // Set down: he turns and walks back down from where he stands.
-        e.turned = true;
-        rower.walk(overland(st.shape, { x: rower.x, z: rower.z }, shore));
-      }
-    } else if (e.back < BACK_WALK + BACK_ROW) rowAt((e.back - BACK_WALK) / BACK_ROW, true);
-    else {
-      st.dinghy?.release();
-      st.dinghy = null;
-      rower.release();
-      st.rower = null;
-      st.errand = null;
-      return;
-    }
-  }
-  if (e.inside) rower.hide();
-  else {
-    rower.update(dt);
-    st.torch = { x: rower.x, y: rower.y + 0.75, z: rower.z };
-  }
 }
 
 // ───────────────────────────────────────────────────── wake and streaks ──
@@ -799,7 +697,6 @@ export default defineSystem<State>({
     if (!show.voyage.repaired) st.was = false;
     const b = show.voyage.boat;
     draw(st, dt, signals.time.seconds, signals.wind(b.x, b.z));
-    if (show.voyage.repaired) stepErrand(st, dt, signals.time.seconds);
   },
   dispose(st) {
     release(st);

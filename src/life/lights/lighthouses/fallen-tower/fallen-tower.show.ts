@@ -1,24 +1,19 @@
 // The Fallen Tower as it is seen (Lighthouses 06): a broken stump of the old dark stone among the stones that
-// fell from it, under a timber scaffold. Each 10 blocks carried up rises one course of new pale stone on the
-// stump, and the scaffold climbs with them; on the fourth course the lamp is set. Lit, the scaffold is gone: a
-// dark foot and four pale courses, its small lamp burning on top (the finds' own fire burns in the glass, their
+// fell from it, under a timber scaffold. Lit (E with its gold, Slice 01: nothing is carried up any more), the
+// scaffold is gone: a dark foot and four pale courses, its small lamp burning on top (the finds' own fire burns in the glass, their
 // beam, smoke and pennant go from the height it tells the slot). Pale courses on a dark stump, and a scaffold,
-// tell it from the plain tower, the Dry Lamp's tall glass and Firstlight from far off.
+// tell it from the plain tower and Firstlight from far off.
 //
 // It speaks for number 3 through the slot (../slot.ts, `tower: true`), so the plain tower and the plain foot
-// step aside and this draws both. While its price is paid its foot is the plain one's stage (../plain.show.ts)
-// without the courses of blocks on it (those go up on the tower), with only the next course's stones: three big
-// pale blocks. Its one stage lantern stands at the corner by the tower, never on the seaward corners where the
-// rower sets his load down (as at the Dry Lamp). Each boatload carried up is said over it once: "30 of 40
-// blocks carried up".
-// Caps: 4 courses, 6 fallen stones, 2 lanterns, one wisp, one line said at a time.
+// step aside and this draws both. Contested, its foot is the plain one's stage (../plain.show.ts); its one stage
+// lantern stands at the corner by the tower.
+// Caps: 4 courses, 6 fallen stones, 2 lanterns, one wisp.
 
 import { CELL_H } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { groundY } from '@/life/lights/paths';
-import { sayAtSea } from '@/life/lights/sea/show';
 import { fly, place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
 import { FINDS_LOOK, footLanternMesh, lanternGlowMesh, PRICE_LOOK, stageDeckMesh, stagePostMesh } from '@/parts/lights/finds';
@@ -26,14 +21,12 @@ import type { ShapePlan } from '@/resolve/plan';
 import { driftWisp, spawnWisp, type Wisp } from '../plain.show';
 import { FOOT, footLay } from '../price';
 import { drawLighthouse, type LighthouseSeen } from '../slot';
-import lines from './fallen-tower.lines';
 import { N } from './fallen-tower.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
-/** Courses: how many, blocks to one, the stump's broken top, a course's height and the shaft's radius at its foot and top. */
+/** Courses: how many, the stump's broken top, a course's height and the shaft's radius at its foot and top. */
 const COURSES = 4;
-const PER = 10;
 const TOWER = { stump: 1.15, course: 0.72, r0: 0.46, r1: 0.36 } as const;
 const TOP = TOWER.stump + COURSES * TOWER.course;
 /** The lamp on the fourth course: its gallery, glass and cap. */
@@ -42,8 +35,6 @@ const LAMP = { deck: 0.1, glass: 0.46, r: 0.27, cap: 0.36 } as const;
 const HEIGHT = { bowl: TOP + LAMP.deck + 0.1, top: TOP + LAMP.deck + LAMP.glass + LAMP.cap + 0.04 } as const;
 /** The scaffold's square half-width round the shaft, and how far it stands over the work. */
 const SCAFFOLD = { half: 0.56, over: 0.55 } as const;
-/** The line said over the tower: how long, how far over the scaffold. */
-const SAY = { life: 5, over: 1.1 } as const;
 const LOOK = { glass: '#3a3f4a', lit: '#ffb84a', heart: '#fff0b8', mortar: '#a8957a' } as const;
 
 const radius = (y: number): number => TOWER.r0 + (TOWER.r1 - TOWER.r0) * Math.min(1, y / TOP);
@@ -136,18 +127,6 @@ function scaffoldMesh(courses: number): MeshData {
   });
 }
 
-/** The next course's stones waiting on the stage: three big pale blocks, two down and one up. */
-function waitingMesh(): MeshData {
-  return cached('fallen-tower-waiting', () => {
-    const b = new MeshBuilder({ ink: 'fallen-tower-waiting' });
-    b.setPattern(PATTERN.stone);
-    b.with({ color: PRICE_LOOK.block, ink: 'waiting-a' }, () => b.boxAt([-0.17, 0, 0], [0.32, 0.24, 0.3]));
-    b.with({ color: PRICE_LOOK.blockShade, ink: 'waiting-b' }, () => b.boxAt([0.17, 0, 0.02], [0.32, 0.24, 0.3]));
-    b.with({ color: PRICE_LOOK.block, ink: 'waiting-c' }, () => b.at(fly(0.02, 0.24, 0, 0.3), () => b.boxAt([0, 0, 0], [0.32, 0.22, 0.28])));
-    return b.build();
-  });
-}
-
 interface State {
   stage: LifeStage;
   shape: ShapePlan | null;
@@ -159,9 +138,6 @@ interface State {
   wisp: Wisp;
   fire: { x: number; y: number; z: number };
   away: { x: number; z: number };
-  /** The blocks last said over it (-1: none yet), and the line's unsay. */
-  said: number;
-  unsay: (() => void) | null;
   off: () => void;
 }
 
@@ -172,19 +148,13 @@ function clear(st: State): void {
   st.wisp = [];
 }
 
-/** Courses standing for `blocks` carried up: one for each 10, never more than four. */
-export function coursesFor(blocks: number | undefined): number {
-  return Math.max(0, Math.min(COURSES, Math.floor((blocks ?? 0) / PER)));
-}
-
 function draw(st: State): void {
   clear(st);
   const seen = st.seen, shape = st.shape;
   if (!seen || !shape) return;
   const { foot, front } = seen;
   const lit = seen.state === 'lit';
-  const blocks = Math.max(0, Math.floor(seen.given.blocks ?? 0));
-  const up = lit ? COURSES : coursesFor(blocks);
+  const up = lit ? COURSES : 0;
   const at = place(foot.x, foot.y, foot.z, front, 1, 1, 1, M);
   st.things.push(st.stage.spawnMesh(stumpMesh(lit), at));
   if (up > 0) st.things.push(st.stage.spawnMesh(coursesMesh(up), at));
@@ -194,9 +164,8 @@ function draw(st: State): void {
     st.things.push(lamp);
   }
   if (!lit) st.things.push(st.stage.spawnMesh(scaffoldMesh(up), place(foot.x, foot.y, foot.z, front, 1, 1, 1, M)));
-  sayCarried(st, seen, blocks, up);
   if (seen.state !== 'contested') return;
-  // Its foot while the blocks are carried up: the plain one's stage and legs, the next course's stones on it.
+  // Its foot while contested: the plain one's stage and legs.
   const lay = footLay(foot.x, foot.z, front, {});
   const g = lay.stage, y = Math.max(foot.y, groundY(shape, g.x, g.z)) + 0.1;
   const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw);
@@ -206,10 +175,6 @@ function draw(st: State): void {
     const p = on(out * (g.deep / 2 - 0.08), side * (g.wide / 2 - 0.08));
     const drop = y - 0.12 - groundY(shape, p.x, p.z);
     if (drop > 0.05) st.things.push(st.stage.spawnMesh(stagePostMesh(), place(p.x, y - 0.12, p.z, g.yaw, 1, drop + 0.15, 1, M)));
-  }
-  if (up < COURSES) {
-    const w = on(-0.1, -(g.wide / 2 - 0.55));
-    st.things.push(st.stage.spawnMesh(waitingMesh(), place(w.x, y, w.z, g.yaw, 1, 1, 1, M)));
   }
   // One lantern on the planks, at the corner by the tower (the watch fire lights the other end), and the plain
   // one's on the ground behind the tower.
@@ -230,23 +195,11 @@ function draw(st: State): void {
   st.wisp = spawnWisp(st.stage);
 }
 
-/** Each boatload carried up is said over the tower once ("30 of 40 blocks carried up"); what it opens with is not. */
-function sayCarried(st: State, seen: LighthouseSeen, blocks: number, up: number): void {
-  const first = st.said < 0;
-  if (blocks === st.said) return;
-  st.said = blocks;
-  if (first || seen.state !== 'contested' || blocks <= 0) return;
-  const of = blocks + Math.max(0, Math.floor(seen.owed.blocks ?? 0));
-  st.unsay?.();
-  const { foot } = seen;
-  st.unsay = sayAtSea({ ui: 'sea-carried', text: lines.line('fallen-tower.carried', { n: blocks, of }), x: foot.x, y: foot.y + TOWER.stump + up * TOWER.course + SCAFFOLD.over + SAY.over, z: foot.z, life: SAY.life }, st.stage);
-}
-
 export default defineSystem<State>({
   id: 'lights.lighthouses.fallen-tower',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, seen: null, stale: false, things: [], glows: [], wisp: [], fire: { x: 0, y: 0, z: 0 }, away: { x: 0, z: 0 }, said: -1, unsay: null, off: () => {} };
+    const st: State = { stage: ctx.stage, shape: null, seen: null, stale: false, things: [], glows: [], wisp: [], fire: { x: 0, y: 0, z: 0 }, away: { x: 0, z: 0 }, off: () => {} };
     st.off = drawLighthouse({
       n: N,
       tower: true,
@@ -279,7 +232,6 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.off();
-    st.unsay?.();
     clear(st);
   },
 });

@@ -7,7 +7,7 @@
 // Its hold on her (the neighbours' rules' `holdTown`): she asks its want first, until it is met, and is never asked
 // to join for gold. Its guard (`ready`): her want met. Its taking begins (contested) once her want is met.
 // The chain does the rest (src/empire/lights/lighthouses/claim.ts): its place, its state, its gold (CHAIN.gold),
-// the gift called once. Nothing is carried out to the tower itself (CHAIN.carried has nothing for 5).
+// the gift called once. Nothing is carried out to it.
 //
 // Its bag (`state.content.mole`) holds nothing: the chain and the neighbours' bag keep everything that is saved.
 
@@ -60,7 +60,6 @@ export default defineRules<object, Mole>({
       n: N,
       name: 'mole',
       gold: CHAIN.gold[N - 1]!,
-      carried: CHAIN.carried[N] ?? [],
       ready: () => town()?.met ?? true,
       gift: () => {
         const t = town();
@@ -77,7 +76,6 @@ export default defineRules<object, Mole>({
           return me.place;
         },
         state: () => me.state(),
-        given: (what) => me.given(what),
         begin: () => me.begin(),
         town,
       },

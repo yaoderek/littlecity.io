@@ -21,7 +21,7 @@ import { rand } from '@/core/rand';
 import type { PlanLand, WorldPlan } from './empire-world';
 import { distanceToLand } from './finds';
 
-export type LighthouseKind = 'headland' | 'rock' | 'mole' | 'fort' | 'great';
+export type LighthouseKind = 'headland' | 'rock' | 'mole' | 'fort' | 'great' | 'wonder';
 
 export interface WorldLighthouse {
   /** 1 to 10, and 11 for the Great one. */

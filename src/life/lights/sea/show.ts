@@ -84,7 +84,7 @@ export interface SeaPier {
   x: number;
   z: number;
   seaward: { x: number; z: number };
-  /** (Sea 16j) The quay: the dry shore nearest that column, inshore of the berths, where a load's casks stand (../lighthouses/price.ts `pierSpot`); null: none near. */
+  /** (Sea 16j) The quay: the dry shore nearest that column, inshore of the berths,; null: none near. */
   quay?: { x: number; z: number } | null;
 }
 

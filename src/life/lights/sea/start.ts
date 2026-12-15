@@ -48,11 +48,6 @@ import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boa
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
 import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
-import { carryWord } from '../lighthouses/carry';
-import { CARRIED, pierLoads, pierSpot, type PierLoad } from '../lighthouses/price';
-import priceLines from '../lighthouses/price.lines';
-import chainHoldLines from '../lighthouses/chain.lines';
-import { chainLoading } from '@/empire/lights/lighthouses/rules';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
@@ -271,8 +266,6 @@ export function startSea(host: SeaHost): Sea {
     while (out.length < n) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
   };
-  /** (Order 10) The pier beside her berth as a show is told it: the nearest of those columns, and the way from it across her berth to open water. */
-  let pierY = SEA_Y;
   /** (Sea 16j) Where the gun's price stands on the pier: the free column beside the kit's three crates, dry shore first. */
   let gunAt: { x: number; y: number; z: number } | null = null;
   /** (Sea 16j) What is built by the pier (houses, beacons, anything over the ground or the planks): its column, from the ground to its top. */
@@ -288,8 +281,8 @@ export function startSea(host: SeaHost): Sea {
     const at = byBerth(w)[0];
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
     const d = Math.hypot(dx, dz);
-    // (Sea 16j) The load's casks stand on the quay: the dry shore nearest the pier's column (not one the crates or
-    // the gun's price use), inshore of every berth, so their tag stands over the planks and stone, not over ships.
+    // (Sea 16j) The quay: the dry shore nearest the pier's column (not one the crates or the gun's price use),
+    // inshore of every berth.
     let quay: { x: number; z: number; y: number } | null = null;
     if (at && d > 1e-6) {
       let best = Infinity;
@@ -319,7 +312,6 @@ export function startSea(host: SeaHost): Sea {
       }
     builtByPier = [...builtCols.values()];
     show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d }, quay: quay ? { x: quay.x, z: quay.z } : null } : null;
-    pierY = (quay ?? at)?.y ?? SEA_Y;
   };
   const layCrates = (w: World): void => {
     const spots = crateSpots(w);
@@ -500,7 +492,6 @@ export function startSea(host: SeaHost): Sea {
   const W = (): number => view.canvas.clientWidth, H = (): number => view.canvas.clientHeight;
   const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => projectEye(eye, [p.x, p.y, p.z], W(), H());
   // The acts (./acts, found by file name): the nearest thing in reach of her wears the one ring and the one word.
-  // (Lighthouses 05: "Carry up" comes before the relight's own word for a lighthouse that still wants what she has aboard.)
   const acts = allActs();
   const actWorld: ActWorld = {
     empire,
@@ -781,52 +772,11 @@ export function startSea(host: SeaHost): Sea {
       },
     },
   ];
-  // (Lighthouses 05) The price on the pier's end: a tag on the casks and on the blocks, as on a kit crate; a
-  // click on the tag or on the thing loads one boatload aboard her.
-  let pierHas: PierLoad[] = [];
-  let pierIn = 0;
-  const byPier = (): boolean => !!show.pier && Math.hypot(voyage.boat.x - show.pier.x, voyage.boat.z - show.pier.z) <= 12;
-  const loadNow = (what: PierLoad['what'], el: HTMLElement | null): void => {
-    if (empire.load(what) > 0) {
-      pierIn = 0;
-      host.keep();
-      return;
-    }
-    if (el) no(el);
-    // Neighbours 02b: a town's load in the hold is said as itself, not as a shortage.
-    if (chainLoading(empire).loadWhy(what) === 'hold') sayLack(chainHoldLines.line('chain.hold-full'));
-    else sayLack(what === 'oil' ? t('Not enough gold') : priceLines.line('price.no-blocks'));
-  };
-  const loadTag = (what: PierLoad['what']): Bubble => {
-    const b = bubble(`sea-load-${what}`, '<i></i>', (el) => loadNow(what, el));
-    b.el.classList.add('lc-sea-tag');
-    return b;
-  };
-  const loadTags: Record<PierLoad['what'], Bubble> = { oil: loadTag('oil'), blocks: loadTag('blocks') };
   // (Sea 16i) Each pier tag's spot over its crate (tag-spots.ts): the one it keeps, and the one it is drawn at
   // now, eased toward it.
-  const pierTags = new Set<HTMLElement>([...Object.values(tags), ...Object.values(loadTags)].map((b) => b.el));
+  const pierTags = new Set<HTMLElement>(Object.values(tags).map((b) => b.el));
   const keptSpot = new Map<HTMLElement, Spot>();
   const drawnSpot = new Map<HTMLElement, Spot>();
-  /** May a boatload go aboard now: she lies by the pier, nobody at her helm, the town's view. */
-  const loading = (): boolean => voyage.repaired && !voyage.helm && !voyage.launching && !voyage.relighting && host.jobs.frame.active === null && byPier();
-  const pierTap = CARRIED.map((what) => ({
-    hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): number | null => {
-      const l = pierHas.find((q) => q.what === what);
-      if (!l || l.n <= 0 || !show.pier || !loading()) return null;
-      const at = pierSpot(show.pier, what, pierHas.length > 1);
-      return hitSphere(o, d, { x: at.x, y: pierY + 0.2, z: at.z }, 0.34);
-    },
-    act: (): void => loadNow(what, loadTags[what].el),
-  }));
-  const offPierTap = addTapTargets(view.stage, () => pierTap);
-  // (Lighthouses 05) Lying off a lighthouse that still wants what is aboard: "Carry up 2 casks", where the relight's pill stands.
-  const carryB = bubble('sea-carry', '', (b) => {
-    const why = voyage.carryUp();
-    if (why === null) return;
-    no(b);
-    if (why === 'moving') sayLack(t('Let her lie still first'));
-  });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
     const why = voyage.relight();
     if (why === null) {
@@ -1367,24 +1317,6 @@ export function startSea(host: SeaHost): Sea {
         // (The asked one has the guide's arrow over its middle, which no other tag covers.)
         stood.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 120, tall: tag.el.offsetHeight || 26, above: tag.el.classList.contains('lc-sea-asked') ? 30 : 0 });
       }
-      // (Lighthouses 05) The price's tags on the pier's end.
-      if ((pierIn -= dt) <= 0) {
-        pierIn = 0.25;
-        pierHas = pierLoads(empire);
-      }
-      for (const what of CARRIED) {
-        const tag = loadTags[what];
-        const l = pierHas.find((q) => q.what === what);
-        if (!l || l.n <= 0 || !show.pier || away || !loading()) {
-          tag.el.hidden = true;
-          continue;
-        }
-        fill(tag, what === 'oil' ? priceLines.line('price.load-oil', { n: l.n, gold: l.gold }) : priceLines.line('price.load-blocks', { n: l.n }));
-        const spot = pierSpot(show.pier, what, pierHas.length > 1);
-        const at = { x: spot.x, y: pierY + 0.55, z: spot.z };
-        const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
-        stood.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 160, tall: tag.el.offsetHeight || 26 });
-      }
       // (Sea 16j) The gun's price, when its show asks for it on the pier (acts/gun.show.ts `PriceTag.ask`), stands
       // over its own column past the kit's crates, stepped aside with the others.
       const gunEl = layer.querySelector<HTMLButtonElement>('[data-ui="sea-gun"]');
@@ -1452,9 +1384,6 @@ export function startSea(host: SeaHost): Sea {
           s.tag.el.style.setProperty('--lean', `${Math.round(now.lean)}px`);
         });
       }
-      const carry = lying ? voyage.offersCarry() : null;
-      fill(carryB, carry ? carryWord(carry) : null);
-      place(carryB, top, !away && !!carry);
       fill(relightB, relightHere());
       // (Sea 16h) Over the light it relights, at its lamp: it stays there as the view moves (as the battle's own).
       // With the light off the screen it stands over her, as before (never lost).
@@ -1637,7 +1566,6 @@ export function startSea(host: SeaHost): Sea {
       offFound();
       offRelit();
       offHerTap();
-      offPierTap();
       offMistTap();
       setAtHelm(false);
       setBringingIn(false);

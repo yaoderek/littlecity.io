@@ -27,15 +27,12 @@
 //   launched    the moment she is repaired she floats off the beach where the wreck lay (LAUNCH_WAIT s for
 //               the town to draw her going down the sand) and makes her own way out of the cove to her
 //               berth, where she has room to swing
-//   relighting  lying off a dead beacon she has reached (with the gold for it): a settler rows ashore (ROW
-//               s), climbs to the lamp (CLIMB s); there the rules take the price (`relight(id)`, whose
-//               `relit` event the shell adds to the light field) and the lamp catches (CATCH s, `lit`)
+//   relighting  (Slice 01, the plain way) lying off a dead lighthouse she has reached, with the gold: E lights it at
+//               once. The rules take the price there and then (`relight(id)`, whose `relit` event the shell adds
+//               to the light field) and the lamp catches (CATCH s, `lit`). Nobody rows ashore or climbs
 //   alongside  (Sea 21) an act asks her alongside a pier (`comeAlongside`, its columns; `pierAt` finds them from
 //               one): she comes round to it over the water at a walking pace and lies a hand's width off its side
 //               (./alongside.ts); `coming` while she does, then the `alongside` event says she lies there or cannot
-//   carrying up (Lighthouses 05) the same errand with `carry` set: lying off a dead lighthouse that still wants
-//               oil or blocks, with some aboard, he rows it ashore (ROW s), takes it up to the tower's foot
-//               (CLIMB s) and sets it down (the rules' `carryUp(id)`, `carried`); no lamp is lit
 //
 // No clock and no chance: time comes in through `step(dt, …)`.
 
@@ -124,14 +121,7 @@ export interface VoyageRules {
   /** What relighting this one costs (the chain's own price); a test's rules may leave it out: then `beaconPrice`. */
   lighthousePrice?(id: string): { gold: number } | null;
   /** Why the chain will not relight this one now (a test's rules may leave it out: then nothing but gold stops it). */
-  relightBlock?(id: string): 'asleep' | 'fort' | 'guarded' | 'owed' | 'gold' | null;
-  /**
-   * (Lighthouses 05) The price carried: what this lighthouse still wants carried out, what is aboard for the
-   * lighthouses (and on which craft), and setting it down there. A test's rules may leave them out: then nothing is carried up.
-   */
-  owed?(id: string): Partial<Record<'oil' | 'blocks', number>> | null;
-  aboard?(): { oil: number; blocks: number; craft?: 'first' | number };
-  carryUp?(id: string): Record<'oil' | 'blocks', number>;
+  relightBlock?(id: string): 'asleep' | 'fort' | 'guarded' | 'gold' | null;
   found(id: string): boolean;
   relight(id: string): Light | null;
   /** What has become of the finds (a test's rules may leave out salvaged and mended: then only relit is done). */
@@ -175,11 +165,6 @@ export interface Relighting {
   lamp: { x: number; z: number };
   /** The beacon's light, once the lamp has caught (the rules' `relight`). */
   light: Light | null;
-  /**
-   * (Lighthouses 05) This errand carries up and lights nothing: what he takes ashore. He rows as for a relight
-   * (ROW), goes up to the tower's foot (CLIMB) and sets it down there (the rules' `carryUp`): `carried`, no `catch`.
-   */
-  carry?: { oil: number; blocks: number };
 }
 
 export interface VoyageEvents {
@@ -191,8 +176,6 @@ export interface VoyageEvents {
   helm: null;
   /** The rules would not relight it when the settler reached the lamp (too little gold by then). */
   refused: { id: string };
-  /** (Lighthouses 05) What she carried was set down at the lighthouse's foot (the rules' `carryUp` answered this). */
-  carried: { id: string; oil: number; blocks: number };
   /** She came to rest at a mooring (the helm left near a shore). */
   moored: Mooring;
   /** (Sea 21) Asked alongside a pier: she lies there now (`ok`), or she could not come in (she lies where she got to). */
@@ -299,10 +282,6 @@ export interface Voyage {
   relight(): 'far' | 'moving' | 'gold' | 'done' | 'busy' | null;
   /** May this beacon be relit from here now (the bubble shows)? */
   offersRelight(): boolean;
-  /** (Lighthouses 05) What she could carry up to the dead lighthouse she lies off now (aboard her, and still wanted there), or null. */
-  offersCarry(): { id: string; oil: number; blocks: number } | null;
-  /** (Lighthouses 05) Carry it up: a settler rows it ashore and sets it down at the tower's foot. Why not, or null when it has begun. */
-  carryUp(): 'far' | 'moving' | 'none' | 'busy' | null;
   /** A beacon already burning. */
   isLit(id: string): boolean;
   /** The world changed (a dock built): what is solid is worked out again. */
@@ -790,19 +769,6 @@ export function createVoyage(host: VoyageHost): Voyage {
     }
   };
 
-  /** (Lighthouses 05) What she could carry up to the dead lighthouse she lies off now. */
-  const carryOffer = (): { id: string; oil: number; blocks: number } | null => {
-    const f = reachedNow();
-    if (!f || f.kind !== 'beacon' || !rules.boat.repaired || relighting || launching || rules.finds().relit.includes(f.id) || !field.seen(f.x, f.z)) return null;
-    // (Only what stands between it and its relighting: a fort's, a guarded one's and the sleeping Great one's take nothing yet.)
-    if (rules.relightBlock?.(f.id) !== 'owed') return null;
-    const owed = rules.owed?.(f.id) ?? null, has = rules.aboard?.() ?? null;
-    if (!owed || !has) return null;
-    // (One craft carries at a time: it is aboard the one at the helm, or it is not here.)
-    if (has.craft !== undefined && has.craft !== (craft.kind === 'dinghy' ? null : (craft.ship ?? 'first'))) return null;
-    const oil = Math.min(owed.oil ?? 0, has.oil), blocks = Math.min(owed.blocks ?? 0, has.blocks);
-    return oil + blocks > 0 ? { id: f.id, oil, blocks } : null;
-  };
   const shoreFor = (lamp: { id?: string; x: number; z: number }): { x: number; z: number } => {
     // At its steps, where there are steps (Lighthouses 04): the rower lands where the lamp carrier climbs.
     const steps = lamp.id !== undefined ? host.landing?.(lamp.id) : null;
@@ -1104,27 +1070,17 @@ export function createVoyage(host: VoyageHost): Voyage {
       const block = rules.relightBlock?.(f.id) ?? null;
       return block === null || block === 'gold';
     },
-    offersCarry: () => carryOffer(),
-    carryUp() {
-      if (relighting) return 'busy';
-      const f = reachedNow();
-      if (!f || f.kind !== 'beacon') return 'far';
-      const what = carryOffer();
-      if (!what) return 'none';
-      if (Math.abs(boat.speed) > STILL || mooring || launching) return 'moving';
-      const [fx, fz] = directionOf(boat.heading);
-      relighting = { id: f.id, phase: 'row', t: 0, from: { x: boat.x + fz * 0.9, z: boat.z - fx * 0.9 }, shore: shoreFor(f), lamp: { x: f.x + 0.5, z: f.z + 0.5 }, light: null, carry: { oil: what.oil, blocks: what.blocks } };
-      return null;
-    },
     relight() {
       const f = reachedNow();
       if (relighting) return 'busy';
       if (!f || f.kind !== 'beacon') return 'far';
       if (rules.finds().relit.includes(f.id)) return 'done';
-      if (Math.abs(boat.speed) > STILL || mooring || launching) return 'moving';
       if (rules.gold < (rules.lighthousePrice?.(f.id)?.gold ?? rules.beaconPrice)) return 'gold';
+      // (Slice 01) Lit at once: the rules take the gold now and the lamp catches; nobody rows ashore.
+      const light = rules.relight(f.id);
+      if (!light) return 'gold';
       const [fx, fz] = directionOf(boat.heading);
-      relighting = { id: f.id, phase: 'row', t: 0, from: { x: boat.x + fz * 0.9, z: boat.z - fx * 0.9 }, shore: shoreFor(f), lamp: { x: f.x + 0.5, z: f.z + 0.5 }, light: null };
+      relighting = { id: f.id, phase: 'catch', t: 0, from: { x: boat.x + fz * 0.9, z: boat.z - fx * 0.9 }, shore: shoreFor(f), lamp: { x: f.x + 0.5, z: f.z + 0.5 }, light };
       return null;
     },
     world(atSea) {
@@ -1231,12 +1187,7 @@ export function createVoyage(host: VoyageHost): Voyage {
         if (r.t >= len) {
           r.t -= len;
           if (r.phase === 'row') r.phase = 'climb';
-          else if (r.carry) {
-            // (Lighthouses 05) At the tower's foot: set down, and he comes back (no lamp is lit).
-            relighting = null;
-            const down = rules.carryUp?.(r.id) ?? { oil: 0, blocks: 0 };
-            emit('carried', { id: r.id, oil: down.oil, blocks: down.blocks });
-          } else if (r.phase === 'climb') {
+          else if (r.phase === 'climb') {
             // At the lamp: the rules take the price now and the lamp catches (their `relit` event: the
             // light joins the field and spreads from it). Refused (the gold spent meanwhile): back aboard.
             r.light = rules.relight(r.id);
