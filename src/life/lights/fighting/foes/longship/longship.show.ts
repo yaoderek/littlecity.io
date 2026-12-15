@@ -81,7 +81,7 @@ export default defineSystem<State>({
     if (empire && bands) {
       const g = contentOf(empire, gun);
       const helm = seaOf(st.stage)?.voyage.helm ?? false;
-      const mine = (contentOf(empire, fleet)?.ships() ?? []).filter((s) => s.out && !s.crippled);
+      const mine = (contentOf(empire, fleet)?.ships() ?? []).filter((s) => s.out);
       for (const [band, b] of Object.entries(bands)) {
         b.ships.forEach((s, i) => {
           const id = longshipId(band, i);

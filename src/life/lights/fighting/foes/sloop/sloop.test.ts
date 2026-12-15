@@ -124,7 +124,7 @@ describe("the wreckers' sloop", () => {
       expect(w).toBeTruthy();
       expect(Math.hypot(w.x - lying.x, w.z - lying.z)).toBeCloseTo(DUEL_SCENE.ahead, 5);
       expect(Math.hypot(lying.x - w.home.x, lying.z - w.home.z)).toBeLessThan(w.home.r);
-      expect(contentOf(e, duel)!.hull()).toMatchObject({ hits, of: 4, crippled: false });
+      expect(contentOf(e, duel)!.hull()).toMatchObject({ hits, of: 4, sunk: false });
     }
   });
 

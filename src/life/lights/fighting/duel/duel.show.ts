@@ -5,14 +5,16 @@
 //                    turns hard. A line on the water itself, so her hull hides what lies behind it.
 //   a foe's shot     smoke at its rail, its ball in the air, a splash where it falls or splinters off her.
 //   her hits         a torn hole in each of her sides for each ball that struck, one more at each.
-//   crippled         her oars out, rowing while she has way on (the gun's crew sit: ../../sea/acts/gun.show.ts).
+//   sunk             (order 12) she heels, settles and goes down in DUEL.down (Sea's boat, told by the rig's
+//                    `sink`), wreckage and a ring of foam where she went, then the view fades to dark and back in at
+//                    her pier; a ship of her fleet sunk leaves the same wreckage and foam where it lay.
 //   grapnels         three lines thrown from the foe to her rail for as long as the rules hold them; parted or
 //                    cut, they drop in the water.
-//   the words        on the sea's paper, once each a fight: the grapnels, her crippled, boarded, a foe striking.
-//   the mend pill    "Mend her · 2 blocks" at her own pier (the gun's own tag), pressed: the rules' `mendHull`.
+//   the words        on the sea's paper, once each a fight: the grapnels, "Your ship is sunk", boarded, a foe
+//                    striking, a ship of hers sunk, the first boat laid again.
 //   raids held       no raid comes while she is at a helm, nor from a foe's first shot until the fight is over.
 //
-// Nothing here waits on `show.hidden()` but the pill at her pier: at a helm it is always true.
+// Nothing here waits on `show.hidden()`: at a helm it is always true.
 // Caps: four rings of 44 strokes, three balls, three ropes of six lengths.
 
 import { SEA_Y } from '@/core/grid';
@@ -26,7 +28,7 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import { lyingOf, PriceTag, railTag, smoke, splashAt, splintersAt, STALK } from '@/life/lights/sea/acts/gun.show';
+import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { tellRig } from '@/life/lights/sea/rig';
@@ -58,10 +60,10 @@ const ARC = { base: 0.5, by: 0.07 } as const, BALL = 0.8;
  */
 export const FIGHT_OVER = 10;
 /** Her rig told whole and set, when there is no duel to say otherwise. */
-const WHOLE = { torn: 0, lowered: false } as const;
+const WHOLE = { torn: 0, lowered: false, sink: 0, gone: false } as const;
 /** The grapnels' lines: how many, lengths in each, seconds to fly across, seconds to drop when parted. */
 const ROPES = { n: 3, lengths: 6, throw: 0.45, drop: 0.9 } as const;
-const ROPE = '#b39563', IRON = '#3b3632', RAW = '#e2c597', DARK = '#241a18', OAR = '#a47e52', BLADE = '#e6d3ad';
+const ROPE = '#b39563', IRON = '#3b3632', RAW = '#e2c597', DARK = '#241a18';
 /** The words stay this long (seconds). */
 const SAID = 3.2;
 /** Her crippled line stays this long (seconds): it rides with her as she rows home, so it can be read on the way. */
@@ -137,22 +139,6 @@ function herHolesMesh(n: number): MeshData {
   });
 }
 
-/** One oar: its thole at the origin, the loom out along +X to a pale blade, the handle inboard. */
-function oarMesh(): MeshData {
-  return cached('duel-oar', () => {
-    const b = new MeshBuilder({ ink: 'duel-oar' });
-    b.setPattern(PATTERN.none).setInk('oar');
-    b.setColor(OAR);
-    tube(b, [[-0.3, 0.03, 0], [0, 0, 0], [0.95, -0.02, 0]], [0.026, 0.022, 0.018], { seg: 5 });
-    b.setColor(BLADE);
-    const blade: Vec3[] = [[0.93, -0.02, -0.012], [1.08, -0.02, -0.07], [1.42, -0.02, -0.06], [1.46, -0.02, 0], [1.42, -0.02, 0.06], [1.08, -0.02, 0.07], [0.93, -0.02, 0.012]];
-    flat(b, blade.map(([x, y, z]): Vec3 => [x, y + 0.006, z]), [0, 1, 0]);
-    flat(b, blade.map(([x, y, z]): Vec3 => [x, y - 0.006, z]), [0, -1, 0]);
-    return b.build();
-  });
-}
-
-/** What holds the raids off: whether she is at a helm, whether a fight is on, seconds since a foe last bore on her. */
 export interface Holds {
   helm: boolean;
   fight: boolean;
@@ -202,15 +188,15 @@ interface State {
   /** The words said in this fight. */
   said: Set<Told['what']>;
   holes: InstanceHandle[] | null;
-  oars: InstanceHandle[] | null;
-  /** The oars: how far out (0 shipped, 1 out), the stroke's phase, where she was last drawn. */
-  out: number;
-  stroke: number;
-  was: { x: number; z: number } | null;
+  /** (Order 12) The fade to dark and back as she is carried home (0 clear, 1 dark), and its sheet. */
+  fade: number;
+  sheet: HTMLDivElement | null;
+  /** Sinkings already given their wreckage, and the next burst of foam where she goes down. */
+  wrecked: Set<string>;
+  foam: number;
   ropes: InstanceHandle[] | null;
   hooks: InstanceHandle[] | null;
   thrown: Thrown | null;
-  tag: PriceTag;
   side: number;
   holds: Holds;
   /** The raids' hold as last asked of (the whole Empire's: the town's own view of it has no such hand). */
@@ -242,7 +228,6 @@ function warm(st: State): void {
   st.fx.warm('dust', dustPuffMesh);
   st.rings.push(Array.from({ length: RING.strokes }, () => st.stage.spawnMesh(ringStrokeMesh(), HIDDEN)));
   st.holes = [1, 2, 3].map((k) => st.stage.spawnMesh(herHolesMesh(k), HIDDEN));
-  st.oars = [0, 1, 2, 3].map(() => st.stage.spawnMesh(oarMesh(), HIDDEN));
   st.ropes = Array.from({ length: ROPES.n * ROPES.lengths }, () => st.stage.spawnMesh(ropeMesh(), HIDDEN));
   st.hooks = Array.from({ length: ROPES.n }, () => st.stage.spawnMesh(grapnelMesh(), HIDDEN));
 }
@@ -309,17 +294,27 @@ function hideRopes(st: State): void {
   for (const h of st.hooks ?? []) h.setMatrix(HIDDEN);
 }
 
-/** A press on the mend pill: she is mended, or there are not the blocks (it shakes and says so). */
-function mend(stage: LifeStage, el: HTMLElement): void {
-  const empire = empireOf(stage);
-  const d = empire ? contentOf(empire, duel) : null;
-  const v = seaOf(stage)?.voyage;
-  if (!d || !v || d.mendHull(FIRST, lyingOf(v))) return;
-  el.classList.remove('lc-sea-no');
-  void el.offsetWidth;
-  el.classList.add('lc-sea-no');
-  const hull = hullOf(stage);
-  if (hull) sayAtSea({ ui: 'sea-mend-no', text: lines.line('duel.no-blocks'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2, follow: () => hullOf(stage) }, stage);
+/** The sheet over the page that darkens as she goes under and clears at her pier. */
+function fadeTo(st: State, k: number): void {
+  if (k <= 0.001 && !st.sheet) return;
+  if (!st.sheet && typeof document !== 'undefined') {
+    const el = document.createElement('div');
+    el.dataset.ui = 'sea-sunk-fade';
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;background:#20283a;opacity:0';
+    document.body.appendChild(el);
+    st.sheet = el;
+  }
+  if (st.sheet) st.sheet.style.opacity = String(Math.max(0, Math.min(1, k)));
+}
+
+/** Wreckage and a ring of foam where a ship goes down. */
+function wreckAt(st: State, x: number, z: number, big: number): void {
+  splintersAt(st.fx, x, z, Math.round(8 * big));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    splashAt(st.fx, st.stage, x + Math.sin(a) * 1.1 * big, z + Math.cos(a) * 1.1 * big, 0.6 * big);
+  }
+  splashAt(st.fx, st.stage, x, z, 1.1 * big);
 }
 
 export default defineSystem<State>({
@@ -327,7 +322,7 @@ export default defineSystem<State>({
   order: 45,
   create: (ctx) => ({
     stage: ctx.stage, fx: new ZoomedFx(ctx.stage), n: 0, back: [], rings: [], flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenTold: new WeakSet(),
-    said: new Set(), holes: null, oars: null, out: 0, stroke: 0, was: null, ropes: null, hooks: null, thrown: null, tag: new PriceTag((el) => mend(ctx.stage, el), 'sea-mend'), side: 0,
+    said: new Set(), holes: null, fade: 0, sheet: null, wrecked: new Set(), foam: 0, ropes: null, hooks: null, thrown: null, side: 0,
     holds: { helm: false, fight: false, quiet: 0 }, raids: null, warmed: false,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
   }),
@@ -339,8 +334,8 @@ export default defineSystem<State>({
     const hull = hullOf(st.stage);
     st.fx.step(dt);
     if (!empire || !d || !show || !voyage) {
-      st.tag.hide();
       tellRig(st.stage, WHOLE);
+      fadeTo(st, 0);
       return;
     }
     const raids = empire as Partial<Pick<Empire, 'holdRaids'>>;
@@ -396,36 +391,40 @@ export default defineSystem<State>({
       });
     }
 
-    // ── her hits: the holes in her sides; crippled: her oars out ──
+    // ── her hits: the holes in her sides ──
     const mine = d.hull(FIRST);
     const afloat = hull && (first || !helm) ? hull : null;
     if (st.holes) {
       const which = afloat ? Math.min(mine.hits, st.holes.length) - 1 : -1;
       st.holes.forEach((h, k) => h.setMatrix(k === which && afloat ? afloat.m : HIDDEN));
     }
-    const vx = hull && st.was && dt > 0 ? (hull.x - st.was.x) / dt : 0, vz = hull && st.was && dt > 0 ? (hull.z - st.was.z) / dt : 0;
-    const way = Math.hypot(vx, vz);
-    st.was = hull ? { x: hull.x, z: hull.z } : null;
-    const rowing = !!afloat && mine.crippled && first && helm;
-    // Her sail: a rent at each hit (as her holes), and down on the yard while she is crippled, set again mended.
-    tellRig(st.stage, { torn: afloat ? mine.hits : 0, lowered: !!afloat && mine.crippled });
-    st.out = Math.max(0, Math.min(1, st.out + (rowing ? dt : -dt) / 0.8));
-    if (st.oars) {
-      if (!afloat || st.out <= 0) for (const h of st.oars) h.setMatrix(HIDDEN);
-      else {
-        // (A stroke every second and a half while she has way on; lying still, the blades rest level.)
-        const pull = Math.min(1, way / 0.3);
-        st.stroke += dt * (Math.PI * 2 / 1.5) * pull;
-        const swing = 0.42 * Math.cos(st.stroke) * pull, dip = 0.1 + 0.13 * Math.sin(st.stroke) * pull;
-        st.oars.forEach((h, k) => {
-          const side = k < 2 ? 1 : -1, z = k % 2 === 0 ? RIG.seat.z + 0.75 : RIG.mastZ - 0.15;
-          const yaw = side > 0 ? swing : Math.PI - swing;
-          // (Run out from her middle line as they are shipped and unshipped.)
-          const x = side * RIG.beam * (0.25 + 0.75 * st.out);
-          h.setMatrix(mulInto(st.m2, afloat.m, fly(x, RIG.free + 0.04, z, yaw, 0, -dip, 1, st.m)));
-        });
+    // (Order 12) Going down: told to Sea's boat as her rig's `sink`; foam and wreckage as she goes; the first boat lost.
+    const share = d.sinking?.key === 'first' ? d.sunkShare() : null;
+    tellRig(st.stage, { torn: afloat ? mine.hits : 0, lowered: false, sink: share?.down ?? 0, gone: !share && d.firstLost });
+    const k = d.sinking;
+    if (k) {
+      const id = `${k.key}@${k.at}`;
+      if (!st.wrecked.has(id)) {
+        st.wrecked.add(id);
+        wreckAt(st, k.x, k.z, 1);
+        st.foam = 0.5;
+      }
+      st.foam -= dt;
+      if (st.foam <= 0 && (d.sunkShare()?.down ?? 1) < 1) {
+        st.foam = 0.5;
+        splashAt(st.fx, st.stage, k.x + (Math.random() - 0.5) * 1.4, k.z + (Math.random() - 0.5) * 1.4, 0.5);
       }
     }
+    for (const x of d.sinkings) {
+      const id = `${x.key}@${x.at}`;
+      if (st.wrecked.has(id)) continue;
+      st.wrecked.add(id);
+      wreckAt(st, x.x, x.z, x.kind === 'galleon' ? 1.6 : 1.2);
+    }
+    // The view darkens as she goes under, stays dark until she is at her pier, and clears there.
+    const dark = d.came && !d.came.laid ? 1 : (d.sunkShare()?.dark ?? 0);
+    st.fade = dark > st.fade ? dark : Math.max(dark, st.fade - dt / 0.9);
+    fadeTo(st, st.fade);
 
     // ── the grapnels: three lines from the foe to her rail; parted, they drop in the water ──
     const g = d.grapnels;
@@ -480,7 +479,9 @@ export default defineSystem<State>({
       const stage = st.stage;
       const ride = (): ReturnType<typeof hullOf> => hullOf(stage);
       if (x.what === 'grapnels' && over) say(st, 'sea-duel-grapnels', lines.line('duel.grapnels'), over.x, over.y, over.z, ride);
-      else if (x.what === 'crippled' && over) say(st, 'sea-duel-crippled', lines.line('duel.crippled'), over.x, over.y, over.z, ride, SAID_HOME);
+      else if (x.what === 'sunk' && x.sunk) say(st, 'sea-duel-sunk', lines.line('duel.sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z, undefined, SAID_HOME);
+      else if (x.what === 'fleet-sunk' && x.sunk) say(st, 'sea-duel-fleet-sunk', lines.line('duel.fleet-sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z);
+      else if (x.what === 'first-back' && over) say(st, 'sea-duel-first-back', lines.line(x.why === 'gold' ? 'duel.first-back.gold' : 'duel.first-back.yard'), over.x, over.y, over.z, ride, SAID_HOME);
       else if (x.what === 'boarded' && over) say(st, 'sea-duel-boarded', lines.line('duel.boarded', { n: x.n ?? 0 }), over.x, over.y, over.z, ride);
       else if (x.what === 'strikes') {
         const p = d.prizes().find((q) => q.id === x.foe);
@@ -494,20 +495,14 @@ export default defineSystem<State>({
     const was = st.holds.fight;
     if (st.raids) holdRaids(st.raids, st.holds, dt, { helm, shot, pressed: d.balls.length > 0 || !!g || d.rings().length > 0 });
     if (was && !st.holds.fight) st.said.clear();
-
-    // ── the mend pill at her own pier ──
-    const why = helm ? 'helm' : d.unmended(FIRST, lyingOf(voyage));
-    const at = why === null || why === 'blocks' ? railTag(st, show, hull, RIG.stern * 0.45) : null;
-    if (at) st.tag.show(lines.line('duel.mend', { n: d.mendPrice(FIRST) }), at.x, at.y, at.side * (st.tag.wide / 2 - 14), STALK);
-    else st.tag.hide();
   },
   dispose(st) {
     tellRig(st.stage, WHOLE);
     st.fx.release();
-    st.tag.release();
+    st.sheet?.remove();
     for (const b of st.back) b();
     for (const set of st.rings) for (const h of set) h.release();
-    for (const h of [...(st.holes ?? []), ...(st.oars ?? []), ...(st.ropes ?? []), ...(st.hooks ?? []), ...st.spare]) h.release();
+    for (const h of [...(st.holes ?? []), ...(st.ropes ?? []), ...(st.hooks ?? []), ...st.spare]) h.release();
     for (const f of st.flights) f.h.release();
     if (st.raids) {
       if (st.holds.helm) st.raids.holdRaids('helm', false);

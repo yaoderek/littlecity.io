@@ -8,6 +8,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import longship from '../foes/longship/longship.rules';
 import fleet from './fleet.rules';
+import { inTheDay } from '../day';
 import { abreast, astern, atTheHelm, FORT_SCENE, homePier, oneSquadAboard, outward } from './scenes';
 
 export default defineScene({
@@ -17,6 +18,7 @@ export default defineScene({
   from: 'fleet',
   make(kit) {
     const { st, seed, look } = kit;
+    inTheDay(kit.state);
     // WRITTEN: the galleon, launched from the same yard (a quarter of an hour of gold).
     oneSquadAboard(st, (s) => {
       const ships = s.ships as { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null }[];
@@ -36,7 +38,7 @@ export default defineScene({
     // Her at the helm a little ahead, her ships in her line astern of her.
     const [me] = abreast(st, P(out + 2).x, P(out + 2).z, h, 1, 0);
     if (!me) return look;
-    const spots = astern(st, me.x, me.z, h, mine.length, 4, 7);
+    const spots = astern(st, me.x, me.z, h, mine.length, 6, 7); // (Fighting 12: 6 astern, from 4: as drawn, the galleon lay into her)
     atTheHelm(kit, me.x, me.z, h);
     const f2 = contentOf(st.e, fleet) ?? f;
     mine.forEach((s, i) => spots[i] && f2.lay(s.ship, spots[i]!.x, spots[i]!.z, h));

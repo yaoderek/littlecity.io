@@ -611,6 +611,14 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     return;
   }
   ensure(st);
+  // (Fighting 12) The first boat sunk and not laid again: nothing of her is drawn.
+  if (rigOf(st.stage).gone && v.craft.kind === 'first') {
+    for (const h of [st.hull, st.sail, st.furl, st.pennant, st.lantern, st.lanternDark]) h?.setMatrix(HIDDEN);
+    st.helmsman!.hide();
+    st.drawn = null;
+    st.pose = null;
+    return;
+  }
   if (st.was === false && st.repair === null && show.wreck) st.repair = 0;
   st.was = true;
   if (drawRepair(st, dt)) {
@@ -646,8 +654,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const hPitch = hv * (1 - 0.65 * st.low) * (Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03);
   const hRoll = hv * (Math.sin(seconds * 0.83 + 0.7) * 0.07 + Math.sin(seconds * 1.71 + 2) * 0.026);
   const hHeave = hv * (Math.sin(seconds * 1.13 - 1.3) * 0.1 + Math.sin(seconds * 0.61) * 0.05);
-  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75, z = b.z;
-  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch), toss(swell.roll + heel + hRoll), 1, st.m));
+  // (Fighting 12) Going down: she heels hard over, settles by the stern, and is under in the duel's three seconds.
+  const sink = rigOf(st.stage).sink ?? 0, under = sink * sink;
+  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1), z = b.z;
+  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) - 0.3 * Math.min(1, sink * 1.6), toss(swell.roll + heel + hRoll) + 0.55 * Math.min(1, sink * 2), 1, st.m));
   st.pose = { x, y, z, yaw };
   // Spray breaks at her bow as it comes down into a swell.
   const down = hv > 0.3 && Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03 > 0.05;
@@ -669,8 +679,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const asked = v.helm && v.throttle > 0.1 ? 0.5 : 0;
   // (Sea 17) Hove to while her salvage boat is away: the sail comes down at once, seen within the second.
   const hove = heavingTo();
-  // (Sea 11) Her rig as a fight tells it: crippled, the sail comes down on the yard (the oars are out) and is
-  // set again once she is mended; torn, the sail drawn has a rent at each hit she has taken.
+  // (Sea 11) Her rig as a fight tells it: torn, the sail drawn has a rent at each hit she has taken; lowered, it
+  // comes down on the yard.
   const rig = rigOf(st.stage);
   const struck = hove || rig.lowered;
   const cloth = st.sails[Math.max(0, Math.min(SAIL_RENTS, rig.torn))] ?? st.sail!;

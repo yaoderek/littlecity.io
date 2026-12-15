@@ -1,17 +1,13 @@
-// One ship against one ship (order 05a): an armed foe's ring round her ship, its shots, her hull, crippled and
-// mended, the grapnels' two ways out, breaking off, a hunter that never crosses land, and saves mid-fight.
+// One ship against one ship (order 05a): an armed foe's ring round her ship, its shots, her hull, sunk and home
+// (order 12), the grapnels' two ways out, breaking off, a hunter that never crosses land, and saves mid-fight.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { Stage } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
 import { claimShips, strikeFoe, type FoeArms, type FoeClaim, type FoeHome, type FoeMoves } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, loadContentRules } from '@/empire/lights/shared/content';
-import type { Lying } from '@/empire/lights/fighting/pier';
 import type { Ctx } from '@/empire/lights/shared/context';
-import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import { addLines } from '@/i18n';
 import gunLines from '@/life/lights/sea/acts/gun.lines';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import gunAct from '@/life/lights/sea/acts/gun.act';
 import takeAct from '@/life/lights/sea/acts/take.act';
 import type { ActWorld } from '@/life/lights/sea/acts';
 import lines from './duel.lines';
@@ -23,10 +19,6 @@ addLines(gunLines.byLang);
 
 const SEA = 200;
 const HOME = { x: 100.5, z: 100.5 };
-/** Her own berth, as the game lays it (seed 7's world): asked, never held here, for Sea moves it. */
-let berth = { x: NaN, z: NaN };
-/** She lies at her berth, or `off` columns east of it; `o`: at the helm, under way. */
-const lies = (off = 0, o: Partial<Lying> = {}): Lying => ({ x: berth.x + off, z: berth.z, helm: false, berth, ...o });
 const SLOOP: FoeArms = { reach: 10, lay: 3, wait: 6, reload: 5 };
 
 interface MarkBag {
@@ -107,7 +99,6 @@ const BEAM = { x: HOME.x + 8, z: HOME.z, heading: 0 };
 describe('one ship against one ship', () => {
   beforeAll(async () => {
     await loadContentRules();
-    berth = homePier(new Stage(7), 7);
   }, 60_000);
 
   test('a ship held steady in reach: the ring round her draws tight in 3 s, the ball hits as it lands, and four hits beat her in under 25 s', () => {
@@ -126,13 +117,14 @@ describe('one ship against one ship', () => {
     expect(s.d.falls[0]).toMatchObject({ foe: 'mark-1', hit: true });
     let beaten = 0;
     s.run(22, true, (t) => {
-      if (!beaten && s.d.hull().crippled) beaten = t;
+      if (!beaten && s.d.hull().sunk) beaten = t;
     });
     expect(beaten).toBeGreaterThan(0);
     expect(beaten).toBeLessThan(25);
-    expect(s.d.hull()).toEqual({ hits: 4, of: 4, crippled: true });
-    expect(s.d.told.map((x) => x.what)).toContain('crippled');
-    expect(lines.line('duel.crippled')).toBe('No sail, no gun: home to be mended.');
+    // Gone down, carried home, and (no yard in this sea) the first boat laid at her pier again, whole.
+    expect(s.d.hull()).toEqual({ hits: 0, of: 4, sunk: false });
+    expect(s.d.told.map((x) => x.what)).toEqual(expect.arrayContaining(['sunk', 'first-back']));
+    expect(lines.line('duel.sunk')).toBe('Your ship is sunk');
   });
 
   test('turning hard every 2 s she is hit by fewer than one ball in three (300 seeds); held steady, by every one', () => {
@@ -195,12 +187,13 @@ describe('one ship against one ship', () => {
     expect(b.d.grapnels).toBeNull();
     b.run(0.3);
     expect(b.d.grapnels).not.toBeNull();
-    // Still alongside at 6 s: boarded, crippled, a tenth of her gold gone (50 at most), as a raid's theft.
+    // Still alongside at 6 s: boarded, sunk, a tenth of her gold gone (50 at most), as a raid's theft.
     const c = sea(mark({ at: near, armed: quiet, boards: true }), { gold: 300 });
     c.run(5.9);
     expect(c.d.hull().hits).toBe(0);
     c.run(0.3);
-    expect(c.d.hull().crippled).toBe(true);
+    expect(c.d.hull().sunk).toBe(true);
+    expect(c.d.sinking).toMatchObject({ key: 'first', boarded: true });
     expect(c.snap().gold).toBe(270);
     expect(c.d.told.find((x) => x.what === 'boarded')).toMatchObject({ n: 30 });
     expect(lines.line('duel.boarded', { n: 30 })).toBe('They are aboard: 30 gold gone.');
@@ -209,77 +202,106 @@ describe('one ship against one ship', () => {
     expect(rich.snap().gold).toBe(1950);
   });
 
-  test('crippled: no gun, a third of her pace, her kit, gold and blocks kept; the foe turns away and fires no more', () => {
+  test('sunk: she goes down in 3 s and is carried home; the first boat and its gun are lost, her gold and blocks kept; the foe turns away and fires no more', () => {
     const s = sea(mark({ at: { x: HOME.x + 7, z: HOME.z, heading: 0 }, moves: 'hunt', speed: 2, home: { x: HOME.x, z: HOME.z, r: 40 } }));
-    const before = { kit: { ...s.e.kit }, ...s.snap() };
-    const fight = s.tally(40);
-    expect(s.d.hull().crippled).toBe(true);
-    expect(s.e.kit).toEqual(before.kit);
+    s.ctx().yardList.push({ key: 'yard@1', at: 0 as never, slip: 8 });
+    const before = s.snap();
+    let shot = 0;
+    for (let i = 0; i < 40 && !s.d.sinking; i++) shot += s.tally(1).shot;
+    expect(s.d.sinking).toMatchObject({ key: 'first', kind: 'first', ship: null, boarded: false });
+    expect(s.d.firstLost).toBe(true);
     expect(s.snap().gold).toBe(before.gold);
     expect(s.snap().blocksIn).toBe(before.blocksIn);
-    expect(s.snap().lost.blocks).toBe(before.lost.blocks);
     expect(s.g.guns()).toBe(0);
-    expect(s.d.craftPace({ kind: 'first', ship: null })).toBeCloseTo(1 / 3, 9);
-    expect(s.ctx().craftPace!({ kind: 'first', ship: null })).toBeCloseTo(1 / 3, 9);
+    expect(s.d.craftPace({ kind: 'first', ship: null })).toBe(0);
     expect(s.d.craftPace({ kind: 'cog', ship: 2 })).toBe(1);
-    s.run(30);
+    // Going down: heeled, settled, under in DUEL.down seconds, then the fade; then home.
+    s.run(DUEL.down / 2);
+    expect(s.d.sunkShare()!.down).toBeGreaterThan(0.4);
+    expect(s.d.came).toBeNull();
+    s.run(DUEL.down / 2 + DUEL.dark + 0.2);
+    expect(s.d.sinking).toBeNull();
+    expect(s.d.came).toMatchObject({ lost: null, laid: false });
+    expect(s.d.layHome()).toBeNull();
+    expect(s.d.came).toBeNull();
+    // Gone for good: no gun on her (fitted no more), and with a yard and the gold for a ship she is pointed to it.
+    expect((s.snap() as unknown as { content: { gun: { fitted: boolean } } }).content.gun.fitted).toBe(false);
+    expect(s.d.firstLost).toBe(true);
+    expect(s.d.next()).toBeNull();
+    s.run(30, false);
     expect(s.d.balls).toEqual([]);
     expect(s.d.falls.filter((f) => f.at > s.now() - 29)).toEqual([]);
-    expect(fight.hit).toBeGreaterThanOrEqual(4);
+    expect(shot).toBeGreaterThanOrEqual(4);
     expect(Math.hypot(s.foe.x - HOME.x, s.foe.z - HOME.z)).toBeGreaterThan(19);
     expect(s.d.ring('mark-1')).toBeNull();
+    // A save mid-sink and after: the same.
+    const back = contentOf(createEmpire(1, JSON.parse(JSON.stringify(s.e.snapshot())), 0, [duel, gun, mark({ at: BEAM }).rules]), duel)!;
+    expect(back.firstLost).toBe(true);
+    expect(back.hull().sunk).toBe(true);
   });
 
-  test('mended tied up at her own pier (the helm left, still, within a hull of her berth, never 4 columns off it): 2 blocks crippled (a galleon 6), free short of it; never at the helm', () => {
-    const s = sea(mark({ at: BEAM }), { blocks: 30 });
-    s.run(25);
-    expect(s.d.hull().crippled).toBe(true);
-    expect(s.g.state('mark-1')).toBe('none');
-    const w = { empire: s.e, voyage: { boat: { ...s.her, speed: 0, throttle: 0 } } } as unknown as ActWorld;
-    expect(gunAct.word(w, { id: 'mark-1', x: 0, z: 0, reach: 12 })).toBe('No gun');
-    expect(s.d.mendPrice()).toBe(2);
-    expect(lines.line('duel.mend', { n: 2 })).toBe('Mend her · 2 blocks');
-    expect(s.d.unmended(undefined, lies())).toBe('helm');
-    expect(s.d.mendHull(undefined, lies())).toBe(false);
-    s.run(1, false);
-    const lost = s.snap().lost.blocks;
-    // Only at her own pier: never 4 columns off it, under way, or where nobody said.
-    for (const l of [lies(4), lies(0, { moving: true }), lies(1.1, { moving: true }), undefined]) {
-      expect(s.d.unmended(undefined, l)).toBe('away');
-      expect(s.d.mendHull(undefined, l)).toBe(false);
-    }
-    expect(s.d.unmended(undefined, lies(0, { helm: true }))).toBe('helm');
-    expect(s.snap().lost.blocks).toBe(lost);
-    // (05g) Left still against the pier's corner, short of her berth (the game left her 1.1 off it after a lost
-    // fight): she lies at her pier.
-    for (const l of [lies(1.1), lies(-2.9), { ...lies(), z: berth.z + 1.5 }]) expect(s.d.unmended(undefined, l)).toBeNull();
-    expect(s.d.unmended(undefined, lies())).toBeNull();
-    expect(s.d.mendHull(undefined, lies())).toBe(true);
-    expect(s.snap().lost.blocks).toBe(lost + 2);
-    expect(s.d.hull()).toEqual({ hits: 0, of: 4, crippled: false });
-    s.run(0.1);
-    expect(s.g.state('mark-1')).not.toBe('none');
-    expect(s.d.unmended(undefined, lies())).toBe('whole');
-    expect(s.d.mendHull(undefined, lies())).toBe(false);
-    // Short of the last hit: free.
-    s.d.wounded({ kind: 'first', ship: null }, 2);
-    s.run(1, false);
-    expect(s.d.mendPrice()).toBe(0);
-    expect(s.d.mendHull(undefined, lies(4))).toBe(false);
-    expect(s.d.mendHull(undefined, lies())).toBe(true);
-    expect(s.snap().lost.blocks).toBe(lost + 2);
-    // A galleon takes 10 and costs 6; with too few blocks, not mended.
-    const galleon = { kind: 'galleon', ship: 4 };
-    s.d.wounded(galleon, 9);
-    expect(s.d.hull(galleon)).toEqual({ hits: 9, of: 10, crippled: false });
-    s.d.wounded(galleon, 5);
-    expect(s.d.hull(galleon).crippled).toBe(true);
-    expect(s.d.mendPrice(galleon)).toBe(6);
-    const poor = sea(mark({ at: BEAM }), { blocks: 0 });
-    poor.d.wounded({ kind: 'first', ship: null }, 4);
-    poor.run(1, false);
-    expect(poor.d.unmended(undefined, lies())).toBe('blocks');
-    expect(poor.d.mendHull(undefined, lies())).toBe(false);
+  test('never stuck: with no ship and no yard, or a yard but not the gold for its cheapest ship, the first boat is laid at her berth again, free, no gun', () => {
+    const sinkHer = (o: { yard?: number; gold: number; ships?: unknown[] }) => {
+      const s = sea(mark({ at: BEAM }), { gold: o.gold, saved: o.ships ? { ships: o.ships, nextShip: 9 } : {} });
+      if (o.yard !== undefined) s.ctx().yardList.push({ key: 'yard@1', at: 0 as never, slip: o.yard });
+      s.d.wounded({ kind: 'first', ship: null }, 4);
+      s.run(DUEL.down + DUEL.dark + 0.3, false);
+      return s;
+    };
+    const noYard = sinkHer({ gold: 5000 });
+    expect(noYard.d.firstLost).toBe(false);
+    expect(noYard.d.told.find((x) => x.what === 'first-back')).toMatchObject({ why: 'yard' });
+    expect(noYard.d.next()).toBe('first');
+    expect(noYard.g.guns()).toBe(0);
+    expect(lines.line('duel.first-back.yard')).toBe('No shipyard to build a ship: your first boat is laid at the pier again.');
+    // A yard (slipway 0: a skiff, 150) and 149 gold: poor. 150: she buys one.
+    const poor = sinkHer({ yard: 0, gold: 149 });
+    expect(poor.d.told.find((x) => x.what === 'first-back')).toMatchObject({ why: 'gold' });
+    expect(lines.line('duel.first-back.gold')).toBe('Not the gold for a ship: your first boat is laid at the pier again.');
+    const able = sinkHer({ yard: 0, gold: 150 });
+    expect(able.d.firstLost).toBe(true);
+    expect(able.d.next()).toBeNull();
+    expect(lines.line('duel.to-yard')).toBe('Your ship is lost: buy a new one at the shipyard');
+    // Another ship of hers lies at home: she takes its helm.
+    const cog = { id: 3, kind: 'cog', state: 'idle', startedAt: 0, yard: 'yard@1', route: null };
+    const two = sinkHer({ gold: 0, ships: [cog] });
+    expect(two.d.firstLost).toBe(true);
+    expect(two.d.next()).toBe(3);
+  });
+
+  test('what was aboard goes down with her and is said once on arrival; a ship of her fleet sinks at once and leaves her ships', () => {
+    const s = sea(mark({ at: BEAM }), {
+      saved: {
+        chain: { begun: [], given: {}, aboard: { oil: 2, blocks: 3, craft: 'first', since: 0, sunk: null } },
+        ships: [{ id: 5, kind: 'cog', state: 'idle', startedAt: 0, yard: '', route: null }],
+        nextShip: 6,
+      },
+    });
+    s.d.wounded({ kind: 'cog', ship: 5 }, 4);
+    expect(s.d.told.find((x) => x.what === 'fleet-sunk')).toMatchObject({ sunk: { key: 'cog-5', kind: 'cog' } });
+    expect((s.snap() as unknown as { ships: unknown[] }).ships).toEqual([]);
+    expect(s.d.sinkings).toHaveLength(1);
+    expect(s.d.hull({ kind: 'cog', ship: 5 }).sunk).toBe(true);
+    s.run(0.2);
+    s.d.wounded({ kind: 'first', ship: null }, 4);
+    expect((s.snap() as unknown as { chain: { aboard: { oil: number; blocks: number } } }).chain.aboard).toMatchObject({ oil: 0, blocks: 0 });
+    s.run(DUEL.down + DUEL.dark + 0.3, false);
+    expect(s.d.layHome()).toEqual({ oil: 2, blocks: 3, goods: null });
+    expect(s.d.layHome()).toBeNull();
+    expect(lines.line('duel.lost-with', { what: '2 casks of oil, 3 blocks' })).toBe('Lost with her: 2 casks of oil, 3 blocks');
+  });
+
+  test('old saves: her ship crippled (all its hits) loads whole at her berth; a cog loads whole; nothing throws', () => {
+    const base = createEmpire(1, null, 0, [duel, gun]).snapshot() as Record<string, unknown>;
+    const old = { ...base, boatRepaired: true, content: { gun: { fitted: true }, duel: { hits: { first: 4, 'cog-2': 4, 'galleon-3': 6 }, broke: {}, grapnels: null, shots: 7 } } };
+    const d = contentOf(createEmpire(1, old, 0, [duel, gun]), duel)!;
+    expect(d.hull()).toEqual({ hits: 0, of: 4, sunk: false });
+    expect(d.hull({ kind: 'cog', ship: 2 })).toEqual({ hits: 0, of: 4, sunk: false });
+    expect(d.hull({ kind: 'galleon', ship: 3 }).hits).toBe(6);
+    expect(d.came).toMatchObject({ lost: null, laid: false });
+    expect(d.firstLost).toBe(false);
+    for (const junk of [null, 3, 'x', { sinking: 5, came: 'y', firstLost: 'no' }, { sinking: { key: 1 } }])
+      expect(() => createEmpire(1, { ...base, content: { duel: junk } }, 0, [duel, gun]).tick(100, 1)).not.toThrow();
   });
 
   test('breaking off: 20 columns apart, or her outside its home water, the fight is over; its hits are kept 300 s of play, then it is whole', () => {
@@ -366,10 +388,10 @@ describe('one ship against one ship', () => {
     expect(contentOf(back, duel)!.prizes()).toEqual([]);
   });
 
-  test('crippled, she cannot take a prize', () => {
+  test('sunk, she cannot take a prize; a cog of hers is fought and sunk the same', () => {
     const s = sea(mark({ at: BEAM }));
     s.run(25);
-    expect(s.d.hull().crippled).toBe(true);
+    expect(s.d.hull().sunk).toBe(true);
     for (let i = 0; i < 4; i++) strikeFoe(s.ctx(), 'mark-1');
     s.her.x = BEAM.x - 2;
     s.run(0.1);
@@ -404,9 +426,9 @@ describe('one ship against one ship', () => {
     expect(d.hull()).toEqual(s.d.hull());
     expect(back.foes()[0]!.taken).toBe(s.foe.taken);
     expect((saved.content.duel as { grapnels: unknown }).grapnels).toEqual({ foe: 'mark-1', at: g!.at });
-    expect(duel.read(undefined)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0 });
+    expect(duel.read(undefined)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0, sinking: null, firstLost: false, came: null });
     for (const bag of [null, 'duel', 7, [], { hits: { first: 'x', cog: -1 }, grapnels: { foe: 3 } }]) {
-      expect(duel.read(bag)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0 });
+      expect(duel.read(bag)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0, sinking: null, firstLost: false, came: null });
       const base = createEmpire(1, null, 0, [duel]).snapshot() as Record<string, unknown>;
       expect(() => createEmpire(1, { ...base, content: { duel: bag } }, 0, [duel, gun]).tick(0, 0)).not.toThrow();
     }
@@ -437,9 +459,9 @@ describe('one ship against one ship', () => {
     expect(s.d.falls[0]).toMatchObject({ foe: 'mark-1', hit: true });
     expect(s.d.hull({ kind: 'cog', ship: 5 }).hits).toBe(1);
     expect(s.d.hull().hits).toBe(0);
-    // Crippled, she is seen no more: the foe holds its water and fires no more.
+    // Sunk, she is seen no more: the foe holds its water and fires no more.
     s.run(30, false);
-    expect(s.d.hull({ kind: 'cog', ship: 5 }).crippled).toBe(true);
+    expect(s.d.hull({ kind: 'cog', ship: 5 }).sunk).toBe(true);
     s.run(2, false);
     let flying = 0;
     s.run(10, false, () => (flying += s.d.balls.length));

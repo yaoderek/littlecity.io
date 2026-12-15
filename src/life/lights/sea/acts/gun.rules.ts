@@ -32,7 +32,7 @@
 // `craftKey`) and each foe's part of a hit (`part`). Reloads and balls in the air are not saved.
 
 import { rand } from '@/core/rand';
-import { craftKey, crippledOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { craftKey, goneOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -236,9 +236,9 @@ export default defineRules<GunBag, Gun>({
       const all = SHIP_WAR.guns[craft.kind] ?? 0;
       return all >= 2 ? Math.floor(all / 2) : all;
     };
-    /** The weapons on a craft, the longest reach first (none crippled: "No gun" till mended, order 05a). */
+    /** The weapons on a craft, the longest reach first (none going down: Fighting 12). */
     const armsOf = (craft: GunHer['craft']): GunKind[] => {
-      if (crippledOf(ctx, craft)) return [];
+      if (goneOf(ctx, craft)) return [];
       if (craft.kind !== 'first' && craft.kind !== 'cog' && craft.kind !== 'galleon') return [];
       const names = new Set(bag.fits?.[craftKey(craft)] ?? []);
       return GUNS.filter((g) => (g === LONG ? longOf(craft) > 0 : names.has(g.name) && g.fits.includes(craft.kind as GunCraft)));
@@ -338,7 +338,7 @@ export default defineRules<GunBag, Gun>({
       const others = bag.fits?.[key] ?? [];
       if (g === LONG ? longOf(craft) > 0 : others.includes(g.name)) return 'fitted';
       if (g === LONG && craft.kind !== 'first') return 'fits'; // (a shipyard ship's is built in)
-      if (craft.kind === 'first' ? !s.boatRepaired : crippledOf(ctx, craft)) return 'unmended';
+      if (craft.kind === 'first' && !s.boatRepaired) return 'unmended';
       const why = offHome(lies);
       if (why) return why;
       if (g !== LONG && others.filter((n) => kindOf(n)).length >= CARRIES[craft.kind as GunCraft] - 1) return 'full';
@@ -474,7 +474,7 @@ export default defineRules<GunBag, Gun>({
         },
         guns: (craft) => {
           const c = asCraft(craft ?? her?.craft);
-          if (crippledOf(ctx, c)) return 0;
+          if (goneOf(ctx, c)) return 0;
           return longOf(c) || (armsOf(c).length > 0 ? 1 : 0);
         },
         get balls() {

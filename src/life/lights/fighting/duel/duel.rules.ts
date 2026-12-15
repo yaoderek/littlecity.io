@@ -10,15 +10,19 @@
 // `reload`. The ball falls anywhere inside the ring (`rand(seed, 'duel', …)`), DUEL.flight seconds in the air,
 // and hits if it lands within DUEL.hit of where she then is.
 //
-// Her hull: DUEL.hulls hits by her kind, kept for each of her craft; at the last she is crippled: no gun (the gun's act
-// says "No gun"), a third of her pace (`craftPace`, for Sea's sailing), and no foe sees her any more: with none of
-// her ships left whole, every foe turns away from her at the helm and fires no more. Nothing aboard is lost.
-// Tied up at her own pier (the helm left) she is mended (`mendHull`): DUEL.mend blocks crippled, free short of it.
-// Where she lies is the shell's to say (`Lying`), and her own pier's rule is ../../../../empire/lights/fighting/pier.ts
-// (order 02c); `unmended` says why not, for the tag.
+// Her hull: DUEL.hulls hits by her kind, kept for each of her craft. (Fighting 12) At the last she sinks: her ship at the
+// helm heels, settles and goes down in DUEL.down seconds (`sinking`; she stops, every foe stops firing and turns
+// away), then she is carried home (`came`: the shell fades the view out and in at her home pier and stands her on
+// foot there, `layHome`). The ship is gone for good: a shipyard ship leaves her ships (`loseShips`), the first boat is
+// lost (`firstLost`: fitted gun and all); what was aboard her goes down with her (the lighthouses' casks and blocks,
+// the boat's hold), said once on arrival; gold in her purse is never lost but what boarders take. A ship of her fleet
+// at its last hit goes down where it is (told `fleet-sunk`) and is lost the same way, at once.
+// What she sails next (`next`): the first boat, else an idle ship of hers, else none (the shell points her to the yard).
+// Never stuck: with no ship at all and no yard, or not the gold for the cheapest ship a yard of hers may build, the
+// first boat is laid at her berth again, free and with no gun (told `first-back`, with which case).
 //
 // A foe that boards, within DUEL.board of her at the helm and square on (DUEL.square), throws grapnels: for DUEL.grapnels seconds she may open the distance
-// past DUEL.board, or hit it (it falls off for DUEL.off seconds); else she is boarded: crippled, and the raid's
+// past DUEL.board, or hit it (it falls off for DUEL.off seconds); else she is boarded: she sinks, and the raid's
 // share of her gold goes with them (`stolenFrom`, the same spend as a raid's theft). A boarder closes on her to lay
 // alongside after each shot it fires, and stands off again once its grapnels are parted, cut or done.
 //
@@ -32,14 +36,17 @@
 // raised hull (an idle ship of her first yard; Sea's berths lie her at the pier or at anchor off it).
 //
 // Its bag (`state.content.duel`): the hits on each of her craft, when each foe's fight was broken off, grapnels
-// thrown, and shots fired (the same seed and moves give the same falls after a load). Rings and balls in the air are
-// not saved: after a load the rings open wide again.
+// thrown, and shots fired (the same seed and moves give the same falls after a load); her ship going down, the first
+// boat lost, and her coming home. Rings and balls in the air are not saved: after a load the rings open wide again.
+// A save from before order 12 with a craft crippled (all its hits taken) loads it whole: the first boat at her berth.
 
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
-import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
+import { newAboard } from '@/empire/lights/lighthouses/state';
+import { neighboursBag } from '@/empire/lights/neighbours/bag';
+import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
@@ -58,11 +65,9 @@ export const DUEL = {
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
   hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1 } as Record<string, number>,
-  /** Her share of her pace crippled. */
-  pace: 1 / 3,
-  /** Blocks to mend her crippled, a galleon's; short of crippled she is mended free. */
-  mend: 2,
-  mendGalleon: 6,
+  /** (Fighting 12) Seconds her ship takes to go down at her last hit, and the view's fade out (and in again at home). */
+  down: 3,
+  dark: 0.9,
   /** A prize is taken within this many columns (her bow, middle or stern to its middle). */
   board: 2.6,
   /**
@@ -78,6 +83,8 @@ export const DUEL = {
   /** The fight is over this many columns apart; a broken-off foe is whole this many seconds of play later. */
   apart: 20,
   whole: 300,
+  /** (Fighting 12) Columns within which two of her ships lie as near a foe: hers at the helm is aimed at first. */
+  tie: 0.5,
   /** A hunter closes to this many columns inside its reach; a boarder lays alongside with this much water between the hulls, never less than `gap`. */
   stand: 2,
   alongside: 0.6,
@@ -126,6 +133,38 @@ export interface DuelBag {
   /** Grapnels thrown on her: by which foe, when (seconds of play). */
   grapnels: { foe: string; at: number } | null;
   shots: number;
+  /** (Fighting 12) Her ship at the helm going down, since when. */
+  sinking: Sinking | null;
+  /** The first boat went down: gone until it is laid at her berth again (never stuck). */
+  firstLost: boolean;
+  /** She was carried home after a sinking (the shell lays her at her pier and says what was lost). */
+  came: Came | null;
+}
+
+/** Her ship going down: which (its key, kind, shipyard id or null for the first boat), where, since when, boarded. */
+export interface Sinking {
+  key: string;
+  kind: string;
+  ship: number | null;
+  x: number;
+  z: number;
+  heading: number;
+  at: number;
+  boarded: boolean;
+}
+
+/** What went down with her: the lighthouses' casks of oil and blocks, the boat's hold. */
+export interface LostWith {
+  oil: number;
+  blocks: number;
+  goods: string | null;
+}
+
+/** Her coming home: when, what went down with her (said once), laid at her pier by the shell yet. */
+export interface Came {
+  at: number;
+  lost: LostWith | null;
+  laid: boolean;
 }
 
 /** A ball in the air at her: from the foe, to where it lands, fired and landing (seconds of play), at which craft. */
@@ -148,13 +187,19 @@ export interface DuelFall {
   hit: boolean;
 }
 
-/** What the drawing says (the lines' keys in ./duel.lines.ts): the grapnels, her crippled, boarded, a foe striking, a prize taken, grapnels parted or cut. */
+/**
+ * What the drawing says (the lines' keys in ./duel.lines.ts): the grapnels, her ship sunk, a ship of her fleet sunk
+ * (where, her bow, her kind), boarded, a foe striking, a prize taken, grapnels parted or cut, the first boat laid
+ * at her berth again (`why`: no yard, or not the gold for a ship).
+ */
 export interface Told {
-  what: 'grapnels' | 'crippled' | 'boarded' | 'strikes' | 'taken' | 'clear' | 'cut';
+  what: 'grapnels' | 'sunk' | 'fleet-sunk' | 'boarded' | 'strikes' | 'taken' | 'clear' | 'cut' | 'first-back';
   at: number;
   foe: string | null;
   /** Boarded: gold gone. Taken: the new ship's id. */
   n?: number;
+  sunk?: { key: string; kind: string; x: number; z: number; heading: number };
+  why?: 'yard' | 'gold';
 }
 
 export interface DuelRing {
@@ -171,8 +216,8 @@ export interface DuelRing {
 }
 
 export interface Duel {
-  /** Her hull: hits taken, hits it takes, crippled (her craft at the helm, else the first boat). */
-  hull(craft?: FoeCraft): { hits: number; of: number; crippled: boolean };
+  /** Her hull: hits taken, hits it takes, going down or gone (her craft at the helm, else the first boat). */
+  hull(craft?: FoeCraft): { hits: number; of: number; sunk: boolean };
   /** A foe's ring round her now (null: it does not bear on her); `in`: seconds to its shot. */
   ring(foe: string): DuelRing | null;
   rings(): DuelRing[];
@@ -182,14 +227,22 @@ export interface Duel {
   readonly grapnels: { foe: string; at: number; left: number } | null;
   /** What happened in the last DUEL.kept seconds. */
   readonly told: readonly Told[];
-  /** Her craft's share of its pace: 1, or DUEL.pace crippled. */
+  /** Her craft's share of its pace: 1, or 0 going down. */
   craftPace(craft: FoeCraft): number;
-  /** Blocks to mend her (0: whole, or free). */
-  mendPrice(craft?: FoeCraft): number;
-  /** Why she cannot be mended now, lying so: whole, at a helm, away from her own pier, too few blocks; null: she can. */
-  unmended(craft?: FoeCraft, lies?: Lying | null): DuelUnmended | null;
-  /** Mends her, tied up at her own pier (not at the helm): pays the blocks. False: `unmended` says why. */
-  mendHull(craft?: FoeCraft, lies?: Lying | null): boolean;
+  /** (Fighting 12) Her ship going down now (null: none). */
+  readonly sinking: Sinking | null;
+  /** Its share of the way down (0 to 1: heeled, settled, under), and of the fade to dark after (0 to 1). */
+  sunkShare(): { down: number; dark: number } | null;
+  /** The first boat is gone (sunk, not laid again yet). */
+  readonly firstLost: boolean;
+  /** She came home after a sinking and the shell has not laid her at her pier yet. */
+  readonly came: Came | null;
+  /** The shell laid her at her pier: what went down with her, once (null: nothing, or already said). */
+  layHome(): LostWith | null;
+  /** What she sails next: the first boat, an idle ship of hers (its id), or none (the yard). */
+  next(): 'first' | number | null;
+  /** Ships of her fleet going down now (not saved): for the drawing. */
+  readonly sinkings: readonly { key: string; kind: string; x: number; z: number; heading: number; at: number }[];
   /** Beaten foes lying to be taken. */
   prizes(): Prize[];
   canTake(id: string): boolean;
@@ -198,9 +251,6 @@ export interface Duel {
   /** A prepared scene: lays `n` hits on her hull. */
   wounded(craft: FoeCraft, n: number): void;
 }
-
-/** Why not mended: whole, at a helm, away from her own pier, or too few blocks. */
-export type DuelUnmended = 'whole' | PierWhy | 'blocks';
 
 /** One of her ships as a foe sees it (foes.ts's `SeenShip`). */
 type Mark = SeenShip;
@@ -255,7 +305,15 @@ export default defineRules<DuelBag, Duel>({
   read(saved) {
     const o = rec(saved);
     const hits: Record<string, number> = {};
-    for (const [k, v] of Object.entries(rec(o.hits))) if (num(v, 0) > 0) hits[k] = Math.floor(v as number);
+    // A craft crippled in a save from before order 12 (all its hits taken) loads whole; the first boat at her berth.
+    let crippledFirst = false;
+    for (const [k, v] of Object.entries(rec(o.hits))) {
+      if (!(num(v, 0) > 0)) continue;
+      const kind = k === 'first' || k === 'dinghy' ? k : k.slice(0, k.lastIndexOf('-'));
+      if (Math.floor(v as number) >= hullOf(kind)) crippledFirst ||= k === 'first';
+      else hits[k] = Math.floor(v as number);
+    }
+    const sk = rec(o.sinking), cm = rec(o.came), lw = rec(cm.lost);
     const broke: Record<string, number> = {};
     for (const [k, v] of Object.entries(rec(o.broke))) if (Number.isFinite(v)) broke[k] = v as number;
     const g = rec(o.grapnels);
@@ -264,6 +322,14 @@ export default defineRules<DuelBag, Duel>({
       broke,
       grapnels: typeof g.foe === 'string' && Number.isFinite(g.at) ? { foe: g.foe, at: g.at as number } : null,
       shots: Math.max(0, Math.floor(num(o.shots, 0))),
+      sinking:
+        typeof sk.key === 'string' && typeof sk.kind === 'string'
+          ? { key: sk.key, kind: sk.kind, ship: typeof sk.ship === 'number' ? sk.ship : null, x: num(sk.x, 0), z: num(sk.z, 0), heading: num(sk.heading, 0), at: num(sk.at, 0), boarded: sk.boarded === true }
+          : null,
+      firstLost: o.firstLost === true,
+      came: o.came && typeof o.came === 'object'
+        ? { at: num(cm.at, 0), laid: cm.laid === true, lost: cm.lost && typeof cm.lost === 'object' ? { oil: num(lw.oil, 0), blocks: num(lw.blocks, 0), goods: typeof lw.goods === 'string' ? lw.goods : null } : null }
+        : crippledFirst ? { at: 0, lost: null, laid: false } : null,
     };
   },
   install({ ctx, bag, seed }) {
@@ -286,20 +352,80 @@ export default defineRules<DuelBag, Duel>({
     const atHelm = (): FoeHer | null => atHelmOf(ctx);
     const craftOf = (c?: FoeCraft): FoeCraft => c ?? atHelm()?.craft ?? FIRST;
     const hitsOn = (c: FoeCraft): number => bag.hits[craftKey(c)] ?? 0;
-    const crippled = (c: FoeCraft): boolean => hitsOn(c) >= hullOf(c.kind);
-    const tell = (what: Told['what'], foe: string | null, n?: number): void => {
-      told.push({ what, at: s.played, foe, ...(n === undefined ? {} : { n }) });
+    /** (Fighting 12) Going down, or gone: no foe sees it, it fires no more, it keeps no way. */
+    const gone = (c: FoeCraft): boolean => bag.sinking?.key === craftKey(c) || (c.ship === null && c.kind === 'first' && bag.firstLost) || sunkKeys.has(craftKey(c));
+    /** Ships of her fleet sunk (not saved: they have left her ships). */
+    const sunkKeys = new Set<string>();
+    /** Ships of her fleet going down (not saved). */
+    let sinkings: { key: string; kind: string; x: number; z: number; heading: number; at: number }[] = [];
+    const tell = (what: Told['what'], foe: string | null, n?: number, more?: Partial<Told>): void => {
+      told.push({ what, at: s.played, foe, ...(n === undefined ? {} : { n }), ...more });
     };
-    const hurt = (c: FoeCraft, n: number): void => {
-      const key = craftKey(c), of = hullOf(c.kind);
-      const before = bag.hits[key] ?? 0;
-      if (before >= of) return;
-      bag.hits[key] = Math.min(of, before + n);
-      if (bag.hits[key]! >= of) {
-        bag.grapnels = null;
-        tell('crippled', null);
+    /** What was aboard this craft goes down with her: the lighthouses' load if it rode in her, the first boat's hold. */
+    const loseCargo = (c: FoeCraft): LostWith | null => {
+      const a = s.chain.aboard, mine = c.ship === null ? a.craft === 'first' : a.craft === c.ship;
+      const oil = mine ? a.oil : 0, blocks = mine ? a.blocks : 0;
+      if (mine && (oil > 0 || blocks > 0)) s.chain.aboard = newAboard();
+      let goods: string | null = null;
+      if (c.ship === null) {
+        const nb = neighboursBag(s);
+        goods = nb.hold;
+        nb.hold = null;
       }
+      return oil > 0 || blocks > 0 || goods ? { oil, blocks, goods } : null;
+    };
+    /** The guns fitted on this craft go down with her. */
+    const loseGuns = (key: string): void => {
+      const g = s.content.gun as { fitted?: boolean; fits?: Record<string, unknown> } | undefined;
+      if (!g || typeof g !== 'object') return;
+      if (key === 'first') g.fitted = false;
+      if (g.fits && typeof g.fits === 'object') delete g.fits[key];
+    };
+    /** Lost with her: the cargo she was carrying when she went down (said on arrival). */
+    let lostNow: LostWith | null = null;
+    /** At her last hit she goes down: her ship at the helm slowly (`sinking`), a ship of her fleet at once. */
+    const sink = (c: FoeCraft, boarded: boolean): void => {
+      const key = craftKey(c), her = atHelm(), mark = seen.find((o) => o.key === key);
+      const at = mark ?? (her && craftKey(craftOf(her.craft)) === key ? her : null);
+      const where = { x: at?.x ?? 0, z: at?.z ?? 0, heading: at?.heading ?? 0 };
+      delete bag.hits[key];
+      bag.grapnels = null;
+      loseGuns(key);
+      const cargo = loseCargo(c);
+      if (c.ship === null && c.kind === 'first') bag.firstLost = true;
+      if (her && craftKey(craftOf(her.craft)) === key) {
+        bag.sinking = { key, kind: c.kind, ship: c.ship, ...where, at: s.played, boarded };
+        lostNow = cargo;
+        tell('sunk', null, undefined, { sunk: { key, kind: c.kind, ...where } });
+      } else {
+        if (c.ship !== null) ctx.loseShips([c.ship]);
+        sunkKeys.add(key);
+        sinkings.push({ key, kind: c.kind, ...where, at: s.played });
+        tell('fleet-sunk', null, undefined, { sunk: { key, kind: c.kind, ...where } });
+      }
+    };
+    const hurt = (c: FoeCraft, n: number, boarded = false): void => {
+      const key = craftKey(c), of = hullOf(c.kind);
+      if (gone(c)) return;
+      bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
+      if (bag.hits[key]! >= of) sink(c, boarded);
       ctx.emit('changed', null);
+    };
+    /** Her ship has gone down: she is carried home; a shipyard ship leaves her ships. */
+    const ashore = (): void => {
+      const k = bag.sinking!;
+      if (k.ship !== null) ctx.loseShips([k.ship]);
+      bag.sinking = null;
+      bag.came = { at: s.played, lost: lostNow ?? bag.came?.lost ?? null, laid: false };
+      lostNow = null;
+      ctx.emit('changed', null);
+    };
+    /** Never stuck: no ship at all, and no yard or not the gold for the cheapest ship a yard of hers may build. */
+    const stuck = (): 'yard' | 'gold' | null => {
+      if (!bag.firstLost || bag.sinking || s.ships.length > 0) return null;
+      if (!ctx.yardList.length) return 'yard';
+      const cheapest = Math.min(...ctx.yardList.flatMap((y) => SHIP_KINDS.filter((k) => y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
+      return s.gold >= cheapest ? null : 'gold';
     };
     // (Sea 19b) The water as a craft sees it: no column anything is built in (a pier, a quay, a span). When it
     // changes (something built), the paths by water are laid again.
@@ -586,9 +712,9 @@ export default defineRules<DuelBag, Duel>({
       [a.chased, a.away] = [0, false];
     }
     function craftPace(c: FoeCraft): number {
-      return crippled(c) ? DUEL.pace : 1;
+      return gone(c) ? 0 : 1;
     }
-    keepHull(ctx, crippled);
+    keepHull(ctx, gone);
     Object.assign(ctx, { craftPace });
 
     function ring(id: string): DuelRing | null {
@@ -599,19 +725,9 @@ export default defineRules<DuelBag, Duel>({
       const t = s.played, lay = f.armed.lay;
       return { foe: id, craft: her.key, ...centre(her), r: ringOf(a, f), in: Math.max(0, a.due - t), closing: t >= a.due - lay - 1e-9 };
     }
-    function mendPrice(c?: FoeCraft): number {
-      const k = craftOf(c);
-      return crippled(k) ? (k.kind === 'galleon' ? DUEL.mendGalleon : DUEL.mend) : 0;
-    }
-    function unmended(c?: FoeCraft, lies?: Lying | null): DuelUnmended | null {
-      const k = craftOf(c);
-      if (hitsOn(k) === 0) return 'whole';
-      if (atHelm()) return 'helm';
-      return offHome(lies) ?? (ctx.blocksLeft() < mendPrice(k) ? 'blocks' : null);
-    }
     function canTake(id: string): boolean {
       const her = atHelm();
-      if (!her || crippled(craftOf(her.craft))) return false;
+      if (!her || gone(craftOf(her.craft))) return false;
       const p = prizesOf(ctx).find((x) => x.id === id);
       if (!p) return false;
       const [fx, fz] = directionOf(her.heading);
@@ -640,8 +756,17 @@ export default defineRules<DuelBag, Duel>({
         }
         const herCraft = craftOf(her?.craft);
         const herMark = seen.find((o) => o.helm);
-        const beaten = !!herMark && crippled(herCraft);
-        const whole = seen.filter((o) => !crippled(o.craft));
+        const beaten = !!herMark && gone(herCraft);
+        const whole = seen.filter((o) => !gone(o.craft));
+        // (Fighting 12) Her ship is down: she is carried home. With no ship left and none to be had, the first boat again.
+        if (bag.sinking && t - bag.sinking.at >= DUEL.down + DUEL.dark) ashore();
+        const why = stuck();
+        if (why) {
+          bag.firstLost = false;
+          tell('first-back', null, undefined, { why });
+          ctx.emit('changed', null);
+        }
+        if (sinkings.length && sinkings[0]!.at < t - DUEL.kept) sinkings = sinkings.filter((x) => x.at >= t - DUEL.kept);
         for (const f of foesOf(ctx)) if (f.afloat && f.armed && shoulder(f)) changed = true;
         const foes = foesOf(ctx).filter((f) => f.afloat && f.armed);
         const ids = new Set(foes.map((f) => f.id));
@@ -655,11 +780,16 @@ export default defineRules<DuelBag, Duel>({
           a.taken = f.taken;
           // A hit while it lays its gun throws its aim: it lays again from wide (its shot `lay` later).
           if (hitNow && a.due !== null && t >= a.due - f.armed!.lay) [a.due, a.held] = [t + f.armed!.lay, 0];
-          // The nearest of her whole ships it sees, within DUEL.apart and inside its home water.
+          // (Fighting 12) The nearest of her whole ships in its reach, hers at the helm first only when as near (within
+          // DUEL.tie); none in reach, the nearest within DUEL.apart. Inside its home water.
           let on: SeenShip | null = null, d = Infinity;
-          for (const o of whole) {
-            const dd = Math.hypot(o.x - f.x, o.z - f.z);
-            if (dd <= DUEL.apart && inHome(f, o.x, o.z) && dd < d) [on, d] = [o, dd];
+          const nearer = (dd: number, o: SeenShip): boolean => dd < d - DUEL.tie || (dd <= d + DUEL.tie && o.helm && !on!.helm) || (Math.abs(dd - d) <= DUEL.tie && o.helm === on!.helm && dd < d);
+          for (const pass of [f.armed!.reach, DUEL.apart]) {
+            for (const o of whole) {
+              const dd = Math.hypot(o.x - f.x, o.z - f.z);
+              if (dd <= pass && inHome(f, o.x, o.z) && (on === null || nearer(dd, o))) [on, d] = [o, dd];
+            }
+            if (on) break;
           }
           const engaged = on !== null;
           if (a.on !== (on?.key ?? null)) {
@@ -692,10 +822,10 @@ export default defineRules<DuelBag, Duel>({
             } else if (t - bag.grapnels.at >= DUEL.grapnels - 1e-6) {
               bag.grapnels = null;
               a.closing = false;
-              const gone = stolenFrom(s.gold, false);
-              s.gold -= gone;
-              tell('boarded', f.id, gone);
-              hurt(herCraft, hullOf(herCraft.kind));
+              const taken = stolenFrom(s.gold, false);
+              s.gold -= taken;
+              tell('boarded', f.id, taken);
+              hurt(herCraft, hullOf(herCraft.kind), true);
             }
             changed = true;
           } else if (f.boards && !bag.grapnels && gapHer <= DUEL.grapple && t >= a.off && abeam(f, on!) && square(f, on!)) {
@@ -729,12 +859,12 @@ export default defineRules<DuelBag, Duel>({
             continue;
           }
           const now = seen.find((o) => o.key === b.craft);
-          const hit = !!now && !crippled(now.craft) && Math.hypot(b.x - now.x, b.z - now.z) <= DUEL.hit;
+          const hit = !!now && !gone(now.craft) && Math.hypot(b.x - now.x, b.z - now.z) <= DUEL.hit;
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
           if (hit) hurt(now!.craft, 1);
           // A boarder whose ball struck her at the helm closes to lay alongside.
           const by = aims.get(b.foe), bf = by && foesOf(ctx).find((x) => x.id === b.foe);
-          if (hit && by && bf?.boards && now!.helm && !crippled(now!.craft)) by.closing = true;
+          if (hit && by && bf?.boards && now!.helm && !gone(now!.craft)) by.closing = true;
           changed = true;
         }
         balls = flying;
@@ -749,7 +879,7 @@ export default defineRules<DuelBag, Duel>({
       api: {
         hull(c) {
           const k = craftOf(c);
-          return { hits: hitsOn(k), of: hullOf(k.kind), crippled: crippled(k) };
+          return { hits: hitsOn(k), of: hullOf(k.kind), sunk: gone(k) };
         },
         ring,
         rings: () => [...aims.keys()].sort().map(ring).filter((r): r is DuelRing => r !== null),
@@ -767,18 +897,35 @@ export default defineRules<DuelBag, Duel>({
           return told;
         },
         craftPace,
-        mendPrice,
-        unmended,
-        mendHull(c, lies) {
-          const k = craftOf(c);
-          if (unmended(k, lies) !== null) return false;
-          const price = mendPrice(k);
-          if (price > 0) {
-            ctx.writeOff({ blocks: price, squares: 0, special: null });
-          }
-          delete bag.hits[craftKey(k)];
+        get sinking() {
+          return bag.sinking;
+        },
+        sunkShare() {
+          const k = bag.sinking;
+          if (!k) return null;
+          const t = s.played - k.at;
+          return { down: Math.max(0, Math.min(1, t / DUEL.down)), dark: Math.max(0, Math.min(1, (t - DUEL.down) / DUEL.dark)) };
+        },
+        get firstLost() {
+          return bag.firstLost;
+        },
+        get came() {
+          return bag.came && !bag.came.laid ? bag.came : null;
+        },
+        layHome() {
+          const c = bag.came;
+          if (!c || c.laid) return null;
+          c.laid = true;
           ctx.emit('changed', null);
-          return true;
+          return c.lost;
+        },
+        next() {
+          if (!bag.firstLost && !bag.sinking) return 'first';
+          const idle = s.ships.filter((sh) => sh.state === 'idle' && craftKey({ kind: sh.kind, ship: sh.id }) !== bag.sinking?.key).sort((a, b) => a.id - b.id);
+          return idle[0]?.id ?? null;
+        },
+        get sinkings() {
+          return sinkings;
         },
         prizes: () => prizesOf(ctx).map(({ id, x, z, heading, long, beam }) => ({ id, x, z, heading, ...(long && beam ? { long, beam } : {}) })),
         canTake,
