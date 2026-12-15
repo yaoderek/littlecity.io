@@ -62,7 +62,7 @@ import { WARM_LIGHTS, warmLights } from './warmlight';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
-import { hazy } from './pool';
+import { hazy, VERTEX_BYTES } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
@@ -2321,7 +2321,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
 
     stats(): ViewStats {
-      return { drawCalls, triangles, rebuildMs, rebuild: { ...lastSpent }, pending: pending.size };
+      let capacity = 0, used = 0;
+      const by: Record<string, number> = {};
+      for (const p of allPools) {
+        capacity += p.pool.capacity;
+        used += p.pool.count;
+        for (const e of p.pool.entries.values()) {
+          const k = e.key.startsWith('l:') ? e.key.slice(0, e.key.indexOf(':', 2)) : e.key.slice(0, 2);
+          by[k] = (by[k] ?? 0) + e.count;
+        }
+      }
+      return { drawCalls, triangles, rebuildMs, rebuild: { ...lastSpent }, pending: pending.size, gpu: { vertices: used, bytes: capacity * VERTEX_BYTES, by } };
     },
     pending: () => pending.size,
     spreadMs: () => spreadMs,

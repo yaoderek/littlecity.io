@@ -20,6 +20,8 @@
 import { MIST } from '@/gen/airborne';
 import { PATTERN, type MeshData } from '@/gen/mesh';
 
+/** Bytes a vertex takes (the layout above). */
+export const VERTEX_BYTES = 26;
 /** `edge` is stored as a uint16 in units of 1 / EDGE_SCALE. */
 export const EDGE_SCALE = 256;
 const EDGE_MAX = 65535;
