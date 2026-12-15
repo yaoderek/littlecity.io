@@ -1,45 +1,51 @@
-// Prepared scenes of Stage 5a's fights (docs/lights/HOW-TO-WORK.md, "Prepared scenes"). Owner: Battle.
+// Prepared scenes of the fleet against the Red Sails (docs/lights/HOW-TO-WORK.md, "Prepared scenes"). Owner: Fighting.
 //
 //   fleet     chapter 6: the town with its shipyard (the ships' scene's way), three cogs built and launched one
-//             after another and lying in line off the pier, two squads aboard the second and third, the first the
-//             flagship and the other two with her, the Red Sails noticed and weakened (an assault beaten off).
-//             "Send the fleet" is a pill over the flagship (until the Interface owner's fort card) or
-//             `__lc.battle.send()`
-//   seafight  the same, the fleet sent (the rules' `sendFleet`): the page opens with the flagship's helm taken
-//             ten seconds' sail short of their ships coming out
-//   landing   the same, the sea fight won (`battleBegun`, `battleOver`): the fleet at the anchorage off their
-//             beach, the squads' boats pulling in
-//   relight   the landing played to its end: the gate open, the garrison sitting beaten, the banner-bearer up
-//             at the dark beacon; "Relight" one press away
+//             after another, two squads aboard the second and third, the Red Sails noticed and weakened (an assault
+//             beaten off). The page opens at the helm of her first boat just off her own pier, her three cogs in her
+//             line astern of her (as `fleet-fort` lays them: ../../life/lights/fighting/fleet/scenes.ts): cast off and
+//             they follow her.
+//   seafight  the old fight's sea fight (order 06d deleted that fight): opens as `fleet-fort` does.
+//   landing   the old fight's landing: opens as `red-fort-landing` does.
+//   relight   the old fight's relight of their beacon: opens as `red-fort-won` does.
+//
+// The fleet scene's state is also the base every scene file `from: 'fleet'` starts from (fleet-fort, red-fort,
+// squads-fort, …): those get the cogs, the squads and the Red Sails, never her at the helm.
 //
 // Reached from src/app/lights-ready.ts (marked lines). Made the honest way where a call can make it: the yard by
-// real edits, the cogs paid for and built on the rules' clock (`buildShip`), `setFlagship`, `setFleet`,
-// `notice`, `sendFleet`, `battleBegun`, `battleOver`. WRITTEN (no call makes them yet): chapter 6 (chapter 5's
-// goal of eighty people is an hour of play), the two squads aboard (written, not trained: the scene has no barracks
-// built; training two is four minutes of the rules' clock and 8,000 gold), the Red Sails weakened (an assault beaten off is 25 minutes of play after they notice),
-// the gold for the cogs; the ships' clock moved with the save's (as the ships' scenes do). The moment within the
-// expedition (`state.battle.ready`) is read once by the shell (src/life/lights/battle/start.ts).
+// real edits, the cogs paid for and built on the rules' clock (`buildShip`), `setFlagship`, `setFleet`, `notice`.
+// WRITTEN (no call makes them yet): chapter 6 (chapter 5's goal of eighty people is an hour of play), the two squads
+// aboard (written, not trained: the scene has no barracks built; training two is four minutes of the rules' clock and
+// 8,000 gold), the Red Sails weakened (an assault beaten off is 25 minutes of play after they notice), the gold for
+// the cogs; the ships' clock moved with the save's (as the ships' scenes do).
 
-import { keyX, keyZ } from '@/core/grid';
 import type { NationId } from '@/empire/lights-api';
 import { ASSAULT } from '@/empire/lights/tuning';
-import { sweep } from '@/empire/voyage/voyage';
-import { standInFort } from '@/life/lights/battle/fort';
-import { courseTo } from '@/life/lights/battle/passage';
+import { contentOf } from '@/empire/lights/shared/content';
+import { directionOf } from '@/empire/voyage/sailing';
+import fleet from '@/life/lights/fighting/fleet/fleet.rules';
+import { abreast, astern, atTheHelm, homePier, outward } from '@/life/lights/fighting/fleet/scenes';
 import { pierOf } from '../lights-ready';
 import type { Ready, Scene, Stage } from '../lights-ready';
+import type { SceneHandle } from './scene';
 import { chapter5 } from './ships';
 
 export type BattleSceneId = 'fleet' | 'seafight' | 'landing' | 'relight';
 
 export const BATTLE_SCENES: readonly (Scene & { id: BattleSceneId })[] = [
-  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: three cogs lying in line off the pier, two squads aboard, the Red Sails weakened: “Send the fleet” over the flagship.' },
-  { id: 'seafight', name: 'The sea fight', sees: 'At the flagship’s helm, the fleet in line astern, ten seconds before the Red Sails’ longships come out: click the water to fire.' },
-  { id: 'landing', name: 'The landing', sees: 'The sea won: the fleet at anchor off their beach, the squads’ boats pulling in; fire on their gate from the flagship.' },
-  { id: 'relight', name: 'Relight their beacon', sees: 'Their gate open, the garrison sitting beaten, the banner-bearer up at their dark beacon: press Relight.' },
+  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: at the helm of her first boat just off her own pier, her three cogs in her line astern, two squads aboard, the Red Sails weakened. Cast off and her ships follow her.' },
+  { id: 'seafight', name: 'The sea fight', sees: 'Opens as “Fleet against five longships” (fleet-fort): at the helm, her ships in her line astern, five longships just out in the mist.' },
+  { id: 'landing', name: 'The landing', sees: 'Opens as “The Red Fort: the harbour open” (red-fort-landing): their five sunk, her ships off the landing beach below the gate.' },
+  { id: 'relight', name: 'Relight their beacon', sees: 'Opens as “The Red Fort, the Red Sails beaten” (red-fort-won): the fort hers, its great beacon lit.' },
 ];
 
+/** The old fight's later moments open as the new fight's scene files do (their ids). */
+export const BATTLE_AS: Readonly<Partial<Record<BattleSceneId, string>>> = { seafight: 'fleet-fort', landing: 'red-fort-landing', relight: 'red-fort-won' };
+
 const NATION: NationId = 'red-sails';
+
+/** How far off her berth she lies at the helm in the fleet scene, and her ships' rows astern of her (columns). */
+export const FLEET_AT = { out: 12, back: 4, rows: 7 } as const;
 
 /** Plays on until a ship laid down on the yard's slip is launched; her id. */
 function launch(st: Stage, yard: string): number | null {
@@ -51,10 +57,9 @@ function launch(st: Stage, yard: string): number | null {
 }
 
 /** The fleet scene's state: three cogs, two squads aboard, the flagship and her fleet, the Red Sails noticed and weakened. */
-export function fleetReady(st: Stage): { ships: number[]; fort: ReturnType<typeof standInFort> } {
+export function fleetReady(st: Stage): { ships: number[] } {
   chapter5(st);
   const yard = st.e.yards()[0];
-  const fort = standInFort(st.g.plan, st.g.terrain.height);
   const ships: number[] = [];
   if (yard) {
     for (let i = 0; i < 3; i++) {
@@ -70,56 +75,61 @@ export function fleetReady(st: Stage): { ships: number[]; fort: ReturnType<typeo
   s.squads = ships.slice(1, 3).map((ship, i) => ({ id: i + 1, barracks: 'barracks', town: 'landing', state: 'aboard', ship, startedAt: st.clock }));
   s.nextSquad = 3;
   st.e = st.fresh(s);
-  if (fort) st.e.setNations([{ id: NATION, x: Math.floor(fort.beacon.x), z: Math.floor(fort.beacon.z) }]);
   st.look();
   st.e.notice(NATION);
   const w = st.e.snapshot() as { nations: Record<string, { weakUntil: number }> };
   if (w.nations[NATION]) w.nations[NATION]!.weakUntil = st.play + ASSAULT.weakenFor;
   st.e = st.fresh(w);
-  if (fort) st.e.setNations([{ id: NATION, x: Math.floor(fort.beacon.x), z: Math.floor(fort.beacon.z) }]);
   st.look();
   // The flagship and the two with her (the rules' calls).
   if (ships[0] !== undefined) st.e.setFlagship(ships[0]);
   for (const id of ships.slice(1)) st.e.setFleet(id, true);
   st.grant({ setGold: 800 });
-  if (fort) st.e.setNations([{ id: NATION, x: Math.floor(fort.beacon.x), z: Math.floor(fort.beacon.z) }]);
-  return { ships, fort };
+  return { ships };
 }
 
-/** Where the fleet lies at home: the pier (the quay its cogs were left at). */
-function quayOf(st: Stage): { x: number; z: number } {
-  return pierOf(st);
+/**
+ * Her at the helm of her first boat FLEET_AT.out columns off her berth, her bow out to sea, her three cogs in her line
+ * astern of her, back toward the pier (as fleet-fort lays them). The camera on her boat; null where her berth has no
+ * open water before it (the pier's look is kept).
+ */
+function atHerPier(st: Stage, state: Record<string, unknown>, seed: number): Ready['look'] | null {
+  const home = homePier(st, seed);
+  const h = outward(st, home.x, home.z, 2, FLEET_AT.out + 2);
+  if (h === null) return null;
+  const [dx, dz] = directionOf(h);
+  const [me] = abreast(st, home.x + dx * FLEET_AT.out, home.z + dz * FLEET_AT.out, h, 1, 0);
+  if (!me) return null;
+  const f = contentOf(st.e, fleet);
+  if (!f) return null;
+  const mine = f.ships().filter((s) => s.kind !== 'first');
+  const spots = astern(st, me.x, me.z, h, mine.length, FLEET_AT.back, FLEET_AT.rows);
+  atTheHelm({ st, state }, me.x, me.z, h);
+  const f2 = contentOf(st.e, fleet) ?? f;
+  mine.forEach((s, i) => spots[i] && f2.lay(s.ship, spots[i]!.x, spots[i]!.z, h));
+  return { x: me.x, z: me.z, zoom: 2.6, on: 'boat' };
 }
 
-/** Makes a fights' scene on the Stage; answers the camera and what moves the ships' clock with the save's. */
-export function battleScene(id: BattleSceneId, st: Stage, state: Record<string, unknown>): { look: Ready['look']; clock: (snapshot: Record<string, unknown>, now: number, clock: number) => void } {
-  const { fort, ships } = fleetReady(st);
+/**
+ * Makes a fights' scene on the Stage; answers the camera, what moves the ships' clock with the save's, and what is done
+ * once the page is up. `alone`: the fleet scene itself (not a scene file built on it), which opens at the helm.
+ */
+export function battleScene(
+  id: BattleSceneId,
+  st: Stage,
+  state: Record<string, unknown>,
+  seed: number,
+  alone: boolean,
+): { look: Ready['look']; clock: (snapshot: Record<string, unknown>, now: number, clock: number) => void; up?: (lc: SceneHandle) => void } {
+  const { ships } = fleetReady(st);
   // WRITTEN: where the shell last saw them lie (`state.ships.lying`, as the route scene does): at the quay, the pier.
   state.ships = { lying: Object.fromEntries(ships.map((id) => [id, 'quay'])) };
   // WRITTEN: the ships' `startedAt` is the rules' clock (ms); the save's clock becomes the page's.
   const clock = (snapshot: Record<string, unknown>, now: number, at: number): void => {
     for (const s of (snapshot.ships as { startedAt: number }[] | undefined) ?? []) s.startedAt += now - at;
   };
-  state.battle = { ready: id };
-  const yard = st.e.yards()[0];
-  const atYard = yard ? { x: keyX(yard.at) + 0.5, z: keyZ(yard.at) + 0.5 } : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
-  // The fleet scene looks at the fleet (the quay its cogs lie at), not the yard that built it.
-  if (id === 'fleet') return { look: { ...quayOf(st), zoom: 2.2 }, clock };
-  if (!fort) return { look: { ...atYard, zoom: 2.2 }, clock };
-  st.e.sendFleet(NATION);
-  // The way there seen, as the fleet sailed it (its sweep: the flagship's sight either side).
-  const course = courseTo(st.g.terrain.height, st.g.plan.size, quayOf(st), fort.anchorage);
-  let last: { x: number; z: number } | null = null;
-  for (const p of course ?? []) {
-    sweep(st.field, last, p, 14);
-    last = p;
-  }
-  st.look();
-  if (id === 'seafight') return { look: { x: fort.harbour.x, z: fort.harbour.z, zoom: 1.6 }, clock };
-  const n = st.e.battleBegun(NATION);
-  st.e.battleOver(NATION, { theirsLost: n, oursLost: [], won: true });
-  // Their part of the sea and the beach seen (the fleet sailed there).
-  for (const p of [fort.harbour, fort.anchorage, fort.beach, fort.beacon]) st.field.look(Math.round(p.x), Math.round(p.z), 16);
-  if (id === 'landing') return { look: { x: (fort.anchorage.x + fort.gate.x) / 2, z: (fort.anchorage.z + fort.gate.z) / 2, zoom: 2.4 }, clock };
-  return { look: { x: (fort.gate.x + fort.beacon.x) / 2, z: (fort.gate.z + fort.beacon.z) / 2, zoom: 3 }, clock };
+  const quay = { ...pierOf(st), zoom: 2.2 };
+  if (id !== 'fleet' || !alone) return { look: quay, clock };
+  const helm = atHerPier(st, state, seed);
+  return helm ? { look: helm, clock, up: (lc) => void lc.sea?.takeHelm() } : { look: quay, clock };
 }

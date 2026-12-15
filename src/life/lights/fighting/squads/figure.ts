@@ -1,7 +1,7 @@
 // One of the player's people at war drawn piece by piece (as the garrison and the residents are), with what he
-// carries: a pike (levelled or sloped), or the banner. Owner: Battle. Lifted from the scrapped war build's
-// soldier (empire/war src/life/empire/war/figure.ts); a figure whose drawing did not change is not touched.
-// A tilt forward about the feet lays him in the water (swimming).
+// carries: a pike (levelled or sloped), or the banner. Owner: Fighting (moved here from the old fight's battle/
+// by order 06d). Lifted from the scrapped war build's soldier (empire/war src/life/empire/war/figure.ts); a figure
+// whose drawing did not change is not touched. A tilt forward about the feet lays him in the water (swimming).
 
 import type { Mat4Like } from '@/core/mat4';
 import type { InstanceHandle, LifeStage } from '@/life/api';

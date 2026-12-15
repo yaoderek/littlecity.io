@@ -1,7 +1,7 @@
 // The fleet as it is seen (Fighting, order 11), on the fleet's rules (./fleet.rules.ts). Nothing is clicked here:
 // her ships follow her when she casts off and fire by themselves.
 //
-//   her ships      drawn where the rules have them (Ships draws them: ../../battle/afloat.ts `useFleetPoses`); a
+//   her ships      drawn where the rules have them (Ships draws them: ./afloat.ts `useFleetPoses`); a
 //                  ship lying at her berth casts off from where she is drawn (`drawn`).
 //   what she aims  each ball she fires is told to the rules (`mark`): the foe it was fired at, or the foe nearest
 //                  where her aimed ball falls. Her ships fire at that one first.
@@ -23,8 +23,8 @@ import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { cannonBallMesh } from '@/life/cannon/art';
-import { useFleetPoses, type BattlePose } from '@/life/lights/battle/afloat';
-import { Trooper } from '@/life/lights/battle/figure';
+import { useFleetPoses, type FleetPose as BattlePose } from './afloat';
+import { Trooper } from '../squads/figure';
 import { empireOf } from '@/life/lights/empire';
 import { groundY, isLand } from '@/life/lights/paths';
 import gun, { type Ball } from '@/life/lights/sea/acts/gun.rules';

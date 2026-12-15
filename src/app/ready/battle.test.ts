@@ -1,21 +1,27 @@
-// The fights' prepared scenes (./battle.ts): each built headlessly, opened as the shell opens an empire (runLights
-// over the boot, then the fort given to the rules and the expedition taken up as src/life/lights/battle/start.ts
-// does), and checked for what its line in the list promises.
+// The fleet's prepared scenes (./battle.ts): each built headlessly and opened as the shell opens an empire (runLights
+// over the boot, with every content's rules), and checked for what its line in the list promises. Since order 06d
+// deleted the old fight, `fleet` opens at the helm with her ships astern at her own pier, and the old fight's
+// `seafight`, `landing` and `relight` open as the new fight's `fleet-fort`, `red-fort-landing` and `red-fort-won`.
+// And an old save taken mid-expedition opens through the shell with the fight forgotten.
 
-import { afterAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import type { Empire } from '@/empire/lights-api';
-import { solidOf } from '@/empire/voyage/voyage';
-import { Expedition } from '@/life/lights/battle/expedition';
-import { standInFort } from '@/life/lights/battle/fort';
+import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
+import { directionOf } from '@/empire/voyage/sailing';
+import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
 import { quayLie } from '@/life/lights/ships/fleet.system';
 import { landingFor } from '@/life/lights/towns/landing';
-import { FORT_REACH, FORTS, ASSAULT } from '@/empire/lights/tuning';
+import { FORTS, ASSAULT } from '@/empire/lights/tuning';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
 import { readyBoot, SCENES } from '../lights-ready';
 import { runLights, type LightsBoot } from '../lights';
-import type { BattleSceneId } from './battle';
+import { BATTLE_AS, FLEET_AT, type BattleSceneId } from './battle';
+
+beforeAll(async () => {
+  await loadContentRules();
+});
 
 afterAll(() => {
   setBuildGate(null);
@@ -24,42 +30,25 @@ afterAll(() => {
 
 const NOW = 1_800_000_000_000;
 
-/** Opened as the shell opens it, the stand-in fort given to the rules as the battle's start does. */
-function open(boot: LightsBoot): { e: Empire; boot: LightsBoot; x: () => Expedition | null } {
+/** Opened as the shell opens it. */
+function open(boot: LightsBoot): Empire {
   const clock = NOW + 300;
   const shape = resolveShape(boot.world, boot.terrain);
   const run = runLights(boot, boot.world, shape, () => {}, () => clock);
   run.dressed(boot.world, shape, resolveDressing(shape));
-  const e = run.empire;
-  const fort = standInFort(boot.plan, boot.terrain.height)!;
-  if (!e.nations().some((n) => n.id === 'red-sails')) e.setNations([{ id: 'red-sails', x: Math.floor(fort.beacon.x), z: Math.floor(fort.beacon.z) }]);
-  const size = boot.plan.size;
-  const atSea: number[] = [];
-  for (const c of boot.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * size);
-  const { solid } = solidOf(size, boot.terrain.height, atSea);
-  const H = (x: number, z: number) => boot.terrain.height[Math.floor(x) + Math.floor(z) * size] ?? 0;
-  let ex: Expedition | null = null;
-  const make = (): Expedition | null => {
-    const was = e.expedition();
-    if (!was) return null;
-    ex = new Expedition({ rules: e, fort: () => fort, solid, height: boot.terrain.height, size, ground: (x, z) => H(x, z) > 0, lying: () => null, gather: () => ({ x: boot.plan.landing.cove.x + 0.5, z: boot.plan.landing.cove.z + 0.5 }), wind: () => ({ dirX: 1, dirZ: 0, strength: 0.4 }) }, was.nation, was.ships, was.phase);
-    const ready = (boot.state.battle as { ready?: string } | undefined)?.ready;
-    if (ready === 'seafight') ex.sailOn(10 * 2.6);
-    if (ready === 'relight') ex.land?.prepare('relight');
-    return ex;
-  };
-  return { e, boot, x: () => ex ?? make() };
+  return run.empire;
 }
 
-const scene = (id: BattleSceneId): LightsBoot => readyBoot(new URLSearchParams(`empire=new&ready=${id}`), NOW, []);
+const scene = (id: string): LightsBoot => readyBoot(new URLSearchParams(`empire=new&ready=${id}`), NOW, []);
 
-describe('the fights’ prepared scenes', () => {
-  test('listed once each', () => {
+describe('the fleet’s prepared scenes', () => {
+  test('listed once each, none removed', () => {
     for (const id of ['fleet', 'seafight', 'landing', 'relight']) expect(SCENES.filter((s) => s.id === id).length).toBe(1);
   });
 
-  test('fleet: chapter 6, three cogs, two squads aboard, the flagship and two with her, the Red Sails weakened: "Send the fleet" goes', () => {
-    const { e } = open(scene('fleet'));
+  test('fleet: chapter 6, three cogs, the flagship and two with her, two squads aboard, the Red Sails weakened, at their real fort', { timeout: 120_000 }, () => {
+    const boot = scene('fleet');
+    const e = open(boot);
     expect(e.chapter).toBe(6);
     const ships = e.ships().filter((s) => s.kind === 'cog' && s.state === 'idle');
     expect(ships.length).toBe(3);
@@ -68,10 +57,37 @@ describe('the fights’ prepared scenes', () => {
     expect(e.squads().filter((q) => q.state === 'aboard').length).toBe(2);
     const n = e.nations().find((x) => x.id === 'red-sails')!;
     expect(n).toMatchObject({ noticed: true, strength: FORTS['red-sails'].ships - ASSAULT.weakenShips, garrison: FORTS['red-sails'].garrison - ASSAULT.weakenGarrison });
-    expect(e.sendFleet('red-sails')).toBe(true);
+    // No stand-in fort: the rules' fort of theirs is the world's.
+    const real = boot.plan.nations.find((x) => x.id === 'red-sails')!;
+    const forts = (boot.state.empire as { forts: { id: string; x: number; z: number }[] }).forts;
+    expect(forts.find((f) => f.id === 'red-sails')).toEqual({ id: 'red-sails', x: real.x, z: real.z });
+    expect(e.expedition()).toBeNull();
   });
 
-  test('fleet: the three cogs lie apart at the quay, each on clear water (never three in one hull)', () => {
+  test('fleet: at the helm just off her own pier, her three cogs in her line astern of her, each on clear water', { timeout: 120_000 }, () => {
+    const boot = scene('fleet');
+    const voyage = boot.state.voyage as { x: number; z: number; heading: number };
+    expect(voyage).toBeTruthy();
+    const e = open(boot);
+    const f = contentOf(e, fleetRules)!;
+    const pier = (boot.state.empire as { content: { fleet: { home: { x: number; z: number } | null } } }).content.fleet.home!;
+    expect(Math.hypot(voyage.x - pier.x, voyage.z - pier.z)).toBeLessThan(FLEET_AT.out + 3);
+    const cogs = f.ships().filter((s) => s.kind === 'cog');
+    expect(cogs).toHaveLength(3);
+    const [dx, dz] = directionOf(voyage.heading);
+    const size = boot.plan.size;
+    for (const c of cogs) {
+      expect(c.out).toBe(true);
+      // Astern of her: behind her bow's line, within her line's length.
+      expect((c.x - voyage.x) * dx + (c.z - voyage.z) * dz).toBeLessThan(0);
+      expect(Math.hypot(c.x - voyage.x, c.z - voyage.z)).toBeLessThan(FLEET_AT.back + 2 * FLEET_AT.rows);
+      expect(boot.terrain.height[Math.floor(c.x) + Math.floor(c.z) * size]).toBe(0);
+      expect(Math.hypot(c.x - voyage.x, c.z - voyage.z)).toBeGreaterThanOrEqual(3);
+    }
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(Math.hypot(cogs[i]!.x - cogs[j]!.x, cogs[i]!.z - cogs[j]!.z)).toBeGreaterThanOrEqual(3);
+  });
+
+  test('the base the scene files start from: the three cogs lie apart at the quay, each on clear water (never three in one hull)', () => {
     const boot = scene('fleet');
     const size = boot.plan.size;
     const shape = resolveShape(boot.world, boot.terrain);
@@ -88,42 +104,28 @@ describe('the fights’ prepared scenes', () => {
       expect(boot.terrain.height[Math.floor(lie[i]!.x) + Math.floor(lie[i]!.z) * size]).toBe(0);
       for (let j = i + 1; j < 3; j++) expect(Math.hypot(lie[i]!.x - lie[j]!.x, lie[i]!.z - lie[j]!.z)).toBeGreaterThan(4);
     }
-    // (All within the light the town already has: a ship under the cloud is not seen.)
     for (const p of lie) expect(Math.hypot(p.x - lie[0]!.x, p.z - lie[0]!.z)).toBeLessThan(16);
   });
 
-  test('seafight: the fleet sent; their ships come out about ten seconds after the page opens', () => {
-    const { e, x } = open(scene('seafight'));
-    expect(e.expedition()?.phase).toBe('sailing');
-    const ex = x()!;
-    expect(ex.sea.hulls.filter((h) => h.side === 'ours').length).toBe(3);
-    let t = 0;
-    for (; t < 30 && ex.phase === 'sail'; t += 1 / 30) ex.step(1 / 30);
-    expect(ex.phase).toBe('battle');
-    expect(t).toBeGreaterThan(5);
-    expect(t).toBeLessThan(16);
-    expect(ex.sea.fighting('theirs').length).toBeGreaterThan(0);
+  test.each(Object.entries(BATTLE_AS) as [BattleSceneId, string][])('%s opens as %s does (the old fight is gone)', { timeout: 120_000 }, (old, now) => {
+    const a = scene(old), b = scene(now);
+    expect(a.state).toEqual(b.state);
+    expect(a.state.battle).toBeUndefined();
+    expect((a.state.empire as { expedition: unknown }).expedition).toBeNull();
   });
 
-  test('landing: the sea won, the fleet at the anchorage, the squads’ boats pulling in and ashore within ten seconds', () => {
-    const { e, x } = open(scene('landing'));
-    expect(e.expedition()?.phase).toBe('landing');
-    const ex = x()!;
-    expect(ex.phase).toBe('landing');
-    expect(ex.land!.phase).toBe('boats');
-    for (let t = 0; t < 10; t += 1 / 30) ex.step(1 / 30);
-    expect(['form', 'advance']).toContain(ex.land!.phase);
-    expect(ex.land!.standing('ours')).toBe(16);
-  });
-
-  test('relight: the gate open, the garrison beaten, one press relights their beacon (the great light of reach 60)', () => {
-    const { e, x } = open(scene('relight'));
-    const ex = x()!;
-    expect(ex.land!.phase).toBe('relight');
-    expect(ex.land!.gateOpen).toBe(true);
-    expect(ex.land!.standing('theirs')).toBe(0);
-    const light = ex.relight();
-    expect(light).toMatchObject({ id: 'fort:red-sails', reach: FORT_REACH });
-    expect(e.nations().find((n) => n.id === 'red-sails')!.beaten).toBe(true);
+  test('an old save taken mid-landing opens through the shell with the fight forgotten: her ships at home, whole, the squads aboard again', { timeout: 120_000 }, () => {
+    const boot = scene('fleet');
+    const snap = boot.state.empire as { ships: { id: number }[]; squads: { id: number; state: string; ship: number | null }[]; expedition: unknown };
+    // The old fight's fields (before order 06d deleted it): the expedition under way, its squads ashore,
+    // and the shell's record of a prepared moment it took up once.
+    snap.expedition = { nation: 'red-sails', ships: snap.ships.map((s) => s.id), squads: snap.squads.map((q) => q.id), phase: 'landing' };
+    for (const q of snap.squads) q.state = 'ashore';
+    boot.state.battle = { ready: 'landing' };
+    const e = open(boot);
+    expect(e.expedition()).toBeNull();
+    expect(e.ships().filter((s) => s.kind === 'cog').map((s) => s.state)).toEqual(['idle', 'idle', 'idle']);
+    expect(e.squads().map((q) => q.state)).toEqual(['aboard', 'aboard']);
+    expect(e.setFleet(e.ships()[1]!.id, true)).toBe(true);
   });
 });
