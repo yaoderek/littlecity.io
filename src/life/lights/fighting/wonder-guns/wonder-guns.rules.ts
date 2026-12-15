@@ -39,6 +39,8 @@ import { ruinStage } from '@/world/damage';
 export const WGUN = {
   /** Its reach (columns, the tower to her middle), seconds to lay it, seconds after which it fires whatever its ring, its reload. */
   reach: 18,
+  /** (2026-12-15) How near she comes before a gun turns to her and shows its "!" (columns): a little past its reach, so it is seen to turn before it fires. */
+  sight: 22,
   lay: 2.4,
   wait: 4,
   reload: 6,

@@ -1,4 +1,4 @@
-// The swivel gun (Fighting, order 08a): bears all round, reach 5, laid in 1.0 s, reloaded in 2.0 s; two hits make
+// The swivel gun (Fighting, order 08a): bears all round, reach 6 (5 till 2026-12-15), laid in 1.0 s, reloaded in 2.0 s; two hits make
 // one on a hull; one hit on a foe whose grapnels are on her strikes at once, so the duel cuts them (and holds it off
 // 10 s: duel.test.ts proves a hit does); the part of a hit is kept through a save.
 import { describe, expect, it } from 'vitest';
@@ -17,19 +17,19 @@ function shoot(s: ReturnType<typeof gunSea>): void {
 }
 
 describe('the swivel gun', () => {
-  it('costs 120 gold, bears all round, reach 5, laid in 1.0 s, reloaded in 2.0 s, a hit counting a half and cutting grapnels', () => {
-    expect(swivel).toMatchObject({ name: 'swivel', price: 120, bears: { kind: 'round' }, reach: 5, lay: 1.0, reload: 2.0, hit: { hull: 0.5, cuts: true } });
+  it('costs 120 gold, bears all round, reach 6 (5 till 2026-12-15), laid in 1.0 s, reloaded in 2.0 s, a hit counting a half and cutting grapnels', () => {
+    expect(swivel).toMatchObject({ name: 'swivel', price: 120, bears: { kind: 'round' }, reach: 6, lay: 1.0, reload: 2.0, hit: { hull: 0.5, cuts: true } });
   });
 
-  it('bears all round within 5 columns of her bow, middle or stern', () => {
+  it('bears all round within 6 columns of her bow, middle or stern', () => {
     const s = gunSea({ gun: SWIVEL });
     for (const deg of [0, 45, 90, 135, 180, -90]) {
-      s.put(off(deg, 5));
+      s.put(off(deg, 6));
       expect(s.g.aimed('target-1'), `${deg}°`).toBe('swivel');
     }
-    s.put(off(90, 5.1));
+    s.put(off(90, 6.1));
     expect(s.g.state('target-1')).toBe('far');
-    s.put(off(0, 6.5)); // 5 from her bow
+    s.put(off(0, 7.5)); // 6 from her bow
     expect(s.g.aimed('target-1')).toBe('swivel');
   });
 

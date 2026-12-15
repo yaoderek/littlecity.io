@@ -7,7 +7,7 @@ import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { createEmpire, type Empire } from '@/empire/lights-api';
 import { BOAT_REPAIR, CRAFT, DINGHY, LAMP, TAKING } from '@/empire/lights/tuning';
-import { steerToward } from './sailing';
+import { MOMENTUM, steerToward } from './sailing';
 import { createVoyage, type Voyage, type VoyageEvents, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
@@ -119,7 +119,8 @@ describe('any ship at the helm', () => {
       v.step(0.1, CALM);
       most = Math.max(most, v.boat.speed);
     }
-    expect(most).toBeLessThanOrEqual(top + 1e-6);
+    // (2026-12-15) A long straight run in open water carries her past her top, up to MOMENTUM.gain more.
+    expect(most).toBeLessThanOrEqual(top * (1 + MOMENTUM.gain) + 1e-6);
     expect(most).toBeGreaterThan(top * 0.5);
     // The first boat lies where she was; taken again, she is herself.
     expect(v.takeHelm(true)).toBe(true);

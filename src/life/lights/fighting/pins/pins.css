@@ -115,3 +115,42 @@
   margin: -9px 0 0 -9px;
   pointer-events: none;
 }
+/* (2026-12-15) A gun sees her for the first time: a "!" pops up over its pin, holds, and fades, once a gun. */
+.lc-pin-spot {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 18px;
+  height: 22px;
+  margin: 0 0 4px -9px;
+  border-radius: 6px;
+  background: #fff6dc;
+  border: 1.5px solid #3a2e26;
+  box-sizing: border-box;
+  color: #c8362f;
+  font: 900 16px/19px system-ui, sans-serif;
+  text-align: center;
+  transform-origin: 50% 100%;
+  animation: lc-pin-spot 1.9s ease-out both;
+}
+@keyframes lc-pin-spot {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.3);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.25);
+  }
+  22% {
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}

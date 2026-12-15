@@ -96,7 +96,7 @@ export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
  * file, and fleet.test.ts holds the two the same): reach from bow, middle or stern; the arc off bow and stern where
  * it does not bear; seconds in the air; reload; the ring nobody's hand is on (one ball in two hits a FOE_HULL).
  */
-export const FLEET_GUN = { reach: 12, arc: 35, flight: 0.9, reload: 3.6, own: FOE_HULL * Math.SQRT2 } as const;
+export const FLEET_GUN = { reach: 15, arc: 35, flight: 0.9, reload: 3.6, own: FOE_HULL * Math.SQRT2 } as const;
 
 /** (Lighthouses 08c) Her pace at the helm (columns a second) under which she lies to: her ships lay their ways round her. */
 const LYING = 0.5;

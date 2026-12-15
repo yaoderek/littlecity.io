@@ -268,7 +268,7 @@ describe('they fire by themselves, hers first (order 11)', () => {
   });
 
   test('foes fire back at the nearest of her ships; beaten, she sinks and is lost for good; then the foe holds', () => {
-    const m = mark({ x: 82.5, z: 96.5, hits: 99, armed: { reach: 12, lay: 0.5, wait: 1, reload: 1.5 } });
+    const m = mark({ x: 82.5, z: 96.5, hits: 99, armed: { reach: 16, lay: 0.5, wait: 1, reload: 1.5 } });
     const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }], more: [m] });
     const her = helm(w, 70.5, 96.5, 270, 0);
     const d = contentOf(w.e, duel)!;

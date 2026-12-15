@@ -4,6 +4,10 @@
 // away. A gun off the screen has a small red pointer at the screen's edge (fight-view's `edgeOf`, the sea's own edge
 // mark's margins) pointing the way to it; pointers at one place are one, and none stands on the sea's own mark (the
 // nearest foe firing from out of the view). Only at the helm, never over the map. Nothing here is saved.
+//
+// (2026-12-15, Derek: "with an exclamation point once they see you, one-time") The first time a gun of blocks has
+// her within WGUN.sight while its pin is on the screen, a "!" pops up over its pin and fades: once a gun, never again
+// this game (the guns turn to her at the same distance: ../wonder-guns/wonder-guns.show.ts).
 
 import type { EyePose } from '@/render/api';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -14,6 +18,7 @@ import { edgeOf, FIGHT } from '@/life/lights/sea/fight-view';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import duel from '../duel/duel.rules';
+import { isWonderGun, WGUN } from '../wonder-guns/wonder-guns.rules';
 import { pinsOf, spread, type PinSource, type Pointer } from './pins';
 import './pins.css';
 
@@ -33,9 +38,13 @@ interface State {
   pointers: HTMLElement[];
   /** The duel's balls of pinned guns seen so far (`foe@fired`): a ball not among them is a shot just fired. */
   balls: Set<string>;
+  /** Guns that have shown their "!" (once a gun). */
+  spotted: Set<string>;
 }
 
 const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
+/** The loading drawing (index.html, ../../../../app/loader.ts) still over the world: a "!" there would never be seen. */
+const curtained = (): boolean => !!document.querySelector('.lc-loading');
 const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
 
 function svg(view: string, draw: (s: SVGSVGElement) => void): SVGSVGElement {
@@ -83,6 +92,15 @@ function pulse(el: HTMLElement): void {
   el.classList.add('lc-pin-fire');
 }
 
+/** The "!" over a gun's pin: it pops up, holds, and fades (pins.css), and stays faded. */
+function spot(pin: HTMLElement): void {
+  const el = document.createElement('div');
+  el.className = 'lc-pin-spot';
+  el.dataset.ui = 'fight-pin-spot';
+  el.textContent = '!';
+  pin.appendChild(el);
+}
+
 /** Where the sea's own edge mark stands now, if it shows. */
 function seaMark(layer: HTMLElement): { x: number; y: number }[] {
   const m = layer.querySelector<HTMLElement>('[data-ui="sea-edge"]');
@@ -100,7 +118,7 @@ function clear(st: State): void {
 export default defineSystem<State>({
   id: 'lights.fighting.pins',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, pins: new Map(), pointers: [], balls: new Set() }),
+  create: (ctx) => ({ stage: ctx.stage, pins: new Map(), pointers: [], balls: new Set(), spotted: new Set() }),
   update(st, dt) {
     const e = empireOf(st.stage) as (PinSource & object) | null;
     const voyage = seaOf(st.stage)?.voyage;
@@ -139,6 +157,10 @@ export default defineSystem<State>({
       pin.el.hidden = !on;
       if (on && !pin.el.classList.contains('lc-pin-in')) pin.el.classList.add('lc-pin-in');
       if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
+      if (on && isWonderGun(p.id) && !st.spotted.has(p.id) && !curtained() && Math.hypot(p.x - voyage.boat.x, p.z - voyage.boat.z) <= WGUN.sight) {
+        st.spotted.add(p.id);
+        spot(pin.el);
+      }
       else {
         const edge = edgeOf(eye, [p.x, p.y, p.z], w, h);
         if (edge) off.push(edge);

@@ -793,7 +793,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (Math.abs(turnFrom(boat.heading, headingOf(l.x - boat.x, l.z - boat.z))) <= DINGHY.cone) top = DINGHY.run;
     }
     const limit = kind === 'dinghy' || sinks() ? undefined : (x: number, z: number) => feelAt(x, z, kind).taking;
-    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, ...(limit ? { limit } : {}), hull: hullOf(kind), hulls: v.hulls() });
+    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, ...(limit ? { limit } : {}), hull: hullOf(kind), hulls: v.hulls(), momentum: kind !== 'dinghy' && !course });
     felt = feelAt(boat.x, boat.z, kind);
     if (kind !== 'dinghy' && felt.taking >= 1 && sinks()) founder();
     else if (kind === 'dinghy' && helm) {

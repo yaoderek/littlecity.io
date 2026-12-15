@@ -1,5 +1,5 @@
 // The raiders' longship (Fighting, order 06a): an armed foe the duel's rules run (../../duel/duel.rules.ts), the
-// one the fleet is sized against. 3 hits, one gun of reach 8.5 (hers is 12), it hunts the nearest of her ships
+// one the fleet is sized against. 3 hits, one gun of reach 8.5 (hers is 15), it hunts the nearest of her ships
 // inside its home water at 0.8 of the first boat's speed, never boards, and sinks when beaten. Drawn by 06b.
 //
 // Any content places a band by its own name: `placeLongships(ctx, id, n, home, radius)` lays n longships on the

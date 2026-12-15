@@ -4,18 +4,28 @@
 // (a spout and a hit), and every strike on a gun is a blast on its tower (../blast/blast.show.ts does both). A gun
 // whose tower is rubble but whose cannon still sits up there is knocked down with a little blast of its own, so
 // the gun is seen to fall with its tower.
+//
+// (2026-12-15, Derek: "have cannons actually turn to face you") A standing gun within WGUN.sight of her, while she
+// is at the helm, swings round to face her at the town cannon's slew, lifted out of the baked world the way
+// ../../../cannon/guns.ts lifts a town's gun; once she is gone it swings back to its rest and is baked in again.
 
-import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { compose, multiply, rotationY, translation, type Mat4 } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
-import { defineSystem, type LifeStage } from '@/life/api';
+import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { gunsOf as cannonsOf, headingTo, type Gun } from '@/life/cannon/fire';
 import { empireOf } from '@/life/lights/empire';
+import { seaOf } from '@/life/lights/sea/show';
 import { mischiefOf } from '@/life/mischief/director';
+import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { blastsFrom } from '../blast/blast.show';
 import duel from '../duel/duel.rules';
-import wonderGuns, { isWonderGun } from './wonder-guns.rules';
+import wonderGuns, { isWonderGun, WGUN } from './wonder-guns.rules';
 
 /** The little blast that brings a lost gun's cannon down off its rubble. */
 const KNOCK = 0.5;
+/** Radians a second a gun turns (the town cannon's slew). */
+const SLEW = 1.4;
 
 const gunsOf = (stage: LifeStage) => {
   const e = empireOf(stage);
@@ -31,22 +41,115 @@ blastsFrom((stage) => {
 // A strike on a gun: a blast on its tower.
 blastsFrom((stage) => gunsOf(stage)?.blasts ?? [], null);
 
+/** A gun turned off its rest: its cannon, where it points now, and its lifted instance. */
+interface Turned {
+  gun: Gun;
+  heading: number;
+  h: InstanceHandle | null;
+  id: StructureId | null;
+}
+
 interface State {
   stage: LifeStage;
   knocked: WeakSet<object>;
+  shape: ShapePlan | null;
+  /** The world's cannons by cell (read again when the town changes). */
+  cannons: Map<CellKey, Gun> | null;
+  turned: Map<CellKey, Turned>;
+  m: Mat4;
+}
+
+/** Turns `t` toward `want` at the slew; true once it is there. */
+function swing(t: Turned, want: number, dt: number): boolean {
+  const d = Math.atan2(Math.sin(want - t.heading), Math.cos(want - t.heading));
+  const step = SLEW * dt;
+  if (Math.abs(d) <= step) {
+    t.heading = want;
+    return true;
+  }
+  t.heading += Math.sign(d) * step;
+  return false;
+}
+
+function bake(t: Turned): void {
+  if (!t.h) return;
+  t.h.setMatrix(t.h.base);
+  t.h.release();
+  t.h = null;
+  t.id = null;
+}
+
+function pose(st: State, t: Turned): void {
+  if (!t.h || t.id !== t.gun.id) {
+    if (t.h) bake(t);
+    t.h = st.stage.liftStructure(t.gun.id);
+    t.id = t.h ? t.gun.id : null;
+    if (!t.h) return;
+  }
+  const c = t.gun;
+  compose(translation(c.x, 0, c.z), rotationY(c.rest - t.heading), translation(-c.x, 0, -c.z)).forEach((v, i) => (st.m[i] = v));
+  t.h.setMatrix(multiply(st.m, t.h.base));
 }
 
 export default defineSystem<State>({
   id: 'lights.fighting.wonder-guns',
   order: 45,
-  create: (ctx) => ({ stage: ctx.stage, knocked: new WeakSet() }),
-  update(st) {
+  create: (ctx) => ({ stage: ctx.stage, knocked: new WeakSet(), shape: null, cannons: null, turned: new Map(), m: new Array<number>(16).fill(0) }),
+  sync(st, next) {
+    // The town changed: every turned gun is baked back (its structure may be a new one) and lifted again next frame.
+    st.shape = next.shape;
+    st.cannons = null;
+    for (const t of st.turned.values()) bake(t);
+  },
+  update(st, dt) {
     const g = gunsOf(st.stage);
-    if (!g || !g.lost.length) return;
+    if (!g) return;
     for (const l of g.lost) {
       if (st.knocked.has(l)) continue;
       st.knocked.add(l);
       if (l.up !== null) mischiefOf(st.stage).blastNow([keyX(l.up) + 0.5, (keyY(l.up) + 0.5) * CELL_H, keyZ(l.up) + 0.5], KNOCK);
     }
+    turn(st, g.standing(), dt);
+  },
+  dispose(st) {
+    for (const t of st.turned.values()) bake(t);
+    st.turned.clear();
   },
 });
+
+/** The standing guns near her turn to her; the rest swing back to their rest and are baked in. */
+function turn(st: State, standing: readonly { cell: CellKey; x: number; z: number }[], dt: number): void {
+  if (!st.shape) return;
+  const voyage = seaOf(st.stage)?.voyage;
+  const her = voyage?.helm ? voyage.boat : null;
+  if (!her && !st.turned.size) return;
+  st.cannons ??= new Map(cannonsOf(st.shape).map((c) => [c.cell, c]));
+  const seen = new Set<CellKey>();
+  if (her)
+    for (const w of standing) {
+      if (Math.hypot(w.x - her.x, w.z - her.z) > WGUN.sight) continue;
+      const gun = st.cannons.get(w.cell);
+      if (!gun) continue;
+      seen.add(w.cell);
+      let t = st.turned.get(w.cell);
+      if (!t) st.turned.set(w.cell, (t = { gun, heading: gun.rest, h: null, id: null }));
+      t.gun = gun;
+      swing(t, headingTo(gun, her.x, her.z), dt);
+      pose(st, t);
+    }
+  for (const [cell, t] of st.turned) {
+    if (seen.has(cell)) continue;
+    const gun = st.cannons.get(cell);
+    // Fallen, or no longer a cannon: let the world draw what is there.
+    if (!gun || !standing.some((w) => w.cell === cell)) {
+      bake(t);
+      st.turned.delete(cell);
+      continue;
+    }
+    t.gun = gun;
+    if (swing(t, gun.rest, dt)) {
+      bake(t);
+      st.turned.delete(cell);
+    } else pose(st, t);
+  }
+}

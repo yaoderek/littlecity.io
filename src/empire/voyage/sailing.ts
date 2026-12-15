@@ -11,6 +11,11 @@
 //   land       looked for ahead with her real hull: she slows as a shore nears and comes to rest a little
 //              off it, gently; nothing is ever hit hard. A dock (a block at the water's level) is a shore,
 //              and so are the world's last columns. Turned away, she sails on; grazing, she slides along
+//   momentum   (2026-12-15, Derek: "your speed should gradually accelerate ... when going in one direction for a
+//              bit") held at full way on a steady course with open water ahead, she builds way past her top
+//              speed, up to MOMENTUM.gain more over MOMENTUM.build seconds; a hard turn, land ahead, or W let go
+//              bleeds it off again. Only her own ship steered by hand (`momentum` in the step's options): not
+//              the dinghy, not on a course ("Sail there")
 //   the dark   nothing out there turns her or takes the helm: the voyage gives her top speed and turn by
 //              what she is (../lights/sea/tuning.ts CRAFT) and her speed's share in a heavy sea (`top`); a
 //              `limit` (0 to 1) is a line she does not cross outward (the lamp's end, when wrecks are off)
@@ -43,6 +48,22 @@ export const HELM = {
   sternway: 0.5,
   /** The longest step (s): a long frame is cut into steps no longer than this. */
   step: 1 / 30,
+} as const;
+
+/** (2026-12-15) Her way built up on a long straight run in open water: see the head of this file. */
+export const MOMENTUM = {
+  /** At full run, her top speed is this share more. */
+  gain: 0.7,
+  /** Seconds of a steady run to build it all. */
+  build: 6,
+  /** Columns of open water she needs ahead of her middle to build it. */
+  open: 14,
+  /** A steer over this (0–1) is a turn: it bleeds the run, harder the harder she is turned. */
+  steady: 0.3,
+  /** Seconds it takes to lose it all: turned hard, with land ahead, or W let go. */
+  turnLoss: 1.5,
+  landLoss: 1,
+  easeLoss: 2,
 } as const;
 
 /**
@@ -232,6 +253,8 @@ export interface Boat {
    * frame (1, or a third for a ship the duel has crippled, "No gun"). Left out: 1. Never saved.
    */
   pace?: number;
+  /** (2026-12-15) Her run built up on a straight course in open water, 0 to 1 (MOMENTUM). Left out: none. Never saved. */
+  run?: number;
 }
 
 /** The wind where she is: the way it blows toward, and how hard (0–1.2). */
@@ -329,6 +352,8 @@ export interface StepOptions {
    * keeps out of every solid column too (`depthIn`), and the brake looks ahead by her length and beam.
    */
   hull?: readonly [length: number, beam: number];
+  /** (2026-12-15) She builds a run on a straight course in open water (MOMENTUM): her own ship at the helm only. */
+  momentum?: boolean;
 }
 
 /** What a tick may ask of where she may lie: land as before, and the other hulls (Sea 14). */
@@ -371,6 +396,21 @@ function hullAhead(hulls: readonly HullBox[], x: number, z: number, heading: num
 }
 
 /**
+ * (2026-12-15) Her run: built while W is held, the helm is steady, she is at her full way and the sea is open
+ * MOMENTUM.open columns ahead; bled off by a hard turn, land ahead, or W let go.
+ */
+function runOn(boat: Boat, steer: number, base: number, solid: Solid, dt: number, halfBeam: number, limit: number): void {
+  const run = boat.run ?? 0;
+  const turning = Math.abs(steer) > MOMENTUM.steady;
+  const open = limit < 0.5 && clearAhead(solid, boat.x, boat.z, boat.heading, MOMENTUM.open, halfBeam) >= MOMENTUM.open;
+  if (boat.throttle > 0.5 && !turning && open && boat.speed >= base * 0.9) boat.run = Math.min(1, run + dt / MOMENTUM.build);
+  else if (run > 0) {
+    const loss = !open ? MOMENTUM.landLoss : turning ? MOMENTUM.turnLoss / Math.abs(steer) : boat.throttle <= 0.5 ? MOMENTUM.easeLoss : Infinity;
+    boat.run = Math.max(0, run - dt / loss);
+  }
+}
+
+/**
  * Moves her on by `dt` seconds. Returns how much a shore is holding her back (0 free, 1 at rest against
  * it), for the helm's hints.
  */
@@ -384,10 +424,12 @@ export function stepBoat(boat: Boat, steer: number, wind: SeaWind, solid: Solid,
 
 function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions): number {
   // (A crippled ship limps: a third of her pace under any helm, the duel's `craftPace`.)
-  const top = (opts.top ?? HELM.top) * (boat.pace ?? 1);
+  const base = (opts.top ?? HELM.top) * (boat.pace ?? 1);
+  // (2026-12-15) A run built on a straight course carries her past her top speed.
+  const top = base * (1 + MOMENTUM.gain * (opts.momentum ? (boat.run ?? 0) : 0));
   const full = opts.turn ?? HELM.turn;
   const limit = opts.limit?.(boat.x, boat.z) ?? 0;
-  const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, top));
+  const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, base));
   const least = (full * HELM.minTurn) / HELM.turn;
   const rate = least + (full - least) * way;
   // A key held hard over while a shore holds her (Sea order 03b): after `SLIDE.patience` seconds of it the slide
@@ -463,6 +505,8 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     const hAstern = hullAhead(room.near, boat.x, boat.z, boat.heading + 180, hbow + 3, hb / 2);
     stopBack = Math.min(stopBack, Math.sqrt(2 * HELM.brake * Math.max(0, hAstern - hbow)));
   }
+  if (opts.momentum) runOn(boat, steer, base, solid, dt, Math.max(HULL[1], ownB) / 2, limit);
+  else if (boat.run) boat.run = 0;
   const goal = targetSpeed(boat, wind, top);
   const rateIn = boat.throttle > 0 && goal >= boat.speed ? HELM.accel : boat.throttle < 0 ? HELM.slow : HELM.glide;
   const k = 1 - Math.exp(-rateIn * dt);
