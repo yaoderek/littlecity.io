@@ -1563,8 +1563,10 @@ export function startSea(host: SeaHost): Sea {
         const half = q.el.offsetWidth / 2 + 8, tall = q.el.offsetHeight + q.lift;
         const x = Math.max(half, Math.min(Math.max(half, W() - half), sp[0]));
         const y = Math.max(SAY.top + tall, Math.min(Math.max(SAY.top + tall, H() - SAY.bottom), sp[1]));
-        saidNow.push({ el: q.el, x, y, w: q.el.offsetWidth, h: q.el.offsetHeight, lift: q.lift });
-        if (q.age > q.life - 0.25) q.el.style.opacity = '0';
+        // One going (fading out) takes no room from the others.
+        const going = q.age > q.life - 0.25;
+        saidNow.push({ el: q.el, x, y, w: going ? 0 : q.el.offsetWidth, h: going ? 0 : q.el.offsetHeight, lift: q.lift });
+        if (going) q.el.style.opacity = '0';
       }
       // (Lighthouses 07b) Two said near each other stand apart (tag-spots.ts), the first said keeping its place.
       const apart = saidNow.length > 1 ? standApart([...saidNow].reverse().map((p) => ({ x: p.x, y: p.y - p.lift, w: p.w, h: p.h, kept: saidKept.get(p.el) ?? null }))).reverse() : [];

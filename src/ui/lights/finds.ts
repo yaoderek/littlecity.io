@@ -103,7 +103,7 @@ const GUARD_WORDS: Readonly<Record<number, string>> = { 4: 'wreckers-rock.guarde
 
 /** The guard's words while this lighthouse is guarded and its guard has words, else null (the card offers its price). */
 export function guardedWords(empire: Pick<Empire, 'lighthouses' | 'relightBlock'> | null | undefined, id: string): string | null {
-  let n: number | undefined, block: string | null = null;
+  let n: number | undefined, block: string | null;
   try {
     n = empire?.lighthouses?.().find((l) => l.id === id)?.n;
     block = n === undefined ? null : (empire?.relightBlock?.(id) ?? null);

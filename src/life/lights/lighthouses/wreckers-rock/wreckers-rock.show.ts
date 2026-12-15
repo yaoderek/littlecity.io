@@ -19,7 +19,7 @@ import { CELL_H, key, SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
-import { MIST } from '@/gen/airborne';
+import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
@@ -43,8 +43,15 @@ const M = new Array<number>(16).fill(0);
 const M2 = new Array<number>(16).fill(0);
 /** The gallows pole: its height, the arm's reach out over the water, and the lantern's drop below the arm's end. */
 const POLE = { high: 2.5, arm: 0.85, drop: 0.3 } as const;
-/** The lantern: its glass's radius and height, how far it swings (radians) and how fast; its glow's size. */
-const LANTERN = { r: 0.21, glass: 0.48, swing: 0.32, rate: 1.25, glow: 2.5, halo: 1.1 } as const;
+/** The lantern: its glass's radius and height, how far it swings (radians) and how fast; its halo's size. */
+const LANTERN = { r: 0.21, glass: 0.48, swing: 0.32, rate: 1.25, halo: 1.1 } as const;
+/**
+ * (07b) The lure: a big warm-red glow round the lantern (its own glow, `PATTERN.glow`, which carries through the
+ * dusk mist where halos and beams do not) at this size of the glass's, and its red on the water: a column of
+ * glints from under it toward her (as a light on water is seen), this long and this much wider than drawn, starting
+ * this far out (clear of the rocks under it) and this high (over the waves, not under them), lit with it.
+ */
+const LURE = { glow: 4.4, glints: 5, wide: 1.5, from: 1, lift: 0.12 } as const;
 /** Its shaft of light out to sea (as a lighthouse's), and its wash on the water: sizes and strengths at their brightest. */
 const BEAM = { reach: 7, r0: 0.12, r1: 0.95, dip: 0.12, strong: 0.45 } as const;
 const POOL = { wide: 2.4, strong: 0.35, air: 0.32 } as const;
@@ -54,8 +61,11 @@ const WRECKS = 2;
 /** A wreck's size (its mesh is 2.4 long). */
 const WRECK = 1.25;
 const TAG = { near: 24, y: 5.9 } as const;
-/** The hoard coming down: chests, seconds between them and in flight, how high they arc, how long they stand on her deck. */
-const HOARD = { chests: 3, wait: 0.9, every: 0.75, fly: 1.5, high: 1.8, stay: 7, size: 1.15 } as const;
+/**
+ * The hoard coming down: chests, seconds between them and in flight, how high they arc, how long they stand on her
+ * deck, their size there and how far apart (along her), and how brightly their gold glints (it twinkles about that).
+ */
+const HOARD = { chests: 3, wait: 0.9, every: 0.75, fly: 1.5, high: 1.8, stay: 7, size: 1.7, apart: 0.62, glint: 0.7 } as const;
 const LOOK = {
   wood: '#3f3229',
   rib: '#9a836a',
@@ -70,7 +80,9 @@ const LOOK = {
   glow: '#ff4a1a',
   halo: '#ff5a26',
   beam: '#ff7040',
-  chest: '#7a4a27',
+  glint: '#ff6a32',
+  chest: '#b47a40',
+  lid: '#c88a4a',
   gold: '#f2c14e',
 } as const;
 
@@ -112,8 +124,26 @@ function lanternMesh(lit: boolean): MeshData {
 function falseGlowMesh(): MeshData {
   return cached('wreckers-glow', () => {
     const b = new MeshBuilder({ ink: 'wreckers-glow' });
-    b.setPattern(PATTERN.glow).setColor(LOOK.glow).setInk('glow');
+    b.setPattern(airborne(PATTERN.glow)).setColor(LOOK.glow).setInk('glow');
     b.lathe([[0, 0], [0.085, 0.04], [0.1, 0.12], [0.085, 0.2], [0, 0.24]], { segments: 8 });
+    return b.build();
+  });
+}
+
+/**
+ * (07b) Its red on the water: glints flat on the sea in a column along +z from under the light, wide near it and
+ * thinner and further apart away from it, as a light's road on water. From y 0; never inked.
+ */
+function glintsMesh(): MeshData {
+  return cached('wreckers-glints', () => {
+    const b = new MeshBuilder({ ink: 'wreckers-glints' });
+    // (In the air for the renderer: it moves every frame and throws no shade.)
+    b.setPattern(airborne(PATTERN.glow)).setColor(LOOK.glint).setInk('glints');
+    // Broad flakes, not thin dashes: seen low over the water from far off, a thin one is all ink line.
+    const flakes: [z: number, x: number, wide: number, deep: number][] = [
+      [0.2, 0, 0.7, 0.34], [0.75, 0.08, 0.6, 0.3], [1.3, -0.1, 0.5, 0.28], [1.85, 0.06, 0.4, 0.24], [2.4, -0.06, 0.3, 0.2], [2.95, 0.04, 0.22, 0.16], [3.45, -0.02, 0.14, 0.12],
+    ];
+    for (const [z, x, wide, deep] of flakes) b.boxAt([x, 0, z], [wide, 0.012, deep]);
     return b.build();
   });
 }
@@ -210,10 +240,10 @@ function chestMesh(): MeshData {
     const b = new MeshBuilder({ ink: 'wreckers-chest' });
     b.setColor(LOOK.chest).setPattern(PATTERN.planks).setInk('chest');
     b.boxAt([0, 0, 0], [0.42, 0.24, 0.3]);
-    b.at(fly(0, 0.24, -0.15, 0, 0.35), () => b.boxAt([0, 0, 0], [0.42, 0.26, 0.04]));
+    b.setColor(LOOK.lid).at(fly(0, 0.24, -0.15, 0, 0.35), () => b.boxAt([0, 0, 0], [0.42, 0.26, 0.04]));
     b.setColor(FINDS_LOOK.iron).setPattern(PATTERN.metal).setInk('bands');
     for (const x of [-0.13, 0.13]) b.boxAt([x, -0.005, 0], [0.04, 0.25, 0.31]);
-    b.setColor(LOOK.gold).setInk('gold');
+    b.setColor(LOOK.gold).setPattern(PATTERN.glow).setInk('gold');
     b.boxAt([0, 0.22, 0], [0.36, 0.06, 0.24]);
     b.at(fly(-0.06, 0.27, 0.02, 0.4), () => b.boxAt([0, 0, 0], [0.16, 0.05, 0.12]));
     b.at(fly(0.08, 0.27, -0.04, 1.1), () => b.boxAt([0, 0, 0], [0.12, 0.06, 0.1]));
@@ -315,7 +345,7 @@ interface State {
   lantern: InstanceHandle | null;
   glow: InstanceHandle | null;
   /** Its light: the halo in the air, its wash on the water, its shaft out to sea. */
-  lights: { halo: InstanceHandle; pool: InstanceHandle; beam: InstanceHandle } | null;
+  lights: { halo: InstanceHandle; pool: InstanceHandle; beam: InstanceHandle; glints: InstanceHandle } | null;
   pivot: { x: number; y: number; z: number; yaw: number } | null;
   bright: number;
   huts: InstanceHandle[];
@@ -361,7 +391,7 @@ function draw(st: State): void {
     st.lantern = st.stage.spawnMesh(lanternMesh(!empty), HIDDEN);
     if (!empty) {
       st.glow = st.stage.spawnMesh(falseGlowMesh(), HIDDEN);
-      st.lights = { halo: st.stage.spawnMesh(haloMesh(), HIDDEN), pool: st.stage.spawnMesh(haloMesh(), HIDDEN), beam: st.stage.spawnMesh(falseBeamMesh(), HIDDEN) };
+      st.lights = { halo: st.stage.spawnMesh(haloMesh(), HIDDEN), pool: st.stage.spawnMesh(haloMesh(), HIDDEN), beam: st.stage.spawnMesh(falseBeamMesh(), HIDDEN), glints: st.stage.spawnMesh(glintsMesh(), HIDDEN) };
     }
   }
   wrecks.forEach((w, i) => {
@@ -414,8 +444,9 @@ function moveChests(st: State, dt: number): void {
   let gone = true;
   st.chests.forEach((c, i) => {
     c.t += dt;
-    const lz = -0.55 + i * 0.42, ly = RIG.seat.y + 0.02;
+    const lz = (i - (HOARD.chests - 1) / 2) * HOARD.apart, ly = RIG.seat.y + 0.02;
     if (c.t < 0 || !hull) return void c.h.setMatrix(HIDDEN);
+    c.h.setParams(HOARD.glint * (0.7 + 0.3 * Math.sin(c.t * 4.1 + i * 2.2)));
     if (c.t < HOARD.fly) {
       gone = false;
       const u = c.t / HOARD.fly, k = easeInOut(u);
@@ -505,7 +536,7 @@ export default defineSystem<State>({
       if (st.glow) {
         const r = POLE.drop + 0.1 + LANTERN.glass / 2;
         const gx = p.x + cx * Math.sin(a) * r, gz = p.z + cz * Math.sin(a) * r, gy = p.y - Math.cos(a) * r;
-        const k = LANTERN.glow * (0.55 + 0.45 * st.bright) * (1 + 0.06 * Math.sin(seconds * 9.3) + 0.04 * Math.sin(seconds * 15.7));
+        const k = LURE.glow * (0.55 + 0.45 * st.bright) * (1 + 0.06 * Math.sin(seconds * 9.3) + 0.04 * Math.sin(seconds * 15.7));
         const on = st.bright > 0.02;
         st.glow.setMatrix(on ? place(gx, gy - 0.12 * k, gz, seconds * 0.4, k, k, k, M) : HIDDEN);
         st.glow.setParams(st.bright);
@@ -518,6 +549,13 @@ export default defineSystem<State>({
           l.pool.setParams(POOL.strong * st.bright);
           l.beam.setMatrix(on ? fly(gx, gy, gz, p.yaw + a * 0.7, -BEAM.dip, 0, 1, M) : HIDDEN);
           l.beam.setParams(BEAM.strong * st.bright);
+          // Its red road on the water, out from under it toward her (as a light's road on water always runs to
+          // whoever looks), shimmering; out to sea when she is not at sea.
+          const hull = hullOf(st.stage);
+          const to = hull ? Math.atan2(hull.x - gx, hull.z - gz) : p.yaw;
+          const g = LURE.glints / 3.6, sh = 0.12 * Math.sin(seconds * 1.7);
+          l.glints.setMatrix(on ? place(gx + Math.sin(to) * LURE.from, SEA_Y + LURE.lift, gz + Math.cos(to) * LURE.from, to + a * 0.15, LURE.wide * (1 + sh), 1, g, M2) : HIDDEN);
+          l.glints.setParams(st.bright * (0.75 + 0.25 * Math.sin(seconds * 3.1 + 0.6 * Math.sin(seconds * 7.3))));
         }
       }
     }
