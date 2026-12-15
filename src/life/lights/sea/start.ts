@@ -1282,10 +1282,11 @@ export function startSea(host: SeaHost): Sea {
       // down with her is said once; with no ship to sail, the shipyard is named.
       const dl = contentOf(empire, duel);
       if (dl?.came && !dl.came.laid) {
+        // (Laid at her berth first, so that leaving the helm there she lies at it, as she does coming home.)
+        const berth = voyage.berth;
+        if (voyage.craft.kind === 'first') Object.assign(voyage.boat as Boat, { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 });
         if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
         else if (host.jobs.frame.active === null) {
-          const berth = voyage.berth;
-          if (voyage.craft.kind === 'first') Object.assign(voyage.boat as Boat, { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 });
           easeView(berth.x, berth.z, 1.9, 0.05);
           const lost = dl.layHome();
           if (lost) host.tell(duelLines.line('duel.lost-with', { what: lostWords(lost) }));
