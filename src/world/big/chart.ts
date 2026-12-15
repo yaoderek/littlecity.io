@@ -45,7 +45,7 @@ export interface WonderSlot {
 export const SLOTS: readonly WonderSlot[] = [
   // The middle sea: wonders to sail to, unguarded, a day's sail from home.
   { id: 'world-tree', name: 'The World Tree', ring: 'middle', x: 336, z: 112, across: 80, guarded: false },
-  { id: 'upside-down', name: 'The Upside-Down City', ring: 'middle', x: 332, z: 212, across: 48, guarded: false },
+  { id: 'upside-down', name: 'The Upside-Down City', ring: 'middle', x: 332, z: 212, across: 64, guarded: false },
   { id: 'cathedral', name: 'The Drowned Cathedral', ring: 'middle', x: 212, z: 328, across: 64, guarded: false },
   { id: 'sky-village', name: 'The Sky Village', ring: 'middle', x: 104, z: 336, across: 56, guarded: false },
   // The far sea: guarded, late.
