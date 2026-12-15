@@ -103,3 +103,10 @@ Not done (out of turns):
   - An earlier short run that sailed into the middle of them lost the galleon at about 35 s.
 - The every-scene check on seeds 7/1/12/23.
 - The `won` and `fight` pictures. Saved and opened: `approach.png` and `gate.png` (both by day).
+
+## After the merge (director, 2026-12-14)
+Merged as `f8ccb3c8`, with one lint fix (`pierNear`'s comma assignment). Free line unchanged, typecheck clean,
+targeted tests pass. Seen: `approach.png` at the galleon's helm by day, the longships apart at the jetty. Not won in
+either run: E landed only the nearest squad. The storm made winnable, the pier tags, seeds 1, 12 and 23, the five runs
+and the `fight`/`won` pictures are order 08c. The toast at the helm is Platform's sink in `sea/start.ts`, given to
+13b. The files touched outside the list (`boat.system.ts`, `fleet.show.ts`, `sea/start.ts`) were looked at and kept.

@@ -168,3 +168,8 @@ Built on `studio/platform/13-the-clickable-tag`, commits dd779f11 and the one wi
   - The berth seeds tests were not run: they are world-gen, and one hung a worker.
   - Typecheck and eslint on my files are clean.
   - Free digest: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1, unchanged.
+
+## After the merge (director, 2026-12-14)
+Merged as `5e366380`. Free line unchanged, typecheck and lint clean, 612 targeted tests pass. Seen: the E cap at the
+helm, the click marks on the quay's price tags, the dimmed dashed lacking tag. Asks: the sink's toast at the helm goes
+to 13b (its file); the find pill and driftwood to 13c and 13d; the logbook row's tap to the eye to 13c.
