@@ -49,6 +49,15 @@ const LAY_ROOM = 0.1;
 const LAY_BACK = 3;
 /** The search's grid (columns a cell). */
 const G = 0.5;
+/**
+ * (Slice 03) The most cells one search round what is solid looks at. An aim walled off from her (inside a fort's
+ * ring, up a river past a dam) would otherwise search the whole sea, a million cells, in one frame; past this it
+ * gives up as if there were no way (or goes as near as it came, given `nearest`). A way across the whole open sea
+ * looks at a few thousand.
+ */
+export const ROUND_LOOKS = 60_000;
+/** (Slice 03) How many cells the last search looked at (for the tests). */
+export const roundLooked = { last: 0 };
 /** A way laid anew never turns sharper than this at a point her hull fits straight past (degrees). */
 const HAIRPIN = 100;
 /** (Sea 19e) A way round whose pieces her hull does not fit along is looked for again from further back, at most this
@@ -159,7 +168,9 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     const heap = new Heap();
     heap.push(start, toward(start));
     let hit = -1;
-    while (heap.size > 0) {
+    let looks = 0;
+    while (heap.size > 0 && looks < ROUND_LOOKS) {
+      looks++;
       const i = heap.pop();
       if (goalAt.has(i)) {
         hit = i;
@@ -186,6 +197,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
         heap.push(j, c + toward(j));
       }
     }
+    roundLooked.last = looks;
     if (hit < 0 && nearest) {
       let best = Infinity;
       for (const i of cost.keys()) {
