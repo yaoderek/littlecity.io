@@ -66,6 +66,9 @@ export function farOff(kit: SceneKit, off: number): OnBoat | null {
         const heading = headingOf(p.x + 0.5 - x, p.z + 0.5 - z);
         if (x < 4 || z < 4 || x > EMPIRE_SIZE - 4 || z > EMPIRE_SIZE - 4 || !hullFits(solid, x, z, heading)) continue;
         kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((w) => w.id);
+        // Her own water lit (out in the mist a hull takes water), the arch's left dark.
+        kit.st.field.look(Math.floor(x), Math.floor(z), 16);
+        kit.st.e.addSeaLight({ id: 'stack-far', x: Math.floor(x), z: Math.floor(z), reach: 16 });
         return boatAt(kit, x, z, heading);
       }
     }
@@ -76,8 +79,8 @@ export function farOff(kit: SceneKit, off: number): OnBoat | null {
 export default defineScene({
   id: 'place-stack',
   name: 'A sea arch',
-  sees: 'Her boat at the helm off the Gull Arch, by day, her bow on its passage: two sheer stacks of warm layered rock, green on their tops, the birds’ white on their rims, joined high over the water by a natural arch she can sail under.',
+  sees: 'Her boat at the helm off the Gull Arch, by day, her bow on its passage: two sheer stacks of warm layered rock, green on their tops, the birds’ white on their rims, joined high over the water by a natural arch she can sail under, its whole height in view.',
   from: 'voyage',
-  make: (kit) => underArch(kit, 26) ?? offPlace(kit, 'stack') ?? kit.look,
+  make: (kit) => underArch(kit, 40) ?? offPlace(kit, 'stack') ?? kit.look,
   up: (lc) => void lc.sea?.takeHelm(),
 });

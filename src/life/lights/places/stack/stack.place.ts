@@ -1,15 +1,19 @@
 // A sea stack, and a natural arch (World card K2). Owner: World.
 //
-// Pillars of warm rock standing sheer out of the sea, land up to height 14, a little green on their tops and the
-// birds' white on their rims (stone pieces, the palest of the stone ramp). Variant 0 is one stack, 12 across, with a
-// low stump beside it. Variant 1 is two stacks, 9 and 8 across, joined high over the water by a natural arch of
-// layered sandstone she sails under: the passage between them is open water ARCH_GAP wide, and nothing of the arch
-// is under OVERHEAD (12) over it, so a hull passes (src/empire/voyage/solid.ts).
+// Pillars of warm rock standing sheer out of the sea, a little green on their tops and the birds' white on their
+// rims (stone pieces, the palest of the stone ramp). Variant 0 is one stack, 12 across, with a low stump beside it.
+// Variant 1 is two stacks, 9 and 8 across, joined high over the water by a natural arch of pale sandstone she sails
+// under: the passage between them is open water ARCH_GAP wide, and nothing of the arch is under OVERHEAD (12) over
+// it, so a hull passes (src/empire/voyage/solid.ts).
 //
-// How the arch stands: the stacks are land; the arch is stone laid column by column across the gap, its underside
-// rising from level 12 at each stack's face to its crown, each column's lowest stone beside a column one level
-// lower that stands on something (src/resolve/supports.ts S2: a bracket, never a post), so nothing grows a post
-// into the passage. Its body is two warm tones of the stone ramp in bands, a level each, as sandstone lies.
+// Their land is 10 high, not the card's 14: the ground's mesh draws no level over 10 (src/gen/terrain/terrain.gen.ts
+// MAX_LEVEL), so land higher is drawn at 10 and whatever stands on it floats (seen in the built game). The arch rises
+// over that from stone shoulders on the stacks' inner edges, its top flat at 16, its underside curved.
+//
+// How the arch stands: the stacks are land; the shoulders are stone from the land up; the arch is stone laid column
+// by column across the gap, its underside rising from level 12 at each shoulder to its crown, each column's lowest
+// stone beside a column that stands on something (src/resolve/supports.ts S2: a bracket, never a post), so nothing
+// grows a post into the passage. Two warm tones in bands, a level each, as sandstone lies.
 //
 // Its `pier` mark is the passage's mouth on one side (where her boat lies to sail under it); `find` the passage's
 // middle under the crown (the far draw and the said-line read it: ./stack.show.ts).
@@ -21,15 +25,22 @@ import { makePlace } from '../lib';
 
 export const version = 1;
 
-/** The stacks' land: their tops (a rim a level under the crown), the rocky foot ledge round them. */
-const TOP = 14, FOOT = 1;
-/** Variant 1's map, the gap between its stacks (open water columns), and the arch's depth (columns, along the passage). */
-const A1 = 28, ARCH_GAP = 7, ARCH_DEEP = 4;
-/** The arch's underside over each column of the gap (from one face to the other), and its top. */
-const SOFFIT = [12, 14, 15, 16, 15, 14, 12] as const;
-const CROWN = [15, 16, 17, 18, 17, 16, 15] as const;
-/** The stone ramp's tones: the sandstone's two bands, the birds' white. */
+/** The stacks' land: their tops (a rim a level under), the rocky foot ledge round them. 10: the highest drawn. */
+const TOP = 10, FOOT = 1;
+/** Variant 1's map, the gap between its stacks (open water columns), and the arch's depth (columns, along the passage):
+ * 3 deep and its shoulders a column, so it is under 150 pieces, an ordinary place (src/world/big/regions/places.test.ts). */
+const A1 = 28, ARCH_GAP = 7, ARCH_DEEP = 3;
+/** The arch's underside over each column of the gap (from one face to the other), and the level over its top. */
+const SOFFIT = [12, 13, 14, 15, 14, 13, 12] as const;
+const CROWN = [16, 16, 16, 16, 16, 16, 16] as const;
+/** The shoulders' tops (the level over them), from the stack's face inward: as high as the arch, so its top runs flat
+ * from stack to stack (a top stepped a level a column is drawn as a stair of terraces, not as rock). */
+const SHOULDER = [16] as const;
+/** The stone ramp's tones: the sandstone's two bands (a level each), the birds' white. In bands, each level is its
+ * own mass a level tall: one tone would merge into one tall mass, and a tall one is drawn as a castle keep, with
+ * battlements and arrow slits (src/rules/roles/R-M03.keep.rule.ts), or a stepped one as a grand stair (R-M04). */
 const BAND = [6, 3] as const, WHITE = 0;
+const sand = (y: number): number => BAND[y % 2]!;
 
 /** A sheer pillar: a rounded square (a superellipse) of land TOP high, its rim a level lower, a rock ledge at its foot. */
 function pillar(cx: number, cz: number, rx: number, rz: number, top = TOP): (x: number, z: number) => number {
@@ -69,28 +80,24 @@ export function make(variant: number, seed: number): Place {
     }, rocky(TOP));
   }
   // Variant 1: stack A west (x 2 to 10), the gap (x 11 to 17), stack B east (x 18 to 25); the passage runs along z.
-  const g0 = 11, mid = 14, z0 = mid - ARCH_DEEP / 2;
+  const g0 = 11, mid = 14, z0 = mid - 1;
   const stacks = highest(pillar(6.5, mid, 4.6, 5.2), pillar(22, mid, 4.1, 4.6));
   // The passage is open water its whole length: no ledge in the gap's columns.
   const land = (x: number, z: number): number => (x >= g0 && x < g0 + ARCH_GAP ? 0 : stacks(x, z));
   return makePlace('sea arch', A1, seed, land, (b, roll): PlaceMark[] => {
-    // The arch: each column of the gap from its underside to its top, in bands; the springs first, so each column's
-    // lowest stone has its outer neighbour standing.
+    // The shoulders: stone from each stack's land up, highest at its face, stepping down onto its top.
+    for (let i = 0; i < SHOULDER.length; i++)
+      for (const x of [g0 - 1 - i, g0 + ARCH_GAP + i])
+        for (let z = z0; z < z0 + ARCH_DEEP; z++)
+          for (let y = b.ground(x, z); y < SHOULDER[i]!; y++) attempt(() => b.block('marble', x, y, z, { color: sand(y) }));
+    // The arch: each column of the gap from its underside to its top; the springs first, so each column's lowest
+    // stone has its outer neighbour standing.
     const order = [0, 6, 1, 5, 2, 4, 3];
     for (const k of order) {
       for (let z = z0; z < z0 + ARCH_DEEP; z++) {
-        // Its faces drawn in a level at the crown, so it reads as worn rock and not a cut beam.
-        const edge = z === z0 || z === z0 + ARCH_DEEP - 1;
-        const top = CROWN[k]! - (edge && k === 3 ? 1 : 0);
-        for (let y = SOFFIT[k]!; y < top; y++) attempt(() => b.block('marble', g0 + k, y, z, { color: BAND[y % 2]! }));
+        for (let y = SOFFIT[k]!; y < CROWN[k]!; y++) attempt(() => b.block('marble', g0 + k, y, z, { color: sand(y) }));
       }
     }
-    // The arch's top meets the stacks' rims: stone over the rim where it lands, so the span runs into the rock.
-    for (const x of [g0 - 1, g0 + ARCH_GAP])
-      for (let z = z0; z < z0 + ARCH_DEEP; z++) {
-        const h = b.ground(x, z);
-        if (h === TOP) attempt(() => b.block('marble', x, h, z, { color: BAND[h % 2]! }));
-      }
     // The birds' white along the arch's crown, and on the stacks.
     for (let k = 2; k <= 4; k++) if (roll() < 0.6) attempt(() => b.block('marble', g0 + k, CROWN[k]!, z0 + 1 + (k % 2), { color: WHITE }));
     crown(b, roll, 1, 1, A1 - 2, A1 - 2, TOP);
@@ -102,4 +109,4 @@ export function make(variant: number, seed: number): Place {
 }
 
 /** (For the tests and the show) the arch's passage on its own map: the gap's columns, its depth, the lowest stone over it. */
-export const PASSAGE = { x0: 11, x1: 11 + ARCH_GAP - 1, z0: 12, z1: 15, under: Math.min(...SOFFIT), top: Math.max(...CROWN) } as const;
+export const PASSAGE = { x0: 11, x1: 11 + ARCH_GAP - 1, z0: 13, z1: 15, under: Math.min(...SOFFIT), top: Math.max(...CROWN), land: TOP } as const;

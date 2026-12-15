@@ -26,15 +26,15 @@ const offBow = (v: { x: number; z: number; heading: number }, x: number, z: numb
   return Math.min(d, 2 * Math.PI - d);
 };
 
-test('place-stack: her boat on the passage line 20 to 36 off, her bow through the arch; she may sail the passage through', () => {
+test('place-stack: her boat on the passage line 34 to 46 off, her bow through the arch; she may sail the passage through', () => {
   const boot = open('place-stack');
   const p = arch(boot);
   expect(p).toBeTruthy();
   const a = passageOf(p)!;
   const v = boatOf(boot);
   const d = Math.hypot(v.x - a.x, v.z - a.z);
-  expect(d).toBeGreaterThanOrEqual(20);
-  expect(d).toBeLessThanOrEqual(36);
+  expect(d).toBeGreaterThanOrEqual(34);
+  expect(d).toBeLessThanOrEqual(46);
   expect(offBow(v, a.x, a.z)).toBeLessThan(0.05);
   expect(boot.seen[Math.floor(a.x) + Math.floor(a.z) * EMPIRE_SIZE]).toBeGreaterThan(0);
   // The whole way through, from where she lies to as far again past the crown, a hull fits.

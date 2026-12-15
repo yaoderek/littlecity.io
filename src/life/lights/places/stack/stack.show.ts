@@ -42,13 +42,13 @@ const L = (lv: number): number => lv * CELL_H;
  * height; the outline round the two stacks and over the arch, then back under it (./stack.place.ts's heights).
  */
 const ARCH: readonly (readonly [number, number])[] = [
-  [-12, -1], [-12, L(13)], [-11, L(14)], [-4.5, L(14)], [-3.5, L(15)], [-2.5, L(16)], [-1.5, L(17)], [0, L(18)],
-  [1.5, L(17)], [2.5, L(16)], [3.5, L(15)], [4.5, L(14)], [11, L(14)], [12, L(13)], [12, -1],
-  [3.5, -1], [3.5, L(12)], [2.5, L(14)], [1.5, L(15)], [0, L(16)], [-1.5, L(15)], [-2.5, L(14)], [-3.5, L(12)], [-3.5, -1],
+  [-12, -1], [-12, L(9)], [-11, L(10)], [-4.5, L(10)], [-4.5, L(16)], [4.5, L(16)], [4.5, L(10)], [11, L(10)],
+  [12, L(9)], [12, -1],
+  [3.5, -1], [3.5, L(12)], [2.5, L(13)], [1.5, L(14)], [0, L(15)], [-1.5, L(14)], [-2.5, L(13)], [-3.5, L(12)], [-3.5, -1],
 ];
 /** One stack, and its stump. */
 const LONE: readonly (readonly [number, number])[] = [
-  [-6, -1], [-6, L(13)], [-5, L(14)], [5, L(14)], [6, L(13)], [6, L(6)], [8, L(6)], [8, -1],
+  [-6, -1], [-6, L(9)], [-5, L(10)], [5, L(10)], [6, L(9)], [6, L(6)], [8, L(6)], [8, -1],
 ];
 
 interface Shown {
@@ -130,7 +130,7 @@ function draw(g: CanvasRenderingContext2D, s: Shown, project: (p: readonly [numb
     pts.push(q);
   }
   const foot = project([s.mid.x, CLOUD_TOP, s.mid.z]);
-  const head = project([s.mid.x, L(18), s.mid.z]);
+  const head = project([s.mid.x, L(16), s.mid.z]);
   if (!foot || !head) return;
   const path = (): void => {
     g.beginPath();

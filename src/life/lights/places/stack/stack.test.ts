@@ -1,4 +1,4 @@
-// The sea stack and arch (World card K2): sheer land up to 14, the arch's passage open water a hull sails under,
+// The sea stack and arch (World card K2): sheer land up to 10 (the highest the ground is drawn), the arch's passage open water a hull sails under,
 // nothing grown under the arch (no post the game would draw), the birds' white on the tops.
 
 import { describe, expect, it } from 'vitest';
@@ -30,8 +30,8 @@ function posts(p: ReturnType<typeof make>): { x: number; y: number; z: number }[
 describe('the sea stack', () => {
   for (const v of [0, 1]) {
     const p = make(v, 1234);
-    it(`variant ${v}: sheer land up to 14, 6 to 14 across a stack, birds' white on top, no post`, () => {
-      expect(Math.max(...p.height)).toBe(14);
+    it(`variant ${v}: sheer land up to 10, 6 to 14 across a stack, birds' white on top, no post`, () => {
+      expect(Math.max(...p.height)).toBe(PASSAGE.land);
       expect(p.blocks.some(([, b]) => b.kind === 'marble' && b.color === 0)).toBe(true);
       expect(p.marks.some((m) => m.kind === 'pier')).toBe(true);
       expect(posts(p)).toEqual([]);
@@ -40,7 +40,7 @@ describe('the sea stack', () => {
       for (let z = 0; z < p.across; z++) {
         let run = 0;
         for (let x = 0; x < p.across; x++) {
-          run = p.height[x + z * p.across]! >= 13 ? run + 1 : 0;
+          run = p.height[x + z * p.across]! >= PASSAGE.land - 1 ? run + 1 : 0;
           widest = Math.max(widest, run);
         }
       }
