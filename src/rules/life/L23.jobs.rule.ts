@@ -31,6 +31,9 @@ import { PEOPLE } from '@/style/people';
 import { findCastles } from './castle.lib';
 import { navOf, steps } from './people.lib';
 
+/** Does the shop with this id get a baker, not a shopkeeper? A third of shops do, by the world's seed and the shop's id. */
+export const bakesAt = (seed: number, id: StructureId): boolean => hash(seed, 'baker', id) % 3 === 0;
+
 export type Job = 'baker' | 'shopkeeper' | 'miller' | 'keeper' | 'fisher' | 'gardener' | 'vendor' | 'guard' | 'bell-ringer' | 'lamplighter';
 
 interface Data {
@@ -116,7 +119,7 @@ export default defineRule<Data>({
 
     for (const s of structures) {
       const role = plan.roles.get(s.id)?.role;
-      if (role === 'shop') atDoor(hash(seed, 'baker', s.id) % 3 === 0 ? 'baker' : 'shopkeeper', s.id);
+      if (role === 'shop') atDoor(bakesAt(seed, s.id) ? 'baker' : 'shopkeeper', s.id);
       else if (role === 'mill-house') {
         // Between the mill house and the nearest windmill.
         const door = doorOf(s.id);
