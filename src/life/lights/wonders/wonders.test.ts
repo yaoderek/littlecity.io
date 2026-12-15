@@ -5,6 +5,7 @@ import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { placedInfo } from '@/core/kinds';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
+import { channelOf, makeColossus } from './colossus';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
@@ -41,6 +42,7 @@ const kindAt = (w: Wonder, x: number, y: number, z: number): string | undefined 
 describe.each([
   ['upside-down', makeUpsideDown],
   ['sky-village', makeSkyVillage],
+  ['colossus', makeColossus],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
@@ -53,5 +55,24 @@ describe.each([
   });
   test('stands as built: no post the game would draw under a piece', () => {
     expect(posts(w)).toEqual([]);
+  });
+});
+
+describe('the Colossus', () => {
+  const w = makeColossus();
+  test('its channel is open water from the sea into the harbour, nothing in it as high as twice her masts (its legs lean in over it higher up)', () => {
+    const { x0, x1, z0, z1 } = channelOf();
+    // Her hull is three and a bit long and a column and a quarter wide: the channel is ten times as wide.
+    expect(x1 - x0 + 1).toBeGreaterThanOrEqual(12);
+    const low = onOwnMap(w.across, () => w.blocks.filter(([c]) => keyX(c) >= x0 && keyX(c) <= x1 && keyZ(c) >= z0 && keyZ(c) <= z1 && keyY(c) < 12));
+    expect(low).toEqual([]);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) expect(w.height[x + z * w.across]).toBe(0);
+  });
+  test('stands astride the channel: an arch over it at the hips, and the light in the raised hand beyond it', () => {
+    const { x0, x1 } = channelOf();
+    const over = onOwnMap(w.across, () => w.blocks.filter(([c, b]) => b.kind === 'arch' && keyX(c) > x0 && keyX(c) < x1));
+    expect(over.length).toBeGreaterThan(0);
+    expect(w.light.x).toBeGreaterThan(x1);
+    expect(w.light.y).toBeGreaterThan(55);
   });
 });

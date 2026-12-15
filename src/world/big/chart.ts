@@ -52,7 +52,7 @@ export const SLOTS: readonly WonderSlot[] = [
   { id: 'babel', name: 'The Babel Spire', ring: 'far', x: 456, z: 72, across: 56, guarded: true },
   { id: 'sea-wall', name: 'The Sea Wall', ring: 'far', x: 452, z: 196, across: 64, guarded: true },
   { id: 'star-fortress', name: 'The Star Fortress', ring: 'far', x: 336, z: 336, across: 64, guarded: true },
-  { id: 'colossus', name: 'The Colossus', ring: 'far', x: 200, z: 452, across: 56, guarded: true },
+  { id: 'colossus', name: 'The Colossus', ring: 'far', x: 200, z: 452, across: 64, guarded: true },
   { id: 'floating-isles', name: 'The Floating Isles', ring: 'far', x: 72, z: 456, across: 56, guarded: true },
   // The last: the Great Lighthouse, the biggest thing in the world, seen from everywhere once the mist thins.
   { id: 'great-lighthouse', name: 'The Great Lighthouse', ring: 'last', x: 448, z: 448, across: 80, guarded: true },

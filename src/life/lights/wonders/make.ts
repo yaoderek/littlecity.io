@@ -5,6 +5,7 @@
 
 import { setWonderMaker } from '@/world/big/wonders';
 import { makeCathedral } from './cathedral';
+import { makeColossus } from './colossus';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
 import { makeWorldTree } from './world-tree';
@@ -13,3 +14,4 @@ setWonderMaker('world-tree', makeWorldTree);
 setWonderMaker('cathedral', makeCathedral);
 setWonderMaker('upside-down', makeUpsideDown);
 setWonderMaker('sky-village', makeSkyVillage);
+setWonderMaker('colossus', makeColossus);
