@@ -289,7 +289,8 @@ export class Stage {
     this.seed = seed;
     // (Platform 06: on the landing a new Empire gets, so a scene is what a player has.)
     this.g = generateEmpireWorld(seed, { landing: LANDING });
-    this.resolver = createDistrictResolver(this.g.terrain);
+    // (Platform 14c) The game the scene is handed to takes its districts as worked out here, not again.
+    this.resolver = createDistrictResolver(this.g.terrain, {}, true);
     this.fire = this.g.plan.landing.fire;
     this.b = new TownBuilder(this.g.world, this.g.terrain, 'lights-ready');
     this.seen = new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE);

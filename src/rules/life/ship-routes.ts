@@ -24,7 +24,7 @@
 //      to lie a little off; the mooring lines take it the last stretch. A
 //      departure glides on ahead and turns away to another edge.
 
-import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan, MAP_DEFAULT } from '@/core/grid';
+import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan, MAP_DEFAULT, withScanBox } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
 import { TERRAIN } from '@/style/terrain';
@@ -69,7 +69,7 @@ export function obstacleColumns(terrain: Terrain, kinds: ReadonlyMap<CellKey, Ki
 }
 
 /** Fields worked out lately, newest first. Callers share them and none writes to `blocked` or `dist`. */
-const recent: { hash: number; key: Uint8Array; field: SeaField }[] = [];
+const recent: { hash: number; box: string; key: Uint8Array; field: SeaField }[] = [];
 const RECENT = 4;
 /** (Platform 09) The big map's field that lent the last one its tiles: kept to lend again. */
 let lender: SeaField | null = null;
@@ -105,7 +105,10 @@ export function maskHash(m: Uint8Array): number {
 export function seaField(blocked: Uint8Array): SeaField {
   const hash = maskHash(blocked);
   // (Perf, Lights: compared four bytes at a time, without a call per byte: a 256 world's mask is 65,536.)
-  const at = recent.findIndex((r) => r.hash === hash && sameBytes(r.key, blocked));
+  // (Platform 14c) And in the same scan box: a field counts only what lies in the box it was made in, so one made
+  // for a harbour's window is not another's, nor the whole map's.
+  const box = `${SIZE_X},${SIZE_Z},${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
+  const at = recent.findIndex((r) => r.hash === hash && r.box === box && sameBytes(r.key, blocked));
   if (at >= 0) {
     const [hit] = recent.splice(at, 1);
     recent.unshift(hit!);
@@ -120,7 +123,6 @@ export function seaField(blocked: Uint8Array): SeaField {
   // voyage was planned in).
   fine();
   let like: SeaField | undefined, most = 0;
-  const box = `${SIZE_X},${SIZE_Z},${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
   for (const f of [lender, ...recent.map((r) => r.field)]) {
     const p = f && lazyParts.get(f);
     if (!p || p.box !== box) continue;
@@ -132,7 +134,7 @@ export function seaField(blocked: Uint8Array): SeaField {
     }
   }
   const field = SIZE_X > MAP_DEFAULT ? lazySeaField(key, like) : eagerSeaField(key);
-  recent.unshift({ hash, key, field });
+  recent.unshift({ hash, box, key, field });
   if (recent.length > RECENT) recent.pop();
   return field;
 }
@@ -489,9 +491,33 @@ export function chaikin(pts: readonly Pt[], rounds: number): Pt[] {
 export interface Graph {
   field: SeaField;
   r: number;
-  /** Shortest cost from the source to every column (Infinity: unreachable). */
+  /**
+   * (Platform 14c) The box it was searched in (the scan box then): columns x0 ≤ x < x0 + w, z0 ≤ z < z0 + h.
+   * `cost` and `prev` hold that box only, a column at (x − x0) + (z − z0)·w: a search inside a window round a
+   * harbour costs the window, however big the map. On the whole map the very same arrays as before.
+   */
+  x0: number;
+  z0: number;
+  w: number;
+  h: number;
+  /** Shortest cost from the source to every column of the box (Infinity: unreachable). Read with costAt. */
   cost: Float64Array;
+  /** The column before each on its shortest way (an index in the box; −1 none). Read with prevAt. */
   prev: Int32Array;
+}
+
+/** The shortest cost from a graph's source to column (x, z) of the map (Infinity: unreachable, or outside its box). */
+export function costAt(g: Graph, x: number, z: number): number {
+  const lx = x - g.x0, lz = z - g.z0;
+  return lx < 0 || lz < 0 || lx >= g.w || lz >= g.h ? Infinity : g.cost[lx + lz * g.w]!;
+}
+
+/** The map column (its index) before (x, z) on its shortest way from a graph's source; −1 none. */
+export function prevAt(g: Graph, x: number, z: number): number {
+  const lx = x - g.x0, lz = z - g.z0;
+  if (lx < 0 || lz < 0 || lx >= g.w || lz >= g.h) return -1;
+  const p = g.prev[lx + lz * g.w]!;
+  return p < 0 ? -1 : columnIndex(g.x0 + (p % g.w), g.z0 + Math.floor(p / g.w));
 }
 
 const inMap = (x: number, z: number): boolean => inScan(x, z);
@@ -521,10 +547,14 @@ const graphs: { field: SeaField; sx: number; sz: number; r: number; box: string;
 const GRAPHS = 8;
 
 function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
-  const n = SIZE_X * SIZE_Z;
+  // (Platform 14c) Only the scan box is searched, and only its columns are kept: a harbour on a big map plans in
+  // a window round itself (src/life/ships/visit.ts), and its search is the window's size, not the map's.
+  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1;
+  const W = X1 - X0, H = Z1 - Z0;
+  const n = W * H;
   const cost = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
-  const g: Graph = { field, r, cost, prev };
+  const g: Graph = { field, r, x0: X0, z0: Z0, w: W, h: H, cost, prev };
   if (!inMap(sx, sz)) return g;
   // (Perf, Lights: each column's room is read once, not once for each of its eight neighbours, and the queue
   // is kept in typed arrays. The same order of settling as before: least cost first, then least column, a
@@ -532,14 +562,13 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
   // (Platform 09: and the loop is written out, with no call per neighbour: whether a hull fits in a column is
   // kept beside its room (0 not asked yet, 1 fits, 2 does not). The very same sums in the very same order, so
   // the very same graph; `searchFrom` before this is kept in sea-graph.test.ts and the two are compared.)
-  const W = SIZE_X;
-  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1;
+  // Indices are the box's: (x − X0) + (z − Z0)·W, in the same order as the map's (row by row), so the same ties.
   const room = new Float64Array(n);
   const fits = new Uint8Array(n);
   /** Whether a hull fits at column (x, z), its room read once (inMap first, as before). */
   const ok = (x: number, z: number): boolean => {
     if (x < X0 || z < Z0 || x >= X1 || z >= Z1) return false;
-    const i = x + z * W;
+    const i = x - X0 + (z - Z0) * W;
     let f = fits[i]!;
     if (f === 0) {
       const v = field.col(x, z);
@@ -570,7 +599,7 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
     hd[k] = d;
     hi[k] = i;
   };
-  const start = columnIndex(sx, sz);
+  const start = sx - X0 + (sz - Z0) * W;
   cost[start] = 0;
   push(0, start);
   const done = new Uint8Array(n);
@@ -599,7 +628,8 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
     }
     if (done[i]) continue;
     done[i] = 1;
-    const x = i % W, z = (i - x) / W;
+    const lx = i % W;
+    const x = X0 + lx, z = Z0 + (i - lx) / W;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dz === 0) continue;
@@ -607,7 +637,7 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
         if (!ok(ax, az)) continue;
         const diag = dx !== 0 && dz !== 0;
         if (diag && (!ok(x + dx, z) || !ok(x, z + dz))) continue;
-        const j = ax + az * W;
+        const j = ax - X0 + (az - Z0) * W;
         // Dearer where the water is tight: ships keep to the middle of a channel and well off the land.
         const nd = d + (diag ? S2 : 1) * (1 + 1.5 * Math.max(0, r + 1.5 - room[j]!));
         if (nd < cost[j]!) {
@@ -624,11 +654,10 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
 /** The column route from a graph's source to the column holding `to`, as points to steer for, source first; null if none. */
 export function routeTo(g: Graph, from: Pt, to: Pt): Pt[] | null {
   const tx = Math.floor(to[0]), tz = Math.floor(to[1]);
-  if (!inMap(tx, tz)) return null;
-  const goal = columnIndex(tx, tz);
-  if (g.cost[goal] === Infinity) return null;
+  if (!inMap(tx, tz) || costAt(g, tx, tz) === Infinity) return null;
+  const goal = tx - g.x0 + (tz - g.z0) * g.w;
   const cols: Pt[] = [];
-  for (let i = goal; i !== -1; i = g.prev[i]!) cols.push([(i % SIZE_X) + 0.5, Math.floor(i / SIZE_X) + 0.5]);
+  for (let i = goal; i !== -1; i = g.prev[i]!) cols.push([g.x0 + (i % g.w) + 0.5, g.z0 + Math.floor(i / g.w) + 0.5]);
   cols.reverse();
   const pts: Pt[] = [from, ...cols.slice(1, -1), to];
   // Cut the corners: from each point, straight to the farthest later one that can be reached clear.
@@ -691,6 +720,25 @@ export interface Pose {
   z: number;
   yaw: number;
 }
+
+/**
+ * (Platform 14c) Ways planned inside a window round a harbour on a big map (src/life/ships/visit.ts), not over the
+ * whole map. The scan box is the window, and its edge is open sea, not the map's wall: a way in or out is checked
+ * clear along all its length, out past the window's edge too (on the map, the part beyond the edge is off it). The
+ * field must count what lies a little beyond the window (made in a box `seaWindowPad` wider).
+ */
+let windowed = false;
+export function inSeaWindow<T>(x0: number, z0: number, x1: number, z1: number, fn: () => T): T {
+  const was = windowed;
+  windowed = true;
+  try {
+    return withScanBox(x0, z0, x1, z1, fn);
+  } finally {
+    windowed = was;
+  }
+}
+/** How far past a window's edge its field must reach: the part of a way beyond the edge and a hull's reach, with room. */
+export const SEA_WINDOW_PAD = 32;
 
 /** How far beyond the map's edge a ship's way starts and ends, for a hull of this length: all of it out of sight. */
 export const beyond = (h: HullSize): number => h.bow - h.stern + 2.5;
@@ -804,8 +852,8 @@ export function planArrival(field: SeaField, h: HullSize, m: Mooring, inset: num
       let starts: EdgePoint[];
       if (start) starts = [{ x: start.x, z: start.z, yaw: start.yaw, side: -1 }];
       else {
-        starts = edgePoints(field, inset, r).filter((e) => g.cost[columnIndex(Math.floor(e.x), Math.floor(e.z))]! < Infinity);
-        starts.sort((a, b) => g.cost[columnIndex(Math.floor(a.x), Math.floor(a.z))]! - g.cost[columnIndex(Math.floor(b.x), Math.floor(b.z))]! || a.side - b.side || a.x + a.z - b.x - b.z);
+        starts = edgePoints(field, inset, r).filter((e) => costAt(g, Math.floor(e.x), Math.floor(e.z)) < Infinity);
+        starts.sort((a, b) => costAt(g, Math.floor(a.x), Math.floor(a.z)) - costAt(g, Math.floor(b.x), Math.floor(b.z)) || a.side - b.side || a.x + a.z - b.x - b.z);
         if (avoid >= 0 && starts.some((e) => e.side !== avoid)) starts = starts.filter((e) => e.side !== avoid);
         // One of the nearest few, seeded, so ships do not always come the same way.
         const few = starts.slice(0, Math.min(starts.length, 4));
@@ -823,7 +871,7 @@ export function planArrival(field: SeaField, h: HullSize, m: Mooring, inset: num
         const route = [...(start ? [] : [outside]), from, ...back.slice().reverse().slice(0, -1), ...tail];
         const path = pathOf(smoothRoute(field, dedupe(route), r));
         const near = Math.max(0, path.length - len * 1.6);
-        if (pathClear(field, h, path, margin, start ? 0 : out, near) && pathClear(field, h, path, NEAR, near, path.length)) {
+        if (pathClear(field, h, path, margin, start || windowed ? 0 : out, near) && pathClear(field, h, path, NEAR, near, path.length)) {
           return { path, edge: e, swing: -sense * swing, swung: end, tow: 0 };
         }
       }
@@ -870,8 +918,8 @@ export function* departureSteps(field: SeaField, h: HullSize, m: Mooring, inset:
         if (field.at(clear[0], clear[1]) < r) continue;
         const g = graphFrom(field, clear, r);
         yield;
-        let ends = edgePoints(field, inset, r).filter((e) => g.cost[columnIndex(Math.floor(e.x), Math.floor(e.z))]! < Infinity);
-        ends.sort((a, b) => g.cost[columnIndex(Math.floor(a.x), Math.floor(a.z))]! - g.cost[columnIndex(Math.floor(b.x), Math.floor(b.z))]! || a.side - b.side || a.x + a.z - b.x - b.z);
+        let ends = edgePoints(field, inset, r).filter((e) => costAt(g, Math.floor(e.x), Math.floor(e.z)) < Infinity);
+        ends.sort((a, b) => costAt(g, Math.floor(a.x), Math.floor(a.z)) - costAt(g, Math.floor(b.x), Math.floor(b.z)) || a.side - b.side || a.x + a.z - b.x - b.z);
         if (avoid >= 0 && ends.some((e) => e.side !== avoid)) ends = ends.filter((e) => e.side !== avoid);
         const few = ends.slice(0, Math.min(ends.length, 4));
         const first = few[Math.min(few.length - 1, Math.floor(pick * few.length))];
@@ -886,7 +934,7 @@ export function* departureSteps(field: SeaField, h: HullSize, m: Mooring, inset:
           const route = [[s0.x, s0.z] as Pt, ahead, ...way.slice(0, -1), [e.x, e.z] as Pt, outside];
           const path = pathOf(smoothRoute(field, dedupe(route), r));
           const near = Math.min(path.length, len * 1.4);
-          if (pathClear(field, h, path, NEAR, 0, near) && pathClear(field, h, path, margin, near, Math.max(near, path.length - out))) {
+          if (pathClear(field, h, path, NEAR, 0, near) && pathClear(field, h, path, margin, near, Math.max(near, windowed ? path.length : path.length - out))) {
             return { path, edge: { ...e, yaw: e.yaw + Math.PI }, swing: from ? 0 : sense * swing, swung: s0, tow: 0 };
           }
           yield;

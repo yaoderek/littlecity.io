@@ -183,3 +183,74 @@ What is left in sailing, biggest first:
   - the ready scenes' own whole-world resolver (`lights-ready.ts`).
 
   Their notes in the Result above still stand.
+
+## 14c Result: harbour plans in a window, districts hand over only their own part, ready scenes lend their districts (item 3 half done)
+
+Branch `studio/platform/14c-last-frames`: three commits, 8804acaa, 853a4066 and 0bfa9725. Measured on the built game (`vite build --minify false`; `tools/empire-speed.mjs`, port 5395, 1440 × 900), before = d04e37ac, with before and after run back to back. The Mac was shared with other sessions all through: frame gaps went up and down by 3× from one run to the next on the same build. The numbers below are the JS time spent inside named functions (`--watch`, added to the tool for this), which the noise leaves alone.
+
+**1. Ship visits (done, 8804acaa).** On a big map a harbour now plans its ships' ways in and out inside a window round the berth, not over the whole world:
+- The window is `HARBOUR_WINDOW` 96 columns each way, and its sea field is made with 32 more round it.
+- In node: 8 ms, against 54 ms over a whole 512 map (and 110 to 130 ms in the browser before). The cost is the same at 256, 384 and 512, so it will be the same at 1024.
+- How it works:
+  - The search graph is box-local (`Graph` now has `x0, z0, w, h`; read it through `costAt`/`prevAt`).
+  - Edge points come from the window (`inSeaWindow`).
+  - A way that starts or ends at the window's edge is checked clear all along. Past the edge it is open sea in the window's field.
+- In view, a ship never comes up or goes down at the window's edge. `begin` waits until the start is asleep (out of view); leaving finishes at the path end only when out of view. An asleep leaving ship at its end is finished.
+- The island and small maps, where the window covers the map, plan exactly as before.
+- Found on the way:
+  - Before this change, Empire ships coming from the world's edge slept there, beyond the wake reach, and almost never arrived. Now they arrive (`begin` shows in the sail profile; before, it never ran).
+  - The `seaField` cache could hand back a field made under another scan box. It is now keyed by the box too.
+  - `berths.fact` `planningMask` caches its shore mask by terrain and kinds.
+- Test: `src/life/ships/harbour-window.test.ts`.
+  - The same harbour in the middle of maps 256, 384 and 512 wide plans the very same ways, moved with it. Each search is (2 × 96)² columns.
+  - With a reef just past the window's east edge, no way crosses that edge, and every way is clear all along.
+
+**2. A district coming near (done, 853a4066).** The resolver records what a by-distance dressing changed from the one before (`src/resolve/dressing-delta.ts`: `from`, `added`, `dropped`, each a district's own dressing). The view then works only on those:
+- It adds those districts' items and takes the dropped districts' items away, with their part outputs.
+- The layout keeps everything else it had worked out (`Layout.change` in `src/gen/layout.ts`).
+- The stream's chunk index (`itemsIn`) changes the same way.
+- Everything else stands as it was, where life put it, so there is no snap.
+
+Measured while sailing open-sea to 200,440 at quality 0, 25 s:
+- `setDressing`: 115 ms in all before, 26 ms after.
+- The worst single hand-over was 26 ms in a 264 ms stretch before. After, it never appears in a long stretch.
+- `joinDressings` is still a whole join, 16 to 24 ms over the run. It is small and is the next thing to make incremental if wanted.
+
+Test: `src/resolve/dressing-delta.test.ts`. Sailing back and forth across a 512 map:
+- Every by-distance dressing follows the one before: the old one, less what was dropped, plus what was added, is the new one.
+- A layout changed by those deltas places every item and socket where a fresh one does.
+- What was dropped is gone.
+
+**3. The ready scenes (half done, 0bfa9725).** A prepared scene's resolver (`Stage`, `lights-ready.ts`) now lends the districts it worked out and dressed. The game's resolver, made next over the same island with the same options, takes them as they are (`createDistrictResolver(…, lends)`).
+- The take is one-shot and only with equal options. A phone's `maxTier` works everything out itself.
+- `createGame`'s whole-world `partsFor` (1.7 s in the 14 profile) is gone. In the colossus profile, `createGame` is now 819 ms, all of it the view's `setTown`.
+- First frame, back to back:
+  - open-sea: 8.06 s before, 6.64 s after.
+  - colossus: 7.58 s before, 7.41 s after.
+  - A later run of after gave 5.60 s for open-sea and 5.49 s for colossus.
+- Test: `src/resolve/districts-lend.test.ts`. The game's first resolve takes 1 ms with the scene's districts and 16 ms without. The structures are the very same, and nothing is dressed again. A second resolver, or one with other options, works it all out itself.
+
+**Not done:**
+- The Stage itself still works out and dresses the whole world (about 3.7 s in `readyScene`: `look` 2.2 s, `partsFor` 1.1 s, dressing 1.0 s). Its scene logic reads that shape and dressing (`e.see`), so making it lazy changes what a scene sets up. That needs the scenes' own tests watching.
+- The far districts' shape resolve at a normal start (wonders 90%, the Great Lighthouse 1.15 s) is not lazy yet. To make it lazy, the resolver would hand out a new shape without a world edit, a district a slice at a time. That means `poll` returning a shape and main.ts calling `setTown` (spread) for it, and the rules would have to cope with far wonders turning up late. That is a fresh order.
+
+**Checks:**
+- Typecheck clean; eslint clean on every changed file.
+- Free build digest unchanged (`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`).
+- Tests pass:
+  - harbour-window, sea-graph, ship-routes, berths and sea-field;
+  - src/life/ships/*;
+  - dressing-delta, districts-lend, districts-lazy, districts and gen;
+  - lights-ready, ready/town and home/scenes/first-sale;
+  - save, debug-save, no-throw 001-010 and opening/before.
+
+**Pictures:** `.context/platform-14c/after-open-sea.png` and `after-colossus.png` (in the 14c worktree).
+
+**Traps:**
+- Frame gaps here measure other sessions' GPU work as much as ours. One after run dropped to quality level 4 and then spent 600 ms compiling a shader. Compare at `--quality 0` and read `--watch` totals and the JS inside long stretches, not p95 alone.
+- In the quality-0 pair, after showed more frames over 25 ms than before (222 against 50), but more idle time (16.9 s against 16.0 s) and the same JS in long stretches. That is GPU contention, not our work.
+- A by-distance dressing's delta is against the dressing handed on just before it. A view showing anything else (an edit's whole dressing came between) falls back to a full sync, as before.
+
+**Asks:**
+- `src/app/ready/ships.test.ts`: "launch" and "route" fail at d04e37ac too, before any 14c change ("expected 'idle' to be 'building'", "expected 0 to be greater than 0"). They need an owner.
+- `foesOf` (fighting) is the biggest JS cost while sailing, 540 to 700 ms self time in 25 s. It belongs to Fighting.

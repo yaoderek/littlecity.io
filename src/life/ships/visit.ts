@@ -41,7 +41,7 @@
 // Pure of the clock: everything comes from `dt`, signals and seeded rand, so
 // the same town and clock give the same visits.
 
-import { CELL_H, columnIndex, key, keyY, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
+import { CELL_H, columnIndex, key, keyY, SEA_Y, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import type { Mat4, Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
@@ -49,7 +49,7 @@ import { stick } from '@/parts/actors/boats/hull';
 import { rigOf, type ShipKind } from '@/parts/actors/ships/rig';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
 import { findBerths, hullSize, planningField, planningMask, SEA_MARGIN, type Berth } from '@/rules/life/berths.fact';
-import { departureSteps, hullClear, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, runToEnd, sameBytes, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
+import { departureSteps, hullClear, inSeaWindow, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, runToEnd, sameBytes, SEA_WINDOW_PAD, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
 import { RAMPS } from '@/style/palette';
 import { PORT } from '@/style/port';
 import { SHIPS } from '@/style/ships';
@@ -64,7 +64,7 @@ import { Crew, type Gangway, type Pile, type Spot } from './crew';
 import { Escort } from './escort';
 import { clearAhead, floatPoints, newsOf } from './news';
 import { removalPuff } from './puff';
-import { asleepAt } from '../focus';
+import { asleepAt, lifeSleeps } from '../focus';
 import { steamerSmoke, Tug } from './tug';
 import { critterPose } from '../mischief/critters';
 
@@ -200,6 +200,11 @@ export interface Harbour {
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 /** Margin a ship keeps while close along a quay. */
 const NEAR = 0.1;
+/**
+ * (Platform 14c) On a big map, how far each way from its berth a harbour plans its ships' ways (see windowOf):
+ * past the stream's full chunks (96), so a ship comes up over the window's edge and goes down over it out of sight.
+ */
+export const HARBOUR_WINDOW = 96;
 /** Radians a second a ship swings at the quay. */
 const SWING_RATE = 0.085;
 /** How often each kind is chosen when it fits (the biggest most often). */
@@ -389,6 +394,36 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
   /** Seconds since the night ended (0 at dusk and night). */
   let daylight = 0;
 
+  /**
+   * (Platform 14c) On a big map a ship's ways are planned inside a window round its berth (HARBOUR_WINDOW columns
+   * each way), not over the whole map: she comes in over the window's edge, out at sea and far beyond the view,
+   * and leaves over it. A visit's planning then costs the window, however big the map (it was a search of the
+   * whole sea, 110 to 130 ms in one frame on a 512 world). Null where the window would hold the whole map (the
+   * island, the tests' towns): planned over the map, as before.
+   */
+  const windowOf = (ship: Ship, pad = 0): [number, number, number, number] | null => {
+    const cx = Math.floor(ship.mooring.x), cz = Math.floor(ship.mooring.z);
+    const x0 = Math.max(0, cx - HARBOUR_WINDOW), z0 = Math.max(0, cz - HARBOUR_WINDOW);
+    const x1 = Math.min(SIZE_X, cx + HARBOUR_WINDOW), z1 = Math.min(SIZE_Z, cz + HARBOUR_WINDOW);
+    if (x0 === 0 && z0 === 0 && x1 === SIZE_X && z1 === SIZE_Z) return null;
+    return [x0 - pad, z0 - pad, x1 + pad, z1 + pad];
+  };
+  /** Out of the view (where life sleeps), or anywhere if nothing sleeps: where a ship may come up or go down at sea. */
+  const outOfSight = (x: number, z: number): boolean => !lifeSleeps() || asleepAt(x, z);
+  /** Plans for this ship (planArrival, planDeparture), inside its window on a big map. */
+  const planned = <T>(ship: Ship, fn: () => T): T => {
+    const w = windowOf(ship);
+    return w ? inSeaWindow(w[0], w[1], w[2], w[3], fn) : fn();
+  };
+  /** The steps of a plan worked one at a time, each inside the ship's window. */
+  function* plannedSteps<T>(ship: Ship, steps: Generator<void, T>): Generator<void, T> {
+    for (;;) {
+      const s = planned(ship, () => steps.next());
+      if (s.done) return s.value;
+      yield;
+    }
+  }
+
   /** The field a ship plans in: the town, the small boats' moorings, and the hulls of the other ships alongside. */
   const fieldFor = (ship: Ship): SeaField => {
     const others = ships.filter((o) => o !== ship && o.body && o.phase !== 'arriving' && o.phase !== 'leaving' && o.phase !== 'idle');
@@ -396,7 +431,9 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     let f = fields.get(k);
     if (!f) {
       const extra = others.flatMap((o) => hullColumns(o.hull, o.pose));
-      f = planningField(shape!.facts, ship.berth, extra);
+      // In a window, the field reaches past its edge: a way in starts out there.
+      const w = windowOf(ship, SEA_WINDOW_PAD);
+      f = w ? withScanBox(w[0], w[1], w[2], w[3], () => planningField(shape!.facts, ship.berth, extra)) : planningField(shape!.facts, ship.berth, extra);
       fields.set(k, f);
     }
     return f;
@@ -405,7 +442,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
   /** Her way out from her berth: over the edge she did not come in by if she can, else any (planDeparture). */
   function* wayOutSteps(ship: Ship, field: SeaField): Generator<void, Voyage | null> {
     const m = ship.mooring;
-    return (yield* departureSteps(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'), ship.cameFrom)) ?? (yield* departureSteps(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit')));
+    return (yield* plannedSteps(ship, departureSteps(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'), ship.cameFrom))) ?? (yield* plannedSteps(ship, departureSteps(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'))));
   }
   const wayOutNow = (ship: Ship, field: SeaField): Voyage | null => runToEnd(wayOutSteps(ship, field));
   /** Her way out, to be worked a step a frame (stepWayOut). */
@@ -619,7 +656,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       return;
     }
     ship.crew?.setPile(null);
-    const v = planDeparture(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'), -1, ship.pose) ?? planDeparture(field, ship.hull, ship.mooring, SHIPS.edgeIn, 0.05, r(ship, 'exit'), -1, ship.pose);
+    const v = planned(ship, () => planDeparture(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'), -1, ship.pose) ?? planDeparture(field, ship.hull, ship.mooring, SHIPS.edgeIn, 0.05, r(ship, 'exit'), -1, ship.pose));
     if (v) {
       ship.voyage = v;
       ship.s = 0;
@@ -669,9 +706,12 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
 
   const begin = (ship: Ship): boolean => {
     const field = fieldFor(ship);
-    const v = planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'entry'));
+    const v = planned(ship, () => planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'entry')));
     // No way in, or another ship is under way across it: it waits offshore, out of sight beyond the edge.
     if (!v || lanesCross(ship, v, 0)) return false;
+    // In a window on a big map, its way starts out at sea, not beyond the map's wall: it waits while that is in view.
+    const p0 = pathAt(v.path, 0);
+    if (windowOf(ship) && !outOfSight(p0.x, p0.z)) return false;
     ship.voyage = v;
     ship.s = 0;
     ship.speed = SHIPS.sailSpeed * 0.8;
@@ -959,8 +999,9 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         ship.pose.x = p.x;
         ship.pose.z = p.z;
         ship.pose.yaw = p.yaw; // along the path (its tangent is smoothed), exactly as it was checked clear
-        // Out through the edge of the map: once all of it is beyond, the visit is over.
-        if (v.path.length - ship.s <= 1e-6) {
+        // Out through the edge of the map: once all of it is beyond, the visit is over. (Platform 14c) Out over a
+        // window's edge on a big map, at sea: it lies there until it is out of view (the harbour's update ends it).
+        if (v.path.length - ship.s <= 1e-6 && (!windowOf(ship) || outOfSight(ship.pose.x, ship.pose.z))) {
           finish(ship);
           return;
         }
@@ -1299,7 +1340,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
           case 'arriving':
             if (ship.orphan) leaveFromHere(ship);
             else if (v && !pathClear(field, ship.hull, v.path, NEAR, ship.s, v.path.length)) {
-              const again = planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, 0, -1, ship.pose);
+              const again = planned(ship, () => planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, 0, -1, ship.pose));
               if (again) {
                 ship.voyage = again;
                 ship.s = 0;
@@ -1322,7 +1363,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
           case 'stranded':
             if (!ship.orphan && ship.berth && berths.some((b) => b.key === ship.berth.key)) {
               // Its berth is still there: back alongside if it can get there, else away.
-              const back = planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, 0.05, 0, -1, ship.pose);
+              const back = planned(ship, () => planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, 0.05, 0, -1, ship.pose));
               if (back) {
                 ship.voyage = back;
                 ship.s = 0;
@@ -1390,7 +1431,11 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       }
       for (const ship of ships) {
         // Empire: a ship far from the view sleeps where it is, and sails on when the view comes near.
-        if (ship.phase === 'idle' ? asleepAt(ship.mooring.x, ship.mooring.z) : asleepAt(ship.pose.x, ship.pose.z)) continue;
+        if (ship.phase === 'idle' ? asleepAt(ship.mooring.x, ship.mooring.z) : asleepAt(ship.pose.x, ship.pose.z)) {
+          // (Platform 14c) Gone out over its window's edge and now out of view: the visit is over.
+          if (ship.phase === 'leaving' && ship.voyage && ship.voyage.path.length - ship.s <= 1e-6) finish(ship);
+          continue;
+        }
         stepShip(ship, dt, signals);
         if (ship.body && ship.phase !== 'idle') {
           news.ships.push({ x: ship.pose.x, z: ship.pose.z, yaw: ship.pose.yaw, stern: ship.hull.stern, bow: ship.hull.bow, halfBeam: ship.hull.halfBeam, speed: ship.phase === 'arriving' || ship.phase === 'leaving' ? ship.speed : 0 });
