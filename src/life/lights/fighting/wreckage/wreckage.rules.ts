@@ -35,6 +35,8 @@ export const WRECK = {
   gun: { gold: 50, blocks: 6 },
   ship: { gold: 20, blocks: 4 },
   kinds: { first: { gold: 5, blocks: 2 }, dinghy: { gold: 5, blocks: 1 }, cog: { gold: 20, blocks: 4 }, galleon: { gold: 45, blocks: 8 } } as Record<string, { gold: number; blocks: number }>,
+  /** Columns looked round for water when something goes down on land (a gun tower). */
+  shore: 10,
   /** At most this many afloat at once (the oldest goes under first). */
   most: 12,
 } as const;
@@ -109,7 +111,19 @@ export default defineRules<WreckageBag, Wreckage>({
     /** Told sinkings and lost guns already left as wreckage. */
     const done = new WeakSet<object>();
 
-    const leave = (x: number, z: number, from: WreckFrom, kind?: string): Wreck => {
+    /** The water nearest (x, z) within WRECK.shore columns (a gun tower falls on land: its wreckage floats off it). */
+    const afloatNear = (x: number, z: number): { x: number; z: number } => {
+      const wet = ctx.isWater;
+      if (!wet || wet(Math.floor(x), Math.floor(z))) return { x, z };
+      for (let r = 1; r <= WRECK.shore; r++)
+        for (let a = 0; a < 16; a++) {
+          const px = x + Math.cos((a * Math.PI) / 8) * r, pz = z + Math.sin((a * Math.PI) / 8) * r;
+          if (wet(Math.floor(px), Math.floor(pz))) return { x: Math.floor(px) + 0.5, z: Math.floor(pz) + 0.5 };
+        }
+      return { x, z };
+    };
+    const leave = (x0: number, z0: number, from: WreckFrom, kind?: string): Wreck => {
+      const { x, z } = afloatNear(x0, z0);
       const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...worthOf(from, kind) };
       bag.afloat.push(w);
       if (bag.afloat.length > WRECK.most) bag.afloat.splice(0, bag.afloat.length - WRECK.most);

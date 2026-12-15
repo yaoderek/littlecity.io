@@ -1,8 +1,8 @@
 // The Colossus's guns, by the rules: `?empire=new&ready=colossus-guns` (Slice 02, item 2). By day, at the helm of
-// her galleon off the mouth of the Colossus's ring harbour, her bow on it, two cogs of hers astern; the gun towers
+// her galleon off the mouth of the Colossus's ring harbour, her bow on it, every other ship of hers astern; the gun towers
 // of blocks either side of the mouth (./wonder-guns.rules.ts) within their reach of her, laying on her and firing.
 // The mist is cleared round the wonder and its water lit, as every wonder's scene (../../wonders/world-tree.scene.ts).
-// WRITTEN: the galleon and the cogs (as the Red Fort's scenes write them), no burnt hulk by her.
+// WRITTEN: the galleon and at least OFF.cogs cogs (as the Red Fort's scenes write them), no burnt hulk by her.
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -15,8 +15,8 @@ import { WGUN } from './wonder-guns.rules';
 
 type Ship = { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null };
 
-/** Where she lies: columns north of the wonder's middle (its harbour mouth is on the north), and across from the channel's middle. */
-export const OFF = { north: 15.5, cogs: 2 } as const;
+/** Where she is sought from (columns north of the wonder's middle: its harbour mouth is on the north), her cogs, and how near the west tower she lies. */
+export const OFF = { north: 15.5, cogs: 2, hers: 10.5 } as const;
 
 function setUp(kit: SceneKit): SceneKit['look'] | null {
   const { st, seed, state, look } = kit;
@@ -40,34 +40,33 @@ function setUp(kit: SceneKit): SceneKit['look'] | null {
   st.look();
   const f = contentOf(st.e, fleet);
   if (!f) return null;
-  const mine = f.ships().filter((x) => x.kind !== 'first');
-  const galleon = mine.find((x): x is typeof x & { ship: number } => x.kind === 'galleon' && typeof x.ship === 'number');
+  const galleon = f.ships().find((x): x is typeof x & { ship: number } => x.kind === 'galleon' && typeof x.ship === 'number');
   if (!galleon) return null;
-  const cogs = mine.filter((x) => x !== galleon).slice(0, OFF.cogs);
-  // Her bow on the mouth, within WGUN.reach of both towers either side of it (a little further out if the water asks).
-  for (let k = 0; k <= 6; k++) {
-    const x = w.x + 0.5, z = w.z - OFF.north - k * 0.5;
-    const heading = headingOf(0, 1);
-    const [me] = abreast(st, x, z, heading, 1, 0);
-    if (!me || Math.hypot(me.x - (w.x - 11), me.z - (w.z - 5)) > WGUN.reach - 1) continue;
-    const spots = astern(st, me.x, me.z, heading, cogs.length, 9, 7);
-    atTheHelm(kit, me.x, me.z, heading);
-    state.voyage = { craft: galleon.ship, ships: { [String(galleon.ship)]: { x: me.x, z: me.z, heading } } };
-    const f2 = contentOf(st.e, fleet) ?? f;
-    f2.lay(galleon.ship, me.x, me.z, heading);
-    cogs.forEach((c, i) => spots[i] && f2.lay(c.ship, spots[i]!.x, spots[i]!.z, heading));
-    f2.drop();
-    f2.add(galleon.ship);
-    cogs.forEach((c) => f2.add(c.ship));
-    return { ...look, x: me.x, z: me.z + 6, zoom: 2.6, on: 'boat' };
-  }
+  // Every other ship of hers is out with her (her first boat too): each is laid astern of her, none left at home.
+  const others = f.ships().filter((x) => x.key !== galleon.key);
+  // Her bow on the mouth, within her long gun's reach (12) of the tower west of it, so her first shot can break it,
+  // and within WGUN.reach of the tower east of it, so both fire on her: sought from off the mouth in towards it.
+  const west = { x: w.x - 11, z: w.z - 5 }, east = { x: w.x + 11, z: w.z - 5 };
+  const heading = headingOf(0, 1);
+  for (let k = 0; k <= 12; k++)
+    for (let j = 0; j <= 6; j++) {
+      const [me] = abreast(st, w.x + 0.5 - j, w.z - OFF.north + k * 0.5, heading, 1, 0);
+      if (!me || Math.hypot(me.x - west.x, me.z - west.z) > OFF.hers || Math.hypot(me.x - east.x, me.z - east.z) > WGUN.reach - 1) continue;
+      const spots = astern(st, me.x, me.z, heading, others.length, 9, 7);
+      atTheHelm(kit, me.x, me.z, heading);
+      state.voyage = { craft: galleon.ship, ships: { [String(galleon.ship)]: { x: me.x, z: me.z, heading } } };
+      const f2 = contentOf(st.e, fleet) ?? f;
+      f2.lay(galleon.ship, me.x, me.z, heading);
+      others.forEach((c, i) => spots[i] && f2.lay(c.ship, spots[i]!.x, spots[i]!.z, heading));
+      return { ...look, x: me.x, z: me.z + 6, zoom: 2.6, on: 'boat' };
+    }
   return null;
 }
 
 export default defineScene({
   id: 'colossus-guns',
   name: "The Colossus's guns",
-  sees: "By day, at the helm of her galleon off the mouth of the Colossus's ring harbour, her bow on it, two cogs astern. Gun towers of stone stand either side of the mouth, a cannon on each; their rings close on her and they fire, each ball a blast by her ship. Fire on a tower: the blast breaks it, and a tower in rubble has lost its gun.",
+  sees: "By day, at the helm of her galleon off the mouth of the Colossus's ring harbour, her bow on it, her other ships astern. Gun towers of stone stand either side of the mouth, a cannon on each; their rings close on her and they fire, each ball a blast by her ship. Fire on a tower: the blast breaks it, and a tower in rubble has lost its gun.",
   from: 'fleet',
   make: (kit) => setUp(kit) ?? kit.look,
   up: (lc) => void lc.sea?.takeHelm(),

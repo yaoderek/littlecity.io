@@ -951,6 +951,8 @@ export default defineRules<FleetBag, Fleet>({
      * the circle in the order they lie round it, each pair their half lengths and FLEET.room apart (they lie side on,
      * along it), centred on where they come from. On open water; else a little nearer or further. Null: none.
      */
+    /** (Slice 02) Each ship's station on a foe on land, kept a second (its way over water is not laid each tick). */
+    const landStations = new Map<string, { foe: string; at: number; p: { x: number; z: number } | null }>();
     function stationOn(key: string, f: Foe, stand: number): { x: number; z: number } | null {
       const hk = helmKey();
       const mates = Object.entries(bag.out)
@@ -964,6 +966,26 @@ export default defineRules<FleetBag, Fleet>({
       for (let i = 1; i < mates.length; i++) along.push(along[i - 1]! + (mates[i - 1]!.long + mates[i]!.long) / 2 + FLEET.room);
       const i = mates.findIndex((m) => m.k === key);
       const open = (x: number, z: number): boolean => water(x, z) && N8.every(([a, b]) => water(x + a * 1.5, z + b * 1.5));
+      // (Slice 02) A foe on land (a wonder's gun tower): the open water round it that she can reach from where she
+      // lies (the way over water, `fieldTo`, laid from her), fewest steps first. Never the tower itself, and never
+      // water she cannot come to (a harbour behind it), else her way is sought round land each tick and never found.
+      if (!water(f.x, f.z)) {
+        const kept = landStations.get(key);
+        if (kept && kept.foe === f.id && s.played - kept.at < 1) return kept.p;
+        const o = whereOf(key);
+        const e = stand + 2;
+        const fld = o ? fieldTo(o.x, o.z, [{ x: f.x + e, z: f.z }, { x: f.x - e, z: f.z }, { x: f.x, z: f.z + e }, { x: f.x, z: f.z - e }]) : null;
+        let best: { x: number; z: number } | null = null, bd = Infinity;
+        for (const r of [stand, stand - 1.5, stand - 3])
+          for (let k = 0; k < 24; k++) {
+            const a = (k / 24) * 2 * Math.PI, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
+            if (!open(x, z)) continue;
+            const d = fld ? stepsAt(fld, x, z) : 0;
+            if (d >= 0 && d < bd) [best, bd] = [{ x, z }, d];
+          }
+        landStations.set(key, { foe: f.id, at: s.played, p: best });
+        return best;
+      }
       for (const r of [stand, stand - 1.5, stand + 1.5, stand - 3]) {
         const a = base + (along[i]! - along[along.length - 1]! / 2) / r;
         const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;

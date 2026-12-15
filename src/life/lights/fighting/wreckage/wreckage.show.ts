@@ -21,6 +21,8 @@ const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const TIMBERS: readonly (readonly [number, number, number])[] = [[-0.5, 0.2, 0.4], [0.3, -0.35, 1.9], [0.55, 0.4, 2.8], [-0.15, -0.6, 4.1], [0, 0.1, 5.3]];
 /** Seconds it takes to come up, and the last seconds of its float in which it goes under. */
 const UP = 0.6, UNDER = 4;
+/** A timber's drawn size (big enough to read at the helm's view as a raft, not a stick). */
+const SIZE = 3.4;
 
 interface State {
   stage: LifeStage;
@@ -51,14 +53,14 @@ export default defineSystem<State>({
     for (const r of afloat) {
       const age = Math.max(0, w.now - r.at);
       const left = WRECK.floats - age;
-      const wide = r.from === 'gun' ? 1.5 : 1;
+      const wide = r.from === 'gun' ? 2 : 1.5;
       TIMBERS.forEach(([ox, oz, turn], i) => {
         const p = (st.planks[n] ??= st.stage.spawnMesh(timberMesh(n), HIDDEN));
         n++;
         const up = Math.min(1, Math.max(0, (age - i * 0.1) / UP));
         const down = Math.max(0, Math.min(1, (UNDER - left) / UNDER));
         const y = SEA_Y + 0.03 - (1 - up) * 0.3 - down * 0.35 + 0.02 * Math.sin(st.time * 1.6 + i * 1.7 + r.id);
-        p.setMatrix(fly(r.x + ox * wide, y, r.z + oz * wide, turn + r.id + st.time * 0.05, 0, 0.06 * Math.sin(st.time * 1.3 + i + r.id), 2.2, st.m));
+        p.setMatrix(fly(r.x + ox * wide, y, r.z + oz * wide, turn + r.id + st.time * 0.05, 0, 0.06 * Math.sin(st.time * 1.3 + i + r.id), SIZE, st.m));
       });
     }
     for (let i = n; i < st.planks.length; i++) st.planks[i]!.setMatrix(HIDDEN);
