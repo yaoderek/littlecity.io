@@ -362,6 +362,7 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
   const landing = landingOnChart(near.plan.landing, n);
   // (Slice 01c) The wonders' lights join the chain after the Great one, dark, each a beacon find at its foot.
   const lit = wonderLights(stamped.wonders, height, size, landing.fire);
+  const moved = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
   return {
     world: { ...near.world, nextSeq: stamped.nextSeq, blocks, floors, edges },
     terrain: { ...near.terrain, height, material },
@@ -370,8 +371,9 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
       size,
       landing,
       wonders: stamped.wonders,
-      lighthouses: [...(near.plan.lighthouses ?? []), ...lit],
-      finds: [...near.plan.finds, ...lit.map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass }))],
+      // (World 04) With the Great Lighthouse built, the Great one is its light: the near sea's is taken away.
+      lighthouses: [...(near.plan.lighthouses ?? []).filter((l) => !moved.has(l.id)), ...lit],
+      finds: [...near.plan.finds.filter((f) => !moved.has(f.id)), ...lit.map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass }))],
     },
   };
 }

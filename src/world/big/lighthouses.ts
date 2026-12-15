@@ -257,8 +257,9 @@ export const WONDER_N = 12;
 
 /**
  * (Slice 01c) The wonders' lights, dark until she lights them with E for gold (Slice 01's plan: `wonder-<id>`, kept
- * out of the chase and drawn without a beacon tower). Each built wonder but the Great Lighthouse's slot has one, its
- * number WONDER_N on in the chart's order. It stands where she can come up beside it: the first open-sea column
+ * out of the chase and drawn without a beacon tower). Each built wonder has one, its number WONDER_N on in the
+ * chart's order; but the Great Lighthouse's is the chain's Great one (World 04: GREAT_N, 'great', kind 'great', which
+ * takes the place of the one on the capital's headland). It stands where she can come up beside it: the first open-sea column
  * (OPEN_SEA from land) out from its light toward the fire, on the line between them, so E is at the wonder's foot
  * on the side she sails in from. Pure: reads the wonders and the terrain.
  */
@@ -267,8 +268,9 @@ export function wonderLights(wonders: readonly { id: string; built: boolean; lig
   const out: WorldLighthouse[] = [];
   let n = WONDER_N;
   for (const w of wonders) {
-    if (w.id === 'great-lighthouse') continue;
-    const num = n++;
+    // (World 04) The Great Lighthouse's light is the chain's Great one (GREAT_N), moved from the near sea to its foot.
+    const great = w.id === 'great-lighthouse';
+    const num = great ? GREAT_N : n++;
     if (!w.built || !w.light) continue;
     const { x: lx, z: lz } = w.light;
     const len = Math.hypot(fire.x - lx, fire.z - lz) || 1;
@@ -278,7 +280,7 @@ export function wonderLights(wonders: readonly { id: string; built: boolean; lig
       const x = Math.round(lx + ux * r), z = Math.round(lz + uz * r);
       if (x >= 0 && z >= 0 && x < size && z < size && dl[x + z * size]! >= OPEN_SEA) foot = { x, z };
     }
-    if (foot) out.push({ n: num, id: `wonder-${w.id}`, x: foot.x, z: foot.z, landmass: -1, kind: 'wonder', off: foot });
+    if (foot) out.push({ n: num, id: great ? GREAT_ID : `wonder-${w.id}`, x: foot.x, z: foot.z, landmass: -1, kind: great ? 'great' : 'wonder', off: foot });
   }
   return out;
 }

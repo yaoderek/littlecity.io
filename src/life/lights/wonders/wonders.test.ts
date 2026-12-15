@@ -8,6 +8,7 @@ import type { Wonder } from '@/world/big/wonders';
 import { makeBabel } from './babel';
 import { channelOf, makeColossus } from './colossus';
 import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
+import { makeGreatLighthouse } from './great-lighthouse';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
@@ -47,6 +48,7 @@ describe.each([
   ['colossus', makeColossus],
   ['babel', makeBabel],
   ['floating-isles', makeFloatingIsles],
+  ['great-lighthouse', makeGreatLighthouse],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
@@ -118,5 +120,13 @@ describe('the Floating Isles', () => {
         expect(a.y).not.toBe(b.y);
       }
     });
+  });
+});
+
+describe('the Great Lighthouse', () => {
+  test('its light is the top of the sky, above the light of every other wonder (World 04)', () => {
+    const w = makeGreatLighthouse();
+    expect(w.light.y).toBe(63);
+    for (const other of [makeBabel(), makeColossus(), makeFloatingIsles(), makeSkyVillage(), makeUpsideDown()]) expect(other.light.y).toBeLessThan(w.light.y);
   });
 });

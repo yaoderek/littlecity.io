@@ -16,6 +16,8 @@
 // It is a thin wisp (Lighthouses 06): a third of a column wide at the fire, never higher than the tower's lamp.
 // Caps: 12 casks and 8 courses drawn at one foot, 3 lanterns, 9 soft puffs in the one wisp of smoke.
 
+import { slotBox, slotOf } from '@/world/big/chart';
+import { GREAT_N } from '@/world/big/lighthouses';
 import { CELL_H } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import type { Empire } from '@/empire/lights-api';
@@ -162,13 +164,21 @@ function footOf(st: State, shape: ShapePlan, l: { x: number; z: number }): Pick<
 
 const states = new WeakMap<LifeStage, State>();
 
+/** (World 04) The Great one standing at the Great Lighthouse's foot (in its slot): the wonder is its tower too. */
+function onGreatWonder(l: { n: number; x: number; z: number }): boolean {
+  const slot = l.n === GREAT_N ? slotOf('great-lighthouse') : undefined;
+  if (!slot) return false;
+  const [x0, z0, x1, z1] = slotBox(slot);
+  return l.x >= x0 && l.x < x1 && l.z >= z0 && l.z < z1;
+}
+
 /** Every lighthouse of the chain, told to whoever draws it, when anything of it has changed. */
 function look(st: State): void {
   const e = st.empire, host = findsOf(st.stage), shape = st.shape;
   if (!e || !host || !shape) return;
   for (const l of e.lighthouses()) {
     // (Slice 01c) A wonder's light has no tower: the wonder is its tower.
-    if (l.kind === 'wonder') continue;
+    if (l.kind === 'wonder' || onGreatWonder(l)) continue;
     const claim = drawingOf(l.n);
     let seen: LighthouseSeen | null = null;
     if (host.rules.status(l.id).found) seen = { n: l.n, id: l.id, state: l.state, given: { ...(st.given[l.id] ?? {}) }, owed: {}, ...footOf(st, shape, l) };
