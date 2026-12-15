@@ -9,6 +9,7 @@ import { makeBabel } from './babel';
 import { channelOf, makeColossus } from './colossus';
 import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
 import { makeGreatLighthouse } from './great-lighthouse';
+import { gateOf, makeSeaWall } from './sea-wall';
 import { onOwnMap } from './kit';
 import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
@@ -49,6 +50,7 @@ describe.each([
   ['babel', makeBabel],
   ['floating-isles', makeFloatingIsles],
   ['great-lighthouse', makeGreatLighthouse],
+  ['sea-wall', makeSeaWall],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
@@ -128,5 +130,36 @@ describe('the Great Lighthouse', () => {
     const w = makeGreatLighthouse();
     expect(w.light.y).toBe(63);
     for (const other of [makeBabel(), makeColossus(), makeFloatingIsles(), makeSkyVillage(), makeUpsideDown()]) expect(other.light.y).toBeLessThan(w.light.y);
+  });
+});
+
+/** Its cannons (own-map cells) and whether each is within `reach` columns of open water. */
+function cannons(w: Wonder): { x: number; y: number; z: number }[] {
+  return onOwnMap(w.across, () => w.blocks.filter(([, b]) => b.kind === 'cannon').map(([c]) => ({ x: keyX(c), y: keyY(c), z: keyZ(c) })));
+}
+const nearWater = (w: Wonder, x: number, z: number, reach: number): boolean => {
+  for (let dz = -reach; dz <= reach; dz++)
+    for (let dx = -reach; dx <= reach; dx++) {
+      const px = x + dx, pz = z + dz;
+      if (Math.hypot(dx, dz) > reach) continue;
+      if (px < 0 || pz < 0 || px >= w.across || pz >= w.across || w.height[px + pz * w.across] === 0) return true;
+    }
+  return false;
+};
+
+describe('the Sea Wall (World 05)', () => {
+  const w = makeSeaWall();
+  test('its gate is a passage of open water barred only by a boom at the water; over it nothing under OVERHEAD but the boom', () => {
+    const g = gateOf();
+    expect(g.z1 - g.z0 + 1).toBeGreaterThanOrEqual(4);
+    for (let z = g.z0; z <= g.z1; z++) for (let x = g.x0 - 6; x <= g.x1 + 6; x++) expect(w.height[x + z * w.across]).toBe(0);
+    const low = onOwnMap(w.across, () => w.blocks.filter(([c]) => keyX(c) >= g.x0 - 6 && keyX(c) <= g.x1 + 6 && keyZ(c) >= g.z0 && keyZ(c) <= g.z1 && keyY(c) < 12));
+    expect(low.map(([c, b]) => [keyX(c), keyY(c), b.kind])).toEqual(Array.from({ length: g.z1 - g.z0 + 1 }, () => [g.boom, 0, 'arch']));
+  });
+  test('six to eight guns, every one within her gun\'s reach of open water', () => {
+    const guns = cannons(w);
+    expect(guns.length).toBeGreaterThanOrEqual(6);
+    expect(guns.length).toBeLessThanOrEqual(8);
+    for (const c of guns) expect(nearWater(w, c.x, c.z, 10)).toBe(true);
   });
 });

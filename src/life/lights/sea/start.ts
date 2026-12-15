@@ -184,7 +184,7 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
 export function startSea(host: SeaHost): Sea {
   const { view, empire, plan } = host;
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
-  const atSeaOf = (w: World): number[] => builtOnWater(w.blocks.keys(), host.height, plan.size);
+  const atSeaOf = (w: World): number[] => builtOnWater(w.blocks.keys(), host.height, plan.size, w.blocks);
   let world = host.world();
   // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
   let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
