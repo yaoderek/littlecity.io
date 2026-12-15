@@ -18,6 +18,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': 'the Green Stones',
     'greenwood.fallen-watch': 'Fallen Watch',
     'greenwood.otter-reef': 'Otter Reef',
+    'greenwood.gull-arch': 'the Gull Arch',
   },
   zh: {
     'greenwood.name': '绿林',
@@ -33,6 +34,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': '绿石阵',
     'greenwood.fallen-watch': '倾塔',
     'greenwood.otter-reef': '水獭礁',
+    'greenwood.gull-arch': '鸥门',
   },
   es: {
     'greenwood.name': 'el Bosqueverde',
@@ -48,6 +50,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': 'las Piedras Verdes',
     'greenwood.fallen-watch': 'Atalaya Caída',
     'greenwood.otter-reef': 'el Arrecife de la Nutria',
+    'greenwood.gull-arch': 'el Arco de las Gaviotas',
   },
   fr: {
     'greenwood.name': 'le Bois-Vert',
@@ -63,6 +66,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': 'les Pierres Vertes',
     'greenwood.fallen-watch': 'la Guette Tombée',
     'greenwood.otter-reef': 'le Récif de la Loutre',
+    'greenwood.gull-arch': 'l’Arche aux Mouettes',
   },
   pt: {
     'greenwood.name': 'o Bosque Verde',
@@ -78,6 +82,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': 'as Pedras Verdes',
     'greenwood.fallen-watch': 'Vigia Caída',
     'greenwood.otter-reef': 'o Recife da Lontra',
+    'greenwood.gull-arch': 'o Arco das Gaivotas',
   },
   ja: {
     'greenwood.name': '緑の森',
@@ -93,6 +98,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': '緑の石',
     'greenwood.fallen-watch': '崩れた見張り塔',
     'greenwood.otter-reef': 'カワウソ礁',
+    'greenwood.gull-arch': 'カモメの岩門',
   },
   ko: {
     'greenwood.name': '푸른숲',
@@ -108,6 +114,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': '푸른 돌들',
     'greenwood.fallen-watch': '무너진 망루',
     'greenwood.otter-reef': '수달 암초',
+    'greenwood.gull-arch': '갈매기 아치',
   },
   de: {
     'greenwood.name': 'der Grünwald',
@@ -123,6 +130,7 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': 'die Grünen Steine',
     'greenwood.fallen-watch': 'Gefallene Wacht',
     'greenwood.otter-reef': 'das Otterriff',
+    'greenwood.gull-arch': 'der Möwenbogen',
   },
   tr: {
     'greenwood.name': 'Yeşilorman',
@@ -138,5 +146,6 @@ export default defineLines('greenwood', {
     'greenwood.green-stones': 'Yeşil Taşlar',
     'greenwood.fallen-watch': 'Yıkık Gözcü',
     'greenwood.otter-reef': 'Su Samuru Resifi',
+    'greenwood.gull-arch': 'Martı Kemeri',
   },
 });

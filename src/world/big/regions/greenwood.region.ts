@@ -27,6 +27,7 @@ export default defineRegion({
     { id: 'green-stones', kind: 'shrine', variant: 0, x: 330, z: 112 },
     { id: 'fallen-watch', kind: 'watchtower', variant: 0, x: 436, z: 20 },
     { id: 'otter-reef', kind: 'reef', variant: 2, x: 356, z: 180 },
+    { id: 'gull-arch', kind: 'stack', variant: 1, x: 314, z: 150, turn: 1, mirror: false },
   ],
   roads: [],
   buoys: [],
