@@ -207,7 +207,8 @@ export default defineSystem<State>({
   sync(state, next, prev, ctx) {
     state.water = waterMask(next.shape.facts);
     if (next.dressing) state.dressed = true;
-    if (prev?.dressing && next.dressing) {
+    // (A district let go because she sailed far from it (asSettled) takes its boats with it, unseen: none leaves.)
+    if (prev?.dressing && next.dressing && settling === 0) {
       const now = new Set(next.dressing.actors.map((a) => a.id));
       const at = poses.get(ctx.stage);
       for (const a of prev.dressing.actors) {
@@ -258,9 +259,24 @@ export default defineSystem<State>({
 });
 
 const live = new WeakSet<LifeStage>();
+let settling = 0;
 /** True once the town has been shown: a boat created from now on comes in from the edge rather than being there. */
 export function townLive(stage: LifeStage): boolean {
-  return live.has(stage);
+  return settling === 0 && live.has(stage);
+}
+/**
+ * (Platform 14.) Runs `fn` with every town taken as not yet shown: what it creates is there already. Empire's
+ * world is dressed round her as she comes near; a harbour dressed so was always there, its boats moored,
+ * not rowed in from the map's edge (a route across the whole map, a second's work); and one let go when she
+ * has sailed far takes its boats with it, none sailing off.
+ */
+export function asSettled<T>(fn: () => T): T {
+  settling++;
+  try {
+    return fn();
+  } finally {
+    settling--;
+  }
 }
 
 /** The way in for a new small boat: from beyond the nearest straight side of the map's edge to (x, z); null if none. */

@@ -5,7 +5,8 @@
 // `npx vite build` into the folder named:
 //
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
-//        [--seconds 10] [--shots dir] [--label now] [--profile] [--quality auto|0]
+//        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
+//        [--width 1440 --height 900]
 //
 // For each scene, at 1440 × 900 and 1x (Derek's screen): the page's load, the loader gone (the first frame
 // drawn), then `seconds` of frame gaps (median, 95th, worst, frames over 50 ms) with the governor running
@@ -25,6 +26,7 @@ const port = Number(flags.port ?? 5391);
 const seconds = Number(flags.seconds ?? 10);
 const label = flags.label ?? 'now';
 const quality = flags.quality ?? 'auto';
+const width = Number(flags.width ?? 1440), height = Number(flags.height ?? 900);
 const shots = flags.shots ? path.resolve(ROOT, flags.shots) : null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const SCENES = {
@@ -52,7 +54,7 @@ await new Promise((resolve, reject) => {
 const browser = await launchBrowser();
 try {
   for (const name of names) {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
     await ctx.addInitScript(() => {
       try {
         window.localStorage.setItem('lc:welcomed', '1');
@@ -60,7 +62,7 @@ try {
         // no storage
       }
       const w = window;
-      w.__speed = { done: 0, gaps: [], longTasks: [] };
+      w.__speed = { done: 0, gaps: [], longTasks: [], levelAt: [], lastLevel: -1 };
       const watch = () => {
         const el = document.querySelector('.lc-loading');
         if (!el) return false;
@@ -74,6 +76,11 @@ try {
       let last = 0;
       const tick = (t) => {
         if (w.__speed.done && last) w.__speed.gaps.push(t - last);
+        const q = w.__lc?.quality?.();
+        if (q && q.level !== w.__speed.lastLevel) {
+          w.__speed.lastLevel = q.level;
+          w.__speed.levelAt.push([Math.round(t), q.level]);
+        }
         last = t;
         requestAnimationFrame(tick);
       };
@@ -104,11 +111,20 @@ try {
       summarize(profile);
     }
     const start = await page.evaluate(() => ({ done: window.__speed.done, nav: performance.getEntriesByType('navigation')[0]?.loadEventEnd ?? 0 }));
+    if (flags['profile-after']) {
+      // The first seconds after the loader went (the stream and the dressing coming in): where the long frames go.
+      const after = await ctx.newCDPSession(page);
+      await after.send('Profiler.enable');
+      await after.send('Profiler.setSamplingInterval', { interval: 200 });
+      await after.send('Profiler.start');
+      await page.waitForTimeout(Number(flags['profile-after']) * 1000);
+      summarize((await after.send('Profiler.stop')).profile);
+    }
     await page.waitForTimeout(seconds * 1000);
     const r = await page.evaluate(() => {
       const q = window.__lc?.quality?.();
       const c = window.__lc?.costs?.() ?? [];
-      return { gaps: window.__speed.gaps, longTasks: window.__speed.longTasks, level: q?.level ?? null, levels: q?.levels ?? [], costs: c };
+      return { levelAt: window.__speed.levelAt, gaps: window.__speed.gaps, longTasks: window.__speed.longTasks, level: q?.level ?? null, levels: q?.levels ?? [], costs: c };
     });
     // The steady part: the last two thirds of the window (the first third is the stream and the dressing arriving).
     const g = r.gaps;
@@ -122,6 +138,8 @@ try {
         `  | after: ${g.length} frames, median ${pct(g, 0.5).toFixed(1)} p95 ${pct(g, 0.95).toFixed(1)} worst ${Math.max(...g).toFixed(0)} ms, over 50: ${g.filter((x) => x > 50).length}` +
         `  | steady median ${pct(steady, 0.5).toFixed(1)} p95 ${pct(steady, 0.95).toFixed(1)} ms` +
         `  | js life ${life?.toFixed(1)} draw ${draw?.toFixed(1)} ms | level ${lvName}` +
+        ` | levels ${r.levelAt.map(([t, l]) => `${(t / 1000).toFixed(1)}s:${l}`).join(' ')}` +
+        ` | long tasks after: ${r.longTasks.filter((x) => x[0] >= start.done).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t, d]) => `${d} ms at +${((t - start.done) / 1000).toFixed(1)}s`).join(', ')}` +
         (errors.length ? `  | errors ${errors.length}: ${errors[0]}` : ''),
     );
     if (shots) await page.screenshot({ path: path.join(shots, `${label}-${name}.png`) });

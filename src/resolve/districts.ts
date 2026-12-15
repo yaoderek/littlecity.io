@@ -12,6 +12,12 @@
 //
 // Same interface as the staged resolver (./staged.ts); the game uses this one on maps wider than the
 // island (Free build's 48 island never comes here).
+//
+// (Platform 14.) With a focus handed in (`setDressFocus`: Empire's, where she is), a district is dressed only
+// once it lies within DRESS_NEAR of her, or holds what the caller says must always be dressed (the player's
+// own pieces, which the rules read the dressing of). The rest of the world stays undressed until she comes
+// near it: what the start dresses is what is round her, however big the map. (Without a focus, every district
+// is dressed, as before.)
 
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
 import { hashCombine } from '@/core/rand';
@@ -37,6 +43,38 @@ export interface DistrictSpec {
   /** The columns it owns (column indices, ascending). */
   own: Int32Array;
 }
+
+/** A district this close to the focus (columns, from its box) is dressed: beyond the stream's full chunks (FAR 96). */
+export const DRESS_NEAR = 120;
+/** A dressed district this far from the focus lets its dressing go (dressed again when she comes back). */
+export const DRESS_DROP = 176;
+
+/** Where she is, and which districts are dressed wherever she is (see the header). */
+export interface DressFocus {
+  /** The focus now (columns), or null: every district is dressed. */
+  at(): { x: number; z: number } | null;
+  /**
+   * A district that must be dressed wherever she is (the player's pieces, her own lit land: the rules read
+   * its dressing). Asked again for a district not kept whenever `keepVersion` changes.
+   */
+  keep?(world: World, box: readonly [number, number, number, number]): boolean;
+  keepVersion?(): number;
+}
+let dressFocus: DressFocus | null = null;
+/** Hands the resolver a focus to dress by (null: every district, as before). */
+export function setDressFocus(f: DressFocus | null): void {
+  dressFocus = f;
+}
+/** Dressings handed on only because districts came near (no new shape): their things were always there. */
+const byDistance = new WeakSet<DressingPlan>();
+/** This dressing only adds districts she came near, or lets far ones go (nothing was built or changed). */
+export const dressedByDistance = (d: DressingPlan): boolean => byDistance.has(d);
+let dressCalls = 0;
+/** Districts dressed so far, in all (districts-lazy.test.ts: the start's work does not grow with the map). */
+export const districtsDressed = (): number => dressCalls;
+
+/** Distance (columns) from (x, z) to a district's box. */
+const boxDistance = (b: readonly [number, number, number, number], x: number, z: number): number => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
 
 /** The last partition worked out, kept while the land and built columns are the same. */
 let lastSolid: Uint8Array | null = null;
@@ -137,6 +175,9 @@ interface Part {
   from: Terrain;
   shape: ShapePlan;
   dressing: DressingPlan | null;
+  /** Dressed wherever she is (DressFocus.keep), and the keepVersion it was asked at. */
+  kept?: boolean;
+  keptAt?: number;
 }
 
 const sameCols = (a: Int32Array, b: Int32Array): boolean => {
@@ -214,14 +255,45 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
       return commit(world, next);
     },
     poll() {
-      if (!shape || dressed === version) return null;
+      if (!shape) return null;
+      const focus = dressFocus?.at() ?? null;
+      const kv = dressFocus?.keepVersion?.() ?? 0;
+      const kept = (p: Part): boolean => {
+        if (p.kept || !dressFocus?.keep) return p.kept ?? false;
+        if (p.keptAt !== kv) {
+          p.keptAt = kv;
+          p.kept = dressFocus.keep(p.world, p.spec.box);
+        }
+        return p.kept ?? false;
+      };
+      // A new shape dresses all it wants at once (the rules read it); a district she comes near, one a call.
+      const fresh = dressed !== version;
+      let changed = false;
+      let added = 0;
       for (const p of order) {
-        if (p.dressing) continue;
+        const d = focus ? boxDistance(p.spec.box, focus.x, focus.z) : 0;
+        if (p.dressing) {
+          if (d > DRESS_DROP && !kept(p)) {
+            p.dressing = null;
+            changed = true;
+          }
+          continue;
+        }
+        if (d > DRESS_NEAR && !kept(p)) continue;
+        if (!fresh && added > 0) continue;
         const [x0, z0, x1, z1] = p.spec.box;
         p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
+        dressCalls++;
+        added++;
+        changed = true;
       }
+      if (!fresh && !changed) return null;
       dressed = version;
-      return { shape, dressing: joinDressings(order.map((p) => p.dressing!)) };
+      const ds: DressingPlan[] = [];
+      for (const p of order) if (p.dressing) ds.push(p.dressing);
+      const dressing = joinDressings(ds);
+      if (!fresh) byDistance.add(dressing);
+      return { shape, dressing };
     },
     preview(world) {
       previewParts = partsFor(world, parts, []);

@@ -344,7 +344,7 @@ function edgesAround(cell: CellKey): EdgeKey[] {
  * wonder on its own map): any World taken before an edit inside it sees the edit too.
  */
 let inPlace = false;
-const owned = <K, V>(m: Map<K, V>): Map<K, V> => (inPlace ? m : new Map(m));
+const owned = <K, V>(m: ReadonlyMap<K, V>): Map<K, V> => (inPlace ? (m as Map<K, V>) : new Map(m));
 export function withEditsInPlace<T>(fn: () => T): T {
   const was = inPlace;
   inPlace = true;
