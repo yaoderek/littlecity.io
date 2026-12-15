@@ -190,6 +190,22 @@ interface Part {
   keptAt?: number;
 }
 
+/**
+ * (Platform 14c) The districts a lending resolver (`lends`) over an island last worked out (and dressed), taken
+ * once by the next resolver made over the same island with the same options: a prepared scene works its world
+ * out, and the game it hands the world to takes those districts as they are instead of working them out again.
+ */
+const lent = new WeakMap<Terrain, { opts: ResolveOptions; parts: readonly Part[] }>();
+const sameOptions = (a: ResolveOptions, b: ResolveOptions): boolean =>
+  a.rules === b.rules && !!a.skipTownWide === !!b.skipTownWide && (a.maxTier ?? 3) === (b.maxTier ?? 3) && a.clock === b.clock;
+/** The districts lent over this island for these options, taken (each its own copy: the lender may go on using its own). */
+const borrow = (base: Terrain, opts: ResolveOptions): Part[] => {
+  const l = lent.get(base);
+  if (!l || !sameOptions(l.opts, opts)) return [];
+  lent.delete(base);
+  return l.parts.map((p) => ({ ...p, kept: undefined, keptAt: undefined }));
+};
+
 const sameCols = (a: Int32Array, b: Int32Array): boolean => {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
@@ -205,7 +221,8 @@ function samePieces(a: World, b: World): boolean {
   return true;
 }
 
-export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {}): StagedResolver {
+/** `lends`: what it works out is lent to the next resolver made over the same island (see `lent`). */
+export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {}, lends = false): StagedResolver {
   /** The resolved districts, by key (box and size). */
   let parts = new Map<string, Part>();
   let shape: ShapePlan | null = null;
@@ -264,8 +281,9 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
   return {
     update(world) {
       if (shape && shape.world === world) return shape;
-      const next = partsFor(world, parts, previewParts);
+      const next = partsFor(world, parts, shape || lends ? previewParts : [...previewParts, ...borrow(base, opts)]);
       previewParts = [];
+      if (lends) lent.set(base, { opts, parts: next });
       return commit(world, next);
     },
     poll() {
