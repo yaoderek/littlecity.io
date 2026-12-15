@@ -1,0 +1,53 @@
+// The logbook's hook (Platform 13): a show that names a to-do while it holds ("Mend her at her pier", "Sink their
+// longships, then storm the gate") gives it to the logbook as a row. Owner: Platform.
+//
+// `addTodos(stage, source)` registers a source, asked afresh each time the logbook is read; `todosOf(stage)` gives
+// every source's rows now. The logbook (src/ui/lights/guide/todo.ts `storyOf`) lists them after the town stops,
+// never done: a row is listed while its source gives it, and goes when it does not. `picture` is the logbook's
+// icon name (src/ui/lights/logbook.ts `picture`, `{ icon }`); `at`: where it is done, on the world (columns).
+
+import type { LifeStage } from '@/life/api';
+
+export interface TodoLine {
+  id: string;
+  text: string;
+  picture: string;
+  at?: { x: number; z: number };
+}
+
+const sources = new WeakMap<LifeStage, Set<() => readonly TodoLine[]>>();
+/** The stage given rows last (one game to a page): the logbook, which has no stage at hand, reads it. */
+let inUse: LifeStage | null = null;
+
+/** A show gives the logbook rows while they hold. Returns the unregister. */
+export function addTodos(stage: LifeStage, source: () => readonly TodoLine[]): () => void {
+  let set = sources.get(stage);
+  if (!set) sources.set(stage, (set = new Set()));
+  set.add(source);
+  inUse = stage;
+  return () => {
+    set.delete(source);
+  };
+}
+
+/** Every source's rows now (a source that throws gives none). No stage: the one in use. */
+export function todosOf(stage: LifeStage | null = inUse): TodoLine[] {
+  const set = stage ? sources.get(stage) : undefined;
+  if (!set) return [];
+  const out: TodoLine[] = [];
+  const ids = new Set<string>();
+  for (const source of set) {
+    let rows: readonly TodoLine[] = [];
+    try {
+      rows = source();
+    } catch (error) {
+      console.error('lights: a to-do could not be read', error);
+    }
+    for (const r of rows) {
+      if (ids.has(r.id)) continue;
+      ids.add(r.id);
+      out.push(r);
+    }
+  }
+  return out;
+}

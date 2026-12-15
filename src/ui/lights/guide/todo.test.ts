@@ -74,3 +74,17 @@ describe('the town in sight in the first fold (03b)', () => {
     expect(rows.map((r) => r.id)).toEqual(['a', 'b', 'town-1']);
   });
 });
+
+describe("a show's to-do (Platform 13, ../../../life/lights/todo.ts)", () => {
+  test('a row a show gives joins the story after the town stops, never done, and goes when it is not given', async () => {
+    const { addTodos } = await import('@/life/lights/todo');
+    const f = bought();
+    const off = addTodos({} as Parameters<typeof addTodos>[0], () => [{ id: 'storm', text: 'Storm the gate', picture: 'sword', at: { x: 10, z: 20 } }]);
+    const story = storyOf(f);
+    expect(story.at(-1)!.id).toBe('show-storm');
+    expect(todoDone(f, 'show-storm', { story })).toBe(false);
+    expect(story.at(-1)!.text(f)).toBe('Storm the gate');
+    off();
+    expect(storyOf(f).some((s) => s.id === 'show-storm')).toBe(false);
+  });
+});

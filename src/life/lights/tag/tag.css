@@ -1,0 +1,63 @@
+/* The clickable tag (Platform 13, ./tag.ts): the sea's paper pill (../sea/sea.css `.lc-sea-bubble`) that says how
+   it is done (the E key cap, or a small click mark at its right end) and lifts under the pointer. Owner: Platform.
+   (The lift is by `top`, never `transform`: a tag is put in place by its transform, ../sea/start.ts `place`.) */
+.lc-sea-bubble.lc-act-tag {
+  transition:
+    opacity 0.25s ease,
+    top 0.12s ease,
+    box-shadow 0.12s ease;
+}
+/* Under the pointer, or (at a helm) under the centre circle: lifted a little, its paper shadow a step deeper. */
+.lc-sea-bubble.lc-act-tag:hover,
+.lc-sea-bubble.lc-act-tag.lc-act-hot {
+  top: -2px;
+  box-shadow: 1px 3px 0 var(--lc-shadow, rgba(58, 47, 42, 0.17));
+  cursor: pointer;
+}
+/* What cannot be done now does not lift. */
+.lc-sea-bubble.lc-act-tag.lc-sea-lacking,
+.lc-sea-bubble.lc-act-tag.lc-sea-lacking:hover {
+  top: 0;
+  box-shadow: none;
+  cursor: default;
+}
+.lc-act-how {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-right: -2px;
+}
+.lc-sea-bubble .lc-act-how svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 1.2;
+  opacity: 0.6;
+}
+.lc-act-how kbd {
+  display: inline-block;
+  min-width: 16px;
+  padding: 1px 3px;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 4px;
+}
+.lc-act-how.lc-act-dim kbd,
+.lc-sea-bubble .lc-act-how.lc-act-dim svg {
+  opacity: 0.35;
+}
+/* A tag fades in where it stands (the sea's own pop, ../sea/sea.css `lc-sea-pop`, which is a said pill's no more). */
+.lc-act-in {
+  animation: lc-sea-pop 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-sea-bubble.lc-act-tag {
+    transition: opacity 0.25s ease;
+  }
+  .lc-act-in {
+    animation: none;
+  }
+}

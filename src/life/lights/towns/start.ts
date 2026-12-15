@@ -33,6 +33,7 @@ import { drawnTrader } from './towns.system';
 import { expectBlockCards, riseTo } from '../gold.system';
 import { CARDS_A_CRATE, crateCards, cratesOf } from './crates';
 import { landingFor } from './landing';
+import { actTag, tagWords } from '../tag/tag';
 import { berthApproach, berthRoute, fishSpots, SeaRoute, TraderBoat, traderLie } from './trader';
 import { PIER_LIFE, StanceWatch } from './standing-seen';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -288,25 +289,21 @@ export function startTowns(host: TownsHost): Towns {
   layer.className = 'lc-sea';
   layer.dataset.ui = 'towns';
   host.parent.appendChild(layer);
-  const bubble = document.createElement('button');
-  bubble.type = 'button';
-  bubble.className = 'lc-sea-bubble';
-  bubble.dataset.ui = 'trader';
-  bubble.hidden = true;
-  bubble.innerHTML = SCALES_SVG;
-  const word = document.createElement('b');
-  bubble.appendChild(word);
-  bubble.addEventListener('pointerdown', (e) => e.stopPropagation());
-  bubble.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (host.openTrader) return host.openTrader();
-    // The stand-in until the Interface owner's card: her next deal not yet done.
-    const here = empire.traderHere();
-    const i = here?.deals.findIndex((d) => !d.done) ?? -1;
-    if (i >= 0) {
-      const r = deal(i);
-      if (!r.ok && r.why === 'gold') host.tell(t('Not enough gold'));
-    }
+  // (Platform 13) A clickable tag (../tag/tag.ts): its scales, "Trade" and the click mark; it lifts under the pointer.
+  const bubble = actTag({
+    ui: 'trader',
+    picture: SCALES_SVG,
+    how: 'click',
+    act: () => {
+      if (host.openTrader) return host.openTrader();
+      // The stand-in until the Interface owner's card: her next deal not yet done.
+      const here = empire.traderHere();
+      const i = here?.deals.findIndex((d) => !d.done) ?? -1;
+      if (i >= 0) {
+        const r = deal(i);
+        if (!r.ok && r.why === 'gold') host.tell(t('Not enough gold'));
+      }
+    },
   });
   layer.appendChild(bubble);
   let wordWas = '';
@@ -401,7 +398,7 @@ export function startTowns(host: TownsHost): Towns {
           bubble.hidden = false;
           bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
           const text = t('Trade');
-          if (text !== wordWas) word.textContent = wordWas = text;
+          if (text !== wordWas) tagWords(bubble, SCALES_SVG, (wordWas = text));
         }
       }
     },
