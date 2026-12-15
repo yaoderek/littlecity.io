@@ -39,8 +39,8 @@ export const WGUN = {
   r: 0.6,
   /** Seconds of play between looks for a wonder's guns while none is found (the wonder not yet in the world). */
   look: 3,
-  /** Levels looked through for cannons. */
-  levels: 40,
+  /** Levels looked through for cannons (Babel's ledges and the Floating Isles' rims stand high: World 05). */
+  levels: 64,
 } as const;
 
 /** The owner's name of its foes, and the start of each gun's id. */

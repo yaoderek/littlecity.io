@@ -47,7 +47,7 @@ import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/find
 import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
-import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
+import { GREAT, GREAT_TALL, greatOnWonder, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
@@ -184,7 +184,7 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
 export function startSea(host: SeaHost): Sea {
   const { view, empire, plan } = host;
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
-  const atSeaOf = (w: World): number[] => builtOnWater(w.blocks.keys(), host.height, plan.size);
+  const atSeaOf = (w: World): number[] => builtOnWater(w.blocks.keys(), host.height, plan.size, w.blocks);
   let world = host.world();
   // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
   let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
@@ -1052,6 +1052,8 @@ export function startSea(host: SeaHost): Sea {
     const out: Standing[] = [];
     const atWork = new Set(empire.lighthouses().filter((l) => l.state === 'contested').map((l) => l.id));
     for (const f of beacons) {
+      // (World 05) No far shape for the Great one at the Great Lighthouse's foot: the wonder is its tower, seen itself.
+      if (f.id === GREAT.id && greatOnWonder(f.x, f.z)) continue;
       // (Lighthouses 04: the Great one stands twice a lesser one's height above the mist, as it does in the world.)
       const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2 * (f.id === GREAT.id ? GREAT_TALL : 1);
       out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead', ...(atWork.has(f.id) ? { near: AT_WORK } : {}) });

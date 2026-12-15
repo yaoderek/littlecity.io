@@ -5,7 +5,8 @@
 // from the point a chain of stone goes straight down into the sea: what holds it. On every top a village (a
 // green, houses in a ring round a little square, trees along the edge, a windmill on the bigger ones), a brook
 // running across the green to the edge and over it, falling all the way to the sea; rope bridges sagging from
-// isle to isle; and on the highest, in the middle of its square, the lighthouse.
+// isle to isle; and on the highest, in the middle of its square, the lighthouse. On every rim a short stone gun
+// tower, a cannon on its top, looking out to sea (World 05; two on the highest).
 //
 // How it stands: every isle is built of stone level by level from its point up, each level no more than a
 // square wider all round than the one under it (a block may stand out a square from a neighbour that sits on
@@ -43,6 +44,8 @@ const HIGHEST = ISLES.length - 1;
 const TAPER = 0.8;
 /** The rock's two tones (stone ramp), the chain's. */
 const ROCK = 6, ROCK_DARK = 7, CHAIN = 4;
+/** (World 05) The storeys of the stone tower under each rim gun's cannon. */
+const GUN_TOWER = 2;
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 /** How far out an isle reaches at a bearing, `down` levels under its green (0 at the top); its ragged edge. */
@@ -188,6 +191,19 @@ function build(): Wonder {
       const n = Math.max(Math.abs(e.x - isle.x), Math.abs(e.z - isle.z));
       for (let s = 0; s <= n; s++) way.add(`${Math.round(e.x + ((isle.x - e.x) * s) / n)},${Math.round(e.z + ((isle.z - e.z) * s) / n)}`);
     }
+    // (World 05) Its guns: a short stone tower on the rim, a cannon on its top, facing out to the open sea (the
+    // highest isle, in the middle, two, on opposite sides), clear of the brook's fall and the bridges' landings.
+    const guns = new Set<string>();
+    for (const a0 of i === HIGHEST ? [Math.PI * 0.25, Math.PI * 1.25] : [Math.atan2(isle.z - ACROSS / 2, isle.x - ACROSS / 2)]) {
+      for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+        const [gx, gz] = edgeAt(isle, a0 + turn);
+        const at = `${gx},${gz}`;
+        const clear = (x: number, z: number): boolean => !brook.has(`${x},${z}`) && !way.has(`${x},${z}`);
+        if (!clear(gx, gz) || DIRS.some(([dx, dz]) => !clear(gx + dx, gz + dz)) || (gx === isle.x && gz === isle.z)) continue;
+        guns.add(at);
+        break;
+      }
+    }
     const colors = [0, 2, 4, 3, 1, 6, 5, 7];
     // A house's ground storey is sunk into the rock (in the green's level of stone), so its walls at
     // the foot touch stone all round: else, standing over the open sea, it would be taken for a fisher's hut on
@@ -206,7 +222,9 @@ function build(): Wonder {
       const here = `${x},${z}`;
       const edge = DIRS.some(([dx, dz]) => !green(x + dx, z + dz));
       const atMill = !!mill && x === mill[0] && z === mill[1];
-      const what = atMill
+      const what = guns.has(here)
+        ? 'gun'
+        : atMill
         ? 'mill'
         : brook.has(here)
           ? 'brook'
@@ -236,6 +254,12 @@ function build(): Wonder {
         return;
       }
       if (what === 'mill') return;
+      if (what === 'gun') {
+        let up = 0;
+        while (up < GUN_TOWER && attempt(() => b.block('tower', x, T + up, z, { color: ROCK_DARK }))) up++;
+        if (up === GUN_TOWER) attempt(() => b.block('cannon', x, T + up, z));
+        return;
+      }
       if (roll() < 0.12) return void attempt(() => b.block('tree', x, T, z));
       floor(x, T, z, roll() < 0.3 ? 'field' : 'garden');
     });

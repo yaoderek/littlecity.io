@@ -16,22 +16,36 @@
 // No clock, no chance.
 
 import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
-import type { World } from '@/core/world';
+import type { Block, World } from '@/core/world';
+import { ruinStage } from '@/world/damage';
 import { overlapOf, type HullBox, type Solid } from './sailing';
 
 /** Depth a rectangle may lie in a solid column and still count as clear (columns): rounding, never a hull's width. */
 export const SOLID_TOL = 0.02;
 
 /**
- * The columns (x + z × size) of the water that a block stands in, at any height. `height`: the terrain's heights
- * (0 water). A block on land is left out (the land is solid already).
+ * (World 05) A block this many levels up or more stands clear over the water: a hull sails under it (a wonder's
+ * span high over a channel, the Colossus astride its harbour mouth, the Sea Wall's lintel over its gate). Her
+ * masts are well under it.
  */
-export function builtOnWater(blocks: Iterable<CellKey>, height: ArrayLike<number>, size: number): number[] {
+export const OVERHEAD = 12;
+
+/** (World 05) A block blasted to rubble bars no water: it has fallen into the sea (the Sea Wall's boom, a pier). */
+const fallen = (b: Block | undefined): boolean => !!b && ruinStage(b.ruin) >= 3;
+
+/**
+ * The columns (x + z × size) of the water that a block stands in, under OVERHEAD. `height`: the terrain's heights
+ * (0 water). A block on land is left out (the land is solid already). `world`: the blocks themselves, if known, so
+ * that rubble is left out too.
+ */
+export function builtOnWater(blocks: Iterable<CellKey>, height: ArrayLike<number>, size: number, world?: ReadonlyMap<CellKey, Block>): number[] {
   const out = new Set<number>();
   for (const c of blocks) {
     const x = keyX(c), z = keyZ(c);
     if (x < 0 || z < 0 || x >= size || z >= size) continue;
     const col = x + z * size;
+    if (keyY(c) >= OVERHEAD && height[col] === 0) continue;
+    if (world && fallen(world.get(c))) continue;
     if (keyY(c) === 0 || height[col] === 0) out.add(col);
   }
   return [...out];
@@ -91,8 +105,9 @@ export function craftSea(water: Sea | null, world: World | null): Sea | null {
   const had = byWater.get(water);
   if (had) return had;
   const built = new Set<number>();
-  if (world) for (const c of world.blocks.keys()) {
+  if (world) for (const [c, b] of world.blocks) {
     const x = keyX(c), z = keyZ(c);
+    if (keyY(c) >= OVERHEAD || fallen(b)) continue;
     if (water(x, z)) built.add(x * 65536 + z);
   }
   const sea: Sea = built.size === 0 ? (x, z) => water(x, z) : (x, z) => water(x, z) && !built.has(x * 65536 + z);
