@@ -3,13 +3,13 @@
 // buildings become the player's.
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
-import { key, setMapSize } from '@/core/grid';
+import { setMapSize } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { EMPIRE_SIZE, generateEmpireWorld } from '@/world/big/empire-world';
 import { FIRE_REACH, lightsOf, maskOf, townLight, type Light, type LightMask } from '../light';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { town } from './testing';
-import { WRECK_BLOCKS } from './tuning';
+import { JOIN, STANDING, WRECK_BLOCKS } from './tuning';
 
 afterAll(() => setMapSize(48));
 
@@ -75,17 +75,18 @@ describe("another's buildings become the player's only by a mend or an alliance"
     expect(e.producers().some((p) => p.kind === 'stall')).toBe(true);
   });
 
-  test("an allied town (the player's Flag dropped on its light later): its buildings are the player's", () => {
-    const before = town(theirs);
-    const e = createEmpire(1, null, 0);
-    e.see(before.world, before.shape, before.dressing, null);
-    const after = town((b) => {
-      theirs(b);
-      b.put('flag', 16, 16); // placed after the empire first saw the world: the player's
-    });
-    // The flag's seq is past the first world's: the player's; the town round it becomes the player's.
-    expect(after.world.blocks.get(key(16, 1, 16))!.seq).toBeGreaterThanOrEqual(before.world.nextSeq);
-    e.see(after.world, after.shape, after.dressing, null);
+  test("an allied town (it joined the empire, asked and paid for): its buildings are the player's", () => {
+    // The Flag that once claimed a town is cut (Slice 03b); a town is allied now by joining (Neighbours 02).
+    const t = town(theirs);
+    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, gold: JOIN.prices[0], towns: { kin: { met: true, standing: STANDING.friendly } } }, 0);
+    e.setTowns([{ id: 'kin', name: 'Kin', x: 12, z: 11, landmass: 0, seed: 5, makes: 'wool', wants: 'apples' }]);
+    e.see(t.world, t.shape, t.dressing, null);
+    expect(e.homes).toBe(0); // a friend, not yet hers
+    expect(e.producers()).toEqual([]);
+    expect(e.askToJoin('kin')).toBe(true);
+    e.see(t.world, t.shape, t.dressing, null);
     expect(e.homes).toBe(4);
+    expect(e.producers().some((p) => p.kind === 'stall')).toBe(true);
   });
 });
