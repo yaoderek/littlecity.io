@@ -208,7 +208,7 @@ Results in this folder.
   - `src/render/index.ts`: far silhouettes are pooled `FAR_TILE` = 4 chunks a side. With one pool per chunk the
     wide chart had about 5,800 draw calls a frame.
   - `src/rules/life/ship-routes.ts` and `sea-lanes.fact.ts`: mask hashes are taken a word at a time (`maskHash`).
-  - Not changed: `src/resolve/facts/lib.ts:91` and `src/rules/.../facades.fact.ts:176` also start boxes at 99, the
+  - Not changed: `src/resolve/facts/lib.ts:91` and `src/resolve/facts/facades.fact.ts:176` also start boxes at 99, the
     same trap. Look at them.
 - **Look (`cloud.ts`):** `seaInto` packing caps coordinates at 511. Mist and cloud beyond 511 need a wider packing.
 - **Lighthouses:** when road lights come (step 6, not done), `lighthouseRefuses` in
