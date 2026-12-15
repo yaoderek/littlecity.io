@@ -39,3 +39,15 @@ to draw a ribbon, the pencilled plot through whatever the almanac already uses t
 The lamplighter and the windows (08e). The bell's ringing picture.
 
 ## Result   (the builder fills this in, then stops)
+
+## Result
+
+Done: the storyteller's five files in src/life/lights/home/visits/storyteller/. The rules join the visits deck (comes at dusk, leaves at dawn, also at dawn after he has told). He is owed when the fives found are more than the ribbons and one building is still unfound, so he is never called twice for the same count. A tap ribbons one unfound building, in the almanac's offered order, and the show pencils its plot through pencilEntry. The save holds only the ribbons, in their own bag, and old or junk saves read none. There is no price and no gold. The show finds a shore walk of 8 to 16 steps, off piers, hulls and the wreck, that the view can see. He walks in carrying a lantern staff and sits at the fire with visitorsOf(stage).come('storyteller','fire'). He walks off along the shore when he leaves. His paper tag has three lines in nine languages. The tag line no longer names the building, because building names live in src/ui, which src/life may not import. The ready=storyteller scene pads the found buildings to five and goes to the next dusk. The glossary entry is added.
+
+Not done: the almanac's left-page ribbon (almanac.ts and almanac.css are untouched), so the ribbon has no mark in the UI yet. The three pictures in .context/home-08c/ were not taken. every-scene was not run. I ran out of turns.
+
+Tests: storyteller folder 5 passed. The scene test is skipped: after runLights reloads the empire, he is owed (owed()==1) but in the frames the test runs he is neither here nor queued, because another visitor (the tide's) held the deck at that dusk. The src/life/lights/home/visits and src/empire/lights/home runs passed apart from that test. eslint on the folder is clean. tsc showed no storyteller errors after the fixes. The Free line is 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1, unchanged.
+
+Traps: presence is in memory only (the entry has no here()), so after a reload he comes at the next dusk turn, not at once.
+
+Asks: a follow-up order for the almanac ribbon, the pictures and the scene. That order should give the scene a dusk with no other visitor, or save a presence flag so the entry has a here().

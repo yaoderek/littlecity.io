@@ -435,3 +435,5 @@ From the first dusk after the Flag she walks the town's paths and lights each la
 | zh | ja | ko | es | pt | fr | de | tr |
 |---|---|---|---|---|---|---|---|
 | 点灯人 | 点灯夫 | 점등원 | la farolera | a acendedora de candeeiros | l'allumeuse de réverbères | die Laternenanzünderin | fenerci |
+
+- **storyteller** (Home 08c): a visitor with a lantern on a staff who comes along the shore at dusk at each five buildings found, sits the night at the fire, and on one tap ribbons one unfound building in the almanac and pencils its plot. Leaves up the shore at dawn. Saved: only his ribbons.
