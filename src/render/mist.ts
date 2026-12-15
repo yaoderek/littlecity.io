@@ -629,6 +629,9 @@ float seaPool(vec2 xz){
 // (seaCalm: the view from above, and the map); a view with an eye sets it after mistAt from where it looks
 // (seaAcross: shaders/composite.ts).
 float gSeaCalm;
+// (Slice 03d) How much a view with an eye stands in lit water (shaders/composite.ts sets it): from there the dark
+// water she has explored is warm light cloud, not umber. 0 for every other view.
+float gSeaFair = 0.0;
 // How whole her lamp is, 0 to 1: 1 in lit water (and with no boat out), falling as she sails into the dark
 // (the lamp's reach is what the view is told of her: setLampReach).
 float seaCalm(){
@@ -689,6 +692,9 @@ float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   // day's blue greyed. mistTone gives it its colour; the swells are light and shade in it.)
   float dk = seaDark();
   veil += water * (1.0 - 0.7 * gSeaPool) * (0.78 * seaShut() + 0.14 * dk + seaHeavy() * 0.04 * seaSwell(xz) * smoothstep(0.0, 6.0, gSeaEdge));
+  // (Slice 03d) Seen from lit water (gSeaFair) that veil closes whole, as the bank does: through it a sixth of the
+  // blue showed and dimmed the bank's foot into a dusty band round the lit water.
+  veil = mix(veil, 1.0, water * gSeaFair * seaShut() * (1.0 - gSeaPool));
   // Inside lit water the cloud stands thin over the sea (it shows through a little); her lamp washes the water warm.
   float thin = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * seaOn() * water;
   // (03e: half as much as it did. A sixth of a deep blue sea through cream cloud greyed it.)
@@ -752,7 +758,12 @@ vec3 mistTone(float mott){
   wt *= 0.93 + 0.14 * mistN(gSeaAt * 0.07 + 9.0);
   float sw = seaSwell(gSeaAt) * seaHeavy() * smoothstep(0.0, 6.0, gSeaEdge);
   wt = wt * (1.0 + 0.2 * sw) + vec3(0.05, 0.03, 0.0) * max(sw, 0.0);
-  c = mix(c, wt * hour, 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
+  // (Slice 03d) ... but from the helm on lit water that umber was a muddy band arcing round the lit water where it
+  // meets the bank, and a brown wedge along her way out. Seen from there it is the sunlit cloud's own tone, a shade
+  // more apricot: the blue fades into the bank through light warm tones only, never darker than the cloud. (By the lit
+  // edge a touch peachier still, so the blue showing through the closing veil warms instead of greying.)
+  vec3 fair = c * mix(vec3(1.0, 0.945, 0.86), vec3(1.0, 0.96, 0.9), smoothstep(0.0, 0.9, du));
+  c = mix(c, mix(wt * hour, fair, gSeaFair), 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
   // Her lamp: warm gold on the water and on the mist round her.
   c = mix(c, vec3(1.0, 0.84, 0.56) * mix(hour, 1.0, 0.6), gSeaPool * 0.7);
   return c + gMistGlint * 0.06;
