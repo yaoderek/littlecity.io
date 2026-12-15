@@ -121,3 +121,12 @@ Checks:
 - Every-scene for `fleet`, `fleet-fort`, `fleet-command`, `squads-fort`, `squads-bridge` and `squads-barracks` on seeds 1, 7, 12 and 23: pass.
 - Typecheck and eslint on my files: clean.
 - The Free line is unchanged: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+## After the merge (director, 2026-12-14)
+
+Merged as `56234459`. Free line unchanged, typecheck and lint clean, 490 targeted tests pass. Pictures opened: the
+red rings under the longships in reach, the one line and "E Land the squads" over the Red Sails' beach, the cogs
+beached at the gate with the squads at it. Too easy (five of five, her ships never at risk): 12 now has the
+longships pick the nearest of her ships. `ready=fleet` opening the old way goes with 06d (it owns Battle's file).
+The galleon's helm goes to Lighthouses 08b, which needs her at the galleon. No Empire guide entry: the line and the
+pill say it. The three leftover lines in `src/i18n` go with 06d, which edits the locales anyway.

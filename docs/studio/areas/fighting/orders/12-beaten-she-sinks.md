@@ -26,6 +26,10 @@ blocks (`duel.rules.ts` header, 05g). That goes. Instead:
   small boat, no gun, so she can go earn); say which case it is and test it.
 - **Her fleet's ships sink too**, and those are lost for good (her yard builds new ones): each goes down where it
   is beaten, wreckage on the water, no limping home. The fleet's "crippled, makes for her mooring" goes.
+- **Her ships at risk too (from 11's play-through).** In `fleet-fort` she won five of five, because the longships
+  go only for her boat. A longship now picks the nearest of her ships in reach, hers first only when equally near,
+  so her cogs take hits and can sink. Tune `fleet-fort` played by script the way Derek plays (W/A/D, mouse, click
+  fires) so she wins about four in five and loses a cog in about one fight of three; say the numbers.
 - Nothing crippled is left in an Empire: no "No gun", no third pace, no mend cost, no `unmended` tag (keep
   `mendHull` only if something else calls it; say what).
 - **Old saves.** A save with her ship crippled loads with her whole at her berth; a fleet ship crippled loads
@@ -48,7 +52,7 @@ Seen in the built game at 1440 × 900, every picture opened, in `.context/fighti
 
 ## Yours to touch
 `src/life/lights/fighting/duel/`, `fighting/fleet/` (beaten ships only), `src/life/lights/sea/` where she is
-crippled or mended, `src/empire/lights/fighting/`. Not `src/life/lights/battle/` (06d), not the lighthouse folders.
+crippled or mended, `src/empire/lights/fighting/`, `fighting/foes/longship*` (its choice of target). Not `src/life/lights/battle/` (06d), not the lighthouse folders.
 
 ## Asks
 
