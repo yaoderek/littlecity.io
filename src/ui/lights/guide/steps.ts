@@ -20,7 +20,7 @@ import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
 import promised from '@/life/lights/shore/promised.lines';
 import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
-import { goldText, kindName } from '../words';
+import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */

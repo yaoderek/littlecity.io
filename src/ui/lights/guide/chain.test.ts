@@ -6,7 +6,7 @@ import chain from './chain.lines';
 import firstSale from './first-sale.lines';
 import { flagOffered, flagOfferedTo, flagShort } from './offer';
 import type { Empire, FlagOffer } from '../api';
-import { AFTER_FLAG, advance, cardLine, factsAt, FLAG_HUSH, STEPS, type Facts, type Progress, type Seen } from './steps';
+import { AFTER_FLAG, advance, cardLine, factsAt, STEPS, type Facts, type Progress } from './steps';
 import { HOLD_MS, lettersAt, LETTER_MS, nameAt, NAME_FROM, nameOver, townName } from './town-name';
 import { TOWN_NAMES } from '@/world/big/towns';
 
@@ -15,7 +15,6 @@ for (const l of [chain, firstSale]) addLines(l.byLang);
 const before = (id: string): Progress => ({ taught: new Set(STEPS.slice(0, STEPS.findIndex((s) => s.id === id)).map((s) => s.id)), showing: null, shownFor: 0 });
 const show = (p: Progress, over: Partial<Facts>, dt = 0.2): string | null => advance(STEPS, factsAt({ taught: p.taught, ...over }), p, dt).step?.id ?? null;
 const step = (id: string) => STEPS.find((s) => s.id === id)!;
-const seen = (...s: Seen[]): ReadonlySet<Seen> => new Set(s);
 const STALL = { price: 170, blocks: null, held: 0, built: 1, earning: 1 };
 const KNOWS = { people: true, orchard: true, gold: true, buying: true };
 const MILL = { price: 90, held: 0, built: 0 };
