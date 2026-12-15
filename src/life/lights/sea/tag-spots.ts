@@ -210,3 +210,48 @@ export function standAll(tags: readonly ToStand[], way: InTheWay): Spot[] {
   const two = tryFrom([...ltr].reverse());
   return two.cost < one.cost - 1 ? two.spots : one.spots;
 }
+
+/**
+ * (Lighthouses 07b) The shows' said lines (the sea's `say`: a ship's name, a hulk's, a guard's tag) stand where
+ * they are said and nothing moved them, so two said near each other drew one over the other mid-fight. A said
+ * pill as the screen has it: its middle `x`, its foot `y` (canvas pixels), its size, and the step it kept last.
+ */
+export interface Said { x: number; y: number; w: number; h: number; kept: { dx: number; dy: number } | null }
+
+/** How far a said pill is ever moved off its place (pixels): up, and to either side. */
+export const APART = { up: 64, side: 48 } as const;
+
+const saidBox = (p: Said, dx: number, dy: number): Box => ({ x0: p.x + dx - p.w / 2 - PAD, x1: p.x + dx + p.w / 2 + PAD, y0: p.y + dy - p.h - PAD, y1: p.y + dy + PAD });
+
+/**
+ * Each said pill's step off its place (`dx` across, `dy` up as a negative), in the order given (the first said
+ * keeps its place): kept off those stood before it, up first, then aside, the least step that is clear; the step
+ * it kept last while that is still clear (no hopping as the view moves). Pure.
+ */
+export function standApart(pills: readonly Said[]): { dx: number; dy: number }[] {
+  const stood: Box[] = [];
+  const out: { dx: number; dy: number }[] = [];
+  const over = (b: Box): number => stood.reduce((n, o) => n + depthOf(b, o), 0);
+  for (const p of pills) {
+    let best = { dx: 0, dy: 0 }, cost = over(saidBox(p, 0, 0)) * 100;
+    const k = p.kept;
+    if (cost > 0 && k && Math.abs(k.dx) <= APART.side && -k.dy <= APART.up && over(saidBox(p, k.dx, k.dy)) === 0) {
+      best = k;
+      cost = 0;
+    }
+    if (cost > 0)
+      for (let up = 0; up <= APART.up; up += 4)
+        for (let side = 0; side <= APART.side; side += 6)
+          for (const s of side === 0 ? [1] : [1, -1]) {
+            const dx = s * side, dy = -up;
+            const c = over(saidBox(p, dx, dy)) * 100 + up + side * 1.5;
+            if (c < cost) {
+              cost = c;
+              best = { dx, dy };
+            }
+          }
+    out.push(best);
+    stood.push(saidBox(p, best.dx, best.dy));
+  }
+  return out;
+}

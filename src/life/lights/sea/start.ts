@@ -77,7 +77,7 @@ import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import './sea.css';
 import { flagOn } from '../flag.system';
-import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
+import { outline, standAll, standApart, type Box, type Pt, type Spot } from './tag-spots';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
 const MAP_ZOOM = 0.5;
@@ -989,6 +989,9 @@ export function startSea(host: SeaHost): Sea {
   const naming: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
   // What the shows say (order 10, ./show.ts `say`): each line a pill of the sea's own over its place on the
   // water, moved each frame as the view in use sees it and kept wholly on the screen.
+  /** (Lighthouses 07b) The said pills on the screen this frame, and the step each kept off the others. */
+  const saidNow: { el: HTMLElement; x: number; y: number; w: number; h: number; lift: number }[] = [];
+  const saidKept = new WeakMap<HTMLElement, { dx: number; dy: number }>();
   const spoken: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number; life: number; lift: number; follow: SeaLine['follow']; off: { x: number; y: number; z: number } | null }[] = [];
   show.say = (l) => {
     const el = document.createElement('div');
@@ -1560,9 +1563,19 @@ export function startSea(host: SeaHost): Sea {
         const half = q.el.offsetWidth / 2 + 8, tall = q.el.offsetHeight + q.lift;
         const x = Math.max(half, Math.min(Math.max(half, W() - half), sp[0]));
         const y = Math.max(SAY.top + tall, Math.min(Math.max(SAY.top + tall, H() - SAY.bottom), sp[1]));
-        q.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-        if (q.age > q.life - 0.25) q.el.style.opacity = '0';
+        // One going (fading out) takes no room from the others.
+        const going = q.age > q.life - 0.25;
+        saidNow.push({ el: q.el, x, y, w: going ? 0 : q.el.offsetWidth, h: going ? 0 : q.el.offsetHeight, lift: q.lift });
+        if (going) q.el.style.opacity = '0';
       }
+      // (Lighthouses 07b) Two said near each other stand apart (tag-spots.ts), the first said keeping its place.
+      const apart = saidNow.length > 1 ? standApart([...saidNow].reverse().map((p) => ({ x: p.x, y: p.y - p.lift, w: p.w, h: p.h, kept: saidKept.get(p.el) ?? null }))).reverse() : [];
+      saidNow.forEach((p, i) => {
+        const step = apart[i] ?? { dx: 0, dy: 0 };
+        saidKept.set(p.el, step);
+        p.el.style.transform = `translate(${Math.round(p.x + step.dx)}px, ${Math.round(p.y + step.dy)}px)`;
+      });
+      saidNow.length = 0;
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;
