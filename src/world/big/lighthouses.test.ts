@@ -5,6 +5,7 @@ import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { hashString } from '@/core/rand';
+import { nearOf, NEAR_SIZE } from './chart';
 import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from './empire-world';
 import { APART, GREAT_N, REACH, STAND, OPEN_SEA } from './lighthouses';
 import { distanceToLand } from './finds';
@@ -114,7 +115,9 @@ describe('the chain of lighthouses', () => {
         ],
       }
     `);
-    expect(EMPIRE_SIZE).toBe(256);
+    // (World 01.) The chain is the seeded world's, in the chart's near sea.
+    expect(NEAR_SIZE).toBe(256);
+    expect(EMPIRE_SIZE).toBe(512);
   });
 
   // Hashes of the plan before the chain was placed (lands, towns, nations, the finds that were) and of the terrain.
@@ -124,7 +127,9 @@ describe('the chain of lighthouses', () => {
     const finds = plan.finds.filter((f) => !(f.kind === 'beacon' && f.id !== 'beacon'));
     const j = JSON.stringify({ lands: plan.lands, towns: plan.towns, nations: plan.nations, finds });
     let h = 0;
-    for (let i = 0; i < terrain.height.length; i++) h = (h * 31 + terrain.height[i]!) | 0;
+    // (World 01: the near sea's columns, the same as the 256 map's.)
+    const height = nearOf(terrain.height);
+    for (let i = 0; i < height.length; i++) h = (h * 31 + height[i]!) | 0;
     expect([hashString(j) >>> 0, h >>> 0]).toEqual(before[seed]);
   });
 });

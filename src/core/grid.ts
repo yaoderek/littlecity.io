@@ -14,8 +14,8 @@ export let SIZE_Z = 48;
 export const SIZE_Y = 64;
 /** The island every Free build town stands on. */
 export const MAP_DEFAULT = 48;
-/** The largest map the keys can name (eight bits an axis). */
-export const MAP_MAX = 256;
+/** The largest map the keys can name (nine bits an axis: the Empire's hand-made chart, 512 a side). */
+export const MAP_MAX = 512;
 /** SIZE_X × SIZE_Z. */
 export let COLUMNS = 48 * 48;
 /** Bumped whenever setMapSize changes the size (the view rebuilds its pools on a change). */
@@ -25,7 +25,7 @@ export let mapSizeVersion = 0;
  * 64 wide it is SIZE_Y << 12, as it always was.
  */
 export let KEY_LIMIT = SIZE_Y << 12;
-/** Opens a map of n × n columns (16–256): every size-reading function follows from here on. */
+/** Opens a map of n × n columns (16–512): every size-reading function follows from here on. */
 export function setMapSize(n: number): void {
   if (!Number.isInteger(n) || n < 16 || n > MAP_MAX) throw new Error(`setMapSize: ${n} is not a map size (16–${MAP_MAX})`);
   if (n === SIZE_X && n === SIZE_Z) return;
@@ -80,35 +80,37 @@ export interface Cell {
 }
 
 /**
- * (x & 63) | (z & 63) << 6 | y << 12 | (x >> 6) << 18 | (z >> 6) << 20. Bits 0–17 are the old layout
- * x | z << 6 | y << 12, so on a map up to 64 wide every key is the number it always was (ids, seeds,
- * saves unchanged). Sorting keys ascending sorts by y, then z, then x within one 64 × 64 quarter; within
- * one column always by y. Adding or taking 1 << 12 steps one level up or down.
+ * (x & 63) | (z & 63) << 6 | y << 12 | (x >> 6 & 3) << 18 | (z >> 6 & 3) << 20 | (x >> 8) << 22 | (z >> 8) << 23.
+ * Bits 0–17 are the old layout x | z << 6 | y << 12, so on a map up to 64 wide every key is the number it
+ * always was (ids, seeds, saves unchanged); bits 0–21 are the one-world layout, so on a map up to 256 wide
+ * every key is too (World 01: bits 22 and 23 name the far half of a 512 map). Sorting keys ascending sorts
+ * by y, then z, then x within one 64 × 64 quarter; within one column always by y. Adding or taking 1 << 12
+ * steps one level up or down.
  */
 export type CellKey = number;
 /** Returned by neighbour helpers when the neighbour is outside the grid. */
 export const NO_CELL: CellKey = -1;
 
 export function key(x: number, y: number, z: number): CellKey {
-  return (x & 63) | ((z & 63) << 6) | (y << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
+  return (x & 63) | ((z & 63) << 6) | (y << 12) | (((x >> 6) & 3) << 18) | (((z >> 6) & 3) << 20) | ((x >> 8) << 22) | ((z >> 8) << 23);
 }
 export function unkey(k: CellKey): Cell {
   return { x: keyX(k), y: keyY(k), z: keyZ(k) };
 }
 export function keyX(k: CellKey): number {
-  return (k & 63) | ((k >> 12) & 0xc0);
+  return (k & 63) | ((k >> 12) & 0xc0) | ((k >> 14) & 0x100);
 }
 export function keyY(k: CellKey): number {
   return (k >> 12) & 63;
 }
 export function keyZ(k: CellKey): number {
-  return ((k >> 6) & 63) | ((k >> 14) & 0xc0);
+  return ((k >> 6) & 63) | ((k >> 14) & 0xc0) | ((k >> 15) & 0x100);
 }
-/** A key for a column (x, z), for column sets and maps; not a cell key. Under COL_LIMIT. */
+/** A key for a column (x, z), for column sets and maps; not a cell key. Under COL_LIMIT. (The same number as always below 256; bits 16 and 17 name the far half of a 512 map.) */
 export function colKey(x: number, z: number): number {
-  return x | (z << 8);
+  return x < 256 && z < 256 ? x | (z << 8) : (x & 255) | ((z & 255) << 8) | ((x >> 8) << 16) | ((z >> 8) << 17);
 }
-export const COL_LIMIT = 1 << 16;
+export const COL_LIMIT = 1 << 18;
 export function inBounds(x: number, y: number, z: number): boolean {
   return x >= 0 && x < SIZE_X && z >= 0 && z < SIZE_Z && y >= 0 && y < SIZE_Y;
 }

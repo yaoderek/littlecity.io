@@ -4,6 +4,7 @@
 // (Each file imports the town maker first: the world grows its towns with it.)
 import { afterAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
+import { nearOf } from '@/world/big/chart';
 import { generateEmpireWorld, type Shape } from '@/world/big/empire-world';
 import before from '../fixtures/landing-1-before.json';
 
@@ -16,7 +17,10 @@ const fnv = (a: ArrayLike<number>): number => {
 function print(seed: number, landing: Shape): string {
   const g = generateEmpireWorld(seed, { landing });
   const b = g.plan.finds.find((f) => f.kind === 'beacon')!;
-  return `${b.x},${b.z} ${fnv(g.terrain.height)} ${fnv(g.terrain.material)} ${fnv([...g.world.blocks.keys()])}`;
+  // (World 01.) The world is the chart's now, the seeded one in its near corner: hashed is that corner, the
+  // same columns as before; the sea beyond it holds no land.
+  if (nearOf(g.terrain.height).reduce((a, h) => a + h, 0) !== g.terrain.height.reduce((a, h) => a + h, 0)) return 'land beyond the near sea';
+  return `${b.x},${b.z} ${fnv(nearOf(g.terrain.height))} ${fnv(nearOf(g.terrain.material))} ${fnv([...g.world.blocks.keys()])}`;
 }
 
 /** The test for seeds `from` to `from + 9`. */
