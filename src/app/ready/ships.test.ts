@@ -4,6 +4,7 @@
 
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
+import { SHIPS } from '@/empire/lights/sea/tuning';
 import { hullOf, type Solid } from '@/empire/voyage/sailing';
 import { builtOnWater, depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import { clearMooring } from '@/life/lights/ships/fleet.system';
@@ -11,7 +12,7 @@ import { landingFor } from '@/life/lights/towns/landing';
 import { SeaRoute } from '@/life/lights/towns/trader';
 import { traderWay } from '@/world/big/towns';
 import type { Empire } from '@/empire/lights-api';
-import { resolveDressing, resolveShape } from '@/resolve/index';
+import { createDistrictResolver } from '@/resolve/districts';
 import { setBuildGate } from '@/world/world';
 import { readyBoot, SCENES, type SceneId } from '../lights-ready';
 import { runLights, skyNow, type LightsBoot } from '../lights';
@@ -25,9 +26,13 @@ const NOW = 1_800_000_000_000;
 
 function open(boot: LightsBoot): { e: Empire; frames(seconds: number): void; seen(x: number, z: number): boolean } {
   let clock = NOW + 300;
-  const shape = resolveShape(boot.world, boot.terrain);
+  // Worked out as the game works an Empire world out (src/app/game.ts): district by district, each in its own box,
+  // taking the districts the scene worked out and handed on (Platform 14c). Not the whole 1024 world at once: a
+  // harbour ringed by Docks (`walled`) then searched the whole sea for a way in, about a minute.
+  const resolver = createDistrictResolver(boot.terrain);
+  const shape = resolver.update(boot.world);
   const run = runLights(boot, boot.world, shape, () => {}, () => clock);
-  run.dressed(boot.world, shape, resolveDressing(shape));
+  run.dressed(boot.world, shape, resolver.poll()!.dressing);
   let phase = (boot.state.sky as { phase: number }).phase;
   const frames = (seconds: number): void => {
     for (let i = 0; i < seconds * 4; i++) {
@@ -65,7 +70,10 @@ describe('the ships’ prepared scenes', () => {
     const { e, frames } = open(scene('launch'));
     const cog = e.ships().find((s) => s.kind === 'cog');
     expect(cog?.state).toBe('building');
-    expect(cog!.progress).toBeGreaterThan(0.9);
+    // Nearly done: 5 to 15 seconds of her time on the slip left (SHIPS: a cog is 30 s on it since 2026-12-14).
+    const left = (1 - cog!.progress) * SHIPS.cog.minutes * 60;
+    expect(left).toBeGreaterThanOrEqual(5);
+    expect(left).toBeLessThanOrEqual(15);
     let at = -1;
     e.on('launched', () => void (at < 0 && (at = t)));
     let t = 0;

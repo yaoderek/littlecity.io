@@ -17,6 +17,7 @@
 import { columnIndex, key, keyX, keyY, keyZ } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
 import { STANDING } from '@/empire/lights/neighbours/tuning';
+import { SHIPS } from '@/empire/lights/sea/tuning';
 import { hullOf } from '@/empire/voyage/sailing';
 import { sweep } from '@/empire/voyage/voyage';
 import { landingFor } from '@/life/lights/towns/landing';
@@ -315,17 +316,18 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
   if (id === 'launch') {
     st.grant({ setGold: 700 });
     st.e.buildShip(yard.key, 'cog');
-    // Ten seconds from her launch (a cog is four minutes on the slip).
-    st.tick(4 * 60 - 10);
+    // Ten seconds from her launch: her time on the slip less ten (SHIPS: 30 s since 2026-12-14, was 4 minutes).
+    st.tick(SHIPS.cog.minutes * 60 - 10);
     st.grant({ setGold: 400 });
     return { look: { ...mid, zoom: 3.4 }, clock };
   }
-  // route: two cogs, then two friendly towns (made last: standing drifts while the cogs are on the slip), one sent.
+  // route: two cogs, the next raid seen off, then two friendly towns (made last: standing falls while the cogs are
+  // on the slip and the raid is waited for, an empty deal and a quiet day each), one sent.
   st.grant({ setGold: 1300 });
   const a = launchOn(st, yard.key);
   const b = launchOn(st, yard.key);
-  const [, other] = befriend(st, 0, 1);
   seeOffNextRaid(st);
+  const [, other] = befriend(st, 0, 1);
   if (a !== null && other && st.e.sendTrader(a, other)) {
     // She has plied it before the scene opens: her whole route is open water (the seen mask, saved).
     exploreRoute(st, other);
