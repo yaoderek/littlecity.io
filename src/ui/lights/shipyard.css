@@ -26,13 +26,14 @@
 /* (Sea 22) The yard's two rows, Explore and Fight: a small heading each; a ship a row of two lines (her hull, her
    name and her button with the price on it; under them three plain bars, each with its word). The card keeps the
    trader's card's width: the body only takes the close button's margin below the title. */
-.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; }
+.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(440px, calc(100dvh - 200px)); }
+.lc-yard-card .lc-ship-offer .lc-deal-head { gap: 6px; }
 .lc-ship-row { margin: 7px 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
 .lc-ship-row:first-child { margin-top: 2px; }
 .lc-yard-card .lc-ship-offer { margin-bottom: 6px; }
 .lc-yard-card .lc-ship-offer .lc-deal-words p { margin: 0; }
 .lc-yard-card .lc-ship-offer .lc-ship-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-yard-card .lc-ship-build { display: inline-flex; align-items: baseline; gap: 5px; margin-left: auto; padding-left: 9px; padding-right: 9px; }
+.lc-yard-card .lc-ship-build { display: inline-flex; align-items: baseline; gap: 4px; margin-left: auto; padding-left: 7px; padding-right: 7px; }
 .lc-yard-card .lc-ship-build .lc-ship-price { margin-left: 0; }
 .lc-yard-card .lc-ship-too-big .lc-deal-head .lc-ship-price { margin-left: auto; }
 .lc-ship-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding-left: 43px; margin: 0; }

@@ -1,0 +1,47 @@
+/* (Sea 22) A new ship's name plate and the line that offers her helm (./launch-plate.ts). The plate: the sea's name
+   label as it is (src/life/lights/sea/sea.css `.lc-sea-name`: 14px, 3px 10px, an ink outline), on the cream paper,
+   its foot at her masthead. The line: the helm's keys line (`lc-card lc-job-hint`), clickable; off the helm the build
+   tray and the guide's note are under it, so it stands above them both. */
+.lc-ship-plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  padding: 3px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--lc-ink);
+  background: var(--lc-paper, #f2ede3);
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 4px;
+  pointer-events: none;
+  animation: lc-ship-plate-in 0.5s ease-out;
+  transition: opacity 0.8s linear;
+}
+.lc-ship-plate.lc-ship-plate-out {
+  opacity: 0;
+}
+@keyframes lc-ship-plate-in {
+  from {
+    opacity: 0;
+    margin-top: 8px;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+.lc-job-hint.lc-ship-launch {
+  bottom: calc(178px + env(safe-area-inset-bottom));
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--lc-ink);
+  opacity: 0.94;
+  animation: lc-ship-plate-in 0.5s ease-out;
+}
+.lc-job-hint.lc-ship-launch:hover {
+  opacity: 1;
+}
