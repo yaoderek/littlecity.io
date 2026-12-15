@@ -86,3 +86,68 @@ nothing while sailing. At the reef itself the helm view ran at 23 to 26 ms mean.
   languages), besides the one line in `greenwood.region.ts`. The places test requires a name for every place.
 - A reef has no rules, so it has no E action or tag, per "text means clickable". The said-line covers running
   aground. If a reef should have something to find (salvage at the wreck), that is a follow-up card.
+
+## K1b Result
+
+**Done.** The reef now looks like a reef: low broken warm rock awash in clear turquoise water, with no plates, hay
+bales or reeds. Commit `d432055b` on `studio/world/k1-reef`. Not merged.
+
+- `reef.place.ts` (`version = 2`): all the land is rock at height 1, the lowest the terrain allows. The sand bars and
+  the height-2 boulders are gone. Any water cell with three land sides, and any water the rim's flood can't reach,
+  is filled. That stops the world's dressing from growing reeds and lily pads there. The ways stay 6 wide and their
+  tests are unchanged. The wreck keeps her hull at the middle pool.
+- `reef.look.ts` (new) draws one still mesh per reef from the world's heights in its box:
+  - **Awash top:** pale turquoise at 0.83, just over the land, with the wet rock's own back breaking through in
+    patches. Its rim pours off to the sea and whitens at the foot.
+  - **Shallows:** a band of turquoise on the sea round the rock. Inside the reef it deepens to blue in the ways. It
+    dips under the sea at its edge and uses the sea's ink id, so no line is drawn round it.
+  - **Rock:** many low craggy heads (6 to 7 broken facets) in umber, rust, ochre and sandstone, wet and dark at the
+    foot, each with a foam ring on the water. The rim, where her hull is stopped, is lined with heads, so what holds
+    her is what she sees.
+  - **Tall heads, gulls and coral:** a few tall jagged heads with shoulders, gulls on the three tallest (two on the
+    tallest), and pink and orange coral on about 30% of rim cells.
+- `reef.show.ts` builds the mesh the first time her boat comes within 150 columns of the reef's box and releases it
+  past 190. The aground said-line is unchanged.
+
+**Pictures** (1440 × 900, 1x, the built game; all three opened and judged), in `.context/world-k1/`:
+- `place-reef.png`: from the helm, two low turquoise reef flats crowded with brown heads, three tall jagged heads,
+  and the way between.
+- `reef-from-above.png`: separate rocks and ridges in clear shallows, pale bands round them, and a deeper blue way
+  through.
+- `reef-way-through.png`: her boat in the blue way, with foam-ringed rocks on both sides and the wreck ahead.
+
+**Tests:**
+- Through `tools/turn.sh heavy`, `src/life/lights/places/reef`, `places/scenes.test.ts`, `places/places.test.ts` and
+  `src/world/big/save-shape5` gave 38 passed and 1 skipped.
+- `reef.test.ts` now asks for height 1 rock everywhere.
+- A new test checks that the look stands on its rock: nothing above 0.86 is more than 0.5 from a solid column. It
+  also checks that the mesh has between 1k and 200k vertices.
+- eslint on `src/life/lights/places/reef` and `tsc --noEmit` are clean.
+
+**Speed** (`tools/empire-speed.mjs --scenes open-sea --quality 0`, the built game):
+
+| Build | First frame | Median | p95 | Steady p95 | Over 50 ms |
+|---|---|---|---|---|---|
+| K1 | 5.75 s | 16.7 ms | 49.9 ms | 33.4 ms | 13 |
+| K1b | 5.51 s | 16.7 ms | 33.3 ms | 16.8 ms | 5 |
+
+There is no new cost on the open sea, because the mesh is only built near a reef. Building one reef's look takes
+about 58 ms in node on a broken test field, which makes about 180k vertices. That is one hitch, once, when she comes
+within 150 columns.
+
+**Free digest:** `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+**Traps:**
+- The terrain's land top is 0.8 and the sea is at 0.4, so true awash rock can't be terrain. It is drawn over it,
+  0.43 above the sea. From the helm the flats still read as slightly raised.
+- The terrain's concave corners reach 0.21 into the empty cell. The look's edge wobble starts only past 0.25, or the
+  land's pale top shows through.
+- The sea's ink id is `new MeshBuilder({ ink: 'terrain' }).inkOf('sea')`. Without it, a dark line rings every
+  sheet.
+
+**Asks:**
+- If reefs should sit truly awash, the terrain or the voyage needs a "rock at the waterline" solid that isn't land
+  at h1. That would be a Platform card: it touches the terrain mesh and `solidOf`.
+- From the helm a few thin dark ink strokes still show down the lip slope in places. They are probably the h1
+  terrain's own edge, seen at a grazing angle.
+- If more reefs are placed, the 58 ms build could move to idle time.
