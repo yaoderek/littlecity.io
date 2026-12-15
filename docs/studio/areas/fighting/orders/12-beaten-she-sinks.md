@@ -83,3 +83,11 @@ Branch `studio/fighting/12-beaten-she-sinks`, last commit `57854aec`.
 **Pictures** in `.context/fighting-12/`: `sinking.png` (duel-lost, daytime: heeled and settling, foam, the line), `home.png` (her pier, the first boat laid again with no gun, the "No shipyard…" line), `first-boat.png` (the same moment).
 **Not taken**: `fleet-sunk.png` and `yard.png`. Her fleet never lost a ship in fleet-fort, and the page has no way to wound one. The fleet sinking and the yard line are covered by tests only.
 
+
+## After the merge (director, 2026-12-14)
+Merged as `3cd53f15` beside 06d. Free line unchanged, typecheck and lint clean. Two fleet tests broke at the merge and
+were fixed by the director (`595bf40e`): the fort scene's distance check for her line 6 astern, and the sizing bar for
+three cogs against three, now 78% cheap wins on 60 seeds since the longships go for her ships (bar 75%). Seen:
+`sinking.png` by day, `home.png` with the first boat laid again. Still too easy (a galleon and three cogs beat five in
+every fight): Derek plays it before any retune. The helm taking another ship and the fort's tag go to Lighthouses 08b;
+the yard marked, her figure on her pier and a sunk voyage ship are a card (12b) after 08b.

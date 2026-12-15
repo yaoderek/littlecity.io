@@ -1,8 +1,9 @@
 # 08b The Red Fort played through: her galleon, her fleet, the gate      (core)
 Model: Opus   Branch: studio/lighthouses/08b-the-red-fort-played-through   From: lights/main after Fighting 12 and
 06d are merged
-Starts: when Fighting 12 (beaten, she sinks) and 06d (the old fight deleted) are merged. Browser: yes, one; its port
-is given at launch. About 110 turns: stop at 130.
+Starts: now (Fighting 12 and 06d are merged). Browser: yes, one, port 5363. Platform 13 (the clickable tag) runs
+beside on 5359 and owns `src/ui/lights/tag.ts`, the said-line, `sea/start.ts`'s `bubble`/`setWord` and
+`towns/start.ts`; leave tag words alone except the fort's own (below). About 110 turns: stop at 130.
 
 ## Why
 Number 6, the Red Sails' fort, is built (08) and the fleet now follows her and fights by itself (11), but nobody
@@ -26,6 +27,15 @@ lighthouses, simple fleet command"; this is the first one guarded by a fleet and
   gate's tag goes down with them.
 - **Once hers, her ships moor at the fort's jetty.** The jetty becomes a pier of hers: her ships lie there when she
   moors at it, and her helm may set out from it.
+- **Taking another ship's helm** (Fighting 12's Ask): the helm job always calls `v.takeHelm(true)`, the first boat.
+  It takes the ship she picks at her pier instead, and when her first boat is lost it takes the ship
+  `next()` (`fighting/duel`) names. This is the same change as the galleon's helm; do both.
+- **The fort's tag** (06d's Ask): "sink their longships, then storm the gate" still shows once the longships are sunk.
+  It says what is left: the longships while any float, then the gate with the men left ("Storm the gate: 12 men"),
+  in nine languages (`red-fort.show.ts`).
+- **No "taking water" or "too rough" in any Red Fort scene**: `red-fort`, `red-fort-landing`, `red-fort-won` and
+  `squads-fort` (06d saw "The water is too rough beyond your light. Turn back." there) all start with lights 1 to 5
+  lit. The scenes open by day (`fighting/day.ts` `inTheDay`, as fleet-fort does).
 - **Played through by script, the way Derek plays** (W/A/D, the mouse turns the view, a click fires when the circle
   is on a longship, E lands): from `ready=red-fort` sail in, the longships wake and come out, her fleet and she sink
   them, E lands the squads, they storm, the gate falls, number 6 relights free and the raids end. Five runs: say the
@@ -44,7 +54,7 @@ Seen in the built game at 1440 × 900, every picture opened, in `.context/lighth
    scenes, fleet-fort and squads-fort, the Free line `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` unchanged.
 
 ## Yours to touch
-`src/life/lights/lighthouses/red-fort/`, `longship.rules.ts` (berths only), `src/empire/jobs/helm.ts` and its test,
+`src/life/lights/lighthouses/red-fort/`, `fighting/squads/squads-fort.scene.ts` (its start only), `longship.rules.ts` (berths only), `src/empire/jobs/helm.ts` and its test,
 the squads' figure drawing for the garrison, where the fleet moors (pier list only). Not the fleet's firing rules,
 not `fighting/duel/`, not the turnback rule.
 

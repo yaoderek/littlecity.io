@@ -125,3 +125,9 @@ changed).
 
 Traps: the fleet base is shared by nine scene files, so only the stand-alone `fleet` scene opens at the helm
 (`battleScene(..., alone)`). The land act aims at `fleet.beach(gate)`, not `nation.landing`, and LAND_REACH is 16.
+
+## After the merge (director, 2026-12-14)
+Merged as `a889f667`. Free line unchanged, typecheck and lint clean, 240 targeted tests pass, the translation test
+passes again. Seen: one fort and one beacon in `red-fort.png`. Its pictures are at night (the real clock): the Red
+Fort scenes open by day in 08b, which also takes the fort's stale tag and squads-fort's "too rough". The leftover
+`'flagship'` job id, the expedition calls and `setGarrisonAshore` are a small cleanup card.
