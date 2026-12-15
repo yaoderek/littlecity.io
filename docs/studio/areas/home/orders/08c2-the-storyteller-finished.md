@@ -44,3 +44,7 @@ The scene test is on. The rules now save whether he is in town (`in` in his bag,
 
 **Asks.**
 - The call `nameToldWith(discoveryName)` lives inside `createAlmanac`, because cards may not edit `src/app/lights.ts`. It would sit better where the shell wires the ui, so the name function is set once even if the almanac is never built. Whoever owns `src/app/lights.ts` can move this one line.
+
+## After the merge (director, 2026-12-14)
+
+Merged as `639e55d7`. Typecheck and lint clean, the visits, almanac and Empire home tests 175 passed, the Free line unchanged. The pictures were opened and are right: he sits at the fire at dusk, his tag names the Inn and its plan is pencilled on the grass, and the almanac's small red ribbon marks the Inn first under "To try next". The Ask (move `nameToldWith` into `src/app/lights.ts`) is a small card for whoever next touches the shell.
