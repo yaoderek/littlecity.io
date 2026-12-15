@@ -269,8 +269,7 @@ every region card uses, so make the Greenwood the clean example a card copies.
 **Not done**
 - Per-kind `<kind>.rules.ts` and `<kind>.test.ts`. The rules are one table in `places.rules.ts` and the tests one
   file in `places.test.ts`; nine near-identical files would only repeat a switch.
-- Fishing village: the two boats tied up (it has rowboats at the pier but not dock-moored craft), and ships berthing
-  there after the headman.
+- Fishing village: the two boats tied up at its pier, and her ships berthing there after the headman.
 - Small island: building on it once lit. It is plain land; whether her build rules accept it was not checked.
 - Wreck: it is taken by E at the wreck, not by sailing through it as `finds.ts` wrecks are.
 - Greenhaven's bridge is planks across the river, not arches.
