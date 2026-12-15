@@ -63,6 +63,8 @@ export interface FoeClaim {
   home?: FoeHome | null;
   /** Columns a second it sails at most (`hunt`). Left out: 0. */
   speed?: number;
+  /** (Slice 02) Its gun's height (world units): a gun on a tower of blocks fires from there. Left out: at its rail over the water. */
+  muzzle?: number;
 }
 
 /** An armed foe's gun: its reach (columns, its middle to hers), seconds to lay it, seconds after which it fires whatever its ring, and its reload. */
@@ -83,7 +85,7 @@ export interface FoeHome {
   r: number;
 }
 
-type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam'>;
+type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle'>;
 
 /** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in; an armed foe's arms, moves, home and speed too. */
 export interface Foe extends Required<Plain> {
@@ -96,6 +98,7 @@ export interface Foe extends Required<Plain> {
   moves?: FoeMoves;
   home?: FoeHome | null;
   speed?: number;
+  muzzle?: number;
 }
 
 /** A beaten foe lying still, flag down, to be taken alongside. */
@@ -235,6 +238,7 @@ export function foesOf(ctx: Ctx): Foe[] {
         heading: typeof f.heading === 'number' && Number.isFinite(f.heading) ? f.heading : null,
         ...(typeof f.long === 'number' && Number.isFinite(f.long) && f.long > 0 ? { long: f.long } : {}),
         ...(typeof f.beam === 'number' && Number.isFinite(f.beam) && f.beam > 0 ? { beam: f.beam } : {}),
+        ...(typeof f.muzzle === 'number' && Number.isFinite(f.muzzle) ? { muzzle: f.muzzle } : {}),
         ...armsOf(f),
       });
       // An armed foe's gun laid at a ship in a veil never draws tight: its lay is endless while the nearest it sees is veiled.

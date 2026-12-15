@@ -36,13 +36,12 @@ import { dustPuffMesh, powderSmokeMesh, splashMesh, swivelGunMesh, timberMesh } 
 import lines from './gun.lines';
 import { actTag, tagWords } from '../../tag/tag';
 import duel from '@/life/lights/fighting/duel/duel.rules';
+import { ARC, FALL_Y } from '@/life/lights/fighting/blast/arc';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The gun on her deck: its size, its barrel's height over the post's foot and its length (the swivel gun's own, scaled). */
 const DECK = { size: 1.05, barrelY: 0.36 * 1.05, barrel: 0.42 * 1.05, turn: 3.2 } as const;
-/** The ball's arc: how high over the straight line (world units), by the columns it flies. */
-const ARC = { base: 0.5, by: 0.07 } as const;
 /** Seconds a fall's word stays (fading over its last quarter second). */
 /** The ball: a small dark dot (the cannon's own ball, drawn this many times its size). */
 const BALL = 0.8;
@@ -491,7 +490,8 @@ export default defineSystem<State>({
         continue;
       }
       const b = f.ball;
-      const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = SEA_Y + 0.2 - f.from.y;
+      // (Slice 02: a ball on blocks comes down where it met them, at their height.)
+      const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = (b.y ?? FALL_Y) - f.from.y;
       const far = Math.hypot(dx, dz);
       const high = ARC.base + far * ARC.by;
       const x = f.from.x + dx * u, z = f.from.z + dz * u, y = f.from.y + dy * u + arc(u) * high;
@@ -506,8 +506,9 @@ export default defineSystem<State>({
     for (const f of g.falls) {
       if (st.seenFalls.has(f)) continue;
       st.seenFalls.add(f);
+      // (Slice 02: one on blocks is the mischief blast's, ../../fighting/blast/blast.show.ts; a ship by it still splinters.)
       if (f.hit) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5);
-      else splashAt(st.fx, st.stage, f.x, f.z);
+      else if (f.y === undefined) splashAt(st.fx, st.stage, f.x, f.z);
     }
 
     // ── two of the crew at the gun: bent to it while it is loaded again, standing clear once it is ──

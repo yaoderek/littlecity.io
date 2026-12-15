@@ -35,5 +35,76 @@ Frame time during a blast. Targeted tests (one: a shot on a block tower at range
 wreckage adds to the store), eslint, every-scene on seed 7 for scenes you touch. A commit after each line.
 
 ## Asks
+- **To Slice 01b (lighthouses' rules):** the Colossus's light must not be lit while a gun stands. The test to put on
+  Slice 01's E is `gunsStanding(ctx, 'colossus') === 0`, from `src/life/lights/fighting/wonder-guns/wonder-guns.rules.ts`.
+  I have not wired it, because the lighthouses' rules are not mine.
+- **Dead salvage code to delete (main.ts and *.system.ts are not a card's to edit):**
+  - `finds.system.ts`: the rowing boat, the davit, the heave-to and its road.
+  - `main.ts`: the Esc salvage recall.
+  - The voyage's tow and raise.
+  Nothing reaches them since item 3 rewrote `salvage.act.ts`.
+- **Fleet area (`empire/voyage/keepoff.ts`):** `wayRound` has no budget. When a ship's point cannot be reached, it
+  searches the whole field every tick: 2.5 s frames by the Colossus. My fix keeps a land foe's station on water she
+  can reach (`fleet.rules.ts` `stationOn`), but any other unreachable point would stall the same way. Two more fleet
+  notes:
+  - Even now, the fleet's pathing is about 10% of the main thread while four ships close on a shore battery.
+  - In the fleet API, `drop` and `add` do nothing (the scene used them, uselessly).
+- **Camera / render (Slice 01b):** in the headless browser, the helm's eye view opens low and cut off. Each picture
+  needed four wheel notches out and a cursor-look turn. A horizontal cut line across the lower screen shows in most
+  shots (see `blast.png`).
 
 ## Result   (the builder fills this in, then stops)
+Commits on `studio/slice/02-one-blast`:
+- `97f9d59a` item 1
+- `ae9a98ad` item 2
+- `b306c863` item 3
+- `2aab07bb`: her fleet's station on a gun tower, wreckage floating off a tower's shore, bigger rafts, and the guns'
+  scene laying all her ships astern
+
+1. **Her cannonball is a blast** (`fighting/blast/`).
+   - Her ball flies an arc (`arc.ts`) and comes down on the first block it meets, or else on the water. Where it
+     lands on blocks, the Free game's mischief blast goes off: `blastNow`, power `SHOT.power = 1.5`.
+   - Blast size for her long gun: power 1.5. Any ship within 1.4 columns of it takes one hit.
+   - Shots at sea hit ships as before, and the Red Fort's meshes keep their own hits.
+2. **The Colossus's guns** (`fighting/wonder-guns/`; towers in `colossus.ts`).
+   - Four stone towers with a cannon on each, either side of the harbour mouth.
+   - Each is an armed foe: reach 18, lays in 2.4 s, reloads in 6 s. It fires the same blast at her.
+   - A tower whose top storey is rubble has lost its gun. Its cannon is knocked down with a small blast (0.5).
+   - `gunsStanding(ctx, wonder)` says whether any gun still stands (see Asks).
+   - `ready=colossus-guns`: her galleon at the helm within her reach of the west tower, every other ship astern.
+3. **Wreckage** (`fighting/wreckage/`).
+   - It is left by a foe's ship sunk, a ship of hers sunk, or a gun tower fallen. A tower's wreckage floats off to the
+     nearest water within 10 columns.
+   - It floats 60 s. Any ship of hers within 2.4 columns takes it at once. The gold and blocks go to her store, the
+     coin and blocks rise from where it floated, and "+N gold" passes (`wreckage.took`, in all nine languages).
+   - Worth: a gun 50 gold and 6 blocks; a foe 30 and 3; hers by kind (galleon 45 and 8).
+   - The salvage boat, the tow and the heave-to are gone from `salvage.act.ts`. The dead code they leave is listed
+     under Asks.
+4. **Her sunk ship is gone**, she is home, and she buys another. This holds: the duel tests pass.
+
+**Frame time during a blast** (1440 × 900, colossus-guns, guns firing, her cogs closing):
+- Before her shot: median 16.7 ms.
+- The 2 s after her ball breaks tower 0: median 16.7 ms, 95th 33.3 ms, longest 50 ms.
+- The 2 s after that: longest 16.8 ms.
+- Before the fleet fix, the same blast gave a 2.5 s frame. The profile showed it was all fleet pathing round the
+  towers (see Asks), not the blast.
+
+**Tests:**
+- `blast.test`, including "her ball laid past a tower at range comes down on the tower, and the blast breaks it".
+- `wreckage.test`, including "sailing through wreckage adds its gold and blocks to her store at once".
+- `wonder-guns.test`, `acts.test` and the duel tests.
+- The fleet tests: `fleet`, `fort-play`, `fort-hulls`, `hulls`, `old-fight`, `pier-helm` and `fleet.scene`.
+  `fleet.sizing` (300 seeds against longships on water) was not run: it does not reach the land-foe change.
+- 13 touched scenes opened on seed 7: colossus-guns (four guns standing), colossus, colossus-under, duel, duel-lost,
+  duel-two, fleet-command, fleet-fort, gun, gun-chase, red-fort, squads-fort and wreckers-rock.
+- eslint and tsc are clean. The Free line is unchanged (`78d81893…`).
+
+**Pictures** (`.context/slice-02/`, each opened):
+- `blast.png`: her ball breaking the west tower by the Colossus's leg, with dust and dark chunks in the air.
+- `tower-falls.png`: one place before and after. On the left, the tower and its cannon; on the right, dust and
+  chunks where they stood.
+- `guns.png`: the guns' balls in the air over her galleon and cogs in the harbour mouth, and gun tower 3 standing
+  east of the leg. The two towers in reach of her are behind the legs in every view the headless helm camera gives.
+  So this shows their fire, not a muzzle.
+- `pickup.png`: one raft taken, "+50 gold", the coin rising, and a second raft afloat by her bow. The script laid
+  both rafts ahead of her (`leave`), then she sailed through the first.

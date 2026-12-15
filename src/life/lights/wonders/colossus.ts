@@ -160,7 +160,31 @@ function build(): Wonder {
     if (h === 0 || h >= 3 || b.world.blocks.has(b.cell(x, h, z))) return;
     if (roll() < 0.16) attempt(() => b.block('tree', x, h, z));
   });
+  guns(b);
   return handOver(b, ACROSS, light);
+}
+
+/**
+ * (Slice 02) Its guns of blocks: a stone tower GUN_TOWER storeys high with a cannon on its top, on the ring at each
+ * of GUNS (degrees round the basin's middle, −90 the mouth), as far out on the ring as free ground allows. Built
+ * last, on ground nothing else took, so the rest of the harbour is as it was. They are its guard
+ * (src/life/lights/fighting/wonder-guns): they fire on her ships in reach, a tower blasted to rubble loses its gun,
+ * and while one stands the light in the giant's hand cannot be lit.
+ */
+const GUNS = [-128, -52, -8, -172] as const, GUN_TOWER = 4;
+function guns(b: ReturnType<typeof builder>): void {
+  for (const deg of GUNS) {
+    const t = (deg * Math.PI) / 180;
+    for (let r = RING - 1; r >= BASIN + 1.5; r -= 0.5) {
+      const x = Math.round(M + Math.cos(t) * r), z = Math.round(BZ + Math.sin(t) * r);
+      const h = b.ground(x, z);
+      if (h === 0 || Math.abs(x - M) <= CHANNEL + 1 || b.world.blocks.has(b.cell(x, h, z))) continue;
+      let up = 0;
+      while (up < GUN_TOWER && attempt(() => b.block('tower', x, h + up, z, { color: PLINTH }))) up++;
+      if (up === GUN_TOWER) attempt(() => b.block('cannon', x, h + up, z));
+      break;
+    }
+  }
 }
 
 /** The giant's parts a test can check: where the channel runs. */
