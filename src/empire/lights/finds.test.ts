@@ -7,7 +7,7 @@ import { createEmpire, type Empire, type EmpireEvents, type Find } from '../ligh
 import { BEACON_REACH } from '../light';
 import { goalOf } from './shared/chapters';
 import { town } from './testing';
-import { BEACON, BOAT_REPAIR, KIT, SALVAGE, SPECIAL } from './tuning';
+import { BEACON, BOAT_REPAIR, SALVAGE, SPECIAL } from './tuning';
 
 const FINDS: Find[] = [
   { id: 'w1', kind: 'wreck', x: 90, z: 90, landmass: 0 },
@@ -57,13 +57,10 @@ describe('finds', () => {
   });
 
   test('a wreck, the timber and a fragment are salvaged once each, after being seen; others are not salvage', () => {
-    const e = inChapter3(BOAT_REPAIR + KIT.grapnel);
+    const e = inChapter3(BOAT_REPAIR);
     e.repairBoat();
     expect(e.salvage('w1')).toBeNull(); // not seen yet
     for (const f of FINDS) e.found(f.id);
-    expect(e.salvageWhy('w1')).toBe('no-grapnel');
-    expect(e.salvage('w1')).toBeNull(); // no grapnel aboard
-    expect(e.fitOut('grapnel')).toBe(true);
     expect(e.salvage('w1')).toEqual(SALVAGE.wreck);
     expect(e.salvage('w1')).toBeNull();
     expect(e.salvage('t1')).toEqual(SALVAGE.timber);
@@ -148,7 +145,6 @@ describe('saved', () => {
   test('the boat, what was seen, salvaged, relit and mended come back; the beacons give their lights at once', () => {
     const e = inChapter3(5000);
     e.repairBoat();
-    e.fitOut('grapnel');
     for (const f of FINDS) e.found(f.id);
     e.salvage('w1');
     e.relight('b1');

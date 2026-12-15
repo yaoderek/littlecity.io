@@ -35,14 +35,15 @@ export interface SeaState {
 }
 
 export function newSea(): SeaState {
-  return { kit: { oil: false, glass: false, grapnel: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false };
+  return { kit: { oil: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false };
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {});
 const kitOf = (x: unknown, all: boolean): Record<KitPiece, boolean> => {
   const k = rec(x);
-  return { oil: all || k.oil === true, glass: all || k.glass === true, grapnel: all || k.grapnel === true };
+  // An old save's spyglass and grapnel (cut in Slice 03) are read and dropped.
+  return { oil: all || k.oil === true };
 };
 
 /** Sea's part of a saved state read back. `mended`: the save's boat is mended (an older save then has all the kit). */

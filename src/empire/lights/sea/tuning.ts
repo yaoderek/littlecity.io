@@ -7,10 +7,10 @@ import { CHAIN } from '../lighthouses/tuning';
 /** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
 export const BOAT_REPAIR = 150;
 
-/** The kit, bought once each after the mend and kept with the boat: lamp oil (needed to cast off), the spyglass (far shapes), the grapnel (salvage). A minute each of the flagged town's gold (1.28 g/s: 47 s, 62 s, 62 s). */
-export const KIT = { oil: 60, glass: 80, grapnel: 80 } as const;
+/** The kit, bought once after the mend and kept with the boat: lamp oil (needed to cast off), 47 s of the flagged town's gold (1.28 g/s). Slice 03 cut the spyglass and the grapnel; an old save's are read and dropped. */
+export const KIT = { oil: 60 } as const;
 export type KitPiece = keyof typeof KIT;
-export const KIT_PIECES: readonly KitPiece[] = ['oil', 'glass', 'grapnel'];
+export const KIT_PIECES: readonly KitPiece[] = ['oil'];
 
 /** Lit water: the sea within this many columns of the home pier, a lit lighthouse, a relit beacon or a sea light. Calm and bright. */
 export const LIT_WATER = 30;
@@ -35,8 +35,8 @@ export type CraftKind = keyof typeof CRAFT;
 /** The dinghy, after a foundering: sees this far, runs at `run` while her heading is within `cone` degrees of the nearest light, and is home within `home` columns of a lit pier or lit beach. */
 export const DINGHY = { sight: 10, run: 2.0, cone: 45, home: 4 } as const;
 
-/** Far shapes over the mist: this many columns, or with the spyglass aboard. */
-export const FAR_SIGHT = { plain: 90, glass: 180 } as const;
+/** Far shapes over the mist: this many columns, for every craft (Slice 03 cut the spyglass). */
+export const FAR_SIGHT = 90;
 
 
 /**

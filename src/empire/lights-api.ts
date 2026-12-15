@@ -628,16 +628,16 @@ export interface Empire {
   mend(id: string): boolean;
 
   // ── Sea: the voyage's rules (src/empire/lights/sea/: lit water, the lamp, the kit, foundering, the tow) ──
-  /** The first boat's kit: lamp oil (needed to cast off), the spyglass, the grapnel. Each bought once and kept. */
+  /** The first boat's kit: lamp oil (needed to cast off), bought once and kept. */
   readonly kit: Readonly<Record<KitPiece, boolean>>;
   /** Buy a piece of kit for the mended boat (KIT's gold). False: not mended, already aboard, or too little gold. */
   fitOut(piece: KitPiece): boolean;
   /** Why a craft cannot cast off now (`no-oil`: the first boat has no lamp oil), or null. `going`: she casts off now (null), and the first boat's steps are done (Sea 15). */
   castOff(craft?: 'first' | number, going?: boolean): 'no-oil' | 'unmended' | null;
-  /** How far a craft sees far shapes over the mist: 90 columns, 180 with the spyglass (ships from a yard carry one). */
+  /** How far a craft sees far shapes over the mist: 90 columns for every craft. */
   farSight(craft?: 'first' | number): number;
-  /** Why a seen find cannot be salvaged now: `no-grapnel` for a wreck or the timber with no grapnel aboard any craft; null when it can be. */
-  salvageWhy(id: string): 'no-grapnel' | 'unseen' | 'done' | 'not-salvage' | null;
+  /** Why a seen find cannot be salvaged now, or null when it can be. */
+  salvageWhy(id: string): 'unseen' | 'done' | 'not-salvage' | null;
   /** Lit water's sources the rules know (relit beacons, lit lighthouses and forts, the sea lights); the shell adds the home pier. */
   litWater(): readonly SeaLight[];
   /** Sea lights (the lightship, bell buoys), saved: lit water of their own reach. */

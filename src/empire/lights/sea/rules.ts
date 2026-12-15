@@ -86,8 +86,6 @@ export function installSea(ctx: Ctx): void {
 export function seaApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
   const emit = ctx.emit;
-  /** A grapnel aboard: the first boat's, or any shipyard ship afloat (they are launched with all three). */
-  const grapnel = (): boolean => s.sea.kit.grapnel || s.ships.some((sh) => sh.state !== 'building');
   /** A quarter of her kind's price (the first boat's: 40 gold). */
   /**
    * (Sea 15) A pier of hers stands at home with water at its end for her to lie afloat (./steps.ts `homePier`).
@@ -154,15 +152,15 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       }
       return null;
     },
-    farSight(craft = 'first') {
-      return craft !== 'first' || s.sea.kit.glass ? FAR_SIGHT.glass : FAR_SIGHT.plain;
+    farSight() {
+      return FAR_SIGHT;
     },
     salvageWhy(id) {
       const f = ctx.findsById.get(id);
       if (!f || !(f.kind in SALVAGE)) return 'not-salvage';
       if (!s.seen.includes(id)) return 'unseen';
       if (s.salvaged.includes(id)) return 'done';
-      return f.kind !== 'fragment' && !grapnel() ? 'no-grapnel' : null;
+      return null;
     },
     litWater() {
       const fire = ctx.fireLight();
@@ -196,7 +194,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         s.ships = s.ships.filter((x) => x !== sh);
         if (s.flagship === sh.id) s.flagship = null;
       }
-      const kit = sh ? { oil: true, glass: true, grapnel: true } : { ...s.sea.kit };
+      const kit = sh ? { oil: true } : { ...s.sea.kit };
       s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, kit, hold: {} });
       emit('changed', null);
       return id;
@@ -217,7 +215,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       const f = ctx.findsById.get(id);
       if (!f || !s.seen.includes(id) || s.salvaged.includes(id)) return null;
       const pay = SALVAGE[f.kind as keyof typeof SALVAGE];
-      if (!pay || (f.kind !== 'fragment' && !grapnel())) return null;
+      if (!pay) return null;
       s.salvaged.push(id);
       const at = key(f.x, 0, f.z);
       if (pay.gold > 0) ctx.payGold(pay.gold, at, 'salvage');

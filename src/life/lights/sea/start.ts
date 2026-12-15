@@ -20,8 +20,8 @@
 //     set toward it; she steers herself until the player steers);
 //   - (Sea, order 03) tells the mist's shaders of the sea (render/cloud.ts `setSeaLook`: where the water is lit,
 //     how heavy the sea is) and of her lamp (render/mist.ts `setLampReach`), and at the helm draws what stands
-//     above the mist (./horizon.ts): dead and lit towers within far sight (90 columns; 180 while Space is held
-//     with the glass aboard), home's glow, and the answering light when a beacon is relit, which also marks the
+//     above the mist (./horizon.ts): dead and lit towers within far sight (90 columns; Slice 03 cut the
+//     spyglass), home's glow, and the answering light when a beacon is relit, which also marks the
 //     next lighthouse on the map (the rules' `found`).
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
@@ -764,13 +764,12 @@ export function startSea(host: SeaHost): Sea {
       const short = Math.ceil(KIT[piece] - empire.gold);
       // (Sea 16b) The oil's is the guide's note already ("Earn … more gold for it"): a shake alone.
       if (piece === 'oil' && boatStep()?.step === 'oil') return;
-      sayLack(short > 0 ? firstBoat.line('firstboat.kit-short', { name: tagName(piece), short }) : t('Not enough gold'));
+      sayLack(short > 0 ? firstBoat.line('firstboat.kit-short', { name: kitLines.line('kit.oil'), short }) : t('Not enough gold'));
     });
     b.el.classList.add('lc-sea-tag');
     return b;
   };
-  const tags: Record<KitPiece, Bubble> = { oil: tagOf('oil'), glass: tagOf('glass'), grapnel: tagOf('grapnel') };
-  const tagName = (piece: KitPiece): string => kitLines.line(piece === 'oil' ? 'kit.oil' : piece === 'glass' ? 'kit.glass' : 'kit.grapnel');
+  const tags: Record<KitPiece, Bubble> = { oil: tagOf('oil') };
   // A click on her as she lies: the helm, or (no oil aboard) the oil's crate hops.
   const offHerTap = addTapTargets(view.stage, () => herTap);
   const herTap = [
@@ -1058,10 +1057,7 @@ export function startSea(host: SeaHost): Sea {
     }
     return out;
   };
-  // Space held: the glass to her eye (far sight doubled, with the glass aboard).
-  let glass = false;
   const onKey = (e: KeyboardEvent): void => {
-    if (e.code === 'Space') glass = e.type === 'keydown';
     // After a landfall's lifted view, W gives the helm back (as a click on her does).
     const el = e.target as HTMLElement | null;
     if (e.type === 'keydown' && e.code === 'KeyW' && helmBack && host.jobs.frame.active === null && !e.repeat && !(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) void takeHelm();
@@ -1112,11 +1108,8 @@ export function startSea(host: SeaHost): Sea {
       },
     },
   ];
-  const onBlur = (): void => void (glass = false);
   window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKey);
-  window.addEventListener('blur', onBlur);
-  let sight = empire.farSight() > 90 ? 90 : empire.farSight();
+  let sight = empire.farSight();
   let heavyShown = 0;
   const offRelit = empire.on('relit', (r) => {
     // The answering light: the beam from the lamp that caught, the next lighthouse pencilled in and marked.
@@ -1322,7 +1315,7 @@ export function startSea(host: SeaHost): Sea {
           tag.el.hidden = true;
           continue;
         }
-        fill(tag, kitLines.line('kit.tag', { name: tagName(piece), gold: KIT[piece] }));
+        fill(tag, kitLines.line('kit.tag', { name: kitLines.line('kit.oil'), gold: KIT[piece] }));
         // (Sea 16) While the lamp oil is her step its tag is the one marked; every other tag is quieter (sea.css,
         // by the layer's `data-boat`), the gun's too.
         tag.el.classList.toggle('lc-sea-asked', asked === 'oil' && piece === 'oil');
@@ -1531,7 +1524,7 @@ export function startSea(host: SeaHost): Sea {
       const sw = W(), sh = H();
       const far = empire.farSight();
       const closed = met?.effect.sight ?? Infinity;
-      sight += (Math.min(closed, glass ? far : Math.min(90, far)) - sight) * Math.min(1, dt * 2.5);
+      sight += (Math.min(closed, far) - sight) * Math.min(1, dt * 2.5);
       if (eye && host.jobs.frame.active === 'helm') horizon.draw({ w: sw, h: sh, dt, project: (p) => projectEye(eye, p, sw, sh), from: b, sight, things: standing() });
       else if (horizon.answering() && host.jobs.frame.active === null && !eye) {
         const to = horizon.answering()!.id;
@@ -1584,8 +1577,6 @@ export function startSea(host: SeaHost): Sea {
       setAtHelm(false);
       setBringingIn(false);
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKey);
-      window.removeEventListener('blur', onBlur);
       horizon.dispose();
       setSeaLook(null);
       setLampReach(null);

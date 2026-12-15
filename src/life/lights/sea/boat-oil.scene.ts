@@ -8,7 +8,7 @@ import { boatLook, herPier, tellSea, wrecked } from './scenes';
 export default defineScene({
   id: 'boat-oil',
   name: 'No lamp oil aboard',
-  sees: 'Chapter 3, the boat mended at her pier, no kit aboard, 100 gold. The lamp oil\'s crate is marked and the note says she cannot leave the light without it; the spyglass and the grapnel keep quieter tags.',
+  sees: 'Chapter 3, the boat mended at her pier, no kit aboard, 100 gold. The lamp oil\'s crate is marked and the note says she cannot leave the light without it.',
   from: 'voyage',
   make({ st, state, seed }) {
     wrecked(st, 250);

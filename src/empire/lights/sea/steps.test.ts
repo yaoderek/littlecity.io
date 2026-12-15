@@ -228,7 +228,7 @@ describe('no town is stranded', () => {
 
   test('a mended save with no oil yet: the pier and the mend read done, the oil is next', () => {
     const o = old();
-    const e = coast(500, house, isSea, { ...o, sea: { kit: { oil: false, glass: false, grapnel: false } } });
+    const e = coast(500, house, isSea, { ...o, sea: { kit: { oil: false } } });
     expect(e.boat.repaired).toBe(true);
     expect(e.boatSteps().map((x) => [x.step, x.done])).toEqual([
       ['pier', true],

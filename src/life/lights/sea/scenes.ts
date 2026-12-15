@@ -81,15 +81,15 @@ export function seaSpot(st: Stage, seed: number, dark: number, bow: 'beacon' | '
  * out of the snapshot again, as a boat just mended has it: the oil's crate stands on the pier).
  */
 export function unfitted(st: Stage): void {
-  const s = st.e.snapshot() as { sea: { kit: Record<'oil' | 'glass' | 'grapnel', boolean> } };
-  s.sea.kit = { oil: false, glass: false, grapnel: false };
+  const s = st.e.snapshot() as { sea: { kit: Record<'oil', boolean> } };
+  s.sea.kit = { oil: false };
   st.e = st.fresh(s);
   st.look();
 }
 
-/** The first boat's whole kit aboard (WRITTEN: the gold it costs, what the player earned; the rules' own fitting out). */
+/** The first boat's whole kit (her lamp oil) aboard (WRITTEN: the gold it costs, what the player earned; the rules' own fitting out). */
 export function fitted(st: Stage): void {
-  for (const piece of ['oil', 'glass', 'grapnel'] as const) {
+  for (const piece of ['oil'] as const) {
     if (st.e.kit[piece]) continue;
     st.grant({ gold: 400 });
     st.e.fitOut(piece);
@@ -112,10 +112,10 @@ export function tellSea(st: Stage): void {
  */
 export function wrecked(st: Stage, gold: number): void {
   for (const [c, b] of [...st.b.world.blocks]) if ((b as { kind?: string }).kind === 'dock') st.b.erase(keyX(c), keyY(c), keyZ(c));
-  const s = st.e.snapshot() as { boatRepaired?: boolean; gold: number; sea: { kit: Record<'oil' | 'glass' | 'grapnel', boolean>; sailed?: boolean } };
+  const s = st.e.snapshot() as { boatRepaired?: boolean; gold: number; sea: { kit: Record<'oil', boolean>; sailed?: boolean } };
   s.boatRepaired = false;
   s.gold = gold;
-  s.sea.kit = { oil: false, glass: false, grapnel: false };
+  s.sea.kit = { oil: false };
   s.sea.sailed = false;
   st.e = st.fresh(s);
   tellSea(st);
