@@ -37,8 +37,8 @@ describe('the steps as data', () => {
     }
   });
 
-  test('a chapter is marked once at its beginning, for chapters 2 to 7', () => {
-    for (let n = 2; n <= 7; n++) expect(STEPS.find((s) => s.id === `chapter-${n}`)?.text(factsAt())).toContain(`Chapter ${n}:`);
+  test('(Slice 01b) no chapter card: no step names a chapter', () => {
+    for (let n = 2; n <= 7; n++) expect(STEPS.some((s) => s.id === `chapter-${n}`)).toBe(false);
   });
 });
 
@@ -117,10 +117,7 @@ describe('one thing at a time', () => {
   test('a note that is only read waits, and passes by itself only once another step waits', () => {
     const p = fresh();
     p.taught = new Set(taughtBefore(STEPS, 2));
-    expect(show(p, morning)).toBe('chapter-2');
-    expect(show(p, morning, READ - 1)).toBe('chapter-2');
-    expect(show(p, morning, 2)).toBe('stall-save');
-    expect(p.taught.has('chapter-2')).toBe(true);
+    expect(show(p, morning)).toBe('stall-save');
     // A tree's hand with Blocks to spare is not a step: it is offered, never taught.
     expect(show(p, { ...morning, hands: { tree: true } })).toBe('stall-save');
     // No gold for the stall: the first step toward it, which stays.
@@ -150,13 +147,6 @@ describe('one thing at a time', () => {
     expect(advance(STEPS, factsAt({ taught: p.taught, ...broke, hands: { tree: true } }), p, 30, { paused: true }).step).toBeNull();
     expect(advance(STEPS, factsAt({ taught: p.taught, ...broke, blocks: 2, seen: seen('felled') }), p, 30, { paused: true }).step).toBeNull();
     expect(p.taught.has('tree')).toBe(false);
-  });
-
-  test('with nothing else to say, a read note stays until "next"', () => {
-    const p = fresh();
-    p.taught = new Set(STEPS.map((s) => s.id).filter((id) => id !== 'chapter-6'));
-    expect(show(p, { chapter: 6 })).toBe('chapter-6');
-    expect(show(p, { chapter: 6 }, READ * 3)).toBe('chapter-6');
   });
 
   test('a step that stops being wanted after a while on screen counts as taught; a glimpse does not', () => {
@@ -199,12 +189,11 @@ describe('remembered and replayable', () => {
     expect(taughtBefore(STEPS, 1)).toEqual([]);
   });
 
-  test('chapter 3 from an old save: the chapter, then the boat, the helm, then the beacon once she is left', () => {
+  test('chapter 3 from an old save: the boat, the helm, then the beacon once she is left', () => {
     const p = fresh();
     p.taught = new Set(taughtBefore(STEPS, 3));
     const at = { chapter: 3, night: 1, placed: 9, blocks: 30, gold: 2000 };
-    expect(show(p, at)).toBe('chapter-3');
-    expect(show(p, at, READ)).toBe('boat-mend');
+    expect(show(p, at)).toBe('boat-mend');
     expect(show(p, { ...at, boat: { repaired: true, cost: 20 } })).toBe('boat-cast-off');
     expect(advance(STEPS, factsAt({ taught: p.taught, ...at, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') }), p, 1, { paused: true }).step).toBeNull();
     expect(show(p, { ...at, boat: { repaired: true, cost: 20 }, seen: seen('helm') })).toBe('beacon');
@@ -268,7 +257,7 @@ describe('the marked ground for the first roof', () => {
   });
 });
 
-describe("nothing over the sea but the sea (Platform 07): the chapter's card waits until she is left", () => {
+describe("nothing over the sea but the sea (Platform 07): a note waits until she is left", () => {
   /** The guide's frame looks every 0.2 s. */
   const TURN = 0.2;
   /** Chapter 3 at the dead beacon, the boat mended and the helm known: everything before chapter 4 taught. */
@@ -292,82 +281,39 @@ describe("nothing over the sea but the sea (Platform 07): the chapter's card wai
     expect(outOfSight({ map: false, hud: false, helm: false })).toBe(false);
   });
 
-  test('a chapter turned at the helm is owed, said within a second of her being left, and only once', () => {
+  test('a note wanted at the helm is owed, said within a second of her being left', () => {
     const p = past(4);
-    p.taught.delete('chapter-4');
-    expect(play(p, { chapter: 3 }, 5, { helm: true }).every((x) => x === null)).toBe(true);
-    // The beacon relit: chapter 4 turns while she is still at the helm.
-    expect(play(p, { chapter: 4, seen: seen('helm', 'relit') }, 30, { helm: true }).every((x) => x === null)).toBe(true);
-    expect(p.taught.has('chapter-4')).toBe(false);
-    // Left: on the guide's first turn (it shows after its swap, 0.38 s: well within a second).
-    const ashore = play(p, { chapter: 4, seen: seen('helm', 'relit') }, READ + 1);
-    expect(ashore[0]).toBe('chapter-4');
-    // Read while the trader's wait stands behind it, it passes and is taught.
-    expect(ashore.at(-1)).toBe('trader-wait');
-    expect(p.taught.has('chapter-4')).toBe(true);
-    // To the helm and back again: never a second time.
-    play(p, { chapter: 4 }, 10, { helm: true });
-    expect(play(p, { chapter: 4 }, 5)).not.toContain('chapter-4');
-  });
-
-  test('two chapters turned while she was away: only the latest is said', () => {
-    const p = past(4);
-    p.taught.delete('chapter-4');
-    play(p, { chapter: 4 }, 10, { helm: true });
-    play(p, { chapter: 5, people: 30 }, 10, { helm: true });
-    // (The passed chapter's card is done by that route, unseen.)
-    expect(p.taught.has('chapter-4')).toBe(true);
-    const ashore = play(p, { chapter: 5, people: 30 }, 2);
-    expect(ashore[0]).toBe('chapter-5');
-    expect(ashore).not.toContain('chapter-4');
-  });
-
-  test('a card already up when she takes a helm is put away, keeps its time, and comes back the same way', () => {
-    const p = past(4);
-    p.taught.delete('chapter-4');
-    expect(play(p, { chapter: 4 }, 3).every((x) => x === 'chapter-4')).toBe(true);
-    const time = p.shownFor;
-    expect(play(p, { chapter: 4 }, 60, { helm: true }).every((x) => x === null)).toBe(true);
-    expect(p.showing).toBe('chapter-4');
-    expect(p.shownFor).toBe(time);
-    expect(p.taught.has('chapter-4')).toBe(false);
-    expect(play(p, { chapter: 4 }, TURN)).toEqual(['chapter-4']);
-    expect(p.shownFor).toBeCloseTo(time + TURN, 5);
-  });
-
-  test('in a fight or a film the card waits just the same', () => {
-    const p = past(4);
-    p.taught.delete('chapter-4');
-    expect(play(p, { chapter: 4 }, 20, { hud: true }).every((x) => x === null)).toBe(true);
-    expect(play(p, { chapter: 4 }, TURN)).toEqual(['chapter-4']);
-  });
-
-  test("the card is said before an older note still waiting (never held back), and that note comes after", () => {
-    const p = past(4);
-    p.taught.delete('chapter-4');
     p.taught.delete('almanac');
-    // (An almanac never opened: chapter 1's note is still wanted in chapter 3.)
-    expect(play(p, { chapter: 3, found: 1 }, 1)).toEqual(Array(5).fill('almanac'));
-    play(p, { chapter: 4, found: 1 }, 5, { helm: true });
-    expect(play(p, { chapter: 4, found: 1 }, TURN)).toEqual(['chapter-4']);
-    expect(play(p, { chapter: 4, found: 1 }, READ + 1).at(-1)).toBe('almanac');
+    expect(play(p, { chapter: 4, found: 1 }, 30, { helm: true }).every((x) => x === null)).toBe(true);
+    expect(play(p, { chapter: 4, found: 1 }, 1)[0]).toBe('almanac');
   });
 
-  test('saved and loaded at the helm with the card owed: it shows once on landing, and not after the next load', () => {
+  test('a note already up when she takes a helm is put away, keeps its time, and comes back the same way', () => {
     const p = past(4);
-    p.taught.delete('chapter-4');
-    play(p, { chapter: 4 }, 10, { helm: true });
-    // (Through JSON, as a save is read.)
-    const kept = JSON.parse(JSON.stringify(keptOf(p, false)));
-    const loaded = progressFrom(kept, false, 4);
+    p.taught.delete('almanac');
+    expect(play(p, { chapter: 4, found: 1 }, 1).every((x) => x === 'almanac')).toBe(true);
+    const time = p.shownFor;
+    expect(play(p, { chapter: 4, found: 1 }, 60, { helm: true }).every((x) => x === null)).toBe(true);
+    expect(p.showing).toBe('almanac');
+    expect(p.shownFor).toBe(time);
+    expect(play(p, { chapter: 4, found: 1 }, TURN)).toEqual(['almanac']);
+  });
+
+  test('in a fight or a film the note waits just the same', () => {
+    const p = past(4);
+    p.taught.delete('almanac');
+    expect(play(p, { chapter: 4, found: 1 }, 20, { hud: true }).every((x) => x === null)).toBe(true);
+    expect(play(p, { chapter: 4, found: 1 }, TURN)).toEqual(['almanac']);
+  });
+
+  test('saved and loaded at the helm with a note owed: it shows on landing', () => {
+    const p = past(4);
+    p.taught.delete('almanac');
+    play(p, { chapter: 4, found: 1 }, 10, { helm: true });
+    const loaded = progressFrom(JSON.parse(JSON.stringify(keptOf(p, false))), false, 4);
     expect(loaded.had).toBe(true);
-    expect(loaded.off).toBe(false);
-    expect(play(loaded.progress, { chapter: 4 }, 120, { helm: true }).every((x) => x === null)).toBe(true);
-    expect(play(loaded.progress, { chapter: 4 }, TURN)).toEqual(['chapter-4']);
-    // Read ("next").
-    loaded.progress.taught.add('chapter-4');
-    const again = progressFrom(JSON.parse(JSON.stringify(keptOf(loaded.progress, false))), false, 4);
-    expect(play(again.progress, { chapter: 4 }, 5)).not.toContain('chapter-4');
+    expect(play(loaded.progress, { chapter: 4, found: 1 }, 120, { helm: true }).every((x) => x === null)).toBe(true);
+    expect(play(loaded.progress, { chapter: 4, found: 1 }, TURN)).toEqual(['almanac']);
   });
 
   test("at a helm the guide's step is unchanged over 120 s: nothing advances, times out or counts as seen; left, it is where it was", () => {

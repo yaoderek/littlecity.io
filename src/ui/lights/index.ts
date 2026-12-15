@@ -42,14 +42,12 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, metTownNear, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createMendCursor } from './mend';
-import { createWishes } from './wanted';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import { isMischiefTool } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
-import chainLines from './guide/chain.lines';
 import { createFlagName, townName } from './guide/town-name';
 import { flagOn, RAISE } from '@/life/lights/flag.system';
 // Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
@@ -92,6 +90,21 @@ export interface LightsHost {
 const PEEK_MS = 6000;
 /** (Home 09) A Discovery's stars are drawn about this many px across whatever the zoom (Free build's STAR_PX). */
 const STAR_PX = 24;
+/**
+ * (Slice 01b) One thing on screen: what asks for her attention, first to last. The first group that wants the
+ * screen shows; the ones after it wait (hidden, their own time running on), so a card never stacks on a card.
+ * A line answering her own press (a toast) comes first, then a find or a Discovery told once, the passing line
+ * under the count, the guide's note, and last the goal line peeking out under the count.
+ */
+const ONE_THING: readonly { wants: string; hide: string }[] = [
+  { wants: '.lc-toast', hide: '.lc-toasts' },
+  { wants: '.lc-unlock', hide: '.lc-unlock' },
+  { wants: '[data-ui="count-line"]', hide: '[data-ui="count-line"]' },
+  { wants: '[data-ui="tutor-note"].lc-tutor-in', hide: '[data-ui="tutor"]' },
+  { wants: '[data-ui="goal-line"]', hide: '[data-ui="goal-line"]' },
+];
+/** (Slice 01b) Frames between looks at the keys' line beside the build bar. */
+const KEYS_EVERY = 20;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
 const MAP_ZOOM = 0.5;
 
@@ -273,6 +286,31 @@ export function createLightsUi(o: {
     const cell = o.cellAt!(x, y);
     return cell === null ? null : mendQuote(view.stage, cell);
   }) : null;
+  // (Slice 01b) One thing on screen (ONE_THING): the first group that wants the screen shows, the rest wait.
+  const showing = (n: HTMLElement): boolean => !n.closest('[hidden]') && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0.05;
+  const oneThing = (): void => {
+    if (!root) return;
+    let taken = false;
+    for (const g of ONE_THING) {
+      const wants = [...root.querySelectorAll<HTMLElement>(g.wants)].some(showing);
+      for (const n of root.querySelectorAll<HTMLElement>(g.hide)) n.classList.toggle('lc-waits', taken);
+      if (wants) taken = true;
+    }
+  };
+  // (Slice 01b) The keys' line never lies over the build bar: it wraps in the room left of the bar.
+  let keysIn = 0;
+  const fitKeys = (): void => {
+    if (!root || ++keysIn < KEYS_EVERY) return;
+    keysIn = 0;
+    const keys = root.querySelector<HTMLElement>('.lc-keys');
+    const bar = root.querySelector<HTMLElement>('.lc-tray-card');
+    if (!keys) return;
+    const b = bar?.getBoundingClientRect();
+    const k = keys.getBoundingClientRect();
+    const room = b && b.width > 0 ? Math.floor(b.left - k.left - 14) : 0;
+    const want = room > 0 ? `${room}px` : '';
+    if (keys.style.maxWidth !== want) keys.style.maxWidth = want;
+  };
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
   const heldWas = new Map<string, number>();
   /** (Home 06b2) The Flags held last frame: the last one planted puts the tool down. */
@@ -379,23 +417,6 @@ export function createLightsUi(o: {
     if (d.gold > 0) pay.push(el('span', { attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: logbookLines.line('logbook.pay-gold', { gold: goldText(d.gold) }) })]));
     if (pay.length) node.append(el('span', { class: 'lc-unlock-pay', attrs: { 'data-ui': 'unlock-pay' } }, pay));
   };
-  // (Home 06b) A wish over a door: one small picture, the three worst at a time; a tap opens the almanac at
-  // the building that would answer it.
-  const wishes = view
-    ? createWishes({
-        empire,
-        worldToScreen: (p) => view.worldToScreen(p),
-        // (Home 06b3) The rules answer the tap (./guide/answer.ts): a note that points at the piece and a
-        // marked square, or the almanac with the maker's entry ringed.
-        open: (entry, w) => {
-          const r = guide?.asked(w) ?? null;
-          if (r?.note) return;
-          only(asks);
-          almanac.openAt(r?.entry || entry);
-        },
-        label: () => chainLines.line('firstchain.wants'),
-      })
-    : null;
   let cardWas: string | null = null;
   // (Home 06b) At the Flag the town has a name: written over the banner as it goes up.
   const flagName = view
@@ -471,7 +492,6 @@ export function createLightsUi(o: {
   let dirty = true;
   offs.push(
     empire().on('changed', () => (dirty = true)),
-    empire().on('wishAnswered', (w) => wishes?.answered(w)),
     // (Blocks won bump the tile as their cards land; without a town on screen, at once.)
     empire().on('blocks', (b) => {
       dirty = true;
@@ -595,7 +615,6 @@ export function createLightsUi(o: {
       almanac.button.insertAdjacentElement('afterend', logbook.button);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
-      if (wishes) r.append(wishes.el);
       if (flagName) r.append(flagName.el);
       if (towns) r.append(towns.el);
       if (mend) r.append(mend.el);
@@ -709,7 +728,6 @@ export function createLightsUi(o: {
       }
       fire?.frame();
       towns?.frame(map);
-      wishes?.frame(map);
       if (view) flagName?.frame(flagOn(view.stage), map);
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
@@ -756,6 +774,8 @@ export function createLightsUi(o: {
         dirty = false;
         lightsTray.paint();
       }
+      oneThing();
+      fitKeys();
       // The open card follows the Empire a few times a second.
       if (++refreshIn >= 15) {
         refreshIn = 0;
@@ -775,7 +795,6 @@ export function createLightsUi(o: {
       finds?.dispose();
       towns?.dispose();
       raid?.dispose();
-      wishes?.dispose();
       flagName?.dispose();
       mend?.el.remove();
       fire?.dispose();

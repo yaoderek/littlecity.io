@@ -31,10 +31,9 @@ import { ripeTop } from '@/life/lights/ripe.system';
 import { holdDawn } from '@/life/lights/shore/runon';
 import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
-import type { Empire, Wish } from '../api';
+import type { Empire } from '../api';
 import { goldHere } from '../count';
 import { kindName } from '../words';
-import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
@@ -73,12 +72,6 @@ export interface Guide {
    * or (while the note asks for the fire) close enough under the arrow. The interface shows no piece's preview there.
    */
   overFire(origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean;
-  /**
-   * (Home 06b3) A wish's picture was tapped: the rules are asked what answers it (./answer.ts). With a `note`
-   * the guide says it and points (the piece on the bar, then a marked square); without, the caller opens the
-   * almanac at `entry`.
-   */
-  asked(w: Pick<Wish, 'home' | 'good' | 'at'>): Tapped;
   /** (Home 06b) The goal card's line from the first sale to the Flag (./steps.ts cardLine), or null: the rules' words. */
   card(): string | null;
   /** (Home 09) The logbook's To do now (./todo.ts): the card's line first, then the story's next stops. */
@@ -87,7 +80,7 @@ export interface Guide {
   isDone(id: string): boolean;
   /**
    * (Home 09) A to-do's line was tapped: the note says that step and points where it is done (the marked
-   * square, or the piece on the bar), as a wish's tap does, for a while or until it is done. False: none of
+   * square, or the piece on the bar), for a while or until it is done. False: none of
    * its steps can point now.
    */
   show(steps: readonly string[]): boolean;
@@ -143,8 +136,6 @@ export function createGuide(o: {
   const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next]);
   const arrow = el('div', { class: 'lc-tutor-point', attrs: { 'data-ui': 'tutor-point', 'aria-hidden': 'true', hidden: '' }, html: ARROW });
   const ring = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-ring', 'aria-hidden': 'true', hidden: '' } });
-  // (Home 06b5) The bubble over the door a note calls "this door" (the wish she tapped), ringed as a tray piece is.
-  const doorRing = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-door', 'aria-hidden': 'true', hidden: '' } });
   const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ghost.setAttribute('class', 'lc-tutor-ghost');
   ghost.setAttribute('data-ui', 'tutor-ghost');
@@ -161,7 +152,7 @@ export function createGuide(o: {
   ghost.style.display = 'none';
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
-  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, doorRing, arrow, note]);
+  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
   // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
   note.addEventListener('pointerdown', (e) => o.openLog && e.stopPropagation());
@@ -206,8 +197,6 @@ export function createGuide(o: {
     if (ev.target.closest('[data-ui="almanac-open"]')) seen.add('almanac');
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
     if (ev.target.closest('[data-ui="spar-hand"]')) seen.add('spar');
-    // (Home 06b) A wish's picture tapped: the almanac opens at what would answer it (../wanted.ts).
-    if (ev.target.closest('[data-ui="wish"]')) seen.add('wish');
     // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
     // picture (which takes no click: the ground under it does) or the ground inside its outline.
     if (progress.showing === 'afternoon' && ev instanceof MouseEvent && onPlot(ev.clientX, ev.clientY)) seen.add('plot');
@@ -307,12 +296,6 @@ export function createGuide(o: {
       flagOver = null;
     } else if (flagSeen) flagOver ??= performance.now();
     const chained = e.knows('chain');
-    // (Home 06b3) The tapped wish's note stands while the rules still give that answer, a minute at most.
-    if (asking) {
-      const r = answerOf(e, asking.w);
-      if (!r.note || performance.now() - asking.since > ASKED_MS) asking = null;
-      else asking.said = r.note;
-    }
     const mill = specials.find((s) => s.piece === 'windmill');
     return {
       chapter: e.chapter,
@@ -331,7 +314,7 @@ export function createGuide(o: {
       inHand: o.tray()?.inHand ?? null,
       fire: { level: e.fire.level, price: e.fire.price },
       stall: stall || stalls.length ? { price: stall?.price ?? 0, blocks: e.priceInBlocks('stall'), held: stall?.held ?? 0, built: stalls.length, earning } : null,
-      knows: { people: e.knows('people'), orchard: e.knows('orchard'), gold: e.knows('gold'), buying: e.knows('buying'), chain: chained, wish: e.knows('wish'), flag: e.knows('flag') },
+      knows: { people: e.knows('people'), orchard: e.knows('orchard'), gold: e.knows('gold'), buying: e.knows('buying'), chain: chained, flag: e.knows('flag') },
       chain:
         e.chapter === 2 && !chained
           ? {
@@ -342,10 +325,8 @@ export function createGuide(o: {
               bakery: producers.some((p) => p.kind === 'bakery'),
             }
           : undefined,
-      wish: !!visible('[data-ui="wish"]'),
       flagOffered: flagOffered(e),
       offer: flagShort(e),
-      asked: asking?.said ?? null,
       flagFor: !flagSeen ? null : flagOver === null ? 0 : (performance.now() - flagOver) / 1000,
       sand: onSand().n,
       orchards: producers.filter((p) => p.kind === 'orchard').length,
@@ -392,14 +373,6 @@ export function createGuide(o: {
   const hers = (x: number, z: number): boolean => {
     const fire = o.source.fire;
     return !fire || Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) < TOWN;
-  };
-  /** (Home 06b3) The wish tapped last, and the rules' answer to it as the note says it. */
-  const ASKED_MS = 60_000;
-  let asking: { w: Pick<Wish, 'home' | 'good' | 'at'>; said: NonNullable<Tapped['note']>; since: number } | null = null;
-  const answerOf = (e: Empire, w: Pick<Wish, 'home' | 'good'>): Tapped => {
-    const ask = (e as Partial<Empire>).wishAnswer;
-    if (typeof ask !== 'function') return { note: null, entry: '' };
-    return tapped(ask.call(e, w), (piece) => piece === 'house' || e.specials().some((sp) => sp.piece === piece));
   };
   /**
    * (Home 06b3) A square is in plain sight: on the screen, and not under the tray, its tabs, the note or a
@@ -608,24 +581,6 @@ export function createGuide(o: {
     return sq(pick(seenFirst(around(ps).filter((q) => open(q.x, q.z, ps[0]) && canBlock(q.x, q.z, 'house'))), (q) => screenY(q.x, q.z)));
   };
   /**
-   * (Home 06b3) Where the piece in hand would answer the tapped wish: the open square in plain sight nearest
-   * that home's door where the rules say it would (`wouldAnswer`: on foot, never along the grid).
-   */
-  const findAnswer = (): (P2 & { y: number }) | null => {
-    if (!asking) return null;
-    const e = empire();
-    const w = asking.w;
-    const cx = keyX(w.at), cz = keyZ(w.at), reach = 10, piece = asking.said.piece;
-    const ok = (q: P2): boolean => !!e.wouldAnswer(w, piece as never, key(q.x, level(q.x, q.z), q.z))?.answers;
-    const see = inSight();
-    const cands: P2[] = [];
-    for (let x = cx - reach; x <= cx + reach; x++) for (let z = cz - reach; z <= cz + reach; z++) if ((x !== cx || z !== cz) && bare(x, z) && offFire(x, z) && canBlock(x, z, piece) && see({ x, z })) cands.push({ x, z });
-    cands.sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz));
-    // (The rules walk the town for each square asked: the nearest few dozen are enough.)
-    for (const q of cands.slice(0, 60)) if (ok(q)) return sq(q);
-    return null;
-  };
-  /**
    * Where the Flag goes (Home 06b2): on the fire's own ground, the open square nearest the fire (./spot.ts
    * `flagSpot`: never over water or up a cliff from the fire, clear of roofs, paths, a pencilled plot, the wreck).
    */
@@ -649,7 +604,7 @@ export function createGuide(o: {
       }),
     );
   };
-  const chainSq: { field?: (P2 & { y: number }) | null; mill?: (P2 & { y: number }) | null; plaza?: (P2 & { y: number }) | null; shop?: (P2 & { y: number }) | null; flag?: (P2 & { y: number }) | null; answer?: (P2 & { y: number }) | null } = {};
+  const chainSq: { field?: (P2 & { y: number }) | null; mill?: (P2 & { y: number }) | null; plaza?: (P2 & { y: number }) | null; shop?: (P2 & { y: number }) | null; flag?: (P2 & { y: number }) | null } = {};
 
   // ── the player's own pieces (the world's own are there before the first look) ──
   const base = o.game.world.blocks.size;
@@ -906,11 +861,6 @@ export function createGuide(o: {
         const q = chainSq.flag;
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
       }
-      case 'answer': {
-        if (chainSq.answer === undefined) chainSq.answer = findAnswer();
-        const q = chainSq.answer;
-        return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
-      }
       case 'loaves': {
         const ls = e.links();
         const l = ls.find((x) => x.good === 'loaves' && x.share > 0) ?? ls.find((x) => x.good === 'flour');
@@ -967,19 +917,6 @@ export function createGuide(o: {
       ring.style.borderRadius = !round || round === '0px' ? '12px' : `calc(${round.split(' ')[0]} + 4px)`;
     }
   };
-  /** (Home 06b5) The bubble over the tapped wish's door, while the note about it ("this door") is up: or null. */
-  const askedBubble = (): HTMLElement | null => {
-    if (!asking || noteUp() !== 'wish-answer') return null;
-    const w = asking.w;
-    const [ex, ey] = o.worldToScreen([keyX(w.at) + 0.5, keyY(w.at) * CELL_H + 1.35, keyZ(w.at) + 0.5]);
-    let best: HTMLElement | null = null, bestD = 24;
-    for (const n of document.querySelectorAll<HTMLElement>('[data-ui="wish"]')) {
-      if (n.dataset.good !== w.good) continue;
-      const d = Math.hypot(parseFloat(n.style.left) - ex, parseFloat(n.style.top) - ey);
-      if (d < bestD) [best, bestD] = [n, d];
-    }
-    return best;
-  };
   const point = (): void => {
     const host = parent();
     // One note at a time (Home 05c): while the guide's note is up, the brush's own tip (the length stepper's
@@ -988,7 +925,6 @@ export function createGuide(o: {
     if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
       hide(arrow);
       hide(ring);
-      hide(doorRing);
       ghost.style.display = 'none';
       return;
     }
@@ -1021,7 +957,6 @@ export function createGuide(o: {
         : target.world === 'plot' ? plot
         : target.world === 'field' || target.world === 'mill' || target.world === 'plaza' || target.world === 'shop' ? (chainSq[target.world] ?? null)
         : target.world === 'flagpole' ? (chainSq.flag ?? null)
-        : target.world === 'answer' ? (chainSq.answer ?? null)
         : target.world === 'pier' ? (pierInSight() ? (pierLeft()[0] ?? null) : null)
         : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
@@ -1073,9 +1008,6 @@ export function createGuide(o: {
       ringOn = true;
     }
     ring.dataset.kind = look ? 'look' : 'tap';
-    const door = askedBubble();
-    if (door) ringAt(door, r0, doorRing);
-    else hide(doorRing);
     if (!ringOn) hide(ring);
     if (!arrowOn) hide(arrow);
     ghost.style.display = ghostOn ? '' : 'none';
@@ -1139,10 +1071,10 @@ export function createGuide(o: {
           now = facts();
           // The marked squares are looked for again as the town and the hand change.
           if (spot && !written?.point?.(now).some((x) => 'world' in x && x.world === 'spot')) spot = null;
-          const key2 = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${now.inHand}|${now.plot}|${asking ? `${asking.w.home}${asking.said.kind}` : ''}`;
+          const key2 = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${now.inHand}|${now.plot}`;
           if (key2 !== besideKey) {
             besideKey = key2;
-            chainSq.field = chainSq.mill = chainSq.plaza = chainSq.shop = chainSq.flag = chainSq.answer = undefined;
+            chainSq.field = chainSq.mill = chainSq.plaza = chainSq.shop = chainSq.flag = undefined;
             pierRun = undefined;
             beside = null;
             onTop = null;
@@ -1262,23 +1194,6 @@ export function createGuide(o: {
       } catch (error) {
         console.error('lights: a to-do could not be shown', error);
         return false;
-      }
-    },
-    asked(w) {
-      try {
-        const r = answerOf(empire(), w);
-        asking = r.note ? { w: { home: w.home, good: w.good, at: w.at }, said: r.note, since: performance.now() } : null;
-        // Said again at each tap: the step is un-taught, and looked at on the next frame.
-        if (r.note) {
-          progress.taught.delete('wish-answer');
-          if (progress.showing === 'wish-answer') progress.shownFor = 0;
-          chainSq.answer = undefined;
-          frames = 0;
-        }
-        return r;
-      } catch (error) {
-        console.error('lights: a wish could not be answered', error);
-        return { note: null, entry: '' };
       }
     },
     again() {

@@ -546,10 +546,11 @@
 /* A passing line under the count never shows through a card standing there (the gold card, The town asks). */
 .lc-ui.lc-lights:has(.lc-gold-card:not([hidden]), .lc-town-asks:not([hidden]), .lc-trade-card:not([hidden]):not(.lc-trade-card-beside)) .lc-lights-line { visibility: hidden; }
 
-/* The layer the wishes over doors are drawn in (src/ui/lights/wanted.ts `createWishes`): never takes a click
-   itself, and hidden on the map. */
-.lc-wanted { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.lc-lights-map .lc-wanted { display: none; }
-
 /* The almanac's button takes a discovery's stars: a small bump as they land (src/ui/lights/index.ts). */
 .lc-lights [data-ui='guide-button'].lc-bump { animation: lc-coin-bump 0.36s ease-out; }
+
+/* (Slice 01b) One thing on screen (src/ui/lights/index.ts ONE_THING): what waits behind the one thing shown. */
+.lc-lights .lc-waits { visibility: hidden !important; }
+/* (Slice 01b) The keys' line wraps in the room left of the build bar (index.ts fitKeys), never over it. */
+.lc-lights .lc-keys { flex-wrap: wrap; row-gap: 4px; white-space: normal; }
+.lc-lights .lc-keys .lc-key { white-space: nowrap; }
