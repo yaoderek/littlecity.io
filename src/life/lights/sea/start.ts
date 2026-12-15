@@ -63,7 +63,8 @@ import gun, { type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
-import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
+import duelLines from '@/life/lights/fighting/duel/duel.lines';
+import duel, { boxOfFoe, type Duel, type LostWith } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
@@ -137,7 +138,7 @@ export interface Sea {
     /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
     foes: { id: string; x: number; z: number; heading?: number | null }[];
     /** (Fighting 10b, for the fight's tally) The falls of the last seconds, hers and the foes', the foes' rings, and her hull. */
-    falls: { hers: { at: number; hit: boolean }[]; theirs: { at: number; hit: boolean }[]; rings: { foe: string; x: number; z: number; r: number; in: number; closing: boolean }[]; hull: { hits: number; of: number; crippled: boolean } | null };
+    falls: { hers: { at: number; hit: boolean }[]; theirs: { at: number; hit: boolean }[]; rings: { foe: string; x: number; z: number; r: number; in: number; closing: boolean }[]; hull: { hits: number; of: number; sunk: boolean } | null };
     fight: { held: string; easing: boolean; mark: string | null; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
     /** Where the world's finds lie (for pictures: she is put beside one). */
     finds: { id: string; kind: string; x: number; z: number }[];
@@ -635,6 +636,11 @@ export function startSea(host: SeaHost): Sea {
   /** Columns a screen's height shows at zoom 1 (the 48-column island). */
   const pxPerColumn = (zoom: number): number => (view.canvas.clientHeight / 48) * zoom;
   const takeHelm = (): boolean => {
+    // (Fighting 12) Her first boat is lost and none is laid again: the shipyard is the way back to sea.
+    if (contentOf(empire, duel)?.firstLost && voyage.craft.kind === 'first') {
+      host.tell(duelLines.line('duel.to-yard'));
+      return false;
+    }
     const ok = host.jobs.frame.start('helm', helmTarget);
     // (Sea 16) Her first helm is her casting off: the rules mark it, and no boat step is asked again.
     if (ok && voyage.craft.kind === 'first' && boatNow.length > 0 && empire.castOff('first', true) === null) {
@@ -1249,7 +1255,7 @@ export function startSea(host: SeaHost): Sea {
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
-      // A crippled ship limps (order 10): her craft's share of its pace, the duel's, read for the ship at the helm.
+      // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
       (b as Boat).pace = contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1;
       voyage.step(dt, wind);
       const set = met?.effect.set;
@@ -1272,6 +1278,22 @@ export function startSea(host: SeaHost): Sea {
       }
       for (const l of landings) if (l.pennant < 1) l.pennant = Math.min(1, l.pennant + dt / 0.9);
       if (atHelm) helmBack = false;
+      // (Fighting 12) Sunk: once the view is dark she leaves the helm and is at her own pier, on foot; what went
+      // down with her is said once; with no ship to sail, the shipyard is named.
+      const dl = contentOf(empire, duel);
+      if (dl?.came && !dl.came.laid) {
+        if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+        else if (host.jobs.frame.active === null) {
+          const berth = voyage.berth;
+          if (voyage.craft.kind === 'first') Object.assign(voyage.boat as Boat, { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 });
+          easeView(berth.x, berth.z, 1.9, 0.05);
+          const lost = dl.layHome();
+          if (lost) host.tell(duelLines.line('duel.lost-with', { what: lostWords(lost) }));
+          if (dl.firstLost && dl.next() === null) host.tell(duelLines.line('duel.to-yard'));
+          helmBack = !dl.firstLost;
+          lifting = null;
+        }
+      }
       if (lifting) {
         if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
         else if (host.jobs.frame.active === null && !view.getEyeCamera()) {
@@ -1679,4 +1701,13 @@ export function startSea(host: SeaHost): Sea {
       layer.remove();
     },
   };
+}
+
+/** (Fighting 12) What went down with her, in words: "2 casks of oil, 3 blocks". */
+function lostWords(l: LostWith): string {
+  const parts: string[] = [];
+  if (l.oil > 0) parts.push(duelLines.line('duel.oil', { n: l.oil }));
+  if (l.blocks > 0) parts.push(duelLines.line('duel.blocks', { n: l.blocks }));
+  if (l.goods) parts.push(duelLines.line('duel.load'));
+  return parts.join(', ');
 }

@@ -1,7 +1,7 @@
 // Her fleet (Fighting, order 06a; order 11: it follows her). Pure. Drawn by 06b and 11.
 //
 // Nothing is picked and no order is clicked. She sails her own ship at the helm (`atHelmOf`); when she casts off
-// from home (FLEET.castOff columns off the home pier) every ship of hers afloat and not crippled sails with her: a
+// from home (FLEET.castOff columns off the home pier) every ship of hers afloat and whole sails with her: a
 // loose line abreast and astern of her (`stations`), FLEET.apart columns of water between hulls, at the slower of her
 // pace and theirs. Where a station lies over land a ship takes her wake instead. When she lets go of the helm they
 // lie where they are round her, or near home go home to their moorings. A ship is `'first'` (the first boat) or a
@@ -16,8 +16,8 @@
 // rule (src/life/lights/fighting/duel/): every ship out is claimed for the foes to see (`claimShips`), and so is a
 // ship moored where a foe's home holds her.
 //
-// Beaten: at her last hit a ship is crippled (the duel's): she leaves the line and makes for her mooring at the home
-// pier at her crippled pace; there she lies, seen by no foe, to be mended.
+// Beaten (Fighting 12): at her last hit a ship of hers goes down where she is and is lost for good (the duel's:
+// ../duel/duel.rules.ts `sink`, which takes her out of her ships); a sinking ship is seen by no foe and fires no more.
 //
 // Landing (the helm's E, ../../sea/acts/land.act.ts): `landAt(x, z)`, a point ashore within FLEET.shore columns of
 // water: the ships with her that carry squads run in to the water off it and set each squad down, one every
@@ -33,14 +33,14 @@
 // air, reloads and her target are not saved.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, claimShips, craftKey, crippledOf, FOE_HULL, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { atHelmOf, claimShips, craftKey, goneOf, FOE_HULL, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
-import { directionOf, headingOf, drawnHullOf as craftHull, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { directionOf, headingOf, drawnHullOf as craftHull, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
 
 export const FLEET = {
@@ -80,6 +80,13 @@ export const FLEET = {
   near: 5,
   /** (Order 11) Columns a second over her pace a ship gains on her station, for each column she lies off it. */
   gain: 0.8,
+  /**
+   * (Fighting 12) Water her hulls keep between them as drawn (edge to edge, hers at the helm among them), whatever
+   * else they are about: nearer, the one lower in her list is eased off along the line between them at up to `ease`
+   * columns a second (on the dev site, seed 7 at 16 s, her galleon and a cog astern were drawn into each other).
+   */
+  clear: 0.6,
+  ease: 4,
 } as const;
 
 /**
@@ -163,7 +170,7 @@ export interface FleetFall {
   hit: boolean;
 }
 
-/** What happened, for the drawing: a squad set down, a crippled ship going home, an order done. */
+/** What happened, for the drawing: a squad set down, a ship going home, an order done. */
 export interface FleetTold {
   what: 'landed' | 'home' | 'done';
   at: number;
@@ -194,7 +201,6 @@ export interface FleetShipView {
   /** (Order 11) Out with her, in her line or in a fight. */
   following: boolean;
   helm: boolean;
-  crippled: boolean;
   guns: number;
   squads: number;
 }
@@ -224,7 +230,7 @@ export interface Fleet {
   beach(x: number, z: number): { x: number; z: number } | null;
   /** The ships with her that carry squads run in there and set them down: how many were sent. */
   landAt(x: number, z: number): number;
-  /** Squads aboard the ships with her (not crippled, not landing already). */
+  /** Squads aboard the ships with her (not going down, not landing already). */
   carrying(): number;
   ships(): FleetShipView[];
   readonly balls: readonly FleetBall[];
@@ -293,7 +299,10 @@ export default defineRules<FleetBag, Fleet>({
     for (const [k, raw] of Object.entries(rec(o.out))) {
       const v = rec(raw);
       if (!/^(first|(cog|galleon|skiff)-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
-      out[k] = { x: v.x as number, z: v.z as number, heading: num(v.heading, 0), order: readOrder(v.order) };
+      const order = readOrder(v.order);
+      // (Fighting 12) A ship going home in the save (a crippled one, before order 12) lies at her mooring, whole.
+      if (order?.kind === 'home') continue;
+      out[k] = { x: v.x as number, z: v.z as number, heading: num(v.heading, 0), order };
     }
     const ashore: Record<string, Ashore> = {};
     for (const [k, raw] of Object.entries(rec(o.ashore))) {
@@ -348,6 +357,12 @@ export default defineRules<FleetBag, Fleet>({
       const [long, beam] = Object.hasOwn(CRAFT, kind) ? hull(kind as keyof typeof CRAFT) : hull('cog');
       return { x, z, heading, long, beam };
     };
+    /** (Fighting 12) Her hull by her key as drawn, wherever she is (what FLEET.clear and her line's stations keep apart). */
+    const drawn = (k: string, p: { x: number; z: number; heading: number }): HullBox => {
+      const kind = k === 'first' ? 'first' : k.slice(0, k.lastIndexOf('-'));
+      const [long, beam] = craftHull((Object.hasOwn(CRAFT, kind) ? kind : 'cog') as keyof typeof CRAFT);
+      return { x: p.x, z: p.z, heading: p.heading, long, beam };
+    };
     /** (Fighting 06c) A hull with FLEET.room of water all round it: what a foe, or another of hers in a fight, keeps off. */
     const roomy = (b: HullBox): HullBox => ({ ...b, long: b.long + 2 * FLEET.room, beam: b.beam + 2 * FLEET.room });
     /** (Fighting 06c) In a fight: her hull as drawn (boxOf). */
@@ -388,7 +403,7 @@ export default defineRules<FleetBag, Fleet>({
       const sh = s.ships.find((x) => x.id === ship);
       return sh ? craftKey({ kind: sh.kind, ship: sh.id }) : null;
     };
-    const crippled = (key: string): boolean => crippledOf(ctx, craftOfKey(key));
+    const gone = (key: string): boolean => goneOf(ctx, craftOfKey(key));
     const helmKey = (): string | null => {
       const h = atHelmOf(ctx);
       return h ? craftKey(h.craft ?? { kind: 'first', ship: null }) : null;
@@ -396,14 +411,14 @@ export default defineRules<FleetBag, Fleet>({
     /** Her ships afloat (the first boat mended and not sunk, every shipyard ship lying idle), by key, first boat first. */
     const afloat = (): string[] => {
       const out: string[] = [];
-      if (s.boatRepaired && !s.sea.sunk.some((h) => h.ship === null && h.kind === 'first')) out.push('first');
+      if (s.boatRepaired && !gone('first') && !s.sea.sunk.some((h) => h.ship === null && h.kind === 'first')) out.push('first');
       for (const sh of [...s.ships].sort((a, b) => a.id - b.id)) if (sh.state === 'idle') out.push(craftKey({ kind: sh.kind, ship: sh.id }));
       const hk = helmKey();
       if (hk && !out.includes(hk)) out.push(hk);
       return out;
     };
     const gunsOf = (key: string): number => {
-      if (crippled(key)) return 0;
+      if (gone(key)) return 0;
       if (key === 'first') return rec(s.content.gun).fitted === true ? 1 : 0;
       const kind = key.slice(0, key.lastIndexOf('-')) as keyof typeof SHIP_WAR.guns;
       const g = SHIP_WAR.guns[kind] ?? 0;
@@ -522,6 +537,7 @@ export default defineRules<FleetBag, Fleet>({
       const out: ShipClaim[] = [];
       const foes = foesOf(ctx).filter((f) => f.armed && f.home);
       for (const key of afloat()) {
+        if (gone(key)) continue;
         const o = bag.out[key];
         let at: { x: number; z: number; heading: number } | null = o ?? null;
         if (!at && foes.length) {
@@ -530,7 +546,7 @@ export default defineRules<FleetBag, Fleet>({
         }
         if (at) out.push({ craft: craftOfKey(key), x: at.x, z: at.z, heading: at.heading });
       }
-      // A crippled ship going home (no longer idle-listed? she is: kept) and ships out whose record is gone are not seen.
+      // A ship going down (the duel's `goneOf`) and ships out whose record is gone are not seen.
       return out;
     }
     claimShips(ctx, 'fleet', seenByFoes);
@@ -556,7 +572,7 @@ export default defineRules<FleetBag, Fleet>({
     /** Gives each of these ships her order from where she lies: how many. */
     function give(keys: string[], make: (keys: string[]) => Map<string, FleetOrder>): number {
       const hk = helmKey();
-      keys = keys.filter((k) => k !== hk && afloat().includes(k) && !crippled(k) && whereOf(k));
+      keys = keys.filter((k) => k !== hk && afloat().includes(k) && !gone(k) && whereOf(k));
       if (!keys.length) return 0;
       const orders = make(keys);
       for (const [k, order] of orders) {
@@ -566,10 +582,10 @@ export default defineRules<FleetBag, Fleet>({
       if (orders.size) ctx.emit('changed', null);
       return orders.size;
     }
-    /** The ships with her (out, not crippled, not going home), her own aside, in her list's order. */
+    /** The ships with her (out, not going down, not going home), her own aside, in her list's order. */
     const withHer = (): string[] => {
       const hk = helmKey();
-      return afloat().filter((k) => k !== hk && bag.out[k] && !crippled(k) && bag.out[k]!.order?.kind !== 'home');
+      return afloat().filter((k) => k !== hk && bag.out[k] && !gone(k) && bag.out[k]!.order?.kind !== 'home');
     };
     /**
      * Her line: a station for each ship with her, abreast of her first (starboard, then port), then astern, rows of
@@ -579,7 +595,7 @@ export default defineRules<FleetBag, Fleet>({
       const out = new Map<string, { x: number; z: number; heading: number }>();
       if (!keys.length) return out;
       seaNow();
-      const sizes = [helmKey() ?? 'first', ...keys].map((k) => boxOf(k, 0, 0, 0));
+      const sizes = [helmKey() ?? 'first', ...keys].map((k) => drawn(k, { x: 0, z: 0, heading: 0 }));
       const long = Math.max(...sizes.map((b) => b.long)), beam = Math.max(...sizes.map((b) => b.beam));
       const side = beam + FLEET.apart, back = long + FLEET.apart;
       const [fx, fz] = directionOf(her.heading);
@@ -823,7 +839,7 @@ export default defineRules<FleetBag, Fleet>({
     function stationOn(key: string, f: Foe, stand: number): { x: number; z: number } | null {
       const hk = helmKey();
       const mates = Object.entries(bag.out)
-        .filter(([k, v]) => k !== hk && v.order?.kind === 'fire' && v.order.foe === f.id && !crippled(k))
+        .filter(([k, v]) => k !== hk && v.order?.kind === 'fire' && v.order.foe === f.id && !gone(k))
         .map(([k, v]) => ({ k, a: Math.atan2(v.z - f.z, v.x - f.x), long: boxOf(k, 0, 0, 0).long }));
       if (!mates.some((m) => m.k === key)) return null;
       const base = Math.atan2(mates.reduce((t, m) => t + Math.sin(m.a), 0), mates.reduce((t, m) => t + Math.cos(m.a), 0));
@@ -908,7 +924,7 @@ export default defineRules<FleetBag, Fleet>({
       },
       inReach() {
         const mine = afloat()
-          .filter((k) => !crippled(k) && gunsOf(k) > 0 && (k === helmKey() || bag.out[k]))
+          .filter((k) => !gone(k) && gunsOf(k) > 0 && (k === helmKey() || bag.out[k]))
           .map((k) => whereOf(k))
           .filter((p): p is NonNullable<typeof p> => !!p);
         return foesOf(ctx)
@@ -968,9 +984,8 @@ export default defineRules<FleetBag, Fleet>({
             heading: at.heading,
             out: !!o,
             order: o?.order ?? null,
-            following: lead && key !== hk && !!o && !crippled(key) && o.order?.kind !== 'home' && o.order?.kind !== 'sail',
+            following: lead && key !== hk && !!o && !gone(key) && o.order?.kind !== 'home' && o.order?.kind !== 'sail',
             helm: key === hk,
-            crippled: crippled(key),
             guns: gunsOf(key),
             squads: squadsOn(key).length,
           };
@@ -1013,7 +1028,7 @@ export default defineRules<FleetBag, Fleet>({
         return !!key && afloat().includes(key);
       },
       drop() {},
-      all: () => afloat().filter((k) => k !== helmKey() && !crippled(k)).length,
+      all: () => afloat().filter((k) => k !== helmKey() && !gone(k)).length,
       sailTo(x, z) {
         if (!fin(x, z) || !water(x, z)) return 0;
         return give(afloat(), (keys) => {
@@ -1067,7 +1082,7 @@ export default defineRules<FleetBag, Fleet>({
         // Cast off with her: every ship of hers afloat and whole; coming home, back to her.
         if (lead)
           for (const key of ships) {
-            if (key === hk || crippled(key)) continue;
+            if (key === hk || gone(key)) continue;
             const o = bag.out[key];
             if (!o) {
               castOff(key);
@@ -1087,19 +1102,13 @@ export default defineRules<FleetBag, Fleet>({
             if (o) Object.assign(o, { x: her!.x, z: her!.z, heading: her!.heading });
             continue;
           }
-          // Crippled: home to her mooring, then out no more.
-          if (o && crippled(key) && o.order?.kind !== 'home') {
-            o.order = { kind: 'home' };
-            tell('home', key);
-            changed = true;
-          }
-          if (o && !lead && !crippled(key) && nearHome && (o.order === null || o.order.kind === 'fire')) {
+          if (o && !lead && !gone(key) && nearHome && (o.order === null || o.order.kind === 'fire')) {
             o.order = { kind: 'home' };
             changed = true;
           }
           if (o) {
             // In a fight near her: to her station round the foe; out of it, back to her line.
-            if (lead && her && !crippled(key) && (o.order === null || o.order.kind === 'fire')) {
+            if (lead && her && !gone(key) && (o.order === null || o.order.kind === 'fire')) {
               const f = fightFor(key, her, foes);
               const now: FleetOrder | null = f ? { kind: 'fire', foe: f.id } : null;
               if ((o.order?.kind === 'fire' ? o.order.foe : null) !== (f?.id ?? null)) {
@@ -1177,7 +1186,33 @@ export default defineRules<FleetBag, Fleet>({
             }
           }
           const at = whereOf(key);
-          if (at && !crippled(key)) shoot(key, at, foes, bag.out[key]?.order ?? null, t);
+          if (at && !gone(key)) shoot(key, at, foes, bag.out[key]?.order ?? null, t);
+        }
+        // (Fighting 12) Never drawn into each other: two of her hulls nearer than FLEET.clear as drawn, the one lower in
+        // her list (never hers at the helm) eased off along the line between them, onto water no deeper ashore.
+        {
+          const list = afloat().filter((k) => !gone(k) && (k === hk || bag.out[k]));
+          const ranked = [...(hk && list.includes(hk) ? [hk] : []), ...list.filter((k) => k !== hk)];
+          for (let j = 1; j < ranked.length; j++) {
+            const k = ranked[j]!, o = bag.out[k];
+            if (!o) continue;
+            for (let i = 0; i < j; i++) {
+              const m = ranked[i]!, p = m === hk ? her : bag.out[m];
+              if (!p) continue;
+              const gap = hullGap(drawn(k, o), drawn(m, p));
+              if (gap >= FLEET.clear) continue;
+              const d = Math.hypot(o.x - p.x, o.z - p.z) || 1e-6, ux = (o.x - p.x) / d || 1, uz = (o.z - p.z) / d;
+              const step = Math.min(FLEET.clear - gap + 0.01, FLEET.ease * dt);
+              for (const [vx, vz] of [[ux, uz], [-uz, ux], [uz, -ux]] as const) {
+                const x = o.x + vx * step, z = o.z + vz * step;
+                if (water(x, z) && hullOk(k, o, x, z, o.heading) && hullGap(drawn(k, { x, z, heading: o.heading }), drawn(m, p)) > gap) {
+                  [o.x, o.z] = [x, z];
+                  changed = true;
+                  break;
+                }
+              }
+            }
+          }
         }
         // The balls come down.
         const flying: FleetBall[] = [];

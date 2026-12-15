@@ -19,8 +19,8 @@
 // duel (src/life/lights/fighting/duel/duel.rules.ts). The duel moves a `hold` or `hunt` foe by telling its
 // owner (`hands.moved`), and makes it whole again after a broken-off fight (`hands.whole`). A beaten foe that
 // strikes its flag instead of sinking is offered by its owner as a prize (`hands.prizes`), and `hands.taken`
-// tells the owner it was taken. Whether her craft is crippled (no gun, a third of her pace) is answered here
-// for the gun (`crippledOf`), by whoever keeps her hull (`keepHull`: the duel).
+// tells the owner it was taken. Whether her craft is going down or gone (Fighting 12: no gun, no way, seen by no foe)
+// is answered here for the gun and the fleet (`goneOf`), by whoever keeps her hull (`keepHull`: the duel).
 //
 // Veils (order 08a): a rules (the fog power) claims circles of water with `claimVeils`; no gun laid at a ship inside
 // one draws tighter than wide (`veiledAt`), hers (the gun's rules ask) or an armed foe's (its `lay` is listed as
@@ -169,7 +169,7 @@ interface Claimed {
 interface Registry {
   claims: Map<string, Claimed>;
   her: FoeHer | null;
-  crippled: ((craft: FoeCraft) => boolean) | null;
+  gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
   veils: Map<string, () => readonly Veil[]>;
 }
@@ -184,7 +184,7 @@ export interface Veil {
 const registries = new WeakMap<object, Registry>();
 const registryOf = (ctx: Ctx): Registry => {
   let r = registries.get(ctx);
-  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, crippled: null, ships: new Map(), veils: new Map() }));
+  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, gone: null, ships: new Map(), veils: new Map() }));
   return r;
 };
 
@@ -300,14 +300,14 @@ export function wholeFoe(ctx: Ctx, id: string): boolean {
   return true;
 }
 
-/** Whoever keeps her hull (the duel) answers whether a craft is crippled. */
-export function keepHull(ctx: Ctx, crippled: (craft: FoeCraft) => boolean): void {
-  registryOf(ctx).crippled = crippled;
+/** Whoever keeps her hull (the duel) answers whether a craft is going down or gone. */
+export function keepHull(ctx: Ctx, gone: (craft: FoeCraft) => boolean): void {
+  registryOf(ctx).gone = gone;
 }
 
-/** Her craft is crippled: no gun, a third of her pace (false with nobody keeping her hull). */
-export function crippledOf(ctx: Ctx, craft: FoeCraft): boolean {
-  const c = registryOf(ctx).crippled;
+/** Her craft is going down or gone: no gun, no way (false with nobody keeping her hull). */
+export function goneOf(ctx: Ctx, craft: FoeCraft): boolean {
+  const c = registryOf(ctx).gone;
   return c ? c(craft) === true : false;
 }
 

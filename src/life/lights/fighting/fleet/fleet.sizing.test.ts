@@ -35,7 +35,7 @@ export function fight(seed: number, o: { cogs: number; galleon?: boolean; longsh
   const ctx = w.ctx();
   let target: string | null = null, end = 0;
   const her = { x: 52.5, z: 100.5, heading: 270, craft: { kind: 'first' as const, ship: null } };
-  const hers = (): number => w.f.ships().filter((s) => s.ship !== 'first' && !s.crippled).length;
+  const hers = (): number => w.f.ships().filter((s) => s.ship !== 'first').length;
   for (let step = 0; step < LONG / DT && !end; step++) {
     const alive = foesOf(ctx).filter((f) => f.id.startsWith('longship-'));
     if (!alive.length || !hers()) {
@@ -43,7 +43,7 @@ export function fight(seed: number, o: { cogs: number; galleon?: boolean; longsh
       break;
     }
     if (!target || !alive.some((f) => f.id === target)) {
-      const me = w.f.ships().filter((s) => s.ship !== 'first' && !s.crippled);
+      const me = w.f.ships().filter((s) => s.ship !== 'first');
       const cx = me.reduce((a, s) => a + s.x, 0) / me.length, cz = me.reduce((a, s) => a + s.z, 0) / me.length;
       target = alive.reduce((a, b) => (Math.hypot(a.x - cx, a.z - cz) <= Math.hypot(b.x - cx, b.z - cz) ? a : b)).id;
     }
@@ -53,7 +53,7 @@ export function fight(seed: number, o: { cogs: number; galleon?: boolean; longsh
     tellHer(ctx, her);
     w.run(DT);
   }
-  const lost = w.f.ships().filter((s) => s.ship !== 'first' && s.crippled).length;
+  const lost = ships.length - w.f.ships().filter((s) => s.ship !== 'first').length;
   return { won: l.beaten('band'), lost, seconds: end || LONG };
 }
 

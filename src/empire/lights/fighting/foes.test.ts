@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createEmpire } from '../empire';
 import { defineRules, type ContentRules } from '../shared/content';
 import type { Ctx } from '../shared/context';
-import { claimShips, craftKey, crippledOf, FOE_HULL, foesOf, herOf, keepHull, moveFoe, prizesOf, shipsSeen, strikeFoe, takePrize, tellHer, wholeFoe, type FoeClaim } from './foes';
+import { claimShips, craftKey, goneOf, FOE_HULL, foesOf, herOf, keepHull, moveFoe, prizesOf, shipsSeen, strikeFoe, takePrize, tellHer, wholeFoe, type FoeClaim } from './foes';
 
 /** A content that claims two foes, counts the hits each takes, and hands out its context. */
 function target(): { rules: ContentRules; ctx: () => Ctx; struck: string[] } {
@@ -127,15 +127,15 @@ describe('foes', () => {
     expect(told).toEqual(['moved armed-a', 'whole armed-b', 'taken armed-p']);
   });
 
-  it('a foe whose owner moves it itself is not moved; her craft is crippled only when her hull says so', () => {
+  it('a foe whose owner moves it itself is not moved; her craft is gone only when her hull says so', () => {
     const t = target();
     createEmpire(1, null, 0, [t.rules]);
     expect(moveFoe(t.ctx(), 'target-a', 1, 1, 0)).toBe(false);
     expect(prizesOf(t.ctx())).toEqual([]);
-    expect(crippledOf(t.ctx(), { kind: 'first', ship: null })).toBe(false);
+    expect(goneOf(t.ctx(), { kind: 'first', ship: null })).toBe(false);
     keepHull(t.ctx(), (c) => c.kind === 'cog');
-    expect(crippledOf(t.ctx(), { kind: 'cog', ship: 2 })).toBe(true);
-    expect(crippledOf(t.ctx(), { kind: 'first', ship: null })).toBe(false);
+    expect(goneOf(t.ctx(), { kind: 'cog', ship: 2 })).toBe(true);
+    expect(goneOf(t.ctx(), { kind: 'first', ship: null })).toBe(false);
     tellHer(t.ctx(), { x: 4, z: 5, heading: 30, craft: { kind: 'cog', ship: 2 } });
     expect(herOf(t.ctx())).toEqual({ x: 4, z: 5, heading: 30, at: 0, craft: { kind: 'cog', ship: 2 } });
   });

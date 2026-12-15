@@ -542,8 +542,8 @@ export default defineSystem<State>({
       return;
     }
     const crew = (st.crew ??= [new Walker(st.stage, 0x90b1, 11), new Walker(st.stage, 0x90b2, 12)]);
-    const crippled = (empire ? contentOf(empire, duel) : null)?.hull(voyage.craft).crippled ?? false;
-    const loading = !crippled && st.since < st.reload;
+    const sunk = (empire ? contentOf(empire, duel) : null)?.hull(voyage.craft).sunk ?? false;
+    const loading = !sunk && st.since < st.reload;
     st.busy = Math.max(0, Math.min(1, st.busy + (loading ? dt : -dt) / 0.45));
     const k = easeInOut(st.busy);
     const s = Math.sin(hull.yaw), c = Math.cos(hull.yaw);
@@ -556,7 +556,7 @@ export default defineSystem<State>({
       const gx = hull.x + s * gz, gzw = hull.z + c * gz;
       // Bent to the gun (one rams, one serves it); clear of it, looking where it points.
       // (Crippled, order 05b: no gun to serve, they sit at her rail.)
-      w.still = crippled ? 'sit' : st.busy > 0.5 ? (i === 0 ? 'hammer' : 'tend') : 'stand';
+      w.still = sunk ? 'sit' : st.busy > 0.5 ? (i === 0 ? 'hammer' : 'tend') : 'stand';
       const toGun = Math.atan2(gx - x, gzw - z), out = hull.yaw + st.yaw;
       w.at({ x, y: hull.y + RIG.seat.y + 0.02, z }, toGun + wrap(out - toGun) * (1 - k));
       w.update(dt);

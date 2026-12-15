@@ -1,6 +1,6 @@
 // The fleet that follows her (order 11): her ships cast off with her and keep a loose line round her, hulls never
 // overlapping; they fire by themselves at what is in reach, at hers first; let go near home they go home; the E
-// landing; crippled ships home; old saves and broken bags.
+// landing; beaten ships sink and are lost (order 12); old saves and broken bags.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { tellHer, type FoeArms, type FoeClaim, type FoeMoves } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, loadContentRules } from '@/empire/lights/shared/content';
@@ -224,31 +224,26 @@ describe('they fire by themselves, hers first (order 11)', () => {
     expect(s.guns).toBe(0);
   });
 
-  test('foes fire back at the nearest of her ships; crippled, she leaves the line and goes home; then the foe holds', () => {
+  test('foes fire back at the nearest of her ships; beaten, she sinks and is lost for good; then the foe holds', () => {
     const m = mark({ x: 82.5, z: 96.5, hits: 99, armed: { reach: 12, lay: 0.5, wait: 1, reload: 1.5 } });
     const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }], more: [m] });
     const her = helm(w, 70.5, 96.5, 270, 0);
     const d = contentOf(w.e, duel)!;
-    let crippledAt = 0, homeAt = 0, toldHome = false;
+    let sunkAt = 0, down: { x: number; z: number } | null = null;
     w.run(150, (t) => {
       // She keeps off its reach herself (her own hull is the duel's).
       her.tell(t);
-      toldHome ||= w.f.told.some((x) => x.what === 'home' && x.ship === 1);
-      const s = w.f.ships().find((x) => x.ship === 1)!;
-      if (!crippledAt && s.crippled) crippledAt = t;
-      if (crippledAt && !homeAt && !s.out) homeAt = t;
+      down ??= d.told.find((x) => x.what === 'fleet-sunk' && x.sunk?.key === 'cog-1')?.sunk ?? null;
+      if (!sunkAt && !w.f.ships().some((x) => x.ship === 1)) sunkAt = t;
     });
-    expect(crippledAt).toBeGreaterThan(0);
-    expect(toldHome).toBe(true);
-    expect(homeAt).toBeGreaterThan(crippledAt);
-    const s = w.f.ships().find((x) => x.ship === 1)!;
-    expect(s.following).toBe(false);
-    expect(Math.hypot(s.x - HOME.x, s.z - HOME.z)).toBeLessThan(FLEET.mooring);
-    // Nothing follows her home: no ball of the foe's at her ship for 10 s.
+    expect(sunkAt).toBeGreaterThan(0);
+    expect(down).not.toBeNull();
+    expect((w.e.snapshot() as { ships: unknown[] }).ships).toEqual([]);
+    // Nothing fires at her ship any more: no ball of the foe's lands where it went down for 10 s.
     let flying = 0;
     w.run(10, (t) => {
       her.tell(t);
-      flying += d.balls.filter((b) => Math.hypot(b.x - HOME.x, b.z - HOME.z) < FLEET.mooring).length;
+      flying += d.balls.filter((b) => Math.hypot(b.x - down!.x, b.z - down!.z) < 3).length;
     });
     expect(flying).toBe(0);
   });

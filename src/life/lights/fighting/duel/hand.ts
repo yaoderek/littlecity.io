@@ -35,7 +35,7 @@ export interface Fight {
   square: number[];
   /** The least water between the hulls in the whole fight. */
   leastGap: number;
-  /** Boarded (crippled by the grapnels), her own shots, and the sloop's balls that hit her. */
+  /** Boarded (sunk by the grapnels), her own shots, and the sloop's balls that hit her. */
   boarded: boolean;
   fired: number;
   struck: number;
@@ -73,13 +73,13 @@ export function fight(seed: number, dodge: (shot: number) => boolean, limit = 30
   let was = { x: NaN, z: NaN };
   const out = (): Fight => {
     const w = sl.ships.w!;
-    return { won: w.struck, lost: d.hull().crippled, seconds: Math.round(t * 10) / 10, given: w.taken, taken: d.hull().hits, shots, spoiled, grapnels, grappledGap, square, leastGap, boarded, fired, struck };
+    return { won: w.struck, lost: d.hull().sunk, seconds: Math.round(t * 10) / 10, given: w.taken, taken: d.hull().hits, shots, spoiled, grapnels, grappledGap, square, leastGap, boarded, fired, struck };
   };
   e.tick(0, 0);
   while (t < limit) {
     t = Math.round((t + 0.1) * 10) / 10;
     const w = sl.ships.w!;
-    if (w.struck || d.hull().crippled) break;
+    if (w.struck || d.hull().sunk) break;
     const dist = Math.hypot(w.x - boat.x, w.z - boat.z);
     const b = headingOf(w.x - boat.x, w.z - boat.z);
     const ring = d.ring(id);
