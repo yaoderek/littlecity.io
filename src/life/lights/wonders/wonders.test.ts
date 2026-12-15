@@ -6,6 +6,7 @@ import { placedInfo } from '@/core/kinds';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
 import { onOwnMap } from './kit';
+import { makeSkyVillage } from './sky-village';
 import { makeUpsideDown } from './upside-down';
 
 /**
@@ -39,6 +40,7 @@ const kindAt = (w: Wonder, x: number, y: number, z: number): string | undefined 
 
 describe.each([
   ['upside-down', makeUpsideDown],
+  ['sky-village', makeSkyVillage],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {

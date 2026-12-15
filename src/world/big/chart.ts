@@ -47,7 +47,7 @@ export const SLOTS: readonly WonderSlot[] = [
   { id: 'world-tree', name: 'The World Tree', ring: 'middle', x: 336, z: 112, across: 80, guarded: false },
   { id: 'upside-down', name: 'The Upside-Down City', ring: 'middle', x: 332, z: 212, across: 64, guarded: false },
   { id: 'cathedral', name: 'The Drowned Cathedral', ring: 'middle', x: 212, z: 328, across: 64, guarded: false },
-  { id: 'sky-village', name: 'The Sky Village', ring: 'middle', x: 104, z: 336, across: 56, guarded: false },
+  { id: 'sky-village', name: 'The Sky Village', ring: 'middle', x: 104, z: 336, across: 64, guarded: false },
   // The far sea: guarded, late.
   { id: 'babel', name: 'The Babel Spire', ring: 'far', x: 456, z: 72, across: 56, guarded: true },
   { id: 'sea-wall', name: 'The Sea Wall', ring: 'far', x: 452, z: 196, across: 64, guarded: true },
