@@ -22,6 +22,12 @@ export interface LightsState {
   bought: { blocks: number; specials: Partial<Record<SpecialPiece, number>> };
   /** The world's next placing order when the empire first saw it (null: not seen yet); and its natural edges. */
   baseSeq: number | null;
+  /**
+   * (World 06) Seq ranges [from, to) of the world's own pieces laid after `baseSeq`: the sea beyond the near sea laid
+   * anew when an old save was moved onto the wide chart (src/world/big/save.ts `relayRecord`). Never hers
+   * (./own.ts `isWorlds`).
+   */
+  laid: [number, number][];
   naturalEdges: EdgeKey[];
   people: number;
   chapter: number;
@@ -126,6 +132,7 @@ export function newState(seed: number, now: number): LightsState {
     owned: {},
     bought: { blocks: 0, specials: {} },
     baseSeq: null,
+    laid: [],
     naturalEdges: [],
     people: 0,
     chapter: 1,
@@ -186,6 +193,14 @@ const counts = (x: unknown): Partial<Record<SpecialPiece, number>> => {
   return out;
 };
 
+/** (World 06) Saved `laid` ranges read back: whole numbers, from below to; anything else dropped. */
+function readLaid(v: unknown): [number, number][] {
+  if (!Array.isArray(v)) return [];
+  const out: [number, number][] = [];
+  for (const r of v) if (Array.isArray(r) && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[0] < r[1]) out.push([r[0], r[1]]);
+  return out;
+}
+
 /** A saved state read back; anything missing or broken takes its new value (never throws). */
 export function readState(saved: unknown, seed: number, now: number): LightsState {
   const s = newState(seed, now);
@@ -200,6 +215,7 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.owned = counts(o.owned);
   s.bought = { blocks: num(bought.blocks, 0), specials: counts(bought.specials) };
   s.baseSeq = o.baseSeq === null ? null : num(o.baseSeq, 0);
+  s.laid = readLaid(o.laid);
   s.naturalEdges = Array.isArray(o.naturalEdges) ? o.naturalEdges.filter((e): e is number => typeof e === 'number') : [];
   s.people = Math.max(0, Math.floor(num(o.people, 0)));
   s.chapter = Math.max(1, Math.floor(num(o.chapter, 1)));

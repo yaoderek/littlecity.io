@@ -58,10 +58,21 @@ export interface WorldWonder {
 export type WonderMaker = () => Wonder;
 const makers = new Map<string, WonderMaker>();
 const made = new Map<string, Wonder>();
-export function setWonderMaker(id: string, make: WonderMaker | null): void {
+const versions = new Map<string, number>();
+/** Hands in a slot's recipe, with its version (World 06: ./relay.ts `outerHash` folds it in). Null takes it away. */
+export function setWonderMaker(id: string, make: WonderMaker | null, version = 1): void {
   made.delete(id);
-  if (make) makers.set(id, make);
-  else makers.delete(id);
+  if (make) {
+    makers.set(id, make);
+    versions.set(id, version);
+  } else {
+    makers.delete(id);
+    versions.delete(id);
+  }
+}
+/** (World 06) The version of the recipe handed in for a slot (0: none). */
+export function wonderVersion(id: string): number {
+  return versions.get(id) ?? 0;
 }
 /** The recipe's wonder, built once a page. Null: no recipe handed in. */
 export function wonderOf(id: string): Wonder | null {

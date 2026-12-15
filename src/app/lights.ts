@@ -41,6 +41,7 @@ import { createEmpire, type Empire } from '@/ui/lights/api';
 import '@/life/lights/towns/grow';
 import { EMPIRE_SIZE, generateEmpireWorld, generateLanding, LANDING, shapeOf, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
+import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
 import { setBuildGate } from '@/world/world';
 
 const DB = 'little-city-lights';
@@ -142,7 +143,8 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   const fresh = (seed: number, keeps: boolean, shelf: Shelf | null): LightsBoot => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     const g = generateEmpireWorld(seed, { landing: LANDING });
-    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING }, say, keeps, shelf, fresh: true };
+    // (World 06) The outer sea it was laid on, as a number: a kept Empire whose number is not today's is laid anew round her.
+    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING, outer: outerHash() }, say, keeps, shelf, fresh: true };
   };
   // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
   // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them. (`ready=opening` and
@@ -192,8 +194,18 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   }
   // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
   // Platform 06: 2 and 3 as they were saved, anything else as 1.)
-  const g = generateEmpireWorld(read.world.seed, { landing: shapeOf(read.state.landing) });
-  return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf, fresh: false, save };
+  const shape = shapeOf(read.state.landing);
+  const g = generateEmpireWorld(read.world.seed, { landing: shape });
+  // (World 06) A save made on the 512 chart (shape 4), or on the wide one before its outer sea last changed, is laid
+  // anew round her (src/world/big/relay.ts): her town, her ground, her ships and what she lit and took all kept.
+  let { world, seen, state, ground } = read;
+  if (shape === 4 || (shape === LANDING && state.outer !== outerHash())) {
+    ({ world, seen, state, ground } = relayRecord(read, g, shape));
+    state.landing = LANDING;
+    state.outer = outerHash();
+  }
+  applyGround(g.terrain, ground);
+  return { world, terrain: g.terrain, plan: g.plan, seen, state, say, keeps: true, shelf, fresh: false, save };
 }
 
 export interface LightsRun {
@@ -401,7 +413,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     boot.state.play = play;
     changedSince = false;
     lastWrite = now();
-    const rec = toRecord(id, current, boot.plan.size, boot.seen, boot.state, now());
+    const rec = toRecord(id, current, boot.plan.size, boot.seen, boot.state, now(), groundOf(current, boot.state.empire as Record<string, unknown>, boot.terrain, boot.plan.size));
     void (async () => {
       const before = await shelf.get(id);
       if (before) await shelf.put({ ...(before as Record<string, unknown>), id: `${id}.prev` });

@@ -17,7 +17,7 @@ import { buildScenario } from '@/scenario';
 import type { LightMask } from '../../light';
 import type { SpecialPiece } from '../../lights-api';
 import { blockCost, squaresToBlocks } from '../shared/blocks';
-import { ownerOf, placeOf, socketCells, type Owner } from '../shared/own';
+import { isWorlds, ownerOf, placeOf, socketCells, type Mine, type Owner } from '../shared/own';
 import { BEFORE_GOLD, PENCIL, PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from '../tuning';
 
 /** What an entry's own recipe costs to make, and its size (pieces of every kind). */
@@ -68,9 +68,9 @@ export function prizeOf(entry: GuideEntry): { blocks: number; gold: number } {
 let propsFor: { dressing: DressingPlan; owner: Owner; props: Set<string> } | null = null;
 
 /** What the player's own town contains, for the almanac's proofs. */
-export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, baseSeq: number, owner: Owner | null = null): TownContents {
+export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, mine: Mine, owner: Owner | null = null): TownContents {
   // Only the player's own (own.ts): without an owner given, the player's pieces on the player's land.
-  const own = owner ?? ownerOf(shape.world, mask, baseSeq, []);
+  const own = owner ?? ownerOf(shape.world, mask, mine, []);
   const roles = new Set<string>();
   for (const [id, r] of shape.roles) {
     const s = shape.structures.get(id);
@@ -144,7 +144,7 @@ function structureCost(shape: ShapePlan, cells: readonly CellKey[]): number {
  * Round A, mend 1: what the player's own building for `entry` cost in blocks (the dearest of the player's
  * structures that hold it). A thing made only of free ground costs nothing, and so pays the least prize.
  */
-export function madeCost(entry: GuideEntry, shape: ShapePlan, dressing: DressingPlan | null, baseSeq: number): number {
+export function madeCost(entry: GuideEntry, shape: ShapePlan, dressing: DressingPlan | null, m: Mine): number {
   const p = entry.proof;
   /** The player placed a piece of it (a floor region has none: it is the player's). */
   const mine = (cells: readonly CellKey[]) => {
@@ -152,7 +152,7 @@ export function madeCost(entry: GuideEntry, shape: ShapePlan, dressing: Dressing
     for (const c of cells) {
       const b = shape.world.blocks.get(c);
       if (!b) continue;
-      if (b.seq >= baseSeq) return true;
+      if (!isWorlds(b.seq, m)) return true;
       any = true;
     }
     return !any;
@@ -174,7 +174,7 @@ export function madeCost(entry: GuideEntry, shape: ShapePlan, dressing: Dressing
     }
     if (!own) best = others;
   } else if ('autoKinds' in p) {
-    for (const b of shape.world.blocks.values()) if (b.kind === 'auto' && b.seq >= baseSeq) best++;
+    for (const b of shape.world.blocks.values()) if (b.kind === 'auto' && !isWorlds(b.seq, m)) best++;
   } else if (dressing) {
     // A prop or an actor of the dressing: the structure it stands at, if any.
     for (const x of dressing.props) {

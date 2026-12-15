@@ -1,8 +1,8 @@
 // Only the player's own things count (Stage 3 fix): what may be discovered, earn, house, feed a want, chain,
 // build ships or found a town. Owner: Rules. Pure.
 //
-// A structure is the player's when a piece of it was placed by the player (`seq` at least the empire's
-// `baseSeq`), or it is made only of ground (a floor region: survivor towns' floors never lie on the player's
+// A structure is the player's when a piece of it was placed by the player (not the world's own: `isWorlds`, a
+// `seq` below the empire's `baseSeq` or in a `laid` range), or it is made only of ground (a floor region: survivor towns' floors never lie on the player's
 // land), or it is another's building that became the player's: a ruin the player mended (within MEND_NEAR of the
 // mend), or a town that joined the empire (asked and paid for, Neighbours 02: within ALLY_REACH of her). (The
 // Flag that once claimed a town is cut, Slice 03b: an old save's Flag stands as scenery.) On top of that,
@@ -15,6 +15,18 @@ import type { World } from '@/core/world';
 import type { DressingPlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
 import { ALLY_REACH, MEND_NEAR } from '../tuning';
+import { worldsSeq } from '@/world/big/save';
+
+/**
+ * (World 06) What says which pieces are the world's own: the empire's `baseSeq` (null: not seen yet, everything
+ * counts as hers) and the seq ranges laid by the world since (`laid`, [from, to)). A bare number is a `baseSeq`.
+ */
+export type Mine = number | { baseSeq: number | null; laid?: readonly (readonly [number, number])[] };
+
+/** (World 06) The piece numbered `seq` is the world's own, never hers: below `baseSeq`, or in a range the world laid. */
+export function isWorlds(seq: number, m: Mine): boolean {
+  return typeof m === 'number' ? seq < m : worldsSeq(seq, m.baseSeq ?? 0, m.laid);
+}
 
 export interface Owner {
   /** The land at a cell is the player's (clear in the player's own light). */
@@ -30,7 +42,7 @@ export interface Owner {
 export function ownerOf(
   world: World,
   mask: LightMask | null,
-  baseSeq: number,
+  mine: Mine,
   mended: readonly { x: number; z: number }[],
   /** Stage 5a: towns that joined the empire, and forts taken (their buildings are the player's). */
   joined: readonly { x: number; z: number }[] = [],
@@ -44,7 +56,7 @@ export function ownerOf(
     for (const c of cells) {
       const b = world.blocks.get(c);
       if (!b) continue;
-      if (b.seq >= baseSeq) return true;
+      if (!isWorlds(b.seq, mine)) return true;
       pieces = true;
     }
     if (!pieces) return true; // ground only
@@ -52,7 +64,7 @@ export function ownerOf(
   };
   // Columns of the player's own pieces, for the dressing's things.
   const cols = new Set<number>();
-  for (const [c, b] of world.blocks) if (b.seq >= baseSeq) cols.add(keyX(c) | (keyZ(c) << 10));
+  for (const [c, b] of world.blocks) if (!isWorlds(b.seq, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
   for (const c of world.floors.keys()) if (clear(c)) cols.add(keyX(c) | (keyZ(c) << 10));
   const near = (c: CellKey) => {
     if (!clear(c)) return false;

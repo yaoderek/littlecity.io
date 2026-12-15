@@ -4,24 +4,24 @@
 // the town maker (src/life/lights/towns/grow.ts), so whoever makes a world with towns makes it with its wonders.
 
 import { setWonderMaker } from '@/world/big/wonders';
-import { makeBabel } from './babel';
-import { makeCathedral } from './cathedral';
-import { makeColossus } from './colossus';
-import { makeFloatingIsles } from './floating-isles';
-import { makeGreatLighthouse } from './great-lighthouse';
-import { makeSeaWall } from './sea-wall';
-import { makeStarFortress } from './star-fortress';
-import { makeSkyVillage } from './sky-village';
-import { makeUpsideDown } from './upside-down';
-import { makeWorldTree } from './world-tree';
+import { makeBabel, version as vBabel } from './babel';
+import { makeCathedral, version as vCathedral } from './cathedral';
+import { makeColossus, version as vColossus } from './colossus';
+import { makeFloatingIsles, version as vFloatingIsles } from './floating-isles';
+import { makeGreatLighthouse, version as vGreatLighthouse } from './great-lighthouse';
+import { makeSeaWall, version as vSeaWall } from './sea-wall';
+import { makeStarFortress, version as vStarFortress } from './star-fortress';
+import { makeSkyVillage, version as vSkyVillage } from './sky-village';
+import { makeUpsideDown, version as vUpsideDown } from './upside-down';
+import { makeWorldTree, version as vWorldTree } from './world-tree';
 
-setWonderMaker('world-tree', makeWorldTree);
-setWonderMaker('cathedral', makeCathedral);
-setWonderMaker('upside-down', makeUpsideDown);
-setWonderMaker('sky-village', makeSkyVillage);
-setWonderMaker('colossus', makeColossus);
-setWonderMaker('babel', makeBabel);
-setWonderMaker('floating-isles', makeFloatingIsles);
-setWonderMaker('great-lighthouse', makeGreatLighthouse);
-setWonderMaker('sea-wall', makeSeaWall);
-setWonderMaker('star-fortress', makeStarFortress);
+setWonderMaker('world-tree', makeWorldTree, vWorldTree);
+setWonderMaker('cathedral', makeCathedral, vCathedral);
+setWonderMaker('upside-down', makeUpsideDown, vUpsideDown);
+setWonderMaker('sky-village', makeSkyVillage, vSkyVillage);
+setWonderMaker('colossus', makeColossus, vColossus);
+setWonderMaker('babel', makeBabel, vBabel);
+setWonderMaker('floating-isles', makeFloatingIsles, vFloatingIsles);
+setWonderMaker('great-lighthouse', makeGreatLighthouse, vGreatLighthouse);
+setWonderMaker('sea-wall', makeSeaWall, vSeaWall);
+setWonderMaker('star-fortress', makeStarFortress, vStarFortress);

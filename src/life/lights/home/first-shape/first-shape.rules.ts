@@ -23,6 +23,7 @@
 
 import { key, keyX, keyY, keyZ } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
+import { isWorlds } from '@/empire/lights/shared/own';
 
 export const PAY = { first: 3, next: 2 } as const;
 /** The rules' own Discoveries begin with the town's third Block (the first roof and the first shape come before). */
@@ -78,8 +79,7 @@ export default defineRules<ShapeBag, FirstShape>({
       };
       // Only Blocks the player set down count (the rules' own test, shared/look.ts): never the houses the
       // world came with (the towns in the mist, a ruin).
-      const base = s.baseSeq ?? 0;
-      const own = (b: { kind: string; seq: number; ruin?: unknown } | undefined): boolean => !!b && b.kind === 'house' && !b.ruin && b.seq >= base;
+      const own = (b: { kind: string; seq: number; ruin?: unknown } | undefined): boolean => !!b && b.kind === 'house' && !b.ruin && !isWorlds(b.seq, s);
       for (const [k, b] of w.blocks) {
         if (!own(b)) continue;
         const x = keyX(k), y = keyY(k), z = keyZ(k);

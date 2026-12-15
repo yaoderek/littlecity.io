@@ -11,6 +11,7 @@ import { assaultRaider, chooseRaider, FIGHTING_BAG, raiderOfRaid, raidSize, read
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
+import { isWorlds } from '../shared/own';
 import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
 
 /** A claimed stone is broken (only the Big One breaks one): Lighthouse 9 asks it of its sealed cap. */
@@ -153,7 +154,7 @@ export function installFighting(ctx: Ctx): void {
       if (n.nextAt === null || s.played < n.nextAt) continue;
       // Only while playing: an idle game is never attacked (Review Focus 1).
       if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) continue;
-      const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && b.seq >= (s.baseSeq ?? 0)).length : 0;
+      const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && !isWorlds(b.seq, s)).length : 0;
       const size = assaultSize(id, cannons);
       const aid = s.raid.nextId++;
       assaultRaider(ctx, aid, id);

@@ -494,9 +494,9 @@ export function installHome(ctx: Ctx): void {
   function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
     heightOf.set(ctx, heightBy(shape));
     const made = new Set(s.discovered);
-    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, ctx.owner), made)) {
+    for (const entry of newlyMade(playerContents(shape, dressing, mask, s, ctx.owner), made)) {
       // Priced from what the player's own building cost (a thing of free ground pays the least), as the town is now.
-      const cost = madeCost(entry, shape, dressing, s.baseSeq ?? 0);
+      const cost = madeCost(entry, shape, dressing, s);
       let plot = false;
       let at = entryAt(entry, shape, dressing) ?? ctx.found[0]?.at ?? 0;
       // Built inside the town's pencil within its time: the prize is half as much again (Round A, proposal 8).

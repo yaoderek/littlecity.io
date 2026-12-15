@@ -34,6 +34,10 @@ const SKY = 62;
 
 type At = readonly [x: number, y: number, z: number];
 
+/** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
+ * near sea is laid anew round her pieces (src/world/big/relay.ts). */
+export const version = 1;
+
 export function makeWorldTree(): Wonder {
   return onOwnMap(ACROSS, build);
 }

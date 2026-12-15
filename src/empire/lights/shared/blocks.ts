@@ -3,7 +3,8 @@
 //
 // What is spent is read from the world, never tallied by hand, so undo, erasing and a refused edit can
 // never lose or mint a block: spent = the cost of every piece the player placed (a block whose `seq` is at
-// least the empire's `baseSeq`: what the world held when the empire first saw it is the world's own, free)
+// least the empire's `baseSeq` and outside its `laid` ranges: what the world held when the empire first saw it, or laid
+// since, is the world's own, free)
 // plus what was written off (a ruin erased gives nothing back: its cost stays spent).
 //
 //   - structural pieces (Auto, House, Tower, Arch, Dock, Stairs, Marble, Pillar) cost one block each;
@@ -17,6 +18,7 @@ import type { Kind, PlacedKind } from '@/core/kinds';
 import type { Block, Edit, World } from '@/core/world';
 import type { SpecialPiece } from '../../lights-api';
 import { FENCE_SQUARES_PER_BLOCK } from '../tuning';
+import { isWorlds, type Mine } from './own';
 
 const STRUCTURAL = new Set<PlacedKind>(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar']);
 const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
@@ -65,11 +67,11 @@ export interface Spent {
   ruins: Map<CellKey, Cost>;
 }
 
-/** The cost of every piece the player placed (`seq >= baseSeq`; edges not in `naturalEdges`). */
-export function spentIn(world: World, baseSeq: number, naturalEdges: ReadonlySet<EdgeKey>): Spent {
+/** The cost of every piece the player placed (not the world's own, ./own.ts `isWorlds`; edges not in `naturalEdges`). */
+export function spentIn(world: World, mine: Mine, naturalEdges: ReadonlySet<EdgeKey>): Spent {
   const out: Spent = { blocks: 0, squares: 0, specials: {}, ruins: new Map() };
   for (const [cell, b] of world.blocks) {
-    if (b.seq < baseSeq) continue;
+    if (isWorlds(b.seq, mine)) continue;
     const c = blockCost(b.kind, world.blocks.get(below(cell)));
     out.blocks += c.blocks;
     out.squares += c.squares;

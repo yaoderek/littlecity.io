@@ -34,6 +34,10 @@ const dist = (x: number, z: number): number => Math.hypot(x - M, z - M);
 
 const ARCH = 5, STONE = 0;
 
+/** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
+ * near sea is laid anew round her pieces (src/world/big/relay.ts). */
+export const version = 1;
+
 export function makeUpsideDown(): Wonder {
   return onOwnMap(ACROSS, build);
 }

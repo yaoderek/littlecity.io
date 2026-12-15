@@ -40,6 +40,10 @@ const GALLERY_TIERS = [1, 3, 4] as const;
 /** (World 05) The storeys of the stone tower under each ledge's cannon. */
 const GUN_TOWER = 2;
 
+/** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
+ * near sea is laid anew round her pieces (src/world/big/relay.ts). */
+export const version = 1;
+
 export function makeBabel(): Wonder {
   return onOwnMap(ACROSS, build);
 }

@@ -28,6 +28,10 @@ const HIP = 30, WAIST = 40, SHOULDER = 48;
 /** The stone's tones (palette ramp `stone`): each part its own, so one part touching another reads as two. */
 const BODY = 0, ROBE = 0, FOLD = 6, SKIN = 1, BAND = 7, CLOAK = 4, HAIR = 4, PLINTH = 4, CROWN = 7;
 
+/** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
+ * near sea is laid anew round her pieces (src/world/big/relay.ts). */
+export const version = 1;
+
 export function makeColossus(): Wonder {
   return onOwnMap(ACROSS, build);
 }
