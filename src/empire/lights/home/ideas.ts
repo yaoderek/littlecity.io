@@ -11,7 +11,7 @@
 // Stall's chapter, and it is marked `sold` in the bag the first time any of those is seen, so it stays sold
 // when the gold is spent and the Block's price eases back. Until then a Discovery pays Blocks only.
 
-import type { Idea, ProducerKind } from '../../lights-api';
+import { CUT_IDEAS, type Idea, type ProducerKind } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 
 /** Home's bag in the save. */
@@ -20,8 +20,8 @@ export const HOME_BAG = '@home';
 /** The sellers: a load reaching one is sold at once, so one standing means gold is known. */
 const SELLERS = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
 
-/** The ideas the shell may teach (what only a tap shows: the almanac opened, apples eaten, a wish answered). */
-const TAUGHT_BY_TAP = new Set<Idea>(['almanac', 'orchard', 'wish']);
+/** The ideas the shell may teach (what only a tap shows: apples eaten). */
+const TAUGHT_BY_TAP = new Set<Idea>(['orchard']);
 
 /** The chapter the stall's goal is passed by: a save past it has sold. */
 const PAST_THE_STALL = 3;
@@ -36,9 +36,9 @@ export interface Ideas {
   knows(idea: Idea): boolean;
   /** Mark an idea known once (kept in the save). */
   mark(idea: Idea): void;
-  /** The shell's mark for what only a tap shows (almanac, orchard, wish); the other ideas are facts and ignore it. */
+  /** The shell's mark for what only a tap shows (the orchard); the other ideas are facts and ignore it. */
   teach(idea: Idea): void;
-  /** Looks for the ideas a look or a restaff may have shown (gold, a loaf, the Flag) and marks them once. */
+  /** Looks for the ideas a look or a restaff may have shown (gold, a Block bought) and marks them once. */
   notice(): void;
   /** (Home 06a5) Whether the town has made its first sale; marked once seen (kept in the save). */
   sold(): boolean;
@@ -49,6 +49,15 @@ export function ideasOf(ctx: Ctx): Ideas {
   function bag(): Bag | null {
     const b = s.content[HOME_BAG] as Partial<Bag> | undefined;
     return b && Array.isArray(b.once) ? (b as Bag) : null;
+  }
+  // (Slice 03b) An old save's marks of cut ideas (the almanac, the first chain, a wish, the Flag) and its Flag's
+  // offer are dropped on load: nothing reads them now.
+  {
+    const b = s.content[HOME_BAG] as (Partial<Bag> & { flagOffered?: unknown }) | undefined;
+    if (b && typeof b === 'object') {
+      if (Array.isArray(b.once)) b.once = b.once.filter((i) => !CUT_IDEAS.includes(i));
+      delete b.flagOffered;
+    }
   }
   function marked(idea: Idea): boolean {
     return bag()?.once.includes(idea) ?? false;
@@ -66,8 +75,6 @@ export function ideasOf(ctx: Ctx): Ideas {
         return ctx.homes > 0 || s.houseAt !== null;
       case 'shape':
         return s.discovered.length > 0;
-      case 'almanac':
-        return s.chapter > 1;
       case 'fire':
         return s.night.grants > 0 || s.fire.level > 0 || s.chapter > 1;
       case 'people':
@@ -78,16 +85,10 @@ export function ideasOf(ctx: Ctx): Ideas {
         return s.gold > 0 || s.chapter >= PAST_THE_STALL || s.bought.blocks > 0 || ctx.found.some((p) => SELLERS.has(p.kind));
       case 'buying':
         return s.bought.blocks > 0;
-      case 'chain':
-        return ctx.links.some((l) => l.good === 'loaves' && l.share > 0);
-      case 'wish':
-        return false;
-      case 'flag':
-        return ctx.flags > 0 || ctx.homeTownsAt.length > 1;
     }
   }
-  /** What a look shows that may go again (the seller pulled down, the loaf's chain broken, the Flag lost): marked once seen. */
-  const PASSING: readonly Idea[] = ['gold', 'buying', 'chain', 'flag'];
+  /** What a look shows that may go again (the seller pulled down): marked once seen. */
+  const PASSING: readonly Idea[] = ['gold', 'buying'];
   function knows(idea: Idea): boolean {
     if (marked(idea)) return true;
     if (!shows(idea)) return false;

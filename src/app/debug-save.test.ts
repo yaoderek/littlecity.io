@@ -69,7 +69,7 @@ describe('his real town is safe', () => {
     expect(again.fresh).toBe(false);
     const ar = run(again, 50);
     expect(ar.empire.gold).toBeGreaterThanOrEqual(NEVER_SHORT.gold);
-    expect(ar.empire.knows('flag')).toBe(true);
+    expect(ar.empire.knows('buying')).toBe(true);
     ar.dispose();
 
     // A reload without it comes back to the real one, untouched.
@@ -79,7 +79,7 @@ describe('his real town is safe', () => {
     expect(others(shelf.rows)).toBe(bytes);
     const br = run(back, 70);
     expect(br.empire.gold).toBe(goldBefore);
-    expect(br.empire.knows('flag')).toBe(false);
+    expect(br.empire.knows('buying')).toBe(false);
     br.dispose();
     dr.dispose();
     r.dispose();

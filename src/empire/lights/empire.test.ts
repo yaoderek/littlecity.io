@@ -174,8 +174,8 @@ describe('chapter 1', () => {
     play(e, FIRST_DAWN - FIRST_DARK, t);
     expect(chapters).toEqual([2]);
     expect(e.chapter).toBe(2);
-    expect(e.goal.of).toBe(3);
-    expect(e.specials().find((s) => s.piece === 'flag')!.held).toBe(1);
+    expect(e.goal.of).toBe(2);
+    expect(e.specials().some((s) => (s.piece as string) === 'flag')).toBe(false);
   });
 
   test('no house by dark loses nothing: a house built after the first dawn ends chapter 1 at once', () => {

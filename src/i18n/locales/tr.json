@@ -43,7 +43,7 @@
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "Sis burada inşa etmek için fazla yoğun: önce daha yakına inşa et, her ev çevresindeki toprağı aydınlatır.",
   "This is their town.": "Burası onların kasabası.",
   "Get a roof up and a fire lit before dark": "Hava kararmadan bir çatı kur ve bir ateş yak",
-  "Settle twelve people, get a stall earning and raise the flag": "On iki kişiyi yerleştir, bir tezgâhı kazandır ve bayrağı göndere çek",
+  "Settle twelve people and get a stall earning": "On iki kişiyi yerleştir ve bir tezgâhı kazandır",
   "Repair the boat and relight a dead beacon": "Tekneyi onar ve sönmüş bir işaret ateşini yeniden yak",
   "Trade with a survivor town, and see off a raid or mend after it": "Hayatta kalanların bir kasabasıyla ticaret yap, ve bir baskını püskürt ya da sonra onar",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "80 kişiye ulaş ve bir tersaneden gemi denize indir: suya uzanan uzun bir iskele, kıyı boyunca bir iskele, küçük bir ev ve yüksek bir ev, birbirine bitişik",
@@ -334,8 +334,6 @@
   "The Stall is yours. Pick it from the tray and set it down.": "Tezgâh artık senin. Tepsiden al ve yerine koy.",
   "Something is ripe. Tap its bubble to gather it.": "Bir şey olgunlaştı. Toplamak için balonuna dokun.",
   "Tap the fire to build it up. More light is more land.": "Ateşi büyütmek için ona dokun. Daha çok ışık, daha çok toprak demek.",
-  "Tap the ground in your town to plant the Flag.": "Bayrağı dikmek için kasabandaki zemine dokun.",
-  "Pick the Flag from the tray and plant it. The town is yours.": "Bayrağı tepsiden al ve dik. Kasaba senin.",
   "A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.": "Bir Tezgâh {gold} altın tutar. Keşifler kazandırır: fikirler için hedefe dokun.",
   "A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.": "Bir Tezgâh {gold} altın tutar. Keşifler kazandırır: aşağıdaki fikirlerden birini kur.",
   "Boats bring people while homes stand empty. More are on the way.": "Evler boş durdukça tekneler insan getirir. Daha fazlası yolda.",
@@ -350,7 +348,7 @@
   "A handcart needs a paved lane. Lay Path from the maker to the seller.": "El arabası döşeli bir yol ister. Üretenden satana Yol döşe.",
   "Tap the shipyard to lay down a ship.": "Bir gemi kızağa koymak için tersaneye dokun.",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "Tersaneye dokun ve kokanı dost bir kasabaya gönder: düzenli altın.",
-  "The town needs a shipyard. The almanac shows how to make one.": "Kasabaya bir tersane gerek. Almanak nasıl yapılacağını gösterir.",
+  "The town needs a shipyard. The logbook shows how to make one.": "Kasabaya bir tersane gerek. Seyir defteri nasıl yapılacağını gösterir.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n} kişiye daha ev gerek. Tekneler boş evlere gelir."
   },
@@ -421,25 +419,17 @@
   "Get a roof up by the fire before morning": "Sabaha kadar ateşin yanına bir çatı kur",
   "Keep the fire in: tap a spar on the sand to throw it on": "Ateşi söndürme: kumdaki bir direğe dokunup ateşe at",
   "See off a raid, or mend after it": "Bir baskını püskürt ya da ardından onar",
-  "{n} more people, get a stall earning and raise the flag": {
-    "other": "{n} kişi daha, bir tezgâhı kazandır ve bayrağı göndere çek"
-  },
   "{n} more people, and get a stall earning": {
     "other": "{n} kişi daha, bir de bir tezgâhı kazandır"
-  },
-  "{n} more people, and raise the flag": {
-    "other": "{n} kişi daha, bir de bayrağı göndere çek"
   },
   "{n} more people to settle": {
     "other": "{n} kişi daha yerleştir"
   },
-  "Get a stall earning and raise the flag": "Bir tezgâhı kazandır ve bayrağı göndere çek",
   "Get a stall earning": "Bir tezgâhı kazandır",
-  "Raise the flag": "Bayrağı göndere çek",
   "Your people want more to eat: fish or bread brought to a stall": "Halkın daha çok yemek istiyor: bir tezgâha balık ya da ekmek getir",
   "Your people want green: gardens and trees near the homes": "Halkın yeşillik istiyor: evlerin yakınında bahçeler ve ağaçlar",
   "Your people want somewhere to play: a playing field near the homes": "Halkın oynayacak bir yer istiyor: evlerin yakınında bir oyun sahası",
-  "Your people want something to be proud of: a chapel, a clock tower or the flag": "Halkın gurur duyacağı bir şey istiyor: bir şapel, bir saat kulesi ya da bayrak",
+  "Your people want something to be proud of: a chapel, a clock tower or a monument": "Halkın gurur duyacağı bir şey istiyor: bir şapel, bir saat kulesi ya da bir anıt",
   "Your people want to feel safe: walls, a cannon, no ruins left standing": "Halkın güvende hissetmek istiyor: surlar, bir top, ayakta kalan harabe olmasın",
   "Trade with a survivor town": "Hayatta kalanların bir kasabasıyla ticaret yap",
   "friendly": "dost",
@@ -562,8 +552,6 @@
   "Cannon: fires on raiders' ships, on a tower, a wall top or the shore": "Top: yağmacı gemilerine ateş eder; bir kulenin, duvarın tepesine ya da kıyıya konur",
   "Flag": "Bayrak",
   "Flag: plant it to make an island yours": "Bayrak: bir adayı senin yapmak için dik",
-  "Flag: plant it in your town and the town is yours": "Bayrak: kasabana dik, kasaba senin olsun",
-  "Flag: plant it {n} or more squares from your towns to start a new town there": "Bayrak: kasabalarından {n} veya daha fazla kare uzağa dik, orada yeni bir kasaba kur",
   "Monument": "Anıt",
   "Monument: a marble column with a lamp held high, for the town to be proud of": "Anıt: bir lambayı yukarıda tutan mermer bir sütun, kasabanın gururu",
   "Path": "Yol",
@@ -1015,7 +1003,6 @@
   "Set a building alight with Lightning or a bomb in a town with a well or a fountain. The brigade wheels the pump cart from it and hoses the fire while neighbours pass buckets, and afterwards crews put the burnt buildings back up under scaffolding.": "Kuyusu ya da çeşmesi olan bir kasabada bir binayı Yıldırım ya da bir bombayla tutuştur. İtfaiye pompa arabasını oradan sürüp getirir ve yangını hortumla söndürür, komşular da elden ele kova taşır; sonra ekipler yanan binaları yapı iskelesi altında yeniden kurar.",
   "As soon as something catches fire": "Bir şey tutuşur tutuşmaz",
   "Put a cannon where it can see the sea: on the shore, a tower, a keep or a quay. When raiders sail within twelve squares somebody runs to fire it, and in a raid you can tap it to aim and fire it yourself.": "Topu denizi gören bir yere koy: kıyıya, bir kuleye, bir iç kaleye ya da bir rıhtıma. Yağmacılar on iki kare yaklaşınca biri koşup ateşler; bir baskında topa dokunup kendin nişan alıp ateş edebilirsin.",
-  "Plant a Flag on an island to make it yours: it flies your colour, the colour of your first house, higher than any roof. Nothing can knock a Flag down, and an island keeps its last one.": "Bir adayı senin yapmak için üstüne bir Bayrak dik: senin renginde, yani ilk evinin renginde, bütün çatılardan yüksekte dalgalanır. Hiçbir şey bir Bayrağı devirmez ve bir ada sonuncusunu hep tutar.",
   "Lay two squares of Path beside a small house at the edge of the woods, joined to no other path, on an island with your Flag. While someone works there, its sawyers cut you a block every minute.": "Bayrağının olduğu bir adada, ormanın kıyısındaki küçük bir evin yanına başka hiçbir yola bağlanmayan iki kare Yol döşe. Orada biri çalıştıkça bıçkıcılar sana her dakika bir blok keser.",
   "Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path, on an island with your Flag. While someone works there, its quarrymen cut you a block every minute.": "Bayrağının olduğu bir adada, iki kat yüksekliğinde bir kaya duvarının dibindeki küçük bir evin yanına başka hiçbir yola bağlanmayan iki kare Yol döşe. Orada biri çalıştıkça taşçılar sana her dakika bir blok keser.",
   "Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.": "Kasabanın görebileceği bir meydana ya da çimenliğe bir Anıt koy: basamakların üstünde mermer bir sütun, tepesinde de bütün gece yanan bir lambayı yukarı kaldırmış bir heykel.",

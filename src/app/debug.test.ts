@@ -115,22 +115,21 @@ describe('never short', () => {
   });
 });
 
-describe('the almanac full and the Flag plantable (Empire.debug.openAll)', () => {
-  it('finds every building, knows every idea, offers the Flag and puts one in hand', () => {
+describe('everything found and known (Empire.debug.openAll)', () => {
+  it('finds every building and knows every idea', () => {
     const e = createEmpire(1, null, 0);
-    expect(e.knows('flag')).toBe(false);
+    expect(e.knows('buying')).toBe(false);
     e.debug!.openAll();
     const s = e.snapshot() as { discovered: string[] };
     for (const c of COLLECTION) expect(s.discovered).toContain(c.id);
     for (const idea of IDEAS) expect(e.knows(idea)).toBe(true);
-    expect(e.flagOffer().offered).toBe(true);
-    expect(e.specials().find((p) => p.piece === 'flag')?.held ?? 0).toBeGreaterThanOrEqual(1);
-    // Twice is the same as once (one Flag, no duplicates), and a reload keeps it.
+    // (Slice 03b: the Flag is cut; none is given.)
+    expect(e.specials().some((p) => (p.piece as string) === 'flag')).toBe(false);
+    // Twice is the same as once (no duplicates), and a reload keeps it.
     e.debug!.openAll();
     const again = e.snapshot() as { discovered: string[] };
     expect(new Set(again.discovered).size).toBe(again.discovered.length);
     const back = createEmpire(1, e.snapshot(), 0);
-    expect(back.knows('flag')).toBe(true);
-    expect(back.flagOffer().offered).toBe(true);
+    expect(back.knows('buying')).toBe(true);
   });
 });

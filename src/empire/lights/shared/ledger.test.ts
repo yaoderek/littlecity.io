@@ -26,24 +26,24 @@ describe('givePiece', () => {
   test('a piece given is held and shown in the tray, before its chapter too; saved and read back', () => {
     const { e, give, rules } = given();
     const heldOf = (x: typeof e, p: SpecialPiece) => x.specials().find((s) => s.piece === p)?.held ?? 0;
-    expect(e.specials().some((s) => s.piece === 'flag')).toBe(false); // a Flag is bought from chapter 5
-    give('flag');
+    expect(e.specials().some((s) => s.piece === 'monument')).toBe(false); // a Monument is bought from chapter 5
+    give('monument');
     give('lighthouse');
-    expect(heldOf(e, 'flag')).toBe(1);
+    expect(heldOf(e, 'monument')).toBe(1);
     expect(heldOf(e, 'lighthouse')).toBe(1);
     const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0, [rules]);
-    expect(heldOf(back, 'flag')).toBe(1);
+    expect(heldOf(back, 'monument')).toBe(1);
     // Given, not bought: the next one's price is not raised.
     expect(back.specials().find((s) => s.piece === 'lighthouse')!.price).toBe(createEmpire(1, { ...(e.snapshot() as object), owned: {} }, 0).specials().find((s) => s.piece === 'lighthouse')!.price);
   });
 
   test('nonsense gives nothing', () => {
     const { e, give } = given();
-    give('flag', 0);
-    give('flag', -2);
-    give('flag', Number.NaN);
+    give('monument', 0);
+    give('monument', -2);
+    give('monument', Number.NaN);
     give('nothing' as SpecialPiece);
-    expect(e.specials().find((s) => s.piece === 'flag')).toBeUndefined();
+    expect(e.specials().find((s) => s.piece === 'monument')).toBeUndefined();
     expect((e.snapshot() as { owned: object }).owned).toEqual({});
   });
 });

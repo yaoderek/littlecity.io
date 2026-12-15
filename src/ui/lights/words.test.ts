@@ -66,9 +66,9 @@ describe('the tray', () => {
 
 describe('the goal line never goes stale (art-1 fix 10)', () => {
   const stall = p('stall', 1.2);
-  const facts = (chapter: number, done: number, people: number, producers: Producer[] = [], line = 'Settle twelve people, get a stall earning and raise the flag') => ({
+  const facts = (chapter: number, done: number, people: number, producers: Producer[] = [], line = 'Settle twelve people and get a stall earning') => ({
     chapter,
-    goal: { line, done, of: chapter === 1 ? 2 : 3 },
+    goal: { line, done, of: chapter === 2 || chapter === 1 ? 2 : 3 },
     people,
     producers: () => producers,
   });
@@ -78,12 +78,11 @@ describe('the goal line never goes stale (art-1 fix 10)', () => {
     expect(goalWords({ ...facts(1, 1, 4), night: 0.5, spars: 0 })).toBe('Keep the fire in till morning');
   });
   test('chapter 2: what is left, and only that', () => {
-    expect(goalWords(facts(2, 0, 5))).toBe('7 more people, get a stall earning and raise the flag');
-    expect(goalWords(facts(2, 1, 5, [stall]))).toBe('7 more people, and raise the flag');
-    expect(goalWords(facts(2, 1, 11, [], ''))).toMatch(/^1 more person, and get a stall earning$/);
-    expect(goalWords(facts(2, 1, 12))).toBe('Get a stall earning and raise the flag');
-    expect(goalWords(facts(2, 2, 12, [stall]))).toBe('Raise the flag');
-    expect(goalWords(facts(2, 2, 12, [p('stall', 1, false)]))).toBe('Get a stall earning');
+    expect(goalWords(facts(2, 0, 5))).toBe('7 more people, and get a stall earning');
+    expect(goalWords(facts(2, 1, 5, [stall]))).toBe('7 more people to settle');
+    expect(goalWords(facts(2, 0, 11, [], ''))).toMatch(/^1 more person, and get a stall earning$/);
+    expect(goalWords(facts(2, 1, 12))).toBe('Get a stall earning');
+    expect(goalWords(facts(2, 1, 12, [p('stall', 1, false)]))).toBe('Get a stall earning');
     expect(goalWords(facts(2, 2, 9, [stall]))).toBe('3 more people to settle');
   });
   test('later chapters say the goal as the rules do', () => {

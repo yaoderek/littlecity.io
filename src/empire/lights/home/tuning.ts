@@ -271,9 +271,6 @@ export const FIRST_DUSK = 315;
  */
 export const EATEN = { roof: 30, perGood: 12, goods: 5, green: 10, seller: 16, source: 10, greenReach: 8 } as const;
 
-/** Wishes (Home 03): at most this many at once, worst home first. */
-export const WISHES = 3;
-
 /**
  * The till (Home 03): while the player is away a seller sells only until its till holds `loads` loads (a load
  * every CARRY.sellEvery seconds), and each till pays once on return.
@@ -283,9 +280,5 @@ export const TILL = { loads: 40 } as const;
 /** Kept for traders (Home 03): a seller's unsold loads are kept up to `max`; those above `keep` are a trader's stock. */
 export const STOCK = { keep: 10, max: 40 } as const;
 
-/**
- * Offered in turn (Home 03): the Flag is offered at this many people, with this many goods reaching one home.
- * (Home 06e) Two finished goods (grain and flour never count): apples and loaves, the orchard working and the
- * first chain done.
- */
-export const FLAG_OFFER = { people: 12, goods: 2 } as const;
+/** Offered in turn (Slice 03b): the LATER producers are offered from this many people (was the Flag's offer). */
+export const LATER_FROM = { people: 12 } as const;

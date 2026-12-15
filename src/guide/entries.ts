@@ -1861,21 +1861,6 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     pad: 0,
     frame: [18, 18, 22, 20, 4],
   },
-  {
-    id: 'flag',
-    group: 'empire',
-    name: 'Flag',
-    how: 'Plant a Flag on an island to make it yours: it flies your colour, the colour of your first house, higher than any roof. Nothing can knock a Flag down, and an island keeps its last one.',
-    proof: { role: 'flagstaff' },
-    seed: 7302,
-    ground: seaSouth,
-    build(b) {
-      b.plaza(19, 17, 21, 19).put('flag', 20, 18, { color: 4 });
-      b.house(16, 16, { floors: 2, color: 4 }).house(23, 16, { floors: 1, color: 1 });
-      b.put('tree', 17, 19).put('tree', 23, 19);
-    },
-    view: FRONT,
-  },
   // Stage 4, chapter 5 "The town works" (pieces owner): the working yards, recognised in Empire only
   // (src/rules/roles/work-yard.lib.ts). Each recipe has its Flag: without one the same blocks are a cottage.
   {
@@ -1938,6 +1923,7 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
 export const NOT_SPECIAL: Readonly<Partial<Record<Role, string>>> = {
   'cottage': 'the default house: what any house is when nothing special applies',
   'barracks': "Empire's old barracks: the squads it trained were cut (Slice 03), so it is scenery and has no entry",
+  'flagstaff': "Empire's Flag: cut from the game (Slice 03b); a flag stays as towns' scenery and has no entry",
   'watchtower': 'the default tower',
   'windmill': 'a tray piece of its own (Mill): no surprise',
   'terrace': 'the default marble: plain paved marble',

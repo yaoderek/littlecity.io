@@ -38,8 +38,8 @@ export type { CraftKind, KitPiece } from './lights/sea/tuning';
 export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
 export const WANTS: readonly Want[] = ['food', 'green', 'fun', 'pride', 'safety'];
 
-export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'flag' | 'monument';
-export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'flag', 'monument'];
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument';
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument'];
 
 /** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
 export type ProducerKind =
@@ -200,12 +200,13 @@ export type BigDayKind = 'market' | 'wedding' | 'show' | 'supper';
 
 /**
  * Home 02 (one idea at a time): the ideas a town meets, in the order a new game meets them. Each is a plain fact
- * of the save (`Empire.knows`): a home stands; one Discovery made; the almanac once opened; a spar once fed;
- * more than two people; a load of apples once eaten; a load once sold; a Block once bought; a loaf once sold
- * or eaten; a wish once answered; the Flag planted.
+ * of the save (`Empire.knows`): a home stands; one Discovery made; a spar once fed; more than two people; a load
+ * of apples once eaten; a load once sold; a Block once bought.
  */
-export type Idea = 'roof' | 'shape' | 'almanac' | 'fire' | 'people' | 'orchard' | 'gold' | 'buying' | 'chain' | 'wish' | 'flag';
-export const IDEAS: readonly Idea[] = ['roof', 'shape', 'almanac', 'fire', 'people', 'orchard', 'gold', 'buying', 'chain', 'wish', 'flag'];
+export type Idea = 'roof' | 'shape' | 'fire' | 'people' | 'orchard' | 'gold' | 'buying';
+export const IDEAS: readonly Idea[] = ['roof', 'shape', 'fire', 'people', 'orchard', 'gold', 'buying'];
+/** Ideas since cut (Slice 03b: the almanac, the first chain, wishes, the Flag): an old save's marks of them are dropped on load. */
+export const CUT_IDEAS: readonly string[] = ['almanac', 'chain', 'wish', 'flag'];
 
 /**
  * Home 02 (lend a hand): work a tap may start now, in the town's view. `spar`: one of the wreck's spars on the
@@ -268,22 +269,6 @@ export type RelightBlock = 'asleep' | 'fort' | 'guarded' | 'gold';
 
 /** A good a survivor town makes or wants (any carried good but ship goods). */
 export type Good = Exclude<ChainLink['good'], 'ship'>;
-
-/**
- * A home's wish (Home 03): the one good it lacks. `far`: it is made, but reaches no seller near this home
- * (`seller`, the nearest seller that could hold it, or null). `unmade`: nothing makes it yet; `build` makes it
- * (`entry`, its almanac entry, where it has one).
- */
-export interface Wish {
-  home: number;
-  /** The home's door. */
-  at: CellKey;
-  good: Good;
-  why: 'far' | 'unmade';
-  seller: { key: string; kind: ProducerKind; at: CellKey } | null;
-  build: ProducerKind | null;
-  entry: string | null;
-}
 
 /** A survivor town of the world (`WorldPlan.towns`, the Towns owner's), handed over with `setTowns` at boot (not saved). */
 export interface Town {
@@ -414,8 +399,6 @@ export interface EmpireEvents {
   away: { hours: number; gold: number; by: readonly { at: CellKey; gold: number }[] };
   /** Anything the HUD shows may have changed. */
   changed: null;
-  /** Home 03: a home's wish answered (its good now reaches it). */
-  wishAnswered: { home: number; at: CellKey; good: Good };
 }
 
 /** A chapter's goal as The town asks shows it: one line, and how far along it is. */
@@ -562,7 +545,7 @@ export interface Empire {
   unlend(key: string): void;
   /** Does the town know this idea yet (a plain fact of the save)? */
   knows(idea: Idea): boolean;
-  /** The town has met an idea only the town's view sees (the almanac opened, a wish answered, apples eaten). */
+  /** The town has met an idea only the town's view sees (apples eaten). */
   teach(idea: Idea): void;
   /** Where the wreck's spars lie on the sand, laid by the rules within 12 steps by walk of the fire (those left; `spar:<i>` is index i). */
   sparsAt(): readonly { key: string; at: CellKey }[];
@@ -716,8 +699,6 @@ export interface Empire {
   snapshot(): unknown;
 
   // ── Home 03: what goods are for ──
-  /** At most three wishes, worst home first; at least one until every home has five goods. */
-  wishes(): readonly Wish[];
   /** A seller's unsold loads above ten, by good, summed over the town's sellers (a trader's to buy). */
   stock(good: Good): number;
 
@@ -731,17 +712,6 @@ export interface Empire {
   /** Always empty: every home is lived in, however it lies (Home 12c). */
   unreached(): readonly Unreached[];
 
-  // ── Home 06d: the rules' own answers the interface has guessed at ──
-  /** The Flag's offer: whether it may be planted now, and if not, what is missing (once offered it stays offered). */
-  flagOffer(): FlagOffer;
-  /** What would answer a home's wish (one of `wishes()`), or null when that home wishes for nothing now. */
-  wishAnswer(w: Pick<Wish, 'home' | 'good'>): WishAnswer | null;
-  /**
-   * (Home 06e) Would `piece` standing on `at` answer this home's wish (steps on foot from its door, as the
-   * rules count them)? Null when the home is not known or the good is never wished for (grain, flour).
-   */
-  wouldAnswer(w: Pick<Wish, 'home' | 'good'>, piece: ProducerKind, at: CellKey): WouldAnswer | null;
-
   // ── Platform 10: the playtest panel's hooks ──
   /** Only the shell's debug mode (`debug=1`, src/app/debug.ts) calls these; never the game. Absent in fakes. */
   readonly debug?: EmpireDebug;
@@ -754,57 +724,9 @@ export interface Empire {
 export interface EmpireDebug {
   /** Gold to at least `gold` and the Blocks in hand to at least `blocks` (never lowered). True if either rose. */
   topUp(gold: number, blocks: number): boolean;
-  /** Every almanac building found (no prize paid), every idea known, the Flag offered and one in hand. */
+  /** Every almanac building found (no prize paid) and every idea known. */
   openAll(): void;
 }
-
-/**
- * (Home 06e) Whether a piece on a square would answer a wish. `answers`: it would. `steps`: on foot from the
- * home's door to the square (`onFoot`), else along the grid; null when no walk reaches it within `within`.
- * `within`: the steps the rules allow this piece (10 for the good's maker, 16 for a seller of it, 0 for a piece
- * that neither makes nor sells it). `fed`, for a seller: whether a staffed maker of the good stands within a
- * carry of the square (null for the maker itself, or a piece that cannot answer).
- */
-export interface WouldAnswer {
-  answers: boolean;
-  steps: number | null;
-  within: number;
-  onFoot: boolean;
-  fed: boolean | null;
-}
-
-/**
- * (Home 06d) The Flag's offer, the rules' own (src/empire/lights/home/offer.ts). `people`: counted now;
- * `goods`: the different goods reaching the best-served home (`goodsShort` of `need.goods` more are wanted).
- * Once `offered` it stays so (kept in the save).
- */
-export interface FlagOffer {
-  offered: boolean;
-  people: number;
-  peopleShort: number;
-  goods: readonly Good[];
-  goodsShort: number;
-  need: { people: number; goods: number };
-}
-
-/**
- * (Home 06d) What answers a wish. `build`: nothing that makes the good stands; build `piece` (`entry`, its
- * almanac entry, where it has one; `offered`: the player may build it now). `nearer`: the good is made, but no
- * `piece` stands near enough this home: one must stand within `within.steps` steps on foot of `within.at` (the
- * home's door; steps along the grid are the least that is); `nearest` is the nearest standing now and its steps,
- * on foot (`onFoot`) or, where no walk is known, along the grid; `from`, for a seller, the staffed maker its loads come from (a seller takes a load from at
- * most `from.steps` steps). (Home 12b: the old `hands` answer is gone; every place works the moment it stands.)
- */
-export type WishAnswer =
-  | { kind: 'build'; good: Good; piece: ProducerKind; entry: string | null; offered: boolean }
-  | {
-      kind: 'nearer';
-      good: Good;
-      piece: ProducerKind;
-      within: { at: CellKey; steps: number };
-      nearest: { key: string; at: CellKey; steps: number; onFoot: boolean } | null;
-      from: { key: string; kind: ProducerKind; at: CellKey; steps: number } | null;
-    };
 
 /** A home people could not get to (Home 03b); none since Home 12c, kept for the API's shape. */
 export interface Unreached {

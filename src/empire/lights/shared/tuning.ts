@@ -29,9 +29,7 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // The Cannon (chapter 4): about two calls of trade; its crew fires at raiders' ships by itself. Kept by Platform 05:
   // 3.2 minutes of chapter 4's town (1.30 g/s).
   cannon: { price: 250, growth: 1.25, chapter: 4 },
-  // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5. Platform 05,
-  // at chapter 5's start (1.26 g/s): a Flag 8 minutes (1,500 was 20), a Monument 12 (2,500 was 33).
-  flag: { price: 600, growth: 1.5, chapter: 5 },
+  // Platform 05, at chapter 5's start (1.26 g/s): a Monument 12 minutes (2,500 was 33). (The Flag is cut, Slice 03b.)
   monument: { price: 900, growth: 1.4, chapter: 5 },
 };
 

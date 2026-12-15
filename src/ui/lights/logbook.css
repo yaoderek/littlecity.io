@@ -1,8 +1,7 @@
-/* The Empire's logbook (Home 09, ./logbook.ts). Owner: Home. Its sheet is the almanac's paper (almanac.css:
-   .lc-almanac, .lc-almanac-sheet, .lc-almanac-page); here only what is its own. */
+/* The Empire's logbook (Home 09, ./logbook.ts). Owner: Home. Its sheet is the paper of recipes.css
+   (.lc-recipe, .lc-recipe-sheet, .lc-recipe-page); here only what is its own. */
 
-/* Before the first Discovery the corner holds the logbook alone (almanac.css hides it while the almanac's
-   button is hidden): the logbook is there from the first roof. */
+/* The corner holds the logbook alone: it is there from the first roof. */
 .lc-lights .lc-corner-guide:has([data-ui='logbook-open']:not([hidden])) { display: flex; }
 
 /* To do: one line each, the drawing, the order in ink, under it what it costs and what it pays. */

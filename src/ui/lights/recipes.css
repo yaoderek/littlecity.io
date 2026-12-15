@@ -1,0 +1,128 @@
+/* The logbook's recipes and the names a Discovery gives (Home 05; the Empire's almanac they were drawn in is cut,
+   Slice 03b). Owner: Home (src/ui/lights/recipes.ts, logbook.ts, names.ts). */
+
+/* A discovery's name on the ground: pencil, the paper showing behind the letters so it reads on grass or sand. */
+.lc-ground-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 4px;
+  white-space: pre;
+  pointer-events: none;
+  font-size: 17px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: #4a4440;
+  text-shadow: 0 0 2px var(--lc-card), 0 0 5px var(--lc-card), 0 0 9px var(--lc-card);
+  transform-origin: 50% 0;
+}
+.lc-ground-name span {
+  transition: opacity 0.12s linear;
+}
+
+/* Free build's almanac button is put away in an Empire. */
+.lc-lights [data-ui='guide-button'] { display: none !important; }
+
+/* The ground the sheet lies on: the whole screen, clear, so a tap anywhere round the sheet closes it. */
+.lc-recipe {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  /* Clear of the corner cards above and the tray below; never against the screen's edge. */
+  padding: 118px 16px 132px;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+.lc-recipe[data-side='left'] { justify-content: flex-start; }
+.lc-recipe[hidden] { display: none; }
+/* One sheet beside the town: never wider than 40% of the screen. */
+.lc-recipe-sheet.lc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(40%, 384px);
+  max-height: 100%;
+  padding: 0;
+  overflow: hidden;
+  rotate: -0.4deg;
+}
+.lc-recipe[data-side='left'] .lc-recipe-sheet.lc-card { rotate: 0.4deg; }
+.lc-recipe-page {
+  padding: 10px 14px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.lc-recipe-page h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  font-style: italic;
+  color: color-mix(in srgb, var(--lc-ink) 70%, transparent);
+}
+.lc-recipe-try {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--lc-ink);
+  cursor: pointer;
+  border-radius: 10px;
+}
+.lc-recipe-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: start; }
+.lc-recipe-try {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 2px 6px;
+  text-align: center;
+}
+.lc-recipe-try:hover { background: color-mix(in srgb, var(--lc-ink) 7%, transparent); }
+.lc-recipe-try:focus-visible { outline: 2px dashed var(--lc-ink); }
+/* The finished building as the game draws it: the picture's own size or smaller, never larger. */
+.lc-recipe-drawing { display: block; max-width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 8px; }
+.lc-recipe-try b { font-size: 13px; font-weight: 800; line-height: 1.15; min-height: 2.3em; display: grid; align-items: center; }
+.lc-recipe-make { display: grid; place-items: center; height: 42px; width: 100%; }
+.lc-recipe-draw { max-width: 100%; max-height: 100%; overflow: visible; }
+.lc-recipe-make .lc-recipe-draw { width: 72px; height: 40px; }
+.lc-recipe-draw polygon { stroke: #5b5550; stroke-width: 1.1; stroke-linejoin: round; }
+.lc-recipe-n { font-size: 9px; font-weight: 800; fill: #4a4440; paint-order: stroke; stroke: #fffaf0; stroke-width: 2px; stroke-linejoin: round; }
+.lc-recipe-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 6px; min-height: 22px; }
+.lc-recipe-kind { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 800; }
+.lc-recipe-kind .lc-icon { width: 22px; height: 22px; display: block; }
+.lc-recipe-pay { display: inline-flex; align-items: center; gap: 3px; margin-top: 1px; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.lc-recipe-block { width: 20px; height: 20px; display: block; }
+/* A short screen: a little nearer the tray, so the whole sheet shows. */
+@media (max-height: 760px) {
+  .lc-recipe { padding-bottom: 124px; }
+}
+/* A narrow screen: the sheet may take more of it, and still leaves the town its strip. */
+@media (max-width: 640px) {
+  .lc-recipe { padding: 64px 8px 120px; }
+  .lc-recipe-sheet.lc-card { width: min(78%, 384px); }
+}
+
+/* What the plot pays, under the name, with the Block's own icon (Home 05d). */
+.lc-pencil-pic .lc-pencil-pay { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 800; white-space: nowrap; color: #4a4440; }
+.lc-pencil-pic .lc-pencil-pay[hidden] { display: none; }
+.lc-pencil-block { width: 14px; height: 14px; display: block; }
+
+/* The pencilled plot's chip carries the building's name (src/ui/lights/pencil.ts). */
+.lc-pencil-pic .lc-pencil-name {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 800;
+  font-style: italic;
+  white-space: nowrap;
+  text-align: center;
+  color: #4a4440;
+}
+

@@ -1,4 +1,4 @@
-// Home 05's scenes (./second-block.scene.ts, ./almanac.scene.ts), opened as the shell opens a prepared scene
+// Home 05's scene (./second-block.scene.ts), opened as the shell opens a prepared scene
 // (src/app/lights-ready.test.ts): the rules from the boot's snapshot, shown the town, a few frames played.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
@@ -40,7 +40,7 @@ function open(id: string, seed: number) {
 describe('ready=second-block', () => {
   // (Seed 23's first plot stands on a height above the strand: a lone roof there is the rules' Lookout cottage.)
   for (const seed of [7, 1, 12, 23]) {
-    test(`seed ${seed}: by day, one roof by the fire, five Blocks, nothing found yet, no almanac button`, () => {
+    test(`seed ${seed}: by day, one roof by the fire, five Blocks, nothing found yet`, () => {
       const { e, part, shapes, found } = open('second-block', seed);
       expect(['day', 'dusk']).toContain(part);
       expect(e.chapter).toBe(1);
@@ -48,21 +48,7 @@ describe('ready=second-block', () => {
       expect(e.homes).toBeGreaterThanOrEqual(1);
       expect(shapes).toEqual([]);
       expect(found).toEqual([]);
-      // (The almanac's button comes with the first Discovery: src/ui/lights/almanac.ts, `refresh`.)
-      expect(e.knows('almanac') || e.knows('shape')).toBe(false);
+      expect(e.knows('shape')).toBe(false);
     });
   }
-});
-
-describe('ready=almanac', () => {
-  test('seed 7: three Discoveries on the first afternoon, Blocks to try the next with', () => {
-    const { e, shapes, found } = open('almanac', 7);
-    const why = JSON.stringify({ shapes, found, suggestions: e.suggestions().map((s) => s.entry) });
-    expect(shapes.length + found.length, why).toBeGreaterThanOrEqual(3);
-    expect(shapes, why).toEqual(['beside', 'top']);
-    expect(found, why).toContain('orchard');
-    // (Nothing written: the count is what the rules gave.)
-    expect(e.blocks, why).toBeGreaterThanOrEqual(3);
-    expect(e.suggestions().length, why).toBeGreaterThan(0);
-  });
 });

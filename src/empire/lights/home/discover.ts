@@ -70,7 +70,7 @@ let propsFor: { dressing: DressingPlan; owner: Owner; props: Set<string> } | nul
 /** What the player's own town contains, for the almanac's proofs. */
 export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, baseSeq: number, owner: Owner | null = null): TownContents {
   // Only the player's own (own.ts): without an owner given, the player's pieces on the player's land.
-  const own = owner ?? ownerOf(shape.world, mask, baseSeq, [], []);
+  const own = owner ?? ownerOf(shape.world, mask, baseSeq, []);
   const roles = new Set<string>();
   for (const [id, r] of shape.roles) {
     const s = shape.structures.get(id);

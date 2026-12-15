@@ -1,4 +1,4 @@
-// What goods are for (Home 03): goods eaten at home, and the wishes of the homes that lack them. Owner: Home. Pure.
+// What goods are for (Home 03): goods eaten at home. Owner: Home. Pure. (Slice 03b: the homes' wishes are cut.)
 //
 // A good reaches a home when a seller holding it (a Stall, Shop, Inn or Bakery a load of it reaches) stands
 // within EATEN.seller steps of the home's door on foot, or the good's own source (staffed) within EATEN.source.
@@ -7,7 +7,7 @@
 // on the town's walking graph; without one (between an edit and its dressing), steps along the grid stand in.
 
 import { type CellKey, keyX, keyZ } from '@/core/grid';
-import type { Good, ProducerKind, Wish } from '../../lights-api';
+import type { Good, ProducerKind } from '../../lights-api';
 import { MADE_FROM, MAKES } from './chains';
 import type { Found } from './gold';
 import type { Home, Walks } from './staff';
@@ -16,7 +16,7 @@ import { EATEN } from './tuning';
 /** The sellers. */
 export const SELLING = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
 
-/** Every good, in the order a home wishes (grain and flour among them, though no home eats them). */
+/** Every good (grain and flour among them, though no home eats them). */
 const ALL_GOODS: readonly Good[] = ['apples', 'fish', 'loaves', 'grain', 'flour', 'wool', 'herbs', 'honey'];
 
 /** The building that makes each good. */
@@ -34,18 +34,15 @@ export const MAKER: Readonly<Record<Good, ProducerKind>> = {
 /**
  * (Home 06e) The goods that are only ever an ingredient: every building its maker sends it to either sells
  * nothing or makes another good out of it (grain goes to the Windmill, flour to the bakery, which bakes it into
- * loaves). These are grain and flour. A home never eats them, never wishes for them, and they never count among a
- * home's goods (for its happiness, or for the Flag).
+ * loaves). These are grain and flour. A home never eats them, and they never count among a home's goods (for its
+ * happiness).
  */
 export const INGREDIENTS: ReadonlySet<Good> = new Set(
   ALL_GOODS.filter((g) => (MAKES[MAKER[g]]?.to ?? []).every((t) => !SELLING.has(t) || MADE_FROM[MAKES[t]?.good as Good] === g)),
 );
 
-/** (Home 06e) The finished goods: those a home eats and may wish for, in the order it wishes. */
-export const WISH_GOODS: readonly Good[] = ALL_GOODS.filter((g) => !INGREDIENTS.has(g));
-
-/** The almanac's entry for a maker, where it has one (the windmill is a special piece, the bakery and hives are not entries). */
-const ENTRY: Partial<Record<ProducerKind, string>> = { orchard: 'orchard', pier: 'pier', 'wheat-field': 'wheat-field', paddock: 'paddock', 'herb-garden': 'herb-garden' };
+/** (Home 06e) The finished goods: those a home eats. */
+export const FINISHED_GOODS: readonly Good[] = ALL_GOODS.filter((g) => !INGREDIENTS.has(g));
 
 /** A home and what reaches it. */
 export interface HomeGoods {
@@ -150,40 +147,6 @@ export function eaten(i: EatenIn): HomeGoods[] {
     }
     h.happy = happyOf(h.goods.size, h.green);
     out.push(h);
-  }
-  return out;
-}
-
-/**
- * The wishes: at most `n`, worst home first (least happy, then fewest goods), each a home and the one good it
- * lacks. A good made somewhere (its maker stands) but not reaching the home is "far", with the nearest seller
- * that could hold it; otherwise it is "unmade", with the building that makes it, the first the player is
- * offered (any maker, when none is). A home with EATEN.goods goods wishes for nothing.
- */
-export function wishesOf(homes: readonly HomeGoods[], found: readonly Found[], offered: (kind: ProducerKind) => boolean, n: number): Wish[] {
-  const out: Wish[] = [];
-  const worst = homes.filter((h) => h.goods.size < EATEN.goods).sort((a, b) => a.happy - b.happy || a.goods.size - b.goods.size || a.id - b.id);
-  for (const h of worst.slice(0, n)) {
-    const lacking = WISH_GOODS.filter((g) => !h.goods.has(g));
-    const far = lacking.find((g) => found.some((p) => p.kind === MAKER[g]));
-    if (far) {
-      const takers = MAKES[MAKER[far]]?.to ?? [];
-      let seller: Found | null = null;
-      let bd = Infinity;
-      for (const p of found) {
-        if (!SELLING.has(p.kind) || !takers.includes(p.kind)) continue;
-        const d = Math.abs(keyX(p.at) - keyX(h.door)) + Math.abs(keyZ(p.at) - keyZ(h.door));
-        if (d < bd) {
-          bd = d;
-          seller = p;
-        }
-      }
-      out.push({ home: h.id, at: h.door, good: far, why: 'far', seller: seller ? { key: seller.key, kind: seller.kind, at: seller.at } : null, build: null, entry: null });
-      continue;
-    }
-    const good = lacking.find((g) => offered(MAKER[g])) ?? lacking[0]!;
-    const build = MAKER[good];
-    out.push({ home: h.id, at: h.door, good, why: 'unmade', seller: null, build, entry: ENTRY[build] ?? null });
   }
   return out;
 }

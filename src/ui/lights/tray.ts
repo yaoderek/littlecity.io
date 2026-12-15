@@ -20,7 +20,6 @@
 //
 // Nothing here decides anything: counts, prices and buying are the Empire's.
 
-import { FLAG_TOWN } from '@/empire/lights/home/tuning';
 import { t } from '@/i18n';
 import { el } from '../dom';
 import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
@@ -28,7 +27,6 @@ import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
 import { blockIcon } from './block-icon';
 import { COIN, goldHere } from './count';
-import { flagOffered } from './guide/offer';
 import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
 import './lights.css';
 
@@ -154,16 +152,6 @@ export function createLightsTray(
    * a small badge on its corner.
    */
   const paintButton = (button: HTMLElement, id: ItemId): void => {
-    // (Home 12d) The Flag's tip says when it truly plants: the first in her own town; after that, a Flag
-    // set far enough from every town she has starts a new one there.
-    if (id === 'flag') {
-      const hint = empire().knows('flag')
-        ? t('Flag: plant it {n} or more squares from your towns to start a new town there', { n: FLAG_TOWN.apart })
-        : t('Flag: plant it in your town and the town is yours');
-      const key = button.dataset.key;
-      const title = key ? t('{hint} ({key})', { hint, key }) : hint;
-      if (button.title !== title) button.title = title;
-    }
     const offer = offerOf(id);
     let pill = button.querySelector<HTMLElement>(':scope > .lc-price');
     let badge = button.querySelector<HTMLElement>(':scope > .lc-held');
@@ -200,13 +188,9 @@ export function createLightsTray(
   const listed = (id: ItemId): boolean => {
     const e = empire();
     if (!onTray(id, e.specials(), e.chapter)) return false;
-    // (Home 06b) The Flag is offered when it can be planted, and not before (./guide/offer.ts): the rules hold
-    // one from the first morning, and a held piece would sit on the bar as "×1" from the first sale.
-    if (id === 'flag' && !flagOffered(e)) return false;
     if (!SPECIAL.has(id) || !(e as Partial<Empire>).knows || e.priceInBlocks(id as SpecialPiece) !== null) return true;
     // (Home 06a) A piece that costs gold: not before the gold count is on the bar, and then with the idea of
     // buying (a Block bought), or once it is held or she has its price (an old save's pieces stay).
-// (Home 06b) The Flag comes when it can be planted: twelve people and three goods (./guide/offer.ts).
     if (!goldHere(e)) return false;
     const offer = e.specials().find((s) => s.piece === id);
     return e.knows('buying') || e.chapter >= 3 || (!!offer && (offer.held > 0 || e.gold >= offer.price));

@@ -1,7 +1,7 @@
 // What goods are for (Home 03): `?empire=new&ready=goods`. The chapter 2 town ('town'), then two rows of
 // cottages the honest way (real edits, the light's gate on): one beside the market and the orchard, where
 // apples, loaves and fish reach every door, and one on the furthest lit ground from the market, where none
-// reaches. The near row's homes eat two goods or more and are happy; the far row's wish for what is made.
+// reaches. The near row's homes eat two goods or more and are happy; the far row's get none.
 
 import type { Piece, Stage } from '@/app/lights-ready';
 import { defineScene } from '@/app/ready/scene';
@@ -70,7 +70,7 @@ function farRow(st: Stage): [number, number] | null {
 export default defineScene({
   id: 'goods',
   name: 'Goods at home',
-  sees: 'Chapter 2 town: a row of cottages by the market and orchard (two goods or more at each door), and a row on the far edge of the light that gets none and wishes for them.',
+  sees: 'Chapter 2 town: a row of cottages by the market and orchard (two goods or more at each door), and a row on the far edge of the light that gets none.',
   from: 'town',
   make({ st, look }) {
     st.build(NEAR);

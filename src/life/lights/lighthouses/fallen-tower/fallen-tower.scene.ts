@@ -10,7 +10,7 @@ import { N } from './fallen-tower.rules';
 export default defineScene({
   id: 'fallen-tower',
   name: 'The Fallen Tower',
-  sees: 'The fitted first boat lying off the Fallen Tower (number 3) with 2,200 gold, Firstlight and number 2 lit: "Light it · 900 gold". E lights it: a Flag in the tray.',
+  sees: 'The fitted first boat lying off the Fallen Tower (number 3) with 2,200 gold, Firstlight and number 2 lit: "Light it · 900 gold". E lights it: a Monument in the tray.',
   from: 'voyage',
   make: (kit) => lieOff(kit, { n: N, gold: 2200, lit: [1, 2] }),
 });

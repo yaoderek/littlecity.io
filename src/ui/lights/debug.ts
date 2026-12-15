@@ -202,7 +202,7 @@ export function mountDebugPanel(parent: HTMLElement, host: DebugPanelHost, link:
     row('Money', check('Never short', host.switches.neverShort, act.neverShort), btn('+1,000 gold', () => void act.addGold()), btn('+50 Blocks', () => void act.addBlocks())),
     row('Speed', choices(SPEED_PICKS.map((v) => ({ value: v as number, label: `${v}×` })), host.clock.speed, act.speed)),
     row('Time of day', choices(SKY_PICKS.map((s) => ({ value: s.pick, label: s.label })), 'run' as SkyPick, act.sky)),
-    row('Found', btn('Every building and the Flag', () => void act.openAll())),
+    row('Found', btn('Every building', () => void act.openAll())),
     row(
       'Raiders',
       choices(

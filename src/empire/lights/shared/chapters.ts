@@ -20,8 +20,6 @@ export interface ChapterFacts {
   people: number;
   /** A stall is staffed and earning. */
   stallEarning: boolean;
-  /** Flags standing sound. */
-  flags: number;
   /** Chapter 3: the boat repaired, dead beacons relit. */
   boatRepaired: boolean;
   beaconsRelit: number;
@@ -38,7 +36,7 @@ export interface ChapterFacts {
 
 const LINES: Record<number, string> = {
   1: phrase('Get a roof up and a fire lit before dark'),
-  2: phrase('Settle twelve people, get a stall earning and raise the flag'),
+  2: phrase('Settle twelve people and get a stall earning'),
   3: phrase('Repair the boat and relight a dead beacon'),
   4: phrase('Trade with a survivor town, and see off a raid or mend after it'),
   5: phrase('Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching'),
@@ -49,7 +47,7 @@ const LINES: Record<number, string> = {
 /** The goal of `chapter` as The town asks shows it. */
 export function goalOf(chapter: number, f: ChapterFacts): Goal {
   if (chapter === 1) return { line: LINES[1]!, done: (f.houseBuilt ? 1 : 0) + (f.nightPassed ? 1 : 0), of: 2 };
-  if (chapter === 2) return { line: LINES[2]!, done: (f.people >= FIRST_SETTLERS ? 1 : 0) + (f.stallEarning ? 1 : 0) + (f.flags > 0 ? 1 : 0), of: 3 };
+  if (chapter === 2) return { line: LINES[2]!, done: (f.people >= FIRST_SETTLERS ? 1 : 0) + (f.stallEarning ? 1 : 0), of: 2 };
   if (chapter === 3) return { line: LINES[3]!, done: (f.boatRepaired ? 1 : 0) + (f.beaconsRelit > 0 ? 1 : 0), of: 2 };
   if (chapter === 4) return { line: LINES[4]!, done: (f.traded ? 1 : 0) + (f.raidAnswered ? 1 : 0), of: 2 };
   if (chapter === 5)
@@ -64,5 +62,5 @@ export function goalOf(chapter: number, f: ChapterFacts): Goal {
 /** The special pieces that join the tray when `chapter` begins (Stall, Windmill and Fountain in 2; …). */
 export const bringsTo = (chapter: number): SpecialPiece[] => SPECIAL_PIECES.filter((p) => SPECIAL[p].chapter === chapter);
 
-/** Pieces given when a chapter begins: chapter 2's home flag ("The flag goes up"). */
-export const GIFTS: Partial<Record<number, Partial<Record<SpecialPiece, number>>>> = { 2: { flag: 1 } };
+/** Pieces given when a chapter begins (none since the home Flag was cut, Slice 03b). */
+export const GIFTS: Partial<Record<number, Partial<Record<SpecialPiece, number>>>> = {};

@@ -43,7 +43,7 @@
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "A névoa está densa demais para construir aqui: construa mais perto primeiro, cada casa ilumina a terra ao redor.",
   "This is their town.": "Esta é a cidade deles.",
   "Get a roof up and a fire lit before dark": "Levante um telhado e acenda uma fogueira antes de escurecer",
-  "Settle twelve people, get a stall earning and raise the flag": "Assente doze pessoas, faça uma barraca render e hasteie a Bandeira",
+  "Settle twelve people and get a stall earning": "Assente doze pessoas e faça uma barraca render",
   "Repair the boat and relight a dead beacon": "Conserte o barco e reacenda um farol de fogo apagado",
   "Trade with a survivor town, and see off a raid or mend after it": "Negocie com uma cidade de sobreviventes, e repila uma invasão ou conserte depois",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "Chegue a 80 pessoas e lance um navio de um estaleiro: um cais comprido para dentro da água, um cais ao longo da margem, uma casa pequena e uma alta, encostados",
@@ -334,8 +334,6 @@
   "The Stall is yours. Pick it from the tray and set it down.": "A Barraca é sua. Pegue-a na bandeja e coloque-a.",
   "Something is ripe. Tap its bubble to gather it.": "Algo está maduro. Toque na bolha para colher.",
   "Tap the fire to build it up. More light is more land.": "Toque no fogo para aumentá-lo. Mais luz é mais terra.",
-  "Tap the ground in your town to plant the Flag.": "Toque no chão da sua cidade para fincar a Bandeira.",
-  "Pick the Flag from the tray and plant it. The town is yours.": "Pegue a Bandeira na bandeja e finque-a. A cidade é sua.",
   "A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.": "Uma Barraca custa {gold} de ouro. Descobertas rendem: toque na meta para ver ideias.",
   "A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.": "Uma Barraca custa {gold} de ouro. Descobertas rendem: construa uma das ideias abaixo.",
   "Boats bring people while homes stand empty. More are on the way.": "Os barcos trazem gente enquanto houver casas vazias. Há mais a caminho.",
@@ -350,7 +348,7 @@
   "A handcart needs a paved lane. Lay Path from the maker to the seller.": "Um carrinho de mão precisa de via calçada. Ponha Caminho do produtor ao vendedor.",
   "Tap the shipyard to lay down a ship.": "Toque no estaleiro para começar um navio.",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "Toque no estaleiro e mande sua coca a uma cidade amiga: ouro constante.",
-  "The town needs a shipyard. The almanac shows how to make one.": "A cidade precisa de um estaleiro. O almanaque mostra como fazer um.",
+  "The town needs a shipyard. The logbook shows how to make one.": "A cidade precisa de um estaleiro. O diário de bordo mostra como fazer um.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Falta abrigar {n} pessoa. Os barcos vêm às casas vazias.",
     "other": "Faltam abrigar {n} pessoas. Os barcos vêm às casas vazias."
@@ -423,29 +421,19 @@
   "Get a roof up by the fire before morning": "Levante um telhado junto ao fogo antes de amanhecer",
   "Keep the fire in: tap a spar on the sand to throw it on": "Mantenha o fogo: toque num mastro na areia para jogá-lo",
   "See off a raid, or mend after it": "Repila um ataque, ou repare depois",
-  "{n} more people, get a stall earning and raise the flag": {
-    "one": "Mais {n} pessoa, faça uma barraca render e hasteie a Bandeira",
-    "other": "Mais {n} pessoas, faça uma barraca render e hasteie a Bandeira"
-  },
   "{n} more people, and get a stall earning": {
     "one": "Mais {n} pessoa, e faça uma barraca render",
     "other": "Mais {n} pessoas, e faça uma barraca render"
-  },
-  "{n} more people, and raise the flag": {
-    "one": "Mais {n} pessoa, e hasteie a Bandeira",
-    "other": "Mais {n} pessoas, e hasteie a Bandeira"
   },
   "{n} more people to settle": {
     "one": "Falta assentar {n} pessoa",
     "other": "Faltam assentar {n} pessoas"
   },
-  "Get a stall earning and raise the flag": "Faça uma barraca render e hasteie a Bandeira",
   "Get a stall earning": "Faça uma barraca render",
-  "Raise the flag": "Hasteie a Bandeira",
   "Your people want more to eat: fish or bread brought to a stall": "Seu povo quer comer mais: peixe ou pão levados a uma barraca",
   "Your people want green: gardens and trees near the homes": "Seu povo quer verde: jardins e árvores perto das casas",
   "Your people want somewhere to play: a playing field near the homes": "Seu povo quer um lugar para brincar: um campo perto das casas",
-  "Your people want something to be proud of: a chapel, a clock tower or the flag": "Seu povo quer algo de que se orgulhar: uma capela, uma torre do relógio ou a bandeira",
+  "Your people want something to be proud of: a chapel, a clock tower or a monument": "Seu povo quer algo de que se orgulhar: uma capela, uma torre do relógio ou um monumento",
   "Your people want to feel safe: walls, a cannon, no ruins left standing": "Seu povo quer se sentir seguro: muralhas, um canhão, nenhuma ruína de pé",
   "Trade with a survivor town": "Negocie com uma cidade de sobreviventes",
   "friendly": "amigável",
@@ -568,8 +556,6 @@
   "Cannon: fires on raiders' ships, on a tower, a wall top or the shore": "Canhão: atira nos navios dos invasores, numa torre, no alto de um muro ou na costa",
   "Flag": "Bandeira",
   "Flag: plant it to make an island yours": "Bandeira: finque para uma ilha ser sua",
-  "Flag: plant it in your town and the town is yours": "Bandeira: finque na sua cidade e a cidade é sua",
-  "Flag: plant it {n} or more squares from your towns to start a new town there": "Bandeira: finque a {n} casas ou mais das suas cidades para fundar uma cidade nova ali",
   "Monument": "Monumento",
   "Monument: a marble column with a lamp held high, for the town to be proud of": "Monumento: uma coluna de mármore com uma lâmpada erguida no alto, o orgulho da cidade",
   "Path": "Caminho",
@@ -1021,7 +1007,6 @@
   "Set a building alight with Lightning or a bomb in a town with a well or a fountain. The brigade wheels the pump cart from it and hoses the fire while neighbours pass buckets, and afterwards crews put the burnt buildings back up under scaffolding.": "Ponha fogo numa construção com o Raio ou uma bomba numa cidade com um poço ou uma fonte. Os bombeiros trazem de lá a carroça com a bomba d'água e jogam água no fogo com a mangueira enquanto os vizinhos passam baldes, e depois as equipes reerguem as construções queimadas com andaimes.",
   "As soon as something catches fire": "Assim que algo pega fogo",
   "Put a cannon where it can see the sea: on the shore, a tower, a keep or a quay. When raiders sail within twelve squares somebody runs to fire it, and in a raid you can tap it to aim and fire it yourself.": "Coloque um canhão onde ele veja o mar: na costa, numa torre, numa torre de menagem ou num cais. Quando os invasores chegam a menos de doze quadrados, alguém corre para disparar, e numa invasão você pode tocar nele para mirar e atirar você mesmo.",
-  "Plant a Flag on an island to make it yours: it flies your colour, the colour of your first house, higher than any roof. Nothing can knock a Flag down, and an island keeps its last one.": "Finque uma Bandeira numa ilha para ela ser sua: ela tremula com a sua cor, a cor da sua primeira casa, mais alta que qualquer telhado. Nada derruba uma Bandeira, e uma ilha sempre fica com a última.",
   "Lay two squares of Path beside a small house at the edge of the woods, joined to no other path, on an island with your Flag. While someone works there, its sawyers cut you a block every minute.": "Coloque dois quadrados de Caminho ao lado de uma casinha na beira do bosque, sem ligar a nenhum outro caminho, numa ilha com a sua Bandeira. Enquanto alguém trabalhar lá, os serradores cortam um bloco para você a cada minuto.",
   "Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path, on an island with your Flag. While someone works there, its quarrymen cut you a block every minute.": "Coloque dois quadrados de Caminho ao lado de uma casinha ao pé de uma parede de rocha de dois níveis, sem ligar a nenhum outro caminho, numa ilha com a sua Bandeira. Enquanto alguém trabalhar lá, os canteiros cortam um bloco para você a cada minuto.",
   "Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.": "Ponha um Monumento numa praça ou num gramado onde a cidade o veja: uma coluna de mármore sobre os degraus e, no alto, uma figura que ergue uma lâmpada acesa a noite toda.",

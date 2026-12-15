@@ -22,7 +22,6 @@ import { empireOf } from '@/life/lights/empire';
 import { nationsOf, setBattleShips } from '@/life/lights/nations/show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import type { ShapePlan } from '@/resolve/plan';
 import type { WorldNation } from '@/world/big/nations';
 import fleet from '../../fighting/fleet/fleet.rules';
 import { drawLighthouse } from '../slot';
@@ -35,7 +34,6 @@ interface State {
   stage: LifeStage;
   empire: Empire | null;
   fort: WorldNation | null;
-  shape: ShapePlan | null;
   /** How many of the nation's ships step aside now. */
   out: number;
   unsay: (() => void) | null;
@@ -57,14 +55,12 @@ export default defineSystem<State>({
   id: 'lights.lighthouses.red-fort',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, fort: null, shape: null, out: 0, unsay: null, said: '', helm: false, off: () => {} };
+    const st: State = { stage: ctx.stage, empire: null, fort: null, out: 0, unsay: null, said: '', helm: false, off: () => {} };
     // Number 6 is spoken for: the plain drawing puts nothing there (the fort is the nation's to draw).
     st.off = drawLighthouse({ n: N, tower: false, show() {} });
     return st;
   },
-  sync(st, next) {
-    st.shape = next.shape;
-  },
+  sync() {},
   update(st) {
     const e = empireOf(st.stage) as unknown as Empire | null;
     if (e !== st.empire) {

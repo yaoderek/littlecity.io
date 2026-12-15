@@ -51,12 +51,13 @@ his own hands matter early and the town takes over later, and where there is alw
 - **One idea at a time**, by doing, nothing of a later idea on screen before it: a roof · a second Block makes a shape (a
   Discovery pays Blocks, never gold) · the almanac · night, the fire, spars · a boat of people, a home each · Orchard: apples
   picked, carried, eaten · Stall: the first load sold shows gold · gold buys Blocks · a chain · a home's wish · the Flag.
-- **The almanac**: a paper spread, each building drawn as its Blocks with what it gives, three to try next. One voice: the note.
+  (Slice 03b: the almanac, the chains, the wishes and the Flag are deleted; the Logbook shows what to build.)
+- **The almanac** (deleted, Slice 03b): a paper spread, each building drawn as its Blocks with what it gives, three to try next. One voice: the note.
 - **Goods.** A productive building makes one good, carried in sight, then eaten (a home is happier per different good reaching
   it on foot), sold or traded (a full till waits) or made into another: Orchard, Pier, Field, Windmill, Bakery, Sawpit, Stall, Inn.
 - **By hand**: first-person felling, fishing and mowing are deleted. A hand shows on waiting work; one tap sends the nearest
   free person, in the town's view, paid once: a spar, a ripe crop, a tree. Never a mode, never needed for long.
-- **Wanted next, always**: a wish drawn over a door; the almanac's three; from the Flag the boat (Sea: 150 gold, then kit) and
+- **Wanted next, always** (the wish, the almanac and the Flag deleted in Slice 03b): a wish drawn over a door; the almanac's three; from the Flag the boat (Sea: 150 gold, then kit) and
   room. **A second settlement** fills only from the first: on foot over a bridge, or by boat (Sea: take aboard, set ashore).
 ## Slots (one entry: `src/life/lights/home/<slot>/<name>/`, five files found by name, HOW-TO-WORK; proofs in brackets)
 - **Work**, `goods/`: built from, its good, who takes it, worker and load drawn (vineyard, smokehouse). **A job by hand**,
@@ -72,7 +73,7 @@ things at once, note and card disagree. "Ripe" arrow fells the apple tree. Flag:
 
 - 2026-12-13: brief written from the first build's notes. No survey yet.
 - 2026-12-13, the Survey (order 01). Played the built copy at 1440 × 900 in scripted runs of one to three minutes: three
-  fresh starts by the guide alone (seed 7 and two random seeds), then `ready=night, town, flag, away, chains, works`.
+  fresh starts by the guide alone (seed 7 and two random seeds), then `ready=night, town, away, chains, works` (`flag` now opens `town`).
   Kept as good: the town in daylight (the market crowd at the Stall, a picker with a basket from the orchard, the mill
   and its field, the settlers' boat, smoke, the banner going up with everyone gathered). That look is the one to protect.
 - Decided, and why. Gold waits for the first sale because on seed 7 it arrived with the first block and taught nothing.

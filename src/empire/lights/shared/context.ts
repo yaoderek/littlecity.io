@@ -68,7 +68,6 @@ export interface Ctx {
   pencilled: { entry: string; at: CellKey; since: number } | null;
   /** The first house's cell (where trade lands when there is no producer yet). */
   firstHome: CellKey | null;
-  flags: number;
   natural: Set<EdgeKey>;
   // Staffing and rates, worked out again whenever people, producers or happiness change.
   list: Producer[];

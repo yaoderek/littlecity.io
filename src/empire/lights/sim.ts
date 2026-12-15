@@ -1,5 +1,5 @@
 // The pacing simulator (plan, Stage 1's Rules row): model players play chapters 1 and 2 against the real
-// rules, and say when the flag went up. Owner: Rules. Pure: time is simulated.
+// rules, and say when chapter 2 ended (field `flag`: once the flag went up; the Flag is cut, Slice 03b). Owner: Rules. Pure: time is simulated.
 //
 // What is real and what is modelled:
 //  - REAL: every rule and number (createEmpire, tuning.ts); the town: each stage of the model player's
@@ -7,7 +7,7 @@
 //    chains, homes, discoveries and wants are what the game would find. Saving and restoring between
 //    sittings goes through snapshot() and createEmpire().
 //  - MODELLED: the player. It has a list of steps (a first house; a street of trees; a stall; an
-//    orchard; homes for twelve; the flag) and builds the first, in order, it can afford, each piece in BUILD_SECONDS; buys a special piece as soon as it can; when
+//    orchard; homes for twelve) and builds the first, in order, it can afford, each piece in BUILD_SECONDS; buys a special piece as soon as it can; when
 //    short of blocks it fells a tree (or buys blocks when it has gold to spare), when short of gold it
 //    fishes, and while waiting (the night, settlers) it fishes; a go at a mini-game takes JOB_SECONDS
 //    and goes as well as its seed says. It taps every ripe bubble.
@@ -104,7 +104,6 @@ function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
     (b) => void b.house(ox + 4, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people
     (b) => void b.house(ox + 7, oz + 8, { w: 2, d: 2 }), // 4 blocks, 2 people
     (b) => void b.house(ox + 7, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people: homes for twelve
-    (b) => void b.put('flag', ox + 1, oz + 2), // the flag
   ];
   // Chapter 5 (variants of 100 and more: the sea to the south, from z = 36): homes for eighty, green and fun
   // and pride and walls for their happiness, and a shipyard.
@@ -192,15 +191,15 @@ function ruinedTownOf(variant: number, mask: number): ReturnType<typeof town> {
   return t;
 }
 /** The edits that build step `i` on the town of `mask`, and the special piece it needs. */
-function stepOf(variant: number, mask: number, i: number): { edits: Edit[]; special: 'stall' | 'flag' | null } {
+function stepOf(variant: number, mask: number, i: number): { edits: Edit[]; special: 'stall' | null } {
   const prev = townOf(variant, mask).world;
   const t = townOf(variant, mask | (1 << i)).world;
   const edits: Edit[] = [];
-  let special: 'stall' | 'flag' | null = null;
+  let special: 'stall' | null = null;
   for (const [cell, b] of t.blocks) {
     if (prev.blocks.has(cell)) continue;
     edits.push({ type: 'placeBlock', cell, kind: b.kind, color: b.color, from: null });
-    if (b.kind === 'stall' || b.kind === 'flag') special = b.kind;
+    if (b.kind === 'stall') special = b.kind;
   }
   for (const [cell, f] of t.floors) if (!prev.floors.has(cell)) edits.push({ type: 'placeFloor', cell, floor: f });
   for (const [edge, k] of t.edges) if (!prev.edges.has(edge)) edits.push({ type: 'placeEdge', edge, kind: k });

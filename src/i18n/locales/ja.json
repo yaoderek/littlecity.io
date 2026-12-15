@@ -43,7 +43,7 @@
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "霧が濃すぎて、ここには建てられません。まず近くに建てましょう。家はどれも周りの土地を照らします。",
   "This is their town.": "ここは彼らの町です。",
   "Get a roof up and a fire lit before dark": "暗くなる前に屋根を上げ、火をおこそう",
-  "Settle twelve people, get a stall earning and raise the flag": "12人を住まわせ、屋台で稼ぎ、旗を揚げよう",
+  "Settle twelve people and get a stall earning": "12人を住まわせ、屋台で稼ごう",
   "Repair the boat and relight a dead beacon": "船を直し、消えたのろしをもう一度ともそう",
   "Trade with a survivor town, and see off a raid or mend after it": "生き残りの町と交易し、海賊の襲撃を退けるか、そのあとを修理しよう",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "80人に増やし、造船所から船を進水させよう。水へ延びる長い桟橋、岸沿いの桟橋、小さな家と高い家をくっつけて置く",
@@ -328,8 +328,6 @@
   "The Stall is yours. Pick it from the tray and set it down.": "屋台はあなたのものです。トレイから取って置きましょう。",
   "Something is ripe. Tap its bubble to gather it.": "何かが実りました。ふきだしをタップして集めましょう。",
   "Tap the fire to build it up. More light is more land.": "たき火をタップして大きくしましょう。光が広がれば、土地も広がります。",
-  "Tap the ground in your town to plant the Flag.": "町の地面をタップして旗を立てましょう。",
-  "Pick the Flag from the tray and plant it. The town is yours.": "トレイから旗を取って立てましょう。この町はあなたのものです。",
   "A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.": "屋台は{gold}金貨。発見すると稼げます：目標をタップしてアイデアを見ましょう。",
   "A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.": "屋台は{gold}金貨。発見すると稼げます：下のアイデアのどれかを建てましょう。",
   "Boats bring people while homes stand empty. More are on the way.": "空き家があるあいだ、船が人を運んできます。まだ向かっている人がいます。",
@@ -344,7 +342,7 @@
   "A handcart needs a paved lane. Lay Path from the maker to the seller.": "手押し車には舗装した道がいります。作る所から売る所まで道を敷きましょう。",
   "Tap the shipyard to lay down a ship.": "造船所をタップして、船を造りはじめましょう。",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "造船所をタップして、コグ船を友好的な町へ送りましょう：安定した金貨になります。",
-  "The town needs a shipyard. The almanac shows how to make one.": "町には造船所が必要です。作り方は図鑑にあります。",
+  "The town needs a shipyard. The logbook shows how to make one.": "町には造船所が必要です。作り方は航海日誌にあります。",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "あと{n}人の家がいります。空き家があると船が来ます。"
   },
@@ -414,25 +412,17 @@
   "Get a roof up by the fire before morning": "朝までに火のそばに屋根を建てよう",
   "Keep the fire in: tap a spar on the sand to throw it on": "火を絶やさないで：砂浜の木材をタップしてくべよう",
   "See off a raid, or mend after it": "襲撃を追い払うか、そのあと修理する",
-  "{n} more people, get a stall earning and raise the flag": {
-    "other": "あと{n}人、屋台で稼ぎ、旗を揚げよう"
-  },
   "{n} more people, and get a stall earning": {
     "other": "あと{n}人、そして屋台で稼ごう"
-  },
-  "{n} more people, and raise the flag": {
-    "other": "あと{n}人、そして旗を揚げよう"
   },
   "{n} more people to settle": {
     "other": "あと{n}人を住まわせよう"
   },
-  "Get a stall earning and raise the flag": "屋台で稼ぎ、旗を揚げよう",
   "Get a stall earning": "屋台で稼ごう",
-  "Raise the flag": "旗を揚げよう",
   "Your people want more to eat: fish or bread brought to a stall": "住民はもっと食べたがっています。魚やパンを屋台に届けましょう",
   "Your people want green: gardens and trees near the homes": "住民は緑をほしがっています。家の近くに庭と木を",
   "Your people want somewhere to play: a playing field near the homes": "住民は遊ぶ場所をほしがっています。家の近くに運動場を",
-  "Your people want something to be proud of: a chapel, a clock tower or the flag": "住民は誇れるものをほしがっています。礼拝堂、時計塔、または旗を",
+  "Your people want something to be proud of: a chapel, a clock tower or a monument": "住民は誇れるものをほしがっています。礼拝堂、時計塔、または記念碑を",
   "Your people want to feel safe: walls, a cannon, no ruins left standing": "住民は安心したがっています。城壁や大砲を置き、廃墟を残さないで",
   "Trade with a survivor town": "生き残りの町と交易する",
   "friendly": "友好的",
@@ -552,8 +542,6 @@
   "Cannon: fires on raiders' ships, on a tower, a wall top or the shore": "大砲：海賊船を撃ちます。塔や塀の上、岸に置けます",
   "Flag": "旗",
   "Flag: plant it to make an island yours": "旗：立てると島が自分のものになります",
-  "Flag: plant it in your town and the town is yours": "旗：自分の町に立てると、その町が自分のものになります",
-  "Flag: plant it {n} or more squares from your towns to start a new town there": "旗：自分の町から{n}マス以上離れた所に立てると、そこに新しい町ができます",
   "Monument": "記念碑",
   "Monument: a marble column with a lamp held high, for the town to be proud of": "記念碑：ランプを高くかかげた大理石の柱。町のほこりです",
   "Path": "道",
@@ -1002,7 +990,6 @@
   "Set a building alight with Lightning or a bomb in a town with a well or a fountain. The brigade wheels the pump cart from it and hoses the fire while neighbours pass buckets, and afterwards crews put the burnt buildings back up under scaffolding.": "井戸か噴水のある町で、「雷」か爆弾で建物に火をつけます。消防隊が井戸や噴水からポンプ車を押してきてホースで火を消し、近所の人たちはバケツリレーをします。そのあと、職人たちが足場を組んで、焼けた建物を建て直します。",
   "As soon as something catches fire": "何かに火がついたらすぐ",
   "Put a cannon where it can see the sea: on the shore, a tower, a keep or a quay. When raiders sail within twelve squares somebody runs to fire it, and in a raid you can tap it to aim and fire it yourself.": "海が見える場所に大砲を置きます。岸、塔、天守、岸壁の上などです。海賊が12マス以内に来ると、だれかが走ってきて大砲をうちます。襲撃の最中には、大砲をタップして自分でねらってうつこともできます。",
-  "Plant a Flag on an island to make it yours: it flies your colour, the colour of your first house, higher than any roof. Nothing can knock a Flag down, and an island keeps its last one.": "島に旗を立てると、その島はあなたのものになります。旗はあなたの色、つまり最初に建てた家の色で、どの屋根よりも高くはためきます。旗は何があってもたおれません。島の最後の1本はいつも残ります。",
   "Lay two squares of Path beside a small house at the edge of the woods, joined to no other path, on an island with your Flag. While someone works there, its sawyers cut you a block every minute.": "あなたの旗が立つ島で、森のはずれの小さな家のとなりに、ほかの道とつながらない道を2マス敷きます。だれかが働いているあいだ、木挽きたちが1分ごとにブロックを1つ切り出してくれます。",
   "Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path, on an island with your Flag. While someone works there, its quarrymen cut you a block every minute.": "あなたの旗が立つ島で、高さ2段の岩壁のふもとにある小さな家のとなりに、ほかの道とつながらない道を2マス敷きます。だれかが働いているあいだ、石工たちが1分ごとにブロックを1つ切り出してくれます。",
   "Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.": "町から見える広場か芝生に記念碑を置きます。段の上に大理石の柱が立ち、てっぺんでは像がひと晩じゅう燃えるランプをかかげています。",

@@ -170,7 +170,7 @@ READMEs and header comments say the rest.
 
 | Chapter | What is built | State |
 |---|---|---|
-| 1–2 Landfall, Staying | houses, discoveries, the fire, the first night, settlers by boat, jobs by hand, Stall, flag, the guide | Played by Derek. The guide is proven only at its first note; no guided run has reached the flag |
+| 1–2 Landfall, Staying | houses, discoveries, the fire, the first night, settlers by boat, jobs by hand, Stall, flag, the guide | Played by Derek. The guide is proven only at its first note. The Flag, wishes, chains and almanac are deleted (Slice 03b) |
 | 3 Into the mist | the boat on WASD with drag-look and click-to-act, wrecks, ruins, dead beacons, bottles, shoals, the warm cloud, the map | The most solid part: played and fixed over several rounds |
 | 4 Not alone | a survivor town, its trader's deals, raids, the Cannon, Mend, powers | The trader is what he loved. **The raid is a redo** |
 | 5 The town works | handcarts carrying between buildings, sawpit, quarry, Monument, shipyard, cogs on routes | Built, tests pass. Nobody has played it in sequence |
@@ -183,7 +183,7 @@ Known faults, all still open:
 - **The raid**: the town's cannon never fires; the manned gun looks through houses; the gun's bubble slides
   and a missed click builds a block; no end line within 3.5 minutes; Mend charges for a ruin under cloud.
 - **A frozen frame of 1.6–1.8 s** at a trader's deal and at a block placed during a raid. Cause unknown.
-- **The guide**: planting the Flag on its marked square failed once in the town scene (cause unknown);
+- **The guide**: (gone with the Flag, Slice 03b) planting the Flag on its marked square failed once in the town scene (cause unknown);
   quiet stretches at dusk and the first night; the Stall, shut-building, fire, repair, raid, Mend, cart,
   shipyard and cog steps were never seen in a browser; nothing for chapters 6–7.
 - **Ships**: hulls overlap at the pier and the slip; a ship casting off passes through its neighbour; the
@@ -406,7 +406,7 @@ minutes, the first beacon at about 20, chapter 5 another 40–70, the Red Sails 
 1. **The wreck.** "Welcome to Empire mode": a boat in a storm, lightning, thrown onto an island.
 2. **Blocks, then gold.** A handful of blocks and a couple of people. Blocks are taught alone; gold is
    introduced only when the town first earns it; each new idea arrives by itself.
-3. **Combinations.** The player finds that blocks combine into buildings and reads the almanac for more.
+3. **Combinations.** The player finds that blocks combine into buildings and reads the Logbook for more (the almanac is deleted, Slice 03b).
    Buildings make goods (an orchard gives apples) to trade or to lift happiness. He says there are not
    enough productive buildings today.
 4. **Out to sea.** The boat is repaired with gold and fitted out. Any ground the player lights can be built

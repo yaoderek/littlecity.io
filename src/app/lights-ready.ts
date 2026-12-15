@@ -17,7 +17,7 @@
 // Or, editing no list: a file `<name>.scene.ts` under src/life/lights/** or src/app/ready/** (./ready/scene.ts
 // says how); FOUND below holds them, after SCENES in the list.
 
-import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
+import { columnIndex, key, keyX, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
 import { shoreRock } from '@/life/lights/shore/rock';
 import { lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
@@ -38,19 +38,19 @@ import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/w
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
-import { chainsScene, CHAINS_SCENE, lookOver } from './ready/work';
+import { chainsScene, CHAINS_SCENE } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
 import { BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge
 import { BATTLE_AS, BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Fighting: the fleet at the helm; the old fight's three open as the new fight's scenes
 import { collectExports } from '@/core/discover';
 import { pastMarks } from '@/life/lights/home/scenes/settlers.scene';
-import { PAST_CHAIN } from '@/life/lights/home/scenes/wish.scene';
+import { PAST_STALL } from '@/life/lights/home/scenes/first-sale.scene';
 import { isFoundScene, type FoundScene, type SceneHandle, type SceneKit } from './ready/scene'; // Scenes found by file name (*.scene.ts)
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'fresh' | 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid-cannon' | 'trader' | 'chains' | 'works' | 'bridge' | ShipSceneId | NationSceneId | BattleSceneId;
+export type SceneId = 'fresh' | 'night' | 'town' | 'voyage' | 'beacon' | 'away' | 'raid-cannon' | 'trader' | 'chains' | 'works' | 'bridge' | ShipSceneId | NationSceneId | BattleSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -69,7 +69,6 @@ export interface Scene {
 export const SCENES: readonly Scene[] = [
   { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, a hand on each: keep the fire in.' },
   { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, every place at work, a settlers’ sail coming, a tree and a fish from teaching.' },
-  { id: 'flag', name: 'The flag goes up', sees: 'The same town; the home flag is planted on the plaza and the town gathers to raise it.' },
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
   { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
   CHAINS_SCENE,
@@ -100,7 +99,7 @@ export function collectFound(modules: Record<string, unknown>): FoundScene[] {
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
 
-export type PieceKind = 'house' | 'plaza' | 'garden' | 'path' | 'stall' | 'fountain' | 'windmill' | 'tree' | 'dock' | 'flag';
+export type PieceKind = 'house' | 'plaza' | 'garden' | 'path' | 'stall' | 'fountain' | 'windmill' | 'tree' | 'dock';
 export interface Piece {
   id: string;
   kind: PieceKind;
@@ -109,7 +108,7 @@ export interface Piece {
   floors?: number;
   color?: number;
   /** When it is built: the first house (chapter 1), the town (chapter 2's dawn), the last house (at the open). */
-  phase: 'first' | 'town' | 'last' | 'flag';
+  phase: 'first' | 'town' | 'last';
   /** A piece the scene cannot do without (the fit weighs it). */
   key?: boolean;
 }
@@ -170,8 +169,6 @@ export const TOWN: readonly Piece[] = [
   { id: 'last-orchard', kind: 'house', cols: rect(84, 100, 85, 101), floors: 2, color: 4, phase: 'last' },
   { id: 'last-south', kind: 'house', cols: rect(74, 102, 75, 103), floors: 2, color: 0, phase: 'last' },
   { id: 'last-east', kind: 'house', cols: rect(86, 96, 87, 97), floors: 2, color: 3, phase: 'last' },
-  // The home flag (chapter 2's goal), on the plaza.
-  { id: 'flag', kind: 'flag', cols: [[75, 98]], phase: 'flag' },
 ];
 
 /** The trees felled by hand before the scene opens (one more of each job teaches its trade). */
@@ -473,8 +470,6 @@ export interface Ready {
   boot: LightsBoot;
   /** The camera, once the page is up (grid units); `on: 'shell'`: left where the shell puts it (the opening's). */
   look: { x: number; z: number; zoom: number; on?: 'boat' | 'shell' };
-  /** Done once the town is drawn: the flag's planting. */
-  then?: { flag: CellKey };
   /** (Nations, Stage 5a) Done so many seconds after the page is up: the camera moved. */
   after?: readonly After[];
   /** The town's pieces by id (columns), for the tests. */
@@ -509,7 +504,7 @@ export function town(st: Stage): { last: string | null } {
   st.feedFire();
   // (Home 06b4) The wheat field with its mill, and the orchard's six trees, each go up as one group, a few columns
   // off where seed 7's stand when the landing has no room there (seed 12), as a player would place them, so the
-  // town makes its three goods and the Flag is offered.
+  // town makes its three goods.
   const groups = [TOWN.filter((p) => p.id === 'field' || p.id === 'mill'), TOWN.filter((p) => p.id.startsWith('orchard-'))];
   const grouped = new Set(groups.flat().map((p) => p.id));
   st.build(TOWN.filter((p) => p.phase === 'town' && !grouped.has(p.id)));
@@ -576,10 +571,9 @@ function nudge(st: Stage, group: readonly Piece[]): void {
   }
 }
 
-/** Chapter 3 from the town: the flag raised (a real edit), the boat repaired, a wreck found. */
+/** Chapter 3 from the town (its people and its Stall end chapter 2): the boat repaired, a wreck found. */
 function chapter3(st: Stage): void {
   town(st);
-  st.build(TOWN.filter((p) => p.phase === 'flag'));
   st.look();
   // Gold for the boat's mend and her lamp oil (WRITTEN: what the player earned), then the rules' own mend and fitting out.
   st.grant({ gold: st.e.boat.cost + 60 });
@@ -738,7 +732,6 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     return { x: cols.reduce((a, c) => a + c[0], 0) / cols.length + 0.5, z: cols.reduce((a, c) => a + c[1], 0) / cols.length + 0.5 };
   };
   let look: Ready['look'];
-  let then: Ready['then'];
   let shipClock: ((snapshot: Record<string, unknown>, now: number, clock: number) => void) | undefined;
   let after: readonly After[] | undefined;
   let up = found?.up;
@@ -755,25 +748,17 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       break;
     }
     case 'town':
-    case 'flag':
     case 'away': {
       town(st);
       const c = centre(['plaza', 'h1', 'mill', 'shop-2']);
       look = { ...c, zoom: 2 };
-      if (id === 'town' || id === 'flag') {
-        // (Home 06b4) The town has its past behind it: its first Block bought and a home's wish seen, through
-        // the rules, and the guide past the first sale, the chain and the wish, so no chapter 2 note is said
-        // again and the card reads the Flag from the first second.
+      if (id === 'town') {
+        // (Home 06b4) The town has its past behind it: its first Block bought through the rules, and the guide
+        // past the first sale, so no chapter 2 note is said again.
         st.e.buyBlocks(1);
-        st.e.teach('wish');
-        pastMarks(state, [...PAST_CHAIN, 'wish']);
+        pastMarks(state, [...PAST_STALL, 'stall-earns', 'buy-block']);
       }
       st.grant({ setGold: 400, setBlocks: 12 });
-      if (id === 'flag') {
-        const f = st.colsOf(TOWN.find((p) => p.id === 'flag')!)[0]!;
-        then = { flag: key(f[0], st.b.floorLevel(f[0], f[1]), f[1]) };
-        look = { x: f[0] + 0.5, z: f[1] + 0.5, zoom: 3 };
-      }
       break;
     }
     case 'voyage':
@@ -805,20 +790,9 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     case 'bridge':
       look = bridgeScene(st, town).look; // Pieces (Stage 5a): ./ready/pieces5.ts
       break;
-    case 'chains': {
-      const r = chainsScene(st, night);
-      // (Home 06b4) The opening look takes in the homes' wishes as well as the works, the way the wishes overlay
-      // shows them (one per home, three at most), so the scene opens with its wishes in view.
-      const homes = new Set<number>();
-      const wished: [number, number][] = [];
-      for (const w of st.e.wishes()) {
-        if (homes.has(w.home) || wished.length >= 3) continue;
-        homes.add(w.home);
-        wished.push([keyX(w.at), keyZ(w.at)]);
-      }
-      look = wished.length ? lookOver([...r.works, ...wished]) : r.look;
+    case 'chains':
+      look = chainsScene(st, night).look;
       break;
-    }
     case 'trader': {
       chapter4(st);
       st.grant({ setGold: 600, setBlocks: 12 });
@@ -882,7 +856,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   state.sky = { phase: phaseAt(st.play), year: FIRST_YEAR };
   state.landing = LANDING;
   const boot: LightsBoot = { world: st.b.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state, say, keeps: false, fresh: false, shelf: null };
-  return { boot, look, ...(then ? { then } : {}), ...(after ? { after } : {}), at: st.at, ...(up ? { up } : {}) };
+  return { boot, look, ...(after ? { after } : {}), at: st.at, ...(up ? { up } : {}) };
 }
 
 // ── the shell's door: bootLights calls this for ?empire=new&ready=… and ?empire=scenes ───────────────
@@ -911,9 +885,15 @@ export const CUT_SCENES: Readonly<Record<string, string>> = {
   'squads-fort': 'red-fort',
   'red-fort-landing': 'red-fort',
   landing: 'red-fort',
+  // The wishes, Home's first chain, the Flag and the almanac (Slice 03b).
+  flag: 'town',
+  wish: 'town',
+  wishes: 'town',
+  'first-mill': 'first-block',
+  almanac: 'second-block',
 };
 
-/** A scene's boot for the address (and, in a page, the camera and the flag once it is up); the list for `scenes`. */
+/** A scene's boot for the address (and, in a page, the camera once it is up); the list for `scenes`. */
 export function readyBoot(params: URLSearchParams, now: number, say: string[]): LightsBoot {
   const asked = params.get('empire');
   const ready = params.get('ready');
@@ -946,10 +926,9 @@ interface Handle {
     getCamera(): { yaw: number; pitch: number; zoom: number; target: readonly [number, number, number] };
     nav?: { aim(p: { yaw: number; pitch: number; zoom: number; target: readonly [number, number, number] }): void };
   };
-  edit(e: { type: 'placeBlock'; cell: CellKey; kind: 'flag'; color: 'auto'; from: null }): boolean;
 }
 
-/** Once the page is up: the camera on the thing to look at; the flag planted once the town is drawn. */
+/** Once the page is up: the camera on the thing to look at. */
 function whenUp(r: Ready): void {
   const started = performance.now();
   let looked = false;
@@ -971,9 +950,6 @@ function whenUp(r: Ready): void {
         }, a.at * 1000);
       }
       r.up?.(lc as SceneHandle);
-      if (!r.then) return;
-      // The flag waits for the town to be drawn (people about), as a player would plant it.
-      setTimeout(() => lc.edit({ type: 'placeBlock', cell: r.then!.flag, kind: 'flag', color: 'auto', from: null }), 2500);
       return;
     }
   };

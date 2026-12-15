@@ -4,8 +4,8 @@
 // A structure is the player's when a piece of it was placed by the player (`seq` at least the empire's
 // `baseSeq`), or it is made only of ground (a floor region: survivor towns' floors never lie on the player's
 // land), or it is another's building that became the player's: a ruin the player mended (within MEND_NEAR of the
-// mend), or a town the player's Flag was dropped on (within ALLY_REACH of a Flag of the player's), or a town that
-// joined the empire (asked and paid for, Neighbours 02: within ALLY_REACH of her, as of a Flag). On top of that,
+// mend), or a town that joined the empire (asked and paid for, Neighbours 02: within ALLY_REACH of her). (The
+// Flag that once claimed a town is cut, Slice 03b: an old save's Flag stands as scenery.) On top of that,
 // to count now it must stand on land the mask says is the player's (`mask.clear`: the shell hands the rules the
 // player's own light, without the boat's lamp or survivor towns' clearings). A thing of the dressing (a prop,
 // an actor, a socket) counts only where it can be placed, on the player's land, beside something of the player's.
@@ -32,13 +32,12 @@ export function ownerOf(
   mask: LightMask | null,
   baseSeq: number,
   mended: readonly { x: number; z: number }[],
-  flags: readonly CellKey[],
   /** Stage 5a: towns that joined the empire, and forts taken (their buildings are the player's). */
   joined: readonly { x: number; z: number }[] = [],
 ): Owner {
   const clear = (c: CellKey) => !mask || mask.clear(keyX(c), keyZ(c));
   const within = (c: CellKey, ps: readonly { x: number; z: number }[], r: number) => ps.some((p) => (keyX(c) - p.x) ** 2 + (keyZ(c) - p.z) ** 2 <= r * r);
-  const allies = [...flags.map((f) => ({ x: keyX(f), z: keyZ(f) })), ...joined];
+  const allies = joined;
   const owns = (cells: readonly CellKey[]) => {
     if (cells.length === 0) return false;
     let pieces = false;

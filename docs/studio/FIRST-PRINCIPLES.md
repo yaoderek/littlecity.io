@@ -58,8 +58,8 @@ Empire saves exist only on the dev site and Derek's machine (it has never been l
 
 Casks and carrying blocks up a lighthouse; oil and the Dry Lamp; the salvage boat and the tow; fit-outs
 (spyglass, grapnel); squads, landing with E and the garrison; tide keepsakes; the storyteller, the lamplighter
-and the fire circle as mechanics; wishes, chains, the Flag and the almanac (if pick 2 is yes); take-on, give and
-the alongside-pier rules; chapter cards and the mood. Friendly towns joining for a price: parked.
+and the fire circle as mechanics; wishes, chains, the Flag and the almanac (deleted, Slice 03b); take-on, give
+and the alongside-pier rules; chapter cards and the mood. Friendly towns joining for a price: parked.
 
 Kept because they are already plain: gold per second, the coin on a paying click, the helm and the mouse aim,
 the fleet that follows and fires, sinking for good and buying another, the mist and relighting, raids.
@@ -75,7 +75,7 @@ sailing through it, the fortress's light taken, sunk and bought again. Then Dere
 The world is designed by hand first, a real, cool world; the playable slice and the progression are worked
 backwards from it. The Red Fort's meshes are fine: it is an early enemy. The wonders are the mid and late game,
 far beyond it in scale. Cut oil, the Dry Lamp and the cask carrier: E at a lighthouse lights it. The wish bubbles
-over houses (a pink thought bubble with a fish that does nothing on a click) go. A world that big needs dynamic
+over houses (a pink thought bubble with a fish that does nothing on a click) go (gone, Slice 03b). A world that big needs dynamic
 rendering: performance is designed in, not found later. Small details may stay or come back later; no runs are
 spent on them now.
 
