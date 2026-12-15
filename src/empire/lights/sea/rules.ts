@@ -11,7 +11,7 @@ import type { Ctx } from '../shared/context';
 import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
-import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, RAISE, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
+import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';
 
@@ -89,7 +89,6 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
   /** A grapnel aboard: the first boat's, or any shipyard ship afloat (they are launched with all three). */
   const grapnel = (): boolean => s.sea.kit.grapnel || s.ships.some((sh) => sh.state !== 'building');
   /** A quarter of her kind's price (the first boat's: 40 gold). */
-  const raisePrice = (kind: 'first' | keyof typeof SHIPS): number => Math.round((kind === 'first' ? RAISE.first : SHIPS[kind].price) * RAISE.share);
   /**
    * (Sea 15) A pier of hers stands at home with water at its end for her to lie afloat (./steps.ts `homePier`).
    * Judged only when the rules know where the sea is (`setWater`); a rules-only Empire has nothing to judge: true.
@@ -199,31 +198,9 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         for (const q of s.squads) if (q.ship === sh.id) Object.assign(q, { ship: null, state: 'ready' });
       }
       const kit = sh ? { oil: true, glass: true, grapnel: true } : { ...s.sea.kit };
-      s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, kit, hold: {}, raised: false });
+      s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, kit, hold: {} });
       emit('changed', null);
       return id;
-    },
-    raise(sunkId) {
-      const h = s.sea.sunk.find((x) => x.id === sunkId);
-      if (!h) return 'none';
-      if (h.raised) return null;
-      const price = raisePrice(h.kind);
-      if (s.gold < price) return 'gold';
-      s.gold -= price;
-      h.raised = true;
-      emit('changed', null);
-      return null;
-    },
-    afloat(sunkId) {
-      const h = s.sea.sunk.find((x) => x.id === sunkId);
-      if (!h || !h.raised) return false;
-      s.sea.sunk = s.sea.sunk.filter((x) => x !== h);
-      if (h.ship && h.kind !== 'first') {
-        s.ships.push({ id: h.ship.id, kind: h.kind, state: 'idle', startedAt: 0, yard: h.ship.yard, route: null });
-        s.nextShip = Math.max(s.nextShip, h.ship.id + 1);
-      }
-      emit('changed', null);
-      return true;
     },
     setFinds(list) {
       ctx.findsById.clear();

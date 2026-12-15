@@ -38,8 +38,6 @@ export const DINGHY = { sight: 10, run: 2.0, cone: 45, home: 4 } as const;
 /** Far shapes over the mist: this many columns, or with the spyglass aboard. */
 export const FAR_SIGHT = { plain: 90, glass: 180 } as const;
 
-/** A sunk hull: raised from any craft within `reach` columns for `share` of her kind's price (the first boat's price is `first`); the tower then makes `tow` of her speed, and the hull is afloat within `home` columns of the home pier or a yard's quay. */
-export const RAISE = { reach: 6, share: 0.25, first: 160, tow: 0.7, home: 4 } as const;
 
 /**
  * The first dead beacon relit: gold, the chain's number 1 (lighthouses/tuning.ts, CHAIN: one number). 400 is about

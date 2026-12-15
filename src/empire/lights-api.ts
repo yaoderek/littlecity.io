@@ -701,10 +701,6 @@ export interface Empire {
   sunk(): readonly Sunk[];
   /** A craft founders at a point (the voyage, with wrecks on): she becomes a sunk record; answers its id. */
   sink(craft: { kind: Exclude<CraftKind, 'dinghy'>; ship: number | null; x: number; z: number }): number;
-  /** Pay to raise a sunk hull (a quarter of her kind's price; free if already paid): null when she is in tow, else why not. */
-  raise(sunkId: number): 'gold' | 'none' | null;
-  /** A towed hull reached the home pier or a yard's quay: afloat again with her kit and hold whole. */
-  afloat(sunkId: number): boolean;
   /** A raid has reached this empire: safety counts from now on (raids call it themselves). */
   setRaided(): void;
   /** Every foe in the world now (fighting/foes.ts): what the guns may fire at, by whose rules, hits taken. */

@@ -1,6 +1,6 @@
 // The finds (finds.ts, finds.system.ts) on a recording stage against the rules standing in (memoryRules):
 // a find is told to the rules when first seen and drawn from then on; a wreck shows its salvage bubble
-// only with the boat by her, and a tap rows the crates across and pays once, leaving her picked clean; a
+// only with the boat by her, and a tap takes the crates at once and pays once, leaving her picked clean; a
 // ruin is left unmended by the town until the player mends it, its bubble only once lit; a relit beacon's
 // fire catches; the good timber's firs stand over its trees and the first felled pays. Nothing in Free build.
 
@@ -94,25 +94,23 @@ describe('the finds', () => {
     expect(calls).toEqual(['found wreck@2,20']);
   });
 
-  test('a wreck: a bubble only with the boat by her; a tap rows the crates across, pays once, leaves her picked clean', () => {
+  test('a wreck: a bubble only with the boat by her; a tap takes her crates at once, pays once, leaves her picked clean', () => {
     const { step, calls, state, view, rec, coins } = run();
     step(0.6);
     expect(view().bubbles).toEqual([{ id: RUIN.id, kind: 'mend' }]);
     state.boat = { x: 4, z: 23 };
     step(0.1);
     expect(view().bubbles).toContainEqual({ id: WRECK.id, kind: 'salvage' });
+    expect(view().cargo).toBeGreaterThan(0);
     expect(tapBubble(rec.stage, WRECK.id)).toBe(true);
+    expect(calls.filter((c) => c.startsWith('salvage'))).toEqual([`salvage ${WRECK.id}`]);
     step(0.1);
     expect(view().bubbles.some((b) => b.id === WRECK.id)).toBe(false);
-    expect(view().rows).toEqual([{ id: WRECK.id, leg: 0, loaded: false }]);
-    step(12);
     expect(view().clean).toEqual([WRECK.id]);
-    expect(calls.filter((c) => c.startsWith('salvage'))).toEqual([`salvage ${WRECK.id}`]);
-    expect(coins().launched).toBeGreaterThan(1);
-    step(12);
-    expect(view().rows).toEqual([]);
+    step(2);
+    expect(coins().launched).toBeGreaterThan(0);
+    expect(tapBubble(rec.stage, WRECK.id)).toBe(false);
     expect(calls.filter((c) => c.startsWith('salvage')).length).toBe(1);
-    expect(view().bubbles.some((b) => b.id === WRECK.id)).toBe(false);
   });
 
   test('a ruin: the town leaves it unmended; its bubble once lit; a tap mends it and the crows fly off', () => {

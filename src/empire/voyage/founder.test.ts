@@ -1,12 +1,12 @@
 // Sea order 02 at the helm, on the real world of seed 7: the oil to cast off, any ship taken at the helm at her
-// own speed, and (wrecks on) foundering past the lamp's end, the dinghy home, the hull raised and towed.
+// own speed, and (wrecks on) foundering past the lamp's end, the dinghy home.
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { createEmpire, type Empire } from '@/empire/lights-api';
-import { BOAT_REPAIR, CRAFT, DINGHY, LAMP, RAISE, TAKING } from '@/empire/lights/tuning';
+import { BOAT_REPAIR, CRAFT, DINGHY, LAMP, TAKING } from '@/empire/lights/tuning';
 import { steerToward } from './sailing';
 import { createVoyage, type Voyage, type VoyageEvents, type VoyageRules } from './voyage';
 
@@ -52,8 +52,6 @@ function rulesOf(e: Empire, ships: { id: number; kind: 'cog' | 'galleon' | 'skif
     yards: () => [],
     sink: (c) => e.sink(c),
     sunk: () => e.sunk(),
-    raise: (id) => e.raise(id),
-    afloat: (id) => e.afloat(id),
   };
 }
 
@@ -130,13 +128,12 @@ describe('any ship at the helm', () => {
 });
 
 describe('foundering (wrecks on)', () => {
-  test('past her lamp she founders into a saved hull; the dinghy rows home; the hull is raised for a quarter of her price and towed home', () => {
+  test('past her lamp she founders into a saved hull; the dinghy rows home and the helm is let go', () => {
     const e = empireWith(100);
     const { v, w } = voyageOf(rulesOf(e), true);
-    const got: { foundered: VoyageEvents['foundered'][]; home: number; afloat: VoyageEvents['afloat'][] } = { foundered: [], home: 0, afloat: [] };
+    const got: { foundered: VoyageEvents['foundered'][]; home: number } = { foundered: [], home: 0 };
     v.on('foundered', (p) => got.foundered.push(p));
     v.on('home', () => got.home++);
-    v.on('afloat', (p) => got.afloat.push(p));
     expect(v.takeHelm(true)).toBe(true);
     let most = 0;
     expect(outToSea(v, w, () => {
@@ -147,38 +144,15 @@ describe('foundering (wrecks on)', () => {
     expect(most).toBeGreaterThan(LAMP.first + TAKING - 0.5);
     expect(most).toBeLessThan(LAMP.first + TAKING + 0.5);
     const [hull] = e.sunk();
-    expect(hull).toMatchObject({ id: got.foundered[0]!.sunk, kind: 'first', raised: false, kit: { oil: true } });
+    expect(hull).toMatchObject({ id: got.foundered[0]!.sunk, kind: 'first', kit: { oil: true } });
     expect(v.craft.kind).toBe('dinghy');
     expect(v.helm).toBe(true);
     // The dinghy cannot founder and is never held: further out, nothing happens to her.
     expect(v.taking).toBe(0);
-
-    // Raised from right beside her: a quarter of the first boat's price.
-    expect(RAISE.first / 4).toBe(40);
-    const gold = e.gold;
-    expect(v.raise(hull!.id)).toBeNull();
-    expect(e.gold).toBe(gold - 40);
-    expect(v.raise(hull!.id)).toBe('towing');
-    expect(v.tow).toMatchObject({ sunk: hull!.id, kind: 'first' });
-
-    // Rowed home with her in tow: the dinghy's pace (quicker toward the light) at 70%; not home at a beach.
-    let fastest = 0;
-    let n = 0;
-    const t = sailTo(v, v.berth.x, v.berth.z, 600, () => {
-      if (n++ > 50) fastest = Math.max(fastest, v.boat.speed); // once her way at the founder has eased
-      return got.afloat.length > 0;
-    });
-    expect(t).toBeLessThan(Infinity);
-    expect(fastest).toBeLessThanOrEqual(DINGHY.run * RAISE.tow + 1e-6);
-    expect(got.afloat).toEqual([{ sunk: hull!.id, kind: 'first', ship: null }]);
-    expect(e.sunk()).toEqual([]);
-    // Home at the pier: the helm is let go, and the first boat lies afloat near it.
-    sailTo(v, v.berth.x, v.berth.z, 60, () => !v.helm);
+    // Home at the pier: the helm is let go. (Slice 03: nobody raises or tows her; her hull stays where she sank.)
+    expect(sailTo(v, v.berth.x, v.berth.z, 900, () => !v.helm)).toBeLessThan(Infinity);
     expect(got.home).toBe(1);
-    expect(v.helm).toBe(false);
-    expect(Math.hypot(v.first.x - v.berth.x, v.first.z - v.berth.z)).toBeLessThan(RAISE.home + 2);
-    expect(v.takeHelm(true)).toBe(true);
-    expect(v.craft.kind).toBe('first');
+    expect(e.sunk()).toHaveLength(1);
   });
 
   test('with every boat sunk, the dinghy lies at the home pier on a reopened game; the hull never goes away', () => {
@@ -190,8 +164,7 @@ describe('foundering (wrecks on)', () => {
     expect(v.craft.kind).toBe('dinghy');
     expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(0.01);
     expect(back.sunk()).toHaveLength(1);
-    // Too far off to raise; and the dinghy makes 1.5 (2.0 toward the light), sees 10.
-    expect(v.raise(back.sunk()[0]!.id)).toBe('far');
+    // The dinghy makes 1.5 (2.0 toward the light), sees 10.
     expect(CRAFT.dinghy.top).toBe(1.5);
     expect(DINGHY).toMatchObject({ sight: 10, run: 2.0, home: 4 });
   });

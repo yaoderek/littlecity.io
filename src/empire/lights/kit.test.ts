@@ -86,7 +86,13 @@ describe('saved', () => {
     expect(back.kit).toEqual({ oil: true, glass: false, grapnel: false });
     expect(back.seaLights()).toEqual([{ id: 'lightship', x: 40, z: 50, reach: 20 }]);
     expect(back.sunk()).toEqual(e.sunk());
-    expect(back.sunk()[0]).toMatchObject({ id, kind: 'first', x: 70, z: 80, raised: false });
+    expect(back.sunk()[0]).toMatchObject({ id, kind: 'first', x: 70, z: 80 });
+    // (Slice 03) A save from when a hull could be raised and towed: her `raised` is read and dropped.
+    const old = JSON.parse(JSON.stringify(e.snapshot())) as { sea: { sunk: Record<string, unknown>[] } };
+    old.sea.sunk[0]!.raised = true;
+    const raised = createEmpire(1, old, 0);
+    expect(raised.sunk()).toEqual(e.sunk());
+    expect(raised.sunk()[0]).not.toHaveProperty('raised');
     // A later hull takes a fresh id.
     expect(back.sink({ kind: 'first', ship: null, x: 1, z: 1 })).toBeGreaterThan(id);
   });
