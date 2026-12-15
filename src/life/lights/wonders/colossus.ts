@@ -23,10 +23,10 @@ const M = 32, BZ = 41, BASIN = 13, RING = 20;
 export const CHANNEL = 6;
 /** The giant's z (the middle of its legs and body, three deep), its feet's x, the level its legs start at. */
 const Z = 23, FOOT = 10, LEG0 = 7;
-/** Its hips (the top of the legs), the arch at the crotch. */
-const HIP = 30;
-/** The stone's tones (palette ramp `stone`). */
-const BODY = 0, SKIRT = 6, ARM = 1, PLINTH = 4, CROWN = 7;
+/** Its hips (the top of the legs, the robe's hem), its waist (the belt), its shoulders. */
+const HIP = 30, WAIST = 40, SHOULDER = 48;
+/** The stone's tones (palette ramp `stone`): each part its own, so one part touching another reads as two. */
+const BODY = 0, ROBE = 0, FOLD = 6, SKIN = 1, BAND = 7, CLOAK = 4, HAIR = 4, PLINTH = 4, CROWN = 7;
 
 export function makeColossus(): Wonder {
   return onOwnMap(ACROSS, build);
@@ -63,71 +63,84 @@ function build(): Wonder {
     box(fx - 2, LEG0 - 1, Z - 3, fx + 2, LEG0 - 1, Z + 2, BODY);
   }
 
-  // The legs: three square, leaning in a square every three levels from the feet to the hips.
-  const legX = (y: number): number => FOOT - Math.min(7, Math.floor(((y - LEG0) * 7) / (HIP - LEG0)));
-  for (let y = LEG0; y <= HIP; y++) {
+  // The legs: two great round pillars straight up from the feet, either side of the channel, banded at the
+  // ankle and the knee; an arch at the top of the gap between them.
+  for (let y = LEG0; y < HIP; y++) {
     for (const s of [-1, 1]) {
-      const cx = M + s * legX(y);
-      // A knee: a band of the skirt's tone half way up.
-      box(cx - 1, y, Z - 1, cx + 1, y, Z + 1, y === LEG0 + 9 ? SKIRT : BODY);
+      const cx = M + s * FOOT;
+      each(cx - 2, Z - 2, cx + 2, Z + 2, (x, z) => {
+        // Rounded (corners cut) up to the thighs, where the robe's vault meets them.
+        if (Math.abs(x - cx) === 2 && Math.abs(z - Z) === 2 && y < HIP - FOOT + 2) return;
+        stone(x, y, z, y === LEG0 + 1 || y === LEG0 + 11 ? BAND : SKIN);
+      });
     }
   }
-  // The crotch: an arch over the gap between the legs at the hips.
-  const inner = M - legX(HIP) + 2;
-  for (let x = inner; x <= 2 * M - inner; x++) attempt(() => b.block('arch', x, HIP, Z));
-  for (let x = inner; x <= 2 * M - inner; x++) for (const z of [Z - 1, Z + 1]) attempt(() => b.block('arch', x, HIP, z));
-
-  // The skirt (over the hips), then the waist, the chest and the shoulders, each a square wider than under it.
-  box(M - 5, HIP + 1, Z - 1, M + 5, HIP + 4, Z + 1, SKIRT);
-  box(M - 5, HIP + 2, Z - 2, M + 5, HIP + 4, Z + 2, SKIRT);
-  // A belt between the skirt and the waist; the chest, stood out a square at the front.
-  box(M - 6, HIP + 5, Z - 2, M + 6, HIP + 5, Z + 2, SKIRT);
-  box(M - 6, HIP + 6, Z - 2, M + 6, HIP + 7, Z + 2, BODY);
-  box(M - 7, HIP + 8, Z - 2, M + 7, HIP + 14, Z + 2, BODY);
-  box(M - 5, HIP + 9, Z - 3, M - 1, HIP + 12, Z - 3, BODY);
-  box(M + 1, HIP + 9, Z - 3, M + 5, HIP + 12, Z - 3, BODY);
-  const SHOULDER = HIP + 13;
-  box(M - 8, SHOULDER, Z - 2, M + 8, SHOULDER + 2, Z + 2, BODY);
-  box(M - 9, SHOULDER + 1, Z - 2, M + 9, SHOULDER + 2, Z + 2, BODY);
-
-  // The arm at its side (the west): hanging from the shoulder down the chest, its underside stepped up and
-  // out so every square of it hangs beside one held up.
-  for (let k = 0; k < 3; k++) {
-    const x = M - 8 - k;
-    box(x, HIP + 9 + k, Z - 1, x, SHOULDER, Z + 1, ARM);
-  }
-
-  // The raised arm (the east): up and out a square a level from the shoulder to the elbow, then straight up,
-  // the hand at the top holding the light.
-  const ELBOW = SHOULDER + 8;
-  for (let y = SHOULDER + 3; y <= ELBOW; y++) {
-    const s = M + 8 + (y - SHOULDER - 3);
-    box(s, y, Z - 1, s + 2, y, Z + 1, ARM);
-  }
-  const ax = M + 8 + (ELBOW - SHOULDER - 3) + 1;
-  box(ax - 1, ELBOW + 1, Z - 1, ax + 1, ELBOW + 5, Z + 1, ARM);
-  box(ax - 2, ELBOW + 6, Z - 1, ax + 2, ELBOW + 6, Z + 1, BODY);
-  box(ax - 2, ELBOW + 7, Z - 2, ax + 2, ELBOW + 7, Z + 2, BODY);
-  for (let y = ELBOW + 8; y < ELBOW + 12; y++) b.block('lighthouse', ax, y, Z);
-  const light = { x: ax, y: ELBOW + 11, z: Z };
-  // The torch's rim: a ring of stone flames round the lighthouse's foot.
-  for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]] as const) attempt(() => b.block('pillar', ax + dx, ELBOW + 8, Z + dz));
-
-  // The neck and the head, its face to the sea: eyes two hollows, a nose, a crown of spikes.
-  const NECK = SHOULDER + 3;
-  box(M - 2, NECK, Z - 1, M + 2, NECK + 1, Z + 1, BODY);
-  const HEAD = NECK + 2;
-  box(M - 2, HEAD, Z - 2, M + 2, HEAD, Z + 2, BODY);
-  box(M - 3, HEAD + 1, Z - 2, M + 3, HEAD + 1, Z + 2, BODY);
-  for (let y = HEAD + 2; y <= HEAD + 6; y++) {
-    each(M - 3, Z - 3, M + 3, Z + 2, (x, z) => {
-      if (!(z === Z - 3 && y === HEAD + 4 && Math.abs(x - M) === 2)) stone(x, y, z, BODY);
+  // Between them the robe's hem hangs in a pointed vault, stepped in a column a level from each leg, over the
+  // channel's middle; its keystone is the hem's own middle square, held up by the squares either side. (An arch
+  // piece here would draw its own pier down into the channel.)
+  for (let k = 1; k < FOOT - 2; k++) {
+    each(M - FOOT + 3, Z - 2, M + FOOT - 3, Z + 2, (x, z) => {
+      if (Math.abs(x - M) >= FOOT - 2 - k) stone(x, HIP - FOOT + 2 + k, z, Math.abs(x - M) % 2 === 1 ? FOLD : ROBE);
     });
   }
-  attempt(() => b.block('marble', M, HEAD + 3, Z - 4, { color: BODY }));
+
+  // The robe: a long one from the hem (over the knees and the arch, as wide as the legs' outer sides) in to the
+  // waist, in pleats (its tones by turns column by column), a belt, then the chest out to the shoulders.
+  const robe = (y: number): number => (y <= WAIST ? FOOT + 2 - Math.floor(((y - HIP) * 4) / (WAIST - HIP)) : FOOT - 2);
+  for (let y = HIP; y < SHOULDER; y++) {
+    const w = robe(y);
+    each(M - w, Z - 2, M + w, Z + 2, (x, z) => {
+      // A sash of the cloak over the left shoulder, across the chest's front.
+      const sash = y > WAIST && z === Z - 2 && Math.abs(x - M - 2 * (SHOULDER - y) + 7) <= 1;
+      stone(x, y, z, y === WAIST ? BAND : sash ? CLOAK : y < WAIST && Math.abs(x - M) % 2 === 1 ? FOLD : ROBE);
+    });
+  }
+  // The shoulders, a brooch at the sash's top.
+  box(M - FOOT + 1, SHOULDER, Z - 2, M + FOOT - 1, SHOULDER, Z + 2, ROBE);
+  box(M - FOOT, SHOULDER + 1, Z - 2, M + FOOT, SHOULDER + 2, Z + 2, ROBE);
+  attempt(() => b.block('marble', M - 6, SHOULDER + 1, Z - 3, { color: BAND }));
+  // The cloak: down its back from the shoulders to the hem and round its sides, as wide as the robe, over the
+  // shoulders' tops; the arm at its side (the west) hangs in front of it, the hand at the belt.
+  for (let y = HIP + 1; y <= SHOULDER + 2; y++) {
+    const w = y < SHOULDER ? robe(y) : y === SHOULDER ? FOOT - 1 : FOOT;
+    each(M - w, Z + 3, M + w, Z + 3, (x, z) => void stone(x, y, z, CLOAK));
+    if (y < SHOULDER) for (const s of [-1, 1]) each(M + s * (w + 1), Z, M + s * (w + 1), Z + 2, (x, z) => void stone(x, y, z, CLOAK));
+  }
+  for (let y = WAIST; y < SHOULDER; y++) box(M - FOOT + 1, y, Z - 2, M - FOOT + 1, y, Z - 1, SKIN);
+
+  // The raised arm (the east): up and out a square a level from the shoulder, then the forearm straight up, the
+  // hand round the torch, and the lighthouse in it, its light the top of the giant.
+  const UP = SHOULDER + 3;
+  for (let y = UP; y < UP + 5; y++) {
+    const s = M + FOOT - 1 + (y - UP);
+    box(s, y, Z - 1, s + 2, y, Z + 1, SKIN);
+  }
+  const ax = M + FOOT - 1 + 4 + 1;
+  box(ax - 1, UP + 5, Z - 1, ax + 1, UP + 6, Z + 1, SKIN);
+  box(ax - 2, UP + 7, Z - 1, ax + 2, UP + 7, Z + 1, SKIN);
+  box(ax - 2, UP + 8, Z - 2, ax + 2, UP + 8, Z + 2, BAND);
+  for (let y = UP + 9; y <= UP + 11; y++) b.block('lighthouse', ax, y, Z);
+  const light = { x: ax, y: UP + 11, z: Z };
+  // The torch's rim: a ring of stone flames round the lighthouse's foot.
+  for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]] as const) attempt(() => b.block('pillar', ax + dx, UP + 9, Z + dz));
+
+  // The neck and the head, its face to the sea: the brow over two hollow eyes, the nose stood out, the mouth a
+  // line of the band's tone, the hair and a laurel crown of rays over it.
+  box(M - 2, UP, Z - 2, M + 2, UP + 1, Z + 2, SKIN);
+  const HEAD = UP + 2;
+  box(M - 3, HEAD, Z - 2, M + 3, HEAD, Z + 2, SKIN);
+  for (let y = HEAD + 1; y <= HEAD + 6; y++) {
+    each(M - 3, Z - 3, M + 3, Z + 2, (x, z) => {
+      const face = z === Z - 3;
+      if (face && y === HEAD + 3 && (x === M - 2 || x === M - 1 || x === M + 1 || x === M + 2)) return;
+      const hair = y >= HEAD + 5 || z >= Z + 1 || (Math.abs(x - M) === 3 && y >= HEAD + 3);
+      stone(x, y, z, face && y === HEAD + 1 && Math.abs(x - M) <= 1 ? BAND : hair ? HAIR : SKIN);
+    });
+  }
+  attempt(() => b.block('marble', M, HEAD + 2, Z - 4, { color: SKIN }));
   box(M - 3, HEAD + 7, Z - 3, M + 3, HEAD + 7, Z + 2, CROWN);
   for (const [x, z] of [[M - 3, Z - 3], [M, Z - 3], [M + 3, Z - 3], [M - 3, Z], [M + 3, Z], [M - 3, Z + 2], [M, Z + 2], [M + 3, Z + 2]] as const) {
-    for (let y = HEAD + 8; y < HEAD + 10; y++) attempt(() => b.block('pillar', x, y, z));
+    attempt(() => b.block('pillar', x, HEAD + 8, z));
   }
 
   // The harbour town on the basin's inner shore, the doors to the water, and landing stages out into it.

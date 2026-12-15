@@ -79,9 +79,11 @@ describe('the Colossus', () => {
     expect(low).toEqual([]);
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) expect(w.height[x + z * w.across]).toBe(0);
   });
-  test('stands astride the channel: an arch over it at the hips, and the light in the raised hand beyond it', () => {
-    const { x0, x1 } = channelOf();
-    const over = onOwnMap(w.across, () => w.blocks.filter(([c, b]) => b.kind === 'arch' && keyX(c) > x0 && keyX(c) < x1));
+  test('stands astride the channel: its robe vaulted over it from leg to leg, and the light in the raised hand beyond it (World 05)', () => {
+    const { x0, x1, z0, z1 } = channelOf();
+    const mid = Math.round((x0 + x1) / 2);
+    // Over the channel's middle, somewhere above her masts, the robe closes from one leg to the other.
+    const over = onOwnMap(w.across, () => w.blocks.filter(([c]) => keyX(c) === mid && keyZ(c) >= z0 && keyZ(c) <= z1 && keyY(c) >= 12 && keyY(c) <= 31));
     expect(over.length).toBeGreaterThan(0);
     expect(w.light.x).toBeGreaterThan(x1);
     expect(w.light.y).toBeGreaterThan(55);
