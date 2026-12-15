@@ -4,6 +4,8 @@
 // the town maker (src/life/lights/towns/grow.ts), so whoever makes a world with towns makes it with its wonders.
 
 import { setWonderMaker } from '@/world/big/wonders';
+import { makeCathedral } from './cathedral';
 import { makeWorldTree } from './world-tree';
 
 setWonderMaker('world-tree', makeWorldTree);
+setWonderMaker('cathedral', makeCathedral);

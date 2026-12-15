@@ -359,13 +359,18 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
   setMapSize(size);
   const blocks = new Map(near.world.blocks), floors = new Map(near.world.floors), edges = new Map(near.world.edges);
   const stamped = withWonders ? stampWonders({ size, height, material, blocks, floors, edges, nextSeq: near.world.nextSeq }) : { wonders: [], nextSeq: near.world.nextSeq };
-  // The stream is said in column indices: the same columns on the wider map.
-  const landing = { ...near.plan.landing, stream: near.plan.landing.stream.map((i) => (i % n) + Math.floor(i / n) * size) };
+  const landing = landingOnChart(near.plan.landing, n);
   return {
     world: { ...near.world, nextSeq: stamped.nextSeq, blocks, floors, edges },
     terrain: { ...near.terrain, height, material },
     plan: { ...near.plan, size, landing, wonders: stamped.wonders },
   };
+}
+
+/** A landing said on the near sea's own map (`generateLanding`'s), as the chart says it: its stream is said in
+ * column indices, so the same columns on the wider map. */
+export function landingOnChart(l: WorldPlan['landing'], n = NEAR_SIZE): WorldPlan['landing'] {
+  return { ...l, stream: l.stream.map((i) => (i % n) + Math.floor(i / n) * CHART_SIZE) };
 }
 
 /**
