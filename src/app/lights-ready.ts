@@ -20,7 +20,7 @@
 import { columnIndex, key, keyX, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
 import { shoreRock } from '@/life/lights/shore/rock';
-import { lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
+import { lightsOf, maskOf, mayBuild, TETHER, type Light, type LightField } from '@/empire/light';
 import { createEmpire, type Empire, type ProducerKind } from '@/empire/lights-api';
 import { FIRST_DARK, skyAt } from '@/empire/lights/sky';
 import { FIND_REACH } from '@/world/big/finds';
@@ -28,7 +28,7 @@ import { hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { partPhases } from '@/life/signals';
-import { createDistrictResolver } from '@/resolve/districts';
+import { createDistrictResolver, type DressFocus } from '@/resolve/districts';
 import { resolveDressing } from '@/resolve/index';
 import type { StagedResolver } from '@/resolve/staged';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -284,14 +284,18 @@ export class Stage {
    * Discovery the scene never had (`ready=first-sale` opened with its prize in gold already on the bar).
    */
   private readonly resolver: StagedResolver;
+  /** (Platform 14e) The dressing worked out for each shape the Stage looked at (a look again at one is not dressed again). */
+  private readonly dressings = new WeakMap<ShapePlan, DressingPlan>();
 
   constructor(seed: number) {
     this.seed = seed;
     // (Platform 06: on the landing a new Empire gets, so a scene is what a player has.)
     this.g = generateEmpireWorld(seed, { landing: LANDING });
-    // (Platform 14c) The game the scene is handed to takes its districts as worked out here, not again.
-    this.resolver = createDistrictResolver(this.g.terrain, {}, true);
     this.fire = this.g.plan.landing.fire;
+    // (Platform 14c) The game the scene is handed to takes its districts as worked out here, not again.
+    // (Platform 14e) Only those round the fire and those the scene holds are worked out and dressed here (`stageFocus`);
+    // the far ones are lent waiting, and the game works them out after its first frame.
+    this.resolver = createDistrictResolver(this.g.terrain, {}, true, stageFocus(this));
     this.b = new TownBuilder(this.g.world, this.g.terrain, 'lights-ready');
     this.seen = new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE);
     this.great = [{ id: 'fire', x: this.fire.x, z: this.fire.z, great: true, reach: 10 }];
@@ -333,14 +337,23 @@ export class Stage {
   /** The world as it stands now, worked out (the same resolve the game runs), and shown to the empire with the light. */
   look(): Plans {
     const world = this.b.world;
-    if (!this.plans || this.plans.world !== world) {
+    // (Platform 14e) Again while the light takes in districts the Stage had left waiting (their buildings light too).
+    for (let i = 0; i < 4; i++) {
       const shape = this.resolver.update(world);
-      this.plans = { world, shape, dressing: this.resolver.poll()?.dressing ?? resolveDressing(shape) };
+      if (this.plans && this.plans.world === world && this.plans.shape === shape) break;
+      let dressing = this.dressings.get(shape);
+      if (!dressing) {
+        const got = this.resolver.poll();
+        dressing = got && got.shape === shape ? got.dressing : resolveDressing(shape);
+        this.dressings.set(shape, dressing);
+      }
+      this.plans = { world, shape, dressing };
+      this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
     }
-    const { shape, dressing } = this.plans;
+    const { shape, dressing } = this.plans!;
     this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
     this.e.see(world, shape, dressing, this.field);
-    return this.plans;
+    return this.plans!;
   }
 
   /** Plays `seconds`, a quarter second at a time, the sky reported as the shell reports it. */
@@ -431,8 +444,12 @@ export class Stage {
   }
   private relight(): void {
     const world = this.b.world;
-    const shape = this.resolver.update(world);
-    this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
+    // (Platform 14e) Again while the light takes in districts left waiting (see look).
+    for (let i = 0, v = -1; i < 4 && v !== this.field.version; i++) {
+      v = this.field.version;
+      const shape = this.resolver.update(world);
+      this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
+    }
   }
   private put(b: TownBuilder, p: Piece): void {
     const cols = this.colsOf(p);
@@ -462,6 +479,38 @@ export class Stage {
   ripeOf(kind: ProducerKind): string | null {
     return this.e.ripe().find((r) => r.kind === kind)?.key ?? null;
   }
+}
+
+/**
+ * (Platform 14e) The Stage's own focus (src/resolve/districts.ts). Only the districts the scene's rules read are worked
+ * out and dressed: the player's pieces (numbered from the generated world's count), land clear in the Stage's light,
+ * and land within TETHER of a great light (a building there is a light of the player's: `lightsOf`, and the field's
+ * tether). The rest is lent waiting, and the game works out what is round her at its start, the far rest after.
+ */
+function stageFocus(st: Stage): DressFocus {
+  const from = st.g.world.nextSeq;
+  const mine = new WeakMap<World, boolean>();
+  const near = (b: readonly [number, number, number, number], x: number, z: number, r: number): boolean => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])) <= r;
+  return {
+    lazyShapes: true,
+    shapeNear: 0,
+    dressNear: 0,
+    at: () => ({ x: st.fire.x, z: st.fire.z }),
+    keepVersion: () => st.field.version,
+    keep: (w, box) => {
+      let got = mine.get(w);
+      if (got === undefined) {
+        got = false;
+        for (const b of w.blocks.values()) if (b.seq >= from) got = true;
+        mine.set(w, got);
+      }
+      if (got) return true;
+      if (st.great.some((g) => !g.asleep && near(box, g.x, g.z, TETHER + 1))) return true;
+      const [x0, z0, x1, z1] = box;
+      for (let z = Math.max(0, z0); z < z1; z += 2) for (let x = Math.max(0, x0); x < x1; x += 2) if (st.field.clear(x, z)) return true;
+      return false;
+    },
+  };
 }
 
 // ── the scenes ───────────────────────────────────────────────────────────────────────────────────────

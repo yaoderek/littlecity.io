@@ -336,7 +336,8 @@ if (lightsBoot && mineNow) {
   const mine = mineNow;
   const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
     lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= SHAPE_NEAR;
-  setDressFocus({ lazyShapes: true, at: () => ({ x: fire.x, z: fire.z }), keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
+  // (Platform 14e) Dressed round her boat when the page opens at the helm (the camera is there), else round the fire.
+  setDressFocus({ lazyShapes: true, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
 }
 
 const game = createGame(tiered(start), {

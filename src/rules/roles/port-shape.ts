@@ -123,7 +123,8 @@ function bestFacing(f: DockBase, mine: ReadonlySet<CellKey>, landward: Dir4, rul
     const x = keyX(c), z = keyZ(c);
     return landward === 0 ? [x, z] : landward === 2 ? [x, -z] : landward === 3 ? [z, x] : [z, -x];
   };
-  let u0 = 99, u1 = -99, v0 = 99, v1 = -99;
+  // (Platform 14e) The dock's own bounds: from ±99, a dock far out on the Empire's 1024 world searched hundreds of rows.
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   for (const c of mine) {
     const [u, v] = uvOf(c);
     u0 = Math.min(u0, u);
@@ -142,7 +143,7 @@ function bestFacing(f: DockBase, mine: ReadonlySet<CellKey>, landward: Dir4, rul
   // How many cells in a row out to sea from (u, v), all of this dock.
   const runs = new Map<number, number>();
   const runAt = (u: number, v: number): number => {
-    const k = (u + 64) * 256 + (v + 64);
+    const k = (u + 2048) * 4096 + (v + 2048);
     let n = runs.get(k);
     if (n === undefined) {
       n = 0;
@@ -154,32 +155,54 @@ function bestFacing(f: DockBase, mine: ReadonlySet<CellKey>, landward: Dir4, rul
   const [sx, sz] = DIR4[seaward]!;
   let best: Port | null = null;
   let bestArea = 0;
+  // (Platform 14e) What does not depend on the depth is read once a row, and each stretch's shore and dock
+  // counts come from running sums: the same rectangles, found the same way (an Empire dock of thousands of cells
+  // took a long frame).
+  const n = u1 - u0 + 1;
+  const inner: boolean[] = new Array(n);
+  const shore: boolean[] = new Array(n);
+  const run = new Int32Array(n);
+  const footed = new Int8Array(n);
+  const shoreSum = new Int32Array(n + 1);
+  const innerSum = new Int32Array(n + 1);
   for (let r0 = v0 - 1; r0 <= v1; r0++) {
+    let rowRead = false;
+    let deepest = 0;
     for (let depth = rules.minDepth; r0 + depth - 1 <= v1; depth++) {
+      if (!rowRead) {
+        rowRead = true;
+        for (let u = u0; u <= u1; u++) {
+          const i = u - u0;
+          const row0 = has(u, r0);
+          inner[i] = row0;
+          footed[i] = row0 ? 1 : -1;
+          run[i] = runAt(u, r0 + 1);
+          deepest = Math.max(deepest, run[i]!);
+          if (row0) {
+            const [x, z] = columnUV(landward, u, r0);
+            const c = key(x, 0, z);
+            const side = dockSide(f, c, landward);
+            shore[i] = isShore(side) || (side === 'solid' && quayWall(neighborCell(c, landward)));
+          } else shore[i] = true;
+          shoreSum[i + 1] = shoreSum[i]! + (shore[i] ? 1 : 0);
+          innerSum[i + 1] = innerSum[i]! + (inner[i] ? 1 : 0);
+        }
+      }
+      // No column deep enough: no deeper port from this row. None long enough to beat the best: none at this depth.
+      if (deepest < depth - 1) break;
+      if (n * depth <= bestArea) continue;
       const ok: boolean[] = [];
-      const shore: boolean[] = [];
-      const inner: boolean[] = [];
-      let any = false;
       for (let u = u0; u <= u1; u++) {
         const i = u - u0;
-        const row0 = has(u, r0);
-        const deep = runAt(u, r0 + 1) >= depth - 1;
-        any ||= deep;
-        let good = deep && (row0 || land(u, r0));
+        let good = run[i]! >= depth - 1;
+        if (good && footed[i] === -1) footed[i] = land(u, r0) ? 1 : 0;
+        good &&= footed[i] === 1;
         if (good) {
           const [ox, oz] = columnUV(landward, u, r0 + depth - 1);
           for (let k = 1; k <= rules.water && good; k++) if (!freeWater(f, ox + sx * k, oz + sz * k)) good = false;
         }
         ok[i] = good;
-        inner[i] = row0;
-        if (row0) {
-          const [x, z] = columnUV(landward, u, r0);
-          const c = key(x, 0, z);
-          const side = dockSide(f, c, landward);
-          shore[i] = isShore(side) || (side === 'solid' && quayWall(neighborCell(c, landward)));
-        } else shore[i] = true;
       }
-      if (!any) break;
       // Each run of good columns: its longest stretch with the shore along half of it, dock along a third of its inner row.
       for (let a = 0; a < ok.length; ) {
         if (!ok[a]) {
@@ -191,11 +214,7 @@ function bestFacing(f: DockBase, mine: ReadonlySet<CellKey>, landward: Dir4, rul
         for (let len = b - a + 1; len >= rules.minLength && len * depth > bestArea; len--) {
           let hit = false;
           for (let s = a; s + len - 1 <= b; s++) {
-            let sh = 0, dk = 0;
-            for (let i = s; i < s + len; i++) {
-              if (shore[i]) sh++;
-              if (inner[i]) dk++;
-            }
+            const sh = shoreSum[s + len]! - shoreSum[s]!, dk = innerSum[s + len]! - innerSum[s]!;
             if (sh * 2 < len || dk * 3 < len) continue;
             const [x0, z0] = columnUV(landward, u0 + s, r0);
             best = { landward, seaward, along, x0, z0, length: len, depth };

@@ -16,6 +16,9 @@ export default defineRule({
   about: 'Reads: terrain heights, every block within 3 columns. Claims: the role. Tags weathervane.',
   find(ctx) {
     const { terrain } = ctx.facts;
+    // (Platform 14e) No house, no need to read every column (a far district of the 1024 world).
+    const houses = houseStructures(ctx);
+    if (houses.length === 0) return [];
     let top = 0;
     for (let i = 0; i < terrain.height.length; i++) if (terrain.height[i]! > top) top = terrain.height[i]!;
     if (top < 2) return []; // a flat island has no lookout
@@ -25,7 +28,7 @@ export default defineRule({
       const id = ctx.facts.structureAt.get(c);
       if (id !== undefined) owner[columnIndex(keyX(c), keyZ(c))] = id;
     }
-    return houseStructures(ctx)
+    return houses
       .filter((s) => {
         const ground = s.cells.filter((c) => keyY(c) === terrain.height[columnIndex(keyX(c), keyZ(c))]);
         if (ground.length === 0 || !ground.every((c) => keyY(c) === top)) return false;

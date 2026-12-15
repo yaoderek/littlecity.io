@@ -1210,7 +1210,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (may && old && sameKeys(old.cells, s.cells) && sameKeys(old.edges, s.edges)) changed.set(s.id, s);
       // (Platform 14d) A big world's far district worked out after the start: its big pieces (a wonder) are built
       // a few a frame, as mischief's rebuilds are, not all in the frame it came in.
-      else if (spread === true && streaming && !old && s.cells.length >= BIG) changed.set(s.id, s);
+      // (Platform 14e) So is a whole near district that came in after the start (the ready scenes work out only
+      // what they read): its pieces come up a few a frame, not a few hundred milliseconds of them in one.
+      else if (spread === true && streaming && !old) changed.set(s.id, s);
       else buildStructure(s, next);
     }
     // Spread (mischief): oldest first, and what does not fit in the budget keeps its old drawing;
@@ -2253,7 +2255,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
               const s = plan.structures.get(id);
               const d = structures.get(id);
               // Gone, or already drawn as it is now: dropped. (Platform 14d: a big world's new big piece is built.)
-              if (s && (d ? d.hash !== s.hash : streaming && s.cells.length >= BIG)) moved = buildStructure(s, plan) || moved;
+              // (14e: a near district's new piece is built while its chunk is shown whole.)
+              if (s && (d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s))))) moved = buildStructure(s, plan) || moved;
             },
             REBUILD_BUDGET_MS,
           ),

@@ -14,6 +14,10 @@ export default defineRule({
   priority: 8960,
   about: 'Reads: towers of height 4+ with no role, terrain heights, distToWater. Emits: role observatory.',
   find({ plan, facts }) {
+    // (Platform 14e) No tall tower, no need to read every column's height (a far district of the 1024 world).
+    let towers = false;
+    for (const s of plan.structures.values()) if (s.kind === 'tower' && s.cells.length >= 4) towers = true;
+    if (!towers) return [];
     let highest = 0, lowest = Infinity;
     for (const h of plan.terrain.height) {
       if (h > highest) highest = h;
