@@ -69,16 +69,19 @@ import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
 import firstBoat from './firstboat.lines';
+import seaLines from './sea.lines';
+import { actTag, setHow, tagWords } from '../tag/tag';
+import { mountPassing, passLine, setPassing } from '../tag/passing';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
-import { HOP, SAID, useSea, type KitCrate, type SeaLine, type SeaShow, type WreckPose } from './show';
+import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import { setAtHelm } from '../at-helm/at-helm';
 import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import './sea.css';
 import { flagOn } from '../flag.system';
-import { outline, standAll, standApart, type Box, type Pt, type Spot } from './tag-spots';
+import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
 const MAP_ZOOM = 0.5;
@@ -154,8 +157,6 @@ const keysSaid = { seen: false, under: 0, done: false };
 export function resetKeysLine(): void {
   Object.assign(keysSaid, { seen: false, under: 0, done: false });
 }
-/** A show's line is kept this far under the screen's top (clear of the bar and "Leave") and above its bottom (the bottom line), CSS pixels. */
-const SAY = { top: 64, bottom: 64 } as const;
 /** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, and how high a hull hides the water behind it. */
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
 
@@ -501,8 +502,16 @@ export function startSea(host: SeaHost): Sea {
     status: (id) => findsOf(view.stage)?.rules.status(id) ?? { found: false, done: false },
     mist: (x, z) => findsOf(view.stage)?.mist(x, z) ?? 0,
     town: (id) => tapBubble(view.stage, id),
-    tell: (line) => host.tell(line),
+    // (Platform 13) What an act says as it is tried passes: at the helm above the keys line, in the town view the toast.
+    tell: (line) => {
+      told = true;
+      sayLack(line);
+    },
   };
+  /** (Platform 13) What is lacking, said as it is tried: a passing line (at the helm above the keys line, else the toast). */
+  const sayLack = (text: string): void => void passLine(view.stage, { key: 'sea-told', text });
+  /** (Platform 13) An act said its own line as it was tried (./acts: the relight's price): the lack is not said twice. */
+  let told = false;
   // The view in a fight (./fight-view.ts): laid over the helm's own eye while a foe wears the ring.
   const fight = createFightView();
   let fightHer: Held | null = null;
@@ -536,8 +545,14 @@ export function startSea(host: SeaHost): Sea {
   const ringedNow = (): Offer | null => ringed(offers, picked);
   const doOffer = (o: Offer | null): boolean => {
     if (!o) return false;
+    const can = o.act.can(actWorld, o.target);
+    told = false;
     const done = o.act.do(actWorld, o.target);
-    if (!done) no(wordB.el);
+    if (!done) {
+      no(wordB.el);
+      // (Platform 13) What is lacking (the word it wears, its key cap dimmed) said once more, at the bottom.
+      if (!can && !told) passLine(view.stage, { key: 'sea-lacking', text: o.act.word(actWorld, o.target) });
+    }
     return done;
   };
   /** What relighting the lighthouse she lies off costs: its own price in the chain. */
@@ -671,22 +686,29 @@ export function startSea(host: SeaHost): Sea {
   };
   keysLine.textContent = keysText();
   layer.appendChild(keysLine);
+  // (Platform 13) The passing lines (../tag/passing.ts): at a job one line of the keys line's look just above it
+  // (and above the frame's own line when it shows), in the town view the toast.
+  const passing = mountPassing(layer, () => {
+    const d = document.createElement('div');
+    d.className = 'lc-card lc-job-hint lc-pass';
+    d.dataset.ui = 'pass';
+    return d;
+  });
+  // (At the helm or at a job: at the bottom, above the keys line when it is up. Else the toast.)
+  setPassing(view.stage, (l) => (steerNow || host.jobs.frame.active !== null ? passing.say(l) : void host.tell(l.text)));
+  /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
+  const passBottom = touch ? 150 : 16;
+  let frameHint: HTMLElement | null = null;
   // (Sea 20) Near her lamp's reach: one note at the top, and the way to the nearest lit water (./turnback.ts).
   const turnback = mountTurnback(layer);
   let keysUp = false;
+  /** She is steered now (the helm's view): the passing line is at the bottom. */
+  let steerNow = false;
   let helmUp = false;
   type Bubble = { el: HTMLButtonElement; key: string };
+  // (Platform 13) Every tag here is a clickable tag (../tag/tag.ts): its words end in the click mark, it lifts under the pointer.
   const bubble = (ui: string, svg: string, act: (b: HTMLButtonElement) => void): Bubble => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'lc-sea-bubble';
-    b.dataset.ui = ui;
-    b.hidden = true;
-    b.addEventListener('pointerdown', (e) => e.stopPropagation());
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      act(b);
-    });
+    const b: HTMLButtonElement = actTag({ ui, picture: svg, how: 'click', act: () => act(b) });
     layer.appendChild(b);
     return { el: b, key: svg };
   };
@@ -714,8 +736,6 @@ export function startSea(host: SeaHost): Sea {
   repairB.el.classList.add('lc-sea-tag', 'lc-sea-mend');
   repairB.el.style.setProperty('--lift', '16px');
   const wheelB = bubble('sea-helm', WHEEL_SVG, () => void takeHelm());
-  wheelB.el.title = t('Take the helm');
-  wheelB.el.setAttribute('aria-label', t('Take the helm'));
   // The crates' tags: a name and a price on a stalk over each crate; a click buys it.
   const tagOf = (piece: KitPiece): Bubble => {
     const b = bubble(`sea-kit-${piece}`, '<i></i>', (el) => {
@@ -730,7 +750,7 @@ export function startSea(host: SeaHost): Sea {
       const short = Math.ceil(KIT[piece] - empire.gold);
       // (Sea 16b) The oil's is the guide's note already ("Earn … more gold for it"): a shake alone.
       if (piece === 'oil' && boatStep()?.step === 'oil') return;
-      host.tell(short > 0 ? firstBoat.line('firstboat.kit-short', { name: tagName(piece), short }) : t('Not enough gold'));
+      sayLack(short > 0 ? firstBoat.line('firstboat.kit-short', { name: tagName(piece), short }) : t('Not enough gold'));
     });
     b.el.classList.add('lc-sea-tag');
     return b;
@@ -765,8 +785,8 @@ export function startSea(host: SeaHost): Sea {
     }
     if (el) no(el);
     // Neighbours 02b: a town's load in the hold is said as itself, not as a shortage.
-    if (chainLoading(empire).loadWhy(what) === 'hold') host.tell(chainHoldLines.line('chain.hold-full'));
-    else host.tell(what === 'oil' ? t('Not enough gold') : priceLines.line('price.no-blocks'));
+    if (chainLoading(empire).loadWhy(what) === 'hold') sayLack(chainHoldLines.line('chain.hold-full'));
+    else sayLack(what === 'oil' ? t('Not enough gold') : priceLines.line('price.no-blocks'));
   };
   const loadTag = (what: PierLoad['what']): Bubble => {
     const b = bubble(`sea-load-${what}`, '<i></i>', (el) => loadNow(what, el));
@@ -796,7 +816,7 @@ export function startSea(host: SeaHost): Sea {
     const why = voyage.carryUp();
     if (why === null) return;
     no(b);
-    if (why === 'moving') host.tell(t('Let her lie still first'));
+    if (why === 'moving') sayLack(t('Let her lie still first'));
   });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
     const why = voyage.relight();
@@ -812,8 +832,8 @@ export function startSea(host: SeaHost): Sea {
       return;
     }
     no(b);
-    if (why === 'gold') host.tell(takesHere());
-    else if (why === 'moving') host.tell(t('Let her lie still first'));
+    if (why === 'gold') sayLack(takesHere());
+    else if (why === 'moving') sayLack(t('Let her lie still first'));
   });
   // The relighting settler's lantern: a warm point that never shrinks under 10 pixels, so he is followed.
   const torch = document.createElement('div');
@@ -926,16 +946,9 @@ export function startSea(host: SeaHost): Sea {
     const k = `${text}|${can ? 1 : 0}`;
     if (wordB.el.dataset.k === k) return;
     wordB.el.dataset.k = k;
-    wordB.el.replaceChildren();
-    if (can && !touch) {
-      const key = document.createElement('kbd');
-      key.textContent = 'E';
-      wordB.el.appendChild(key);
-    }
-    const s = document.createElement('b');
-    s.textContent = text;
-    wordB.el.appendChild(s);
-    wordB.el.classList.toggle('lc-sea-lacking', !can);
+    // (Platform 13) E does it (a finger on touch): the key cap at its end; what is lacking keeps it, dimmed.
+    tagWords(wordB.el, '', text);
+    setHow(wordB.el, touch ? 'click' : 'e', can);
   };
   /**
    * The ring's radius on the water (order 10). Round a hull (a foe says its length) it lies clear of the hull's
@@ -993,37 +1006,9 @@ export function startSea(host: SeaHost): Sea {
   let ringWas: string | null = null;
   // A find's name, written over it through the helm's eye as it is first seen: a few seconds, then gone.
   const naming: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
-  // What the shows say (order 10, ./show.ts `say`): each line a pill of the sea's own over its place on the
-  // water, moved each frame as the view in use sees it and kept wholly on the screen.
-  /** (Lighthouses 07b) The said pills on the screen this frame, and the step each kept off the others. */
-  const saidNow: { el: HTMLElement; x: number; y: number; w: number; h: number; lift: number }[] = [];
-  const saidKept = new WeakMap<HTMLElement, { dx: number; dy: number }>();
-  const spoken: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number; life: number; lift: number; follow: SeaLine['follow']; off: { x: number; y: number; z: number } | null }[] = [];
-  show.say = (l) => {
-    const el = document.createElement('div');
-    el.className = l.name ? 'lc-sea-name' : 'lc-sea-bubble lc-sea-pop';
-    el.dataset.ui = l.ui;
-    el.style.pointerEvents = 'none';
-    if (l.name) el.textContent = l.text;
-    else {
-      const b = document.createElement('b');
-      b.textContent = l.text;
-      el.appendChild(b);
-    }
-    // (Placed by the next frame.)
-    el.hidden = true;
-    layer.appendChild(el);
-    // (A line that rides with a ship keeps its offset from her as it was said.)
-    const ship = l.follow?.() ?? null;
-    const off = ship ? { x: l.x - ship.x, y: l.y - ship.y, z: l.z - ship.z } : null;
-    const q = { el, at: { x: l.x, y: l.y, z: l.z }, age: 0, life: l.life ?? SAID, lift: l.name ? 14 : 8, follow: off ? l.follow : undefined, off };
-    spoken.push(q);
-    return () => {
-      el.remove();
-      const i = spoken.indexOf(q);
-      if (i >= 0) spoken.splice(i, 1);
-    };
-  };
+  // What the shows say (order 10, ./show.ts `say`; Platform 13): a passing line (../tag/passing.ts), never a pill on
+  // the water. A line held a long while (`life` of a minute or more) passes in the usual time: it is said once.
+  show.say = (l) => passLine(view.stage, { key: l.ui, text: l.text, life: l.life && l.life < 60 ? l.life + 1 : undefined });
   /** The sea's pills over the town are hidden (as the last frame found). */
   let pillsAway = true;
   show.hidden = () => pillsAway;
@@ -1032,12 +1017,7 @@ export function startSea(host: SeaHost): Sea {
     const k = `${b.key}|${text ?? ''}`;
     if (b.el.dataset.k === k) return;
     b.el.dataset.k = k;
-    b.el.innerHTML = b.key;
-    if (text) {
-      const s = document.createElement('b');
-      s.textContent = text;
-      b.el.appendChild(s);
-    }
+    tagWords(b.el, b.key, text ?? '');
     b.el.classList.toggle('lc-sea-icon-only', !text);
   };
   /**
@@ -1073,9 +1053,9 @@ export function startSea(host: SeaHost): Sea {
     }
     if (b.el.hidden) {
       b.el.hidden = false;
-      b.el.classList.remove('lc-sea-pop');
+      b.el.classList.remove('lc-act-in');
       void b.el.offsetWidth;
-      b.el.classList.add('lc-sea-pop');
+      b.el.classList.add('lc-act-in');
     }
     b.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
@@ -1197,7 +1177,7 @@ export function startSea(host: SeaHost): Sea {
     relightAt = null;
     keepNow();
   });
-  const offRefused = voyage.on('refused', () => host.tell(takesHere()));
+  const offRefused = voyage.on('refused', () => sayLack(takesHere()));
 
   // ── saving ──
   let savedAt = { x: voyage.boat.x, z: voyage.boat.z, h: voyage.boat.heading };
@@ -1240,6 +1220,7 @@ export function startSea(host: SeaHost): Sea {
         } else if (keysSaid.seen) keysSaid.done = true;
       }
       const keys = steering && !keysSaid.done;
+      steerNow = steering;
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
@@ -1344,7 +1325,8 @@ export function startSea(host: SeaHost): Sea {
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
       place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked !== 'pier' && atPier, 100, 16);
       const top = drawnBoat(view.stage);
-      fill(wheelB, null);
+      // (Platform 13) The wheel says its act.
+      fill(wheelB, seaLines.line('sea.take-helm'));
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
       place(wheelB, top, !away && lying && !relight && kitAboard.oil);
@@ -1547,9 +1529,9 @@ export function startSea(host: SeaHost): Sea {
         if (sp) {
           if (wordB.el.hidden) {
             wordB.el.hidden = false;
-            wordB.el.classList.remove('lc-sea-pop');
+            wordB.el.classList.remove('lc-act-in');
             void wordB.el.offsetWidth;
-            wordB.el.classList.add('lc-sea-pop');
+            wordB.el.classList.add('lc-act-in');
           }
           const half = wordB.el.offsetWidth / 2 + 8;
           wordB.el.style.transform = `translate(${Math.round(Math.max(half, Math.min(W() - half, sp[0])))}px, ${Math.round(Math.max(96, sp[1]))}px)`;
@@ -1560,45 +1542,9 @@ export function startSea(host: SeaHost): Sea {
       }
       ringWas = cur && pts ? cur.target.id : null;
       drawAim(eye, helming && !!voyage.helm);
-      // The shows' lines: over their places as the view in use sees them, the whole pill on the screen (under
-      // the top's bar and "Leave", inside the sides, above the bottom line); not while the interface is away
-      // (at the helm it is away by design, and the helm's own pills are the sea's: they show).
-      for (let i = spoken.length - 1; i >= 0; i--) {
-        const q = spoken[i]!;
-        q.age += dt;
-        if (q.age >= q.life) {
-          q.el.remove();
-          spoken.splice(i, 1);
-          continue;
-        }
-        const ship = q.follow && q.off ? q.follow() : null;
-        if (ship && q.off) {
-          q.at.x = ship.x + q.off.x;
-          q.at.y = ship.y + q.off.y;
-          q.at.z = ship.z + q.off.z;
-        }
-        const sp = eye ? projectEye(eye, [q.at.x, q.at.y, q.at.z], W(), H()) : (view.worldToScreen([q.at.x, q.at.y, q.at.z]) as [number, number]);
-        if (!sp || (host.hidden() && !atHelm)) {
-          q.el.hidden = true;
-          continue;
-        }
-        q.el.hidden = false;
-        const half = q.el.offsetWidth / 2 + 8, tall = q.el.offsetHeight + q.lift;
-        const x = Math.max(half, Math.min(Math.max(half, W() - half), sp[0]));
-        const y = Math.max(SAY.top + tall, Math.min(Math.max(SAY.top + tall, H() - SAY.bottom), sp[1]));
-        // One going (fading out) takes no room from the others.
-        const going = q.age > q.life - 0.25;
-        saidNow.push({ el: q.el, x, y, w: going ? 0 : q.el.offsetWidth, h: going ? 0 : q.el.offsetHeight, lift: q.lift });
-        if (going) q.el.style.opacity = '0';
-      }
-      // (Lighthouses 07b) Two said near each other stand apart (tag-spots.ts), the first said keeping its place.
-      const apart = saidNow.length > 1 ? standApart([...saidNow].reverse().map((p) => ({ x: p.x, y: p.y - p.lift, w: p.w, h: p.h, kept: saidKept.get(p.el) ?? null }))).reverse() : [];
-      saidNow.forEach((p, i) => {
-        const step = apart[i] ?? { dx: 0, dy: 0 };
-        saidKept.set(p.el, step);
-        p.el.style.transform = `translate(${Math.round(p.x + step.dx)}px, ${Math.round(p.y + step.dy)}px)`;
-      });
-      saidNow.length = 0;
+      // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
+      frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
+      passing.step(dt, passBottom + (keysUp ? keysLine.offsetHeight + 8 : 0) + (frameHint && !frameHint.hidden ? frameHint.offsetHeight + 8 : 0));
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;
@@ -1698,7 +1644,8 @@ export function startSea(host: SeaHost): Sea {
       offJob();
       if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       useSea(view.stage, null);
-      for (const q of spoken.splice(0)) q.el.remove();
+      setPassing(view.stage, null);
+      passing.clear();
       layer.remove();
     },
   };

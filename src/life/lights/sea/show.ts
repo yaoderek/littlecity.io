@@ -36,9 +36,10 @@ export interface SeaShow {
   /** Each lighthouse's landing in sight (order 04): steps down into the water and a ring bolt, where to lie. `yaw`: the way the steps go down. */
   steps?: { x: number; y: number; z: number; yaw: number }[];
   /**
-   * (Order 10) A show says a line the way an act does: the sea's own pill over a place on the water, following
-   * the place, kept wholly on the screen (under the top's bar, above the bottom line), gone after its seconds
-   * and put away with the rest of the interface. Returned: takes it back at once.
+   * (Order 10; Platform 13) A show says a line: a passing line (../tag/passing.ts `passLine`, its key the line's
+   * `ui`), at a job just above the keys line, in the town view the toast; never a pill on the water. It passes
+   * after its seconds and one more (a line held a minute or more passes in the usual time). Returned: takes it
+   * back at once.
    */
   say?(line: SeaLine): () => void;
   /** (Order 10) Are the sea's pills over the town and her pier hidden now (the interface put away, a job or its glide, an eye in the sky, map zoom)? */
@@ -55,19 +56,21 @@ export interface SeaShow {
 
 /** A line a show says (./show.ts `say`). */
 export interface SeaLine {
-  /** The pill's `data-ui`. */
+  /** Its key (one line a key): the same key again while it shows replaces it. */
   ui: string;
   text: string;
-  /** The place it stands over (world units). */
+  /** @deprecated (Platform 13) A line is said at the bottom, not over a place: read by nothing. */
   x: number;
+  /** @deprecated (Platform 13) Read by nothing. */
   y: number;
+  /** @deprecated (Platform 13) Read by nothing. */
   z: number;
   /** Seconds it is shown (left out: SAID). */
   life?: number;
-  /** A name's plate (as a thing sighted at sea is named) and not a word's pill. */
+  /** @deprecated (Platform 13) Every line is a passing line: read by nothing. */
   name?: boolean;
   /**
-   * The ship it rides with (Sea 11): asked each frame for her place, the line keeps where it was said from her
+   * @deprecated (Platform 13) Read by nothing. The ship it rides with (Sea 11): asked each frame for her place, the line keeps where it was said from her
    * (x, y, z less her place then), so a line said over a ship under way stays over her. Null when she is gone:
    * the line stays where she was last.
    */

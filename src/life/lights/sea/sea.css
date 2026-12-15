@@ -216,24 +216,12 @@
   stroke-width: 1.5;
   stroke-linejoin: round;
 }
+/* (Platform 13) Its E key cap is at its right end (../tag/tag.css `.lc-act-how`). */
 .lc-sea-word {
-  padding: 3px 9px 3px 6px;
+  padding: 3px 6px 3px 9px;
   opacity: 0.96;
 }
-.lc-sea-word kbd {
-  display: inline-block;
-  min-width: 16px;
-  padding: 1px 3px;
-  box-sizing: border-box;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-  border: 1.5px solid var(--lc-ink);
-  border-radius: 4px;
-}
 .lc-sea-word.lc-sea-lacking {
-  padding-left: 9px;
   border-style: dashed;
   cursor: default;
 }

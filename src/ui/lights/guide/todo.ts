@@ -22,6 +22,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { nameOf } from '@/life/lights/lighthouses/chain';
 import mole, { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import townLines from '@/life/lights/sea/acts/towns.lines';
+import { todosOf } from '@/life/lights/todo';
 import { goldText, goodName } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, chained, fieldLaid, firstStep, millUp, peopleShort, STEPS, type Facts, type Step } from './steps';
@@ -52,6 +53,8 @@ export interface TodoStop {
   picture(f: Facts): TodoPicture;
   cost?(f: Facts): TodoCost | null;
   pays?(f: Facts): TodoPay | null;
+  /** (Platform 13) Where it is done, on the world (columns): a show's to-do (src/life/lights/todo.ts). */
+  at?: { x: number; z: number };
 }
 
 export interface TodoRow {
@@ -63,6 +66,8 @@ export interface TodoRow {
   done: boolean;
   /** The guide's steps it is (where a tap points). */
   steps: readonly string[];
+  /** (Platform 13) Where it is done, on the world (columns), for a show's to-do that has one. */
+  at?: { x: number; z: number };
 }
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
@@ -235,10 +240,18 @@ export function townStops(): TodoStop[] {
   return [{ id: `town-${tw.id}`, steps: [], want: (f) => f.chapter >= 4, done: () => false, text: () => text, picture: () => ({ icon: `town-${tw.character}` }) }];
 }
 
-/** The whole story now: the stops in order, the boat's in their place (before the beacon), the town in sight's after. */
+/**
+ * (Platform 13) The shows' own to-dos (src/life/lights/todo.ts `todosOf`): a fort held, a ship crippled, a tale told.
+ * Each a row while its show gives it, never done (it goes when its show stops giving it).
+ */
+export function showStops(): TodoStop[] {
+  return todosOf().map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}) }));
+}
+
+/** The whole story now: the stops in order, the boat's in their place (before the beacon), the town in sight's after, then the shows' own. */
 export function storyOf(f: Facts, more: readonly TodoStop[] = boatStops(f)): TodoStop[] {
   const at = STOPS.findIndex((s) => s.id === 'beacon');
-  return [...STOPS.slice(0, at), ...more, ...STOPS.slice(at), ...townStops()];
+  return [...STOPS.slice(0, at), ...more, ...STOPS.slice(at), ...townStops(), ...showStops()];
 }
 
 const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
@@ -249,6 +262,7 @@ const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
   pays: s.pays?.(f) ?? null,
   done: s.done(f),
   steps: s.steps,
+  ...(s.at ? { at: s.at } : {}),
 });
 
 /**
