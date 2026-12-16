@@ -1,5 +1,5 @@
 // Her fleet's target (Fighting 17): T picks the enemy ship nearest the crosshair, again the next in sight, with
-// nothing near none (`choose`); her ships close on the one picked and fire on it first, even past where they would
+// nothing near the crosshair none (`choose`); her ships close on the one picked and fire on it first, even past where they would
 // take up a fight by themselves; beaten, it is let go; the teaching line's flag is saved; the scenes open as the shell
 // opens them.
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -34,13 +34,14 @@ describe('her fleet’s target (Fighting 17)', () => {
   test('T: the ship nearest the crosshair; again, the next in sight; nothing near, none', () => {
     const seen = [{ id: 'a', d: 40 }, { id: 'b', d: 120 }, { id: 'c', d: 500 }];
     expect(choose(null, seen)).toBe('a');
+    expect(choose('c', seen)).toBe('a');
     expect(choose('a', seen)).toBe('b');
     expect(choose('b', [{ id: 'b', d: 10 }, { id: 'a', d: 90 }])).toBe('a');
-    // Nothing near the crosshair: none; with hers in sight but far from it, the next after hers.
+    // Only hers in sight, pressed again over it: it stays.
+    expect(choose('a', [{ id: 'a', d: 5 }])).toBe('a');
+    // Nothing near the crosshair: none.
     expect(choose(null, [{ id: 'c', d: PICK.near + 1 }])).toBeNull();
-    expect(choose('c', [{ id: 'c', d: PICK.near + 50 }, { id: 'd', d: PICK.near + 80 }])).toBe('d');
-    // Only hers in sight, pressed again: let go.
-    expect(choose('a', [{ id: 'a', d: 5 }])).toBeNull();
+    expect(choose('c', [{ id: 'c', d: PICK.near + 50 }, { id: 'd', d: PICK.near + 80 }])).toBeNull();
     expect(choose('a', [])).toBeNull();
   });
 

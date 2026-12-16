@@ -366,14 +366,9 @@ export default defineRules<DuelBag, Duel>({
   read(saved) {
     const o = rec(saved);
     const hits: Record<string, number> = {};
-    // A craft crippled in a save from before order 12 (all its hits taken) loads whole; the first boat at her berth.
-    let crippledFirst = false;
-    for (const [k, v] of Object.entries(rec(o.hits))) {
-      if (!(num(v, 0) > 0)) continue;
-      const kind = k === 'first' || k === 'dinghy' ? k : k.slice(0, k.lastIndexOf('-'));
-      if (Math.floor(v as number) >= hullOf(kind)) crippledFirst ||= k === 'first';
-      else hits[k] = Math.floor(v as number);
-    }
+    // (A craft crippled in a save from before order 12, all its hits taken, loads whole: the install's, which knows
+    // her Hull upgrades. Fighting 17: here, with her kind's hits alone, an upgraded ship's hits past them were lost.)
+    for (const [k, v] of Object.entries(rec(o.hits))) if (num(v, 0) > 0 && v < 1000) hits[k] = Math.floor(v as number);
     const sk = rec(o.sinking), cm = rec(o.came), lw = rec(cm.lost);
     const broke: Record<string, number> = {};
     for (const [k, v] of Object.entries(rec(o.broke))) if (Number.isFinite(v)) broke[k] = v as number;
@@ -390,7 +385,7 @@ export default defineRules<DuelBag, Duel>({
       firstLost: o.firstLost === true,
       came: o.came && typeof o.came === 'object'
         ? { at: num(cm.at, 0), laid: cm.laid === true, lost: cm.lost && typeof cm.lost === 'object' ? { oil: num(lw.oil, 0), blocks: num(lw.blocks, 0), goods: typeof lw.goods === 'string' ? lw.goods : null } : null }
-        : crippledFirst ? { at: 0, lost: null, laid: false } : null,
+        : null,
       going: (Array.isArray(o.going) ? o.going : []).slice(0, 16).flatMap((raw): Going[] => {
         const g = rec(raw);
         return typeof g.key === 'string' && typeof g.kind === 'string'
@@ -475,6 +470,14 @@ export default defineRules<DuelBag, Duel>({
       ctx.emit('changed', null);
     };
     hurtBy.set(ctx, (c, n) => hurt(c, n));
+    // A craft crippled in a save from before order 12 (all its hits taken, her Hull upgrades counted) loads whole; the
+    // first boat at her berth.
+    for (const [k, v] of Object.entries(bag.hits)) {
+      const c: FoeCraft = k === 'first' || k === 'dinghy' ? { kind: k, ship: null } : { kind: k.slice(0, k.lastIndexOf('-')), ship: Number(k.slice(k.lastIndexOf('-') + 1)) || 0 };
+      if (v < ofHull(c)) continue;
+      delete bag.hits[k];
+      if (k === 'first' && !bag.came) bag.came = { at: 0, lost: null, laid: false };
+    }
     hullsBy.set(ctx, (c) => ({ hits: hitsOn(c), of: ofHull(c) }));
     /** (Fighting 15) Balls of a broadside not yet fired (its guns go one after another), and her mending ashore. */
     let queued: DuelBall[] = [];

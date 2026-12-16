@@ -30,8 +30,8 @@
   top: 0;
   width: 22px;
   height: 30px;
-  /* (Its staff's foot on the point over the ship.) */
-  margin: -29px 0 0 -3px;
+  /* (Its staff's foot just right of the point over the ship, beside a foe's red pin there, never on it.) */
+  margin: -33px 0 0 8px;
   pointer-events: none;
 }
 .lc-target-flag[hidden] {

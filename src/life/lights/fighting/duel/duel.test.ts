@@ -300,6 +300,9 @@ describe('one ship against one ship', () => {
     expect(d.hull({ kind: 'galleon', ship: 3 }).hits).toBe(6);
     expect(d.came).toMatchObject({ lost: null, laid: false });
     expect(d.firstLost).toBe(false);
+    // (Fighting 17) A ship with Hull upgrades keeps the hits past her kind's own over a load (a galleon at Hull 2 takes 14).
+    const up = { ...base, boatRepaired: true, sea: { up: { '3': { hull: 2, guns: 0, sails: 0 } } }, content: { gun: { fitted: true }, duel: { hits: { 'galleon-3': 12 } } } };
+    expect(contentOf(createEmpire(1, up, 0, [duel, gun]), duel)!.hull({ kind: 'galleon', ship: 3 })).toEqual({ hits: 12, of: 14, sunk: false });
     for (const junk of [null, 3, 'x', { sinking: 5, came: 'y', firstLost: 'no' }, { sinking: { key: 1 } }])
       expect(() => createEmpire(1, { ...base, content: { duel: junk } }, 0, [duel, gun]).tick(100, 1)).not.toThrow();
   });
