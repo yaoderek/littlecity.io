@@ -1013,6 +1013,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Structures drawn at an old hash, oldest first, rebuilt a few a frame by render() (setTown's `spread`). */
   let pending = new Set<StructureId>();
   /** (Platform 16) Big pieces part drawn: their generators' steps, kept between frames (stepStructure). */
+  /** (Platform 23) The big world's shares of each frame's spare time (./frame-work.ts). */
+  const streamShare = new FrameShare(STREAM_MS), rebuildShare = new FrameShare(REBUILD_BUDGET_MS), fitShare = new FrameShare(1), farShare = new FrameShare(3);
   const drawing = new Map<StructureId, { hash: number; it: Iterator<unknown, GenOutput>; ms: number; out?: GenOutput; packing?: Generator<void, Packed, void> }>();
   /** Milliseconds the last frame spent building what waited (ViewApi.spreadMs). */
   let spreadMs = 0;
@@ -1346,14 +1348,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // Spread (mischief): oldest first, and what does not fit in the budget keeps its old drawing;
     // render() gets to it.
     const queue = oldestFirst(pending, [...changed.keys()]);
-    pending = new Set(spread === true && budget ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, REBUILD_BUDGET_MS) : queue);
+    // (Platform 23) On a big world, in what is left of the frame (./frame-work.ts): none, render() gets to it.
+    const spreadMs = spread === true && budget ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
+    pending = new Set(spreadMs > 0 ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     if (streaming) {
-      for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
-      // (Platform 21) The silhouettes drawn again are packed tight: a far pool is filled once and kept.
-      for (const p of farFilled) p.pool.fit();
-      farFilled.clear();
+      // (Platform 23) A spread sync (a far district worked out while she sails) leaves the silhouettes to draw again
+      // to stepFar, a few a frame; the others (the start, an edit) draw them now.
+      for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next, spread !== true);
+      fitFar();
     }
+  };
+  /** (Platform 21) The silhouettes drawn again are packed tight: a far pool is filled once and kept. */
+  const fitFar = (): void => {
+    for (const p of farFilled) p.pool.fit();
+    farFilled.clear();
   };
   /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
   const dropStructure = (id: StructureId, d: DrawnStructure): void => {
@@ -1404,7 +1413,23 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const id in d.anchors) anchorFrames.delete(id);
   };
   /** Draws a chunk's silhouette again if what it is drawn from changed. */
-  const syncFar = (chunk: Chunk, next: ShapePlan): void => {
+  /** (Platform 23) Far chunks whose silhouettes are to be drawn again (a spread sync's), in the frame's spare time. */
+  const farDue = new Map<string, Chunk>();
+  /** Draws the due silhouettes (farDue) within the frame's share, from the shape as it is now. */
+  const stepFar = (): void => {
+    if (farDue.size === 0 || !shape) return;
+    const ms = farShare.budget();
+    if (ms <= 0) return;
+    const t0 = performance.now();
+    for (const [k, chunk] of farDue) {
+      farDue.delete(k);
+      if (!full.has(k) || arriving?.chunk === chunk) syncFar(chunk, shape);
+      if (performance.now() - t0 >= ms) break;
+    }
+    fitFar();
+  };
+  /** `now` false: only marks it due (farDue) if its silhouette or land would change. */
+  const syncFar = (chunk: Chunk, next: ShapePlan, now = true): void => {
     const k = chunkKey(chunk);
     const list = byChunk.get(k) ?? [];
     if (landHashOf.terrain !== next.terrain) {
@@ -1416,6 +1441,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const style = styleVersion();
     const hash = farHash(chunk, list, next.terrain, style, land);
     const landHash = hashCombine(style, land);
+    if (!now) {
+      if (farHashes.get(k) !== hash || farLandHashes.get(k) !== landHash) farDue.set(k, chunk);
+      return;
+    }
+    farDue.delete(k);
     if (farHashes.get(k) !== hash) {
       farHashes.set(k, hash);
       const p = farPool(k);
@@ -1515,6 +1545,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     dropFar(k);
     farHashes.delete(k);
     farLandHashes.delete(k);
+    farDue.delete(k);
     return true;
   };
   /** Where the stream centres: a little ahead of an eye, or the middle of the builder's view. */
@@ -1614,8 +1645,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Chunk pools packed by fitStill, and the times it ran (the view's stats). */
   let stillFits = 0, stillRuns = 0, stillAt = 0;
   /** Packs tight one chunk pool that has stood still for FIT_STILL_MS (a whole upload of it if shown, so one a frame at most). */
-  /** (Platform 23) The big world's shares of each frame's spare time (./frame-work.ts). */
-  const streamShare = new FrameShare(STREAM_MS), rebuildShare = new FrameShare(REBUILD_BUDGET_MS), fitShare = new FrameShare(1);
   /** (Platform 23) The pool being packed tight, a part a frame (`VertexPool.fitSteps`). */
   let fitting: Generator<void, boolean, void> | null = null;
   const fitStill = (now: number): void => {
@@ -1685,6 +1714,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!stepArrival(next, STREAM_MS - (performance.now() - t0))) break;
       changed.push(k);
     }
+    stepFar();
     if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
     if (changed.length > 0 && dressing) {
       // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and

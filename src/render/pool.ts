@@ -249,32 +249,51 @@ export class VertexPool {
    * a step (each `next()` one part), put in place on the last. False if the pool changed meanwhile (nothing done) or
    * was not worth it. A chunk's pool of two million vertices was 40 ms in one frame.
    */
-  *fitSteps(share = 0.1, part = 262144): Generator<void, boolean, void> {
+  *fitSteps(share = 0.1, part = 131072): Generator<void, boolean, void> {
     const edits = this.edits, generation = this.generation, live = this.count - this.garbage;
     const changed = (): boolean => this.edits !== edits || this.generation !== generation || this.count - this.garbage !== live;
     const spare = this.capacity - live;
     if (spare <= MIN_CAPACITY || spare <= live * share) return false;
     const entries = [...this.entries.values()].sort((a, b) => a.offset - b.offset);
-    const position = new Float32Array(live * 3), normal = new Int8Array(live * 4), color = new Uint8Array(live * 4);
-    const ink = new Uint16Array(live * 2), slot = new Uint16Array(live);
     const offsets: number[] = [];
-    let at = 0, step = 0;
+    let at = 0;
     for (const e of entries) {
       offsets.push(at);
-      const a = e.offset, b = e.offset + e.count;
-      position.set(this.position.subarray(a * 3, b * 3), at * 3);
-      normal.set(this.normal.subarray(a * 4, b * 4), at * 4);
-      color.set(this.color.subarray(a * 4, b * 4), at * 4);
-      ink.set(this.ink.subarray(a * 2, b * 2), at * 2);
-      slot.set(this.slot.subarray(a, b), at);
       at += e.count;
-      step += e.count;
-      if (step >= part) {
-        step = 0;
-        yield;
-        if (changed()) return false;
-      }
     }
+    // One array at a time, made when its turn comes and filled `part` vertices a step: a big pool's five new arrays
+    // made and filled at once were 28 ms.
+    type Arr = Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>;
+    const copy = function* (old: Arr, size: number): Generator<void, Arr, void> {
+      const to = new (old.constructor as new (n: number) => Arr)(live * size);
+      let step = 0;
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i]!;
+        // (A wonder's one entry of a million vertices, a part at a time too.)
+        for (let v = 0; v < e.count; ) {
+          const n = Math.min(e.count - v, Math.max(1, part - step));
+          to.set(old.subarray((e.offset + v) * size, (e.offset + v + n) * size), (offsets[i]! + v) * size);
+          v += n;
+          step += n;
+          if (step >= part) {
+            step = 0;
+            yield;
+            if (changed()) return to;
+          }
+        }
+      }
+      yield;
+      return to;
+    };
+    const position = (yield* copy(this.position as Float32Array<ArrayBuffer>, 3)) as Float32Array<ArrayBuffer>;
+    if (changed()) return false;
+    const normal = (yield* copy(this.normal as Int8Array<ArrayBuffer>, 4)) as Int8Array<ArrayBuffer>;
+    if (changed()) return false;
+    const color = (yield* copy(this.color as Uint8Array<ArrayBuffer>, 4)) as Uint8Array<ArrayBuffer>;
+    if (changed()) return false;
+    const ink = (yield* copy(this.ink as Uint16Array<ArrayBuffer>, 2)) as Uint16Array<ArrayBuffer>;
+    if (changed()) return false;
+    const slot = (yield* copy(this.slot as Uint16Array<ArrayBuffer>, 1)) as Uint16Array<ArrayBuffer>;
     if (changed()) return false;
     entries.forEach((e, i) => (e.offset = offsets[i]!));
     this.position = position;

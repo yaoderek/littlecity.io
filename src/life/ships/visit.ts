@@ -49,7 +49,7 @@ import { stick } from '@/parts/actors/boats/hull';
 import { rigOf, type ShipKind } from '@/parts/actors/ships/rig';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
 import { findBerths, hullSize, planningField, planningMask, SEA_MARGIN, type Berth } from '@/rules/life/berths.fact';
-import { departureSteps, hullClear, inSeaWindow, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, runToEnd, sameBytes, SEA_WINDOW_PAD, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
+import { arrivalSteps, departureSteps, hullClear, inSeaWindow, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, runToEnd, sameBytes, SEA_WINDOW_PAD, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
 import { RAMPS } from '@/style/palette';
 import { PORT } from '@/style/port';
 import { SHIPS } from '@/style/ships';
@@ -708,7 +708,16 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
 
   const begin = (ship: Ship): boolean => {
     const field = fieldFor(ship);
-    const v = planned(ship, () => planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'entry')));
+    return beginWith(ship, planned(ship, () => planArrival(field, ship.hull, ship.mooring, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'entry'))));
+  };
+  /**
+   * (Platform 23) A ship whose way in is being worked out a step an update (a big map's harbour: the search of its
+   * window was 40 to 60 ms in one frame), with what its berth's turn needs once it is known. Meanwhile no other
+   * visit begins. On the island it is worked out whole, as before (`begin`).
+   */
+  let coming: { ship: Ship; k: string; steps: Generator<void, Voyage | null>; fits: Ship[]; total: number } | null = null;
+  /** Her visit begins on the way in planned (`begin`, or `coming` once worked out): false if it cannot now. */
+  const beginWith = (ship: Ship, v: Voyage | null): boolean => {
     // No way in, or another ship is under way across it: it waits offshore, out of sight beyond the edge.
     if (!v || lanesCross(ship, v, 0)) return false;
     // In a window on a big map, its way starts out at sea, not beyond the map's wall: it waits while that is in view.
@@ -1397,6 +1406,30 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       // is waiting (leaving ships go first) or the way in crosses a ship under way (then it waits beyond the edge).
       const served = phone() ? Math.round(SHIPS.shipsPhone) : Math.round(SHIPS.shipsMax);
       let started = 0;
+      /** The turn's ending: the ship that came pays the others' share back; none came, all are paid back and it waits. */
+      const turnDone = (k: string, turn: { due: number; visits: number }, chosen: Ship, fits: readonly Ship[], total: number, came: boolean): void => {
+        if (came) {
+          credit.set(chosen.kind, (credit.get(chosen.kind) ?? 0) - total);
+          turn.visits++;
+        } else {
+          for (const s of fits) credit.set(s.kind, (credit.get(s.kind) ?? 0) - WEIGHT[s.kind]());
+          turn.due = 2 + 3 * rand(seed, 'wait', k, turn.visits, Math.floor(turn.due * 10));
+        }
+      };
+      if (coming) {
+        // (Platform 23) A way in being worked out: a step of it, and no other visit begins meanwhile.
+        const c = coming;
+        const turn = turns.get(c.k);
+        if (!shape || !turn || !ships.includes(c.ship) || c.ship.orphan || c.ship.phase !== 'idle') coming = null;
+        else {
+          started++;
+          const s = planned(c.ship, () => c.steps.next());
+          if (s.done) {
+            coming = null;
+            turnDone(c.k, turn, c.ship, c.fits, c.total, beginWith(c.ship, s.value));
+          }
+        }
+      }
       for (const [k, turn] of turns) {
         turn.due -= dt;
         const i = order.indexOf(k);
@@ -1422,14 +1455,16 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
           credit.set(s.kind, (credit.get(s.kind) ?? 0) + WEIGHT[s.kind]());
         }
         const chosen = [...fits].sort((a, b) => (credit.get(b.kind) ?? 0) - (credit.get(a.kind) ?? 0) || SIZE[a.kind] - SIZE[b.kind])[0]!;
-        if (begin(chosen)) {
-          credit.set(chosen.kind, (credit.get(chosen.kind) ?? 0) - total);
-          turn.visits++;
+        if (windowOf(chosen)) {
+          // (Platform 23) A big map: its way in a step an update (`coming`), its turn ended once known.
+          const field = fieldFor(chosen);
+          coming = { ship: chosen, k, steps: arrivalSteps(field, chosen.hull, chosen.mooring, SHIPS.edgeIn, SEA_MARGIN, r(chosen, 'entry')), fits, total };
           started++;
-        } else {
-          for (const s of fits) credit.set(s.kind, (credit.get(s.kind) ?? 0) - WEIGHT[s.kind]());
-          turn.due = 2 + 3 * rand(seed, 'wait', k, turn.visits, Math.floor(turn.due * 10));
+          continue;
         }
+        const came = begin(chosen);
+        if (came) started++;
+        turnDone(k, turn, chosen, fits, total, came);
       }
       for (const ship of ships) {
         // Empire: a ship far from the view sleeps where it is, and sails on when the view comes near.
