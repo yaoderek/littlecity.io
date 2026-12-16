@@ -72,3 +72,93 @@ Hard requirements:
 ## Result (write it at the end of this file)
 What you made, the before/after pictures' paths, the prepared scenes to open, what is not done, the numbers
 (speed, tests run). Stop at 180 turns even if a step is left: write the Result with what is left.
+
+---
+
+## Result (2026-12-15, branch `studio/world/09-map`)
+
+### What reads as dots (the before picture)
+`docs/studio/areas/world/pictures/09-before-chart.png`: one flat blue sheet; ten wonders stamped in the middle of
+their blocks with nothing round them; two regions' places as scattered specks, each on its own little pad; no
+coast, no shallows, no deep water, nothing joining one thing to the next. Fourteen of sixteen blocks are empty.
+
+### What I made
+- **A picture tool.** `node tools/chart-look.mjs [--out f.png] [--seed 7] [--rect x0,z0,x1,z1] [--px 1|2|4|8]
+  [--stats] [--quick]`: the whole chart from straight above as the map draws it, no mist, no browser. `--quick`
+  draws the geography alone in about a second; `--stats` prints land share per block and the island count.
+- **Geography** (`src/world/big/geography/`). `chains.ts` is the design: hand-set island chains as lines across the
+  chart (the Green Arc, the Spine, the West Banks, the South Coast, Greenwood's and Red Sails' own chains, the
+  middle atoll and crescent). `geography.ts` turns them into land, height, ground, shallows and trees with drifting
+  coasts, bays and tapering ends. It does not depend on the seed: every Empire has the same chart. It keeps out of
+  the near sea, a lane 12 wide on every block line, the chart's edge, and each wonder's box plus 5.
+  203 islands beyond the near sea, 4 to 23% land per block, 8,744 island trees.
+- **Places set in.** Greenwood's and Red Sails' places each face their pier a named way (`turn`) or float
+  (`afloat`); `places.ts` cuts the coast in front of a pier and a fairway out to open water, and welds slivers.
+  Greenhaven sits in a bay, the villages on coasts. No place or wonder moved, so no scene start changed.
+- **The map draws shallows.** `Terrain.shelf` (new, optional) goes to the map; `worldmap.ts` draws deep blue, a
+  pale shelf and turquoise shoals in bands. The Free build passes no shelf and draws as before.
+- **Old saves.** `outerHash()` now folds the geography's version and every chain, so the existing re-lay runs.
+  `src/world/big/save-before-09.test.ts` opens `fixtures/shape5-before-09.json` (made from the code at `bb3df4c2`
+  by `fixtures/make-shape5-save.mjs`: 55 of her pieces, some at Greenhaven, some at Red Harbour, some on ground she
+  raised in open sea, the World Tree lit, a skiff out) and finds every piece where it was, her raised ground, the
+  light, her spend, and nothing of the world's in her columns; a second open changes nothing.
+
+### Pictures (`docs/studio/areas/world/pictures/`)
+- `09-before-chart.png`, `09-after-chart.png`: the whole chart.
+- `09-after-greenwood.png`, `09-after-red-sails-waters.png`: the two regions with places, 4x.
+- `09-helm-greenwood.png`, `09-helm-red-sails-waters.png`, `09-helm-open-sea.png`, `09-helm-colossus.png`: the
+  built game at the helm.
+
+Honest reading of the after picture: it reads as an archipelago with arcs, bays, lagoons and shelves. The lanes on
+the block lines still show as a faint straight grid of open water, and the wonders still sit dead centre of their
+blocks with water all round (their recipes and slots were not mine to move), so the sixteen-box rhythm is softer
+but not gone.
+
+### Scenes to open
+`?empire=new&ready=greenwood` (the World Tree behind a terraced green island), `ready=greenhaven`,
+`ready=red-sails-waters`, `ready=red-harbour`, `ready=place-<id>`, `ready=colossus`, `ready=open-sea` (unchanged
+near sea). Open the map in any of them with the mist cleared to see the chart.
+
+### Numbers
+- Built game, both builds back to back on the same (busy) machine, `tools/empire-speed.mjs --quality 0`, 1440x900:
+
+| scene | first frame before (`bb3df4c2`) | after | draw ms before → after | steady frames |
+|---|---|---|---|---|
+| home | 3.86 s | 4.46 s | 3.9 → 7.1 | 16.7 median both; p95 16.7 → 33.3 |
+| open-sea | 4.78 s | 5.32 s | 4.6 → 6.0 | 16.7 median, p95 50 both |
+| colossus | 4.08 s | 4.84 s | 4.4 → 6.1 | 16.7 median; p95 33.4 → 49.9 |
+
+  **Speed does not fully hold.** The start is 0.5 to 0.75 s slower in every scene and a frame's draw costs 1.5 to
+  3 ms more. The start cost is the geography being made on every load (world generation 1.8 → 2.3 s in node);
+  the draw cost is the extra land. Median frame is unchanged. See Asks.
+- Free digest: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` (unchanged).
+- Typecheck clean; eslint clean on the changed files.
+- Tests run and passing (targeted, `--testTimeout 600000` because the machine stalls): `src/world/big/geography/`
+  (2 files), `save-before-09`, `save-shape5`, `regions/places`, `empire-world`, `nations`, `chart`,
+  `no-throw/001-010`, `src/render/worldmap`, `src/life/lights/opening/before`, `life/lights/places/{scenes,places}`,
+  `places/stack/stack-scenes`, `wonders/wonders`, `fighting/{conquest,pins,wonder-guns}`, `app/ready/nations`,
+  `empire/lights/places/territory`. No fingerprint was re-taken.
+
+### Not done
+- **Shallows in the 3D water.** At the helm the sea is one blue; only the map shows shelves and shoals. Doing it
+  needs a new texture and branch in the main surface shader (`src/render/shaders/surface.ts`, the water colouring),
+  which the Free build shares and which is where the Windows shader freeze lived. Left for its own order.
+- **Names** for chains and straits on the map (optional in the order). No player text was added.
+- Place tables for the other thirteen regions: the islands are there, empty, ready for content cards.
+- The scenes were seen in the built game at four starts and by their unit tests, not each opened by hand.
+
+### Traps
+- The geography is the same for every seed by design; a change to `chains.ts` or `GEOGRAPHY_VERSION` changes the
+  outer hash and re-lays every kept Empire's outer sea.
+- A place added to a region needs `turn` (which way the pier faces) or `afloat: true`, or it may land inside an
+  island; `geography/reach.test.ts` catches a place shut in.
+- `shape5-before-09.json` must not be regenerated from new code: it is a save from before this order.
+
+### Asks (for the director)
+1. **At merge:** every kept Empire's outer sea is laid anew on first load. Her pieces, her ground and her lights
+   are kept; by the existing re-lay rule her ships out at sea go back to their home berth and the outer sea goes
+   back under mist. Say if the mist should be kept instead.
+2. **Speed:** a Platform order to take the 0.5 s back: bake the geography once at build time into an asset, or
+   make it at half size and smooth; and check the far land's draw cost.
+3. A Sea or Platform order for shelves in the 3D water.
+4. Derek's call on the straight lanes and the centred wonders, if the grid still shows to his eye.

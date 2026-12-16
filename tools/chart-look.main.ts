@@ -81,7 +81,10 @@ function stats(height: Uint8Array, size: number, pieces: [number, number, string
     while (q.length) {
       const c = q.pop()!, x = c % size, z = (c - x) / size;
       n++;
-      x0 = Math.min(x0, x), x1 = Math.max(x1, x), z0 = Math.min(z0, z), z1 = Math.max(z1, z);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
       for (const d of [-1, 1, -size, size]) {
         const e = c + d;
         if (e < 0 || e >= size * size || seen[e] || !height[e] || (Math.abs(d) === 1 && Math.floor(e / size) !== z)) continue;
@@ -124,10 +127,23 @@ export function quick(o: LookOptions): { width: number; height: number; rgb: Uin
   };
   for (const s of SLOTS) {
     const [x0, z0, x1, z1] = slotBox(s);
-    for (let x = x0; x < x1; x++) dot(x, z0, [80, 40, 40]), dot(x, z1 - 1, [80, 40, 40]);
-    for (let z = z0; z < z1; z++) dot(x0, z, [80, 40, 40]), dot(x1 - 1, z, [80, 40, 40]);
+    for (let x = x0; x < x1; x++) {
+      dot(x, z0, [80, 40, 40]);
+      dot(x, z1 - 1, [80, 40, 40]);
+    }
+    for (let z = z0; z < z1; z++) {
+      dot(x0, z, [80, 40, 40]);
+      dot(x1 - 1, z, [80, 40, 40]);
+    }
   }
-  for (const r of REGIONS) for (const p of r.places) for (let d = -2; d <= 2; d++) dot(p.x + d, p.z, [220, 40, 40]), dot(p.x, p.z + d, [220, 40, 40]);
+  for (const r of REGIONS) {
+    for (const p of r.places) {
+      for (let d = -2; d <= 2; d++) {
+        dot(p.x + d, p.z, [220, 40, 40]);
+        dot(p.x, p.z + d, [220, 40, 40]);
+      }
+    }
+  }
   if (o.stats) stats(g.height, size, [], o.log);
   return { width: size, height: size, rgb };
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global Buffer */
 // The Empire's whole chart from straight above, as the map draws it (src/render/worldmap.ts), with no mist: the
 // picture World 09 judges the sea's shape by. No browser: the map's painter is pure.
 //

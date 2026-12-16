@@ -160,7 +160,10 @@ export function make(chains: readonly Chain[]): Geography {
     const DRIFT = 20;
     let cx0 = size, cx1 = 0, cz0 = size, cz1 = 0;
     for (let i = 0; i < px.length; i++) {
-      cx0 = Math.min(cx0, px[i]!), cx1 = Math.max(cx1, px[i]!), cz0 = Math.min(cz0, pz[i]!), cz1 = Math.max(cz1, pz[i]!);
+      cx0 = Math.min(cx0, px[i]!);
+      cx1 = Math.max(cx1, px[i]!);
+      cz0 = Math.min(cz0, pz[i]!);
+      cz1 = Math.max(cz1, pz[i]!);
     }
     const X0 = Math.max(0, Math.floor(cx0 - reach - DRIFT)), X1 = Math.min(size - 1, Math.ceil(cx1 + reach + DRIFT));
     const Z0 = Math.max(0, Math.floor(cz0 - reach - DRIFT)), Z1 = Math.min(size - 1, Math.ceil(cz1 + reach + DRIFT));
