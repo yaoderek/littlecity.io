@@ -77,7 +77,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
-import { chunkDistance, chunkKey, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, liftOf, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -925,6 +925,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The plan's structures by chunk, as of the last syncShape (streaming only). */
   let byChunk = new Map<string, Structure[]>();
   let focusAt: [number, number] | null = null;
+  /** (Platform 24) Chunks brought in, sent back, and built at once after a jump (the view's stats: `stream:*`). */
+  const streamCount = { in: 0, back: 0, snap: 0, jumps: 0 };
   if (streaming) for (const p of chunkPools.values()) p.held = true;
   // (World 06.) Silhouettes share a pool a FAR_TILE × FAR_TILE square of chunks: one pool a chunk was one draw a
   // chunk in every pass (the view, the grounding picture, the eye), 4096 of them on the 1024 chart.
@@ -1463,6 +1465,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const sendBack = (chunk: Chunk, next: ShapePlan): void => {
     const k = chunkKey(chunk);
     const p = chunkPools.get(k)!;
+    streamCount.back++;
     for (const [id, d] of structures) {
       if (d.chunk !== k) continue;
       if (kept.has(id) || d.cells.length >= BIG) hideAnchors(d);
@@ -1492,6 +1495,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const bringIn = (chunk: Chunk, next: ShapePlan): void => {
     const k = chunkKey(chunk);
     full.add(k);
+    streamCount.in++;
     chunkPools.get(k)!.held = true;
     const tasks: (() => void)[] = [];
     const terrain = registries!.generators.layers().find((l) => l === terrainLayer);
@@ -1551,11 +1555,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Where the stream centres: a little ahead of an eye, or the middle of the builder's view. */
   const focusPoint = (): [number, number] => {
     if (eyePose) {
-      const y = (eyePose.yaw * Math.PI) / 180;
-      return [eyePose.eye[0] - Math.sin(y) * 16, eyePose.eye[2] - Math.cos(y) * 16];
+      // (Platform 24) A glide's eye says where the stream centres (EyePose.stream).
+      const f = eyePose.stream ?? eyeFocus(eyePose.eye, eyePose.yaw);
+      return [f[0], f[1]];
     }
     return [shown.target[0], shown.target[2]];
   };
+  /** How far the eye's height lifts it from every chunk (0 for the builder's view). */
+  const focusLift = (): number => (eyePose ? (eyePose.stream ?? eyeFocus(eyePose.eye, eyePose.yaw))[2] : 0);
   /** The props and actors standing in each chunk (on a structure: the structure's chunk), for the dressing to follow a chunk. */
   type InChunk = { props: Prop[]; actors: Actor[]; sockets: string[] };
   type ItemIndex = { shape: ShapePlan; dressing: DressingPlan; by: Map<string, InChunk>; sockets: Map<string, Socket> };
@@ -1678,10 +1685,24 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
   };
   const streamStep = (next: ShapePlan): void => {
+    // (Platform 24) The flat map. While it shows, or is on its way in, the 3D world is not looked at and nothing is
+    // streamed: the chunks round where the view was stay as they are. (Zooming the map out to the whole chart sent
+    // every one of them back, and the way down built them all again, most in one frame.) A chunk already coming in
+    // goes on coming in. On the way back down the stream follows the ground it comes down to, a share of each frame,
+    // and what is still missing within SNAP of a new place is built at once only when the 3D view is whole again.
+    const charting = worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
+    if (charting && mapSw.on) {
+      if (arriving) {
+        const k = chunkKey(arriving.chunk);
+        if (stepArrival(next, streamShare.budget(performance.now()))) followChunks([k]);
+      }
+      stepFar();
+      return;
+    }
     const [x, z] = focusPoint();
-    const jumped = !focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP;
-    focusAt = [x, z];
-    const lift = eyePose ? liftOf(eyePose.eye[1]) : 0;
+    const jumped = !charting && (!focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP);
+    if (!charting) focusAt = [x, z];
+    const lift = focusLift();
     const plan = streamPlan(chunkList, full, x, z, lift);
     const changed: string[] = [];
     for (const k of plan.leave) {
@@ -1689,6 +1710,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       changed.push(k);
     }
     if (jumped) {
+      streamCount.jumps++;
       if (arriving) {
         const k = chunkKey(arriving.chunk);
         if (stepArrival(next, Infinity)) changed.push(k);
@@ -1696,6 +1718,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const c of plan.enter) {
         if (Math.hypot(chunkDistance(c, x, z), lift) > SNAP) break;
         bringIn(c, next);
+        streamCount.snap++;
         stepArrival(next, Infinity);
         changed.push(chunkKey(c));
       }
@@ -1716,6 +1739,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     stepFar();
     if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
+    followChunks(changed);
+  };
+  /** What stands in the chunks that changed follows them. */
+  const followChunks = (changed: readonly string[]): void => {
     if (changed.length > 0 && dressing) {
       // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
       // items (worked out again from scratch, every socket life asks for costs a long frame).
@@ -2274,7 +2301,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       applyEyeCamera();
     },
     setEyeCamera(pose) {
-      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov } : null;
+      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov, ...(pose.stream ? { stream: [pose.stream[0], pose.stream[1], pose.stream[2]] as const } : {}) } : null;
       applyEyeCamera();
     },
     prepareEye() {
@@ -2980,6 +3007,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const p of chunkPools.values()) kindOf.set(p, 'chunk');
       for (const p of farPools.values()) kindOf.set(p, 'far');
       by['pool:chunk:fits'] = stillFits;
+      by['stream:in'] = streamCount.in;
+      by['stream:back'] = streamCount.back;
+      by['stream:snap'] = streamCount.snap;
+      by['stream:jumps'] = streamCount.jumps;
       by['pool:chunk:runs'] = stillRuns;
       by['pool:chunk:still'] = [...stillSince.values()].filter((v) => performance.now() - v.at > FIT_STILL_MS).length;
       for (const p of allPools) {

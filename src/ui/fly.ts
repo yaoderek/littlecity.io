@@ -23,6 +23,7 @@
 import { track } from '@/app/analytics';
 import type { CameraPose, EyePose, TownView } from '@/render/api';
 import { eyeMatchingOrbit } from '@/render/eyecam';
+import { eyeFocus, streamBetween } from '@/render/stream';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { changeSpeed, clearAt, startFlight, stepFlight, surveyed, SURVEY, type FlightState } from '@/fly/flight';
 import { SIZE_X, SIZE_Z } from '@/core/grid';
@@ -142,15 +143,21 @@ export function createFly(host: FlyHost): FlyMode {
   /** The way in at s (0 to 1, eased): the dolly zoom, and the builder's zoom closing in with it if it must. */
   const inPose = (s: number): EyePose => {
     const fovNow = fovBetween(FLAT_FOV, endFov, s);
-    if (startZoom === null || !from) return matching(from!, fovNow);
-    return matching({ ...from, zoom: startZoom * Math.pow(from.zoom / startZoom, s) }, fovNow);
+    const at = (z: number | null, f: number): EyePose => matching(z === null ? from! : { ...from!, zoom: startZoom! * Math.pow(from!.zoom / startZoom!, z) }, f);
+    const pose = at(startZoom === null || !from ? null : s, fovNow);
+    // (Platform 24) A big world's stream stays on the middle of the builder's view and slides to where the eye
+    // the way in ends at will have it (render/stream.ts eyeFocus), not on the far dolly eye.
+    const end = at(startZoom === null || !from ? null : 1, endFov);
+    return { ...pose, stream: streamBetween(home(), eyeFocus(end.eye, end.yaw), s) };
   };
+  /** The middle of the builder's view at take-off, as a glide's stream centre. */
+  const home = (): [number, number, number] => [from!.target[0], from!.target[2], 0];
   let flight: FlightState | null = null;
   let fov = FLY_FOV;
   /** 0 to 1 through the way in or out. */
   let t = 0;
   /** The way out: the path (eye positions) back to the end of the dolly zoom, and the pose it starts from. */
-  let out: { path: Vec3[]; yaw: number; pitch: number; fov: number; share: number } | null = null;
+  let out: { path: Vec3[]; yaw: number; pitch: number; fov: number; share: number; focus: readonly [number, number, number] } | null = null;
   let locked = false;
   const keys = new Set<string>();
   /** The speed note in the hint shows for a moment after the wheel turns. */
@@ -392,15 +399,16 @@ export function createFly(host: FlyHost): FlyMode {
     const o = out!;
     // (Turned back before it was in, with the zoom still closing: the way in, backwards.)
     if (startZoom !== null && o.share === 0) return inPose(1 - s);
+    const end = matching(from!, endFov);
+    const endFocus = eyeFocus(end.eye, end.yaw);
     if (s < o.share) {
       // Back along the clear path to where the dolly zoom ended, turning to face as the builder did.
       const k = o.share > 0 ? s / o.share : 1;
-      const end = matching(from!, endFov);
-      return { eye: along(o.path, k), yaw: o.yaw + wrap(end.yaw - o.yaw) * k, pitch: lerp(o.pitch, end.pitch, k), fov: lerp(o.fov, endFov, k) };
+      return { eye: along(o.path, k), yaw: o.yaw + wrap(end.yaw - o.yaw) * k, pitch: lerp(o.pitch, end.pitch, k), fov: lerp(o.fov, endFov, k), stream: streamBetween(o.focus, endFocus, k) };
     }
     // The dolly zoom, backwards: out to the builder's picture.
     const k = o.share < 1 ? (s - o.share) / (1 - o.share) : 1;
-    return matching(from!, fovBetween(endFov, FLAT_FOV, k));
+    return { ...matching(from!, fovBetween(endFov, FLAT_FOV, k)), stream: streamBetween(endFocus, home(), k) };
   };
 
   const finish = (): void => {
@@ -466,7 +474,7 @@ export function createFly(host: FlyHost): FlyMode {
       if (phase === 'out') return;
       if (phase === 'in') {
         // Not yet in: the dolly zoom simply runs back from where it is.
-        out = { path: [], yaw: 0, pitch: 0, fov: endFov, share: 0 };
+        out = { path: [], yaw: 0, pitch: 0, fov: endFov, share: 0, focus: home() };
         t = 1 - t;
       } else {
         const now = view.getEyeCamera()!;
@@ -474,7 +482,7 @@ export function createFly(host: FlyHost): FlyMode {
         const path = planPath(solid(), now.eye as Vec3, end.eye as Vec3, now.yaw, end.yaw);
         const len = path.reduce((s, p, i) => (i === 0 ? 0 : s + Math.hypot(p[0] - path[i - 1]![0], p[1] - path[i - 1]![1], p[2] - path[i - 1]![2])), 0);
         const turn = Math.abs(wrap(end.yaw - now.yaw)) + Math.abs(end.pitch - now.pitch);
-        out = { path, yaw: now.yaw, pitch: now.pitch, fov: now.fov, share: len > 1e-3 || turn > 0.1 || Math.abs(now.fov - endFov) > 0.1 ? 0.6 : 0 };
+        out = { path, yaw: now.yaw, pitch: now.pitch, fov: now.fov, share: len > 1e-3 || turn > 0.1 || Math.abs(now.fov - endFov) > 0.1 ? 0.6 : 0, focus: now.stream ?? eyeFocus(now.eye, now.yaw) };
         t = 0;
       }
       clearKeys();
