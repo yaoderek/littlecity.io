@@ -8,7 +8,7 @@ import { rand } from '@/core/rand';
 import type { ColorInput } from '@/gen/mesh';
 import { PALETTE, RAMPS } from '@/style/palette';
 import type { ShipColors } from './hull';
-import { isGreyLook } from './rig';
+import { isGreyLook, isRedLook } from './rig';
 
 export interface ShipPaint extends ShipColors {
   /** Gun ports, the castle's door. */
@@ -44,6 +44,9 @@ function liveries(): readonly (readonly [string, string])[] {
  * given. Gold-and-white striped sails, a gold-and-white pennant, a white hull band: "a ship bringing presents".
  */
 export const GIFT_LOOK = 7777;
+
+/** (Fighting 16) The Red Sails' sail colours: the raiders' longships' own red and cream (src/parts/raid/longship.ts). */
+const RED_SAIL = { red: '#c8362f', cream: '#f3ead6' } as const;
 
 export function shipPaint(look: number | undefined, kind = 'galleon'): ShipPaint {
   const l = Math.abs(Math.round(look ?? 0));
@@ -89,6 +92,29 @@ export function shipPaint(look: number | undefined, kind = 'galleon'): ShipPaint
       emblem: PALETTE.metal,
       mark: 1,
       figurehead: 1,
+    };
+  }
+  if (isRedLook(l)) {
+    // (Fighting 16) The Red Sails' brig: dark wood, red upper works over a cream band with its row of black ports,
+    // red sails striped cream (the raiders' longships' own red and cream), red-and-cream colours. Never a town ship's.
+    return {
+      bottom: PALETTE.redDark,
+      boot: PALETTE.ink,
+      hull: RAMPS.wood[7]!,
+      upper: PALETTE.redDark,
+      wale: RED_SAIL.cream,
+      rail: RAMPS.wood[7]!,
+      deck: RAMPS.wood[5]!,
+      bulkhead: RAMPS.wood[3]!,
+      port: PALETTE.ink,
+      trim: RED_SAIL.cream,
+      spar: RAMPS.wood[7]!,
+      rope: RAMPS.wood[7]!,
+      flag: [RED_SAIL.red, RED_SAIL.cream],
+      cloth: RED_SAIL.red,
+      emblem: RED_SAIL.cream,
+      mark: 2,
+      figurehead: 2,
     };
   }
   const r = (what: string): number => rand(l, 'ship-paint', kind, what);

@@ -10,7 +10,8 @@
 //   the words      the first sight of the Court's navy (the helm's caption; its hint is the helm's Missions'), a
 //                  patrol seen again, a ship limping home, a ship sunk, the Court's gunnery learnt.
 //   the Missions   her mission while it holds (the logbook's hook, ../../../todo.ts), with its hint: shown in the
-//                  Missions on the right ashore, and at the helm (../../helm-missions).
+//                  Missions on the right ashore, and at the helm (../../helm-missions); (Fighting 16) the first line
+//                  while its patrol is in sight (`lead`).
 //
 // Its broadsides, its rings round her and its balls are the duel's (../../duel/duel.show.ts); its red pins and "!"
 // are the pins' (../../pins). Nothing loops.
@@ -27,6 +28,7 @@ import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import { billowSails } from '@/life/lights/ships/billow';
 import { addTodos } from '@/life/lights/todo';
+import { lookingFrom } from '../../sight';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import duel from '../../duel/duel.rules';
@@ -261,7 +263,10 @@ export default defineSystem<State>({
       const m = nv.mission();
       if (!m) return [];
       const text = m.frigates > 0 ? lines.line('grey-navy.mission', { n: m.of - m.frigates, of: m.of }) : lines.line('grey-navy.mission-line');
-      return [{ id: 'grey-navy', text, picture: 'cannon', at: m.at, hint: lines.line('grey-navy.hint') }];
+      // (Fighting 16) While its patrol is in sight it leads the Missions ashore too.
+      const b = lookingFrom(st.stage);
+      const lead = !!b && nv.inSight(b.x, b.z).some((x) => x.patrol === m.patrol && !x.sunk);
+      return [{ id: 'grey-navy', text, picture: 'cannon', at: m.at, hint: lines.line('grey-navy.hint'), lead }];
     });
     sayTold(st, nv);
     const voyage = seaOf(st.stage)?.voyage;

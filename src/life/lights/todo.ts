@@ -15,6 +15,8 @@ export interface TodoLine {
   at?: { x: number; z: number };
   /** (Fighting 15) How it is done, a line: the helm's Missions keep it under the row (../fighting/helm-missions). */
   hint?: string;
+  /** (Fighting 16) A fight in sight now (a patrol, a pair, a tower): the row leads the Missions ashore too. */
+  lead?: boolean;
 }
 
 const sources = new WeakMap<LifeStage, Set<() => readonly TodoLine[]>>();

@@ -18,8 +18,8 @@ export const REACH_OFF = 18;
 
 export const towerIn = (kit: SceneKit, id = SCENE_TOWER): WorldPlace | null => (kit.st.g.plan.places ?? []).find((p) => p.id === id) ?? null;
 
-/** Her fleet off the tower (see the header); `before` runs on the fresh game before she is laid. Null: no tower, no water. */
-export function offTower(kit: SceneKit, id = SCENE_TOWER, before?: () => void, off = OFF): SceneKit['look'] | null {
+/** (Fighting 16) Where she lies off the tower (see the header), and its lighting: null, no tower or no water. */
+export function spotOffTower(kit: SceneKit, id = SCENE_TOWER, off = OFF): { x: number; z: number; heading: number; tower: WorldPlace; lit: () => void } | null {
   const p = towerIn(kit, id);
   if (!p) return null;
   const H = kit.st.g.terrain.height;
@@ -50,10 +50,19 @@ export function offTower(kit: SceneKit, id = SCENE_TOWER, before?: () => void, o
   }
   if (!best) return null;
   const lit = (): void => {
-    before?.();
     kit.st.field.look(p.x, p.z, off + 30);
     kit.st.e.addSeaLight({ id: `place:${p.id}`, x: cx, z: cz, reach: off + 30 });
   };
+  return { x: best.x, z: best.z, heading: best.heading, tower: p, lit };
+}
+
+/** Her fleet off the tower (see the header); `before` runs on the fresh game before she is laid. Null: no tower, no water. */
+export function offTower(kit: SceneKit, id = SCENE_TOWER, before?: () => void, off = OFF): SceneKit['look'] | null {
+  const at = spotOffTower(kit, id, off);
+  if (!at) return null;
   kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((w) => w.id);
-  return fleetAt(kit, best.x, best.z, best.heading, 'galleon', true, 2, lit);
+  return fleetAt(kit, at.x, at.z, at.heading, 'galleon', true, 2, () => {
+    before?.();
+    at.lit();
+  });
 }

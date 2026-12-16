@@ -27,7 +27,16 @@
 // slots and the guarded places, and `gunsStanding(ctx, id)` answers for a place's id as for a wonder's. A gun's
 // `wonder` is the id of what it guards, whichever it is.
 //
-// Its bag (`state.content['wonder-guns']`) is empty: everything is read from the world.
+// (Fighting 16) A lookout's guns are ARMOURED (Derek, 2026-12-16: a two-gun tower fell to three ships in six seconds):
+// each takes ARMOUR strikes before the blast that brings it down. A strike short of that is a CHIP: a blast of
+// ARMOUR.chip power on the tower's seaward face a little under and before the gun (toward her), where it cracks and
+// crumbles the masonry but leaves the gun and the storey it stands on; her own ball that comes down on the tower by an
+// armoured gun is that chip too (`shield`, asked by ../blast/blast.show.ts), never a blast at the gun. The strike
+// that spends its armour is a blast at the cannon itself (ARMOUR.last), strong enough for that gun alone. A near one-gun tower is quick (ARMOUR.near); the far
+// towers take longer the further they stand from her home corner (`armourOf`). Wonders' and places' guns as before.
+//
+// Its bag (`state.content['wonder-guns']`): the strikes each armoured gun has taken (`struck`, by id), so a tower half
+// broken stays so; everything else is read from the world. A broken bag reads as none taken.
 
 import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
@@ -40,7 +49,7 @@ import { SLOTS, slotBox } from '@/world/big/chart';
 import { WONDER_N } from '@/world/big/lighthouses';
 import { isGuarded, placesOn } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
-import { TOWER_WATCH, towersOn } from '@/world/big/towers';
+import { TOWER_WATCH, towerSite, towersOn } from '@/world/big/towers';
 import { ruinStage } from '@/world/damage';
 
 export const WGUN = {
@@ -61,6 +70,31 @@ export const WGUN = {
   wake: 12,
 } as const;
 
+/**
+ * (Fighting 16) A lookout gun's armour: strikes before the one that brings it down, a near one-gun tower's and the far
+ * towers' (from `far.from` strikes at `far.at` columns from her home corner, `far.step` more each `far.per` columns,
+ * to `far.most`: tuned by play, a far two-gun tower held 30 to 60 s against three upgraded ships); a chip's power (the blast's own is SHOT.power, 1.5), how far before the gun and how many cells under its
+ * muzzle it falls; and how near a gun her own ball must come down to be a chip.
+ */
+export const ARMOUR = {
+  near: 2,
+  far: { from: 30, at: 550, per: 70, step: 5, most: 60 },
+  home: { x: 112, z: 112 },
+  chip: 0.55,
+  before: 1.6,
+  under: 2,
+  r: 2.8,
+  /** The strike that spends its armour: a blast at the cannon itself, this strong (it takes its own gun, not the next). */
+  last: 0.9,
+} as const;
+
+/** A lookout's guns' armour (strikes): see ARMOUR. */
+export function armourOf(t: { x: number; z: number; guns: number }): number {
+  if (t.guns <= 1) return ARMOUR.near;
+  const d = Math.hypot(t.x - ARMOUR.home.x, t.z - ARMOUR.home.z);
+  return Math.max(ARMOUR.far.from, Math.min(ARMOUR.far.most, ARMOUR.far.from + ARMOUR.far.step * Math.floor((d - ARMOUR.far.at) / ARMOUR.far.per)));
+}
+
 /** The owner's name of its foes, and the start of each gun's id. */
 export const OWNER = 'wonder-guns';
 export const isWonderGun = (id: string): boolean => id.startsWith('wgun-');
@@ -80,6 +114,8 @@ export interface WonderGun {
   sight: number;
   /** (World 11) Its hull as a foe (columns): its box's, else WGUN.r. */
   r: number;
+  /** (Fighting 16) Strikes it takes before the one that brings it down (a lookout's); left out: none, the first does. */
+  armour?: number;
 }
 
 /** (World 08) A thing with guns of blocks: a guarded wonder's slot, or a guarded place; its box and middle (columns). */
@@ -92,22 +128,28 @@ export interface GuardedBox {
   /** (World 11) Its guns' sight and hull (columns), where they are not WGUN's: a lookout tower's. */
   sight?: number;
   gunR?: number;
+  /** (Fighting 16) Its guns' armour (a lookout's: `armourOf`). */
+  armour?: number;
 }
 
 /** (World 08) Every box looked through for guns: the guarded slots, then the guarded places of the chart's regions; (World 11) then the lookout towers. */
 export function guardedBoxes(seed: number): GuardedBox[] {
   const out: GuardedBox[] = SLOTS.filter((s) => s.guarded).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2 }));
   for (const p of placesOn(REGIONS, seed)) if (isGuarded(p)) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2 });
-  for (const p of towersOn()) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2, sight: TOWER_WATCH.sight, gunR: TOWER_WATCH.gunR });
+  for (const p of towersOn()) {
+    const site = towerSite(p.id);
+    out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2, sight: TOWER_WATCH.sight, gunR: TOWER_WATCH.gunR, ...(site ? { armour: armourOf(site) } : {}) });
+  }
   return out;
 }
 
-/** A blast due on a gun's tower: where (world units) and when (seconds of play). */
+/** A blast due on a gun's tower: where (world units) and when (seconds of play); (Fighting 16) a chip's power. */
 export interface TowerBlast {
   x: number;
   y: number;
   z: number;
   at: number;
+  power?: number;
 }
 
 /** A gun lost: where its tower stood, when (seconds of play), and its cannon's cell if the cannon is still up there (not yet rubble). */
@@ -129,6 +171,13 @@ export interface WonderGuns {
   readonly blasts: readonly TowerBlast[];
   /** Guns lost, the last minute's. */
   readonly lost: readonly GunLost[];
+  /** (Fighting 16) Strikes an armoured gun has taken, and its armour (0 for a gun with none). */
+  struck(id: string): { taken: number; armour: number };
+  /**
+   * (Fighting 16) Her ball come down at (x, z) by a standing armoured gun with armour left: the chip it is instead (where,
+   * its power); null: a blast where it fell, as ever.
+   */
+  shield(x: number, z: number): { x: number; y: number; z: number; power: number } | null;
 }
 
 /** The cannons inside a box of columns (x0 ≤ x < x1, z0 ≤ z < z1) in the world: each gun's cell, sorted. */
@@ -166,10 +215,21 @@ export function gunsStanding(ctx: Ctx, wonder: string): number {
   return (byCtx.get(ctx)?.() ?? []).filter((g) => g.wonder === wonder).length;
 }
 
-export default defineRules<Record<string, never>, WonderGuns>({
+export interface WonderGunsBag {
+  /** (Fighting 16) Strikes each armoured gun has taken, by its id. */
+  struck: Record<string, number>;
+}
+
+export default defineRules<WonderGunsBag, WonderGuns>({
   name: 'wonder-guns',
-  read: () => ({}),
-  install({ ctx, seed }) {
+  read(saved) {
+    const o = saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {};
+    const raw = o.struck && typeof o.struck === 'object' && !Array.isArray(o.struck) ? (o.struck as Record<string, unknown>) : {};
+    const struck: Record<string, number> = {};
+    for (const [k, v] of Object.entries(raw)) if (typeof v === 'number' && Number.isFinite(v) && v > 0) struck[k] = Math.floor(v);
+    return { struck };
+  },
+  install({ ctx, seed, bag }) {
     const s = ctx.s;
     const all: WonderGun[] = [];
     let boxes: GuardedBox[] | null = null;
@@ -204,7 +264,7 @@ export default defineRules<Record<string, never>, WonderGuns>({
         const near = { x: g.x, z: g.z, r: g.r };
         const sight = g.sight ?? WGUN.sight, r = g.gunR ?? WGUN.r;
         cells.forEach((cell, i) =>
-          all.push({ id: `wgun-${g.id}-${i}`, wonder: g.id, cell, x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, muzzle: (keyY(cell) + 0.45) * CELL_H, near, sight, r }),
+          all.push({ id: `wgun-${g.id}-${i}`, wonder: g.id, cell, x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, muzzle: (keyY(cell) + 0.45) * CELL_H, near, sight, r, ...(g.armour ? { armour: g.armour } : {}) }),
         );
         upIn = null;
       }
@@ -225,6 +285,23 @@ export default defineRules<Record<string, never>, WonderGuns>({
       if (slot.guarded) ctx.claimLighthouse({ n: WONDER_N + i, name: `wonder-${slot.id}`, ready: () => gunsStanding(ctx, slot.id) === 0, gift: () => {} });
     });
     lostBy.set(ctx, () => lost);
+    /**
+     * (Fighting 16) Where a chip on an armoured gun's tower falls: ARMOUR.under cells under its muzzle, ARMOUR.before
+     * columns out from it toward `from` (where her ball came down), else toward the nearest ship of hers it sees.
+     */
+    const chipOf = (g: WonderGun, from: { x: number; z: number } | null): { x: number; y: number; z: number } => {
+      let to = from;
+      if (!to) {
+        let d = Infinity;
+        for (const o of shipsSeen(ctx)) {
+          const dd = Math.hypot(o.x - g.x, o.z - g.z);
+          if (dd < d) [to, d] = [o, dd];
+        }
+      }
+      const dx = to ? to.x - g.x : 0, dz = to ? to.z - g.z : 0, len = Math.hypot(dx, dz);
+      const k = len > 1e-6 ? ARMOUR.before / len : 0;
+      return { x: g.x + dx * k, y: g.muzzle - ARMOUR.under * CELL_H, z: g.z + dz * k };
+    };
 
     ctx.claimFoes(
       OWNER,
@@ -255,9 +332,19 @@ export default defineRules<Record<string, never>, WonderGuns>({
         return claimed.list;
       },
       (id) => {
-        // A ball on a gun: a blast on its tower, a little under the cannon.
+        // A ball on a gun: a blast on its tower, a little under the cannon; (Fighting 16) on an armoured gun with
+        // armour left, a chip on its face instead.
         const g = all.find((x) => x.id === id);
-        if (g) blasts.push({ x: g.x, y: g.muzzle - CELL_H, z: g.z, at: s.played });
+        if (!g) return;
+        const armour = g.armour ?? 0;
+        if (armour > 0 && (bag.struck[g.id] ?? 0) < armour) {
+          bag.struck[g.id] = (bag.struck[g.id] ?? 0) + 1;
+          ctx.emit('changed', null);
+          blasts.push({ ...chipOf(g, null), at: s.played, power: ARMOUR.chip });
+          return;
+        }
+        // (An armoured gun's last: at the cannon, strong enough for it alone; the gun beside it stands.)
+        blasts.push(armour > 0 ? { x: g.x, y: g.muzzle, z: g.z, at: s.played, power: ARMOUR.last } : { x: g.x, y: g.muzzle - CELL_H, z: g.z, at: s.played });
       },
     );
 
@@ -315,6 +402,16 @@ export default defineRules<Record<string, never>, WonderGuns>({
         },
         get lost() {
           return lost;
+        },
+        struck: (id) => ({ taken: bag.struck[id] ?? 0, armour: all.find((g) => g.id === id)?.armour ?? 0 }),
+        shield(x, z) {
+          let best: WonderGun | null = null, d: number = ARMOUR.r;
+          for (const g of standingNow()) {
+            if (!g.armour || (bag.struck[g.id] ?? 0) >= g.armour) continue;
+            const dd = Math.hypot(g.x - x, g.z - z);
+            if (dd <= d) [best, d] = [g, dd];
+          }
+          return best ? { ...chipOf(best, { x, z }), power: ARMOUR.chip } : null;
         },
       },
     };

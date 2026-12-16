@@ -44,11 +44,11 @@ import { goneOf, shipsSeen, type FoeArms, type FoeClaim, type SeenShip } from '@
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades';
-import { directionOf, headingOf, hullGap, turnFrom, type HullBox } from '@/empire/voyage/sailing';
-import { craftSea } from '@/empire/voyage/solid';
+import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { SEA_Y } from '@/core/grid';
 import { GREY_LOOK, rigOf } from '@/parts/actors/ships/rig';
-import { boxOfShip, hullLeft } from '../../duel/duel.rules';
+import { hullLeft } from '../../duel/duel.rules';
+import { helmsman } from '../helmsman';
 import { answerTowerCalls } from '../../towers/towers.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 
@@ -278,52 +278,18 @@ export default defineRules<NavyBag, Navy>({
     const s = ctx.s;
     let told: NavyTold[] = [];
     /** Not saved: each ship's way and the side it last veered to round land; each patrol's ships seen last tick. */
-    const ways = new Map<string, number>();
-    const veers = new Map<string, number>();
     let claims: FoeClaim[] = [];
     let mends = 0;
     const tell = (what: NavyTold['what'], ship: string | null, patrol: string | null, x: number, z: number, n?: number): void => {
       told.push({ what, at: s.played, ship, patrol, x, z, ...(n === undefined ? {} : { n }) });
     };
     const dims = { frigate: hullOfKind('frigate'), line: hullOfKind('line') };
-    const boxOf = (sh: Pick<NavyShip, 'kind' | 'x' | 'z' | 'heading'>, x = sh.x, z = sh.z, heading = sh.heading): HullBox => ({ x, z, heading, long: dims[sh.kind].long, beam: dims[sh.kind].beam });
     const ofHits = (sh: NavyShip): number => NAVY.kinds[sh.kind].hits;
     const afloat = (): [string, NavyShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
 
-    // ── the water ──
-    const sea = (): ((x: number, z: number) => boolean) | null => craftSea(ctx.isWater, ctx.world);
-    const wet = (x: number, z: number): boolean => {
-      const w = sea();
-      return !!w && w(Math.floor(x), Math.floor(z));
-    };
-    /** Its whole hull on water at (x, z), bow `h`. */
-    const fits = (kind: NavyKind, x: number, z: number, h: number): boolean => {
-      const { long, beam } = dims[kind];
-      const [fx, fz] = directionOf(h);
-      for (const a of [-0.5, -0.25, 0, 0.25, 0.5])
-        for (const b of [-0.5, 0, 0.5]) {
-          const px = x + fx * a * long - fz * b * beam, pz = z + fz * a * long + fx * b * beam;
-          if (!wet(px, pz)) return false;
-        }
-      return true;
-    };
-    /** Open water (no land within `r`) nearest (x, z), within 40 columns; null: none. */
-    const openNear = (x: number, z: number, r = 5): { x: number; z: number } | null => {
-      const open = (px: number, pz: number): boolean => {
-        for (let dz = -r; dz <= r; dz += 1) for (let dx = -r; dx <= r; dx += 1) if (dx * dx + dz * dz <= r * r && !wet(px + dx, pz + dz)) return false;
-        return true;
-      };
-      for (let d = 0; d <= 40; d += 2) {
-        const n = d ? Math.ceil((d * Math.PI) / 2) : 1;
-        for (let i = 0; i < n; i++) {
-          const a = (i / n) * Math.PI * 2;
-          const px = Math.floor(x + d * Math.cos(a)) + 0.5, pz = Math.floor(z + d * Math.sin(a)) + 0.5;
-          if (open(px, pz)) return { x: px, z: pz };
-        }
-      }
-      return null;
-    };
-
+    // ── the water and the helm (../helmsman.ts) ──
+    const helm = helmsman<NavyKind>(ctx, dims, NAVY.room, () => afloat());
+    const { wet, fits, openNear, ways } = helm;
     /** Lays a patrol and its ships. */
     const layPatrol = (id: string, route: { x: number; z: number }[], harbour: { x: number; z: number }, water: { x: number; z: number; r: number } | null, ships: { kind: NavyKind; x: number; z: number; heading: number; taken?: number; mode?: NavyMode }[]): void => {
       for (const k of Object.keys(bag.ships)) if (bag.ships[k]!.patrol === id) delete bag.ships[k];
@@ -337,7 +303,7 @@ export default defineRules<NavyBag, Navy>({
 
     /** The world's patrols, once, when its water is the chart's (each point moved to open water). */
     const layWorld = (): void => {
-      if (bag.laid || !sea()) return;
+      if (bag.laid || !helm.known()) return;
       const p0 = NAVY.patrols[0]!;
       if (!wet(p0.route[0]![0], p0.route[0]![1]) || !wet(p0.harbour[0] - 30, p0.harbour[1])) return;
       bag.laid = true;
@@ -367,63 +333,8 @@ export default defineRules<NavyBag, Navy>({
     // ── a ship's way ──
     /** Its pace now: its kind's, less a share for each mast shot away. */
     const paceOf = (sh: NavyShip): number => NAVY.kinds[sh.kind].speed * (1 - NAVY.mastPace * mastsLost(sh.taken, ofHits(sh)));
-    /** Room for its hull at `next` from every other hull afloat (its own fleet's, hers), or no nearer than now. */
-    const roomy = (id: string, sh: NavyShip, next: HullBox, seen: readonly SeenShip[]): boolean => {
-      const now = boxOf(sh);
-      const ok = (b: HullBox): boolean => {
-        if (Math.abs(b.x - next.x) > 14 || Math.abs(b.z - next.z) > 14) return true;
-        const g = hullGap(next, b);
-        return g >= NAVY.room || g >= hullGap(now, b) - 1e-9;
-      };
-      for (const [oid, o] of afloat()) if (oid !== id && !ok(boxOf(o))) return false;
-      for (const o of seen) if (!ok(boxOfShip(o))) return false;
-      return true;
-    };
-    /**
-     * Steers it toward `want` (a heading), round land: the first heading near it (veering the way it last veered)
-     * with its hull on water three and six columns on; turns at its rate and makes `pace` if its hull fits there.
-     */
-    const steer = (id: string, sh: NavyShip, want: number, pace: number, dt: number, seen: readonly SeenShip[]): void => {
-      const k = NAVY.kinds[sh.kind];
-      const v = veers.get(id) ?? 1;
-      let go = want;
-      for (const off of [0, 20, 40, 60, 90, 120, 150, 180]) {
-        const hs = off === 0 ? [want] : [want + off * v, want - off * v];
-        const h = hs.find((c) => {
-          const [dx, dz] = directionOf(c);
-          return fits(sh.kind, sh.x + dx * 3, sh.z + dz * 3, c) && fits(sh.kind, sh.x + dx * 6, sh.z + dz * 6, c);
-        });
-        if (h !== undefined) {
-          go = (h + 360) % 360;
-          if (off) veers.set(id, Math.sign(turnFrom(want, go)) || v);
-          break;
-        }
-      }
-      const turn = turnFrom(sh.heading, go);
-      const h = (sh.heading + Math.sign(turn) * Math.min(Math.abs(turn), k.turn * dt) + 360) % 360;
-      if (fits(sh.kind, sh.x, sh.z, h) || !fits(sh.kind, sh.x, sh.z, sh.heading)) sh.heading = h;
-      let way = 0;
-      if (pace > 0) {
-        const [dx, dz] = directionOf(sh.heading);
-        const nx = sh.x + dx * pace * dt, nz = sh.z + dz * pace * dt;
-        if (fits(sh.kind, nx, nz, sh.heading) && roomy(id, sh, boxOf(sh, nx, nz), seen)) {
-          sh.x = nx;
-          sh.z = nz;
-          way = pace;
-        }
-      }
-      ways.set(id, way);
-    };
-    /** Toward a point: full `pace` till near, then easing in. */
-    const sailTo = (id: string, sh: NavyShip, to: { x: number; z: number }, pace: number, dt: number, seen: readonly SeenShip[]): number => {
-      const d = Math.hypot(to.x - sh.x, to.z - sh.z);
-      if (d < 0.6) {
-        ways.set(id, 0);
-        return d;
-      }
-      steer(id, sh, headingOf(to.x - sh.x, to.z - sh.z), Math.min(pace, 0.4 + d * 0.6), dt, seen);
-      return d;
-    };
+    const steer = (id: string, sh: NavyShip, want: number, pace: number, dt: number, seen: readonly SeenShip[]): void => helm.steer(id, sh, want, pace, NAVY.kinds[sh.kind].turn, dt, seen);
+    const sailTo = (id: string, sh: NavyShip, to: { x: number; z: number }, pace: number, dt: number, seen: readonly SeenShip[]): number => helm.sailTo(id, sh, to, pace, NAVY.kinds[sh.kind].turn, dt, seen);
 
     /** Her weakest ship it sees within `r` of (x, z): fewest hits left, then nearest. */
     const weakest = (ships: readonly SeenShip[], x: number, z: number, r: number): SeenShip | null => {

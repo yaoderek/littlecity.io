@@ -7,6 +7,8 @@
 // (Fighting 15) The Grey Court's navy is drawn here too, by its own looks (rig.ts GREY_LOOK): slate sides with a white
 // band along each row of ports, the ports black in it (a man-of-war's chequer); its ship of the line has three rows.
 // `lost` (a bitmask of masts, fore 1, main 2, mizzen 4) leaves a mast shot away as a splintered stump.
+// (Fighting 16) The Red Sails' brig too (rig.ts RED_LOOK): two masts, dark wood with red upper works over a cream band
+// and its one row of black ports; `lost` 2 its mainmast shot away.
 //
 // Frame: afloat, +Z the bow.
 
@@ -16,7 +18,7 @@ import { PALETTE, RAMPS } from '@/style/palette';
 import { drawShipHull, sidePanel, wale } from './hull';
 import { drawMast, line, lantern, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
-import { GREY_LOOK, isGreyLook, onMast, rigOf, type ShipRig } from './rig';
+import { GREY_LOOK, isGreyLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
 
 /** Her gun ports' stations along her and the two decks' heights (hull frame). */
 export const FRIGATE_PORTS = { t: [0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76], decks: [0.24, 0.5] } as const;
@@ -27,10 +29,20 @@ const GREY_PORTS = {
   line: { t: [0.24, 0.31, 0.38, 0.45, 0.52, 0.59, 0.66, 0.73, 0.8], decks: [0.2, 0.46, 0.72] },
 } as const;
 
-export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint, o: { grey?: 'frigate' | 'line'; lost?: number } = {}): void {
+/** (Fighting 16) The brig's one row of ports: the stations along her and the row's foot (hull frame). */
+const RED_PORTS = { t: [0.3, 0.39, 0.48, 0.57, 0.66], deck: 0.2 } as const;
+
+export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint, o: { grey?: 'frigate' | 'line'; red?: boolean; lost?: number } = {}): void {
   const lost = (i: number): boolean => ((o.lost ?? 0) & (1 << i)) !== 0;
   let hull: ReturnType<typeof drawShipHull>;
-  if (o.grey) {
+  if (o.red) {
+    // The Red Sails' brig: its paint as it is (red upper works), a cream band along its one row of ports, the ports black.
+    const y = RED_PORTS.deck;
+    hull = drawShipHull(b, rig.spec, paint, { boot: 0.06, wale: [y + 0.03, y + 0.13], waleOut: 0.022 });
+    b.with({ color: PALETTE.ink, ink: 'ports' }, () => {
+      for (const t of RED_PORTS.t) for (const side of [1, -1]) sidePanel(b, hull, t, y + 0.08, 0.11, 0.12, side, 0.03);
+    });
+  } else if (o.grey) {
     // The Grey Court's: slate all over, a white band along each row of ports and the ports black in it.
     const rows = GREY_PORTS[o.grey];
     const band = (y: number): [number, number] => [y + 0.035, y + 0.135];
@@ -63,7 +75,7 @@ export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig,
 
   // Masts, bowsprit, rigging.
   rig.masts.forEach((m, i) => drawMast(b, lost(i) ? { ...m, head: m.foot + 0.55, top: null } : m, paint.spar, RAMPS.wood[3]!, `mast${i}`));
-  const bsY = o.grey === 'line' ? rig.spec.rail(0.94) - 0.04 : 0.78;
+  const bsY = o.grey === 'line' || o.red ? rig.spec.rail(0.94) - 0.04 : 0.78;
   const bsFoot: Vec3 = [0, bsY, hull.z(0.94, bsY - 0.02)];
   const elev = 0.38, bsLen = o.grey === 'line' ? 2.4 : 1.9;
   b.with({ color: paint.spar, ink: 'bowsprit' }, () => {
@@ -78,15 +90,16 @@ export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig,
         return [hull.outer(tt, y) + 0.04, y, hull.z(tt, y)];
       }, 2, 0.2);
     }
-    const [fore, main, miz] = rig.masts as [typeof rig.masts[0], typeof rig.masts[0], typeof rig.masts[0]];
+    // (A brig has no mizzen: its stay is not drawn.)
+    const [fore, main, miz] = rig.masts as [typeof rig.masts[0], typeof rig.masts[0], typeof rig.masts[0] | undefined];
     if (!lost(0) && !lost(1)) line(b, onMast(main, main.top! + 0.05), onMast(fore, fore.foot + 0.25));
     if (!lost(0)) line(b, onMast(fore, fore.top! + 0.05), bs(0.6));
     if (!lost(0)) line(b, onMast(fore, fore.head - 0.1), bs(0.97));
-    if (!lost(1) && !lost(2)) line(b, onMast(miz, miz.top! + 0.04), onMast(main, 1.0));
+    if (miz && !lost(1) && !lost(2)) line(b, onMast(miz, miz.top! + 0.04), onMast(main, 1.0));
   });
 
   // A hatch amidships, and her stern lantern.
-  b.with({ color: RAMPS.wood[5]!, ink: 'hatch' }, () => b.boxAt([0, rig.spec.decks[1]!.y, hull.z(0.4, rig.spec.decks[1]!.y)], [0.4, 0.06, 0.26], { skip: ['bottom'] }));
+  b.with({ color: RAMPS.wood[5]!, ink: 'hatch' }, () => b.boxAt([0, rig.spec.decks[1]!.y, hull.z(o.red ? 0.55 : 0.4, rig.spec.decks[1]!.y)], [0.4, 0.06, 0.26], { skip: ['bottom'] }));
   rig.lanterns.forEach(([x, y, z], i) => lantern(b, x, y, z, 0.08, `lantern${i}`));
 }
 
@@ -96,7 +109,8 @@ export default definePart({
     const look = Math.abs(Math.round(item.params?.look ?? 0));
     const b = ctx.mesh();
     const grey = isGreyLook(look) ? (look === GREY_LOOK.line ? 'line' : 'frigate') : undefined;
-    drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost: Math.round(item.params?.lost ?? 0) } : {});
+    const lost = Math.round(item.params?.lost ?? 0);
+    drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : {});
     return { mesh: b.build(), animated: true };
   },
 });

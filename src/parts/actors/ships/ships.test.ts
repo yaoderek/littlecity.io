@@ -10,7 +10,7 @@ import type { Actor } from '@/resolve/plan';
 import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
-import { GREY_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
+import { GREY_LOOK, RED_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
 
 const terrain = flatTerrain(5);
 const plan = resolveTown(new TownBuilder(emptyWorld(5), terrain).world, terrain).shape;
@@ -42,6 +42,23 @@ describe('big ship drawings', () => {
       rigOf('frigate', look).sails.forEach((_, i) => expect(validateMesh(draw('ship-sail', 'cloth', { ship: shipIndex('frigate'), sail: i, look, side: 1 }))).toEqual([]));
     }
     expect(rigOf('frigate', GREY_LOOK.line).spec.length).toBeGreaterThan(rigOf('frigate', GREY_LOOK.frigate).spec.length);
+  });
+
+  test('(Fighting 16) the Red Sails’ brig draws, whole and with its mainmast shot away, its sails too: two masts, shorter than her frigate', () => {
+    const look = RED_LOOK.brig;
+    for (const lost of [0, 2]) {
+      const mesh = draw('frigate', undefined, { look, lost });
+      expect(validateMesh(mesh)).toEqual([]);
+      expect(findDuplicateFaces(mesh)).toBe(0);
+      expect(triangleCount(mesh)).toBeLessThan(BUDGET.frigate!);
+    }
+    const rig = rigOf('frigate', look);
+    rig.sails.forEach((s, i) => {
+      for (const side of s.kind === 'lateen' ? [1, -1] : [1]) expect(validateMesh(draw('ship-sail', 'cloth', { ship: shipIndex('frigate'), sail: i, look, side }))).toEqual([]);
+      expect(validateMesh(draw('ship-sail', 'yard', { ship: shipIndex('frigate'), sail: i, look }))).toEqual([]);
+    });
+    expect(rig.masts).toHaveLength(2);
+    expect(rig.spec.length).toBeLessThan(rigOf('frigate', 0).spec.length);
   });
 
   test('every sail of every ship draws, furled and set; flags, oars, plank and goods draw', () => {

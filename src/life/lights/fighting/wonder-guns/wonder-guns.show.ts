@@ -17,6 +17,8 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { gunsOf as cannonsOf, headingTo, type Gun } from '@/life/cannon/fire';
 import { empireOf } from '@/life/lights/empire';
 import { seaOf } from '@/life/lights/sea/show';
+import { seenOnScreen } from '@/life/lights/sea/eye';
+import { appView } from '@/life/lights/view';
 import { mischiefOf } from '@/life/mischief/director';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { blastsFrom } from '../blast/blast.show';
@@ -105,6 +107,17 @@ export default defineSystem<State>({
   update(st, dt) {
     const g = gunsOf(st.stage);
     if (!g) return;
+    // (The page handle, for scripts that aim as she does: `window.__lc.wonderGunsOnScreen()`, each standing gun near her
+    // on the screen, its tower's strikes taken and armour.)
+    const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
+    if (lc && lc.wonderGuns !== g) {
+      lc.wonderGuns = g;
+      lc.wonderGunsOnScreen = () => {
+        const view = appView() as Parameters<typeof seenOnScreen>[0] | undefined;
+        const b = seaOf(st.stage)?.voyage.boat;
+        return view && b ? g.standing().filter((x) => Math.hypot(x.x - b.x, x.z - b.z) < 40).map((x) => ({ id: x.id, ...g.struck(x.id), p: seenOnScreen(view, [x.x, x.muzzle, x.z]) })) : [];
+      };
+    }
     for (const l of g.lost) {
       if (st.knocked.has(l)) continue;
       st.knocked.add(l);
