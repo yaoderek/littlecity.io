@@ -161,7 +161,8 @@ function sayTold(st: State, nv: Navy): void {
         caption(st, lines.line('grey-navy.first'));
         break;
       case 'seen':
-        if (!nv.told.some((x) => x.what === 'first-seen' && x.at === tl.at)) caption(st, lines.line('grey-navy.seen'));
+        // (Only at the helm, where she sees it come: never news on her return home.)
+        if (seaOf(st.stage)?.voyage.helm && !nv.told.some((x) => x.what === 'first-seen' && x.at === tl.at)) caption(st, lines.line('grey-navy.seen'));
         break;
       case 'withdraws':
         sayAtSea({ ui: 'grey-navy', text: lines.line(kind === 'line' ? 'grey-navy.limps-line' : 'grey-navy.limps-frigate'), x: 0, y: 0, z: 0, life: SAY }, st.stage);
