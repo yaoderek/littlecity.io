@@ -10,7 +10,7 @@ import { SEA_Y } from '@/core/grid';
 import { MIST_GLSL } from './mist';
 import { screenVertex } from './shaders/composite';
 import { NOISE } from './shaders/surface';
-import { chartPainter, chartWorld, COAST_AT, dirtyRect, MAP_SCALE, type ChartWorld, type WorldMapInput } from './worldmap';
+import { chartPainter, chartWorld, COAST_AT, dirtyRect, mapScale, type ChartWorld, type WorldMapInput } from './worldmap';
 
 const fragment = /* glsl */ `
 precision highp float;
@@ -164,7 +164,7 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   /** Uploads what was painted: all of it, or (a change) only its rows' spans. */
   const upload = (px: Uint8ClampedArray, size: number, rect: [number, number, number, number] | null): void => {
-    const w = size * MAP_SCALE;
+    const w = size * mapScale(size);
     if (!tex || tex.image.width !== w) {
       tex?.dispose();
       tex = new THREE.DataTexture(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), w, w, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -176,7 +176,7 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
     }
     tex.clearUpdateRanges();
     if (rect) {
-      const S = MAP_SCALE;
+      const S = mapScale(size);
       for (let y = rect[1] * S; y < rect[3] * S; y++) tex.addUpdateRange((y * w + rect[0] * S) * 4, (rect[2] - rect[0]) * S * 4);
     }
     tex.needsUpdate = true;
@@ -207,7 +207,7 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
         job = null;
         return;
       }
-      const W = input.size * MAP_SCALE;
+      const W = input.size * mapScale(input.size);
       if (!buffer || buffer.length !== W * W * 4) buffer = new Uint8ClampedArray(W * W * 4);
       job = { painter: chartPainter(world, buffer, rect ?? undefined), size: input.size, full: !rect, input };
     },

@@ -7,7 +7,11 @@
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
 //        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
-//        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir]
+//        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s]
+//
+// (Platform 17b) --memory: after the run, a collection, then the page's JS heap and its array buffers' backing
+// stores (the world map's buffer is one). --map s: then M pressed and s seconds waited, and with --shots the
+// map's picture as <label>-<scene>-map.png.
 //
 // (Platform 14d) --throttle 4,6: the processor slowed four times from the page's start until 6 s after the loader
 // went (a start full of long frames, as on a shared or slower machine), to see what the governor does with it.
@@ -303,6 +307,41 @@ try {
       );
     }
     if (shots) await page.screenshot({ path: path.join(shots, `${label}-${name}.png`) });
+    if (flags.memory) {
+      const mem = await ctx.newCDPSession(page);
+      await mem.send('HeapProfiler.enable');
+      await mem.send('HeapProfiler.collectGarbage');
+      const u = await mem.send('Runtime.getHeapUsage');
+      const mb = (b) => (b === undefined ? '?' : `${(b / 1048576).toFixed(0)} MB`);
+      // The processes' resident memory (the renderer holds the page's buffers; the GPU process its textures).
+      let rss = '';
+      try {
+        const bs = await browser.newBrowserCDPSession();
+        const { processInfo } = await bs.send('SystemInfo.getProcessInfo');
+        const { execFileSync } = await import('node:child_process');
+        const by = new Map();
+        for (const p of processInfo) {
+          const kb = Number(execFileSync('ps', ['-o', 'rss=', '-p', String(p.id)], { encoding: 'utf8' }).trim() || 0);
+          by.set(p.type, (by.get(p.type) ?? 0) + kb);
+        }
+        rss = ' | resident ' + [...by].map(([k, kb]) => `${k} ${(kb / 1024).toFixed(0)} MB`).join(', ');
+      } catch (e) {
+        rss = ` | resident ? (${String(e).slice(0, 80)})`;
+      }
+      console.log(`  memory: js heap ${mb(u.usedSize)} (of ${mb(u.totalSize)}), backing stores ${mb(u.backingStorageSize)}, embedder ${mb(u.embedderHeapUsedSize)}${rss}`);
+    }
+    if (flags.map) {
+      await page.keyboard.press('m');
+      await page.waitForTimeout(Number(flags.map) * 1000);
+      if (shots) await page.screenshot({ path: path.join(shots, `${label}-${name}-map.png`) });
+      // And close up: the map at about its nearest (M's zoom × 2.3; at × 2.5 it gives way to the 3D view).
+      await page.evaluate(() => {
+        const v = window.__lc.view;
+        v.setCamera({ zoom: v.getCamera().zoom * 2.3 });
+      });
+      await page.waitForTimeout(2000);
+      if (shots) await page.screenshot({ path: path.join(shots, `${label}-${name}-map-near.png`) });
+    }
     await ctx.close();
   }
 } finally {
