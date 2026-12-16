@@ -11,6 +11,7 @@ import type { InstanceHandle, LifeStage, Signals } from '../api';
 import { fly, yawOf } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { hullRing, swellAt, type Swell } from './afloat';
+import { sawIt, seen, type Seen } from '../seen';
 
 export interface Floating {
   x: number;
@@ -23,7 +24,7 @@ export interface Floating {
   drawn: number;
   /** The ring last left. */
   ring: number;
-  dressing: DressingPlan | null;
+  dressing: Seen<DressingPlan>;
   swell: Swell;
   m: Mat4;
 }
@@ -48,9 +49,9 @@ export function refloat(f: Floating, base: Mat4Like): void {
  */
 export function poseFloating(f: Floating, signals: Signals, instance: InstanceHandle, stage: LifeStage, dressing: DressingPlan, heel = 0, boat?: { id: string; type: string }): boolean {
   const now = onTwos(signals.time.seconds, f.phase);
-  if (now === f.drawn && dressing === f.dressing) return false;
+  if (now === f.drawn && sawIt(f.dressing, dressing)) return false;
   f.drawn = now;
-  f.dressing = dressing;
+  f.dressing = seen(dressing);
   const wind = signals.wind(f.x, f.z).strength;
   const sw = swellAt(now, f.phase, f.length, wind, f.swell);
   fly(f.x, SEA_Y + sw.heave, f.z, f.yaw, sw.pitch, sw.roll + heel, 1, f.m);

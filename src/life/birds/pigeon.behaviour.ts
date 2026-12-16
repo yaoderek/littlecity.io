@@ -22,6 +22,7 @@ import { onTwos } from '../motion/twos';
 import { attitude, steer, Wings, type Attitude } from './flight';
 import { scareDistance, scaresOf, type Scare } from './scare';
 import { columnTops, drift, topUnder, wrecked } from './town';
+import { sawIt, seen, type Seen } from '../seen';
 
 type Mode = 'ground' | 'air' | 'toPerch' | 'perched' | 'fromPerch' | 'hold';
 type Act = 'idle' | 'walk' | 'peck' | 'hop';
@@ -77,8 +78,8 @@ export interface PigeonState {
   px: number;
   py: number;
   pz: number;
-  shape: ShapePlan | null;
-  dressing: DressingPlan | null;
+  shape: Seen<ShapePlan>;
+  dressing: Seen<DressingPlan>;
   seen: number;
   fresh: boolean;
   drawn: number;
@@ -131,8 +132,8 @@ const floorAt = (s: PigeonState, x: number, z: number): number => s.free.get(col
 /** Reads the town: its spot, the plaza cells it may walk on, what stands on them, its perch. */
 function survey(s: PigeonState, ctx: Ctx): void {
   const shape = ctx.shape;
-  s.shape = shape;
-  s.dressing = ctx.dressing;
+  s.shape = seen(shape);
+  s.dressing = seen(ctx.dressing);
   const at = ctx.item.at;
   const params = ctx.item.params ?? {};
   const home = at && 'cell' in at ? slotFrame(at.cell, at.pos, at.face) : ctx.instance.base;
@@ -311,7 +312,7 @@ function settleHome(s: PigeonState, dt: number): void {
 }
 
 export function updatePigeon(s: PigeonState, dt: number, signals: Signals, ctx: Ctx): void {
-  if (ctx.shape !== s.shape || ctx.dressing !== s.dressing) {
+  if (!sawIt(s.shape, ctx.shape) || !sawIt(s.dressing, ctx.dressing)) {
     survey(s, ctx);
     s.drawn = NaN; // the town was redrawn: every instance is back where the plan has it
     if (s.mode === 'ground' && !canStand(s, s.x, s.z) && !canStand(s, s.toX, s.toZ)) {

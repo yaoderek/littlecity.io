@@ -26,6 +26,7 @@ import { rockBy, swellAt, wakeRing, type Swell } from './afloat';
 import { entryRoute, notePose, townLive } from '../ships/ferry.system';
 import { standAside } from '../ships/news';
 import { floatingAt, poseFloating, refloat, type Floating } from './floating';
+import { sawIt, seen, type Seen } from '../seen';
 
 /** Columns a second, under way. */
 export const FISH_SPEED = 0.9;
@@ -52,7 +53,7 @@ interface State {
   moored: Floating | null;
   mode: FishingMode;
   started: boolean;
-  shape: ShapePlan | null;
+  shape: Seen<ShapePlan>;
   lane: SeaLane | null;
   bx: number;
   bz: number;
@@ -112,8 +113,8 @@ export default defineBehaviour({
       poseFloating(state.moored, signals, ctx.instance, ctx.stage, ctx.dressing, 0, { id: ctx.item.id, type: 'fishing-boat' });
       return;
     }
-    if (ctx.shape !== state.shape) {
-      state.shape = ctx.shape;
+    if (!sawIt(state.shape, ctx.shape)) {
+      state.shape = seen(ctx.shape);
       state.water = waterMask(ctx.shape.facts);
       const lane = laneOf(ctx.shape.facts);
       state.lane = lane.kind === 'none' ? null : lane;

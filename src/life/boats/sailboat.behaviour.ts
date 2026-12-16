@@ -29,6 +29,7 @@ import { alongRoute, routeLength, waterMask, type Pt } from '@/rules/life/waterw
 import { entryRoute, notePose, townLive } from '../ships/ferry.system';
 import { giveWay } from '../ships/news';
 import { Sails } from './sails';
+import { sawIt, seen, type Seen } from '../seen';
 
 /** Boats closer than this to the one ahead slow down; at half of it they stop gaining altogether. */
 const GAP = 6;
@@ -73,8 +74,8 @@ function sailIn(state: SailboatState, ctx: LifeContext<ActorOf<'sailboat'>>, sig
 export interface SailboatState {
   /** Lying at a cell instead of sailing. */
   moored: Floating | null;
-  shape: ShapePlan | null;
-  dressing: DressingPlan | null;
+  shape: Seen<ShapePlan>;
+  dressing: Seen<DressingPlan>;
   lane: SeaLane | null;
   /** Distance along the lane; shared with the fleet. */
   place: { s: number };
@@ -111,8 +112,8 @@ export function pointOfSail(off: number): number {
 
 function follow(state: SailboatState, ctx: LifeContext<ActorOf<'sailboat'>>, signals: Signals, dt: number): void {
   // The town changed: the lane may have moved. Pick it up from where the boat is.
-  if (ctx.shape !== state.shape) {
-    state.shape = ctx.shape;
+  if (!sawIt(state.shape, ctx.shape)) {
+    state.shape = seen(ctx.shape);
     const lane = laneOf(ctx.shape.facts);
     if (lane.kind === 'none') state.lane = null;
     else {
