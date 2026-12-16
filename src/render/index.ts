@@ -24,7 +24,7 @@
 // (light beams, the ghost preview).
 
 import * as THREE from 'three';
-import { allChunks, CELL_H, CHUNK, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
+import { allChunks, CELL_H, CHUNK, chunkOf, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
 import type { GenOutput, PartOutput } from '@/gen/api';
@@ -73,7 +73,7 @@ import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './pa
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
-import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows } from '@/gen/terrain/terrain.gen';
+import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
 import { chunkDistance, chunkKey, farHash, farTerrain, HEAVY_MS, JUMP, liftOf, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
@@ -2120,6 +2120,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // map, the leaves coming down.
       void renderer.compileAsync(precip.scene, camera).catch(() => undefined);
       void renderer.compileAsync(new THREE.Scene().add(screenMesh(capMaterial), ...(buildsAhead ? [screenMesh(bareMaterial)] : [])), camera).catch(() => undefined);
+      // (Platform 19b) And the land tools' first dab on a big world: the chunk under the view drawn whole once, let go.
+      if (streaming && shape) {
+        const [fx, fz] = focusPoint();
+        warmTerrainChunk(chunkOf(Math.max(0, Math.min(SIZE_X - 1, Math.floor(fx))), Math.max(0, Math.min(SIZE_Z - 1, Math.floor(fz)))), shape);
+      }
     },
     gpu() {
       return gpuName;

@@ -7,6 +7,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { rand } from '@/core/rand';
 import { setMapSize, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Terrain } from '@/core/world';
+import { MAT } from '@/core/world';
 import { deriveTerrain, deriveWays, LAND_MAX, MAT_POND } from './land';
 import { MAT_RIVER } from './terrain2';
 import { generateTerrain } from './terrain';
@@ -69,6 +70,29 @@ function drag(base: Terrain, seed: number, dabs: number, x: number, z: number, d
     if (!wet) dry++;
   }
   return { dry, checked, quick, ponds, rivers };
+}
+
+/**
+ * (Platform 19b) The island with water of the generator's own shut in by its land, as the big chart has: a lake (sea
+ * water's material) and an inland river (a river's), each a blob of `r` round a point inland. Returns the points.
+ */
+function withLakes(t: Terrain, seed: number, r = 2): [number, number][] {
+  const out: [number, number][] = [];
+  for (let k = 0; k < 6 && out.length < 2; k++) {
+    const x = 12 + Math.floor(rand(seed, 'lx', k) * (SIZE_X - 24)), z = 12 + Math.floor(rand(seed, 'lz', k) * (SIZE_Z - 24));
+    let dry = true;
+    for (let dz = -r - 2; dz <= r + 2; dz++) for (let dx = -r - 2; dx <= r + 2; dx++) if (t.height[x + dx + (z + dz) * SIZE_X] === 0) dry = false;
+    if (!dry) continue;
+    const mat = out.length === 0 ? MAT.water : MAT_RIVER;
+    for (let dz = -r; dz <= r; dz++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (out.length === 1 && Math.abs(dx) > 0) continue;
+        t.height[x + dx + (z + dz) * SIZE_X] = 0;
+        t.material[x + dx + (z + dz) * SIZE_X] = mat;
+      }
+    out.push([x, z]);
+  }
+  return out;
 }
 
 /** A land column beside the sea, near (x, z): where a drag at the shore starts. */
@@ -144,6 +168,38 @@ describe('the quick island after a dab is the whole one', () => {
     expect(quick).toBeGreaterThan(checked * 0.9);
     expect(ponds).toBeGreaterThan(50);
     expect(rivers).toBeGreaterThan(50);
+  });
+
+  test('(Platform 19b) round lakes and inland rivers of the generator\'s own: the quick way, the same island', () => {
+    setMapSize(48);
+    let checked = 0, quick = 0;
+    for (let s = 1; s <= 16; s++) {
+      const base = generateTerrain(s, s % 2 ? 2 : 1);
+      const lakes = withLakes(base, s);
+      for (const [x, z] of lakes) {
+        // From beside the lake (now and then into it, filling it, cutting it, joining it to the sea).
+        const r = drag(base, s * 389 + x, 40, x - 3, z - 3, s % 2 === 0);
+        checked += r.checked;
+        quick += r.quick;
+      }
+      const [x, z] = shoreNear(base, 24, 24);
+      const r = drag(base, s * 17, 40, x - 1, z - 1, true);
+      checked += r.checked;
+      quick += r.quick;
+    }
+    expect(checked).toBeGreaterThan(16 * 40 * 2);
+    expect(quick).toBeGreaterThan(checked * 0.9);
+  });
+
+  test('(Platform 19b) the first dab keeps the generator\'s lakes and inland rivers as they are', () => {
+    setMapSize(48);
+    const base = generateTerrain(3, 2);
+    const lakes = withLakes(base, 3);
+    expect(lakes.length).toBe(2);
+    const [x, z] = shoreNear(base, 24, 24);
+    const i = x + z * SIZE_X;
+    const t = deriveTerrain(base, new Map([[i, base.height[i]! + 1]]), true);
+    for (const [lx, lz] of lakes) expect(t.material[lx + lz * SIZE_X]).toBe(base.material[lx + lz * SIZE_X]);
   });
 
   test('the sea within three steps of a walk over every column is the sea within a Manhattan distance of three', () => {

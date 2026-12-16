@@ -34,7 +34,7 @@ import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, typ
 import { hashCombine } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
-import { islandOf } from '@/terrain/land';
+import { islandOf, warmIsland } from '@/terrain/land';
 import type { ResolveOptions } from './engine/api';
 import { createFacts, type Fact } from './facts/api';
 import { dressingRules, dressingRuleSteps, resolveShape, resolveShapeSteps } from './index';
@@ -485,6 +485,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
 
   /** (Platform 14e) The keepVersion the waiting list was made at (an own focus's keep may take some in since). */
   let waitedAt: number | null = null;
+  /**
+   * (Platform 19b) Once the world is settled, in a poll with nothing else to do: the island's next derivation made
+   * ready (warmIsland), so the land tools' first dab is worked out round the moved columns, not over the whole chart.
+   */
+  let warmed = lends;
   return {
     update(world) {
       if (shape && shape.world === world && (!own || waiting.size === 0 || (own.keepVersion?.() ?? 0) === waitedAt)) return shape;
@@ -577,7 +582,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         const grew = growShapes(focus);
         if (grew) return grew;
       }
-      if (!fresh && !changed) return null;
+      if (!fresh && !changed) {
+        if (!warmed && focus && !near && !working && waiting.size === 0 && grown.length === 0) {
+          warmed = true;
+          warmIsland(shape.world, base);
+        }
+        return null;
+      }
       dressed = version;
       const ds: DressingPlan[] = [];
       for (const p of order) if (p.dressing) ds.push(p.dressing);
@@ -619,7 +630,9 @@ function clip(t: Terrain, own: Int32Array): Terrain {
 }
 
 function unionInto<K, V>(into: Map<K, V>, from: ReadonlyMap<K, V>): void {
-  for (const [k, v] of from) into.set(k, v);
+  // (Platform 19b) forEach: a for-of made a pair for every entry of every district (the same entries, in the same
+  // order; a third less of the join's time on the big chart).
+  from.forEach((v, k) => into.set(k, v));
 }
 
 /**

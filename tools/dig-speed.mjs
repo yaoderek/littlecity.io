@@ -7,10 +7,11 @@
 //
 //   tools/turn.sh gpu node tools/dig-speed.mjs [--dist dist] [--port 5393] [--scene ?empire=new&seed=7]
 //        [--item dig|raise] [--clicks 3] [--at x,y] [--to x,y] [--shift] [--settle 8] [--save-profile dir]
-//        [--label now] [--shots dir]
+//        [--label now] [--shots dir] [--probe name]
 //
 // Prints, for the clicks and for the drag: the frame gaps (median, p95, worst, over 50 ms), the long tasks, and the
-// ground changed. Free game: `--scene ?seed=7` (the Nature drawer holds the land tools there).
+// ground changed. Free game: `--scene ?seed=7` (the Nature drawer holds the land tools there). (Platform 19b) `--probe
+// name`: prints the page's global `name` at the end (a value a build under study leaves there).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -178,6 +179,7 @@ try {
   report('clicks', clickFrom, clickTo);
   report('drag', dragFrom, dragTo);
   console.log(`  ground: clicks changed ${diff(before, afterClicks)}; the drag ${diff(afterClicks, afterDrag)}${errors.length ? ` | errors ${errors.length}: ${errors[0]}` : ''}`);
+  if (flags.probe) console.log('  probe', JSON.stringify(await page.evaluate((e) => globalThis[e], String(flags.probe))));
   if (shots) await page.screenshot({ path: path.join(shots, `${label}.png`) });
   await ctx.close();
 } finally {

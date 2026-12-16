@@ -1188,11 +1188,14 @@ const cut = (m: MeshData, from: number, to: number): MeshData => ({
   sway: m.sway.subarray(from, to),
 });
 
-/** The same mesh as buildTerrainChunk, vertex for vertex, drawing only what changed since it was last asked for. */
-export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan): MeshData {
+/**
+ * The same mesh as buildTerrainChunk, vertex for vertex, drawing only what changed since it was last asked for.
+ * (Platform 19b) `keep` false: drawn whole, nothing kept or read (warmTerrainChunk).
+ */
+export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan, keep = true): MeshData {
   const id = `${chunk.cx}:${chunk.cz}`;
   const style = styleVersion();
-  const last = keptChunks.get(id);
+  const last = keep ? keptChunks.get(id) : undefined;
   const old = last && last.terrain === plan.terrain && last.style === style ? last : null;
   const asking: Asked = { list: null };
   const g = groundOf(plan, asking);
@@ -1236,8 +1239,17 @@ export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan): MeshData {
   starts[cells + 1] = at;
   const drawn = b.build();
   const mesh = old ? mergeMeshes(runs.map((r) => cut(r.copy ? old.mesh : drawn, r.from, r.to))) : drawn;
-  keptChunks.set(id, { terrain: plan.terrain, style, mesh, starts, asked });
+  if (keep) keptChunks.set(id, { terrain: plan.terrain, style, mesh, starts, asked });
   return mesh;
+}
+
+/**
+ * (Platform 19b) A chunk's land and sea drawn once and let go, while the page is idle: a big world's chunks come in a
+ * few rows at a time (terrainRows), so the first edit of the land drew a whole chunk for the first time, the code's
+ * first run (a tenth of a second in a frame). Nothing is kept: what is drawn after is as it was.
+ */
+export function warmTerrainChunk(chunk: Chunk, plan: ShapePlan): void {
+  terrainChunkMesh(chunk, plan, false);
 }
 
 /**
