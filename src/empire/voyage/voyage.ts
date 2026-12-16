@@ -234,6 +234,11 @@ export interface Voyage {
   readonly mooring: Mooring | null;
   /** Just mended: afloat off the beach where the wreck lay, and making her way out to her berth. */
   readonly launching: boolean;
+  /**
+   * (Sea 23) Her launch held a moment more before she makes her way out (the mend's hands are still walking down
+   * from their doors): adds `dt` to the wait while she has not yet moved. Nothing otherwise.
+   */
+  holdLaunch?(dt: number): void;
   /** (Sea 16h) Coming round into her berth after Leave: the helm's keys wait until she lies there. */
   readonly coming: boolean;
   /** −1 … 1, the helm's. */
@@ -878,6 +883,9 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     get launching() {
       return launching !== null;
+    },
+    holdLaunch(dt) {
+      if (launching && launching.s === 0 && launching.wait > 0 && Number.isFinite(dt) && dt > 0) launching.wait += Math.min(dt, 0.25);
     },
     get coming() {
       return coming !== null;
