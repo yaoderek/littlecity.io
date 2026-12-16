@@ -358,7 +358,8 @@ export default defineSystem<State>({
       shot = true;
       warm(st);
       const foe = foes.find((f) => f.id === b.foe);
-      const from = railOf(foe ?? { x: b.fromX, z: b.fromZ }, b);
+      // (Fighting 15) A broadside's ball leaves from its own gun along the side.
+      const from = railOf(foe ? (b.volley ? { ...foe, x: b.fromX, z: b.fromZ } : foe) : { x: b.fromX, z: b.fromZ }, b);
       st.flights.push({ ball: b, age: 0, from, h: st.spare.pop() ?? st.stage.spawnMesh(cannonBallMesh(), HIDDEN) });
       const far = Math.hypot(b.x - from.x, b.z - from.z) || 1;
       st.fx.grown(from.x, from.y, from.z, () => smoke(st, from, (b.x - from.x) / far, (b.z - from.z) / far, signals));

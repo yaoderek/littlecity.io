@@ -65,6 +65,11 @@ export interface FoeClaim {
   speed?: number;
   /** (Slice 02) Its gun's height (world units): a gun on a tower of blocks fires from there. Left out: at its rail over the water. */
   muzzle?: number;
+  /**
+   * (Fighting 15) The ship of hers it lays its guns on when it can (her craft's key, `craftKey`): taken whenever that
+   * ship is seen, whole and within its reach; else the nearest, as any foe. Left out: the nearest.
+   */
+  prefer?: string | null;
 }
 
 /** An armed foe's gun: its reach (columns, its middle to hers), seconds to lay it, seconds after which it fires whatever its ring, and its reload. */
@@ -73,6 +78,11 @@ export interface FoeArms {
   lay: number;
   wait: number;
   reload: number;
+  /**
+   * (Fighting 15) Balls a shot: a broadside, its guns fired one after another down its side, each ball falling as far
+   * along its keel from the ring's as its gun stands from its middle. Left out: one.
+   */
+  volley?: number;
 }
 
 /** `drift`: the duel leaves it be; `hold`: keeps its place, turns its side to her; `hunt`: closes on her, then turns its side. */
@@ -85,7 +95,7 @@ export interface FoeHome {
   r: number;
 }
 
-type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle'>;
+type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle' | 'prefer'>;
 
 /** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in; an armed foe's arms, moves, home and speed too. */
 export interface Foe extends Required<Plain> {
@@ -99,6 +109,7 @@ export interface Foe extends Required<Plain> {
   home?: FoeHome | null;
   speed?: number;
   muzzle?: number;
+  prefer?: string;
 }
 
 /** A beaten foe lying still, flag down, to be taken alongside. */
@@ -203,10 +214,11 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
   const reach = finite(a.reach, NaN), lay = finite(a.lay, NaN), wait = finite(a.wait, NaN), reload = finite(a.reload, NaN);
   // (Platform 17b: no lists made to check them; every foe is made again for each listing, many times a frame.)
   if (!(reach > 0 && lay > 0 && wait > 0 && reload > 0)) return null;
+  const volley = Math.floor(finite(a.volley, 1));
   const h = f.home;
   const home = h && typeof h === 'object' && Number.isFinite(h.x) && Number.isFinite(h.z) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
   return {
-    armed: { reach, lay, wait, reload },
+    armed: volley > 1 ? { reach, lay, wait, reload, volley: Math.min(12, volley) } : { reach, lay, wait, reload },
     boards: f.boards === true,
     moves: MOVES.includes(f.moves as FoeMoves) ? f.moves! : 'drift',
     home,
@@ -250,6 +262,7 @@ function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => 
   if (told(f.long) && f.long > 0) foe.long = f.long;
   if (told(f.beam) && f.beam > 0) foe.beam = f.beam;
   if (told(f.muzzle)) foe.muzzle = f.muzzle;
+  if (typeof f.prefer === 'string') foe.prefer = f.prefer;
   const arms = armsOf(f);
   if (arms) {
     foe.armed = arms.armed;

@@ -8,6 +8,7 @@ import { rand } from '@/core/rand';
 import type { ColorInput } from '@/gen/mesh';
 import { PALETTE, RAMPS } from '@/style/palette';
 import type { ShipColors } from './hull';
+import { isGreyLook } from './rig';
 
 export interface ShipPaint extends ShipColors {
   /** Gun ports, the castle's door. */
@@ -64,6 +65,29 @@ export function shipPaint(look: number | undefined, kind = 'galleon'): ShipPaint
       cloth: PALETTE.white,
       emblem: '#f2b52a',
       mark: 2,
+      figurehead: 1,
+    };
+  }
+  if (isGreyLook(l)) {
+    // (Fighting 15) The Grey Court's navy: slate sides banded white along each gun deck (drawn by the frigate's part),
+    // white rails, black ports, pale sails with a slate cross, slate-and-white colours. Never a town ship's look.
+    return {
+      bottom: PALETTE.redDark,
+      boot: PALETTE.ink,
+      hull: PALETTE.metal,
+      upper: PALETTE.metal,
+      wale: PALETTE.white,
+      rail: PALETTE.white,
+      deck: RAMPS.wood[5]!,
+      bulkhead: RAMPS.stone[7]!,
+      port: PALETTE.ink,
+      trim: PALETTE.white,
+      spar: RAMPS.wood[7]!,
+      rope: PALETTE.ink,
+      flag: [PALETTE.metal, PALETTE.white],
+      cloth: PALETTE.white,
+      emblem: PALETTE.metal,
+      mark: 1,
       figurehead: 1,
     };
   }

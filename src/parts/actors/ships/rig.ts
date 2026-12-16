@@ -414,6 +414,74 @@ function frigate(look: number): ShipRig {
   };
 }
 
+/**
+ * (Fighting 15) The Grey Court navy's two kinds, drawn on the frigate's part by their own looks (never a town ship's,
+ * never hers): its frigate is hers in its livery; its ship of the line is a three-decker, longer, broader and higher
+ * in the side, three rows of ports, three tall masts with courses, topsails and topgallants (a square topsail over
+ * the mizzen's lateen). Only the Empire's Grey Court ever spawns these looks.
+ */
+export const GREY_LOOK = { frigate: 8801, line: 8802 } as const;
+export const isGreyLook = (look: number): boolean => look === GREY_LOOK.frigate || look === GREY_LOOK.line;
+
+function shipOfTheLine(): ShipRig {
+  const spec: ShipHullSpec = {
+    length: 6.5,
+    beam: 2.1,
+    draft: 0.42,
+    widest: 0.48,
+    widestY: 0.4,
+    transom: 0.64,
+    bowPoint: 0.78,
+    stemRake: 0.38,
+    transomRake: 0.14,
+    round: 0.3,
+    vee: 0.64,
+    tumble: 0.16,
+    rail: railOf(1.02, 1.34, 0.2, 1.14, 0.86, 0.1, 0.1),
+    decks: [
+      { t0: 0, t1: 0.2, y: 1.26 },
+      { t0: 0.2, t1: 0.86, y: 0.94 },
+      { t0: 0.86, t1: 1, y: 1.08 },
+    ],
+    skin: 0.05,
+    stations: [0, 0.04, 0.1, 0.16, 0.2, 0.24, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.86, 0.9, 0.93, 0.97, 1],
+  };
+  const hull = shipShape(spec);
+  const rake = 0.04;
+  const masts = [
+    mast(hull, 0.75, 4.9, 0.09, 2.95, rake * 0.6),
+    mast(hull, 0.5, 5.7, 0.105, 3.3, rake),
+    mast(hull, 0.24, 4.3, 0.075, 2.8, rake * 1.3),
+  ];
+  const [fore, main, miz] = masts as [Mast, Mast, Mast];
+  const sternZ = hull.z(0, spec.rail(0));
+  return {
+    kind: 'frigate',
+    spec,
+    hull,
+    stern: hull.z(0, 0) - 0.05,
+    bow: hull.z(1, 0.5) + 0.6,
+    halfBeam: spec.beam / 2,
+    masts,
+    sails: [
+      { kind: 'square', mast: 0, at: onMast(fore, 2.75), head: 1.85, foot: 2.15, drop: 1.3, belly: 0.32, order: 4 },
+      { kind: 'square', mast: 0, at: onMast(fore, 3.95), head: 1.25, foot: 1.7, drop: 1.05, belly: 0.25, order: 1 },
+      { kind: 'square', mast: 0, at: onMast(fore, 4.68), head: 0.82, foot: 1.15, drop: 0.6, belly: 0.17, order: 0 },
+      { kind: 'square', mast: 1, at: onMast(main, 3.1), head: 2.1, foot: 2.4, drop: 1.5, belly: 0.36, order: 5 },
+      { kind: 'square', mast: 1, at: onMast(main, 4.5), head: 1.4, foot: 1.9, drop: 1.2, belly: 0.28, order: 2 },
+      { kind: 'square', mast: 1, at: onMast(main, 5.42), head: 0.92, foot: 1.3, drop: 0.78, belly: 0.19, order: 3 },
+      { kind: 'square', mast: 2, at: onMast(miz, 3.92), head: 0.95, foot: 1.3, drop: 0.95, belly: 0.2, order: 6 },
+      { kind: 'lateen', mast: 2, at: onMast(miz, 2.2), head: 0, foot: 0, drop: 0, belly: 0.2, yardFore: [0, -0.55, 0.9], yardAft: [0, 0.75, -1.55], order: 7 },
+    ],
+    pennant: { at: onMast(main, main.head - 0.02), length: 2.1 },
+    ensign: { at: [0, spec.rail(0) + 0.6, sternZ - 0.12], length: 0.7 },
+    gangway: [hull.outer(0.55, spec.rail(0.55)), spec.rail(0.55), hull.z(0.55, 0.94)],
+    lanterns: [[0.32, spec.rail(0) + 0.2, sternZ + 0.02], [-0.32, spec.rail(0) + 0.2, sternZ + 0.02], [0, spec.rail(0) + 0.3, sternZ + 0.02]],
+    oars: null,
+    crew: [[0.4, 0.94, hull.z(0.6, 0.94)], [-0.4, 0.94, hull.z(0.42, 0.94)], [0, 1.26, hull.z(0.1, 1.26)], [-0.25, 1.08, hull.z(0.9, 1.08)]],
+  };
+}
+
 const RIGS = new Map<string, ShipRig>();
 
 /** The rig of a ship of this kind and look (cached: rigs are pure). */
@@ -427,7 +495,7 @@ export function rigOf(kind: ShipKind, look = 0): ShipRig {
       : kind === 'galley' ? galley(look)
       : kind === 'freighter' ? freighterRig(look)
       : kind === 'pathfinder' ? pathfinder(look)
-      : kind === 'frigate' ? frigate(look)
+      : kind === 'frigate' ? (look === GREY_LOOK.line ? shipOfTheLine() : frigate(look))
       : barge(look);
     RIGS.set(k, rig);
   }

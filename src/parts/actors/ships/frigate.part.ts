@@ -4,6 +4,10 @@
 //   two decks    two rows of gun ports down each side, the lower row just over the water
 //   the masts    three, shorter than a galleon's, courses and topsails on two, a lateen aft
 //
+// (Fighting 15) The Grey Court's navy is drawn here too, by its own looks (rig.ts GREY_LOOK): slate sides with a white
+// band along each row of ports, the ports black in it (a man-of-war's chequer); its ship of the line has three rows.
+// `lost` (a bitmask of masts, fore 1, main 2, mizzen 4) leaves a mast shot away as a splintered stump.
+//
 // Frame: afloat, +Z the bow.
 
 import { compose, rotationX, translation, type Vec3 } from '@/core/mat4';
@@ -12,21 +16,40 @@ import { PALETTE, RAMPS } from '@/style/palette';
 import { drawShipHull, sidePanel, wale } from './hull';
 import { drawMast, line, lantern, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
-import { onMast, rigOf, type ShipRig } from './rig';
+import { GREY_LOOK, isGreyLook, onMast, rigOf, type ShipRig } from './rig';
 
 /** Her gun ports' stations along her and the two decks' heights (hull frame). */
 export const FRIGATE_PORTS = { t: [0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76], decks: [0.24, 0.5] } as const;
 
-export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint): void {
-  // Dark: the darkest wood all over, an ochre band along each row of ports.
-  const dark: ShipPaint = { ...paint, hull: RAMPS.wood[7]!, upper: RAMPS.wood[7]!, wale: PALETTE.yellow, rail: RAMPS.wood[5]!, bulkhead: RAMPS.wood[3]! };
-  const hull = drawShipHull(b, rig.spec, dark, { boot: 0.06, wale: [0.15, 0.18], waleOut: 0.03 });
-  wale(b, hull, 0.41, 0.44, 0.025, 0.03, 0.95, PALETTE.yellow, 'wale2');
+/** (Fighting 15) The Grey Court's rows of ports: the stations along her and each row's foot (hull frame). */
+const GREY_PORTS = {
+  frigate: { t: FRIGATE_PORTS.t, decks: [0.2, 0.46] },
+  line: { t: [0.24, 0.31, 0.38, 0.45, 0.52, 0.59, 0.66, 0.73, 0.8], decks: [0.2, 0.46, 0.72] },
+} as const;
 
-  // Two gun decks showing: a row of ports above each band.
-  b.with({ color: PALETTE.ink, ink: 'ports' }, () => {
-    for (const y of FRIGATE_PORTS.decks) for (const t of FRIGATE_PORTS.t) for (const side of [1, -1]) sidePanel(b, hull, t, y + 0.075, 0.12, 0.1, side, 0.016);
-  });
+export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint, o: { grey?: 'frigate' | 'line'; lost?: number } = {}): void {
+  const lost = (i: number): boolean => ((o.lost ?? 0) & (1 << i)) !== 0;
+  let hull: ReturnType<typeof drawShipHull>;
+  if (o.grey) {
+    // The Grey Court's: slate all over, a white band along each row of ports and the ports black in it.
+    const rows = GREY_PORTS[o.grey];
+    const band = (y: number): [number, number] => [y, y + 0.17];
+    hull = drawShipHull(b, rig.spec, paint, { boot: 0.07, wale: band(rows.decks[0]!), waleOut: 0.022 });
+    rows.decks.slice(1).forEach((y, i) => wale(b, hull, ...band(y), 0.022, 0.03, 0.95, paint.wale, `band${i + 1}`));
+    b.with({ color: PALETTE.ink, ink: 'ports' }, () => {
+      for (const y of rows.decks) for (const t of rows.t) for (const side of [1, -1]) sidePanel(b, hull, t, y + 0.085, 0.11, 0.1, side, 0.03);
+    });
+  } else {
+    // Dark: the darkest wood all over, an ochre band along each row of ports.
+    const dark: ShipPaint = { ...paint, hull: RAMPS.wood[7]!, upper: RAMPS.wood[7]!, wale: PALETTE.yellow, rail: RAMPS.wood[5]!, bulkhead: RAMPS.wood[3]! };
+    hull = drawShipHull(b, rig.spec, dark, { boot: 0.06, wale: [0.15, 0.18], waleOut: 0.03 });
+    wale(b, hull, 0.41, 0.44, 0.025, 0.03, 0.95, PALETTE.yellow, 'wale2');
+
+    // Two gun decks showing: a row of ports above each band.
+    b.with({ color: PALETTE.ink, ink: 'ports' }, () => {
+      for (const y of FRIGATE_PORTS.decks) for (const t of FRIGATE_PORTS.t) for (const side of [1, -1]) sidePanel(b, hull, t, y + 0.075, 0.12, 0.1, side, 0.016);
+    });
+  }
 
   // The rudder; a short beak under the bowsprit.
   b.with({ color: RAMPS.wood[7]!, ink: 'rudder' }, () => {
@@ -39,15 +62,16 @@ export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig,
   });
 
   // Masts, bowsprit, rigging.
-  rig.masts.forEach((m, i) => drawMast(b, m, paint.spar, RAMPS.wood[3]!, `mast${i}`));
-  const bsFoot: Vec3 = [0, 0.78, hull.z(0.94, 0.76)];
-  const elev = 0.38, bsLen = 1.9;
+  rig.masts.forEach((m, i) => drawMast(b, lost(i) ? { ...m, head: m.foot + 0.55, top: null } : m, paint.spar, RAMPS.wood[3]!, `mast${i}`));
+  const bsY = o.grey === 'line' ? rig.spec.rail(0.94) - 0.04 : 0.78;
+  const bsFoot: Vec3 = [0, bsY, hull.z(0.94, bsY - 0.02)];
+  const elev = 0.38, bsLen = o.grey === 'line' ? 2.4 : 1.9;
   b.with({ color: paint.spar, ink: 'bowsprit' }, () => {
     b.at(compose(translation(bsFoot[0], bsFoot[1], bsFoot[2]), rotationX(Math.PI / 2 - elev)), () => b.lathe([[0.06, -0.3], [0.03, bsLen], [0, bsLen + 0.02]], { segments: 7 }));
   });
   const bs = (f: number): Vec3 => [0, bsFoot[1] + Math.sin(elev) * bsLen * f, bsFoot[2] + Math.cos(elev) * bsLen * f];
   b.with({ color: paint.rope, ink: 'rigging' }, () => {
-    for (const m of rig.masts) {
+    for (const m of rig.masts.filter((_, i) => !lost(i))) {
       shrouds(b, onMast(m, (m.top ?? m.head * 0.6) - 0.04), (dz) => {
         const tt = hull.t(m.z + dz - 0.2);
         const y = hull.rail(tt);
@@ -55,14 +79,14 @@ export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig,
       }, 2, 0.2);
     }
     const [fore, main, miz] = rig.masts as [typeof rig.masts[0], typeof rig.masts[0], typeof rig.masts[0]];
-    line(b, onMast(main, main.top! + 0.05), onMast(fore, fore.foot + 0.25));
-    line(b, onMast(fore, fore.top! + 0.05), bs(0.6));
-    line(b, onMast(fore, fore.head - 0.1), bs(0.97));
-    line(b, onMast(miz, miz.top! + 0.04), onMast(main, 1.0));
+    if (!lost(0) && !lost(1)) line(b, onMast(main, main.top! + 0.05), onMast(fore, fore.foot + 0.25));
+    if (!lost(0)) line(b, onMast(fore, fore.top! + 0.05), bs(0.6));
+    if (!lost(0)) line(b, onMast(fore, fore.head - 0.1), bs(0.97));
+    if (!lost(1) && !lost(2)) line(b, onMast(miz, miz.top! + 0.04), onMast(main, 1.0));
   });
 
   // A hatch amidships, and her stern lantern.
-  b.with({ color: RAMPS.wood[5]!, ink: 'hatch' }, () => b.boxAt([0, 0.6, hull.z(0.4, 0.6)], [0.4, 0.06, 0.26], { skip: ['bottom'] }));
+  b.with({ color: RAMPS.wood[5]!, ink: 'hatch' }, () => b.boxAt([0, rig.spec.decks[1]!.y, hull.z(0.4, rig.spec.decks[1]!.y)], [0.4, 0.06, 0.26], { skip: ['bottom'] }));
   rig.lanterns.forEach(([x, y, z], i) => lantern(b, x, y, z, 0.08, `lantern${i}`));
 }
 
@@ -71,7 +95,8 @@ export default definePart({
   build(item, ctx) {
     const look = Math.abs(Math.round(item.params?.look ?? 0));
     const b = ctx.mesh();
-    drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'));
+    const grey = isGreyLook(look) ? (look === GREY_LOOK.line ? 'line' : 'frigate') : undefined;
+    drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost: Math.round(item.params?.lost ?? 0) } : {});
     return { mesh: b.build(), animated: true };
   },
 });
