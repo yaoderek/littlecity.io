@@ -684,7 +684,12 @@ function rivers(
     while (stack.length) {
       const k = stack.pop()!;
       front.push(k);
-      for (const d of along) if (mouth[k + d] && label[k + d]! < 0) (label[k + d] = id), (step[k + d] = 0), stack.push(k + d);
+      for (const d of along) {
+        if (!mouth[k + d] || label[k + d]! >= 0) continue;
+        label[k + d] = id;
+        step[k + d] = 0;
+        stack.push(k + d);
+      }
     }
   }
   const meet = new Int16Array(rivers).fill(32767);

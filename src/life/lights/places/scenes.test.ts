@@ -84,7 +84,10 @@ test('the places the rules see are the ones the world stamped', async () => {
   const run = runLights(boot, boot.world, shape, () => {}, () => NOW + 300);
   run.dressed(boot.world, shape, resolveDressing(shape));
   const api = contentOf(run.empire, places)!;
-  const strip = (l: readonly { id: string; box: number[]; marks: unknown[] }[]) => l.map((p) => ({ id: p.id, box: p.box, marks: p.marks }));
+  // (World 10b) A lookout's marks as the rules list them carry its recipe's heights, not its ground's (@/world/big/towers.ts
+  // `towersOn`: the rules have no world; the show reads the world for where it stands): its heights are not compared.
+  const strip = (l: readonly { id: string; kind?: string; box: number[]; marks: readonly { kind: string; x: number; y: number; z: number }[] }[]) =>
+    l.map((p) => ({ id: p.id, box: p.box, marks: p.kind === 'lookout' ? p.marks.map((m) => ({ kind: m.kind, x: m.x, z: m.z })) : p.marks }));
   expect(strip(api.all())).toEqual(strip(boot.plan.places ?? []));
   expect(api.all().length).toBeGreaterThanOrEqual(10);
 });
