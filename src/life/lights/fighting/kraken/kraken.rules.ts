@@ -382,15 +382,26 @@ export default defineRules<KrakenBag, Kraken>({
       return best && best.d > -1 ? best : null;
     };
 
-    /** One blow: the arm nearest where she will be rears over that spot. */
+    /**
+     * One blow: the arm nearest where it falls rears over that spot. (Fighting 17) Its blows go round her ships, two
+     * at each (the warning, then the one that hurts): hers at the helm first, then each ship of her fleet an arm
+     * reaches, so her fleet is struck too. One no arm reaches is passed over for her.
+     */
     const blow = (k: KrakenNow, her: Readonly<Her>): boolean => {
-      const tx = her.x, tz = her.z;
-      let pick: Arm | null = null, d = Infinity;
-      for (const a of k.arms) {
-        if (a.phase !== 'up') continue;
-        const e = Math.hypot(a.x - tx, a.z - tz);
-        if (e <= KRAKEN.reach && e < d) [pick, d] = [a, e];
-      }
+      const armNear = (x: number, z: number): { a: Arm; d: number } | null => {
+        let best: { a: Arm; d: number } | null = null;
+        for (const a of k.arms) {
+          if (a.phase !== 'up') continue;
+          const e = Math.hypot(a.x - x, a.z - z);
+          if (e <= KRAKEN.reach && (!best || e < best.d)) best = { a, d: e };
+        }
+        return best;
+      };
+      const all = ships(her);
+      const turn = all[Math.floor(k.blows / 2) % all.length]!;
+      const on = armNear(turn.x, turn.z) ? turn : all[0]!;
+      const tx = on.x, tz = on.z;
+      const pick = armNear(tx, tz)?.a ?? null;
       if (!pick) return false;
       setArm(pick, 'rear');
       // (The first blow, and every other one, falls short of her toward its arm: the sea leaps beside her.)

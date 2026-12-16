@@ -8,7 +8,11 @@
 //               chase eye's own care (rising over land, holding a beacon in view) gives way to the player's look
 //               while they look. With a mouse there is no drag (Fighting 10d): its movement turns the view round her
 //               at once, all the way round, and tilts it a little (TILT); a still mouse is a still view, and the
-//               view keeps its way on the water as she turns under it. The gun aims at the view's middle
+//               view keeps its way on the water as she turns under it. The gun aims at the view's middle.
+//               (Fighting 17, Derek 2026-12-16: "you can move your cursor out of the aiming circle") The mouse moves
+//               a crosshair over the screen (`cursor`), the gun aims through it, and only a push past the crosshair's
+//               box (CURSOR) turns and tilts the view, by that much: a still mouse is still a still view
+//   target      (Fighting 17) T: the enemy ship nearest the crosshair is her fleet's target (`target.pick`)
 //   act         a plain click or tap (under 8 pixels of movement) acts on what is under it, as from the town's
 //               view: a find's pill, a find, a town (`target.click`); E or Enter does the nearest thing in reach
 //   go          W (or up, or the stick pushed up) held: forward; S (down): slow, stop, then back gently.
@@ -70,6 +74,10 @@ export interface HelmTarget {
   mouseLook?: boolean;
   /** E or Enter: the nearest thing in reach is done. */
   act?(): void;
+  /** (Fighting 17) The screen's size (CSS pixels): the crosshair's box is a share of it. Not given: no crosshair, the view's middle. */
+  screen?(): { w: number; h: number };
+  /** (Fighting 17) T at the helm: the enemy ship nearest the crosshair (CSS pixels on the canvas) is her fleet's target. */
+  pick?(x: number, y: number): void;
   /** What is in reach to do now (for the hint), or null. */
   inReach?(): string | null;
   /**
@@ -133,6 +141,8 @@ export interface HelmJob extends Job<HelmTarget> {
   showing(): string | null;
   /** Something found while at the helm: its name held up for a moment (the frame's caption). */
   announce(title: string): void;
+  /** (Fighting 17) Where the crosshair stands (CSS pixels on the canvas), or null: none (a phone, or no screen told). */
+  cursor(): { x: number; y: number } | null;
   /** For tests and pictures: which eyes, the camera's yaw, the eye's lift over land. */
   debug(): { eyes: 'chase' | 'helm'; yaw: number; lift: number; look: { yaw: number; elev: number; zoom: number; held: number; tilt: number } };
 }
@@ -158,6 +168,14 @@ export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZ
  * the tilt for a degree of the turn, so the aim moves gently.
  */
 export const TILT = { lift: 10, ahead: 9, up: 5, down: 8, per: 0.5 } as const;
+
+/**
+ * (Fighting 17) The crosshair's box round the screen's middle, as shares of the screen's width (`across`, either way)
+ * and height (`up`, `down`): inside it the mouse moves the crosshair alone; pushed past its edge it turns (or tilts)
+ * the view by the rest, at HELM_VIEW.look. `start`: where it stands as she takes the helm, a share of the height
+ * under the middle (the view's middle, as before 17).
+ */
+export const CURSOR = { across: 0.4, up: 0.34, down: 0.38, start: 0 } as const;
 
 /**
  * A wonder's look round: its waters reach `reach` columns past its edge. The eye swings out to it and back at
@@ -246,6 +264,8 @@ export function helmJob(): HelmJob {
   /** (Fighting 10d) With a mouse: the view's way on the water (degrees, as a heading) and its tilt. */
   let mouseYaw = 0;
   let tilt = 0;
+  /** (Fighting 17) The crosshair, CSS pixels from the screen's middle. */
+  let cur = { x: 0, y: 0 };
   let lastEye: EyePose | null = null;
   let offs: (() => void)[] = [];
   const hint = (text: string | null): void => {
@@ -304,6 +324,7 @@ export function helmJob(): HelmJob {
       auto = 1;
       mouseYaw = v.boat.heading;
       tilt = 0;
+      cur = { x: 0, y: (tg.screen?.().h ?? 0) * CURSOR.start };
       // (08c) A ship asked for at her pier first.
       const pick = asked.get(v);
       asked.delete(v);
@@ -337,8 +358,24 @@ export function helmJob(): HelmJob {
       // A wonder's look round: the mouse (or a finger's drag) turns it round the wonder, not her view.
       if (look) look.around = (look.around - input.dx * (target.touch ? HELM_VIEW.drag : HELM_VIEW.look) + 360) % 360;
       else if (ml) {
-        mouseYaw = (((mouseYaw - input.dx * HELM_VIEW.look) % 360) + 360) % 360;
-        tilt = Math.max(-TILT.down, Math.min(TILT.up, tilt - input.dy * HELM_VIEW.look * TILT.per));
+        // (Fighting 17) The crosshair takes the movement inside its box; what pushes past the box's edge turns the view.
+        const sc = target.screen?.();
+        let dx = input.dx, dy = input.dy;
+        if (sc && sc.w > 0 && sc.h > 0) {
+          const bx = sc.w * CURSOR.across, up = sc.h * CURSOR.up, down = sc.h * CURSOR.down;
+          const nx = cur.x + dx, ny = cur.y + dy;
+          cur = { x: Math.max(-bx, Math.min(bx, nx)), y: Math.max(-up, Math.min(down, ny)) };
+          [dx, dy] = [nx - cur.x, ny - cur.y];
+        }
+        mouseYaw = (((mouseYaw - dx * HELM_VIEW.look) % 360) + 360) % 360;
+        tilt = Math.max(-TILT.down, Math.min(TILT.up, tilt - dy * HELM_VIEW.look * TILT.per));
+      }
+      // (Fighting 17) T: her fleet's target, the enemy ship nearest the crosshair (or the view's middle).
+      if (input.target && target.pick) {
+        const at = job.cursor();
+        const sc = target.screen?.();
+        if (at) target.pick(at.x, at.y);
+        else if (sc) target.pick(sc.w / 2, sc.h / 2);
       }
       if (input.wheel && !look) {
         zoom = Math.max(HELM_VIEW.minZoom, Math.min(HELM_VIEW.maxZoom, zoom * Math.exp(input.wheel * 0.0012)));
@@ -485,6 +522,11 @@ export function helmJob(): HelmJob {
       return true;
     },
     showing: () => lastWonder?.id ?? null,
+    cursor() {
+      const sc = target?.screen?.();
+      if (!target || target.touch || !target.mouseLook || !sc || !(sc.w > 0)) return null;
+      return { x: sc.w / 2 + cur.x, y: sc.h / 2 + cur.y };
+    },
     debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held, tilt } }),
   };
   return job;

@@ -320,6 +320,7 @@ export default defineSystem<State>({
     st.ships = f.ships();
     // ── her ships out: where Ships draws them ──
     const seen = new Set<number>();
+    const going = contentOf(empire, duel);
     for (const s of st.ships) {
       // (Lighthouses 08b) The ship she has at the helm is where her voyage has her (the first boat is not drawn).
       if (yardShip(s) && s.helm && show.voyage.helm && show.voyage.craft.ship === s.ship) {
@@ -332,7 +333,9 @@ export default defineSystem<State>({
       seen.add(s.ship);
       const was = st.poses.get(s.ship);
       const speed = was && dt > 0 ? Math.hypot(s.x - was.x, s.z - was.z) / dt : 0;
-      st.poses.set(s.ship, { x: s.x, z: s.z, heading: s.heading, speed: was ? was.speed + (speed - was.speed) * Math.min(1, dt * 4) : 0, throttle: speed > 0.05 ? 1 : 0, sink: 0, list: s.ship % 2 ? 1 : -1 });
+      // (Fighting 17) A ship of hers at her last hit settles by the stern and lists as she goes under.
+      const sink = going?.goingShare(s.key) ?? 0;
+      st.poses.set(s.ship, { x: s.x, z: s.z, heading: s.heading, speed: was ? was.speed + (speed - was.speed) * Math.min(1, dt * 4) : 0, throttle: speed > 0.05 && !sink ? 1 : 0, sink: sink * sink * (3 - 2 * sink), list: s.ship % 2 ? 1 : -1 });
     }
     for (const id of [...st.poses.keys()]) if (!seen.has(id)) st.poses.delete(id);
 

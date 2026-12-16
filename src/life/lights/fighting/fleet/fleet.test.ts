@@ -324,7 +324,7 @@ describe('saved, old saves, broken bags, lines (order 11)', () => {
   });
 
   test('a broken or missing bag never throws, and reads as nothing', () => {
-    const empty = { home: null, piers: [], out: {}, shots: 0, said: false };
+    const empty = { home: null, piers: [], out: {}, shots: 0, said: false, taught: false };
     expect(fleet.read(undefined)).toEqual(empty);
     for (const bad of [null, 7, 'fleet', [], { home: 'x', picked: 5, out: [], ashore: 3, shots: -2, said: 'yes' }, { picked: [1, 'nope', 'cog-x'], out: { 'cog-1': { x: 'a' }, zz: { x: 1, z: 1 } }, ashore: { a: {} } }])
       expect(fleet.read(bad)).toEqual(empty);

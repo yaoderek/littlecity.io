@@ -8,7 +8,9 @@
 // its broadside down its side, `armed.volley`), but that it moves itself (`moves: 'drift'`).
 //
 // A fight. A pair sees her when a ship of hers (`shipsSeen`) comes within PAIRS.sight of one of its brigs inside its
-// waters. Its quarry is her ship at the helm if it sees it, else the nearest. Then they close fast (their pace is
+// waters. Its quarry is her ship at the helm if it sees it, else the nearest; (Fighting 17) the second brig in the hunt
+// takes the nearest other ship of hers it sees, if she has one there (so her fleet is raked too, and can be sunk), else
+// the same as its leader. Then they close fast (their pace is
 // above every early ship of hers) and RAKE HER STERN: each takes a station off one of her quarters, PAIRS.quarter
 // degrees either side of dead astern, a little inside its reach, where her guns (off her sides) do not bear, and keeps
 // it, running along with her, its own side to her and its guns laid (`prefer`). She must turn to bring her side to
@@ -447,7 +449,7 @@ export default defineRules<PairBag, RedPairs>({
     });
     const targets = new Map<string, string | null>();
     const rebuild = (): void => {
-      claims = afloat().map(([id, b]) => claimOf(id, b, b.mode === 'hunt' ? (targets.get(b.pair) ?? null) : null));
+      claims = afloat().map(([id, b]) => claimOf(id, b, b.mode === 'hunt' ? (targets.get(id) ?? null) : null));
     };
     ctx.claimFoes('red-pair', () => claims, struck, {
       moved(fid, x, z, heading) {
@@ -570,7 +572,6 @@ export default defineRules<PairBag, RedPairs>({
           }
           const lead = mine.find(([, b]) => b.mode === 'hunt');
           const target = p.fight && lead ? quarry(near(PAIRS.lose), lead[1].x, lead[1].z, Infinity) : null;
-          targets.set(pid, target?.key ?? null);
           let side = 0;
           for (const [id, b] of mine) {
             const left = BRIG.hits - b.taken;
@@ -635,7 +636,11 @@ export default defineRules<PairBag, RedPairs>({
               continue;
             }
             if (target) {
-              rake(id, b, target, side++ === 0 ? 1 : -1, dt, seen);
+              // (Fighting 17) The leader rakes her; its mate the nearest other ship of hers it sees, if any.
+              const first = side++ === 0;
+              const own = first ? target : (quarry(near(PAIRS.lose).filter((o) => o.key !== target.key && !o.helm), b.x, b.z, PAIRS.lose) ?? target);
+              targets.set(id, own.key);
+              rake(id, b, own, first ? 1 : -1, dt, seen);
               continue;
             }
             const leader = mine.find(([, o]) => o.mode === 'hunt');

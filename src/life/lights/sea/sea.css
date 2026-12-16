@@ -321,3 +321,19 @@
   stroke-width: 1.2;
   stroke-dasharray: 2 6;
 }
+/* (Fighting 17) The helm's crosshair: four short pencil ticks round where the mouse aims, the ring's ink over a pale
+   line, small; the aim circle follows it, held inside her reach. */
+.lc-sea-cross {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  pointer-events: none;
+}
+.lc-sea-cross[hidden] { display: none; }
+.lc-sea-cross svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.lc-sea-cross path { fill: none; stroke-linecap: round; }
+.lc-sea-cross-under { stroke: rgba(255, 246, 220, 0.7); stroke-width: 3.6; }
+.lc-sea-cross-line { stroke: rgba(58, 46, 38, 0.9); stroke-width: 1.6; }

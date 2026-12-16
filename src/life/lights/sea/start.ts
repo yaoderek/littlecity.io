@@ -62,6 +62,9 @@ import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import { firstBoatTag } from '@/life/lights/fighting/fleet/pier-helm';
+import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
+import { pickAt } from '@/life/lights/fighting/target/pick';
+import targetLines from '@/life/lights/fighting/target/target.lines';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel, type LostWith } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetOf } from '../ships/fleet.system';
@@ -501,6 +504,12 @@ export function startSea(host: SeaHost): Sea {
     },
     touch,
     mouseLook: true,
+    // (Fighting 17) The crosshair's box is a share of the screen; T picks her fleet's target nearest the crosshair.
+    screen: () => ({ w: W(), h: H() }),
+    pick: (x: number, y: number) => {
+      const eye = view.getEyeCamera();
+      if (eye) pickAt(empire, voyage.boat, eye, x, y, W(), H());
+    },
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
@@ -548,8 +557,11 @@ export function startSea(host: SeaHost): Sea {
   // (Fighting 10d) With a mouse the helm's own eye is the view: the mouse turns it (src/empire/jobs/helm.ts), and the
   // gun aims where the view's middle meets the water (`aimPoint`), so a still mouse is a still aim. The fight view
   // (./fight-view.ts) opens round her and the foe on a phone only.
-  /** The point on the screen the gun is aimed through (CSS pixels): the view's middle. */
-  const aimPoint = (): [number, number] => [W() / 2, H() / 2];
+  /** The point on the screen the gun is aimed through (CSS pixels): (Fighting 17) the helm's crosshair, else the view's middle. */
+  const aimPoint = (): [number, number] => {
+    const c = touch ? null : helm.cursor();
+    return c ? [c.x, c.y] : [W() / 2, H() / 2];
+  };
   /** A foe as the view holds it: its hull's box (a foe says its length; its beam and height are a hull's of that length). */
   const heldOf = (g: ActTarget): Held => {
     const long = g.long ?? 3;
@@ -737,6 +749,8 @@ export function startSea(host: SeaHost): Sea {
   const keysText = (): string => {
     if (touch) return t('The stick: up forward, down back, sideways to steer. Drag to look round.');
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
+    // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
+    if (armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0) return targetLines.line('target.keys');
     return gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
   };
   keysLine.textContent = keysText();
@@ -882,6 +896,13 @@ export function startSea(host: SeaHost): Sea {
   aimLine.setAttribute('class', 'lc-sea-ring-line');
   aimSvg.append(aimReach, aimUnder, aimGhost, aimLine);
   layer.appendChild(aimSvg);
+  // (Fighting 17) The helm's crosshair: where the mouse aims (the circle follows it, held inside her reach).
+  const cross = document.createElement('div');
+  cross.className = 'lc-sea-cross';
+  cross.dataset.ui = 'sea-cross';
+  cross.hidden = true;
+  cross.innerHTML = '<svg viewBox="-9 -9 18 18"><path class="lc-sea-cross-under" d="M-6 0H-2M2 0H6M0 -6V-2M0 2V6"/><path class="lc-sea-cross-line" d="M-6 0H-2M2 0H6M0 -6V-2M0 2V6"/></svg>';
+  layer.appendChild(cross);
   /** What the circle drew last (for pictures and tests): where, how big, how far loaded (1: loaded), at the reach. */
   let aimDrawn: { x: number; z: number; y?: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null = null;
   /** A line through water points as the eye sees them (null: some behind the eye). */
@@ -1555,6 +1576,10 @@ export function startSea(host: SeaHost): Sea {
       }
       ringWas = cur && pts ? cur.target.id : null;
       drawAim(eye, helming && !!voyage.helm);
+      // (Fighting 17) The crosshair, at the helm with a mouse.
+      const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
+      cross.hidden = !cc;
+      if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
       passing.step(dt, passBottom + (keysUp ? keysLine.offsetHeight + 8 : 0) + (frameHint && !frameHint.hidden ? frameHint.offsetHeight + 8 : 0));
