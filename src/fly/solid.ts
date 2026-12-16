@@ -61,8 +61,15 @@ export function createSolidMap(shape: ShapePlan, dressing: DressingPlan | null):
   const SOLID = 1, OPEN = 2, VIEW = 4;
   const cells = new Uint8Array(N * SIZE_Y);
   /** Roofs: per column, [from, to] in world units. */
-  const roofs: [number, number][][] = Array.from({ length: N }, () => []);
-  const posts: Post[][] = Array.from({ length: N }, () => []);
+  // (2026-12-15) Only the columns that have any: two arrays of a million empty lists on Empire's 1024 chart were
+  // a good part of a 150 ms rebuild.
+  const roofs = new Map<number, [number, number][]>();
+  const posts = new Map<number, Post[]>();
+  const add = <T>(m: Map<number, T[]>, i: number, v: T): void => {
+    const l = m.get(i);
+    if (l) l.push(v);
+    else m.set(i, [v]);
+  };
   const col = (x: number, z: number): number => x + z * SIZE_X;
   const inMap = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z;
 
@@ -110,7 +117,7 @@ export function createSolidMap(shape: ShapePlan, dressing: DressingPlan | null):
     const x = keyX(c), y = keyY(c), z = keyZ(c);
     if (!inMap(x, z) || kinds.get(key(x, y + 1, z)) === k) continue;
     const from = (y + 1) * CELL_H;
-    roofs[col(x, z)]!.push([from, from + rise]);
+    add(roofs, col(x, z), [from, from + rise] as [number, number]);
     top = Math.max(top, from + rise);
   }
   // Props standing in a cell (lamps, signposts, benches, carts): posts, or canopies up high.
@@ -122,7 +129,7 @@ export function createSolidMap(shape: ShapePlan, dressing: DressingPlan | null):
     const at = SLOT[pr.at.pos];
     if (!inMap(x, z) || !at) continue;
     const wide = /parasol|umbrella|table|cafe|awning|canopy|kiosk|cart|market|stall|tent|terrace-set/.test(pr.type);
-    posts[col(x, z)]!.push({ x: x + at[0], z: z + at[1], r: wide ? 0.5 : 0.16, level: keyY(c) });
+    add(posts, col(x, z), { x: x + at[0], z: z + at[1], r: wide ? 0.5 : 0.16, level: keyY(c) });
   }
 
   const hard = (i: number, level: number): boolean => level >= 0 && level < SIZE_Y && (cells[i * SIZE_Y + level]! & (SOLID | OPEN)) === SOLID;
@@ -152,7 +159,7 @@ export function createSolidMap(shape: ShapePlan, dressing: DressingPlan | null):
       if (!inMap(cx, cz) || level < 0 || level >= SIZE_Y) return false;
       const i = col(cx, cz);
       if ((cells[i * SIZE_Y + level]! & VIEW) !== 0) return true;
-      for (const [from, to] of roofs[i]!) if (y >= from && y < to) return true;
+      for (const [from, to] of roofs.get(i) ?? []) if (y >= from && y < to) return true;
       const c = key(cx, level, cz);
       const fx = x - cx, fz = z - cz, fy = y / CELL_H - level;
       // Inside an open arch: its piers, and the stone over the opening, are in the way.
@@ -171,7 +178,7 @@ export function createSolidMap(shape: ShapePlan, dressing: DressingPlan | null):
         if (fx < SHEET && sheet(c, 3)) return true;
       }
       // A post is in the way at any height; a wide thing (a parasol, an awning) only up at its canopy.
-      for (const q of posts[i]!) if (q.level === level && (q.r < 0.3 || fy > 0.66) && Math.hypot(x - q.x, z - q.z) < q.r) return true;
+      for (const q of posts.get(i) ?? []) if (q.level === level && (q.r < 0.3 || fy > 0.66) && Math.hypot(x - q.x, z - q.z) < q.r) return true;
       return false;
     },
   };

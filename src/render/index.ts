@@ -74,7 +74,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows } from '@/gen/terrain/terrain.gen';
-import { chunkDistance, chunkKey, farHash, farTerrain, HEAVY_MS, JUMP, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { chunkDistance, chunkKey, farHash, farTerrain, HEAVY_MS, JUMP, liftOf, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -663,7 +663,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** The boat's lamp (setLamp): where she is now. */
   let lamp: Lamp | null = null;
-  const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
+  /** (2026-12-15) An Empire-sized world: far ink fades by distance at an eye even with no mist over it (the survey). */
+  const bigWorld = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : bigWorld ? { INK_AWAY: 1 } : {}) });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
   const inkUniforms = { ...compositeUniforms, uOut: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 } };
@@ -1482,7 +1484,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const [x, z] = focusPoint();
     const jumped = !focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP;
     focusAt = [x, z];
-    const plan = streamPlan(chunkList, full, x, z);
+    const lift = eyePose ? liftOf(eyePose.eye[1]) : 0;
+    const plan = streamPlan(chunkList, full, x, z, lift);
     const changed: string[] = [];
     for (const k of plan.leave) {
       sendBack(chunkList.find((c) => chunkKey(c) === k)!, next);
@@ -1494,7 +1497,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (stepArrival(next, Infinity)) changed.push(k);
       }
       for (const c of plan.enter) {
-        if (chunkDistance(c, x, z) > SNAP) break;
+        if (Math.hypot(chunkDistance(c, x, z), lift) > SNAP) break;
         bringIn(c, next);
         stepArrival(next, Infinity);
         changed.push(chunkKey(c));

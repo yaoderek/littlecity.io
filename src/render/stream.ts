@@ -29,6 +29,14 @@ export const JUMP = 24;
 export const BIG = 150;
 /** A structure that took this long (ms) to build is kept too, once built. */
 export const HEAVY_MS = 12;
+/**
+ * (2026-12-15, the survey) An eye higher than this over the sea is that much further from every chunk: flying
+ * high, the world below stays its silhouette, and only an eye come down low builds chunks in full.
+ */
+export const LIFT_FROM = 60;
+/** How much further than its ground distance an eye at height y is from every chunk. */
+export const liftOf = (y: number): number => Math.max(0, y - SEA_Y - LIFT_FROM);
+
 /** A chunk coming in builds its land in this many strips of rows, one or two a frame. */
 export const ROW_STRIPS = 8;
 /** Milliseconds a frame may spend building a chunk that is coming in. */
@@ -47,9 +55,9 @@ const keysOf = new WeakMap<readonly Chunk[], string[]>();
 
 /**
  * What to change for a focus at (x, z): the chunks to bring in (not full, within NEAR), nearest first; and
- * the full ones to send back (beyond FAR).
+ * the full ones to send back (beyond FAR). `lift`: the eye's height over LIFT_FROM (liftOf), counted in.
  */
-export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number): { enter: Chunk[]; leave: string[] } {
+export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0): { enter: Chunk[]; leave: string[] } {
   const enter: { c: Chunk; d: number }[] = [];
   const leave: string[] = [];
   // (Platform 16) The keys written once per list, not a few thousand strings a frame.
@@ -57,7 +65,8 @@ export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, 
   if (!keys) keysOf.set(chunks, (keys = chunks.map(chunkKey)));
   for (let i = 0; i < chunks.length; i++) {
     const c = chunks[i]!;
-    const d = chunkDistance(c, x, z);
+    const g = chunkDistance(c, x, z);
+    const d = lift > 0 ? Math.hypot(g, lift) : g;
     const k = keys[i]!;
     if (full.has(k)) {
       if (d > FAR) leave.push(k);

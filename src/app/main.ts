@@ -47,7 +47,8 @@ import { columnTops, fitTops } from '@/render/camera';
 import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import { dressedByDistance, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
+import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
+import { liftOf } from '@/render/stream';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -835,6 +836,11 @@ if (lightsBoot && mineNow) {
       const f = view.streamFocus?.();
       return f ? { x: f[0], z: f[1] } : null;
     },
+    // (2026-12-15) An eye flying high sees the world as its silhouette: no district is dressed for it (what is
+    // dressed stays until the eye is far from it, as ever).
+    get dressNear() {
+      return eyeLift() > 0 ? 0 : DRESS_NEAR;
+    },
     keepVersion: () => lightsRun?.landMask.version ?? -1,
     keep: (w, [x0, z0, x1, z1]) => {
       if (mine(w)) return true;
@@ -1334,7 +1340,11 @@ function frame(now: number): void {
     const [fx, , fz] = cam.target;
     // Towns owner (Stage 3, marked): in Empire, life beyond the view sleeps (src/life/focus.ts): awake within the
     // view's half-diagonal on the ground and 24 columns more; 120 from an eye (the helm, fly) that sees far.
-    setLifeFocus(fx, fz, lightsBoot ? wakeReach(cam) : Infinity);
+    // (2026-12-15) An eye flying high (fly mode, the survey): life follows the eye, and sleeps the higher it is.
+    const eye = view.getEyeCamera();
+    const lift = eyeLift();
+    if (lightsBoot && eye && lift > 0) setLifeFocus(eye.eye[0], eye.eye[2], Math.max(0, 120 - lift));
+    else setLifeFocus(fx, fz, lightsBoot ? wakeReach(cam) : Infinity);
     if (lastReady && !ready && !held && !afterHand && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
       syncedAt = [fx, 0, fz];
       const town = { shape: game.shape, dressing: lastReady.dressing };
@@ -1380,6 +1390,12 @@ requestAnimationFrame(frame);
 if (oneWorldSize && params.has('mist')) {
   const [mx, , mz] = view.getCamera().target;
   void import('@/render/mist').then(({ standInMask }) => view.setMist?.(standInMask(oneWorldSize, mx, mz, 30)));
+}
+
+/** How high over LIFT_FROM an eye (the helm, fly) is: above it the world streams as its silhouette (src/render/stream.ts). */
+function eyeLift(): number {
+  const eye = view.getEyeCamera();
+  return eye ? liftOf(eye.eye[1]) : 0;
 }
 
 /** Towns owner (Stage 3): how far from the view's middle life stays awake (columns): past the view's edge. */

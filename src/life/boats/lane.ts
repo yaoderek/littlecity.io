@@ -3,11 +3,19 @@
 // in them over water; a house on land leaves both alone, and on Empire's one world working the lane out
 // again cost 12 ms in the frame after every house. Pure but for its one-entry memory.
 
-import { columnIndex, keyX, keyZ } from '@/core/grid';
+import { columnIndex, keyX, keyZ, SIZE_X } from '@/core/grid';
 import type { Facts } from '@/resolve/facts/api';
 import { seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
 
-let last: { terrain: object; water: string; lane: SeaLane } | null = null;
+let last: { terrain: object; water: string; lane: SeaLane; at: number } | null = null;
+
+/**
+ * (2026-12-15) On a big world (Empire's 1024 chart) the lane is worked out over the whole chart, about 170 ms;
+ * as districts stream in round a ship or a flying eye their piers change the blocks over water almost every
+ * frame. There the last lane on the same land stands this long (ms) before it is worked out again.
+ */
+export const BIG_LANE_STALE_MS = 10_000;
+const BIG = 512;
 
 /** The columns over water that hold a block, as one string (empty for most towns). */
 function waterBlocks(f: Facts): string {
@@ -22,9 +30,11 @@ function waterBlocks(f: Facts): string {
 
 /** The town's sea lane: the last one again when neither the land nor the blocks over water changed. */
 export function laneOf(f: Facts): SeaLane {
+  const now = performance.now();
+  if (last && SIZE_X >= BIG && last.terrain === f.terrain && now - last.at < BIG_LANE_STALE_MS) return last.lane;
   const water = waterBlocks(f);
   if (last && last.terrain === f.terrain && last.water === water) return last.lane;
   const lane = seaLane(f);
-  last = { terrain: f.terrain, water, lane };
+  last = { terrain: f.terrain, water, lane, at: now };
   return lane;
 }

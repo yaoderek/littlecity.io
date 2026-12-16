@@ -104,6 +104,8 @@ export interface FlyMode {
   dispose(): void;
 }
 
+/** While flying, the solid map is made again at most this often (ms) as the town changes under the eye. */
+const SOLID_EVERY = 2500;
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const wrap = (a: number): number => ((((a + 180) % 360) + 360) % 360) - 180;
@@ -170,11 +172,17 @@ export function createFly(host: FlyHost): FlyMode {
   const stick = el('div', { class: 'lc-fly-stick', attrs: { 'data-ui': 'fly-stick', 'aria-hidden': 'true' } }, [knob]);
   const lookHint = el('div', { class: 'lc-card lc-fly-look', text: said.look, attrs: { 'data-ui': 'fly-look' } });
   const layer = el('div', { class: 'lc-fly', attrs: { 'data-ui': 'fly-layer', hidden: '' } }, touch ? [stick, lookHint, land] : [hint]);
-  const solid = (): SolidMap => {
+  /** When the map was last made (performance.now()). */
+  let mapAt = -Infinity;
+  const solid = (fresh = false): SolidMap => {
     const shape = host.shape();
-    if (!map || mapFor.shape !== shape || mapFor.dressing !== dressing) {
+    // (2026-12-15) While the eye flies, a town that changed under it is caught up at most every SOLID_EVERY ms:
+    // in Empire districts stream in round a flying eye almost every frame, and a map of the whole 1024 chart is
+    // tens of milliseconds to make. Things a second or two new are not yet in the way; nothing else changes.
+    if (!map || ((mapFor.shape !== shape || mapFor.dressing !== dressing) && (fresh || performance.now() - mapAt > SOLID_EVERY))) {
       map = createSolidMap(shape, dressing);
       mapFor = { shape, dressing };
+      mapAt = performance.now();
     }
     return map;
   };
@@ -198,7 +206,7 @@ export function createFly(host: FlyHost): FlyMode {
    * among (or inside) the houses.
    */
   const chooseFov = (cam: CameraPose): number => {
-    const m = solid();
+    const m = solid(true);
     const wide = lens();
     for (const f of [...(wide > FLY_FOV ? [wide] : []), FLY_FOV, 50, 40, 30, 22, 16, 11, 8]) {
       const e = matching(cam, f);
@@ -435,7 +443,7 @@ export function createFly(host: FlyHost): FlyMode {
         const back = SURVEY.startY / Math.tan((-SURVEY.startPitch * Math.PI) / 180);
         const inside = (v: number, n: number): number => Math.min(n, Math.max(0, v));
         const eye: Vec3 = [inside(tx + Math.sin(y) * back, SIZE_X), SURVEY.startY, inside(tz + Math.cos(y) * back, SIZE_Z)];
-        flight = fit(startFlight(solid(), eye, yaw, SURVEY.startPitch, SURVEY.scale));
+        flight = fit(startFlight(solid(true), eye, yaw, SURVEY.startPitch, SURVEY.scale));
         clearKeys();
         setPhase('flying');
         show({ eye: flight.eye, yaw, pitch: SURVEY.startPitch, fov });
@@ -522,7 +530,7 @@ export function createFly(host: FlyHost): FlyMode {
     testPlace(eye, yaw, pitch) {
       if (phase !== 'flying') return;
       lookSum.dx = lookSum.dy = 0;
-      flight = fit(startFlight(solid(), eye, yaw, pitch, flight?.scale ?? 1));
+      flight = fit(startFlight(solid(true), eye, yaw, pitch, flight?.scale ?? 1));
       show({ eye: flight.eye, yaw, pitch, fov });
     },
     testHold(at) {

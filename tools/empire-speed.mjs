@@ -37,6 +37,8 @@ const SCENES = {
   home: '?empire=new&seed=7',
   'open-sea': '?empire=new&ready=open-sea&seed=7',
   colossus: '?empire=new&ready=colossus&seed=7',
+  // (2026-12-15) The survey: no mist, flying high over the whole chart. With --fly, W held (fly mode's own keys).
+  survey: '?empire=new&survey=1&seed=7',
 };
 const names = String(flags.scenes ?? 'home,open-sea,colossus').split(',');
 
@@ -137,6 +139,29 @@ try {
     }
     let sailFrom = 0;
     let sailProf = null;
+    if (flags.fly) {
+      // (2026-12-15) `--fly [yaw,pitch,scale]`: in the survey, flying on with W held from where it starts (the
+      // frames counted from then on, as a sail's are; --profile-sail profiles them too).
+      await page.waitForFunction(() => window.__lc?.ui?.fly?.phase === 'flying', null, { timeout: 60000 });
+      if (flags.settle) await page.waitForTimeout(Number(flags.settle) * 1000);
+      if (flags['profile-sail']) {
+        sailProf = await ctx.newCDPSession(page);
+        await sailProf.send('Profiler.enable');
+        await sailProf.send('Profiler.setSamplingInterval', { interval: 200 });
+        await sailProf.send('Profiler.start');
+      }
+      const [yaw, pitch, scale] = flags.fly === true || flags.fly === 'true' ? [] : String(flags.fly).split(',').map((s) => (s.trim() === '' ? NaN : Number(s)));
+      sailFrom = await page.evaluate(([yaw, pitch, scale]) => {
+        const fly = window.__lc.ui.fly;
+        const d = fly.debug();
+        if (Number.isFinite(yaw)) fly.testPlace(d.eye, yaw, Number.isFinite(pitch) ? pitch : d.pitch);
+        if (Number.isFinite(scale)) for (let i = 0; i < 40; i++) fly.el.dispatchEvent(new window.WheelEvent('wheel', { deltaY: fly.debug().scale < scale ? -100 : 100, cancelable: true }));
+        fly.testKey('KeyW', true);
+        window.__speed.sailing = performance.now();
+        window.__speed.sailOk = true;
+        return window.__speed.sailing;
+      }, [yaw, pitch, scale]);
+    }
     if (flags.sail) {
       if (flags.settle) await page.waitForTimeout(Number(flags.settle) * 1000);
       if (flags['profile-sail']) {
@@ -201,7 +226,8 @@ try {
       const q = window.__lc?.quality?.();
       const c = window.__lc?.costs?.() ?? [];
       const b = window.__lc?.sea?.voyage?.boat;
-      return { boat: b ? [Math.round(b.x), Math.round(b.z)] : null, sailOk: window.__speed.sailOk, levelAt: window.__speed.levelAt, gaps: window.__speed.gaps, longTasks: window.__speed.longTasks, level: q?.level ?? null, levels: q?.levels ?? [], costs: c };
+      const fe = window.__lc?.ui?.fly?.active ? window.__lc.ui.fly.debug().eye : null;
+      return { boat: fe ? `eye ${fe.map(Math.round).join(',')}` : b ? [Math.round(b.x), Math.round(b.z)] : null, sailOk: window.__speed.sailOk, levelAt: window.__speed.levelAt, gaps: window.__speed.gaps, longTasks: window.__speed.longTasks, level: q?.level ?? null, levels: q?.levels ?? [], costs: c };
     });
     // The steady part: the last two thirds of the window (the first third is the stream and the dressing arriving).
     const g = r.gaps;

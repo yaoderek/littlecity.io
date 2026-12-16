@@ -393,7 +393,8 @@ void main(){
     thick = outline;
     gInner = inner / max(1e-3, outline);
     gWeights = vec3(uWeights.x, uWeights.y * detail, uWeights.z * detail);
-#ifdef LIGHT_MIST
+#if defined(LIGHT_MIST) || defined(INK_AWAY)
+    // (INK_AWAY: the Empire's world with no mist over it, the survey.)
     // (2026-12-15, Derek: "line thickness is still a bit too harsh… its constant… faraway things dont look very
     // good".) Aerial perspective for the pen, as a painter keeps it: what is far gives up its detail first (the
     // lines inside a shape go by 160 columns), then its outline thins below the near pen's floor and lightens
