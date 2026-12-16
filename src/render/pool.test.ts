@@ -9,6 +9,29 @@ const box = (x: number, color = '#ff8040', ink = 'a') => new MeshBuilder({ ink }
 const VERTS = 36;
 
 describe('VertexPool', () => {
+  test('(Platform 21) fit gives back the spare room and keeps every vertex as it was', () => {
+    const pool = new VertexPool();
+    // Filled until a good deal of its room is spare.
+    let n = 0;
+    while (n < 100 || pool.capacity - pool.count < Math.max(2000, pool.count * 0.2)) pool.put(`s${n}`, n, box(n++));
+    pool.remove('s7');
+    const keep = (p: VertexPool): string[] =>
+      [...p.entries.values()].sort((a, b) => a.key.localeCompare(b.key)).map((e) => `${e.key} ${[...p.position.subarray(e.offset * 3, (e.offset + e.count) * 3)].join(',')} ${[...p.color.subarray(e.offset * 4, (e.offset + e.count) * 4)].join(',')} ${[...p.ink.subarray(e.offset * 2, (e.offset + e.count) * 2)].join(',')}`);
+    const before = keep(pool);
+    const generation = pool.generation;
+        pool.fit();
+    expect(pool.capacity).toBe((n - 1) * VERTS);
+    expect(pool.count).toBe((n - 1) * VERTS);
+    expect(pool.position.length).toBe((n - 1) * VERTS * 3);
+    expect(pool.generation).toBe(generation + 1);
+    expect(keep(pool)).toEqual(before);
+    // Tight already: nothing is made again; and it still grows.
+    pool.fit();
+    expect(pool.generation).toBe(generation + 1);
+    pool.put('more', 1, box(n));
+    expect(pool.count).toBe(n * VERTS);
+  });
+
   test('packs position, normal + sway, colour + pattern, ink id + edge, and the slot', () => {
     const pool = new VertexPool();
     const mesh = new MeshBuilder({ ink: 7 }).setColor([10, 20, 30]).setPattern(PATTERN.marble).setSway(0.5).setEdge(0.25).quad([0, 0, 1], [1, 0, 1], [1, 0, 0], [0, 0, 0]).build();

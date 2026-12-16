@@ -35,6 +35,8 @@ export interface Pinned {
   x: number;
   y: number;
   z: number;
+  /** (World 11) A gun of blocks: how near she comes before it shows its "!" (columns). */
+  sight?: number;
 }
 
 /** What the pins read: the Empire's rules (by `contentOf`) and its foes. */
@@ -54,7 +56,7 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
         close = Math.hypot(g.near.x - her.x, g.near.z - her.z) <= g.near.r + PIN.near;
         near.set(g.wonder, close);
       }
-      if (close) out.push({ id: g.id, x: g.x, y: g.muzzle + PIN.overGun, z: g.z });
+      if (close) out.push({ id: g.id, x: g.x, y: g.muzzle + PIN.overGun, z: g.z, sight: g.sight });
     }
   }
   const fort = contentOf(e, redFort);

@@ -8,8 +8,8 @@ import type { World } from '@/core/world';
 import { randomEdit } from '@/scenario/edits';
 import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
 import { applyEdit } from '@/world/world';
-import { createDistrictResolver, districtsOf } from './districts';
-import type { DressingPlan, NavGraph, ShapePlan } from './plan';
+import { createDistrictResolver, districtsOf, joinNavs } from './districts';
+import { EMPTY_NAV, type DressingPlan, type NavGraph, type NavLink, type ShapePlan } from './plan';
 
 let ow: OneWorld;
 beforeAll(() => {
@@ -68,5 +68,62 @@ describe('district resolve', () => {
     expect(got.dressing).not.toBeNull();
     expect(summary(shape, got.dressing!)).toEqual(summary(fs, fd.dressing));
     navWhole(got.dressing!.nav);
+  });
+});
+
+describe('joined walking graphs (Platform 21)', () => {
+  // A line of n nodes with a door at its first, an interior link from the door's node to the last.
+  const line = (n: number, at: number): NavGraph => {
+    const nodes = Array.from({ length: n }, (_, i) => ({ cell: at + i }) as unknown as NavGraph['nodes'][number]);
+    const links: NavLink[] = [];
+    for (let i = 0; i + 1 < n; i++) links.push({ a: i, b: i + 1, via: 'walk', cost: 0 });
+    links.push({ a: 0, b: n - 1, via: 'interior', cost: 2, structure: at, seconds: 1, doorA: 0, doorB: 0 });
+    const linkStart = new Int32Array(n + 1), linkOf = new Int32Array(links.length * 2);
+    const byNode = Array.from({ length: n }, () => [] as number[]);
+    links.forEach((l, i) => {
+      byNode[l.a]!.push(i);
+      byNode[l.b]!.push(i);
+    });
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      linkStart[i] = k;
+      for (const j of byNode[i]!) linkOf[k++] = j;
+    }
+    linkStart[n] = k;
+    return {
+      ...EMPTY_NAV,
+      nodes,
+      links,
+      nodeAt: new Map(nodes.map((x, i) => [x.cell, i])),
+      linkStart,
+      linkOf,
+      doors: [{ structure: at, cell: at, node: 0, feature: 'd', main: true, hatch: false, drop: 0 }],
+      doorsOf: new Map([[at, [0]]]),
+      part: new Int32Array(n),
+      partFloors: new Int32Array(1),
+      runOf: new Int32Array(links.length).fill(-1),
+    } as NavGraph;
+  };
+  const plain = (g: NavGraph): unknown => ({ links: g.links.map((l) => ({ ...l })), doors: g.doors, nodeAt: [...g.nodeAt], linkOf: [...g.linkOf], linkStart: [...g.linkStart] });
+
+  test('a graph at the same place in the next join brings the same links; one moved is moved again; the joins are as before', () => {
+    const a = line(3, 100), b = line(4, 200), c = line(2, 300);
+    const ab = joinNavs([a, b]);
+    navWhole(ab);
+    // The first is not moved: its own links. The second moved past the first.
+    expect(ab.links[0]).toBe(a.links[0]);
+    expect(ab.links[a.links.length]).toEqual({ a: 3, b: 4, via: 'walk', cost: 0 });
+    expect(ab.links.at(-1)).toEqual({ a: 3, b: 6, via: 'interior', cost: 2, structure: 200, seconds: 1, doorA: 1, doorB: 1 });
+    // c comes after: a's and b's links are the same objects as in the last join.
+    const abc = joinNavs([a, b, c]);
+    navWhole(abc);
+    for (let i = 0; i < ab.links.length; i++) expect(abc.links[i]).toBe(ab.links[i]);
+    // c comes first: b is moved again, to its new place.
+    const cab = joinNavs([c, a, b]);
+    navWhole(cab);
+    expect(cab.links.at(-1)).toEqual({ a: 5, b: 8, via: 'interior', cost: 2, structure: 200, seconds: 1, doorA: 2, doorB: 2 });
+    // And each join is what a join made afresh makes.
+    expect(plain(joinNavs([c, a, b]))).toEqual(plain(cab));
+    expect(plain(joinNavs([a, b, c]))).toEqual(plain(abc));
   });
 });

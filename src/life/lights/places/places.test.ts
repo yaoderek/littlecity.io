@@ -12,6 +12,7 @@ import { checkLines, isContentLines, type ContentLines } from '@/i18n/content';
 import act from '@/life/lights/sea/acts/place.act';
 import type { ActWorld } from '@/life/lights/sea/acts/act';
 import { REGIONS } from '@/world/big/regions';
+import { LOOKOUT, TOWERS } from '@/world/big/towers';
 
 afterAll(() => setMapSize(48));
 
@@ -39,7 +40,9 @@ describe('the places', () => {
 
   it('each pays once, at its place', () => {
     const { empire, api } = her();
-    expect(api.all().length).toBe(REGIONS.reduce((n, r) => n + r.places.length, 0));
+    // (World 11) Every region's place, and the lookout towers (no deal at any).
+    expect(api.all().length).toBe(REGIONS.reduce((n, r) => n + r.places.length, 0) + TOWERS.length);
+    expect(api.all().filter((p) => p.kind === LOOKOUT).every((p) => api.deal(p.id) === null)).toBe(true);
     const earned: { gold: number }[] = [];
     empire.on('earned', (e) => void earned.push(e as { gold: number }));
     const gold = () => empire.gold;

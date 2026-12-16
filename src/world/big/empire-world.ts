@@ -39,6 +39,7 @@ import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthou
 import { CHART_SIZE, NEAR_SIZE } from './chart';
 import { stampWonders, type WorldWonder } from './wonders';
 import { stampPlaces, type WorldPlace } from './places';
+import { stampTowers } from './towers';
 import { REGIONS } from './regions';
 import { geography } from './geography/geography';
 
@@ -428,7 +429,10 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
     }
   }
   // (World 07) The ordinary places, after the wonders: their pieces numbered on from theirs.
-  const placed = withWonders ? stampPlaces({ size, height, material, blocks, floors, edges, nextSeq: stamped.nextSeq }, REGIONS, near.world.seed) : { places: [], nextSeq: stamped.nextSeq };
+  const regional = withWonders ? stampPlaces({ size, height, material, blocks, floors, edges, nextSeq: stamped.nextSeq }, REGIONS, near.world.seed) : { places: [], nextSeq: stamped.nextSeq };
+  // (World 11) The lookout towers, on the ground where each stands (./towers.ts): places of the chart too.
+  const towers = withWonders ? stampTowers({ size, height, material, blocks, floors, edges, nextSeq: regional.nextSeq }, near.world.seed) : { places: [], nextSeq: regional.nextSeq };
+  const placed: { places: WorldPlace[]; nextSeq: number } = { places: [...regional.places, ...towers.places], nextSeq: towers.nextSeq };
   // (World 09) The islands' trees, numbered after everything else (no wonder's or place's number moves): on the
   // islands' own ground only, never inside a wonder's or a place's box.
   let seq = placed.nextSeq;

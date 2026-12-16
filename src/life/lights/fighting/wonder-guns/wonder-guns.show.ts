@@ -8,6 +8,7 @@
 // (2026-12-15, Derek: "have cannons actually turn to face you") A standing gun within WGUN.sight of her, while she
 // is at the helm, swings round to face her at the town cannon's slew, lifted out of the baked world the way
 // ../../../cannon/guns.ts lifts a town's gun; once she is gone it swings back to its rest and is baked in again.
+// (World 11) A lookout's guns turn at their own sight, farther (`sight`).
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationY, translation, type Mat4 } from '@/core/mat4';
@@ -118,7 +119,7 @@ export default defineSystem<State>({
 });
 
 /** The standing guns near her turn to her; the rest swing back to their rest and are baked in. */
-function turn(st: State, standing: readonly { cell: CellKey; x: number; z: number }[], dt: number): void {
+function turn(st: State, standing: readonly { cell: CellKey; x: number; z: number; sight?: number }[], dt: number): void {
   if (!st.shape) return;
   const voyage = seaOf(st.stage)?.voyage;
   const her = voyage?.helm ? voyage.boat : null;
@@ -127,7 +128,7 @@ function turn(st: State, standing: readonly { cell: CellKey; x: number; z: numbe
   const seen = new Set<CellKey>();
   if (her)
     for (const w of standing) {
-      if (Math.hypot(w.x - her.x, w.z - her.z) > WGUN.sight) continue;
+      if (Math.hypot(w.x - her.x, w.z - her.z) > (w.sight ?? WGUN.sight)) continue;
       const gun = st.cannons.get(w.cell);
       if (!gun) continue;
       seen.add(w.cell);
