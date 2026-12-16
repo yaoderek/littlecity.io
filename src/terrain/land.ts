@@ -93,8 +93,11 @@ export function editsOf(t: Terrain): TerrainEdits | undefined {
 const xOf = (i: number): number => i % SIZE_X;
 const zOf = (i: number): number => (i / SIZE_X) | 0;
 
-/** The edited island: base heights with the edits laid over, materials derived (see the file header). */
-export function deriveTerrain(base: Terrain, edits: TerrainEdits): Terrain {
+/**
+ * The edited island: base heights with the edits laid over, materials derived (see the file header). `whole`: always
+ * worked out over the whole island, nothing kept or read from the last one (land-near.test.ts compares the two ways).
+ */
+export function deriveTerrain(base: Terrain, edits: TerrainEdits, whole = false): Terrain {
   const bh = base.height;
   const h = bh.slice();
   for (const [i, v] of edits) {
@@ -109,10 +112,141 @@ export function deriveTerrain(base: Terrain, edits: TerrainEdits): Terrain {
     }
   }
   if (!any) return base;
-  return { seed: base.seed, height: h, material: deriveMaterials(base, h, changed) };
+  // (Platform 19) Worked out from the last island made on this base when only dry land moved since (a dab of Raise
+  // or Dig above the water): the same materials as the whole island's working out, round the moved columns only.
+  const last = !whole && lastDerived?.base === base ? lastDerived : null;
+  const sea: SeaMemo = { toSea: null };
+  let material = last ? deriveNear(base, h, last.terrain, last.sea) : null;
+  if (material) sea.toSea = last!.sea.toSea;
+  material ??= deriveMaterials(base, h, changed, sea);
+  const terrain = { seed: base.seed, height: h, material };
+  if (!whole) lastDerived = { base, terrain, sea };
+  return terrain;
 }
 
-function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): Uint8Array {
+/** (Platform 19) The distance to the sea, worked out once an island's waters ask for it (the same for the same waters). */
+interface SeaMemo {
+  toSea: Int32Array | null;
+}
+/** (Platform 19) The last island derived, its base, and its sea distance if it was asked for. */
+let lastDerived: { base: Terrain; terrain: Terrain; sea: SeaMemo } | null = null;
+/** (Platform 19) More moved columns than this since the last island: the whole island is worked out again. */
+const NEAR_MAX = 4096;
+
+/**
+ * (Platform 19) The materials of an island whose heights `h` differ from `last`'s (derived from the same base) only
+ * on dry land, dry before and after: its waters are the same, so its water's materials are, and a land column's
+ * material reads only its neighbours' heights and the water's (see deriveMaterials). Only the columns within two
+ * of a moved one can differ; null when the waters changed or too much moved.
+ */
+function deriveNear(base: Terrain, h: Uint8Array, last: Terrain, sea: SeaMemo): Uint8Array | null {
+  const lh = last.height, lm = last.material;
+  if (lh.length !== h.length) return null;
+  const moved: number[] = [];
+  for (let i = 0; i < N; i++) {
+    if (h[i] === lh[i]) continue;
+    if (h[i] === 0 || lh[i] === 0 || moved.length >= NEAR_MAX) return null;
+    moved.push(i);
+  }
+  const out = lm.slice();
+  if (moved.length === 0) return out;
+  const bh = base.height, bm = base.material;
+  // `lm` holds the waters' materials (the land rules read only those of `m`).
+  const rules = landRules(base, h, lm, sea);
+  const dirtyAt = (i: number): boolean => {
+    const x = xOf(i), z = zOf(i);
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!inColumnBounds(x + dx, z + dz)) continue;
+        const j = columnIndex(x + dx, z + dz);
+        if (h[j] !== bh[j]) return true;
+        if ((dx === 0 || dz === 0) && h[j] === 0 && lm[j] !== bm[j]) return true;
+      }
+    }
+    return false;
+  };
+  const pre = new Map<number, number>();
+  const preAt = (j: number): number => {
+    let v = pre.get(j);
+    if (v !== undefined) return v;
+    v = h[j] === 0 ? lm[j]! : dirtyAt(j) ? rules.mat(j) : bm[j]!;
+    pre.set(j, v);
+    return v;
+  };
+  const near = new Set<number>();
+  for (const i of moved) {
+    const x = xOf(i), z = zOf(i);
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (inColumnBounds(x + dx, z + dz)) near.add(columnIndex(x + dx, z + dz));
+  }
+  for (const i of near) {
+    if (h[i] === 0) continue;
+    out[i] = h[i]! >= 3 && dirtyAt(i) ? rules.soft(i, preAt) : preAt(i);
+  }
+  return out;
+}
+
+/**
+ * A dry column's material before the softening (`mat`, for a column worked out again), and after it (`soft`, given
+ * the materials before it round about): generator 2's rules, as the file header says. `m` is read only on water.
+ */
+function landRules(base: Terrain, h: Uint8Array, m: Uint8Array, sea: SeaMemo): { mat(i: number): number; soft(i: number, pre: (j: number) => number): number } {
+  const bh = base.height;
+  const bm = base.material;
+  const at = (x: number, z: number): number => (inColumnBounds(x, z) ? h[columnIndex(x, z)]! : 0);
+  const isSea = (i: number): boolean => h[i] === 0 && m[i] !== MAT_RIVER && m[i] !== MAT_POND;
+  const seaDistance = (i: number): number => (sea.toSea ??= distanceFrom(isSea))[i]!;
+  const seed = base.seed;
+  const rimDrop = ISLAND2.rockRimDrop;
+  return {
+    mat(i) {
+      const x = xOf(i), z = zOf(i);
+      const here = h[i]!;
+      let bySea = false, byRiver = false, drop = 0, highest = true;
+      for (const [dx, dz] of D4) {
+        const nx = x + dx, nz = z + dz;
+        const v = at(nx, nz);
+        drop = Math.max(drop, here - v);
+        if (v > here) highest = false;
+        if (v !== 0 || !inColumnBounds(nx, nz)) continue;
+        const j = columnIndex(nx, nz);
+        if (m[j] === MAT_RIVER) byRiver = true;
+        else if (m[j] !== MAT_POND) bySea = true;
+      }
+      const same = here === bh[i];
+      if (here === 1) {
+        // A pond in the fields has grass banks, as a river inland does; the sea has a beach.
+        if (bySea) return MAT.sand;
+        if (byRiver) return seaDistance(i) >= 0 && seaDistance(i) <= 3 ? MAT.sand : same && bm[i] === MAT.sand ? MAT.sand : MAT.grass;
+        return MAT.grass;
+      }
+      if (here < 3) return MAT.grass;
+      if (same && bm[i] === MAT.rock) return bm[i]!;
+      const n = fbm(seed, 'rock', x, z, 4);
+      let rock = false;
+      if (drop >= rimDrop && n > 0.28) rock = true;
+      if (byRiver) rock = true;
+      if (here >= LAND_MAX - 1 || (here >= 7 && n > 0.3) || (here >= 5 && highest && n > 0.42)) rock = true;
+      return rock ? MAT.rock : same && bm[i] !== MAT.sand ? bm[i]! : MAT.grass;
+    },
+    soft(i, pre) {
+      // Soften, as the generator does: a lone grass column ringed by rock goes to rock, a lone rock column in grass to grass.
+      const x = xOf(i), z = zOf(i);
+      let rocky = 0, sides = 0;
+      for (const [dx, dz] of D4) {
+        const nx = x + dx, nz = z + dz;
+        if (!inColumnBounds(nx, nz) || h[columnIndex(nx, nz)] === 0) continue;
+        sides++;
+        if (pre(columnIndex(nx, nz)) === MAT.rock) rocky++;
+      }
+      const here = pre(i);
+      if (here === MAT.grass && sides >= 3 && rocky >= sides) return MAT.rock;
+      if (here === MAT.rock && rocky === 0 && sides === 4 && !(h[i] === bh[i] && bm[i] === MAT.rock)) return MAT.grass;
+      return here;
+    },
+  };
+}
+
+function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array, sea: SeaMemo): Uint8Array {
   const bh = base.height;
   const bm = base.material;
   const m = bm.slice();
@@ -178,60 +312,16 @@ function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): Uin
       }
     }
   }
-  const isSea = (i: number): boolean => h[i] === 0 && m[i] !== MAT_RIVER && m[i] !== MAT_POND;
-  let toSea: Int32Array | null = null;
-  const seaDistance = (i: number): number => (toSea ??= distanceFrom(isSea))[i]!;
-  const seed = base.seed;
-  const rimDrop = ISLAND2.rockRimDrop;
+  const rules = landRules(base, h, m, sea);
   for (let i = 0; i < N; i++) {
     if (!dirty[i] || h[i] === 0) continue;
-    const x = xOf(i), z = zOf(i);
-    const here = h[i]!;
-    let bySea = false, byRiver = false, drop = 0, highest = true;
-    for (const [dx, dz] of D4) {
-      const nx = x + dx, nz = z + dz;
-      const v = at(nx, nz);
-      drop = Math.max(drop, here - v);
-      if (v > here) highest = false;
-      if (v !== 0 || !inColumnBounds(nx, nz)) continue;
-      const j = columnIndex(nx, nz);
-      if (m[j] === MAT_RIVER) byRiver = true;
-      else if (m[j] !== MAT_POND) bySea = true;
-    }
-    const same = here === bh[i];
-    if (here === 1) {
-      // A pond in the fields has grass banks, as a river inland does; the sea has a beach.
-      if (bySea) m[i] = MAT.sand;
-      else if (byRiver) m[i] = seaDistance(i) >= 0 && seaDistance(i) <= 3 ? MAT.sand : same && bm[i] === MAT.sand ? MAT.sand : MAT.grass;
-      else m[i] = MAT.grass;
-      continue;
-    }
-    if (here < 3) {
-      m[i] = MAT.grass;
-      continue;
-    }
-    if (same && bm[i] === MAT.rock) continue;
-    const n = fbm(seed, 'rock', x, z, 4);
-    let rock = false;
-    if (drop >= rimDrop && n > 0.28) rock = true;
-    if (byRiver) rock = true;
-    if (here >= LAND_MAX - 1 || (here >= 7 && n > 0.3) || (here >= 5 && highest && n > 0.42)) rock = true;
-    m[i] = rock ? MAT.rock : same && bm[i] !== MAT.sand ? bm[i]! : MAT.grass;
+    m[i] = rules.mat(i);
   }
-  // Soften, as the generator does: a lone grass column ringed by rock goes to rock, a lone rock column in grass to grass.
+  const before = (j: number): number => m[j]!;
   const next = m.slice();
   for (let i = 0; i < N; i++) {
     if (!dirty[i] || h[i]! < 3) continue;
-    const x = xOf(i), z = zOf(i);
-    let rocky = 0, sides = 0;
-    for (const [dx, dz] of D4) {
-      const nx = x + dx, nz = z + dz;
-      if (!inColumnBounds(nx, nz) || h[columnIndex(nx, nz)] === 0) continue;
-      sides++;
-      if (m[columnIndex(nx, nz)] === MAT.rock) rocky++;
-    }
-    if (m[i] === MAT.grass && sides >= 3 && rocky >= sides) next[i] = MAT.rock;
-    else if (m[i] === MAT.rock && rocky === 0 && sides === 4 && !(h[i] === bh[i] && bm[i] === MAT.rock)) next[i] = MAT.grass;
+    next[i] = rules.soft(i, before);
   }
   return next;
 }

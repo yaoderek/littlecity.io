@@ -676,9 +676,38 @@ interface RiverField {
 }
 const riverFields = new WeakMap<Terrain, RiverField | null>();
 
+/** (Platform 19) The last island a field was worked out for, and its field. */
+let lastRivers: { t: Terrain; f: RiverField | null } | null = null;
+
+/**
+ * (Platform 19) The field reads only which columns are water and which are river: an island that differs from the
+ * last one only in the heights of dry land (a dab of Raise or Dig above the water) has the same field.
+ */
+function sameWaters(a: Terrain, b: Terrain): boolean {
+  const n = a.height.length;
+  if (b.height.length !== n) return false;
+  const ah = a.height, bh = b.height, am = a.material, bm = b.material;
+  for (let i = 0; i < n; i++) {
+    if ((ah[i] === 0) !== (bh[i] === 0)) return false;
+    if ((am[i] === MAT_RIVER) !== (bm[i] === MAT_RIVER)) return false;
+  }
+  return true;
+}
+
 /** Where the rivers are and which way they flow, for the whole island (null if it has no river). */
 function riverField(t: Terrain): RiverField | null {
   if (riverFields.has(t)) return riverFields.get(t)!;
+  if (lastRivers && lastRivers.t !== t && sameWaters(lastRivers.t, t)) {
+    riverFields.set(t, lastRivers.f);
+    lastRivers = { t, f: lastRivers.f };
+    return lastRivers.f;
+  }
+  const f = workRiverField(t);
+  lastRivers = { t, f };
+  return f;
+}
+
+function workRiverField(t: Terrain): RiverField | null {
   const n = SIZE_X * SIZE_Z;
   const isRiver = (i: number): boolean => t.material[i] === MAT_RIVER;
   let any = false;

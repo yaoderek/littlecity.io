@@ -99,13 +99,13 @@ try {
   // drag's end (`--to x,y`). The ray meets the ground where a level's plane lands on a column of that height.
   const [ax, ay] = String(flags.at ?? '700,650').split(',').map(Number);
   const [bx, by] = String(flags.to ?? '420,690').split(',').map(Number);
-  const spot = await page.evaluate(([ax, ay, bx, by]) => {
+  const find = () => page.evaluate(([ax, ay, bx, by]) => {
     const lc = window.__lc;
     const t = lc.terrain();
     const n = Math.round(Math.sqrt(t.height.length));
     const under = (px, py) => {
       const ray = lc.view.screenToRay(px, py);
-      for (let lv = 6; lv >= 0; lv--) {
+      for (let lv = 10; lv >= 0; lv--) {
         const k = (lv * 0.8 - ray.origin[1]) / ray.dir[1];
         const x = Math.floor(ray.origin[0] + ray.dir[0] * k), z = Math.floor(ray.origin[2] + ray.dir[2] * k);
         if (t.height[x + z * n] === lv) return [x, z, lv];
@@ -114,6 +114,11 @@ try {
     };
     return { n, a: under(ax, ay), b: under(bx, by) };
   }, [ax, ay, bx, by]);
+  let spot = await find();
+  for (let i = 0; i < 5 && !spot.a; i++) {
+    await page.waitForTimeout(1000);
+    spot = await find();
+  }
   if (!spot.a) throw new Error('no ground under the point');
   spot.from = [ax, ay];
   spot.to = [bx, by];
