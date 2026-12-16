@@ -31,6 +31,16 @@ export const VEIL_DAY = 0.32;
  */
 export const VEIL_WATER = 0.035;
 export const VEIL_NIGHT = 0.4;
+/**
+ * (Sea 25, Derek 2026-12-16: "Exploring an area via boat should light it up somewhat ... clear the haze a bit. It's not
+ * buildable, nor in your kingdom yet, but it should still be shown.") The sea she has explored past lit water: the
+ * third state between the mist and lit water. A thin bright haze in the cloud's own sunlit tone lies over it (this
+ * much of it by the lit edge, `far` out where the sea is darkest), so her voyages leave a lighter lane through the
+ * bank. (Before, it was the dark water's umber and plum laid deep: her track read as a dark stain.) At a helm the
+ * dark water is still laid round her, `round` columns (full within the first, gone by the second): her lamp's warning.
+ * On the map (./worldmap-pass.ts) the haze over it is `map`: the map draws the sea in its own colours.
+ */
+export const SEEN_SEA = { near: 0.55, far: 0.66, round: [24, 44], map: 0.3 } as const;
 /** Seconds newly explored ground takes to come out of the mist. */
 export const SEEN_EASE = 0.4;
 /** Steps of the edge's distance a column (in r, about 128). */
@@ -608,6 +618,15 @@ float seaAcross(vec2 eye, vec2 dir){
   return best;
 }
 float seaHeavy(){ return uSeaHeavy.x * seaOn(); }
+// (Sea 25) How near her boat a point is while her lamp is out (at a helm), 0 to 1: the dark water darkens round her
+// there as she sails past her light (the lamp's warning, in plain sight); elsewhere, and once she has left the helm,
+// what she explored is the light lane (SEEN_SEA).
+// (Her lamp is told only at a helm, src/life/lights/sea/start.ts; untold it is the whole clearing, LAMP_FULL, as it is
+// in lit water, where there is no dark to lay: so the dark comes round her as her lamp dims.)
+float seaNear(vec2 xz){
+  if (uSeaLamp <= 0.0) return 0.0;
+  return (1.0 - smoothstep(${(LAMP_FULL - 2).toFixed(1)}, ${(LAMP_FULL - 0.01).toFixed(2)}, uSeaLamp)) * (1.0 - smoothstep(${SEEN_SEA.round[0].toFixed(1)}, ${SEEN_SEA.round[1].toFixed(1)}, length(xz - uMistLamps[0].xy)));
+}
 // How far into the dark a point is, 0 to 1 (full at the first lamp's end).
 float seaDark(){ return smoothstep(0.0, 42.0, gSeaEdge); }
 // Sea, order 03b. The water itself turns sooner than the cloud: lit water ends along a soft line a few columns
@@ -693,11 +712,16 @@ float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   // the pool of her lamp; in a heavy sea long swells roll through it (bands of that veil, a column a second).
   // (03b: the veil there is the dark water's own colour, laid deep: umber by the lit edge, plum far out, never the
   // day's blue greyed. mistTone gives it its colour; the swells are light and shade in it.)
+  // (Sea 25: a thin bright haze, SEEN_SEA, no longer the dark water laid deep.)
   float dk = seaDark();
-  veil += water * (1.0 - 0.7 * gSeaPool) * (0.78 * seaShut() + 0.14 * dk + seaHeavy() * 0.04 * seaSwell(xz) * smoothstep(0.0, 6.0, gSeaEdge));
-  // (Slice 03d) Seen from lit water (gSeaFair) that veil closes whole, as the bank does: through it a sixth of the
-  // blue showed and dimmed the bank's foot into a dusty band round the lit water.
-  veil = mix(veil, 1.0, water * gSeaFair * seaShut() * (1.0 - gSeaPool));
+  float here = seaNear(xz);
+  float lane = ${(SEEN_SEA.near - VEIL_WATER).toFixed(3)} * seaShut() + ${(SEEN_SEA.far - SEEN_SEA.near).toFixed(3)} * dk;
+  float deep = 0.78 * seaShut() + 0.14 * dk;
+  veil += water * (1.0 - 0.7 * gSeaPool) * (mix(lane, deep, here) + seaHeavy() * 0.04 * seaSwell(xz) * smoothstep(0.0, 6.0, gSeaEdge));
+  // (Slice 03d) Seen from lit water (gSeaFair) that veil closes a little more, as the bank does: through it a sixth
+  // of the blue showed and dimmed the bank's foot into a dusty band round the lit water. (Sea 25: never whole, or
+  // her explored lane is gone from the home harbour.)
+  veil = mix(veil, mix(${SEEN_SEA.far.toFixed(2)}, 1.0, here), water * gSeaFair * seaShut() * (1.0 - gSeaPool));
   // Inside lit water the cloud stands thin over the sea (it shows through a little); her lamp washes the water warm.
   float thin = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * seaOn() * water;
   // (03e: half as much as it did. A sixth of a deep blue sea through cream cloud greyed it.)
@@ -750,10 +774,10 @@ vec3 mistTone(float mott){
   float warm = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * seaOn();
   vec3 c = mix(cShade, cLit, lift) * mix(vec3(1.0), vec3(1.03, 1.0, 0.94), warm);
   c = mix(c, cRim, uCloudRim.a * top * smoothstep(0.45, 0.75, mott + 0.2));
-  // Over what she has explored out there the veil is the dark water itself (03b): a warm umber by the lit edge
-  // deepening to plum far out, in soft slow patches so it is never one flat tone; in a heavy sea each swell's
-  // crest is a shade lighter and warmer and its trough a shade deeper.
-  // (Along the lit edge the first columns are peach, the dusk lying on the water, as light as the blue beside
+  // Over what she has explored out there the veil is a lane of thin sunlit haze (Sea 25, below). Round her at a helm
+  // it is the dark water itself (03b): a warm umber by the lit edge deepening to plum far out, in soft slow patches so
+  // it is never one flat tone; in a heavy sea each swell's crest is a shade lighter and warmer and its trough a shade
+  // deeper. (Along the lit edge the first columns are peach, the dusk lying on the water, as light as the blue beside
   // them: blue met by a plain umber would pass through lilac-grey.)
   float du = seaDusk();
   vec3 wt = mix(vec3(0.58, 0.38, 0.29), vec3(0.44, 0.25, 0.3), smoothstep(0.1, 1.0, dk));
@@ -766,7 +790,13 @@ vec3 mistTone(float mott){
   // more apricot: the blue fades into the bank through light warm tones only, never darker than the cloud. (By the lit
   // edge a touch peachier still, so the blue showing through the closing veil warms instead of greying.)
   vec3 fair = c * mix(vec3(1.0, 0.945, 0.86), vec3(1.0, 0.96, 0.9), smoothstep(0.0, 0.9, du));
-  c = mix(c, mix(wt * hour, fair, gSeaFair), 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
+  // (Sea 25) Explored water is no longer the dark water's umber and plum: the haze over it is a sunlit cream, even
+  // (no shaded undersides: the bank is thinned there), a shade more apricot far out, the swells light and shade in it.
+  // By night the night's cloud. So her track is a lighter lane through the bank, never a dark stain.
+  vec3 lane = mix(vec3(1.0, 0.91, 0.76) * hour, vec3(0.36, 0.25, 0.42), nightK) * mix(vec3(1.0), vec3(0.99, 0.93, 0.84), smoothstep(0.3, 1.0, dk));
+  lane = lane * (1.0 + 0.08 * sw) + vec3(0.02, 0.012, 0.0) * max(sw, 0.0);
+  lane = mix(lane, wt * hour, seaNear(gSeaAt));
+  c = mix(c, mix(lane, fair, gSeaFair), 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
   // Her lamp: warm gold on the water and on the mist round her.
   c = mix(c, vec3(1.0, 0.84, 0.56) * mix(hour, 1.0, 0.6), gSeaPool * 0.7);
   return c + gMistGlint * 0.06;

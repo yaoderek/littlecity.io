@@ -1576,8 +1576,10 @@ export function startSea(host: SeaHost): Sea {
         torch.hidden = false;
         torch.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       } else torch.hidden = true;
-      // The boat's lamp where she lies: its pool as wide as her lamp is long.
-      setLampReach(voyage.repaired ? voyage.lamp : null);
+      // The boat's lamp at a helm: its pool as wide as her lamp is long. (Sea 25: only at a helm, where the dark water
+      // round her is her lamp's warning; left, what she explored is the light lane of explored sea, render/mist.ts
+      // SEEN_SEA, and a boat lying out of the helm is not drawn.)
+      setLampReach(voyage.repaired && voyage.helm ? voyage.lamp : null);
       host.setBoat(voyage.repaired ? { x: b.x, z: b.z } : null);
       // The sea as the mist is told it: the lit lights nearest her, and how heavy the sea is (eased).
       heavyShown += ((voyage.helm ? voyage.heavy : 0) - heavyShown) * Math.min(1, dt * 0.7);

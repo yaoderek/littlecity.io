@@ -11,6 +11,9 @@ import { depthIn } from '@/empire/voyage/solid';
 import { hullGap } from '@/empire/voyage/sailing';
 import { wreckBox } from '@/empire/voyage/wreck';
 import { NOTHING, sailStops, type Place } from './stops';
+import explored from './explored.scene';
+import farGulls from './far-gulls.scene';
+import wreckSide, { WRECK_SIDE_GAP } from './wreck-side.scene';
 
 const NOW = 1_700_000_000_000;
 
@@ -53,5 +56,42 @@ describe('the helm stops only against what is drawn (seed 7)', () => {
       }
       expect(depthIn(solid, her)).toBeGreaterThan(1);
     }
+  });
+});
+
+describe("Sea 25's prepared scenes open as the shell opens them", () => {
+  test('wreck-side: the first boat clear of everything, a third of a column off the wreck as drawn; held W she sails on past it', () => {
+    const r = readyScene(wreckSide.from, 7, NOW, [], wreckSide);
+    const lying = r.boot.state.voyage as { x: number; z: number; heading: number };
+    expect(lying).toBeTruthy();
+    const size = r.boot.plan.size;
+    const wrecks = r.boot.plan.finds.filter((f) => f.kind === 'wreck');
+    const { solid } = solidOf(size, r.boot.terrain.height, [], wrecks);
+    const her = { ...lying, long: 3.1, beam: 1.25 };
+    expect(depthIn(solid, her)).toBe(0);
+    const gap = Math.min(...wrecks.map((f) => hullGap(her, wreckBox(r.boot.terrain.height, size, f, 7))));
+    expect(gap).toBeGreaterThan(WRECK_SIDE_GAP - 0.05);
+    expect(gap).toBeLessThan(WRECK_SIDE_GAP + WRECK_PAD + 0.05);
+    expect(r.look).toMatchObject({ on: 'boat', x: lying.x, z: lying.z });
+  });
+
+  test('explored: her track explored past lit water, the view far back over it', () => {
+    const r = readyScene(explored.from, 7, NOW, [], explored);
+    const seen = r.boot.seen;
+    const size = r.boot.plan.size;
+    let n = 0;
+    for (let i = 0; i < seen.length; i++) if (seen[i]) n++;
+    // (More than the voyage scene's own: a swath 32 wide along about a hundred columns.)
+    const base = readyScene('voyage', 7, NOW, []).boot.seen.reduce((a, v) => a + (v ? 1 : 0), 0);
+    expect(n - base).toBeGreaterThan(1500);
+    expect(r.look.zoom).toBeLessThan(0.6);
+    expect(size).toBeGreaterThan(0);
+  });
+
+  test('far-gulls: the nearest survivor town seen, the view on its harbour', () => {
+    const r = readyScene(farGulls.from, 7, NOW, [], farGulls);
+    const town = r.boot.plan.towns.find((t) => Math.hypot(t.berth.x - r.look.x, t.berth.z - r.look.z) < 1);
+    expect(town).toBeTruthy();
+    expect(r.boot.seen[Math.floor(town!.berth.x) + Math.floor(town!.berth.z) * r.boot.plan.size]).toBeTruthy();
   });
 });
