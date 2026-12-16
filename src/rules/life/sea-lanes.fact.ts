@@ -205,20 +205,17 @@ function laneFrom(kind: 'loop' | 'shuttle', points: [number, number][], width: n
 /**
  * The lane for a terrain and the blocks standing on it. Pure.
  */
-export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>): SeaLane {
-  const obstacle = new Uint8Array(SIZE_X * SIZE_Z);
+export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>, keep = true): SeaLane {
   let cx = 0, cz = 0, land = 0;
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
     for (let x = SCAN_X0; x < SCAN_X1; x++) {
       if (terrain.height[columnIndex(x, z)]! > 0) {
-        obstacle[columnIndex(x, z)] = 1;
         cx += x + 0.5;
         cz += z + 0.5;
         land++;
       }
     }
   }
-  for (const cell of kinds.keys()) obstacle[columnIndex(keyX(cell), keyZ(cell))] = 1;
   if (land === 0) {
     cx = (SCAN_X0 + SCAN_X1) / 2;
     cz = (SCAN_Z0 + SCAN_Z1) / 2;
@@ -230,22 +227,42 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>)
   const reverse = (terrain.seed & 1) === 1;
   // (Perf, Lights: the lane is a function of the obstacles and these; a house placed ashore changes none of
   // them, and the district it stands in is dressed again on every edit. The last few lanes are kept.)
+  // (Platform 19b) Of the obstacles, the lane reads those in the scan box and the columns round it (whether one in the
+  // box is at the water's edge): the key is that window, not the whole map's million columns, and a lane is kept for
+  // each of the big chart's districts (each asks in a box of its own).
+  const wx0 = Math.max(0, SCAN_X0 - 1), wz0 = Math.max(0, SCAN_Z0 - 1), wx1 = Math.min(SIZE_X, SCAN_X1 + 1), wz1 = Math.min(SIZE_Z, SCAN_Z1 + 1);
+  const ww = Math.max(0, wx1 - wx0);
+  const window = new Uint8Array(ww * Math.max(0, wz1 - wz0));
+  for (let z = wz0; z < wz1; z++) for (let x = wx0; x < wx1; x++) if (terrain.height[columnIndex(x, z)]! > 0) window[x - wx0 + (z - wz0) * ww] = 1;
+  for (const cell of kinds.keys()) {
+    const x = keyX(cell), z = keyZ(cell);
+    if (x >= wx0 && x < wx1 && z >= wz0 && z < wz1) window[x - wx0 + (z - wz0) * ww] = 1;
+  }
   const salt = `${reverse}|${cx}|${cz}|${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}|${BOATS.laneClear}|${BOATS.laneEdge}|${BOATS.laneMin}`;
-  const hash = maskHash(obstacle);
-  const hit = lanes.findIndex((l) => l.hash === hash && l.salt === salt && sameBytes(l.obstacle, obstacle));
+  const hash = maskHash(window);
+  const hit = keep ? lanes.findIndex((l) => l.hash === hash && l.salt === salt && sameBytes(l.obstacle, window)) : -1;
   if (hit >= 0) {
+    laneWays.kept++;
     const [l] = lanes.splice(hit, 1);
     lanes.unshift(l!);
     return l!.lane;
   }
+  const obstacle = new Uint8Array(SIZE_X * SIZE_Z);
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (terrain.height[columnIndex(x, z)]! > 0) obstacle[columnIndex(x, z)] = 1;
+  for (const cell of kinds.keys()) obstacle[columnIndex(keyX(cell), keyZ(cell))] = 1;
   const lane = laneOf(obstacle, cx, cz, reverse);
-  lanes.unshift({ hash, salt, obstacle, lane });
-  if (lanes.length > 4) lanes.pop();
+  if (!keep) return lane;
+  lanes.unshift({ hash, salt, obstacle: window, lane });
+  if (lanes.length > LANES_KEPT) lanes.pop();
   return lane;
 }
 
-/** Lanes worked out lately, newest first (read only). */
+/** Lanes worked out lately, newest first (read only); `obstacle` is the window of them the lane reads. */
 const lanes: { hash: number; salt: string; obstacle: Uint8Array; lane: SeaLane }[] = [];
+const LANES_KEPT = 64;
+
+/** (Platform 19b) Lanes kept (sea-lanes-kept.test.ts). */
+export const laneWays = { kept: 0 };
 
 function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean): SeaLane {
   const need = BOATS.laneClear + MARGIN;

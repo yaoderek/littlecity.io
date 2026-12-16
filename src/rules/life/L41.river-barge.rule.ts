@@ -17,7 +17,7 @@ import { hash } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { MAT_RIVER } from '@/terrain/terrain2';
-import { graphFrom, routeTo, seaField, type Pt } from './ship-routes';
+import { graphFrom, landMask, routeTo, seaField, type Pt } from './ship-routes';
 
 /** A barge's half-beam for keeping off the banks. */
 export const BARGE_CLEAR = 0.45;
@@ -40,8 +40,7 @@ export interface RiverRun {
  * to pass under, the mast lowered (barge.ts).
  */
 export function lowObstacles(f: Facts): Uint8Array {
-  const m = new Uint8Array(SIZE_X * SIZE_Z);
-  for (let i = 0; i < m.length; i++) if (f.terrain.height[i]! > 0) m[i] = 1;
+  const m = landMask(f.terrain.height, SIZE_X * SIZE_Z);
   for (const c of f.kinds.keys()) if (keyY(c) <= 1) m[columnIndex(keyX(c), keyZ(c))] = 1;
   return m;
 }

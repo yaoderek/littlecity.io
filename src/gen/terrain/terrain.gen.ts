@@ -676,66 +676,216 @@ interface RiverField {
 }
 const riverFields = new WeakMap<Terrain, RiverField | null>();
 
-/** (Platform 19) The last island a field was worked out for, and its field. */
-let lastRivers: { t: Terrain; f: RiverField | null } | null = null;
+/** (Platform 19) The last island a field was worked out for, its field, and how many river columns it has. */
+let lastRivers: { t: Terrain; f: RiverField | null; rivers: number } | null = null;
 /** (Platform 19) Water this far (columns, either way) from every river cannot move the river's field. */
 const RIVER_CLEAR = 8;
+/** (Platform 19b) More columns changed than this since the last island: the field is worked out whole. */
+const RIVER_NEAR_MAX = 4096;
+
+const riverCount = (t: Terrain): number => {
+  let k = 0;
+  for (let i = 0; i < t.material.length; i++) if (t.material[i] === MAT_RIVER) k++;
+  return k;
+};
 
 /**
- * (Platform 19) The field reads only which columns are water and which are river, and only within a few steps of a
- * river: the shallows fan out four steps from its mouth (`riv`), and the flow and its smoothing read a column or two
- * past them. An island whose rivers are the last one's, and whose water differs only further than RIVER_CLEAR from
- * every river (a dab of Dig or Raise on dry land, or at a coast away from the rivers), has the same field.
+ * (Platform 19b) The columns where `b` is water and `a` is not (or the other way), or one is river and the other not:
+ * all the field reads. Four columns at a time where the tables allow. Null when more than RIVER_NEAR_MAX.
  */
-function sameRivers(a: Terrain, b: Terrain): boolean {
-  const n = a.height.length;
-  if (b.height.length !== n) return false;
+function riverChanges(a: Terrain, b: Terrain): number[] | null {
   const ah = a.height, bh = b.height, am = a.material, bm = b.material;
-  const wet: number[] = [];
-  for (let i = 0; i < n; i++) {
-    if ((am[i] === MAT_RIVER) !== (bm[i] === MAT_RIVER)) return false;
-    if ((ah[i] === 0) !== (bh[i] === 0)) {
-      if (wet.length > 256) return false;
-      wet.push(i);
+  const out: number[] = [];
+  const at = (i: number): boolean => {
+    if ((ah[i] === 0) === (bh[i] === 0) && (am[i] === MAT_RIVER) === (bm[i] === MAT_RIVER)) return true;
+    out.push(i);
+    return out.length <= RIVER_NEAR_MAX;
+  };
+  const n = ah.length;
+  const words = [ah, bh, am, bm].every((v) => v.byteOffset % 4 === 0) ? n >> 2 : 0;
+  if (words) {
+    const ah4 = new Uint32Array(ah.buffer, ah.byteOffset, words), bh4 = new Uint32Array(bh.buffer, bh.byteOffset, words);
+    const am4 = new Uint32Array(am.buffer, am.byteOffset, words), bm4 = new Uint32Array(bm.buffer, bm.byteOffset, words);
+    for (let w = 0; w < words; w++) {
+      if (ah4[w] === bh4[w] && am4[w] === bm4[w]) continue;
+      for (let i = w * 4; i < w * 4 + 4; i++) if (!at(i)) return null;
     }
   }
-  for (const i of wet) {
-    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
-    for (let dz = -RIVER_CLEAR; dz <= RIVER_CLEAR; dz++) {
-      for (let dx = -RIVER_CLEAR; dx <= RIVER_CLEAR; dx++) {
-        if (inColumnBounds(x + dx, z + dz) && bm[columnIndex(x + dx, z + dz)] === MAT_RIVER) return false;
-      }
-    }
-  }
-  return true;
+  for (let i = words * 4; i < n; i++) if (!at(i)) return null;
+  return out;
 }
 
 /** Where the rivers are and which way they flow, for the whole island (null if it has no river). */
 function riverField(t: Terrain): RiverField | null {
   if (riverFields.has(t)) return riverFields.get(t)!;
-  if (lastRivers && lastRivers.t !== t && sameRivers(lastRivers.t, t)) {
-    riverFields.set(t, lastRivers.f);
-    lastRivers = { t, f: lastRivers.f };
-    return lastRivers.f;
+  const last = lastRivers;
+  if (last && last.t !== t && last.t.height.length === t.height.length) {
+    const changes = riverChanges(last.t, t);
+    const near = changes && riverFieldNear(last, t, changes);
+    if (near) {
+      if (near.f !== last.f) riverWays.near++;
+      riverFields.set(t, near.f);
+      lastRivers = { t, f: near.f, rivers: near.rivers };
+      return near.f;
+    }
   }
   const f = workRiverField(t);
-  lastRivers = { t, f };
+  riverWays.whole++;
+  lastRivers = { t, f, rivers: f ? riverCount(t) : 0 };
   return f;
 }
+
+/**
+ * (Platform 19b) The field of `t` from the last island's, given the columns where water or river differ (`changes`),
+ * exactly as worked out whole; null when it is not worked out here (no field before, or too much to look at).
+ *
+ * The field reads, round a column: the flow's potential four steps off (the gradient, and three smoothing passes), one
+ * more for land under a bank. The potential is the distance out to sea from a river, which matters only up to six (the
+ * shallows reach four, a step of the gradient is at most three), and up a river from its mouth, which reads the whole
+ * river. So a change can move the field within twelve of it, and within six of every river it touches (a river joined
+ * to the changed columns, or beside them): those columns are worked out in a window round them, wide enough (twelve
+ * more, and every river near them whole) that the window's values are the whole island's; the rest is the last field.
+ */
+function riverFieldNear(last: { t: Terrain; f: RiverField | null; rivers: number }, t: Terrain, changes: readonly number[]): { f: RiverField | null; rivers: number } | null {
+  const f0 = last.f;
+  if (!f0) return null;
+  if (changes.length === 0) return { f: f0, rivers: last.rivers };
+  const m = t.material, om = last.t.material;
+  let rivers = last.rivers;
+  for (const i of changes) rivers += (m[i] === MAT_RIVER ? 1 : 0) - (om[i] === MAT_RIVER ? 1 : 0);
+  if (rivers <= 0) return { f: null, rivers: 0 };
+  const isRiver = (i: number): boolean => m[i] === MAT_RIVER;
+  const box = (i: number, r: number, f: (j: number) => void): void => {
+    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+    for (let zz = Math.max(0, z - r); zz <= Math.min(SIZE_Z - 1, z + r); zz++) for (let xx = Math.max(0, x - r); xx <= Math.min(SIZE_X - 1, x + r); xx++) f(xx + zz * SIZE_X);
+  };
+  // (Platform 19) Water that changed far from every river, no river changed: the same field.
+  if (changes.every((i) => (om[i] === MAT_RIVER) === isRiver(i))) {
+    let near = false;
+    for (const i of changes) {
+      box(i, RIVER_CLEAR, (j) => {
+        if (isRiver(j)) near = true;
+      });
+      if (near) break;
+    }
+    if (!near) return { f: f0, rivers };
+  }
+  // The rivers the change touches, whole.
+  const inRiver = new Set<number>();
+  const riverBox = [SIZE_X, SIZE_Z, -1, -1];
+  const walkRiver = (from: number): boolean => {
+    if (inRiver.has(from)) return true;
+    const run = [from];
+    inRiver.add(from);
+    for (let k = 0; k < run.length; k++) {
+      const i = run[k]!, x = i % SIZE_X, z = (i / SIZE_X) | 0;
+      riverBox[0] = Math.min(riverBox[0]!, x);
+      riverBox[1] = Math.min(riverBox[1]!, z);
+      riverBox[2] = Math.max(riverBox[2]!, x);
+      riverBox[3] = Math.max(riverBox[3]!, z);
+      for (const j of [x + 1 < SIZE_X ? i + 1 : -1, x > 0 ? i - 1 : -1, z + 1 < SIZE_Z ? i + SIZE_X : -1, z > 0 ? i - SIZE_X : -1]) {
+        if (j >= 0 && !inRiver.has(j) && isRiver(j)) {
+          inRiver.add(j);
+          run.push(j);
+        }
+      }
+      if (inRiver.size > RIVER_NEAR_MAX * 16) return false;
+    }
+    return true;
+  };
+  for (const c of changes) {
+    let ok = true;
+    box(c, 2, (j) => {
+      if (ok && isRiver(j)) ok = walkRiver(j);
+    });
+    if (!ok) return null;
+  }
+  const touched = [...inRiver];
+  // The columns worked out again (R): twelve round a change, six round a river it touches.
+  const R = [SIZE_X, SIZE_Z, -1, -1];
+  const grow = (b: number[], x0: number, z0: number, x1: number, z1: number): void => {
+    b[0] = Math.min(b[0]!, x0);
+    b[1] = Math.min(b[1]!, z0);
+    b[2] = Math.max(b[2]!, x1);
+    b[3] = Math.max(b[3]!, z1);
+  };
+  for (const c of changes) {
+    const x = c % SIZE_X, z = (c / SIZE_X) | 0;
+    grow(R, x - 12, z - 12, x + 12, z + 12);
+  }
+  if (touched.length) grow(R, riverBox[0]! - 6, riverBox[1]! - 6, riverBox[2]! + 6, riverBox[3]! + 6);
+  // The window: twelve more, and whole every river within five of R (its distance up from the mouth).
+  const W = [R[0]! - 12, R[1]! - 12, R[2]! + 12, R[3]! + 12];
+  for (let z = Math.max(0, R[1]! - 5); z <= Math.min(SIZE_Z - 1, R[3]! + 5); z++) {
+    for (let x = Math.max(0, R[0]! - 5); x <= Math.min(SIZE_X - 1, R[2]! + 5); x++) {
+      const i = x + z * SIZE_X;
+      if (!isRiver(i) || inRiver.has(i)) continue;
+      if (!walkRiver(i)) return null;
+    }
+  }
+  if (inRiver.size) grow(W, riverBox[0]! - 1, riverBox[1]! - 1, riverBox[2]! + 1, riverBox[3]! + 1);
+  const x0 = Math.max(0, W[0]!), z0 = Math.max(0, W[1]!), x1 = Math.min(SIZE_X - 1, W[2]!), z1 = Math.min(SIZE_Z - 1, W[3]!);
+  if ((x1 - x0 + 1) * (z1 - z0 + 1) > Math.max(1 << 14, (SIZE_X * SIZE_Z) / 4)) return null;
+  const fw = fieldIn(t, x0, z0, x1, z1);
+  const riv = f0.riv.slice(), fx = f0.fx.slice(), fz = f0.fz.slice();
+  const ww = x1 - x0 + 1;
+  // Each changed column's twelve round, each touched river's six round (as boxes: a few more columns, all exact).
+  const write = (rx0: number, rz0: number, rx1: number, rz1: number): void => {
+    for (let z = Math.max(z0, rz0); z <= Math.min(z1, rz1); z++) {
+      for (let x = Math.max(x0, rx0); x <= Math.min(x1, rx1); x++) {
+        const i = x + z * SIZE_X, l = x - x0 + (z - z0) * ww;
+        riv[i] = fw.riv[l]!;
+        fx[i] = fw.fx[l]!;
+        fz[i] = fw.fz[l]!;
+      }
+    }
+  };
+  for (const c of changes) {
+    const x = c % SIZE_X, z = (c / SIZE_X) | 0;
+    write(x - 12, z - 12, x + 12, z + 12);
+  }
+  for (const i of touched) {
+    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+    write(x - 6, z - 6, x + 6, z + 6);
+  }
+  return { f: { riv, fx, fz }, rivers };
+}
+
+/** (Platform 19b) Fields worked out round a change, and whole (terrain-rivers.test.ts). */
+export const riverWays = { near: 0, whole: 0 };
 
 /** (Platform 19) For terrain-rivers.test.ts: the field as riverField gives it, and as worked out whole. */
 export const riverFieldForTest = (t: Terrain, whole = false): RiverField | null => (whole ? workRiverField(t) : riverField(t));
 
 function workRiverField(t: Terrain): RiverField | null {
   const n = SIZE_X * SIZE_Z;
-  const isRiver = (i: number): boolean => t.material[i] === MAT_RIVER;
   let any = false;
-  for (let i = 0; i < n && !any; i++) any = isRiver(i);
+  for (let i = 0; i < n && !any; i++) any = t.material[i] === MAT_RIVER;
   if (!any) {
     riverFields.set(t, null);
     return null;
   }
-  const water = (i: number): boolean => t.height[i] === 0;
+  const f = fieldIn(t, 0, 0, SIZE_X - 1, SIZE_Z - 1);
+  riverFields.set(t, f);
+  return f;
+}
+
+/**
+ * The river field worked out over the columns x0–x1, z0–z1 of the island as if there were nothing outside them (the
+ * whole island's field when they are the whole island). Indexed by the window's own columns.
+ */
+function fieldIn(t: Terrain, x0: number, z0: number, x1: number, z1: number): RiverField {
+  const W = x1 - x0 + 1, H = z1 - z0 + 1;
+  const n = W * H;
+  // Per column: 1 water, 2 river (as the island's tables say; a river is a river wherever its material says so).
+  const kind = new Uint8Array(n);
+  for (let z = 0; z < H; z++) {
+    const row = x0 + (z0 + z) * SIZE_X;
+    for (let x = 0; x < W; x++) kind[x + z * W] = (t.height[row + x] === 0 ? 1 : 0) | (t.material[row + x] === MAT_RIVER ? 2 : 0);
+  }
+  const isRiver = (i: number): boolean => (kind[i]! & 2) !== 0;
+  const water = (i: number): boolean => (kind[i]! & 1) !== 0;
+  const inBounds = (x: number, z: number): boolean => x >= 0 && x < W && z >= 0 && z < H;
   // (Platform 17) A typed queue and the four neighbours written out: the same distances, a third of the time on a
   // big world's million columns (a whole map's river field is made with its first chunk).
   const q = new Int32Array(n);
@@ -747,11 +897,11 @@ function workRiverField(t: Terrain): RiverField | null {
       if (d[j] === -1 && through(j)) { d[j] = dj; q[tail++] = j; }
     };
     for (let k = 0; k < tail; k++) {
-      const i = q[k]!, x = i % SIZE_X, z = (i / SIZE_X) | 0, dj = d[i]! + 1;
-      if (x + 1 < SIZE_X) visit(i + 1, dj);
+      const i = q[k]!, x = i % W, z = (i / W) | 0, dj = d[i]! + 1;
+      if (x + 1 < W) visit(i + 1, dj);
       if (x > 0) visit(i - 1, dj);
-      if (z + 1 < SIZE_Z) visit(i + SIZE_X, dj);
-      if (z > 0) visit(i - SIZE_X, dj);
+      if (z + 1 < H) visit(i + W, dj);
+      if (z > 0) visit(i - W, dj);
     }
     return d;
   };
@@ -773,11 +923,11 @@ function workRiverField(t: Terrain): RiverField | null {
   let fx = new Float32Array(n), fz = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     if (!water(i) || riv[i] === 0) continue;
-    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+    const x = i % W, z = (i / W) | 0;
     let gx = 0, gz = 0;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      if (!inColumnBounds(x + dx, z + dz)) continue;
-      const j = columnIndex(x + dx, z + dz);
+      if (!inBounds(x + dx, z + dz)) continue;
+      const j = x + dx + (z + dz) * W;
       if (!water(j)) continue;
       const dp = Math.min(3, pot[j]! - pot[i]!);
       gx += dx * dp;
@@ -791,10 +941,10 @@ function workRiverField(t: Terrain): RiverField | null {
     const nx = fx.slice(), nz = fz.slice();
     for (let i = 0; i < n; i++) {
       if (!water(i) || riv[i] === 0) continue;
-      const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+      const x = i % W, z = (i / W) | 0;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        if (!inColumnBounds(x + dx, z + dz)) continue;
-        const j = columnIndex(x + dx, z + dz);
+        if (!inBounds(x + dx, z + dz)) continue;
+        const j = x + dx + (z + dz) * W;
         if (!water(j) || riv[j] === 0) continue;
         nx[i] += fx[j]! * 0.5;
         nz[i] += fz[j]! * 0.5;
@@ -811,19 +961,17 @@ function workRiverField(t: Terrain): RiverField | null {
   const lr = riv.slice(), lx = fx.slice(), lz = fz.slice();
   for (let i = 0; i < n; i++) {
     if (water(i)) continue;
-    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+    const x = i % W, z = (i / W) | 0;
     let sr = 0, sx = 0, sz = 0, k = 0;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      if (!inColumnBounds(x + dx, z + dz)) continue;
-      const j = columnIndex(x + dx, z + dz);
+      if (!inBounds(x + dx, z + dz)) continue;
+      const j = x + dx + (z + dz) * W;
       if (!water(j)) continue;
       sr += riv[j]!; sx += fx[j]!; sz += fz[j]!; k++;
     }
     if (k) { lr[i] = sr / k; lx[i] = sx / k; lz[i] = sz / k; }
   }
-  const f = { riv: lr, fx: lx, fz: lz };
-  riverFields.set(t, f);
-  return f;
+  return { riv: lr, fx: lx, fz: lz };
 }
 
 /** Bilinear read of a per-column field at a point (between column centres). */
@@ -1040,11 +1188,14 @@ const cut = (m: MeshData, from: number, to: number): MeshData => ({
   sway: m.sway.subarray(from, to),
 });
 
-/** The same mesh as buildTerrainChunk, vertex for vertex, drawing only what changed since it was last asked for. */
-export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan): MeshData {
+/**
+ * The same mesh as buildTerrainChunk, vertex for vertex, drawing only what changed since it was last asked for.
+ * (Platform 19b) `keep` false: drawn whole, nothing kept or read (warmTerrainChunk).
+ */
+export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan, keep = true): MeshData {
   const id = `${chunk.cx}:${chunk.cz}`;
   const style = styleVersion();
-  const last = keptChunks.get(id);
+  const last = keep ? keptChunks.get(id) : undefined;
   const old = last && last.terrain === plan.terrain && last.style === style ? last : null;
   const asking: Asked = { list: null };
   const g = groundOf(plan, asking);
@@ -1088,8 +1239,17 @@ export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan): MeshData {
   starts[cells + 1] = at;
   const drawn = b.build();
   const mesh = old ? mergeMeshes(runs.map((r) => cut(r.copy ? old.mesh : drawn, r.from, r.to))) : drawn;
-  keptChunks.set(id, { terrain: plan.terrain, style, mesh, starts, asked });
+  if (keep) keptChunks.set(id, { terrain: plan.terrain, style, mesh, starts, asked });
   return mesh;
+}
+
+/**
+ * (Platform 19b) A chunk's land and sea drawn once and let go, while the page is idle: a big world's chunks come in a
+ * few rows at a time (terrainRows), so the first edit of the land drew a whole chunk for the first time, the code's
+ * first run (a tenth of a second in a frame). Nothing is kept: what is drawn after is as it was.
+ */
+export function warmTerrainChunk(chunk: Chunk, plan: ShapePlan): void {
+  terrainChunkMesh(chunk, plan, false);
 }
 
 /**
