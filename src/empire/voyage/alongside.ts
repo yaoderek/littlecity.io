@@ -29,6 +29,8 @@ export const SIDE_PACE = 0.5;
 export const TURN = 60;
 /** How far out from the place she may come abreast of it before the move in (columns, nearest first). */
 const ABREAST = [1.1, 1.6, 2.2, 3];
+/** (Sea 23) How far back along the pier's line she may line up to come in end on (columns, nearest first). */
+const ALONG = [1.6, 2.2, 3, 4];
 /** Seconds she may be held up (no step clear) before she cannot. */
 const HELD = 1.5;
 /** Places tried for a way over the water (the best by distance and how well they lie along the pier). */
@@ -248,6 +250,21 @@ export function wayInTo(place: Pose, her: Pose, hull: readonly [long: number, be
       if (!clearLine(abreast, place, long, beam, solid, others)) continue;
       const w = over(abreast);
       if (w && (!best || w.cost < best.cost)) best = { lie: { place, abreast, way: w.way }, cost: w.cost };
+      break;
+    }
+  }
+  // (Sea 23) No room abreast (a pier down a narrow creek, the bank a beam off her other side): she comes in along
+  // the pier's line instead, bow first from either end, and lies there whichever way her bow came.
+  for (const turn of best ? [] : [0, 180]) {
+    const heading = (place.heading + turn) % 360;
+    const [gx, gz] = directionOf(heading);
+    const at = { ...place, heading };
+    for (const a of ALONG) {
+      const abreast = { x: place.x - gx * a, z: place.z - gz * a, heading };
+      if (!clearLine(abreast, at, long, beam, solid, others)) break;
+      const w = over(abreast);
+      if (!w) continue;
+      if (!best || w.cost < best.cost) best = { lie: { place: at, abreast, way: w.way }, cost: w.cost };
       break;
     }
   }

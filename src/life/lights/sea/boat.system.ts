@@ -1,10 +1,12 @@
 // The boat of chapter 3 at sea, as it is seen (design 4, 8; CONTRACTS Stage 2; art-2 fixes 3, 4, 14, 15). Owner: Voyage.
 //
-//   the repair  the moment the Rules say she is repaired, three settlers walk down to the wreck and work on
-//               her (hammers, 2.5 s), the mast is stepped, they put their shoulders to her and she goes stern
+//   the repair  the moment the Rules say she is repaired, three of the town's own people come out of their doors
+//               (the nearest homes; up from the fire if there are none) and walk down to the wreck by the town's
+//               ways (Sea 23: nobody appears out of nowhere; the mend waits for them, and her launch with it), work
+//               on her (hammers, 2.5 s), the mast is stepped, they put their shoulders to her and she goes stern
 //               first straight down the sand into the water (1.5 s, easing in), a ring of water as she
 //               floats and a small settle; then one of them steps aboard at the tiller and she makes her
-//               own way out to her berth (the voyage's), and the others walk back up to the fire. She never
+//               own way out to her berth (the voyage's), and the others walk back home and go in. She never
 //               turns on the sand. (The town's wreck is put away in the same frame the mending starts: the
 //               wreck drawn here is the same mesh, where it lay.)
 //   afloat      she rides the swell (src/life/boats/afloat.ts); the yard is braced 25° to the wind's side,
@@ -30,10 +32,11 @@ import { mulInto, fly, place } from '@/life/motion/pose';
 const STEADY: number[] = new Array<number>(16).fill(0);
 
 import { wreckMesh } from '@/parts/lights/landfall';
-import type { ShapePlan } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { nodeCentre } from '../../people/walk';
 import { HELM } from '@/empire/voyage/sailing';
 import { LAUNCH_WAIT, type Relighting } from '@/empire/voyage/voyage';
-import { groundY, isLand } from '../paths';
+import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
 import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh } from './meshes';
@@ -42,7 +45,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { hullShape } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
-import { empireOf } from '../empire';
+import { empireOf, landingOf } from '../empire';
 import fleet from '../fighting/fleet/fleet.rules';
 import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import type { Levels } from '@/empire/lights/sea/upgrades';
@@ -107,6 +110,12 @@ interface State {
   helmsman: Walker | null;
   rower: Walker | null;
   hands: Walker[];
+  /** (Sea 23) The door each hand came out of (and goes back in at), or the fire's side. */
+  doors: Pt[];
+  /** (Sea 23) Seconds the mend has waited for its hands to get there. */
+  waited: number;
+  dressing: DressingPlan | null;
+  paths: Paths;
   /** (Sea, order 03) Two of the crew bailing as she takes water. */
   bailers: Walker[];
   /** The heavy sea and the water she has taken, as drawn (eased), and the marks' counters. */
@@ -244,12 +253,36 @@ function release(st: State): void {
 const ease = (t: number): number => t * t * (3 - 2 * t);
 const clamp01 = (t: number): number => Math.max(0, Math.min(1, t));
 
-/** A walk over the ground from a to b in a few steps (the walker's y follows the land). */
-function overland(shape: ShapePlan | null, a: { x: number; z: number }, b: { x: number; z: number }): Pt[] {
+/** (Sea 23) Hands of the mend: seconds between one stepping out of a door and the next, their pace, the most the mend waits for them, and the most they take to get home again after. */
+const HAND_APART = 0.5;
+const HAND_PACE = 1.6;
+const HAND_WAIT = 8;
+const HOME_MOST = 16;
+
+/**
+ * (Sea 23) Where the mend's `n` hands come from: the outside step of the town's house doors nearest `near` (a house
+ * each, then again from the nearest), else the fire's side (they were sitting by it). Never a spot in the open.
+ */
+function townDoors(st: State, near: { x: number; z: number }, n: number): Pt[] {
+  const nav = st.dressing?.nav, shape = st.shape;
+  const doors: { p: Pt; d: number }[] = [];
+  if (nav && shape)
+    for (const s of shape.structures.values()) {
+      if (s.kind !== 'house') continue;
+      const di = (nav.doorsOf.get(s.id) ?? []).find((i) => nav.doors[i]!.node >= 0 && !nav.doors[i]!.hatch);
+      if (di === undefined) continue;
+      const o = nodeCentre(nav, nav.doors[di]!.node);
+      doors.push({ p: { x: o.x, y: groundY(shape, o.x, o.z) + 0.02, z: o.z }, d: Math.hypot(o.x - near.x, o.z - near.z) });
+    }
+  doors.sort((a, b) => a.d - b.d);
   const out: Pt[] = [];
-  for (let k = 1; k <= 4; k++) {
-    const x = a.x + ((b.x - a.x) * k) / 4, z = a.z + ((b.z - a.z) * k) / 4;
-    out.push({ x, y: groundY(shape, x, z) + 0.02, z });
+  const fire = landingOf(st.stage)?.fire;
+  for (let i = 0; i < n; i++) {
+    if (doors.length) out.push({ ...doors[i % Math.min(doors.length, n)]!.p });
+    else {
+      const x = (fire ? fire.x + 0.5 : near.x) + (i - 1) * 0.6, z = (fire ? fire.z + 0.5 : near.z) + 1.2;
+      out.push({ x, y: groundY(shape, x, z) + 0.02, z });
+    }
   }
   return out;
 }
@@ -273,18 +306,24 @@ function drawRepair(st: State, dt: number): boolean {
   // Across her: the side vector; her stern toward the water.
   const ax = sz, az = -sx;
   const ground = (x: number, z: number): number => groundY(st.shape, x, z) + 0.02;
-  if (st.hands.length === 0) {
-    // Three settlers come down from the fire's side (up the beach from her bow).
-    for (let i = 0; i < 3; i++) {
-      const h = new Walker(st.stage, 0xbea7 + i * 31, i + 11);
-      const from = { x: w.x + sx * (4 + i) + ax * (i - 1) * 1.2, z: w.z + sz * (4 + i) + az * (i - 1) * 1.2 };
-      h.at({ x: from.x, y: ground(from.x, from.z), z: from.z }, w.yaw + Math.PI);
-      h.pace = 1.2;
-      const side = i === 1 ? 0 : i === 0 ? 1 : -1;
-      const at = { x: w.x + ax * side * 1.0 + sx * (side === 0 ? 1.9 : 0.2), z: w.z + az * side * 1.0 + sz * (side === 0 ? 1.9 : 0.2) };
-      h.walk([...overland(st.shape, from, at)]);
-      st.hands.push(h);
-    }
+  // (Sea 23) Three of the town's own people, out of their doors one after another and down to her by the town's ways.
+  if (st.hands.length === 0) st.doors = townDoors(st, w, 3);
+  while (st.hands.length < 3 && t >= st.hands.length * HAND_APART) {
+    const i = st.hands.length;
+    const h = new Walker(st.stage, 0xbea7 + i * 31, i + 11);
+    const from = st.doors[i]!;
+    const side = i === 1 ? 0 : i === 0 ? 1 : -1;
+    const at = { x: w.x + ax * side * 1.0 + sx * (side === 0 ? 1.9 : 0.2), z: w.z + az * side * 1.0 + sz * (side === 0 ? 1.9 : 0.2) };
+    h.at(from, Math.atan2(at.x - from.x, at.z - from.z));
+    h.pace = HAND_PACE;
+    h.walk(st.paths.way(from, at));
+    st.hands.push(h);
+  }
+  // The mend waits for its hands (and her launch with it), at most HAND_WAIT s.
+  if (t > REPAIR.mend && st.waited < HAND_WAIT && (st.hands.length < 3 || st.hands.some((h) => !h.arrived))) {
+    st.waited += dt;
+    st.repair = REPAIR.mend;
+    v.holdLaunch?.(dt);
   }
   st.hull!.setVisible(true);
   if (t < REPAIR.mast) {
@@ -323,20 +362,21 @@ function drawRepair(st: State, dt: number): boolean {
       h.still = 'carry';
       h.at({ x: px, y: Math.max(SEA_Y, ground(px, pz)), z: pz }, w.yaw + Math.PI);
     } else if (t >= REPAIR.afloat && h.arrived && !(h as { home?: boolean }).home) {
-      // Back up the beach toward the fire, and in.
+      // (Sea 23) Back to the door they came out of, and in.
       (h as { home?: boolean }).home = true;
       h.still = 'stand';
-      const to = { x: w.x + sx * 7 + ax * (i - 1) * 1.5, z: w.z + sz * 7 + az * (i - 1) * 1.5 };
-      h.walk(overland(st.shape, h, to));
-    } else if (t < REPAIR.push) h.still = 'stand';
+      h.walk(st.paths.way(h, st.doors[i] ?? h));
+    } else if ((h as { home?: boolean }).home && h.arrived) h.hide();
+    else if (t < REPAIR.push) h.still = 'stand';
     h.update(dt);
   }
   // He who steps aboard: the middle one, at the stern, once she floats.
   if (t >= REPAIR.aboard && st.hands.length) st.hands[1]!.hide();
-  if (t > REPAIR.aboard + 6) {
+  if (t > REPAIR.aboard && (t > REPAIR.aboard + HOME_MOST || st.hands.every((h, i) => i === 1 || ((h as { home?: boolean }).home && h.arrived)))) {
     for (const h of st.hands) h.release();
     st.hands = [];
     st.repair = null;
+    st.waited = 0;
     return false;
   }
   return t < REPAIR.aboard;
@@ -351,14 +391,21 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
   const w = show.wreck!;
   const b = show.voyage.boat;
   const m = show.mend ?? null;
+  // (Sea 23) Out of the town's own doors, along the pier to her.
   if (st.hands.length === 0 && m && t < REPAIR.mast) {
+    st.doors = townDoors(st, m.from, 3);
     m.spots.slice(0, 3).forEach((at, i) => {
       const h = new Walker(st.stage, 0xbea7 + i * 31, i + 11);
-      h.at({ ...m.from }, Math.atan2(at.x - m.from.x, at.z - m.from.z));
-      h.pace = 1.8;
-      h.walk([at]);
+      const from = st.doors[i]!;
+      h.at(from, Math.atan2(m.from.x - from.x, m.from.z - from.z));
+      h.pace = HAND_PACE;
+      h.walk([...st.paths.way(from, m.from), at]);
       st.hands.push(h);
     });
+  }
+  if (t > REPAIR.mend && st.waited < HAND_WAIT && st.hands.some((h) => !h.arrived)) {
+    st.waited += dt;
+    st.repair = t = REPAIR.mend;
   }
   st.hull!.setVisible(true);
   if (t < REPAIR.mast) {
@@ -387,14 +434,16 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
   if (t - dt <= REPAIR.afloat && t > REPAIR.afloat) wakeRing(st.stage, x, z, 0.6, 4, 2.4);
   for (const h of st.hands) {
     if (t >= REPAIR.afloat && m && !(h as { home?: boolean }).home) {
-      // Back along the pier to the shore.
+      // Back along the pier to the shore, home, and in.
       (h as { home?: boolean }).home = true;
       h.still = 'stand';
-      h.walk([m.from]);
-    } else if (t < REPAIR.afloat) h.still = 'stand';
+      h.walk([m.from, ...st.paths.way(m.from, st.doors[st.hands.indexOf(h)] ?? m.from)]);
+    } else if ((h as { home?: boolean }).home && h.arrived) h.hide();
+    else if (t < REPAIR.afloat) h.still = 'stand';
     h.update(dt);
   }
-  if (t > REPAIR.aboard + 3) {
+  if (t > REPAIR.aboard + 3 && (t > REPAIR.aboard + HOME_MOST || st.hands.every((h) => (h as { home?: boolean }).home && h.arrived))) {
+    st.waited = 0;
     for (const h of st.hands) h.release();
     st.hands = [];
     st.repair = null;
@@ -761,7 +810,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null, torch: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
@@ -770,6 +819,8 @@ export default defineSystem<State>({
   },
   sync(st, next) {
     st.shape = next.shape;
+    if (next.dressing) st.dressing = next.dressing;
+    st.paths.sync(next.shape, next.dressing);
   },
   update(st, dt, signals, ctx) {
     const show = seaOf(ctx.stage);
