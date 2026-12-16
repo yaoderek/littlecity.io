@@ -87,6 +87,11 @@ if (args.includes('--frames')) {
   let cur = null;
   for (let i = 0; i < profile.samples.length; i++) {
     const id = profile.samples[i], us = profile.timeDeltas[i + 1] ?? 0;
+    // (A collection inside a frame is the frame's own time.)
+    if (cur && byId.get(id).callFrame.functionName === '(garbage collector)') {
+      cur.us += us;
+      continue;
+    }
     if (!isUnder(id)) {
       if (cur) runs.push(cur);
       cur = null;

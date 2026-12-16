@@ -100,6 +100,8 @@ const SEEN_MS = 4;
 const FAR_NOW = 200;
 /** (Platform 17) Milliseconds a frame for the farther silhouettes still to draw. */
 const FAR_MS = 3;
+/** (Platform 17) Milliseconds a frame for painting the world map's chart (about; a row at a time). */
+const MAP_PAINT_MS = 2;
 /** Longest the loader waits for a big map's first dressing to come (ms). */
 const FIRST_WAIT_MS = 2000;
 
@@ -2662,7 +2664,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         }
         // (Platform 17) The first painting waits for the loader to have gone (it was 100 ms of the start): the map is
         // never shown at the zoom a page opens at.
-        if (wm.shape !== shape && ((wm.shape === null && shownYet) || flatFade(mapSw.k) > 0 || performance.now() - (wm.dueAt ?? 0) > 700)) {
+        // (Platform 17) And a painting under way is finished before the next begins (unless the map is showing): a world
+        // growing district by district began it again from its first row every second, so the first picture was never
+        // done and painting was a fifth of the frames' time while she sailed. The next is painted where it changed.
+        if (wm.shape !== shape && ((wm.shape === null && shownYet) || flatFade(mapSw.k) > 0 || (performance.now() - (wm.dueAt ?? 0) > 700 && !wm.pass.busy()))) {
           wm.shape = shape;
           const { cover, tone } = coverOf(mistMask.size, shape.kinds, shape.world.floors, shape.structureAt as ReadonlyMap<number, string | number>);
           wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone, shelf: shape.terrain.shelf });
@@ -2677,7 +2682,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           wm.marked = mistMask;
           markList = marksOfMask(mistMask);
         }
-        wm.pass.step();
+        wm.pass.stepFor(MAP_PAINT_MS);
       }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(mapSw.k);
