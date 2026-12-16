@@ -7,7 +7,7 @@
 //                  lists and goes under in DOWN seconds. Drawn only within NEAR columns of her.
 //   its card       at the helm, while a patrol is in sight: a small paper card on the left, its ships one to a line,
 //                  each with its hull's bar in the foe's red; limping home or mending said under it; sunk, struck out.
-//   the words      the first sight of the Court's navy (the helm's caption, then its hint on the sea's paper), a
+//   the words      the first sight of the Court's navy (the helm's caption; its hint is the helm's Missions'), a
 //                  patrol seen again, a ship limping home, a ship sunk, the Court's gunnery learnt.
 //   the Missions   her mission while it holds (the logbook's hook, ../../../todo.ts), with its hint: shown in the
 //                  Missions on the right ashore, and at the helm (../../helm-missions).
@@ -36,9 +36,8 @@ const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const DOWN = 4;
 const NEAR = 170;
 const CAP = 8;
-/** Seconds a said line stays; the hint after the first cry. */
+/** Seconds a said line stays. */
 const SAY = 4;
-const HINT = { in: 2.4, life: 9 } as const;
 /** Masts shot away, by how many: the mizzen first, then the foremast (bits of the part's `lost`). */
 const LOST_BITS = [0, 4, 5];
 const LOST_MAST = [2, 0];
@@ -154,8 +153,8 @@ function sayTold(st: State, nv: Navy): void {
     const kind = tl.ship ? nv.ship(tl.ship)?.kind : undefined;
     switch (tl.what) {
       case 'first-seen':
+        // (Its hint is the Missions' at the helm, under her mission: ../../helm-missions.)
         caption(st, lines.line('grey-navy.first'));
-        st.later.push({ in: HINT.in, text: lines.line('grey-navy.hint'), ui: 'grey-navy-hint', life: HINT.life });
         break;
       case 'seen':
         if (!nv.told.some((x) => x.what === 'first-seen' && x.at === tl.at)) caption(st, lines.line('grey-navy.seen'));

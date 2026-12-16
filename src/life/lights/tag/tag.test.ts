@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { LifeStage } from '@/life/api';
 import { addTodos, todosOf } from '../todo';
-import { mountPassing, passLine, PASS_LIFE, setPassing } from './passing';
+import { mountPassing, passLine, PASS_LIFE, PASS_SEEN, setPassing } from './passing';
 import { actTag, CLICK_MARK, setHow, tagWords } from './tag';
 
 type Fake = {
@@ -191,18 +191,28 @@ describe('the passing line', () => {
     expect(parent.children).toHaveLength(0);
   });
 
-  test('at most two at once, the older above; the oldest goes', () => {
+  test('(Fighting 15) one at a time: a line coming while another is fresh waits its turn; after PASS_SEEN it takes the place', () => {
     const parent = el('div');
     const p = mountPassing(parent as unknown as HTMLElement, make, 6);
     p.say({ key: 'a', text: 'A' });
     p.say({ key: 'b', text: 'B' });
     p.step(0.5, 16);
-    const [a, b] = parent.children;
-    expect(b!.style.bottom).toBe('16px');
-    expect(a!.style.bottom).toBe(`${16 + 26 + 6}px`);
-    p.say({ key: 'c', text: 'C' });
-    expect(p.shown().map((l) => l.key)).toEqual(['b', 'c']);
-    expect(parent.children).toHaveLength(2);
+    expect(p.shown().map((l) => l.key)).toEqual(['a']);
+    expect(parent.children).toHaveLength(1);
+    expect((parent.children[0] as unknown as HTMLElement).style.bottom).toBe('16px');
+    p.step(PASS_SEEN, 16);
+    expect(p.shown().map((l) => l.key)).toEqual(['b']);
+    // Waiting ones are few: the oldest waiting is dropped.
+    for (const k of ['c', 'd', 'e']) p.say({ key: k, text: k });
+    p.step(PASS_SEEN + 0.1, 16);
+    expect(p.shown().map((l) => l.key)).toEqual(['d']);
+    // Past PASS_SEEN a new line takes the place at once.
+    p.step(PASS_SEEN + 0.1, 16);
+    expect(p.shown().map((l) => l.key)).toEqual(['e']);
+    p.step(PASS_SEEN + 0.1, 16);
+    p.say({ key: 'f', text: 'F' });
+    expect(p.shown().map((l) => l.key)).toEqual(['f']);
+    expect(parent.children).toHaveLength(1);
   });
 
   test('its own life, and its takeback only while it still says the same', () => {

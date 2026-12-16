@@ -1,5 +1,6 @@
 // The lookout towers' words (World 11), in all nine languages: a tower's name on the map by its people, the hint
-// the first time one sees her, "Tower taken", the pay chest, and the Missions' row.
+// the first time one sees her, "Tower taken", the pay chest, and the Missions' row with its hint (Fighting 15: the
+// helm's Missions keep it).
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('towers', {
@@ -11,6 +12,7 @@ export default defineLines('towers', {
     'towers.chest': 'Three towers taken: the watch’s pay chest floats out.',
     'towers.mission': 'Take the lookout tower',
     'towers.mission-n': 'Take lookout towers ({n} of {of} for a pay chest)',
+    'towers.hint': 'Blast its guns to take it',
   },
   zh: {
     'towers.red-sails': '红帆瞭望塔',
@@ -20,6 +22,7 @@ export default defineLines('towers', {
     'towers.chest': '已占领三座塔：守望者的饷银箱漂出来了。',
     'towers.mission': '占领瞭望塔',
     'towers.mission-n': '占领瞭望塔（{n}/{of}，换一箱饷银）',
+    'towers.hint': '轰掉它的炮就能占领它',
   },
   es: {
     'towers.red-sails': 'Atalaya de las Velas Rojas',
@@ -29,6 +32,7 @@ export default defineLines('towers', {
     'towers.chest': 'Tres torres tomadas: el cofre de la paga de la guardia sale flotando.',
     'towers.mission': 'Toma la atalaya',
     'towers.mission-n': 'Toma atalayas ({n} de {of} para un cofre de paga)',
+    'towers.hint': 'Revienta sus cañones para tomarla',
   },
   fr: {
     'towers.red-sails': 'Tour de guet des Voiles Rouges',
@@ -38,6 +42,7 @@ export default defineLines('towers', {
     'towers.chest': 'Trois tours prises : le coffre de solde du guet part à la dérive.',
     'towers.mission': 'Prenez la tour de guet',
     'towers.mission-n': 'Prenez des tours de guet ({n} sur {of} pour un coffre de solde)',
+    'towers.hint': 'Faites sauter ses canons pour la prendre',
   },
   pt: {
     'towers.red-sails': 'Torre de vigia das Velas Vermelhas',
@@ -47,6 +52,7 @@ export default defineLines('towers', {
     'towers.chest': 'Três torres tomadas: o baú do soldo da vigia vem a flutuar.',
     'towers.mission': 'Toma a torre de vigia',
     'towers.mission-n': 'Toma torres de vigia ({n} de {of} para um baú de soldo)',
+    'towers.hint': 'Rebenta os seus canhões para a tomar',
   },
   ja: {
     'towers.red-sails': '赤帆の見張り塔',
@@ -56,6 +62,7 @@ export default defineLines('towers', {
     'towers.chest': '塔を三つ奪った：見張りの給金箱が浮かび出る。',
     'towers.mission': '見張り塔を奪う',
     'towers.mission-n': '見張り塔を奪う（給金箱まで {n}/{of}）',
+    'towers.hint': '大砲を吹き飛ばせば奪える',
   },
   ko: {
     'towers.red-sails': '붉은 돛 망루',
@@ -65,6 +72,7 @@ export default defineLines('towers', {
     'towers.chest': '망루 세 곳 점령: 파수꾼의 급료 상자가 떠올라요.',
     'towers.mission': '망루 빼앗기',
     'towers.mission-n': '망루 빼앗기 (급료 상자까지 {n}/{of})',
+    'towers.hint': '대포를 날려 버리면 빼앗을 수 있어요',
   },
   de: {
     'towers.red-sails': 'Wachturm der Roten Segel',
@@ -74,6 +82,7 @@ export default defineLines('towers', {
     'towers.chest': 'Drei Türme genommen: die Soldtruhe der Wache treibt heraus.',
     'towers.mission': 'Nimm den Wachturm',
     'towers.mission-n': 'Nimm Wachtürme ({n} von {of} für eine Soldtruhe)',
+    'towers.hint': 'Sprenge seine Kanonen, um ihn zu nehmen',
   },
   tr: {
     'towers.red-sails': 'Kızıl Yelken gözcü kulesi',
@@ -83,5 +92,6 @@ export default defineLines('towers', {
     'towers.chest': 'Üç kule ele geçirildi: nöbetçilerin maaş sandığı suya dökülüyor.',
     'towers.mission': 'Gözcü kulesini ele geçir',
     'towers.mission-n': 'Gözcü kulelerini ele geçir (maaş sandığına {n}/{of})',
+    'towers.hint': 'Toplarını patlat ve onu ele geçir',
   },
 });

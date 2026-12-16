@@ -3,7 +3,9 @@
 // `passLine(stage, { key, text, life? })` says one. The shell gives the sink with `setPassing(stage, sink)`
 // (../sea/start.ts: at a job a line just above the keys line, in the town view the toast). `mountPassing` is that
 // line at a job: one line a key (the same key again while it shows replaces its words and starts its time again),
-// at most two at once, the older above. Nothing here remembers what was said once: that is each owner's.
+// one at a time (Fighting 15: at the helm the keys line, the fleet's tip and a tower's hint were three stacked): a
+// line that comes while another has shown under PASS_SEEN seconds waits its turn (PASS_WAITING at most, the oldest
+// waiting dropped), else takes its place. Nothing here remembers what was said once: that is each owner's.
 
 import type { LifeStage } from '@/life/api';
 
@@ -17,8 +19,10 @@ export interface PassLine {
 
 /** Seconds a passing line shows when it does not say. */
 export const PASS_LIFE = 3.2;
-/** Lines shown at once, at most. */
-export const PASS_MOST = 2;
+/** Lines shown at once, at most; seconds a line shows before a new one may take its place; lines waiting, at most. */
+export const PASS_MOST = 1;
+export const PASS_SEEN = 2.5;
+export const PASS_WAITING = 2;
 /** Seconds a line takes to fade in and out. */
 const FADE = 0.3;
 
@@ -51,12 +55,13 @@ export interface Passing {
 export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap = 6): Passing {
   type Line = { key: string; text: string; el: HTMLElement; age: number; life: number };
   const lines: Line[] = [];
+  const waiting: PassLine[] = [];
   const drop = (q: Line): void => {
     q.el.remove();
     const i = lines.indexOf(q);
     if (i >= 0) lines.splice(i, 1);
   };
-  return {
+  const api: Passing = {
     say(l) {
       let q = lines.find((x) => x.key === l.key);
       if (q) {
@@ -65,6 +70,16 @@ export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap =
         q.el.textContent = l.text;
         q.age = Math.min(q.age, FADE);
         q.life = l.life ?? PASS_LIFE;
+      } else if (lines.length >= PASS_MOST && lines[0]!.age < PASS_SEEN) {
+        // (Its turn after the one showing: the same key waiting has its words replaced.)
+        const w = waiting.find((x) => x.key === l.key);
+        if (w) Object.assign(w, l);
+        else waiting.push({ ...l });
+        while (waiting.length > PASS_WAITING) waiting.shift();
+        return () => {
+          const i = waiting.findIndex((x) => x.key === l.key && x.text === l.text);
+          if (i >= 0) waiting.splice(i, 1);
+        };
       } else {
         const el = make();
         el.textContent = l.text;
@@ -72,7 +87,7 @@ export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap =
         parent.appendChild(el);
         q = { key: l.key, text: l.text, el, age: 0, life: l.life ?? PASS_LIFE };
         lines.push(q);
-        // (At most two: the oldest goes.)
+        // (At most PASS_MOST: the oldest goes.)
         while (lines.length > PASS_MOST) drop(lines[0]!);
       }
       const mine = q;
@@ -94,10 +109,14 @@ export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap =
         q.el.style.bottom = `${Math.round(at)}px`;
         at += (q.el.offsetHeight || 26) + gap;
       }
+      // A line waiting takes its turn once the one showing has had its time (stood in place on the next step).
+      if (waiting.length && (lines.length < PASS_MOST || lines[0]!.age >= PASS_SEEN)) api.say(waiting.shift()!);
     },
     shown: () => lines.map((q) => ({ key: q.key, text: q.text })),
     clear() {
+      waiting.length = 0;
       for (const q of lines.splice(0)) q.el.remove();
     },
   };
+  return api;
 }

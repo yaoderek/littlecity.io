@@ -27,8 +27,9 @@
 // The first frigate she sinks teaches her the Court's gunnery: every ship of hers in that fight takes NAVY.gunnery
 // level of Guns, free, to the top at most (Sea's upgrades, `s.sea.up`).
 //
-// Lookouts (World 11) call the nearest patrol to a spot (`callPatrol`): it leaves its route and sails there, and
-// takes it up again NAVY.called seconds later or on arrival, unless it has found her on the way.
+// Lookouts (World 11) call the nearest patrol to a spot: a Grey Court tower that sees her calls it to where she is
+// (`answerTowerCalls`), and any rules may (`callPatrol`). It leaves its route and sails there, and takes it up again
+// NAVY.called seconds later or on arrival, unless it has found her on the way.
 //
 // Where they sail: laid once, on the first tick with the Empire's own world (NAVY.patrols, columns of the chart:
 // World 10's Grey Court, the high fjord island in the east, and the sea lane north of it), each point moved to the
@@ -48,6 +49,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import { SEA_Y } from '@/core/grid';
 import { GREY_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { boxOfShip, hullLeft } from '../../duel/duel.rules';
+import { answerTowerCalls } from '../../towers/towers.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 
 export type NavyKind = 'frigate' | 'line';
@@ -587,6 +589,10 @@ export default defineRules<NavyBag, Navy>({
       },
     };
     navies.set(ctx, api);
+    // A Grey Court lookout that sees her calls its nearest patrol to where she is.
+    answerTowerCalls(ctx, (call) => {
+      if (call.people === 'grey-court') api.call(call.her.x, call.her.z);
+    });
 
     return {
       api,

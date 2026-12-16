@@ -784,7 +784,7 @@ export default defineSystem<State>({
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.kraken !== kr) lc.kraken = kr;
     // The Missions row while it is up (the logbook's hook).
-    st.untodo ??= addTodos(st.stage, () => (kr.now && kr.now.ending === null ? [{ id: 'kraken', text: lines.line('kraken.mission'), picture: 'cannon', at: { x: kr.now.head.x, z: kr.now.head.z } }] : []));
+    st.untodo ??= addTodos(st.stage, () => (kr.now && kr.now.ending === null ? [{ id: 'kraken', text: lines.line('kraken.mission'), picture: 'cannon', at: { x: kr.now.head.x, z: kr.now.head.z }, hint: lines.line('kraken.hint') }] : []));
     const k = kr.now;
     sayTold(st, kr, k);
     const voyage = seaOf(st.stage)?.voyage;

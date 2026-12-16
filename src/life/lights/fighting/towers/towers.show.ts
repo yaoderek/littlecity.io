@@ -334,7 +334,7 @@ export default defineSystem<State>({
       if (!api || !p) return [];
       const n = api.count().taken;
       const text = n === 0 ? lines.line('towers.mission') : lines.line('towers.mission-n', { n: n % TOWER.chest.every, of: TOWER.chest.every });
-      return [{ id: 'towers', text, picture: 'tower', at: { x: p.x, z: p.z } }];
+      return [{ id: 'towers', text, picture: 'tower', at: { x: p.x, z: p.z }, hint: lines.line('towers.hint') }];
     });
     return st;
   },
