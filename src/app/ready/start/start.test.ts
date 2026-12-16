@@ -1,11 +1,16 @@
 // (Slice 04b) The start's two prepared scenes, opened as the address opens them (`readyBoot`): the guide's memory
 // they write comes through the door, the empire is where the step wants it, and the guide says that step.
-import { afterAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { loadContentRules } from '@/empire/lights/shared/content';
 import { setMapSize } from '@/core/grid';
 import { setBuildGate } from '@/world/world';
 import { advance, factsAt, progressFrom, STEPS } from '@/ui/lights/guide/steps';
 import { readyBoot } from '../../lights-ready';
 
+// (The content's rules, as the page's boot loads them before a scene is made.)
+beforeAll(async () => {
+  await loadContentRules();
+});
 afterAll(() => {
   setBuildGate(null);
   setMapSize(48);
@@ -16,7 +21,7 @@ const open = (ready: string) => {
   const say: string[] = [];
   const boot = readyBoot(new URLSearchParams(`empire=new&ready=${ready}`), NOW, say);
   expect(say).toEqual([]);
-  return JSON.parse(JSON.stringify(boot.state)) as { empire: { chapter: number; gold: number; boatRepaired?: boolean }; guide: unknown };
+  return JSON.parse(JSON.stringify(boot.state)) as { empire: { chapter: number; gold: number; boatRepaired?: boolean; content?: Record<string, unknown> }; guide: unknown };
 };
 const stall = { price: 60, blocks: 2, held: 0, built: 0, earning: 0 };
 /** The step the guide says on these facts, from the scene's memory. */
@@ -43,4 +48,25 @@ describe('the start in Derek’s order: its scenes', () => {
     expect(s.empire.boatRepaired ?? false).toBe(false);
     expect(said(s, {})).toBe('stall');
   });
+
+  test('(Slice 04c) orchard-sold: the orchard sells, some gold, the boat not mended; the note says to build what the Almanac shows', () => {
+    const s = open('orchard-sold');
+    expect(s.empire.gold).toBeGreaterThan(0);
+    expect(s.empire.gold).toBeLessThan(150);
+    expect(s.empire.boatRepaired ?? false).toBe(false);
+    expect(said(s, { stall: { ...stall, built: 1, earning: 1 }, orchards: 1 })).toBe('more');
+  });
+
+  test('(Slice 04c) fell-tree: the Almanac note read, the mend short; the note asks her to fell a tree', () => {
+    const s = open('fell-tree');
+    expect(s.empire.gold).toBeLessThan(150);
+    expect(said(s, { stall: { ...stall, built: 1, earning: 1 }, orchards: 1 })).toBe('fell');
+  });
+
+  test('(Slice 04c) a new empire starts its bar with House and Dock: no block kind the Almanac has not shown', () => {
+    const s = open('almanac-step');
+    const bag = s.empire.content?.['block-kinds'] as { kinds?: unknown } | undefined;
+    expect(bag?.kinds).toEqual([]);
+  });
 });
+
