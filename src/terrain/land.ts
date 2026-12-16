@@ -23,7 +23,7 @@
 import { columnIndex, inColumnBounds, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT, type Terrain, type World } from '@/core/world';
 import { ISLAND2 } from '@/style/island2';
-import { components, D4, distanceFrom, fbm, N } from './noise';
+import { components, D4, fbm, N } from './noise';
 import { MAT_RIVER } from './terrain2';
 
 /** Material of water shut in by land (not joined to the sea): a pond. Not in the frozen MAT table. */
@@ -115,21 +115,14 @@ export function deriveTerrain(base: Terrain, edits: TerrainEdits, whole = false)
   // (Platform 19) Worked out from the last island made on this base when only dry land moved since (a dab of Raise
   // or Dig above the water): the same materials as the whole island's working out, round the moved columns only.
   const last = !whole && lastDerived?.base === base ? lastDerived : null;
-  const sea: SeaMemo = { toSea: null };
-  let material = last ? deriveNear(base, h, last.terrain, last.sea) : null;
-  if (material) sea.toSea = last!.sea.toSea;
-  material ??= deriveMaterials(base, h, changed, sea);
+  const material = (last && deriveNear(base, h, last.terrain)) || deriveMaterials(base, h, changed);
   const terrain = { seed: base.seed, height: h, material };
-  if (!whole) lastDerived = { base, terrain, sea };
+  if (!whole) lastDerived = { base, terrain };
   return terrain;
 }
 
-/** (Platform 19) The distance to the sea, worked out once an island's waters ask for it (the same for the same waters). */
-interface SeaMemo {
-  toSea: Int32Array | null;
-}
-/** (Platform 19) The last island derived, its base, and its sea distance if it was asked for. */
-let lastDerived: { base: Terrain; terrain: Terrain; sea: SeaMemo } | null = null;
+/** (Platform 19) The last island derived, and its base. */
+let lastDerived: { base: Terrain; terrain: Terrain } | null = null;
 /** (Platform 19) More moved columns than this since the last island: the whole island is worked out again. */
 const NEAR_MAX = 4096;
 
@@ -139,7 +132,7 @@ const NEAR_MAX = 4096;
  * material reads only its neighbours' heights and the water's (see deriveMaterials). Only the columns within two
  * of a moved one can differ; null when the waters changed or too much moved.
  */
-function deriveNear(base: Terrain, h: Uint8Array, last: Terrain, sea: SeaMemo): Uint8Array | null {
+function deriveNear(base: Terrain, h: Uint8Array, last: Terrain): Uint8Array | null {
   const lh = last.height, lm = last.material;
   if (lh.length !== h.length) return null;
   const moved: number[] = [];
@@ -152,7 +145,7 @@ function deriveNear(base: Terrain, h: Uint8Array, last: Terrain, sea: SeaMemo): 
   if (moved.length === 0) return out;
   const bh = base.height, bm = base.material;
   // `lm` holds the waters' materials (the land rules read only those of `m`).
-  const rules = landRules(base, h, lm, sea);
+  const rules = landRules(base, h, lm);
   const dirtyAt = (i: number): boolean => {
     const x = xOf(i), z = zOf(i);
     for (let dz = -1; dz <= 1; dz++) {
@@ -189,12 +182,22 @@ function deriveNear(base: Terrain, h: Uint8Array, last: Terrain, sea: SeaMemo): 
  * A dry column's material before the softening (`mat`, for a column worked out again), and after it (`soft`, given
  * the materials before it round about): generator 2's rules, as the file header says. `m` is read only on water.
  */
-function landRules(base: Terrain, h: Uint8Array, m: Uint8Array, sea: SeaMemo): { mat(i: number): number; soft(i: number, pre: (j: number) => number): number } {
+function landRules(base: Terrain, h: Uint8Array, m: Uint8Array): { mat(i: number): number; soft(i: number, pre: (j: number) => number): number } {
   const bh = base.height;
   const bm = base.material;
   const at = (x: number, z: number): number => (inColumnBounds(x, z) ? h[columnIndex(x, z)]! : 0);
   const isSea = (i: number): boolean => h[i] === 0 && m[i] !== MAT_RIVER && m[i] !== MAT_POND;
-  const seaDistance = (i: number): number => (sea.toSea ??= distanceFrom(isSea))[i]!;
+  // (Platform 19) The sea within three steps: a walk over the whole map's columns from the sea (distanceFrom, every
+  // column passable, so its steps are the Manhattan distance) was 20 ms of a dig on the big chart; the 25 columns
+  // round give the same answer.
+  const seaNear = (i: number): boolean => {
+    const x = xOf(i), z = zOf(i);
+    for (let dz = -3; dz <= 3; dz++) {
+      const w = 3 - Math.abs(dz);
+      for (let dx = -w; dx <= w; dx++) if (inColumnBounds(x + dx, z + dz) && isSea(columnIndex(x + dx, z + dz))) return true;
+    }
+    return false;
+  };
   const seed = base.seed;
   const rimDrop = ISLAND2.rockRimDrop;
   return {
@@ -216,7 +219,7 @@ function landRules(base: Terrain, h: Uint8Array, m: Uint8Array, sea: SeaMemo): {
       if (here === 1) {
         // A pond in the fields has grass banks, as a river inland does; the sea has a beach.
         if (bySea) return MAT.sand;
-        if (byRiver) return seaDistance(i) >= 0 && seaDistance(i) <= 3 ? MAT.sand : same && bm[i] === MAT.sand ? MAT.sand : MAT.grass;
+        if (byRiver) return seaNear(i) ? MAT.sand : same && bm[i] === MAT.sand ? MAT.sand : MAT.grass;
         return MAT.grass;
       }
       if (here < 3) return MAT.grass;
@@ -246,7 +249,7 @@ function landRules(base: Terrain, h: Uint8Array, m: Uint8Array, sea: SeaMemo): {
   };
 }
 
-function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array, sea: SeaMemo): Uint8Array {
+function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): Uint8Array {
   const bh = base.height;
   const bm = base.material;
   const m = bm.slice();
@@ -312,7 +315,7 @@ function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array, sea:
       }
     }
   }
-  const rules = landRules(base, h, m, sea);
+  const rules = landRules(base, h, m);
   for (let i = 0; i < N; i++) {
     if (!dirty[i] || h[i] === 0) continue;
     m[i] = rules.mat(i);

@@ -9,6 +9,7 @@ import { setMapSize, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Terrain } from '@/core/world';
 import { deriveTerrain, LAND_MAX } from './land';
 import { generateTerrain } from './terrain';
+import { distanceFrom } from './noise';
 
 afterAll(() => setMapSize(48));
 
@@ -81,6 +82,29 @@ describe('the quick island after a dab is the whole one', () => {
       const r = drag(base, s * 313, 60, 16 + 20 + (s % 2) * 64, 16 + 20);
       expect(r.checked).toBe(60);
       expect(r.dry).toBeGreaterThan(10);
+    }
+  });
+
+  test('the sea within three steps of a walk over every column is the sea within a Manhattan distance of three', () => {
+    // (Sand on a river bank near its mouth asked distanceFrom for this; the land rules now look at the 25 columns round.)
+    setMapSize(64);
+    for (let s = 0; s < 20; s++) {
+      const sea = new Uint8Array(64 * 64);
+      for (let i = 0; i < sea.length; i++) if (rand(s, 'sea', i) < 0.004 * (s + 1)) sea[i] = 1;
+      const d = distanceFrom((i) => sea[i] === 1);
+      const differ: number[] = [];
+      for (let z = 0; z < 64; z++)
+        for (let x = 0; x < 64; x++) {
+          let near = false;
+          for (let dz = -3; dz <= 3; dz++)
+            for (let dx = -(3 - Math.abs(dz)); dx <= 3 - Math.abs(dz); dx++) {
+              const nx = x + dx, nz = z + dz;
+              if (nx >= 0 && nz >= 0 && nx < 64 && nz < 64 && sea[nx + nz * 64]) near = true;
+            }
+          const i = x + z * 64;
+          if (near !== (d[i]! >= 0 && d[i]! <= 3)) differ.push(i);
+        }
+      expect(differ).toEqual([]);
     }
   });
 });
