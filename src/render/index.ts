@@ -863,8 +863,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // ── pools ────────────────────────────────────────────────────────────────
   const chunkPools = new Map<string, PoolMesh>();
+  // (Platform 25) The pools keep their own buffers on the card (./poolmesh.ts): a pool grown is copied there on the card,
+  // not sent whole again. Given back if the context is lost and restored: each pool sends what it holds once more.
+  const poolGl = renderer.getContext() as WebGL2RenderingContext;
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
-    const p = new PoolMesh(material, overlayMaterial, cull);
+    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null);
     scene.add(p.mesh);
     overlayScene.add(p.overlay);
     return p;
@@ -899,6 +902,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const ghostScene = new THREE.Scene().add(dynamic.addView(ghostMaterial));
   const ghostPostScene = new THREE.Scene().add(screenMesh(ghostComposite));
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
+  canvas.addEventListener('webglcontextrestored', () => {
+    for (const p of allPools) p.restored();
+  });
   // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
   // drawn as a silhouette in pools of their own, made when first needed. The Free island is never streamed.
   // (The bench, render/testing/stream.mjs, turns it off to measure the world drawn whole.)
