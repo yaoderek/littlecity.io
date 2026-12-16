@@ -78,7 +78,7 @@ export const WGUN = {
  */
 export const ARMOUR = {
   near: 3,
-  far: { from: 36, at: 550, per: 70, step: 6, most: 72 },
+  far: { from: 30, at: 550, per: 70, step: 5, most: 60 },
   home: { x: 112, z: 112 },
   chip: 0.55,
   before: 1.6,
