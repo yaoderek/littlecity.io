@@ -877,9 +877,17 @@ function slabOutline(): { x: number; z: number; nx: number; nz: number }[] {
   return out;
 }
 
+/** (Platform 17) The last outline made, for its map size and radius: one big world's 4096 chunks made it 4096 times. */
+let lastOutline: { w: number; d: number; r: number; out: { x: number; z: number; nx: number; nz: number }[] } | null = null;
+
 /** The world's edge where it passes through a chunk (exported for the far silhouette, render/stream.ts). */
 export function emitSlab(b: MeshBuilder, chunk: Chunk): void {
-  const outline = slabOutline();
+  const R = TERRAIN.slabRadius;
+  // (Platform 17) Every stretch of the edge lies on the map's border or in a corner's R square: a chunk clear of
+  // that band has none (a big world's inner chunks were half the far silhouettes' cost).
+  if (chunk.x0 > R + 1 && chunk.z0 > R + 1 && chunk.x1 < SIZE_X - R - 2 && chunk.z1 < SIZE_Z - R - 2) return;
+  if (!lastOutline || lastOutline.w !== SIZE_X || lastOutline.d !== SIZE_Z || lastOutline.r !== R) lastOutline = { w: SIZE_X, d: SIZE_Z, r: R, out: slabOutline() };
+  const outline = lastOutline.out;
   const y0 = SEA_Y, y1 = SEA_Y - TERRAIN.seaDepth, y2 = y1 - TERRAIN.earthDepth * 0.72, y3 = y1 - TERRAIN.earthDepth;
   const bands: [number, number, string, number, string][] = [
     [y1, y0, PALETTE.seaSide, PATTERN.none, 'seaside'],

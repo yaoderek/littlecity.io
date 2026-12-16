@@ -125,6 +125,12 @@ try {
     }
     if (cdp) {
       const { profile } = await cdp.send('Profiler.stop');
+      // (Platform 17) --save-profile dir: the start's profile kept as <label>-<scene>.cpuprofile (tools/profile-tree.mjs reads it).
+      if (flags['save-profile']) {
+        const dir = path.resolve(ROOT, String(flags['save-profile']));
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${label}-${name}.cpuprofile`), JSON.stringify(profile));
+      }
       summarize(profile);
     }
     const start = await page.evaluate(() => ({ done: window.__speed.done, nav: performance.getEntriesByType('navigation')[0]?.loadEventEnd ?? 0 }));
@@ -221,7 +227,15 @@ try {
       }, [sx, sz, Number(flags.fast ?? 0), ahead]);
     }
     await page.waitForTimeout(seconds * 1000);
-    if (sailProf) summarize((await sailProf.send('Profiler.stop')).profile);
+    if (sailProf) {
+      const { profile } = await sailProf.send('Profiler.stop');
+      if (flags['save-profile']) {
+        const dir = path.resolve(ROOT, String(flags['save-profile']));
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${label}-${name}-moving.cpuprofile`), JSON.stringify(profile));
+      }
+      summarize(profile);
+    }
     const r = await page.evaluate(() => {
       const q = window.__lc?.quality?.();
       const c = window.__lc?.costs?.() ?? [];

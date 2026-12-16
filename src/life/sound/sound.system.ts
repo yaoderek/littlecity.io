@@ -28,7 +28,7 @@ import { shipSoundsOf } from '../ships/news';
 import { SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn } from './volume';
 import { pealAt } from '../mechanisms/peal';
 import { gullCall, noiseBuffer, noteFor, pop, scuffleSound, strike, timbreFor } from './synth';
-import { holdAudio, releaseAudio, warmAudio } from './context';
+import { holdAudio, releaseAudio, warmAudioSoon } from './context';
 
 /** Master level: everything is a background to building. */
 const MASTER = 0.5;
@@ -144,8 +144,9 @@ export default defineSystem<State>({
     const state: State = { wanted: false, audio: null, shape: null, prev: null, gullIn: gullGap(ctx.seed, 0), gulls: 0, pops: 0, lastNote: -1, windAt: 0, peal: null, off: [] };
     if (!hasAudio()) return state;
     state.wanted = readWanted();
-    // The shared context made now, as the page loads, not inside the first tap (./context.ts).
-    if (state.wanted) warmAudio();
+    // The shared context made as the page loads, not inside the first tap (./context.ts): (Platform 17) just after
+    // its start, at an idle moment, not inside the start's long task.
+    if (state.wanted) warmAudioSoon();
     // The first gesture with sound on starts it (browsers allow audio only from a gesture).
     const gesture = (): void => {
       if (state.wanted && !state.audio) start(state, ctx.seed);
