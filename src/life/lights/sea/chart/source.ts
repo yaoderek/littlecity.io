@@ -1,0 +1,62 @@
+// What the helm's small chart (./chart.ts) is drawn from (Sea 26): her ship and the view's way, her fleet, the foes
+// she has seen, her lighthouses and the dead ones seen, and the places the map marks (as the map's own place marks,
+// ../../places/marks.show.ts: a guarded place or a lookout that has seen her red, gold once hers; a place marked ink).
+
+import type { Empire } from '@/empire/lights-api';
+import type { Voyage } from '@/empire/voyage/voyage';
+import { contentOf } from '@/empire/lights/shared/content';
+import places from '@/empire/lights/places/places.rules';
+import type { WorldPlace } from '@/world/big/places';
+import { LOOKOUT } from '@/world/big/towers';
+import type { TownView } from '@/render/api';
+import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
+import towers from '@/life/lights/fighting/towers/towers.rules';
+import { isArmedTower } from '@/life/lights/places/guarded.rules';
+import { fleetOf } from '../../ships/fleet.system';
+import type { ChartDot, ChartSource } from './chart';
+
+export interface ChartHost {
+  view: TownView;
+  voyage: Voyage;
+  empire: Empire;
+  /** Explored: the light field's own (a foe or a lighthouse on water nobody has seen is not shown). */
+  seen(x: number, z: number): boolean;
+}
+
+const guarded = (p: WorldPlace): boolean => p.kind === 'outpost' || p.kind === 'raider-camp' || isArmedTower(p);
+
+export function chartSource(h: ChartHost): ChartSource {
+  const { view, voyage, empire } = h;
+  const seen = (x: number, z: number): boolean => h.seen(Math.floor(x), Math.floor(z));
+  return {
+    view,
+    her: () => ({ x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading }),
+    yaw: () => view.getEyeCamera()?.yaw ?? voyage.boat.heading,
+    dots() {
+      const out: ChartDot[] = [];
+      const mine = voyage.craft.ship;
+      for (const s of fleetOf(view.stage)) if (s.id !== mine) out.push({ x: s.x, z: s.z, tone: 'gold' });
+      const target = contentOf(empire, fleetRules)?.focused ?? null;
+      for (const f of empire.foes()) {
+        if (f.taken >= f.hits || !seen(f.x, f.z)) continue;
+        out.push({ x: f.x, z: f.z, tone: 'red', ...(f.id === target ? { ringed: true } : {}) });
+      }
+      return out;
+    },
+    still() {
+      const lights: { x: number; z: number; lit: boolean }[] = [];
+      for (const l of empire.lighthouses()) if (l.state === 'lit' || seen(l.x, l.z)) lights.push({ x: l.x, z: l.z, lit: l.state === 'lit' });
+      const api = contentOf(empire, places);
+      const watch = contentOf(empire, towers);
+      const dots: ChartDot[] = [];
+      for (const p of api?.all() ?? []) {
+        const lookout = p.kind === LOOKOUT;
+        const shown = lookout ? !!watch && (watch.seen(p.id) || watch.taken(p.id)) : api!.marked(p.id) || guarded(p);
+        if (!shown) continue;
+        const over = api!.done(p.id) || api!.taken(p.id) || (lookout && !!watch?.taken(p.id));
+        dots.push({ x: p.x + 0.5, z: p.z + 0.5, tone: lookout || guarded(p) ? (over ? 'gold' : 'red') : 'ink' });
+      }
+      return { lights, places: dots };
+    },
+  };
+}

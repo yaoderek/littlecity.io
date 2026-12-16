@@ -81,6 +81,8 @@ import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show
 import { setAtHelm } from '../at-helm/at-helm';
 import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
+import { mountHelmChart } from './chart/chart';
+import { chartSource } from './chart/source';
 import './sea.css';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 
@@ -755,6 +757,8 @@ export function startSea(host: SeaHost): Sea {
   };
   keysLine.textContent = keysText();
   layer.appendChild(keysLine);
+  // (Sea 26) The helm's small chart, bottom left (./chart): the world map round her, turned with the view.
+  const chart = mountHelmChart(layer, chartSource({ view, voyage, empire, seen: (x, z) => host.field.seen(x, z) }), touch);
   // (Platform 13) The passing lines (../tag/passing.ts): at a job one line of the keys line's look just above it
   // (and above the frame's own line when it shows), in the town view the toast.
   const passing = mountPassing(layer, () => {
@@ -1270,6 +1274,8 @@ export function startSea(host: SeaHost): Sea {
       }
       const keys = steering && !keysSaid.done;
       steerNow = steering;
+      // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
+      chart.step(dt, atHelm && voyage.helm);
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
@@ -1667,6 +1673,7 @@ export function startSea(host: SeaHost): Sea {
     dispose() {
       offFound();
       offRelit();
+      chart.dispose();
       wonderTag.remove();
       offHerTap();
       offMistTap();

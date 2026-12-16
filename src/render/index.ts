@@ -83,6 +83,7 @@ import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
+import { createChartWindow, type ChartWindow } from './chart-window';
 import { CHART_WATERS, coverOf, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
@@ -684,6 +685,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The map's marks (mapmarks.ts): drawn over it, what the mask asks for and the boat. */
   let mapMarks: MapMarksDraw | null = null;
   let markList: MapMark[] = [];
+  /** (Sea 26) The helm's small chart (chart-window.ts): made when first asked for. */
+  let chartWin: ChartWindow | null = null;
   /** Columns the wind has carried the cloud's banks (uMistSky). */
   const mistDrift: [number, number] = [0, 0];
   /** Other ships parting the cloud (setLamps): where they are and how far they part it. */
@@ -2345,6 +2348,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       others = list.slice(0, MAX_LAMPS - 1).map((s) => ({ x: s.x, z: s.z, reach: s.reach ?? 8 }));
       putLamps();
     },
+    chart(ask, done) {
+      if (!worldMapOn()) return false;
+      (chartWin ??= createChartWindow()).ask(ask, done);
+      return true;
+    },
+    chartMarks() {
+      return markList;
+    },
     markAt(x, y) {
       if (!mapMarks || !worldMapOn() || flatFade(mapSw.k) < 0.5) return null;
       return mapMarks.at(x, y);
@@ -2868,6 +2879,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           markList = marksOfMask(mistMask);
         }
         wm.pass.stepFor(MAP_PAINT_MS);
+        // (Sea 26) The helm's small chart, from the same painting, when it was asked for.
+        chartWin?.step(renderer, wm.pass);
       }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(mapSw.k);
@@ -3008,6 +3021,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       layers.clear();
       items.clear();
       precip.dispose();
+      chartWin?.dispose();
       ghostRT?.depthTexture?.dispose();
       ghostRT?.dispose();
       heightRT.depthTexture?.dispose();

@@ -12,6 +12,8 @@ import type { CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { LifeStage, Signals } from '@/life/api';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
+import type { ChartAsk, ChartPicture } from './chart-window';
+import type { MapMark } from './mapmarks';
 
 /** Orthographic orbit camera. Scenario cameras use the same shape. */
 /** The Lights: what the view is given of the mist (setMist). */
@@ -245,6 +247,14 @@ export interface TownView {
   setLamps?(ships: readonly { x: number; z: number; heading?: number; reach?: number }[]): void;
   /** The find whose mark on the map is under (x, y) CSS pixels, or null (nothing there, or the map not shown). */
   markAt?(x: number, y: number): string | null;
+  /**
+   * (Sea 26) The helm's small chart: the world map's own painting with its mist, straight down and north up, round
+   * (x, z) over `span` columns, drawn into `px` pixels a side and handed to `done` a frame or two later (the latest
+   * ask only; copy its pixels at once). False: no map in this world (Free build).
+   */
+  chart?(ask: ChartAsk, done: (p: ChartPicture) => void): boolean;
+  /** (Sea 26) The marks the map draws now (mapmarks.ts `marksOfMask`: home, the great lights, the finds, the towns). */
+  chartMarks?(): readonly MapMark[];
 
   /** Match the canvas's CSS size. Call on window resize. */
   resize(width: number, height: number): void;

@@ -122,8 +122,11 @@ const ATLAS = 1024;
 const LABEL_H = 22 * AS;
 const LABEL_TOP = CELL * 2;
 
-/** One kind's drawing, in a 32 × 32 box (its point at 16, 22: the foot of the drawing). */
-function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
+/**
+ * One kind's drawing, in a 32 × 32 box (its point at 16, 22: the foot of the drawing). (Sea 26: the helm's small chart
+ * draws its marks with it, src/life/lights/sea/chart/.)
+ */
+export function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
   const line = (w = 1.5): void => {
     g.lineWidth = w;
     g.strokeStyle = INK;
@@ -372,7 +375,7 @@ function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
 }
 
 /** Where each kind's drawing is in the atlas (pixels), and its point within the drawing (fractions). */
-const anchorOf = (art: MarkArt): [number, number] => (art === 'goal' || art === 'boat' || art === 'sails' || art === 'smudge' ? [0.5, 0.5] : [0.5, 23 / 32]);
+export const anchorOf = (art: MarkArt): [number, number] => (art === 'goal' || art === 'boat' || art === 'sails' || art === 'smudge' ? [0.5, 0.5] : [0.5, 23 / 32]);
 
 export interface MapMarksDraw {
   readonly scene: THREE.Scene;
