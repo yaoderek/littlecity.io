@@ -267,7 +267,7 @@ export function createGuide(o: {
     // (Slice 04f) A list of selectors is tried in its own order, the first that shows wins: "the Tree, or the Nature tab"
     // rang the tab (first in the page) even with the drawer open and the Tree on it. Derek, 2026-12-16: "it doesn't
     // highlight the tree".
-    for (const one of sel.split(/,\s*(?![^\[]*\])/)) {
+    for (const one of sel.split(/,\s*(?![^[]*\])/)) {
       for (const n of parent()?.querySelectorAll<HTMLElement>(one) ?? []) {
         if (n.closest('[hidden]')) continue;
         const r = n.getBoundingClientRect();
