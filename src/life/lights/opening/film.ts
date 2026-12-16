@@ -9,8 +9,12 @@
 //   7 to 12 s   no cut: the view comes down and round to the town's usual angle while the rain thins and
 //               dawn rises, the two come up from the water's edge with a crate, one kneels and the fire
 //               catches (src/life/lights/landfall.system.ts, `landfallFilm`)
-//   12 s        the hand-over: the interface rises. The same whether the film ran, was skipped (any tap
+//   12 s        the hand-over: the interface rises. The same whether the film ran, was hurried (any tap
 //               or key after the first second) or was never played (`&opening=0`, `ready=landfall`).
+//
+// (Slice 04b, Derek: "if you do click it, it should just transition smoothly instead of abruptly") A tap no
+// longer cuts: the rest of the film plays, the same frames faster, over HURRY seconds, its clock easing from
+// the film's own speed into the hand-over, so the storm blends into the morning and nothing jumps.
 //
 // Nothing of the storm is a picture laid over the page: this file only keeps the clock, the words, the skip
 // and the hand-over. Loaded only by src/app/lights.ts for a new Empire (its own chunk).
@@ -44,6 +48,23 @@ export interface OpeningHandle {
 /** What is kept from the game while the film plays, and what follows the tap that skips it. */
 const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'keyup'] as const;
 const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
+/** (Slice 04b) Seconds a tap takes the rest of the film to the hand-over in. Less than this left: it plays on as it is. */
+export const HURRY = 1.5;
+
+/**
+ * (Slice 04b) The film's clock `s` seconds after a tap at `from` (the film running at its own speed then): it eases
+ * from that speed into the hand-over over HURRY seconds (a cubic: the film's own pace at the tap, at rest at the
+ * end), never back. At or past HURRY it is the film's end.
+ */
+export function hurried(from: number, s: number): number {
+  const left = OPENING.length - from;
+  if (left <= 0) return OPENING.length;
+  const u = Math.min(1, Math.max(0, s / HURRY));
+  // Hermite from (0, from) with the film's speed (HURRY/left, in u) to (1, end) at rest.
+  const k = Math.min(3, HURRY / left);
+  const g = (u * u * u - 2 * u * u + u) * k + (3 * u * u - 2 * u * u * u);
+  return u >= 1 ? OPENING.length : from + left * g;
+}
 
 /** Starts the opening (or goes straight to its hand-over). */
 export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hide(on: boolean): void; readonly hidden?: boolean } | undefined }): void {
@@ -64,6 +85,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const held = params.has('openingAt') ? Number(params.get('openingAt')) : null;
 
   let stopped = false;
+  /** (Slice 04b) The tap that hurries the film: when (performance.now) and where the film's clock was. */
+  let hurry: { at: number; from: number } | null = null;
   const handOver = (rise: boolean): void => {
     if (handle.over) return;
     handle.over = true;
@@ -84,7 +107,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     if (rise) o.parent.animate?.([{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
   };
   // Nothing the player does reaches the game under the film (no block set down, no view moved, by a tap in
-  // the storm); a tap or a key after the first second ends it.
+  // the storm); a tap or a key after the first second hurries it to its end (HURRY), smoothly.
   const guard = (e: Event): void => {
     if (handle.over) return;
     e.stopImmediatePropagation();
@@ -100,7 +123,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       };
       for (const k of TAIL) window.addEventListener(k, tail, true);
     }
-    handOver(true);
+    // (Less than the hurry's own length left: the film plays on as it is.)
+    if (!hurry && OPENING.length - handle.t > HURRY) hurry = { at: performance.now(), from: handle.t };
   };
   // The page left mid-film: nothing keeps running.
   const leave = (): void => {
@@ -150,7 +174,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const frame = (): void => {
     if (stopped || handle.over) return;
     const at = performance.now();
-    const t = held !== null ? held : (at - t0) / 1000;
+    const t = held !== null ? held : hurry ? hurried(hurry.from, (at - hurry.at) / 1000) : (at - t0) / 1000;
     handle.t = t;
     const film = landfallFilm(stage), storm = stormFilm(stage);
     if (film?.beach) {

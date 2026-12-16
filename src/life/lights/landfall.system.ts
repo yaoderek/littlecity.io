@@ -730,9 +730,11 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       st.lit = true;
       st.fire = Math.max(st.fire, 0.7);
       two().forEach((s) => {
-        // Already where the film left them: left be.
+        // Already where the film left them: left be. (Slice 04b) Still walking up the sand (a hurried film, or the
+        // last stretch of their way at twelve seconds): they finish their walk, never put there at a jump.
         const p = dawnSpot(b, !!s.keeper);
         if (s.w.shown && Math.hypot(s.w.x - p.x, s.w.z - p.z) < 0.4) return;
+        if (s.w.shown && (s.plan.length > 0 || s.going)) return;
         rest(s);
         s.w.at({ x: p.x, y: groundY(st.shape!, p.x, p.z) + 0.02, z: p.z }, s.w.heading);
         s.w.face(b.fire.x, b.fire.z);
