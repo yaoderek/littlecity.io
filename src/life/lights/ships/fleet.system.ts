@@ -45,6 +45,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { empireOf } from '@/life/lights/empire';
 import fleet from '../fighting/fleet/fleet.rules';
 import { Ply } from './ply';
+import { Dress, growSails, levelsOn, rigHull, sailScale } from './dress';
 import { shipsOf, type ShipsShow } from './show';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
 import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
@@ -85,6 +86,8 @@ interface Drawn {
   battled?: boolean;
   sink?: number;
   body: ShipBody;
+  /** (Slice 05) Her upgrades as she shows them (./dress.ts): made the first time she is posed. */
+  dress?: Dress;
   /** Drawn now. */
   x: number;
   z: number;
@@ -786,6 +789,14 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const mid = hullMiddleOf(d.kind), dx = d.x - sin * mid, dz = d.z - cos * mid;
   fly(dx, SEA_Y + d.swell.heave * calm - sk * sk * 3.2, dz, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
+  // (Slice 05) Her upgrades: iron bands, guns over her rails, her canvas larger.
+  const up = levelsOn(st.stage, d.id);
+  if (up.hull || up.guns || d.dress) {
+    d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
+    d.dress.set(up);
+    d.dress.pose(d.m);
+  }
+  growSails(d.body, d.m, sailScale(up.sails));
   const mast = d.body.rig.masts[0];
   // (Over her mast without the swell: the card over her follows her, never her bob or heel.)
   fly(dx, SEA_Y, dz, d.yaw, 0, 0, d.scale, STEADY);
@@ -968,6 +979,7 @@ function plankTop(d: Drawn, shore: Pt): Pt {
 
 function releaseShip(d: Drawn): void {
   d.body.release();
+  d.dress?.release();
   for (const h of d.deck) h.release();
   d.deck = [];
   for (const c of d.crew) c.w.release();

@@ -38,6 +38,13 @@ import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
 import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh } from './meshes';
 import { rigOf } from './rig';
+import { contentOf } from '@/empire/lights/shared/content';
+import { hullShape } from '@/parts/actors/boats/hull';
+import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
+import { WRECK_SCALE } from '@/parts/lights/landfall';
+import { empireOf } from '../empire';
+import fleet from '../fighting/fleet/fleet.rules';
+import { Dress, levelsOn, sailScale, type DressHull } from '../ships/dress';
 import { seaOf, type SeaShow } from './show';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -129,6 +136,41 @@ interface State {
   m: number[];
   m2: number[];
   m3: number[];
+  /** (Slice 05) Her upgrades as she shows them (iron bands, guns): ../ships/dress.ts. */
+  dress?: Dress;
+  /**
+   * (Slice 05) A ship of hers at the helm: the first boat drawn where her fleet has her (following, or at her
+   * berth), on her own matrix (`fm`; `m` stays the helm craft's), with her way and her sail as drawn.
+   */
+  fm?: number[];
+  follow?: { x: number; z: number; speed: number; set: number } | null;
+}
+
+/** (Slice 05) The first boat's hull as the dress needs it: the fishing boat's shape at the wreck's scale. */
+let firstHull: DressHull | null = null;
+function firstDressHull(): DressHull {
+  if (firstHull) return firstHull;
+  const h = hullShape(fishingBoatSpec()), S = WRECK_SCALE;
+  return (firstHull = {
+    name: 'first-boat',
+    z: (t, y) => h.z(t, y / S) * S,
+    outer: (t, y) => h.outer(t, y / S) * S,
+    top: (t) => h.sheer(t) * S,
+    keel: (t) => h.keel(t) * S,
+    halfBeam: h.outer(0.5, h.sheer(0.5) * 0.7) * S,
+    length: (h.z(1, h.sheer(1)) - h.z(0, h.sheer(0))) * S,
+  });
+}
+
+/** (Slice 05) Her bands and guns on the hull matrix `m` (her levels as the empire has them). */
+function dressFirst(st: State, m: readonly number[]): number {
+  const up = levelsOn(st.stage, 'first');
+  if (up.hull || up.guns || st.dress) {
+    st.dress ??= new Dress(st.stage, firstDressHull());
+    st.dress.set(up);
+    st.dress.pose(m);
+  }
+  return sailScale(up.sails);
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -188,6 +230,8 @@ function release(st: State): void {
   for (const w of st.bailers) w.release();
   st.bailers = [];
   st.sails = [];
+  st.dress?.release();
+  st.dress = undefined;
   st.hull = st.sail = st.furl = st.pennant = st.lantern = st.lanternDark = st.wreck = st.dinghy = null;
   st.pose = null;
   st.strokes = [];
@@ -511,6 +555,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (Fighting 12) The first boat sunk and not laid again: nothing of her is drawn.
   if (rigOf(st.stage).gone && v.craft.kind === 'first') {
     for (const h of [st.hull, st.sail, st.furl, st.pennant, st.lantern, st.lanternDark]) h?.setMatrix(HIDDEN);
+    st.dress?.hide();
     st.helmsman!.hide();
     st.drawn = null;
     st.pose = null;
@@ -585,16 +630,18 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   }
   const want = struck ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)));
   st.set += (want - st.set) * Math.min(1, dt * (struck ? 4.5 : 2.2));
+  // (Slice 05) Her upgrades: iron bands and guns on her hull, her canvas larger.
+  const grow = dressFirst(st, st.m);
   if (show.brailed) {
     st.sail!.setMatrix(HIDDEN);
     st.furl!.setMatrix(HIDDEN);
   } else {
     if (st.set > 0.06) {
       const belly = 0.6 + 0.6 * Math.min(1.2, w.strength) * (0.4 + way * 0.6);
-      mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, 1, st.set, belly, st.m2));
+      mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, grow, st.set * grow, belly, st.m2));
       st.sail!.setMatrix(st.m3);
     } else st.sail!.setMatrix(HIDDEN);
-    if (st.set < 0.3) st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, 1, 1, 1, st.m2)));
+    if (st.set < 0.3) st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, grow, 1, 1, st.m2)));
     else st.furl!.setMatrix(HIDDEN);
   }
   // The lantern at the masthead; the pennant above it, streaming downwind (with a flutter).
@@ -657,8 +704,49 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   if (v.craft.ship !== null) {
     for (const h of [st.hull, st.sail, ...st.sails, st.furl, st.pennant, st.lantern, st.lanternDark, st.dinghy]) h?.setMatrix(HIDDEN);
     for (const w of [st.helmsman, ...st.hands, ...st.bailers]) w?.hide();
-  }
+    // (Slice 05) Her first boat sails in her fleet like any ship of hers: drawn where the fleet has her.
+    if (!drawFollowing(st, dt, seconds, w)) st.dress?.hide();
+  } else st.follow = null;
   wind(st, x, z, w, dt);
+}
+
+/**
+ * (Slice 05) A ship of hers at the helm: the first boat, mended and afloat, drawn where her fleet has her (in her line
+ * astern, or lying at her berth): riding the swell, her sail set with her way, her lantern and pennant, her upgrades.
+ * Nobody at her tiller. False: the fleet has no first boat afloat (lost, or not mended).
+ */
+function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: number; strength: number }): boolean {
+  const e = empireOf(st.stage);
+  const f = e ? contentOf(e, fleet)?.ships().find((s) => s.ship === 'first') : undefined;
+  if (!f || !Number.isFinite(f.x) || !Number.isFinite(f.z)) return false;
+  const was = st.follow;
+  const moved = was ? Math.hypot(f.x - was.x, f.z - was.z) : 0;
+  const speed = was ? was.speed + ((dt > 0 ? moved / dt : 0) - was.speed) * Math.min(1, dt * 2) : 0;
+  const set0 = was?.set ?? 0;
+  const set = set0 + (Math.min(1, speed / (HELM.top * 0.6)) - set0) * Math.min(1, dt * 2.2);
+  st.follow = { x: f.x, z: f.z, speed, set };
+  const m = (st.fm ??= new Array<number>(16).fill(0));
+  const yaw = (f.heading * Math.PI) / 180 + Math.PI;
+  const way = Math.min(1, speed / HELM.top);
+  const swell = swellAt(seconds, 0.61, 3.2, w.strength * (1 + way));
+  const y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4);
+  st.hull!.setMatrix(fly(f.x, y, f.z, yaw, swell.pitch - way * 0.035, swell.roll, 1, m));
+  const grow = dressFirst(st, m);
+  const sx = Math.sin(yaw), sz = Math.cos(yaw);
+  const across = (w.dirX * sz - w.dirZ * sx) * Math.min(1.2, w.strength);
+  const brace = across === 0 ? 0 : -Math.sign(across) * BRACE;
+  if (set > 0.06) {
+    const belly = 0.6 + 0.6 * Math.min(1.2, w.strength) * (0.4 + way * 0.6);
+    st.sail!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, set * grow, belly, st.m2)));
+  }
+  if (set < 0.3) st.furl!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, 1, 1, st.m2)));
+  const head = mulInto(st.m3, m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
+  const hx = head[12]!, hy = head[13]!, hz = head[14]!;
+  const oil = st.show?.kit?.oil ?? true;
+  (oil ? st.lantern : st.lanternDark)!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
+  const windYaw = Math.atan2(w.dirX, w.dirZ) + Math.sin(seconds * 7.3) * 0.12 * Math.min(1, w.strength);
+  st.pennant!.setMatrix(place(hx, hy + 0.12, hz, windYaw, 1, 1, 0.6 + 0.5 * Math.min(1.2, w.strength), st.m2));
+  return true;
 }
 
 export default defineSystem<State>({
