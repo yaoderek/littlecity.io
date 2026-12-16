@@ -106,11 +106,16 @@ export function buildStageOf(progress: number): { stage: BuildStage; within: num
 export const SHIP_ROUTE = { rate: 0.42 } as const;
 
 /**
- * (Slice 04) A Dock is a valuable piece: each square of it costs this much gold besides its Block, taken as it is
- * laid (and given back as it is taken up), as a bridge's squares are. Her first pier (3) is 30, a four-part
- * shipyard's slip and quay (20) 200.
+ * (Slice 04) A Dock costs gold besides its Block, taken as it is laid (and given back as it is taken up), as a
+ * bridge's squares are. (Slice 04d, Derek 2026-12-16: "the first two [Docks] are free, the last needs to wait like
+ * 1 second [of income]") Her first `DOCK_FREE` Docks are free, each after them `DOCK_GOLD` (about a second of the
+ * town's gold when her first pier is laid, 0.4 to 0.7 g/s): her first pier (3) is 1 gold, a four-part shipyard's
+ * slip and quay (20 more) 20.
  */
-export const DOCK_GOLD = 10;
+export const DOCK_GOLD = 1;
+export const DOCK_FREE = 2;
+/** The gold `n` of her Docks on the water cost together. */
+export const docksGold = (n: number): number => Math.max(0, n - DOCK_FREE) * DOCK_GOLD;
 
 /** A bridge: free up to six squares in a span (the base game's arch), 40 gold each square beyond (about a bought block; kept by Platform 05: 13 s a square of chapter 6's 3.1 g/s, a 16-square span 2 min). */
 export const BRIDGE = { free: 6, gold: 40 } as const;

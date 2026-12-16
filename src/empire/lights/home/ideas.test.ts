@@ -113,7 +113,7 @@ describe('blocks before gold', () => {
     }
   });
 
-  test('Blocks cannot be bought before gold; the first Stall costs 4 Blocks; the next costs gold', () => {
+  test('Blocks cannot be bought before gold; every Stall costs its Block', () => {
     const e = createEmpire(1, null, 0);
     played((b) => b.house(10, 10, { w: 2, d: 1 }), e);
     play(e, FIRST_DAWN + 1);
@@ -126,8 +126,8 @@ describe('blocks before gold', () => {
     expect(e.blocks).toBe(blocks - BEFORE_GOLD.stallBlocks);
     expect(e.gold).toBe(0);
     expect(e.specials().find((s) => s.piece === 'stall')!.held).toBe(1);
-    expect(e.priceInBlocks('stall')).toBeNull();
-    expect(e.buySpecial('stall')).toBe(false); // the next is gold's
+    // (Slice 04d) Every Stall is a Block, the next as well.
+    expect(e.priceInBlocks('stall')).toBe(BEFORE_GOLD.stallBlocks);
     const stall: Edit = { type: 'placeBlock', cell: key(20, 1, 20), kind: 'stall', color: 0, from: null };
     expect(e.allows([stall]).ok).toBe(true);
   });

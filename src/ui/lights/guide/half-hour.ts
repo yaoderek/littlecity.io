@@ -11,10 +11,11 @@
 //   stall        Not enough gold: place a market stall anywhere (the Stall ringed; no house needed near it)
 //   stall-empty  It has nothing to sell: build an orchard (its plot pencilled by the stall, the Tree pointed at)
 //   more         Once the orchard sells: build what the Almanac shows (Blocks, gold, new buildings), or explore
-//   fell         (Slice 04c) While the mend's gold comes in: hover over a tree and click it to fell it for Blocks
+//   fell         (Slice 04c) While the mend's gold comes in: (04d) pick the Axe in Tools, then click a tree to fell it
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
-//   dock-click   Click your dock (the dock card is Slice 05's; the click is the step)
+//   set-sail     (Slice 04d) Set sail and get exploring! Take the helm (done when she has sailed out some way or
+//                found something); then the shipyard
 //   yard-part    (Sea 24) Build a shipyard: four Docks, two by two, out from the shore, their squares pale on the water
 //   yard-ship    Click the shipyard and build a ship
 //   fleet-helm   Take the helm: your fleet follows you
@@ -26,6 +27,8 @@
 
 import halfLines from './half-hour.lines';
 import yardLines from '../yard.lines';
+import sailLines from './setsail.lines';
+import axe from '../axe.lines';
 import start from './start.lines';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
@@ -33,6 +36,7 @@ import type { YardPart } from './yard-plan';
 const item = (id: string): { ui: string } => ({ ui: `.lc-item[data-item="${id}"]` });
 const BUILD: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' };
 const NATURE: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"][data-drawer="nature"]' };
+const TOOLS: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="tools"], [role="tab"][data-drawer="tools"]' };
 const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
@@ -53,10 +57,10 @@ const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 /** (Slice 04c) She has had a tree felled: this sitting, or the step taught before. */
 export const felled = (f: Facts): boolean => f.seen.has('felled') || f.taught.has('fell');
 const pier = (f: Facts): boolean => f.boat.pier === true;
-/** Her dock has been clicked (this sitting), or the step was taught before. */
-const clicked = (f: Facts): boolean => f.seen.has('dock') || f.taught.has('dock-click');
-/** The shipyard is what she is asked for now: her boat mended at her dock, the dock clicked, no yard yet. */
-const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pier(f) && clicked(f) && f.yards === 0;
+/** (Slice 04d) She has set sail and explored: sailed out some way or found something (this sitting), or the step was taught before. */
+export const sailed = (f: Facts): boolean => f.seen.has('sailed') || f.taught.has('set-sail');
+/** The shipyard is what she is asked for now: her boat mended at her dock, she has sailed out, no yard yet. */
+const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pier(f) && sailed(f) && f.yards === 0;
 /** (Sea 24) Her shipyard has grown past its first tier (its next part is no longer the small house). */
 export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part !== 'shed';
 
@@ -143,8 +147,10 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !felled(f) && !f.atHelm,
     done: (f) => felled(f) || f.boat.repaired,
-    text: () => start.line('start.fell'),
-    point: () => [{ world: 'tree' }],
+    // (Slice 04d) Derek, 2026-12-16: an Axe in Tools, "update the tutorial to reflect this": the Tools tab and the Axe
+    // pointed at till it is in hand, then the nearest tree she may fell.
+    text: (f) => (f.inHand === 'axe' ? axe.line('axe.click') : axe.line('axe.pick')),
+    point: (f) => (f.inHand === 'axe' ? [{ world: 'tree' }] : [item('axe'), TOOLS]),
   },
   {
     id: 'boat-mend',
@@ -172,15 +178,17 @@ export const HALF_HOUR: readonly Step[] = [
     look: (f) => (f.inHand === 'dock' ? null : item('dock')),
   },
   {
-    id: 'dock-click',
+    // (Slice 04d) Derek, 2026-12-16: "After building the dock, the next piece of advice should be: Set sail and get
+    // exploring!" Her wheel over her at the pier pointed at (her dock if it is not drawn). At the helm nothing is
+    // said (Platform 07); the Missions keep the line till she has sailed out some way or found something.
+    id: 'set-sail',
     chapter: 3,
     kind: 'do',
     goal: true,
-    // (Slice 04c: not once clicked, so the Missions lead with the shipyard then, not a "Launch a ship" already done.)
-    when: (f) => f.chapter >= 3 && f.boat.repaired && pier(f) && !f.atHelm && f.yards === 0 && !clicked(f),
-    done: (f) => f.seen.has('dock'),
-    text: () => halfLines.line('half.dock-click'),
-    point: () => [{ world: 'dock' }],
+    when: (f) => f.chapter >= 3 && f.boat.repaired && pier(f) && !f.atHelm && f.yards === 0 && !sailed(f),
+    done: sailed,
+    text: () => sailLines.line('setsail.note'),
+    point: () => [{ over: '[data-ui="sea-helm"]' }, { over: '[data-ui="pier-helm"]' }, { world: 'dock' }],
   },
   {
     // (Sea 24) The first shipyard: four Docks out from the shore, their squares pale on the water, the Dock on the bar

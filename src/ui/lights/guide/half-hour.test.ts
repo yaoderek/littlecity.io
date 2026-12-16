@@ -10,7 +10,7 @@ function said(over: Partial<Facts>, p: Progress = fresh()): string | null {
   for (let i = 0; i < 8; i++) id = advance(STEPS, f, p, 1).step?.id ?? null;
   return id;
 }
-const stall = (built: number, earning: number) => ({ price: 60, blocks: 2, held: 0, built, earning });
+const stall = (built: number, earning: number) => ({ price: 60, blocks: 1, held: 0, built, earning });
 const boat = (repaired: boolean, pier: boolean) => ({ repaired, cost: 150, pier, oil: repaired });
 
 describe('the first half hour, one step at a time', () => {
@@ -43,25 +43,30 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ ...base, chapter: 2, stall: stall(1, 0) })).not.toBe('more');
     const more = new Set(['almanac-more'] as const);
     expect(said({ ...base, seen: more })).toBe('fell');
-    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/start\.fell|Hover over a tree/);
-    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))).toEqual([{ world: 'tree' }]);
+    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/axe\.pick|Pick the Axe in Tools/);
+    // (Slice 04d) The Axe in Tools first, then the tree.
+    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))[0]).toEqual({ ui: '.lc-item[data-item="axe"]' });
+    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt({ ...base, inHand: 'axe' }))).toEqual([{ world: 'tree' }]);
     // Somebody sent to fell one: on to the mend's countdown.
     expect(said({ ...base, seen: new Set(['almanac-more', 'felled'] as const) })).toBe('boat-mend');
     // The gold there already: no felling asked.
     expect(said({ ...base, gold: 200, seen: more })).toBe('boat-mend');
   });
 
-  test('the boat: mended at the wreck (short of gold, how much), then her dock, then a click on it', () => {
+  test('the boat: mended at the wreck (short of gold, how much), then her dock, then set sail and explore', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, seen: new Set(['almanac-more', 'felled'] as const) };
     expect(said({ ...base, gold: 40, boat: boat(false, false) })).toBe('boat-mend');
     expect(firstThing(STEPS, factsAt({ ...base, gold: 40, boat: boat(false, false) }))).toMatch(/mend-short/);
     expect(said({ ...base, gold: 200, boat: boat(true, false) })).toBe('dock');
     expect(STEPS.find((s) => s.id === 'dock')!.point!(factsAt({ ...base, inHand: 'dock', blocks: 3, gold: 50, dockGold: 10, boat: boat(true, false) }))).toEqual([{ world: 'pier' }]);
-    expect(said({ ...base, boat: boat(true, true), seen: new Set() })).toBe('dock-click');
+    expect(said({ ...base, boat: boat(true, true), seen: new Set() })).toBe('set-sail');
+    expect(firstThing(STEPS, factsAt({ ...base, boat: boat(true, true), seen: new Set() }))).toMatch(/Set sail|setsail\.note/);
+    // Sailed out some way (or something found): the shipyard is next.
+    expect(said({ ...base, boat: boat(true, true), seen: new Set(['sailed'] as const), yard: { part: 'slip', short: 0 } })).toBe('yard-part');
   });
 
   test('(Sea 24) the first shipyard: four Docks, their squares on the water; Blocks short, where to buy them', () => {
-    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['dock'] as const) };
+    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['sailed'] as const) };
     expect(said({ ...base, yard: { part: 'slip', short: 0 } })).toBe('yard-part');
     const step = STEPS.find((s) => s.id === 'yard-part')!;
     expect(step.point!(factsAt({ ...base, yard: { part: 'slip', short: 0 } }))).toEqual([{ world: 'part' }]);
@@ -72,10 +77,10 @@ describe('the first half hour, one step at a time', () => {
   });
 
   test('a yard: build a ship; a ship: take the helm; then grow the yard; then out to the nearest thing in the mist', () => {
-    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['dock'] as const) };
+    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['sailed'] as const) };
     expect(said({ ...base, yards: 1, ships: 0, yard: { part: 'shed', short: 0 } })).toBe('yard-ship');
     expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
-    const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['dock', 'helm'] as const) };
+    const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm'] as const) };
     // (Sea 24) "Grow your shipyard": the small house behind its slip, its squares on the ground, the House pointed at.
     expect(said({ ...helmed, yard: { part: 'shed', short: 0 } })).toBe('yard-grow');
     const grow = STEPS.find((s) => s.id === 'yard-grow')!;

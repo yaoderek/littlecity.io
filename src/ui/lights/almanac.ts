@@ -4,7 +4,7 @@
 // Its button is Free build's almanac button (the same picture, the same round size: one look per thing), on the
 // right under the count, above the Missions. It shows from the step that asks for it (or once anything is found),
 // and pulses while the guide asks her to look (`call`). The sheet is the logbook's paper (recipes.css), on the
-// right beside its button, left of the Missions.
+// right in the same column, under the Missions (Slice 04d).
 //
 // (Slice 04c) Derek, 2026-12-15: "The Almanac should stay open when you click on it … you want to use it as a
 // reference when you're building. Just keep it open until clicked again." Only its button or Esc closes it (and a
@@ -90,6 +90,11 @@ export function triesPay(e: AlmanacEmpire, entry: string, shapes: readonly Shape
   return { blocks, gold };
 }
 
+/** The tray's strip at the bottom the sheet stays clear of (recipes.css `.lc-recipe`'s bottom padding), px. */
+const TRAY = 132;
+/** The least height under the Missions the sheet lies in; less, and it stands beside the column. */
+const ROOM = 300;
+
 export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Almanac {
   const label = lines.line('almanac.open');
   // (Free build's almanac button, the same picture: one look per thing.)
@@ -161,14 +166,26 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     found.hidden = p.found.length + not.length === 0;
     found.replaceChildren(el('h3', { text: lines.line('almanac.found') }), el('div', { class: 'lc-almanac-grid' }, [...p.found.map((x) => small(x, true)), ...not.map((x) => small(x, false))]));
   };
-  /** (Slice 04c) Beside its button: the sheet's top level with it, its right edge just left of the column it is in. */
+  /**
+   * (Slice 04d) Derek, 2026-12-16: "Have the Almanac either above or below the Missions, it's annoying where it is
+   * right now." In the column on the right, directly under the Missions (under its button while they are not
+   * there), its right edge the column's, so the town's middle stays clear and the Missions stay readable. Only on a
+   * screen too short for it there (less than `ROOM` under the Missions) does it stand beside the column as before.
+   */
   const place = (): void => {
     const host = root.parentElement?.getBoundingClientRect();
-    const col = button.closest<HTMLElement>('[data-ui="lights-side"]')?.getBoundingClientRect();
+    const side = button.closest<HTMLElement>('[data-ui="lights-side"]');
+    const col = side?.getBoundingClientRect();
     const b = button.getBoundingClientRect();
-    if (!host || !col || col.width <= 0 || b.height <= 0) return;
-    const top = `${Math.round(Math.max(8, b.top - host.top))}px`;
-    const right = `${Math.round(Math.max(16, host.right - col.left + 10))}px`;
+    if (!host || !side || !col || col.width <= 0 || b.height <= 0) return;
+    const missions = side.querySelector<HTMLElement>('[data-ui="missions"]:not([hidden])')?.getBoundingClientRect();
+    const above = missions && missions.height > 0 ? missions.bottom : b.bottom;
+    const under = above + 8 - host.top;
+    const room = host.height - under - TRAY;
+    const beside = room < ROOM;
+    const top = `${Math.round(Math.max(8, beside ? b.top - host.top : under))}px`;
+    const right = `${Math.round(Math.max(beside ? 16 : 6, beside ? host.right - col.left + 10 : host.right - col.right))}px`;
+    if (root.dataset.at !== (beside ? 'beside' : 'under')) root.dataset.at = beside ? 'beside' : 'under';
     if (root.style.getPropertyValue('--lc-almanac-top') !== top) root.style.setProperty('--lc-almanac-top', top);
     if (root.style.getPropertyValue('--lc-almanac-right') !== right) root.style.setProperty('--lc-almanac-right', right);
   };

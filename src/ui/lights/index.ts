@@ -44,13 +44,16 @@ import { createMendCursor } from './mend';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
-import { isMischiefTool } from '../pieces';
+import { isMischiefTool, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
 // Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
 import { createLogbook, type Logbook } from './logbook';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
+import { seasonNow } from './season';
+import { AXE_CURSOR, AXE_READY, isAxeCursor } from './axe';
+import axeLines from './axe.lines';
 // Slice 04c: the block kinds come to the bar with the Almanac's buildings.
 import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
@@ -105,6 +108,11 @@ const ONE_THING: readonly { wants: string; hide: string }[] = [
   { wants: '[data-ui="tutor-note"].lc-tutor-in', hide: '[data-ui="tutor"]' },
   { wants: '[data-ui="goal-line"]', hide: '[data-ui="goal-line"]' },
 ];
+/**
+ * (Slice 04d) Derek, 2026-12-16: "your default size is a batch of four [squares] for the field": Garden, which grows
+ * wheat by a Mill, is picked up two by two (four squares); scrolling sizes it as before.
+ */
+const START_LENGTH: Partial<Record<ItemId, number>> = { garden: 2 };
 /** (Slice 01b) Frames between looks at the keys' line beside the build bar. */
 const KEYS_EVERY = 20;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
@@ -143,6 +151,8 @@ export interface LightsUi {
    * pointer moves on.
    */
   noPreview(x: number, y: number): boolean;
+  /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
+  startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
   showRefusal(x: number, y: number): boolean;
@@ -376,6 +386,7 @@ export function createLightsUi(o: {
     show: (steps, id) => guide?.show(steps, id) ?? false,
     done: (id) => guide?.isDone(id) ?? false,
     shown: () => empire().chapter > 1 || empire().homes > 0,
+    season: () => seasonNow(empire().played),
   });
   // (Slice 04b) The Almanac: its button from the step that asks for it (or once anything is found).
   const almanac: Almanac = createAlmanac(empire, {
@@ -438,6 +449,17 @@ export function createLightsUi(o: {
     fire?.close();
     lightsTray.close();
     tray?.closePopups();
+  };
+  /** (Slice 04d) The Axe is in hand. */
+  const axeHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item === 'axe';
+  /** (Slice 04d) The pointer is the Axe while it is in hand: raised over a tree she may fell, resting elsewhere. */
+  const axeCursor = (held: boolean): void => {
+    if (!canvasEl) return;
+    const now = canvasEl.style.cursor;
+    // (The interface's own grab while the view is dragged is left alone.)
+    if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
+    const want = !held ? (isAxeCursor(now) ? '' : now) : hovering && pointer && sparHand?.treeUnder(pointer.x, pointer.y) ? AXE_READY : AXE_CURSOR;
+    if (now !== want) canvasEl.style.cursor = want;
   };
   /** (Platform 13) Would a click at this point of the canvas act on something of the town's (nothing done now)? */
   const pointerTakes = (x: number, y: number): boolean => {
@@ -592,10 +614,12 @@ export function createLightsUi(o: {
       // (Only its own hand: the interface's grab while a view is dragged is left alone.)
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
+      if (axeHeld() || isAxeCursor(now)) return axeCursor(axeHeld());
       if (now !== '' && now !== 'pointer') return;
       const want = x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
+    startLength: (item) => START_LENGTH[item] ?? null,
     noPreview(x, y) {
       // (Home 06b7) After a tap the town took (a bubble gathered, the fire paid), nothing hangs under the pointer
       // until it moves: the town's change would otherwise draw the piece where the bubble was.
@@ -689,6 +713,13 @@ export function createLightsUi(o: {
         hush = pointer;
         return true;
       }
+      // (Slice 04d) The Axe in hand: a click on a tree she may fell sends somebody to fell it; anywhere else it is
+      // only said where to click (nothing is built with an axe).
+      if (axeHeld()) {
+        if (pointer && sparHand?.fellAt(pointer.x, pointer.y)) hush = pointer;
+        else if (pointer) o.say(axeLines.line('axe.no-tree'), pointer.x, pointer.y);
+        return true;
+      }
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
       const r = ray as ViewRay;
@@ -750,7 +781,9 @@ export function createLightsUi(o: {
       // (Home 06c) Nothing is worked out unless a Stall or a Windmill is in hand over the town, off the map.
       const held = tray && !tray.state.idle && HELD_PRODUCER[tray.state.item] && !map && hovering && pointer && !api.noPreview(pointer.x, pointer.y) ? tray.state.item : null;
       reach?.frame(held, held ? pointer : null);
-      sparHand?.frame(map);
+      const axe = !map && axeHeld();
+      sparHand?.frame(map, axe);
+      axeCursor(axe);
       firelight?.frame(map);
       guide?.frame(map);
       // (Home 06b) From the first sale on the goal card says the guide's one next thing.

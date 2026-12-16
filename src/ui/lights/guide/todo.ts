@@ -14,6 +14,7 @@
 
 import type { Good } from '../api';
 import { HANDS } from '@/empire/lights/home/tuning';
+import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { townInSight } from '@/life/lights/towns/hail';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -26,8 +27,9 @@ import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
-import { felled, twoHouses, yardGrown } from './half-hour';
+import { felled, sailed, twoHouses, yardGrown } from './half-hour';
 import yardLines from '../yard.lines';
+import sail from './setsail.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
 export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true };
@@ -149,15 +151,17 @@ export const STOPS: readonly TodoStop[] = [
     done: (f) => f.boat.repaired && f.boat.pier === true,
     text: () => half.line('half.log-dock'),
     picture: () => ({ icon: 'dock' }),
-    cost: (f) => ({ blocks: 3, gold: 3 * (f.dockGold ?? 0) }),
+    // (Slice 04d) Her first two Docks are free: the pier's three cost one Dock's gold.
+    cost: (f) => ({ blocks: 3, gold: Math.max(0, 3 - DOCK_FREE) * (f.dockGold ?? 0) }),
   },
   {
-    id: 'dock-click',
-    steps: ['dock-click'],
+    // (Slice 04d) "Set sail and get exploring!" after her dock, before the shipyard.
+    id: 'set-sail',
+    steps: ['set-sail'],
     want: (f) => f.chapter >= 3,
-    done: (f) => f.seen.has('dock') || f.taught.has('dock-click') || f.yards > 0,
-    text: () => half.line('half.log-click'),
-    picture: () => ({ icon: 'dock' }),
+    done: (f) => sailed(f) || f.yards > 0,
+    text: () => sail.line('setsail.log'),
+    picture: () => ({ boat: true }),
   },
   {
     id: 'yard',

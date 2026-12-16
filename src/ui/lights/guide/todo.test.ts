@@ -24,16 +24,18 @@ describe("the logbook's To do", () => {
     expect(rows[0]!.cost).toEqual({ gold: 150 });
   });
 
-  test('(Slice 04c) her dock clicked in an earlier sitting: the Missions lead with the shipyard, not "Launch a ship"', () => {
-    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, taught: new Set(['dock-click']), yard: { part: 'slip', short: 0 } });
+  test('(Slice 04d) after her dock: "Set sail and get exploring!", then (sailed, in this sitting or an earlier) the shipyard', () => {
+    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, taught: new Set(['set-sail']), yard: { part: 'slip', short: 0 } });
     expect(todoRows(f)[0]!.id).toBe('yard');
-    expect(todoRows(bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true } }))[0]!.text).toMatch(/Launch a ship|half\.log-click/);
+    const docked = todoRows(bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true } }));
+    expect(docked[0]!.id).toBe('set-sail');
+    expect(docked[0]!.text).toMatch(/Set sail|setsail\.log/);
   });
 
   test('a stop done leaves; the next moves up', () => {
-    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, seen: new Set(['dock'] as const), yard: { part: 'slip', short: 0 } });
+    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, seen: new Set(['sailed'] as const), yard: { part: 'slip', short: 0 } });
     expect(todoDone(f, 'mend')).toBe(true);
-    expect(todoDone(f, 'dock-click')).toBe(true);
+    expect(todoDone(f, 'set-sail')).toBe(true);
     expect(todoRows(f)[0]!.id).toBe('yard');
   });
 

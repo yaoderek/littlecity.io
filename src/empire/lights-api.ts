@@ -509,6 +509,8 @@ export interface Empire {
   setWater(isWater: (x: number, z: number) => boolean, ground?: (x: number, z: number) => number): void;
   /** Gold the bridge squares of these edits would cost (free up to six squares in a span, gold beyond). */
   bridgePrice(edits: readonly Edit[]): number;
+  /** (Slice 04d) The gold her next Dock on the water costs (her first two are free). Optional for older fakes. */
+  dockPrice?(): number;
   /** Ask a survivor town to join (standing 80, a route run ten minutes of play): event `joined`. */
   askToJoin(town: string): boolean;
   /** The ships sailing with the flagship. */
@@ -571,6 +573,8 @@ export interface Empire {
   saplings(): readonly { at: CellKey; back: number }[];
   /** Seconds of play from a new game's start (at dawn) until its first dusk begins; the shell's sky should open so. */
   readonly firstDusk: number;
+  /** (Slice 04d) Seconds of play in all (the year's count is read from it). Optional for older fakes. */
+  readonly played?: number;
   /** What the next special piece costs in Blocks now (the first Stall, before gold is known), or null: it costs gold. */
   priceInBlocks(piece: SpecialPiece): number | null;
   /** The trades the hand can teach: how far along each is, and the home of the one taught. */
@@ -586,7 +590,8 @@ export interface Empire {
   links(): readonly ChainLink[];
   ripe(): readonly Ripe[];
   /** Three almanac buildings that could be made now with what the player holds, not yet made; cheapest first. */
-  suggestions(): readonly { entry: string }[];
+  /** (Slice 04d) `isNew`: a kind not on her bar yet (the tries bring new kinds one at a time). */
+  suggestions(o?: { isNew?(kind: string): boolean }): readonly { entry: string }[];
   /** The special pieces on the tray now: price in gold of the next one, and how many are held unplaced. */
   specials(): readonly { piece: SpecialPiece; price: number; held: number }[];
   /** The gold price of `n` more blocks now. */

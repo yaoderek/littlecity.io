@@ -6,8 +6,8 @@ import { drawerItems, drawerOf, trayItem } from '../pieces';
 import { onTray, POWER_OF_TOOL } from './words';
 
 describe("Empire's Tools drawer", () => {
-  test('Change, Paint, Erase, then the Hand, the Mallet, Mend, Lightning, the Bomb, the Big One', () => {
-    expect(drawerItems('tools', true).map((i) => i.id)).toEqual(['change', 'paint', 'erase', 'hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke']);
+  test('Change, Paint, Erase, (Slice 04d) the Axe, then the Hand, the Mallet, Mend, Lightning, the Bomb, the Big One', () => {
+    expect(drawerItems('tools', true).map((i) => i.id)).toEqual(['change', 'paint', 'erase', 'axe', 'hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke']);
     expect(trayItem('nuke', true).label).toBe('Big One');
     expect(drawerOf('mend', true)).toBe('tools');
     expect(drawerItems('mischief', true).map((i) => i.id)).toEqual(['raid', 'ufo']);

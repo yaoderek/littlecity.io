@@ -9,6 +9,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { COLLECTION } from '@/guide/collection';
 import firstShape, { PAY, SHAPE_ENTRY, shapeOfEntry, type Shape } from '@/life/lights/home/first-shape/first-shape.rules';
 import type { RecipePiece } from '@/life/lights/shore/pencil';
+import blockKinds, { type BlockKinds } from '@/life/lights/home/block-kinds/block-kinds.rules';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { pictureUrl } from '../guide';
 import type { Empire } from './api';
@@ -156,7 +157,14 @@ export function recipePages(e: RecipeEmpire, shapes: readonly Shape[] | null): {
   let offered: string[] = firsts;
   let made: string[];
   try {
-    offered = [...firsts, ...e.suggestions().map((x) => x.entry)];
+    // (Slice 04d) The tries bring new block kinds one at a time: a kind not on her bar yet is new.
+    let kinds: BlockKinds | null = null;
+    try {
+      kinds = contentOf(e as Empire, blockKinds);
+    } catch {
+      kinds = null;
+    }
+    offered = [...firsts, ...e.suggestions(kinds ? { isNew: (k) => !kinds.shows(k) } : undefined).map((x) => x.entry)];
     const snap = e.snapshot() as { discovered?: unknown };
     made = Array.isArray(snap.discovered) ? snap.discovered.filter((x): x is string => typeof x === 'string') : [];
   } catch {

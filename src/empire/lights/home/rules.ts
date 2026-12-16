@@ -10,7 +10,7 @@ import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
 import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
-import { entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
+import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import type { Found } from './gold';
 import { wantsOf } from './happiness';
 import { col, eaten, type HomeGoods } from './goods';
@@ -26,7 +26,7 @@ import { takenOf } from '../places/taken';
 import { TAKEN } from '../places/tuning';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach; prizeTown(): PrizeTown; shownRate(): number }>();
+const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; goods: Home03; reach: Reach; prizeTown(): PrizeTown; shownRate(): number }>();
 
 /** Home 03's session state: what reaches each home, the homes lived in, loads a minute left unsold. */
 interface Home03 {
@@ -684,10 +684,6 @@ export function installHome(ctx: Ctx): void {
     }
     return changed;
   }
-  /** The first Stall, while the town knows no gold, is bought with Blocks (Home 02). */
-  function firstStall(): boolean {
-    return !goldKnown() && (s.owned.stall ?? 0) === 0 && (s.bought.specials.stall ?? 0) === 0;
-  }
   const lending = lendingOf(ctx, {
     goldKnown,
     filled: () => reach.filled(),
@@ -702,7 +698,7 @@ export function installHome(ctx: Ctx): void {
       if (kind === 'orchard') ideas.mark('orchard');
     },
   });
-  homeOf.set(ctx, { ideas, lending, firstStall, goods, reach, prizeTown, shownRate });
+  homeOf.set(ctx, { ideas, lending, goods, reach, prizeTown, shownRate });
   Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar: () => feedSpar(), discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
 }
 
@@ -741,13 +737,17 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get firstDusk() {
       return FIRST_DUSK;
     },
-    priceInBlocks: (p) => (p === 'stall' && home.firstStall() ? BEFORE_GOLD.stallBlocks : null),
+    get played() {
+      return s.played;
+    },
+    // (Slice 04d, Derek: "Stalls should only cost 1 block.") Every Stall is a Block, as a house is: never gold.
+    priceInBlocks: (p) => (p === 'stall' ? BEFORE_GOLD.stallBlocks : null),
     buyBlocks(n) {
       if (!home.ideas.knows('gold')) return false;
       return ledger.buyBlocks!(n);
     },
     buySpecial(p) {
-      if (p !== 'stall' || !home.firstStall()) return ledger.buySpecial!(p);
+      if (p !== 'stall') return ledger.buySpecial!(p);
       if (SPECIAL[p].chapter > s.chapter || ctx.blocksLeft() < BEFORE_GOLD.stallBlocks) return false;
       s.lost.blocks += BEFORE_GOLD.stallBlocks; // spent, outside the world
       s.owned[p] = (s.owned[p] ?? 0) + 1;
@@ -807,9 +807,15 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       }
       return out;
     },
-    suggestions() {
+    suggestions(o) {
       const ok = (p: SpecialPiece) => SPECIAL[p].chapter <= s.chapter || ctx.held(p) > 0;
-      return suggest(new Set(s.discovered), ctx.blocksLeft(), ok, 3, (id) => home.goods.offered(id), heightOf.get(ctx) ?? false).map((entry) => ({ entry }));
+      // (Slice 04d) By what the town can take on now: her Blocks, two minutes of her gold, what she has found.
+      const left = ctx.blocksLeft();
+      const price = Math.max(1, ctx.blockPrice(1));
+      const gold = home.ideas.knows('gold') ? Math.max(0, s.gold) + Math.max(0, ctx.rate) * ALMANAC_GROWS.incomeSeconds : 0;
+      const affords = (p: SpecialPiece): boolean => ctx.held(p) > 0 || ctx.specialPrice(p) <= gold;
+      const econ = { budget: left + Math.floor(gold / price), made: s.discovered.filter((d) => !d.startsWith('first-shape.')).length, affords, ...(o?.isNew ? { isNew: o.isNew } : {}) };
+      return suggest(new Set(s.discovered), left, ok, 3, (id) => home.goods.offered(id), heightOf.get(ctx) ?? false, econ).map((entry) => ({ entry }));
     },
     gather: ctx.gather,
     carried: ctx.carried,

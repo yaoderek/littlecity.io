@@ -25,6 +25,7 @@ import { el } from '../dom';
 import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
+import { AXE_ICON, axeHint, axeLabel } from './axe';
 import { blockIcon } from './block-icon';
 import { COIN, goldHere } from './count';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
@@ -180,13 +181,15 @@ export function createLightsTray(
     badge?.remove();
     // (Slice 04b, Derek: "if docks cost gold, just have a gold cost like the rest") The Dock's gold, as a special's
     // price is shown: the coin and the number under its picture, in the refusal colour when she has not got it.
-    if (offer === null && id === 'dock') {
+    // (Slice 04d) Her first two Docks are free: no price under it till the next one costs gold.
+    const dockGold = id === 'dock' ? (empire().dockPrice?.() ?? DOCK_GOLD) : 0;
+    if (offer === null && id === 'dock' && dockGold > 0) {
       if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
-      const html = `${COIN}<span>${goldText(DOCK_GOLD)}</span>`;
+      const html = `${COIN}<span>${goldText(dockGold)}</span>`;
       if (pill.innerHTML !== html) pill.innerHTML = html;
       pill.dataset.in = 'gold';
       button.classList.add('lc-priced');
-      button.classList.toggle('lc-price-short', empire().gold < DOCK_GOLD);
+      button.classList.toggle('lc-price-short', empire().gold < dockGold);
       return;
     }
     if (offer === null) {
@@ -242,6 +245,16 @@ export function createLightsTray(
     empirePieces: true,
     shows: (id) => listed(id),
     decorate(button, id) {
+      // (Slice 04d) The Axe: its picture and its name are the Empire's (./axe.ts), never Free build's icons.
+      if (id === 'axe') {
+        const holder = button.querySelector('.lc-btn-icon');
+        if (holder) holder.innerHTML = AXE_ICON;
+        const label = button.querySelector('.lc-btn-label');
+        if (label) label.textContent = axeLabel();
+        const key = button.dataset.key;
+        button.title = key ? t('{hint} ({key})', { hint: axeHint(), key }) : axeHint();
+        button.setAttribute('aria-label', axeLabel());
+      }
       paintButton(button, id);
       // Stage 3: a power with none held is bought by the tap that picks it up (then it is in hand); short of
       // gold, its price shakes and nothing is picked up.

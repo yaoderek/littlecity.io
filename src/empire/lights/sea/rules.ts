@@ -11,7 +11,7 @@ import type { Ctx } from '../shared/context';
 import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
-import { BEACON, BOAT_REPAIR, BRIDGE, DOCK_GOLD, FAR_SIGHT, KIT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
+import { BEACON, BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, KIT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';
 import { levelsOf, shipKey, upgradePrice, upgradeWhy, UPGRADES } from './upgrades';
@@ -65,16 +65,26 @@ export function installSea(ctx: Ctx): void {
       const c = e.type === 'placeFloor' && (e.floor === 'path' || e.floor === 'plaza') ? e.cell : e.type === 'placeBlock' && e.kind === 'arch' ? e.cell : null;
       if (c !== null && ctx.isWater(keyX(c), keyZ(c))) after.add(colOf(c));
     }
-    // (Slice 04) And each Dock laid on the water's level its gold (DOCK_GOLD).
+    // (Slice 04) And each Dock laid on the water's level its gold (sea/tuning.ts `docksGold`: her first two free).
     let docks = 0;
     for (const e of edits) if (e.type === 'placeBlock' && e.kind === 'dock' && keyY(e.cell) === 0) docks++;
-    return bridgeGold(after) - bridgeGold(ctx.bridgeSquares) + docks * DOCK_GOLD;
+    const had = docksHad();
+    return bridgeGold(after) - bridgeGold(ctx.bridgeSquares) + docksGold(had + docks) - docksGold(had);
+  }
+  function dockBag(): { charged?: unknown; docks?: unknown } {
+    return (s.content[DOCK_BAG] && typeof s.content[DOCK_BAG] === 'object' ? s.content[DOCK_BAG] : (s.content[DOCK_BAG] = {})) as { charged?: unknown; docks?: unknown };
+  }
+  /** (Slice 04d) Her Docks on the water when last looked (0 before any look). */
+  function docksHad(): number {
+    const n = (s.content[DOCK_BAG] as { docks?: unknown } | undefined)?.docks;
+    return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : 0;
   }
   /** (Slice 04) Her Docks seen now: their gold is taken (or given back) as a bridge's is, kept in the content bag `dock-gold`. */
   function dockCharge(n: number): void {
-    const bag = (s.content[DOCK_BAG] && typeof s.content[DOCK_BAG] === 'object' ? s.content[DOCK_BAG] : (s.content[DOCK_BAG] = {})) as { charged?: unknown };
+    const bag = dockBag();
+    bag.docks = n;
     const was = typeof bag.charged === 'number' && Number.isFinite(bag.charged) ? bag.charged : -1;
-    const owed = n * DOCK_GOLD;
+    const owed = docksGold(n);
     // (A save from before docks cost gold owes nothing for the ones it had.)
     if (was < 0) return void (bag.charged = owed);
     if (owed !== was) {
@@ -276,6 +286,11 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       ctx.ground = ground ?? null;
     },
     bridgePrice: (edits) => ctx.bridgeExtra(edits),
+    dockPrice: () => {
+      const n = (s.content[DOCK_BAG] as { docks?: unknown } | undefined)?.docks;
+      const had = typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : 0;
+      return docksGold(had + 1) - docksGold(had);
+    },
     ships() {
       return s.ships.map((sh) => ({
         id: sh.id,

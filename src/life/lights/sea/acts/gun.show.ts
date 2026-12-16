@@ -345,13 +345,16 @@ function buy(stage: LifeStage, el: HTMLElement): void {
   if (hull && back) sayKept(back, stage, { ui: 'sea-gun-no', text: t('Not enough gold'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2, follow: () => hullOf(stage) });
 }
 
-/** The gun's price, shown only while she lies at her home pier with no gun, the player looking on from the town. */
+/** The gun's price, shown only while she lies at her home pier with no gun, the player looking on from the town, once a shipyard of hers stands. */
 function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: ReturnType<typeof hullOf>): void {
   const v = show.voyage;
   said.set(st.stage, st.back);
   // (Her own pier's rule, the rules' own (order 02c): offered there, and pressed without the gold it says so.)
   const why = g.unfit(lyingOf(v));
-  const lying = v.craft.kind === 'first' && (why === null || why === 'gold');
+  // (Slice 04d, Derek: "Option for Gun shouldn't show until the shipyard has been built.")
+  const e = empireOf(st.stage) as (ReturnType<typeof empireOf> & { yards?: () => readonly unknown[] }) | null;
+  const yard = (e?.yards?.().length ?? 0) > 0;
+  const lying = yard && v.craft.kind === 'first' && (why === null || why === 'gold');
   const gz = (RIG.seat.z + RIG.mastZ) / 2;
   // (railTag: put away with the sea's pills, a job, an eye in the sky or the map.)
   const at = lying ? railTag(st, show, hull, gz) : null;

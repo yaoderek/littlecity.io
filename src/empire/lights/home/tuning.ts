@@ -261,9 +261,10 @@ export const HANDS = { reach: 40, spars: 5, castaways: 2, sparReach: 12, sparMin
 /**
  * Blocks before gold (Home 02): until the town knows gold, nothing pays gold, a Discovery pays Blocks only
  * (`prizeMin` to `prizeMax` for the first `first`), Blocks cannot be bought, the wreck's barrel pays
- * `barrelBlocks`, and the first Stall costs `stallBlocks` Blocks.
+ * `barrelBlocks`, and the first Stall costs `stallBlocks` Blocks. (Slice 04d) Every Stall costs `stallBlocks`, a
+ * Block like a house (Derek, 2026-12-16: "Stalls should only cost 1 block"), never gold.
  */
-export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 2, barrelBlocks: 1 } as const;
+export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 1, barrelBlocks: 1 } as const;
 
 /**
  * The first dusk (Home 02): a new Empire opens at dawn, so its first dusk comes after dawn and the whole day,
