@@ -25,6 +25,7 @@ import wreckage from '../wreckage/wreckage.rules';
 import lines from './towers.lines';
 import towers, { answerTowerCalls, TOWER, type TowerCall } from './towers.rules';
 import { OFF, SCENE_TOWER } from './off-tower.scene';
+import { NEAR_TOWER } from './tower-near.scene';
 
 afterAll(() => setMapSize(48));
 
@@ -254,5 +255,15 @@ describe('(Fighting 16) the strong tower’s scene', () => {
     expect(e.ships.find((s) => s.id === v.craft)?.kind).toBe('frigate');
     expect(Object.values(e.sea.up).every((l) => l.hull === 2 && l.guns === 2)).toBe(true);
     expect(p.cells.filter((c) => boot.world.blocks.get(c)?.kind === 'cannon')).toHaveLength(2);
+  }, 200_000);
+
+  test('tower-near: her first boat at the helm in a near one-gun tower’s sight, its gun with the near armour', async () => {
+    await loadContentRules();
+    const boot = readyBoot(new URLSearchParams('empire=new&ready=tower-near&seed=7'), NOW, []);
+    const p = (boot.plan.places ?? []).find((q) => q.id === NEAR_TOWER.id)!;
+    const v = boot.state.voyage as { x: number; z: number; craft?: unknown };
+    expect(Math.hypot(v.x - (p.x + 0.5), v.z - (p.z + 0.5))).toBeLessThanOrEqual(TOWER_WATCH.sight);
+    expect(p.cells.filter((c) => boot.world.blocks.get(c)?.kind === 'cannon')).toHaveLength(1);
+    expect(armourOf(TOWERS.find((t) => t.id === NEAR_TOWER.id)!)).toBe(ARMOUR.near);
   }, 200_000);
 });

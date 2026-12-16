@@ -77,7 +77,7 @@ export const WGUN = {
  * muzzle it falls; and how near a gun her own ball must come down to be a chip.
  */
 export const ARMOUR = {
-  near: 3,
+  near: 2,
   far: { from: 30, at: 550, per: 70, step: 5, most: 60 },
   home: { x: 112, z: 112 },
   chip: 0.55,
