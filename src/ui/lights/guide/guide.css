@@ -128,6 +128,15 @@
   stroke-width: 2;
 }
 
+/* (Slice 04f) The orchard's other tree squares: the same mark, held still and a little paler, so the next one (which
+   breathes) reads as the one to plant now. */
+.lc-tutor-ghost polygon[data-square='plot'] {
+  fill: color-mix(in srgb, #f2c14e 30%, transparent);
+  stroke-width: 1.8;
+  opacity: 0.75;
+  animation: none;
+}
+
 /* One note at a time (Home 05c): while the guide's note is up, the brush's own tip waits. */
 .lc-guide-says [data-ui='length-hint'] { display: none; }
 

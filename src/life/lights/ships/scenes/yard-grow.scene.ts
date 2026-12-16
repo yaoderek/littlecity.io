@@ -21,7 +21,7 @@ export default defineScene({
     if (!site) throw new Error('yard-grow: no place near home for a slip of four Docks');
     writtenShip(st, 'skiff');
     st.look();
-    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend', 'dock', 'dock-click', 'yard-part', 'yard-ship', 'fleet-helm']), showing: null, shownFor: 0 }, false);
+    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend', 'dock', 'dock-click', 'set-sail', 'bread-sold', 'yard-part', 'yard-ship', 'fleet-helm']), showing: null, shownFor: 0 }, false);
     const at = siteLook(site, -0.5);
     return { x: at.x, z: at.z, zoom: Math.max(look.zoom, 2.4) };
   },

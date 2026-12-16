@@ -30,7 +30,12 @@ export interface Pick {
   point: Vec3;
 }
 
-export function pickCell(ray: { origin: Vec3; dir: Vec3 }, world: World, terrain: Terrain): Pick | null {
+/**
+ * `through` (Empire only, Slice 04f): a block the ray meets on a side face that it passes (a tree: its crown is drawn
+ * smaller than its cell, and a tree beside a square caught the click meant for the square, laying the House in front of
+ * the tree). Free build never passes it.
+ */
+export function pickCell(ray: { origin: Vec3; dir: Vec3 }, world: World, terrain: Terrain, through?: (cell: CellKey) => boolean): Pick | null {
   // Work in grid space: y is measured in levels.
   const o: [number, number, number] = [ray.origin[0], ray.origin[1] / CELL_H, ray.origin[2]];
   const d: [number, number, number] = [ray.dir[0], ray.dir[1] / CELL_H, ray.dir[2]];
@@ -94,7 +99,7 @@ export function pickCell(ray: { origin: Vec3; dir: Vec3 }, world: World, terrain
     const [x, y, z] = cell as [number, number, number];
     const h = terrain.height[columnIndex(x, z)]!;
     if (y < h) return result('terrain', t);
-    if (world.blocks.has(key(x, y, z))) return result('block', t);
+    if (world.blocks.has(key(x, y, z)) && !(through && lastAxis !== 1 && through(key(x, y, z)))) return result('block', t);
     const exit = Math.min(tMax[0]!, tMax[1]!, tMax[2]!);
     if (y === 0 && h === 0 && d[1] < 0) {
       // Open water: does the ray cross the sea surface inside this cell?

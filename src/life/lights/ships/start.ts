@@ -261,17 +261,17 @@ export function startShips(host: ShipsHost): Ships {
   // ── taps: a yard opens its card, a ship of the player's hers ──
   const offTaps = addTapTargets(view.stage, () => {
     if (host.busy()) return [];
-    const out: { hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void }[] = [];
+    const out: { hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void; card?: boolean }[] = [];
     for (const s of fleetOf(view.stage)) {
       const c = { x: s.x, y: SEA_Y + 1, z: s.z };
-      out.push({ hit: (o, d) => hitSphere(o, d, c, s.kind === 'skiff' ? 1.4 : 1.9), act: () => host.openShip?.(s.id) });
+      out.push({ hit: (o, d) => hitSphere(o, d, c, s.kind === 'skiff' ? 1.4 : 1.9), act: () => host.openShip?.(s.id), card: true });
     }
     for (const y of director.yards) {
       const g = yardGeo(y.key);
       if (!g) continue;
       const p = onSlip(g, 0, g.n * 0.5);
       const c = { x: p.x, y: 1.1, z: p.z };
-      out.push({ hit: (o, d) => hitSphere(o, d, c, Math.max(1.8, g.n * 0.45)), act: () => host.openYard?.(y.key) });
+      out.push({ hit: (o, d) => hitSphere(o, d, c, Math.max(1.8, g.n * 0.45)), act: () => host.openYard?.(y.key), card: true });
     }
     return out;
   });

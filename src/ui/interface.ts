@@ -13,7 +13,7 @@
 
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
-import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
+import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SEA_Y, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -1036,9 +1036,27 @@ export function createInterface(host: InterfaceHost): Interface {
     ...(isLandTool(tray.state.item) ? { brush: heldLength() ?? 1 } : {}),
   });
 
-  const look = (x: number, y: number, world: World = game.world): { pick: Pick; ctx: ActionContext } | null => {
+  /** Empire (Slice 04f): the pick of a click on a marked square: its cell is the target, the ground (or block) under it hit. */
+  const markedPick = (cell: CellKey, world: World): Pick | null => {
+    const x = keyX(cell), y = keyY(cell), z = keyZ(cell);
+    if (!inColumnBounds(x, z) || world.blocks.has(cell)) return null;
+    const point: Vec3 = [x + 0.5, y * CELL_H, z + 0.5];
+    if (y === 0) return game.terrain.height[columnIndex(x, z)] === 0 ? { hit: 'water', cell, normal: [0, 1, 0], target: cell, from: null, point: [x + 0.5, SEA_Y, z + 0.5] } : null;
+    const below = key(x, y - 1, z);
+    const onBlock = world.blocks.has(below);
+    return { hit: onBlock ? 'block' : 'terrain', cell: below, normal: [0, 1, 0], target: cell, from: onBlock ? below : null, point };
+  };
+  /**
+   * Empire (Slice 04f): with a piece in hand to lay, a tree met on its side is looked past: the click is for the square
+   * behind it (Derek, 2026-12-16: the yard's house went one square off). Erasing and Free build look as before.
+   */
+  const passTrees = (world: World): ((c: CellKey) => boolean) | undefined =>
+    lightsUi && !tray.state.idle && !isToolId(tray.state.item) && !isLandTool(tray.state.item) ? (c) => world.blocks.get(c)?.kind === 'tree' : undefined;
+  const look = (x: number, y: number, world: World = game.world, through = true): { pick: Pick; ctx: ActionContext } | null => {
     const ray = view.screenToRay(x, y);
-    const pick = pickCell(ray, world, game.terrain);
+    // Empire (Slice 04f): a square the guide marks pale for the piece in hand takes the click as it is seen drawn.
+    const marked = through && passTrees(world) ? (lightsUi?.placeAt?.(x, y) ?? null) : null;
+    const pick = (marked !== null ? markedPick(marked, world) : null) ?? pickCell(ray, world, game.terrain, through ? passTrees(world) : undefined);
     return pick ? { pick, ctx: { world: game.world, terrain: game.terrain, kinds: game.shape.kinds, rayDir: ray.dir } } : null;
   };
 
@@ -1517,7 +1535,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (nav?.charting) return;
       // Empire: X held, a click erases (what a right click did in Free build), whatever is in hand.
       if (nav?.erasing) {
-        const seen = look(x, y);
+        const seen = look(x, y, game.world, false);
         if (seen && collector.hand(() => perform(planErase(seen.pick, seen.ctx), x, y))) {
           navigator.vibrate?.(12);
           tally('erased');
@@ -1563,8 +1581,10 @@ export function createInterface(host: InterfaceHost): Interface {
       // reaches here. Over the flat map nothing is aimed at, so nothing is erased.
       if (dismissing || hudHidden || nav?.charting) return;
       if (growth.active) return growth.skip();
+      // Empire (Slice 04f): a right click on a tree fells it for a Block, whatever is in hand (the Axe is gone).
+      const seen = look(x, y, game.world, false);
+      if (lightsUi?.fell?.(seen?.pick.hit === 'block' ? seen.pick.cell : null, x, y)) return;
       if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
-      const seen = look(x, y);
       if (seen && collector.hand(() => perform(planErase(seen.pick, seen.ctx), x, y))) {
         navigator.vibrate?.(12);
         tally('erased');

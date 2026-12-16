@@ -22,7 +22,7 @@ import { lightsGame, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
 import { NAME_FOR } from '@/life/lights/discovery.system';
 import { createFindsUi, type FindsSource, type FindsUi } from './finds';
-import { flyTargets, townTakes, townTap, type Ray } from './town';
+import { flyTargets, townGather, townTakes, townTap, type Ray } from './town';
 import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
@@ -52,8 +52,6 @@ import { createLogbook, type Logbook } from './logbook';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
 import { seasonNow } from './season';
-import { AXE_CURSOR, AXE_READY, isAxeCursor } from './axe';
-import axeLines from './axe.lines';
 // Slice 04c: the block kinds come to the bar with the Almanac's buildings.
 import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
@@ -143,8 +141,22 @@ export interface LightsUi {
    * banner and name; not: smoke) and where a raid under way came from.
    */
   mapTowns(): { towns: readonly { id: string; x: number; z: number; name: string; met: boolean }[]; raid: { x: number; z: number } | null };
-  /** Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. */
+  /**
+   * Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. (Slice 04f) A ripe
+   * bubble under it is gathered.
+   */
   hover(x: number | null, y?: number): void;
+  /**
+   * (Slice 04f) A right-click (or the eraser's click) on the town at canvas pixels (x, y), `cell` the block the pointer
+   * picked (null: the ground, the water or nothing): a tree she may fell is felled (somebody is sent; its Block comes),
+   * and true is returned, so nothing is erased. False: the interface erases as before.
+   */
+  fell?(cell: CellKey | null, x: number, y: number): boolean;
+  /**
+   * (Slice 04f) The pale square the guide draws for the piece in hand under canvas pixels (x, y), as it is seen drawn:
+   * the cell a click there lays the piece in (whatever stands in front of the square), or null.
+   */
+  placeAt?(x: number, y: number): CellKey | null;
   /**
    * (Home 06b5) No piece's preview is drawn at canvas pixels (x, y): a tap there is the fire's, not a piece laid.
    * (Home 06b7) Nor under a bubble or a hand (a tap there gathers), nor after a tap the town took until the
@@ -284,7 +296,7 @@ export function createLightsUi(o: {
         if (top) {
           // Her mast and her hull (a sphere at each).
           const hull = { x: top.x, y: top.y - 2.2, z: top.z };
-          out.push({ hit: (o2, d) => hitSphere(o2, d, top, 1.6) ?? hitSphere(o2, d, hull, 1.8), act: () => api.openTrader() });
+          out.push({ hit: (o2, d) => hitSphere(o2, d, top, 1.6) ?? hitSphere(o2, d, hull, 1.8), act: () => api.openTrader(), card: true });
         }
         const states = empire().towns();
         for (const tw of src.list) {
@@ -450,17 +462,8 @@ export function createLightsUi(o: {
     lightsTray.close();
     tray?.closePopups();
   };
-  /** (Slice 04d) The Axe is in hand. */
-  const axeHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item === 'axe';
-  /** (Slice 04d) The pointer is the Axe while it is in hand: raised over a tree she may fell, resting elsewhere. */
-  const axeCursor = (held: boolean): void => {
-    if (!canvasEl) return;
-    const now = canvasEl.style.cursor;
-    // (The interface's own grab while the view is dragged is left alone.)
-    if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-    const want = !held ? (isAxeCursor(now) ? '' : now) : hovering && pointer && sparHand?.treeUnder(pointer.x, pointer.y) ? AXE_READY : AXE_CURSOR;
-    if (now !== want) canvasEl.style.cursor = want;
-  };
+  /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
+  const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
   /** (Platform 13) Would a click at this point of the canvas act on something of the town's (nothing done now)? */
   const pointerTakes = (x: number, y: number): boolean => {
     // (Held as a click is: anything but a mischief tool lets the town's taps take the click first, ../interface.ts
@@ -612,9 +615,13 @@ export function createLightsUi(o: {
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
       // visitor) or a met town; nothing held in the tray and no card open.
       // (Only its own hand: the interface's grab while a view is dragged is left alone.)
+      // (Slice 04f) Derek, 2026-12-16: "Make collecting the bubbles … a hover instead of a click." (A tap still gathers.)
+      if (x !== null && y !== undefined && view?.screenToRay && !isMap()) {
+        const r = view.screenToRay(x, y);
+        if (r && townGather(view.stage, r)) hush = pointer;
+      }
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
-      if (axeHeld() || isAxeCursor(now)) return axeCursor(axeHeld());
       if (now !== '' && now !== 'pointer') return;
       const want = x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
@@ -709,15 +716,9 @@ export function createLightsUi(o: {
       return true;
     },
     tap(stage, ray) {
-      if (townTap(stage, ray)) {
+      // (Slice 04f) With a piece in hand a building's card is not opened: the click places the piece.
+      if (townTap(stage, ray, pieceHeld())) {
         hush = pointer;
-        return true;
-      }
-      // (Slice 04d) The Axe in hand: a click on a tree she may fell sends somebody to fell it; anywhere else it is
-      // only said where to click (nothing is built with an axe).
-      if (axeHeld()) {
-        if (pointer && sparHand?.fellAt(pointer.x, pointer.y)) hush = pointer;
-        else if (pointer) o.say(axeLines.line('axe.no-tree'), pointer.x, pointer.y);
         return true;
       }
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
@@ -730,6 +731,16 @@ export function createLightsUi(o: {
       if (!towns.tapAt(r.origin[0] + r.dir[0] * k, r.origin[2] + r.dir[2] * k)) return false;
       only(almanac);
       almanac.close();
+      return true;
+    },
+    placeAt(x, y) {
+      if (!guide || !tray || tray.state.idle || !view?.screenToRay) return null;
+      const r = view.screenToRay(x, y);
+      return r ? guide.markedAt(r.origin, r.dir, tray.state.item) : null;
+    },
+    fell(cell, x, y) {
+      if (!sparHand || isMap() || !sparHand.fellAt(x, y, cell)) return false;
+      hush = { x, y };
       return true;
     },
     closeAll(o2) {
@@ -781,9 +792,7 @@ export function createLightsUi(o: {
       // (Home 06c) Nothing is worked out unless a Stall or a Windmill is in hand over the town, off the map.
       const held = tray && !tray.state.idle && HELD_PRODUCER[tray.state.item] && !map && hovering && pointer && !api.noPreview(pointer.x, pointer.y) ? tray.state.item : null;
       reach?.frame(held, held ? pointer : null);
-      const axe = !map && axeHeld();
-      sparHand?.frame(map, axe);
-      axeCursor(axe);
+      sparHand?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.

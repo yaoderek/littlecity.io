@@ -3,7 +3,7 @@
 // (src/life/lights/sea/meshes.ts boatMesh) and the duel's holes (src/life/lights/fighting/duel) all share.
 //
 // Drawn in the Free game's own manner (src/parts/actors/boats/: the sailboat, the fishing boat): the same
-// lofted hull kit, light painted topsides against the blue sea, a strong coloured sheer strake, red bottom
+// lofted hull kit, (Slice 04f) blue painted topsides, a cream sheer strake, red bottom
 // paint showing as a boot stripe, plain wood inside, and a few chunky, honest pieces, each its own ink group
 // so each gets a clean pen line:
 //
@@ -65,12 +65,15 @@ export interface HopePaint {
   rope: ColorInput;
 }
 
-/** Fresh: warm cream topsides, a blue sheer strake, red bottom paint, plain wood inside. Read inside builders. */
+/**
+ * Fresh: (Slice 04f) blue topsides, the game's own blue (the blue roofs'), a cream sheer strake, red bottom paint, plain
+ * wood inside. Derek, 2026-12-16: "Your boat should be blue." Read inside builders.
+ */
 export function hopePaint(): HopePaint {
   return {
     bottom: PALETTE.redDark,
-    topsides: RAMPS.wall[5]!,
-    strake: RAMPS.roof[1]!,
+    topsides: RAMPS.roof[1]!,
+    strake: RAMPS.wall[5]!,
     rubbing: RAMPS.wood[7]!,
     rail: RAMPS.wood[5]!,
     inside: PALETTE.wood,
@@ -82,13 +85,13 @@ export function hopePaint(): HopePaint {
   };
 }
 
-/** The same paint after the storm and the sand: faded and grimed, the same colours. */
+/** The same paint after the storm and the sand: faded and grimed, the same colours (a faded blue, a dulled cream). */
 export function hopeWeathered(): HopePaint {
   return {
     ...hopePaint(),
     bottom: '#9a5a4f',
-    topsides: '#d6cab4',
-    strake: '#8494b4',
+    topsides: '#93a3c4',
+    strake: '#ddd3bf',
     inside: '#b08860',
     sole: '#8f6c4b',
     seat: '#bf9a72',

@@ -28,7 +28,7 @@ import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
-import { felled, sailed, twoHouses, yardGrown } from './half-hour';
+import { docked, felled, sailed, twoHouses, yardGrown } from './half-hour';
 import yardLines from '../yard.lines';
 import sail from './setsail.lines';
 
@@ -163,7 +163,8 @@ export const STOPS: readonly TodoStop[] = [
     id: 'dock',
     steps: ['dock'],
     want: (f) => f.chapter >= 2,
-    done: (f) => f.boat.repaired && f.boat.pier === true,
+    // (Slice 04f) Done for good once she has had her dock (a dock taken up asks for nothing again).
+    done: (f) => f.boat.repaired && docked(f),
     text: () => half.line('half.log-dock'),
     picture: () => ({ icon: 'dock' }),
     // (Slice 04d) Her first two Docks are free: the pier's three cost one Dock's gold.

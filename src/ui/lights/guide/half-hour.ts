@@ -15,7 +15,7 @@
 //   bread-mill   one Block), a Windmill beside it, a bakery (a House right beside the Windmill), each part's squares
 //   bread-bakery pale on the ground where the chain fits by her stall (./bread-plan.ts), its piece pointed at
 //   bread-sold   Her stall sells bread: a loaf pays more than an apple (read once)
-//   fell         (Slice 04c) While the mend's gold comes in: (04d) pick the Axe in Tools, then click a tree to fell it
+//   fell         (Slice 04c) While the mend's gold comes in: (04f) right-click a tree to fell it for a Block
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   set-sail     (Slice 04d) Set sail and get exploring! Take the helm (done when she has sailed out some way or
@@ -32,7 +32,8 @@
 import halfLines from './half-hour.lines';
 import yardLines from '../yard.lines';
 import sailLines from './setsail.lines';
-import axe from '../axe.lines';
+import fellLines from '../fell.lines';
+import orchardLines from './orchard.lines';
 import start from './start.lines';
 import bread from '@/life/lights/home/bread/bread.lines';
 import type { BreadPart } from './bread-plan';
@@ -42,7 +43,6 @@ import type { YardPart } from './yard-plan';
 const item = (id: string): { ui: string } => ({ ui: `.lc-item[data-item="${id}"]` });
 const BUILD: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' };
 const NATURE: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"][data-drawer="nature"]' };
-const TOOLS: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="tools"], [role="tab"][data-drawer="tools"]' };
 const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
@@ -63,10 +63,17 @@ const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 /** (Slice 04c) She has had a tree felled: this sitting, or the step taught before. */
 export const felled = (f: Facts): boolean => f.seen.has('felled') || f.taught.has('fell');
 const pier = (f: Facts): boolean => f.boat.pier === true;
+/**
+ * (Slice 04f) She has had her dock: it stands, or the step was done before (taught), or she has sailed or has a yard.
+ * Derek, 2026-12-16: "a player built a dock, then deleted the old dock and the boat, and the tutorial says build another
+ * dock in the same spot". A dock taken up never asks for it again, and nothing after waits on it: her boat is not tied
+ * to a dock (she lies afloat where she is, her helm hers).
+ */
+export const docked = (f: Facts): boolean => pier(f) || f.taught.has('dock') || sailed(f) || f.yards > 0;
 /** (Slice 04d) She has set sail and explored: sailed out some way or found something (this sitting), or the step was taught before. */
 export const sailed = (f: Facts): boolean => f.seen.has('sailed') || f.taught.has('set-sail');
 /** The shipyard is what she is asked for now: her boat mended at her dock, she has sailed out, no yard yet. */
-const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pier(f) && sailed(f) && f.yards === 0;
+const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && docked(f) && sailed(f) && f.yards === 0;
 /**
  * (Slice 04e) The bread chain is asked for: after the orchard sells, in the wait for the mend's gold (like the felling).
  * Never once the mend is paid for or due (Derek: bread is a second earner, never a gate): the ship's steps lead then,
@@ -153,7 +160,10 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => stallUp(f) && !selling(f) && f.orchards === 0,
     done: (f) => selling(f) || f.orchards > 0,
-    text: (f) => (f.inHand === 'tree' && f.plot === 'orchard' ? halfLines.line('half.plant') : start.line('start.empty')),
+    // (Slice 04f) Derek, 2026-12-16: "the fact that you need to place the trees one square apart for it to count as an
+    // orchard" was not said, and the Tree was not shown once the Nature tab was open. Said now; and every tree's square is
+    // pale on the plot (./index.ts), the next one marked, and the hand goes from the tab to the Tree once it shows.
+    text: (f) => orchardLines.line(f.inHand === 'tree' && f.plot === 'orchard' ? 'orchard.plant' : 'orchard.how'),
     // (The plot's next square pale on the ground and pointed at; the Tree, or the Nature drawer's tab, ringed till in hand.)
     point: () => [{ world: 'plot' }],
     look: (f) => (f.inHand === 'tree' ? null : { ui: `${item('tree').ui}, ${NATURE.ui}` }),
@@ -194,10 +204,11 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !felled(f) && !f.atHelm,
     done: (f) => felled(f) || f.boat.repaired,
-    // (Slice 04d) Derek, 2026-12-16: an Axe in Tools, "update the tutorial to reflect this": the Tools tab and the Axe
-    // pointed at till it is in hand, then the nearest tree she may fell.
-    text: (f) => (f.inHand === 'axe' ? axe.line('axe.click') : axe.line('axe.pick')),
-    point: (f) => (f.inHand === 'axe' ? [{ world: 'tree' }] : [item('axe'), TOOLS]),
+    // (Slice 04f) Derek, 2026-12-16: "The axe mechanic is really broken … It's confusing how it's right-click to delete
+    // when you can just right-click delete most trees anyway." The Axe is gone: a right-click on a tree fells it, whatever
+    // is in hand. The arrow on the nearest tree she may fell.
+    text: () => fellLines.line('fell.hint'),
+    point: () => [{ world: 'tree' }],
   },
   {
     id: 'boat-mend',
@@ -210,13 +221,13 @@ export const HALF_HOUR: readonly Step[] = [
     point: (f) => (f.gold >= f.boat.cost ? [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }] : [{ over: '[data-ui="sea-repair"]' }, GOLD]),
   },
   {
-    // Asked again if her dock is taken up: never taught for good.
+    // (Slice 04f) Done for good once her dock stands: a dock taken up is never asked for again (`docked`).
     id: 'dock',
     chapter: 3,
     kind: 'do',
     goal: true,
-    again: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && !pier(f) && !f.atHelm,
+    when: (f) => f.chapter >= 3 && f.boat.repaired && !docked(f) && !f.atHelm,
+    done: (f) => f.boat.repaired && pier(f),
     text: (f) =>
       f.inHand !== 'dock' ? halfLines.line('half.dock') : f.blocks < 1 ? halfLines.line('half.blocks', { n: 1 }) : halfLines.line('half.dock-put'),
     // (The pale squares on the water at once, the Dock ringed on the bar till it is in hand.) (Slice 04b) The Dock's
@@ -232,7 +243,7 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && pier(f) && !f.atHelm && f.yards === 0 && !sailed(f),
+    when: (f) => f.chapter >= 3 && f.boat.repaired && docked(f) && !f.atHelm && f.yards === 0 && !sailed(f),
     done: sailed,
     text: () => sailLines.line('setsail.note'),
     point: () => [{ over: '[data-ui="sea-helm"]' }, { over: '[data-ui="pier-helm"]' }, { world: 'dock' }],
