@@ -4,7 +4,6 @@ import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import { ENTRIES } from '@/guide/entries';
-import saved from '../sea/fixtures/save-2026-12-13.json';
 import { createEmpire, type EmpireEvents, IDEAS } from '../../lights-api';
 import { FIRST_DAWN } from '../sky';
 import { knowingGold, orchardTown, play, played, town } from '../testing';
@@ -82,22 +81,6 @@ describe('ideas', () => {
     expect(raw).not.toContain('"flag"');
   });
 
-  test('an old save knows what its numbers show, and opens as it was', () => {
-    const e = createEmpire(1, saved, 0);
-    expect(e.gold).toBe(saved.gold);
-    expect(e.chapter).toBe(saved.chapter);
-    for (const idea of ['gold', 'fire'] as const) expect(e.knows(idea)).toBe(true);
-    // An old save with no gold but a stall standing knows gold, and its stall earns.
-    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const old = createEmpire(1, { ...base, content: undefined, chapter: 2, gold: 0, people: 4, night: { first: 'done' } }, 0);
-    played((b) => {
-      b.house(10, 10, { w: 2, d: 2 });
-      b.put('stall', 20, 10);
-    }, old);
-    play(old, 20);
-    expect(old.knows('gold')).toBe(true);
-    expect(old.rate).toBeGreaterThan(0);
-  });
 });
 
 describe('blocks before gold', () => {

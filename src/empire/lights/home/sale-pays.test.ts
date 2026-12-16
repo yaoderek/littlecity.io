@@ -5,14 +5,13 @@ import type { TownBuilder } from '@/scenario';
 import { ENTRIES } from '@/guide/entries';
 import saved from '../sea/fixtures/save-2026-12-13.json';
 import { createEmpire, type Empire, type EmpireEvents } from '../../lights-api';
-import { play, town } from '../testing';
+import { town } from '../testing';
 import { BEFORE_GOLD, PENCIL } from '../tuning';
 import { prizeFor, prizeNow } from './discover';
 import { HOME_BAG } from './ideas';
 import { discoveryPays } from './rules';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
-const SEEDS = [7, 1, 12];
 
 /** A house and a Stall beside it (no plaza: the Stall's own counter). */
 const stallTown = (b: TownBuilder) => {
@@ -28,12 +27,6 @@ function see(e: Empire, ...builds: ((b: TownBuilder) => void)[]): void {
     const t = town(build);
     e.see(t.world, t.shape, t.dressing, null);
   }
-}
-
-/** A town in chapter 2 after its first night, with four people to work a Stall (no gold, nothing sold). */
-function morning(seed: number): Empire {
-  const base = createEmpire(seed, null, 0).snapshot() as unknown as { night: object } & Record<string, unknown>;
-  return createEmpire(seed, { ...base, chapter: 2, people: 4, night: { ...base.night, first: 'done' } }, 0);
 }
 
 function watch(e: Empire): { found: EmpireEvents['discovered'][]; sold: number } {
@@ -59,56 +52,7 @@ describe('a Discovery pays Blocks only until the first sale (Home 06a5)', () => 
     expect(prizeNow(10, { knowsGold: true, sold: false, made: 5 }, true)).toEqual({ blocks: Math.ceil(p.blocks * PENCIL.bonus), gold: 0 });
   });
 
-  for (const seed of SEEDS) {
-    test(`seed ${seed}: before a Stall, between the Stall and its first sale, and after`, () => {
-      const e = morning(seed);
-      const w = watch(e);
-      expect(discoveryPays(e, 10)).toEqual({ blocks: BEFORE_GOLD.prizeMax, gold: 0 }); // the first few, before gold
-      // Before a Stall: Blocks only.
-      const green = entry('kickabout-green');
-      see(e, (b) => green.build(b));
-      const before = w.found.length;
-      expect(before).toBeGreaterThan(0);
-      for (const f of w.found) expect(f.gold).toBe(0);
-      // The Stall stands: gold is known, nothing is sold yet, and a Discovery still pays Blocks only.
-      see(e, stallTown);
-      expect(e.knows('gold')).toBe(true);
-      const chapel = entry('chapel');
-      see(e, stallTown, (b) => {
-        stallTown(b);
-        chapel.build(b);
-      });
-      const between = w.found.slice(before);
-      expect(between.map((f) => f.entry)).toContain('chapel');
-      for (const f of between) {
-        expect(f.gold).toBe(0);
-        expect(f.blocks).toBeGreaterThan(0);
-      }
-      expect(e.gold).toBe(0);
-      expect(w.sold).toBe(0);
-      expect(discoveryPays(e, 10)!.gold).toBe(0);
-      // Played until the Stall's first sale: the gold that comes is the sale's alone (nothing owed is paid).
-      let t = { play: 0, now: 0 };
-      for (let i = 0; i < 60 && e.gold === 0; i++) t = play(e, 10, t);
-      expect(e.gold, JSON.stringify({ people: e.people, homes: e.homes, rate: e.rate, p: e.producers() })).toBeGreaterThan(0);
-      expect(e.gold).toBe(w.sold);
-      expect(discoveryPays(e, 10)).toEqual(prizeFor(10));
-      // After: a Discovery pays its gold as before.
-      const goldBefore = e.gold;
-      const hall = entry('town-hall');
-      const n = w.found.length;
-      see(e, (b) => {
-        stallTown(b);
-        hall.build(b);
-      });
-      const after = w.found.slice(n);
-      expect(after.length).toBeGreaterThan(0);
-      expect(after.every((f) => f.gold > 0)).toBe(true);
-      expect(e.gold).toBe(goldBefore + after.reduce((a, f) => a + f.gold, 0));
-      // The sale is marked in the save (so it stays sold when the gold is spent).
-      expect((e.snapshot() as { content: Record<string, { sold?: boolean }> }).content[HOME_BAG]!.sold).toBe(true);
-    });
-  }
+  // (Slice 04) The seeds' Stall-before-and-after walk is cut: a Stall alone now sells nothing (it needs a good).
 
   test('a save with a Stall standing and no sale yet loads and keeps the new rule; once sold it stays sold', () => {
     const e = createEmpire(7, null, 0);

@@ -2,7 +2,8 @@
 // note says "Your stall has nothing to sell. Grow something for it"; the Orchard's plot is pencilled pale on the
 // ground beside her house and the Tree is ringed on the bar.
 
-import { TOWN, type Piece } from '../../lights-ready';
+import { FIRST_DAWN } from '@/empire/lights/sky';
+import { type Piece } from '../../lights-ready';
 import { defineScene } from '../scene';
 
 /** Where the Stall may go beside the first house (seed 7's columns first; the next that fits on another seed). */
@@ -12,10 +13,10 @@ export default defineScene({
   id: 'stall-empty',
   name: 'A stall with nothing to sell',
   sees: 'The first house and a Stall beside it, nothing to sell: the note asks for an orchard, its plot pale on the ground, the Tree ringed.',
-  from: 'fresh',
+  // (From the first night's scene, its house up; played on to the next morning: a 'fresh' scene keeps nothing built.)
+  from: 'night',
   make({ st }) {
-    st.build(TOWN.filter((p) => p.phase === 'first'));
-    st.look();
+    st.tickTo(FIRST_DAWN + 20);
     st.e.buySpecial('stall');
     for (const c of SPOTS) {
       const stall: Piece = { id: 'stall-first', kind: 'stall', cols: [c], phase: 'town' };
