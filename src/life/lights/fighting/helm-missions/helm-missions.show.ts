@@ -2,7 +2,7 @@
 // town's cards are put away, so a fight's mission (a show's row through the logbook's hook, ../../todo.ts: the
 // kraken's "Drive off the kraken", the Grey Court's patrol) was never seen there. Here those rows are, at the helm
 // only, in the Missions card's own paper and lines (src/ui/lights/logbook.css), top right where it stands ashore:
-// the first in full ink, its hint under it. Its title's small button tucks it away to the title alone (as a hint
+// the fight nearest her first, in full ink, its hint under it. Its title's small button tucks it away to the title alone (as a hint
 // tucks into the Missions); a tap brings it back. With no such row, nothing shows. Nothing here is saved.
 
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -85,9 +85,12 @@ export default defineSystem<State>({
   order: 47,
   create: (ctx) => ({ stage: ctx.stage, el: null, list: null, tuck: null, tucked: false, drawn: '' }),
   update(st) {
-    const helm = !!seaOf(st.stage)?.voyage?.helm;
+    const voyage = seaOf(st.stage)?.voyage;
     const layer = layerOf();
-    const rows = helm && layer && mapK() <= 0.05 ? todosOf(st.stage).slice(0, 3) : [];
+    // The fight nearest her leads (a row's `at`, from her boat); rows with no place after.
+    const b = voyage?.boat;
+    const far = (r: TodoLine): number => (r.at && b ? Math.hypot(r.at.x - b.x, r.at.z - b.z) : Infinity);
+    const rows = voyage?.helm && layer && mapK() <= 0.05 ? todosOf(st.stage).sort((p, q) => far(p) - far(q)).slice(0, 3) : [];
     if (!rows.length || !layer) {
       if (st.el) st.el.hidden = true;
       return;

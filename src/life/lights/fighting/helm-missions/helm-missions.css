@@ -8,6 +8,8 @@
   font-family: var(--lc-font);
   color: var(--lc-ink);
   pointer-events: auto;
+  /* (Over the pins and pointers of ships behind it.) */
+  z-index: 2;
 }
 .lc-helm-missions[hidden] { display: none; }
 .lc-helm-missions.lc-helm-tucked { width: auto; min-width: 0; cursor: pointer; }

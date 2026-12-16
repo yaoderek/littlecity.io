@@ -486,6 +486,8 @@ export default defineRules<NavyBag, Navy>({
       const id = fid.slice(NAVY_PREFIX.length), sh = bag.ships[id];
       if (!sh || sh.sunk) return;
       sh.taken++;
+      // (Her first blow on the Court is her mission too, if no patrol has seen her yet: a limping ship caught alone.)
+      if (bag.mission === null) bag.mission = sh.patrol;
       if (sh.taken >= ofHits(sh)) {
         sh.sunk = true;
         sh.taken = ofHits(sh);

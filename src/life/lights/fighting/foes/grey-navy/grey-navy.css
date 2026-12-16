@@ -14,6 +14,8 @@
   font-family: var(--lc-font);
   color: var(--lc-ink);
   pointer-events: none;
+  /* (Over the pins and pointers of ships behind it.) */
+  z-index: 2;
 }
 .lc-grey-card[hidden] { display: none; }
 .lc-grey-card h3 {
