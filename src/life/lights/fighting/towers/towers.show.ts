@@ -38,7 +38,7 @@ import { cached } from '@/parts/lights/art';
 import { FLAG } from '@/style/flag';
 import { RAMPS, PALETTE } from '@/style/palette';
 import type { WorldPlace } from '@/world/big/places';
-import { towerSite, type People } from '@/world/big/towers';
+import { TOWER_WATCH, towerSite, type People } from '@/world/big/towers';
 import { ruinStage } from '@/world/damage';
 import { empireOf } from '../../empire';
 import { nationsOf } from '../../nations/show';
@@ -334,7 +334,10 @@ export default defineSystem<State>({
       if (!api || !p) return [];
       const n = api.count().taken;
       const text = n === 0 ? lines.line('towers.mission') : lines.line('towers.mission-n', { n: n % TOWER.chest.every, of: TOWER.chest.every });
-      return [{ id: 'towers', text, picture: 'tower', at: { x: p.x, z: p.z }, hint: lines.line('towers.hint') }];
+      // (Fighting 16) A standing tower that has seen her, with her ship in its sight: the Missions' first line ashore too.
+      const b = seaOf(st.stage)?.voyage.boat;
+      const lead = !!b && !api.taken(p.id) && Math.hypot(p.x - b.x, p.z - b.z) <= TOWER_WATCH.sight + 6;
+      return [{ id: 'towers', text, picture: 'tower', at: { x: p.x, z: p.z }, hint: lines.line('towers.hint'), lead }];
     });
     return st;
   },

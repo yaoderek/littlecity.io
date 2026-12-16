@@ -71,3 +71,19 @@ describe("a show's to-do (Platform 13, ../../../life/lights/todo.ts)", () => {
     expect(storyOf(f).some((s) => s.id === 'show-storm')).toBe(false);
   });
 });
+
+describe('a fight in sight leads (Fighting 16)', () => {
+  test('a show’s row that says `lead` is the first line, the card’s after it; without `lead` it keeps its place', async () => {
+    const { addTodos } = await import('@/life/lights/todo');
+    const f = bought();
+    let lead = true;
+    const off = addTodos({} as Parameters<typeof addTodos>[0], () => [{ id: 'pair', text: 'Sink the pair', picture: 'cannon', lead }]);
+    const plain = todoRows(f, { n: 3 });
+    expect(plain[0]!.id).toBe('show-pair');
+    expect(plain).toHaveLength(3);
+    expect(plain.filter((r) => r.id === 'show-pair')).toHaveLength(1);
+    lead = false;
+    expect(todoRows(f, { n: 3 })[0]!.id).not.toBe('show-pair');
+    off();
+  });
+});

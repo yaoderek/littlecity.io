@@ -60,6 +60,8 @@ export interface TodoStop {
   pays?(f: Facts): TodoPay | null;
   /** (Platform 13) Where it is done, on the world (columns): a show's to-do (src/life/lights/todo.ts). */
   at?: { x: number; z: number };
+  /** (Fighting 16) A fight in sight now (a show's `lead`: a patrol, a pair, a lookout tower): it is the first line. */
+  lead?: boolean;
 }
 
 export interface TodoRow {
@@ -271,7 +273,7 @@ export function townStops(): TodoStop[] {
  * Each a row while its show gives it, never done (it goes when its show stops giving it).
  */
 export function showStops(): TodoStop[] {
-  return todosOf().map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}) }));
+  return todosOf().map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
 }
 
 /** The whole story now: the stops in order, `more` after them, the town in sight's after, then the shows' own. */
@@ -331,6 +333,9 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   // the town in sight's then on the line above it.
   const show = rest.find((s) => s.id.startsWith('show-'));
   if (show && n > 1 && !shown.includes(show)) shown = [...shown.filter((s) => s !== town).slice(0, n - 2 - (town && n > 2 ? 1 : 0)), ...(town && n > 2 ? [town] : []), show];
+  // (Fighting 16) A fight in sight (a show's row that says `lead`) is the first line; what the card says comes after it.
+  const fight = story.find((s) => s.lead && !s.done(f));
+  if (fight && fight.id !== first.id) return [rowOf(fight, f), first, ...shown.filter((s) => s !== fight).map((s) => rowOf(s, f))].slice(0, Math.max(n, 1));
   return [first, ...shown.map((s) => rowOf(s, f))];
 }
 
