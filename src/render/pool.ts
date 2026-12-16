@@ -154,6 +154,28 @@ export class VertexPool {
     this.max.fill(-Infinity);
   }
 
+  /**
+   * (Platform 21) Gives back the room the pool grew into but does not use: a pool filled once and seldom changed (a
+   * big world's far land) would keep a third more than it holds, on the card and in the page, for good. Only when
+   * more than a tenth (and more than MIN_CAPACITY) is spare: the arrays are made again, and the GPU buffers with them.
+   */
+  fit(): void {
+    this.compact();
+    const spare = this.capacity - this.count;
+    if (spare <= MIN_CAPACITY || spare <= this.count * 0.1) return;
+    const capacity = this.count;
+    const cut = <T extends Float32Array | Int8Array | Uint8Array | Uint16Array>(old: T, size: number): T => old.slice(0, capacity * size) as T;
+    this.position = cut(this.position, 3);
+    this.normal = cut(this.normal, 4);
+    this.color = cut(this.color, 4);
+    this.ink = cut(this.ink, 2);
+    this.slot = cut(this.slot, 1);
+    this.capacity = capacity;
+    this.generation++;
+    this.dirty = [];
+    this.slotDirty = [];
+  }
+
   /** Empties the pool and gives its arrays back: a big world's chunk gone back to its silhouette (render/stream.ts). */
   release(): void {
     this.clear();
