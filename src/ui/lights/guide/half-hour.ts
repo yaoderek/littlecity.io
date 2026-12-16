@@ -183,7 +183,6 @@ export const HALF_HOUR: readonly Step[] = [
     kind: 'read',
     when: (f) => !!f.bread?.sold && !f.atHelm,
     text: () => bread.line('bread.sold'),
-    point: () => [{ world: 'stall' }],
   },
   {
     // (Slice 04c) "Add felling a tree to missions": in the wait for the mend's gold, the first time she has nothing
