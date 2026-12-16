@@ -98,6 +98,7 @@ function scatter(
     len?: number;
     shelf?: number;
     trees?: number;
+    tower?: boolean;
   },
 ): Range[] {
   const out: Range[] = [],
