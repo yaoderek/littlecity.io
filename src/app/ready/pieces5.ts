@@ -12,6 +12,8 @@
 // would stand, and two trees planted on it).
 
 import { columnIndex } from '@/core/grid';
+import { contentOf } from '@/empire/lights/shared/content';
+import blockKinds from '@/life/lights/home/block-kinds/block-kinds.rules';
 import { islandOf } from '@/terrain/land';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import type { Stage } from '../lights-ready';
@@ -99,6 +101,8 @@ function hasBlock(st: Stage, x: number, z: number): boolean {
 /** The bridge scene: the town, and the islet raised off its shore. */
 export function bridgeScene(st: Stage, town: (st: Stage) => unknown): { spot: BridgeSpot | null; look: { x: number; z: number; zoom: number } } {
   town(st);
+  // (Slice 04c) The Arch is unlocked by the Almanac now: the scene that asks for Arches has it on the bar.
+  contentOf(st.e, blockKinds)?.unlock(['arch']);
   const spot = bridgeSpot(st);
   if (spot) {
     // WRITTEN (the world's islet): raised a level with the land tools, its corners left to the sea so it is round,
