@@ -152,8 +152,11 @@ All five of Derek's notes and the director's added dock note are in. Each was pl
 - **The guide's own pale squares** for the first two houses (`second`, `beside`) do not take the click as drawn. Only
   the yard, bread and orchard squares do.
 - **The "Gun · 250 gold" tag** still stands on the yard's shed squares on seed 12 (Sea 24's Ask 2). I left it alone.
-- **Lines no longer said.** `half.plant`, `start.empty`, `half.empty` and `start.log-fell` are no longer said except
-  `start.log-fell`, which is still the Missions row. They are left in their files.
+- **Lines no longer said.** `half.plant`, `start.empty` and `half.empty` are left in their files. The Missions row still
+  says `start.log-fell` ("Fell a tree").
+- **Commits.** The first commit (`9743e369`) holds most of the units together: the cards, the squares, felling, hover,
+  the Hope, the orchard and the dock steps. The later ones are the seed 12 scene, the dock scene and test, and the
+  Result.
 
 **Asks**
 1. **Interface owner.** Small shared edits, none of which change Free build (digest unchanged):
