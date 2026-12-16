@@ -14,10 +14,13 @@ import { ofVariant, RECIPE_GROUND } from '@/world/big/towers';
 import { attempt } from '../../wonders/kit';
 import { makePlace } from '../lib';
 
-export const version = 2;
+export const version = 3;
 const A = 3;
-/** The tall tower's storeys, and a bastion's. */
-export const TOWER_STOREYS = 5;
+/**
+ * The tall tower's storeys, and a bastion's. (World 10b: 8, not 5: it must read from the helm at the distance its guns
+ * open on her, high over its stack or peak.)
+ */
+export const TOWER_STOREYS = 8;
 const BASTION = 2;
 /** The stone (RAMPS.stone) by people: the stamp may take the next one up for a tower (its shade). */
 const STONE = { 'red-sails': 3, 'grey-court': 6 } as const;

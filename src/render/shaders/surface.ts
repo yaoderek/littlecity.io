@@ -1047,14 +1047,16 @@ void main(){
 
 #ifdef SEA_DEPTH
     // (World 10b) The Empire's highest ground wears snow all year: the ground's own tops and cliffs (grass, earth,
-    // rock; never a piece) over a snow line that wanders about level 12. The tops lie white under a soft inked edge,
-    // as the season's snow does; the cliffs between are plastered pale in streaks, so a snowy range reads from the
-    // helm, where mostly its faces are seen.
-    // (Its edge's width worked out before any branch: a derivative is only sure in uniform flow.)
-    float hs = (vW.y - 9.6 - (n2(vW.xz * 0.045) - 0.5) * 1.9 - (n2(vW.xz * 0.19 + 5.0) - 0.5) * 0.55) / 0.7
-             + (n2(vW.xz * 1.7) - 0.5) * 0.5 * step(0.6, n.y);
+    // rock; never a piece) over a snow line that wanders about level 10.5 in the cold north and east and level 12 in
+    // mild water; in the warm south none, its towers and hills green to their tops. The tops lie white under a soft
+    // inked edge, as the season's snow does; the cliffs between are plastered pale in streaks, so a snowy range reads
+    // from the helm, where mostly its faces are seen. (Worked out before any branch: a derivative is only sure in
+    // uniform flow.)
+    float snowWarm = uSeaDepth.y > 0.5 ? texture(tSeaDepth, vW.xz * uSeaDepth.x).g : 1.0;
+    float hs = (vW.y - 7.8 - 3.6 * min(snowWarm, 0.5) - (n2(vW.xz * 0.045) - 0.5) * 1.9 - (n2(vW.xz * 0.19 + 5.0) - 0.5) * 0.55) / 0.7
+             + (n2(vW.xz * 1.7) - 0.5) * 0.5 * step(0.6, n.y) - 6.0 * smoothstep(0.55, 0.7, snowWarm);
     float hfw = max(fwidth(hs), 1e-4);
-    if ((pat == 1 || pat == 3 || pat == 10) && uSeaDepth.y > 0.5 && vW.y > 8.2) {
+    if ((pat == 1 || pat == 3 || pat == 10) && snowWarm < 0.7 && vW.y > 6.8) {
       float sc0 = smoothstep(0.0, 1.0, s);
       vec3 cool = uSnowShade / max(uSnowCol, vec3(1e-3));
       vec3 white = uSnowCol * mix(s, 1.0, 0.55) * mix(vec3(1.0), cool, clamp((1.0 - sc0) * 2.6, 0.0, 1.0));
@@ -1066,7 +1068,7 @@ void main(){
       } else if (side) {
         // Streaks down the cliffs: snow caught on the ledges of the beds, thinning down the face.
         float streak = n2(vec2(along * 1.3, vW.y * 0.35)) * 0.7 + n2(vec2(along * 4.1, vW.y * 1.2)) * 0.3;
-        float cov = smoothstep(0.3, 0.7, streak + hs * 0.22) * smoothstep(-0.3, 0.5, hs) * 0.9;
+        float cov = smoothstep(0.25, 0.6, streak + hs * 0.25) * smoothstep(-0.5, 0.4, hs) * 0.95;
         col = mix(col, white, cov);
         pen *= 1.0 - cov * 0.6;
       }
