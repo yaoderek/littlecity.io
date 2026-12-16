@@ -78,6 +78,7 @@ import { startNations, type Nations } from '@/life/lights/nations/start';
 import { nationsLife } from '@/life/lights/nations/nations.system';
 import { lightsRaidsOf, treasuryOf } from '@/life/lights/raid/raid.system';
 import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
+import { createDockUi, type DockUi } from '@/ui/lights/dock';
 import { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import { TOWN_COLOURS } from '@/parts/lights/towns';
@@ -508,17 +509,33 @@ function syncJobs(): void {
         say: (line, x, y) => toast.refuse(line, x, y),
         short: () => lightsUi.count.bump(false),
         track,
+        fleet: () => dockUi?.openFleet(),
       })
     : null;
   if (shipyardUi) ui.el.append(shipyardUi.el);
+  // (Slice 05) The dock card: her ships' upgrades and her fleet (a click on a dock where a ship of hers lies).
+  dockUi = lightsUi
+    ? createDockUi({
+        empire: () => run.empire,
+        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false },
+        worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
+        say: (line, x, y) => toast.refuse(line, x, y),
+        shortGold: () => lightsUi.count.bump(false),
+        shortBlocks: () => lightsUi.tray.shake(),
+        track,
+      })
+    : null;
+  if (dockUi) ui.el.append(dockUi.el);
   // (Interface: at the helm the first Escape closes an open card, the next leaves the helm.)
   jobs.frame.escapeFirst = () => {
     const a = ui?.lights?.closeAll() ?? false;
     const b = shipyardUi?.close() ?? false;
-    return a || b;
+    const c = dockUi?.close() ?? false;
+    return a || b || c;
   };
   const opening = (then: () => void): void => {
     ui?.lights?.closeAll();
+    dockUi?.close();
     then();
   };
   ships = startShips({
@@ -537,6 +554,11 @@ function syncJobs(): void {
     wind: (x, z) => signals.wind(x, z),
     openYard: (k) => opening(() => shipyardUi?.openYard(k)),
     openShip: (id) => opening(() => shipyardUi?.openShip(id)),
+    openDock: (ship, at) =>
+      opening(() => {
+        shipyardUi?.close();
+        dockUi?.openShip(ship, at);
+      }),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
     // (The visiting trader's cog parts the cloud too, from her first call: the Towns owner's drawing of her.)
     trader: () => {
@@ -557,6 +579,7 @@ let nationsKey = '';
 // Ships owner (Stage 4, marked).
 let ships: Ships | null = null;
 let shipyardUi: ShipyardUi | null = null;
+let dockUi: DockUi | null = null;
 // ── end Jobs owner ──
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
@@ -1310,6 +1333,7 @@ function frame(now: number): void {
   // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
   ships?.frame(Math.min(0.1, real));
   shipyardUi?.frame(ships?.onMap ?? false);
+  dockUi?.frame(ships?.onMap ?? false);
   defence?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
@@ -1465,7 +1489,7 @@ window.__lc = {
    */
   /** Ships (Stage 4): the yards' orders and the ships afloat (src/life/lights/ships/start.ts), and the shipyard's card. */
   get ships() {
-    return ships && { ships, card: shipyardUi };
+    return ships && { ships, card: shipyardUi, dock: dockUi };
   },
   get towns() {
     const t = towns, run = lightsRun, plan = lightsBoot?.plan;

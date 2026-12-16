@@ -47,3 +47,21 @@
 /* On the slip: what the wrights are at and the seconds left, in words. */
 .lc-ship-stage { padding-left: 43px; font-size: 12.5px; font-weight: 600; }
 .lc-yard-card .lc-ship-building .lc-ship-bars { margin-top: 4px; }
+
+/* (Slice 05) "Your fleet": a small inked link at the card's foot (the dock card's Fleet tab). */
+.lc-yard-card p.lc-yard-fleet { margin: 0; text-align: right; }
+.lc-yard-fleet-link {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.lc-yard-fleet-link:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }

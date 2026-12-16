@@ -1,0 +1,52 @@
+/* The dock card (src/ui/lights/dock.ts; Slice 05). Owner: Ships.
+   The shipyard's card's frame, fonts and buttons (shipyard.css, lights.css "Stage 3"): only what its rows add. */
+
+/* The body takes the close button's margin below the title, as the yard's does. */
+.lc-dock-card .lc-lights-card-body { margin-right: -20px; max-height: min(440px, calc(100dvh - 200px)); }
+
+/* Two tabs in the title: plain words, the one showing inked under, the other pale. */
+.lc-dock-tabs { display: flex; align-items: baseline; gap: 14px; }
+.lc-dock-tab {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0 0 1px;
+  cursor: pointer;
+  opacity: 0.5;
+}
+.lc-dock-tab[aria-selected='true'] { opacity: 1; border-bottom-color: currentColor; cursor: default; }
+.lc-dock-tab:disabled { opacity: 0.3; cursor: default; }
+.lc-dock-tab:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
+
+/* Upgrades: her hull, her name and her kind; then a row an upgrade: its word, three pips, its price on its button. */
+.lc-dock-ship-head .lc-ship-pic { width: 36px; height: 27px; }
+.lc-dock-kind { font-size: 11.5px; opacity: 0.65; white-space: nowrap; }
+.lc-dock-ship-head .lc-ship-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dock-card .lc-dock-up .lc-deal-head { gap: 8px; flex-wrap: nowrap; }
+.lc-dock-word { flex: none; width: 50px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dock-pips { flex: none; }
+.lc-dock-card .lc-deal-words p.lc-dock-what { margin: 1px 0 0; font-size: 11.5px; }
+.lc-dock-full { margin-left: auto; font-size: 12px; font-weight: 700; opacity: 0.7; }
+.lc-dock-card .lc-dock-buy { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding-left: 8px; padding-right: 8px; }
+.lc-dock-cost { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.lc-dock-ico { display: inline-flex; line-height: 0; }
+.lc-dock-ico svg { width: 14px; height: 14px; }
+.lc-dock-cost.lc-shake { animation: lc-shake 0.34s ease-in-out; color: var(--lc-refuse); }
+.lc-dock-buy[aria-disabled='true'] { opacity: 0.55; }
+
+/* Fleet: the one rule over the list; a row a ship: her hull, her name, where she is; her kind; her three upgrades as
+   pips under their words; Take the helm and Upgrade. */
+.lc-dock-card p.lc-dock-rule { font-size: 12px; margin: 0; }
+.lc-dock-ship .lc-deal-head { flex-wrap: nowrap; }
+.lc-dock-ship .lc-ship-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dock-where { margin-left: auto; font-size: 11.5px; font-style: italic; opacity: 0.8; white-space: nowrap; }
+.lc-dock-where[data-where='following'], .lc-dock-where[data-where='helm'] { font-weight: 700; font-style: normal; opacity: 1; }
+.lc-dock-card .lc-deal-words p.lc-dock-row-kind { margin: -3px 0 2px; padding-left: 37px; }
+.lc-dock-card .lc-deal-words p.lc-dock-levels { padding-left: 37px; margin: 0 0 5px; }
+.lc-dock-levels .lc-town-pips > i { width: 7px; height: 7px; }
+.lc-dock-acts { padding-left: 37px; }
+.lc-dock-acts .lc-text-btn { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }

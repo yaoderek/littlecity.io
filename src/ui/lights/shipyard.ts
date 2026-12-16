@@ -34,6 +34,7 @@ import { el, iconButton } from '../dom';
 import { cardBandIn } from './bounds';
 import type { Empire, Ship, ShipKind, TownState, Yard } from './api';
 import './shipyard.css';
+import dockLines from './dock.lines';
 
 /** What the shell hands the shipyard's card (src/app/main.ts, from src/life/lights/ships/start.ts). */
 export interface ShipyardSource {
@@ -181,6 +182,8 @@ export function createShipyardUi(o: {
   short?(): void;
   /** Something was done (analytics). */
   track?(event: string, props: Record<string, string | number>): void;
+  /** (Slice 05) "Your fleet" under the yard's ships: the dock card on Fleet. Absent: no link. */
+  fleet?(): void;
 }): ShipyardUi {
   // (Kept on screen at the helm: a ship's card opens there too.)
   const root = el('div', { class: 'lc-survivors lc-shipyard', attrs: { 'data-ui': 'shipyard-ui', 'data-ui-keep': '' } });
@@ -265,11 +268,12 @@ export function createShipyardUi(o: {
     if (on) {
       const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(on.kind) }), el('span', { class: 'lc-ship-name', text: t('On the slip: {ship}', { ship: shipName(on.kind) }) })]);
       const words = el('p', { class: 'lc-ship-stage', attrs: { 'data-ui': 'slip-stage' }, text: slipLine(on.kind, on.progress) });
-      body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, words, barsOf(on.kind)])]));
+      const link = fleetLink();
+      body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, words, barsOf(on.kind)])]), ...(link ? [link] : []));
       return;
     }
     const offers = offersOf({ slip: slipOf(y), offers: y.offers }, e.gold);
-    const rows: HTMLElement[] = [];
+    const rows: (HTMLElement | null)[] = [];
     for (const row of ['explore', 'fight'] as const) {
       const mine = offers.filter((x) => (SHIP_ROWS[row] as readonly string[]).includes(x.kind));
       if (!mine.length) continue;
@@ -278,7 +282,18 @@ export function createShipyardUi(o: {
     // (Any kind in neither row, at the end.)
     const rest = offers.filter((x) => !(Object.values(SHIP_ROWS) as readonly (readonly string[])[]).some((r) => r.includes(x.kind)));
     rows.push(...rest.map((x) => offerRow(y, x)));
-    body.replaceChildren(...rows);
+    rows.push(fleetLink());
+    body.replaceChildren(...rows.filter((r): r is HTMLElement => r !== null));
+  };
+  /** (Slice 05) A small link to her fleet (the dock card's Fleet tab), under the ships the yard builds. */
+  const fleetLink = (): HTMLElement | null => {
+    if (!o.fleet) return null;
+    const b = el('button', { class: 'lc-yard-fleet-link', text: dockLines.line('dock.your-fleet'), attrs: { type: 'button', 'data-act': 'fleet' } });
+    b.addEventListener('click', () => {
+      api.close();
+      o.fleet!();
+    });
+    return el('p', { class: 'lc-yard-fleet' }, [b]);
   };
   // ── a ship's card ────────────────────────────────────────────────────
   const fillShip = (id: number): void => {
