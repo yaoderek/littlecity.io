@@ -267,6 +267,15 @@ export const HANDS = { reach: 40, spars: 5, castaways: 2, sparReach: 12, sparMin
 export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 1, barrelBlocks: 1 } as const;
 
 /**
+ * (Slice 04e) The special pieces priced in Blocks, never gold: every Stall (Slice 04d, Derek: "Stalls should only cost 1
+ * block") and every Windmill. Derek, 2026-12-16, on the bread chain: "make the field pretty cheap … otherwise blocks are
+ * unequal, because a house is a block too". The Windmill was 90 gold, two minutes of the orchard's whole income in the wait
+ * for the mend's 150; at 2 Blocks the chain (a field 1, the Windmill 2, the bakery's House 1) is the 4 Blocks she holds
+ * once the orchard is found on seed 7, and it never slows the mend.
+ */
+export const IN_BLOCKS: Readonly<Partial<Record<'stall' | 'windmill', number>>> = { stall: BEFORE_GOLD.stallBlocks, windmill: 2 };
+
+/**
  * The first dusk (Home 02): a new Empire opens at dawn, so its first dusk comes after dawn and the whole day,
  * 315 s of play (the order asks no sooner than 240; today's opening has night at 90). Seconds of play.
  */

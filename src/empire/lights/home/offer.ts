@@ -2,6 +2,8 @@
 //
 //   Stall                                    from the start (Slice 04: the first thing asked after the roof)
 //   Orchard                                  once `people`, or once a Stall stands (it is what the Stall sells)
+//   Wheat field, Windmill, Bakery            (Slice 04e) also once an Orchard stands: the bread chain is the next
+//                                            thing for her stall to sell (src/life/lights/home/bread/)
 //   Sawpit, Wheat field, Windmill, Bakery,
 //   Fisher's pier, Inn                       once `buying`
 //   then three at a time (LATER), from LATER_FROM people: the next three once two of the last three are built.
@@ -31,6 +33,9 @@ const FIRST: Readonly<Record<string, Idea>> = {
   inn: 'buying',
 };
 
+/** (Slice 04e) The bread chain's links, offered with the orchard standing. */
+const BREAD = new Set(['wheat-field', 'windmill', 'bakery']);
+
 /** From LATER_FROM people, the other producers three at a time. */
 export const LATER: readonly (readonly string[])[] = [
   ['paddock', 'herb-garden', 'hives'],
@@ -42,6 +47,7 @@ export const LATER: readonly (readonly string[])[] = [
 export function offered(thing: string, f: OfferFacts): boolean | undefined {
   if (thing === 'stall') return true;
   if (thing === 'orchard' && f.built.has('stall')) return true;
+  if (BREAD.has(thing) && f.built.has('orchard')) return true;
   const first = FIRST[thing];
   const group = LATER.findIndex((g) => g.includes(thing));
   if (first === undefined && group < 0) return undefined;
