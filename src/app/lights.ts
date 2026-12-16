@@ -139,12 +139,12 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   if (asked === null) return null;
   // (Platform 17) The chart's geography, the same on every seed, is made in a worker while the near sea is made here.
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  const geo = ready ? null : geographySoon();
+  const geo = geographySoon();
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
   // drawing and lines, each file its own chunk, fetched here only, before any empire is made or drawn.
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
-  const made = (seed: number, landing: Shape): Promise<ReturnType<typeof generateEmpireWorld>> => (geo ? generateEmpireWorldSoon(seed, { landing }, geo) : Promise.resolve(generateEmpireWorld(seed, { landing })));
+  const made = (seed: number, landing: Shape): Promise<ReturnType<typeof generateEmpireWorld>> => generateEmpireWorldSoon(seed, { landing }, geo);
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     const g = await made(seed, LANDING);
@@ -154,7 +154,11 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
   // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them. (`ready=opening` and
   // `ready=landfall` are scene files on the landing a new Empire gets: src/life/lights/opening/*.scene.ts.)
-  if (ready) return (await import('./lights-ready')).readyBoot(params, now, say);
+  // (A prepared scene makes its world in one go: the geography made meanwhile is waited for, as the content was.)
+  if (ready) {
+    await geo;
+    return (await import('./lights-ready')).readyBoot(params, now, say);
+  }
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
     const boot = await fresh(seed, false, null);
