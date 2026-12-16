@@ -171,7 +171,8 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && pier(f) && !f.atHelm && f.yards === 0,
+    // (Slice 04c: not once clicked, so the Missions lead with the shipyard then, not a "Launch a ship" already done.)
+    when: (f) => f.chapter >= 3 && f.boat.repaired && pier(f) && !f.atHelm && f.yards === 0 && !clicked(f),
     done: (f) => f.seen.has('dock'),
     text: () => halfLines.line('half.dock-click'),
     point: () => [{ world: 'dock' }],
