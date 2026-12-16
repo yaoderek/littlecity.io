@@ -50,3 +50,19 @@
 .lc-dock-levels .lc-town-pips > i { width: 7px; height: 7px; }
 .lc-dock-acts { padding-left: 37px; }
 .lc-dock-acts .lc-text-btn { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+
+/* (Slice 05b) A pip just bought fills with its own bounce (level 3: the row in a wave, ./dock.ts). */
+.lc-dock-pips > i.lc-pip-pop { animation: lc-dock-pip 0.62s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes lc-dock-pip {
+  0% { scale: 0.3; background: transparent; }
+  45% { scale: 1.55; }
+  70% { scale: 0.9; }
+  100% { scale: 1; }
+}
+/* The line over her mast: the unlock's words (src/ui/ui.css .lc-unlock), held back until the part arrives on her. */
+.lc-unlock.lc-dock-said { z-index: 2; pointer-events: none; cursor: default; animation: lc-unlock 3.2s ease-out 0.45s both; }
+.lc-unlock.lc-dock-said-top { animation-delay: 0.75s; }
+.lc-unlock.lc-dock-said-top strong { font-size: 16px; }
+@media (prefers-reduced-motion: reduce) {
+  .lc-dock-pips > i.lc-pip-pop { animation: none; }
+}

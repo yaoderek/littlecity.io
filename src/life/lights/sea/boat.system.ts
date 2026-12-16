@@ -44,7 +44,8 @@ import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { empireOf } from '../empire';
 import fleet from '../fighting/fleet/fleet.rules';
-import { Dress, levelsOn, sailScale, type DressHull } from '../ships/dress';
+import { Dress, levelsOn, type DressHull } from '../ships/dress';
+import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -159,18 +160,17 @@ function firstDressHull(): DressHull {
     keel: (t) => h.keel(t) * S,
     halfBeam: h.outer(0.5, h.sheer(0.5) * 0.7) * S,
     length: (h.z(1, h.sheer(1)) - h.z(0, h.sheer(0))) * S,
+    small: true,
+    yard: [0, RIG.yardY, RIG.mastZ],
   });
 }
 
-/** (Slice 05) Her bands and guns on the hull matrix `m` (her levels as the empire has them). */
-function dressFirst(st: State, m: readonly number[]): number {
+/** (Slice 05) Her upgrades (bands, guns, her canvas's scale) as the empire has them; (05b) a level bought, its moment. */
+function dressFirst(st: State, dt: number): { dress: Dress; up: Levels } {
   const up = levelsOn(st.stage, 'first');
-  if (up.hull || up.guns || st.dress) {
-    st.dress ??= new Dress(st.stage, firstDressHull());
-    st.dress.set(up);
-    st.dress.pose(m);
-  }
-  return sailScale(up.sails);
+  st.dress ??= new Dress(st.stage, firstDressHull());
+  st.dress.set(up, dt);
+  return { dress: st.dress, up };
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -598,8 +598,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const hHeave = hv * (Math.sin(seconds * 1.13 - 1.3) * 0.1 + Math.sin(seconds * 0.61) * 0.05);
   // (Fighting 12) Going down: she heels hard over, settles by the stern, and is under in the duel's three seconds.
   const sink = rigOf(st.stage).sink ?? 0, under = sink * sink;
-  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1), z = b.z;
-  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) - 0.3 * Math.min(1, sink * 1.6), toss(swell.roll + heel + hRoll) + 0.55 * Math.min(1, sink * 2), 1, st.m));
+  // (Slice 05b) An upgrade's moment kicks her hull (../ships/dress.ts).
+  const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
+  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
+  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) - 0.3 * Math.min(1, sink * 1.6) + kick.pitch, toss(swell.roll + heel + hRoll) + 0.55 * Math.min(1, sink * 2) + kick.roll, 1, st.m));
   st.pose = { x, y, z, yaw };
   // Spray breaks at her bow as it comes down into a swell.
   const down = hv > 0.3 && Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03 > 0.05;
@@ -628,10 +630,12 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     st.sail!.setMatrix(HIDDEN);
     st.sail = cloth;
   }
-  const want = struck ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)));
+  // (Slice 05b) A sails moment lets her sail fall where she lies, to show it larger.
+  const want = struck ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)), dressed.dress.sailOut());
   st.set += (want - st.set) * Math.min(1, dt * (struck ? 4.5 : 2.2));
   // (Slice 05) Her upgrades: iron bands and guns on her hull, her canvas larger.
-  const grow = dressFirst(st, st.m);
+  dressed.dress.pose(st.m);
+  const grow = dressed.dress.sail(dressed.up.sails);
   if (show.brailed) {
     st.sail!.setMatrix(HIDDEN);
     st.furl!.setMatrix(HIDDEN);
@@ -641,7 +645,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
       mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, grow, st.set * grow, belly, st.m2));
       st.sail!.setMatrix(st.m3);
     } else st.sail!.setMatrix(HIDDEN);
-    if (st.set < 0.3) st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, grow, 1, 1, st.m2)));
+    // (Slice 05b: furled, a larger sail is a fatter roll on a longer yard, so it reads at her pier.)
+    if (st.set < 0.3) st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, grow, grow * grow, grow * grow, st.m2)));
     else st.furl!.setMatrix(HIDDEN);
   }
   // The lantern at the masthead; the pennant above it, streaming downwind (with a flutter).
@@ -730,8 +735,10 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   const way = Math.min(1, speed / HELM.top);
   const swell = swellAt(seconds, 0.61, 3.2, w.strength * (1 + way));
   const y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4);
-  st.hull!.setMatrix(fly(f.x, y, f.z, yaw, swell.pitch - way * 0.035, swell.roll, 1, m));
-  const grow = dressFirst(st, m);
+  const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
+  st.hull!.setMatrix(fly(f.x, y + kick.heave, f.z, yaw, swell.pitch - way * 0.035 + kick.pitch, swell.roll + kick.roll, 1, m));
+  dressed.dress.pose(m);
+  const grow = dressed.dress.sail(dressed.up.sails);
   const sx = Math.sin(yaw), sz = Math.cos(yaw);
   const across = (w.dirX * sz - w.dirZ * sx) * Math.min(1.2, w.strength);
   const brace = across === 0 ? 0 : -Math.sign(across) * BRACE;
@@ -739,7 +746,7 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
     const belly = 0.6 + 0.6 * Math.min(1.2, w.strength) * (0.4 + way * 0.6);
     st.sail!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, set * grow, belly, st.m2)));
   }
-  if (set < 0.3) st.furl!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, 1, 1, st.m2)));
+  if (set < 0.3) st.furl!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, grow * grow, grow * grow, st.m2)));
   const head = mulInto(st.m3, m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
   const oil = st.show?.kit?.oil ?? true;
