@@ -17,9 +17,9 @@ import halfLines from './half-hour.lines';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
 
-const item = (id: string): Target => ({ ui: `.lc-item[data-item="${id}"]` });
-const BUILD: Target = { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' };
-const NATURE: Target = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"][data-drawer="nature"]' };
+const item = (id: string): { ui: string } => ({ ui: `.lc-item[data-item="${id}"]` });
+const BUILD: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' };
+const NATURE: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"][data-drawer="nature"]' };
 const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
@@ -55,7 +55,9 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => stallUp(f) && !selling(f) && f.orchards === 0,
     done: (f) => selling(f) || f.orchards > 0,
     text: (f) => halfLines.line(f.inHand === 'tree' && f.plot === 'orchard' ? 'half.plant' : 'half.empty'),
-    point: (f) => (f.inHand === 'tree' && f.plot === 'orchard' ? [{ world: 'plot' }] : [item('tree'), NATURE]),
+    // (The plot's next square pale on the ground and pointed at; the Tree, or the Nature drawer's tab, ringed till in hand.)
+    point: () => [{ world: 'plot' }],
+    look: (f) => (f.inHand === 'tree' ? null : { ui: `${item('tree').ui}, ${NATURE.ui}` }),
   },
   {
     id: 'boat-mend',
@@ -77,7 +79,9 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => f.chapter >= 3 && f.boat.repaired && !pier(f) && !f.atHelm,
     text: (f) =>
       f.inHand !== 'dock' ? halfLines.line('half.dock') : f.blocks < 1 ? halfLines.line('half.blocks', { n: 1 }) : f.gold < (f.dockGold ?? 0) ? halfLines.line('half.dock-gold', { gold: f.dockGold ?? 0 }) : halfLines.line('half.dock-put'),
-    point: (f) => (f.inHand !== 'dock' ? [item('dock'), BUILD] : f.blocks < 1 ? BLOCKS : f.gold < (f.dockGold ?? 0) ? [GOLD] : [{ world: 'pier' }]),
+    // (The pale squares on the water at once, the Dock ringed on the bar till it is in hand.)
+    point: (f) => (f.inHand === 'dock' && f.blocks < 1 ? BLOCKS : f.inHand === 'dock' && f.gold < (f.dockGold ?? 0) ? [GOLD] : [{ world: 'pier' }]),
+    look: (f) => (f.inHand === 'dock' ? null : { ui: `${item('dock').ui}, ${BUILD.ui}` }),
   },
   {
     id: 'dock-click',
@@ -108,11 +112,12 @@ export const HALF_HOUR: readonly Step[] = [
     point: (f) => {
       const y = f.yard!;
       const piece = PART_PIECE[y.part!];
-      if (f.inHand !== piece) return [item(piece), BUILD];
-      if (y.short > 0) return BLOCKS;
-      if (piece === 'dock' && f.gold < (f.dockGold ?? 0)) return [GOLD];
+      if (f.inHand === piece && y.short > 0) return BLOCKS;
+      if (f.inHand === piece && piece === 'dock' && f.gold < (f.dockGold ?? 0)) return [GOLD];
       return [{ world: 'part' }];
     },
+    // (The part's squares pale on the ground at once, its piece ringed on the bar till it is in hand.)
+    look: (f) => (!f.yard?.part || f.inHand === PART_PIECE[f.yard.part] ? null : { ui: `${item(PART_PIECE[f.yard.part]).ui}, ${BUILD.ui}` }),
   },
   {
     id: 'yard-ship',

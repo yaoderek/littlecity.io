@@ -18,7 +18,7 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ chapter: 1, inHand: 'house' })).toBe('roof');
     expect(said({ chapter: 2, goalDone: 0, inHand: null, stall: stall(0, 0) })).toBe('stall');
     expect(said({ chapter: 2, inHand: null, stall: stall(1, 0) })).toBe('stall-empty');
-    expect(factsAt({ chapter: 2, inHand: null, stall: stall(1, 0) }) && STEPS.find((s) => s.id === 'stall-empty')!.point!(factsAt({ inHand: 'tree', plot: 'orchard' }))).toEqual([{ world: 'plot' }]);
+    expect(STEPS.find((s) => s.id === 'stall-empty')!.point!(factsAt({ inHand: 'tree', plot: 'orchard' }))).toEqual([{ world: 'plot' }]);
   });
 
   test('the boat: mended at the wreck (short of gold, how much), then her dock, then a click on it', () => {
@@ -34,7 +34,8 @@ describe('the first half hour, one step at a time', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['dock'] as const) };
     expect(said({ ...base, yard: { part: 'slip', short: 0 } })).toBe('yard-part');
     const step = STEPS.find((s) => s.id === 'yard-part')!;
-    expect(step.point!(factsAt({ ...base, yard: { part: 'slip', short: 0 } }))[0]).toEqual({ ui: '.lc-item[data-item="dock"]' });
+    expect(step.point!(factsAt({ ...base, yard: { part: 'slip', short: 0 } }))).toEqual([{ world: 'part' }]);
+    expect((step.look as (f: Facts) => { ui: string } | null)(factsAt({ ...base, yard: { part: 'slip', short: 0 } }))!.ui).toMatch(/data-item="dock"/);
     expect(step.point!(factsAt({ ...base, inHand: 'dock', gold: 500, dockGold: 10, yard: { part: 'quay', short: 0 } }))).toEqual([{ world: 'part' }]);
     expect(step.point!(factsAt({ ...base, inHand: 'house', yard: { part: 'loft', short: 5 } }))[0]).toEqual({ ui: '[data-ui="buy-blocks-1"]' });
     expect(step.text(factsAt({ ...base, inHand: 'house', yard: { part: 'loft', short: 5 } }))).toMatch(/blocks/);
