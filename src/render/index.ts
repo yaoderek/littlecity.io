@@ -1699,7 +1699,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       stepFar();
       return;
     }
-    const [x, z] = focusPoint();
+    // (Coming down from the map the view eases back to the ground it left: the stream goes there, not along the way.)
+    const [x, z] = charting ? [goal.target[0], goal.target[2]] : focusPoint();
     const jumped = !charting && (!focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP);
     if (!charting) focusAt = [x, z];
     const lift = focusLift();
@@ -2314,6 +2315,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const was = renderer.getRenderTarget();
       renderer.setRenderTarget(eyeTarget().draw);
       const compiling = [renderer.compileAsync(scene, perspCamera)];
+      // (Platform 24) And the twins no mesh wears until something shows them (three compiles what is shown): the
+      // ships' caps (first drawn as she lands from fly mode, 58 ms cold) and the bare trees.
+      const twins = perspMaterials();
+      compiling.push(renderer.compileAsync(new THREE.Scene().add(screenMesh(twins.cap), ...(buildsAhead ? [screenMesh(twins.bare)] : [])), perspCamera));
       renderer.setRenderTarget(null);
       compiling.push(renderer.compileAsync(postScene, postCamera), renderer.compileAsync(overlayScene, perspCamera));
       if (halfInk) {
@@ -2348,6 +2353,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // map, the leaves coming down.
       void renderer.compileAsync(precip.scene, camera).catch(() => undefined);
       void renderer.compileAsync(new THREE.Scene().add(screenMesh(capMaterial), ...(buildsAhead ? [screenMesh(bareMaterial)] : [])), camera).catch(() => undefined);
+      // (Platform 24) And the map's marks (made now, not at the first M), compiled as they are drawn, to the screen.
+      if (worldMapOn()) {
+        const marks = (mapMarks ??= createMapMarks());
+        const was = renderer.getRenderTarget();
+        renderer.setRenderTarget(null);
+        void renderer.compileAsync(marks.scene, marks.camera).catch(() => undefined);
+        renderer.setRenderTarget(was);
+      }
       // (Platform 19b) And the land tools' first dab on a big world: the chunk under the view drawn whole once, let go.
       if (streaming && shape) {
         const [fx, fz] = focusPoint();
@@ -2885,7 +2898,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone, shelf: shape.terrain.shelf });
           if (!wm.compiled) {
             wm.compiled = true;
+            // (Platform 24) Compiled as it is drawn, to the screen: a program is made for the target bound when it
+            // is compiled, and one made for the frame's own target was made again at the first M (25 to 60 ms).
+            const was = renderer.getRenderTarget();
+            renderer.setRenderTarget(null);
             void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
+            renderer.setRenderTarget(was);
           }
         }
         // (Towns, Stage 3: the marks follow the mask handed, too: a town's smoke comes and goes with the chapter.)
