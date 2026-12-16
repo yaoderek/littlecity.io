@@ -906,6 +906,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Structures kept built when their chunk goes back to its silhouette: the big ones, and any that took long to build. */
   const kept = new Set<StructureId>();
   const chunkList = allChunks();
+  /** (Platform 24) The chunks by key (a chunk sent back was found by making all 4096 keys). */
+  const chunkByKey = new Map(chunkList.map((c) => [chunkKey(c), c] as const));
   /** Chunks built in full, or coming in (that one held out of sight until it is whole). */
   const full = new Set<string>();
   /** (Platform 21) `terrain`: the terrain layer's hash its strips are built at (null when not built in strips). */
@@ -1684,6 +1686,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return;
     }
   };
+  /** (Platform 24) Milliseconds a frame may spend sending far chunks back to their silhouettes. */
+  const LEAVE_MS = 3;
   /** (Platform 24) The flat map shows, is coming or is going (the 3D world is not what is looked at). */
   const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
   /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
@@ -1710,8 +1714,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const lift = focusLift();
     const plan = streamPlan(chunkList, full, x, z, lift);
     const changed: string[] = [];
+    // (Platform 24) A few milliseconds of sending back a frame (at least one): after a long move the far chunks went
+    // back all in one frame. The rest stay full a frame or two longer.
+    const backFrom = performance.now();
     for (const k of plan.leave) {
-      sendBack(chunkList.find((c) => chunkKey(c) === k)!, next);
+      if (changed.length > 0 && performance.now() - backFrom > LEAVE_MS) break;
+      sendBack(chunkByKey.get(k)!, next);
       changed.push(k);
     }
     if (jumped) {
