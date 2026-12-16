@@ -66,3 +66,5 @@
 @media (prefers-reduced-motion: reduce) {
   .lc-dock-pips > i.lc-pip-pop { animation: none; }
 }
+/* (Sea 24) A level that waits for a bigger shipyard: what it needs, in place of its price. */
+.lc-dock-card .lc-deal-words p.lc-dock-need { font-style: italic; font-weight: 600; opacity: 0.8; }

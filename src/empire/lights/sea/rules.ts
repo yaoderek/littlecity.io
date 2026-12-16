@@ -295,6 +295,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
           key: y.key,
           at: y.at,
           slip: y.slip,
+          tier: y.slip,
+          grow: y.grow ?? null,
           building: on ? on.id : null,
           offers: SHIP_KINDS.map((kind) => ({ kind, price: SHIPS[kind].price, minutes: SHIPS[kind].minutes, can: !on && y.slip >= SHIPS[kind].slip && s.gold >= SHIPS[kind].price })),
         };
@@ -329,7 +331,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       if (!afloat) return 'ship';
       const key = shipKey(ship);
       const l = levelsOf(s.sea.up, key);
-      const why = upgradeWhy(l[what], s.gold, ctx.blocksLeft());
+      // (Sea 24) Levels 2 and 3 need a bigger yard: her best yard's tier.
+      const why = upgradeWhy(l[what], s.gold, ctx.blocksLeft(), Math.max(0, ...ctx.yardList.map((y) => y.slip)));
       if (why) return why;
       const p = upgradePrice(l[what])!;
       s.gold -= p.gold;

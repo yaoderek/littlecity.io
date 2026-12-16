@@ -65,3 +65,8 @@
   cursor: pointer;
 }
 .lc-yard-fleet-link:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
+
+/* (Sea 24) The yard's next tier, at its foot: what it is made of and what it opens; its squares pale on the ground
+   (the guide's ghost, ./guide/guide.css). */
+.lc-yard-card p.lc-yard-next { margin: 0 0 6px; font-size: 12.5px; line-height: 1.3; }
+.lc-yard-ghost { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }

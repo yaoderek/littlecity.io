@@ -6,11 +6,36 @@ import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import duel, { DUEL } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetSea } from '@/life/lights/fighting/fleet/fleet.sea';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import { levelsOf, readUpgrades, UPGRADE, UPGRADE_PRICE, UPGRADE_TOP, upgradePrice } from './upgrades';
+import type { Empire } from '@/empire/lights-api';
+import { town } from '@/empire/lights/testing';
+import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
+import { levelsOf, readUpgrades, tierFor, UPGRADE, UPGRADE_PRICE, UPGRADE_TIER, UPGRADE_TOP, upgradePrice, upgradeWhy } from './upgrades';
 
 beforeAll(async () => {
   await loadContentRules();
 });
+
+/**
+ * (Sea 24) A shipyard of `tier` seen by the rules: a shore at z = 20 (water beyond), the slip of four Docks out from
+ * it, then its timber shed behind, run out to six, its quay, its loft (./yard.ts).
+ */
+export function withYard(e: Empire, tier: number): void {
+  const shore = (t: TerrainBuilder) => t.flat(1).water(0, 20, 63, 63);
+  const rect = (b: TownBuilder, kind: 'dock' | 'house', x0: number, z0: number, wd: number, l: number, storeys = 1, y0 = 0) => {
+    for (let x = x0; x < x0 + wd; x++) for (let z = z0; z < z0 + l; z++) for (let s = 0; s < storeys; s++) b.block(kind, x, y0 + s, z);
+  };
+  const empty = town(() => {}, 1, shore);
+  e.see(empty.world, empty.shape, empty.dressing, null);
+  const t = town((b) => {
+    if (tier >= 1) rect(b, 'dock', 10, 20, 2, tier >= 3 ? 6 : 2);
+    if (tier >= 2) rect(b, 'house', 10, 18, 2, 2, 1, 1);
+    if (tier >= 4) rect(b, 'dock', 12, 20, 4, 2);
+    if (tier >= 5) rect(b, 'house', 12, 18, 2, 2, 2, 1);
+  }, 1, shore);
+  e.setWater((_x, z) => z >= 20, (_x, z) => (z >= 20 ? 0 : 1));
+  e.see(t.world, t.shape, t.dressing, null);
+  e.tick(0, 0);
+}
 
 /** Her mended boat and a cog (id 4) and a skiff (id 5) of hers, with gold and blocks. */
 function harbour(gold = 5000, blocks = 400) {
@@ -22,6 +47,8 @@ function harbour(gold = 5000, blocks = 400) {
   ];
   const e = createEmpire(1, { ...base, chapter: 3, boatRepaired: true, gold, blocksIn: blocks, ships, content: { gun: { fitted: true } } }, 0, content);
   e.tick(0, 0);
+  // (Sea 24: a yard big enough for every level; ./yard.ts)
+  withYard(e, 3);
   return { e, d: contentOf(e, duel)! };
 }
 
@@ -35,6 +62,30 @@ describe('the prices', () => {
     }
     expect(upgradePrice(0)).toEqual(UPGRADE_PRICE[0]);
     expect(upgradePrice(3)).toBeNull();
+  });
+});
+
+describe('(Sea 24) levels 2 and 3 need a bigger shipyard', () => {
+  test('level 1 needs no yard, level 2 its timber shed, level 3 its long slip', () => {
+    expect(UPGRADE_TIER).toEqual([0, 2, 3]);
+    expect([0, 1, 2, 3].map(tierFor)).toEqual([0, 2, 3, 0]);
+    expect(upgradeWhy(0, 1e6, 1e6, 0)).toBeNull();
+    expect(upgradeWhy(1, 1e6, 1e6, 1)).toBe('yard');
+    expect(upgradeWhy(1, 1e6, 1e6, 2)).toBeNull();
+    expect(upgradeWhy(2, 1e6, 1e6, 2)).toBe('yard');
+    expect(upgradeWhy(2, 1e6, 1e6, 3)).toBeNull();
+    expect(upgradeWhy(3, 1e6, 1e6, 0)).toBe('top');
+  });
+
+  test('the rules ask for the yard: no yard, level 1 only; a shed, level 2; the long slip, level 3', () => {
+    for (const [tier, top] of [[0, 1], [1, 1], [2, 2], [3, 3]] as const) {
+      const { e } = harbour(100_000, 1000);
+      withYard(e, tier);
+      expect(e.yards().map((y) => y.slip)).toEqual(tier ? [tier] : []);
+      for (let i = 0; i < top; i++) expect(e.upgrade!('first', 'hull')).toBeNull();
+      expect(e.upgrade!('first', 'hull')).toBe(top < 3 ? 'yard' : 'top');
+      expect(e.upgrades!('first').hull).toBe(top);
+    }
   });
 });
 
@@ -101,8 +152,11 @@ describe('what it does', () => {
     const guns = () => Object.fromEntries(w.f.ships().map((s) => [String(s.ship), s.guns]));
     const was = guns();
     expect(was['2']).toBe(0);
+    // (A level 2 needs a yard with its timber shed: Sea 24.)
+    expect(w.e.upgrade!(2, 'guns')).toBeNull();
+    expect(w.e.upgrade!(2, 'guns')).toBe('yard');
+    withYard(w.e, 2);
     w.e.upgrade!(1, 'guns');
-    w.e.upgrade!(2, 'guns');
     w.e.upgrade!(2, 'guns');
     w.e.upgrade!('first', 'guns');
     const now = guns();
