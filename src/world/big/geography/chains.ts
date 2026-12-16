@@ -52,6 +52,8 @@ export interface Range {
   ring?: boolean;
   /** How much the coast-breaking noise moves it (its size's own: small things are moved less, so they keep their shape). */
   calm?: number;
+  /** A tower: a flat top on sheer sides (a karst tower, a sea stack), not a hill's slope. */
+  tower?: boolean;
 }
 
 /** A named summit (a later order's lookout) or pass (the way over a range). */
@@ -127,6 +129,7 @@ function scatter(
       trees: o.trees,
       valleys: 0,
       calm: 0.3,
+      tower: o.tower,
       pts: [
         [cx - dx, cz - dz, top, w],
         [cx + dx, cz + dz, top * 0.85, w * 0.9],
@@ -186,13 +189,13 @@ export const RANGES: readonly Range[] = [
   // === The Northern Highlands: one high land across the north and down the east. ========================================
   // The Hanging Crags (2,0): the massif along the north, its two arms round the Upside-Down City's gulf (open to the
   // south-west), islets trailing off both arms.
-  { name: 'the Crags', ground: 'crag', valleys: 1.6, pts: [[500, 100, 3, 14], [534, 96, 6, 22], [566, 78, 12, 32], [606, 64, 16, 34], [652, 80, 14, 32], [700, 62, 16, 34], [742, 78, 10, 28], [790, 80, 6, 24]] },
+  { name: 'the Crags', ground: 'crag', valleys: 1.6, pts: [[500, 100, 3, 14], [534, 96, 6, 22], [566, 78, 12, 32], [606, 64, 16, 34], [652, 80, 14, 32], [700, 62, 16, 34], [742, 78, 10, 28], [786, 84, 3, 18]] },
   { name: 'the West Spur', ground: 'crag', valleys: 1.4, pts: [[562, 100, 11, 24], [566, 150, 9, 20], [578, 190, 5, 15], [590, 222, 1.2, 11], [604, 240, 0.6, 8]] },
-  { name: 'the East Spur', ground: 'crag', valleys: 1.4, pts: [[726, 96, 12, 26], [722, 150, 10, 22], [700, 196, 7, 16], [664, 222, 2.5, 12], [628, 236, 0.8, 9]] },
+  { name: 'the East Spur', ground: 'crag', valleys: 1.4, pts: [[726, 92, 12, 24], [714, 140, 10, 20], [698, 190, 7, 16], [664, 222, 2.5, 12], [628, 236, 0.8, 9]] },
   // Babel's Reach (3,0): over the Crag Sound the range runs on east; the Babel Arm bends south round the Spire's sound
   // (open to the south-east, to the ocean) and over a strait becomes the Iron Hills.
-  { name: 'the Reach', ground: 'rock', valleys: 1.8, pts: [[748, 76, 6, 22], [790, 78, 8, 24], [824, 62, 12, 30], [880, 58, 15, 30], [936, 66, 13, 28], [980, 84, 5, 18], [996, 112, 1, 10]] },
-  { name: 'the Babel Arm', ground: 'rock', valleys: 1.6, pts: [[806, 90, 9, 26], [812, 150, 9, 22], [836, 200, 7, 18], [852, 240, 4, 14], [856, 280, 4, 14]] },
+  { name: 'the Reach', ground: 'rock', valleys: 1.8, pts: [[752, 82, 3, 16], [790, 78, 8, 24], [824, 62, 12, 30], [880, 58, 15, 30], [936, 66, 13, 28], [980, 84, 5, 18], [996, 112, 1, 10]] },
+  { name: 'the Babel Arm', ground: 'rock', valleys: 1.6, pts: [[812, 86, 9, 24], [826, 140, 9, 20], [840, 196, 7, 18], [852, 240, 4, 14], [856, 280, 4, 14]] },
   // The Iron Anchorage (3,1): a great island lying north-west to south-east, its harbour between it and the Anchor Arm.
   { name: 'the Iron Hills', ground: 'rock', valleys: 1.6, pts: [[852, 240, 3, 14], [856, 280, 5, 16], [880, 320, 10, 30], [928, 372, 12, 32], [954, 432, 9, 26], [944, 482, 5, 16], [934, 530, 3, 12]] },
   { name: 'the Anchor Arm', ground: 'rock', valleys: 1.2, pts: [[880, 330, 8, 20], [846, 380, 7, 18], [812, 420, 3, 12], [790, 452, 0.8, 9]] },
@@ -251,7 +254,7 @@ export const RANGES: readonly Range[] = [
   { name: 'the High Isle', ground: 'green', valleys: 1.6, shelf: 0.9, calm: 0.6, pts: [[612, 718, 7, 12], [636, 726, 9, 13]] },
 
   // === The Stacks (2,3): karst towers by the hundred. ===================================================================
-  ...scatter('the Stacks', [536, 790, 756, 1004], 120, 101, { top: [8, 14], w: [3, 9], ground: 'crag', apart: 8, groups: 6, len: 5, shelf: 0.9, trees: 0.3 }),
+  ...scatter('the Stacks', [536, 790, 756, 1004], 120, 101, { top: [8, 14], w: [2.6, 6.5], ground: 'crag', apart: 10, groups: 6, len: 5, shelf: 0.9, trees: 0.15, tower: true }),
   { name: 'the Karst Shoal', ground: 'sand', valleys: 0, pts: [[580, 880, -1.4, 50], [690, 930, -1.4, 50]] },
 
   // === The Great's Waters (3,3): a skerry coast of low bare rock. =======================================================

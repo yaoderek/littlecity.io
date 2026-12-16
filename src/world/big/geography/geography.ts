@@ -52,6 +52,8 @@ export const DEEP = 9;
 /** The shelf's outer edge (levels under the surface): past it the slope to the deep. */
 export const SHELF_EDGE = 3.2;
 
+/** The columns a beach looks at for water (dx, dz pairs). */
+const BEACH = [2, 0, -2, 0, 0, 2, 0, -2, 1, 1, -1, 1, 1, -1, -1, -1];
 const WATER = 0,
   SAND = 1,
   GRASS = 2,
@@ -145,9 +147,9 @@ function spineOf(r: Range): {
  * A range's elevation at `u` half-widths `w` from its spine, its crest `h` (levels): over the land (1 - u)² of
  * the crest, then under the sea a shelf (`shelf` half-widths, a few columns to a few dozen) and a slope to the deep.
  */
-function profile(u: number, h: number, w: number, shelf: number): number {
+function profile(u: number, h: number, w: number, shelf: number, tower = false): number {
   if (h <= 0) return h + (-DEEP - h) * sm(0.45, 1.5, u);
-  if (u < 1) return h * (1 - u) * (1 - u);
+  if (u < 1) return tower ? h * (1 - u * u * u) : h * (1 - u) * (1 - u);
   // The shore's shallows (a level), the shelf's gentle floor (to SHELF_EDGE), then the slope to the deep.
   const out = (u - 1) * w,
     sw = Math.min(44, Math.max(4, shelf * w));
@@ -162,17 +164,17 @@ interface Kind {
 }
 const KINDS: Record<Ground, Kind> = {
   // Wooded hills: grass, beaches on the gentle shores, woods in groves, bare tops on the highest.
-  green: { rock: 11, steep: 5, trees: 0.4 },
+  green: { rock: 11, steep: 5, trees: 0.3 },
   // Sand flats, bars and keys: palms few, grass on the higher.
   sand: { rock: 99, steep: 99, trees: 0.05 },
   // Black rock with grass in its hollows.
-  rock: { rock: 6, steep: 3, trees: 0.09 },
+  rock: { rock: 6, steep: 3, trees: 0.07 },
   // Red rock: the Red Sails' caldera.
   red: { rock: 4, steep: 2, trees: 0.06 },
   // Tall bare rock: crags, towers, skerries.
   crag: { rock: 4, steep: 2, trees: 0.07 },
   // Gentle grass country: round trees here and there.
-  meadow: { rock: 10, steep: 6, trees: 0.14 },
+  meadow: { rock: 10, steep: 6, trees: 0.1 },
 };
 
 let kept: Geography | null = null;
@@ -213,14 +215,15 @@ export function make(design: Design = DESIGN): Geography {
     }
   }
   // Each range's elevation; a point's the highest, and which range gave it.
-  const base = new Float32Array(GN).fill(-DEEP),
-    own = new Int16Array(GN).fill(-1),
-    crest = new Float32Array(GN);
+  // (Worked out every second grid point, CG columns apart, and read between below: the ranges are smooth.)
+  const CG = G * 2, cw = (gw - 1) / 2 + 1;
+  const cbase = new Float32Array(cw * cw).fill(-DEEP), cown = new Int16Array(cw * cw).fill(-1), ccrest = new Float32Array(cw * cw);
   ranges.forEach((r, ri) => {
     const sp = spineOf(r);
     const shelf = r.shelf ?? 0.9;
     // A land is not as wide all along, nor on both sides: it swells and narrows (a bulge, a neck, a peninsula).
     const big = sp.w.reduce((a, b) => Math.max(a, b), 0) >= 12 && !r.ring;
+    const tower = !!r.tower;
     for (let s = 0; s + 1 < sp.x.length; s++) {
       const ax = sp.x[s]!,
         az = sp.z[s]!,
@@ -237,34 +240,48 @@ export function make(design: Design = DESIGN): Geography {
       const dx = bx - ax,
         dz = bz - az,
         len2 = dx * dx + dz * dz || 1e-9;
-      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach) / G)),
-        i1 = Math.min(gw - 1, Math.ceil((Math.max(ax, bx) + reach) / G));
-      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach) / G)),
-        j1 = Math.min(gw - 1, Math.ceil((Math.max(az, bz) + reach) / G));
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach) / CG)),
+        i1 = Math.min(cw - 1, Math.ceil((Math.max(ax, bx) + reach) / CG));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach) / CG)),
+        j1 = Math.min(cw - 1, Math.ceil((Math.max(az, bz) + reach) / CG));
       for (let j = j0; j <= j1; j++) {
         for (let i = i0; i <= i1; i++) {
-          const k = i + j * gw;
-          const px = qx[k]! - ax,
-            pz = qz[k]! - az;
+          const k = i + j * cw, q = 2 * i + 2 * j * gw;
+          const px = qx[q]! - ax,
+            pz = qz[q]! - az;
           const t = Math.min(1, Math.max(0, (px * dx + pz * dz) / len2));
-          const d = Math.hypot(px - dx * t, pz - dz * t);
-          const hh = ah + (bh - ah) * t;
+          const ex = px - dx * t, ez = pz - dz * t, d = Math.sqrt(ex * ex + ez * ez);
+          const hh = ah + (bh - ah) * t, sf = shelf * (hh > 8 ? 0.55 : 1);
           let ww = aw + (bwid - aw) * t;
           if (big) {
-            const along = as + (bs - as) * t,
-              side = px * dz - pz * dx > 0 ? 1 : -1;
+            // (At its widest it would not be the highest here: no need to know how wide it is.)
+            if (profile(d / (ww * 1.6), hh, ww * 1.6, sf, tower) <= cbase[k]!) continue;
+            const along = as + (bs - as) * t, side = px * dz - pz * dx > 0 ? 1 : -1;
             ww *= 1 + 0.42 * noise(along / 46, side * 3.1 + ri * 0.71, 71) + 0.18 * noise(along / 17, side * 5.3 + ri * 0.37, 73);
           }
-          const e = profile(d / ww, hh, ww, shelf * (hh > 8 ? 0.55 : 1));
-          if (e > base[k]!) {
-            base[k] = e;
-            own[k] = ri;
-            crest[k] = hh;
+          const e = profile(d / ww, hh, ww, sf, tower);
+          if (e > cbase[k]!) {
+            cbase[k] = e;
+            cown[k] = ri;
+            ccrest[k] = hh;
           }
         }
       }
     }
   });
+  // Read between: the elevation smoothly, the range it is of and its crest from the nearest.
+  const base = new Float32Array(GN), own = new Int16Array(GN), crest = new Float32Array(GN);
+  for (let j = 0; j < gw; j++) {
+    for (let i = 0; i < gw; i++) {
+      const ci = Math.min(cw - 2, i >> 1), cj = Math.min(cw - 2, j >> 1), tx = i / 2 - ci, tz = j / 2 - cj, c = ci + cj * cw;
+      const a = cbase[c]!, b = cbase[c + 1]!, d = cbase[c + cw]!, e = cbase[c + cw + 1]!;
+      const k = i + j * gw;
+      base[k] = a + (b - a) * tx + (d - a) * tz + (a - b - d + e) * tx * tz;
+      const n = Math.round(ci + tx) + Math.round(cj + tz) * cw;
+      own[k] = cown[n]!;
+      crest[k] = ccrest[n]!;
+    }
+  }
   // A bank (a spine wholly under the water) is moved little: it stays a shoal, its cays its own.
   const calms = ranges.map((r) => r.calm ?? (r.pts.every((p) => p[2] <= 0) ? 0.4 : Math.min(1, 0.35 + Math.max(...r.pts.map((p) => p[3])) / 30)));
   // The broad detail: the coast's big bays, the ranges' spurs and gullies, the valleys.
@@ -351,7 +368,7 @@ export function make(design: Design = DESIGN): Geography {
       const t = 1 - sm(from - 2, from + over, d);
       return 14 * t * t;
     };
-    let drop = fall(Math.min(lx, lz), LANE, 4 + 0.55 * wobble);
+    let drop = fall(Math.min(lx, lz), LANE, 3 + 1.1 * wobble);
     drop = Math.max(drop, fall(edge, EDGE, 5 + 0.9 * wobble));
     for (const [x0, z0, x1, z1] of boxes) {
       // Rounded: the distance from the box, its corners round.
@@ -375,8 +392,16 @@ export function make(design: Design = DESIGN): Geography {
     const [ux, uz] = a.face === 'E' ? [1, 0] : a.face === 'W' ? [-1, 0] : a.face === 'N' ? [0, -1] : [0, 1];
     return { ...a, ux, uz, reach: a.r + 30 };
   });
+  // Which anchors reach each square of AC columns (most squares: none).
+  const AC = 32, an = size / AC;
+  const near: (typeof anchors)[] = Array.from({ length: an * an }, () => []);
+  for (const a of anchors) {
+    for (let j = Math.max(0, Math.floor((a.z - a.reach) / AC)); j <= Math.min(an - 1, Math.floor((a.z + a.reach) / AC)); j++) {
+      for (let i = Math.max(0, Math.floor((a.x - a.reach) / AC)); i <= Math.min(an - 1, Math.floor((a.x + a.reach) / AC)); i++) near[i + j * an]!.push(a);
+    }
+  }
   const placed = (x: number, z: number, e: number): number => {
-    for (const a of anchors) {
+    for (const a of near[Math.floor(x / AC) + Math.floor(z / AC) * an]!) {
       const dx = x - a.x,
         dz = z - a.z,
         d = Math.hypot(dx, dz);
@@ -435,18 +460,8 @@ export function make(design: Design = DESIGN): Geography {
     shelf = new Uint8Array(N);
   /** Water within two columns: a beach. */
   const beach = (x: number, z: number): boolean => {
-    for (const [dx, dz] of [
-      [2, 0],
-      [-2, 0],
-      [0, 2],
-      [0, -2],
-      [1, 1],
-      [-1, 1],
-      [1, -1],
-      [-1, -1],
-    ] as const) {
-      const xx = x + dx,
-        zz = z + dz;
+    for (let n = 0; n < BEACH.length; n += 2) {
+      const xx = x + BEACH[n]!, zz = z + BEACH[n + 1]!;
       if (xx >= 0 && zz >= 0 && xx < size && zz < size && inland[xx + zz * size]! <= 0) return true;
     }
     return false;

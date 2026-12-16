@@ -181,6 +181,8 @@ const WATERS = {
 };
 /** The depth (0 the deep, 1 the surface) at which each band of WATERS begins. */
 const DEPTH_BANDS = [0, 0.3, 0.55, 0.7, 0.84, 0.93];
+/** (World 10) The chart's waters and their bands, for the 3D sea's own (./index.ts, shaders/surface.ts SEA_DEPTH). */
+export const CHART_WATERS: { readonly ramps: readonly (readonly RGB[])[]; readonly bands: readonly number[] } = { ramps: [WATERS.cold, WATERS.mild, WATERS.warm], bands: DEPTH_BANDS };
 
 /**
  * (World 10) How warm a region's water is: -1 cold, 0 temperate, 1 warm, a block of the chart (BLOCK_W columns) each,

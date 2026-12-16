@@ -80,7 +80,7 @@ import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
-import { coverOf } from './worldmap';
+import { CHART_WATERS, coverOf, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
@@ -146,6 +146,18 @@ function setSrgb(v: THREE.Vector3, hex: string): void {
 function setLinear(v: THREE.Vector3, hex: string): void {
   const [r, g, b] = parseColor(hex);
   v.set(srgbToLinear(r / 255), srgbToLinear(g / 255), srgbToLinear(b / 255));
+}
+
+/**
+ * (World 10) The 3D sea's bands (shaders/surface.ts SEA_DEPTH): the chart's waters (./worldmap.ts), lifted a step toward
+ * the game's own pale sea so the water at the helm keeps its watercolour, in linear light. Six cold, six mild, six warm.
+ */
+const SEA_LIFT = 0.3;
+function seaRamp(): THREE.Vector3[] {
+  const [sr, sg, sb] = parseColor(PALETTE.sea);
+  return CHART_WATERS.ramps.flatMap((ramp) =>
+    ramp.map(([r, g, b]) => new THREE.Vector3(srgbToLinear((r + (sr - r) * SEA_LIFT) / 255), srgbToLinear((g + (sg - g) * SEA_LIFT) / 255), srgbToLinear((b + (sb - b) * SEA_LIFT) / 255))),
+  );
 }
 
 interface DrawnStructure {
@@ -380,6 +392,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uFoam: v3(),
     uSeaKeep: { value: new THREE.Vector3(1, 1, 1) },
     uSeaY: { value: SEA_Y },
+    // (World 10) Empire's sea by depth (SEA_DEPTH only; seaDepthOf below)
+    tSeaDepth: { value: null as THREE.Texture | null },
+    uSeaDepth: { value: new THREE.Vector2(0, 0) },
+    uSeaRamp: { value: seaRamp() },
+    uSeaBands: { value: new THREE.Vector4(...CHART_WATERS.bands.slice(1, 5)) },
+    uSeaBand6: { value: CHART_WATERS.bands[5]! },
     uSlab: { value: TERRAIN.slabRadius },
     uWhite: v3(),
     uTimber: v3(),
@@ -433,8 +451,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMagic: v3(),
     uRed: v3(),
   };
+  // (World 10) The Empire's chart (a map wider than the Free build's island) draws its sea by depth: its surface
+  // shaders are made with SEA_DEPTH from the start (one program, never a second), the Free build's are as ever.
+  const seaDepthOn = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
   const surfaceMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
+    ...(seaDepthOn ? { defines: { SEA_DEPTH: 1 } } : {}),
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -444,7 +466,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // so the rest of the year pays nothing for it.
   const bareMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { BARE: 1 },
+    defines: { BARE: 1, ...(seaDepthOn ? { SEA_DEPTH: 1 } : {}) },
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -918,6 +940,34 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const partOutputs = new Map<string, PartOutput>();
   const spawnOutputs = new Map<string, PartOutput>();
   let shape: ShapePlan | null = null;
+  // (World 10) The Empire's sea by depth: the chart's shelf (0 the deep, 255 the surface) a texel every SEA_CELL
+  // columns, and each region's water warmth (worldmap.ts), made once a chart (its shelf never changes in a play).
+  const SEA_CELL = 2;
+  let seaDepthFrom: ArrayLike<number> | null = null;
+  let seaDepthTex: THREE.DataTexture | null = null;
+  const seaDepthOf = (shelf: ArrayLike<number> | undefined): void => {
+    if (!shelf || shelf === seaDepthFrom) return;
+    const n = Math.round(Math.sqrt(shelf.length));
+    if (n * n !== shelf.length || n % SEA_CELL) return;
+    seaDepthFrom = shelf;
+    const m = n / SEA_CELL, data = new Uint8Array(m * m * 2);
+    for (let j = 0; j < m; j++) {
+      for (let i = 0; i < m; i++) {
+        let sum = 0;
+        for (let dz = 0; dz < SEA_CELL; dz++) for (let dx = 0; dx < SEA_CELL; dx++) sum += shelf[i * SEA_CELL + dx + (j * SEA_CELL + dz) * n]!;
+        const o = (i + j * m) * 2;
+        data[o] = Math.round(sum / (SEA_CELL * SEA_CELL));
+        data[o + 1] = Math.round((waterWarmth((i + 0.5) * SEA_CELL, (j + 0.5) * SEA_CELL) * 0.5 + 0.5) * 255);
+      }
+    }
+    seaDepthTex?.dispose();
+    seaDepthTex = new THREE.DataTexture(data, m, m, THREE.RGFormat, THREE.UnsignedByteType);
+    seaDepthTex.magFilter = seaDepthTex.minFilter = THREE.LinearFilter;
+    seaDepthTex.wrapS = seaDepthTex.wrapT = THREE.ClampToEdgeWrapping;
+    seaDepthTex.needsUpdate = true;
+    surfaceUniforms.tSeaDepth.value = seaDepthTex;
+    surfaceUniforms.uSeaDepth.value.set(1 / n, 1);
+  };
   let dressing: DressingPlan | null = null;
   let layout: Layout | null = null;
   const anchorFrames = new Map<string, Mat4Like>();
@@ -1910,6 +1960,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const t0 = beginRebuild();
       groundMotion.changed(shape, nextShape, lastSeconds ?? 0);
       shape = nextShape;
+      if (seaDepthOn) seaDepthOf(nextShape.terrain.shelf);
       syncShape(nextShape, opts?.spread, first);
       if (nextDressing) dressing = nextDressing;
       rebuildLayout();
@@ -2801,6 +2852,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       windTex.dispose();
       noiseTex.dispose();
       screenGeometry.dispose();
+      seaDepthTex?.dispose();
       for (const m of [surfaceMaterial, bareMaterial, moverMaterial, capMaterial, overlayMaterial, paperMaterial, compositeMaterial, inkMaterial, heightMaterial, shadeMaterial, ghostMaterial, ghostComposite]) m.dispose();
       if (persp) for (const m of Object.values(persp)) m?.dispose();      renderer.dispose();
     },
