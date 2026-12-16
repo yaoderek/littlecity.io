@@ -24,6 +24,7 @@
 //     spyglass), home's glow, and the answering light when a beacon is relit, which also marks the
 //     next lighthouse on the map (the rules' `found`).
 
+import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
@@ -242,6 +243,9 @@ export function startSea(host: SeaHost): Sea {
   const byBerth = (w: World, n = 3): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
     const found: { x: number; y: number; z: number; score: number }[] = [];
+    // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
+    const yardCols = new Set<number>();
+    for (const y of findPieceYards(w, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0)) for (const pc of y.pieces) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (let dz = -12; dz <= 12; dz++)
       for (let dx = -12; dx <= 12; dx++) {
         const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;
@@ -249,7 +253,7 @@ export function startSea(host: SeaHost): Sea {
         const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz);
         if (d < 1.9 || d > 12) continue;
         const h = host.height[x + z * plan.size] ?? 0;
-        const dock = h === 0 && w.blocks.has(key(x, 0, z)) && !w.blocks.has(key(x, 1, z));
+        const dock = h === 0 && w.blocks.has(key(x, 0, z)) && !w.blocks.has(key(x, 1, z)) && !yardCols.has(x + z * plan.size);
         const shore = h >= 1 && !w.blocks.has(key(x, h, z));
         if (!dock && !shore) continue;
         found.push({ x: x + 0.5, y: (dock ? 1 : h) * CELL_H, z: z + 0.5, score: d - (dock ? 5 : 0) });

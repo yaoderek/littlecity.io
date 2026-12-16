@@ -92,9 +92,12 @@
 .lc-logbook-tick .lc-icon { width: 24px; height: 24px; display: block; }
 .lc-logbook-done { cursor: default; animation: lc-logbook-leave 1.8s ease-in forwards; }
 .lc-logbook-done b { text-decoration: line-through; text-decoration-thickness: 2px; }
+/* (2026-12-16) It folds away as it fades, so a ticked line the list has not read again leaves no empty gap. */
+.lc-logbook-done { overflow: hidden; }
 @keyframes lc-logbook-leave {
-  0%, 62% { opacity: 1; }
-  100% { opacity: 0; }
+  0%, 62% { opacity: 1; max-height: 80px; }
+  85% { opacity: 0; max-height: 80px; padding-top: revert-layer; padding-bottom: revert-layer; }
+  100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
 }
 .lc-logbook-nothing { margin: 2px 0 4px; font-size: 13px; font-style: italic; color: color-mix(in srgb, var(--lc-ink) 70%, transparent); }
 @media (prefers-reduced-motion: reduce) { .lc-logbook-done { animation: none; } }
