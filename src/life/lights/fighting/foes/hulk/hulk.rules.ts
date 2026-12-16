@@ -1,5 +1,6 @@
-// The hulk (Fighting, order 02a): a burnt-out longship adrift, the gun's first real foe. She lies 10 to 20
-// columns from the boat on open water, drifts a column a minute, takes 3 hits and never fires. Sunk, her timber
+// The hulk (Fighting, order 02a): a burnt-out longship adrift, the gun's first real foe. She lies 55 to 70
+// columns from home's fire on open water, out in the mist (Sea 25; before, 10 to 20 from the boat, in plain sight
+// of home), drifts a column a minute, takes 3 hits and never fires. Sunk, her timber
 // floats where she went down (order 02c): her ship at the helm within HULK.aboard columns of it takes it aboard,
 // and its 4 blocks (salvage) are paid then, once; left alone it sinks after HULK.floats seconds and pays nothing.
 // Another hulk comes after 600 s of play. Pure: where the boat is comes from the foes' rule (`herOf`,
@@ -21,9 +22,16 @@ export const HULK_LONG = 5.4 * 0.72;
 export const HULK_BEAM = 1.2 * 0.72;
 
 export const HULK = {
-  /** A new hulk lies this many columns from the boat. */
+  /** A new hulk lies at least this many columns from the boat. */
   near: 10,
   far: 20,
+  /**
+   * (Sea 25, Derek 2026-12-16: "Move the burned longship way further away. You shouldn't be able to see it from the
+   * start; it's a later thing.") She lies this many columns from home's fire, out in the mist past the lit water
+   * (30) and well short of the first boat's lamp's end (75): a find for a voyage, never seen from the home harbour.
+   * Further rings are tried where these have no open water.
+   */
+  out: [[55, 70], [70, 90]] as readonly (readonly [number, number])[],
   /** Columns a second she drifts (a column a minute). */
   drift: 1 / 60,
   /** (Sea 19d) The ways off her drift tried where it is stopped (radians: straight, then 30 degrees more each side). */
@@ -137,14 +145,19 @@ export default defineRules<HulkBag, Hulk>({
     function come(): boolean {
       const her = herOf(ctx);
       if (!her || s.played - her.at > HULK.stale || !ctx.isWater) return false;
-      for (let i = 0; i < HULK.tries; i++) {
-        const a = rand(seed, 'hulk', bag.n, i, 'a') * Math.PI * 2;
-        const r = HULK.near + rand(seed, 'hulk', bag.n, i, 'r') * (HULK.far - HULK.near);
-        const x = Math.floor(her.x + Math.cos(a) * r) + 0.5, z = Math.floor(her.z + Math.sin(a) * r) + 0.5;
-        if (!open(x, z)) continue;
-        lay(x, z);
-        return true;
-      }
+      // (Sea 25) Round home's fire, far out; round her only while home is not known.
+      const home = s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x + 0.5, z: s.fire.z + 0.5 } : null;
+      const rings = home ? HULK.out : [[HULK.near, HULK.far] as const];
+      for (const [k, [near, far]] of rings.entries())
+        for (let i = 0; i < HULK.tries; i++) {
+          const a = rand(seed, 'hulk', bag.n, k, i, 'a') * Math.PI * 2;
+          const r = near + rand(seed, 'hulk', bag.n, k, i, 'r') * (far - near);
+          const c = home ?? her;
+          const x = Math.floor(c.x + Math.cos(a) * r) + 0.5, z = Math.floor(c.z + Math.sin(a) * r) + 0.5;
+          if (Math.hypot(x - her.x, z - her.z) < HULK.near || !open(x, z)) continue;
+          lay(x, z);
+          return true;
+        }
       return false;
     }
     function sink(): void {
