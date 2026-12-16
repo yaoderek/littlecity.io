@@ -51,6 +51,7 @@ import { createGuide, type Guide, type GuideSource } from './guide';
 import { createLogbook, type Logbook } from './logbook';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
+import { seasonNow } from './season';
 // Slice 04c: the block kinds come to the bar with the Almanac's buildings.
 import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
@@ -376,6 +377,7 @@ export function createLightsUi(o: {
     show: (steps, id) => guide?.show(steps, id) ?? false,
     done: (id) => guide?.isDone(id) ?? false,
     shown: () => empire().chapter > 1 || empire().homes > 0,
+    season: () => seasonNow(empire().played),
   });
   // (Slice 04b) The Almanac: its button from the step that asks for it (or once anything is found).
   const almanac: Almanac = createAlmanac(empire, {

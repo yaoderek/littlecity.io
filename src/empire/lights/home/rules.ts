@@ -737,6 +737,9 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get firstDusk() {
       return FIRST_DUSK;
     },
+    get played() {
+      return s.played;
+    },
     // (Slice 04d, Derek: "Stalls should only cost 1 block.") Every Stall is a Block, as a house is: never gold.
     priceInBlocks: (p) => (p === 'stall' ? BEFORE_GOLD.stallBlocks : null),
     buyBlocks(n) {

@@ -21,7 +21,14 @@
   rotate: -0.4deg;
 }
 .lc-missions[hidden] { display: none; }
+/* (Slice 04d) "Autumn, Year 1" at the title's end: the title's own small italic, a little fainter. */
+.lc-missions-season { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 58%, transparent); white-space: nowrap; }
+.lc-missions-season:empty { display: none; }
 .lc-missions h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
   margin: 0 6px 3px;
   font-size: 12.5px;
   font-weight: 800;

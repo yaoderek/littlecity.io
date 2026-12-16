@@ -569,6 +569,8 @@ export interface Empire {
   saplings(): readonly { at: CellKey; back: number }[];
   /** Seconds of play from a new game's start (at dawn) until its first dusk begins; the shell's sky should open so. */
   readonly firstDusk: number;
+  /** (Slice 04d) Seconds of play in all (the year's count is read from it). Optional for older fakes. */
+  readonly played?: number;
   /** What the next special piece costs in Blocks now (the first Stall, before gold is known), or null: it costs gold. */
   priceInBlocks(piece: SpecialPiece): number | null;
   /** The trades the hand can teach: how far along each is, and the home of the one taught. */

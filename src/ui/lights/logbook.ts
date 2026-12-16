@@ -55,6 +55,8 @@ export interface LogbookOptions {
   done?(id: string): boolean;
   /** The card is wanted now (default: whenever there is a mission). */
   shown?(): boolean;
+  /** (Slice 04d) The season and the year, small at the title's end ("Autumn, Year 1"); null: none. */
+  season?(): string | null;
 }
 
 const blocksWord = (n: number): string => lines.line('logbook.cost-blocks', { n });
@@ -92,7 +94,18 @@ function paysOfRow(p: TodoPay | null, arrow: boolean): HTMLElement | null {
 export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Logbook {
   const title = start.line('start.title');
   const list = el('div', { class: 'lc-logbook-list', attrs: { 'data-ui': 'logbook-todo' } });
-  const root = el('div', { class: 'lc-card lc-missions', attrs: { hidden: '', 'data-ui': 'missions', role: 'region', 'aria-label': title } }, [el('h3', { text: title }), list]);
+  // (Slice 04d) The title, and the season and the year at its end in the same small type.
+  const when = el('span', { class: 'lc-missions-season', attrs: { 'data-ui': 'season' } });
+  const root = el('div', { class: 'lc-card lc-missions', attrs: { hidden: '', 'data-ui': 'missions', role: 'region', 'aria-label': title } }, [el('h3', {}, [el('span', { text: title }), when]), list]);
+  const season = (): void => {
+    let text: string | null;
+    try {
+      text = o.season?.() ?? null;
+    } catch {
+      text = null;
+    }
+    if ((when.textContent || null) !== text) when.textContent = text ?? '';
+  };
   /** The missions' lines last seen, and those since done: ticked, then gone. */
   let last: TodoRow[] = [];
   const ticked: { row: TodoRow; at: number; seen: number | null }[] = [];
@@ -175,6 +188,7 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
     },
     refresh() {
       draw(follow());
+      season();
     },
     rowOf(id) {
       if (root.hidden) return null;
