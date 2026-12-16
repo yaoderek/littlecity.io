@@ -13,6 +13,7 @@
 // rules' step. Anything with an id, a done and a short order can join, at its place in the story.
 
 import type { Good } from '../api';
+import { HANDS } from '@/empire/lights/home/tuning';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { townInSight } from '@/life/lights/towns/hail';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -25,7 +26,7 @@ import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
-import { twoHouses } from './half-hour';
+import { felled, twoHouses } from './half-hour';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
 export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true };
@@ -129,6 +130,16 @@ export const STOPS: readonly TodoStop[] = [
     text: () => start.line('start.log-grow'),
     picture: () => ({ entry: 'orchard' }),
     pays: () => ({ good: 'apples' }),
+  },
+  {
+    // (Slice 04c) Felling a tree, in the wait for the mend's gold.
+    id: 'fell',
+    steps: ['fell'],
+    want: (f) => f.orchards > 0 || f.chapter >= 3,
+    done: (f) => felled(f) || f.boat.repaired,
+    text: () => start.line('start.log-fell'),
+    picture: () => ({ icon: 'tree' }),
+    pays: () => ({ blocks: HANDS.fellBlocks }),
   },
   {
     id: 'dock',

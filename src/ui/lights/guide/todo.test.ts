@@ -19,7 +19,8 @@ describe("the logbook's To do", () => {
     const f = bought({ chapter: 3, boat: { repaired: false, cost: 150, pier: false } });
     const rows = todoRows(f);
     expect(rows[0]!.id).toBe('mend');
-    expect(rows.map((r) => r.id)).toEqual(['mend', 'dock', 'dock-click']);
+    // (Slice 04c) Felling a tree comes in the wait for the mend's gold.
+    expect(rows.map((r) => r.id)).toEqual(['mend', 'fell', 'dock']);
     expect(rows[0]!.cost).toEqual({ gold: 150 });
   });
 

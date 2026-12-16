@@ -10,7 +10,8 @@
 //   missions     These are your missions: the first, mend your boat (its line in the Missions ringed)
 //   stall        Not enough gold: place a market stall anywhere (the Stall ringed; no house needed near it)
 //   stall-empty  It has nothing to sell: build an orchard (its plot pencilled by the stall, the Tree pointed at)
-//   more         Once a couple of buildings are found, the orchard among them: find more in the Almanac
+//   more         Once the orchard sells: build what the Almanac shows (Blocks, gold, new buildings), or explore
+//   fell         (Slice 04c) While the mend's gold comes in: hover over a tree and click it to fell it for Blocks
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   dock-click   Click your dock (the dock card is Slice 05's; the click is the step)
@@ -46,6 +47,8 @@ const mendAsked = (f: Facts): boolean => f.seen.has('mend') || f.taught.has('mis
 /** (Slice 04b) Before the stall: the mend asked, gold short, nothing earning yet. */
 const beforeStall = (f: Facts): boolean => !f.boat.repaired && f.gold < f.boat.cost && !stallUp(f) && f.chapter <= 2;
 const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
+/** (Slice 04c) She has had a tree felled: this sitting, or the step taught before. */
+export const felled = (f: Facts): boolean => f.seen.has('felled') || f.taught.has('fell');
 const pier = (f: Facts): boolean => f.boat.pier === true;
 /** Her dock has been clicked (this sitting), or the step was taught before. */
 const clicked = (f: Facts): boolean => f.seen.has('dock') || f.taught.has('dock-click');
@@ -112,16 +115,31 @@ export const HALF_HOUR: readonly Step[] = [
     look: (f) => (f.inHand === 'tree' ? null : { ui: `${item('tree').ui}, ${NATURE.ui}` }),
   },
   {
-    // (Slice 04b) "Find more buildings in the Almanac", once she has found a couple of buildings, the orchard among
-    // them. Read, or passed by opening the Almanac.
+    // (Slice 04c) Derek, 2026-12-15: "After building the orchard, the next note should be: build the [buildings] in
+    // the Almanac to get more Blocks and gold and unlock the next set of buildings to build. Or explore and find
+    // out." Once the orchard sells (04b's "Find more buildings in the Almanac" came earlier, with two found). Read,
+    // or passed by opening the Almanac.
     id: 'more',
     // (Chapter 2's: an empire opened later without the guide's memory has it taught already.)
     chapter: 2,
     kind: 'read',
-    when: (f) => (f.discoveries ?? 0) >= 2 && f.orchards > 0 && !f.seen.has('almanac-more'),
+    when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && !f.atHelm && !f.seen.has('almanac-more'),
     done: (f) => f.seen.has('almanac-more'),
     text: () => start.line('start.more'),
     point: () => [ALMANAC],
+  },
+  {
+    // (Slice 04c) "Add felling a tree to missions": in the wait for the mend's gold, the first time she has nothing
+    // else to do and will want Blocks (her dock, then the shipyard's). The nearest tree she may fell is pointed at;
+    // the timber mark comes on it under the pointer. Done the moment somebody is sent to fell one (or its Blocks come).
+    id: 'fell',
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !felled(f) && !f.atHelm,
+    done: (f) => felled(f) || f.boat.repaired,
+    text: () => start.line('start.fell'),
+    point: () => [{ world: 'tree' }],
   },
   {
     id: 'boat-mend',

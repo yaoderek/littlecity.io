@@ -34,21 +34,30 @@ describe('the first half hour, one step at a time', () => {
     expect(STEPS.find((s) => s.id === 'stall-empty')!.point!(factsAt({ inHand: 'tree', plot: 'orchard' }))).toEqual([{ world: 'plot' }]);
   });
 
-  test('(Slice 04b) once a couple of buildings are found, the orchard among them: find more in the Almanac', () => {
+  test('(Slice 04c) once the orchard sells: build what the Almanac shows, or explore; then fell a tree while the gold comes', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(false, false), gold: 40 };
-    expect(said({ ...base, discoveries: 1 })).toBe('boat-mend');
-    expect(said({ ...base, discoveries: 2 })).toBe('more');
+    expect(said(base)).toBe('more');
+    expect(STEPS.find((s) => s.id === 'more')!.text(factsAt(base))).toMatch(/start\.more|Almanac shows/);
     expect(STEPS.find((s) => s.id === 'more')!.point!(factsAt(base))).toEqual([{ ui: '[data-ui="almanac-open"]' }]);
-    expect(said({ ...base, discoveries: 2, seen: new Set(['almanac-more'] as const) })).toBe('boat-mend');
+    // (Not before it sells.)
+    expect(said({ ...base, chapter: 2, stall: stall(1, 0) })).not.toBe('more');
+    const more = new Set(['almanac-more'] as const);
+    expect(said({ ...base, seen: more })).toBe('fell');
+    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/start\.fell|Hover over a tree/);
+    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))).toEqual([{ world: 'tree' }]);
+    // Somebody sent to fell one: on to the mend's countdown.
+    expect(said({ ...base, seen: new Set(['almanac-more', 'felled'] as const) })).toBe('boat-mend');
+    // The gold there already: no felling asked.
+    expect(said({ ...base, gold: 200, seen: more })).toBe('boat-mend');
   });
 
   test('the boat: mended at the wreck (short of gold, how much), then her dock, then a click on it', () => {
-    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1 };
+    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, seen: new Set(['almanac-more', 'felled'] as const) };
     expect(said({ ...base, gold: 40, boat: boat(false, false) })).toBe('boat-mend');
     expect(firstThing(STEPS, factsAt({ ...base, gold: 40, boat: boat(false, false) }))).toMatch(/mend-short/);
     expect(said({ ...base, gold: 200, boat: boat(true, false) })).toBe('dock');
     expect(STEPS.find((s) => s.id === 'dock')!.point!(factsAt({ ...base, inHand: 'dock', blocks: 3, gold: 50, dockGold: 10, boat: boat(true, false) }))).toEqual([{ world: 'pier' }]);
-    expect(said({ ...base, boat: boat(true, true) })).toBe('dock-click');
+    expect(said({ ...base, boat: boat(true, true), seen: new Set() })).toBe('dock-click');
   });
 
   test('the shipyard part by part, its squares on the ground; Blocks short, where to buy them', () => {

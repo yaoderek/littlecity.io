@@ -44,6 +44,7 @@ import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
+import { lendingOn, treeHands } from '@/life/lights/work/lend.system';
 import { PART_PIECE } from './half-hour';
 import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { advance, cardLine, dawnWaits, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
@@ -421,6 +422,8 @@ export function createGuide(o: {
     if (helm) seen.add('helm');
     if (o.asksOpen()) seen.add('asks');
     if (e.spars < SPARS) seen.add('spar');
+    // (Slice 04c) Somebody sent to fell a tree: the felling mission is done at the click.
+    if (!seen.has('felled') && (lendingOn(o.stage)?.fellers.length ?? 0) > 0) seen.add('felled');
     if (progress.showing === 'afternoon') {
       pencilFrom ??= o.game.world.blocks.size;
       if (o.game.world.blocks.size > pencilFrom) seen.add('plot');
@@ -710,6 +713,12 @@ export function createGuide(o: {
       case 'yard': {
         const y = e.yards()[0];
         return y ? cellPoint(y.at, 1.6) : null;
+      }
+      case 'tree': {
+        // (Slice 04c) The nearest tree she may fell, at its top (where its timber mark comes under the pointer).
+        const f = o.source.fire;
+        const t0 = treeHands(o.stage, 1, f ?? null)[0];
+        return t0 ? [t0.x, t0.y + 0.2, t0.z] : null;
       }
       case 'cart': {
         const l = e.links().find((x) => !x.cart);
