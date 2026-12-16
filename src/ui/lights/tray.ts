@@ -25,6 +25,7 @@ import { el } from '../dom';
 import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
+import { AXE_ICON, axeHint, axeLabel } from './axe';
 import { blockIcon } from './block-icon';
 import { COIN, goldHere } from './count';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
@@ -244,6 +245,16 @@ export function createLightsTray(
     empirePieces: true,
     shows: (id) => listed(id),
     decorate(button, id) {
+      // (Slice 04d) The Axe: its picture and its name are the Empire's (./axe.ts), never Free build's icons.
+      if (id === 'axe') {
+        const holder = button.querySelector('.lc-btn-icon');
+        if (holder) holder.innerHTML = AXE_ICON;
+        const label = button.querySelector('.lc-btn-label');
+        if (label) label.textContent = axeLabel();
+        const key = button.dataset.key;
+        button.title = key ? t('{hint} ({key})', { hint: axeHint(), key }) : axeHint();
+        button.setAttribute('aria-label', axeLabel());
+      }
       paintButton(button, id);
       // Stage 3: a power with none held is bought by the tap that picks it up (then it is in hand); short of
       // gold, its price shakes and nothing is picked up.

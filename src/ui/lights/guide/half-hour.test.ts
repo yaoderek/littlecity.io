@@ -43,8 +43,10 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ ...base, chapter: 2, stall: stall(1, 0) })).not.toBe('more');
     const more = new Set(['almanac-more'] as const);
     expect(said({ ...base, seen: more })).toBe('fell');
-    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/start\.fell|Hover over a tree/);
-    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))).toEqual([{ world: 'tree' }]);
+    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/axe\.pick|Pick the Axe in Tools/);
+    // (Slice 04d) The Axe in Tools first, then the tree.
+    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))[0]).toEqual({ ui: '.lc-item[data-item="axe"]' });
+    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt({ ...base, inHand: 'axe' }))).toEqual([{ world: 'tree' }]);
     // Somebody sent to fell one: on to the mend's countdown.
     expect(said({ ...base, seen: new Set(['almanac-more', 'felled'] as const) })).toBe('boat-mend');
     // The gold there already: no felling asked.

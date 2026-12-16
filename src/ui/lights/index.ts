@@ -52,6 +52,8 @@ import { createLogbook, type Logbook } from './logbook';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
 import { seasonNow } from './season';
+import { AXE_CURSOR, AXE_READY, isAxeCursor } from './axe';
+import axeLines from './axe.lines';
 // Slice 04c: the block kinds come to the bar with the Almanac's buildings.
 import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
@@ -441,6 +443,17 @@ export function createLightsUi(o: {
     lightsTray.close();
     tray?.closePopups();
   };
+  /** (Slice 04d) The Axe is in hand. */
+  const axeHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item === 'axe';
+  /** (Slice 04d) The pointer is the Axe while it is in hand: raised over a tree she may fell, resting elsewhere. */
+  const axeCursor = (held: boolean): void => {
+    if (!canvasEl) return;
+    const now = canvasEl.style.cursor;
+    // (The interface's own grab while the view is dragged is left alone.)
+    if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
+    const want = !held ? (isAxeCursor(now) ? '' : now) : hovering && pointer && sparHand?.treeUnder(pointer.x, pointer.y) ? AXE_READY : AXE_CURSOR;
+    if (now !== want) canvasEl.style.cursor = want;
+  };
   /** (Platform 13) Would a click at this point of the canvas act on something of the town's (nothing done now)? */
   const pointerTakes = (x: number, y: number): boolean => {
     // (Held as a click is: anything but a mischief tool lets the town's taps take the click first, ../interface.ts
@@ -594,6 +607,7 @@ export function createLightsUi(o: {
       // (Only its own hand: the interface's grab while a view is dragged is left alone.)
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
+      if (axeHeld() || isAxeCursor(now)) return axeCursor(axeHeld());
       if (now !== '' && now !== 'pointer') return;
       const want = x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
@@ -691,6 +705,13 @@ export function createLightsUi(o: {
         hush = pointer;
         return true;
       }
+      // (Slice 04d) The Axe in hand: a click on a tree she may fell sends somebody to fell it; anywhere else it is
+      // only said where to click (nothing is built with an axe).
+      if (axeHeld()) {
+        if (pointer && sparHand?.fellAt(pointer.x, pointer.y)) hush = pointer;
+        else if (pointer) o.say(axeLines.line('axe.no-tree'), pointer.x, pointer.y);
+        return true;
+      }
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
       const r = ray as ViewRay;
@@ -752,7 +773,9 @@ export function createLightsUi(o: {
       // (Home 06c) Nothing is worked out unless a Stall or a Windmill is in hand over the town, off the map.
       const held = tray && !tray.state.idle && HELD_PRODUCER[tray.state.item] && !map && hovering && pointer && !api.noPreview(pointer.x, pointer.y) ? tray.state.item : null;
       reach?.frame(held, held ? pointer : null);
-      sparHand?.frame(map);
+      const axe = !map && axeHeld();
+      sparHand?.frame(map, axe);
+      axeCursor(axe);
       firelight?.frame(map);
       guide?.frame(map);
       // (Home 06b) From the first sale on the goal card says the guide's one next thing.

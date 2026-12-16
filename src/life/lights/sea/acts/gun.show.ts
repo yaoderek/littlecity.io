@@ -352,7 +352,8 @@ function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: 
   // (Her own pier's rule, the rules' own (order 02c): offered there, and pressed without the gold it says so.)
   const why = g.unfit(lyingOf(v));
   // (Slice 04d, Derek: "Option for Gun shouldn't show until the shipyard has been built.")
-  const yard = (empireOf(st.stage)?.yards().length ?? 0) > 0;
+  const e = empireOf(st.stage) as (ReturnType<typeof empireOf> & { yards?: () => readonly unknown[] }) | null;
+  const yard = (e?.yards?.().length ?? 0) > 0;
   const lying = yard && v.craft.kind === 'first' && (why === null || why === 'gold');
   const gz = (RIG.seat.z + RIG.mastZ) / 2;
   // (railTag: put away with the sea's pills, a job, an eye in the sky or the map.)

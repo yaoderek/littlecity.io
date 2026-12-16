@@ -11,7 +11,7 @@
 //   stall        Not enough gold: place a market stall anywhere (the Stall ringed; no house needed near it)
 //   stall-empty  It has nothing to sell: build an orchard (its plot pencilled by the stall, the Tree pointed at)
 //   more         Once the orchard sells: build what the Almanac shows (Blocks, gold, new buildings), or explore
-//   fell         (Slice 04c) While the mend's gold comes in: hover over a tree and click it to fell it for Blocks
+//   fell         (Slice 04c) While the mend's gold comes in: (04d) pick the Axe in Tools, then click a tree to fell it
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   set-sail     (Slice 04d) Set sail and get exploring! Take the helm (done when she has sailed out some way or
@@ -25,6 +25,7 @@
 
 import halfLines from './half-hour.lines';
 import sailLines from './setsail.lines';
+import axe from '../axe.lines';
 import start from './start.lines';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
@@ -32,6 +33,7 @@ import type { YardPart } from './yard-plan';
 const item = (id: string): { ui: string } => ({ ui: `.lc-item[data-item="${id}"]` });
 const BUILD: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' };
 const NATURE: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"][data-drawer="nature"]' };
+const TOOLS: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="tools"], [role="tab"][data-drawer="tools"]' };
 const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
@@ -140,8 +142,10 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !felled(f) && !f.atHelm,
     done: (f) => felled(f) || f.boat.repaired,
-    text: () => start.line('start.fell'),
-    point: () => [{ world: 'tree' }],
+    // (Slice 04d) Derek, 2026-12-16: an Axe in Tools, "update the tutorial to reflect this": the Tools tab and the Axe
+    // pointed at till it is in hand, then the nearest tree she may fell.
+    text: (f) => (f.inHand === 'axe' ? axe.line('axe.click') : axe.line('axe.pick')),
+    point: (f) => (f.inHand === 'axe' ? [{ world: 'tree' }] : [item('axe'), TOOLS]),
   },
   {
     id: 'boat-mend',

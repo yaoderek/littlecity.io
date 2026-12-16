@@ -3,10 +3,11 @@
 // A small paper bubble sits over each thing a person of the town can be sent to do by a tap:
 //  - the first night, every spar on the sand, an open hand in it (a tap sends the nearest free castaway to
 //    throw it on the fire);
-//  - by day, a few trees the rules offer (`hands()`), nearest the fire, a log in it (Home 10; Derek,
-//    2026-12-13: "The wood icon shouldn't be a hand, it should be literally a timber icon on the trees to cut
-//    them down"; a tap lends a person, who walks over and fells it: src/life/lights/work/lend.system.ts).
-// No tree's hand while spars still lie on the sand in the first night: one thing to learn at a time.
+//  - (Slice 04d) no mark on the trees any more: Derek, 2026-12-16, "instead of hover to click, [put an Axe] in
+//    Tools". With the Axe in hand (./axe.ts) the tree under the pointer is found here (`treeUnder`) among the
+//    trees the rules offer (`hands()`), and a click on it lends a person, who walks over and fells it
+//    (src/life/lights/work/lend.system.ts).
+// No tree while spars still lie on the sand in the first night: one thing to learn at a time.
 // The trees are asked again now and then (never every frame); where each hand sits is worked out each frame.
 // A tap a little beside a hand (NEAR_PX) counts as that hand: each one is a tap target with a screen size.
 
@@ -57,7 +58,12 @@ const APART = 60;
 
 export interface SparHand {
   readonly el: HTMLElement;
-  frame(map: boolean): void;
+  /** `axe`: the Axe is in hand (the trees under the pointer are looked for). */
+  frame(map: boolean, axe?: boolean): void;
+  /** (Slice 04d) The tree she may fell under this point of the screen (CSS px over the layer), or null. */
+  treeUnder(x: number, y: number): string | null;
+  /** (Slice 04d) Sends somebody to fell the tree under this point; false: no tree she may fell there. */
+  fellAt(x: number, y: number): boolean;
   dispose(): void;
 }
 
@@ -75,18 +81,18 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
   let shown: Shown[] = [];
   let trees: { key: string; x: number; y: number; z: number }[] = [];
   let asked = -Infinity;
-  /**
-   * (Slice 04) Derek, 2026-12-15: an icon over every tree in her territory is "super annoying, literally not
-   * necessary". The timber mark shows only on the tree under the pointer (the nearest within HOVER px of it).
-   */
-  let pointer: { x: number; y: number } | null = null;
-  const onMove = (e: PointerEvent): void => {
-    const r = layer.getBoundingClientRect();
-    pointer = e.pointerType === 'touch' ? null : { x: e.clientX - r.left, y: e.clientY - r.top };
+  /** (Slice 04d) The tree nearest this point of the screen within HOVER px (on its crown or trunk), or null. */
+  const under = (x: number, y: number): (typeof trees)[number] | null => {
+    let best: (typeof trees)[number] | null = null;
+    let bd = HOVER;
+    for (const q of trees) {
+      const [sx, sy] = worldToScreen([q.x, q.y, q.z]);
+      // (The point is over the crown: the pointer on the trunk or the crown both count.)
+      const d = Math.hypot(sx - x, Math.max(0, y - sy - HOVER * 1.6) + Math.max(0, sy - y - HOVER * 0.6));
+      if (d < bd) [bd, best] = [d, q];
+    }
+    return best;
   };
-  const onLeave = (): void => void (pointer = null);
-  window.addEventListener('pointermove', onMove, { passive: true });
-  document.addEventListener('pointerleave', onLeave);
 
   const button = (i: number): HTMLButtonElement => {
     let b = pool[i];
@@ -118,33 +124,21 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
 
   return {
     el: layer,
-    frame(map) {
+    frame(map, axe = false) {
       const src = sparsOf(stage);
       const spars = map || !src ? [] : src.list();
       const now = performance.now() / 1000;
-      if (map) trees = [];
+      if (map || !axe) trees = [];
       else if (spars.length > 0) trees = [];
-      // (Home 04: until the first roof is up nothing is marked but its square.)
+      // (Home 04: until the first roof is up nothing is felled.)
       else if (empireOf(stage)?.homes === 0) trees = [];
-      else if (now - asked > ASK) {
-        asked = now;
-        trees = treeHands(stage, HOVER_TREES, src?.fire() ?? null);
-      }
-      // (Slice 04) The one tree under the pointer, if any.
-      let under: (typeof trees)[number] | null = null;
-      if (pointer) {
-        let bd = HOVER;
-        for (const q of trees) {
-          const [sx, sy] = worldToScreen([q.x, q.y, q.z]);
-          // (The mark stands over the crown: the pointer on the trunk or the crown both count.)
-          const d = Math.hypot(sx - pointer.x, Math.max(0, sy - pointer.y - HOVER) + Math.max(0, pointer.y - sy - HOVER * 0.6));
-          if (d < bd) [bd, under] = [d, q];
+      else if (now - asked > ASK || trees.length === 0) {
+        if (now - asked > ASK / 4) {
+          asked = now;
+          trees = treeHands(stage, HOVER_TREES, src?.fire() ?? null);
         }
       }
-      const want: Omit<Shown, 'b'>[] = [
-        ...spars.map((sp) => ({ key: sp.key ?? `spar#${sp.i}`, spar: sp.i, at: { x: sp.x, y: sp.y + 0.12, z: sp.z } })),
-        ...(under ? [under] : []).map((q) => ({ key: q.key, spar: -1, at: { x: q.x, y: q.y, z: q.z } })),
-      ];
+      const want: Omit<Shown, 'b'>[] = spars.map((sp) => ({ key: sp.key ?? `spar#${sp.i}`, spar: sp.i, at: { x: sp.x, y: sp.y + 0.12, z: sp.z } }));
       const next: Shown[] = [];
       const placed: (readonly [number, number])[] = [];
       let nTrees = 0;
@@ -186,9 +180,17 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
       }
       shown = next;
     },
+    treeUnder(x, y) {
+      return under(x, y)?.key ?? null;
+    },
+    fellAt(x, y) {
+      const q = under(x, y);
+      if (!q || !lendTree(stage, q.key)) return false;
+      trees = trees.filter((w) => w.key !== q.key);
+      asked = -Infinity;
+      return true;
+    },
     dispose() {
-      window.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerleave', onLeave);
       untap();
       layer.remove();
     },
