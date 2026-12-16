@@ -55,7 +55,7 @@ import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { stormSearch } from '@/ui/lights/debug-address';
-import { createDebugClock, debugAsked, keepTopped, saveKeyOf, sceneLink } from './debug';
+import { createDebugClock, debugAsked, keepTopped, saveKeyOf, sceneLink, surveyAsked } from './debug';
 import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
@@ -170,7 +170,10 @@ let smokeKey = '';
 let mapTownsKey = '';
 // Platform 10: the playtest mode (src/app/debug.ts), read here once and handed on: `debug=1` on an Empire
 // address, and nothing else. Its empire is kept under its own key, its clock can run fast, and it has a panel.
-const debug = !scenarioName && !shared?.ok && debugAsked(params);
+// The survey (`survey=1`): no mist, flying high over the whole chart; a playtest session, kept as one.
+const survey = !scenarioName && !shared?.ok && surveyAsked(params);
+let surveyStarted = false;
+const debug = !scenarioName && !shared?.ok && (debugAsked(params) || survey);
 const debugClock = debug ? createDebugClock() : null;
 /** The playtest panel's live switches (src/ui/lights/debug.ts sets them): never short is on from the start. */
 const debugOn = debug ? { neverShort: true } : null;
@@ -859,6 +862,7 @@ ui = createInterface({
   ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
+  ...(survey && lightsBoot ? { survey: true } : {}),
   visiting: () => visiting,
   language: {
     current: currentLang,
@@ -1273,6 +1277,8 @@ function frame(now: number): void {
     }
     townWork += performance.now() - t0;
   }
+  // The survey takes off by itself once the world is dressed.
+  if (survey && !surveyStarted && lastReady && ui) surveyStarted = ui.fly.enter() || ui.fly.active;
   // Fly mode moves the eye on real time (it carries on when the town's clock is held).
   ui?.fly.frame(real);
   // Flames turn to whichever eye draws: fly mode's while flying (its pitch is above the horizon, the
@@ -1312,7 +1318,7 @@ function frame(now: number): void {
   // (Interface, Stage 3, marked: the survivor towns and a raid's longship on the map, handed when they change.)
   const mapTowns = lightsRun ? (ui?.lights?.mapTowns() ?? null) : null;
   const townsKeyNow = mapTowns ? `${mapTowns.towns.map((x) => `${x.id}${x.met ? '+' : '-'}`).join(',')}|${mapTowns.raid ? `${mapTowns.raid.x},${mapTowns.raid.z}` : ''}` : '';
-  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey) || townsKeyNow !== mapTownsKey || (nations && nations.marksKey !== nationsKey))) {
+  if (lightsRun && !survey && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey) || townsKeyNow !== mapTownsKey || (nations && nations.marksKey !== nationsKey))) {
     mistVersion = lightsRun.field.version;
     nationsKey = nations?.marksKey ?? '';
     mapTownsKey = townsKeyNow;

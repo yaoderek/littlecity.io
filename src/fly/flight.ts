@@ -54,7 +54,24 @@ export interface FlightState {
    * Free build.
    */
   mist?: (x: number, z: number) => number;
+  /** The wheel's range (multiples of FLIGHT.speed) when not FLIGHT's own: the survey's (SURVEY). */
+  range?: readonly [number, number];
 }
+
+/**
+ * Empire's survey (2026-12-15, Derek: "no fog so I can just see the whole map at once… fly around the entire map
+ * and survey"): `?empire=…&survey=1` flies over the whole chart with no mist, far higher and far faster.
+ */
+export const SURVEY = {
+  /** How high the eye may climb (world units over the sea): the whole chart in sight from the top. */
+  ceiling: 600,
+  /** The eye starts this high, looking down this far (degrees) over where the builder's camera looked. */
+  startY: 260,
+  startPitch: -40,
+  /** The wheel's range, and where it starts: ×12 is 72 cells a second, the chart's side in about 14 s. */
+  range: [0.5, 80] as const,
+  scale: 12,
+} as const;
 
 export interface FlightInput {
   /** -1 back … 1 forward; -1 left … 1 right; -1 down … 1 up. */
@@ -69,6 +86,15 @@ export function flightBox(map: SolidMap): FlightState['box'] {
   return { lo: [-m, SEA_Y + FLIGHT.radius, -m], hi: [SIZE_X + m, map.top + FLIGHT.headroom, SIZE_Z + m] };
 }
 
+/** The survey's flight: the whole chart's box up to SURVEY.ceiling, and the survey's speeds. */
+export function surveyed(f: FlightState): FlightState {
+  const m = FLIGHT.margin;
+  f.wide = { lo: [-m, SEA_Y + FLIGHT.radius, -m], hi: [SIZE_X + m, SURVEY.ceiling, SIZE_Z + m] };
+  f.range = SURVEY.range;
+  f.scale = Math.min(SURVEY.range[1], Math.max(SURVEY.range[0], f.scale));
+  return f;
+}
+
 /** A flight starting at `eye`, looking yaw / pitch, at rest. */
 export function startFlight(map: SolidMap, eye: readonly [number, number, number], yaw: number, pitch: number, scale = 1): FlightState {
   const box = flightBox(map);
@@ -81,7 +107,8 @@ export function startFlight(map: SolidMap, eye: readonly [number, number, number
 
 /** The wheel: one notch up or down multiplies the speed by this, within FLIGHT's range. */
 export function changeSpeed(f: FlightState, notches: number): void {
-  f.scale = Math.min(FLIGHT.maxScale, Math.max(FLIGHT.minScale, f.scale * Math.pow(1.25, notches)));
+  const [lo, hi] = f.range ?? [FLIGHT.minScale, FLIGHT.maxScale];
+  f.scale = Math.min(hi, Math.max(lo, f.scale * Math.pow(1.25, notches)));
 }
 
 /** Is the eye's box at p clear of everything? */

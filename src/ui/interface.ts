@@ -69,6 +69,8 @@ export interface InterfaceHost {
   game: Game;
   /** One world (docs/empire/requests/oneworld.md): the camera moves as a map, as in Empire (./nav.ts). */
   mapControls?: boolean;
+  /** Empire's survey (`survey=1`, src/fly/flight.ts SURVEY): fly mode starts high and goes far and fast. */
+  survey?: boolean;
   /**
    * The town on screen is somebody else's, being looked at (a share link, a Global Village visit): the
    * tutorial hand and the first visit's note keep out of it. Absent: never.
@@ -730,6 +732,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const fly = createFly({
     view,
     shape: () => game.shape,
+    ...(host.survey ? { survey: true } : {}),
     changed(flying) {
       // Look only: the tray, its pop-ups, the ghost and the markers go; clicks reach a layer over the town.
       root.classList.toggle('lc-flying', flying);

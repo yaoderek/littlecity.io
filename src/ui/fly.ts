@@ -24,7 +24,8 @@ import { track } from '@/app/analytics';
 import type { CameraPose, EyePose, TownView } from '@/render/api';
 import { eyeMatchingOrbit } from '@/render/eyecam';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import { changeSpeed, clearAt, startFlight, stepFlight, type FlightState } from '@/fly/flight';
+import { changeSpeed, clearAt, startFlight, stepFlight, surveyed, SURVEY, type FlightState } from '@/fly/flight';
+import { SIZE_X, SIZE_Z } from '@/core/grid';
 import { along, clearPath, planPath, type Vec3 } from '@/fly/glide';
 import { FLY_FOV, flyFov } from '@/fly/lens';
 import { addDrag, addLook, applyLook, newLook } from '@/fly/look';
@@ -48,6 +49,8 @@ export interface FlyHost {
   shape(): ShapePlan;
   /** Fly mode began (true) or ended (false): the interface hides and shows its building tools. */
   changed(flying: boolean): void;
+  /** Empire's survey (flight.ts SURVEY): fly mode starts high over the chart, and climbs and goes far faster. */
+  survey?: boolean;
 }
 
 export type FlyPhase = 'off' | 'in' | 'flying' | 'out';
@@ -210,6 +213,8 @@ export function createFly(host: FlyHost): FlyMode {
   };
 
   const show = (pose: EyePose): void => view.setEyeCamera(pose);
+  /** The survey's box and speeds on a new flight (nothing changes without it). */
+  const fit = (f: FlightState): FlightState => (host.survey ? surveyed(f) : f);
 
   const setPhase = (next: FlyPhase): void => {
     const was = phase;
@@ -421,6 +426,22 @@ export function createFly(host: FlyHost): FlyMode {
       from = view.getCamera();
       view.setCamera(from);
       from = view.getCamera();
+      if (host.survey) {
+        // No dolly zoom: high over where the builder looked, looking on toward the middle of the chart.
+        endFov = fov = lens();
+        startZoom = null;
+        const [tx, , tz] = from.target;
+        const yaw = (Math.atan2(-(SIZE_X / 2 - tx), -(SIZE_Z / 2 - tz)) * 180) / Math.PI, y = (yaw * Math.PI) / 180;
+        const back = SURVEY.startY / Math.tan((-SURVEY.startPitch * Math.PI) / 180);
+        const inside = (v: number, n: number): number => Math.min(n, Math.max(0, v));
+        const eye: Vec3 = [inside(tx + Math.sin(y) * back, SIZE_X), SURVEY.startY, inside(tz + Math.cos(y) * back, SIZE_Z)];
+        flight = fit(startFlight(solid(), eye, yaw, SURVEY.startPitch, SURVEY.scale));
+        clearKeys();
+        setPhase('flying');
+        show({ eye: flight.eye, yaw, pitch: SURVEY.startPitch, fov });
+        lock();
+        return true;
+      }
       endFov = chooseFov(from);
       startZoom = null;
       fov = endFov;
@@ -469,7 +490,7 @@ export function createFly(host: FlyHost): FlyMode {
         const pose = inPose(smooth(t));
         show(pose);
         if (t >= 1) {
-          flight = startFlight(solid(), pose.eye, pose.yaw, pose.pitch, flight?.scale ?? 1);
+          flight = fit(startFlight(solid(), pose.eye, pose.yaw, pose.pitch, flight?.scale ?? 1));
           fov = endFov;
           startZoom = null;
           setPhase('flying');
@@ -501,7 +522,7 @@ export function createFly(host: FlyHost): FlyMode {
     testPlace(eye, yaw, pitch) {
       if (phase !== 'flying') return;
       lookSum.dx = lookSum.dy = 0;
-      flight = startFlight(solid(), eye, yaw, pitch, flight?.scale ?? 1);
+      flight = fit(startFlight(solid(), eye, yaw, pitch, flight?.scale ?? 1));
       show({ eye: flight.eye, yaw, pitch, fov });
     },
     testHold(at) {

@@ -30,6 +30,15 @@ export function debugAsked(params: URLSearchParams): boolean {
   return params.has('empire') && params.get('debug') === '1';
 }
 
+/**
+ * Whether this address asks for the survey (2026-12-15, Derek: "no fog so I can just see the whole map at once"):
+ * an Empire address with `survey=1`. No mist, and fly mode high over the chart (src/fly/flight.ts SURVEY). It is a
+ * playtest session too: kept under DEBUG_SAVE, never the player's own empire.
+ */
+export function surveyAsked(params: URLSearchParams): boolean {
+  return params.has('empire') && params.get('survey') === '1';
+}
+
 /** The record key the empire is kept under: its own for a debug session. */
 export function saveKeyOf(debug: boolean): string {
   return debug ? DEBUG_SAVE : MAIN_SAVE;
