@@ -6,6 +6,10 @@
 // the page crashed or threw. In the BUILT game, through tools/turn.sh gpu only:
 //
 //   tools/turn.sh gpu node tools/low-memory.mjs --dist dir [--port 5393] [--cap 512] [--seconds 120] [--scale 2]
+//        [--url '?empire=new&ready=highlands&seed=7'] [--retained]
+//
+// (Platform 21) --retained: what is still alive at the end that was made since she set sail, by the function that made
+// it and two callers (V8's sampling heap profiler, live objects only): what grows as she sails.
 
 import { spawn, execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -146,10 +150,29 @@ try {
       return from;
     })
     .catch((e) => (errors.push(`sail: ${String(e).slice(0, 120)}`), null));
+  if (flags.retained) {
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.startSampling', { samplingInterval: 32768 });
+  }
   console.log(`  sailing from ${from ? `${from.x.toFixed(0)}, ${from.z.toFixed(0)} (course set: ${from.ok})` : '?'}`);
   while (!crashed && performance.now() < end) {
     await page.waitForTimeout(5000).catch(() => {});
     await sample('sailing');
+  }
+  if (flags.retained && !crashed) {
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { profile } = await cdp.send('HeapProfiler.stopSampling');
+    const by = new Map();
+    let total = 0;
+    const name = (n) => `${n.callFrame.functionName || '(anon)'} ${(n.callFrame.url || '').split('/').pop()}:${n.callFrame.lineNumber + 1}`;
+    const walk = (n, up) => {
+      const k = [name(n), ...up].slice(0, 3).join(' < ');
+      if (n.selfSize) by.set(k, (by.get(k) ?? 0) + n.selfSize);
+      total += n.selfSize;
+      for (const c of n.children ?? []) walk(c, [name(n), ...up]);
+    };
+    walk(profile.head, []);
+    console.log(`  alive at the end, made since she set sail: ${MB(total)}; top 20:\n` + [...by].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, b]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
   }
   const pos = crashed ? null : await page.evaluate(() => window.__lc?.sea?.voyage?.boat ?? null).catch(() => null);
   console.log(`[cap ${cap} MB, ×${scale}, ${seconds} s] ${crashed ? 'CRASHED' : 'no crash'}; houses built ${built} of ${tried} tried; she ended at ${pos ? `${pos.x.toFixed(0)}, ${pos.z.toFixed(0)}` : '?'}`);
