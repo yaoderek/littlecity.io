@@ -13,7 +13,8 @@
 // rules' step. Anything with an id, a done and a short order can join, at its place in the story.
 
 import type { Good } from '../api';
-import { HANDS } from '@/empire/lights/home/tuning';
+import { HANDS, IN_BLOCKS } from '@/empire/lights/home/tuning';
+import breadLines from '@/life/lights/home/bread/bread.lines';
 import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { townInSight } from '@/life/lights/towns/hail';
@@ -133,6 +134,18 @@ export const STOPS: readonly TodoStop[] = [
     text: () => start.line('start.log-grow'),
     picture: () => ({ entry: 'orchard' }),
     pays: () => ({ good: 'apples' }),
+  },
+  {
+    // (Slice 04e) The bread chain: a field, a Windmill, a bakery (a House right beside it). Its Blocks: the field's one,
+    // the Windmill's, the House's one. Done once all three stand; it pays loaves at her stall.
+    id: 'bread',
+    steps: ['bread-field', 'bread-mill', 'bread-bakery'],
+    want: (f) => f.orchards > 0 && !!f.bread,
+    done: (f) => !!f.bread && f.bread.part === null,
+    text: () => breadLines.line('bread.log'),
+    picture: () => ({ entry: 'wheat-field' }),
+    cost: () => ({ blocks: 1 + (IN_BLOCKS.windmill ?? 0) + 1 }),
+    pays: () => ({ good: 'loaves' }),
   },
   {
     // (Slice 04c) Felling a tree, in the wait for the mend's gold.

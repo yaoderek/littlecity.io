@@ -786,6 +786,14 @@ export function createLightsUi(o: {
       axeCursor(axe);
       firelight?.frame(map);
       guide?.frame(map);
+      // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
+      if (guide?.calling() === 'bread-field') {
+        const fresh = contentOf(empire(), blockKinds)?.unlock(['garden']) ?? [];
+        if (fresh.length) {
+          dirty = true;
+          newBlocks.show(fresh);
+        }
+      }
       // (Home 06b) From the first sale on the goal card says the guide's one next thing.
       const card = guide?.card() ?? null;
       if (card !== cardWas) {

@@ -53,6 +53,30 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ ...base, gold: 200, seen: more })).toBe('boat-mend');
   });
 
+  test('(Slice 04e) bread for the stall: the field, the Windmill, the bakery, one at a time, in the wait for the mend', () => {
+    const more = new Set(['almanac-more'] as const);
+    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(false, false), gold: 40, seen: more };
+    const bread = (part: 'field' | 'mill' | 'bakery' | null, short = 0, sold = false) => ({ bread: { part, short, sold } });
+    expect(said({ ...base, ...bread('field') })).toBe('bread-field');
+    const field = STEPS.find((s) => s.id === 'bread-field')!;
+    expect(field.text(factsAt({ ...base, ...bread('field') }))).toMatch(/bread\.field$|Plant a field/);
+    expect(field.point!(factsAt({ ...base, ...bread('field') }))).toEqual([{ world: 'bread' }]);
+    expect(field.look).toBeTypeOf('function');
+    expect((field.look as (f: Facts) => { ui: string } | null)(factsAt({ ...base, ...bread('field') }))!.ui).toMatch(/data-item="garden"/);
+    // In hand: where it goes; short of Blocks: the Blocks count.
+    expect(field.text(factsAt({ ...base, ...bread('field'), inHand: 'garden' }))).toMatch(/field-put|pale squares/);
+    expect(field.point!(factsAt({ ...base, ...bread('field', 1), inHand: 'garden' }))).toEqual([{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }]);
+    expect(said({ ...base, ...bread('mill') })).toBe('bread-mill');
+    expect(said({ ...base, ...bread('bakery') })).toBe('bread-bakery');
+    // All three stand: the felling, as before; the first loaves at her stall are told once.
+    expect(said({ ...base, ...bread(null) })).toBe('fell');
+    expect(said({ ...base, ...bread(null, 0, true) })).toBe('bread-sold');
+    // Never over the mend: the gold there, the mend leads.
+    expect(said({ ...base, ...bread('mill'), gold: 200 })).toBe('boat-mend');
+    // Nor after it: her dock comes first; the mission waits in the Missions.
+    expect(said({ ...base, ...bread('mill'), gold: 200, boat: boat(true, false) })).toBe('dock');
+  });
+
   test('the boat: mended at the wreck (short of gold, how much), then her dock, then set sail and explore', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, seen: new Set(['almanac-more', 'felled'] as const) };
     expect(said({ ...base, gold: 40, boat: boat(false, false) })).toBe('boat-mend');

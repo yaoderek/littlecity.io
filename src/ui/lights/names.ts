@@ -15,8 +15,11 @@ import { el } from '../dom';
 import { entryOf } from './words';
 import './recipes.css';
 
-/** The name of an entry as the player reads it (the first shapes' are their own lines). */
-export const discoveryName = (entry: string): string => (shapeOfEntry(entry) ? t(entry) : (entryOf(entry)?.name ?? entry));
+/**
+ * The name of an entry as the player reads it (the first shapes' are their own lines). (Slice 04e) In an Empire a house
+ * right beside a windmill bakes (src/empire/lights/home/gold.ts): the guide asks for it as a bakery, so it is the Bakery.
+ */
+export const discoveryName = (entry: string): string => (shapeOfEntry(entry) ? t(entry) : entry === 'mill-house' ? t('Bakery') : (entryOf(entry)?.name ?? entry));
 
 /** Seconds a name takes to write itself, and to fade at its end. */
 const WRITE = 0.55, FADE = 0.6;
