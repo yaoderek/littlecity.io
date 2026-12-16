@@ -38,10 +38,10 @@ describe('the block kinds on the bar', () => {
     expect(k.kinds()).toEqual([]);
   });
 
-  test('the kinds a building in "To try next" is made of come once, in the order asked', () => {
+  test('the kinds a building in "To try next" is made of come once, the Build drawer\'s first', () => {
     const { st } = landing(7);
     const k = contentOf(st.e, rules)!;
-    expect(k.unlock(['house', 'marble', 'plaza', 'marble'])).toEqual(['marble', 'plaza']);
+    expect(k.unlock(['house', 'plaza', 'marble', 'marble'])).toEqual(['marble', 'plaza']);
     expect(k.unlock(['marble', 'plaza', 'path'])).toEqual(['path']);
     expect(k.shows('marble')).toBe(true);
     expect(k.shows('pillar')).toBe(false);

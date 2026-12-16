@@ -5,7 +5,8 @@
 // Almanac shows a building made of them. The flight starts at that kind's little picture on the Almanac's sheet
 // (under the building that needs it), or the middle of the screen when the sheet is shut, and lands on the kind's
 // button (its drawer's tab when another drawer is open). Until it lands the button waits unseen, then bumps. Two
-// at once go one after the other. One look: the tray's own picture of the kind and Free build's unlock words.
+// at once go one after the other, each told alone: one set of words at a time, over the bar (above the guide's
+// note when it is there). One look: the tray's own picture of the kind and Free build's unlock words.
 
 import { el } from '../dom';
 import { icon } from '../icons';
@@ -14,9 +15,9 @@ import type { ItemId } from '../pieces';
 import lines from './new-block.lines';
 import './new-block.css';
 
-/** How long a flight takes (ms), and the wait between two kinds. */
+/** How long a flight takes (ms); after it lands, the wait before the next kind flies. */
 const FLY_MS = 900;
-const NEXT_MS = 650;
+const NEXT_MS = 800;
 /** The flying picture's size (px), as the tray's buttons draw it. */
 const SIZE = 34;
 
@@ -34,6 +35,8 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
   const queue: string[] = [];
   const now: string[] = [];
   let timer = 0;
+  let busy = false;
+  let said: HTMLElement | null = null;
   let disposed = false;
   const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -72,22 +75,36 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
   const words = (kind: string, at: [number, number]): void => {
     const b = box();
     const name = trayItem(kind as ItemId, true).label;
+    said?.remove();
     const w = el('div', { class: 'lc-unlock lc-new-block-said', attrs: { 'data-ui': 'new-block', 'data-kind': kind, role: 'status' } }, [el('strong', { text: lines.line('newblock.one', { name }) })]);
+    said = w;
     layer.append(w);
-    // Over the button, never off the screen's edge.
+    // Over the bar's tabs, never off the screen's edge; above the guide's note if it is in the way.
+    const tray = o.tray()?.getBoundingClientRect();
+    let y = (tray && tray.height > 0 ? tray.top : at[1] - 40) - w.offsetHeight - 6;
     const left = Math.min(Math.max(8, at[0] - b.left - w.offsetWidth / 2), Math.max(8, b.width - w.offsetWidth - 8));
-    w.style.transform = `translate(${left.toFixed(0)}px, ${(at[1] - b.top - w.offsetHeight - 34).toFixed(0)}px)`;
-    w.addEventListener('animationend', () => w.remove());
-    window.setTimeout(() => w.remove(), 4000);
+    const note = o.root()?.querySelector<HTMLElement>('[data-ui="tutor-note"]:not([hidden])')?.getBoundingClientRect();
+    if (note && note.width > 0 && note.bottom > y && note.top < y + w.offsetHeight && note.left < b.left + left + w.offsetWidth && note.right > b.left + left) y = note.top - w.offsetHeight - 6;
+    w.style.transform = `translate(${left.toFixed(0)}px, ${(y - b.top).toFixed(0)}px)`;
+    const gone = (): void => {
+      w.remove();
+      if (said === w) said = null;
+    };
+    w.addEventListener('animationend', gone);
+    window.setTimeout(gone, 4000);
   };
   const land = (kind: string): void => {
     const i = now.indexOf(kind);
     if (i >= 0) now.splice(i, 1);
     mark();
     const n = to(kind);
-    if (!n) return;
-    bump(n);
-    words(kind, centre(n.getBoundingClientRect()));
+    if (n) {
+      bump(n);
+      words(kind, centre(n.getBoundingClientRect()));
+    }
+    // The next kind once this one is told.
+    busy = false;
+    if (queue.length && !disposed) timer = window.setTimeout(next, NEXT_MS);
   };
   const fly = (kind: string): void => {
     const target = to(kind);
@@ -123,9 +140,9 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
     timer = 0;
     const kind = queue.shift();
     if (kind === undefined || disposed) return;
+    busy = true;
     // (A frame for the bar to draw the new button before it is flown to.)
     requestAnimationFrame(() => requestAnimationFrame(() => !disposed && fly(kind)));
-    if (queue.length) timer = window.setTimeout(next, NEXT_MS);
   };
   return {
     el: layer,
@@ -136,7 +153,7 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
         now.push(k);
       }
       mark();
-      if (!timer) next();
+      if (!timer && !busy) next();
     },
     flying: () => [...now],
     dispose() {

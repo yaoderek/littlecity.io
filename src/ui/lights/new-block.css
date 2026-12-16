@@ -34,3 +34,5 @@
 .lc-tray[data-arriving~='field'] .lc-item[data-item='field'] { visibility: hidden; }
 /* Then it bumps, as the count does when Blocks come. */
 .lc-tray .lc-item.lc-bump, .lc-tray .lc-tab.lc-bump { animation: lc-coin-bump 0.36s ease-out; }
+/* Told one at a time: a little shorter than a building's unlock, so two or three in a row stay calm. */
+.lc-unlock.lc-new-block-said { animation-duration: 2.6s; }

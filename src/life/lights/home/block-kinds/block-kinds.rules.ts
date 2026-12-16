@@ -22,7 +22,7 @@
 import { isWorlds } from '@/empire/lights/shared/own';
 import { defineRules } from '@/empire/lights/shared/content';
 
-/** The kinds that wait for the Almanac. Anything else on the bar (House, Dock, Tree, the tools) is there from the start. */
+/** The kinds that wait for the Almanac, in the order they are told when several come at once (the Build drawer's first). Anything else on the bar (House, Dock, Tree, the tools) is there from the start. */
 export const GATED: readonly string[] = ['marble', 'plaza', 'path', 'arch', 'garden', 'tower', 'wall', 'fence', 'auto', 'pillar', 'stairs', 'field'];
 /** Kinds no Almanac building is drawn with, brought by the building nearest them. */
 export const WITH: Readonly<Record<string, readonly string[]>> = { 'grand-steps': ['stairs'] };
@@ -36,7 +36,7 @@ export interface BlockKinds {
   shows(kind: string): boolean;
   /** The gated kinds unlocked so far, in the order they came. */
   kinds(): readonly string[];
-  /** These kinds are wanted now (a building in "To try next" or found is made of them): the ones new to the bar, in the order given. */
+  /** These kinds are wanted now (a building in "To try next" or found is made of them): the ones new to the bar, in GATED's order. */
   unlock(kinds: Iterable<string>): string[];
 }
 
@@ -80,8 +80,9 @@ export default defineRules<KindsBag, BlockKinds>({
         shows: (kind) => !isGated(kind) || bag.kinds.includes(kind),
         kinds: () => bag.kinds,
         unlock(kinds) {
+          const want = new Set(kinds);
           const out: string[] = [];
-          for (const k of kinds) if (add(k)) out.push(k);
+          for (const k of GATED) if (want.has(k) && add(k)) out.push(k);
           return out;
         },
       },
