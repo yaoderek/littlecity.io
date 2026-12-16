@@ -32,6 +32,8 @@ export const HULK = {
    * Further rings are tried where these have no open water.
    */
   out: [[55, 70], [70, 90]] as readonly (readonly [number, number])[],
+  /** (Sea 25) Columns she lies from every find and every lighthouse, so she is never by what the first voyages steer for. */
+  apart: 25,
   /** Columns a second she drifts (a column a minute). */
   drift: 1 / 60,
   /** (Sea 19d) The ways off her drift tried where it is stopped (radians: straight, then 30 degrees more each side). */
@@ -142,6 +144,12 @@ export default defineRules<HulkBag, Hulk>({
       bag.heading = heading ?? Math.floor(rand(seed, 'hulk', bag.n, 'heading') * 360);
       bag.way = rand(seed, 'hulk', bag.n, 'way') * Math.PI * 2;
     }
+    /** (Sea 25) Clear of every find and lighthouse by HULK.apart. */
+    const apart = (x: number, z: number): boolean => {
+      for (const f of ctx.findsById.values()) if (Math.hypot(f.x + 0.5 - x, f.z + 0.5 - z) < HULK.apart) return false;
+      for (const l of ctx.lighthouseList()) if (Math.hypot(l.x + 0.5 - x, l.z + 0.5 - z) < HULK.apart) return false;
+      return true;
+    };
     function come(): boolean {
       const her = herOf(ctx);
       if (!her || s.played - her.at > HULK.stale || !ctx.isWater) return false;
@@ -154,7 +162,7 @@ export default defineRules<HulkBag, Hulk>({
           const r = near + rand(seed, 'hulk', bag.n, k, i, 'r') * (far - near);
           const c = home ?? her;
           const x = Math.floor(c.x + Math.cos(a) * r) + 0.5, z = Math.floor(c.z + Math.sin(a) * r) + 0.5;
-          if (Math.hypot(x - her.x, z - her.z) < HULK.near || !open(x, z)) continue;
+          if (Math.hypot(x - her.x, z - her.z) < HULK.near || (home && !apart(x, z)) || !open(x, z)) continue;
           lay(x, z);
           return true;
         }
