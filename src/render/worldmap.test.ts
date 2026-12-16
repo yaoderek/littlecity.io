@@ -89,6 +89,18 @@ describe('the map of the one world', () => {
     expect(out).toEqual(worldMapPixels(b));
   });
 
+  test('painted for a rect alone (as the worker paints, Platform 17b): the same pixels as that rect of the whole map', () => {
+    const r: [number, number, number, number] = [12, 25, 30, 41];
+    const p = chartPainter(chartWorld({ size, height, material, cover }), undefined, r, true);
+    while (!p.step(64));
+    const w = (r[2] - r[0]) * MAP_SCALE, h = (r[3] - r[1]) * MAP_SCALE;
+    expect(p.out.length).toBe(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const o = ((r[1] * MAP_SCALE + y) * W + r[0] * MAP_SCALE) * 4;
+      expect(p.out.subarray(y * w * 4, (y + 1) * w * 4)).toEqual(px.subarray(o, o + w * 4));
+    }
+  });
+
   test('worked out from the world before, only where it changed: the same as worked out afresh (Platform 16)', () => {
     const a = { size, height, material, cover };
     const before = chartWorld(a);
