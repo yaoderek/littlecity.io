@@ -28,28 +28,22 @@ describe('the mend and the kit', () => {
     expect(e.blocks).toBe(blocks);
   });
 
-  test('oil 60: bought once, only for a mended boat, only with the gold', () => {
+  // (Slice 04) The lamp oil comes aboard with the mend: one price, one tap. Nothing is left to buy.
+  test('the oil comes aboard with the mend; it is never bought on its own', () => {
     expect(KIT).toEqual({ oil: 60 });
-    const e = inChapter3(BOAT_REPAIR + 60 + 5);
+    const e = inChapter3(BOAT_REPAIR + 65);
     expect(e.fitOut('oil')).toBe(false); // not mended
-    e.repairBoat();
     expect(e.kit).toEqual({ oil: false });
-    expect(e.fitOut('oil')).toBe(true);
-    expect(e.fitOut('oil')).toBe(false); // once
-    expect(e.gold).toBe(5);
+    e.repairBoat();
     expect(e.kit).toEqual({ oil: true });
-    const poor = inChapter3(BOAT_REPAIR + 59);
-    poor.repairBoat();
-    expect(poor.fitOut('oil')).toBe(false);
-    expect(poor.gold).toBe(59);
+    expect(e.fitOut('oil')).toBe(false); // already aboard
+    expect(e.gold).toBe(65);
   });
 
-  test('with no oil she cannot cast off; a seen wreck, the timber and a fragment are salvaged with nothing more aboard', () => {
+  test('mended, she casts off at once; a seen wreck, the timber and a fragment are salvaged with nothing more aboard', () => {
     const e = inChapter3(BOAT_REPAIR + 200);
     expect(e.castOff()).toBe('unmended');
     e.repairBoat();
-    expect(e.castOff()).toBe('no-oil');
-    e.fitOut('oil');
     expect(e.castOff()).toBeNull();
     expect(e.salvageWhy('w1')).toBe('unseen');
     for (const f of FINDS) e.found(f.id);

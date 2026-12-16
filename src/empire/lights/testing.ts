@@ -52,6 +52,17 @@ export const orchardTown = (b: TownBuilder) => {
   for (let x = 10; x <= 14; x += 2) for (let z = 10; z <= 12; z += 2) b.put('tree', x, z);
 };
 
+/**
+ * (Slice 04) A Stall with nothing reaching it sells nothing: an orchard of six trees above it feeds it apples.
+ * Built beside a 4 × 2 house at (10, 10), with the Stall at (20, 14) (and, with `two`, a second at (26, 14)).
+ */
+export const fedStalls = (two = false) => (b: TownBuilder) => {
+  b.house(10, 10, { w: 4, d: 2 });
+  for (let x = 20; x <= 24; x += 2) for (let z = 6; z <= 8; z += 2) b.put('tree', x, z);
+  b.put('stall', 20, 14);
+  if (two) b.put('stall', 26, 14);
+};
+
 /** An empire reopened in chapter 4 with `gold`, seeing `build`, settled; its towns set. */
 export function inChapter4(gold = 0, build: (b: TownBuilder) => void = orchardTown): { e: Empire; at: { play: number; now: number } } {
   const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;

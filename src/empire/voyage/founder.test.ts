@@ -83,13 +83,13 @@ function outToSea(v: Voyage, w: EmpireWorld, done: () => boolean): number {
 }
 
 describe('casting off', () => {
-  test('with no oil aboard she cannot cast off: the helm is refused until it is bought', () => {
+  // (Slice 04) The lamp oil comes aboard with the mend: a mended boat casts off at once, never asked for oil.
+  test('the mend puts her lamp oil aboard: a mended boat casts off at once', () => {
     const e = empireWith(100, false);
+    expect(e.kit.oil).toBe(true);
+    expect(e.fitOut('oil')).toBe(false); // already aboard
     const { v } = voyageOf(rulesOf(e), false);
-    expect(v.castOff()).toBe('no-oil');
-    expect(v.takeHelm(true)).toBe(false);
-    expect(v.helm).toBe(false);
-    expect(e.fitOut('oil')).toBe(true);
+    expect(v.castOff()).toBeNull();
     expect(v.takeHelm(true)).toBe(true);
     expect(v.craft.kind).toBe('first');
   });

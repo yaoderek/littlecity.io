@@ -112,20 +112,21 @@ describe('proposal 10: swelling bubbles', () => {
 });
 
 describe('proposal 1: build up the fire', () => {
-  test('60, 160, 360 gold for reach 13, 16, 19; each answers the landing\'s great light; kept in lights() after a restore', () => {
+  // (Slice 04) The first fire lights 20 columns round it (FIRE_START_REACH), built up to 23, 26, 29.
+  test('60, 160, 360 gold for reach 23, 26, 29 from 20; each answers the landing\'s great light; kept in lights() after a restore', () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const e = createEmpire(1, { ...base, gold: 1000 }, 0);
-    expect(e.fire).toEqual({ level: 0, reach: 10, price: FIRE_LEVELS[0].price });
+    expect(e.fire).toEqual({ level: 0, reach: 20, price: FIRE_LEVELS[0].price });
     expect(e.feedFire()).toBeNull(); // where the fire stands is not known yet
     e.setFire(40, 50);
-    expect(e.feedFire()).toEqual({ id: 'fire', x: 40, z: 50, great: true, reach: 13 });
-    expect(e.feedFire()!.reach).toBe(16);
-    expect(e.feedFire()!.reach).toBe(19);
-    expect(e.fire).toEqual({ level: 3, reach: 19, price: null });
+    expect(e.feedFire()).toEqual({ id: 'fire', x: 40, z: 50, great: true, reach: 23 });
+    expect(e.feedFire()!.reach).toBe(26);
+    expect(e.feedFire()!.reach).toBe(29);
+    expect(e.fire).toEqual({ level: 3, reach: 29, price: null });
     expect(e.feedFire()).toBeNull();
     expect(e.gold).toBe(1000 - 60 - 160 - 360);
     const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0);
-    expect(back.lights()).toContainEqual({ id: 'fire', x: 40, z: 50, great: true, reach: 19 });
+    expect(back.lights()).toContainEqual({ id: 'fire', x: 40, z: 50, great: true, reach: 29 });
     const poor = createEmpire(1, { ...base, gold: 59 }, 0);
     poor.setFire(40, 50);
     expect(poor.feedFire()).toBeNull();

@@ -93,14 +93,15 @@ describe('the multiplier', () => {
     expect(happinessFactor(0)).toBeCloseTo(0.6);
     expect(happinessFactor(50)).toBeCloseTo(1);
     expect(happinessFactor(100)).toBeCloseTo(1.5);
+    // (Slice 04) A Stall with nothing reaching it sells nothing: the shop (a bakery) earns its own rate.
     const e = createEmpire(1, null, 0);
     played((b) => {
       b.house(10, 10, { w: 4, d: 2 });
-      b.put('stall', 20, 14);
+      ENTRIES.find((x) => x.id === 'shop')!.build(b);
     }, e);
     play(e, BOAT_EVERY * 3);
-    expect(e.happiness).toBe(30); // Home 03: a roof, nothing reaching it, no green
-    expect(e.rate).toBeCloseTo(RATE.stall * happinessFactor(30));
+    expect(e.happiness).toBeLessThan(50); // Home 03: nothing reaching the homes, no green
+    expect(e.rate).toBeCloseTo(RATE.bakery * happinessFactor(e.happiness));
     const u = createEmpire(1, null, 0);
     played((b) => {
       homes24(b);

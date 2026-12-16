@@ -118,26 +118,24 @@ describe('chapter 3', () => {
     expect(createEmpire(1, null, 0).specials().some((s) => s.piece === 'lighthouse')).toBe(false);
   });
 
-  test('its goal: the boat repaired and a beacon relit; then chapter 4 begins, once', () => {
+  // (Slice 04) Chapter 3 is the boat mended and a ship launched: a beacon relit no longer counts toward it.
+  test('its goal: the boat repaired and a ship launched; a beacon relit does not end it', () => {
     const facts = { houseBuilt: true, nightPassed: true, people: 12, stallEarning: true, flags: 1, boatRepaired: false, beaconsRelit: 0 };
     expect(goalOf(3, facts)).toMatchObject({ done: 0, of: 2 });
     expect(goalOf(3, { ...facts, boatRepaired: true })).toMatchObject({ done: 1, of: 2 });
-    expect(goalOf(3, { ...facts, boatRepaired: true, beaconsRelit: 1 })).toMatchObject({ done: 2, of: 2 });
+    expect(goalOf(3, { ...facts, boatRepaired: true, beaconsRelit: 1 })).toMatchObject({ done: 1, of: 2 });
+    expect(goalOf(3, { ...facts, boatRepaired: true, launched: true })).toMatchObject({ done: 2, of: 2 });
     expect(goalOf(4, facts).line).toMatch(/trade/i);
 
     const e = inChapter3(5000);
     const chapters: number[] = [];
     e.on('chapter', (p) => chapters.push(p.n));
-    expect(e.goal.line).toMatch(/beacon/);
     e.repairBoat();
     expect(e.goal.done).toBe(1);
     e.found('b1');
     e.relight('b1');
-    expect(chapters).toEqual([4]);
-    expect(e.chapter).toBe(4);
-    e.found('b2');
-    e.relight('b2');
-    expect(chapters).toEqual([4]);
+    expect(chapters).toEqual([]);
+    expect(e.chapter).toBe(3);
   });
 });
 
@@ -156,7 +154,7 @@ describe('saved', () => {
     expect(back.finds()).toEqual(e.finds());
     expect(back.salvage('w1')).toBeNull();
     expect(back.found('w1')).toBe(false);
-    expect(back.chapter).toBe(4);
+    expect(back.chapter).toBe(3); // (Slice 04) a beacon relit no longer ends chapter 3
   });
 });
 
