@@ -676,9 +676,57 @@ interface RiverField {
 }
 const riverFields = new WeakMap<Terrain, RiverField | null>();
 
+/** (Platform 19) The last island a field was worked out for, and its field. */
+let lastRivers: { t: Terrain; f: RiverField | null } | null = null;
+/** (Platform 19) Water this far (columns, either way) from every river cannot move the river's field. */
+const RIVER_CLEAR = 8;
+
+/**
+ * (Platform 19) The field reads only which columns are water and which are river, and only within a few steps of a
+ * river: the shallows fan out four steps from its mouth (`riv`), and the flow and its smoothing read a column or two
+ * past them. An island whose rivers are the last one's, and whose water differs only further than RIVER_CLEAR from
+ * every river (a dab of Dig or Raise on dry land, or at a coast away from the rivers), has the same field.
+ */
+function sameRivers(a: Terrain, b: Terrain): boolean {
+  const n = a.height.length;
+  if (b.height.length !== n) return false;
+  const ah = a.height, bh = b.height, am = a.material, bm = b.material;
+  const wet: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if ((am[i] === MAT_RIVER) !== (bm[i] === MAT_RIVER)) return false;
+    if ((ah[i] === 0) !== (bh[i] === 0)) {
+      if (wet.length > 256) return false;
+      wet.push(i);
+    }
+  }
+  for (const i of wet) {
+    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+    for (let dz = -RIVER_CLEAR; dz <= RIVER_CLEAR; dz++) {
+      for (let dx = -RIVER_CLEAR; dx <= RIVER_CLEAR; dx++) {
+        if (inColumnBounds(x + dx, z + dz) && bm[columnIndex(x + dx, z + dz)] === MAT_RIVER) return false;
+      }
+    }
+  }
+  return true;
+}
+
 /** Where the rivers are and which way they flow, for the whole island (null if it has no river). */
 function riverField(t: Terrain): RiverField | null {
   if (riverFields.has(t)) return riverFields.get(t)!;
+  if (lastRivers && lastRivers.t !== t && sameRivers(lastRivers.t, t)) {
+    riverFields.set(t, lastRivers.f);
+    lastRivers = { t, f: lastRivers.f };
+    return lastRivers.f;
+  }
+  const f = workRiverField(t);
+  lastRivers = { t, f };
+  return f;
+}
+
+/** (Platform 19) For terrain-rivers.test.ts: the field as riverField gives it, and as worked out whole. */
+export const riverFieldForTest = (t: Terrain, whole = false): RiverField | null => (whole ? workRiverField(t) : riverField(t));
+
+function workRiverField(t: Terrain): RiverField | null {
   const n = SIZE_X * SIZE_Z;
   const isRiver = (i: number): boolean => t.material[i] === MAT_RIVER;
   let any = false;

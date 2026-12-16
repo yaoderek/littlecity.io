@@ -98,27 +98,36 @@ export function hAt(h: Uint8Array, x: number, z: number): number {
 export function components(inSet: (i: number) => boolean): { label: Int32Array; sizes: number[] } {
   const label = new Int32Array(N).fill(-1);
   const sizes: number[] = [];
-  const stack: number[] = [];
+  // (Platform 19) A typed stack and the four sides written out, for the big chart's million columns: the same labels
+  // and sizes (a component's number is its first column's turn, whatever order it is walked in).
+  const stack = new Int32Array(N);
+  const w = SIZE_X, rows = N / SIZE_X;
   for (let start = 0; start < N; start++) {
     if (label[start] !== -1 || !inSet(start)) continue;
     const id = sizes.length;
-    let size = 0;
+    let size = 0, top = 0;
     label[start] = id;
-    stack.push(start);
-    while (stack.length) {
-      const i = stack.pop()!;
+    stack[top++] = start;
+    while (top > 0) {
+      const i = stack[--top]!;
       size++;
-      const x = i % SIZE_X;
-      const z = (i / SIZE_X) | 0;
-      for (const [dx, dz] of D4) {
-        const nx = x + dx;
-        const nz = z + dz;
-        if (!inColumnBounds(nx, nz)) continue;
-        const j = columnIndex(nx, nz);
-        if (label[j] === -1 && inSet(j)) {
-          label[j] = id;
-          stack.push(j);
-        }
+      const x = i % w;
+      const z = (i / w) | 0;
+      if (x + 1 < w && label[i + 1] === -1 && inSet(i + 1)) {
+        label[i + 1] = id;
+        stack[top++] = i + 1;
+      }
+      if (x > 0 && label[i - 1] === -1 && inSet(i - 1)) {
+        label[i - 1] = id;
+        stack[top++] = i - 1;
+      }
+      if (z + 1 < rows && label[i + w] === -1 && inSet(i + w)) {
+        label[i + w] = id;
+        stack[top++] = i + w;
+      }
+      if (z > 0 && label[i - w] === -1 && inSet(i - w)) {
+        label[i - w] = id;
+        stack[top++] = i - w;
       }
     }
     sizes.push(size);

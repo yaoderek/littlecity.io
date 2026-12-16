@@ -143,35 +143,73 @@ export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner
   return (lastParts = partition(solid));
 }
 
+/**
+ * (Platform 19) Which district each solid column is in: solid columns within DISTRICT_JOIN (Chebyshev) of each other
+ * are one, numbered in the order of their first column. Worked out on the rows' runs of solid columns, not column by
+ * column with a 9 × 9 look round each (that was a dig's 40 ms on the big chart): two runs in rows at most JOIN apart
+ * are joined when their spans, each widened by JOIN, meet. The same numbers as the look round (districts.test.ts).
+ */
+export function solidParts(solid: Uint8Array, owner: Int32Array): number {
+  const J = DISTRICT_JOIN;
+  // The runs, row by row: start x, end x (inclusive), row.
+  const rs: number[] = [], re: number[] = [], rz: number[] = [];
+  const rowFirst = new Int32Array(SIZE_Z + 1);
+  for (let z = 0; z < SIZE_Z; z++) {
+    rowFirst[z] = rs.length;
+    const row = z * SIZE_X;
+    for (let x = 0; x < SIZE_X; x++) {
+      if (!solid[row + x]) continue;
+      const x0 = x;
+      while (x + 1 < SIZE_X && solid[row + x + 1]) x++;
+      rs.push(x0);
+      re.push(x);
+      rz.push(z);
+    }
+  }
+  rowFirst[SIZE_Z] = rs.length;
+  const runs = rs.length;
+  const up = new Int32Array(runs);
+  for (let r = 0; r < runs; r++) up[r] = r;
+  const find = (r: number): number => {
+    while (up[r] !== r) {
+      up[r] = up[up[r]!]!;
+      r = up[r]!;
+    }
+    return r;
+  };
+  const join = (a: number, b: number): void => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) up[Math.max(ra, rb)] = Math.min(ra, rb);
+  };
+  for (let r = 0; r < runs; r++) {
+    const z = rz[r]!, a0 = rs[r]! - J, a1 = re[r]! + J;
+    // This row's next run, and the runs of the JOIN rows above whose spans come within JOIN.
+    if (r + 1 < rowFirst[z + 1]! && rs[r + 1]! <= a1) join(r, r + 1);
+    for (let zz = Math.max(0, z - J); zz < z; zz++) {
+      for (let q = rowFirst[zz]!; q < rowFirst[zz + 1]!; q++) {
+        if (re[q]! < a0) continue;
+        if (rs[q]! > a1) break;
+        join(r, q);
+      }
+    }
+  }
+  // Numbered in the order of their first column (the runs are in column order, so a root's first run is its first).
+  const id = new Int32Array(runs).fill(-1);
+  let parts = 0;
+  for (let r = 0; r < runs; r++) {
+    const root = find(r);
+    if (id[root] === -1) id[root] = parts++;
+    const p = id[root]!, row = rz[r]! * SIZE_X;
+    for (let x = rs[r]!; x <= re[r]!; x++) owner[row + x] = p;
+  }
+  return parts;
+}
+
 function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array } {
   const n = SIZE_X * SIZE_Z;
   const owner = new Int32Array(n).fill(-1);
   const queue = new Int32Array(n);
-  let parts = 0;
-  // Solid columns within JOIN of each other: one district.
-  for (let s = 0; s < n; s++) {
-    if (!solid[s] || owner[s] !== -1) continue;
-    let head = 0, tail = 0;
-    owner[s] = parts;
-    queue[tail++] = s;
-    while (head < tail) {
-      const c = queue[head++]!;
-      const x = c % SIZE_X, z = (c / SIZE_X) | 0;
-      for (let dz = -DISTRICT_JOIN; dz <= DISTRICT_JOIN; dz++) {
-        const nz = z + dz;
-        if (nz < 0 || nz >= SIZE_Z) continue;
-        for (let dx = -DISTRICT_JOIN; dx <= DISTRICT_JOIN; dx++) {
-          const nx = x + dx;
-          if (nx < 0 || nx >= SIZE_X) continue;
-          const m = nx + nz * SIZE_X;
-          if (!solid[m] || owner[m] !== -1) continue;
-          owner[m] = parts;
-          queue[tail++] = m;
-        }
-      }
-    }
-    parts++;
-  }
+  const parts = solidParts(solid, owner);
   // The water round each, nearest first, REACH steps out.
   const dist = new Uint8Array(n);
   let head = 0, tail = 0;
@@ -180,7 +218,9 @@ function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array
     const c = queue[head++]!;
     if (dist[c]! >= DISTRICT_REACH) continue;
     const x = c % SIZE_X, z = (c / SIZE_X) | 0;
-    for (const m of [x > 0 ? c - 1 : -1, x < SIZE_X - 1 ? c + 1 : -1, z > 0 ? c - SIZE_X : -1, z < SIZE_Z - 1 ? c + SIZE_X : -1]) {
+    // (Platform 19) The four sides in the same order, without an array a column.
+    for (let k = 0; k < 4; k++) {
+      const m = k === 0 ? (x > 0 ? c - 1 : -1) : k === 1 ? (x < SIZE_X - 1 ? c + 1 : -1) : k === 2 ? (z > 0 ? c - SIZE_X : -1) : z < SIZE_Z - 1 ? c + SIZE_X : -1;
       if (m < 0 || owner[m] !== -1) continue;
       owner[m] = owner[c]!;
       dist[m] = dist[c]! + 1;
@@ -261,6 +301,17 @@ const sameCols = (a: Int32Array, b: Int32Array): boolean => {
   return true;
 };
 
+/** (Platform 19) Two islands the same on these columns (height and material: what `clip` keeps). */
+function sameLand(a: Terrain, b: Terrain, own: Int32Array): boolean {
+  if (a === b) return true;
+  const ah = a.height, bh = b.height, am = a.material, bm = b.material;
+  for (let k = 0; k < own.length; k++) {
+    const i = own[k]!;
+    if (ah[i] !== bh[i] || am[i] !== bm[i]) return false;
+  }
+  return true;
+}
+
 /** Same pieces (the seq counter aside: it moves with every edit anywhere). */
 function samePieces(a: World, b: World): boolean {
   if (a.blocks.size !== b.blocks.size || a.floors.size !== b.floors.size || a.edges.size !== b.edges.size) return false;
@@ -320,13 +371,17 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     list.forEach((spec, p) => {
       const key = `${spec.box.join(',')}:${spec.own.length}`;
       const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: blocks[p]!, floors: floors[p]!, edges: edges[p]!, ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
-      const same = (old: { from: Terrain; spec: DistrictSpec; world: World } | undefined | null): boolean => !!old && old.from === island && sameCols(old.spec.own, spec.own) && samePieces(old.world, sub);
+      // (Platform 19) The same land: its own columns as they were (a district sees only those, `clip`), so a dab of Dig
+      // works out again only the district it falls in, not every district of the world (each island new on a land edit).
+      const same = (old: { from: Terrain; spec: DistrictSpec; world: World } | undefined | null): boolean => !!old && sameCols(old.spec.own, spec.own) && sameLand(old.from, island, spec.own) && samePieces(old.world, sub);
       const unchanged = [keep.get(key), ...extra.filter((x) => x.key === key)].find(same);
       const prior = keep.get(key);
       // (Platform 14d) Far, nobody's and not in the shape yet: it waits (one that changed is worked out again now).
       const far = !!wait && !prior && boxDistance(spec.box, wait.at.x, wait.at.z) > (focusOf()?.shapeNear ?? SHAPE_NEAR) && !keptWorld(sub, spec.box);
       if (unchanged) {
         unchanged.rank = p;
+        // (Platform 19) Its land is this island's on its columns: the next edit compares with this one at once.
+        unchanged.from = island;
         // One worked out already elsewhere (lent by the ready scenes' Stage) waits worked out: it comes in with
         // the first polls, so the first frame does not draw the whole world's far pieces.
         if (far && unchanged !== prior) wait!.into.set(key, { key, spec, world: unchanged.world, terrain: unchanged.terrain, from: island, steps: null, done: unchanged, rank: p });
@@ -346,7 +401,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         out.push(had.done);
         return;
       }
-      const terrain = prior && prior.from === island && sameCols(prior.spec.own, spec.own) ? prior.terrain : clip(island, spec.own);
+      const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : clip(island, spec.own);
       const [x0, z0, x1, z1] = spec.box;
       const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
       shapeCalls++;
