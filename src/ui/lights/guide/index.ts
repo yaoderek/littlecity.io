@@ -422,6 +422,11 @@ export function createGuide(o: {
     if (f) return f === 'garden' ? 'garden' : 'other';
     return null;
   };
+  /** A producer's anchor (its smallest cell) as a column, from its key `kind@anchor`. */
+  const cellOfKey = (k: string): { x: number; z: number }[] => {
+    const c = Number(k.slice(k.indexOf('@') + 1));
+    return Number.isFinite(c) && k.includes('@') ? [{ x: keyX(c), z: keyZ(c) }] : [];
+  };
   const breadNow = (e: Empire): Facts['bread'] => {
     const producers = e.producers();
     const stall = producers.find((p) => p.kind === 'stall');
@@ -453,6 +458,9 @@ export function createGuide(o: {
             seen: hidden ? (x, z) => !hidden(x + 0.5, level(x, z) * CELL_H, z + 0.5) : undefined,
           },
           { x: keyX(stall.at), z: keyZ(stall.at) },
+          12,
+          // (Her stall itself, its counter, the fire: each one's ring kept clear.)
+          [{ x: keyX(stall.at), z: keyZ(stall.at) }, ...cellOfKey(stall.key), ...(o.source.fire ? [o.source.fire] : [])],
         );
       }
     }

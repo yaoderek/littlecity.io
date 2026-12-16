@@ -17,7 +17,7 @@ import { canApply } from '@/world/world';
 export const PAST_MORE: readonly string[] = [...PAST_ORCHARD, 'more'];
 
 /** Where the bread chain fits by her stall, as the guide plans it (but for what is in sight: no screen here). */
-export function breadPlanOf(st: Stage, stallAt: number): BreadPlan | null {
+export function breadPlanOf(st: Stage, stallAt: number, stallKey = ''): BreadPlan | null {
   const w = () => st.b.world;
   const level = (x: number, z: number): number => st.b.ground(x, z);
   return planBread(
@@ -34,10 +34,13 @@ export function breadPlanOf(st: Stage, stallAt: number): BreadPlan | null {
         const y = level(x, z);
         if (y <= 0) return false;
         const cell = key(x, y, z);
-        return canApply(w(), st.b.terrain, part === 'field' ? { type: 'placeFloor', cell, floor: 'garden' } : { type: 'placeBlock', cell, kind: BREAD_PIECE[part], color: 'auto', from: null }).ok;
+        return canApply(w(), st.b.terrain, part === 'field' ? { type: 'placeFloor', cell, floor: 'garden' } : { type: 'placeBlock', cell, kind: BREAD_PIECE[part] as 'windmill' | 'house', color: 'auto', from: null }).ok;
       },
     },
     { x: keyX(stallAt), z: keyZ(stallAt) },
+    12,
+    // (As the page keeps them: her stall itself, its counter, the fire, each one's ring clear.)
+    [{ x: keyX(stallAt), z: keyZ(stallAt) }, ...(stallKey.includes('@') ? [{ x: keyX(Number(stallKey.split('@')[1])), z: keyZ(Number(stallKey.split('@')[1])) }] : []), st.fire],
   );
 }
 
@@ -47,12 +50,12 @@ export function breadPlanOf(st: Stage, stallAt: number): BreadPlan | null {
  * are what the next part costs. Returns the plan and where the camera looks (over the stall and the chain).
  */
 export function breadTown(st: Stage, upTo: BreadPart | null, look: { x: number; z: number; zoom: number }): { plan: BreadPlan | null; look: { x: number; z: number; zoom: number } } {
-  const { built, stall } = stallTown(st);
+  const { built, stall: stallId } = stallTown(st);
   for (let i = 0; i < 1600 && st.e.gold <= 0; i++) st.tick(0.25);
   st.tick(2);
   st.look();
-  const stallAt = st.e.producers().find((p) => p.kind === 'stall')?.at;
-  const plan = stallAt === undefined ? null : breadPlanOf(st, stallAt);
+  const stall = st.e.producers().find((p) => p.kind === 'stall');
+  const plan = stall === undefined ? null : breadPlanOf(st, stall.at, stall.key);
   const order: BreadPart[] = ['field', 'mill', 'bakery'];
   const lay = upTo === null ? order : order.slice(0, order.indexOf(upTo));
   if (plan) {
@@ -74,7 +77,7 @@ export function breadTown(st: Stage, upTo: BreadPart | null, look: { x: number; 
   st.grant({ setBlocks: upTo === 'field' ? 1 : upTo === 'mill' ? 2 : upTo === 'bakery' ? 1 : 2 });
   st.tick(0.5);
   st.look();
-  const town = overTown(st, built, stall, look);
+  const town = overTown(st, built, stallId, look);
   if (!plan) return { plan, look: town };
   // Between the stall and the chain.
   const x = (town.x + plan.mill.x + 0.5) / 2, z = (town.z + plan.mill.z + 0.5) / 2;

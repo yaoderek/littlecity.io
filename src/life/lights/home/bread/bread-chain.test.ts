@@ -66,7 +66,7 @@ describe('the bread chain on seed 7', () => {
     expect(after.stall).toBeGreaterThan(before.stall);
     expect(after.rate).toBeGreaterThan(before.rate);
     // The pace, for the order's Result.
-    console.log(`bread on seed 7: orchard sold at ${before.played.toFixed(0)} s of play, ${before.rate.toFixed(3)} g/s (stall ${before.stall.toFixed(3)}); loaves at the stall ${t} s after the House; then ${after.rate.toFixed(3)} g/s (stall ${after.stall.toFixed(3)})`);
+    console.log(`bread on seed 7: orchard sold at ${(before.played ?? 0).toFixed(0)} s of play, ${before.rate.toFixed(3)} g/s (stall ${before.stall.toFixed(3)}); loaves at the stall ${t} s after the House; then ${after.rate.toFixed(3)} g/s (stall ${after.stall.toFixed(3)})`);
   });
 });
 

@@ -11,7 +11,7 @@
 // for that one), and one of them is open ground for its door. What she has built already counts: a plan that holds
 // her field (or her Windmill) is taken before any other, so the plan follows her hand. The nearest to her stall wins
 // among the rest (its loaves walk there: a short walk carries all of them), in sight first; never on the ring of
-// squares round the stall (its counter, and the way up to it).
+// squares round the stall, its counter (the way up to it) or the fire.
 // Pure: the ground comes in as functions, the plan goes out as columns. Owner: Slice.
 
 export type BreadPart = 'field' | 'mill' | 'bakery';
@@ -57,8 +57,11 @@ function layouts(x: number, z: number): { mill: { x: number; z: number }; bakery
   return out;
 }
 
-/** The nearest bread chain that fits within `reach` columns of `from` (her stall), or null. */
-export function planBread(g: BreadGround, from: { x: number; z: number }, reach = 12): BreadPlan | null {
+/**
+ * The nearest bread chain that fits within `reach` columns of `from` (her stall's counter), or null. `keep`: columns
+ * whose ring is kept clear (her stall itself, its counter, the fire); `from` by default.
+ */
+export function planBread(g: BreadGround, from: { x: number; z: number }, reach = 12, keep: readonly { x: number; z: number }[] = [from]): BreadPlan | null {
   let best: BreadPlan | null = null, bestScore = Infinity;
   const fx = Math.floor(from.x), fz = Math.floor(from.z);
   const fit = (c: { x: number; z: number }, part: BreadPart, y: number): 0 | 1 | -1 => {
@@ -100,7 +103,7 @@ export function planBread(g: BreadGround, from: { x: number; z: number }, reach 
         if (!clear || !door) continue;
         const all = [...field, l.mill, l.bakery];
         // (Her stall's own ring is kept clear: its counter and the way up to it.)
-        if (all.some((c) => Math.abs(c.x - fx) <= 1 && Math.abs(c.z - fz) <= 1)) continue;
+        if (all.some((c) => keep.some((k) => Math.abs(c.x - Math.floor(k.x)) <= 1 && Math.abs(c.z - Math.floor(k.z)) <= 1))) continue;
         const hidden = g.seen ? all.filter((c) => !g.seen!(c.x, c.z)).length : 0;
         const score = Math.hypot(l.bakery.x - from.x, l.bakery.z - from.z) + hidden * 6 - (built + m + b) * 40;
         if (score < bestScore) {
