@@ -2,7 +2,7 @@
 // every hull on the screen and of the others. (The click is the helm job's `askHelm`: src/empire/jobs/helm.test.ts.)
 import { describe, expect, test } from 'vitest';
 import type { FleetShipView } from './fleet.rules';
-import { PIER_HELM, pierHelmShips, pointedAt, standTags, type Rect } from './pier-helm';
+import { hullRing, PIER_HELM, pierHelmShips, pointedAt, standTags, type Rect } from './pier-helm';
 
 const ship = (ship: number | 'first', o: Partial<FleetShipView> = {}): FleetShipView => ({
   ship, key: ship === 'first' ? 'first' : `cog-${ship}`, kind: ship === 'first' ? 'first' : 'cog', x: 0, z: 0, heading: 0,
@@ -11,11 +11,13 @@ const ship = (ship: number | 'first', o: Partial<FleetShipView> = {}): FleetShip
 const meets = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 describe('her ships at her pier', () => {
-  test('one tag a ship lying at her pier with its helm free; none out, none at the helm, never the first boat; none while she is at a helm', () => {
-    const all = [ship('first'), ship(1), ship(2, { out: true }), ship(3, { helm: true }), ship(4, { kind: 'galleon', key: 'galleon-4' })];
-    expect(pierHelmShips(all, false).map((s) => s.ship)).toEqual([1, 4]);
+  test('a tag for every ship of hers wherever she lies (out, following, the first boat) but the one at the helm and the wheel\'s; none while she is at a helm', () => {
+    const all = [ship('first'), ship(1), ship(2, { out: true }), ship(3, { helm: true }), ship(4, { kind: 'galleon', key: 'galleon-4' }), ship(5, { out: true, following: true }), ship(6, { x: NaN })];
+    expect(pierHelmShips(all, false).map((s) => s.ship)).toEqual([1, 2, 4, 5]);
+    // (The wheel over a cog she last sailed: the first boat gets a tag of her own.)
+    expect(pierHelmShips(all, false, 1).map((s) => s.ship)).toEqual(['first', 2, 4, 5]);
     expect(pierHelmShips(all, true)).toEqual([]);
-    expect(pierHelmShips(Array.from({ length: 10 }, (_, i) => ship(i + 1)), false)).toHaveLength(PIER_HELM.cap);
+    expect(pierHelmShips(Array.from({ length: 20 }, (_, i) => ship(i + 1)), false)).toHaveLength(PIER_HELM.cap);
   });
 
   test('each tag clear of every hull and of the others, lifted off the ships lying side by side', () => {
@@ -36,5 +38,15 @@ describe('(Sea 22b) the tag over the ship under the pointer', () => {
     expect(pointedAt({ x: 95, y: 50 }, [a, b])).toBe(1);
     expect(pointedAt({ x: 300, y: 50 }, [a, b])).toBe(-1);
     expect(pointedAt(null, [a, b])).toBe(-1);
+  });
+});
+
+describe('her outline on the water', () => {
+  test('round her hull a little wide, narrower toward the bow than astern', () => {
+    const pts = hullRing(4, 2);
+    expect(Math.max(...pts.map(([u]) => u))).toBeGreaterThan(2);
+    expect(Math.max(...pts.map(([, v]) => v))).toBeGreaterThan(1);
+    const across = (near: number): number => Math.max(...pts.filter(([u]) => Math.abs(u - near) < 0.6).map(([, v]) => Math.abs(v)));
+    expect(across(1.6)).toBeLessThan(across(-1.6));
   });
 });
