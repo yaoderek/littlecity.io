@@ -61,13 +61,13 @@ describe('life follows the view', () => {
     const rule = defineRule<{ n: number }>({
       id: 'L-F.gulls', part: 'life', tier: 1, priority: 40,
       find: () => [{ anchor: 0, data: { n: 0 } }, { anchor: 1, data: { n: 1 } }],
-      apply: (c, out) => void out.actor({ type: 'gull', at: null, params: { spot: c.data.n } }),
+      apply: (c, out) => void out.actor({ type: 'gull', at: null, params: { home: c.data.n } }),
     });
     const t = resolveTown(emptyWorld(9), terrain, { rules: [rule] });
     const steps = new Map<number, number>();
     const gull = defineBehaviour({
       actor: 'gull',
-      create: (item) => ({ spot: Number(item.params?.spot ?? 0), n: 0 }),
+      create: (item) => ({ spot: Number(item.params?.home ?? 0), n: 0 }),
       update: (s, _dt, _sig, ctx) => {
         steps.set(s.spot, ++s.n);
         const [x, z] = s.spot === 0 ? [30, 40] : [200, 200];
