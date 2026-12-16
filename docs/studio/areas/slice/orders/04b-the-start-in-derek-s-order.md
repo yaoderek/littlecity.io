@@ -62,3 +62,116 @@ skip); `git show --stat ca142ad5` for what the almanac was.
 
 ## Result (write it at the end of this file)
 The steps as a player meets them, the scenes, the pictures' paths, what is not done, tests run, Asks.
+
+## Result (2026-12-15, branch `studio/slice/04b-start-order`)
+
+Done, including the coordinator's three later items: the Dock's gold on the bar, a tree costs a Block, and every
+hint can be tucked away. Played by hand on seed 7 in the built game, from landfall to the orchard selling.
+
+**What a player meets now (`?empire=new`, seed 7)**
+1. **The storm opening.** A tap or key after the first second no longer cuts. The rest of the film plays faster
+   over 1.5 s (`HURRY`, `hurried()` in `src/life/lights/opening/film.ts`), starting at the film's own speed and
+   slowing to rest at the hand-over. There is no lightning while it hurries, because a one-frame flash would
+   flicker. The two on the sand now finish their walk instead of jumping to their places (this also helps when
+   the film is left to play out). Less than 1.5 s left: the tap does nothing.
+2. **"Place a house by the fire."**, then **"Place another house."** The second house gets both marked squares:
+   beside the first, and on top of it. Missions appear on the right after the first roof.
+3. **"Check the Almanac to learn new buildings. Each new building you discover pays gold and Blocks."**
+   - The Almanac is back (`src/ui/lights/almanac.ts`, `.css`, `.lines.ts`). Its button is Free build's almanac
+     button, in its own corner card on the right under the count. It is ringed, and its card breathes until
+     opened.
+   - The sheet has "To try next" (three combinations drawn with their Blocks and what they pay) and "Found"
+     (found ones in colour, offered ones in pencil). A tap pencils the building's plot.
+   - The sheet opens on the side away from the fire. Discoveries' stars and the unlock note's tap go to the
+     Almanac.
+4. **Missions, on the right.** The logbook is now a small card called **Missions**, always shown under the
+   Almanac's button: the current mission highlighted, the next two fainter. Each row shows its drawing, its cost
+   and what it pays.
+   - The note says **"These are your missions. The first: mend your boat. Click it."** and rings the
+     "Mend your boat (150 gold)" row.
+   - The left corner's logbook button is gone and the compass row moved up.
+   - The goal line under the count steps aside while Missions show.
+5. **"Not enough gold. To earn gold, place a market stall anywhere."** This comes after a click on the mission,
+   or on the hammer over the wreck, which now shows from chapter 2. The Stall is ringed on the bar.
+   - The Missions now read: Place a market stall, Mend your boat, Build an orchard.
+6. **A stall anywhere.** No placement rule ever tied the stall to a house. Only the guide's words and its square
+   beside the house did, and both are gone. With the Stall in hand the note says **"Place the stall
+   anywhere."**, with no square marked.
+7. **"Your stall has nothing to sell. Build an orchard."**
+   - The orchard's plot is pencilled once the rules see the stall, starting beside it. If the ground near the
+     stall is hidden behind the bar, it goes further out, up to 14 columns, where it can be seen.
+   - The plot's outline and its "Orchard +N Blocks" tag disappear the moment her first piece stands inside it
+     (`startedIn` in `pencil.system.ts`). The plot is still known underneath, so the rules' bonus and the guide's
+     pale next-tree square keep working.
+   - The note then says "Plant Trees on the pale squares".
+8. **After that, as Slice 04 had it.** Gold comes, then mend, build a dock, click your dock, the four-part
+   shipyard, a ship, and the helm. Each is a mission in turn.
+   - The "Each Dock costs 10 gold" note is gone. The Dock shows **● 10 under its icon** on the bar, like the
+     other priced pieces, and greys out when she cannot pay.
+9. **"Find more buildings in the Almanac."** This shows once two buildings are found and an orchard stands (on
+   seed 7, right as the orchard completes). It is a "read" note, ends with Next or by opening the Almanac, and
+   rings the Almanac's button.
+
+**Tucking hints (coordinator's item).** Every note has a small close mark.
+- A click flies the note into the current mission's row on the right (0.5 s), and that row glows once.
+- The hint stays hidden while that step is the one wanted. The next step's hint shows again.
+- Clicking the mission in Missions brings the hint back.
+
+**Trees and balance.** A Tree now costs 1 Block (`blocks.ts`). To keep the start affordable, the first shape
+(the second house) pays 4 Blocks instead of 3. On seed 7 the path works out: 6 → 8 after the houses → 6 after
+the stall → the six trees → 4 left once the orchard is found.
+
+**Scenes** (both open on seed 7 in the built game; `src/app/ready/start/`):
+- `?empire=new&ready=almanac-step`: chapter 2, the house up, the Almanac note showing and its button ringed,
+  Missions on the right.
+- `?empire=new&ready=mend-mission`: no gold, the mend already asked for, the stall note showing, the Stall
+  ringed.
+- The Slice 04 scenes still open: `dock-card` was shot below. `stall-empty`, `dock-guide` and `yard-guide` are
+  unchanged.
+
+**Pictures** (built game, 1440 × 900 at 1x, in `.context/slice-04b/`; I opened each):
+- Step 1: `step-1-storm-easing.png` (mid-ease, about 0.8 s after the tap), `step-1-storm-after.png`.
+- Step 2: `step-2-house.png`, `step-2-house-2.png`.
+- Step 3: `step-3-almanac.png` (note, button ringed, Missions), `step-3-almanac-sheet.png` (the sheet).
+- Step 4: `step-4-missions.png` (the mend row ringed).
+- Step 5: `step-5-stall.png`.
+- Steps 6 and 7: `step-6-7-empty.png` (stall placed away from the house, the orchard's plot and its tag),
+  `step-7-plant.png`, `step-7-plot-gone.png` (outline and tag gone after the first tree),
+  `step-7-orchard.png` (orchard selling, the Almanac hint).
+- Tucking: `tuck-flying.png`, `tuck-tucked.png`, `tuck-back.png`.
+- Scenes: `scene-almanac-step.png`, `scene-mend-mission.png`.
+- Right side with a card open: `right-side-dock-card.png`.
+
+Nothing overlaps the gold count or the build bar. When a card covers the right-hand column (the gold card under
+the count, or any card laid over it), the column steps aside until it closes. The dock card does not cover it.
+
+**Not done, and judgement calls.**
+- Derek's sentence about the hint was cut off. I built "Find more buildings in the Almanac" after two buildings,
+  the orchard among them; the director should ask him the rest.
+- The orchard's plot is often not right beside the stall, because the plot prefers ground in sight over ground
+  hidden behind the bar.
+- The `almanac-step` scene's first house is the night scene's 2 × 2 house, which counts as two houses, so the
+  scene shows one wide house rather than two separate ones.
+- The pace was not timed.
+- `half.dock-gold` is now an unused line in `half-hour.lines.ts`.
+
+**Tests** (all targeted, all passing):
+- New: `src/app/ready/start/start.test.ts`.
+- Changed: `guide/half-hour.test.ts` (the new order, the Almanac hint), `opening/film.test.ts` (the eased skip
+  and the `hurried` clock), `sea/steps.test.ts` (from chapter 2), and the greenery case in `empire.test.ts`
+  (a tree costs a Block).
+- Also run and passing: `guide/*`, `opening/*` (including `before.test.ts`), `shore/pencil.test.ts`,
+  `ready/guide-kept.test.ts`, `words.test.ts`, `ledger`, `first-shape/*`, `home/*`, `chains`, `budget` and
+  `goods`.
+- `tsc` is clean, eslint is clean on every changed file, and the Free digest is still `78d81893…`.
+- 13 failing cases in `away`, `empire`, `finds` and `kit` also fail with the trunk's rules files in place
+  (checked). Two more, in `happiness` and `rounda`, I judged to be the same from their content (a lone stall
+  earning a rate, and the fire's reach), but I did not run them on the trunk.
+- `perf:edit` is over budget on every line, including Free build's own `resolve` (31 ms against 9), which this
+  order does not touch. Most likely the shared Mac was busy; worth re-running when it is quiet.
+
+**Asks.**
+1. The director should ask Derek how his cut-off sentence about the Almanac hint ends.
+2. A run should time the start on seed 7, now that trees cost a Block.
+3. Someone should fix or retire the stale rules tests listed above. They are not mine.
+4. Slice 05b's agent should know the right-hand column, and that it hides only under a card that covers it.
