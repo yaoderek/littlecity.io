@@ -27,6 +27,7 @@ import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import { billowSails } from '@/life/lights/ships/billow';
 import { addTodos } from '@/life/lights/todo';
+import { lookingFrom } from '../../sight';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import lines from './red-pair.lines';
@@ -262,7 +263,7 @@ export default defineSystem<State>({
     st.untodo ??= addTodos(st.stage, () => {
       const m = rp.mission();
       if (!m) return [];
-      const b = seaOf(st.stage)?.voyage.boat;
+      const b = lookingFrom(st.stage);
       const lead = !!b && rp.inSight(b.x, b.z).some((x) => x.pair === m.pair && !x.sunk);
       return [{ id: 'red-pair', text: lines.line('red-pair.mission', { n: m.of - m.afloat, of: m.of }), picture: 'cannon', at: m.at, hint: lines.line('red-pair.hint'), lead }];
     });

@@ -46,6 +46,7 @@ import { eyeToScreen } from '../../sea/eye';
 import { sayAtSea, seaOf } from '../../sea/show';
 import { passLine } from '../../tag/passing';
 import { addTodos } from '../../todo';
+import { lookingFrom } from '../sight';
 import { appView, rough } from '../../view';
 import lines from './towers.lines';
 import towers, { TOWER, type Towers } from './towers.rules';
@@ -335,7 +336,7 @@ export default defineSystem<State>({
       const n = api.count().taken;
       const text = n === 0 ? lines.line('towers.mission') : lines.line('towers.mission-n', { n: n % TOWER.chest.every, of: TOWER.chest.every });
       // (Fighting 16) A standing tower that has seen her, with her ship in its sight: the Missions' first line ashore too.
-      const b = seaOf(st.stage)?.voyage.boat;
+      const b = lookingFrom(st.stage);
       const lead = !!b && !api.taken(p.id) && Math.hypot(p.x - b.x, p.z - b.z) <= TOWER_WATCH.sight + 6;
       return [{ id: 'towers', text, picture: 'tower', at: { x: p.x, z: p.z }, hint: lines.line('towers.hint'), lead }];
     });

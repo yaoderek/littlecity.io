@@ -28,6 +28,7 @@ import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import { billowSails } from '@/life/lights/ships/billow';
 import { addTodos } from '@/life/lights/todo';
+import { lookingFrom } from '../../sight';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import duel from '../../duel/duel.rules';
@@ -263,7 +264,7 @@ export default defineSystem<State>({
       if (!m) return [];
       const text = m.frigates > 0 ? lines.line('grey-navy.mission', { n: m.of - m.frigates, of: m.of }) : lines.line('grey-navy.mission-line');
       // (Fighting 16) While its patrol is in sight it leads the Missions ashore too.
-      const b = seaOf(st.stage)?.voyage.boat;
+      const b = lookingFrom(st.stage);
       const lead = !!b && nv.inSight(b.x, b.z).some((x) => x.patrol === m.patrol && !x.sunk);
       return [{ id: 'grey-navy', text, picture: 'cannon', at: m.at, hint: lines.line('grey-navy.hint'), lead }];
     });
