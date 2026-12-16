@@ -68,8 +68,9 @@ export function findPieceYards(w: YardWorld, water: (x: number, z: number) => bo
   const col = (x: number, z: number): number => x + z * 4096;
   /** The house columns: lowest house block standing on nothing, and how many house blocks rise from it. */
   const houses = new Map<number, { y: number; n: number }>();
-  for (const [c, b] of w.blocks) {
-    if (b.ruin) continue;
+  // (Platform 18) forEach: a for-of made a pair for every piece of the whole world, on every look.
+  w.blocks.forEach((b, c) => {
+    if (b.ruin || (b.kind !== 'dock' && b.kind !== 'house')) return;
     const x = keyX(c), y = keyY(c), z = keyZ(c);
     if (b.kind === 'dock' && y === 0 && !taken.has(c) && mine([c])) docks.add(col(x, z));
     if (b.kind === 'house' && !w.blocks.has(key(x, y - 1, z)) && mine([c])) {
@@ -77,7 +78,7 @@ export function findPieceYards(w: YardWorld, water: (x: number, z: number) => bo
       while (w.blocks.get(key(x, y + n, z))?.kind === 'house') n++;
       if (!w.blocks.has(key(x, y + n, z))) houses.set(col(x, z), { y, n });
     }
-  }
+  });
   const dock = (x: number, z: number): boolean => docks.has(col(x, z));
   const land = (x: number, z: number): boolean => !water(x, z) && !dock(x, z);
   const used = new Set<number>();

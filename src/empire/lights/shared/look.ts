@@ -136,8 +136,13 @@ export function installLook(ctx: Ctx): void {
     ctx.bridgeSquares = new Set();
     if (ctx.isWater) {
       const water = ctx.isWater;
-      for (const [c, f] of w.floors) if ((f === 'path' || f === 'plaza') && water(keyX(c), keyZ(c)) && own.mine([c])) ctx.bridgeSquares.add(ctx.colOf(c));
-      for (const [c, b] of w.blocks) if (b.kind === 'arch' && water(keyX(c), keyZ(c)) && !isWorlds(b.seq, s)) ctx.bridgeSquares.add(ctx.colOf(c));
+      // (Platform 18) Walks over the whole world's pieces as forEach: a for-of made a pair for every piece, every look.
+      w.floors.forEach((f, c) => {
+        if ((f === 'path' || f === 'plaza') && water(keyX(c), keyZ(c)) && own.mine([c])) ctx.bridgeSquares.add(ctx.colOf(c));
+      });
+      w.blocks.forEach((b, c) => {
+        if (b.kind === 'arch' && water(keyX(c), keyZ(c)) && !isWorlds(b.seq, s)) ctx.bridgeSquares.add(ctx.colOf(c));
+      });
     }
     if (ctx.bridgeSquares.size > 0) s.bridgeBuilt = true;
     const owed = ctx.bridgeGold(ctx.bridgeSquares);
@@ -148,7 +153,9 @@ export function installLook(ctx: Ctx): void {
     // (Slice 04) Her Docks cost gold besides their Block (sea/rules.ts `dockCharge`).
     if (ctx.isWater) {
       let docks = 0;
-      for (const [c, b] of w.blocks) if (b.kind === 'dock' && keyY(c) === 0 && !b.ruin && !isWorlds(b.seq, s) && own.mine([c])) docks++;
+      w.blocks.forEach((b, c) => {
+        if (b.kind === 'dock' && keyY(c) === 0 && !b.ruin && !isWorlds(b.seq, s) && own.mine([c])) docks++;
+      });
       ctx.dockCharge(docks);
     }
     // Trees the woodcutter may fell: in the light, not part of a producer (an orchard's trees) and not a find's
@@ -157,11 +164,12 @@ export function installLook(ctx: Ctx): void {
     for (const p of all) for (const c of p.cells) working.add(c);
     const timber = [...ctx.findsById.values()].filter((f) => f.kind === 'timber');
     ctx.trees = [];
-    for (const [cell, b] of w.blocks) {
-      if (b.kind !== 'tree' || b.ruin || working.has(cell) || (mask && !mask.clear(keyX(cell), keyZ(cell)))) continue;
-      if (timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2)) continue;
-      ctx.trees.push(cell);
-    }
+    const trees = ctx.trees;
+    w.blocks.forEach((b, cell) => {
+      if (b.kind !== 'tree' || b.ruin || working.has(cell) || (mask && !mask.clear(keyX(cell), keyZ(cell)))) return;
+      if (timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2)) return;
+      trees.push(cell);
+    });
     ctx.walks = findWalks(ctx.found, ctx.homeList, dressing?.nav ?? null);
     ctx.lastMask = mask;
     ctx.halls = 0;

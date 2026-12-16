@@ -1,7 +1,7 @@
 // Shared helpers for the core facts (not a fact file itself). Everything
 // here reads only the Facts base (world, terrain, kinds, structures).
 
-import { columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, SIZE_X, SIZE_Y, SIZE_Z, type CellKey, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import { columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, SIZE_Y, type CellKey, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { KINDS } from '@/core/kinds';
 import { MAT } from '@/core/world';
 import type { Facts } from './api';

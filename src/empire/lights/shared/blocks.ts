@@ -71,14 +71,15 @@ export interface Spent {
 /** The cost of every piece the player placed (not the world's own, ./own.ts `isWorlds`; edges not in `naturalEdges`). */
 export function spentIn(world: World, mine: Mine, naturalEdges: ReadonlySet<EdgeKey>): Spent {
   const out: Spent = { blocks: 0, squares: 0, specials: {}, ruins: new Map() };
-  for (const [cell, b] of world.blocks) {
-    if (isWorlds(b.seq, mine)) continue;
+  // (Platform 18) forEach: a for-of made a pair for every piece of the whole world, on every look.
+  world.blocks.forEach((b, cell) => {
+    if (isWorlds(b.seq, mine)) return;
     const c = blockCost(b.kind, world.blocks.get(below(cell)));
     out.blocks += c.blocks;
     out.squares += c.squares;
     if (c.special) out.specials[c.special] = (out.specials[c.special] ?? 0) + 1;
     if (b.ruin) out.ruins.set(cell, c);
-  }
+  });
   for (const e of world.edges.keys()) if (!naturalEdges.has(e)) out.squares++;
   return out;
 }
