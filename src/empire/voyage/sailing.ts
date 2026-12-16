@@ -222,18 +222,21 @@ export function overlapOf(a: HullBox, b: HullBox): number {
   return depthOf(a, b, CA, CB);
 }
 
-const segGap = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
-  const vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
-  const k = len > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len)) : 0;
-  return Math.hypot(px - ax - vx * k, pz - az - vz * k);
-};
-/** Each corner of `p` to each side of `q` (corners in order round), the least. */
+/**
+ * Each corner of `p` to each side of `q` (corners in order round), the least: the corner's distance to the nearest point
+ * of the side (all in one function, so no number is boxed to pass it on).
+ */
 function cornerGap(p: Float64Array, q: Float64Array, g: number): number {
-  for (let j = 0; j < 8; j += 2)
+  for (let j = 0; j < 8; j += 2) {
+    const px = p[j]!, pz = p[j + 1]!;
     for (let i = 0; i < 4; i++) {
       const n = ((i + 1) % 4) * 2;
-      g = Math.min(g, segGap(p[j]!, p[j + 1]!, q[2 * i]!, q[2 * i + 1]!, q[n]!, q[n + 1]!));
+      const ax = q[2 * i]!, az = q[2 * i + 1]!, bx = q[n]!, bz = q[n + 1]!;
+      const vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
+      const k = len > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len)) : 0;
+      g = Math.min(g, Math.hypot(px - ax - vx * k, pz - az - vz * k));
     }
+  }
   return g;
 }
 /** (Sea 18, the duel's, moved here) Water between two hulls (columns, edge to edge); below 0 they overlap (by `overlapOf`). */

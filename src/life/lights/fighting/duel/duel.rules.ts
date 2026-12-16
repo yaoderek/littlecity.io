@@ -582,8 +582,14 @@ export default defineRules<DuelBag, Duel>({
      */
     function shoulder(f: Foe): boolean {
       const h = f.heading ?? 0;
+      // (Platform 25) Every armed foe afloat (a wonder's every gun too) against each ship of hers, each frame: two hulls
+      // whose middles lie farther apart than both their half-diagonals (and a margin) cannot touch, and are passed by
+      // before their rectangles are made.
+      const fb = boxOfFoe(f), fr = Math.hypot(fb.long, fb.beam) / 2;
       for (const o of seen) {
-        if (hullGap(boxOfFoe(f), boxOfShip(o)) >= 0) continue;
+        const [ol, ob] = hullBoxOf(o.craft), far = fr + Math.hypot(ol, ob) / 2 + 0.5;
+        if (Math.abs(f.x - o.x) > far || Math.abs(f.z - o.z) > far) continue;
+        if (hullGap(fb, boxOfShip(o)) >= 0) continue;
         const [hx, hz] = directionOf(o.heading);
         const side = (f.x - o.x) * -hz + (f.z - o.z) * hx >= 0 ? 1 : -1, along = (f.x - o.x) * hx + (f.z - o.z) * hz >= 0 ? 1 : -1;
         for (const [ux, uz] of [[-hz * side, hx * side], [hx * along, hz * along], [hz * side, -hx * side]] as const)
