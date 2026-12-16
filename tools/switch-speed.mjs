@@ -8,6 +8,8 @@
 //   tools/turn.sh gpu node tools/switch-speed.mjs --dist .context/p24/dist-before [--port 5393] [--scene voyage]
 //        [--dpr 1] [--rounds 2] [--label before] [--save-profile dir] [--sail-seconds 12] [--fast 4] [--shots dir]
 //        [--only helm,leave,…] [--quality 0] [--gc]   (Platform 25: each window's garbage collection pauses)
+//        [--upload-stacks] [--elsewhere [x,y]]   (Platform 25: where each big upload came from; the wheel in from the
+//        whole chart over another place, at the screen point x,y)
 //
 // For each switch: its window's frame gaps (worst, over 50, over 100), the longest JS stretches from a CPU profile of
 // that window (no idle between samples), each with the functions it went to. A stretch is what one frame (or one
@@ -217,6 +219,30 @@ try {
     );
     // M again: back down to the 3D view.
     await step(`unmap-${round}`, key('m'), 3);
+    // (Platform 25) `--elsewhere`: the map again, out to the whole chart, then the wheel in over another part of it
+    // (a place not built) until the 3D view comes back there.
+    if (flags.elsewhere) {
+      await page.keyboard.press('m');
+      await page.waitForTimeout(1200);
+      for (let i = 0; i < 12; i++) {
+        await page.mouse.wheel(0, 240);
+        await page.waitForTimeout(100);
+      }
+      await page.waitForTimeout(1500);
+      const [ex, ey] = String(flags.elsewhere === true ? '980,330' : flags.elsewhere).split(',').map(Number);
+      await page.mouse.move(ex, ey);
+      await step(
+        `elsewhere-${round}`,
+        async () => {
+          for (let i = 0; i < 40; i++) {
+            await page.mouse.wheel(0, -240);
+            await page.waitForTimeout(90);
+            if (await page.evaluate(() => !window.__lc.view.nav.map().on)) break;
+          }
+        },
+        5,
+      );
+    }
     // F: fly mode, a little flying with W, then Escape lands.
     await step(`fly-${round}`, key('f'), 3);
     await step(

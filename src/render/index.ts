@@ -77,7 +77,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
-import { chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -1024,6 +1024,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let pending = new Set<StructureId>();
   /** (Platform 16) Big pieces part drawn: their generators' steps, kept between frames (stepStructure). */
   /** (Platform 23) The big world's shares of each frame's spare time (./frame-work.ts). */
+  // (Platform 25) Coming down from the map onto a place not built: the stream's share while the map gives way.
+  const landShare = new FrameShare(LAND_MS);
   const streamShare = new FrameShare(STREAM_MS), rebuildShare = new FrameShare(REBUILD_BUDGET_MS), fitShare = new FrameShare(1), farShare = new FrameShare(3);
   const drawing = new Map<StructureId, { hash: number; it: Iterator<unknown, GenOutput>; ms: number; out?: GenOutput; packing?: Generator<void, Packed, void> }>();
   /** Milliseconds the last frame spent building what waited (ViewApi.spreadMs). */
@@ -1694,6 +1696,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** (Platform 24) Milliseconds a frame may spend sending far chunks back to their silhouettes. */
   const LEAVE_MS = 3;
+  /**
+   * (Platform 25) The map giving way to the 3D view over a place not built yet (the wheel in from the whole chart onto
+   * another part of it): the change waits at LAND_HOLD_K (still straight overhead, the map mostly over the world) while
+   * a chunk within SNAP of where it comes down is missing, at most LAND_HOLD_S seconds, and the stream builds them
+   * LAND_MS a frame meanwhile. What was missing when the 3D view came whole was built in one frame (20 chunks, 220 ms).
+   */
+  let nearMissing = false;
+  let landHeld = 0;
   /** (Platform 24) The flat map shows, is coming or is going (the 3D world is not what is looked at). */
   const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
   /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
@@ -1743,8 +1753,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     }
     const t0 = performance.now();
-    // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame.
-    const streamMs = streamShare.budget(t0);
+    // (Platform 25) The map giving way: whether a chunk near where it comes down is still to be built (or coming in).
+    const near = (c: Chunk): boolean => Math.hypot(chunkDistance(c, x, z), lift) <= SNAP;
+    nearMissing = charting && ((plan.enter[0] !== undefined && near(plan.enter[0])) || (arriving !== null && near(arriving.chunk)));
+    // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame. (Platform 25)
+    // While the map gives way over a place not built, LAND_MS.
+    const landing = charting && nearMissing;
+    const streamMs = landing ? landShare.budget(t0) : streamShare.budget(t0);
     let i = 0;
     while (performance.now() - t0 < streamMs) {
       if (!arriving) {
@@ -1753,7 +1768,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         bringIn(plan.enter[i]!, next);
       }
       const k = chunkKey(arriving!.chunk);
-      if (!stepArrival(next, STREAM_MS - (performance.now() - t0))) break;
+      if (!stepArrival(next, (landing ? streamMs : STREAM_MS) - (performance.now() - t0))) break;
       changed.push(k);
     }
     stepFar();
@@ -2598,7 +2613,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         }
       }
       // The change between the 3D view and the map runs on its own clock once started (sea/plan.ts).
-      const sw = worldMapOn() ? stepMap(mapSw, goal.zoom, aspect(), dt) : MAP_OFF;
+      let sw = worldMapOn() ? stepMap(mapSw, goal.zoom, aspect(), dt) : MAP_OFF;
+      // (Platform 25) Coming down over a place not built: the change waits overhead while the near chunks come in.
+      if (streaming && !sw.on && mapSw.k >= LAND_HOLD_K && sw.k < LAND_HOLD_K && nearMissing && landHeld < LAND_HOLD_S) {
+        sw = mapSw.k === LAND_HOLD_K && !mapSw.on ? mapSw : { on: false, k: LAND_HOLD_K };
+        landHeld += dt;
+      } else if (sw.on || sw.k === 0) landHeld = 0;
       const swChanged = sw !== mapSw;
       const swStarted = mapMoving(sw) && (!mapMoving(mapSw) || sw.on !== mapSw.on);
       mapSw = sw;
