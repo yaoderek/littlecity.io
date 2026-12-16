@@ -130,8 +130,10 @@ export default defineRules<TowersBag, Towers>({
     const take = (p: WorldPlace): void => {
       bag.taken.push(p.id);
       placesOf(ctx)?.finish(p.id);
+      // (A light of that id already wider, a chart's or a scene's, is kept as it is.)
+      const was = s.sea.seaLights.find((l) => l.id === `place:${p.id}`);
       s.sea.seaLights = s.sea.seaLights.filter((l) => l.id !== `place:${p.id}`);
-      s.sea.seaLights.push({ id: `place:${p.id}`, x: p.x + 0.5, z: p.z + 0.5, reach: TOWER.lit });
+      s.sea.seaLights.push({ id: `place:${p.id}`, x: p.x + 0.5, z: p.z + 0.5, reach: Math.max(TOWER.lit, was?.reach ?? 0) });
       leaveWreck(ctx, p.x + 0.5, p.z + 0.5, TOWER.stores);
       news.push({ id: p.id, what: 'taken', at: s.played });
       const due = Math.floor(bag.taken.length / TOWER.chest.every);

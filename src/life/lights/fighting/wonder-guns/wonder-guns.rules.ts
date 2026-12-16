@@ -18,7 +18,9 @@
 //
 // (World 11) A lookout tower (@/world/big/towers) is a guarded box too: its guns see farther (`sight`: they turn to
 // her and the pins say "!" at TOWER_WATCH.sight) and a ball on the tower or the rock right under it strikes them
-// (their hull TOWER_WATCH.gunR: a tower is three columns across).
+// (their hull TOWER_WATCH.gunR: a tower is three columns across). There are dozens of them across the chart: a
+// tower's gun is a foe only while a ship of hers is within its sight and WGUN.wake more (`awake`), so the far ones
+// cost the fight's rules nothing.
 //
 // (World 08) A guarded place of the chart (an outpost, an armed watchtower: @/world/big/places `isGuarded`) has
 // guns of blocks too, found and fought the same way: `guardedBoxes` is the one list looked through, the guarded
@@ -55,6 +57,8 @@ export const WGUN = {
   look: 3,
   /** Levels looked through for cannons (Babel's ledges and the Floating Isles' rims stand high: World 05). */
   levels: 64,
+  /** (World 11) Columns past its sight within which a lookout's gun is a foe (else it sleeps: no claim). */
+  wake: 12,
 } as const;
 
 /** The owner's name of its foes, and the start of each gun's id. */
@@ -183,6 +187,9 @@ export default defineRules<Record<string, never>, WonderGuns>({
     /** (Platform 17b) Bumped when a heading changes: the foes' claims are made again only then (or when guns fall). */
     let turned = 0;
     let claimed: { up: readonly WonderGun[]; turned: number; list: FoeClaim[] } | null = null;
+    /** (World 11) Lookout guns a ship of hers is near now (see the header): the only ones of them claimed. */
+    let awake = new Set<string>();
+    const sleeps = (g: WonderGun): boolean => g.sight !== WGUN.sight && !awake.has(g.id);
 
     const look = (): void => {
       const w = ctx.world;
@@ -229,7 +236,7 @@ export default defineRules<Record<string, never>, WonderGuns>({
         claimed = {
           up,
           turned,
-          list: up.map(
+          list: up.filter((g) => !sleeps(g)).map(
             (g): FoeClaim => ({
               id: g.id,
               x: g.x,
@@ -269,6 +276,7 @@ export default defineRules<Record<string, never>, WonderGuns>({
         stood = new Set(now);
         // Each gun's side to the nearest of her ships.
         const ships = now.length ? shipsSeen(ctx) : [];
+        const woke = new Set<string>();
         for (const g of now) {
           let best: { x: number; z: number } | null = null, d = Infinity;
           for (const o of ships) {
@@ -279,11 +287,19 @@ export default defineRules<Record<string, never>, WonderGuns>({
             }
           }
           if (!best) continue;
+          if (g.sight !== WGUN.sight) {
+            if (d > g.sight + WGUN.wake) continue;
+            woke.add(g.id);
+          }
           const hd = (headingOf(best.x - g.x, best.z - g.z) + 90) % 360;
           if (headings.get(g.id) !== hd) {
             headings.set(g.id, hd);
             turned++;
           }
+        }
+        if (woke.size !== awake.size || [...woke].some((id) => !awake.has(id))) {
+          awake = woke;
+          turned++;
         }
         if (blasts.length && blasts[0]!.at < s.played - 5) blasts = blasts.filter((b) => b.at >= s.played - 5);
         if (lost.length && lost[0]!.at < s.played - 60) lost = lost.filter((l) => l.at >= s.played - 60);

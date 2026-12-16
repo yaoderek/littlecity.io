@@ -6,6 +6,7 @@ import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
 import { make } from '@/world/big/geography/geography';
 import { SLOTS, slotBox } from '@/world/big/chart';
 import { REGIONS } from '@/world/big/regions';
+import { TOWERS } from '@/world/big/towers';
 import { chartPainter, chartWorld, coverOf, mapScale } from '@/render/worldmap';
 
 export interface LookOptions {
@@ -150,6 +151,15 @@ export function quick(o: LookOptions): { width: number; height: number; rgb: Uin
         dot(p.x, p.z + d, [220, 40, 40]);
       }
     }
+  }
+  // (World 11) The lookout towers: a diamond in their people's colour (the Red Sails' red, the Grey Court's slate), rimmed white.
+  for (const t of TOWERS) {
+    for (let dz = -4; dz <= 4; dz++)
+      for (let dx = -4; dx <= 4; dx++) {
+        const d = Math.abs(dx) + Math.abs(dz);
+        if (d <= 3) dot(t.x + dx, t.z + dz, t.people === 'red-sails' ? [200, 55, 40] : [55, 65, 90]);
+        else if (d === 4) dot(t.x + dx, t.z + dz, [255, 255, 255]);
+      }
   }
   if (o.stats) stats(g.height, size, [], o.log);
   return { width: size, height: size, rgb };

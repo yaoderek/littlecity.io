@@ -57,7 +57,7 @@ const STREAM = 140;
 const READ = 0.3;
 /** The brazier's size on a tower top (its tripod is 1.6 tall on the ground), and its fire's at rest and flared. */
 const BRAZIER = 0.55;
-const FIRE = { rest: 0.55, flare: 1.25, ease: 1.1 } as const;
+const FIRE = { rest: 1.0, flare: 3.2, ease: 1.1 } as const;
 /** The pole's size on a tower top (the Red Sails' is POLE_H tall on the ground), and where it stands off the middle. */
 const POLE_K = 0.5;
 const POLE_OFF = 0.3;
@@ -204,9 +204,9 @@ function drawFire(st: State, d: Drawn, api: Towers, dt: number, signals: Signals
   }
   if (!rough() && !out) {
     d.glow ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
-    const g = 1.4 + 1.6 * k;
-    d.glow.setMatrix(place(top.x, fy - 0.1, top.z, 0, g, g * 0.8, g, st.m));
-    d.glow.setParams(0.05 + 0.12 * k + 0.2 * dark * dark);
+    const g = 0.8 + 1.0 * k;
+    d.glow.setMatrix(place(top.x, fy + 0.3, top.z, 0, g, g * 0.8, g, st.m));
+    d.glow.setParams(0.04 + 0.14 * k + 0.16 * dark * dark);
   } else d.glow?.setMatrix(HIDDEN);
 }
 
@@ -311,10 +311,16 @@ function drawHand(st: State, api: Towers, dt: number): void {
     return;
   }
   const top = d?.top;
-  const at = top && eye && view?.canvas ? eyeToScreen(eye, [top.x, top.y + 1.4, top.z], view.canvas.clientWidth, view.canvas.clientHeight) : null;
-  h.el.hidden = !at;
-  // Its fingertip (the glove's, at the bottom middle of its 56 px box) just over the tower's top.
-  if (at) h.el.style.transform = `translate(${Math.round(at[0] - 28)}px, ${Math.round(at[1] - 56)}px)`;
+  const w = view?.canvas?.clientWidth ?? 0, ht = view?.canvas?.clientHeight ?? 0;
+  const over = top && eye ? eyeToScreen(eye, [top.x, top.y + 1.4, top.z], w, ht) : null;
+  // Its fingertip (the glove's, at the bottom middle of its 56 px box) just over the tower's top; with the top too
+  // near the screen's top, from below at its foot, the glove turned up (the guide's own way: guide.css).
+  const up = !!over && over[1] < 70;
+  const at = up && top && eye ? eyeToScreen(eye, [top.x, top.y - 3.2, top.z], w, ht) : over;
+  const on = !!at && at[0] > 0 && at[0] < w && at[1] > 0 && at[1] < ht;
+  h.el.hidden = !on;
+  h.el.classList.toggle('lc-guide-hand-up', up);
+  if (at && on) h.el.style.transform = `translate(${Math.round(at[0] - 28)}px, ${Math.round(up ? at[1] + 6 : at[1] - 56)}px)`;
 }
 
 export default defineSystem<State>({

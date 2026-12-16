@@ -327,6 +327,10 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   // (Neighbours 03b) The town in sight's stop keeps the last line of the first fold, not behind the story's.
   const town = rest.find((s) => s.id.startsWith('town-'));
   if (town && n > 1 && !shown.includes(town)) shown = [...shown.slice(0, n - 2), town];
+  // (World 11) So does a show's own mission (a lookout tower that has seen her: src/life/lights/fighting/towers),
+  // the town in sight's then on the line above it.
+  const show = rest.find((s) => s.id.startsWith('show-'));
+  if (show && n > 1 && !shown.includes(show)) shown = [...shown.filter((s) => s !== town).slice(0, n - 2 - (town && n > 2 ? 1 : 0)), ...(town && n > 2 ? [town] : []), show];
   return [first, ...shown.map((s) => rowOf(s, f))];
 }
 
