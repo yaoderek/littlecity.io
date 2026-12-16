@@ -1447,10 +1447,11 @@ export function createInterface(host: InterfaceHost): Interface {
   let dismissing = false;
   /** The press that is going on is an Alt-click with the mouse: it copies a look instead of building. */
   let copying = false;
-  const closePopups = (): boolean => {
+  /** `press`: by a press on the town (Empire's Almanac stays open: Slice 04c). */
+  const closePopups = (press = false): boolean => {
     const menuWasOpen = menu.isOpen;
     menu.close();
-    const lightsWasOpen = lightsUi?.closeAll() ?? false;
+    const lightsWasOpen = lightsUi?.closeAll(press ? { press } : undefined) ?? false;
     return tray.closePopups() || menuWasOpen || lightsWasOpen;
   };
   /** Closes everything that is open (menu, pop-ups, sliders, the guide); true if anything was. */
@@ -1465,7 +1466,7 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   const onCanvasDown = (e: PointerEvent): void => {
     recentre = null;
-    dismissing = closePopups();
+    dismissing = closePopups(true);
     copying = e.altKey && e.pointerType === 'mouse' && e.button === 0;
     lastUse.shift = e.shiftKey;
   };

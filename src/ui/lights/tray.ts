@@ -28,6 +28,8 @@ import type { Empire, Power, SpecialPiece } from './api';
 import { blockIcon } from './block-icon';
 import { COIN, goldHere } from './count';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
+import { contentOf } from '@/empire/lights/shared/content';
+import blockKinds, { type BlockKinds } from '@/life/lights/home/block-kinds/block-kinds.rules';
 import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
 import './lights.css';
 
@@ -58,6 +60,17 @@ export interface LightsTray extends TrayOptions {
   /** What is on it (tests, the console). */
   debug(): { blocks: string; prices: Record<string, string>; tag: boolean };
 }
+
+/** (Slice 04c) The block kinds' rules (none in a fake's empire: every kind shows, as before). */
+const kindsOf = (e: Empire): BlockKinds | null => {
+  try {
+    return contentOf(e, blockKinds);
+  } catch {
+    return null;
+  }
+};
+const kindShown = (e: Empire, id: ItemId): boolean => kindsOf(e)?.shows(id) ?? true;
+const kindsNow = (e: Empire): readonly string[] => kindsOf(e)?.kinds() ?? [];
 
 export function createLightsTray(
   empire: () => Empire,
@@ -200,6 +213,8 @@ export function createLightsTray(
   const listed = (id: ItemId): boolean => {
     const e = empire();
     if (!onTray(id, e.specials(), e.chapter)) return false;
+    // (Slice 04c) A block kind waits for the Almanac (block-kinds.rules.ts): House and Dock from the start.
+    if (!kindShown(e, id)) return false;
     if (!SPECIAL.has(id) || !(e as Partial<Empire>).knows || e.priceInBlocks(id as SpecialPiece) !== null) return true;
     // (Home 06a) A piece that costs gold: not before the gold count is on the bar, and then with the idea of
     // buying (a Block bought), or once it is held or she has its price (an old save's pieces stay).
@@ -211,7 +226,7 @@ export function createLightsTray(
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
-  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${EMPIRE_SPECIALS.filter((id) => listed(id)).join(',')}`;
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${EMPIRE_SPECIALS.filter((id) => listed(id)).join(',')}|${kindsNow(empire()).join(',')}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;

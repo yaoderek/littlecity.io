@@ -1,0 +1,36 @@
+/* (Slice 04c) A block kind comes to the bar (./new-block.ts): its picture flies to its button, the unlock words
+   (src/ui/ui.css .lc-unlock) float over it. Owner: Slice. */
+.lc-new-blocks {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none !important;
+}
+.lc-new-block-pic {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  filter: drop-shadow(1.5px 2.5px 0 var(--lc-shadow));
+}
+.lc-new-block-pic .lc-icon { display: block; width: 100%; height: 100%; }
+/* The words take no clicks (nothing to open). */
+.lc-unlock.lc-new-block-said { pointer-events: none; cursor: default; }
+/* The button waits, unseen, until its picture lands on it. */
+.lc-tray[data-arriving~='marble'] .lc-item[data-item='marble'],
+.lc-tray[data-arriving~='plaza'] .lc-item[data-item='plaza'],
+.lc-tray[data-arriving~='path'] .lc-item[data-item='path'],
+.lc-tray[data-arriving~='arch'] .lc-item[data-item='arch'],
+.lc-tray[data-arriving~='garden'] .lc-item[data-item='garden'],
+.lc-tray[data-arriving~='tower'] .lc-item[data-item='tower'],
+.lc-tray[data-arriving~='wall'] .lc-item[data-item='wall'],
+.lc-tray[data-arriving~='fence'] .lc-item[data-item='fence'],
+.lc-tray[data-arriving~='auto'] .lc-item[data-item='auto'],
+.lc-tray[data-arriving~='pillar'] .lc-item[data-item='pillar'],
+.lc-tray[data-arriving~='stairs'] .lc-item[data-item='stairs'],
+.lc-tray[data-arriving~='field'] .lc-item[data-item='field'] { visibility: hidden; }
+/* Then it bumps, as the count does when Blocks come. */
+.lc-tray .lc-item.lc-bump, .lc-tray .lc-tab.lc-bump { animation: lc-coin-bump 0.36s ease-out; }

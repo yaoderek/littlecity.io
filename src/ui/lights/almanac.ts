@@ -3,15 +3,20 @@
 //
 // Its button is Free build's almanac button (the same picture, the same round size: one look per thing), on the
 // right under the count, above the Missions. It shows from the step that asks for it (or once anything is found),
-// and pulses while the guide asks her to look (`call`). The sheet is the logbook's paper (recipes.css), beside the
-// town on the side away from the fire; Esc, its button or a tap outside closes it.
+// and pulses while the guide asks her to look (`call`). The sheet is the logbook's paper (recipes.css), on the
+// right beside its button, left of the Missions.
+//
+// (Slice 04c) Derek, 2026-12-15: "The Almanac should stay open when you click on it … you want to use it as a
+// reference when you're building. Just keep it open until clicked again." Only its button or Esc closes it (and a
+// card that must take its place: a town's). The ground round the sheet lets every click through, so the town is
+// built, tapped and turned with it open; the sheet follows what is found while it is open.
 //
 //   To try next  three combinations not yet found (`recipePages`), each drawn as the game draws the finished
 //                building, its name, how to make it (its Blocks where they go, the tray's picture of each kind
 //                with how many) and what it pays: Blocks, and gold once the town knows gold.
 //   Found        everything found, small and in colour; what is offered and not yet found in pencil.
 //
-// A tap on a drawing pencils that building's plot on the ground where it fits and closes the sheet. A Discovery
+// A tap on a drawing pencils that building's plot on the ground where it fits (the sheet stays open). A Discovery
 // is told with Free build's unlock moment (../unlock.ts), its stars landing on this button.
 
 import { recipeOf } from '@/empire/lights/home/discover';
@@ -29,7 +34,7 @@ import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import logLines from './logbook.lines';
 import { discoveryName } from './names';
-import { drawBlocks, drawingUrl, kindsOf, paysOf, recipePages, sideFor } from './recipes';
+import { drawBlocks, drawingUrl, kindsOf, paysOf, recipePages } from './recipes';
 import { goldText } from './words';
 import './almanac.css';
 
@@ -50,12 +55,12 @@ export interface Almanac {
 export interface AlmanacOptions {
   /** Pencils the entry's plot on the ground by her town. */
   pencil?(entry: string): boolean;
-  /** Where the fire is on the screen now, or null. */
-  fire?(): readonly [number, number] | null;
   /** Its button is on the screen now (default: always). */
   due?(): boolean;
   /** It was opened (the guide's step that asks for it is done). */
   opened?(): void;
+  /** (Slice 04c) The buildings "To try next" shows now, as it is drawn (the block kinds they need come to the bar). */
+  tries?(entries: readonly string[]): void;
 }
 
 type AlmanacEmpire = Pick<Empire, 'suggestions' | 'knows' | 'teach' | 'snapshot'>;
@@ -92,7 +97,7 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   const next = el('div', { class: 'lc-recipe-page', attrs: { 'data-ui': 'almanac-next' } });
   const found = el('div', { class: 'lc-recipe-page lc-almanac-found', attrs: { 'data-ui': 'almanac-found' } });
   const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'almanac' } }, [next, found]);
-  const root = el('div', { class: 'lc-recipe lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground', 'data-side': 'right' } }, [el('span', { html: PENCIL }), sheet]);
+  const root = el('div', { class: 'lc-recipe lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground' } }, [el('span', { html: PENCIL }), sheet]);
   let isOpen = false;
 
   const shapes = (): readonly Shape[] | null => {
@@ -103,9 +108,10 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     }
   };
   const choose = (entry: string): void => {
-    api.close();
     if (!shapeOfEntry(entry)) o.pencil?.(entry);
   };
+  /** What the sheet was drawn from (tries and found): drawn again only when it changes. */
+  let drawn = '';
   const drawing = (entry: string, w: number, h: number): HTMLElement =>
     el('img', { class: 'lc-recipe-drawing', attrs: { src: drawingUrl(entry), alt: '', width: String(w), height: String(h), decoding: 'async', draggable: 'false' } });
   const small = (entry: string, isFound: boolean): HTMLElement => {
@@ -121,6 +127,11 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     const have = shapes();
     const p = recipePages(e, have);
     const tries = p.next.filter((x) => !p.found.includes(x)).slice(0, 3);
+    const not = p.offered.filter((x) => !p.found.includes(x) && !tries.includes(x));
+    const key = `${tries.join(',')}|${p.found.join(',')}|${not.join(',')}|${e.knows('gold')}`;
+    o.tries?.(tries);
+    if (key === drawn) return;
+    drawn = key;
     next.hidden = tries.length === 0;
     next.replaceChildren(
       el('h3', { text: lines.line('almanac.try') }),
@@ -147,19 +158,26 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
         }),
       ),
     );
-    const not = p.offered.filter((x) => !p.found.includes(x) && !tries.includes(x));
     found.hidden = p.found.length + not.length === 0;
     found.replaceChildren(el('h3', { text: lines.line('almanac.found') }), el('div', { class: 'lc-almanac-grid' }, [...p.found.map((x) => small(x, true)), ...not.map((x) => small(x, false))]));
   };
+  /** (Slice 04c) Beside its button: the sheet's top level with it, its right edge just left of the column it is in. */
   const place = (): void => {
-    let at: readonly [number, number] | null;
+    const host = root.parentElement?.getBoundingClientRect();
+    const col = button.closest<HTMLElement>('[data-ui="lights-side"]')?.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    if (!host || !col || col.width <= 0 || b.height <= 0) return;
+    const top = `${Math.round(Math.max(8, b.top - host.top))}px`;
+    const right = `${Math.round(Math.max(16, host.right - col.left + 10))}px`;
+    if (root.style.getPropertyValue('--lc-almanac-top') !== top) root.style.setProperty('--lc-almanac-top', top);
+    if (root.style.getPropertyValue('--lc-almanac-right') !== right) root.style.setProperty('--lc-almanac-right', right);
+  };
+  const draw = (): void => {
     try {
-      at = o.fire?.() ?? null;
-    } catch {
-      at = null;
+      fill();
+    } catch (error) {
+      console.error('lights: the almanac could not be read', error);
     }
-    const w = root.parentElement?.getBoundingClientRect().width ?? window.innerWidth;
-    root.dataset.side = sideFor(at ? at[0] : null, w);
   };
   const onKey = (ev: KeyboardEvent): void => {
     if (ev.key !== 'Escape' || !isOpen) return;
@@ -167,12 +185,11 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     ev.stopImmediatePropagation();
     api.close();
   };
-  // A tap on the ground round the sheet closes it, and goes no further (nothing is built by it).
-  root.addEventListener('pointerdown', (ev) => {
-    ev.stopPropagation();
-    if (ev.target === root) api.close();
-  });
-  root.addEventListener('click', (ev) => ev.stopPropagation());
+  // (Slice 04c) The ground round the sheet takes no clicks (recipes.css): the town is built through it. A click on
+  // the sheet itself goes no further.
+  sheet.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+  sheet.addEventListener('click', (ev) => ev.stopPropagation());
+  sheet.addEventListener('wheel', (ev) => ev.stopPropagation(), { passive: true });
   button.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   button.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -189,11 +206,8 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     open() {
       if (isOpen) return;
       isOpen = true;
-      try {
-        fill();
-      } catch (error) {
-        console.error('lights: the almanac could not be read', error);
-      }
+      drawn = '';
+      draw();
       place();
       root.hidden = false;
       button.hidden = false;
@@ -213,6 +227,11 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
       else api.open();
     },
     refresh() {
+      // (Slice 04c) Open, it follows what is found and what comes next.
+      if (isOpen) {
+        draw();
+        place();
+      }
       if (!button.hidden) return;
       let due: boolean;
       try {

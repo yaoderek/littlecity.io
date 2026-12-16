@@ -24,7 +24,8 @@
 /* Free build's almanac button is put away in an Empire. */
 .lc-lights [data-ui='guide-button'] { display: none !important; }
 
-/* The ground the sheet lies on: the whole screen, clear, so a tap anywhere round the sheet closes it. */
+/* The ground the sheet lies on: the whole screen, clear. (Slice 04c) It takes no clicks: the town round the sheet is
+   built, tapped and turned with the Almanac open; only the sheet takes them. */
 .lc-recipe {
   position: absolute;
   inset: 0;
@@ -35,7 +36,15 @@
   /* Clear of the corner cards above and the tray below; never against the screen's edge. */
   padding: 118px 16px 132px;
   box-sizing: border-box;
-  pointer-events: auto;
+  pointer-events: none;
+}
+.lc-recipe-sheet { pointer-events: auto; }
+/* (Slice 04c) The Almanac's sheet: on the right, its top level with its button, just left of the column of the
+   count, the button and the Missions (./almanac.ts sets where that column starts). */
+.lc-recipe.lc-almanac {
+  align-items: flex-start;
+  padding-top: var(--lc-almanac-top, 118px);
+  padding-right: var(--lc-almanac-right, 16px);
 }
 .lc-recipe[data-side='left'] { justify-content: flex-start; }
 .lc-recipe[hidden] { display: none; }

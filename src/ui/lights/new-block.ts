@@ -1,0 +1,150 @@
+// (Slice 04c) A block kind comes to the bar: its picture flies from the Almanac to its place on the bar, and the
+// game's unlock words float over it, "New block: Stairs". Owner: Slice.
+//
+// The kinds are unlocked by the rules' content (src/life/lights/home/block-kinds/block-kinds.rules.ts) when the
+// Almanac shows a building made of them. The flight starts at that kind's little picture on the Almanac's sheet
+// (under the building that needs it), or the middle of the screen when the sheet is shut, and lands on the kind's
+// button (its drawer's tab when another drawer is open). Until it lands the button waits unseen, then bumps. Two
+// at once go one after the other. One look: the tray's own picture of the kind and Free build's unlock words.
+
+import { el } from '../dom';
+import { icon } from '../icons';
+import { drawerOf, trayItem } from '../pieces';
+import type { ItemId } from '../pieces';
+import lines from './new-block.lines';
+import './new-block.css';
+
+/** How long a flight takes (ms), and the wait between two kinds. */
+const FLY_MS = 900;
+const NEXT_MS = 650;
+/** The flying picture's size (px), as the tray's buttons draw it. */
+const SIZE = 34;
+
+export interface NewBlocks {
+  readonly el: HTMLElement;
+  /** These kinds just came to the bar. */
+  show(kinds: readonly string[]): void;
+  /** The kinds flying now (tests, the console). */
+  flying(): string[];
+  dispose(): void;
+}
+
+export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () => HTMLElement | null }): NewBlocks {
+  const layer = el('div', { class: 'lc-new-blocks', attrs: { 'data-ui': 'new-blocks' } });
+  const queue: string[] = [];
+  const now: string[] = [];
+  let timer = 0;
+  let disposed = false;
+  const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** The kinds whose buttons wait, unseen, for their picture (on the tray: survives its redraws). */
+  const mark = (): void => {
+    const t = o.tray();
+    if (!t) return;
+    const v = now.join(' ');
+    if ((t.dataset.arriving ?? '') !== v) {
+      if (v) t.dataset.arriving = v;
+      else delete t.dataset.arriving;
+    }
+  };
+  const box = (): DOMRect => (o.root() ?? document.body).getBoundingClientRect();
+  const centre = (r: DOMRect): [number, number] => [r.left + r.width / 2, r.top + r.height / 2];
+  const from = (kind: string): [number, number] => {
+    const pic = o.root()?.querySelector<HTMLElement>(`[data-ui="almanac"] .lc-recipe-kind[data-kind="${kind}"] .lc-icon`);
+    const r = pic?.getBoundingClientRect();
+    if (pic && r && r.width > 0 && !pic.closest('[hidden]')) return centre(r);
+    const b = box();
+    return [b.left + b.width / 2, b.top + b.height * 0.45];
+  };
+  const to = (kind: string): HTMLElement | null => {
+    const t = o.tray();
+    if (!t) return null;
+    const b = t.querySelector<HTMLElement>(`.lc-item[data-item="${kind}"]`);
+    if (b && b.getClientRects().length > 0) return b;
+    const tab = t.querySelector<HTMLElement>(`[role="tab"][data-drawer="${drawerOf(kind as ItemId, true)}"]`);
+    return tab && tab.getClientRects().length > 0 ? tab : null;
+  };
+  const bump = (n: HTMLElement): void => {
+    n.classList.remove('lc-bump');
+    void n.offsetWidth;
+    n.classList.add('lc-bump');
+  };
+  const words = (kind: string, at: [number, number]): void => {
+    const b = box();
+    const name = trayItem(kind as ItemId, true).label;
+    const w = el('div', { class: 'lc-unlock lc-new-block-said', attrs: { 'data-ui': 'new-block', 'data-kind': kind, role: 'status' } }, [el('strong', { text: lines.line('newblock.one', { name }) })]);
+    layer.append(w);
+    // Over the button, never off the screen's edge.
+    const left = Math.min(Math.max(8, at[0] - b.left - w.offsetWidth / 2), Math.max(8, b.width - w.offsetWidth - 8));
+    w.style.transform = `translate(${left.toFixed(0)}px, ${(at[1] - b.top - w.offsetHeight - 34).toFixed(0)}px)`;
+    w.addEventListener('animationend', () => w.remove());
+    window.setTimeout(() => w.remove(), 4000);
+  };
+  const land = (kind: string): void => {
+    const i = now.indexOf(kind);
+    if (i >= 0) now.splice(i, 1);
+    mark();
+    const n = to(kind);
+    if (!n) return;
+    bump(n);
+    words(kind, centre(n.getBoundingClientRect()));
+  };
+  const fly = (kind: string): void => {
+    const target = to(kind);
+    if (!target || reduced()) return land(kind);
+    const b = box();
+    const [x0, y0] = from(kind);
+    const [x1, y1] = centre(target.getBoundingClientRect());
+    const pic = el('div', { class: 'lc-new-block-pic', html: icon(kind), attrs: { 'aria-hidden': 'true' } });
+    layer.append(pic);
+    const at = (x: number, y: number, s: number): string => `translate(${(x - b.left - SIZE / 2).toFixed(1)}px, ${(y - b.top - SIZE / 2).toFixed(1)}px) scale(${s})`;
+    // A gentle arc: up a little, then down onto the bar.
+    const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 60;
+    const a = pic.animate(
+      [
+        { transform: at(x0, y0, 0.6), opacity: 0 },
+        { transform: at(x0, y0, 1.25), opacity: 1, offset: 0.18 },
+        { transform: at(mx, my, 1.15), opacity: 1, offset: 0.58 },
+        { transform: at(x1, y1, 1), opacity: 1 },
+      ],
+      { duration: FLY_MS, easing: 'ease-in-out', fill: 'forwards' },
+    );
+    let done = false;
+    const end = (): void => {
+      if (done) return;
+      done = true;
+      pic.remove();
+      if (!disposed) land(kind);
+    };
+    a.addEventListener('finish', end);
+    window.setTimeout(end, FLY_MS + 300);
+  };
+  const next = (): void => {
+    timer = 0;
+    const kind = queue.shift();
+    if (kind === undefined || disposed) return;
+    // (A frame for the bar to draw the new button before it is flown to.)
+    requestAnimationFrame(() => requestAnimationFrame(() => !disposed && fly(kind)));
+    if (queue.length) timer = window.setTimeout(next, NEXT_MS);
+  };
+  return {
+    el: layer,
+    show(kinds) {
+      if (!kinds.length) return;
+      for (const k of kinds) if (!queue.includes(k) && !now.includes(k)) {
+        queue.push(k);
+        now.push(k);
+      }
+      mark();
+      if (!timer) next();
+    },
+    flying: () => [...now],
+    dispose() {
+      disposed = true;
+      if (timer) window.clearTimeout(timer);
+      now.length = 0;
+      mark();
+      layer.remove();
+    },
+  };
+}

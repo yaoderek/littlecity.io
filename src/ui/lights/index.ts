@@ -16,7 +16,6 @@ import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { plotPaysOf } from './recipes';
 import { createAwayTag, createGoldCard, type Card } from './cards';
-import { firePoint } from '@/life/lights/shore/fire';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
 import { lightsGame, type LightsRefusal } from './gate';
@@ -51,7 +50,11 @@ import { createGuide, type Guide, type GuideSource } from './guide';
 // Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
 import { createLogbook, type Logbook } from './logbook';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
-import { createAlmanac, type Almanac } from './almanac';
+import { createAlmanac, piecesOf, type Almanac } from './almanac';
+// Slice 04c: the block kinds come to the bar with the Almanac's buildings.
+import { contentOf } from '@/empire/lights/shared/content';
+import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
+import { createNewBlocks } from './new-block';
 import logbookLines from './logbook.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
 import { celebrate } from '@/life/feedback/celebrate';
@@ -146,7 +149,8 @@ export interface LightsUi {
   /** A click on the town, first offered to the town's own taps (a ripe bubble): true if taken. */
   tap(stage: LifeStage, ray: Ray): boolean;
   /** Closes the cards and the tag; true if any was open. */
-  closeAll(): boolean;
+  /** Every card and pop-up closes; true if one was open. `press`: a press on the town (the Almanac stays open). */
+  closeAll(o?: { press?: boolean }): boolean;
   /** The town changed. */
   changed(): void;
   /** Once a frame. */
@@ -376,16 +380,28 @@ export function createLightsUi(o: {
   // (Slice 04b) The Almanac: its button from the step that asks for it (or once anything is found).
   const almanac: Almanac = createAlmanac(empire, {
     pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false),
-    fire: () => {
-      const p = view ? firePoint(view.stage) : null;
-      return p && view ? view.worldToScreen([p.x, p.y, p.z]) : null;
-    },
     due: () => empire().chapter >= 3 || (guide?.almanacDue() ?? true),
     opened: () => {
       only(almanac);
       guide?.saw('almanac');
     },
+    // (Slice 04c) The kinds the buildings it shows are made of come to the bar, each told as it comes.
+    tries: (entries) => {
+      const kinds = contentOf(empire(), blockKinds);
+      if (!kinds) return;
+      const want: string[] = [];
+      for (const entry of entries) {
+        for (const p of piecesOf(entry)) want.push(p.kind);
+        want.push(...(WITH[entry] ?? []));
+      }
+      const fresh = kinds.unlock(want);
+      if (fresh.length) {
+        dirty = true;
+        newBlocks.show(fresh);
+      }
+    },
   });
+  const newBlocks = createNewBlocks({ root: () => root, tray: () => tray?.el ?? null });
   // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
   const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
@@ -414,7 +430,9 @@ export function createLightsUi(o: {
   };
   let cardWas: string | null = null;
   const only = (c: Card | Almanac): void => {
-    for (const other of [gold, almanac]) if (other !== c) other.close();
+    // (Slice 04c) The Almanac stays open beside another card (the gold's): it is put away only by its button, Esc,
+    // or a card that takes its place (a town's, the trader's: their callers close it).
+    if (c !== gold) gold.close();
     finds?.close();
     towns?.close();
     fire?.close();
@@ -425,7 +443,7 @@ export function createLightsUi(o: {
   const pointerTakes = (x: number, y: number): boolean => {
     // (Held as a click is: anything but a mischief tool lets the town's taps take the click first, ../interface.ts
     // `use`; the tray's Auto is held from the start, so "nothing held" would never show the hand.)
-    if (!view || !tray || !(tray.state.idle || !isMischiefTool(tray.state.item)) || gold.isOpen || almanac.isOpen || (towns?.open ?? null) !== null) return false;
+    if (!view || !tray || !(tray.state.idle || !isMischiefTool(tray.state.item)) || gold.isOpen || (towns?.open ?? null) !== null) return false;
     const r = view.screenToRay?.(x, y);
     if (!r) return false;
     if (tapTargetAt(view.stage, r)) return true;
@@ -472,7 +490,6 @@ export function createLightsUi(o: {
     },
     opened: () => {
       gold.close();
-      almanac.close();
       tray?.closePopups();
     },
   });
@@ -601,6 +618,7 @@ export function createLightsUi(o: {
       if (goalLine) goalLine.insertAdjacentElement('afterend', side);
       else count.el.append(side);
       if (unlocks) r.append(unlocks.el);
+      r.append(newBlocks.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (towns) r.append(towns.el);
@@ -613,6 +631,8 @@ export function createLightsUi(o: {
       lightsTray.attach(t0.el);
       fitTray();
       t0.refresh();
+      // (Slice 04c) Nothing in hand that is not on the bar (Auto, held from the start, waits for the Almanac).
+      if (!t0.state.idle && lightsTray.shows && !lightsTray.shows(t0.state.item)) t0.setIdle(true);
       lightsTray.paint();
       goalWas = goalKey();
       // Back in an empire past its opening: the goal is said once as it opens.
@@ -681,9 +701,11 @@ export function createLightsUi(o: {
       almanac.close();
       return true;
     },
-    closeAll() {
+    closeAll(o2) {
       const a = gold.close();
-      const b = almanac.close();
+      // (Slice 04c) A press on the town leaves the Almanac open (it is the reference she builds from); Esc and the
+      // rest put it away.
+      const b = o2?.press ? false : almanac.close();
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
@@ -796,6 +818,7 @@ export function createLightsUi(o: {
       for (const n of [count.el, gold.el, lightsTray.side, lightsTray.tag]) n.remove();
       logbook.dispose();
       almanac.dispose();
+      newBlocks.dispose();
       side.remove();
       unlocks?.el.remove();
     },
