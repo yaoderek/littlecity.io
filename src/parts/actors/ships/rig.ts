@@ -482,6 +482,66 @@ function shipOfTheLine(): ShipRig {
   };
 }
 
+/**
+ * (Fighting 16) The Red Sails' brig, drawn on the frigate's part by its own look (never a town ship's, never hers): a
+ * raider built for speed, long and lean, low in the side with one row of ports, two tall raked masts carrying course
+ * and topsail each and a spanker aft of the mainmast. Only the Empire's Red Sails ever spawn this look.
+ */
+export const RED_LOOK = { brig: 8803 } as const;
+export const isRedLook = (look: number): boolean => look === RED_LOOK.brig;
+
+function brig(): ShipRig {
+  const spec: ShipHullSpec = {
+    length: 4.6,
+    beam: 1.34,
+    draft: 0.28,
+    widest: 0.5,
+    widestY: 0.24,
+    transom: 0.5,
+    bowPoint: 0.95,
+    stemRake: 0.5,
+    transomRake: 0.18,
+    round: 0.3,
+    vee: 0.72,
+    tumble: 0.08,
+    rail: railOf(0.56, 0.7, 0.16, 0.68, 0.86),
+    decks: [
+      { t0: 0, t1: 0.16, y: 0.68 },
+      { t0: 0.16, t1: 0.86, y: 0.46 },
+      { t0: 0.86, t1: 1, y: 0.6 },
+    ],
+    skin: 0.05,
+    stations: [0, 0.04, 0.1, 0.16, 0.2, 0.26, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72, 0.8, 0.86, 0.9, 0.94, 0.97, 1],
+  };
+  const hull = shipShape(spec);
+  const rake = 0.07;
+  const masts = [mast(hull, 0.7, 3.9, 0.07, 2.45, rake * 0.8), mast(hull, 0.4, 4.35, 0.075, 2.7, rake)];
+  const [fore, main] = masts as [Mast, Mast];
+  const sternZ = hull.z(0, spec.rail(0));
+  return {
+    kind: 'frigate',
+    spec,
+    hull,
+    stern: hull.z(0, 0) - 0.05,
+    bow: hull.z(1, 0.4) + 0.5,
+    halfBeam: spec.beam / 2,
+    masts,
+    sails: [
+      { kind: 'square', mast: 0, at: onMast(fore, 2.25), head: 1.5, foot: 1.75, drop: 1.25, belly: 0.3, order: 2 },
+      { kind: 'square', mast: 0, at: onMast(fore, 3.4), head: 1.0, foot: 1.35, drop: 0.95, belly: 0.22, order: 0 },
+      { kind: 'square', mast: 1, at: onMast(main, 2.5), head: 1.6, foot: 1.85, drop: 1.35, belly: 0.32, order: 3 },
+      { kind: 'square', mast: 1, at: onMast(main, 3.75), head: 1.05, foot: 1.42, drop: 1.0, belly: 0.23, order: 1 },
+      { kind: 'lateen', mast: 1, at: onMast(main, 1.55), head: 0, foot: 0, drop: 0, belly: 0.18, yardFore: [0, -0.3, 0.05], yardAft: [0, 0.75, -1.45], order: 4 },
+    ],
+    pennant: { at: onMast(main, main.head - 0.02), length: 1.6 },
+    ensign: { at: [0, spec.rail(0) + 0.5, sternZ - 0.1], length: 0.55 },
+    gangway: [hull.outer(0.55, spec.rail(0.55)), spec.rail(0.55), hull.z(0.55, 0.46)],
+    lanterns: [[0, spec.rail(0) + 0.2, sternZ + 0.02]],
+    oars: null,
+    crew: [[0.25, 0.46, hull.z(0.6, 0.46)], [-0.25, 0.46, hull.z(0.3, 0.46)], [0, 0.68, hull.z(0.08, 0.68)]],
+  };
+}
+
 const RIGS = new Map<string, ShipRig>();
 
 /** The rig of a ship of this kind and look (cached: rigs are pure). */
@@ -495,7 +555,7 @@ export function rigOf(kind: ShipKind, look = 0): ShipRig {
       : kind === 'galley' ? galley(look)
       : kind === 'freighter' ? freighterRig(look)
       : kind === 'pathfinder' ? pathfinder(look)
-      : kind === 'frigate' ? (look === GREY_LOOK.line ? shipOfTheLine() : frigate(look))
+      : kind === 'frigate' ? (look === GREY_LOOK.line ? shipOfTheLine() : look === RED_LOOK.brig ? brig() : frigate(look))
       : barge(look);
     RIGS.set(k, rig);
   }
