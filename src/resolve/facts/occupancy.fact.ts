@@ -20,8 +20,12 @@ export interface Occupancy {
   flags: Uint8Array;
   /** Floor code per cell (see FLOOR_CODES). */
   floor: Uint8Array;
-  /** Block structure id per cell, or −1. */
-  structure: Int32Array;
+  /**
+   * Block structure id of a cell, or −1 (none, or off the arrays). (Platform 22: a function, not a table filled with
+   * −1: in a district of a big world the table spans the scan box's keys, up to 16 MB, and the fill made every byte
+   * of it resident for as long as the district was kept. Stored one up, 0 for none, it is only written where a block is.)
+   */
+  structureOf(cell: number): number;
   /** Subtract from a cell key to index the arrays (0 on a map up to 64 wide). */
   base: number;
   kindAt(cell: number): Kind | undefined;
@@ -40,7 +44,7 @@ export const occupancy = defineFact<Occupancy>('occupancy', (f) => {
   const kind = new Uint8Array(size);
   const flags = new Uint8Array(size);
   const floor = new Uint8Array(size);
-  const structure = new Int32Array(size).fill(-1);
+  const structure = new Int32Array(size);
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
     for (let x = SCAN_X0; x < SCAN_X1; x++) {
       const h = f.terrain.height[columnIndex(x, z)]!;
@@ -54,8 +58,9 @@ export const occupancy = defineFact<Occupancy>('occupancy', (f) => {
     kind[i] = codes.get(k)!;
     const info = KINDS[k];
     flags[i] = (info.solid ? SOLID : 0) | (info.solid || info.building ? BULKY : 0);
-    structure[i] = f.structureAt.get(c) ?? -1;
+    structure[i] = (f.structureAt.get(c) ?? -1) + 1;
   }
   for (const [c, k] of f.world.floors) if (c - base >= 0 && c - base < size) floor[c - base] = FLOOR_CODES.indexOf(k);
-  return { kind, flags, floor, structure, base, kindAt: (c) => (c >= 0 && kind[c - base] ? EVERY_KIND[kind[c - base]! - 1] : undefined) };
+  const structureOf = (c: number): number => (c - base >= 0 && c - base < size ? structure[c - base]! - 1 : -1);
+  return { kind, flags, floor, structureOf, base, kindAt: (c) => (c >= 0 && kind[c - base] ? EVERY_KIND[kind[c - base]! - 1] : undefined) };
 });

@@ -20,6 +20,7 @@ import { angleDelta, glide } from '../motion/ease';
 import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { swellAt, wakeRing, type Swell } from './afloat';
+import { sawIt, seen, type Seen } from '../seen';
 
 /** Columns a second, on average, under way. */
 export const ROW_SPEED = 0.5;
@@ -30,7 +31,7 @@ const WAIT = 30;
 const WAIT_MORE = 60;
 
 interface State {
-  shape: ShapePlan | null;
+  shape: Seen<ShapePlan>;
   water: Uint8Array | null;
   ends: [Pt, Pt];
   /** The end it waits at, or is rowing to. */
@@ -77,8 +78,8 @@ export default defineBehaviour({
     state.ends = endsOf(ctx.item.params ?? {});
   },
   update(state, dt, signals, ctx) {
-    if (ctx.shape !== state.shape) {
-      state.shape = ctx.shape;
+    if (!sawIt(state.shape, ctx.shape)) {
+      state.shape = seen(ctx.shape);
       state.water = waterMask(ctx.shape.facts);
       // Under way when the town changed: find the way again from here, if there is one.
       if (state.rowing) {

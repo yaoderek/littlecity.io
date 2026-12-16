@@ -15,12 +15,13 @@ import { angleDelta, arc, easeInOut, glide } from '../motion/ease';
 import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { critterPose } from '../mischief/critters';
+import { sawIt, seen, type Seen } from '../seen';
 
 /** Columns a second, ambling. */
 const AMBLE = 0.22;
 
 interface State {
-  shape: ShapePlan | null;
+  shape: Seen<ShapePlan>;
   meadow: Set<number>;
   cells: number[];
   x: number;
@@ -70,8 +71,8 @@ export default defineBehaviour({
     };
   },
   update(state, dt, signals, ctx) {
-    if (ctx.shape !== state.shape) {
-      state.shape = ctx.shape;
+    if (!sawIt(state.shape, ctx.shape)) {
+      state.shape = seen(ctx.shape);
       const m = meadowFor(ctx.shape);
       state.cells = m.cells;
       state.meadow = m.meadow;

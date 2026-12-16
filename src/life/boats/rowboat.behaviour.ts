@@ -32,6 +32,7 @@ import { entryRoute, notePose, townLive } from '../ships/ferry.system';
 import { berthZoneAt, standAside } from '../ships/news';
 import { hullRing, rockBy, swellAt, type Swell } from './afloat';
 import { floatingAt, poseFloating, refloat, type Floating } from './floating';
+import { sawIt, seen, type Seen } from '../seen';
 
 const LINE: SpawnSpec = { actor: 'mooring-line' };
 /** Where the boat lies at rest: this far out from its mooring. */
@@ -67,7 +68,7 @@ export interface RowboatState {
   taut: number;
   ok: boolean;
   socket: string;
-  dressing: DressingPlan | null;
+  dressing: Seen<DressingPlan>;
   twos: Twos;
   phase: number;
   ring: number;
@@ -386,10 +387,10 @@ export default defineBehaviour<'rowboat', RowboatState>({
       poseFloating(state.floating, signals, ctx.instance, ctx.stage, ctx.dressing, 0, { id: ctx.item.id, type: 'rowboat' });
       return;
     }
-    const fresh = ctx.dressing !== state.dressing;
+    const fresh = !sawIt(state.dressing, ctx.dressing);
     if (fresh) {
       // The town changed: the mooring may have moved, and the renderer has put the hull back at rest.
-      state.dressing = ctx.dressing;
+      state.dressing = seen(ctx.dressing);
       const was = state.ok;
       moor(state, ctx);
       if (state.ok !== was) for (const r of state.ropes) r.setVisible(state.ok);

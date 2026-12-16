@@ -80,7 +80,7 @@ export default defineRule<Line>({
         c = neighbor(c, fc.dir);
         if (c === NO_CELL || occ.flags[c - occ.base]! & TERRAIN) break;
         if (occ.kind[c - occ.base]) {
-          if (occ.kindAt(c) === 'house' && occ.structure[c - occ.base] !== fc.structure) other = c;
+          if (occ.kindAt(c) === 'house' && occ.structureOf(c) !== fc.structure) other = c;
           break;
         }
         between.push(c);
@@ -88,7 +88,7 @@ export default defineRule<Line>({
       }
       if (other === NO_CELL || gap < 1 || gap > maxGap) continue;
       // No washing strung from a working building (a warehouse, a barn, a smithy).
-      const roleOf = (c: CellKey): string => facts.shape.roles.get(occ.structure[c - occ.base]!)?.role ?? '';
+      const roleOf = (c: CellKey): string => facts.shape.roles.get(occ.structureOf(c))?.role ?? '';
       if (WORKING_ROLES.has(roleOf(fc.cell)) || WORKING_ROLES.has(roleOf(other))) continue;
       const back = ((fc.dir + 2) % 4) as Dir4;
       if (!windows.has(fc.cell * 4 + fc.dir) && !windows.has(other * 4 + back)) continue;

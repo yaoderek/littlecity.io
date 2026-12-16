@@ -715,11 +715,22 @@ function riverChanges(a: Terrain, b: Terrain): number[] | null {
   return out;
 }
 
-/** Where the rivers are and which way they flow, for the whole island (null if it has no river). */
-function riverField(t: Terrain): RiverField | null {
+/**
+ * Where the rivers are and which way they flow, for the whole island (null if it has no river). (Platform 22) On a big
+ * map the field is filled in where it is asked for: give the box of columns (x0, z0, x1, z1) whose values are read, and
+ * those are as the whole island's; without a box, every column is.
+ */
+function riverField(t: Terrain, box?: readonly [number, number, number, number]): RiverField | null {
+  const f = riverFieldOf(t);
+  if (f) fillRivers(f, box);
+  return f;
+}
+function riverFieldOf(t: Terrain): RiverField | null {
   if (riverFields.has(t)) return riverFields.get(t)!;
   const last = lastRivers;
   if (last && last.t !== t && last.t.height.length === t.height.length) {
+    // (Platform 22) A change is worked out from the last field whole.
+    if (last.f) fillRivers(last.f);
     const changes = riverChanges(last.t, t);
     const near = changes && riverFieldNear(last, t, changes);
     if (near) {
@@ -854,8 +865,10 @@ function riverFieldNear(last: { t: Terrain; f: RiverField | null; rivers: number
 /** (Platform 19b) Fields worked out round a change, and whole (terrain-rivers.test.ts). */
 export const riverWays = { near: 0, whole: 0 };
 
-/** (Platform 19) For terrain-rivers.test.ts: the field as riverField gives it, and as worked out whole. */
-export const riverFieldForTest = (t: Terrain, whole = false): RiverField | null => (whole ? workRiverField(t) : riverField(t));
+/** (Platform 19) For terrain-rivers.test.ts: the field as riverField gives it (over `box`, Platform 22), and as worked out whole. */
+export const riverFieldForTest = (t: Terrain, whole = false, box?: readonly [number, number, number, number]): RiverField | null =>
+  // (Platform 22) Whole: over the whole map in one window, never filled in by groups.
+  whole ? (t.material.some((m) => m === MAT_RIVER) ? fieldIn(t, 0, 0, SIZE_X - 1, SIZE_Z - 1) : null) : riverField(t, box);
 
 function workRiverField(t: Terrain): RiverField | null {
   const n = SIZE_X * SIZE_Z;
@@ -865,10 +878,123 @@ function workRiverField(t: Terrain): RiverField | null {
     riverFields.set(t, null);
     return null;
   }
-  const f = fieldIn(t, 0, 0, SIZE_X - 1, SIZE_Z - 1);
+  const f = SIZE_X > 64 || SIZE_Z > 64 ? lazyRiverField(t) : fieldIn(t, 0, 0, SIZE_X - 1, SIZE_Z - 1);
   riverFields.set(t, f);
   return f;
 }
+
+/**
+ * (Platform 22) The river field of a big map, filled in a group of rivers at a time as the chunks round them ask
+ * (riverField's box), not over the whole chart at once with the first chunk (60 to 80 ms of the start, the chart's
+ * rivers far from her included).
+ *
+ * Why a group's window gives the whole island's values (the reasoning of riverFieldNear): the field is not 0 only
+ * within six of a river (the shallows reach four out to sea, a step of the gradient is at most three, the land under a
+ * bank takes the water's beside it); its potential reads the river whole up from the sea, and the distance out to sea
+ * from the nearest river. Rivers whose boxes come within 2 × RIVER_WINDOW of each other are one group, and a group is
+ * worked out (fieldIn) over its rivers' box and RIVER_WINDOW more: every river that reaches a column the group's
+ * field is not 0 on is in it, whole, with the sea round it; the windows of two groups never meet, and outside every
+ * window the field is 0.
+ */
+const RIVER_WINDOW = 12;
+interface RiverGroup {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  done: boolean;
+}
+const riverGroups = new WeakMap<RiverField, { t: Terrain; groups: RiverGroup[]; left: number }>();
+function lazyRiverField(t: Terrain): RiverField {
+  const n = SIZE_X * SIZE_Z, m = t.material;
+  // Each river (four-way joined runs of river columns) as a box.
+  const seen = new Uint8Array(n);
+  const q = new Int32Array(n);
+  let groups: RiverGroup[] = [];
+  for (let s0 = 0; s0 < n; s0++) {
+    if (seen[s0] || m[s0] !== MAT_RIVER) continue;
+    const g: RiverGroup = { x0: SIZE_X, z0: SIZE_Z, x1: -1, z1: -1, done: false };
+    let tail = 0;
+    q[tail++] = s0;
+    seen[s0] = 1;
+    for (let k = 0; k < tail; k++) {
+      const i = q[k]!, x = i % SIZE_X, z = (i / SIZE_X) | 0;
+      if (x < g.x0) g.x0 = x;
+      if (x > g.x1) g.x1 = x;
+      if (z < g.z0) g.z0 = z;
+      if (z > g.z1) g.z1 = z;
+      const visit = (j: number): void => {
+        if (!seen[j] && m[j] === MAT_RIVER) {
+          seen[j] = 1;
+          q[tail++] = j;
+        }
+      };
+      if (x + 1 < SIZE_X) visit(i + 1);
+      if (x > 0) visit(i - 1);
+      if (z + 1 < SIZE_Z) visit(i + SIZE_X);
+      if (z > 0) visit(i - SIZE_X);
+    }
+    groups.push(g);
+  }
+  // Rivers near one another (their windows would meet) are one group, until no two groups' windows meet.
+  const near = (a: RiverGroup, b: RiverGroup): boolean =>
+    a.x0 - b.x1 <= 2 * RIVER_WINDOW && b.x0 - a.x1 <= 2 * RIVER_WINDOW && a.z0 - b.z1 <= 2 * RIVER_WINDOW && b.z0 - a.z1 <= 2 * RIVER_WINDOW;
+  for (let merged = true; merged; ) {
+    merged = false;
+    const out: RiverGroup[] = [];
+    for (const g of groups) {
+      const h = out.find((o) => near(o, g));
+      if (!h) {
+        out.push(g);
+        continue;
+      }
+      h.x0 = Math.min(h.x0, g.x0);
+      h.z0 = Math.min(h.z0, g.z0);
+      h.x1 = Math.max(h.x1, g.x1);
+      h.z1 = Math.max(h.z1, g.z1);
+      merged = true;
+    }
+    groups = out;
+  }
+  for (const g of groups) {
+    g.x0 = Math.max(0, g.x0 - RIVER_WINDOW);
+    g.z0 = Math.max(0, g.z0 - RIVER_WINDOW);
+    g.x1 = Math.min(SIZE_X - 1, g.x1 + RIVER_WINDOW);
+    g.z1 = Math.min(SIZE_Z - 1, g.z1 + RIVER_WINDOW);
+  }
+  const f: RiverField = { riv: new Float32Array(n), fx: new Float32Array(n), fz: new Float32Array(n) };
+  riverGroups.set(f, { t, groups, left: groups.length });
+  return f;
+}
+
+/** (Platform 22) Fills in the groups of rivers whose windows meet the box (every group left, without a box). */
+function fillRivers(f: RiverField, box?: readonly [number, number, number, number], most = Infinity): void {
+  const lazy = riverGroups.get(f);
+  if (!lazy) return;
+  let filled = 0;
+  for (const g of lazy.groups) {
+    if (g.done || filled >= most) continue;
+    if (box && (g.x1 < box[0] || g.x0 > box[2] || g.z1 < box[1] || g.z0 > box[3])) continue;
+    const w = fieldIn(lazy.t, g.x0, g.z0, g.x1, g.z1);
+    const W = g.x1 - g.x0 + 1;
+    for (let z = g.z0; z <= g.z1; z++) {
+      const from = (z - g.z0) * W, to = g.x0 + z * SIZE_X;
+      f.riv.set(w.riv.subarray(from, from + W), to);
+      f.fx.set(w.fx.subarray(from, from + W), to);
+      f.fz.set(w.fz.subarray(from, from + W), to);
+    }
+    g.done = true;
+    filled++;
+    lazy.left--;
+  }
+  if (lazy.left === 0) riverGroups.delete(f);
+}
+
+/** (Platform 22) Rivers of a big map not filled in yet (0 when the field is whole). For tests and the idle warming. */
+export const riversLeft = (t: Terrain): number => {
+  const f = riverFields.get(t);
+  return f ? (riverGroups.get(f)?.left ?? 0) : 0;
+};
 
 /**
  * The river field worked out over the columns x0–x1, z0–z1 of the island as if there were nothing outside them (the
@@ -1131,9 +1257,12 @@ function emitColumn(b: MeshBuilder, g: Ground, x: number, z: number, rivers: Riv
 }
 
 /** The terrain mesh for one chunk, from nothing. Exported for tests. */
+/** (Platform 22) The columns a chunk's drawing reads the river field over: its own and three round. */
+const riverBox = (c: Chunk): [number, number, number, number] => [c.x0 - 3, c.z0 - 3, c.x1 + 3, c.z1 + 3];
+
 export function buildTerrainChunk(chunk: Chunk, plan: ShapePlan): MeshBuilder {
   const g = groundOf(plan);
-  const rivers = riverField(plan.terrain);
+  const rivers = riverField(plan.terrain, riverBox(chunk));
   // One ink namespace for the whole island: a lawn that crosses a chunk border is still one surface.
   const b = new MeshBuilder({ ink: 'terrain' });
   for (let z = chunk.z0; z <= chunk.z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers);
@@ -1147,7 +1276,7 @@ export function buildTerrainChunk(chunk: Chunk, plan: ShapePlan): MeshBuilder {
  */
 export function terrainRows(chunk: Chunk, plan: ShapePlan, z0: number, z1: number): MeshData {
   const g = groundOf(plan);
-  const rivers = riverField(plan.terrain);
+  const rivers = riverField(plan.terrain, riverBox(chunk));
   const b = new MeshBuilder({ ink: 'terrain' });
   for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers);
   if (z1 >= chunk.z1) emitSlab(b, chunk);
@@ -1199,7 +1328,7 @@ export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan, keep = true): Me
   const old = last && last.terrain === plan.terrain && last.style === style ? last : null;
   const asking: Asked = { list: null };
   const g = groundOf(plan, asking);
-  const rivers = riverField(plan.terrain);
+  const rivers = riverField(plan.terrain, riverBox(chunk));
   const b = new MeshBuilder({ ink: 'terrain' });
   const cells = (chunk.x1 - chunk.x0 + 1) * (chunk.z1 - chunk.z0 + 1);
   const starts = new Uint32Array(cells + 2);
@@ -1250,6 +1379,10 @@ export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan, keep = true): Me
  */
 export function warmTerrainChunk(chunk: Chunk, plan: ShapePlan): void {
   terrainChunkMesh(chunk, plan, false);
+  // (Platform 22) And one more group of the chart's rivers filled in, at an idle moment: the field is whole well
+  // before anyone digs (a dab works out the next field from the last one whole).
+  const f = riverFields.get(plan.terrain);
+  if (f) fillRivers(f, undefined, 1);
 }
 
 /**
@@ -1341,7 +1474,7 @@ function landHash(chunk: Chunk, t: Terrain): LandHash {
   }
   // The river's flow is worked out over the whole island (riverField): a channel dug far away can turn
   // the current here, so the flow in and around the chunk is part of its key (shaping the land).
-  const rf = riverField(t);
+  const rf = riverField(t, riverBox(chunk));
   if (rf) {
     for (let z = chunk.z0 - 1; z <= chunk.z1 + 1; z++) {
       for (let x = chunk.x0 - 1; x <= chunk.x1 + 1; x++) {

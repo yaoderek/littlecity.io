@@ -65,6 +65,13 @@ export class VertexPool {
   beamEntries = 0;
   /** Entries the page's own pass must draw: a pool of nothing but smoke has none. */
   solidEntries = 0;
+  /** (Platform 22) Goes up with every put, remove and slot set: a pool whose count stays the same has stood still. */
+  edits = 0;
+  /**
+   * (Platform 22) Entries pointed at a slot (not 0). While there are none the slot array is all 0, and the view leaves
+   * it off the card (./poolmesh.ts): a chunk's land and pieces stand still, two bytes a vertex for nothing.
+   */
+  slotted = 0;
 
   private dirty: Span[] = [];
   private slotDirty: Span[] = [];
@@ -73,8 +80,10 @@ export class VertexPool {
   put(key: string, hash: number, mesh: MeshData, slot?: number): PoolEntry {
     const old = this.entries.get(key);
     const keepSlot = slot ?? old?.slot ?? 0;
+    this.edits++;
     if (old) {
       this.retire(old);
+      if (old.slot !== 0) this.slotted--;
       this.entries.delete(key); // before reserve(), so a compaction reclaims its range
     }
     const n = mesh.position.length / 3;
@@ -85,6 +94,7 @@ export class VertexPool {
     this.count += n;
     const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid };
     this.entries.set(key, entry);
+    if (keepSlot !== 0) this.slotted++;
     if (beams) this.beamEntries++;
     if (solid) this.solidEntries++;
     if (n > 0) {
@@ -98,7 +108,9 @@ export class VertexPool {
   remove(key: string): boolean {
     const old = this.entries.get(key);
     if (!old) return false;
+    this.edits++;
     this.retire(old);
+    if (old.slot !== 0) this.slotted--;
     this.entries.delete(key);
     this.maybeCompact();
     return true;
@@ -107,6 +119,8 @@ export class VertexPool {
   /** Points every vertex of an entry at a slot (0 = fixed in the world). */
   setSlot(entry: PoolEntry, slot: number): void {
     if (entry.slot === slot) return;
+    this.edits++;
+    if (this.entries.get(entry.key) === entry) this.slotted += (slot !== 0 ? 1 : 0) - (entry.slot !== 0 ? 1 : 0);
     entry.slot = slot;
     this.slot.fill(slot, entry.offset, entry.offset + entry.count);
     this.mark(this.slotDirty, entry.offset, entry.offset + entry.count);
@@ -144,6 +158,7 @@ export class VertexPool {
 
   clear(): void {
     this.entries.clear();
+    this.slotted = 0;
     this.count = 0;
     this.garbage = 0;
     this.beamEntries = 0;
@@ -158,11 +173,13 @@ export class VertexPool {
    * (Platform 21) Gives back the room the pool grew into but does not use: a pool filled once and seldom changed (a
    * big world's far land) would keep a third more than it holds, on the card and in the page, for good. Only when
    * more than a tenth (and more than MIN_CAPACITY) is spare: the arrays are made again, and the GPU buffers with them.
+   * (Platform 22) `share`: the least spare share worth it (a tenth when not given); the view packs a chunk that has
+   * stood still a while closer (./index.ts `fitStill`).
    */
-  fit(): void {
+  fit(share = 0.1): void {
     this.compact();
     const spare = this.capacity - this.count;
-    if (spare <= MIN_CAPACITY || spare <= this.count * 0.1) return;
+    if (spare <= MIN_CAPACITY || spare <= this.count * share) return;
     const capacity = this.count;
     const cut = <T extends Float32Array | Int8Array | Uint8Array | Uint16Array>(old: T, size: number): T => old.slice(0, capacity * size) as T;
     this.position = cut(this.position, 3);

@@ -27,6 +27,7 @@ import { onTwos } from '../motion/twos';
 import { attitude, steer, Wings, type Attitude } from './flight';
 import { scareDistance, scaresOf } from './scare';
 import { drift, tallestNear, wrecked } from './town';
+import { sawIt, seen, type Seen } from '../seen';
 
 type Ctx = LifeContext<ActorOf<'swift'>>;
 
@@ -59,8 +60,8 @@ export interface SwiftState {
   out: number;
   shown: boolean;
   hold: boolean;
-  shape: ShapePlan | null;
-  dressing: DressingPlan | null;
+  shape: Seen<ShapePlan>;
+  dressing: Seen<DressingPlan>;
   seen: number;
   fresh: boolean;
   startle: number;
@@ -75,7 +76,7 @@ const LOBE = Math.SQRT1_2;
 
 function survey(s: SwiftState, ctx: Ctx): void {
   const shape = ctx.shape;
-  s.shape = shape;
+  s.shape = seen(shape);
   const params = ctx.item.params ?? {};
   const home = params.home;
   let half = 0.5;
@@ -171,15 +172,15 @@ function activity(signals: Signals): number {
 }
 
 export function updateSwift(s: SwiftState, dt: number, signals: Signals, ctx: Ctx): void {
-  if (ctx.shape !== s.shape) survey(s, ctx);
+  if (!sawIt(s.shape, ctx.shape)) survey(s, ctx);
   settleHome(s, dt);
   s.t += dt;
   const q = onTwos(s.t, s.phase);
   // The town was just redrawn: every instance is back where the plan has it, and showing.
-  const reset = ctx.dressing !== s.dressing;
+  const reset = !sawIt(s.dressing, ctx.dressing);
   const redraw = q !== s.drawn || reset;
   s.drawn = q;
-  s.dressing = ctx.dressing;
+  s.dressing = seen(ctx.dressing);
 
   if (s.hold) {
     if (!redraw) return;

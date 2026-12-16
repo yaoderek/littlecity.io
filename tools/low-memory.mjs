@@ -6,15 +6,19 @@
 // the page crashed or threw. In the BUILT game, through tools/turn.sh gpu only:
 //
 //   tools/turn.sh gpu node tools/low-memory.mjs --dist dir [--port 5393] [--cap 512] [--seconds 120] [--scale 2]
-//        [--url '?empire=new&ready=highlands&seed=7'] [--retained]
+//        [--url '?empire=new&ready=highlands&seed=7'] [--retained] [--snapshot file] [--build 0]
 //
 // (Platform 21) --retained: what is still alive at the end that was made since she set sail, by the function that made
 // it and two callers (V8's sampling heap profiler, live objects only): what grows as she sails.
+//
+// (Platform 22) --snapshot file: a heap snapshot at the end, after collections, into the file (read it with
+// tools/heap-paths.mjs --file). --build s: seconds spent building (a third of the run when not given).
 
 import { spawn, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { parseArgs, ROOT } from './lib/vite.mjs';
+import { saveSnapshot } from './lib/heap-snapshot.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
 const dist = path.resolve(ROOT, flags.dist ?? 'dist');
@@ -82,7 +86,7 @@ try {
   await sample('started');
   const end = t0 + seconds * 1000;
   // Building: a house a second on the land round her fire, for a third of the run.
-  const buildUntil = t0 + (seconds * 1000) / 3;
+  const buildUntil = t0 + (flags.build !== undefined ? Number(flags.build) : seconds / 3) * 1000;
   let built = 0, tried = 0;
   while (!crashed && performance.now() < buildUntil) {
     const ok = await page
@@ -174,6 +178,7 @@ try {
     walk(profile.head, []);
     console.log(`  alive at the end, made since she set sail: ${MB(total)}; top 20:\n` + [...by].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, b]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
   }
+  if (flags.snapshot && !crashed) console.log(`  snapshot: ${MB(await saveSnapshot(cdp, path.resolve(String(flags.snapshot))))} in ${flags.snapshot}`);
   const pos = crashed ? null : await page.evaluate(() => window.__lc?.sea?.voyage?.boat ?? null).catch(() => null);
   console.log(`[cap ${cap} MB, ×${scale}, ${seconds} s] ${crashed ? 'CRASHED' : 'no crash'}; houses built ${built} of ${tried} tried; she ended at ${pos ? `${pos.x.toFixed(0)}, ${pos.z.toFixed(0)}` : '?'}`);
   console.log(`  PEAK: js heap ${MB(peakHeap)}, renderer resident ${MB(peakRss)}`);

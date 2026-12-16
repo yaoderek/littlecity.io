@@ -100,6 +100,10 @@ const FIRST_BUILD_MS = 8;
 const SEEN_MS = 4;
 /** (Platform 17) Milliseconds a frame for painting the world map's chart (about; a row at a time). */
 const MAP_PAINT_MS = 2;
+/** (Platform 22) A full chunk whose pool has not changed for this long (ms) is packed tight (fitStill). */
+const FIT_STILL_MS = 3000;
+/** (Platform 22) ... when more than this share of its room is spare. */
+const FIT_SHARE = 0.03;
 /** Longest the loader waits for a big map's first dressing to come (ms). */
 const FIRST_WAIT_MS = 2000;
 
@@ -315,8 +319,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // A soft shade: phones bake it smaller whatever their level.
   // As many texels a column on any map as the 48 island has, up to a 4096 picture (2048 on a phone).
   const groundSize = Math.min(phone || halfInk ? 2048 : 4096, Math.ceil(((phone || halfInk ? 512 : 1024) * groundMap().size) / 52 / 64) * 64);
-  const heightRT = new THREE.WebGLRenderTarget(groundSize, groundSize, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
-  heightRT.depthTexture = new THREE.DepthTexture(groundSize, groundSize, THREE.UnsignedIntType);
+  // (Platform 22) The heights are its depth (tHeight); its colour is written as nothing and read by nobody, so it is one
+  // byte a texel, not four: 48 MB less on the card on the big chart (the 4096 picture), 3 MB on the Free island.
+  const heightRT = new THREE.WebGLRenderTarget(groundSize, groundSize, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
+  // (Platform 22) On a map wider than the island, its heights at 16 bits: a step of uMapRange / 65535 (under a thousandth
+  // of a level; every reading of it allows a few hundredths), 32 MB less on the card for the 4096 picture. The island's
+  // stays as it was.
+  heightRT.depthTexture = new THREE.DepthTexture(groundSize, groundSize, Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT ? THREE.UnsignedShortType : THREE.UnsignedIntType);
   // The shade is soft, so it is baked at half the size: a quarter of the work each time it is redrawn.
   const shadeRT = new THREE.WebGLRenderTarget(groundSize / 2, groundSize / 2, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
 
@@ -1577,6 +1586,41 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     ix.dressing = next;
   };
   /** A frame's streaming: far chunks sent back, near ones brought in (at once within SNAP after a jump). */
+  /**
+   * (Platform 22) A chunk pool's edits when last looked at, and since when it has had that many. Built in pieces and
+   * strips and then dressed, set and edited, a chunk's pool grows by halves and keeps the room: in the highlands the
+   * full chunks held 13.1 M vertices of room for 10.8 M (61 MB on the card, as much again in the page).
+   */
+  const stillSince = new Map<PoolMesh, { edits: number; at: number }>();
+  /** Chunk pools packed by fitStill, and the times it ran (the view's stats). */
+  let stillFits = 0, stillRuns = 0, stillAt = 0;
+  /** Packs tight one chunk pool that has stood still for FIT_STILL_MS (a whole upload of it if shown, so one a frame at most). */
+  const fitStill = (now: number): void => {
+    // (A look at every chunk's pool, 4096 on the 1024 chart: four times a second is plenty.)
+    if (now - stillAt < 250) return;
+    stillAt = now;
+    stillRuns++;
+    // Every chunk's pool: a full one's, and one held out of sight that keeps big pieces built (`kept`: a wonder far
+    // off, two million vertices in the page with a million more of room).
+    for (const p of chunkPools.values()) {
+      const pool = p.pool;
+      if (pool.capacity === 0) continue;
+      const seen = stillSince.get(p);
+      if (!seen || seen.edits !== pool.edits) {
+        stillSince.set(p, { edits: pool.edits, at: now });
+        continue;
+      }
+      const live = pool.count - pool.garbage;
+      if (now - seen.at < FIT_STILL_MS || pool.capacity - live <= live * FIT_SHARE) continue;
+      const generation = pool.generation;
+      pool.fit(FIT_SHARE);
+      seen.at = now;
+      if (pool.generation !== generation) {
+        stillFits++;
+        return;
+      }
+    }
+  };
   const streamStep = (next: ShapePlan): void => {
     const [x, z] = focusPoint();
     const jumped = !focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP;
@@ -1612,6 +1656,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!stepArrival(next, STREAM_MS - (performance.now() - t0))) break;
       changed.push(k);
     }
+    if (!arriving) fitStill(performance.now());
     if (changed.length > 0 && dressing) {
       // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
       // items (worked out again from scratch, every socket life asks for costs a long frame).
@@ -2869,9 +2914,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     stats(): ViewStats {
       let capacity = 0, used = 0;
       const by: Record<string, number> = {};
+      // (Platform 22) Each kind of pool's room and use, under `pool:<kind>:cap` and `pool:<kind>:used` (vertices).
+      const kindOf = new Map<PoolMesh, string>([[dynamic, 'dynamic'], [movers, 'movers'], [haze, 'haze']]);
+      for (const p of chunkPools.values()) kindOf.set(p, 'chunk');
+      for (const p of farPools.values()) kindOf.set(p, 'far');
+      by['pool:chunk:fits'] = stillFits;
+      by['pool:chunk:runs'] = stillRuns;
+      by['pool:chunk:still'] = [...stillSince.values()].filter((v) => performance.now() - v.at > FIT_STILL_MS).length;
       for (const p of allPools) {
         capacity += p.pool.capacity;
         used += p.pool.count;
+        const kind = `pool:${kindOf.get(p) ?? 'other'}`;
+        by[`${kind}:cap`] = (by[`${kind}:cap`] ?? 0) + p.pool.capacity;
+        by[`${kind}:used`] = (by[`${kind}:used`] ?? 0) + p.pool.count;
+        by[`${kind}:garbage`] = (by[`${kind}:garbage`] ?? 0) + p.pool.garbage;
+        if (p.pool.capacity > 0) by[`${kind}:n`] = (by[`${kind}:n`] ?? 0) + 1;
         for (const e of p.pool.entries.values()) {
           const k = e.key.startsWith('l:') ? e.key.slice(0, e.key.indexOf(':', 2)) : e.key.slice(0, 2);
           by[k] = (by[k] ?? 0) + e.count;

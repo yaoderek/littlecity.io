@@ -23,6 +23,7 @@ import { onTwos } from '../motion/twos';
 import { attitude, steer, Wings, type Attitude } from './flight';
 import { scareDistance, scaresOf } from './scare';
 import { drift, floatSpot, tallestNear, waterCentre, wrecked } from './town';
+import { sawIt, seen, type Seen } from '../seen';
 
 type Mode = 'fly' | 'land' | 'sit' | 'rise' | 'hold';
 type Ctx = LifeContext<ActorOf<'gull'>>;
@@ -69,8 +70,8 @@ export interface GullState {
   lookAt: number;
   lookStart: number;
   nextLook: number;
-  shape: ShapePlan | null;
-  dressing: DressingPlan | null;
+  shape: Seen<ShapePlan>;
+  dressing: Seen<DressingPlan>;
   seen: number;
   fresh: boolean;
   /** A fright: extra height wanted, which dies away; the height it has climbed for it so far; seconds of hard beating still to come. */
@@ -110,7 +111,7 @@ function orbit(s: GullState): void {
 /** Reads the town: where to circle, how high, and where to settle. */
 function survey(s: GullState, ctx: Ctx): void {
   const shape = ctx.shape;
-  s.shape = shape;
+  s.shape = seen(shape);
   const params = ctx.item.params ?? {};
   const base = positionOf(ctx.instance.base);
   const home = params.home;
@@ -183,7 +184,7 @@ function wingAt(s: GullState, q: number): number {
 }
 
 export function updateGull(s: GullState, dt: number, signals: Signals, ctx: Ctx): void {
-  if (ctx.shape !== s.shape) {
+  if (!sawIt(s.shape, ctx.shape)) {
     const px = s.px, py = s.py, pz = s.pz;
     survey(s, ctx);
     // Its perch went from under it (or moved): up from where it is.
@@ -195,9 +196,9 @@ export function updateGull(s: GullState, dt: number, signals: Signals, ctx: Ctx)
   s.modeT += dt;
   const q = onTwos(s.t, s.phase);
   // A new drawing is due; or the town was just redrawn, which puts every instance back where the plan has it.
-  const redraw = q !== s.drawn || ctx.dressing !== s.dressing;
+  const redraw = q !== s.drawn || !sawIt(s.dressing, ctx.dressing);
   s.drawn = q;
-  s.dressing = ctx.dressing;
+  s.dressing = seen(ctx.dressing);
 
   if (s.mode === 'hold') {
     if (!redraw) return;
