@@ -1243,6 +1243,9 @@ export function startSea(host: SeaHost): Sea {
   const offMoored = voyage.on('moored', () => keepNow());
   const offJob = host.jobs.frame.onChange((a) => {
     if (a === null) keepNow();
+    // (Sea 26) A job's passing lines go with it: left, the builder's view has its toast (one said at the helm stood
+    // over the tray after S).
+    if (a === null) passing.clear();
   });
 
 

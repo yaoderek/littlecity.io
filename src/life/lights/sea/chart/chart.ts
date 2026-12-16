@@ -7,7 +7,7 @@
 // a second into a small picture (never a full-screen one) and slid under the rim every frame as she moves.
 //
 //   turned      with the view: what is ahead on the screen is up on the chart (the helm's view follows the mouse,
-//               and a dot to the upper left is a ship ahead to the left). A small N inside the rim says where north
+//               and a dot to the upper left is a ship ahead to the left). A small paper N on the rim says where north
 //               is. North up read worse: every look round had to be turned in the head before a turn of the wheel
 //   her ship    the map's own boat (src/render/mapmarks.ts), in the middle, pointing her way
 //   her fleet   her gold, a dot a ship, a paper ring round each as the map's places have
@@ -27,6 +27,8 @@ import './chart.css';
 export const CHART = { size: 168, reach: 44, every: 0.25, margin: 1.2 } as const;
 /** Mark sizes on the chart (CSS pixels): a drawing's box, her boat's, a dot's radius, the target's ring. */
 const SIZE = { art: 17, boat: 21, dot: 3.2, ring: 6.4 } as const;
+/** The rim: the paper band's width round the disc (./chart.css padding), and how far past the disc's edge the north tag's middle stands. */
+const RIM = { pad: 4, on: 4 } as const;
 const RED = '#c8412f';
 const GOLD = 'rgb(214, 146, 28)';
 const INK = '#3a2f2a';
@@ -120,7 +122,11 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   marks.className = 'lc-helm-chart-marks';
   marks.width = marks.height = Math.round(S * dpr);
   disc.append(map, marks);
-  el.append(disc);
+  // North: a small paper tag on the rim where north lies (on the rim, so it never lies over a mark).
+  const nTag = document.createElement('span');
+  nTag.className = 'lc-helm-chart-n';
+  nTag.textContent = lines.line('chart.north');
+  el.append(disc, nTag);
   parent.appendChild(el);
   const mg = map.getContext('2d');
   const g = marks.getContext('2d');
@@ -149,8 +155,6 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   let lightsIn = 0;
   let still: ReturnType<ChartSource['still']> = { lights: [], places: [] };
   let shownNow = false;
-  const north = lines.line('chart.north');
-  let font = '';
 
   const ask = (): void => {
     const her = src.her();
@@ -216,18 +220,9 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     g.rotate((boatTurn(her.heading, yaw) * Math.PI) / 180);
     g.drawImage(atlas, artAt('boat'), 0, cell, cell, -SIZE.boat / 2, -SIZE.boat / 2, SIZE.boat, SIZE.boat);
     g.restore();
-    // North, inside the rim.
-    const [nx, ny] = onChart(0, -1, yaw, R - 11);
-    font ||= `800 11px ${getComputedStyle(el).fontFamily || 'system-ui, sans-serif'}`;
-    g.font = font;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.strokeStyle = PAPER;
-    g.lineWidth = 3;
-    g.strokeText(north, R + nx, R + ny);
-    g.fillStyle = INK;
-    g.fillText(north, R + nx, R + ny);
+    // North on the rim (the disc's middle is RIM.pad in from the chart's padding edge).
+    const [nx, ny] = onChart(0, -1, yaw, R + RIM.on);
+    nTag.style.transform = `translate(${(R + RIM.pad + nx).toFixed(1)}px, ${(R + RIM.pad + ny).toFixed(1)}px) translate(-50%, -50%)`;
   };
 
   return {
