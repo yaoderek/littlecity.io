@@ -52,8 +52,6 @@ export interface Range {
   ring?: boolean;
   /** How much the coast-breaking noise moves it (its size's own: small things are moved less, so they keep their shape). */
   calm?: number;
-  /** A tower: a flat top on sheer sides (a karst tower, a sea stack), not a hill's slope. */
-  tower?: boolean;
 }
 
 /** A named summit (a later order's lookout) or pass (the way over a range). */
@@ -62,6 +60,8 @@ export interface Named {
   name: string;
   x: number;
   z: number;
+  /** A karst tower's top (KARST): its height is its tower's, never raised as a range's peak is. */
+  karst?: boolean;
 }
 
 /** A place's coast: its middle, its half-width, and which way its pier faces (or `afloat`: it stands in shallows). */
@@ -82,7 +82,7 @@ function h(a: number, b: number): number {
 /**
  * A field of `n` small isles within the box (x0, z0)–(x1, z1), gathered round `groups` centres (isles come in
  * clusters, with clear water between), each at least `apart` from the others: a short spine of its own, `top` levels
- * high and `w` columns to its sea, a few big and many small. Karst towers, skerries, cays.
+ * high and `w` columns to its sea, a few big and many small. Skerries, cays, lone isles.
  */
 function scatter(
   name: string,
@@ -98,7 +98,6 @@ function scatter(
     len?: number;
     shelf?: number;
     trees?: number;
-    tower?: boolean;
   },
 ): Range[] {
   const out: Range[] = [],
@@ -130,7 +129,6 @@ function scatter(
       trees: o.trees,
       valleys: 0,
       calm: 0.3,
-      tower: o.tower,
       pts: [
         [cx - dx, cz - dz, top, w],
         [cx + dx, cz + dz, top * 0.85, w * 0.9],
@@ -255,8 +253,9 @@ export const RANGES: readonly Range[] = [
   { name: 'the High Isle', ground: 'green', valleys: 1.6, shelf: 0.9, calm: 0.6, pts: [[612, 718, 7, 12], [636, 726, 9, 13]] },
 
   // === The Stacks (2,3): karst towers by the hundred. ===================================================================
-  ...scatter('the Stacks', [536, 790, 756, 1004], 120, 101, { top: [8, 14], w: [2.6, 6.5], ground: 'crag', apart: 10, groups: 6, len: 5, shelf: 0.9, trees: 0.15, tower: true }),
-  { name: 'the Karst Shoal', ground: 'sand', valleys: 0, pts: [[580, 880, -1.4, 50], [690, 930, -1.4, 50]] },
+  // (World 10b) The towers themselves are KARST below, each drawn column by column (sheer, not a hill's slope); the
+  // water they stand in is this shoal: a drowned limestone plain, shallow and green.
+  { name: 'the Karst Shoal', ground: 'sand', valleys: 0, calm: 0.3, pts: [[570, 826, -1.3, 46], [586, 920, -1.5, 54], [610, 970, -1.5, 44], [690, 960, -1.5, 50], [716, 900, -1.4, 50], [720, 830, -1.3, 44]] },
 
   // === The Great's Waters (3,3): a skerry coast of low bare rock. =======================================================
   ...scatter('the Skerries', [786, 786, 1006, 1006], 150, 131, { top: [1.4, 4], w: [3, 9], ground: 'crag', apart: 7, groups: 7, len: 7, shelf: 1.4, trees: 0 }),
@@ -265,6 +264,70 @@ export const RANGES: readonly Range[] = [
   // === Lone isles in the open sea between the lands. ====================================================================
   ...scatter('the Lone Isles', [530, 530, 760, 760], 6, 141, { top: [2, 5], w: [5, 8], ground: 'meadow', apart: 50, len: 6, shelf: 1.2, trees: 0.3 }),
 ];
+
+/**
+ * (World 10b) A karst tower of the Stacks: limestone standing sheer out of a drowned plain, as in Ha Long Bay or on
+ * the Li River. Not a hill: ./geography.ts draws it column by column, its outline rounded and lobed (no two alike),
+ * its sides sheer from the water to a rounded green top, a scree of fallen rock at the foot on some sides. A big one
+ * (r 5 or more) is a massif of two or three such towers grown together, each lobe its own summit.
+ */
+export interface Karst {
+  x: number;
+  z: number;
+  /** Its half-width at the water (columns), before its outline's lobes. */
+  r: number;
+  /** Its top (levels). */
+  h: number;
+}
+
+/** The Stacks' block, kept clear of the lanes and the chart's edge (its towers' outlines and screes inside it). */
+const STACKS: readonly [number, number, number, number] = [528, 784, 754, 1004];
+
+/**
+ * The Stacks' towers: a few set by hand (the Needle, and one under each of the region's lookouts,
+ * ../towers.ts), then hundreds scattered in clusters round drowned valleys, every size from a stump to a massif,
+ * tall ones narrow, with channels at least four columns wide between them (she sails among them).
+ */
+function karstField(seed: number, n: number): Karst[] {
+  const [x0, z0, x1, z1] = STACKS;
+  const out: Karst[] = [
+    // The Needle: the tallest, a slim tower (../towers.ts the-needle stands on its western shoulder).
+    { x: 672, z: 802, r: 4.2, h: 16 },
+    // Under the lookouts (../towers.ts): each a little inland of its lookout's foot, so the foot is on its seaward side.
+    { x: 652, z: 812, r: 4.6, h: 12 },
+    { x: 701, z: 801, r: 4.6, h: 11 },
+    { x: 737, z: 871, r: 4.8, h: 12 },
+    { x: 745, z: 919, r: 4.2, h: 10 },
+  ];
+  for (let i = 0; out.length < n && i < n * 60; i++) {
+    const cx = x0 + h(seed, i * 7 + 1) * (x1 - x0),
+      cz = z0 + h(seed, i * 7 + 2) * (z1 - z0);
+    // Its kind: a worn stump, a pinnacle, a tower, or a massif (few); tall ones are narrow. (The big are placed
+    // first, the small then fill between them.)
+    const u = i < n * 12 ? 0.48 + 0.52 * h(seed + 5, i) : h(seed + 5, i),
+      v = h(seed + 6, i);
+    const [r, top] =
+      u < 0.16 ? [1.8 + 1.4 * v, 2 + 2.5 * h(seed + 10, i)]
+      : u < 0.48 ? [1.7 + 1.1 * v, 7 + 6 * h(seed + 10, i)]
+      : u < 0.9 ? [2.8 + 2.2 * v, 8 + 6 * h(seed + 10, i)]
+      : [5 + 3.5 * v, 11 + 4.5 * h(seed + 10, i)];
+    const m = r * 1.3 + 3;
+    if (cx - m < x0 || cz - m < z0 || cx + m > x1 || cz + m > z1) continue;
+    // Thick in some stretches, open water in others (a slow wave over the field): close-packed where thick, never
+    // closer than a channel she can sail (lobes facing each other included).
+    // The field thins out toward its edges unevenly (no box shows), and open channels wind through it.
+    const ex = Math.min(cx - x0, x1 - cx, cz - z0, z1 - cz) / (28 + 22 * (0.5 + 0.5 * Math.sin(cx / 19 + cz / 41) * Math.cos(cz / 23 - cx / 53)));
+    const wave = 0.5 + 0.5 * Math.sin(cx / 23 + Math.sin(cz / 31) * 2.1) * Math.sin(cz / 27 + Math.sin(cx / 37) * 1.7);
+    const thick = Math.min(1, ex) * Math.min(1, Math.max(0, (wave - 0.15) / 0.6));
+    if (thick < 0.04) continue;
+    const gap = 3 + 1.5 * h(seed + 11, i) + 24 * (1 - thick) * (1 - thick);
+    if (out.some((t) => Math.hypot(t.x - cx, t.z - cz) < (t.r + r) * 1.25 + gap)) continue;
+    out.push({ x: Math.round(cx * 10) / 10, z: Math.round(cz * 10) / 10, r: Math.round(r * 10) / 10, h: Math.round(top * 10) / 10 });
+  }
+  return out;
+}
+
+export const KARST: readonly Karst[] = karstField(101, 320);
 
 export const PEAKS: readonly Named[] = [
   // The Hanging Crags (2,0).
@@ -284,8 +347,8 @@ export const PEAKS: readonly Named[] = [
   { id: 'wreckwatch', name: 'Wreckwatch', x: 98, z: 890 },
   // The Greenwood (1,0).
   { id: 'oakcrown', name: 'Oakcrown', x: 490, z: 94 },
-  // The Stacks (2,3): the tallest tower.
-  { id: 'the-needle', name: 'the Needle', x: 672, z: 802 },
+  // The Stacks (2,3): the tallest tower (KARST's first; not raised as a mountain's peak is).
+  { id: 'the-needle', name: 'the Needle', x: 672, z: 802, karst: true },
 ];
 
 export const PASSES: readonly Named[] = [
@@ -327,6 +390,7 @@ export const ANCHORS: readonly Anchor[] = [
 /** The design as one table (what ../relay.ts folds into the outer sea's hash). */
 export const DESIGN = {
   ranges: RANGES,
+  karst: KARST,
   peaks: PEAKS,
   passes: PASSES,
   anchors: ANCHORS,

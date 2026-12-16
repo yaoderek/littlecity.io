@@ -36,10 +36,10 @@
 // Pure. No clock, no chance but the hashes here.
 
 import { BLOCK, CHART_SIZE, EDGE, NEAR_SIZE, SLOTS, slotBox } from '../chart';
-import { DESIGN, type Design, type Ground, type Range } from './chains';
+import { DESIGN, type Design, type Ground, type Karst, type Range } from './chains';
 
 /** Raise when the land this makes changes: ../relay.ts `outerHash` folds it in, and kept Empires' outer sea is laid anew. */
-export const GEOGRAPHY_VERSION = 2;
+export const GEOGRAPHY_VERSION = 3;
 
 /** No land within this of a block line. */
 export const LANE = 10;
@@ -147,9 +147,9 @@ function spineOf(r: Range): {
  * A range's elevation at `u` half-widths `w` from its spine, its crest `h` (levels): over the land (1 - u)² of
  * the crest, then under the sea a shelf (`shelf` half-widths, a few columns to a few dozen) and a slope to the deep.
  */
-function profile(u: number, h: number, w: number, shelf: number, tower = false): number {
+function profile(u: number, h: number, w: number, shelf: number): number {
   if (h <= 0) return h + (-DEEP - h) * sm(0.45, 1.5, u);
-  if (u < 1) return tower ? h * (1 - u * u * u) : h * (1 - u) * (1 - u);
+  if (u < 1) return h * (1 - u) * (1 - u);
   // The shore's shallows (a level), the shelf's gentle floor (to SHELF_EDGE), then the slope to the deep.
   const out = (u - 1) * w,
     sw = Math.min(44, Math.max(4, shelf * w));
@@ -162,13 +162,15 @@ interface Kind {
   steep: number;
   trees: number;
 }
-const KINDS: Record<Ground, Kind> = {
+const KINDS: Record<Ground | 'karst', Kind> = {
   // Wooded hills: grass, beaches on the gentle shores, woods in groves, bare tops on the highest.
   green: { rock: 11, steep: 5, trees: 0.3 },
   // Sand flats, bars and keys: palms few, grass on the higher.
   sand: { rock: 99, steep: 99, trees: 0.05 },
   // Black rock with grass in its hollows.
   rock: { rock: 6, steep: 3, trees: 0.07 },
+  // (World 10b) Karst towers: green on their tops (the woods cling there), rock on the screes at their feet.
+  karst: { rock: 99, steep: 99, trees: 0.5 },
   // Red rock: the Red Sails' caldera.
   red: { rock: 4, steep: 2, trees: 0.06 },
   // Tall bare rock: crags, towers, skerries.
@@ -223,7 +225,6 @@ export function make(design: Design = DESIGN): Geography {
     const shelf = r.shelf ?? 0.9;
     // A land is not as wide all along, nor on both sides: it swells and narrows (a bulge, a neck, a peninsula).
     const big = sp.w.reduce((a, b) => Math.max(a, b), 0) >= 12 && !r.ring;
-    const tower = !!r.tower;
     for (let s = 0; s + 1 < sp.x.length; s++) {
       const ax = sp.x[s]!,
         az = sp.z[s]!,
@@ -255,11 +256,11 @@ export function make(design: Design = DESIGN): Geography {
           let ww = aw + (bwid - aw) * t;
           if (big) {
             // (At its widest it would not be the highest here: no need to know how wide it is.)
-            if (profile(d / (ww * 1.6), hh, ww * 1.6, sf, tower) <= cbase[k]!) continue;
+            if (profile(d / (ww * 1.6), hh, ww * 1.6, sf) <= cbase[k]!) continue;
             const along = as + (bs - as) * t, side = px * dz - pz * dx > 0 ? 1 : -1;
             ww *= 1 + 0.42 * noise(along / 46, side * 3.1 + ri * 0.71, 71) + 0.18 * noise(along / 17, side * 5.3 + ri * 0.37, 73);
           }
-          const e = profile(d / ww, hh, ww, sf, tower);
+          const e = profile(d / ww, hh, ww, sf);
           if (e > cbase[k]!) {
             cbase[k] = e;
             cown[k] = ri;
@@ -345,7 +346,7 @@ export function make(design: Design = DESIGN): Geography {
       }
     }
   };
-  for (const p of design.peaks) bump(p.x, p.z, 16, (e, w) => e + 3.5 * w);
+  for (const p of design.peaks) if (!p.karst) bump(p.x, p.z, 16, (e, w) => e + 3.5 * w);
   for (const p of design.passes) bump(p.x, p.z, 14, (e, w) => (e > 0 ? e * (1 - 0.5 * w) : e));
   const at = (f: Float32Array, x: number, z: number): number => {
     const i = Math.min(gw - 2, Math.floor(x / G)),
@@ -429,6 +430,9 @@ export function make(design: Design = DESIGN): Geography {
     return e;
   };
 
+  // (World 10b) The karst towers, column by column (see karstOf): their elevation where they stand, and which is which.
+  const karst = karstOf(design.karst, size);
+
   // Every column: the broad elevation read between, the fine detail, the places, what is kept clear.
   const E = new Float32Array(N);
   for (let z = 0; z < size; z++) {
@@ -441,6 +445,7 @@ export function make(design: Design = DESIGN): Geography {
       let e = at(elev, x, z);
       // (The fine detail breaks the shore; inland it would only crinkle every contour, a cliff face more each step.)
       if (e > -5) e += (1 - 0.8 * sm(1, 4, e)) * (1.1 * noise(x / 9.1, z / 9.1, 23) + 0.6 * noise(x / 4.5, z / 4.5, 24) + 0.3 * noise(x / 2.2, z / 2.2, 25));
+      if (karst.at[k]) e = Math.max(e, karst.e[k]!);
       e = placed(x, z, e);
       if (e > 0) {
         const drop = keepOut(x, z);
@@ -488,7 +493,7 @@ export function make(design: Design = DESIGN): Geography {
       shelf[k] = 255;
       const gi = Math.min(gw - 1, Math.round(x / G)) + Math.min(gw - 1, Math.round(z / G)) * gw;
       const r = own[gi]! >= 0 ? ranges[own[gi]!]! : null;
-      const ground: Ground = r?.ground ?? 'green';
+      const ground: Ground | 'karst' = karst.at[k] && karst.e[k]! >= d - 0.5 ? 'karst' : (r?.ground ?? 'green');
       const kind = KINDS[ground];
       const xm = Math.max(0, x - 1),
         xp = Math.min(size - 1, x + 1),
@@ -497,16 +502,83 @@ export function make(design: Design = DESIGN): Geography {
       const slope = Math.hypot(E[xp + z * size]! - E[xm + z * size]!, E[x + zp * size]! - E[x + zm * size]!) / 2;
       const patch = fbm(x / 10, z / 10, 53, 2);
       let m = GRASS;
-      if (ground === 'sand') m = hgt >= 2 && patch > 0.05 && !beach(x, z) ? GRASS : SAND;
+      if (ground === 'karst') m = karst.at[k] === 2 || (hgt >= 5 && patch > 0.32) ? ROCK : GRASS;
+      else if (ground === 'sand') m = hgt >= 2 && patch > 0.05 && !beach(x, z) ? GRASS : SAND;
       else if (hgt >= kind.rock + patch * 2 || (hgt >= kind.steep && slope > 0.9 - patch * 0.3)) m = ROCK;
       else if (hgt === 1 && slope < 0.6 && beach(x, z) && fbm(x / 26, z / 26, 59, 2) > -0.15) m = SAND;
       else if ((ground === 'crag' || ground === 'red' || ground === 'rock') && patch > 0.15) m = ROCK;
       material[k] = m;
       const want = (r?.trees ?? kind.trees) * (ground === 'green' || ground === 'meadow' ? groves(x, z) * 1.6 : 1) * (1 - sm(7, 11, hgt));
-      if (m === GRASS && hgt >= (ground === 'green' ? 2 : 1) && slope < 1.1 && d > 1.2 && h2(x, z, 97) < want) trees.push(k);
+      if (m === GRASS && hgt >= (ground === 'green' ? 2 : 1) && (slope < 1.1 || ground === 'karst') && d > 1.2 && h2(x, z, 97) < want) trees.push(k);
     }
   }
   return { size, height, material, shelf, trees: Int32Array.from(trees) };
+}
+
+/**
+ * (World 10b) The karst towers' elevation, column by column: `e` where `at` is 1 (the tower) or 2 (the scree at its
+ * foot). A tower's outline is a circle pushed out and in by two waves of its own (two to three lobes, five to seven
+ * bumps) and a little noise, so no tower is round and no two alike; inside it the ground rises sheer from the water to
+ * a top that falls only a little toward its rim (a rounded dome, knobbled); outside it the water, but on some sides a
+ * low scree of fallen rock. A massif (r 5 or more) is two or three lobes grown together, each its own summit.
+ */
+function karstOf(towers: readonly Karst[], size: number): { e: Float32Array; at: Uint8Array } {
+  const e = new Float32Array(size * size),
+    at = new Uint8Array(size * size);
+  towers.forEach((t, ti) => {
+    const s = ti * 13 + 5;
+    const lobes: { x: number; z: number; r: number; h: number }[] = [{ x: t.x, z: t.z, r: t.r, h: t.h }];
+    if (t.r >= 5) {
+      const n = 1 + Math.floor(h2(ti, 1, 301) * 2);
+      for (let i = 0; i < n; i++) {
+        const a = h2(ti, i, 302) * Math.PI * 2,
+          f = 0.55 + 0.25 * h2(ti, i, 303);
+        lobes.push({ x: t.x + Math.cos(a) * t.r * 0.9, z: t.z + Math.sin(a) * t.r * 0.9, r: t.r * f, h: t.h * (0.7 + 0.25 * h2(ti, i, 304)) });
+      }
+    }
+    // Its waves (lobes and bumps), their phases and sizes its own.
+    const k1 = 2 + Math.floor(h2(ti, 0, 311) * 2),
+      k2 = 5 + Math.floor(h2(ti, 0, 312) * 3);
+    const p1 = h2(ti, 0, 313) * 6.283,
+      p2 = h2(ti, 0, 314) * 6.283,
+      a1 = 0.12 + 0.14 * h2(ti, 0, 315),
+      a2 = 0.05 + 0.07 * h2(ti, 0, 316);
+    // How much it domes (a pinnacle hardly; a broad tower more), and how much scree lies at its foot.
+    const dome = 0.12 + 0.18 * h2(ti, 0, 317),
+      scree = 0.6 + 1.6 * h2(ti, 0, 318);
+    const reach = t.r * 2.2 + 5;
+    for (let z = Math.max(0, Math.floor(t.z - reach)); z <= Math.min(size - 1, Math.ceil(t.z + reach)); z++) {
+      for (let x = Math.max(0, Math.floor(t.x - reach)); x <= Math.min(size - 1, Math.ceil(t.x + reach)); x++) {
+        const k = x + z * size;
+        let best = -1,
+          rim = 0;
+        for (const l of lobes) {
+          const dx = x + 0.5 - l.x,
+            dz = z + 0.5 - l.z,
+            d = Math.hypot(dx, dz),
+            th = Math.atan2(dz, dx);
+          const R = l.r * (1 + a1 * Math.sin(k1 * th + p1) + a2 * Math.sin(k2 * th + p2)) + 0.6 * noise(x / 3.3, z / 3.3, 201 + s);
+          if (d < R) {
+            const u = d / R;
+            const v = l.h * (1 - dome * u * u * u) + 0.9 * noise(x / 2.7, z / 2.7, 203 + s) * (0.3 + 0.7 * u);
+            best = Math.max(best, v);
+          } else if (d < R + 3.5) {
+            // The scree: on some sides only, a level or two, never far out.
+            const w = scree * (noise(th * 1.6 + s, s * 0.37, 207) + 0.25);
+            if (d < R + w) rim = Math.max(rim, d < R + w * 0.5 ? 1.8 : 1.2);
+          }
+        }
+        if (best > 0 && best > e[k]!) {
+          e[k] = best;
+          at[k] = 1;
+        } else if (!at[k] && rim > 0) {
+          e[k] = rim;
+          at[k] = 2;
+        }
+      }
+    }
+  });
+  return { e, at };
 }
 
 /**
