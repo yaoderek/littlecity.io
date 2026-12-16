@@ -813,7 +813,8 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       const left = ctx.blocksLeft();
       const price = Math.max(1, ctx.blockPrice(1));
       const gold = home.ideas.knows('gold') ? Math.max(0, s.gold) + Math.max(0, ctx.rate) * ALMANAC_GROWS.incomeSeconds : 0;
-      const econ = { budget: left + Math.floor(gold / price), made: s.discovered.filter((d) => !d.startsWith('first-shape.')).length, ...(o?.isNew ? { isNew: o.isNew } : {}) };
+      const affords = (p: SpecialPiece): boolean => ctx.held(p) > 0 || ctx.specialPrice(p) <= gold;
+      const econ = { budget: left + Math.floor(gold / price), made: s.discovered.filter((d) => !d.startsWith('first-shape.')).length, affords, ...(o?.isNew ? { isNew: o.isNew } : {}) };
       return suggest(new Set(s.discovered), left, ok, 3, (id) => home.goods.offered(id), heightOf.get(ctx) ?? false, econ).map((entry) => ({ entry }));
     },
     gather: ctx.gather,

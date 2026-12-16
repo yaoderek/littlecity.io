@@ -255,7 +255,8 @@ export function suggest(discovered: ReadonlySet<string>, blocks: number, special
     // Offered in turn (Home 03): a producer not yet offered is left out; one just offered comes first.
     const turn = inTurn?.(e.id);
     if (turn === false) return;
-    const fits = r.blocks <= (econ ? Math.max(blocks, econ.budget) : blocks);
+    // (Slice 04d) With her economy: her Blocks and two minutes of gold pay for it, and each special piece in it is held or within reach.
+    const fits = r.blocks <= (econ ? Math.max(blocks, econ.budget) : blocks) && (!econ?.affords || r.specials.every((p) => econ.affords!(p)));
     out.push({ id: e.id, r, i, fits, due: turn === true, work: workOf(r) + (MORE_WORK[e.id] ?? 0), fresh: econ?.isNew ? r.kinds.filter((k) => econ.isNew!(k)).length : 0 });
   });
   if (!econ) {
@@ -267,8 +268,9 @@ export function suggest(discovered: ReadonlySet<string>, blocks: number, special
   // can pay for first (her Blocks and two minutes of her gold), the least work first; a building of kinds she has
   // before one that brings a new kind, and of the three at most one brings new kinds (the fewest): one at a time.
   const cap = capOf(econ);
+  const target = targetOf(econ);
   const order = (a: (typeof out)[number], b: (typeof out)[number]): number =>
-    (a.fits === b.fits ? 0 : a.fits ? -1 : 1) || (a.due === b.due ? 0 : a.due ? -1 : 1) || Math.min(a.fresh, 2) - Math.min(b.fresh, 2) || a.work - b.work || a.r.blocks - b.r.blocks || a.i - b.i;
+    (a.fits === b.fits ? 0 : a.fits ? -1 : 1) || (a.due === b.due ? 0 : a.due ? -1 : 1) || Math.min(a.fresh, 2) - Math.min(b.fresh, 2) || Math.abs(a.work - target) - Math.abs(b.work - target) || a.work - b.work || a.i - b.i;
   const within = out.filter((x) => x.work <= cap).sort(order);
   const picked: (typeof out)[number][] = [];
   let newOnes = 0;
@@ -294,22 +296,29 @@ export interface Economy {
   made: number;
   /** A kind not on her bar yet (the block kinds the Almanac unlocks). */
   isNew?(kind: string): boolean;
+  /** A special piece she holds, or could buy within two minutes. */
+  affords?(piece: SpecialPiece): boolean;
 }
+
+/**
+ * (Slice 04d) The size of building the Almanac leads with now: 4 at the start, 1 more with each building found
+ * (those nearest it first, so the sizes grow as she grows; smaller ones still come when nothing nearer is left).
+ */
+export const targetOf = (econ: Pick<Economy, 'made'>): number => ALMANAC_GROWS.start + ALMANAC_GROWS.perFound * Math.max(0, econ.made);
 
 /** (Slice 04d) The work a building is: its Blocks, and a third of a Block for each piece that costs nothing (a path square). */
 export const workOf = (r: Pick<Recipe, 'blocks' | 'free'>): number => r.blocks + Math.ceil(r.free / 3);
 
 /**
  * (Slice 04d) The most work the Almanac offers now: 4 at the start (a tall house, an observatory: two to four
- * Blocks), growing by 2 with each building found and by half of what she could spend within two minutes. A
- * Plinth and statue (4) or a Country lane (6) once a couple are found, a Market cross (11) a few after that.
+ * Blocks), growing by 1 with each building found and by half of what she could spend within two minutes.
  */
 export function capOf(econ: Pick<Economy, 'budget' | 'made'>): number {
   return ALMANAC_GROWS.start + ALMANAC_GROWS.perFound * Math.max(0, econ.made) + Math.floor(Math.max(0, econ.budget) * ALMANAC_GROWS.perBlock);
 }
 
 /** (Slice 04d) Buildings that are more work than their pieces: the Dug river is dug with the land tools first. */
-const MORE_WORK: Readonly<Record<string, number>> = { 'dug-river': 6 };
+const MORE_WORK: Readonly<Record<string, number>> = { 'dug-river': 14 };
 
 /** (Slice 04d) How the Almanac's offer grows (`capOf`). */
-export const ALMANAC_GROWS = { start: 4, perFound: 2, perBlock: 0.5, incomeSeconds: 120 } as const;
+export const ALMANAC_GROWS = { start: 4, perFound: 1, perBlock: 0.5, incomeSeconds: 120 } as const;

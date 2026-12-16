@@ -230,8 +230,8 @@ export function createGuide(o: {
     e0.on('blocks', (b) => void (b.why === 'felling' && seen.add('felled'))),
     e0.on('earned', (p) => void (p.why === 'gather' ? seen.add('gathered') : p.why === 'spar' ? seen.add('spar') : 0)),
     e0.on('relit', () => void seen.add('relit')),
-    // (Slice 04d) Something found at sea: she has been exploring.
-    e0.on('found', () => void seen.add('sailed')),
+    // (Slice 04d) Something found at sea, from her helm: she has been exploring.
+    e0.on('found', () => void (atHelm() && seen.add('sailed'))),
     e0.on('traded', () => void seen.add('traded')),
     e0.on('raidEnded', (r) => void (r.burnt > 0 && seen.add('raidBurnt'))),
   ];

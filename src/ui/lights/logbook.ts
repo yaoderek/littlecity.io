@@ -95,7 +95,7 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
   const title = start.line('start.title');
   const list = el('div', { class: 'lc-logbook-list', attrs: { 'data-ui': 'logbook-todo' } });
   // (Slice 04d) The title, and the season and the year at its end in the same small type.
-  const when = el('span', { class: 'lc-missions-season', attrs: { 'data-ui': 'season' } });
+  const when = el('span', { class: 'lc-missions-season', attrs: { 'data-ui': 'missions-season' } });
   const root = el('div', { class: 'lc-card lc-missions', attrs: { hidden: '', 'data-ui': 'missions', role: 'region', 'aria-label': title } }, [el('h3', {}, [el('span', { text: title }), when]), list]);
   const season = (): void => {
     let text: string | null;
