@@ -186,7 +186,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
         begun = true;
         storm.begin(o.view, home);
       }
-      storm?.at(t);
+      storm?.at(t, hurry !== null);
       if (!ashore && t >= OPENING.strike + 0.6) {
         ashore = true;
         film.ashore();
@@ -200,7 +200,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const lift = storm?.afloat || t > OPENING.strike ? 1 : 0;
     veil.style.opacity = String(Math.max(0, Number(veil.style.opacity) - (lift ? 0.045 : 0)));
     if (held !== null && lift) veil.style.opacity = '0';
-    rose.style.display = stormAt(t).flash > 0 ? 'block' : 'none';
+    rose.style.display = !hurry && stormAt(t).flash > 0 ? 'block' : 'none';
     const shown = ease((t - WORDS.in) / WORDS.fade) * (1 - ease((t - (WORDS.out - WORDS.fade)) / WORDS.fade));
     note.style.opacity = shown.toFixed(3);
     note.style.transform = `translate(-50%,${((1 - shown) * 8).toFixed(1)}px) rotate(-1.2deg)`;

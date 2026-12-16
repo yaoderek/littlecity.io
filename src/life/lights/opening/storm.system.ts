@@ -46,6 +46,8 @@ interface State {
   shape: ShapePlan | null;
   on: boolean;
   t: number;
+  /** (Slice 04b) The film is hurried to its end: no lightning. */
+  calm?: boolean;
   view: TownView | null;
   home: CameraPose | null;
   course: Course | null;
@@ -75,7 +77,8 @@ export interface StormFilm {
   /** The storm begins: the view it moves, and the pose the view is handed over in. */
   begin(view: TownView, home: CameraPose): void;
   /** The film's clock, each frame. */
-  at(t: number): void;
+  /** (Slice 04b) `calm`: the film is being hurried to its end: no lightning (a flash a frame long would flicker). */
+  at(t: number, calm?: boolean): void;
   /** Ended (the hand-over, or a skip): everything given back, the wreck on the beach. */
   end(): void;
   /** Her boat is on the water. */
@@ -103,8 +106,9 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
       st.view = view;
       st.home = { ...home };
     },
-    at(t) {
+    at(t, calm = false) {
       st.t = t;
+      st.calm = calm;
     },
     end() {
       if (!st.on) return;
@@ -169,7 +173,7 @@ function frame(st: State, dt: number, signals: Signals): void {
     w.rain = b.rain;
     w.gust = b.gust;
     w.cloud = b.cloud;
-    w.flash = b.flash;
+    w.flash = st.calm ? 0 : b.flash;
   }
 
   // Her hull: riding the swell on her course as far as the water's edge; struck, thrown up the strand to where the wreck lies.
