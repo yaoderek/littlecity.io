@@ -14,11 +14,32 @@ const stall = (built: number, earning: number) => ({ price: 60, blocks: 2, held:
 const boat = (repaired: boolean, pier: boolean) => ({ repaired, cost: 150, pier, oil: repaired });
 
 describe('the first half hour, one step at a time', () => {
-  test('a roof, then the stall, then something for it to sell', () => {
+  test('(Slice 04b) a house, another, the Almanac, the mend asked, a stall anywhere, then something for it to sell', () => {
+    const base = { inHand: null, stall: stall(0, 0), boat: boat(false, false) };
     expect(said({ chapter: 1, inHand: 'house' })).toBe('roof');
-    expect(said({ chapter: 2, goalDone: 0, inHand: null, stall: stall(0, 0) })).toBe('stall');
-    expect(said({ chapter: 2, inHand: null, stall: stall(1, 0) })).toBe('stall-empty');
+    expect(said({ ...base, chapter: 2, houses: 1 })).toBe('house-2');
+    expect(STEPS.find((s) => s.id === 'house-2')!.point!(factsAt({ chapter: 2, houses: 1, inHand: 'house' }))).toEqual([{ world: 'second' }]);
+    expect(said({ ...base, chapter: 2, houses: 2 })).toBe('almanac');
+    expect(said({ ...base, chapter: 2, shapes: 1, houses: 1 })).toBe('almanac');
+    const looked = new Set(['almanac'] as const);
+    expect(said({ ...base, chapter: 2, houses: 2, seen: looked })).toBe('missions');
+    // The mission clicked (or the hammer over her) with no gold: a stall, anywhere: no square is marked for it.
+    const asked = new Set(['almanac', 'mend'] as const);
+    expect(said({ ...base, chapter: 2, houses: 2, seen: asked })).toBe('stall');
+    expect(STEPS.find((s) => s.id === 'stall')!.text(factsAt({ ...base, chapter: 2, seen: asked }))).toMatch(/start\.stall|anywhere/);
+    expect(STEPS.find((s) => s.id === 'stall')!.point!(factsAt({ ...base, chapter: 2, seen: asked, inHand: 'stall' }))).toEqual([]);
+    expect(said({ ...base, chapter: 2, houses: 2, seen: asked, stall: stall(1, 0) })).toBe('stall-empty');
+    // A stall placed before the mission was clicked: straight on to the orchard.
+    expect(said({ ...base, chapter: 2, houses: 2, seen: looked, stall: stall(1, 0) })).toBe('stall-empty');
     expect(STEPS.find((s) => s.id === 'stall-empty')!.point!(factsAt({ inHand: 'tree', plot: 'orchard' }))).toEqual([{ world: 'plot' }]);
+  });
+
+  test('(Slice 04b) once a couple of buildings are found, the orchard among them: find more in the Almanac', () => {
+    const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(false, false), gold: 40 };
+    expect(said({ ...base, discoveries: 1 })).toBe('boat-mend');
+    expect(said({ ...base, discoveries: 2 })).toBe('more');
+    expect(STEPS.find((s) => s.id === 'more')!.point!(factsAt(base))).toEqual([{ ui: '[data-ui="almanac-open"]' }]);
+    expect(said({ ...base, discoveries: 2, seen: new Set(['almanac-more'] as const) })).toBe('boat-mend');
   });
 
   test('the boat: mended at the wreck (short of gold, how much), then her dock, then a click on it', () => {

@@ -8,7 +8,7 @@
 //              and touches no block. Its head is Home's `pierHead` (home/gold.ts). The rules judge it only when told where the sea is (`setWater`, as the shell
 //              does at boot): a rules-only Empire (the tests, the pacing sim before chapter 5) has no pier to judge
 //              and the mend is not refused for one.
-//   the steps  in order, each done or not, with its gold and what stops it now; none before chapter 3 (the
+//   the steps  in order, each done or not, with its gold and what stops it now; none before chapter 2 (the
 //              wreck is not hers yet) and none once she has cast off (the lighthouse to chase is another's to say).
 //              A boat mended in a save from before this order has her pier step done whether or not one stands.
 
@@ -45,13 +45,14 @@ export interface BoatFacts {
 }
 
 /**
- * The first boat's steps, in order; empty before chapter 3 and once she has cast off. (Slice 04) The mend first,
+ * The first boat's steps, in order; empty before chapter 2 (Slice 04b) and once she has cast off. (Slice 04) The mend first,
  * where she lies on the sand (the lamp oil comes aboard with it: the oil is no step of its own); then her pier,
  * which she comes round to by herself; then casting off. An old save with the oil bought and the mend not is read
  * the same.
  */
 export function boatSteps(f: BoatFacts): BoatStep[] {
-  if (f.chapter < 3 || (f.sailed && f.repaired)) return [];
+  // (Slice 04b) From chapter 2: the mend is her first mission, asked before the stall.
+  if (f.chapter < 2 || (f.sailed && f.repaired)) return [];
   const gold = (price: number): { stop: BoatStepStop | null; short: number } => (f.gold >= price ? { stop: null, short: 0 } : { stop: 'gold', short: price - f.gold });
   const mendStop = f.repaired ? { stop: null, short: 0 } : gold(f.mendGold);
   const pierStop = f.pier ? { stop: null, short: 0 } : !f.repaired ? { stop: 'unmended' as const, short: 0 } : { stop: null, short: 0 };

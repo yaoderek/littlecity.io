@@ -29,7 +29,8 @@ import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
 import { ripeTop } from '@/life/lights/ripe.system';
 import { holdDawn } from '@/life/lights/shore/runon';
 import promisedRules from '@/life/lights/shore/promised.rules';
-import { el } from '../../dom';
+import { el, iconButton } from '../../dom';
+import start from './start.lines';
 import type { Empire } from '../api';
 import { goldHere } from '../count';
 import { kindName } from '../words';
@@ -85,7 +86,13 @@ export interface Guide {
    * square, or the piece on the bar), for a while or until it is done. False: none of
    * its steps can point now.
    */
-  show(steps: readonly string[]): boolean;
+  show(steps: readonly string[], id?: string): boolean;
+  /** (Slice 04b) Something of the interface was seen or used: the Almanac opened. */
+  saw(what: 'almanac'): void;
+  /** (Slice 04b) The step wanted now, its note up or tucked away (the Almanac's button breathes for its own), or null. */
+  calling(): string | null;
+  /** (Slice 04b) The Almanac's button is due on the screen: from the step that asks for it on. */
+  almanacDue(): boolean;
   /** "Show the guide again": from the chapter being played. */
   again(): void;
   /** "Hide tips". */
@@ -124,8 +131,10 @@ export function createGuide(o: {
   asksOpen(): boolean;
   /** The trader's mast top (the Towns owner's), or null. */
   traderTop?(): { x: number; y: number; z: number } | null;
-  /** (Home 09) The note was tapped (not its Next): the logbook opens. */
+  /** (Home 09) The note was tapped (not its Next): the Missions are looked at. */
   openLog?(): void;
+  /** (Slice 04b) Where a hint put away goes: the mission's line in the Missions on the right (null: just fades). */
+  tuckTo?(): HTMLElement | null;
   /**
    * (Sea 16c) The camera (../index.ts): its turn and tilt now, and a smooth turn to a pose looking at `target`
    * (world units). Her pier's squares hidden behind a roof from the view are brought into sight by it.
@@ -135,7 +144,10 @@ export function createGuide(o: {
   const empire = o.empire;
   const text = el('span', { class: 'lc-tutor-text' });
   const next = el('button', { class: 'lc-tutor-next', attrs: { type: 'button', 'data-ui': 'tutor-next', hidden: '' }, text: t('Next') });
-  const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next]);
+  // (Slice 04b, Derek) Every hint can be put away: it tucks into the Missions on the right, where the same mission is
+  // listed; a click on that mission brings it back; the next mission's hint shows again.
+  const tuck = iconButton('close', start.line('start.tuck'), { class: 'lc-tutor-tuck', attrs: { 'data-ui': 'tutor-tuck' } });
+  const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next, tuck]);
   const arrow = el('div', { class: 'lc-tutor-point', attrs: { 'data-ui': 'tutor-point', 'aria-hidden': 'true', hidden: '' }, html: ARROW });
   const ring = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-ring', 'aria-hidden': 'true', hidden: '' } });
   const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -163,10 +175,11 @@ export function createGuide(o: {
   // fight or a film nothing is said, Platform 07.)
   const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
+  tuck.addEventListener('pointerdown', (e) => e.stopPropagation());
   // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
   note.addEventListener('pointerdown', (e) => o.openLog && e.stopPropagation());
   note.addEventListener('click', (e) => {
-    if (!o.openLog || next.contains(e.target as Node)) return;
+    if (!o.openLog || next.contains(e.target as Node) || tuck.contains(e.target as Node)) return;
     e.stopPropagation();
     o.openLog();
   });
@@ -187,8 +200,17 @@ export function createGuide(o: {
   const seen = new Set<Seen>();
   let discoveredAt: CellKey | null = null;
   const e0 = empire();
+  /** (Slice 04b) The rules' Discoveries made (not the first shapes): read once from the save, then counted as told. */
+  let made = 0;
+  try {
+    const snap = e0.snapshot() as { discovered?: unknown };
+    made = Array.isArray(snap.discovered) ? snap.discovered.length : 0;
+  } catch {
+    // (A fake's empire: none.)
+  }
   const offs: (() => void)[] = [
     e0.on('discovered', (d) => {
+      if (!d.entry.startsWith('first-shape.')) made++;
       seen.add('discovered');
       discoveredAt ??= d.at;
     }),
@@ -205,6 +227,8 @@ export function createGuide(o: {
     if (!(ev.target instanceof Element)) return;
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
     if (ev.target.closest('[data-ui="spar-hand"]')) seen.add('spar');
+    // (Slice 04b) The hammer over her clicked: the mend is asked for (short of gold, the stall's hint comes).
+    if (ev.target.closest('[data-ui="sea-repair"]')) seen.add('mend');
     // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
     // picture (which takes no click: the ground under it does) or the ground inside its outline.
     if (progress.showing === 'afternoon' && ev instanceof MouseEvent && onPlot(ev.clientX, ev.clientY)) seen.add('plot');
@@ -221,7 +245,8 @@ export function createGuide(o: {
     for (const n of parent()?.querySelectorAll<HTMLElement>(sel) ?? []) {
       if (n.closest('[hidden]')) continue;
       const r = n.getBoundingClientRect();
-      if (r.width > 1 && r.height > 1) return n;
+      // (Slice 04b: the column on the right steps aside under a card, unseen but laid out.)
+      if (r.width > 1 && r.height > 1 && !n.closest('.lc-lights-side-away')) return n;
     }
     return null;
   };
@@ -374,6 +399,17 @@ export function createGuide(o: {
     }
     return best;
   };
+  /** (Slice 04b) Her House Blocks by the landing (within 30 columns of the fire), counted when the town changes. */
+  let housesKey = -1, housesN = 0;
+  const housesNow = (): number => {
+    const fire = o.source.fire;
+    if (!fire) return 0;
+    if (housesKey === o.game.world.blocks.size) return housesN;
+    housesKey = o.game.world.blocks.size;
+    housesN = 0;
+    for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'house' && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 30) housesN++;
+    return housesN;
+  };
   const facts = (): Facts => {
     const e = empire();
     const specials = e.specials();
@@ -435,6 +471,8 @@ export function createGuide(o: {
       carriedOnFoot: links.length > 0 && links.every((l) => !l.cart),
       yards: e.yards().length,
       ships: ships.length,
+      houses: housesNow(),
+      discoveries: shapes(e) + made,
       cogToSend: ships.some((s) => s.kind === 'cog' && s.state === 'idle') && e.towns().some((tw) => tw.stance === 'friendly' && !tw.route),
       seen,
       taught: progress.taught,
@@ -720,6 +758,59 @@ export function createGuide(o: {
   let besideKey = '';
   /** (Home 09) A to-do's line tapped: its step is said and pointed at until this time (ms), or until it is done. */
   let pinned: { step: Step; until: number } | null = null;
+  /** (Slice 04b) The step whose hint she put away: not said again while it is the one wanted (its mission's click brings it back). */
+  let tucked: string | null = null;
+  /** (Slice 04b) The step wanted now, said or tucked. */
+  let wanted: string | null = null;
+  /** The note flies into its mission's line on the right, small, and is gone; that line glows a moment. */
+  const flyAway = (): void => {
+    const from = note.getBoundingClientRect();
+    const host = parent();
+    const to = o.tuckTo?.() ?? null;
+    if (!host || from.width < 1) return;
+    const hr = host.getBoundingClientRect();
+    const copy = note.cloneNode(true) as HTMLElement;
+    copy.removeAttribute('data-ui');
+    copy.querySelector('[data-ui="tutor-tuck"]')?.remove();
+    copy.setAttribute('aria-hidden', 'true');
+    copy.classList.add('lc-tutor-flying');
+    copy.style.cssText = `position:absolute;left:${Math.round(from.left - hr.left)}px;top:${Math.round(from.top - hr.top)}px;bottom:auto;translate:none;width:${Math.round(from.width)}px;margin:0;opacity:1;transition:none;pointer-events:none;transform-origin:0 0;`;
+    root.append(copy);
+    const t = to?.getBoundingClientRect();
+    const dx = t ? t.left + t.width / 2 - (from.left + from.width / 2) : 0;
+    const dy = t ? t.top + t.height / 2 - (from.top + from.height / 2) : -24;
+    const k = t ? Math.max(0.15, Math.min(1, t.width / from.width)) : 0.9;
+    const end = `translate(${(dx + (from.width * (1 - k)) / 2).toFixed(1)}px, ${(dy + (from.height * (1 - k)) / 2).toFixed(1)}px) scale(${k.toFixed(3)})`;
+    const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const anim = copy.animate?.(
+      [
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: end, opacity: 0.85, offset: 0.8 },
+        { transform: end, opacity: 0 },
+      ],
+      { duration: quiet ? 1 : 520, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
+    );
+    const done = (): void => {
+      copy.remove();
+      if (!to) return;
+      to.classList.remove('lc-missions-took');
+      void to.offsetWidth;
+      to.classList.add('lc-missions-took');
+    };
+    if (anim) anim.onfinish = done;
+    else done();
+  };
+  tuck.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (!written) return;
+    tucked = written.id;
+    pinned = null;
+    flyAway();
+    written = null;
+    note.classList.remove('lc-tutor-in');
+    note.hidden = true;
+    point();
+  });
 
   next.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -930,11 +1021,18 @@ export function createGuide(o: {
           // (Home 09) A tapped to-do is said over whatever else, for its while, unless it is done.
           if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away)) pinned = null;
           if (pinned) step = pinned.step;
-          // (Slice 04) "Grow something for it": the Orchard's plot is pencilled on the ground beside her houses, the
+          // (Slice 04b) A tucked hint stays put away while its step is the one wanted; the next one is said again.
+          wanted = step?.id ?? null;
+          if (tucked && (progress.taught.has(tucked) || (step && step.id !== tucked && !STEPS.find((x) => x.id === tucked)?.when(now)))) tucked = null;
+          // (Slice 04) "Grow something for it": the Orchard's plot is pencilled on the ground beside her stall, the
           // pale ghost of where it fits, as the note comes up (once a town change; she may pencil another herself).
           if (step?.id === 'stall-empty' && pencilOn(o.stage)?.entry !== 'orchard' && penKey !== o.game.world.blocks.size) {
-            penKey = o.game.world.blocks.size;
-            pencilEntry(o.stage, 'orchard');
+            // (Slice 04b) Beside the stall it is for (wherever she put it), so its apples reach it: once the rules see it.
+            const stallAt = empire().producers().find((p) => p.kind === 'stall')?.at;
+            if (stallAt !== undefined) {
+              penKey = o.game.world.blocks.size;
+              pencilEntry(o.stage, 'orchard', stallAt);
+            }
           }
           // (Home 06a4) The first dawn is not called while the lantern's note is still to be read.
           holdDawn(o.stage, !off && dawnWaits(now, progress));
@@ -979,7 +1077,7 @@ export function createGuide(o: {
         }
       }
       const away = outOfSight({ map, hud: host.classList.contains('lc-hud-hidden'), helm: atHelm() });
-      const want = away ? null : step;
+      const want = away || (step && step.id === tucked) ? null : step;
       if (want !== written) {
         // The old note leaves; the new one comes after a breath.
         if (written && note.classList.contains('lc-tutor-in')) {
@@ -1027,9 +1125,16 @@ export function createGuide(o: {
         return false;
       }
     },
-    show(ids) {
+    show(ids, id) {
       try {
+        // (Slice 04b) The mend's mission clicked: it is asked for (short of gold, the stall's hint comes). A tucked
+        // hint comes back.
+        if (id === 'mend') seen.add('mend');
+        tucked = null;
+        frames = 0;
         const f = now ?? facts();
+        // (Short of gold before the stall: the stall's hint says so; nothing else is pinned over it.)
+        if (id === 'mend' && f.chapter <= 2 && f.gold < f.boat.cost && !f.boat.repaired) return true;
         const list = ids.map((id) => STEPS.find((s) => s.id === id)).filter((s): s is Step => !!s && !s.mark);
         // The step that is wanted now, else the first that has somewhere to point.
         const s = list.find((x) => x.when(f) && !x.done?.(f)) ?? list.find((x) => !x.done?.(f) && (x.point?.(f).length ?? 0) > 0) ?? null;
@@ -1039,6 +1144,25 @@ export function createGuide(o: {
         return true;
       } catch (error) {
         console.error('lights: a to-do could not be shown', error);
+        return false;
+      }
+    },
+    saw(what) {
+      seen.add(what);
+      try {
+        if ((now ?? facts()).orchards > 0) seen.add('almanac-more');
+      } catch {
+        // (Nothing more to mark.)
+      }
+      frames = 0;
+    },
+    calling: () => (off || faulted ? null : wanted),
+    almanacDue() {
+      if (progress.taught.has('almanac') || progress.taught.has('house-2') || progress.showing === 'almanac') return true;
+      try {
+        const f = now ?? facts();
+        return f.shapes > 0 || (f.houses ?? 0) >= 2;
+      } catch {
         return false;
       }
     },

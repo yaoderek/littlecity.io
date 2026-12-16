@@ -68,7 +68,8 @@ export function createPencilPicture(
       const drawn = pencilOn(stage);
       tell(drawn && drawn.strength > 0.01 ? drawn : null);
       const p = map ? null : drawn;
-      if (!p || p.strength <= 0.01) {
+      // (Slice 04b) Begun: the plot's picture and its tag go with its outline.
+      if (!p || p.strength <= 0.01 || p.started) {
         pic.hidden = true;
         return;
       }

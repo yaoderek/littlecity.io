@@ -143,3 +143,29 @@
 /* (Home 06b8) And the goal card: the Flag turns chapter 3 the moment it is planted, so while the town gathers the
    card would already ask for the boat and a beacon; it comes back with the cheer, the town named. */
 .lc-flag-hush .lc-lights-goal { visibility: hidden; }
+
+/* (Slice 04b) Every hint can be put away: a small close mark at its end, in the cards' manner. Tucked, it flies to
+   its mission's line in the Missions on the right (./index.ts `flyAway`). */
+.lc-tutor-tuck.lc-btn {
+  flex: none;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  min-width: 0;
+  min-height: 0;
+  margin: -2px -8px -2px -2px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  pointer-events: auto;
+  opacity: 0.55;
+  position: relative;
+}
+.lc-tutor-tuck.lc-btn:hover { opacity: 1; background: none; }
+.lc-tutor-tuck .lc-icon, .lc-tutor-tuck svg { width: 16px; height: 16px; }
+/* (A finger's reach round the small mark.) */
+.lc-tutor-tuck::after { content: ''; position: absolute; inset: -8px; }
+.lc-tutor-flying { z-index: 6; }
+.lc-tutor-tuck.lc-btn { display: grid; place-items: center; align-self: center; margin: -3px -8px -3px -2px; }
+.lc-tutor-tuck .lc-btn-icon { display: grid; place-items: center; width: 16px; height: 16px; }

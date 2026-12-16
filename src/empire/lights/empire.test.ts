@@ -33,14 +33,14 @@ describe('what pieces cost (allows)', () => {
     if (r.ok) expect(r.edits.length).toBe(WRECK_BLOCKS);
   });
 
-  test('ground and greenery are free', () => {
+  test('ground is free; (Slice 04b) a tree costs a block, like the other pieces', () => {
     const { e } = played(() => {});
-    const free: Edit[] = [
-      ...Array.from({ length: 20 }, (_, i): Edit => ({ type: 'placeFloor', cell: key(5 + i, 1, 5), floor: 'path' })),
-      ...Array.from({ length: 20 }, (_, i): Edit => ({ type: 'placeBlock', cell: key(5 + i, 1, 8), kind: 'tree', color: 0, from: null })),
-    ];
+    const free: Edit[] = Array.from({ length: 20 }, (_, i): Edit => ({ type: 'placeFloor', cell: key(5 + i, 1, 5), floor: 'path' }));
     const r = e.allows(free);
-    expect(r.ok && r.edits.length).toBe(40);
+    expect(r.ok && r.edits.length).toBe(20);
+    const trees: Edit[] = Array.from({ length: 20 }, (_, i): Edit => ({ type: 'placeBlock', cell: key(5 + i, 1, 8), kind: 'tree', color: 0, from: null }));
+    const t = e.allows(trees);
+    expect(t.ok && t.edits.length).toBe(e.blocks);
   });
 
   test('fences and walls cost a block per three squares', () => {

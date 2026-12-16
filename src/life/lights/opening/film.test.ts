@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { atHelm } from '../at-helm/at-helm';
 import { OPENING } from './beats';
-import { playOpening, type OpeningHandle } from './film';
+import { HURRY, hurried, playOpening, type OpeningHandle } from './film';
 
 const h = vi.hoisted(() => {
   const calls: string[] = [];
@@ -105,7 +105,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
   });
 
-  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, straight to the same hand-over', (kind) => {
+  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, the rest eased through to the same hand-over (Slice 04b)', (kind) => {
     const p = page('?empire=new&seed=7');
     p.run(OPENING.noSkip - 0.2);
     // (Nothing done in the storm reaches the game under it: no block is set down by a tap.)
@@ -113,6 +113,17 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(p.handle.over).toBe(false);
     p.run(OPENING.noSkip + 0.3);
     expect(p.send(kind)).toBe(false);
+    // (Slice 04b) No cut: the same film, faster, for HURRY seconds; the clock never jumps a frame.
+    expect(p.handle.over).toBe(false);
+    let was = p.handle.t;
+    for (let s = 0.1; s < HURRY - 0.05; s += 0.1) {
+      p.run(OPENING.noSkip + 0.3 + s);
+      expect(p.handle.t).toBeGreaterThanOrEqual(was);
+      expect(p.handle.t - was).toBeLessThan(1.6);
+      was = p.handle.t;
+      expect(p.handle.over).toBe(false);
+    }
+    p.run(OPENING.noSkip + 0.3 + HURRY + 0.05);
     expect(p.handle.over).toBe(true);
     // The tap that skipped is not a tap on the town: its release and click are kept too; the next tap is hers.
     if (kind === 'pointerdown') {
@@ -123,7 +134,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(p.send('click')).toBe(true);
     expect(p.send('keydown')).toBe(true);
     expect(p.handle.t).toBe(OPENING.length);
-    expect(h.calls).toEqual(['hold', 'begin', 'end', 'done']);
+    expect(h.calls).toEqual(['hold', 'begin', 'ashore', 'end', 'done']);
     expect(p.view.setCamera).toHaveBeenLastCalledWith({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] });
     expect(p.handle.left()).toBe(0);
     expect(p.listening()).toBe(0);
@@ -132,6 +143,15 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     p.run(OPENING.length + 1);
     expect(p.waiting()).toBe(0);
     expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
+  });
+
+  test('the hurried clock starts at the film\'s own speed and comes to rest at its end', () => {
+    const from = 2;
+    expect(hurried(from, 0)).toBe(from);
+    expect((hurried(from, 0.001) - from) / 0.001).toBeCloseTo(1, 1);
+    expect(hurried(from, HURRY)).toBe(OPENING.length);
+    expect(OPENING.length - hurried(from, HURRY - 0.01)).toBeLessThan(0.01);
+    for (let s = 0; s < HURRY; s += 0.05) expect(hurried(from, s + 0.05)).toBeGreaterThanOrEqual(hurried(from, s));
   });
 
   test.each(['?empire=new&seed=7&opening=0', '?empire=new&seed=7&ready=landfall'])('%s: no film, the hand-over at once', (search) => {
