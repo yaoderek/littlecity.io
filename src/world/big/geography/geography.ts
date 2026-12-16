@@ -36,6 +36,7 @@
 // Pure. No clock, no chance but the hashes here.
 
 import { BLOCK, CHART_SIZE, EDGE, NEAR_SIZE, SLOTS, slotBox } from '../chart';
+import { TOWERS } from '../towers';
 import { DESIGN, type Design, type Ground, type Karst, type Range } from './chains';
 
 /** Raise when the land this makes changes: ../relay.ts `outerHash` folds it in, and kept Empires' outer sea is laid anew. */
@@ -370,27 +371,64 @@ export function make(design: Design = DESIGN): Geography {
     return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
   };
 
-  // What must stay water (see the header), as a drop in the land that grows toward it.
+  // What must stay water (see the header): how far the land there is drowned, 0 not at all to 1 wholly. (World 10b)
+  // Drowned in proportion, not lowered by a fixed amount: a mountain sinks as surely as a plain, so no range runs on
+  // to the lane's hard edge and stands there cut off along a ruled line. The drowning begins at a distance that
+  // wanders far and near along a lane (bays, capes) and a little at every scale, so a strait between two lands is
+  // as crooked as any coast, its capes where the land was high.
   const boxes = SLOTS.map((s) => slotBox(s));
-  const keepOut = (x: number, z: number): number => {
+  /** What a land column of elevation `e` becomes at (x, z), drowned for what must stay water. */
+  const keepOut = (x: number, z: number, e: number): number => {
     const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
       lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
     const edge = Math.min(x, z, size - 1 - x, size - 1 - z);
     const wobble = 10 * (fbm(x / 23, z / 23, 77, 2) + 1);
-    const fall = (d: number, from: number, over: number): number => {
-      const t = 1 - sm(from - 2, from + over, d);
-      return 14 * t * t;
-    };
-    let drop = fall(Math.min(lx, lz), LANE, 3 + 1.1 * wobble);
-    drop = Math.max(drop, fall(edge, EDGE, 5 + 0.9 * wobble));
+    // A lookout (../towers.ts) was set on its headland as World 10 laid it, where her guns can reach it: round its
+    // foot the land is drowned as it was then (a fixed fall toward the lane), and the new way only further off.
+    let near = 99;
+    for (const w of TOWERS) {
+      const dx = w.x - x,
+        dz = w.z - z;
+      if (dx * dx + dz * dz < 400) near = Math.min(near, Math.sqrt(dx * dx + dz * dz));
+    }
+    const now = sm(8, 20, near);
+    const drowned = (d: number): number => (d < 0 ? Math.max(d, -0.6 - 0.42 * e) : d);
+    let was = e;
+    if (now < 1) {
+      const fall = (d: number, from: number, over: number): number => {
+        const t = 1 - sm(from - 2, from + over, d);
+        return 14 * t * t;
+      };
+      let drop = fall(Math.min(lx, lz), LANE, 3 + 1.1 * wobble);
+      drop = Math.max(drop, fall(edge, EDGE, 5 + 0.9 * wobble));
+      for (const [x0, z0, x1, z1] of boxes) {
+        const ox = Math.max(x0 - x, x - (x1 - 1), 0),
+          oz = Math.max(z0 - z, z - (z1 - 1), 0);
+        const d = Math.hypot(ox, oz) - 4 + 4 * Math.min(1, Math.min(ox, oz) / 4);
+        if (d < 40) drop = Math.max(drop, fall(d, WONDER_CLEAR, 6 + wobble * 1.1));
+      }
+      was = drop > 0 ? drowned(e - drop) : e;
+      if (now <= 0) return was;
+    }
+    // Drowned in proportion: 0 not at all to 1 wholly.
+    const far = 9 * (fbm(x / 61, z / 61, 78, 2) + 0.6);
+    const fine = 2.2 * noise(x / 6.5, z / 6.5, 79);
+    const fall = (d: number, from: number, over: number): number => 1 - sm(from - 1, from + Math.max(2, over), d + fine);
+    // (Along a lane the drowning reaches in further here and less there, at a few scales: bays and capes.)
+    const bays = 4.5 * (1 + fbm(x / 19, z / 19, 81, 2)) + 2 * (1 + noise(x / 7, z / 7, 82));
+    let t = fall(Math.min(lx, lz) - bays, LANE, 3 + 0.3 * (wobble + far));
+    t = Math.max(t, fall(edge, EDGE, 5 + 0.5 * wobble));
     for (const [x0, z0, x1, z1] of boxes) {
       // Rounded: the distance from the box, its corners round.
       const ox = Math.max(x0 - x, x - (x1 - 1), 0),
         oz = Math.max(z0 - z, z - (z1 - 1), 0);
       const d = Math.hypot(ox, oz) - 4 + 4 * Math.min(1, Math.min(ox, oz) / 4);
-      if (d < 40) drop = Math.max(drop, fall(d, WONDER_CLEAR, 6 + wobble * 1.1));
+      if (d < 40) t = Math.max(t, fall(d, WONDER_CLEAR, 6 + wobble * 0.6));
     }
-    return drop;
+    // Land drowned for a lane or a wonder: its water deeper where the land was higher, so the depths follow the
+    // old coast and hills, never the lane's line.
+    const ne = t > 0 ? drowned(e * (1 - t) - (3 + 0.4 * e) * t * t) : e;
+    return now >= 1 ? ne : was + (ne - was) * now;
   };
   const hardOut = (x: number, z: number): boolean => {
     if (x < NEAR_SIZE && z < NEAR_SIZE) return true;
@@ -459,12 +497,7 @@ export function make(design: Design = DESIGN): Geography {
       if (e > 11) e = 11 + 5 * Math.tanh((e - 11) / 8);
       if (karst.at[k]) e = Math.max(e, karst.e[k]!);
       e = placed(x, z, e);
-      if (e > 0) {
-        const drop = keepOut(x, z);
-        // Land cut back for a lane or a wonder is drowned land: its water deeper where the land was higher, so the
-        // depths follow the old coast and hills, never the lane's line.
-        if (drop > 0) e = e - drop < 0 ? Math.max(e - drop, -0.6 - 0.42 * e) : e - drop;
-      }
+      if (e > 0) e = keepOut(x, z, e);
       E[k] = e;
     }
   }
@@ -474,7 +507,7 @@ export function make(design: Design = DESIGN): Geography {
       z = (k - x) / size;
     if (E[k]! > 0 && !hardOut(x, z)) inland[k] = E[k]!;
   }
-  const river = rivers(inland, E, size, (x, z) => at(vline, x, z), (x, z) => at(vbase, x, z), design.anchors);
+  const river = rivers(inland, E, size, (x, z) => at(vline, x, z), (x, z) => at(vbase, x, z), [...design.anchors, ...TOWERS.map((t) => ({ x: t.x, z: t.z, r: 4 }))]);
   tidy(inland, size, river);
 
   const height = new Uint8Array(N),
@@ -498,7 +531,10 @@ export function make(design: Design = DESIGN): Geography {
         if (x < NEAR_SIZE && z < NEAR_SIZE) continue;
         // The water's depth: the deep 0, the surface 255.
         const e = Math.min(-0.05, E[k]!);
-        shelf[k] = Math.round(255 * Math.min(1, Math.max(0, 1 + e / DEEP)));
+        // (World 10b) Toward the near sea (which has no shelf of its own here) the shallows deepen away, so no
+        // straight line shows where the near sea's water begins.
+        const toNear = Math.hypot(Math.max(0, x - NEAR_SIZE + 1), Math.max(0, z - NEAR_SIZE + 1));
+        shelf[k] = Math.round(255 * Math.min(1, Math.max(0, 1 + e / DEEP)) * (toNear < 40 ? sm(2, 40, toNear) : 1));
         if (river[k]) material[k] = MAT_RIVER;
         continue;
       }
@@ -601,7 +637,7 @@ function karstOf(towers: readonly Karst[], size: number): { e: Float32Array; at:
  * and the range's ground under it is hills, not mountains (`vbase` under 8), at most 110 columns. It is open water
  * at the sea's level, three columns wide and four or five near its mouth (a boat may row up it), and its banks are
  * lowered to a level or two over it, rising unevenly back to the valley's floor: it runs in its valley, not in a
- * trench. Kept from the places' coasts. Returns the river's columns; `inland` and `E` are changed in place.
+ * trench. Kept from the places' coasts and the lookouts' feet. Returns the river's columns; `inland` and `E` are changed in place.
  */
 function rivers(
   inland: Float32Array,
