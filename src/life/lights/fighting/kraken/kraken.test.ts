@@ -125,21 +125,28 @@ describe('the kraken', () => {
     }
   });
 
-  test('an arm rears over where she lies and slams down: a hit on her hull; turning away spoils it', () => {
+  test('an arm rears over where she lies and slams down: the first falls short of her, the next is a hit on her hull; turning away spoils it', () => {
     const s = sea();
     standing(s);
-    // Lying still: the blow falls on her.
+    // The first blow: a warning, short of her.
     s.run(KRAKEN.first + KRAKEN.rear + KRAKEN.slam + 0.5);
+    expect(s.hits()).toBe(0);
+    expect(s.k.told.some((t) => t.what === 'miss')).toBe(true);
+    // Lying still: the next falls on her.
+    s.run(KRAKEN.every);
     expect(s.hits()).toBe(1);
     expect(s.k.told.some((t) => t.what === 'blow')).toBe(true);
-    // The next: she runs off square to the arm as it rears: it falls on water.
+    // (The one after falls short again.)
+    s.run(KRAKEN.every);
+    expect(s.hits()).toBe(1);
+    // The next aimed at her: she runs off square to the arm as it rears: it falls on water.
     for (let t = 0; t < 10 && !s.k.now!.arms.some((a) => a.phase === 'rear'); t += 0.1) s.run(0.1);
     const arm = s.k.now!.arms.find((a) => a.phase === 'rear')!;
     expect(arm).toBeTruthy();
     s.her.heading = (Math.atan2(-(s.her.x - arm.aim!.x), -(s.her.z - arm.aim!.z)) * 180) / Math.PI + 90;
     s.run(KRAKEN.rear + KRAKEN.slam + 0.2, s.sail(2.6));
     expect(s.hits()).toBe(1);
-    expect(s.k.told.some((t) => t.what === 'miss')).toBe(true);
+    expect(s.k.told.filter((t) => t.what === 'miss').length).toBeGreaterThanOrEqual(2);
   });
 
   test('a hit on the rearing arm makes it flinch and drop the blow', () => {

@@ -37,6 +37,7 @@ import lines from './gun.lines';
 import { actTag, tagWords } from '../../tag/tag';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import { ARC, FALL_Y } from '@/life/lights/fighting/blast/arc';
+import { fleshAt } from '@/life/lights/fighting/kraken/flesh';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -510,7 +511,10 @@ export default defineSystem<State>({
       if (st.seenFalls.has(f)) continue;
       st.seenFalls.add(f);
       // (Slice 02: one on blocks is the mischief blast's, ../../fighting/blast/blast.show.ts; a ship by it still splinters.)
-      if (f.hit) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5);
+      // (Fighting 14: a hit on the kraken is its own to draw: no splinters off flesh.)
+      if (f.hit) {
+        if (!fleshAt(st.stage, f.x, f.z)) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5);
+      }
       else if (f.y === undefined) splashAt(st.fx, st.stage, f.x, f.z);
     }
 

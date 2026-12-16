@@ -25,6 +25,7 @@ import { useFleetPoses, type FleetPose as BattlePose } from './afloat';
 import { empireOf } from '@/life/lights/empire';
 import gun, { type Ball } from '@/life/lights/sea/acts/gun.rules';
 import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
+import { fleshAt } from '../kraken/flesh';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { rough } from '@/life/lights/view';
@@ -187,7 +188,10 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
     st.seenFalls.add(fall);
     warm(st);
     st.fx.grown(fall.x, SEA_Y + (fall.hit ? 0.6 : 0), fall.z, () => {
-      if (fall.hit) splintersAt(st.fx, fall.x, fall.z, rough() ? 3 : 5, SEA_Y + 0.6);
+      // (Fighting 14: a hit on the kraken is its own to draw: no splinters off flesh.)
+      if (fall.hit) {
+        if (!fleshAt(st.stage, fall.x, fall.z)) splintersAt(st.fx, fall.x, fall.z, rough() ? 3 : 5, SEA_Y + 0.6);
+      }
       else splashAt(st.fx, st.stage, fall.x, fall.z);
     });
   }

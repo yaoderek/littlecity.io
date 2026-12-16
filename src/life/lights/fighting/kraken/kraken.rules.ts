@@ -13,7 +13,8 @@
 //
 // The fight is the game's own: each arm is a foe (src/empire/lights/fighting/foes.ts) her hand's gun, her fleet's
 // guns and any gun at all fire at, KRAKEN.armHits hits each. Every KRAKEN.every seconds the arm nearest where she
-// will be rears up for KRAKEN.rear seconds over a spot (where she is going, led by KRAKEN.lead of her way), then
+// will be rears up for KRAKEN.rear seconds over a spot (where she is going, led by KRAKEN.lead of her way; the first
+// blow and every other one KRAKEN.near short of her, a warning), then
 // slams down on it: a ship of hers whose hull lies within KRAKEN.blow columns of the spot takes a hit as a ball's
 // (the duel's hull, her Hull upgrades and all: `hurtShip`). Turning or stopping spoils it; a hit on the rearing arm
 // makes it flinch and drop the blow. An arm left more than KRAKEN.leash columns behind her dives and rises again
@@ -83,15 +84,17 @@ export const KRAKEN = {
   headR: 1.7,
   /** Seconds after the first arm stands before the first blow, and between blows. */
   first: 2.5,
-  every: 4.5,
+  every: 6.5,
   /** Seconds a hit on the rearing arm holds the next blow off. */
   flinch: 1.5,
   /** Columns from its foot an arm reaches. */
   reach: 6.5,
   /** The share of her way over the rear and the blow that its spot leads her by. */
-  lead: 0.6,
+  lead: 0.5,
   /** Columns from her hull's edge within which the blow hits. */
-  blow: 0.6,
+  blow: 0.5,
+  /** Every other blow (the first of all too) falls this many columns short of her, toward its arm: a warning, a splash over her. */
+  near: 2.6,
   /** An arm farther than this from her dives and rises round her; at most `diving` under at once. */
   leash: 8.5,
   diving: 2,
@@ -130,7 +133,7 @@ export interface Arm {
   taken: number;
   /** Seconds of the fight it was last hit (-Infinity: never). */
   hitAt: number;
-  /** Where it rears over and comes down (columns), while it rears, slams or lies. */
+  /** Where it rears over and comes down (columns), while it rears, slams, lies there and lifts from it. */
   aim: { x: number; z: number } | null;
 }
 
@@ -154,6 +157,8 @@ export interface KrakenNow {
   /** It is ending: driven off (its head going under) or given up (she fled); since when (seconds of the fight). */
   ending: 'won' | 'fled' | null;
   endAt: number;
+  /** Blows struck, counted (the first, and every other one, falls short of her). */
+  blows: number;
 }
 
 /** What the drawing says: the rising, a blow on her (or a miss), an arm or the head hit and beaten, the end, the hide. */
@@ -286,10 +291,11 @@ export default defineRules<KrakenBag, Kraken>({
       }
       if (!head) return null;
       const arms: { x: number; z: number }[] = [];
-      const a0 = rand(seed, 'kraken', k, 'a0') * Math.PI * 2;
+      // (Over her bow and her beams, not astern: where she looks from her helm. Further tries anywhere.)
+      const a0 = Math.atan2(fz, fx), arc = (Math.PI * 4) / 3;
       for (let i = 0; i < count; i++) {
         for (let j = 0; j < KRAKEN.tries; j++) {
-          const a = a0 + ((i + (j % 3 === 0 ? 0 : (rand(seed, 'kraken', k, i, j, 'j') - 0.5) * 0.9)) * Math.PI * 2) / count + (j >= 3 ? rand(seed, 'kraken', k, i, j, 'aa') * Math.PI * 2 : 0);
+          const a = j >= 3 ? rand(seed, 'kraken', k, i, j, 'aa') * Math.PI * 2 : a0 - arc / 2 + (arc * (i + 0.5 + (j === 0 ? (rand(seed, 'kraken', k, i, 'j') - 0.5) * 0.5 : (j - 1.5) * 0.4))) / count;
           const r = KRAKEN.ring[0] + rand(seed, 'kraken', k, i, j, 'r') * (KRAKEN.ring[1] - KRAKEN.ring[0]);
           const x = her.x + Math.cos(a) * r, z = her.z + Math.sin(a) * r;
           if (!wet(x, z, 1)) continue;
@@ -314,7 +320,7 @@ export default defineRules<KrakenBag, Kraken>({
     const setArm = (a: Arm, phase: ArmPhase): void => {
       a.phase = phase;
       a.pt = 0;
-      if (phase !== 'rear' && phase !== 'slam' && phase !== 'lie') a.aim = null;
+      if (phase !== 'rear' && phase !== 'slam' && phase !== 'lie' && phase !== 'lift') a.aim = null;
     };
     const setHead = (h: Head, phase: HeadPhase): void => {
       h.phase = phase;
@@ -391,7 +397,11 @@ export default defineRules<KrakenBag, Kraken>({
       }
       if (!pick) return false;
       setArm(pick, 'rear');
-      pick.aim = { x: tx, z: tz };
+      // (The first blow, and every other one, falls short of her toward its arm: the sea leaps beside her.)
+      const short = k.blows % 2 === 0;
+      k.blows++;
+      const ux = pick.x - tx, uz = pick.z - tz, ul = Math.hypot(ux, uz) || 1;
+      pick.aim = short ? { x: tx + (ux / ul) * Math.min(KRAKEN.near, ul * 0.6), z: tz + (uz / ul) * Math.min(KRAKEN.near, ul * 0.6) } : { x: tx, z: tz };
       return true;
     };
     /** The blow comes down: every ship of hers whose hull lies within KRAKEN.blow of the spot takes a hit. */
@@ -581,9 +591,9 @@ export default defineRules<KrakenBag, Kraken>({
         const k = now;
         if (!k || k.ending === 'fled') return [];
         const out: FoeClaim[] = [];
-        for (const a of k.arms) if (armStands(a)) out.push({ id: armId(k.n, a.i), x: a.x, z: a.z, r: KRAKEN.armR, hits: KRAKEN.armHits, taken: a.taken, afloat: true });
+        for (const a of k.arms) if (armStands(a)) out.push({ id: armId(k.n, a.i), x: a.x, z: a.z, r: KRAKEN.armR, long: KRAKEN.armR * 2, beam: KRAKEN.armR * 2, hits: KRAKEN.armHits, taken: a.taken, afloat: true });
         const h = k.head;
-        if (h.phase === 'up' || (h.phase === 'rise' && h.pt >= KRAKEN.headRise * 0.5)) out.push({ id: headId(k.n), x: h.x, z: h.z, r: KRAKEN.headR, hits: KRAKEN.headHits, taken: h.taken, afloat: true });
+        if (h.phase === 'up' || (h.phase === 'rise' && h.pt >= KRAKEN.headRise * 0.5)) out.push({ id: headId(k.n), x: h.x, z: h.z, r: KRAKEN.headR, long: KRAKEN.headR * 2, beam: KRAKEN.headR * 2, hits: KRAKEN.headHits, taken: h.taken, afloat: true });
         return out;
       },
       struck,
@@ -603,6 +613,7 @@ export default defineRules<KrakenBag, Kraken>({
           arms: lay.arms.map((p, i) => ({ i, x: p.x, z: p.z, phase: 'wait' as ArmPhase, pt: -(KRAKEN.churn + i * KRAKEN.stagger), taken: 0, hitAt: -Infinity, aim: null })),
           ending: null,
           endAt: 0,
+          blows: 0,
         };
         now = k;
         was = { x: her.x, z: her.z };
