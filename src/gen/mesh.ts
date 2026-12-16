@@ -156,14 +156,25 @@ export interface MeshState {
   sway?: SwayInput;
 }
 
+const EMPTY_F32 = new Float32Array(0);
+const EMPTY_U8 = new Uint8Array(0);
+const EMPTY_U16 = new Uint16Array(0);
+
 export class MeshBuilder {
-  private pos: number[] = [];
-  private nor: number[] = [];
-  private col: number[] = [];
-  private pat: number[] = [];
-  private ink: number[] = [];
-  private edg: number[] = [];
-  private swy: number[] = [];
+  // (Platform 18) Typed buffers grown by doubling, not JS arrays of numbers: the start made about a gigabyte of
+  // garbage a second here. A value is rounded to its buffer's type as it is written, exactly as `build()` once
+  // rounded it, so every mesh is byte for byte what it was.
+  private cap = 0;
+  private n = 0;
+  private pos = EMPTY_F32;
+  private nor = EMPTY_F32;
+  private col = EMPTY_U8;
+  private pat = EMPTY_U8;
+  private ink = EMPTY_U16;
+  private edg = EMPTY_F32;
+  private swy = EMPTY_F32;
+  /** A quad's flat normal, worked out once for its two triangles. */
+  private readonly flatN: [number, number, number] = [0, 0, 0];
 
   private readonly inkBase: number;
   private state: State;
@@ -171,7 +182,7 @@ export class MeshBuilder {
   private stack: Mat4[] = [];
   private isIdentity = true;
   private flip = false;
-  private normalMat: number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  private readonly normalMat = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
   /**
    * `ink` namespaces this builder's ink groups: pass the structure id (or a
@@ -294,37 +305,33 @@ export class MeshBuilder {
     // Normals transform by the cofactor matrix (= det × inverse transpose), stored row by row;
     // the sign fixes mirrors.
     const s = det < 0 ? -1 : 1;
-    this.normalMat = [
-      s * (e * i - f * h), s * (c * h - b * i), s * (b * f - c * e),
-      s * (f * g - d * i), s * (a * i - c * g), s * (c * d - a * f),
-      s * (d * h - e * g), s * (b * g - a * h), s * (a * e - b * d),
-    ];
+    const k = this.normalMat;
+    k[0] = s * (e * i - f * h);
+    k[1] = s * (c * h - b * i);
+    k[2] = s * (b * f - c * e);
+    k[3] = s * (f * g - d * i);
+    k[4] = s * (a * i - c * g);
+    k[5] = s * (c * d - a * f);
+    k[6] = s * (d * h - e * g);
+    k[7] = s * (b * g - a * h);
+    k[8] = s * (a * e - b * d);
   }
 
   // ── primitives ─────────────────────────────────────────────────────────
 
   /** A triangle, counter-clockwise seen from outside. */
   tri(a: Vec3, b: Vec3, c: Vec3, opts?: FaceOptions): this {
-    this.emit([a, b, c], opts);
+    this.face(a, b, c, opts, 0, 1, 2, undefined);
     return this;
   }
 
   /** A quad a→b→c→d, counter-clockwise seen from outside. Need not be planar. */
   quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, opts?: FaceOptions): this {
-    if (opts && (opts.colors || opts.edge || opts.normals)) {
-      const sub = (i: number, j: number, k: number): FaceOptions => ({
-        colors: opts.colors && [opts.colors[i]!, opts.colors[j]!, opts.colors[k]!],
-        edge: opts.edge && [opts.edge[i]!, opts.edge[j]!, opts.edge[k]!],
-        normals: opts.normals && [opts.normals[i]!, opts.normals[j]!, opts.normals[k]!],
-      });
-      const flat = opts.normals ? undefined : faceNormal(a, b, c, d);
-      this.emit([a, b, c], sub(0, 1, 2), flat);
-      this.emit([a, c, d], sub(0, 2, 3), flat);
-    } else {
-      const flat = faceNormal(a, b, c, d);
-      this.emit([a, b, c], undefined, flat);
-      this.emit([a, c, d], undefined, flat);
-    }
+    // The two triangles read the quad's corners 0 1 2 and 0 2 3 of `opts` (no sub-options made).
+    const o = opts && (opts.colors || opts.edge || opts.normals) ? opts : undefined;
+    const flat = o?.normals ? undefined : newellQuad(a, b, c, d, this.flatN);
+    this.face(a, b, c, o, 0, 1, 2, flat);
+    this.face(a, c, d, o, 0, 2, 3, flat);
     return this;
   }
 
@@ -471,20 +478,25 @@ export class MeshBuilder {
 
   /** Appends another mesh, placed by `m` on top of the current transform. Its ink ids are kept. */
   add(mesh: MeshData | MeshBuilder, m?: Mat4Like): this {
-    const data = mesh instanceof MeshBuilder ? mesh.build() : mesh;
+    // A builder's own buffers are read as they stand (its `build()` would only copy them).
+    const data = mesh instanceof MeshBuilder ? mesh.view() : mesh;
     if (m) this.push(m);
     const n = data.position.length / 3;
     const p = data.position, nn = data.normal;
+    this.reserve(n);
     for (let v = 0; v < n; v += 3) {
       // Mirrored transforms flip winding, so emit each triangle's vertices in reverse.
-      const order = this.flip ? [v + 2, v + 1, v] : [v, v + 1, v + 2];
-      for (const i of order) {
+      for (let j = 0; j < 3; j++) {
+        const i = this.flip ? v + 2 - j : v + j;
+        const at = this.n;
         this.pushVertex(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, nn[i * 3]!, nn[i * 3 + 1]!, nn[i * 3 + 2]!);
-        this.col.push(data.color[i * 3]!, data.color[i * 3 + 1]!, data.color[i * 3 + 2]!);
-        this.pat.push(data.pattern[i]!);
-        this.ink.push(data.inkId[i]!);
-        this.edg.push(data.edge[i]!);
-        this.swy.push(data.sway[i]!);
+        this.col[at * 3] = data.color[i * 3]!;
+        this.col[at * 3 + 1] = data.color[i * 3 + 1]!;
+        this.col[at * 3 + 2] = data.color[i * 3 + 2]!;
+        this.pat[at] = data.pattern[i]!;
+        this.ink[at] = data.inkId[i]!;
+        this.edg[at] = data.edge[i]!;
+        this.swy[at] = data.sway[i]!;
       }
     }
     if (m) this.pop();
@@ -494,80 +506,184 @@ export class MeshBuilder {
   // ── result ─────────────────────────────────────────────────────────────
 
   get vertexCount(): number {
-    return this.pos.length / 3;
+    return this.n;
   }
   get triangleCount(): number {
-    return this.pos.length / 9;
+    return this.n / 3;
   }
 
   build(): MeshData {
+    const n = this.n;
     return {
-      position: new Float32Array(this.pos),
-      normal: new Float32Array(this.nor),
-      color: new Uint8Array(this.col),
-      pattern: new Uint8Array(this.pat),
-      inkId: new Uint16Array(this.ink),
-      edge: new Float32Array(this.edg),
-      sway: new Float32Array(this.swy),
+      position: this.pos.slice(0, n * 3),
+      normal: this.nor.slice(0, n * 3),
+      color: this.col.slice(0, n * 3),
+      pattern: this.pat.slice(0, n),
+      inkId: this.ink.slice(0, n),
+      edge: this.edg.slice(0, n),
+      sway: this.swy.slice(0, n),
     };
   }
 
   // ── internals ──────────────────────────────────────────────────────────
 
+  /** The buffers as they stand, not copied (for `add`; never handed out). */
+  private view(): MeshData {
+    const n = this.n;
+    return {
+      position: this.pos.subarray(0, n * 3),
+      normal: this.nor.subarray(0, n * 3),
+      color: this.col.subarray(0, n * 3),
+      pattern: this.pat.subarray(0, n),
+      inkId: this.ink.subarray(0, n),
+      edge: this.edg.subarray(0, n),
+      sway: this.swy.subarray(0, n),
+    };
+  }
+
+  /** Room for `more` vertices past those written; the buffers double when full. */
+  private reserve(more: number): void {
+    const need = this.n + more;
+    if (need <= this.cap) return;
+    let cap = this.cap < 64 ? 64 : this.cap * 2;
+    while (cap < need) cap *= 2;
+    const grow = <T extends Float32Array | Uint8Array | Uint16Array>(old: T, fresh: T): T => {
+      fresh.set(old);
+      return fresh;
+    };
+    this.pos = grow(this.pos, new Float32Array(cap * 3));
+    this.nor = grow(this.nor, new Float32Array(cap * 3));
+    this.col = grow(this.col, new Uint8Array(cap * 3));
+    this.pat = grow(this.pat, new Uint8Array(cap));
+    this.ink = grow(this.ink, new Uint16Array(cap));
+    this.edg = grow(this.edg, new Float32Array(cap));
+    this.swy = grow(this.swy, new Float32Array(cap));
+    this.cap = cap;
+  }
+
+  /** Writes a vertex's position and normal at `this.n` (room reserved) and counts it. */
   private pushVertex(x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
+    const o = this.n * 3;
+    const pos = this.pos, nor = this.nor;
+    this.n++;
     if (this.isIdentity) {
-      this.pos.push(x, y, z);
-      this.nor.push(nx, ny, nz);
+      pos[o] = x;
+      pos[o + 1] = y;
+      pos[o + 2] = z;
+      nor[o] = nx;
+      nor[o + 1] = ny;
+      nor[o + 2] = nz;
       return;
     }
     const m = this.matrix, k = this.normalMat;
-    this.pos.push(
-      m[0]! * x + m[4]! * y + m[8]! * z + m[12]!,
-      m[1]! * x + m[5]! * y + m[9]! * z + m[13]!,
-      m[2]! * x + m[6]! * y + m[10]! * z + m[14]!,
-    );
+    pos[o] = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+    pos[o + 1] = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+    pos[o + 2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
     const tx = k[0]! * nx + k[1]! * ny + k[2]! * nz;
     const ty = k[3]! * nx + k[4]! * ny + k[5]! * nz;
     const tz = k[6]! * nx + k[7]! * ny + k[8]! * nz;
     const len = Math.hypot(tx, ty, tz) || 1;
-    this.nor.push(tx / len, ty / len, tz / len);
+    nor[o] = tx / len;
+    nor[o + 1] = ty / len;
+    nor[o + 2] = tz / len;
   }
 
   private emit(v: readonly [Vec3, Vec3, Vec3], opts?: FaceOptions | false, flat?: Vec3): void {
-    const o = opts || undefined;
-    const n = o?.normals ? undefined : (flat ?? faceNormal(v[0], v[1], v[2]));
-    if (n && n[0] === 0 && n[1] === 0 && n[2] === 0) return; // degenerate
-    const s = this.state;
-    const order = this.flip ? [2, 1, 0] : [0, 1, 2];
-    for (const i of order) {
-      const p = v[i]!;
-      const vn = o?.normals ? norm3(o.normals[i]!) : n!;
-      this.pushVertex(p[0], p[1], p[2], vn[0], vn[1], vn[2]);
-      if (o?.colors) {
-        const [r, g, b] = parseColor(o.colors[i]!);
-        this.col.push(r, g, b);
+    this.face(v[0], v[1], v[2], opts || undefined, 0, 1, 2, flat);
+  }
+
+  /**
+   * One triangle a b c. Per-vertex options are read at `o`'s indices ia ib ic (a quad's corners); the face
+   * normal is `flat` if given, else worked out, unless `o` has normals.
+   */
+  private face(a: Vec3, b: Vec3, c: Vec3, o: FaceOptions | undefined, ia: number, ib: number, ic: number, flat: Vec3 | undefined): void {
+    const smooth = !!o?.normals;
+    let fx = 0, fy = 0, fz = 0;
+    if (!smooth) {
+      if (flat) {
+        fx = flat[0];
+        fy = flat[1];
+        fz = flat[2];
       } else {
-        this.col.push(s.r, s.g, s.b);
+        // faceNormal(a, b, c), the same sums.
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        const len = Math.hypot(cx, cy, cz);
+        if (len !== 0) {
+          fx = cx / len;
+          fy = cy / len;
+          fz = cz / len;
+        }
       }
-      this.pat.push(s.pattern);
-      this.ink.push(s.ink);
-      this.edg.push(o?.edge ? o.edge[i]! : s.edge);
-      const sway = typeof s.sway === 'function' ? s.sway(p[0], p[1], p[2]) : s.sway;
-      this.swy.push(sway < 0 ? 0 : sway > 1 ? 1 : sway);
+      if (fx === 0 && fy === 0 && fz === 0) return; // degenerate
+    }
+    this.reserve(3);
+    for (let j = 0; j < 3; j++) {
+      const k = this.flip ? 2 - j : j;
+      const p = k === 0 ? a : k === 1 ? b : c;
+      const oi = k === 0 ? ia : k === 1 ? ib : ic;
+      this.corner(p, o, oi, smooth, fx, fy, fz);
     }
   }
+
+  private corner(p: Vec3, o: FaceOptions | undefined, oi: number, smooth: boolean, fx: number, fy: number, fz: number): void {
+    const s = this.state;
+    const at = this.n;
+    if (smooth) {
+      // norm3(o.normals[oi]), the same sums.
+      const q = o!.normals![oi]!;
+      const len = Math.hypot(q[0], q[1], q[2]);
+      if (len === 0) this.pushVertex(p[0], p[1], p[2], 0, 0, 0);
+      else this.pushVertex(p[0], p[1], p[2], q[0] / len, q[1] / len, q[2] / len);
+    } else {
+      this.pushVertex(p[0], p[1], p[2], fx, fy, fz);
+    }
+    const col = this.col;
+    if (o?.colors) {
+      const [r, g, b] = parseColor(o.colors[oi]!);
+      col[at * 3] = r;
+      col[at * 3 + 1] = g;
+      col[at * 3 + 2] = b;
+    } else {
+      col[at * 3] = s.r;
+      col[at * 3 + 1] = s.g;
+      col[at * 3 + 2] = s.b;
+    }
+    this.pat[at] = s.pattern;
+    this.ink[at] = s.ink;
+    this.edg[at] = o?.edge ? o.edge[oi]! : s.edge;
+    const sway = typeof s.sway === 'function' ? s.sway(p[0], p[1], p[2]) : s.sway;
+    this.swy[at] = sway < 0 ? 0 : sway > 1 ? 1 : sway;
+  }
+}
+
+/** newell([a, b, c, d]) into `out`, the same sums in the same order (a quad's normal, no arrays made). */
+function newellQuad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, out: [number, number, number]): Vec3 {
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < 4; i++) {
+    const p = i === 0 ? a : i === 1 ? b : i === 2 ? c : d;
+    const q = i === 0 ? b : i === 1 ? c : i === 2 ? d : a;
+    nx += (p[1] - q[1]) * (p[2] + q[2]);
+    ny += (p[2] - q[2]) * (p[0] + q[0]);
+    nz += (p[0] - q[0]) * (p[1] + q[1]);
+  }
+  const len = Math.hypot(nx, ny, nz);
+  if (len === 0) {
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
+  } else {
+    out[0] = nx / len;
+    out[1] = ny / len;
+    out[2] = nz / len;
+  }
+  return out;
 }
 
 function norm3(v: Vec3): Vec3 {
   const len = Math.hypot(v[0], v[1], v[2]);
   return len === 0 ? [0, 0, 0] : [v[0] / len, v[1] / len, v[2] / len];
-}
-
-function faceNormal(a: Vec3, b: Vec3, c: Vec3, d?: Vec3): Vec3 {
-  if (d) return newell([a, b, c, d]);
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  return norm3([uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]);
 }
 
 /** Newell's method: a robust normal for a polygon that may be slightly non-planar. */

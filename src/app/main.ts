@@ -55,33 +55,19 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
-import { stormSearch } from '@/ui/lights/debug-address';
 import { createDebugClock, debugAsked, keepTopped, saveKeyOf, sceneLink, surveyAsked } from './debug';
-import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
-import { townPlays } from '@/ui/lights/town';
+import type { LightsBoot, LightsDefence, LightsRun } from './lights';
+import type * as LightsMain from './lights-main';
 import type { FindsSource } from '@/ui/lights/finds';
-import { findsFromPlan } from '@/life/lights/finds/finds';
-import { atHelm } from '@/life/lights/at-helm/at-helm';
-import { layBeach, openingFocus } from '@/life/lights/beach';
 import type { Light } from '@/empire/light';
-import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
-import { setClearLand } from '@/life/lights/shore/clear';
-import { runOnOf } from '@/life/lights/shore/runon';
-import { shoreRock } from '@/life/lights/shore/rock';
-import { lendingOn } from '@/life/lights/work/lend.system';
-import { startSea, type Sea } from '@/life/lights/sea/start';
-import { startTowns, type Towns } from '@/life/lights/towns/start';
+import type { Sea } from '@/life/lights/sea/start';
+import type { Towns } from '@/life/lights/towns/start';
 // Ships owner (Stage 4, marked): the shipyards, their card and the player's ships.
-import { startShips, type Ships } from '@/life/lights/ships/start';
+import type { Ships } from '@/life/lights/ships/start';
 // Nations (Stage 5a, marked): the Red Sails alive, noticing, their assaults sailed to the raid (src/life/lights/nations).
-import { startNations, type Nations } from '@/life/lights/nations/start';
-import { nationsLife } from '@/life/lights/nations/nations.system';
-import { lightsRaidsOf, treasuryOf } from '@/life/lights/raid/raid.system';
-import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
-import { createDockUi, type DockUi } from '@/ui/lights/dock';
-import { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
-import { seenOnScreen } from '@/life/lights/sea/eye';
-import { TOWN_COLOURS } from '@/parts/lights/towns';
+import type { Nations } from '@/life/lights/nations/start';
+import type { ShipyardUi } from '@/ui/lights/shipyard';
+import type { DockUi } from '@/ui/lights/dock';
 import type { TownsSource } from '@/ui/lights/towns';
 import type { GuideSource } from '@/ui/lights/guide';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
@@ -90,8 +76,6 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { decodeTown, encodeTown, isTall, loadTown } from '@/world/save';
-import { mineOf } from '@/world/big/relay';
-import { worldsSeq } from '@/world/big/save';
 import type { PostTown } from '@/ui/forum-button';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { setLifeLow } from '@/life/quality';
@@ -180,9 +164,11 @@ const debugClock = debug ? createDebugClock() : null;
 /** The playtest panel's live switches (src/ui/lights/debug.ts sets them): never short is on from the start. */
 const debugOn = debug ? { neverShort: true } : null;
 // Debug: the opening storm is skipped unless the address says otherwise (the panel's switch; the film reads it).
-if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${stormSearch(location.search, true)}${location.hash}`);
+// (Platform 18) The Empire's code, fetched only on an Empire address (./lights-main.ts): the Free game loads none of it.
+const L: typeof LightsMain | null = params.get('empire') !== null ? await import('./lights-main') : null;
+if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${L!.stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
-const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now(), undefined, saveKeyOf(debug));
+const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, Date.now(), undefined, saveKeyOf(debug)) : null;
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
 /** The town on screen, once the game exists (the keeper asks before it does). */
@@ -261,7 +247,7 @@ applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather'
 // late in the afternoon of a late-summer day, half a minute before dusk, in clear weather; a saved one where
 // its sky was (old saves: mid-morning). The URL's ?season= and ?weather= still hold them for scripts. ──
 if (lightsBoot) {
-  const sky = skyStart(lightsBoot);
+  const sky = L!.skyStart(lightsBoot);
   signals.setPhase(sky.phase);
   if (!params.has('season') && !params.has('time')) signals.setYear(sky.year);
 }
@@ -317,14 +303,14 @@ let forumVisit: {
 // (Platform 14d: worked out before the game, whose first shape works out her own districts wherever they are.)
 const mineNow = ((): ((w: World) => boolean) | null => {
   if (!lightsBoot) return null;
-  const owned = mineOf((lightsBoot.state.empire as Record<string, unknown> | undefined) ?? null);
+  const owned = L!.mineOf((lightsBoot.state.empire as Record<string, unknown> | undefined) ?? null);
   const mineFrom = owned.baseSeq ?? start.world.nextSeq;
   const hasMine = new WeakMap<World, boolean>();
   return (w: World): boolean => {
     let got = hasMine.get(w);
     if (got === undefined) {
       got = false;
-      for (const b of w.blocks.values()) if (!worldsSeq(b.seq, mineFrom, owned.laid)) got = true;
+      for (const b of w.blocks.values()) if (!L!.worldsSeq(b.seq, mineFrom, owned.laid)) got = true;
       hasMine.set(w, got);
     }
     return got;
@@ -389,9 +375,9 @@ gameNow = game;
 function followSky(run: LightsRun): void {
   // Home 06a4: the first day and the first night run on by her play, and only those two (src/life/lights/shore/
   // runon.ts): the sky is put where the run has it, and the rules' night is held while the night runs.
-  const on = runOnOf(view.stage);
+  const on = L!.runOnOf(view.stage);
   if (on) signals.setPhase(on.phase);
-  const sky = skyNow(signals.time.phase);
+  const sky = L!.skyNow(signals.time.phase);
   run.empire.sky(sky.part, on && on.night !== null && sky.part === 'night' ? Math.min(sky.progress, on.night) : sky.progress);
   if (lightsBoot) lightsBoot.state.sky = { phase: signals.time.phase, year: signals.season.year };
 }
@@ -425,14 +411,14 @@ function syncJobs(): void {
     },
     blockPrice: (n) => run.empire.blockPrice(n),
   };
-  jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
+  jobs = L!.startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
   // Defence owner: manning a gun in a raid (src/app/lights.ts, startLightsDefence).
-  defence = startLightsDefence({ view, jobs, parent: ui.el, hud: ui.hud });
+  defence = L!.startLightsDefence({ view, jobs, parent: ui.el, hud: ui.hud });
   // ── Voyage owner (Stage 2, marked): the boat, the helm, the bubbles and the finds' names (src/life/lights/sea) ──
   const boot = lightsBoot;
   const hud = ui.hud;
   const toast = ui.feedback;
-  sea = startSea({
+  sea = L!.startSea({
     view,
     parent: ui.el,
     plan: boot.plan,
@@ -442,7 +428,7 @@ function syncJobs(): void {
     empire: run.empire,
     field: run.field,
     jobs,
-    wreck: layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
+    wreck: L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
     world: () => game.world,
     wind: (x, z) => signals.wind(x, z),
     // (Look, art-2 fix 4: the boat's lamp is the view's own soft pool round her, moving with her every frame,
@@ -455,7 +441,7 @@ function syncJobs(): void {
   // ── end Voyage owner ──
   // ── Towns owner (Stage 3, marked): the survivor towns, their smoke and banners, the trader's boat (src/life/lights/towns) ──
   const seaNow = sea;
-  towns = startTowns({
+  towns = L!.startTowns({
     view,
     parent: ui.el,
     plan: boot.plan,
@@ -467,7 +453,7 @@ function syncJobs(): void {
     tell: (line) => toast.toast(line),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
     announce: (line) => {
-      if (!atHelm()) return false;
+      if (!L!.atHelm()) return false;
       seaNow.helm.announce(line);
       return true;
     },
@@ -476,16 +462,16 @@ function syncJobs(): void {
   });
   // ── end Towns owner ──
   // ── Nations (Stage 5a, marked): the Red Sails' fort, harbour and outposts alive; noticing; their assaults ──
-  nations = startNations({
+  nations = L!.startNations({
     stage: view.stage,
     plan: boot.plan,
     height: boot.terrain.height,
     empire: run.empire,
     mask: () => ({ bytes: run.field.bytes, version: run.field.version, size: run.field.size }),
     seen: (x, z) => run.field.seen(x, z),
-    raids: () => lightsRaidsOf(view.stage),
+    raids: () => L!.lightsRaidsOf(view.stage),
     treasury: () => {
-      const c = treasuryOf(run.empire, game.shape);
+      const c = L!.treasuryOf(run.empire, game.shape);
       return c === null ? null : { x: keyX(c), z: keyZ(c) };
     },
     centre: () => {
@@ -501,11 +487,11 @@ function syncJobs(): void {
   // ── Ships owner (Stage 4, marked): the shipyards' card, the hull on the slip, the player's ships (src/life/lights/ships) ──
   const lightsUi = ui.lights;
   shipyardUi = lightsUi
-    ? createShipyardUi({
+    ? L!.createShipyardUi({
         empire: () => run.empire,
         source: { yardTop: (k) => ships?.yardTop(k) ?? null, slip: (k) => ships?.slip(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false, way: (id) => ships?.way(id) ?? null },
         // (Through the helm's eye while it draws: a ship's card opens at the helm too.)
-        worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
+        worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         short: () => lightsUi.count.bump(false),
         track,
@@ -515,10 +501,10 @@ function syncJobs(): void {
   if (shipyardUi) ui.el.append(shipyardUi.el);
   // (Slice 05) The dock card: her ships' upgrades and her fleet (a click on a dock where a ship of hers lies).
   dockUi = lightsUi
-    ? createDockUi({
+    ? L!.createDockUi({
         empire: () => run.empire,
         source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false },
-        worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
+        worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         shortGold: () => lightsUi.count.bump(false),
         shortBlocks: () => lightsUi.tray.shake(),
@@ -533,7 +519,7 @@ function syncJobs(): void {
     dockUi?.close();
     then();
   };
-  ships = startShips({
+  ships = L!.startShips({
     view,
     parent: ui.el,
     plan: boot.plan,
@@ -557,7 +543,7 @@ function syncJobs(): void {
     busy: () => hud.hidden === true || jobs?.frame.active != null,
     // (The visiting trader's cog parts the cloud too, from her first call: the Towns owner's drawing of her.)
     trader: () => {
-      const b = townsLife(view.stage)?.boat;
+      const b = L!.townsLife(view.stage)?.boat;
       return b && (b.state === 'out' || b.state === 'back') ? b : null;
     },
     // (Nations, Stage 5a, marked: an assault's longships part the cloud near the view, exploring nothing.)
@@ -758,7 +744,7 @@ const opening = view.getCamera();
 /** Empire, chapter 3: the finds as the interface reads them (src/ui/lights/finds.ts): the world's list and the mist. */
 function findsSource(boot: LightsBoot, run: LightsRun): FindsSource {
   return {
-    list: findsFromPlan(boot.plan),
+    list: L!.findsFromPlan(boot.plan),
     mist(x, z) {
       const f = run.field;
       const b = x >= 0 && z >= 0 && x < f.size && z < f.size ? (f.bytes[x + z * f.size] ?? 0) : 0;
@@ -776,7 +762,7 @@ function townsSource(boot: LightsBoot): TownsSource {
   const list = boot.plan.towns ?? [];
   return {
     list,
-    colour: (id) => TOWN_COLOURS[Math.abs(list.find((x) => x.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
+    colour: (id) => L!.TOWN_COLOURS[Math.abs(list.find((x) => x.id === id)?.seed ?? 0) % L!.TOWN_COLOURS.length]!,
     // (The Towns owner's deal plays it: the crates carried aboard, the blocks carried ashore.)
     deal: (i) => towns?.deal(i) ?? { ok: false, why: 'gone' },
     smoke: () => towns?.smoke() ?? [],
@@ -784,10 +770,10 @@ function townsSource(boot: LightsBoot): TownsSource {
       const w = list.find((x) => x.id === tw.id);
       if (w) void sea?.sail({ id: w.id, kind: 'shoal', x: w.berth.x, z: w.berth.z, landmass: w.landmass });
     },
-    traderTop: () => drawnTrader(view.stage),
+    traderTop: () => L!.drawnTrader(view.stage),
     // (At the helm her deals wait until the boat is alongside her.)
     boat: () => sea?.boat() ?? null,
-    atHelm,
+    atHelm: L!.atHelm,
   };
 }
 // ── end Interface ──
@@ -804,13 +790,13 @@ function guideSource(boot: LightsBoot, run: LightsRun): GuideSource {
     keep: () => run.keep(),
     fresh: boot.fresh,
     fire: boot.plan.landing.fire,
-    wreck: () => (wreck ??= layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck ?? null),
+    wreck: () => (wreck ??= L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck ?? null),
   };
 }
 /** Empire: where the wreck, its cargo and the fire lie (src/life/lights/beach.ts, as the town lays them). */
 let landfallAt: { x: number; z: number } | null = null;
 function landfallFocus(boot: LightsBoot): { x: number; z: number } {
-  landfallAt ??= openingFocus(layBeach(boot.terrain, boot.plan.landing, boot.world.seed));
+  landfallAt ??= L!.openingFocus(L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed));
   return landfallAt;
 }
 /** The whole-island view a new island opens on (Escape with nothing open glides back to it). */
@@ -844,7 +830,7 @@ function render(): void {
 // Empire on one world: the light over the land, the gate on edits, the Empire's rules, the empire kept
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
-if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
+if (lightsBoot) lightsRun = L!.runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
 /** (Platform 14b) Milliseconds a frame Empire spends dressing a district she is coming near. */
 const DRESS_SLICE_MS = 4;
 /**
@@ -884,19 +870,19 @@ if (lightsBoot && mineNow) {
   });
 }
 // The town plays it (src/life/lights): the Empire, where the wreck lies and the rocks a settler fishes from.
-if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire, lightsBoot.plan.landing.cove) });
+if (lightsRun && lightsBoot) L!.townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: L!.shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire, lightsBoot.plan.landing.cove) });
 // (Shore, Round A: the far light of the first night answers from the way of chapter 3's dead beacon.)
-if (lightsBoot) setFarBeacon(view.stage, nearestBeacon(lightsBoot.plan.finds.filter((f) => f.id === 'beacon'), lightsBoot.plan.landing.fire));
+if (lightsBoot) L!.setFarBeacon(view.stage, L!.nearestBeacon(lightsBoot.plan.finds.filter((f) => f.id === 'beacon'), lightsBoot.plan.landing.fire));
 // (Shore, Round A: the settlers' skiffs land inside the light.)
 // (Stage 3 join: the player's own light, never a survivor town's: skiffs, the pencil and raiders' landings ask it.)
-if (lightsRun) setClearLand(view.stage, (x, z) => lightsRun?.landClear(x, z) ?? true);
+if (lightsRun) L!.setClearLand(view.stage, (x, z) => lightsRun?.landClear(x, z) ?? true);
 
 ui = createInterface({
   view,
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
   // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows. Ships, Stage 4: chapter 5 too.)
-  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
+  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   ...(survey && lightsBoot ? { survey: true } : {}),
@@ -1344,7 +1330,7 @@ function frame(now: number): void {
   dockUi?.frame(ships?.onMap ?? false);
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
-  if (lightsRun && atHelm() && ui?.el.querySelector('.lc-lights-card:not([hidden])')) closeCards();
+  if (lightsRun && L!.atHelm() && ui?.el.querySelector('.lc-lights-card:not([hidden])')) closeCards();
   defence?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
@@ -1480,14 +1466,14 @@ window.__lc = {
     return jobs;
   },
   /** Home 02b: the hands lent and being worked (who is felling which tree, in what phase), for tests and pictures. */
-  lending: () => lendingOn(view.stage),
+  lending: () => (L ? L.lendingOn(view.stage) : null),
   /** Defence owner: `raid()` plays a raid as the rules would, `man(cell)` takes a gun, `mendQuote(cell)` (src/app/lights.ts). */
   get defence() {
     return defence;
   },
   /** Fighting 03b: each kept raid's times read from the game (bell, keel, horn, pushed off, end line), for pictures. */
   get raidTimes() {
-    return lightsRaidsOf(view.stage)?.times ?? null;
+    return (L ? L.lightsRaidsOf(view.stage)?.times : null) ?? null;
   },
   /** Voyage (Stage 2): the boat, the helm (`sea.takeHelm()`), for tests and pictures. */
   get sea() {
@@ -1524,7 +1510,7 @@ window.__lc = {
   get nations() {
     const n = nations, run = lightsRun, plan = lightsBoot?.plan;
     if (!n || !run || !plan) return null;
-    return { world: plan.nations, home: plan.landing.fire, state: () => run.empire.nations(), life: () => nationsLife(view.stage), marks: () => n.marks(), fleets: () => n.show.fleets.length, moment: () => n.moment() };
+    return { world: plan.nations, home: plan.landing.fire, state: () => run.empire.nations(), life: () => L!.nationsLife(view.stage), marks: () => n.marks(), fleets: () => n.show.fleets.length, moment: () => n.moment() };
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),

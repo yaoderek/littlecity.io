@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, clearTimeout, performance, HTMLCanvasElement */
+/* global setTimeout, clearTimeout, performance, HTMLCanvasElement, Buffer */
 // (Platform 17b) A page's memory over its first minutes, in the BUILT game: the JS heap (and the array buffers'
 // backing stores), the graphics memory the page has asked for (every texture, render buffer and vertex buffer it
 // made and has not deleted, counted from the WebGL calls themselves, and the canvas), and the processes' resident
@@ -16,6 +16,7 @@
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
 import { parseArgs, ROOT } from './lib/vite.mjs';
@@ -288,6 +289,32 @@ try {
     }
   });
   await ctx.addInitScript(hookGl);
+  // --big-buffers mb: every typed array or ArrayBuffer of at least mb made by the page's own thread, by where.
+  if (flags['big-buffers']) {
+    await ctx.addInitScript((min) => {
+      const seen = new Map();
+      window.__bigBuffers = () => [...seen].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 25);
+      const note = (bytes) => {
+        if (bytes < min) return;
+        const at = (new Error().stack ?? '').split('\n').slice(3, 7).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\/assets\//, '').replace(/\)$/, '')).join(' < ');
+        const r = seen.get(at) ?? { bytes: 0, n: 0 };
+        r.bytes += bytes;
+        r.n++;
+        seen.set(at, r);
+      };
+      for (const name of ['Float32Array', 'Float64Array', 'Uint8Array', 'Uint8ClampedArray', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array', 'ArrayBuffer']) {
+        const Base = window[name];
+        const Hooked = class extends Base {
+          constructor(...a) {
+            super(...a);
+            note(this.byteLength);
+          }
+        };
+        Object.defineProperty(Hooked, 'name', { value: name });
+        window[name] = Hooked;
+      }
+    }, Number(flags['big-buffers']) * 1048576);
+  }
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
@@ -297,6 +324,45 @@ try {
   });
   const cdp = await ctx.newCDPSession(page);
   const bs = await browser.newBrowserCDPSession();
+  // The page's workers' JS heaps (each its own isolate in the renderer process), through the browser's session.
+  const workerSessions = new Map();
+  let msgId = 0;
+  const pending = new Map();
+  bs.on('Target.receivedMessageFromTarget', ({ message }) => {
+    const m = JSON.parse(message);
+    if (m.id && pending.has(m.id)) {
+      pending.get(m.id)(m.result ?? null);
+      pending.delete(m.id);
+    }
+  });
+  const workerHeaps = async () => {
+    let total = 0, n = 0;
+    try {
+      const { targetInfos } = await bs.send('Target.getTargets');
+      for (const t of targetInfos) {
+        if (t.type !== 'worker') continue;
+        let sid = workerSessions.get(t.targetId);
+        if (!sid) {
+          ({ sessionId: sid } = await bs.send('Target.attachToTarget', { targetId: t.targetId, flatten: false }));
+          workerSessions.set(t.targetId, sid);
+        }
+        const id = ++msgId;
+        const got = new Promise((resolve) => {
+          pending.set(id, resolve);
+          setTimeout(() => resolve(null), 1000);
+        });
+        await bs.send('Target.sendMessageToTarget', { sessionId: sid, message: JSON.stringify({ id, method: 'Runtime.getHeapUsage' }) });
+        const r = await got;
+        if (r) {
+          total += r.usedSize + (r.backingStorageSize ?? 0);
+          n++;
+        }
+      }
+    } catch {
+      // none
+    }
+    return { total, n };
+  };
   const rss = async () => {
     const out = {};
     try {
@@ -328,22 +394,26 @@ try {
       page.__allocDone = true;
       const { profile } = await cdp.send('HeapProfiler.stopSampling');
       const by = new Map();
+      const byFn = new Map();
       let total = 0;
       const walk = (n, stack) => {
         const k = `${n.callFrame.functionName || '(anon)'} ${path.basename(n.callFrame.url || '')}:${n.callFrame.lineNumber + 1}`;
         const st = stack ? `${k} < ${stack}` : k;
         if (n.selfSize) by.set(st, (by.get(st) ?? 0) + n.selfSize);
+        if (n.selfSize) byFn.set(k, (byFn.get(k) ?? 0) + n.selfSize);
         total += n.selfSize;
         for (const c of n.children ?? []) walk(c, stack === null ? null : k + (stack ? ` < ${stack.split(' < ')[0]}` : ''));
       };
       walk(profile.head, '');
       console.log(`  alive at ${s} s by what made it: ${MB(total)}; top 25:\n` + [...by].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, b]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
+      console.log('  by the function alone, top 20:\n' + [...byFn].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, b]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
     }
     const u = await cdp.send('Runtime.getHeapUsage');
     const g = await page.evaluate(() => window.__gpuSum?.() ?? null);
     const r = await rss();
+    const wk = await workerHeaps();
     const q = await page.evaluate(() => window.__lc?.quality?.()?.level ?? null);
-    rows.push(`  ${String(s).padStart(4)} s  heap ${MB(u.usedSize).padStart(7)}  gpu ${g ? MB(g.total).padStart(7) : '      ?'} (tex ${g ? MB(g.tex) : '?'} in ${g?.nTex}, rb ${g ? MB(g.rbs) : '?'}, buffers ${g ? MB(g.bufs) : '?'} in ${g?.nBuf}, canvas ${g ? MB(g.canv) : '?'})  renderer ${MB(r.renderer ?? 0)}  gpu process ${MB(r.GPU ?? 0)}  level ${q}`);
+    rows.push(`  ${String(s).padStart(4)} s  heap ${MB(u.usedSize).padStart(7)} (+${MB(u.backingStorageSize ?? 0)} buffers)  gpu ${g ? MB(g.total).padStart(7) : '      ?'} (tex ${g ? MB(g.tex) : '?'} in ${g?.nTex}, rb ${g ? MB(g.rbs) : '?'}, buffers ${g ? MB(g.bufs) : '?'} in ${g?.nBuf}, canvas ${g ? MB(g.canv) : '?'})  renderer ${MB(r.renderer ?? 0)} (workers ${MB(wk.total)} in ${wk.n})  gpu process ${MB(r.GPU ?? 0)}  level ${q}`);
     peak.heap = Math.max(peak.heap, u.usedSize);
     peak.stores = Math.max(peak.stores, u.backingStorageSize ?? 0);
     peak.renderer = Math.max(peak.renderer, r.renderer ?? 0);
@@ -353,21 +423,33 @@ try {
       atPeak = g;
     }
   }
+  // The live heap at the end: what is left once the garbage is collected (the peak above is mostly garbage).
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.collectGarbage');
+  const live = await cdp.send('Runtime.getHeapUsage');
   console.log(`[${label}] ${query} at ${width}×${height} ×${scale}, ${seconds} s:`);
   console.log(rows.join('\n'));
+  console.log(`  LIVE at the end (after a collection): js heap ${MB(live.usedSize)}`);
   console.log(`  PEAK: js heap ${MB(peak.heap)}, graphics ${MB(peak.gpu)}, renderer resident ${MB(peak.renderer)}, gpu process resident ${MB(peak.gpuProc)}`);
   if (atPeak) console.log('  biggest on the card at the peak:\n' + atPeak.big.map(([b, k]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
+  if (flags['big-buffers']) {
+    const big = await page.evaluate(() => window.__bigBuffers?.() ?? []);
+    console.log('  big buffers made, by where (total, count):\n' + big.map(([k, r]) => `    ${MB(r.bytes).padStart(7)} ×${String(r.n).padStart(4)}  ${k}`).join('\n'));
+  }
   if (errors.length) console.log(`  errors ${errors.length}: ${errors[0]}`);
   if (flags.chunks) {
     const local = [...new Set(scripts)].filter((u) => u.includes(`127.0.0.1:${port}`));
     const empire = [];
+    let raw = 0, gz = 0;
     for (const u of local) {
       const file = path.join(dist, new URL(u).pathname);
       const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      raw += Buffer.byteLength(text);
+      gz += zlib.gzipSync(text).length;
       const hits = [...new Set([...text.matchAll(/^\/\/ (src\/(?:empire|life\/lights|world\/big|app\/lights|ui\/lights)[^\s]*)/gm)].map((m) => m[1]))];
       if (hits.length) empire.push(`${path.basename(file)} (${hits.slice(0, 3).join(', ')}${hits.length > 3 ? `, +${hits.length - 3}` : ''})`);
     }
-    console.log(`  scripts fetched: ${local.length}; with Empire code: ${empire.length}${empire.length ? '\n    ' + empire.join('\n    ') : ''}`);
+    console.log(`  scripts fetched: ${local.length} (${(raw / 1048576).toFixed(1)} MB, ${(gz / 1048576).toFixed(2)} MB gzipped; built --minify false); with Empire code: ${empire.length}${empire.length ? '\n    ' + empire.join('\n    ') : ''}`);
   }
   await ctx.close();
 } finally {

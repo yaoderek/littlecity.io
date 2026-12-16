@@ -61,8 +61,7 @@ import { createTray, type Tray, type TrayOptions } from './tray';
 import { INPUT } from '@/style/input';
 import { FEEDBACK } from '@/style/animation';
 import { setKindNames, t, type Lang } from '@/i18n';
-import { createLightsUi, type LightsHost, type LightsUi } from './lights';
-import { LIGHTS_REFUSED, refusedByMist } from './lights/gate';
+import type { createLightsUi, LightsHost, LightsUi } from './lights';
 
 export interface InterfaceHost {
   view: TownView;
@@ -119,6 +118,11 @@ export interface InterfaceHost {
    * the one world. Absent in Free build, and then the interface is exactly Free build's.
    */
   lights?: LightsHost;
+  /**
+   * (Platform 18) The Empire's interface makers, handed in with `lights` by the shell, which fetches the Empire's
+   * code only on an Empire address (src/app/lights-main.ts): Free build never loads ./lights.
+   */
+  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(): boolean };
 }
 
 export interface Interface {
@@ -360,8 +364,9 @@ export function createInterface(host: InterfaceHost): Interface {
   const feedback = createFeedback(root);
   const address = new URLSearchParams(location.search);
   // Empire on the one world (./lights): only with an Empire to play.
-  const lightsUi: LightsUi | null = host.lights
-    ? createLightsUi({
+  const kit = host.lightsKit;
+  const lightsUi: LightsUi | null = host.lights && kit
+    ? kit.createLightsUi({
         host: host.lights,
         game,
         view,
@@ -1039,7 +1044,7 @@ export function createInterface(host: InterfaceHost): Interface {
 
   const refuse = (reason: string, x: number, y: number): void => {
     // Empire on the one world: Blocks or gold refused it (./lights/gate.ts), shown its own way.
-    if (lightsUi?.showRefusal(x, y) || reason === LIGHTS_REFUSED) return;
+    if (lightsUi?.showRefusal(x, y) || reason === kit?.LIGHTS_REFUSED) return;
     const r = canvas.getBoundingClientRect();
     feedback.refuse(reason, x + r.left, y + r.top);
     refused(reason, tray.state.idle ? 'hand' : tray.state.item);
@@ -1110,7 +1115,7 @@ export function createInterface(host: InterfaceHost): Interface {
     if (lightsUi) {
       // (A press ends the hover: the tint stays until the press is let go.)
       if (next === null && pressing && misted) return;
-      misted = next?.refuse !== undefined && next.show.length === 0 && refusedByMist() ? next : null;
+      misted = next?.refuse !== undefined && next.show.length === 0 && kit!.refusedByMist() ? next : null;
       if (misted) next = pressing ? { ...misted, refuseSoft: true } : null;
     }
     if (next === null && ghost === null) return;

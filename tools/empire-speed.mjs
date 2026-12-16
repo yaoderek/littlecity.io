@@ -43,6 +43,8 @@ const SCENES = {
   colossus: '?empire=new&ready=colossus&seed=7',
   // (2026-12-15) The survey: no mist, flying high over the whole chart. With --fly, W held (fly mode's own keys).
   survey: '?empire=new&survey=1&seed=7',
+  // (Platform 18) The Free game's opening, a fresh island (no Empire).
+  free: '?seed=7',
 };
 const names = String(flags.scenes ?? 'home,open-sea,colossus').split(',');
 

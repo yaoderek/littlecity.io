@@ -42,10 +42,12 @@ export interface Ground {
 type Span = [number, number, number];
 
 export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
-  const N = SIZE_X * SIZE_Z;
-  const land = new Float32Array(N);
-  const spans: (Span[] | null)[] = new Array<Span[] | null>(N).fill(null);
-  for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) land[x + z * SIZE_X] = shape.terrain.height[columnIndex(x, z)]! * CELL_H;
+  // (Platform 18) The land's height is read from the terrain when asked (rounded as the Float32Array table it was
+  // held in rounded it), and only the columns with something solid in them are kept: on the big world's 1024 chart
+  // the two whole-map tables were 12 MB, made again whenever the town changed.
+  const height = shape.terrain.height;
+  const landAt = (i: number): number => Math.fround(height[i]! * CELL_H);
+  const spans = new Map<number, Span[]>();
   for (const [c, k] of shape.kinds) {
     if (!SOLID.has(k)) continue;
     // Somewhere people walk (stairs, a stall's or a fountain's cell): its floor is what the walking graph says.
@@ -61,10 +63,12 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
     let rise = 0;
     const r = ROOF[k];
     if (r !== undefined && stage < 2 && shape.kinds.get(key(x, y + 1, z)) !== k && !nav?.nodeAt.has(key(x, y + 1, z))) rise = r;
-    const i = x + z * SIZE_X;
-    (spans[i] ??= []).push([bottom, top, rise]);
+    const i = columnIndex(x, z);
+    let list = spans.get(i);
+    if (!list) spans.set(i, (list = []));
+    list.push([bottom, top, rise]);
   }
-  for (const l of spans) l?.sort((a, b) => a[0] - b[0]);
+  for (const l of spans.values()) l.sort((a, b) => a[0] - b[0]);
 
   const roofAt = (x: number, z: number, rise: number): number => {
     if (rise === 0) return 0;
@@ -81,7 +85,7 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
       out.roof = false;
       if (!inMap(cx, cz)) return out;
       const i = cx + cz * SIZE_X;
-      const t = land[i]!;
+      const t = landAt(i);
       if (t > 0 && t <= below + 1e-3) {
         out.h = t;
         out.water = false;
@@ -90,7 +94,7 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
         out.h = t;
         out.water = false;
       }
-      const list = spans[i];
+      const list = spans.get(i);
       if (list) {
         for (const s of list) {
           const top = s[1] + roofAt(x, z, s[2]);
@@ -106,8 +110,8 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
       const cx = Math.floor(x), cz = Math.floor(z);
       if (!inMap(cx, cz)) return false;
       const i = cx + cz * SIZE_X;
-      if (y < land[i]!) return true;
-      const list = spans[i];
+      if (y < landAt(i)) return true;
+      const list = spans.get(i);
       if (!list) return false;
       for (const s of list) if (y >= s[0] && y < s[1] + roofAt(x, z, s[2])) return true;
       return false;
@@ -116,8 +120,8 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
       const cx = Math.floor(x), cz = Math.floor(z);
       if (!inMap(cx, cz)) return y;
       const i = cx + cz * SIZE_X;
-      let h = Math.max(y, land[i]!);
-      const list = spans[i];
+      let h = Math.max(y, landAt(i));
+      const list = spans.get(i);
       if (list) for (const s of list) if (h >= s[0] && h < s[1] + roofAt(x, z, s[2])) h = s[1] + roofAt(x, z, s[2]);
       return h;
     },
@@ -125,7 +129,7 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
       const cx = Math.floor(x), cz = Math.floor(z);
       if (!inMap(cx, cz)) return true;
       const i = cx + cz * SIZE_X;
-      return land[i]! <= 0 && !(spans[i]?.some((s) => s[0] <= SEA_Y + 0.05) ?? false);
+      return landAt(i) <= 0 && !(spans.get(i)?.some((s) => s[0] <= SEA_Y + 0.05) ?? false);
     },
   };
   return ground;
