@@ -930,6 +930,9 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
  * scene instead of the list.
  */
 export const CUT_SCENES: Readonly<Record<string, string>> = {
+  // (Platform 20) The lamp oil bought on its own (Slice 04: it comes aboard with the mend).
+  fitout: 'voyage',
+  'boat-oil': 'voyage',
   // Take-on, give and the alongside-pier rules.
   'take-on': 'trader',
   'take-on-berth': 'trader',

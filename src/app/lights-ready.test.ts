@@ -59,7 +59,7 @@ describe('prepared scenes', () => {
       expect(kept.has(to), `${cut} -> ${to}`).toBe(true);
     }
     const say: string[] = [];
-    for (const cut of ['take-on', 'flag', 'almanac']) {
+    for (const cut of ['take-on', 'flag', 'almanac', 'fitout', 'boat-oil']) {
       const b = readyBoot(new URLSearchParams(`empire=new&ready=${cut}`), NOW, say);
       expect(say.join(' '), cut).not.toContain('No prepared scene');
       expect(b.state.empire, cut).toBeTruthy();
