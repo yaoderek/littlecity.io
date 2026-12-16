@@ -269,7 +269,7 @@ describe('one ship against one ship', () => {
     expect(two.d.next()).toBe(3);
   });
 
-  test('nothing rides aboard to go down with her (Slice 03 cut the towns\' hold); a ship of her fleet sinks at once and leaves her ships', () => {
+  test('nothing rides aboard to go down with her (Slice 03 cut the towns\' hold); a ship of her fleet goes down and leaves her ships (Fighting 17: once under)', () => {
     const s = sea(mark({ at: BEAM }), {
       saved: {
         content: { gun: { fitted: true }, '@neighbours': { hold: 'apples' } },
@@ -279,6 +279,8 @@ describe('one ship against one ship', () => {
     });
     s.d.wounded({ kind: 'cog', ship: 5 }, 4);
     expect(s.d.told.find((x) => x.what === 'fleet-sunk')).toMatchObject({ sunk: { key: 'cog-5', kind: 'cog' } });
+    expect(s.d.goingShare('cog-5')).toBe(0);
+    s.run(DUEL.down + 0.1, false);
     expect((s.snap() as unknown as { ships: unknown[] }).ships).toEqual([]);
     expect(s.d.sinkings).toHaveLength(1);
     expect(s.d.hull({ kind: 'cog', ship: 5 }).sunk).toBe(true);
@@ -424,9 +426,9 @@ describe('one ship against one ship', () => {
     expect(d.hull()).toEqual(s.d.hull());
     expect(back.foes()[0]!.taken).toBe(s.foe.taken);
     expect((saved.content.duel as { grapnels: unknown }).grapnels).toEqual({ foe: 'mark-1', at: g!.at });
-    expect(duel.read(undefined)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0, sinking: null, firstLost: false, came: null });
+    expect(duel.read(undefined)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0, sinking: null, firstLost: false, came: null, going: [] });
     for (const bag of [null, 'duel', 7, [], { hits: { first: 'x', cog: -1 }, grapnels: { foe: 3 } }]) {
-      expect(duel.read(bag)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0, sinking: null, firstLost: false, came: null });
+      expect(duel.read(bag)).toEqual({ hits: {}, broke: {}, grapnels: null, shots: 0, sinking: null, firstLost: false, came: null, going: [] });
       const base = createEmpire(1, null, 0, [duel]).snapshot() as Record<string, unknown>;
       expect(() => createEmpire(1, { ...base, content: { duel: bag } }, 0, [duel, gun]).tick(0, 0)).not.toThrow();
     }

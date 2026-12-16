@@ -1096,6 +1096,8 @@ export default defineRules<FleetBag, Fleet>({
             if (o) Object.assign(o, { x: her!.x, z: her!.z, heading: her!.heading });
             continue;
           }
+          // (Fighting 17) Going down: she lies where she was hit, and settles.
+          if (gone(key)) continue;
           if (o && !lead && !gone(key) && nearPier && !o.moored && (o.order === null || o.order.kind === 'fire')) {
             o.order = nearPier.home ? { kind: 'home' } : { kind: 'home', at: { x: nearPier.x, z: nearPier.z } };
             changed = true;
