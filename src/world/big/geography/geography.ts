@@ -1,22 +1,33 @@
-// The land and the shallows of the sea beyond the near sea (World 09: "the map reads as a map"). Owner: World.
+// The land and the water of the sea beyond the near sea (World 09 "the map reads as a map"; World 10 "a real world").
+// Owner: World.
 //
-// From above the Empire's sea is a chart of a real archipelago: island CHAINS that run in arcs (./chains.ts, set by
-// hand, the way volcanic chains and drowned ridges run), each a string of islands with coasts of bays, headlands and
-// spits, and round and between them SHELVES of pale shallow water, so the sea itself has shape. The same on every
-// seed (the chart is hand-made: ../chart.ts); made once a page and kept.
+// From above the Empire's sea is a real place: a few great landmasses and big islands with their archipelagos, each
+// land's SPINE a mountain range (./chains.ts, set by hand as a geographer would), the ground falling from its crest
+// through hills and valleys to a coastal plain and on under the water over a shelf to the deep. The same on every
+// seed (the chart is hand-made: ../chart.ts); made once a page (in a worker: ./soon.ts) and kept.
 //
-// How a chain becomes land. Every column near a chain has a VALUE: the chain's strength where the column is nearest
-// it (wavering along the chain, so it breaks into islands with straits between) less how far off the chain it lies
-// (in the chain's half-widths), plus two sizes of noise (the bays and headlands; the coves). Above 0 is land, and how
-// far above is how far inland: the ground rises a level every `rise` columns to the chain's `top`. Below 0, down to
-// the chain's shelf, is shallow water (`shelf`, 0 to 255: how pale the sea is drawn there; she sails over it as over
-// any water). A BANK is a chain that never breaks the water: a shoal.
+// How. Every column has an ELEVATION in levels (0 the sea's surface; the deep DEEP under it):
+//   the ranges    each spine point says its crest and how far its ground runs to the sea; a column's elevation is
+//                 the highest any range gives it, falling as (1 - u)² with u its distance over that half-width (a
+//                 steep crest, a long gentle plain), then under the sea a shelf (`shelf` half-widths) and a slope down
+//                 to the deep. A spine with a crest under 0 is a bank. The whole chart is first pushed about by a slow
+//                 drift, so no spine is a ruled line;
+//   the detail    noise at four scales, in levels: on a plain a level moves the coast far (bays, headlands, islets
+//                 off the capes, a coast broken at every scale); on a mountain it is nothing, so the ranges carry
+//                 ridged noise of their own (spurs and gullies);
+//   the valleys   lines of a noise's zero, cut down into the ground (deeper the higher it is): where a valley reaches
+//                 the coast it drowns, a ria's inlet or, in the high ranges, a fjord;
+//   the names     every named peak (./chains.ts PEAKS) is raised a little, every pass lowered;
+//   the places    each region's place (ANCHORS) is given a coast: low ground behind it, open water before it.
+// The height of a column is its elevation rounded up, 1 to TOP; its ground follows its range's (green, sand, rock,
+// crag, meadow), its height and how steep it is (bare rock on the high and steep ground). The water's depth is the
+// SHELF (0 the deep, 255 at the surface): the map and the sea draw it in bands.
 //
 // What it keeps clear (docs/studio/areas/world/WORLD-PLAN.md §2):
 //   - the near sea (block 0,0): never touched;
-//   - LANE columns either side of every block line and EDGE from the chart's edge: a district's box stays in one
-//     block (src/resolve/districts.ts), and the long sails between regions stay open water. The land draws back
-//     from a lane unevenly, so no coast runs along a ruled line;
+//   - LANE columns either side of every block line, and EDGE from the chart's edge: a district's box stays in one
+//     block (src/resolve/districts.ts), and the sails between regions stay open. The land falls toward a lane
+//     unevenly, so where a land crosses a block line it narrows to two capes and a strait;
 //   - every wonder's box and WONDER_CLEAR round it: a wonder's own district stays its own, its light's foot and
 //     her approach stay as they were.
 // Then it is tidied: one-column channels and diagonal pinches filled (no boat fits them), specks and small ponds
@@ -25,24 +36,35 @@
 // Pure. No clock, no chance but the hashes here.
 
 import { BLOCK, CHART_SIZE, EDGE, NEAR_SIZE, SLOTS, slotBox } from '../chart';
-import { CHAINS, type Chain, type Ground } from './chains';
+import { DESIGN, type Design, type Ground, type Range } from './chains';
 
 /** Raise when the land this makes changes: ../relay.ts `outerHash` folds it in, and kept Empires' outer sea is laid anew. */
-export const GEOGRAPHY_VERSION = 1;
+export const GEOGRAPHY_VERSION = 2;
 
 /** No land within this of a block line. */
-export const LANE = 12;
+export const LANE = 10;
 /** No land within this of a wonder's box. */
 export const WONDER_CLEAR = 5;
+/** The highest ground (levels). */
+export const TOP = 16;
+/** The deep sea's elevation under the surface (levels): the shelf's 0. */
+export const DEEP = 9;
+/** The shelf's outer edge (levels under the surface): past it the slope to the deep. */
+export const SHELF_EDGE = 3.2;
 
-const WATER = 0, SAND = 1, GRASS = 2, ROCK = 3;
+/** The columns a beach looks at for water (dx, dz pairs). */
+const BEACH = [2, 0, -2, 0, 0, 2, 0, -2, 1, 1, -1, 1, 1, -1, -1, -1];
+const WATER = 0,
+  SAND = 1,
+  GRASS = 2,
+  ROCK = 3;
 
 export interface Geography {
   size: number;
   /** The land's height (0 the sea) and top material (MAT), row-major; all sea in the near sea. */
   height: Uint8Array;
   material: Uint8Array;
-  /** How shallow the water is (0 deep, 255 a shoal just under the surface), row-major. */
+  /** How shallow the water is (0 the deep, 255 just under the surface), row-major. */
   shelf: Uint8Array;
   /** The columns a tree stands on, ascending. */
   trees: Int32Array;
@@ -58,13 +80,23 @@ function h2(x: number, z: number, s: number): number {
 }
 /** Smooth noise, -1 to 1. */
 function noise(x: number, z: number, s: number): number {
-  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
-  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
-  const a = h2(ix, iz, s), b = h2(ix + 1, iz, s), c = h2(ix, iz + 1, s), d = h2(ix + 1, iz + 1, s);
+  const ix = Math.floor(x),
+    iz = Math.floor(z),
+    fx = x - ix,
+    fz = z - iz;
+  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10),
+    v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
+  const a = h2(ix, iz, s),
+    b = h2(ix + 1, iz, s),
+    c = h2(ix, iz + 1, s),
+    d = h2(ix + 1, iz + 1, s);
   return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
 }
 function fbm(x: number, z: number, s: number, octaves: number): number {
-  let v = 0, amp = 0.5, f = 1, sum = 0;
+  let v = 0,
+    amp = 0.5,
+    f = 1,
+    sum = 0;
   for (let o = 0; o < octaves; o++) {
     v += noise(x * f, z * f, s + o * 17) * amp;
     sum += amp;
@@ -78,225 +110,400 @@ const sm = (a: number, b: number, t: number): number => {
   return k * k * (3 - 2 * k);
 };
 
-// --- chains ----------------------------------------------------------------------------------------------------------
+// --- the ranges ------------------------------------------------------------------------------------------------------
 
-/** A chain's hand-set points rounded off (corners cut twice), with how far along each lies. */
-function pathOf(c: Chain): { x: Float64Array; z: Float64Array; at: Float64Array } {
-  let pts = c.pts.map(([x, z]) => [x, z] as [number, number]);
+/** A range's spine rounded off (corners cut twice), each point's crest, half-width and distance along carried. */
+function spineOf(r: Range): {
+  x: Float64Array;
+  z: Float64Array;
+  h: Float64Array;
+  w: Float64Array;
+  s: Float64Array;
+} {
+  let pts = r.pts.map((p) => [...p] as number[]);
+  const lerp = (p: number[], q: number[], t: number): number[] => p.map((v, i) => v + (q[i]! - v) * t);
   for (let pass = 0; pass < 2 && pts.length > 2; pass++) {
-    const out: [number, number][] = [];
+    const out: number[][] = [];
     const n = pts.length;
-    if (!c.ring) out.push(pts[0]!);
-    for (let i = 0; i < (c.ring ? n : n - 1); i++) {
-      const p = pts[i]!, q = pts[(i + 1) % n]!;
-      out.push([p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]);
+    if (!r.ring) out.push(pts[0]!);
+    for (let i = 0; i < (r.ring ? n : n - 1); i++) {
+      const p = pts[i]!,
+        q = pts[(i + 1) % n]!;
+      out.push(lerp(p, q, 0.25), lerp(p, q, 0.75));
     }
-    if (!c.ring) out.push(pts[n - 1]!);
+    if (!r.ring) out.push(pts[n - 1]!);
     pts = out;
   }
-  if (c.ring) pts.push(pts[0]!);
-  const x = new Float64Array(pts.length), z = new Float64Array(pts.length), at = new Float64Array(pts.length);
-  for (let i = 0; i < pts.length; i++) {
-    x[i] = pts[i]![0];
-    z[i] = pts[i]![1];
-    at[i] = i ? at[i - 1]! + Math.hypot(x[i]! - x[i - 1]!, z[i]! - z[i - 1]!) : 0;
-  }
-  return { x, z, at };
+  if (r.ring) pts.push(pts[0]!);
+  const pick = (i: number) => Float64Array.from(pts, (p) => p[i]!);
+  const x = pick(0),
+    z = pick(1),
+    s = new Float64Array(pts.length);
+  for (let i = 1; i < pts.length; i++) s[i] = s[i - 1]! + Math.hypot(x[i]! - x[i - 1]!, z[i]! - z[i - 1]!);
+  return { x, z, h: pick(2), w: pick(3), s };
+}
+
+/**
+ * A range's elevation at `u` half-widths `w` from its spine, its crest `h` (levels): over the land (1 - u)² of
+ * the crest, then under the sea a shelf (`shelf` half-widths, a few columns to a few dozen) and a slope to the deep.
+ */
+function profile(u: number, h: number, w: number, shelf: number, tower = false): number {
+  if (h <= 0) return h + (-DEEP - h) * sm(0.45, 1.5, u);
+  if (u < 1) return tower ? h * (1 - u * u * u) : h * (1 - u) * (1 - u);
+  // The shore's shallows (a level), the shelf's gentle floor (to SHELF_EDGE), then the slope to the deep.
+  const out = (u - 1) * w,
+    sw = Math.min(44, Math.max(4, shelf * w));
+  return -1.2 * sm(0, Math.min(6, sw * 0.3), out) - (SHELF_EDGE - 1.2) * sm(sw * 0.2, sw, out) - (DEEP - SHELF_EDGE) * sm(sw, sw + 8 + 0.2 * w, out);
 }
 
 interface Kind {
-  rise: number;
-  top: number;
+  /** Bare rock from this height up, and on steep ground from `steep` up. */
+  rock: number;
+  steep: number;
   trees: number;
 }
 const KINDS: Record<Ground, Kind> = {
-  // Big wooded islands: grass, beaches on some shores, pines on the hills.
-  green: { rise: 3.4, top: 5, trees: 0.5 },
-  // Low sand flats and bars: nothing over 2, palms few.
-  sand: { rise: 7, top: 2, trees: 0.08 },
-  // Low rock with grass on it (red rock, black rock): bush.
-  rock: { rise: 4, top: 4, trees: 0.12 },
-  // Tall rock islands: sheer.
-  crag: { rise: 1.5, top: 9, trees: 0.1 },
-  // Gentle grass isles: round trees.
-  meadow: { rise: 4.5, top: 3, trees: 0.22 },
+  // Wooded hills: grass, beaches on the gentle shores, woods in groves, bare tops on the highest.
+  green: { rock: 11, steep: 5, trees: 0.3 },
+  // Sand flats, bars and keys: palms few, grass on the higher.
+  sand: { rock: 99, steep: 99, trees: 0.05 },
+  // Black rock with grass in its hollows.
+  rock: { rock: 6, steep: 3, trees: 0.07 },
+  // Red rock: the Red Sails' caldera.
+  red: { rock: 4, steep: 2, trees: 0.06 },
+  // Tall bare rock: crags, towers, skerries.
+  crag: { rock: 4, steep: 2, trees: 0.07 },
+  // Gentle grass country: round trees here and there.
+  meadow: { rock: 10, steep: 6, trees: 0.1 },
 };
 
 let kept: Geography | null = null;
 
 /** The chart's geography (see the header): made once a page. */
 export function geography(): Geography {
-  kept ??= make(CHAINS);
+  kept ??= make(DESIGN);
   return kept;
 }
 
 /**
- * (Platform 17) The chart's geography made elsewhere, the same code on the same chains (a worker: ./soon.ts), kept
+ * (Platform 17) The chart's geography made elsewhere, the same code on the same design (a worker: ./soon.ts), kept
  * as if made here.
  */
 export function keepGeography(g: Geography): void {
   kept ??= g;
 }
 
-/** The geography a table of chains makes (the chart's: `geography()`). */
-export function make(chains: readonly Chain[]): Geography {
-  const size = CHART_SIZE, N = size * size;
-  // Every column is first pushed a little aside (a slow drift of up to WARP columns, worked out every fourth column
-  // and read between), so a chain's line wanders and no island is a ruled sausage.
-  const G = 4, gw = size / G + 1;
-  const driftX = new Float32Array(gw * gw), driftZ = new Float32Array(gw * gw);
+/** The geography a design makes (the chart's: `geography()`). */
+export function make(design: Design = DESIGN): Geography {
+  const size = CHART_SIZE,
+    N = size * size;
+  const ranges = design.ranges;
+  // The broad shape is worked out every G columns and read between (it is smooth); the fine detail every column.
+  const G = 2,
+    gw = size / G + 1,
+    GN = gw * gw;
+  const qx = new Float32Array(GN),
+    qz = new Float32Array(GN);
   for (let j = 0; j < gw; j++) {
     for (let i = 0; i < gw; i++) {
-      const x = i * G, z = j * G;
-      driftX[i + j * gw] = 13 * fbm(x / 58, z / 58, 3, 2) + 5 * noise(x / 19, z / 19, 4);
-      driftZ[i + j * gw] = 13 * fbm(x / 58, z / 58, 7, 2) + 5 * noise(x / 19, z / 19, 8);
+      const x = i * G,
+        z = j * G,
+        k = i + j * gw;
+      // A drift at three scales: the spines wander, the coasts wander on them, and the coves on those.
+      qx[k] = x + 9 * fbm(x / 110, z / 110, 3, 2) + 6 * fbm(x / 41, z / 41, 4, 2) + 3 * noise(x / 15, z / 15, 5);
+      qz[k] = z + 9 * fbm(x / 110, z / 110, 7, 2) + 6 * fbm(x / 41, z / 41, 8, 2) + 3 * noise(x / 15, z / 15, 9);
     }
   }
-  const drift = (f: Float32Array, x: number, z: number): number => {
-    const i = Math.floor(x / G), j = Math.floor(z / G), tx = x / G - i, tz = z / G - j, k = i + j * gw;
-    const a = f[k]!, b = f[k + 1]!, c = f[k + gw]!, d = f[k + gw + 1]!;
-    return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
-  };
-  // The value of the land (see the header), the chain it is of, and the shelf's value.
-  const val = new Float32Array(N).fill(-9), of = new Int16Array(N).fill(-1), shelfV = new Float32Array(N).fill(-9);
-  chains.forEach((c, ci) => {
-    const { x: px, z: pz, at } = pathOf(c);
-    const w = c.w, a = c.a ?? 0.6, broken = c.broken ?? 0.45, span = c.span ?? 60, shelfW = c.shelf ?? 1;
-    const reach = w * (a + broken + Math.max(1.1, 0.95 * shelfW)) + 4;
-    const seed = 1000 + ci * 7;
-    // The chain's own box (the drift moves a column up to DRIFT), and in it each column's nearest point of the chain.
-    const DRIFT = 20;
-    let cx0 = size, cx1 = 0, cz0 = size, cz1 = 0;
-    for (let i = 0; i < px.length; i++) {
-      cx0 = Math.min(cx0, px[i]!);
-      cx1 = Math.max(cx1, px[i]!);
-      cz0 = Math.min(cz0, pz[i]!);
-      cz1 = Math.max(cz1, pz[i]!);
-    }
-    const X0 = Math.max(0, Math.floor(cx0 - reach - DRIFT)), X1 = Math.min(size - 1, Math.ceil(cx1 + reach + DRIFT));
-    const Z0 = Math.max(0, Math.floor(cz0 - reach - DRIFT)), Z1 = Math.min(size - 1, Math.ceil(cz1 + reach + DRIFT));
-    const bw = X1 - X0 + 1, bh = Z1 - Z0 + 1;
-    const far = new Float32Array(bw * bh).fill(1e9), along = new Float32Array(bw * bh);
-    const qxs = new Float32Array(bw * bh), qzs = new Float32Array(bw * bh);
-    for (let z = Z0; z <= Z1; z++) {
-      for (let x = X0; x <= X1; x++) {
-        const k = x - X0 + (z - Z0) * bw;
-        qxs[k] = x + 0.5 + drift(driftX, x, z);
-        qzs[k] = z + 0.5 + drift(driftZ, x, z);
-      }
-    }
-    for (let i = 0; i + 1 < px.length; i++) {
-      const ax = px[i]!, az = pz[i]!, bx = px[i + 1]!, bz = pz[i + 1]!;
-      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1e-9;
-      const x0 = Math.max(X0, Math.floor(Math.min(ax, bx) - reach - DRIFT)), x1 = Math.min(X1, Math.ceil(Math.max(ax, bx) + reach + DRIFT));
-      const z0 = Math.max(Z0, Math.floor(Math.min(az, bz) - reach - DRIFT)), z1 = Math.min(Z1, Math.ceil(Math.max(az, bz) + reach + DRIFT));
-      for (let z = z0; z <= z1; z++) {
-        for (let x = x0; x <= x1; x++) {
-          const k = x - X0 + (z - Z0) * bw;
-          const qx = qxs[k]! - ax, qz = qzs[k]! - az;
-          const t = Math.min(1, Math.max(0, (qx * dx + qz * dz) / len2));
-          const ex = qx - dx * t, ez = qz - dz * t, d2 = ex * ex + ez * ez;
-          if (d2 < far[k]!) {
-            far[k] = d2;
-            along[k] = at[i]! + (at[i + 1]! - at[i]!) * t;
+  // Each range's elevation; a point's the highest, and which range gave it.
+  // (Worked out every second grid point, CG columns apart, and read between below: the ranges are smooth.)
+  const CG = G * 2, cw = (gw - 1) / 2 + 1;
+  const cbase = new Float32Array(cw * cw).fill(-DEEP), cown = new Int16Array(cw * cw).fill(-1), ccrest = new Float32Array(cw * cw);
+  ranges.forEach((r, ri) => {
+    const sp = spineOf(r);
+    const shelf = r.shelf ?? 0.9;
+    // A land is not as wide all along, nor on both sides: it swells and narrows (a bulge, a neck, a peninsula).
+    const big = sp.w.reduce((a, b) => Math.max(a, b), 0) >= 12 && !r.ring;
+    const tower = !!r.tower;
+    for (let s = 0; s + 1 < sp.x.length; s++) {
+      const ax = sp.x[s]!,
+        az = sp.z[s]!,
+        bx = sp.x[s + 1]!,
+        bz = sp.z[s + 1]!;
+      const ah = sp.h[s]!,
+        bh = sp.h[s + 1]!,
+        aw = sp.w[s]!,
+        bwid = sp.w[s + 1]!,
+        as = sp.s[s]!,
+        bs = sp.s[s + 1]!;
+      const wmax = Math.max(aw, bwid) * (big ? 1.6 : 1);
+      const reach = ah <= 0 || bh <= 0 ? wmax * 1.6 + 24 : wmax + Math.min(44, Math.max(4, shelf * wmax)) + 8 + 0.2 * wmax + 24;
+      const dx = bx - ax,
+        dz = bz - az,
+        len2 = dx * dx + dz * dz || 1e-9;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach) / CG)),
+        i1 = Math.min(cw - 1, Math.ceil((Math.max(ax, bx) + reach) / CG));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach) / CG)),
+        j1 = Math.min(cw - 1, Math.ceil((Math.max(az, bz) + reach) / CG));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const k = i + j * cw, q = 2 * i + 2 * j * gw;
+          const px = qx[q]! - ax,
+            pz = qz[q]! - az;
+          const t = Math.min(1, Math.max(0, (px * dx + pz * dz) / len2));
+          const ex = px - dx * t, ez = pz - dz * t, d = Math.sqrt(ex * ex + ez * ez);
+          const hh = ah + (bh - ah) * t, sf = shelf * (hh > 8 ? 0.55 : 1);
+          let ww = aw + (bwid - aw) * t;
+          if (big) {
+            // (At its widest it would not be the highest here: no need to know how wide it is.)
+            if (profile(d / (ww * 1.6), hh, ww * 1.6, sf, tower) <= cbase[k]!) continue;
+            const along = as + (bs - as) * t, side = px * dz - pz * dx > 0 ? 1 : -1;
+            ww *= 1 + 0.42 * noise(along / 46, side * 3.1 + ri * 0.71, 71) + 0.18 * noise(along / 17, side * 5.3 + ri * 0.37, 73);
+          }
+          const e = profile(d / ww, hh, ww, sf, tower);
+          if (e > cbase[k]!) {
+            cbase[k] = e;
+            cown[k] = ri;
+            ccrest[k] = hh;
           }
         }
       }
     }
-    const total = at[at.length - 1]! || 1;
-    for (let z = Z0; z <= Z1; z++) {
-      for (let x = X0; x <= X1; x++) {
-        if (x < NEAR_SIZE && z < NEAR_SIZE) continue;
-        const kk = x - X0 + (z - Z0) * bw;
-        const d = Math.sqrt(far[kk]!);
-        if (d > reach) continue;
-        const s = along[kk]!;
-        // The chain's strength here: wavering along it, so it breaks into islands, big ones and small; an open
-        // chain thins to its ends (a tail of islets), and `swell` fattens its middle.
-        let p = a + broken * (1.1 * noise(s / span, ci * 3.7, seed) + 0.6 * noise(s / (span * 0.37), ci * 1.3, seed + 1));
-        if (!c.ring && c.taper) {
-          const u = s / total;
-          p -= c.taper * (1 - Math.sin(Math.PI * Math.min(1, Math.max(0, u))));
+  });
+  // Read between: the elevation smoothly, the range it is of and its crest from the nearest.
+  const base = new Float32Array(GN), own = new Int16Array(GN), crest = new Float32Array(GN);
+  for (let j = 0; j < gw; j++) {
+    for (let i = 0; i < gw; i++) {
+      const ci = Math.min(cw - 2, i >> 1), cj = Math.min(cw - 2, j >> 1), tx = i / 2 - ci, tz = j / 2 - cj, c = ci + cj * cw;
+      const a = cbase[c]!, b = cbase[c + 1]!, d = cbase[c + cw]!, e = cbase[c + cw + 1]!;
+      const k = i + j * gw;
+      base[k] = a + (b - a) * tx + (d - a) * tz + (a - b - d + e) * tx * tz;
+      const n = Math.round(ci + tx) + Math.round(cj + tz) * cw;
+      own[k] = cown[n]!;
+      crest[k] = ccrest[n]!;
+    }
+  }
+  // A bank (a spine wholly under the water) is moved little: it stays a shoal, its cays its own.
+  const calms = ranges.map((r) => r.calm ?? (r.pts.every((p) => p[2] <= 0) ? 0.4 : Math.min(1, 0.35 + Math.max(...r.pts.map((p) => p[3])) / 30)));
+  // The broad detail: the coast's big bays, the ranges' spurs and gullies, the valleys.
+  const elev = new Float32Array(GN);
+  for (let j = 0; j < gw; j++) {
+    for (let i = 0; i < gw; i++) {
+      const k = i + j * gw,
+        x = i * G,
+        z = j * G;
+      let b = base[k]!;
+      // Under the water the floor falls faster off some coasts than others (a steep shore with hardly a shallow, a
+      // broad bank), slowly changing along them: no coast wears the same ring of shallows as every other.
+      if (b < 0) b = Math.max(-DEEP, b * (0.75 + 0.9 * (0.5 + 0.5 * noise(x / 64, z / 64, 17))));
+      if (b <= -DEEP + 0.01) {
+        elev[k] = -DEEP + 1.2 * fbm(x / 80, z / 80, 61, 2);
+        continue;
+      }
+      const r = own[k]! >= 0 ? ranges[own[k]!]! : null;
+      // The coast's bays and headlands at every scale (a coast is fractal): on the plains and the shelf a level of
+      // this moves the shore far; on the mountains it is nothing.
+      // (Less of it out in the deep, so the open sea stays open; seamounts and banks only now and then.)
+      const calm = r ? calms[own[k]!]! : 1;
+      const amp = (0.35 + 0.65 * sm(-DEEP + 0.5, -3, b)) * calm;
+      let e =
+        b + amp * (3.6 * noise(x / 150, z / 150, 11) + 3.4 * noise(x / 73, z / 73, 12) + 2.8 * noise(x / 36, z / 36, 13) + 1.9 * noise(x / 18, z / 18, 14));
+      // Islets off the coasts: knolls on the shelf that break the water, many small for every big one.
+      const off = sm(-DEEP + 2, -SHELF_EDGE, b) * (1 - sm(0, 3, b));
+      if (off > 0) e += off * 7 * Math.max(0, noise(x / 12, z / 12, 15) - 0.15) * (0.55 + 0.45 * noise(x / 55, z / 55, 16));
+      // Spurs and gullies on the mountains: ridged noise, as much as the ground is high.
+      const m = sm(2, 9, b);
+      if (m > 0) {
+        const rx = qx[k]!,
+          rz = qz[k]!;
+        let rid = 0,
+          amp = 0.55,
+          f = 1 / 34;
+        for (let o = 0; o < 3; o++) {
+          const n = 1 - Math.abs(noise(rx * f, rz * f, 90 + o));
+          rid += n * n * amp;
+          amp *= 0.5;
+          f *= 2.1;
         }
-        const v = p - d / w;
-        const k = x + z * size;
-        if (!c.bank && v > val[k]!) {
-          val[k] = v;
-          of[k] = ci;
-        }
-        const sv = (c.bank ? Math.min(v, -0.12) : v) / shelfW;
-        if (sv > shelfV[k]!) shelfV[k] = sv;
+        e += m * Math.max(4, crest[k]!) * 0.7 * (rid - 0.42);
+      }
+      // Valleys: where a slow noise crosses zero, cut down; deepest in the high ground, drowned at the coast.
+      const vk = r ? (r.valleys ?? 1) : 0;
+      if (vk > 0 && b > -2) {
+        const v = Math.abs(fbm(qx[k]! / 118, qz[k]! / 118, 47, 3));
+        const cut = 1 - sm(0.0, 0.075 + 0.02 * vk, v);
+        if (cut > 0) e -= cut * vk * (1.1 + 0.42 * Math.max(0, b));
+      }
+      elev[k] = e;
+    }
+  }
+  // The named peaks raised, the passes lowered.
+  const bump = (cx: number, cz: number, r: number, f: (e: number, w: number) => number): void => {
+    for (let j = Math.max(0, Math.floor((cz - r) / G)); j <= Math.min(gw - 1, Math.ceil((cz + r) / G)); j++) {
+      for (let i = Math.max(0, Math.floor((cx - r) / G)); i <= Math.min(gw - 1, Math.ceil((cx + r) / G)); i++) {
+        const d = Math.hypot(i * G - cx, j * G - cz) / r;
+        if (d < 1) elev[i + j * gw] = f(elev[i + j * gw]!, (1 - d * d) ** 2);
       }
     }
-  });
+  };
+  for (const p of design.peaks) bump(p.x, p.z, 16, (e, w) => e + 3.5 * w);
+  for (const p of design.passes) bump(p.x, p.z, 14, (e, w) => (e > 0 ? e * (1 - 0.5 * w) : e));
+  const at = (f: Float32Array, x: number, z: number): number => {
+    const i = Math.min(gw - 2, Math.floor(x / G)),
+      j = Math.min(gw - 2, Math.floor(z / G)),
+      tx = x / G - i,
+      tz = z / G - j,
+      k = i + j * gw;
+    const a = f[k]!,
+      b = f[k + 1]!,
+      c = f[k + gw]!,
+      d = f[k + gw + 1]!;
+    return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+  };
 
-  // What must stay water, as a drop in the value that grows toward it (so the coast draws back unevenly).
+  // What must stay water (see the header), as a drop in the land that grows toward it.
   const boxes = SLOTS.map((s) => slotBox(s));
   const keepOut = (x: number, z: number): number => {
-    const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)), lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
+    const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
+      lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
     const edge = Math.min(x, z, size - 1 - x, size - 1 - z);
-    const wobble = 9 * (fbm(x / 23, z / 23, 77, 2) + 1);
-    let drop = 1.6 * (1 - sm(LANE - 2, LANE + 3 + wobble * 0.7, Math.min(lx, lz, edge - (EDGE - LANE))));
+    const wobble = 10 * (fbm(x / 23, z / 23, 77, 2) + 1);
+    const fall = (d: number, from: number, over: number): number => {
+      const t = 1 - sm(from - 2, from + over, d);
+      return 14 * t * t;
+    };
+    let drop = fall(Math.min(lx, lz), LANE, 3 + 1.1 * wobble);
+    drop = Math.max(drop, fall(edge, EDGE, 5 + 0.9 * wobble));
     for (const [x0, z0, x1, z1] of boxes) {
-      const d = Math.max(x0 - x, x - (x1 - 1), z0 - z, z - (z1 - 1));
-      if (d < 24) drop = Math.max(drop, 1.6 * (1 - sm(WONDER_CLEAR, WONDER_CLEAR + 10 + wobble * 0.5, d)));
+      // Rounded: the distance from the box, its corners round.
+      const ox = Math.max(x0 - x, x - (x1 - 1), 0),
+        oz = Math.max(z0 - z, z - (z1 - 1), 0);
+      const d = Math.hypot(ox, oz) - 4 + 4 * Math.min(1, Math.min(ox, oz) / 4);
+      if (d < 40) drop = Math.max(drop, fall(d, WONDER_CLEAR, 6 + wobble * 1.1));
     }
     return drop;
   };
   const hardOut = (x: number, z: number): boolean => {
     if (x < NEAR_SIZE && z < NEAR_SIZE) return true;
-    const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)), lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
+    const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
+      lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
     if (Math.min(lx, lz) < LANE || Math.min(x, z, size - 1 - x, size - 1 - z) < EDGE) return true;
     for (const [x0, z0, x1, z1] of boxes) if (x >= x0 - WONDER_CLEAR && x < x1 + WONDER_CLEAR && z >= z0 - WONDER_CLEAR && z < z1 + WONDER_CLEAR) return true;
     return false;
   };
+  // The places' coasts (see the header): what a column's elevation becomes near one, or itself.
+  const anchors = design.anchors.map((a) => {
+    const [ux, uz] = a.face === 'E' ? [1, 0] : a.face === 'W' ? [-1, 0] : a.face === 'N' ? [0, -1] : [0, 1];
+    return { ...a, ux, uz, reach: a.r + 30 };
+  });
+  // Which anchors reach each square of AC columns (most squares: none).
+  const AC = 32, an = size / AC;
+  const near: (typeof anchors)[] = Array.from({ length: an * an }, () => []);
+  for (const a of anchors) {
+    for (let j = Math.max(0, Math.floor((a.z - a.reach) / AC)); j <= Math.min(an - 1, Math.floor((a.z + a.reach) / AC)); j++) {
+      for (let i = Math.max(0, Math.floor((a.x - a.reach) / AC)); i <= Math.min(an - 1, Math.floor((a.x + a.reach) / AC)); i++) near[i + j * an]!.push(a);
+    }
+  }
+  const placed = (x: number, z: number, e: number): number => {
+    for (const a of near[Math.floor(x / AC) + Math.floor(z / AC) * an]!) {
+      const dx = x - a.x,
+        dz = z - a.z,
+        d = Math.hypot(dx, dz);
+      if (d > a.reach) continue;
+      if (a.face === 'afloat') {
+        const rr = a.r * 1.1 + 4;
+        e = Math.min(e, e + (-1.2 - e) * (1 - sm(rr, rr + 6, d)));
+        continue;
+      }
+      const front = dx * a.ux + dz * a.uz,
+        side = Math.abs(dx * a.uz - dz * a.ux);
+      // Low ground round it, rising gently behind.
+      e = Math.min(e, 2 + Math.max(0, d - a.r - 2) * 0.3);
+      // Land behind and beside it.
+      if (front <= a.r * 0.2) e = Math.max(e, e + (1.4 - e) * (1 - sm(a.r + 2, a.r + 9, d)));
+      // Open water before it.
+      if (front > -a.r * 0.2) {
+        const wf = (1 - sm(a.r + 14, a.r + 26, front)) * (1 - sm(a.r + 3, a.r + 12, side)) * sm(-a.r * 0.2, a.r * 0.4, front);
+        e = Math.min(e, e + (-2 - e) * wf);
+      }
+    }
+    return e;
+  };
 
-  const height = new Uint8Array(N), material = new Uint8Array(N), shelf = new Uint8Array(N);
-  const inland = new Float32Array(N);
+  // Every column: the broad elevation read between, the fine detail, the places, what is kept clear.
+  const E = new Float32Array(N);
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
       const k = x + z * size;
-      if (shelfV[k]! < -1.6 && val[k]! < -1.6) continue;
-      // Bays and headlands, and coves.
-      const big = fbm(x / 26, z / 26, 11, 3), fine = fbm(x / 7.5, z / 7.5, 23, 2);
-      const ci = of[k]!;
-      if (ci >= 0) {
-        const c = chains[ci]!;
-        const rough = c.rough ?? 1;
-        const v = val[k]! + rough * (0.5 * big + 0.6 * fbm(x / 44, z / 44, 19, 2) + (3 / c.w) * fine) - keepOut(x, z);
-        if (v > 0 && !hardOut(x, z)) inland[k] = v * c.w;
+      if (x < NEAR_SIZE && z < NEAR_SIZE) {
+        E[k] = -DEEP;
+        continue;
       }
-      // The shelf: wider than the land, its edge its own (a shoal may lie in a lane).
-      const sv = shelfV[k]! + 0.45 * fbm(x / 37, z / 37, 67, 3) + 0.3 * big;
-      shelf[k] = Math.round(255 * sm(-0.62, 0.1, sv));
+      let e = at(elev, x, z);
+      // (The fine detail breaks the shore; inland it would only crinkle every contour, a cliff face more each step.)
+      if (e > -5) e += (1 - 0.8 * sm(1, 4, e)) * (1.1 * noise(x / 9.1, z / 9.1, 23) + 0.6 * noise(x / 4.5, z / 4.5, 24) + 0.3 * noise(x / 2.2, z / 2.2, 25));
+      e = placed(x, z, e);
+      if (e > 0) {
+        const drop = keepOut(x, z);
+        // Land cut back for a lane or a wonder is drowned land: its water deeper where the land was higher, so the
+        // depths follow the old coast and hills, never the lane's line.
+        if (drop > 0) e = e - drop < 0 ? Math.max(e - drop, -0.6 - 0.42 * e) : e - drop;
+      }
+      E[k] = e;
     }
   }
-
+  const inland = new Float32Array(N);
+  for (let k = 0; k < N; k++) {
+    const x = k % size,
+      z = (k - x) / size;
+    if (E[k]! > 0 && !hardOut(x, z)) inland[k] = E[k]!;
+  }
   tidy(inland, size);
 
-  const groves = (x: number, z: number): number => sm(-0.05, 0.4, fbm(x / 12, z / 12, 31, 2));
+  const height = new Uint8Array(N),
+    material = new Uint8Array(N),
+    shelf = new Uint8Array(N);
+  /** Water within two columns: a beach. */
+  const beach = (x: number, z: number): boolean => {
+    for (let n = 0; n < BEACH.length; n += 2) {
+      const xx = x + BEACH[n]!, zz = z + BEACH[n + 1]!;
+      if (xx >= 0 && zz >= 0 && xx < size && zz < size && inland[xx + zz * size]! <= 0) return true;
+    }
+    return false;
+  };
+  const groves = (x: number, z: number): number => sm(-0.05, 0.38, fbm(x / 13, z / 13, 31, 2));
   const trees: number[] = [];
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
-      const k = x + z * size, d = inland[k]!;
-      if (d <= 0) continue;
-      const c = chains[of[k]!]!;
-      const kind = KINDS[c.ground ?? 'green'];
-      const top = c.top ?? kind.top;
-      const hill = 0.9 * fbm(x / 15, z / 15, 41, 2);
-      const h = Math.max(1, Math.min(top, 1 + Math.floor(d / kind.rise + hill)));
-      height[k] = h;
-      const g = c.ground ?? 'green';
+      const k = x + z * size,
+        d = inland[k]!;
+      if (d <= 0) {
+        if (x < NEAR_SIZE && z < NEAR_SIZE) continue;
+        // The water's depth: the deep 0, the surface 255.
+        const e = Math.min(-0.05, E[k]!);
+        shelf[k] = Math.round(255 * Math.min(1, Math.max(0, 1 + e / DEEP)));
+        continue;
+      }
+      const hgt = Math.max(1, Math.min(TOP, Math.ceil(d)));
+      height[k] = hgt;
+      shelf[k] = 255;
+      const gi = Math.min(gw - 1, Math.round(x / G)) + Math.min(gw - 1, Math.round(z / G)) * gw;
+      const r = own[gi]! >= 0 ? ranges[own[gi]!]! : null;
+      const ground: Ground = r?.ground ?? 'green';
+      const kind = KINDS[ground];
+      const xm = Math.max(0, x - 1),
+        xp = Math.min(size - 1, x + 1),
+        zm = Math.max(0, z - 1),
+        zp = Math.min(size - 1, z + 1);
+      const slope = Math.hypot(E[xp + z * size]! - E[xm + z * size]!, E[x + zp * size]! - E[x + zm * size]!) / 2;
       const patch = fbm(x / 10, z / 10, 53, 2);
       let m = GRASS;
-      if (g === 'sand') m = h >= 2 && patch > 0.12 ? GRASS : SAND;
-      else if (g === 'rock') m = patch > -0.08 && (h >= 2 || patch > 0.25) ? ROCK : h === 1 ? SAND : GRASS;
-      else if (g === 'crag') m = h >= 3 || patch > 0 ? ROCK : GRASS;
-      else if (h === 1 && d < 2.4 && fbm(x / 26, z / 26, 59, 2) > 0.05) m = SAND;
+      if (ground === 'sand') m = hgt >= 2 && patch > 0.05 && !beach(x, z) ? GRASS : SAND;
+      else if (hgt >= kind.rock + patch * 2 || (hgt >= kind.steep && slope > 0.9 - patch * 0.3)) m = ROCK;
+      else if (hgt === 1 && slope < 0.6 && beach(x, z) && fbm(x / 26, z / 26, 59, 2) > -0.15) m = SAND;
+      else if ((ground === 'crag' || ground === 'red' || ground === 'rock') && patch > 0.15) m = ROCK;
       material[k] = m;
-      shelf[k] = 255;
-      const want = (c.trees ?? kind.trees) * (g === 'green' ? groves(x, z) * 1.5 : 1);
-      if (m === GRASS && h >= (g === 'green' || g === 'crag' ? 2 : 1) && d > 1.2 && h2(x, z, 97) < want) trees.push(k);
+      const want = (r?.trees ?? kind.trees) * (ground === 'green' || ground === 'meadow' ? groves(x, z) * 1.6 : 1) * (1 - sm(7, 11, hgt));
+      if (m === GRASS && hgt >= (ground === 'green' ? 2 : 1) && slope < 1.1 && d > 1.2 && h2(x, z, 97) < want) trees.push(k);
     }
   }
   return { size, height, material, shelf, trees: Int32Array.from(trees) };
@@ -310,19 +517,25 @@ function tidy(inland: Float32Array, size: number): void {
   const N = size * size;
   const land = (k: number): boolean => inland[k]! > 0;
   // One- and two-column channels, and corners: water with land on both sides becomes low shore.
-  for (let pass = 0; pass < 2; pass++) {
-    const fill: number[] = [];
-    for (let z = 2; z < size - 2; z++) {
-      for (let x = 2; x < size - 2; x++) {
-        const k = x + z * size;
-        if (land(k)) continue;
-        const w = land(k - 1), e = land(k + 1), n = land(k - size), s = land(k + size);
-        if ((w && (e || land(k + 2))) || (e && land(k - 2)) || (n && (s || land(k + 2 * size))) || (s && land(k - 2 * size))) fill.push(k);
-        else if ((land(k - size - 1) && land(k + size + 1) && !n && !s) || (land(k - size + 1) && land(k + size - 1) && !n && !s)) fill.push(k);
+  const channels = (): void => {
+    for (let pass = 0; pass < 2; pass++) {
+      const fill: number[] = [];
+      for (let z = 2; z < size - 2; z++) {
+        for (let x = 2; x < size - 2; x++) {
+          const k = x + z * size;
+          if (land(k)) continue;
+          const w = land(k - 1),
+            e = land(k + 1),
+            n = land(k - size),
+            s = land(k + size);
+          if ((w && (e || land(k + 2))) || (e && land(k - 2)) || (n && (s || land(k + 2 * size))) || (s && land(k - 2 * size))) fill.push(k);
+          else if ((land(k - size - 1) && land(k + size + 1) && !n && !s) || (land(k - size + 1) && land(k + size - 1) && !n && !s)) fill.push(k);
+        }
       }
+      for (const k of fill) inland[k] = 0.5;
     }
-    for (const k of fill) inland[k] = 0.5;
-  }
+  };
+  channels();
   // Land joined only corner to corner: one of the two water corners filled.
   for (let z = 1; z < size - 1; z++) {
     for (let x = 1; x < size - 1; x++) {
@@ -332,7 +545,7 @@ function tidy(inland: Float32Array, size: number): void {
       if (land(k + size - 1) && !land(k - 1) && !land(k + size)) inland[k - 1] = 0.5;
     }
   }
-  // Specks (islands under 6 columns) sink; ponds (water under 40 columns shut in by land) fill.
+  // Specks (islands under 4 columns) sink; ponds (water under 40 columns shut in by land) fill.
   const mark = new Uint8Array(N);
   const stack: number[] = [];
   for (let k0 = 0; k0 < N; k0++) {
@@ -350,14 +563,15 @@ function tidy(inland: Float32Array, size: number): void {
         stack.push(e);
       }
     }
-    if (cells.length < 6) for (const k of cells) inland[k] = 0;
+    if (cells.length < 4) for (const k of cells) inland[k] = 0;
   }
   // Open water, flooded from the chart's corner (always sea).
   const open = new Uint8Array(N);
   open[N - 1] = 1;
   stack.push(N - 1);
   while (stack.length) {
-    const k = stack.pop()!, x = k % size;
+    const k = stack.pop()!,
+      x = k % size;
     for (const d of [-1, 1, -size, size]) {
       const e = k + d;
       if (e < 0 || e >= N || open[e] || land(e) || (d === -1 && x === 0) || (d === 1 && x === size - 1)) continue;
@@ -383,6 +597,8 @@ function tidy(inland: Float32Array, size: number): void {
     }
     if (cells.length < 40) for (const k of cells) inland[k] = 1.5;
   }
+  // (World 10) Sinking a speck can leave a channel between the land either side of it: filled the same way.
+  channels();
 }
 
 export const MATS = { WATER, SAND, GRASS, ROCK } as const;

@@ -1,10 +1,12 @@
-// (World 09) The outer sea's geography keeps its promises: the same every time, nothing in the near sea, the lanes,
-// the chart's edge and each wonder's water left open, land in every outer block but never most of it, shallows to
-// draw, and no channel one column wide.
+// (World 09, 10) The outer sea's geography keeps its promises: the same every time, nothing in the near sea, the lanes,
+// the chart's edge and each wonder's water left open, land in every outer block but never most of it, shallows and
+// deep water, no channel one column wide, real mountains, every named peak a summit and every pass a saddle, and
+// every place of the regions' tables on the coast its anchor says.
 import { describe, expect, test } from 'vitest';
 import { BLOCK, CHART_SIZE, EDGE, NEAR_SIZE, SLOTS, slotBox } from '../chart';
-import { CHAINS } from './chains';
-import { geography, LANE, make, WONDER_CLEAR } from './geography';
+import { ANCHORS, PASSES, PEAKS } from './chains';
+import { geography, LANE, make, TOP, WONDER_CLEAR } from './geography';
+import { REGIONS } from '../regions';
 
 describe('the outer sea’s geography', () => {
   const g = geography();
@@ -13,7 +15,7 @@ describe('the outer sea’s geography', () => {
 
   test('is the chart’s size and the same every time it is made', () => {
     expect(S).toBe(CHART_SIZE);
-    const again = make(CHAINS);
+    const again = make();
     expect(Buffer.from(again.height).equals(Buffer.from(g.height))).toBe(true);
     expect(Buffer.from(again.material).equals(Buffer.from(g.material))).toBe(true);
     expect(Buffer.from(again.shelf).equals(Buffer.from(g.shelf))).toBe(true);
@@ -32,8 +34,10 @@ describe('the outer sea’s geography', () => {
     for (let z = 0; z < S; z++) {
       for (let x = 0; x < S; x++) {
         if (!at(x, z)) continue;
-        const lx = Math.abs(((x + BLOCK / 2) % BLOCK) - BLOCK / 2), lz = Math.abs(((z + BLOCK / 2) % BLOCK) - BLOCK / 2);
-        const inner = x >= BLOCK && x < S - BLOCK ? lx : BLOCK, innerZ = z >= BLOCK && z < S - BLOCK ? lz : BLOCK;
+        const lx = Math.abs(((x + BLOCK / 2) % BLOCK) - BLOCK / 2),
+          lz = Math.abs(((z + BLOCK / 2) % BLOCK) - BLOCK / 2);
+        const inner = x >= BLOCK && x < S - BLOCK ? lx : BLOCK,
+          innerZ = z >= BLOCK && z < S - BLOCK ? lz : BLOCK;
         // A lane runs along every block line inside the chart; its middle stays water.
         if ((x % BLOCK === 0 && x > 0) || (z % BLOCK === 0 && z > 0)) throw new Error(`land on a block line at ${x},${z}`);
         if (Math.min(lx, lz) < LANE - 2 && x > LANE && z > LANE && x < S - LANE && z < S - LANE) {
@@ -53,7 +57,9 @@ describe('the outer sea’s geography', () => {
   });
 
   test('every outer block has land, none is mostly land, and the sea has shallows and deep water', () => {
-    let shallow = 0, deep = 0, sea = 0;
+    let shallow = 0,
+      deep = 0,
+      sea = 0;
     for (let bz = 0; bz < S / BLOCK; bz++) {
       for (let bx = 0; bx < S / BLOCK; bx++) {
         if (!bx && !bz) continue;
@@ -64,18 +70,18 @@ describe('the outer sea’s geography', () => {
             else {
               sea++;
               const v = g.shelf[x + z * S]!;
-              if (v > 60) shallow++;
-              else if (v < 8) deep++;
+              if (v > 200) shallow++;
+              else if (v < 40) deep++;
             }
           }
         }
         const share = land / (BLOCK * BLOCK);
         expect(share, `block ${bx},${bz}`).toBeGreaterThan(0.01);
-        expect(share, `block ${bx},${bz}`).toBeLessThan(0.3);
+        expect(share, `block ${bx},${bz}`).toBeLessThan(0.5);
       }
     }
-    expect(shallow / sea).toBeGreaterThan(0.01);
-    expect(deep / sea).toBeGreaterThan(0.4);
+    expect(shallow / sea).toBeGreaterThan(0.08);
+    expect(deep / sea).toBeGreaterThan(0.3);
   });
 
   test('no channel is one column wide, and trees stand on land', () => {
@@ -86,5 +92,33 @@ describe('the outer sea’s geography', () => {
       }
     }
     for (const k of g.trees) if (!g.height[k]) throw new Error(`a tree in the sea at ${k}`);
+  });
+
+  test('has mountains: high ground in every high range, and the named peaks are summits, the passes saddles', () => {
+    let high = 0;
+    for (let k = 0; k < S * S; k++) if (g.height[k]! >= 12) high++;
+    expect(high).toBeGreaterThan(2000);
+    const top = (x: number, z: number, r: number): number => {
+      let m = 0;
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) m = Math.max(m, at(x + dx, z + dz));
+      return m;
+    };
+    for (const p of PEAKS) expect(top(p.x, p.z, 8), p.id).toBeGreaterThanOrEqual(11);
+    for (const p of PEAKS) expect(top(p.x, p.z, 8), p.id).toBeLessThanOrEqual(TOP);
+    for (const p of PASSES) {
+      const h = top(p.x, p.z, 3);
+      expect(h, `${p.id} is land`).toBeGreaterThan(0);
+      expect(h, `${p.id} lies under the range round it`).toBeLessThan(top(p.x, p.z, 40));
+    }
+  });
+
+  test('every place of the regions stands where its anchor says, on a coast or in the shallows', () => {
+    const places = REGIONS.flatMap((r) => r.places);
+    expect(ANCHORS.map((a) => a.id).sort()).toEqual(places.map((p) => p.id).sort());
+    for (const a of ANCHORS) {
+      const p = places.find((q) => q.id === a.id)!;
+      expect([p.x, p.z], a.id).toEqual([a.x, a.z]);
+      expect(a.face === 'afloat', a.id).toBe(!!p.afloat);
+    }
   });
 });

@@ -161,7 +161,63 @@ const C = {
   far: hex('#7fb4e6'),
   shelf: hex('#bfe9e8'),
   shoal: hex('#d3f2ea'),
+  // (World 10) The chart's high ground: bare rock lit pale, the highest tops near white; light from the north-west
+  // warm, the shade a soft violet (never grey).
+  crag: hex('#d9ccb8'),
+  top: hex('#f6f1e6'),
+  sun: hex('#fff6e2'),
+  shade: hex('#7d6f8c'),
 };
+
+/**
+ * (World 10) The chart's water by depth, deep to shoal (DEPTH_BANDS stops), in the three waters of the regions: cold
+ * (the northern and eastern seas: darker, bluer), temperate (blue-green), warm (turquoise lagoons and banks). Soft
+ * and within the game's watercolour blues; never grey.
+ */
+const WATERS = {
+  cold: ['#5c8cc4', '#6798cb', '#77a9d6', '#8bbcdf', '#a4d0e6', '#c2e3ee'].map(hex),
+  mild: ['#6198d4', '#6ca6dc', '#7cb8e0', '#8ccbe0', '#a5dde3', '#c6eeea'].map(hex),
+  warm: ['#629edb', '#68b2e0', '#70c6df', '#84d8da', '#a6e9db', '#cff7e8'].map(hex),
+};
+/** The depth (0 the deep, 1 the surface) at which each band of WATERS begins. */
+const DEPTH_BANDS = [0, 0.3, 0.55, 0.7, 0.84, 0.93];
+/** (World 10) The chart's waters and their bands, for the 3D sea's own (./index.ts, shaders/surface.ts SEA_DEPTH). */
+export const CHART_WATERS: { readonly ramps: readonly (readonly RGB[])[]; readonly bands: readonly number[] } = { ramps: [WATERS.cold, WATERS.mild, WATERS.warm], bands: DEPTH_BANDS };
+
+/**
+ * (World 10) How warm a region's water is: -1 cold, 0 temperate, 1 warm, a block of the chart (BLOCK_W columns) each,
+ * read between their middles. The chart's own geography (src/world/big/geography/chains.ts): the north and east cold,
+ * the west shallows, the Middle and the south warm.
+ */
+const WARMTH = [
+  [0, 0, -1, -1],
+  [1, 0, 0, -0.8],
+  [1, 0.3, 1, -0.6],
+  [-0.2, 0.6, 0.5, -0.5],
+];
+const BLOCK_W = 256;
+export function waterWarmth(x: number, z: number): number {
+  const n = WARMTH.length;
+  const fx = Math.min(n - 1, Math.max(0, x / BLOCK_W - 0.5)), fz = Math.min(n - 1, Math.max(0, z / BLOCK_W - 0.5));
+  const i = Math.min(n - 2, Math.floor(fx)), j = Math.min(n - 2, Math.floor(fz)), tx = fx - i, tz = fz - j;
+  const s = (t: number): number => t * t * (3 - 2 * t);
+  const a = WARMTH[j]![i]!, b = WARMTH[j]![i + 1]!, c = WARMTH[j + 1]![i]!, d = WARMTH[j + 1]![i + 1]!;
+  const u = s(tx), v = s(tz);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+/** (World 10) The chart's water at depth `s` (0 deep, 1 surface) and warmth `w`, into `out`: banded, the bands soft-edged. */
+export function chartWater(s: number, w: number, out: number[]): void {
+  let band = 0;
+  for (let i = 1; i < DEPTH_BANDS.length; i++) band += Math.min(1, Math.max(0, (s - DEPTH_BANDS[i]!) / 0.025 + 0.5));
+  const i0 = Math.min(DEPTH_BANDS.length - 2, Math.floor(band)), t = band - i0;
+  const pick = (ramp: RGB[]): [number, number, number] => {
+    const a = ramp[i0]!, b = ramp[i0 + 1]!;
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  };
+  const m = pick(WATERS.mild), o = w < 0 ? pick(WATERS.cold) : pick(WATERS.warm), k = Math.min(1, Math.abs(w));
+  for (let c = 0; c < 3; c++) out[c] = m[c]! + (o[c]! - m[c]!) * k;
+}
 
 /** Cubic B-spline weights for t in [0, 1): the four columns round a point. */
 function bspline(t: number, w: number[]): void {
@@ -355,17 +411,27 @@ export function chartPainter(
   /** What near a column asks for more than one sample: a terrace's lip, a roof, a tree. */
   const SUB = 2 | 4 | 32;
   let c: [number, number, number] = [0, 0, 0];
+  const water = [0, 0, 0];
   /** One sample's colour (left in `c`) and its smoothed land (returned), at (x, z) in column (cx, cz). */
   const shade = (x: number, z: number, cx: number, cz: number, here: number, nb: number): number => {
     const v = nb & 1 ? smoothLand(x, z) : land(cx, cz);
     if (v >= COAST_AT) {
       // Terraces: each a step lighter, read at the smoothed height so they follow the contours.
+      gX = gZ = 0;
       const hs = nb & 2 ? smoothH(x, z) : hgt(cx, cz);
       const level = Math.max(0, Math.round(hs) - 1);
       c = mix(C.grass, C.grassHigh, Math.min(1, level * 0.24));
       const m = mat ? mat[here]! : 2;
       if (m === SAND) c = mix(C.sand, c, 0.1);
       else if (m === ROCK) c = mix(c, C.rock, 0.7);
+      if (shelf) {
+        // (World 10) The chart's mountains: the rock paler as it climbs, the highest tops near white; and every
+        // slope shaded as a relief map is, lit from the north-west.
+        if (m === ROCK) c = mix(c, C.crag, sm((hs - 6) / 6) * 0.8);
+        c = mix(c, C.top, sm((hs - 13.5) / 2.5) * 0.6);
+        const lit = Math.max(-1, Math.min(1, -(gX + gZ) * 0.55));
+        c = lit > 0 ? mix(c, C.sun, lit * 0.45) : mix(c, C.shade, -lit * 0.5);
+      }
       if (nb & 2 && hs > 1.05) {
         // The lip of a terrace: where the height crosses a half-step. Below it, on the south and east
         // (the slope runs up to the north or the west), a band of cliff earth; along it, a soft ink line.
@@ -376,7 +442,7 @@ export function chartPainter(
         // (Higher to the west or the north: this is an east or south face.)
         const faces = gX < -0.05 || gZ < -0.05;
         if (hs < lip && faces && d < 0.26) c = mix(c, C.cliff, 0.85);
-        c = mix(c, C.ink, 0.4 * (1 - sm((d * P - 0.4) / 1.0)));
+        c = mix(c, C.ink, (shelf ? 0.4 - 0.25 * sm((hs - 3) / 5) : 0.4) * (1 - sm((d * P - 0.4) / 1.0)));
       }
       if (nb & 16) {
         const fv = coverAt(cx, cz) === COVER.field;
@@ -398,11 +464,9 @@ export function chartPainter(
         const x1 = Math.min(size - 1, x0 + 1), z1 = Math.min(size - 1, z0 + 1), tx = Math.min(1, Math.max(0, fx - x0)), tz = Math.min(1, Math.max(0, fz - z0));
         const a = shelf[x0 + z0 * size]!, b = shelf[x1 + z0 * size]!, e = shelf[x0 + z1 * size]!, g = shelf[x1 + z1 * size]!;
         const s = (a + (b - a) * tx + (e - a) * tz + (a - b - e + g) * tx * tz) / 255;
-        c = mix(C.far, C.seaDeep, sm(s / 0.12));
-        c = mix(c, C.sea, sm((s - 0.14) / 0.1) * 0.9);
-        c = mix(c, C.shelf, sm((s - 0.4) / 0.1) * 0.85);
-        c = mix(c, C.shoal, sm((s - 0.74) / 0.1) * 0.8);
-        c = mix(c, C.sea, Math.min(1, d / 0.35) * 0.25);
+        // (World 10) Banded by depth, in the region's own water.
+        chartWater(s, waterWarmth(x, z), water);
+        c = [water[0]!, water[1]!, water[2]!];
       } else c = mix(C.seaDeep, C.sea, Math.min(1, d / 0.35));
       if (nb & 1) {
         c = mix(c, C.shallow, sm((v - 0.04) / 0.22) * 0.85);

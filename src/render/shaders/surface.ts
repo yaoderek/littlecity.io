@@ -241,6 +241,32 @@ uniform vec3 uShallow;
 uniform vec3 uFoam;
 uniform vec3 uSeaKeep;    // multiplies the sea: undoes most of a warm tint's pull toward grey
 uniform float uSeaY;      // the waterline
+#ifdef SEA_DEPTH
+// (World 10) Empire's sea by its depth (index.ts, the chart's shelf): deep water darker, the shelves blue-green, the
+// shoals pale, in bands, each region's water its own (cold, mild, warm). Compiled only into the Empire's materials.
+uniform sampler2D tSeaDepth;  // r: how shallow (0 the deep, 1 the surface), g: how warm (0 cold, 0.5 mild, 1 warm)
+uniform vec2 uSeaDepth;       // x: 1 / the chart's columns, y: 1 once the chart's depths are handed
+uniform vec3 uSeaRamp[18];    // the bands, deep to shoal (linear): six cold, six mild, six warm
+uniform vec4 uSeaBands;       // where the 2nd to 5th bands begin (the 6th: uSeaBand6)
+uniform float uSeaBand6;
+vec3 seaRampAt(int o, float band){
+  int i = min(int(band), 4);
+  return mix(uSeaRamp[o + i], uSeaRamp[o + i + 1], band - float(i));
+}
+// The sea's own colour at a point of the chart, or c where the chart has no depths.
+vec3 seaByDepth(vec3 c, vec2 xz){
+  if (uSeaDepth.y < 0.5) return c;
+  vec2 dw = texture(tSeaDepth, xz * uSeaDepth.x).rg;
+  float s = dw.r, w = dw.g * 2.0 - 1.0;
+  // Soft-edged steps, as a chart's soundings: each band a flat wash, a narrow blend between.
+  float band = clamp((s - uSeaBands.x) / 0.03 + 0.5, 0.0, 1.0) + clamp((s - uSeaBands.y) / 0.03 + 0.5, 0.0, 1.0)
+             + clamp((s - uSeaBands.z) / 0.03 + 0.5, 0.0, 1.0) + clamp((s - uSeaBands.w) / 0.03 + 0.5, 0.0, 1.0)
+             + clamp((s - uSeaBand6) / 0.03 + 0.5, 0.0, 1.0);
+  vec3 mild = seaRampAt(6, band);
+  vec3 other = w < 0.0 ? seaRampAt(0, band) : seaRampAt(12, band);
+  return mix(mild, other, min(1.0, abs(w)));
+}
+#endif
 uniform vec3 uWhite;
 uniform vec3 uTimber;
 uniform vec3 uLamp;
@@ -682,7 +708,12 @@ void main(){
     float fan = riv * (1.0 - inRiver);              // the shallows off the mouth
     vec3 c = uSea;
     float m = n2(vW.xz * 0.32 + vec2(uTime * 0.03, 0.0));
+#ifdef SEA_DEPTH
+    c = seaByDepth(c, vW.xz);
+    c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.5, 0.8, m) * 0.45);
+#else
     c = mix(c, uSeaDeep, smoothstep(0.5, 0.8, m) * 0.45);
+#endif
     // A river is a touch greener and deeper than the sea, with a darker thread down the middle.
     c = mix(c, uSeaDeep * vec3(0.66, 0.9, 0.76), inRiver * 0.85);
     float sd = vEdge + (n2(vW.xz * 2.3 + uTime * 0.05) - 0.5) * 0.09;
