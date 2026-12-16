@@ -58,3 +58,106 @@ what it shows (`grep -rn offered src/ui src/empire/lights/home/offer.ts`).
 
 ## Result (write it at the end of this file)
 What changed, the order block kinds unlock in, scenes, pictures, what is not done, tests run, Asks.
+
+## Result (2026-12-15, branch `studio/slice/04c-start-polish`)
+
+Done. All five notes are in, each looked at in the built game on seed 7.
+
+**What changed**
+1. **"Launch a ship."** The Missions row that said "Click your dock" now says "Launch a ship" (`half.log-click`, nine
+   languages). When it comes up, or she clicks it, the hint still says "Click your dock." The dock card's Take the
+   helm launches her. Once her dock has been clicked (in this sitting or an earlier one), the Missions lead with the
+   shipyard. Before, a reopened save still showed the clicked mission first.
+2. **The Almanac stays open.** Only its button, Esc, or a card that takes its place (a town's or the trader's card,
+   the dock or shipyard card, the helm) closes it.
+   - The ground round the sheet takes no clicks. A press on the town no longer closes it: `closeAll({ press })`, a
+     one-line change in `src/ui/interface.ts` (`closePopups(true)` on a canvas press). So she builds, taps bubbles
+     and turns the view with it open.
+   - The hand cursor works with it open.
+   - Picking a drawing pencils its plot and leaves the sheet open.
+   - The gold card and the Blocks tag no longer close it.
+   - While open, the sheet follows new discoveries and the next tries.
+   - It sits on the right with its top level with its button, just left of the Missions column. It covers neither
+     the Missions nor the bar at 1440 × 900 or at 1024 × 700.
+3. **"Fell a tree".**
+   - It is a mission, with the hint "Hover over a tree and click it to fell it for Blocks." The arrow points at the
+     nearest tree she may fell (a new `tree` target).
+   - It comes in the wait for the mend's gold: right after the Almanac note once the orchard sells. Her dock and
+     the shipyard are where she will need Blocks.
+   - It is done the moment somebody is sent to fell a tree, or when the Blocks arrive.
+   - The Missions row shows +1 Block.
+4. **After the orchard sells**, the note says "Build what the Almanac shows to earn Blocks and gold and unlock new
+   buildings. Or explore and find out." The Almanac button is ringed. It replaces 04b's "Find more buildings…".
+   Next comes the felling, then the mend's countdown.
+5. **Block kinds unlocked by the Almanac**: the new content `src/life/lights/home/block-kinds/` (rules and test).
+   - The bar starts with House and Dock, plus the Tree and the special pieces as before. The Ground tab is hidden
+     until something is in it.
+   - The other kinds (`GATED`) come when the Almanac shows a building made of them. The interface asks the rules
+     with the kinds of the tries it draws.
+   - Each kind gets the "New block" moment: its picture flies from that kind's icon on the sheet to its button (or
+     its drawer's tab), the button bumps, and the unlock words say "New block: Marble".
+   - When several kinds come at once, they are told one at a time, Build drawer first.
+   - A kind she has placed herself stays on the bar.
+   - The unlocked kinds are kept in the save.
+   - An empire saved before this change keeps its whole bar.
+   - Auto is held from the start but is not on the bar, so she now starts with nothing in hand. The opening still
+     puts the House in her hand.
+   - Free build's bar is untouched.
+
+**The order kinds come in** (from the recipes, cheapest first; seed 7's real tries can differ, because what she can
+afford comes first):
+- Marble, Plaza and Path come first, with the Plinth and statue and the Country lane. They are the first tries
+  after the second house, so the first opening of the Almanac brings three.
+- Then Arch, Wall, Garden and Tower (Gateway, Greenhouse or Park, Stone bridge, Dovecote).
+- Then Fence (Paddock) and Auto (Lighthouse).
+- Pillar comes only with the Bandstand, Temple or Stoa (12 Blocks and up).
+- No recipe is drawn with Stairs, so Stairs comes with the Grand steps (`WITH`).
+- Pitch comes with the sports grounds.
+
+**Scenes** (`src/app/ready/start/`):
+- New: `?empire=new&ready=orchard-sold`. The orchard has just sold and the Almanac note is up.
+- New: `?empire=new&ready=fell-tree`. The felling hint is up, with the arrow on a tree.
+- `almanac-step` is the place for the New block moment: open the Almanac there.
+- The 04, 04b, 05 and 23 scenes all open in the built game: `stall-empty`, `mend-mission`, `dock-guide`,
+  `yard-guide`, `dock-card` and `moor-dock`.
+- A fresh `?empire=new&seed=7` opens with the House in hand and House, Dock and Stall on the bar. I played it to
+  the first house only, not through to the helm.
+
+**Pictures** (built game, 1440 × 900 at 1x, in the worktree's `.context/slice-04c/`; I opened each):
+- `missions-launch-a-ship.png`
+- `almanac-open-placing.png` and `almanac-open-placed.png`: a House placed with the sheet open.
+- `almanac-1024x700.png`
+- `fell-hint.png`
+- `after-orchard-note.png`
+- `bar-at-start.png`
+- The New block moment: `new-block-flying.png`, `new-block-landed.png` (Marble) and `new-block-second.png` (Plaza).
+- Scene checks: `scene-*.png` and `fresh-seed-7.png`.
+- The script is `.context/slice-04c/shots.mjs`. It uses vite preview on port 5391.
+
+**Tests** (targeted, all passing):
+- New: `block-kinds/block-kinds.test.ts`.
+- Changed: `guide/half-hour.test.ts`, `guide/todo.test.ts` and `ready/start/start.test.ts`. The last now loads the
+  content rules, as the page does; its new cases cover both new scenes and the starting bar.
+- Also run: `guide/*`, `i18n/content.test.ts`, `ready/scene.test.ts`, `guide-kept`, `words`, `tools`, `unlock`,
+  `first-shape/*` and `finds`.
+- Typecheck is clean, and eslint is clean on every changed file. The Free digest is still `78d81893…`.
+- `pieces5.test.ts` "span of nine" fails. It fails on the trunk's files too (checked).
+- `perf:edit` is over budget on every line, resolve included, and it is just as far over with the trunk's files on
+  the same busy machine (checked). The block-kinds tick looks through the world's Blocks only when they change.
+
+**Not done, and judgement calls**
+- On the first Almanac opening, three kinds come at once (Marble, Plaza, Path), because that is what the first
+  tries are made of. They are told one after another, calmly, but it is still three new buttons.
+- In `ready=orchard-sold`, the Missions lead with "Fell a tree" while the note is the Almanac's "read" note.
+- `half.dock-gold` (04b) and `recipes.ts` `sideFor` are now unused. `sideFor` is Home's.
+
+**Asks**
+1. Pieces owner: Arch is now gated, so `ready=bridge` ("Lay Arches across") opens without the Arch on the bar. Its
+   `make` should call `contentOf(st.e, blockKinds)?.unlock(['arch'])`, or the bridge-to-islet mechanic should bring
+   the Arch itself.
+2. Interface owner: `src/ui/interface.ts` changed by one line. `closePopups(true)` on a canvas press passes
+   `{ press: true }` to the Empire's `closeAll`. Free build has no lights UI and is unaffected.
+3. Director: does Derek want the Almanac's first three kinds at once? If not, one of these would fix it:
+   - Home's `suggest` could favour tries made of kinds she already has.
+   - The unlock could move to the moment she taps a drawing.
+4. Someone should fix `pieces5` "span of nine" (failing on the trunk).
