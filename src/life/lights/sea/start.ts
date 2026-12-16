@@ -1340,7 +1340,8 @@ export function startSea(host: SeaHost): Sea {
       const asked = boatStep()?.step ?? null;
       setBringingIn(false);
       if (layer.dataset.boat !== (asked ?? '')) layer.dataset.boat = asked ?? '';
-      const wrecked = !away && !voyage.repaired && empire.chapter >= 3 && !tow;
+      // (Slice 04b) From chapter 2: the mend is her first mission.
+      const wrecked = !away && !voyage.repaired && empire.chapter >= 2 && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
       fill(pierB, firstBoat.line('firstboat.pier-word'));
       // (Sea 16b) Never over a square marked for her pier: while the guide marks them it stands above them, its tail

@@ -1,8 +1,16 @@
 // (Slice 04) The first half hour, guided: from the first roof to a fleet at sea, one plain thing at a time, each
 // said on the note and shown where (Derek, 2026-12-15: "you should really hold your hand"):
 //
-//   stall        Build a stall (on the bar from the start; two Blocks, the town has no gold yet)
-//   stall-empty  It has nothing to sell: an orchard's plot is pencilled on the ground, the Tree is pointed at
+// (Slice 04b) In Derek's order, 2026-12-15: "you start off, place the house down, then place another house down, then
+// it tells you … check the almanac … then … your first mission is to mend the boat … 'To earn gold, place down a
+// market stall somewhere' … 'the stall has nothing to sell. Build an orchard'":
+//
+//   house-2      Place another house (the first is the roof step's, ./steps.ts)
+//   almanac      Check the Almanac: each new building pays gold and Blocks (its button on the right, pulsing)
+//   missions     These are your missions: the first, mend your boat (its line in the Missions ringed)
+//   stall        Not enough gold: place a market stall anywhere (the Stall ringed; no house needed near it)
+//   stall-empty  It has nothing to sell: build an orchard (its plot pencilled by the stall, the Tree pointed at)
+//   more         Once a couple of buildings are found, the orchard among them: find more in the Almanac
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   dock-click   Click your dock (the dock card is Slice 05's; the click is the step)
@@ -14,6 +22,7 @@
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
 
 import halfLines from './half-hour.lines';
+import start from './start.lines';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
 
@@ -27,6 +36,15 @@ const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[d
 export const PART_PIECE: Readonly<Record<YardPart, 'dock' | 'house'>> = { slip: 'dock', quay: 'dock', shed: 'house', loft: 'house' };
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
+const ALMANAC: Target = { ui: '[data-ui="almanac-open"]' };
+/** (Slice 04b) The second house is up: two of hers, or the first shape found (a second Block set beside or on top). */
+export const twoHouses = (f: Facts): boolean => (f.houses ?? 0) >= 2 || f.shapes > 0 || f.chapter >= 3;
+/** (Slice 04b) The Almanac has been looked in (this sitting, or the step taught before). */
+const almanacSeen = (f: Facts): boolean => f.seen.has('almanac') || f.taught.has('almanac');
+/** (Slice 04b) The mend has been asked for: its mission (or the hammer over her) clicked, or the step taught before. */
+const mendAsked = (f: Facts): boolean => f.seen.has('mend') || f.taught.has('missions');
+/** (Slice 04b) Before the stall: the mend asked, gold short, nothing earning yet. */
+const beforeStall = (f: Facts): boolean => !f.boat.repaired && f.gold < f.boat.cost && !stallUp(f) && f.chapter <= 2;
 const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 const pier = (f: Facts): boolean => f.boat.pier === true;
 /** Her dock has been clicked (this sitting), or the step was taught before. */
@@ -36,14 +54,48 @@ const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pi
 
 export const HALF_HOUR: readonly Step[] = [
   {
+    id: 'house-2',
+    chapter: 2,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.chapter >= 2 && !twoHouses(f),
+    done: twoHouses,
+    text: (f) => start.line(f.inHand === 'house' ? 'start.house-2' : 'start.house-2-pick'),
+    // (Both squares: beside the first, and its top.)
+    point: (f) => (f.inHand === 'house' ? [{ world: 'second' }] : [item('house'), BUILD]),
+  },
+  {
+    id: 'almanac',
+    chapter: 2,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.chapter >= 2 && twoHouses(f) && !almanacSeen(f),
+    done: almanacSeen,
+    text: () => start.line('start.almanac'),
+    point: () => [ALMANAC],
+  },
+  {
+    // "These are some of your missions": the first, the mend, ringed in the Missions on the right. A click on it (or
+    // on the hammer over her) with too little gold is the next step's.
+    id: 'missions',
+    chapter: 2,
+    kind: 'do',
+    goal: true,
+    when: (f) => almanacSeen(f) && beforeStall(f) && !mendAsked(f),
+    done: (f) => mendAsked(f) || f.boat.repaired || stallUp(f),
+    text: () => start.line('start.missions'),
+    point: () => [{ ui: '[data-ui="missions"] [data-todo="mend"]' }, { ui: '[data-ui="missions"]' }],
+  },
+  {
+    // "To earn gold, place down a market stall somewhere. It doesn't have to be next to the house." Anywhere.
     id: 'stall',
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 2 && !!f.stall && f.stall.built === 0,
+    when: (f) => f.chapter >= 2 && !!f.stall && f.stall.built === 0 && mendAsked(f) && !f.boat.repaired,
     done: stallUp,
-    text: (f) => halfLines.line(f.inHand === 'stall' ? 'half.stall-put' : 'half.stall'),
-    point: (f) => (f.inHand === 'stall' ? [{ world: 'beside' }] : [item('stall'), BUILD]),
+    text: (f) => start.line(f.inHand === 'stall' ? 'start.stall-put' : 'start.stall'),
+    point: (f) => (f.inHand === 'stall' ? [] : [item('stall'), BUILD]),
   },
   {
     // An orchard: its plot pencilled on the ground beside her houses (./index.ts pencils it as this note comes up),
@@ -54,17 +106,28 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => stallUp(f) && !selling(f) && f.orchards === 0,
     done: (f) => selling(f) || f.orchards > 0,
-    text: (f) => halfLines.line(f.inHand === 'tree' && f.plot === 'orchard' ? 'half.plant' : 'half.empty'),
+    text: (f) => (f.inHand === 'tree' && f.plot === 'orchard' ? halfLines.line('half.plant') : start.line('start.empty')),
     // (The plot's next square pale on the ground and pointed at; the Tree, or the Nature drawer's tab, ringed till in hand.)
     point: () => [{ world: 'plot' }],
     look: (f) => (f.inHand === 'tree' ? null : { ui: `${item('tree').ui}, ${NATURE.ui}` }),
+  },
+  {
+    // (Slice 04b) "Find more buildings in the Almanac", once she has found a couple of buildings, the orchard among
+    // them. Read, or passed by opening the Almanac.
+    id: 'more',
+    chapter: 3,
+    kind: 'read',
+    when: (f) => (f.discoveries ?? 0) >= 2 && f.orchards > 0 && !f.seen.has('almanac-more'),
+    done: (f) => f.seen.has('almanac-more'),
+    text: () => start.line('start.more'),
+    point: () => [ALMANAC],
   },
   {
     id: 'boat-mend',
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 3 && !f.boat.repaired && !f.atHelm,
+    when: (f) => (f.chapter >= 3 || (mendAsked(f) && stallUp(f) && f.gold >= f.boat.cost)) && !f.boat.repaired && !f.atHelm,
     done: (f) => f.boat.repaired,
     text: (f) => (f.gold >= f.boat.cost ? halfLines.line('half.mend', { gold: f.boat.cost }) : halfLines.line('half.mend-short', { gold: f.boat.cost, short: Math.ceil(f.boat.cost - f.gold) })),
     point: (f) => (f.gold >= f.boat.cost ? [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }] : [{ over: '[data-ui="sea-repair"]' }, GOLD]),
@@ -78,9 +141,10 @@ export const HALF_HOUR: readonly Step[] = [
     again: true,
     when: (f) => f.chapter >= 3 && f.boat.repaired && !pier(f) && !f.atHelm,
     text: (f) =>
-      f.inHand !== 'dock' ? halfLines.line('half.dock') : f.blocks < 1 ? halfLines.line('half.blocks', { n: 1 }) : f.gold < (f.dockGold ?? 0) ? halfLines.line('half.dock-gold', { gold: f.dockGold ?? 0 }) : halfLines.line('half.dock-put'),
-    // (The pale squares on the water at once, the Dock ringed on the bar till it is in hand.)
-    point: (f) => (f.inHand === 'dock' && f.blocks < 1 ? BLOCKS : f.inHand === 'dock' && f.gold < (f.dockGold ?? 0) ? [GOLD] : [{ world: 'pier' }]),
+      f.inHand !== 'dock' ? halfLines.line('half.dock') : f.blocks < 1 ? halfLines.line('half.blocks', { n: 1 }) : halfLines.line('half.dock-put'),
+    // (The pale squares on the water at once, the Dock ringed on the bar till it is in hand.) (Slice 04b) The Dock's
+    // gold is its price on the bar, like any priced piece: no note of its own.
+    point: (f) => (f.inHand === 'dock' && f.blocks < 1 ? BLOCKS : [{ world: 'pier' }]),
     look: (f) => (f.inHand === 'dock' ? null : item('dock')),
   },
   {
@@ -106,14 +170,12 @@ export const HALF_HOUR: readonly Step[] = [
       const y = f.yard!;
       const piece = PART_PIECE[y.part!];
       if (f.inHand === piece && y.short > 0) return halfLines.line('half.blocks', { n: y.short });
-      if (f.inHand === piece && piece === 'dock' && f.gold < (f.dockGold ?? 0)) return halfLines.line('half.dock-gold', { gold: f.dockGold ?? 0 });
       return halfLines.line(`half.${y.part!}`);
     },
     point: (f) => {
       const y = f.yard!;
       const piece = PART_PIECE[y.part!];
       if (f.inHand === piece && y.short > 0) return BLOCKS;
-      if (f.inHand === piece && piece === 'dock' && f.gold < (f.dockGold ?? 0)) return [GOLD];
       return [{ world: 'part' }];
     },
     // (The part's squares pale on the ground at once, its piece ringed on the bar till it is in hand.)

@@ -130,6 +130,13 @@ export function plotFor(
   return (hidden ? look((r) => makes(r) && inSight(r)) : null) ?? look(makes);
 }
 
+/** (Slice 04b) A piece stands inside the plot now (any level from its ground up two): she has begun building it. */
+export function startedIn(shape: Pick<ShapePlan, 'world'>, p: { x0: number; z0: number; x1: number; z1: number; y: number }): boolean {
+  const level = Math.round(p.y / CELL_H);
+  for (let x = p.x0; x <= p.x1; x++) for (let z = p.z0; z <= p.z1; z++) for (let y = level; y <= level + 1; y++) if (shape.world.blocks.has(key(x, y, z))) return true;
+  return false;
+}
+
 /** Pencil `next`'s outline where it fits beside the cell `at` (true: drawn). */
 function markEntry(st: State, at: number, next: string): boolean {
   const e = st.empire as PencilEmpire | null, shape = st.shape;
@@ -165,12 +172,14 @@ export function onMarked(st: Pick<State, 'now' | 'shape'>, o: V3, d: V3): boolea
 
 /**
  * Pencil an entry's plot on the ground where it fits, beside the player's newest house (Home 05: a tap on a
- * drawing in the Empire's almanac). It takes the place of the outline that was there. True: drawn.
+ * drawing in the Empire's almanac), or (Slice 04b) beside the cell `near` (the stall an orchard is for). It takes
+ * the place of the outline that was there. True: drawn.
  */
-export function pencilEntry(stage: LifeStage, entry: string): boolean {
+export function pencilEntry(stage: LifeStage, entry: string, near?: number): boolean {
   const st = states.get(stage);
   const shape = st?.shape;
   if (!st || !shape) return false;
+  if (near !== undefined && markEntry(st, near, entry)) return true;
   let at: number | null = null, newest = -1;
   for (const [c, b] of shape.world.blocks) {
     if (b.kind !== 'house' || b.seq <= newest) continue;
@@ -188,11 +197,17 @@ export default defineSystem<State>({
     states.set(ctx.stage, st);
     const unkeep = addTapKeeps(ctx.stage, (o, d) => onMarked(st, o, d));
     keeps.set(st, unkeep);
-    setPencilSource(ctx.stage, () => (st.now ? { entry: st.now.entry, x0: st.now.x0, z0: st.now.z0, x1: st.now.x1, z1: st.now.z1, y: st.now.y, strength: pencilStrength(st.now.age) } : null));
+    setPencilSource(ctx.stage, () => (st.now ? { entry: st.now.entry, x0: st.now.x0, z0: st.now.z0, x1: st.now.x1, z1: st.now.z1, y: st.now.y, strength: pencilStrength(st.now.age), ...(st.now.started ? { started: true } : {}) } : null));
     return st;
   },
   sync(st, next) {
     st.shape = next.shape;
+    // (Slice 04b) Her first piece inside the plot (it was clear when pencilled): the outline goes at once.
+    const p = st.now;
+    if (p && !p.started && next.shape && startedIn(next.shape, p)) {
+      p.started = true;
+      p.h.setParams(0);
+    }
   },
   update(st, dt, _signals, ctx) {
     const e = empireOf(ctx.stage);
@@ -216,7 +231,7 @@ export default defineSystem<State>({
       (st.empire as PencilEmpire | null)?.pencil?.(null);
       return;
     }
-    p.h.setParams(0.85 * pencilStrength(p.age));
+    if (!p.started) p.h.setParams(0.85 * pencilStrength(p.age));
   },
   dispose(st) {
     keeps.get(st)?.();

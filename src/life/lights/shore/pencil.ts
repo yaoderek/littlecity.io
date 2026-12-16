@@ -27,6 +27,12 @@ export interface Pencil {
   z1: number;
   /** The ground's height there (world units), for the outline and the picture. */
   y: number;
+  /**
+   * (Slice 04b, Derek: the plot "should disappear once building the orchard") Her first piece is down inside it: the
+   * outline and its picture are no longer drawn, though the plot is still known (the rules' bonus, the guide's
+   * next square).
+   */
+  started?: boolean;
 }
 
 const feet = new Map<string, { w: number; d: number } | null>();

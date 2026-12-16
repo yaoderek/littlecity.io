@@ -8,8 +8,9 @@
 // plus what was written off (a ruin erased gives nothing back: its cost stays spent).
 //
 //   - structural pieces (Auto, House, Tower, Arch, Dock, Stairs, Marble, Pillar) cost one block each;
+//   - (Slice 04b, Derek: a tree costs Blocks "like other pieces") a Tree costs one block too;
 //   - fence and wall squares (cell pieces and edge pieces) cost one block per three, rounded up;
-//   - ground and greenery (Path, Plaza, Garden, Field, Tree) are free;
+//   - ground and greenery (Path, Plaza, Garden, Field) are free;
 //   - a special piece (Stall, Fountain, Windmill, Lighthouse, Cannon, Flag) costs one held special; a
 //     Lighthouse or Windmill piece stacked on its own kind is a storey of it and costs a block instead.
 
@@ -20,7 +21,7 @@ import type { SpecialPiece } from '../../lights-api';
 import { FENCE_SQUARES_PER_BLOCK } from '../tuning';
 import { isWorlds, type Mine } from './own';
 
-const STRUCTURAL = new Set<PlacedKind>(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar']);
+const STRUCTURAL = new Set<PlacedKind>(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar', 'tree']);
 const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
   stall: 'stall',
   fountain: 'fountain',

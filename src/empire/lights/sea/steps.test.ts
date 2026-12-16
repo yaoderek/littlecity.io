@@ -35,8 +35,8 @@ const facts = (f: Partial<BoatFacts>): BoatFacts => ({ chapter: 3, gold: 0, repa
 const at = (steps: BoatStep[], name: BoatStep['step']) => steps.find((s) => s.step === name)!;
 
 describe('the steps, said once (pure)', () => {
-  test('(Slice 04) in order: the mend, her pier, casting off; none before chapter 3', () => {
-    expect(boatSteps(facts({ chapter: 2 }))).toEqual([]);
+  test('(Slice 04, 04b) in order: the mend, her pier, casting off; none before chapter 2', () => {
+    expect(boatSteps(facts({ chapter: 1 }))).toEqual([]);
     expect(boatSteps(facts({})).map((s) => s.step)).toEqual(['mend', 'pier', 'cast-off']);
   });
 

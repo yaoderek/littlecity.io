@@ -27,6 +27,7 @@ import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
 import { blockIcon } from './block-icon';
 import { COIN, goldHere } from './count';
+import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
 import './lights.css';
 
@@ -164,6 +165,17 @@ export function createLightsTray(
       return;
     }
     badge?.remove();
+    // (Slice 04b, Derek: "if docks cost gold, just have a gold cost like the rest") The Dock's gold, as a special's
+    // price is shown: the coin and the number under its picture, in the refusal colour when she has not got it.
+    if (offer === null && id === 'dock') {
+      if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
+      const html = `${COIN}<span>${goldText(DOCK_GOLD)}</span>`;
+      if (pill.innerHTML !== html) pill.innerHTML = html;
+      pill.dataset.in = 'gold';
+      button.classList.add('lc-priced');
+      button.classList.toggle('lc-price-short', empire().gold < DOCK_GOLD);
+      return;
+    }
     if (offer === null) {
       button.classList.remove('lc-priced');
       // (Fighting 03b) Mend is greyed while raiders are here, as a tool she cannot afford is.

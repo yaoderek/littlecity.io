@@ -146,7 +146,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     repairBoat() {
       // (Slice 04) Mended where she lies on the sand, no pier first; the lamp oil comes aboard with the mend (one
       // price, one tap: pay, mended). Her pier is built after, and she comes round to it by herself.
-      if (s.boatRepaired || s.chapter < 3 || s.gold < BOAT_REPAIR) return false;
+      // (Slice 04b) Asked from chapter 2: her first mission, before the stall that earns it.
+      if (s.boatRepaired || s.chapter < 2 || s.gold < BOAT_REPAIR) return false;
       s.gold -= BOAT_REPAIR;
       s.boatRepaired = true;
       s.sea.kit.oil = true;

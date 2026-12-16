@@ -13,7 +13,6 @@
 // rules' step. Anything with an id, a done and a short order can join, at its place in the story.
 
 import type { Good } from '../api';
-import lines from '../logbook.lines';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { townInSight } from '@/life/lights/towns/hail';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -25,6 +24,8 @@ import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
+import start from './start.lines';
+import { twoHouses } from './half-hour';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
 export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true };
@@ -77,19 +78,46 @@ const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
  * one of the guide's steps; the boat's own list (`boatStops`) is no longer put in, the mend and the dock are here.
  */
 export const STOPS: readonly TodoStop[] = [
+  // (Slice 04b) In Derek's order: a house, another, the Almanac, the mend (the first mission), a stall anywhere to
+  // earn it, an orchard for the stall to sell.
   {
     id: 'roof',
     steps: ['roof'],
     done: (f) => f.goalDone >= 1 || f.chapter > 1,
-    text: () => lines.line('logbook.roof'),
+    text: () => start.line('start.log-house'),
     picture: () => ({ icon: 'house' }),
     cost: () => ({ blocks: 1 }),
+  },
+  {
+    id: 'house-2',
+    steps: ['house-2'],
+    done: twoHouses,
+    text: () => start.line('start.log-house-2'),
+    picture: () => ({ icon: 'house' }),
+    cost: () => ({ blocks: 1 }),
+  },
+  {
+    id: 'almanac',
+    steps: ['almanac'],
+    want: (f) => f.chapter >= 2,
+    done: (f) => f.seen.has('almanac') || f.taught.has('almanac') || f.chapter >= 3,
+    text: () => start.line('start.log-almanac'),
+    picture: () => ({ icon: 'guide' }),
+  },
+  {
+    id: 'mend',
+    steps: ['missions', 'boat-mend'],
+    want: (f) => f.chapter >= 2,
+    done: (f) => f.boat.repaired,
+    text: () => start.line('start.log-mend'),
+    picture: () => ({ icon: 'mend' }),
+    cost: (f) => ({ gold: f.boat.cost }),
   },
   {
     id: 'stall',
     steps: ['stall'],
     done: (f) => stallUp(f) || f.chapter > 2,
-    text: () => half.line('half.log-stall'),
+    text: () => start.line('start.log-stall'),
     picture: () => ({ icon: 'stall' }),
     cost: (f) => (!f.stall ? null : f.stall.blocks != null ? { blocks: f.stall.blocks } : { gold: f.stall.price }),
     pays: () => ({ gold: true }),
@@ -98,18 +126,9 @@ export const STOPS: readonly TodoStop[] = [
     id: 'grow',
     steps: ['stall-empty'],
     done: (f) => selling(f) || f.orchards > 0 || f.chapter > 2,
-    text: () => half.line('half.log-grow'),
+    text: () => start.line('start.log-grow'),
     picture: () => ({ entry: 'orchard' }),
     pays: () => ({ good: 'apples' }),
-  },
-  {
-    id: 'mend',
-    steps: ['boat-mend'],
-    want: (f) => f.chapter >= 2,
-    done: (f) => f.boat.repaired,
-    text: () => half.line('half.log-mend'),
-    picture: () => ({ icon: 'mend' }),
-    cost: (f) => ({ gold: f.boat.cost }),
   },
   {
     id: 'dock',
@@ -232,8 +251,8 @@ const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
 });
 
 /**
- * The To do now: up to `n` lines, the first what the goal card says now, then the story's next stops not yet
- * done, in order (those before the first, still not done, after them).
+ * The To do now: up to `n` lines, the first what the goal card says now, then the story's stops not yet done:
+ * (Slice 04b) those before the first, still not done (what it is for), then the next ones in order.
  */
 export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonly TodoStop[]; n?: number } = {}): TodoRow[] {
   const steps = o.steps ?? STEPS;
@@ -262,7 +281,8 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   if (!first) return [];
   const after = at >= 0 ? story.slice(at + 1).filter((s) => !s.done(f)) : open;
   const before = at >= 0 ? story.slice(0, at).filter((s) => !s.done(f)) : [];
-  const rest = [...after, ...before].filter((s) => s.id !== first.id);
+  // (Slice 04b) A mission still open before the one now comes next (the mend under the stall that earns it), then those after.
+  const rest = [...before, ...after].filter((s) => s.id !== first.id);
   let shown = rest.slice(0, n - 1);
   // (Neighbours 03b) The town in sight's stop keeps the last line of the first fold, not behind the story's.
   const town = rest.find((s) => s.id.startsWith('town-'));

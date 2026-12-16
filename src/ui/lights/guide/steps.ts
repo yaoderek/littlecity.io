@@ -14,15 +14,16 @@ import { t } from '@/i18n';
 import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
 import { HALF_HOUR } from './half-hour';
 import type { YardPart } from './yard-plan';
-import firstRoof from './first-roof.lines';
 import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
+import start from './start.lines';
 import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
 /** (Slice 04) `dock`: she has clicked her dock. */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot' | 'dock';
+/** (Slice 04b) `almanac`: she has opened the Almanac; `almanac-more`: opened it with an orchard standing; `mend`: the mend asked for (its mission or the hammer clicked). */
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -97,6 +98,10 @@ export interface Facts {
   yard?: { part: YardPart | null; short: number } | null;
   /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none. */
   sailTo?: 'wreck' | 'beacon' | 'find' | null;
+  /** (Slice 04b) Her House Blocks standing by the landing. */
+  houses?: number;
+  /** (Slice 04b) Buildings found so far: the first shapes and the rules' Discoveries. */
+  discoveries?: number;
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
@@ -211,7 +216,8 @@ export const STEPS: readonly Step[] = [
     when: (f) => f.chapter <= 1 && f.goalDone < 1,
     done: (f) => f.goalDone >= 1 || f.chapter > 1,
     // (Home 04: at most eight words, and never "marked": the square glows where one is found.)
-    text: (f) => firstRoof.line(f.inHand === 'house' ? 'first-roof.put' : 'first-roof.pick'),
+    // (Slice 04b, Derek: "you start off, place the house down") "Place a house."
+    text: (f) => start.line(f.inHand === 'house' ? 'start.house' : 'start.house-pick'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'spot' }] : [item('house')]),
   },
   {
