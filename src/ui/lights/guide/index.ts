@@ -41,6 +41,10 @@ import { raidSayingOf } from '@/life/lights/raid/kept';
 import { seaOf } from '@/life/lights/sea/show';
 import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
+import { DOCK_GOLD } from '@/empire/lights/tuning';
+import { pencilEntry } from '@/life/lights/shore/pencil.system';
+import { PART_PIECE } from './half-hour';
+import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { advance, cardLine, dawnWaits, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -145,6 +149,15 @@ export function createGuide(o: {
   // (Sea 16: a first pier's three squares in the water; the second and third.)
   const square3 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
   ghost.append(square, square2, square3);
+  // (Slice 04: the shipyard's next part, up to twelve squares, pale on the ground.)
+  const partSquares: SVGPolygonElement[] = [];
+  for (let i = 0; i < 12; i++) {
+    const q = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    q.setAttribute('data-square', 'part');
+    q.style.display = 'none';
+    partSquares.push(q);
+    ghost.append(q);
+  }
   ghost.style.display = 'none';
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
@@ -195,6 +208,8 @@ export function createGuide(o: {
     // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
     // picture (which takes no click: the ground under it does) or the ground inside its outline.
     if (progress.showing === 'afternoon' && ev instanceof MouseEvent && onPlot(ev.clientX, ev.clientY)) seen.add('plot');
+    // (Slice 04) A click on her dock (its card is Slice 05's): the step is the click.
+    if (!seen.has('dock') && ev instanceof MouseEvent && onDock(ev.clientX, ev.clientY)) seen.add('dock');
   };
   window.addEventListener('click', onClick, true);
   offs.push(() => window.removeEventListener('click', onClick, true));
@@ -225,6 +240,30 @@ export function createGuide(o: {
       if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
     }
     return inside;
+  };
+  /** (Slice 04) Her Docks at the sea's level near home: their columns. */
+  const herDocks = (): P2[] => {
+    const fire = o.source.fire;
+    const out: P2[] = [];
+    if (!fire) return out;
+    for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'dock' && keyY(k) === 0 && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 40) out.push({ x: keyX(k), z: keyZ(k) });
+    return out;
+  };
+  /** (Slice 04) A point of the screen is on one of her Docks (its deck's square, a little round it). */
+  const onDock = (cx: number, cy: number): boolean => {
+    const host = parent()?.getBoundingClientRect();
+    if (!host) return false;
+    const x = cx - host.left, y = cy - host.top;
+    for (const d of herDocks()) {
+      const q = ([[-0.2, -0.2], [1.2, -0.2], [1.2, 1.2], [-0.2, 1.2]] as const).map(([ax, az]) => o.worldToScreen([d.x + ax, SEA_Y + 0.15, d.z + az]));
+      let inside = false;
+      for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+        const [xi, yi] = q[i]!, [xj, yj] = q[j]!;
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
   };
   // (Home 06a4) What of the ground is behind the bar (and the note over it) as the screen stands, or off the
   // screen: told to the town, which pencils no plot there while ground in sight will do.
@@ -263,6 +302,77 @@ export function createGuide(o: {
     } catch {
       return null;
     }
+  };
+  // (Slice 04) The shipyard the guide asks for, part by part: where it fits (./yard-plan.ts), kept while she builds
+  // along it (its squares still free or built as asked), looked for again when the town changes and it no longer fits.
+  let yardPlan: YardPlan | null = null, yardKey = '';
+  const yardBuilt = (part: YardPart, cols: readonly P2[], y: number): number => {
+    let n = 0;
+    for (const c of cols) {
+      if (PART_PIECE[part] === 'dock') n += (o.game.world.blocks.get(key(c.x, 0, c.z)) as { kind?: string } | undefined)?.kind === 'dock' ? 1 : 0;
+      else for (let k = 0; k < (part === 'loft' ? 2 : 1); k++) n += (o.game.world.blocks.get(key(c.x, y + k, c.z)) as { kind?: string } | undefined)?.kind === 'house' ? 1 : 0;
+    }
+    return n;
+  };
+  const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * (part === 'loft' ? 2 : 1);
+  const yardNow = (e: Empire): Facts['yard'] => {
+    const fire = o.source.fire;
+    if (!fire || e.yards().length > 0 || !e.boat.repaired) return null;
+    const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}`;
+    if (k !== yardKey || !yardPlan) {
+      yardKey = k;
+      const fits = (pl: YardPlan): boolean =>
+        (Object.keys(pl.parts) as YardPart[]).every((part) =>
+          pl.parts[part].cols.every((c) => {
+            const here = PART_PIECE[part] === 'dock' ? key(c.x, 0, c.z) : key(c.x, pl.parts[part].y, c.z);
+            const b = o.game.world.blocks.get(here) as { kind?: string } | undefined;
+            return b ? b.kind === PART_PIECE[part] : !o.game.world.blocks.has(key(c.x, level(c.x, c.z), c.z)) || PART_PIECE[part] === 'dock';
+          }),
+        );
+      if (!yardPlan || !fits(yardPlan)) {
+        const taken = new Set<number>();
+        for (const c of o.game.world.blocks.keys()) taken.add(colKey(keyX(c), keyZ(c)));
+        const may = new Map<number, boolean>();
+        const dockAtXZ = (x: number, z: number): boolean => (o.game.world.blocks.get(key(x, 0, z)) as { kind?: string } | undefined)?.kind === 'dock';
+        yardPlan = planYard(
+          {
+            water: (x, z) => inColumnBounds(x, z) && level(x, z) === 0,
+            level,
+            free: (x, z) => !taken.has(colKey(x, z)),
+            may: (x, z, kind) => {
+              const mk = colKey(x, z) * 2 + (kind === 'dock' ? 1 : 0);
+              let v = may.get(mk);
+              if (v === undefined) may.set(mk, (v = inColumnBounds(x, z) && canBlock(x, z, kind)));
+              return v;
+            },
+            dock: dockAtXZ,
+          },
+          fire,
+        );
+      }
+    }
+    const pl = yardPlan;
+    if (!pl) return null;
+    const part = nextPart(pl, (p, cols) => yardBuilt(p, cols, pl.parts[p].y) >= partNeeds(p, cols));
+    if (!part) return { part: null, short: 0 };
+    const left = partNeeds(part, pl.parts[part].cols) - yardBuilt(part, pl.parts[part].cols, pl.parts[part].y);
+    return { part, short: Math.max(0, left - e.blocks) };
+  };
+  /** (Slice 04) The nearest thing in the mist worth sailing to from home: a wreck not yet sailed through, a dead lighthouse. */
+  const sailNow = (e: Empire): Facts['sailTo'] => {
+    const fire = o.source.fire;
+    const list = findsOf(o.stage)?.finds ?? [];
+    if (!fire || !list.length) return null;
+    const done = e.finds();
+    let best: Facts['sailTo'] = null, bd = Infinity;
+    for (const f of list) {
+      const kind = (f as { kind?: string }).kind;
+      if (kind !== 'wreck' && kind !== 'beacon') continue;
+      if (done.salvaged.includes(f.id) || done.relit.includes(f.id)) continue;
+      const d = Math.hypot(f.x - fire.x, f.z - fire.z);
+      if (d > 20 && d < bd) [bd, best] = [d, kind];
+    }
+    return best;
   };
   const facts = (): Facts => {
     const e = empire();
@@ -313,6 +423,9 @@ export function createGuide(o: {
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]') },
       boat: { ...e.boat, oil: e.kit.oil },
       boatSteps: e.boatSteps(),
+      dockGold: DOCK_GOLD,
+      yard: yardNow(e),
+      sailTo: sailNow(e),
       beaconPrice: e.beaconPrice,
       atHelm: helm,
       trader: e.traderHere() !== null,
@@ -564,6 +677,20 @@ export function createGuide(o: {
         const l = e.links().find((x) => !x.cart);
         return l ? cellPoint(l.fromAt, 1.4) : null;
       }
+      case 'dock': {
+        // (Slice 04) Her dock's head: the pier's own, else the Dock farthest out.
+        const q = e.producers().find((x) => x.kind === 'pier');
+        if (q) return cellPoint(q.at, 1.1);
+        const d = herDocks()[0];
+        return d ? [d.x + 0.5, SEA_Y + 1.1, d.z + 0.5] : null;
+      }
+      case 'part': {
+        const y = now?.yard?.part && yardPlan ? yardPlan.parts[now.yard.part] : null;
+        if (!y) return null;
+        const free = y.cols.filter((c) => !o.game.world.blocks.has(key(c.x, PART_PIECE[now!.yard!.part!] === 'dock' ? 0 : y.y, c.z)));
+        const c = (free.length ? free : y.cols)[0]!;
+        return [c.x + 0.5, (PART_PIECE[now!.yard!.part!] === 'dock' ? SEA_Y : y.y * CELL_H) + 0.02, c.z + 0.5];
+      }
       case 'pier': {
         if (pierRun === undefined) {
           const run = pierSearched.ask();
@@ -633,7 +760,7 @@ export function createGuide(o: {
       return;
     }
     const r0 = host.getBoundingClientRect();
-    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false, thirdOn = false;
+    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0;
     for (const target of targets) {
       if ('ui' in target) {
         const n = visible(target.ui);
@@ -681,6 +808,26 @@ export function createGuide(o: {
           thirdOn = true;
         }
       }
+      // (Slice 04) The shipyard's next part: all its squares still to build, pale on the ground.
+      if (target.world === 'part' && yardPlan && now?.yard?.part) {
+        const part = now.yard.part, yp = yardPlan.parts[part];
+        const dockish = PART_PIECE[part] === 'dock';
+        const top = dockish ? SEA_Y : yp.y * CELL_H;
+        let i = 0;
+        for (const c of yp.cols) {
+          if (i >= partSquares.length) break;
+          if (o.game.world.blocks.has(key(c.x, dockish ? 0 : yp.y, c.z)) && !(part === 'loft' && !o.game.world.blocks.has(key(c.x, yp.y + 1, c.z)))) continue;
+          const lift = part === 'loft' && o.game.world.blocks.has(key(c.x, yp.y, c.z)) ? CELL_H : 0;
+          partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: top + lift }));
+          partSquares[i]!.style.display = '';
+          i++;
+        }
+        partOn = i;
+        ghostOn = i > 0;
+        place(arrow, x, y - 10);
+        arrowOn = true;
+        break;
+      }
       if (sq) {
         const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
         square.setAttribute('points', c.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' '));
@@ -703,6 +850,10 @@ export function createGuide(o: {
     ghost.style.display = ghostOn ? '' : 'none';
     square2.style.display = topOn ? '' : 'none';
     square3.style.display = thirdOn ? '' : 'none';
+    for (let i = partOn; i < partSquares.length; i++) partSquares[i]!.style.display = 'none';
+    // (The first square of the old three stays hidden while a part is drawn.)
+    if (partOn > 0) square.style.display = 'none';
+    else square.style.display = '';
   };
 
   const write = (s: Step, f: Facts): void => {
@@ -745,6 +896,8 @@ export function createGuide(o: {
     return Math.hypot(x - sx, y - sy) <= (t.near.px ?? 0) + NEAR_PX;
   };
 
+  /** (Slice 04) The town's size when the Orchard's plot was last pencilled for the empty stall. */
+  let penKey = -1;
   const api: Guide = {
     el: root,
     asking: noteUp,
@@ -777,6 +930,12 @@ export function createGuide(o: {
           // (Home 09) A tapped to-do is said over whatever else, for its while, unless it is done.
           if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away)) pinned = null;
           if (pinned) step = pinned.step;
+          // (Slice 04) "Grow something for it": the Orchard's plot is pencilled on the ground beside her houses, the
+          // pale ghost of where it fits, as the note comes up (once a town change; she may pencil another herself).
+          if (step?.id === 'stall-empty' && pencilOn(o.stage)?.entry !== 'orchard' && penKey !== o.game.world.blocks.size) {
+            penKey = o.game.world.blocks.size;
+            pencilEntry(o.stage, 'orchard');
+          }
           // (Home 06a4) The first dawn is not called while the lantern's note is still to be read.
           holdDawn(o.stage, !off && dawnWaits(now, progress));
         } catch (error) {

@@ -1,7 +1,7 @@
 // Offered in turn (Home 03): each thing is offered once the idea before it is known. Owner: Home. Pure.
 //
-//   Orchard                                  once `people`
-//   Stall                                    once `orchard` (an old save that knows gold has had its stall)
+//   Stall                                    from the start (Slice 04: the first thing asked after the roof)
+//   Orchard                                  once `people`, or once a Stall stands (it is what the Stall sells)
 //   Sawpit, Wheat field, Windmill, Bakery,
 //   Fisher's pier, Inn                       once `buying`
 //   then three at a time (LATER), from LATER_FROM people: the next three once two of the last three are built.
@@ -23,7 +23,6 @@ export interface OfferFacts {
 /** The first things, each with the idea it waits for. */
 const FIRST: Readonly<Record<string, Idea>> = {
   orchard: 'people',
-  stall: 'orchard',
   sawpit: 'buying',
   'wheat-field': 'buying',
   windmill: 'buying',
@@ -41,11 +40,13 @@ export const LATER: readonly (readonly string[])[] = [
 
 /** Whether `thing` (a producer kind, almanac entry or special piece) is offered: undefined when it is not one offered in turn. */
 export function offered(thing: string, f: OfferFacts): boolean | undefined {
+  if (thing === 'stall') return true;
+  if (thing === 'orchard' && f.built.has('stall')) return true;
   const first = FIRST[thing];
   const group = LATER.findIndex((g) => g.includes(thing));
   if (first === undefined && group < 0) return undefined;
   if (f.built.has(thing)) return true;
-  if (first !== undefined) return f.knows(first) || (thing === 'stall' && f.knows('gold'));
+  if (first !== undefined) return f.knows(first);
   if (f.people < LATER_FROM.people) return false;
   for (let i = 1; i <= group; i++) if (LATER[i - 1]!.filter((k) => f.built.has(k)).length < 2) return false;
   return true;

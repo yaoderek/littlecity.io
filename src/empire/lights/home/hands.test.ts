@@ -4,7 +4,6 @@ import { describe, expect, test } from 'vitest';
 import { keyX, keyZ } from '@/core/grid';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire } from '../../lights-api';
-import { FIRST_DARK } from '../sky';
 import { knowingGold, play, played, town } from '../testing';
 import { HANDS, RIPEN, TOWN_DAY } from '../tuning';
 
@@ -153,25 +152,4 @@ describe('lend a hand', () => {
     expect(e.knows('orchard')).toBe(true);
   });
 
-  test('in the first night the spars are hands; a spar lent feeds the fire, as feedSpar does', () => {
-    const e = createEmpire(1, null, 0);
-    e.setFire(24, 24);
-    played((b) => b.house(10, 10, { w: 2, d: 1 }), e);
-    expect(e.sparsAt().length).toBe(5);
-    expect(e.hands().some((h) => h.kind === 'spar')).toBe(false); // not dark yet
-    play(e, FIRST_DARK + 1);
-    const spars = e.hands().filter((h) => h.kind === 'spar');
-    expect(spars.length).toBe(5);
-    // Before gold, the barrel is a Block.
-    expect(spars[0]!.pays).toEqual({ gold: 0, blocks: 1 });
-    const blocks = e.blocks;
-    expect(e.lend(spars[0]!.key)).not.toBeNull();
-    expect(e.lent(spars[0]!.key)).toEqual({ gold: 0, blocks: 1 });
-    expect(e.blocks).toBe(blocks + 1);
-    expect(e.spars).toBe(4);
-    expect(e.sparsAt().some((s) => s.key === spars[0]!.key)).toBe(false);
-    expect(e.feedSpar()).toBe('survivor');
-    expect(e.spars).toBe(3);
-    expect(e.sparsAt().length).toBe(3);
-  });
 });

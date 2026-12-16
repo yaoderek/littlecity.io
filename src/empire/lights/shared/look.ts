@@ -1,7 +1,7 @@
 // The look (see()): what the town is now, read from the world, its shape and dressing, and the light. Every
 // area's standing things are found here in one pass, in a fixed order. Owner: Platform.
 
-import { type CellKey, key, keyX, keyZ } from '@/core/grid';
+import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
@@ -144,6 +144,12 @@ export function installLook(ctx: Ctx): void {
     if (owed !== s.bridgeCharged) {
       s.gold = Math.max(0, s.gold - (owed - s.bridgeCharged));
       s.bridgeCharged = owed;
+    }
+    // (Slice 04) Her Docks cost gold besides their Block (sea/rules.ts `dockCharge`).
+    if (ctx.isWater) {
+      let docks = 0;
+      for (const [c, b] of w.blocks) if (b.kind === 'dock' && keyY(c) === 0 && !b.ruin && !isWorlds(b.seq, s) && own.mine([c])) docks++;
+      ctx.dockCharge(docks);
     }
     // Trees the woodcutter may fell: in the light, not part of a producer (an orchard's trees) and not a find's
     // good timber (that is salvage's).

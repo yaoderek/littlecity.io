@@ -12,7 +12,6 @@
 // ./boat.ts `boatLog`) is added by giving `todoRows` more stops: see `boatStops`, which makes one stop per
 // rules' step. Anything with an id, a done and a short order can join, at its place in the story.
 
-import { SHAPE_ENTRY, PAY } from '@/life/lights/home/first-shape/first-shape.rules';
 import type { Good } from '../api';
 import lines from '../logbook.lines';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -24,7 +23,8 @@ import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
 import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
-import { cardLine, cardStop, firstStep, peopleShort, STEPS, type Facts, type Step } from './steps';
+import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
+import half from './half-hour.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
 export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true };
@@ -70,8 +70,12 @@ export interface TodoRow {
 }
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
+const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 
-/** The story from landfall to the beacon, in order. The boat's steps go in where `BOAT` stands. */
+/**
+ * The story from landfall to the open sea, in order (Slice 04, the first half hour: ./half-hour.ts). Each stop is
+ * one of the guide's steps; the boat's own list (`boatStops`) is no longer put in, the mend and the dock are here.
+ */
 export const STOPS: readonly TodoStop[] = [
   {
     id: 'roof',
@@ -82,50 +86,80 @@ export const STOPS: readonly TodoStop[] = [
     cost: () => ({ blocks: 1 }),
   },
   {
-    id: 'second',
-    steps: ['second'],
-    done: (f) => f.shapes >= 1 || f.chapter > 2,
-    text: () => lines.line('logbook.second'),
-    picture: () => ({ entry: SHAPE_ENTRY.beside }),
-    cost: () => ({ blocks: 1 }),
-    pays: () => ({ blocks: PAY.first }),
-  },
-  {
     id: 'stall',
-    steps: ['stall-buy', 'stall-place'],
+    steps: ['stall'],
     done: (f) => stallUp(f) || f.chapter > 2,
-    text: () => lines.line('logbook.stall'),
+    text: () => half.line('half.log-stall'),
     picture: () => ({ icon: 'stall' }),
     cost: (f) => (!f.stall ? null : f.stall.blocks != null ? { blocks: f.stall.blocks } : { gold: f.stall.price }),
     pays: () => ({ gold: true }),
   },
   {
-    id: 'block',
-    steps: ['buy-block'],
-    done: (f) => f.knows.buying || f.chapter > 2,
-    text: () => lines.line('logbook.block'),
-    picture: () => ({ block: true }),
-    cost: (f) => (f.blockPrice > 0 ? { gold: f.blockPrice } : null),
-    pays: () => ({ blocks: 1 }),
+    id: 'grow',
+    steps: ['stall-empty'],
+    done: (f) => selling(f) || f.orchards > 0 || f.chapter > 2,
+    text: () => half.line('half.log-grow'),
+    picture: () => ({ entry: 'orchard' }),
+    pays: () => ({ good: 'apples' }),
   },
   {
-    id: 'people',
-    steps: ['homes', 'town-homes'],
-    want: (f) => f.chapter <= 2,
-    done: (f) => !peopleShort(f) || f.chapter > 2,
-    text: (f) => lines.line('logbook.people', { n: Math.max(1, 12 - f.people) }),
-    picture: () => ({ icon: 'people' }),
-    cost: () => ({ blocks: 1 }),
+    id: 'mend',
+    steps: ['boat-mend'],
+    want: (f) => f.chapter >= 2,
+    done: (f) => f.boat.repaired,
+    text: () => half.line('half.log-mend'),
+    picture: () => ({ icon: 'mend' }),
+    cost: (f) => ({ gold: f.boat.cost }),
   },
-  // (Chapter 3: the boat's four steps go here: `boatStops`.)
   {
-    id: 'beacon',
-    steps: ['beacon'],
+    id: 'dock',
+    steps: ['dock'],
+    want: (f) => f.chapter >= 2,
+    done: (f) => f.boat.repaired && f.boat.pier === true,
+    text: () => half.line('half.log-dock'),
+    picture: () => ({ icon: 'dock' }),
+    cost: (f) => ({ blocks: 3, gold: 3 * (f.dockGold ?? 0) }),
+  },
+  {
+    id: 'dock-click',
+    steps: ['dock-click'],
     want: (f) => f.chapter >= 3,
+    done: (f) => f.seen.has('dock') || f.taught.has('dock-click') || f.yards > 0,
+    text: () => half.line('half.log-click'),
+    picture: () => ({ icon: 'dock' }),
+  },
+  {
+    id: 'yard',
+    steps: ['yard-part'],
+    want: (f) => f.chapter >= 3,
+    done: (f) => f.yards > 0,
+    text: () => half.line('half.log-yard'),
+    picture: () => ({ entry: 'shipyard' }),
+    cost: (f) => ({ blocks: 32, gold: 20 * (f.dockGold ?? 0) }),
+  },
+  {
+    id: 'ship',
+    steps: ['yard-ship'],
+    want: (f) => f.chapter >= 3,
+    done: (f) => f.ships > 0,
+    text: () => half.line('half.log-ship'),
+    picture: () => ({ boat: true }),
+  },
+  {
+    id: 'helm',
+    steps: ['fleet-helm'],
+    want: (f) => f.chapter >= 3,
+    done: (f) => f.seen.has('helm') || f.taught.has('fleet-helm'),
+    text: () => half.line('half.log-helm'),
+    picture: () => ({ boat: true }),
+  },
+  {
+    id: 'sail-out',
+    steps: ['sail-out'],
+    want: (f) => f.chapter >= 3 && f.ships > 0,
     done: (f) => f.seen.has('relit') || f.chapter > 3,
-    text: () => lines.line('logbook.beacon'),
+    text: (f) => half.line(f.sailTo === 'wreck' ? 'half.sail-wreck' : f.sailTo === 'beacon' ? 'half.sail-beacon' : 'half.log-sail'),
     picture: () => ({ icon: 'lighthouse' }),
-    cost: (f) => (f.beaconPrice > 0 ? { gold: f.beaconPrice } : null),
   },
 ];
 
@@ -181,10 +215,9 @@ export function showStops(): TodoStop[] {
   return todosOf().map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}) }));
 }
 
-/** The whole story now: the stops in order, the boat's in their place (before the beacon), the town in sight's after, then the shows' own. */
-export function storyOf(f: Facts, more: readonly TodoStop[] = boatStops(f)): TodoStop[] {
-  const at = STOPS.findIndex((s) => s.id === 'beacon');
-  return [...STOPS.slice(0, at), ...more, ...STOPS.slice(at), ...townStops(), ...showStops()];
+/** The whole story now: the stops in order, `more` after them, the town in sight's after, then the shows' own. */
+export function storyOf(_f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
+  return [...STOPS, ...more, ...townStops(), ...showStops()];
 }
 
 const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({

@@ -1,11 +1,11 @@
 // The great lights the rules give the town (design 6): the landing's fire, relit beacons, beaten forts' beacons.
 // Owner: Platform.
 
-import { BEACON_REACH, FIRE_REACH, greatLighthouseReach, type Light } from '../../light';
+import { BEACON_REACH, greatLighthouseReach, type Light } from '../../light';
 import { CHAIN, GREAT } from '../lighthouses/tuning';
 import { takenLight, takenOf } from '../places/taken';
 import type { Empire, NationId } from '../../lights-api';
-import { FIRE_LEVELS, FORT_REACH } from '../tuning';
+import { FIRE_LEVELS, FIRE_START_REACH, FORT_REACH } from '../tuning';
 import type { Ctx } from './context';
 
 /** A relit beacon's great light (design 6: reach 16; the Great one's clears greatLighthouseReach of the map). */
@@ -17,7 +17,7 @@ export function installLight(ctx: Ctx): void {
     return { id: `fort:${f.id}`, x: f.x, z: f.z, great: true, reach: FORT_REACH };
   }
   function fireReach(): number {
-    return s.fire.level > 0 ? FIRE_LEVELS[s.fire.level - 1]!.reach : FIRE_REACH;
+    return s.fire.level > 0 ? FIRE_LEVELS[s.fire.level - 1]!.reach : FIRE_START_REACH;
   }
   /** The landing's fire as a great light, once it is known where it stands. */
   function fireLight(): Light | null {

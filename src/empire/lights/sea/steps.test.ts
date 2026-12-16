@@ -1,6 +1,5 @@
 // Sea order 15: a pier before the mend, and the first boat's steps said once by the rules.
 import { describe, expect, test } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { key } from '@/core/grid';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type BoatStep, type Empire } from '../../lights-api';
@@ -36,46 +35,32 @@ const facts = (f: Partial<BoatFacts>): BoatFacts => ({ chapter: 3, gold: 0, repa
 const at = (steps: BoatStep[], name: BoatStep['step']) => steps.find((s) => s.step === name)!;
 
 describe('the steps, said once (pure)', () => {
-  test('in order: a pier, the mend, the lamp oil, casting off; none before chapter 3', () => {
+  test('(Slice 04) in order: the mend, her pier, casting off; none before chapter 3', () => {
     expect(boatSteps(facts({ chapter: 2 }))).toEqual([]);
-    expect(boatSteps(facts({})).map((s) => s.step)).toEqual(['pier', 'mend', 'oil', 'cast-off']);
+    expect(boatSteps(facts({})).map((s) => s.step)).toEqual(['mend', 'pier', 'cast-off']);
   });
 
-  test('no pier: the pier is to build, the mend stopped by it, the oil and casting off by the mend', () => {
+  test('unmended: the mend first, at the wreck, no pier needed; her pier and casting off wait for it', () => {
     expect(boatSteps(facts({ gold: 1000 }))).toEqual([
-      { step: 'pier', done: false, gold: 0, stop: null, short: 0 },
-      { step: 'mend', done: false, gold: 150, stop: 'no-pier', short: 0 },
-      { step: 'oil', done: false, gold: 60, stop: 'unmended', short: 0 },
+      { step: 'mend', done: false, gold: 150, stop: null, short: 0 },
+      { step: 'pier', done: false, gold: 0, stop: 'unmended', short: 0 },
       { step: 'cast-off', done: false, gold: 0, stop: 'unmended', short: 0 },
     ]);
   });
 
-  test('a pier, gold short: the mend says by how much', () => {
-    const s = boatSteps(facts({ pier: true, gold: 110 }));
-    expect(at(s, 'pier').done).toBe(true);
-    expect(at(s, 'mend')).toEqual({ step: 'mend', done: false, gold: 150, stop: 'gold', short: 40 });
+  test('gold short: the mend says by how much', () => {
+    expect(at(boatSteps(facts({ gold: 110 })), 'mend')).toEqual({ step: 'mend', done: false, gold: 150, stop: 'gold', short: 40 });
   });
 
-  test('a pier and the gold: nothing stops the mend', () => {
-    expect(at(boatSteps(facts({ pier: true, gold: 150 })), 'mend').stop).toBeNull();
-  });
-
-  test('mended: the oil short of gold, then bought; casting off wants the oil, then is free', () => {
-    const short = boatSteps(facts({ pier: true, repaired: true, gold: 20 }));
-    expect(at(short, 'mend').done).toBe(true);
-    expect(at(short, 'oil')).toEqual({ step: 'oil', done: false, gold: 60, stop: 'gold', short: 40 });
-    expect(at(short, 'cast-off').stop).toBe('no-oil');
-    const oil = boatSteps(facts({ pier: true, repaired: true, oil: true }));
-    expect(at(oil, 'oil').done).toBe(true);
-    expect(at(oil, 'cast-off')).toEqual({ step: 'cast-off', done: false, gold: 0, stop: null, short: 0 });
+  test('mended, no pier: the pier is next, casting off waits for it; then free', () => {
+    const s = boatSteps(facts({ repaired: true, oil: true }));
+    expect(at(s, 'pier')).toMatchObject({ done: false, stop: null });
+    expect(at(s, 'cast-off').stop).toBe('no-pier');
+    expect(at(boatSteps(facts({ repaired: true, oil: true, pier: true })), 'cast-off').stop).toBeNull();
   });
 
   test('once she has cast off the call gives nothing more', () => {
-    expect(boatSteps(facts({ pier: true, repaired: true, oil: true, sailed: true }))).toEqual([]);
-  });
-
-  test("a mended boat's pier step is done with no pier standing", () => {
-    expect(at(boatSteps(facts({ repaired: true })), 'pier').done).toBe(true);
+    expect(boatSteps(facts({ repaired: true, pier: true, oil: true, sailed: true }))).toEqual([]);
   });
 });
 
@@ -160,94 +145,34 @@ describe('her pier as the rules find it', () => {
   });
 });
 
-describe('a pier first (the rules on a real town)', () => {
-  test('no pier at home: the mend is refused, `boat.pier` false, the steps say build a pier', () => {
+describe('(Slice 04) the mend first (the rules on a real town)', () => {
+  test('no pier at home: the mend is taken where she lies, with her lamp oil; her pier is next', () => {
     const e = coast(1000, house);
     expect(e.boat.pier).toBe(false);
-    expect(e.repairBoat()).toBe(false);
-    expect(e.boat.repaired).toBe(false);
-    expect(e.gold).toBe(1000);
-    const s = e.boatSteps();
-    expect(at(s, 'pier').done).toBe(false);
-    expect(at(s, 'mend').stop).toBe('no-pier');
+    expect(e.repairBoat()).toBe(true);
+    expect(e.boat.repaired).toBe(true);
+    expect(e.kit.oil).toBe(true);
+    expect(e.gold).toBe(1000 - BOAT_REPAIR);
+    expect(e.boatSteps().find((s) => !s.done)?.step).toBe('pier');
   });
 
-  test('a pier at home with water at its end: the mend is taken, the steps move on', () => {
-    const e = coast(BOAT_REPAIR + 10, (b) => (house(b), pier(b)));
+  test('gold short: the mend is refused', () => {
+    const e = coast(BOAT_REPAIR - 1, house);
+    expect(e.repairBoat()).toBe(false);
+    expect(e.boat.repaired).toBe(false);
+  });
+
+  test('a pier at home with water at its end: her pier step is done; casting off is free', () => {
+    const e = coast(1000, (b) => (house(b), pier(b)));
     expect(e.boat.pier).toBe(true);
-    expect(at(e.boatSteps(), 'mend').stop).toBeNull();
     expect(e.repairBoat()).toBe(true);
-    const s = e.boatSteps();
-    expect(s.map((x) => x.done)).toEqual([true, true, false, false]);
-    expect(e.gold).toBeLessThan(KIT.oil);
-    expect(at(s, 'oil')).toMatchObject({ stop: 'gold', short: KIT.oil - e.gold });
+    expect(e.boatSteps().find((s) => !s.done)?.step).toBe('cast-off');
+    expect(e.castOff('first', true)).toBeNull();
+    expect(e.boatSteps()).toEqual([]);
   });
 
   test('a pier whose end runs dry is no pier for her', () => {
     const e = coast(1000, (b) => (house(b), pier(b)), (x, z) => isSea(x, z) && z < 39);
     expect(e.boat.pier).toBe(false);
-    expect(e.repairBoat()).toBe(false);
-  });
-
-  test('the whole chain: pier, mend, oil, cast off, then nothing more', () => {
-    const e = coast(BOAT_REPAIR + KIT.oil, (b) => (house(b), pier(b)));
-    expect(e.castOff()).toBe('unmended');
-    expect(e.repairBoat()).toBe(true);
-    expect(e.castOff()).toBe('no-oil');
-    expect(e.fitOut('oil')).toBe(true);
-    expect(e.castOff()).toBeNull();
-    expect(e.boatSteps().map((x) => x.done)).toEqual([true, true, true, false]); // asked, not gone
-    expect(e.castOff('first', true)).toBeNull();
-    expect(e.boatSteps()).toEqual([]);
-    // Kept in the save.
-    const again = createEmpire(1, e.snapshot(), 0);
-    expect(again.boatSteps()).toEqual([]);
-    expect(again.boat.repaired).toBe(true);
-  });
-
-  test('a rules-only Empire (not told where the sea is) has no pier to judge: the mend is not refused for one', () => {
-    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, chapter: 3, gold: BOAT_REPAIR }, 0);
-    expect(e.boat.pier).toBe(true);
-    expect(e.repairBoat()).toBe(true);
-  });
-});
-
-describe('no town is stranded', () => {
-  const old = (): Record<string, unknown> => JSON.parse(readFileSync(new URL('./fixtures/save-2026-12-13.json', import.meta.url), 'utf8')) as Record<string, unknown>;
-
-  test('a save mended before this order stays mended and sails with no pier standing; its steps read done', () => {
-    const e = coast(500, house, isSea, old());
-    expect(e.boat.pier).toBe(false);
-    expect(e.boat.repaired).toBe(true);
-    expect(e.repairBoat()).toBe(false); // already mended: nothing taken
-    expect(e.castOff()).toBeNull();
-    expect(e.castOff('first', true)).toBeNull();
-    expect(e.boatSteps()).toEqual([]);
-  });
-
-  test('a mended save with no oil yet: the pier and the mend read done, the oil is next', () => {
-    const o = old();
-    const e = coast(500, house, isSea, { ...o, sea: { kit: { oil: false } } });
-    expect(e.boat.repaired).toBe(true);
-    expect(e.boatSteps().map((x) => [x.step, x.done])).toEqual([
-      ['pier', true],
-      ['mend', true],
-      ['oil', false],
-      ['cast-off', false],
-    ]);
-    expect(e.fitOut('oil')).toBe(true);
-    expect(e.castOff('first', true)).toBeNull();
-    expect(e.boatSteps()).toEqual([]);
-  });
-
-  test('a save not yet mended, with no pier: it gets the pier step', () => {
-    const o = old();
-    const e = coast(500, house, isSea, { ...o, boatRepaired: false, sea: undefined, chapter: 3 });
-    expect(e.boat.repaired).toBe(false);
-    const s = e.boatSteps();
-    expect(at(s, 'pier').done).toBe(false);
-    expect(at(s, 'mend').stop).toBe('no-pier');
-    expect(e.repairBoat()).toBe(false);
   });
 });

@@ -1338,7 +1338,7 @@ export function startSea(host: SeaHost): Sea {
       }
       stepTow(dt);
       const asked = boatStep()?.step ?? null;
-      setBringingIn(!voyage.repaired && asked === 'mend' && !atPier);
+      setBringingIn(false);
       if (layer.dataset.boat !== (asked ?? '')) layer.dataset.boat = asked ?? '';
       const wrecked = !away && !voyage.repaired && empire.chapter >= 3 && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
@@ -1348,7 +1348,10 @@ export function startSea(host: SeaHost): Sea {
       const marked = lies && wrecked && asked === 'pier' ? markedBox(r) : null;
       place(pierB, lies ? { x: lies.x, y: lies.y + 1.7, z: lies.z } : null, wrecked && asked === 'pier', 100, 0, marked ? [marked.x, marked.top - 2] : null);
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
-      place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked !== 'pier' && atPier, 100, 16);
+      // (Slice 04) The hammer stands over her where she lies, on the sand: the mend comes before any pier.
+      place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked === 'mend', 100, 16);
+      // (Slice 04) The lamp oil comes aboard with the mend: no crate is laid for it.
+      if (empire.kit.oil) kitAboard.oil = true;
       const top = drawnBoat(view.stage);
       // (Platform 13) The wheel says its act.
       fill(wheelB, seaLines.line('sea.take-helm'));

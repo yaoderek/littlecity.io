@@ -12,7 +12,6 @@ import saved from '../sea/fixtures/save-2026-12-13.json';
 import type { Found } from './gold';
 import { workDoors, type Home, type Walks } from './staff';
 import { play, town } from '../testing';
-import { BOAT_EVERY, JOIN, STANDING } from '../tuning';
 
 const at = (x: number, z: number): CellKey => key(x, 1, z);
 const piece = (kind: Found['kind'], x: number, z: number, age: number): Found => ({ key: `${kind}@${x}`, kind, anchor: at(x, z), at: at(x, z), base: 1, age, cells: [at(x, z)], structure: null });
@@ -113,36 +112,6 @@ describe('every place works and pays the moment it stands (Home 12)', () => {
     }
   });
 
-  test("a new town's places pay, with nobody living there yet; its worker stands at its own place", () => {
-    // The player's second town is one that joined the empire (asked and paid for, Neighbours 02) more than
-    // FLAG_TOWN.apart from the landing; the Flag that once founded one is cut (Slice 03b).
-    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const towns0 = { kin: { met: true, standing: STANDING.friendly } };
-    const e = createEmpire(1, { ...base, chapter: 5, baseSeq: 1, gold: JOIN.prices[0], towns: towns0, content: { '@home': { once: ['gold', 'buying'], sold: true } } }, 0);
-    e.setFire(6, 6);
-    e.setTowns([{ id: 'kin', name: 'Kin', x: 42, z: 42, landmass: 0, seed: 5, makes: 'wool', wants: 'apples' }]);
-    const t = town((b) => {
-      b.house(6, 8, { w: 4, d: 2 }); // the landing: 4 people
-      b.put('stall', 8, 12);
-      b.put('stall', 40, 40); // the new town has a stall and nobody yet
-    });
-    e.see(t.world, t.shape, t.dressing, null);
-    expect(e.homeTowns().length).toBe(1); // not joined yet: one town, the landing
-    expect(e.askToJoin('kin')).toBe(true);
-    e.see(t.world, t.shape, t.dressing, null);
-    play(e, BOAT_EVERY);
-    const towns = e.homeTowns();
-    expect(towns.length).toBe(2);
-    expect(towns[1]).toMatchObject({ people: 0, homes: 0 });
-    const stalls = places(e).filter((p) => p.kind === 'stall');
-    expect(stalls.length).toBe(2);
-    for (const s of stalls) {
-      expect(s.staffed, why(e)).toBe(true);
-      expect(s.rate, why(e)).toBeGreaterThan(0);
-    }
-    const theirs = stalls.find((s) => s.key.endsWith(`@${key(40, 1, 40)}`)) ?? stalls[1]!;
-    expect(theirs.worker).toBe(theirs.at);
-  });
 
   test('a hand is still lent with every place at work: the places take nobody from home', () => {
     const e = known(0);

@@ -141,19 +141,6 @@ describe('offered in turn', () => {
     people: o.people ?? 0,
     built: o.built ?? new Set(),
   });
-  test('orchard once people; stall once orchard; the buying six (the pier and inn with them since the first chain was cut)', () => {
-    expect(offered('orchard', facts())).toBe(false);
-    expect(offered('orchard', facts({ ideas: ['people'] }))).toBe(true);
-    expect(offered('stall', facts({ ideas: ['people'] }))).toBe(false);
-    expect(offered('stall', facts({ ideas: ['orchard'] }))).toBe(true);
-    for (const k of ['sawpit', 'wheat-field', 'windmill', 'bakery', 'pier', 'inn']) {
-      expect(offered(k, facts({ ideas: ['orchard'] }))).toBe(false);
-      expect(offered(k, facts({ ideas: ['buying'] }))).toBe(true);
-    }
-    // What is built stays offered (an old save loses nothing); what is not offered in turn is not judged.
-    expect(offered('pier', facts({ built: new Set(['pier']) }))).toBe(true);
-    expect(offered('house', facts())).toBeUndefined();
-  });
 
   test('the later producers from 12 people, three at a time, two of the last three built; the Flag is offered no more', () => {
     expect(offered('flag', facts({ people: 40 }))).toBeUndefined();
@@ -167,16 +154,6 @@ describe('offered in turn', () => {
     expect(offered('theatre', facts({ ...flagged, built: new Set(['paddock', 'hives', 'barn', 'smithy']) }))).toBe(true);
   });
 
-  test('the empire: no Stall before the orchard; suggestions keep to what is offered', () => {
-    const e = createEmpire(1, null, 0);
-    played((b) => b.house(10, 10, { w: 4, d: 2 }), e);
-    play(e, BOAT_EVERY * 3);
-    expect(e.knows('people')).toBe(true);
-    expect(e.specials().some((x) => x.piece === 'stall')).toBe(false);
-    expect(e.suggestions().some((x) => x.entry === 'orchard')).toBe(true);
-    expect(e.suggestions().some((x) => x.entry === 'pier')).toBe(false);
-    // (After the orchard, the Stall: chapters.test.ts, chapter 2's tray.)
-  });
 });
 
 describe('seen', () => {

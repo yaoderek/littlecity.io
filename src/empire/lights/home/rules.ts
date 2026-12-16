@@ -253,7 +253,9 @@ export function installHome(ctx: Ctx): void {
     ctx.list = ctx.found.map((p) => {
       const on = staffed.has(p.key);
       const marketDay = ctx.bigOn.market !== undefined && p.plaza === ctx.bigOn.market && (p.kind === 'stall' || p.kind === 'shop' || p.kind === 'inn' || p.kind === 'bakery');
-      const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * factorOf(p.key) * (marketDay ? BIG.marketMultiplier : 1) : 0;
+      // (Slice 04) A Stall with nothing reaching it has nothing to sell: it earns only once a good arrives.
+      const base = p.kind === 'stall' && !bonus.has(p.key) ? 0 : p.base;
+      const r = on ? (base + (bonus.get(p.key) ?? 0)) * factorOf(p.key) * (marketDay ? BIG.marketMultiplier : 1) : 0;
       ctx.rate += r;
       return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null, waiting: on ? (ctx.waiting.get(p.key) ?? 0) : 0 };
     });
