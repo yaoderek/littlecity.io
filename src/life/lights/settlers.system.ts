@@ -13,15 +13,28 @@
 // (`aboardOn`), so it ticks up as each steps onto the sand. A `settlers` with no `boat` before it (older rules)
 // launches a skiff from far out as before.
 //
+// Sea 23 (Derek, 2026-12-15: "it phases through everything. It doesn't even sail like a normal boat does"): she sails
+// as the town's other craft do. Her way in is laid round whatever is solid on the water (land, a pier, a quay, a span:
+// the trader's `SeaRoute.round`, Sea 19b), and the Keeper (Sea 18) takes her round or holds her clear of every hull
+// afloat (her boat lying at her berth too); her bow comes round at a boat's rate, she eases up to the sand, heels a
+// little to the wind and out of a turn, and leaves rings of wake. Going, she backs off, comes about as she gathers way
+// and sails out along her way. A shore for her is never beside a dock (`findLandfall`: a block on the water is no water).
+//
 // Caps: skiffs at sea at once 2 (1 at the rough levels; more wait their turn); people drawn per skiff 6
 // (4 on a phone, 3 at the rough levels: the counts already hold the rest).
 
-import { CELL_H, DIR4, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { CELL_H, DIR4, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { SKIFF_SEATS, skiffMesh } from '@/parts/lights/landfall';
+import { hullOf, type Afloat, type HullBox } from '@/empire/voyage/sailing';
+import { Keeper, laneOf } from '@/empire/voyage/keepoff';
+import { wakeRing } from '@/life/boats/afloat';
+import { SeaRoute } from './towns/trader';
+import { seaOf } from './sea/show';
+import { rough } from './view';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
-import { easeInOut, easeOut } from '../motion/ease';
+import { easeOut } from '../motion/ease';
 import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { nodeCentre } from '../people/walk';
@@ -42,6 +55,13 @@ const SPEED = 1.6;
 export const STAND = 2.4;
 const STAND_APART = 0.5;
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+/** (Sea 23) Her rectangle on the water (the skiff mesh is about 1.9 long), as the Keeper and the laying round take it. */
+export const SKIFF_LONG = 2;
+export const SKIFF_BEAM = 0.8;
+/** (Sea 23) How quickly her bow comes round to her way (the Keeper's turn, 1/s), how she gathers way going out (columns/s²), how far she backs off the sand. */
+const TURN = 1.4;
+const GATHER = 0.6;
+const BACK = 1.2;
 const M = new Array<number>(16).fill(0);
 
 /** Where a skiff comes to: its berth in the water, its heading there, and the shore point people step onto. */
@@ -62,7 +82,9 @@ export interface Landfall {
  * one is taken: the nearest `side` when one is given (the fire: the town's own bank), else the next nearest the cove.
  */
 export function findLandfall(shape: ShapePlan, cove: P2, avoid: P2 | null, ok: (x: number, z: number) => boolean = () => true, r = 9, side: P2 | null = null): Landfall | null {
-  const water = (x: number, z: number): boolean => !isLand(shape, x, z);
+  // (Sea 23) A dock, a pier or a quay on the water is no water for her: she never lands beside one nor comes in through it.
+  const blocks = shape.world.blocks;
+  const water = (x: number, z: number): boolean => !isLand(shape, x, z) && !blocks.has(key(Math.floor(x), 0, Math.floor(z)));
   const found: { x: number; z: number; d: number; dir: number }[] = [];
   const cx = Math.floor(cove.x), cz = Math.floor(cove.z);
   for (let dz = -r; dz <= r; dz++) {
@@ -145,6 +167,15 @@ interface Skiff {
   turn: number;
   /** Home 05b: she is the boat that was promised, and this is her bow lantern (posed with her hull, let go with her). */
   lamp?: BowLamp;
+  /** (Sea 23) Her way in, straight from far out to the berth; as laid round what is solid now; the Keeper that sails her on it. */
+  way: SeaRoute;
+  laid: SeaRoute | null;
+  keep: Keeper | null;
+  /** (Sea 23) Her way through the water now (columns a second), her yaw a frame ago, her heel as drawn, wake laid since the last ring. */
+  v: number;
+  lastYaw: number;
+  heel: number;
+  wake: number;
 }
 
 interface State {
@@ -270,7 +301,44 @@ function launch(st: State, q: { n: number; landsIn: number | null; counted: bool
     people.push({ w, seat: i, at: 'aboard', door: null });
   }
   const p0 = poseAt(lf, s0);
-  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, stood: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0, lamp: waiting?.lamp });
+  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, stood: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0, lamp: waiting?.lamp, way: new SeaRoute([lf.far, lf.berth], false), laid: null, keep: null, v: speed, lastYaw: lf.yaw, heel: 0, wake: 0 });
+}
+
+/** (Sea 23) Every other hull afloat she keeps off: the voyage's craft, and her boat lying idle at her berth (drawn there). */
+function hullsFor(st: State): HullBox[] {
+  const v = seaOf(st.stage)?.voyage;
+  if (!v || typeof v.afloat !== 'function') return [];
+  const out: Afloat[] = v.afloat();
+  if (v.repaired && !out.some((h) => h.what === 'first')) {
+    const [long, beam] = hullOf('first');
+    out.push({ what: 'first', x: v.first.x, z: v.first.z, heading: v.first.heading, long, beam });
+  }
+  return out;
+}
+
+/** (Sea 23) Her way as laid round what is solid on the water now (itself where her hull fits all along it). */
+function wayOf(st: State, k: Skiff): SeaRoute {
+  const solid = seaOf(st.stage)?.voyage.solid ?? null;
+  return SeaRoute.round(k.way, solid, SKIFF_LONG, SKIFF_BEAM);
+}
+
+/**
+ * (Sea 23) A frame of her sailing along `route` toward `want` columns along it, by the Keeper (round or clear of every
+ * hull, her bow brought round at TURN): where she lies now. `back`: going out, her bow away from the shore.
+ */
+function sailOn(st: State, k: Skiff, route: SeaRoute, want: number, dt: number, back: boolean): void {
+  const lane = laneOf(route, 0, back);
+  if (!k.keep) k.keep = new Keeper(SKIFF_LONG, SKIFF_BEAM, lane, k.s, ((k.yaw * 180) / Math.PI + 180 + 360) % 360);
+  if (k.laid !== route) {
+    k.keep.onto(Math.max(0, Math.min(route.length, k.s)));
+    k.laid = route;
+  }
+  const kept = k.keep.step(lane, route.length, Math.max(0, Math.min(route.length, want)), dt, hullsFor(st), seaOf(st.stage)?.voyage.solid ?? null, TURN);
+  if (kept.held) k.v *= 0.5;
+  k.s = kept.s;
+  k.x = kept.x;
+  k.z = kept.z;
+  k.yaw = ((kept.heading - 180) * Math.PI) / 180;
 }
 
 /** Seat i of a skiff at (x, z, yaw): world point (the walker sits on the thwart). */
@@ -282,17 +350,20 @@ function seatAt(k: Skiff, i: number): Pt {
 
 function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
   const lf = k.lf;
+  const wasX = k.x, wasZ = k.z;
+  k.lastYaw = k.yaw;
   if (k.phase === 'in') {
-    // Easing in over the last few columns: it glides up to the shore and stops.
-    const left = FAR - k.s;
-    k.s = Math.min(FAR, k.s + dt * k.speed * Math.max(0.18, Math.min(1, left / 4)));
-    const p = poseAt(lf, k.s);
-    k.x = p.x;
-    k.z = p.z;
-    k.yaw = lf.yaw;
-    if (k.s >= FAR - 1e-3) {
+    // Easing in over the last few columns: she glides up to the shore and stops. (Sea 23: along her way laid round
+    // what is solid, and round or clear of every hull.)
+    const route = wayOf(st, k);
+    const end = route.length;
+    const left = end - k.s;
+    k.v = k.speed * Math.max(0.18, Math.min(1, left / 4));
+    sailOn(st, k, route, Math.min(end, k.s + dt * k.v), dt, false);
+    if (k.s >= end - 1e-3) {
       k.phase = 'off';
       k.wait = 0.8;
+      k.v = 0;
     }
   } else if (k.phase === 'off') {
     k.wait -= dt;
@@ -316,27 +387,46 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
       k.turn = 0;
     }
   } else if (k.phase === 'out') {
-    // Backs off, swings round, and sails out the way it came.
-    k.turn = Math.min(1, k.turn + dt / 3);
-    k.yaw = lf.yaw + Math.PI * easeInOut(k.turn);
+    const route = k.laid ?? wayOf(st, k);
     if (k.turn < 1) {
-      const back = easeOut(k.turn) * 1.2;
-      const p = poseAt(lf, FAR - back);
+      // Backs off the sand, stern first along the way she came, her bow still to the shore.
+      const was = k.turn;
+      k.turn = Math.min(1, k.turn + dt / 2);
+      const s = route.length - easeOut(k.turn) * BACK;
+      const p = route.at(s);
+      k.v = -((easeOut(k.turn) - easeOut(was)) * BACK) / Math.max(dt, 1e-6);
+      k.s = s;
       k.x = p.x;
       k.z = p.z;
-      k.s = FAR - back;
+      if (k.turn >= 1) {
+        // Comes about as she gathers way: her bow brought round to her way out by the Keeper.
+        k.keep = null;
+        k.v = 0;
+      }
     } else {
-      k.s = Math.max(0, k.s - dt * SPEED);
-      const p = poseAt(lf, k.s);
-      k.x = p.x;
-      k.z = p.z;
-      if (k.s <= 0) k.phase = 'gone';
+      k.v = Math.min(SPEED, k.v + GATHER * dt);
+      sailOn(st, k, route, k.s - dt * k.v, dt, true);
+      if (k.s <= 1e-3) k.phase = 'gone';
     }
   }
-  // The hull, bobbing and heeling a little (posed on twos).
+  // The hull, bobbing and heeling a little (posed on twos). (Sea 23) Under way she heels to her sail and out of a turn,
+  // eased, and her bow lifts a little with her way; lying at the sand she sits level.
   const t = onTwos(seconds, k.seed * 0.37);
-  const bob = Math.sin(t * 2.1) * 0.02, heel = Math.sin(t * 1.3) * 0.04 + (k.phase === 'off' ? 0 : 0.05);
-  k.hull.setMatrix(fly(k.x, SEA_Y - 0.02 + bob, k.z, k.yaw, 0, heel, 1, M));
+  const turning = dt > 0 ? Math.atan2(Math.sin(k.yaw - k.lastYaw), Math.cos(k.yaw - k.lastYaw)) / dt : 0;
+  const under = Math.min(1, Math.abs(k.v) / SPEED);
+  const lean = (k.phase === 'off' ? 0 : 0.05 * under) + Math.max(-0.08, Math.min(0.08, -turning * 0.06 * under));
+  k.heel += (lean - k.heel) * Math.min(1, dt * 2.5);
+  const bob = Math.sin(t * 2.1) * 0.02, heel = Math.sin(t * 1.3) * 0.03 + k.heel;
+  k.hull.setMatrix(fly(k.x, SEA_Y - 0.02 + bob, k.z, k.yaw, -0.03 * under, heel, 1, M));
+  // Rings of wake behind her as she makes way (none at the rough levels).
+  if (!rough() && Math.abs(k.v) > 0.3) {
+    k.wake += Math.hypot(k.x - wasX, k.z - wasZ);
+    if (k.wake >= 1.4) {
+      k.wake = 0;
+      const back = k.v > 0 ? -1 : 1;
+      wakeRing(st.stage, k.x + Math.sin(k.yaw) * back * 0.9, k.z + Math.cos(k.yaw) * back * 0.9, 0.25, 1.6, 2);
+    }
+  }
   k.lamp?.pose(M);
   k.boatman.at(seatAt(k, SKIFF_SEATS.length - 1), k.yaw);
   k.boatman.y += bob;
