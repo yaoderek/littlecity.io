@@ -7,6 +7,7 @@ import { BLOCK, CHART_SIZE, SLOTS } from '../chart';
 import { generateEmpireWorld, LANDING, type EmpireWorld } from '../empire-world';
 import { placeOf, poseOf, turnXZ } from '../places';
 import { REGIONS } from './index';
+import { LOOKOUT } from '../towers';
 
 afterAll(() => setMapSize(48));
 
@@ -51,7 +52,8 @@ describe('the regions’ places', () => {
 
   test.each(seeds)('seed %i: laid whole, clear of block lines and wonders, small', (seed) => {
     const { plan, world, terrain } = worldOf(seed);
-    const places = plan.places ?? [];
+    // (World 11: the lookout towers are places of the chart too, laid on their own: src/life/lights/fighting/towers.)
+    const places = (plan.places ?? []).filter((p) => p.kind !== LOOKOUT);
     expect(places.length).toBe(REGIONS.reduce((n, r) => n + r.places.length, 0));
     const perRegion = new Map<string, number>();
     for (const p of places) {
