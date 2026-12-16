@@ -22,11 +22,15 @@ import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
+import { seenOnScreen } from '@/life/lights/sea/eye';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { appView } from '@/life/lights/view';
 import { billowSails } from '@/life/lights/ships/billow';
 import { addTodos } from '@/life/lights/todo';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
+import duel from '../../duel/duel.rules';
+import fleet from '../../fleet/fleet.rules';
 import lines from './grey-navy.lines';
 import navy, { hullOfKind, NAVY, type Navy, type NavyKind, type NavyTold, type NavyView } from './grey-navy.rules';
 import './grey-navy.css';
@@ -238,7 +242,19 @@ export default defineSystem<State>({
     }
     // (The page handle, for scripts and tests: `window.__lc.greyNavy`, its rules' api.)
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
-    if (lc && lc.greyNavy !== nv) lc.greyNavy = nv;
+    if (lc && lc.greyNavy !== nv) {
+      lc.greyNavy = nv;
+      // (And where each ship afloat lies on the screen, its waterline: for scripts that aim as she does.)
+      lc.greyNavyOnScreen = () => {
+        const view = appView() as Parameters<typeof seenOnScreen>[0] | undefined;
+        return view ? nv.ships().filter((s) => !s.sunk).map((s) => ({ id: s.id, kind: s.kind, mode: s.mode, p: seenOnScreen(view, [s.x, SEA_Y + 0.4, s.z]) })) : [];
+      };
+      // (Her ships' hulls, for the same scripts: each of hers out, hits taken of hits.)
+      lc.greyNavyHers = () => {
+        const d = contentOf(empire!, duel), f = contentOf(empire!, fleet);
+        return (f?.ships() ?? []).map((s) => ({ ship: s.ship, kind: s.kind, ...(d?.hull(s.ship === 'first' ? { kind: 'first', ship: null } : { kind: s.kind, ship: s.ship }) ?? {}) }));
+      };
+    }
     // Her mission while it holds, with its hint (the logbook's hook).
     st.untodo ??= addTodos(st.stage, () => {
       const m = nv.mission();

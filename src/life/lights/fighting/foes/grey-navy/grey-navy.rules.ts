@@ -72,8 +72,8 @@ interface KindDef {
 
 export const NAVY = {
   kinds: {
-    frigate: { hits: 20, arms: { reach: 17, volley: 4, lay: 1.8, wait: 8, reload: 7 }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 2.5, wreck: { pieces: 3, gold: 60, blocks: 5 } },
-    line: { hits: 48, arms: { reach: 19, volley: 6, lay: 2.2, wait: 10, reload: 9 }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2, wreck: { pieces: 5, gold: 80, blocks: 8 } },
+    frigate: { hits: 60, arms: { reach: 17, volley: 4, lay: 2, wait: 11, reload: 10 }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 2.5, wreck: { pieces: 3, gold: 80, blocks: 6 } },
+    line: { hits: 140, arms: { reach: 19, volley: 6, lay: 2.4, wait: 13, reload: 12 }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2, wreck: { pieces: 5, gold: 120, blocks: 10 } },
   } as Record<NavyKind, KindDef>,
   /** A ship of hers within this many columns of one of its ships (inside its waters): the patrol has seen her. */
   sight: 32,
@@ -84,9 +84,9 @@ export const NAVY = {
   /** Share of its slowest ship's pace a patrol cruises at. */
   cruise: 0.7,
   /** Share of its hull left at which a ship leaves the fight for its harbour. */
-  withdraw: 0.45,
+  withdraw: 0.4,
   /** Seconds of play in harbour for a hit mended. */
-  mend: 5,
+  mend: 4,
   /** Shares of its hits taken at which a mast is shot away (the mizzen, then the foremast), and the pace each costs. */
   masts: [0.4, 0.7],
   mastPace: 0.18,

@@ -130,6 +130,8 @@ export const DUEL = {
   /** (Fighting 15) A broadside: columns between its guns along its keel, and seconds between one gun's shot and the next. */
   spread: 0.85,
   ripple: 0.11,
+  /** (Fighting 15) Each ball of a broadside strays this far besides (columns, at most): no two guns are laid alike. */
+  scatter: 0.7,
   /** (Fighting 15) Seconds of play ashore for a hit on each of her ships to be mended. */
   mend: 12,
 } as const;
@@ -290,11 +292,11 @@ export const boxOfFoe = (f: Pick<Foe, 'x' | 'z' | 'heading' | 'r' | 'long' | 'be
   return { x, z, heading, long, beam: f.beam ?? long / 3 };
 };
 
-/** (Fighting 15) A point on the water within a hull as drawn (and a hair round it). */
+/** (Fighting 15) A point on the water within a hull as drawn. */
 export const onHull = (h: HullBox, x: number, z: number): boolean => {
   const [fx, fz] = directionOf(h.heading);
   const dx = x - h.x, dz = z - h.z;
-  return Math.abs(dx * fx + dz * fz) <= h.long / 2 + 0.15 && Math.abs(-dx * fz + dz * fx) <= h.beam / 2 + 0.25;
+  return Math.abs(dx * fx + dz * fz) <= h.long / 2 && Math.abs(-dx * fz + dz * fx) <= h.beam / 2;
 };
 
 /** Her craft's key in the bag (foes.ts's). */
@@ -755,7 +757,8 @@ export default defineRules<DuelBag, Duel>({
         }
         // (Fighting 15) A broadside: gun by gun from bow to stern, each ball as far along its keel as its gun stands.
         const k = ((n - 1) / 2 - i) * DUEL.spread, at = t + i * DUEL.ripple;
-        const ball: DuelBall = { foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k, z: c.z + Math.sin(ang) * d + kz * k, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true };
+        const sa = rand(seed, 'duel', bag.shots, 's') * Math.PI * 2, sd = Math.sqrt(rand(seed, 'duel', bag.shots, 'd')) * DUEL.scatter;
+        const ball: DuelBall = { foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k + Math.cos(sa) * sd, z: c.z + Math.sin(ang) * d + kz * k + Math.sin(sa) * sd, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true };
         if (i === 0) balls.push(ball);
         else queued.push(ball);
       }
