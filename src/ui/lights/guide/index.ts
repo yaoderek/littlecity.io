@@ -30,6 +30,7 @@ import { ripeTop } from '@/life/lights/ripe.system';
 import { holdDawn } from '@/life/lights/shore/runon';
 import promisedRules from '@/life/lights/shore/promised.rules';
 import { el, iconButton } from '../../dom';
+import { icon } from '../../icons';
 import start from './start.lines';
 import type { Empire } from '../api';
 import { goldHere } from '../count';
@@ -151,6 +152,11 @@ export function createGuide(o: {
   const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next, tuck]);
   const arrow = el('div', { class: 'lc-tutor-point', attrs: { 'data-ui': 'tutor-point', 'aria-hidden': 'true', hidden: '' }, html: ARROW });
   const ring = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-ring', 'aria-hidden': 'true', hidden: '' } });
+  // (2026-12-15, Derek: "reuse the hand from the initial tutorial of the game … point you where the almanac is, the way
+  // you should click … do it for the on-screen stuff too".) Free build's tutorial hand (../../tutorial.ts, its look in
+  // ui.css), bouncing at the thing of the interface to click: from above at what is low on the screen, from below
+  // (upside down) at what is high.
+  const finger = el('div', { class: 'lc-tutor-hand lc-guide-hand', attrs: { 'data-ui': 'tutor-hand', 'aria-hidden': 'true', hidden: '' }, html: icon('point') });
   const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ghost.setAttribute('class', 'lc-tutor-ghost');
   ghost.setAttribute('data-ui', 'tutor-ghost');
@@ -174,7 +180,7 @@ export function createGuide(o: {
   ghost.style.display = 'none';
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
-  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
+  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, finger, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
   tuck.addEventListener('pointerdown', (e) => e.stopPropagation());
   // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
@@ -848,6 +854,22 @@ export function createGuide(o: {
       ring.style.borderRadius = !round || round === '0px' ? '12px' : `calc(${round.split(' ')[0]} + 4px)`;
     }
   };
+  /** The hand's fingertip at the element: on its top from above when it is low on the screen, else on its bottom from below. */
+  /** How far the note steps up out of the hand's way (px). */
+  let lift = 0;
+  const handAt = (n: HTMLElement, r0: DOMRect): void => {
+    const r = n.getBoundingClientRect();
+    const size = finger.offsetWidth || 56;
+    const x = r.left - r0.left + r.width / 2;
+    const up = r.top + r.height / 2 < r0.top + r0.height * 0.5;
+    const y = up ? r.bottom - r0.top - 2 : r.top - r0.top + 2;
+    finger.classList.toggle('lc-guide-hand-up', up);
+    // (Pointing down at the bar below the note: the note steps up out of the hand's way.)
+    const nr = note.getBoundingClientRect();
+    lift = !up && r.top >= nr.top - 4 && x + r0.left > nr.left - size && x + r0.left < nr.right + size ? size + 4 : 0;
+    // (The fingertip is at (0.475, 0.95) of the drawing; drawn upside down when pointing up: ../../tutorial.ts.)
+    place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
+  };
   const point = (): void => {
     const host = parent();
     // One note at a time (Home 05c): while the guide's note is up, the brush's own tip (the length stepper's
@@ -856,25 +878,28 @@ export function createGuide(o: {
     if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
       hide(arrow);
       hide(ring);
+      hide(finger);
       ghost.style.display = 'none';
       return;
     }
     const r0 = host.getBoundingClientRect();
-    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0;
+    lift = 0;
+    let ringOn = false, arrowOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0;
     for (const target of targets) {
       if ('ui' in target) {
         const n = visible(target.ui);
         if (!n) continue;
         ringAt(n, r0);
         ringOn = true;
+        handAt(n, r0);
+        handOn = true;
         break;
       }
       if ('over' in target) {
         const n = visible(target.over);
         if (!n) continue;
-        const r = n.getBoundingClientRect();
-        place(arrow, r.left - r0.left + r.width / 2, r.top - r0.top - 3);
-        arrowOn = true;
+        handAt(n, r0);
+        handOn = true;
         break;
       }
       const p = worldPoint(target.world);
@@ -943,10 +968,21 @@ export function createGuide(o: {
     if (look) {
       ringAt(look, r0);
       ringOn = true;
+      // (The piece to pick, or the button to press, while the ground is marked: the hand at it too.)
+      if (!handOn) {
+        handAt(look, r0);
+        handOn = true;
+      }
     }
     ring.dataset.kind = look ? 'look' : 'tap';
     if (!ringOn) hide(ring);
     if (!arrowOn) hide(arrow);
+    if (!handOn) {
+      hide(finger);
+      lift = 0;
+    }
+    const liftCss = lift > 0 && note.classList.contains('lc-tutor-in') ? `-50% -${lift}px` : '';
+    if (note.style.translate !== liftCss) note.style.translate = liftCss;
     ghost.style.display = ghostOn ? '' : 'none';
     square2.style.display = topOn ? '' : 'none';
     square3.style.display = thirdOn ? '' : 'none';

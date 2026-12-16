@@ -67,7 +67,10 @@
   height: 25px;
   margin: -27px 0 0 -10px;
 }
-.lc-tutor-point[hidden], .lc-tutor-ring[hidden] { display: none; }
+.lc-tutor-point[hidden], .lc-tutor-ring[hidden], .lc-guide-hand[hidden] { display: none; }
+/* (Free build's tutorial hand, ui.css .lc-tutor-hand, at a thing of the interface; upside down from below.) */
+.lc-guide-hand { z-index: 2; }
+.lc-guide-hand.lc-guide-hand-up .lc-icon { scale: 1 -1; animation-name: lc-tutor-bounce-up; }
 .lc-tutor-point svg { display: block; width: 100%; height: 100%; overflow: visible; animation: lc-tutor-bob 1.9s ease-in-out infinite; }
 .lc-tutor-arrow-paper { stroke: var(--lc-card); stroke-width: 6.5; }
 .lc-tutor-arrow-ink { stroke: var(--lc-ink); stroke-width: 2.4; }
