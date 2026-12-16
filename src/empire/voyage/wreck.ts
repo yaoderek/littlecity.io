@@ -2,7 +2,8 @@
 //
 // The finds draw her (src/life/lights/finds/layout.ts `wreckLay`, src/parts/lights/finds.ts `reefWreckMesh`): her middle
 // on the find's water column kept 0.4 back from the nearest land within 6 columns (her reef), her bow run up toward
-// it; the mesh at its scale runs 3.9 columns along her, its middle 0.57 astern of where she is laid, and 1.6 across.
+// it; the mesh at its scale runs 3.9 columns along her, its middle 0.57 astern of where she is laid, and 1.6 across,
+// heeled a third of a radian or more: her rail leans out a fifth of a column over the water on one side (2.0 across).
 // What a hull keeps off is that rectangle (`wreckBox`), so she lies beside the wreck she sees, never off a ring of
 // open water round it.
 //
@@ -12,7 +13,7 @@ import { rand } from '@/core/rand';
 import type { HullBox } from './sailing';
 
 /** The wreck's mesh, columns: along her, across, and how far astern of where she is laid its middle lies. */
-export const WRECK_DRAWN = { long: 3.9, beam: 1.6, astern: 0.57 } as const;
+export const WRECK_DRAWN = { long: 3.9, beam: 2.0, astern: 0.57 } as const;
 
 /** The wreck of find `f` (its water column x, z) as drawn: a rectangle (HullBox headings: CameraPose.yaw's degrees). */
 export function wreckBox(height: ArrayLike<number>, size: number, f: { id: string; x: number; z: number }, seed: number): HullBox {
