@@ -47,6 +47,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
+import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
@@ -226,7 +227,7 @@ export interface Duel {
   readonly grapnels: { foe: string; at: number; left: number } | null;
   /** What happened in the last DUEL.kept seconds. */
   readonly told: readonly Told[];
-  /** Her craft's share of its pace: 1, or 0 going down. */
+  /** Her craft's share of its pace: 1 and her sails' upgrades (Slice 05), or 0 going down. */
   craftPace(craft: FoeCraft): number;
   /** (Fighting 12) Her ship going down now (null: none). */
   readonly sinking: Sinking | null;
@@ -357,6 +358,10 @@ export default defineRules<DuelBag, Duel>({
     const atHelm = (): FoeHer | null => atHelmOf(ctx);
     const craftOf = (c?: FoeCraft): FoeCraft => c ?? atHelm()?.craft ?? FIRST;
     const hitsOn = (c: FoeCraft): number => bag.hits[craftKey(c)] ?? 0;
+    /** (Slice 05) Her upgrades (the dock card's): level 0 for a craft with none. */
+    const upOf = (c: FoeCraft) => levelsOf(s.sea?.up, craftUpKey(c));
+    /** Hits this craft takes before she sinks: her kind's, and her hull's upgrades. */
+    const ofHull = (c: FoeCraft): number => hullWith(hullOf(c.kind), upOf(c));
     /** (Fighting 12) Going down, or gone: no foe sees it, it fires no more, it keeps no way. */
     const gone = (c: FoeCraft): boolean => bag.sinking?.key === craftKey(c) || (c.ship === null && c.kind === 'first' && bag.firstLost) || sunkKeys.has(craftKey(c));
     /** Ships of her fleet sunk (not saved: they have left her ships). */
@@ -385,6 +390,7 @@ export default defineRules<DuelBag, Duel>({
       delete bag.hits[key];
       bag.grapnels = null;
       loseGuns(key);
+      dropUpgrades(s.sea?.up, craftUpKey(c)); // (Slice 05) her upgrades go down with her
       const cargo = loseCargo(c);
       if (c.ship === null && c.kind === 'first') bag.firstLost = true;
       if (her && craftKey(craftOf(her.craft)) === key) {
@@ -399,7 +405,7 @@ export default defineRules<DuelBag, Duel>({
       }
     };
     const hurt = (c: FoeCraft, n: number, boarded = false): void => {
-      const key = craftKey(c), of = hullOf(c.kind);
+      const key = craftKey(c), of = ofHull(c);
       if (gone(c)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) sink(c, boarded);
@@ -706,7 +712,8 @@ export default defineRules<DuelBag, Duel>({
       [a.chased, a.away] = [0, false];
     }
     function craftPace(c: FoeCraft): number {
-      return gone(c) ? 0 : 1;
+      // (Slice 05) Her sails' upgrades: a share more of her kind's pace, at the helm and following.
+      return gone(c) ? 0 : paceWith(upOf(c));
     }
     keepHull(ctx, gone);
     Object.assign(ctx, { craftPace });
@@ -819,7 +826,7 @@ export default defineRules<DuelBag, Duel>({
               const taken = stolenFrom(s.gold, false);
               s.gold -= taken;
               tell('boarded', f.id, taken);
-              hurt(herCraft, hullOf(herCraft.kind), true);
+              hurt(herCraft, ofHull(herCraft), true);
             }
             changed = true;
           } else if (f.boards && !bag.grapnels && gapHer <= DUEL.grapple && t >= a.off && abeam(f, on!) && square(f, on!)) {
@@ -873,7 +880,7 @@ export default defineRules<DuelBag, Duel>({
       api: {
         hull(c) {
           const k = craftOf(c);
-          return { hits: hitsOn(k), of: hullOf(k.kind), sunk: gone(k) };
+          return { hits: hitsOn(k), of: ofHull(k), sunk: gone(k) };
         },
         ring,
         rings: () => [...aims.keys()].sort().map(ring).filter((r): r is DuelRing => r !== null),

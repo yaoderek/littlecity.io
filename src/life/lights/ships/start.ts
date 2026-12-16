@@ -37,6 +37,7 @@ import { addTapTargets, hitSphere } from '../taps';
 import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
+import { addDockTaps, dockShips, dockSquares, type DockShip } from './dock';
 import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
@@ -67,6 +68,8 @@ export interface ShipsHost {
   /** A tap on a shipyard, or on a ship of the player's (the cards'). */
   openYard?(key: string): void;
   openShip?(id: number): void;
+  /** (Slice 05) A click on a dock where a ship of hers lies: the dock card on her, beside the dock square. */
+  openDock?(ship: 'first' | number, at: { x: number; y: number; z: number }): void;
   /** The interface is put away, or a job has the view. */
   busy(): boolean;
   /** The visiting trader's cog while she is under way (the Towns owner's), or null. */
@@ -99,6 +102,12 @@ export interface Ships {
   slip(key: string): number | null;
   /** A ship's masthead, or null. */
   shipTop(id: number): { x: number; y: number; z: number } | null;
+  /** (Slice 05) Her ships and where each is (the dock card's list), first boat first. */
+  dockShips(): DockShip[];
+  /** (Slice 05) Over a ship of hers (the first boat too), or null. */
+  topOf(ship: 'first' | number): { x: number; y: number; z: number } | null;
+  /** (Slice 05) Take any ship's helm, the first boat's too (false: not now). */
+  helmOf(ship: 'first' | number): boolean;
   /** (Sea 19c) Her card's line when her route is built across from shore to shore (she waits at her berth), or null. */
   way(id: number): string | null;
   /** The map's marks layer (tests). */
@@ -267,6 +276,8 @@ export function startShips(host: ShipsHost): Ships {
     }
     return out;
   });
+  // (Slice 05) A dock where a ship of hers lies: the dock card on her.
+  const offDocks = addDockTaps(view.stage, { empire: () => empire, world: () => host.world(), busy: () => host.busy(), open: (ship, at) => host.openDock?.(ship, at) });
 
   // ── the map: her route a faint dotted line, a small hull where she is ──
   const NS = 'http://www.w3.org/2000/svg';
@@ -348,6 +359,16 @@ export function startShips(host: ShipsHost): Ships {
     if (!s || s.state === 'building') return false;
     return s.kind === 'skiff' ? skiffHelm(id) || seaHelm(id) : seaHelm(id);
   };
+  /** (Slice 05) The first boat's helm: at a helm, the voyage goes over to her; else the sea's wheel takes her. */
+  const firstHelm = (): boolean => {
+    const sea = (globalThis as { __lc?: { sea?: { voyage?: Voyage | null; takeHelm?(): boolean } | null } }).__lc?.sea;
+    const v = sea?.voyage;
+    if (!v || !sea?.takeHelm) return false;
+    if (v.helm) return v.takeHelm(true);
+    // (The helm job takes the craft asked for, true being the first boat: src/empire/jobs/helm.ts takeHerHelm.)
+    if (v.craft.ship !== null) askHelm(v, true as unknown as number);
+    return sea.takeHelm();
+  };
   const launches = startLaunches({
     view,
     parent: host.parent,
@@ -393,6 +414,13 @@ export function startShips(host: ShipsHost): Ships {
     helm,
     yardTop,
     shipTop,
+    dockShips: () => dockShips(empire, dockSquares(host.world())),
+    topOf: (ship) => {
+      if (ship !== 'first') return shipTop(ship);
+      const f = dockShips(empire, null).find((x) => x.ship === 'first');
+      return f && Number.isFinite(f.x) ? { x: f.x, y: SEA_Y + 2.4, z: f.z } : null;
+    },
+    helmOf: (ship) => (ship === 'first' ? firstHelm() : helm(ship)),
     way: (id) => (fleetOf(view.stage).find((s) => s.id === id)?.walled ? wayLines.line('way.walled') : null),
     // (Sea 22b) A yard of pieces: its slip as the rules count it (six for each whole six: ../../../empire/lights/sea/
     // yard.ts), so the card never offers what the rules refuse (a slip of ten drawn is a slipway of six).
@@ -403,6 +431,7 @@ export function startShips(host: ShipsHost): Ships {
     },
     dispose() {
       offTaps();
+      offDocks();
       offJob();
       launches.dispose();
       view.setLamps?.([]);

@@ -42,6 +42,7 @@ import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { broadside, reloadOf, SHIP_WAR } from '@/empire/lights/tuning';
 import { directionOf } from '@/empire/voyage/sailing';
+import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { AIM_CLIMB, FALL_Y, MUZZLE_Y, shotOf, SHOT } from '../../fighting/blast/arc';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
 
@@ -248,15 +249,19 @@ export default defineRules<GunBag, Gun>({
     const asCraft = (c?: GunHer['craft'] | null): GunHer['craft'] => ({ kind: c?.kind ?? 'first', ship: c?.ship ?? null });
     /** The long gun's balls a side on a craft (0: none). */
     const longOf = (craft: GunHer['craft']): number => {
-      if (craft.kind === 'first') return bag.fitted ? 1 : 0;
       if (craft.kind === 'dinghy') return 0;
+      // (Slice 05) Her guns' upgrades: one more a side a level (the dock card's), on any craft, the skiff's too.
+      const more = levelsOf(s.sea?.up, craftUpKey(craft));
+      if (craft.kind === 'first') return gunsWith(bag.fitted ? 1 : 0, more);
       const all = SHIP_WAR.guns[craft.kind] ?? 0;
-      return all >= 2 ? Math.floor(all / 2) : all;
+      return gunsWith(all >= 2 ? Math.floor(all / 2) : all, more);
     };
     /** The weapons on a craft, the longest reach first (none going down: Fighting 12). */
     const armsOf = (craft: GunHer['craft']): GunKind[] => {
       if (goneOf(ctx, craft)) return [];
-      if (craft.kind === 'skiff' || craft.kind === 'dinghy') return [];
+      if (craft.kind === 'dinghy') return [];
+      // (A skiff carries no weapon of the slot; her guns' upgrades give her the long gun.)
+      if (craft.kind === 'skiff') return longOf(craft) > 0 ? [LONG] : [];
       const names = new Set(bag.fits?.[craftKey(craft)] ?? []);
       return GUNS.filter((g) => (g === LONG ? longOf(craft) > 0 : names.has(g.name) && g.fits.includes(craft.kind as GunCraft)));
     };

@@ -1,0 +1,137 @@
+// Her ships' upgrades (Slice 05, the dock card): prices in gold and blocks, three levels, saved by ship, what each
+// level does in the fight and at the helm, gone with her when she sinks, and a broken or old save.
+import { beforeAll, describe, expect, test } from 'vitest';
+import { createEmpire } from '@/empire/lights/empire';
+import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
+import duel, { DUEL } from '@/life/lights/fighting/duel/duel.rules';
+import { fleetSea } from '@/life/lights/fighting/fleet/fleet.sea';
+import gun from '@/life/lights/sea/acts/gun.rules';
+import { levelsOf, readUpgrades, UPGRADE, UPGRADE_PRICE, UPGRADE_TOP, upgradePrice } from './upgrades';
+
+beforeAll(async () => {
+  await loadContentRules();
+});
+
+/** Her mended boat and a cog (id 4) and a skiff (id 5) of hers, with gold and blocks. */
+function harbour(gold = 5000, blocks = 400) {
+  const content = [duel, gun];
+  const base = createEmpire(1, null, 0, content).snapshot() as Record<string, unknown>;
+  const ships = [
+    { id: 4, kind: 'cog', state: 'idle', startedAt: 0, yard: 'y', route: null },
+    { id: 5, kind: 'skiff', state: 'idle', startedAt: 0, yard: 'y', route: null },
+  ];
+  const e = createEmpire(1, { ...base, chapter: 3, boatRepaired: true, gold, blocksIn: blocks, ships, content: { gun: { fitted: true } } }, 0, content);
+  e.tick(0, 0);
+  return { e, d: contentOf(e, duel)! };
+}
+
+describe('the prices', () => {
+  test('three levels, each dearer in gold and in blocks', () => {
+    expect(UPGRADE_TOP).toBe(3);
+    expect(UPGRADE_PRICE).toHaveLength(3);
+    for (let i = 1; i < 3; i++) {
+      expect(UPGRADE_PRICE[i]!.gold).toBeGreaterThan(UPGRADE_PRICE[i - 1]!.gold);
+      expect(UPGRADE_PRICE[i]!.blocks).toBeGreaterThan(UPGRADE_PRICE[i - 1]!.blocks);
+    }
+    expect(upgradePrice(0)).toEqual(UPGRADE_PRICE[0]);
+    expect(upgradePrice(3)).toBeNull();
+  });
+});
+
+describe('buying an upgrade', () => {
+  test('takes its gold and its blocks, and the level rises', () => {
+    const { e } = harbour();
+    const [g, b] = [e.gold, e.blocks];
+    expect(e.upgrade!('first', 'hull')).toBeNull();
+    expect(e.gold).toBe(g - UPGRADE_PRICE[0]!.gold);
+    expect(e.blocks).toBe(b - UPGRADE_PRICE[0]!.blocks);
+    expect(e.upgrades!('first')).toEqual({ hull: 1, guns: 0, sails: 0 });
+    expect(e.upgrades!(4)).toEqual({ hull: 0, guns: 0, sails: 0 });
+  });
+
+  test('needs both: short of gold or of blocks, nothing is taken', () => {
+    const poor = harbour(UPGRADE_PRICE[0]!.gold - 1, 400).e;
+    expect(poor.upgrade!('first', 'guns')).toBe('gold');
+    const fewBlocks = harbour(5000, 0).e;
+    const [g, b] = [fewBlocks.gold, fewBlocks.blocks];
+    expect(b).toBeLessThan(UPGRADE_PRICE[0]!.blocks);
+    expect(fewBlocks.upgrade!('first', 'guns')).toBe('blocks');
+    expect([fewBlocks.gold, fewBlocks.blocks]).toEqual([g, b]);
+  });
+
+  test('stops at level 3; a ship she does not have cannot be upgraded', () => {
+    const { e } = harbour(100_000, 1000);
+    for (let i = 0; i < 3; i++) expect(e.upgrade!(4, 'sails')).toBeNull();
+    expect(e.upgrade!(4, 'sails')).toBe('top');
+    expect(e.upgrades!(4).sails).toBe(3);
+    expect(e.upgrade!(99, 'hull')).toBe('ship');
+  });
+
+  test('is kept in the save, by ship', () => {
+    const { e } = harbour();
+    e.upgrade!(4, 'guns');
+    e.upgrade!('first', 'sails');
+    const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0, [duel, gun]);
+    expect(back.upgrades!(4)).toEqual({ hull: 0, guns: 1, sails: 0 });
+    expect(back.upgrades!('first')).toEqual({ hull: 0, guns: 0, sails: 1 });
+  });
+});
+
+describe('what it does', () => {
+  test('hull: more hits before she sinks', () => {
+    const { e, d } = harbour();
+    const before = d.hull({ kind: 'first', ship: null }).of;
+    expect(before).toBe(DUEL.hulls.first);
+    e.upgrade!('first', 'hull');
+    e.upgrade!('first', 'hull');
+    expect(d.hull({ kind: 'first', ship: null }).of).toBe(before + 2 * UPGRADE.hull);
+    expect(d.hull({ kind: 'cog', ship: 4 }).of).toBe(DUEL.hulls.cog);
+  });
+
+  test('sails: a share more of her pace, at the helm and following', () => {
+    const { e, d } = harbour();
+    expect(d.craftPace({ kind: 'cog', ship: 4 })).toBe(1);
+    e.upgrade!(4, 'sails');
+    expect(d.craftPace({ kind: 'cog', ship: 4 })).toBeCloseTo(1 + UPGRADE.sails);
+    expect(d.craftPace({ kind: 'first', ship: null })).toBe(1);
+  });
+
+  test('guns: one more a side a level, on the fleet that follows her (a skiff too)', () => {
+    const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }, { id: 2, kind: 'skiff' }], saved: { gold: 50_000, blocksIn: 1000 } });
+    const guns = () => Object.fromEntries(w.f.ships().map((s) => [String(s.ship), s.guns]));
+    const was = guns();
+    expect(was['2']).toBe(0);
+    w.e.upgrade!(1, 'guns');
+    w.e.upgrade!(2, 'guns');
+    w.e.upgrade!(2, 'guns');
+    w.e.upgrade!('first', 'guns');
+    const now = guns();
+    expect(now['1']).toBe(was['1']! + 1);
+    expect(now['2']).toBe(2);
+    expect(now['first']).toBe(was['first']! + 1);
+  });
+});
+
+describe('sunk, and old or broken saves', () => {
+  test('her upgrades go down with her', () => {
+    const { e, d } = harbour();
+    e.upgrade!(4, 'hull');
+    d.wounded({ kind: 'cog', ship: 4 }, 99);
+    expect(e.ships().some((s) => s.id === 4)).toBe(false);
+    expect(levelsOf((e.snapshot() as { sea?: { up?: never } }).sea?.up, '4')).toEqual({ hull: 0, guns: 0, sails: 0 });
+  });
+
+  test('a save from before the dock card, or with junk in it, opens at level 0', () => {
+    const { e } = harbour();
+    const old = JSON.parse(JSON.stringify(e.snapshot()));
+    delete old.sea.up;
+    expect(() => createEmpire(1, old, 0, [duel, gun]).tick(0, 0)).not.toThrow();
+    expect(createEmpire(1, old, 0, [duel, gun]).upgrades!('first')).toEqual({ hull: 0, guns: 0, sails: 0 });
+    for (const junk of [null, 3, 'x', [], { first: 'y' }, { first: { hull: 99, guns: -2, sails: NaN } }, { nope: { hull: 1 } }]) {
+      const s = { ...old, sea: { ...old.sea, up: junk } };
+      expect(() => createEmpire(1, s, 0, [duel, gun]).tick(0, 0)).not.toThrow();
+    }
+    expect(readUpgrades({ first: { hull: 99, guns: -2, sails: NaN } })).toEqual({ first: { hull: 3, guns: 0, sails: 0 } });
+    expect(readUpgrades({ nope: { hull: 1 } })).toEqual({});
+  });
+});

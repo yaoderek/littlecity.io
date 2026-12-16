@@ -14,6 +14,7 @@ import { stanceOf } from '../neighbours/towns';
 import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';
+import { levelsOf, shipKey, upgradePrice, upgradeWhy, UPGRADES } from './upgrades';
 
 export function installSea(ctx: Ctx): void {
   const s = ctx.s;
@@ -295,6 +296,24 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       ctx.restaff();
       emit('changed', null);
       return true;
+    },
+    upgrades(ship) {
+      return levelsOf(s.sea.up, shipKey(ship));
+    },
+    upgrade(ship, what) {
+      if (!UPGRADES.includes(what)) return 'top';
+      const afloat = ship === 'first' ? s.boatRepaired : s.ships.some((x) => x.id === ship && x.state !== 'building');
+      if (!afloat) return 'ship';
+      const key = shipKey(ship);
+      const l = levelsOf(s.sea.up, key);
+      const why = upgradeWhy(l[what], s.gold, ctx.blocksLeft());
+      if (why) return why;
+      const p = upgradePrice(l[what])!;
+      s.gold -= p.gold;
+      s.lost.blocks += p.blocks; // spent outside the world, as a mend paid in blocks
+      s.sea.up[key] = { ...l, [what]: l[what] + 1 };
+      emit('changed', null);
+      return null;
     },
     recall(ship) {
       const sh = s.ships.find((x) => x.id === ship);

@@ -484,6 +484,16 @@ export interface Empire {
   sendTrader(ship: number, town: string): boolean;
   /** Bring a ship off her route (idle again). */
   recall(ship: number): boolean;
+  /**
+   * (Slice 05) A ship's upgrades (hull, guns, sails; 0–3 each): `'first'` the first boat, else a shipyard ship's id.
+   * Optional so a fake written before need not have it (the dock card then reads level 0).
+   */
+  upgrades?(ship: 'first' | number): Readonly<Record<'hull' | 'guns' | 'sails', number>>;
+  /**
+   * (Slice 05) Buy the next level of one of her upgrades: its gold and blocks are taken. Null: bought; else why not
+   * (`top`: at level 3; `gold` or `blocks`: too few; `ship`: no such ship afloat of hers).
+   */
+  upgrade?(ship: 'first' | number, what: 'hull' | 'guns' | 'sails'): null | 'top' | 'gold' | 'blocks' | 'ship';
   /** The player's own towns (not the survivor towns of `towns()`): the landing first. */
   homeTowns(): readonly HomeTown[];
 
