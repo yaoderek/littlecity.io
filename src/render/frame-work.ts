@@ -20,16 +20,18 @@ export function frameBegins(now: number = performance.now()): void {
   began = now;
 }
 
-/** Milliseconds since the frame began (0 if none has). */
-export function frameSpent(now: number = performance.now()): number {
-  return Number.isNaN(began) ? 0 : now - began;
-}
 
 /** One worker's share of each frame's spare time. */
 export class FrameShare {
   private waited = 0;
-  /** `ms`: the most it takes in a frame (its own budget, as before). */
-  constructor(readonly ms: number) {}
+  /**
+   * `ms`: the most it takes in a frame (its own budget, as before). `need`: the least left of the frame worth starting
+   * in (one piece that cannot stop part way, such as the rules' look of 10 to 15 ms, needs its length).
+   */
+  constructor(
+    readonly ms: number,
+    readonly need = 1,
+  ) {}
 
   /**
    * Milliseconds it may spend now, from `now`: what is left of the frame (at most its own `ms`), or 0 to wait for a
@@ -38,7 +40,7 @@ export class FrameShare {
   budget(now: number = performance.now()): number {
     if (Number.isNaN(began)) return this.ms;
     const left = FRAME_WORK_MS - (now - began);
-    if (left >= 1) {
+    if (left >= this.need) {
       this.waited = 0;
       return Math.min(this.ms, left);
     }

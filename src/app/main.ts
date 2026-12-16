@@ -1189,7 +1189,7 @@ let afterHand: {
 /** (Platform 14b) Milliseconds a frame for life's share of a dressing handed on a part a frame. */
 const LIFE_SLICE_MS = 5;
 /** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
-const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(1);
+const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(10, 10);
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
 function frame(now: number): void {
