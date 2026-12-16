@@ -167,3 +167,5 @@
 /* (A finger's reach round the small mark.) */
 .lc-tutor-tuck::after { content: ''; position: absolute; inset: -8px; }
 .lc-tutor-flying { z-index: 6; }
+.lc-tutor-tuck.lc-btn { display: grid; place-items: center; align-self: center; margin: -3px -8px -3px -2px; }
+.lc-tutor-tuck .lc-btn-icon { display: grid; place-items: center; width: 16px; height: 16px; }
