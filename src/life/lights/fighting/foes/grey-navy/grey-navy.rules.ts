@@ -40,7 +40,7 @@
 // the mission's patrol, and whether the gunnery was taught. A broken bag reads empty; a broken ship is dropped.
 
 import { rand } from '@/core/rand';
-import { goneOf, shipsSeen, type FoeArms, type FoeClaim, type FoeCraft, type SeenShip } from '@/empire/lights/fighting/foes';
+import { goneOf, shipsSeen, type FoeArms, type FoeClaim, type SeenShip } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades';

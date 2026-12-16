@@ -10,7 +10,7 @@ import type { Actor } from '@/resolve/plan';
 import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
-import { rigOf, SHIP_KINDS, shipIndex } from './rig';
+import { GREY_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
 
 const terrain = flatTerrain(5);
 const plan = resolveTown(new TownBuilder(emptyWorld(5), terrain).world, terrain).shape;
@@ -29,6 +29,19 @@ describe('big ship drawings', () => {
       expect(triangleCount(mesh)).toBeLessThan(BUDGET[kind]!);
       expect(inkGroups(mesh).size).toBeGreaterThan(6);
     }
+  });
+
+  test('(Fighting 15) the Grey Court’s frigate and ship of the line draw, whole and with masts shot away, their sails too', () => {
+    for (const look of [GREY_LOOK.frigate, GREY_LOOK.line]) {
+      for (const lost of [0, 4, 5]) {
+        const mesh = draw('frigate', undefined, { look, lost });
+        expect(validateMesh(mesh)).toEqual([]);
+        expect(findDuplicateFaces(mesh)).toBe(0);
+        expect(triangleCount(mesh)).toBeLessThan(BUDGET.frigate! + 1500);
+      }
+      rigOf('frigate', look).sails.forEach((_, i) => expect(validateMesh(draw('ship-sail', 'cloth', { ship: shipIndex('frigate'), sail: i, look, side: 1 }))).toEqual([]));
+    }
+    expect(rigOf('frigate', GREY_LOOK.line).spec.length).toBeGreaterThan(rigOf('frigate', GREY_LOOK.frigate).spec.length);
   });
 
   test('every sail of every ship draws, furled and set; flags, oars, plank and goods draw', () => {
