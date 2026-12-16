@@ -1045,6 +1045,33 @@ void main(){
       col = mix(col, shade(uFoam, s), lineAA(abs(fract(x) - 0.5), 0.08) * step(0.5, h1(vec2(floor(x), 0.0))) * 0.5 * fade(0.11));
     }
 
+#ifdef SEA_DEPTH
+    // (World 10b) The Empire's highest ground wears snow all year: the ground's own tops and cliffs (grass, earth,
+    // rock; never a piece) over a snow line that wanders about level 12. The tops lie white under a soft inked edge,
+    // as the season's snow does; the cliffs between are plastered pale in streaks, so a snowy range reads from the
+    // helm, where mostly its faces are seen.
+    // (Its edge's width worked out before any branch: a derivative is only sure in uniform flow.)
+    float hs = (vW.y - 9.6 - (n2(vW.xz * 0.045) - 0.5) * 1.9 - (n2(vW.xz * 0.19 + 5.0) - 0.5) * 0.55) / 0.7
+             + (n2(vW.xz * 1.7) - 0.5) * 0.5 * step(0.6, n.y);
+    float hfw = max(fwidth(hs), 1e-4);
+    if ((pat == 1 || pat == 3 || pat == 10) && uSeaDepth.y > 0.5 && vW.y > 8.2) {
+      float sc0 = smoothstep(0.0, 1.0, s);
+      vec3 cool = uSnowShade / max(uSnowCol, vec3(1e-3));
+      vec3 white = uSnowCol * mix(s, 1.0, 0.55) * mix(vec3(1.0), cool, clamp((1.0 - sc0) * 2.6, 0.0, 1.0));
+      if (n.y > 0.6) {
+        float cov = smoothstep(0.5 - hfw, 0.5 + hfw, hs);
+        col = mix(col, white, cov);
+        pen = pen * (1.0 - cov * 0.85) + (1.0 - smoothstep(0.7, 1.7, abs(hs - 0.5) / hfw)) * uSnowEdge;
+        hatchable = mix(hatchable, hatchable * 0.7, cov);
+      } else if (side) {
+        // Streaks down the cliffs: snow caught on the ledges of the beds, thinning down the face.
+        float streak = n2(vec2(along * 1.3, vW.y * 0.35)) * 0.7 + n2(vec2(along * 4.1, vW.y * 1.2)) * 0.3;
+        float cov = smoothstep(0.3, 0.7, streak + hs * 0.22) * smoothstep(-0.3, 0.5, hs) * 0.9;
+        col = mix(col, white, cov);
+        pen *= 1.0 - cov * 0.6;
+      }
+    }
+#endif
     // Seasons: autumn leaves, wet ground, settled snow.
     float snowAmt = 0.0;
     if (uSeasonOn > 0.5) col = seasonSurface(col, n, s, pat, top, pen, hatchable, snowAmt);
