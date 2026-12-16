@@ -7,7 +7,7 @@
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
 //        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
-//        [--throttle rate,s]
+//        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir]
 //
 // (Platform 14d) --throttle 4,6: the processor slowed four times from the page's start until 6 s after the loader
 // went (a start full of long frames, as on a shared or slower machine), to see what the governor does with it.
@@ -141,7 +141,13 @@ try {
       await after.send('Profiler.setSamplingInterval', { interval: 200 });
       await after.send('Profiler.start');
       await page.waitForTimeout(Number(flags['profile-after']) * 1000);
-      summarize((await after.send('Profiler.stop')).profile);
+      const { profile } = await after.send('Profiler.stop');
+      if (flags['save-profile']) {
+        const dir = path.resolve(ROOT, String(flags['save-profile']));
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${label}-${name}-after.cpuprofile`), JSON.stringify(profile));
+      }
+      summarize(profile);
     }
     let sailFrom = 0;
     let sailProf = null;
@@ -167,6 +173,34 @@ try {
         window.__speed.sailOk = true;
         return window.__speed.sailing;
       }, [yaw, pitch, scale]);
+    }
+    if (flags.pan) {
+      // (Platform 17) `--pan v[,zoom]`: the builder's camera dragged across at v CSS pixels a second (a player panning
+      // the map with the mouse), from home out over the sea, at the zoom given (the view's own when not). The frames
+      // counted from then on, as a sail's are (--profile-sail profiles them too).
+      if (flags.settle) await page.waitForTimeout(Number(flags.settle) * 1000);
+      if (flags['profile-sail']) {
+        sailProf = await ctx.newCDPSession(page);
+        await sailProf.send('Profiler.enable');
+        await sailProf.send('Profiler.setSamplingInterval', { interval: 200 });
+        await sailProf.send('Profiler.start');
+      }
+      const [v, zoom] = String(flags.pan).split(',').map(Number);
+      sailFrom = await page.evaluate(([v, zoom]) => {
+        const view = window.__lc.view;
+        if (Number.isFinite(zoom)) view.setCamera({ zoom });
+        let last = performance.now();
+        const push = (t) => {
+          const dt = Math.min(0.1, (t - last) / 1000);
+          last = t;
+          view.pan(-v * dt, -v * dt * 0.35);
+          requestAnimationFrame(push);
+        };
+        requestAnimationFrame(push);
+        window.__speed.sailing = performance.now();
+        window.__speed.sailOk = true;
+        return window.__speed.sailing;
+      }, [v || 400, zoom]);
     }
     if (flags.sail) {
       if (flags.settle) await page.waitForTimeout(Number(flags.settle) * 1000);
