@@ -17,11 +17,13 @@ export default defineScene({
     tellSea(st);
     if (!st.e.boat.pier) herPier(st, seed);
     st.grant({ setGold: 400, setBlocks: 20 });
-    const site = buildTier(st, 1);
+    // (Slice 04f) Room for every tier where there is one; else for the slip and its small house only (seed 12 has no
+    // place for every tier by the fire).
+    const site = buildTier(st, 1) ?? buildTier(st, 1, 2);
     if (!site) throw new Error('yard-grow: no place near home for a slip of four Docks');
     writtenShip(st, 'skiff');
     st.look();
-    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend', 'dock', 'dock-click', 'yard-part', 'yard-ship', 'fleet-helm']), showing: null, shownFor: 0 }, false);
+    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend', 'dock', 'dock-click', 'set-sail', 'bread-sold', 'yard-part', 'yard-ship', 'fleet-helm']), showing: null, shownFor: 0 }, false);
     const at = siteLook(site, -0.5);
     return { x: at.x, z: at.z, zoom: Math.max(look.zoom, 2.4) };
   },

@@ -85,7 +85,7 @@ export function addDockTaps(stage: LifeStage, o: { empire(): Empire; world(): Wo
     if (!squares.length) return [];
     const lying = dockShips(o.empire(), squares).filter((s) => s.where === 'dock' && Number.isFinite(s.x));
     if (!lying.length) return [];
-    const out: { hit: (a: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void }[] = [];
+    const out: { hit: (a: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void; card?: boolean }[] = [];
     for (const q of squares) {
       if (out.length >= DOCK.cap) break;
       if (o.slip?.(q.x, q.z)) continue;
@@ -96,7 +96,7 @@ export function addDockTaps(stage: LifeStage, o: { empire(): Empire; world(): Wo
       }
       if (!best) continue;
       const c = { x: q.x, y: SEA_Y + DOCK.up, z: q.z }, ship = best.ship;
-      out.push({ hit: (a, d) => hitSphere(a, d, c, DOCK.r), act: () => o.open(ship, c) });
+      out.push({ hit: (a, d) => hitSphere(a, d, c, DOCK.r), act: () => o.open(ship, c), card: true });
     }
     return out;
   });

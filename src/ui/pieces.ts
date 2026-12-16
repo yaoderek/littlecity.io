@@ -13,9 +13,7 @@ import { t } from '@/i18n';
 export type PieceId = PlacedKind | FloorKind;
 /** Mischief (design section 13b): tools that wreck and mend, in their own drawer. */
 export type MischiefToolId = 'torch' | 'bomb' | 'nuke' | 'raid' | 'mallet' | 'hand' | 'ufo' | 'mend';
-/** (Slice 04d) Empire's own tools, never on Free build's tray: the Axe (named and drawn by ./lights/axe.ts). */
-export type EmpireToolId = 'axe';
-export type ToolId = 'change' | 'paint' | 'erase' | MischiefToolId | EmpireToolId;
+export type ToolId = 'change' | 'paint' | 'erase' | MischiefToolId;
 /** Shaping the land (design section 6): the Land group at the start of the Nature drawer. */
 export type LandId = 'raise' | 'dig' | 'level';
 export type ItemId = PieceId | ToolId | LandId;
@@ -36,10 +34,11 @@ export interface TrayItem {
 }
 
 /**
- * Empire, chapter 4 (CONTRACTS Stage 3, Interface): the Tools drawer holds (Slice 04d: the Axe, from the start, then) the Hand and the Mallet (free), Mend
- * and the three powers after Change, Paint and Erase. Free build's Tools and Mischief drawers are unchanged.
+ * Empire, chapter 4 (CONTRACTS Stage 3, Interface): the Tools drawer holds the Hand and the Mallet (free), Mend
+ * and the three powers after Change, Paint and Erase. Free build's Tools and Mischief drawers are unchanged. (Slice 04f:
+ * the Axe of 04d is gone; a right-click on a tree fells it, ./lights/index.ts `fell`.)
  */
-export const EMPIRE_TOOL_IDS: readonly (MischiefToolId | EmpireToolId)[] = ['axe', 'hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke'];
+export const EMPIRE_TOOL_IDS: readonly MischiefToolId[] = ['hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke'];
 
 /** Empire: the special pieces bought with gold, in one group at the end of the Build drawer, in the order they arrive (art-1 fix 8). */
 export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument'] as PieceId[];
@@ -98,8 +97,6 @@ const toolInfo = (): Record<ToolId, { label: string; hint: string }> => ({
   change: { label: t('Change'), hint: t('Change what a block is, or turn stairs') },
   paint: { label: t('Paint'), hint: t('Recolour a block') },
   erase: { label: t('Erase'), hint: t('Remove a piece') },
-  // (Empire's: its name and tooltip are the Empire tray's, ./lights/axe.ts.)
-  axe: { label: '', hint: '' },
   torch: { label: t('Lightning'), hint: t('Strike a building with lightning') },
   bomb: { label: t('Bomb'), hint: t('Drop a bomb') },
   nuke: { label: t('Nuke'), hint: t('The big one: a mushroom cloud and a crater') },
@@ -121,7 +118,7 @@ export function allPieceIds(empire = false): PieceId[] {
 }
 
 export function isToolId(id: ItemId): id is ToolId {
-  return id === 'change' || id === 'paint' || id === 'erase' || id === 'axe' || isMischiefTool(id);
+  return id === 'change' || id === 'paint' || id === 'erase' || isMischiefTool(id);
 }
 export function isMischiefTool(id: ItemId): id is MischiefToolId {
   return (MISCHIEF_TOOL_IDS as readonly string[]).includes(id);

@@ -80,6 +80,12 @@ export interface Guide {
    * or (while the note asks for the fire) close enough under the arrow. The interface shows no piece's preview there.
    */
   overFire(origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean;
+  /**
+   * (Slice 04f) The pale square drawn for the piece in hand (`item`) that a click along this ray (origin, unit dir) lands
+   * on, seen as drawn (over whatever stands in front of it): the cell to lay the piece in, or null. Derek, 2026-12-16: the
+   * yard's house went one square off; a square half hidden behind the last house laid the next on top of it.
+   */
+  markedAt(origin: readonly [number, number, number], dir: readonly [number, number, number], item: string): CellKey | null;
   /** (Home 06b) The goal card's line in chapter 2 from the Stall's first load (./steps.ts cardLine), or null: the rules' words. */
   card(): string | null;
   /** (Home 09) The logbook's To do now (./todo.ts): the card's line first, then the story's next stops. */
@@ -183,6 +189,8 @@ export function createGuide(o: {
     ghost.append(q);
   }
   ghost.style.display = 'none';
+  /** (Slice 04f) The pale squares drawn this frame, for `markedAt`: each square's corner, the top it lies on, its cell, and its piece. */
+  let marks: { x: number; z: number; top: number; cell: CellKey; piece: string }[] = [];
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
   const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, finger, note]);
@@ -256,11 +264,16 @@ export function createGuide(o: {
 
   const parent = (): HTMLElement | null => root.parentElement;
   const visible = (sel: string): HTMLElement | null => {
-    for (const n of parent()?.querySelectorAll<HTMLElement>(sel) ?? []) {
-      if (n.closest('[hidden]')) continue;
-      const r = n.getBoundingClientRect();
-      // (Slice 04b: the column on the right steps aside under a card, unseen but laid out.)
-      if (r.width > 1 && r.height > 1 && !n.closest('.lc-lights-side-away')) return n;
+    // (Slice 04f) A list of selectors is tried in its own order, the first that shows wins: "the Tree, or the Nature tab"
+    // rang the tab (first in the page) even with the drawer open and the Tree on it. Derek, 2026-12-16: "it doesn't
+    // highlight the tree".
+    for (const one of sel.split(/,\s*(?![^[]*\])/)) {
+      for (const n of parent()?.querySelectorAll<HTMLElement>(one) ?? []) {
+        if (n.closest('[hidden]')) continue;
+        const r = n.getBoundingClientRect();
+        // (Slice 04b: the column on the right steps aside under a card, unseen but laid out.)
+        if (r.width > 1 && r.height > 1 && !n.closest('.lc-lights-side-away')) return n;
+      }
     }
     return null;
   };
@@ -727,7 +740,10 @@ export function createGuide(o: {
   };
   /** (Home 06a) The next square of the Orchard's pencilled plot with no tree on it yet: its trees stand two apart. */
   let plot: (P2 & { y: number }) | null = null;
+  /** (Slice 04f) The plot's other squares with no tree on them yet, drawn pale beside the next one. */
+  let plotLeft: (P2 & { y: number })[] = [];
   const findPlot = (): (P2 & { y: number }) | null => {
+    plotLeft = [];
     const pen = pencilOn(o.stage);
     if (!pen || pen.entry !== 'orchard') return null;
     // (Home 06a2) The six trees an orchard needs, on the plot's own squares (./pencil.ts plotTrees).
@@ -740,11 +756,13 @@ export function createGuide(o: {
       const { x, z } = q;
       if (taken.has(colKey(x, z))) continue;
       const y = level(x, z) * CELL_H, sy = o.worldToScreen([x + 0.5, y, z + 0.5])[1];
+      plotLeft.push({ x, z, y });
       if (sy < top) {
         top = sy;
         best = { x, z, y };
       }
     }
+    if (best) plotLeft = plotLeft.filter((q) => q.x !== best!.x || q.z !== best!.z);
     return best;
   };
   const skiffPoint = (): Vec3 | null => {
@@ -990,7 +1008,8 @@ export function createGuide(o: {
     }
     const r0 = host.getBoundingClientRect();
     lift = 0;
-    let ringOn = false, arrowOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0;
+    marks = [];
+    let ringOn = false, arrowOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
     for (const target of targets) {
       if ('ui' in target) {
         const n = visible(target.ui);
@@ -1050,6 +1069,8 @@ export function createGuide(o: {
           if (o.game.world.blocks.has(key(c.x, dockish ? 0 : yp.y, c.z)) && !(part === 'loft' && !o.game.world.blocks.has(key(c.x, yp.y + 1, c.z)))) continue;
           const lift = part === 'loft' && o.game.world.blocks.has(key(c.x, yp.y, c.z)) ? CELL_H : 0;
           partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: top + lift }));
+          partSquares[i]!.setAttribute('data-square', 'part');
+          marks.push({ x: c.x, z: c.z, top: top + lift, cell: key(c.x, dockish ? 0 : yp.y + (lift > 0 ? 1 : 0), c.z), piece: PART_PIECE[part] });
           partSquares[i]!.style.display = '';
           i++;
         }
@@ -1066,6 +1087,8 @@ export function createGuide(o: {
         for (const c of colsOf(breadPlan, part)) {
           if (i >= partSquares.length || breadHas(c.x, c.z) === BREAD_PIECE[part]) continue;
           partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: breadPlan.y * CELL_H }));
+          partSquares[i]!.setAttribute('data-square', 'part');
+          marks.push({ x: c.x, z: c.z, top: breadPlan.y * CELL_H, cell: key(c.x, breadPlan.y, c.z), piece: BREAD_PIECE[part] });
           partSquares[i]!.style.display = '';
           i++;
         }
@@ -1074,6 +1097,21 @@ export function createGuide(o: {
         place(arrow, x, y - 10);
         arrowOn = true;
         break;
+      }
+      // (Slice 04f) The orchard: every tree's own square pale on the plot, two apart as the orchard needs, the next one
+      // marked as before (its square breathes, the arrow over it).
+      if (target.world === 'plot' && plot) {
+        let i = 0;
+        for (const q of [plot, ...plotLeft]) {
+          marks.push({ x: q.x, z: q.z, top: q.y, cell: key(q.x, Math.round(q.y / CELL_H), q.z), piece: 'tree' });
+          if (q === plot || i >= partSquares.length) continue;
+          partSquares[i]!.setAttribute('points', corners(q));
+          partSquares[i]!.setAttribute('data-square', 'plot');
+          partSquares[i]!.style.display = '';
+          i++;
+        }
+        partOn = i;
+        plotOn = true;
       }
       if (sq) {
         const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
@@ -1109,8 +1147,8 @@ export function createGuide(o: {
     square2.style.display = topOn ? '' : 'none';
     square3.style.display = thirdOn ? '' : 'none';
     for (let i = partOn; i < partSquares.length; i++) partSquares[i]!.style.display = 'none';
-    // (The first square of the old three stays hidden while a part is drawn.)
-    if (partOn > 0) square.style.display = 'none';
+    // (The first square of the old three stays hidden while a part is drawn; the orchard's next square stays with the rest.)
+    if (partOn > 0 && !plotOn) square.style.display = 'none';
     else square.style.display = '';
   };
 
@@ -1160,6 +1198,18 @@ export function createGuide(o: {
     el: root,
     asking: noteUp,
     overFire,
+    markedAt(origin, dir, item) {
+      // (Only while the squares are drawn: the note up, the ghost shown.)
+      if (ghost.style.display === 'none') return null;
+      let best: CellKey | null = null, bestT = Infinity;
+      for (const m of marks) {
+        if (m.piece !== item || !(dir[1] < -1e-3)) continue;
+        const t = (m.top - origin[1]) / dir[1];
+        const x = origin[0] + dir[0] * t, z = origin[2] + dir[2] * t;
+        if (t > 0 && t < bestT && x >= m.x && x < m.x + 1 && z >= m.z && z < m.z + 1) [bestT, best] = [t, m.cell];
+      }
+      return best;
+    },
     frame(map) {
       const host = parent();
       if (!host || faulted) return;

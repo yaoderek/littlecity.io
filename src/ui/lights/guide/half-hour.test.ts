@@ -32,6 +32,11 @@ describe('the first half hour, one step at a time', () => {
     // A stall placed before the mission was clicked: straight on to the orchard.
     expect(said({ ...base, chapter: 2, houses: 2, seen: looked, stall: stall(1, 0) })).toBe('stall-empty');
     expect(STEPS.find((s) => s.id === 'stall-empty')!.point!(factsAt({ inHand: 'tree', plot: 'orchard' }))).toEqual([{ world: 'plot' }]);
+    // (Slice 04f) Told plainly: the trees go one square apart on the pale squares, six of them; the Tree before the tab.
+    const orchard = STEPS.find((s) => s.id === 'stall-empty')!;
+    expect(orchard.text(factsAt({ ...base, chapter: 2, stall: stall(1, 0) }))).toMatch(/orchard\.how|one square apart/);
+    expect(orchard.text(factsAt({ ...base, chapter: 2, stall: stall(1, 0), inHand: 'tree', plot: 'orchard' }))).toMatch(/orchard\.plant|one square apart/);
+    expect((orchard.look as (f: Facts) => { ui: string } | null)(factsAt({ ...base, chapter: 2 }))!.ui).toMatch(/^\.lc-item\[data-item="tree"\], /);
   });
 
   test('(Slice 04c) once the orchard sells: build what the Almanac shows, or explore; then fell a tree while the gold comes', () => {
@@ -43,10 +48,11 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ ...base, chapter: 2, stall: stall(1, 0) })).not.toBe('more');
     const more = new Set(['almanac-more'] as const);
     expect(said({ ...base, seen: more })).toBe('fell');
-    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/axe\.pick|Pick the Axe in Tools/);
+    // (Slice 04f) The Axe is gone: a right-click on a tree fells it, the arrow on the nearest tree, whatever is in hand.
+    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/fell\.hint|Right-click a tree/);
     // (Slice 04d) The Axe in Tools first, then the tree.
-    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))[0]).toEqual({ ui: '.lc-item[data-item="axe"]' });
-    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt({ ...base, inHand: 'axe' }))).toEqual([{ world: 'tree' }]);
+    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))).toEqual([{ world: 'tree' }]);
+    expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt({ ...base, inHand: 'house' }))).toEqual([{ world: 'tree' }]);
     // Somebody sent to fell one: on to the mend's countdown.
     expect(said({ ...base, seen: new Set(['almanac-more', 'felled'] as const) })).toBe('boat-mend');
     // The gold there already: no felling asked.
@@ -87,6 +93,20 @@ describe('the first half hour, one step at a time', () => {
     expect(firstThing(STEPS, factsAt({ ...base, boat: boat(true, true), seen: new Set() }))).toMatch(/Set sail|setsail\.note/);
     // Sailed out some way (or something found): the shipyard is next.
     expect(said({ ...base, boat: boat(true, true), seen: new Set(['sailed'] as const), yard: { part: 'slip', short: 0 } })).toBe('yard-part');
+  });
+
+  test('(Slice 04f) her dock built, then taken up: never asked for again; Set sail, then the shipyard, as usual', () => {
+    const base0 = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, seen: new Set(['almanac-more', 'felled'] as const) };
+    const p = fresh();
+    // (The game's facts read the guide's own memory: ./index.ts `taught: progress.taught`.)
+    const base = { ...base0, taught: p.taught };
+    expect(said({ ...base, gold: 200, boat: boat(true, false) }, p)).toBe('dock');
+    // Built: the step is done for good.
+    expect(said({ ...base, boat: boat(true, true) }, p)).toBe('set-sail');
+    expect(p.taught.has('dock')).toBe(true);
+    // Taken up again (her boat afloat where she lies): no dock asked, no ghost at the old spot; Set sail still.
+    expect(said({ ...base, boat: boat(true, false) }, p)).toBe('set-sail');
+    expect(said({ ...base, boat: boat(true, false), seen: new Set(['almanac-more', 'felled', 'sailed'] as const), yard: { part: 'slip', short: 0 } }, p)).toBe('yard-part');
   });
 
   test('(Sea 24) the first shipyard: four Docks, their squares on the water; Blocks short, where to buy them', () => {

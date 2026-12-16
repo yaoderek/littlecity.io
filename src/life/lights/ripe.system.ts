@@ -459,7 +459,7 @@ function draw(st: State, seconds: number, dt: number): void {
 
 function targets(st: State): TapTarget[] {
   const out: TapTarget[] = [];
-  for (const [key, d] of st.drawnAt) out.push({ hit: (o, dir) => hitSphere(o, dir, d, Math.max(0.55, d.r * 1.6)), act: () => void tapRipe(st.stage, key), near: { at: d, r: d.r } });
+  for (const [key, d] of st.drawnAt) out.push({ hit: (o, dir) => hitSphere(o, dir, d, Math.max(0.55, d.r * 1.6)), act: () => void tapRipe(st.stage, key), near: { at: d, r: d.r }, gather: true });
   return out;
 }
 

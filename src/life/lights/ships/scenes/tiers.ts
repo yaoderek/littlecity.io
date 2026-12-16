@@ -34,7 +34,10 @@ export function siteLook(s: TierSite, along = 2): { x: number; z: number } {
  * its docks and past the slip's end, level land for its houses, nothing beside the slip). Tried place by place
  * until the rules see a yard of that tier. Null: none fits.
  */
-export function buildTier(st: Stage, tier: number): TierSite | null {
+export function buildTier(st: Stage, tier: number, room = 5): TierSite | null {
+  // (Slice 04f) `room`: the tiers the place must have room for (5: every tier). A scene of the first tiers asks less:
+  // on seed 12 no place by the fire fits all five, and "Grow your shipyard" wants only the slip and its small house.
+  const all = room >= 5;
   const size = st.g.plan.size;
   const H = (x: number, z: number): number => (x < 1 || z < 1 || x >= size - 1 || z >= size - 1 ? -1 : (st.g.terrain.height[columnIndex(x, z)] ?? -1));
   const taken = (x: number, z: number): boolean => {
@@ -54,21 +57,23 @@ export function buildTier(st: Stage, tier: number): TierSite | null {
           for (const side of [1, -1] as const) {
             const l = yardLayout(x, z, dx, dz, ax, az, side);
             const water = (c: { x: number; z: number }): boolean => H(c.x, c.z) === 0 && !taken(c.x, c.z) && st.field.clear(c.x, c.z);
-            if (![...l.slip, ...l.long, ...l.quay].every(water)) continue;
+            if (![...l.slip, ...(all ? [...l.long, ...l.quay] : [])].every(water)) continue;
             const levels: Record<string, number> = {};
             let ok = true;
-            for (const part of ['shed', 'loft'] as const) {
+            for (const part of all ? (['shed', 'loft'] as const) : (['shed'] as const)) {
               const lv = H(l[part][0]!.x, l[part][0]!.z);
               if (lv <= 0 || !l[part].every((c) => H(c.x, c.z) === lv && !taken(c.x, c.z) && st.field.clear(c.x, c.z))) ok = false;
               levels[part] = lv;
             }
             const far = side > 0 ? -1 : 2, near = side > 0 ? 2 : -1;
-            for (let i = 0; i < 6 && ok; i++) {
+            for (let i = 0; i < (all ? 6 : 2) && ok; i++) {
               if (taken(...at(i, far)) || (i >= 2 && (H(...at(i, far)) !== 0 || H(...at(i, near)) !== 0 || taken(...at(i, near))))) ok = false;
             }
-            for (const k of side > 0 ? [4, 5] : [-3, -4]) if (ok && H(...at(-1, k)) <= 0) ok = false;
+            // (Nothing beside the short slip either: a dock or a quay there would make it no slip.)
+            if (!all) for (let i = 0; i < 2 && ok; i++) if (taken(...at(i, near))) ok = false;
+            if (all) for (const k of side > 0 ? [4, 5] : [-3, -4]) if (ok && H(...at(-1, k)) <= 0) ok = false;
             let lit = 0;
-            for (let i = 6; ok && i < 10; i++) if (H(...at(i, 0)) === 0 && H(...at(i, 1)) === 0 && !taken(...at(i, 0)) && st.field.clear(...at(i, 0))) lit++;
+            for (let i = all ? 6 : 2; ok && i < (all ? 10 : 6); i++) if (H(...at(i, 0)) === 0 && H(...at(i, 1)) === 0 && !taken(...at(i, 0)) && st.field.clear(...at(i, 0))) lit++;
             if (ok && lit >= 4) sites.push({ x, z, dx, dz, ax, az, side, levels, d: Math.hypot(x - f.x, z - f.z) });
           }
         }

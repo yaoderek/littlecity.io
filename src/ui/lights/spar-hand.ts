@@ -3,12 +3,12 @@
 // A small paper bubble sits over each thing a person of the town can be sent to do by a tap:
 //  - the first night, every spar on the sand, an open hand in it (a tap sends the nearest free castaway to
 //    throw it on the fire);
-//  - (Slice 04d) no mark on the trees any more: Derek, 2026-12-16, "instead of hover to click, [put an Axe] in
-//    Tools". With the Axe in hand (./axe.ts) the tree under the pointer is found here (`treeUnder`) among the
-//    trees the rules offer (`hands()`), and a click on it lends a person, who walks over and fells it
-//    (src/life/lights/work/lend.system.ts).
+//  - no mark on the trees (Slice 04d). (Slice 04f) The Axe is gone too: Derek, 2026-12-16, "It's confusing how it's
+//    right-click to delete when you can just right-click delete most trees anyway." A right-click on a tree the rules
+//    offer (`hands()`) lends a person, who walks over and fells it (src/life/lights/work/lend.system.ts), and its Block
+//    comes: `fellAt`, asked by the interface's erase first.
 // No tree while spars still lie on the sand in the first night: one thing to learn at a time.
-// The trees are asked again now and then (never every frame); where each hand sits is worked out each frame.
+// Where each hand sits is worked out each frame; the trees are asked only at a right-click.
 // A tap a little beside a hand (NEAR_PX) counts as that hand: each one is a tap target with a screen size.
 
 import type { Vec3 } from '@/core/mat4';
@@ -18,7 +18,8 @@ import type { LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { sparsOf } from '@/life/lights/shore/night';
 import { addTapTargets, type TapTarget } from '@/life/lights/taps';
-import { lendTree, treeHands } from '@/life/lights/work/lend.system';
+import { lendingOn, lendTree, treeHands } from '@/life/lights/work/lend.system';
+import type { CellKey } from '@/core/grid';
 import { el } from '../dom';
 import lines from './hands.lines';
 
@@ -51,19 +52,18 @@ export const TREE_HANDS = 3;
 /** (Slice 04) The trees looked at for the one under the pointer, and how near (px) the pointer must be to it. */
 const HOVER_TREES = 80;
 const HOVER = 26;
-/** Seconds between asking which trees are offered. */
-const ASK = 1.2;
 /** Two hands nearer than this on the screen (CSS pixels): the farther from the fire is left out. */
 const APART = 60;
 
 export interface SparHand {
   readonly el: HTMLElement;
-  /** `axe`: the Axe is in hand (the trees under the pointer are looked for). */
-  frame(map: boolean, axe?: boolean): void;
-  /** (Slice 04d) The tree she may fell under this point of the screen (CSS px over the layer), or null. */
-  treeUnder(x: number, y: number): string | null;
-  /** (Slice 04d) Sends somebody to fell the tree under this point; false: no tree she may fell there. */
-  fellAt(x: number, y: number): boolean;
+  frame(map: boolean): void;
+  /**
+   * (Slice 04f) A right-click at this point of the screen (CSS px over the layer), on block `cell` (null: the ground):
+   * the tree she may fell there is felled (somebody sent). True also for a tree being felled already (nothing else is
+   * done to it); false: no tree of hers there, the click erases as before.
+   */
+  fellAt(x: number, y: number, cell: CellKey | null): boolean;
   dispose(): void;
 }
 
@@ -79,11 +79,10 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
   const layer = el('div', { class: 'lc-job-hands lc-work-hands' });
   const pool: HTMLButtonElement[] = [];
   let shown: Shown[] = [];
-  let trees: { key: string; x: number; y: number; z: number }[] = [];
-  let asked = -Infinity;
+  type Tree = { key: string; x: number; y: number; z: number };
   /** (Slice 04d) The tree nearest this point of the screen within HOVER px (on its crown or trunk), or null. */
-  const under = (x: number, y: number): (typeof trees)[number] | null => {
-    let best: (typeof trees)[number] | null = null;
+  const under = (trees: readonly Tree[], x: number, y: number): Tree | null => {
+    let best: Tree | null = null;
     let bd = HOVER;
     for (const q of trees) {
       const [sx, sy] = worldToScreen([q.x, q.y, q.z]);
@@ -112,10 +111,6 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
 
   const tap = (s: Shown): void => {
     if (s.spar >= 0) sparsOf(stage)?.tap(s.spar);
-    else if (lendTree(stage, s.key)) {
-      trees = trees.filter((q) => q.key !== s.key);
-      asked = -Infinity;
-    }
   };
 
   const untap = addTapTargets(stage, (): readonly TapTarget[] =>
@@ -124,20 +119,9 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
 
   return {
     el: layer,
-    frame(map, axe = false) {
+    frame(map) {
       const src = sparsOf(stage);
       const spars = map || !src ? [] : src.list();
-      const now = performance.now() / 1000;
-      if (map || !axe) trees = [];
-      else if (spars.length > 0) trees = [];
-      // (Home 04: until the first roof is up nothing is felled.)
-      else if (empireOf(stage)?.homes === 0) trees = [];
-      else if (now - asked > ASK || trees.length === 0) {
-        if (now - asked > ASK / 4) {
-          asked = now;
-          trees = treeHands(stage, HOVER_TREES, src?.fire() ?? null);
-        }
-      }
       const want: Omit<Shown, 'b'>[] = spars.map((sp) => ({ key: sp.key ?? `spar#${sp.i}`, spar: sp.i, at: { x: sp.x, y: sp.y + 0.12, z: sp.z } }));
       const next: Shown[] = [];
       const placed: (readonly [number, number])[] = [];
@@ -180,15 +164,18 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
       }
       shown = next;
     },
-    treeUnder(x, y) {
-      return under(x, y)?.key ?? null;
-    },
-    fellAt(x, y) {
-      const q = under(x, y);
-      if (!q || !lendTree(stage, q.key)) return false;
-      trees = trees.filter((w) => w.key !== q.key);
-      asked = -Infinity;
-      return true;
+    fellAt(x, y, cell) {
+      // (Home 04: until the first roof is up nothing is felled; nor while spars still lie on the sand.)
+      if (empireOf(stage)?.homes === 0 || (sparsOf(stage)?.list().length ?? 0) > 0) return false;
+      const working = new Set(lendingOn(stage)?.fellers.map((f) => f.key) ?? []);
+      if (cell !== null) {
+        // The block picked: a tree of hers is felled (or left to the one felling it); anything else is erased.
+        const k = `fell:${cell}`;
+        return working.has(k) || lendTree(stage, k);
+      }
+      // The ground picked: a tree whose crown stands over the point (the pick sees only its trunk's square).
+      const q = under(treeHands(stage, HOVER_TREES, sparsOf(stage)?.fire() ?? null), x, y);
+      return !!q && (working.has(q.key) || lendTree(stage, q.key));
     },
     dispose() {
       untap();

@@ -14,7 +14,7 @@ export default defineScene({
     tellSea(st);
     if (!st.e.boat.pier) herPier(st, seed);
     st.grant({ setGold: 12, setBlocks: 6 });
-    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend', 'dock']), showing: null, shownFor: 0 }, false);
+    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend', 'dock', 'bread-sold']), showing: null, shownFor: 0 }, false);
     return { x: st.fire.x + 0.5, z: st.fire.z + 0.5, zoom: Math.min(look.zoom, 2.2) };
   },
 });
