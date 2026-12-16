@@ -50,13 +50,14 @@ describe('the Empire shell', () => {
     const f = b.plan.landing.fire;
     const lit = (): number => {
       let n = 0;
-      for (let z = f.z - 20; z <= f.z + 20; z++) for (let x = f.x - 20; x <= f.x + 20; x++) if (run.field.clear(x, z)) n++;
+      for (let z = f.z - 30; z <= f.z + 30; z++) for (let x = f.x - 30; x <= f.x + 30; x++) if (run.field.clear(x, z)) n++;
       return n;
     };
     const was = lit();
-    run.fireFed({ id: 'whatever', x: 0, z: 0, great: true, reach: 13 });
+    // (Slice 04) The first fire lights 20 round it; its first level built up reaches 23 (FIRE_LEVELS).
+    run.fireFed({ id: 'whatever', x: 0, z: 0, great: true, reach: 23 });
     expect(lit()).toBeGreaterThan(was);
-    expect(run.great.filter((l) => l.id === 'fire')).toEqual([{ id: 'fire', x: f.x, z: f.z, great: true, reach: 13 }]);
+    expect(run.great.filter((l) => l.id === 'fire')).toEqual([{ id: 'fire', x: f.x, z: f.z, great: true, reach: 23 }]);
   });
   test('a broken save is put aside untouched and a new empire begun; a newer one is never written', async () => {
     const shelf = memoryShelf();

@@ -68,7 +68,7 @@ export interface Scene {
  * exactly as a new Empire gets it, nothing built: the opening plays as it does for a new player.)
  */
 export const SCENES: readonly Scene[] = [
-  { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, a hand on each: keep the fire in.' },
+  { id: 'night', name: 'The first night', sees: 'Night falling on the first house by the fire: its roof has ended chapter 1 (Slice 04), so no spars wait on the sand.' },
   { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, every place at work, a settlers’ sail coming, a tree and a fish from teaching.' },
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
   { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
@@ -687,6 +687,11 @@ function chapter4(st: Stage, due = 9): void {
     const light = st.e.relight(beacon.id);
     if (light) st.great.push(light);
   }
+  // (Slice 04) Chapter 3 ends with a ship launched from her shipyard, not the beacon: WRITTEN, a ship launched once
+  // (the yard and its ship are the ships' scenes' own, ./ready/ships.ts).
+  const launched = st.e.snapshot() as { launchedEver?: boolean };
+  launched.launchedEver = true;
+  st.e = st.fresh(launched);
   st.look();
   st.tick(1);
   const first = st.g.plan.towns?.[0];

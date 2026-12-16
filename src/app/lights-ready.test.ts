@@ -66,20 +66,21 @@ describe('prepared scenes', () => {
     }
   });
 
-  test('night: chapter 1, one house, the first night just fallen, five spars on the sand to throw on', () => {
+  // (Slice 04) The roof ends chapter 1 and the first night with it: no spars are offered once a house stands.
+  test('night: one house, the night just fallen; its roof has ended chapter 1, so no spars wait on the sand', () => {
     const boot = scene('night');
     const sky = skyNow((boot.state.sky as { phase: number }).phase);
     expect(sky.part).toBe('night');
     expect(sky.progress).toBeLessThan(0.05);
     const { e, frames } = open(boot);
-    expect(e.chapter).toBe(1);
+    expect(e.chapter).toBe(2);
     expect(e.homes).toBeGreaterThanOrEqual(1);
     expect(e.people).toBeGreaterThanOrEqual(1);
-    expect(e.spars).toBe(5);
-    expect(e.night).toBeGreaterThan(0);
+    expect(e.spars).toBe(0);
+    expect(e.night).toBe(1);
     expect(e.glow).toBe(1);
     frames(10);
-    expect(e.feedSpar()).toBe('barrel');
+    expect(e.feedSpar()).toBeNull();
   });
 
   test('town: all of Round A in one place', () => {
