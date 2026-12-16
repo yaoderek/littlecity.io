@@ -147,6 +147,8 @@ export interface Ctx {
   colOf(c: CellKey): number;
   bridgeGold(sq: ReadonlySet<number>): number;
   bridgeExtra(edits: readonly Edit[]): number;
+  /** (Slice 04) Her Docks seen now (on the water's level): their gold taken or given back. */
+  dockCharge(n: number): void;
   shipProgress(sh: LightsState['ships'][number]): number;
   shipTick(): boolean;
 

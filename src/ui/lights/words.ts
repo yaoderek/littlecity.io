@@ -5,6 +5,7 @@ import { FIRST_SETTLERS } from '@/empire/lights/tuning';
 import { locale, num, say, t } from '@/i18n';
 import type { ItemId } from '../pieces';
 import type { Deal, Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance, Want } from './api';
+import { halfGoal } from './guide/half-hour';
 
 // ── numbers ──────────────────────────────────────────────────────────────
 
@@ -95,6 +96,8 @@ const LOW = 0.9;
  */
 export function goalWords(e: GoalFacts): string {
   const g = e.goal;
+  // (Slice 04) Chapters 1 to 3 are the first half hour: a roof, a stall selling, the boat mended and a ship launched.
+  if (e.chapter <= 3 && (e.chapter > 1 || (e.night ?? 0) <= 0)) return halfGoal(e.chapter);
   if (e.chapter <= 1) {
     // The first evening and night as the sky brings them (it runs by itself): a roof before dark; the fire
     // kept in through the night; the morning. Never a line that asks for nothing.

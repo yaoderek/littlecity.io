@@ -1,15 +1,13 @@
 // Home 09: the logbook's To do (./todo.ts): the goal card's line first, then the story's next stops in order;
-// a stop the guide does not own (the boat's) joins at its place.
+// (Slice 04) the first half hour's stops.
 import { describe, expect, test } from 'vitest';
-import { boatSteps, type BoatFacts } from '@/empire/lights/sea/steps';
 import { addLines } from '@/i18n';
 import logbook from '../logbook.lines';
-import boatsteps from './boatsteps.lines';
-import firstSale from './first-sale.lines';
-import { cardLine, factsAt, STEPS, taughtBefore, type Facts } from './steps';
+import half from './half-hour.lines';
+import { factsAt, type Facts } from './steps';
 import { storyOf, todoDone, todoRows, type TodoStop } from './todo';
 
-for (const l of [firstSale, logbook, boatsteps]) addLines(l.byLang);
+for (const l of [half, logbook]) addLines(l.byLang);
 
 const STALL = { price: 170, blocks: null, held: 0, built: 1, earning: 1 };
 const KNOWS = { people: true, orchard: true, gold: true, buying: true };
@@ -17,31 +15,19 @@ const bought = (over: Partial<Facts> = {}): Facts =>
   factsAt({ chapter: 2, goldShown: true, stall: STALL, knows: KNOWS, people: 6, homes: 6, gold: 20, ...over });
 
 describe("the logbook's To do", () => {
-  test("the first line is the goal card's, then the story's next stop (Slice 03b: the chain's stops are gone)", () => {
-    const f = bought();
+  test("(Slice 04) the first line is the guide's step now, then the story's next stops: the boat mended, her dock", () => {
+    const f = bought({ chapter: 3, boat: { repaired: false, cost: 150, pier: false } });
     const rows = todoRows(f);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]!.id).toBe('people');
-    expect(rows[0]!.text).toBe(cardLine(f));
-    expect(cardLine(f)).toBe('6 more people');
-    expect(cardLine(bought({ people: 11 }))).toBe('1 more person');
+    expect(rows[0]!.id).toBe('mend');
+    expect(rows.map((r) => r.id)).toEqual(['mend', 'dock', 'dock-click']);
+    expect(rows[0]!.cost).toEqual({ gold: 150 });
   });
 
   test('a stop done leaves; the next moves up', () => {
-    const f = bought({ people: 12, homes: 12 });
-    expect(todoDone(f, 'people')).toBe(true);
-    const rows = todoRows(f);
-    expect(rows.some((r) => r.id === 'people')).toBe(false);
-  });
-
-  test("the boat's steps join before the beacon, from the rules' own list", () => {
-    const r: BoatFacts = { chapter: 3, gold: 250, repaired: false, pier: false, oil: false, sailed: false, mendGold: 150, oilGold: 60 };
-    const f = factsAt({ chapter: 3, gold: 250, boat: { repaired: false, cost: 150, oil: false, pier: false }, boatSteps: boatSteps(r), taught: new Set([...taughtBefore(STEPS, 3), 'chapter-3']) });
-    const ids = storyOf(f).map((s) => s.id);
-    expect(ids.indexOf('beacon')).toBeGreaterThan(ids.indexOf('people'));
-    const rows = todoRows(f);
-    expect(rows[0]!.steps).toEqual(['boat-pier']);
-    expect(rows.length).toBeGreaterThan(1);
+    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, seen: new Set(['dock'] as const), yard: { part: 'slip', short: 0 } });
+    expect(todoDone(f, 'mend')).toBe(true);
+    expect(todoDone(f, 'dock-click')).toBe(true);
+    expect(todoRows(f)[0]!.id).toBe('yard');
   });
 
   test('more stops can be given: a stop with an id, a done and a short order joins where it is put', () => {

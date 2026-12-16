@@ -4,16 +4,19 @@
 // The voyage's rules (lit water, the lamp, the kit, foundering and the tow) are pure in ./water.ts; what is
 // saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
-import { type CellKey, key, keyX, keyZ } from '@/core/grid';
+import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import type { Empire } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
-import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
+import { BEACON, BOAT_REPAIR, BRIDGE, DOCK_GOLD, FAR_SIGHT, KIT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';
+
+/** (Slice 04) The content bag that keeps what her Docks have been charged. */
+const DOCK_BAG = 'dock-gold';
 
 export function installSea(ctx: Ctx): void {
   const s = ctx.s;
@@ -61,7 +64,22 @@ export function installSea(ctx: Ctx): void {
       const c = e.type === 'placeFloor' && (e.floor === 'path' || e.floor === 'plaza') ? e.cell : e.type === 'placeBlock' && e.kind === 'arch' ? e.cell : null;
       if (c !== null && ctx.isWater(keyX(c), keyZ(c))) after.add(colOf(c));
     }
-    return bridgeGold(after) - bridgeGold(ctx.bridgeSquares);
+    // (Slice 04) And each Dock laid on the water's level its gold (DOCK_GOLD).
+    let docks = 0;
+    for (const e of edits) if (e.type === 'placeBlock' && e.kind === 'dock' && keyY(e.cell) === 0) docks++;
+    return bridgeGold(after) - bridgeGold(ctx.bridgeSquares) + docks * DOCK_GOLD;
+  }
+  /** (Slice 04) Her Docks seen now: their gold is taken (or given back) as a bridge's is, kept in the content bag `dock-gold`. */
+  function dockCharge(n: number): void {
+    const bag = (s.content[DOCK_BAG] && typeof s.content[DOCK_BAG] === 'object' ? s.content[DOCK_BAG] : (s.content[DOCK_BAG] = {})) as { charged?: unknown };
+    const was = typeof bag.charged === 'number' && Number.isFinite(bag.charged) ? bag.charged : -1;
+    const owed = n * DOCK_GOLD;
+    // (A save from before docks cost gold owes nothing for the ones it had.)
+    if (was < 0) return void (bag.charged = owed);
+    if (owed !== was) {
+      s.gold = Math.max(0, s.gold - (owed - was));
+      bag.charged = owed;
+    }
   }
   function shipProgress(sh: LightsState['ships'][number]): number {
     if (sh.state !== 'building') return 1;
@@ -80,7 +98,7 @@ export function installSea(ctx: Ctx): void {
     if (changed) ctx.checkChapter();
     return changed;
   }
-  Object.assign(ctx, { beaconPrice, afterFind, colOf, bridgeGold, bridgeExtra, shipProgress, shipTick });
+  Object.assign(ctx, { beaconPrice, afterFind, colOf, bridgeGold, bridgeExtra, dockCharge, shipProgress, shipTick });
 }
 
 export function seaApi(ctx: Ctx): Partial<Empire> {
@@ -111,7 +129,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         chapter: s.chapter,
         gold: s.gold,
         repaired: s.boatRepaired,
-        pier: s.boatRepaired || pierStands(),
+        pier: pierStands(),
         oil: s.sea.kit.oil,
         sailed: s.sea.sailed,
         mendGold: BOAT_REPAIR,
@@ -125,9 +143,12 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
     },
     repairBoat() {
-      if (s.boatRepaired || s.chapter < 3 || s.gold < BOAT_REPAIR || !pierStands()) return false;
+      // (Slice 04) Mended where she lies on the sand, no pier first; the lamp oil comes aboard with the mend (one
+      // price, one tap: pay, mended). Her pier is built after, and she comes round to it by herself.
+      if (s.boatRepaired || s.chapter < 3 || s.gold < BOAT_REPAIR) return false;
       s.gold -= BOAT_REPAIR;
       s.boatRepaired = true;
+      s.sea.kit.oil = true;
       ctx.afterFind();
       return true;
     },
@@ -144,7 +165,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     castOff(craft = 'first', going = false) {
       if (craft !== 'first') return null; // a shipyard's ship is launched with all three
       if (!s.boatRepaired) return 'unmended';
-      if (!s.sea.kit.oil) return 'no-oil';
+      // (Slice 04) The oil comes with the mend; an old save mended before that has it put aboard now.
+      if (!s.sea.kit.oil) s.sea.kit.oil = true;
       // (Sea 15) Going: she casts off now, and her steps are done for good.
       if (going && !s.sea.sailed) {
         s.sea.sailed = true;

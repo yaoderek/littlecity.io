@@ -24,7 +24,7 @@ const SELLERS = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
 const TAUGHT_BY_TAP = new Set<Idea>(['orchard']);
 
 /** The chapter the stall's goal is passed by: a save past it has sold. */
-const PAST_THE_STALL = 3;
+const PAST_THE_STALL = 4;
 
 interface Bag {
   once: Idea[];

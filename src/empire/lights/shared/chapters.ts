@@ -5,7 +5,7 @@
 import { phrase } from '@/core/phrase';
 import type { Goal, SpecialPiece } from '../../lights-api';
 import { SPECIAL_PIECES } from '../../lights-api';
-import { CH5, FIRST_SETTLERS } from '../tuning';
+import { CH5 } from '../tuning';
 import { SPECIAL } from '../tuning';
 
 /** The last chapter these rules can tell the end of (Stage 4: chapters 1 to 5; 6 is only named). */
@@ -35,6 +35,7 @@ export interface ChapterFacts {
 }
 
 const LINES: Record<number, string> = {
+  // (Slice 04) Said in the guide's words by src/ui/lights/words.ts `goalWords` (./half-hour.lines.ts); these stand for old callers.
   1: phrase('Get a roof up and a fire lit before dark'),
   2: phrase('Settle twelve people and get a stall earning'),
   3: phrase('Repair the boat and relight a dead beacon'),
@@ -46,9 +47,11 @@ const LINES: Record<number, string> = {
 
 /** The goal of `chapter` as The town asks shows it. */
 export function goalOf(chapter: number, f: ChapterFacts): Goal {
-  if (chapter === 1) return { line: LINES[1]!, done: (f.houseBuilt ? 1 : 0) + (f.nightPassed ? 1 : 0), of: 2 };
-  if (chapter === 2) return { line: LINES[2]!, done: (f.people >= FIRST_SETTLERS ? 1 : 0) + (f.stallEarning ? 1 : 0), of: 2 };
-  if (chapter === 3) return { line: LINES[3]!, done: (f.boatRepaired ? 1 : 0) + (f.beaconsRelit > 0 ? 1 : 0), of: 2 };
+  // (Slice 04, the first half hour) A roof; a stall selling; the boat mended and a ship launched from a shipyard.
+  // Nothing between that does not lead to the ship: no first night to see through, no twelve people, no beacon.
+  if (chapter === 1) return { line: LINES[1]!, done: f.houseBuilt ? 1 : 0, of: 1 };
+  if (chapter === 2) return { line: LINES[2]!, done: f.stallEarning ? 1 : 0, of: 1 };
+  if (chapter === 3) return { line: LINES[3]!, done: (f.boatRepaired ? 1 : 0) + (f.launched ? 1 : 0), of: 2 };
   if (chapter === 4) return { line: LINES[4]!, done: (f.traded ? 1 : 0) + (f.raidAnswered ? 1 : 0), of: 2 };
   if (chapter === 5)
     return {

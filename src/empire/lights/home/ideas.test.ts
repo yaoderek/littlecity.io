@@ -6,9 +6,9 @@ import type { Edit } from '@/core/world';
 import { ENTRIES } from '@/guide/entries';
 import saved from '../sea/fixtures/save-2026-12-13.json';
 import { createEmpire, type EmpireEvents, IDEAS } from '../../lights-api';
-import { FIRST_DAWN, FIRST_DARK } from '../sky';
+import { FIRST_DAWN } from '../sky';
 import { knowingGold, orchardTown, play, played, town } from '../testing';
-import { BEFORE_GOLD, FIRST_DUSK, RIPEN, SPECIAL, WRECK_BLOCKS } from '../tuning';
+import { BEFORE_GOLD, FIRST_DUSK, SPECIAL, WRECK_BLOCKS } from '../tuning';
 import { HOME_BAG } from './ideas';
 import { skyFromDawn } from './rules';
 
@@ -20,19 +20,6 @@ describe('ideas', () => {
     for (const idea of IDEAS) expect(e.knows(idea)).toBe(false);
   });
 
-  test('a home standing is the roof; more than two people are people; a spar fed is the fire', () => {
-    const e = createEmpire(1, null, 0);
-    played((b) => b.house(10, 10, { w: 4, d: 2 }), e);
-    expect(e.knows('roof')).toBe(true);
-    expect(e.knows('people')).toBe(false);
-    const t = play(e, 120);
-    expect(e.people).toBeGreaterThan(2);
-    expect(e.knows('people')).toBe(true);
-    expect(e.knows('fire')).toBe(false);
-    play(e, FIRST_DARK + 1 - t.play, t);
-    e.feedSpar();
-    expect(e.knows('fire')).toBe(true);
-  });
 
   test('a Discovery made is the shape', () => {
     const e = createEmpire(1, null, 0);
@@ -126,23 +113,6 @@ describe('blocks before gold', () => {
     expect(skyFromDawn(FIRST_DUSK + 0.5).part).toBe('dusk');
   });
 
-  test('nothing pays gold: a staffed orchard earns no rate, its crop no gold, the barrel a Block', () => {
-    const e = createEmpire(1, null, 0);
-    e.setFire(24, 24);
-    played(orchardTown, e);
-    const t = play(e, RIPEN + 30);
-    expect(e.producers().some((p) => p.kind === 'orchard' && p.staffed)).toBe(true);
-    expect(e.rate).toBe(0);
-    expect(e.gold).toBe(0);
-    const g = e.gather(e.ripe()[0]!.key, 'tap')!;
-    e.carried(g.id, g.stops.length - 1);
-    expect(e.gold).toBe(0);
-    play(e, FIRST_DARK + 1 - t.play, t);
-    const blocks = e.blocks;
-    expect(e.feedSpar()).toBe('barrel');
-    expect(e.gold).toBe(0);
-    expect(e.blocks).toBe(blocks + BEFORE_GOLD.barrelBlocks);
-  });
 
   test('a Discovery pays Blocks only, 2 to 4 for the first three', () => {
     for (const id of ['kickabout-green', 'orchard', 'chapel', 'town-hall']) {

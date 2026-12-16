@@ -31,6 +31,8 @@ export function installProgress(ctx: Ctx): void {
       const g = goal();
       if (s.chapter > LAST_RULED || g.done < g.of) return;
       s.chapter++;
+      // (Slice 04) The roof ends chapter 1: no first night is waited for (it led nowhere near the ship).
+      if (s.chapter === 2 && s.night.first !== 'done') s.night = { ...s.night, first: 'done', progress: 1, spars: 0 };
       for (const [p, n] of Object.entries(GIFTS[s.chapter] ?? {}) as [SpecialPiece, number][]) s.owned[p] = (s.owned[p] ?? 0) + n;
       emit('chapter', { n: s.chapter });
       emit('changed', null);

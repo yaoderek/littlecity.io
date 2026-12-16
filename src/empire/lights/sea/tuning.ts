@@ -102,5 +102,12 @@ export function buildStageOf(progress: number): { stage: BuildStage; within: num
  */
 export const SHIP_ROUTE = { rate: 0.42 } as const;
 
+/**
+ * (Slice 04) A Dock is a valuable piece: each square of it costs this much gold besides its Block, taken as it is
+ * laid (and given back as it is taken up), as a bridge's squares are. Her first pier (3) is 30, a four-part
+ * shipyard's slip and quay (20) 200.
+ */
+export const DOCK_GOLD = 10;
+
 /** A bridge: free up to six squares in a span (the base game's arch), 40 gold each square beyond (about a bought block; kept by Platform 05: 13 s a square of chapter 6's 3.1 g/s, a 16-square span 2 min). */
 export const BRIDGE = { free: 6, gold: 40 } as const;

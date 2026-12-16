@@ -1,75 +1,46 @@
-// Chapters 1 and 2 (design 4): their goals and progress, what each brings to the tray, the chapter event.
+// Chapters 1 to 3 (design 4; Slice 04's first half hour): their goals and progress, what each brings to the tray, the chapter event.
 
 import { describe, expect, test } from 'vitest';
-import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire } from '../lights-api';
 import { bringsTo, goalOf } from './shared/chapters';
 import { play, played } from './testing';
-import { BOAT_EVERY } from './tuning';
-import { FIRST_DAWN } from './sky';
 
 const facts = { houseBuilt: false, nightPassed: false, people: 0, stallEarning: false, boatRepaired: false, beaconsRelit: 0 };
 
 describe('the goals', () => {
-  test('chapter 1: a house built and the first night passed', () => {
-    expect(goalOf(1, facts)).toMatchObject({ done: 0, of: 2 });
-    expect(goalOf(1, { ...facts, houseBuilt: true })).toMatchObject({ done: 1, of: 2 });
-    expect(goalOf(1, { ...facts, houseBuilt: true, nightPassed: true })).toMatchObject({ done: 2, of: 2 });
+  test('(Slice 04) chapter 1: a roof (no first night waited for)', () => {
+    expect(goalOf(1, facts)).toMatchObject({ done: 0, of: 1 });
+    expect(goalOf(1, { ...facts, houseBuilt: true })).toMatchObject({ done: 1, of: 1 });
   });
 
-  test('chapter 2: 12 people and a stall earning (the Flag cut, Slice 03b)', () => {
-    expect(goalOf(2, facts)).toMatchObject({ done: 0, of: 2 });
-    expect(goalOf(2, { ...facts, people: 11, stallEarning: true })).toMatchObject({ done: 1 });
-    expect(goalOf(2, { ...facts, people: 12, stallEarning: true })).toMatchObject({ done: 2, of: 2 });
+  test('(Slice 04) chapter 2: a stall earning (no twelve people)', () => {
+    expect(goalOf(2, facts)).toMatchObject({ done: 0, of: 1 });
+    expect(goalOf(2, { ...facts, people: 2, stallEarning: true })).toMatchObject({ done: 1, of: 1 });
   });
 
-  test('each goal has its line', () => {
-    expect(goalOf(1, facts).line).toMatch(/roof/);
-    expect(goalOf(2, facts).line).toMatch(/stall/);
+  test('(Slice 04) chapter 3: the boat mended and a ship launched', () => {
+    expect(goalOf(3, { ...facts, boatRepaired: true })).toMatchObject({ done: 1, of: 2 });
+    expect(goalOf(3, { ...facts, boatRepaired: true, launched: true })).toMatchObject({ done: 2, of: 2 });
   });
 });
 
 describe('the tray', () => {
-  test('Stall, Windmill and Fountain join in chapter 2; Lighthouse in 3; Cannon in 4; Monument in 5', () => {
-    expect(bringsTo(1)).toEqual([]);
-    expect(bringsTo(2).sort()).toEqual(['fountain', 'stall', 'windmill']);
+  test('(Slice 04) the Stall from chapter 1; Windmill and Fountain in 2; Lighthouse in 3; Cannon in 4; Monument in 5', () => {
+    expect(bringsTo(1)).toEqual(['stall']);
+    expect(bringsTo(2).sort()).toEqual(['fountain', 'windmill']);
     expect(bringsTo(3)).toEqual(['lighthouse']);
     expect(bringsTo(4)).toEqual(['cannon']);
     expect(bringsTo(5)).toEqual(['monument']);
   });
 
-  test("chapter 1's tray has no special pieces; chapter 2's has the fountain and the home flag, the stall once apples are eaten", () => {
+  test('(Slice 04) the Stall is on the tray from the start, for two Blocks; the roof ends chapter 1 at once', () => {
     const e = createEmpire(1, null, 0);
-    expect(e.specials()).toEqual([]);
+    expect(e.specials().map((s) => s.piece)).toEqual(['stall']);
+    expect(e.priceInBlocks('stall')).toBe(2);
     played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
-    play(e, FIRST_DAWN + 1);
+    play(e, 2);
     expect(e.chapter).toBe(2);
-    // Offered in turn (Home 03): the stall once `orchard` is known, the windmill once `buying`.
-    expect(e.specials().map((s) => s.piece).sort()).toEqual(['fountain']);
-    e.teach('orchard');
-    const tray = e.specials();
-    expect(tray.map((s) => s.piece).sort()).toEqual(['fountain', 'stall']);
+    expect(e.night).toBe(1);
     expect(e.buySpecial('lighthouse')).toBe(false);
-  });
-});
-
-describe('through chapter 2', () => {
-  const town = (b: TownBuilder) => {
-    b.house(10, 10, { w: 4, d: 2, floors: 2 }).house(10, 16, { w: 2, d: 2 }); // 8 + 2 people… and more below
-    b.house(20, 16, { w: 2, d: 2 });
-    for (let x = 10; x <= 19; x++) b.put('tree', x, 13);
-    b.put('stall', 16, 10);
-  };
-
-  test('12 people and a stall earning: chapter 3 begins, once (Slice 03b: no Flag to raise)', () => {
-    const e = createEmpire(1, null, 0);
-    const chapters: number[] = [];
-    e.on('chapter', (p) => chapters.push(p.n));
-    played(town, e);
-    const at = play(e, FIRST_DAWN + 1);
-    play(e, BOAT_EVERY * 8, at);
-    expect(e.people).toBeGreaterThanOrEqual(12);
-    expect(chapters).toEqual([2, 3]);
-    expect(e.chapter).toBe(3);
   });
 });

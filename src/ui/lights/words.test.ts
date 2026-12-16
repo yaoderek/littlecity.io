@@ -65,28 +65,19 @@ describe('the tray', () => {
 });
 
 describe('the goal line never goes stale (art-1 fix 10)', () => {
-  const stall = p('stall', 1.2);
   const facts = (chapter: number, done: number, people: number, producers: Producer[] = [], line = 'Settle twelve people and get a stall earning') => ({
     chapter,
     goal: { line, done, of: chapter === 2 || chapter === 1 ? 2 : 3 },
     people,
     producers: () => producers,
   });
-  test('chapter 1: the roof and the fire, then the evening and the night as the sky brings them', () => {
-    expect(goalWords(facts(1, 0, 0, [], 'Get a roof up and a fire lit before dark'))).toBe('Get a roof up and a fire lit before dark');
-    expect(goalWords(facts(1, 1, 4, [], 'Get a roof up and a fire lit before dark'))).toBe('The roof is up. Night is coming: see it through by the fire');
-    expect(goalWords({ ...facts(1, 1, 4), night: 0.5, spars: 0 })).toBe('Keep the fire in till morning');
-  });
-  test('chapter 2: what is left, and only that', () => {
-    expect(goalWords(facts(2, 0, 5))).toBe('7 more people, and get a stall earning');
-    expect(goalWords(facts(2, 1, 5, [stall]))).toBe('7 more people to settle');
-    expect(goalWords(facts(2, 0, 11, [], ''))).toMatch(/^1 more person, and get a stall earning$/);
-    expect(goalWords(facts(2, 1, 12))).toBe('Get a stall earning');
-    expect(goalWords(facts(2, 1, 12, [p('stall', 1, false)]))).toBe('Get a stall earning');
-    expect(goalWords(facts(2, 2, 9, [stall]))).toBe('3 more people to settle');
+  test('(Slice 04) chapters 1 to 3 are the first half hour: a roof, the stall selling, the boat and a ship', () => {
+    expect(goalWords(facts(1, 0, 0))).toBe('half.goal-1');
+    expect(goalWords(facts(2, 0, 5))).toBe('half.goal-2');
+    expect(goalWords(facts(3, 0, 20, [], 'Repair the boat and relight a dead beacon'))).toBe('half.goal-3');
   });
   test('later chapters say the goal as the rules do', () => {
-    expect(goalWords(facts(3, 0, 20, [], 'Repair the boat and relight a dead beacon'))).toBe('Repair the boat and relight a dead beacon');
+    expect(goalWords(facts(5, 0, 20, [], 'Grow to 80 people'))).toBe('Grow to 80 people');
   });
 });
 
@@ -98,9 +89,8 @@ describe('Round A (Shore): the first night says what to do; mend 13', () => {
     expect(night({ glow: 0.6 })).toBe('The fire is burning low: tap a spar on the sand');
     expect(night({ glow: 0.6, spars: 0, blocks: 2 })).toBe('The fire is burning low: tap it to throw a block on');
     expect(night({ glow: 1, spars: 0, blocks: 2 })).toBe('Keep the fire in till morning');
-    // Before the night falls: the chapter's own goal; then the roof up, night coming.
-    expect(night({ night: 0, goal: { line: 'Get a roof up and a fire lit before dark', done: 0, of: 2 } })).toBe('Get a roof up and a fire lit before dark');
-    expect(night({ night: 0 })).toBe('The roof is up. Night is coming: see it through by the fire');
+    // (Slice 04) Before the night falls the goal is the first half hour's (the roof ends chapter 1 at once).
+    expect(night({ night: 0, goal: { line: 'x', done: 0, of: 1 } })).toBe('half.goal-1');
     // Night and no roof yet: the roof first, unless the fire is low.
     expect(night({ goal: { line: 'x', done: 0, of: 2 } })).toBe('Get a roof up by the fire before morning');
     expect(night({ goal: { line: 'x', done: 0, of: 2 }, glow: 0.5 })).toBe('The fire is burning low: tap a spar on the sand');

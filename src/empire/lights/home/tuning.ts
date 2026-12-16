@@ -256,7 +256,7 @@ export const HANDS = { reach: 40, spars: 5, castaways: 2, sparReach: 12, sparMin
  * (`prizeMin` to `prizeMax` for the first `first`), Blocks cannot be bought, the wreck's barrel pays
  * `barrelBlocks`, and the first Stall costs `stallBlocks` Blocks.
  */
-export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 4, barrelBlocks: 1 } as const;
+export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 2, barrelBlocks: 1 } as const;
 
 /**
  * The first dusk (Home 02): a new Empire opens at dawn, so its first dusk comes after dawn and the whole day,
