@@ -254,11 +254,11 @@ describe('one ship against one ship', () => {
     expect(noYard.d.next()).toBe('first');
     expect(noYard.g.guns()).toBe(0);
     expect(lines.line('duel.first-back.yard')).toBe('No shipyard to build a ship: your first boat is laid at the pier again.');
-    // A yard (slipway 0: a skiff, 150) and 149 gold: poor. 150: she buys one.
-    const poor = sinkHer({ yard: 0, gold: 149 });
+    // A yard (Sea 24: its first tier, a skiff, 150) and 149 gold: poor. 150: she buys one.
+    const poor = sinkHer({ yard: 1, gold: 149 });
     expect(poor.d.told.find((x) => x.what === 'first-back')).toMatchObject({ why: 'gold' });
     expect(lines.line('duel.first-back.gold')).toBe('Not the gold for a ship: your first boat is laid at the pier again.');
-    const able = sinkHer({ yard: 0, gold: 150 });
+    const able = sinkHer({ yard: 1, gold: 150 });
     expect(able.d.firstLost).toBe(true);
     expect(able.d.next()).toBeNull();
     expect(lines.line('duel.to-yard')).toBe('Your ship is lost: buy a new one at the shipyard');

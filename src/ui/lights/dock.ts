@@ -26,7 +26,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { levelsOf, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
+import { levelsOf, shipKey, tierFor, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { t } from '@/i18n';
 import type { DockKind, DockShip, DockWhere } from '@/life/lights/ships/dock';
 import { el, iconButton } from '../dom';
@@ -35,6 +35,7 @@ import { blockIcon } from './block-icon';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
 import lines from './dock.lines';
+import yardLines from './yard.lines';
 import { shipName, shipPicture } from './shipyard';
 import './shipyard.css';
 import './dock.css';
@@ -222,10 +223,15 @@ export function createDockUi(o: {
     root.append(node);
     placeSaid();
   };
-  const upRow = (ship: ShipRef, what: Upgrade, level: number, gold: number, blocks: number): HTMLElement => {
+  /** (Sea 24) Her best shipyard's tier (0: none): levels 2 and 3 need a bigger yard (src/empire/lights/sea/upgrades.ts). */
+  const yardTier = (): number => Math.max(0, ...o.empire().yards().map((y) => y.slip));
+  const upRow = (ship: ShipRef, what: Upgrade, level: number, gold: number, blocks: number, tier: number): HTMLElement => {
     const price = upgradePrice(level);
     const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line(UP_WORD[what]) }), pips(level, what)]);
+    // (Sea 24) The next level waits for a bigger shipyard: said in place of its price.
+    const needs = price && tier < tierFor(level) ? yardLines.line(level >= 2 ? 'yard.up-3' : 'yard.up-2') : null;
     if (!price) head.append(el('span', { class: 'lc-dock-full', attrs: { 'data-ui': `full-${what}` }, text: lines.line('dock.full') }));
+    else if (needs) return el('div', { class: 'lc-deal lc-dock-up lc-dock-wait', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, el('p', { class: 'lc-deal-line lc-dock-what lc-dock-need', attrs: { 'data-ui': `need-${what}` }, text: needs })])]);
     else {
       const g = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.gold.toLocaleString() })]);
       const b = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'blocks' } }, [el('span', { class: 'lc-dock-ico', html: blockIcon('lc-dock-block') }), el('span', { text: price.blocks.toLocaleString() })]);
@@ -244,7 +250,8 @@ export function createDockUi(o: {
     if (!s) return void showFleet();
     const e = o.empire();
     const l = levels(ship);
-    const st = `u|${ship}|${s.kind}|${l.hull}${l.guns}${l.sails}|${UPGRADES.map((w) => {
+    const tier = yardTier();
+    const st = `u|${ship}|${s.kind}|${l.hull}${l.guns}${l.sails}|${tier}|${UPGRADES.map((w) => {
       const p = upgradePrice(l[w]);
       return p ? `${e.gold >= p.gold ? 1 : 0}${e.blocks >= p.blocks ? 1 : 0}` : '-';
     }).join('')}`;
@@ -256,7 +263,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...UPGRADES.map((w) => upRow(ship, w, l[w], e.gold, e.blocks)));
+    body.replaceChildren(head, ...UPGRADES.map((w) => upRow(ship, w, l[w], e.gold, e.blocks, tier)));
   };
 
   // ── Fleet ────────────────────────────────────────────────────────────

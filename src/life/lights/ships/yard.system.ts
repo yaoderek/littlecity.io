@@ -1,4 +1,4 @@
-// The shipyards of four pieces (Sea order 06), drawn and worked. Owner: Sea. Reads ./show.ts (`pieceYards`, the
+// The shipyards of pieces (Sea order 06; Sea 24: grown tier by tier from a slip of four Docks), drawn and worked. Owner: Sea. Reads ./show.ts (`pieceYards`, the
 // director); nothing at all without a show (Free build, every scenario).
 //
 //   the yard     ways down the slip, a crane on the quay, a stack of timber, a sail drying by the loft, and its
@@ -226,7 +226,8 @@ function stepYard(st: State, d: Drawn, dt: number): void {
     const from = shed ? { x: shed.x + 1, y: d.y.ground, z: shed.z + 1 } : { ...onSlip(g, 0, 0.3), y: CELL_H };
     w.at(from, g.yaw);
     const side = d.wrights.length ? 1 : -1;
-    const to = onSlip(g, side * 0.82, 1.2 + d.wrights.length * 1.6);
+    // (Sea 24) On the slip however short it is: never past its end, over the water.
+    const to = onSlip(g, side * 0.82, Math.min(g.n - 0.35, 1.2 + d.wrights.length * 1.6));
     w.walk([{ x: to.x, y: CELL_H, z: to.z }]);
     d.wrights.push(w);
   }
@@ -243,10 +244,11 @@ function stepYard(st: State, d: Drawn, dt: number): void {
       return;
     }
     const slot = Math.floor(d.work / 6 + i * 0.5) % 3;
-    const to = onSlip(g, side * 0.82, 1 + slot * Math.min(1.8, g.n / 4));
+    const along = Math.min(g.n - 0.35, 1 + slot * Math.min(1.8, g.n / 4));
+    const to = onSlip(g, side * 0.82, along);
     if (Math.hypot(w.x - to.x, w.z - to.z) > 0.3) w.walk([{ x: to.x, y: CELL_H, z: to.z }]);
     else {
-      const mid = onSlip(g, 0, 1 + slot * Math.min(1.8, g.n / 4));
+      const mid = onSlip(g, 0, along);
       w.face(mid.x, mid.z);
     }
   });

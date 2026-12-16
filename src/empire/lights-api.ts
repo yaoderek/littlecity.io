@@ -156,8 +156,12 @@ export interface BattleResult {
 export interface Yard {
   key: string;
   at: CellKey;
-  /** Slipway pieces (a cog needs 6, a galleon 8). */
+  /** (Sea 24) Its tier, 1–5 (src/empire/lights/sea/yard.ts): a ship needs SHIPS[kind].slip. */
   slip: number;
+  /** (Sea 24) The same: its tier. */
+  tier?: number;
+  /** (Sea 24) Where its next tier goes (the part, its columns still to build, its houses' ground), or null at the top. */
+  grow?: { part: 'slip' | 'shed' | 'long' | 'quay' | 'loft'; cols: readonly { x: number; z: number }[]; y: number } | null;
   offers: readonly { kind: ShipKind; price: number; minutes: number; can: boolean }[];
   /** A ship on the slip now (its id), or null. */
   building: number | null;
@@ -493,7 +497,7 @@ export interface Empire {
    * (Slice 05) Buy the next level of one of her upgrades: its gold and blocks are taken. Null: bought; else why not
    * (`top`: at level 3; `gold` or `blocks`: too few; `ship`: no such ship afloat of hers).
    */
-  upgrade?(ship: 'first' | number, what: 'hull' | 'guns' | 'sails'): null | 'top' | 'gold' | 'blocks' | 'ship';
+  upgrade?(ship: 'first' | number, what: 'hull' | 'guns' | 'sails'): null | 'top' | 'yard' | 'gold' | 'blocks' | 'ship';
   /** The player's own towns (not the survivor towns of `towns()`): the landing first. */
   homeTowns(): readonly HomeTown[];
 

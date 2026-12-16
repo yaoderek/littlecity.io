@@ -67,15 +67,18 @@ export const TIMBER_STAND = 4;
  * 80 minutes after its yard); the galleon 27 min of an 80-people town with one route (3.1 g/s since Platform 05b's
  * route rate; 4.5 before), 21 with two (4.05), 17 with three (5.0).
  * Derek, 2026-12-14: "make the shipyard build way faster": skiff 15 s, cog 30 s, galleon 90 s (were 2, 4, 12 min).
+ * (Sea 24) `slip`: the yard's tier she needs (./yard.ts): a slip of four Docks builds the skiff; its timber shed the
+ * cog; its long slip the pathfinder; its quay the frigate; its sail loft the galleon. "Shipyard building and
+ * complexity should correlate to the boat complexity" (Derek, 2026-12-16).
  */
 export const SHIPS = {
-  skiff: { price: 150, minutes: 0.25, slip: 0, trades: false },
-  cog: { price: 400, minutes: 0.5, slip: 6, trades: true },
-  galleon: { price: 5000, minutes: 1.5, slip: 8, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
-  // (Sea 22, World's cards S-pathfinder and F-frigate) The explorer, 45 s on a six slip; the fighting ship, 60 s on an
-  // eight. Neither trades: one is for the edge of the dark, the other for a fight.
-  pathfinder: { price: 1800, minutes: 0.75, slip: 6, trades: false },
-  frigate: { price: 2400, minutes: 1, slip: 8, trades: false },
+  skiff: { price: 150, minutes: 0.25, slip: 1, trades: false },
+  cog: { price: 400, minutes: 0.5, slip: 2, trades: true },
+  galleon: { price: 5000, minutes: 1.5, slip: 5, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
+  // (Sea 22, World's cards S-pathfinder and F-frigate) The explorer, 45 s; the fighting ship, 60 s. Neither trades:
+  // one is for the edge of the dark, the other for a fight.
+  pathfinder: { price: 1800, minutes: 0.75, slip: 3, trades: false },
+  frigate: { price: 2400, minutes: 1, slip: 4, trades: false },
 } as const;
 
 export const SHIP_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate'] as const;

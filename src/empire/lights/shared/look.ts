@@ -12,7 +12,7 @@ import { findProducers } from '../home/gold';
 import { countWants } from '../home/happiness';
 import { findWalks, homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
-import { findPieceYards } from '../sea/yard';
+import { findPieceYards, growOf } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
 import { isWorlds, ownerOf } from './own';
@@ -126,11 +126,16 @@ export function installLook(ctx: Ctx): void {
       const st = shape.structures.get(id);
       if (!st || st.cells.length === 0 || !own.mine(st.cells)) continue;
       const anchor = Math.min(...st.cells);
-      ctx.yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slips.get(id) ?? 0 });
+      // (Sea 24) The base game's yard: a slip and its warehouse, a yard of two tiers (the skiff and the cog).
+      ctx.yardList.push({ key: `yard@${anchor}`, at: anchor, slip: (slips.get(id) ?? 0) > 0 ? 2 : 0 });
       for (const c of st.cells) oldYard.add(c);
     }
-    // Sea 06: the shipyards of four pieces (slip, quay, timber shed, sail loft set touching), ../sea/yard.ts.
-    if (ctx.isWater) for (const y of findPieceYards(w, ctx.isWater, own.mine, oldYard)) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip });
+    // Sea 06: the shipyards of pieces (slip, timber shed, long slip, quay, sail loft set touching), ../sea/yard.ts.
+    // Sea 24: grown tier by tier, each with where its next tier goes.
+    if (ctx.isWater) {
+      const water = ctx.isWater, ground = ctx.ground;
+      for (const y of findPieceYards(w, water, own.mine, oldYard)) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip, grow: growOf(y, water, (x, z) => ground?.(x, z) ?? (water(x, z) ? 0 : 1)) });
+    }
     // Bridges: the player's Path, Plaza or Arch over water; a span's squares past six cost gold, taken (or given
     // back) as they are seen.
     ctx.bridgeSquares = new Set();
