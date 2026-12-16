@@ -33,6 +33,7 @@ import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fight
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT } from '@/empire/lights/sea/tuning';
+import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, drawnHullOf as craftHull, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
@@ -427,10 +428,12 @@ export default defineRules<FleetBag, Fleet>({
     };
     const gunsOf = (key: string): number => {
       if (gone(key)) return 0;
-      if (key === 'first') return rec(s.content.gun).fitted === true ? 1 : 0;
+      // (Slice 05) Her guns' upgrades: one more a side a level (the dock card's).
+      const more = levelsOf(s.sea?.up, craftUpKey(craftOfKey(key)));
+      if (key === 'first') return gunsWith(rec(s.content.gun).fitted === true ? 1 : 0, more);
       const kind = key.slice(0, key.lastIndexOf('-')) as keyof typeof SHIP_WAR.guns;
       const g = SHIP_WAR.guns[kind] ?? 0;
-      return twoSided(kind) ? g / 2 : g;
+      return gunsWith(twoSided(kind) ? g / 2 : g, more);
     };
     const speedOf = (key: string): number => {
       const kind = (key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'))) as keyof typeof CRAFT;
