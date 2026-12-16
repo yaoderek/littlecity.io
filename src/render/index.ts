@@ -96,6 +96,8 @@ const FIRST_BUILD_MS = 8;
  * as she came near: its houses' and trees' meshes): the rest the frames after, not all in one long frame.
  */
 const SEEN_MS = 4;
+/** (Platform 17) Milliseconds a frame for painting the world map's chart (about; a row at a time). */
+const MAP_PAINT_MS = 2;
 /** Longest the loader waits for a big map's first dressing to come (ms). */
 const FIRST_WAIT_MS = 2000;
 
@@ -1256,7 +1258,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     if (streaming) for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
   };
-
   /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
   const dropStructure = (id: StructureId, d: DrawnStructure): void => {
     kept.delete(id);
@@ -2637,7 +2638,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           wm.due = shape;
           wm.dueAt = performance.now();
         }
-        if (wm.shape !== shape && (wm.shape === null || flatFade(mapSw.k) > 0 || performance.now() - (wm.dueAt ?? 0) > 700)) {
+        // (Platform 17) The first painting waits for the loader to have gone (it was 100 ms of the start): the map is
+        // never shown at the zoom a page opens at.
+        // (Platform 17) And a painting under way is finished before the next begins (unless the map is showing): a world
+        // growing district by district began it again from its first row every second, so the first picture was never
+        // done and painting was a fifth of the frames' time while she sailed. The next is painted where it changed.
+        const paintDue = wm.shape === null ? shownYet : performance.now() - (wm.dueAt ?? 0) > 700 && !wm.pass.busy();
+        if (wm.shape !== shape && (paintDue || flatFade(mapSw.k) > 0)) {
           wm.shape = shape;
           const { cover, tone } = coverOf(mistMask.size, shape.kinds, shape.world.floors, shape.structureAt as ReadonlyMap<number, string | number>);
           wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone, shelf: shape.terrain.shelf });
@@ -2652,7 +2659,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           wm.marked = mistMask;
           markList = marksOfMask(mistMask);
         }
-        wm.pass.step();
+        wm.pass.stepFor(MAP_PAINT_MS);
       }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(mapSw.k);

@@ -115,6 +115,13 @@ export interface WorldMapPass {
   begin(input: WorldMapInput): void;
   /** Paints a few more rows (about 2 ms); true while there is more to do. */
   step(rows?: number): boolean;
+  /**
+   * (Platform 17) Paints rows for about `ms` (a row at a time); true while there is more to do. On the 1024 chart a
+   * row of land is a millisecond or more, and sixteen of them were frames of 20 ms while she sailed.
+   */
+  stepFor(ms: number): boolean;
+  /** (Platform 17) A painting is under way. */
+  busy(): boolean;
   /** A map exists to show (finishes the one under way at once if there is none yet). */
   ready(): void;
   dispose(): void;
@@ -205,6 +212,15 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
       job = { painter: chartPainter(world, buffer, rect ?? undefined), size: input.size, full: !rect, input };
     },
     step,
+    busy() {
+      return job !== null;
+    },
+    stepFor(ms) {
+      const until = performance.now() + ms;
+      let more = step(1);
+      while (more && performance.now() < until) more = step(1);
+      return more;
+    },
     ready() {
       if (!tex) while (step(1 << 20));
     },

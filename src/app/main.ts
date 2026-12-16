@@ -845,6 +845,12 @@ const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
 /** (Platform 14b) Milliseconds a frame Empire spends dressing a district she is coming near. */
 const DRESS_SLICE_MS = 4;
+/**
+ * (Platform 17) Until the loader has gone, only districts this near the focus (columns) are dressed (and those
+ * kept): the start's first dressing was some thirty islets round the home island, 0.6 s before anything showed.
+ * The rest within DRESS_NEAR follow after the first frame, the nearest first, a slice a frame.
+ */
+const START_DRESS_NEAR = 24;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
@@ -862,7 +868,7 @@ if (lightsBoot && mineNow) {
     // (2026-12-15) An eye flying high sees the world as its silhouette: no district is dressed for it (what is
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
-      return eyeLift() > 0 ? 0 : DRESS_NEAR;
+      return eyeLift() > 0 ? 0 : !loaderGoneAt ? START_DRESS_NEAR : DRESS_NEAR;
     },
     keepVersion: () => lightsRun?.landMask.version ?? -1,
     keep: (w, [x0, z0, x1, z1]) => {

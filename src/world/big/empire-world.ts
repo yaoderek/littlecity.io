@@ -309,6 +309,17 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
   return onChart(nearWorld(seed, { nations: opts.nations, landing: landing >= 4 ? 3 : (landing as 1 | 2 | 3) }), landing >= 4);
 }
 
+/**
+ * (Platform 17) `generateEmpireWorld`, the same world, with `between` awaited once the near sea is made and before it
+ * is laid on the chart: the page makes the chart's geography in a worker meanwhile (./geography/soon.ts).
+ */
+export async function generateEmpireWorldSoon(seed: number, opts: { nations?: boolean; landing?: Shape }, between: Promise<unknown>): Promise<EmpireWorld> {
+  const landing = opts.landing ?? 1;
+  const near = nearWorld(seed, { nations: opts.nations, landing: landing >= 4 ? 3 : (landing as 1 | 2 | 3) });
+  if (landing >= 4) await between;
+  return onChart(near, landing >= 4);
+}
+
 /** The seeded world on the near sea (NEAR_SIZE a side), as every Empire's world was made before the chart. */
 function nearWorld(seed: number, opts: { nations?: boolean; landing: 1 | 2 | 3 }): EmpireWorld {
   // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the

@@ -173,8 +173,51 @@ export interface ChartWorld {
 /** What is near each column (its own and the eight round it): 1 the coast, 2 a change of height, 4 a roof, 8 a path, 16 a field, 32 a tree. */
 function nearOf(input: WorldMapInput, near: Uint8Array, x0 = 0, z0 = 0, x1 = input.size, z1 = input.size): void {
   const { size, height, cover } = input;
-  for (let z = Math.max(0, z0); z < Math.min(size, z1); z++) {
-    for (let x = Math.max(0, x0); x < Math.min(size, x1); x++) {
+  // (Platform 17) A sea column with no land within two and nothing standing within one is 0: counted for the whole
+  // rect at once (running sums along rows, then down columns), so only the columns by land or cover are looked
+  // round one by one (the open sea is most of a big world's million: 50 ms a whole map before).
+  const ax = Math.max(0, x0), az = Math.max(0, z0), bx = Math.min(size, x1), bz = Math.min(size, z1);
+  const w = bx - ax, d = bz - az;
+  if (w <= 0 || d <= 0) return;
+  /** Per rect column: land within two (5 × 5), and anything standing within one (3 × 3). */
+  const busy = new Uint8Array(w * d);
+  const rowLand = new Uint8Array(w), rowCover = new Uint8Array(w);
+  const landRows: Uint8Array[] = [], coverRows: Uint8Array[] = [];
+  for (let z = az - 2; z < bz + 2; z++) {
+    const lr = new Uint8Array(w), cr = new Uint8Array(w);
+    if (z >= 0 && z < size) {
+      const row = z * size;
+      for (let x = ax; x < bx; x++) {
+        let l = 0, c = 0;
+        for (let xx = Math.max(0, x - 2); xx <= Math.min(size - 1, x + 2); xx++) {
+          if (height[row + xx]! > 0) l = 1;
+          if (cover && xx >= x - 1 && xx <= x + 1 && cover[row + xx]! !== 0) c = 1;
+        }
+        lr[x - ax] = l;
+        cr[x - ax] = c;
+      }
+    }
+    landRows.push(lr);
+    coverRows.push(cr);
+  }
+  for (let z = az; z < bz; z++) {
+    rowLand.fill(0);
+    rowCover.fill(0);
+    for (let k = -2; k <= 2; k++) {
+      const lr = landRows[z - az + 2 + k]!, cr = coverRows[z - az + 2 + k]!;
+      for (let i = 0; i < w; i++) {
+        rowLand[i]! |= lr[i]!;
+        if (k >= -1 && k <= 1) rowCover[i]! |= cr[i]!;
+      }
+    }
+    for (let i = 0; i < w; i++) busy[i + (z - az) * w] = rowLand[i]! | rowCover[i]!;
+  }
+  for (let z = az; z < bz; z++) {
+    for (let x = ax; x < bx; x++) {
+      if (!busy[x - ax + (z - az) * w] && !(height[x + z * size]! > 0)) {
+        near[x + z * size] = 0;
+        continue;
+      }
       let f = 0;
       const l0 = height[x + z * size]! > 0, h0 = height[x + z * size]!;
       for (let dz = -2; dz <= 2; dz++) {

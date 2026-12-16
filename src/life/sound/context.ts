@@ -33,6 +33,28 @@ export function warmAudio(): void {
   }
 }
 
+/** (Platform 17) How long after the page's start the shared context is made (ms), then at the next idle moment. */
+const WARM_AFTER_MS = 2500;
+let warmDue = false;
+/**
+ * (Platform 17) `warmAudio` a little after the page's start, at an idle moment: making it was 120 to 300 ms of the
+ * start's one long task (Chromium on a Mac), before anything was on screen. A tap before then makes it itself.
+ */
+export function warmAudioSoon(): void {
+  if (warmDue || (ac && ac.state !== 'closed')) return;
+  if (typeof setTimeout !== 'function') return warmAudio();
+  warmDue = true;
+  setTimeout(() => {
+    const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const warm = (): void => {
+      warmDue = false;
+      warmAudio();
+    };
+    if (idle) idle(warm, { timeout: 2000 });
+    else warm();
+  }, WARM_AFTER_MS);
+}
+
 export function releaseAudio(): void {
   if (holders === 0) return;
   holders--;

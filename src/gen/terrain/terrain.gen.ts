@@ -683,18 +683,22 @@ function riverField(t: Terrain): RiverField | null {
     return null;
   }
   const water = (i: number): boolean => t.height[i] === 0;
+  // (Platform 17) A typed queue and the four neighbours written out: the same distances, a third of the time on a
+  // big world's million columns (a whole map's river field is made with its first chunk).
+  const q = new Int32Array(n);
   const bfs = (from: (i: number) => boolean, through: (i: number) => boolean): Int32Array => {
     const d = new Int32Array(n).fill(-1);
-    const q: number[] = [];
-    for (let i = 0; i < n; i++) if (from(i)) { d[i] = 0; q.push(i); }
-    for (let k = 0; k < q.length; k++) {
-      const i = q[k]!, x = i % SIZE_X, z = (i / SIZE_X) | 0;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const nx = x + dx, nz = z + dz;
-        if (!inColumnBounds(nx, nz)) continue;
-        const j = columnIndex(nx, nz);
-        if (d[j] === -1 && through(j)) { d[j] = d[i]! + 1; q.push(j); }
-      }
+    let tail = 0;
+    for (let i = 0; i < n; i++) if (from(i)) { d[i] = 0; q[tail++] = i; }
+    const visit = (j: number, dj: number): void => {
+      if (d[j] === -1 && through(j)) { d[j] = dj; q[tail++] = j; }
+    };
+    for (let k = 0; k < tail; k++) {
+      const i = q[k]!, x = i % SIZE_X, z = (i / SIZE_X) | 0, dj = d[i]! + 1;
+      if (x + 1 < SIZE_X) visit(i + 1, dj);
+      if (x > 0) visit(i - 1, dj);
+      if (z + 1 < SIZE_Z) visit(i + SIZE_X, dj);
+      if (z > 0) visit(i - SIZE_X, dj);
     }
     return d;
   };
@@ -877,9 +881,17 @@ function slabOutline(): { x: number; z: number; nx: number; nz: number }[] {
   return out;
 }
 
+/** (Platform 17) The last outline made, for its map size and radius: one big world's 4096 chunks made it 4096 times. */
+let lastOutline: { w: number; d: number; r: number; out: { x: number; z: number; nx: number; nz: number }[] } | null = null;
+
 /** The world's edge where it passes through a chunk (exported for the far silhouette, render/stream.ts). */
 export function emitSlab(b: MeshBuilder, chunk: Chunk): void {
-  const outline = slabOutline();
+  const R = TERRAIN.slabRadius;
+  // (Platform 17) Every stretch of the edge lies on the map's border or in a corner's R square: a chunk clear of
+  // that band has none (a big world's inner chunks were half the far silhouettes' cost).
+  if (chunk.x0 > R + 1 && chunk.z0 > R + 1 && chunk.x1 < SIZE_X - R - 2 && chunk.z1 < SIZE_Z - R - 2) return;
+  if (!lastOutline || lastOutline.w !== SIZE_X || lastOutline.d !== SIZE_Z || lastOutline.r !== R) lastOutline = { w: SIZE_X, d: SIZE_Z, r: R, out: slabOutline() };
+  const outline = lastOutline.out;
   const y0 = SEA_Y, y1 = SEA_Y - TERRAIN.seaDepth, y2 = y1 - TERRAIN.earthDepth * 0.72, y3 = y1 - TERRAIN.earthDepth;
   const bands: [number, number, string, number, string][] = [
     [y1, y0, PALETTE.seaSide, PATTERN.none, 'seaside'],
