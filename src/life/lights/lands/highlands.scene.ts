@@ -13,32 +13,43 @@ import { headingOf, hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
+/** Open water round her (columns) where there is any. */
+const OPEN = 6;
 /** Columns of mist cleared round her. */
 export const LANDS_CLEARED = 110;
 
 /**
- * Her ship in open water as near (x, z) as a hull fits, her bow toward (tx, tz); the mist cleared and the water lit
+ * Her ship in open water as near (x, z) as a hull fits (with no land within OPEN, where there is such water), her bow toward (tx, tz); the mist cleared and the water lit
  * round her. Null: no water within reach.
  */
 export function helmIn(kit: SceneKit, id: string, x: number, z: number, tx: number, tz: number): { x: number; z: number; zoom: number; on: 'boat' } | null {
   const { st, state } = kit;
   const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
-  for (let r = 0; r <= 30; r += 2) {
-    const n = r ? Math.ceil((r * Math.PI) / 2) : 1;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const px = x + r * Math.cos(a), pz = z + r * Math.sin(a);
-      const heading = headingOf(tx - px, tz - pz);
-      if (!hullFits(solid, px, pz, heading)) continue;
-      st.field.look(Math.floor(px), Math.floor(pz), LANDS_CLEARED);
-      st.e.addSeaLight({ id: `lands:${id}`, x: Math.floor(px), z: Math.floor(pz), reach: LANDS_CLEARED });
-      st.look();
-      state.voyage = { x: px, z: pz, heading };
-      // (Her bow stays on the land: no wonder near takes the helm's eye for its first look round.)
-      state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);
-      return { x: px, z: pz, zoom: 2.4, on: 'boat' };
+  const h = st.g.terrain.height;
+  /** No land within OPEN columns: open water, not a pocket by a bank. */
+  const open = (px: number, pz: number): boolean => {
+    for (let dz = -OPEN; dz <= OPEN; dz++)
+      for (let dx = -OPEN; dx <= OPEN; dx++) if (h[Math.floor(px) + dx + (Math.floor(pz) + dz) * EMPIRE_SIZE]) return false;
+    return true;
+  };
+  for (let pass = 0; pass < 2; pass++)
+    for (let r = 0; r <= 30; r += 2) {
+      const n = r ? Math.ceil((r * Math.PI) / 2) : 1;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const px = x + r * Math.cos(a),
+          pz = z + r * Math.sin(a);
+        const heading = headingOf(tx - px, tz - pz);
+        if (!hullFits(solid, px, pz, heading) || (pass === 0 && !open(px, pz))) continue;
+        st.field.look(Math.floor(px), Math.floor(pz), LANDS_CLEARED);
+        st.e.addSeaLight({ id: `lands:${id}`, x: Math.floor(px), z: Math.floor(pz), reach: LANDS_CLEARED });
+        st.look();
+        state.voyage = { x: px, z: pz, heading };
+        // (Her bow stays on the land: no wonder near takes the helm's eye for its first look round.)
+        state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);
+        return { x: px, z: pz, zoom: 2.4, on: 'boat' };
+      }
     }
-  }
   return null;
 }
 
