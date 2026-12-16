@@ -190,10 +190,17 @@ export const TOWN_DAY = 480;
  * reach 13, 160 for 16, 360 for 19 (a Lighthouse, 22, stays the next step). Gold → light → land → homes.
  */
 export const FIRE_LEVELS = [
-  { price: 60, reach: 13 },
-  { price: 160, reach: 16 },
-  { price: 360, reach: 19 },
+  { price: 60, reach: 23 },
+  { price: 160, reach: 26 },
+  { price: 360, reach: 29 },
 ] as const;
+
+/**
+ * (Slice 04) The fire's light at the start (the world is still shaped for src/empire/light.ts FIRE_REACH, 10): room
+ * for the first houses, the stall and its orchard, her dock and a whole four-part shipyard on the shore. Derek,
+ * 2026-12-15: "I just think you need a little bit more space"; the rest of the island stays under the mist.
+ */
+export const FIRE_START_REACH = 20;
 
 /**
  * Show them once (Round A, proposal 11): a job done by hand teaches the settler watching. Woodcutter after

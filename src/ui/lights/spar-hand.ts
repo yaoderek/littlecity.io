@@ -47,6 +47,9 @@ export const TIMBER_SVG =
 
 /** Trees offered at once, at most. */
 export const TREE_HANDS = 3;
+/** (Slice 04) The trees looked at for the one under the pointer, and how near (px) the pointer must be to it. */
+const HOVER_TREES = 80;
+const HOVER = 26;
 /** Seconds between asking which trees are offered. */
 const ASK = 1.2;
 /** Two hands nearer than this on the screen (CSS pixels): the farther from the fire is left out. */
@@ -72,6 +75,18 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
   let shown: Shown[] = [];
   let trees: { key: string; x: number; y: number; z: number }[] = [];
   let asked = -Infinity;
+  /**
+   * (Slice 04) Derek, 2026-12-15: an icon over every tree in her territory is "super annoying, literally not
+   * necessary". The timber mark shows only on the tree under the pointer (the nearest within HOVER px of it).
+   */
+  let pointer: { x: number; y: number } | null = null;
+  const onMove = (e: PointerEvent): void => {
+    const r = layer.getBoundingClientRect();
+    pointer = e.pointerType === 'touch' ? null : { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const onLeave = (): void => void (pointer = null);
+  window.addEventListener('pointermove', onMove, { passive: true });
+  document.addEventListener('pointerleave', onLeave);
 
   const button = (i: number): HTMLButtonElement => {
     let b = pool[i];
@@ -113,11 +128,22 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
       else if (empireOf(stage)?.homes === 0) trees = [];
       else if (now - asked > ASK) {
         asked = now;
-        trees = treeHands(stage, TREE_HANDS + 2, src?.fire() ?? null);
+        trees = treeHands(stage, HOVER_TREES, src?.fire() ?? null);
+      }
+      // (Slice 04) The one tree under the pointer, if any.
+      let under: (typeof trees)[number] | null = null;
+      if (pointer) {
+        let bd = HOVER;
+        for (const q of trees) {
+          const [sx, sy] = worldToScreen([q.x, q.y, q.z]);
+          // (The mark stands over the crown: the pointer on the trunk or the crown both count.)
+          const d = Math.hypot(sx - pointer.x, Math.max(0, sy - pointer.y - HOVER) + Math.max(0, pointer.y - sy - HOVER * 0.6));
+          if (d < bd) [bd, under] = [d, q];
+        }
       }
       const want: Omit<Shown, 'b'>[] = [
         ...spars.map((sp) => ({ key: sp.key ?? `spar#${sp.i}`, spar: sp.i, at: { x: sp.x, y: sp.y + 0.12, z: sp.z } })),
-        ...trees.map((q) => ({ key: q.key, spar: -1, at: { x: q.x, y: q.y, z: q.z } })),
+        ...(under ? [under] : []).map((q) => ({ key: q.key, spar: -1, at: { x: q.x, y: q.y, z: q.z } })),
       ];
       const next: Shown[] = [];
       const placed: (readonly [number, number])[] = [];
@@ -161,6 +187,8 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
       shown = next;
     },
     dispose() {
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
       untap();
       layer.remove();
     },
