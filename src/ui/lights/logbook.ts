@@ -19,6 +19,7 @@ import type { TodoCost, TodoPay, TodoPicture, TodoRow } from './guide/todo';
 import lines from './logbook.lines';
 import start from './guide/start.lines';
 import { goldText } from './words';
+import { drawingUrl } from './recipes';
 import './logbook.css';
 
 /** The first boat, small: a hull and a sail (the helm's to-do). */
@@ -64,6 +65,8 @@ function picture(p: TodoPicture): string {
   if ('good' in p) return goodPicture(p.good, 'lc-logbook-good');
   if ('block' in p) return blockIcon('lc-logbook-good');
   if ('boat' in p) return BOAT;
+  // (Slice 04b) A building's own drawing, small (the Almanac's picture of it).
+  if ('entry' in p) return `<img class="lc-logbook-entry" src="${drawingUrl(p.entry)}" alt="" width="30" height="23" decoding="async" draggable="false">`;
   return '';
 }
 

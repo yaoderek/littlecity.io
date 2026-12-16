@@ -115,7 +115,8 @@ export const HALF_HOUR: readonly Step[] = [
     // (Slice 04b) "Find more buildings in the Almanac", once she has found a couple of buildings, the orchard among
     // them. Read, or passed by opening the Almanac.
     id: 'more',
-    chapter: 3,
+    // (Chapter 2's: an empire opened later without the guide's memory has it taught already.)
+    chapter: 2,
     kind: 'read',
     when: (f) => (f.discoveries ?? 0) >= 2 && f.orchards > 0 && !f.seen.has('almanac-more'),
     done: (f) => f.seen.has('almanac-more'),

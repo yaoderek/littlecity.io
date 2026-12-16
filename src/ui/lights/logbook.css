@@ -96,3 +96,7 @@
 .lc-unlock .lc-unlock-pay { display: flex; justify-content: center; gap: 8px; margin-top: 2px; font-size: 13px; font-weight: 800; color: var(--lc-ink); }
 .lc-unlock .lc-unlock-pay > span { display: inline-flex; align-items: center; gap: 3px; margin: 0; font-size: inherit; color: inherit; }
 .lc-unlock-pay .lc-logbook-block, .lc-unlock-pay .lc-coin { width: 17px; height: 17px; display: block; }
+.lc-logbook-entry { width: 30px; height: auto; display: block; border-radius: 5px; }
+/* A card open over the column (the gold's under the count, or a dock's, a find's, a town's where it stands): the Almanac's
+   button and the Missions step aside while it is there, as the goal line did (./index.ts sets this). */
+.lc-lights-side.lc-lights-side-away { visibility: hidden; }

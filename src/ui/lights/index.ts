@@ -760,6 +760,15 @@ export function createLightsUi(o: {
         gold.refresh();
         logbook.refresh();
         almanac.refresh();
+        // (Slice 04b) A card open over the column on the right (the gold's, a dock's, a town's…): the column steps aside.
+        let over = false;
+        const sr = side.getBoundingClientRect();
+        if (sr.height > 0 || side.classList.contains('lc-lights-side-away'))
+          for (const c of root?.querySelectorAll<HTMLElement>('.lc-lights-card:not([hidden])') ?? []) {
+            const r = c.getBoundingClientRect();
+            if (r.width > 0 && r.left < sr.right && r.right > sr.left && r.top < sr.bottom && r.bottom > sr.top) over = true;
+          }
+        side.classList.toggle('lc-lights-side-away', over);
         // (Slice 04b) The Almanac's button breathes while the guide asks her to look in it (its hint tucked or not).
         almanac.call(!almanac.isOpen && (guide?.calling() === 'almanac' || guide?.calling() === 'more'));
       }

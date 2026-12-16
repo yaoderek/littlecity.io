@@ -245,7 +245,8 @@ export function createGuide(o: {
     for (const n of parent()?.querySelectorAll<HTMLElement>(sel) ?? []) {
       if (n.closest('[hidden]')) continue;
       const r = n.getBoundingClientRect();
-      if (r.width > 1 && r.height > 1) return n;
+      // (Slice 04b: the column on the right steps aside under a card, unseen but laid out.)
+      if (r.width > 1 && r.height > 1 && !n.closest('.lc-lights-side-away')) return n;
     }
     return null;
   };
@@ -1026,9 +1027,12 @@ export function createGuide(o: {
           // (Slice 04) "Grow something for it": the Orchard's plot is pencilled on the ground beside her stall, the
           // pale ghost of where it fits, as the note comes up (once a town change; she may pencil another herself).
           if (step?.id === 'stall-empty' && pencilOn(o.stage)?.entry !== 'orchard' && penKey !== o.game.world.blocks.size) {
-            penKey = o.game.world.blocks.size;
-            // (Slice 04b) Beside the stall it is for (wherever she put it), so its apples reach it.
-            pencilEntry(o.stage, 'orchard', empire().producers().find((p) => p.kind === 'stall')?.at);
+            // (Slice 04b) Beside the stall it is for (wherever she put it), so its apples reach it: once the rules see it.
+            const stallAt = empire().producers().find((p) => p.kind === 'stall')?.at;
+            if (stallAt !== undefined) {
+              penKey = o.game.world.blocks.size;
+              pencilEntry(o.stage, 'orchard', stallAt);
+            }
           }
           // (Home 06a4) The first dawn is not called while the lantern's note is still to be read.
           holdDawn(o.stage, !off && dawnWaits(now, progress));
