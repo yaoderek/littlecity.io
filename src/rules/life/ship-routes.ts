@@ -252,9 +252,15 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
       m = new Uint8Array(tilesX * tilesZ).fill(1);
       const R2 = Math.ceil(REACH) + 2;
       let differ = 0;
-      for (let c = 0; c < blocked.length && m; c++) {
-        if (blocked[c] === q.blocked[c]) continue;
-        if (++differ > 1024) m = null;
+      // (Platform 23) Four columns at a time where both are aligned to it, a column at a time only in a word that
+      // differs: the same columns in the same order (the 1024 chart's mask is a million; 10 ms a field before).
+      const qb = q.blocked;
+      const differs = (c: number): void => {
+        if (blocked[c] === qb[c]) return;
+        if (++differ > 1024) {
+          m = null;
+          return;
+        }
         const x = c % SIZE_X, z = Math.floor(c / SIZE_X);
         for (let tz = Math.max(0, Math.floor((z - R2) / TILE) - 1); m && tz <= Math.min(tilesZ - 1, Math.floor((z + R2) / TILE) + 1); tz++) {
           if (z < tz * TILE - R2 || z >= (tz + 1) * TILE + R2) continue;
@@ -262,7 +268,13 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
             if (x >= tx * TILE - R2 && x < (tx + 1) * TILE + R2) m[tx + tz * tilesX] = 0;
           }
         }
+      };
+      const words = blocked.byteOffset % 4 === 0 && qb.byteOffset % 4 === 0 ? blocked.length >> 2 : 0;
+      if (words) {
+        const wa = new Uint32Array(blocked.buffer, blocked.byteOffset, words), wb = new Uint32Array(qb.buffer, qb.byteOffset, words);
+        for (let k = 0; k < words && m; k++) if (wa[k] !== wb[k]) for (let c = k << 2; c < (k << 2) + 4 && m; c++) differs(c);
       }
+      for (let c = words << 2; c < blocked.length && m; c++) differs(c);
     }
     masks.set(q, m);
     return m;

@@ -207,6 +207,8 @@ function newFigure(stage: LifeStage, look: Look, ink: string): Figure {
 
 function build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Parameters<typeof createTroop>[3]): Garrison[] {
   const nav = dressing.nav;
+  // (Platform 23) No garrison and no rider: no castles to find (the whole plan's castles, each dressing).
+  if (!dressing.actors.some((a) => a.type === 'garrison' || a.type === 'rider')) return [];
   const castles = findCastles(shape, nav);
   // (Platform 14b) The router and the squares only when a rider rides (each costs the whole world's graph).
   let router: ReturnType<typeof createRouter> | null = null;
