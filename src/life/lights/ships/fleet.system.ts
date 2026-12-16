@@ -45,7 +45,8 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { empireOf } from '@/life/lights/empire';
 import fleet from '../fighting/fleet/fleet.rules';
 import { Ply } from './ply';
-import { Dress, growSails, levelsOn, rigHull } from './dress';
+import { billowSails } from './billow';
+import { Dress, levelsOn, rigHull } from './dress';
 import { shipsOf, type ShipsShow } from './show';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
 import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
@@ -797,7 +798,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   fly(dx, SEA_Y + d.swell.heave * calm - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3 + kick.pitch, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   d.dress.pose(d.m);
-  growSails(d.body, d.m, d.dress.sail(up.sails));
+  // (Look 01) Her canvas grown by the dress, and filling, breathing and luffing with the wind and her way (./billow.ts).
+  billowSails(d.body, d.m, d.dress.sail(up.sails), w.dirX * sin + w.dirZ * cos, w.strength, way, dt, signals.time.seconds, d.id);
   const mast = d.body.rig.masts[0];
   // (Over her mast without the swell: the card over her follows her, never her bob or heel.)
   fly(dx, SEA_Y, dz, d.yaw, 0, 0, d.scale, STEADY);

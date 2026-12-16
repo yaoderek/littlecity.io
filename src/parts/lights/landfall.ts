@@ -1,10 +1,10 @@
 // Landfall (design 4, chapter 1), meshes only: src/life/lights/landfall.system.ts places them.
 //
-//   wreck   the boat that came through, run aground: a beamy working hull about three columns long in
+//   wreck   the boat that came through, run aground: her own hull (./hope.ts) about three columns long in
 //           weathered paint, its mast snapped off above the deck, the stump's top splintered, the
 //           broken top and a torn sail lying across the deck and over the side, a sprung plank
 //   hearth  the fire's place on the clearing: a ring of field stones round three crossed logs
-//   skiff   the boat that brings settlers out of the mist: an open working hull about two columns long,
+//   skiff   the boat that brings settlers out of the mist: her hull's lines (./hope.ts) about two columns long,
 //           thwarts to sit on, a mast with a square sail set, white with a red band
 //
 // Frames: the wreck as a hull (bow +Z, y = 0 at its waterline; whoever places it tilts it aground);
@@ -13,7 +13,7 @@
 import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { drawHull, spar, stick, thwart } from '@/parts/actors/boats/hull';
-import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
+import { drawHope, HOPE, hopeSpec, hopeWeathered } from './hope';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { MIST } from '@/gen/airborne';
 import { ball } from '@/parts/actors/kit';
@@ -25,21 +25,18 @@ export const WRECK_SCALE = 2.9;
 
 /** The wreck, about 3.2 long and 1.3 wide (world units), bow +Z, its waterline at y = 0. */
 export function wreckMesh(): MeshData {
-  return cached('lights-wreck', () => {
+  return cached('lights-wreck-2', () => {
     const b = new MeshBuilder({ ink: 'lights-wreck' });
     b.at(scaling(WRECK_SCALE), () => {
-      const spec = fishingBoatSpec();
-      const hull = drawHull(b, spec, { bottom: PALETTE.redDark, topsides: E.hull, strake: RAMPS.roof[1]!, rail: RAMPS.wood[5]!, inside: E.hullDark, sole: RAMPS.wood[3]! });
-      b.with({ color: RAMPS.wood[4]!, ink: 'thwarts' }, () => {
-        for (const t of [0.3, 0.62]) thwart(b, hull, t, 0.06, hull.sheer(t) - 0.03);
-      });
-      const deckY = spec.sole;
+      // (Look 01) Her own hull and fittings (./hope.ts), the paint faded and grimed, her rudder and stores lost.
+      const hull = drawHope(b, hopeWeathered(), { stores: false, rudder: false });
+      const deckY = HOPE.sole;
       // The mast, snapped at half its height: a tall stump with a splintered top, the one tall thing on
       // the beach.
-      const mz = hull.z(0.58, deckY);
+      const mz = HOPE.mastZ;
       const top = deckY + 0.5;
       b.with({ color: RAMPS.wood[5]!, ink: 'mast', pattern: PATTERN.planks }, () => {
-        spar(b, 0, mz, deckY, top, 0.024, 0.019);
+        spar(b, 0, mz, deckY, top, 0.02, 0.017);
         for (const [a, h] of [[0, 0.05], [2.1, 0.028], [4.2, 0.04]] as const) {
           const x = Math.cos(a) * 0.012, z = mz + Math.sin(a) * 0.012;
           stick(b, [x, top - 0.01, z], [x * 1.5, top + h, z + (z - mz) * 0.5], 0.012);
@@ -68,7 +65,7 @@ export function wreckMesh(): MeshData {
       const t0: Vec3 = [0.03, deckY + 0.03, mz - 0.06], t1: Vec3 = [0.38, deckY + 0.1, mz - 0.34];
       b.with({ color: RAMPS.wood[5]!, ink: 'spar', pattern: PATTERN.planks }, () => stick(b, t0, t1, 0.028));
       // A sprung plank standing proud of the starboard side near the bow.
-      b.with({ color: E.hull, ink: 'sprung', pattern: PATTERN.planks }, () => {
+      b.with({ color: hopeWeathered().topsides, ink: 'sprung', pattern: PATTERN.planks }, () => {
         const z0 = hull.z(0.74, 0.06), z1 = hull.z(0.9, 0.08);
         const x0 = hull.outer(0.74, 0.06) + 0.006;
         stick(b, [x0, 0.06, z0], [x0 + 0.05, 0.09, z1], 0.024, 0.008);
@@ -177,7 +174,7 @@ export function skiffMesh(): MeshData {
   return cached('lights-skiff', () => {
     const b = new MeshBuilder({ ink: 'lights-skiff' });
     b.at(scaling(SKIFF_SCALE), () => {
-      const spec = { ...fishingBoatSpec(), sole: 0.05 };
+      const spec = { ...hopeSpec(), sole: 0.05 };
       const hull = drawHull(b, spec, { bottom: PALETTE.redDark, topsides: PALETTE.white, strake: RAMPS.roof[0]!, rail: RAMPS.wood[5]!, inside: RAMPS.wood[2]!, sole: RAMPS.wood[3]! });
       b.with({ color: RAMPS.wood[4]!, ink: 'thwarts' }, () => {
         for (const t of [0.22, 0.45, 0.68]) thwart(b, hull, t, 0.05, hull.sheer(t) - 0.03);
