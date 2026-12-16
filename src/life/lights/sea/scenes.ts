@@ -97,7 +97,7 @@ export function fitted(st: Stage): void {
   st.grant({ setGold: 1200 });
 }
 
-// ── (Sea 16) the first boat, step by step: ./boat-pier.scene.ts, ./boat-mend.scene.ts, ./boat-oil.scene.ts ──
+// ── (Sea 16) the first boat, step by step: ./boat-pier.scene.ts, ./boat-mend.scene.ts ──
 
 /** The rules are told where the sea is, as the shell tells them at boot (src/app/lights.ts): they judge a pier only then. */
 export function tellSea(st: Stage): void {
