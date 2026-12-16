@@ -265,7 +265,8 @@ export function make(design: Design = DESIGN): Geography {
       }
     }
   });
-  const calms = ranges.map((r) => r.calm ?? Math.min(1, 0.35 + Math.max(...r.pts.map((p) => p[3])) / 30));
+  // A bank (a spine wholly under the water) is moved little: it stays a shoal, its cays its own.
+  const calms = ranges.map((r) => r.calm ?? (r.pts.every((p) => p[2] <= 0) ? 0.4 : Math.min(1, 0.35 + Math.max(...r.pts.map((p) => p[3])) / 30)));
   // The broad detail: the coast's big bays, the ranges' spurs and gullies, the valleys.
   const elev = new Float32Array(GN);
   for (let j = 0; j < gw; j++) {

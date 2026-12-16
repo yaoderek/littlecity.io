@@ -205,7 +205,7 @@ export const RANGES: readonly Range[] = [
   { name: 'the Cathedral Bank', ground: 'sand', valleys: 0, pts: [[350, 330, -1.4, 34], [420, 420, -1.2, 34]] },
 
   // === The Strait (2,1): two long mountain islands, the Sea Wall across the narrows between. ============================
-  { name: 'Northstrand', ground: 'green', valleys: 1.4, pts: [[488, 318, 2, 10], [530, 304, 4, 16], [576, 316, 9, 28], [632, 338, 11, 28], [694, 326, 10, 28], [742, 292, 6, 20], [790, 296, 3, 12], [830, 290, 1.5, 9]] },
+  { name: 'Northstrand', ground: 'green', valleys: 1.4, pts: [[488, 318, 2, 10], [530, 304, 4, 16], [576, 316, 9, 28], [632, 338, 11, 28], [694, 326, 10, 28], [742, 292, 6, 20], [760, 282, 1.5, 10]] },
   { name: 'the Strand Spur', ground: 'green', valleys: 1.2, pts: [[574, 320, 7, 18], [554, 360, 4, 14], [546, 392, 0.8, 9]] },
   { name: 'Southstrand', ground: 'green', valleys: 1.2, pts: [[526, 486, 1.5, 10], [572, 472, 7, 18], [626, 482, 8, 17], [676, 474, 8, 18], [724, 486, 5, 15], [752, 494, 1, 8]] },
 
@@ -220,9 +220,9 @@ export const RANGES: readonly Range[] = [
   { name: 'the Stilt Keys', ground: 'sand', valleys: 0.6, shelf: 1.6, pts: [[186, 284, 1.5, 14], [212, 320, 3.5, 20], [222, 370, 2.5, 16], [210, 410, 1, 10]] },
   { name: 'the South Keys', ground: 'sand', valleys: 0, shelf: 1.6, pts: [[196, 440, 1.5, 9], [218, 474, 1.8, 9], [214, 510, 1.2, 8], [206, 548, 1.2, 8]] },
   // The Banks (0,2): a low green coast in the west, pale banks with cays east of it, one green isle.
-  { name: 'the Low Country', ground: 'meadow', valleys: 1, shelf: 1.2, pts: [[40, 540, 1, 12], [58, 590, 5, 30], [84, 650, 6, 34], [64, 712, 4, 26], [48, 760, 2, 14], [40, 800, 2, 14]] },
-  { name: 'the Great Bank', ground: 'sand', valleys: 0, pts: [[120, 560, -0.5, 38], [160, 640, -0.4, 44], [130, 720, -0.6, 34]] },
-  { name: 'the Cays', ground: 'sand', valleys: 0, shelf: 2, calm: 0.6, pts: [[118, 574, 0.6, 14], [158, 640, 0.9, 16], [140, 712, 0.5, 13]] },
+  { name: 'the Low Country', ground: 'meadow', valleys: 1, shelf: 1.2, pts: [[40, 540, 1, 12], [54, 590, 5, 26], [72, 650, 6, 30], [58, 712, 4, 24], [48, 760, 2, 14], [40, 800, 2, 14]] },
+  { name: 'the Great Bank', ground: 'sand', valleys: 0, pts: [[150, 560, -0.5, 34], [176, 640, -0.4, 40], [150, 720, -0.6, 32]] },
+  { name: 'the Cays', ground: 'sand', valleys: 0, shelf: 2, calm: 0.6, pts: [[146, 572, 0.6, 13], [172, 640, 0.9, 14], [156, 712, 0.5, 12]] },
   { name: 'Green Isle', ground: 'meadow', valleys: 0.8, pts: [[194, 580, 2, 12], [208, 612, 4, 14], [222, 642, 2, 10], [236, 668, 0.6, 7]] },
 
   // === The Old Country: the south-west's mountains. =====================================================================
