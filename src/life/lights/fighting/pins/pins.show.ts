@@ -7,7 +7,8 @@
 //
 // (2026-12-15, Derek: "with an exclamation point once they see you, one-time") The first time a gun of blocks has
 // her within WGUN.sight while its pin is on the screen, a "!" pops up over its pin and fades: once a gun, never again
-// this game (the guns turn to her at the same distance: ../wonder-guns/wonder-guns.show.ts).
+// this game (the guns turn to her at the same distance: ../wonder-guns/wonder-guns.show.ts). (Fighting 15) A Grey
+// Court warship's the same, the first time she is within NAVY.sight of it (its patrol turns on her then).
 
 import type { EyePose } from '@/render/api';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -19,6 +20,7 @@ import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import duel from '../duel/duel.rules';
 import { isWonderGun, WGUN } from '../wonder-guns/wonder-guns.rules';
+import { isNavy, NAVY } from '../foes/grey-navy/grey-navy.rules';
 import { pinsOf, spread, type PinSource, type Pointer } from './pins';
 import './pins.css';
 
@@ -157,7 +159,8 @@ export default defineSystem<State>({
       pin.el.hidden = !on;
       if (on && !pin.el.classList.contains('lc-pin-in')) pin.el.classList.add('lc-pin-in');
       if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
-      if (on && isWonderGun(p.id) && !st.spotted.has(p.id) && !curtained() && Math.hypot(p.x - voyage.boat.x, p.z - voyage.boat.z) <= WGUN.sight) {
+      const sight = isWonderGun(p.id) ? WGUN.sight : isNavy(p.id) ? NAVY.sight : -1;
+      if (on && !st.spotted.has(p.id) && !curtained() && Math.hypot(p.x - voyage.boat.x, p.z - voyage.boat.z) <= sight) {
         st.spotted.add(p.id);
         spot(pin.el);
       }

@@ -6,12 +6,15 @@
 // afloat (../../lighthouses/red-fort) while the Red Sails are not beaten and she is within their home water and
 // PIN.near columns more. A gun lost (its tower in rubble, its longship sunk) is no longer pinned; a place
 // conquered has none left.
+// (Fighting 15) The Grey Court's warships afloat within NAVY.sight and PIN.near columns of her, over their mainmast's
+// head: a ship sunk is no longer pinned.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Foe } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import redFort, { BAND } from '../../lighthouses/red-fort/red-fort.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
+import navy, { NAVY, NAVY_PREFIX } from '../foes/grey-navy/grey-navy.rules';
 
 export const PIN = {
   /** Columns past a wonder's half-width, or the fort's home water, within which its guns are pinned. */
@@ -20,6 +23,8 @@ export const PIN = {
   overGun: CELL_H * 0.75,
   /** A pin's tip over the water by a longship (world units): over its masthead. */
   overShip: 3.4,
+  /** (Fighting 15) A pin's tip over the water by a Grey Court warship (world units, at its scale): over its mainmast's head. */
+  overWarship: 6.4,
   /** Pointers at the screen's edge closer than this (CSS pixels) are one. */
   apart: 22,
 } as const;
@@ -56,6 +61,13 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
   const home = fort && !fort.beaten() ? fort.site()?.home : null;
   if (home && Math.hypot(home.x - her.x, home.z - her.z) <= home.r + PIN.near) {
     for (const f of e.foes()) if (longshipOf(f.id) && f.afloat) out.push({ id: f.id, x: f.x, y: SEA_Y + PIN.overShip, z: f.z });
+  }
+  const nv = contentOf(e, navy);
+  if (nv) {
+    for (const sh of nv.ships()) {
+      if (sh.sunk || Math.hypot(sh.x - her.x, sh.z - her.z) > NAVY.sight + PIN.near) continue;
+      out.push({ id: NAVY_PREFIX + sh.id, x: sh.x, y: SEA_Y + PIN.overWarship * NAVY.kinds[sh.kind].scale, z: sh.z });
+    }
   }
   return out;
 }

@@ -13,6 +13,8 @@ export interface TodoLine {
   text: string;
   picture: string;
   at?: { x: number; z: number };
+  /** (Fighting 15) How it is done, a line: the helm's Missions keep it under the row (../fighting/helm-missions). */
+  hint?: string;
 }
 
 const sources = new WeakMap<LifeStage, Set<() => readonly TodoLine[]>>();

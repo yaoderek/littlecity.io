@@ -33,11 +33,11 @@ export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig,
   if (o.grey) {
     // The Grey Court's: slate all over, a white band along each row of ports and the ports black in it.
     const rows = GREY_PORTS[o.grey];
-    const band = (y: number): [number, number] => [y, y + 0.17];
+    const band = (y: number): [number, number] => [y + 0.035, y + 0.135];
     hull = drawShipHull(b, rig.spec, paint, { boot: 0.07, wale: band(rows.decks[0]!), waleOut: 0.022 });
     rows.decks.slice(1).forEach((y, i) => wale(b, hull, ...band(y), 0.022, 0.03, 0.95, paint.wale, `band${i + 1}`));
     b.with({ color: PALETTE.ink, ink: 'ports' }, () => {
-      for (const y of rows.decks) for (const t of rows.t) for (const side of [1, -1]) sidePanel(b, hull, t, y + 0.085, 0.11, 0.1, side, 0.03);
+      for (const y of rows.decks) for (const t of rows.t) for (const side of [1, -1]) sidePanel(b, hull, t, y + 0.085, 0.12, 0.13, side, 0.03);
     });
   } else {
     // Dark: the darkest wood all over, an ochre band along each row of ports.
