@@ -1684,13 +1684,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return;
     }
   };
+  /** (Platform 24) The flat map shows, is coming or is going (the 3D world is not what is looked at). */
+  const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
+  /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
+  const streamCentre = (): [number, number] => (!chartingNow() ? focusPoint() : mapSw.on ? (focusAt ?? focusPoint()) : [goal.target[0], goal.target[2]]);
   const streamStep = (next: ShapePlan): void => {
     // (Platform 24) The flat map. While it shows, or is on its way in, the 3D world is not looked at and nothing is
     // streamed: the chunks round where the view was stay as they are. (Zooming the map out to the whole chart sent
     // every one of them back, and the way down built them all again, most in one frame.) A chunk already coming in
     // goes on coming in. On the way back down the stream follows the ground it comes down to, a share of each frame,
     // and what is still missing within SNAP of a new place is built at once only when the 3D view is whole again.
-    const charting = worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
+    const charting = chartingNow();
     if (charting && mapSw.on) {
       if (arriving) {
         const k = chunkKey(arriving.chunk);
@@ -1700,7 +1704,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return;
     }
     // (Coming down from the map the view eases back to the ground it left: the stream goes there, not along the way.)
-    const [x, z] = charting ? [goal.target[0], goal.target[2]] : focusPoint();
+    const [x, z] = streamCentre();
     const jumped = !charting && (!focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP);
     if (!charting) focusAt = [x, z];
     const lift = focusLift();
@@ -2371,7 +2375,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return gpuName;
     },
     streamFocus() {
-      return focusPoint();
+      // (Platform 24) The dressing follows the stream: zooming the map out took every district near the view out
+      // of its reach and dressed the chart's middle, and the way down dressed them all again.
+      return streamCentre();
     },
     quality() {
       return { level, levels: levels.map((q) => ({ ...q })) };

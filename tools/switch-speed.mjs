@@ -85,8 +85,8 @@ try {
       const P = C.prototype;
       const shaderSrc = P.shaderSource, link = P.linkProgram, log = P.getProgramInfoLog;
       P.shaderSource = function (sh, src) {
-        sh.__name = (/#define SHADER_NAME (\S+)/.exec(src) || [])[1] || (src.length + ' chars');
-        sh.__defs = (src.match(/#define [A-Z_]+/g) || []).length;
+        sh.__name = (/#define SHADER_NAME (\S+)/.exec(src) || [])[1] || `${src.length}ch[${[...src.matchAll(/uniform\s+\w+\s+(\w+)/g)].slice(0, 3).map((m) => m[1]).join(',')}]`;
+        sh.__defs = (src.match(/#define [A-Za-z_0-9]+/g) || []).map((d) => d.slice(8)).filter((d) => !/^(SHADER_|HIGH_PRECISION|PRECISION)/.test(d)).join('+') || '-';
         return shaderSrc.call(this, sh, src);
       };
       const attach = P.attachShader;
@@ -94,6 +94,21 @@ try {
         (pr.__sh ??= []).push(sh);
         return attach.call(this, pr, sh);
       };
+      // Buffer uploads that took long or were big: [when, bytes, ms].
+      w.__sw.uploads ??= [];
+      for (const fn of ['bufferSubData', 'bufferData']) {
+        const real = P[fn];
+        P[fn] = function (...a) {
+          const t0 = performance.now();
+          const r = real.apply(this, a);
+          const ms = performance.now() - t0;
+          const src = a[fn === 'bufferData' ? 1 : 2];
+          const bytes = typeof src === 'number' ? src : src?.byteLength ?? 0;
+          const len = fn === 'bufferSubData' && a.length > 4 ? a[4] * (src?.BYTES_PER_ELEMENT ?? 1) : bytes;
+          if (ms > 8 || len > 4e6) w.__sw.uploads.push([t0, len, ms, fn]);
+          return r;
+        };
+      }
       P.linkProgram = function (pr) {
         pr.__at = performance.now();
         return link.call(this, pr);
@@ -144,9 +159,12 @@ try {
     await page.waitForTimeout(seconds * 1000);
     const t1 = await now();
     const { profile } = await cdp.send('Profiler.stop');
+    // The picture at the end of the first of each (taken after the window, so it costs the frames nothing).
+    if (shots && /-1$|^sail-new$/.test(name)) await page.screenshot({ path: path.join(shots, `${label}-${name.replace(/-1$/, '')}.png`) });
     if (saveDir) fs.writeFileSync(path.join(saveDir, `${label}-${name}.cpuprofile`), JSON.stringify(profile));
     const c1 = await counts();
     const progs = await page.evaluate(([a, b]) => window.__sw.programs.filter((p) => p[1] >= a - 5 && p[1] <= b), [t0, t1]);
+    const ups = await page.evaluate(([a, b]) => window.__sw.uploads.filter((p) => p[0] >= a - 5 && p[0] <= b), [t0, t1]);
     const r = await page.evaluate(([a, b]) => ({ focus: (() => { const f = window.__sw.focus.filter((x) => x[0] >= a && x[0] <= b); let jump = 0; for (let i = 1; i < f.length; i++) jump = Math.max(jump, Math.hypot(f[i][1] - f[i - 1][1], f[i][2] - f[i - 1][2])); return { jump, from: f[0]?.slice(1).map(Math.round), to: f.at(-1)?.slice(1).map(Math.round) }; })(), frames: window.__sw.frames.filter((f) => f[0] >= a && f[0] <= b + 50).map((f) => f[1]), long: window.__sw.longTasks.filter((x) => x[0] >= a - 5 && x[0] <= b).map((x) => Math.round(x[1])), longAt: window.__sw.longTasks.filter((x) => x[0] >= a - 5 && x[0] <= b && x[1] > 50).map((x) => [x[0] - a, x[1]]) }), [t0, t1]);
     const g = r.frames;
     const stretches = stretchesOf(profile);
@@ -157,7 +175,8 @@ try {
         ` | stream in ${c1[0] - c0[0]} back ${c1[1] - c0[1]} snap ${c1[2] - c0[2]} jumps ${c1[3] - c0[3]}, focus ${r.focus.from}→${r.focus.to} biggest step ${r.focus.jump.toFixed(0)}` +
         ` | long tasks ${r.long.sort((a, b) => b - a).slice(0, 5).join(', ') || '-'} | JS stretches over 30: ${stretches.filter((s) => s.ms > 30).length}, worst ${(stretches[0]?.ms ?? 0).toFixed(0)} ms`,
     );
-    if (progs.length) console.log(`      programs linked ${progs.length}, waited ${progs.reduce((a, p) => a + p[2], 0)} ms: ${progs.map((p) => `${p[0]}(${p[3]} defs) ${p[2]}`).join(', ')}`);
+    if (ups.length) console.log(`      uploads ${ups.length}: ${ups.map((u) => `${u[3]} ${(u[1] / 1048576).toFixed(1)} MB ${u[2].toFixed(0)} ms @${((u[0] - t0) / 1000).toFixed(2)}s`).join(', ')}`);
+    if (progs.length) console.log(`      programs linked ${progs.length}, waited ${progs.reduce((a, p) => a + p[2], 0)} ms: ${progs.map((p) => `${p[0]}(${p[3]}) ${p[2]}`).join(', ')}`);
     // Each long task over 50 ms: what the profile sampled in it (the browser's own work as `(program)`).
     if (flags.tasks) for (const [at, d] of r.longAt) console.log(`      task ${Math.round(d)} ms @${(at / 1000).toFixed(2)}s: ${windowOf(profile, at, at + d)}`);
     for (const s of stretches.slice(0, Number(flags.show ?? 3))) if (s.ms > 25) console.log(`      ${s.ms.toFixed(0).padStart(4)} ms @${s.at.toFixed(2)}s: ${s.top}`);
@@ -202,7 +221,6 @@ try {
     );
     await page.keyboard.up('w');
     await step(`land-${round}`, key('Escape'), 3.5);
-    if (shots && round === 1) await page.screenshot({ path: path.join(shots, `${label}-${scene}-after-switches.png`) });
   }
 
   // Sailing at speed into waters never seen, then back over them (known), the same seconds each way.
