@@ -300,6 +300,18 @@ interface Aim {
   away: boolean;
 }
 
+/**
+ * (Fighting 14) A blow on one of her ships from something that is no gun (the kraken's arm slammed down on her): her
+ * hull takes it as a ball's hit, her Hull upgrades and all, and at her last she sinks the same way. False: no duel.
+ */
+const hurtBy = new WeakMap<Ctx, (c: FoeCraft, n: number) => void>();
+export const hurtShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => {
+  const h = hurtBy.get(ctx);
+  if (!h || !(n > 0)) return false;
+  h(craft, Math.floor(n));
+  return true;
+};
+
 /** What the duel has told on each context (its `told`), for other rules to read (Slice 02: the wreckage of a sunk ship of hers). */
 const toldBy = new WeakMap<Ctx, () => readonly Told[]>();
 /** The duel's `told` on this context, the last DUEL.kept seconds' (none before the duel is installed). */
@@ -411,6 +423,7 @@ export default defineRules<DuelBag, Duel>({
       if (bag.hits[key]! >= of) sink(c, boarded);
       ctx.emit('changed', null);
     };
+    hurtBy.set(ctx, (c, n) => hurt(c, n));
     /** Her ship has gone down: she is carried home; a shipyard ship leaves her ships. */
     const ashore = (): void => {
       const k = bag.sinking!;

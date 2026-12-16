@@ -1,0 +1,88 @@
+// The kraken's lines (./kraken.show.ts), in all nine languages: its cry as it rises (the helm's caption), the hand's
+// few words over the nearest arm the first time, its head up, driven off, given up, the hide ("New: …", the dock
+// card's Hull word), and the Missions row while it is up.
+import { defineLines } from '@/i18n/content';
+
+export default defineLines('kraken', {
+  en: {
+    'kraken.up': 'Kraken!',
+    'kraken.hint': 'Shoot its arms',
+    'kraken.head': 'Its head is up: shoot it!',
+    'kraken.won': 'The kraken is driven off',
+    'kraken.fled': 'The kraken sinks back into the deep',
+    'kraken.hide': 'New: Kraken hide. +1 Hull for every ship that fought',
+    'kraken.mission': 'Drive off the kraken',
+  },
+  zh: {
+    'kraken.up': '海怪！',
+    'kraken.hint': '朝它的触手开炮',
+    'kraken.head': '它的头露出来了：开炮！',
+    'kraken.won': '海怪被打退了',
+    'kraken.fled': '海怪沉回了深海',
+    'kraken.hide': '新：海怪皮。参战的每艘船船身 +1',
+    'kraken.mission': '打退海怪',
+  },
+  es: {
+    'kraken.up': '¡Kraken!',
+    'kraken.hint': 'Dispara a sus brazos',
+    'kraken.head': '¡Asoma la cabeza: dispárale!',
+    'kraken.won': 'El kraken huye',
+    'kraken.fled': 'El kraken se hunde en las profundidades',
+    'kraken.hide': 'Nuevo: piel de kraken. +1 de Casco para cada barco que luchó',
+    'kraken.mission': 'Ahuyenta al kraken',
+  },
+  fr: {
+    'kraken.up': 'Kraken !',
+    'kraken.hint': 'Tirez sur ses bras',
+    'kraken.head': 'Sa tête sort : tirez !',
+    'kraken.won': 'Le kraken est repoussé',
+    'kraken.fled': 'Le kraken retourne dans les profondeurs',
+    'kraken.hide': 'Nouveau : peau de kraken. +1 de Coque pour chaque navire qui a combattu',
+    'kraken.mission': 'Repoussez le kraken',
+  },
+  pt: {
+    'kraken.up': 'Kraken!',
+    'kraken.hint': 'Atire nos braços dele',
+    'kraken.head': 'A cabeça apareceu: atire!',
+    'kraken.won': 'O kraken foi afugentado',
+    'kraken.fled': 'O kraken volta para as profundezas',
+    'kraken.hide': 'Novo: pele de kraken. +1 de Casco para cada navio que lutou',
+    'kraken.mission': 'Afugente o kraken',
+  },
+  ja: {
+    'kraken.up': 'クラーケンだ！',
+    'kraken.hint': '腕をねらって撃て',
+    'kraken.head': '頭が出た：撃て！',
+    'kraken.won': 'クラーケンを追い払った',
+    'kraken.fled': 'クラーケンは深みへ沈んでいった',
+    'kraken.hide': '新しい力：クラーケンの皮。戦った船すべての船体 +1',
+    'kraken.mission': 'クラーケンを追い払う',
+  },
+  ko: {
+    'kraken.up': '크라켄이다!',
+    'kraken.hint': '촉수를 쏘세요',
+    'kraken.head': '머리가 나왔다: 쏘세요!',
+    'kraken.won': '크라켄을 물리쳤다',
+    'kraken.fled': '크라켄이 깊은 바다로 가라앉았다',
+    'kraken.hide': '새로 얻음: 크라켄 가죽. 함께 싸운 모든 배의 선체 +1',
+    'kraken.mission': '크라켄 물리치기',
+  },
+  de: {
+    'kraken.up': 'Krake!',
+    'kraken.hint': 'Schieß auf seine Arme',
+    'kraken.head': 'Sein Kopf taucht auf: schieß!',
+    'kraken.won': 'Der Krake ist vertrieben',
+    'kraken.fled': 'Der Krake sinkt zurück in die Tiefe',
+    'kraken.hide': 'Neu: Krakenhaut. +1 Rumpf für jedes Schiff, das gekämpft hat',
+    'kraken.mission': 'Vertreib den Kraken',
+  },
+  tr: {
+    'kraken.up': 'Kraken!',
+    'kraken.hint': 'Kollarına ateş et',
+    'kraken.head': 'Başı çıktı: ateş et!',
+    'kraken.won': 'Kraken kaçırıldı',
+    'kraken.fled': 'Kraken derinlere geri çekildi',
+    'kraken.hide': 'Yeni: Kraken derisi. Savaşan her gemiye +1 Gövde',
+    'kraken.mission': 'Krakeni kaçır',
+  },
+});
