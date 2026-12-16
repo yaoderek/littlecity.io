@@ -586,7 +586,8 @@ export interface Empire {
   links(): readonly ChainLink[];
   ripe(): readonly Ripe[];
   /** Three almanac buildings that could be made now with what the player holds, not yet made; cheapest first. */
-  suggestions(): readonly { entry: string }[];
+  /** (Slice 04d) `isNew`: a kind not on her bar yet (the tries bring new kinds one at a time). */
+  suggestions(o?: { isNew?(kind: string): boolean }): readonly { entry: string }[];
   /** The special pieces on the tray now: price in gold of the next one, and how many are held unplaced. */
   specials(): readonly { piece: SpecialPiece; price: number; held: number }[];
   /** The gold price of `n` more blocks now. */

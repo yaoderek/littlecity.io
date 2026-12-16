@@ -25,6 +25,10 @@ export interface Recipe {
   blocks: number;
   specials: readonly SpecialPiece[];
   size: number;
+  /** (Slice 04d) Its pieces that cost nothing (path, plaza, garden squares…): still pieces to lay. */
+  free: number;
+  /** (Slice 04d) The kinds it is made of (blocks, floors, edges), sorted. */
+  kinds: readonly string[];
 }
 const recipes = new Map<string, Recipe>();
 export function recipeOf(entry: GuideEntry): Recipe {
@@ -42,14 +46,20 @@ export function recipeOf(entry: GuideEntry): Recipe {
   }
   let blocks = 0;
   let squares = world.edges.size;
+  let free = world.floors.size;
   const specials = new Set<SpecialPiece>();
+  const kinds = new Set<string>();
   for (const [cell, b] of world.blocks) {
     const c = blockCost(b.kind, world.blocks.get(below(cell)));
     blocks += c.blocks;
     squares += c.squares;
     if (c.special) specials.add(c.special);
+    if (!c.blocks && !c.squares && !c.special) free++;
+    kinds.add(b.kind);
   }
-  r = { blocks: blocks + squaresToBlocks(squares), specials: [...specials].sort(), size: world.blocks.size + world.floors.size + world.edges.size };
+  for (const f of world.floors.values()) kinds.add(f);
+  for (const e of world.edges.values()) kinds.add(e);
+  r = { blocks: blocks + squaresToBlocks(squares), specials: [...specials].sort(), size: world.blocks.size + world.floors.size + world.edges.size, free, kinds: [...kinds].sort() };
   recipes.set(entry.id, r);
   return r;
 }
@@ -236,8 +246,8 @@ export function entryAt(entry: GuideEntry, shape: ShapePlan, dressing: DressingP
  * smallest) first among each, the almanac's order among equals. The Lookout cottage only with `height` (a
  * height by her town, `heightBy`).
  */
-export function suggest(discovered: ReadonlySet<string>, blocks: number, specialOk: (p: SpecialPiece) => boolean, n = 3, inTurn?: (id: string) => boolean | undefined, height = true): string[] {
-  const out: { id: string; r: Recipe; i: number; fits: boolean; due: boolean }[] = [];
+export function suggest(discovered: ReadonlySet<string>, blocks: number, specialOk: (p: SpecialPiece) => boolean, n = 3, inTurn?: (id: string) => boolean | undefined, height = true, econ?: Economy): string[] {
+  const out: { id: string; r: Recipe; i: number; fits: boolean; due: boolean; work: number; fresh: number }[] = [];
   COLLECTION.forEach((e, i) => {
     if (discovered.has(e.id) || (e.id === LOOKOUT && !height)) return;
     const r = recipeOf(e);
@@ -245,8 +255,61 @@ export function suggest(discovered: ReadonlySet<string>, blocks: number, special
     // Offered in turn (Home 03): a producer not yet offered is left out; one just offered comes first.
     const turn = inTurn?.(e.id);
     if (turn === false) return;
-    out.push({ id: e.id, r, i, fits: r.blocks <= blocks, due: turn === true });
+    const fits = r.blocks <= (econ ? Math.max(blocks, econ.budget) : blocks);
+    out.push({ id: e.id, r, i, fits, due: turn === true, work: workOf(r) + (MORE_WORK[e.id] ?? 0), fresh: econ?.isNew ? r.kinds.filter((k) => econ.isNew!(k)).length : 0 });
   });
-  out.sort((a, b) => (a.fits === b.fits ? 0 : a.fits ? -1 : 1) || (a.due === b.due ? 0 : a.due ? -1 : 1) || a.r.blocks - b.r.blocks || a.r.size - b.r.size || a.i - b.i);
-  return out.slice(0, n).map((x) => x.id);
+  if (!econ) {
+    out.sort((a, b) => (a.fits === b.fits ? 0 : a.fits ? -1 : 1) || (a.due === b.due ? 0 : a.due ? -1 : 1) || a.r.blocks - b.r.blocks || a.r.size - b.r.size || a.i - b.i);
+    return out.slice(0, n).map((x) => x.id);
+  }
+  // (Slice 04d) Derek, 2026-12-16: "The starter Almanac builds are too hard. There should be a clear progression …
+  // This should scale with your economy." Only buildings no bigger than her town can take now (`capOf`), those she
+  // can pay for first (her Blocks and two minutes of her gold), the least work first; a building of kinds she has
+  // before one that brings a new kind, and of the three at most one brings new kinds (the fewest): one at a time.
+  const cap = capOf(econ);
+  const order = (a: (typeof out)[number], b: (typeof out)[number]): number =>
+    (a.fits === b.fits ? 0 : a.fits ? -1 : 1) || (a.due === b.due ? 0 : a.due ? -1 : 1) || Math.min(a.fresh, 2) - Math.min(b.fresh, 2) || a.work - b.work || a.r.blocks - b.r.blocks || a.i - b.i;
+  const within = out.filter((x) => x.work <= cap).sort(order);
+  const picked: (typeof out)[number][] = [];
+  let newOnes = 0;
+  for (const x of within) {
+    if (picked.length >= n) break;
+    if (x.fresh > 0 && (newOnes >= 1 || x.fresh > 1)) continue;
+    if (x.fresh > 0) newOnes++;
+    picked.push(x);
+  }
+  // Too few: the smallest of the rest, the fewest new kinds first (a town that has made every small thing still has three to aim for).
+  if (picked.length < n) {
+    const rest = out.filter((x) => !picked.includes(x)).sort((a, b) => Math.min(a.fresh, 2) - Math.min(b.fresh, 2) || a.work - b.work || a.i - b.i);
+    picked.push(...rest.slice(0, n - picked.length));
+  }
+  return picked.map((x) => x.id);
 }
+
+/** (Slice 04d) What the town can take on now, for the Almanac's tries. */
+export interface Economy {
+  /** Blocks she could have within two minutes: hers, and what two minutes of her gold buys once gold is known. */
+  budget: number;
+  /** Buildings found so far (not the first shapes). */
+  made: number;
+  /** A kind not on her bar yet (the block kinds the Almanac unlocks). */
+  isNew?(kind: string): boolean;
+}
+
+/** (Slice 04d) The work a building is: its Blocks, and a third of a Block for each piece that costs nothing (a path square). */
+export const workOf = (r: Pick<Recipe, 'blocks' | 'free'>): number => r.blocks + Math.ceil(r.free / 3);
+
+/**
+ * (Slice 04d) The most work the Almanac offers now: 4 at the start (a tall house, an observatory: two to four
+ * Blocks), growing by 2 with each building found and by half of what she could spend within two minutes. A
+ * Plinth and statue (4) or a Country lane (6) once a couple are found, a Market cross (11) a few after that.
+ */
+export function capOf(econ: Pick<Economy, 'budget' | 'made'>): number {
+  return ALMANAC_GROWS.start + ALMANAC_GROWS.perFound * Math.max(0, econ.made) + Math.floor(Math.max(0, econ.budget) * ALMANAC_GROWS.perBlock);
+}
+
+/** (Slice 04d) Buildings that are more work than their pieces: the Dug river is dug with the land tools first. */
+const MORE_WORK: Readonly<Record<string, number>> = { 'dug-river': 6 };
+
+/** (Slice 04d) How the Almanac's offer grows (`capOf`). */
+export const ALMANAC_GROWS = { start: 4, perFound: 2, perBlock: 0.5, incomeSeconds: 120 } as const;

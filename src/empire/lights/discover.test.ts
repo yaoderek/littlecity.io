@@ -75,8 +75,13 @@ describe('suggestions', () => {
     const e = createEmpire(1, null, 0);
     const before = e.suggestions().map((s) => s.entry);
     expect(before.length).toBe(3);
-    played((b) => entry(before[0]!).build(b), e, entry(before[0]!).seed); // its own seed: some proofs are the dressing's chance
-    expect(e.suggestions().map((s) => s.entry)).not.toContain(before[0]);
+    // (Slice 04d: the first ones may want water, as the Boathouse does: one of the three made on flat land leaves.)
+    const left = before.map((id) => {
+      const f = createEmpire(1, null, 0);
+      played((b) => entry(id).build(b), f, entry(id).seed); // its own seed: some proofs are the dressing's chance
+      return !f.suggestions().map((s) => s.entry).includes(id);
+    });
+    expect(left).toContain(true);
   });
 });
 
