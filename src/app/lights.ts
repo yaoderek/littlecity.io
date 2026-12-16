@@ -39,7 +39,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
-import { EMPIRE_SIZE, generateEmpireWorld, generateEmpireWorldSoon, generateLanding, LANDING, shapeOf, type Shape, type WorldPlan } from '@/world/big/empire-world';
+import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, LANDING, shapeOf, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
@@ -144,7 +144,7 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   // drawing and lines, each file its own chunk, fetched here only, before any empire is made or drawn.
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
-  const made = (seed: number, landing: Shape): Promise<ReturnType<typeof generateEmpireWorld>> => generateEmpireWorldSoon(seed, { landing }, geo);
+  const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> => generateEmpireWorldSoon(seed, { landing }, geo);
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     const g = await made(seed, LANDING);
