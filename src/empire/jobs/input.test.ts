@@ -20,4 +20,15 @@ describe('job input', () => {
     g.key('KeyD', false);
     expect(g.take().moveX).toBe(0);
   });
+
+  test('(Sea 26) S tapped is the helm\'s leave, once; it still counts as back for a job that walks', () => {
+    const g = createInputGather();
+    g.key('KeyS', true);
+    const a = g.take();
+    expect(a.leave).toBe(true);
+    expect(a.moveY).toBe(-1);
+    expect(g.take().leave).toBe(false);
+    g.key('ArrowDown', true);
+    expect(g.take().leave).toBe(false);
+  });
 });

@@ -104,7 +104,7 @@ try {
       return secs;
     };
     const leave = async () => {
-      await page.click('[data-ui="job-leave"]');
+      await page.keyboard.press('KeyS');
       await wait(3500);
     };
     /** A real click on a find's bubble in the town (the Finds owner's: drawn in the world, tapped through the town). */
