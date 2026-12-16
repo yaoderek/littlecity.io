@@ -180,13 +180,15 @@ export function createLightsTray(
     badge?.remove();
     // (Slice 04b, Derek: "if docks cost gold, just have a gold cost like the rest") The Dock's gold, as a special's
     // price is shown: the coin and the number under its picture, in the refusal colour when she has not got it.
-    if (offer === null && id === 'dock') {
+    // (Slice 04d) Her first two Docks are free: no price under it till the next one costs gold.
+    const dockGold = id === 'dock' ? (empire().dockPrice?.() ?? DOCK_GOLD) : 0;
+    if (offer === null && id === 'dock' && dockGold > 0) {
       if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
-      const html = `${COIN}<span>${goldText(DOCK_GOLD)}</span>`;
+      const html = `${COIN}<span>${goldText(dockGold)}</span>`;
       if (pill.innerHTML !== html) pill.innerHTML = html;
       pill.dataset.in = 'gold';
       button.classList.add('lc-priced');
-      button.classList.toggle('lc-price-short', empire().gold < DOCK_GOLD);
+      button.classList.toggle('lc-price-short', empire().gold < dockGold);
       return;
     }
     if (offer === null) {

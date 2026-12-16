@@ -505,6 +505,8 @@ export interface Empire {
   setWater(isWater: (x: number, z: number) => boolean, ground?: (x: number, z: number) => number): void;
   /** Gold the bridge squares of these edits would cost (free up to six squares in a span, gold beyond). */
   bridgePrice(edits: readonly Edit[]): number;
+  /** (Slice 04d) The gold her next Dock on the water costs (her first two are free). Optional for older fakes. */
+  dockPrice?(): number;
   /** Ask a survivor town to join (standing 80, a route run ten minutes of play): event `joined`. */
   askToJoin(town: string): boolean;
   /** The ships sailing with the flagship. */

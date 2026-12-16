@@ -26,7 +26,7 @@ import { takenOf } from '../places/taken';
 import { TAKEN } from '../places/tuning';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach; prizeTown(): PrizeTown; shownRate(): number }>();
+const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; goods: Home03; reach: Reach; prizeTown(): PrizeTown; shownRate(): number }>();
 
 /** Home 03's session state: what reaches each home, the homes lived in, loads a minute left unsold. */
 interface Home03 {
@@ -684,10 +684,6 @@ export function installHome(ctx: Ctx): void {
     }
     return changed;
   }
-  /** The first Stall, while the town knows no gold, is bought with Blocks (Home 02). */
-  function firstStall(): boolean {
-    return !goldKnown() && (s.owned.stall ?? 0) === 0 && (s.bought.specials.stall ?? 0) === 0;
-  }
   const lending = lendingOf(ctx, {
     goldKnown,
     filled: () => reach.filled(),
@@ -702,7 +698,7 @@ export function installHome(ctx: Ctx): void {
       if (kind === 'orchard') ideas.mark('orchard');
     },
   });
-  homeOf.set(ctx, { ideas, lending, firstStall, goods, reach, prizeTown, shownRate });
+  homeOf.set(ctx, { ideas, lending, goods, reach, prizeTown, shownRate });
   Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar: () => feedSpar(), discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
 }
 
@@ -741,13 +737,14 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get firstDusk() {
       return FIRST_DUSK;
     },
-    priceInBlocks: (p) => (p === 'stall' && home.firstStall() ? BEFORE_GOLD.stallBlocks : null),
+    // (Slice 04d, Derek: "Stalls should only cost 1 block.") Every Stall is a Block, as a house is: never gold.
+    priceInBlocks: (p) => (p === 'stall' ? BEFORE_GOLD.stallBlocks : null),
     buyBlocks(n) {
       if (!home.ideas.knows('gold')) return false;
       return ledger.buyBlocks!(n);
     },
     buySpecial(p) {
-      if (p !== 'stall' || !home.firstStall()) return ledger.buySpecial!(p);
+      if (p !== 'stall') return ledger.buySpecial!(p);
       if (SPECIAL[p].chapter > s.chapter || ctx.blocksLeft() < BEFORE_GOLD.stallBlocks) return false;
       s.lost.blocks += BEFORE_GOLD.stallBlocks; // spent, outside the world
       s.owned[p] = (s.owned[p] ?? 0) + 1;

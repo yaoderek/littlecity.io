@@ -14,6 +14,7 @@
 
 import type { Good } from '../api';
 import { HANDS } from '@/empire/lights/home/tuning';
+import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { townInSight } from '@/life/lights/towns/hail';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -148,7 +149,8 @@ export const STOPS: readonly TodoStop[] = [
     done: (f) => f.boat.repaired && f.boat.pier === true,
     text: () => half.line('half.log-dock'),
     picture: () => ({ icon: 'dock' }),
-    cost: (f) => ({ blocks: 3, gold: 3 * (f.dockGold ?? 0) }),
+    // (Slice 04d) Her first two Docks are free: the pier's three cost one Dock's gold.
+    cost: (f) => ({ blocks: 3, gold: Math.max(0, 3 - DOCK_FREE) * (f.dockGold ?? 0) }),
   },
   {
     id: 'dock-click',
