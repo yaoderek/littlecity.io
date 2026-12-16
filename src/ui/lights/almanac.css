@@ -1,15 +1,17 @@
 /* The Empire's almanac, back on the right (Slice 04b; ./almanac.ts). Owner: Slice. The sheet is the logbook's
    paper (recipes.css: .lc-recipe, .lc-recipe-sheet, .lc-recipe-page); here only what is its own. */
 
-/* Its button: Free build's (the same picture and round size), in the column on the right. */
+/* Its button: Free build's (the same picture and round size), in a corner card as the left corner's buttons are. */
+.lc-almanac-card { display: flex; padding: 3px; }
+.lc-almanac-card:has(> .lc-almanac-open[hidden]) { display: none; }
 .lc-almanac-open[hidden] { display: none; }
-/* Called for (the guide asks her to look): it breathes in the guide's ring colours until opened. */
-.lc-almanac-open.lc-almanac-call { animation: lc-almanac-call 2.2s ease-in-out infinite; }
+/* Called for (the guide asks her to look): its card breathes in the guide's ring colours until opened. */
+.lc-almanac-card:has(> .lc-almanac-call) { animation: lc-almanac-call 2.2s ease-in-out infinite; }
 @keyframes lc-almanac-call {
-  0%, 100% { box-shadow: 2px 3px 0 var(--lc-shadow), 0 0 0 2px color-mix(in srgb, #e0a23c 35%, transparent); }
-  50% { box-shadow: 2px 3px 0 var(--lc-shadow), 0 0 0 5px color-mix(in srgb, #f2c14e 55%, transparent); }
+  0%, 100% { box-shadow: 1.5px 2.5px 0 var(--lc-shadow), 0 0 0 2px color-mix(in srgb, #e0a23c 35%, transparent); }
+  50% { box-shadow: 1.5px 2.5px 0 var(--lc-shadow), 0 0 0 5px color-mix(in srgb, #f2c14e 55%, transparent); }
 }
-@media (prefers-reduced-motion: reduce) { .lc-almanac-open.lc-almanac-call { animation: none; box-shadow: 2px 3px 0 var(--lc-shadow), 0 0 0 3px color-mix(in srgb, #f2c14e 50%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .lc-almanac-card:has(> .lc-almanac-call) { animation: none; box-shadow: 1.5px 2.5px 0 var(--lc-shadow), 0 0 0 3px color-mix(in srgb, #f2c14e 50%, transparent); } }
 
 .lc-almanac-defs { position: absolute; }
 .lc-almanac-pays { display: grid; justify-items: center; gap: 1px; }

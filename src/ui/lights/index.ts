@@ -386,7 +386,8 @@ export function createLightsUi(o: {
       guide?.saw('almanac');
     },
   });
-  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [almanac.button, logbook.el]);
+  // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
+  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
   // stars), with what it paid under the name. The coin for its gold rises to the count by itself
   // (src/life/lights/discovery.system.ts, `coinFrom`); a tap on the words opens the Almanac.

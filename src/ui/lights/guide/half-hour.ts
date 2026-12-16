@@ -69,7 +69,7 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 2 && twoHouses(f) && !almanacSeen(f),
+    when: (f) => f.chapter === 2 && twoHouses(f) && !almanacSeen(f),
     done: almanacSeen,
     text: () => start.line('start.almanac'),
     point: () => [ALMANAC],
