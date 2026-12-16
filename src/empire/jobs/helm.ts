@@ -15,8 +15,11 @@
 //   target      (Fighting 17) T: the enemy ship nearest the crosshair is her fleet's target (`target.pick`)
 //   act         a plain click or tap (under 8 pixels of movement) acts on what is under it, as from the town's
 //               view: a find's pill, a find, a town (`target.click`); E or Enter does the nearest thing in reach
-//   go          W (or up, or the stick pushed up) held: forward; S (down): slow, stop, then back gently.
-//               Nothing held: she glides to a stop. No sail to set: it fills and furls by itself
+//   go          W (or up, or the stick pushed up) held: forward; the down arrow (or the stick pulled down): slow, stop,
+//               then back gently (off a pier). Nothing held: she glides to a stop. No sail to set: it fills and furls by
+//               itself
+//   leave       (Sea 26, Derek 2026-12-16: "just make pressing S instant leave") S: the helm is left at once, as
+//               Leave was; she glides on to a stop by herself. With keys there is no Leave button (a phone keeps it)
 //   the eyes    a chase view, above and behind her a little to port, looking at the water 6 columns ahead of
 //               her bow, so where she is going is seen beside her. (Third person only: there are no bow's eyes.)
 //   Sail there  her course set from a find's card: she steers herself until a steering key, a drag or the
@@ -24,7 +27,7 @@
 //   the craft   (Lighthouses 08b) any ship of hers lying whole, the galleon too: the one the target names (her first
 //               boat lost, the ship the duel's `next()` names), else the one she was last at the helm of, else her
 //               first boat (`takeHerHelm`); (08c) a ship asked for by her tag at the pier first (`askHelm`)
-//   Leave       the frame's button or Escape: she is left where she is (beside a find she lies there; near
+//   Leave       S, the frame's button (a phone) or Escape: she is left where she is (beside a find she lies there; near
 //               a shore she comes in), and the builder's view comes back over her
 //
 // The chase eye follows her heading a moment late (a turn is felt), rides the swell a little, pulls back
@@ -301,6 +304,7 @@ export function helmJob(): HelmJob {
   const job: HelmJob = {
     id: 'helm',
     freePointer: true,
+    keyLeaves: true,
     start(c, tg) {
       const v = tg.voyage;
       if (!v.repaired || v.relighting || v.launching) return false;
@@ -338,6 +342,11 @@ export function helmJob(): HelmJob {
     },
     step(dt: number, input: JobInput) {
       if (!target || !ctx) return;
+      // (Sea 26) S: the helm is left at once (the frame ends this job: nothing more is done this frame).
+      if (input.leave && !target.touch) {
+        ctx.leave();
+        return;
+      }
       const v = target.voyage;
       const boat = v.boat;
       time += dt;
@@ -382,7 +391,7 @@ export function helmJob(): HelmJob {
         held = LOOK.hold;
       }
       v.steer = Math.max(-1, Math.min(1, input.moveX));
-      // W forward, S back (the stick up and down): held, not notched.
+      // W forward, the down arrow back (the stick up and down): held, not notched. (S leaves, above.)
       v.throttle = Math.max(-1, Math.min(1, input.moveY));
       // A wonder's look round ends on a fresh steering key, a click or E (which then do nothing else), or by itself.
       const found = target.wonder?.(boat.x, boat.z) ?? null;

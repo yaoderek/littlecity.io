@@ -272,6 +272,34 @@ describe("a wonder's look round (Derek, 2026-12-15: the view stays his)", () => 
   });
 });
 
+describe('(Sea 26) S leaves the helm', () => {
+  const start = (touch: boolean) => {
+    let left = 0;
+    const voyage = { repaired: true, relighting: null, launching: false, helm: false, boat: { x: 100, z: 100, heading: 0, speed: 3, throttle: 0 }, reached: null, course: null, steer: 0, throttle: 0, craft: { kind: 'first', ship: null }, takeHelm(on: boolean) { voyage.helm = on; return true; }, on: () => () => {} };
+    const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: () => {}, hint: () => {}, show: () => {}, leave: () => void left++ };
+    const job = helmJob();
+    job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, touch, mouseLook: true });
+    return { job, voyage, left: () => left };
+  };
+  test('S leaves at once and does not back her; the down arrow (moveY alone) still backs her', () => {
+    const { job, voyage, left } = start(false);
+    expect(job.keyLeaves).toBe(true);
+    job.step(0.05, { ...none, moveY: -1 });
+    expect(voyage.throttle).toBe(-1);
+    expect(left()).toBe(0);
+    job.step(0.05, { ...none, moveY: 0 });
+    expect(voyage.throttle).toBe(0);
+    job.step(0.05, { ...none, moveY: -1, leave: true });
+    expect(left()).toBe(1);
+    expect(voyage.throttle).toBe(0);
+  });
+  test('a phone has no S: its stick pulled down backs her as before', () => {
+    const { job, left } = start(true);
+    job.step(0.05, { ...none, moveY: -1, leave: true });
+    expect(left()).toBe(0);
+  });
+});
+
 describe('(Sea 22c) the helm stands back by her size', () => {
   test('the first boat and the dinghy keep the view they had', () => {
     expect(helmSize('first').size).toBe(1);

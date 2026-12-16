@@ -6,7 +6,8 @@
 // class on the interface's root), and lays a
 // layer over the town that takes every click, key and finger and turns them into one JobInput a frame
 // (./input.ts). One Leave button in the corner, and Escape (or the browser letting the captured cursor
-// go, which it does on Escape), ends it; the job can end itself through ctx.leave(). (Fighting 10d) The helm, a job
+// go, which it does on Escape), ends it; the job can end itself through ctx.leave(). (Sea 26) A job left with a key
+// (`keyLeaves`: the helm's S) shows no Leave button but on a touch screen. (Fighting 10d) The helm, a job
 // with a free pointer, holds the cursor too, from its start and on a click, so the mouse's movement turns its view;
 // there Escape only frees the cursor (the view then holds still) and the job goes on: the next click takes it back,
 // a second Escape leaves. Where the page is given no hold of the cursor, the free cursor's movement still looks.
@@ -446,6 +447,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       played = { since: performance.now(), gold: 0, blocks: 0 };
       hud(true);
       layer.hidden = false;
+      // (Sea 26) A job left with a key (the helm: S) wears no Leave button but on a touch screen, where no key is.
+      leaveButton.style.display = job.keyLeaves && !touch ? 'none' : '';
       mouse = 'free';
       // (Fighting 10d: the sea's helm too, whose mouse turns its view.)
       if (!job.freePointer || holds()) lock();

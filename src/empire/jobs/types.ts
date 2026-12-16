@@ -51,6 +51,8 @@ export interface JobInput {
   look?: boolean;
   /** (Fighting 17) T went down this frame: the helm's target for her fleet (src/empire/jobs/helm.ts). */
   target?: boolean;
+  /** (Sea 26) S went down this frame: the helm is left at once (a job that walks or aims with S reads `moveY`). */
+  leave?: boolean;
   /** Voyage (Stage 2, marked), a job with `freePointer`: a click or tap this frame (CSS pixels on the canvas), and the wheel's turn. */
   click?: { x: number; y: number } | null;
   wheel?: number;
@@ -73,6 +75,8 @@ export interface Job<Target = unknown> {
   id: JobId;
   /** Voyage (Stage 2, marked): the cursor stays free (no pointer lock): drags look, clicks act (the helm). */
   readonly freePointer?: boolean;
+  /** (Sea 26) Left with a key (the helm: S): no Leave button with keys and a mouse; on a touch screen it stays. */
+  readonly keyLeaves?: boolean;
   /** Called once: where the job happens. False: it cannot start there now. */
   start(ctx: JobContext, target: Target): boolean;
   /** Once a frame, with the clamped step in seconds. */

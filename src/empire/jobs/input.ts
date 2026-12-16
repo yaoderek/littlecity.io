@@ -128,6 +128,7 @@ export function createInputGather(): InputGather {
         act: tapped.has('KeyE') || tapped.has('Enter'),
         look: tapped.has('KeyQ'),
         target: tapped.has('KeyT'),
+        leave: tapped.has('KeyS'),
       };
       wentDown = cameUp = false;
       tapped.clear();

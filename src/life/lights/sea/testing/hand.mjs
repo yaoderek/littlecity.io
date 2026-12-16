@@ -125,7 +125,7 @@ try {
   await page.keyboard.up('KeyW');
   await wait(2500);
   await shot('arrived');
-  await page.click('[data-ui="job-leave"]');
+  await page.keyboard.press('KeyS');
   await wait(2500);
   await shot('left-the-helm');
   if (to === 'beacon') {
