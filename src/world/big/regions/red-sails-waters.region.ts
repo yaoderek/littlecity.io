@@ -7,6 +7,9 @@
 //
 // A guarded wonder's outposts may stand inside its 24-column ring (./places.test.ts); nothing else may.
 
+// (World 09) Every place's turn is set here, so its pier faces the water and the island of its chain
+// (../geography/chains.ts) lies behind it; `afloat` ones stand in open water.
+
 import { defineRegion } from './region';
 
 export default defineRegion({
@@ -16,16 +19,16 @@ export default defineRegion({
   palette: [2, 6],
   places: [
     { id: 'red-harbour', kind: 'red-harbour', variant: 0, x: 460, z: 560, turn: 0, mirror: false, signature: true },
-    { id: 'red-gate', kind: 'outpost', variant: 1, x: 360, z: 540 },
-    { id: 'cinder-point', kind: 'outpost', variant: 0, x: 300, z: 640 },
-    { id: 'tallow-rock', kind: 'outpost', variant: 0, x: 440, z: 690 },
-    { id: 'ember-watch', kind: 'watchtower', variant: 1, x: 400, z: 580 },
-    { id: 'ash-watch', kind: 'watchtower', variant: 1, x: 480, z: 640 },
-    { id: 'scorch-bay', kind: 'raider-camp', variant: 0, x: 300, z: 740 },
-    { id: 'rust-cove', kind: 'fishing-village', variant: 1, x: 290, z: 590 },
-    { id: 'burnt-galley', kind: 'wreck', variant: 1, x: 420, z: 740 },
-    { id: 'cinnabar', kind: 'small-island', variant: 3, x: 480, z: 740, chest: true },
-    { id: 'exiles-hut', kind: 'lone-house', variant: 0, x: 360, z: 740 },
+    { id: 'red-gate', kind: 'outpost', variant: 1, x: 360, z: 540, turn: 0 },
+    { id: 'cinder-point', kind: 'outpost', variant: 0, x: 300, z: 640, turn: 3 },
+    { id: 'tallow-rock', kind: 'outpost', variant: 0, x: 440, z: 690, turn: 0 },
+    { id: 'ember-watch', kind: 'watchtower', variant: 1, x: 400, z: 580, turn: 0 },
+    { id: 'ash-watch', kind: 'watchtower', variant: 1, x: 480, z: 640, turn: 1 },
+    { id: 'scorch-bay', kind: 'raider-camp', variant: 0, x: 300, z: 740, turn: 0 },
+    { id: 'rust-cove', kind: 'fishing-village', variant: 1, x: 290, z: 590, turn: 3 },
+    { id: 'burnt-galley', kind: 'wreck', variant: 1, x: 420, z: 740, afloat: true },
+    { id: 'cinnabar', kind: 'small-island', variant: 3, x: 480, z: 740, chest: true, afloat: true },
+    { id: 'exiles-hut', kind: 'lone-house', variant: 0, x: 360, z: 740, turn: 0 },
   ],
   roads: [],
   buoys: [],

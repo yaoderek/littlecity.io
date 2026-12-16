@@ -2637,7 +2637,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (wm.shape !== shape && (wm.shape === null || flatFade(mapSw.k) > 0 || performance.now() - (wm.dueAt ?? 0) > 700)) {
           wm.shape = shape;
           const { cover, tone } = coverOf(mistMask.size, shape.kinds, shape.world.floors, shape.structureAt as ReadonlyMap<number, string | number>);
-          wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone });
+          wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone, shelf: shape.terrain.shelf });
           if (!wm.compiled) {
             wm.compiled = true;
             void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
