@@ -40,7 +40,7 @@ export const VEIL_NIGHT = 0.4;
  * dark water is still laid round her, `round` columns (full within the first, gone by the second): her lamp's warning.
  * On the map (./worldmap-pass.ts) the haze over it is `map`: the map draws the sea in its own colours.
  */
-export const SEEN_SEA = { near: 0.55, far: 0.66, round: [24, 44], map: 0.3 } as const;
+export const SEEN_SEA = { near: 0.8, far: 0.88, round: [24, 44], map: 0.3 } as const;
 /** Seconds newly explored ground takes to come out of the mist. */
 export const SEEN_EASE = 0.4;
 /** Steps of the edge's distance a column (in r, about 128). */
@@ -793,7 +793,7 @@ vec3 mistTone(float mott){
   // (Sea 25) Explored water is no longer the dark water's umber and plum: the haze over it is a sunlit cream, even
   // (no shaded undersides: the bank is thinned there), a shade more apricot far out, the swells light and shade in it.
   // By night the night's cloud. So her track is a lighter lane through the bank, never a dark stain.
-  vec3 lane = mix(vec3(1.0, 0.91, 0.76) * hour, vec3(0.36, 0.25, 0.42), nightK) * mix(vec3(1.0), vec3(0.99, 0.93, 0.84), smoothstep(0.3, 1.0, dk));
+  vec3 lane = mix(vec3(1.0, 0.95, 0.84) * hour, vec3(0.36, 0.25, 0.42), nightK) * mix(vec3(1.0), vec3(0.99, 0.93, 0.84), smoothstep(0.3, 1.0, dk));
   lane = lane * (1.0 + 0.08 * sw) + vec3(0.02, 0.012, 0.0) * max(sw, 0.0);
   lane = mix(lane, wt * hour, seaNear(gSeaAt));
   c = mix(c, mix(lane, fair, gSeaFair), 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
