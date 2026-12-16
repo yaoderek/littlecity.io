@@ -21,8 +21,17 @@
 import { keyX, keyZ } from '@/core/grid';
 import { PALETTE, RAMPS } from '@/style/palette';
 
-/** Pixels of the map a column. */
+/** Pixels of the map a column (a chart of up to 512 columns a side; see mapScale). */
 export const MAP_SCALE = 8;
+/**
+ * (Platform 17b) Pixels of the map a column on a chart of `size` columns a side. The Empire's 1024 chart at 8 was an
+ * 8192 × 8192 picture: a 268 MB buffer (and as much again, and its mipmaps, on the graphics card), about 2 s of
+ * painting and a 54 ms upload. At 4 it is a quarter of all that; at its nearest the map shows a column at about 9
+ * screen pixels, so it is a little softer up close and the same from further out.
+ */
+export function mapScale(size: number): number {
+  return size > 512 ? 4 : MAP_SCALE;
+}
 /** Where the smoothed land (alpha / 255) is land: a little under a half, so a lone rock stays a rock. */
 export const COAST_AT = 0.42;
 
@@ -290,20 +299,24 @@ export function dirtyRect(a: WorldMapInput, b: WorldMapInput, margin = 3): [numb
 }
 
 /**
- * Paints the map a few rows at a time into `out` (RGBA, (size × MAP_SCALE) a side, row-major from the
- * north-west corner; alpha the smoothed land for the coast's ink), within `rect` (columns) or all of it.
+ * Paints the map a few rows at a time into `out` (RGBA, (size × mapScale(size)) a side, row-major from the
+ * north-west corner; alpha the smoothed land for the coast's ink), within `rect` (columns) or all of it; with
+ * `local`, `out` is the rect alone.
  * `step` returns true once done; `rows()` the pixel rows painted so far (for the texture's update ranges).
  */
 export function chartPainter(
   world: ChartWorld,
   out?: Uint8ClampedArray,
   rect?: [number, number, number, number],
+  local = false,
 ): { readonly out: Uint8ClampedArray; readonly rect: [number, number, number, number]; step(rows: number): boolean } {
   const { input, near, deep } = world;
   const { size, height } = input;
-  const S = MAP_SCALE, W = size * S;
-  const px = out ?? new Uint8ClampedArray(W * W * 4);
+  const S = mapScale(size), W = size * S;
   const r = rect ?? [0, 0, size, size];
+  // (Platform 17b) `local`: `out` is the rect's pixels alone ((rect's width × S) a row), not the whole map's.
+  const ox = local ? r[0] * S : 0, oy = local ? r[1] * S : 0, OW = local ? (r[2] - r[0]) * S : W;
+  const px = out ?? new Uint8ClampedArray(local ? OW * (r[3] - r[1]) * S * 4 : W * W * 4);
   const mat = input.material, cover = input.cover, tone = input.tone, shelf = input.shelf;
   const land = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 0 : height[x + z * size]! > 0 ? 1 : 0);
   const hgt = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 1 : Math.max(1, height[x + z * size]!));
@@ -333,6 +346,124 @@ export function chartPainter(
     return a + (b - a) * tx + (c - a) * tz + k * tx * tz;
   };
   const sm = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  // (Platform 17b) On a chart painted at fewer pixels a column than MAP_SCALE (the 1024 chart: 4), a pixel near a
+  // terrace's lip, a tree or a roof is the mean of the MAP_SCALE picture's pixels it covers (2 × 2), so the crowns stay
+  // round and the inked lines as thin as they were: the old map seen a step further back. Elsewhere one sample.
+  const ss = S < MAP_SCALE ? MAP_SCALE / S : 1;
+  /** Pixels a column of the picture the look is drawn for (line widths are in these). */
+  const P = S * ss;
+  /** What near a column asks for more than one sample: a terrace's lip, a roof, a tree. */
+  const SUB = 2 | 4 | 32;
+  let c: [number, number, number] = [0, 0, 0];
+  /** One sample's colour (left in `c`) and its smoothed land (returned), at (x, z) in column (cx, cz). */
+  const shade = (x: number, z: number, cx: number, cz: number, here: number, nb: number): number => {
+    const v = nb & 1 ? smoothLand(x, z) : land(cx, cz);
+    if (v >= COAST_AT) {
+      // Terraces: each a step lighter, read at the smoothed height so they follow the contours.
+      const hs = nb & 2 ? smoothH(x, z) : hgt(cx, cz);
+      const level = Math.max(0, Math.round(hs) - 1);
+      c = mix(C.grass, C.grassHigh, Math.min(1, level * 0.24));
+      const m = mat ? mat[here]! : 2;
+      if (m === SAND) c = mix(C.sand, c, 0.1);
+      else if (m === ROCK) c = mix(c, C.rock, 0.7);
+      if (nb & 2 && hs > 1.05) {
+        // The lip of a terrace: where the height crosses a half-step. Below it, on the south and east
+        // (the slope runs up to the north or the west), a band of cliff earth; along it, a soft ink line.
+        const fl = Math.floor(hs - 0.5) + 0.5;
+        const lip = hs - fl < fl + 1 - hs ? fl : fl + 1;
+        const g = Math.max(1e-4, Math.hypot(gX, gZ));
+        const d = Math.abs(hs - lip) / g;
+        // (Higher to the west or the north: this is an east or south face.)
+        const faces = gX < -0.05 || gZ < -0.05;
+        if (hs < lip && faces && d < 0.26) c = mix(c, C.cliff, 0.85);
+        c = mix(c, C.ink, 0.4 * (1 - sm((d * P - 0.4) / 1.0)));
+      }
+      if (nb & 16) {
+        const fv = coverAt(cx, cz) === COVER.field;
+        if (fv) c = mix(c, C.garden, 0.75);
+      }
+      if (nb & 8 && coverAt(cx, cz) === COVER.path) {
+        const u = x - cx, w = z - cz;
+        const l = coverAt(cx - 1, cz) === COVER.path ? 0 : 0.18, rr = coverAt(cx + 1, cz) === COVER.path ? 1 : 0.82;
+        const t = coverAt(cx, cz - 1) === COVER.path ? 0 : 0.18, b = coverAt(cx, cz + 1) === COVER.path ? 1 : 0.82;
+        if (u > l && u < rr && w > t && w < b) c = mix(c, C.path, 0.9);
+      }
+    } else {
+      // The sea: deeper out; along the shore the game's shallow tone, and a thread of foam at the edge.
+      const d = deep[here]!;
+      if (shelf) {
+        // The chart's sea: depth read between column middles, drawn in three soft bands as a chart's
+        // soundings are (the deep, the shelf, the shoal), a little wash between.
+        const fx = x - 0.5, fz = z - 0.5, x0 = Math.max(0, Math.floor(fx)), z0 = Math.max(0, Math.floor(fz));
+        const x1 = Math.min(size - 1, x0 + 1), z1 = Math.min(size - 1, z0 + 1), tx = Math.min(1, Math.max(0, fx - x0)), tz = Math.min(1, Math.max(0, fz - z0));
+        const a = shelf[x0 + z0 * size]!, b = shelf[x1 + z0 * size]!, e = shelf[x0 + z1 * size]!, g = shelf[x1 + z1 * size]!;
+        const s = (a + (b - a) * tx + (e - a) * tz + (a - b - e + g) * tx * tz) / 255;
+        c = mix(C.far, C.seaDeep, sm(s / 0.12));
+        c = mix(c, C.sea, sm((s - 0.14) / 0.1) * 0.9);
+        c = mix(c, C.shelf, sm((s - 0.4) / 0.1) * 0.85);
+        c = mix(c, C.shoal, sm((s - 0.74) / 0.1) * 0.8);
+        c = mix(c, C.sea, Math.min(1, d / 0.35) * 0.25);
+      } else c = mix(C.seaDeep, C.sea, Math.min(1, d / 0.35));
+      if (nb & 1) {
+        c = mix(c, C.shallow, sm((v - 0.04) / 0.22) * 0.85);
+        c = mix(c, C.foam, sm((v - (COAST_AT - 0.07)) / 0.05) * 0.8);
+      } else if (land(cx, cz) === 0 && d > 0.5) c = mix(c, C.shallow, 0.6);
+    }
+    // Woods: a crown a tree, round, lit from the north-west, shaded south-east, outlined, a shadow.
+    if (nb & 32) {
+      let td = 9, tdx = 0, tdz = 0, sd = 9;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const tx = cx + dx, tz = cz + dz;
+          if (coverAt(tx, tz) !== COVER.tree) continue;
+          const ox = tx + 0.4 + hash(tx, tz) * 0.2, oz = tz + 0.4 + hash(tz, tx + 7) * 0.2;
+          const rad = 0.5 + hash(tx + 3, tz) * 0.12;
+          const dd = Math.hypot(x - ox, z - oz) / rad;
+          if (dd < td) {
+            td = dd;
+            tdx = (x - ox) / rad;
+            tdz = (z - oz) / rad;
+          }
+          sd = Math.min(sd, Math.hypot(x - ox - 0.18, z - oz - 0.2) / rad);
+        }
+      }
+      if (td >= 1 && sd < 1 && v >= COAST_AT) c = mix(c, C.ink, 0.16);
+      if (td < 1) {
+        const lightness = -(tdx + tdz) * 0.7;
+        c = lightness > 0.25 ? mix(C.leaf, C.leafLight, Math.min(1, (lightness - 0.25) * 1.6)) : mix(C.leaf, C.leafDark, Math.min(1, (0.25 - lightness) * 0.9));
+        if (td > 1 - 1.1 / (P * 0.55)) c = mix(c, C.ink, 0.7);
+      }
+    }
+    // Buildings: a small pitched roof a building column, in its building's colour, joined to the next
+    // column of the same building, eaves a little over the walls, outlined in ink where it ends.
+    if (nb & 4) {
+      const roofAt = (dx: number, dz: number): boolean => coverAt(cx + dx, cz + dz) === COVER.roof;
+      // (The eaves: a pixel or so past the column, so a one-column house reads as a roof, not a dot.)
+      let best = -9, bx = 0, bz = 0;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!roofAt(dx, dz)) continue;
+          const kx = cx + dx, kz = cz + dz, e = 0.14;
+          const l = roofAt(dx - 1, dz) ? kx - 1 : kx - e, rr = roofAt(dx + 1, dz) ? kx + 2 : kx + 1 + e;
+          const t = roofAt(dx, dz - 1) ? kz - 1 : kz - e, b = roofAt(dx, dz + 1) ? kz + 2 : kz + 1 + e;
+          const d = Math.min(x - l, rr - x, z - t, b - z);
+          if (d > best) {
+            best = d;
+            bx = kx;
+            bz = kz;
+          }
+        }
+      }
+      if (best > 0) {
+        const ti = tone ? tone[bx + bz * size]! : Math.floor(hash(bx, bz) * C.roofs.length);
+        const w = z - bz;
+        c = mix(C.roofs[ti % C.roofs.length]!, C.ink, w > 0.5 ? 0.2 : 0);
+        if (Math.abs(w - 0.5) * P < 0.55) c = mix(c, C.ink, 0.45);
+        if (best * P < 1.1) c = mix(c, C.ink, 0.85);
+      }
+    }
+    return v;
+  };
   let row = r[1] * S;
   const end = r[3] * S;
   return {
@@ -344,114 +475,24 @@ export function chartPainter(
         for (let pxi = r[0] * S; pxi < r[2] * S; pxi++) {
           const x = (pxi + 0.5) / S, z = (py + 0.5) / S;
           const cx = Math.floor(x), cz = Math.floor(z), here = cx + cz * size;
-          const o = (py * W + pxi) * 4;
+          const o = ((py - oy) * OW + pxi - ox) * 4;
           const nb = near[here]!;
-          const v = nb & 1 ? smoothLand(x, z) : land(cx, cz);
-          let c: [number, number, number];
-          if (v >= COAST_AT) {
-            // Terraces: each a step lighter, read at the smoothed height so they follow the contours.
-            const hs = nb & 2 ? smoothH(x, z) : hgt(cx, cz);
-            const level = Math.max(0, Math.round(hs) - 1);
-            c = mix(C.grass, C.grassHigh, Math.min(1, level * 0.24));
-            const m = mat ? mat[here]! : 2;
-            if (m === SAND) c = mix(C.sand, c, 0.1);
-            else if (m === ROCK) c = mix(c, C.rock, 0.7);
-            if (nb & 2 && hs > 1.05) {
-              // The lip of a terrace: where the height crosses a half-step. Below it, on the south and east
-              // (the slope runs up to the north or the west), a band of cliff earth; along it, a soft ink line.
-              const fl = Math.floor(hs - 0.5) + 0.5;
-              const lip = hs - fl < fl + 1 - hs ? fl : fl + 1;
-              const g = Math.max(1e-4, Math.hypot(gX, gZ));
-              const d = Math.abs(hs - lip) / g;
-              // (Higher to the west or the north: this is an east or south face.)
-              const faces = gX < -0.05 || gZ < -0.05;
-              if (hs < lip && faces && d < 0.26) c = mix(c, C.cliff, 0.85);
-              c = mix(c, C.ink, 0.4 * (1 - sm((d * S - 0.4) / 1.0)));
-            }
-            if (nb & 16) {
-              const fv = coverAt(cx, cz) === COVER.field;
-              if (fv) c = mix(c, C.garden, 0.75);
-            }
-            if (nb & 8 && coverAt(cx, cz) === COVER.path) {
-              const u = x - cx, w = z - cz;
-              const l = coverAt(cx - 1, cz) === COVER.path ? 0 : 0.18, rr = coverAt(cx + 1, cz) === COVER.path ? 1 : 0.82;
-              const t = coverAt(cx, cz - 1) === COVER.path ? 0 : 0.18, b = coverAt(cx, cz + 1) === COVER.path ? 1 : 0.82;
-              if (u > l && u < rr && w > t && w < b) c = mix(c, C.path, 0.9);
-            }
-          } else {
-            // The sea: deeper out; along the shore the game's shallow tone, and a thread of foam at the edge.
-            const d = deep[here]!;
-            if (shelf) {
-              // The chart's sea: depth read between column middles, drawn in three soft bands as a chart's
-              // soundings are (the deep, the shelf, the shoal), a little wash between.
-              const fx = x - 0.5, fz = z - 0.5, x0 = Math.max(0, Math.floor(fx)), z0 = Math.max(0, Math.floor(fz));
-              const x1 = Math.min(size - 1, x0 + 1), z1 = Math.min(size - 1, z0 + 1), tx = Math.min(1, Math.max(0, fx - x0)), tz = Math.min(1, Math.max(0, fz - z0));
-              const a = shelf[x0 + z0 * size]!, b = shelf[x1 + z0 * size]!, e = shelf[x0 + z1 * size]!, g = shelf[x1 + z1 * size]!;
-              const s = (a + (b - a) * tx + (e - a) * tz + (a - b - e + g) * tx * tz) / 255;
-              c = mix(C.far, C.seaDeep, sm(s / 0.12));
-              c = mix(c, C.sea, sm((s - 0.14) / 0.1) * 0.9);
-              c = mix(c, C.shelf, sm((s - 0.4) / 0.1) * 0.85);
-              c = mix(c, C.shoal, sm((s - 0.74) / 0.1) * 0.8);
-              c = mix(c, C.sea, Math.min(1, d / 0.35) * 0.25);
-            } else c = mix(C.seaDeep, C.sea, Math.min(1, d / 0.35));
-            if (nb & 1) {
-              c = mix(c, C.shallow, sm((v - 0.04) / 0.22) * 0.85);
-              c = mix(c, C.foam, sm((v - (COAST_AT - 0.07)) / 0.05) * 0.8);
-            } else if (land(cx, cz) === 0 && d > 0.5) c = mix(c, C.shallow, 0.6);
-          }
-          // Woods: a crown a tree, round, lit from the north-west, shaded south-east, outlined, a shadow.
-          if (nb & 32) {
-            let td = 9, tdx = 0, tdz = 0, sd = 9;
-            for (let dz = -1; dz <= 1; dz++) {
-              for (let dx = -1; dx <= 1; dx++) {
-                const tx = cx + dx, tz = cz + dz;
-                if (coverAt(tx, tz) !== COVER.tree) continue;
-                const ox = tx + 0.4 + hash(tx, tz) * 0.2, oz = tz + 0.4 + hash(tz, tx + 7) * 0.2;
-                const rad = 0.5 + hash(tx + 3, tz) * 0.12;
-                const dd = Math.hypot(x - ox, z - oz) / rad;
-                if (dd < td) {
-                  td = dd;
-                  tdx = (x - ox) / rad;
-                  tdz = (z - oz) / rad;
-                }
-                sd = Math.min(sd, Math.hypot(x - ox - 0.18, z - oz - 0.2) / rad);
+          let v: number;
+          if (ss > 1 && nb & SUB) {
+            let r0 = 0, g0 = 0, b0 = 0;
+            v = 0;
+            for (let j = 0; j < ss; j++) {
+              for (let i = 0; i < ss; i++) {
+                v += shade((pxi * ss + i + 0.5) / P, (py * ss + j + 0.5) / P, cx, cz, here, nb);
+                r0 += c[0];
+                g0 += c[1];
+                b0 += c[2];
               }
             }
-            if (td >= 1 && sd < 1 && v >= COAST_AT) c = mix(c, C.ink, 0.16);
-            if (td < 1) {
-              const lightness = -(tdx + tdz) * 0.7;
-              c = lightness > 0.25 ? mix(C.leaf, C.leafLight, Math.min(1, (lightness - 0.25) * 1.6)) : mix(C.leaf, C.leafDark, Math.min(1, (0.25 - lightness) * 0.9));
-              if (td > 1 - 1.1 / (S * 0.55)) c = mix(c, C.ink, 0.7);
-            }
-          }
-          // Buildings: a small pitched roof a building column, in its building's colour, joined to the next
-          // column of the same building, eaves a little over the walls, outlined in ink where it ends.
-          if (nb & 4) {
-            const roofAt = (dx: number, dz: number): boolean => coverAt(cx + dx, cz + dz) === COVER.roof;
-            // (The eaves: a pixel or so past the column, so a one-column house reads as a roof, not a dot.)
-            let best = -9, bx = 0, bz = 0;
-            for (let dz = -1; dz <= 1; dz++) {
-              for (let dx = -1; dx <= 1; dx++) {
-                if (!roofAt(dx, dz)) continue;
-                const kx = cx + dx, kz = cz + dz, e = 0.14;
-                const l = roofAt(dx - 1, dz) ? kx - 1 : kx - e, rr = roofAt(dx + 1, dz) ? kx + 2 : kx + 1 + e;
-                const t = roofAt(dx, dz - 1) ? kz - 1 : kz - e, b = roofAt(dx, dz + 1) ? kz + 2 : kz + 1 + e;
-                const d = Math.min(x - l, rr - x, z - t, b - z);
-                if (d > best) {
-                  best = d;
-                  bx = kx;
-                  bz = kz;
-                }
-              }
-            }
-            if (best > 0) {
-              const ti = tone ? tone[bx + bz * size]! : Math.floor(hash(bx, bz) * C.roofs.length);
-              const w = z - bz;
-              c = mix(C.roofs[ti % C.roofs.length]!, C.ink, w > 0.5 ? 0.2 : 0);
-              if (Math.abs(w - 0.5) * S < 0.55) c = mix(c, C.ink, 0.45);
-              if (best * S < 1.1) c = mix(c, C.ink, 0.85);
-            }
-          }
+            const n = ss * ss;
+            v /= n;
+            c = [r0 / n, g0 / n, b0 / n];
+          } else v = shade(x, z, cx, cz, here, nb);
           px[o] = c[0];
           px[o + 1] = c[1];
           px[o + 2] = c[2];
@@ -464,9 +505,9 @@ export function chartPainter(
   };
 }
 
-/** The map as RGBA bytes, (size × MAP_SCALE) a side, row-major from the north-west corner, all at once. */
+/** The map as RGBA bytes, (size × mapScale(size)) a side, row-major from the north-west corner, all at once. */
 export function worldMapPixels(input: WorldMapInput): Uint8ClampedArray {
   const p = chartPainter(chartWorld(input));
-  p.step(input.size * MAP_SCALE);
+  p.step(input.size * mapScale(input.size));
   return p.out;
 }

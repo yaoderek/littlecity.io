@@ -10,7 +10,8 @@ import { SEA_Y } from '@/core/grid';
 import { MIST_GLSL } from './mist';
 import { screenVertex } from './shaders/composite';
 import { NOISE } from './shaders/surface';
-import { chartPainter, chartWorld, COAST_AT, dirtyRect, MAP_SCALE, type ChartWorld, type WorldMapInput } from './worldmap';
+import { chartPainter, chartWorld, COAST_AT, dirtyRect, mapScale, type ChartWorld, type WorldMapInput } from './worldmap';
+import type { MapAnswer, MapAsk } from './worldmap.worker';
 
 const fragment = /* glsl */ `
 precision highp float;
@@ -129,8 +130,18 @@ export interface WorldMapPass {
 
 /** Rows of the map painted a frame: about 2 ms on a laptop; the whole map (2048 rows) in about two seconds. */
 const ROWS_A_FRAME = 16;
+/** (Platform 17b) Rows of a whole new picture sent to the graphics card a frame (a 4096 picture in 64 frames, about a second; 512 rows were a 33 ms upload). */
+const BAND_ROWS = 64;
 
-export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture) => void = () => {}): WorldMapPass {
+/**
+ * (Platform 17b) Copies a small texture's pixels into the map's at (x, y) (the renderer's copyTextureToTexture). Given,
+ * and where the page has workers, the map is painted in one (./worldmap.worker.ts), off the page's thread: before, its
+ * painting was a steady 2 ms of each frame while the world changed, working out what is near each column a spike of 50
+ * to 100 ms each time, and its first upload 50 ms.
+ */
+export type MapPut = (src: THREE.Texture, dst: THREE.Texture, x: number, y: number) => void;
+
+export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture) => void = () => {}, put?: MapPut): WorldMapPass {
   let tex: THREE.DataTexture | null = null;
   let world: ChartWorld | null = null;
   let job: { painter: ReturnType<typeof chartPainter>; size: number; full: boolean; input: WorldMapInput } | null = null;
@@ -164,7 +175,7 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   /** Uploads what was painted: all of it, or (a change) only its rows' spans. */
   const upload = (px: Uint8ClampedArray, size: number, rect: [number, number, number, number] | null): void => {
-    const w = size * MAP_SCALE;
+    const w = size * mapScale(size);
     if (!tex || tex.image.width !== w) {
       tex?.dispose();
       tex = new THREE.DataTexture(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), w, w, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -176,7 +187,7 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
     }
     tex.clearUpdateRanges();
     if (rect) {
-      const S = MAP_SCALE;
+      const S = mapScale(size);
       for (let y = rect[1] * S; y < rect[3] * S; y++) tex.addUpdateRange((y * w + rect[0] * S) * 4, (rect[2] - rect[0]) * S * 4);
     }
     tex.needsUpdate = true;
@@ -194,37 +205,160 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
     job = null;
     return false;
   };
+  // ── (Platform 17b) Painted in a worker ──
+  let worker: Worker | null = null;
+  /** The last world begun (painted on the page instead, if the map must show before the worker has answered). */
+  let last: WorldMapInput | null = null;
+  /** A world waiting for the worker to be free (the latest only). */
+  let pending: WorldMapInput | null = null;
+  let asked = 0;
+  let inFlight = false;
+  /** A whole new picture going to the graphics card a band a frame; shown when all of it is there. */
+  let bands: { px: Uint8ClampedArray; size: number; next: number } | null = null;
+  const newTexture = (w: number, data: Uint8Array | null): THREE.DataTexture => {
+    const t = new THREE.DataTexture(data, w, w, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 4;
+    return t;
+  };
+  const ask = (input: WorldMapInput): void => {
+    inFlight = true;
+    // (Copied, a few MB: the land is the world's own, and the last world is kept here in case it must be painted here.)
+    worker!.postMessage({ id: ++asked, input } satisfies MapAsk);
+  };
+  /** One band of the new picture to the graphics card; the picture shown once it is all there. */
+  const sendBand = (): void => {
+    const b = bands!;
+    const W = b.size * mapScale(b.size);
+    if (!tex || tex.image.width !== W || b.next === 0) {
+      if (!tex || tex.image.width !== W) {
+        tex?.dispose();
+        tex = newTexture(W, null);
+        // (Room for it only; its pixels come a band at a time.)
+        tex.source.dataReady = false;
+        tex.mipmapsAutoUpdate = false;
+        tex.needsUpdate = true;
+        init(tex);
+        uniforms.tMap!.value = null;
+      }
+    }
+    const y0 = b.next, y1 = Math.min(W, y0 + BAND_ROWS);
+    const src = new THREE.DataTexture(new Uint8Array(b.px.buffer, b.px.byteOffset + y0 * W * 4, (y1 - y0) * W * 4), W, y1 - y0, THREE.RGBAFormat, THREE.UnsignedByteType);
+    // (The last band makes the mipmaps.)
+    tex.mipmapsAutoUpdate = y1 >= W;
+    put!(src, tex, 0, y0);
+    src.dispose();
+    b.next = y1;
+    if (y1 >= W) {
+      bands = null;
+      uniforms.tMap!.value = tex;
+      uniforms.uSize!.value = b.size;
+    }
+  };
+  const answered = (a: MapAnswer): void => {
+    inFlight = false;
+    if (a.px && a.rect) {
+      const S = mapScale(a.size), W = a.size * S;
+      if (a.full || !tex || tex.image.width !== W || bands) {
+        // A whole picture (a change while a whole one is still going up is painted whole: rare, at the start).
+        if (a.full) bands = { px: a.px, size: a.size, next: 0 };
+      } else {
+        const [x0, z0, x1, z1] = a.rect;
+        const w = (x1 - x0) * S, h = (z1 - z0) * S;
+        const src = new THREE.DataTexture(new Uint8Array(a.px.buffer, a.px.byteOffset, a.px.byteLength), w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+        put!(src, tex, x0 * S, z0 * S);
+        src.dispose();
+      }
+    }
+    if (pending) {
+      const next = pending;
+      pending = null;
+      ask(next);
+    }
+  };
+  const startWorker = (): boolean => {
+    if (worker) return true;
+    if (!put || typeof Worker !== 'function') return false;
+    try {
+      worker = new Worker(new URL('./worldmap.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      put = undefined;
+      return false;
+    }
+    worker.onmessage = (e: MessageEvent<MapAnswer>) => answered(e.data);
+    worker.onerror = () => {
+      // Painted on the page from now on, as before.
+      worker?.terminate();
+      worker = null;
+      put = undefined;
+      inFlight = false;
+      bands = null;
+      const again = pending ?? last;
+      pending = null;
+      if (again) mainBegin(again);
+    };
+    return true;
+  };
+  const mainBegin = (input: WorldMapInput): void => {
+    // Painted again from what was last finished: only where anything differs since (all of it the first
+    // time, or when the world's size changed).
+    const rect = done && buffer && done.size === input.size ? dirtyRect(done, input) : null;
+    world = chartWorld(input, world);
+    if (done && buffer && done.size === input.size && !rect) {
+      job = null;
+      return;
+    }
+    const W = input.size * mapScale(input.size);
+    if (!buffer || buffer.length !== W * W * 4) buffer = new Uint8ClampedArray(W * W * 4);
+    job = { painter: chartPainter(world, buffer, rect ?? undefined), size: input.size, full: !rect, input };
+  };
   return {
     scene,
     camera,
     uniforms,
     begin(input) {
-      // Painted again from what was last finished: only where anything differs since (all of it the first
-      // time, or when the world's size changed).
-      const rect = done && buffer && done.size === input.size ? dirtyRect(done, input) : null;
-      world = chartWorld(input, world);
-      if (done && buffer && done.size === input.size && !rect) {
-        job = null;
+      if (startWorker()) {
+        last = input;
+        if (inFlight) pending = input;
+        else ask(input);
         return;
       }
-      const W = input.size * MAP_SCALE;
-      if (!buffer || buffer.length !== W * W * 4) buffer = new Uint8ClampedArray(W * W * 4);
-      job = { painter: chartPainter(world, buffer, rect ?? undefined), size: input.size, full: !rect, input };
+      mainBegin(input);
     },
     step,
     busy() {
-      return job !== null;
+      return job !== null || inFlight || pending !== null || bands !== null;
     },
     stepFor(ms) {
+      if (bands) {
+        sendBand();
+        return true;
+      }
+      if (worker) return inFlight || pending !== null;
       const until = performance.now() + ms;
       let more = step(1);
       while (more && performance.now() < until) more = step(1);
       return more;
     },
     ready() {
+      if (uniforms.tMap!.value) return;
+      if (bands) {
+        while (bands) sendBand();
+        return;
+      }
+      if (worker && last) {
+        // Asked for before the worker has answered (the first seconds): painted here at once, as before.
+        tex?.dispose();
+        tex = null;
+        mainBegin(last);
+      }
       if (!tex) while (step(1 << 20));
     },
     dispose() {
+      worker?.terminate();
+      worker = null;
       tex?.dispose();
       material.dispose();
       g.dispose();

@@ -39,6 +39,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
+import { nearKeep } from './near-keep';
 import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, LANDING, shapeOf, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
@@ -140,11 +141,13 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   // (Platform 17) The chart's geography, the same on every seed, is made in a worker while the near sea is made here.
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
   const geo = geographySoon();
+  // (Platform 17b) The near sea as this build made it last time for this seed, if the page kept it (./near-keep.ts).
+  const keep = ready ? null : nearKeep();
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
   // drawing and lines, each file its own chunk, fetched here only, before any empire is made or drawn.
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
-  const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> => generateEmpireWorldSoon(seed, { landing }, geo);
+  const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> => generateEmpireWorldSoon(seed, { landing }, geo, keep ?? undefined);
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     const g = await made(seed, LANDING);

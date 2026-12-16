@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
-import { chartPainter, chartWorld, COAST_AT, COVER, coverOf, dirtyRect, MAP_SCALE, worldMapPixels } from './worldmap';
+import { chartPainter, chartWorld, COAST_AT, COVER, coverOf, dirtyRect, MAP_SCALE, mapScale, worldMapPixels } from './worldmap';
 
 describe('the map of the one world', () => {
   // A 64 world: an island round (20, 32) two high with a hill three higher, a river across it, a wood, a
@@ -89,6 +89,18 @@ describe('the map of the one world', () => {
     expect(out).toEqual(worldMapPixels(b));
   });
 
+  test('painted for a rect alone (as the worker paints, Platform 17b): the same pixels as that rect of the whole map', () => {
+    const r: [number, number, number, number] = [12, 25, 30, 41];
+    const p = chartPainter(chartWorld({ size, height, material, cover }), undefined, r, true);
+    while (!p.step(64));
+    const w = (r[2] - r[0]) * MAP_SCALE, h = (r[3] - r[1]) * MAP_SCALE;
+    expect(p.out.length).toBe(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const o = ((r[1] * MAP_SCALE + y) * W + r[0] * MAP_SCALE) * 4;
+      expect(p.out.subarray(y * w * 4, (y + 1) * w * 4)).toEqual(px.subarray(o, o + w * 4));
+    }
+  });
+
   test('worked out from the world before, only where it changed: the same as worked out afresh (Platform 16)', () => {
     const a = { size, height, material, cover };
     const before = chartWorld(a);
@@ -107,6 +119,37 @@ describe('the map of the one world', () => {
       while (!p.step(64));
       if (b.height === height) expect(out).toEqual(worldMapPixels(b));
     }
+  });
+
+  test('a big chart is painted at 4 a column: the same picture a step further back (Platform 17b)', () => {
+    expect(mapScale(1024)).toBe(4);
+    expect(mapScale(512)).toBe(MAP_SCALE);
+    // The same islands in the corner of a 640 chart.
+    const big = 640, S = mapScale(big), BW = big * S;
+    const h = new Uint8Array(big * big), m = new Uint8Array(big * big), cv = new Uint8Array(big * big);
+    for (let z = 0; z < size; z++) {
+      for (let x = 0; x < size; x++) {
+        h[x + z * big] = height[x + z * size]!;
+        m[x + z * big] = material[x + z * size]!;
+        cv[x + z * big] = cover[x + z * size]!;
+      }
+    }
+    const p = chartPainter(chartWorld({ size: big, height: h, material: m, cover: cv }), undefined, [0, 0, size - 2, size - 2]);
+    while (!p.step(256));
+    expect(p.out.length).toBe(BW * BW * 4);
+    // Each pixel against the mean of the four of the 8-a-column picture it covers.
+    let diff = 0, n = 0;
+    for (let y = 0; y < (size - 2) * S; y++) {
+      for (let x = 0; x < (size - 2) * S; x++) {
+        for (let k = 0; k < 3; k++) {
+          let mean = 0;
+          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) mean += px[((2 * y + j) * W + 2 * x + i) * 4 + k]!;
+          diff += Math.abs(p.out[(y * BW + x) * 4 + k]! - mean / 4);
+          n++;
+        }
+      }
+    }
+    expect(diff / n).toBeLessThan(1.5);
   });
 
   test('the coast is smoothed off the square columns: a corner is rounded, a stair is no stair', () => {

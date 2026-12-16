@@ -167,6 +167,9 @@ export default defineRules<Record<string, never>, WonderGuns>({
     let stood = new Set<WonderGun>();
     /** Each gun's heading: its side to the nearest of her ships (it never moves; the duel fires from its side). */
     const headings = new Map<string, number>();
+    /** (Platform 17b) Bumped when a heading changes: the foes' claims are made again only then (or when guns fall). */
+    let turned = 0;
+    let claimed: { up: readonly WonderGun[]; turned: number; list: FoeClaim[] } | null = null;
 
     const look = (): void => {
       const w = ctx.world;
@@ -204,22 +207,32 @@ export default defineRules<Record<string, never>, WonderGuns>({
 
     ctx.claimFoes(
       OWNER,
-      () =>
-        standingNow().map(
-          (g): FoeClaim => ({
-            id: g.id,
-            x: g.x,
-            z: g.z,
-            r: WGUN.r,
-            hits: 999,
-            taken: 0,
-            afloat: true,
-            heading: headings.get(g.id) ?? 0,
-            armed: { reach: WGUN.reach, lay: WGUN.lay, wait: WGUN.wait, reload: WGUN.reload },
-            moves: 'drift',
-            muzzle: g.muzzle,
-          }),
-        ),
+      // (Platform 17b) The same list while nothing changed: every foe is listed many times a frame, and the guns'
+      // claims were made again each time (a sixth of what the sea's frames threw away).
+      () => {
+        const up = standingNow();
+        if (claimed && claimed.up === up && claimed.turned === turned) return claimed.list;
+        claimed = {
+          up,
+          turned,
+          list: up.map(
+            (g): FoeClaim => ({
+              id: g.id,
+              x: g.x,
+              z: g.z,
+              r: WGUN.r,
+              hits: 999,
+              taken: 0,
+              afloat: true,
+              heading: headings.get(g.id) ?? 0,
+              armed: { reach: WGUN.reach, lay: WGUN.lay, wait: WGUN.wait, reload: WGUN.reload },
+              moves: 'drift',
+              muzzle: g.muzzle,
+            }),
+          ),
+        };
+        return claimed.list;
+      },
       (id) => {
         // A ball on a gun: a blast on its tower, a little under the cannon.
         const g = all.find((x) => x.id === id);
@@ -246,9 +259,17 @@ export default defineRules<Record<string, never>, WonderGuns>({
           let best: { x: number; z: number } | null = null, d = Infinity;
           for (const o of ships) {
             const dd = Math.hypot(o.x - g.x, o.z - g.z);
-            if (dd < d) [best, d] = [o, dd];
+            if (dd < d) {
+              best = o;
+              d = dd;
+            }
           }
-          if (best) headings.set(g.id, (headingOf(best.x - g.x, best.z - g.z) + 90) % 360);
+          if (!best) continue;
+          const hd = (headingOf(best.x - g.x, best.z - g.z) + 90) % 360;
+          if (headings.get(g.id) !== hd) {
+            headings.set(g.id, hd);
+            turned++;
+          }
         }
         if (blasts.length && blasts[0]!.at < s.played - 5) blasts = blasts.filter((b) => b.at >= s.played - 5);
         if (lost.length && lost[0]!.at < s.played - 60) lost = lost.filter((l) => l.at >= s.played - 60);

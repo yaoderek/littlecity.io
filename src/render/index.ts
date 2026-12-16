@@ -2627,7 +2627,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             uCss: compositeUniforms.uCss,
             uInk: compositeUniforms.uInk,
             uPaperAmt: compositeUniforms.uPaperAmt,
-          }, (t) => renderer.initTexture(t)),
+          }, (t) => renderer.initTexture(t), (src, dst, x, y) => renderer.copyTextureToTexture(src, dst, null, new THREE.Vector2(x, y))),
           painted: -1,
           shape: null,
         });

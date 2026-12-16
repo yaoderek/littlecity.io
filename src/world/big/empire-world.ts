@@ -313,11 +313,42 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
  * (Platform 17) `generateEmpireWorld`, the same world, with `between` awaited once the near sea is made and before it
  * is laid on the chart: the page makes the chart's geography in a worker meanwhile (./geography/soon.ts).
  */
-export async function generateEmpireWorldSoon(seed: number, opts: { nations?: boolean; landing?: Shape }, between: Promise<unknown>): Promise<EmpireWorld> {
+export async function generateEmpireWorldSoon(seed: number, opts: { nations?: boolean; landing?: Shape }, between: Promise<unknown>, keep?: NearKeep): Promise<EmpireWorld> {
   const landing = opts.landing ?? 1;
-  const near = nearWorld(seed, { nations: opts.nations, landing: landing >= 4 ? 3 : (landing as 1 | 2 | 3) });
+  const nearOpts = { nations: opts.nations, landing: landing >= 4 ? 3 : (landing as 1 | 2 | 3) } as const;
+  // (Platform 17b) The near sea is the same for a seed every time (0.75 to 1 s on every load, a saved Empire's too): a
+  // copy kept by the page is taken when it is whole, else it is made and a copy kept.
+  const key = `${seed}:${nearOpts.nations === false ? 0 : 1}:${nearOpts.landing}`;
+  let near = keep ? keptNear(await keep.get(key).catch(() => null)) : null;
+  if (near && near.world.seed === seed) setMapSize(near.plan.size);
+  else {
+    near = nearWorld(seed, nearOpts);
+    keep?.put(key, near);
+  }
   if (landing >= 4) await between;
   return onChart(near, landing >= 4);
+}
+
+/**
+ * (Platform 17b) Where the page keeps the near sea between loads (src/app/near-keep.ts): `get` a copy kept under
+ * `key` (or null), `put` a copy of one just made (copied at once: the world is played on after). The keeper answers
+ * for its copies being made by this very build of the generator.
+ */
+export interface NearKeep {
+  get(key: string): Promise<unknown>;
+  put(key: string, near: EmpireWorld): void;
+}
+
+/** A kept near sea if it is whole (anything else: null, and it is made again). */
+export function keptNear(v: unknown): EmpireWorld | null {
+  const g = v as Partial<EmpireWorld> | null;
+  if (!g || typeof g !== 'object' || !g.world || !g.terrain || !g.plan) return null;
+  const { world, terrain, plan } = g;
+  if (!(world.blocks instanceof Map) || !(world.floors instanceof Map) || !(world.edges instanceof Map) || typeof world.seed !== 'number') return null;
+  const n = plan.size;
+  if (typeof n !== 'number' || n <= 0 || !(terrain.height instanceof Uint8Array) || !(terrain.material instanceof Uint8Array)) return null;
+  if (terrain.height.length !== n * n || terrain.material.length !== n * n || !plan.landing || !Array.isArray(plan.towns) || !Array.isArray(plan.finds)) return null;
+  return g as EmpireWorld;
 }
 
 /** The seeded world on the near sea (NEAR_SIZE a side), as every Empire's world was made before the chart. */
