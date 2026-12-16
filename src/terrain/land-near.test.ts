@@ -53,7 +53,7 @@ describe('the quick island after a dab is the whole one', () => {
     setMapSize(48);
     let dry = 0;
     for (let s = 1; s <= 12; s++) {
-      const base = generateTerrain(s);
+      const base = generateTerrain(s, s % 2 ? 2 : 1);
       const r = drag(base, s * 101, 40, 20, 20);
       expect(r.checked).toBe(40);
       dry += r.dry;
@@ -67,7 +67,7 @@ describe('the quick island after a dab is the whole one', () => {
     for (let s = 1; s <= 3; s++) {
       // Four generated islands side by side (each made at 48 and copied in), with sea between and round them.
       setMapSize(48);
-      const parts = [0, 1, 2, 3].map((k) => generateTerrain(s * 7 + k));
+      const parts = [0, 1, 2, 3].map((k) => generateTerrain(s * 7 + k, 2));
       setMapSize(160);
       const height = new Uint8Array(160 * 160), material = new Uint8Array(160 * 160);
       parts.forEach((p, k) => {
