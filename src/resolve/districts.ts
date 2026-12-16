@@ -312,9 +312,10 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     const floors = list.map(() => new Map<CellKey, FloorKind>());
     const edges = list.map(() => new Map<EdgeKey, EdgeKind>());
     const ownerOf = (c: CellKey): number => owner[columnIndex(keyX(c), keyZ(c))]!;
-    for (const [c, b] of world.blocks) blocks[ownerOf(c)]?.set(c, b);
-    for (const [c, f] of world.floors) floors[ownerOf(c)]?.set(c, f);
-    for (const [e, k] of world.edges) edges[ownerOf(e >> 1)]?.set(e, k);
+    // (Platform 18) forEach: a for-of made a pair for every piece of the whole world.
+    world.blocks.forEach((b, c) => blocks[ownerOf(c)]?.set(c, b));
+    world.floors.forEach((f, c) => floors[ownerOf(c)]?.set(c, f));
+    world.edges.forEach((k, e) => edges[ownerOf(e >> 1)]?.set(e, k));
     const out: Part[] = [];
     list.forEach((spec, p) => {
       const key = `${spec.box.join(',')}:${spec.own.length}`;
@@ -551,7 +552,10 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
 /** The island with only these columns' land: everything else open sea. */
 function clip(t: Terrain, own: Int32Array): Terrain {
   const height = new Uint8Array(t.height.length);
-  const material = new Uint8Array(t.material.length).fill(MAT.water);
+  // (Platform 18) Water is 0, so a new table is already all water: filling it wrote (and so kept resident) the whole
+  // map's megabyte for each of the big world's districts.
+  const material = new Uint8Array(t.material.length);
+  if (MAT.water !== 0) material.fill(MAT.water);
   for (const i of own) {
     height[i] = t.height[i]!;
     material[i] = t.material[i]!;

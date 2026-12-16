@@ -323,6 +323,45 @@ try {
   });
   const cdp = await ctx.newCDPSession(page);
   const bs = await browser.newBrowserCDPSession();
+  // The page's workers' JS heaps (each its own isolate in the renderer process), through the browser's session.
+  const workerSessions = new Map();
+  let msgId = 0;
+  const pending = new Map();
+  bs.on('Target.receivedMessageFromTarget', ({ message }) => {
+    const m = JSON.parse(message);
+    if (m.id && pending.has(m.id)) {
+      pending.get(m.id)(m.result ?? null);
+      pending.delete(m.id);
+    }
+  });
+  const workerHeaps = async () => {
+    let total = 0, n = 0;
+    try {
+      const { targetInfos } = await bs.send('Target.getTargets');
+      for (const t of targetInfos) {
+        if (t.type !== 'worker') continue;
+        let sid = workerSessions.get(t.targetId);
+        if (!sid) {
+          ({ sessionId: sid } = await bs.send('Target.attachToTarget', { targetId: t.targetId, flatten: false }));
+          workerSessions.set(t.targetId, sid);
+        }
+        const id = ++msgId;
+        const got = new Promise((resolve) => {
+          pending.set(id, resolve);
+          setTimeout(() => resolve(null), 1000);
+        });
+        await bs.send('Target.sendMessageToTarget', { sessionId: sid, message: JSON.stringify({ id, method: 'Runtime.getHeapUsage' }) });
+        const r = await got;
+        if (r) {
+          total += r.usedSize + (r.backingStorageSize ?? 0);
+          n++;
+        }
+      }
+    } catch {
+      // none
+    }
+    return { total, n };
+  };
   const rss = async () => {
     const out = {};
     try {
@@ -371,8 +410,9 @@ try {
     const u = await cdp.send('Runtime.getHeapUsage');
     const g = await page.evaluate(() => window.__gpuSum?.() ?? null);
     const r = await rss();
+    const wk = await workerHeaps();
     const q = await page.evaluate(() => window.__lc?.quality?.()?.level ?? null);
-    rows.push(`  ${String(s).padStart(4)} s  heap ${MB(u.usedSize).padStart(7)} (+${MB(u.backingStorageSize ?? 0)} buffers)  gpu ${g ? MB(g.total).padStart(7) : '      ?'} (tex ${g ? MB(g.tex) : '?'} in ${g?.nTex}, rb ${g ? MB(g.rbs) : '?'}, buffers ${g ? MB(g.bufs) : '?'} in ${g?.nBuf}, canvas ${g ? MB(g.canv) : '?'})  renderer ${MB(r.renderer ?? 0)}  gpu process ${MB(r.GPU ?? 0)}  level ${q}`);
+    rows.push(`  ${String(s).padStart(4)} s  heap ${MB(u.usedSize).padStart(7)} (+${MB(u.backingStorageSize ?? 0)} buffers)  gpu ${g ? MB(g.total).padStart(7) : '      ?'} (tex ${g ? MB(g.tex) : '?'} in ${g?.nTex}, rb ${g ? MB(g.rbs) : '?'}, buffers ${g ? MB(g.bufs) : '?'} in ${g?.nBuf}, canvas ${g ? MB(g.canv) : '?'})  renderer ${MB(r.renderer ?? 0)} (workers ${MB(wk.total)} in ${wk.n})  gpu process ${MB(r.GPU ?? 0)}  level ${q}`);
     peak.heap = Math.max(peak.heap, u.usedSize);
     peak.stores = Math.max(peak.stores, u.backingStorageSize ?? 0);
     peak.renderer = Math.max(peak.renderer, r.renderer ?? 0);
