@@ -86,6 +86,7 @@ export function withShapes(solid: Solid, cells: Solid, boxes: readonly HullBox[]
   return Object.assign(solid, { cells, boxes } satisfies Shaped);
 }
 
+const CELL: HullBox = { x: 0, z: 0, heading: 0, long: 1, beam: 1 };
 /** How deep the rectangle lies in the deepest solid column it touches (columns; 0 when it touches none). */
 export function depthIn(solidIn: Solid, box: HullBox): number {
   const shaped = solidIn as Solid & Partial<Shaped>;
@@ -97,7 +98,10 @@ export function depthIn(solidIn: Solid, box: HullBox): number {
   for (let cz = z0; cz <= z1; cz++)
     for (let cx = x0; cx <= x1; cx++) {
       if (!solid(cx + 0.5, cz + 0.5)) continue;
-      const d = overlapOf(box, { x: cx + 0.5, z: cz + 0.5, heading: 0, long: 1, beam: 1 });
+      // (Platform 25) One column's square, the same object each time (overlapOf keeps nothing).
+      CELL.x = cx + 0.5;
+      CELL.z = cz + 0.5;
+      const d = overlapOf(box, CELL);
       if (d > deep) deep = d;
     }
   for (const b of shaped.boxes ?? []) deep = Math.max(deep, overlapOf(box, b));

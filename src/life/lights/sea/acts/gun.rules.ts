@@ -36,7 +36,7 @@
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
 import { rand } from '@/core/rand';
-import { craftKey, goneOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { craftKey, goneOf, FOE_HULL, foeById, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -244,7 +244,8 @@ export default defineRules<GunBag, Gun>({
 
     const fresh = (): boolean => her !== null && s.played - her.at <= GUN.stale;
     const afloat = (): Foe[] => foesOf(ctx).filter((f) => f.afloat);
-    const foe = (id: string): Foe | undefined => afloat().find((f) => f.id === id);
+    // (Platform 25) Only that foe made, not every foe in the world (asked several times a frame for each target).
+    const foe = (id: string): Foe | undefined => foeById(ctx, id, true);
     const kindOf = (name: string): GunKind | undefined => GUNS.find((g) => g.name === name);
     const asCraft = (c?: GunHer['craft'] | null): GunHer['craft'] => ({ kind: c?.kind ?? 'first', ship: c?.ship ?? null });
     /** The long gun's balls a side on a craft (0: none). */
