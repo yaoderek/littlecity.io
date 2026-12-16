@@ -28,12 +28,14 @@ const ROUTE = NAVY.patrols[0]!.route.map(([x, z]) => ({ x, z }));
 
 type Ship = { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null };
 const UP = { hull: 2, guns: 2, sails: 1 } as const;
+/** Upgrades as bought at a dock: levels of Hull, Guns and Sails. */
+export type Ups = { hull: number; guns: number; sails: number };
 
 /**
- * Her ships WRITTEN as `kinds` (the first at her helm), idle at the first yard, each upgraded as UP: the ids. The
+ * Her ships WRITTEN as `kinds` (the first at her helm), idle at the first yard, each upgraded as `up`: the ids. The
  * yard's own ships (the base scene's cog) are let go: only these sail.
  */
-function herShips(kit: SceneKit, kinds: readonly string[]): number[] {
+function herShips(kit: SceneKit, kinds: readonly string[], up: Ups = UP): number[] {
   const { st } = kit;
   clearSlip(st);
   const yard = st.e.yards()[0]?.key ?? '';
@@ -43,7 +45,7 @@ function herShips(kit: SceneKit, kinds: readonly string[]): number[] {
   s.ships = kinds.map((kind, i) => ({ id: ids[i]!, kind, state: 'idle', startedAt: 0, yard, route: null }));
   s.nextShip = id + 1;
   const sea = (s.sea ??= {}) as Record<string, unknown>;
-  sea.up = Object.fromEntries(ids.map((i) => [String(i), { ...UP }]));
+  sea.up = Object.fromEntries(ids.map((i) => [String(i), { ...up }]));
   st.e = st.fresh(s);
   st.look();
   return ids;
@@ -76,18 +78,27 @@ export function layPatrol(kit: SceneKit, her: { x: number; z: number; heading: n
  * the rest astern of her; none: her first boat, its long gun fitted. Null: no water there.
  */
 export function patrolScene(kit: SceneKit, kinds: readonly string[]): { her: { x: number; z: number; heading: number }; look: SceneKit['look'] } | null {
+  return helmScene(kit, 'grey-patrol', kinds, PATROL_SCENE.at, PATROL_SCENE.toward, UP);
+}
+
+/**
+ * (Fighting 16) The same anywhere: her ship at the helm at `at`, her bow toward `toward`, by day, the mist cleared round
+ * her (`id` the cleared light's), `kinds` her ships WRITTEN with `up`, the first at her helm and the rest astern; none:
+ * her first boat, its long gun fitted. Null: no water there.
+ */
+export function helmScene(kit: SceneKit, id: string, kinds: readonly string[], at0: { x: number; z: number }, toward: { x: number; z: number }, up: Ups): { her: { x: number; z: number; heading: number }; look: SceneKit['look'] } | null {
   const { st, state, seed } = kit;
   inTheDay(state);
-  const ids = kinds.length ? herShips(kit, kinds) : [];
+  const ids = kinds.length ? herShips(kit, kinds, up) : [];
   if (!kinds.length) {
     fitted(st);
     const pier = homePier(st, seed);
     contentOf(st.e, gun)?.fit({ ...pier, helm: false, berth: pier });
   } else homePier(st, seed);
-  const at = helmIn(kit, 'grey-patrol', PATROL_SCENE.at.x, PATROL_SCENE.at.z, PATROL_SCENE.toward.x, PATROL_SCENE.toward.z);
+  const at = helmIn(kit, id, at0.x, at0.z, toward.x, toward.z);
   if (!at) return null;
   const v = state.voyage as { x: number; z: number; heading: number };
-  const her = { x: v.x, z: v.z, heading: v.heading ?? headingOf(PATROL_SCENE.toward.x - at.x, PATROL_SCENE.toward.z - at.z) };
+  const her = { x: v.x, z: v.z, heading: v.heading ?? headingOf(toward.x - at.x, toward.z - at.z) };
   if (ids.length) {
     state.voyage = { craft: ids[0], ships: { [String(ids[0])]: { x: her.x, z: her.z, heading: her.heading } } };
     const f = contentOf(st.e, fleet);

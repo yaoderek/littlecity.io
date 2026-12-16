@@ -7,7 +7,7 @@
 // PIN.near columns more. A gun lost (its tower in rubble, its longship sunk) is no longer pinned; a place
 // conquered has none left.
 // (Fighting 15) The Grey Court's warships afloat within NAVY.sight and PIN.near columns of her, over their mainmast's
-// head: a ship sunk is no longer pinned.
+// head: a ship sunk is no longer pinned. (Fighting 16) The Red Sails' brigs the same, within PAIRS.sight and PIN.near.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Foe } from '@/empire/lights/fighting/foes';
@@ -15,6 +15,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import redFort, { BAND } from '../../lighthouses/red-fort/red-fort.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import navy, { NAVY, NAVY_PREFIX } from '../foes/grey-navy/grey-navy.rules';
+import redPairs, { PAIR_PREFIX, PAIRS } from '../foes/red-pair/red-pair.rules';
 
 export const PIN = {
   /** Columns past a wonder's half-width, or the fort's home water, within which its guns are pinned. */
@@ -25,6 +26,8 @@ export const PIN = {
   overShip: 3.4,
   /** (Fighting 15) A pin's tip over the water by a Grey Court warship (world units, at its scale): over its mainmast's head. */
   overWarship: 6.4,
+  /** (Fighting 16) Over a Red Sails brig's mainmast head (world units). */
+  overBrig: 5.0,
   /** Pointers at the screen's edge closer than this (CSS pixels) are one. */
   apart: 22,
 } as const;
@@ -35,7 +38,7 @@ export interface Pinned {
   x: number;
   y: number;
   z: number;
-  /** (World 11) A gun of blocks: how near she comes before it shows its "!" (columns). */
+  /** (World 11) A gun of blocks (Fighting 16: a brig too): how near she comes before it shows its "!" (columns). */
   sight?: number;
 }
 
@@ -69,6 +72,13 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
     for (const sh of nv.ships()) {
       if (sh.sunk || Math.hypot(sh.x - her.x, sh.z - her.z) > NAVY.sight + PIN.near) continue;
       out.push({ id: NAVY_PREFIX + sh.id, x: sh.x, y: SEA_Y + PIN.overWarship * NAVY.kinds[sh.kind].scale, z: sh.z });
+    }
+  }
+  const rp = contentOf(e, redPairs);
+  if (rp) {
+    for (const b of rp.brigs()) {
+      if (b.sunk || Math.hypot(b.x - her.x, b.z - her.z) > PAIRS.sight + PIN.near) continue;
+      out.push({ id: PAIR_PREFIX + b.id, x: b.x, y: SEA_Y + PIN.overBrig, z: b.z, sight: PAIRS.sight });
     }
   }
   return out;

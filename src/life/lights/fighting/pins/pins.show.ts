@@ -150,7 +150,7 @@ export default defineSystem<State>({
     // (2026-12-16) A pin or edge pointer never stands over the helm's corner cards (the patrol's hull bars, the
     // Missions at the helm): it would cover their words.
     const lr = layer.getBoundingClientRect();
-    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="grey-navy-card"], [data-ui="helm-missions"]')]
+    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="grey-navy-card"], [data-ui="red-pair-card"], [data-ui="helm-missions"]')]
       .filter((c) => !c.hidden && c.offsetParent !== null)
       .map((c) => c.getBoundingClientRect());
     const covered = (x: number, y: number): boolean => cards.some((r) => x >= r.left - lr.left - 14 && x <= r.right - lr.left + 14 && y >= r.top - lr.top - 24 && y <= r.bottom - lr.top + 14);
@@ -167,7 +167,7 @@ export default defineSystem<State>({
       pin.el.hidden = !on;
       if (on && !pin.el.classList.contains('lc-pin-in')) pin.el.classList.add('lc-pin-in');
       if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
-      const sight = isWonderGun(p.id) ? (p.sight ?? WGUN.sight) : isNavy(p.id) ? NAVY.sight : -1;
+      const sight = p.sight ?? (isWonderGun(p.id) ? WGUN.sight : isNavy(p.id) ? NAVY.sight : -1);
       if (on && !st.spotted.has(p.id) && !curtained() && Math.hypot(p.x - voyage.boat.x, p.z - voyage.boat.z) <= sight) {
         st.spotted.add(p.id);
         spot(pin.el);
