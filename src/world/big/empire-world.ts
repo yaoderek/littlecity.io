@@ -423,7 +423,12 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
   const geo = withWonders ? geography() : null;
   if (geo) {
     for (let k = 0; k < geo.height.length; k++) {
-      if (!geo.height[k] || height[k]) continue;
+      if (height[k]) continue;
+      // (World 10b) A river's water is marked so the ground's mesh draws it flowing.
+      if (!geo.height[k]) {
+        if (geo.material[k] === MAT_RIVER) material[k] = MAT_RIVER;
+        continue;
+      }
       height[k] = geo.height[k]!;
       material[k] = geo.material[k]!;
     }

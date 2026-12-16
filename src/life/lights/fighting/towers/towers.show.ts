@@ -55,12 +55,15 @@ const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const STREAM = 140;
 /** Seconds between two reads of the towers' states. */
 const READ = 0.3;
-/** The brazier's size on a tower top (its tripod is 1.6 tall on the ground), and its fire's at rest and flared. */
-const BRAZIER = 0.55;
-const FIRE = { rest: 1.0, flare: 3.2, ease: 1.1 } as const;
+/**
+ * The brazier's size on a tower top (its tripod is 1.6 tall on the ground), and its fire's at rest and flared. (World
+ * 10b: big enough to read from the helm 18 columns off, where its guns open on her.)
+ */
+const BRAZIER = 0.95;
+const FIRE = { rest: 1.2, flare: 3.0, ease: 1.1 } as const;
 /** The pole's size on a tower top (the Red Sails' is POLE_H tall on the ground), and where it stands off the middle. */
-const POLE_K = 0.5;
-const POLE_OFF = 0.3;
+const POLE_K = 0.95;
+const POLE_OFF = 0.42;
 /** The Grey Court's banner: slate grey with a pale band at the hoist and a white tower on it. */
 const GREY = { field: '#8b9099', band: '#e9e6df', tower: '#f4f1ea' } as const;
 /** Seconds the hand points at the first tower. */
@@ -204,7 +207,7 @@ function drawFire(st: State, d: Drawn, api: Towers, dt: number, signals: Signals
   }
   if (!rough() && !out) {
     d.glow ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
-    const g = 0.8 + 1.0 * k;
+    const g = 1.2 + 1.5 * k;
     d.glow.setMatrix(place(top.x, fy + 0.3, top.z, 0, g, g * 0.8, g, st.m));
     d.glow.setParams(0.04 + 0.14 * k + 0.16 * dark * dark);
   } else d.glow?.setMatrix(HIDDEN);

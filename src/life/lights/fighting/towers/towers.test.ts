@@ -23,7 +23,7 @@ import wonderGuns, { WGUN } from '../wonder-guns/wonder-guns.rules';
 import wreckage from '../wreckage/wreckage.rules';
 import lines from './towers.lines';
 import towers, { answerTowerCalls, TOWER, type TowerCall } from './towers.rules';
-import { OFF, SCENE_TOWER } from './off-tower.scene';
+import { OFF, REACH_OFF, SCENE_TOWER } from './off-tower.scene';
 
 afterAll(() => setMapSize(48));
 
@@ -171,7 +171,7 @@ describe('a tower’s watch and its taking', () => {
 });
 
 describe('the towers’ scenes', () => {
-  test.each([['tower'], ['tower-taken']] as const)('%s: her galleon at the helm off the Needle’s tower, her bow to it', async (scene) => {
+  test.each([['tower', OFF], ['tower-taken', OFF], ['tower-reach', REACH_OFF]] as const)('%s: her galleon at the helm off the Needle’s tower, her bow to it', async (scene, off) => {
     await loadContentRules();
     const boot = readyBoot(new URLSearchParams(`empire=new&ready=${scene}&seed=7`), NOW, []);
     const p = (boot.plan.places ?? []).find((q) => q.id === SCENE_TOWER)!;
@@ -179,8 +179,8 @@ describe('the towers’ scenes', () => {
     const v = boot.state.voyage as { craft: number; ships: Record<string, { x: number; z: number; heading: number }> };
     const at = v.ships[String(v.craft)]!;
     const d = Math.hypot(at.x - (p.x + 0.5), at.z - (p.z + 0.5));
-    expect(d).toBeGreaterThanOrEqual(OFF - 3);
-    expect(d).toBeLessThanOrEqual(Math.min(OFF + 3, TOWER_WATCH.sight));
+    expect(d).toBeGreaterThanOrEqual(off - 3);
+    expect(d).toBeLessThanOrEqual(Math.min(off + 3, TOWER_WATCH.sight));
     const turn = Math.abs(((headingOf(p.x + 0.5 - at.x, p.z + 0.5 - at.z) - at.heading + 540) % 360) - 180);
     expect(turn).toBeLessThan(2);
     const content = (boot.state.empire as { content: Record<string, { taken?: string[]; done?: string[] }> }).content;

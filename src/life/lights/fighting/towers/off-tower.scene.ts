@@ -13,11 +13,13 @@ import { fleetAt } from '../../places/place.scene';
 export const SCENE_TOWER = 'the-needle';
 /** How far off it she lies: inside its sight, a little outside its guns' reach and her own. */
 export const OFF = 24;
+/** (World 10b) How far off it she lies in `tower-reach`: where its guns open on her. */
+export const REACH_OFF = 18;
 
 export const towerIn = (kit: SceneKit, id = SCENE_TOWER): WorldPlace | null => (kit.st.g.plan.places ?? []).find((p) => p.id === id) ?? null;
 
 /** Her fleet off the tower (see the header); `before` runs on the fresh game before she is laid. Null: no tower, no water. */
-export function offTower(kit: SceneKit, id = SCENE_TOWER, before?: () => void): SceneKit['look'] | null {
+export function offTower(kit: SceneKit, id = SCENE_TOWER, before?: () => void, off = OFF): SceneKit['look'] | null {
   const p = towerIn(kit, id);
   if (!p) return null;
   const H = kit.st.g.terrain.height;
@@ -37,7 +39,7 @@ export function offTower(kit: SceneKit, id = SCENE_TOWER, before?: () => void): 
   let best: { x: number; z: number; heading: number; wet: number } | null = null;
   for (let k = 0; k < 72; k++) {
     const a = (k / 72) * Math.PI * 2;
-    for (const r of [OFF, OFF - 2, OFF + 2]) {
+    for (const r of [off, off - 2, off + 2]) {
       const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
       const heading = headingOf(cx - x, cz - z);
       if (!hullFits(solid, x, z, heading)) continue;
@@ -49,8 +51,8 @@ export function offTower(kit: SceneKit, id = SCENE_TOWER, before?: () => void): 
   if (!best) return null;
   const lit = (): void => {
     before?.();
-    kit.st.field.look(p.x, p.z, OFF + 30);
-    kit.st.e.addSeaLight({ id: `place:${p.id}`, x: cx, z: cz, reach: OFF + 30 });
+    kit.st.field.look(p.x, p.z, off + 30);
+    kit.st.e.addSeaLight({ id: `place:${p.id}`, x: cx, z: cz, reach: off + 30 });
   };
   kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((w) => w.id);
   return fleetAt(kit, best.x, best.z, best.heading, 'galleon', true, 2, lit);
