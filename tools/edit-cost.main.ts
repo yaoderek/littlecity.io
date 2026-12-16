@@ -21,6 +21,7 @@ import { readyBoot } from '@/app/lights-ready';
 import { runLights, skyNow } from '@/app/lights';
 import { mistField, mistFieldPatch, revealOf } from '@/render/mist';
 import { setBuildGate } from '@/world/world';
+import { districtsDressed, districtsShaped } from '@/resolve/districts';
 
 export const PARTS = ['resolve', 'look', 'dress', 'dressed', 'mist'] as const;
 export type Part = (typeof PARTS)[number];
@@ -32,6 +33,9 @@ export interface SceneCost {
   ms: Record<Part, number[]>;
   /** The edit and its frame: every part. */
   total: number[];
+  /** (Platform 19) Districts whose shape was worked out, and dressed, for each edit. */
+  shaped: number[];
+  dressedN: number[];
 }
 
 const NOW = 1_800_000_000_000;
@@ -55,14 +59,18 @@ export interface Hooks {
   stop?(scene: string): void;
 }
 
-export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}): SceneCost {
+/**
+ * (Platform 19) `land`: instead of houses, the Dig tool's dabs (a one-column brush) along a row of dry columns
+ * beside the fire, one a dab, as a drag across the ground does.
+ */
+export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}, land = false): SceneCost {
   const boot = readyBoot(new URLSearchParams(`empire=new&ready=${scene}`), NOW, []);
   let clock = NOW + 300;
   const game = createGame({ world: boot.world, terrain: boot.terrain }, { show: () => {} });
   const run = runLights(boot, game.world, game.shape, () => {}, () => clock);
   const first = game.poll();
   if (first) run.dressed(game.world, first.shape, first.dressing);
-  let phase = (boot.state.sky as { phase: number }).phase;
+  let phase = (boot.state.sky as { phase: number } | undefined)?.phase ?? 0.3;
   for (let i = 0; i < 8; i++) {
     clock += 250;
     phase = (phase + 0.25 / 480) % 1;
@@ -88,7 +96,19 @@ export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}):
     }
   cand.sort((a, b) => a.d - b.d);
   const used: [number, number][] = [];
+  const digs = cand.filter((c) => c.h >= 2);
+  let dug = 0;
   const next = (): Edit | null => {
+    if (land) {
+      for (; dug < digs.length; dug++) {
+        const c = digs[dug]!;
+        const e: Edit = { type: 'land', up: [], down: [c.x + c.z * size] };
+        if (!game.can(e).ok) continue;
+        dug++;
+        return e;
+      }
+      return null;
+    }
     for (const c of cand) {
       if (used.some((u) => Math.abs(u[0] - c.x) <= 1 && Math.abs(u[1] - c.z) <= 1)) continue;
       const e: Edit = { type: 'placeBlock', cell: key(c.x, c.h, c.z), kind: 'house', color: 'auto', from: null };
@@ -101,10 +121,12 @@ export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}):
 
   const ms: Record<Part, number[]> = { resolve: [], look: [], dress: [], dressed: [], mist: [] };
   const total: number[] = [];
+  const shaped: number[] = [], dressedN: number[] = [];
   for (let i = 0; i < edits + warm; i++) {
     const e = next();
     if (!e) break;
     if (i === warm) hooks.start?.(scene);
+    const s0 = districtsShaped(), d0 = districtsDressed();
     const t0 = clockMs();
     const ok = game.edit(e).ok;
     const t1 = clockMs();
@@ -133,22 +155,24 @@ export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}):
     ms.dressed.push(t4 - t3);
     ms.mist.push(t5 - t4);
     total.push(t5 - t0);
+    shaped.push(districtsShaped() - s0);
+    dressedN.push(districtsDressed() - d0);
   }
   hooks.stop?.(scene);
   run.dispose();
   setBuildGate(null);
   setMapSize(48);
-  return { scene, edits: total.length, ms, total };
+  return { scene, edits: total.length, ms, total, shaped, dressedN };
 }
 
 export const median = (xs: readonly number[]): number => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : NaN);
 
-export function main(scenes: readonly string[], edits: number, log: (line: string) => void, hooks: Hooks = {}): SceneCost[] {
+export function main(scenes: readonly string[], edits: number, log: (line: string) => void, hooks: Hooks = {}, land = false): SceneCost[] {
   const out: SceneCost[] = [];
   for (const s of scenes) {
-    const r = measure(s, edits, 3, hooks);
+    const r = measure(s, edits, 3, hooks, land);
     out.push(r);
-    log(`${s} (${r.edits} houses by the landing): median / worst ms${cpuClock ? ' of CPU' : ''}`);
+    log(`${s} (${r.edits} ${land ? 'dabs of Dig' : 'houses'} by the landing): median / worst ms${cpuClock ? ' of CPU' : ''}; districts shaped ${r.shaped.join(',')}, dressed ${r.dressedN.join(',')}`);
     for (const p of PARTS) log(`  ${p.padEnd(8)} ${median(r.ms[p]).toFixed(2).padStart(7)} / ${Math.max(...r.ms[p]).toFixed(2)}`);
     log(`  ${'all'.padEnd(8)} ${median(r.total).toFixed(2).padStart(7)} / ${Math.max(...r.total).toFixed(2)}`);
   }

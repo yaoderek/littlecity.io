@@ -261,6 +261,17 @@ const sameCols = (a: Int32Array, b: Int32Array): boolean => {
   return true;
 };
 
+/** (Platform 19) Two islands the same on these columns (height and material: what `clip` keeps). */
+function sameLand(a: Terrain, b: Terrain, own: Int32Array): boolean {
+  if (a === b) return true;
+  const ah = a.height, bh = b.height, am = a.material, bm = b.material;
+  for (let k = 0; k < own.length; k++) {
+    const i = own[k]!;
+    if (ah[i] !== bh[i] || am[i] !== bm[i]) return false;
+  }
+  return true;
+}
+
 /** Same pieces (the seq counter aside: it moves with every edit anywhere). */
 function samePieces(a: World, b: World): boolean {
   if (a.blocks.size !== b.blocks.size || a.floors.size !== b.floors.size || a.edges.size !== b.edges.size) return false;
@@ -320,13 +331,17 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     list.forEach((spec, p) => {
       const key = `${spec.box.join(',')}:${spec.own.length}`;
       const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: blocks[p]!, floors: floors[p]!, edges: edges[p]!, ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
-      const same = (old: { from: Terrain; spec: DistrictSpec; world: World } | undefined | null): boolean => !!old && old.from === island && sameCols(old.spec.own, spec.own) && samePieces(old.world, sub);
+      // (Platform 19) The same land: its own columns as they were (a district sees only those, `clip`), so a dab of Dig
+      // works out again only the district it falls in, not every district of the world (each island new on a land edit).
+      const same = (old: { from: Terrain; spec: DistrictSpec; world: World } | undefined | null): boolean => !!old && sameCols(old.spec.own, spec.own) && sameLand(old.from, island, spec.own) && samePieces(old.world, sub);
       const unchanged = [keep.get(key), ...extra.filter((x) => x.key === key)].find(same);
       const prior = keep.get(key);
       // (Platform 14d) Far, nobody's and not in the shape yet: it waits (one that changed is worked out again now).
       const far = !!wait && !prior && boxDistance(spec.box, wait.at.x, wait.at.z) > (focusOf()?.shapeNear ?? SHAPE_NEAR) && !keptWorld(sub, spec.box);
       if (unchanged) {
         unchanged.rank = p;
+        // (Platform 19) Its land is this island's on its columns: the next edit compares with this one at once.
+        unchanged.from = island;
         // One worked out already elsewhere (lent by the ready scenes' Stage) waits worked out: it comes in with
         // the first polls, so the first frame does not draw the whole world's far pieces.
         if (far && unchanged !== prior) wait!.into.set(key, { key, spec, world: unchanged.world, terrain: unchanged.terrain, from: island, steps: null, done: unchanged, rank: p });
@@ -346,7 +361,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         out.push(had.done);
         return;
       }
-      const terrain = prior && prior.from === island && sameCols(prior.spec.own, spec.own) ? prior.terrain : clip(island, spec.own);
+      const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : clip(island, spec.own);
       const [x0, z0, x1, z1] = spec.box;
       const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
       shapeCalls++;

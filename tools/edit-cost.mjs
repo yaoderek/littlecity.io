@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// node tools/edit-cost.mjs [scene,scene] [--edits 12] [--check] [--prof <dir>] [--alloc <dir>]
+// node tools/edit-cost.mjs [scene,scene] [--edits 12] [--check] [--prof <dir>] [--alloc <dir>] [--land]
+//
+// (Platform 19) --land: the Dig tool's dabs along a row beside the fire instead of houses (`fresh` is a new game).
 //
 // What a house placed by the landing costs in Node in the prepared Empire scenes (default `town,chains`), part
 // by part: the resolve, the shell's look after the edit (lights, field, the rules' see), the dressing, the
@@ -66,7 +68,7 @@ try {
         }),
     };
   }
-  const out = mod.main(scenes, Number(flags.edits ?? 12), (l) => console.log(l), hooks);
+  const out = mod.main(scenes, Number(flags.edits ?? 12), (l) => console.log(l), hooks, !!flags.land);
   if (flags.check) {
     for (const r of out) {
       for (const [part, budget] of Object.entries(BUDGET)) {
