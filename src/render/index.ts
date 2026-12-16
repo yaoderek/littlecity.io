@@ -899,6 +899,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[] } | null = null;
   const farPools = new Map<string, PoolMesh>();
   const farHashes = new Map<string, number>();
+  /** (Platform 21) Far pools drawn into since syncShape last packed them (VertexPool.fit). */
+  const farFilled = new Set<PoolMesh>();
   /** The plan's structures by chunk, as of the last syncShape (streaming only). */
   let byChunk = new Map<string, Structure[]>();
   let focusAt: [number, number] | null = null;
@@ -1306,7 +1308,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const queue = oldestFirst(pending, [...changed.keys()]);
     pending = new Set(spread === true && budget ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, REBUILD_BUDGET_MS) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
-    if (streaming) for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
+    if (streaming) {
+      for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
+      // (Platform 21) The silhouettes drawn again are packed tight: a far pool is filled once and kept.
+      for (const p of farFilled) p.pool.fit();
+      farFilled.clear();
+    }
   };
   /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
   const dropStructure = (id: StructureId, d: DrawnStructure): void => {
@@ -1361,6 +1368,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const p = farPool(k);
     p.pool.put(`f:s:${k}`, hash, silhouetteOf(list, next.terrain), 0);
     p.pool.put(`f:t:${k}`, hash, farTerrain(chunk, next.terrain), 0);
+    farFilled.add(p);
   };
   /** A full chunk goes back to its silhouette: its structures (but the big ones) and layers are taken down, its memory freed. */
   const sendBack = (chunk: Chunk, next: ShapePlan): void => {
@@ -1439,6 +1447,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     arriving = null;
     for (const d of structures.values()) if (d.chunk === k) for (const id in d.anchors) anchorFrames.set(id, d.anchors[id]!);
     chunkPools.get(k)!.held = false;
+    // (Platform 21) Built in strips and pieces, its pool grew a half at a time: packed tight once whole.
+    chunkPools.get(k)!.pool.fit();
     dropFar(k);
     farHashes.delete(k);
     return true;

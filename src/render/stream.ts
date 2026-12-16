@@ -167,29 +167,99 @@ const FOOT = SEA_Y - 0.3;
 /**
  * One chunk's land and sea as a silhouette: each land column one block (its top grass, sand or rock, its sides
  * earth, a side against a column as high left out), the sea one sheet, and the world's edge as it is.
+ *
+ * (Platform 21) Drawn with fewer faces, the same picture. The far land is the whole world's but the few chunks
+ * round her, kept on the card and in the page all the time, and a real world's mountains made it 2.7 times what it
+ * was. A face of the old drawing (one a column) is the same colour, pattern, ink and normal as its neighbour in the
+ * same plane whenever the two columns have the same top and ground, and every one of those is drawn by the shader
+ * from where it is in the world, never from where its face begins: so the tops are joined into rectangles of one
+ * level and ground, and each side into runs along its cliff of one level and ground. Every unit of every face is
+ * where it was, as it was (stream.test.ts holds it against the old drawing, column by column).
  */
 export function farTerrain(chunk: Chunk, terrain: Terrain): MeshData {
   const b = new MeshBuilder({ ink: 'terrain' });
   const h = (x: number, z: number): number => (x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z ? terrain.height[columnIndex(x, z)]! : 0);
-  for (let z = chunk.z0; z <= chunk.z1; z++) {
-    for (let x = chunk.x0; x <= chunk.x1; x++) {
-      const level = h(x, z);
+  const X0 = chunk.x0, Z0 = chunk.z0, W = chunk.x1 - chunk.x0 + 1, D = chunk.z1 - chunk.z0 + 1;
+  // Each column's top as one number: level × 4 + its ground (1 sand, 2 rock, 3 grass), 0 for none.
+  const tops = new Int32Array(W * D);
+  for (let z = 0; z < D; z++) {
+    for (let x = 0; x < W; x++) {
+      const level = h(X0 + x, Z0 + z);
       if (level <= 0) continue;
-      const mat = terrain.material[columnIndex(x, z)];
-      const top = level * CELL_H;
-      if (mat === MAT.sand) b.setColor(PALETTE.sand).setPattern(PATTERN.sand);
-      else if (mat === MAT.rock) b.setColor(PALETTE.rock).setPattern(PATTERN.rock);
-      else b.setColor(terraceGrass(level)).setPattern(PATTERN.grass);
-      b.setEdge(EDGE_FAR).setInk(`ground${level}`);
-      b.box([x, FOOT, z], [x + 1, top, z + 1], { only: ['top'] });
-      const sides: ('n' | 's' | 'e' | 'w')[] = [];
-      if (h(x, z - 1) < level) sides.push('n');
-      if (h(x, z + 1) < level) sides.push('s');
-      if (h(x + 1, z) < level) sides.push('e');
-      if (h(x - 1, z) < level) sides.push('w');
-      if (sides.length > 0) {
-        b.setColor(mat === MAT.rock ? PALETTE.rock : PALETTE.dirt).setPattern(mat === MAT.rock ? PATTERN.rock : PATTERN.earth);
-        b.box([x, FOOT, z], [x + 1, top, z + 1], { only: sides });
+      const mat = terrain.material[columnIndex(X0 + x, Z0 + z)];
+      tops[x + z * W] = level * 4 + (mat === MAT.sand ? 1 : mat === MAT.rock ? 2 : 3);
+    }
+  }
+  const look = (k: number): void => {
+    const level = k >> 2, g = k & 3;
+    if (g === 1) b.setColor(PALETTE.sand).setPattern(PATTERN.sand);
+    else if (g === 2) b.setColor(PALETTE.rock).setPattern(PATTERN.rock);
+    else b.setColor(terraceGrass(level)).setPattern(PATTERN.grass);
+    b.setEdge(EDGE_FAR).setInk(`ground${level}`);
+  };
+  // The tops: rectangles of one level and ground, each as wide as it goes, then as deep as the whole width goes.
+  const done = new Uint8Array(W * D);
+  for (let z = 0; z < D; z++) {
+    for (let x = 0; x < W; x++) {
+      const k = tops[x + z * W]!;
+      if (k === 0 || done[x + z * W]) continue;
+      let x1 = x;
+      while (x1 + 1 < W && tops[x1 + 1 + z * W] === k && !done[x1 + 1 + z * W]) x1++;
+      let z1 = z;
+      for (;;) {
+        if (z1 + 1 >= D) break;
+        let all = true;
+        for (let i = x; i <= x1 && all; i++) all = tops[i + (z1 + 1) * W] === k && !done[i + (z1 + 1) * W];
+        if (!all) break;
+        z1++;
+      }
+      for (let j = z; j <= z1; j++) done.fill(1, x + j * W, x1 + 1 + j * W);
+      look(k);
+      b.box([X0 + x, FOOT, Z0 + z], [X0 + x1 + 1, (k >> 2) * CELL_H, Z0 + z1 + 1], { only: ['top'] });
+    }
+  }
+  // The sides: a side of a column whose neighbour is lower, joined along its cliff while the level and the ground
+  // (rock, or earth) stay the same. Each side as one number: level × 2 + 1 for rock, 0 for none.
+  const side = (x: number, z: number, nx: number, nz: number): number => {
+    const k = tops[x + z * W]!;
+    if (k === 0) return 0;
+    const level = k >> 2;
+    return h(X0 + x + nx, Z0 + z + nz) < level ? level * 2 + ((k & 3) === 2 ? 1 : 0) : 0;
+  };
+  const wall = (k: number, min: [number, number, number], max: [number, number, number], face: 'n' | 's' | 'e' | 'w'): void => {
+    const level = k >> 1, rock = (k & 1) === 1;
+    b.setColor(rock ? PALETTE.rock : PALETTE.dirt).setPattern(rock ? PATTERN.rock : PATTERN.earth);
+    b.setEdge(EDGE_FAR).setInk(`ground${level}`);
+    b.box(min, max, { only: [face] });
+  };
+  // North and south faces run along x; east and west along z.
+  for (const [face, nz] of [['n', -1], ['s', 1]] as const) {
+    for (let z = 0; z < D; z++) {
+      for (let x = 0; x < W; ) {
+        const k = side(x, z, 0, nz);
+        if (k === 0) {
+          x++;
+          continue;
+        }
+        let x1 = x;
+        while (x1 + 1 < W && side(x1 + 1, z, 0, nz) === k) x1++;
+        wall(k, [X0 + x, FOOT, Z0 + z], [X0 + x1 + 1, (k >> 1) * CELL_H, Z0 + z + 1], face);
+        x = x1 + 1;
+      }
+    }
+  }
+  for (const [face, nx] of [['e', 1], ['w', -1]] as const) {
+    for (let x = 0; x < W; x++) {
+      for (let z = 0; z < D; ) {
+        const k = side(x, z, nx, 0);
+        if (k === 0) {
+          z++;
+          continue;
+        }
+        let z1 = z;
+        while (z1 + 1 < D && side(x, z1 + 1, nx, 0) === k) z1++;
+        wall(k, [X0 + x, FOOT, Z0 + z], [X0 + x + 1, (k >> 1) * CELL_H, Z0 + z1 + 1], face);
+        z = z1 + 1;
       }
     }
   }

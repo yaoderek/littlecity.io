@@ -1,7 +1,11 @@
-import { describe, expect, test } from 'vitest';
-import { allChunks, chunkAt, key, SIZE_X, SIZE_Z } from '@/core/grid';
+import { afterEach, describe, expect, test } from 'vitest';
+import { allChunks, CELL_H, chunkAt, columnIndex, key, SEA_Y, setMapSize, SIZE_X, SIZE_Z, type Chunk } from '@/core/grid';
 import { MAT, type Terrain } from '@/core/world';
-import { vertexCount } from '@/gen/mesh';
+import { EDGE_FAR, MeshBuilder, PATTERN, vertexCount, type MeshData } from '@/gen/mesh';
+import { emitSlab } from '@/gen/terrain/terrain.gen';
+import { rand } from '@/core/rand';
+import { PALETTE } from '@/style/palette';
+import { terraceGrass } from '@/style/terrain';
 import type { Structure } from '@/resolve/plan';
 import { chunkDistance, chunkKey, FAR, farHash, farTerrain, NEAR, silhouetteOf, streamPlan } from './stream';
 
@@ -65,9 +69,9 @@ describe('the silhouette', () => {
     const land = farTerrain(c, flat(1));
     const sea = farTerrain(c, flat(0));
     expect(vertexCount(sea)).toBeGreaterThanOrEqual(6);
-    // 256 tops, plus the sea sheet and the slab at the world's edge; no inner sides.
-    expect(vertexCount(land)).toBeGreaterThanOrEqual(256 * 6 + 6);
-    expect(vertexCount(land)).toBeLessThan(256 * 6 + 6 + 16 * 2 * 4 * 6 + 600);
+    // (Platform 21) One top for the whole flat chunk, plus the sea sheet and the slab at the world's edge; no inner sides.
+    expect(vertexCount(land)).toBeGreaterThanOrEqual(6 + 6);
+    expect(vertexCount(land)).toBeLessThan(6 + 6 + 16 * 2 * 4 * 6 + 600);
   });
 
   test('the hash follows what it is drawn from', () => {
@@ -79,5 +83,95 @@ describe('the silhouette', () => {
     const t2 = flat(1);
     t2.height[0] = 2;
     expect(farHash(c, [s], t2)).not.toBe(farHash(c, [s], t));
+  });
+});
+
+// (Platform 21) The far land with fewer faces is the same picture: the old drawing, one block a column, kept here.
+const FOOT = SEA_Y - 0.3;
+function farTerrainByColumn(chunk: Chunk, terrain: Terrain): MeshData {
+  const b = new MeshBuilder({ ink: 'terrain' });
+  const h = (x: number, z: number): number => (x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z ? terrain.height[columnIndex(x, z)]! : 0);
+  for (let z = chunk.z0; z <= chunk.z1; z++) {
+    for (let x = chunk.x0; x <= chunk.x1; x++) {
+      const level = h(x, z);
+      if (level <= 0) continue;
+      const mat = terrain.material[columnIndex(x, z)];
+      const top = level * CELL_H;
+      if (mat === MAT.sand) b.setColor(PALETTE.sand).setPattern(PATTERN.sand);
+      else if (mat === MAT.rock) b.setColor(PALETTE.rock).setPattern(PATTERN.rock);
+      else b.setColor(terraceGrass(level)).setPattern(PATTERN.grass);
+      b.setEdge(EDGE_FAR).setInk(`ground${level}`);
+      b.box([x, FOOT, z], [x + 1, top, z + 1], { only: ['top'] });
+      const sides: ('n' | 's' | 'e' | 'w')[] = [];
+      if (h(x, z - 1) < level) sides.push('n');
+      if (h(x, z + 1) < level) sides.push('s');
+      if (h(x + 1, z) < level) sides.push('e');
+      if (h(x - 1, z) < level) sides.push('w');
+      if (sides.length > 0) {
+        b.setColor(mat === MAT.rock ? PALETTE.rock : PALETTE.dirt).setPattern(mat === MAT.rock ? PATTERN.rock : PATTERN.earth);
+        b.box([x, FOOT, z], [x + 1, top, z + 1], { only: sides });
+      }
+    }
+  }
+  const o = 0.02;
+  b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
+  b.box([chunk.x0 - o, SEA_Y, chunk.z0 - o], [chunk.x1 + 1 + o, SEA_Y, chunk.z1 + 1 + o], { only: ['top'] });
+  emitSlab(b, chunk);
+  return b.build();
+}
+
+/**
+ * A mesh as the unit squares its faces cover: every face of two triangles whose corners are whole columns is cut
+ * into its columns (a top into 1 × 1 squares, a side into 1-wide strips, each with its height), with everything a
+ * vertex carries; any other triangle as it is. Two meshes with the same list draw the same picture.
+ */
+function units(m: MeshData): string[] {
+  const out: string[] = [];
+  const n = m.position.length / 3;
+  const attrs = (v: number): string =>
+    [m.normal[v * 3], m.normal[v * 3 + 1], m.normal[v * 3 + 2], m.color[v * 3], m.color[v * 3 + 1], m.color[v * 3 + 2], m.pattern[v], m.inkId[v], m.edge[v], m.sway[v]].join(',');
+  for (let q = 0; q < n; q += 6) {
+    const vs = [0, 1, 2, 3, 4, 5].map((i) => q + i);
+    const a = attrs(q);
+    const same = vs.every((v) => attrs(v) === a);
+    const xs = vs.map((v) => m.position[v * 3]!), ys = vs.map((v) => m.position[v * 3 + 1]!), zs = vs.map((v) => m.position[v * 3 + 2]!);
+    const [x0, x1, y0, y1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), Math.min(...zs), Math.max(...zs)];
+    const whole = Number.isInteger(x0) && Number.isInteger(x1) && Number.isInteger(z0) && Number.isInteger(z1);
+    if (!same || !whole || q + 6 > n) {
+      for (let v = q; v < Math.min(n, q + 6); v += 3) out.push(`raw ${[v, v + 1, v + 2].map((u) => `${m.position[u * 3]},${m.position[u * 3 + 1]},${m.position[u * 3 + 2]} ${attrs(u)}`).join(' | ')}`);
+      continue;
+    }
+    if (y0 === y1) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) out.push(`top ${x},${z},${y0} ${a}`);
+    else if (z0 === z1) for (let x = x0; x < x1; x++) out.push(`ns ${x},${z0},${y0},${y1} ${a}`);
+    else for (let z = z0; z < z1; z++) out.push(`ew ${x0},${z},${y0},${y1} ${a}`);
+  }
+  return out.sort();
+}
+
+describe('the far land with fewer faces (Platform 21)', () => {
+  afterEach(() => setMapSize(48));
+
+  test('every chunk of a rough land of terraces, rock, sand and sea draws as it did, with far fewer vertices', () => {
+    setMapSize(128);
+    const t: Terrain = { seed: 3, height: new Uint8Array(SIZE_X * SIZE_Z), material: new Uint8Array(SIZE_X * SIZE_Z) };
+    for (let z = 0; z < SIZE_Z; z++) {
+      for (let x = 0; x < SIZE_X; x++) {
+        const i = columnIndex(x, z);
+        // Broad terraces (runs to join) with noise on them (joins to break), up to level 16.
+        const broad = Math.round(8 + 7 * Math.sin(x / 13) * Math.cos(z / 17));
+        const r = rand(3, x, z);
+        const level = Math.max(0, Math.min(16, broad + (r < 0.15 ? 1 : r > 0.9 ? -1 : 0)));
+        t.height[i] = level;
+        t.material[i] = level === 0 ? MAT.water : level <= 1 ? MAT.sand : level >= 12 || rand(4, x >> 2, z >> 2) < 0.2 ? MAT.rock : MAT.grass;
+      }
+    }
+    let before = 0, after = 0;
+    for (const c of allChunks()) {
+      const old = farTerrainByColumn(c, t), now = farTerrain(c, t);
+      expect(units(now)).toEqual(units(old));
+      before += vertexCount(old);
+      after += vertexCount(now);
+    }
+    expect(after).toBeLessThan(before * 0.75);
   });
 });
