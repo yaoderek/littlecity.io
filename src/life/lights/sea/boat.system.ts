@@ -39,11 +39,12 @@ import { LAUNCH_WAIT, type Relighting } from '@/empire/voyage/voyage';
 import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
-import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh } from './meshes';
+import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh, yardMesh } from './meshes';
 import { rigOf } from './rig';
 import { contentOf } from '@/empire/lights/shared/content';
 import { hullShape } from '@/parts/actors/boats/hull';
-import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
+import { hopeSpec } from '@/parts/lights/hope';
+import { canvasLocal, canvasShape, newCanvas, trimCanvas, type Canvas } from './canvas';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { empireOf, landingOf } from '../empire';
 import fleet from '../fighting/fleet/fleet.rules';
@@ -99,6 +100,12 @@ interface State {
   /** Her sail whole (0) and with 1 … SAIL_RENTS rents, all spawned at once so a hit never builds a mesh. */
   sails: InstanceHandle[];
   furl: InstanceHandle | null;
+  /** (Look 01) Her yard, braced with the sail but never squeezed with it. */
+  yard: InstanceHandle | null;
+  /** (Look 01) How her sail fills, luffs and flutters (./canvas.ts): at the helm, and following in her fleet. */
+  canvas: Canvas;
+  follows: Canvas;
+  cloth: { belly: number; swing: number };
   pennant: InstanceHandle | null;
   lantern: InstanceHandle | null;
   /** Her lantern with no oil in it (Sea, order 04): drawn dark until the lamp oil is aboard. */
@@ -160,7 +167,7 @@ interface State {
 let firstHull: DressHull | null = null;
 function firstDressHull(): DressHull {
   if (firstHull) return firstHull;
-  const h = hullShape(fishingBoatSpec()), S = WRECK_SCALE;
+  const h = hullShape(hopeSpec()), S = WRECK_SCALE;
   return (firstHull = {
     name: 'first-boat',
     z: (t, y) => h.z(t, y / S) * S,
@@ -218,9 +225,10 @@ export function repairing(stage: LifeStage): number | null {
 function ensure(st: State): void {
   if (st.hull) return;
   st.hull = st.stage.spawnMesh(boatMesh(), HIDDEN);
-  st.sails = Array.from({ length: SAIL_RENTS + 1 }, (_, n) => st.stage.spawnMesh(sailMesh(n), HIDDEN));
+  st.sails = Array.from({ length: SAIL_RENTS + 1 }, (_, n) => st.stage.spawnMesh(sailMesh(n, false), HIDDEN));
   st.sail = st.sails[0]!;
-  st.furl = st.stage.spawnMesh(furlMesh(), HIDDEN);
+  st.furl = st.stage.spawnMesh(furlMesh(false), HIDDEN);
+  st.yard = st.stage.spawnMesh(yardMesh(), HIDDEN);
   st.pennant = st.stage.spawnMesh(pennantMesh(), HIDDEN);
   st.lantern = st.stage.spawnMesh(lanternMesh(), HIDDEN);
   st.lantern.setParams(1);
@@ -231,7 +239,7 @@ function ensure(st: State): void {
 }
 
 function release(st: State): void {
-  for (const h of [st.hull, ...st.sails, st.furl, st.pennant, st.lantern, st.lanternDark, st.wreck, st.dinghy]) h?.release();
+  for (const h of [st.hull, ...st.sails, st.furl, st.yard, st.pennant, st.lantern, st.lanternDark, st.wreck, st.dinghy]) h?.release();
   for (const s of st.strokes) s.h.release();
   st.helmsman?.release();
   st.rower?.release();
@@ -241,7 +249,7 @@ function release(st: State): void {
   st.sails = [];
   st.dress?.release();
   st.dress = undefined;
-  st.hull = st.sail = st.furl = st.pennant = st.lantern = st.lanternDark = st.wreck = st.dinghy = null;
+  st.hull = st.sail = st.furl = st.yard = st.pennant = st.lantern = st.lanternDark = st.wreck = st.dinghy = null;
   st.pose = null;
   st.strokes = [];
   st.hands = [];
@@ -351,6 +359,7 @@ function drawRepair(st: State, dt: number): boolean {
   const settle = t > REPAIR.afloat ? Math.sin((t - REPAIR.afloat) * 9) * 0.03 * Math.max(0, 1 - (t - REPAIR.afloat) * 2) : 0;
   st.hull!.setMatrix(fly(x, y + settle, z, w.yaw, w.pitch * (1 - right), w.roll * (1 - right), 1, st.m));
   st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, 0, 1, 1, 1, st.m2)));
+  st.yard!.setMatrix(st.m3);
   st.sail!.setMatrix(HIDDEN);
   if (u > 0 && t - dt <= REPAIR.afloat && t > REPAIR.afloat) wakeRing(st.stage, x, z, 0.6, 4, 2.4);
   for (let i = 0; i < st.hands.length; i++) {
@@ -430,6 +439,7 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
   const settle = t > REPAIR.afloat ? Math.sin((t - REPAIR.afloat) * 9) * 0.03 * Math.max(0, 1 - (t - REPAIR.afloat) * 2) : 0;
   st.hull!.setMatrix(fly(x, y + settle, z, w.yaw, w.pitch * (1 - right), w.roll * (1 - right), 1, st.m));
   st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, 0, 1, 1, 1, st.m2)));
+  st.yard!.setMatrix(st.m3);
   st.sail!.setMatrix(HIDDEN);
   if (t - dt <= REPAIR.afloat && t > REPAIR.afloat) wakeRing(st.stage, x, z, 0.6, 4, 2.4);
   for (const h of st.hands) {
@@ -603,7 +613,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   ensure(st);
   // (Fighting 12) The first boat sunk and not laid again: nothing of her is drawn.
   if (rigOf(st.stage).gone && v.craft.kind === 'first') {
-    for (const h of [st.hull, st.sail, st.furl, st.pennant, st.lantern, st.lanternDark]) h?.setMatrix(HIDDEN);
+    for (const h of [st.hull, st.sail, st.furl, st.yard, st.pennant, st.lantern, st.lanternDark]) h?.setMatrix(HIDDEN);
     st.dress?.hide();
     st.helmsman!.hide();
     st.drawn = null;
@@ -685,19 +695,13 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (Slice 05) Her upgrades: iron bands and guns on her hull, her canvas larger.
   dressed.dress.pose(st.m);
   const grow = dressed.dress.sail(dressed.up.sails);
+  // (Look 01) The cloth fills with the wind on her quarter, luffs and flaps headed up or losing way (./canvas.ts).
+  trimCanvas(st.canvas, dt, w.dirX * sx + w.dirZ * sz, w.strength, way);
   if (show.brailed) {
     st.sail!.setMatrix(HIDDEN);
     st.furl!.setMatrix(HIDDEN);
-  } else {
-    if (st.set > 0.06) {
-      const belly = 0.6 + 0.6 * Math.min(1.2, w.strength) * (0.4 + way * 0.6);
-      mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, grow, st.set * grow, belly, st.m2));
-      st.sail!.setMatrix(st.m3);
-    } else st.sail!.setMatrix(HIDDEN);
-    // (Slice 05b: furled, a larger sail is a fatter roll on a longer yard, so it reads at her pier.)
-    if (st.set < 0.3) st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, st.brace, grow, grow * grow, grow * grow, st.m2)));
-    else st.furl!.setMatrix(HIDDEN);
-  }
+    st.yard!.setMatrix(HIDDEN);
+  } else drawCanvas(st, st.m, st.brace, grow, st.set, st.canvas, seconds);
   // The lantern at the masthead; the pennant above it, streaming downwind (with a flutter).
   const head = mulInto(st.m3, st.m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
@@ -756,7 +760,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (Lighthouses 08b) A ship of hers at the helm (her galleon, a cog): the Ships owner draws that ship where she is
   // (the fleet's drawing gives her pose); the first boat is not drawn over her. Her pose stays (tags, the gun, wake).
   if (v.craft.ship !== null) {
-    for (const h of [st.hull, st.sail, ...st.sails, st.furl, st.pennant, st.lantern, st.lanternDark, st.dinghy]) h?.setMatrix(HIDDEN);
+    for (const h of [st.hull, st.sail, ...st.sails, st.furl, st.yard, st.pennant, st.lantern, st.lanternDark, st.dinghy]) h?.setMatrix(HIDDEN);
     for (const w of [st.helmsman, ...st.hands, ...st.bailers]) w?.hide();
     // (Slice 05) Her first boat sails in her fleet like any ship of hers: drawn where the fleet has her.
     if (!drawFollowing(st, dt, seconds, w)) st.dress?.hide();
@@ -791,11 +795,8 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   const sx = Math.sin(yaw), sz = Math.cos(yaw);
   const across = (w.dirX * sz - w.dirZ * sx) * Math.min(1.2, w.strength);
   const brace = across === 0 ? 0 : -Math.sign(across) * BRACE;
-  if (set > 0.06) {
-    const belly = 0.6 + 0.6 * Math.min(1.2, w.strength) * (0.4 + way * 0.6);
-    st.sail!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, set * grow, belly, st.m2)));
-  }
-  if (set < 0.3) st.furl!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, grow * grow, grow * grow, st.m2)));
+  trimCanvas(st.follows, dt, w.dirX * sx + w.dirZ * sz, w.strength, way);
+  drawCanvas(st, m, brace, grow, set, st.follows, seconds);
   const head = mulInto(st.m3, m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
   const oil = st.show?.kit?.oil ?? true;
@@ -805,12 +806,27 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   return true;
 }
 
+/**
+ * (Look 01) Her yard, braced, as long as her canvas is wide; the sail hanging from it as far as it is `set`, as full
+ * as the wind in it and flapping as it luffs (./canvas.ts); furled, the bundle on the yard. On the hull's matrix `m`.
+ */
+function drawCanvas(st: State, m: readonly number[], brace: number, grow: number, set: number, c: Canvas, seconds: number): void {
+  st.yard!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, 1, 1, st.m2)));
+  if (set > 0.06) {
+    canvasShape(c, seconds, st.cloth);
+    st.sail!.setMatrix(mulInto(st.m3, m, canvasLocal(st.m2, 0, RIG.yardY, RIG.mastZ, brace, grow, set * grow, st.cloth)));
+  } else st.sail!.setMatrix(HIDDEN);
+  // (Slice 05b: furled, a larger sail is a fatter roll on a longer yard, so it reads at her pier.)
+  if (set < 0.3) st.furl!.setMatrix(mulInto(st.m3, m, place(0, RIG.yardY, RIG.mastZ, brace, grow, grow * grow, grow * grow, st.m2)));
+  else st.furl!.setMatrix(HIDDEN);
+}
+
 export default defineSystem<State>({
   id: 'lights.sea.boat',
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null, torch: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };

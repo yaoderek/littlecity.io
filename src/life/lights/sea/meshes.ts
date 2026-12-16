@@ -1,25 +1,27 @@
 // The boat of chapter 3 mended, as meshes (design 8). Owner: Voyage. Placed by ./boat.system.ts.
 //
-//   hull     the wreck's own hull (src/parts/lights/landfall.ts wreckMesh, WRECK_SCALE) made good: the same
-//            weathered paint, a whole mast, a tiller at the stern, new planks pale against the old where she
-//            was sprung, and a lantern at the masthead (drawn apart, lit: lanternMesh)
-//   rig      the yard and the sail on it, turned together about the mast (braced to the wind): the sail one
-//            canvas tone with two pencil seams and the settlers' red band, bellied; drawn full and scaled
-//            down from the yard to set half or furl it (furled: a bundle along the yard, furlMesh)
+//   hull     the wreck's own hull made good (Look 01: src/parts/lights/hope.ts, the drawing the storm's boat, the
+//            wreck and this share): cream topsides, a blue sheer strake, a rubbing strake, a stem post, a foredeck,
+//            her thwarts and stern bench, the rudder and tiller, a barrel and a coil of rope; a whole mast with
+//            its truck, two shrouds and a forestay; a lantern at the masthead (drawn apart, lit: lanternMesh)
+//   rig      the yard (yardMesh) and the sail hanging from it, turned together about the mast (braced to the
+//            wind): the sail one canvas tone with two pencil seams and the settlers' red band, shaped as a square
+//            sail fills and drawn at its fullest; the drawing squeezes it toward the yard to set it part way and
+//            flat (its Z) by how much wind is in it, and flaps it when it luffs (./canvas.ts). Furled: a bundle
+//            along the yard (furlMesh)
 //   pennant  a long thin flag at the masthead, streaming downwind: the wind's face
-//   dinghy   the little boat a settler rows ashore in to relight a beacon
+//   dinghy   the little boat a settler rows ashore in to relight a beacon (her hull's lines, small)
 //   stroke   a short white pencil stroke on the water: her wake (a V off the bow, a trail astern) and the
 //            wind's streaks
 //
 // Frames: bow +Z, y = 0 at the waterline; the rig's origin on the mast at the yard; the pennant's at its luff.
 
-import { scaling, type Vec3 } from '@/core/mat4';
+import { scaling, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { drawHull, spar, stick, thwart } from '@/parts/actors/boats/hull';
-import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
+import { drawHull, face, spar, stick, thwart } from '@/parts/actors/boats/hull';
+import { drawHope, HOPE, hopePaint, hopeSpec } from '@/parts/lights/hope';
 import { cached } from '@/parts/lights/art';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
-import { LIGHTS_LOOK as E } from '@/parts/lights/look';
 import { PALETTE, RAMPS } from '@/style/palette';
 
 /** Where the mast stands, the yard hangs and the masthead is (world units, the boat's frame), the sail's size, the helmsman's seat. */
@@ -42,44 +44,41 @@ export const RIG = {
 /** One canvas tone for the sail, and the pencil of its seams. */
 const CANVAS = '#e9e2d3';
 const SEAM = '#b9b0a2';
+/** Her standing rigging. */
+const ROPE = '#6b5a48';
+/** Her mast's height over her sole (hull units). */
+const MAST_TALL = 0.74;
 
-/** The mended boat's hull, mast and tiller (the yard and sail are the rig). */
+/** The mended boat: her hull and fittings (src/parts/lights/hope.ts), her mast with its truck, two shrouds and a forestay. */
 export function boatMesh(): MeshData {
-  return cached('voyage-boat-2', () => {
+  return cached('voyage-boat-3', () => {
     const b = new MeshBuilder({ ink: 'voyage-boat' });
     const S = WRECK_SCALE;
     b.at(scaling(S), () => {
-      const spec = fishingBoatSpec();
-      const hull = drawHull(b, spec, { bottom: PALETTE.redDark, topsides: E.hull, strake: RAMPS.roof[1]!, rail: RAMPS.wood[5]!, inside: E.hullDark, sole: RAMPS.wood[3]! });
-      b.with({ color: RAMPS.wood[4]!, ink: 'thwarts' }, () => {
-        for (const t of [0.3, 0.62]) thwart(b, hull, t, 0.06, hull.sheer(t) - 0.03);
+      const hull = drawHope(b, hopePaint());
+      const mz = HOPE.mastZ, foot = HOPE.sole;
+      const top = foot + MAST_TALL;
+      b.with({ color: RAMPS.wood[5]!, ink: 'mast' }, () => spar(b, 0, mz, foot, top, 0.019, 0.013, 8));
+      // The truck on the masthead.
+      b.with({ color: RAMPS.wood[7]!, ink: 'truck' }, () => b.at(translation(0, 0, mz), () => b.lathe([[0.019, top], [0.02, top + 0.012], [0, top + 0.016]], { segments: 8 })));
+      // Two shrouds to her rails a little aft of the mast, and the forestay to her stem head.
+      b.with({ color: ROPE, ink: 'rigging' }, () => {
+        const t = HOPE.mastT - 0.13, y = hull.sheer(t);
+        for (const side of [1, -1]) stick(b, [side * 0.012, top - 0.05, mz - 0.004], [side * (hull.outer(t, y) - 0.004), y + 0.004, hull.z(t, y)], 0.0055);
+        stick(b, [0, top - 0.04, mz + 0.012], [0, HOPE.stem[1] + 0.02, HOPE.stem[2] - 0.01], 0.0055);
       });
-      const deckY = spec.sole;
-      const mz = hull.z(0.58, deckY);
-      const top = deckY + 0.68;
-      b.with({ color: RAMPS.wood[5]!, ink: 'mast', pattern: PATTERN.planks }, () => spar(b, 0, mz, deckY, top + 0.06, 0.024, 0.016));
-      // New planks where she was sprung: pale against the old paint.
-      b.with({ color: RAMPS.wood[2]!, ink: 'mended', pattern: PATTERN.planks }, () => {
-        const z0 = hull.z(0.72, 0.06), z1 = hull.z(0.88, 0.08);
-        const x0 = hull.outer(0.8, 0.07) + 0.002;
-        stick(b, [x0, 0.07, z0], [x0, 0.085, z1], 0.006, 0.03);
-      });
-      // A tiller over the stern.
-      const sz = hull.z(0.04, deckY);
-      b.with({ color: RAMPS.wood[5]!, ink: 'tiller' }, () => stick(b, [0, hull.sheer(0.04) + 0.01, sz], [0, hull.sheer(0.04) + 0.05, sz + 0.2], 0.012));
-      RIG.mastZ = (mz + 0.022) * S;
-      RIG.yardY = (top - 0.03) * S;
-      RIG.headY = (top + 0.06) * S;
-      RIG.seat = { z: hull.z(0.14, deckY) * S, y: (deckY + 0.02) * S };
-      RIG.bow = hull.z(1, hull.sheer(1)) * S;
-      RIG.stern = hull.z(0, deckY) * S;
+      RIG.mastZ = mz * S;
+      RIG.yardY = (top - 0.035) * S;
+      RIG.headY = (top + 0.03) * S;
+      RIG.seat = { z: HOPE.seatZ * S, y: HOPE.seatY * S };
+      RIG.bow = HOPE.stem[2] * S;
+      RIG.stern = HOPE.stern[2] * S;
       RIG.free = hull.sheer(0.5) * S;
     });
     return b.build();
   });
 }
 
-/** The yard and the full sail on it: top along the yard at the origin, hanging −Y, bellied toward +Z. */
 /**
  * Her rents, one more at each hit she has taken (the duel's count, the one her holes use): each a box of cells
  * (columns i0..i1, rows j0..j1 of the 6×6 cloth) with a ragged hole in it, the cloth round it kept, and a torn flap
@@ -94,25 +93,64 @@ const RENTS: readonly { i0: number; i1: number; j0: number; j1: number; pull: re
 export const SAIL_RENTS = RENTS.length;
 const FLAP = '#d3c9b6';
 
-/** Her square sail on its yard, whole (`torn` 0) or with that many rents in it (up to `SAIL_RENTS`). */
-export function sailMesh(torn = 0): MeshData {
+/** How deep her sail bellies at its fullest (world units, at its middle): the instance's Z scale says how full it is. */
+export const SAIL_BELLY = 0.46;
+
+/**
+ * Her square sail, hanging −Y from its yard at the origin and bellying +Z: whole (`torn` 0) or with that many rents
+ * (up to `SAIL_RENTS`); with its yard (`yard`, the storm's) or without (the mended boat's yard is its own instance,
+ * so squeezing the cloth flat never squeezes the yard).
+ *
+ * Shaped as a square sail fills: a little wider at the foot than at the head, the foot lifted in the middle, the
+ * cloth deepest a little below the middle and held flat along the yard; soft normals, so the belly reads as a
+ * gradient of light across the cloth, and no crease is inked. The foot and the leeches carry a little wind sway:
+ * set, the cloth always flutters a touch.
+ */
+export function sailMesh(torn = 0, yard = true): MeshData {
   boatMesh();
   const n = Math.max(0, Math.min(RENTS.length, Math.floor(torn)));
-  return cached(n === 0 ? 'voyage-sail-2' : `voyage-sail-2-torn${n}`, () => {
+  return cached(`voyage-sail-3${yard ? '' : '-bare'}${n === 0 ? '' : `-torn${n}`}`, () => {
     const b = new MeshBuilder({ ink: 'voyage-sail' });
     const W = RIG.half, H = RIG.drop;
     const rows = 6, cols = 6;
     const rents = RENTS.slice(0, n);
-    // Bellied 0.15 of a column at its middle, less at the head (on the yard) and the foot.
-    const at = (u: number, v: number, sheet: number): Vec3 => [-W + 2 * W * u, -v * H, 0.03 + Math.sin(u * Math.PI) * Math.sin(Math.min(1, v * 1.15 + 0.1) * Math.PI) * 0.15 + sheet * 0.006];
-    b.with({ ink: 'sail', pattern: PATTERN.none }, () => {
+    const depth = (u: number, v: number): number => {
+      const across = Math.sin(Math.PI * u) ** 0.85 * (1 - 0.25 * v) + 0.25 * v;
+      const down = 0.1 + 0.9 * Math.sin(Math.PI * 0.78 * v);
+      return SAIL_BELLY * across * down;
+    };
+    const flatAt = (u: number, v: number): [number, number] => [(-W + 2 * W * u) * (0.95 + 0.09 * v + 0.05 * Math.sin(Math.PI * v)), -v * H * (1 - 0.12 * Math.sin(Math.PI * u) * v ** 3)];
+    const at = (u: number, v: number, sheet: number): Vec3 => {
+      const [x, y] = flatAt(u, v);
+      return [x, y, 0.03 + depth(u, v) + sheet * 0.006];
+    };
+    // Soft normals: the surface's own, its slope a little steepened so the belly reads as light across the cloth
+    // even from astern; turned to the sheet's side.
+    const normal = (u: number, v: number, sheet: number): Vec3 => {
+      const e = 0.01;
+      const [x0] = flatAt(u - e, v), [x1] = flatAt(u + e, v), [, ya] = flatAt(u, v - e), [, yb] = flatAt(u, v + e);
+      const dx = (depth(u + e, v) - depth(u - e, v)) / (x1 - x0 || 1e-6);
+      const dy = (depth(u, v + e) - depth(u, v - e)) / (yb - ya || 1e-6);
+      const k = 2 * Math.sign(sheet);
+      const nx = -dx * k, ny = -dy * k, nz = Math.sign(sheet);
+      const l = Math.hypot(nx, ny, nz);
+      return [nx / l, ny / l, nz / l];
+    };
+    const sway = (_u: number, v: number): number => 0.12 + 0.3 * v * v;
+    const quad = (pts: [number, number][], sheet: number, dz = 0): void => {
+      const p = pts.map(([u, v]): Vec3 => {
+        const q = at(u, v, sheet);
+        return [q[0], q[1], q[2] + dz];
+      });
+      face(b, p, pts.map(([u, v]) => normal(u, v, sheet)));
+    };
+    b.with({ ink: 'sail', pattern: PATTERN.none, sway: (_x, y) => sway(0, Math.min(1, Math.max(0, -y / H))) }, () => {
       for (let j = 0; j < rows; j++) {
         b.setColor(j === 4 ? PALETTE.red : CANVAS);
         for (let i = 0; i < cols; i++) {
           if (rents.some((r) => i >= r.i0 && i <= r.i1 && j >= r.j0 && j <= r.j1)) continue;
           const u0 = i / cols, u1 = (i + 1) / cols, v0 = j / rows, v1 = (j + 1) / rows;
-          b.quad(at(u0, v0, 1), at(u0, v1, 1), at(u1, v1, 1), at(u1, v0, 1));
-          b.quad(at(u1, v0, -1), at(u1, v1, -1), at(u0, v1, -1), at(u0, v0, -1));
+          for (const sheet of [1, -1]) quad([[u0, v0], [u0, v1], [u1, v1], [u1, v0]], sheet);
         }
       }
       // Each rent: the cloth between its box and a ragged hole (eight points round the box, each pulled a
@@ -125,8 +163,7 @@ export function sailMesh(torn = 0): MeshData {
         const hole = box.map(([u, v], k): [number, number] => [um + (u - um) * r.pull[k]!, vm + (v - vm) * r.pull[k]!]);
         for (let k = 0; k < 8; k++) {
           const a = box[k]!, c = box[(k + 1) % 8]!, d = hole[(k + 1) % 8]!, e = hole[k]!;
-          b.quad(at(a[0], a[1], 1), at(e[0], e[1], 1), at(d[0], d[1], 1), at(c[0], c[1], 1));
-          b.quad(at(c[0], c[1], -1), at(d[0], d[1], -1), at(e[0], e[1], -1), at(a[0], a[1], -1));
+          for (const sheet of [1, -1]) quad([a, e, d, c], sheet);
         }
         // The torn cloth hanging from the hole's head, a darker tone, a little off the sail.
         b.setColor(FLAP);
@@ -136,29 +173,39 @@ export function sailMesh(torn = 0): MeshData {
         b.tri(lift(at(h2[0], h2[1], 1), 0.02), lift(at(tip[0], tip[1], 1), 0.05), lift(at(h0[0], h0[1], 1), 0.02));
       }
     });
-    // Two seams in pencil, down the cloth.
-    b.with({ color: SEAM, ink: 'seams', pattern: PATTERN.none }, () => {
-      for (const u of [1 / 3, 2 / 3]) {
+    // Five seams in pencil down the cloth, one between each two cloths (on the mesh's own columns, so no seam
+    // ever sinks into the cloth's facets): their curve draws the belly.
+    b.with({ color: SEAM, ink: 'seams', pattern: PATTERN.none, sway: (_x, y) => sway(0, Math.min(1, Math.max(0, -y / H))) }, () => {
+      for (let c = 1; c < cols; c++) {
+        const u = c / cols;
         for (let j = 0; j < rows; j++) {
           const v0 = j / rows, v1 = (j + 1) / rows;
-          for (const sheet of [1.6, -1.6]) {
-            const a = at(u - 0.006, v0, sheet), c = at(u + 0.006, v1, sheet);
-            b.quad(a, [a[0], c[1], c[2]], c, [c[0], a[1], a[2]]);
-          }
+          if (rents.some((r) => u * cols > r.i0 - 0.01 && u * cols < r.i1 + 1.01 && j >= r.j0 && j <= r.j1)) continue;
+          for (const sheet of [2.5, -2.5]) quad([[u - 0.006, v0], [u - 0.006, v1], [u + 0.006, v1], [u + 0.006, v0]], sheet);
         }
       }
     });
-    b.with({ color: RAMPS.wood[5]!, ink: 'yard' }, () => stick(b, [-W - 0.06, 0.02, 0], [W + 0.06, 0.02, 0], 0.045));
+    if (yard) b.with({ color: RAMPS.wood[5]!, ink: 'yard' }, () => stick(b, [-W - 0.06, 0.02, 0], [W + 0.06, 0.02, 0], 0.045));
     return b.build();
   });
 }
 
-/** The furled sail: a bundle lashed along the yard, and the yard. */
-export function furlMesh(): MeshData {
+/** Her yard alone (the mended boat's: its own instance, braced with the sail and never squeezed with it). */
+export function yardMesh(): MeshData {
   boatMesh();
-  return cached('voyage-furl-2', () => {
-    const b = new MeshBuilder({ ink: 'voyage-furl' });
+  return cached('voyage-yard', () => {
+    const b = new MeshBuilder({ ink: 'voyage-yard' });
     b.with({ color: RAMPS.wood[5]!, ink: 'yard' }, () => stick(b, [-RIG.half - 0.06, 0.02, 0], [RIG.half + 0.06, 0.02, 0], 0.045));
+    return b.build();
+  });
+}
+
+/** The furled sail: a bundle lashed along the yard, and the yard (`yard` false: the bundle alone). */
+export function furlMesh(yard = true): MeshData {
+  boatMesh();
+  return cached(yard ? 'voyage-furl-2' : 'voyage-furl-bare', () => {
+    const b = new MeshBuilder({ ink: 'voyage-furl' });
+    if (yard) b.with({ color: RAMPS.wood[5]!, ink: 'yard' }, () => stick(b, [-RIG.half - 0.06, 0.02, 0], [RIG.half + 0.06, 0.02, 0], 0.045));
     b.with({ color: CANVAS, ink: 'furl', pattern: PATTERN.none }, () => stick(b, [-RIG.half * 0.95, -0.07, 0.04], [RIG.half * 0.95, -0.07, 0.04], 0.11, 0.1));
     b.with({ color: RAMPS.wood[5]!, ink: 'gaskets' }, () => {
       for (const x of [-0.5, -0.17, 0.17, 0.5]) stick(b, [x * RIG.half * 1.6, -0.02, 0.04], [x * RIG.half * 1.6, -0.13, 0.04], 0.12, 0.012);
@@ -204,7 +251,7 @@ export function lanternMesh(lit = true): MeshData {
 export function dinghyMesh(): MeshData {
   return cached('voyage-dinghy', () => {
     const b = new MeshBuilder({ ink: 'voyage-dinghy' });
-    const spec = { ...fishingBoatSpec(), sole: 0.05 };
+    const spec = { ...hopeSpec(), sole: 0.05 };
     const hull = drawHull(b, spec, { bottom: PALETTE.redDark, topsides: PALETTE.white, strake: RAMPS.roof[0]!, rail: RAMPS.wood[5]!, inside: RAMPS.wood[2]!, sole: RAMPS.wood[3]! });
     b.with({ color: RAMPS.wood[4]!, ink: 'thwarts' }, () => thwart(b, hull, 0.45, 0.05, hull.sheer(0.45) - 0.03));
     b.with({ color: RAMPS.wood[5]!, ink: 'oars' }, () => {

@@ -36,7 +36,7 @@ import { sayAtSea, seaOf, type SeaLine } from '@/life/lights/sea/show';
 import { rough } from '@/life/lights/view';
 import { arc } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
-import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
+import { hopeSpec } from '@/parts/lights/hope';
 import { flat, hullShape, stick } from '@/parts/actors/boats/hull';
 import { tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
@@ -115,7 +115,7 @@ const HER_HOLES = [0.56, 0.3, 0.76] as const;
 function herHolesMesh(n: number): MeshData {
   return cached(`duel-her-holes:${n}`, () => {
     const b = new MeshBuilder({ ink: `duel-holes-${n}` });
-    const hull = hullShape(fishingBoatSpec());
+    const hull = hullShape(hopeSpec());
     b.at(scaling(WRECK_SCALE), () => {
       for (let k = 0; k < Math.min(n, HER_HOLES.length); k++) {
         const t = HER_HOLES[k]!;
