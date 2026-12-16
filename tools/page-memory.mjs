@@ -288,6 +288,32 @@ try {
     }
   });
   await ctx.addInitScript(hookGl);
+  // --big-buffers mb: every typed array or ArrayBuffer of at least mb made by the page's own thread, by where.
+  if (flags['big-buffers']) {
+    await ctx.addInitScript((min) => {
+      const seen = new Map();
+      window.__bigBuffers = () => [...seen].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 25);
+      const note = (bytes) => {
+        if (bytes < min) return;
+        const at = (new Error().stack ?? '').split('\n').slice(3, 7).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\/assets\//, '').replace(/\)$/, '')).join(' < ');
+        const r = seen.get(at) ?? { bytes: 0, n: 0 };
+        r.bytes += bytes;
+        r.n++;
+        seen.set(at, r);
+      };
+      for (const name of ['Float32Array', 'Float64Array', 'Uint8Array', 'Uint8ClampedArray', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array', 'ArrayBuffer']) {
+        const Base = window[name];
+        const Hooked = class extends Base {
+          constructor(...a) {
+            super(...a);
+            note(this.byteLength);
+          }
+        };
+        Object.defineProperty(Hooked, 'name', { value: name });
+        window[name] = Hooked;
+      }
+    }, Number(flags['big-buffers']) * 1048576);
+  }
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
@@ -346,7 +372,7 @@ try {
     const g = await page.evaluate(() => window.__gpuSum?.() ?? null);
     const r = await rss();
     const q = await page.evaluate(() => window.__lc?.quality?.()?.level ?? null);
-    rows.push(`  ${String(s).padStart(4)} s  heap ${MB(u.usedSize).padStart(7)}  gpu ${g ? MB(g.total).padStart(7) : '      ?'} (tex ${g ? MB(g.tex) : '?'} in ${g?.nTex}, rb ${g ? MB(g.rbs) : '?'}, buffers ${g ? MB(g.bufs) : '?'} in ${g?.nBuf}, canvas ${g ? MB(g.canv) : '?'})  renderer ${MB(r.renderer ?? 0)}  gpu process ${MB(r.GPU ?? 0)}  level ${q}`);
+    rows.push(`  ${String(s).padStart(4)} s  heap ${MB(u.usedSize).padStart(7)} (+${MB(u.backingStorageSize ?? 0)} buffers)  gpu ${g ? MB(g.total).padStart(7) : '      ?'} (tex ${g ? MB(g.tex) : '?'} in ${g?.nTex}, rb ${g ? MB(g.rbs) : '?'}, buffers ${g ? MB(g.bufs) : '?'} in ${g?.nBuf}, canvas ${g ? MB(g.canv) : '?'})  renderer ${MB(r.renderer ?? 0)}  gpu process ${MB(r.GPU ?? 0)}  level ${q}`);
     peak.heap = Math.max(peak.heap, u.usedSize);
     peak.stores = Math.max(peak.stores, u.backingStorageSize ?? 0);
     peak.renderer = Math.max(peak.renderer, r.renderer ?? 0);
@@ -365,6 +391,10 @@ try {
   console.log(`  LIVE at the end (after a collection): js heap ${MB(live.usedSize)}`);
   console.log(`  PEAK: js heap ${MB(peak.heap)}, graphics ${MB(peak.gpu)}, renderer resident ${MB(peak.renderer)}, gpu process resident ${MB(peak.gpuProc)}`);
   if (atPeak) console.log('  biggest on the card at the peak:\n' + atPeak.big.map(([b, k]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
+  if (flags['big-buffers']) {
+    const big = await page.evaluate(() => window.__bigBuffers?.() ?? []);
+    console.log('  big buffers made, by where (total, count):\n' + big.map(([k, r]) => `    ${MB(r.bytes).padStart(7)} ×${String(r.n).padStart(4)}  ${k}`).join('\n'));
+  }
   if (errors.length) console.log(`  errors ${errors.length}: ${errors[0]}`);
   if (flags.chunks) {
     const local = [...new Set(scripts)].filter((u) => u.includes(`127.0.0.1:${port}`));

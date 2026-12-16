@@ -159,13 +159,18 @@ function groundOf(plan: ShapePlan, asked?: Asked): Ground {
   };
   // Everything the ground reads of the town (the rest is the island's own) is one of two questions: is
   // this corner squared, and does something stand in this column. Both are noted (see Asked).
-  const corners = new Uint8Array((SIZE_X + 1) * (SIZE_Z + 1) * (MAX_LEVEL + 1));
+  // (Platform 18) Noted a page of 4096 corners at a time, a page made when first asked: on the big world's 1024
+  // chart the whole table was 11.5 MB, made again for every few rows of a chunk streamed in (gigabytes a minute).
+  const corners: (Uint8Array | undefined)[] = [];
+  const cornersN = (SIZE_X + 1) * (SIZE_Z + 1) * (MAX_LEVEL + 1);
   const squaredAt = (q: number): boolean => {
-    let a = corners[q]!;
+    if (!(q >= 0 && q < cornersN)) return false; // off the table: never squared, as the whole table read it
+    const page = (corners[q >> 12] ??= new Uint8Array(4096));
+    let a = page[q & 4095]!;
     if (a === 0) {
       const vx = q % (SIZE_X + 1), vz = Math.floor(q / (SIZE_X + 1)) % (SIZE_Z + 1), level = Math.floor(q / ((SIZE_X + 1) * (SIZE_Z + 1)));
       const yes = mustSquare(t, w, vx - 1, vz - 1, level) || mustSquare(t, w, vx, vz - 1, level) || mustSquare(t, w, vx - 1, vz, level) || mustSquare(t, w, vx, vz, level);
-      corners[q] = a = yes ? 2 : 1;
+      page[q & 4095] = a = yes ? 2 : 1;
     }
     return a === 2;
   };

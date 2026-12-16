@@ -64,10 +64,33 @@ const fine = (): void => {
 /** Reading the field between samples can be this far out: the lane keeps that much extra room. */
 const MARGIN = 0.16;
 
+/**
+ * A distance field over the fine grid, kept only where it can differ from `reach`: round the scan box's obstacles
+ * as far as `reach` goes. (Platform 18: on the big world's 1024 chart the whole grid was 16 MB, filled, for every
+ * district's lane.) Everywhere else it reads `reach`, as the whole grid held there.
+ */
+interface Field {
+  i0: number;
+  j0: number;
+  w: number;
+  h: number;
+  reach: number;
+  data: Float32Array;
+}
+const fieldAt = (f: Field, i: number, j: number): number => {
+  const a = i - f.i0, b = j - f.j0;
+  return a < 0 || b < 0 || a >= f.w || b >= f.h ? f.reach : f.data[a + b * f.w]!;
+};
+
 /** How far every half-column grid point is from the nearest obstacle column (capped a little beyond what a lane needs). */
-function distanceField(obstacle: Uint8Array, reach: number): Float32Array {
+function distanceField(obstacle: Uint8Array, reach: number): Field {
   fine();
-  const field = new Float32Array(NX * NZ).fill(reach);
+  // Every grid point an obstacle of the box can lower (the bounds below, for the box's first and last columns).
+  const fi0 = Math.max(0, Math.floor((SCAN_X0 - reach) * FINE)), fi1 = Math.min(NX - 1, Math.ceil((SCAN_X1 + reach) * FINE));
+  const fj0 = Math.max(0, Math.floor((SCAN_Z0 - reach) * FINE)), fj1 = Math.min(NZ - 1, Math.ceil((SCAN_Z1 + reach) * FINE));
+  const fw = Math.max(0, fi1 - fi0 + 1), fh = Math.max(0, fj1 - fj0 + 1);
+  const box: Field = { i0: fi0, j0: fj0, w: fw, h: fh, reach, data: new Float32Array(fw * fh).fill(reach) };
+  const field = box.data;
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && obstacle[columnIndex(x, z)] === 1;
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
     for (let x = SCAN_X0; x < SCAN_X1; x++) {
@@ -87,11 +110,11 @@ function distanceField(obstacle: Uint8Array, reach: number): Float32Array {
       }
       if (!edge) {
         // Inside the land: nothing sails here; mark its own samples and move on.
-        for (let j = z * FINE; j <= (z + 1) * FINE; j++) for (let i = x * FINE; i <= (x + 1) * FINE; i++) field[i + j * NX] = 0;
+        for (let j = z * FINE; j <= (z + 1) * FINE; j++) for (let i = x * FINE; i <= (x + 1) * FINE; i++) field[i - fi0 + (j - fj0) * fw] = 0;
         continue;
       }
-      const i0 = Math.max(0, Math.floor((x - reach) * FINE)), i1 = Math.min(NX - 1, Math.ceil((x + 1 + reach) * FINE));
-      const j0 = Math.max(0, Math.floor((z - reach) * FINE)), j1 = Math.min(NZ - 1, Math.ceil((z + 1 + reach) * FINE));
+      const i0 = Math.max(0, Math.floor((x - reach) * FINE)), i1 = Math.min(fi0 + fw - 1, Math.ceil((x + 1 + reach) * FINE));
+      const j0 = Math.max(0, Math.floor((z - reach) * FINE)), j1 = Math.min(fj0 + fh - 1, Math.ceil((z + 1 + reach) * FINE));
       for (let j = j0; j <= j1; j++) {
         const pz = j / FINE;
         const ez = pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0;
@@ -99,20 +122,21 @@ function distanceField(obstacle: Uint8Array, reach: number): Float32Array {
           const px = i / FINE;
           const ex = px < x ? x - px : px > x + 1 ? px - x - 1 : 0;
           const d = Math.hypot(ex, ez);
-          if (d < field[i + j * NX]!) field[i + j * NX] = d;
+          const at = i - fi0 + (j - fj0) * fw;
+          if (d < field[at]!) field[at] = d;
         }
       }
     }
   }
-  return field;
+  return box;
 }
 
-function sample(field: Float32Array, x: number, z: number): number {
+function sample(field: Field, x: number, z: number): number {
   fine();
   const fx = Math.min(NX - 1.001, Math.max(0, x * FINE)), fz = Math.min(NZ - 1.001, Math.max(0, z * FINE));
   const i = Math.floor(fx), j = Math.floor(fz);
   const tx = fx - i, tz = fz - j;
-  const a = field[i + j * NX]!, b = field[i + 1 + j * NX]!, c = field[i + (j + 1) * NX]!, d = field[i + 1 + (j + 1) * NX]!;
+  const a = fieldAt(field, i, j), b = fieldAt(field, i + 1, j), c = fieldAt(field, i, j + 1), d = fieldAt(field, i + 1, j + 1);
   return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
 }
 

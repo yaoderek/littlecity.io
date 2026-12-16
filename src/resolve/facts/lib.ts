@@ -139,7 +139,6 @@ export function edgeCellsOf(cells: readonly CellKey[]): CellKey[] {
 
 /** A per-column distance field (4-connected steps). NONE where no source is reachable. */
 export interface ColumnDistance {
-  readonly grid: Uint16Array;
   /** Steps from column (x, z) to the nearest source column; NONE off the map or with no source. */
   at(x: number, z: number): number;
 }
@@ -150,21 +149,27 @@ const queues: Int32Array[] = [];
 let queueDepth = 0;
 
 export function columnDistance(isSource: (x: number, z: number) => boolean): ColumnDistance {
-  const grid = new Uint16Array(SIZE_X * SIZE_Z).fill(NONE);
+  // (Platform 18) The grid is the scan box's, not the map's: a district of the big world's 1024 chart made a 2 MB
+  // grid (filled, so all of it touched) for each distance, five or more a district. Outside the box the map's
+  // grid only ever held NONE, and so does `at`.
+  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1;
+  const bw = Math.max(0, X1 - X0), bh = Math.max(0, Z1 - Z0);
+  const n = bw * bh;
+  const grid = new Uint16Array(n).fill(NONE);
   // (Perf, Lights: the queue is a typed array kept between calls, and nothing is made per column: on a 256
   // world this made about 8 MB of garbage an edit. A column is queued once at most, so n is room enough; one
   // kept per depth of call, for an isSource that asks another distance.)
-  const n = SIZE_X * SIZE_Z;
   let queue = queues[queueDepth];
-  if (!queue || queue.length !== n) queue = queues[queueDepth] = new Int32Array(n);
+  if (!queue || queue.length < n) queue = queues[queueDepth] = new Int32Array(n);
   queueDepth++;
   let tail = 0;
   try {
-    for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
-      for (let x = SCAN_X0; x < SCAN_X1; x++) {
+    for (let z = Z0; z < Z1; z++) {
+      for (let x = X0; x < X1; x++) {
         if (isSource(x, z)) {
-          grid[columnIndex(x, z)] = 0;
-          queue[tail++] = columnIndex(x, z);
+          const j = (z - Z0) * bw + (x - X0);
+          grid[j] = 0;
+          queue[tail++] = j;
         }
       }
     }
@@ -173,28 +178,28 @@ export function columnDistance(isSource: (x: number, z: number) => boolean): Col
   }
   for (let q = 0; q < tail; q++) {
     const i = queue[q]!;
-    const x = i % SIZE_X;
-    const z = (i / SIZE_X) | 0;
+    const x = i % bw;
+    const z = (i / bw) | 0;
     const d = grid[i]! + 1;
     // Within the scan box (the whole map, or one district of a big world).
-    if (x > SCAN_X0 && grid[i - 1]! > d) {
+    if (x > 0 && grid[i - 1]! > d) {
       grid[i - 1] = d;
       queue[tail++] = i - 1;
     }
-    if (x < SCAN_X1 - 1 && grid[i + 1]! > d) {
+    if (x < bw - 1 && grid[i + 1]! > d) {
       grid[i + 1] = d;
       queue[tail++] = i + 1;
     }
-    if (z > SCAN_Z0 && grid[i - SIZE_X]! > d) {
-      grid[i - SIZE_X] = d;
-      queue[tail++] = i - SIZE_X;
+    if (z > 0 && grid[i - bw]! > d) {
+      grid[i - bw] = d;
+      queue[tail++] = i - bw;
     }
-    if (z < SCAN_Z1 - 1 && grid[i + SIZE_X]! > d) {
-      grid[i + SIZE_X] = d;
-      queue[tail++] = i + SIZE_X;
+    if (z < bh - 1 && grid[i + bw]! > d) {
+      grid[i + bw] = d;
+      queue[tail++] = i + bw;
     }
   }
-  return { grid, at: (x, z) => (inColumnBounds(x, z) ? grid[columnIndex(x, z)]! : NONE) };
+  return { at: (x, z) => (x >= X0 && x < X1 && z >= Z0 && z < Z1 ? grid[(z - Z0) * bw + (x - X0)]! : NONE) };
 }
 
 /** Groups items into a Map of lists. */

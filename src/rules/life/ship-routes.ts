@@ -209,7 +209,9 @@ const TILE = 16;
 export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
   fine();
   const nx = NX, nz = NZ;
-  const dist = new Float32Array(nx * nz).fill(REACH);
+  // (Platform 18) Not filled here: a tile fills its own samples when first worked out, and nothing reads a sample
+  // before its tile is (`need`). On the big world's 1024 chart the fill wrote all 16 MB of every field.
+  const dist = new Float32Array(nx * nz);
   const tilesX = Math.ceil(SIZE_X / TILE), tilesZ = Math.ceil(SIZE_Z / TILE);
   const done = new Uint8Array(tilesX * tilesZ);
   /** Each column: 0 not looked at yet, 1 open, 2 blocked all round, 3 blocked at the water's edge. */
@@ -266,6 +268,7 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
       for (let j = sj0; j <= sj1; j++) dist.set(from.dist.subarray(si0 + j * nx, si1 + 1 + j * nx), si0 + j * nx);
       return;
     }
+    for (let j = sj0; j <= sj1; j++) dist.fill(REACH, si0 + j * nx, si1 + 1 + j * nx);
     const cx0 = Math.max(x0s, tx * TILE - REACH - 1), cx1 = Math.min(x1s, (tx + 1) * TILE + REACH + 1);
     const cz0 = Math.max(z0s, tz * TILE - REACH - 1), cz1 = Math.min(z1s, (tz + 1) * TILE + REACH + 1);
     for (let z = cz0; z < cz1; z++) {

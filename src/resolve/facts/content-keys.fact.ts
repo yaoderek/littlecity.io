@@ -77,47 +77,57 @@ export function saltKey(k: RegionKey, n: number): RegionKey {
 export const contentKeys = defineFact<ContentKeys>('contentKeys', (f) => buildContentKeys(f));
 
 function buildContentKeys(f: Facts): ContentKeys {
-  const n = SIZE_X * SIZE_Z;
-  const W = SIZE_X + 1;
-  const accA = new Int32Array(n);
-  const accB = new Int32Array(n);
-  const add = (col: number, x1: number, x2: number, x3: number, x4: number, x5: number, x6: number): void => {
+  // (Platform 18) Every table is the scan box's, not the map's: on the big world's 1024 chart each district's
+  // facts made four whole-map tables (16 MB) for the few thousand columns they read. Read outside the box the
+  // tables answer what the whole-map ones held there: nothing (0).
+  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1;
+  const bw = Math.max(0, X1 - X0), bh = Math.max(0, Z1 - Z0);
+  const accA = new Int32Array(bw * bh);
+  const accB = new Int32Array(bw * bh);
+  const add = (x: number, z: number, x1: number, x2: number, x3: number, x4: number, x5: number, x6: number): void => {
+    if (x < X0 || x >= X1 || z < Z0 || z >= Z1) return; // never read
     let a = mix(mix(mix(mix(mix(mix(SEED_A, x1), x2), x3), x4), x5), x6);
     let b = mix(mix(mix(mix(mix(mix(SEED_B, x6), x5), x4), x3), x2), x1);
     a = fmix(a);
     b = fmix(b);
-    accA[col] = (accA[col]! + a) | 0;
-    accB[col] = (accB[col]! + b) | 0;
+    const j = (z - Z0) * bw + (x - X0);
+    accA[j] = (accA[j]! + a) | 0;
+    accB[j] = (accB[j]! + b) | 0;
   };
   const { world, kinds, structureAt, floorAt, edgeAt } = f;
   for (const [c, block] of world.blocks) {
     const sid = structureAt.get(c);
-    add(columnIndex(keyX(c), keyZ(c)), 1, c, code(block.kind) * 64 + block.color, block.rot + (block.style ?? 0) * 8 + (block.ruin ?? 0) * 128, code(kinds.get(c)), sid === undefined ? -1 : sid);
+    add(keyX(c), keyZ(c), 1, c, code(block.kind) * 64 + block.color, block.rot + (block.style ?? 0) * 8 + (block.ruin ?? 0) * 128, code(kinds.get(c)), sid === undefined ? -1 : sid);
   }
   // Resolved kinds of cells with no placed block (none today; cheap insurance).
   if (kinds.size !== world.blocks.size) {
-    for (const [c, k] of kinds) if (!world.blocks.has(c)) add(columnIndex(keyX(c), keyZ(c)), 2, c, code(k), structureAt.get(c) ?? -1, 0, 0);
+    for (const [c, k] of kinds) if (!world.blocks.has(c)) add(keyX(c), keyZ(c), 2, c, code(k), structureAt.get(c) ?? -1, 0, 0);
   }
-  for (const [c, k] of world.floors) add(columnIndex(keyX(c), keyZ(c)), 3, c, code(k), floorAt.get(c) ?? -1, 0, 0);
+  for (const [c, k] of world.floors) add(keyX(c), keyZ(c), 3, c, code(k), floorAt.get(c) ?? -1, 0, 0);
   for (const [e, k] of world.edges) {
     const c = e >> 1;
-    add(columnIndex(keyX(c), keyZ(c)), 4, e, code(k), edgeAt.get(e) ?? -1, 0, 0);
+    add(keyX(c), keyZ(c), 4, e, code(k), edgeAt.get(e) ?? -1, 0, 0);
   }
   const t = f.terrain;
   const seed = world.seed | 0;
-  // Prefix XOR tables, (SIZE_X + 1) × (SIZE_Z + 1), row z + 1 and column x + 1 hold column (x, z).
-  const pa = new Int32Array(W * (SIZE_Z + 1));
-  const pb = new Int32Array(W * (SIZE_Z + 1));
-  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
-    for (let x = SCAN_X0; x < SCAN_X1; x++) {
+  // Prefix XOR tables: prefix row z + 1 and column x + 1 hold column (x, z). Only prefix columns X0..X1 and rows
+  // Z0..Z1 are kept (W wide); every other entry of the whole-map table stayed 0.
+  const W = bw + 1;
+  const pa = new Int32Array(W * (bh + 1));
+  const pb = new Int32Array(W * (bh + 1));
+  for (let z = Z0; z < Z1; z++) {
+    for (let x = X0; x < X1; x++) {
       const col = columnIndex(x, z);
-      const ha = fmix(mix(mix(mix(mix(mix(SEED_A, seed), col), t.height[col]!), t.material[col]!), accA[col]!));
-      const hb = fmix(mix(mix(mix(mix(mix(SEED_B, accB[col]!), t.material[col]!), t.height[col]!), col), seed));
-      const i = (z + 1) * W + x + 1;
+      const j = (z - Z0) * bw + (x - X0);
+      const ha = fmix(mix(mix(mix(mix(mix(SEED_A, seed), col), t.height[col]!), t.material[col]!), accA[j]!));
+      const hb = fmix(mix(mix(mix(mix(mix(SEED_B, accB[j]!), t.material[col]!), t.height[col]!), col), seed));
+      const i = (z + 1 - Z0) * W + x + 1 - X0;
       pa[i] = ha ^ pa[i - 1]! ^ pa[i - W]! ^ pa[i - W - 1]!;
       pb[i] = hb ^ pb[i - 1]! ^ pb[i - W]! ^ pb[i - W - 1]!;
     }
   }
+  /** The whole-map prefix table's entry at prefix column px, row pz. */
+  const at = (p: Int32Array, px: number, pz: number): number => (px < X0 || px > X1 || pz < Z0 || pz > Z1 ? 0 : p[(pz - Z0) * W + px - X0]!);
   const keys: ContentKeys = {
     region(x0, z0, x1, z1, out) {
       x0 = Math.max(0, x0);
@@ -128,12 +138,8 @@ function buildContentKeys(f: Facts): ContentKeys {
         out.a = out.b = 0;
         return out;
       }
-      const i11 = (z1 + 1) * W + x1 + 1;
-      const i01 = (z1 + 1) * W + x0;
-      const i10 = z0 * W + x1 + 1;
-      const i00 = z0 * W + x0;
-      out.a = pa[i11]! ^ pa[i01]! ^ pa[i10]! ^ pa[i00]!;
-      out.b = pb[i11]! ^ pb[i01]! ^ pb[i10]! ^ pb[i00]!;
+      out.a = at(pa, x1 + 1, z1 + 1) ^ at(pa, x0, z1 + 1) ^ at(pa, x1 + 1, z0) ^ at(pa, x0, z0);
+      out.b = at(pb, x1 + 1, z1 + 1) ^ at(pb, x0, z1 + 1) ^ at(pb, x1 + 1, z0) ^ at(pb, x0, z0);
       return out;
     },
     around(cells, reach, out, edges) {
