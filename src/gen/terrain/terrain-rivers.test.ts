@@ -5,12 +5,12 @@
 
 import { afterAll, describe, expect, test } from "vitest";
 import { rand } from "@/core/rand";
-import { setMapSize, SIZE_X } from "@/core/grid";
+import { CHUNK, setMapSize, SIZE_X } from "@/core/grid";
 import type { Terrain } from "@/core/world";
 import { deriveTerrain, LAND_MAX } from "@/terrain/land";
 import { generateTerrain } from "@/terrain/terrain";
 import { MAT_RIVER } from "@/terrain/terrain2";
-import { riverFieldForTest, riverWays } from "./terrain.gen";
+import { riverFieldForTest, riversLeft, riverWays } from "./terrain.gen";
 
 afterAll(() => setMapSize(48));
 
@@ -18,6 +18,32 @@ const clone = (t: Terrain): Terrain => ({
   seed: t.seed,
   height: t.height.slice(),
   material: t.material.slice(),
+});
+
+describe("(Platform 22) a big map's river field, filled in where the chunks ask", () => {
+  test("chunk by chunk, in a scattered order: each chunk's columns as the whole field, at once; and whole at the end", () => {
+    for (let s = 1; s <= 3; s++) {
+      const base = riverMap(s);
+      const whole = riverFieldForTest(base, true)!;
+      const t: Terrain = { ...base };
+      const n = SIZE_X / CHUNK;
+      const order = [...Array(n * n).keys()].sort((a, b) => rand(s, "order", a) - rand(s, "order", b));
+      for (const k of order) {
+        const cx = k % n, cz = Math.floor(k / n);
+        const box = [cx * CHUNK - 3, cz * CHUNK - 3, cx * CHUNK + CHUNK + 2, cz * CHUNK + CHUNK + 2] as const;
+        const f = riverFieldForTest(t, false, box)!;
+        for (let z = Math.max(0, box[1]); z <= Math.min(SIZE_X - 1, box[3]); z++)
+          for (let x = Math.max(0, box[0]); x <= Math.min(SIZE_X - 1, box[2]); x++)
+            for (const g of ["riv", "fx", "fz"] as const) {
+              const i = x + z * SIZE_X;
+              if (f[g][i] !== whole[g][i]) expect(f[g][i], `seed ${s} chunk ${cx},${cz} ${g} at ${x},${z}`).toBe(whole[g][i]);
+            }
+      }
+      expect(riversLeft(t)).toBe(0);
+      const f = riverFieldForTest(t)!;
+      for (const g of ["riv", "fx", "fz"] as const) expect(f[g]).toEqual(whole[g]);
+    }
+  });
 });
 
 describe("the river field kept is the field worked out whole", () => {
@@ -51,26 +77,7 @@ function drags(
   let kept = 0,
     rivers = 0;
   for (let s = 1; s <= maps; s++) {
-    setMapSize(48);
-    // Islands with rivers among the first seeds.
-    const parts: Terrain[] = [];
-    for (let k = 0; parts.length < 4 && k < 200; k++) {
-      const t = generateTerrain(s * 1000 + k, 2);
-      if (t.material.some((m) => m === MAT_RIVER)) parts.push(t);
-    }
-    setMapSize(160);
-    const height = new Uint8Array(160 * 160),
-      material = new Uint8Array(160 * 160);
-    parts.forEach((p, k) => {
-      const ox = 16 + (k % 2) * 64,
-        oz = 16 + Math.floor(k / 2) * 64;
-      for (let z = 0; z < 48; z++)
-        for (let x = 0; x < 48; x++) {
-          height[ox + x + (oz + z) * 160] = p.height[x + z * 48]!;
-          material[ox + x + (oz + z) * 160] = p.material[x + z * 48]!;
-        }
-    });
-    const base: Terrain = { seed: s, height, material };
+    const base = riverMap(s);
     const edits = new Map<number, number>();
     const heights = base.height.slice();
     let last = riverFieldForTest(base);
@@ -131,4 +138,28 @@ function drags(
     }
   }
   return { kept, rivers };
+}
+
+/** (Platform 22) A 160 map with four islands that have rivers (the seed's first ones), 64 apart. */
+function riverMap(s: number): Terrain {
+    setMapSize(48);
+    // Islands with rivers among the first seeds.
+    const parts: Terrain[] = [];
+    for (let k = 0; parts.length < 4 && k < 200; k++) {
+      const t = generateTerrain(s * 1000 + k, 2);
+      if (t.material.some((m) => m === MAT_RIVER)) parts.push(t);
+    }
+    setMapSize(160);
+    const height = new Uint8Array(160 * 160),
+      material = new Uint8Array(160 * 160);
+    parts.forEach((p, k) => {
+      const ox = 16 + (k % 2) * 64,
+        oz = 16 + Math.floor(k / 2) * 64;
+      for (let z = 0; z < 48; z++)
+        for (let x = 0; x < 48; x++) {
+          height[ox + x + (oz + z) * 160] = p.height[x + z * 48]!;
+          material[ox + x + (oz + z) * 160] = p.material[x + z * 48]!;
+        }
+    });
+    return { seed: s, height, material };
 }

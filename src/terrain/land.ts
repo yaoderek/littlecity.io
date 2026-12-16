@@ -132,6 +132,16 @@ export function deriveTerrain(base: Terrain, edits: TerrainEdits, whole = false)
  * no edits, the base's own heights with the materials deriveTerrain gives them (a generated pond's water may differ).
  */
 export function warmIsland(w: Pick<World, 'terrainEdits'>, t: Terrain): void {
+  const steps = warmIslandSteps(w, t);
+  while (!steps.next().done);
+}
+
+/**
+ * (Platform 22) warmIsland a part at a time: on the 1024 chart it was one 45 to 55 ms piece of work; the district
+ * resolver runs a part a poll (src/resolve/districts.ts). A part run after the island was derived meanwhile (a dab
+ * came first) does nothing more.
+ */
+export function* warmIslandSteps(w: Pick<World, 'terrainEdits'>, t: Terrain): Generator<void, void> {
   const base = baseOf(t);
   if (lastDerived?.base === base) return;
   const edits = w.terrainEdits;
@@ -140,8 +150,16 @@ export function warmIsland(w: Pick<World, 'terrainEdits'>, t: Terrain): void {
     return;
   }
   const h = base.height.slice();
-  const { material, sea } = deriveMaterials(base, h, new Uint8Array(N));
-  lastDerived = { base, terrain: { seed: base.seed, height: h, material }, sea };
+  const steps = deriveMaterialsSteps(base, h, new Uint8Array(N));
+  for (;;) {
+    const r = steps.next();
+    if (r.done) {
+      // (Derived meanwhile by a dab: that one is newer.)
+      if (lastDerived?.base !== base) lastDerived = { base, terrain: { seed: base.seed, height: h, material: r.value.material }, sea: r.value.sea };
+      return;
+    }
+    yield;
+  }
 }
 
 /** (Platform 19b) How many islands were derived round the moved columns, and how many whole (land-near.test.ts). */
@@ -541,12 +559,22 @@ function baseShut(base: Terrain): Uint8Array {
 }
 
 function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): { material: Uint8Array; sea: Uint8Array } {
+  const steps = deriveMaterialsSteps(base, h, changed);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** (Platform 22) deriveMaterials a part at a time (each under 20 ms on the 1024 chart): warmIsland's, spread over polls. */
+function* deriveMaterialsSteps(base: Terrain, h: Uint8Array, changed: Uint8Array): Generator<void, { material: Uint8Array; sea: Uint8Array }> {
   const bh = base.height;
   const bm = base.material;
   const m = bm.slice();
 
   // ── water: sea, river or pond ──
   const water = components((i) => h[i] === 0);
+  yield;
   const seaLabels = new Set<number>();
   for (let x = 0; x < SIZE_X; x++) {
     for (const z of [0, SIZE_Z - 1]) {
@@ -572,7 +600,9 @@ function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): { m
     if (l < 0) continue;
     if (baseRiver(i) || runs.sizes[l]! >= 3) runRiver[l] = 1;
   }
+  yield;
   const shut = baseShut(base);
+  yield;
   const sea = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     if (h[i] !== 0) continue;
@@ -597,6 +627,7 @@ function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): { m
       }
     }
   }
+  yield;
   const rules = landRules(base, h, m);
   for (let i = 0; i < N; i++) {
     if (!dirty[i] || h[i] === 0) continue;

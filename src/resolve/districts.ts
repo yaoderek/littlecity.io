@@ -34,7 +34,7 @@ import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, typ
 import { hashCombine } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
-import { islandOf, warmIsland } from '@/terrain/land';
+import { islandOf, warmIslandSteps } from '@/terrain/land';
 import type { ResolveOptions } from './engine/api';
 import { createFacts, type Fact } from './facts/api';
 import { dressingRules, dressingRuleSteps, resolveShape, resolveShapeSteps } from './index';
@@ -490,6 +490,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    * ready (warmIsland), so the land tools' first dab is worked out round the moved columns, not over the whole chart.
    */
   let warmed = lends;
+  /** (Platform 22) The warming under way, a part a poll. */
+  let warming: Generator<void, void> | null = null;
   return {
     update(world) {
       if (shape && shape.world === world && (!own || waiting.size === 0 || (own.keepVersion?.() ?? 0) === waitedAt)) return shape;
@@ -584,8 +586,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       }
       if (!fresh && !changed) {
         if (!warmed && focus && !near && !working && waiting.size === 0 && grown.length === 0) {
-          warmed = true;
-          warmIsland(shape.world, base);
+          warming ??= warmIslandSteps(shape.world, base);
+          if (warming.next().done) {
+            warmed = true;
+            warming = null;
+          }
         }
         return null;
       }
