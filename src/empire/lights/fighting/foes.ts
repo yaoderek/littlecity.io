@@ -201,9 +201,10 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
   const a = f.armed;
   if (!a || typeof a !== 'object') return null;
   const reach = finite(a.reach, NaN), lay = finite(a.lay, NaN), wait = finite(a.wait, NaN), reload = finite(a.reload, NaN);
-  if (![reach, lay, wait, reload].every((v) => v > 0)) return null;
+  // (Platform 17b: no lists made to check them; every foe is made again for each listing, many times a frame.)
+  if (!(reach > 0 && lay > 0 && wait > 0 && reload > 0)) return null;
   const h = f.home;
-  const home = h && typeof h === 'object' && [h.x, h.z].every(Number.isFinite) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
+  const home = h && typeof h === 'object' && Number.isFinite(h.x) && Number.isFinite(h.z) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
   return {
     armed: { reach, lay, wait, reload },
     boards: f.boards === true,

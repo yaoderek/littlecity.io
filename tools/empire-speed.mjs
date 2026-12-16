@@ -7,7 +7,7 @@
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
 //        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
-//        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s] [--warm]
+//        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s] [--warm] [--alloc]
 //
 // (Platform 17b) --memory: after the run, a collection, then the page's JS heap and its array buffers' backing
 // stores (the world map's buffer is one). --map s: then M pressed and s seconds waited, and with --shots the
@@ -271,7 +271,28 @@ try {
         return window.__speed.sailing;
       }, [sx, sz, Number(flags.fast ?? 0), ahead]);
     }
+    // (Platform 17b) --alloc: what the moving window allocates, by function (V8's sampling heap profiler: bytes
+    // allocated and not yet collected when sampled, a fair picture of the garbage made).
+    let alloc = null;
+    if (flags.alloc) {
+      alloc = await ctx.newCDPSession(page);
+      await alloc.send('HeapProfiler.enable');
+      await alloc.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+    }
     await page.waitForTimeout(seconds * 1000);
+    if (alloc) {
+      const { profile } = await alloc.send('HeapProfiler.stopSampling');
+      const by = new Map();
+      let total = 0;
+      const walk = (n) => {
+        const k = `${n.callFrame.functionName || '(anon)'} ${path.basename(n.callFrame.url || '')}:${n.callFrame.lineNumber + 1}`;
+        by.set(k, (by.get(k) ?? 0) + n.selfSize);
+        total += n.selfSize;
+        for (const c of n.children ?? []) walk(c);
+      };
+      walk(profile.head);
+      console.log(`  allocated while moving: ${(total / 1048576).toFixed(0)} MB sampled; top 30 by function:\n` + [...by].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, b]) => `    ${(b / 1048576).toFixed(1).padStart(7)} MB  ${k}`).join('\n'));
+    }
     if (sailProf) {
       const { profile } = await sailProf.send('Profiler.stop');
       if (flags['save-profile']) {

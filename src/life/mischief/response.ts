@@ -749,11 +749,12 @@ export function rebuildChain(given?: Director): RebuildChain {
       // Which buildings are being mended now.
       const mending = new Set<StructureId>();
       if (d.rebuild) {
-        for (const [cell, b] of shape.world.blocks) {
-          if (!b.ruin || !ruinMending(b.ruin)) continue;
+        // (Platform 17b: a frame's walk over every piece of the world, the Empire's whole chart, made no garbage.)
+        shape.world.blocks.forEach((b, cell) => {
+          if (!b.ruin || !ruinMending(b.ruin)) return;
           const sid = shape.structureAt.get(cell);
           if (sid !== undefined) mending.add(sid);
-        }
+        });
       }
       // Crews of buildings that are whole again (or the switch is off) go home.
       for (const [sid, crew] of sites) {

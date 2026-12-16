@@ -130,8 +130,8 @@ export interface WorldMapPass {
 
 /** Rows of the map painted a frame: about 2 ms on a laptop; the whole map (2048 rows) in about two seconds. */
 const ROWS_A_FRAME = 16;
-/** (Platform 17b) Rows of a whole new picture sent to the graphics card a frame (a 4096 picture in eight frames). */
-const BAND_ROWS = 512;
+/** (Platform 17b) Rows of a whole new picture sent to the graphics card a frame (a 4096 picture in 64 frames, about a second; 512 rows were a 33 ms upload). */
+const BAND_ROWS = 64;
 
 /**
  * (Platform 17b) Copies a small texture's pixels into the map's at (x, y) (the renderer's copyTextureToTexture). Given,
