@@ -3,6 +3,7 @@
 // at sea at once; nothing in Free build.
 
 import { describe, expect, test } from 'vitest';
+import { key } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
@@ -161,6 +162,28 @@ describe('settlers arriving', () => {
     expect(next).not.toBeNull();
     expect(Math.floor(next.shore.x) === Math.floor(first.shore.x) && Math.floor(next.shore.z) === Math.floor(first.shore.z)).toBe(false);
     expect(findLandfall(shape, cove, null, undefined, 9, { x: 20.5, z: 10.5 })).toEqual(first);
+  });
+
+  test('Sea 23: a dock on the water is no water for her: she never lands beside one nor comes in through it', () => {
+    const { shape } = run(null);
+    const cove = { x: 20, z: 3 };
+    const first = findLandfall(shape, cove, null)!;
+    // A run of docks out from that very shore, across her berth and her way in.
+    const terrain = flatTerrain(3);
+    const b = new TownBuilder(emptyWorld(3), terrain);
+    b.house(22, 10).house(26, 12).path(22, 11, 26, 11);
+    const sx = Math.floor(first.shore.x), sz = Math.floor(first.shore.z);
+    const dx = Math.sign(Math.round(first.berth.x - first.shore.x)), dz = Math.sign(Math.round(first.berth.z - first.shore.z));
+    for (let i = 1; i <= 4; i++) b.block('dock', sx + dx * i, 0, sz + dz * i);
+    const docked = resolveShape(b.world, terrain);
+    const lf = findLandfall(docked, cove, null)!;
+    expect(lf).not.toBeNull();
+    const dock = (x: number, z: number): boolean => b.world.blocks.has(key(Math.floor(x), 0, Math.floor(z)));
+    expect(dock(lf.berth.x, lf.berth.z)).toBe(false);
+    for (let s = 0; s <= FAR; s += 0.25) {
+      const u = s / FAR;
+      expect(dock(lf.berth.x + (lf.far.x - lf.berth.x) * u, lf.berth.z + (lf.far.z - lf.berth.z) * u)).toBe(false);
+    }
   });
 
   test('sailing in is timed with its easing (more time for the last columns)', () => {
