@@ -81,7 +81,11 @@ function cardIsPool(p: PoolMesh): void {
     const have = buf.bytes.subarray(0, want.length);
     expect(have.length, name).toBe(want.length);
     let same = true;
-    for (let i = 0; i < want.length && same; i++) same = have[i] === (name === 'slot' && pool.slotted === 0 ? 0 : want[i]);
+    if (name === 'slot') {
+      // The slots read are the live entries' (a retired range is collapsed, its slot never read; a pool with no slot
+      // reads the shared zeros).
+      for (const e of pool.entries.values()) for (let v = e.offset * 2; v < (e.offset + e.count) * 2 && same; v++) same = have[v] === want[v];
+    } else for (let i = 0; i < want.length && same; i++) same = have[i] === want[i];
     expect(same, `${name}: the card is the pool's`).toBe(true);
   }
 }
@@ -107,7 +111,12 @@ describe('a pool with its own buffers on the card (Platform 25)', () => {
           if (e) p.pool.setSlot(e, hash(seed, 'v', i) % 3);
         } else if (r < 87) p.pool.compact();
         else if (r < 88) p.pool.fit();
-        else if (r < 88.5 && i % 7 === 0) {
+        else if (r < 89) {
+          // Fitted a part a step, synced between steps as frames would.
+          const steps = p.pool.fitSteps(0.05, 200);
+          for (let st = steps.next(); !st.done; st = steps.next()) if (hash(seed, 'fs', i, st.done ? 1 : 0) % 3 === 0) p.sync();
+        }
+        else if (r < 89.5 && i % 7 === 0) {
           p.pool.release();
           keys.length = 0;
         }
