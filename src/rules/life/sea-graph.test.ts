@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { columnIndex, inScan, setMapSize, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { costAt, departureSteps, eagerSeaField, graphFrom, lazySeaField, planDeparture, prevAt, runToEnd, seaFieldUncached, type Graph, type HullSize, type Mooring, type SeaField } from './ship-routes';
+import { arrivalSteps, costAt, departureSteps, eagerSeaField, graphFrom, graphSteps, lazySeaField, planArrival, planDeparture, prevAt, runToEnd, seaFieldUncached, type Graph, type HullSize, type Mooring, type SeaField } from './ship-routes';
 
 /** A graph as it was before Platform 14c: costs and the columns before, over the whole map. */
 interface MapGraph {
@@ -239,5 +239,58 @@ describe('a way out worked in steps (Platform 09b)', () => {
     }
     expect(stepped).toBeGreaterThan(0);
     expect(found).toBeGreaterThan(4);
+  });
+});
+
+describe('a way in worked in steps (Platform 23)', () => {
+  it('is the very same voyage as planArrival asked whole, however many steps it was worked before', () => {
+    const h: HullSize = { stern: -1.6, bow: 2.4, halfBeam: 0.7 };
+    let stepped = 0, found = 0;
+    for (const size of [48, 96]) {
+      setMapSize(size);
+      for (let seed = 1; seed <= 4; seed++) {
+        const mask = islands(seed * 7 + size, size === 96 ? 10 : 5);
+        const at = openAt(seaFieldUncached(mask.slice()), seed);
+        const yaw = rand(seed, 'yaw') * Math.PI * 2;
+        const ox = Math.cos(yaw), oz = -Math.sin(yaw);
+        const m: Mooring = { x: at[0], z: at[1], yaw, wx: at[0] + ox * 0.4, wz: at[1] + oz * 0.4, ox, oz };
+        for (const avoid of [-1, seed % 4]) {
+          const whole = planArrival(seaFieldUncached(mask.slice()), h, m, 1.5, 0.35, 0.4, avoid);
+          for (const k of [0, 1, 3, 100]) {
+            const steps = arrivalSteps(seaFieldUncached(mask.slice()), h, m, 1.5, 0.35, 0.4, avoid);
+            let s = 0;
+            let v: ReturnType<typeof planArrival> | undefined;
+            for (; s < k; s++) {
+              const r = steps.next();
+              if (r.done) {
+                v = r.value;
+                break;
+              }
+            }
+            if (s > 0) stepped++;
+            expect(v === undefined ? runToEnd(steps) : v).toEqual(whole);
+          }
+          if (whole) found++;
+        }
+      }
+    }
+    expect(stepped).toBeGreaterThan(0);
+    expect(found).toBeGreaterThan(4);
+  });
+
+  it('a search of more than a part of the sea pauses, and finds the very same graph', () => {
+    setMapSize(96);
+    const field = seaFieldUncached(islands(3, 10));
+    const from = openAt(field, 2);
+    const steps = graphSteps(field, from, 0.9);
+    let n = 0, r = steps.next();
+    while (!r.done) {
+      n++;
+      r = steps.next();
+    }
+    expect(n).toBeGreaterThan(0);
+    const whole = graphFrom(seaFieldUncached(islands(3, 10)), from, 0.9);
+    expect([...r.value.cost]).toEqual([...whole.cost]);
+    expect([...r.value.prev]).toEqual([...whole.prev]);
   });
 });

@@ -8,6 +8,7 @@
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
 //        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
 //        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s] [--warm] [--alloc]
+//        [--dpr 2]   (Platform 23: the screen's pixel ratio, 1 by default)
 //
 // (Platform 17b) --memory: after the run, a collection, then the page's JS heap and its array buffers' backing
 // stores (the world map's buffer is one). --map s: then M pressed and s seconds waited, and with --shots the
@@ -66,7 +67,7 @@ await new Promise((resolve, reject) => {
 const browser = await launchBrowser();
 try {
   for (const name of names) {
-    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(flags.dpr ?? 1) });
     await ctx.addInitScript(() => {
       try {
         window.localStorage.setItem('lc:welcomed', '1');

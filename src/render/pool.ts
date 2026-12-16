@@ -105,6 +105,45 @@ export class VertexPool {
     return entry;
   }
 
+  /**
+   * (Platform 23) As put, for a mesh already packed a part at a time (`packSteps`): only copies here, so a big
+   * world's wonder of a million vertices goes in without the one long frame of packing it.
+   */
+  putPacked(key: string, hash: number, packed: Packed, slot?: number): PoolEntry {
+    const old = this.entries.get(key);
+    const keepSlot = slot ?? old?.slot ?? 0;
+    this.edits++;
+    if (old) {
+      this.retire(old);
+      if (old.slot !== 0) this.slotted--;
+      this.entries.delete(key);
+    }
+    const n = packed.count;
+    this.reserve(n);
+    const offset = this.count;
+    this.position.set(packed.position, offset * 3);
+    this.normal.set(packed.normal, offset * 4);
+    this.color.set(packed.color, offset * 4);
+    this.ink.set(packed.ink, offset * 2);
+    this.slot.fill(keepSlot, offset, offset + n);
+    const beams = packed.mist > 0, solid = packed.mist < n;
+    this.count += n;
+    const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid };
+    this.entries.set(key, entry);
+    if (keepSlot !== 0) this.slotted++;
+    if (beams) this.beamEntries++;
+    if (solid) this.solidEntries++;
+    if (n > 0) {
+      this.mark(this.dirty, offset, offset + n);
+      this.mark(this.slotDirty, offset, offset + n);
+      for (let a = 0; a < 3; a++) {
+        if (packed.min[a]! < this.min[a]!) this.min[a] = packed.min[a]!;
+        if (packed.max[a]! > this.max[a]!) this.max[a] = packed.max[a]!;
+      }
+    }
+    return entry;
+  }
+
   remove(key: string): boolean {
     const old = this.entries.get(key);
     if (!old) return false;
@@ -139,8 +178,11 @@ export class VertexPool {
     if (this.garbage === 0) return;
     const live = [...this.entries.values()].sort((a, b) => a.offset - b.offset);
     let at = 0;
+    /** (Platform 23) The first vertex that moved: what lies before it is as it was, on the card too. */
+    let from = -1;
     for (const e of live) {
       if (e.offset !== at) {
+        if (from < 0) from = at;
         this.position.copyWithin(at * 3, e.offset * 3, (e.offset + e.count) * 3);
         this.normal.copyWithin(at * 4, e.offset * 4, (e.offset + e.count) * 4);
         this.color.copyWithin(at * 4, e.offset * 4, (e.offset + e.count) * 4);
@@ -152,8 +194,17 @@ export class VertexPool {
     }
     this.count = at;
     this.garbage = 0;
-    this.dirty = at > 0 ? [[0, at]] : [];
-    this.slotDirty = at > 0 ? [[0, at]] : [];
+    // (Platform 23) Only the moved part goes to the card again (before, all of it: a big chunk's pool, tens of MB in
+    // one frame). Nothing is drawn past `count`, so the tail left behind needs nothing. Spans already marked before
+    // `from` stay (cut at it).
+    const end = from >= 0 ? from : at;
+    const keep = (list: Span[]): Span[] => {
+      const out = list.filter((d) => d[0] < end).map((d): Span => [d[0], Math.min(d[1], end)]);
+      if (from >= 0 && from < at) out.push([from, at]);
+      return out;
+    };
+    this.dirty = keep(this.dirty);
+    this.slotDirty = keep(this.slotDirty);
   }
 
   clear(): void {
@@ -191,6 +242,72 @@ export class VertexPool {
     this.generation++;
     this.dirty = [];
     this.slotDirty = [];
+  }
+
+  /**
+   * (Platform 23) As fit, a part a step for a big pool: the live entries copied into tight new arrays `part` vertices
+   * a step (each `next()` one part), put in place on the last. False if the pool changed meanwhile (nothing done) or
+   * was not worth it. A chunk's pool of two million vertices was 40 ms in one frame.
+   */
+  *fitSteps(share = 0.1, part = 131072): Generator<void, boolean, void> {
+    const edits = this.edits, generation = this.generation, live = this.count - this.garbage;
+    const changed = (): boolean => this.edits !== edits || this.generation !== generation || this.count - this.garbage !== live;
+    const spare = this.capacity - live;
+    if (spare <= MIN_CAPACITY || spare <= live * share) return false;
+    const entries = [...this.entries.values()].sort((a, b) => a.offset - b.offset);
+    const offsets: number[] = [];
+    let at = 0;
+    for (const e of entries) {
+      offsets.push(at);
+      at += e.count;
+    }
+    // One array at a time, made when its turn comes and filled `part` vertices a step: a big pool's five new arrays
+    // made and filled at once were 28 ms.
+    type Arr = Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>;
+    const copy = function* (old: Arr, size: number): Generator<void, Arr, void> {
+      const to = new (old.constructor as new (n: number) => Arr)(live * size);
+      let step = 0;
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i]!;
+        // (A wonder's one entry of a million vertices, a part at a time too.)
+        for (let v = 0; v < e.count; ) {
+          const n = Math.min(e.count - v, Math.max(1, part - step));
+          to.set(old.subarray((e.offset + v) * size, (e.offset + v + n) * size), (offsets[i]! + v) * size);
+          v += n;
+          step += n;
+          if (step >= part) {
+            step = 0;
+            yield;
+            if (changed()) return to;
+          }
+        }
+      }
+      yield;
+      return to;
+    };
+    const position = (yield* copy(this.position as Float32Array<ArrayBuffer>, 3)) as Float32Array<ArrayBuffer>;
+    if (changed()) return false;
+    const normal = (yield* copy(this.normal as Int8Array<ArrayBuffer>, 4)) as Int8Array<ArrayBuffer>;
+    if (changed()) return false;
+    const color = (yield* copy(this.color as Uint8Array<ArrayBuffer>, 4)) as Uint8Array<ArrayBuffer>;
+    if (changed()) return false;
+    const ink = (yield* copy(this.ink as Uint16Array<ArrayBuffer>, 2)) as Uint16Array<ArrayBuffer>;
+    if (changed()) return false;
+    const slot = (yield* copy(this.slot as Uint16Array<ArrayBuffer>, 1)) as Uint16Array<ArrayBuffer>;
+    if (changed()) return false;
+    entries.forEach((e, i) => (e.offset = offsets[i]!));
+    this.position = position;
+    this.normal = normal;
+    this.color = color;
+    this.ink = ink;
+    this.slot = slot;
+    this.count = at;
+    this.garbage = 0;
+    this.capacity = at;
+    this.generation++;
+    this.dirty = [];
+    this.slotDirty = [];
+    return true;
   }
 
   /** Empties the pool and gives its arrays back: a big world's chunk gone back to its silhouette (render/stream.ts). */
@@ -291,10 +408,17 @@ const isHaze = (pattern: number): boolean => (pattern & 127) === PATTERN.beam ||
 function pack(pool: VertexPool, offset: number, mesh: MeshData, slot: number): number {
   const n = mesh.position.length / 3;
   pool.position.set(mesh.position, offset * 3);
-  const { normal, color, ink } = pool;
+  const mist = packRange(pool, offset, mesh, 0, n);
+  pool.slot.fill(slot, offset, offset + n);
+  return mist;
+}
+
+/** Vertices [from, to) of a mesh packed into normal, colour and ink arrays at `offset` + their index. Their mist and beams. */
+function packRange(into: { normal: Int8Array; color: Uint8Array; ink: Uint16Array }, offset: number, mesh: MeshData, from: number, to: number): number {
+  const { normal, color, ink } = into;
   const mn = mesh.normal, mc = mesh.color, mp = mesh.pattern, mi = mesh.inkId, me = mesh.edge, ms = mesh.sway;
   let mist = 0;
-  for (let v = 0; v < n; v++) {
+  for (let v = from; v < to; v++) {
     const o4 = (offset + v) * 4;
     normal[o4] = Math.round(mn[v * 3]! * 127);
     normal[o4 + 1] = Math.round(mn[v * 3 + 1]! * 127);
@@ -311,6 +435,55 @@ function pack(pool: VertexPool, offset: number, mesh: MeshData, slot: number): n
     const e = me[v]! * EDGE_SCALE;
     ink[o2 + 1] = e >= EDGE_MAX ? EDGE_MAX : e <= 0 ? 0 : Math.round(e);
   }
-  pool.slot.fill(slot, offset, offset + n);
   return mist;
+}
+
+/** (Platform 23) A mesh packed as the pool holds it, outside any pool (`putPacked` copies it in). */
+export interface Packed {
+  count: number;
+  /** The mesh's own positions (not copied). */
+  position: Float32Array;
+  normal: Int8Array;
+  color: Uint8Array;
+  ink: Uint16Array;
+  mist: number;
+  min: [number, number, number];
+  max: [number, number, number];
+}
+
+/** (Platform 23) Vertices packed a step: a few milliseconds' worth. */
+export const PACK_PART = 32768;
+
+/**
+ * (Platform 23) A mesh packed `part` vertices a step (each `next()` one part; the last returns it): the same bytes
+ * `put` writes, made over several frames.
+ */
+export function* packSteps(mesh: MeshData, part = PACK_PART): Generator<void, Packed, void> {
+  const n = mesh.position.length / 3;
+  const packed: Packed = {
+    count: n,
+    position: mesh.position,
+    normal: new Int8Array(n * 4),
+    color: new Uint8Array(n * 4),
+    ink: new Uint16Array(n * 2),
+    mist: 0,
+    min: [Infinity, Infinity, Infinity],
+    max: [-Infinity, -Infinity, -Infinity],
+  };
+  for (let v = 0; v < n; v += part) {
+    const to = Math.min(n, v + part);
+    packed.mist += packRange(packed, 0, mesh, v, to);
+    const p = mesh.position, { min, max } = packed;
+    for (let i = v * 3; i < to * 3; i += 3) {
+      const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!;
+      if (x < min[0]) min[0] = x;
+      if (x > max[0]) max[0] = x;
+      if (y < min[1]) min[1] = y;
+      if (y > max[1]) max[1] = y;
+      if (z < min[2]) min[2] = z;
+      if (z > max[2]) max[2] = z;
+    }
+    if (to < n) yield;
+  }
+  return packed;
 }

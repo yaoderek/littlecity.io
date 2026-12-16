@@ -64,31 +64,37 @@ export function findCastles(plan: ShapePlan, nav: NavGraph | null): Castle[] {
     }
   }
   // A keep standing inside its curtain walls belongs to them though it touches none: groups whose
-  // footprints' bounds overlap are one castle.
+  // footprints' bounds overlap are one castle. (Platform 23) Merged a pass at a time until a pass merges none: the
+  // same castles as one merge a pass (boxes only grow, so the end is the same), without working every box out again
+  // after each merge (17 to 25 ms a dressing on the Grey Court's chart).
   const box = new Map<StructureId, [number, number, number, number]>();
   const boxOf = (): void => {
     box.clear();
     for (const s of members) {
       const r = find(s.id);
-      const b = box.get(r) ?? [Infinity, -Infinity, Infinity, -Infinity];
+      let b = box.get(r);
+      if (!b) box.set(r, (b = [Infinity, -Infinity, Infinity, -Infinity]));
       for (const c of s.cells) {
-        b[0] = Math.min(b[0], keyX(c));
-        b[1] = Math.max(b[1], keyX(c));
-        b[2] = Math.min(b[2], keyZ(c));
-        b[3] = Math.max(b[3], keyZ(c));
+        const x = keyX(c), z = keyZ(c);
+        if (x < b[0]) b[0] = x;
+        if (x > b[1]) b[1] = x;
+        if (z < b[2]) b[2] = z;
+        if (z > b[3]) b[3] = z;
       }
-      box.set(r, b);
     }
   };
   for (let merged = true; merged; ) {
     merged = false;
     boxOf();
     const roots = [...box.keys()].sort((a, b) => a - b);
-    for (let i = 0; i < roots.length && !merged; i++) {
-      for (let j = i + 1; j < roots.length && !merged; j++) {
-        const a = box.get(roots[i]!)!, b = box.get(roots[j]!)!;
+    for (let i = 0; i < roots.length; i++) {
+      const a = box.get(roots[i]!)!;
+      for (let j = i + 1; j < roots.length; j++) {
+        const b = box.get(roots[j]!)!;
         if (a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3]) {
-          group.set(roots[j]!, roots[i]!);
+          const ra = find(roots[i]!), rb = find(roots[j]!);
+          if (ra === rb) continue;
+          group.set(Math.max(ra, rb), Math.min(ra, rb));
           merged = true;
         }
       }
@@ -97,7 +103,9 @@ export function findCastles(plan: ShapePlan, nav: NavGraph | null): Castle[] {
   const groups = new Map<StructureId, StructureId[]>();
   for (const s of members) {
     const r = find(s.id);
-    groups.set(r, [...(groups.get(r) ?? []), s.id]);
+    const g = groups.get(r);
+    if (g) g.push(s.id);
+    else groups.set(r, [s.id]);
   }
   const out: Castle[] = [];
   for (const [id, ids] of [...groups].sort((a, b) => a[0] - b[0])) {
@@ -140,12 +148,21 @@ function gateOf(plan: ShapePlan, nav: NavGraph, c: Castle): Castle['gate'] {
     }
     return best;
   };
-  // A gatehouse's arch, or a gate in a curtain wall: a passage node by or in the castle.
+  // A gatehouse's arch, or a gate in a curtain wall: a passage node by or in the castle. (Platform 23) Only the
+  // graph's passage nodes, and of them only those within the castle's bounds and two: the same nodes in the same order.
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const k of c.columns) {
+    const x = k % SIZE_X, z = Math.floor(k / SIZE_X);
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
   const passages: number[] = [];
-  for (let i = 0; i < nav.nodes.length; i++) {
+  for (const i of passageNodes(nav)) {
     const n = nav.nodes[i]!;
-    if (n.passage === undefined) continue;
     const x = keyX(n.cell), z = keyZ(n.cell);
+    if (x < x0 - 2 || x > x1 + 2 || z < z0 - 2 || z > z1 + 2) continue;
     let near = c.columns.has(columnIndex(x, z));
     // In the wall line: within two cells of the castle (a gatehouse of plain marble still stands between its walls).
     for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (inColumnBounds(x + dx, z + dz) && c.columns.has(columnIndex(x + dx, z + dz))) near = true;
@@ -199,6 +216,17 @@ function gateOf(plan: ShapePlan, nav: NavGraph, c: Castle): Castle['gate'] {
     }
   }
   return best;
+}
+
+/** (Platform 23) A graph's passage nodes, ascending, kept while the graph lives (a graph is never changed once made). */
+const PASSAGES = new WeakMap<NavGraph, { n: number; list: number[] }>();
+function passageNodes(nav: NavGraph): number[] {
+  const kept = PASSAGES.get(nav);
+  if (kept && kept.n === nav.nodes.length) return kept.list;
+  const list: number[] = [];
+  for (let i = 0; i < nav.nodes.length; i++) if (nav.nodes[i]!.passage !== undefined) list.push(i);
+  PASSAGES.set(nav, { n: nav.nodes.length, list });
+  return list;
 }
 
 function cellBeside(cell: CellKey, dx: number, dz: number): CellKey {

@@ -252,9 +252,15 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
       m = new Uint8Array(tilesX * tilesZ).fill(1);
       const R2 = Math.ceil(REACH) + 2;
       let differ = 0;
-      for (let c = 0; c < blocked.length && m; c++) {
-        if (blocked[c] === q.blocked[c]) continue;
-        if (++differ > 1024) m = null;
+      // (Platform 23) Four columns at a time where both are aligned to it, a column at a time only in a word that
+      // differs: the same columns in the same order (the 1024 chart's mask is a million; 10 ms a field before).
+      const qb = q.blocked;
+      const differs = (c: number): void => {
+        if (blocked[c] === qb[c]) return;
+        if (++differ > 1024) {
+          m = null;
+          return;
+        }
         const x = c % SIZE_X, z = Math.floor(c / SIZE_X);
         for (let tz = Math.max(0, Math.floor((z - R2) / TILE) - 1); m && tz <= Math.min(tilesZ - 1, Math.floor((z + R2) / TILE) + 1); tz++) {
           if (z < tz * TILE - R2 || z >= (tz + 1) * TILE + R2) continue;
@@ -262,7 +268,13 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
             if (x >= tx * TILE - R2 && x < (tx + 1) * TILE + R2) m[tx + tz * tilesX] = 0;
           }
         }
+      };
+      const words = blocked.byteOffset % 4 === 0 && qb.byteOffset % 4 === 0 ? blocked.length >> 2 : 0;
+      if (words) {
+        const wa = new Uint32Array(blocked.buffer, blocked.byteOffset, words), wb = new Uint32Array(qb.buffer, qb.byteOffset, words);
+        for (let k = 0; k < words && m; k++) if (wa[k] !== wb[k]) for (let c = k << 2; c < (k << 2) + 4 && m; c++) differs(c);
       }
+      for (let c = words << 2; c < blocked.length && m; c++) differs(c);
     }
     masks.set(q, m);
     return m;
@@ -544,6 +556,14 @@ const inMap = (x: number, z: number): boolean => inScan(x, z);
 
 /** Dijkstra from the column holding `from` over columns where a disc of radius r fits. */
 export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
+  return runToEnd(graphSteps(field, from, r));
+}
+
+/**
+ * (Platform 23) graphFrom in steps: the search pauses every SEARCH_PART columns settled (a harbour's window on the
+ * big chart was a search of 40 to 60 ms in one frame). The very same graph; kept as graphFrom keeps it.
+ */
+export function* graphSteps(field: SeaField, from: Pt, r: number): Generator<void, Graph> {
   const sx = Math.floor(from[0]), sz = Math.floor(from[1]);
   // (Perf, Lights: the graph is a function of the field, the column it starts from, r and the scan box. A ship
   // leaving the same berth again on the same sea gets the same one: kept, not searched for again.)
@@ -554,7 +574,10 @@ export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
     graphs.unshift(k!);
     return k!.g;
   }
-  const g = searchFrom(field, sx, sz, r);
+  const g = yield* searchSteps(field, sx, sz, r);
+  // (Another may have searched the same meanwhile: one kept.)
+  const again = graphs.findIndex((k) => k.field === field && k.sx === sx && k.sz === sz && k.r === r && k.box === box);
+  if (again >= 0) graphs.splice(again, 1);
   graphs.unshift({ field, sx, sz, r, box, g });
   if (graphs.length > GRAPHS) graphs.pop();
   return g;
@@ -566,7 +589,11 @@ const graphs: { field: SeaField; sx: number; sz: number; r: number; box: string;
 // asks again each second while a lane is crossed; with four kept, every one was searched again each time.)
 const GRAPHS = 8;
 
-function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
+/** (Platform 23) Columns a search settles between pauses (searchSteps). */
+const SEARCH_PART = 6000;
+
+/** The sea searched from a column, in steps (Platform 23: it pauses every `part` columns settled). */
+function* searchSteps(field: SeaField, sx: number, sz: number, r: number, part = SEARCH_PART): Generator<void, Graph> {
   // (Platform 14c) Only the scan box is searched, and only its columns are kept: a harbour on a big map plans in
   // a window round itself (src/life/ships/visit.ts), and its search is the window's size, not the map's.
   const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1;
@@ -624,6 +651,7 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
   push(0, start);
   const done = new Uint8Array(n);
   const S2 = Math.SQRT2;
+  let settled = 0;
   while (size > 0) {
     // Take the least off the queue.
     const d = hd[0]!, i = hi[0]!;
@@ -648,6 +676,8 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
     }
     if (done[i]) continue;
     done[i] = 1;
+    // (Platform 23) A pause: the queue and every table are this generator's own, so the search goes on as it was.
+    if (++settled % part === 0) yield;
     const lx = i % W;
     const x = X0 + lx, z = Z0 + (i - lx) / W;
     for (let dz = -1; dz <= 1; dz++) {
@@ -853,6 +883,15 @@ function smoothRoute(field: SeaField, pts: Pt[], r: number): Pt[] {
  * another (−1 none); `start` replaces the edge (a ship already at sea).
  */
 export function planArrival(field: SeaField, h: HullSize, m: Mooring, inset: number, margin: number, pick = 0, avoid = -1, start?: Pose): Voyage | null {
+  return runToEnd(arrivalSteps(field, h, m, inset, margin, pick, avoid, start));
+}
+
+/**
+ * (Platform 23) planArrival in steps, as departureSteps is planDeparture's: the very same plan, pausing inside each
+ * sea search (graphSteps) and after each way tried. Run to its end with `runToEnd`; the field must not change between
+ * steps.
+ */
+export function* arrivalSteps(field: SeaField, h: HullSize, m: Mooring, inset: number, margin: number, pick = 0, avoid = -1, start?: Pose): Generator<void, Voyage | null> {
   const len = h.bow - h.stern;
   const r = h.halfBeam + margin;
   const warp: Pose = { x: m.wx, z: m.wz, yaw: m.yaw };
@@ -867,7 +906,7 @@ export function planArrival(field: SeaField, h: HullSize, m: Mooring, inset: num
       const lineup: Pt = [end.x - hx * len * back * 0.47, end.z - hz * len * back * 0.47];
       const stage: Pt = [end.x - hx * len * back + m.ox * out, end.z - hz * len * back + m.oz * out];
       if (field.at(stage[0], stage[1]) < r) continue;
-      const g = graphFrom(field, stage, r);
+      const g = yield* graphSteps(field, stage, r);
       const tail: Pt[] = [stage, lineup, [end.x, end.z]];
       let starts: EdgePoint[];
       if (start) starts = [{ x: start.x, z: start.z, yaw: start.yaw, side: -1 }];
@@ -894,6 +933,7 @@ export function planArrival(field: SeaField, h: HullSize, m: Mooring, inset: num
         if (pathClear(field, h, path, margin, start || windowed ? 0 : out, near) && pathClear(field, h, path, NEAR, near, path.length)) {
           return { path, edge: e, swing: -sense * swing, swung: end, tow: 0 };
         }
+        yield;
       }
     }
   }
@@ -936,7 +976,7 @@ export function* departureSteps(field: SeaField, h: HullSize, m: Mooring, inset:
         const ahead: Pt = [s0.x + hx * len * run + m.ox * out * 0.4, s0.z + hz * len * run + m.oz * out * 0.4];
         const clear: Pt = [s0.x + hx * len * (run + 1) + m.ox * out, s0.z + hz * len * (run + 1) + m.oz * out];
         if (field.at(clear[0], clear[1]) < r) continue;
-        const g = graphFrom(field, clear, r);
+        const g = yield* graphSteps(field, clear, r);
         yield;
         let ends = edgePoints(field, inset, r).filter((e) => costAt(g, Math.floor(e.x), Math.floor(e.z)) < Infinity);
         ends.sort((a, b) => costAt(g, Math.floor(a.x), Math.floor(a.z)) - costAt(g, Math.floor(b.x), Math.floor(b.z)) || a.side - b.side || a.x + a.z - b.x - b.z);

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { identity, translation } from '@/core/mat4';
 import { EDGE_FAR, MeshBuilder, PATTERN } from '@/gen/mesh';
 import { AIRBORNE, MIST } from '@/gen/airborne';
-import { EDGE_SCALE, hazy, VertexPool } from './pool';
+import { EDGE_SCALE, hazy, packSteps, VertexPool } from './pool';
 import { DEFAULT_PARAMS, SLOT_COLS, SlotTable } from './slots';
 
 const box = (x: number, color = '#ff8040', ink = 'a') => new MeshBuilder({ ink }).setColor(color).setPattern(PATTERN.brick).box([x, 0, 0], [x + 1, 1, 1]).build();
@@ -105,6 +105,82 @@ describe('VertexPool', () => {
       expect(pool.slot[e.offset + e.count - 1]).toBe(i);
     }
     expect(pool.takeDirty().data).toEqual([[0, 6 * VERTS]]);
+  });
+
+  test('(Platform 23) compaction sends again only what moved', () => {
+    const pool = new VertexPool();
+    for (let i = 0; i < 10; i++) pool.put(`s${i}`, i, box(i * 2), i);
+    pool.takeDirty();
+    for (const i of [6, 8]) pool.remove(`s${i}`);
+    pool.compact();
+    // s0 to s5 stayed where they were; s7 and s9 moved down.
+    expect(pool.takeDirty().data).toEqual([[6 * VERTS, 8 * VERTS]]);
+    pool.remove('s9');
+    pool.compact();
+    expect(pool.takeDirty().data).toEqual([]);
+    expect(pool.count).toBe(7 * VERTS);
+  });
+
+  const bytes = (p: VertexPool, key: string): string => {
+    const e = p.entries.get(key)!;
+    const at = <T extends ArrayLike<number>>(a: T & { subarray(a: number, b: number): T }, size: number): string => [...(a.subarray(e.offset * size, (e.offset + e.count) * size) as unknown as number[])].join(',');
+    return [at(p.position, 3), at(p.normal, 4), at(p.color, 4), at(p.ink, 2), at(p.slot, 1), e.beams, e.solid].join('|');
+  };
+
+  test('(Platform 23) a mesh packed a part at a time goes in as the very bytes put writes', () => {
+    const big = new MeshBuilder({ ink: 'b' }).setColor('#406080').setPattern(PATTERN.marble).setSway(0.3).setEdge(0.7);
+    for (let i = 0; i < 40; i++) big.box([i, 0, i % 3], [i + 1, 1 + (i % 5), i % 3 + 1]);
+    const mesh = big.build();
+    const a = new VertexPool(), b = new VertexPool();
+    for (const p of [a, b]) p.put('first', 1, box(3), 2);
+    a.put('big', 7, mesh, 4);
+    const steps = packSteps(mesh, 100);
+    let r = steps.next(), n = 1;
+    while (!r.done) {
+      r = steps.next();
+      n++;
+    }
+    expect(n).toBe(Math.ceil(mesh.position.length / 3 / 100));
+    b.putPacked('big', 7, r.value, 4);
+    expect(bytes(b, 'big')).toBe(bytes(a, 'big'));
+    expect([...b.min, ...b.max]).toEqual([...a.min, ...a.max]);
+    expect(b.takeDirty()).toEqual(a.takeDirty());
+    // Replacing an entry keeps its slot, as put does.
+    b.putPacked('first', 9, r.value);
+    expect(b.entries.get('first')!.slot).toBe(2);
+  });
+
+  test('(Platform 23) fitSteps packs as fit does, a part at a time, and gives up if the pool changes meanwhile', () => {
+    const fill = (): VertexPool => {
+      const p = new VertexPool();
+      let n = 0;
+      while (n < 100 || p.capacity - p.count < Math.max(2000, p.count * 0.2)) p.put(`s${n}`, n, box(n++), n % 4);
+      p.remove('s7');
+      p.remove('s50');
+      return p;
+    };
+    const a = fill(), b = fill();
+    a.fit();
+    const it = b.fitSteps(0.1, 500);
+    let r = it.next(), steps = 1;
+    while (!r.done) {
+      r = it.next();
+      steps++;
+    }
+    expect(r.value).toBe(true);
+    expect(steps).toBeGreaterThan(3);
+    expect([b.capacity, b.count, b.garbage, b.generation]).toEqual([a.capacity, a.count, a.garbage, a.generation]);
+    for (const k of a.entries.keys()) expect(`${k} ${b.entries.get(k)!.offset} ${bytes(b, k)}`).toBe(`${k} ${a.entries.get(k)!.offset} ${bytes(a, k)}`);
+    // Changed between parts: nothing done.
+    const c = fill(), generation = c.generation;
+    const it2 = c.fitSteps(0.1, 500);
+    it2.next();
+    c.put('new', 1, box(0));
+    let r2 = it2.next();
+    while (!r2.done) r2 = it2.next();
+    expect(r2.value).toBe(false);
+    expect(c.generation).toBe(generation);
+    expect(bytes(c, 'new')).toBe(bytes(c, 'new'));
   });
 
   test('growing replaces the arrays (a new generation) and keeps the data; churn does not grow for ever', () => {

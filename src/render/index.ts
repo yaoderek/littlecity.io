@@ -65,7 +65,8 @@ import { WARM_LIGHTS, warmLights } from './warmlight';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
-import { hazy, VERTEX_BYTES } from './pool';
+import { FrameShare } from './frame-work';
+import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
@@ -1012,7 +1013,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Structures drawn at an old hash, oldest first, rebuilt a few a frame by render() (setTown's `spread`). */
   let pending = new Set<StructureId>();
   /** (Platform 16) Big pieces part drawn: their generators' steps, kept between frames (stepStructure). */
-  const drawing = new Map<StructureId, { hash: number; it: Iterator<unknown, GenOutput>; ms: number }>();
+  /** (Platform 23) The big world's shares of each frame's spare time (./frame-work.ts). */
+  const streamShare = new FrameShare(STREAM_MS), rebuildShare = new FrameShare(REBUILD_BUDGET_MS), fitShare = new FrameShare(1), farShare = new FrameShare(3);
+  const drawing = new Map<StructureId, { hash: number; it: Iterator<unknown, GenOutput>; ms: number; out?: GenOutput; packing?: Generator<void, Packed, void> }>();
   /** Milliseconds the last frame spent building what waited (ViewApi.spreadMs). */
   let spreadMs = 0;
   /** A setTown or setDressing ran since the last frame: that frame does no deferred rebuilding. */
@@ -1239,25 +1242,43 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     let job = drawing.get(s.id);
     if (!job || job.hash !== s.hash) drawing.set(s.id, (job = { hash: s.hash, it: generators.steps(s, next, parts), ms: 0 }));
     const t = performance.now();
-    let r = job.it.next();
-    while (!r.done && performance.now() < until) r = job.it.next();
-    const ms = performance.now() - t;
-    spent.generators += ms;
-    job.ms += ms;
-    if (!r.done) return null;
+    if (!job.out) {
+      let r = job.it.next();
+      while (!r.done && performance.now() < until) r = job.it.next();
+      const ms = performance.now() - t;
+      spent.generators += ms;
+      job.ms += ms;
+      if (!r.done) return null;
+      // (Platform 23) A big drawing is packed for its pool a part a step (up to 40 ms in one frame for a wonder),
+      // and goes in whole once packed: the same bytes, the old drawing shown until then.
+      if (r.value.mesh.position.length / 3 <= PACK_PART) {
+        drawing.delete(s.id);
+        if (job.ms > HEAVY_MS) kept.add(s.id);
+        return putStructure(s, r.value);
+      }
+      job.out = r.value;
+      job.packing = packSteps(r.value.mesh);
+      if (performance.now() >= until) return null;
+    }
+    let p = job.packing!.next();
+    while (!p.done && performance.now() < until) p = job.packing!.next();
+    job.ms += performance.now() - t;
+    if (!p.done) return null;
     drawing.delete(s.id);
     // One that took a frame's worth in all is not built again on the next visit.
     if (job.ms > HEAVY_MS) kept.add(s.id);
-    return putStructure(s, r.value);
+    return putStructure(s, job.out, p.value);
   };
   /** Puts a structure's new drawing in its chunk's pool; true if any of its anchor frames moved (or it is new). */
-  const putStructure = (s: Structure, out: GenOutput): boolean => {
+  const putStructure = (s: Structure, out: GenOutput, packed?: Packed): boolean => {
     const old = structures.get(s.id);
     spent.structures++;
     spent.vertices += out.mesh.position.length / 3;
     const chunk = structureChunk(s);
     if (old && old.chunk !== chunk) chunkPools.get(old.chunk)!.pool.remove(`s:${s.id}`);
-    chunkPools.get(chunk)!.pool.put(`s:${s.id}`, s.hash, out.mesh, old?.slot ?? 0);
+    const pool = chunkPools.get(chunk)!.pool;
+    if (packed) pool.putPacked(`s:${s.id}`, s.hash, packed, old?.slot ?? 0);
+    else pool.put(`s:${s.id}`, s.hash, out.mesh, old?.slot ?? 0);
     const moved = !old || !sameAnchors(old.anchors, out.anchors);
     setAnchors(old?.anchors, out.anchors);
     if (old) {
@@ -1327,14 +1348,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // Spread (mischief): oldest first, and what does not fit in the budget keeps its old drawing;
     // render() gets to it.
     const queue = oldestFirst(pending, [...changed.keys()]);
-    pending = new Set(spread === true && budget ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, REBUILD_BUDGET_MS) : queue);
+    // (Platform 23) On a big world, in what is left of the frame (./frame-work.ts): none, render() gets to it.
+    const spreadMs = spread === true && budget ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
+    pending = new Set(spreadMs > 0 ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     if (streaming) {
-      for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
-      // (Platform 21) The silhouettes drawn again are packed tight: a far pool is filled once and kept.
-      for (const p of farFilled) p.pool.fit();
-      farFilled.clear();
+      // (Platform 23) A spread sync (a far district worked out while she sails) leaves the silhouettes to draw again
+      // to stepFar, a few a frame; the others (the start, an edit) draw them now.
+      for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next, spread !== true);
+      fitFar();
     }
+  };
+  /** (Platform 21) The silhouettes drawn again are packed tight: a far pool is filled once and kept. */
+  const fitFar = (): void => {
+    for (const p of farFilled) p.pool.fit();
+    farFilled.clear();
   };
   /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
   const dropStructure = (id: StructureId, d: DrawnStructure): void => {
@@ -1385,7 +1413,23 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const id in d.anchors) anchorFrames.delete(id);
   };
   /** Draws a chunk's silhouette again if what it is drawn from changed. */
-  const syncFar = (chunk: Chunk, next: ShapePlan): void => {
+  /** (Platform 23) Far chunks whose silhouettes are to be drawn again (a spread sync's), in the frame's spare time. */
+  const farDue = new Map<string, Chunk>();
+  /** Draws the due silhouettes (farDue) within the frame's share, from the shape as it is now. */
+  const stepFar = (): void => {
+    if (farDue.size === 0 || !shape) return;
+    const ms = farShare.budget();
+    if (ms <= 0) return;
+    const t0 = performance.now();
+    for (const [k, chunk] of farDue) {
+      farDue.delete(k);
+      if (!full.has(k) || arriving?.chunk === chunk) syncFar(chunk, shape);
+      if (performance.now() - t0 >= ms) break;
+    }
+    fitFar();
+  };
+  /** `now` false: only marks it due (farDue) if its silhouette or land would change. */
+  const syncFar = (chunk: Chunk, next: ShapePlan, now = true): void => {
     const k = chunkKey(chunk);
     const list = byChunk.get(k) ?? [];
     if (landHashOf.terrain !== next.terrain) {
@@ -1397,6 +1441,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const style = styleVersion();
     const hash = farHash(chunk, list, next.terrain, style, land);
     const landHash = hashCombine(style, land);
+    if (!now) {
+      if (farHashes.get(k) !== hash || farLandHashes.get(k) !== landHash) farDue.set(k, chunk);
+      return;
+    }
+    farDue.delete(k);
     if (farHashes.get(k) !== hash) {
       farHashes.set(k, hash);
       const p = farPool(k);
@@ -1496,6 +1545,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     dropFar(k);
     farHashes.delete(k);
     farLandHashes.delete(k);
+    farDue.delete(k);
     return true;
   };
   /** Where the stream centres: a little ahead of an eye, or the middle of the builder's view. */
@@ -1595,7 +1645,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Chunk pools packed by fitStill, and the times it ran (the view's stats). */
   let stillFits = 0, stillRuns = 0, stillAt = 0;
   /** Packs tight one chunk pool that has stood still for FIT_STILL_MS (a whole upload of it if shown, so one a frame at most). */
+  /** (Platform 23) The pool being packed tight, a part a frame (`VertexPool.fitSteps`). */
+  let fitting: Generator<void, boolean, void> | null = null;
   const fitStill = (now: number): void => {
+    if (fitting) {
+      const r = fitting.next();
+      if (r.done) {
+        if (r.value) stillFits++;
+        fitting = null;
+      }
+      return;
+    }
     // (A look at every chunk's pool, 4096 on the 1024 chart: four times a second is plenty.)
     if (now - stillAt < 250) return;
     stillAt = now;
@@ -1612,13 +1672,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       const live = pool.count - pool.garbage;
       if (now - seen.at < FIT_STILL_MS || pool.capacity - live <= live * FIT_SHARE) continue;
-      const generation = pool.generation;
-      pool.fit(FIT_SHARE);
       seen.at = now;
-      if (pool.generation !== generation) {
-        stillFits++;
-        return;
-      }
+      fitting = pool.fitSteps(FIT_SHARE);
+      return;
     }
   };
   const streamStep = (next: ShapePlan): void => {
@@ -1645,8 +1701,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     }
     const t0 = performance.now();
+    // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame.
+    const streamMs = streamShare.budget(t0);
     let i = 0;
-    while (performance.now() - t0 < STREAM_MS) {
+    while (performance.now() - t0 < streamMs) {
       if (!arriving) {
         while (i < plan.enter.length && full.has(chunkKey(plan.enter[i]!))) i++;
         if (i >= plan.enter.length) break;
@@ -1656,7 +1714,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!stepArrival(next, STREAM_MS - (performance.now() - t0))) break;
       changed.push(k);
     }
-    if (!arriving) fitStill(performance.now());
+    stepFar();
+    if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
     if (changed.length > 0 && dressing) {
       // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
       // items (worked out again from scratch, every socket life asks for costs a long frame).
@@ -2426,7 +2485,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Mischief's waiting rebuilds, a few a frame, and never in a frame that already rebuilt. A ruin
       // change keeps the generator's anchors, so the dressing is left as it is unless one moved.
       spreadMs = 0;
-      if (!busy && pending.size > 0 && shape) {
+      // (Platform 23) On a big world, in what is left of the frame (./frame-work.ts).
+      const rebuildMs = !busy && pending.size > 0 && shape ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
+      if (rebuildMs > 0 && shape) {
         const spreadFrom = performance.now();
         const plan = shape;
         let moved = false;
@@ -2445,7 +2506,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
               moved = m || moved;
               return true;
             },
-            REBUILD_BUDGET_MS,
+            rebuildMs,
           ),
         );
         rebuildLayout();
