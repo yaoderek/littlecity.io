@@ -1,0 +1,31 @@
+// (Platform 18) Everything of the Empire's that the page's shell (./main.ts) and its interface (src/ui/interface.ts)
+// call, gathered in one module that main.ts fetches with a dynamic import only on an Empire address (`?empire=…`).
+// The Free game never loads it, nor anything it imports: no Empire code in its first download
+// (tools/free-graph.mjs, held at none by src/app/free-entry.test.ts). Add a name here, never an import in main.ts.
+
+export { stormSearch } from '@/ui/lights/debug-address';
+export { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs } from './lights';
+export { townPlays } from '@/ui/lights/town';
+export { findsFromPlan } from '@/life/lights/finds/finds';
+export { atHelm } from '@/life/lights/at-helm/at-helm';
+export { layBeach, openingFocus } from '@/life/lights/beach';
+export { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
+export { setClearLand } from '@/life/lights/shore/clear';
+export { runOnOf } from '@/life/lights/shore/runon';
+export { shoreRock } from '@/life/lights/shore/rock';
+export { lendingOn } from '@/life/lights/work/lend.system';
+export { startSea } from '@/life/lights/sea/start';
+export { startTowns } from '@/life/lights/towns/start';
+export { startShips } from '@/life/lights/ships/start';
+export { startNations } from '@/life/lights/nations/start';
+export { nationsLife } from '@/life/lights/nations/nations.system';
+export { lightsRaidsOf, treasuryOf } from '@/life/lights/raid/raid.system';
+export { createShipyardUi } from '@/ui/lights/shipyard';
+export { createDockUi } from '@/ui/lights/dock';
+export { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
+export { seenOnScreen } from '@/life/lights/sea/eye';
+export { TOWN_COLOURS } from '@/parts/lights/towns';
+export { mineOf } from '@/world/big/relay';
+export { worldsSeq } from '@/world/big/save';
+export { createLightsUi } from '@/ui/lights';
+export { LIGHTS_REFUSED, refusedByMist } from '@/ui/lights/gate';

@@ -16,6 +16,7 @@
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
 import { parseArgs, ROOT } from './lib/vite.mjs';
@@ -439,13 +440,16 @@ try {
   if (flags.chunks) {
     const local = [...new Set(scripts)].filter((u) => u.includes(`127.0.0.1:${port}`));
     const empire = [];
+    let raw = 0, gz = 0;
     for (const u of local) {
       const file = path.join(dist, new URL(u).pathname);
       const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      raw += Buffer.byteLength(text);
+      gz += zlib.gzipSync(text).length;
       const hits = [...new Set([...text.matchAll(/^\/\/ (src\/(?:empire|life\/lights|world\/big|app\/lights|ui\/lights)[^\s]*)/gm)].map((m) => m[1]))];
       if (hits.length) empire.push(`${path.basename(file)} (${hits.slice(0, 3).join(', ')}${hits.length > 3 ? `, +${hits.length - 3}` : ''})`);
     }
-    console.log(`  scripts fetched: ${local.length}; with Empire code: ${empire.length}${empire.length ? '\n    ' + empire.join('\n    ') : ''}`);
+    console.log(`  scripts fetched: ${local.length} (${(raw / 1048576).toFixed(1)} MB, ${(gz / 1048576).toFixed(2)} MB gzipped; built --minify false); with Empire code: ${empire.length}${empire.length ? '\n    ' + empire.join('\n    ') : ''}`);
   }
   await ctx.close();
 } finally {
