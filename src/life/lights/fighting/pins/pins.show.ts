@@ -147,6 +147,13 @@ export default defineSystem<State>({
     }
     st.balls = balls;
 
+    // (2026-12-16) A pin or edge pointer never stands over the helm's corner cards (the patrol's hull bars, the
+    // Missions at the helm): it would cover their words.
+    const lr = layer.getBoundingClientRect();
+    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="grey-navy-card"], [data-ui="helm-missions"]')]
+      .filter((c) => !c.hidden && c.offsetParent !== null)
+      .map((c) => c.getBoundingClientRect());
+    const covered = (x: number, y: number): boolean => cards.some((r) => x >= r.left - lr.left - 14 && x <= r.right - lr.left + 14 && y >= r.top - lr.top - 24 && y <= r.bottom - lr.top + 14);
     const off: Pointer[] = [];
     for (const p of pinned) {
       let pin = st.pins.get(p.id);
@@ -156,7 +163,7 @@ export default defineSystem<State>({
         st.pins.set(p.id, pin);
       }
       const at = eyeToScreen(eye, [p.x, p.y, p.z], w, h);
-      const on = !!at && at[0] >= FIGHT.seen && at[0] <= w - FIGHT.seen && at[1] >= FIGHT.seen && at[1] <= h - FIGHT.seen;
+      const on = !!at && at[0] >= FIGHT.seen && at[0] <= w - FIGHT.seen && at[1] >= FIGHT.seen && at[1] <= h - FIGHT.seen && !covered(at[0], at[1]);
       pin.el.hidden = !on;
       if (on && !pin.el.classList.contains('lc-pin-in')) pin.el.classList.add('lc-pin-in');
       if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
@@ -182,7 +189,7 @@ export default defineSystem<State>({
       }
     }
 
-    const shown = spread(off, seaMark(layer));
+    const shown = spread(off, seaMark(layer)).filter((p) => !covered(p.x, p.y));
     shown.forEach((p, i) => {
       const el = (st.pointers[i] ??= makePointer(layer));
       el.hidden = false;
