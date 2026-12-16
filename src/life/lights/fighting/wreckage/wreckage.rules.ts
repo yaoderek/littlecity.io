@@ -41,8 +41,8 @@ export const WRECK = {
   most: 12,
 } as const;
 
-/** Owners whose foes leave no wreckage here (they have their own, or are not ships). */
-const NOT = new Set(['hulk', 'wonder-guns']);
+/** Owners whose foes leave no wreckage here (they have their own, or are not ships: the kraken's arms leave its hoard, ../kraken). */
+const NOT = new Set(['hulk', 'wonder-guns', 'kraken']);
 
 export type WreckFrom = 'foe' | 'ship' | 'gun';
 
