@@ -683,18 +683,22 @@ function riverField(t: Terrain): RiverField | null {
     return null;
   }
   const water = (i: number): boolean => t.height[i] === 0;
+  // (Platform 17) A typed queue and the four neighbours written out: the same distances, a third of the time on a
+  // big world's million columns (a whole map's river field is made with its first chunk).
+  const q = new Int32Array(n);
   const bfs = (from: (i: number) => boolean, through: (i: number) => boolean): Int32Array => {
     const d = new Int32Array(n).fill(-1);
-    const q: number[] = [];
-    for (let i = 0; i < n; i++) if (from(i)) { d[i] = 0; q.push(i); }
-    for (let k = 0; k < q.length; k++) {
-      const i = q[k]!, x = i % SIZE_X, z = (i / SIZE_X) | 0;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const nx = x + dx, nz = z + dz;
-        if (!inColumnBounds(nx, nz)) continue;
-        const j = columnIndex(nx, nz);
-        if (d[j] === -1 && through(j)) { d[j] = d[i]! + 1; q.push(j); }
-      }
+    let tail = 0;
+    for (let i = 0; i < n; i++) if (from(i)) { d[i] = 0; q[tail++] = i; }
+    const visit = (j: number, dj: number): void => {
+      if (d[j] === -1 && through(j)) { d[j] = dj; q[tail++] = j; }
+    };
+    for (let k = 0; k < tail; k++) {
+      const i = q[k]!, x = i % SIZE_X, z = (i / SIZE_X) | 0, dj = d[i]! + 1;
+      if (x + 1 < SIZE_X) visit(i + 1, dj);
+      if (x > 0) visit(i - 1, dj);
+      if (z + 1 < SIZE_Z) visit(i + SIZE_X, dj);
+      if (z > 0) visit(i - SIZE_X, dj);
     }
     return d;
   };

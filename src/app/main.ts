@@ -312,6 +312,8 @@ let forumVisit: {
   closeBanner(): void;
 } | null = null;
 
+/** (Platform 17) Columns round her within which a district's shape is worked out before the first frame. */
+const START_SHAPE_NEAR = 120;
 // (World 06) Whose a piece is goes by the empire's baseSeq and the ranges the world laid since (a moved save).
 // (Platform 14d: worked out before the game, whose first shape works out her own districts wherever they are.)
 const mineNow = ((): ((w: World) => boolean) | null => {
@@ -341,7 +343,9 @@ if (lightsBoot && mineNow) {
   const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
     lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= SHAPE_NEAR;
   // (Platform 14e) Dressed round her boat when the page opens at the helm (the camera is there), else round the fire.
-  setDressFocus({ lazyShapes: true, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
+  // (Platform 17) The start shapes only what is within START_SHAPE_NEAR (the camera opens close in); the rest follows
+  // after the first frame, the nearest first.
+  setDressFocus({ lazyShapes: true, shapeNear: START_SHAPE_NEAR, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
 }
 
 const game = createGame(tiered(start), {

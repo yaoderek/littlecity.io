@@ -96,6 +96,10 @@ const FIRST_BUILD_MS = 8;
  * as she came near: its houses' and trees' meshes): the rest the frames after, not all in one long frame.
  */
 const SEEN_MS = 4;
+/** (Platform 17) A big world's silhouettes this near the stream's focus (columns) are drawn in the frame they changed. */
+const FAR_NOW = 200;
+/** (Platform 17) Milliseconds a frame for the farther silhouettes still to draw. */
+const FAR_MS = 3;
 /** Longest the loader waits for a big map's first dressing to come (ms). */
 const FIRST_WAIT_MS = 2000;
 
@@ -875,6 +879,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[] } | null = null;
   const farPools = new Map<string, PoolMesh>();
   const farHashes = new Map<string, number>();
+  /**
+   * (Platform 17) Chunks whose silhouette may have changed, drawn by `drainFar` in the next render: those near the
+   * stream's focus all at once, the far ones FAR_MS a frame (the first town of the 1024 chart was 4096 silhouettes in
+   * one call, 120 ms of the start, before the camera was even where it opens).
+   */
+  const farDue = new Map<string, Chunk>();
   /** The plan's structures by chunk, as of the last syncShape (streaming only). */
   let byChunk = new Map<string, Structure[]>();
   let focusAt: [number, number] | null = null;
@@ -1254,7 +1264,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const queue = oldestFirst(pending, [...changed.keys()]);
     pending = new Set(spread === true && budget ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, REBUILD_BUDGET_MS) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
-    if (streaming) for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next);
+    if (streaming) for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) farDue.set(chunkKey(chunk), chunk);
+  };
+  /** (Platform 17) Draws the waiting silhouettes: all within FAR_NOW of the focus, then others until FAR_MS is spent. */
+  const drainFar = (next: ShapePlan): void => {
+    if (farDue.size === 0) return;
+    const [x, z] = focusPoint();
+    const lift = eyePose ? liftOf(eyePose.eye[1]) : 0;
+    const until = performance.now() + FAR_MS;
+    for (const [k, chunk] of farDue) {
+      if (Math.hypot(chunkDistance(chunk, x, z), lift) > FAR_NOW && performance.now() > until) continue;
+      farDue.delete(k);
+      if (!full.has(k) || arriving?.chunk === chunk) syncFar(chunk, next);
+    }
   };
 
   /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
@@ -2307,6 +2329,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       if (streaming && shape) {
         const t = performance.now();
+        drainFar(shape);
         streamStep(shape);
         spreadMs += performance.now() - t;
       }
@@ -2637,7 +2660,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           wm.due = shape;
           wm.dueAt = performance.now();
         }
-        if (wm.shape !== shape && (wm.shape === null || flatFade(mapSw.k) > 0 || performance.now() - (wm.dueAt ?? 0) > 700)) {
+        // (Platform 17) The first painting waits for the loader to have gone (it was 100 ms of the start): the map is
+        // never shown at the zoom a page opens at.
+        if (wm.shape !== shape && ((wm.shape === null && shownYet) || flatFade(mapSw.k) > 0 || performance.now() - (wm.dueAt ?? 0) > 700)) {
           wm.shape = shape;
           const { cover, tone } = coverOf(mistMask.size, shape.kinds, shape.world.floors, shape.structureAt as ReadonlyMap<number, string | number>);
           wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone, shelf: shape.terrain.shelf });
