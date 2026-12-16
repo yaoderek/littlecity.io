@@ -26,7 +26,7 @@ export const alleys = defineFact<Alleys>('alleys', (f) => {
   const occ = occupancy(f);
   /** The structure of a block (solid, or a windmill) in the cell, else undefined. Terrain is not a structure. */
   const wallAt = (_f: unknown, c: CellKey): StructureId | undefined =>
-    c !== NO_CELL && occ.kind[c - occ.base] && occ.flags[c - occ.base]! & BULKY ? occ.structure[c - occ.base]! : undefined;
+    c !== NO_CELL && occ.kind[c - occ.base] && occ.flags[c - occ.base]! & BULKY ? occ.structureOf(c) : undefined;
   /** Standable: on terrain top or a solid block top, and nothing solid in it. */
   const standable = (c: CellKey): boolean => {
     if (c === NO_CELL || occ.flags[c - occ.base]! & SOLID) return false;

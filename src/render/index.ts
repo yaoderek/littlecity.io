@@ -2869,9 +2869,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     stats(): ViewStats {
       let capacity = 0, used = 0;
       const by: Record<string, number> = {};
+      // (Platform 22) Each kind of pool's room and use, under `pool:<kind>:cap` and `pool:<kind>:used` (vertices).
+      const kindOf = new Map<PoolMesh, string>([[dynamic, 'dynamic'], [movers, 'movers'], [haze, 'haze']]);
+      for (const p of chunkPools.values()) kindOf.set(p, 'chunk');
+      for (const p of farPools.values()) kindOf.set(p, 'far');
       for (const p of allPools) {
         capacity += p.pool.capacity;
         used += p.pool.count;
+        const kind = `pool:${kindOf.get(p) ?? 'other'}`;
+        by[`${kind}:cap`] = (by[`${kind}:cap`] ?? 0) + p.pool.capacity;
+        by[`${kind}:used`] = (by[`${kind}:used`] ?? 0) + p.pool.count;
+        if (p.pool.capacity > 0) by[`${kind}:n`] = (by[`${kind}:n`] ?? 0) + 1;
         for (const e of p.pool.entries.values()) {
           const k = e.key.startsWith('l:') ? e.key.slice(0, e.key.indexOf(':', 2)) : e.key.slice(0, 2);
           by[k] = (by[k] ?? 0) + e.count;

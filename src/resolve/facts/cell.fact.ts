@@ -1,7 +1,7 @@
 // Per-cell information (design section 10, "Per cell"), computed for a cell
 // the first time it is asked for, then cached for the resolve.
 
-import { columnIndex, keyX, keyY, keyZ, neighbor, NO_CELL, SIZE_X, SIZE_Y, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
+import { columnIndex, keyX, keyY, keyZ, neighbor, NO_CELL, SCAN_X0, SCAN_X1, SCAN_Z0, SCAN_Z1, SIZE_X, SIZE_Y, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
 import { KINDS, type FloorKind, type Kind, type PlacedKind } from '@/core/kinds';
 import type { StructureId } from '../plan';
 import { defineFact, type Facts } from './api';
@@ -57,12 +57,22 @@ export interface CellInfoFact {
 }
 
 export const cellInfo = defineFact<CellInfoFact>('cellInfo', (f: Facts) => {
-  const top = new Int8Array(SIZE_X * SIZE_Z).fill(-1);
+  // (Platform 22) The tops over the scan box's columns (the whole map but in one district of a big world), any solid
+  // block outside it in a map of its own. A whole-map table filled with −1 was a megabyte of the page's memory for each
+  // of the big world's districts (about 170 MB in the highlands), for as long as the district was kept.
+  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1, W = X1 - X0;
+  const inBox = (x: number, z: number): boolean => x >= X0 && x < X1 && z >= Z0 && z < Z1;
+  const box = new Int8Array(W * (Z1 - Z0)).fill(-1);
+  const out = new Map<number, number>();
   for (const [c, k] of f.kinds) {
     if (!KINDS[k].solid) continue;
-    const i = columnIndex(keyX(c), keyZ(c));
-    if (keyY(c) > top[i]!) top[i] = keyY(c);
+    const x = keyX(c), z = keyZ(c), y = keyY(c);
+    if (inBox(x, z)) {
+      const i = x - X0 + (z - Z0) * W;
+      if (y > box[i]!) box[i] = y;
+    } else if (y > (out.get(columnIndex(x, z)) ?? -1)) out.set(columnIndex(x, z), y);
   }
+  const topOf = (x: number, z: number): number => (inBox(x, z) ? box[x - X0 + (z - Z0) * W]! : (out.get(columnIndex(x, z)) ?? -1));
   const cache = new Map<CellKey, CellInfo>();
   const sun = sunnySide(f);
   const at = (cell: CellKey): CellInfo => {
@@ -88,7 +98,7 @@ export const cellInfo = defineFact<CellInfoFact>('cellInfo', (f: Facts) => {
       solid: solid(f, cell),
       openFaces,
       sunnyFaces: openFaces.filter((d) => sun.isSunny(d)),
-      skyOpen: top[columnIndex(x, z)]! <= y,
+      skyOpen: topOf(x, z) <= y,
       walkableTop: onWalkableTop(f, cell),
       standable: standable(f, cell),
       aboveGround: y - g,
@@ -99,5 +109,5 @@ export const cellInfo = defineFact<CellInfoFact>('cellInfo', (f: Facts) => {
     cache.set(cell, info);
     return info;
   };
-  return { at, topSolid: (x, z) => top[columnIndex(x, z)]! };
+  return { at, topSolid: topOf };
 });

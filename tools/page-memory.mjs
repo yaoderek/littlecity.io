@@ -6,12 +6,12 @@
 // memory. Through tools/turn.sh gpu only, after a `npx vite build` into the folder named:
 //
 //   tools/turn.sh gpu node tools/page-memory.mjs --dist dir [--port 5393] [--url '?empire=new&seed=7'] [--seconds 120]
-//        [--scale 1|2] [--every 10] [--width 1440 --height 900] [--label now] [--chunks]
+//        [--scale 1|2] [--every 10] [--width 1440 --height 900] [--label now] [--chunks] [--pools]
 //
 // Samples every `every` seconds; prints the peak of each and, at the peak of the graphics memory, the ten biggest
 // things on the card. --chunks: every script the page fetched, and which of them carry Empire code (in a build
 // with `--minify false` each module keeps its `// src/...` line: src/empire, src/life/lights, src/world/big,
-// src/app/lights, src/ui/lights).
+// src/app/lights, src/ui/lights). (Platform 22) --pools: the view's vertex pools by kind, room and use, at the end.
 
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
@@ -432,6 +432,14 @@ try {
   console.log(`  LIVE at the end (after a collection): js heap ${MB(live.usedSize)}`);
   console.log(`  PEAK: js heap ${MB(peak.heap)}, graphics ${MB(peak.gpu)}, renderer resident ${MB(peak.renderer)}, gpu process resident ${MB(peak.gpuProc)}`);
   if (atPeak) console.log('  biggest on the card at the peak:\n' + atPeak.big.map(([b, k]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
+  if (flags.pools) {
+    // (Platform 22) The view's vertex pools by kind: room (on the card and in the page) and use, in vertices.
+    const by = await page.evaluate(() => window.__lc?.view?.stats().gpu?.by ?? {});
+    const kinds = [...new Set(Object.keys(by).filter((k) => k.startsWith('pool:')).map((k) => k.split(':')[1]))];
+    console.log('  vertex pools (room / used, vertices; bytes at 26 a vertex):\n' + kinds.map((k) => `    ${k.padEnd(8)} ${String(by[`pool:${k}:n`] ?? 0).padStart(5)} pools  ${(by[`pool:${k}:cap`] / 1e6).toFixed(2)} M / ${(by[`pool:${k}:used`] / 1e6).toFixed(2)} M  (${MB(by[`pool:${k}:cap`] * 26)})`).join('\n'));
+    const parts = Object.entries(by).filter(([k]) => !k.startsWith('pool:')).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    console.log('  vertices by what they draw: ' + parts.map(([k, n]) => `${k} ${(n / 1e6).toFixed(2)} M`).join(', '));
+  }
   if (flags['big-buffers']) {
     const big = await page.evaluate(() => window.__bigBuffers?.() ?? []);
     console.log('  big buffers made, by where (total, count):\n' + big.map(([k, r]) => `    ${MB(r.bytes).padStart(7)} ×${String(r.n).padStart(4)}  ${k}`).join('\n'));
