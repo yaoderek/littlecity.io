@@ -15,14 +15,17 @@
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   dock-click   Click your dock (the dock card is Slice 05's; the click is the step)
-//   yard-part    Build a shipyard: its four parts one at a time, each part's squares pale on the ground
+//   yard-part    (Sea 24) Build a shipyard: four Docks, two by two, out from the shore, their squares pale on the water
 //   yard-ship    Click the shipyard and build a ship
 //   fleet-helm   Take the helm: your fleet follows you
+//   yard-grow    (Sea 24) Grow your shipyard: a small house behind its slip (the cog, upgrades to level 2), its
+//                squares pale on the ground; the tiers after it are the yard card's to tell
 //   sail-out     Sail to the nearest thing in the mist worth it (a wreck, a dead lighthouse)
 //
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
 
 import halfLines from './half-hour.lines';
+import yardLines from '../yard.lines';
 import start from './start.lines';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
@@ -34,7 +37,7 @@ const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
 /** The piece each yard part is built of. */
-export const PART_PIECE: Readonly<Record<YardPart, 'dock' | 'house'>> = { slip: 'dock', quay: 'dock', shed: 'house', loft: 'house' };
+export const PART_PIECE: Readonly<Record<YardPart, 'dock' | 'house'>> = { slip: 'dock', shed: 'house', long: 'dock', quay: 'dock', loft: 'house' };
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
 const ALMANAC: Target = { ui: '[data-ui="almanac-open"]' };
@@ -54,6 +57,8 @@ const pier = (f: Facts): boolean => f.boat.pier === true;
 const clicked = (f: Facts): boolean => f.seen.has('dock') || f.taught.has('dock-click');
 /** The shipyard is what she is asked for now: her boat mended at her dock, the dock clicked, no yard yet. */
 const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pier(f) && clicked(f) && f.yards === 0;
+/** (Sea 24) Her shipyard has grown past its first tier (its next part is no longer the small house). */
+export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part !== 'shed';
 
 export const HALF_HOUR: readonly Step[] = [
   {
@@ -178,8 +183,8 @@ export const HALF_HOUR: readonly Step[] = [
     point: () => [{ world: 'dock' }],
   },
   {
-    // The shipyard's four parts in turn: the part's squares pale on the ground, its piece on the bar pointed at;
-    // Blocks or gold short, where to get them. Asked each time (a part taken up is asked again).
+    // (Sea 24) The first shipyard: four Docks out from the shore, their squares pale on the water, the Dock on the bar
+    // pointed at; Blocks short, where to get them. Asked each time (a Dock taken up is asked again).
     id: 'yard-part',
     chapter: 3,
     kind: 'do',
@@ -190,7 +195,7 @@ export const HALF_HOUR: readonly Step[] = [
       const y = f.yard!;
       const piece = PART_PIECE[y.part!];
       if (f.inHand === piece && y.short > 0) return halfLines.line('half.blocks', { n: y.short });
-      return halfLines.line(`half.${y.part!}`);
+      return yardLines.line('yard.slip');
     },
     point: (f) => {
       const y = f.yard!;
@@ -221,6 +226,20 @@ export const HALF_HOUR: readonly Step[] = [
     done: (f) => f.seen.has('helm'),
     text: () => halfLines.line('half.helm'),
     point: () => [{ over: '[data-ui="sea-helm"]' }, { over: '[data-ui="pier-helm"]' }],
+  },
+  {
+    // (Sea 24) Derek, 2026-12-16: "if you build [an upgrade to your shipyard] then you have access to more". Once her
+    // ship is out and her helm taken: the small house behind the slip, its squares pale on the ground (the rules'
+    // `Yard.grow`), the House pointed at. Done the moment the yard is past its first tier, by any route.
+    id: 'yard-grow',
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.yards > 0 && f.ships > 0 && (f.seen.has('helm') || f.taught.has('fleet-helm')) && f.yard?.part === 'shed' && !f.atHelm,
+    done: yardGrown,
+    text: (f) => (f.inHand === 'house' && (f.yard?.short ?? 0) > 0 ? halfLines.line('half.blocks', { n: f.yard!.short }) : yardLines.line('yard.grow-shed')),
+    point: (f) => (f.inHand === 'house' && (f.yard?.short ?? 0) > 0 ? BLOCKS : [{ world: 'part' }]),
+    look: (f) => (f.inHand === 'house' ? null : item('house')),
   },
   {
     // Out at sea: the nearest thing worth sailing to. Said ashore; the logbook keeps it.

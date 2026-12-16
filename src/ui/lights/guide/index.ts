@@ -337,7 +337,7 @@ export function createGuide(o: {
   };
   // (Slice 04) The shipyard the guide asks for, part by part: where it fits (./yard-plan.ts), kept while she builds
   // along it (its squares still free or built as asked), looked for again when the town changes and it no longer fits.
-  let yardPlan: YardPlan | null = null, yardKey = '';
+  let yardPlan: YardPlan | null = null, yardKey = '', growing = false;
   const yardBuilt = (part: YardPart, cols: readonly P2[], y: number): number => {
     let n = 0;
     for (const c of cols) {
@@ -349,8 +349,20 @@ export function createGuide(o: {
   const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * (part === 'loft' ? 2 : 1);
   const yardNow = (e: Empire): Facts['yard'] => {
     const fire = o.source.fire;
-    if (!fire || e.yards().length > 0 || !e.boat.repaired) return null;
+    if (!fire || !e.boat.repaired) return null;
+    // (Sea 24) A yard standing: its next tier where the rules lay it (`Yard.grow`), its squares the ghost's.
+    const ys = e.yards();
+    if (ys.length > 0) {
+      const g = ys.find((y) => y.grow)?.grow ?? null;
+      if (!g || !g.cols.length) return { part: null, short: 0 };
+      const none = { cols: [], y: 0 };
+      yardPlan = { parts: { slip: none, shed: none, long: none, quay: none, loft: none, [g.part]: { cols: [...g.cols], y: g.y } }, dx: 0, dz: 0 };
+      growing = true;
+      const left = partNeeds(g.part, g.cols) - yardBuilt(g.part, g.cols, g.y);
+      return { part: g.part, short: Math.max(0, left - e.blocks) };
+    }
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}`;
+    if (growing) [yardPlan, growing] = [null, false];
     if (k !== yardKey || !yardPlan) {
       yardKey = k;
       const fits = (pl: YardPlan): boolean =>
@@ -385,7 +397,8 @@ export function createGuide(o: {
     }
     const pl = yardPlan;
     if (!pl) return null;
-    const part = nextPart(pl, (p, cols) => yardBuilt(p, cols, pl.parts[p].y) >= partNeeds(p, cols));
+    // (Sea 24) No yard yet: its first tier only, the slip of four Docks (the rest is asked of the yard once it stands).
+    const part = nextPart(pl, (p, cols) => yardBuilt(p, cols, pl.parts[p].y) >= partNeeds(p, cols)) === 'slip' ? 'slip' : null;
     if (!part) return { part: null, short: 0 };
     const left = partNeeds(part, pl.parts[part].cols) - yardBuilt(part, pl.parts[part].cols, pl.parts[part].y);
     return { part, short: Math.max(0, left - e.blocks) };

@@ -26,7 +26,8 @@ import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
-import { felled, twoHouses } from './half-hour';
+import { felled, twoHouses, yardGrown } from './half-hour';
+import yardLines from '../yard.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
 export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true };
@@ -165,7 +166,8 @@ export const STOPS: readonly TodoStop[] = [
     done: (f) => f.yards > 0,
     text: () => half.line('half.log-yard'),
     picture: () => ({ entry: 'shipyard' }),
-    cost: (f) => ({ blocks: 32, gold: 20 * (f.dockGold ?? 0) }),
+    // (Sea 24) Four Docks.
+    cost: (f) => ({ blocks: 4, gold: 4 * (f.dockGold ?? 0) }),
   },
   {
     id: 'ship',
@@ -182,6 +184,16 @@ export const STOPS: readonly TodoStop[] = [
     done: (f) => f.seen.has('helm') || f.taught.has('fleet-helm'),
     text: () => half.line('half.log-helm'),
     picture: () => ({ boat: true }),
+  },
+  {
+    // (Sea 24) Her shipyard's second tier: a small house behind its slip (four House Blocks).
+    id: 'yard-grow',
+    steps: ['yard-grow'],
+    want: (f) => f.chapter >= 3 && f.yards > 0 && f.ships > 0,
+    done: (f) => yardGrown(f) || f.taught.has('yard-grow'),
+    text: () => yardLines.line('yard.grow'),
+    picture: () => ({ entry: 'shipyard' }),
+    cost: () => ({ blocks: 4 }),
   },
   {
     id: 'sail-out',
