@@ -69,28 +69,117 @@ const MARGIN = 0.16;
  * as far as `reach` goes. (Platform 18: on the big world's 1024 chart the whole grid was 16 MB, filled, for every
  * district's lane.) Everywhere else it reads `reach`, as the whole grid held there.
  */
-interface Field {
+export interface Field {
   i0: number;
   j0: number;
   w: number;
   h: number;
   reach: number;
-  data: Float32Array;
+  /** The value at a grid point inside the box (box coordinates). */
+  at(a: number, b: number): number;
 }
 const fieldAt = (f: Field, i: number, j: number): number => {
   const a = i - f.i0, b = j - f.j0;
-  return a < 0 || b < 0 || a >= f.w || b >= f.h ? f.reach : f.data[a + b * f.w]!;
+  return a < 0 || b < 0 || a >= f.w || b >= f.h ? f.reach : f.at(a, b);
 };
+/** A field held whole (distanceFieldWhole). */
+const wholeField = (box: Omit<Field, 'at'>, data: Float32Array): Field => ({ ...box, at: (a, b) => data[a + b * box.w]! });
+
+/** Columns a side of the squares lazyField notes obstacles in. */
+const BLOCK = 8;
+/**
+ * (Platform 24) The distance field worked out only at the grid points the lane reads, each once, and the same there,
+ * number for number, as distanceFieldWhole's. On the big world's 1024 chart the whole field was 116 ms (a sailboat
+ * asking for the lane every ten seconds as districts stream in), and the lane reads a few rays in from the map's edge
+ * and the line it chose.
+ *
+ * Why the same: the whole field starts at float32(reach) and, obstacle column by column in row order, sets the
+ * samples inside a column with no sea beside it to 0 and lowers each sample in an edge column's stamp to float32(d)
+ * when d is below what it holds. Here a point looks at the obstacle columns whose stamp or square covers it, in the
+ * same order, with the same comparisons. A square of BLOCK columns with no obstacle in it is passed over at once.
+ */
+export function lazyField(obstacle: Uint8Array, reach: number): Field {
+  fine();
+  const fi0 = Math.max(0, Math.floor((SCAN_X0 - reach) * FINE)), fi1 = Math.min(NX - 1, Math.ceil((SCAN_X1 + reach) * FINE));
+  const fj0 = Math.max(0, Math.floor((SCAN_Z0 - reach) * FINE)), fj1 = Math.min(NZ - 1, Math.ceil((SCAN_Z1 + reach) * FINE));
+  const fw = Math.max(0, fi1 - fi0 + 1), fh = Math.max(0, fj1 - fj0 + 1);
+  const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && obstacle[columnIndex(x, z)] === 1;
+  // Which squares of the scan box hold an obstacle column.
+  const bw = Math.max(0, Math.ceil((SCAN_X1 - SCAN_X0) / BLOCK)), bh = Math.max(0, Math.ceil((SCAN_Z1 - SCAN_Z0) / BLOCK));
+  const blocks = new Uint8Array(bw * bh);
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    const row = Math.floor((z - SCAN_Z0) / BLOCK) * bw;
+    for (let x = SCAN_X0; x < SCAN_X1; x++) if (obstacle[columnIndex(x, z)] === 1) blocks[row + Math.floor((x - SCAN_X0) / BLOCK)] = 1;
+  }
+  const edges = new Map<number, boolean>();
+  const edgeAt = (x: number, z: number): boolean => {
+    const k = columnIndex(x, z);
+    let e = edges.get(k);
+    if (e === undefined) {
+      e = false;
+      for (let dz = -1; dz <= 1 && !e; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ax = x + dx, az = z + dz;
+          if (ax < 0 || az < 0 || ax >= SIZE_X || az >= SIZE_Z) continue;
+          if (!is(ax, az)) {
+            e = true;
+            break;
+          }
+        }
+      }
+      edges.set(k, e);
+    }
+    return e;
+  };
+  const far = Math.fround(reach);
+  const known = new Map<number, number>();
+  const at = (a: number, b: number): number => {
+    const key = a + b * fw;
+    const had = known.get(key);
+    if (had !== undefined) return had;
+    const i = a + fi0, j = b + fj0;
+    const px = i / FINE, pz = j / FINE;
+    // The columns whose stamp (or own square) can hold this point, inside the scan box.
+    const x0 = Math.max(SCAN_X0, Math.floor(px - reach) - 2), x1 = Math.min(SCAN_X1 - 1, Math.ceil(px + reach) + 1);
+    const z0 = Math.max(SCAN_Z0, Math.floor(pz - reach) - 2), z1 = Math.min(SCAN_Z1 - 1, Math.ceil(pz + reach) + 1);
+    let v = far;
+    let any = false;
+    if (x0 <= x1 && z0 <= z1) {
+      const ba0 = Math.floor((x0 - SCAN_X0) / BLOCK), ba1 = Math.floor((x1 - SCAN_X0) / BLOCK);
+      for (let bz = Math.floor((z0 - SCAN_Z0) / BLOCK); bz <= Math.floor((z1 - SCAN_Z0) / BLOCK) && !any; bz++) for (let bx = ba0; bx <= ba1; bx++) if (blocks[bx + bz * bw] === 1) any = true;
+    }
+    if (any) {
+      for (let z = z0; z <= z1; z++) {
+        for (let x = x0; x <= x1; x++) {
+          if (!is(x, z)) continue;
+          if (!edgeAt(x, z)) {
+            if (i >= x * FINE && i <= (x + 1) * FINE && j >= z * FINE && j <= (z + 1) * FINE) v = 0;
+            continue;
+          }
+          if (i < Math.floor((x - reach) * FINE) || i > Math.ceil((x + 1 + reach) * FINE)) continue;
+          if (j < Math.floor((z - reach) * FINE) || j > Math.ceil((z + 1 + reach) * FINE)) continue;
+          const ez = pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0;
+          const ex = px < x ? x - px : px > x + 1 ? px - x - 1 : 0;
+          const d = Math.hypot(ex, ez);
+          if (d < v) v = Math.fround(d);
+        }
+      }
+    }
+    known.set(key, v);
+    return v;
+  };
+  return { i0: fi0, j0: fj0, w: fw, h: fh, reach, at };
+}
 
 /** How far every half-column grid point is from the nearest obstacle column (capped a little beyond what a lane needs). */
-function distanceField(obstacle: Uint8Array, reach: number): Field {
+export function distanceFieldWhole(obstacle: Uint8Array, reach: number): Field {
   fine();
   // Every grid point an obstacle of the box can lower (the bounds below, for the box's first and last columns).
   const fi0 = Math.max(0, Math.floor((SCAN_X0 - reach) * FINE)), fi1 = Math.min(NX - 1, Math.ceil((SCAN_X1 + reach) * FINE));
   const fj0 = Math.max(0, Math.floor((SCAN_Z0 - reach) * FINE)), fj1 = Math.min(NZ - 1, Math.ceil((SCAN_Z1 + reach) * FINE));
   const fw = Math.max(0, fi1 - fi0 + 1), fh = Math.max(0, fj1 - fj0 + 1);
-  const box: Field = { i0: fi0, j0: fj0, w: fw, h: fh, reach, data: new Float32Array(fw * fh).fill(reach) };
-  const field = box.data;
+  const field = new Float32Array(fw * fh).fill(reach);
+  const box = wholeField({ i0: fi0, j0: fj0, w: fw, h: fh, reach }, field);
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && obstacle[columnIndex(x, z)] === 1;
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
     for (let x = SCAN_X0; x < SCAN_X1; x++) {
@@ -266,7 +355,7 @@ export const laneWays = { kept: 0 };
 
 function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean): SeaLane {
   const need = BOATS.laneClear + MARGIN;
-  const field = distanceField(obstacle, need + 1);
+  const field = lazyField(obstacle, need + 1);
   const edge = BOATS.laneEdge;
   const clearAt = (x: number, z: number): boolean => x >= edge && z >= edge && x <= SIZE_X - edge && z <= SIZE_Z - edge && sample(field, x, z) >= need;
 

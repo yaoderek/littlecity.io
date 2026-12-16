@@ -8,6 +8,7 @@
 // same path backwards.
 
 import type { EyePose } from "@/render/api";
+import { eyeFocus, streamBetween } from "@/render/stream";
 
 /** Seconds: the way in, and the way out. */
 export const GLIDE_IN = 1.0;
@@ -32,15 +33,20 @@ const fovBetween = (a: number, b: number, t: number): number =>
 /**
  * The eye `s` of the way (0 to 1, already eased or not) from the builder's view to the job's eye `to`.
  * `builder(fov)` is the eye that draws the builder's picture with that lens (render/eyecam eyeMatchingOrbit).
+ * (Platform 24) `home`: the middle of the builder's view (columns x, z). Given, the eye carries where a big world's
+ * stream centres (EyePose.stream): there through the dolly zoom, then sliding to the job's own eye's.
  */
 export function glidePose(
   builder: (fov: number) => EyePose,
   to: EyePose,
   s: number,
+  home?: readonly [number, number],
 ): EyePose {
   const k = Math.min(1, Math.max(0, s));
+  const stream = (u: number): { stream?: [number, number, number] } =>
+    home ? { stream: streamBetween([home[0], home[1], 0], eyeFocus(to.eye, to.yaw), u) } : {};
   if (k <= DOLLY)
-    return builder(fovBetween(FLAT_FOV, MID_FOV, smooth(k / DOLLY)));
+    return { ...builder(fovBetween(FLAT_FOV, MID_FOV, smooth(k / DOLLY))), ...stream(0) };
   const a = builder(MID_FOV);
   const u = smooth((k - DOLLY) / (1 - DOLLY));
   // Across first, down late: the height follows the square of the way along.
@@ -73,6 +79,7 @@ export function glidePose(
     yaw: Math.atan2(-dx, -dz) / DEG,
     pitch: Math.atan2(dy, Math.hypot(dx, dz)) / DEG,
     fov: lerp(MID_FOV, to.fov, u),
+    ...stream(u),
   };
 }
 

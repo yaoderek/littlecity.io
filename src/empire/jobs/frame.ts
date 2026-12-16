@@ -357,7 +357,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       return;
     }
     const s = g.dir === 'in' ? smooth(g.t) : 1 - smooth(g.t);
-    view.setEyeCamera(glidePose(builderEye(g.from), to, s));
+    view.setEyeCamera(glidePose(builderEye(g.from), to, s, [g.from.target[0], g.from.target[2]]));
     if (g.t < 1) return;
     glide = null;
     if (g.dir === 'in') view.setEyeCamera(jobEye);

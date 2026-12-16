@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
+import { eyeFocus } from '@/render/stream';
 import { glidePose } from './glide';
 
 // The builder's picture with a lens: the eye backs off along the view as the lens narrows.
@@ -34,5 +35,23 @@ describe('the glide into a job (art-1 fix 6)', () => {
 
   test('looks at the place all the way (never off at the sky)', () => {
     for (let i = 0; i <= 20; i++) expect(glidePose(builder, job, i / 20).pitch).toBeLessThan(0);
+  });
+
+  // (Platform 24) The big world's stream stays on the middle of the builder's view through the dolly zoom (whose eye
+  // stands far back), then slides to where the job's eye has it, never jumping: centred on the far eye, every chunk
+  // near the view went back to its silhouette and was built again at the glide's end.
+  test('carries where the stream centres: the view\'s middle, sliding to the job\'s eye, without a jump', () => {
+    const home = [10, 10] as const;
+    expect(glidePose(builder, job, 0).stream).toBeUndefined();
+    expect(glidePose(builder, job, 0, home).stream).toEqual([10, 10, 0]);
+    expect(glidePose(builder, job, 0.3, home).stream).toEqual([10, 10, 0]);
+    const end = glidePose(builder, job, 1, home).stream!;
+    eyeFocus(job.eye, job.yaw).forEach((v, i) => expect(end[i]).toBeCloseTo(v));
+    let was = glidePose(builder, job, 0, home).stream!;
+    for (let i = 1; i <= 400; i++) {
+      const now = glidePose(builder, job, i / 400, home).stream!;
+      expect(Math.hypot(now[0] - was[0], now[1] - was[1])).toBeLessThan(0.5);
+      was = now;
+    }
   });
 });

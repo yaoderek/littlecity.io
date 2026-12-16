@@ -77,7 +77,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
-import { chunkDistance, chunkKey, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, liftOf, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -906,6 +906,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Structures kept built when their chunk goes back to its silhouette: the big ones, and any that took long to build. */
   const kept = new Set<StructureId>();
   const chunkList = allChunks();
+  /** (Platform 24) The chunks by key (a chunk sent back was found by making all 4096 keys). */
+  const chunkByKey = new Map(chunkList.map((c) => [chunkKey(c), c] as const));
   /** Chunks built in full, or coming in (that one held out of sight until it is whole). */
   const full = new Set<string>();
   /** (Platform 21) `terrain`: the terrain layer's hash its strips are built at (null when not built in strips). */
@@ -925,6 +927,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The plan's structures by chunk, as of the last syncShape (streaming only). */
   let byChunk = new Map<string, Structure[]>();
   let focusAt: [number, number] | null = null;
+  /** (Platform 24) Chunks brought in, sent back, and built at once after a jump (the view's stats: `stream:*`). */
+  const streamCount = { in: 0, back: 0, snap: 0, jumps: 0 };
   if (streaming) for (const p of chunkPools.values()) p.held = true;
   // (World 06.) Silhouettes share a pool a FAR_TILE × FAR_TILE square of chunks: one pool a chunk was one draw a
   // chunk in every pass (the view, the grounding picture, the eye), 4096 of them on the 1024 chart.
@@ -1463,6 +1467,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const sendBack = (chunk: Chunk, next: ShapePlan): void => {
     const k = chunkKey(chunk);
     const p = chunkPools.get(k)!;
+    streamCount.back++;
     for (const [id, d] of structures) {
       if (d.chunk !== k) continue;
       if (kept.has(id) || d.cells.length >= BIG) hideAnchors(d);
@@ -1492,6 +1497,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const bringIn = (chunk: Chunk, next: ShapePlan): void => {
     const k = chunkKey(chunk);
     full.add(k);
+    streamCount.in++;
     chunkPools.get(k)!.held = true;
     const tasks: (() => void)[] = [];
     const terrain = registries!.generators.layers().find((l) => l === terrainLayer);
@@ -1551,11 +1557,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Where the stream centres: a little ahead of an eye, or the middle of the builder's view. */
   const focusPoint = (): [number, number] => {
     if (eyePose) {
-      const y = (eyePose.yaw * Math.PI) / 180;
-      return [eyePose.eye[0] - Math.sin(y) * 16, eyePose.eye[2] - Math.cos(y) * 16];
+      // (Platform 24) A glide's eye says where the stream centres (EyePose.stream).
+      const f = eyePose.stream ?? eyeFocus(eyePose.eye, eyePose.yaw);
+      return [f[0], f[1]];
     }
     return [shown.target[0], shown.target[2]];
   };
+  /** How far the eye's height lifts it from every chunk (0 for the builder's view). */
+  const focusLift = (): number => (eyePose ? (eyePose.stream ?? eyeFocus(eyePose.eye, eyePose.yaw))[2] : 0);
   /** The props and actors standing in each chunk (on a structure: the structure's chunk), for the dressing to follow a chunk. */
   type InChunk = { props: Prop[]; actors: Actor[]; sockets: string[] };
   type ItemIndex = { shape: ShapePlan; dressing: DressingPlan; by: Map<string, InChunk>; sockets: Map<string, Socket> };
@@ -1677,18 +1686,44 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return;
     }
   };
+  /** (Platform 24) Milliseconds a frame may spend sending far chunks back to their silhouettes. */
+  const LEAVE_MS = 3;
+  /** (Platform 24) The flat map shows, is coming or is going (the 3D world is not what is looked at). */
+  const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
+  /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
+  const streamCentre = (): [number, number] => (!chartingNow() ? focusPoint() : mapSw.on ? (focusAt ?? focusPoint()) : [goal.target[0], goal.target[2]]);
   const streamStep = (next: ShapePlan): void => {
-    const [x, z] = focusPoint();
-    const jumped = !focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP;
-    focusAt = [x, z];
-    const lift = eyePose ? liftOf(eyePose.eye[1]) : 0;
+    // (Platform 24) The flat map. While it shows, or is on its way in, the 3D world is not looked at and nothing is
+    // streamed: the chunks round where the view was stay as they are. (Zooming the map out to the whole chart sent
+    // every one of them back, and the way down built them all again, most in one frame.) A chunk already coming in
+    // goes on coming in. On the way back down the stream follows the ground it comes down to, a share of each frame,
+    // and what is still missing within SNAP of a new place is built at once only when the 3D view is whole again.
+    const charting = chartingNow();
+    if (charting && mapSw.on) {
+      if (arriving) {
+        const k = chunkKey(arriving.chunk);
+        if (stepArrival(next, streamShare.budget(performance.now()))) followChunks([k]);
+      }
+      stepFar();
+      return;
+    }
+    // (Coming down from the map the view eases back to the ground it left: the stream goes there, not along the way.)
+    const [x, z] = streamCentre();
+    const jumped = !charting && (!focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP);
+    if (!charting) focusAt = [x, z];
+    const lift = focusLift();
     const plan = streamPlan(chunkList, full, x, z, lift);
     const changed: string[] = [];
+    // (Platform 24) A few milliseconds of sending back a frame (at least one): after a long move the far chunks went
+    // back all in one frame. The rest stay full a frame or two longer.
+    const backFrom = performance.now();
     for (const k of plan.leave) {
-      sendBack(chunkList.find((c) => chunkKey(c) === k)!, next);
+      if (changed.length > 0 && performance.now() - backFrom > LEAVE_MS) break;
+      sendBack(chunkByKey.get(k)!, next);
       changed.push(k);
     }
     if (jumped) {
+      streamCount.jumps++;
       if (arriving) {
         const k = chunkKey(arriving.chunk);
         if (stepArrival(next, Infinity)) changed.push(k);
@@ -1696,6 +1731,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const c of plan.enter) {
         if (Math.hypot(chunkDistance(c, x, z), lift) > SNAP) break;
         bringIn(c, next);
+        streamCount.snap++;
         stepArrival(next, Infinity);
         changed.push(chunkKey(c));
       }
@@ -1716,6 +1752,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     stepFar();
     if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
+    followChunks(changed);
+  };
+  /** What stands in the chunks that changed follows them. */
+  const followChunks = (changed: readonly string[]): void => {
     if (changed.length > 0 && dressing) {
       // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
       // items (worked out again from scratch, every socket life asks for costs a long frame).
@@ -2274,7 +2314,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       applyEyeCamera();
     },
     setEyeCamera(pose) {
-      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov } : null;
+      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov, ...(pose.stream ? { stream: [pose.stream[0], pose.stream[1], pose.stream[2]] as const } : {}) } : null;
       applyEyeCamera();
     },
     prepareEye() {
@@ -2287,6 +2327,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const was = renderer.getRenderTarget();
       renderer.setRenderTarget(eyeTarget().draw);
       const compiling = [renderer.compileAsync(scene, perspCamera)];
+      // (Platform 24) And the twins no mesh wears until something shows them (three compiles what is shown): the
+      // ships' caps (first drawn as she lands from fly mode, 58 ms cold) and the bare trees.
+      const twins = perspMaterials();
+      compiling.push(renderer.compileAsync(new THREE.Scene().add(screenMesh(twins.cap), ...(buildsAhead ? [screenMesh(twins.bare)] : [])), perspCamera));
       renderer.setRenderTarget(null);
       compiling.push(renderer.compileAsync(postScene, postCamera), renderer.compileAsync(overlayScene, perspCamera));
       if (halfInk) {
@@ -2321,6 +2365,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // map, the leaves coming down.
       void renderer.compileAsync(precip.scene, camera).catch(() => undefined);
       void renderer.compileAsync(new THREE.Scene().add(screenMesh(capMaterial), ...(buildsAhead ? [screenMesh(bareMaterial)] : [])), camera).catch(() => undefined);
+      // (Platform 24) And the map's marks (made now, not at the first M), compiled as they are drawn, to the screen.
+      if (worldMapOn()) {
+        const marks = (mapMarks ??= createMapMarks());
+        const was = renderer.getRenderTarget();
+        renderer.setRenderTarget(null);
+        void renderer.compileAsync(marks.scene, marks.camera).catch(() => undefined);
+        renderer.setRenderTarget(was);
+      }
       // (Platform 19b) And the land tools' first dab on a big world: the chunk under the view drawn whole once, let go.
       if (streaming && shape) {
         const [fx, fz] = focusPoint();
@@ -2331,7 +2383,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return gpuName;
     },
     streamFocus() {
-      return focusPoint();
+      // (Platform 24) The dressing follows the stream: zooming the map out took every district near the view out
+      // of its reach and dressed the chart's middle, and the way down dressed them all again.
+      return streamCentre();
     },
     quality() {
       return { level, levels: levels.map((q) => ({ ...q })) };
@@ -2858,7 +2912,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone, shelf: shape.terrain.shelf });
           if (!wm.compiled) {
             wm.compiled = true;
+            // (Platform 24) Compiled as it is drawn, to the screen: a program is made for the target bound when it
+            // is compiled, and one made for the frame's own target was made again at the first M (25 to 60 ms).
+            const was = renderer.getRenderTarget();
+            renderer.setRenderTarget(null);
             void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
+            renderer.setRenderTarget(was);
           }
         }
         // (Towns, Stage 3: the marks follow the mask handed, too: a town's smoke comes and goes with the chapter.)
@@ -2980,6 +3039,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const p of chunkPools.values()) kindOf.set(p, 'chunk');
       for (const p of farPools.values()) kindOf.set(p, 'far');
       by['pool:chunk:fits'] = stillFits;
+      by['stream:in'] = streamCount.in;
+      by['stream:back'] = streamCount.back;
+      by['stream:snap'] = streamCount.snap;
+      by['stream:jumps'] = streamCount.jumps;
       by['pool:chunk:runs'] = stillRuns;
       by['pool:chunk:still'] = [...stillSince.values()].filter((v) => performance.now() - v.at > FIT_STILL_MS).length;
       for (const p of allPools) {

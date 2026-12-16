@@ -36,6 +36,17 @@ export const HEAVY_MS = 12;
 export const LIFT_FROM = 60;
 /** How much further than its ground distance an eye at height y is from every chunk. */
 export const liftOf = (y: number): number => Math.max(0, y - SEA_Y - LIFT_FROM);
+/** Where the stream centres round an eye (columns: a little ahead of it), and its lift. */
+export const EYE_AHEAD = 16;
+export function eyeFocus(eye: readonly [number, number, number], yaw: number): [x: number, z: number, lift: number] {
+  const y = (yaw * Math.PI) / 180;
+  return [eye[0] - Math.sin(y) * EYE_AHEAD, eye[2] - Math.cos(y) * EYE_AHEAD, liftOf(eye[1])];
+}
+/** (Platform 24) A glide's stream centre (EyePose.stream) `k` of the way from `a` to `b`. */
+export function streamBetween(a: readonly [number, number, number], b: readonly [number, number, number], k: number): [x: number, z: number, lift: number] {
+  const t = Math.min(1, Math.max(0, k));
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
 
 /**
  * A chunk coming in builds its land in this many strips of rows, one or two a frame. (Platform 21: a row each. A

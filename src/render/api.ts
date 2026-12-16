@@ -69,6 +69,13 @@ export interface EyePose {
   yaw: number;
   pitch: number;
   fov: number;
+  /**
+   * (Platform 24) A glide's eye (into or out of a job, fly mode's way in and out): where a big world's stream centres
+   * while it is drawn, and how far the eye's height lifts it (./stream.ts eyeFocus, liftOf). Without it the stream
+   * centres a little ahead of the eye. A dolly zoom's eye stands thousands of columns back: centred on it, every chunk
+   * near the view went back to its silhouette and was built again, most of it in one frame, at the glide's end.
+   */
+  stream?: readonly [x: number, z: number, lift: number];
 }
 
 export interface Ray {
