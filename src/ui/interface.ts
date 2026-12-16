@@ -1206,7 +1206,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const lengthKey = (item: ItemId): string => (isLandTool(item) ? 'brush' : item);
   // Nothing in hand: no length to set, so the stepper hides and the wheel zooms.
   const heldLength = (): number | null =>
-    tray.state.idle || growthOf(tray.state.item) === null ? null : (lengths.get(lengthKey(tray.state.item)) ?? 1);
+    tray.state.idle || growthOf(tray.state.item) === null ? null : (lengths.get(lengthKey(tray.state.item)) ?? lightsUi?.startLength?.(tray.state.item) ?? 1);
   const showStepper = (): void => {
     stepper.show(heldLength(), maxLengthOf(tray.state.item), isLandTool(tray.state.item) ? 'Brush' : !tray.state.idle && growthOf(tray.state.item) === 'area' ? 'Size' : 'Length');
     // Empire: the wheel only zooms (./nav.ts), so the stepper says what sets the size there.

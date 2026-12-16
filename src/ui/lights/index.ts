@@ -44,7 +44,7 @@ import { createMendCursor } from './mend';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
-import { isMischiefTool } from '../pieces';
+import { isMischiefTool, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
 // Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
@@ -108,6 +108,11 @@ const ONE_THING: readonly { wants: string; hide: string }[] = [
   { wants: '[data-ui="tutor-note"].lc-tutor-in', hide: '[data-ui="tutor"]' },
   { wants: '[data-ui="goal-line"]', hide: '[data-ui="goal-line"]' },
 ];
+/**
+ * (Slice 04d) Derek, 2026-12-16: "your default size is a batch of four [squares] for the field": Garden, which grows
+ * wheat by a Mill, is picked up two by two (four squares); scrolling sizes it as before.
+ */
+const START_LENGTH: Partial<Record<ItemId, number>> = { garden: 2 };
 /** (Slice 01b) Frames between looks at the keys' line beside the build bar. */
 const KEYS_EVERY = 20;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
@@ -146,6 +151,8 @@ export interface LightsUi {
    * pointer moves on.
    */
   noPreview(x: number, y: number): boolean;
+  /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
+  startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
   showRefusal(x: number, y: number): boolean;
@@ -612,6 +619,7 @@ export function createLightsUi(o: {
       const want = x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
+    startLength: (item) => START_LENGTH[item] ?? null,
     noPreview(x, y) {
       // (Home 06b7) After a tap the town took (a bubble gathered, the fire paid), nothing hangs under the pointer
       // until it moves: the town's change would otherwise draw the piece where the bubble was.
