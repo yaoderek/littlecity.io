@@ -328,16 +328,19 @@ try {
       page.__allocDone = true;
       const { profile } = await cdp.send('HeapProfiler.stopSampling');
       const by = new Map();
+      const byFn = new Map();
       let total = 0;
       const walk = (n, stack) => {
         const k = `${n.callFrame.functionName || '(anon)'} ${path.basename(n.callFrame.url || '')}:${n.callFrame.lineNumber + 1}`;
         const st = stack ? `${k} < ${stack}` : k;
         if (n.selfSize) by.set(st, (by.get(st) ?? 0) + n.selfSize);
+        if (n.selfSize) byFn.set(k, (byFn.get(k) ?? 0) + n.selfSize);
         total += n.selfSize;
         for (const c of n.children ?? []) walk(c, stack === null ? null : k + (stack ? ` < ${stack.split(' < ')[0]}` : ''));
       };
       walk(profile.head, '');
       console.log(`  alive at ${s} s by what made it: ${MB(total)}; top 25:\n` + [...by].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, b]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
+      console.log('  by the function alone, top 20:\n' + [...byFn].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, b]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
     }
     const u = await cdp.send('Runtime.getHeapUsage');
     const g = await page.evaluate(() => window.__gpuSum?.() ?? null);
@@ -353,8 +356,13 @@ try {
       atPeak = g;
     }
   }
+  // The live heap at the end: what is left once the garbage is collected (the peak above is mostly garbage).
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.collectGarbage');
+  const live = await cdp.send('Runtime.getHeapUsage');
   console.log(`[${label}] ${query} at ${width}×${height} ×${scale}, ${seconds} s:`);
   console.log(rows.join('\n'));
+  console.log(`  LIVE at the end (after a collection): js heap ${MB(live.usedSize)}`);
   console.log(`  PEAK: js heap ${MB(peak.heap)}, graphics ${MB(peak.gpu)}, renderer resident ${MB(peak.renderer)}, gpu process resident ${MB(peak.gpuProc)}`);
   if (atPeak) console.log('  biggest on the card at the peak:\n' + atPeak.big.map(([b, k]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
   if (errors.length) console.log(`  errors ${errors.length}: ${errors[0]}`);
