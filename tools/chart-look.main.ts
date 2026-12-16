@@ -4,15 +4,14 @@ import '@/life/lights/towns/grow';
 import { keyX, keyZ } from '@/core/grid';
 import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
 import { make } from '@/world/big/geography/geography';
-import { CHAINS } from '@/world/big/geography/chains';
 import { SLOTS, slotBox } from '@/world/big/chart';
 import { REGIONS } from '@/world/big/regions';
-import { chartPainter, chartWorld, coverOf, MAP_SCALE } from '@/render/worldmap';
+import { chartPainter, chartWorld, coverOf, mapScale } from '@/render/worldmap';
 
 export interface LookOptions {
   seed: number;
   rect: number[] | null;
-  /** Pixels a column in the picture (the painter's MAP_SCALE boxed down). */
+  /** Pixels a column in the picture (the painter's own scale, mapScale, boxed down). */
   px: number;
   stats: boolean;
   log(line: string): void;
@@ -29,7 +28,7 @@ export function main(o: LookOptions): { width: number; height: number; rgb: Uint
   if (o.stats) stats(g.terrain.height, size, [...g.world.blocks].map(([c, b]) => [keyX(c), keyZ(c), b.kind]), o.log);
   const r = (o.rect ?? [0, 0, size, size]) as [number, number, number, number];
   const world = chartWorld({ size, height: g.terrain.height, material: g.terrain.material, cover, tone, shelf: g.terrain.shelf });
-  const S = MAP_SCALE, W = size * S;
+  const S = mapScale(size), W = size * S;
   const f = Math.max(1, Math.round(S / o.px));
   const cw = r[2] - r[0], ch = r[3] - r[1];
   const width = Math.floor((cw * S) / f), height = Math.floor((ch * S) / f);
@@ -105,7 +104,7 @@ function stats(height: Uint8Array, size: number, pieces: [number, number, string
 /** The geography alone (no world, no pieces), a pixel a column, in a few seconds: for shaping the chains. */
 export function quick(o: LookOptions): { width: number; height: number; rgb: Uint8Array } {
   const t0 = Date.now();
-  const g = make(CHAINS);
+  const g = make();
   o.log(`geography ${Date.now() - t0} ms`);
   const size = g.size, rgb = new Uint8Array(size * size * 3);
   const mix = (a: number[], b: number[], t: number): number[] => a.map((v, i) => v + (b[i]! - v) * t);
@@ -115,7 +114,15 @@ export function quick(o: LookOptions): { width: number; height: number; rgb: Uin
   for (let k = 0; k < size * size; k++) {
     let c: number[];
     const h = g.height[k]!;
-    if (h) c = trees.has(k) ? [90, 150, 80] : mix(mats[g.material[k]!]!, [120, 100, 80], Math.min(0.5, (h - 1) * 0.06));
+    if (h) {
+      c = trees.has(k) ? [90, 150, 80] : mix(mats[g.material[k]!]!, [120, 100, 80], Math.min(0.5, (h - 1) * 0.03));
+      // Lit from the north-west: the slope toward the light brighter.
+      const x = k % size, z = (k - x) / size;
+      const hx = g.height[Math.max(0, x - 1) + z * size]! - g.height[Math.min(size - 1, x + 1) + z * size]!;
+      const hz = g.height[x + Math.max(0, z - 1) * size]! - g.height[x + Math.min(size - 1, z + 1) * size]!;
+      const lit = Math.max(-1, Math.min(1, (hx + hz) * 0.35));
+      c = lit > 0 ? mix(c, [255, 250, 235], lit * 0.35) : mix(c, [60, 50, 70], -lit * 0.45);
+    }
     else {
       const s = g.shelf[k]! / 255;
       c = s < 0.35 ? mix(far, sea, s / 0.35) : s < 0.7 ? mix(sea, shelf, (s - 0.35) / 0.35) : mix(shelf, shoal, (s - 0.7) / 0.3);
