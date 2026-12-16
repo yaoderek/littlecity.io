@@ -443,6 +443,12 @@ export function createVoyage(host: VoyageHost): Voyage {
   const size = plan.size;
   const wrecks = plan.finds.filter((f) => f.kind === 'wreck');
   let { solid, mask } = solidOf(size, host.height, host.atSea, wrecks);
+  /** (Sea 23) The columns built on the water (docks, piers, quays): what her launch's way may never carry her into. */
+  let built = new Set<number>(host.atSea);
+  const inDocks = (q: { x: number; z: number; heading: number }): number => {
+    const [long, beam] = hullOf('first');
+    return built.size ? depthIn((x, z) => built.has(Math.floor(x) + Math.floor(z) * size), { ...q, long, beam }) : 0;
+  };
   const landingBerth = berthOf(plan, solid, host.wreck ?? null);
   /** Her berth at home: the landing's, or (Sea 16b) alongside her pier while it stands (`followPier`). One object throughout. */
   const berth: Mooring = { ...landingBerth };
@@ -613,6 +619,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     while (k < l.lens.length - 1 && l.lens[k]! < l.s) k++;
     const a = l.path[k - 1]!, b = l.path[k]!;
     const u = Math.max(0, Math.min(1, (l.s - l.lens[k - 1]!) / (l.lens[k]! - l.lens[k - 1]! || 1)));
+    const was = { x: boat.x, z: boat.z, heading: boat.heading };
     boat.x = a.x + (b.x - a.x) * u;
     boat.z = a.z + (b.z - a.z) * u;
     boat.speed = pace;
@@ -631,6 +638,16 @@ export function createVoyage(host: VoyageHost): Voyage {
           break;
         }
       }
+    }
+    // (Sea 23) Her launch's way is laid by columns and cuts a pier's corner: where a step would lay her deeper in a
+    // dock than she lies, she is not carried in, and comes the rest of the way as she comes alongside any pier.
+    if (l.s > 0 && inDocks(boat) > Math.max(SOLID_TOL, inDocks(was)) + 1e-9) {
+      [boat.x, boat.z, boat.heading] = [was.x, was.z, was.heading];
+      launching = null;
+      boat.speed = 0;
+      if (boat === first && intoBerth({ ...berth }, true)) return;
+      emit('moored', berth);
+      return;
     }
     // (Sea 23) At the way's end she lies as she can: her bow round to the berth's, or where it would not swing, as
     // she came (a turn set back every frame never ends, and she would never be let lie).
@@ -981,8 +998,22 @@ export function createVoyage(host: VoyageHost): Voyage {
     world(atSea) {
       host.atSea = [...atSea];
       ({ solid, mask } = solidOf(size, host.height, host.atSea, wrecks));
-      // (A dock built under a launch's way: she is carried on along it; the dock is drawn over her.)
+      built = new Set(host.atSea);
       v.solid = solid;
+      // (Sea 23) A dock built across her launch's way (the guide asks for her pier as she sails out to her berth): out
+      // of it first if she lies in it, and her way laid again from where she is, round it. Before, she was carried on
+      // through it, drawn in its planks.
+      if (launching && boat === first) {
+        const [long, beam] = hullOf('first');
+        if (depthIn(solid, { x: first.x, z: first.z, heading: first.heading, long, beam }) > SOLID_TOL) {
+          const at = nearestClear(solid, { x: first.x, z: first.z, heading: first.heading, long, beam });
+          if (at) [first.x, first.z, first.heading] = [at.x, at.z, at.heading];
+        }
+        const path = launchPath(first);
+        const lens = [0];
+        for (let k = 1; k < path.length; k++) lens.push(lens[k - 1]! + Math.hypot(path[k]!.x - path[k - 1]!.x, path[k]!.z - path[k - 1]!.z));
+        launching = { path, lens, s: 0, wait: launching.wait };
+      }
       // (Sea 19) A craft lying where something was just built is moved out to the nearest open water.
       if (!launching) {
         const out = (b: Boat, kind: CraftKind): void => {

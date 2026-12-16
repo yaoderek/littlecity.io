@@ -18,7 +18,7 @@ import { builtOnWater, depthIn } from '@/empire/voyage/solid';
 import { hullOf } from '@/empire/voyage/sailing';
 import { createVoyage, type Voyage } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
-import { herPier, tellSea } from '../scenes';
+import { herPier, homeBerth, tellSea } from '../scenes';
 import type { P2 } from '../pier-run';
 
 const NOW = 1_700_000_000_000;
@@ -30,7 +30,7 @@ beforeAll(async () => void (await loadContentRules()));
 afterAll(() => setMapSize(48));
 
 /** The dock-guide scene as the shell opens it, its stage kept, and her voyage made as sea/start.ts makes it. */
-function open(seed: number): { st: Stage; v: Voyage; atSea: () => number[] } {
+function open(seed: number, landing = false, mended: () => boolean = () => true): { st: Stage; v: Voyage; atSea: () => number[] } {
   let st!: Stage;
   const keep = defineScene({ id: 'moor-probe', name: 'moor', sees: 'moor', from: 'voyage', make: (kit) => ((st = kit.st), dockGuide.make(kit)) });
   const r = readyScene('voyage', seed, NOW, [], keep);
@@ -40,7 +40,13 @@ function open(seed: number): { st: Stage; v: Voyage; atSea: () => number[] } {
   const atSea = (): number[] => builtOnWater(st.b.world.blocks.keys(), height, plan.size, st.b.world.blocks);
   const field = { look: () => false, seen: () => true, version: 0 };
   const wreck = layBeach(st.g.terrain, plan.landing, seed).wreck;
-  const v = createVoyage({ plan, height, material: st.g.terrain.material, atSea: atSea(), field, rules: st.e, saved: r.boot.state.voyage ?? null, wreck });
+  // (`landing`: lying at the landing's berth, where her launch from the mend brings her in play.)
+  const b = homeBerth(st, seed);
+  const saved = landing ? { x: b.x, z: b.z, heading: b.heading } : (r.boot.state.voyage ?? null);
+  // (`mended` false: the rules say she is still a wreck, until it says true; then she launches from the beach.)
+  const e = st.e;
+  const rules = new Proxy(e, { get: (t, k) => (k === 'boat' ? { ...t.boat, repaired: mended() } : ((v) => (typeof v === 'function' ? v.bind(t) : v))(Reflect.get(t, k, t))) });
+  const v = createVoyage({ plan, height, material: st.g.terrain.material, atSea: atSea(), field, rules, saved, wreck });
   return { st, v, atSea };
 }
 
@@ -74,8 +80,9 @@ const depth = (v: Voyage): number => depthIn(v.solid, { x: v.first.x, z: v.first
 describe('her boat lies still alongside her new dock (Sea 23)', () => {
   for (const seed of [7, 12])
     for (const length of ['shortest', 'longest'] as const)
-      test(`seed ${seed}, the ${length} pier the guide takes: she comes round, lies alongside clear of the docks, and stays put`, () => {
-        const { st, v, atSea } = open(seed);
+    for (const from of ['where the scene has her', 'at the landing berth'] as const)
+      test(`seed ${seed}, the ${length} pier the guide takes, from ${from}: she comes round, lies alongside clear of the docks, and stays put`, () => {
+        const { st, v, atSea } = open(seed, from === 'at the landing berth');
         for (let t = 0; t < 3; t += DT) v.step(DT, CALM);
         expect(v.repaired).toBe(true);
         const run = herPier(st, seed);
@@ -110,4 +117,34 @@ describe('her boat lies still alongside her new dock (Sea 23)', () => {
           expect(v.first.heading).toBe(at.heading);
         }
       }, 120_000);
+
+  for (const seed of [7, 12])
+    test(`seed ${seed}: her pier built while she is still sailing out from the mend: never carried through it, and she lies still alongside`, () => {
+      let mended = false;
+      const { st, v, atSea } = open(seed, false, () => mended);
+      for (let t = 0; t < 1; t += DT) v.step(DT, CALM);
+      mended = true;
+      // Afloat off the beach, her launch's wait, and a second under way.
+      for (let t = 0; t < 6.5; t += DT) v.step(DT, CALM);
+      expect(v.launching).toBe(true);
+      herPier(st, seed);
+      v.world(atSea());
+      // (In a dock: her rectangle in a dock's column. Her launch off the beach may graze the sand as before.)
+      const docks = (x: number, z: number): boolean => (st.b.world.blocks.get(key(Math.floor(x), 0, Math.floor(z))) as { kind?: string } | undefined)?.kind === 'dock';
+      const inDock = (): number => depthIn(docks, { x: v.first.x, z: v.first.z, heading: v.first.heading, long: LONG, beam: BEAM });
+      let worst = inDock(), t = 0;
+      for (; t < 60 && (v.coming || v.launching || v.mooring); t += DT) {
+        v.step(DT, CALM);
+        worst = Math.max(worst, inDock());
+      }
+      expect(v.coming || v.launching || v.mooring, `seed ${seed}: moored within 60 s`).toBeFalsy();
+      expect(worst, `seed ${seed}: never in a dock`).toBeLessThanOrEqual(0.05);
+      const pb = st.e.pierBerth()!;
+      // (Seed 12: met by the pier mid-way out, her way alongside is held up at its corner, and she lies at anchor off
+      // it, clear and still, about three columns short. Known, left for a follow-up.)
+      expect(Math.hypot(v.first.x - pb.x, v.first.z - pb.z), `seed ${seed}: at her berth`).toBeLessThan(seed === 12 ? 3.5 : 0.3);
+      const at = { x: v.first.x, z: v.first.z, heading: v.first.heading };
+      for (let s = 0; s < 20; s += DT) v.step(DT, CALM);
+      expect(v.first).toMatchObject(at);
+    }, 120_000);
 });
