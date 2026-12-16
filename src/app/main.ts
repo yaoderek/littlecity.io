@@ -85,6 +85,7 @@ import { createMusic } from './music';
 import { browserLibrary } from './library';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
+import { FrameShare, frameBegins } from '@/render/frame-work';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 // The jobs over the empire being played (see syncJobs below).
@@ -1187,9 +1188,12 @@ let afterHand: {
 } | null = null;
 /** (Platform 14b) Milliseconds a frame for life's share of a dressing handed on a part a frame. */
 const LIFE_SLICE_MS = 5;
+/** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
+const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(1);
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
 function frame(now: number): void {
+  frameBegins();
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   frameDrawn(now - last, governor?.level ?? 0);
@@ -1280,9 +1284,13 @@ function frame(now: number): void {
     const h = afterHand;
     const t0 = performance.now();
     busyFrames = BUSY_FRAMES;
-    if (h.life) {
+    // (Platform 23) In what is left of the frame (src/render/frame-work.ts): none, the next frame.
+    const ms = h.life ? lifeShare.budget(t0) : lookShare.budget(t0);
+    if (ms <= 0) {
+      // waits
+    } else if (h.life) {
       const steps = h.life;
-      const until = t0 + LIFE_SLICE_MS;
+      const until = t0 + ms;
       const step = (): void => {
         while (!steps.next().done) if (performance.now() >= until) return;
         h.life = null;

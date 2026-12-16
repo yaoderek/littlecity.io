@@ -1,0 +1,52 @@
+// (Platform 23) One frame's spare time, shared by the big world's work that may wait: a dressing handed on to life a
+// few systems a frame, the rules' look at it, the chunks streamed in, big pieces built a step at a time, pools packed.
+// Each had a budget of its own (5, 5, 6 ms …), and in a busy frame of sailing all of them ran, on top of the frame's
+// own work: frames of 30 to 45 ms. Now each asks its `FrameShare` what is left of the frame's FRAME_WORK_MS, counted
+// from `frameBegins` (the start of main.ts's frame), and waits for a later frame when nothing is; but never more than
+// WAIT_MAX frames in a row, so all of it still goes on (at the least a share every third frame).
+//
+// Until a frame has begun (the tests, a view drawn without main.ts's loop) every share is its own whole budget, as
+// before.
+
+/** Milliseconds of a frame's own JS after which the work that may wait, waits. */
+export const FRAME_WORK_MS = 12;
+/** Frames a worker may be made to wait in a row: on the next it takes its own budget whatever the frame has spent. */
+export const WAIT_MAX = 2;
+
+let began = NaN;
+
+/** The frame has begun (main.ts, first thing in each animation frame). */
+export function frameBegins(now: number = performance.now()): void {
+  began = now;
+}
+
+/** Milliseconds since the frame began (0 if none has). */
+export function frameSpent(now: number = performance.now()): number {
+  return Number.isNaN(began) ? 0 : now - began;
+}
+
+/** One worker's share of each frame's spare time. */
+export class FrameShare {
+  private waited = 0;
+  /** `ms`: the most it takes in a frame (its own budget, as before). */
+  constructor(readonly ms: number) {}
+
+  /**
+   * Milliseconds it may spend now, from `now`: what is left of the frame (at most its own `ms`), or 0 to wait for a
+   * later frame. After WAIT_MAX frames waited in a row, its whole `ms`.
+   */
+  budget(now: number = performance.now()): number {
+    if (Number.isNaN(began)) return this.ms;
+    const left = FRAME_WORK_MS - (now - began);
+    if (left >= 1) {
+      this.waited = 0;
+      return Math.min(this.ms, left);
+    }
+    if (this.waited >= WAIT_MAX) {
+      this.waited = 0;
+      return this.ms;
+    }
+    this.waited++;
+    return 0;
+  }
+}

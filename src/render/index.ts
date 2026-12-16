@@ -65,6 +65,7 @@ import { WARM_LIGHTS, warmLights } from './warmlight';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
+import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
@@ -1613,6 +1614,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Chunk pools packed by fitStill, and the times it ran (the view's stats). */
   let stillFits = 0, stillRuns = 0, stillAt = 0;
   /** Packs tight one chunk pool that has stood still for FIT_STILL_MS (a whole upload of it if shown, so one a frame at most). */
+  /** (Platform 23) The big world's shares of each frame's spare time (./frame-work.ts). */
+  const streamShare = new FrameShare(STREAM_MS), rebuildShare = new FrameShare(REBUILD_BUDGET_MS), fitShare = new FrameShare(1);
   /** (Platform 23) The pool being packed tight, a part a frame (`VertexPool.fitSteps`). */
   let fitting: Generator<void, boolean, void> | null = null;
   const fitStill = (now: number): void => {
@@ -1669,8 +1672,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     }
     const t0 = performance.now();
+    // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame.
+    const streamMs = streamShare.budget(t0);
     let i = 0;
-    while (performance.now() - t0 < STREAM_MS) {
+    while (performance.now() - t0 < streamMs) {
       if (!arriving) {
         while (i < plan.enter.length && full.has(chunkKey(plan.enter[i]!))) i++;
         if (i >= plan.enter.length) break;
@@ -1680,7 +1685,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!stepArrival(next, STREAM_MS - (performance.now() - t0))) break;
       changed.push(k);
     }
-    if (!arriving) fitStill(performance.now());
+    if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
     if (changed.length > 0 && dressing) {
       // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
       // items (worked out again from scratch, every socket life asks for costs a long frame).
@@ -2450,7 +2455,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Mischief's waiting rebuilds, a few a frame, and never in a frame that already rebuilt. A ruin
       // change keeps the generator's anchors, so the dressing is left as it is unless one moved.
       spreadMs = 0;
-      if (!busy && pending.size > 0 && shape) {
+      // (Platform 23) On a big world, in what is left of the frame (./frame-work.ts).
+      const rebuildMs = !busy && pending.size > 0 && shape ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
+      if (rebuildMs > 0 && shape) {
         const spreadFrom = performance.now();
         const plan = shape;
         let moved = false;
@@ -2469,7 +2476,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
               moved = m || moved;
               return true;
             },
-            REBUILD_BUDGET_MS,
+            rebuildMs,
           ),
         );
         rebuildLayout();
