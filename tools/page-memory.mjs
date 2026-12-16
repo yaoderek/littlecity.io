@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, clearTimeout, performance, HTMLCanvasElement */
+/* global setTimeout, clearTimeout, performance, HTMLCanvasElement, Buffer */
 // (Platform 17b) A page's memory over its first minutes, in the BUILT game: the JS heap (and the array buffers'
 // backing stores), the graphics memory the page has asked for (every texture, render buffer and vertex buffer it
 // made and has not deleted, counted from the WebGL calls themselves, and the canvas), and the processes' resident
