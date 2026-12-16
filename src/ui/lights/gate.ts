@@ -20,7 +20,8 @@ export type LightsRefusal = { why: 'blocks' } | { why: 'special'; piece: Special
 
 /**
  * What going from `now` to `to` puts into the town, as edits the Empire can price: every block that is new
- * or of another kind, every fence or wall that is new. (Floors and what is taken away cost nothing.)
+ * or of another kind, every fence or wall that is new, (Slice 04e) every Garden square that is new. (Other floors and
+ * what is taken away cost nothing.)
  */
 export function editsToReach(now: World, to: World): Edit[] {
   const out: Edit[] = [];
@@ -33,6 +34,9 @@ export function editsToReach(now: World, to: World): Edit[] {
     else if (was.kind !== b.kind) out.push({ type: 'setKind', cell, kind: b.kind });
   }
   for (const [edge, kind] of to.edges) if (!now.edges.has(edge)) out.push({ type: 'placeEdge', edge, kind });
+  // (Slice 04e) Garden squares cost Blocks too (four for one: src/life/lights/home/bread/bread.rules.ts): an undo that
+  // lays them back asks for them like any.
+  for (const [cell, floor] of to.floors) if (floor === 'garden' && now.floors.get(cell) !== 'garden') out.push({ type: 'placeFloor', cell, floor });
   return out;
 }
 

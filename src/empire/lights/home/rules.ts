@@ -19,7 +19,7 @@ import { workDoors } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
 import { type Reach, reachOf } from './reach';
-import { EATEN, FIRST_DUSK, STOCK } from './tuning';
+import { EATEN, FIRST_DUSK, IN_BLOCKS, STOCK } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
@@ -741,15 +741,17 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return s.played;
     },
     // (Slice 04d, Derek: "Stalls should only cost 1 block.") Every Stall is a Block, as a house is: never gold.
-    priceInBlocks: (p) => (p === 'stall' ? BEFORE_GOLD.stallBlocks : null),
+    // (Slice 04e) And every Windmill is 2 Blocks (IN_BLOCKS).
+    priceInBlocks: (p) => (p === 'stall' || p === 'windmill' ? (IN_BLOCKS[p] ?? null) : null),
     buyBlocks(n) {
       if (!home.ideas.knows('gold')) return false;
       return ledger.buyBlocks!(n);
     },
     buySpecial(p) {
-      if (p !== 'stall') return ledger.buySpecial!(p);
-      if (SPECIAL[p].chapter > s.chapter || ctx.blocksLeft() < BEFORE_GOLD.stallBlocks) return false;
-      s.lost.blocks += BEFORE_GOLD.stallBlocks; // spent, outside the world
+      const blocks = p === 'stall' || p === 'windmill' ? IN_BLOCKS[p] : undefined;
+      if (blocks === undefined) return ledger.buySpecial!(p);
+      if (SPECIAL[p].chapter > s.chapter || ctx.blocksLeft() < blocks) return false;
+      s.lost.blocks += blocks; // spent, outside the world
       s.owned[p] = (s.owned[p] ?? 0) + 1;
       s.bought.specials[p] = (s.bought.specials[p] ?? 0) + 1;
       emit('changed', null);

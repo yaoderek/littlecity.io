@@ -11,6 +11,10 @@
 //   stall        Not enough gold: place a market stall anywhere (the Stall ringed; no house needed near it)
 //   stall-empty  It has nothing to sell: build an orchard (its plot pencilled by the stall, the Tree pointed at)
 //   more         Once the orchard sells: build what the Almanac shows (Blocks, gold, new buildings), or explore
+//   bread-field  (Slice 04e) While the mend's gold comes in: bake bread for your stall. A field (four Garden squares for
+//   bread-mill   one Block), a Windmill beside it, a bakery (a House right beside the Windmill), each part's squares
+//   bread-bakery pale on the ground where the chain fits by her stall (./bread-plan.ts), its piece pointed at
+//   bread-sold   Her stall sells bread: a loaf pays more than an apple (read once)
 //   fell         (Slice 04c) While the mend's gold comes in: (04d) pick the Axe in Tools, then click a tree to fell it
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
@@ -30,6 +34,8 @@ import yardLines from '../yard.lines';
 import sailLines from './setsail.lines';
 import axe from '../axe.lines';
 import start from './start.lines';
+import bread from '@/life/lights/home/bread/bread.lines';
+import type { BreadPart } from './bread-plan';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
 
@@ -61,6 +67,35 @@ const pier = (f: Facts): boolean => f.boat.pier === true;
 export const sailed = (f: Facts): boolean => f.seen.has('sailed') || f.taught.has('set-sail');
 /** The shipyard is what she is asked for now: her boat mended at her dock, she has sailed out, no yard yet. */
 const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pier(f) && sailed(f) && f.yards === 0;
+/**
+ * (Slice 04e) The bread chain is asked for: after the orchard sells, in the wait for the mend's gold (like the felling).
+ * Never once the mend is paid for or due (Derek: bread is a second earner, never a gate): the ship's steps lead then,
+ * and the Missions keep the line (a tap on it says the part wanted).
+ */
+const breadAsked = (f: Facts, part: BreadPart): boolean =>
+  f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !f.atHelm && f.bread?.part === part;
+/** (Slice 04e) This part of the bread chain stands (and every one before it). */
+export const breadPast = (f: Facts, part: BreadPart): boolean => {
+  const now = f.bread?.part;
+  if (!f.bread) return false;
+  return now === null || ['field', 'mill', 'bakery'].indexOf(now!) > ['field', 'mill', 'bakery'].indexOf(part);
+};
+/** (Slice 04e) One part's step: its note till the piece is in hand, then where it goes (or the Blocks it is short). */
+function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | 'house', ask: 'bread.field' | 'bread.mill' | 'bread.bakery', put: 'bread.field-put' | 'bread.mill-put' | 'bread.bakery-put', drawer: { ui: string }): Step {
+  return {
+    id,
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    when: (f) => breadAsked(f, part),
+    done: (f) => breadPast(f, part),
+    text: (f) => (f.inHand !== piece ? bread.line(ask) : (f.bread?.short ?? 0) > 0 ? halfLines.line('half.blocks', { n: f.bread!.short }) : bread.line(put)),
+    // (The part's squares pale on the ground at once; its piece, or its drawer's tab, ringed with the hand till in hand.)
+    point: (f) => (f.inHand === piece && (f.bread?.short ?? 0) > 0 ? BLOCKS : [{ world: 'bread' }]),
+    look: (f) => (f.inHand === piece ? null : { ui: `${item(piece).ui}, ${drawer.ui}` }),
+  };
+}
+
 /** (Sea 24) Her shipyard has grown past its first tier (its next part is no longer the small house). */
 export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part !== 'shed';
 
@@ -136,6 +171,18 @@ export const HALF_HOUR: readonly Step[] = [
     done: (f) => f.seen.has('almanac-more'),
     text: () => start.line('start.more'),
     point: () => [ALMANAC],
+  },
+  // (Slice 04e) Derek, 2026-12-16: "Add the windmill and farm mechanics … the same progression mechanics as the early game
+  // everywhere", one plain step at a time: the field, the Windmill, the bakery; then, once, that bread sells.
+  breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put', NATURE),
+  breadStep('bread-mill', 'mill', 'windmill', 'bread.mill', 'bread.mill-put', BUILD),
+  breadStep('bread-bakery', 'bakery', 'house', 'bread.bakery', 'bread.bakery-put', BUILD),
+  {
+    id: 'bread-sold',
+    chapter: 3,
+    kind: 'read',
+    when: (f) => !!f.bread?.sold && !f.atHelm,
+    text: () => bread.line('bread.sold'),
   },
   {
     // (Slice 04c) "Add felling a tree to missions": in the wait for the mend's gold, the first time she has nothing

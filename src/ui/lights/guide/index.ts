@@ -25,7 +25,7 @@ import { addTapTargets, NEAR_PX, type TapTarget } from '@/life/lights/taps';
 import { hitBox } from '@/life/lights/shore/ground';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
-import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
+import { pencilOn, plotHiddenOf, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
 import { ripeTop } from '@/life/lights/ripe.system';
 import { holdDawn } from '@/life/lights/shore/runon';
 import promisedRules from '@/life/lights/shore/promised.rules';
@@ -49,6 +49,8 @@ import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { lendingOn, treeHands } from '@/life/lights/work/lend.system';
 import { PART_PIECE } from './half-hour';
 import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
+import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
+import breadRules from '@/life/lights/home/bread/bread.rules';
 import { advance, cardLine, dawnWaits, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -408,6 +410,73 @@ export function createGuide(o: {
     const left = partNeeds(part, pl.parts[part].cols) - yardBuilt(part, pl.parts[part].cols, pl.parts[part].y);
     return { part, short: Math.max(0, left - e.blocks) };
   };
+  // (Slice 04e) The bread chain the guide asks for, part by part: where it fits by her stall (./bread-plan.ts), kept while
+  // she builds along it, looked for again when the town changes and it no longer fits. Done by the rules' own word: a
+  // wheat field, a Windmill and a bakery of hers standing.
+  let breadPlan: BreadPlan | null = null, breadKey = '';
+  const breadHas = (x: number, z: number): 'garden' | 'windmill' | 'house' | 'other' | null => {
+    const y = level(x, z);
+    const b = o.game.world.blocks.get(key(x, y, z)) as { kind?: string } | undefined;
+    if (b) return b.kind === 'windmill' || b.kind === 'house' ? b.kind : 'other';
+    const f = o.game.world.floors.get(key(x, y, z));
+    if (f) return f === 'garden' ? 'garden' : 'other';
+    return null;
+  };
+  /** A producer's anchor (its smallest cell) as a column, from its key `kind@anchor`. */
+  const cellOfKey = (k: string): { x: number; z: number }[] => {
+    const c = Number(k.slice(k.indexOf('@') + 1));
+    return Number.isFinite(c) && k.includes('@') ? [{ x: keyX(c), z: keyZ(c) }] : [];
+  };
+  const breadNow = (e: Empire): Facts['bread'] => {
+    const producers = e.producers();
+    const stall = producers.find((p) => p.kind === 'stall');
+    if (!stall || !producers.some((p) => p.kind === 'orchard')) return null;
+    const have = (k: string): boolean => producers.some((p) => p.kind === k);
+    const sold = e.links().some((l) => l.good === 'loaves' && l.to.startsWith('stall@') && l.share > 0);
+    if (have('wheat-field') && have('windmill') && have('bakery')) return { part: null, short: 0, sold };
+    const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${stall.at}`;
+    if (k !== breadKey || !breadPlan) {
+      breadKey = k;
+      const fits = (pl: BreadPlan): boolean => BREAD_PARTS.every((p) => colsOf(pl, p).every((c) => level(c.x, c.z) === pl.y && (breadHas(c.x, c.z) ?? BREAD_PIECE[p]) === BREAD_PIECE[p]));
+      if (!breadPlan || !fits(breadPlan)) {
+        const may = new Map<number, boolean>();
+        const hidden = plotHiddenOf(o.stage);
+        breadPlan = planBread(
+          {
+            level,
+            has: breadHas,
+            may: (x, z, part) => {
+              const mk = colKey(x, z) * 3 + BREAD_PARTS.indexOf(part);
+              let v = may.get(mk);
+              if (v === undefined) {
+                const y = level(x, z);
+                v = inColumnBounds(x, z) && y > 0 && (part === 'field' ? o.game.can({ type: 'placeFloor', cell: key(x, y, z), floor: 'garden' }).ok : canBlock(x, z, BREAD_PIECE[part]));
+                may.set(mk, v);
+              }
+              return v;
+            },
+            seen: hidden ? (x, z) => !hidden(x + 0.5, level(x, z) * CELL_H, z + 0.5) : undefined,
+          },
+          { x: keyX(stall.at), z: keyZ(stall.at) },
+          12,
+          // (Her stall itself, its counter, the fire: each one's ring kept clear.)
+          [{ x: keyX(stall.at), z: keyZ(stall.at) }, ...cellOfKey(stall.key), ...(o.source.fire ? [o.source.fire] : [])],
+        );
+      }
+    }
+    const pl = breadPlan;
+    if (!pl) return null;
+    const part = nextBreadPart(pl, { has: breadHas });
+    // (Her own Windmill or bakery elsewhere counts: the chain is the rules'.)
+    const now: BreadPart | null = part === 'field' && have('wheat-field') ? (have('windmill') ? 'bakery' : 'mill') : part === 'mill' && have('windmill') ? (have('bakery') ? null : 'bakery') : part;
+    if (now === null) return { part: null, short: 0, sold };
+    const left = now === 'field' ? colsOf(pl, 'field').filter((c) => breadHas(c.x, c.z) !== 'garden').length : 1;
+    const cost =
+      now === 'field' ? (contentOf(e, breadRules)?.costOf(left) ?? 1)
+      : now === 'mill' ? (e.specials().find((s) => s.piece === 'windmill')?.held ?? 0) > 0 ? 0 : (e.priceInBlocks('windmill') ?? 0)
+      : 1;
+    return { part: now, short: Math.max(0, cost - e.blocks), sold };
+  };
   /** (Slice 04) The nearest thing in the mist worth sailing to from home: a wreck not yet sailed through, a dead lighthouse. */
   const sailNow = (e: Empire): Facts['sailTo'] => {
     const fire = o.source.fire;
@@ -498,6 +567,7 @@ export function createGuide(o: {
       boatSteps: e.boatSteps(),
       dockGold: DOCK_GOLD,
       yard: yardNow(e),
+      bread: breadNow(e),
       sailTo: sailNow(e),
       beaconPrice: e.beaconPrice,
       atHelm: helm,
@@ -772,6 +842,14 @@ export function createGuide(o: {
         const c = (free.length ? free : y.cols)[0]!;
         return [c.x + 0.5, (PART_PIECE[now!.yard!.part!] === 'dock' ? SEA_Y : y.y * CELL_H) + 0.02, c.z + 0.5];
       }
+      case 'bread': {
+        // (Slice 04e) The bread chain's next part: its first square still to build.
+        const part = now?.bread?.part;
+        if (!part || !breadPlan) return null;
+        const cols = colsOf(breadPlan, part);
+        const c = cols.find((q) => breadHas(q.x, q.z) !== BREAD_PIECE[part]) ?? cols[0]!;
+        return [c.x + (part === 'field' && cols.length === 4 ? 1 : 0.5), breadPlan.y * CELL_H + 0.02, c.z + (part === 'field' && cols.length === 4 ? 1 : 0.5)];
+      }
       case 'pier': {
         if (pierRun === undefined) {
           const run = pierSearched.ask();
@@ -972,6 +1050,22 @@ export function createGuide(o: {
           if (o.game.world.blocks.has(key(c.x, dockish ? 0 : yp.y, c.z)) && !(part === 'loft' && !o.game.world.blocks.has(key(c.x, yp.y + 1, c.z)))) continue;
           const lift = part === 'loft' && o.game.world.blocks.has(key(c.x, yp.y, c.z)) ? CELL_H : 0;
           partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: top + lift }));
+          partSquares[i]!.style.display = '';
+          i++;
+        }
+        partOn = i;
+        ghostOn = i > 0;
+        place(arrow, x, y - 10);
+        arrowOn = true;
+        break;
+      }
+      // (Slice 04e) The bread chain's next part: its squares still to build, pale on the ground.
+      if (target.world === 'bread' && breadPlan && now?.bread?.part) {
+        const part = now.bread.part;
+        let i = 0;
+        for (const c of colsOf(breadPlan, part)) {
+          if (i >= partSquares.length || breadHas(c.x, c.z) === BREAD_PIECE[part]) continue;
+          partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: breadPlan.y * CELL_H }));
           partSquares[i]!.style.display = '';
           i++;
         }

@@ -14,6 +14,7 @@ import { t } from '@/i18n';
 import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
 import { HALF_HOUR } from './half-hour';
 import type { YardPart } from './yard-plan';
+import type { BreadPart } from './bread-plan';
 import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
 import start from './start.lines';
@@ -102,6 +103,12 @@ export interface Facts {
   houses?: number;
   /** (Slice 04b) Buildings found so far: the first shapes and the rules' Discoveries. */
   discoveries?: number;
+  /**
+   * (Slice 04e) The bread chain by her stall (./bread-plan.ts): its next part to build where the guide plans it (null: all
+   * three stand), the Blocks short for that part, and whether her stall sells loaves yet. Null: not in the story (no
+   * stall, or nowhere it fits).
+   */
+  bread?: { part: BreadPart | null; short: number; sold: boolean } | null;
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
@@ -115,8 +122,8 @@ export type Target =
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
   /** (Sea 16) `pier`: the three squares in the water where a first pier would pass the rules' test, marked (those not yet built). */
   /** (Slice 04) `dock`: her dock's head; `part`: the shipyard's next part's squares, pale on the ground. */
-  /** (Slice 04c) `tree`: the nearest tree she may fell. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'cart' | 'pier' | 'dock' | 'part' | 'tree' };
+  /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'cart' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' };
 
 export interface Step {
   id: string;

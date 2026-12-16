@@ -11,7 +11,9 @@
 //   Fisher's pier  a dock with a 'fishing-spot' socket (where L23 puts a fisher)
 //   Orchard        the orchards fact (trees on a grid of two, U18)
 //   Bakery         a shop that bakes: tagged shop:bakery, given a baker (L23), or the bread chain's bakery
-//                  (L51's `bread|bakery` post)
+//                  (L51's `bread|bakery` post); (Slice 04e) or a Mill house (R-H03: a house right beside a
+//                  windmill): the miller's house bakes. The bakery she builds herself, plainly: "Build a bakery:
+//                  a House right beside the windmill" (src/life/lights/home/bread/).
 //   Paddock        the land-use fact's paddock (U02: grass fenced in, with grazers)
 //   Herb garden    role 'herb-garden'
 //   Hives          a beehive (D18, U18), one producer each
@@ -72,10 +74,10 @@ const BERTH_RULES = new Set(['L38.galleon', 'L39.cog', 'L40.galley']);
 /** Quay berths that earn, at most (the first build's number: a harbour is not a gold mine). */
 const QUAY_BERTHS = 3;
 
-/** The shops that bake: tagged shop:bakery, given a baker by L23, or holding the bread chain's bakery post. */
+/** The shops that bake: tagged shop:bakery, given a baker by L23, or holding the bread chain's bakery post; (Slice 04e) every Mill house. */
 function bakeriesOf(shape: ShapePlan, dressing: DressingPlan | null): Set<StructureId> {
   const out = new Set<StructureId>();
-  for (const [id, r] of shape.roles) if (r.role === 'shop' && shape.tags.get(id)?.has('shop:bakery' as never)) out.add(id);
+  for (const [id, r] of shape.roles) if ((r.role === 'shop' && shape.tags.get(id)?.has('shop:bakery' as never)) || r.role === 'mill-house') out.add(id);
   for (const s of dressing?.sockets ?? []) {
     if (s.structure === undefined || shape.roles.get(s.structure)?.role !== 'shop') continue;
     const name = s.name ?? '';

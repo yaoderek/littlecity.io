@@ -11,6 +11,8 @@
 //                  market stalls (in front of the counter), the inn's door,
 //                  a café's door (ref: 'stall' or 'door')
 //
+// (Slice 04e) In an Empire a Mill house (a house right beside a windmill) is the bakery before any shop.
+//
 // Degrades: no bakery → any shop bakes (shops are few: R-H07); no shop → the
 // inn (`bread|bakery|inn`); no inn → a market stall (`bread|bakery|stall`); no
 // mill → the bakery bakes from its own flour (no mill post); nowhere to sell
@@ -21,6 +23,7 @@ import { defineRule, type Candidate } from '@/resolve/engine/api';
 import type { StructureId } from '@/resolve/plan';
 import { navOf, steps } from './people.lib';
 import { byNearness, doorPlace, heartOf, joined, stallPlace, type Place } from './town.lib';
+import { inEmpire } from '../roles/work-yard.lib';
 
 /** The farthest (in grid steps) a selling place may be from the bakery. */
 export const BREAD_REACH = 22;
@@ -48,14 +51,22 @@ export default defineRule<Data>({
     for (const s of ctx.dressing?.sockets ?? []) if (s.type === 'workplace' && (s.name ?? '').startsWith('baker|') && s.structure !== undefined) bakers.add(s.structure);
     // A shop that is a bakery by its sign first; else one L23 gave a baker.
     const bakeries: Place[] = [];
+    // (Slice 04e) In an Empire the bakery is the one she builds: a house right beside her windmill (a Mill house,
+    // R-H03), first of all. Never in Free build (work-yard.lib.ts inEmpire: the map is wider than the island).
+    if (inEmpire())
+      for (const s of structures) {
+        if (role(s.id) !== 'mill-house') continue;
+        const at = doorPlace(nav, s.id);
+        if (at) bakeries.push(at);
+      }
     // (Shops are few now, by place (R-H07): any shop at all bakes, before the town has to turn to its inn.)
     for (const want of [(id: StructureId) => plan.tags.get(id)?.has('shop:bakery') === true, (id: StructureId) => bakers.has(id), () => true]) {
+      if (bakeries.length > 0) break;
       for (const s of structures) {
         if (role(s.id) !== 'shop' || !want(s.id)) continue;
         const at = doorPlace(nav, s.id);
         if (at) bakeries.push(at);
       }
-      if (bakeries.length > 0) break;
     }
     let ref = '';
     if (bakeries.length === 0) {
