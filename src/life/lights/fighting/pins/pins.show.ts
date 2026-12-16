@@ -7,7 +7,8 @@
 //
 // (2026-12-15, Derek: "with an exclamation point once they see you, one-time") The first time a gun of blocks has
 // her within WGUN.sight while its pin is on the screen, a "!" pops up over its pin and fades: once a gun, never again
-// this game (the guns turn to her at the same distance: ../wonder-guns/wonder-guns.show.ts).
+// this game (the guns turn to her at the same distance: ../wonder-guns/wonder-guns.show.ts). (World 11) A lookout's
+// guns at their own sight, farther.
 
 import type { EyePose } from '@/render/api';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -157,7 +158,7 @@ export default defineSystem<State>({
       pin.el.hidden = !on;
       if (on && !pin.el.classList.contains('lc-pin-in')) pin.el.classList.add('lc-pin-in');
       if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
-      if (on && isWonderGun(p.id) && !st.spotted.has(p.id) && !curtained() && Math.hypot(p.x - voyage.boat.x, p.z - voyage.boat.z) <= WGUN.sight) {
+      if (on && isWonderGun(p.id) && !st.spotted.has(p.id) && !curtained() && Math.hypot(p.x - voyage.boat.x, p.z - voyage.boat.z) <= (p.sight ?? WGUN.sight)) {
         st.spotted.add(p.id);
         spot(pin.el);
       }

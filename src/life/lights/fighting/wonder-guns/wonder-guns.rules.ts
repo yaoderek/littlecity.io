@@ -16,6 +16,10 @@
 // While any gun of a wonder stands its light cannot be lit: `gunsStanding(ctx, id)` says how many stand, for the
 // wonder's light to ask (its guard).
 //
+// (World 11) A lookout tower (@/world/big/towers) is a guarded box too: its guns see farther (`sight`: they turn to
+// her and the pins say "!" at TOWER_WATCH.sight) and a ball on the tower or the rock right under it strikes them
+// (their hull TOWER_WATCH.gunR: a tower is three columns across).
+//
 // (World 08) A guarded place of the chart (an outpost, an armed watchtower: @/world/big/places `isGuarded`) has
 // guns of blocks too, found and fought the same way: `guardedBoxes` is the one list looked through, the guarded
 // slots and the guarded places, and `gunsStanding(ctx, id)` answers for a place's id as for a wonder's. A gun's
@@ -34,6 +38,7 @@ import { SLOTS, slotBox } from '@/world/big/chart';
 import { WONDER_N } from '@/world/big/lighthouses';
 import { isGuarded, placesOn } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
+import { TOWER_WATCH, towersOn } from '@/world/big/towers';
 import { ruinStage } from '@/world/damage';
 
 export const WGUN = {
@@ -67,6 +72,10 @@ export interface WonderGun {
   muzzle: number;
   /** (World 08) What it guards: its middle and half its width (columns), for the pins (../pins). */
   near: { x: number; z: number; r: number };
+  /** (World 11) How near she comes before it turns to her and shows its "!" (columns): its box's, else WGUN.sight. */
+  sight: number;
+  /** (World 11) Its hull as a foe (columns): its box's, else WGUN.r. */
+  r: number;
 }
 
 /** (World 08) A thing with guns of blocks: a guarded wonder's slot, or a guarded place; its box and middle (columns). */
@@ -76,12 +85,16 @@ export interface GuardedBox {
   x: number;
   z: number;
   r: number;
+  /** (World 11) Its guns' sight and hull (columns), where they are not WGUN's: a lookout tower's. */
+  sight?: number;
+  gunR?: number;
 }
 
-/** (World 08) Every box looked through for guns: the guarded slots, then the guarded places of the chart's regions. */
+/** (World 08) Every box looked through for guns: the guarded slots, then the guarded places of the chart's regions; (World 11) then the lookout towers. */
 export function guardedBoxes(seed: number): GuardedBox[] {
   const out: GuardedBox[] = SLOTS.filter((s) => s.guarded).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2 }));
   for (const p of placesOn(REGIONS, seed)) if (isGuarded(p)) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2 });
+  for (const p of towersOn()) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2, sight: TOWER_WATCH.sight, gunR: TOWER_WATCH.gunR });
   return out;
 }
 
@@ -182,8 +195,9 @@ export default defineRules<Record<string, never>, WonderGuns>({
         if (!cells.length) continue;
         found.add(g.id);
         const near = { x: g.x, z: g.z, r: g.r };
+        const sight = g.sight ?? WGUN.sight, r = g.gunR ?? WGUN.r;
         cells.forEach((cell, i) =>
-          all.push({ id: `wgun-${g.id}-${i}`, wonder: g.id, cell, x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, muzzle: (keyY(cell) + 0.45) * CELL_H, near }),
+          all.push({ id: `wgun-${g.id}-${i}`, wonder: g.id, cell, x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, muzzle: (keyY(cell) + 0.45) * CELL_H, near, sight, r }),
         );
         upIn = null;
       }
@@ -220,7 +234,7 @@ export default defineRules<Record<string, never>, WonderGuns>({
               id: g.id,
               x: g.x,
               z: g.z,
-              r: WGUN.r,
+              r: g.r,
               hits: 999,
               taken: 0,
               afloat: true,
