@@ -105,4 +105,9 @@ export interface Terrain {
   height: Uint8Array;
   /** A MAT value per column. */
   material: Uint8Array;
+  /**
+   * (World 09, Empire's chart only) How shallow the water is a column: 0 deep, 255 a shoal just under the surface
+   * (src/world/big/geography). Drawn only; absent everywhere else.
+   */
+  shelf?: Uint8Array;
 }

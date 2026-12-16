@@ -3,7 +3,8 @@
 // picture World 09 judges the sea's shape by. No browser: the map's painter is pure.
 //
 //   node tools/chart-look.mjs [--out .context/chart/now.png] [--seed 7] [--rect x0,z0,x1,z1] [--px 2]
-//                             [--names] [--stats]
+//                             [--stats] [--quick]
+// --quick: the islands and shallows alone (no world laid), wonders' boxes and places marked: a few seconds.
 //
 // --px: pixels a column in the picture (the painter's 8, boxed down): 1 the whole chart at 1024, 2 at 2048, 8 as
 // the map is drawn up close. --rect: only these columns. --stats prints the land's share and the islands' sizes.
@@ -46,7 +47,7 @@ function png(w, h, rgb) {
 const { mod, close } = await loadModule('/tools/chart-look.main.ts');
 let code = 0;
 try {
-  const r = mod.main({ seed: Number(flags.seed ?? 7), rect, px: Number(flags.px ?? 2), stats: !!flags.stats, log: (l) => console.log(l) });
+  const r = (flags.quick ? mod.quick : mod.main)({ seed: Number(flags.seed ?? 7), rect, px: Number(flags.px ?? 2), stats: !!flags.stats, log: (l) => console.log(l) });
   fs.writeFileSync(out, png(r.width, r.height, r.rgb));
   console.log(`${out} ${r.width}x${r.height}`);
 } catch (err) {

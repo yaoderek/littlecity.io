@@ -66,6 +66,11 @@ export interface RegionPlace {
   chest?: boolean;
   /** The region's one signature place (may be bigger than the rest: WORLD-PLAN §8). */
   signature?: boolean;
+  /**
+   * (World 09) It stands in open water (a reef, a stack, a wreck, an islet off a chain's end): the islands keep out
+   * of its box. Left out: it is SET INTO the land (see `setIn`), but a place with no pier, which stands in water.
+   */
+  afloat?: boolean;
 }
 
 /** A place on the chart. */
@@ -176,10 +181,80 @@ export function placesOn(regions: readonly StampRegion[], seed: number): WorldPl
   return out;
 }
 
+/** Water kept round a place that stands in open water, and round a place's front. */
+const SET_CLEAR = 3;
+/** How far past its box a set-in place's fairway is cut (columns). */
+const FAIRWAY = 12;
+
+/**
+ * (World 09) How a place sits in the islands (./geography): what of them is cut away for it. A place with a pier is
+ * SET INTO the land: the islands are kept behind it (its recipe's own land joins them: a village on a coast) and cut
+ * away in front, where its pier is, with a fairway out to sea. One that stands in open water (`afloat`, or no pier)
+ * has the water of its whole box kept, a little past it, round (no square bite out of a coast).
+ * `cut(x, z)`: is the islands' land at this column taken away for the place.
+ */
+function setIn(rp: RegionPlace, lay: ReturnType<typeof layOf>, A: number): { x0: number; z0: number; x1: number; z1: number; cut(x: number, z: number): boolean; behind(x: number, z: number): boolean } {
+  const [bx0, bz0, bx1, bz1] = lay.box;
+  const cx = (bx0 + bx1 - 1) / 2, cz = (bz0 + bz1 - 1) / 2, R = A / 2;
+  const pier = lay.marks.find((m) => m.kind === 'pier');
+  if (rp.afloat || !pier) {
+    const r = R * 1.1 + SET_CLEAR;
+    return { x0: Math.floor(cx - r), z0: Math.floor(cz - r), x1: Math.ceil(cx + r), z1: Math.ceil(cz + r), cut: (x, z) => Math.hypot(x - cx, z - cz) <= r, behind: () => false };
+  }
+  // Its front: the side its pier is on (east, south, west or north).
+  const dx = pier.x - cx, dz = pier.z - cz;
+  const ux = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, uz = ux ? 0 : Math.sign(dz) || 1;
+  const front = (x: number, z: number): number => (x - cx) * ux + (z - cz) * uz;
+  const side = (x: number, z: number): number => Math.abs((x - cx) * uz - (z - cz) * ux);
+  const reach = R + SET_CLEAR + FAIRWAY;
+  return {
+    x0: Math.floor(cx - reach),
+    z0: Math.floor(cz - reach),
+    x1: Math.ceil(cx + reach),
+    z1: Math.ceil(cz + reach),
+    cut(x, z) {
+      const f = front(x, z), l = side(x, z);
+      if (f <= 0.5) return false;
+      // Beside and before the place itself, rounded at its corners; then the fairway, narrowing to a channel.
+      if (f <= R + SET_CLEAR) return l <= R + SET_CLEAR && Math.hypot(Math.max(0, l - R * 0.6), Math.max(0, f - R * 0.6)) <= R * 0.4 + SET_CLEAR;
+      return l <= Math.max(5, R * 0.6 - (f - R - SET_CLEAR) * 0.5);
+    },
+    behind: (x, z) => front(x, z) <= 0.5,
+  };
+}
+
 /** Every region's places onto the map (see the header), after the wonders. */
 export function stampPlaces(o: StampInput, regions: readonly StampRegion[], seed: number): { places: WorldPlace[]; nextSeq: number } {
   let seq = o.nextSeq;
   const places: WorldPlace[] = [];
+  // (World 09) First the islands are cut away for every place (see `setIn`), then the places are laid: one place's
+  // fairway never cuts another's land.
+  const sets: { rp: RegionPlace; p: Place; lay: ReturnType<typeof layOf>; set: ReturnType<typeof setIn> }[] = [];
+  for (const r of regions) {
+    for (const rp of r.places) {
+      const p = placeOf(rp.kind, rp.variant);
+      if (!p) continue;
+      const lay = layOf(rp, p, seed);
+      const set = setIn(rp, lay, p.across);
+      sets.push({ rp, p, lay, set });
+      for (let z = Math.max(0, set.z0); z <= Math.min(o.size - 1, set.z1); z++) {
+        for (let x = Math.max(0, set.x0); x <= Math.min(o.size - 1, set.x1); x++) {
+          const i = x + z * o.size;
+          if (o.height[i]! > 0 && set.cut(x, z)) {
+            o.height[i] = 0;
+            o.material[i] = 0;
+          }
+        }
+      }
+    }
+  }
+  // The islands' land as it is behind each place, before any place's own is laid: what a place's land is joined to.
+  const before = sets.map(({ lay }) => {
+    const [x0, z0, x1, z1] = lay.box;
+    const w = x1 - x0 + 4, land = new Uint8Array(w * (z1 - z0 + 4));
+    for (let z = z0 - 2; z < z1 + 2; z++) for (let x = x0 - 2; x < x1 + 2; x++) if (x >= 0 && z >= 0 && x < o.size && z < o.size && o.height[x + z * o.size]! > 0) land[x - x0 + 2 + (z - z0 + 2) * w] = 1;
+    return { w, land, x0: x0 - 2, z0: z0 - 2 };
+  });
   for (const r of regions) {
     for (const rp of r.places) {
       const p = placeOf(rp.kind, rp.variant);
@@ -227,5 +302,31 @@ export function stampPlaces(o: StampInput, regions: readonly StampRegion[], seed
       places.push({ id: rp.id, kind: rp.kind, variant: rp.variant, region: r.id, x: rp.x, z: rp.z, box, marks, cells, chest, signature: !!rp.signature });
     }
   }
+  // (World 09) Behind each set-in place, the sliver of water left between its own land and the islands' is closed:
+  // a water column of its box with its land within 2 one way and the islands' within 2 another becomes low shore.
+  sets.forEach(({ lay, set }, n) => {
+    const [x0, z0, x1, z1] = lay.box, b = before[n]!;
+    const fill: number[] = [];
+    for (let z = z0; z < z1; z++) {
+      for (let x = x0; x < x1; x++) {
+        const i = x + z * o.size;
+        if (o.height[i]! > 0 || !set.behind(x, z)) continue;
+        let own = false, isle = false;
+        for (let dz = -2; dz <= 2; dz++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const xx = x + dx, zz = z + dz;
+            if (xx < 0 || zz < 0 || xx >= o.size || zz >= o.size || !o.height[xx + zz * o.size]) continue;
+            if (b.land[xx - b.x0 + (zz - b.z0) * b.w]) isle = true;
+            else own = true;
+          }
+        }
+        if (own && isle) fill.push(i);
+      }
+    }
+    for (const i of fill) {
+      o.height[i] = 1;
+      o.material[i] = 2;
+    }
+  });
   return { places, nextSeq: seq };
 }

@@ -40,6 +40,7 @@ import { CHART_SIZE, NEAR_SIZE } from './chart';
 import { stampWonders, type WorldWonder } from './wonders';
 import { stampPlaces, type WorldPlace } from './places';
 import { REGIONS } from './regions';
+import { geography } from './geography/geography';
 
 export type { Find, FindKind } from './finds';
 export type { WorldTown } from './towns';
@@ -370,15 +371,39 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
   setMapSize(size);
   const blocks = new Map(near.world.blocks), floors = new Map(near.world.floors), edges = new Map(near.world.edges);
   const stamped = withWonders ? stampWonders({ size, height, material, blocks, floors, edges, nextSeq: near.world.nextSeq }) : { wonders: [], nextSeq: near.world.nextSeq };
-  // (World 07) The ordinary places, after the wonders: their pieces numbered on from theirs.
-  const placed = withWonders ? stampPlaces({ size, height, material, blocks, floors, edges, nextSeq: stamped.nextSeq }, REGIONS, near.world.seed) : { places: [], nextSeq: stamped.nextSeq };
   const landing = landingOnChart(near.plan.landing, n);
   // (Slice 01c) The wonders' lights join the chain after the Great one, dark, each a beacon find at its foot.
+  // (World 09: found before the islands are laid, so each stands where it always did; the islands keep clear of it.)
   const lit = wonderLights(stamped.wonders, height, size, landing.fire);
+  // (World 09) The islands and shallows of the sea beyond the near sea (./geography): under the wonders and the
+  // places, which are set into them.
+  const geo = withWonders ? geography() : null;
+  if (geo) {
+    for (let k = 0; k < geo.height.length; k++) {
+      if (!geo.height[k] || height[k]) continue;
+      height[k] = geo.height[k]!;
+      material[k] = geo.material[k]!;
+    }
+  }
+  // (World 07) The ordinary places, after the wonders: their pieces numbered on from theirs.
+  const placed = withWonders ? stampPlaces({ size, height, material, blocks, floors, edges, nextSeq: stamped.nextSeq }, REGIONS, near.world.seed) : { places: [], nextSeq: stamped.nextSeq };
+  // (World 09) The islands' trees, numbered after everything else (no wonder's or place's number moves): on the
+  // islands' own ground only, never inside a wonder's or a place's box.
+  let seq = placed.nextSeq;
+  if (geo) {
+    const boxes = [...stamped.wonders.map((w) => w.box), ...placed.places.map((p) => p.box)];
+    for (const k of geo.trees) {
+      const x = k % size, z = (k - x) / size, h = height[k]!;
+      if (h !== geo.height[k] || material[k] !== geo.material[k]) continue;
+      if (boxes.some(([x0, z0, x1, z1]) => x >= x0 - 1 && x <= x1 && z >= z0 - 1 && z <= z1)) continue;
+      const c = key(x, h, z);
+      if (!blocks.has(c)) blocks.set(c, { kind: 'tree', color: 0, rot: 0, seq: seq++ });
+    }
+  }
   const moved = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
   return {
-    world: { ...near.world, nextSeq: placed.nextSeq, blocks, floors, edges },
-    terrain: { ...near.terrain, height, material },
+    world: { ...near.world, nextSeq: seq, blocks, floors, edges },
+    terrain: { ...near.terrain, height, material, ...(geo ? { shelf: shelfRound(geo.shelf, height, size) } : {}) },
     plan: {
       ...near.plan,
       size,
@@ -1352,4 +1377,38 @@ function tideOf(bed: { x: number; z: number; yaw: number }, f: { x: number; z: n
     places.push({ x: c.x, z: c.z });
   }
   return places.length >= TIDE.n ? { places, strand } : null;
+}
+
+/**
+ * (World 09) The chart's shallows with every shore's own: the islands' shelves (./geography) and, round all the
+ * land they do not know (the near sea's, the wonders', the places'), a narrow shelf worked out from the land itself
+ * (the land's mask blurred over SHORE columns). Drawing only (the map): no rule reads it.
+ */
+function shelfRound(shelf: Uint8Array, height: Uint8Array, size: number): Uint8Array {
+  const SHORE = 5;
+  const f = new Float32Array(size * size), line = new Float32Array(size);
+  for (let k = 0; k < f.length; k++) f[k] = height[k]! > 0 ? 1 : 0;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let axis = 0; axis < 2; axis++) {
+      const step = axis ? size : 1;
+      for (let j = 0; j < size; j++) {
+        const base = axis ? j : j * size;
+        let sum = 0;
+        for (let i = 0; i < size; i++) line[i] = f[base + i * step]!;
+        for (let i = 0; i < Math.min(size, SHORE + 1); i++) sum += line[i]!;
+        for (let i = 0; i < size; i++) {
+          f[base + i * step] = sum / (2 * SHORE + 1);
+          if (i + SHORE + 1 < size) sum += line[i + SHORE + 1]!;
+          if (i - SHORE >= 0) sum -= line[i - SHORE]!;
+        }
+      }
+    }
+  }
+  const out = shelf.slice();
+  for (let k = 0; k < out.length; k++) {
+    const t = Math.min(1, Math.max(0, (f[k]! - 0.02) / 0.4));
+    const v = Math.round(215 * t * t * (3 - 2 * t));
+    if (v > out[k]!) out[k] = v;
+  }
+  return out;
 }

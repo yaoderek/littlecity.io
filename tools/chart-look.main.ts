@@ -3,6 +3,10 @@
 import '@/life/lights/towns/grow';
 import { keyX, keyZ } from '@/core/grid';
 import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
+import { make } from '@/world/big/geography/geography';
+import { CHAINS } from '@/world/big/geography/chains';
+import { SLOTS, slotBox } from '@/world/big/chart';
+import { REGIONS } from '@/world/big/regions';
 import { chartPainter, chartWorld, coverOf, MAP_SCALE } from '@/render/worldmap';
 
 export interface LookOptions {
@@ -30,49 +34,28 @@ export function main(o: LookOptions): { width: number; height: number; rgb: Uint
   const cw = r[2] - r[0], ch = r[3] - r[1];
   const width = Math.floor((cw * S) / f), height = Math.floor((ch * S) / f);
   const rgb = new Uint8Array(width * height * 3);
-  // A band of rows at a time, painted into one strip and boxed down, so the whole 8192 picture is never held.
-  const BAND = 16;
-  for (let z = r[1]; z < r[3]; z += BAND) {
-    const z1 = Math.min(r[3], z + BAND);
-    const strip = new Uint8ClampedArray(W * (z1 - z) * S * 4);
-    // The painter writes at row py * W: hand it a view moved back by the rows above the band.
-    const p = chartPainterAt(world, strip, [r[0], z, r[2], z1], z * S * W * 4);
-    p();
-    for (let y = Math.floor(((z - r[1]) * S) / f); y < Math.floor(((z1 - r[1]) * S) / f) && y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        let a = 0, b = 0, c = 0;
-        for (let j = 0; j < f; j++) {
-          for (let i = 0; i < f; i++) {
-            const s = (((y * f + j) - (z - r[1]) * S) * W + r[0] * S + x * f + i) * 4;
-            a += strip[s]!;
-            b += strip[s + 1]!;
-            c += strip[s + 2]!;
-          }
+  // The painter's own picture (8 a column) of the rows asked for, held whole and boxed down.
+  const full = new Uint8ClampedArray(W * W * 4);
+  chartPainter(world, full, [r[0], r[1], r[2], r[3]]).step((r[3] - r[1]) * S);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let a = 0, b = 0, c = 0;
+      for (let j = 0; j < f; j++) {
+        for (let i = 0; i < f; i++) {
+          const s = ((r[1] * S + y * f + j) * W + r[0] * S + x * f + i) * 4;
+          a += full[s]!;
+          b += full[s + 1]!;
+          c += full[s + 2]!;
         }
-        const d = (y * width + x) * 3, n = f * f;
-        rgb[d] = a / n;
-        rgb[d + 1] = b / n;
-        rgb[d + 2] = c / n;
       }
+      const d = (y * width + x) * 3, n = f * f;
+      rgb[d] = a / n;
+      rgb[d + 1] = b / n;
+      rgb[d + 2] = c / n;
     }
   }
   o.log(`painted ${Date.now() - t0} ms`);
   return { width, height, rgb };
-}
-
-/** The painter over a strip that holds only the band's rows: an array that reads as the whole picture moved. */
-function chartPainterAt(world: ReturnType<typeof chartWorld>, strip: Uint8ClampedArray, rect: [number, number, number, number], offset: number): () => void {
-  const shifted = new Proxy(strip, {
-    set(t, k, v) {
-      (t as unknown as Record<number, number>)[Number(k) - offset] = v as number;
-      return true;
-    },
-    get(t, k) {
-      return typeof k === 'string' && /^\d+$/.test(k) ? t[Number(k) - offset] : Reflect.get(t, k);
-    },
-  }) as Uint8ClampedArray;
-  const p = chartPainter(world, shifted, rect);
-  return () => void p.step((rect[3] - rect[1]) * MAP_SCALE);
 }
 
 /** The land's share of each block and the islands' sizes (land joined by its four sides). */
@@ -108,9 +91,43 @@ function stats(height: Uint8Array, size: number, pieces: [number, number, string
     }
     sizes.push(n);
     widest = Math.max(widest, x1 - x0 + 1, z1 - z0 + 1);
+    if (Math.max(x1 - x0, z1 - z0) >= 130) log(`  wide island ${x0},${z0} to ${x1},${z1}`);
   }
   sizes.sort((a, b) => b - a);
   log(`islands beyond the near sea: ${sizes.length}; widest ${widest} across; biggest ${sizes.slice(0, 8).join(', ')} columns`);
   const trees = pieces.filter((p) => p[2] === 'tree' && !(p[0] < B && p[1] < B)).length;
   log(`pieces beyond the near sea: ${pieces.filter((p) => !(p[0] < B && p[1] < B)).length} (trees ${trees})`);
+}
+
+/** The geography alone (no world, no pieces), a pixel a column, in a few seconds: for shaping the chains. */
+export function quick(o: LookOptions): { width: number; height: number; rgb: Uint8Array } {
+  const t0 = Date.now();
+  const g = make(CHAINS);
+  o.log(`geography ${Date.now() - t0} ms`);
+  const size = g.size, rgb = new Uint8Array(size * size * 3);
+  const mix = (a: number[], b: number[], t: number): number[] => a.map((v, i) => v + (b[i]! - v) * t);
+  const far = [127, 180, 230], sea = [150, 200, 235], shelf = [191, 233, 232], shoal = [211, 242, 234];
+  const mats = [[0, 0, 0], [236, 220, 160], [168, 212, 122], [190, 170, 140]];
+  const trees = new Set(g.trees);
+  for (let k = 0; k < size * size; k++) {
+    let c: number[];
+    const h = g.height[k]!;
+    if (h) c = trees.has(k) ? [90, 150, 80] : mix(mats[g.material[k]!]!, [120, 100, 80], Math.min(0.5, (h - 1) * 0.06));
+    else {
+      const s = g.shelf[k]! / 255;
+      c = s < 0.35 ? mix(far, sea, s / 0.35) : s < 0.7 ? mix(sea, shelf, (s - 0.35) / 0.35) : mix(shelf, shoal, (s - 0.7) / 0.3);
+    }
+    rgb.set(c, k * 3);
+  }
+  const dot = (x: number, z: number, c: number[]): void => {
+    if (x >= 0 && z >= 0 && x < size && z < size) rgb.set(c, (x + z * size) * 3);
+  };
+  for (const s of SLOTS) {
+    const [x0, z0, x1, z1] = slotBox(s);
+    for (let x = x0; x < x1; x++) dot(x, z0, [80, 40, 40]), dot(x, z1 - 1, [80, 40, 40]);
+    for (let z = z0; z < z1; z++) dot(x0, z, [80, 40, 40]), dot(x1 - 1, z, [80, 40, 40]);
+  }
+  for (const r of REGIONS) for (const p of r.places) for (let d = -2; d <= 2; d++) dot(p.x + d, p.z, [220, 40, 40]), dot(p.x, p.z + d, [220, 40, 40]);
+  if (o.stats) stats(g.height, size, [], o.log);
+  return { width: size, height: size, rgb };
 }

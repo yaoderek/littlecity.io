@@ -94,6 +94,11 @@ export interface WorldMapInput {
   cover?: ArrayLike<number>;
   /** Under a roof, its building's roof colour (an index into RAMPS.roof). */
   tone?: ArrayLike<number>;
+  /**
+   * (World 09, Empire's chart) How shallow the water is a column (0 deep, 255 a shoal): with it the sea is drawn as
+   * a chart's, deep blue far out and pale turquoise over the shelves and shoals. Absent: the sea as it always was.
+   */
+  shelf?: ArrayLike<number>;
 }
 
 /** A column's hash, 0 to 1. */
@@ -142,6 +147,11 @@ const C = {
   path: hex(PALETTE.path),
   garden: hex(PALETTE.garden),
   roofs: RAMPS.roof.map(hex),
+  // (World 09) The chart's sea: the open deep a step bluer than the game's sea, the shelves its shallow tone turned
+  // toward turquoise. Both within the water's own ramp (never grey).
+  far: hex('#7fb4e6'),
+  shelf: hex('#bfe9e8'),
+  shoal: hex('#d3f2ea'),
 };
 
 /** Cubic B-spline weights for t in [0, 1): the four columns round a point. */
@@ -251,7 +261,7 @@ export function chartPainter(
   const S = MAP_SCALE, W = size * S;
   const px = out ?? new Uint8ClampedArray(W * W * 4);
   const r = rect ?? [0, 0, size, size];
-  const mat = input.material, cover = input.cover, tone = input.tone;
+  const mat = input.material, cover = input.cover, tone = input.tone, shelf = input.shelf;
   const land = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 0 : height[x + z * size]! > 0 ? 1 : 0);
   const hgt = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 1 : Math.max(1, height[x + z * size]!));
   const coverAt = (x: number, z: number): number => (cover && x >= 0 && z >= 0 && x < size && z < size ? cover[x + z * size]! : 0);
@@ -328,7 +338,19 @@ export function chartPainter(
           } else {
             // The sea: deeper out; along the shore the game's shallow tone, and a thread of foam at the edge.
             const d = deep[here]!;
-            c = mix(C.seaDeep, C.sea, Math.min(1, d / 0.35));
+            if (shelf) {
+              // The chart's sea: depth read between column middles, drawn in three soft bands as a chart's
+              // soundings are (the deep, the shelf, the shoal), a little wash between.
+              const fx = x - 0.5, fz = z - 0.5, x0 = Math.max(0, Math.floor(fx)), z0 = Math.max(0, Math.floor(fz));
+              const x1 = Math.min(size - 1, x0 + 1), z1 = Math.min(size - 1, z0 + 1), tx = Math.min(1, Math.max(0, fx - x0)), tz = Math.min(1, Math.max(0, fz - z0));
+              const a = shelf[x0 + z0 * size]!, b = shelf[x1 + z0 * size]!, e = shelf[x0 + z1 * size]!, g = shelf[x1 + z1 * size]!;
+              const s = (a + (b - a) * tx + (e - a) * tz + (a - b - e + g) * tx * tz) / 255;
+              c = mix(C.far, C.seaDeep, sm(s / 0.12));
+              c = mix(c, C.sea, sm((s - 0.14) / 0.1) * 0.9);
+              c = mix(c, C.shelf, sm((s - 0.4) / 0.1) * 0.85);
+              c = mix(c, C.shoal, sm((s - 0.74) / 0.1) * 0.8);
+              c = mix(c, C.sea, Math.min(1, d / 0.35) * 0.25);
+            } else c = mix(C.seaDeep, C.sea, Math.min(1, d / 0.35));
             if (nb & 1) {
               c = mix(c, C.shallow, sm((v - 0.04) / 0.22) * 0.85);
               c = mix(c, C.foam, sm((v - (COAST_AT - 0.07)) / 0.05) * 0.8);

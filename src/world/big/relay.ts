@@ -31,6 +31,8 @@ import { worldsSeq } from './save';
 import { wonderOf, wonderVersion } from './wonders';
 import { placeVersions } from './places';
 import { REGIONS } from './regions';
+import { GEOGRAPHY_VERSION } from './geography/geography';
+import { CHAINS } from './geography/chains';
 import type { EmpireWorld } from './empire-world';
 
 /** [column index, height, material] under a piece of hers beyond the near sea. */
@@ -46,9 +48,12 @@ export function outerHash(): number {
   if (!REGIONS.length && !kinds.length) return h >>> 0;
   for (const r of REGIONS) {
     h = hash(h, 'region', r.id, r.block[0], r.block[1], r.palette.join(','));
-    for (const p of r.places) h = hash(h, p.id, p.kind, p.variant, p.x, p.z, p.turn ?? -1, p.mirror === undefined ? -1 : p.mirror ? 1 : 0, p.chest === undefined ? -1 : p.chest ? 1 : 0);
+    for (const p of r.places) h = hash(h, p.id, p.kind, p.variant, p.x, p.z, p.turn ?? -1, p.mirror === undefined ? -1 : p.mirror ? 1 : 0, p.chest === undefined ? -1 : p.chest ? 1 : 0, p.afloat ? 1 : 0);
   }
   for (const [k, v] of kinds) h = hash(h, 'kind', k, v);
+  // (World 09) The islands and shallows: the generator's version and every chain of the table.
+  h = hash(h, 'geography', GEOGRAPHY_VERSION, CHAINS.length);
+  for (const c of CHAINS) h = hash(h, JSON.stringify(c));
   return h >>> 0;
 }
 
