@@ -368,7 +368,7 @@ export default defineRules<DuelBag, Duel>({
     const hits: Record<string, number> = {};
     // (A craft crippled in a save from before order 12, all its hits taken, loads whole: the install's, which knows
     // her Hull upgrades. Fighting 17: here, with her kind's hits alone, an upgraded ship's hits past them were lost.)
-    for (const [k, v] of Object.entries(rec(o.hits))) if (num(v, 0) > 0 && v < 1000) hits[k] = Math.floor(v as number);
+    for (const [k, v] of Object.entries(rec(o.hits))) if (num(v, 0) > 0 && num(v, 0) < 1000) hits[k] = Math.floor(num(v, 0));
     const sk = rec(o.sinking), cm = rec(o.came), lw = rec(cm.lost);
     const broke: Record<string, number> = {};
     for (const [k, v] of Object.entries(rec(o.broke))) if (Number.isFinite(v)) broke[k] = v as number;

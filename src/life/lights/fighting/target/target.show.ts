@@ -25,7 +25,7 @@ import './target.css';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** The ring's water round the hull (columns), its points; the flag's height over the water (world units), and seconds the line stands. */
-const RING = { clear: 0.9, points: 40 } as const;
+const RING = { clear: 1.5, points: 40 } as const;
 const FLAG = { y: 3.2 } as const;
 const SAY = 7;
 
