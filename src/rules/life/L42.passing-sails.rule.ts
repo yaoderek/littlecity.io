@@ -35,8 +35,12 @@ export interface PassingLine {
  */
 const PASS_BAND = 16;
 
-/** (Platform 19b) The lines worked out lately, by what they read: the scan box and the obstacles near the map's edges. */
-const passing: { key: string; line: PassingLine | null }[] = [];
+/**
+ * (Platform 19b) The lines worked out lately, by what they read: the scan box and the obstacles near the map's edges.
+ * Each of the big chart's districts asks in a box of its own, so as many as it has (a key far from the edges is short).
+ */
+const passing = new Map<string, PassingLine | null>();
+const PASS_KEPT = 1024;
 
 /**
  * (Platform 19b) What the line reads, as a string: the map and scan box, and every obstacle column (land, or anything
@@ -63,16 +67,17 @@ function passingKey(f: Facts): string {
 /** The line a tall ship crosses along, or null if no edge has room. Pure. */
 export function passingLine(f: Facts): PassingLine | null {
   const key = passingKey(f);
-  const hit = passing.findIndex((p) => p.key === key);
-  if (hit >= 0) {
+  const hit = passing.get(key);
+  if (hit !== undefined) {
     passingWays.kept++;
-    const [p] = passing.splice(hit, 1);
-    passing.unshift(p!);
-    return p!.line ? { ...p!.line } : null;
+    // The newest last: the oldest goes first.
+    passing.delete(key);
+    passing.set(key, hit);
+    return hit ? { ...hit } : null;
   }
   const line = workPassingLine(f);
-  passing.unshift({ key, line });
-  if (passing.length > 8) passing.pop();
+  passing.set(key, line);
+  if (passing.size > PASS_KEPT) passing.delete(passing.keys().next().value!);
   return line ? { ...line } : null;
 }
 
