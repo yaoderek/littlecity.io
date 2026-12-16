@@ -54,4 +54,48 @@ describe('life follows the view', () => {
     expect(steps.size).toBe(2);
     life.dispose();
   });
+
+  test('(Sea 25) a free-roaming actor (a gull: its item stands nowhere) sleeps by where it flies, never by the origin', () => {
+    const terrain = flatTerrain(9);
+    // Two gulls, each circling its own spot: one by (30, 40), one by (200, 200), far from the origin and each other.
+    const rule = defineRule<{ n: number }>({
+      id: 'L-F.gulls', part: 'life', tier: 1, priority: 40,
+      find: () => [{ anchor: 0, data: { n: 0 } }, { anchor: 1, data: { n: 1 } }],
+      apply: (c, out) => void out.actor({ type: 'gull', at: null, params: { spot: c.data.n } }),
+    });
+    const t = resolveTown(emptyWorld(9), terrain, { rules: [rule] });
+    const steps = new Map<number, number>();
+    const gull = defineBehaviour({
+      actor: 'gull',
+      create: (item) => ({ spot: Number(item.params?.spot ?? 0), n: 0 }),
+      update: (s, _dt, _sig, ctx) => {
+        steps.set(s.spot, ++s.n);
+        const [x, z] = s.spot === 0 ? [30, 40] : [200, 200];
+        ctx.instance.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x + Math.sin(s.n), 5, z, 1]);
+      },
+    });
+    const rec = recordingStage(t);
+    const signals = createSignals(9);
+    const life = createLife(rec.stage, signals, { behaviours: [gull], systems: [] });
+    life.sync(t);
+    const now = (): [number, number] => [steps.get(0) ?? 0, steps.get(1) ?? 0];
+    // Nothing posed yet: both fly their first steps wherever the view is.
+    setLifeFocus(200, 200, 30);
+    step(life, signals, 0.1);
+    const a = now();
+    expect(a[0]).toBeGreaterThan(0);
+    expect(a[1]).toBeGreaterThan(0);
+    // The view by the far one: it flies on; the one by (30, 40) sleeps where it is.
+    for (let i = 0; i < 4; i++) step(life, signals, 0.1);
+    const b = now();
+    expect(b[0]).toBe(a[0]);
+    expect(b[1]).toBeGreaterThan(a[1]);
+    // The view by the first: it wakes; the far one sleeps. (By its item's place, the origin, both slept out here.)
+    setLifeFocus(30, 40, 30);
+    for (let i = 0; i < 3; i++) step(life, signals, 0.1);
+    const c = now();
+    expect(c[0]).toBeGreaterThan(b[0]);
+    expect(c[1]).toBe(b[1]);
+    life.dispose();
+  });
 });

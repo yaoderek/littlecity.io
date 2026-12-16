@@ -87,6 +87,10 @@ class Posed implements InstanceHandle {
     this.real.setParams(a, b, c, d);
   }
   release(): void {}
+  /** (Sea 25) Where the behaviour last put it (columns), or NaN before it has posed it. */
+  posedAt(): [number, number] {
+    return this.m ? [this.m[12]!, this.m[14]!] : [NaN, NaN];
+  }
   /** The renderer has a fresh (or reset) instance for the item: put the behaviour's pose back on it. */
   rebind(real: InstanceHandle): void {
     this.real = real;
@@ -272,7 +276,13 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       for (let i = 0; i < active.length; i++) {
         const r = active[i]!;
         // Empire: far from the view it sleeps (src/life/focus.ts); it takes up where it was when the view comes near.
-        if (asleepAt(r.x, r.z)) continue;
+        // (Sea 25) A free-roaming actor (a gull, a swift: its item stands nowhere, its instance at the world's origin)
+        // sleeps by where its behaviour last put it: by its item's place every gull of a far town slept for good, frozen
+        // in the air over it, while the windmills beside it turned.
+        if (r.ctx.item.at === null) {
+          const [px, pz] = (r.ctx.instance as Posed).posedAt();
+          if (asleepAt(px, pz)) continue;
+        } else if (asleepAt(r.x, r.z)) continue;
         try {
           r.behaviour.hooks.update(r.state, dt, signals, r.ctx);
         } catch (error) {
