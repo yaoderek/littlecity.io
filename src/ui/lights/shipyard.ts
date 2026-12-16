@@ -240,10 +240,16 @@ export function createShipyardUi(o: {
   const slipOf = (y: Yard): number => o.source.slip?.(y.key) ?? y.slip;
   const townName = (id: string): string => o.source.towns.find((x) => x.id === id)?.name ?? id;
 
+  /** The middle of the ghost's squares on screen (x), or null: none drawn. */
+  let ghostMid: number | null = null;
+  const ghostX = (): number | null => ghostMid;
   const drawGhost = (): void => {
     const y = open?.startsWith('yard:') ? yardOf(open.slice(5)) : null;
     const g = y && y.building === null && slipOf(y) < TOP_TIER ? (y.grow ?? null) : null;
-    if (!g || !g.cols.length) return void (ghost.style.display = 'none');
+    if (!g || !g.cols.length) {
+      ghostMid = null;
+      return void (ghost.style.display = 'none');
+    }
     const top = g.part === 'shed' || g.part === 'loft' ? g.y * CELL_H + 0.02 : SEA_Y + 0.02;
     while (squares.length < g.cols.length) {
       const q = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
@@ -251,13 +257,16 @@ export function createShipyardUi(o: {
       squares.push(q);
       ghost.append(q);
     }
+    let sum = 0;
     squares.forEach((q, i) => {
       const c = g.cols[i];
       if (!c) return void (q.style.display = 'none');
       const pts = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([c.x + ax, top, c.z + az]));
+      sum += o.worldToScreen([c.x + 0.5, top, c.z + 0.5])[0];
       q.setAttribute('points', pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' '));
       q.style.display = '';
     });
+    ghostMid = sum / g.cols.length;
     ghost.style.display = '';
   };
 
@@ -280,7 +289,9 @@ export function createShipyardUi(o: {
       b.addEventListener('click', (ev) => build(y.key, offer.kind, offer.price, price, ev));
       head.append(b);
     }
-    const rows: HTMLElement[] = [head, barsOf(offer.kind)];
+    // (Sea 24) Pencilled, a ship is her name, her price and what the yard needs for her: no bars (the card keeps its
+    // height, its next tier in sight at its foot).
+    const rows: HTMLElement[] = fits ? [head, barsOf(offer.kind)] : [head];
     if (!fits) rows.push(el('p', { class: 'lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: whyNot(slipOf(y), offer.need) }));
     const words = el('div', { class: 'lc-deal-words' }, rows);
     return el('div', { class: `lc-deal lc-ship-offer${fits ? '' : ' lc-ship-too-big'}`, attrs: { 'data-offer': offer.kind } }, [words]);
@@ -427,8 +438,11 @@ export function createShipyardUi(o: {
     // Never over the tray, and at the helm clear of the Leave button and the hint line (./bounds.ts).
     const { ceiling, floor } = cardBandIn(root);
     let left: number, top: number;
-    if (x + off + w <= W - 10 || x - off - w >= 10) {
-      left = x + off + w <= W - 10 ? x + off : x - off - w;
+    // (Sea 24) Clear of the next tier's squares: on the side of the yard away from them, where it fits.
+    const away = ghostX();
+    const right = x + off + w <= W - 10, leftFits = x - off - w >= 10;
+    if (right || leftFits) {
+      left = right && !(away !== null && away > x && leftFits) ? x + off : x - off - w;
       top = Math.min(Math.max(ceiling, y - h / 2), floor - h);
     } else {
       left = Math.min(Math.max(10, x - w / 2), W - w - 10);
@@ -446,8 +460,8 @@ export function createShipyardUi(o: {
     delete card.dataset.ship;
     if (what.startsWith('yard:')) fillYard(what.slice(5));
     else fillShip(Number(what.slice(5)));
-    if (open) place();
     drawGhost();
+    if (open) place();
   };
 
   const api: ShipyardUi = {
@@ -481,8 +495,8 @@ export function createShipyardUi(o: {
         const k = open.slice(5);
         fillYard(k);
       } else fillShip(Number(open.slice(5)));
-      if (open) place();
       drawGhost();
+      if (open) place();
     },
     debug() {
       return { open, rows: [...card.querySelectorAll('.lc-deal, .lc-find-acts, p')].map((d) => d.textContent ?? '') };

@@ -26,7 +26,7 @@
 /* (Sea 22) The yard's two rows, Explore and Fight: a small heading each; a ship a row of two lines (her hull, her
    name and her button with the price on it; under them three plain bars, each with its word). The card keeps the
    trader's card's width: the body only takes the close button's margin below the title. */
-.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(440px, calc(100dvh - 200px)); }
+.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(530px, calc(100dvh - 200px)); }
 .lc-yard-card .lc-ship-offer .lc-deal-head { gap: 6px; }
 .lc-ship-row { margin: 7px 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
 .lc-ship-row:first-child { margin-top: 2px; }
