@@ -147,7 +147,7 @@ function headMesh(): MeshData {
       lump(b, -side * 0.17, 0.2, EYES.r * 0.72, 0.075, 0.075, 0.04, { seg: 8, rings: 3, normal: [0, 0, 1] });
       // A heavy brow over it, low toward the middle: it frowns.
       b.setColor(SKIN_DARK).setInk('brow');
-      tube(b, [[side * 0.62, EYES.r * 1.02, -0.05], [side * 0.05, EYES.r * 0.98, 0.32], [-side * 0.5, EYES.r * 0.62, 0.42]], [0.1, 0.13, 0.08], { seg: 8, capStart: true, capEnd: true });
+      tube(b, [[side * 0.5, EYES.r * 1.0, 0.0], [side * 0.05, EYES.r * 0.95, 0.33], [-side * 0.38, EYES.r * 0.66, 0.42]], [0.06, 0.095, 0.05], { seg: 8, capStart: true, capEnd: true });
       b.pop();
     }
     return b.build();
@@ -364,7 +364,8 @@ const lengthOf = (i: number): number => ARM.length * (0.92 + ((i * 37) % 10) / 6
 /** Draws one arm as its rules say it is now. */
 function drawArm(st: State, view: ArmView, a: Arm, k: KrakenNow, her: { x: number; z: number }, t: number, dt: number): void {
   const len = lengthOf(a.i);
-  const want = a.aim ? Math.atan2(a.aim.x - a.x, a.aim.z - a.z) : Math.atan2(her.x - a.x, her.z - a.z);
+  // (Standing, each curls a little to one side of her, so from her helm its curve is seen, never end on.)
+  const want = a.aim ? Math.atan2(a.aim.x - a.x, a.aim.z - a.z) : Math.atan2(her.x - a.x, her.z - a.z) + (a.i % 2 === 0 ? 0.75 : -0.75);
   if (view.phase === '') view.yaw = want;
   view.yaw = turnTo(view.yaw, want, dt * (a.phase === 'rear' ? 3 : 1.6));
   const face: [number, number] = [Math.sin(view.yaw), Math.cos(view.yaw)];
@@ -472,7 +473,7 @@ function drawArm(st: State, view: ArmView, a: Arm, k: KrakenNow, her: { x: numbe
       wakeRing(st.stage, a.x, a.z, 0.6, 3.2, 2.2);
     }
     if (a.phase === 'beaten') {
-      inkPuff(st, a.x, a.z, 1.6, 2.6);
+      inkPuff(st, a.x, a.z, 1.0, 2.4);
       splashAt(st.fx, st.stage, a.x, a.z, 1.1);
     }
     view.phase = a.phase;
@@ -519,7 +520,7 @@ function drawInks(st: State, dt: number): void {
     const t = p.age / p.life;
     const k = p.r * 0.75 * (0.35 + easeOut(t) * 1.0);
     p.h.setMatrix(place(p.x, SEA_Y + 0.04, p.z, p.x, k, k * 0.3, k, st.m));
-    p.h.setParams(0.26 * Math.min(1, t * 6) * (1 - t) ** 1.8);
+    p.h.setParams(0.2 * Math.min(1, t * 6) * (1 - t) ** 1.8);
   }
   st.inks.length = kept;
 }
@@ -589,7 +590,7 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
     wakeRing(st.stage, h.x, h.z, 1.4, 3, 2.6);
   }
   if (h.phase === 'sink' && p < dt * 1.5) {
-    inkPuff(st, h.x, h.z, 2.6, 3.2);
+    inkPuff(st, h.x, h.z, 1.6, 3);
     splashAt(st.fx, st.stage, h.x, h.z, 1.8);
     wakeRing(st.stage, h.x, h.z, 1.6, 3.4, 3);
   }
@@ -626,7 +627,7 @@ function drawChurn(st: State, k: KrakenNow, her: { x: number; z: number }, dt: n
   const mx = k.head.x * 0.5 + her.x * 0.5, mz = k.head.z * 0.5 + her.z * 0.5;
   if (!st.middle) {
     st.middle = { x: mx, z: mz };
-    for (let i = 0; i < 4; i++) inkPuff(st, her.x + Math.cos(i * 1.7 + k.n) * 3.5, her.z + Math.sin(i * 1.7 + k.n) * 3.5, 2.2, 3.4);
+    for (let i = 0; i < 4; i++) inkPuff(st, her.x + Math.cos(i * 1.7 + k.n) * 3.5, her.z + Math.sin(i * 1.7 + k.n) * 3.5, 1.4, 3);
   }
   st.middle.x += (mx - st.middle.x) * Math.min(1, dt * 0.8);
   st.middle.z += (mz - st.middle.z) * Math.min(1, dt * 0.8);
