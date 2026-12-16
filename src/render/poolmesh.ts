@@ -6,6 +6,27 @@ import * as THREE from 'three';
 import { SIZE_X, SIZE_Z } from '@/core/grid';
 import { VertexPool, type Span } from './pool';
 
+/**
+ * (Platform 22) One slot array of zeros on the card, shared by every pool where nothing has a slot (./pool.ts
+ * `slotted`): a chunk's land and pieces stand still, and each pool kept two bytes a vertex of zeros of its own (the
+ * shaders read slot 0 as fixed in the world). Made again, longer, when a pool needs more than it holds; the shorter
+ * one stays with the pools that have it, and goes with the last of them (counted in `users`).
+ */
+let zeroSlots: THREE.BufferAttribute | null = null;
+const users = new Map<THREE.BufferAttribute, number>();
+function takeZeroSlots(capacity: number): THREE.BufferAttribute {
+  if (!zeroSlots || zeroSlots.count < capacity) zeroSlots = new THREE.BufferAttribute(new Uint16Array(Math.max(capacity, 1536, (zeroSlots?.count ?? 0) * 2)), 1, false);
+  users.set(zeroSlots, (users.get(zeroSlots) ?? 0) + 1);
+  return zeroSlots;
+}
+/** Takes a shared zero array off a geometry about to be disposed, unless it is the last one using it. */
+function dropZeroSlots(g: THREE.BufferGeometry, zero: THREE.BufferAttribute): void {
+  const n = (users.get(zero) ?? 1) - 1;
+  if (n > 0 || zero === zeroSlots) g.deleteAttribute('slot');
+  if (n > 0) users.set(zero, n);
+  else users.delete(zero);
+}
+
 export class PoolMesh {
   readonly pool = new VertexPool();
   readonly mesh: THREE.Mesh;
@@ -16,6 +37,8 @@ export class PoolMesh {
   private readonly views: THREE.Mesh[] = [];
   /** Kept out of sight while true (a big world's chunk still coming in, render/stream.ts). */
   held = false;
+  /** (Platform 22) The shared zero slot array this pool's geometry has, while nothing in it has a slot. */
+  private zero: THREE.BufferAttribute | null = null;
 
   constructor(material: THREE.Material, overlayMaterial: THREE.Material, private readonly cull: boolean) {
     this.mesh = new THREE.Mesh(this.geometry, material);
@@ -42,6 +65,8 @@ export class PoolMesh {
     let changed = true;
     if (pool.generation !== this.generation) {
       this.generation = pool.generation;
+      if (this.zero) dropZeroSlots(this.geometry, this.zero);
+      this.zero = null;
       this.geometry.dispose();
       const g = new THREE.BufferGeometry();
       const attr = (array: THREE.TypedArray, size: number, normalized: boolean): THREE.BufferAttribute => {
@@ -53,7 +78,9 @@ export class PoolMesh {
       g.setAttribute('normal', attr(pool.normal, 4, true));
       g.setAttribute('color', attr(pool.color, 4, true));
       g.setAttribute('ink', attr(pool.ink, 2, false));
-      g.setAttribute('slot', attr(pool.slot, 1, false));
+      // (Platform 22) The shared zeros while nothing in the pool has a slot; its own array the first time something takes one.
+      if (pool.slotted > 0) g.setAttribute('slot', attr(pool.slot, 1, false));
+      else g.setAttribute('slot', (this.zero = takeZeroSlots(pool.capacity)));
       // A pool that is never culled: three would still work out a sphere round every vertex of it, to sort
       // by (a 33 ms pause on a slow phone each time the pool grew). The middle of the town will do.
       if (!this.cull) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(SIZE_X / 2, 0, SIZE_Z / 2), SIZE_X);
@@ -75,7 +102,16 @@ export class PoolMesh {
       mark('normal', 4, data);
       mark('color', 4, data);
       mark('ink', 2, data);
-      mark('slot', 1, slots);
+      if (!this.zero) mark('slot', 1, slots);
+      else if (pool.slotted > 0) {
+        // Something took a slot: the pool's own array from now on (uploaded whole, as a new attribute is).
+        dropZeroSlots(this.geometry, this.zero);
+        this.zero = null;
+        const a = new THREE.BufferAttribute(pool.slot, 1, false);
+        a.setUsage(THREE.DynamicDrawUsage);
+        this.geometry.setAttribute('slot', a);
+        changed = true;
+      }
     }
     this.geometry.setDrawRange(0, pool.count);
     const live = pool.count - pool.garbage > 0;
@@ -95,6 +131,8 @@ export class PoolMesh {
     this.mesh.removeFromParent();
     this.overlay.removeFromParent();
     for (const v of this.views) v.removeFromParent();
+    if (this.zero) dropZeroSlots(this.geometry, this.zero);
+    this.zero = null;
     this.geometry.dispose();
   }
 }

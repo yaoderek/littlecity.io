@@ -436,7 +436,8 @@ try {
     // (Platform 22) The view's vertex pools by kind: room (on the card and in the page) and use, in vertices.
     const by = await page.evaluate(() => window.__lc?.view?.stats().gpu?.by ?? {});
     const kinds = [...new Set(Object.keys(by).filter((k) => k.startsWith('pool:')).map((k) => k.split(':')[1]))];
-    console.log('  vertex pools (room / used, vertices; bytes at 26 a vertex):\n' + kinds.map((k) => `    ${k.padEnd(8)} ${String(by[`pool:${k}:n`] ?? 0).padStart(5)} pools  ${(by[`pool:${k}:cap`] / 1e6).toFixed(2)} M / ${(by[`pool:${k}:used`] / 1e6).toFixed(2)} M  (${MB(by[`pool:${k}:cap`] * 26)})`).join('\n'));
+    console.log('  vertex pools (room / used, vertices; bytes at 26 a vertex):\n' + kinds.map((k) => `    ${k.padEnd(8)} ${String(by[`pool:${k}:n`] ?? 0).padStart(5)} pools  ${(by[`pool:${k}:cap`] / 1e6).toFixed(2)} M / ${(by[`pool:${k}:used`] / 1e6).toFixed(2)} M, ${(by[`pool:${k}:garbage`] / 1e6).toFixed(2)} M of it retired  (${MB(by[`pool:${k}:cap`] * 26)})`).join('\n'));
+    console.log(`  chunk pools packed when still: ${by['pool:chunk:fits'] ?? '?'} (of ${by['pool:chunk:runs'] ?? '?'} looks; ${by['pool:chunk:still'] ?? '?'} still now)`);
     const parts = Object.entries(by).filter(([k]) => !k.startsWith('pool:')).sort((a, b) => b[1] - a[1]).slice(0, 12);
     console.log('  vertices by what they draw: ' + parts.map(([k, n]) => `${k} ${(n / 1e6).toFixed(2)} M`).join(', '));
   }
