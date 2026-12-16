@@ -15,6 +15,8 @@ const lit = (b: TownBuilder) => {
   for (let y = 1; y <= 4; y++) b.block('lighthouse', 30, y, 30);
   b.house(34, 26, { w: 4, d: 2 });
   b.put('stall', 34, 30);
+  // (Slice 04) A Stall with nothing reaching it sells nothing: an orchard feeds it.
+  for (let x = 36; x <= 40; x += 2) for (let z = 33; z <= 35; z += 2) b.put('tree', x, z);
 };
 const burnt = (b: TownBuilder) => {
   lit(b);

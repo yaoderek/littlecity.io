@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { knowingGold, play, played } from './testing';
+import { fedStalls, knowingGold, play, played } from './testing';
 import { BLOCK_PRICE, JOB, SPECIAL, TOWN_DAY, WRECK_BLOCKS } from './tuning';
 import { FIRST_DAWN } from './sky';
 
@@ -78,10 +78,7 @@ describe("what the town shows of gold coming in", () => {
     const e = createEmpire(1, null, 0);
     const whys = new Set<string | undefined>();
     e.on('earned', (p) => whys.add(p.why));
-    played((b) => {
-      b.house(10, 10, { w: 2, d: 2 });
-      b.put('stall', 14, 10);
-    }, e);
+    played(fedStalls(), e); // (Slice 04) a Stall with nothing reaching it sells nothing
     play(e, 120);
     e.jobPaid('fishing', 1, at);
     expect([...whys].sort()).toEqual(['job', 'rate']);

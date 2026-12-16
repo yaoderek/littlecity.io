@@ -7,14 +7,12 @@ import { ENTRIES } from '@/guide/entries';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { awayEarnings, awayHours, TILL_SECONDS } from './shared/away';
-import { play, played, town, TOWNS } from './testing';
+import { fedStalls, play, played, town, TOWNS } from './testing';
 import { AWAY_MAX_HOURS, BOAT_EVERY } from './tuning';
 
 const HOUR = 3600_000;
-const stalls = (b: TownBuilder) => {
-  b.house(10, 10, { w: 4, d: 2 });
-  b.put('stall', 20, 14).put('stall', 26, 14);
-};
+/** (Slice 04) Two Stalls fed by an orchard: a Stall with nothing reaching it sells nothing. */
+const stalls = fedStalls(true);
 
 /** An empire with a working town, saved at clock `now`. */
 function working(build = stalls) {
@@ -39,9 +37,10 @@ describe('away', () => {
     expect(got.length).toBe(1);
     expect(got[0]!.hours).toBeCloseTo(1, 2);
     expect(TILL_SECONDS).toBe(1200);
-    expect(got[0]!.gold).toBeGreaterThanOrEqual(Math.floor(rate * TILL_SECONDS) - 2);
+    // Each building's till is counted in whole gold: a gold short at most for each.
+    expect(got[0]!.gold).toBeGreaterThanOrEqual(Math.floor(rate * TILL_SECONDS) - got[0]!.by.length);
     expect(got[0]!.gold).toBeLessThanOrEqual(Math.ceil(rate * TILL_SECONDS));
-    expect(got[0]!.by.length).toBe(2);
+    expect(got[0]!.by.length).toBe(e.producers().filter((p) => p.rate > 0).length);
     expect(got[0]!.by[0]!.gold).toBeGreaterThanOrEqual(got[0]!.by[1]!.gold);
     expect(r.gold).toBe(e.gold + got[0]!.gold);
   });

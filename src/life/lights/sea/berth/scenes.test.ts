@@ -33,9 +33,14 @@ describe('the voyage scene on the berth with sea room', () => {
         if (terrain.height[x + z * EMPIRE_SIZE]! >= 1 || atSea.includes(x + z * EMPIRE_SIZE)) spots++;
       }
     expect(spots).toBeGreaterThanOrEqual(3);
-    // Every dock of the town's touches the shore or another dock (none stands alone in the water).
-    const dock = new Set(atSea);
-    for (const c of atSea) {
+    // Every dock of the home sea's touches the shore or another dock (none stands alone in the water). (Platform 20)
+    // Only Docks, and only within 100 columns of the landing: the world's own blocks at the water's level (the
+    // Drowned Cathedral's pillars) and the far places' piers on the 1024 chart are not this scene's.
+    const docks: number[] = [];
+    for (const [c, b] of world.blocks)
+      if (keyY(c) === 0 && (b as { kind?: string }).kind === 'dock' && Math.hypot(keyX(c) - plan.landing.x, keyZ(c) - plan.landing.z) <= 100) docks.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
+    const dock = new Set(docks);
+    for (const c of docks) {
       const x = c % EMPIRE_SIZE, z = Math.floor(c / EMPIRE_SIZE);
       const by = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => x + dx! + (z + dz!) * EMPIRE_SIZE);
       expect(by.some((n) => terrain.height[n]! >= 1 || dock.has(n)), `dock ${x},${z}`).toBe(true);

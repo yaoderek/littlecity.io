@@ -154,7 +154,8 @@ describe('ready=bridge', () => {
     const o = open('bridge');
     const islet = new Set(isletOf(o).map(([x, z]) => `${x},${z}`));
     const f = o.boot.plan.landing.fire;
-    // Nine squares of open water straight out from lit shore at level 1, water either side, away from the islet.
+    // Nine squares of open water straight out from lit shore at level 1, water either side, away from the islet, its
+    // far end in the dark.
     let span: [number, number][] | null = null;
     for (let r = 1; r < 30 && !span; r++)
       for (let dz = -r; dz <= r && !span; dz++)
@@ -170,7 +171,8 @@ describe('ready=bridge', () => {
               if (!ok) break;
               row.push([sx, sz]);
             }
-            if (row.length >= 10 && o.run.landClear(row[0]![0], row[0]![1])) {
+            // (Slice 04: the first fire lights 20 round, built up to 29) Its far end out of the light before it is laid.
+            if (row.length >= 10 && o.run.landClear(row[0]![0], row[0]![1]) && !o.run.landClear(row[8]![0], row[8]![1])) {
               span = row.slice(0, 9);
               break;
             }

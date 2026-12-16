@@ -33,10 +33,10 @@ describe('the tray', () => {
     expect(bringsTo(5)).toEqual(['monument']);
   });
 
-  test('(Slice 04) the Stall is on the tray from the start, for two Blocks; the roof ends chapter 1 at once', () => {
+  test('(Slice 04, 04d) the Stall is on the tray from the start, for one Block; the roof ends chapter 1 at once', () => {
     const e = createEmpire(1, null, 0);
     expect(e.specials().map((s) => s.piece)).toEqual(['stall']);
-    expect(e.priceInBlocks('stall')).toBe(2);
+    expect(e.priceInBlocks('stall')).toBe(1);
     played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
     play(e, 2);
     expect(e.chapter).toBe(2);
