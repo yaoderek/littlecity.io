@@ -1,0 +1,37 @@
+// (Platform 17) The chart's geography (./geography.ts) is the same on every seed and took 180 ms of the page's start.
+// `geographySoon` makes it in a worker while the page makes the near sea, and keeps it (`keepGeography`), so the
+// chart laid next finds it made. Where there is no worker, or it fails or is slow, the page makes it itself as before.
+
+import { keepGeography, type Geography } from './geography';
+
+/** Longest the page waits for the worker (ms) before making the geography itself. */
+const WAIT_MS = 4000;
+
+let asked: Promise<void> | null = null;
+
+/** Starts the worker (once a page); settles when its geography is kept, or the page is to make its own. */
+export function geographySoon(): Promise<void> {
+  if (asked) return asked;
+  asked = new Promise<void>((resolve) => {
+    if (typeof Worker !== 'function') return resolve();
+    let w: Worker;
+    try {
+      w = new Worker(new URL('./geography.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      return resolve();
+    }
+    const done = (): void => {
+      clearTimeout(late);
+      w.terminate();
+      resolve();
+    };
+    const late = setTimeout(done, WAIT_MS);
+    w.onmessage = (e: MessageEvent<Geography>) => {
+      const g = e.data;
+      if (g && g.height instanceof Uint8Array && g.material instanceof Uint8Array && g.shelf instanceof Uint8Array && g.trees instanceof Int32Array) keepGeography(g);
+      done();
+    };
+    w.onerror = done;
+  });
+  return asked;
+}

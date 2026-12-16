@@ -130,6 +130,14 @@ export function geography(): Geography {
   return kept;
 }
 
+/**
+ * (Platform 17) The chart's geography made elsewhere, the same code on the same chains (a worker: ./soon.ts), kept
+ * as if made here.
+ */
+export function keepGeography(g: Geography): void {
+  kept ??= g;
+}
+
 /** The geography a table of chains makes (the chart's: `geography()`). */
 export function make(chains: readonly Chain[]): Geography {
   const size = CHART_SIZE, N = size * size;

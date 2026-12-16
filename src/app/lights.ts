@@ -39,7 +39,8 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
-import { EMPIRE_SIZE, generateEmpireWorld, generateLanding, LANDING, shapeOf, type WorldPlan } from '@/world/big/empire-world';
+import { EMPIRE_SIZE, generateEmpireWorld, generateEmpireWorldSoon, generateLanding, LANDING, shapeOf, type Shape, type WorldPlan } from '@/world/big/empire-world';
+import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
 import { setBuildGate } from '@/world/world';
@@ -136,23 +137,27 @@ export function goodLanding(seed: number): string[] {
 export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
+  // (Platform 17) The chart's geography, the same on every seed, is made in a worker while the near sea is made here.
+  const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
+  const geo = ready ? null : geographySoon();
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
   // drawing and lines, each file its own chunk, fetched here only, before any empire is made or drawn.
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
-  const fresh = (seed: number, keeps: boolean, shelf: Shelf | null): LightsBoot => {
+  const made = (seed: number, landing: Shape): Promise<ReturnType<typeof generateEmpireWorld>> => (geo ? generateEmpireWorldSoon(seed, { landing }, geo) : Promise.resolve(generateEmpireWorld(seed, { landing })));
+  const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
-    const g = generateEmpireWorld(seed, { landing: LANDING });
+    const g = await made(seed, LANDING);
     // (World 06) The outer sea it was laid on, as a number: a kept Empire whose number is not today's is laid anew round her.
     return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING, outer: outerHash() }, say, keeps, shelf, fresh: true };
   };
   // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
   // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them. (`ready=opening` and
   // `ready=landfall` are scene files on the landing a new Empire gets: src/life/lights/opening/*.scene.ts.)
-  if ((asked === 'new' && params.has('ready')) || asked === 'scenes') return (await import('./lights-ready')).readyBoot(params, now, say);
+  if (ready) return (await import('./lights-ready')).readyBoot(params, now, say);
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
-    const boot = fresh(seed, false, null);
+    const boot = await fresh(seed, false, null);
     // Voyage (Stage 2, marked): a throwaway opened at a later chapter for looking at it (`&chapter=3`):
     // the night passed, blocks and gold enough for the boat and a beacon.
     const ch = Number(params.get('chapter'));
@@ -175,27 +180,27 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   const newSeed = (): number => (params.has('seed') ? Number(params.get('seed')) | 0 : landingSeed(now, goodLanding));
   if (!shelf) {
     say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
-    return fresh(newSeed(), false, null);
+    return await fresh(newSeed(), false, null);
   }
   const rec = await shelf.get(save);
-  if (rec === null) return { ...fresh(newSeed(), true, shelf), save };
+  if (rec === null) return { ...(await fresh(newSeed(), true, shelf)), save };
   setMapSize(EMPIRE_SIZE);
   const read = readRecord(rec);
   if (!read.ok) {
     if (read.why === 'newer') {
       // Never written over: opened as a throwaway beside it.
       say.push(t('This empire was saved by a newer Little City, so it will not be saved here.'));
-      return fresh(newSeed(), false, null);
+      return await fresh(newSeed(), false, null);
     }
     // Put aside untouched, and a new empire begun.
     await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` });
     say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
-    return { ...fresh(newSeed(), true, shelf), save };
+    return { ...(await fresh(newSeed(), true, shelf)), save };
   }
   // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
   // Platform 06: 2 and 3 as they were saved, anything else as 1.)
   const shape = shapeOf(read.state.landing);
-  const g = generateEmpireWorld(read.world.seed, { landing: shape });
+  const g = await made(read.world.seed, shape);
   // (World 06) A save made on the 512 chart (shape 4), or on the wide one before its outer sea last changed, is laid
   // anew round her (src/world/big/relay.ts): her town, her ground, her ships and what she lit and took all kept.
   let { world, seen, state, ground } = read;
