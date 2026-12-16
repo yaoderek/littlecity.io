@@ -33,6 +33,7 @@ import { placeVersions } from './places';
 import { REGIONS } from './regions';
 import { GEOGRAPHY_VERSION } from './geography/geography';
 import { DESIGN } from './geography/chains';
+import { TOWERS_DESIGN } from './towers';
 import type { EmpireWorld } from './empire-world';
 
 /** [column index, height, material] under a piece of hers beyond the near sea. */
@@ -54,6 +55,8 @@ export function outerHash(): number {
   // (World 09, 10) The land and the water: the generator's version and the whole design.
   h = hash(h, 'geography', GEOGRAPHY_VERSION, DESIGN.ranges.length);
   h = hash(h, JSON.stringify(DESIGN));
+  // (World 11) The lookout towers.
+  h = hash(h, 'towers', JSON.stringify(TOWERS_DESIGN));
   return h >>> 0;
 }
 

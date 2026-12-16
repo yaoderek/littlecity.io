@@ -16,6 +16,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { defineRules } from '@/empire/lights/shared/content';
 import { placesOn, type WorldPlace } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
+import { towersOn } from '@/world/big/towers';
 import { setTaken, takenLight } from './taken';
 import { CHART_PRICE, PLACE_PAY, TAKEN } from './tuning';
 
@@ -117,7 +118,8 @@ export default defineRules<PlacesBag, Places>({
   install({ ctx, bag, seed }) {
     const s = ctx.s;
     let list: WorldPlace[] | null = null;
-    const all = (): WorldPlace[] => (list ??= placesOn(REGIONS, seed));
+    // (World 11) The lookout towers are places of the chart too (kind `lookout`, no deal: src/life/lights/fighting/towers).
+    const all = (): WorldPlace[] => (list ??= [...placesOn(REGIONS, seed), ...towersOn()]);
     const byId = (id: string): WorldPlace | undefined => all().find((p) => p.id === id);
     const done = (id: string): boolean => bag.done.includes(id);
     let stamp = 0;
