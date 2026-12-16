@@ -24,3 +24,13 @@ test('(Platform 23) a share takes what is left of the frame, waits when nothing 
   expect(look.budget(5000 + FRAME_WORK_MS - 9)).toBe(0);
   expect(look.budget(5000 + 1)).toBe(10);
 });
+
+test('(Platform 23) a share may be let wait longer', () => {
+  const share = new FrameShare(10, 10, 5);
+  const got: number[] = [];
+  for (let f = 0; f < 7; f++) {
+    frameBegins(f * 17);
+    got.push(share.budget(f * 17 + FRAME_WORK_MS));
+  }
+  expect(got).toEqual([0, 0, 0, 0, 0, 10, 0]);
+});

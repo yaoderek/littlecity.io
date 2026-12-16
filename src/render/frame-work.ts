@@ -20,22 +20,23 @@ export function frameBegins(now: number = performance.now()): void {
   began = now;
 }
 
-
 /** One worker's share of each frame's spare time. */
 export class FrameShare {
   private waited = 0;
   /**
    * `ms`: the most it takes in a frame (its own budget, as before). `need`: the least left of the frame worth starting
-   * in (one piece that cannot stop part way, such as the rules' look of 10 to 15 ms, needs its length).
+   * in (one piece that cannot stop part way, such as the rules' look of 10 to 15 ms, needs its length). `waitMax`:
+   * frames it may be made to wait in a row (WAIT_MAX unless said).
    */
   constructor(
     readonly ms: number,
     readonly need = 1,
+    readonly waitMax = WAIT_MAX,
   ) {}
 
   /**
    * Milliseconds it may spend now, from `now`: what is left of the frame (at most its own `ms`), or 0 to wait for a
-   * later frame. After WAIT_MAX frames waited in a row, its whole `ms`.
+   * later frame. After `waitMax` frames waited in a row, its whole `ms`.
    */
   budget(now: number = performance.now()): number {
     if (Number.isNaN(began)) return this.ms;
@@ -44,7 +45,7 @@ export class FrameShare {
       this.waited = 0;
       return Math.min(this.ms, left);
     }
-    if (this.waited >= WAIT_MAX) {
+    if (this.waited >= this.waitMax) {
       this.waited = 0;
       return this.ms;
     }
