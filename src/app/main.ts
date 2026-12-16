@@ -527,12 +527,7 @@ function syncJobs(): void {
     : null;
   if (dockUi) ui.el.append(dockUi.el);
   // (Interface: at the helm the first Escape closes an open card, the next leaves the helm.)
-  jobs.frame.escapeFirst = () => {
-    const a = ui?.lights?.closeAll() ?? false;
-    const b = shipyardUi?.close() ?? false;
-    const c = dockUi?.close() ?? false;
-    return a || b || c;
-  };
+  jobs.frame.escapeFirst = closeCards;
   const opening = (then: () => void): void => {
     ui?.lights?.closeAll();
     dockUi?.close();
@@ -580,6 +575,13 @@ let nationsKey = '';
 let ships: Ships | null = null;
 let shipyardUi: ShipyardUi | null = null;
 let dockUi: DockUi | null = null;
+/** Every Empire card closes (the interface's, the shipyard's, the dock's); true if one was open. */
+function closeCards(): boolean {
+  const a = ui?.lights?.closeAll() ?? false;
+  const b = shipyardUi?.close() ?? false;
+  const c = dockUi?.close() ?? false;
+  return a || b || c;
+}
 // ── end Jobs owner ──
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
@@ -1340,6 +1342,9 @@ function frame(now: number): void {
   ships?.frame(Math.min(0.1, real));
   shipyardUi?.frame(ships?.onMap ?? false);
   dockUi?.frame(ships?.onMap ?? false);
+  // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
+  // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
+  if (lightsRun && atHelm() && ui?.el.querySelector('.lc-lights-card:not([hidden])')) closeCards();
   defence?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go

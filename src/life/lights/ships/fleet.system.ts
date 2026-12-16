@@ -45,7 +45,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { empireOf } from '@/life/lights/empire';
 import fleet from '../fighting/fleet/fleet.rules';
 import { Ply } from './ply';
-import { Dress, growSails, levelsOn, rigHull, sailScale } from './dress';
+import { Dress, growSails, levelsOn, rigHull } from './dress';
 import { shipsOf, type ShipsShow } from './show';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
 import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
@@ -777,7 +777,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   if (lying && f && Math.hypot(f.x - d.x, f.z - d.z) > FAR && d.m[15] === 1) return;
   const w = signals.wind(d.x, d.z);
   const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw);
-  d.body.setAll(sailing ? 1 : 0);
+  // (Slice 05b) A sails moment lets her canvas fall where she lies, to show it larger.
+  d.body.setAll(Math.max(sailing ? 1 : 0, d.dress?.sailOut() ?? 0));
   d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, SHIPS.sailTime);
   const way = Math.min(1, d.speed / 2);
   swellAt(signals.time.seconds, (d.id * 0.137) % 1, (d.body.rig.bow - d.body.rig.stern) * 0.35 * d.scale, w.strength * (1 + way), d.swell);
@@ -787,16 +788,16 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const sk = d.sink ?? 0;
   // (Fighting 06c) Her drawing laid so its hull's middle is where she is: the rules' rectangle (`hullOf`) covers it.
   const mid = hullMiddleOf(d.kind), dx = d.x - sin * mid, dz = d.z - cos * mid;
-  fly(dx, SEA_Y + d.swell.heave * calm - sk * sk * 3.2, dz, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45, d.scale, d.m);
-  d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
-  // (Slice 05) Her upgrades: iron bands, guns over her rails, her canvas larger.
+  // (Slice 05) Her upgrades: iron bands, guns over her rails, her canvas larger. (05b) A level bought is a moment on
+  // her: her hull kicked, the part growing in (./dress.ts).
   const up = levelsOn(st.stage, d.id);
-  if (up.hull || up.guns || d.dress) {
-    d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
-    d.dress.set(up);
-    d.dress.pose(d.m);
-  }
-  growSails(d.body, d.m, sailScale(up.sails));
+  d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
+  d.dress.set(up, dt);
+  const kick = d.dress.kick();
+  fly(dx, SEA_Y + d.swell.heave * calm - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3 + kick.pitch, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
+  d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
+  d.dress.pose(d.m);
+  growSails(d.body, d.m, d.dress.sail(up.sails));
   const mast = d.body.rig.masts[0];
   // (Over her mast without the swell: the card over her follows her, never her bob or heel.)
   fly(dx, SEA_Y, dz, d.yaw, 0, 0, d.scale, STEADY);

@@ -7,8 +7,10 @@
 //   Upgrades   her hull drawn, her name and her kind; three rows, Hull, Guns and Sails, each with its three levels as
 //              pips, what a level does in a few words, and one button with the next level's price in gold AND blocks
 //              (the rules': src/empire/lights/sea/upgrades.ts). Short of either: that part of the price shakes and the
-//              count it is short of shakes. Bought: the pip fills, the counts drop, and the ship shows it (her guns,
-//              her sails, her iron bands: src/life/lights/ships/dress.ts).
+//              count it is short of shakes. Bought: the pip fills with a bounce, the counts drop, and the ship shows
+//              it in a moment of its own (her guns run out, her sails, her iron bands: src/life/lights/ships/
+//              dress.ts) while a short line floats up over her mast, the unlock's words ("Hope’s guns: 1 more a
+//              side"; level 3 a second line, "Fully upgraded").
 //   Fleet      every ship of hers, one row each: her hull, her name, where she is, her three upgrades as pips, and
 //              "Take the helm" and "Upgrade" (the Upgrades tab on her). A line over them says the one rule: take
 //              any ship's helm and the others follow you and fire with you.
@@ -22,8 +24,9 @@
 //   │ Sails  ○○○   [● 100  ▣ 6]    │
 //   └──────────────────────────────┘
 
+import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { levelsOf, shipKey, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
+import { levelsOf, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { t } from '@/i18n';
 import type { DockKind, DockShip, DockWhere } from '@/life/lights/ships/dock';
 import { el, iconButton } from '../dom';
@@ -155,7 +158,8 @@ export function createDockUi(o: {
   // ── Upgrades ─────────────────────────────────────────────────────────
   const buy = (ship: ShipRef, what: Upgrade, gold: HTMLElement, blocks: HTMLElement, ev: MouseEvent): void => {
     const e = o.empire();
-    const why = e.upgrade?.(ship, what) ?? 'ship';
+    const before = levels(ship)[what];
+    const why = e.upgrade?.(ship, what);
     if (why === 'gold') {
       shake(gold);
       o.shortGold?.();
@@ -166,10 +170,57 @@ export function createDockUi(o: {
       o.shortBlocks?.();
       return o.say(lines.line('dock.short-blocks'), ev.clientX, ev.clientY);
     }
-    if (why) return;
-    o.track?.('empire_ship_upgraded', { what, level: levels(ship)[what], kind: find(ship)?.kind ?? '' });
+    // (Bought: her level is up. The empire's wrapper may not hand the rules' null back, so the level says it.)
+    const level = levels(ship)[what];
+    if (level <= before) return;
+    o.track?.('empire_ship_upgraded', { what, level, kind: find(ship)?.kind ?? '' });
     key = '';
     fill();
+    // (Slice 05b) The moment, on the card: the new pip fills with its own bounce (level 3: all three in a wave);
+    // on her, the part arrives (src/life/lights/ships/dress.ts) and a short line floats up over her mast.
+    const row = body.querySelectorAll<HTMLElement>(`[data-pips="${what}"] > i`);
+    row.forEach((p, i) => {
+      if (i === level - 1 || (level >= UPGRADE_TOP && i < level)) {
+        p.classList.add('lc-pip-pop');
+        p.style.animationDelay = `${level >= UPGRADE_TOP ? i * 0.09 : 0}s`;
+      }
+    });
+    said(ship, what, level);
+  };
+  // ── the line over her mast (the unlock's words, src/ui/unlock.ts: same look and timing) ──
+  let saying: { node: HTMLElement; ship: ShipRef } | null = null;
+  const placeSaid = (): void => {
+    if (!saying) return;
+    const p = o.source.shipTop(saying.ship);
+    if (!p) return void (saying.node.style.visibility = 'hidden');
+    const [x, y] = o.worldToScreen([p.x, p.y, p.z]);
+    const W = root.clientWidth || window.innerWidth;
+    const w = saying.node.offsetWidth, h = saying.node.offsetHeight;
+    // (Over her masthead, clear of the "Take the helm" tag there.)
+    const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8)), top = Math.max(8, y - h - 46);
+    saying.node.style.visibility = '';
+    saying.node.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
+  };
+  const said = (ship: ShipRef, what: Upgrade, level: number): void => {
+    saying?.node.remove();
+    const n = what === 'guns' ? level * UPGRADE.guns : what === 'hull' ? level * UPGRADE.hull : Math.round(level * UPGRADE.sails * 100);
+    const words = lines.line(`dock.up-${what}` as 'dock.up-guns', { name: dockName(ship), n });
+    const node = el('div', { class: `lc-unlock lc-dock-said${level >= UPGRADE_TOP ? ' lc-dock-said-top' : ''}`, attrs: { 'data-ui': 'dock-said', 'aria-live': 'polite' } }, [
+      el('strong', { text: words }),
+      ...(level >= UPGRADE_TOP ? [el('span', { text: lines.line('dock.up-top') })] : []),
+    ]);
+    const me = { node, ship };
+    node.addEventListener('animationend', () => {
+      node.remove();
+      if (saying === me) saying = null;
+    });
+    window.setTimeout(() => {
+      node.remove();
+      if (saying === me) saying = null;
+    }, 4200);
+    saying = me;
+    root.append(node);
+    placeSaid();
   };
   const upRow = (ship: ShipRef, what: Upgrade, level: number, gold: number, blocks: number): HTMLElement => {
     const price = upgradePrice(level);
@@ -293,12 +344,28 @@ export function createDockUi(o: {
       return;
     }
     card.classList.add('lc-trade-card-beside');
-    const [x, y] = o.worldToScreen([p.x, p.y, p.z]);
+    let [x, y] = o.worldToScreen([p.x, p.y, p.z]);
     // (Clear of the tag over her masthead, "Take the helm": a little further off than the yard's card.)
-    const off = 76;
+    let off = 76;
     const W = root.clientWidth || window.innerWidth;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
     const { ceiling, floor } = cardBandIn(root);
+    // (Slice 05b) On Upgrades the card stands clear of her whole: her masthead down to the water and as wide as
+    // she stands tall, so her upgrade's moment is seen. Beside her on the side the dock square is.
+    const top0 = open !== 'fleet' && on !== null ? o.source.shipTop(on) : null;
+    if (top0) {
+      const [mx, my] = o.worldToScreen([top0.x, top0.y, top0.z]);
+      const [, wy] = o.worldToScreen([top0.x, SEA_Y, top0.z]);
+      const half = Math.max(48, (wy - my) * 1.3);
+      const right = x >= mx;
+      x = mx;
+      y = (my + wy) / 2;
+      off = half + 18;
+      if (!right && x - off - w >= 10) {
+        card.style.transform = `translate(${(x - off - w).toFixed(0)}px, ${Math.min(Math.max(ceiling, y - h / 2), floor - h).toFixed(0)}px)`;
+        return;
+      }
+    }
     let left: number, top: number;
     if (x + off + w <= W - 10 || x - off - w >= 10) {
       left = x + off + w <= W - 10 ? x + off : x - off - w;
@@ -338,6 +405,7 @@ export function createDockUi(o: {
       return true;
     },
     frame(map) {
+      placeSaid();
       if (!open) return;
       // One card at a time: another of the interface's cards opened, or the map: this one closes.
       if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-dock-card)')) return void api.close();
