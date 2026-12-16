@@ -294,7 +294,8 @@ export function createDockUi(o: {
     }
     card.classList.add('lc-trade-card-beside');
     const [x, y] = o.worldToScreen([p.x, p.y, p.z]);
-    const off = 48;
+    // (Clear of the tag over her masthead, "Take the helm": a little further off than the yard's card.)
+    const off = 76;
     const W = root.clientWidth || window.innerWidth;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
     const { ceiling, floor } = cardBandIn(root);

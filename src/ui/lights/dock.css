@@ -5,7 +5,7 @@
 .lc-dock-card .lc-lights-card-body { margin-right: -20px; max-height: min(440px, calc(100dvh - 200px)); }
 
 /* Two tabs in the title: plain words, the one showing inked under, the other pale. */
-.lc-dock-tabs { display: flex; align-items: baseline; gap: 14px; }
+.lc-welcome.lc-dock-card strong.lc-dock-tabs { display: flex; align-items: baseline; gap: 14px; }
 .lc-dock-tab {
   appearance: none;
   -webkit-appearance: none;

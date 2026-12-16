@@ -72,7 +72,7 @@ export const sailScale = (sails: number): number => 1 + DRESS.sail * Math.max(0,
 function bandMesh(h: DressHull, t: number): MeshData {
   return cached(`dress-band:${h.name}:${t}`, () => {
     const b = new MeshBuilder({ ink: 'dress-band' });
-    const w = h.length * 0.022, off = h.halfBeam * 0.035;
+    const w = h.length * 0.045, off = h.halfBeam * 0.11;
     const y0 = -Math.min(h.keel(t), h.top(t)) * 0.25, y1 = h.top(t) + h.halfBeam * 0.02;
     const n = 6;
     b.with({ color: IRON, pattern: PATTERN.none }, () => {
@@ -81,15 +81,16 @@ function bandMesh(h: DressHull, t: number): MeshData {
           const ya = y0 + ((y1 - y0) * i) / n, yb = y0 + ((y1 - y0) * (i + 1)) / n;
           const at = (y: number, dz: number): Vec3 => [side * (h.outer(t, Math.min(y, h.top(t))) + off), y, h.z(t, y) + dz];
           const p = [at(ya, -w / 2), at(yb, -w / 2), at(yb, w / 2), at(ya, w / 2)] as const;
-          if (side > 0) b.quad(p[0], p[1], p[2], p[3]);
-          else b.quad(p[3], p[2], p[1], p[0]);
+          // (Both faces: seen from either side whatever way her side leans.)
+          b.quad(p[0], p[1], p[2], p[3]);
+          b.quad(p[3], p[2], p[1], p[0]);
         }
         // Over the rail's top, a short lip inboard.
         const yt = y1, xo = side * (h.outer(t, h.top(t)) + off), xi = side * (h.outer(t, h.top(t)) - h.halfBeam * 0.08);
         const z = h.z(t, yt);
         const q: Vec3[] = [[xo, yt, z - w / 2], [xi, yt, z - w / 2], [xi, yt, z + w / 2], [xo, yt, z + w / 2]];
-        if (side > 0) b.quad(q[0]!, q[3]!, q[2]!, q[1]!);
-        else b.quad(q[0]!, q[1]!, q[2]!, q[3]!);
+        b.quad(q[0]!, q[3]!, q[2]!, q[1]!);
+        b.quad(q[0]!, q[1]!, q[2]!, q[3]!);
       }
     });
     return b.build();
@@ -147,7 +148,7 @@ export class Dress {
   /** Every piece on the hull's world matrix (her bob and heel included). */
   pose(hull: Mat4Like): void {
     for (const b of this.bands) b.setMatrix(hull);
-    const size = this.hull.halfBeam * 0.62;
+    const size = this.hull.halfBeam * 0.46;
     this.guns.forEach((g, i) => {
       const p = this.gunsAt[i]!;
       const m = this.m;
