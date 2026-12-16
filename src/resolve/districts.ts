@@ -696,6 +696,29 @@ export function joinDressings(ds: readonly DressingPlan[]): DressingPlan {
   return { props, actors, sockets, trace, claims, hash, nav: joinNavs(ds.map((d) => d.nav)) };
 }
 
+/**
+ * (Platform 21) A district's links as moved to where a join put them, kept for the next join: a district's graph
+ * lands at the same offsets join after join (one coming near or going adds or drops another), and then its moved
+ * links are the same objects as last time, not a copy of each made again. The world's joined graph was the biggest
+ * thing in the page's heap on a real world's big landmasses, and every dressing handed on made one more of it.
+ * Links are never changed once made, so sharing them is safe; a graph not moved at all is used as it is.
+ */
+const movedLinks = new WeakMap<NavGraph, { on: number; od: number; links: readonly NavLink[] }>();
+function linksAt(g: NavGraph, on: number, od: number): readonly NavLink[] {
+  if (on === 0 && od === 0) return g.links;
+  const kept = movedLinks.get(g);
+  if (kept && kept.on === on && kept.od === od) return kept.links;
+  const links: NavLink[] = [];
+  for (const l of g.links) {
+    const m: NavLink = { ...l, a: l.a + on, b: l.b + on };
+    if (l.doorA !== undefined) m.doorA = l.doorA + od;
+    if (l.doorB !== undefined) m.doorB = l.doorB + od;
+    links.push(m);
+  }
+  movedLinks.set(g, { on, od, links });
+  return links;
+}
+
 /** Walking graphs side by side: every index of the second moved past the first's. */
 export function joinNavs(gs: readonly NavGraph[]): NavGraph {
   let nNodes = 0, nLinks = 0, nAdj = 0, nParts = 0;
@@ -712,12 +735,7 @@ export function joinNavs(gs: readonly NavGraph[]): NavGraph {
   let on = 0, ol = 0, od = 0, or = 0, oa = 0, op = 0;
   for (const g of gs) {
     nodes.push(...g.nodes);
-    for (const l of g.links) {
-      const m: NavLink = { ...l, a: l.a + on, b: l.b + on };
-      if (l.doorA !== undefined) m.doorA = l.doorA + od;
-      if (l.doorB !== undefined) m.doorB = l.doorB + od;
-      links.push(m);
-    }
+    for (const m of linksAt(g, on, od)) links.push(m);
     for (const [c, i] of g.nodeAt) nodeAt.set(c, i + on);
     for (let i = 0; i < g.nodes.length; i++) {
       linkStart[on + i] = g.linkStart[i]! + oa;

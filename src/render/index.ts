@@ -27,6 +27,8 @@ import * as THREE from 'three';
 import { allChunks, CELL_H, CHUNK, chunkOf, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
+import { hashCombine } from '@/core/rand';
+import type { Terrain } from '@/core/world';
 import type { GenOutput, PartOutput } from '@/gen/api';
 import { createLayout, type Layout } from '@/gen/layout';
 import { MeshBuilder, parseColor, type MeshData } from '@/gen/mesh';
@@ -74,7 +76,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
-import { chunkDistance, chunkKey, farHash, farTerrain, HEAVY_MS, JUMP, liftOf, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { chunkDistance, chunkKey, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, liftOf, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -896,9 +898,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const chunkList = allChunks();
   /** Chunks built in full, or coming in (that one held out of sight until it is whole). */
   const full = new Set<string>();
-  let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[] } | null = null;
+  /** (Platform 21) `terrain`: the terrain layer's hash its strips are built at (null when not built in strips). */
+  let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[]; terrain: number | null } | null = null;
   const farPools = new Map<string, PoolMesh>();
   const farHashes = new Map<string, number>();
+  /**
+   * (Platform 21) The land silhouettes' own hashes: a chunk's land is drawn again only when its land changed, not
+   * whenever a piece in it did (a far district worked out after the start brings its pieces, not new land). And
+   * each chunk's land hash, kept while the island is the same object (one walk over the chart a land edit, not
+   * one every time the town is set).
+   */
+  const farLandHashes = new Map<string, number>();
+  const landHashOf = { terrain: null as Terrain | null, by: new Map<string, number>() };
   /** (Platform 21) Far pools drawn into since syncShape last packed them (VertexPool.fit). */
   const farFilled = new Set<PoolMesh>();
   /** The plan's structures by chunk, as of the last syncShape (streaming only). */
@@ -1149,6 +1160,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const p of farPools.values()) p.pool.release();
     full.clear();
     farHashes.clear();
+    farLandHashes.clear();
     arriving = null;
     focusAt = null;
     for (const d of structures.values()) {
@@ -1331,7 +1343,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const syncLayers = (chunk: Chunk, next: ShapePlan): void => {
     const { generators, parts } = registries!;
     const k = chunkKey(chunk);
+    // (Platform 21) A chunk coming in builds its land in strips, a few a frame: a new town set meanwhile (a far
+    // district worked out after the start) left it to them while its land is the same, instead of building the
+    // whole chunk's land in that one frame (on a mountain, 20 to 40 ms).
+    const strips = arriving && arriving.chunk === chunk && arriving.terrain !== null && !layers.has(`l:terrain:${k}`) ? arriving.terrain : null;
     for (const layer of generators.layers()) {
+      if (strips !== null && layer === terrainLayer && layer.hash(chunk, next) === strips) continue;
       const id = `l:${layer.layer}:${k}`;
       const t = performance.now();
       const hash = layer.hash(chunk, next);
@@ -1362,13 +1379,27 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const syncFar = (chunk: Chunk, next: ShapePlan): void => {
     const k = chunkKey(chunk);
     const list = byChunk.get(k) ?? [];
-    const hash = farHash(chunk, list, next.terrain, styleVersion());
-    if (farHashes.get(k) === hash) return;
-    farHashes.set(k, hash);
-    const p = farPool(k);
-    p.pool.put(`f:s:${k}`, hash, silhouetteOf(list, next.terrain), 0);
-    p.pool.put(`f:t:${k}`, hash, farTerrain(chunk, next.terrain), 0);
-    farFilled.add(p);
+    if (landHashOf.terrain !== next.terrain) {
+      landHashOf.terrain = next.terrain;
+      landHashOf.by.clear();
+    }
+    let land = landHashOf.by.get(k);
+    if (land === undefined) landHashOf.by.set(k, (land = farLandHash(chunk, next.terrain)));
+    const style = styleVersion();
+    const hash = farHash(chunk, list, next.terrain, style, land);
+    const landHash = hashCombine(style, land);
+    if (farHashes.get(k) !== hash) {
+      farHashes.set(k, hash);
+      const p = farPool(k);
+      p.pool.put(`f:s:${k}`, hash, silhouetteOf(list, next.terrain), 0);
+      farFilled.add(p);
+    }
+    if (farLandHashes.get(k) !== landHash) {
+      farLandHashes.set(k, landHash);
+      const p = farPool(k);
+      p.pool.put(`f:t:${k}`, landHash, farTerrain(chunk, next.terrain), 0);
+      farFilled.add(p);
+    }
   };
   /** A full chunk goes back to its silhouette: its structures (but the big ones) and layers are taken down, its memory freed. */
   const sendBack = (chunk: Chunk, next: ShapePlan): void => {
@@ -1407,7 +1438,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const tasks: (() => void)[] = [];
     const terrain = registries!.generators.layers().find((l) => l === terrainLayer);
     const wholeId = `l:terrain:${k}`;
+    let strips: number | null = null;
     if (terrain && !layers.has(wholeId)) {
+      strips = terrain.hash(chunk, next);
       const rows = Math.ceil((chunk.z1 - chunk.z0 + 1) / ROW_STRIPS);
       for (let n = 0; n < ROW_STRIPS; n++) {
         const z0 = chunk.z0 + n * rows, z1 = Math.min(chunk.z1, z0 + rows - 1);
@@ -1418,12 +1451,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           layers.set(id, { hash: 0, anchors: {} });
         });
       }
+      const hash = strips;
       tasks.push(() => {
-        if (!layers.has(wholeId)) layers.set(wholeId, { hash: terrain.hash(chunk, next), anchors: {} });
+        if (!layers.has(wholeId)) layers.set(wholeId, { hash, anchors: {} });
       });
     }
-    tasks.push(() => syncLayers(chunk, next));
-    arriving = { chunk, tasks, queue: toBuild(k) };
+    // (Platform 21) The rest of its layers as the town is now (one set since it began coming in included).
+    tasks.push(() => syncLayers(chunk, shape ?? next));
+    arriving = { chunk, tasks, queue: toBuild(k), terrain: strips };
   };
   /** Builds the arriving chunk within the budget; true when it is whole (shown, its anchors in, its silhouette freed). */
   const stepArrival = (next: ShapePlan, budgetMs: number): boolean => {
@@ -1451,6 +1486,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     chunkPools.get(k)!.pool.fit();
     dropFar(k);
     farHashes.delete(k);
+    farLandHashes.delete(k);
     return true;
   };
   /** Where the stream centres: a little ahead of an eye, or the middle of the builder's view. */

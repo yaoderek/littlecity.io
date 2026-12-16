@@ -37,8 +37,11 @@ export const LIFT_FROM = 60;
 /** How much further than its ground distance an eye at height y is from every chunk. */
 export const liftOf = (y: number): number => Math.max(0, y - SEA_Y - LIFT_FROM);
 
-/** A chunk coming in builds its land in this many strips of rows, one or two a frame. */
-export const ROW_STRIPS = 8;
+/**
+ * A chunk coming in builds its land in this many strips of rows, one or two a frame. (Platform 21: a row each. A
+ * real world's mountains are terraces stacked to level 16, and two rows of them were up to 16 ms.)
+ */
+export const ROW_STRIPS = 16;
 /** Milliseconds a frame may spend building a chunk that is coming in. */
 export const STREAM_MS = 5;
 
@@ -271,10 +274,29 @@ export function farTerrain(chunk: Chunk, terrain: Terrain): MeshData {
   return b.build();
 }
 
-/** What a chunk's silhouette is drawn from: equal hashes, the same silhouette. */
-export function farHash(chunk: Chunk, structures: readonly Structure[], terrain: Terrain, salt = 0): number {
+/**
+ * (Platform 21) What a chunk's land silhouette is drawn from: its columns' heights and grounds, and the ring of
+ * columns round it (a side at the chunk's edge is there when the neighbour beyond is lower).
+ */
+export function farLandHash(chunk: Chunk, terrain: Terrain): number {
+  let h = hashCombine(0x2545f491, chunk.cx, chunk.cz);
+  const x0 = Math.max(0, chunk.x0 - 1), x1 = Math.min(SIZE_X - 1, chunk.x1 + 1);
+  const z0 = Math.max(0, chunk.z0 - 1), z1 = Math.min(SIZE_Z - 1, chunk.z1 + 1);
+  for (let z = z0; z <= z1; z++) {
+    for (let x = x0; x <= x1; x++) {
+      const i = columnIndex(x, z);
+      h = hashCombine(h, terrain.height[i]!, terrain.material[i]!);
+    }
+  }
+  return h;
+}
+
+/**
+ * What a chunk's silhouette is drawn from: equal hashes, the same silhouette. `land`: its farLandHash, when the
+ * caller has it already (the structures' boxes stand on the ground, so the land is part of it).
+ */
+export function farHash(chunk: Chunk, structures: readonly Structure[], terrain: Terrain, salt = 0, land = farLandHash(chunk, terrain)): number {
   let h = hashCombine(salt, chunk.cx, chunk.cz, structures.length);
   for (const s of structures) h = hashCombine(h, s.hash);
-  for (let z = chunk.z0; z <= chunk.z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) h = hashCombine(h, terrain.height[columnIndex(x, z)]!, terrain.material[columnIndex(x, z)]!);
-  return h;
+  return hashCombine(h, land);
 }
