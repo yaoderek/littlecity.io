@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { SEA_Y } from '@/core/grid';
-import { MIST_GLSL } from './mist';
+import { MIST_GLSL, SEEN_SEA } from './mist';
 import { screenVertex } from './shaders/composite';
 import { NOISE } from './shaders/surface';
 import { chartPainter, chartWorld, COAST_AT, dirtyRect, mapScale, type ChartWorld, type WorldMapInput } from './worldmap';
@@ -68,6 +68,9 @@ void main(){
   vec4 m = mistAt(p);
   // Sea 16f. The map draws explored sea in its own colours: no dark water (and no plum ring round a town) here.
   // The helm's dark water, wine and plum, lives in shaders/composite.ts and is left as it is.
+  // (Sea 25) ... but water explored past lit water lies under a thin warm haze (SEEN_SEA.map), so her voyages are a
+  // chart of their own on the map, lighter than the unexplored and plainly not lit water: seen, not hers.
+  float hazed = seaShut();
   gSeaEdge = min(gSeaEdge, 0.0);
   gSeaPool = 0.0;
   float lit = m.r, seen = m.g;
@@ -84,7 +87,7 @@ void main(){
   vec3 under = mc;
   // (Explored water all but clear: her track plain on the map; the ships' live clearings are not drawn here.)
   float water = 1.0 - smoothstep(${COAST_AT.toFixed(2)} - 0.08, ${COAST_AT.toFixed(2)} + 0.02, tm.a);
-  float fogged = (1.0 - lit) * mistCover(p, seen, night, water, 0.0);
+  float fogged = (1.0 - lit) * max(mistCover(p, seen, night, water, 0.0), water * smoothstep(0.1, 0.9, seen) * hazed * ${SEEN_SEA.map.toFixed(2)});
   float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge);
   under = mix(under, uLampCol * vec3(0.8, 0.74, 0.62), rim * rim * 0.32 * night);
   land = mix(land, vec3(dot(land, LUM)), 0.28 * (1.0 - water) * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));

@@ -1,4 +1,4 @@
-// The hulk (order 02a): a burnt longship laid 10 to 20 columns from the boat on open water, drifting a column a
+// The hulk (order 02a): a burnt longship laid 55 to 70 columns from home on open water (Sea 25), drifting a column a
 // minute; three hits from the gun sink her; another after 600 s of play; her bag saves and loads; her scene opens
 // with her in reach and the gun offered on her. Her timber (order 02c): it floats where she sank, its 4 blocks paid
 // once when her ship comes within a column and a half, or it sinks unpaid after 120 s; saved mid-way; an old save
@@ -62,7 +62,7 @@ describe('the hulk', () => {
     await loadContentRules();
   });
 
-  test('none until the boat is at the helm; then one 10 to 20 columns from her on open water, a foe of 3 hits that never fires', () => {
+  test('none until the boat is at the helm; then one 55 to 70 columns from home on open water (Sea 25: out of sight of home), a foe of 3 hits that never fires', () => {
     const s = sea();
     s.run(5, false);
     expect(s.h.at).toBeNull();
@@ -70,8 +70,8 @@ describe('the hulk', () => {
     const at = s.h.at!;
     expect(at).not.toBeNull();
     const d = Math.hypot(at.x - HOME.x, at.z - HOME.z);
-    expect(d).toBeGreaterThanOrEqual(HULK.near - 1);
-    expect(d).toBeLessThanOrEqual(HULK.far + 1);
+    expect(d).toBeGreaterThanOrEqual(HULK.out[0]![0] - 1);
+    expect(d).toBeLessThanOrEqual(HULK.out[0]![1] + 1);
     expect(s.e.foes()).toEqual([{ id: s.h.id, owner: 'hulk', x: at.x, z: at.z, r: 0.9, hits: 3, taken: 0, afloat: true, heading: s.h.heading, long: HULK_LONG, beam: HULK_BEAM }]);
     // (None while the boat is a wreck.)
     const w = sea({ boatRepaired: false });

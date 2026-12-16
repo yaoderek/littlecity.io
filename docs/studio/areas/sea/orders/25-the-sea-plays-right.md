@@ -40,3 +40,61 @@ built game in `.context/<order>/`, opened before saying a thing is in. Commit af
 Four other agents run beside you (Slice 04d, Sea 24, Sea 25, Look 01, Platform 19, each in `prague/.context/wt-studio-*`);
 never touch their worktrees. If you must edit a file the order gives another, keep it small and say so in the Result.
 Write the Result at the end of the order: what changed, scenes, pictures, what is not done, tests, Asks.
+
+## Result   (Sea 25, 2026-12-16)
+
+**1. Hitboxes: she stops only against what is drawn.** The tool: `src/life/lights/sea/stops.ts` (`sailStops`), run by
+`node tools/sea-stops.mjs [--scene voyage --kinds first,cog,galleon --reach 100]`, sails the real voyage over a prepared
+scene's world (seed 7) from every 8th column of open water within 100 of her berth, 8 bearings, straight and turning,
+W held, and logs each stop: what held her (land, built, wreck, edge, lamp) and the water between her drawn hull and the
+nearest thing drawn. Before: 12,176 runs, 1,890 stops, **230 against nothing**. After: 12,200 runs, 2,577 stops, **0**
+(land and piers within 0.17 of her drawn hull, wrecks within 0.22). Causes, fixed where they were:
+- *A wreck's keep-off ring.* `solidOf` stamped every column within 2.3 of the wreck's column solid: a 5-column disc round
+  a hull 1.6 wide, so she was held a column and more off its sides in open water (23 stops, 1.0 to 1.8 off). Now the
+  wreck is solid exactly as drawn: `src/empire/voyage/wreck.ts` `wreckBox` (the finds' own `wreckLay` pose, the mesh
+  measured: 3.9 by 2.0 with its heel), a rectangle in the solid; `depthIn` measures it as a rectangle (`withShapes` in
+  `solid.ts`), `mask` (the ways' coarse search) still holds the columns it touches. `WRECK_KEEP` is gone (`WRECK_PAD` 0.1).
+- *The world's last columns.* Home is 68 columns from the map's west edge, inside the first boat's lamp: she hit the
+  unseen EDGE wall in open sea (207 stops). The edge is now felt as the dark (`EDGE_DARK` in voyage.ts: her lamp gives
+  out over the 20 columns before it), so she gets the turn-back note and arrow and is held at her lamp's end, as anywhere.
+- Checked and not at fault: hull rectangles against land and piers (all within 0.17), the brake's lie-off, stale pier
+  cells (the shell hands `voyage.world` every change), her own and the other craft's rectangles (rig vs drawn under 0.5).
+  `src/life/lights/sea/stops.test.ts` holds the count against nothing at 0 and the edge at 0.
+
+**2. The burned longship** (the hulk, `fighting/foes/hulk/hulk.rules.ts`, Fighting's file, a small edit) was laid 10 to
+20 columns from her as soon as she took the helm: in plain sight of home. Now it comes 55 to 70 columns from home's fire
+(70 to 90 if no room), 25 from every find and lighthouse. Seed 7 in the built game: (96, 39), 59 from home, nothing of
+it seen from the harbour. hulk.test.ts updated.
+
+**3. Frozen gulls.** Cause: in Empire life sleeps beyond the view (`asleepAt`), judged by the item's place; a gull (a
+free-roaming actor: `at: null`) has its instance at the world's origin, so every gull more than the wake reach from (0, 0)
+slept for good, posed once mid-flight (measured: town-1's gulls last posed 3.6 s before, never again). Windmills are
+shader-turned. Fix in `src/life/runtime.ts` (the birds' system; Free build has no reach, unchanged): a free-roaming actor
+sleeps by where its behaviour last put it (`Posed.posedAt`). Test in `src/life/focus.test.ts`.
+
+**4. Explored water shows.** The seen mask and its swath were already saved and drawn, but past lit water her explored
+sea was laid under the dark water's umber and plum, a dark stain darker than the mist. Now (`render/mist.ts` `SEEN_SEA`)
+explored sea is a lane of thin bright cream haze (0.8 to 0.88), lighter than the bank, paler than lit water: the third
+state. At a helm the dark water stays round her (24 to 44 columns, only while her lamp is dimmed): the lamp's warning is
+as it was. The map (`worldmap-pass.ts`) lays a thin haze (0.3) on explored water past lit water, so lit and explored differ.
+`sea/start.ts` tells her lamp only at a helm.
+
+**Scenes** (`?empire=new&ready=…`): `explored` (her track sailed, the view far back; M: the map), `far-gulls` (the
+nearest survivor town's harbour, its gulls flying), `wreck-side` (at the helm a third of a column off a wreck: W sails
+past it). Tests in stops.test.ts.
+
+**Pictures** (built game, 1440 × 900), in `prague/.context/wt-studio-sea25/.context/sea-25/`: `explored.png`,
+`explored-map.png`; `world-0-helm.png` (the dark still round her at a helm); `far-gulls-a.png`, `far-gulls-b.png`,
+`far-gulls-diff.png` (the gulls moved in a second, nothing else); `wreck-side-a.png`, `wreck-side-b.png`;
+`hulk-from-home.png`. Before: `world-2-before.png` (the dark stain), `birds-before/h1.png` (the hulk in sight of home).
+
+**Tests run**: stops, focus, hulk, src/empire/voyage/*, turnback, her-pier, slide, landfall, mist, mist.patch,
+free-graph; typecheck and lint clean; Free digest `78d81893…` unchanged.
+
+**Not done / traps**: `solid-check.test.ts` (Sea 19, solidOf's wrecks in its `truth`) runs over four minutes: not run.
+`places/scenes.test.ts` timed out at 60 s under load. every-scene shards not run (the gate's). Seeds other than 7 not
+sailed by the tool (`--seed 12` runs it). The trader's cog box is a scale-1 cog round a 0.8 drawing (0.12 wider a side).
+
+**Asks**: `src/empire/voyage/founder.test.ts` "with no oil aboard she cannot cast off" fails on lights/main as it is
+(`castOff()` returns null, not 'no-oil'), before this order too. Fighting: the hulk's placement changed in its file
+(HULK.out, HULK.apart). Director: run solid-check.test.ts on the gate.

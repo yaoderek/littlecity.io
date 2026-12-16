@@ -73,8 +73,23 @@ export function nearestClear(solid: Solid, box: HullBox, reach = 12): { x: numbe
   return null;
 }
 
+/**
+ * (Sea 25) A solid that is whole columns and a few rectangles besides (the voyage's: the wrecks as drawn): `cells` is
+ * its columns alone, `boxes` its rectangles, so `depthIn` measures each as it is, not a rectangle as the whole columns
+ * it covers. A solid wrapped by another function loses them and is read by whole columns, as before.
+ */
+export interface Shaped {
+  cells: Solid;
+  boxes: readonly HullBox[];
+}
+export function withShapes(solid: Solid, cells: Solid, boxes: readonly HullBox[]): Solid {
+  return Object.assign(solid, { cells, boxes } satisfies Shaped);
+}
+
 /** How deep the rectangle lies in the deepest solid column it touches (columns; 0 when it touches none). */
-export function depthIn(solid: Solid, box: HullBox): number {
+export function depthIn(solidIn: Solid, box: HullBox): number {
+  const shaped = solidIn as Solid & Partial<Shaped>;
+  const solid = shaped.cells ?? solidIn;
   const r = Math.hypot(box.long, box.beam) / 2;
   const x0 = Math.floor(box.x - r), x1 = Math.floor(box.x + r);
   const z0 = Math.floor(box.z - r), z1 = Math.floor(box.z + r);
@@ -85,6 +100,7 @@ export function depthIn(solid: Solid, box: HullBox): number {
       const d = overlapOf(box, { x: cx + 0.5, z: cz + 0.5, heading: 0, long: 1, beam: 1 });
       if (d > deep) deep = d;
     }
+  for (const b of shaped.boxes ?? []) deep = Math.max(deep, overlapOf(box, b));
   return deep;
 }
 

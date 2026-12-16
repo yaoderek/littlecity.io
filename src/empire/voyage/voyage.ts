@@ -38,15 +38,21 @@ import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/finds';
 import type { ShipKind } from '@/empire/lights-api';
-import { craftOf, darkAt, seaAt, type RoughPatch, type SeaFelt, type SeaLight } from '@/empire/lights/sea/water';
+import { craftOf, darkAt, lampOf, seaAt, type RoughPatch, type SeaFelt, type SeaLight } from '@/empire/lights/sea/water';
 import type { Sunk } from '@/empire/lights/sea/state';
-import { DINGHY, type CraftKind, type KitPiece } from '@/empire/lights/sea/tuning';
-import { depthIn, nearestClear, SOLID_TOL } from './solid';
+import { DINGHY, TAKING, type CraftKind, type KitPiece } from '@/empire/lights/sea/tuning';
+import { depthIn, nearestClear, SOLID_TOL, withShapes } from './solid';
+import { wreckBox } from './wreck';
 import { comingOf, stepAlongside, wayInTo, type Coming } from './alongside';
-import { clearAhead, directionOf, headingOf, HELM, hullFits, HULL, hullOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
+import { clearAhead, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
+/**
+ * (Sea 25) Her lamp gives out over the `band` columns before the world's edge, `off` columns short of its last ones
+ * (past a galleon's half length): there she is held as at her lamp's end, told, and turned back.
+ */
+export const EDGE_DARK = { band: 20, off: 3.5 } as const;
 /** She looks round her (field.look) each time she has moved this far. */
 export const LOOK_STEP = 1.5;
 /** She explores this far either side of her track (the light owner's BOAT_SIGHT is 14). */
@@ -103,8 +109,8 @@ export function roundHulls(solid: Solid, her: { x: number; z: number }, hulls: r
   };
 }
 
-/** Columns round a wreck's column her hull keeps off (its drawn hull is about 4.4 long, on its reef). */
-export const WRECK_KEEP = 2.3;
+/** (Sea 25) Water a hull keeps between it and a wreck as drawn (columns, each side): they never quite touch. */
+export const WRECK_PAD = 0.1;
 export const LAUNCH_PACE = 1.1;
 /** She lies still enough to relight from below this speed (columns a second). */
 export const STILL = 0.45;
@@ -314,25 +320,55 @@ export function shareFn(plan: WorldPlan): (x: number, z: number) => number {
   return (x, z) => Math.max(0, Math.hypot(x - home.x, z - home.z) - R0) / (D - R0);
 }
 
-/** What a hull may not touch: land, a block at the water's level, the world's last columns. */
-export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number>, keepOff: readonly { x: number; z: number }[] = []): { solid: Solid; mask: Uint8Array } {
-  const mask = new Uint8Array(size * size);
-  for (let i = 0; i < mask.length; i++) mask[i] = height[i]! > 0 ? 1 : 0;
-  for (const c of atSea) if (c >= 0 && c < mask.length) mask[c] = 1;
-  // A wreck's drawn hull and its rocks, with room to keep off (she lies beside it, never through it).
-  for (const k of keepOff) {
-    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-      const x = k.x + dx, z = k.z + dz;
-      if (x < 0 || z < 0 || x >= size || z >= size || Math.hypot(dx, dz) > WRECK_KEEP) continue;
-      mask[x + z * size] = 1;
-    }
-  }
-  const solid: Solid = (x, z) => {
+/**
+ * What a hull may not touch: land, a block at the water's level, the world's last columns, and (Sea 25) each wreck as
+ * it is drawn (./wreck.ts `wreckBox`, widened by WRECK_PAD): exactly, as a rectangle, so she lies beside the wreck she
+ * sees. Before, a ring of whole columns WRECK_KEEP round the wreck's column held her a column and more off its sides,
+ * in open water (the helm's stops against nothing, src/life/lights/sea/stops.ts). `mask` (the ways' coarse search)
+ * still holds every column a wreck's rectangle touches.
+ */
+export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number>, keepOff: readonly { id?: string; x: number; z: number }[] = [], seed = 0): { solid: Solid; mask: Uint8Array } {
+  const base = new Uint8Array(size * size);
+  for (let i = 0; i < base.length; i++) base[i] = height[i]! > 0 ? 1 : 0;
+  for (const c of atSea) if (c >= 0 && c < base.length) base[c] = 1;
+  const boxes = keepOff.map((k) => {
+    const b = wreckBox(height, size, { id: k.id ?? '', x: k.x, z: k.z }, seed);
+    return { ...b, long: b.long + 2 * WRECK_PAD, beam: b.beam + 2 * WRECK_PAD };
+  });
+  const mask = boxes.length ? base.slice() : base;
+  /** The columns each wreck's rectangle touches, and which wrecks' (indices into `boxes`). */
+  const under = new Map<number, number[]>();
+  boxes.forEach((b, i) => {
+    const r = Math.ceil(Math.hypot(b.long, b.beam) / 2) + 1;
+    for (let z = Math.floor(b.z) - r; z <= Math.floor(b.z) + r; z++)
+      for (let x = Math.floor(b.x) - r; x <= Math.floor(b.x) + r; x++) {
+        if (x < 0 || z < 0 || x >= size || z >= size) continue;
+        if (overlapOf(b, { x: x + 0.5, z: z + 0.5, heading: 0, long: 1, beam: 1 }) <= 0) continue;
+        mask[x + z * size] = 1;
+        const c = x + z * size, had = under.get(c);
+        if (had) had.push(i);
+        else under.set(c, [i]);
+      }
+  });
+  const cells: Solid = (x, z) => {
     const cx = Math.floor(x), cz = Math.floor(z);
     if (cx < EDGE || cz < EDGE || cx >= size - EDGE || cz >= size - EDGE) return true;
-    return mask[cx + cz * size] === 1;
+    return base[cx + cz * size] === 1;
   };
-  return { solid, mask };
+  if (!boxes.length) return { solid: cells, mask };
+  const axes = boxes.map((b) => directionOf(b.heading));
+  const solid: Solid = (x, z) => {
+    if (cells(x, z)) return true;
+    const near = under.get(Math.floor(x) + Math.floor(z) * size);
+    if (!near) return false;
+    for (const i of near) {
+      const b = boxes[i]!, [fx, fz] = axes[i]!;
+      const dx = x - b.x, dz = z - b.z;
+      if (Math.abs(dx * fx + dz * fz) <= b.long / 2 && Math.abs(-dx * fz + dz * fx) <= b.beam / 2) return true;
+    }
+    return false;
+  };
+  return { solid: withShapes(solid, cells, boxes), mask };
 }
 
 /**
@@ -464,7 +500,13 @@ export function createVoyage(host: VoyageHost): Voyage {
   };
   light();
   const dark = (x: number, z: number): number => darkAt(sources, x, z);
-  const feelAt = (x: number, z: number, kind: CraftKind): SeaFelt => seaAt(kind, dark(x, z), roughPatches, x, z);
+  // (Sea 25) The world's edge is felt as the dark (EDGE_DARK): she is told to turn back and held at her lamp's end
+  // short of it, never stopped by the unseen wall of its last columns (the helm's stops, src/life/lights/sea/stops.ts).
+  const feelAt = (x: number, z: number, kind: CraftKind): SeaFelt => {
+    const e = Math.min(x, z, size - x, size - z) - EDGE - EDGE_DARK.off;
+    const edge = e < EDGE_DARK.band ? (lampOf(kind) + TAKING) * (1 - Math.max(0, e) / EDGE_DARK.band) : 0;
+    return seaAt(kind, Math.max(dark(x, z), edge), roughPatches, x, z);
+  };
   /** Only a test's rules that know nothing of foundering leave this out: then nothing founders. */
   const sinks = (): boolean => wrecksOn && typeof rules.sink === 'function';
 
