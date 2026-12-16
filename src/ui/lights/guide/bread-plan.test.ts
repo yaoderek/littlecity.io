@@ -22,7 +22,8 @@ describe('the bread chain by her stall', () => {
     expect(p.field.some((c) => touch(c, p.mill))).toBe(true);
     expect(touch(p.mill, p.bakery)).toBe(true);
     expect(p.field.some((c) => touch(c, p.bakery))).toBe(false);
-    expect(Math.hypot(p.bakery.x - 20, p.bakery.z - 20)).toBeLessThan(2);
+    expect(Math.hypot(p.bakery.x - 20, p.bakery.z - 20)).toBeLessThan(3);
+    for (const c of [...p.field, p.mill, p.bakery]) expect(Math.max(Math.abs(c.x - 20), Math.abs(c.z - 20))).toBeGreaterThanOrEqual(2);
     expect(nextBreadPart(p, ground())).toBe('field');
   });
 

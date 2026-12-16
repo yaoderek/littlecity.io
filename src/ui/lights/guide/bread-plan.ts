@@ -10,7 +10,8 @@
 // any other House or Windmill (a House touching another is one house; a House touching another Windmill would bake
 // for that one), and one of them is open ground for its door. What she has built already counts: a plan that holds
 // her field (or her Windmill) is taken before any other, so the plan follows her hand. The nearest to her stall wins
-// among the rest (its loaves walk there: a short walk carries all of them), in sight first.
+// among the rest (its loaves walk there: a short walk carries all of them), in sight first; never on the ring of
+// squares round the stall (its counter, and the way up to it).
 // Pure: the ground comes in as functions, the plan goes out as columns. Owner: Slice.
 
 export type BreadPart = 'field' | 'mill' | 'bakery';
@@ -98,6 +99,8 @@ export function planBread(g: BreadGround, from: { x: number; z: number }, reach 
         }
         if (!clear || !door) continue;
         const all = [...field, l.mill, l.bakery];
+        // (Her stall's own ring is kept clear: its counter and the way up to it.)
+        if (all.some((c) => Math.abs(c.x - fx) <= 1 && Math.abs(c.z - fz) <= 1)) continue;
         const hidden = g.seen ? all.filter((c) => !g.seen!(c.x, c.z)).length : 0;
         const score = Math.hypot(l.bakery.x - from.x, l.bakery.z - from.z) + hidden * 6 - (built + m + b) * 40;
         if (score < bestScore) {
