@@ -103,49 +103,71 @@ export function deriveTerrain(base: Terrain, edits: TerrainEdits, whole = false)
   for (const [i, v] of edits) {
     if (Number.isInteger(i) && i >= 0 && i < N) h[i] = Math.max(0, Math.min(LAND_MAX, v | 0));
   }
-  const changed = new Uint8Array(N);
+  // (Platform 19b) Only the edited columns can differ from the base.
   let any = false;
-  for (let i = 0; i < N; i++) {
-    if (h[i] !== bh[i]) {
-      changed[i] = 1;
-      any = true;
-    }
-  }
+  for (const i of edits.keys()) if (h[i] !== bh[i]) any = true;
   if (!any) return base;
-  // (Platform 19) Worked out from the last island made on this base when only dry land moved since (a dab of Raise
-  // or Dig above the water): the same materials as the whole island's working out, round the moved columns only.
+  // (Platform 19) Worked out from the last island made on this base: the same materials as the whole island's working
+  // out, round the moved columns only.
   const last = !whole && lastDerived?.base === base ? lastDerived : null;
-  const material = (last && deriveNear(base, h, last.terrain)) || deriveMaterials(base, h, changed);
+  const near = last && deriveNear(base, h, last.terrain);
+  if (near) deriveWays.near++;
+  else deriveWays.whole++;
+  let material = near;
+  if (!material) {
+    const changed = new Uint8Array(N);
+    for (const i of edits.keys()) if (h[i] !== bh[i]) changed[i] = 1;
+    material = deriveMaterials(base, h, changed);
+  }
   const terrain = { seed: base.seed, height: h, material };
   if (!whole) lastDerived = { base, terrain };
   return terrain;
 }
 
+/** (Platform 19b) How many islands were derived round the moved columns, and how many whole (land-near.test.ts). */
+export const deriveWays = { near: 0, whole: 0 };
 /** (Platform 19) The last island derived, and its base. */
 let lastDerived: { base: Terrain; terrain: Terrain } | null = null;
 /** (Platform 19) More moved columns than this since the last island: the whole island is worked out again. */
 const NEAR_MAX = 4096;
 
 /**
- * (Platform 19) The materials of an island whose heights `h` differ from `last`'s (derived from the same base) only
- * on dry land, dry before and after: its waters are the same, so its water's materials are, and a land column's
- * material reads only its neighbours' heights and the water's (see deriveMaterials). Only the columns within two
- * of a moved one can differ; null when the waters changed or too much moved.
+ * (Platform 19) The materials of an island whose heights `h` differ from `last`'s (derived from the same base) in a
+ * few columns. A land column's material reads only its neighbours' heights and the water's materials round it (see
+ * deriveMaterials), so only the columns within two of a moved one, or within four of water whose material changed,
+ * can differ. (Platform 19b) When water came or went, the water's materials are first worked out again where they can
+ * have changed (rewater). Null when too much moved, or the waters changed in a way not worked out here.
  */
 function deriveNear(base: Terrain, h: Uint8Array, last: Terrain): Uint8Array | null {
   const lh = last.height, lm = last.material;
   if (lh.length !== h.length) return null;
   const moved: number[] = [];
-  for (let i = 0; i < N; i++) {
-    if (h[i] === lh[i]) continue;
-    if (h[i] === 0 || lh[i] === 0 || moved.length >= NEAR_MAX) return null;
+  const wet: number[] = [];
+  const at = (i: number): boolean => {
+    if (h[i] === lh[i]) return true;
+    if (moved.length >= NEAR_MAX) return false;
     moved.push(i);
+    if ((h[i] === 0) !== (lh[i] === 0)) wet.push(i);
+    return true;
+  };
+  // Four columns at a time where the tables allow (a million columns on the big chart).
+  const words = h.byteOffset % 4 === 0 && lh.byteOffset % 4 === 0 ? N >> 2 : 0;
+  if (words) {
+    const h4 = new Uint32Array(h.buffer, h.byteOffset, words), l4 = new Uint32Array(lh.buffer, lh.byteOffset, words);
+    for (let w = 0; w < words; w++) {
+      if (h4[w] === l4[w]) continue;
+      for (let i = w * 4; i < w * 4 + 4; i++) if (!at(i)) return null;
+    }
   }
+  for (let i = words * 4; i < N; i++) if (!at(i)) return null;
   const out = lm.slice();
   if (moved.length === 0) return out;
   const bh = base.height, bm = base.material;
-  // `lm` holds the waters' materials (the land rules read only those of `m`).
-  const rules = landRules(base, h, lm);
+  // The water's materials, where water came or went; then every water column whose material changed.
+  const rewatered = wet.length ? rewater(base, h, lh, lm, out, wet) : [];
+  if (!rewatered) return null;
+  // `out` holds the waters' materials now (the land rules read only those of `m`).
+  const rules = landRules(base, h, out);
   const dirtyAt = (i: number): boolean => {
     const x = xOf(i), z = zOf(i);
     for (let dz = -1; dz <= 1; dz++) {
@@ -153,7 +175,7 @@ function deriveNear(base: Terrain, h: Uint8Array, last: Terrain): Uint8Array | n
         if (!inColumnBounds(x + dx, z + dz)) continue;
         const j = columnIndex(x + dx, z + dz);
         if (h[j] !== bh[j]) return true;
-        if ((dx === 0 || dz === 0) && h[j] === 0 && lm[j] !== bm[j]) return true;
+        if ((dx === 0 || dz === 0) && h[j] === 0 && out[j] !== bm[j]) return true;
       }
     }
     return false;
@@ -162,20 +184,243 @@ function deriveNear(base: Terrain, h: Uint8Array, last: Terrain): Uint8Array | n
   const preAt = (j: number): number => {
     let v = pre.get(j);
     if (v !== undefined) return v;
-    v = h[j] === 0 ? lm[j]! : dirtyAt(j) ? rules.mat(j) : bm[j]!;
+    v = h[j] === 0 ? out[j]! : dirtyAt(j) ? rules.mat(j) : bm[j]!;
     pre.set(j, v);
     return v;
   };
   const near = new Set<number>();
-  for (const i of moved) {
+  const round = (i: number, r: number): void => {
     const x = xOf(i), z = zOf(i);
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (inColumnBounds(x + dx, z + dz)) near.add(columnIndex(x + dx, z + dz));
-  }
-  for (const i of near) {
-    if (h[i] === 0) continue;
-    out[i] = h[i]! >= 3 && dirtyAt(i) ? rules.soft(i, preAt) : preAt(i);
-  }
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (inColumnBounds(x + dx, z + dz)) near.add(columnIndex(x + dx, z + dz));
+  };
+  for (const i of moved) round(i, 2);
+  // Water come or gone: the sea three steps off, and the softening one more.
+  for (const i of wet) round(i, 4);
+  // Water whose material changed: the land rules look three steps for the sea, and the softening one more.
+  for (const i of rewatered) round(i, 4);
+  const land: number[] = [];
+  for (const i of near) if (h[i] !== 0) land.push(i);
+  // Every column's material before the softening first (preAt reads `out` only on water), then written.
+  const next = land.map((i) => (h[i]! >= 3 && dirtyAt(i) ? rules.soft(i, preAt) : preAt(i)));
+  land.forEach((i, k) => (out[i] = next[k]!));
   return out;
+}
+
+/** (Platform 19b) More water columns than this looked at to work out where the sea reaches: the whole island instead. */
+const WATER_MAX = 1 << 17;
+
+/**
+ * (Platform 19b) A dug column in a channel: land within reach on both sides along one axis (the channel is 1 to 3
+ * wide). Reads the heights within four along its row and its column.
+ */
+function narrowAt(h: Uint8Array, i: number): boolean {
+  const x = xOf(i), z = zOf(i);
+  const at = (x: number, z: number): number => (inColumnBounds(x, z) ? h[columnIndex(x, z)]! : 0);
+  for (const [dx, dz] of [[1, 0], [0, 1]] as const) {
+    let a = 0, b = 0;
+    while (a < 3 && at(x - dx * (a + 1), z - dz * (a + 1)) === 0 && inColumnBounds(x - dx * (a + 1), z - dz * (a + 1))) a++;
+    while (b < 3 && at(x + dx * (b + 1), z + dz * (b + 1)) === 0 && inColumnBounds(x + dx * (b + 1), z + dz * (b + 1))) b++;
+    const landA = inColumnBounds(x - dx * (a + 1), z - dz * (a + 1)) && at(x - dx * (a + 1), z - dz * (a + 1)) > 0;
+    const landB = inColumnBounds(x + dx * (b + 1), z + dz * (b + 1)) && at(x + dx * (b + 1), z + dz * (b + 1)) > 0;
+    if (landA && landB && a + b + 1 <= 3) return true;
+  }
+  return false;
+}
+
+const onEdge = (i: number): boolean => {
+  const x = xOf(i), z = zOf(i);
+  return x === 0 || z === 0 || x === SIZE_X - 1 || z === SIZE_Z - 1;
+};
+
+/** The four sides of a column on the map. */
+function sides(i: number, f: (j: number) => void): void {
+  const x = xOf(i), z = zOf(i);
+  if (x + 1 < SIZE_X) f(i + 1);
+  if (x > 0) f(i - 1);
+  if (z + 1 < SIZE_Z) f(i + SIZE_X);
+  if (z > 0) f(i - SIZE_X);
+}
+
+/**
+ * (Platform 19b) The waters' materials of an island whose heights `h` differ from the last island's (`lh`, materials
+ * `lm`) in a few columns, `wet` of which became water or dry land; written into `out` (a copy of `lm`) exactly as
+ * deriveMaterials makes them. Returns the water columns whose material changed, or null when it cannot say cheaply
+ * (water both came and went, the map's edge moved, too much water to look at).
+ *
+ * A water column's material is the sea's, a river's or a pond's (deriveMaterials). What can change:
+ *   - Where the sea reaches. New water joins the waters beside it: it is sea if any of them is (or the edge is), and
+ *     then so is every pond it joined (a walk over the new water and the ponds it touches). Water that became land can
+ *     cut the sea in pieces: from each side of it a walk over the water, all at once, until the pieces that are left
+ *     are one (it is the sea, as the edge is in it) or have each reached the edge; a piece walked to its end without
+ *     reaching the edge is a pond.
+ *   - Which dug columns are a channel (they read the heights four along each axis), and so which runs of channel are a
+ *     river (three long, or joined to a river): each run within reach of the change is walked whole.
+ */
+function rewater(base: Terrain, h: Uint8Array, lh: Uint8Array, lm: Uint8Array, out: Uint8Array, wet: readonly number[]): number[] | null {
+  const bh = base.height, bm = base.material;
+  const came = wet.filter((i) => h[i] === 0);
+  const went = wet.filter((i) => h[i] !== 0);
+  if (came.length && went.length) return null;
+  if (wet.some(onEdge)) return null;
+  /** Water whose sea-or-pond is worked out again: true for the sea. */
+  const status = new Map<number, boolean>();
+  let looked = 0;
+  const seaWas = (j: number): boolean => lh[j] === 0 && lm[j] !== MAT_POND;
+  if (came.length) {
+    for (const c of came) {
+      if (status.has(c)) continue;
+      // Over the new water and the old ponds it touches; the sea (old sea water, or the edge) beside any of it.
+      const seen: number[] = [c];
+      const inWalk = new Set<number>([c]);
+      let sea = false;
+      for (let k = 0; k < seen.length; k++) {
+        const i = seen[k]!;
+        if (onEdge(i)) sea = true;
+        sides(i, (j) => {
+          if (h[j] !== 0 || inWalk.has(j)) return;
+          if (lh[j] !== 0 || lm[j] === MAT_POND) {
+            inWalk.add(j);
+            seen.push(j);
+          } else sea = true;
+        });
+        if (++looked > WATER_MAX) return null;
+      }
+      for (const i of seen) status.set(i, sea);
+    }
+  }
+  if (went.length) {
+    // Each piece of the cut sea: a walk from each side of the new land, all at once, joined when they meet.
+    const seeds: number[] = [];
+    for (const c of went) {
+      if (!seaWas(c)) continue;
+      sides(c, (j) => {
+        if (h[j] === 0) seeds.push(j);
+      });
+    }
+    if (seeds.length) {
+      const parent = seeds.map((_, k) => k);
+      const find = (k: number): number => {
+        while (parent[k] !== k) k = parent[k] = parent[parent[k]!]!;
+        return k;
+      };
+      const owner = new Map<number, number>();
+      const queue: number[][] = seeds.map(() => []);
+      const walked: number[][] = seeds.map(() => []);
+      const edge: boolean[] = seeds.map(() => false);
+      const pond: boolean[] = seeds.map(() => false);
+      const join = (a: number, b: number): void => {
+        a = find(a);
+        b = find(b);
+        if (a === b) return;
+        if (queue[a]!.length + walked[a]!.length < queue[b]!.length + walked[b]!.length) [a, b] = [b, a];
+        parent[b] = a;
+        for (const i of queue[b]!) queue[a]!.push(i);
+        for (const i of walked[b]!) walked[a]!.push(i);
+        queue[b] = [];
+        walked[b] = [];
+        edge[a] = edge[a]! || edge[b]!;
+      };
+      seeds.forEach((s, k) => {
+        const o = owner.get(s);
+        if (o !== undefined) join(o, k);
+        else {
+          owner.set(s, k);
+          queue[k]!.push(s);
+          walked[k]!.push(s);
+        }
+      });
+      for (;;) {
+        // The pieces not found shut in: done when one is left (the edge is in it), or each has reached the edge.
+        const open: number[] = [];
+        for (let k = 0; k < seeds.length; k++) if (find(k) === k && !pond[k]) open.push(k);
+        if (open.length <= 1 || open.every((k) => edge[k])) break;
+        for (const k0 of open) {
+          const k = find(k0);
+          if (k !== k0 || edge[k]) continue;
+          const q = queue[k]!;
+          for (let step = 0; step < 64 && q.length && find(k0) === k; step++) {
+            const i = q.pop()!;
+            if (onEdge(i)) {
+              edge[find(k)] = true;
+              break;
+            }
+            sides(i, (j) => {
+              if (h[j] !== 0) return;
+              const o = owner.get(j);
+              if (o === undefined) {
+                const r = find(k);
+                owner.set(j, r);
+                queue[r]!.push(j);
+                walked[r]!.push(j);
+              } else join(o, k);
+            });
+            if (++looked > WATER_MAX) return null;
+          }
+        }
+        // A piece walked to its end without reaching the edge is shut in: a pond.
+        for (let k = 0; k < seeds.length; k++) {
+          if (find(k) !== k || pond[k] || queue[k]!.length || edge[k]) continue;
+          for (const i of walked[k]!) status.set(i, false);
+          pond[k] = true;
+        }
+      }
+    }
+  }
+  // Which dug columns are a channel now, and whether their run is a river.
+  const channel = (i: number): boolean => h[i] === 0 && (bh[i]! > 0 ? narrowAt(h, i) : bm[i] === MAT_RIVER);
+  const runRiver = new Map<number, boolean>();
+  const walkRun = (from: number): boolean => {
+    const run = [from];
+    const inRun = new Set<number>(run);
+    let river = false;
+    for (let k = 0; k < run.length; k++) {
+      const i = run[k]!;
+      if (bh[i] === 0) river = true;
+      sides(i, (j) => {
+        if (!inRun.has(j) && channel(j)) {
+          inRun.add(j);
+          run.push(j);
+        }
+      });
+    }
+    if (run.length >= 3) river = true;
+    for (const i of run) runRiver.set(i, river);
+    looked += run.length;
+    return river;
+  };
+  /** Columns whose water material is worked out again. */
+  const look = new Set<number>(status.keys());
+  for (const c of wet) {
+    const x = xOf(c), z = zOf(c);
+    for (let dz = -5; dz <= 5; dz++) {
+      for (let dx = -5; dx <= 5; dx++) {
+        if (!inColumnBounds(x + dx, z + dz)) continue;
+        const j = columnIndex(x + dx, z + dz);
+        if (h[j] !== 0) continue;
+        look.add(j);
+        if (!runRiver.has(j) && channel(j)) walkRun(j);
+      }
+    }
+  }
+  if (looked > WATER_MAX) return null;
+  for (const i of runRiver.keys()) look.add(i);
+  const changed: number[] = [];
+  for (const i of look) {
+    if (h[i] !== 0) continue;
+    const sea = status.get(i) ?? seaWas(i);
+    let m: number;
+    if (!sea) m = MAT_POND;
+    else if (bh[i] === 0) m = bm[i] === MAT_POND ? MAT.water : bm[i]!;
+    else {
+      let river = runRiver.get(i);
+      if (river === undefined) river = channel(i) && (seaWas(i) ? lm[i] === MAT_RIVER : walkRun(i));
+      m = river ? MAT_RIVER : MAT.water;
+    }
+    if (m !== lm[i]) changed.push(i);
+    out[i] = m;
+  }
+  if (looked > WATER_MAX) return null;
+  return changed;
 }
 
 /**
@@ -253,7 +498,6 @@ function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): Uin
   const bh = base.height;
   const bm = base.material;
   const m = bm.slice();
-  const at = (x: number, z: number): number => (inColumnBounds(x, z) ? h[columnIndex(x, z)]! : 0);
 
   // ── water: sea, river or pond ──
   const water = components((i) => h[i] === 0);
@@ -271,19 +515,7 @@ function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): Uin
     }
   }
   const dug = (i: number): boolean => h[i] === 0 && bh[i]! > 0;
-  // A dug column in a channel: land within reach on both sides along one axis (the channel is 1 to 3 wide).
-  const narrow = (i: number): boolean => {
-    const x = xOf(i), z = zOf(i);
-    for (const [dx, dz] of [[1, 0], [0, 1]] as const) {
-      let a = 0, b = 0;
-      while (a < 3 && at(x - dx * (a + 1), z - dz * (a + 1)) === 0 && inColumnBounds(x - dx * (a + 1), z - dz * (a + 1))) a++;
-      while (b < 3 && at(x + dx * (b + 1), z + dz * (b + 1)) === 0 && inColumnBounds(x + dx * (b + 1), z + dz * (b + 1))) b++;
-      const landA = inColumnBounds(x - dx * (a + 1), z - dz * (a + 1)) && at(x - dx * (a + 1), z - dz * (a + 1)) > 0;
-      const landB = inColumnBounds(x + dx * (b + 1), z + dz * (b + 1)) && at(x + dx * (b + 1), z + dz * (b + 1)) > 0;
-      if (landA && landB && a + b + 1 <= 3) return true;
-    }
-    return false;
-  };
+  const narrow = (i: number): boolean => narrowAt(h, i);
   const baseRiver = (i: number): boolean => h[i] === 0 && bh[i] === 0 && bm[i] === MAT_RIVER;
   const channel = new Uint8Array(N);
   for (let i = 0; i < N; i++) if ((dug(i) && narrow(i)) || baseRiver(i)) channel[i] = 1;
