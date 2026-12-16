@@ -7,7 +7,7 @@
 //   tools/turn.sh gpu node tools/empire-speed.mjs [--dist dist] [--port 5391] [--scenes home,open-sea,colossus]
 //        [--seconds 10] [--shots dir] [--label now] [--profile] [--profile-after s] [--quality auto|0]
 //        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
-//        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s]
+//        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s] [--warm]
 //
 // (Platform 17b) --memory: after the run, a collection, then the page's JS heap and its array buffers' backing
 // stores (the world map's buffer is one). --map s: then M pressed and s seconds waited, and with --shots the
@@ -109,6 +109,15 @@ try {
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+    // (Platform 16) Any other name is a prepared scene: `?empire=new&ready=<name>&seed=7`.
+    const url = `http://127.0.0.1:${port}/${SCENES[name] ?? `?empire=new&ready=${name}&seed=7`}&quality=${quality}`;
+    if (flags.warm) {
+      // (Platform 17b) --warm: the page opened once before in the same browser (what it keeps, such as the near sea,
+      // kept), then measured on the second opening, as a returning player's.
+      await page.goto(url, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__speed.done > 0, null, { timeout: 90000, polling: 100 });
+      await page.waitForTimeout(2000);
+    }
     let cdp = null;
     if (flags.profile) {
       cdp = await ctx.newCDPSession(page);
@@ -119,8 +128,6 @@ try {
     const throttle = flags.throttle ? String(flags.throttle).split(',').map(Number) : null;
     const slow = throttle ? await ctx.newCDPSession(page) : null;
     if (slow) await slow.send('Emulation.setCPUThrottlingRate', { rate: throttle[0] });
-    // (Platform 16) Any other name is a prepared scene: `?empire=new&ready=<name>&seed=7`.
-    const url = `http://127.0.0.1:${port}/${SCENES[name] ?? `?empire=new&ready=${name}&seed=7`}&quality=${quality}`;
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__speed.done > 0, null, { timeout: 90000, polling: 100 });
     if (slow) {
