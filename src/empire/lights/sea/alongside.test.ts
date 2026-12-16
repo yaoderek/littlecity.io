@@ -1,5 +1,6 @@
 // Sea 16b: the voyage's home berth follows her pier (the rules' `pierBerth`): a save with her moored at the
-// landing's berth (off the pier's end) opens with her alongside it; a pier raised later, she makes her way round.
+// landing's berth (off the pier's end) opens with her alongside it; a pier raised later, she makes her way round
+// (Sea 23: as she comes alongside any pier, `coming`).
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
@@ -74,10 +75,12 @@ describe('her berth follows her pier (Sea 16b)', () => {
     for (let t = 0; t < 3; t += 0.1) v.step(0.1, CALM);
     on = true;
     v.step(0.1, CALM);
-    expect(v.launching).toBe(true);
+    // (Sea 23) Round as she comes alongside any pier (the voyage's `coming`), not by the beach launch's way.
+    expect(v.coming).toBe(true);
     expect(Math.hypot(v.first.x - landing.x, v.first.z - landing.z)).toBeLessThan(0.5);
-    for (let t = 0; t < 30 && v.launching; t += 0.1) v.step(0.1, CALM);
-    expect(v.launching).toBe(false);
-    expect(v.first).toMatchObject({ x: pier.x, z: pier.z });
+    for (let t = 0; t < 40 && v.coming; t += 0.1) v.step(0.1, CALM);
+    expect(v.coming).toBe(false);
+    expect(v.first.x).toBeCloseTo(pier.x, 6);
+    expect(v.first.z).toBeCloseTo(pier.z, 6);
   });
 });
