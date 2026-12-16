@@ -16,6 +16,11 @@
 // rule (src/life/lights/fighting/duel/): every ship out is claimed for the foes to see (`claimShips`), and so is a
 // ship moored where a foe's home holds her.
 //
+// Her target, picked (Fighting 17): T at the helm names an enemy ship (`focus`, not saved; the shell picks the one
+// nearest her crosshair). Every gunned ship of hers within FOCUS.reach of her leaves her line for her station round
+// it, side on, and fires at it first, until it is beaten, gone, or she picks another or none. Her hand's own target
+// (the foe she last hit) waits under it. Whether the way to pick was taught is saved (`taught`).
+//
 // Beaten (Fighting 12): at her last hit a ship of hers goes down where she is and is lost for good (the duel's:
 // ../duel/duel.rules.ts `sink`, which takes her out of her ships); a sinking ship is seen by no foe and fires no more.
 //
@@ -97,6 +102,9 @@ export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
  * file, and fleet.test.ts holds the two the same): reach from bow, middle or stern; the arc off bow and stern where
  * it does not bear; seconds in the air; reload; the ring nobody's hand is on (one ball in two hits a FOE_HULL).
  */
+/** (Fighting 17) Her picked target is fought by her ships while it lies within `reach` columns of her. */
+export const FOCUS = { reach: 40 } as const;
+
 export const FLEET_GUN = { reach: 15, arc: 35, flight: 0.9, reload: 3.6, own: FOE_HULL * Math.SQRT2 } as const;
 
 /** (Lighthouses 08c) Her pace at the helm (columns a second) under which she lies to: her ships lay their ways round her. */
@@ -136,6 +144,8 @@ export interface FleetBag {
   shots: number;
   /** (Order 11) The one line, that her ships follow her and fire by themselves, was said. */
   said: boolean;
+  /** (Fighting 17) The way to pick her fleet's target (T) was taught. */
+  taught: boolean;
 }
 
 /** A ball in the air from one of her ships. */
@@ -209,6 +219,13 @@ export interface Fleet {
   /** The one line was said (and is said no more). */
   readonly said: boolean;
   say(): void;
+  /** (Fighting 17) Her fleet's target, picked with T (null: none): true if it was taken (an enemy afloat, not beaten). */
+  focus(foe: string | null): boolean;
+  /** (Fighting 17) Her fleet's picked target now (null: none). Not saved. */
+  readonly focused: string | null;
+  /** (Fighting 17) The way to pick it was taught (said once in a game). */
+  readonly taught: boolean;
+  teach(): void;
   /** The home pier (the shell tells it: the first boat's berth). */
   moor(x: number, z: number): void;
   /** (Lighthouses 08b) A pier of hers besides home (a won fort's jetty): let go of the helm near it, her ships moor round it. */
@@ -325,6 +342,7 @@ export default defineRules<FleetBag, Fleet>({
       out,
       shots: Math.max(0, Math.floor(num(o.shots, 0))),
       said: o.said === true,
+      taught: o.taught === true,
     };
   },
   install({ ctx, bag, seed }) {
@@ -559,6 +577,8 @@ export default defineRules<FleetBag, Fleet>({
     // ── her, and who is with her ──
     /** Her target (not saved), and each foe's hits as last seen (a hit not the fleet's is hers). */
     let target: string | null = null;
+    /** (Fighting 17) Her picked target (not saved). */
+    let focus: string | null = null;
     const takenWas = new Map<string, number>();
     /** Where she was at the helm last (not saved: after a load her ships lie where they are), and her pace. */
     let herWas: { x: number; z: number; t: number } | null = null;
@@ -639,6 +659,9 @@ export default defineRules<FleetBag, Fleet>({
       if (gunsOf(key) <= 0) return null;
       const near = (f: Foe, r: number): boolean => f.taken < f.hits && Math.hypot(f.x - her.x, f.z - her.z) <= r;
       const was = bag.out[key]?.order;
+      // (Fighting 17) Her picked target first, while it lies within FOCUS.reach of her.
+      const fo = focus ? foes.find((f) => f.id === focus) : undefined;
+      if (fo && near(fo, FOCUS.reach)) return fo;
       const t = target ? foes.find((f) => f.id === target) : undefined;
       if (t && near(t, was?.kind === 'fire' && was.foe === t.id ? FLEET_FIGHT.leash : FLEET_FIGHT.engage)) return t;
       if (was?.kind === 'fire') {
@@ -993,6 +1016,25 @@ export default defineRules<FleetBag, Fleet>({
       say() {
         bag.said = true;
       },
+      focus(foe) {
+        if (foe === null) {
+          focus = null;
+          return true;
+        }
+        const f = foesOf(ctx).find((x) => x.id === foe && x.afloat && x.taken < x.hits);
+        if (!f) return false;
+        focus = target = f.id;
+        return true;
+      },
+      get focused() {
+        return focus;
+      },
+      get taught() {
+        return bag.taught;
+      },
+      teach() {
+        bag.taught = true;
+      },
       moor(x, z) {
         if (!fin(x, z)) return;
         bag.home = { x, z };
@@ -1061,6 +1103,10 @@ export default defineRules<FleetBag, Fleet>({
           takenWas.set(f.id, f.taken);
         }
         if (target && !foes.some((f) => f.id === target && f.taken < f.hits)) target = null;
+        if (focus && !foes.some((f) => f.id === focus && f.taken < f.hits)) {
+          focus = null;
+          changed = true;
+        }
         // Her pace and her wake.
         const her = atHelmOf(ctx);
         if (her) {

@@ -19,7 +19,7 @@ export interface FrameInput extends JobInput {
 }
 
 /** Keys a job takes (KeyboardEvent.code). */
-export const JOB_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'Enter', 'KeyQ']);
+export const JOB_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'Enter', 'KeyQ', 'KeyT']);
 
 export interface InputGather {
   key(code: string, down: boolean): void;
@@ -127,6 +127,7 @@ export function createInputGather(): InputGather {
         space: tapped.has('Space'),
         act: tapped.has('KeyE') || tapped.has('Enter'),
         look: tapped.has('KeyQ'),
+        target: tapped.has('KeyT'),
       };
       wentDown = cameUp = false;
       tapped.clear();
