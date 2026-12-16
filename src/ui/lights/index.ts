@@ -177,7 +177,7 @@ export interface LightsUi {
   changed(): void;
   /** Once a frame. */
   frame(): void;
-  /** True while the interface puts the hand down by itself: it does not say "Nothing in hand" then (none since the Flag was cut, Slice 03b). */
+  /** True while the interface puts the hand down by itself, or (Slice 04f) the guide's note is up: it does not say "Nothing in hand" then. */
   readonly quietHand: boolean;
   debug(): ReturnType<Count['debug']> & ReturnType<LightsTray['debug']> & { card: string | null; fire: { x: number; z: number } | null };
   dispose(): void;
@@ -846,7 +846,9 @@ export function createLightsUi(o: {
       }
     },
     get quietHand() {
-      return quietHand;
+      // (Slice 04f) Nor while the guide's note is up: opening a drawer to the piece it points at put the hand down, and
+      // "Nothing in hand" hid the note and the hand just as they moved on to that piece (the Tree in Nature).
+      return quietHand || !!guide?.asking();
     },
     debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : almanac.isOpen ? 'almanac' : null, fire: o.host.guide?.fire ?? null }),
     dispose() {

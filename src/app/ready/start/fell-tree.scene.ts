@@ -1,6 +1,6 @@
 // `?empire=new&ready=fell-tree` (Slice 04c): her orchard sells, the Almanac's note read, the mend's gold still
-// coming in. (Slice 04d) The note says "Pick the Axe in Tools, then click a tree to fell it for a Block." with the
-// hand at the Tools tab (then the Axe, then the nearest tree); "Fell a tree" leads the Missions on the right.
+// coming in. (Slice 04f) The note says "Right-click a tree to fell it for a Block." with the arrow on the nearest tree
+// (the Axe is gone); "Fell a tree" leads the Missions on the right.
 
 import { overTown, stallTown } from '@/life/lights/home/scenes/first-sale.scene';
 import { defineScene } from '../scene';
@@ -9,14 +9,15 @@ import { PAST_ORCHARD } from './orchard-sold.scene';
 export default defineScene({
   id: 'fell-tree',
   name: 'Fell a tree',
-  sees: 'Homes, an orchard and a selling stall, gold short of the mend: the note asks her to pick the Axe in Tools and click a tree.',
+  sees: 'Homes, an orchard and a selling stall, gold short of the mend: the note asks her to right-click a tree, the arrow on the nearest.',
   from: 'night',
   make({ st, state, look }) {
     const { built, stall } = stallTown(st);
     for (let i = 0; i < 1600 && st.e.gold <= 0; i++) st.tick(0.25);
     st.tick(2);
     st.look();
-    state.guide = { v: 1, taught: [...PAST_ORCHARD, 'more'], off: false };
+    // (Slice 04f) Past the bread chain's steps too (Slice 04e put them before the felling): the note here is the felling's.
+    state.guide = { v: 1, taught: [...PAST_ORCHARD, 'more', 'bread-field', 'bread-mill', 'bread-bakery', 'bread-sold'], off: false };
     return overTown(st, built, stall, look);
   },
 });
