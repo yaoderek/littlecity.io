@@ -33,7 +33,7 @@ import { appView } from '@/life/lights/view';
 import { clamp01, easeIn, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { flat } from '@/parts/actors/boats/hull';
-import { dab, lump, mixColor } from '@/parts/ground/kit';
+import { dab, lump, mixColor, tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { claimFlesh } from './flesh';
@@ -47,7 +47,7 @@ const SKIN = mixColor(PALETTE.redDark, RAMPS.roof[4]!, 0.28);
 const SKIN_DARK = mixColor(SKIN, PALETTE.ink, 0.22);
 const BELLY = RAMPS.wall[2]!;
 const SUCKER = mixColor(PALETTE.white, BELLY, 0.25);
-const EYE = PALETTE.white, IRIS = PALETTE.yellow, PUPIL = PALETTE.ink;
+const IRIS = mixColor(PALETTE.yellow, RAMPS.roof[2]!, 0.35), PUPIL = PALETTE.ink;
 /** Its ink in the water (a soft wash, never inked). */
 const INK_CLOUD = mixColor(PALETTE.ink, RAMPS.roof[4]!, 0.25);
 /** The foe's red and the pale line under it (the duel's ring round her: where a foe's blow will fall). */
@@ -109,7 +109,7 @@ function pieceMesh(ink: string, tip: boolean): MeshData {
 }
 
 /** Where its eyes sit on its head (its own frame, +Z its front), and how far each looks out to its side. */
-export const EYES = { x: 0.74, y: 0.78, z: 1.02, out: 0.42, r: 0.6 } as const;
+export const EYES = { x: 0.74, y: 0.8, z: 0.95, out: 0.42, r: 0.52 } as const;
 
 /** Its head: a great dome leaning back over a broad brow, two big eyes looking forward (+Z), darker spots on its crown. */
 function headMesh(): MeshData {
@@ -120,6 +120,8 @@ function headMesh(): MeshData {
     // The mantle, a round bulb back and up; the face under it, broad and low.
     lump(b, 0, 0.95, -0.75, 1.45, 1.6, 1.45, { seg: 16, rings: 10 });
     lump(b, 0, 0.32, 0.2, 1.55, 0.8, 1.25, { seg: 16, rings: 7 });
+    // Its body under the face, going down into the sea (reared up, it never floats over the water).
+    lump(b, 0, -1.3, -0.2, 1.45, 1.9, 1.3, { seg: 14, rings: 7 });
     // Round darker spots on the crown.
     b.setColor(SKIN_DARK);
     for (const [ux, uy, uz, r] of [[0.45, 0.85, 0.1, 0.2], [-0.35, 0.9, -0.3, 0.24], [0.75, 0.5, -0.45, 0.18], [-0.8, 0.45, 0.05, 0.16], [0.1, 0.7, -0.75, 0.2]] as const) {
@@ -134,15 +136,18 @@ function headMesh(): MeshData {
       b.push();
       b.translate(side * EYES.x, EYES.y, EYES.z);
       b.rotateY(side * EYES.out);
-      // The eye: white, a gold iris, a long dark pupil across it (the octopus's own), a glint.
-      b.setColor(EYE).setInk(`eye${side}`);
-      lump(b, 0, 0, 0, EYES.r, EYES.r, EYES.r * 0.9, { seg: 14, rings: 8 });
-      b.setColor(IRIS).setInk(`iris${side}`);
-      lump(b, 0, 0, EYES.r * 0.82, 0.33, 0.33, 0.12, { seg: 14, rings: 4, normal: [0, 0, 1] });
+      // The eye: all gold, as the octopus's is, a long dark pupil across it and a glint, in a darker socket.
+      b.setColor(SKIN_DARK).setInk('mantle');
+      lump(b, 0, 0, -0.16, EYES.r * 1.12, EYES.r * 1.1, EYES.r * 0.85, { seg: 16, rings: 8 });
+      b.setColor(IRIS).setInk(`eye${side}`);
+      lump(b, 0, 0, 0, EYES.r, EYES.r, EYES.r * 0.8, { seg: 16, rings: 8 });
       b.setColor(PUPIL).setInk(`pupil${side}`);
-      lump(b, 0, -0.01, EYES.r * 0.82 + 0.09, 0.25, 0.075, 0.05, { seg: 10, rings: 3, normal: [0, 0, 1] });
+      lump(b, 0, -0.02, EYES.r * 0.76, 0.34, 0.1, 0.06, { seg: 12, rings: 3, normal: [0, 0, 1] });
       b.setColor(PALETTE.white).setInk(`glint${side}`);
-      lump(b, -side * 0.1, 0.13, EYES.r * 0.82 + 0.12, 0.055, 0.055, 0.03, { seg: 6, rings: 3, normal: [0, 0, 1] });
+      lump(b, -side * 0.17, 0.2, EYES.r * 0.72, 0.075, 0.075, 0.04, { seg: 8, rings: 3, normal: [0, 0, 1] });
+      // A heavy brow over it, low toward the middle: it frowns.
+      b.setColor(SKIN_DARK).setInk('brow');
+      tube(b, [[side * 0.62, EYES.r * 1.02, -0.05], [side * 0.05, EYES.r * 0.98, 0.32], [-side * 0.5, EYES.r * 0.62, 0.42]], [0.1, 0.13, 0.08], { seg: 8, capStart: true, capEnd: true });
       b.pop();
     }
     return b.build();
@@ -229,10 +234,12 @@ function lying(out: P3[], x: number, z: number, aim: { x: number; z: number }, l
   const span = Math.min(len * 0.92, d + 1.4);
   for (let i = 0; i <= n; i++) {
     const u = i / n;
-    const h = Math.sin(Math.PI * Math.min(1, u / 0.55)) * 0.9 * (1 - u * 0.6);
+    // (Out of the water in a low hump near its foot, then along the water, its tip turned up a little.)
+    const hump = 1.05 * Math.exp(-(((u - 0.2) / 0.17) ** 2));
+    const tip = u > 0.8 ? 0.35 * ((u - 0.8) / 0.2) ** 2 : 0;
     const p = out[i]!;
     p[0] = x + fx * span * u;
-    p[1] = SEA_Y - 0.35 + Math.min(1, u * 4) * 0.45 + (u < 0.55 ? h : 0);
+    p[1] = SEA_Y + 0.08 - 0.5 * (1 - Math.min(1, u * 6)) + hump + tip;
     p[2] = z + fz * span * u;
   }
 }
@@ -380,8 +387,12 @@ function drawArm(st: State, view: ArmView, a: Arm, k: KrakenNow, her: { x: numbe
       shown = false;
       break;
     case 'rise': {
+      // Out of the water tip first, nearly straight, then bending over toward her as it stands.
       const e = easeOut(clamp01(p / KRAKEN.rise));
-      idle(s, foot - (1 - e) * (len + 0.6), (1 - e) * 2.2);
+      const y = foot - (1 - e) * (len + 0.6);
+      idle(view.b, y);
+      bent(view.a, a.x, y, a.z, face, len, 0.05, 0.1, 0.35, (u) => sway(0.1)(u));
+      blend(s, view.a, view.b, easeInOut(clamp01((e - 0.35) / 0.65)));
       break;
     }
     case 'up':
@@ -506,9 +517,9 @@ function drawInks(st: State, dt: number): void {
     }
     st.inks[kept++] = p;
     const t = p.age / p.life;
-    const k = p.r * (0.35 + easeOut(t) * 1.15);
+    const k = p.r * 0.75 * (0.35 + easeOut(t) * 1.0);
     p.h.setMatrix(place(p.x, SEA_Y + 0.04, p.z, p.x, k, k * 0.3, k, st.m));
-    p.h.setParams(0.32 * Math.min(1, t * 6) * (1 - t) ** 1.5);
+    p.h.setParams(0.26 * Math.min(1, t * 6) * (1 - t) ** 1.8);
   }
   st.inks.length = kept;
 }
@@ -555,7 +566,7 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
   const flinch = since >= 0 && since < FLINCH ? Math.sin((since / FLINCH) * Math.PI) : 0;
   const lean = up * 0.22 - flinch * 0.25;
   const scale = 1.3;
-  const y = SEA_Y - EYES.y * scale + 0.42 + up * 1.8 + dy + bob;
+  const y = SEA_Y - EYES.y * scale + 0.42 + up * 2.4 + dy + bob;
   fly(h.x, y, h.z, st.headYaw, lean, 0.04 * Math.sin(t * 0.6 + k.n), scale, st.m);
   head.setMatrix(st.m);
   // Lids: open (turned up into its brow), a slow blink now and then, shut as it goes under.

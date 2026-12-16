@@ -6,6 +6,7 @@
 //   - it is not her first sail out (her helm taken KRAKEN.sails times at least, counted here);
 //   - she is KRAKEN.away columns or more from her home berth;
 //   - the last kraken ended KRAKEN.rest seconds of play ago or more;
+//   - she has KRAKEN.lampRoom columns of her lamp's reach left past where she is (no fight in the heavy sea);
 //   - there is open water round her for it.
 // It rises round her where she is, not ahead: the water darkens and churns (KRAKEN.churn seconds), then four to six
 // arms rise in a ring KRAKEN.ring columns round her (one more for each ship of her fleet seen, to six), and its head
@@ -13,10 +14,11 @@
 //
 // The fight is the game's own: each arm is a foe (src/empire/lights/fighting/foes.ts) her hand's gun, her fleet's
 // guns and any gun at all fire at, KRAKEN.armHits hits each. Every KRAKEN.every seconds the arm nearest where she
-// will be rears up for KRAKEN.rear seconds over a spot (where she is going, led by KRAKEN.lead of her way; the first
-// blow and every other one KRAKEN.near short of her, a warning), then
-// slams down on it: a ship of hers whose hull lies within KRAKEN.blow columns of the spot takes a hit as a ball's
-// (the duel's hull, her Hull upgrades and all: `hurtShip`). Turning or stopping spoils it; a hit on the rearing arm
+// is rears up for KRAKEN.rear seconds over a spot, a red ring drawing tight on the water (where she lies as it rears;
+// the first blow and every other one KRAKEN.near short of her, a warning that hurts nobody), then slams down on it: a
+// ship of hers whose middle lies within KRAKEN.blow columns of the spot takes a hit as a ball's
+// (the duel's hull, her Hull upgrades and all: `hurtShip`). A ship under way is out from under it; one lying still
+// to aim must get under way. A hit on the rearing arm
 // makes it flinch and drop the blow. An arm left more than KRAKEN.leash columns behind her dives and rises again
 // round her (KRAKEN.diving at most at once), never farther than KRAKEN.tether from its head, and its head swims
 // after her at KRAKEN.swim columns a second: she cannot stand off and shoot, but she can outsail it.
@@ -38,9 +40,10 @@ import { atHelmOf, shipsSeen, type FoeCraft, type FoeClaim } from '@/empire/ligh
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades';
+import { lampOf } from '@/empire/lights/sea/water';
 import { directionOf } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
-import { hullBoxOf, hurtShip } from '../duel/duel.rules';
+import { hurtShip } from '../duel/duel.rules';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
 
@@ -65,7 +68,7 @@ export const KRAKEN = {
   stagger: 0.45,
   rise: 1.5,
   /** Seconds an arm rears over its spot, comes down on it, lies there, and lifts again. */
-  rear: 1.4,
+  rear: 1.6,
   slam: 0.3,
   lie: 0.9,
   lift: 0.8,
@@ -78,30 +81,28 @@ export const KRAKEN = {
   headSink: 2.6,
   /** Hits an arm takes, and the head. */
   armHits: 2,
-  headHits: 3,
+  headHits: 2,
   /** Its radius as a foe: an arm's, the head's (columns). */
   armR: 0.95,
   headR: 1.7,
   /** Seconds after the first arm stands before the first blow, and between blows. */
   first: 2.5,
-  every: 6.5,
+  every: 7,
   /** Seconds a hit on the rearing arm holds the next blow off. */
   flinch: 1.5,
   /** Columns from its foot an arm reaches. */
   reach: 6.5,
-  /** The share of her way over the rear and the blow that its spot leads her by. */
-  lead: 0.5,
-  /** Columns from her hull's edge within which the blow hits. */
-  blow: 0.5,
+  /** Columns from her ship's middle within which the blow hits: it falls where she lay as the arm reared, so a ship under way is out from under it, one lying still must get under way. */
+  blow: 1.1,
   /** Every other blow (the first of all too) falls this many columns short of her, toward its arm: a warning, a splash over her. */
   near: 2.6,
   /** An arm farther than this from her dives and rises round her; at most `diving` under at once. */
-  leash: 8.5,
+  leash: 11,
   diving: 2,
   /** Columns a second its head swims after her, to lie `headOff` from her (slower than any ship under full sail). */
   swim: 1.4,
   /** Its arms rise again no farther than this from its head. */
-  tether: 11,
+  tether: 13,
   /** She is this many columns from its head: it gives up. Seconds till it is all under then (its dive's and a little). */
   flee: 26,
   fled: 1.2,
@@ -112,6 +113,8 @@ export const KRAKEN = {
   spread: 2.2,
   /** Hull levels each ship of hers that fought takes the first time it is driven off (the kraken's hide). */
   hull: 1,
+  /** Columns of her lamp's reach she must have left past where she is (room to fight without the heavy sea). */
+  lampRoom: 15,
   /** Open water this many columns round her for it to rise (sampled on rings). */
   room: 7,
   tries: 24,
@@ -133,8 +136,8 @@ export interface Arm {
   taken: number;
   /** Seconds of the fight it was last hit (-Infinity: never). */
   hitAt: number;
-  /** Where it rears over and comes down (columns), while it rears, slams, lies there and lifts from it. */
-  aim: { x: number; z: number } | null;
+  /** Where it rears over and comes down (columns), while it rears, slams, lies there and lifts from it; `short`: a warning, short of her. */
+  aim: { x: number; z: number; short?: boolean } | null;
 }
 
 export interface Head {
@@ -179,8 +182,8 @@ interface KrakenBag {
   won: number;
   /** When the last ended (seconds of play), or null: never met. */
   last: number | null;
-  /** A prepared scene's: the next dealt is at its last moment. */
-  prep?: 'won';
+  /** A prepared scene's: the next dealt is at its last moment ('won'), or with its arms beaten and its head rearing up ('head'). */
+  prep?: 'won' | 'head';
 }
 
 export interface Kraken {
@@ -197,6 +200,8 @@ export interface Kraken {
   may(her: Readonly<Her>): boolean;
   /** A prepared scene: the next kraken dealt is at its last moment (its last arm going under, its hoard afloat). */
   prepareWon(): void;
+  /** A prepared scene: the next kraken dealt has its arms beaten already, its head rearing up out of the sea. */
+  prepareHead(): void;
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -209,15 +214,6 @@ export const headId = (n: number): string => `kraken-${n}-head`;
 /** An arm may be fired at: risen out of the water and not beaten. */
 export const armStands = (a: Arm): boolean => (a.phase === 'rise' && a.pt >= KRAKEN.rise * 0.4) || a.phase === 'up' || a.phase === 'rear' || a.phase === 'slam' || a.phase === 'lie' || a.phase === 'lift';
 
-/** Columns from (x, z) to the edge of her hull lying at `o` (0 on or inside it). */
-export function offHull(o: { x: number; z: number; heading: number; craft?: { kind: string } | null }, x: number, z: number): number {
-  const [long, beam] = hullBoxOf(o.craft ?? null);
-  const [fx, fz] = directionOf(o.heading);
-  const dx = x - o.x, dz = z - o.z;
-  const along = dx * fx + dz * fz, across = dx * -fz + dz * fx;
-  return Math.hypot(Math.max(0, Math.abs(along) - long / 2), Math.max(0, Math.abs(across) - beam / 2));
-}
-
 export default defineRules<KrakenBag, Kraken>({
   name: 'kraken',
   read(saved) {
@@ -228,7 +224,7 @@ export default defineRules<KrakenBag, Kraken>({
       met: whole(o.met),
       won: whole(o.won),
       last: typeof o.last === 'number' && Number.isFinite(o.last) ? o.last : null,
-      ...(o.prep === 'won' ? { prep: 'won' as const } : {}),
+      ...(o.prep === 'won' || o.prep === 'head' ? { prep: o.prep } : {}),
     };
   },
   install({ ctx, bag, seed }) {
@@ -314,6 +310,7 @@ export default defineRules<KrakenBag, Kraken>({
       if (bag.last !== null && s.played - bag.last < KRAKEN.rest) return false;
       if (Math.hypot(her.x - her.home.x, her.z - her.home.z) < KRAKEN.away) return false;
       if (!armed(her)) return false;
+      if (her.dark(her.x, her.z) > lampOf(her.kind) - KRAKEN.lampRoom) return false;
       return layOut(her, armsFor(her), bag.met + 1) !== null;
     };
 
@@ -387,8 +384,7 @@ export default defineRules<KrakenBag, Kraken>({
 
     /** One blow: the arm nearest where she will be rears over that spot. */
     const blow = (k: KrakenNow, her: Readonly<Her>): boolean => {
-      const lead = (KRAKEN.rear + KRAKEN.slam) * KRAKEN.lead;
-      const tx = her.x + way.x * lead, tz = her.z + way.z * lead;
+      const tx = her.x, tz = her.z;
       let pick: Arm | null = null, d = Infinity;
       for (const a of k.arms) {
         if (a.phase !== 'up') continue;
@@ -401,15 +397,15 @@ export default defineRules<KrakenBag, Kraken>({
       const short = k.blows % 2 === 0;
       k.blows++;
       const ux = pick.x - tx, uz = pick.z - tz, ul = Math.hypot(ux, uz) || 1;
-      pick.aim = short ? { x: tx + (ux / ul) * Math.min(KRAKEN.near, ul * 0.6), z: tz + (uz / ul) * Math.min(KRAKEN.near, ul * 0.6) } : { x: tx, z: tz };
+      pick.aim = short ? { x: tx + (ux / ul) * Math.min(KRAKEN.near, ul * 0.6), z: tz + (uz / ul) * Math.min(KRAKEN.near, ul * 0.6), short: true } : { x: tx, z: tz };
       return true;
     };
-    /** The blow comes down: every ship of hers whose hull lies within KRAKEN.blow of the spot takes a hit. */
+    /** The blow comes down: every ship of hers whose middle lies within KRAKEN.blow of the spot takes a hit (a warning, none). */
     const land = (a: Arm, her: Readonly<Her>): void => {
       const p = a.aim!;
       let hit = false;
       for (const o of ships(her)) {
-        if (offHull(o, p.x, p.z) > KRAKEN.blow) continue;
+        if (p.short || Math.hypot(o.x - p.x, o.z - p.z) > KRAKEN.blow) continue;
         hit = true;
         fought.set(o.key, o.craft);
         hurtShip(ctx, o.craft, 1);
@@ -635,6 +631,17 @@ export default defineRules<KrakenBag, Kraken>({
           k.head.taken = KRAKEN.headHits;
           k.ending = 'won';
           won(her);
+        } else if (bag.prep === 'head') {
+          // (A prepared scene: its arms beaten, the last going under, its head rearing up.)
+          delete bag.prep;
+          const last = k.arms.length - 1;
+          for (const a of k.arms) {
+            a.taken = KRAKEN.armHits;
+            a.phase = a.i === last ? 'beaten' : 'gone';
+            a.pt = 0;
+          }
+          k.head.phase = 'rise';
+          tell('head', k.head.x, k.head.z);
         }
       },
       step(dt, her) {
@@ -674,6 +681,9 @@ export default defineRules<KrakenBag, Kraken>({
         may,
         prepareWon() {
           bag.prep = 'won';
+        },
+        prepareHead() {
+          bag.prep = 'head';
         },
       },
     };

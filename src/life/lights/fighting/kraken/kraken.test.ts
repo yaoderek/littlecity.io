@@ -16,6 +16,7 @@ import duel from '../duel/duel.rules';
 import wreckage from '../wreckage/wreckage.rules';
 import scene from './kraken.scene';
 import wonScene from './kraken-won.scene';
+import headScene from './kraken-head.scene';
 import kraken, { armId, headId, KRAKEN } from './kraken.rules';
 
 const HOME = { x: 300, z: 300 };
@@ -33,7 +34,7 @@ function sea(o: { seed?: number; saved?: Record<string, unknown>; gun?: boolean;
   e.setLighthouses([]);
   const d = contentOf(e, deck)!;
   const k = contentOf(e, spy)!;
-  const her: Her = { x: HOME.x + 80, z: HOME.z, heading: 0, kind: 'first', helm: true, home: HOME, docked: false, wind: { x: 1, z: 0 }, dark: () => 40 };
+  const her: Her = { x: HOME.x + 80, z: HOME.z, heading: 0, kind: 'first', helm: true, home: HOME, docked: false, wind: { x: 1, z: 0 }, dark: () => 10 };
   let play = 0;
   /** Seconds of play and of the deck, together, at 10 a second; `move` her each step. */
   const run = (seconds: number, move?: (dt: number) => void): void => {
@@ -78,6 +79,10 @@ describe('the kraken', () => {
     const near = sea();
     near.her.x = HOME.x + 20;
     expect(near.k.may(near.her)).toBe(false);
+    // Near the end of her lamp's reach (the heavy sea past it): never.
+    const edge = sea();
+    edge.her.dark = () => 40;
+    expect(edge.k.may(edge.her)).toBe(false);
     const s = sea();
     expect(s.k.may(s.her)).toBe(true);
     expect(untilUp(s)).toBe(true);
@@ -236,7 +241,7 @@ describe('the kraken', () => {
   });
 
   test('its scenes open as the shell opens them: her armed ship at sea, the kraken dealt at once at the helm', () => {
-    for (const sc of [scene, wonScene]) {
+    for (const sc of [scene, wonScene, headScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       const lying = r.boot.state.voyage as { x: number; z: number; heading: number };
       expect(lying).toBeTruthy();
@@ -245,6 +250,7 @@ describe('the kraken', () => {
       expect(saved.content.deck.prepared.name).toBe('kraken');
       expect(saved.content.gun.fitted).toBe(true);
       if (sc === wonScene) expect(saved.content.kraken?.prep).toBe('won');
+      if (sc === headScene) expect(saved.content.kraken?.prep).toBe('head');
       // Far enough from home for a kraken.
       expect(Math.hypot(lying.x - r.look.x, lying.z - r.look.z)).toBeLessThan(12);
       let took = 0;
