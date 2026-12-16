@@ -9,7 +9,7 @@
 // sails in through the edge of the map at one end and out through it at the
 // other, and never while a ship is coming in or going out.
 
-import { key, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, key, keyX, keyZ, SCAN_X0, SCAN_X1, SCAN_Z0, SCAN_Z1, SIZE_X, SIZE_Z } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import type { Facts } from '@/resolve/facts/api';
@@ -28,8 +28,60 @@ export interface PassingLine {
   z2: number;
 }
 
+/**
+ * (Platform 19b) Columns from each edge of the map whose land or pieces can move the line: it runs within 4.8 of the
+ * edge, its hull reads the sea field there, and the field counts the obstacles within its reach (6) of a point, each
+ * as the edge of its obstacle or not by its neighbours.
+ */
+const PASS_BAND = 16;
+
+/** (Platform 19b) The lines worked out lately, by what they read: the scan box and the obstacles near the map's edges. */
+const passing: { key: string; line: PassingLine | null }[] = [];
+
+/**
+ * (Platform 19b) What the line reads, as a string: the map and scan box, and every obstacle column (land, or anything
+ * built) within PASS_BAND of the map's edge. A district far from the edges, dug or built on, asks the same.
+ */
+function passingKey(f: Facts): string {
+  const out: number[] = [SIZE_X, SIZE_Z, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, -1];
+  const h = f.terrain.height;
+  const inBand = (x: number, z: number): boolean => x < PASS_BAND || z < PASS_BAND || x >= SIZE_X - PASS_BAND || z >= SIZE_Z - PASS_BAND;
+  for (let z = 0; z < SIZE_Z; z++) {
+    const side = z >= PASS_BAND && z < SIZE_Z - PASS_BAND;
+    for (let x = 0; x < SIZE_X; x++) {
+      if (side && x === PASS_BAND) x = Math.max(x, SIZE_X - PASS_BAND);
+      if (h[x + z * SIZE_X]! > 0) out.push(x + z * SIZE_X);
+    }
+  }
+  out.push(-1);
+  const built: number[] = [];
+  for (const c of f.kinds.keys()) if (inBand(keyX(c), keyZ(c))) built.push(columnIndex(keyX(c), keyZ(c)));
+  built.sort((a, b) => a - b);
+  return out.concat(built).join(',');
+}
+
 /** The line a tall ship crosses along, or null if no edge has room. Pure. */
 export function passingLine(f: Facts): PassingLine | null {
+  const key = passingKey(f);
+  const hit = passing.findIndex((p) => p.key === key);
+  if (hit >= 0) {
+    passingWays.kept++;
+    const [p] = passing.splice(hit, 1);
+    passing.unshift(p!);
+    return p!.line ? { ...p!.line } : null;
+  }
+  const line = workPassingLine(f);
+  passing.unshift({ key, line });
+  if (passing.length > 8) passing.pop();
+  return line ? { ...line } : null;
+}
+
+/** (Platform 19b) Lines kept (passing-sails.test.ts). */
+export const passingWays = { kept: 0 };
+/** (Platform 19b) For passing-sails.test.ts: the line as worked out, never kept. */
+export const passingLineForTest = (f: Facts): PassingLine | null => workPassingLine(f);
+
+function workPassingLine(f: Facts): PassingLine | null {
   const field = seaField(obstacleColumns(f.terrain, f.kinds));
   const h = hullSize('galleon');
   const lines: (PassingLine & { room: number })[] = [];

@@ -61,10 +61,27 @@ export interface SeaField {
 
 /** The obstacle columns of a town: land, and every column with anything built in it. */
 export function obstacleColumns(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind> | Iterable<CellKey>): Uint8Array {
-  const m = new Uint8Array(SIZE_X * SIZE_Z);
-  for (let i = 0; i < m.length; i++) if (terrain.height[i]! > 0) m[i] = 1;
+  const m = landMask(terrain.height, SIZE_X * SIZE_Z);
   const keys = kinds instanceof Map ? kinds.keys() : (kinds as Iterable<CellKey>);
   for (const k of keys) m[columnIndex(keyX(k), keyZ(k))] = 1;
+  return m;
+}
+
+/**
+ * (Platform 19b) 1 for each of the first `n` columns above the sea. Four columns at a time where the table allows: a
+ * district's own land on the big chart is a few thousand columns of its million, the rest sea.
+ */
+export function landMask(height: Uint8Array, n: number): Uint8Array {
+  const m = new Uint8Array(n);
+  const words = height.byteOffset % 4 === 0 ? Math.min(n, height.length) >> 2 : 0;
+  if (words) {
+    const h4 = new Uint32Array(height.buffer, height.byteOffset, words);
+    for (let w = 0; w < words; w++) {
+      if (h4[w] === 0) continue;
+      for (let i = w * 4; i < w * 4 + 4; i++) if (height[i]! > 0) m[i] = 1;
+    }
+  }
+  for (let i = words * 4; i < n; i++) if (height[i]! > 0) m[i] = 1;
   return m;
 }
 
