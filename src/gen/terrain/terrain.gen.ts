@@ -48,8 +48,12 @@ const ARC = 6;
 const SEA_GRID = 4;
 /** `edge` on open water: far beyond the reach of the shore marks. */
 const SEA_FAR = 4;
-/** Terrain never rises above this level (design section 6: 6 on generator 1, 10 on a steep island of generator 2). */
-const MAX_LEVEL = 10;
+/**
+ * Terrain never rises above this level (design section 6: 6 on generator 1, 10 on a steep island of generator 2;
+ * World 10b: 16 on the Empire's chart, whose mountains were drawn cut flat at 10 with what stood on them afloat).
+ * A Free island never passes 10, so its mesh is the same.
+ */
+const MAX_LEVEL = 16;
 /** The shore's foot ends this far under the surface. */
 const UNDER_SEA = 0.12;
 
