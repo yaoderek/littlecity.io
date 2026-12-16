@@ -43,6 +43,9 @@ describe('the outer sea is open to her', () => {
     const places = g.plan.places ?? [];
     expect(places.length).toBeGreaterThanOrEqual(20);
     for (const p of places) {
+      // (World 11) A lookout tower stands on a peak's shoulder, inland by design: it is reached by her guns, not her
+      // hull (src/life/lights/fighting/towers/towers.test.ts holds that every tower is hittable from open water).
+      if ((p as { kind?: string }).kind === 'lookout') continue;
       const pier = p.marks.find((m) => m.kind === 'pier');
       if (pier) expect(nearGot(pier.x, pier.z, 4), `${p.id}'s pier at ${pier.x},${pier.z}`).toBe(true);
       else {
