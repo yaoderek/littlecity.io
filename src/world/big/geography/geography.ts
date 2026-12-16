@@ -291,7 +291,10 @@ export function make(design: Design = DESIGN): Geography {
       const k = i + j * gw,
         x = i * G,
         z = j * G;
-      const b = base[k]!;
+      let b = base[k]!;
+      // Under the water the floor falls faster off some coasts than others (a steep shore with hardly a shallow, a
+      // broad bank), slowly changing along them: no coast wears the same ring of shallows as every other.
+      if (b < 0) b = Math.max(-DEEP, b * (0.75 + 0.9 * (0.5 + 0.5 * noise(x / 64, z / 64, 17))));
       if (b <= -DEEP + 0.01) {
         elev[k] = -DEEP + 1.2 * fbm(x / 80, z / 80, 61, 2);
         continue;
@@ -436,7 +439,8 @@ export function make(design: Design = DESIGN): Geography {
         continue;
       }
       let e = at(elev, x, z);
-      if (e > -5) e += 1.1 * noise(x / 9.1, z / 9.1, 23) + 0.6 * noise(x / 4.5, z / 4.5, 24) + 0.3 * noise(x / 2.2, z / 2.2, 25);
+      // (The fine detail breaks the shore; inland it would only crinkle every contour, a cliff face more each step.)
+      if (e > -5) e += (1 - 0.8 * sm(1, 4, e)) * (1.1 * noise(x / 9.1, z / 9.1, 23) + 0.6 * noise(x / 4.5, z / 4.5, 24) + 0.3 * noise(x / 2.2, z / 2.2, 25));
       e = placed(x, z, e);
       if (e > 0) {
         const drop = keepOut(x, z);
