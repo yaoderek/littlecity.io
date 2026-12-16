@@ -23,7 +23,7 @@ import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
 /** (Slice 04) `dock`: she has clicked her dock. */
 /** (Slice 04b) `almanac`: she has opened the Almanac; `almanac-more`: opened it with an orchard standing; `mend`: the mend asked for (its mission or the hammer clicked). */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend';
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {

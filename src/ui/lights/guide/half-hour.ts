@@ -14,7 +14,8 @@
 //   fell         (Slice 04c) While the mend's gold comes in: hover over a tree and click it to fell it for Blocks
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
-//   dock-click   Click your dock (the dock card is Slice 05's; the click is the step)
+//   set-sail     (Slice 04d) Set sail and get exploring! Take the helm (done when she has sailed out some way or
+//                found something); then the shipyard
 //   yard-part    Build a shipyard: its four parts one at a time, each part's squares pale on the ground
 //   yard-ship    Click the shipyard and build a ship
 //   fleet-helm   Take the helm: your fleet follows you
@@ -23,6 +24,7 @@
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
 
 import halfLines from './half-hour.lines';
+import sailLines from './setsail.lines';
 import start from './start.lines';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
@@ -50,10 +52,10 @@ const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 /** (Slice 04c) She has had a tree felled: this sitting, or the step taught before. */
 export const felled = (f: Facts): boolean => f.seen.has('felled') || f.taught.has('fell');
 const pier = (f: Facts): boolean => f.boat.pier === true;
-/** Her dock has been clicked (this sitting), or the step was taught before. */
-const clicked = (f: Facts): boolean => f.seen.has('dock') || f.taught.has('dock-click');
-/** The shipyard is what she is asked for now: her boat mended at her dock, the dock clicked, no yard yet. */
-const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pier(f) && clicked(f) && f.yards === 0;
+/** (Slice 04d) She has set sail and explored: sailed out some way or found something (this sitting), or the step was taught before. */
+export const sailed = (f: Facts): boolean => f.seen.has('sailed') || f.taught.has('set-sail');
+/** The shipyard is what she is asked for now: her boat mended at her dock, she has sailed out, no yard yet. */
+const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && pier(f) && sailed(f) && f.yards === 0;
 
 export const HALF_HOUR: readonly Step[] = [
   {
@@ -167,15 +169,17 @@ export const HALF_HOUR: readonly Step[] = [
     look: (f) => (f.inHand === 'dock' ? null : item('dock')),
   },
   {
-    id: 'dock-click',
+    // (Slice 04d) Derek, 2026-12-16: "After building the dock, the next piece of advice should be: Set sail and get
+    // exploring!" Her wheel over her at the pier pointed at (her dock if it is not drawn). At the helm nothing is
+    // said (Platform 07); the Missions keep the line till she has sailed out some way or found something.
+    id: 'set-sail',
     chapter: 3,
     kind: 'do',
     goal: true,
-    // (Slice 04c: not once clicked, so the Missions lead with the shipyard then, not a "Launch a ship" already done.)
-    when: (f) => f.chapter >= 3 && f.boat.repaired && pier(f) && !f.atHelm && f.yards === 0 && !clicked(f),
-    done: (f) => f.seen.has('dock'),
-    text: () => halfLines.line('half.dock-click'),
-    point: () => [{ world: 'dock' }],
+    when: (f) => f.chapter >= 3 && f.boat.repaired && pier(f) && !f.atHelm && f.yards === 0 && !sailed(f),
+    done: sailed,
+    text: () => sailLines.line('setsail.note'),
+    point: () => [{ over: '[data-ui="sea-helm"]' }, { over: '[data-ui="pier-helm"]' }, { world: 'dock' }],
   },
   {
     // The shipyard's four parts in turn: the part's squares pale on the ground, its piece on the bar pointed at;

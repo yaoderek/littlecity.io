@@ -41,6 +41,7 @@ import { columnTops, herRunsJob, lieAt, pierSearch, pierTown, runInSight, type J
 import { findsOf } from '@/life/lights/finds/finds';
 import { raidSayingOf } from '@/life/lights/raid/kept';
 import { seaOf } from '@/life/lights/sea/show';
+import { hullOf } from '@/life/lights/sea/boat.system';
 import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
@@ -107,6 +108,8 @@ export interface Guide {
 
 /** The first night's spars at landfall (the rules' FIRE_NIGHT.spars). */
 const SPARS = 5;
+/** (Slice 04d) Columns she sails from where she took the helm before "Set sail and get exploring!" is done. */
+const SAILED = 14;
 /** (Home 06a) A settler this near where she stepped ashore is still on the sand (columns). */
 const SAND = 5;
 /** The steps are looked at again every this many frames. */
@@ -227,6 +230,8 @@ export function createGuide(o: {
     e0.on('blocks', (b) => void (b.why === 'felling' && seen.add('felled'))),
     e0.on('earned', (p) => void (p.why === 'gather' ? seen.add('gathered') : p.why === 'spar' ? seen.add('spar') : 0)),
     e0.on('relit', () => void seen.add('relit')),
+    // (Slice 04d) Something found at sea: she has been exploring.
+    e0.on('found', () => void seen.add('sailed')),
     e0.on('traded', () => void seen.add('traded')),
     e0.on('raidEnded', (r) => void (r.burnt > 0 && seen.add('raidBurnt'))),
   ];
@@ -417,6 +422,8 @@ export function createGuide(o: {
     for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'house' && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 30) housesN++;
     return housesN;
   };
+  /** (Slice 04d) Where her hull was when she took the helm (null: not at a helm). */
+  let sailFrom: { x: number; z: number } | null = null;
   const facts = (): Facts => {
     const e = empire();
     const specials = e.specials();
@@ -426,6 +433,14 @@ export function createGuide(o: {
     const earning = stalls.filter((p) => p.staffed && p.rate > 0).length;
     const helm = atHelm();
     if (helm) seen.add('helm');
+    // (Slice 04d) "Set sail and get exploring!": done once she has sailed `SAILED` columns from where she took the helm.
+    if (helm && !seen.has('sailed')) {
+      const h = hullOf(o.stage);
+      if (h) {
+        sailFrom ??= { x: h.x, z: h.z };
+        if (Math.hypot(h.x - sailFrom.x, h.z - sailFrom.z) > SAILED) seen.add('sailed');
+      }
+    } else if (!helm) sailFrom = null;
     if (o.asksOpen()) seen.add('asks');
     if (e.spars < SPARS) seen.add('spar');
     // (Slice 04c) Somebody sent to fell a tree: the felling mission is done at the click.
