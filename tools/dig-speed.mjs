@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /* global setTimeout, clearTimeout, performance, requestAnimationFrame, MutationObserver, PerformanceObserver */
-// (Platform 19) The Ground drawer's Dig (or Raise) in the BUILT game: one click, then a drag, on land near the view's
-// middle, with the frames counted and a CPU profile taken. Through tools/turn.sh gpu only, after
+// (Platform 19) The land tools' Dig (or Raise) in the BUILT game: clicks, then a drag, from a point of the screen on
+// her land (`--at`, default beside the fire in a new game) to another (`--to`), with the frames counted and a CPU
+// profile taken (read it with tools/profile-tree.mjs). Through tools/turn.sh gpu only, after
 // `npx vite build --minify false --outDir <dist>`:
 //
 //   tools/turn.sh gpu node tools/dig-speed.mjs [--dist dist] [--port 5393] [--scene ?empire=new&seed=7]
-//        [--item dig|raise] [--clicks 3] [--at x,y] [--to x,y] [--shift] [--settle 8] [--save-profile dir] [--label now] [--shots dir]
-//        [--brush n]
+//        [--item dig|raise] [--clicks 3] [--at x,y] [--to x,y] [--shift] [--settle 8] [--save-profile dir]
+//        [--label now] [--shots dir]
 //
 // Prints, for the clicks and for the drag: the frame gaps (median, p95, worst, over 50 ms), the long tasks, and the
 // ground changed. Free game: `--scene ?seed=7` (the Nature drawer holds the land tools there).
@@ -90,11 +91,6 @@ try {
   // The land tool in hand, as its button would (in a new Empire its drawer may not be on the tray yet).
   await page.evaluate((item) => window.__lc.ui.tray.select(item), item);
   if ((await page.evaluate(() => window.__lc.ui.debug().item)) !== item) throw new Error(`${item} not in hand`);
-  if (flags.brush) {
-    await page.evaluate((n) => {
-      for (let i = 0; i < 8; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: n > 1 ? ']' : '[' }));
-    }, Number(flags.brush));
-  }
   // The column under a point of the screen (`--at x,y`, default on her plateau beside the fire in a new game), and the
   // drag's end (`--to x,y`). The ray meets the ground where a level's plane lands on a column of that height.
   const [ax, ay] = String(flags.at ?? '700,650').split(',').map(Number);
