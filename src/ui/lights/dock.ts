@@ -370,7 +370,7 @@ export function createDockUi(o: {
   const lampRow = (st: ShipStats): HTMLElement =>
     el('div', { class: 'lc-deal lc-dock-up lc-dock-lamp', attrs: { 'data-up': 'lamp' } }, [
       el('div', { class: 'lc-deal-words' }, [
-        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...(st.gear.includes('lamp') ? [el('span', { class: 'lc-dock-num', text: gearName('lamp') })] : [])]),
+        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...(st.gear.includes('lamp') ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: gearName('lamp') }, text: '+50%' })] : [])]),
       ]),
     ]);
 
@@ -678,7 +678,7 @@ export function createDockUi(o: {
       statRow(lines.line('dock.guns'), st.guns, MOST.guns, st.guns > 0 ? String(st.guns) : '0'),
       statRow(lines.line('dock.lamp'), st.lamp, MOST.lamp, null),
       ...(st.slots > 0 ? [gear] : []),
-      el('p', { class: 'lc-ship-hover-hint', text: lines.line('dock.hover') }),
+      ...lines.line('dock.hover').split(' · ').map((h) => el('p', { class: 'lc-ship-hover-hint', text: h })),
       el('p', { class: 'lc-ship-hover-foot' }, [btn]),
     );
   };

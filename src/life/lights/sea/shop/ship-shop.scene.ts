@@ -4,6 +4,7 @@
 
 import { defineScene, type SceneHandle } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
+import { inTheDay } from '@/life/lights/fighting/day';
 import { GEAR } from '@/empire/lights/sea/gear';
 import shop from './shop.rules';
 import { openShipCard } from './open-card';
@@ -16,7 +17,8 @@ export default defineScene({
   name: 'The Shop on a ship’s card',
   sees: 'Chapter 6, her ships at the quay, 1,500 gold. The Gull’s card is open on Shop: the fishing net unlocked (one in store), the bright lamp, long guns, heavy, chain and fire shot and the mortar each with its unlock price; buy one and it goes straight onto her.',
   from: 'fleet',
-  make({ st, look }) {
+  make({ st, look, state }) {
+    inTheDay(state);
     gull = firstCog(st.e.ships());
     st.grant({ gold: GEAR.net.unlock + GEAR.net.price });
     const sh = contentOf(st.e, shop);

@@ -5,6 +5,7 @@
 
 import { defineScene, type SceneHandle } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
+import { inTheDay } from '@/life/lights/fighting/day';
 import { GEAR } from '@/empire/lights/sea/gear';
 import { UPGRADE_PRICE } from '@/empire/lights/sea/upgrades';
 import shop from './shop.rules';
@@ -22,7 +23,8 @@ export default defineScene({
   name: 'A ship’s own card',
   sees: 'Chapter 6, her first boat and three cogs at the quay. The Gull’s card is open on Ship: Hull and Guns at level 1 with her numbers as bars, her Lamp, her two slots full (a fishing net over her rail and a bright lamp at her stern, both seen on her) and long guns in the store with Fit.',
   from: 'fleet',
-  make({ st, look }) {
+  make({ st, look, state }) {
+    inTheDay(state);
     const cog = (gull = firstCog(st.e.ships()));
     if (cog !== null) {
       for (const w of ['hull', 'guns'] as const) {

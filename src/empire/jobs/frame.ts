@@ -64,6 +64,8 @@ export interface JobFrame {
    * leaves). True: Escape was used there, the job goes on.
    */
   escapeFirst: (() => boolean) | null;
+  /** (Sea 29) A key a job's own drawing takes first (the mortar's R at the helm): true, it was taken. */
+  keyFirst: ((e: KeyboardEvent) => boolean) | null;
   dispose(): void;
 }
 
@@ -277,6 +279,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   leaveButton.addEventListener('click', () => api.leave());
   const onKey = (e: KeyboardEvent): void => {
     if (!running) return;
+    if (e.key !== 'Escape' && api.keyFirst?.(e)) {
+      e.stopImmediatePropagation();
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -414,6 +420,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
 
   const api: JobFrame = {
     escapeFirst: null,
+    keyFirst: null,
     el: layer,
     get mouse() {
       return mouse;

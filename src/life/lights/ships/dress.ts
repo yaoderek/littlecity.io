@@ -271,9 +271,9 @@ export interface GearSpot {
 
 /** Each piece's station along her (0 stern, 1 bow), its side (+1 starboard, 0 the centre line), and its size. */
 const GEAR_AT: Record<GearId, { t: number; side: number; size: number; deck?: boolean }> = {
-  net: { t: 0.36, side: 1, size: 1 },
-  lamp: { t: 0.05, side: 0, size: 1 },
-  long: { t: 0.96, side: 0, size: 1 },
+  net: { t: 0.34, side: 0, size: 1 },
+  lamp: { t: 0.5, side: 0, size: 1.25 },
+  long: { t: 0.96, side: 0, size: 0.5 },
   heavy: { t: 0.66, side: 0, size: 1, deck: true },
   chain: { t: 0.76, side: 0, size: 1, deck: true },
   fire: { t: 0.28, side: 0, size: 1, deck: true },
@@ -288,10 +288,14 @@ export function gearSpot(h: DressHull, id: GearId): GearSpot {
   // (On her deck: a little under her rail; on her rail; over the side, just outside it.)
   const y = a.deck ? top - h.halfBeam * 0.22 : top;
   const x = a.side ? a.side * (h.outer(a.t, top) + h.halfBeam * 0.02) : 0;
+  // (The bright lamp hangs on her mast, under her yard: seen from any side, and from far off.)
+  if (id === 'lamp' && h.yard) return { x: h.yard[0], y: Math.max(top, h.yard[1] - h.halfBeam * 1.9), z: h.yard[2] + fz * h.halfBeam * 0.14, fz, size: a.size * (h.small ? 0.85 : 1) };
+  // (The net is hung over both her rails to dry, half beam out from her middle each side.)
+  if (id === 'net') return { x: 0, y: top, z: h.z(a.t, top), fz, size: (h.outer(a.t, top) + h.halfBeam * 0.02) / h.halfBeam };
   return { x, y, z: h.z(a.t, top), fz, size: a.size * (h.small ? 0.85 : 1) };
 }
 
-const NET = '#e8dcc0';
+const NET = '#d9cba6';
 const NET_LINE = '#8a7a5e';
 const FLOAT = '#e0842f';
 const LAMP_GLASS = '#ffd96e';
@@ -305,26 +309,30 @@ const ballAt = (b: MeshBuilder, x: number, y: number, z: number, r: number): voi
 
 /** (Sea 29) A piece's drawing, in half beams: +Z toward her bow, +Y up, its foot at the origin (the net hangs from it). */
 function gearMesh(id: GearId): MeshData {
-  return cached(`dress-gear:1:${id}`, () => {
+  return cached(`dress-gear:2:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-gear-${id}` });
     if (id === 'net') {
-      b.with({ color: NET, pattern: PATTERN.none, ink: 'net' }, () => {
-        // Hung over her rail: from the rail down toward the water, bellying out a little at its foot.
-        const rows: [number, number][] = [[0, 0.04], [-0.45, 0.09], [-0.85, 0.16]];
-        for (let i = 0; i < rows.length - 1; i++) {
-          const [y0, x0] = rows[i]!, [y1, x1] = rows[i + 1]!;
-          const p: Vec3[] = [[x0, y0, -0.6], [x1, y1, -0.55], [x1, y1, 0.55], [x0, y0, 0.6]];
-          b.quad(p[0]!, p[1]!, p[2]!, p[3]!);
-          b.quad(p[3]!, p[2]!, p[1]!, p[0]!);
-        }
-      });
-      b.with({ color: NET_LINE, pattern: PATTERN.none, ink: 'mesh' }, () => {
-        for (const z of [-0.3, 0, 0.3]) b.box([0.06, -0.8, z - 0.015], [0.12, 0, z + 0.015]);
-        for (const [y, x] of [[-0.3, 0.09], [-0.6, 0.13]] as const) b.box([x - 0.02, y - 0.015, -0.56], [x + 0.03, y + 0.015, 0.56]);
-      });
-      b.with({ color: FLOAT, pattern: PATTERN.none, ink: 'floats' }, () => {
-        for (const z of [-0.45, -0.15, 0.15, 0.45]) b.box([0.02, -0.04, z - 0.07], [0.16, 0.08, z + 0.07]);
-      });
+      // Hung over both her rails to dry (x = ±1 is her side): over the rail's top, then down her side toward the water,
+      // bellying out a little at its foot; a few dark lines of its mesh, its cork floats along the rail.
+      for (const sd of [1, -1]) {
+        b.with({ color: NET, pattern: PATTERN.none, ink: 'net' }, () => {
+          const rows: [number, number][] = [[0.06, 0.86], [0.02, 1.02], [-0.32, 1.06], [-0.62, 1.12]];
+          for (let i = 0; i < rows.length - 1; i++) {
+            const [y0, x0] = rows[i]!, [y1, x1] = rows[i + 1]!;
+            const w0 = 0.5 - i * 0.03, w1 = 0.5 - (i + 1) * 0.03 - (i === rows.length - 2 ? 0.08 : 0);
+            const p: Vec3[] = [[sd * x0, y0, -w0], [sd * x1, y1, -w1], [sd * x1, y1, w1], [sd * x0, y0, w0]];
+            b.quad(p[0]!, p[1]!, p[2]!, p[3]!);
+            b.quad(p[3]!, p[2]!, p[1]!, p[0]!);
+          }
+        });
+        b.with({ color: NET_LINE, pattern: PATTERN.none, ink: 'mesh' }, () => {
+          for (const z of [-0.24, 0, 0.24]) b.box([sd > 0 ? 1.04 : -1.12, -0.58, z - 0.012], [sd > 0 ? 1.12 : -1.04, 0.02, z + 0.012]);
+          b.box([sd > 0 ? 1.05 : -1.11, -0.31, -0.45], [sd > 0 ? 1.11 : -1.05, -0.28, 0.45]);
+        });
+        b.with({ color: FLOAT, pattern: PATTERN.none, ink: 'floats' }, () => {
+          for (const z of [-0.34, 0, 0.34]) b.box([sd > 0 ? 0.98 : -1.1, 0.02, z - 0.06], [sd > 0 ? 1.1 : -0.98, 0.13, z + 0.06]);
+        });
+      }
     } else if (id === 'lamp') {
       b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'post' }, () => b.box([-0.04, 0, -0.04], [0.04, 0.95, 0.04]));
       b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'lantern' }, () => {

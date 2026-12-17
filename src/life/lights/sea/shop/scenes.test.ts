@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 
 const open = (scene: typeof shipCard) => {
-  const r = readyScene(scene.from, 7, NOW, foundRules(), scene);
+  const r = readyScene(scene.from, 7, NOW, [], scene);
   const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW, foundRules());
   return { r, e, sh: contentOf(e, shop)! };
 };

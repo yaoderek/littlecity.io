@@ -1239,17 +1239,19 @@ export function startSea(host: SeaHost): Sea {
   // (Sea 29) At the helm with a mortar fitted: a right click or R fires it at the big circle. Taken before the job's own
   // keys and clicks (capture), and only then: otherwise a right click turns the view as before.
   const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && !touch && (contentOf(empire, mortarRules)?.armed() ?? false);
-  const onMortarKey = (e: KeyboardEvent): void => {
-    if (e.code !== 'KeyR' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return;
+  const onMortarKey = (e: KeyboardEvent): boolean => {
+    if (e.code !== 'KeyR' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
     e.preventDefault();
     mortarAim.fire();
+    return true;
   };
+  // (The job's frame takes every key at a helm: R is handed to the mortar first.)
+  host.jobs.frame.keyFirst = onMortarKey;
   const onMortarDown = (e: PointerEvent): void => {
     if (e.button !== 2 || e.pointerType !== 'mouse' || !mortarHere()) return;
     e.preventDefault();
     mortarAim.fire();
   };
-  window.addEventListener('keydown', onMortarKey, true);
   window.addEventListener('pointerdown', onMortarDown, true);
   let sight = empire.farSight();
   let heavyShown = 0;
@@ -1753,7 +1755,7 @@ export function startSea(host: SeaHost): Sea {
       setAtHelm(false);
       setBringingIn(false);
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keydown', onMortarKey, true);
+      if (host.jobs.frame.keyFirst === onMortarKey) host.jobs.frame.keyFirst = null;
       window.removeEventListener('pointerdown', onMortarDown, true);
       horizon.dispose();
       setSeaLook(null);
