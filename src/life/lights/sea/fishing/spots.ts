@@ -19,6 +19,9 @@ export const SPOTS = {
   radius: 2.4,
 } as const;
 
+/** Columns from the chart's edge (the world's own mist) where no shoal lies. */
+const EDGE = 32;
+
 /** A column's own little hash: the deep takes a shoal at one column in sixteen. */
 const sparse = (x: number, z: number): boolean => ((Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) & 15) === 0;
 
@@ -27,7 +30,8 @@ export const SPOT_KIND: ResidentKind = {
   cell: SPOTS.cell,
   chance: 0.75,
   tries: 8,
-  suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.open(x, z, SPOTS.open) && (w.depth(x, z) >= 0.3 || sparse(x, z)),
+  suits: (w: Waters, x: number, z: number) =>
+    x >= EDGE && z >= EDGE && x < w.size - EDGE && z < w.size - EDGE && w.water(x, z) && w.open(x, z, SPOTS.open) && (w.depth(x, z) >= 0.3 || sparse(x, z)),
 };
 
 export function spotsOf(seed: number): Residents {

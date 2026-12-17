@@ -30,7 +30,7 @@ import { appView, capFor, rough } from '@/life/lights/view';
 import { arc, clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { fishShadowMesh, flyingGullMesh, shoalMesh } from '@/parts/lights/finds';
-import { floatsMesh, haulMesh, leapMesh } from './fishing.meshes';
+import { boilMesh, floatsMesh, haulMesh, leapMesh } from './fishing.meshes';
 import lines from './fishing.lines';
 import fishing, { CATCHES, type Catch } from './fishing.rules';
 import { hasNet } from './net';
@@ -46,6 +46,8 @@ interface Drawn {
   r: Resident;
   fish: Catch;
   wash: InstanceHandle;
+  /** The water boiling with fish, its two drawings shown in turn. */
+  boil: [InstanceHandle, InstanceHandle];
   shadows: InstanceHandle[];
   leapers: { h: InstanceHandle; t: number; next: number; a: number }[];
   gulls: InstanceHandle[][];
@@ -92,15 +94,16 @@ function make(st: State, r: Resident, fish: Catch): Drawn {
     r,
     fish,
     wash: s.spawnMesh(shoalMesh(), HIDDEN),
+    boil: [s.spawnMesh(boilMesh(0), HIDDEN), s.spawnMesh(boilMesh(1), HIDDEN)],
     shadows: Array.from({ length: 4 }, () => s.spawnMesh(fishShadowMesh(), HIDDEN)),
-    leapers: rough() ? [] : Array.from({ length: 2 }, (_, i) => ({ h: s.spawnMesh(leapMesh(fish), HIDDEN), t: -1, next: 0.4 + i * 0.9, a: 0 })),
+    leapers: rough() ? [] : Array.from({ length: 3 }, (_, i) => ({ h: s.spawnMesh(leapMesh(fish), HIDDEN), t: -1, next: 0.3 + i * 0.6, a: 0 })),
     gulls: Array.from({ length: 3 }, () => [s.spawnMesh(flyingGullMesh(0), HIDDEN), s.spawnMesh(flyingGullMesh(1), HIDDEN)]),
     full: 1,
   };
 }
 
 function drop(d: Drawn): void {
-  for (const h of [d.wash, ...d.shadows, ...d.leapers.map((l) => l.h), ...d.gulls.flat()]) h.release();
+  for (const h of [d.wash, ...d.boil, ...d.shadows, ...d.leapers.map((l) => l.h), ...d.gulls.flat()]) h.release();
 }
 
 function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): void {
@@ -110,6 +113,11 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): vo
   const k = d.full;
   d.wash.setMatrix(place(x, SEA_Y, z, ph, 1.5, 1, 1.5, M));
   d.wash.setParams(0.2 + 0.4 * k);
+  // The boil: seething while it is full (its two drawings in turn, on twos), stilled as it thins.
+  const f = Math.floor(t * 6) % 2;
+  const boil = 0.35 + 0.65 * k;
+  d.boil[f]!.setMatrix(k > 0.08 ? place(x, SEA_Y + 0.005, z, ph * 0.3 + t * 0.05, boil, 1, boil, M) : HIDDEN);
+  d.boil[1 - f]!.setMatrix(HIDDEN);
   // Fish shadows circling under it.
   d.shadows.forEach((h, i) => {
     const sp = (0.4 + 0.25 * ((i * 0.37 + d.r.r) % 1)) * (i % 2 ? 1 : -1);
@@ -136,7 +144,7 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): vo
     const px = x + Math.cos(l.a) * r + Math.sin(yaw) * (l.t - 0.5) * 0.6, pz = z + Math.sin(l.a) * r + Math.cos(yaw) * (l.t - 0.5) * 0.6;
     if (l.t >= 1) {
       l.t = -1;
-      l.next = 0.6 + rand(st.seed, 'fishing', d.r.id, 'next', i, Math.floor(t)) * 1.4;
+      l.next = 0.4 + rand(st.seed, 'fishing', d.r.id, 'next', i, Math.floor(t)) * 1.2;
       wakeRing(st.stage, px, pz, 0.08, 1.8, 0.6);
       l.h.setMatrix(HIDDEN);
       continue;

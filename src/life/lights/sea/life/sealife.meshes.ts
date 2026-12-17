@@ -321,12 +321,13 @@ export function floeMesh(shape: number): MeshData {
   const k = Math.abs(Math.floor(shape)) % 3;
   return cached(`sealife-floe-${k}`, () => {
     const b = new MeshBuilder({ ink: 'sealife-floe' });
-    const n = 9;
+    // A rounded slab, its edge broken into a few straight runs (ice cracks along lines), never a star.
+    const n = 10;
     const outline: [number, number][] = [];
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const r = 0.55 + 0.2 * Math.sin(i * (2.1 + k) + k * 1.7) + 0.1 * Math.cos(i * 4.3 + k);
-      outline.push([Math.cos(a) * r * (k === 1 ? 1.3 : 1), -Math.sin(a) * r]);
+      const a = (i / n) * Math.PI * 2 + 0.2 * Math.sin(i * 2.7 + k);
+      const r = 0.6 + 0.08 * Math.sin(i * 1.9 + k * 2.3) + 0.05 * Math.cos(i * 3.1 + k);
+      outline.push([Math.cos(a) * r * (k === 1 ? 1.35 : k === 2 ? 0.85 : 1), -Math.sin(a) * r]);
     }
     b.setColor(LIFE_LOOK.floeSide).setPattern(PATTERN.none).setInk('side');
     b.extrude(outline, -0.08, 0.08, { cap: 'none' });

@@ -19,7 +19,8 @@ export default defineScene({
     const worldSeed = (st.g as { world?: { seed?: number } }).world?.seed ?? seed;
     const w = watersOf(st.g.terrain);
     const berth = homeBerth(st, seed);
-    const spot = spotsOf(worldSeed).near(w, berth.x, berth.z, 120, 1)[0];
+    // The nearest with open water all round it to come at it from.
+    const spot = spotsOf(worldSeed).near(w, berth.x, berth.z, 160, 8).find((r) => w.open(r.x, r.z, 7));
     if (!spot) return kit.look;
     // A few columns short of it, coming from her berth's side.
     const dx = berth.x - spot.x, dz = berth.z - spot.z, d = Math.hypot(dx, dz) || 1;

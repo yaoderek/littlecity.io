@@ -53,7 +53,7 @@ export const POD = {
 } as const;
 
 /** The whale: how often in the deep, how far off. */
-export const WHALE = { first: 3, again: [28, 55], near: 15, far: 26, show: 9.5, breach: 0.35 } as const;
+export const WHALE = { first: 3, again: [45, 90], near: 8, far: 13, show: 9.5, breach: 0.35, size: 1.6 } as const;
 /** Flying fish: how often under way, how many. */
 export const FLYERS = { first: 6, again: [14, 32], n: [4, 6], way: 1.2 } as const;
 
@@ -92,11 +92,11 @@ interface Pod {
 }
 
 const STATIONS: readonly [ahead: number, lat: number][] = [
-  [0.55, -0.55],
-  [0.25, 0.65],
-  [1.3, 0.05],
-  [-0.4, -1.35],
-  [-0.25, 1.4],
+  [0.9, -0.85],
+  [0.6, 0.95],
+  [2.0, 0.1],
+  [-0.3, -1.6],
+  [-0.1, 1.7],
 ];
 
 // ── the whale ──
@@ -308,7 +308,7 @@ function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number
   const [fx, fz] = forward(b.yaw);
   for (let i = 0; i < 12; i++) {
     const side = rand(st.seed, 'sealife', 'whale-side', st.whales, i) < 0.5 ? -1 : 1;
-    const ang = side * (0.35 + rand(st.seed, 'sealife', 'whale-a', st.whales, i) * 0.75);
+    const ang = side * (0.2 + rand(st.seed, 'sealife', 'whale-a', st.whales, i) * 0.45);
     const dist = WHALE.near + rand(st.seed, 'sealife', 'whale-d', st.whales, i) * (WHALE.far - WHALE.near);
     const c = Math.cos(ang), s = Math.sin(ang);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
@@ -354,10 +354,10 @@ function drawWhale(st: State, dt: number): void {
     const rise = k < 0.45 ? easeOut(k / 0.45) : 1 - easeIn((k - 0.45) / 0.55);
     const pitch = 1.25 - 1.25 * easeInOut(clamp01((k - 0.25) / 0.7));
     const roll = easeInOut(clamp01((k - 0.3) / 0.6)) * 1.4;
-    const y = SEA_Y - 2.6 + rise * 3.6;
+    const y = SEA_Y - 2.6 * WHALE.size + rise * 3.6 * WHALE.size;
     if (k > 0.02) ring(1, wh.x, wh.z, 0.9, 2.2, 1.6);
     if (k > 0.97) ring(2, x + fx * 1.2, z + fz * 1.2, 1.6, 2.6, 2.2);
-    h.body.setMatrix(k < 1 ? fly(x, y, z, wh.yaw, pitch, roll, 1, M) : HIDDEN);
+    h.body.setMatrix(k < 1 ? fly(x, y, z, wh.yaw, pitch, roll, WHALE.size, M) : HIDDEN);
     h.flukes.setMatrix(HIDDEN);
     const sp = clamp01((t - 3.2) / 1.4);
     h.spout.setMatrix(sp > 0 && sp < 1 ? place(x + fx * 1.2, SEA_Y, z + fz * 1.2, 0, 1.6 + sp * 1.4, 0.7 + sp * 0.5, 1.6 + sp * 1.4, M) : HIDDEN);
@@ -365,26 +365,29 @@ function drawWhale(st: State, dt: number): void {
     if (t > 5) st.whale = null;
     return;
   }
-  // The blow, then the back rolling up and over as it swims on, then the flukes raised as it sounds.
-  const sp = clamp01(t / 2.2);
-  const head = { x: wh.x + fx * (t * 0.7 + 1.3), z: wh.z + fz * (t * 0.7 + 1.3) };
-  h.spout.setMatrix(sp < 1 ? place(head.x, SEA_Y, head.z, 0, 0.6 + sp * 0.8, 0.5 + easeOut(sp) * 1.4, 0.6 + sp * 0.8, M) : HIDDEN);
-  h.spout.setParams(0.75 * (1 - easeIn(sp)));
+  // The blow (twice: as it comes up, and again on its roll), then the back rolling up and over as it swims on,
+  // then the flukes raised as it sounds.
+  const S = WHALE.size;
+  const blow = t < 3 ? t / 2.4 : (t - 3) / 2.4;
+  const sp = clamp01(blow);
+  const head = { x: wh.x + fx * (t * 0.7 + 1.3 * S), z: wh.z + fz * (t * 0.7 + 1.3 * S) };
+  h.spout.setMatrix(sp > 0 && sp < 1 ? place(head.x, SEA_Y, head.z, 0, (0.7 + sp * 0.9) * S, (0.6 + easeOut(sp) * 1.5) * S, (0.7 + sp * 0.9) * S, M) : HIDDEN);
+  h.spout.setParams(0.95 * (1 - easeIn(sp)));
   const x = wh.x + fx * t * 0.7, z = wh.z + fz * t * 0.7;
   const roll = clamp01((t - 0.3) / 5.2);
   const sink = clamp01((t - 5.5) / 1.5);
-  const y = SEA_Y - 0.75 + 0.5 * Math.sin(Math.PI * Math.min(1, roll * 1.1)) - sink * 1.5;
+  const y = SEA_Y - 0.62 * S + 0.62 * S * Math.sin(Math.PI * Math.min(1, roll * 1.1)) - sink * 1.5 * S;
   const pitch = 0.18 - 0.42 * roll;
-  if (t > 0.2) ring(1, x, z, 0.8, 2.0, 1.8);
-  h.body.setMatrix(t < 7.2 ? fly(x, y, z, wh.yaw, pitch, 0, 1, M) : HIDDEN);
+  if (t > 0.2) ring(1, x, z, 0.5, 1.6, 1.6);
+  h.body.setMatrix(t < 7.2 ? fly(x, y, z, wh.yaw, pitch, 0, S, M) : HIDDEN);
   // Flukes: up from the water behind it, high a moment, and down into a ring.
   const fk = clamp01((t - 5.6) / 3.2);
-  const tail = { x: x - fx * 1.6, z: z - fz * 1.6 };
+  const tail = { x: x - fx * 1.6 * S, z: z - fz * 1.6 * S };
   if (fk > 0 && fk < 1) {
     const up = fk < 0.4 ? easeOut(fk / 0.4) : fk < 0.65 ? 1 : 1 - easeIn((fk - 0.65) / 0.35);
     const lean = -0.5 + 0.8 * fk;
-    h.flukes.setMatrix(fly(tail.x + fx * fk * 0.8, SEA_Y - 1.25 + up * 1.35, tail.z + fz * fk * 0.8, wh.yaw, lean, 0, 1, M));
-    if (fk > 0.95) ring(2, tail.x + fx * 0.8, tail.z + fz * 0.8, 0.7, 2.0, 1.6);
+    h.flukes.setMatrix(fly(tail.x + fx * fk * 0.8, SEA_Y - 1.25 * S + up * 1.35 * S, tail.z + fz * fk * 0.8, wh.yaw, lean, 0, S, M));
+    if (fk > 0.95) ring(2, tail.x + fx * 0.8, tail.z + fz * 0.8, 0.45, 1.7, 1.4);
   } else h.flukes.setMatrix(HIDDEN);
   if (t > WHALE.show) st.whale = null;
 }

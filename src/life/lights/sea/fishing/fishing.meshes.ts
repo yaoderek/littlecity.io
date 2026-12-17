@@ -4,7 +4,7 @@
 
 import { compose, rotationX, rotationY, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { ball } from '@/parts/actors/kit';
+import { ball, flatRing } from '@/parts/actors/kit';
 import { mixColor, tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
@@ -94,6 +94,30 @@ export function haulMesh(fish: Catch): MeshData {
     }
     // Gathered at the top, the rope up.
     tube(b, [[0, 0.68, 0], [0, 1.25, 0]], 0.025, { seg: 5 });
+    return b.build();
+  });
+}
+
+/**
+ * The water boiling with fish: short white curls of foam scattered over a patch about 3.6 across where the shoal
+ * churns the surface, two drawings (0, 1) shown in turn so it seethes. Lying on the water (y = 0).
+ */
+export function boilMesh(frame: number): MeshData {
+  const k = frame ? 1 : 0;
+  return cached(`fishing-boil-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'fishing-boil' });
+    b.setPattern(PATTERN.none).setColor(PALETTE.foam).setInk('foam');
+    const n = 26;
+    for (let i = 0; i < n; i++) {
+      // A sunflower's spiral, jittered: even but never in rows.
+      const f = (i + 0.5) / n;
+      const r = 1.75 * Math.sqrt(f) * (0.85 + 0.3 * Math.abs(Math.sin(i * 12.9898 + k * 4.1)));
+      const a = i * 2.39996 + k * 1.3 + 0.4 * Math.sin(i * 7.1);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const size = 0.1 + 0.1 * Math.abs(Math.sin(i * 3.3 + k));
+      const a0 = (i * 1.7 + k * 2) % (Math.PI * 2);
+      b.at(translation(x, 0.02 + (i % 3) * 0.002, z), () => flatRing(b, 0, size, size + 0.05, 5, a0, a0 + 2.6));
+    }
     return b.build();
   });
 }

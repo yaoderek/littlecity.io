@@ -260,14 +260,14 @@ function draw(stage: LifeStage, name: KindName, r: Resident, h: InstanceHandle[]
       if (s.k > 0) s.k = Math.max(0, s.k - dt / 2.2);
       const look = still ? 0 : Math.sin((1 - s.k) * Math.PI) * 0.7 * (r.r > 0.5 ? 1 : -1);
       const sway = still ? 0 : Math.sin(t * 0.7 + ph) * 0.05;
-      h[0]!.setMatrix(fly(r.x, ground(cx, cz) + 0.01, r.z, face + look * 0.5, sway * 0.5, sway, 1, M));
+      h[0]!.setMatrix(fly(r.x, ground(cx, cz) + 0.01, r.z, face + look * 0.5, sway * 0.5, sway, 1.45, M));
       return;
     }
     case 'puffins': {
       const cx = Math.floor(r.x), cz = Math.floor(r.z);
       const face = seaward(w, cx, cz) ?? 0;
       const y = ground(cx, cz);
-      h[0]!.setMatrix(place(r.x, y, r.z, face, 1.1, 1.1, 1.1, M));
+      h[0]!.setMatrix(place(r.x, y, r.z, face, 1.7, 1.7, 1.7, M));
       // A pair flying fast and low: out over the water and round back past the cliff.
       const beat = Math.floor(t * 9) % 2;
       for (let i = 0; i < 2; i++) {
@@ -277,7 +277,7 @@ function draw(stage: LifeStage, name: KindName, r: Resident, h: InstanceHandle[]
         const fz = r.z + Math.cos(face) * 3 - ox * Math.sin(face) + oz * Math.cos(face);
         const yaw = Math.atan2(-Math.sin(a) * 3.2 * Math.cos(face) + Math.cos(a) * 2.2 * Math.sin(face), Math.sin(a) * 3.2 * Math.sin(face) + Math.cos(a) * 2.2 * Math.cos(face));
         const fy = SEA_Y + 0.5 + (y - SEA_Y) * (0.35 + 0.35 * Math.sin(a));
-        const m = fly(fx, fy, fz, yaw, 0, 0.3, 1.25, M);
+        const m = fly(fx, fy, fz, yaw, 0, 0.3, 1.6, M);
         h[1 + i * 2 + beat]!.setMatrix(m);
         h[1 + i * 2 + 1 - beat]!.setMatrix(HIDDEN);
       }
