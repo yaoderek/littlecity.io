@@ -31,12 +31,18 @@
 // the same seed and moves give the same falls after a load), the other weapons fitted by craft (`fits`, by
 // `craftKey`) and each foe's part of a hit (`part`). Reloads and balls in the air are not saved.
 //
+// (Sea 29) Her equipment (src/empire/lights/sea/gear.ts, fitted from the ship's card): long guns reach GEAR_FX.long
+// further (every weapon of hers); heavy shot makes each hit count GEAR_FX.heavy; chain shot tears the struck ship's
+// sails (`slowFoe`: it sails slower a while); fire shot sets it burning: one more hit every GEAR_FX.fire.every
+// seconds for GEAR_FX.fire.seconds (`burning`, drawn as flames on it). A ball carries what was fitted when it flew.
+//
 // One blast (Slice 02): a ball whose arc meets a standing block on its way (a wall, a tower, a town's house) comes
 // down there (`shotOf`, ../../fighting/blast/arc.ts): its fall has the height it came down at (`y`), the drawing
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
 import { rand } from '@/core/rand';
-import { craftKey, foeById, goneOf, FOE_HULL, foesOf, shipsSeen, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { craftKey, foeById, goneOf, FOE_HULL, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { GEAR_FX, hitShare, reachMore, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -118,6 +124,15 @@ export interface Ball {
   circle?: { x: number; z: number; r: number };
   /** (Slice 02) It comes down on blocks, at this height: a blast there. */
   y?: number;
+  /** (Sea 29) Her shot's equipment when it was fired: a hit counts `share` (heavy shot), tears sails (chain), burns (fire). Left out: plain. */
+  fx?: ShotFx;
+}
+
+/** (Sea 29) What her equipment makes of a ball's hit (src/empire/lights/sea/gear.ts). */
+export interface ShotFx {
+  share: number;
+  chain: boolean;
+  fire: boolean;
 }
 
 /** Where her hand points (order 10a): the point held in reach, the circle's radius, the weapon, its seconds to load. */
@@ -186,8 +201,10 @@ export interface Gun {
   fit(lies?: Lying | null): boolean;
   /** The weapon that fires at this foe now (or would, once loaded), or null: none bears in reach. */
   aimed(id: string): string | null;
-  /** The longest reach of her craft's weapons (the long gun's with none). */
+  /** The longest reach of her craft's weapons (the long gun's with none), her long guns' added (Sea 29). */
   reach(craft?: GunHer['craft']): number;
+  /** (Sea 29) Foes her fire shot set burning: where, and seconds of fire left. */
+  burning(): { id: string; x: number; z: number; left: number }[];
   /** Every weapon of the slot. */
   readonly kinds: readonly GunKind[];
   /** The weapons on a craft now (the act's craft, or the first boat), the longest reach first. */
@@ -253,6 +270,15 @@ export default defineRules<GunBag, Gun>({
     const foe = (id: string): Foe | undefined => foeById(ctx, id, true);
     const kindOf = (name: string): GunKind | undefined => GUNS.find((g) => g.name === name);
     const asCraft = (c?: GunHer['craft'] | null): GunHer['craft'] => ({ kind: c?.kind ?? 'first', ship: c?.ship ?? null });
+    /** (Sea 29) Columns her equipment adds to every weapon's reach (long guns), and what her shot does on a hit. */
+    const moreOf = (craft: GunHer['craft']): number => reachMore(s.content.shop, craftUpKey(craft));
+    const fxOf = (craft: GunHer['craft']): ShotFx | null => {
+      const key = craftUpKey(craft);
+      const share = hitShare(s.content.shop, key), shot = shotFxOf(s.content.shop, key);
+      return share === 1 && !shot.chain && !shot.fire ? null : { share, ...shot };
+    };
+    /** (Sea 29) Foes set burning by her fire shot: until when, and when the next hit of the fire comes (seconds of play). */
+    const burning = new Map<string, { until: number; next: number }>();
     /** The long gun's balls a side on a craft (0: none). */
     const longOf = (craft: GunHer['craft']): number => {
       if (craft.kind === 'dinghy') return 0;
@@ -282,7 +308,7 @@ export default defineRules<GunBag, Gun>({
       const dx = f.x - h.x, dz = f.z - h.z;
       return { deg: offBowDeg(fx, fz, dx, dz), side: fx * dz - fz * dx >= 0 ? 'starboard' : 'port' };
     };
-    const bearsOn = (g: GunKind, h: GunHer, f: Foe): boolean => reachOf(h, f) <= g.reach && bearsAt(g.bears, offBow(h, f).deg);
+    const bearsOn = (g: GunKind, h: GunHer, f: Foe): boolean => reachOf(h, f) <= g.reach + moreOf(h.craft) && bearsAt(g.bears, offBow(h, f).deg);
     /** A gun's key: her craft, the weapon (the long gun's is the craft's alone, as before 08a), and the side for a galleon's long guns. */
     const gunKey = (g: GunKind, h: GunHer, f: { x: number; z: number }): string => {
       const c = h.craft.kind === 'first' ? 'first' : `${h.craft.kind}-${h.craft.ship ?? 0}`;
@@ -297,14 +323,15 @@ export default defineRules<GunBag, Gun>({
       if (!her || !fresh() || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
       const h = her;
       const arms = armsOf(h.craft);
-      const far = arms[0]?.reach ?? LONG.reach;
+      const more = moreOf(h.craft);
+      const far = (arms[0]?.reach ?? LONG.reach) + more;
       let dx = p.x - h.x, dz = p.z - h.z;
       const d0 = Math.hypot(dx, dz);
       if (d0 > far) [dx, dz] = [(dx * far) / d0, (dz * far) / d0];
       // (Laid up a wall only where the point is in reach: held back to the reach, it is on the water.)
       const up = p.y !== undefined && d0 <= far && p.y > FALL_Y ? Math.min(p.y, FALL_Y + AIM_CLIMB) : undefined;
       const at = { x: h.x + dx, z: h.z + dz, ...(up !== undefined ? { y: up } : {}) }, d = Math.min(d0, far);
-      const reaching = arms.filter((g) => d <= g.reach + 1e-9);
+      const reaching = arms.filter((g) => d <= g.reach + more + 1e-9);
       const g = reaching.find((k) => waitOf(k, h, at) <= 1e-6) ?? reaching[0] ?? null;
       return { ...at, r: (g ?? LONG).circle, gun: g?.name ?? null, loaded: g ? waitOf(g, h, at) : 0, g, d };
     };
@@ -358,18 +385,34 @@ export default defineRules<GunBag, Gun>({
       return !!g && typeof g === 'object' && (g as { foe?: unknown }).foe === id;
     };
     /** A ball of weapon `g` hit foe `id`: a whole hit strikes; parts add up; a cutting one strikes a grappling foe at once. */
-    function hit(g: GunKind, id: string): void {
-      if (g.hit.hull >= 1) {
+    function hit(g: GunKind, id: string, fx?: ShotFx | null): void {
+      shotFx(id, fx);
+      const hull = g.hit.hull * (fx?.share ?? 1);
+      if (hull === 1) {
         strikeFoe(ctx, id);
         return;
       }
       const part = (bag.part ??= {});
-      const now = (part[id] ?? 0) + g.hit.hull;
-      if ((g.hit.cuts && grappling(id)) || now >= 1 - 1e-9) {
+      let now = (part[id] ?? 0) + hull;
+      // (A cutting one strikes a grappling foe at once: the part it was short is owed back.)
+      if (g.hit.cuts && grappling(id) && now < 1 - 1e-9) {
         strikeFoe(ctx, id);
-        part[id] = Math.max(-1, now - 1);
-      } else part[id] = now;
+        now -= 1;
+      }
+      // (Whole hits strike; what is left over is kept for the next: Sea 29's heavy shot strikes one and a half.)
+      while (now >= 1 - 1e-9) {
+        if (!strikeFoe(ctx, id)) break;
+        now -= 1;
+      }
+      part[id] = Math.max(-1, now);
       if (Math.abs(part[id]!) < 1e-9) delete part[id];
+    }
+    /** (Sea 29) Chain shot tears its sails; fire shot sets it burning (a fresh fire runs on from now). */
+    function shotFx(id: string, fx?: ShotFx | null): void {
+      if (!fx) return;
+      const t = s.played;
+      if (fx.chain) slowFoe(ctx, id, GEAR_FX.chain.pace, t + GEAR_FX.chain.seconds);
+      if (fx.fire) burning.set(id, { until: t + GEAR_FX.fire.seconds, next: Math.min(burning.get(id)?.next ?? Infinity, t + GEAR_FX.fire.every) });
     }
 
     function unfitGun(name: string, lies?: Lying | null, c?: GunHer['craft'] | null): GunUnfit | null {
@@ -401,7 +444,7 @@ export default defineRules<GunBag, Gun>({
       const f = foe(id);
       if (!f || !her || !fresh()) return 'far';
       const arms = armsOf(her.craft);
-      const far = arms.length === 0 ? LONG.reach : Math.max(...arms.map((g) => g.reach));
+      const far = (arms.length === 0 ? LONG.reach : Math.max(...arms.map((g) => g.reach))) + moreOf(her.craft);
       if (reachOf(her, f) > far) return 'far';
       if (arms.length === 0) return 'none';
       const g = aimOf(her, f);
@@ -440,6 +483,17 @@ export default defineRules<GunBag, Gun>({
         }
         // The balls come down.
         let changed = false;
+        // (Sea 29) The fire on a burning foe: a hit every GEAR_FX.fire.every seconds while it burns.
+        for (const [id, b] of burning) {
+          if (!ids.has(id) || b.until < t - 1e-9) {
+            burning.delete(id);
+            continue;
+          }
+          if (b.next > t) continue;
+          b.next += GEAR_FX.fire.every;
+          strikeFoe(ctx, id);
+          changed = true;
+        }
         const flying: Ball[] = [];
         for (const b of balls) {
           if (b.lands > t) {
@@ -451,7 +505,7 @@ export default defineRules<GunBag, Gun>({
             const c = b.circle;
             const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
             const g = kindOf(b.gun ?? LONG.name) ?? LONG;
-            for (const id of struck) hit(g, id);
+            for (const id of struck) hit(g, id, b.fx);
             const own = ownStruck(c);
             for (const o of own) hurtShip(ctx, o.craft, 1);
             const sank = struck.some(sunkNow) || own.some((o) => goneOf(ctx, o.craft));
@@ -461,7 +515,7 @@ export default defineRules<GunBag, Gun>({
           }
           const f = foe(b.foe);
           const hitIt = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
-          if (hitIt) hit(kindOf(b.gun ?? LONG.name) ?? LONG, b.foe);
+          if (hitIt) hit(kindOf(b.gun ?? LONG.name) ?? LONG, b.foe, b.fx);
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit: hitIt, ...(hitIt && sunkNow(b.foe) ? { sank: true } : {}) });
           changed = true;
         }
@@ -488,9 +542,10 @@ export default defineRules<GunBag, Gun>({
           const cx = f.x + (way?.vx ?? 0) * GUN.flight, cz = f.z + (way?.vz ?? 0) * GUN.flight;
           const r = ringOf(id);
           const n = ballsOf(g, h.craft);
+          const fx = fxOf(h.craft);
           for (let i = 0; i < n; i++) {
             const { dx, dz } = landing(seed, bag.shots, i, r);
-            balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight }));
+            balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight, ...(fx ? { fx } : {}) }));
           }
           bag.shots++;
           loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload));
@@ -507,10 +562,11 @@ export default defineRules<GunBag, Gun>({
           const h = her!, g = a.g, t = s.played;
           const lands = t + flightOf(a.d);
           const n = ballsOf(g, h.craft);
+          const fx = fxOf(h.craft);
           for (let i = 0; i < n; i++) {
             // (One ball lands at the point; a galleon's others spread inside the one circle.)
             const { dx, dz } = i === 0 ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, a.r);
-            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r } }, a.y));
+            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(fx ? { fx } : {}) }, a.y));
           }
           bag.shots++;
           loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload));
@@ -541,7 +597,18 @@ export default defineRules<GunBag, Gun>({
           const f = foe(id);
           return f && her && fresh() ? (aimOf(her, f)?.name ?? null) : null;
         },
-        reach: (craft) => Math.max(LONG.reach, ...armsOf(asCraft(craft ?? her?.craft)).map((g) => g.reach)),
+        reach: (craft) => {
+          const c = asCraft(craft ?? her?.craft);
+          return Math.max(LONG.reach, ...armsOf(c).map((g) => g.reach)) + moreOf(c);
+        },
+        burning: () => {
+          const out: { id: string; x: number; z: number; left: number }[] = [];
+          for (const [id, b] of burning) {
+            const f = foe(id);
+            if (f) out.push({ id, x: f.x, z: f.z, left: Math.max(0, b.until - s.played) });
+          }
+          return out;
+        },
         kinds: GUNS,
         fittedOn: (craft) => armsOf(asCraft(craft ?? her?.craft)).map((g) => g.name),
         unfitGun,

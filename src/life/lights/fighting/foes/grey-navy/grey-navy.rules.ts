@@ -288,7 +288,7 @@ export default defineRules<NavyBag, Navy>({
     const afloat = (): [string, NavyShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
 
     // ── the water and the helm (../helmsman.ts) ──
-    const helm = helmsman<NavyKind>(ctx, dims, NAVY.room, () => afloat());
+    const helm = helmsman<NavyKind>(ctx, dims, NAVY.room, () => afloat(), (id) => NAVY_PREFIX + id);
     const { wet, fits, openNear, ways } = helm;
     /** Lays a patrol and its ships. */
     const layPatrol = (id: string, route: { x: number; z: number }[], harbour: { x: number; z: number }, water: { x: number; z: number; r: number } | null, ships: { kind: NavyKind; x: number; z: number; heading: number; taken?: number; mode?: NavyMode }[]): void => {

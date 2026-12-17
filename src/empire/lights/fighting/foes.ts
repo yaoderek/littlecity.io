@@ -201,6 +201,8 @@ interface Registry {
   veils: Map<string, () => readonly Veil[]>;
   /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. */
   lists: Map<string, readonly FoeClaim[]>;
+  /** (Sea 29) Foes whose sails chain shot tore: their share of pace, and until when. */
+  slow?: Map<string, { share: number; until: number }>;
 }
 
 /** A circle of water no gun laid at a ship inside draws tighter than wide (columns). */
@@ -476,6 +478,28 @@ export function strikeFoe(ctx: Ctx, id: string): boolean {
   if (!foe) return false;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
   return true;
+}
+
+/**
+ * (Sea 29) Chain shot tore a foe's sails: it sails at `share` of its pace until `until` (seconds of play). Whoever
+ * moves it reads `paceOf` (the duel's steer; a navy's own pace). Not saved: torn sails are a moment of a fight.
+ */
+export function slowFoe(ctx: Ctx, id: string, share: number, until: number): void {
+  if (!Number.isFinite(share) || !Number.isFinite(until)) return;
+  const slow = (registryOf(ctx).slow ??= new Map());
+  const was = slow.get(id);
+  slow.set(id, { share: Math.max(0.1, Math.min(1, Math.min(share, was && was.until > ctx.s.played ? was.share : 1))), until: Math.max(until, was?.until ?? 0) });
+}
+
+/** (Sea 29) A foe's share of its pace now: below 1 while its sails are torn (`slowFoe`), else 1. */
+export function paceOf(ctx: Ctx, id: string): number {
+  const w = registryOf(ctx).slow?.get(id);
+  if (!w) return 1;
+  if (w.until <= ctx.s.played) {
+    registryOf(ctx).slow!.delete(id);
+    return 1;
+  }
+  return w.share;
 }
 
 /** Tells the foes where she is now (the gun's act, at the helm). */

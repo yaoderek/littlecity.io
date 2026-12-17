@@ -286,7 +286,7 @@ export default defineRules<PairBag, RedPairs>({
     };
     const dims = hullOfBrig();
     const afloat = (): [string, Brig][] => Object.entries(bag.brigs).filter(([, b]) => !b.sunk);
-    const helm = helmsman<'brig'>(ctx, { brig: dims }, PAIRS.room, () => afloat().map(([id, b]) => [id, { kind: 'brig' as const, x: b.x, z: b.z, heading: b.heading }] as const));
+    const helm = helmsman<'brig'>(ctx, { brig: dims }, PAIRS.room, () => afloat().map(([id, b]) => [id, { kind: 'brig' as const, x: b.x, z: b.z, heading: b.heading }] as const), (id) => PAIR_PREFIX + id);
     const { wet, fits, openNear, ways } = helm;
     const steered = (b: Brig): { kind: 'brig'; x: number; z: number; heading: number } => ({ kind: 'brig', x: b.x, z: b.z, heading: b.heading });
     /** Steers a brig (through a copy the helmsman moves, then kept). */

@@ -50,13 +50,14 @@
 // Her ships mend while she is ashore (no hand on a helm): a hit every DUEL.mend seconds of play off each.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, craftKey, foeById, foesOf, herOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
+import { atHelmOf, craftKey, foeById, foesOf, herOf, keepHull, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
+import { dropGear } from '@/empire/lights/sea/gear';
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
@@ -467,6 +468,7 @@ export default defineRules<DuelBag, Duel>({
       bag.grapnels = null;
       loseGuns(key);
       dropUpgrades(s.sea?.up, craftUpKey(c)); // (Slice 05) her upgrades go down with her
+      dropGear(s.content.shop, craftUpKey(c)); // (Sea 29) and what was fitted to her
       const cargo = loseCargo(c);
       if (c.ship === null && c.kind === 'first') bag.firstLost = true;
       // (Fighting 19, Derek 2026-12-16: "If your ship gets sunk, you should transfer command to the next ship, and once
@@ -732,7 +734,8 @@ export default defineRules<DuelBag, Duel>({
       if (f.moves !== 'hold' && f.moves !== 'hunt') return;
       const d = Math.hypot(her.x - f.x, her.z - f.z);
       const h0 = f.heading ?? 0;
-      let want: number, go = false, pace = f.speed ?? 0;
+      // (Sea 29) Torn by her chain shot, it sails slower for a while.
+      let want: number, go = false, pace = (f.speed ?? 0) * paceOf(ctx, f.id);
       const reach = f.armed!.reach;
       if (beaten) {
         want = toward(f, her, true);

@@ -10,8 +10,11 @@ import { addLines } from '@/i18n';
 import lines from './acts.lines';
 import { allActs, collectActs, defineAct, fromHer, inReach, ringed, type ActWorld } from './index';
 import net, { NET } from './net.rules';
+import shop from '../shop/shop.rules';
+import shopLines from '../shop/shop.lines';
 
 addLines(lines.byLang);
+addLines(shopLines.byLang);
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -91,8 +94,8 @@ describe('the acts at sea', () => {
   });
 
   it('casts the net: 25 gold of fish once the net is aboard, once a town day for each shoal', () => {
-    const base = createEmpire(1, null, 0, [net]).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, chapter: 3, boatRepaired: true }, 0, [net]);
+    const base = createEmpire(1, null, 0, [net, shop]).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, chapter: 3, boatRepaired: true, gold: 200 }, 0, [net, shop]);
     let play = 0;
     const run = (seconds: number): void => {
       for (let i = 0; i < seconds; i++) e.tick(play * 1000, play++);
@@ -103,6 +106,12 @@ describe('the acts at sea', () => {
     const w = world(finds, { x: 20.5, z: 20.5 }, { empire: e });
     const offer = inReach(allActs(), w).find((o) => o.target.id === 'shoal-1')!;
     expect(offer.act.name).toBe('net');
+    // (Sea 29) No net fitted: it says so, and nothing is cast. One bought from the Shop and fitted to her.
+    expect(offer.act.word(w, offer.target)).toBe('Needs a fishing net');
+    expect(offer.act.do(w, offer.target)).toBe(false);
+    const sh = contentOf(e, shop)!;
+    sh.unlock('net');
+    expect(sh.buy('net', 'first').fitted).toBe(true);
     expect(offer.act.word(w, offer.target)).toBe('Cast the net');
     const gold = e.gold;
     expect(offer.act.do(w, offer.target)).toBe(true);
@@ -117,7 +126,7 @@ describe('the acts at sea', () => {
     expect(offer.act.do(w, offer.target)).toBe(false);
     expect(n.can('shoal-2')).toBe(true);
     // It saves and loads; the next town day the shoal may be fished again.
-    const again = createEmpire(1, e.snapshot(), 0, [net]);
+    const again = createEmpire(1, e.snapshot(), 0, [net, shop]);
     expect(contentOf(again, net)!.fished('shoal-1')).toBe(true);
     run(TOWN_DAY);
     expect(n.can('shoal-1')).toBe(true);

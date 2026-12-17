@@ -13,7 +13,7 @@
 // kept here, not saved.
 
 import type { Ctx } from '@/empire/lights/shared/context';
-import type { SeenShip } from '@/empire/lights/fighting/foes';
+import { paceOf, type SeenShip } from '@/empire/lights/fighting/foes';
 import { directionOf, headingOf, hullGap, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 import { boxOfShip } from '../duel/duel.rules';
@@ -43,7 +43,8 @@ export interface Helmsman<K extends string> {
  * A helmsman on this context: `dims` each kind's hull (length, beam), `room` the water kept between hulls (edge to edge),
  * `fleet()` the other hulls of its own fleet afloat (by id), which it keeps clear of as it keeps clear of hers.
  */
-export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: number; beam: number }>, room: number, fleet: () => Iterable<readonly [string, Steered<K>]>): Helmsman<K> {
+/** `foeId`: (Sea 29) a ship's id as it is claimed among the foes (torn sails are kept by that). */
+export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: number; beam: number }>, room: number, fleet: () => Iterable<readonly [string, Steered<K>]>, foeId: (id: string) => string = (id) => id): Helmsman<K> {
   const ways = new Map<string, number>();
   const veers = new Map<string, number>();
   const sea = (): ((x: number, z: number) => boolean) | null => craftSea(ctx.isWater, ctx.world);
@@ -89,7 +90,9 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
     for (const o of seen) if (!ok(boxOfShip(o))) return false;
     return true;
   };
-  const steer = (id: string, sh: Steered<K>, want: number, pace: number, turn: number, dt: number, seen: readonly SeenShip[]): void => {
+  const steer = (id: string, sh: Steered<K>, want: number, pace0: number, turn: number, dt: number, seen: readonly SeenShip[]): void => {
+    // (Sea 29) Her chain shot tore its sails: it sails slower for a while.
+    const pace = pace0 * paceOf(ctx, foeId(id));
     const v = veers.get(id) ?? 1;
     let go = want;
     for (const off of [0, 20, 40, 60, 90, 120, 150, 180]) {

@@ -13,6 +13,7 @@ import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
 import { isWorlds } from '../shared/own';
 import { dropUpgrades } from '../sea/upgrades';
+import { dropGear } from '../sea/gear';
 import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
 
 /** A claimed stone is broken (only the Big One breaks one): Lighthouse 9 asks it of its sealed cap. */
@@ -196,7 +197,10 @@ export function installFighting(ctx: Ctx): void {
   function loseShips(ids: readonly number[]): void {
     const lost = new Set(ids);
     // (Slice 05) Her upgrades go down with her.
-    for (const id of lost) dropUpgrades(s.sea.up, String(id));
+    for (const id of lost) {
+      dropUpgrades(s.sea.up, String(id));
+      dropGear(s.content.shop, String(id)); // (Sea 29) what was fitted to her goes down with her
+    }
     s.ships = s.ships.filter((sh) => !lost.has(sh.id));
     if (s.flagship !== null && lost.has(s.flagship)) s.flagship = null;
     if (s.expedition) s.expedition.ships = s.expedition.ships.filter((x) => !lost.has(x));
