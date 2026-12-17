@@ -85,3 +85,24 @@ describe('the shop', () => {
     expect(lampShare(bag, 'first')).toBe(1);
   });
 });
+
+describe("the Shop's Missions", () => {
+  test('"Buy a fishing net" once a fishing spot is seen, until a net is fitted; "Unlock the mortar" with a frigate and the gold', async () => {
+    const { shopTodos, fishingSpotSeen } = await import('./shop.show');
+    const { addLines } = await import('@/i18n');
+    const lines = (await import('./shop.lines')).default;
+    addLines(lines.byLang);
+    const stage = {} as Parameters<typeof shopTodos>[0];
+    const { e, s } = game({ gold: 100 });
+    expect(shopTodos(stage, e).map((r) => r.id)).toEqual([]);
+    fishingSpotSeen(stage);
+    expect(shopTodos(stage, e).map((r) => [r.id, r.text, r.hint])).toEqual([['shop-net', 'Buy a fishing net', 'Right-click your ship, then Shop']]);
+    s.unlock('net');
+    s.buy('net', 1);
+    expect(shopTodos(stage, e)).toEqual([]);
+    const rich = game({ gold: GEAR.mortar.unlock });
+    expect(shopTodos({} as typeof stage, rich.e).map((r) => r.id)).toEqual(['shop-mortar']);
+    rich.s.unlock('mortar');
+    expect(shopTodos({} as typeof stage, rich.e)).toEqual([]);
+  });
+});
