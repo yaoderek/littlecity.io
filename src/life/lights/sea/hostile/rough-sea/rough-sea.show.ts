@@ -26,7 +26,8 @@ import { lifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
 import { hitAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { boltLight, FLASH_AMOUNT, FLASH_SECONDS, THUNDER } from '@/life/lights/opening/beats';
-import { boltMesh, sprayMesh } from '@/life/lights/opening/sea-art';
+import { boltMesh } from '@/life/lights/opening/sea-art';
+import { splash } from '@/life/lights/sea/life/splash';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
@@ -136,7 +137,6 @@ export default defineSystem<State>({
       for (let i = 0; i < 3; i++) st.sparks.push(st.stage.spawnMesh(boltMesh(i, false), HIDDEN));
       for (let i = 0; i < 3; i++) st.bolts.push({ core: st.stage.spawnMesh(boltMesh(i, false), HIDDEN), glow: st.stage.spawnMesh(boltMesh(i, true), HIDDEN) });
       warmHits(st.fx);
-      st.fx.warm('rough-spray', sprayMesh);
     }
     // ── the water: the patches and the storm told to the sea's shader ──
     const storm = r.storm;
@@ -185,13 +185,8 @@ export default defineSystem<State>({
         const [dx, dz] = directionOf(v.boat.heading);
         const half = hullOf(v.craft.kind)[0] / 2;
         const bx = v.boat.x + dx * half, bz = v.boat.z + dz * half, yaw = Math.atan2(dx, dz);
-        for (let i = 0; i < 3; i++) {
-          const side = i - 1;
-          st.fx.play('rough-spray', sprayMesh, 1.1, (t, m) => {
-            const s = (1.6 + roughHere * 1.4) * Math.sin(Math.min(1, t * 1.6) * Math.PI) + 0.05;
-            place(bx - dz * side * 0.5, SEA_Y + 0.25 + t * 0.5, bz + dx * side * 0.5, yaw + side * 0.6, s * 1.3, s, s * 1.2, m);
-          }, i * 0.06);
-        }
+        // (Look 03: white water thrown up either side of her stem as she drives into a sea: the sea life's own splash.)
+        for (const side of [-1, 1]) splash(st.fx, st.stage, bx - dz * side * 0.45, bz + dx * side * 0.45, 0.7 + roughHere * 0.5, side > 0 ? 0.08 : 0, yaw);
       }
     }
 

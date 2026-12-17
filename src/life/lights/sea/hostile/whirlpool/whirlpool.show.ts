@@ -14,8 +14,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { lifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
-import { splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
-import { sprayMesh } from '@/life/lights/opening/sea-art';
+import { crownMesh, splash } from '@/life/lights/sea/life/splash';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
@@ -65,8 +64,7 @@ export default defineSystem<State>({
     st.fx ??= new Fx(st.stage);
     st.fx.step(dt);
     if (st.fans.length === 0) {
-      for (let i = 0; i < SHOWN.fans; i++) st.fans.push(st.stage.spawnMesh(sprayMesh(), HIDDEN));
-      warmHits(st.fx);
+      for (let i = 0; i < SHOWN.fans; i++) st.fans.push(st.stage.spawnMesh(crownMesh(6), HIDDEN));
     }
     // The water: every whirlpool told to the sea's shader (it draws only what is on the screen).
     tellWild('swirls', WHIRLPOOLS.map((p) => ({ x: p.x, z: p.z, r: p.r, turn: 1 })));
@@ -83,10 +81,12 @@ export default defineSystem<State>({
       // (Anticlockwise from above is toward a smaller atan2(z, x): the current's own way, ./whirlpool.rules.ts.)
       const a = (j / SHOWN.fans) * Math.PI * 2 - ring.w * st.t;
       const x = p.x + Math.cos(a) * ring.d, z = p.z + Math.sin(a) * ring.d;
-      // Facing along the current, thrown up and falling in a slow breath of its own.
+      // White water standing where the current tears over the lip: each crown swells and slumps in a slow breath of
+      // its own as it rides round (Look 03: the sea life's own splash, in place of fans of round drops).
       const yaw = Math.atan2(Math.sin(a), -Math.cos(a));
-      const s = 2.6 * (0.7 + 0.3 * Math.sin(st.t * 1.6 + j * 2.1));
-      h.setMatrix(place(x, SEA_Y - 0.08, z, yaw, s * 1.4, s, s * 1.2, st.m));
+      const breath = 0.5 + 0.5 * Math.sin(st.t * 1.6 + j * 2.1);
+      const s = eyeOf(p) * 0.55;
+      h.setMatrix(place(x, SEA_Y - 0.05, z, yaw + j, s * (1.5 - 0.3 * breath), s * (0.45 + 0.75 * breath), s * (1.5 - 0.3 * breath), st.m));
     });
     if (p) {
       st.burstIn -= dt;
@@ -95,7 +95,7 @@ export default defineSystem<State>({
         const k = st.bursts++;
         const a = k * 2.39996 - st.t * ringOf(p, 0).w;
         const d = eyeOf(p) * (2.7 + (k % 3) * 0.4);
-        splashAt(st.fx, st.stage, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 1.05 + (k % 4) * 0.12);
+        splash(st.fx, st.stage, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 1.5 + (k % 4) * 0.25);
       }
     }
     // Said: the first sight of each, and what one did to her ships.

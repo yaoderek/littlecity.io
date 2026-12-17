@@ -497,8 +497,12 @@ vec3 seaWild(vec3 c, vec2 xz){
     float arm1 = fract((a + turn * 0.5) * 4.0 / 6.2831853 + wind * 1.35 * p.w + n2(xz * 0.3) * 0.16);
     float arm2 = fract((a + turn * 1.2) * 7.0 / 6.2831853 + wind * 2.1 * p.w + n2(xz * 0.6) * 0.1);
     float w1 = 0.06 + 0.16 * u, w2 = 0.05 + 0.1 * u;
-    float f1 = 1.0 - smoothstep(0.0, w1, min(arm1, 1.0 - arm1) - 0.025);
-    float f2 = 1.0 - smoothstep(0.0, w2, min(arm2, 1.0 - arm2) - 0.02);
+    // (Look 03: each arm a painted stroke with an edge, ragged along its length, over a faint wash of itself. They
+    // were soft all through, and read as airbrushed haze.)
+    float d1 = min(arm1, 1.0 - arm1), d2 = min(arm2, 1.0 - arm2);
+    float rag = 0.75 + 0.5 * n2(vec2(a * 5.0 + turn * 1.5, d * 0.5));
+    float f1 = max(1.0 - smoothstep(w1 * 0.42 * rag, w1 * 0.5 * rag, d1), 0.3 * (1.0 - smoothstep(0.0, w1 * 1.2, d1)));
+    float f2 = 1.0 - smoothstep(w2 * 0.4 * rag, w2 * 0.5 * rag, d2);
     float broken = smoothstep(0.25, 0.55, n2(vec2(a * 2.5 + turn * 0.6, d * 0.7)));
     float arms = max(f1 * (0.6 + 0.4 * broken), f2 * smoothstep(0.3, 0.75, u) * broken * 0.85);
     // Foam thickest in the turning middle; thin at the rim (it fades into the sea), none down the eye.
