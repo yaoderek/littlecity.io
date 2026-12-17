@@ -121,6 +121,39 @@ try {
       await ctx.close();
     }
   }
+  if (only.has('count')) {
+    // The sea's animals drawn round her as she sails (W held) for `--sail` seconds from a scene's start: the mean of each
+    // kind drawn at once (sampled every half second), and how many pods, whales and flights came.
+    for (const scene of String(flags.countScenes ?? 'dolphins,warm-banks').split(',')) {
+      const { ctx, page } = await open(scene);
+      await page.waitForTimeout(3000);
+      if ((await cam(page)).job !== 'helm') await page.evaluate(() => window.__lc.sea.takeHelm());
+      await page.waitForTimeout(1500);
+      await page.keyboard.down('KeyW');
+      const sum = {};
+      let n = 0, pods = 0, whales = 0, flights = 0, pod = 0, whale = false, flyers = 0;
+      const secs = Number(flags.sail ?? 40);
+      for (let i = 0; i < secs * 2; i++) {
+        await page.waitForTimeout(500);
+        const s = await page.evaluate(() => window.__lcSealife?.());
+        if (!s) continue;
+        n++;
+        for (const [k, v] of Object.entries(s.settled)) sum[k] = (sum[k] ?? 0) + v;
+        sum.dolphins = (sum.dolphins ?? 0) + s.pod;
+        sum.flyingFish = (sum.flyingFish ?? 0) + s.flyers;
+        if (s.pod && !pod) pods++;
+        if (s.whale && !whale) whales++;
+        if (s.flyers && !flyers) flights++;
+        pod = s.pod;
+        whale = s.whale;
+        flyers = s.flyers;
+      }
+      await page.keyboard.up('KeyW');
+      const mean = Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, +(v / Math.max(1, n)).toFixed(2)]));
+      say(`count ${scene}: ${secs} s under way, ${n} samples; drawn at once on average ${JSON.stringify(mean)}; pods ${pods}, whales ${whales}, flights ${flights}`);
+      await ctx.close();
+    }
+  }
   if (only.has('mill')) {
     // The Mill picked from the bar and the pointer on the pale square beside her field (where the guide asks for it, at
     // the scene's own view), then zoomed in on it: the ghost's picture at both.

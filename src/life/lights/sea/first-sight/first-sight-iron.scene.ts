@@ -1,8 +1,8 @@
 // `?empire=new&ready=first-sight-iron` (Sea 31): a wonder's first sight at the helm (./first-sight.ts). Her frigate just inside
-// the sight of iron-city, bow on it, by day; every other wonder already seen, so as the helm is taken its look round plays.
+// the Iron City's sight, bow on it, by day; every other wonder already seen, so as the helm is taken its look round plays.
 
 import { defineScene } from '@/app/ready/scene';
-import { firstSightScene } from './scenes';
+import { firstSightScene } from './first-sight.scene';
 
 export default defineScene({
   id: 'first-sight-iron',
