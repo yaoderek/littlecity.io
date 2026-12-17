@@ -10,6 +10,9 @@
 //        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s] [--warm] [--alloc]
 //        [--dpr 2]   (Platform 23: the screen's pixel ratio, 1 by default)
 //        [--gc]      (Platform 25: each garbage collection pause in the window, from a trace; tools/lib/gc-trace.mjs)
+//        [--turn v]  (Platform 28: the mouse swept left and right at v px/s while she sails: the helm's mouse-look)
+//        [--cpu]     (Platform 28: each thread's own processor time in the window, from a trace)
+//        [--gl [--gl-json dir]]  (Platform 28: each moving frame's JS, card time, draw calls, uploads, compiles, 2D paints)
 //
 // (Platform 17b) --memory: after the run, a collection, then the page's JS heap and its array buffers' backing
 // stores (the world map's buffer is one). --map s: then M pressed and s seconds waited, and with --shots the
@@ -28,6 +31,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
+import { cpuSummary, startCpuTrace } from './lib/cpu-trace.mjs';
 import { gcSummary, startGcTrace } from './lib/gc-trace.mjs';
 import { parseArgs, ROOT } from './lib/vite.mjs';
 
@@ -72,6 +76,7 @@ const browser = await launchBrowser();
 try {
   for (const name of names) {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(flags.dpr ?? 1) });
+    if (flags.gl) await ctx.addInitScript(() => (window.__glOn = true));
     await ctx.addInitScript(() => {
       try {
         window.localStorage.setItem('lc:welcomed', '1');
@@ -90,6 +95,95 @@ try {
         return true;
       };
       if (!watch()) document.addEventListener('DOMContentLoaded', watch);
+      // (Platform 28) --gl: each frame's JS in animation-frame callbacks, its GL draw calls, bytes sent to the card
+      // (buffers, textures; a texture from a canvas or image counted apart: a repaint going up), shaders compiled,
+      // programs linked, 2D canvas paints (drawImage, putImageData pixels), and the card's time for the frame's GL
+      // work (EXT_disjoint_timer_query_webgl2, when the browser gives it). Read by `glSummary` below.
+      if (w.__glOn) {
+        const zero = () => ({ js: 0, draws: 0, buf: 0, tex: 0, texSrc: 0, texSrcN: 0, compiles: 0, links: 0, put: 0, img: 0, cbs: 0 });
+        const g = (w.__gl = { frames: [], cur: zero(), t: -1, gl: null, ext: null, q: null, pending: [], at: 0 });
+        const flush = (t) => {
+          const f = g.cur;
+          if (g.t >= 0) g.frames.push([g.t, f.js, f.draws, f.buf, f.tex, f.texSrc, f.texSrcN, f.compiles, f.links, f.put, f.img, -1]);
+          g.cur = zero();
+          g.t = t;
+          const gl = g.gl, ext = g.ext;
+          if (gl && ext) {
+            if (g.q) {
+              gl.endQuery(ext.TIME_ELAPSED_EXT);
+              g.pending.push([g.q, g.frames.length - 1]);
+              g.q = null;
+            }
+            while (g.pending.length && gl.getQueryParameter(g.pending[0][0], gl.QUERY_RESULT_AVAILABLE)) {
+              const [q, i] = g.pending.shift();
+              const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+              const ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+              if (i >= 0 && !disjoint) g.frames[i][11] = ns / 1e6;
+              gl.deleteQuery(q);
+            }
+            if (g.pending.length < 8) {
+              g.q = gl.createQuery();
+              gl.beginQuery(ext.TIME_ELAPSED_EXT, g.q);
+            }
+          }
+        };
+        const raf = w.requestAnimationFrame.bind(w);
+        w.requestAnimationFrame = (cb) =>
+          raf((t) => {
+            if (t !== g.t) flush(t);
+            const a = performance.now();
+            try {
+              cb(t);
+            } finally {
+              g.cur.js += performance.now() - a;
+              g.cur.cbs++;
+            }
+          });
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+          const c = getContext.call(this, kind, ...rest);
+          if (c && kind === 'webgl2' && !g.gl) {
+            g.gl = c;
+            g.ext = c.getExtension('EXT_disjoint_timer_query_webgl2');
+          }
+          return c;
+        };
+        const P = WebGL2RenderingContext.prototype;
+        const wrap = (o, name, count) => {
+          const f = o[name];
+          if (typeof f !== 'function') return;
+          o[name] = function (...a) {
+            count(a);
+            return f.apply(this, a);
+          };
+        };
+        const bytesOf = (v) => (v && typeof v === 'object' && 'byteLength' in v ? v.byteLength : 0);
+        for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) wrap(P, n, () => g.cur.draws++);
+        wrap(P, 'bufferData', (a) => (g.cur.buf += typeof a[1] === 'number' ? 0 : bytesOf(a[1])));
+        wrap(P, 'bufferSubData', (a) => {
+          const v = a[2];
+          const per = v && v.BYTES_PER_ELEMENT ? v.BYTES_PER_ELEMENT : 1;
+          g.cur.buf += a.length >= 5 && a[4] > 0 ? a[4] * per : a.length >= 4 ? bytesOf(v) - (a[3] ?? 0) * per : bytesOf(v);
+        });
+        const texCount = (a) => {
+          const src = a[a.length - 1];
+          if (src && typeof src === 'object' && !('byteLength' in src) && 'width' in src) {
+            g.cur.texSrc += (src.width || 0) * (src.height || 0) * 4;
+            g.cur.texSrcN++;
+          } else {
+            g.cur.tex += bytesOf(a.find((x) => x && typeof x === 'object' && 'byteLength' in x));
+          }
+        };
+        for (const n of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D']) wrap(P, n, texCount);
+        wrap(P, 'compileShader', () => g.cur.compiles++);
+        wrap(P, 'linkProgram', () => g.cur.links++);
+        const C = CanvasRenderingContext2D.prototype;
+        wrap(C, 'putImageData', (a) => (g.cur.put += (a[0]?.width ?? 0) * (a[0]?.height ?? 0)));
+        wrap(C, 'drawImage', () => g.cur.img++);
+      }
+      // (Platform 28) How late each mouse movement reached the page (its queueing behind long frames), for --turn.
+      w.__speed.input = [];
+      window.addEventListener('pointermove', (e) => w.__speed.input.push([performance.now(), performance.now() - e.timeStamp]), true);
       let last = 0;
       const tick = (t) => {
         if (w.__speed.done && last) {
@@ -288,8 +382,24 @@ try {
     }
     // (Platform 25) --gc: every garbage collection pause on the page's main thread in the moving window (a trace).
     const gcTrace = flags.gc ? await startGcTrace(await ctx.newCDPSession(page)) : null;
-    await page.waitForTimeout(seconds * 1000);
+    // (Platform 28) --cpu: each thread's own processor time in the window (tools/lib/cpu-trace.mjs).
+    const cpuTrace = flags.cpu ? await startCpuTrace(await ctx.newCDPSession(page)) : null;
+    if (flags.turn) {
+      // (Platform 28) `--turn v`: while she sails, the mouse swept left and right across the screen at v CSS pixels a
+      // second (no button: at the helm the view follows the mouse), 1200 pixels each way (180° at the helm's 0.15° a
+      // pixel), as real input events from outside the page, each sent when the last was taken.
+      const v = Number(flags.turn) > 0 ? Number(flags.turn) : 600;
+      const x0 = (width - 1200) / 2, y = height / 2;
+      await page.mouse.move(x0, y);
+      const t0 = Date.now();
+      while (Date.now() - t0 < seconds * 1000) {
+        const d = (((Date.now() - t0) / 1000) * v) % 2400;
+        await page.mouse.move(x0 + (d < 1200 ? d : 2400 - d), y + Math.sin((Date.now() - t0) / 900) * 60);
+        await new Promise((r) => setTimeout(r, 4));
+      }
+    } else await page.waitForTimeout(seconds * 1000);
     if (gcTrace) console.log('  ' + gcSummary(await gcTrace.stop()));
+    if (cpuTrace) console.log('  ' + cpuSummary(await cpuTrace.stop()));
     if (alloc) {
       const { profile } = await alloc.send('HeapProfiler.stopSampling');
       // (Platform 25) --save-profile dir: the allocation profile kept too (<label>-<scene>.heapprofile, tools/alloc-callers.mjs reads it).
@@ -349,6 +459,29 @@ try {
         `  sailing (${r.sailOk ? 'course set' : 'NO COURSE'}, now at ${r.boat}): ${gs.length} frames, median ${pct(gs, 0.5).toFixed(1)} p95 ${pct(gs, 0.95).toFixed(1)} p99 ${pct(gs, 0.99).toFixed(1)} worst ${Math.max(...gs).toFixed(0)} ms, over 25: ${gs.filter((x) => x > 25).length}, over 50: ${gs.filter((x) => x > 50).length}` +
           ` | worst: ${[...sail].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([t, d]) => `${d.toFixed(0)}@${((t - sailFrom) / 1000).toFixed(1)}s`).join(' ')}`,
       );
+      if (flags.gl) {
+        const { frames: fs_, input } = await page.evaluate((from) => ({ frames: window.__gl.frames.filter((f) => f[0] >= from), input: window.__speed.input.filter((x) => x[0] >= from).map((x) => x[1]) }), sailFrom);
+        const col = (i) => fs_.map((f) => f[i]);
+        const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+        const MB = (b) => (b / 1048576).toFixed(1);
+        const js = col(1), gpu = col(11).filter((x) => x >= 0);
+        const n = fs_.length || 1;
+        console.log(
+          `  frame work (${fs_.length} frames): js median ${pct(js, 0.5).toFixed(1)} p95 ${pct(js, 0.95).toFixed(1)} worst ${Math.max(...js).toFixed(0)} ms, over 16: ${js.filter((x) => x > 16).length}, over 25: ${js.filter((x) => x > 25).length}` +
+            ` | gpu ${gpu.length ? `median ${pct(gpu, 0.5).toFixed(2)} p95 ${pct(gpu, 0.95).toFixed(2)} worst ${Math.max(...gpu).toFixed(1)} ms (${gpu.length} timed)` : 'not timed'}` +
+            ` | draws median ${pct(col(2), 0.5)} p95 ${pct(col(2), 0.95)}` +
+            ` | buffers ${MB(sum(col(3)) / n)} MB/frame (${MB(sum(col(3)))} MB)` +
+            ` | textures ${MB(sum(col(4)) / n)} MB/frame, from canvas/image ${sum(col(6))} (${MB(sum(col(5)))} MB, in ${col(6).filter((x) => x > 0).length} frames)` +
+            ` | compiles ${sum(col(7))} links ${sum(col(8))} (in ${col(8).filter((x) => x > 0).length} frames)` +
+            ` | 2d putImageData ${(sum(col(9)) / 1e6).toFixed(2)} Mpx, drawImage ${sum(col(10))}` +
+            ` | mouse late: ${input.length ? `median ${pct(input, 0.5).toFixed(1)} p95 ${pct(input, 0.95).toFixed(1)} worst ${Math.max(...input).toFixed(0)} ms (${input.length})` : 'none'}`,
+        );
+        if (flags['gl-json']) {
+          const dir = path.resolve(ROOT, String(flags['gl-json']));
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, `${label}-${name}.json`), JSON.stringify({ frames: fs_, input, from: sailFrom }));
+        }
+      }
     }
     if (shots) await page.screenshot({ path: path.join(shots, `${label}-${name}.png`) });
     if (flags.memory) {

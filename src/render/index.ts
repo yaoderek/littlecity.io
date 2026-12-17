@@ -478,9 +478,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // (World 10) The Empire's chart (a map wider than the Free build's island) draws its sea by depth: its surface
   // shaders are made with SEA_DEPTH from the start (one program, never a second), the Free build's are as ever.
   const seaDepthOn = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  // (Platform 28) …and with the opening's storm compiled in (SEA_STORM, shaders/storm.ts) as they are made: the very
+  // programs of before at the start. Once the storm is not told they wear their twins without it (`stormCode`).
   const surfaceMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    ...(seaDepthOn ? { defines: { SEA_DEPTH: 1 } } : {}),
+    ...(seaDepthOn ? { defines: { SEA_DEPTH: 1, SEA_STORM: 1 } } : {}),
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -490,7 +492,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // so the rest of the year pays nothing for it.
   const bareMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { BARE: 1, ...(seaDepthOn ? { SEA_DEPTH: 1 } : {}) },
+    defines: { BARE: 1, ...(seaDepthOn ? { SEA_DEPTH: 1, SEA_STORM: 1 } : {}) },
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -501,7 +503,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // (Home 14: the Empire's also lift what floats on the sea with the opening's storm, SEA_FLOAT: shaders/storm.ts.)
   const moverMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { EDGECUT: 1, ...(seaDepthOn ? { SEA_FLOAT: 1 } : {}) },
+    defines: { EDGECUT: 1, ...(seaDepthOn ? { SEA_FLOAT: 1, SEA_STORM: 1 } : {}) },
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -2205,6 +2207,58 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return true;
   };
 
+  /**
+   * (Platform 28) The opening's storm in the sea's materials (shaders/storm.ts): compiled in while it is told, out
+   * while it is not. Always in, it cost the card about half as much again for the sea's shading every frame of play
+   * (sailing at 1440 × 900: 12 ms a frame became 18), though nothing was drawn by it. The materials are made with it
+   * (the programs of before, compiled at the start); with no storm told, each one's twin without it is built in the
+   * background (`calm`), and only once all are built do the materials change to them, so no frame waits on a compile
+   * and none looks different (nothing told, nothing drawn). Both twins are kept (`keep`), so a change either way later
+   * finds its program built. Where programs cannot be built in the background the storm's code stays in, as before.
+   */
+  let stormCode = seaDepthOn;
+  const stormKept = new Map<THREE.RawShaderMaterial, { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial }>();
+  const stormMaterials = (): THREE.RawShaderMaterial[] => [surfaceMaterial, bareMaterial, moverMaterial, ...(persp ? [persp.surface, persp.bare, persp.movers] : [])];
+  const withStorm = (defines: Record<string, unknown>, on: boolean): Record<string, unknown> => {
+    const d = { ...defines };
+    if (on) d.SEA_STORM = 1;
+    else delete d.SEA_STORM;
+    return d;
+  };
+  const keepStorm = (m: THREE.RawShaderMaterial): { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial } => {
+    let k = stormKept.get(m);
+    if (!k) {
+      const twin = (on: boolean): THREE.RawShaderMaterial => {
+        const c = m.clone();
+        c.uniforms = m.uniforms;
+        c.defines = withStorm(m.defines, on);
+        return c;
+      };
+      k = { calm: twin(false), stormy: twin(true) };
+      stormKept.set(m, k);
+      // Built where they wait for nothing (a program is keyed by its shaders and defines alone: the very ones the
+      // materials will find); kept from then on, never drawn.
+      void renderer.compileAsync(new THREE.Scene().add(screenMesh(k.calm), screenMesh(k.stormy)), camera).catch(() => undefined);
+    }
+    return k;
+  };
+  const built = (m: THREE.Material): boolean => {
+    const program = (renderer as unknown as { properties: Properties }).properties.get(m).currentProgram;
+    return !!program && program.isReady();
+  };
+  function stormCodeStep(told: boolean): void {
+    if (!seaDepthOn || told === stormCode || starting) return;
+    if (!told && !buildsAhead) return;
+    const mats = stormMaterials();
+    const twins = mats.map(keepStorm);
+    if (!told && !twins.every((k) => built(k.calm))) return;
+    stormCode = told;
+    for (const m of mats) {
+      m.defines = withStorm(m.defines, told);
+      m.needsUpdate = true;
+    }
+  }
+
   let drawCalls = 0;
   let triangles = 0;
 
@@ -2608,6 +2662,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     render(signals: Signals) {
       // Packed: nothing is drawn, and nothing waited for, until the first frame's shaders are built.
       if (!shadersReady()) return;
+      // (Sea 26, Platform 28) The helm chart's picture read back, if the card is done with it: first, before this frame draws.
+      chartWin?.begin(renderer);
       // A style value changed (the tuning panel, the gallery's sliders): redraw the town with it,
       // whether or not anyone calls setTown again.
       if (shape && styleVersion() !== seenStyle) {
@@ -2961,6 +3017,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // (Home 14) The opening's storm, while it is told.
         stormRows(seaStorm(), su.uStorm.value);
         cu.uStormSea.value.z = seaStorm() ? 1 : 0;
+        stormCodeStep(seaStorm() !== null);
       }
 
       renderer.info.reset();
@@ -3032,8 +3089,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           markList = marksOfMask(mistMask);
         }
         wm.pass.stepFor(MAP_PAINT_MS);
-        // (Sea 26) The helm's small chart, from the same painting, when it was asked for.
-        chartWin?.step(renderer, wm.pass);
+        // (Sea 26) The helm's small chart, from the same painting, when it was asked for. (Platform 28: drawn in a
+        // corner of the page's own buffer when this frame's picture will cover it all after: the 3D view, no map.)
+        chartWin?.step(renderer, wm.pass, flatPass === null && (lens !== null || flatFade(mapSw.k) <= 0));
       }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(mapSw.k);

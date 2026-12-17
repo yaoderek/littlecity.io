@@ -1,7 +1,8 @@
 // (Home 14) The opening's storm sea in the surface shader: the sea itself rising and falling in long swells, a great
 // wave, and its white water running up the strand. Compiled only into the Empire's materials (every hook in
 // surface.ts is inside `#ifdef SEA_DEPTH`, or `SEA_FLOAT` for the movers' material): Free build never compiles a line of it. Nothing told
-// (render/sea-storm.ts), nothing drawn: every hook is behind `uStorm[0].w + uStorm[1].w > 0`.
+// (render/sea-storm.ts), nothing drawn: every hook is behind `uStorm[0].w + uStorm[1].w > 0`. (Platform 28) And
+// the hooks are compiled in only while the storm is told (SEA_STORM): render/index.ts `stormCode`.
 //
 // The water's height is one function of a place and the storm's clock (`stormLift`), read three times:
 //   the vertex stage   lifts the sea's own sheet by it (src/gen/terrain: the sheet is gridded, four to a column),
@@ -46,7 +47,14 @@ uniform vec4 uStorm[5];
 // first swell's turn the point is (radians; a crest at every whole turn).
 vec3 gStorm;
 float gStormTurn;
+// (Platform 28) Compiled in only while the storm is told (SEA_STORM, render/index.ts \`stormCode\`): with it always in,
+// though nothing was told, the sea's shading cost the card half as much again every frame (its derivatives and
+// registers are paid whether the storm stands or not). Without it the very same picture: nothing told, nothing drawn.
+#ifdef SEA_STORM
 bool stormOn(){ return uStorm[0].w + uStorm[1].w > 0.0; }
+#else
+bool stormOn(){ return false; }
+#endif
 // One swell's shape through its turn: a peaked crest and a long trough, its face steeper than its back (0 to 1).
 // (Never the root of a hair less than nothing, at a trough's very bottom: a point of the sheet lost was a hole in the sea.)
 float stormWave(float th){ float s = max(0.0, 0.5 + 0.5 * cos(th + 0.45 * (1.0 - cos(th)))); return s * sqrt(s); }
