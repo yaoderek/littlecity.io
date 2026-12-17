@@ -25,6 +25,7 @@ import { spoutMesh } from '@/life/mischief/meshes';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { fly, place } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
+import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { hullOnSlip, onSlip, slipPose } from '@/life/town/chains/shipyard';
 import { buildSteps, stageMesh, type YardKind } from '@/parts/actors/ships/build-stages';
 import { craneMesh, sailMesh, signMesh, timberMesh, waysMesh } from '@/parts/lights/shipyard-pieces';
@@ -268,7 +269,7 @@ function stepYard(st: State, d: Drawn, dt: number): void {
     d.hull?.h.release();
     d.hull = null;
     d.launch = { ship: pending.ship, hull: dr.hull, scale: dr.scale, look: lookOf(pending.ship), body: null, u: hullOnSlip(dr.hull, dr.scale).u0, v: 0, t: 0, phase: 'clear', splashed: false };
-    d.launch.body = new ShipBody(st.stage, dr.hull, d.launch.look, slipPose(g, dr.hull, d.launch.u, st.m, dr.scale), 0);
+    d.launch.body = new ShipBody(st.stage, dr.hull, d.launch.look, slipPose(g, dr.hull, d.launch.u, st.m, dr.scale), 0, { style: EMPIRE_STYLE.hers });
     d.launch.body.setAll(0);
     d.launch.body.pose(st.m, 0, dr.scale);
   }
@@ -293,7 +294,7 @@ function stepYard(st: State, d: Drawn, dt: number): void {
     }
     d.hull?.h.release();
     const m = slipPose(g, dr.hull, hullOnSlip(dr.hull, dr.scale).u0, st.m, dr.scale);
-    d.hull = { ship: on.id, step, name, h: st.stage.spawnMesh(stageMesh(dr.hull, lookOf(on.id), step), m) };
+    d.hull = { ship: on.id, step, name, h: st.stage.spawnMesh(stageMesh(dr.hull, lookOf(on.id), step, EMPIRE_STYLE.hers), m) };
   }
 }
 

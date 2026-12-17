@@ -9,6 +9,8 @@ import type { ColorInput, MeshBuilder } from '@/gen/mesh';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { face, stick } from '../boats/hull';
 import { ball } from '../kit';
+import { livery } from './empire/livery';
+import { empireStyleOf } from './empire/style';
 import { shipPaint } from './paint';
 
 /**
@@ -37,7 +39,9 @@ export const flag = definePart({
   build(item, ctx) {
     const b = ctx.mesh();
     const look = Math.abs(Math.round(item.params?.look ?? 0));
-    const paint = shipPaint(look);
+    // (Look 02) A ship of the Empire flies its side's colours, one design to a side.
+    const style = empireStyleOf(item.params, look);
+    const paint = style ? livery(style) : shipPaint(look);
     const [field, charge] = paint.flag;
     const length = item.params?.length ?? 1;
     b.setSway((_x, _y, z) => Math.min(1, Math.max(0, z / length)) ** 0.8 * 0.9).setInk('flag');
@@ -45,7 +49,7 @@ export const flag = definePart({
       const h = length * 0.66;
       // The staff is drawn here: it turns with the flag, about its own axis.
       b.with({ color: RAMPS.wood[1]!, ink: 'staff', sway: 0 }, () => b.lathe([[0.022, -0.72], [0.016, 0.02], [0.03, 0.04], [0, 0.07]], { segments: 6 }));
-      const design = rand(look, 'ensign') * 3;
+      const design = style ? [0, 0, 2.5, 1.5, 0, 1.5, 0][style]! : rand(look, 'ensign') * 3;
       flagCloth(b, length, 5, 4, () => 0, () => -h, (i, j) => {
         if (design < 1) return j === 1 || j === 2 ? charge : field; // a band across
         if (design < 2) return i === 1 || j === 1 || j === 2 && i === 1 ? charge : field; // a cross near the hoist

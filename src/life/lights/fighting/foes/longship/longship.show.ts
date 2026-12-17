@@ -18,6 +18,10 @@ import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { mulInto, place } from '@/life/motion/pose';
 import { Figure, rowing } from '@/life/raid/figure';
 import { Vessel } from '@/life/raid/vessel';
+import { canvasShape, newCanvas, trimCanvas, type Canvas } from '@/life/lights/sea/canvas';
+
+/** (Look 02) Its sail's shape, read afresh each frame. */
+const SHAPE = { belly: 1, swing: 0 };
 import { swivelGunMesh } from '@/parts/lights/battle';
 import { BARBARIANS } from '@/parts/people/barbarian';
 import fleet, { FLEET_GUN } from '../../fleet/fleet.rules';
@@ -44,6 +48,8 @@ interface Drawn {
   stroke: number;
   /** Seconds since it was sunk (null: afloat). */
   sunk: number | null;
+  /** (Look 02) Its sail's fill, as every sail of the Empire's (../../../sea/canvas.ts). */
+  canvas: Canvas;
 }
 
 interface State {
@@ -60,7 +66,7 @@ function drawnOf(st: State, id: string, n: number): Drawn {
   const v = new Vessel(st.stage, 'ship', SIZE, n % 4, (n * 0.37) % 1);
   v.fx = st.stage;
   const crew = [0, 1, 2].map((i) => new Figure(st.stage, 140 + n * 7 + i, i === 0 ? 'chief' : BARBARIANS[(n + i) % 8]!, `longship-${id}-${i}`));
-  return { v, crew, gun: st.stage.spawnMesh(swivelGunMesh(), HIDDEN), was: null, way: 0, stroke: 0, sunk: null };
+  return { v, crew, gun: st.stage.spawnMesh(swivelGunMesh(), HIDDEN), was: null, way: 0, stroke: 0, sunk: null, canvas: newCanvas(n + 11) };
 }
 
 function release(d: Drawn): void {
@@ -110,7 +116,10 @@ export default defineSystem<State>({
           v.list = i % 2 ? 1 : -1;
           v.sink = s.sunk ? 0.12 + 0.88 * down : s.taken >= 2 ? 0.16 : 0;
           v.sail = s.sunk ? Math.max(0, v.sail - dt) : Math.min(1, v.sail + dt * 0.5);
-          v.fill = 0.75;
+          // (Look 02) Its sail fills with the wind on its quarter and its way, breathes, and luffs headed up or stopping.
+          const w = signals.wind(s.x, s.z);
+          trimCanvas(d.canvas, dt, w.dirX * Math.sin(v.yaw) + w.dirZ * Math.cos(v.yaw), w.strength, d.way);
+          v.fill = Math.max(0.2, canvasShape(d.canvas, signals.time.seconds, SHAPE).belly) * 0.85;
           v.rowing = s.sunk ? Math.max(0, v.rowing - dt * 2) : Math.max(0.15, d.way);
           d.stroke = (d.stroke + dt * (0.35 + d.way * 0.6)) % 1;
           v.stroke = d.stroke;

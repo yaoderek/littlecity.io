@@ -27,6 +27,7 @@ const STEADY: number[] = new Array<number>(16).fill(0);
 import { raidsOf } from '@/life/raid/raids';
 import { fleetPose as battlePose } from '../fighting/fleet/afloat';
 import { ShipBody } from '@/life/ships/body';
+import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import { HULL, hullGap, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
@@ -337,7 +338,7 @@ function plyPose(d: Drawn): Pose {
 function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
   const dr = drawingOf(kind);
   const a = st.show!.director.take(id);
-  const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0);
+  const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0, { style: EMPIRE_STYLE.hers });
   const d: Drawn = {
     id, kind, scale: dr.scale, body,
     x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, speed: 0,

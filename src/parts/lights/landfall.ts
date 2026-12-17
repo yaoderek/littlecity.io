@@ -175,7 +175,8 @@ export function skiffMesh(): MeshData {
     const b = new MeshBuilder({ ink: 'lights-skiff' });
     b.at(scaling(SKIFF_SCALE), () => {
       const spec = { ...hopeSpec(), sole: 0.05 };
-      const hull = drawHull(b, spec, { bottom: PALETTE.redDark, topsides: PALETTE.white, strake: RAMPS.roof[0]!, rail: RAMPS.wood[5]!, inside: RAMPS.wood[2]!, sole: RAMPS.wood[3]! });
+      // (Look 02) Painted as every ship of hers: the Hope's blue topsides and cream strake.
+      const hull = drawHull(b, spec, { bottom: PALETTE.redDark, topsides: RAMPS.roof[1]!, strake: RAMPS.wall[5]!, rail: RAMPS.wood[5]!, inside: RAMPS.wood[2]!, sole: RAMPS.wood[3]! });
       b.with({ color: RAMPS.wood[4]!, ink: 'thwarts' }, () => {
         for (const t of [0.22, 0.45, 0.68]) thwart(b, hull, t, 0.05, hull.sheer(t) - 0.03);
       });

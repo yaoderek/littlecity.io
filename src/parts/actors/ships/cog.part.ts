@@ -15,7 +15,10 @@
 import { definePart } from '@/gen/api';
 import type { ColorInput, MeshBuilder } from '@/gen/mesh';
 import { RAMPS } from '@/style/palette';
-import { drawShipHull, wale, type ShipHull } from './hull';
+import { finishShip } from './empire/finish';
+import { livery } from './empire/livery';
+import { empireStyleOf } from './empire/style';
+import { drawShipHull, shipShape, wale, type ShipHull } from './hull';
 import { drawMast, lantern, line, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
 import { onMast, rigOf, type ShipRig } from './rig';
@@ -54,16 +57,21 @@ function castle(b: MeshBuilder, hull: ShipHull, t0: number, t1: number, w: numbe
   });
 }
 
-export function drawCog(b: MeshBuilder, rig: ShipRig, paint: ShipPaint): void {
+/** (Look 02) A cog's paint changes: its boot stripe and its lower wale. */
+export const COG_BANDS = { boot: 0.06, wale: [0.27, 0.32] } as const;
+
+/** `empire`: (Look 02) drawn in the Empire's livery: her paint on the planking itself, the castles in her strake's colour. */
+export function drawCog(b: MeshBuilder, rig: ShipRig, paint: ShipPaint, empire = false): void {
   // A cog is planked wood all over; its colour is in its castles and its sail.
-  const wood: ShipPaint = { ...paint, upper: RAMPS.wood[0]!, hull: RAMPS.wood[3]!, wale: RAMPS.wood[7]!, rail: RAMPS.wood[5]!, bulkhead: RAMPS.wood[2]! };
-  const hull = drawShipHull(b, rig.spec, wood, { boot: 0.06, wale: [0.27, 0.32], waleOut: 0.03 });
+  const wood: ShipPaint = empire ? paint : { ...paint, upper: RAMPS.wood[0]!, hull: RAMPS.wood[3]!, wale: RAMPS.wood[7]!, rail: RAMPS.wood[5]!, bulkhead: RAMPS.wood[2]! };
+  const hull = drawShipHull(b, rig.spec, wood, { ...COG_BANDS, waleOut: 0.03 });
   wale(b, hull, 0.47, 0.52, 0.026, 0.02, 0.96, RAMPS.wood[7]!, 'wale2');
 
   // The castles, aft and forward.
   const aftW = hull.outer(0.1, 0.95) + 0.06;
-  castle(b, hull, 0, 0.23, aftW, 0.3, paint.upper, paint.wale, 'aftcastle');
-  castle(b, hull, 0.82, 0.97, hull.outer(0.86, 0.9) + 0.04, 0.24, paint.upper, paint.wale, 'forecastle');
+  const merlons = empire ? paint.trim : paint.wale;
+  castle(b, hull, 0, 0.23, aftW, 0.3, paint.upper, merlons, 'aftcastle');
+  castle(b, hull, 0.82, 0.97, hull.outer(0.86, 0.9) + 0.04, 0.24, paint.upper, merlons, 'forecastle');
   // A door into the aft castle from the waist.
   b.with({ color: paint.port, ink: 'door' }, () => {
     const z = hull.z(0.21, 0.6) + 0.012;
@@ -112,7 +120,13 @@ export default definePart({
   build(item, ctx) {
     const look = Math.abs(Math.round(item.params?.look ?? 0));
     const b = ctx.mesh();
-    drawCog(b, rigOf('cog', look), shipPaint(look, 'cog'));
+    const style = empireStyleOf(item.params, look);
+    if (style) {
+      // (Look 02) The Empire's ship style in its side's livery (./empire).
+      const rig = rigOf('cog', look), liv = livery(style);
+      drawCog(b, rig, liv, true);
+      finishShip(b, shipShape(rig.spec), liv, COG_BANDS, { anchor: [0.86, 0.34], stern: [0.66, 2, 0.1] });
+    } else drawCog(b, rigOf('cog', look), shipPaint(look, 'cog'));
     return { mesh: b.build(), animated: true };
   },
 });

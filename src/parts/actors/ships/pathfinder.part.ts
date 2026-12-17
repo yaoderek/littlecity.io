@@ -8,16 +8,23 @@
 
 import { definePart } from '@/gen/api';
 import { RAMPS } from '@/style/palette';
-import { drawShipHull, wale } from './hull';
+import { finishShip } from './empire/finish';
+import { livery } from './empire/livery';
+import { empireStyleOf } from './empire/style';
+import { drawShipHull, shipShape, wale } from './hull';
 import { drawMast, lantern, line, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
 import { onMast, rigOf, type ShipRig } from './rig';
 
-export function drawPathfinder(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint): void {
+/** (Look 02) A pathfinder's paint changes: its boot stripe and its wale. */
+export const PATHFINDER_BANDS = { boot: 0.05, wale: [0.22, 0.27] } as const;
+
+/** `empire`: (Look 02) drawn in the Empire's livery: her paint on her planking, the band under her rail in its trim. */
+export function drawPathfinder(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint, empire = false): void {
   // Light, pale wood; her colour in the band under the rail.
-  const light: ShipPaint = { ...paint, hull: RAMPS.wood[1]!, wale: RAMPS.wood[5]!, rail: RAMPS.wood[5]!, bulkhead: RAMPS.wood[2]! };
-  const hull = drawShipHull(b, rig.spec, light, { boot: 0.05, wale: [0.22, 0.27], waleOut: 0.025 });
-  wale(b, hull, 0.38, 0.42, 0.02, 0.03, 0.95, paint.upper, 'band');
+  const light: ShipPaint = empire ? paint : { ...paint, hull: RAMPS.wood[1]!, wale: RAMPS.wood[5]!, rail: RAMPS.wood[5]!, bulkhead: RAMPS.wood[2]! };
+  const hull = drawShipHull(b, rig.spec, light, { ...PATHFINDER_BANDS, waleOut: 0.025 });
+  wale(b, hull, 0.38, 0.42, 0.02, 0.03, 0.95, empire ? paint.trim : paint.upper, 'band');
 
   // The rudder on the sternpost; the stem rising to the lantern's post.
   b.with({ color: RAMPS.wood[7]!, ink: 'rudder' }, () => {
@@ -55,7 +62,13 @@ export default definePart({
   build(item, ctx) {
     const look = Math.abs(Math.round(item.params?.look ?? 0));
     const b = ctx.mesh();
-    drawPathfinder(b, rigOf('pathfinder', look), shipPaint(look, 'cog'));
+    const style = empireStyleOf(item.params, look);
+    if (style) {
+      // (Look 02) The Empire's ship style in its side's livery (./empire).
+      const rig = rigOf('pathfinder', look), liv = livery(style);
+      drawPathfinder(b, rig, liv, true);
+      finishShip(b, shipShape(rig.spec), liv, PATHFINDER_BANDS, { anchor: [0.88, 0.28], stern: [0.5, 2, 0.08] });
+    } else drawPathfinder(b, rigOf('pathfinder', look), shipPaint(look, 'cog'));
     return { mesh: b.build(), animated: true };
   },
 });

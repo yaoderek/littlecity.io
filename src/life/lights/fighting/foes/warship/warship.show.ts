@@ -1,6 +1,7 @@
 // (Sea 22) The man-o'-war as it is seen, drawn from its rules (./warship.rules.ts) and nothing else: a galleon's
 // hull and rig in a dark war livery (WARSHIP_LOOK), riding the swell and leaving a wake as it hunts. At its last
-// ball it settles by the stern, lists and goes under in DOWN seconds. Caps: four.
+// ball it settles by the stern, lists and goes under in DOWN seconds. Caps: four. (Look 02) Drawn in the Empire's ship
+// style in its war livery (tar black, oxblood, a gilt wale), its canvas filling as hers does.
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
@@ -11,7 +12,9 @@ import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import { drawingOf } from '@/life/lights/ships/director';
 import { fly } from '@/life/motion/pose';
+import { billowSails } from '@/life/lights/ships/billow';
 import { ShipBody } from '@/life/ships/body';
+import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import warship from './warship.rules';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
 
@@ -55,7 +58,7 @@ export default defineSystem<State>({
       const [fx, fz] = directionOf(s.heading);
       const yaw = Math.atan2(fx, fz);
       if (!d) {
-        d = { body: new ShipBody(st.stage, 'galleon', WARSHIP_LOOK, HIDDEN, 0), x: s.x, z: s.z, yaw, swell: { heave: 0, roll: 0, pitch: 0 }, sink: 0, wake: 0, m: new Array<number>(16).fill(0) };
+        d = { body: new ShipBody(st.stage, 'galleon', WARSHIP_LOOK, HIDDEN, 0, { style: EMPIRE_STYLE.war }), x: s.x, z: s.z, yaw, swell: { heave: 0, roll: 0, pitch: 0 }, sink: 0, wake: 0, m: new Array<number>(16).fill(0) };
         d.body.setAll(1);
         st.ships.set(id, d);
       }
@@ -76,7 +79,12 @@ export default defineSystem<State>({
       const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw), mid = hullMiddleOf('galleon');
       const k = d.sink;
       fly(d.x - sin * mid, SEA_Y + d.swell.heave * 0.5 - k * k * 3.2, d.z - cos * mid, d.yaw, d.swell.pitch * 0.5 - k * 0.3, d.swell.roll * 0.5 + k * 0.45, scale, d.m);
-      d.body.pose(d.m, d.yaw + 1.2, scale);
+      // (Look 02) Its canvas trimmed to the wind and filling as hers does (her billow), drawn in the war livery.
+      const w = signals.wind(d.x, d.z);
+      d.body.setAll(s.sunk ? 0 : 1);
+      d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, 1.2);
+      d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), scale);
+      billowSails(d.body, d.m, 1, w.dirX * sin + w.dirZ * cos, w.strength, dt > 0 ? Math.min(1, moved / dt / 2) : 0, dt, t, 71);
     }
     for (const [id, d] of st.ships) {
       if (live.has(id)) continue;
