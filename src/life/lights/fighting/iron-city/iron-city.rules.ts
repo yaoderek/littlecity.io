@@ -8,8 +8,8 @@
 //            off it (`shieldWith`: no blast, a puff high over it). When the gate's last gun falls the boom goes
 //            (`boom` is 'down': the drawing blows each of its timbers apart, ./iron-city.show.ts) and the gate's stores
 //            float out (STORES).
-//   fleet    the walls' squadron of the Iron Fleet: sink it (n of m). The city calls it to her the first time each
-//            sortie she comes within CALL columns of the city's middle.
+//   fleet    the walls' squadron of the Iron Fleet: sink it (n of m). It steams round the walls; the first gun of the
+//            city she brings down in a sortie (within CALL columns of its middle), the city calls it to her.
 //   inner    the inner ring's eight guns, out of her reach from the sea outside the wall: from the lagoon, past the
 //            boom. When they are silenced the city is conquered (../conquest: the inner ring is the wonder's own guns)
 //            and its light, the Iron Light, is hers to light (the guns' rules' guard on `wonder-iron-city`).
@@ -37,7 +37,7 @@ import { IRON_IDS } from './iron-guns';
 export const SIEGE = {
   /** Columns from the city's middle within which she has sighted it (its outer wall stands at 47; its guns see 28-32 past it). */
   sight: 96,
-  /** Within this of its middle the city calls its walls' squadron to her, once a sortie. */
+  /** Within this of its middle a sortie is hers: the first gun of the city she brings down calls its walls' squadron. */
   call: 84,
   /** Her ball within this of a timber of the standing boom rings off it. */
   boom: 1.6,
@@ -59,7 +59,7 @@ export interface SiegeBag {
 }
 
 export interface SiegeTold {
-  what: 'seen' | 'boom' | 'won';
+  what: 'seen' | 'boom' | 'won' | 'called';
   at: number;
   /** The plate: ships of hers it reached. */
   n?: number;
@@ -98,8 +98,8 @@ export default defineRules<SiegeBag, Siege>({
     const boom = city ? boomCells().map((c) => ({ x: city.x0 + c.x + 0.5, z: city.z0 + c.z + 0.5 })) : [];
     const mouth = city ? { x: city.x0 + GATE_X[0] - 4, z: city.z0 + MZ } : null;
     let told: SiegeTold[] = [];
-    /** She is near the city this sortie (the walls' squadron called): not saved. */
-    let near = false;
+    /** She is near the city this sortie, and its guns standing when she came (0: the walls' squadron called): not saved. */
+    let near = false, standing = 0;
     const tell = (what: SiegeTold['what'], n?: number): void => void told.push({ what, at: s.played, ...(n === undefined ? {} : { n }) });
 
     const holds = (): boolean => !bag.boom;
@@ -182,11 +182,15 @@ export default defineRules<SiegeBag, Siege>({
           tell('seen');
           changed = true;
         }
-        // The city calls its walls' squadron to her once each sortie she comes near.
-        if (d <= SIEGE.call && !near) {
-          near = true;
-          const her = ships.find((o) => o.helm) ?? ships[0];
-          if (her) ironFleetOf(ctx)?.call(her.x, her.z, 'walls');
+        // The first of its guns she brings down in a sortie, the city calls its walls' squadron to her.
+        const up = gunsStanding(ctx, IRON_IDS.gate) + gunsStanding(ctx, IRON_IDS.wall) + gunsStanding(ctx, IRON_IDS.inner);
+        if (d <= SIEGE.call) {
+          if (!near) [near, standing] = [true, up];
+          else if (up < standing && standing > 0) {
+            standing = 0;
+            const her = ships.find((o) => o.helm) ?? ships[0];
+            if (her && ironFleetOf(ctx)?.call(her.x, her.z, 'walls')) tell('called');
+          }
         } else if (d > SIEGE.call + 40) near = false;
         // The gate's last gun down: the boom goes, the gate's stores float out.
         if (!bag.boom && gateFallen()) {

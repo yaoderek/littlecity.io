@@ -18,7 +18,8 @@
 // Blocks: ../../wreckage). So she chisels a squadron down over sorties.
 //
 // Its bag (`state.content['iron-fleet']`): the squadrons (route, berth, waters, leg, a call), each ship (kind, squadron,
-// slot, where, bow, hits taken, sunk, what it is about), whether the world's were laid. A broken bag reads empty.
+// slot, where, bow, hits taken, sunk, what it is about), whether the world's were laid (and a scene's ask to lay them
+// out of its way). A broken bag reads empty.
 
 import { rand } from '@/core/rand';
 import { SEA_Y } from '@/core/grid';
@@ -103,6 +104,8 @@ export interface Squadron {
 
 export interface IronBag {
   laid: boolean;
+  /** A prepared scene asked for the squadrons out of its way before they were laid: done when they are. */
+  stand?: boolean;
   squadrons: Record<string, Squadron>;
   ships: Record<string, IronShip>;
 }
@@ -219,15 +222,13 @@ export default defineRules<IronBag, IronFleet>({
       const r = readShip(s);
       if (r && squadrons[r.squadron]) ships[id] = r;
     }
-    return { laid: o.laid === true, squadrons, ships };
+    return { laid: o.laid === true, squadrons, ships, ...(o.stand === true ? { stand: true } : {}) };
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
     let told: IronTold[] = [];
     let claims: FoeClaim[] = [];
     let mends = 0;
-    /** A prepared scene asked for the squadrons out of the way before they were laid. */
-    let standing = false;
     let firstSeen = Object.values(bag.squadrons).length > 0 && Object.values(bag.ships).some((sh) => sh.taken > 0 || sh.sunk);
     const tell = (what: IronTold['what'], ship: string | null, squadron: string | null, x: number, z: number): void => {
       told.push({ what, at: s.played, ship, squadron, x, z });
@@ -413,7 +414,7 @@ export default defineRules<IronBag, IronFleet>({
         layWorld();
         // (Not laid yet: the world's water is not known; done the moment they are laid.)
         if (!bag.laid) {
-          standing = true;
+          bag.stand = true;
           return;
         }
         // Every squadron at its route's far point from her start (the scene's own business is then in front of her).
@@ -441,8 +442,8 @@ export default defineRules<IronBag, IronFleet>({
         let changed = false;
         if (!bag.laid) {
           layWorld();
-          if (bag.laid && standing) {
-            standing = false;
+          if (bag.laid && bag.stand) {
+            delete bag.stand;
             api.stand();
           }
         }

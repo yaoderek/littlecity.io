@@ -25,7 +25,7 @@ import { PALETTE, RAMPS } from '@/style/palette';
 import { ruinStage } from '@/world/damage';
 import { chimneys, GATE_TOP, GATE_X, MZ } from '../../wonders/iron-city.plan';
 import { empireOf } from '../../empire';
-import { eyeToScreen } from '../../sea/eye';
+import { eyeToScreen, seenOnScreen } from '../../sea/eye';
 import { sayAtSea, seaOf } from '../../sea/show';
 import { passLine } from '../../tag/passing';
 import { addTodos } from '../../todo';
@@ -80,6 +80,8 @@ function sayTold(st: State, api: Siege): void {
       st.blowing = [...api.boomAt()];
       st.blowIn = 0.6;
       st.later.push({ in: 1.2, text: lines.line('iron-city.boom'), ui: 'iron-city', life: SAY });
+    } else if (tl.what === 'called') {
+      passLine(st.stage, { key: 'iron-city:called', text: lines.line('iron-city.called'), life: 6 });
     } else if (tl.what === 'won') {
       st.later.push({ in: 2.5, text: lines.line('iron-city.treasury'), ui: 'iron-city', life: 7 });
       if ((tl.n ?? 0) > 0) st.later.push({ in: 5, text: lines.line('iron-city.plate'), ui: 'iron-city-plate', life: 8 });
@@ -206,7 +208,19 @@ export default defineSystem<State>({
     st.later = st.later.filter((x) => x.in > 0);
     if (!api?.city) return;
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
-    if (lc && lc.ironCity !== api) lc.ironCity = api;
+    if (lc && lc.ironCity !== api) {
+      lc.ironCity = api;
+      // (For scripts that aim as she does: where the boom's timbers and the city's standing guns lie on the screen.)
+      lc.ironCityOnScreen = () => {
+        const view = appView() as Parameters<typeof seenOnScreen>[0] | undefined;
+        const guns = (globalThis as { __lc?: { wonderGuns?: { standing(w?: string): readonly { id: string; wonder: string; x: number; z: number; muzzle: number }[] } } }).__lc?.wonderGuns;
+        if (!view) return null;
+        return {
+          boom: api.boomAt().map((b) => seenOnScreen(view, [b.x, CELL_H * 0.5, b.z])),
+          guns: (guns?.standing() ?? []).filter((g) => g.wonder.startsWith('iron-city')).map((g) => ({ id: g.id, wonder: g.wonder, p: seenOnScreen(view, [g.x, g.muzzle, g.z]) })),
+        };
+      };
+    }
     sayTold(st, api);
     blowBoom(st, api, dt);
     smoke(st, api, dt, signals.wind);

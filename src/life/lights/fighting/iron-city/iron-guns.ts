@@ -34,9 +34,9 @@ export interface IronGunDef {
  * cost, the wall's guns one or two at a time, and the inner ring over several.
  */
 export const IRON_GUNS: Record<IronPart, IronGunDef> = {
-  gate: { arms: { reach: 23, lay: 1.8, wait: 3.2, reload: 4, power: 2 }, sight: 30, armour: 9 },
-  wall: { arms: { reach: 22, lay: 1.8, wait: 3.2, reload: 4.2, power: 2 }, sight: 28, armour: 6 },
-  inner: { arms: { reach: 26, lay: 2, wait: 3.5, reload: 4.6, power: 3 }, sight: 32, armour: 12 },
+  gate: { arms: { reach: 23, lay: 2.2, wait: 3.6, reload: 4.6, power: 2 }, sight: 30, armour: 6 },
+  wall: { arms: { reach: 22, lay: 2.2, wait: 3.6, reload: 5, power: 2 }, sight: 28, armour: 4 },
+  inner: { arms: { reach: 26, lay: 2.4, wait: 4, reload: 5.2, power: 3 }, sight: 32, armour: 8 },
 };
 
 /** The city's three guarded boxes (each the whole slot, its cannons told apart by where they stand); none if no slot. */

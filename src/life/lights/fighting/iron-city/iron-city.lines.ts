@@ -1,5 +1,6 @@
 // The siege of the Iron City's lines (./iron-city.show.ts), in all nine languages: her first sight of it and its hint,
-// the four Missions with their hints, the boom going, the treasury and the iron plate when the Iron Light is lit.
+// the four Missions with their hints, the city calling its ironclads, the boom going, the treasury and the iron plate
+// when the Iron Light is lit.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('iron-city', {
@@ -15,6 +16,7 @@ export default defineLines('iron-city', {
     'iron-city.light': 'Light the Iron Light',
     'iron-city.light-hint': 'Its foot is in the lagoon, inside the wall: sail there and press E',
     'iron-city.boom': 'The boom is blown apart: the harbour lies open!',
+    'iron-city.called': 'A gun falls, and the city calls its ironclads to you',
     'iron-city.treasury': 'The Iron City’s treasury floats out: sail through it',
     'iron-city.plate': 'New: iron plate. Every ship of yours +1 Hull and +1 Guns',
   },
@@ -30,6 +32,7 @@ export default defineLines('iron-city', {
     'iron-city.light': '点亮钢铁之灯',
     'iron-city.light-hint': '灯脚在墙内的内湖里：驶过去，按 E',
     'iron-city.boom': '拦江木栅被炸开了：港口敞开了！',
+    'iron-city.called': '一门炮倒下了，城里召来铁甲舰对付你',
     'iron-city.treasury': '钢铁之城的金库漂了出来：驶过去收下',
     'iron-city.plate': '新：铁甲板。你的每艘船船身 +1、火炮 +1',
   },
@@ -45,6 +48,7 @@ export default defineLines('iron-city', {
     'iron-city.light': 'Enciende la Luz de Hierro',
     'iron-city.light-hint': 'Su pie está en la laguna, dentro de la muralla: navega hasta allí y pulsa E',
     'iron-city.boom': '¡La barrera salta en pedazos: el puerto queda abierto!',
+    'iron-city.called': 'Cae un cañón y la ciudad llama a sus acorazados contra ti',
     'iron-city.treasury': 'El tesoro de la Ciudad de Hierro sale flotando: navega a través de él',
     'iron-city.plate': 'Nuevo: blindaje de hierro. Cada barco tuyo +1 Casco y +1 Cañones',
   },
@@ -60,6 +64,7 @@ export default defineLines('iron-city', {
     'iron-city.light': 'Allume la Lumière de fer',
     'iron-city.light-hint': 'Son pied est dans le lagon, derrière le mur : vas-y et appuie sur E',
     'iron-city.boom': 'L’estacade vole en éclats : le port est ouvert !',
+    'iron-city.called': 'Un canon tombe, et la cité lance ses cuirassés contre toi',
     'iron-city.treasury': 'Le trésor de la Cité de fer part à la dérive : passe dessus',
     'iron-city.plate': 'Nouveau : blindage de fer. Chacun de tes navires +1 Coque et +1 Canons',
   },
@@ -75,6 +80,7 @@ export default defineLines('iron-city', {
     'iron-city.light': 'Acende a Luz de Ferro',
     'iron-city.light-hint': 'O pé dela está na lagoa, dentro da muralha: vai até lá e carrega em E',
     'iron-city.boom': 'A barreira foi pelos ares: o porto está aberto!',
+    'iron-city.called': 'Cai um canhão, e a cidade chama os couraçados contra ti',
     'iron-city.treasury': 'O tesouro da Cidade de Ferro sai a flutuar: passa por cima dele',
     'iron-city.plate': 'Novo: blindagem de ferro. Cada navio teu +1 Casco e +1 Canhões',
   },
@@ -90,6 +96,7 @@ export default defineLines('iron-city', {
     'iron-city.light': '鉄の灯をともす',
     'iron-city.light-hint': '灯の足元は壁の内側の内湖にある：そこまで行って E を押そう',
     'iron-city.boom': '防材が吹き飛んだ：港が開いた！',
+    'iron-city.called': '大砲が一門落ちた。都が装甲艦を呼び寄せる',
     'iron-city.treasury': '鉄の都の宝物庫が流れ出た：その上を通って拾おう',
     'iron-city.plate': '新しく：鉄の装甲。すべての船の船体 +1、大砲 +1',
   },
@@ -105,6 +112,7 @@ export default defineLines('iron-city', {
     'iron-city.light': '강철의 등불 밝히기',
     'iron-city.light-hint': '등불의 발치는 벽 안 호수에 있습니다: 그곳으로 가서 E를 누르세요',
     'iron-city.boom': '방재가 산산이 부서졌다: 항구가 열렸다!',
+    'iron-city.called': '대포 하나가 무너지자 도시가 철갑함을 불러냅니다',
     'iron-city.treasury': '강철의 도시의 보물이 떠내려옵니다: 지나가며 거두세요',
     'iron-city.plate': '새로운 것: 철갑. 내 모든 배의 선체 +1, 대포 +1',
   },
@@ -120,6 +128,7 @@ export default defineLines('iron-city', {
     'iron-city.light': 'Entzünde das Eiserne Licht',
     'iron-city.light-hint': 'Sein Fuß liegt in der Lagune hinter der Mauer: fahr hin und drück E',
     'iron-city.boom': 'Die Sperre ist gesprengt: der Hafen liegt offen!',
+    'iron-city.called': 'Eine Kanone fällt, und die Stadt ruft ihre Panzerschiffe gegen dich',
     'iron-city.treasury': 'Der Schatz der Eisernen Stadt treibt hinaus: fahr hindurch',
     'iron-city.plate': 'Neu: Eisenpanzer. Jedes deiner Schiffe +1 Rumpf und +1 Kanonen',
   },
@@ -135,6 +144,7 @@ export default defineLines('iron-city', {
     'iron-city.light': 'Demir Işığı yak',
     'iron-city.light-hint': 'Dibi surun içindeki lagünde: oraya git ve E’ye bas',
     'iron-city.boom': 'Bariyer parçalandı: liman açık!',
+    'iron-city.called': 'Bir top düştü; şehir zırhlılarını üstüne çağırıyor',
     'iron-city.treasury': 'Demir Şehir’in hazinesi suya döküldü: içinden geç',
     'iron-city.plate': 'Yeni: demir zırh. Her gemine +1 Gövde ve +1 Toplar',
   },
