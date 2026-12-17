@@ -197,13 +197,36 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
   // There and back: the longest stretch of the ring, through the gate where it can be.
   const start = gate >= 0 ? gate : (corners.find((c) => c >= 0) ?? -1);
   if (start < 0) return null;
+  /**
+   * How many nodes the shortest way from a to each ring node it reaches has (`search`'s own breadth-first walk, to
+   * every node at once: the length `search(a, i)` would give for each i).
+   */
+  const reach = (a: number): Map<number, number> => {
+    const len = new Map<number, number>([[a, 1]]);
+    const queue = [a];
+    for (let h = 0; h < queue.length; h++) {
+      const u = queue[h]!;
+      for (let k = nav.linkStart[u]!; k < nav.linkStart[u + 1]!; k++) {
+        const l = nav.links[nav.linkOf[k]!]!;
+        if (l.via === 'interior' || l.via === 'hop' || l.via === 'ladder') continue;
+        const v = l.a === u ? l.b : l.a;
+        if (len.has(v) || !inRing(v)) continue;
+        len.set(v, len.get(u)! + 1);
+        queue.push(v);
+      }
+    }
+    return len;
+  };
+  // (World 13b) The ring node farthest from `from`: one walk over the ring, not a search to each of its nodes (a
+  // castle the size of the Iron City's ring wall cost a tenth of a second and more at every change in the town).
   const far = (from: number): number => {
+    const len = reach(from);
     let best = from, bestLen = 0;
     for (const i of ring) {
       if (nav.part[i] !== nav.part[from]) continue;
-      const r = search(from, i);
-      if (r && r.nodes.length > bestLen) {
-        bestLen = r.nodes.length;
+      const n = len.get(i);
+      if (n !== undefined && n > bestLen) {
+        bestLen = n;
         best = i;
       }
     }

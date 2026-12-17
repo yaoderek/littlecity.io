@@ -4,6 +4,7 @@
 //   hers      the Hope (her first boat), the settlers' skiff, the skiff, the cog, the pathfinder, the frigate, the galleon
 //   others    a town's trader, the Red Sails' brig, the Grey Court's frigate and ship of the line, the man-o'-war, the
 //             wreckers' sloop, the raiders' longship, the hulk
+//   iron      (World 13b) the Grey Court's frigate, the Iron Fleet's turret ship and ironclad, her frigate
 //   the wind  `full`: from astern, every sail drawing (Look 01's canvas, as each ship's own drawing plays it);
 //             `luff`: head to wind, every sail slack and flapping; `cycle`: the two in turn, CYCLE seconds each
 //
@@ -28,7 +29,7 @@ import { fly, mulInto } from '@/life/motion/pose';
 import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import { GREY_LOOK, RED_LOOK, type ShipKind } from '@/parts/actors/ships/rig';
+import { GREY_LOOK, IRON_LOOK, RED_LOOK, type ShipKind } from '@/parts/actors/ships/rig';
 import { skiffMesh } from '@/parts/lights/landfall';
 import lineup, { type LineupGroup } from './lineup.rules';
 
@@ -61,8 +62,16 @@ const OTHERS: readonly Entry[] = [
   { what: 'hulk', len: 6 },
 ];
 
+/** (World 13b) The Iron Fleet's two beside her frigate and the Grey Court's: judged as one family. */
+const IRON: readonly Entry[] = [
+  { what: 'body', kind: 'frigate', look: GREY_LOOK.frigate, style: EMPIRE_STYLE.grey, scale: 1, len: 7.6 },
+  { what: 'body', kind: 'frigate', look: IRON_LOOK.turret, style: EMPIRE_STYLE.iron, scale: 1, len: 7.4 },
+  { what: 'body', kind: 'frigate', look: IRON_LOOK.ironclad, style: EMPIRE_STYLE.iron, scale: 1, len: 8.6 },
+  { what: 'body', kind: 'frigate', look: 14, style: EMPIRE_STYLE.hers, scale: 1, len: 7.6 },
+];
+
 export function lineupOf(group: LineupGroup): readonly Entry[] {
-  return group === 'hers' ? HERS : group === 'others' ? OTHERS : [...HERS, ...OTHERS];
+  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : [...HERS, ...OTHERS];
 }
 
 interface Drawn {

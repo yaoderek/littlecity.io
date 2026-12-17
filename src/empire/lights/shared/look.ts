@@ -17,6 +17,10 @@ import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
 import { isWorlds, ownerOf } from './own';
 import { takenOf } from '../places/taken';
+import { wonderSlotOf } from '../lighthouses/wonders';
+import { CHART_SIZE, slotBox, slotOf } from '@/world/big/chart';
+
+const GREAT_SLOT = slotOf('great-lighthouse') ?? null;
 
 export function installLook(ctx: Ctx): void {
   const s = ctx.s;
@@ -45,9 +49,23 @@ export function installLook(ctx: Ctx): void {
       // (World 08) The guarded places she has taken.
       ...takenOf(ctx).map((p) => ({ x: p.x, z: p.z })),
     ];
-    const ownKey = `${s.baseSeq}|${s.laid.length}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}`;
+    // (World 13b) The wonders' own ground (each wonder with a light on this chart, its slot's box): never hers.
+    const boxes =
+      mask?.size === CHART_SIZE
+        ? ctx
+            .lighthouseList()
+            // (The Great one at the Great Lighthouse's foot is that wonder's light: kind 'great', within its slot's reach.)
+            .map((l) => wonderSlotOf(l.id) ?? (l.kind === 'great' ? (GREAT_SLOT && Math.hypot(l.x - GREAT_SLOT.x, l.z - GREAT_SLOT.z) <= GREAT_SLOT.across ? GREAT_SLOT : null) : null))
+            .filter((x): x is NonNullable<typeof x> => x !== null)
+            .map((x) => slotBox(slotOf(x.id)!))
+        : [];
+    const wonders = (c: CellKey): boolean => {
+      const x = keyX(c), z = keyZ(c);
+      return boxes.some((b) => x >= b[0] && z >= b[1] && x < b[2] && z < b[3]);
+    };
+    const ownKey = `${s.baseSeq}|${s.laid.length}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}|${boxes.length}`;
     if (!ctx.owner || ctx.ownerWorld !== w || ctx.ownerMask !== mask || ctx.ownerKey !== ownKey) {
-      ctx.owner = ownerOf(w, mask, s, s.mended, joinedAt);
+      ctx.owner = ownerOf(w, mask, s, s.mended, joinedAt, boxes.length ? wonders : undefined);
       ctx.ownerWorld = w;
       ctx.ownerMask = mask;
       ctx.ownerKey = ownKey;

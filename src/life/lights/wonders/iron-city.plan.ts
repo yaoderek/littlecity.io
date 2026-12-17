@@ -35,23 +35,57 @@ export function boomCells(): { x: number; z: number }[] {
   return out;
 }
 
-/** The works' chimneys (own-map columns and the level of each top): where the city's smoke rises. */
-export function chimneys(): { x: number; z: number; top: number }[] {
+/**
+ * The works' chimney stacks (own-map columns): each stands on its works' shed, whose top is level `foot`, and rises to
+ * level `top`, where the city's smoke comes out. (World 13b: the stack is drawn, ../fighting/iron-city/iron-works.show.ts;
+ * the shed's block under it is what a blast breaks.)
+ */
+export function chimneys(): { x: number; z: number; top: number; foot: number }[] {
   return CHIMNEYS.map(([b, r, h]) => {
     const a = (b * Math.PI) / 180;
     const x = Math.round(MX + Math.cos(a) * r), z = Math.round(MZ + Math.sin(a) * r);
-    return { x, z, top: h };
+    return { x, z, top: h, foot: (rOf(x, z) < R.TER1 ? TERRACE[0] : TERRACE[1]) + SHED };
   });
 }
+/** The two terraces' levels (the upper, the lower) and the quay's; a works' shed's height on them. */
+export const TERRACE = [9, 5] as const, QUAY = 2, SHED = 2;
 /** Bearing, radius and top level of each chimney (on the terraces, away from the avenues). */
 const CHIMNEYS: readonly (readonly [number, number, number])[] = [
-  [20, 24, 19],
-  [62, 27, 16],
-  [118, 24, 20],
-  [152, 27, 16],
-  [205, 24, 19],
-  [242, 27, 15],
-  [298, 24, 20],
-  [332, 27, 16],
+  [20, 24, 27],
+  [62, 27, 21],
+  [118, 24, 28],
+  [152, 27, 20],
+  [205, 24, 27],
+  [242, 27, 21],
+  [298, 24, 28],
+  [332, 27, 20],
 ];
 
+/**
+ * (World 13b) The wharves' cranes (own-map columns): each stands on a stone plinth on the quay (its top level `foot`),
+ * its jib out over the lagoon along `bearing` (degrees: 0 east, 90 south).
+ */
+export function cranes(): { x: number; z: number; foot: number; bearing: number }[] {
+  return [15, 75, 110, 165, 195, 230, 290, 345].map((b) => {
+    const a = (b * Math.PI) / 180, r = R.SHORE - 1.3;
+    return { x: Math.round(MX + Math.cos(a) * r), z: Math.round(MZ + Math.sin(a) * r), foot: QUAY + 1, bearing: b };
+  });
+}
+
+/**
+ * (World 13b) The Iron Spire's great clock, a face on each side of its last stage, over every roof of the high city: the
+ * level of its middle, the half-width of the stage it hangs on (columns), its radius.
+ */
+export const CLOCK = { level: 54.5, half: 1, r: 1.42 } as const;
+
+/**
+ * (World 13b) The sea gate between the gate towers: the middle of its bridge (own-map position: x, z in columns), the
+ * level of its deck, its span (columns) and the two tower cells it is built into (rubble, it falls).
+ */
+export const SEA_GATE = {
+  x: (GATE_X[0] + GATE_X[1] + 1) / 2,
+  z: MZ,
+  level: 13,
+  span: MOUTH * 2,
+  on: [[Math.floor((GATE_X[0] + GATE_X[1]) / 2), 13, MZ - MOUTH - 1], [Math.floor((GATE_X[0] + GATE_X[1]) / 2), 13, MZ + MOUTH]],
+} as const;

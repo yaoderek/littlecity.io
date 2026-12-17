@@ -8,7 +8,7 @@ import { defineScene } from '@/app/ready/scene';
 import { breakIron, HER_FLEET, ironScene } from './iron-city.scene';
 
 /** How far off the city's middle she lies (the boom is 48 west of it), at what bearing. */
-export const BREACH = { off: 62, bearing: 180 } as const;
+export const BREACH = { off: 60, bearing: 191 } as const;
 
 export default defineScene({
   id: 'iron-breach',

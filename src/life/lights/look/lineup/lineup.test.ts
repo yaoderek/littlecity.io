@@ -9,6 +9,8 @@ import foes from './lineup-foes.scene';
 import luff from './lineup-luff.scene';
 import helm from './lineup-helm.scene';
 import helmFoes from './lineup-helm-foes.scene';
+import iron from './lineup-iron.scene';
+import helmIron from './lineup-helm-iron.scene';
 import { lineupOf } from './lineup.show';
 
 describe('the ship lineup', () => {
@@ -19,6 +21,8 @@ describe('the ship lineup', () => {
     ['lineup-luff', luff, 'all', 'cycle'],
     ['lineup-helm', helm, 'hers', 'full'],
     ['lineup-helm-foes', helmFoes, 'others', 'full'],
+    ['lineup-iron', iron, 'iron', 'full'],
+    ['lineup-helm-iron', helmIron, 'iron', 'full'],
   ] as const)('%s: its row on open water, the camera on it', (id, scene, group, mode) => {
     expect(scene.id).toBe(id);
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);

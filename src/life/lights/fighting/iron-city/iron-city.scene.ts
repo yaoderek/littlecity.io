@@ -26,7 +26,7 @@ export const IRON_UP: Ups = { hull: 3, guns: 3, sails: 2 };
 /** Columns of mist cleared round the city's middle (it is 120 across). */
 export const IRON_CLEARED = 100;
 /** Where she lies off the city: columns from its middle (its outer wall stands at 47), the bearing (degrees: 0 east, 90 south). */
-export const OFF = { wall: 76, bearing: 182 } as const;
+export const OFF = { wall: 76, bearing: 204 } as const;
 /** Her fleet in the siege scenes: her frigate at the helm, then astern. */
 export const HER_FLEET = ['frigate', 'galleon', 'frigate', 'galleon'] as const;
 

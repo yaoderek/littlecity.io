@@ -1203,6 +1203,8 @@ export function startSea(host: SeaHost): Sea {
   const CLOUD_TOP = 1.1;
   /** (Lighthouses 05b) A contested lighthouse's far shape has thinned away this many columns farther off: it is never painted over the work at its foot. */
   const AT_WORK = 9;
+  /** (World 13b) A wonder's light is the wonder itself: its far shape has thinned away before she is among its walls (it stood, a dark tower, painted over the Iron City's wall). */
+  const AT_WONDER = 78;
   const standing = (): Standing[] => {
     const lit = empire.litWater();
     const out: Standing[] = [];
@@ -1212,7 +1214,7 @@ export function startSea(host: SeaHost): Sea {
       if (f.id === GREAT.id && greatOnWonder(f.x, f.z)) continue;
       // (Lighthouses 04: the Great one stands twice a lesser one's height above the mist, as it does in the world.)
       const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2 * (f.id === GREAT.id ? GREAT_TALL : 1);
-      out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead', ...(atWork.has(f.id) ? { near: AT_WORK } : {}) });
+      out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead', ...(atWork.has(f.id) ? { near: AT_WORK } : f.id.startsWith('wonder-') ? { near: AT_WONDER } : {}) });
     }
     // (Home's fire: the rules' own light once it burns, else where it is laid.)
     const home = lit.some((l) => l.id === 'fire') ? [] : [{ id: 'fire', x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
@@ -1333,12 +1335,16 @@ export function startSea(host: SeaHost): Sea {
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
   const offLit = voyage.on('lit', (e) => {
-    // Landfall: the pennant goes in where the settler landed, and the view lifts to the whole shore.
+    // Landfall: the pennant goes in where the settler landed, and the view lifts to the whole shore (a wonder's: no lift).
     if (relightAt && relightAt.id === e.id && !landings.some((l) => l.id === e.id)) {
       const p = relightAt.shore;
       landings.push({ id: e.id, x: p.x, y: groundAt(p.x, p.z), z: p.z, yaw: 0, pennant: 0.001 });
       keptLandings()[e.id] = { x: p.x, z: p.z };
-      lifting = { x: relightAt.lamp.x, z: relightAt.lamp.z };
+      // (World 13b) A wonder's light is no landfall: there is no shore of hers to build on, the wonder is the sight. She
+      // stays at her helm, and its light's catching (and what the wonder gives: the Iron City's treasury) is the moment.
+      const f = beacons.find((b) => b.id === e.id);
+      const wonder = e.id.startsWith('wonder-') || (!!f && e.id === GREAT.id && greatOnWonder(f.x, f.z));
+      if (!wonder) lifting = { x: relightAt.lamp.x, z: relightAt.lamp.z };
     }
     relightAt = null;
     keepNow();
