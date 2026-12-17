@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T02:16:51.327190",
+  "updated": "2026-12-17T02:17:13.013361",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -15,10 +15,11 @@
       "id": "p28",
       "title": "Sailing playable again",
       "area": "Performance",
-      "state": "building",
+      "state": "todo",
       "what": "Finding which recent change made sailing and turning jittery (build-by-build timing), then fixing each cause without changing the look. Goal: smooth sailing, the view follows the mouse instantly, no hitch over 50 ms.",
       "links": [],
-      "ref": "Platform 28"
+      "ref": "Platform 28",
+      "note": "Paused 2026-12-17 to save usage (Derek at 96%). Its branch keeps what was done."
     },
     {
       "id": "p29",
@@ -675,28 +676,31 @@
       "id": "t-ironyard",
       "title": "Ironclad in your own shipyard",
       "area": "Ships & fleet",
-      "state": "building",
+      "state": "todo",
       "what": "Iron plate stands in as the Iron City's unlock today.",
       "links": [],
-      "ref": "Sea 32"
+      "ref": "Sea 32",
+      "note": "Paused 2026-12-17 to save usage (Derek at 96%). Its branch keeps what was done."
     },
     {
       "id": "t-serpent",
       "title": "A sea serpent",
       "area": "Enemies & fights",
-      "state": "building",
+      "state": "todo",
       "what": "A second horror of the deep for the hostile sea.",
       "links": [],
-      "ref": "Fighting 21 (Fable)"
+      "ref": "Fighting 21 (Fable)",
+      "note": "Paused 2026-12-17 to save usage (Derek at 96%). Its branch keeps what was done."
     },
     {
       "id": "t-ridges",
       "title": "Mountains as ridges",
       "area": "World & sea",
-      "state": "building",
+      "state": "todo",
       "what": "Mountains are stepped domes; make sharp ridges and peaks.",
       "links": [],
-      "ref": "World 14"
+      "ref": "World 14",
+      "note": "Paused 2026-12-17 to save usage (Derek at 96%). Its branch keeps what was done."
     },
     {
       "id": "t-rain",
@@ -765,10 +769,11 @@
       "id": "f20",
       "title": "The kraken done right",
       "area": "Enemies & fights",
-      "state": "building",
+      "state": "todo",
       "what": "Smooth tapering tentacles that writhe with follow-through, a living head with eyes and beak, damage on the skin. Same fight rules.",
       "ref": "Fighting 20 (Fable)",
-      "links": []
+      "links": [],
+      "note": "Paused 2026-12-17 to save usage (Derek at 96%). Its branch keeps what was done."
     },
     {
       "id": "perf-loop",
