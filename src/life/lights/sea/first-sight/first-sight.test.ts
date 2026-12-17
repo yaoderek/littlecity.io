@@ -8,7 +8,7 @@ import { CHART_SIZE, SLOTS, slotBox } from '@/world/big/chart';
 import { wonderLights } from '@/world/big/lighthouses';
 import { wonderVersion } from '@/world/big/wonders';
 import { lighthouseName, nameOf } from '../../lighthouses/chain';
-import { sightOf, wonderInSight, wonderLightId, wondersSeen } from './first-sight';
+import { seeWonder, sightOf, wonderInSight, wonderLightId, wondersSeen } from './first-sight';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
 
@@ -121,5 +121,20 @@ describe('(Sea 31) every wonder\'s first sight at the helm', () => {
     expect(wondersSeen(undefined)).toEqual([]);
     expect(wondersSeen('x')).toEqual([]);
     expect(wondersSeen(['babel', 3, null])).toEqual(['babel']);
+  });
+
+  test('as its look round begins she has seen the whole of it: every column of its footprint explored', () => {
+    const iron = wonders.find((w) => w.id === 'iron-city')!;
+    const seen = new Set<string>();
+    const field = {
+      look(x: number, z: number, r = 0) {
+        for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dz * dz <= r * r) seen.add(`${x + dx},${z + dz}`);
+        return true;
+      },
+    };
+    const looks = seeWonder(field, iron);
+    expect(looks).toBeLessThan(400);
+    const [x0, z0, x1, z1] = iron.box;
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) expect(seen.has(`${x},${z}`), `${x},${z}`).toBe(true);
   });
 });

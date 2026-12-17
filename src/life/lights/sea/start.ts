@@ -33,7 +33,7 @@ import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
-import { wonderInSight, wondersSeen } from './first-sight/first-sight';
+import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -498,6 +498,9 @@ export function startSea(host: SeaHost): Sea {
     firstVisit: (id: string) => {
       const seen = wondersSeen(host.state.seaWondersSeen);
       if (seen.includes(id)) return false;
+      // (Sea 31) She has seen it whole: its footprint explored, so its look round shows it, not its shape in the mist.
+      const w = plan.wonders?.find((v) => v.id === id);
+      if (w) seeWonder(host.field, w);
       host.state.seaWondersSeen = [...seen, id];
       return true;
     },

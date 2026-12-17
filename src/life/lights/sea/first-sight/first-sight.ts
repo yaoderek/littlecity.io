@@ -6,7 +6,8 @@
 // into any wonder's waters at the helm, its look round plays (the eye out and slowly round the whole of it, its name
 // held up), once ever: the wonders seen are kept in the record's state (`seaWondersSeen`, ./start.ts). Every wonder
 // on the chart (src/world/big/chart.ts SLOTS) that is built is one of them: the Iron City and the Great Lighthouse
-// too. Its name is its light's name in the chain (../lighthouses/chain.ts, through t()); the Great Lighthouse's light
+// too. As its look round begins she has seen the whole of it (`seeWonder`: its footprint is explored, so the look round
+// shows it in its colours, not as the far shape's dark silhouette in the mist). Its name is its light's name in the chain (../lighthouses/chain.ts, through t()); the Great Lighthouse's light
 // is the chain's Great one (`great`), not `wonder-great-lighthouse`, so before this its card fell back on the chart's
 // English name. Pure but for t().
 
@@ -55,4 +56,25 @@ const acrossOf = (box: readonly number[]): number => Math.max(box[2]! - box[0]!,
 /** The wonders whose look round has shown, read from the record's state so that a missing or broken list never throws. */
 export function wondersSeen(saved: unknown): string[] {
   return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === 'string') : [];
+}
+
+/** (Sea 31) Columns between the looks that explore a wonder's footprint, and each look's reach: every column is covered. */
+const SEE_STEP = 8;
+const SEE_REACH = 6;
+/** Water explored round a wonder's footprint too (columns). */
+const SEE_MARGIN = 4;
+
+/**
+ * (Sea 31) She has seen the whole of a wonder: its footprint (and a little water round it) explored on the light field,
+ * so the look round shows it whole. The looks it took (a few dozen; under a millisecond).
+ */
+export function seeWonder(field: { look(x: number, z: number, radius?: number): boolean }, w: Pick<WorldWonder, 'box'>): number {
+  const [x0, z0, x1, z1] = w.box;
+  let n = 0;
+  for (let z = z0 - SEE_MARGIN; z <= z1 + SEE_MARGIN; z += SEE_STEP)
+    for (let x = x0 - SEE_MARGIN; x <= x1 + SEE_MARGIN; x += SEE_STEP) {
+      field.look(Math.floor(x), Math.floor(z), SEE_REACH);
+      n++;
+    }
+  return n;
 }

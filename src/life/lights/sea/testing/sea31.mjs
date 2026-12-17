@@ -106,7 +106,7 @@ try {
   if (only.has('sight')) {
     for (const scene of sights) {
       const { ctx, page } = await open(scene);
-      const shots = [3, 5, 7, 9, 12, 16];
+      const shots = [1, 2, 4, 6, 8, 11, 15];
       let t = 0;
       for (const s of shots) {
         await page.waitForTimeout((s - t) * 1000);
