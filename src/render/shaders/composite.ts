@@ -197,6 +197,7 @@ uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and d
 uniform vec4 uWarmAt[2];   // Home 05b, a flame's light (warmlight.ts): where it burns (world) and its reach, columns
 uniform vec4 uWarmCol[2];  // ... its colour by the flame, and its strength (0: none)
 uniform vec3 uLeaf;        // Home 05d, the Empire's dusk and dawn: green things' own share of the light (1: none)
+uniform vec3 uStormSea;    // Home 14, the opening's storm (sea-storm.ts): the sea's ink id as the id buffer holds it, and 1 while the storm lifts the sea
 #endif    // Seasons: festival lights up; halos take each light's own colour
 float gInkAway = 0.0;      // (Empire, seen from an eye) how far toward the paper distance lightens the ink
 #ifdef PERSP
@@ -746,6 +747,8 @@ void main(){
     // drawn over the mist, never in it.)
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
     float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
+    // (Home 14) A swell of the opening's storm stands above the sea's level and is the sea still: known by its ink.
+    if (uStormSea.z > 0.5 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002) water = 1.0;
     fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, lampSeen) * low * (1.0 - step(0.996, glow));
     fogged *= 1.0 - wonder;
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and

@@ -86,6 +86,10 @@ import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { createChartWindow, type ChartWindow } from './chart-window';
 import { CHART_WATERS, coverOf, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
+import { seaStorm, stormRows } from './sea-storm';
+
+/** (Home 14) The sea's own ink id (src/gen/terrain: the 'terrain' builder's 'sea'), for the storm's sea in the composite. */
+const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
@@ -415,6 +419,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Sea 30) A hostile sea: whirlpools and rough water (SEA_DEPTH only; ./sea-wild.ts)
     uSeaSwirl: { value: Array.from({ length: SEA_SWIRLS }, () => new THREE.Vector4()) },
     uSeaRough: { value: Array.from({ length: SEA_ROUGHS }, () => new THREE.Vector4()) },
+    // (Home 14) The opening's storm sea (SEA_DEPTH only; ./sea-storm.ts, shaders/storm.ts)
+    uStorm: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) },
     uSlab: { value: TERRAIN.slabRadius },
     uWhite: v3(),
     uTimber: v3(),
@@ -620,6 +626,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistCol: { value: ((v) => (setSrgb(v, PALETTE.paper), v.multiply(new THREE.Vector3(0.88, 0.895, 0.915))))(v3().value) },
     uLampCol: { value: new THREE.Vector3(1.0, 0.86, 0.6) },
     uMistSnow: { value: 0 },
+    // (Home 14) The opening's storm: the sea's ink id (as the id buffer holds it), and 1 while the storm is told
+    uStormSea: { value: new THREE.Vector3(Math.floor(SEA_INK / 256) / 255, (SEA_INK % 256) / 255, 0) },
     // Home 05b: a flame's light (LIGHT_MIST only; warmlight.ts)
     uWarmAt: { value: Array.from({ length: WARM_LIGHTS }, () => new THREE.Vector4()) },
     uWarmCol: { value: Array.from({ length: WARM_LIGHTS }, () => new THREE.Vector4()) },
@@ -2924,6 +2932,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (p) v.set(p.x, p.z, p.r, p.k);
           else v.set(0, 0, 0, 0);
         });
+        // (Home 14) The opening's storm, while it is told.
+        stormRows(seaStorm(), su.uStorm.value);
+        cu.uStormSea.value.z = seaStorm() ? 1 : 0;
       }
 
       renderer.info.reset();

@@ -26,7 +26,7 @@ import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import { setAtHelm } from '../at-helm/at-helm';
 import { landfallFilm, landfallOn } from '../landfall.system';
-import { DAWN_AT, ease, OPENING, WORDS } from './beats';
+import { DAWN_AT, ease, OPENING, WORDS, WRECKED } from './beats';
 import lines from './opening.lines';
 import { stormFilm } from './storm.system';
 
@@ -190,7 +190,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
         storm.begin(o.view, home);
       }
       storm?.at(t, hurry !== null);
-      if (!ashore && t >= OPENING.strike + 0.6) {
+      if (!ashore && t >= OPENING.strike + WRECKED) {
         ashore = true;
         film.ashore();
       }

@@ -22,6 +22,7 @@
 
 import { SEASON_FRAGMENT, SEASON_VERTEX } from './season';
 import { SEA_FRAGMENT, SEA_VERTEX, SEA_VERTEX_MAIN } from './sea';
+import { STORM_FRAGMENT, STORM_SHARED, STORM_VERTEX_MAIN } from './storm';
 import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
 import { MIST_GLSL } from '../mist';
 
@@ -81,6 +82,10 @@ flat out float vTie;
 ${SEASON_VERTEX}
 ${SEA_VERTEX}
 ${COLOR}
+#ifdef SEA_DEPTH
+uniform float uSeaY;   // (Home 14) the waterline, for the storm's sea (./storm.ts)
+#endif
+${STORM_SHARED}
 
 void main(){
   vec3 p = position;
@@ -121,6 +126,7 @@ ${SEA_VERTEX_MAIN}
 #else
   if (beam || ghost) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
+${STORM_VERTEX_MAIN}
   float len = length(n);
   n = len > 0.0 ? n / len : vec3(0.0, 1.0, 0.0);
 
@@ -314,6 +320,11 @@ float pxNow = 1.0;
 #endif
 
 float heightOver(vec2 xz){ return uMap.w - texture(tHeight, (xz - uMap.xy) * uMap.z).x * uMapRange; }
+#ifdef SEA_DEPTH
+// (Home 14) How far the opening's storm has lifted the sea at this fragment (./storm.ts sets it; 0 elsewhere): the
+// grounding below reads the sea where it lies at rest, or every trough would be in shade.
+float gStormLifted = 0.0;
+#endif
 
 // How much this point is grounded: 0 open, toward 1 in the deepest contact shade. The lookups are
 // nudged by a slow noise, so the edge of the shade wanders like a pencilled one instead of being ruled.
@@ -324,7 +335,11 @@ float grounding(vec3 n){
     vec4 sh = texture(tShade, (xz - uMap.xy) * uMap.z);
     float contact = smoothstep(0.06, 0.45, sh.r) * 0.72;
     float thrown = smoothstep(uSlope - 0.1, uSlope + 0.1, sh.g * 3.0) * uCast;
+#ifdef SEA_DEPTH
+    float cover = smoothstep(0.22, 0.5, heightOver(xz) - (vW.y - gStormLifted)) * 0.8;
+#else
     float cover = smoothstep(0.22, 0.5, heightOver(xz) - vW.y) * 0.8;       // under a crown, an arch, a deck
+#endif
     return max(max(contact, thrown), cover);
   }
   if (abs(n.y) < 0.5 && length(n.xz) > 0.1) {
@@ -425,6 +440,8 @@ float band(float d, float w){ float fw = fwidth(d) * 1.2; return 1.0 - smoothste
 // Marks whose period shrinks to a couple of pixels fade out instead of turning to noise.
 float fade(float period){ return clamp((period * PX - 2.5) / 4.0, 0.0, 1.0); }
 float fadeAt(float period){ return fade(period); }
+${STORM_SHARED}
+${STORM_FRAGMENT}
 #ifdef SEA_DEPTH
 // (Sea 30) A hostile sea (render/sea-wild.ts): each whirlpool's eye (x, z), reach and way round (w 0: none told), and
 // each patch of rough water's middle, radius and strength (w 0: none). Drawn in the sea's own colours: the water of a
@@ -797,6 +814,7 @@ void main(){
     c = seaByDepth(c, vW.xz);
     c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.5, 0.8, m) * 0.45);
     c = seaWild(c, vW.xz);
+    c = stormSea(c, vW.xz, vEdge);   // (Home 14) the opening's storm: ./storm.ts
 #else
     c = mix(c, uSeaDeep, smoothstep(0.5, 0.8, m) * 0.45);
 #endif
@@ -849,8 +867,15 @@ void main(){
     float ring1 = band(sd - 0.1 - 0.035 * sin(uTime * 1.1), rw);
     float ring2 = band(sd - 0.34 - 0.06 * sin(uTime * 1.1 + 1.4), 0.014) * step(0.42, n2(vW.xz * 2.5 + uTime * 0.2)) * fade(0.12) * (1.0 - inRiver);
     c = mix(c, uFoam, clamp(ring1 * 0.95 + ring2 * 0.7, 0.0, 1.0));
+#ifdef SEA_DEPTH
+    // (Home 14) The storm's white water and the pencil along its crests; the sea lifted by a swell is still the sea.
+    c = mix(c, uFoam, gStormFoam * 0.97);
+    c = mix(c, uInk, gStormInk * uPencil);
+    if (uSeasonOn > 0.5) c = seasonWater(c, sd, riv, pat == 11 && vW.y - gStormLifted > uSeaY + 0.05, pen);
+#else
     // Seasons: winter's grey sea, ice, rain rings.
     if (uSeasonOn > 0.5) c = seasonWater(c, sd, riv, pat == 11 && vW.y > uSeaY + 0.05, pen);
+#endif
     // Things standing in the water (a dock, a hull) darken it a little where they meet it.
     c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd));
     col = c;
@@ -1168,6 +1193,10 @@ void main(){
         pen *= 1.0 - cov * 0.6;
       }
     }
+#endif
+#ifdef SEA_DEPTH
+    // (Home 14) The opening's white water running up the sand (./storm.ts).
+    if (stormOn()) col = stormWash(col, n, pen);
 #endif
     // Seasons: autumn leaves, wet ground, settled snow.
     float snowAmt = 0.0;
