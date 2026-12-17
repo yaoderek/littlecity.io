@@ -4,7 +4,7 @@
 // after a `npx vite build --minify false` into the folder named:
 //
 //   tools/turn.sh gpu node tools/people-count.mjs [--dist dist] [--port 5397] [--scenes home,harbour-full]
-//        [--seconds 30] [--every 10] [--shots dir] [--label now] [--dpr 1] [--sites] [--pan v]
+//        [--seconds 30] [--every 10] [--shots dir] [--label now] [--dpr 1] [--sites] [--pan v] [--zoom z]
 //
 // Every `every` seconds after the loader went, for each scene:
 //   - the crowd (src/life/people, `window.__lcPeople`): people made, shown, out of doors, at home, leaving;
@@ -114,6 +114,11 @@ try {
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__pc.done > 0, null, { timeout: 90000, polling: 100 });
     console.log(`\n== ${name} (${label})`);
+    // --zoom z: the builder's camera brought to this zoom where it looks (people are small at the scenes' own).
+    if (flags.zoom) await page.evaluate((z) => {
+      const v = window.__lc.view;
+      v.setCamera({ ...v.getCamera(), zoom: z });
+    }, Number(flags.zoom));
     if (flags.pan) {
       const v = Number(flags.pan);
       void page.evaluate((v) => {
