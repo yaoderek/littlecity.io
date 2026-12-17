@@ -101,14 +101,17 @@ describe('her fleet takes hits and sinks (Fighting 17)', () => {
     const her = { x: 80.5, z: 96.5, heading: 0, craft: FIRST };
     w.f.lay(4, 80.5, 112.5, 0);
     const preferred = new Set<string>();
-    let cogHits = 0;
+    let cogHits = 0, fought = false;
     for (let i = 0; i < 300; i++) {
       tellHer(ctx, her);
       w.run(0.2);
+      fought ||= rp.pairs.p!.fight;
       for (const f of foesOf(ctx)) if (f.id.startsWith('red-pair') && f.prefer) preferred.add(`${f.id}>${f.prefer}`);
       cogHits = Math.max(cogHits, d.hull({ kind: 'cog', ship: 4 }).hits);
     }
-    expect(rp.pairs.p!.fight).toBe(true);
+    // (Fighting 19: her boat sunk, command passes to the cog, which nobody takes here, so the pair fights the cog to
+    // the end, not just to her boat's last hit.)
+    expect(fought).toBe(true);
     expect([...preferred].some((p) => p.endsWith('>first'))).toBe(true);
     expect([...preferred].some((p) => p.endsWith('>cog-4'))).toBe(true);
     expect(cogHits).toBeGreaterThan(0);
