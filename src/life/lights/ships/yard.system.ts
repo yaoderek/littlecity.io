@@ -160,6 +160,12 @@ function quayFrame(y: PieceYardDrawn): { x: number; z: number; ax: number; az: n
 }
 
 function makeYard(st: State, y: PieceYardDrawn): Drawn {
+  const sign = st.stage.spawnMesh(signMesh(), HIDDEN);
+  return { y, fixed: fixedOf(st, y), sign, raise: 0, wrights: [], hull: null, launch: null, work: 0 };
+}
+
+/** (Sea 28) What a yard's pieces show: its ways, and by its quay the sail, the timber and the crane. */
+function fixedOf(st: State, y: PieceYardDrawn): InstanceHandle[] {
   const g = y.geo;
   const fixed: InstanceHandle[] = [];
   fixed.push(st.stage.spawnMesh(waysMesh(g.n), place(g.ox, 0, g.oz, g.yaw)));
@@ -186,9 +192,11 @@ function makeYard(st: State, y: PieceYardDrawn): Drawn {
       fixed.push(st.stage.spawnMesh(craneMesh(), place(c.x, CELL_H, c.z, out)));
     }
   }
-  const sign = st.stage.spawnMesh(signMesh(), HIDDEN);
-  return { y, fixed, sign, raise: 0, wrights: [], hull: null, launch: null, work: 0 };
+  return fixed;
 }
+
+/** (Sea 28) The pieces of a yard as drawn: a piece added or the slip run out redraws them, the yard itself kept. */
+const piecesKey = (y: PieceYardDrawn): string => `${y.geo.n}|${y.yard.pieces.map((p) => `${p.kind}${p.x},${p.z},${p.n}`).join(';')}`;
 
 function release(d: Drawn): void {
   for (const h of d.fixed) h.release();
@@ -392,10 +400,16 @@ export default defineSystem<State>({
     for (const y of list) {
       seen.add(y.key);
       let d = st.yards.get(y.key);
-      if (d && d.y !== y && (d.y.geo.n !== y.geo.n || d.y.yard.at !== y.yard.at)) {
+      if (d && d.y !== y && d.y.yard.at !== y.yard.at) {
         release(d);
         st.yards.delete(y.key);
         d = undefined;
+      }
+      // (Sea 28) The same yard grown (a part built onto it, the slip run out): its pieces drawn again, its board, its
+      // wrights and the hull on its slip kept, never a new yard's board going up.
+      if (d && d.y !== y && piecesKey(d.y) !== piecesKey(y)) {
+        for (const h of d.fixed) h.release();
+        d.fixed = fixedOf(st, y);
       }
       if (!d) st.yards.set(y.key, (d = makeYard(st, y)));
       d.y = y;

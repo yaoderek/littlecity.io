@@ -100,7 +100,7 @@ export function findPieceYards(w: YardWorld, water: (x: number, z: number) => bo
   w.blocks.forEach((b, c) => {
     if (b.ruin || (b.kind !== 'dock' && b.kind !== 'house')) return;
     const x = keyX(c), y = keyY(c), z = keyZ(c);
-    if (b.kind === 'dock' && y === 0 && !taken.has(c) && mine([c])) docks.add(col(x, z));
+    if (b.kind === 'dock' && y === 0 && mine([c])) docks.add(col(x, z));
     if (b.kind === 'house' && !w.blocks.has(key(x, y - 1, z)) && mine([c])) {
       let n = 1;
       while (w.blocks.get(key(x, y + n, z))?.kind === 'house') n++;
@@ -109,7 +109,9 @@ export function findPieceYards(w: YardWorld, water: (x: number, z: number) => bo
   });
   const dock = (x: number, z: number): boolean => docks.has(col(x, z));
   const land = (x: number, z: number): boolean => !water(x, z) && !dock(x, z);
+  // (Cells taken by another yard are left to it, but stand there: a dock of theirs beside a short slip is a dock.)
   const used = new Set<number>();
+  taken.forEach((c) => used.add(col(keyX(c), keyZ(c))));
   const pieces: YardPiece[] = [];
 
   // ── slips: two wide, from the shore straight out. The long ones first, then (after the quays, so that a quay's
@@ -285,4 +287,320 @@ export function onPieceSlip(p: YardPiece, across: number, u: number): { x: numbe
   // The middle line runs between the two columns.
   const mx = p.x + 0.5 + ax * 0.5, mz = p.z + 0.5 + az * 0.5;
   return { x: mx - p.dx * 0.5 + p.dx * u + ax * across, z: mz - p.dz * 0.5 + p.dz * u + az * across };
+}
+
+// ── (Sea 28) A shipyard that stays ─────────────────────────────────────────────────────────────────────────────────
+//
+// Derek, 2026-12-16: "I'll build a shipyard and as I'm upgrading it, it'll tell me to build a new one, in a new place."
+// Read afresh from the blocks on every look, a yard came and went with the pattern: one Dock of the slip's fifth row
+// laid before its partner (a dock past the slip's end), a quay begun before the slip was run out (a dock beside a short
+// slip), and the yard was no yard, and the guide asked for a new one somewhere else. Now a yard, once its slip of four
+// Docks is first seen (`findPieceYards`), is kept in the save (`KeptYard`: its key and its slip's frame) and stands
+// for good, whatever she builds beside it, until every Dock of its slip is taken up. Its tier is read where it stands:
+// the slip's own rows, then each part at the place it was found (kept), its usual place (`yardLayout`), or any place
+// touching the yard where its piece stands. Its next part's squares (`grow`) go in its usual place when they fit,
+// else in the nearest place beside the yard that fits; none fits: `cramped`.
+
+/** A part grown onto a slip. */
+export type GrownPart = Exclude<YardPart, 'slip'>;
+const GROWN: readonly GrownPart[] = ['shed', 'long', 'quay', 'loft'];
+
+/** (Sea 28) A shipyard as the save keeps it: its slip's frame, the side its quay goes, where its parts were found. */
+export interface KeptYard {
+  key: string;
+  /** The slip's land end, its first column; out to sea (dx, dz); its second column across at (x − dz, z + dx). */
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  /** The quay's and the tall house's usual side (`yardLayout`). */
+  side: 1 | -1;
+  /** Where each part was found standing (its columns): read there first, for good. */
+  parts: Partial<Record<GrownPart, { x: number; z: number }[]>>;
+}
+
+/** (Sea 28) Where a yard's next part goes: as `YardGrow`; `cramped`: no place beside the yard fits it. */
+export interface YardGrowAt extends YardGrow {
+  /** Its squares are not in its usual place (that is taken): the nearest place beside the yard that fits. */
+  moved?: boolean;
+  cramped?: boolean;
+}
+
+/** (Sea 28) A kept yard as it stands now. Tier 0: its slip is missing a Dock (`grow` then the slip's squares). */
+export interface SeenYard extends PieceYard {
+  grow: YardGrowAt | null;
+}
+
+/** (Sea 28) The ground the yards are read on. */
+export interface YardSight {
+  /** Open water (the sea's level) here. */
+  water(x: number, z: number): boolean;
+  /** The ground's level here (0: the sea's). */
+  level(x: number, z: number): number;
+  /** Her own pieces (new yards and their parts count only of these). */
+  mine?(cells: readonly CellKey[]): boolean;
+  /** She may build here (her light). */
+  may?(x: number, z: number): boolean;
+  /** Cells in another yard (an old save's), left to it. */
+  taken?: ReadonlySet<CellKey>;
+}
+
+const DIR_OK = (dx: number, dz: number): boolean => DIRS.some(([a, b]) => a === dx && b === dz);
+const int = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+
+/** (Sea 28) The kept yards from a save: whatever is broken is dropped, never thrown on. */
+export function readKeptYards(saved: unknown): KeptYard[] {
+  if (!Array.isArray(saved)) return [];
+  const out: KeptYard[] = [];
+  for (const raw of saved) {
+    if (!raw || typeof raw !== 'object') continue;
+    const o = raw as Record<string, unknown>;
+    const x = int(o.x), z = int(o.z), dx = int(o.dx), dz = int(o.dz);
+    if (x === null || z === null || dx === null || dz === null || !DIR_OK(dx, dz) || typeof o.key !== 'string') continue;
+    if (out.some((k) => k.key === o.key)) continue;
+    const parts: KeptYard['parts'] = {};
+    const ps = o.parts && typeof o.parts === 'object' ? (o.parts as Record<string, unknown>) : {};
+    for (const p of GROWN) {
+      const cols = ps[p];
+      if (!Array.isArray(cols)) continue;
+      const cs = cols.map((c) => (c && typeof c === 'object' ? { x: int((c as { x?: unknown }).x), z: int((c as { z?: unknown }).z) } : { x: null, z: null }));
+      if (cs.length > 0 && cs.length <= 8 && cs.every((c) => c.x !== null && c.z !== null)) parts[p] = cs as { x: number; z: number }[];
+    }
+    out.push({ key: o.key, x, z, dx, dz, side: o.side === -1 ? -1 : 1, parts });
+  }
+  return out;
+}
+
+/** The footprint of each grown part: columns across × along, storeys (houses), and its piece. */
+const SHAPE: Readonly<Record<GrownPart, { piece: 'dock' | 'house'; w: number; l: number; storeys: number }>> = {
+  shed: { piece: 'house', w: 2, l: 2, storeys: 1 },
+  long: { piece: 'dock', w: 2, l: 4, storeys: 1 },
+  quay: { piece: 'dock', w: 2, l: 4, storeys: 1 },
+  loft: { piece: 'house', w: 2, l: 2, storeys: 2 },
+};
+
+/** (Sea 28) A yard's key from its slip's land end: the smaller cell of its two columns (as `findPieceYards` keys it). */
+export function keptKey(x: number, z: number, dx: number, dz: number): { key: string; at: CellKey } {
+  const at = Math.min(key(x, 0, z), key(x - dz, 0, z + dx));
+  return { key: `yard@${at}`, at };
+}
+
+/**
+ * (Sea 28) The yards standing: each kept yard read where it stands (gone only when every Dock of its slip is taken up),
+ * and any new slip of four Docks (`findPieceYards`) kept from now on. `kept` is not written: the yards to keep are
+ * answered (`kept`), with the keys of those gone (`gone`).
+ */
+export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight): { kept: KeptYard[]; yards: SeenYard[]; gone: string[] } {
+  const mine = g.mine ?? (() => true);
+  const may = g.may ?? (() => true);
+  const out: SeenYard[] = [];
+  const keep: KeptYard[] = [];
+  const gone: string[] = [];
+  /** Cells of every yard read so far (a later yard, or a new slip, never takes them). */
+  const claimed = new Set<number>();
+  const col = (x: number, z: number): number => x + z * 4096;
+  const blockAt = (x: number, y: number, z: number) => w.blocks.get(key(x, y, z));
+  const anyDock = (x: number, z: number): boolean => blockAt(x, 0, z)?.kind === 'dock';
+  const goodDock = (x: number, z: number): boolean => {
+    const b = blockAt(x, 0, z);
+    return !!b && b.kind === 'dock' && !b.ruin && mine([key(x, 0, z)]);
+  };
+
+  const read = (k0: KeptYard): SeenYard | null => {
+    const k: KeptYard = { ...k0, parts: { ...k0.parts } };
+    const ax = -k.dz, az = k.dx;
+    const at = (i: number, j: number) => ({ x: k.x + k.dx * i + ax * j, z: k.z + k.dz * i + az * j });
+    const head = [at(0, 0), at(0, 1), at(1, 0), at(1, 1)];
+    if (!head.some((c) => anyDock(c.x, c.z))) return null;
+    let n = 0;
+    while (n < 16 && goodDock(at(n, 0).x, at(n, 0).z) && goodDock(at(n, 1).x, at(n, 1).z) && !claimed.has(col(at(n, 0).x, at(n, 0).z)) && !claimed.has(col(at(n, 1).x, at(n, 1).z))) n++;
+    const { key: kk, at: cell } = keptKey(k.x, k.z, k.dx, k.dz);
+    const cells = new Set<number>();
+    for (let i = 0; i < Math.max(2, n); i++) for (let j = 0; j < 2; j++) cells.add(col(at(i, j).x, at(i, j).z));
+    const pieces: YardPiece[] = [];
+    const yard: SeenYard = { key: kk, at: cell, tier: 0, slip: 0, pieces, grow: null };
+    keep.push(k);
+    if (n < 2) {
+      // (A Dock of its slip taken up, or broken: its squares to put back.)
+      yard.grow = { part: 'slip', cols: head.filter((c) => !anyDock(c.x, c.z)), y: 0 };
+      for (const c of cells) claimed.add(c);
+      return yard;
+    }
+    const slipCols: { x: number; z: number }[] = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) slipCols.push(at(i, j));
+    pieces.push({ kind: 'slip', cols: slipCols, y: 0, dx: k.dx, dz: k.dz, n, x: k.x, z: k.z });
+    let tier = 1;
+    for (const part of GROWN) {
+      const found = place(k, part, cells);
+      if (!found) {
+        yard.grow = { part, cols: [], y: 0, cramped: true };
+        break;
+      }
+      if (found.left.length > 0) {
+        yard.grow = { part, cols: found.left, y: found.y, ...(found.moved ? { moved: true } : {}) };
+        break;
+      }
+      tier++;
+      for (const c of found.cols) cells.add(col(c.x, c.z));
+      // (Run out in its usual place, the long slip is the slip itself, longer; elsewhere, its Docks are kept as the
+      // yard's, not drawn as a second slip.)
+      if (part === 'long') {
+        if (found.moved) k.parts.long = found.cols;
+        continue;
+      }
+      k.parts[part] = found.cols;
+      // (The tall house goes behind the quay: the side the quay stands on.)
+      if (part === 'quay') {
+        const across = found.cols.reduce((a, c) => a + (c.x - k.x) * ax + (c.z - k.z) * az, 0) / found.cols.length;
+        if (Math.abs(across) > 1) k.side = across > 0 ? 1 : -1;
+      }
+      pieces.push(pieceOf(part, found, k));
+    }
+    yard.tier = tier;
+    yard.slip = tier;
+    // (The next part's squares are the yard's too: no new slip is read in them while she lays them.)
+    for (const c of cells) claimed.add(c);
+    for (const c of yard.grow?.cols ?? []) claimed.add(col(c.x, c.z));
+    return yard;
+  };
+
+  /** A part's place: the cells to build there still (`left`), its columns, its ground; null: none fits. */
+  type Found = { cols: { x: number; z: number }[]; left: { x: number; z: number }[]; y: number; moved: boolean; out: [number, number] };
+  const place = (k: KeptYard, part: GrownPart, cells: ReadonlySet<number>): Found | null => {
+    const s = SHAPE[part];
+    const ax = -k.dz, az = k.dx;
+    const l1 = yardLayout(k.x, k.z, k.dx, k.dz, ax, az, k.side), l2 = yardLayout(k.x, k.z, k.dx, k.dz, ax, az, k.side === 1 ? -1 : 1);
+    /** Each column: built (the right piece, its storeys: their count), free to build, or not. Null: the place does not do. */
+    const judge = (cols: readonly { x: number; z: number }[], own: boolean): { built: number; y: number } | null => {
+      let built = 0, y = -1;
+      for (const c of cols) {
+        const cc = col(c.x, c.z);
+        if (claimed.has(cc) || (!own && cells.has(cc))) return null;
+        if (s.piece === 'dock') {
+          if (!g.water(c.x, c.z)) return null;
+          const b = blockAt(c.x, 0, c.z);
+          if (b) {
+            if (b.kind !== 'dock' || b.ruin || !mine([key(c.x, 0, c.z)])) return null;
+            built++;
+          } else if (!may(c.x, c.z) || (g.taken?.has(key(c.x, 0, c.z)) ?? false)) return null;
+          y = 0;
+        } else {
+          const h = g.level(c.x, c.z);
+          if (h <= 0 || g.water(c.x, c.z) || (y >= 0 && h !== y)) return null;
+          y = h;
+          const b = blockAt(c.x, h, c.z);
+          if (b) {
+            if (b.kind !== 'house' || b.ruin || !mine([key(c.x, h, c.z)])) return null;
+            let m = 1;
+            while (m <= s.storeys && blockAt(c.x, h + m, c.z)?.kind === 'house') m++;
+            if (m > s.storeys || blockAt(c.x, h + m, c.z)) return null;
+            built += m;
+          } else if (!may(c.x, c.z)) return null;
+        }
+      }
+      return { built, y: Math.max(0, y) };
+    };
+    const need = s.l * s.w * s.storeys;
+    // The places tried, in order: where it was found before, its usual place (the quay's side first), then every
+    // place touching the yard, nearest its slip's head first.
+    const tries: { cols: { x: number; z: number }[]; own: boolean; moved: boolean }[] = [];
+    const usualCols = part === 'long' ? [l1.long] : part === 'shed' ? [l1.shed] : [l1[part], l2[part]];
+    const same = (a: readonly { x: number; z: number }[], b: readonly { x: number; z: number }[]): boolean => a.length === b.length && a.every((c) => b.some((d) => d.x === c.x && d.z === c.z));
+    const kept0 = k.parts[part];
+    if (kept0) tries.push({ cols: kept0, own: false, moved: !usualCols.some((u) => same(u, kept0)) });
+    for (const u of usualCols) if (!kept0 || !same(u, kept0)) tries.push({ cols: u, own: part === 'long', moved: false });
+    const usual = tries.length;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const c of cells) {
+      const x = c % 4096, z = Math.floor(c / 4096);
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+    const touches = (cols: readonly { x: number; z: number }[]): boolean => cols.some((c) => DIRS.some(([dx, dz]) => cells.has(col(c.x + dx, c.z + dz))));
+    const around: { cols: { x: number; z: number }[]; d: number }[] = [];
+    const hx = k.x + 0.5 + ax * 0.5, hz = k.z + 0.5 + az * 0.5;
+    // (A long slip elsewhere runs out to sea as the slip does; a quay either way; the houses are square.)
+    const shapes: [number, number][] = part === 'long' ? [[k.dx === 0 ? s.w : s.l, k.dx === 0 ? s.l : s.w]] : s.l === s.w ? [[s.w, s.l]] : [[s.w, s.l], [s.l, s.w]];
+    for (const [wx, wz] of shapes)
+      for (let x0 = minX - 5; x0 <= maxX + 5; x0++)
+        for (let z0 = minZ - 5; z0 <= maxZ + 5; z0++) {
+          const cols: { x: number; z: number }[] = [];
+          for (let dz = 0; dz < wz; dz++) for (let dx = 0; dx < wx; dx++) cols.push({ x: x0 + dx, z: z0 + dz });
+          if (!touches(cols)) continue;
+          around.push({ cols, d: Math.hypot(x0 + wx / 2 - hx, z0 + wz / 2 - hz) });
+        }
+    around.sort((a, b) => a.d - b.d);
+    for (const a of around) tries.push({ cols: a.cols, own: false, moved: true });
+    const leftOf = (cols: readonly { x: number; z: number }[]): { x: number; z: number }[] =>
+      cols.filter((c) => {
+        if (s.piece === 'dock') return !blockAt(c.x, 0, c.z);
+        const h = g.level(c.x, c.z);
+        let m = 0;
+        while (m < s.storeys && blockAt(c.x, h + m, c.z)?.kind === 'house') m++;
+        return m < s.storeys;
+      });
+    const judged = tries.map((t) => ({ t, j: judge(t.cols, t.own), moved: t.moved }));
+    // Standing whole somewhere: found. Else its usual place, where it fits; else the place beside the yard where most
+    // of it stands already, the nearest first.
+    const whole = judged.find((x) => x.j && x.j.built >= need);
+    const pick = whole ?? judged.slice(0, usual).find((x) => x.j) ?? judged.slice(usual).reduce<(typeof judged)[number] | null>((a, x) => (x.j && (!a || x.j.built > a.j!.built) ? x : a), null);
+    if (!pick?.j) return null;
+    return { cols: pick.t.cols, left: whole ? [] : leftOf(pick.t.cols), y: pick.j.y, moved: pick.moved, out: outOf(pick.t.cols, k) };
+  };
+  /** Which way is out to the water from a quay's columns: across its run, toward the side with less land. */
+  const outOf = (cols: readonly { x: number; z: number }[], k: KeptYard): [number, number] => {
+    const xs = cols.map((c) => c.x), zs = cols.map((c) => c.z);
+    const wide = Math.max(...xs) - Math.min(...xs) >= Math.max(...zs) - Math.min(...zs);
+    const opts: [number, number][] = wide ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
+    const landBy = ([ox, oz]: [number, number]): number => cols.filter((c) => !g.water(c.x - ox, c.z - oz) && !anyDock(c.x - ox, c.z - oz)).length;
+    const a = landBy(opts[0]!), b = landBy(opts[1]!);
+    if (a !== b) return a > b ? opts[0]! : opts[1]!;
+    return opts.find(([ox, oz]) => ox === k.dx && oz === k.dz) ?? opts[0]!;
+  };
+  const pieceOf = (part: GrownPart, f: Found, k: KeptYard): YardPiece => {
+    if (part === 'shed' || part === 'loft') {
+      const x = Math.min(...f.cols.map((c) => c.x)), z = Math.min(...f.cols.map((c) => c.z));
+      return { kind: part, cols: f.cols, y: f.y, dx: 0, dz: 0, n: 2, x, z };
+    }
+    // A run of docks: its first column on the landward row, along its length, out to the water.
+    const [ox, oz] = part === 'long' ? [k.dx, k.dz] : f.out;
+    const landward = f.cols.filter((c) => !f.cols.some((d) => d.x === c.x - ox && d.z === c.z - oz));
+    const sx = landward.map((c) => c.x), sz = landward.map((c) => c.z);
+    const along: [number, number] = Math.max(...sx) - Math.min(...sx) > 0 ? [1, 0] : [0, 1];
+    const first = landward.reduce((a, c) => (c.x * along[0] + c.z * along[1] < a.x * along[0] + a.z * along[1] ? c : a));
+    const nn = landward.length;
+    const cols: { x: number; z: number }[] = [];
+    for (let i = 0; i < nn; i++) for (let j = 0; j < 2; j++) cols.push({ x: first.x + along[0] * i + ox * j, z: first.z + along[1] * i + oz * j });
+    return { kind: part === 'long' ? 'slip' : 'quay', cols, y: 0, dx: ox, dz: oz, n: nn, x: first.x, z: first.z };
+  };
+
+  for (const k of kept) {
+    const y = read(k);
+    if (y) out.push(y);
+    else gone.push(k.key);
+  }
+  // New slips: a slip of four Docks of hers no kept yard has, kept from now on (its quay's side: the side its quay
+  // stands, else the side with water along the shore and land behind it).
+  const taken = new Set<CellKey>(g.taken ?? []);
+  for (const c of claimed) taken.add(key(c % 4096, 0, Math.floor(c / 4096)));
+  for (const p of findPieceYards(w, g.water, mine, taken)) {
+    if (out.some((y) => y.key === p.key)) continue;
+    const s = slipOf(p);
+    const ax = -s.dz, az = s.dx;
+    const quay = p.pieces.find((q) => q.kind === 'quay');
+    let side: 1 | -1 = 1;
+    if (quay) side = (quay.x - s.x) * ax + (quay.z - s.z) * az > 0 ? 1 : -1;
+    else {
+      const fits = (sd: 1 | -1): number => {
+        const l = yardLayout(s.x, s.z, s.dx, s.dz, ax, az, sd);
+        return (l.quay.every((c) => g.water(c.x, c.z) && !w.blocks.has(key(c.x, 0, c.z))) ? 2 : 0) + (l.loft.every((c) => !g.water(c.x, c.z)) ? 1 : 0);
+      };
+      side = fits(-1) > fits(1) ? -1 : 1;
+    }
+    const y = read({ key: p.key, x: s.x, z: s.z, dx: s.dx, dz: s.dz, side, parts: {} });
+    if (y) out.push(y);
+  }
+  return { kept: keep, yards: out, gone };
 }

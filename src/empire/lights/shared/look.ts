@@ -12,7 +12,7 @@ import { findProducers } from '../home/gold';
 import { countWants } from '../home/happiness';
 import { findWalks, homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
-import { findPieceYards, growOf } from '../sea/yard';
+import { seeYards } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
 import { isWorlds, ownerOf } from './own';
@@ -131,10 +131,18 @@ export function installLook(ctx: Ctx): void {
       for (const c of st.cells) oldYard.add(c);
     }
     // Sea 06: the shipyards of pieces (slip, timber shed, long slip, quay, sail loft set touching), ../sea/yard.ts.
-    // Sea 24: grown tier by tier, each with where its next tier goes.
+    // Sea 24: grown tier by tier, each with where its next tier goes. Sea 28: kept, once seen, until its slip is taken up.
     if (ctx.isWater) {
       const water = ctx.isWater, ground = ctx.ground;
-      for (const y of findPieceYards(w, water, own.mine, oldYard)) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip, grow: growOf(y, water, (x, z) => ground?.(x, z) ?? (water(x, z) ? 0 : 1)) });
+      const seen = seeYards(s.sea.yards, w, {
+        water,
+        level: (x, z) => ground?.(x, z) ?? (water(x, z) ? 0 : 1),
+        mine: own.mine,
+        may: (x, z) => !mask || mask.clear(x, z),
+        taken: oldYard,
+      });
+      s.sea.yards = seen.kept;
+      for (const y of seen.yards) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip, grow: y.grow, pieces: y.pieces });
     }
     // Bridges: the player's Path, Plaza or Arch over water; a span's squares past six cost gold, taken (or given
     // back) as they are seen.
