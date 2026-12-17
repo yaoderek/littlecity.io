@@ -4,21 +4,28 @@
 //
 // The Iron Fleet's seat, in the Iron Anchorage (3,1), the last stage before the Great Lighthouse. Seen from the sea:
 //
-//   the outer wall   a ring of rock round a harbour lagoon, its breakwater walled in stone, eleven round bastions on it
-//                    with a gun each (the wall's guns: farther, faster and harder than any other guns in the world);
-//                    its one mouth on the west, toward home, between two gate towers twenty-five levels tall, each with
-//                    its gun, and across the mouth at the water the boom, a line of timbers she cannot pass while the
-//                    gate towers stand (the siege's rules blow it apart when they fall: ../fighting/iron-city).
-//   the lagoon       open water thirteen columns wide all round the city, quays and short piers on its inner shore.
+//   the outer wall   a ring of rock round a harbour lagoon, its breakwater walled in castle stone: buttressed, slitted,
+//                    eleven round bastions on it with a gun each (the wall's guns: farther, faster and harder than any
+//                    other guns in the world), and along its top a covered walk of timber under red and orange tiles,
+//                    a guardhouse under a copper roof between each two bastions.
+//   the gate         its one mouth on the west, toward home, between two gate towers twenty-one levels tall: a broad
+//                    lower stage, a roofed hoarding and four turrets round its step, the gun on the upper stage's top
+//                    with the city's banners. Across the mouth at the water the boom, a line of timbers she cannot
+//                    pass while the gate towers' guns stand (the siege's rules blow it apart when they fall:
+//                    ../fighting/iron-city); over it the iron sea gate and its portcullis (drawn: see below).
+//   the lagoon       open water thirteen columns wide all round the city, quays and short piers on its inner shore,
+//                    the wharves' cranes on their plinths.
 //   the lower city   terraces climbing from the quays, packed with brick houses, warehouses and works, their tall
-//                    chimneys smoking; four avenues climbing up the terraces in flights of steps.
-//   the inner ring   the city's heart stands raised on a plateau of rock thirteen levels up, walled round, eight round
-//                    bastions on its wall each with a heavier gun over the lagoon (the inner ring's guns).
+//                    stacks smoking; four avenues climbing up the terraces in flights of steps.
+//   the inner ring   the city's heart stands raised on a plateau of rock thirteen levels up, walled round in castle
+//                    stone under a covered walk of slate, eight round bastions on its wall each with a heavier gun
+//                    over the lagoon (the inner ring's guns).
 //   the high city    inside the inner wall a grid of towers, tallest toward the middle: brick towers of tall windows
-//                    banded in stone, stone towers arcaded and turreted, towers crowned with an iron frame, copper
-//                    roofs, iron gantries across the streets between them, and clock towers on the squares.
+//                    banded in stone under slate, copper, orange or red roofs, stone towers arcaded and turreted,
+//                    stone towers crowned with a copper-roofed house and a steeple, gantries across the streets
+//                    between them, and clock towers on the squares.
 //   the Iron Spire   in the middle, the tallest building in the world bar the Great Lighthouse: three stages of stone
-//                    on a plaza, an iron crown, and the lighthouse on its top, the light at level 62.
+//                    on a plaza, its great clock on the third, and the lighthouse on its top, the light at level 62.
 //
 // Which gun is which is told by where it stands (`ironRing`): the guns' rules (../fighting/wonder-guns) read it.
 //
@@ -26,20 +33,27 @@
 // one or two columns from something solid (the gantries cross one-column streets, the gates' lintels three columns),
 // so nothing grows a post it was not built with. The plateau, the terraces and the breakwater are land.
 //
-// (Its stone is coursed in bands every third level, its quays' and works' sheds two high: every mass of one tone is
-// under three levels, so none is taken for a castle's keep. A city of a hundred and fifty keeps made the castles'
-// search, src/rules/life/castle.lib.ts, cost seconds a minute while she was near.)
+// (World 13b) Its stone is the game's own castle stone: each wall, bastion and tower is of one tone from foot to top,
+// three levels or more, so the game takes it for a keep (src/rules/roles/R-M03) and draws its coursed stone, string
+// courses, arrow slits, top windows and battlements. The ring wall's bounds hold the whole city, so every keep in it
+// is one castle to the castles' search (src/rules/life/castle.lib.ts: one gate found, not one for each of a hundred
+// and fifty, which cost World 13 seconds a minute). A keep's top is kept clear but for a gun, a turret or a house: a
+// quarter of it put to other use makes the whole mass a plain podium (R-M08). The quays' and works' sheds are two high.
+//
+// What blocks cannot say of a city of steam is drawn over them while she is near (../fighting/iron-city/
+// iron-works.show.ts): the works' brick stacks, the wharves' cranes, the spire's clock, the sea gate. Each stands on a
+// block here (`chimneys`, `cranes`, `CLOCK`, `SEA_GATE` in ./iron-city.plan.ts) and falls with it.
 
 import type { Wonder } from '@/world/big/wonders';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
-import { boomCells, chimneys, CLOCK, cranes, deg, GATE_TOP, GATE_X, inMouth, MOUTH, MX, MZ, onAvenue, QUAY, R, rOf, SHED, TERRACE } from './iron-city.plan';
+import { boomCells, chimneys, cranes, deg, GATE_TOP, GATE_X, inMouth, MOUTH, MX, MZ, onAvenue, QUAY, R, rOf, SHED, TERRACE } from './iron-city.plan';
 
 export { boomCells, chimneys, cranes, ironRing, MOUTH, MX, MZ, R } from './iron-city.plan';
 
 /** Its map (the chart's slot, @/world/big/chart). */
 export const ACROSS = 120;
 /** Levels: the plateau, the two terraces, the quay; the breakwater; the outer wall's walk; its bastions' tops. */
-const PLATEAU = 13, [T1, T2] = TERRACE, MOLE = 6, WALK = 10, OUT_BASTION = 13;
+const PLATEAU = 13, [T1, T2] = TERRACE, MOLE = 6, WALK = 9, OUT_BASTION = 12;
 /** The gate towers' lower stage's top: their upper stage stands a column in from it, a turret on each corner of the step. */
 const GATE_STEP = 15;
 /** The inner wall's walk and its bastions' tops (a gun stands on each). */
@@ -187,22 +201,19 @@ function build(): Wonder {
   // ── the Iron Spire: three stages, each of one stone (a keep: embattled round its walk), arcaded on its faces ──
   let from = PLATEAU;
   SPIRE.forEach(([hw, to], k) => {
-    const tone = [KEEP, STONE[3], KEEP][k]!;
     each(MX - hw, MZ - hw, MX + hw, MZ + hw, (x, z) => {
       const face = Math.abs(x - MX) === hw || Math.abs(z - MZ) === hw;
       const corner = Math.abs(x - MX) === hw && Math.abs(z - MZ) === hw;
       for (let y = Math.max(from, b.ground(x, z)); y < to; y++) {
         const up = y - from;
-        // (No arcade behind the great clock on the second stage: ./iron-city.plan.ts CLOCK.)
-        const clock = k === 1 && Math.abs(y + 0.5 - CLOCK.level) < 3.2;
-        if (face && !corner && hw > 1 && up % 4 === 2 && y < to - 2 && (x + z + k) % 2 === 0 && !clock) put('arch', x, y, z, KEEP);
-        else stone(x, y, z, tone);
+        if (face && !corner && hw > 1 && up % 4 === 2 && y < to - 2 && (x + z + k) % 2 === 0) put('arch', x, y, z, KEEP);
+        else stone(x, y, z, KEEP);
       }
     });
     from = to;
   });
-  // The iron crown: a pillar at each corner of the last stage's top, the lighthouse in the middle.
-  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) for (let y = from; y < from + 2; y++) put('pillar', MX + dx, y, MZ + dz, KEEP);
+  // On its embattled top, the lighthouse. (Nothing else stands there: a quarter of a top put to use makes its mass a
+  // podium, src/rules/roles/R-M08, plain marble from foot to top.)
   for (let y = from; y <= LIGHT; y++) b.block('lighthouse', MX, y, MZ);
   const light = { x: MX, y: LIGHT, z: MZ };
 
@@ -290,13 +301,11 @@ function build(): Wonder {
         else if (!edgeMid(x, z)) for (let k = 0; k < 2; k++) put('tower', x, h + k, z, stoneC);
       }
     } else {
-      // Iron-framed: stone to near its top, then an open frame of iron pillars, a gantry deck across it, a roof above.
-      const frame = h - 5;
-      for (; y < frame; y++) for (const [x, z] of cells) stone(x, y, z, stoneC);
-      for (const [x, z] of cells) if (!mid(x, z) && !edgeMid(x, z)) for (let k = frame; k < h; k++) put('pillar', x, k, z, KEEP);
-      for (const [x, z] of cells) if (mid(x, z) || edgeMid(x, z)) put('arch', x, frame + 2, z, KEEP);
-      for (const [x, z] of cells) if (!mid(x, z) && !edgeMid(x, z)) attempt(() => styledAt(b, x, h, z, COPPER, 2));
-      if (kind >= 94) for (let k = frame; k < frame + 7; k++) put('tower', x0 + 1, k + 3, z0 + 1, KEEP);
+      // Copper-crowned: stone to near its top, then a house of three storeys under a copper roof, a steeple on it.
+      const crown = h - 3;
+      for (; y < crown; y++) for (const [x, z] of cells) stone(x, y, z, stoneC);
+      for (; y < h; y++) for (const [x, z] of cells) attempt(() => styledAt(b, x, y, z, COPPER, 2));
+      if (kind >= 90) for (let k = 0; k < 4; k++) put('tower', x0 + 1, h + k, z0 + 1, KEEP);
     }
   }
 

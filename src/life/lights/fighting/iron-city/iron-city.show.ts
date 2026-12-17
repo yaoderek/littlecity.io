@@ -144,6 +144,8 @@ function smoke(st: State, api: Siege, dt: number, wind: (x: number, z: number) =
     // (A stack whose works' shed is blasted to rubble has fallen: it smokes no more. ./iron-works.show.ts draws the stack.)
     const shed = w?.blocks.get(key(c.x0 + ch.x, ch.foot - 1, c.z0 + ch.z));
     if (w && (!shed || ruinStage(shed.ruin) >= 2)) return;
+    // (Under the mist the city is its silhouette: no smoke is drawn crisp over it.)
+    if (seaOf(st.stage)?.seen?.(x, z) === false) return;
     stackSmoke(st.stage, x, ch.top * CELL_H, z, wind(x, z), i + st.puffs++);
   });
 }

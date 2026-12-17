@@ -72,8 +72,11 @@ export function cranes(): { x: number; z: number; foot: number; bearing: number 
   });
 }
 
-/** (World 13b) The Iron Spire's great clock: the level of its middle, the half-width of the stage it hangs on (columns), its radius. */
-export const CLOCK = { level: 39.5, half: 2, r: 1.75 } as const;
+/**
+ * (World 13b) The Iron Spire's great clock, a face on each side of its last stage, over every roof of the high city: the
+ * level of its middle, the half-width of the stage it hangs on (columns), its radius.
+ */
+export const CLOCK = { level: 54.5, half: 1, r: 1.42 } as const;
 
 /**
  * (World 13b) The sea gate between the gate towers: the middle of its bridge (own-map position: x, z in columns), the

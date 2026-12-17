@@ -1,8 +1,9 @@
 // (World 13b) The Iron City's ironworks as they are seen: its works' chimney stacks, its wharves' cranes and the Iron
 // Spire's clock (./iron-works.meshes.ts), stood where the city's plan says (../../wonders/iron-city.plan.ts).
 //
-//   near only    drawn while she is within NEAR columns of the city's middle (far off the city is its cheap silhouette,
-//                and these are too fine to see); taken down again beyond FAR.
+//   near only    drawn while she is within NEAR columns of the city's middle and the mist is off the piece's own
+//                column (far off, or under the mist, the city is its cheap silhouette: nothing crisp is drawn over
+//                it); taken down again beyond FAR.
 //   the gate     the sea gate's bridge between the gate towers; its portcullis hangs to the water while the boom holds
 //                (the siege's rules, ./iron-city.rules.ts) and is gone with the boom when the gate towers' guns fall.
 //   what breaks  each stands on a block of the city (a stack on its works' shed, a crane on its plinth, a clock on the
@@ -21,12 +22,13 @@ import { place } from '@/life/motion/pose';
 import { ruinStage } from '@/world/damage';
 import { chimneys, CLOCK, cranes, MX, MZ, SEA_GATE } from '../../wonders/iron-city.plan';
 import { empireOf } from '../../empire';
+import { seaOf } from '../../sea/show';
 import { lookingFrom } from '../sight';
 import siege from './iron-city.rules';
 import { clockMesh, craneMesh, gateBridgeMesh, gateGrilleMesh, stackMesh } from './iron-works.meshes';
 
 /** Columns from the city's middle within which the ironworks are drawn, and beyond which they are taken down. */
-const NEAR = 240, FAR = 270;
+const NEAR = 170, FAR = 190;
 /** Seconds between looks at what stands. */
 const LOOK = 0.5;
 /** A crane's tower (world units). */
@@ -97,8 +99,10 @@ export default defineSystem<State>({
       const block = city && w ? w.blocks.get(key(city.x0 + c[0], c[1], city.z0 + c[2])) : undefined;
       return !!block && ruinStage(block.ruin) < 2;
     };
+    const sea = seaOf(st.stage);
+    const seen = (x: number, z: number): boolean => sea?.seen?.(x, z) !== false;
     for (const p of st.pieces) {
-      const stands = d <= FAR && sound(p.on) && (p.also ?? []).every(sound) && (!p.boom || !!api?.boomHolds());
+      const stands = d <= FAR && seen(city!.x0 + p.x, city!.z0 + p.z) && sound(p.on) && (p.also ?? []).every(sound) && (!p.boom || !!api?.boomHolds());
       const want = !!city && stands && (p.handle ? d <= FAR : d <= NEAR);
       if (want && !p.handle) p.handle = st.stage.spawnMesh(p.mesh(), place(city!.x0 + p.x, p.y, city!.z0 + p.z, p.yaw, 1, 1, 1, st.m));
       else if (!want && p.handle) {

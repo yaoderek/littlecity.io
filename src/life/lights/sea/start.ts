@@ -1335,12 +1335,16 @@ export function startSea(host: SeaHost): Sea {
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
   const offLit = voyage.on('lit', (e) => {
-    // Landfall: the pennant goes in where the settler landed, and the view lifts to the whole shore.
+    // Landfall: the pennant goes in where the settler landed, and the view lifts to the whole shore (a wonder's: no lift).
     if (relightAt && relightAt.id === e.id && !landings.some((l) => l.id === e.id)) {
       const p = relightAt.shore;
       landings.push({ id: e.id, x: p.x, y: groundAt(p.x, p.z), z: p.z, yaw: 0, pennant: 0.001 });
       keptLandings()[e.id] = { x: p.x, z: p.z };
-      lifting = { x: relightAt.lamp.x, z: relightAt.lamp.z };
+      // (World 13b) A wonder's light is no landfall: there is no shore of hers to build on, the wonder is the sight. She
+      // stays at her helm, and its light's catching (and what the wonder gives: the Iron City's treasury) is the moment.
+      const f = beacons.find((b) => b.id === e.id);
+      const wonder = e.id.startsWith('wonder-') || (!!f && e.id === GREAT.id && greatOnWonder(f.x, f.z));
+      if (!wonder) lifting = { x: relightAt.lamp.x, z: relightAt.lamp.z };
     }
     relightAt = null;
     keepNow();

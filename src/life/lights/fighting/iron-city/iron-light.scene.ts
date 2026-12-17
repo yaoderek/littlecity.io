@@ -1,6 +1,6 @@
 // `?empire=new&ready=iron-light` (World 13): the Iron City's inner ring silenced, its light hers to light. By day at the
 // helm of her frigate with her upgraded fleet astern, inside the lagoon by the Iron Light's foot (the wonder's light,
-// `wonder-iron-city`), her bow on the Iron Spire; the gate towers' and the inner ring's guns are rubble and the boom
+// `wonder-iron-city`), lying along the lagoon with the city on her beam; the gate towers' and the inner ring's guns are rubble and the boom
 // blown apart (WRITTEN: `breakIron`), the walls' squadron sunk (WRITTEN: laid with no ships), and she has the gold to
 // light it (WRITTEN). The tag "Light it · … gold" stands at its foot: E lights it, the treasury floats out round her
 // and her ships take the city's iron plate.
@@ -46,7 +46,9 @@ export default defineScene({
       for (let k = 0; k < 16; k++) {
         const a = (k / 16) * Math.PI * 2;
         const x = foot.x + 0.5 + rr * Math.cos(a), z = foot.z + 0.5 + rr * Math.sin(a);
-        const heading = headingOf(city.x - x, city.z - z);
+        // (World 13b) Lying along the lagoon, the city on her beam: the helm's eye stands astern of her in the lagoon's
+        // own water. Bow on to the spire it stood beyond the outer wall, and the wall hid her and what floats out to her.
+        const heading = headingOf(-(city.z - z), city.x - x);
         if (!hullFits(solid, x, z, heading) || typeof craft !== 'number') continue;
         st.field.look(Math.floor(x), Math.floor(z), 16);
         st.e.addSeaLight({ id: 'iron-light', x: Math.floor(x), z: Math.floor(z), reach: 16 });

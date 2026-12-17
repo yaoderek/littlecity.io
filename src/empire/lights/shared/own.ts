@@ -3,7 +3,7 @@
 //
 // A structure is the player's when a piece of it was placed by the player (not the world's own: `isWorlds`, a
 // `seq` below the empire's `baseSeq` or in a `laid` range), or it is made only of ground (a floor region: survivor towns' floors never lie on the player's
-// land), or it is another's building that became the player's: a ruin the player mended (within MEND_NEAR of the
+// land; a wonder's do once its light is lit, and are told apart: `worlds`), or it is another's building that became the player's: a ruin the player mended (within MEND_NEAR of the
 // mend), or a town that joined the empire (asked and paid for, Neighbours 02: within ALLY_REACH of her). (The
 // Flag that once claimed a town is cut, Slice 03b: an old save's Flag stands as scenery.) On top of that,
 // to count now it must stand on land the mask says is the player's (`mask.clear`: the shell hands the rules the
@@ -46,6 +46,13 @@ export function ownerOf(
   mended: readonly { x: number; z: number }[],
   /** Stage 5a: towns that joined the empire, and forts taken (their buildings are the player's); World 08: guarded places taken (../places/taken.ts). */
   joined: readonly { x: number; z: number }[] = [],
+  /**
+   * (World 13b) Ground that is the world's own whatever light lies on it: a wonder's. Its plazas and paths are no
+   * pieces of hers, and nothing of the dressing beside them is hers for them. (A wonder's light, lit, clears the whole
+   * wonder: its floors then lay on "her land", every thing of its dressing counted as hers, and lighting the Iron
+   * Light paid a burst of Discoveries for buildings she never made.)
+   */
+  worlds: (c: CellKey) => boolean = () => false,
 ): Owner {
   const clear = (c: CellKey) => !mask || mask.clear(keyX(c), keyZ(c));
   const within = (c: CellKey, ps: readonly { x: number; z: number }[], r: number) => ps.some((p) => (keyX(c) - p.x) ** 2 + (keyZ(c) - p.z) ** 2 <= r * r);
@@ -59,13 +66,13 @@ export function ownerOf(
       if (!isWorlds(b.seq, mine)) return true;
       pieces = true;
     }
-    if (!pieces) return true; // ground only
+    if (!pieces && !worlds(cells[0]!)) return true; // ground only (a wonder's own ground is never hers)
     return within(cells[0]!, mended, MEND_NEAR) || within(cells[0]!, allies, ALLY_REACH);
   };
   // Columns of the player's own pieces, for the dressing's things.
   const cols = new Set<number>();
   for (const [c, b] of world.blocks) if (!isWorlds(b.seq, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
-  for (const c of world.floors.keys()) if (clear(c)) cols.add(keyX(c) | (keyZ(c) << 10));
+  for (const c of world.floors.keys()) if (clear(c) && !worlds(c)) cols.add(keyX(c) | (keyZ(c) << 10));
   const near = (c: CellKey) => {
     if (!clear(c)) return false;
     const x = keyX(c), z = keyZ(c);
