@@ -961,7 +961,8 @@ export function createInterface(host: InterfaceHost): Interface {
   root.append(
     el('div', { class: 'lc-keys', attrs: { 'data-ui': 'keys', 'aria-hidden': 'true' } }, [
       keyHint('F', t('fly')),
-      keyHint('Esc', t('reset view')),
+      // (Sea 31) Not in Empire: there Escape never moves the view (H goes home).
+      ...(lightsUi ? [] : [keyHint('Esc', t('reset view'))]),
       // Empire: home and the map (./nav.ts).
       ...(lightsUi ? [keyHint('H', t('home')), keyHint('M', t('map'))].map((k) => (k.setAttribute('data-nav-key', ''), k)) : []),
       keyHint(mac ? '\u2318Z' : 'Ctrl Z', t('undo')),
@@ -1779,10 +1780,11 @@ export function createInterface(host: InterfaceHost): Interface {
     if (closeAll()) return;
     // (Home 06c) Esc on a card never moves the view: a card that closes itself on Escape (the shipyard's,
     // listening after this one) is left to do so.
-    if (nav && [...root.querySelectorAll('[role="dialog"]')].some((d) => d.getClientRects().length > 0)) return;
-    // Empire: back to the whole-island view over the island under the middle of the view.
-    if (nav) nav.reset();
-    else startRecentre();
+    // (Sea 31, Derek 2026-12-16: "Sometimes I'll click Escape and it'll send me all the way back to the frigate at the
+    // start.") Empire: Escape never moves the view at all. It glided to the opening view over the landing (the wreck in
+    // chapter 1), so an Escape after leaving the helm (or one too many) threw the view across the world. H goes home.
+    if (nav) return;
+    startRecentre();
   };
   window.addEventListener('keydown', onEscape, true);
   const onKey = (e: KeyboardEvent): void => {

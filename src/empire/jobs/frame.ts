@@ -7,10 +7,14 @@
 // layer over the town that takes every click, key and finger and turns them into one JobInput a frame
 // (./input.ts). One Leave button in the corner, and Escape (or the browser letting the captured cursor
 // go, which it does on Escape), ends it; the job can end itself through ctx.leave(). (Sea 26) A job left with a key
-// (`keyLeaves`: the helm's S) shows no Leave button but on a touch screen. (Fighting 10d) The helm, a job
-// with a free pointer, holds the cursor too, from its start and on a click, so the mouse's movement turns its view;
-// there Escape only frees the cursor (the view then holds still) and the job goes on: the next click takes it back,
-// a second Escape leaves. Where the page is given no hold of the cursor, the free cursor's movement still looks.
+// (`keyLeaves`: the helm, with Escape) shows no Leave button but on a touch screen. (Fighting 10d) The helm, a job
+// with a free pointer, holds the cursor too, from its start and on a click, so the mouse's movement turns its view.
+// (Sea 31, Derek 2026-12-16: "Exit should always be Escape.") One Escape leaves the helm too, and lets the cursor go:
+// the browser takes that Escape itself to let the held cursor go (Chrome never passes it on), so a hold let go while
+// the page still has the keys is that Escape. A hold lost by switching away (the window or the tab losing the keys)
+// only frees the cursor: the helm goes on, its view holds still, and the next click takes it back. Escape with a card
+// open at the helm closes the card first (`escapeFirst`). Where the page is given no hold of the cursor, the free
+// cursor's movement still looks.
 //
 // The shell calls `step(dt, real)` once a frame (the town's step and real time). Jobs are registered by
 // ./index.ts (fishing, felling); nothing here knows any of them.
@@ -20,7 +24,7 @@ import { eyeMatchingOrbit } from '@/render/eyecam';
 import { t } from '@/i18n';
 import { el, isCoarsePointer } from './dom';
 import type { Job, JobContext, JobId, JobsEmpire } from './types';
-import { createInputGather, JOB_KEYS, type FrameInput } from './input';
+import { createInputGather, JOB_KEYS, lockLoss, type FrameInput } from './input';
 import { GLIDE_IN, GLIDE_OUT, glidePose, glideSeconds, smooth } from './glide';
 import './jobs.css';
 
@@ -83,7 +87,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let locked = false;
   /** (Fighting 10d) See JobFrame.mouse; and when the player last freed it (performance.now). */
   let mouse: 'locked' | 'freed' | 'free' = 'free';
-  let freedAt = -1e9;
+  /** (Sea 31) A held cursor let go at the helm, not yet told apart (Escape, or switching away): when (performance.now). */
+  let lostAt: number | null = null;
+  /** (Sea 31) When the page last lost the keys (the window's blur, the tab hidden). */
+  let awayAt = -1e9;
   let forced: Partial<FrameInput> | null = null;
   let testHeld = false;
   /** The glide down to the job's eye or back up to the builder's view, and the job's own eye (where it glides to). */
@@ -133,10 +140,32 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       document.exitPointerLock();
     }
   };
-  /** (Fighting 10d) The player let the cursor go at a job with a free pointer: the job goes on, its view holds. */
+  /** (Fighting 10d) The cursor was let go at a job with a free pointer by switching away: the job goes on, its view holds. */
   const freed = (): void => {
     mouse = 'freed';
-    freedAt = performance.now();
+  };
+  /** (Sea 31) Escape at a job: a card open at it closes first, else the job is left (and the cursor let go). */
+  const escape = (): void => {
+    lostAt = null;
+    if (api.escapeFirst?.()) {
+      if (holds() && locked) {
+        unlock();
+        freed();
+      }
+      return;
+    }
+    api.leave();
+  };
+  /** (Sea 31) The held cursor's loss told apart, a frame or two on (so a blur just after it is seen): Escape, or switching away. */
+  const settleLoss = (): void => {
+    if (lostAt === null || !running || !holds()) return void (lostAt = null);
+    const was = lockLoss({ now: performance.now(), lostAt, awayAt, hidden: document.hidden, focused: typeof document.hasFocus !== 'function' || document.hasFocus() });
+    if (was === 'wait') return;
+    if (was === 'away') {
+      lostAt = null;
+      return freed();
+    }
+    escape();
   };
   const onLockChange = (): void => {
     if (document.pointerLockElement === layer) {
@@ -146,7 +175,12 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     }
     if (!locked) return;
     locked = false;
-    if (running && holds()) return freed();
+    if (running && holds()) {
+      // The view holds at once; what let it go is told a frame on (settleLoss).
+      mouse = 'freed';
+      lostAt = performance.now();
+      return;
+    }
     // The browser let the cursor go (Escape, or switching away): the job ends, as fly mode lands.
     if (running) api.leave();
   };
@@ -286,15 +320,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      // (Fighting 10d) At the helm the first Escape frees the cursor (the browser may already have let it go on this
-      // same press); the job goes on.
-      if (holds() && locked) {
-        unlock();
-        return freed();
-      }
-      if (holds() && mouse === 'freed' && performance.now() - freedAt < 400) return;
-      if (api.escapeFirst?.()) return;
-      api.leave();
+      // (Sea 31) One Escape leaves (a card open at the helm closes first); the cursor is let go as it ends. A browser
+      // that let the held cursor go on this same press and passes it on too: it is this press, told here.
+      if (e.repeat) return;
+      escape();
       return;
     }
     if (JOB_KEYS.has(e.code)) {
@@ -314,12 +343,18 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     testHeld = false;
     showStick();
   };
+  const onBlur = (): void => {
+    awayAt = performance.now();
+    letGo();
+  };
   const onHide = (): void => {
-    if (document.hidden) letGo();
+    if (!document.hidden) return;
+    awayAt = performance.now();
+    letGo();
   };
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('keyup', onKeyUp, true);
-  window.addEventListener('blur', letGo);
+  window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onHide);
 
   // ── what a job is given ────────────────────────────────────────────────
@@ -382,6 +417,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   };
 
   const frame = (dt: number, real: number): void => {
+    if (lostAt !== null) settleLoss();
     if (!running) return stepGlide(real);
     const input = gather.take();
     input.click = click;
@@ -462,9 +498,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       played = { since: performance.now(), gold: 0, blocks: 0 };
       hud(true);
       layer.hidden = false;
-      // (Sea 26) A job left with a key (the helm: S) wears no Leave button but on a touch screen, where no key is.
+      // (Sea 26) A job left with a key (the helm: Escape) wears no Leave button but on a touch screen, where no key is.
       leaveButton.style.display = job.keyLeaves && !touch ? 'none' : '';
       mouse = 'free';
+      lostAt = null;
       // (Fighting 10d: the sea's helm too, whose mouse turns its view.)
       if (!job.freePointer || holds()) lock();
       press = null;
@@ -515,7 +552,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       window.removeEventListener('mouseup', onDocUp);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('keyup', onKeyUp, true);
-      window.removeEventListener('blur', letGo);
+      window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onHide);
       layer.remove();
       listeners.clear();

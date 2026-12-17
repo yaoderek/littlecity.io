@@ -13,7 +13,8 @@
 //     equal steps, into and out of the map                                      M: the map, and back again
 //     (the change to the map and back takes the same time however fast the wheel turns: src/render/sea/plan.ts;
 //     a scroll while it runs waits for it, then is applied)
-//   click: use the tool (X + click: erase)   tap: use the tool                  Esc: the opening view
+//   click: use the tool (X + click: erase)   tap: use the tool                  (Esc closes what is open; Sea 31:
+//                                                                               it never moves the view)
 //                                                                               [ ]: the held piece's size
 //
 // The pointer itself is read by ./gestures.ts in its 'map' scheme; the interface hands this module what
@@ -61,7 +62,7 @@ export interface Nav {
   dragging(on: boolean): void;
   /** X is held: a click erases. */
   readonly erasing: boolean;
-  /** Escape with nothing open: back to the opening view. */
+  /** Back to the opening view (as H). (Sea 31: Escape no longer calls it: Escape never moves the view.) */
   reset(): void;
   /** H: glide home. */
   home(): void;

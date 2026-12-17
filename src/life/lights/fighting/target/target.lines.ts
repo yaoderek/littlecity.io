@@ -4,13 +4,13 @@
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('target', {
-  en: { 'target.teach': 'Press T over a ship: your fleet fires on it', 'target.keys': 'W sail · A/D steer · S leave · click fires · T target · Esc frees mouse' },
-  zh: { 'target.teach': '把准星移到一艘船上按 T：你的船队会集中炮击它', 'target.keys': 'W 航行 · A/D 转舵 · S 离开 · 点击开炮 · T 选定目标 · Esc 释放鼠标' },
-  es: { 'target.teach': 'Pulsa T sobre un barco: tu flota dispara contra él', 'target.keys': 'W navegar · A/D girar · S salir · clic: disparar · T: objetivo · Esc: soltar' },
-  fr: { 'target.teach': 'Appuie sur T sur un navire : ta flotte tire dessus', 'target.keys': 'W naviguer · A/D barrer · S quitter · clic : tirer · T : cible · Échap : libérer' },
-  pt: { 'target.teach': 'Aperte T sobre um navio: sua frota atira nele', 'target.keys': 'W navegar · A/D virar · S sair · clique: disparar · T: alvo · Esc: soltar' },
-  ja: { 'target.teach': '船に照準を合わせてTを押すと、艦隊がその船を撃つ', 'target.keys': 'W 航行 · A/D 舵 · S 舵を離れる · クリック：撃つ · T：標的 · Escでマウス解放' },
-  ko: { 'target.teach': '배에 조준하고 T를 누르면 함대가 그 배를 공격합니다', 'target.keys': 'W 항해 · A/D 조타 · S 나가기 · 클릭: 발사 · T: 표적 · Esc: 마우스 해제' },
-  de: { 'target.teach': 'Drück T über einem Schiff: deine Flotte feuert darauf', 'target.keys': 'W segeln · A/D steuern · S verlassen · Klick: feuern · T: Ziel · Esc: Maus frei' },
-  tr: { 'target.teach': 'Bir geminin üzerinde T’ye bas: filon ona ateş eder', 'target.keys': 'W yelken · A/D dümen · S ayrıl · tıkla: ateş · T: hedef · Esc fareyi bırakır' },
+  en: { 'target.teach': 'Press T over a ship: your fleet fires on it', 'target.keys': 'W sail · S back · A/D steer · click fires · T target · Esc leave' },
+  zh: { 'target.teach': '把准星移到一艘船上按 T：你的船队会集中炮击它', 'target.keys': 'W 航行 · S 后退 · A/D 转舵 · 点击开炮 · T 选定目标 · Esc 离开' },
+  es: { 'target.teach': 'Pulsa T sobre un barco: tu flota dispara contra él', 'target.keys': 'W navegar · S atrás · A/D girar · clic: disparar · T: objetivo · Esc: salir' },
+  fr: { 'target.teach': 'Appuie sur T sur un navire : ta flotte tire dessus', 'target.keys': 'W naviguer · S reculer · A/D barrer · clic : tirer · T : cible · Échap : quitter' },
+  pt: { 'target.teach': 'Aperte T sobre um navio: sua frota atira nele', 'target.keys': 'W navegar · S ré · A/D virar · clique: disparar · T: alvo · Esc: sair' },
+  ja: { 'target.teach': '船に照準を合わせてTを押すと、艦隊がその船を撃つ', 'target.keys': 'W 航行 · S 後退 · A/D 舵 · クリック：撃つ · T：標的 · Escで舵を離れる' },
+  ko: { 'target.teach': '배에 조준하고 T를 누르면 함대가 그 배를 공격합니다', 'target.keys': 'W 항해 · S 후진 · A/D 조타 · 클릭: 발사 · T: 표적 · Esc: 나가기' },
+  de: { 'target.teach': 'Drück T über einem Schiff: deine Flotte feuert darauf', 'target.keys': 'W segeln · S zurück · A/D steuern · Klick: feuern · T: Ziel · Esc: verlassen' },
+  tr: { 'target.teach': 'Bir geminin üzerinde T’ye bas: filon ona ateş eder', 'target.keys': 'W yelken · S geri · A/D dümen · tıkla: ateş · T: hedef · Esc: ayrıl' },
 });
