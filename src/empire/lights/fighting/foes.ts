@@ -70,6 +70,12 @@ export interface FoeClaim {
    * ship is seen, whole and within its reach; else the nearest, as any foe. Left out: the nearest.
    */
   prefer?: string | null;
+  /**
+   * (Fighting 19) Not an enemy: a ship of this town (a friendly town's trader). Her own hand and her fleet's picked
+   * target (T) may fire on it and hit it; nothing fires on it by itself (her fleet, a town's Cannon), no foe's ring,
+   * pin or card is drawn for it. Left out: an enemy.
+   */
+  town?: string;
 }
 
 /** An armed foe's gun: its reach (columns, its middle to hers), seconds to lay it, seconds after which it fires whatever its ring, and its reload. */
@@ -95,7 +101,7 @@ export interface FoeHome {
   r: number;
 }
 
-type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle' | 'prefer'>;
+type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle' | 'prefer' | 'town'>;
 
 /** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in; an armed foe's arms, moves, home and speed too. */
 export interface Foe extends Required<Plain> {
@@ -110,6 +116,8 @@ export interface Foe extends Required<Plain> {
   speed?: number;
   muzzle?: number;
   prefer?: string;
+  /** (Fighting 19) A town's ship, not an enemy (see FoeClaim.town). */
+  town?: string;
 }
 
 /** A beaten foe lying still, flag down, to be taken alongside. */
@@ -140,6 +148,9 @@ export interface FoeCraft {
   kind: string;
   ship: number | null;
 }
+
+/** (Fighting 19) An enemy: not a town's ship (`town`). Her fleet fires by itself, and foes' marks are drawn, only on these. */
+export const enemy = (f: { town?: string }): boolean => f.town === undefined;
 
 /** A foe's hull radius when its owner leaves it out (columns). */
 export const FOE_HULL = 0.9;
@@ -263,6 +274,7 @@ function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => 
   if (told(f.beam) && f.beam > 0) foe.beam = f.beam;
   if (told(f.muzzle)) foe.muzzle = f.muzzle;
   if (typeof f.prefer === 'string') foe.prefer = f.prefer;
+  if (typeof f.town === 'string') foe.town = f.town;
   const arms = armsOf(f);
   if (arms) {
     foe.armed = arms.armed;

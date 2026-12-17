@@ -38,7 +38,7 @@ export function chartSource(h: ChartHost): ChartSource {
       for (const s of fleetOf(view.stage)) if (s.id !== mine) out.push({ x: s.x, z: s.z, tone: 'gold' });
       const target = contentOf(empire, fleetRules)?.focused ?? null;
       for (const f of empire.foes()) {
-        if (f.taken >= f.hits || !seen(f.x, f.z)) continue;
+        if (f.taken >= f.hits || !seen(f.x, f.z) || f.town !== undefined) continue; // (Fighting 19: a town's ship is no foe's red dot)
         out.push({ x: f.x, z: f.z, tone: 'red', ...(f.id === target ? { ringed: true } : {}) });
       }
       return out;

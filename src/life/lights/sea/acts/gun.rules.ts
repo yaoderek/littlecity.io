@@ -36,12 +36,13 @@
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
 import { rand } from '@/core/rand';
-import { craftKey, goneOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { craftKey, foeById, goneOf, FOE_HULL, foesOf, shipsSeen, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { broadside, reloadOf, SHIP_WAR } from '@/empire/lights/tuning';
-import { directionOf } from '@/empire/voyage/sailing';
+import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
+import { hurtShip } from '../../fighting/duel/duel.rules';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { AIM_CLIMB, FALL_Y, MUZZLE_Y, shotOf, SHOT } from '../../fighting/blast/arc';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
@@ -141,6 +142,10 @@ export interface Fall {
   hit: boolean;
   /** (Slice 02) It came down on blocks, at this height: a blast there. */
   y?: number;
+  /** (Fighting 19) It sank what it struck (its last hit). Left out: no. */
+  sank?: boolean;
+  /** (Fighting 19) Ships of her own it struck (her fleet's, by craft key): her hand's ball hits them as any hull. Left out: none. */
+  own?: string[];
 }
 
 export interface GunBag {
@@ -312,6 +317,18 @@ export default defineRules<GunBag, Gun>({
       }
       return Math.hypot(dx, dz) <= f.r + c.r + 1e-9;
     };
+    /** (Fighting 19) A foe struck just now is sunk: gone from the list, or its last hit taken. */
+    const sunkNow = (id: string): boolean => {
+      const f = foeById(ctx, id);
+      return !f || !f.afloat || f.taken >= f.hits;
+    };
+    /** (Fighting 19) Her own ships (her fleet's, not hers at the helm, none going down) whose hull as drawn touches a circle. */
+    const ownStruck = (c: { x: number; z: number; r: number }) =>
+      shipsSeen(ctx).filter((o) => {
+        if (o.helm || goneOf(ctx, o.craft)) return false;
+        const [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
+        return touches({ id: o.key, owner: '', x: o.x, z: o.z, r: beam / 2, hits: 1, taken: 0, afloat: true, heading: o.heading, long, beam }, c);
+      });
     /** The weapon that fires at this foe: of those that bear in reach, the longest reach loaded, else the longest. */
     const aimOf = (h: GunHer, f: Foe): GunKind | null => {
       const bearing = armsOf(h.craft).filter((g) => bearsOn(g, h, f));
@@ -429,19 +446,22 @@ export default defineRules<GunBag, Gun>({
             continue;
           }
           if (b.circle) {
-            // Her hand's ball: every hull touching the circle is hit.
+            // Her hand's ball: every hull touching the circle is hit, (Fighting 19) a town's ship or her own too.
             const c = b.circle;
             const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
             const g = kindOf(b.gun ?? LONG.name) ?? LONG;
             for (const id of struck) hit(g, id);
-            falls.push({ foe: struck[0] ?? '', x: b.x, z: b.z, at: b.lands, hit: struck.length > 0, ...(b.y === undefined ? {} : { y: b.y }) });
+            const own = ownStruck(c);
+            for (const o of own) hurtShip(ctx, o.craft, 1);
+            const sank = struck.some(sunkNow) || own.some((o) => goneOf(ctx, o.craft));
+            falls.push({ foe: struck[0] ?? '', x: b.x, z: b.z, at: b.lands, hit: struck.length > 0 || own.length > 0, ...(b.y === undefined ? {} : { y: b.y }), ...(sank ? { sank } : {}), ...(own.length ? { own: own.map((o) => o.key) } : {}) });
             changed = true;
             continue;
           }
           const f = foe(b.foe);
           const hitIt = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
-          falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit: hitIt });
           if (hitIt) hit(kindOf(b.gun ?? LONG.name) ?? LONG, b.foe);
+          falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit: hitIt, ...(hitIt && sunkNow(b.foe) ? { sank: true } : {}) });
           changed = true;
         }
         balls = flying;

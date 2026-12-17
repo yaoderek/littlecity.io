@@ -34,6 +34,7 @@ import { cached } from '@/parts/lights/art';
 import { flatStart } from '@/render/sea/plan';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, swivelGunMesh, timberMesh } from '@/parts/lights/battle';
 import lines from './gun.lines';
+import townLines from '@/life/lights/fighting/town-ships/town-ships.lines';
 import { actTag, tagWords } from '../../tag/tag';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import { ARC, FALL_Y } from '@/life/lights/fighting/blast/arc';
@@ -411,8 +412,9 @@ function fallSeen(st: State, g: Gun, f: Fall, voyage: Voyage): void {
   if (f.hit) {
     const foe = f.foe ? g.foes().find((o) => o.id === f.foe) : undefined;
     const at = foe ? hullSide(f, foe) : f;
-    const kill = !foe || foe.taken >= foe.hits;
-    hitAt(st.fx, st.stage, at.x, f.y ?? SEA_Y + 0.6, at.z, { kill, flesh: fleshAt(st.stage, f.x, f.z) });
+    hitAt(st.fx, st.stage, at.x, f.y ?? SEA_Y + 0.6, at.z, { kill: !!f.sank, flesh: fleshAt(st.stage, f.x, f.z) });
+    // (Fighting 19) Her own ship struck by her own ball: said over it.
+    if (f.own?.length) sayKept(st.back, st.stage, { ui: 'sea-gun-own', text: townLines.line('town-ships.own'), x: f.x, y: SEA_Y + 3.2, z: f.z, life: 3 });
   } else if (f.y !== undefined) thudAt(st.fx, f.x, f.y, f.z);
   else if (voyage.solid(f.x, f.z)) thudAt(st.fx, f.x, SEA_Y + 0.3, f.z);
   else bigSplashAt(st.fx, st.stage, f.x, f.z);

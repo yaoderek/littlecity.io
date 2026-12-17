@@ -204,7 +204,8 @@ export function startSea(host: SeaHost): Sea {
     const out: Afloat[] = [];
     const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
     for (const f of empire.foes()) {
-      if (!f.afloat) continue;
+      // (Fighting 19) A town's ship (her trader) is listed as its own hull below, not again as a foe.
+      if (!f.afloat || f.town !== undefined) continue;
       foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
       box(`foe:${f.id}`, boxOfFoe(f));
     }

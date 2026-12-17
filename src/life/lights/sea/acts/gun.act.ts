@@ -47,7 +47,8 @@ export default defineAct({
     const reach = g.reach(craftOf(w));
     // (A foe whose own ring lies round her, by the duel's rules, is firing at her: the helm's view keeps it in sight.)
     const d = contentOf(w.empire, duel);
-    return g.foes().map((f) => ({ id: f.id, x: f.x, z: f.z, reach, r: g.ring(f.id), foe: true, long: longOf(f), heading: f.heading, firing: !!d && d.ring(f.id) !== null }));
+    // (Fighting 19) A town's ship wears no ring and no "Fire": her hand's reticle may still be laid on it.
+    return g.foes().filter((f) => f.town === undefined).map((f) => ({ id: f.id, x: f.x, z: f.z, reach, r: g.ring(f.id), foe: true, long: longOf(f), heading: f.heading, firing: !!d && d.ring(f.id) !== null }));
   },
   word(w, target) {
     const g = contentOf(w.empire, gun);
