@@ -1,8 +1,8 @@
 // `?empire=new&ready=harbour-full` (World 12): the harbour home grown, seen from above. Chapter 3 with her boat mended
-// at her pier, her fire built up to its last level, a shipyard of every tier built on the bay's shore by real edits (as a player builds it: Sea 24's
-// `buildTier`), and a ship of every kind built at it and launched (the rules' own calls, paid for: skiff, cog,
-// pathfinder, frigate, galleon), lying in the bay; played on to a bright late morning. The camera high over the bay: the C of the island round it, the
-// mouth to the open sea, the yard and the fleet inside.
+// at her pier, her fire built up to its last level, a shipyard of every tier built on the bay's shore by real edits
+// (as a player builds it: Sea 24's `buildTier`), a ship of every kind built at it and launched (skiff, cog,
+// pathfinder, frigate, galleon), lying in the bay; a bright late morning. The camera high over the bay: the C of the
+// island round it, the mouth to the open sea, the yard and the fleet inside.
 import { defineScene } from '@/app/ready/scene';
 import { phaseAt, phaseOfPart } from '@/app/lights-ready';
 import { herPier, tellSea } from '@/life/lights/sea/scenes';
@@ -24,17 +24,25 @@ export default defineScene({
     while (st.feedFire());
     if (!buildTier(st, 5)) throw new Error('harbour-full: no place by the fire for a shipyard of every tier');
     st.look();
+    // A ship of every kind on the yard's slip since long enough ago (WRITTEN: her price paid; the rules keep a ship
+    // building as here), launched by the next tick.
     const yard = st.e.yards()[0];
-    if (yard)
+    if (yard) {
+      const s = st.e.snapshot() as { ships: { id: number; kind: string; state: string; startedAt: number; yard: string; route: null }[]; nextShip: number; gold: number };
       for (const kind of FLEET) {
-        const was = new Set(st.e.ships().map((s) => s.id));
-        if (!st.e.buildShip(yard.key, kind)) continue;
-        const id = st.e.ships().find((s) => !was.has(s.id))?.id;
-        for (let i = 0; i < SHIPS[kind].minutes * 60 + 30 && st.e.ships().find((s) => s.id === id)?.state === 'building'; i++) st.tick(1);
+        s.ships.push({ id: s.nextShip++, kind, state: 'building', startedAt: st.clock - (SHIPS[kind].minutes * 60 + 5) * 1000, yard: yard.key, route: null });
+        s.gold -= SHIPS[kind].price;
       }
-    // Played on into the late morning: the ships come to their berths, the day is bright.
-    const morning = phaseOfPart('day') ?? 0;
-    for (let i = 0; i < 200 && (i < 12 || Math.abs(phaseAt(st.play) - morning) > 0.02); i++) st.tick(5);
+      st.e = st.fresh(s as unknown as Record<string, unknown>);
+      st.look();
+      st.tick(1);
+    }
+    // On to a bright late morning (WRITTEN: the hours between skipped, as an absence is), the ships at their berths.
+    const morning = phaseOfPart('day') ?? 0, loop = 1 / ((phaseAt(1) - phaseAt(0) + 1) % 1);
+    const skip = ((((morning - phaseAt(st.play)) % 1) + 1) % 1) * loop;
+    st.play += skip;
+    st.clock += skip * 1000;
+    st.tick(1);
     st.grant({ setGold: 2000 });
     st.look();
     const bay = st.g.plan.landing.bay;
