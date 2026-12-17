@@ -1,24 +1,14 @@
 // A place in the town, and which of the town's plans the Empire keeps from the crowd. Owner: Work. Pure.
 //
-// (Home 12, 12b) Every place works the moment it stands: the rules give every place of the player's a worker
-// (`worker` is never null), so `isShut` is never true for an Empire's producer, and nothing of a shut place is
-// drawn (its board, shutters, sheet and still mill were deleted in 12b). Kept: the place's cells and door side
-// (carry.system.ts reads `anchorOf`, `placeCells`, `outOf`), `planShut` and CARRIED_LEGS (the base town's
-// carrying legs the Empire carries itself), and `isShut`, which the rules' tests read to say nothing is shut.
+// (Home 12, 12b) Every place works the moment it stands, and nothing of a shut place is drawn (its board,
+// shutters, sheet and still mill were deleted in 12b; Platform 26 took `isShut`). Kept: the place's cells and door
+// side (carry.system.ts reads `anchorOf`, `placeCells`, `outOf`), `planShut` and CARRIED_LEGS (the base town's
+// carrying legs the Empire carries itself).
 
 import { DIR4, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import type { Producer, ProducerKind } from '../empire';
 import type { StepLike } from './hooks';
-
-/** Kinds with no building of the player's to shut: a trade route, a rock fisher, a big ship's berth. */
-const NOT_A_PLACE: ReadonlySet<ProducerKind> = new Set<ProducerKind>(['route', 'fisher', 'quay']);
-
-/** Whether the rules leave a producer without a worker. (`worker` is always given since Round A; a fake without it says `staffed`.) */
-export function isShut(p: Producer): boolean {
-  if (NOT_A_PLACE.has(p.kind)) return false;
-  return p.worker !== undefined ? p.worker === null : !p.staffed;
-}
 
 /** A shut place as the town shows it. */
 export interface ShutPlace {

@@ -79,12 +79,6 @@ export interface Producer {
   /** (Home 12) Always true for the rules' producers: every place works from the moment it stands. */
   staffed: boolean;
   /**
-   * The door its drawn worker comes from (Home 12: the nearest lived-in home of its town, else the place's own
-   * spot): never null for a place of the player's, so none is shut. A route has no worker of the player's (null,
-   * and staffed). Always given by the rules; optional only so that fakes written before Round A still type-check.
-   */
-  worker?: CellKey | null;
-  /**
    * Stage 4 (Sacks at the door): loads stacked at its door waiting to be carried (a source), or at its counter
    * waiting to be sold (a seller), 0–6. (Always given by the rules; optional for fakes written before.)
    */

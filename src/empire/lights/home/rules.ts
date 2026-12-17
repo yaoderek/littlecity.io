@@ -14,7 +14,6 @@ import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, 
 import type { Found } from './gold';
 import { col, eaten, type HomeGoods } from './goods';
 import { offered, type OfferFacts } from './offer';
-import { workDoors } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
 import { type Reach, reachOf } from './reach';
@@ -151,24 +150,13 @@ export function installHome(ctx: Ctx): void {
   goods.offered = (thing) => offered(thing, offerFacts());
   function restaff(): void {
     // Every place works (Home 12; was Hands wanted): every producer of each of her towns is worked from the
-    // moment it stands, whatever the people. Its drawn worker comes from the nearest lived-in home of its own town
-    // (./staff.ts `workDoors`). The taught trades (woodcutter, fisher, gatherer) are hands added, as before.
+    // moment it stands, whatever the people (Platform 26: no worker of its own is found or drawn). The taught trades
+    // (woodcutter, fisher, gatherer) are hands added, as before.
     const n = Math.max(1, ctx.homeTownsAt.length);
     const peopleIn = new Array<number>(n).fill(0);
     // The homes fill in the order they were built, every one of them (Home 12c).
-    const filled = reach.filled();
-    const lived = new Set<number>();
-    for (const [id, k] of filled) {
-      peopleIn[ctx.houseTown.get(id) ?? 0]! += k;
-      if (k > 0) lived.add(id);
-    }
-    const doorOf = new Map<string, CellKey>();
-    for (let t = 0; t < n; t++) {
-      const fs = ctx.found.filter((p) => (ctx.producerTown.get(p.key) ?? 0) === t);
-      const hs = ctx.homeList.filter((h) => (ctx.houseTown.get(h.id) ?? 0) === t);
-      for (const [k, d] of workDoors(fs, hs, ctx.walks, lived)) doorOf.set(k, d);
-    }
-    const staffed = new Set<string>(doorOf.keys());
+    for (const [id, k] of reach.filled()) peopleIn[ctx.houseTown.get(id) ?? 0]! += k;
+    const staffed = new Set<string>(ctx.found.map((p) => p.key));
     const at = new Map<string, CellKey>(ctx.found.map((p) => [p.key, p.at]));
     const kindOf = new Map<string, ProducerKind>(ctx.found.map((p) => [p.key, p.kind]));
     // What arrives where: a made good (loaves) is worth only as much as its own input (flour) reaches its maker.
@@ -234,7 +222,7 @@ export function installHome(ctx: Ctx): void {
       const base = p.kind === 'stall' && !bonus.has(p.key) ? 0 : p.base;
       const r = on ? (base + (bonus.get(p.key) ?? 0)) * factorOf(p.key) * (marketDay ? BIG.marketMultiplier : 1) : 0;
       ctx.rate += r;
-      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null, waiting: on ? (ctx.waiting.get(p.key) ?? 0) : 0 };
+      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, waiting: on ? (ctx.waiting.get(p.key) ?? 0) : 0 };
     });
     // A friendly town's route pays a steady rate (no workers of the player's: her crew sails it).
     const shore = ctx.landingAt();
@@ -242,22 +230,22 @@ export function installHome(ctx: Ctx): void {
       if (stanceOf(ctx.townOf(t.id).standing) !== 'friendly' || shore === null) continue;
       const r = RATE.route * f;
       ctx.rate += r;
-      ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+      ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true });
     }
     // A ship of the player's on a route to a friendly town (Stage 4): nearly three good stalls, growing with standing.
     for (const sh of s.ships) {
       if (sh.state !== 'route' || sh.route === null || shore === null) continue;
       const r = SHIP_ROUTE.rate * (ctx.townOf(sh.route).standing / STANDING.friendly) * f;
       ctx.rate += r;
-      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true });
     }
     // (World 08) A guarded place she has taken pays a steady rate, shown in her gold a second (no coin: ../places).
     for (const p of shore === null ? [] : takenOf(ctx)) {
       ctx.rate += TAKEN.rate;
-      ctx.list.push({ key: `place@${p.id}`, kind: 'route', at: shore!, rate: TAKEN.rate, staffed: true, worker: null });
+      ctx.list.push({ key: `place@${p.id}`, kind: 'route', at: shore!, rate: TAKEN.rate, staffed: true });
     }
     // The rock fisher is a worker of the town, earning through the stall she feeds.
-    if (s.taught.fisher) ctx.list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true, worker: s.taught.fisher.home });
+    if (s.taught.fisher) ctx.list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true });
     // Blocks before gold (Home 02): the town earns nothing until it knows gold (a seller stands, gold is held).
     ideas.notice();
     if (!goldKnown()) {

@@ -6,7 +6,6 @@ import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { NEAR_SIZE } from '@/world/big/chart';
 import { setBuildGate } from '@/world/world';
-import { isShut } from '@/life/lights/work/shut';
 import { readyBoot } from '../lights-ready';
 import { runLights, skyNow } from '../lights';
 
@@ -37,7 +36,7 @@ describe('ready=works', () => {
       run.frame(0.25);
     }
     const yards = e.producers().filter((p) => p.kind === 'sawpit' || p.kind === 'quarry');
-    const why = JSON.stringify({ people: e.people, homes: e.homes, yards: yards.map((p) => `${p.key}:${p.worker === null ? 'shut' : 'open'}`) });
+    const why = JSON.stringify({ people: e.people, homes: e.homes, yards: yards.map((p) => `${p.key}:${p.staffed ? 'open' : 'shut'}`) });
     expect(e.chapter, why).toBeGreaterThanOrEqual(5);
     expect(e.blocks, why).toBe(12);
     // (Home 12) All four work, the second pair too, beside the empty house; none shut.
@@ -46,8 +45,7 @@ describe('ready=works', () => {
       expect(mine.length, why).toBe(2);
       for (const y of mine) {
         expect(y.staffed, `${kind} staffed: ${why}`).toBe(true);
-        expect(y.worker, `${kind} has its hand: ${why}`).not.toBeNull();
-        expect(isShut(y), `${kind} not shut: ${why}`).toBe(false); // a yard makes blocks, not gold: no rate
+        expect(y.staffed, `${kind} at work: ${why}`).toBe(true); // a yard makes blocks, not gold: no rate
       }
     }
     // The yards are drawn: the saw shed, the cut face and the stone cart. (On the near sea, the player's: since

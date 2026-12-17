@@ -55,7 +55,7 @@ describe('ready=chains', () => {
     expect(e.people).toBeGreaterThanOrEqual(36);
     expect(e.people).toBeLessThanOrEqual(70);
     expect(r.bread).not.toBeNull();
-    for (const kind of ['wheat-field', 'windmill', 'bakery', 'stall'] as const) expect(e.producers().some((p) => p.kind === kind && p.worker !== null)).toBe(true);
+    for (const kind of ['wheat-field', 'windmill', 'bakery', 'stall'] as const) expect(e.producers().some((p) => p.kind === kind && p.staffed)).toBe(true);
   });
 
   test('the bread chain whole and carried: grain, flour, loaves to a stall', () => {

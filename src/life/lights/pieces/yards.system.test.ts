@@ -83,7 +83,6 @@ describe('the working yards at work', () => {
     for (const y of r.on().yards) expect(y.crew.every((h) => h.phase === 'in')).toBe(true);
     for (const p of r.e.list.producers) {
       p.staffed = true;
-      p.worker = p.at;
     }
     r.step(1);
     expect(r.on().yards.flatMap((y) => y.crew).some((h) => h.phase === 'out')).toBe(true);
@@ -92,7 +91,6 @@ describe('the working yards at work', () => {
     // Shut again: they go home.
     for (const p of r.e.list.producers) {
       p.staffed = false;
-      p.worker = null;
     }
     r.step(30);
     for (const y of r.on().yards) expect(y.crew.every((h) => h.phase === 'in'), JSON.stringify(y.crew)).toBe(true);
