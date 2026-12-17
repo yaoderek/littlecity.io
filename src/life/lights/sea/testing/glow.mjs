@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window, document */
+/* global process, console, window, document, setTimeout, clearTimeout */
 // (Sea 27) Her ships glow under the pointer, in the BUILT game: each ship of hers (the dock card's list) pointed at
 // over her hull, then her masthead; which glows (`[data-ui="ship-glow"]` data-ship), whether the pointer is a hand,
 // and a picture of each. Then a click on the last one pointed at: her helm is taken.

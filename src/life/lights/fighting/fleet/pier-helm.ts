@@ -221,8 +221,9 @@ export class PierHelms {
   /** The ships as drawn on the screen this frame, who each is, and what taking her does. */
   private drawn: { s: OnScreen; who: Looked['who']; take: () => void }[] = [];
   private glow: { svg: SVGSVGElement; g: SVGGElement } | null = null;
-  /** Who glows now ('' none). */
+  /** Who glows now ('' none), and what was drawn for her last. */
   private glowing = '';
+  private painted = '';
   private offTaps: (() => void) | null = null;
   private tapsOn: LifeStage | null = null;
 
@@ -259,7 +260,8 @@ export class PierHelms {
     const pts = (ps: readonly P2[]): string => ps.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('') + 'Z';
     let html = `<path class="lc-ship-glow-hull" d="${pts(s.hull)}"/>`;
     for (const l of s.lines) html += `<path class="lc-ship-glow-rig" style="stroke-width:${(l.w + 6).toFixed(1)}px" d="M${l.a[0].toFixed(1)} ${l.a[1].toFixed(1)}L${l.b[0].toFixed(1)} ${l.b[1].toFixed(1)}"/>`;
-    gl.g.innerHTML = html;
+    // (Drawn again only when she moved on the screen: a ship lying still under a still view writes nothing.)
+    if (html !== this.painted) gl.g.innerHTML = this.painted = html;
     gl.svg.dataset.ship = who;
     this.glowing = who;
   }
