@@ -316,7 +316,7 @@ function startPod(st: State, b: { x: number; z: number }, forced = false): void 
 
 // ── the whale ──
 
-function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number }, breach = false): boolean {
+function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number; speed: number }, breach = false): boolean {
   const [fx, fz] = forward(b.yaw);
   for (let i = 0; i < 12; i++) {
     const side = rand(st.seed, 'sealife', 'whale-side', st.whales, i) < 0.5 ? -1 : 1;
