@@ -32,8 +32,6 @@ export interface NationsShow {
   fleets: FleetShow[];
   /** Ships the Battle owner has taken out of a harbour (drawn by them, from their berths: the first of them). */
   battleOut: Map<NationId, number>;
-  /** The garrison is the Battle owner's to draw (the landing has begun): the lookouts and guards are not drawn here. */
-  ashore: Set<NationId>;
   /** Seconds since a nation was beaten in this sitting (its beacon catching); Infinity when it was beaten before. */
   beatenAt: Map<NationId, number>;
   /** The player's colour (a palette index, RAMPS.wall): their banner run up over a taken fort. */
@@ -64,10 +62,3 @@ export function setBattleShips(stage: LifeStage, nation: NationId, n: number): v
   else s.battleOut.delete(nation);
 }
 
-/** The Battle owner's seam: the fort's garrison is theirs to draw (the landing), or given back. */
-export function setGarrisonAshore(stage: LifeStage, nation: NationId, on: boolean): void {
-  const s = shows.get(stage);
-  if (!s) return;
-  if (on) s.ashore.add(nation);
-  else s.ashore.delete(nation);
-}

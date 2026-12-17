@@ -524,16 +524,14 @@ function hand(st: State, d: Drawn, job: Hand['job'], k: number): Hand {
   return { f, w, job, a0: 0, a1: 0, s: 0, dir: 1, pause: 0, x: 0, y: 0, z: 0, heading: 0 };
 }
 
-function layHands(st: State, d: Drawn, h: HarbourShow, ashore: boolean): void {
+function layHands(st: State, d: Drawn, h: HarbourShow): void {
   const n = d.n;
   const want: Hand['job'][] = [];
   if (d.folk) {
     for (let i = 0; i < Math.min(3, capFor(3, 2, 1)); i++) want.push('fish');
   } else {
-    if (!ashore) {
-      for (let i = 0; i < Math.min(h.lookouts, capFor(4, 3, 2)); i++) want.push('lookout');
-      for (let i = 0; i < h.guards; i++) want.push('guard');
-    }
+    for (let i = 0; i < Math.min(h.lookouts, capFor(4, 3, 2)); i++) want.push('lookout');
+    for (let i = 0; i < h.guards; i++) want.push('guard');
     const crews = Math.min(h.crews, capFor(3, 2, 1));
     for (let i = 0; i < crews; i++) want.push(i === 1 ? 'carry' : 'hammer');
   }
@@ -779,7 +777,7 @@ export default defineSystem<State>({
       drawFires(st, d, signals, stir);
       drawBanners(st, d, dt, signals, d.shown.flying, show.colour());
       drawHarbour(st, d, show, dt, signals, stir, first);
-      layHands(st, d, d.shown, show.ashore.has(n.id));
+      layHands(st, d, d.shown);
       drawHands(st, d, dt, signals, !!s?.beaten);
       d.seconds += dt;
     }
