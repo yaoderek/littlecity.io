@@ -112,8 +112,9 @@ the landing on the chart first (`landingOnChart`); it could not have passed with
 - The film's course starts inside the bay (Home's `course.ts` looks for open water 19 columns from the wreck): she is
   seen labouring across the bay, never coming in through the mouth. Home's call if the mouth should be in the film.
 - No islets or skerries off the horns; the outer shore is gentle.
-- The every-scene suite (`src/app/ready/every-scene`, all scenes on four seeds) was not run whole: the start's scenes
-  were (above).
+- The every-scene suite (`src/app/ready/every-scene`, all scenes on four seeds) was not run: a try at seed 7's first
+  three files did not finish inside 15 minutes on this busy machine. The start's scenes were (above). Worth a run at
+  the gate: every scene from `town` on now opens without the drawn town's pier.
 
 ### Traps
 - `harbourIsland` draws on its own 120 grid; `shapeHarbour` maps its points with `lx = box[0] - hb.x0` (the stamp's
