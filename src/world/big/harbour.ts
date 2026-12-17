@@ -8,14 +8,15 @@
 //                middle (about 17 across, a galleon's room and more): the land curls round it in a C, a headland at
 //                each horn. Its shores run straight along a grid line for a stretch on every side (a superellipse),
 //                so a shipyard's slip and quay fit off them; a band of sand at the lowest level runs all round it.
-//   the island   a wide, gently rising island round the bay, about 80 across: flat (the lowest level) round the
+//   the island   a wide, gently rising island round the bay, about 80 to 90 across: flat (the lowest level) round the
 //                camp and the bay, a terrace or two further off, higher ground only toward its far end (a hill),
 //                the headlands a little higher with rock at their tips, sand on the low outer shores. Every column
-//                of it lies within a tethered house's light of the camp (the old landing's rule), so its far side
-//                is the C's thinner arm.
-//   the camp     where the fire is wanted: on the flat ground of one flank of the bay, a few columns up from its
-//                sandy shore (the wreck is laid on that shore by the landing's shaping, ./empire-world.ts).
-//   the stream   a short stream from the bay's far back corner inland.
+//                of it lies within a tethered house's light of the camp (the old landing's rule).
+//   the camp     where the fire is wanted: on the flat ground behind the bay's back shore, a little to one side of its
+//                middle, a few columns up from the sand (the wreck is laid on that sand, at the bay's edge, by the
+//                landing's shaping, ./empire-world.ts): the bay before her, the town's ground round and behind her,
+//                the first fire's light over the bay's inner half and its shore, where her docks and shipyard go.
+//   the stream   a short stream from the bay's back corner on the camp's far side, inland.
 //
 // The bay always opens toward the near corner's open sea (west or north, by the seed), and its shores run along the
 // grid's lines. Answers its own grid (w × d), as the island generator's drawn islands are, and the camp, the cove (bay
@@ -89,6 +90,14 @@ export function harbourIsland(seed: number): Harbour {
   const camp = { u: -au - 4.5, v: randRange(2.5, 7, seed, 'camp-v') };
   const ou = camp.u + randRange(1, 4, seed, 'isle-u'), ov = randRange(-2, 2, seed, 'isle-v');
   const Ru = randRange(39, 42, seed, 'isle-ru'), Rv = randRange(41, 45, seed, 'isle-rv');
+  // Coves bitten into the outer shore and capes standing out from it, never at the bay's mouth (its horns are the C).
+  const bends: { at: number; by: number; wide: number }[] = [];
+  for (let i = 0, n = randInt(3, 5, seed, 'bends'); bends.length < n && i < 30; i++) {
+    const at = randRange(-Math.PI, Math.PI, seed, 'bend-at', i);
+    if (Math.abs(at) < 1.25 || bends.some((b) => Math.abs(Math.atan2(Math.sin(at - b.at), Math.cos(at - b.at))) < 0.6)) continue;
+    const cove = randInt(0, 2, seed, 'bend-kind', i) > 0;
+    bends.push(cove ? { at, by: -randRange(0.08, 0.15, seed, 'bend-by', i), wide: randRange(0.07, 0.13, seed, 'bend-w', i) } : { at, by: randRange(0.06, 0.11, seed, 'bend-by', i), wide: randRange(0.12, 0.2, seed, 'bend-w', i) });
+  }
   const N = W * W;
   const uOf = (x: number, z: number): number => (x - c) * out.x + (z - c) * out.z;
   const vOf = (x: number, z: number): number => (x - c) * side.x + (z - c) * side.z;
@@ -102,7 +111,11 @@ export function harbourIsland(seed: number): Harbour {
       const u = uOf(x + 0.5, z + 0.5), v = vOf(x + 0.5, z + 0.5);
       const du = u - ou, dv = v - ov, t = Math.atan2(dv, du);
       const r = Math.sqrt((du / Ru) ** 2 + (dv / Rv) ** 2);
-      const edge = 1 + 0.09 * ring(t, 1.3, s) + 0.06 * ring(t, 2.6, s + 7) + 0.045 * ring(t, 5, s + 1) + 0.025 * noise(u / 3, v / 3, s + 2);
+      let edge = 1 + 0.09 * ring(t, 1.3, s) + 0.06 * ring(t, 2.6, s + 7) + 0.045 * ring(t, 5, s + 1) + 0.025 * noise(u / 3, v / 3, s + 2);
+      for (const b of bends) {
+        const dt = Math.atan2(Math.sin(t - b.at), Math.cos(t - b.at));
+        edge += b.by * Math.exp(-((dt / b.wide) ** 2));
+      }
       const fromCamp = Math.hypot(u - camp.u, v - camp.v);
       const inIsle = r < edge && fromCamp < HARBOUR_REACH - 2.2 + 1.8 * ring(Math.atan2(v - camp.v, u - camp.u), 2.2, s + 3);
       // The bay: a squared circle (its shores straight for a stretch on every side), barely wobbled.

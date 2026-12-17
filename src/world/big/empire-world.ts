@@ -134,6 +134,11 @@ export interface WorldPlan {
      * (Platform 06.) Landing 3 also says where its six crates lie on the strand (`tide`, world columns as points).
      */
     wreck?: { x: number; z: number; yaw: number; tide?: { x: number; z: number }[] };
+    /**
+     * (World 12) Landing 6's harbour (./harbour.ts): the bay's middle, its half width and half depth (columns), and
+     * the way out through its mouth (a grid axis). None on an older landing.
+     */
+    bay?: { x: number; z: number; across: number; deep: number; out: { x: number; z: number } };
     land: number;
     x: number;
     z: number;
@@ -638,7 +643,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     let seq = 1;
     for (const c of landingPlan.trees) blocks.set(key(c % size, height[c]!, Math.floor(c / size)), { kind: 'tree', color: 0, rot: 0, seq: seq++ });
     setMapSize(size);
-    const landing: WorldPlan['landing'] = { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds, ...(landingPlan.wreck ? { wreck: landingPlan.wreck } : {}) };
+    const landing: WorldPlan['landing'] = { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds, ...(landingPlan.wreck ? { wreck: landingPlan.wreck } : {}), ...(landingPlan.bay ? { bay: landingPlan.bay } : {}) };
     return { world: { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors: new Map(), edges: new Map() }, terrain: { seed, height, material }, plan: { size, landing } as WorldPlan };
   }
   // The cove and the stream took some of its land.
@@ -868,7 +873,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   setMapSize(size);
   const plan: WorldPlan = {
     size,
-    landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds, ...(landingPlan.wreck ? { wreck: landingPlan.wreck } : {}) },
+    landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds, ...(landingPlan.wreck ? { wreck: landingPlan.wreck } : {}), ...(landingPlan.bay ? { bay: landingPlan.bay } : {}) },
     capital: { land: cp.id, x: cp.x, z: cp.z },
     lands,
     near,
@@ -949,6 +954,7 @@ interface Landing {
   fire: { x: number; z: number };
   cove: { x: number; z: number };
   wreck?: { x: number; z: number; yaw: number; tide?: { x: number; z: number }[] };
+  bay?: NonNullable<WorldPlan['landing']['bay']>;
   woods: { x: number; z: number }[];
   finds: Holding[];
   stream: number[];
@@ -1198,8 +1204,8 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
 
 /**
  * (World 12) The landing on a harbour home (./harbour.ts, stamped `lx`, `lz` from its own grid): the fire on the flat
- * ground of the bay's flank where the island wants it (or the nearest sound camp to it), the wreck on the bay's sandy
- * shore below it with its six crates (Platform 06's strand, `layStrand3`), the cove the bay's water off that shore,
+ * ground behind the bay's back shore where the island wants it (or the nearest sound camp to it), the wreck on the
+ * bay's sandy shore below it with its six crates (Platform 06's strand, `layStrand3`), the cove the bay's water off that shore,
  * the stream the island's own; the first hour's finds in the misted part, woods and trees about the island but never
  * on the bay's shore or the flat ground between the fire and the bay (where the town, the docks and the shipyard
  * go). Null if it cannot be shaped so (the caller draws another).
@@ -1283,6 +1289,8 @@ function shapeHarbour(seed: number, land: PlanLand, hb: Harbour, lx: number, lz:
     ['inland-woods', misted, 20, tether],
     ['far-woods', misted, 30, tether + 5],
     ['arm-woods', misted, 16, tether + 5],
+    ['horn-woods', misted, 22, tether + 5],
+    ['back-woods', misted, 26, tether + 5],
   ];
   for (const [tag, from, lo, hi] of spots) {
     const cands = from.filter((c) => {
@@ -1301,7 +1309,7 @@ function shapeHarbour(seed: number, land: PlanLand, hb: Harbour, lx: number, lz:
     const x = c % size, z = Math.floor(c / size);
     return dist(x, z) >= 17 && !byBay(x, z) && material[c] === MAT.grass;
   });
-  for (let i = 0, made = 0; made < 60 && i < 300 && far.length; i++) {
+  for (let i = 0, made = 0; made < 80 && i < 400 && far.length; i++) {
     const c = far[Math.floor(rand(seed, 'lone', i) * far.length)]!;
     if (plant(c % size, Math.floor(c / size))) made++;
   }
@@ -1318,6 +1326,7 @@ function shapeHarbour(seed: number, land: PlanLand, hb: Harbour, lx: number, lz:
     fire: F,
     cove,
     wreck,
+    bay: { x: bay.x, z: bay.z, across: Math.round(hb.size.width * 10) / 10, deep: Math.round(hb.size.depth * 10) / 10, out: { ...hb.out } },
     woods,
     finds: [
       { kind: 'good-timber', ...timber },
