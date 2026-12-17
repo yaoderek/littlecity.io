@@ -33,7 +33,7 @@ import { onTwos } from '@/life/motion/twos';
 import lines from './sealife.lines';
 import { DOLPHIN_HINGE, dolphinMesh, dolphinTailMesh, flyingFishMesh, underMesh, WHALE_HINGE, whaleMesh, whaleTailMesh, whaleUnderMesh } from './sealife.meshes';
 import sealife from './sealife.rules';
-import { dropSettled, drawSettled, HIDDEN, hideSettled, makeSettled, settledCounts, type Settled } from './settled';
+import { dropSettled, drawSettled, HIDDEN, hideSettled, makeSettled, settledCounts, settledWhere, type Settled } from './settled';
 import { blow, splash } from './splash';
 import { watersOf, type Waters } from './waters';
 
@@ -483,7 +483,7 @@ function drawWhale(st: State, signals: Signals, dt: number): void {
     wh.did = n;
     return true;
   };
-  let tail = 0, shade = 0;
+  let tail: number, shade: number;
   if (wh.breach) {
     // Up out of the deep along its own length, two thirds of it clear, turning onto its back; it hangs, topples, and
     // comes down flat in a great burst of white water.
@@ -668,6 +668,8 @@ export default defineSystem<State>({
       unsay: null,
     };
     states.set(ctx.stage, st);
+    // The debug handle for pictures (like window.__lcSilhouettes): what is drawn near her, and where.
+    (globalThis as { __lcSealife?: () => unknown }).__lcSealife = () => ({ ...sealifeNow(ctx.stage), where: settledWhere(st.settled), whale: st.whale && { x: st.whale.x, z: st.whale.z }, boat: seaOf(ctx.stage)?.voyage?.boat });
     return st;
   },
   sync(st, next) {

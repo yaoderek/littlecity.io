@@ -27,7 +27,7 @@ import { watersOf, type Waters } from '@/life/lights/sea/life/waters';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { appView, capFor, rough } from '@/life/lights/view';
-import { arc, clamp01, easeInOut, easeOut } from '@/life/motion/ease';
+import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { onTwos } from '@/life/motion/twos';
 import { fishShadowMesh, shoalMesh } from '@/parts/lights/finds';

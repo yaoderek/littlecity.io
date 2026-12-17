@@ -1,7 +1,7 @@
 // The chart's waters as the sea's life reads them (Life 01): at a column, land or water, how deep (World 09's shelf:
 // 0 the deep, 1 a shoal just under the surface) and how warm (World 10's waters: -1 the cold north and east, 0 mild,
 // 1 the warm west and south; src/render/worldmap.ts `waterWarmth`). Every kind of life near her asks it where it
-// may be: dolphins on warm and mild shelves, whales in the deep, seals and floes in the cold, turtles on warm shoals.
+// may be: dolphins on warm and mild shelves, whales in the deep, floes in the cold, turtles on warm shoals.
 // Pure: a reader over the terrain the town is given (its shelf is the Empire chart's; without one, all is shelf).
 
 import { MAT, type Terrain } from '@/core/world';

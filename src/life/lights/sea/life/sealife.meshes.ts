@@ -4,7 +4,7 @@
 // Drawn as the Free game's birds and animals are: each body one smooth turned shape in one ink group (one clean
 // outline, no line between back and belly: the two read by colour, blended down the flank), fins thin sheets seen
 // from both sides, a dark dot of an eye. A body that must bend is two pieces hinged where it bends (a dolphin's and a
-// whale's tail stock, a seal's neck, a turtle's flippers), as a bird's wings turn about its shoulders: both pieces
+// whale's tail stock, a turtle's flippers), as a bird's wings turn about its shoulders: both pieces
 // share an ink group, so the joint shows no line. Sizes in columns; every one faces +Z.
 //
 //   dolphin        body (beak, melon, curved fin, flippers) and tail (stock and flukes), hinged; about 1.25 long
@@ -14,7 +14,6 @@
 //   reef fish      one bright little fish under the surface (MIST); a school is six of them, each swimming its own way
 //   fish           a fish out of the water: deep-bodied, a forked tail, a fin on its back; a catch's colours
 //   flying fish    a slim blue fish, its long wings spread
-//   seal           a plump grey seal on its rock: body, and neck and head (hinged: it looks round, it lifts its nose)
 //   floe           a flat slab of ice, three shapes
 
 import type { Vec3 } from '@/core/mat4';
@@ -42,9 +41,6 @@ export const LIFE_LOOK = {
   flyingFish: '#6f9fd0',
   flyingBelly: '#eef4f6',
   flyingWing: '#d9ecf5',
-  seal: '#a39c92',
-  sealBack: '#8a8379',
-  sealBelly: '#d9d2c4',
   floe: '#f7fbff',
   floeSide: '#cfe7f0',
   reef: ['#ffb44f', '#ffd96e', '#57cfc4'],
@@ -451,66 +447,6 @@ export function flyingFishMesh(): MeshData {
     }
     b.setColor(PALETTE.ink);
     for (const s of [-1, 1]) ball(b, s * 0.022, 0.008, 0.13, 0.007, 0.008, 0.008, 5, 3);
-    return b.build();
-  });
-}
-
-// ── the seal ──
-
-/** Where a seal's neck turns on its body (the body's frame; its belly lies on y = 0). */
-export const SEAL_HINGE: Vec3 = [0, 0.17, 0.2];
-
-const sealSkin = (v: number): Rgb => mix(mix(LIFE_LOOK.sealBack, LIFE_LOOK.seal, smooth(0.9, 0.2, v)), LIFE_LOOK.sealBelly, smooth(-0.15, -0.7, v));
-
-/** A seal's body lying on its rock, chest up off it, hind flippers out behind, a fore flipper each side. About 0.8 long. */
-export function sealMesh(): MeshData {
-  return cached('sealife-seal', () => {
-    const b = new MeshBuilder({ ink: 'sealife-seal' });
-    b.setPattern(PATTERN.none).setInk('body');
-    loft(b, [
-      [0.31, 0.004, 0.004, 0.004, 0.2],
-      [0.29, 0.07, 0.07, 0.065, 0.19],
-      [0.22, 0.115, 0.105, 0.1, 0.155],
-      [0.1, 0.155, 0.125, 0.115, 0.125],
-      [-0.03, 0.165, 0.125, 0.11, 0.112],
-      [-0.16, 0.14, 0.105, 0.095, 0.097],
-      [-0.28, 0.095, 0.075, 0.07, 0.074],
-      [-0.37, 0.052, 0.045, 0.042, 0.05],
-      [-0.42, 0.026, 0.024, 0.024, 0.04],
-      [-0.44, 0.004, 0.004, 0.004, 0.04],
-    ], (v) => sealSkin(v), 12);
-    const dark = mix(LIFE_LOOK.sealBack, PALETTE.ink, 0.15);
-    for (const s of [-1, 1]) {
-      const p = (x: number, y: number, z: number): Vec3 => [s * x, y, z];
-      // A hind flipper, fanned out behind.
-      const hind = [p(0.01, 0.045, -0.4), p(0.07, 0.03, -0.46), p(0.13, 0.018, -0.56), p(0.09, 0.016, -0.575), p(0.045, 0.02, -0.55), p(0.01, 0.03, -0.5)];
-      fin(b, hind, dark);
-      // A fore flipper, out and back on the rock.
-      const fore = [p(0.13, 0.07, 0.16), p(0.21, 0.03, 0.14), p(0.29, 0.012, 0.06), p(0.3, 0.01, 0.0), p(0.23, 0.012, 0.02), p(0.15, 0.03, 0.06)];
-      fin(b, fore, dark);
-    }
-    return b.build();
-  });
-}
-
-/** A seal's neck and head: the hinge at the origin, the nose forward and up. A pale muzzle, a dark nose, dark eyes. */
-export function sealHeadMesh(): MeshData {
-  return cached('sealife-seal-head', () => {
-    const b = new MeshBuilder({ ink: 'sealife-seal' });
-    b.setPattern(PATTERN.none).setInk('body');
-    loft(b, [
-      [-0.08, 0.004, 0.004, 0.004, -0.02],
-      [-0.05, 0.085, 0.08, 0.075, -0.01],
-      [0.02, 0.082, 0.078, 0.07, 0.03],
-      [0.09, 0.08, 0.078, 0.066, 0.07],
-      [0.15, 0.076, 0.072, 0.062, 0.085],
-      [0.2, 0.058, 0.05, 0.048, 0.078],
-      [0.235, 0.036, 0.03, 0.03, 0.07],
-      [0.25, 0.004, 0.004, 0.004, 0.068],
-    ], (v, u) => mix(sealSkin(v), LIFE_LOOK.sealBelly, smooth(0.62, 0.86, u) * 0.8), 10);
-    b.setColor(PALETTE.ink);
-    ball(b, 0, 0.082, 0.248, 0.014, 0.011, 0.01, 5, 3);
-    for (const s of [-1, 1]) ball(b, s * 0.05, 0.118, 0.165, 0.012, 0.014, 0.012, 5, 3);
     return b.build();
   });
 }

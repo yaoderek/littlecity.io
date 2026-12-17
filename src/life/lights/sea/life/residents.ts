@@ -1,7 +1,7 @@
-// Where the sea's settled life lives (Life 01): turtles on warm shoals, seals on cold low rocks, puffins on cold cliffs,
-// ice floes in the coldest water, crabs on beaches, goats on high ground, sheep on green islands, the fishing shoals.
+// Where the sea's settled life lives (Life 01): turtles on warm shoals, reef fish on warm reefs, ice floes in the
+// coldest water, gulls by every coast, sheep on green islands, the fishing shoals.
 // The world is cut into square cells; each cell, by the seed alone, has one of a kind or none, at a column that suits
-// it. So the same rock always has its seals and the same bank its turtle, and nothing is kept for the far sea: only
+// it. So the same shore always has its gulls and the same bank its turtle, and nothing is kept for the far sea: only
 // the cells round her are worked out (each once, kept while she is near), and only the nearest are drawn.
 // Pure: no clock, no chance but rand(seed, …).
 

@@ -1,6 +1,6 @@
 // The sea's life (Life 01): its firsts are kept once each; the waters read the chart's warmth and depth; residents
 // are found by the seed alone where they suit; and the scenes open as the shell opens them, her ship where each
-// kind lives: on a warm shelf (dolphins), in the cold (floes, seals), in the deep (a whale's water off her).
+// kind lives: on a warm shelf (dolphins), in the cold (floes), in the deep (a whale's water off her).
 import '@/life/lights/towns/grow';
 import { describe, expect, test } from 'vitest';
 import { readyBoot } from '@/app/lights-ready';
@@ -57,11 +57,10 @@ describe('the sea life’s scenes', () => {
     expect(near(w, 'turtle', v.x, v.z) + near(w, 'reef', v.x, v.z)).toBeGreaterThan(0);
   }, 240_000);
 
-  test('cold-north: cold water, floes round her, seals on the shores near, gulls over them', () => {
+  test('cold-north: cold water, floes round her, gulls over the shores near', () => {
     const { v, w } = boot('cold-north');
     expect(w.climate(v.x, v.z)).toBe('cold');
     expect(near(w, 'floe', v.x, v.z)).toBeGreaterThan(2);
-    expect(near(w, 'seal', v.x, v.z)).toBeGreaterThan(0);
     expect(near(w, 'gulls', v.x, v.z)).toBeGreaterThan(0);
   }, 240_000);
 

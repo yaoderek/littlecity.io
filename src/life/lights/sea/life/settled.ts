@@ -6,8 +6,6 @@
 //                glide; every so often up to float a while, the shell's dome and the head out, and under again
 //   reef fish    warm reefs: a school of six bright little fish under the surface, each swimming its own line
 //                through the school's figure of eight, darting together now and then
-//   seals        cold low rocks by the water: lying, chest up, breathing; the head turns to look about, and now
-//                and then the nose goes up
 //   floes        the coldest water: slabs of ice turning slowly, bobbing, pushed aside by her bow
 //   gulls        every coast: the Free game's own gulls (./seabirds.ts), wheeling, gliding, sitting on the water
 //   terns        mild and warm water: the same gull fishing: it circles higher, hangs beating over a fish, folds its
@@ -15,11 +13,11 @@
 //   sheep        green islands: the Free game's own sheep, grazing (the body nods as it crops, on twos) and ambling
 //                to fresh grass as they do on a meadow
 //
-// Puffins, crabs and goats are gone (Look 03): the Free game has no drawing of them, and at the helm's distance each
-// was a speck. Only near her (each kind within its reach, at most its cap); only in water already explored.
+// Seals, puffins, crabs and goats are gone (Look 03): the Free game has no drawing of them, at the helm's distance
+// each was a speck, and none could be made to move with the care of the Free game's animals. Only near her (each kind within its reach, at most its cap); only in water already explored.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
-import { compose, rotationX, rotationY, translation, type Mat4, type Mat4Like } from '@/core/mat4';
+import type { Mat4, Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { MAT } from '@/core/world';
 import type { InstanceHandle, LifeStage } from '@/life/api';
@@ -27,9 +25,9 @@ import { wakeRing } from '@/life/boats/afloat';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
 import { capFor, rough } from '@/life/lights/view';
 import { angleDelta, clamp01, easeIn, easeInOut, glide, lerp } from '@/life/motion/ease';
-import { fly, mulInto, place } from '@/life/motion/pose';
+import { fly, place } from '@/life/motion/pose';
 import { onTwos } from '@/life/motion/twos';
-import { floeMesh, reefFishMesh, SEAL_HINGE, sealHeadMesh, sealMesh, turtleFlipperMesh, turtleMesh, turtleUnderMesh } from './sealife.meshes';
+import { floeMesh, reefFishMesh, turtleFlipperMesh, turtleMesh, turtleUnderMesh } from './sealife.meshes';
 import { Residents, type Resident, type ResidentKind } from './residents';
 import { SeaGull } from './seabirds';
 import { splash } from './splash';
@@ -37,7 +35,6 @@ import type { Waters } from './waters';
 
 export const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M: Mat4 = new Array<number>(16).fill(0);
-const M2: Mat4 = new Array<number>(16).fill(0);
 const TAU = Math.PI * 2;
 
 /** Land within `r` columns of a water column. */
@@ -46,23 +43,10 @@ function landNear(w: Waters, x: number, z: number, r: number): boolean {
   return false;
 }
 
-/** The way from a land column to the water beside it (radians, a yaw), or null. */
-function seaward(w: Waters, x: number, z: number): number | null {
-  let sx = 0, sz = 0;
-  for (let dz = -2; dz <= 2; dz++)
-    for (let dx = -2; dx <= 2; dx++)
-      if ((dx || dz) && w.water(x + dx, z + dz)) {
-        sx += dx;
-        sz += dz;
-      }
-  return sx || sz ? Math.atan2(sx, sz) : null;
-}
-
 /** Each kind: where it lives, how many are drawn and how far off. */
 export const KINDS = {
   turtle: { cell: 9, chance: 0.4, tries: 6, reach: 30, cap: [4, 2, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.25 && w.depth(x, z) >= 0.6 && w.open(x, z, 2) },
   reef: { cell: 7, chance: 0.5, tries: 6, reach: 24, cap: [5, 3, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.3 && w.depth(x, z) >= 0.8 && w.open(x, z, 1) },
-  seal: { cell: 8, chance: 0.55, tries: 30, reach: 34, cap: [6, 3, 2], suits: (w: Waters, x: number, z: number) => w.warmth(x, z) < -0.3 && w.coast(x, z) && w.level(x, z) <= 3 },
   floe: { cell: 6, chance: 0.45, tries: 4, reach: 40, cap: [10, 5, 3], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) < -0.55 && w.open(x, z, 1) },
   gulls: { cell: 22, chance: 0.6, tries: 20, reach: 40, cap: [2, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && landNear(w, x, z, 3) },
   tern: { cell: 16, chance: 0.5, tries: 6, reach: 34, cap: [3, 2, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > -0.3 && w.depth(x, z) >= 0.3 && w.open(x, z, 2) },
@@ -180,57 +164,6 @@ function reef(stage: LifeStage, colour: number): Drawing {
     },
     release() {
       for (const h of fish) h.release();
-    },
-  };
-}
-
-/** How big a seal is drawn (its drawing is 0.8 long). */
-const SEAL = 1.4;
-
-function seal(stage: LifeStage, seed: number): Drawing {
-  const body = stage.spawnMesh(sealMesh(), HIDDEN), head = stage.spawnMesh(sealHeadMesh(), HIDDEN);
-  const phase = rand(seed, 'seal', 'twos');
-  let drawn = NaN, last = '', n = 0;
-  // Its head: where it looks (a turn, and its nose up), eased from one look to the next.
-  let from = [0, 0] as [number, number], to = [0, 0] as [number, number], at = 1, wait = 2;
-  return {
-    draw(r, f) {
-      if (last !== r.id) {
-        last = r.id;
-        drawn = NaN;
-        wait = 1 + r.r * 5;
-      }
-      wait -= f.dt;
-      if (wait <= 0 && at >= 1 && !f.still) {
-        const k = rand(seed, 'seal', r.id, n++);
-        from = to;
-        // A look to one side, a look to the other, its nose up to the sky, or back to rest.
-        to = k < 0.3 ? [0.85, 0.05] : k < 0.6 ? [-0.85, 0.05] : k < 0.78 ? [0.1, 0.6] : [0, 0];
-        at = 0;
-        wait = 2.2 + 5 * rand(seed, 'seal', r.id, 'wait', n);
-      }
-      at = Math.min(1, at + f.dt / 0.9);
-      const q = onTwos(f.t, phase);
-      if (q === drawn) return; // a seal lying on its rock is one drawing until the next
-      drawn = q;
-      const cx = Math.floor(r.x), cz = Math.floor(r.z);
-      const face = seaward(f.w, cx, cz) ?? r.r * TAU;
-      const k = easeInOut(at);
-      const turn = lerp(from[0], to[0], k), lift = lerp(from[1], to[1], k);
-      // Breathing: its chest rises a little and falls.
-      const breath = f.still ? 0 : 0.5 + 0.5 * Math.sin(q * 1.6 + r.r * 20);
-      const m = fly(r.x, f.w.level(cx, cz) * CELL_H + 0.005, r.z, face, 0.03 * breath + 0.1 * lift, 0, SEAL, M);
-      body.setMatrix(m);
-      head.setMatrix(mulInto(M2, m, compose(translation(SEAL_HINGE[0], SEAL_HINGE[1], SEAL_HINGE[2]), rotationY(turn), rotationX(-0.75 * lift - 0.04 * breath))));
-    },
-    hide() {
-      drawn = NaN;
-      body.setMatrix(HIDDEN);
-      head.setMatrix(HIDDEN);
-    },
-    release() {
-      body.release();
-      head.release();
     },
   };
 }
@@ -399,8 +332,6 @@ function make(stage: LifeStage, name: KindName, r: Resident, seed: number): Draw
       return turtle(stage, own);
     case 'reef':
       return reef(stage, variantOf(name, r));
-    case 'seal':
-      return seal(stage, own);
     case 'floe':
       return floe(stage, variantOf(name, r));
     case 'gulls':
@@ -486,6 +417,11 @@ export function settledCounts(set: Settled): Record<KindName, number> {
   const out = {} as Record<KindName, number>;
   for (const k of set.kinds) out[k.name] = k.drawn.size;
   return out;
+}
+
+/** Where each drawn one lives (pictures). */
+export function settledWhere(set: Settled): { kind: KindName; x: number; z: number }[] {
+  return set.kinds.flatMap((k) => [...k.drawn.values()].map((d) => ({ kind: k.name, x: d.r.x, z: d.r.z })));
 }
 
 const frame: Frame = { stage: null as unknown as LifeStage, fx: null as unknown as Fx, w: null as unknown as Waters, boat: { x: 0, z: 0, yaw: 0 }, t: 0, dt: 0, still: false };

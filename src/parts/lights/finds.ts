@@ -34,7 +34,7 @@ import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { ball, flatRing } from '@/parts/actors/kit';
 import { mound, tube } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
-import { airborne, MIST } from '@/gen/airborne';
+import { MIST } from '@/gen/airborne';
 import { cached } from './art';
 import { LIGHTS_LOOK as E } from './look';
 
