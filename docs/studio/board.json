@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T02:20:12.398487",
+  "updated": "2026-12-17T03:07:01.989122",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -30,10 +30,20 @@
       "id": "p29",
       "title": "Economy made plain",
       "area": "Start & economy",
-      "state": "building",
+      "state": "review",
       "what": "Removing happiness, the first-night spars, the hidden trades, carriers walking goods and stalls tied to houses/plazas. A building pays what it says, the moment it stands; a stall sells once the town makes anything.",
-      "links": [],
-      "ref": "Platform 29"
+      "links": [
+        {
+          "label": "Bread selling",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=bread-sold&seed=7&v=78"
+        },
+        {
+          "label": "Right-click a tree",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=78"
+        }
+      ],
+      "ref": "Platform 29",
+      "note": "Merged. ~9,200 lines gone; rates in the order Result."
     },
     {
       "id": "open",
@@ -796,6 +806,19 @@
       "state": "todo",
       "what": "From your answers: difficulty up across patrols, raiders, towers, kraken; an Empire orchard of 4 trees; the reticle drawn bigger and bolder.",
       "ref": "Fighting 22 (queued: starts when a slot frees)",
+      "links": []
+    },
+    {
+      "id": "q-rates",
+      "title": "Show each building's rate",
+      "area": "Start & economy",
+      "state": "decide",
+      "question": "Show the gold/s on each building in the build bar and Almanac (e.g. 'Stall \u00b7 0.24/s')?",
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "pick": true,
       "links": []
     }
   ]
