@@ -7,7 +7,7 @@
 //   fishing        with a net aboard (./net.ts `hasNet`: Sea 29's shop answers), she sails slowly through a shoal: her
 //                  net's floats lie on the water beside her and fill; after HAUL seconds in it the net comes up full,
 //                  swings aboard, its gold coin rises and the sea's pill says "Mackerel: +25 gold". Too fast: a line,
-//                  "Too fast for the net"; no net: "You need a fishing net: buy one at the shipyard's shop".
+//                  "Too fast for the net"; no net: "You need a fishing net: right-click your ship, then Shop" (Sea 29).
 //   the Mission    the first shoal she sees: a Missions row "Fish here: sail slowly through the shoal" on it, with its
 //                  hint, until her first catch.
 //

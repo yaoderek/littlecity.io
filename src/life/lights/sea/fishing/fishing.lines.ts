@@ -6,7 +6,7 @@ export default defineLines('fishing', {
   en: {
     'fishing.row': 'Fish here: sail slowly through the shoal',
     'fishing.hint': 'Let go of W as you cross it: the net comes up full, and pays gold',
-    'fishing.no-net': 'You need a fishing net: buy one at the shipyard’s shop',
+    'fishing.no-net': 'You need a fishing net: right-click your ship, then Shop',
     'fishing.slower': 'Too fast for the net: ease off and sail slowly through',
     'fishing.cod': 'Cod: +{gold} gold',
     'fishing.mackerel': 'Mackerel: +{gold} gold',
@@ -16,7 +16,7 @@ export default defineLines('fishing', {
   zh: {
     'fishing.row': '在这里捕鱼：慢慢驶过鱼群',
     'fishing.hint': '驶过时松开 W：渔网满载而归，换来金币',
-    'fishing.no-net': '你需要一张渔网：去船坞的商店买一张',
+    'fishing.no-net': '你需要一张渔网：右键点你的船，再点商店',
     'fishing.slower': '太快了，网撒不下：放慢速度，慢慢驶过',
     'fishing.cod': '鳕鱼：+{gold} 金币',
     'fishing.mackerel': '鲭鱼：+{gold} 金币',
@@ -26,7 +26,7 @@ export default defineLines('fishing', {
   es: {
     'fishing.row': 'Pesca aquí: cruza el banco de peces despacio',
     'fishing.hint': 'Suelta W al cruzarlo: la red sube llena y da oro',
-    'fishing.no-net': 'Necesitas una red de pesca: cómprala en la tienda del astillero',
+    'fishing.no-net': 'Necesitas una red de pesca: clic derecho en tu barco y luego Tienda',
     'fishing.slower': 'Demasiado rápido para la red: afloja y cruza despacio',
     'fishing.cod': 'Bacalao: +{gold} de oro',
     'fishing.mackerel': 'Caballa: +{gold} de oro',
@@ -36,7 +36,7 @@ export default defineLines('fishing', {
   fr: {
     'fishing.row': 'Pêche ici : traverse le banc lentement',
     'fishing.hint': 'Lâche W en le traversant : le filet remonte plein et rapporte de l’or',
-    'fishing.no-net': 'Il te faut un filet de pêche : achète-le à la boutique du chantier naval',
+    'fishing.no-net': 'Il te faut un filet de pêche : clic droit sur ton navire, puis Boutique',
     'fishing.slower': 'Trop vite pour le filet : ralentis et traverse lentement',
     'fishing.cod': 'Morue : +{gold} or',
     'fishing.mackerel': 'Maquereau : +{gold} or',
@@ -46,7 +46,7 @@ export default defineLines('fishing', {
   pt: {
     'fishing.row': 'Pesca aqui: atravessa o cardume devagar',
     'fishing.hint': 'Larga o W ao atravessá-lo: a rede sobe cheia e dá ouro',
-    'fishing.no-net': 'Precisas de uma rede de pesca: compra-a na loja do estaleiro',
+    'fishing.no-net': 'Precisas de uma rede de pesca: clique direito no teu navio e depois em Loja',
     'fishing.slower': 'Rápido demais para a rede: abranda e atravessa devagar',
     'fishing.cod': 'Bacalhau: +{gold} de ouro',
     'fishing.mackerel': 'Cavala: +{gold} de ouro',
@@ -56,7 +56,7 @@ export default defineLines('fishing', {
   ja: {
     'fishing.row': 'ここで漁をしよう：魚群の中をゆっくり進む',
     'fishing.hint': '通るときは W を離そう：網がいっぱいで上がり、ゴールドになる',
-    'fishing.no-net': '漁網が必要です：造船所の店で買おう',
+    'fishing.no-net': '漁網が必要です：船を右クリックして、ショップへ',
     'fishing.slower': '速すぎて網が入らない：速度を落としてゆっくり進もう',
     'fishing.cod': 'タラ：+{gold} ゴールド',
     'fishing.mackerel': 'サバ：+{gold} ゴールド',
@@ -66,7 +66,7 @@ export default defineLines('fishing', {
   ko: {
     'fishing.row': '여기서 고기잡이: 물고기 떼 사이로 천천히 지나가세요',
     'fishing.hint': '지나갈 때 W에서 손을 떼세요: 그물이 가득 차서 올라오고 골드가 됩니다',
-    'fishing.no-net': '어망이 필요해요: 조선소 상점에서 사세요',
+    'fishing.no-net': '어망이 필요해요: 배를 오른쪽 클릭한 다음 상점',
     'fishing.slower': '그물을 내리기엔 너무 빨라요: 속도를 줄이고 천천히 지나가세요',
     'fishing.cod': '대구: +{gold} 골드',
     'fishing.mackerel': '고등어: +{gold} 골드',
@@ -76,7 +76,7 @@ export default defineLines('fishing', {
   de: {
     'fishing.row': 'Hier fischen: langsam durch den Schwarm segeln',
     'fishing.hint': 'Lass W los, wenn du ihn kreuzt: Das Netz kommt voll herauf und bringt Gold',
-    'fishing.no-net': 'Du brauchst ein Fischernetz: Kauf eins im Laden der Werft',
+    'fishing.no-net': 'Du brauchst ein Fischernetz: Rechtsklick auf dein Schiff, dann Laden',
     'fishing.slower': 'Zu schnell für das Netz: langsamer werden und langsam hindurchsegeln',
     'fishing.cod': 'Kabeljau: +{gold} Gold',
     'fishing.mackerel': 'Makrele: +{gold} Gold',
@@ -86,7 +86,7 @@ export default defineLines('fishing', {
   tr: {
     'fishing.row': 'Burada balık tut: sürünün içinden yavaşça geç',
     'fishing.hint': 'Geçerken W’yi bırak: ağ dolu çıkar ve altın getirir',
-    'fishing.no-net': 'Bir balık ağına ihtiyacın var: tersanenin dükkânından al',
+    'fishing.no-net': 'Bir balık ağına ihtiyacın var: gemine sağ tıkla, sonra Dükkân',
     'fishing.slower': 'Ağ için fazla hızlı: yavaşla ve içinden yavaşça geç',
     'fishing.cod': 'Morina: +{gold} altın',
     'fishing.mackerel': 'Uskumru: +{gold} altın',
