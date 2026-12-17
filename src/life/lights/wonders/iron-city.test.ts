@@ -37,14 +37,14 @@ describe('the Iron City', () => {
     expect(by).toEqual({ wall: 11, gate: 2, inner: 8 });
   });
 
-  test('the inner ring is in her reach from the lagoon, never from the sea outside the wall', () => {
+  test('the inner ring is in her reach from the lagoon (a hull off its quay), never from the sea outside the wall', () => {
     const inner = guns.filter((g) => ironRing(g.x, g.z) === 'inner');
     const outside: [number, number][] = [], lagoon: [number, number][] = [];
     for (let z = 0; z < w.across; z++)
       for (let x = 0; x < w.across; x++) {
         if (!water(x, z)) continue;
         const d = Math.hypot(x - MX, z - MZ);
-        (d > R.MOLE1 + 1 ? outside : d < R.MOLE0 && d > R.SHORE ? lagoon : []).push([x, z]);
+        (d > R.MOLE1 + 1 ? outside : d < R.MOLE0 - 2 && d > R.SHORE + 2 ? lagoon : []).push([x, z]);
       }
     for (const g of inner) {
       expect(Math.min(...lagoon.map(([x, z]) => Math.hypot(x - g.x, z - g.z)))).toBeLessThan(HER - 2);

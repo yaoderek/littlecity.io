@@ -56,7 +56,7 @@ const MANOR = 4, COPPER = 5, TUDOR = 3;
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 1;
+export const version = 2;
 
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 /** The land's level: sea, the breakwater with its mouth, the lagoon, the quay, two terraces and the plateau. */
@@ -154,7 +154,8 @@ function build(): Wonder {
   }
   for (const bd of IN_BEARINGS) {
     const a = (bd * Math.PI) / 180;
-    bastion(MX + Math.cos(a) * ((R.INNER0 + R.INNER1) / 2 + 0.6), MZ + Math.sin(a) * ((R.INNER0 + R.INNER1) / 2 + 0.6), 2.2, IN_BASTION, STONE[3]);
+    // (Standing out over the first terrace: in her reach from the lagoon's near water, never from outside the wall.)
+    bastion(MX + Math.cos(a) * (R.INNER1 + 0.9), MZ + Math.sin(a) * (R.INNER1 + 0.9), 2.2, IN_BASTION, STONE[3]);
   }
 
   // ── the Iron Spire: three stages, each with arcaded faces and a coping, an iron crown, the lighthouse ──

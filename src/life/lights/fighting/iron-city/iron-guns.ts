@@ -27,6 +27,8 @@ export interface IronGunDef {
   sight: number;
   /** Strikes it takes before the one that brings it down. */
   armour: number;
+  /** Its hull as a foe (columns): a ball on its bastion strikes it (a bastion is four or five columns across). */
+  r: number;
 }
 
 /**
@@ -34,9 +36,9 @@ export interface IronGunDef {
  * cost, the wall's guns one or two at a time, and the inner ring over several.
  */
 export const IRON_GUNS: Record<IronPart, IronGunDef> = {
-  gate: { arms: { reach: 23, lay: 2.2, wait: 3.6, reload: 4.6, power: 2 }, sight: 30, armour: 6 },
-  wall: { arms: { reach: 22, lay: 2.2, wait: 3.6, reload: 5, power: 2 }, sight: 28, armour: 4 },
-  inner: { arms: { reach: 26, lay: 2.4, wait: 4, reload: 5.2, power: 3 }, sight: 32, armour: 8 },
+  gate: { arms: { reach: 23, lay: 2.2, wait: 3.6, reload: 4.6, power: 2 }, sight: 30, armour: 6, r: 1.6 },
+  wall: { arms: { reach: 22, lay: 2.2, wait: 3.6, reload: 5, power: 2 }, sight: 28, armour: 4, r: 1.4 },
+  inner: { arms: { reach: 26, lay: 2.6, wait: 4.4, reload: 5.6, power: 3 }, sight: 32, armour: 6, r: 1.6 },
 };
 
 /** The city's three guarded boxes (each the whole slot, its cannons told apart by where they stand); none if no slot. */

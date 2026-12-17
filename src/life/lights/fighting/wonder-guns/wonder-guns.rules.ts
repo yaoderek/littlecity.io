@@ -154,7 +154,7 @@ export function guardedBoxes(seed: number): GuardedBox[] {
   const out: GuardedBox[] = SLOTS.filter((s) => s.guarded && !iron.some((b) => b.id === s.id)).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2 }));
   for (const b of iron) {
     const g = IRON_GUNS[b.part];
-    out.push({ id: b.id, box: b.box, x: b.x, z: b.z, r: (b.box[2] - b.box[0]) / 2, sight: g.sight, armour: g.armour, arms: g.arms, pick: b.pick, pinBy: 10 });
+    out.push({ id: b.id, box: b.box, x: b.x, z: b.z, r: (b.box[2] - b.box[0]) / 2, sight: g.sight, gunR: g.r, armour: g.armour, arms: g.arms, pick: b.pick, pinBy: 10 });
   }
   for (const p of placesOn(REGIONS, seed)) if (isGuarded(p)) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2 });
   for (const p of towersOn()) {

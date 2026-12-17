@@ -10,8 +10,8 @@ export const MX = 62, MZ = 60;
  * (WALL0 to WALL1, the bastions centred on BASTION).
  */
 export const R = { INNER0: 20.5, INNER1: 22.5, TER1: 25.5, TER2: 28.5, SHORE: 31.5, MOLE0: 44.6, WALL0: 45.6, WALL1: 47.6, BASTION: 46.6, MOLE1: 49.2 } as const;
-/** The mouth: open water where |z - MZ - 0.5| < MOUTH on the west side; the boom's column (x). */
-export const MOUTH = 3;
+/** The mouth: open water MOUTH * 2 columns wide (MZ - MOUTH to MZ + MOUTH - 1) on the west side; the boom's column (x). */
+export const MOUTH = 4;
 export const BOOM_X = MX - 48;
 /** The gate towers' columns (x0..x1) and their top; the gun on each stands on that top. */
 export const GATE_X = [MX - 50, MX - 45] as const, GATE_TOP = 21;

@@ -217,7 +217,7 @@ export default defineSystem<State>({
         if (!view) return null;
         return {
           boom: api.boomAt().map((b) => seenOnScreen(view, [b.x, CELL_H * 0.5, b.z])),
-          guns: (guns?.standing() ?? []).filter((g) => g.wonder.startsWith('iron-city')).map((g) => ({ id: g.id, wonder: g.wonder, p: seenOnScreen(view, [g.x, g.muzzle, g.z]) })),
+          guns: (guns?.standing() ?? []).filter((g) => g.wonder.startsWith('iron-city')).map((g) => ({ id: g.id, wonder: g.wonder, x: g.x, z: g.z, p: seenOnScreen(view, [g.x, g.muzzle, g.z]) })),
         };
       };
     }
