@@ -60,6 +60,7 @@ import { hurtShip } from '../duel/duel.rules';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
 import { gripShip, letGoAll } from './held';
+import { seaWildAt } from '../../sea/hostile/rough-sea/rough-sea.rules';
 
 export const KRAKEN = {
   /** Never on her first sail out: her helm taken this many times at least. */
@@ -179,6 +180,12 @@ export const KRAKEN = {
   tries: 24,
   /** Seconds a told thing stays readable for the drawing. */
   kept: 8,
+  /**
+   * (Sea 30) The deep: this many columns or more from her home berth. There, and more so in rough water or a storm
+   * (../../sea/hostile/rough-sea), it comes back sooner (its rest times `rest`) and is tougher (its health times `tough`).
+   */
+  deep: 220,
+  wild: { deep: { rest: 0.5, tough: 1.25 }, rough: { rest: 0.3, tough: 1.4 }, storm: { rest: 0.15, tough: 1.6 } },
   /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
   size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45 } as Record<string, number>,
 } as const;
@@ -485,9 +492,16 @@ export default defineRules<KrakenBag, Kraken>({
     /** Seconds between its attacks against this many ships. */
     const everyFor = (n: number): number => Math.max(KRAKEN.fastest, KRAKEN.every / (1 + KRAKEN.quicker * Math.max(0, n - 1)));
 
+    /** (Sea 30) How wild the sea is where she is: the deep, rough water, a storm (or none: home waters). */
+    const wildOf = (her: Readonly<Her>): { rest: number; tough: number } | null => {
+      const w = seaWildAt(ctx, her.x, her.z);
+      if (w.storm > 0.5) return KRAKEN.wild.storm;
+      if (w.rough > 0.4) return KRAKEN.wild.rough;
+      return Math.hypot(her.x - her.home.x, her.z - her.home.z) >= KRAKEN.deep ? KRAKEN.wild.deep : null;
+    };
     const may = (her: Readonly<Her>): boolean => {
       if (bag.sails < KRAKEN.sails || her.kind === 'dinghy') return false;
-      if (bag.last !== null && s.played - bag.last < KRAKEN.rest) return false;
+      if (bag.last !== null && s.played - bag.last < KRAKEN.rest * (wildOf(her)?.rest ?? 1)) return false;
       if (Math.hypot(her.x - her.home.x, her.z - her.home.z) < KRAKEN.away) return false;
       if (!armed(her)) return false;
       if (her.dark(her.x, her.z) > lampOf(her.kind) - KRAKEN.lampRoom) return false;
@@ -1093,6 +1107,10 @@ export default defineRules<KrakenBag, Kraken>({
         const all = ships(her);
         const lay = layOut(her, armsFor(her), bag.met) ?? { head: { x: her.x, z: her.z - KRAKEN.headOff }, arms: [] };
         const health = healthOf(all);
+        // (Sea 30) Tougher in the deep and in wild water.
+        const tough = wildOf(her)?.tough ?? 1;
+        health.head = Math.round(health.head * tough);
+        health.arm = Math.round(health.arm * tough);
         const k: KrakenNow = {
           n: bag.met,
           t: 0,
