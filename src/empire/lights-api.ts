@@ -26,14 +26,14 @@ import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { Sunk } from './lights/sea/state';
 import type { BoatStep } from './lights/sea/steps';
-import type { CraftKind, KitPiece } from './lights/sea/tuning';
+import type { CraftKind } from './lights/sea/tuning';
 import type { Foe } from './lights/fighting/foes';
 import type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
 
 export type { RoughPatch, SeaFelt, SeaLight } from './lights/sea/water';
 export type { Sunk } from './lights/sea/state';
 export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
-export type { CraftKind, KitPiece } from './lights/sea/tuning';
+export type { CraftKind } from './lights/sea/tuning';
 
 
 export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument';
@@ -447,7 +447,7 @@ export interface Empire {
    */
   readonly boat: { repaired: boolean; cost: number; pier: boolean };
   /**
-   * (Sea 15) The first boat's steps in order: a pier, the mend (150 gold), the lamp oil (60), casting off (free);
+   * (Sea 15) The first boat's steps in order: the mend (150 gold), a pier, casting off (free);
    * each done or not, its gold, and what stops it now. Empty before chapter 3 and once she has cast off.
    */
   boatSteps(): BoatStep[];
@@ -634,13 +634,9 @@ export interface Empire {
    */
   mend(id: string): boolean;
 
-  // ── Sea: the voyage's rules (src/empire/lights/sea/: lit water, the lamp, the kit, foundering, the tow) ──
-  /** The first boat's kit: lamp oil (needed to cast off), bought once and kept. */
-  readonly kit: Readonly<Record<KitPiece, boolean>>;
-  /** Buy a piece of kit for the mended boat (KIT's gold). False: not mended, already aboard, or too little gold. */
-  fitOut(piece: KitPiece): boolean;
-  /** Why a craft cannot cast off now (`no-oil`: the first boat has no lamp oil), or null. `going`: she casts off now (null), and the first boat's steps are done (Sea 15). */
-  castOff(craft?: 'first' | number, going?: boolean): 'no-oil' | 'unmended' | null;
+  // ── Sea: the voyage's rules (src/empire/lights/sea/: lit water, the lamp, foundering) ──
+  /** Why a craft cannot cast off now, or null. `going`: she casts off now (null), and the first boat's steps are done (Sea 15). */
+  castOff(craft?: 'first' | number, going?: boolean): 'unmended' | null;
   /** How far a craft sees far shapes over the mist: 90 columns for every craft. */
   farSight(craft?: 'first' | number): number;
   /** Why a seen find cannot be salvaged now, or null when it can be. */

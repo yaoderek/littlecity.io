@@ -27,10 +27,8 @@ export interface SeaShow {
   brailed: boolean;
   /** (03b) Whether a place on the water has been explored (the mist's field): the sea's own marks lie only there. Left out: everywhere. */
   seen?: (x: number, z: number) => boolean;
-  /** (Sea, order 04) The kit as it is seen aboard: a piece shows once its crate has been carried aboard. Left out: lit, nothing else. */
-  kit?: Record<KitPiece, boolean>;
-  /** The kit's crates on the pier beside her berth (./kit.show.ts draws them), each until it is bought. */
-  crates?: KitCrate[];
+  /** Her masthead lamp lit (she is mended). Left out: lit. */
+  lit?: boolean;
   /** The landings of the relit lighthouses and the pennant planted at each (`pennant`: 0 not yet, rising to 1 planted; ./landfall.show.ts). */
   landings?: { id: string; x: number; y: number; z: number; yaw: number; pennant: number }[];
   /** Each lighthouse's landing in sight (order 04): steps down into the water and a ring bolt, where to lie. `yaw`: the way the steps go down. */
@@ -45,8 +43,7 @@ export interface SeaShow {
   /** (Order 10) Are the sea's pills over the town and her pier hidden now (the interface put away, a job or its glide, an eye in the sky, map zoom)? */
   hidden?(): boolean;
   /**
-   * (Order 10) The pier beside her berth: a place on it (the dock or shore nearest her berth, where the kit's
-   * crates stand) and the seaward side, the way from it across her berth to open water (a unit vector). Null:
+   * (Order 10) The pier beside her berth: a place on it (the dock or shore nearest her berth) and the seaward side, the way from it across her berth to open water (a unit vector). Null:
    * no dock or shore within reach of her berth.
    */
   pier?: SeaPier | null;
@@ -86,23 +83,6 @@ export interface SeaPier {
   seaward: { x: number; z: number };
   /** (Sea 16j) The quay: the dry shore nearest that column, inshore of the berths,; null: none near. */
   quay?: { x: number; z: number } | null;
-}
-
-export type KitPiece = 'oil';
-
-/** A crate's hop when she is clicked with no oil aboard: seconds, and how high. */
-export const HOP = { seconds: 0.5, high: 0.32 } as const;
-
-export interface KitCrate {
-  piece: KitPiece;
-  /** Where it stands (world units: its foot). */
-  x: number;
-  y: number;
-  z: number;
-  /** Seconds into its hop (a click on her with no oil aboard), or null. */
-  hop: number | null;
-  /** Seconds since it was bought (a settler carries it aboard), or null: it stands on the pier. */
-  carried: number | null;
 }
 
 const shows = new WeakMap<LifeStage, SeaShow>();

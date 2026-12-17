@@ -4,7 +4,7 @@ import { key } from '@/core/grid';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type BoatStep, type Empire } from '../../lights-api';
 import { town } from '../testing';
-import { BOAT_REPAIR, KIT } from './tuning';
+import { BOAT_REPAIR } from './tuning';
 import { HULL as FIRST_HULL, headingOf } from '@/empire/voyage/sailing';
 import { afloat, boatSteps, HAND, homeBerth, homePier, liesAt, pierFrame, type BoatFacts } from './steps';
 import { pierHead, type Found } from '../home/gold';
@@ -31,7 +31,7 @@ function coast(gold: number, build: (b: TownBuilder) => void, water: (x: number,
   return e;
 }
 
-const facts = (f: Partial<BoatFacts>): BoatFacts => ({ chapter: 3, gold: 0, repaired: false, pier: false, oil: false, sailed: false, mendGold: BOAT_REPAIR, oilGold: KIT.oil, ...f });
+const facts = (f: Partial<BoatFacts>): BoatFacts => ({ chapter: 3, gold: 0, repaired: false, pier: false, sailed: false, mendGold: BOAT_REPAIR, ...f });
 const at = (steps: BoatStep[], name: BoatStep['step']) => steps.find((s) => s.step === name)!;
 
 describe('the steps, said once (pure)', () => {
@@ -53,14 +53,14 @@ describe('the steps, said once (pure)', () => {
   });
 
   test('mended, no pier: the pier is next, casting off waits for it; then free', () => {
-    const s = boatSteps(facts({ repaired: true, oil: true }));
+    const s = boatSteps(facts({ repaired: true }));
     expect(at(s, 'pier')).toMatchObject({ done: false, stop: null });
     expect(at(s, 'cast-off').stop).toBe('no-pier');
-    expect(at(boatSteps(facts({ repaired: true, oil: true, pier: true })), 'cast-off').stop).toBeNull();
+    expect(at(boatSteps(facts({ repaired: true, pier: true })), 'cast-off').stop).toBeNull();
   });
 
   test('once she has cast off the call gives nothing more', () => {
-    expect(boatSteps(facts({ repaired: true, pier: true, oil: true, sailed: true }))).toEqual([]);
+    expect(boatSteps(facts({ repaired: true, pier: true, sailed: true }))).toEqual([]);
   });
 });
 
@@ -146,12 +146,11 @@ describe('her pier as the rules find it', () => {
 });
 
 describe('(Slice 04) the mend first (the rules on a real town)', () => {
-  test('no pier at home: the mend is taken where she lies, with her lamp oil; her pier is next', () => {
+  test('no pier at home: the mend is taken where she lies; her pier is next', () => {
     const e = coast(1000, house);
     expect(e.boat.pier).toBe(false);
     expect(e.repairBoat()).toBe(true);
     expect(e.boat.repaired).toBe(true);
-    expect(e.kit.oil).toBe(true);
     expect(e.gold).toBe(1000 - BOAT_REPAIR);
     expect(e.boatSteps().find((s) => !s.done)?.step).toBe('pier');
   });

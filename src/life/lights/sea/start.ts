@@ -31,7 +31,6 @@ import { ruinStage } from '@/world/damage';
 import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
-import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
 import { helmJob, WONDER, type HelmClick, type HelmJob, type HelmWonder } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
@@ -79,10 +78,9 @@ import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import shopRules from './shop/shop.rules';
-import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
-import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
+import { useSea, type SeaShow, type WreckPose } from './show';
 import { setAtHelm } from '../at-helm/at-helm';
 import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
@@ -242,10 +240,8 @@ export function startSea(host: SeaHost): Sea {
     saved: host.state.voyage ?? null,
     wreck: laidFor,
   });
-  // The kit aboard as it is seen (a bought piece is seen once it is carried aboard), and its crates on the pier.
-  const kitAboard: Record<KitPiece, boolean> = { ...empire.kit };
-  const crates: KitCrate[] = [];
-  const show: SeaShow = { voyage, wreck: lies, brailed: false, kit: kitAboard, crates, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
+  // Her masthead lamp is lit once she is mended (./boat.system.ts).
+  const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   useSea(view.stage, show);
   /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
   const byBerth = (w: World, n = 3): { x: number; y: number; z: number }[] => {
@@ -282,7 +278,7 @@ export function startSea(host: SeaHost): Sea {
     while (out.length < n) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
   };
-  /** (Sea 16j) Where the gun's price stands on the pier: the free column beside the kit's three crates, dry shore first. */
+  /** (Sea 16j) Where the gun's price stands on the pier: the free column beside the three nearest her berth (where the cut kit's crates stood), dry shore first. */
   let gunAt: { x: number; y: number; z: number } | null = null;
   /** (Sea 16j) What is built by the pier (houses, beacons, anything over the ground or the planks): its column, from the ground to its top. */
   let builtByPier: { x: number; z: number; y0: number; y1: number }[] = [];
@@ -328,22 +324,6 @@ export function startSea(host: SeaHost): Sea {
       }
     builtByPier = [...builtCols.values()];
     show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d }, quay: quay ? { x: quay.x, z: quay.z } : null } : null;
-  };
-  const layCrates = (w: World): void => {
-    const spots = crateSpots(w);
-    KIT_PIECES.forEach((piece, i) => {
-      const at = spots[i]!;
-      const c = crates.find((q) => q.piece === piece);
-      if (c) {
-        if (c.carried === null) Object.assign(c, at);
-      } else if (!kitAboard[piece]) crates.push({ piece, ...at, hop: null, carried: null });
-    });
-  };
-  /** A click on her with no oil aboard: the oil's crate hops, and one line says why she lies. */
-  const noOil = (): void => {
-    const c = crates.find((q) => q.piece === 'oil');
-    if (c && c.carried === null) c.hop = 0;
-    // (Sea 16b) No line: the guide's note says it already ("She cannot leave the light without lamp oil").
   };
 
   // ── (Sea 16) the first boat, step by step: the rules' steps, and the wreck brought round to her pier ──
@@ -836,7 +816,7 @@ export function startSea(host: SeaHost): Sea {
   // (Sea 16) With no pier of hers the wreck wears a small drawn pier, and a click says what she needs.
   // (Sea 16b) The note says she needs a pier; the click says where: the marked squares.
   const pierB = bubble('sea-pier', PIER_SVG, () => host.tell(firstBoat.line('firstboat.pier-where')));
-  // Lying at her pier she wears the hammer with its price on a tag, as a kit crate's.
+  // Lying at her pier she wears the hammer with its price on a tag.
   const repairB = bubble('sea-repair', `<i></i>${HAMMER_SVG}`, (b) => {
     if (empire.repairBoat()) {
       boatNow = empire.boatSteps();
@@ -851,36 +831,13 @@ export function startSea(host: SeaHost): Sea {
   });
   repairB.el.classList.add('lc-sea-tag', 'lc-sea-mend');
   repairB.el.style.setProperty('--lift', '16px');
-  // The crates' tags: a name and a price on a stalk over each crate; a click buys it.
-  const tagOf = (piece: KitPiece): Bubble => {
-    const b = bubble(`sea-kit-${piece}`, '<i></i>', (el) => {
-      const c = crates.find((q) => q.piece === piece);
-      if (!c || c.carried !== null) return;
-      if (empire.fitOut(piece)) {
-        c.carried = 0;
-        host.keep();
-        return;
-      }
-      no(el);
-      const short = Math.ceil(KIT[piece] - empire.gold);
-      // (Sea 16b) The oil's is the guide's note already ("Earn … more gold for it"): a shake alone.
-      if (piece === 'oil' && boatStep()?.step === 'oil') return;
-      sayLack(short > 0 ? firstBoat.line('firstboat.kit-short', { name: kitLines.line('kit.oil'), short }) : t('Not enough gold'));
-    });
-    b.el.classList.add('lc-sea-tag');
-    return b;
-  };
-  const tags: Record<KitPiece, Bubble> = { oil: tagOf('oil') };
-  // A click on her as she lies (or E while she glows under the pointer): the helm, or (no oil aboard) the oil's crate
-  // hops. (Sea 27: she glows and is picked by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
+  // A click on her as she lies (or E while she glows under the pointer): the helm. (Sea 27: she glows and is picked
+  // by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
   setWheelAct(view.stage, () => {
     if (!voyage.repaired || voyage.launching || voyage.relighting || host.jobs.frame.active !== null) return;
-    if (kitAboard.oil) void takeHelm();
-    else noOil();
+    void takeHelm();
   });
-  // (Sea 16i) Each pier tag's spot over its crate (tag-spots.ts): the one it keeps, and the one it is drawn at
-  // now, eased toward it.
-  const pierTags = new Set<HTMLElement>(Object.values(tags).map((b) => b.el));
+  // (Sea 16i) Each pier tag's spot (tag-spots.ts): the one it keeps, and the one it is drawn at now, eased toward it.
   const keptSpot = new Map<HTMLElement, Spot>();
   const drawnSpot = new Map<HTMLElement, Spot>();
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
@@ -1379,7 +1336,6 @@ export function startSea(host: SeaHost): Sea {
       if (w !== world) {
         world = w;
         voyage.world(atSeaOf(w));
-        if (crates.length > 0) layCrates(w);
         layPier(w);
       }
       const b = voyage.boat;
@@ -1511,41 +1467,16 @@ export function startSea(host: SeaHost): Sea {
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
       // (Slice 04) The hammer stands over her where she lies, on the sand: the mend comes before any pier.
       place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked === 'mend', 100, 16);
-      // (Slice 04) The lamp oil comes aboard with the mend: no crate is laid for it.
-      if (empire.kit.oil) kitAboard.oil = true;
+      show.lit = empire.boat.repaired;
       const top = drawnBoat(view.stage);
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
-      // The kit's crates: laid out once she is mended and lies at her berth; a carried one is gone from the pier.
-      const fitting = voyage.repaired && !voyage.launching && repairing(view.stage) === null;
-      if (fitting && crates.length === 0 && KIT_PIECES.some((p) => !kitAboard[p])) layCrates(world);
-      for (let i = crates.length - 1; i >= 0; i--) {
-        const c = crates[i]!;
-        if (c.hop !== null && (c.hop += dt) >= HOP.seconds) c.hop = null;
-        if (c.carried === Infinity) crates.splice(i, 1);
-      }
-      // (Sea 16i) The pier's tags (the kit's and the load's) each stand just over their own crate on a short stalk,
-      // stepped aside along the pier when a ship, another bubble or another tag is there (tag-spots.ts).
+      // (Sea 16i) The pier's tags each stand just over their own column on a short stalk, stepped aside along the
+      // pier when a ship, another bubble or another tag is there (tag-spots.ts).
       type Stood = { tag: Bubble; at: { x: number; y: number; z: number }; sx: number; sy: number; wide: number; tall: number; above?: number };
       const stood: Stood[] = [];
-      for (const piece of KIT_PIECES) {
-        const c = crates.find((q) => q.piece === piece);
-        const tag = tags[piece];
-        if (!c || c.carried !== null || away || !fitting) {
-          tag.el.hidden = true;
-          continue;
-        }
-        fill(tag, kitLines.line('kit.tag', { name: kitLines.line('kit.oil'), gold: KIT[piece] }));
-        // (Sea 16) While the lamp oil is her step its tag is the one marked; every other tag is quieter (sea.css,
-        // by the layer's `data-boat`), the gun's too.
-        tag.el.classList.toggle('lc-sea-asked', asked === 'oil' && piece === 'oil');
-        const at = { x: c.x, y: c.y + 0.5, z: c.z };
-        const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
-        // (The asked one has the guide's arrow over its middle, which no other tag covers.)
-        stood.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 120, tall: tag.el.offsetHeight || 26, above: tag.el.classList.contains('lc-sea-asked') ? 30 : 0 });
-      }
       // (Sea 16j) The gun's price, when its show asks for it on the pier (acts/gun.show.ts `PriceTag.ask`), stands
-      // over its own column past the kit's crates, stepped aside with the others.
+      // over its own column past the three nearest her berth, stepped aside with the others.
       const gunEl = layer.querySelector<HTMLButtonElement>('[data-ui="sea-gun"]');
       if (gunEl && gunEl.dataset.stand === 'pier') {
         if (gunAt && !away) {
@@ -1554,7 +1485,6 @@ export function startSea(host: SeaHost): Sea {
           stood.push({ tag: { el: gunEl, key: 'gun' }, at, sx, sy, wide: gunEl.offsetWidth || 120, tall: gunEl.offsetHeight || 26 });
         } else gunEl.hidden = true;
       }
-      for (const el of pierTags) if (el.hidden) drawnSpot.delete(el);
       if (gunEl && (gunEl.hidden || gunEl.dataset.stand !== 'pier')) drawnSpot.delete(gunEl);
       if (stood.length > 0) {
         // What is in the way: every ship on the water as drawn (hull, and sail up to its masthead), and every other
@@ -1578,7 +1508,7 @@ export function startSea(host: SeaHost): Sea {
         }
         const boxes: Box[] = [];
         for (const el of document.querySelectorAll<HTMLElement>('.lc-sea-bubble')) {
-          if (el.hidden || pierTags.has(el) || el.dataset.stand === 'pier') continue;
+          if (el.hidden || el.dataset.stand === 'pier') continue;
           const b = el.getBoundingClientRect();
           if (b.width > 0) boxes.push({ x0: b.left - r.left, y0: b.top - r.top, x1: b.right - r.left, y1: b.bottom - r.top });
         }
@@ -1789,10 +1719,9 @@ export function startSea(host: SeaHost): Sea {
         },
         fight: { ...fight.debug(), mark: fightMark, firing: fightFiring, her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
-        kit: { ...kitAboard },
+        lit: show.lit,
         landings: landings.map((l) => ({ ...l })),
         steps: steps.map((p) => ({ ...p })),
-        crates: crates.map((c) => ({ piece: c.piece, x: c.x, y: c.y, z: c.z, carried: c.carried })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };
     },

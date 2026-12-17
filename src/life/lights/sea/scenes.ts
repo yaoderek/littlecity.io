@@ -76,24 +76,8 @@ export function seaSpot(st: Stage, seed: number, dark: number, bow: 'beacon' | '
   return { x: best.x, z: best.z, heading: best.heading, dark: best.dark };
 }
 
-/**
- * The first boat mended and nothing aboard (WRITTEN: the listed voyage scene buys her lamp oil; here it is taken
- * out of the snapshot again, as a boat just mended has it: the oil's crate stands on the pier).
- */
-export function unfitted(st: Stage): void {
-  const s = st.e.snapshot() as { sea: { kit: Record<'oil', boolean> } };
-  s.sea.kit = { oil: false };
-  st.e = st.fresh(s);
-  st.look();
-}
-
-/** The first boat's whole kit (her lamp oil) aboard (WRITTEN: the gold it costs, what the player earned; the rules' own fitting out). */
+/** The first boat ready to sail, with 1,200 gold (WRITTEN: what the player earned). (Her lamp oil, once bought here, was cut in Platform 26: she sails once mended.) */
 export function fitted(st: Stage): void {
-  for (const piece of ['oil'] as const) {
-    if (st.e.kit[piece]) continue;
-    st.grant({ gold: 400 });
-    st.e.fitOut(piece);
-  }
   st.grant({ setGold: 1200 });
 }
 
@@ -106,16 +90,15 @@ export function tellSea(st: Stage): void {
 }
 
 /**
- * Chapter 3 with the boat still wrecked, nothing aboard and never cast off (WRITTEN: the listed voyage scene
- * mends her and buys her oil; here that is taken out of the snapshot again), and so much gold. The town's own
+ * Chapter 3 with the boat still wrecked and never cast off (WRITTEN: the listed voyage scene mends her; here that
+ * is taken out of the snapshot again), and so much gold. The town's own
  * docks are taken up: she has no pier. The rules know the sea.
  */
 export function wrecked(st: Stage, gold: number): void {
   for (const [c, b] of [...st.b.world.blocks]) if ((b as { kind?: string }).kind === 'dock') st.b.erase(keyX(c), keyY(c), keyZ(c));
-  const s = st.e.snapshot() as { boatRepaired?: boolean; gold: number; sea: { kit: Record<'oil', boolean>; sailed?: boolean } };
+  const s = st.e.snapshot() as { boatRepaired?: boolean; gold: number; sea: { sailed?: boolean } };
   s.boatRepaired = false;
   s.gold = gold;
-  s.sea.kit = { oil: false };
   s.sea.sailed = false;
   st.e = st.fresh(s);
   tellSea(st);

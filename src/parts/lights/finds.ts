@@ -639,32 +639,7 @@ export function bottleMesh(): MeshData {
   });
 }
 
-// ───────────────────────────────────────────── the boat's kit (Sea, order 04) ──
-
-const KIT_LOOK = { oil: '#e0a23a', cork: '#c8a06a', tin: '#8d8f8c' } as const;
-
-/** The kit's crate on the pier, about 0.4 across, its can of lamp oil shown on its lid (Slice 03 cut the spyglass's and the grapnel's crates). */
-export function kitCrateMesh(piece: 'oil'): MeshData {
-  return cached(`kit-crate-${piece}`, () => {
-    const b = new MeshBuilder({ ink: `kit-crate-${piece}` });
-    b.setColor(E.crate).setPattern(PATTERN.planks).setInk('crate');
-    b.boxAt([0, 0, 0], [0.4, 0.3, 0.4]);
-    b.setColor(E.crateBand).setPattern(PATTERN.none).setInk('bands');
-    for (const z of [-0.13, 0.13]) b.boxAt([0, -0.004, z], [0.415, 0.31, 0.04]);
-    b.at(translation(0, 0.3, 0), () => {
-      {
-        // A tin can of oil with a spout and a wire handle, an amber glass jar beside it.
-        b.with({ color: KIT_LOOK.tin, ink: 'kit-can', pattern: PATTERN.none }, () => {
-          b.at(translation(-0.06, 0, 0.02), () => b.lathe([[0.07, 0], [0.07, 0.13], [0.03, 0.17], [0.03, 0.19], [0, 0.19]], { segments: 8, capBottom: true }));
-          stick(b, [-0.02, 0.1, 0.02], [0.06, 0.19, 0.02], 0.012);
-        });
-        b.with({ color: KIT_LOOK.oil, ink: 'kit-oil', pattern: PATTERN.glass }, () => b.at(translation(0.1, 0, -0.07), () => b.lathe([[0.045, 0], [0.05, 0.02], [0.05, 0.09], [0.022, 0.12], [0.022, 0.14]], { segments: 8, capBottom: true })));
-        b.with({ color: KIT_LOOK.cork, ink: 'kit-cork', pattern: PATTERN.none }, () => b.at(translation(0.1, 0, -0.07), () => b.lathe([[0.02, 0.135], [0.02, 0.165], [0, 0.165]], { segments: 6 })));
-      }
-    });
-    return b.build();
-  });
-}
+// ───────────────────────────────────────────── the landing's pennant (Sea, order 04) ──
 
 /** The pole of a pennant planted at a landing (Sea, order 04): a peeled spar 1.5 tall with a small ball at its head, its foot at the origin. */
 export function pennantPoleMesh(): MeshData {

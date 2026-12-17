@@ -601,7 +601,7 @@ export function createGuide(o: {
       dusk: duskOn(o.stage),
       sparHand: !!visible('[data-ui="spar-hand"]'),
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]') },
-      boat: { ...e.boat, oil: e.kit.oil },
+      boat: e.boat,
       boatSteps: e.boatSteps(),
       dockGold: DOCK_GOLD,
       yard: yardNow(e),

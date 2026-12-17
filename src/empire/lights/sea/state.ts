@@ -3,7 +3,7 @@
 // pieces of kit aboard, so no old voyage is stopped short.
 
 import type { SeaLight } from './water';
-import { CRAFT, KIT_PIECES, type CraftKind, type KitPiece } from './tuning';
+import { CRAFT, type CraftKind } from './tuning';
 import { readUpgrades, type Levels } from './upgrades';
 import { readKeptYards, type KeptYard } from './yard';
 
@@ -16,22 +16,18 @@ export interface Sunk {
   ship: { id: number; yard: string } | null;
   x: number;
   z: number;
-  /** Her kit aboard when she sank (kept). */
-  kit: Record<KitPiece, boolean>;
   /** Her hold (good: count), kept. */
   hold: Record<string, number>;
 }
 
 export interface SeaState {
-  /** The first boat's kit: bought once each, kept with her. */
-  kit: Record<KitPiece, boolean>;
   /** Sea lights (the lightship, bell buoys): lit water of their own reach. */
   seaLights: SeaLight[];
   sunk: Sunk[];
   nextSunk: number;
   /**
    * (Sea order 15) The first boat has cast off once (`castOff('first', true)`): her steps are all done. A save from
-   * before it, mended with her lamp oil aboard, reads as sailed.
+   * before it, mended with her lamp oil aboard (cut in Platform 26), reads as sailed.
    */
   sailed: boolean;
   /** (Slice 05) Her ships' upgrades by ship (`'first'` or a shipyard ship's id): ./upgrades.ts. Absent: level 0. */
@@ -44,27 +40,20 @@ export interface SeaState {
 }
 
 export function newSea(): SeaState {
-  return { kit: { oil: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false, up: {}, yards: [] };
+  return { seaLights: [], sunk: [], nextSunk: 1, sailed: false, up: {}, yards: [] };
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {});
-const kitOf = (x: unknown, all: boolean): Record<KitPiece, boolean> => {
-  const k = rec(x);
-  // An old save's spyglass and grapnel (cut in Slice 03) are read and dropped.
-  return { oil: all || k.oil === true };
-};
 
-/** Sea's part of a saved state read back. `mended`: the save's boat is mended (an older save then has all the kit). */
+/** Sea's part of a saved state read back. `mended`: the save's boat is mended. An old save's kit (the lamp oil, the spyglass, the grapnel: cut) is read and dropped. */
 export function readSea(saved: unknown, mended: boolean): SeaState {
   const s = newSea();
   if (!saved || typeof saved !== 'object') {
-    if (mended) for (const p of KIT_PIECES) s.kit[p] = true;
     s.sailed = mended;
     return s;
   }
   const o = rec(saved);
-  s.kit = kitOf(o.kit, false);
   if (Array.isArray(o.seaLights))
     for (const l of o.seaLights.map(rec)) if (typeof l.id === 'string') s.seaLights.push({ id: l.id, x: num(l.x, 0), z: num(l.z, 0), reach: Math.max(0, num(l.reach, 0)) });
   if (Array.isArray(o.sunk))
@@ -79,13 +68,12 @@ export function readSea(saved: unknown, mended: boolean): SeaState {
         ship: sh && typeof sh.id === 'number' ? { id: sh.id, yard: typeof sh.yard === 'string' ? sh.yard : '' } : null,
         x: num(h.x, 0),
         z: num(h.z, 0),
-        kit: kitOf(h.kit, false),
         hold,
       });
     }
   s.nextSunk = Math.max(1, num(o.nextSunk, 1), ...s.sunk.map((h) => h.id + 1));
   // A save from before Sea 15 has no word of it: mended with her oil aboard, she had cast off as she pleased.
-  s.sailed = 'sailed' in o ? o.sailed === true && mended : mended && s.kit.oil;
+  s.sailed = 'sailed' in o ? o.sailed === true && mended : mended && rec(o.kit).oil === true;
   s.up = readUpgrades(o.up);
   s.yards = readKeptYards(o.yards);
   return s;

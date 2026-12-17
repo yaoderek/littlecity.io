@@ -209,7 +209,6 @@ describe('the hulk', () => {
     const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
     const g = contentOf(e, gun)!, h = contentOf(e, hulk)!;
     expect(g.fitted).toBe(true);
-    expect(e.kit).toEqual({ oil: true });
     const at = h.at!;
     expect(Math.hypot(at.x - lying.x, at.z - lying.z)).toBeCloseTo(GUN_SCENE.beam, 5);
     const w = {
