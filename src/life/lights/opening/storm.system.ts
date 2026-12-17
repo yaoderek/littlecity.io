@@ -48,7 +48,8 @@ import { breakAt, greatAt, RUN_UP, runAt, sailAt, surfaceAt, SURGE, SWELL, swell
 export const STORM_VIEW = { pitch: 31, zoom: 3.2, ahead: 2.2, quarter: 34 } as const;
 /** How far her lantern's light reaches over the water (columns), and how strong. */
 const LANTERN = { reach: 7, strength: 1.25 } as const;
-/** A bolt's foot: columns ahead of her and aside (each bolt its own side), and the light at its foot (warm-light slot 0). */
+/** A bolt's foot: columns ahead of her and aside (each bolt its own side; mirrored with the view's side), and the light at
+ * its foot (warm-light slot 0). */
 const BOLT_AT = [
   { ahead: 9, aside: -6.5 },
   { ahead: 7.5, aside: 7 },
@@ -91,6 +92,8 @@ interface State {
   banks: { l: Float32Array; r: Float32Array } | null;
   /** The light at a bolt's foot is in slot 0 (given back when it goes). */
   boltLit: boolean;
+  /** Which side of astern the view stands (1 or -1): the side the wind blows across, so the rain is seen leaning. */
+  side: number;
   seed: number;
   /** The landing's wreck is drawn (she has struck, and the hull she was is it). */
   wrecked: boolean;
@@ -268,6 +271,15 @@ function frame(st: State, dt: number, signals: Signals): void {
     });
     st.wrecked = false;
     film.wreck(false);
+    // The view's side: whichever sees the wind more across the picture (rain blown toward or away from the view falls
+    // straight down the page; across it, it leans).
+    const a = st.course.at(0), e = st.course.at(st.course.length), wind = signals.wind(a.x, a.z);
+    const along = Math.atan2(e.x - a.x, e.z - a.z);
+    const across = (q: number): number => {
+      const v = along + q * (STORM_VIEW.quarter * Math.PI) / 180;
+      return Math.abs(Math.sin(v) * wind.dirZ - Math.cos(v) * wind.dirX);
+    };
+    st.side = across(-1) > across(1) ? -1 : 1;
   }
   const t = st.t, b = stormAt(t), course = st.course;
 
@@ -355,7 +367,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   const l = Math.hypot(dx, dz) || 1;
   dx /= l;
   dz /= l;
-  const yaw = Math.atan2(-dx, -dz) * DEG + STORM_VIEW.quarter;
+  const yaw = Math.atan2(-dx, -dz) * DEG + STORM_VIEW.quarter * st.side;
   // Where she will be a moment on, not where she is: the view leads her a little and so never jerks.
   // (Her places over the next 0.6 s, averaged: the view eases into her surge and out of it, it never jerks.)
   let lx = 0, lz = 0;
@@ -384,7 +396,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   if (bolt) {
     const spot = BOLT_AT[bolt.k]!, f = FLASHES[bolt.k]!;
     const her = course.at(sailAt(course, f));
-    const fx = her.x + dx * spot.ahead - dz * spot.aside, fz = her.z + dz * spot.ahead + dx * spot.aside;
+    const aside = spot.aside * st.side, fx = her.x + dx * spot.ahead - dz * aside, fz = her.z + dz * spot.ahead + dx * aside;
     const fy = groundAt(shape, fx, fz);
     const face = (yaw * Math.PI) / 180;
     const h = st.bolts[bolt.k]!;
@@ -475,7 +487,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], great: [], swells: [], foam: [], spray: null, bolts: [], banks: null, boltLit: false, seed: ctx.seed, wrecked: true, weather: null, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], great: [], swells: [], foam: [], spray: null, bolts: [], banks: null, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, weather: null, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },
