@@ -4,7 +4,7 @@
 
 import { compose, rotationX, rotationY, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { ball, flatRing } from '@/parts/actors/kit';
+import { ball, flatRing, seaInk } from '@/parts/actors/kit';
 import { mixColor, tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
@@ -105,8 +105,10 @@ export function haulMesh(fish: Catch): MeshData {
 export function boilMesh(frame: number): MeshData {
   const k = frame ? 1 : 0;
   return cached(`fishing-boil-${k}`, () => {
+    // The sea's own ink and facing straight up, as the water's rings are (water-ring.part.ts): marks on the water,
+    // never a pen line round them.
     const b = new MeshBuilder({ ink: 'fishing-boil' });
-    b.setPattern(PATTERN.none).setColor(PALETTE.foam).setInk('foam');
+    b.setPattern(PATTERN.none).setColor(PALETTE.foam).setInkId(seaInk());
     const n = 26;
     for (let i = 0; i < n; i++) {
       // A sunflower's spiral, jittered: even but never in rows.
@@ -116,7 +118,7 @@ export function boilMesh(frame: number): MeshData {
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const size = 0.1 + 0.1 * Math.abs(Math.sin(i * 3.3 + k));
       const a0 = (i * 1.7 + k * 2) % (Math.PI * 2);
-      b.at(translation(x, 0.02 + (i % 3) * 0.002, z), () => flatRing(b, 0, size, size + 0.05, 5, a0, a0 + 2.6));
+      b.at(translation(x, 0.002 + (i % 3) * 0.001, z), () => flatRing(b, 0, size, size + 0.05, 5, a0, a0 + 2.6));
     }
     return b.build();
   });

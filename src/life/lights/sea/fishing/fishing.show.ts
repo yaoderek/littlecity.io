@@ -116,7 +116,7 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): vo
   // The boil: seething while it is full (its two drawings in turn, on twos), stilled as it thins.
   const f = Math.floor(t * 6) % 2;
   const boil = 0.35 + 0.65 * k;
-  d.boil[f]!.setMatrix(k > 0.08 ? place(x, SEA_Y + 0.005, z, ph * 0.3 + t * 0.05, boil, 1, boil, M) : HIDDEN);
+  d.boil[f]!.setMatrix(k > 0.08 ? place(x, SEA_Y + 0.004, z, ph * 0.3 + t * 0.05, boil, 1, boil, M) : HIDDEN);
   d.boil[1 - f]!.setMatrix(HIDDEN);
   // Fish shadows circling under it.
   d.shadows.forEach((h, i) => {

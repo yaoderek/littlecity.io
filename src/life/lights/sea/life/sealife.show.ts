@@ -326,9 +326,13 @@ function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const x = b.x + dx * dist, z = b.z + dz * dist;
     if (!w.water(x, z) || w.band(x, z) !== 'deep' || !w.open(x, z, 4)) continue;
-    // It swims across her bow's line, so she sees it side on: its long back, its flukes, a breach's whole length.
-    const yaw = b.yaw - side * 1.35;
-    st.whale = { t: 0, x, z, yaw, breach: breach || (st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach), rings: 0, away: Math.atan2(x - b.x, z - b.z) };
+    // It swims across her sight, so she sees it side on (its long back, a breach's whole length), the way that takes
+    // it further from where she will be: never under her.
+    const away = Math.atan2(x - b.x, z - b.z);
+    const ahead = { x: b.x + fx * Math.max(0, b.speed) * 6, z: b.z + fz * Math.max(0, b.speed) * 6 };
+    const end = (y: number): number => Math.hypot(x + Math.sin(y) * 7 - ahead.x, z + Math.cos(y) * 7 - ahead.z);
+    const yaw = end(away + Math.PI / 2) >= end(away - Math.PI / 2) ? away + Math.PI / 2 : away - Math.PI / 2;
+    st.whale = { t: 0, x, z, yaw, breach: breach || (st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach), rings: 0, away };
     st.whales++;
     const empire = empireOf(st.stage);
     const rules = empire ? contentOf(empire, sealife) : null;
