@@ -582,6 +582,9 @@ export default defineRules<FleetBag, Fleet>({
     const takenWas = new Map<string, number>();
     /** Where she was at the helm last (not saved: after a load her ships lie where they are), and her pace. */
     let herWas: { x: number; z: number; t: number } | null = null;
+    /** (Fighting 19) Her ship at the helm last tick (its key) and where she was. */
+    let hkWas: string | null = null;
+    let herLast: { x: number; z: number; heading: number } | null = null;
     let herPace = 0;
     /** Her wake: where she has been at the helm, a column apart, the newest first (a station over land takes it). */
     let wake: { x: number; z: number }[] = [];
@@ -1108,6 +1111,12 @@ export default defineRules<FleetBag, Fleet>({
           focus = null;
           changed = true;
         }
+        // (Fighting 19) Command passed (her ship at the helm went down and she took another's helm at once): the one she
+        // left lies out where she was, going down there, not at her mooring.
+        const herNow = atHelmOf(ctx);
+        if (hkWas && hk && hkWas !== hk && herLast && !bag.out[hkWas]) bag.out[hkWas] = { x: herLast.x, z: herLast.z, heading: herLast.heading, order: null };
+        hkWas = hk;
+        herLast = herNow ? { x: herNow.x, z: herNow.z, heading: herNow.heading } : null;
         // Her pace and her wake.
         const her = atHelmOf(ctx);
         if (her) {

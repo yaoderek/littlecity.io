@@ -254,8 +254,12 @@ export interface Voyage {
   setCourse(c: { id: string; x: number; z: number } | null): void;
   /** −1 … 1, the helm's: forward (W), nothing, back (S). */
   throttle: number;
-  /** true: the first boat (or the dinghy when she is sunk); a ship's id: that ship; false: let go. False if it cannot be taken. */
-  takeHelm(on: boolean | number): boolean;
+  /**
+   * true: the first boat (or the dinghy when she is sunk); a ship's id: that ship; false: let go. False if it cannot be
+   * taken. (Fighting 19) `at`: where that craft lies now (a ship of her fleet out with her, taking command as hers goes
+   * down): her helm is taken there, not where the voyage last left her.
+   */
+  takeHelm(on: boolean | number, at?: { x: number; z: number; heading: number }): boolean;
   /** The beach or dock she would lie at if the helm were left now. */
   landing(): Mooring | null;
   /** Relight the dead beacon she has reached: why not, or null when it has begun. */
@@ -972,16 +976,20 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     steer: 0,
     throttle: 0,
-    takeHelm(on) {
+    takeHelm(on, at) {
       if (on !== false) {
         if (v.castOff(on)) return false;
+        const there = at && [at.x, at.z, at.heading].every(Number.isFinite) ? at : null;
         if (on === true) {
+          // (Her way kept: the ship taking command sails on as the one she left was sailing.)
+          if (there && !firstSunk()) [first.x, first.z, first.heading, first.speed] = [there.x, there.z, there.heading, Math.max(0, boat.speed)];
           if (firstSunk()) {
             dinghy ??= { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 };
             [craft, boat] = [{ kind: 'dinghy', ship: null }, dinghy];
           } else [craft, boat] = [{ kind: 'first', ship: null }, first];
         } else {
           const sh = rules.ships!().find((x) => x.id === on)!;
+          if (there) shipPose.set(on, { x: there.x, z: there.z, heading: there.heading, speed: Math.max(0, boat.speed), throttle: boat.throttle });
           let p = shipPose.get(on);
           if (!p) {
             const at = host.shipAt?.(on);

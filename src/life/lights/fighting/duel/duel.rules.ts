@@ -74,6 +74,10 @@ export const DUEL = {
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
   hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10 } as Record<string, number>,
+  /** (Fighting 19) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
+  pass: 40,
+  /** (Fighting 19) Seconds a pass waits for the shell to take it; not taken by then, she is carried home as before. */
+  passWait: 2,
   /** (Fighting 12) Seconds her ship takes to go down at her last hit, and the view's fade out (and in again at home). */
   down: 3,
   dark: 0.9,
@@ -157,6 +161,11 @@ export interface DuelBag {
   came: Came | null;
   /** (Fighting 17) Ships of her fleet going down (they leave her ships DUEL.down seconds after their last hit). */
   going: Going[];
+  /**
+   * (Fighting 19) Command passed: her ship at the helm went down (`from`, now one of `going`) and she takes the helm of
+   * the ship `to`, when (seconds of play). The shell takes it (`passDone`); left out: none pending.
+   */
+  pass?: { from: string; to: string; at: number } | null;
 }
 
 /** (Fighting 17) A ship of her fleet going down: its key, kind and shipyard id (null: the first boat), where, since when. */
@@ -231,6 +240,8 @@ export interface Told {
   n?: number;
   sunk?: { key: string; kind: string; x: number; z: number; heading: number };
   why?: 'yard' | 'gold';
+  /** (Fighting 19) `fleet-sunk` of her ship at the helm: command passed to this ship of hers (its key). */
+  to?: string;
 }
 
 export interface DuelRing {
@@ -272,6 +283,10 @@ export interface Duel {
   layHome(): LostWith | null;
   /** What she sails next: the first boat, an idle ship of hers (its id), or none (the yard). */
   next(): 'first' | number | null;
+  /** (Fighting 19) Command passed and not yet taken by the shell: from her ship going down to the ship `to` (keys). */
+  readonly pass: { from: string; to: string; at: number } | null;
+  /** (Fighting 19) The shell has her at the helm of the ship command passed to. */
+  passDone(): void;
   /** Ships of her fleet going down now (not saved): for the drawing. */
   readonly sinkings: readonly { key: string; kind: string; x: number; z: number; heading: number; at: number }[];
   /** Beaten foes lying to be taken. */
@@ -392,6 +407,10 @@ export default defineRules<DuelBag, Duel>({
           ? [{ key: g.key, kind: g.kind, ship: typeof g.ship === 'number' ? g.ship : null, x: num(g.x, 0), z: num(g.z, 0), heading: num(g.heading, 0), at: num(g.at, 0) }]
           : [];
       }),
+      ...(() => {
+        const ps = rec(o.pass);
+        return typeof ps.from === 'string' && typeof ps.to === 'string' && Number.isFinite(ps.at) ? { pass: { from: ps.from, to: ps.to, at: ps.at as number } } : {};
+      })(),
     };
   },
   install({ ctx, bag, seed }) {
@@ -450,7 +469,12 @@ export default defineRules<DuelBag, Duel>({
       dropUpgrades(s.sea?.up, craftUpKey(c)); // (Slice 05) her upgrades go down with her
       const cargo = loseCargo(c);
       if (c.ship === null && c.kind === 'first') bag.firstLost = true;
-      if (her && craftKey(craftOf(her.craft)) === key) {
+      // (Fighting 19, Derek 2026-12-16: "If your ship gets sunk, you should transfer command to the next ship, and once
+      // your entire fleet is gone, then you get reverted back to your start") Her ship at the helm going down with a
+      // ship of hers in the fight with her: command passes to the nearest, and the one going down settles as a ship of
+      // her fleet does. Only with none left is she carried home.
+      const heir = her && craftKey(craftOf(her.craft)) === key && !boarded ? heirOf(key, where) : null;
+      if (her && craftKey(craftOf(her.craft)) === key && !heir) {
         bag.sinking = { key, kind: c.kind, ship: c.ship, ...where, at: s.played, boarded };
         lostNow = cargo;
         tell('sunk', null, undefined, { sunk: { key, kind: c.kind, ...where } });
@@ -459,9 +483,23 @@ export default defineRules<DuelBag, Duel>({
         sunkKeys.add(key);
         bag.going.push({ key, kind: c.kind, ship: c.ship, ...where, at: s.played });
         sinkings.push({ key, kind: c.kind, ...where, at: s.played });
-        tell('fleet-sunk', null, undefined, { sunk: { key, kind: c.kind, ...where } });
+        if (heir) bag.pass = { from: key, to: heir, at: s.played };
+        tell('fleet-sunk', null, undefined, { sunk: { key, kind: c.kind, ...where }, ...(heir ? { to: heir } : {}) });
       }
     };
+    /**
+     * (Fighting 19) Who takes command when her ship at the helm (`key`) goes down at `where`: the nearest ship of hers the
+     * foes see (her fleet out with her), whole, within DUEL.pass columns. Null: none.
+     */
+    function heirOf(key: string, where: { x: number; z: number }): string | null {
+      let best: string | null = null, bd: number = DUEL.pass;
+      for (const o of seen) {
+        if (o.key === key || o.helm || o.craft.kind === 'dinghy' || gone(o.craft)) continue;
+        const d = Math.hypot(o.x - where.x, o.z - where.z);
+        if (d <= bd) [best, bd] = [o.key, d];
+      }
+      return best;
+    }
     const hurt = (c: FoeCraft, n: number, boarded = false): void => {
       const key = craftKey(c), of = ofHull(c);
       if (gone(c)) return;
@@ -845,6 +883,13 @@ export default defineRules<DuelBag, Duel>({
         const whole = seen.filter((o) => !gone(o.craft));
         // (Fighting 12) Her ship is down: she is carried home. With no ship left and none to be had, the first boat again.
         if (bag.sinking && t - bag.sinking.at >= DUEL.down + DUEL.dark) ashore();
+        // (Fighting 19) Command passed and never taken (the ship she was to take is gone too): carried home as before.
+        if (bag.pass && t - bag.pass.at > DUEL.passWait) {
+          const still = herMark && herMark.key === bag.pass.from;
+          bag.pass = null;
+          if (still && !bag.came) bag.came = { at: t, lost: null, laid: false };
+          changed = true;
+        }
         const why = stuck();
         if (why) {
           bag.firstLost = false;
@@ -1038,6 +1083,14 @@ export default defineRules<DuelBag, Duel>({
         },
         get sinkings() {
           return sinkings;
+        },
+        get pass() {
+          return bag.pass ?? null;
+        },
+        passDone() {
+          if (!bag.pass) return;
+          bag.pass = null;
+          ctx.emit('changed', null);
         },
         prizes: () => prizesOf(ctx).map(({ id, x, z, heading, long, beam }) => ({ id, x, z, heading, ...(long && beam ? { long, beam } : {}) })),
         canTake,
