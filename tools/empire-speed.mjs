@@ -9,6 +9,7 @@
 //        [--width 1440 --height 900] [--sail x,z [--fast v] [--settle s] [--profile-sail]] [--watch fn,fn]
 //        [--throttle rate,s] [--pan v[,zoom]] [--save-profile dir] [--memory] [--map s] [--warm] [--alloc]
 //        [--dpr 2]   (Platform 23: the screen's pixel ratio, 1 by default)
+//        [--gc]      (Platform 25: each garbage collection pause in the window, from a trace; tools/lib/gc-trace.mjs)
 //
 // (Platform 17b) --memory: after the run, a collection, then the page's JS heap and its array buffers' backing
 // stores (the world map's buffer is one). --map s: then M pressed and s seconds waited, and with --shots the
@@ -27,6 +28,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
+import { gcSummary, startGcTrace } from './lib/gc-trace.mjs';
 import { parseArgs, ROOT } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
@@ -282,9 +284,18 @@ try {
       await alloc.send('HeapProfiler.enable');
       await alloc.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
     }
+    // (Platform 25) --gc: every garbage collection pause on the page's main thread in the moving window (a trace).
+    const gcTrace = flags.gc ? await startGcTrace(await ctx.newCDPSession(page)) : null;
     await page.waitForTimeout(seconds * 1000);
+    if (gcTrace) console.log('  ' + gcSummary(await gcTrace.stop()));
     if (alloc) {
       const { profile } = await alloc.send('HeapProfiler.stopSampling');
+      // (Platform 25) --save-profile dir: the allocation profile kept too (<label>-<scene>.heapprofile, tools/alloc-callers.mjs reads it).
+      if (flags['save-profile']) {
+        const dir = path.resolve(ROOT, String(flags['save-profile']));
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${label}-${name}.heapprofile`), JSON.stringify(profile));
+      }
       const by = new Map();
       let total = 0;
       const walk = (n) => {

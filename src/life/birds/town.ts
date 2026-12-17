@@ -73,26 +73,28 @@ export function tallestNear(shape: ShapePlan, cx: number, cz: number, radius: nu
       if (inColumnBounds(x, z)) top = Math.max(top, shape.terrain.height[columnIndex(x, z)]! * CELL_H);
     }
   }
-  for (const [cell, kind] of shape.kinds) {
+  // (Platform 25) forEach, not for…of: no [cell, kind] pair made for each of the town's cells (a big world's town has
+  // tens of thousands, and every bird's survey walks them all). The same cells in the same order.
+  shape.kinds.forEach((kind, cell) => {
     const x = keyX(cell), z = keyZ(cell);
-    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
-    if (except !== undefined && shape.structureAt.get(cell) === except) continue;
+    if (x < x0 || x > x1 || z < z0 || z > z1) return;
+    if (except !== undefined && shape.structureAt.get(cell) === except) return;
     top = Math.max(top, (keyY(cell) + 1) * CELL_H + (ABOVE[kind] ?? 0.1));
-  }
+  });
   return top;
 }
 
 const TOPS = new WeakMap<ShapePlan, Float32Array>();
 /** The height of the tallest thing in each column (land, sea or building, roofs included), worked out once per town. */
 export function columnTops(shape: ShapePlan): Float32Array {
-  let tops = TOPS.get(shape);
-  if (tops) return tops;
-  tops = new Float32Array(SIZE_X * SIZE_Z);
+  const kept = TOPS.get(shape);
+  if (kept) return kept;
+  const tops = new Float32Array(SIZE_X * SIZE_Z);
   for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) tops[columnIndex(x, z)] = Math.max(SEA_Y, shape.terrain.height[columnIndex(x, z)]! * CELL_H);
-  for (const [cell, kind] of shape.kinds) {
+  shape.kinds.forEach((kind, cell) => {
     const i = columnIndex(keyX(cell), keyZ(cell));
     tops[i] = Math.max(tops[i]!, (keyY(cell) + 1) * CELL_H + (ABOVE[kind] ?? 0.1));
-  }
+  });
   TOPS.set(shape, tops);
   return tops;
 }
@@ -115,11 +117,11 @@ export function wrecked(shape: ShapePlan): ReadonlySet<StructureId> {
   let out = RUINED.get(shape);
   if (out) return out;
   const set = new Set<StructureId>();
-  for (const [cell, b] of shape.world.blocks) {
-    if (!ruinUninhabitable(b.ruin)) continue;
+  shape.world.blocks.forEach((b, cell) => {
+    if (!ruinUninhabitable(b.ruin)) return;
     const sid = shape.structureAt.get(cell);
     if (sid !== undefined) set.add(sid);
-  }
+  });
   RUINED.set(shape, (out = set));
   return out;
 }

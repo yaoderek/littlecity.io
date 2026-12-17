@@ -24,7 +24,7 @@
 // (light beams, the ghost preview).
 
 import * as THREE from 'three';
-import { allChunks, CELL_H, CHUNK, chunkOf, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
+import { allChunks, CELL_H, CHUNK, CHUNKS_X, CHUNKS_Z, chunkOf, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
 import { hashCombine } from '@/core/rand';
@@ -77,7 +77,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
-import { chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -681,6 +681,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let spread: { r: Reveal; from: number } | null = null;
   let mistVersion = -1;
   let mistMask: MistMask | null = null;
+  /**
+   * (Platform 25) The map held still, drawn again only when what it shows would change. Over the whole chart its pass
+   * (the land, the mist, the paper, a dozen noises a pixel) was drawn every frame though nothing moved: 5 ms of the
+   * card at ×1 and 13 at ×2 for the same picture, the map's lag. What it reads (every uniform, the marks as laid, the
+   * screen) is kept as it was last drawn; while all of it is the same, and the cloud's slow drift (the wind's carry,
+   * the edge's, the swell's) has moved it less than MAP_STILL_PX of a pixel since, the frame draws nothing and the page
+   * keeps the picture it has.
+   */
+  const mapLast = { key: [] as number[], now: [] as number[], drift: [0, 0] as [number, number], seconds: 0, quiet: 0, drawn: false };
+  const MAP_STILL_PX = 0.25;
+  /** Columns a second the cloud's edge drifts (mist.ts mistBillow), and the swell moves (seaSwell), at most. */
+  const EDGE_DRIFT = 0.03, SWELL_DRIFT = 1.2;
   let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean; marked?: MistMask | null; due?: ShapePlan | null; dueAt?: number } | null = null;
   /** The map's marks (mapmarks.ts): drawn over it, what the mask asks for and the boat. */
   let mapMarks: MapMarksDraw | null = null;
@@ -866,8 +878,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // ── pools ────────────────────────────────────────────────────────────────
   const chunkPools = new Map<string, PoolMesh>();
+  // (Platform 25) The pools keep their own buffers on the card (./poolmesh.ts): a pool grown is copied there on the card,
+  // not sent whole again. Given back if the context is lost and restored: each pool sends what it holds once more.
+  const poolGl = renderer.getContext() as WebGL2RenderingContext;
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
-    const p = new PoolMesh(material, overlayMaterial, cull);
+    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null);
     scene.add(p.mesh);
     overlayScene.add(p.overlay);
     return p;
@@ -902,6 +917,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const ghostScene = new THREE.Scene().add(dynamic.addView(ghostMaterial));
   const ghostPostScene = new THREE.Scene().add(screenMesh(ghostComposite));
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
+  canvas.addEventListener('webglcontextrestored', () => {
+    for (const p of allPools) p.restored();
+  });
   // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
   // drawn as a silhouette in pools of their own, made when first needed. The Free island is never streamed.
   // (The bench, render/testing/stream.mjs, turns it off to measure the world drawn whole.)
@@ -1021,6 +1039,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let pending = new Set<StructureId>();
   /** (Platform 16) Big pieces part drawn: their generators' steps, kept between frames (stepStructure). */
   /** (Platform 23) The big world's shares of each frame's spare time (./frame-work.ts). */
+  // (Platform 25) Coming down from the map onto a place not built: the stream's share while the map gives way.
+  const landShare = new FrameShare(LAND_MS);
   const streamShare = new FrameShare(STREAM_MS), rebuildShare = new FrameShare(REBUILD_BUDGET_MS), fitShare = new FrameShare(1), farShare = new FrameShare(3);
   const drawing = new Map<StructureId, { hash: number; it: Iterator<unknown, GenOutput>; ms: number; out?: GenOutput; packing?: Generator<void, Packed, void> }>();
   /** Milliseconds the last frame spent building what waited (ViewApi.spreadMs). */
@@ -1691,6 +1711,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** (Platform 24) Milliseconds a frame may spend sending far chunks back to their silhouettes. */
   const LEAVE_MS = 3;
+  /**
+   * (Platform 25) The map giving way to the 3D view over a place not built yet (the wheel in from the whole chart onto
+   * another part of it): the change waits at LAND_HOLD_K (still straight overhead, the map mostly over the world) while
+   * a chunk within SNAP of where it comes down is missing, at most LAND_HOLD_S seconds, and the stream builds them
+   * LAND_MS a frame meanwhile. What was missing when the 3D view came whole was built in one frame (20 chunks, 220 ms).
+   */
+  let nearMissing = false;
+  let landHeld = 0;
   /** (Platform 24) The flat map shows, is coming or is going (the 3D world is not what is looked at). */
   const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
   /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
@@ -1740,8 +1768,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     }
     const t0 = performance.now();
-    // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame.
-    const streamMs = streamShare.budget(t0);
+    // (Platform 25) The map giving way: whether a chunk near where it comes down is still to be built (or coming in).
+    const near = (c: Chunk): boolean => Math.hypot(chunkDistance(c, x, z), lift) <= SNAP;
+    nearMissing = charting && ((plan.enter[0] !== undefined && near(plan.enter[0])) || (arriving !== null && near(arriving.chunk)));
+    // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame. (Platform 25)
+    // While the map gives way over a place not built, LAND_MS.
+    const landing = charting && nearMissing;
+    const streamMs = landing ? landShare.budget(t0) : streamShare.budget(t0);
     let i = 0;
     while (performance.now() - t0 < streamMs) {
       if (!arriving) {
@@ -1750,7 +1783,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         bringIn(plan.enter[i]!, next);
       }
       const k = chunkKey(arriving!.chunk);
-      if (!stepArrival(next, STREAM_MS - (performance.now() - t0))) break;
+      if (!stepArrival(next, (landing ? streamMs : STREAM_MS) - (performance.now() - t0))) break;
       changed.push(k);
     }
     stepFar();
@@ -2603,7 +2636,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         }
       }
       // The change between the 3D view and the map runs on its own clock once started (sea/plan.ts).
-      const sw = worldMapOn() ? stepMap(mapSw, goal.zoom, aspect(), dt) : MAP_OFF;
+      let sw = worldMapOn() ? stepMap(mapSw, goal.zoom, aspect(), dt) : MAP_OFF;
+      // (Platform 25) Coming down over a place not built: the change waits overhead while the near chunks come in.
+      if (streaming && !sw.on && mapSw.k >= LAND_HOLD_K && sw.k < LAND_HOLD_K && nearMissing && landHeld < LAND_HOLD_S) {
+        sw = mapSw.k === LAND_HOLD_K && !mapSw.on ? mapSw : { on: false, k: LAND_HOLD_K };
+        landHeld += dt;
+      } else if (sw.on || sw.k === 0) landHeld = 0;
       const swChanged = sw !== mapSw;
       const swStarted = mapMoving(sw) && (!mapMoving(mapSw) || sw.on !== mapSw.on);
       mapSw = sw;
@@ -2852,6 +2890,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         slots.dirty = false;
         slotTex.needsUpdate = true;
       }
+      veil();
       let overlay = false;
       let rebuilt = false;
       for (const p of allPools) {
@@ -2961,6 +3000,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         }
       }
       const flatOnly = flatPass !== null && flatPass.fade >= 0.999;
+      // (Platform 25) The map held still: nothing drawn this frame (see mapLast).
+      const mapStill = flatOnly && worldMap !== null && mapUnchanged(worldMap.pass, seconds);
+      if (mapStill) {
+        drawCalls = 0;
+        triangles = 0;
+        return;
+      }
       if (!flatOnly) {
       if (groundStale && LOOK.ground > 0) {
         groundStale = false;
@@ -3057,6 +3103,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       by['stream:snap'] = streamCount.snap;
       by['stream:jumps'] = streamCount.jumps;
       by['pool:chunk:runs'] = stillRuns;
+      // (Platform 25) Pools out of sight under the mist (veil), and those drawn.
+      by['pool:veiled'] = allPools.filter((p) => p.veiled).length;
+      by['pool:shown'] = allPools.filter((p) => p.mesh.visible).length;
       by['pool:chunk:still'] = [...stillSince.values()].filter((v) => performance.now() - v.at > FIT_STILL_MS).length;
       for (const p of allPools) {
         capacity += p.pool.capacity;
@@ -3110,6 +3159,137 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let profile: Record<string, number> | null = null;
   let profileAt = 0;
   const px = new Uint8Array(4);
+  /**
+   * (Platform 25) The world under the mist, not drawn where nothing of it can show. Zoomed out in the builder's view
+   * every chunk and silhouette of the chart was drawn (400 draw calls, 2.3 million triangles), though all but what she
+   * has seen lies under cloud the composite paints over it whole. A chunk shows (`seenChunks`) where any column of it or
+   * of a chunk beside it is seen, lit or near the light's edge, in the field shown or the one a front is leaving, and round
+   * the wonders (seen through the cloud) and every ship's clearing; a pool of chunks none of which shows is veiled.
+   * Only in the builder's view looking down: at an eye (the helm, fly mode) the cloud has a horizon and all is drawn.
+   */
+  const VEIL_EDGE = CHUNK;
+  let seenAt = { version: NaN, old: null as Uint8Array | null, at: -Infinity };
+  let seen: Uint8Array | null = null;
+  function seenChunks(): Uint8Array | null {
+    if (!mistNow || !mistTex) return null;
+    const size = mistTex.image.width;
+    if (size !== SIZE_X || size !== SIZE_Z) return null;
+    const now = performance.now();
+    // Worked out again when the mist changed, at most twice a second (a newly seen column lies within a chunk of one seen).
+    if (seen && seenAt.version === mistVersion && seenAt.old === mistOld) return seen;
+    if (seen && now - seenAt.at < 500) return seen;
+    seenAt = { version: mistVersion, old: mistOld, at: now };
+    const nx = CHUNKS_X, nz = CHUNKS_Z;
+    const raw = new Uint8Array(nx * nz);
+    // The edge channel: 128 at the light's edge, less inside it, EDGE_SCALE more a column out, 255 from about eight
+    // columns out (mist.ts edgeDistance): anything short of that is the light or its rim.
+    const near = 255;
+    for (const f of mistOld && mistOld !== mistNow.field ? [mistNow.field, mistOld] : [mistNow.field]) {
+      for (let z = 0; z < size; z++) {
+        const row = (z >> 4) * nx;
+        for (let x = 0; x < size; x++) {
+          const i = (z * size + x) * 4;
+          if (f[i + 1]! > 0 || f[i + 3]! > 0 || f[i]! < near) raw[row + (x >> 4)] = 1;
+        }
+      }
+    }
+    const out = new Uint8Array(nx * nz);
+    for (let cz = 0; cz < nz; cz++)
+      for (let cx = 0; cx < nx; cx++) {
+        if (!raw[cz * nx + cx]) continue;
+        for (let dz = -1; dz <= 1; dz++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = cx + dx, z = cz + dz;
+            if (x >= 0 && z >= 0 && x < nx && z < nz) out[z * nx + x] = 1;
+          }
+      }
+    for (const [x0, z0, x1, z1] of WONDER_BOXES) markChunks(out, x0 - VEIL_EDGE, z0 - VEIL_EDGE, x1 + VEIL_EDGE, z1 + VEIL_EDGE);
+    return (seen = out);
+  }
+  function markChunks(out: Uint8Array, x0: number, z0: number, x1: number, z1: number): void {
+    const a = Math.max(0, Math.floor(x0 / CHUNK)), b = Math.min(CHUNKS_X - 1, Math.floor(x1 / CHUNK));
+    const c = Math.max(0, Math.floor(z0 / CHUNK)), d = Math.min(CHUNKS_Z - 1, Math.floor(z1 / CHUNK));
+    for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) out[z * CHUNKS_X + x] = 1;
+  }
+  /** Each chunk's pool, by chunk index (allChunks' order), and each far tile's pool with its chunks' indices. */
+  const chunkPoolAt = [...chunkPools.values()];
+  const veilShown = new Uint8Array(CHUNKS_X * CHUNKS_Z);
+  function veil(): void {
+    const base = streaming && !lens && !eyePose ? seenChunks() : null;
+    if (!base) {
+      for (const p of allPools) p.veiled = false;
+      return;
+    }
+    veilShown.set(base);
+    // Every ship's clearing (hers and the others'), as the shader parts the cloud round them.
+    const r = Math.max(LAMP_REACH, NEAR_CLEAR) + VEIL_EDGE;
+    if (lamp) markChunks(veilShown, lamp.x - r, lamp.z - r, lamp.x + r, lamp.z + r);
+    for (const o of others) markChunks(veilShown, o.x - o.reach - VEIL_EDGE, o.z - o.reach - VEIL_EDGE, o.x + o.reach + VEIL_EDGE, o.z + o.reach + VEIL_EDGE);
+    for (let i = 0; i < chunkPoolAt.length; i++) chunkPoolAt[i]!.veiled = veilShown[i] === 0;
+    for (const [t, p] of farPools) {
+      const [tx, tz] = t.split(':').map(Number) as [number, number];
+      let any = false;
+      for (let z = tz * FAR_TILE; z < (tz + 1) * FAR_TILE && z < CHUNKS_Z && !any; z++) for (let x = tx * FAR_TILE; x < (tx + 1) * FAR_TILE && x < CHUNKS_X; x++) if (veilShown[z * CHUNKS_X + x]) any = true;
+      p.veiled = !any;
+    }
+  }
+
+  /** (Platform 25) A uniform's value as numbers, into `out` (a texture by its id and version). */
+  function keyOf(out: number[], v: unknown): void {
+    if (typeof v === 'number') out.push(v);
+    else if (typeof v === 'boolean') out.push(v ? 1 : 0);
+    else if (v === null || v === undefined) out.push(-1);
+    else if (v instanceof THREE.Vector2) out.push(v.x, v.y);
+    else if (v instanceof THREE.Vector3) out.push(v.x, v.y, v.z);
+    else if (v instanceof THREE.Vector4 || v instanceof THREE.Quaternion) out.push(v.x, v.y, v.z, v.w);
+    else if (v instanceof THREE.Color) out.push(v.r, v.g, v.b);
+    else if (v instanceof THREE.Texture) out.push(v.id, v.version);
+    else if (v instanceof THREE.Matrix3 || v instanceof THREE.Matrix4) for (const e of v.elements) out.push(e);
+    else if (Array.isArray(v) || ArrayBuffer.isView(v)) {
+      const a = v as ArrayLike<unknown>;
+      for (let i = 0; i < a.length; i++) keyOf(out, a[i]);
+    }
+    // Anything else: never the same twice, so the map is drawn.
+    else out.push(NaN);
+  }
+  /**
+   * (Platform 25) The map shows just what it showed when last drawn (mapLast): its uniforms but the clock and the
+   * wind's carry, the marks as laid, the screen, no painting under way; and the cloud's drift since less than
+   * MAP_STILL_PX of a pixel. Otherwise it is drawn, and what it read is kept.
+   */
+  function mapUnchanged(pass: WorldMapPass, seconds: number): boolean {
+    const now = mapLast.now;
+    now.length = 0;
+    for (const name in pass.uniforms) {
+      if (name === 'uMistTime') continue;
+      const v = pass.uniforms[name]!.value;
+      // The wind's carry (x, z) is the drift, below; its fog and rain are read.
+      if (name === 'uMistSky') now.push((v as THREE.Vector4).z, (v as THREE.Vector4).w);
+      else keyOf(now, v);
+    }
+    now.push(width, height, pixelRatio, superSample);
+    for (const m of mapMarks?.laid() ?? []) now.push(m.x, m.y, (m as { heading?: number }).heading ?? 0, m.count);
+    // A painting under way (and the frame after it ends: its last rows go up in the frame it finishes) is drawn.
+    if (pass.busy()) mapLast.quiet = 0;
+    else mapLast.quiet++;
+    const key = mapLast.key;
+    let same = mapLast.drawn && mapLast.quiet > 2 && key.length === now.length;
+    for (let i = 0; same && i < now.length; i++) same = key[i] === now[i];
+    if (same) {
+      const dt = Math.max(0, seconds - mapLast.seconds);
+      const cols = Math.hypot(mistDrift[0] - mapLast.drift[0], mistDrift[1] - mapLast.drift[1]) + dt * (EDGE_DRIFT + (mistUniforms.uSeaHeavy.value.x > 0 ? SWELL_DRIFT : 0));
+      const px = cols * (compositeUniforms.uCss.value as number) * pixelRatio * superSample;
+      if (px < MAP_STILL_PX) return true;
+    }
+    mapLast.key = now;
+    mapLast.now = key;
+    mapLast.drift[0] = mistDrift[0];
+    mapLast.drift[1] = mistDrift[1];
+    mapLast.seconds = seconds;
+    mapLast.drawn = true;
+    return false;
+  }
+
   function mark(name: string | null): void {
     if (!profile) return;
     const gl = renderer.getContext();

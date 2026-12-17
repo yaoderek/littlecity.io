@@ -43,6 +43,8 @@ export interface PoolEntry {
 export type Span = [start: number, end: number];
 
 const MIN_CAPACITY = 1536;
+/** (Platform 25) The most spans of changes a pool keeps for the card (a span is one upload call). */
+const MAX_SPANS = 32;
 
 export class VertexPool {
   capacity = 0;
@@ -75,6 +77,20 @@ export class VertexPool {
 
   private dirty: Span[] = [];
   private slotDirty: Span[] = [];
+  /**
+   * (Platform 25) Set by a view that keeps its own buffers on the card (./poolmesh.ts given a context): moving vertices
+   * then says how they moved (`plan`) instead of marking them to be sent again.
+   */
+  cardPlans = false;
+  /**
+   * (Platform 25) How to make the card's buffers anew from what they hold, since the last takeDirty: runs of
+   * [from, to, count] vertices, copied on the card from the old buffers into new ones, after which the marks are sent.
+   * Growing keeps what there was ([0, 0, count]); compaction (with `cardPlans`) its moves, and the marks move with the
+   * vertices. `planned` false: nothing to make anew, the buffers stay. null: nothing carried, all `count` go up (made
+   * again by fitting or giving back). A big pool grown by half, or compacted, sent most of itself again before.
+   */
+  plan: number[] | null = [];
+  planned = false;
 
   /** Adds or replaces an entry. The entry keeps its slot unless one is given. */
   put(key: string, hash: number, mesh: MeshData, slot?: number): PoolEntry {
@@ -165,11 +181,18 @@ export class VertexPool {
     this.mark(this.slotDirty, entry.offset, entry.offset + entry.count);
   }
 
+  /** (Platform 25) Anything marked to go to the card since the last takeDirty (most pools, most frames: nothing). */
+  hasDirty(): boolean {
+    return this.dirty.length > 0 || this.slotDirty.length > 0;
+  }
+
   /** The spans changed since the last call: [position / normal / color / ink spans, slot spans]. */
   takeDirty(): { data: Span[]; slots: Span[] } {
     const out = { data: this.dirty, slots: this.slotDirty };
     this.dirty = [];
     this.slotDirty = [];
+    this.plan = [];
+    this.planned = false;
     return out;
   }
 
@@ -180,6 +203,8 @@ export class VertexPool {
     let at = 0;
     /** (Platform 23) The first vertex that moved: what lies before it is as it was, on the card too. */
     let from = -1;
+    /** (Platform 25) The moves, as runs of [from, to, count] (entries side by side moving as far, one run). */
+    const runs: number[] = [];
     for (const e of live) {
       if (e.offset !== at) {
         if (from < 0) from = at;
@@ -188,12 +213,18 @@ export class VertexPool {
         this.color.copyWithin(at * 4, e.offset * 4, (e.offset + e.count) * 4);
         this.ink.copyWithin(at * 2, e.offset * 2, (e.offset + e.count) * 2);
         this.slot.copyWithin(at, e.offset, e.offset + e.count);
+        const n = runs.length;
+        if (n > 0 && runs[n - 3]! + runs[n - 1]! === e.offset && runs[n - 2]! + runs[n - 1]! === at) runs[n - 1]! += e.count;
+        else if (e.count > 0) runs.push(e.offset, at, e.count);
         e.offset = at;
       }
       at += e.count;
     }
+    const before = this.count;
     this.count = at;
     this.garbage = 0;
+    // (Platform 25) A view keeping its own buffers moves them on the card: what moved is not sent, its marks move with it.
+    if (this.planMoves(runs, from, before)) return;
     // (Platform 23) Only the moved part goes to the card again (before, all of it: a big chunk's pool, tens of MB in
     // one frame). Nothing is drawn past `count`, so the tail left behind needs nothing. Spans already marked before
     // `from` stay (cut at it).
@@ -205,6 +236,48 @@ export class VertexPool {
     };
     this.dirty = keep(this.dirty);
     this.slotDirty = keep(this.slotDirty);
+  }
+
+  /**
+   * (Platform 25) The vertices moved by `runs` ([from, to, count]; all before `from` stayed where they were; `before`
+   * vertices were held) said to the card as its plan, with the marks moved along. Only from the card's buffers as they
+   * are (or as growing keeps them): a second move before the card has had the first is sent as before. False: not
+   * planned (no view keeps its buffers, nothing moved, or a move already waits), and the caller marks what moved.
+   */
+  private planMoves(runs: readonly number[], from: number, before: number): boolean {
+    const plan = this.plan;
+    const kept = plan !== null && (!this.planned || (plan.length === 3 && plan[0] === 0 && plan[1] === 0));
+    if (!this.cardPlans || !kept || from < 0) return false;
+    const had = this.planned ? plan[2]! : before;
+    const next: number[] = [0, 0, Math.min(from, had)];
+    for (let i = 0; i < runs.length; i += 3) {
+      const n = Math.min(runs[i + 2]!, had - runs[i]!);
+      if (n > 0) next.push(runs[i]!, runs[i + 1]!, n);
+    }
+    this.plan = next;
+    this.planned = true;
+    const move = (list: Span[]): Span[] => {
+      const out: Span[] = [];
+      for (const d of list) {
+        if (d[0] < from) out.push([d[0], Math.min(d[1], from)]);
+        for (let i = 0; i < runs.length; i += 3) {
+          const a = Math.max(d[0], runs[i]!), b = Math.min(d[1], runs[i]! + runs[i + 2]!);
+          if (b > a) out.push([a - runs[i]! + runs[i + 1]!, b - runs[i]! + runs[i + 1]!]);
+        }
+      }
+      const merged: Span[] = [];
+      for (const d of out) this.mark(merged, d[0], d[1]);
+      return merged;
+    };
+    this.dirty = move(this.dirty);
+    this.slotDirty = move(this.slotDirty);
+    return true;
+  }
+
+  /** (Platform 25) The arrays made again with every vertex where it was (grown, or cut to fit): the card's kept as they are. */
+  private keepPlace(): void {
+    if (this.plan && !this.planned) this.plan = [0, 0, this.count];
+    this.planned = true;
   }
 
   clear(): void {
@@ -240,8 +313,8 @@ export class VertexPool {
     this.slot = cut(this.slot, 1);
     this.capacity = capacity;
     this.generation++;
-    this.dirty = [];
-    this.slotDirty = [];
+    // (Platform 25) Every vertex where it was: the card's buffers are cut on the card, the marks kept.
+    this.keepPlace();
   }
 
   /**
@@ -295,7 +368,19 @@ export class VertexPool {
     if (changed()) return false;
     const slot = (yield* copy(this.slot as Uint16Array<ArrayBuffer>, 1)) as Uint16Array<ArrayBuffer>;
     if (changed()) return false;
-    entries.forEach((e, i) => (e.offset = offsets[i]!));
+    // (Platform 25) The moves, as compaction says them (entries side by side moving as far, one run).
+    const runs: number[] = [];
+    let from = -1;
+    entries.forEach((e, i) => {
+      const to = offsets[i]!, n = runs.length;
+      if (e.offset !== to) {
+        if (from < 0) from = to;
+        if (n > 0 && runs[n - 3]! + runs[n - 1]! === e.offset && runs[n - 2]! + runs[n - 1]! === to) runs[n - 1]! += e.count;
+        else if (e.count > 0) runs.push(e.offset, to, e.count);
+      }
+      e.offset = to;
+    });
+    const before = this.count;
     this.position = position;
     this.normal = normal;
     this.color = color;
@@ -305,8 +390,14 @@ export class VertexPool {
     this.garbage = 0;
     this.capacity = at;
     this.generation++;
-    this.dirty = [];
-    this.slotDirty = [];
+    // (Platform 25) Moved on the card as compaction is (nothing moved: cut there); else sent whole, as before.
+    if (from < 0) this.keepPlace();
+    else if (!this.planMoves(runs, from, before)) {
+      this.dirty = [];
+      this.slotDirty = [];
+      this.plan = null;
+      this.planned = true;
+    }
     return true;
   }
 
@@ -320,6 +411,8 @@ export class VertexPool {
     this.slot = new Uint16Array(0);
     this.capacity = 0;
     this.generation++;
+    this.plan = null;
+    this.planned = true;
   }
 
   private retire(e: PoolEntry): void {
@@ -357,12 +450,12 @@ export class VertexPool {
     this.slot = grow(this.slot, 1);
     this.capacity = capacity;
     this.generation++;
-    this.dirty = [];
-    this.slotDirty = [];
+    // (Platform 25) The marks are kept: what lies before them is on the card already, copied there into the bigger
+    // buffers (`plan`), unless the card's buffers are being made anew another way already.
+    this.keepPlace();
   }
 
   private mark(list: Span[], start: number, end: number): void {
-    // A handful of spans at most: beyond that, merge into one.
     for (const s of list) {
       if (start <= s[1] && end >= s[0]) {
         s[0] = Math.min(s[0], start);
@@ -370,17 +463,22 @@ export class VertexPool {
         return;
       }
     }
-    if (list.length < 8) {
-      list.push([start, end]);
-      return;
+    list.push([start, end]);
+    if (list.length <= MAX_SPANS) return;
+    // (Platform 25) Too many: the two with the least between them made one. Before, all of them were made one, from
+    // the first to the last: a pool's every vertex sent again for a few changes at either end (the movers' pool, 15 MB
+    // in one frame back from the map).
+    list.sort((a, b) => a[0] - b[0]);
+    let at = 1, gap = Infinity;
+    for (let i = 1; i < list.length; i++) {
+      const g = list[i]![0] - list[i - 1]![1];
+      if (g < gap) {
+        at = i;
+        gap = g;
+      }
     }
-    let lo = start, hi = end;
-    for (const s of list) {
-      lo = Math.min(lo, s[0]);
-      hi = Math.max(hi, s[1]);
-    }
-    list.length = 0;
-    list.push([lo, hi]);
+    list[at - 1]![1] = Math.max(list[at - 1]![1], list[at]![1]);
+    list.splice(at, 1);
   }
 }
 

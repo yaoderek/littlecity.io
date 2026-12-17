@@ -1,6 +1,12 @@
 // A VertexPool on the GPU (Look, Stage 1): one BufferGeometry and one Mesh
 // per pool (plus a second Mesh on the same geometry for the overlay pass).
 // `sync()` uploads only the spans the pool says changed.
+//
+// (Platform 25) Given the page's GL context, a pool keeps its own buffers on the card (three's GLBufferAttribute): when
+// it grows or is compacted, new buffers are made empty, what the card held is copied into them on the card
+// (copyBufferSubData, the pool's `plan`), and only what changed is sent; a pool made again otherwise sends what it holds,
+// not its room. Three sent every array of a grown pool whole (the movers' pool, 18 + 3 × 6 MB in the frame she took the
+// helm), and a compaction everything after the first gap. Without a context (tests in Node) three's own buffers, as before.
 
 import * as THREE from 'three';
 import { SIZE_X, SIZE_Z } from '@/core/grid';
@@ -27,6 +33,54 @@ function dropZeroSlots(g: THREE.BufferGeometry, zero: THREE.BufferAttribute): vo
   else users.delete(zero);
 }
 
+/** (Platform 25) Each array on the card: values a vertex, bytes a vertex, its GL type, normalised. */
+const LAYOUT = {
+  position: { size: 3, bytes: 12, type: 0x1406 /* FLOAT */, normalized: false },
+  normal: { size: 4, bytes: 4, type: 0x1400 /* BYTE */, normalized: true },
+  color: { size: 4, bytes: 4, type: 0x1401 /* UNSIGNED_BYTE */, normalized: true },
+  ink: { size: 2, bytes: 4, type: 0x1403 /* UNSIGNED_SHORT */, normalized: false },
+  slot: { size: 1, bytes: 2, type: 0x1403 /* UNSIGNED_SHORT */, normalized: false },
+} as const;
+type Name = keyof typeof LAYOUT;
+/** three's types take only BufferAttributes on a geometry; it draws a GLBufferAttribute all the same. */
+const onGeometry = (a: THREE.GLBufferAttribute): THREE.BufferAttribute => a as unknown as THREE.BufferAttribute;
+const DATA: readonly Exclude<Name, 'slot'>[] = ['position', 'normal', 'color', 'ink'];
+
+/** (Platform 25) The shared zeros on the card, a context's own: as zeroSlots, a buffer made empty (the card's are zeros). */
+interface CardZeros {
+  now: THREE.GLBufferAttribute | null;
+  users: Map<THREE.GLBufferAttribute, number>;
+}
+const cardZeros = new WeakMap<WebGL2RenderingContext, CardZeros>();
+function zerosOf(gl: WebGL2RenderingContext): CardZeros {
+  let z = cardZeros.get(gl);
+  if (!z) cardZeros.set(gl, (z = { now: null, users: new Map() }));
+  return z;
+}
+function takeCardZeros(gl: WebGL2RenderingContext, capacity: number): THREE.GLBufferAttribute {
+  const z = zerosOf(gl);
+  if (!z.now || z.now.count < capacity) {
+    const n = Math.max(capacity, 1536, (z.now?.count ?? 0) * 2);
+    if (z.now && !z.users.has(z.now)) gl.deleteBuffer(z.now.buffer);
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, b);
+    gl.bufferData(gl.COPY_WRITE_BUFFER, n * LAYOUT.slot.bytes, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    z.now = new THREE.GLBufferAttribute(b!, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, n, false);
+  }
+  z.users.set(z.now, (z.users.get(z.now) ?? 0) + 1);
+  return z.now;
+}
+/** Takes the shared zeros off a geometry (three never deletes them); the last user of an old one deletes it. */
+function dropCardZeros(gl: WebGL2RenderingContext, g: THREE.BufferGeometry, zero: THREE.GLBufferAttribute): void {
+  const z = zerosOf(gl);
+  g.deleteAttribute('slot');
+  const n = (z.users.get(zero) ?? 1) - 1;
+  if (n > 0) return void z.users.set(zero, n);
+  z.users.delete(zero);
+  if (zero !== z.now) gl.deleteBuffer(zero.buffer);
+}
+
 export class PoolMesh {
   readonly pool = new VertexPool();
   readonly mesh: THREE.Mesh;
@@ -37,10 +91,23 @@ export class PoolMesh {
   private readonly views: THREE.Mesh[] = [];
   /** Kept out of sight while true (a big world's chunk still coming in, render/stream.ts). */
   held = false;
+  /** (Platform 25) Out of sight while true: all of it lies under the mist nobody has seen through (render/index.ts). */
+  veiled = false;
   /** (Platform 22) The shared zero slot array this pool's geometry has, while nothing in it has a slot. */
   private zero: THREE.BufferAttribute | null = null;
+  /** (Platform 25) With a context: this pool's own buffers on the card (position, normal, color, ink; its own slots), the vertices they hold room for, and the shared zeros it has. */
+  private readonly cardBufs: (WebGLBuffer | null)[] = [null, null, null, null];
+  private cardSlot: WebGLBuffer | null = null;
+  private cardRoom = 0;
+  private cardZero: THREE.GLBufferAttribute | null = null;
 
-  constructor(material: THREE.Material, overlayMaterial: THREE.Material, private readonly cull: boolean) {
+  constructor(
+    material: THREE.Material,
+    overlayMaterial: THREE.Material,
+    private readonly cull: boolean,
+    /** (Platform 25) The page's context: the pool keeps its own buffers on the card. Left out: three's (tests). */
+    private readonly gl: WebGL2RenderingContext | null = null,
+  ) {
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.overlay = new THREE.Mesh(this.geometry, overlayMaterial);
     for (const m of [this.mesh, this.overlay]) {
@@ -63,7 +130,8 @@ export class PoolMesh {
   sync(): boolean {
     const pool = this.pool;
     let changed = true;
-    if (pool.generation !== this.generation) {
+    if (this.gl) changed = this.syncCard(this.gl);
+    else if (pool.generation !== this.generation) {
       this.generation = pool.generation;
       if (this.zero) dropZeroSlots(this.geometry, this.zero);
       this.zero = null;
@@ -89,20 +157,17 @@ export class PoolMesh {
       this.overlay.geometry = g;
       for (const v of this.views) v.geometry = g;
       pool.takeDirty();
+    } else if (!pool.hasDirty() && !(this.zero && pool.slotted > 0)) {
+      // (Platform 25) Nothing changed (most pools, most frames): nothing taken, nothing made.
+      changed = false;
     } else {
       const { data, slots } = pool.takeDirty();
       changed = data.length > 0 || slots.length > 0;
-      const mark = (name: string, size: number, spans: Span[]): void => {
-        if (spans.length === 0) return;
-        const a = this.geometry.getAttribute(name) as THREE.BufferAttribute;
-        for (const [start, end] of spans) a.addUpdateRange(start * size, (end - start) * size);
-        a.needsUpdate = true;
-      };
-      mark('position', 3, data);
-      mark('normal', 4, data);
-      mark('color', 4, data);
-      mark('ink', 2, data);
-      if (!this.zero) mark('slot', 1, slots);
+      this.mark('position', 3, data);
+      this.mark('normal', 4, data);
+      this.mark('color', 4, data);
+      this.mark('ink', 2, data);
+      if (!this.zero) this.mark('slot', 1, slots);
       else if (pool.slotted > 0) {
         // Something took a slot: the pool's own array from now on (uploaded whole, as a new attribute is).
         dropZeroSlots(this.geometry, this.zero);
@@ -115,16 +180,40 @@ export class PoolMesh {
     }
     this.geometry.setDrawRange(0, pool.count);
     const live = pool.count - pool.garbage > 0;
-    this.mesh.visible = live && !this.held && pool.solidEntries > 0;
-    this.overlay.visible = live && !this.held && pool.beamEntries > 0;
+    this.mesh.visible = live && !this.held && !this.veiled && pool.solidEntries > 0;
+    this.overlay.visible = live && !this.held && !this.veiled && pool.beamEntries > 0;
     if (this.cull && live) {
       // Generous: lifted structures bounce and trees sway a little outside their rest bounds.
       const { min, max } = pool;
-      const sphere = (this.geometry.boundingSphere ??= new THREE.Sphere());
-      sphere.center.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
-      sphere.radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 + 2;
+      const b = this.bounds;
+      let sphere = this.geometry.boundingSphere;
+      // (Platform 25) Worked out again only when the pool's bounds moved (the same sphere as before, made less often).
+      if (!sphere || sphere !== this.sphereOf || b[0] !== min[0] || b[1] !== min[1] || b[2] !== min[2] || b[3] !== max[0] || b[4] !== max[1] || b[5] !== max[2]) {
+        sphere ??= this.geometry.boundingSphere = new THREE.Sphere();
+        sphere.center.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
+        sphere.radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 + 2;
+        this.sphereOf = sphere;
+        b[0] = min[0];
+        b[1] = min[1];
+        b[2] = min[2];
+        b[3] = max[0];
+        b[4] = max[1];
+        b[5] = max[2];
+      }
     }
     return changed;
+  }
+
+  /** The pool's bounds its sphere was last worked out from, and that sphere (a new geometry has none). */
+  private readonly bounds = new Float64Array(6);
+  private sphereOf: THREE.Sphere | null = null;
+
+  /** Marks one attribute's changed spans to go to the card. */
+  private mark(name: string, size: number, spans: Span[]): void {
+    if (spans.length === 0) return;
+    const a = this.geometry.getAttribute(name) as THREE.BufferAttribute;
+    for (let i = 0; i < spans.length; i++) a.addUpdateRange(spans[i]![0] * size, (spans[i]![1] - spans[i]![0]) * size);
+    a.needsUpdate = true;
   }
 
   dispose(): void {
@@ -133,6 +222,132 @@ export class PoolMesh {
     for (const v of this.views) v.removeFromParent();
     if (this.zero) dropZeroSlots(this.geometry, this.zero);
     this.zero = null;
+    if (this.gl && this.cardZero) dropCardZeros(this.gl, this.geometry, this.cardZero);
+    this.cardZero = null;
     this.geometry.dispose();
+    if (this.gl) this.dropCard(this.cardBufs.slice(), this.cardSlot);
+    this.cardBufs.fill(null);
+    this.cardSlot = null;
+    this.cardRoom = 0;
+  }
+
+  /**
+   * (Platform 25) The context was lost and is back: every buffer of ours is gone with it. The next sync makes them
+   * again and sends what the pool holds (three makes its own again by itself).
+   */
+  restored(): void {
+    this.cardBufs.fill(null);
+    this.cardSlot = null;
+    this.cardRoom = 0;
+    this.cardZero = null;
+    if (this.gl) cardZeros.delete(this.gl);
+    this.generation = -1;
+  }
+
+  /** sync with this pool's own buffers on the card (see the header). Returns whether anything changed. */
+  private syncCard(gl: WebGL2RenderingContext): boolean {
+    const pool = this.pool;
+    pool.cardPlans = true;
+    if (pool.generation !== this.generation || pool.planned) {
+      this.generation = pool.generation;
+      // What the card's buffers hold that the new ones have too (grown, or compacted): copied there on the card, then
+      // the marks sent. Nothing carried (new, fitted, given back): what the pool holds is sent.
+      const plan = this.cardRoom > 0 && this.cardBufs[0] ? pool.plan : null;
+      const carry = plan !== null && plan.length > 0;
+      const { data, slots } = pool.takeDirty();
+      const g = new THREE.BufferGeometry();
+      const old = this.cardBufs.slice(), oldSlot = this.cardSlot;
+      for (let i = 0; i < DATA.length; i++) {
+        const name = DATA[i]!, l = LAYOUT[name];
+        const buf = this.cardBuffer(gl, l.bytes, carry ? old[i]! : null, plan);
+        if (carry) this.send(gl, pool[name], l.size, l.bytes, data);
+        else this.sendWhole(gl, pool[name], l.size, pool.count);
+        this.cardBufs[i] = buf;
+        g.setAttribute(name, onGeometry(new THREE.GLBufferAttribute(buf, l.type, l.size, (l.bytes / l.size) as 1 | 2 | 4, pool.capacity, l.normalized)));
+      }
+      this.cardSlot = null;
+      if (pool.slotted > 0) {
+        const keep = carry && oldSlot !== null;
+        this.cardSlot = this.cardBuffer(gl, LAYOUT.slot.bytes, keep ? oldSlot : null, plan);
+        if (keep) this.send(gl, pool.slot, 1, LAYOUT.slot.bytes, slots);
+        else this.sendWhole(gl, pool.slot, 1, pool.count);
+        g.setAttribute('slot', onGeometry(new THREE.GLBufferAttribute(this.cardSlot, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, pool.capacity, false)));
+      } else g.setAttribute('slot', onGeometry(takeCardZeros(gl, pool.capacity)));
+      gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+      if (this.cardZero) dropCardZeros(gl, this.geometry, this.cardZero);
+      this.cardZero = pool.slotted > 0 ? null : (g.getAttribute('slot') as unknown as THREE.GLBufferAttribute);
+      this.geometry.dispose();
+      this.dropCard(old, oldSlot);
+      this.cardRoom = pool.capacity;
+      if (!this.cull) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(SIZE_X / 2, 0, SIZE_Z / 2), SIZE_X);
+      this.geometry = g;
+      this.mesh.geometry = g;
+      this.overlay.geometry = g;
+      for (const v of this.views) v.geometry = g;
+      return true;
+    }
+    if (!pool.hasDirty() && !(this.cardZero && pool.slotted > 0)) return false;
+    const { data, slots } = pool.takeDirty();
+    let changed = data.length > 0 || slots.length > 0;
+    for (let i = 0; i < DATA.length; i++) {
+      if (data.length === 0) break;
+      const name = DATA[i]!, l = LAYOUT[name];
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardBufs[i]!);
+      this.send(gl, pool[name], l.size, l.bytes, data);
+    }
+    if (!this.cardZero) {
+      if (slots.length > 0 && this.cardSlot) {
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardSlot);
+        this.send(gl, pool.slot, 1, LAYOUT.slot.bytes, slots);
+      }
+    } else if (pool.slotted > 0) {
+      // Something took a slot: the pool's own slots from now on (sent whole, as a new attribute is).
+      dropCardZeros(gl, this.geometry, this.cardZero);
+      this.cardZero = null;
+      this.cardSlot = this.cardBuffer(gl, LAYOUT.slot.bytes, null, null);
+      this.sendWhole(gl, pool.slot, 1, pool.count);
+      this.geometry.setAttribute('slot', onGeometry(new THREE.GLBufferAttribute(this.cardSlot, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, pool.capacity, false)));
+      changed = true;
+    }
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    return changed;
+  }
+
+  /** A new buffer of the pool's room, left bound to COPY_WRITE; the plan's runs of `from` copied into it on the card. */
+  private cardBuffer(gl: WebGL2RenderingContext, bytes: number, from: WebGLBuffer | null, plan: readonly number[] | null): WebGLBuffer {
+    const buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
+    gl.bufferData(gl.COPY_WRITE_BUFFER, this.pool.capacity * bytes, gl.DYNAMIC_DRAW);
+    if (from && plan) {
+      gl.bindBuffer(gl.COPY_READ_BUFFER, from);
+      for (let i = 0; i < plan.length; i += 3) {
+        // Never past what the old buffers hold, nor the new one's room (what is not copied is in the marks).
+        const n = Math.min(plan[i + 2]!, this.cardRoom - plan[i]!, this.pool.capacity - plan[i + 1]!);
+        if (n > 0) gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, plan[i]! * bytes, plan[i + 1]! * bytes, n * bytes);
+      }
+    }
+    return buf;
+  }
+
+  /** The spans of an array to the buffer bound to COPY_WRITE (`size` values, `bytes` bytes a vertex). */
+  private send(gl: WebGL2RenderingContext, array: ArrayBufferView, size: number, bytes: number, spans: readonly Span[]): void {
+    for (let i = 0; i < spans.length; i++) {
+      const start = spans[i]![0], end = Math.min(spans[i]![1], this.pool.capacity);
+      // (A length of 0 would send the rest of the array.)
+      if (end > start) gl.bufferSubData(gl.COPY_WRITE_BUFFER, start * bytes, array, start * size, (end - start) * size);
+    }
+  }
+
+  /** The first `count` vertices of an array to the buffer bound to COPY_WRITE. */
+  private sendWhole(gl: WebGL2RenderingContext, array: ArrayBufferView, size: number, count: number): void {
+    if (count > 0) gl.bufferSubData(gl.COPY_WRITE_BUFFER, 0, array, 0, count * size);
+  }
+
+  /** Our buffers of before, deleted (three deletes those it drew with as their geometry goes; twice is nothing). */
+  private dropCard(bufs: readonly (WebGLBuffer | null)[], slot: WebGLBuffer | null): void {
+    const gl = this.gl!;
+    for (const b of bufs) if (b) gl.deleteBuffer(b);
+    if (slot) gl.deleteBuffer(slot);
   }
 }

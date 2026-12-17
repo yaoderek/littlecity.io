@@ -168,28 +168,43 @@ export interface Afloat extends HullBox {
 /** (Sea 14) Water her rectangle keeps between it and another hull's (columns): they never quite touch. */
 export const HULL_GAP = 0.08;
 
-const boxCorners = (b: HullBox): [number, number][] => {
-  const [fx, fz] = directionOf(b.heading);
+// (Platform 25) The two rectangles' corners, worked into two scratch arrays: the duel, the fleet and every craft that
+// gives way ask these many times a frame, and the corners as lists of pairs were a sixth of what a fight threw away.
+// The same sums in the same order as before (the corners [l, w], [l, −w], [−l, −w], [−l, w]; directionOf's bow).
+const CA = new Float64Array(8), CB = new Float64Array(8);
+const SA = [1, 1, -1, -1], SC = [1, -1, -1, 1];
+function cornersInto(b: HullBox, out: Float64Array): void {
+  const r = (b.heading * Math.PI) / 180;
+  const fx = -Math.sin(r), fz = -Math.cos(r);
   const l = b.long / 2, w = b.beam / 2;
-  return [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, c]) => [b.x + fx * a! - fz * c!, b.z + fz * a! + fx * c!] as [number, number]);
-};
+  for (let i = 0; i < 4; i++) {
+    const a = SA[i]! * l, c = SC[i]! * w;
+    out[2 * i] = b.x + fx * a - fz * c;
+    out[2 * i + 1] = b.z + fz * a + fx * c;
+  }
+}
 
 /**
  * (Sea 18) The one test of two rectangles (the helm's, the duel's, the craft that give way): how deep they lie in each
  * other along the axis that parts them soonest (columns), or 0 when some axis shows water between them (or they touch).
+ * Their corners in `ca`, `cb` (cornersInto).
  */
-function depthOf(a: HullBox, b: HullBox, ca: readonly [number, number][], cb: readonly [number, number][]): number {
+function depthOf(a: HullBox, b: HullBox, ca: Float64Array, cb: Float64Array): number {
   let depth = Infinity;
-  for (const h of [a.heading, a.heading + 90, b.heading, b.heading + 90]) {
-    const [ux, uz] = directionOf(h);
+  for (let k = 0; k < 4; k++) {
+    const h = k === 0 ? a.heading : k === 1 ? a.heading + 90 : k === 2 ? b.heading : b.heading + 90;
+    const r = (h * Math.PI) / 180;
+    const ux = -Math.sin(r), uz = -Math.cos(r);
     let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
-    for (const [x, z] of ca) {
-      const p = x * ux + z * uz;
-      [a0, a1] = [Math.min(a0, p), Math.max(a1, p)];
+    for (let i = 0; i < 8; i += 2) {
+      const p = ca[i]! * ux + ca[i + 1]! * uz;
+      a0 = Math.min(a0, p);
+      a1 = Math.max(a1, p);
     }
-    for (const [x, z] of cb) {
-      const p = x * ux + z * uz;
-      [b0, b1] = [Math.min(b0, p), Math.max(b1, p)];
+    for (let i = 0; i < 8; i += 2) {
+      const p = cb[i]! * ux + cb[i + 1]! * uz;
+      b0 = Math.min(b0, p);
+      b1 = Math.max(b1, p);
     }
     const over = Math.min(a1, b1) - Math.max(a0, b0);
     if (over <= 0) return 0;
@@ -202,23 +217,35 @@ function depthOf(a: HullBox, b: HullBox, ca: readonly [number, number][], cb: re
 export function overlapOf(a: HullBox, b: HullBox): number {
   const reach = (Math.hypot(a.long, a.beam) + Math.hypot(b.long, b.beam)) / 2;
   if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return 0;
-  return depthOf(a, b, boxCorners(a), boxCorners(b));
+  cornersInto(a, CA);
+  cornersInto(b, CB);
+  return depthOf(a, b, CA, CB);
 }
 
-const segGap = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
-  const vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
-  const k = len > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len)) : 0;
-  return Math.hypot(px - ax - vx * k, pz - az - vz * k);
-};
+/**
+ * Each corner of `p` to each side of `q` (corners in order round), the least: the corner's distance to the nearest point
+ * of the side (all in one function, so no number is boxed to pass it on).
+ */
+function cornerGap(p: Float64Array, q: Float64Array, g: number): number {
+  for (let j = 0; j < 8; j += 2) {
+    const px = p[j]!, pz = p[j + 1]!;
+    for (let i = 0; i < 4; i++) {
+      const n = ((i + 1) % 4) * 2;
+      const ax = q[2 * i]!, az = q[2 * i + 1]!, bx = q[n]!, bz = q[n + 1]!;
+      const vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
+      const k = len > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len)) : 0;
+      g = Math.min(g, Math.hypot(px - ax - vx * k, pz - az - vz * k));
+    }
+  }
+  return g;
+}
 /** (Sea 18, the duel's, moved here) Water between two hulls (columns, edge to edge); below 0 they overlap (by `overlapOf`). */
 export function hullGap(a: HullBox, b: HullBox): number {
-  const ca = boxCorners(a), cb = boxCorners(b);
-  const depth = depthOf(a, b, ca, cb);
+  cornersInto(a, CA);
+  cornersInto(b, CB);
+  const depth = depthOf(a, b, CA, CB);
   if (depth > 0) return -depth;
-  let g = Infinity;
-  for (const [p, q] of [[ca, cb], [cb, ca]] as const)
-    for (const [x, z] of p) for (let i = 0; i < 4; i++) g = Math.min(g, segGap(x, z, q[i]![0], q[i]![1], q[(i + 1) % 4]![0], q[(i + 1) % 4]![1]));
-  return g;
+  return cornerGap(CB, CA, cornerGap(CA, CB, Infinity));
 }
 
 /** (Sea 14) The deepest any of `hulls` lies in `her`; 0 when she touches none. */

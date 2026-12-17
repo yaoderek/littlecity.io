@@ -1355,6 +1355,17 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     respond: (s) => opts.respond?.(s) ?? null,
     ...(opts.scuffle ? { dials: opts.scuffle } : {}),
   });
+  // (Platform 25) Stepping round somebody, a plain function: as a closure in the loop over everyone near, every pair
+  // looked at made a scope for it (a crowd's walk was the most garbage a frame at home). The same answer.
+  const awayFrom = (p: Person, q: Person, lat: number, room: number): number => {
+    const right = lat + AVOID.clear, left = -(AVOID.clear - lat);
+    // Already stepping one way round somebody close ahead: keep to it (no dithering left and right as
+    // the step aside itself moves them across their line).
+    const goRight = Math.abs(lat) < AVOID.clear * 0.5 && Math.abs(p.dodgeTo) > 0.01 ? p.dodgeTo > 0 : Math.abs(lat) < 0.02 ? p.id < q.id : lat < 0;
+    let s = goRight ? right : left;
+    if (Math.abs(p.dodge + s) > room) s = goRight ? left : right; // no room that side: the other
+    return s;
+  };
   const follow = (dt: number): void => {
     const bodies = opts.obstacles?.() ?? null;
     for (const p of people) {
@@ -1449,19 +1460,11 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           const moving = q.mode === 'walk' && q.slow > 0.05 && !q.queued && q.startled <= 0 && q.chat <= 0 && !q.scuffle;
           const along = Math.sin(q.heading) * fx + Math.cos(q.heading) * fz;
           const right = lat + AVOID.clear, left = -(AVOID.clear - lat);
-          const away = (): number => {
-            // Already stepping one way round somebody close ahead: keep to it (no dithering left and right as
-            // the step aside itself moves them across their line).
-            const goRight = Math.abs(lat) < AVOID.clear * 0.5 && Math.abs(p.dodgeTo) > 0.01 ? p.dodgeTo > 0 : Math.abs(lat) < 0.02 ? p.id < q.id : lat < 0;
-            let s = goRight ? right : left;
-            if (Math.abs(p.dodge + s) > room) s = goRight ? left : right; // no room that side: the other
-            return s;
-          };
           let shift: number;
           let yieldTo = false;
           if (ahead < 0.02) {
             // Beside: keep the step aside that got me here, or ease apart from a shoulder.
-            shift = away();
+            shift = awayFrom(p, q, lat, room);
           } else if (moving && along > 0.5) {
             // The same way: overtake on the outside only if they are slower and there is room.
             if (speedOf(q) * q.slow >= speedOf(p) * 0.92 || p.dodge + left < -room) continue;
@@ -1471,7 +1474,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             // Across my way: whoever has the other coming from the right gives way.
             shift = 0;
             yieldTo = lat > 0;
-          } else shift = away();
+          } else shift = awayFrom(p, q, lat, room);
           nearest = d;
           target = p.dodge + shift;
           // Not enough room to get by, or giving way: wait for them (meeting head on, one waits: the tie by id).

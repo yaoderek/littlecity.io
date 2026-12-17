@@ -55,6 +55,12 @@ export function streamBetween(a: readonly [number, number, number], b: readonly 
 export const ROW_STRIPS = 16;
 /** Milliseconds a frame may spend building a chunk that is coming in. */
 export const STREAM_MS = 5;
+/** (Platform 25) Milliseconds a frame the stream may build while the map gives way over a place not built (index.ts). */
+export const LAND_MS = 10;
+/** (Platform 25) Where the map's change (0 the 3D view, 1 the map) waits for them: still straight overhead, the map mostly showing. */
+export const LAND_HOLD_K = 0.8;
+/** (Platform 25) The longest it waits (seconds): then down, and whatever is still missing near is built at once, as before. */
+export const LAND_HOLD_S = 1.5;
 
 export const chunkKey = (c: { cx: number; cz: number }): string => `${c.cx}:${c.cz}`;
 

@@ -7,7 +7,9 @@
 //
 //   tools/turn.sh gpu node tools/switch-speed.mjs --dist .context/p24/dist-before [--port 5393] [--scene voyage]
 //        [--dpr 1] [--rounds 2] [--label before] [--save-profile dir] [--sail-seconds 12] [--fast 4] [--shots dir]
-//        [--only helm,leave,…] [--quality 0]
+//        [--only helm,leave,…] [--quality 0] [--gc]   (Platform 25: each window's garbage collection pauses)
+//        [--upload-stacks] [--elsewhere [x,y]]   (Platform 25: where each big upload came from; the wheel in from the
+//        whole chart over another place, at the screen point x,y)
 //
 // For each switch: its window's frame gaps (worst, over 50, over 100), the longest JS stretches from a CPU profile of
 // that window (no idle between samples), each with the functions it went to. A stretch is what one frame (or one
@@ -17,6 +19,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
+import { gcSummary, startGcTrace } from './lib/gc-trace.mjs';
 import { parseArgs, ROOT } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
@@ -105,7 +108,8 @@ try {
           const src = a[fn === 'bufferData' ? 1 : 2];
           const bytes = typeof src === 'number' ? src : src?.byteLength ?? 0;
           const len = fn === 'bufferSubData' && a.length > 4 ? a[4] * (src?.BYTES_PER_ELEMENT ?? 1) : bytes;
-          if (ms > 8 || len > 4e6) w.__sw.uploads.push([t0, len, ms, fn]);
+          // (Platform 25) With the stack it came from (three's frames left out), to tell which pool went up whole.
+          if (ms > 8 || len > 4e6) w.__sw.uploads.push([t0, len, ms, fn, (new Error().stack ?? '').split('\n').slice(2).map((l) => l.trim().replace(/^at /, '').replace(/ \(.*$/, '')).filter((l) => !/^(WebGL|P\.|update|get|three|Object\.|Array\.|(new )?Promise)/.test(l)).slice(0, 7).join(' < ')]);
           return r;
         };
       }
@@ -153,12 +157,15 @@ try {
       return [by['stream:in'] ?? 0, by['stream:back'] ?? 0, by['stream:snap'] ?? 0, by['stream:jumps'] ?? 0];
     });
     const c0 = await counts();
+    // (Platform 25) --gc: the garbage collection pauses of the window, from a trace of it.
+    const gc = flags.gc ? await startGcTrace(await ctx.newCDPSession(page)) : null;
     await cdp.send('Profiler.start');
     const t0 = await now();
     await act();
     await page.waitForTimeout(seconds * 1000);
     const t1 = await now();
     const { profile } = await cdp.send('Profiler.stop');
+    const gcEvents = gc ? await gc.stop() : null;
     // The picture at the end of the first of each (taken after the window, so it costs the frames nothing).
     if (shots && /-1$|^sail-new$/.test(name)) await page.screenshot({ path: path.join(shots, `${label}-${name.replace(/-1$/, '')}.png`) });
     if (saveDir) fs.writeFileSync(path.join(saveDir, `${label}-${name}.cpuprofile`), JSON.stringify(profile));
@@ -175,7 +182,9 @@ try {
         ` | stream in ${c1[0] - c0[0]} back ${c1[1] - c0[1]} snap ${c1[2] - c0[2]} jumps ${c1[3] - c0[3]}, focus ${r.focus.from}→${r.focus.to} biggest step ${r.focus.jump.toFixed(0)}` +
         ` | long tasks ${r.long.sort((a, b) => b - a).slice(0, 5).join(', ') || '-'} | JS stretches over 30: ${stretches.filter((s) => s.ms > 30).length}, worst ${(stretches[0]?.ms ?? 0).toFixed(0)} ms`,
     );
+    if (gcEvents) console.log(`      ${gcSummary(gcEvents)}`);
     if (ups.length) console.log(`      uploads ${ups.length}: ${ups.map((u) => `${u[3]} ${(u[1] / 1048576).toFixed(1)} MB ${u[2].toFixed(0)} ms @${((u[0] - t0) / 1000).toFixed(2)}s`).join(', ')}`);
+    if (ups.length && flags['upload-stacks']) for (const u of ups) console.log(`        ${(u[1] / 1048576).toFixed(1)} MB: ${u[4]}`);
     if (progs.length) console.log(`      programs linked ${progs.length}, waited ${progs.reduce((a, p) => a + p[2], 0)} ms: ${progs.map((p) => `${p[0]}(${p[3]}) ${p[2]}`).join(', ')}`);
     // Each long task over 50 ms: what the profile sampled in it (the browser's own work as `(program)`).
     if (flags.tasks) for (const [at, d] of r.longAt) console.log(`      task ${Math.round(d)} ms @${(at / 1000).toFixed(2)}s: ${windowOf(profile, at, at + d)}`);
@@ -210,6 +219,30 @@ try {
     );
     // M again: back down to the 3D view.
     await step(`unmap-${round}`, key('m'), 3);
+    // (Platform 25) `--elsewhere`: the map again, out to the whole chart, then the wheel in over another part of it
+    // (a place not built) until the 3D view comes back there.
+    if (flags.elsewhere) {
+      await page.keyboard.press('m');
+      await page.waitForTimeout(1200);
+      for (let i = 0; i < 12; i++) {
+        await page.mouse.wheel(0, 240);
+        await page.waitForTimeout(100);
+      }
+      await page.waitForTimeout(1500);
+      const [ex, ey] = String(flags.elsewhere === true ? '980,330' : flags.elsewhere).split(',').map(Number);
+      await page.mouse.move(ex, ey);
+      await step(
+        `elsewhere-${round}`,
+        async () => {
+          for (let i = 0; i < 40; i++) {
+            await page.mouse.wheel(0, -240);
+            await page.waitForTimeout(90);
+            if (await page.evaluate(() => !window.__lc.view.nav.map().on)) break;
+          }
+        },
+        5,
+      );
+    }
     // F: fly mode, a little flying with W, then Escape lands.
     await step(`fly-${round}`, key('f'), 3);
     await step(
