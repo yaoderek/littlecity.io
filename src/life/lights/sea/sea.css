@@ -311,11 +311,11 @@
    in at a small centre ring. Loaded, the centre fills with the lamp's yellow and one warm ring swells out once. Past
    the reach it greys. */
 .lc-sea-aim .lc-sea-ring-under {
-  stroke-width: 4.6;
+  stroke-width: 5.4;
   stroke: rgba(255, 246, 220, 0.62);
 }
 .lc-sea-aim .lc-sea-aim-ticks {
-  stroke-width: 2.4;
+  stroke-width: 2.8;
   stroke: rgba(58, 46, 38, 0.9);
 }
 .lc-sea-aim-empty {
@@ -324,11 +324,11 @@
 }
 .lc-sea-aim-fresh {
   stroke: #e0842f;
-  stroke-width: 3.6;
+  stroke-width: 4.2;
 }
 .lc-sea-aim-cross {
   stroke: rgba(58, 46, 38, 0.9);
-  stroke-width: 2;
+  stroke-width: 2.4;
 }
 .lc-sea-aim-dot {
   fill: rgba(255, 246, 220, 0.35);

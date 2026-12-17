@@ -699,8 +699,13 @@ export function startSea(host: SeaHost): Sea {
       }
     }
     const ray: Ray = mouse ? eyeRay(eye, ...aimPoint(), W(), H()) : eyeRay(eye, x, y, W(), H());
+    // (Fighting 19, Derek: "You should be able to shoot anything") Her gun loaded and laid there, the click fires,
+    // whatever stands under it (a town's trader, a town's own house): the town's taps wait for an unloaded gun.
+    const point = aimTarget(ray);
+    const ready = mouse && point ? contentOf(empire, gun)?.aim(point) : null;
+    if (ready?.gun && ready.loaded <= 1e-6) return onHelmClick(point);
     if (townTap(view.stage, ray)) return;
-    onHelmClick(aimTarget(ray));
+    onHelmClick(point);
   };
   // The view eased to a point and zoom (the repair, the relight), over `seconds`: never a jump.
   let glide: { from: { x: number; y: number; z: number; zoom: number }; to: { x: number; y: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
@@ -909,7 +914,7 @@ export function startSea(host: SeaHost): Sea {
   aimSvg.append(aimReach, aimUnder, aimEmpty, aimLine, aimFresh, aimCross, aimDot, aimPulse);
   layer.appendChild(aimSvg);
   /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. */
-  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.9, crossIn: 0.42, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55 } as const;
+  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55 } as const;
   /** The reticle's clock (seconds), the ticks filled last frame, when the newest filled and when it was last loaded. */
   const reticle = { t: 0, filled: -1, freshAt: -9, readyAt: -9 };
   // (Fighting 17) The helm's crosshair: where the mouse aims (the circle follows it, held inside her reach).

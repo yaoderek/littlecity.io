@@ -93,12 +93,13 @@ export function columnMesh(): MeshData {
   return cached('hit-column', () => {
     const b = new MeshBuilder({ ink: 'hit-column' });
     b.setColor(PALETTE.foam).setPattern(airborne(PATTERN.foam)).setInk('column');
-    b.lathe([[0.5, 0], [0.4, 0.12], [0.27, 0.35], [0.24, 0.6], [0.3, 0.78], [0.28, 0.92], [0.14, 1], [0, 1.02]], { segments: 14 });
-    // Lumps on the head, so it reads as thrown water, not a post.
+    // A waist, then the head flaring out like a thrown bowl of water.
+    b.lathe([[0.5, 0], [0.36, 0.12], [0.22, 0.38], [0.2, 0.58], [0.28, 0.74], [0.4, 0.86], [0.34, 0.95], [0.16, 1], [0, 1.01]], { segments: 14 });
+    // Lumps round the flared head and a few hanging off it, so it reads as thrown water, not a post.
     b.setInk('lumps');
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3;
-      smoothBall(b, Math.cos(a) * 0.24, 0.84 + (i % 2) * 0.08, Math.sin(a) * 0.24, 0.12, 0.12, 0.12, 8, 5);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3, out = i % 2 ? 0.46 : 0.38;
+      smoothBall(b, Math.cos(a) * out, 0.86 + (i % 3) * 0.05 - (i % 2) * 0.1, Math.sin(a) * out, 0.13, 0.15, 0.13, 8, 5);
     }
     b.setInk('skirt').setColor('#dff0f4');
     b.lathe([[0.62, 0], [0.5, 0.06], [0.36, 0.04]], { segments: 16 });

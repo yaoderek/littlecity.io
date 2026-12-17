@@ -32,7 +32,7 @@ import { bangMesh, burstMesh, clodMesh, columnMesh, dropMesh, foamMesh } from '.
 export const HIT = {
   /** The burst's radius at its biggest, and its life; a kill's is `kill` times the size. */
   burst: 1.15,
-  burstLife: 0.34,
+  burstLife: 0.44,
   kill: 1.6,
   /** Splinters thrown (a kill: `killSplinters`), on the rough levels about half. */
   splinters: 9,
@@ -146,7 +146,8 @@ export function splashAt(fx: Fx, stage: LifeStage, x: number, z: number, size = 
   fx.play('hit-column', columnMesh, life, (t, m) => {
     // Up fast past its height, a moment held, then slumping back as its foot spreads.
     const up = t < 0.16 ? popIn(t / 0.16) : t < 0.42 ? 1 : Math.max(0, 1 - ((t - 0.42) / 0.58) ** 1.5);
-    const spreadOut = 1 + Math.max(0, t - 0.3) * 0.9;
+    // Squash and stretch: thin as it shoots up, fat as it hangs, fatter as it slumps.
+    const spreadOut = (t < 0.16 ? 0.7 + 0.3 * (t / 0.16) : 1) + Math.max(0, t - 0.3) * 0.9;
     place(x, SEA_Y - 0.04 - Math.max(0, t - 0.6) * 0.5 * size, z, spread(x, z, 4) * 6, wide * spreadOut, Math.max(0.01, tall * up), wide * spreadOut, m);
   });
   if (size <= 0.6) {
@@ -170,8 +171,8 @@ export function splashAt(fx: Fx, stage: LifeStage, x: number, z: number, size = 
     const r = SPLASH.foam * size * (0.45 + 0.75 * (1 - (1 - t) ** 2));
     place(x, SEA_Y + 0.02 - t * 0.06, z, 0, r, Math.max(0.01, 1 - t), r, m);
   }, 0.08);
-  wakeRing(stage, x, z, 0.7 * size, 3.6, 2.2);
-  wakeRing(stage, x, z, 0.35 * size, 5.2, 2.8);
+  wakeRing(stage, x, z, 0.55 * size, 3, 1.9);
+  wakeRing(stage, x, z, 0.3 * size, 4.4, 2.5);
 }
 
 /** A ball on land at (x, y, z): a small burst, clods of earth thrown up, a puff of dust. */

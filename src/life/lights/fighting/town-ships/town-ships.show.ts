@@ -59,6 +59,8 @@ export default defineSystem<State>({
       st.seen.add(t);
       const name = (townsOf(st.stage)?.towns ?? []).find((w) => w.id === t.town)?.name ?? '';
       if (t.what === 'hit' && !t.wary && st.since < SHOWN.apart) continue;
+      // (The hit that sank her says her sinking, not the hit.)
+      if (t.what === 'hit' && r.told.some((x) => x.what === 'sunk' && x.id === t.id && x.at === t.at)) continue;
       const key = t.what === 'sunk' ? 'town-ships.sunk' : t.wary ? 'town-ships.wary' : 'town-ships.hit';
       st.since = 0;
       sayKept(st.back, st.stage, { ui: `town-ships-${t.what}`, text: lines.line(key, { town: name }), x: t.x, y: SEA_Y + 3.4, z: t.z, life: SHOWN.say + (t.what === 'sunk' ? 2 : 0) });
