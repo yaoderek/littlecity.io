@@ -115,7 +115,7 @@ export const KRAKEN = {
   dive: 1.0,
   under: 1.6,
   /** Seconds a severed arm sinks; the head rears out (every arm severed), and sinks at the last. */
-  beaten: 2.2,
+  beaten: 3.0,
   headRise: 2.0,
   headSink: 2.6,
   /** Seconds its head recoils from a hit and lies under; seconds it surfaces again. */
@@ -130,10 +130,12 @@ export const KRAKEN = {
   head: 6,
   sever: 1,
   /** Its head's health grows by this much for each gun of hers beyond the first boat's one (balls a click or a reload), to `headMost`; an arm's by one for each `armBy` guns. */
-  headBy: 1.5,
-  headMost: 30,
-  armBy: 4,
-  armMost: 8,
+  headBy: 1,
+  headMost: 26,
+  armBy: 2,
+  armMost: 10,
+  /** Seconds between two balls on its head that both count (a broadside's balls fall together: one hit). */
+  headGap: 0.7,
   /** Its radius as a foe: an arm's (half its beam), the head's (columns). */
   armR: 0.95,
   headR: 1.9,
@@ -177,6 +179,8 @@ export const KRAKEN = {
   tries: 24,
   /** Seconds a told thing stays readable for the drawing. */
   kept: 8,
+  /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45 } as Record<string, number>,
 } as const;
 
 export type ArmPhase = 'wait' | 'rise' | 'up' | 'rear' | 'slam' | 'lie' | 'lift' | 'coil' | 'sweep' | 'reach' | 'lash' | 'hold' | 'dive' | 'under' | 'beaten' | 'gone';
@@ -223,6 +227,8 @@ export interface Head {
   roamed: number;
   /** Hits it has ducked (every other one it comes up on another side). */
   ducks: number;
+  /** Seconds of the fight a ball last counted on it. */
+  ballAt: number;
 }
 
 /** The kraken up now (not saved). */
@@ -235,6 +241,8 @@ export interface KrakenNow {
   head: Head;
   /** Hits an arm takes before it is severed. */
   armOf: number;
+  /** How big it is (1: against her first boat; KRAKEN.size): every length of it is so much longer. */
+  size: number;
   /** It is ending: driven off (its head going under) or given up (she fled); since when (seconds of the fight). */
   ending: 'won' | 'fled' | null;
   endAt: number;
@@ -320,38 +328,39 @@ export const headUp = (h: Head): boolean =>
   (h.phase === 'duck' && h.pt < 0.3);
 
 /** Its length lying on the water from its foot to a point `d` away (columns). */
-const spanTo = (d: number): number => Math.min(6.4, d + 1.4);
+const spanTo = (d: number, z: number): number => Math.min(6.4 * z, d + 1.4 * z);
 
 /**
  * An arm's footprint on the water now: from its foot along `dir` (radians, as `yaw`) for `long` columns. What a ball
  * must fall on to hit it; the drawing lays the arm over it.
  */
-export function footOf(a: Readonly<Arm>, out: { dir: number; long: number } = { dir: 0, long: 0 }): { dir: number; long: number } {
+export function footOf(a: Readonly<Arm>, out: { dir: number; long: number } = { dir: 0, long: 0 }, z = 1): { dir: number; long: number } {
   out.dir = a.yaw;
-  out.long = KRAKEN.stand;
+  out.long = KRAKEN.stand * z;
   switch (a.phase) {
     case 'rear':
-      out.long = KRAKEN.reared;
+      out.long = KRAKEN.reared * z;
       break;
     case 'slam':
     case 'lie':
     case 'lift':
       if (a.aim) {
         out.dir = Math.atan2(a.aim.x - a.x, a.aim.z - a.z);
-        out.long = a.phase === 'lift' ? KRAKEN.stand + (spanTo(Math.hypot(a.aim.x - a.x, a.aim.z - a.z)) - KRAKEN.stand) * Math.max(0, 1 - a.pt / KRAKEN.lift) : spanTo(Math.hypot(a.aim.x - a.x, a.aim.z - a.z));
+        const span = spanTo(Math.hypot(a.aim.x - a.x, a.aim.z - a.z), z);
+        out.long = a.phase === 'lift' ? KRAKEN.stand * z + (span - KRAKEN.stand * z) * Math.max(0, 1 - a.pt / KRAKEN.lift) : span;
       }
       break;
     case 'coil':
-      if (a.sweep) [out.dir, out.long] = [a.sweep.from, KRAKEN.sweepReach * 0.6];
+      if (a.sweep) [out.dir, out.long] = [a.sweep.from, KRAKEN.sweepReach * z * 0.6];
       break;
     case 'sweep':
-      if (a.sweep) [out.dir, out.long] = [a.sweep.at, KRAKEN.sweepReach];
+      if (a.sweep) [out.dir, out.long] = [a.sweep.at, KRAKEN.sweepReach * z];
       break;
     case 'reach':
     case 'lash':
       if (a.aim) {
         out.dir = Math.atan2(a.aim.x - a.x, a.aim.z - a.z);
-        out.long = Math.max(KRAKEN.stand, Math.hypot(a.aim.x - a.x, a.aim.z - a.z) * (a.phase === 'reach' ? 0.6 : 1));
+        out.long = Math.max(KRAKEN.stand * z, Math.hypot(a.aim.x - a.x, a.aim.z - a.z) * (a.phase === 'reach' ? 0.6 : 1));
       }
       break;
     case 'hold':
@@ -435,13 +444,13 @@ export default defineRules<KrakenBag, Kraken>({
     };
 
     /** Where its arms and head may lie round her now (null: not water enough). `count`: arms wanted. */
-    const layOut = (her: Readonly<Her>, count: number, k: number): { head: { x: number; z: number }; arms: { x: number; z: number }[] } | null => {
+    const layOut = (her: Readonly<Her>, count: number, k: number, z = sizeFor(her)): { head: { x: number; z: number }; arms: { x: number; z: number }[] } | null => {
       const [fx, fz] = directionOf(her.heading);
       let head: { x: number; z: number } | null = null;
       for (const [a, sd] of [[1, 0], [0.85, 0.5], [0.85, -0.5], [0.5, 0.85], [0.5, -0.85], [0, 1], [0, -1], [-0.7, 0.7], [-0.7, -0.7], [-1, 0]] as const) {
-        const x = her.x + (fx * a - fz * sd) * KRAKEN.headOff, z = her.z + (fz * a + fx * sd) * KRAKEN.headOff;
-        if (wet(x, z, 2)) {
-          head = { x, z };
+        const x = her.x + (fx * a - fz * sd) * KRAKEN.headOff * z, hz = her.z + (fz * a + fx * sd) * KRAKEN.headOff * z;
+        if (wet(x, hz, 2)) {
+          head = { x, z: hz };
           break;
         }
       }
@@ -452,17 +461,19 @@ export default defineRules<KrakenBag, Kraken>({
       for (let i = 0; i < count; i++) {
         for (let j = 0; j < KRAKEN.tries; j++) {
           const a = j >= 3 ? rand(seed, 'kraken', k, i, j, 'aa') * Math.PI * 2 : a0 - arc / 2 + (arc * (i + 0.5 + (j === 0 ? (rand(seed, 'kraken', k, i, 'j') - 0.5) * 0.5 : (j - 1.5) * 0.4))) / count;
-          const r = KRAKEN.ring[0] + rand(seed, 'kraken', k, i, j, 'r') * (KRAKEN.ring[1] - KRAKEN.ring[0]);
-          const x = her.x + Math.cos(a) * r, z = her.z + Math.sin(a) * r;
-          if (!wet(x, z, 1)) continue;
-          if (Math.hypot(x - head.x, z - head.z) < KRAKEN.clear) continue;
-          if (arms.some((p) => Math.hypot(p.x - x, p.z - z) < KRAKEN.apart)) continue;
-          arms.push({ x, z });
+          const r = (KRAKEN.ring[0] + rand(seed, 'kraken', k, i, j, 'r') * (KRAKEN.ring[1] - KRAKEN.ring[0])) * z;
+          const x = her.x + Math.cos(a) * r, az = her.z + Math.sin(a) * r;
+          if (!wet(x, az, 1)) continue;
+          if (Math.hypot(x - head.x, az - head.z) < KRAKEN.clear * z) continue;
+          if (arms.some((p) => Math.hypot(p.x - x, p.z - az) < KRAKEN.apart * z)) continue;
+          arms.push({ x, z: az });
           break;
         }
       }
       return arms.length >= 3 ? { head, arms } : null;
     };
+    /** Its size against the ship she sails. */
+    const sizeFor = (her: Readonly<Her>): number => KRAKEN.size[her.kind] ?? 1;
     const armsFor = (her: Readonly<Her>): number => Math.min(KRAKEN.most, KRAKEN.arms + Math.max(0, ships(her).length - 1));
     /** Its health against her ships as they are: its head's and an arm's. */
     const healthOf = (all: readonly Ship[]): { head: number; arm: number } => {
@@ -555,16 +566,16 @@ export default defineRules<KrakenBag, Kraken>({
     const spotNear = (k: KrakenNow, a: Arm, her: Readonly<Her>, ahead: number): { x: number; z: number } | null => {
       let px = her.x + way.x * ahead, pz = her.z + way.z * ahead;
       // (Tethered to its head: round the nearest point to her it may reach.)
-      const off = Math.hypot(px - k.head.x, pz - k.head.z), most = KRAKEN.tether - KRAKEN.ring[1];
+      const off = Math.hypot(px - k.head.x, pz - k.head.z), most = (KRAKEN.tether - KRAKEN.ring[1]) * k.size;
       if (off > most) [px, pz] = [k.head.x + ((px - k.head.x) * most) / off, k.head.z + ((pz - k.head.z) * most) / off];
       let best: { x: number; z: number; d: number } | null = null;
       for (let j = 0; j < 12; j++) {
         const ang = rand(seed, 'kraken', k.n, a.i, Math.floor(k.t * 10), j, 'spot') * Math.PI * 2;
-        const r = KRAKEN.ring[0] + rand(seed, 'kraken', k.n, a.i, Math.floor(k.t * 10), j, 'spot-r') * (KRAKEN.ring[1] - KRAKEN.ring[0]);
+        const r = (KRAKEN.ring[0] + rand(seed, 'kraken', k.n, a.i, Math.floor(k.t * 10), j, 'spot-r') * (KRAKEN.ring[1] - KRAKEN.ring[0])) * k.size;
         const x = px + Math.cos(ang) * r, z = pz + Math.sin(ang) * r;
         if (!wet(x, z, 1)) continue;
-        let d = Math.hypot(x - k.head.x, z - k.head.z) - KRAKEN.clear;
-        for (const o of k.arms) if (o !== a && o.phase !== 'gone' && o.phase !== 'under' && o.phase !== 'beaten') d = Math.min(d, Math.hypot(x - o.x, z - o.z) - KRAKEN.apart);
+        let d = Math.hypot(x - k.head.x, z - k.head.z) - KRAKEN.clear * k.size;
+        for (const o of k.arms) if (o !== a && o.phase !== 'gone' && o.phase !== 'under' && o.phase !== 'beaten') d = Math.min(d, Math.hypot(x - o.x, z - o.z) - KRAKEN.apart * k.size);
         if (!best || d > best.d) best = { x, z, d };
       }
       return best && best.d > -1 ? best : null;
@@ -574,8 +585,8 @@ export default defineRules<KrakenBag, Kraken>({
       const from = Math.atan2(k.head.x - her.x, k.head.z - her.z);
       for (let j = 0; j < 10; j++) {
         const a = from + Math.PI * (0.55 + 0.9 * rand(seed, 'kraken', k.n, salt, j, 'head')) * (j % 2 ? 1 : -1);
-        const x = her.x + Math.sin(a) * KRAKEN.headOff, z = her.z + Math.cos(a) * KRAKEN.headOff;
-        if (wet(x, z, 2) && Math.hypot(x - k.head.x, z - k.head.z) <= KRAKEN.tether + KRAKEN.headOff) return { x, z };
+        const x = her.x + Math.sin(a) * KRAKEN.headOff * k.size, z = her.z + Math.cos(a) * KRAKEN.headOff * k.size;
+        if (wet(x, z, 2) && Math.hypot(x - k.head.x, z - k.head.z) <= (KRAKEN.tether + KRAKEN.headOff) * k.size) return { x, z };
       }
       return null;
     };
@@ -607,15 +618,15 @@ export default defineRules<KrakenBag, Kraken>({
       const can = (w: Attack, o: Ship): boolean => {
         switch (w) {
           case 'slam':
-            return !!armNear(k, o.x, o.z, KRAKEN.reach);
+            return !!armNear(k, o.x, o.z, KRAKEN.reach * k.size);
           case 'sweep':
-            return !!armNear(k, o.x, o.z, KRAKEN.sweepReach - 0.9, 1.2);
+            return !!armNear(k, o.x, o.z, KRAKEN.sweepReach * k.size - 0.9, 1.2);
           case 'grab':
-            return !holding(k) && !!armNear(k, o.x, o.z, KRAKEN.reach);
+            return !holding(k) && !!armNear(k, o.x, o.z, KRAKEN.reach * k.size);
           case 'ink':
             return o.helm && (h.phase === 'lurk' || h.phase === 'up') && Math.hypot(h.x - o.x, h.z - o.z) <= KRAKEN.inkReach && !(k.ink && k.t < k.ink.until + 4);
           case 'lunge':
-            return h.phase === 'lurk' && Math.hypot(h.x - o.x, h.z - o.z) <= KRAKEN.lungeReach && Math.hypot(h.x - o.x, h.z - o.z) >= 3;
+            return h.phase === 'lurk' && Math.hypot(h.x - o.x, h.z - o.z) <= KRAKEN.lungeReach * k.size && Math.hypot(h.x - o.x, h.z - o.z) >= 3;
         }
       };
       let pick: Attack | null = null, on: Ship = turn;
@@ -633,7 +644,7 @@ export default defineRules<KrakenBag, Kraken>({
       k.attack = k.last = pick;
       switch (pick) {
         case 'slam': {
-          const a = armNear(k, on.x, on.z, KRAKEN.reach)!;
+          const a = armNear(k, on.x, on.z, KRAKEN.reach * k.size)!;
           setArm(a, 'rear');
           // (The first attack of all falls short of her toward its arm: the sea leaps beside her.)
           const ux = a.x - on.x, uz = a.z - on.z, ul = Math.hypot(ux, uz) || 1;
@@ -641,7 +652,7 @@ export default defineRules<KrakenBag, Kraken>({
           break;
         }
         case 'sweep': {
-          const a = armNear(k, on.x, on.z, KRAKEN.sweepReach - 0.9, 1.2)!;
+          const a = armNear(k, on.x, on.z, KRAKEN.sweepReach * k.size - 0.9, 1.2)!;
           setArm(a, 'coil');
           const at = Math.atan2(on.x - a.x, on.z - a.z);
           const side = rand(seed, 'kraken', k.n, k.attacks, 'side') < 0.5 ? -1 : 1;
@@ -650,7 +661,7 @@ export default defineRules<KrakenBag, Kraken>({
           break;
         }
         case 'grab': {
-          const a = armNear(k, on.x, on.z, KRAKEN.reach)!;
+          const a = armNear(k, on.x, on.z, KRAKEN.reach * k.size)!;
           setArm(a, 'reach');
           a.aim = { x: on.x, z: on.z };
           break;
@@ -711,7 +722,7 @@ export default defineRules<KrakenBag, Kraken>({
       }
       [was.x, was.z, was.seen] = [her.x, her.z, true];
       const all = ships(her);
-      for (const o of all) if (!fought.has(o.key) && k.arms.some((a) => a.phase !== 'gone' && Math.hypot(a.x - o.x, a.z - o.z) < KRAKEN.reach + 4)) fought.set(o.key, o);
+      for (const o of all) if (!fought.has(o.key) && k.arms.some((a) => a.phase !== 'gone' && Math.hypot(a.x - o.x, a.z - o.z) < KRAKEN.reach * k.size + 4)) fought.set(o.key, o);
       const h = k.head;
       h.pt += dt;
       for (const a of k.arms) a.pt += dt;
@@ -736,7 +747,7 @@ export default defineRules<KrakenBag, Kraken>({
         }
         return true;
       }
-      if (Math.hypot(her.x - h.x, her.z - h.z) > KRAKEN.flee) {
+      if (Math.hypot(her.x - h.x, her.z - h.z) > KRAKEN.flee * k.size) {
         k.ending = 'fled';
         k.endAt = k.t;
         k.attack = null;
@@ -794,7 +805,7 @@ export default defineRules<KrakenBag, Kraken>({
             for (const o of all) {
               if (sw.hit.includes(o.key)) continue;
               const d = Math.hypot(o.x - a.x, o.z - a.z);
-              if (d > KRAKEN.sweepReach + 0.4 || d < 0.6) continue;
+              if (d > KRAKEN.sweepReach * k.size + 0.4 || d < 0.6) continue;
               // (Passed over her this step: her bearing from its foot lies between where it was and where it is.)
               const g = Math.atan2(o.x - a.x, o.z - a.z);
               const u0 = wrap(g - was0), u1 = wrap(g - sw.at);
@@ -805,7 +816,7 @@ export default defineRules<KrakenBag, Kraken>({
               tell('blow', o.x, o.z, { ship: o.key, part: a.i });
             }
             if (a.pt >= KRAKEN.sweep) {
-              tell('swept', a.x + Math.sin(sw.at) * KRAKEN.sweepReach * 0.7, a.z + Math.cos(sw.at) * KRAKEN.sweepReach * 0.7, { part: a.i, n: sw.hit.length });
+              tell('swept', a.x + Math.sin(sw.at) * KRAKEN.sweepReach * k.size * 0.7, a.z + Math.cos(sw.at) * KRAKEN.sweepReach * k.size * 0.7, { part: a.i, n: sw.hit.length });
               a.yaw = sw.at;
               setArm(a, 'lift');
               a.aim = { x: a.x + Math.sin(a.yaw) * 4, z: a.z + Math.cos(a.yaw) * 4 };
@@ -854,7 +865,7 @@ export default defineRules<KrakenBag, Kraken>({
             break;
           }
           case 'up':
-            if (Math.hypot(a.x - her.x, a.z - her.z) > KRAKEN.leash && under < KRAKEN.diving) {
+            if (Math.hypot(a.x - her.x, a.z - her.z) > KRAKEN.leash * k.size && under < KRAKEN.diving) {
               setArm(a, 'dive');
               under++;
             }
@@ -890,7 +901,8 @@ export default defineRules<KrakenBag, Kraken>({
         const dx = her.x - h.x, dz = her.z - h.z, d = Math.hypot(dx, dz) || 1;
         const hurt = 1 - 0.35 * Math.min(1, h.taken / h.of);
         const pace = KRAKEN.swim * dt * hurt * (h.phase === 'up' ? 0.7 : h.phase === 'after' ? 0.25 : 1);
-        const go = d > KRAKEN.headOff ? Math.min(d - KRAKEN.headOff, pace) : d < KRAKEN.headOff - 1.5 && h.phase !== 'after' ? -Math.min(KRAKEN.headOff - 1.5 - d, pace * 0.6) : 0;
+        const off = KRAKEN.headOff * k.size;
+        const go = d > off ? Math.min(d - off, pace) : d < off - 1.5 && h.phase !== 'after' ? -Math.min(off - 1.5 - d, pace * 0.6) : 0;
         if (go !== 0 && wet(h.x + (dx / d) * go, h.z + (dz / d) * go, 2)) {
           h.x += (dx / d) * go;
           h.z += (dz / d) * go;
@@ -957,7 +969,7 @@ export default defineRules<KrakenBag, Kraken>({
           if (wet(nx, nz, 1)) [h.x, h.z] = [nx, nz];
           // Every ship of hers its jaws pass within KRAKEN.lane of is bitten (once a lunge).
           for (const o of all) {
-            if (l.hit.includes(o.key) || Math.hypot(o.x - h.x, o.z - h.z) > KRAKEN.lane + 0.4) continue;
+            if (l.hit.includes(o.key) || Math.hypot(o.x - h.x, o.z - h.z) > KRAKEN.lane * k.size + 0.4) continue;
             l.hit.push(o.key);
             fought.set(o.key, o);
             hurtShip(ctx, o.craft, KRAKEN.bite);
@@ -1016,7 +1028,8 @@ export default defineRules<KrakenBag, Kraken>({
       const k = now;
       if (!k || k.ending) return;
       if (id === headId(k.n)) {
-        if (!headUp(k.head)) return;
+        if (!headUp(k.head) || k.t - k.head.ballAt < KRAKEN.headGap) return;
+        k.head.ballAt = k.t;
         hurtHead(k, 1, true);
         ctx.emit('changed', null);
         return;
@@ -1060,12 +1073,12 @@ export default defineRules<KrakenBag, Kraken>({
         for (const a of k.arms) {
           if (!armStands(a)) continue;
           // Its footprint on the water: from its foot, the way it lies; a ball falling on any of it hits it.
-          footOf(a, foot);
+          footOf(a, foot, k.size);
           const half = foot.long / 2;
-          out.push({ id: armId(k.n, a.i), x: a.x + Math.sin(foot.dir) * half, z: a.z + Math.cos(foot.dir) * half, r: KRAKEN.armR, heading: headingOf(Math.sin(foot.dir), Math.cos(foot.dir)), long: foot.long, beam: KRAKEN.armR * 2, hits: k.armOf, taken: a.taken, afloat: true });
+          out.push({ id: armId(k.n, a.i), x: a.x + Math.sin(foot.dir) * half, z: a.z + Math.cos(foot.dir) * half, r: KRAKEN.armR * k.size, heading: headingOf(Math.sin(foot.dir), Math.cos(foot.dir)), long: foot.long, beam: KRAKEN.armR * 2 * k.size, hits: k.armOf, taken: a.taken, afloat: true });
         }
         const h = k.head;
-        if (headUp(h)) out.push({ id: headId(k.n), x: h.x, z: h.z, r: KRAKEN.headR, long: KRAKEN.headR * 2, beam: KRAKEN.headR * 2, hits: h.of, taken: h.taken, afloat: true });
+        if (headUp(h)) out.push({ id: headId(k.n), x: h.x, z: h.z, r: KRAKEN.headR * k.size, long: KRAKEN.headR * 2 * k.size, beam: KRAKEN.headR * 2 * k.size, hits: h.of, taken: h.taken, afloat: true });
         return out;
       },
       struck,
@@ -1083,9 +1096,10 @@ export default defineRules<KrakenBag, Kraken>({
         const k: KrakenNow = {
           n: bag.met,
           t: 0,
-          head: { x: lay.head.x, z: lay.head.z, phase: 'surface', pt: -KRAKEN.churn * 0.6, taken: 0, of: health.head, hitAt: -Infinity, yaw: Math.atan2(her.x - lay.head.x, her.z - lay.head.z), lane: null, next: null, roamed: 0, ducks: 0 },
+          head: { x: lay.head.x, z: lay.head.z, phase: 'surface', pt: -KRAKEN.churn * 0.6, taken: 0, of: health.head, hitAt: -Infinity, yaw: Math.atan2(her.x - lay.head.x, her.z - lay.head.z), lane: null, next: null, roamed: 0, ducks: 0, ballAt: -Infinity },
           arms: lay.arms.map((p, i) => ({ i, x: p.x, z: p.z, phase: 'wait' as ArmPhase, pt: -(KRAKEN.churn + i * KRAKEN.stagger), taken: 0, hitAt: -Infinity, yaw: Math.atan2(her.x - p.x, her.z - p.z), aim: null, sweep: null, holds: null })),
           armOf: health.arm,
+          size: sizeFor(her),
           ending: null,
           endAt: 0,
           attacks: 0,
@@ -1122,10 +1136,16 @@ export default defineRules<KrakenBag, Kraken>({
             tell('head', k.head.x, k.head.z);
           }
         } else if (prep === 'grab') {
-          // (A prepared scene: its arms up, the one nearest a ship of her fleet (else hers) holding it already.)
+          // (A prepared scene: its arms up, the one nearest a ship of her fleet holding it already: the one lying
+          // furthest ahead of her bow, where she looks; else hers.)
           for (const a of k.arms) setArm(a, 'up');
           setHead(k.head, 'lurk');
-          const on = all.find((o) => !o.helm) ?? all[0]!;
+          const [fx, fz] = directionOf(her.heading);
+          let on = all[0]!, ahead = -Infinity;
+          for (const o of all) {
+            const d = (o.x - her.x) * fx + (o.z - her.z) * fz;
+            if (!o.helm && d > ahead) [on, ahead] = [o, d];
+          }
           let arm: Arm | null = null, bd = Infinity;
           for (const a of k.arms) {
             const d = Math.hypot(a.x - on.x, a.z - on.z);
@@ -1133,10 +1153,10 @@ export default defineRules<KrakenBag, Kraken>({
           }
           if (arm) {
             arm.aim = { x: on.x, z: on.z };
-            if (bd > KRAKEN.reach) {
+            if (bd > KRAKEN.reach * k.size) {
               // (Too far for its foot where it rose: it rises beside that ship.)
               const ang = Math.atan2(arm.x - on.x, arm.z - on.z);
-              [arm.x, arm.z] = [on.x + Math.sin(ang) * 3.4, on.z + Math.cos(ang) * 3.4];
+              [arm.x, arm.z] = [on.x + Math.sin(ang) * 3.4 * k.size, on.z + Math.cos(ang) * 3.4 * k.size];
             }
             if (lash(k, arm, [on])) {
               setArm(arm, 'hold');

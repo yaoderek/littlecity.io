@@ -34,13 +34,42 @@ export interface Writhe {
   sides: number;
   sideSpeed: number;
   sidePhase: number;
-  /** A lean across, the same all along it. */
+  /** A lean across, the same all along it; a bow across, growing along it (a sweep's whip). */
   across: number;
+  bow: number;
+  /** Its bend from upright never past this (radians: lying on the water), before its tip's curl. */
+  cap: number;
   /** Seconds (the waves' clock). */
   t: number;
 }
 
-export const writheOf = (): Writhe => ({ lean: 0, bend: 0, curl: 0, sharp: 3, wave: 0, waves: 1, speed: 1, phase: 0, side: 0, sides: 1, sideSpeed: 1, sidePhase: 0, across: 0, t: 0 });
+export const writheOf = (): Writhe => ({ lean: 0, bend: 0, curl: 0, sharp: 3, wave: 0, waves: 1, speed: 1, phase: 0, side: 0, sides: 1, sideSpeed: 1, sidePhase: 0, across: 0, bow: 0, cap: 9, t: 0 });
+
+/** `out` = `a` eased toward `b` by `k`, every number of it (its waves keep `a`'s clock). */
+export function mixWrithe(out: Writhe, a: Readonly<Writhe>, b: Readonly<Writhe>, k: number): Writhe {
+  out.lean = a.lean + (b.lean - a.lean) * k;
+  out.bend = a.bend + (b.bend - a.bend) * k;
+  out.curl = a.curl + (b.curl - a.curl) * k;
+  out.sharp = a.sharp + (b.sharp - a.sharp) * k;
+  out.wave = a.wave + (b.wave - a.wave) * k;
+  out.waves = a.waves + (b.waves - a.waves) * k;
+  out.speed = a.speed + (b.speed - a.speed) * k;
+  out.phase = a.phase + (b.phase - a.phase) * k;
+  out.side = a.side + (b.side - a.side) * k;
+  out.sides = a.sides + (b.sides - a.sides) * k;
+  out.sideSpeed = a.sideSpeed + (b.sideSpeed - a.sideSpeed) * k;
+  out.sidePhase = a.sidePhase + (b.sidePhase - a.sidePhase) * k;
+  out.across = a.across + (b.across - a.across) * k;
+  out.bow = a.bow + (b.bow - a.bow) * k;
+  out.cap = a.cap + (b.cap - a.cap) * k;
+  out.t = a.t;
+  return out;
+}
+
+/** Copies a writhe. */
+export function copyWrithe(out: Writhe, a: Readonly<Writhe>): Writhe {
+  return mixWrithe(out, a, a, 0);
+}
 
 /** Standing from its foot (x, y, z), its face along `yaw` (the way (sin, cos) on the water), `len` long. */
 export function writhe(out: Spine, x: number, y: number, z: number, yaw: number, len: number, w: Readonly<Writhe>): void {
@@ -54,8 +83,8 @@ export function writhe(out: Spine, x: number, y: number, z: number, yaw: number,
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) / n;
     const th =
-      w.lean + w.bend * u + w.curl * Math.pow(u, w.sharp) + w.wave * (0.25 + u) * Math.sin(Math.PI * 2 * w.waves * u - w.speed * w.t + w.phase);
-    const ph = w.across + w.side * u * Math.sin(Math.PI * 2 * w.sides * u - w.sideSpeed * w.t + w.sidePhase);
+      Math.min(w.cap, w.lean + w.bend * u + w.wave * (0.25 + u) * Math.sin(Math.PI * 2 * w.waves * u - w.speed * w.t + w.phase)) + w.curl * Math.pow(u, w.sharp);
+    const ph = w.across + w.bow * u * u + w.side * u * Math.sin(Math.PI * 2 * w.sides * u - w.sideSpeed * w.t + w.sidePhase);
     const c = Math.cos(ph), sn = Math.sin(ph);
     const dx = c * Math.sin(th) * fx + sn * sx, dy = c * Math.cos(th), dz = c * Math.sin(th) * fz + sn * sz;
     const j = i * 3;
@@ -126,6 +155,11 @@ export function wrap(out: Spine, x: number, z: number, sea: number, sx: number, 
       out[j + 2] = sz + az * along + cz * rh * c;
     }
   }
+}
+
+/** Lays every joint past the `from`th that is under `y` on it (an arm lying along the water). */
+export function floor(out: Spine, y: number, from = 2): void {
+  for (let i = from * 3 + 1; i < out.length; i += 3) if (out[i]! < y) out[i] = y;
 }
 
 /** `out` = `a` eased toward `b` by `k` (0: a, 1: b). */

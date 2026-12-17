@@ -24,7 +24,7 @@ export const SKIN = mixColor(PALETTE.redDark, RAMPS.roof[4]!, 0.28);
 export const SKIN_DARK = mixColor(SKIN, PALETTE.ink, 0.22);
 const BELLY = RAMPS.wall[2]!;
 const SUCKER = mixColor(PALETTE.white, BELLY, 0.25);
-const IRIS = mixColor(PALETTE.yellow, RAMPS.roof[2]!, 0.25), PUPIL = PALETTE.ink;
+const IRIS = mixColor(PALETTE.yellow, PALETTE.redDark, 0.18), PUPIL = PALETTE.ink;
 const HORN = mixColor(PALETTE.ink, RAMPS.roof[4]!, 0.35);
 const MAW = mixColor(PALETTE.redDark, PALETTE.ink, 0.55);
 const GASH = mixColor(PALETTE.redDark, PALETTE.ink, 0.4), RAW = mixColor(PALETTE.redDark, PALETTE.white, 0.35);
@@ -134,11 +134,15 @@ export function headMesh(level: number): MeshData {
       b.push();
       b.translate(side * EYES.x, EYES.y, EYES.z);
       b.rotateY(side * EYES.out);
-      // A deep socket round the eye, and a heavy brow over it, low toward the middle: it frowns.
+      // A deep socket round the eye, and a heavy ridge of brow over it, low toward the middle: it frowns.
       b.setColor(dark).setInk('socket');
-      lump(b, 0, 0, -0.18, EYES.r * 1.18, EYES.r * 1.12, EYES.r * 0.85, { seg: 16, rings: 8 });
-      b.setColor(dark).setInk('brow');
-      tube(b, [[side * 0.62, EYES.r * 1.05, -0.05], [side * 0.08, EYES.r * 1.02, 0.34], [-side * 0.45, EYES.r * 0.62, 0.46]], [0.1, 0.17, 0.08], { seg: 9, capStart: true, capEnd: true });
+      lump(b, 0, 0, -0.18, EYES.r * 1.2, EYES.r * 1.14, EYES.r * 0.85, { seg: 16, rings: 8 });
+      b.push();
+      b.translate(-side * 0.05, EYES.r * 0.86, 0.08);
+      b.rotateZ(side * 0.38);
+      b.setColor(skin).setInk('brow');
+      lump(b, 0, 0, 0, EYES.r * 1.25, EYES.r * 0.42, EYES.r * 0.95, { seg: 14, rings: 6 });
+      b.pop();
       b.pop();
       // Ridges down its cheeks, under the eyes.
       b.setColor(dark).setInk('face');
@@ -152,7 +156,7 @@ export function headMesh(level: number): MeshData {
         const nx = Math.sin(a) * Math.cos(up), ny = Math.sin(up), nz = Math.cos(a) * Math.cos(up);
         b.push();
         b.translate(nx * 1.62, 0.32 + ny * 0.84, 0.15 + nz * 1.33);
-        dab(b, 0, 0, 0, 0.16 + 0.08 * hash(i, 1, level), [nx, ny, nz], 7, 0.02);
+        dab(b, 0, 0, 0, 0.16 + 0.08 * hash(i, 1, level), [nx, ny, nz], 7, 0.006);
         b.pop();
       }
     }
@@ -177,7 +181,7 @@ export function mantleMesh(level: number): MeshData {
       b.setColor(level > 0 && r > 0.2 ? blotchAt(level) : SKIN_DARK);
       b.push();
       b.translate(nx * 1.5, ny * 1.7, nz * 1.55);
-      dab(b, 0, 0, 0, r, [nx, ny, nz], 9, 0.02);
+      dab(b, -nx * 0.02, -ny * 0.02, -nz * 0.02, r, [nx, ny, nz], 9, 0.004);
       b.pop();
     }
     return b.build();
@@ -190,8 +194,10 @@ export function eyeMesh(): MeshData {
     const b = new MeshBuilder({ ink: 'kraken-eye' });
     b.setPattern(airborne(PATTERN.glow)).setColor(IRIS).setInk('eye');
     lump(b, 0, 0, 0, EYES.r, EYES.r, EYES.r * 0.82, { seg: 16, rings: 8 });
+    b.setColor(mixColor(IRIS, PALETTE.white, 0.45));
+    lump(b, 0, -0.02, EYES.r * 0.7, EYES.r * 0.62, EYES.r * 0.5, 0.06, { seg: 14, rings: 3, normal: [0, 0, 1] });
     b.setPattern(airborne(PATTERN.none)).setColor(PUPIL).setInk('pupil');
-    lump(b, 0, -0.02, EYES.r * 0.78, 0.36, 0.09, 0.06, { seg: 12, rings: 3, normal: [0, 0, 1] });
+    lump(b, 0, -0.02, EYES.r * 0.8, 0.3, 0.065, 0.05, { seg: 12, rings: 3, normal: [0, 0, 1] });
     b.setColor(PALETTE.white).setInk('glint');
     lump(b, -0.16, 0.2, EYES.r * 0.72, 0.07, 0.07, 0.04, { seg: 8, rings: 3, normal: [0, 0, 1] });
     return b.build();

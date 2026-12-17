@@ -40,7 +40,7 @@ import { addTodos } from '@/life/lights/todo';
 import { appView } from '@/life/lights/view';
 import { clamp01, easeIn, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
-import { ARM, blend, lay, rayOnSpine, spine, wrap, writhe, writheOf, type Spine, type Writhe } from './arm';
+import { ARM, blend, copyWrithe, floor, mixWrithe, rayOnSpine, spine, wrap, writhe, writheOf, type Spine, type Writhe } from './arm';
 import { cardState, drawCard, dropCard, type CardState } from './kraken.card';
 import { claimFlesh, type FleshHit } from './flesh';
 import lines from './kraken.lines';
@@ -82,6 +82,8 @@ interface ArmView {
   cut: Spine;
   at: number;
   w: Writhe;
+  w0: Writhe;
+  w1: Writhe;
   /** Its own clock (seconds: slower when hurt). */
   clock: number;
   phase: string;
@@ -109,6 +111,8 @@ interface HeadView {
   y: number;
   z: number;
   m: number[];
+  /** Its size as drawn. */
+  scale: number;
   shown: boolean;
   /** Seconds till its next lurch, and how far through one. */
   lurchIn: number;
@@ -148,6 +152,8 @@ interface State {
   aimEl: HTMLElement | null;
   inked: boolean;
   kr: Kraken | null;
+  /** An arm is slapping the water of its own (one at a time). */
+  slapping: boolean;
   /** Everything put away (nothing to draw till it is up again). */
   hidden: boolean;
   /** Scratch: a foot's footprint, a ray's hit. */
@@ -204,6 +210,8 @@ function armsFor(st: State, k: KrakenNow, t: number): void {
     cut: spine(),
     at: N,
     w: writheOf(),
+    w0: writheOf(),
+    w1: writheOf(),
     clock: a.i * 3.1,
     phase: '',
     taken: 0,
@@ -211,8 +219,8 @@ function armsFor(st: State, k: KrakenNow, t: number): void {
     slapAt: t + 5 + hash(a.i, k.n) * 5,
     slap: -1,
     wounds: [],
-    len: ARM.length * (0.9 + ((a.i * 37) % 10) / 45),
-    r: ARM.r * (0.95 + (a.i % 3) * 0.05),
+    len: ARM.length * k.size * (0.9 + ((a.i * 37) % 10) / 45),
+    r: ARM.r * k.size * (0.95 + (a.i % 3) * 0.05),
   }));
   st.n = k.n;
 }
@@ -276,8 +284,8 @@ function woundFrame(out: number[], m: number[], w: Wound, r: number): void {
 }
 
 /** Its standing writhe as it is now (hurt: slower, drooping, smaller), into `w`. */
-function idle(v: ArmView, a: Arm, k: KrakenNow, flinch: number, ph: number): Writhe {
-  const w = v.w, c = v.clock;
+function idle(w: Writhe, v: ArmView, a: Arm, k: KrakenNow, flinch: number, ph: number): Writhe {
+  const c = v.clock;
   const hurt = Math.min(1, a.taken / Math.max(1, k.armOf));
   w.t = c;
   w.lean = -0.12 + hurt * 0.3 + 0.09 * Math.sin(c * 0.5 + ph) - flinch * 0.7;
@@ -293,27 +301,60 @@ function idle(v: ArmView, a: Arm, k: KrakenNow, flinch: number, ph: number): Wri
   w.sides = 0.85;
   w.sideSpeed = 1.35;
   w.sidePhase = ph * 0.7;
-  w.across = 0.14 * Math.sin(c * 0.31 + ph) + flinch * 0.3 * Math.sin(c * 40);
+  w.across = 0.14 * Math.sin(c * 0.31 + ph) + flinch * 0.12 * Math.sin(c * 40);
+  w.bow = 0;
+  w.cap = 9;
+  return w;
+}
+
+/** A pose from its idle one: `w` (already idle) bent as told, its waves made `wave` big (the rest as idle). */
+function pose(w: Writhe, lean: number, bend: number, curl: number, wave: number, cap = 9, bow = 0, sharp = 3): Writhe {
+  w.lean = lean;
+  w.bend = bend;
+  w.curl = curl;
+  w.wave = wave;
+  w.side *= 0.3;
+  w.across = 0;
+  w.cap = cap;
+  w.bow = bow;
+  w.sharp = sharp;
   return w;
 }
 
 /** Its foot's height now (it rises and sinks; hurt, it sinks lower). */
 const footY = (v: ArmView, a: Arm, k: KrakenNow, ph: number): number => SEA_Y - 0.3 - 0.5 * (0.5 + 0.5 * Math.sin(v.clock * 0.33 + ph)) - 0.4 * Math.min(1, a.taken / Math.max(1, k.armOf));
 
+/** An angle eased toward another by k (the short way round). */
+const turnBy = (a: number, b: number, k: number): number => {
+  let d = b - a;
+  d -= Math.PI * 2 * Math.round(d / (Math.PI * 2));
+  return a + d * k;
+};
+
+/** Lying along the water (a slam come down, a slap): its bend from upright past level, its tip turned up. */
+const LIE = { lean: 0.95, bend: 2.4, curl: -0.9, cap: 1.62 } as const;
+
 /** Draws one arm as its rules say it is now. */
 function drawArm(st: State, v: ArmView, a: Arm, k: KrakenNow, her: { x: number; z: number }, t: number, dt: number): void {
-  const len = v.len;
   const hurt = Math.min(1, a.taken / Math.max(1, k.armOf));
   v.clock += dt * (1 - 0.3 * hurt);
   const ph = a.i * 1.7 + k.n;
   const since = k.t - a.hitAt;
   const flinch = since >= 0 && since < FLINCH ? Math.sin((since / FLINCH) * Math.PI) : 0;
   const s = v.s, p = a.pt;
+  if (a.phase === 'beaten' && v.phase !== 'beaten') {
+    // Severed about its middle: what is cut off kept as it stood.
+    v.cut.set(s);
+    v.at = Math.max(5, Math.min(N - 4, Math.round(N * (0.42 + 0.18 * hash(a.i, k.n)))));
+  }
   const y0 = footY(v, a, k, ph);
-  footOf(a, st.foot);
+  footOf(a, st.foot, k.size);
   const dir = st.foot.dir;
-  let shown = true;
-  let face = a.yaw;
+  const tremble = 0.035 * Math.sin(t * 31 + ph);
+  // Its pose: its idle writhe (w0) eased by `kk` into the phase's own (w1); its face turned from `y0w` to `y1w`; its
+  // foot raised by `lift`; laid flat on the water past its foot by `flat` (0 to 1) at `on` over the sea.
+  const w0 = idle(v.w0, v, a, k, flinch, ph), w1 = copyWrithe(v.w1, w0);
+  let kk = 0, yw = a.yaw, lift = 0, len = v.len, flat = 0, on = 0.06, shown = true;
   switch (a.phase) {
     case 'wait':
     case 'under':
@@ -323,113 +364,116 @@ function drawArm(st: State, v: ArmView, a: Arm, k: KrakenNow, her: { x: number; 
     case 'rise': {
       // Out of the water tip first, nearly straight, then bending over toward her as it stands.
       const e = easeOut(clamp01(p / KRAKEN.rise));
-      const y = y0 - (1 - e) * (len + 0.6);
-      writhe(v.b, a.x, y, a.z, a.yaw, len, idle(v, a, k, flinch, ph));
-      const w = v.w;
-      [w.lean, w.bend, w.curl, w.wave] = [0.04, 0.1, 0.4, 0.08];
-      writhe(v.a, a.x, y, a.z, a.yaw, len, w);
-      blend(s, v.a, v.b, easeInOut(clamp01((e - 0.3) / 0.7)));
+      lift = -(1 - e) * (len + 0.6);
+      pose(w1, 0.04, 0.1, 0.4, 0.08);
+      kk = 1 - easeInOut(clamp01((e - 0.3) / 0.7));
       break;
     }
     case 'up': {
-      writhe(s, a.x, y0, a.z, a.yaw, len, idle(v, a, k, flinch, ph));
-      // Now and then it slaps the water near itself (never while a warning is drawn).
-      if (v.slap < 0 && t >= v.slapAt && !k.attack && k.t > 4) v.slap = 0;
+      // Now and then it slaps the water near itself (one arm at a time, never while a warning is drawn).
+      if (v.slap < 0 && t >= v.slapAt && !k.attack && k.t > 4 && !st.slapping) {
+        v.slap = 0;
+        st.slapping = true;
+      }
       if (v.slap >= 0) {
         v.slap += dt;
         const u = v.slap;
-        const kk = u < 0.32 ? easeIn(u / 0.32) : u < 0.55 ? 1 : 1 - easeInOut(clamp01((u - 0.55) / 0.85));
-        const sd = a.yaw + (a.i % 2 === 0 ? 0.9 : -0.9);
-        lay(v.a, a.x, a.z, SEA_Y, sd, len * 0.62, 0.9, 0.05, 0.6, 0.05, v.clock);
-        blend(s, s, v.a, kk);
-        if (u - dt < 0.32 && u >= 0.32) {
-          const tx = a.x + Math.sin(sd) * len * 0.45, tz = a.z + Math.cos(sd) * len * 0.45;
-          splashAt(st.fx, st.stage, tx, tz, 0.8);
-          wakeRing(st.stage, tx, tz, 0.5, 3, 1.8);
+        kk = u < 0.3 ? easeIn(u / 0.3) : u < 0.55 ? 1 : 1 - easeInOut(clamp01((u - 0.55) / 0.9));
+        pose(w1, LIE.lean, LIE.bend, LIE.curl, 0.05, LIE.cap);
+        yw = a.yaw + (a.i % 2 === 0 ? 0.9 : -0.9);
+        flat = kk;
+        len *= 0.85;
+        if (u - dt < 0.3 && u >= 0.3) {
+          const tx = a.x + Math.sin(yw) * len * 0.6, tz = a.z + Math.cos(yw) * len * 0.6;
+          splash(st, tx, tz, 0.55);
+          wakeRing(st.stage, tx, tz, 0.5, 3.2, 1.8);
         }
-        if (u >= 1.4) {
+        if (u >= 1.45) {
           v.slap = -1;
-          v.slapAt = t + 6 + hash(a.i, Math.floor(t)) * 7;
+          st.slapping = false;
+          v.slapAt = t + 7 + hash(a.i, Math.floor(t)) * 7;
         }
-        if (kk > 0.5) face = sd;
       }
       break;
     }
-    case 'rear': {
+    case 'rear':
       // Reared back and tall over the spot, tip coiled, trembling as it gathers.
-      const e = easeInOut(clamp01(p / (KRAKEN.rear * 0.7)));
-      writhe(v.a, a.x, y0, a.z, a.yaw, len, idle(v, a, k, flinch, ph));
-      const w = v.w;
-      [w.lean, w.bend, w.curl, w.sharp, w.wave, w.waves, w.speed, w.side, w.across] = [-0.4 - flinch * 0.4, 0.3, 2.5, 2.5, 0.05 * clamp01(p / KRAKEN.rear), 2, 26, 0.06, 0];
-      writhe(v.b, a.x, y0 + 0.35, a.z, a.yaw, len * 1.08, w);
-      blend(s, v.a, v.b, e);
+      pose(w1, -0.42 - flinch * 0.4 + tremble * clamp01(p / KRAKEN.rear), 0.35, 2.6, 0.03, 9, 0, 2.5);
+      kk = easeInOut(clamp01(p / (KRAKEN.rear * 0.7)));
+      lift = 0.35 * kk;
+      len *= 1 + 0.08 * kk;
       break;
-    }
     case 'slam': {
+      // Whipped down from reared back to lying across the spot.
       const e = easeIn(clamp01(p / KRAKEN.slam));
-      const w = idle(v, a, k, 0, ph);
-      [w.lean, w.bend, w.curl, w.sharp, w.wave, w.side, w.across] = [-0.4, 0.3, 2.5, 2.5, 0, 0, 0];
-      writhe(v.a, a.x, y0 + 0.35, a.z, a.yaw, len * 1.08, w);
-      lay(v.b, a.x, a.z, SEA_Y, dir, Math.min(len * 0.95, st.foot.long), 1.0, 0.08, 0.35, 0, v.clock);
-      blend(s, v.a, v.b, e);
-      face = dir;
+      pose(w0, -0.42, 0.35, 2.6, 0.03, 9, 0, 2.5);
+      pose(w1, LIE.lean, LIE.bend, LIE.curl, 0.05, LIE.cap);
+      kk = e;
+      yw = dir;
+      lift = 0.35 * (1 - e);
+      len *= 1.08;
+      flat = e;
       break;
     }
     case 'lie':
-      lay(s, a.x, a.z, SEA_Y, dir, Math.min(len * 0.95, st.foot.long), 1.0, 0.08, 0.35 + 0.15 * Math.sin(v.clock * 4), 0.07, v.clock);
-      face = dir;
+      pose(w1, LIE.lean, LIE.bend, LIE.curl + 0.25 * Math.sin(v.clock * 4), 0.1, LIE.cap);
+      kk = 1;
+      yw = dir;
+      len *= 1.08;
+      flat = 1;
       break;
     case 'lift': {
       const e = easeInOut(clamp01(p / KRAKEN.lift));
-      const ad = a.aim ? Math.atan2(a.aim.x - a.x, a.aim.z - a.z) : a.yaw;
-      lay(v.a, a.x, a.z, SEA_Y, ad, Math.min(len * 0.95, a.aim ? Math.hypot(a.aim.x - a.x, a.aim.z - a.z) + 1.4 : len * 0.7), 1.0, 0.08, 0.35, 0.05, v.clock);
-      writhe(v.b, a.x, y0, a.z, a.yaw, len, idle(v, a, k, flinch, ph));
-      blend(s, v.a, v.b, e);
-      if (e < 0.5) face = ad;
+      pose(w1, LIE.lean, LIE.bend, LIE.curl, 0.08, LIE.cap);
+      kk = 1 - e;
+      yw = a.aim ? turnBy(Math.atan2(a.aim.x - a.x, a.aim.z - a.z), a.yaw, e) : a.yaw;
+      flat = 1 - e;
+      len *= 1 + 0.08 * (1 - e);
       break;
     }
     case 'coil': {
       // Coiled back low over the water, drawn round to where its sweep begins, trembling.
-      const e = easeInOut(clamp01(p / (KRAKEN.coil * 0.6)));
-      writhe(v.a, a.x, y0, a.z, a.yaw, len, idle(v, a, k, flinch, ph));
       const from = a.sweep?.from ?? a.yaw, to = a.sweep?.to ?? a.yaw;
       const turn = Math.sign(to - from) || 1;
-      lay(v.b, a.x, a.z, SEA_Y, from, len * 0.72, 1.3, 0.45 + 0.04 * Math.sin(t * 30), 0.9, 0.04, v.clock, -turn * 0.5);
-      blend(s, v.a, v.b, e);
-      face = e > 0.5 ? from : a.yaw;
+      kk = easeInOut(clamp01(p / (KRAKEN.coil * 0.6)));
+      pose(w1, 0.95 + tremble, 0.9, 2.1, 0.03, 1.45, -turn * 0.5);
+      yw = turnBy(a.yaw, from, kk);
+      lift = 0.2 * kk;
+      flat = kk;
+      on = 0.35;
       break;
     }
     case 'sweep': {
-      const sw = a.sweep;
-      const at = sw ? sw.at : a.yaw;
-      const turn = sw ? Math.sign(sw.to - sw.from) || 1 : 1;
       // Low along the water, its length trailing behind its swing like a whip.
+      const sw = a.sweep;
+      const turn = sw ? Math.sign(sw.to - sw.from) || 1 : 1;
       const e = clamp01(p / KRAKEN.sweep);
-      lay(s, a.x, a.z, SEA_Y, at, len * 0.97, 0.8, 0.3, 0.5, 0.06, v.clock, -turn * (0.55 - 0.45 * e));
-      face = at;
+      pose(w0, 0.95, 0.9, 2.1, 0.03, 1.45, -turn * 0.5);
+      pose(w1, 1.1, 1.4, -0.3, 0.06, 1.55, -turn * 0.7 * (1 - e));
+      kk = clamp01(p / 0.15);
+      yw = sw ? sw.at : a.yaw;
+      lift = 0.2;
+      flat = 1;
+      on = 0.3;
       // Spray thrown up along it as it goes.
-      if (Math.floor((p - dt) * 12) !== Math.floor(p * 12)) {
-        const u = 0.45 + 0.5 * hash(a.i, Math.floor(p * 12));
-        splashAt(st.fx, st.stage, a.x + Math.sin(at) * len * u, a.z + Math.cos(at) * len * u, 0.55);
+      if (Math.floor((p - dt) * 10) !== Math.floor(p * 10)) {
+        const u = 0.5 + 0.45 * hash(a.i, Math.floor(p * 10));
+        splash(st, a.x + Math.sin(yw) * len * u, a.z + Math.cos(yw) * len * u, 0.45);
       }
       break;
     }
-    case 'reach': {
+    case 'reach':
       // Tall and leaning out over the ship, its tip uncurled and open, trembling as it gathers.
-      const e = easeInOut(clamp01(p / (KRAKEN.reachOut * 0.7)));
-      writhe(v.a, a.x, y0, a.z, a.yaw, len, idle(v, a, k, flinch, ph));
-      const w = v.w;
-      [w.lean, w.bend, w.curl, w.sharp, w.wave, w.waves, w.speed, w.side, w.across] = [0.25 + 0.2 * e - flinch * 0.5, 0.55, -0.9, 2, 0.04, 2.2, 24, 0.08, 0];
-      writhe(v.b, a.x, y0 + 0.4, a.z, dir, len * 1.05, w);
-      blend(s, v.a, v.b, e);
-      face = dir;
+      kk = easeInOut(clamp01(p / (KRAKEN.reachOut * 0.7)));
+      pose(w1, 0.4 + 0.15 * kk - flinch * 0.5 + tremble, 0.6, -1.1, 0.03, 9, 0, 2);
+      yw = turnBy(a.yaw, dir, kk);
+      lift = 0.4 * kk;
+      len *= 1 + 0.05 * kk;
       break;
-    }
     case 'lash':
     case 'hold': {
       const hd = a.holds;
-      const sx = hd ? a.x + Math.sin(hd.ang) * hd.r : a.aim?.x ?? a.x, sz = hd ? a.z + Math.cos(hd.ang) * hd.r : a.aim?.z ?? a.z;
-      const at = a.aim ?? { x: sx, z: sz };
+      const at = a.aim ?? { x: a.x + Math.sin(a.yaw) * 3, z: a.z + Math.cos(a.yaw) * 3 };
       const kind = hd?.craft.kind ?? 'first';
       const [long, beam] = drawnHullOf(kind as Parameters<typeof drawnHullOf>[0]);
       const heading = hd?.heading ?? (Math.atan2(-(at.x - a.x), -(at.z - a.z)) * 180) / Math.PI + 90;
@@ -438,53 +482,63 @@ function drawArm(st: State, v: ArmView, a: Arm, k: KrakenNow, her: { x: number; 
       wrap(v.b, a.x, a.z, SEA_Y, at.x, at.z, heading, long, beam, len * 1.05, sq, v.clock);
       if (a.phase === 'lash') {
         // Whipped out from its reach onto her.
-        const w = idle(v, a, k, 0, ph);
-        [w.lean, w.bend, w.curl, w.sharp, w.wave, w.side, w.across] = [0.45, 0.55, -0.9, 2, 0, 0.08, 0];
-        writhe(v.a, a.x, y0 + 0.4, a.z, dir, len * 1.05, w);
+        writhe(v.a, a.x, y0 + 0.4, a.z, Math.atan2(at.x - a.x, at.z - a.z), len * 1.05, pose(w1, 0.55, 0.6, -1.1, 0, 9, 0, 2));
         blend(s, v.a, v.b, easeIn(clamp01(p / KRAKEN.lash)));
       } else s.set(v.b);
-      face = Math.atan2(at.x - a.x, at.z - a.z);
+      yw = Math.atan2(at.x - a.x, at.z - a.z);
+      kk = -1;
       break;
     }
     case 'dive': {
       const e = easeIn(clamp01(p / KRAKEN.dive));
-      const w = idle(v, a, k, 0, ph);
-      w.curl += e * 2;
-      writhe(s, a.x, y0 - e * (len + 0.6), a.z, a.yaw, len, w);
+      w1.curl += 2;
+      kk = e;
+      lift = -e * (len + 0.6);
       break;
     }
     case 'beaten': {
       // Severed: the stump curls down and sinks, thrashing; what was cut off topples onto the water and slips under.
       const e = clamp01(p / KRAKEN.beaten);
       const shud = 0.14 * Math.sin(p * 32) * (1 - e);
-      const w = idle(v, a, k, 0, ph);
-      [w.lean, w.bend, w.curl, w.sharp, w.wave, w.across] = [-0.2 + shud, 0.9, 2.2 + e * 2.5, 2, 0.05, shud * 0.6];
-      writhe(s, a.x, y0 - easeIn(e) * (len * 0.5 + 0.8), a.z, a.yaw, len, w);
-      const cut = v.at;
-      // (The cut-off part, from the cut as it was: toppling about the cut, falling, lying, sinking.)
-      const j0 = cut * 3, px = v.cut[j0]!, py = v.cut[j0 + 1]!, pz = v.cut[j0 + 2]!;
-      const tx = v.cut[N * 3]! - px, tz = v.cut[N * 3 + 2]! - pz, tl = Math.hypot(tx, tz) || 1;
-      // (Axis of its fall: level, square to the way it leaned.)
-      const kx = tz / tl, kz = -tx / tl;
-      const ang = Math.min(1.5, easeIn(clamp01(e * 2.4)) * 1.5);
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      const drop = Math.min(py - SEA_Y + 0.6, 9 * (e * KRAKEN.beaten * 0.5) ** 2);
-      const floor = SEA_Y + 0.1 - Math.max(0, e - 0.5) * 3.2;
-      for (let i = cut; i <= N; i++) {
-        const j = i * 3;
-        const rx = v.cut[j]! - px, ry = v.cut[j + 1]! - py, rz = v.cut[j + 2]! - pz;
-        // Rodrigues about (kx, 0, kz).
-        const kdot = kx * rx + kz * rz;
-        const cx = 0 * rz - kz * ry, cy = kz * rx - kx * rz, cz = kx * ry - 0 * rx;
-        const qx = rx * ca + cx * sa + kx * kdot * (1 - ca), qy = ry * ca + cy * sa, qz = rz * ca + cz * sa + kz * kdot * (1 - ca);
-        s[j] = px + qx + Math.sin(p * 9 + i) * 0.04 * (1 - e);
-        s[j + 1] = Math.max(floor, py + qy - drop);
-        s[j + 2] = pz + qz;
-      }
+      pose(w1, -0.2 + shud, 0.9, 2.2 + e * 2.5, 0.05, 9, 0, 2);
+      kk = 1;
+      lift = -easeIn(e) * (len * 0.5 + 0.8);
       break;
     }
     default:
       shown = false;
+  }
+  if (shown && kk >= 0) {
+    writhe(s, a.x, y0 + lift, a.z, kk > 0 && kk < 1 ? turnBy(a.yaw, yw, kk) : kk >= 1 ? yw : a.yaw, len, kk > 0 ? mixWrithe(v.w, w0, w1, kk) : w0);
+    if (a.phase === 'slam' || a.phase === 'lie' || a.phase === 'lift' || a.phase === 'sweep' || a.phase === 'coil' || (a.phase === 'up' && flat > 0)) {
+      // Laid along the water past its foot (eased in as it comes down).
+      if (flat >= 1) floor(s, SEA_Y + on);
+      else if (flat > 0) for (let i = 7; i < s.length; i += 3) if (s[i]! < SEA_Y + on) s[i] = s[i]! + (SEA_Y + on - s[i]!) * flat;
+    }
+  }
+  const face = shown && (a.phase === 'up' ? flat > 0.5 : kk >= 0.5 || kk < 0) ? yw : a.yaw;
+  if (a.phase === 'beaten') {
+    const cut = v.at;
+    const e = clamp01(p / KRAKEN.beaten);
+    // (The cut-off part, from the cut as it was: toppling about the cut, falling, lying, sinking.)
+    const j0 = cut * 3, px = v.cut[j0]!, py = v.cut[j0 + 1]!, pz = v.cut[j0 + 2]!;
+    const tx = v.cut[N * 3]! - px, tz = v.cut[N * 3 + 2]! - pz, tl = Math.hypot(tx, tz) || 1;
+    // (Axis of its fall: level, square to the way it leaned.)
+    const kx = tz / tl, kz = -tx / tl;
+    const ang = Math.min(1.5, easeIn(clamp01(e * 2.6)) * 1.5);
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const drop = Math.min(py - SEA_Y + 0.6, 9 * (e * KRAKEN.beaten * 0.5) ** 2);
+    const fl = SEA_Y + 0.1 - Math.max(0, e - 0.62) * 4.5;
+    for (let i = cut; i <= N; i++) {
+      const j = i * 3;
+      const rx = v.cut[j]! - px, ry = v.cut[j + 1]! - py, rz = v.cut[j + 2]! - pz;
+      // Rodrigues about (kx, 0, kz).
+      const kdot = kx * rx + kz * rz;
+      const cx = -kz * ry, cy = kz * rx - kx * rz, cz = kx * ry;
+      s[j] = px + rx * ca + cx * sa + kx * kdot * (1 - ca) + Math.sin(p * 9 + i) * 0.04 * (1 - e);
+      s[j + 1] = Math.max(fl, py + ry * ca + cy * sa - drop);
+      s[j + 2] = pz + rz * ca + cz * sa + kz * kdot * (1 - ca);
+    }
   }
   // The hurt it is drawn at.
   relevel(st, v, k, a, levelOf(a.taken, k.armOf));
@@ -522,21 +576,19 @@ function drawArm(st: State, v: ArmView, a: Arm, k: KrakenNow, her: { x: number; 
   if (a.phase !== v.phase) {
     if ((a.phase === 'rise' && p < 0.3) || a.phase === 'dive') {
       // Breaking the water: a splash and a ring.
-      splashAt(st.fx, st.stage, a.x, a.z, 1.0);
+      splash(st, a.x, a.z, 1.0);
       wakeRing(st.stage, a.x, a.z, 0.6, 3.4, 2.2);
     }
     if (a.phase === 'slam' || a.phase === 'sweep' || a.phase === 'lash') v.slap = -1;
     if (a.phase === 'beaten') {
-      // Severed where the ball struck last (about its middle): the cut-off part as it stood, a swirl of its ink.
-      v.cut.set(s);
-      v.at = Math.max(5, Math.min(N - 4, Math.round(N * (0.42 + 0.18 * hash(a.i, k.n)))));
+      // Severed: a spray at the cut, a swirl of its ink.
       const j = v.at * 3;
       spray(st, s[j]!, s[j + 1]!, s[j + 2]!, 10);
       for (let i = 0; i < 5; i++) {
         const ang = i * 1.3 + a.i, rr = 0.6 + i * 0.35;
         inkPuff(st, a.x + Math.sin(ang) * rr, a.z + Math.cos(ang) * rr, 1.1 + i * 0.15, 2.6 + i * 0.3, 0.9);
       }
-      splashAt(st.fx, st.stage, a.x, a.z, 1.2);
+      splash(st, a.x, a.z, 1.2);
       wakeRing(st.stage, a.x, a.z, 0.8, 3.8, 2.6);
     }
     v.phase = a.phase;
@@ -544,8 +596,8 @@ function drawArm(st: State, v: ArmView, a: Arm, k: KrakenNow, her: { x: number; 
   if (a.phase === 'beaten' && p - dt < 0.45 * KRAKEN.beaten && p >= 0.45 * KRAKEN.beaten) {
     // What was cut off slaps the water.
     const j = N * 3;
-    splashAt(st.fx, st.stage, v.s[j]!, v.s[j + 2]!, 1.1);
-    splashAt(st.fx, st.stage, (v.s[j]! + a.x) / 2, (v.s[j + 2]! + a.z) / 2, 0.8);
+    splash(st, v.s[j]!, v.s[j + 2]!, 1.1);
+    splash(st, (v.s[j]! + a.x) / 2, (v.s[j + 2]! + a.z) / 2, 0.8);
     wakeRing(st.stage, v.s[j]!, v.s[j + 2]!, 0.8, 3.2, 2.2);
   }
   if (a.taken !== v.taken) {
@@ -563,6 +615,9 @@ function drawArm(st: State, v: ArmView, a: Arm, k: KrakenNow, her: { x: number; 
     v.taken = a.taken;
   }
 }
+
+/** A splash of the shared kind, a little smaller (its arms make many). */
+const splash = (st: State, x: number, z: number, size: number): void => splashAt(st.fx, st.stage, x, z, size * 0.7);
 
 /** A spray off its skin where a ball strikes: dark drops of its ink and pale water thrown out and falling into the sea. */
 function spray(st: State, x: number, y: number, z: number, n: number): void {
@@ -616,6 +671,7 @@ function headView(st: State): HeadView {
     y: 0,
     z: 0,
     m: new Array<number>(16).fill(0),
+    scale: HEAD,
     shown: false,
     lurchIn: 4,
     lurch: -1,
@@ -638,7 +694,7 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
   const bob = 0.07 * Math.sin(t * 1.3 + k.n);
   switch (h.phase) {
     case 'lurk': {
-      open = 0.12 + 0.08 * breath;
+      open = 0.22 + 0.1 * breath;
       // A lurch now and then: thrown forward at her a moment, beak snapping.
       hv.lurchIn -= dt;
       if (hv.lurch < 0 && hv.lurchIn <= 0) hv.lurch = 0;
@@ -745,9 +801,12 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
     hv.mantle = st.stage.spawnMesh(mantleMesh(level), HIDDEN);
   }
   lean += up * 0.2 + flinch * 0.3;
-  const y = SEA_Y - EYES.y * HEAD + 0.5 + up * 2.6 + dy + bob;
+  // (Lurking, its beak just over the water, its eyes well up out of it.)
+  const size = HEAD * k.size;
+  const y = SEA_Y + 0.2 - JAW.y * size + up * 2.2 * k.size + dy * k.size + bob;
   const m = hv.m;
-  fly(h.x, y, h.z, h.yaw, lean, 0.05 * Math.sin(t * 0.6 + k.n), HEAD, m);
+  fly(h.x, y, h.z, h.yaw, lean, 0.05 * Math.sin(t * 0.6 + k.n), size, m);
+  hv.scale = size;
   hv.head.setMatrix(m);
   // Its mantle breathes (harder after a lunge, swelled before it spits).
   const b = 1 + 0.045 * breath + swell;
@@ -762,7 +821,8 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
   off -= Math.PI * 2 * Math.round(off / (Math.PI * 2));
   const turn = Math.max(-0.45, Math.min(0.45, off));
   const blink = Math.max(0, Math.sin(t * 0.37 + k.n * 2.1) - 0.985) / 0.015;
-  const close = Math.max(shut, blink, flinch * 0.7);
+  // (Its lids always half down over the gold: hooded, watching.)
+  const close = Math.max(0.07, shut, blink, flinch * 0.7);
   for (let i = 0; i < 2; i++) {
     const side = i === 0 ? -1 : 1;
     mulInto(st.m3, m, fly(side * EYES.x, EYES.y, EYES.z, side * EYES.out * 0.5 + turn, 0.12, 0, 1, st.m2));
@@ -770,7 +830,7 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
     hv.eyes[i]!.setParams(1);
     if (close < 0.04) hv.lids[i]!.setMatrix(HIDDEN);
     else {
-      mulInto(st.m3, m, fly(side * EYES.x, EYES.y, EYES.z, side * EYES.out, 1.5 * (1 - close), 0, 1, st.m2));
+      mulInto(st.m3, m, fly(side * EYES.x, EYES.y, EYES.z, side * EYES.out, 2.2 * (1 - close), 0, 1, st.m2));
       hv.lids[i]!.setMatrix(st.m3);
     }
   }
@@ -796,16 +856,16 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
   // ── the water round it ──
   if (h.phase !== hv.phase) {
     if (h.phase === 'surface' || h.phase === 'rise') {
-      splashAt(st.fx, st.stage, h.x, h.z, 1.7);
+      splash(st, h.x, h.z, 1.7);
       wakeRing(st.stage, h.x, h.z, 1.5, 3.2, 2.6);
     }
     if (h.phase === 'duck' || h.phase === 'dive') {
-      splashAt(st.fx, st.stage, h.x, h.z, 1.4);
+      splash(st, h.x, h.z, 1.4);
       inkPuff(st, h.x, h.z, 1.8, 2.6, 0.7);
     }
     if (h.phase === 'sink') {
       for (let i = 0; i < 4; i++) inkPuff(st, h.x + Math.sin(i * 1.6) * 1.2, h.z + Math.cos(i * 1.6) * 1.2, 1.8, 3.2, 0.9);
-      splashAt(st.fx, st.stage, h.x, h.z, 1.9);
+      splash(st, h.x, h.z, 1.9);
       wakeRing(st.stage, h.x, h.z, 1.6, 3.6, 3);
     }
     hv.phase = h.phase;
@@ -815,12 +875,12 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
   if (hv.foam > (h.phase === 'lunge' ? 0.08 : 0.7)) {
     hv.foam = 0;
     wakeRing(st.stage, h.x, h.z, 1.3, 1.9, 1.5);
-    if (h.phase === 'lunge') splashAt(st.fx, st.stage, h.x + Math.sin(h.yaw) * 1.6, h.z + Math.cos(h.yaw) * 1.6, 0.9);
+    if (h.phase === 'lunge') splash(st, h.x + Math.sin(h.yaw) * 1.6, h.z + Math.cos(h.yaw) * 1.6, 0.9);
   }
   // Swells pushed out from it, slow and wide.
-  if (hv.swell > 2.4) {
+  if (hv.swell > 3.2) {
     hv.swell = 0;
-    wakeRing(st.stage, h.x, h.z, 2.2, 5, 4);
+    wakeRing(st.stage, h.x, h.z, 1.8 * k.size, 3.2, 3.6);
   }
   hv.x = h.x;
   hv.y = y;
@@ -852,15 +912,15 @@ function drawWarnings(st: State, k: KrakenNow): void {
   for (const a of k.arms) {
     if ((a.phase === 'rear' || a.phase === 'slam') && a.aim) {
       const k0 = a.phase === 'slam' ? 1 : clamp01(a.pt / KRAKEN.rear);
-      i = ring(st, i, a.aim.x, a.aim.z, RING.wide + (RING.tight - RING.wide) * easeInOut(k0), 32, false);
+      i = ring(st, i, a.aim.x, a.aim.z, (RING.wide + (RING.tight - RING.wide) * easeInOut(k0)) * Math.sqrt(k.size), 32, false);
     } else if ((a.phase === 'reach' || a.phase === 'lash') && a.aim) {
       const k0 = a.phase === 'lash' ? 1 : clamp01(a.pt / KRAKEN.reachOut);
-      i = ring(st, i, a.aim.x, a.aim.z, RING.hooks + (RING.held - RING.hooks) * easeInOut(k0), 24, true, k.t * 0.8);
+      i = ring(st, i, a.aim.x, a.aim.z, (RING.hooks + (RING.held - RING.hooks) * easeInOut(k0)) * Math.sqrt(k.size), 24, true, k.t * 0.8);
     } else if ((a.phase === 'coil' || a.phase === 'sweep') && a.sweep) {
       const sw = a.sweep;
       // The arc it will sweep, drawn round from where it begins (as it coils), at its reach and half of it.
       const drawn = a.phase === 'sweep' ? 1 : easeOut(clamp01(a.pt / (KRAKEN.coil * 0.8)));
-      for (const [rad, n] of [[KRAKEN.sweepReach, 20], [KRAKEN.sweepReach * 0.55, 10]] as const) {
+      for (const [rad, n] of [[KRAKEN.sweepReach * k.size, 20], [KRAKEN.sweepReach * k.size * 0.55, 10]] as const) {
         for (let j = 0; j < n; j++) {
           const u0 = j / n, u1 = (j + 0.75) / n;
           if (u0 > drawn) break;
@@ -874,7 +934,7 @@ function drawWarnings(st: State, k: KrakenNow): void {
   if ((h.phase === 'gather' || h.phase === 'lunge') && h.lane) {
     const l = h.lane;
     const dx = l.x1 - l.x0, dz = l.z1 - l.z0, d = Math.hypot(dx, dz) || 1;
-    const sx = (dz / d) * KRAKEN.lane, sz = (-dx / d) * KRAKEN.lane;
+    const sx = (dz / d) * KRAKEN.lane * k.size, sz = (-dx / d) * KRAKEN.lane * k.size;
     const drawn = h.phase === 'lunge' ? 1 : easeOut(clamp01(h.pt / (KRAKEN.gather * 0.7)));
     const n = Math.max(3, Math.min(10, Math.round(d / 1.1)));
     for (let j = 0; j < n; j++) {
@@ -882,7 +942,7 @@ function drawWarnings(st: State, k: KrakenNow): void {
       if (u0 > drawn) break;
       for (const side of [-1, 1]) stroke(st, i++, l.x0 + dx * u0 + sx * side, l.z0 + dz * u0 + sz * side, l.x0 + dx * u1 + sx * side, l.z0 + dz * u1 + sz * side);
     }
-    if (drawn >= 1) i = ring(st, i, l.x1, l.z1, KRAKEN.lane, 14, false);
+    if (drawn >= 1) i = ring(st, i, l.x1, l.z1, KRAKEN.lane * k.size, 14, false);
   }
   for (; i < st.strokes.length; i++) st.strokes[i]!.setMatrix(HIDDEN);
 }
@@ -998,21 +1058,21 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
       case 'hit':
         st.hit = true;
         if (tl.part === -1 && st.head?.shown) {
-          spray(st, st.head.x, st.head.y + 1.6, st.head.z, 10);
+          spray(st, st.head.x, st.head.y + 1.1 * st.head.scale, st.head.z, 10);
           inkPuff(st, tl.x, tl.z, 1.7, 2.2, 0.6);
         }
         break;
       case 'grab':
         caption(st, lines.line(tl.helm ? 'kraken.grab' : 'kraken.grabbed'));
-        splashAt(st.fx, st.stage, tl.x, tl.z, 1.4);
+        splash(st, tl.x, tl.z, 1.4);
         wakeRing(st.stage, tl.x, tl.z, 1.1, 3, 2);
         break;
       case 'squeeze':
         splintersAt(st.fx, tl.x, tl.z, 5, SEA_Y + 0.7);
-        splashAt(st.fx, st.stage, tl.x, tl.z, 0.9);
+        splash(st, tl.x, tl.z, 0.9);
         break;
       case 'loose':
-        splashAt(st.fx, st.stage, tl.x, tl.z, 1.2);
+        splash(st, tl.x, tl.z, 1.2);
         break;
       case 'ink': {
         // Spat at her: a jet of its ink from its maw, falling over her as a dark cloud on the water.
@@ -1032,21 +1092,21 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
       }
       case 'bite':
         splintersAt(st.fx, tl.x, tl.z, 9, SEA_Y + 0.6);
-        splashAt(st.fx, st.stage, tl.x, tl.z, 1.6);
+        splash(st, tl.x, tl.z, 1.6);
         wakeRing(st.stage, tl.x, tl.z, 1.2, 3.4, 2.4);
         break;
       case 'blow': {
         // A ship of hers struck: her splinters fly, and the sea leaps where it fell.
-        splashAt(st.fx, st.stage, tl.x, tl.z, 1.5);
+        splash(st, tl.x, tl.z, 1.5);
         splintersAt(st.fx, tl.x, tl.z, 6, SEA_Y + 0.6);
         wakeRing(st.stage, tl.x, tl.z, 1, 3.4, 2.2);
         break;
       }
       case 'miss': {
         // Across the water: splashes down its length, and a ring.
-        splashAt(st.fx, st.stage, tl.x, tl.z, 1.6);
+        splash(st, tl.x, tl.z, 1.1);
         const a = tl.part !== undefined && tl.part >= 0 ? k?.arms[tl.part] : null;
-        if (a) for (const u of [0.45, 0.75]) splashAt(st.fx, st.stage, a.x + (tl.x - a.x) * u, a.z + (tl.z - a.z) * u, 0.9);
+        if (a) for (const u of [0.45, 0.75]) splash(st, a.x + (tl.x - a.x) * u, a.z + (tl.z - a.z) * u, 0.6);
         wakeRing(st.stage, tl.x, tl.z, 1.1, 3.6, 2.4);
         break;
       }
@@ -1099,6 +1159,7 @@ export default defineSystem<State>({
       aimEl: null,
       inked: false,
       kr: null,
+      slapping: false,
       hidden: false,
       foot: { dir: 0, long: 0 },
       ray: { x: 0, y: 0, z: 0, t: 0 },
@@ -1121,9 +1182,19 @@ export default defineSystem<State>({
       drawInked(st, false);
       return;
     }
-    // (The page handle, for scripts and tests: `window.__lc.kraken`, its rules' api.)
+    // (The page handle, for scripts and tests: `window.__lc.kraken`, its rules' api; `krakenAt(part)`, where an arm's
+    // middle (its `i`) or its head (-1) is on the screen now.)
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
-    if (lc && lc.kraken !== kr) lc.kraken = kr;
+    if (lc && lc.kraken !== kr) {
+      lc.kraken = kr;
+      lc.krakenAt = (part: number): readonly [number, number] | null => {
+        const view = appView();
+        if (!view?.worldToScreen) return null;
+        const v = part >= 0 ? st.arms[part] : null;
+        const at: [number, number, number] | null = v ? [v.s[18]!, v.s[19]!, v.s[20]!] : st.head?.shown ? [st.head.x, st.head.y + 0.7 * st.head.scale, st.head.z] : null;
+        return at ? seenOnScreen(view as Parameters<typeof seenOnScreen>[0], at) : null;
+      };
+    }
     // The Missions row while it is up (the logbook's hook).
     st.untodo ??= addTodos(st.stage, () => (kr.now && kr.now.ending === null ? [{ id: 'kraken', text: lines.line('kraken.mission'), picture: 'cannon', at: { x: kr.now.head.x, z: kr.now.head.z }, hint: lines.line('kraken.hint') }] : []));
     const k = kr.now;
@@ -1177,13 +1248,13 @@ function fleshAt(st: State): (x: number, z: number) => boolean {
       const kk = st.kr?.now;
       if (!kk) return false;
       const h = kk.head;
-      if (Math.hypot(x - h.x, z - h.z) <= KRAKEN.headR + 0.6 && (headUp(h) || h.phase === 'sink' || h.phase === 'duck')) return true;
+      if (Math.hypot(x - h.x, z - h.z) <= KRAKEN.headR * kk.size + 0.6 && (headUp(h) || h.phase === 'sink' || h.phase === 'duck')) return true;
       for (const a of kk.arms) {
         if (!armStands(a) && a.phase !== 'beaten') continue;
-        footOf(a, st.foot);
+        footOf(a, st.foot, kk.size);
         const fx = Math.sin(st.foot.dir), fz = Math.cos(st.foot.dir);
         const along = (x - a.x) * fx + (z - a.z) * fz, across = Math.abs((x - a.x) * fz - (z - a.z) * fx);
-        if (along >= -1 && along <= st.foot.long + 1 && across <= KRAKEN.armR + 1) return true;
+        if (along >= -1 && along <= st.foot.long + 1 && across <= KRAKEN.armR * kk.size + 1) return true;
       }
       return false;
     };
@@ -1216,7 +1287,7 @@ function fleshRay(st: State): Parameters<typeof claimFlesh>[2] {
       // Its head: a ball round its middle.
       const hv = st.head;
       if (hv?.shown && headUp(kk.head)) {
-        const cx = hv.x, cy = hv.y + 0.6 * HEAD, cz = hv.z, r = 1.55 * HEAD;
+        const cx = hv.x, cy = hv.y + 0.6 * hv.scale, cz = hv.z, r = 1.55 * hv.scale;
         const wx = ox - cx, wy = oy - cy, wz = oz - cz;
         const a = dx * dx + dy * dy + dz * dz, b = 2 * (wx * dx + wy * dy + wz * dz), c = wx * wx + wy * wy + wz * wz - r * r;
         const disc = b * b - 4 * a * c;

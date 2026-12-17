@@ -355,7 +355,15 @@ describe('the kraken', () => {
     expect(k.head.phase).toBe('up');
     const wr = contentOf(s.e, wreckage)!;
     expect(wr.afloat.length).toBe(0);
-    for (let i = k.head.taken; i < k.head.of; i++) expect(strikeFoe(s.ctx(), headId(k.n))).toBe(true);
+    // (A ball a time: two falling together count once.)
+    expect(strikeFoe(s.ctx(), headId(k.n))).toBe(true);
+    const was = k.head.taken;
+    strikeFoe(s.ctx(), headId(k.n));
+    expect(k.head.taken).toBe(was);
+    for (let i = k.head.taken; i < k.head.of; i++) {
+      s.run(KRAKEN.headGap + 0.1);
+      expect(strikeFoe(s.ctx(), headId(k.n))).toBe(true);
+    }
     expect(k.ending).toBe('won');
     expect(s.k.won).toBe(1);
     expect(wr.afloat.length).toBe(KRAKEN.firstHoard.pieces);
@@ -375,6 +383,7 @@ describe('the kraken', () => {
     const s = sea();
     const k = standing(s);
     for (let i = 0; i < KRAKEN.head; i++) {
+      s.run(0.5);
       for (let t = 0; t < 10 && !headUp(k.head); t += 0.1) s.run(0.1);
       strikeFoe(s.ctx(), headId(k.n));
     }
@@ -388,7 +397,10 @@ describe('the kraken', () => {
     const k = standing(u);
     severAll(u);
     u.run(KRAKEN.headRise + 0.3);
-    for (let i = k.head.taken; i < k.head.of; i++) strikeFoe(u.ctx(), headId(k.n));
+    for (let i = k.head.taken; i < k.head.of; i++) {
+      u.run(KRAKEN.headGap + 0.1);
+      strikeFoe(u.ctx(), headId(k.n));
+    }
     expect(u.k.won).toBe(2);
     expect(contentOf(u.e, wreckage)!.afloat.length).toBe(KRAKEN.hoard.pieces);
     expect(u.k.told.some((x) => x.what === 'hide')).toBe(false);
@@ -399,7 +411,7 @@ describe('the kraken', () => {
     claimShips(s.ctx(), 'test', () => [{ craft: { kind: 'galleon', ship: 7 }, x: s.her.x - 3, z: s.her.z + 3, heading: 0 }]);
     const k = standing(s);
     expect(k.arms.length).toBe(KRAKEN.arms + 1);
-    expect(k.head.of).toBeGreaterThan(KRAKEN.head * 2);
+    expect(k.head.of).toBeGreaterThan(KRAKEN.head + 4);
     expect(k.armOf).toBeGreaterThan(KRAKEN.arm);
   });
 
