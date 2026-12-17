@@ -99,6 +99,11 @@ export interface Ghost {
   refuse?: CellKey;
   /** Empire, over the mist while pressed: the refused cell as a soft red tint on its floor, not the wire frame. */
   refuseSoft?: boolean;
+  /**
+   * (Sea 31) Empire: the shown pieces wear the moving parts life hangs on them (a Windmill's cap and sails, drawn as
+   * actors at its 'mill-hub', so its ghost was a faint white stub). Free build never sets it: its ghost is as it was.
+   */
+  dress?: boolean;
 }
 
 export interface ViewStats {

@@ -1139,6 +1139,8 @@ export function createInterface(host: InterfaceHost): Interface {
       if (misted) next = pressing ? { ...misted, refuseSoft: true } : null;
     }
     if (next === null && ghost === null) return;
+    // (Sea 31) Empire: a piece's moving parts are in its ghost too (a Windmill's sails: before, a faint white stub).
+    if (lightsUi && next && next.show.length > 0) next = { ...next, dress: true };
     ghost = next;
     view.setGhost(next);
   };
