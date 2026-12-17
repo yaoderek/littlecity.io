@@ -180,6 +180,13 @@ export function setWheelAct(stage: LifeStage, act: (() => void) | null): void {
   else wheelActs.delete(stage);
 }
 
+/** (Sea 29) The ship of hers glowing under the pointer now, by stage (the ship's card's hover card and right click). */
+const hoveredBy = new WeakMap<LifeStage, 'first' | number>();
+/** (Sea 29) The ship of hers glowing under the pointer in the builder's view (null: none). */
+export function hoveredShip(stage: LifeStage): 'first' | number | null {
+  return hoveredBy.get(stage) ?? null;
+}
+
 const sea = (): { takeHelm?(): boolean } | null | undefined => (globalThis as { __lc?: { sea?: { takeHelm?(): boolean } | null } }).__lc?.sea;
 const takeTheHelm = (): void => void sea()?.takeHelm?.();
 
@@ -304,6 +311,7 @@ export class PierHelms {
       );
     }
     const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
+    if (stage) hoveredBy.delete(stage);
     if (off || !voyage || !layer || !stage) {
       this.drawn = [];
       this.hovered = null;
@@ -357,6 +365,8 @@ export class PierHelms {
     const hit = ray ? this.at({ x: ray.origin[0], y: ray.origin[1], z: ray.origin[2] }, { x: ray.dir[0], y: ray.dir[1], z: ray.dir[2] }) : null;
     const pointed = hit ? this.drawn[hit.i]! : null;
     this.hovered = pointed?.take ?? null;
+    // (Sea 29) Who she is, for her hover card and a right click: the voyage's own craft is the first boat or her ship.
+    if (pointed) hoveredBy.set(stage, pointed.who === 'wheel' ? (voyage.craft.kind === 'first' || voyage.craft.ship === null ? 'first' : voyage.craft.ship) : pointed.who);
     this.paint(layer, pointed?.s ?? null, pointed ? String(pointed.who) : '');
   }
 

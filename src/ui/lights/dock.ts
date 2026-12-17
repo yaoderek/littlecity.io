@@ -1,40 +1,63 @@
-// The dock card (Slice 05): her ships' upgrades and her fleet. Owner: Ships.
+// The ship's card (Sea 29; Slice 05's dock card): one ship's own management, her equipment's Shop, and her fleet.
+// Owner: Sea.
 //
-// A click on a dock where a ship of hers lies (src/life/lights/ships/dock.ts) opens it on that ship; the shipyard's
-// card's "Your fleet" opens it on Fleet. The shipyard's card's manner and sizes (./shipyard.ts): the same frame,
-// fonts and buttons, never bigger. Two tabs in its title:
+// Derek, 2026-12-16: "Shipyards should be only for building boats; upgrading boats should be done from clicking on a
+// boat … it would pull up its attributes and then you can upgrade all of them … Individual boat management should be
+// its own thing." "Upgrades should be very obvious, clear and satisfying, really intuitive."
 //
-//   Upgrades   her hull drawn, her name and her kind; three rows, Hull, Guns and Sails, each with its three levels as
-//              pips, what a level does in a few words, and one button with the next level's price in gold AND blocks
-//              (the rules': src/empire/lights/sea/upgrades.ts). Short of either: that part of the price shakes and the
-//              count it is short of shakes. Bought: the pip fills with a bounce, the counts drop, and the ship shows
-//              it in a moment of its own (her guns run out, her sails, her iron bands: src/life/lights/ships/
-//              dress.ts) while a short line floats up over her mast, the unlock's words ("Hope’s guns: 1 more a
-//              side"; level 3 a second line, "Fully upgraded").
-//   Fleet      every ship of hers, one row each: her hull, her name, where she is, her three upgrades as pips, and
-//              "Take the helm" and "Upgrade" (the Upgrades tab on her). A line over them says the one rule: take
-//              any ship's helm and the others follow you and fire with you.
+//   hover      in the builder's view, a ship of hers under the pointer glows (src/life/lights/fighting/fleet/
+//              pier-helm.ts) and a small card of her stats stands beside her: her name and kind, her hull, speed, guns
+//              and lamp as plain bars, what is fitted to her, and how to act ("Click: take the helm · Right-click: her
+//              card"). A left click still takes her helm (Sea 27).
+//   right-click  on her (or the hover card's button): this card, on her. The dock no longer opens a card.
+//
+// The card, in the shipyard's card's manner and sizes (./shipyard.ts: the same frame, fonts and buttons, never bigger).
+// Three tabs in its title:
+//
+//   Ship   her hull drawn, her name and kind; Hull, Guns and Sails, each three pips and one button with the next
+//          level's price in gold AND blocks (src/empire/lights/sea/upgrades.ts), and under each her number now as a plain
+//          bar with what the next level makes it ("8 hits → 10"); her Lamp's bar; then her Equipment: her slots (by kind:
+//          a skiff 1, a cog 2, a frigate 3, a galleon 4), each with what is fitted and "Take off", and the pieces in her
+//          store with "Fit". Short of gold or blocks: that part of the price shakes, and the count it is short of. An
+//          upgrade bought is Slice 05b's moment on her (src/life/lights/ships/dress.ts); a piece fitted has its own
+//          (it arrives on her deck with the same sawdust and pop), and a short line floats over her mast.
+//   Shop   every item (src/empire/lights/sea/gear.ts) in a row: its picture, its name, what it does in a few words, and
+//          one button, "Unlock" with its unlock price (once; the item's picture pops and "New in the Shop" floats up)
+//          or "Buy" with a piece's price. Bought from her card, the piece goes straight onto her when it fits (her slot
+//          free, her kind), else into the store.
+//   Fleet  every ship of hers, one row each: her hull, her name, where she is, her three upgrades as pips, and "Take
+//          the helm" and "Her card" (the Ship tab on her).
 //
 //   ┌──────────────────────────────┐
-//   │ Upgrades  Fleet            ✕ │
-//   │ [⛵] Hope  Your first boat    │
-//   │ Hull   ●○○   [● 250  ▣ 15]   │
-//   │   More hits before she sinks │
-//   │ Guns   ○○○   [● 100  ▣ 6]    │
-//   │ Sails  ○○○   [● 100  ▣ 6]    │
+//   │ Ship  Shop  Fleet          ✕ │
+//   │ [⛵] Gull  Cog                │
+//   │ Hull   ●●○   [● 600  ▣ 30]   │
+//   │   ▮▮▮▮▮▯▯▯  10 hits → 12     │
+//   │ Lamp   ▮▮▮▯▯▯▯▯              │
+//   │ EQUIPMENT · 1 OF 2           │
+//   │ [net] Fishing net   Take off │
+//   │ [   ] Empty slot             │
 //   └──────────────────────────────┘
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { levelsOf, shipKey, tierFor, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
+import { GEAR, GEAR_IDS, lampShare, SLOTS, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
+import { levelsOf, paceWith, shipKey, tierFor, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
+import { contentOf } from '@/empire/lights/shared/content';
 import { t } from '@/i18n';
 import type { DockKind, DockShip, DockWhere } from '@/life/lights/ships/dock';
+import duelRules, { hullOf } from '@/life/lights/fighting/duel/duel.rules';
+import gunRules from '@/life/lights/sea/acts/gun.rules';
+import shopRules from '@/life/lights/sea/shop/shop.rules';
+import shopLines from '@/life/lights/sea/shop/shop.lines';
 import { el, iconButton } from '../dom';
 import type { Empire } from './api';
 import { blockIcon } from './block-icon';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
 import lines from './dock.lines';
+import { gearIcon, LOCK } from './gear-icons';
 import yardLines from './yard.lines';
 import { shipName, shipPicture } from './shipyard';
 import './shipyard.css';
@@ -42,7 +65,7 @@ import './dock.css';
 
 export type ShipRef = 'first' | number;
 
-/** What the shell hands the dock card (src/app/main.ts, from src/life/lights/ships/start.ts). */
+/** What the shell hands the ship's card (src/app/main.ts, from src/life/lights/ships/start.ts). */
 export interface DockSource {
   /** Her ships and where each one is, first boat first. */
   ships(): readonly DockShip[];
@@ -50,20 +73,28 @@ export interface DockSource {
   shipTop(ship: ShipRef): { x: number; y: number; z: number } | null;
   /** Take her helm (any kind, the first boat too). False: not now. */
   helm(ship: ShipRef): boolean;
+  /** (Sea 29) The ship of hers glowing under the pointer in the builder's view, or null. */
+  hovered?(): ShipRef | null;
 }
+
+export type DockTab = 'ship' | 'shop' | 'fleet';
 
 export interface DockUi {
   readonly el: HTMLElement;
-  /** What is open: `up:<ship>`, `fleet`, or null. */
+  /** What is open: `up:<ship>` (her Ship tab), `shop`, `fleet`, or null. */
   readonly open: string | null;
-  /** The card on Upgrades for her (`at`: where it was opened, it stands beside it; else beside her). */
+  /** The card on her Ship tab (`at`: where it was opened, it stands beside it; else beside her). */
   openShip(ship: ShipRef, at?: { x: number; y: number; z: number } | null): boolean;
+  /** (Sea 29) The card on the Shop, for her (or the ship it was on, or none). */
+  openShop(ship?: ShipRef | null): boolean;
   /** The card on Fleet (`at`: as above; else where the card was, or under the count). */
   openFleet(at?: { x: number; y: number; z: number } | null): boolean;
   close(): boolean;
-  /** Once a frame (`map`: the view is the map: the card closes). */
-  frame(map: boolean): void;
-  debug(): { open: string | null; tab: 'upgrades' | 'fleet' | null; rows: string[] };
+  /** (Sea 29) A right click on the town: her card on the ship glowing under the pointer. True: taken. */
+  rightTap(): boolean;
+  /** Once a frame (`map`: the view is the map: the card closes; `helm`: she is at a helm: the hover card goes). */
+  frame(map: boolean, helm?: boolean): void;
+  debug(): { open: string | null; tab: DockTab | null; rows: string[]; hover: string | null };
   dispose(): void;
 }
 
@@ -98,14 +129,69 @@ export function whereWords(w: DockWhere): string {
   return lines.line(w === 'helm' ? 'dock.at-helm' : w === 'following' ? 'dock.following' : w === 'route' ? 'dock.route' : w === 'dock' ? 'dock.at-dock' : 'dock.at-sea');
 }
 
+/** (Sea 29) An item's name and what it does. */
+export const gearName = (id: GearId): string => shopLines.line(`shop.${id}` as 'shop.net');
+export const gearWhat = (id: GearId): string => shopLines.line(`shop.${id}-what` as 'shop.net-what');
+
 const UP_WORD: Record<Upgrade, 'dock.hull' | 'dock.guns' | 'dock.sails'> = { hull: 'dock.hull', guns: 'dock.guns', sails: 'dock.sails' };
 const UP_WHAT: Record<Upgrade, 'dock.hull-what' | 'dock.guns-what' | 'dock.sails-what'> = { hull: 'dock.hull-what', guns: 'dock.guns-what', sails: 'dock.sails-what' };
+
+const KINDS = ['first', 'skiff', 'cog', 'pathfinder', 'frigate', 'galleon'] as const;
+/** (Sea 29) The bars' full lengths: the best of any kind, fully upgraded and fitted. */
+const MOST = {
+  hull: Math.max(...KINDS.map((k) => hullOf(k))) + UPGRADE.hull * UPGRADE_TOP,
+  speed: Math.max(...KINDS.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }),
+  guns: 6 + UPGRADE.guns * UPGRADE_TOP,
+  lamp: Math.max(...KINDS.map((k) => LAMP[k])) * 1.5,
+} as const;
+
+/** (Sea 29) Her stats as the card and the hover card show them. */
+export interface ShipStats {
+  /** Hits she takes before she sinks, and hits left now. */
+  hull: { left: number; of: number };
+  /** Guns a side (0: none), her speed (columns a second at the helm), her lamp's reach. */
+  guns: number;
+  speed: number;
+  lamp: number;
+  /** What is fitted to her, and her slots. */
+  gear: readonly GearId[];
+  slots: number;
+}
+
+const craftOf = (s: Pick<DockShip, 'ship' | 'kind'>): { kind: 'first' | DockKind; ship: number | null } => ({ kind: s.kind, ship: s.ship === 'first' ? null : s.ship });
+
+/** (Sea 29) Her stats now, from the rules (the duel's hull, the gun's guns, her upgrades and her equipment). */
+export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Levels): ShipStats {
+  const lv = l ?? (e.upgrades?.(s.ship) as Levels | undefined) ?? levelsOf(null, null);
+  const c = craftOf(s);
+  const h = contentOf(e, duelRules)?.hull(c as never);
+  const of = h?.of ?? hullOf(s.kind) + UPGRADE.hull * lv.hull;
+  const sh = contentOf(e, shopRules);
+  const gear = sh?.on(s.ship) ?? [];
+  const guns = contentOf(e, gunRules)?.guns(c as never) ?? 0;
+  return {
+    hull: { left: Math.max(0, of - (h?.hits ?? 0)), of },
+    guns,
+    speed: CRAFT[s.kind].top * paceWith(lv),
+    lamp: LAMP[s.kind] * lampShare(sh?.bag, shipKey(s.ship)),
+    gear,
+    slots: SLOTS[s.kind as GearKind] ?? 0,
+  };
+}
 
 /** Three pips, `n` of them filled (the town card's pips). */
 function pips(n: number, what: string): HTMLElement {
   const p = el('span', { class: 'lc-town-pips lc-dock-pips', attrs: { 'data-pips': what, 'data-level': String(n) } });
   for (let i = 0; i < UPGRADE_TOP; i++) p.append(el('i', { class: i < n ? 'lc-pip-on' : '' }));
   return p;
+}
+
+/** A plain bar: `v` of `most`, with a lighter stretch to `next` (what the next level makes it). */
+function bar(v: number, most: number, next?: number): HTMLElement {
+  const fill = el('span', { class: 'lc-ship-bar-fill', attrs: { style: `width:${Math.round(Math.min(1, v / most) * 100)}%` } });
+  const track = el('span', { class: 'lc-ship-bar-track lc-dock-bar' }, [fill]);
+  if (next !== undefined && next > v) track.append(el('span', { class: 'lc-dock-bar-next', attrs: { style: `left:${Math.round(Math.min(1, v / most) * 100)}%;width:${Math.round(Math.min(1, (next - v) / most) * 100)}%` } }));
+  return track;
 }
 
 export function createDockUi(o: {
@@ -121,25 +207,29 @@ export function createDockUi(o: {
   track?(event: string, props: Record<string, string | number>): void;
 }): DockUi {
   const root = el('div', { class: 'lc-survivors lc-dock', attrs: { 'data-ui': 'dock-ui', 'data-ui-keep': '' } });
-  const tabUp = el('button', { class: 'lc-dock-tab', text: lines.line('dock.upgrades'), attrs: { type: 'button', role: 'tab', 'data-tab': 'upgrades' } });
-  const tabFleet = el('button', { class: 'lc-dock-tab', text: lines.line('dock.fleet'), attrs: { type: 'button', role: 'tab', 'data-tab': 'fleet' } });
-  const title = el('strong', { class: 'lc-town-title lc-dock-tabs', attrs: { role: 'tablist' } }, [tabUp, tabFleet]);
+  const tab = (id: DockTab, word: string): HTMLButtonElement => el('button', { class: 'lc-dock-tab', text: word, attrs: { type: 'button', role: 'tab', 'data-tab': id } }) as HTMLButtonElement;
+  const tabShip = tab('ship', lines.line('dock.ship'));
+  const tabShop = tab('shop', shopLines.line('shop.tab'));
+  const tabFleet = tab('fleet', lines.line('dock.fleet'));
+  const title = el('strong', { class: 'lc-town-title lc-dock-tabs', attrs: { role: 'tablist' } }, [tabShip, tabShop, tabFleet]);
   const body = el('div', { class: 'lc-lights-card-body' });
   const card = el('div', { class: 'lc-card lc-welcome lc-lights-card lc-trade-card lc-yard-card lc-dock-card', attrs: { 'data-ui': 'dock-card', role: 'dialog', hidden: '' } }, [
     title,
     body,
     iconButton('close', t('Close'), { class: 'lc-welcome-close', on: { click: () => api.close() } }),
   ]);
-  root.append(card);
+  // (Sea 29) The hover card: her stats beside her as the pointer rests on her.
+  const hoverEl = el('div', { class: 'lc-card lc-ship-hover', attrs: { 'data-ui': 'ship-hover', hidden: '' } });
+  root.append(card, hoverEl);
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && api.close()) e.stopPropagation();
   };
   window.addEventListener('keydown', onKey);
 
   let open: string | null = null;
-  /** The ship Upgrades is on (kept while Fleet shows, so the tab goes back to her). */
+  /** The ship the card is on (kept while Shop or Fleet shows, so the Ship tab goes back to her). */
   let on: ShipRef | null = null;
-  /** Where the card stands: the dock square it was opened from, or null (beside her, or under the count). */
+  /** Where the card stands: the point it was opened from, or null (beside her, or under the count). */
   let at: { x: number; y: number; z: number } | null = null;
   let key = '';
 
@@ -148,6 +238,12 @@ export function createDockUi(o: {
     void b.offsetWidth;
     b.classList.add('lc-shake');
   };
+  const pop = (b: Element | null): void => {
+    if (!b) return;
+    b.classList.remove('lc-dock-pop');
+    void (b as HTMLElement).offsetWidth;
+    b.classList.add('lc-dock-pop');
+  };
   const shipsNow = (): readonly DockShip[] => o.source.ships();
   const find = (ship: ShipRef): DockShip | null => shipsNow().find((s) => s.ship === ship) ?? null;
   const levels = (ship: ShipRef): Levels => {
@@ -155,8 +251,41 @@ export function createDockUi(o: {
     const l = e.upgrades?.(ship);
     return l ? { hull: l.hull, guns: l.guns, sails: l.sails } : levelsOf(null, shipKey(ship));
   };
+  const shop = () => contentOf(o.empire(), shopRules);
 
-  // ── Upgrades ─────────────────────────────────────────────────────────
+  // ── the line over her mast (the unlock's words, src/ui/unlock.ts: same look and timing) ──
+  let saying: { node: HTMLElement; ship: ShipRef } | null = null;
+  const placeSaid = (): void => {
+    if (!saying) return;
+    const p = o.source.shipTop(saying.ship);
+    if (!p) return void (saying.node.style.visibility = 'hidden');
+    const [x, y] = o.worldToScreen([p.x, p.y, p.z]);
+    const W = root.clientWidth || window.innerWidth;
+    const w = saying.node.offsetWidth, h = saying.node.offsetHeight;
+    // (Over her masthead, clear of the "Take the helm" tag there.)
+    const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8)), top = Math.max(8, y - h - 46);
+    saying.node.style.visibility = '';
+    saying.node.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
+  };
+  const sayOver = (ship: ShipRef, words: string, second: string | null, top = false): void => {
+    saying?.node.remove();
+    const node = el('div', { class: `lc-unlock lc-dock-said${top ? ' lc-dock-said-top' : ''}`, attrs: { 'data-ui': 'dock-said', 'aria-live': 'polite' } }, [
+      el('strong', { text: words }),
+      ...(second ? [el('span', { text: second })] : []),
+    ]);
+    const me = { node, ship };
+    const gone = (): void => {
+      node.remove();
+      if (saying === me) saying = null;
+    };
+    node.addEventListener('animationend', gone);
+    window.setTimeout(gone, 4200);
+    saying = me;
+    root.append(node);
+    placeSaid();
+  };
+
+  // ── Ship ─────────────────────────────────────────────────────────────
   const buy = (ship: ShipRef, what: Upgrade, gold: HTMLElement, blocks: HTMLElement, ev: MouseEvent): void => {
     const e = o.empire();
     const before = levels(ship)[what];
@@ -186,52 +315,44 @@ export function createDockUi(o: {
         p.style.animationDelay = `${level >= UPGRADE_TOP ? i * 0.09 : 0}s`;
       }
     });
-    said(ship, what, level);
-  };
-  // ── the line over her mast (the unlock's words, src/ui/unlock.ts: same look and timing) ──
-  let saying: { node: HTMLElement; ship: ShipRef } | null = null;
-  const placeSaid = (): void => {
-    if (!saying) return;
-    const p = o.source.shipTop(saying.ship);
-    if (!p) return void (saying.node.style.visibility = 'hidden');
-    const [x, y] = o.worldToScreen([p.x, p.y, p.z]);
-    const W = root.clientWidth || window.innerWidth;
-    const w = saying.node.offsetWidth, h = saying.node.offsetHeight;
-    // (Over her masthead, clear of the "Take the helm" tag there.)
-    const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8)), top = Math.max(8, y - h - 46);
-    saying.node.style.visibility = '';
-    saying.node.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
-  };
-  const said = (ship: ShipRef, what: Upgrade, level: number): void => {
-    saying?.node.remove();
+    pop(body.querySelector(`[data-up="${what}"] .lc-dock-bar`));
     const n = what === 'guns' ? level * UPGRADE.guns : what === 'hull' ? level * UPGRADE.hull : Math.round(level * UPGRADE.sails * 100);
-    const words = lines.line(`dock.up-${what}` as 'dock.up-guns', { name: dockName(ship), n });
-    const node = el('div', { class: `lc-unlock lc-dock-said${level >= UPGRADE_TOP ? ' lc-dock-said-top' : ''}`, attrs: { 'data-ui': 'dock-said', 'aria-live': 'polite' } }, [
-      el('strong', { text: words }),
-      ...(level >= UPGRADE_TOP ? [el('span', { text: lines.line('dock.up-top') })] : []),
-    ]);
-    const me = { node, ship };
-    node.addEventListener('animationend', () => {
-      node.remove();
-      if (saying === me) saying = null;
-    });
-    window.setTimeout(() => {
-      node.remove();
-      if (saying === me) saying = null;
-    }, 4200);
-    saying = me;
-    root.append(node);
-    placeSaid();
+    sayOver(ship, lines.line(`dock.up-${what}` as 'dock.up-guns', { name: dockName(ship), n }), level >= UPGRADE_TOP ? lines.line('dock.up-top') : null, level >= UPGRADE_TOP);
   };
   /** (Sea 24) Her best shipyard's tier (0: none): levels 2 and 3 need a bigger yard (src/empire/lights/sea/upgrades.ts). */
   const yardTier = (): number => Math.max(0, ...o.empire().yards().map((y) => y.slip));
-  const upRow = (ship: ShipRef, what: Upgrade, level: number, gold: number, blocks: number, tier: number): HTMLElement => {
+  /** (Sea 29) Her number for an upgrade now and at the next level, in words, and its bar. */
+  const statLine = (s: DockShip, what: Upgrade, l: Levels, st: ShipStats): HTMLElement => {
+    const next = l[what] < UPGRADE_TOP ? { ...l, [what]: l[what] + 1 } : null;
+    let v: number, nv: number | undefined, words: string, most: number;
+    if (what === 'hull') {
+      [v, most] = [st.hull.of, MOST.hull];
+      nv = next ? st.hull.of + UPGRADE.hull : undefined;
+      words = lines.line('dock.hits', { n: st.hull.of });
+    } else if (what === 'guns') {
+      [v, most] = [st.guns, MOST.guns];
+      nv = next ? st.guns + UPGRADE.guns : undefined;
+      words = st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
+    } else {
+      [v, most] = [st.speed, MOST.speed];
+      nv = next ? CRAFT[s.kind].top * paceWith(next) : undefined;
+      words = `${Math.round(paceWith(l) * 100)}%`;
+    }
+    const then = nv !== undefined ? (what === 'sails' ? `${Math.round(paceWith(next!) * 100)}%` : String(nv)) : null;
+    return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: lines.line(UP_WHAT[what]) } }, [
+      bar(v, most, nv),
+      el('span', { class: 'lc-dock-num', text: words }),
+      ...(then ? [el('span', { class: 'lc-dock-then', text: lines.line('dock.then', { n: then }) })] : []),
+    ]);
+  };
+  const upRow = (s: DockShip, what: Upgrade, l: Levels, st: ShipStats, gold: number, blocks: number, tier: number): HTMLElement => {
+    const ship = s.ship, level = l[what];
     const price = upgradePrice(level);
     const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line(UP_WORD[what]) }), pips(level, what)]);
     // (Sea 24) The next level waits for a bigger shipyard: said in place of its price.
     const needs = price && tier < tierFor(level) ? yardLines.line(level >= 2 ? 'yard.up-3' : 'yard.up-2') : null;
     if (!price) head.append(el('span', { class: 'lc-dock-full', attrs: { 'data-ui': `full-${what}` }, text: lines.line('dock.full') }));
-    else if (needs) return el('div', { class: 'lc-deal lc-dock-up lc-dock-wait', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, el('p', { class: 'lc-deal-line lc-dock-what lc-dock-need', attrs: { 'data-ui': `need-${what}` }, text: needs })])]);
+    else if (needs) return el('div', { class: 'lc-deal lc-dock-up lc-dock-wait', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, statLine(s, what, l, st), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-need', attrs: { 'data-ui': `need-${what}` }, text: needs })])]);
     else {
       const g = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.gold.toLocaleString() })]);
       const b = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'blocks' } }, [el('span', { class: 'lc-dock-ico', html: blockIcon('lc-dock-block') }), el('span', { text: price.blocks.toLocaleString() })]);
@@ -243,27 +364,165 @@ export function createDockUi(o: {
       btn.addEventListener('click', (ev) => buy(ship, what, g, b, ev));
       head.append(btn);
     }
-    return el('div', { class: 'lc-deal lc-dock-up', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, el('p', { class: 'lc-deal-line lc-dock-what', text: lines.line(UP_WHAT[what]) })])]);
+    return el('div', { class: 'lc-deal lc-dock-up', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, statLine(s, what, l, st)])]);
   };
-  const fillUpgrades = (ship: ShipRef): void => {
+  /** (Sea 29) Her lamp: a bar, no upgrade (the Shop's bright lamp lengthens it). */
+  const lampRow = (st: ShipStats): HTMLElement =>
+    el('div', { class: 'lc-deal lc-dock-up lc-dock-lamp', attrs: { 'data-up': 'lamp' } }, [
+      el('div', { class: 'lc-deal-words' }, [
+        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...(st.gear.includes('lamp') ? [el('span', { class: 'lc-dock-num', text: gearName('lamp') })] : [])]),
+      ]),
+    ]);
+
+  // (Sea 29) Fitting and taking off: her slots and her store.
+  const fitNow = (ship: ShipRef, id: GearId, btn: HTMLElement, ev: MouseEvent): void => {
+    const why = shop()?.fit(id, ship);
+    if (why) {
+      shake(btn);
+      return o.say(why === 'full' ? lines.line('dock.slots-full') : why === 'kind' ? shopLines.line('shop.big-ships') : t('Not now'), ev.clientX, ev.clientY);
+    }
+    fitted(ship, id);
+  };
+  /** The moment a piece goes onto her: its slot pops, the line over her mast; the piece arrives on her deck (dress.ts). */
+  const fitted = (ship: ShipRef, id: GearId): void => {
+    o.track?.('empire_gear_fitted', { what: id, kind: find(ship)?.kind ?? '' });
+    key = '';
+    fill();
+    pop(body.querySelector(`[data-slot="${id}"]`));
+    sayOver(ship, shopLines.line('shop.fitted', { name: dockName(ship) }), gearName(id));
+  };
+  const gearRows = (s: DockShip, st: ShipStats): HTMLElement[] => {
+    const sh = shop();
+    if (!sh || st.slots <= 0) return [];
+    const out: HTMLElement[] = [el('p', { class: 'lc-ship-row lc-dock-gear-row', text: lines.line('dock.equipment', { n: st.gear.length, of: st.slots }) })];
+    const slots = el('div', { class: 'lc-dock-slots', attrs: { 'data-ui': 'dock-slots' } });
+    for (let i = 0; i < st.slots; i++) {
+      const id = st.gear[i];
+      if (!id) {
+        slots.append(el('div', { class: 'lc-dock-slot lc-dock-slot-empty' }, [el('span', { class: 'lc-dock-slot-pic' }), el('span', { class: 'lc-dock-slot-name', text: lines.line('dock.empty') })]));
+        continue;
+      }
+      const off = el('button', { class: 'lc-dock-slot-off', text: lines.line('dock.off'), attrs: { type: 'button', 'data-act': `off-${id}` } });
+      off.addEventListener('click', () => {
+        if (!sh.unfit(id, s.ship)) return;
+        key = '';
+        fill();
+      });
+      slots.append(el('div', { class: 'lc-dock-slot', attrs: { 'data-slot': id } }, [el('span', { class: 'lc-dock-slot-pic', html: gearIcon(id) }), el('span', { class: 'lc-dock-slot-name', text: gearName(id) }), off]));
+    }
+    out.push(slots);
+    // Her store: the pieces bought and not fitted that she may take.
+    const store = GEAR_IDS.filter((id) => sh.stock(id) > 0);
+    if (store.length) {
+      const list = el('div', { class: 'lc-dock-store', attrs: { 'data-ui': 'dock-store' } }, [el('span', { class: 'lc-dock-store-word', text: lines.line('dock.store') })]);
+      for (const id of store) {
+        const why = sh.fitWhy(id, s.ship);
+        const b = el('button', { class: 'lc-dock-store-fit', attrs: { type: 'button', 'data-act': `fit-${id}`, title: gearName(id), ...(why ? { 'aria-disabled': 'true' } : {}) } }, [
+          el('span', { class: 'lc-dock-slot-pic', html: gearIcon(id) }),
+          el('span', { text: `${gearName(id)} ×${sh.stock(id)}` }),
+          el('span', { class: 'lc-dock-store-act', text: lines.line('dock.fit') }),
+        ]);
+        b.addEventListener('click', (ev) => fitNow(s.ship, id, b, ev));
+        list.append(b);
+      }
+      out.push(list);
+    } else if (st.gear.length < st.slots) {
+      const go = el('button', { class: 'lc-yard-fleet-link lc-dock-to-shop', text: lines.line('dock.to-shop'), attrs: { type: 'button', 'data-act': 'to-shop' } });
+      go.addEventListener('click', () => showShop());
+      out.push(el('p', { class: 'lc-yard-fleet lc-dock-shop-link' }, [go]));
+    }
+    return out;
+  };
+  const fillShip = (ship: ShipRef): void => {
     const s = find(ship);
     if (!s) return void showFleet();
     const e = o.empire();
     const l = levels(ship);
+    const st = shipStats(e, s, l);
+    const sh = shop();
     const tier = yardTier();
-    const st = `u|${ship}|${s.kind}|${l.hull}${l.guns}${l.sails}|${tier}|${UPGRADES.map((w) => {
+    const k = `u|${ship}|${s.kind}|${l.hull}${l.guns}${l.sails}|${tier}|${st.hull.left}/${st.hull.of}|${st.guns}|${st.gear.join(',')}|${GEAR_IDS.map((id) => sh?.stock(id) ?? 0).join('')}|${UPGRADES.map((w) => {
       const p = upgradePrice(l[w]);
       return p ? `${e.gold >= p.gold ? 1 : 0}${e.blocks >= p.blocks ? 1 : 0}` : '-';
     }).join('')}`;
-    if (st === key) return;
-    key = st;
+    if (k === key) return;
+    key = k;
     card.dataset.ship = String(ship);
     const head = el('p', { class: 'lc-deal-head lc-dock-ship-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...UPGRADES.map((w) => upRow(ship, w, l[w], e.gold, e.blocks, tier)));
+    body.replaceChildren(head, ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks, tier)), lampRow(st), ...gearRows(s, st));
+  };
+
+  // ── Shop ─────────────────────────────────────────────────────────────
+  const shopRow = (id: GearId, gold: number, forShip: DockShip | null): HTMLElement => {
+    const sh = shop()!;
+    const def = GEAR[id];
+    const isOpen = sh.open(id);
+    const price = isOpen ? def.price : def.unlock;
+    const cost = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.toLocaleString() })]);
+    const btn = el('button', {
+      class: `lc-text-btn lc-ship-build lc-dock-buy${isOpen ? '' : ' lc-dock-unlock'}`,
+      attrs: { type: 'button', 'data-ui': `${isOpen ? 'buy' : 'unlock'}-${id}`, ...(gold < price ? { 'aria-disabled': 'true' } : {}) },
+    }, [el('span', { class: 'lc-dock-buy-word', text: shopLines.line(isOpen ? 'shop.buy' : 'shop.unlock') }), cost]);
+    const pic = el('span', { class: `lc-deal-pic lc-dock-gear-pic${isOpen ? '' : ' lc-dock-locked'}`, html: gearIcon(id) + (isOpen ? '' : LOCK) });
+    btn.addEventListener('click', (ev) => {
+      const s = shop();
+      if (!s) return;
+      if (!s.open(id)) {
+        const why = s.unlock(id);
+        if (why === 'gold') {
+          shake(cost);
+          o.shortGold?.();
+          return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+        }
+        if (why) return;
+        o.track?.('empire_gear_unlocked', { what: id });
+        key = '';
+        fill();
+        // The unlock moment: its picture pops in colour, its row glows warm, "New in the Shop" floats up.
+        const row = body.querySelector(`[data-gear="${id}"]`);
+        row?.classList.add('lc-dock-new');
+        pop(row?.querySelector('.lc-dock-gear-pic') ?? null);
+        if (on !== null && find(on)) sayOver(on, shopLines.line('shop.new'), gearName(id), true);
+        return;
+      }
+      const ship = forShip?.ship ?? null;
+      const got = s.buy(id, ship);
+      if (got.why === 'gold') {
+        shake(cost);
+        o.shortGold?.();
+        return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+      }
+      if (got.why) return;
+      o.track?.('empire_gear_bought', { what: id, fitted: got.fitted ? 1 : 0 });
+      key = '';
+      fill();
+      pop(body.querySelector(`[data-gear="${id}"] .lc-dock-gear-pic`));
+      if (got.fitted && ship !== null) sayOver(ship, shopLines.line('shop.fitted', { name: dockName(ship) }), gearName(id));
+      else o.say(shopLines.line('shop.stored'), ev.clientX, ev.clientY);
+    });
+    const kinds = def.kinds ? shopLines.line('shop.big-ships') : null;
+    const n = sh.stock(id);
+    const fittedHere = forShip ? sh.on(forShip.ship).includes(id) : false;
+    const sub = [gearWhat(id), ...(kinds ? [kinds] : []), ...(n > 0 ? [shopLines.line('shop.in-store', { n })] : [])].join(' · ');
+    return el('div', { class: `lc-deal lc-dock-up lc-dock-gear${isOpen ? '' : ' lc-dock-gear-locked'}${fittedHere ? ' lc-dock-gear-on' : ''}`, attrs: { 'data-gear': id } }, [
+      el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-ship-name lc-dock-gear-name', text: gearName(id) }), btn]), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: sub })]),
+    ]);
+  };
+  const fillShop = (): void => {
+    const sh = shop();
+    const e = o.empire();
+    const forShip = on !== null ? find(on) : null;
+    const k = `s|${forShip?.ship ?? '-'}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? sh.on(forShip.ship).join(',') : ''}`;
+    if (k === key) return;
+    key = k;
+    if (!sh) return void body.replaceChildren();
+    const head: HTMLElement[] = [el('p', { class: 'lc-deal-line lc-dock-rule', text: shopLines.line('shop.lead') })];
+    if (forShip) head.push(el('p', { class: 'lc-deal-line lc-dock-rule lc-dock-for', text: shopLines.line('shop.for', { name: dockName(forShip.ship) }) }));
+    body.replaceChildren(...head, ...GEAR_IDS.map((id) => shopRow(id, e.gold, forShip)));
   };
 
   // ── Fleet ────────────────────────────────────────────────────────────
@@ -289,60 +548,62 @@ export function createDockUi(o: {
       });
       acts.append(h);
     }
-    const u = el('button', { class: 'lc-text-btn', text: lines.line('dock.upgrade'), attrs: { type: 'button', 'data-act': 'upgrade' } });
+    const u = el('button', { class: 'lc-text-btn', text: lines.line('dock.her-card'), attrs: { type: 'button', 'data-act': 'upgrade' } });
     u.addEventListener('click', () => showShip(s.ship));
     acts.append(u);
     return el('div', { class: 'lc-deal lc-dock-ship', attrs: { 'data-ship': String(s.ship) } }, [el('div', { class: 'lc-deal-words' }, [head, kind, ups, acts])]);
   };
   const fillFleet = (): void => {
     const list = shipsNow();
-    const st = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
-    if (st === key) return;
-    key = st;
+    const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
+    if (k === key) return;
+    key = k;
     delete card.dataset.ship;
     if (!list.length) return void body.replaceChildren(el('p', { class: 'lc-lights-none', attrs: { 'data-ui': 'no-ships' }, text: lines.line('dock.none') }));
     body.replaceChildren(el('p', { class: 'lc-deal-line lc-dock-rule', text: lines.line('dock.follow') }), ...list.map(fleetRow));
   };
 
+  const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : 'ship');
   const fill = (): void => {
-    if (open === 'fleet') fillFleet();
-    else if (on !== null) fillUpgrades(on);
+    const tb = tabNow();
+    if (tb === 'fleet') fillFleet();
+    else if (tb === 'shop') fillShop();
+    else if (on !== null) fillShip(on);
   };
   const tabs = (): void => {
-    const up = open !== 'fleet';
-    tabUp.setAttribute('aria-selected', String(up));
-    tabFleet.setAttribute('aria-selected', String(!up));
-    // (Upgrades needs a ship: from Fleet with none picked, the first one.)
-    tabUp.disabled = on === null && !shipsNow().length;
-    card.dataset.tab = up ? 'upgrades' : 'fleet';
+    const tb = tabNow() ?? 'ship';
+    for (const [b, id] of [[tabShip, 'ship'], [tabShop, 'shop'], [tabFleet, 'fleet']] as const) b.setAttribute('aria-selected', String(tb === id));
+    // (Ship needs a ship: from Fleet or Shop with none picked, the first one.)
+    tabShip.disabled = on === null && !shipsNow().length;
+    card.dataset.tab = tb;
+  };
+  const show = (what: string): void => {
+    open = what;
+    key = '';
+    tabs();
+    fill();
+    place();
   };
   const showShip = (ship: ShipRef): void => {
     on = ship;
-    open = `up:${ship}`;
-    key = '';
-    tabs();
-    fill();
-    place();
+    show(`up:${ship}`);
   };
-  const showFleet = (): void => {
-    open = 'fleet';
-    key = '';
-    tabs();
-    fill();
-    place();
-  };
-  tabUp.addEventListener('click', () => {
-    if (open === 'fleet') {
-      const pick = on !== null && find(on) ? on : (shipsNow()[0]?.ship ?? null);
-      if (pick !== null) showShip(pick);
-    }
+  const showShop = (): void => show('shop');
+  const showFleet = (): void => show('fleet');
+  tabShip.addEventListener('click', () => {
+    if (tabNow() === 'ship') return;
+    const pick = on !== null && find(on) ? on : (shipsNow()[0]?.ship ?? null);
+    if (pick !== null) showShip(pick);
+  });
+  tabShop.addEventListener('click', () => {
+    if (tabNow() !== 'shop') showShop();
   });
   tabFleet.addEventListener('click', () => {
-    if (open !== 'fleet') showFleet();
+    if (tabNow() !== 'fleet') showFleet();
   });
 
   // ── where the card stands (the yard's card's placing) ────────────────
-  const anchor = (): { x: number; y: number; z: number } | null => at ?? (on !== null && open !== 'fleet' ? o.source.shipTop(on) : null);
+  const anchor = (): { x: number; y: number; z: number } | null => at ?? (on !== null && tabNow() !== 'fleet' ? o.source.shipTop(on) : null);
   const place = (): void => {
     const p = anchor();
     if (!p) {
@@ -352,14 +613,14 @@ export function createDockUi(o: {
     }
     card.classList.add('lc-trade-card-beside');
     let [x, y] = o.worldToScreen([p.x, p.y, p.z]);
-    // (Clear of the tag over her masthead, "Take the helm": a little further off than the yard's card.)
+    // (Clear of the tag over her masthead: a little further off than the yard's card.)
     let off = 76;
     const W = root.clientWidth || window.innerWidth;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
     const { ceiling, floor } = cardBandIn(root);
-    // (Slice 05b) On Upgrades the card stands clear of her whole: her masthead down to the water and as wide as
-    // she stands tall, so her upgrade's moment is seen. Beside her on the side the dock square is.
-    const top0 = open !== 'fleet' && on !== null ? o.source.shipTop(on) : null;
+    // (Slice 05b) On her card it stands clear of her whole: her masthead down to the water and as wide as she stands
+    // tall, so her upgrade's moment is seen. Beside her on the side the point it was opened from is.
+    const top0 = tabNow() !== 'fleet' && on !== null ? o.source.shipTop(on) : null;
     if (top0) {
       const [mx, my] = o.worldToScreen([top0.x, top0.y, top0.z]);
       const [, wy] = o.worldToScreen([top0.x, SEA_Y, top0.z]);
@@ -384,6 +645,78 @@ export function createDockUi(o: {
     card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
 
+  // ── the hover card ───────────────────────────────────────────────────
+  /** Who the hover card is on, what it shows (redrawn only when that changes), and how long the pointer has been off her. */
+  let hovering: ShipRef | null = null;
+  let hoverKey = '';
+  let hoverOff = 0;
+  let overHover = false;
+  hoverEl.addEventListener('pointerenter', () => void (overHover = true));
+  hoverEl.addEventListener('pointerleave', () => void (overHover = false));
+  const statRow = (word: string, v: number, most: number, num: string | null): HTMLElement =>
+    el('p', { class: 'lc-ship-hover-row' }, [el('span', { class: 'lc-ship-hover-word', text: word }), bar(v, most), ...(num ? [el('span', { class: 'lc-ship-hover-num', text: num })] : [])]);
+  const fillHover = (s: DockShip): void => {
+    const st = shipStats(o.empire(), s);
+    const k = `${s.ship}|${s.kind}|${st.hull.left}/${st.hull.of}|${st.guns}|${st.speed.toFixed(2)}|${st.lamp}|${st.gear.join(',')}`;
+    if (k === hoverKey) return;
+    hoverKey = k;
+    const gear = el('p', { class: 'lc-ship-hover-gear' });
+    for (let i = 0; i < st.slots; i++) {
+      const id = st.gear[i];
+      gear.append(el('span', { class: `lc-ship-hover-slot${id ? '' : ' lc-ship-hover-empty'}`, attrs: id ? { title: gearName(id) } : {}, html: id ? gearIcon(id) : '' }));
+    }
+    const btn = el('button', { class: 'lc-yard-fleet-link lc-ship-hover-open', text: lines.line('dock.her-card'), attrs: { type: 'button', 'data-act': 'her-card' } });
+    btn.addEventListener('click', () => {
+      const who = hovering;
+      if (who !== null) api.openShip(who);
+    });
+    hoverEl.dataset.ship = String(s.ship);
+    hoverEl.replaceChildren(
+      el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) })]),
+      statRow(lines.line('dock.hull'), st.hull.left, MOST.hull, `${st.hull.left}/${st.hull.of}`),
+      statRow(lines.line('dock.speed'), st.speed, MOST.speed, null),
+      statRow(lines.line('dock.guns'), st.guns, MOST.guns, st.guns > 0 ? String(st.guns) : '0'),
+      statRow(lines.line('dock.lamp'), st.lamp, MOST.lamp, null),
+      ...(st.slots > 0 ? [gear] : []),
+      el('p', { class: 'lc-ship-hover-hint', text: lines.line('dock.hover') }),
+      el('p', { class: 'lc-ship-hover-foot' }, [btn]),
+    );
+  };
+  const hoverFrame = (dt: number, off: boolean): void => {
+    const who = off ? null : (o.source.hovered?.() ?? null);
+    // (Kept a moment as the pointer leaves her, and while it is on the hover card itself, so its button can be reached.)
+    if (who === null && hovering !== null && (overHover || (hoverOff += dt) < 0.45) && !off) {
+      placeHover(hovering);
+      return;
+    }
+    if (who !== null) hoverOff = 0;
+    const s = who !== null && open === null ? find(who) : null;
+    if (!s) {
+      hovering = null;
+      hoverEl.hidden = true;
+      return;
+    }
+    hovering = who;
+    fillHover(s);
+    hoverEl.hidden = false;
+    placeHover(who!);
+  };
+  const placeHover = (ship: ShipRef): void => {
+    const p = o.source.shipTop(ship);
+    if (!p) return void (hoverEl.hidden = true);
+    const [mx, my] = o.worldToScreen([p.x, p.y, p.z]);
+    const [, wy] = o.worldToScreen([p.x, SEA_Y, p.z]);
+    const W = root.clientWidth || window.innerWidth;
+    const w = hoverEl.offsetWidth || 190, h = hoverEl.offsetHeight || 150;
+    const { ceiling, floor } = cardBandIn(root);
+    const half = Math.max(36, (wy - my) * 0.9);
+    let left = mx + half + 14;
+    if (left + w > W - 10) left = mx - half - 14 - w;
+    const top = Math.min(Math.max(ceiling, (my + wy) / 2 - h / 2), floor - h);
+    hoverEl.style.transform = `translate(${Math.max(10, left).toFixed(0)}px, ${top.toFixed(0)}px)`;
+  };
+  let last = typeof performance !== 'undefined' ? performance.now() : 0;
+
   const api: DockUi = {
     el: root,
     get open() {
@@ -393,13 +726,25 @@ export function createDockUi(o: {
       if (!find(ship)) return false;
       at = where;
       card.hidden = false;
+      hoverEl.hidden = true;
       showShip(ship);
-      o.track?.('empire_dock_card', { tab: 'upgrades', kind: find(ship)?.kind ?? '' });
+      o.track?.('empire_dock_card', { tab: 'ship', kind: find(ship)?.kind ?? '' });
+      return true;
+    },
+    openShop(ship = null) {
+      if (ship !== null && find(ship)) on = ship;
+      if (on !== null && !find(on)) on = null;
+      at = null;
+      card.hidden = false;
+      hoverEl.hidden = true;
+      showShop();
+      o.track?.('empire_dock_card', { tab: 'shop', kind: on !== null ? (find(on)?.kind ?? '') : '' });
       return true;
     },
     openFleet(where = null) {
       at = where;
       card.hidden = false;
+      hoverEl.hidden = true;
       if (on !== null && !find(on)) on = null;
       showFleet();
       o.track?.('empire_dock_card', { tab: 'fleet', kind: '' });
@@ -411,22 +756,46 @@ export function createDockUi(o: {
       card.hidden = true;
       return true;
     },
-    frame(map) {
+    rightTap() {
+      const who = o.source.hovered?.() ?? hovering;
+      if (who === null || !find(who)) return false;
+      return api.openShip(who);
+    },
+    frame(map, helm = false) {
+      const now = typeof performance !== 'undefined' ? performance.now() : last;
+      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
       placeSaid();
+      hoverFrame(dt, map || helm);
       if (!open) return;
       // One card at a time: another of the interface's cards opened, or the map: this one closes.
       if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-dock-card)')) return void api.close();
-      if (open !== 'fleet' && on !== null && !find(on)) return void showFleet();
+      if (tabNow() === 'ship' && on !== null && !find(on)) return void showFleet();
       fill();
       if (open) place();
     },
     debug() {
-      return { open, tab: open ? (open === 'fleet' ? 'fleet' : 'upgrades') : null, rows: [...body.querySelectorAll('.lc-deal, p')].map((d) => d.textContent ?? '') };
+      return { open, tab: tabNow(), rows: [...body.querySelectorAll('.lc-deal, p')].map((d) => d.textContent ?? ''), hover: hoverEl.hidden ? null : (hoverEl.dataset.ship ?? null) };
     },
     dispose() {
       window.removeEventListener('keydown', onKey);
       root.remove();
     },
   };
+  // (Sea 29) A right click on the town reaches the card through the interface (./index.ts `fell`): see `rightTapAt`.
+  rightTaps.add(api);
+  const dispose0 = api.dispose;
+  api.dispose = () => {
+    rightTaps.delete(api);
+    dispose0();
+  };
   return api;
+}
+
+/** (Sea 29) The ship's cards made on this page: a right click on the town asks each (the interface's right click). */
+const rightTaps = new Set<DockUi>();
+/** A right click on the town (src/ui/lights/index.ts): her card on the ship glowing under the pointer. True: taken. */
+export function rightTapAt(): boolean {
+  for (const d of rightTaps) if (d.rightTap()) return true;
+  return false;
 }

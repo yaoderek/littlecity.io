@@ -36,7 +36,8 @@ import { addTapTargets, hitSphere } from '../taps';
 import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
-import { addDockTaps, dockShips, dockSquares, type DockShip } from './dock';
+import { dockShips, dockSquares, type DockShip } from './dock';
+import { hoveredShip } from '../fighting/fleet/pier-helm';
 import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
@@ -107,6 +108,8 @@ export interface Ships {
   topOf(ship: 'first' | number): { x: number; y: number; z: number } | null;
   /** (Slice 05) Take any ship's helm, the first boat's too (false: not now). */
   helmOf(ship: 'first' | number): boolean;
+  /** (Sea 29) The ship of hers glowing under the pointer in the builder's view (null: none). */
+  hovered(): 'first' | number | null;
   /** (Sea 19c) Her card's line when her route is built across from shore to shore (she waits at her berth), or null. */
   way(id: number): string | null;
   /** The map's marks layer (tests). */
@@ -274,8 +277,7 @@ export function startShips(host: ShipsHost): Ships {
     }
     return out;
   });
-  // (Slice 05) A dock where a ship of hers lies: the dock card on her.
-  const offDocks = addDockTaps(view.stage, { empire: () => empire, world: () => host.world(), busy: () => host.busy(), open: (ship, at) => host.openDock?.(ship, at) });
+  // (Sea 29) The dock no longer opens a card: a ship's card is her own, a right click on her (../../../ui/lights/dock.ts).
 
   // ── the map: her route a faint dotted line, a small hull where she is ──
   const NS = 'http://www.w3.org/2000/svg';
@@ -419,13 +421,13 @@ export function startShips(host: ShipsHost): Ships {
       return f && Number.isFinite(f.x) ? { x: f.x, y: SEA_Y + 2.4, z: f.z } : null;
     },
     helmOf: (ship) => (ship === 'first' ? firstHelm() : helm(ship)),
+    hovered: () => (host.busy() ? null : hoveredShip(view.stage)),
     way: (id) => (fleetOf(view.stage).find((s) => s.id === id)?.walled ? wayLines.line('way.walled') : null),
     // (Sea 24) A yard of pieces: its tier as it is drawn (../../../empire/lights/sea/yard.ts), what a ship needs; the
     // base game's yard, the rules' own word.
     slip: (key) => show.pieceYards().find((y) => y.key === key)?.yard.tier ?? null,
     dispose() {
       offTaps();
-      offDocks();
       offJob();
       launches.dispose();
       view.setLamps?.([]);

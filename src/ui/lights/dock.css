@@ -68,3 +68,95 @@
 }
 /* (Sea 24) A level that waits for a bigger shipyard: what it needs, in place of its price. */
 .lc-dock-card .lc-deal-words p.lc-dock-need { font-style: italic; font-weight: 600; opacity: 0.8; }
+
+/* (Sea 29) The ship's card: three tabs; under each upgrade her number as a plain bar (the yard's bars), the next level's
+   stretch pale on it, and what it makes it; her lamp's bar; her equipment's slots and her store. */
+.lc-welcome.lc-dock-card strong.lc-dock-tabs { gap: 12px; }
+.lc-dock-card .lc-deal-words p.lc-dock-stat { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; padding-left: 58px; font-size: 11.5px; }
+.lc-dock-bar { position: relative; flex: 0 0 74px; height: 5px; }
+.lc-dock-bar-next { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: rgba(192, 138, 72, 0.35); }
+.lc-dock-bar.lc-dock-pop .lc-ship-bar-fill { animation: lc-dock-bar 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes lc-dock-bar {
+  0% { filter: brightness(1.6); transform: scaleY(2.2); }
+  100% { filter: none; transform: none; }
+}
+.lc-dock-num { font-weight: 700; white-space: nowrap; }
+.lc-dock-then { opacity: 0.6; white-space: nowrap; }
+.lc-dock-lamp .lc-deal-head { gap: 8px; }
+.lc-dock-lamp .lc-dock-bar { flex-basis: 74px; margin-left: 33px; }
+.lc-dock-lamp .lc-dock-num { font-size: 11.5px; }
+.lc-dock-card p.lc-dock-gear-row { margin: 8px 0 4px; }
+.lc-dock-slots { display: flex; flex-direction: column; gap: 4px; }
+.lc-dock-slot { display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 2px 6px 2px 4px; border: 1.4px solid color-mix(in srgb, var(--lc-ink) 55%, transparent); border-radius: 9px 8px 10px 8px; font-size: 12.5px; font-weight: 700; }
+.lc-dock-slot-empty { border-style: dashed; font-weight: 600; opacity: 0.6; }
+.lc-dock-slot-pic { display: inline-flex; flex: none; width: 24px; height: 24px; line-height: 0; }
+.lc-dock-slot-pic svg { width: 24px; height: 24px; }
+.lc-dock-slot-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dock-slot-off { appearance: none; -webkit-appearance: none; flex: none; font: inherit; font-size: 11.5px; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; opacity: 0.75; }
+.lc-dock-slot.lc-dock-pop { animation: lc-dock-slot 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes lc-dock-slot {
+  0% { scale: 0.7; background: #fff3c8; }
+  50% { scale: 1.06; background: #fff3c8; }
+  100% { scale: 1; }
+}
+.lc-dock-store { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 12px; }
+.lc-dock-store-word { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
+.lc-dock-store-fit { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; font-weight: 700; color: inherit; background: var(--lc-card); border: 1.4px solid var(--lc-ink); border-radius: 9px 8px 10px 8px; padding: 1px 7px 1px 3px; cursor: pointer; }
+.lc-dock-store-fit .lc-dock-slot-pic, .lc-dock-store-fit .lc-dock-slot-pic svg { width: 20px; height: 20px; }
+.lc-dock-store-act { text-decoration: underline; text-underline-offset: 2px; }
+.lc-dock-store-fit[aria-disabled='true'] { opacity: 0.5; }
+.lc-dock-store-fit.lc-shake { animation: lc-shake 0.34s ease-in-out; }
+.lc-dock-card p.lc-dock-shop-link { margin: 6px 0 0; text-align: left; }
+
+/* (Sea 29) The Shop: a row an item: its picture (pencilled grey with a padlock until unlocked), its name and its button
+   ("Unlock" or "Buy" and the gold), what it does under them. */
+.lc-dock-card .lc-dock-for { font-weight: 700; margin: 2px 0 4px; }
+.lc-dock-gear .lc-deal-head { gap: 7px; flex-wrap: nowrap; }
+.lc-dock-gear-pic { position: relative; display: inline-flex; flex: none; width: 26px; height: 26px; line-height: 0; }
+.lc-dock-gear-pic .lc-gear-ico { width: 26px; height: 26px; }
+.lc-dock-locked .lc-gear-ico { color: #8a8178; filter: grayscale(1); opacity: 0.55; }
+.lc-gear-lock { position: absolute; right: -3px; bottom: -2px; width: 12px; height: 12px; }
+.lc-dock-gear-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-dock-gear-locked .lc-dock-gear-name { opacity: 0.7; }
+.lc-dock-card .lc-deal-words p.lc-dock-gear-what { padding-left: 33px; margin: 0 0 1px; }
+.lc-dock-buy-word { font-size: 12px; font-weight: 700; }
+.lc-dock-gear.lc-dock-new { animation: lc-dock-new 1.6s ease-out both; }
+@keyframes lc-dock-new {
+  0% { background: #ffe9a8; }
+  100% { background: transparent; }
+}
+.lc-dock-gear-pic.lc-dock-pop { animation: lc-dock-gear-pop 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes lc-dock-gear-pop {
+  0% { scale: 0.4; rotate: -12deg; }
+  45% { scale: 1.45; rotate: 6deg; }
+  70% { scale: 0.92; rotate: 0deg; }
+  100% { scale: 1; }
+}
+.lc-dock-gear-on .lc-dock-gear-name::after { content: ' ✓'; }
+
+/* (Sea 29) The hover card: her stats beside her as the pointer rests on her (smaller than a card, the same paper). */
+.lc-ship-hover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 188px;
+  padding: 7px 10px 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+.lc-ship-hover[hidden] { display: none; }
+.lc-ship-hover p { margin: 0; }
+.lc-ship-hover-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px !important; font-size: 13px; }
+.lc-ship-hover-row { display: flex; align-items: center; gap: 6px; margin: 2px 0 !important; }
+.lc-ship-hover-word { flex: 0 0 42px; font-size: 11px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-ship-hover .lc-dock-bar { flex: 1 1 auto; }
+.lc-ship-hover-num { flex: none; min-width: 26px; text-align: right; font-size: 11px; font-weight: 700; }
+.lc-ship-hover-gear { display: flex; gap: 4px; margin: 5px 0 2px !important; }
+.lc-ship-hover-slot { display: inline-flex; width: 22px; height: 22px; line-height: 0; border-radius: 6px; }
+.lc-ship-hover-slot svg { width: 22px; height: 22px; }
+.lc-ship-hover-empty { border: 1.2px dashed color-mix(in srgb, var(--lc-ink) 45%, transparent); box-sizing: border-box; }
+.lc-ship-hover-hint { margin-top: 4px !important; font-size: 10.5px; opacity: 0.7; }
+.lc-ship-hover-foot { text-align: right; }

@@ -63,6 +63,7 @@ import { FEEDBACK } from '@/style/animation';
 import type { GuideEntry } from '@/guide/entries';
 import type { TownView } from '@/render/api';
 import { el } from '../dom';
+import { rightTapAt } from './dock';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { discoveryName } from './names';
@@ -739,6 +740,8 @@ export function createLightsUi(o: {
       return r ? guide.markedAt(r.origin, r.dir, tray.state.item) : null;
     },
     fell(cell, x, y) {
+      // (Sea 29) A right click on a ship of hers (glowing under the pointer) opens her card, and fells nothing.
+      if (!isMap() && rightTapAt()) return true;
       if (!sparHand || isMap() || !sparHand.fellAt(x, y, cell)) return false;
       hush = { x, y };
       return true;
