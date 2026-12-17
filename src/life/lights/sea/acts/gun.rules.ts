@@ -41,7 +41,7 @@
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
 import { rand } from '@/core/rand';
-import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { GEAR_FX, hitShare, reachMore, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
@@ -205,6 +205,8 @@ export interface Gun {
   reach(craft?: GunHer['craft']): number;
   /** (Sea 29) Foes her fire shot set burning: where, and seconds of fire left. */
   burning(): { id: string; x: number; z: number; left: number }[];
+  /** (Sea 29) Foes whose sails her chain shot tore: where, and seconds left. */
+  torn(): { id: string; x: number; z: number; left: number }[];
   /** Every weapon of the slot. */
   readonly kinds: readonly GunKind[];
   /** The weapons on a craft now (the act's craft, or the first boat), the longest reach first. */
@@ -592,6 +594,7 @@ export default defineRules<GunBag, Gun>({
           return Math.max(LONG.reach, ...armsOf(c).map((g) => g.reach)) + moreOf(c);
         },
         burning: () => burningOf(ctx),
+        torn: () => tornOf(ctx),
         kinds: GUNS,
         fittedOn: (craft) => armsOf(asCraft(craft ?? her?.craft)).map((g) => g.name),
         unfitGun,

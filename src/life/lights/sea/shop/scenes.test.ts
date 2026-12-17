@@ -7,6 +7,7 @@ import shop from './shop.rules';
 import shipCard, { firstCog } from './ship-card.scene';
 import shipShop from './ship-shop.scene';
 import mortarScene from '../mortar/mortar.scene';
+import fireShot from './fire-shot.scene';
 
 const NOW = 1_700_000_000_000;
 
@@ -47,6 +48,12 @@ describe('the ship card scenes', () => {
     expect(galleon).toBeDefined();
     expect(sh.on(galleon!.id)).toContain('mortar');
     expect((r.boot.state as { voyage?: { craft?: unknown } }).voyage?.craft).toBe(galleon!.id);
+    expect(r.up).toBeTypeOf('function');
+  });
+
+  test('fire-shot: her first boat with fire shot fitted, the hulk off her bow', { timeout: 120_000 }, () => {
+    const { r, sh } = open(fireShot as typeof shipCard);
+    expect(sh.on('first')).toEqual(['fire']);
     expect(r.up).toBeTypeOf('function');
   });
 });
