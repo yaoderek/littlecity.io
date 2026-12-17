@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import { findProducers } from '@/empire/lights/gold';
 import { resolveDressing, resolveShape } from '@/resolve/index';
+import type { ShapePlan } from '@/resolve/plan';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
 import { createEmpire } from '@/empire/lights-api';
@@ -56,7 +57,7 @@ function run(producers: Producer[] | null) {
 }
 
 /** A producer's building and its cells, from its key's anchor (`kind@anchor`). */
-const placeCells = (shape: { structureAt: Map<number, number>; structures: Map<number, { id: number; cells: readonly number[] }> }, p: { key: string }) => {
+const placeCells = (shape: ShapePlan, p: { key: string }) => {
   const s = shape.structures.get(shape.structureAt.get(Number(p.key.slice(p.key.lastIndexOf('@') + 1)))!)!;
   return { structure: s.id, cells: [...s.cells] };
 };

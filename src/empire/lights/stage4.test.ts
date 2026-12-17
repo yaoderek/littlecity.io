@@ -52,7 +52,7 @@ describe('the shipyard', () => {
     expect(e.sendTrader(2, 'hale')).toBe(false); // one route per town
     const route = e.producers().find((p) => p.key === 'ship@1')!;
     expect(route).toMatchObject({ kind: 'route', staffed: true });
-    expect(route.rate).toBeGreaterThan(SHIP_ROUTE.rate * 0.6);
+    expect(route.rate).toBe(SHIP_ROUTE.rate); // (Platform 29) plainly, whatever the standing
     expect(e.ships()[0]).toMatchObject({ state: 'route', route: 'hale' });
     expect(e.recall(1)).toBe(true);
     expect(e.producers().some((p) => p.key === 'ship@1')).toBe(false);

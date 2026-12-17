@@ -98,19 +98,6 @@ export const BOAT_GROWTH = 11;
 export const FIRST_SETTLERS = 12;
 
 /**
- * Keep the fire in (Round A, proposal 5): through the first night the fire burns down in three steps by thirds
- * of the night (bright, low, embers); a spar makes it bright again and brings the next of five things to the
- * edge of the light; a block burnt keeps it bright all night. Never to embers: +2 blocks at dawn.
- */
-export const FIRE_NIGHT = {
-  spars: 5,
-  glow: [1, 0.6, 0.2] as const,
-  barrelGold: 10,
-  chestBlocks: 2,
-  heldBlocks: 2,
-} as const;
-
-/**
  * Mini-games (design 9; Round A, mend 3): no taper, the world is the limit. Felling pays 2 blocks (3 for a
  * near-perfect go, quality 0.9 or more), and the tree is a stump until it grows back (6 minutes of play).
  * Fishing pays 4 to 12 gold by the catch; the first fish of a town day at least 10.
@@ -125,7 +112,7 @@ export const JOB = {
   firstFish: 10,
 };
 
-/** A town day: one loop of the sky (dusk 60, night 105, dawn 45, day 270), in seconds of play. The first fish, the taught trades' doubled goes and big days count by it. */
+/** A town day: one loop of the sky (dusk 60, night 105, dawn 45, day 270), in seconds of play. The first fish counts by it. */
 export const TOWN_DAY = 480;
 
 /**
@@ -145,22 +132,6 @@ export const FIRE_LEVELS = [
  */
 export const FIRE_START_REACH = 20;
 
-/**
- * Show them once (Round A, proposal 11): a job done by hand teaches the settler watching. Woodcutter after
- * three trees felled (fells a tree in the light within 12 columns of home every 120 s: +1 block); rock fisher
- * after three fish (carries to the nearest stall within 40 steps: +0.12 gold/s there, the stall's first good);
- * gatherer after five bubbles tapped (picks plump bubbles within 12 columns). Each is one of the town's workers.
- * Afterwards the job by hand pays double for its first five goes of a town day.
- */
-export const TAUGHT = {
-  after: { woodcutter: 3, fisher: 3, gatherer: 5 },
-  woodcutterEvery: 120,
-  woodcutterBlocks: 1,
-  fisherRate: 0.042, // Home 03: ×0.35 with RATE
-  reach: 12,
-  doubleGoes: 5,
-} as const;
-
 /** Pencil on the ground (Round A, proposal 8): the pencilled building made within 300 s of play, within 3 columns of the pencil: its prize ×1.5 (rounded up). */
 export const PENCIL = { within: 300, reach: 3, bonus: 1.5 } as const;
 
@@ -171,21 +142,17 @@ export const BLOCK_WORKS = { every: 60 } as const;
 export const FLAG_TOWN = { apart: 40 } as const;
 
 /**
- * Lend a hand (Home 02): a tap sends the nearest free person by the walk. A hand is offered only when a free
- * person can walk to it in `reach` steps or fewer. Until the town has two awake, `castaways` free people sit at
- * the fire. The wreck's `spars` spars lie within `sparReach` steps of the fire, at least `sparMin` from it and
- * `sparApart` columns from each other. A tree felled by hand pays `fellBlocks` and leaves a sapling that is a
- * tree again after `saplingDays` town days.
+ * Felling (Platform 29: direct, where she right-clicks; it was Home 02's lent hand): a tree pays `fellBlocks` and
+ * leaves a sapling that is a tree again after `saplingDays` town days.
  */
-export const HANDS = { reach: 40, spars: 5, castaways: 2, sparReach: 12, sparMin: 3, sparApart: 3, fellBlocks: 1, saplingDays: 2 } as const;
+export const HANDS = { fellBlocks: 1, saplingDays: 2 } as const;
 
 /**
  * Blocks before gold (Home 02): until the town knows gold, nothing pays gold, a Discovery pays Blocks only
- * (`prizeMin` to `prizeMax` for the first `first`), Blocks cannot be bought, the wreck's barrel pays
- * `barrelBlocks`, and the first Stall costs `stallBlocks` Blocks. (Slice 04d) Every Stall costs `stallBlocks`, a
+ * (`prizeMin` to `prizeMax` for the first `first`), Blocks cannot be bought, and the first Stall costs `stallBlocks` Blocks. (Slice 04d) Every Stall costs `stallBlocks`, a
  * Block like a house (Derek, 2026-12-16: "Stalls should only cost 1 block"), never gold.
  */
-export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 1, barrelBlocks: 1 } as const;
+export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 1 } as const;
 
 /**
  * (Slice 04e) The special pieces priced in Blocks, never gold: every Stall (Slice 04d, Derek: "Stalls should only cost 1

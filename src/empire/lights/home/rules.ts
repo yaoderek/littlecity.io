@@ -13,7 +13,7 @@ import type { LightMask } from '../../light';
 import { type Empire, type Gathering, type Idea, type Producer, type ProducerKind, type Ripe, type SpecialPiece } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
-import { BARN_REACH, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, FIRE_LEVELS, FIRST_BOAT, FIRST_SETTLERS, HANDS, JOB, PENCIL, RATE, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STALL_BREAD, STALL_SELLS, STANDING, SWELL, TOWN_DAY } from '../tuning';
+import { BARN_REACH, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, FIRE_LEVELS, FIRST_BOAT, FIRST_SETTLERS, HANDS, JOB, PENCIL, RATE, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STALL_BREAD, STALL_SELLS, SWELL, TOWN_DAY } from '../tuning';
 import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import { offered, type OfferFacts } from './offer';
 import { ideasOf, type Ideas } from './ideas';
@@ -94,12 +94,11 @@ export function installHome(ctx: Ctx): void {
       ctx.rate += RATE.route;
       ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: RATE.route, staffed: true });
     }
-    // A ship of the player's on a route to a friendly town (Stage 4): nearly three good stalls, growing with standing.
+    // A ship of the player's on a route to a friendly town (Stage 4): its plain rate (Platform 29: not by standing).
     for (const sh of s.ships) {
       if (sh.state !== 'route' || sh.route === null || shore === null) continue;
-      const r = SHIP_ROUTE.rate * (ctx.townOf(sh.route).standing / STANDING.friendly);
-      ctx.rate += r;
-      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true });
+      ctx.rate += SHIP_ROUTE.rate;
+      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: SHIP_ROUTE.rate, staffed: true });
     }
     // (World 08) A guarded place she has taken pays a steady rate, shown in her gold a second (no coin: ../places).
     for (const p of shore === null ? [] : takenOf(ctx)) {
