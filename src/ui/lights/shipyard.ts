@@ -10,6 +10,10 @@
 //                         (Sea 24) At its foot, while it can grow: "Grow your shipyard" and what its next tier is
 //                         made of and opens ("A small house behind the slip …: the cog, and upgrades to level 2"),
 //                         its squares pale on the ground where it goes (the guide's ghost: ./guide/guide.css).
+//                         (Sea 28) The foot is the yard's ladder: its five tiers, each what is built onto it and the
+//                         ship it opens, those it stands at ticked; under the next, how it is built and what it
+//                         opens, and "Show me" (the guide's note and hand on it, the view brought to its squares). The
+//                         ships it cannot build yet are on the ladder, not pencilled above it.
 //   a ship's card         a tap on a ship of the player's lying idle: a cog or a galleon offers "Trade with <town>"
 //                         for each friendly town without a route; on her route, whom she trades with and "Call her
 //                         home"; every idle ship, "Take the helm" (Sea 22: every kind). On a route built across from shore to shore (Sea 19c), the
@@ -32,10 +36,11 @@
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { TOP_TIER, YARD_PARTS } from '@/empire/lights/sea/yard';
-import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_ROWS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
+import { TOP_TIER, YARD_PARTS, type YardPart } from '@/empire/lights/sea/yard';
+import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_ROWS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
+import { icon } from '../icons';
 import { cardBandIn } from './bounds';
 import type { Empire, Ship, ShipKind, TownState, Yard } from './api';
 import './shipyard.css';
@@ -177,6 +182,34 @@ export function nextLine(y: Pick<Yard, 'grow'>): string | null {
   return part === 'shed' || part === 'long' || part === 'quay' || part === 'loft' ? yardLines.line(`yard.next-${part}`) : null;
 }
 
+/** (Sea 28) One step of the yard's ladder: its tier, the part built onto the yard for it, the ship it opens, and whether it stands. */
+export interface Rung {
+  tier: number;
+  part: YardPart;
+  ship: ShipKind | null;
+  state: 'done' | 'next' | 'later';
+}
+
+/** (Sea 28) The yard's five tiers as a ladder: those it stands at ticked, the next to build, the rest after it. */
+export function ladderOf(y: Pick<Yard, 'slip' | 'tier'>): Rung[] {
+  const tier = y.tier ?? y.slip;
+  return YARD_PARTS.map((part, i) => ({
+    tier: i + 1,
+    part,
+    ship: SHIP_KINDS.find((k) => SHIPS[k].slip === i + 1) ?? null,
+    state: i + 1 <= tier ? 'done' : i === tier ? 'next' : 'later',
+  }));
+}
+
+/** (Sea 28) What the ladder says under its next step: how it is built and what it opens; the slip's missing Dock; no room. */
+export function nextSaid(y: Pick<Yard, 'grow'>): string | null {
+  const g = y.grow;
+  if (!g) return null;
+  if (g.cramped) return yardLines.line('yard.cramped');
+  if (g.part === 'slip') return yardLines.line('yard.mend');
+  return nextLine(y);
+}
+
 /**
  * What a ship's card offers: the helm (a skiff), her route and "Call her home", or the friendly towns she may trade
  * with. (Sea 22) Every idle ship's card also offers her helm (`createShipyardUi`).
@@ -203,6 +236,11 @@ export function createShipyardUi(o: {
   track?(event: string, props: Record<string, string | number>): void;
   /** (Slice 05) "Your fleet" under the yard's ships: the dock card on Fleet. Absent: no link. */
   fleet?(): void;
+  /**
+   * (Sea 28) "Show me" on the ladder's next step: the guide's note and hand on the yard's next part, the view brought
+   * to its pale squares (src/ui/lights/index.ts `showYard`). False: nothing shown. Absent: no button.
+   */
+  showMe?(): boolean;
 }): ShipyardUi {
   // (Kept on screen at the helm: a ship's card opens there too.)
   const root = el('div', { class: 'lc-survivors lc-shipyard', attrs: { 'data-ui': 'shipyard-ui', 'data-ui-keep': '' } });
@@ -318,7 +356,7 @@ export function createShipyardUi(o: {
     if (!y) return void api.close();
     const e = o.empire();
     const on = y.building !== null ? shipOf(y.building) : null;
-    const st = `y|${k}|${slipOf(y)}|${y.grow?.part ?? ''}|${on ? `${on.id}:${on.kind}:${slipLine(on.kind, on.progress)}` : '-'}|${y.offers.map((x) => `${x.kind}${x.price}${e.gold >= x.price}`).join(',')}`;
+    const st = `y|${k}|${slipOf(y)}|${y.grow?.part ?? ''}|${y.grow?.cols.length ?? 0}|${y.grow?.moved ? 1 : 0}|${y.grow?.cramped ? 1 : 0}|${on ? `${on.id}:${on.kind}:${slipLine(on.kind, on.progress)}` : '-'}|${y.offers.map((x) => `${x.kind}${x.price}${e.gold >= x.price}`).join(',')}`;
     if (st === key) return;
     key = st;
     card.dataset.yard = k;
@@ -330,7 +368,9 @@ export function createShipyardUi(o: {
       body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, words, barsOf(on.kind)])]), ...(link ? [link] : []));
       return;
     }
-    const offers = offersOf({ slip: slipOf(y), offers: y.offers }, e.gold);
+    // (Sea 28) The ships it builds now, each with her button; those it cannot build yet are on its ladder below, each
+    // beside what the yard needs for her.
+    const offers = offersOf({ slip: slipOf(y), offers: y.offers }, e.gold).filter((x) => x.fits);
     const rows: (HTMLElement | null)[] = [];
     for (const row of ['explore', 'fight'] as const) {
       const mine = offers.filter((x) => (SHIP_ROWS[row] as readonly string[]).includes(x.kind));
@@ -340,11 +380,45 @@ export function createShipyardUi(o: {
     // (Any kind in neither row, at the end.)
     const rest = offers.filter((x) => !(Object.values(SHIP_ROWS) as readonly (readonly string[])[]).some((r) => r.includes(x.kind)));
     rows.push(...rest.map((x) => offerRow(y, x)));
-    // (Sea 24) Its next tier: what it is made of and what it opens.
-    const next = slipOf(y) < TOP_TIER ? nextLine(y) : null;
-    if (next) rows.push(el('p', { class: 'lc-ship-row', attrs: { 'data-row': 'grow' }, text: yardLines.line('yard.grow') }), el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': y.grow!.part }, text: next }));
+    rows.push(...ladderRows(y));
     rows.push(fleetLink());
     body.replaceChildren(...rows.filter((r): r is HTMLElement => r !== null));
+  };
+  /**
+   * (Sea 28) The yard's ladder: five steps, each what is built onto the yard and the ship it opens; those it stands at
+   * ticked; under the next one, how it is built and what it opens, and "Show me" (the view brought to its squares).
+   */
+  const ladderRows = (y: Yard): HTMLElement[] => {
+    const rungs = ladderOf({ slip: slipOf(y), tier: slipOf(y) });
+    const top = rungs.every((r) => r.state === 'done');
+    const list = el(
+      'ol',
+      { class: 'lc-yard-ladder', attrs: { 'data-ui': 'yard-ladder' } },
+      rungs.map((r) =>
+        el('li', { class: 'lc-yard-rung', attrs: { 'data-rung': String(r.tier), 'data-state': r.state, 'data-part': r.part } }, [
+          el('span', { class: 'lc-yard-mark', ...(r.state === 'done' ? { html: icon('tick') } : { text: String(r.tier) }) }),
+          el('span', { class: 'lc-yard-what', text: yardLines.line(`yard.rung-${r.tier}` as 'yard.rung-1') }),
+          ...(r.ship ? [el('span', { class: 'lc-yard-ship', html: shipPicture(r.ship) }), el('span', { class: 'lc-yard-ship-name', text: shipName(r.ship) })] : []),
+        ]),
+      ),
+    );
+    const out: HTMLElement[] = top ? [list] : [el('p', { class: 'lc-ship-row', attrs: { 'data-row': 'grow' }, text: yardLines.line('yard.grow') }), list];
+    if (top) {
+      out.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': 'top' }, text: yardLines.line('yard.top') }));
+      return out;
+    }
+    const said = nextSaid(y);
+    if (said) out.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': y.grow?.part ?? '' }, text: said }));
+    // ("Show me", and beside it, when its usual place is taken, that its squares are beside the yard where it fits.)
+    const moved = y.grow?.moved ? el('p', { class: 'lc-deal-line lc-yard-moved', attrs: { 'data-ui': 'yard-moved' }, text: yardLines.line('yard.moved') }) : null;
+    if (o.showMe && y.grow && y.grow.cols.length > 0 && y.building === null) {
+      const b = el('button', { class: 'lc-text-btn lc-yard-show', text: yardLines.line('yard.show'), attrs: { type: 'button', 'data-act': 'show-yard' } });
+      b.addEventListener('click', () => {
+        if (o.showMe!()) api.close();
+      });
+      out.push(el('div', { class: 'lc-find-acts lc-yard-acts' }, moved ? [b, moved] : [b]));
+    } else if (moved) out.push(moved);
+    return out;
   };
   /** (Slice 05) A small link to her fleet (the dock card's Fleet tab), under the ships the yard builds. */
   const fleetLink = (): HTMLElement | null => {

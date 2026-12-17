@@ -9,6 +9,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import dockNeedsYard from './dock-needs-yard.scene';
 import yardGrow from './yard-grow.scene';
 import yardGrown from './yard-grown.scene';
+import yardLadder from './yard-ladder.scene';
 import yardSmall from './yard-small.scene';
 
 const NOW = 1_700_000_000_000;
@@ -17,8 +18,8 @@ beforeAll(async () => {
   await loadContentRules();
 });
 
-const open = (scene: typeof yardSmall) => {
-  const r = readyScene(scene.from, 7, NOW, [], scene);
+const open = (scene: typeof yardSmall, seed = 7) => {
+  const r = readyScene(scene.from, seed, NOW, [], scene);
   return { r, e: createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW) };
 };
 /** The yards in the scene's world as the rules find them, each with its tier and its next part. */
@@ -57,6 +58,19 @@ describe('(Sea 24) the tiered shipyard’s scenes', () => {
     const taught = (r.boot.state.guide as { taught: string[] }).taught;
     expect(taught).toContain('fleet-helm');
     expect(taught).not.toContain('yard-grow');
+  });
+
+  test('(Sea 28) yard-ladder: a yard of two tiers kept in the save, a skiff of hers, the slip of six next', { timeout: 120_000 }, () => {
+    const { r, e } = open(yardLadder);
+    expect(yards(r)).toEqual([{ tier: 2, next: 'long' }]);
+    expect(e.ships().map((s) => s.kind)).toEqual(['skiff']);
+    const kept = (r.boot.state.empire as { sea?: { yards?: { key: string }[] } }).sea?.yards ?? [];
+    expect(kept.map((k) => k.key)).toEqual([e.ships()[0]!.yard]);
+  });
+
+  test('(Sea 28) yard-small and yard-ladder open on seed 12 too', { timeout: 120_000 }, () => {
+    expect(yards(open(yardSmall, 12).r).map((y) => y.tier)).toEqual([1]);
+    expect(yards(open(yardLadder, 12).r).map((y) => y.tier)).toEqual([2]);
   });
 
   test('dock-needs-yard: her hull at level 1, its next level waits for a yard', { timeout: 120_000 }, () => {

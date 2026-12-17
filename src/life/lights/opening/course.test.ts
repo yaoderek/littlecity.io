@@ -3,8 +3,9 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { columnIndex, inColumnBounds, setMapSize } from '@/core/grid';
 import { generateLanding } from '@/world/big/empire-world';
 import { layBeach } from '../beach';
-import { DAWN_AT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, WORDS } from './beats';
-import { BOW_REACH, COURSE_LENGTH, hullAlong, stormCourse } from './course';
+import { boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THUNDER, WORDS } from './beats';
+import { BOW_REACH, COURSE_LENGTH, stormCourse } from './course';
+import { sailAt } from './surge';
 
 afterAll(() => setMapSize(48));
 
@@ -50,41 +51,52 @@ describe('her course through the storm (Home 04b)', () => {
   });
 });
 
-describe('her bow before she strikes (Home 05e)', () => {
-  test.each([1, 7, 12, 23])('seed %i: her stem is over water in every flash, and she strikes where the strand begins', (seed) => {
+describe('her bow before the wave takes her ashore (Home 05e, 13)', () => {
+  test.each([1, 7, 12, 23])('seed %i: her stem is over water until the wave breaks, and she is set down where the wreck lies', (seed) => {
     const g = generateLanding(seed);
     const wreck = layBeach(g.terrain, g.landing, seed).wreck;
     const land = (cx: number, cz: number): boolean => !inColumnBounds(cx, cz) || (g.terrain.height[columnIndex(cx, cz)] ?? 0) > 0;
     const c = stormCourse(land, wreck);
-    // Every frame afloat, up to the strike: the stem (her middle plus half her length, ahead) never over sand.
+    // Every frame afloat, up to the break: the stem (her middle plus half her length, ahead) never over sand.
     for (let t = 0; t < OPENING.strike; t += 0.02) {
-      const b = stormAt(t), p = c.at(hullAlong(c, b.sail, b.struck));
+      const p = c.at(sailAt(c, t));
       const bx = p.x + Math.sin(p.yaw) * BOW_REACH, bz = p.z + Math.cos(p.yaw) * BOW_REACH;
       expect(land(Math.floor(bx), Math.floor(bz)), `stem on the sand at ${t.toFixed(2)} s, at ${bx.toFixed(1)},${bz.toFixed(1)}`).toBe(false);
     }
-    // In the last flash she is near the strand all the same (her stem within two columns of it), and thrown she lies where the wreck is.
-    const last = stormAt(FLASHES[2]!), p = c.at(hullAlong(c, last.sail, last.struck));
-    expect(hullAlong(c, last.sail, last.struck) + BOW_REACH).toBeGreaterThan(c.afloat - 2);
-    expect(Math.hypot(p.x - wreck.x, p.z - wreck.z)).toBeLessThan(COURSE_LENGTH);
-    expect(hullAlong(c, 1, 1)).toBeCloseTo(c.length, 5);
+    // At the last bolt she is near the strand all the same (her stem within five columns of it); she ends where the wreck is.
+    expect(sailAt(c, FLASHES[2]!) + BOW_REACH).toBeGreaterThan(c.afloat - 5);
+    const end = c.at(sailAt(c, OPENING.length));
+    expect(Math.hypot(end.x - wreck.x, end.z - wreck.z)).toBeLessThan(0.01);
   }, 120_000);
 });
 
-describe('the storm by the clock (Home 04b)', () => {
+describe('the storm by the clock (Home 04b, 13)', () => {
   const every = (from: number, to: number, fn: (t: number) => void): void => {
     for (let t = from; t <= to + 1e-9; t += 0.01) fn(Math.round(t * 100) / 100);
   };
-  test('three flashes, each under 80 ms, all before she strikes', () => {
+  test('three bolts, each a few frames (a stroke, a flicker, the return stroke), all before the wave breaks; the cloud flickers again after each, softer', () => {
     expect(FLASHES.length).toBe(3);
-    expect(FLASH_SECONDS).toBeLessThan(0.08);
-    for (const f of FLASHES) {
-      expect(f + FLASH_SECONDS).toBeLessThanOrEqual(OPENING.strike);
-      expect(stormAt(f + 0.01).flash).toBeGreaterThan(0);
-      expect(stormAt(f + 0.08).flash).toBe(0);
-      expect(stormAt(f - 0.01).flash).toBe(0);
-    }
+    expect(FLASH_SECONDS).toBeLessThan(0.3);
+    FLASHES.forEach((f, k) => {
+      expect(f + Math.max(FLASH_SECONDS, THUNDER.after + THUNDER.long)).toBeLessThanOrEqual(OPENING.strike);
+      expect(stormAt(f + 0.01).bolt).toEqual({ k, on: expect.any(Number) });
+      expect(stormAt(f + 0.01).flash).toBeGreaterThan(0.3);
+      // The flicker: dimmer between the stroke and the return stroke.
+      expect(boltLight(0.07)).toBeLessThan(boltLight(0.02) * 0.5);
+      expect(boltLight(0.12)).toBeGreaterThan(0.8);
+      expect(stormAt(f + FLASH_SECONDS + 0.01).bolt).toBeNull();
+      expect(stormAt(f - 0.01).flash).toBeLessThan(1e-9);
+      // The thunder's delay: a softer flicker, no bolt.
+      const th = stormAt(f + THUNDER.after + THUNDER.long / 2);
+      expect(th.bolt).toBeNull();
+      expect(th.flash).toBeGreaterThan(0.05);
+      expect(th.flash).toBeLessThan(FLASH_AMOUNT * 0.5);
+    });
+    // Never the whole picture flat white: the game's own light is told less than full.
+    every(0, OPENING.length, (t) => expect(stormAt(t).flash).toBeLessThanOrEqual(FLASH_AMOUNT));
+    expect(FLASH_AMOUNT).toBeLessThan(0.5);
   });
-  test('the rain is heavier until the strike and nothing by nine seconds; the swell and her clearing are gone when the storm is', () => {
+  test('the rain is heavier until the wave breaks and nothing by nine seconds; the swell and her clearing are gone when the storm is', () => {
     let last = 0;
     every(0, OPENING.strike, (t) => {
       const r = stormAt(t).rain;
@@ -98,7 +110,7 @@ describe('the storm by the clock (Home 04b)', () => {
       expect(stormAt(t).lamp).toBe(0);
     });
   });
-  test('dark until she strikes, then the dawn rising to the hand-over (never the night\'s own part: the first night is the rules\'); her lantern is out before the storm is gone', () => {
+  test('dark until the wave breaks, then the dawn rising to the hand-over (never the night\'s own part: the first night is the rules\'); her lantern is out before the storm is gone', () => {
     every(0, OPENING.length, (t) => expect(stormAt(t).sky).toBeGreaterThanOrEqual(0));
     every(0, OPENING.strike - 0.01, (t) => {
       expect(stormAt(t).sky).toBe(0);
@@ -110,13 +122,16 @@ describe('the storm by the clock (Home 04b)', () => {
     expect(stormAt(OPENING.length).sky).toBeCloseTo(DAWN_AT, 6);
     every(OPENING.clear, OPENING.length, (t) => expect(stormAt(t).lantern).toBe(0));
   });
-  test('she sails the whole seven seconds, her mast is over in a second, and the view is the town\'s before the hand-over', () => {
+  test('she is set down after the break, her mast is over a second later, and the view is the town\'s before the hand-over', () => {
     expect(stormAt(0).sail).toBe(0);
     expect(stormAt(OPENING.strike).sail).toBe(1);
-    expect(stormAt(OPENING.strike + MAST_SECONDS - 0.01).wrecked).toBe(false);
-    expect(stormAt(OPENING.strike + MAST_SECONDS).wrecked).toBe(true);
-    expect(stormAt(OPENING.strike + MAST_SECONDS).fall).toBe(1);
+    expect(stormAt(OPENING.strike + DOWN).struck).toBe(1);
+    expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS - 0.01).wrecked).toBe(false);
+    expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS).wrecked).toBe(true);
+    expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS).fall).toBe(1);
     expect(stormAt(OPENING.length - 0.4).turn).toBe(1);
+    // The view does not begin to turn until she is down.
+    every(0, OPENING.strike + DOWN, (t) => expect(stormAt(t).turn).toBe(0));
   });
   test('the words are in and out within the first three seconds', () => {
     expect(WORDS.in).toBeGreaterThanOrEqual(0);

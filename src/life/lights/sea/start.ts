@@ -252,6 +252,8 @@ export function startSea(host: SeaHost): Sea {
     const found: { x: number; y: number; z: number; score: number }[] = [];
     // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
     const yardCols = new Set<number>();
+    // (Sea 28) Her yards as the rules keep them, every piece of each; and any slip the blocks show besides.
+    for (const y of empire.yards()) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (const y of findPieceYards(w, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0)) for (const pc of y.pieces) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (let dz = -12; dz <= 12; dz++)
       for (let dx = -12; dx <= 12; dx++) {

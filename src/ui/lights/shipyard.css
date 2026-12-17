@@ -26,7 +26,7 @@
 /* (Sea 22) The yard's two rows, Explore and Fight: a small heading each; a ship a row of two lines (her hull, her
    name and her button with the price on it; under them three plain bars, each with its word). The card keeps the
    trader's card's width: the body only takes the close button's margin below the title. */
-.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(530px, calc(100dvh - 200px)); }
+.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(650px, calc(100dvh - 190px)); }
 .lc-yard-card .lc-ship-offer .lc-deal-head { gap: 6px; }
 .lc-ship-row { margin: 7px 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
 .lc-ship-row:first-child { margin-top: 2px; }
@@ -70,3 +70,23 @@
    (the guide's ghost, ./guide/guide.css). */
 .lc-yard-card p.lc-yard-next { margin: 0 0 6px; font-size: 12.5px; line-height: 1.3; }
 .lc-yard-ghost { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+/* (Sea 28) The yard's ladder: five steps, one line each (its number, or ticked once it stands; what is built onto the
+   yard; the ship it opens, small); the next one inked, the later ones faint. Under it the next step's words and
+   "Show me". */
+.lc-yard-ladder { list-style: none; margin: 0 0 5px; padding: 0; }
+.lc-yard-rung { display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 1px 0; font-size: 12.5px; line-height: 1.2; }
+.lc-yard-rung[data-state='later'] { opacity: 0.45; }
+.lc-yard-rung[data-state='next'] { font-weight: 700; }
+.lc-yard-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 10.5px; font-weight: 700; opacity: 0.8; }
+.lc-yard-rung[data-state='done'] .lc-yard-mark { border: 0; opacity: 1; }
+.lc-yard-mark .lc-icon { width: 20px; height: 20px; display: block; }
+.lc-yard-what { flex: 1 1 auto; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+.lc-yard-ship { flex: none; display: inline-flex; }
+.lc-yard-ship .lc-ship-pic { width: 24px; height: 18px; }
+.lc-yard-ship-name { flex: none; width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; opacity: 0.75; }
+.lc-yard-card p.lc-yard-moved { margin: 0 0 6px; font-size: 11.5px; line-height: 1.25; font-style: italic; opacity: 0.8; }
+.lc-yard-acts .lc-yard-moved { flex: 1 1 0; min-width: 0; margin: 0; }
+.lc-yard-acts { margin: 0 0 8px; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.lc-yard-acts .lc-yard-show { flex: none; }
+.lc-yard-acts .lc-text-btn { min-height: 28px; padding: 3px 12px; font-size: 12.5px; }

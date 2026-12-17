@@ -243,7 +243,7 @@ export function startShips(host: ShipsHost): Ships {
     helmed: (id) => (skiff && skiff.id === id ? skiff.voyage.boat : null),
     lying: kept.lying,
     keep: () => host.keep(),
-    pieceYards: () => pieceYards(host.world(), (x, z) => x >= 0 && z >= 0 && x < size && z < size && host.height[x + z * size] === 0, new Set(director.yards.map((y) => y.key))),
+    pieceYards: () => pieceYards(director.yards),
   };
   useShips(view.stage, show);
 
