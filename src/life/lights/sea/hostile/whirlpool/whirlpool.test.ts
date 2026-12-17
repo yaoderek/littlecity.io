@@ -59,14 +59,16 @@ describe('whirlpools', () => {
   test('each lies in open water, clear of every place, lighthouse and wonder, far from home', () => {
     const g = generateEmpireWorld(7, { landing: LANDING });
     const size = g.plan.size, h = g.terrain.height;
-    const marks = [...g.plan.lighthouses, ...g.plan.wonders, ...(g.plan.places ?? [])].map((m) => ({ x: m.x, z: m.z }));
+    // (A wonder counts by its whole size: the Iron City is 120 across, and the Maw first sat at its gate.)
+    const marks = [...g.plan.lighthouses, ...(g.plan.places ?? [])].map((m) => ({ x: m.x, z: m.z, r: 0 }))
+      .concat(g.plan.wonders.map((w) => ({ x: w.x, z: w.z, r: ((w as { across?: number }).across ?? 0) / 2 })));
     for (const p of WHIRLPOOLS) {
       for (let dz = -p.r - 2; dz <= p.r + 2; dz++)
         for (let dx = -p.r - 2; dx <= p.r + 2; dx++) {
           if (Math.hypot(dx, dz) > p.r + 2) continue;
           expect(h[p.x + dx + (p.z + dz) * size], `${p.id} land at ${p.x + dx},${p.z + dz}`).toBe(0);
         }
-      for (const m of marks) expect(Math.hypot(m.x - p.x, m.z - p.z), p.id).toBeGreaterThan(p.r + 18);
+      for (const m of marks) expect(Math.hypot(m.x - p.x, m.z - p.z), p.id).toBeGreaterThan(p.r + 18 + m.r);
       expect(Math.hypot(g.plan.landing.x - p.x, g.plan.landing.z - p.z)).toBeGreaterThan(250);
     }
   }, 60_000);
