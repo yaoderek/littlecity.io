@@ -16,8 +16,8 @@ import { recordingStage } from '../../testing/stage';
 import { useEmpire, type Producer } from '../empire';
 import { fakeEmpire } from '../testing/fake';
 import { millStill, shutHooksOf } from './hooks';
-import { isShut, planShut, placeCells, vetoesOf } from './shut';
-import shut, { shutNow } from './shut.system';
+import { planShut, placeCells, vetoesOf } from './shut';
+import shut from './shut.system';
 
 function town() {
   const terrain = flatTerrain(3);
@@ -56,15 +56,6 @@ function run(producers: Producer[] | null) {
 }
 
 describe('shut means shut', () => {
-  test('a producer with no worker is shut; a route or a rock fisher never is; a fake without `worker` reads staffed', () => {
-    const base = { key: 'stall@1', kind: 'stall' as const, at: 1, rate: 0 };
-    expect(isShut({ ...base, staffed: false, worker: null })).toBe(true);
-    expect(isShut({ ...base, staffed: true, worker: 5 })).toBe(false);
-    expect(isShut({ ...base, staffed: false })).toBe(true);
-    expect(isShut({ ...base, kind: 'route', staffed: true, worker: null })).toBe(false);
-    expect(isShut({ ...base, kind: 'fisher', staffed: false, worker: null })).toBe(false);
-  });
-
   test('the carried legs are never offered; with no shut place, work and errands go by', () => {
     const t = town();
     const stall = producersOf(t, () => null).find((p) => p.kind === 'stall')!;
@@ -95,7 +86,6 @@ describe('shut means shut', () => {
     const mill = producersOf(t0, () => null).find((p) => p.kind === 'windmill')!;
     const millAt = placeCells(t0.shape, mill).structure!;
     expect(millStill(rec.stage, millAt)).toBe(false);
-    expect(shutNow(rec.stage).size).toBe(0);
     const h = shutHooksOf(crowd)!;
     expect(h.job(millAt, mill.at)).toBe(false);
     expect(h.plan('bread', [{ cell: mill.at, door: { structure: millAt } }])).toBe(false);
@@ -121,7 +111,7 @@ describe('shut means shut', () => {
     expect(e.people).toBe(0);
     const list = e.producers().filter((p) => p.kind !== 'route');
     expect(list.length).toBeGreaterThanOrEqual(2);
-    for (const p of list) expect(isShut(p), p.key).toBe(false);
+    for (const p of list) expect(p.staffed, p.key).toBe(true);
     const { rec, crowd, step } = run(list);
     step(0.6);
     expect(rec.spawned.length).toBe(0);

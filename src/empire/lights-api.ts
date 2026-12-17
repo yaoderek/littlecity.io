@@ -26,17 +26,15 @@ import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { Sunk } from './lights/sea/state';
 import type { BoatStep } from './lights/sea/steps';
-import type { CraftKind, KitPiece } from './lights/sea/tuning';
+import type { CraftKind } from './lights/sea/tuning';
 import type { Foe } from './lights/fighting/foes';
 import type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
 
 export type { RoughPatch, SeaFelt, SeaLight } from './lights/sea/water';
 export type { Sunk } from './lights/sea/state';
 export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
-export type { CraftKind, KitPiece } from './lights/sea/tuning';
+export type { CraftKind } from './lights/sea/tuning';
 
-export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
-export const WANTS: readonly Want[] = ['food', 'green', 'fun', 'pride', 'safety'];
 
 export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument';
 export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument'];
@@ -80,12 +78,6 @@ export interface Producer {
   rate: number;
   /** (Home 12) Always true for the rules' producers: every place works from the moment it stands. */
   staffed: boolean;
-  /**
-   * The door its drawn worker comes from (Home 12: the nearest lived-in home of its town, else the place's own
-   * spot): never null for a place of the player's, so none is shut. A route has no worker of the player's (null,
-   * and staffed). Always given by the rules; optional only so that fakes written before Round A still type-check.
-   */
-  worker?: CellKey | null;
   /**
    * Stage 4 (Sacks at the door): loads stacked at its door waiting to be carried (a source), or at its counter
    * waiting to be sold (a seller), 0–6. (Always given by the rules; optional for fakes written before.)
@@ -437,9 +429,6 @@ export interface Empire {
   readonly homes: number;
   /** 0–100. */
   readonly happiness: number;
-  /** How well each want is met, 0–1; null while the town is too small to feel it. */
-  readonly wants: Readonly<Record<Want, number | null>>;
-  readonly lowestWant: Want | null;
   readonly chapter: number;
   readonly goal: Goal;
   /** Seconds of play until the next settlers' boat lands (the town may show its sail coming), or null when none is coming. */
@@ -452,7 +441,7 @@ export interface Empire {
    */
   readonly boat: { repaired: boolean; cost: number; pier: boolean };
   /**
-   * (Sea 15) The first boat's steps in order: a pier, the mend (150 gold), the lamp oil (60), casting off (free);
+   * (Sea 15) The first boat's steps in order: the mend (150 gold), a pier, casting off (free);
    * each done or not, its gold, and what stops it now. Empty before chapter 3 and once she has cast off.
    */
   boatSteps(): BoatStep[];
@@ -644,13 +633,9 @@ export interface Empire {
    */
   mend(id: string): boolean;
 
-  // ── Sea: the voyage's rules (src/empire/lights/sea/: lit water, the lamp, the kit, foundering, the tow) ──
-  /** The first boat's kit: lamp oil (needed to cast off), bought once and kept. */
-  readonly kit: Readonly<Record<KitPiece, boolean>>;
-  /** Buy a piece of kit for the mended boat (KIT's gold). False: not mended, already aboard, or too little gold. */
-  fitOut(piece: KitPiece): boolean;
-  /** Why a craft cannot cast off now (`no-oil`: the first boat has no lamp oil), or null. `going`: she casts off now (null), and the first boat's steps are done (Sea 15). */
-  castOff(craft?: 'first' | number, going?: boolean): 'no-oil' | 'unmended' | null;
+  // ── Sea: the voyage's rules (src/empire/lights/sea/: lit water, the lamp, foundering) ──
+  /** Why a craft cannot cast off now, or null. `going`: she casts off now (null), and the first boat's steps are done (Sea 15). */
+  castOff(craft?: 'first' | number, going?: boolean): 'unmended' | null;
   /** How far a craft sees far shapes over the mist: 90 columns for every craft. */
   farSight(craft?: 'first' | number): number;
   /** Why a seen find cannot be salvaged now, or null when it can be. */

@@ -221,8 +221,8 @@ describe('one ship against one ship', () => {
     expect(s.d.came).toBeNull();
     s.run(DUEL.down / 2 + DUEL.dark + 0.2);
     expect(s.d.sinking).toBeNull();
-    expect(s.d.came).toMatchObject({ lost: null, laid: false });
-    expect(s.d.layHome()).toBeNull();
+    expect(s.d.came).toMatchObject({ laid: false });
+    s.d.layHome();
     expect(s.d.came).toBeNull();
     // Gone for good: no gun on her (fitted no more), and with a yard and the gold for a ship she is pointed to it.
     expect((s.snap() as unknown as { content: { gun: { fitted: boolean } } }).content.gun.fitted).toBe(false);
@@ -287,8 +287,8 @@ describe('one ship against one ship', () => {
     s.run(0.2);
     s.d.wounded({ kind: 'first', ship: null }, 4);
     s.run(DUEL.down + DUEL.dark + 0.3, false);
-    expect(s.d.layHome()).toBeNull();
-    expect(lines.line('duel.lost-with', { what: '2 casks of oil, 3 blocks' })).toBe('Lost with her: 2 casks of oil, 3 blocks');
+    s.d.layHome();
+    expect(s.d.came).toBeNull();
   });
 
   test('old saves: her ship crippled (all its hits) loads whole at her berth; a cog loads whole; nothing throws', () => {
@@ -298,7 +298,7 @@ describe('one ship against one ship', () => {
     expect(d.hull()).toEqual({ hits: 0, of: 4, sunk: false });
     expect(d.hull({ kind: 'cog', ship: 2 })).toEqual({ hits: 0, of: 4, sunk: false });
     expect(d.hull({ kind: 'galleon', ship: 3 }).hits).toBe(6);
-    expect(d.came).toMatchObject({ lost: null, laid: false });
+    expect(d.came).toMatchObject({ laid: false });
     expect(d.firstLost).toBe(false);
     // (Fighting 17) A ship with Hull upgrades keeps the hits past her kind's own over a load (a galleon at Hull 2 takes 14).
     const up = { ...base, boatRepaired: true, sea: { up: { '3': { hull: 2, guns: 0, sails: 0 } } }, content: { gun: { fitted: true }, duel: { hits: { 'galleon-3': 12 } } } };

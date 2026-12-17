@@ -1,4 +1,4 @@
-// The first boat's steps (Sea order 15): a pier, the mend at it, the lamp oil, casting off. Owner: Sea. Pure: the
+// The first boat's steps (Sea order 15): the mend, a pier, casting off. Owner: Sea. Pure: the
 // look's producers, the water and the blocks in; no clock, no chance, no stage.
 //
 //   a pier     the town's Pier (R-D02, the almanac's Pier entry: a straight run of three or more docks out from
@@ -17,9 +17,9 @@ import { HULL as FIRST_HULL, headingOf } from '@/empire/voyage/sailing';
 import { pierHead, type Found } from '../home/gold';
 import { onPier, type Pier } from './berths';
 
-export type BoatStepName = 'pier' | 'mend' | 'oil' | 'cast-off';
-/** What stops a step now: she is not mended (her pier, casting off), no pier stands (casting off), no lamp oil aboard (an old save's), gold short by `short`. */
-export type BoatStepStop = 'no-pier' | 'unmended' | 'no-oil' | 'gold';
+export type BoatStepName = 'pier' | 'mend' | 'cast-off';
+/** What stops a step now: she is not mended (her pier, casting off), no pier stands (casting off), gold short by `short`. */
+export type BoatStepStop = 'no-pier' | 'unmended' | 'gold';
 
 export interface BoatStep {
   step: BoatStepName;
@@ -38,17 +38,14 @@ export interface BoatFacts {
   gold: number;
   repaired: boolean;
   pier: boolean;
-  oil: boolean;
   sailed: boolean;
   mendGold: number;
-  oilGold: number;
 }
 
 /**
  * The first boat's steps, in order; empty before chapter 2 (Slice 04b) and once she has cast off. (Slice 04) The mend first,
- * where she lies on the sand (the lamp oil comes aboard with it: the oil is no step of its own); then her pier,
- * which she comes round to by herself; then casting off. An old save with the oil bought and the mend not is read
- * the same.
+ * where she lies on the sand (the lamp oil, cut in Platform 26, came aboard with it); then her pier, which she comes
+ * round to by herself; then casting off.
  */
 export function boatSteps(f: BoatFacts): BoatStep[] {
   // (Slice 04b) From chapter 2: the mend is her first mission, asked before the stall.

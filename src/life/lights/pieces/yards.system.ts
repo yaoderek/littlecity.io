@@ -213,7 +213,7 @@ function read(st: State): void {
   st.places.forEach((place, i) => {
     st.stock.seen(place.key, st.clock);
     const p = byKey.get(place.key);
-    const staffed = !!p && (p.worker !== undefined ? p.worker !== null : p.staffed);
+    const staffed = !!p && p.staffed;
     let c = st.crews.get(place.key);
     if (!c) {
       if (crews >= most) return;

@@ -185,7 +185,6 @@ export function startNations(host: NationsHost): Nations {
     moment: new Map(),
     fleets: [],
     battleOut: new Map(),
-    ashore: new Set(),
     beatenAt: new Map(),
     colour: () => host.colour(),
     landed: new Set(),

@@ -73,10 +73,7 @@ export interface Facts {
   dusk: boolean;
   /** A spar's hand is offered on the sand (the first night). */
   sparHand: boolean;
-  /** The jobs' hands on screen now. */
-  hands: { tree: boolean };
-  /** (`oil`: the lamp oil is aboard; she cannot cast off without it.) */
-  boat: { repaired: boolean; cost: number; oil?: boolean; pier?: boolean };
+  boat: { repaired: boolean; cost: number; pier?: boolean };
   beaconPrice: number;
   atHelm: boolean;
   /** A trader is at the shore; a raid is under way; a gun's bubble is up. */
@@ -481,7 +478,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     promised: null,
     dusk: false,
     sparHand: true,
-    hands: { tree: false },
     boat: { repaired: false, cost: 20 },
     beaconPrice: 400,
     atHelm: false,
@@ -498,7 +494,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     ...over,
   };
   // (Sea 16) The boat's steps by the rules' own word for these facts (a pier standing unless said otherwise, the
-  // oil aboard unless said otherwise, never cast off), as the game's Empire would give them.
-  if (!over.boatSteps) f.boatSteps = boatRules({ chapter: f.chapter, gold: f.gold, repaired: f.boat.repaired, pier: f.boat.pier ?? true, oil: f.boat.oil ?? f.boat.repaired, sailed: false, mendGold: f.boat.cost, oilGold: 60 });
+  // never cast off), as the game's Empire would give them.
+  if (!over.boatSteps) f.boatSteps = boatRules({ chapter: f.chapter, gold: f.gold, repaired: f.boat.repaired, pier: f.boat.pier ?? true, sailed: false, mendGold: f.boat.cost });
   return f;
 }

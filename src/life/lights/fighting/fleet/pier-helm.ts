@@ -15,8 +15,7 @@
 //              softly, and goes as the pointer leaves her
 //   the hand   the pointer is a hand over her (the town's taps, ../../taps.ts `near`)
 //   a click    takes her helm (the helm job's `askHelm`, then the sea's `takeHelm`), as E does while she glows; the
-//              first boat, the voyage's own craft, is taken by the sea's own act (`setWheelAct`: no oil aboard, the
-//              oil is asked for first)
+//              first boat, the voyage's own craft, is taken by the sea's own act (`setWheelAct`)
 //
 // Put away with the sea's pills, a job, an eye in the sky or the map. At most PIER_HELM.cap ships are looked at.
 

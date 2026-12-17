@@ -84,7 +84,7 @@ describe('gold rising', () => {
 describe('steady income raises no coin (Derek, 2026-12-09)', () => {
   test('a producer\'s steady pay: no coin; one-time pay elsewhere: a coin; the rules\' `why` decides when given', () => {
     const stall = key(10, 1, 10);
-    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: stall, rate: 0.3, staffed: true, worker: key(1, 1, 1) }] });
+    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: stall, rate: 0.3, staffed: true }] });
     const { step, on } = run(e);
     step(0.1);
     e.emit('earned', { at: stall, gold: 5 });
@@ -171,7 +171,7 @@ describe('steady income raises no coin (Derek, 2026-12-09)', () => {
 
   test('(Home 06a) the first sale: one coin from the Stall, once; never again for steady pay', () => {
     const stall = key(10, 1, 10);
-    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: stall, rate: 0.3, staffed: true, worker: key(1, 1, 1) }] });
+    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: stall, rate: 0.3, staffed: true }] });
     let bought = false;
     Object.assign(e, { gold: 1, chapter: 2, knows: (idea: string) => idea === 'buying' && bought });
     const { step, on } = run(e);

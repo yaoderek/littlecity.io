@@ -134,26 +134,6 @@ export const FIRST_SETTLERS = 12;
 
 export const HAPPY_TO_ARRIVE = 40;
 
-/** Wants (design 7.4) begin to count at these many people (safety: from the first raid). */
-export const WANT_FROM = { food: 6, green: 12, fun: 20, pride: 30 } as const;
-
-/** Round A, mend 6: a playing field, bandstand, theatre or inn serves the 20 people of the homes nearest it, within 30 columns. */
-export const FUN_SERVES = 20;
-
-export const FUN_REACH = 30;
-
-/** Green counts near homes: within this many columns of a house. */
-export const GREEN_NEAR = 6;
-
-/** Green things (a tree, a garden square, two squares of park) wanted per 20 people: a row of trees and a garden. */
-export const GREEN_PER_20 = 8;
-
-/** Wall squares that guard as much as one cannon. */
-export const WALL_SQUARES_PER_GUARD = 10;
-
-/** Goods that are food (for the food want). */
-export const FOODS = ['loaves', 'fish', 'apples', 'honey', 'herbs'] as const;
-
 /**
  * Keep the fire in (Round A, proposal 5): through the first night the fire burns down in three steps by thirds
  * of the night (bright, low, embers); a spar makes it bright again and brings the next of five things to the

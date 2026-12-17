@@ -111,7 +111,7 @@ interface State {
   cloth: { belly: number; swing: number };
   pennant: InstanceHandle | null;
   lantern: InstanceHandle | null;
-  /** Her lantern with no oil in it (Sea, order 04): drawn dark until the lamp oil is aboard. */
+  /** Her lantern unlit (Sea, order 04): drawn dark until she is mended. */
   lanternDark: InstanceHandle | null;
   /** Her hull as drawn this frame (its matrix is `m`), or null: the kit aboard is drawn on it (./kit.show.ts). */
   pose: { x: number; y: number; z: number; yaw: number } | null;
@@ -709,8 +709,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // The lantern at the masthead; the pennant above it, streaming downwind (with a flutter).
   const head = mulInto(st.m3, st.m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
-  // (Lit once the lamp oil is aboard: a boat without a kit to speak of, as every older save's, is lit.)
-  const oil = show.kit?.oil ?? true;
+  // (Lit once she is mended.)
+  const oil = show.lit ?? true;
   (oil ? st.lantern : st.lanternDark)!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
   (oil ? st.lanternDark : st.lantern)!.setMatrix(HIDDEN);
   const windYaw = Math.atan2(w.dirX, w.dirZ) + Math.sin(seconds * 7.3) * 0.12 * Math.min(1, w.strength) + Math.sin(seconds * 3.1) * 0.05;
@@ -809,7 +809,7 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   drawCanvas(st, m, brace, grow, set, st.follows, seconds);
   const head = mulInto(st.m3, m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
-  const oil = st.show?.kit?.oil ?? true;
+  const oil = st.show?.lit ?? true;
   (oil ? st.lantern : st.lanternDark)!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
   const windYaw = Math.atan2(w.dirX, w.dirZ) + Math.sin(seconds * 7.3) * 0.12 * Math.min(1, w.strength);
   st.pennant!.setMatrix(place(hx, hy + 0.12, hz, windYaw, 1, 1, 0.6 + 0.5 * Math.min(1.2, w.strength), st.m2));

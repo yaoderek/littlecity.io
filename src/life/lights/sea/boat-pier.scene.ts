@@ -1,5 +1,5 @@
 // `?empire=new&ready=boat-pier`: the first boat's pier step (Sea 16; Slice 04's order). Chapter 3, the boat
-// mended where she lies on the sand (her lamp oil aboard with the mend), no pier of hers, 250 gold and Blocks for
+// mended where she lies on the sand, no pier of hers, 250 gold and Blocks for
 // a pier: the pier is the step, three squares are marked in the water, and she comes round to it by herself.
 
 import { defineScene } from '@/app/ready/scene';
@@ -13,7 +13,7 @@ export default defineScene({
   from: 'voyage',
   make({ st, state, seed }) {
     wrecked(st, 250);
-    // (Slice 04) Mended where she lies, no pier first: the oil comes aboard with the mend.
+    // (Slice 04) Mended where she lies, no pier first.
     st.e.repairBoat();
     st.grant({ setBlocks: 12 });
     goldTo(st, 250);

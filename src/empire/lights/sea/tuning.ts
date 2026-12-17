@@ -7,11 +7,6 @@ import { CHAIN } from '../lighthouses/tuning';
 /** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
 export const BOAT_REPAIR = 150;
 
-/** The kit, bought once after the mend and kept with the boat: lamp oil (needed to cast off), 47 s of the flagged town's gold (1.28 g/s). Slice 03 cut the spyglass and the grapnel; an old save's are read and dropped. */
-export const KIT = { oil: 60 } as const;
-export type KitPiece = keyof typeof KIT;
-export const KIT_PIECES: readonly KitPiece[] = ['oil'];
-
 /** Lit water: the sea within this many columns of the home pier, a lit lighthouse, a relit beacon or a sea light. Calm and bright. */
 export const LIT_WATER = 30;
 

@@ -40,7 +40,7 @@ import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/find
 import type { ShipKind } from '@/empire/lights-api';
 import { craftOf, darkAt, lampOf, seaAt, type RoughPatch, type SeaFelt, type SeaLight } from '@/empire/lights/sea/water';
 import type { Sunk } from '@/empire/lights/sea/state';
-import { DINGHY, TAKING, type CraftKind, type KitPiece } from '@/empire/lights/sea/tuning';
+import { DINGHY, TAKING, type CraftKind } from '@/empire/lights/sea/tuning';
 import { depthIn, nearestClear, SOLID_TOL, withShapes } from './solid';
 import { wreckBox } from './wreck';
 import { comingOf, stepAlongside, wayInTo, type Coming } from './alongside';
@@ -129,9 +129,8 @@ export interface VoyageRules {
   relight(id: string): Light | null;
   /** What has become of the finds (a test's rules may leave out salvaged and mended: then only relit is done). */
   finds(): { seen: readonly string[]; relit: readonly string[]; salvaged?: readonly string[]; mended?: readonly string[] };
-  // The voyage's rules (the real Empire has them; a test's rules may leave them out: then she has all her kit,
-  // only the home pier lights the sea, and nothing founders).
-  readonly kit?: Readonly<Record<KitPiece, boolean>>;
+  // The voyage's rules (the real Empire has them; a test's rules may leave them out: then only the home pier lights
+  // the sea, and nothing founders).
   litWater?(): readonly SeaLight[];
   ships?(): readonly { id: number; kind: ShipKind; state: string }[];
   yards?(): readonly { at: number }[];
@@ -231,7 +230,7 @@ export interface Voyage {
   /** What a craft of `kind` would feel at a point. */
   feel(x: number, z: number, kind?: CraftKind): SeaFelt;
   /** Why the helm cannot be taken now, or null. */
-  castOff(craft?: boolean | number): 'no-oil' | 'unmended' | 'launching' | 'no-ship' | null;
+  castOff(craft?: boolean | number): 'unmended' | 'launching' | 'no-ship' | null;
   /** The nearest find within reach of her, if any. */
   readonly reached: Find | null;
   /** A relight under way. */
@@ -929,8 +928,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (on === true) {
         if (firstSunk()) return null; // the dinghy
         if (!rules.boat.repaired) return 'unmended';
-        if (launching) return 'launching';
-        return rules.kit && !rules.kit.oil ? 'no-oil' : null;
+        return launching ? 'launching' : null;
       }
       const sh = rules.ships?.().find((x) => x.id === on);
       return sh && sh.state !== 'building' ? null : 'no-ship';

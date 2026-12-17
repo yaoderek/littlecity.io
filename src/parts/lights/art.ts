@@ -360,65 +360,6 @@ export function markerMesh(): MeshData {
   });
 }
 
-// ──────────────────────────────────────────────────────────── the festival ──
-
-const FLAG_COLOURS = (): string[] => [PALETTE.red, PALETTE.yellow, RAMPS.roof[1]!, PALETTE.white, PALETTE.pink, RAMPS.roof[3]!];
-
-/**
- * A string of bunting `len` long along +z between two poles `high` tall (their feet at y = 0, at z = 0
- * and z = len): a sagging line with big pennants in the festival colours, made to read from the whole
- * island. `poles`: 0 none, 1 the first only, 2 both (strings in a row share their poles).
- */
-export function garlandMesh(len: number, high: number, poles: 0 | 1 | 2 = 2): MeshData {
-  const L = Math.max(1, Math.round(len * 2) / 2);
-  return cached(`garland:${L}:${high}:${poles}`, () => {
-    const b = new MeshBuilder({ ink: `lights-garland-${L}` });
-    b.setPattern(PATTERN.none);
-    if (poles > 0) {
-      b.setInk('poles').setColor(PALETTE.wood).setPattern(PATTERN.planks);
-      for (const z of poles === 2 ? [0, L] : [0]) {
-        b.at(translation(0, 0, z), () => b.lathe([[0.05, 0], [0.04, high], [0.07, high + 0.04], [0, high + 0.1]], { segments: 6, smooth: false }));
-      }
-      b.setPattern(PATTERN.none);
-    }
-    const sag = Math.min(0.6, L * 0.08);
-    const yAt = (z: number): number => high - 0.04 - sag * 4 * (z / L) * (1 - z / L);
-    // The line.
-    b.setInk('line').setColor(RAMPS.wood[7]!);
-    const n = Math.max(4, Math.ceil(L / 0.5));
-    for (let i = 0; i < n; i++) {
-      const z0 = (i / n) * L, z1 = ((i + 1) / n) * L;
-      b.box([-0.012, yAt(z0) - 0.012, z0], [0.012, yAt(z0) + 0.012, z1]);
-    }
-    // Pennants hanging from it, both faces.
-    const colours = FLAG_COLOURS();
-    const step = 0.42;
-    for (let k = 0, z = 0.3; z < L - 0.2; z += step, k++) {
-      const y = yAt(z);
-      b.setInk(`flag${k % 6}`).setColor(colours[k % colours.length]!);
-      const a: Vec3 = [0, y, z - 0.15], c: Vec3 = [0, y, z + 0.15], d: Vec3 = [0, y - 0.36, z];
-      b.tri(a, d, c);
-      b.tri(c, d, a);
-    }
-    return b.build();
-  });
-}
-
-/** A scrap of confetti, 0.09 square, both faces, in one of the festival colours. */
-export function confettiMesh(colour: number): MeshData {
-  const c = FLAG_COLOURS()[colour % 6]!;
-  return cached(`confetti:${colour % 6}`, () => {
-    const b = new MeshBuilder({ ink: `lights-confetti-${colour % 6}` });
-    b.setPattern(PATTERN.none).setInk('bit').setColor(c);
-    const pts: Vec3[] = [[-0.045, -0.045, 0], [0.045, -0.045, 0], [0.045, 0.045, 0], [-0.045, 0.045, 0]];
-    b.polygon(pts);
-    b.polygon([...pts].reverse());
-    return b.build();
-  });
-}
-
-
-
 // ────────────────────────────────────────────────────────────── discovery ──
 
 /** A big five-pointed gold star, self-lit, rimmed darker, about 0.36 across, both faces, facing +Z. */
@@ -451,25 +392,3 @@ export function starMesh(): MeshData {
   });
 }
 
-// ─────────────────────────────────────────────────────────────── the mood ──
-
-/**
- * One shutter: a board of planks with a Z brace, 0.15 wide and 0.4 tall, hinged on its left edge at the
- * origin (it covers x 0 → 0.15, y 0 → 0.4), facing +Z, both faces. Closed, two of them meet over a window.
- */
-export function shutterMesh(): MeshData {
-  return cached('shutter', () => {
-    const b = new MeshBuilder({ ink: 'lights-shutter' });
-    b.setInk('board').setColor(RAMPS.wood[4]!).setPattern(PATTERN.planks);
-    b.box([0.004, 0, -0.012], [0.15, 0.4, 0.012]);
-    b.setInk('brace').setColor(RAMPS.wood[6]!).setPattern(PATTERN.none);
-    for (const z of [0.014, -0.014]) {
-      b.box([0.01, 0.06, z - 0.004], [0.145, 0.09, z + 0.004]);
-      b.box([0.01, 0.31, z - 0.004], [0.145, 0.34, z + 0.004]);
-      // The diagonal, as a thin quad from low hinge-side to high far-side.
-      b.quad([0.02, 0.09, z], [0.14, 0.31, z], [0.12, 0.31, z], [0.02, 0.12, z]);
-      b.quad([0.02, 0.12, z], [0.12, 0.31, z], [0.14, 0.31, z], [0.02, 0.09, z]);
-    }
-    return b.build();
-  });
-}

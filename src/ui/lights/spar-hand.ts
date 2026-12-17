@@ -21,7 +21,6 @@ import { addTapTargets, type TapTarget } from '@/life/lights/taps';
 import { lendingOn, lendTree, treeHands } from '@/life/lights/work/lend.system';
 import type { CellKey } from '@/core/grid';
 import { el } from '../dom';
-import lines from './hands.lines';
 
 /** The paper bubble every mark sits in, its tail on the point it is about. */
 const BUBBLE =
@@ -33,27 +32,9 @@ export const HAND_SVG =
   BUBBLE +
   `<g transform="translate(5.3 3.4) scale(0.56)" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 13V5.6a1.4 1.4 0 0 1 2.8 0V11"/><path d="M10.8 10.6V4.2a1.4 1.4 0 0 1 2.8 0v6.6"/><path d="M13.6 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.4"/><path d="M16.4 11.6V8.2a1.4 1.4 0 0 1 2.8 0v5.6c0 4-2.6 6.8-6.4 6.8h-.6c-2.2 0-3.6-.9-4.9-2.6l-2.7-3.7a1.4 1.4 0 0 1 2.1-1.8L8 13.4"/></g></svg>`;
 
-/**
- * The timber mark (Home 10): the bubble with a small log in it, lying a little uphill: the sawn end to the
- * front (paper, one ring of the grain), the bark behind it shaded in the bubble's own ink with two strokes and
- * the stub of a lopped branch on top.
- */
-export const TIMBER_SVG =
-  BUBBLE +
-  `<g data-mark="log" transform="rotate(-14 12 10.4)" fill="none" stroke="currentColor" stroke-width="1.4">` +
-  `<path d="M7.6 6h9a3 4.4 0 0 1 0 8.8h-9" fill="currentColor" fill-opacity="0.3"/>` +
-  `<path d="M13.4 6l1.3-2.3" stroke-width="1.6"/>` +
-  `<ellipse class="lc-job-hand-paper" cx="7.6" cy="10.4" rx="3" ry="4.4"/>` +
-  `<ellipse cx="7.6" cy="10.4" rx="1.1" ry="1.8" stroke-width="1"/>` +
-  `<path d="M12.4 8.9h3M13.6 12.2h3.4" stroke-width="1.1"/></g></svg>`;
-
-/** Trees offered at once, at most. */
-export const TREE_HANDS = 3;
 /** (Slice 04) The trees looked at for the one under the pointer, and how near (px) the pointer must be to it. */
 const HOVER_TREES = 80;
 const HOVER = 26;
-/** Two hands nearer than this on the screen (CSS pixels): the farther from the fire is left out. */
-const APART = 60;
 
 export interface SparHand {
   readonly el: HTMLElement;
@@ -70,7 +51,7 @@ export interface SparHand {
 interface Shown {
   b: HTMLButtonElement;
   key: string;
-  /** A spar's index (the landing's), or -1 for a tree. */
+  /** A spar's index (the landing's). */
   spar: number;
   at: { x: number; y: number; z: number };
 }
@@ -110,7 +91,7 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
   };
 
   const tap = (s: Shown): void => {
-    if (s.spar >= 0) sparsOf(stage)?.tap(s.spar);
+    sparsOf(stage)?.tap(s.spar);
   };
 
   const untap = addTapTargets(stage, (): readonly TapTarget[] =>
@@ -124,35 +105,18 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
       const spars = map || !src ? [] : src.list();
       const want: Omit<Shown, 'b'>[] = spars.map((sp) => ({ key: sp.key ?? `spar#${sp.i}`, spar: sp.i, at: { x: sp.x, y: sp.y + 0.12, z: sp.z } }));
       const next: Shown[] = [];
-      const placed: (readonly [number, number])[] = [];
-      let nTrees = 0;
       for (const w of want) {
         const p = worldToScreen([w.at.x, w.at.y, w.at.z]);
         if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
-        if (w.spar < 0) {
-          if (nTrees >= TREE_HANDS || placed.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < APART)) continue;
-          nTrees++;
-        }
-        placed.push(p);
         const b = button(next.length);
         b.hidden = false;
         b.style.transform = `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px)`;
         if (b.dataset.key !== w.key) {
           b.dataset.key = w.key;
-          // (Home 10) A spar keeps the hand; a tree wears the timber mark.
-          const mark = w.spar >= 0 ? 'hand' : 'timber';
-          if (b.dataset.mark !== mark) {
-            b.dataset.mark = mark;
-            b.innerHTML = mark === 'hand' ? HAND_SVG : TIMBER_SVG;
-          }
-          if (w.spar >= 0) {
+          if (!b.dataset.ui) {
             b.dataset.ui = 'spar-hand';
-            delete b.dataset.job;
+            b.innerHTML = HAND_SVG;
             b.setAttribute('aria-label', t('Throw this spar on the fire'));
-          } else {
-            delete b.dataset.ui;
-            b.dataset.job = 'felling';
-            b.setAttribute('aria-label', lines.line('hands.fell'));
           }
         }
         next.push({ ...w, b });

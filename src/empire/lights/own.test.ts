@@ -45,7 +45,6 @@ describe('a fresh game on the real world', () => {
     expect(e.homes).toBe(0);
     expect(e.producers()).toEqual([]);
     expect(e.links()).toEqual([]);
-    expect(e.wants.green ?? 0).toBe(0);
     setMapSize(48);
   }, 120_000);
 });

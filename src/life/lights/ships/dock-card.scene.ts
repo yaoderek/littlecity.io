@@ -1,5 +1,5 @@
 // `?empire=new&ready=dock-card` (Slice 05): the dock card on her first boat. Chapter 3, her boat mended and lying at
-// her pier of three Docks (Sea's own scene helpers, as `boat-mend` builds it), her lamp oil aboard, 1,500 gold and
+// her pier of three Docks (Sea's own scene helpers, as `boat-mend` builds it), 1,500 gold and
 // 120 Blocks: enough for a few upgrades. The card opens on Upgrades for her (as a click on her pier opens it).
 
 import { defineScene, type SceneHandle } from '@/app/ready/scene';

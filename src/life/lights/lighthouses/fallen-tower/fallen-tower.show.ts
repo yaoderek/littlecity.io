@@ -166,7 +166,7 @@ function draw(st: State): void {
   if (!lit) st.things.push(st.stage.spawnMesh(scaffoldMesh(up), place(foot.x, foot.y, foot.z, front, 1, 1, 1, M)));
   if (seen.state !== 'contested') return;
   // Its foot while contested: the plain one's stage and legs.
-  const lay = footLay(foot.x, foot.z, front, {});
+  const lay = footLay(foot.x, foot.z, front);
   const g = lay.stage, y = Math.max(foot.y, groundY(shape, g.x, g.z)) + 0.1;
   const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw);
   const on = (out: number, side: number): { x: number; z: number } => ({ x: g.x + fx * out + fz * side, z: g.z + fz * out - fx * side });

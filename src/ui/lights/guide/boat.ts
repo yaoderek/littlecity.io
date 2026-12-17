@@ -1,7 +1,7 @@
-// (Sea 16) The first boat, step by step: a pier, the mend, the lamp oil, the helm. The guide's four steps for
+// (Sea 16) The first boat, step by step: the mend, a pier, the helm. The guide's three steps for
 // them, read from the rules' own list alone (`Empire.boatSteps()`, src/empire/lights/sea/steps.ts: each step
 // done or not, its gold, what stops it now and how much gold is short): no second copy of the rules' stops.
-// One is asked at a time, the first not done. Their lines: ./boatsteps.lines.ts. The logbook lists all four
+// One is asked at a time, the first not done. Their lines: ./boatsteps.lines.ts. The logbook lists all three
 // with `boatLog`. Owner: Sea (the guide's file by the order's word; the Home owner's logbook reads it).
 
 import type { BoatStep, BoatStepName } from '@/empire/lights/sea/steps';
@@ -9,8 +9,8 @@ import { bringingIn } from '@/life/lights/sea/brought-in';
 import lines from './boatsteps.lines';
 import type { Facts, Step, Target } from './steps';
 
-/** The guide's step for each of the rules' four, in order. */
-export const BOAT_STEP_IDS: Readonly<Record<BoatStepName, string>> = { pier: 'boat-pier', mend: 'boat-mend', oil: 'boat-oil', 'cast-off': 'boat-cast-off' };
+/** The guide's step for each of the rules' three, in order. */
+export const BOAT_STEP_IDS: Readonly<Record<BoatStepName, string>> = { pier: 'boat-pier', mend: 'boat-mend', 'cast-off': 'boat-cast-off' };
 
 const list = (f: Facts): readonly BoatStep[] => f.boatSteps ?? [];
 /** The one asked now: the first not done; null before chapter 3 and once she has cast off. */
@@ -27,7 +27,7 @@ export function boatStepName(step: BoatStepName): string {
   return lines.line(`boatsteps.name-${step}`);
 }
 
-/** The four as the logbook lists them: its name, done or not, and which is asked now. */
+/** The three as the logbook lists them: its name, done or not, and which is asked now. */
 export function boatLog(f: Facts): { id: string; step: BoatStepName; name: string; done: boolean; now: boolean }[] {
   const now = boatNow(f);
   return list(f).map((s) => ({ id: BOAT_STEP_IDS[s.step], step: s.step, name: boatStepName(s.step), done: s.done, now: s === now }));
@@ -43,8 +43,6 @@ export function boatLine(s: BoatStep): string {
       // (Sea 16b) "She lies at your pier" only once she does: while she is brought in to it, that.
       if (s.stop === 'gold') return lines.line('boatsteps.mend-short', { gold: s.gold, short });
       return bringingIn() ? lines.line('boatsteps.towing') : lines.line('boatsteps.mend', { gold: s.gold });
-    case 'oil':
-      return s.stop === 'gold' ? lines.line('boatsteps.oil-short', { short }) : lines.line('boatsteps.oil');
     case 'cast-off':
       return lines.line('boatsteps.helm');
   }
@@ -53,7 +51,7 @@ export function boatLine(s: BoatStep): string {
 const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 
 /**
- * The guide's four steps. `quiet`: nothing of the boat is asked yet (the hush after the Flag's moment).
+ * The guide's three steps. `quiet`: nothing of the boat is asked yet (the hush after the Flag's moment).
  * `dock`: the tray's Dock, ringed while the pier is asked. An old save that has taken the helm before (its
  * `helm` taught) is not asked to again.
  */
@@ -75,7 +73,6 @@ export function boatGuide(quiet: (f: Facts) => boolean, dock: Target): Step[] {
     // (Asked again if her pier is taken up before the mend: never taught for good, so it has no `done`.)
     { ...step('pier', { again: true, point: () => [{ world: 'pier' }, dock], look: dock as { ui: string } }), when: (f) => asked(f, 'pier') !== null && f.chapter === 3 && !quiet(f) && !f.atHelm, done: undefined },
     { ...step('mend', { point: (f) => (asked(f, 'mend')?.stop === 'gold' ? [GOLD] : [{ over: '[data-ui="sea-repair"]' }]) }), when: (f) => asked(f, 'mend') !== null && f.chapter === 3 && !quiet(f) && !f.atHelm },
-    step('oil', { point: (f) => (asked(f, 'oil')?.stop === 'gold' ? [GOLD] : [{ over: '[data-ui="sea-kit-oil"]' }]) }),
     {
       // (Sea 27) At her: she glows under the pointer and a click takes her helm (no wheel over her any more).
       ...step('cast-off', { point: () => [{ world: 'boat' }] }),

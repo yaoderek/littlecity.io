@@ -43,6 +43,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 const SCENES = {
   home: '?empire=new&seed=7',
   'open-sea': '?empire=new&ready=open-sea&seed=7',
+  // (Platform 26) A town at work: its places, people and goods carried (the frame's life at home).
+  town: '?empire=new&ready=town&seed=7',
   colossus: '?empire=new&ready=colossus&seed=7',
   // (2026-12-15) The survey: no mist, flying high over the whole chart. With --fly, W held (fly mode's own keys).
   survey: '?empire=new&survey=1&seed=7',
