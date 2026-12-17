@@ -23,7 +23,10 @@ import { definePart } from '@/gen/api';
 import { PATTERN, type MeshBuilder } from '@/gen/mesh';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { flat } from '../boats/hull';
-import { drawShipHull, sidePanel, type ShipHull } from './hull';
+import { finishShip } from './empire/finish';
+import { livery } from './empire/livery';
+import { empireStyleOf } from './empire/style';
+import { drawShipHull, shipShape, sidePanel, type ShipHull } from './hull';
 import { drawMast, figurehead, lantern, line, prism, shipsBoat, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
 import { onMast, rigOf, type ShipRig } from './rig';
@@ -49,9 +52,12 @@ function bulkheadPanel(b: MeshBuilder, hull: ShipHull, t: number, x: number, y0:
   flat(b, [[x - w / 2, y0, z], [x + w / 2, y0, z], [x + w / 2, y0 + h, z], [x - w / 2, y0 + h, z]], [0, 0, toward]);
 }
 
+/** (Look 02) A galleon's paint changes: its boot stripe and its wale. */
+export const GALLEON_BANDS = { boot: 0.07, wale: [0.25, 0.32] } as const;
+
 export function drawGalleon(b: MeshBuilder, rig: ShipRig, paint: ShipPaint): void {
   const spec = rig.spec;
-  const hull = drawShipHull(b, spec, paint, { boot: 0.07, wale: [0.25, 0.32], waleOut: 0.035 });
+  const hull = drawShipHull(b, spec, paint, { ...GALLEON_BANDS, waleOut: 0.035 });
   const deckAt = hull.deck;
 
   // ── the side: gun ports along the waist, cabin windows in the stern castle ──
@@ -160,7 +166,13 @@ export default definePart({
   build(item, ctx) {
     const look = Math.abs(Math.round(item.params?.look ?? 0));
     const b = ctx.mesh();
-    drawGalleon(b, rigOf('galleon', look), shipPaint(look, 'galleon'));
+    const style = empireStyleOf(item.params, look);
+    if (style) {
+      // (Look 02) The Empire's ship style in its side's livery (./empire): her own stern windows and figurehead.
+      const rig = rigOf('galleon', look), liv = livery(style);
+      drawGalleon(b, rig, liv);
+      finishShip(b, shipShape(rig.spec), liv, GALLEON_BANDS, { anchor: [0.86, 0.4] });
+    } else drawGalleon(b, rigOf('galleon', look), shipPaint(look, 'galleon'));
     return { mesh: b.build(), animated: true };
   },
 });

@@ -1,0 +1,80 @@
+// (Look 02) The Empire's liveries: each side's paint on the one ship style. Owner: Look.
+//
+// One scheme for every ship, after the Hope (src/parts/lights/hope.ts, the reference): red bottom paint showing as a
+// boot stripe, the side's colour on the topsides, a proud dark wale with its pen line, a band of the side's second
+// colour down each row of ports and (some sides) a sheer strake of it under the rail, plain warm wood on deck and inside; canvas a warm cream with the side's mark
+// sewn in; flags in the side's two colours. Each side keeps to its own two colours:
+//
+//   hers       the Hope's: blue topsides, a cream sheer strake (and a cream band down each row of ports), a red band
+//              on her canvas, blue-and-cream colours
+//   red        the Red Sails: tarred topsides, red upper works over a cream band of black ports, red canvas striped cream
+//   grey       the Grey Court: slate sides, a white band down each row of black ports, white canvas with a slate cross
+//   merchant   a town's trader: oiled wood, an ochre sheer strake, cream canvas with a brown band
+//   war        the man-o'-war: tar black, oxblood upper works, a gilt wale and gilt bands, dun canvas, an oxblood cross
+//   iron       the Iron Fleet: iron and rust with brass (ready for World 13's ironclads)
+
+import { PALETTE, RAMPS } from '@/style/palette';
+import type { ShipPaint } from '../paint';
+import { EMPIRE_STYLE } from './style';
+
+/** The canvas's one warm cream (the Hope's sail's), and its seams' pencil. */
+export const CANVAS = '#e9e2d3';
+export const SEAM = '#b9b0a2';
+/** The standing rigging's warm dark (the Hope's). */
+export const ROPE = '#6b5a48';
+/** The Red Sails' own red and cream (the raiders' longships'). */
+const RED = '#c8362f', CREAM = '#f3ead6';
+const TAR = '#2f2421';
+
+export interface Livery extends ShipPaint {
+  /** The seams' pencil on its canvas (a step darker than the cloth). */
+  seam: string;
+  /** The port lids' inside (red on a man-of-war, as was the custom): shown where a lid is triced up over a port. */
+  lid: string;
+  /** The side's gun-port band: a strake of this along each row of ports (null: the ports stand in the topsides). */
+  band: string | null;
+  /** The sheer strake: a band of this just under the rail all along her, following her sheer (null: none). */
+  strake: string | null;
+}
+
+export function livery(style: number): Livery {
+  switch (style) {
+    case EMPIRE_STYLE.red:
+      return {
+        bottom: PALETTE.redDark, boot: PALETTE.ink, hull: TAR, upper: RED, wale: TAR, rail: RAMPS.wood[7]!, deck: RAMPS.wood[5]!, bulkhead: RAMPS.wood[3]!,
+        port: PALETTE.ink, trim: CREAM, spar: RAMPS.wood[7]!, rope: '#4a3a30', flag: [RED, CREAM], cloth: RED, emblem: CREAM, mark: 2, figurehead: 2,
+        seam: '#a52c26', lid: RED, band: CREAM, strake: null,
+      };
+    case EMPIRE_STYLE.grey:
+      return {
+        bottom: PALETTE.redDark, boot: PALETTE.ink, hull: PALETTE.metal, upper: PALETTE.metal, wale: PALETTE.ink, rail: PALETTE.white, deck: RAMPS.wood[5]!, bulkhead: RAMPS.stone[7]!,
+        port: PALETTE.ink, trim: PALETTE.white, spar: RAMPS.wood[7]!, rope: '#3d3a40', flag: [PALETTE.metal, PALETTE.white], cloth: PALETTE.white, emblem: PALETTE.metal, mark: 1, figurehead: 1,
+        seam: '#d8d4cc', lid: PALETTE.metal, band: PALETTE.white, strake: null,
+      };
+    case EMPIRE_STYLE.merchant:
+      return {
+        bottom: PALETTE.redDark, boot: RAMPS.wood[7]!, hull: RAMPS.wood[3]!, upper: RAMPS.wood[3]!, wale: RAMPS.wood[7]!, rail: RAMPS.wood[5]!, deck: RAMPS.wood[5]!, bulkhead: RAMPS.wood[2]!,
+        port: PALETTE.ink, trim: RAMPS.wood[7]!, spar: RAMPS.wood[5]!, rope: ROPE, flag: [PALETTE.yellow, RAMPS.wood[7]!], cloth: CANVAS, emblem: RAMPS.wood[3]!, mark: 3, figurehead: 0,
+        seam: SEAM, lid: RAMPS.wood[3]!, band: null, strake: PALETTE.yellow,
+      };
+    case EMPIRE_STYLE.war:
+      return {
+        bottom: PALETTE.redDark, boot: PALETTE.ink, hull: TAR, upper: PALETTE.redDark, wale: PALETTE.yellow, rail: PALETTE.yellow, deck: RAMPS.wood[5]!, bulkhead: PALETTE.redDark,
+        port: PALETTE.ink, trim: PALETTE.yellow, spar: RAMPS.wood[7]!, rope: '#3f3129', flag: [PALETTE.redDark, PALETTE.yellow], cloth: '#e0d3b6', emblem: PALETTE.redDark, mark: 1, figurehead: 0,
+        seam: '#b8aa8e', lid: PALETTE.redDark, band: PALETTE.yellow, strake: null,
+      };
+    case EMPIRE_STYLE.iron:
+      return {
+        bottom: '#7a4a3a', boot: PALETTE.ink, hull: '#3d3c44', upper: '#5a5760', wale: '#b08a3e', rail: '#b08a3e', deck: RAMPS.wood[3]!, bulkhead: '#5a5760',
+        port: PALETTE.ink, trim: '#c9a24c', spar: '#3d3c44', rope: '#2f2d33', flag: ['#3d3c44', '#c9a24c'], cloth: '#d8cfc0', emblem: '#9a5a3c', mark: 3, figurehead: 0,
+        seam: '#b4aa9a', lid: '#9a5a3c', band: null, strake: '#9a5a3c',
+      };
+    default:
+      // Hers: the Hope's own paint.
+      return {
+        bottom: PALETTE.redDark, boot: RAMPS.wood[7]!, hull: RAMPS.roof[1]!, upper: RAMPS.roof[1]!, wale: RAMPS.wood[7]!, rail: RAMPS.wood[5]!, deck: RAMPS.wood[5]!, bulkhead: RAMPS.wall[5]!,
+        port: PALETTE.ink, trim: RAMPS.wall[5]!, spar: RAMPS.wood[5]!, rope: ROPE, flag: [RAMPS.roof[1]!, RAMPS.wall[5]!], cloth: CANVAS, emblem: PALETTE.red, mark: 3, figurehead: 3,
+        seam: SEAM, lid: RAMPS.roof[1]!, band: RAMPS.wall[5]!, strake: RAMPS.wall[5]!,
+      };
+  }
+}
