@@ -1,0 +1,59 @@
+/* (Sea 29) The mortar's own big reticle at the helm (./reticle.ts): the blast's size on the water in the boat's warm red,
+   its ring filling clockwise as it loads over a pale halo; loaded, rays in at a lit centre and the shell's arc pencilled
+   from her to it, and the words under it. */
+.lc-mortar-aim .lc-mortar-under {
+  stroke: rgba(255, 246, 220, 0.55);
+  stroke-width: 6;
+}
+.lc-mortar-aim .lc-mortar-empty {
+  stroke: rgba(150, 62, 44, 0.32);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 7;
+}
+.lc-mortar-aim .lc-mortar-load {
+  stroke: rgba(178, 74, 52, 0.95);
+  stroke-width: 3.4;
+}
+.lc-mortar-aim .lc-mortar-rays {
+  stroke: rgba(150, 62, 44, 0.35);
+  stroke-width: 2;
+}
+.lc-mortar-aim .lc-mortar-dot {
+  fill: rgba(255, 246, 220, 0.3);
+  stroke: rgba(150, 62, 44, 0.6);
+  stroke-width: 1.4;
+}
+.lc-mortar-aim .lc-mortar-arc {
+  stroke: rgba(150, 62, 44, 0.5);
+  stroke-width: 1.6;
+  stroke-dasharray: 1 6;
+}
+.lc-mortar-aim .lc-mortar-pulse {
+  stroke: #f0a04b;
+  stroke-width: 3;
+}
+.lc-mortar-ready .lc-mortar-rays {
+  stroke: rgba(150, 52, 36, 0.92);
+  stroke-width: 2.6;
+}
+.lc-mortar-ready .lc-mortar-dot {
+  fill: #ffb25e;
+  stroke: rgba(120, 46, 32, 0.95);
+}
+.lc-mortar-off .lc-mortar-load,
+.lc-mortar-off .lc-mortar-rays,
+.lc-mortar-off .lc-mortar-dot {
+  stroke: rgba(96, 90, 84, 0.55);
+}
+.lc-mortar-aim.lc-mortar-shake { animation: lc-shake 0.34s ease-in-out; }
+.lc-mortar-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #8f3a29;
+  text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card), 0 0 10px var(--lc-card);
+}

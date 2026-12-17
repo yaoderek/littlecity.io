@@ -74,6 +74,10 @@ import deck from './met/deck/deck.rules';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { mountPassing, passLine, setPassing } from '../tag/passing';
+import { mountMortarReticle } from './mortar/reticle';
+import mortarRules from './mortar/mortar.rules';
+import mortarLines from './mortar/mortar.lines';
+import shopRules from './shop/shop.rules';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
@@ -759,8 +763,11 @@ export function startSea(host: SeaHost): Sea {
     if (touch) return t('The stick: up forward, down back, sideways to steer. Drag to look round.');
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
     // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
-    if (armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0) return targetLines.line('target.keys');
-    return gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
+    const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? targetLines.line('target.keys') : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
+    // (Sea 29) With a mortar fitted to her: how to fire it.
+    const c = voyage.craft;
+    const mortar = c.kind !== 'dinghy' && (contentOf(empire, shopRules)?.on(c.kind === 'first' || c.ship === null ? 'first' : c.ship).includes('mortar') ?? false);
+    return mortar ? `${base} · ${mortarLines.line('mortar.keys')}` : base;
   };
   keysLine.textContent = keysText();
   layer.appendChild(keysLine);
@@ -928,6 +935,15 @@ export function startSea(host: SeaHost): Sea {
     }
     return close ? `${d}Z` : d;
   };
+  // (Sea 29) The mortar's own big circle where her view looks, with a mortar fitted to the ship at the helm; a right
+  // click or R fires it (./mortar/reticle.ts).
+  const mortarAim = mountMortarReticle(layer, {
+    empire,
+    her: () => voyage.boat,
+    waterLine,
+    toScreen: (eye, p) => projectEye(eye, p, W(), H()),
+    say: (text) => void passLine(view.stage, { key: 'mortar', text }),
+  });
   /** Points round a middle from angle a0 through `sweep` radians, `n` steps. */
   const arcOf = (x: number, z: number, r: number, a0: number, sweep: number, n: number): [number, number][] =>
     Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(a0 + (sweep * i) / n) * r, z + Math.sin(a0 + (sweep * i) / n) * r] as [number, number]);
@@ -1220,6 +1236,21 @@ export function startSea(host: SeaHost): Sea {
     },
   ];
   window.addEventListener('keydown', onKey);
+  // (Sea 29) At the helm with a mortar fitted: a right click or R fires it at the big circle. Taken before the job's own
+  // keys and clicks (capture), and only then: otherwise a right click turns the view as before.
+  const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && !touch && (contentOf(empire, mortarRules)?.armed() ?? false);
+  const onMortarKey = (e: KeyboardEvent): void => {
+    if (e.code !== 'KeyR' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return;
+    e.preventDefault();
+    mortarAim.fire();
+  };
+  const onMortarDown = (e: PointerEvent): void => {
+    if (e.button !== 2 || e.pointerType !== 'mouse' || !mortarHere()) return;
+    e.preventDefault();
+    mortarAim.fire();
+  };
+  window.addEventListener('keydown', onMortarKey, true);
+  window.addEventListener('pointerdown', onMortarDown, true);
   let sight = empire.farSight();
   let heavyShown = 0;
   const offRelit = empire.on('relit', (r) => {
@@ -1623,6 +1654,7 @@ export function startSea(host: SeaHost): Sea {
       }
       ringWas = cur && pts ? cur.target.id : null;
       drawAim(eye, helming && !!voyage.helm, dt);
+      mortarAim.draw(eye, helming && !!voyage.helm && !touch, eye && helming ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
       cross.hidden = !cc;
@@ -1721,6 +1753,8 @@ export function startSea(host: SeaHost): Sea {
       setAtHelm(false);
       setBringingIn(false);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onMortarKey, true);
+      window.removeEventListener('pointerdown', onMortarDown, true);
       horizon.dispose();
       setSeaLook(null);
       setLampReach(null);
