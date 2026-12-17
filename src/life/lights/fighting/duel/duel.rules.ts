@@ -218,6 +218,8 @@ export interface DuelBall {
   craft: string;
   /** (Fighting 15) One of a broadside's: it hits where it falls on her hull. */
   volley?: true;
+  /** (World 13) Hits it does if it strikes her (its foe's `armed.power`); left out: one. */
+  power?: number;
 }
 
 export interface DuelFall {
@@ -820,19 +822,20 @@ export default defineRules<DuelBag, Duel>({
     function fire(f: Foe, a: Aim, her: Mark, t: number): void {
       const c = centre(her), r = ringOf(a, f);
       const n = f.armed!.volley ?? 1;
+      const power = f.armed!.power && f.armed!.power > 1 ? { power: f.armed!.power } : {};
       const [kx, kz] = directionOf(f.heading ?? 0);
       for (let i = 0; i < n; i++) {
         const ang = rand(seed, 'duel', bag.shots, 'a') * Math.PI * 2;
         const d = Math.sqrt(rand(seed, 'duel', bag.shots, 'r')) * r;
         bag.shots++;
         if (n === 1) {
-          balls.push({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: her.key });
+          balls.push({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: her.key, ...power });
           break;
         }
         // (Fighting 15) A broadside: gun by gun from bow to stern, each ball as far along its keel as its gun stands.
         const k = ((n - 1) / 2 - i) * DUEL.spread, at = t + i * DUEL.ripple;
         const sa = rand(seed, 'duel', bag.shots, 's') * Math.PI * 2, sd = Math.sqrt(rand(seed, 'duel', bag.shots, 'd')) * DUEL.scatter;
-        const ball: DuelBall = { foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k + Math.cos(sa) * sd, z: c.z + Math.sin(ang) * d + kz * k + Math.sin(sa) * sd, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true };
+        const ball: DuelBall = { foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k + Math.cos(sa) * sd, z: c.z + Math.sin(ang) * d + kz * k + Math.sin(sa) * sd, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true, ...power };
         if (i === 0) balls.push(ball);
         else queued.push(ball);
       }
@@ -1027,7 +1030,7 @@ export default defineRules<DuelBag, Duel>({
           const now = seen.find((o) => o.key === b.craft);
           const hit = !!now && !gone(now.craft) && (Math.hypot(b.x - now.x, b.z - now.z) <= DUEL.hit || (!!b.volley && onHull(boxOfShip(now), b.x, b.z)));
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
-          if (hit) hurt(now!.craft, 1);
+          if (hit) hurt(now!.craft, b.power ?? 1);
           // A boarder whose ball struck her at the helm closes to lay alongside.
           const by = aims.get(b.foe), bf = by && foeById(ctx, b.foe);
           if (hit && by && bf?.boards && now!.helm && !gone(now!.craft)) by.closing = true;

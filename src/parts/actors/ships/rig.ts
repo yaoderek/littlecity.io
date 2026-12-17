@@ -542,6 +542,100 @@ function brig(): ShipRig {
   };
 }
 
+/**
+ * (World 13) The Iron Fleet's two kinds, drawn on the frigate's part by their own looks (never a town ship's, never
+ * hers): steam and sail. The ironclad is a long, low iron hull with a ram at its stem, an armoured battery amidships
+ * (its broadside's ports in it), two funnels, and two masts that still carry course and topsail; the turret ship is
+ * shorter and lower still, a round turret of two guns fore and aft on its centreline, one funnel and one mast. Their
+ * funnels' tops (where the smoke comes out) are `ironFunnels`. Only the Empire's Iron Fleet ever spawns these looks.
+ */
+export const IRON_LOOK = { ironclad: 8811, turret: 8812 } as const;
+export const isIronLook = (look: number): boolean => look === IRON_LOOK.ironclad || look === IRON_LOOK.turret;
+
+/** An iron hull: low and flat in its sheer, its stem straight down to a ram under the water. */
+function ironSpec(length: number, beam: number, rail: number): ShipHullSpec {
+  return {
+    length,
+    beam,
+    draft: 0.4,
+    widest: 0.5,
+    widestY: 0.3,
+    transom: 0.55,
+    bowPoint: 0.9,
+    stemRake: 0.06,
+    transomRake: 0.22,
+    round: 0.36,
+    vee: 0.6,
+    tumble: 0.04,
+    rail: railOf(rail, rail + 0.06, 0.1, rail + 0.1, 0.9),
+    decks: [{ t0: 0, t1: 1, y: rail - 0.1 }],
+    skin: 0.05,
+    stations: [0, 0.04, 0.1, 0.16, 0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.85, 0.9, 0.94, 0.97, 1],
+  };
+}
+
+/** Funnels' tops of each iron look (afloat frame): where its smoke comes out. */
+export function ironFunnels(look: number): Vec3[] {
+  const rig = rigOf('frigate', look), h = rig.hull, deck = rig.spec.decks[0]!.y;
+  return look === IRON_LOOK.turret ? [[0, deck + 1.45, h.z(0.5, deck)]] : [[0, deck + 1.75, h.z(0.56, deck)], [0, deck + 1.75, h.z(0.42, deck)]];
+}
+
+function ironclad(): ShipRig {
+  const spec = ironSpec(6.9, 1.95, 0.6);
+  const hull = shipShape(spec);
+  const masts = [mast(hull, 0.76, 3.9, 0.075, 2.5, 0.03), mast(hull, 0.24, 3.6, 0.07, 2.3, 0.04)];
+  const [fore, main] = masts as [Mast, Mast];
+  const sternZ = hull.z(0, spec.rail(0));
+  return {
+    kind: 'frigate',
+    spec,
+    hull,
+    stern: hull.z(0, 0) - 0.05,
+    bow: hull.z(1, 0) + 0.45,
+    halfBeam: spec.beam / 2,
+    masts,
+    sails: [
+      { kind: 'square', mast: 0, at: onMast(fore, 2.05), head: 1.55, foot: 1.8, drop: 1.05, belly: 0.28, order: 1 },
+      { kind: 'square', mast: 0, at: onMast(fore, 3.05), head: 1.0, foot: 1.35, drop: 0.8, belly: 0.2, order: 0 },
+      { kind: 'square', mast: 1, at: onMast(main, 1.95), head: 1.45, foot: 1.7, drop: 1.0, belly: 0.26, order: 3 },
+      { kind: 'square', mast: 1, at: onMast(main, 2.9), head: 0.95, foot: 1.25, drop: 0.75, belly: 0.19, order: 2 },
+    ],
+    pennant: { at: onMast(fore, fore.head - 0.02), length: 1.7 },
+    ensign: { at: [0, spec.rail(0) + 0.55, sternZ - 0.12], length: 0.6 },
+    gangway: [hull.outer(0.6, spec.rail(0.6)), spec.rail(0.6), hull.z(0.6, 0.5)],
+    lanterns: [[0, spec.rail(0) + 0.2, sternZ + 0.02]],
+    oars: null,
+    crew: [[0.3, 0.5, hull.z(0.82, 0.5)], [-0.3, 0.5, hull.z(0.2, 0.5)], [0, 0.5, hull.z(0.1, 0.5)]],
+  };
+}
+
+function turretShip(): ShipRig {
+  const spec = ironSpec(5.7, 1.72, 0.5);
+  const hull = shipShape(spec);
+  const masts = [mast(hull, 0.62, 3.5, 0.07, 2.3, 0.03)];
+  const [fore] = masts as [Mast];
+  const sternZ = hull.z(0, spec.rail(0));
+  return {
+    kind: 'frigate',
+    spec,
+    hull,
+    stern: hull.z(0, 0) - 0.05,
+    bow: hull.z(1, 0) + 0.4,
+    halfBeam: spec.beam / 2,
+    masts,
+    sails: [
+      { kind: 'square', mast: 0, at: onMast(fore, 1.95), head: 1.5, foot: 1.75, drop: 1.0, belly: 0.27, order: 1 },
+      { kind: 'square', mast: 0, at: onMast(fore, 2.95), head: 1.0, foot: 1.3, drop: 0.75, belly: 0.2, order: 0 },
+    ],
+    pennant: { at: onMast(fore, fore.head - 0.02), length: 1.5 },
+    ensign: { at: [0, spec.rail(0) + 0.5, sternZ - 0.1], length: 0.55 },
+    gangway: [hull.outer(0.5, spec.rail(0.5)), spec.rail(0.5), hull.z(0.5, 0.4)],
+    lanterns: [[0, spec.rail(0) + 0.2, sternZ + 0.02]],
+    oars: null,
+    crew: [[0.3, 0.4, hull.z(0.5, 0.4)], [-0.3, 0.4, hull.z(0.4, 0.4)]],
+  };
+}
+
 const RIGS = new Map<string, ShipRig>();
 
 /** The rig of a ship of this kind and look (cached: rigs are pure). */
@@ -555,7 +649,7 @@ export function rigOf(kind: ShipKind, look = 0): ShipRig {
       : kind === 'galley' ? galley(look)
       : kind === 'freighter' ? freighterRig(look)
       : kind === 'pathfinder' ? pathfinder(look)
-      : kind === 'frigate' ? (look === GREY_LOOK.line ? shipOfTheLine() : look === RED_LOOK.brig ? brig() : frigate(look))
+      : kind === 'frigate' ? (look === GREY_LOOK.line ? shipOfTheLine() : look === RED_LOOK.brig ? brig() : look === IRON_LOOK.ironclad ? ironclad() : look === IRON_LOOK.turret ? turretShip() : frigate(look))
       : barge(look);
     RIGS.set(k, rig);
   }

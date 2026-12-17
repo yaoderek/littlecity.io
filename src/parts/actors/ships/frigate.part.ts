@@ -9,6 +9,7 @@
 // `lost` (a bitmask of masts, fore 1, main 2, mizzen 4) leaves a mast shot away as a splintered stump.
 // (Fighting 16) The Red Sails' brig too (rig.ts RED_LOOK): two masts, dark wood with red upper works over a cream band
 // and its one row of black ports; `lost` 2 its mainmast shot away.
+// (World 13) The Iron Fleet's ironclad and turret ship too (rig.ts IRON_LOOK, drawn by ./ironclad.ts).
 //
 // Frame: afloat, +Z the bow.
 
@@ -17,11 +18,12 @@ import { definePart } from '@/gen/api';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { finishShip, ports } from './empire/finish';
 import { livery, type Livery } from './empire/livery';
-import { empireStyleOf } from './empire/style';
+import { EMPIRE_STYLE, empireStyleOf } from './empire/style';
 import { drawShipHull, shipShape, sidePanel, wale } from './hull';
 import { drawMast, line, lantern, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
-import { GREY_LOOK, isGreyLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
+import { drawIronclad, IRON_BANDS } from './ironclad';
+import { GREY_LOOK, isGreyLook, isIronLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
 
 /** Her gun ports' stations along her and the two decks' heights (hull frame). */
 export const FRIGATE_PORTS = { t: [0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76], decks: [0.24, 0.5] } as const;
@@ -136,7 +138,14 @@ export default definePart({
     const grey = isGreyLook(look) ? (look === GREY_LOOK.line ? 'line' : 'frigate') : undefined;
     const lost = Math.round(item.params?.lost ?? 0);
     const style = empireStyleOf(item.params, look);
-    if (style) {
+    // (World 13) The Iron Fleet's ironclads and turret ships (./ironclad.ts), in their own paint.
+    if (isIronLook(look)) {
+      // The iron livery's paint, and the one style's finish: its plates' seams, the rust strake under the rail, anchors.
+      const rig = rigOf('frigate', look), liv = livery(style || EMPIRE_STYLE.iron);
+      drawIronclad(b, rig, liv, look, lost);
+      finishShip(b, shipShape(rig.spec), liv, IRON_BANDS, { anchor: [0.88, 0.3], strake: 0.06 });
+    }
+    else if (style) {
       // (Look 02) The Empire's ship style in its side's livery (./empire): her cabin windows, anchors and figurehead.
       const rig = rigOf('frigate', look), liv = livery(style);
       const o: { grey?: 'frigate' | 'line'; red?: boolean; lost: number } = grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : { lost };

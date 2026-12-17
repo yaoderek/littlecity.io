@@ -8,7 +8,7 @@ import { rand } from '@/core/rand';
 import type { ColorInput } from '@/gen/mesh';
 import { PALETTE, RAMPS } from '@/style/palette';
 import type { ShipColors } from './hull';
-import { isGreyLook, isRedLook } from './rig';
+import { isGreyLook, isIronLook, isRedLook } from './rig';
 
 export interface ShipPaint extends ShipColors {
   /** Gun ports, the castle's door. */
@@ -92,6 +92,29 @@ export function shipPaint(look: number | undefined, kind = 'galleon'): ShipPaint
       emblem: PALETTE.metal,
       mark: 1,
       figurehead: 1,
+    };
+  }
+  if (isIronLook(l)) {
+    // (World 13) The Iron Fleet: iron grey sides over a red bottom, a brass band and rail, black ports, smoke-grey sails
+    // with a red band, red-and-black colours. Never a town ship's.
+    return {
+      bottom: PALETTE.redDark,
+      boot: PALETTE.ink,
+      hull: PALETTE.metal,
+      upper: PALETTE.metal,
+      wale: PALETTE.yellow,
+      rail: RAMPS.stone[7]!,
+      deck: RAMPS.wood[5]!,
+      bulkhead: PALETTE.metal,
+      port: PALETTE.ink,
+      trim: PALETTE.yellow,
+      spar: PALETTE.ink,
+      rope: PALETTE.ink,
+      flag: [PALETTE.ink, PALETTE.red],
+      cloth: RAMPS.stone[4]!,
+      emblem: PALETTE.red,
+      mark: 3,
+      figurehead: 0,
     };
   }
   if (isRedLook(l)) {

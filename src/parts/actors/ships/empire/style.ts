@@ -3,9 +3,9 @@
 // A ship body spawned with `style` (src/life/ships/body.ts) draws every piece (hull, sails, flags) in the Empire's
 // one ship style (./draw.ts, ./cloth.ts), painted in that style's livery (./livery.ts). Free build never spawns a
 // style, so nothing of a Free ship's drawing changes. The Grey Court's and the Red Sails' own looks (../rig.ts
-// GREY_LOOK, RED_LOOK) are always drawn in their style.
+// GREY_LOOK, RED_LOOK) are always drawn in their style; (World 13) the Iron Fleet's (IRON_LOOK) in the iron livery.
 
-import { isGreyLook, isRedLook } from '../rig';
+import { isGreyLook, isIronLook, isRedLook } from '../rig';
 
 export const EMPIRE_STYLE = {
   /** Hers: blue topsides and cream, the Hope's own paint, red bottom. */
@@ -33,5 +33,5 @@ export function styleOf(params: Readonly<Record<string, number>> | undefined): n
 export function empireStyleOf(params: Readonly<Record<string, number>> | undefined, look: number): number {
   const s = styleOf(params);
   if (s) return s;
-  return isGreyLook(look) ? EMPIRE_STYLE.grey : isRedLook(look) ? EMPIRE_STYLE.red : 0;
+  return isGreyLook(look) ? EMPIRE_STYLE.grey : isRedLook(look) ? EMPIRE_STYLE.red : isIronLook(look) ? EMPIRE_STYLE.iron : 0;
 }

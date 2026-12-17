@@ -11,7 +11,8 @@
 // The chart, as a geographer would describe it (north is up, home is the near sea in the north-west corner):
 //   the Northern Highlands   one great mountain land across the north, cold dark water: the Hanging Crags (2,0) a
 //                            horseshoe round the Upside-Down City's gulf, Babel's Reach (3,0) round the Spire's
-//                            sound, and down the east as the Iron Anchorage (3,1), a hooked island round its harbour;
+//                            sound, and down the east as the Iron Anchorage (3,1), a hooked island, the Iron City's
+//                            walled harbour (World 13) off its south end;
 //   the Greenwood (1,0)      a wooded isle in a horseshoe round Haven Bay, the Tree's hills, a sound of reefs;
 //   the Drowned Reach (1,1)  a ria coast: hill country whose valleys the sea has drowned, round the Cathedral;
 //   the Strait (2,1)         two long mountain islands, the Sea Wall across the narrows between;
@@ -354,7 +355,7 @@ export const PEAKS: readonly Named[] = [
 export const PASSES: readonly Named[] = [
   { id: 'crag-gap', name: 'the Crag Gap', x: 664, z: 66 },
   { id: 'reach-saddle', name: 'the Reach Saddle', x: 904, z: 56 },
-  { id: 'iron-gate', name: 'the Iron Gate', x: 915, z: 372 },
+  { id: 'iron-gate', name: 'the Iron Gate', x: 866, z: 298 },
   { id: 'strand-pass', name: 'the Strand Pass', x: 660, z: 332 },
   { id: 'court-pass', name: 'the Court Pass', x: 914, z: 612 },
   { id: 'wreck-neck', name: 'Wreck Neck', x: 150, z: 935 },

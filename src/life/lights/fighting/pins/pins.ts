@@ -8,6 +8,7 @@
 // conquered has none left.
 // (Fighting 15) The Grey Court's warships afloat within NAVY.sight and PIN.near columns of her, over their mainmast's
 // head: a ship sunk is no longer pinned. (Fighting 16) The Red Sails' brigs the same, within PAIRS.sight and PIN.near.
+// (World 13) The Iron Fleet's ships the same, within FLEET.sight and PIN.near.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Foe } from '@/empire/lights/fighting/foes';
@@ -16,6 +17,7 @@ import redFort, { BAND } from '../../lighthouses/red-fort/red-fort.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import navy, { NAVY, NAVY_PREFIX } from '../foes/grey-navy/grey-navy.rules';
 import redPairs, { PAIR_PREFIX, PAIRS } from '../foes/red-pair/red-pair.rules';
+import ironFleet, { FLEET, IRON_PREFIX } from '../foes/iron-fleet/iron-fleet.rules';
 
 export const PIN = {
   /** Columns past a wonder's half-width, or the fort's home water, within which its guns are pinned. */
@@ -52,12 +54,13 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
   const out: Pinned[] = [];
   const guns = contentOf(e, wonderGuns);
   if (guns) {
-    const near = new Map<string, boolean>();
+    // (World 13) By its `near` (a wonder's guns share one; the Iron City's each have their own).
+    const near = new Map<object, boolean>();
     for (const g of guns.standing()) {
-      let close = near.get(g.wonder);
+      let close = near.get(g.near);
       if (close === undefined) {
         close = Math.hypot(g.near.x - her.x, g.near.z - her.z) <= g.near.r + PIN.near;
-        near.set(g.wonder, close);
+        near.set(g.near, close);
       }
       if (close) out.push({ id: g.id, x: g.x, y: g.muzzle + PIN.overGun, z: g.z, sight: g.sight });
     }
@@ -79,6 +82,14 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
     for (const b of rp.brigs()) {
       if (b.sunk || Math.hypot(b.x - her.x, b.z - her.z) > PAIRS.sight + PIN.near) continue;
       out.push({ id: PAIR_PREFIX + b.id, x: b.x, y: SEA_Y + PIN.overBrig, z: b.z, sight: PAIRS.sight });
+    }
+  }
+  // (World 13) The Iron Fleet's ships afloat within FLEET.sight and PIN.near of her, over their funnels.
+  const iron = contentOf(e, ironFleet);
+  if (iron) {
+    for (const sh of iron.ships()) {
+      if (sh.sunk || Math.hypot(sh.x - her.x, sh.z - her.z) > FLEET.sight + PIN.near) continue;
+      out.push({ id: IRON_PREFIX + sh.id, x: sh.x, y: SEA_Y + PIN.overBrig, z: sh.z, sight: FLEET.sight });
     }
   }
   return out;

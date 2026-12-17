@@ -72,6 +72,9 @@ export const SLOTS: readonly WonderSlot[] = [
   { id: 'floating-isles', name: 'The Floating Isles', ring: 2, x: 650, z: 630, across: 56, guarded: true },
   // The last: the Great Lighthouse, the biggest thing in the world, seen from everywhere once the mist thins.
   { id: 'great-lighthouse', name: 'The Great Lighthouse', ring: 'great', x: 896, z: 896, across: 80, guarded: true },
+  // (World 13) The Iron City, the Iron Fleet's walled harbour city in the Iron Anchorage (3,1), under the Iron Hills: the
+  // last stage before the Great Lighthouse (its light 21, after the Great one in this list).
+  { id: 'iron-city', name: 'The Iron City', ring: 3, x: 856, z: 440, across: 120, guarded: true },
 ];
 
 /** (World 06) The 512 chart's slots (landing shape 4), as they were: where an old save's wonders stood. Read only. */

@@ -27,8 +27,8 @@ export function greatOnWonder(x: number, z: number): boolean {
 
 type NameKey = Parameters<typeof lines.line>[0];
 
-/** (Slice 01c) The wonders' lights' last number (12 to 20, the chart's order: src/world/big/lighthouses.ts WONDER_N). */
-export const LAST_WONDER_N = 20;
+/** (Slice 01c) The wonders' lights' last number (12 to 21, the chart's order: src/world/big/lighthouses.ts WONDER_N; World 13: 21 the Iron City). */
+export const LAST_WONDER_N = 21;
 
 /** The name of the chain's number `n` (1 to 10, 11 the Great one, 12 to 20 the wonders), or '' for any other number. */
 export function nameOf(n: number): string {
