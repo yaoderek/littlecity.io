@@ -35,6 +35,8 @@ export function mountMortarReticle(
     /** A line through water points as the eye sees them (null: some behind the eye); a point on the screen. */
     waterLine(eye: EyePose, pts: readonly (readonly [number, number])[], close: boolean, y?: number): string | null;
     toScreen(eye: EyePose, p: readonly [number, number, number]): [number, number] | null;
+    /** The height of what stands at a point (world units; the sea's own where nothing stands): the circle lies on it. */
+    heightAt?(x: number, z: number): number;
     /** A short line by the circle (the helm's passing lines). */
     say?(line: string): void;
   },
@@ -83,27 +85,28 @@ export function mountMortarReticle(
       if (!eye || !a) return hide();
       const R = MORTAR.radius;
       const far = Math.atan2(-Math.cos((eye.yaw * Math.PI) / 180), -Math.sin((eye.yaw * Math.PI) / 180));
-      const ring = o.waterLine(eye, circle(a.x, a.z, R, far, Math.PI * 2, 56), true);
+      const gy = Math.max(SEA_Y + 0.05, (o.heightAt?.(a.x, a.z) ?? SEA_Y) + 0.05);
+      const ring = o.waterLine(eye, circle(a.x, a.z, R, far, Math.PI * 2, 56), true, gy);
       if (!ring) return hide();
       const part = a.loaded;
       const ready = part >= 1 && !a.near;
       if (part >= 1 && wasLoaded < 1) readyAt = t;
       wasLoaded = part;
-      const fill = part >= 1 ? ring : part > 0.004 ? o.waterLine(eye, circle(a.x, a.z, R, far, Math.PI * 2 * part, Math.max(2, Math.round(56 * part))), false) : '';
+      const fill = part >= 1 ? ring : part > 0.004 ? o.waterLine(eye, circle(a.x, a.z, R, far, Math.PI * 2 * part, Math.max(2, Math.round(56 * part))), false, gy) : '';
       let raysD = '';
       for (let k = 0; k < 8; k++) {
         const ang = far + (k * Math.PI) / 4;
         const c = Math.cos(ang), s = Math.sin(ang);
-        raysD += o.waterLine(eye, [[a.x + c * R * 0.86, a.z + s * R * 0.86], [a.x + c * R * 0.62, a.z + s * R * 0.62]], false) ?? '';
+        raysD += o.waterLine(eye, [[a.x + c * R * 0.86, a.z + s * R * 0.86], [a.x + c * R * 0.62, a.z + s * R * 0.62]], false, gy) ?? '';
       }
-      const dotD = o.waterLine(eye, circle(a.x, a.z, R * 0.12, far, Math.PI * 2, 14), true) ?? '';
+      const dotD = o.waterLine(eye, circle(a.x, a.z, R * 0.12, far, Math.PI * 2, 14), true, gy) ?? '';
       // The shell's high arc, pencilled from her to the circle while it is loaded.
       let arcD = '';
       if (ready) {
         const h = o.her(), d = Math.hypot(a.x - h.x, a.z - h.z), high = 2 + d * 0.32;
         for (let i = 0; i <= 24; i++) {
           const u = i / 24;
-          const p = o.toScreen(eye, [h.x + (a.x - h.x) * u, SEA_Y + 1 + (0.05 - 1) * u + 4 * u * (1 - u) * high, h.z + (a.z - h.z) * u]);
+          const p = o.toScreen(eye, [h.x + (a.x - h.x) * u, SEA_Y + 1 + (gy - SEA_Y - 1) * u + 4 * u * (1 - u) * high, h.z + (a.z - h.z) * u]);
           if (!p) {
             arcD = '';
             break;
@@ -120,14 +123,14 @@ export function mountMortarReticle(
       // Loaded just now, or fired: one warm ring swells out and fades.
       const since = Math.min(t - readyAt, t - firedAt);
       const pu = since / 0.6;
-      const pd = pu >= 0 && pu < 1 ? o.waterLine(eye, circle(a.x, a.z, R * (1 + 0.45 * (1 - (1 - pu) ** 2)), far, Math.PI * 2, 56), true) : null;
+      const pd = pu >= 0 && pu < 1 ? o.waterLine(eye, circle(a.x, a.z, R * (1 + 0.45 * (1 - (1 - pu) ** 2)), far, Math.PI * 2, 56), true, gy) : null;
       pulse.setAttribute('d', pd ?? '');
       if (pd) pulse.style.opacity = (1 - pu).toFixed(2);
       svg.classList.toggle('lc-mortar-ready', ready);
       svg.classList.toggle('lc-mortar-off', a.near || a.held);
       svg.style.display = 'block';
       // The words under the circle while it is ready: how to fire it.
-      const below = o.toScreen(eye, [a.x - Math.cos(far) * R * 1.05, SEA_Y, a.z - Math.sin(far) * R * 1.05]);
+      const below = o.toScreen(eye, [a.x - Math.cos(far) * R * 1.05, gy, a.z - Math.sin(far) * R * 1.05]);
       word.hidden = !ready || !below;
       if (below && ready) word.style.transform = `translate(${Math.round(below[0])}px, ${Math.round(below[1] + 6)}px) translateX(-50%)`;
       last = { x: a.x, z: a.z, loaded: part, held: a.held, near: a.near };

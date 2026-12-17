@@ -75,7 +75,7 @@ import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { mountPassing, passLine, setPassing } from '../tag/passing';
 import { mountMortarReticle } from './mortar/reticle';
-import mortarRules from './mortar/mortar.rules';
+import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import shopRules from './shop/shop.rules';
 import kitLines from './kit.lines';
@@ -647,6 +647,29 @@ export function startSea(host: SeaHost): Sea {
     }
     return flesh ? { x: flesh.x, z: flesh.z, y: flesh.y } : sea;
   };
+  /**
+   * (Sea 29) Where the mortar's shell comes down for a ray from the eye: the first land or standing block the ray meets
+   * within the mortar's reach (a tower on a stack, a wall), else where it meets the water. The shell is lobbed: it comes
+   * down on what she sees under the circle, whatever its height.
+   */
+  const mortarTarget = (ray: Ray): { x: number; z: number } | null => {
+    const sea = waterAt(ray);
+    const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
+    const len = Math.hypot(d[0]!, d[1]!, d[2]!);
+    if (!sea || len < 1e-9 || d[1]! >= 0) return sea;
+    const b = voyage.boat, w = host.world();
+    const k = (0.5 * CELL_H - o[1]!) / d[1]!;
+    const step = 0.25 / len;
+    for (let t = 0; t < k; t += step) {
+      const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
+      if (Math.hypot(x - b.x, z - b.z) > MORTAR.reach + 2 || Math.hypot(x - b.x, z - b.z) < 3) continue;
+      const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
+      if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
+      const bl = w.blocks.get(key(cx, cy, cz));
+      if ((host.height[cx + cz * plan.size] ?? 0) > cy || (bl && ruinStage(bl.ruin) < 3)) return { x, z };
+    }
+    return sea;
+  };
   /** (Fighting 10b) Fired at the circle: the circle swells once (read by the frame). */
   let aimFired = false;
   /**
@@ -944,6 +967,16 @@ export function startSea(host: SeaHost): Sea {
     her: () => voyage.boat,
     waterLine,
     toScreen: (eye, p) => projectEye(eye, p, W(), H()),
+    heightAt: (x, z) => {
+      const cx = Math.floor(x), cz = Math.floor(z), w = host.world();
+      if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) return SEA_Y;
+      const land = host.height[cx + cz * plan.size] ?? 0;
+      for (let cy = 40; cy >= land; cy--) {
+        const bl = w.blocks.get(key(cx, cy, cz));
+        if (bl && ruinStage(bl.ruin) < 3) return (cy + 1) * CELL_H;
+      }
+      return land > 0 ? land * CELL_H : SEA_Y;
+    },
     say: (text) => void passLine(view.stage, { key: 'mortar', text }),
   });
   /** Points round a middle from angle a0 through `sweep` radians, `n` steps. */
@@ -1658,7 +1691,7 @@ export function startSea(host: SeaHost): Sea {
       }
       ringWas = cur && pts ? cur.target.id : null;
       drawAim(eye, helming && !!voyage.helm, dt);
-      mortarAim.draw(eye, helming && !!voyage.helm && !touch, eye && helming ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
+      mortarAim.draw(eye, helming && !!voyage.helm && !touch, eye && helming ? mortarTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
       cross.hidden = !cc;
