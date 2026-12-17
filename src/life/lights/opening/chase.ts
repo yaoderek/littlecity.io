@@ -35,19 +35,25 @@ import type { Voyage } from './voyage';
 export const CHASE = { back: 8, aside: 2.2, up: 2.1, ahead: 4, lookUp: 0.7, fov: 38 } as const;
 /** Never nearer the water under it than this, nor nearer the ground. */
 export const CLEAR = 0.42;
-/** The view of her on the beach: round from astern toward the builder's heading by this share, its slope, the picture's half height at her, its lens. */
-export const BEACH = { round: 0.42, pitch: -21, half: 2.9, fov: 34, up: 0.35 } as const;
+/** The view of her on the beach: round from astern toward the builder's heading by this share, its slope, the picture's half height at her, its lens; it looks this far over her and up the strand from her (less sea, more of where they go). */
+export const BEACH = { round: 0.42, pitch: -21, half: 2.9, fov: 34, up: 0.7, inland: 1.2 } as const;
 /** Seconds: the eye leaves the chase for the beach from… to…, and the beach for the builder's view from… to… */
 export const MOVES = { up: [OPENING.strike + 0.4, OPENING.strike + 3.7], out: [OPENING.strike + 3.3, OPENING.length - TURNED] } as const;
 /** The lens the builder's picture is drawn through at the hand-over (render/eyecam FOV_MIN: its picture is the flat one). */
 const FLAT_FOV = 0.5;
 /** The springs (each critically damped; a rate, per second): her place along the course, the eye's lift, what it looks at, and her heave as it is looked at. */
-const RATE = { along: 2.6, lift: 3.2, look: 5.5, heave: 2.4 } as const;
+const RATE = { along: 3.4, lift: 2.6, look: 5.5, heave: 2.4 } as const;
 const STEP = 1 / 120;
 /** The eye's lift is told the water this many seconds ahead; and the line to her waterline clears a crest between by this much. */
-const LEAD = 0.3, SEEN = 0.06;
+const LEAD = 0.45, SEEN = 0.06;
 /** What of her is kept in sight over a crest: her rail, this far over her keel (her hull may sink behind a swell; she never does). */
-const RAIL = 0.42;
+const RAIL = 0.2;
+/**
+ * The water close astern of her (past this share of the way from the eye to her) is not looked over: on the great
+ * wave's face its crest stands right at her stern, and an eye that cleared it would be looking down on her from the
+ * sky. Nor does the eye ever go more than CRANE higher than it floats for the sake of seeing her.
+ */
+const NEAR_HER = 0.72, CRANE = 1.5;
 const DEG = Math.PI / 180;
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
@@ -150,11 +156,11 @@ export function chaseOf(c: Course, v: Voyage, w: ChaseWorld, wreck: { x: number;
     // and she is seen carried on its face from over its back).
     v.at(tl, b);
     let need = -Infinity;
-    for (let f = 0.12; f < 0.9; f += 0.11) {
+    for (let f = 0.12; f < NEAR_HER; f += 0.11) {
       const x = ex + (b.x - ex) * f, z = ez + (b.z - ez) * f;
       need = Math.max(need, (w.water(tl, x, z) + SEEN - (b.y + RAIL - SEA_Y) * f) / (1 - f));
     }
-    const want = Math.max(under, need - C.up);
+    const want = Math.max(under, Math.min(need - C.up, under + CRANE));
     vl += (RATE.lift * RATE.lift * (want - lift) - 2 * RATE.lift * vl) * STEP;
     lift += vl * STEP;
     const ey = SEA_Y + Math.max(lift + C.up, w.water(t, ex, ez) + CLEAR, w.ground(ex, ez) - SEA_Y + CLEAR);
@@ -188,7 +194,7 @@ export function chaseOf(c: Course, v: Voyage, w: ChaseWorld, wreck: { x: number;
   };
   const town = builderOrbit(home);
   const left = chaseOrbit(MOVES.up[0]);
-  const beach: Orbit = { at: [wreck.x, wreck.y + BEACH.up, wreck.z], yaw: left.yaw + turn(left.yaw, town.yaw) * BEACH.round, pitch: BEACH.pitch, half: BEACH.half, fov: BEACH.fov };
+  const beach: Orbit = { at: [wreck.x + v.dir.x * BEACH.inland, wreck.y + BEACH.up, wreck.z + v.dir.z * BEACH.inland], yaw: left.yaw + turn(left.yaw, town.yaw) * BEACH.round, pitch: BEACH.pitch, half: BEACH.half, fov: BEACH.fov };
   return {
     rig,
     yaw: left.yaw,

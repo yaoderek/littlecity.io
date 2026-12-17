@@ -39,8 +39,12 @@ export const MAST_SECONDS = 0.95;
  */
 export const ASHORE = 1.9;
 export const THINGS = 1.7;
-/** The hull she was is the wreck itself from this long after the strike (./voyage.ts AT_REST: she lies as it lies). */
-export const WRECKED = 3.8;
+/**
+ * The hull she was is the wreck itself from this long after the strike. She lies as it lies from ./voyage.ts AT_REST;
+ * (Home 15) the change waits until the view has drawn well back toward the builder's picture, because from right
+ * behind her the two hulls are seen to differ (her rig over the side, the wreck's stump and rags): far off they do not.
+ */
+export const WRECKED = 6.3;
 /** How bright the lightning is told to the game's own light (its grade and its cloud), 0 to 1, at a bolt's peak. */
 export const FLASH_AMOUNT = 0.38;
 /** The words are up from, and gone by, these seconds. */

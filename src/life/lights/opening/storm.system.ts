@@ -45,7 +45,7 @@ import { fly, mulInto, place } from '../../motion/pose';
 import { landfallFilm } from '../landfall.system';
 import { lanternMesh, RIG, sailMesh } from '../sea/meshes';
 import { Walker } from '../walker';
-import { ASHORE, ease, FLASHES, OPENING, stormAt, WRECKED } from './beats';
+import { ASHORE, ease, FLASHES, OPENING, stormAt } from './beats';
 import { STORM_RIG, stormHullMesh, stormMastMesh } from './boat';
 import { stormCourse, type Course } from './course';
 import { boltMesh } from './sea-art';
@@ -69,9 +69,6 @@ const THROWN = 4.4;
 const STEP_OUT = { long: 0.55, apart: 0.22, high: 0.32 } as const;
 /** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
 const AFLOAT = 0.5;
-const DEG = 180 / Math.PI;
-/** The shorter way round from one heading to another (any unit, `whole` a full turn). */
-const turnTo = (from: number, to: number, whole: number): number => ((((to - from) % whole) + whole * 1.5) % whole) - whole / 2;
 
 /** A mesh as a thing of the air (src/gen/airborne.ts): the sea's floor never cuts it off (her hull rides below the
  * sea's level in a trough), and moving it every frame costs no redraw of the grounding. */
@@ -345,7 +342,9 @@ function frame(st: State, dt: number, signals: Signals): void {
     st.mast!.setMatrix(st.m3);
     // Its yard and sail, full of the wind until it goes; her lantern at the masthead.
     const fill = 1 + 0.25 * Math.sin(t * 9) * (1 - f);
-    st.sail!.setMatrix(mulInto(st.m4, st.m3, place(0, R.yardUp, fore, 0, 1, 1 - 0.45 * f, fill, st.m2)));
+    // (Home 15: as the top goes over, its yard swings round to lie along her side, so the sail is cloth draped
+    // over her gunwale and down to the sand, not a sheet stood on its edge across her: seen close now.)
+    st.sail!.setMatrix(mulInto(st.m4, st.m3, place(0, R.yardUp, fore, -f * 1.25, 1, 1 - 0.45 * f, fill * (1 - 0.6 * f), st.m2)));
     mulInto(st.m4, st.m3, place(0, R.headUp, fore, 0, 1, 1, 1, st.m2));
     lit = b.lantern;
     st.lamp!.setMatrix(lit > 0.05 ? st.m4 : HIDDEN);

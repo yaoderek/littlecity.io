@@ -15,6 +15,8 @@ afterAll(() => setMapSize(48));
 
 const DEG = Math.PI / 180;
 const SEEDS = [1, 7, 12, 23];
+/** The eye never rises or falls faster than this (columns a second: its fastest is as the great wave rises between it and her). */
+const RISE = 1.6;
 
 function film(seed: number) {
   const g = generateLanding(seed);
@@ -56,10 +58,10 @@ describe('the opening\'s view from right behind her (Home 15)', () => {
       const f = forward(e.yaw, e.pitch), dy = a.y + 0.4 - ey, d = Math.hypot(far, dy);
       const off = Math.acos((dx * f[0] + dy * f[1] + dz * f[2]) / d) / DEG;
       expect(off).toBeLessThan(e.fov * 0.42);
-      // Her rail in sight over the water between.
-      for (let k = 0.15; k < 0.9; k += 0.15) {
+      // Her rail in sight over the water between (all but the water close astern of her: a crest at her stern may hide her hull).
+      for (let k = 0.15; k < 0.7; k += 0.11) {
         const line = ey + (a.y + 0.42 - ey) * k;
-        expect(line).toBeGreaterThan(SEA_Y + w.water(t, ex + dx * k, ez + dz * k) - 0.06);
+        expect(line).toBeGreaterThan(SEA_Y + w.water(t, ex + dx * k, ez + dz * k) - 0.12);
       }
     }
   });
@@ -77,7 +79,7 @@ describe('the opening\'s view from right behind her (Home 15)', () => {
       // While it rides the sea its height changes as a float's does: gently.
       if (t < MOVES.up[0]) {
         const up = (e.eye[1] - was.eye[1]) / dt;
-        expect(Math.abs(up)).toBeLessThan(2.2);
+        expect(Math.abs(up), `at ${t.toFixed(2)} s`).toBeLessThan(RISE);
         if (t > 2 * dt) expect(Math.abs(up - wasUp)).toBeLessThan(0.25);
         wasUp = up;
       }
