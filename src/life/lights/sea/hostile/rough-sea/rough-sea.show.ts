@@ -1,0 +1,274 @@
+// Rough water and storms as they are seen (Sea 30), on ./rough-sea.rules.ts.
+//
+// The water is the sea's own (src/render/shaders/surface.ts `seaWild`, told through ../wild.ts): within a rough patch it
+// darkens and heaves in long swells, whitecaps along their crests. Her ships ride them (./swell.ts, added in the ships'
+// drawings), spray thrown over her bow as it comes down into one. The sky is the game's own weather, told what the sea
+// is where she is (the season's weather, src/life/season.ts, leaned on, never replaced): in rough water the cloud closes
+// in to its warm rain colours and a little rain falls; in a storm it broods (the cloud's storm look) and the rain comes
+// down hard, and each bolt flashes the whole picture through the game's own lightning (Home 13's flicker and thunder).
+//
+// A strike: its tell first, a pale glow gathering at the struck ship's masthead with a crackle of small sparks round
+// it; then Home 13's forked bolt from the cloud down onto her masthead, the hit's burst and splinters on her
+// (../../../fighting/blast/hit.ts), and the flash.
+//
+// Said: rough water met (once a while), the storm coming, a strike, the storm passed; the Missions at the helm while she
+// is in a storm: "Get out of the storm", and which way from her bow clear water lies.
+
+import { SEA_Y } from '@/core/grid';
+import { contentOf } from '@/empire/lights/shared/content';
+import { directionOf, headingOf, mastheadOf, hullOf, turnFrom } from '@/empire/voyage/sailing';
+import type { CraftKind } from '@/empire/lights/sea/tuning';
+import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { airborne } from '@/gen/airborne';
+import { smoothBall } from '@/gen/soft';
+import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
+import { lifeFocus } from '@/life/focus';
+import { empireOf } from '@/life/lights/empire';
+import { hitAt, warmHits } from '@/life/lights/fighting/blast/hit';
+import { boltLight, FLASH_AMOUNT, FLASH_SECONDS, THUNDER } from '@/life/lights/opening/beats';
+import { boltMesh, sprayMesh } from '@/life/lights/opening/sea-art';
+import { Fx } from '@/life/lights/sea/acts/gun.show';
+import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { addTodos } from '@/life/lights/todo';
+import { appView } from '@/life/lights/view';
+import { fly, place } from '@/life/motion/pose';
+import type { WeatherSignal } from '@/life/season';
+import { cached } from '@/parts/lights/art';
+import { tellWild } from '../wild';
+import lines from './rough-sea.lines';
+import roughSea, { STORM, type RoughSea, type Strike } from './rough-sea.rules';
+
+/** The weather leaned on: at the heart of rough water, and in a storm (cloud, rain, wind); seconds to ease. */
+export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud: 1, rain: 1, gust: 1 }, ease: 2.5 } as const;
+/** Rough water said again only after this many seconds; spray over her bow at least this rough. */
+export const SAID = { rough: 90, spray: 0.3, life: 4.5 } as const;
+
+const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+
+/** The tell's glow at a masthead: a soft pale ball, self-lit, its rim warm. */
+function glowMesh(): MeshData {
+  return cached('storm-tell-glow-1', () => {
+    const b = new MeshBuilder({ ink: 'storm-tell' });
+    b.setPattern(airborne(PATTERN.glow)).setInk('glow').setColor('#f4f1ff');
+    smoothBall(b, 0, 0, 0, 0.32, 0.32, 0.32, 10, 7);
+    return b.build();
+  });
+}
+
+interface State {
+  stage: LifeStage;
+  fx: Fx | null;
+  glow: InstanceHandle | null;
+  sparks: InstanceHandle[];
+  bolts: { core: InstanceHandle; glow: InstanceHandle }[];
+  m: number[];
+  t: number;
+  /** The weather leaned on now (eased): cloud, rain, wind. */
+  sky: { cloud: number; rain: number; gust: number };
+  heard: WeakSet<Strike>;
+  struck: WeakSet<Strike>;
+  stormSaid: number;
+  inStorm: boolean;
+  roughSaidAt: number;
+  wasRough: boolean;
+  sprayIn: number;
+  untodo: (() => void) | null;
+  /** The Missions row's hint now (null: no row). */
+  out: string | null;
+}
+
+/** Where a ship of hers is drawn now (her own at the helm from the voyage, a ship of her fleet from the rules). */
+function shipNow(st: State, r: RoughSea, k: Strike): { x: number; z: number } | null {
+  const v = seaOf(st.stage)?.voyage;
+  if (k.helm && v?.helm) return { x: v.boat.x, z: v.boat.z };
+  return r.shipAt(k.key);
+}
+
+const mastOf = (kind: string): number => mastheadOf(kind as CraftKind) ?? 1.7;
+
+/** The view's facing for a thing at (x, z): toward the eye at a helm, else the orbit's yaw. */
+function faceOf(x: number, z: number): number {
+  const view = appView();
+  const eye = view?.getEyeCamera?.() as { eye?: readonly number[] } | null | undefined;
+  if (eye?.eye) return Math.atan2(eye.eye[0]! - x, eye.eye[2]! - z);
+  return ((view?.getCamera?.().yaw ?? 0) * Math.PI) / 180;
+}
+
+/** Which way clear water lies from her bow, as a line. */
+function outWord(heading: number, from: { x: number; z: number }, storm: { x: number; z: number }): string {
+  const rel = turnFrom(heading, headingOf(from.x - storm.x, from.z - storm.z));
+  const a = Math.abs(rel);
+  const way = a <= 50 ? 'ahead' : a >= 130 ? 'astern' : rel > 0 ? 'port' : 'starboard';
+  return lines.line(`rough-sea.out.${way}`);
+}
+
+export default defineSystem<State>({
+  id: 'lights.sea.rough-sea',
+  order: 46,
+  create: (ctx) => ({
+    stage: ctx.stage,
+    fx: null,
+    glow: null,
+    sparks: [],
+    bolts: [],
+    m: new Array<number>(16).fill(0),
+    t: 0,
+    sky: { cloud: 0, rain: 0, gust: 0 },
+    heard: new WeakSet(),
+    struck: new WeakSet(),
+    stormSaid: 0,
+    inStorm: false,
+    roughSaidAt: -Infinity,
+    wasRough: false,
+    sprayIn: 0,
+    untodo: null,
+    out: null,
+  }),
+  update(st, dt, signals: Signals) {
+    const empire = empireOf(st.stage);
+    const r = empire ? contentOf(empire, roughSea) : null;
+    if (!r) return;
+    st.t += dt;
+    st.fx ??= new Fx(st.stage);
+    st.fx.step(dt);
+    if (!st.glow) {
+      st.glow = st.stage.spawnMesh(glowMesh(), HIDDEN);
+      for (let i = 0; i < 3; i++) st.sparks.push(st.stage.spawnMesh(boltMesh(i, false), HIDDEN));
+      for (let i = 0; i < 3; i++) st.bolts.push({ core: st.stage.spawnMesh(boltMesh(i, false), HIDDEN), glow: st.stage.spawnMesh(boltMesh(i, true), HIDDEN) });
+      warmHits(st.fx);
+      st.fx.warm('rough-spray', sprayMesh);
+    }
+    // ── the water: the patches and the storm told to the sea's shader ──
+    const storm = r.storm;
+    const rough = r.patches().filter((p) => p.k > 0.01).map((p) => ({ x: p.x, z: p.z, r: p.r, k: p.k }));
+    if (storm && storm.k > 0.01) rough.unshift({ x: storm.x, z: storm.z, r: storm.r + 6, k: storm.k });
+    const f = lifeFocus();
+    if (f) rough.sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - a.r - (Math.hypot(b.x - f.x, b.z - f.z) - b.r));
+    tellWild('rough', rough.slice(0, 4));
+
+    // ── where she is: her ship at the helm, else the view's middle ──
+    const v = seaOf(st.stage)?.voyage ?? null;
+    const helm = !!v?.helm;
+    const at = helm ? v!.boat : f;
+    const roughHere = at ? r.roughAt(at.x, at.z) : 0;
+    const stormHere = at ? r.stormAt(at.x, at.z) : 0;
+
+    // ── the sky: the season's weather leaned on ──
+    const want = {
+      cloud: Math.max(SKY.rough.cloud * roughHere, SKY.storm.cloud * stormHere),
+      rain: Math.max(SKY.rough.rain * roughHere, SKY.storm.rain * stormHere),
+      gust: Math.max(SKY.rough.gust * roughHere, SKY.storm.gust * stormHere),
+    };
+    const ease = Math.min(1, dt / SKY.ease);
+    st.sky.cloud += (want.cloud - st.sky.cloud) * ease;
+    st.sky.rain += (want.rain - st.sky.rain) * ease;
+    st.sky.gust += (want.gust - st.sky.gust) * ease;
+    let flash = 0;
+    for (const k of r.strikes) {
+      if (k.bolt === null) continue;
+      const u = r.played - k.bolt;
+      flash = Math.max(flash, boltLight(u) * FLASH_AMOUNT * (0.4 + 0.6 * stormHere), u > THUNDER.after && u < THUNDER.after + THUNDER.long ? THUNDER.amount * stormHere : 0);
+    }
+    const w = (signals as { weather?: WeatherSignal }).weather;
+    if (w && !Object.isFrozen(w)) {
+      w.cloud = Math.max(w.cloud, st.sky.cloud);
+      w.rain = Math.max(w.rain, st.sky.rain);
+      w.gust = Math.max(w.gust, st.sky.gust);
+      w.flash = Math.max(w.flash, flash);
+    }
+
+    // ── spray over her bow in rough water (her first boat throws her own: ../../boat.system.ts) ──
+    if (helm && v && v.craft.kind !== 'first' && roughHere > SAID.spray) {
+      st.sprayIn -= dt;
+      if (st.sprayIn <= 0) {
+        st.sprayIn = 1.4 + 1.2 * ((st.t * 0.37) % 1);
+        const [dx, dz] = directionOf(v.boat.heading);
+        const half = hullOf(v.craft.kind)[0] / 2;
+        const bx = v.boat.x + dx * half, bz = v.boat.z + dz * half, yaw = Math.atan2(dx, dz);
+        for (let i = 0; i < 3; i++) {
+          const side = i - 1;
+          st.fx.play('rough-spray', sprayMesh, 1.1, (t, m) => {
+            const s = (1.6 + roughHere * 1.4) * Math.sin(Math.min(1, t * 1.6) * Math.PI) + 0.05;
+            place(bx - dz * side * 0.5, SEA_Y + 0.25 + t * 0.5, bz + dx * side * 0.5, yaw + side * 0.6, s * 1.3, s, s * 1.2, m);
+          }, i * 0.06);
+        }
+      }
+    }
+
+    // ── strikes: the tell, then the bolt ──
+    const face = (x: number, z: number): number => faceOf(x, z);
+    let tell: { x: number; z: number; y: number; k: number } | null = null;
+    st.bolts.forEach((b) => {
+      b.core.setMatrix(HIDDEN);
+      b.glow.setMatrix(HIDDEN);
+    });
+    for (const k of r.strikes) {
+      const here = k.bolt === null ? shipNow(st, r, k) : { x: k.x, z: k.z };
+      if (!here) continue;
+      const top = SEA_Y + mastOf(k.kind);
+      if (k.bolt === null) {
+        tell = { x: here.x, z: here.z, y: top, k: Math.min(1, (r.played - k.at) / STORM.tell) };
+        continue;
+      }
+      const u = r.played - k.bolt;
+      if (!st.struck.has(k)) {
+        st.struck.add(k);
+        hitAt(st.fx, st.stage, here.x, SEA_Y + 0.7, here.z, { ship: true });
+        sayAtSea({ ui: 'rough-sea-struck', text: lines.line(k.helm ? 'rough-sea.struck' : 'rough-sea.struck-fleet'), x: here.x, y: top, z: here.z, life: 3 }, st.stage);
+      }
+      const on = boltLight(u);
+      if (on > 0 && u < FLASH_SECONDS) {
+        const b = st.bolts[k.n % st.bolts.length]!;
+        const yaw = face(here.x, here.z);
+        b.core.setMatrix(on > 0.2 ? place(here.x, top, here.z, yaw, 1, 1, 1, st.m) : HIDDEN);
+        b.glow.setMatrix(on > 0.55 ? place(here.x, top, here.z, yaw, 1, 1, 1, st.m) : HIDDEN);
+      }
+    }
+    if (tell) {
+      // The air crackles: a glow gathers at her masthead, small sparks playing round it.
+      const g = 0.5 + 0.9 * tell.k + 0.12 * Math.sin(st.t * 23);
+      st.glow!.setMatrix(place(tell.x, tell.y + 0.1, tell.z, 0, g, g, g, st.m));
+      const yaw = face(tell.x, tell.z);
+      st.sparks.forEach((h, i) => {
+        // (Each spark shows a moment at a time, round the masthead, as a crackle does.)
+        const on = Math.sin(st.t * (17 + i * 5) + i * 2.1) > 0.35;
+        const a = st.t * 3 + i * 2.1;
+        h.setMatrix(on ? fly(tell!.x + Math.cos(a) * 0.35, tell!.y - 0.2, tell!.z + Math.sin(a) * 0.35, yaw, 0, i * 1.3 + st.t * 4, 0.06 + 0.03 * tell!.k, st.m) : HIDDEN);
+      });
+    } else {
+      st.glow!.setMatrix(HIDDEN);
+      for (const h of st.sparks) h.setMatrix(HIDDEN);
+    }
+
+    // ── said ──
+    if (storm && storm.n !== st.stormSaid && helm) {
+      st.stormSaid = storm.n;
+      sayAtSea({ ui: 'rough-sea-coming', text: lines.line('rough-sea.coming'), x: storm.x, y: SEA_Y + 3, z: storm.z, life: SAID.life + 1 }, st.stage);
+    }
+    const inStorm = helm && stormHere > 0.3;
+    if (st.inStorm && !inStorm && helm && (!storm || r.stormAt(v!.boat.x, v!.boat.z) < 0.05)) sayAtSea({ ui: 'rough-sea-passed', text: lines.line('rough-sea.passed'), x: 0, y: 0, z: 0, life: SAID.life }, st.stage);
+    st.inStorm = inStorm;
+    const isRough = helm && roughHere > 0.45 && !storm;
+    if (isRough && !st.wasRough && r.played - st.roughSaidAt > SAID.rough) {
+      st.roughSaidAt = r.played;
+      sayAtSea({ ui: 'rough-sea-rough', text: lines.line('rough-sea.rough'), x: 0, y: 0, z: 0, life: SAID.life }, st.stage);
+    }
+    st.wasRough = isRough;
+    st.out = inStorm && storm && v ? outWord(v.boat.heading, v.boat, storm) : null;
+    st.untodo ??= addTodos(st.stage, () => {
+      const s = r.storm;
+      return st.out && s ? [{ id: 'storm', text: lines.line('rough-sea.mission'), picture: 'weather-storm', at: { x: s.x, z: s.z }, hint: st.out, lead: true }] : [];
+    });
+  },
+  dispose(st) {
+    st.glow?.release();
+    for (const h of st.sparks) h.release();
+    for (const b of st.bolts) {
+      b.core.release();
+      b.glow.release();
+    }
+    st.fx?.release();
+    st.untodo?.();
+    tellWild('rough', []);
+  },
+});

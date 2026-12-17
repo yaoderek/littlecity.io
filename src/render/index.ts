@@ -86,6 +86,7 @@ import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { createChartWindow, type ChartWindow } from './chart-window';
 import { CHART_WATERS, coverOf, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
+import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 
@@ -411,6 +412,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uSeaRamp: { value: seaRamp() },
     uSeaBands: { value: new THREE.Vector4(...CHART_WATERS.bands.slice(1, 5)) },
     uSeaBand6: { value: CHART_WATERS.bands[5]! },
+    // (Sea 30) A hostile sea: whirlpools and rough water (SEA_DEPTH only; ./sea-wild.ts)
+    uSeaSwirl: { value: Array.from({ length: SEA_SWIRLS }, () => new THREE.Vector4()) },
+    uSeaRough: { value: Array.from({ length: SEA_ROUGHS }, () => new THREE.Vector4()) },
     uSlab: { value: TERRAIN.slabRadius },
     uWhite: v3(),
     uTimber: v3(),
@@ -2907,6 +2911,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       su.uSeaKeep.value.set(keep(0) * grade.sea, keep(1) * grade.sea, keep(2) * grade.sea);
       su.uSlope.value = grade.slope;
       su.uCast.value = grade.cast;
+      if (seaDepthOn) {
+        // (Sea 30) The whirlpools and rough water the sea has told (./sea-wild.ts): w 0 where none is told.
+        const wild = seaWild();
+        su.uSeaSwirl.value.forEach((v, i) => {
+          const p = wild?.swirls[i];
+          if (p) v.set(p.x, p.z, p.r, p.turn);
+          else v.set(0, 0, 0, 0);
+        });
+        su.uSeaRough.value.forEach((v, i) => {
+          const p = wild?.rough[i];
+          if (p) v.set(p.x, p.z, p.r, p.k);
+          else v.set(0, 0, 0, 0);
+        });
+      }
 
       renderer.info.reset();
       mark(null);
