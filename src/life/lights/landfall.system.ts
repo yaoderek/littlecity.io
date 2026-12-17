@@ -661,6 +661,8 @@ function step(st: State, dt: number): void {
   drawNight(st, dt);
 }
 
+/** (Home 14) The two are up the sand from the hull's side to the fire in about this long (seconds), whatever the strand's length. */
+const ASHORE_SECONDS = 3.6;
 /** (Home 04.) Seconds the first roof's window is lit after its people go in, whatever the hour. */
 const FIRST_LIT = 40;
 
@@ -678,13 +680,31 @@ export interface LandfallFilm {
   ashore(): void;
   done(): void;
   sky(dawn: number): void;
-  wreck(shown: boolean): void;
+  /**
+   * (Home 14) `things`: her crates, timbers and odds and ends on the sand, shown apart from the wreck itself (the wave
+   * throws them up the strand before the hull she was lies still); a function says it for each by where it lies
+   * (they come into sight one after another as the white water passes over them, not all at a blink).
+   */
+  wreck(shown: boolean, things?: boolean | ((x: number, z: number) => boolean)): void;
+  /** (Home 14) Where each of the two stands as `ashore` begins: on the sand at the hull's landward side (the two who sat in her step out to there). */
+  comes(): Pt[];
 }
 
 export function landfallFilm(stage: LifeStage): LandfallFilm | null {
   const st = states.get(stage);
   if (!st) return null;
   const two = (): Settler[] => st.settlers.filter((s) => !s.home);
+  /** Where each of the two stands as they come ashore: at the hull's landward side, the second a step up the sand toward his place. */
+  const comes = (): Pt[] => {
+    const b = st.beach;
+    if (!b || !st.shape) return [];
+    return two().map((s, i) => {
+      const to = dawnSpot(b, !!s.keeper);
+      const l = Math.hypot(to.x - b.side.x, to.z - b.side.z) || 1, k = Math.min(l, 0.45 * i) / l;
+      const x = b.side.x + (to.x - b.side.x) * k, z = b.side.z + (to.z - b.side.z) * k;
+      return { x, y: groundY(st.shape!, x, z) + 0.02, z };
+    });
+  };
   const rest = (s: Settler): void => {
     s.plan = [];
     s.wait = 0;
@@ -710,17 +730,17 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       const b = st.beach;
       if (!b || !st.shape || !st.held) return;
       st.held = false;
-      two().forEach((s) => {
+      const from = comes();
+      two().forEach((s, i) => {
         rest(s);
-        // Up the sand from the hull's side, the one with a crate in her arms. (They walk at about half a
-        // column a second and the film is short: they are met on the last stretch of the way.)
-        const to = dawnSpot(b, !!s.keeper);
-        const dx = b.side.x - to.x, dz = b.side.z - to.z;
-        const l = Math.hypot(dx, dz) || 1, back = Math.min(l, s.keeper ? 1.5 : 1.9);
-        const x = to.x + (dx / l) * back, z = to.z + (dz / l) * back;
-        s.w.at({ x, y: groundY(st.shape!, x, z) + 0.02, z }, s.w.heading);
-        if (s.keeper) s.plan.push({ go: to, face: b.fire, pose: 'tend', wait: 0.5 }, { act: () => (st.lit = true), wait: 1 });
-        else s.plan.push({ load: 'crate', wait: 0.05 }, { go: to, face: b.fire, pose: 'tend', wait: 0.5 }, { load: null, pose: 'look', face: b.fire, wait: 1 });
+        // Up the sand from the hull's side, the one with a crate in her arms: hurrying (the storm is on them still),
+        // so the fire is reached and catching as the film ends, however far up the strand it lies.
+        const to = dawnSpot(b, !!s.keeper), at = from[i]!;
+        s.w.at(at, Math.atan2(to.x - at.x, to.z - at.z));
+        s.w.pace = Math.max(PACE, Math.min(PACE * 2.4, Math.hypot(to.x - at.x, to.z - at.z) / ASHORE_SECONDS));
+        const walks = (): void => void (s.w.pace = PACE);
+        if (s.keeper) s.plan.push({ go: to, face: b.fire, pose: 'tend', wait: 0.5, act: walks }, { act: () => (st.lit = true), wait: 1 });
+        else s.plan.push({ load: 'crate', wait: 0.05 }, { go: to, face: b.fire, pose: 'tend', wait: 0.5, act: walks }, { load: null, pose: 'look', face: b.fire, wait: 1 });
       });
     },
     done() {
@@ -748,15 +768,19 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       const p = partPhases().dawn;
       (st.signals as Partial<SignalsDriver>).setPhase?.(p.start + (p.end - p.start) * Math.min(0.999, Math.max(0.001, dawn)));
     },
-    wreck(shown) {
+    wreck(shown, things = shown) {
       if (st.empire && (st.empire as { boat?: { repaired: boolean } }).boat?.repaired) return;
       st.wreck?.setVisible(shown);
-      for (const h of st.strewn) h.setVisible(shown);
+      const b = st.beach;
+      const seen = (p: P2 | null | undefined): boolean => (typeof things === 'function' ? !!p && things(p.x, p.z) : things);
+      // (Her odds and ends, then the marks they were dragged up the sand by: as the landing laid them, sync above.)
+      st.strewn.forEach((h, i) => h.setVisible(seen(b && (i < b.strewn.length ? b.strewn[i]!.at : b.drag[i - b.strewn.length]?.from))));
       // (Home 05e.) Her crates and timbers too: they came ashore with her, so they are not on the sand in the flashes.
-      st.bare = !shown;
-      for (const h of st.pile) h?.setVisible(shown);
-      for (const sp of st.spars) sp.h?.setVisible(shown);
+      st.bare = things === false;
+      st.pile.forEach((h, i) => h?.setVisible(seen(b?.pile[i]?.at)));
+      for (const sp of st.spars) sp.h?.setVisible(seen(sp.at));
     },
+    comes,
   };
 }
 

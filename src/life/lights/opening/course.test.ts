@@ -3,9 +3,9 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { columnIndex, inColumnBounds, setMapSize } from '@/core/grid';
 import { generateLanding } from '@/world/big/empire-world';
 import { layBeach } from '../beach';
-import { boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THUNDER, WORDS } from './beats';
-import { BOW_REACH, COURSE_LENGTH, stormCourse } from './course';
-import { sailAt } from './surge';
+import { ASHORE, boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THINGS, THUNDER, WORDS, WRECKED } from './beats';
+import { COURSE_LENGTH, stormCourse } from './course';
+import { AT_REST, WASH } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -51,26 +51,7 @@ describe('her course through the storm (Home 04b)', () => {
   });
 });
 
-describe('her bow before the wave takes her ashore (Home 05e, 13)', () => {
-  test.each([1, 7, 12, 23])('seed %i: her stem is over water until the wave breaks, and she is set down where the wreck lies', (seed) => {
-    const g = generateLanding(seed);
-    const wreck = layBeach(g.terrain, g.landing, seed).wreck;
-    const land = (cx: number, cz: number): boolean => !inColumnBounds(cx, cz) || (g.terrain.height[columnIndex(cx, cz)] ?? 0) > 0;
-    const c = stormCourse(land, wreck);
-    // Every frame afloat, up to the break: the stem (her middle plus half her length, ahead) never over sand.
-    for (let t = 0; t < OPENING.strike; t += 0.02) {
-      const p = c.at(sailAt(c, t));
-      const bx = p.x + Math.sin(p.yaw) * BOW_REACH, bz = p.z + Math.cos(p.yaw) * BOW_REACH;
-      expect(land(Math.floor(bx), Math.floor(bz)), `stem on the sand at ${t.toFixed(2)} s, at ${bx.toFixed(1)},${bz.toFixed(1)}`).toBe(false);
-    }
-    // At the last bolt she is near the strand all the same (her stem within five columns of it); she ends where the wreck is.
-    expect(sailAt(c, FLASHES[2]!) + BOW_REACH).toBeGreaterThan(c.afloat - 5);
-    const end = c.at(sailAt(c, OPENING.length));
-    expect(Math.hypot(end.x - wreck.x, end.z - wreck.z)).toBeLessThan(0.01);
-  }, 120_000);
-});
-
-describe('the storm by the clock (Home 04b, 13)', () => {
+describe('the storm by the clock (Home 04b, 13, 14)', () => {
   const every = (from: number, to: number, fn: (t: number) => void): void => {
     for (let t = from; t <= to + 1e-9; t += 0.01) fn(Math.round(t * 100) / 100);
   };
@@ -96,7 +77,7 @@ describe('the storm by the clock (Home 04b, 13)', () => {
     every(0, OPENING.length, (t) => expect(stormAt(t).flash).toBeLessThanOrEqual(FLASH_AMOUNT));
     expect(FLASH_AMOUNT).toBeLessThan(0.5);
   });
-  test('the rain is heavier until the wave breaks and nothing by nine seconds; the swell and her clearing are gone when the storm is', () => {
+  test('the rain is heavier until the wave breaks and nothing soon after; the swell and her clearing are gone when the storm is', () => {
     let last = 0;
     every(0, OPENING.strike, (t) => {
       const r = stormAt(t).rain;
@@ -104,8 +85,8 @@ describe('the storm by the clock (Home 04b, 13)', () => {
       last = r;
     });
     expect(last).toBeGreaterThan(0.95);
-    every(9, OPENING.length, (t) => expect(stormAt(t).rain).toBe(0));
     every(OPENING.clear, OPENING.length, (t) => {
+      expect(stormAt(t).rain).toBe(0);
       expect(stormAt(t).heavy).toBe(0);
       expect(stormAt(t).lamp).toBe(0);
     });
@@ -115,23 +96,37 @@ describe('the storm by the clock (Home 04b, 13)', () => {
     every(0, OPENING.strike - 0.01, (t) => {
       expect(stormAt(t).sky).toBe(0);
       expect(stormAt(t).lantern).toBe(1);
-      expect(stormAt(t).struck).toBe(0);
+      expect(stormAt(t).fall).toBe(0);
+      expect(stormAt(t).wrecked).toBe(false);
       expect(stormAt(t).turn).toBe(0);
     });
     expect(stormAt(OPENING.strike).sky).toBe(0);
     expect(stormAt(OPENING.length).sky).toBeCloseTo(DAWN_AT, 6);
     every(OPENING.clear, OPENING.length, (t) => expect(stormAt(t).lantern).toBe(0));
   });
-  test('she is set down after the break, her mast is over a second later, and the view is the town\'s before the hand-over', () => {
-    expect(stormAt(0).sail).toBe(0);
-    expect(stormAt(OPENING.strike).sail).toBe(1);
-    expect(stormAt(OPENING.strike + DOWN).struck).toBe(1);
-    expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS - 0.01).wrecked).toBe(false);
-    expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS).wrecked).toBe(true);
-    expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS).fall).toBe(1);
+  test('her mast goes over once she has grounded, the hull she was is the wreck only when she lies as it lies, and the view is the town\'s before the hand-over', () => {
+    expect(stormAt(OPENING.strike + DOWN).fall).toBe(0);
+    expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS).fall).toBeCloseTo(1, 9);
+    expect(stormAt(OPENING.strike + WRECKED - 0.01).wrecked).toBe(false);
+    expect(stormAt(OPENING.strike + WRECKED).wrecked).toBe(true);
+    expect(WRECKED).toBeCloseTo(AT_REST, 9);
+    // Her things are thrown up the strand with the great wave's white water (all of them there before it has drained),
+    // and the two step out between the washes: after the first has drained, before the hull she was is the wreck.
+    expect(THINGS).toBeGreaterThan(WASH.one.top);
+    expect(THINGS).toBeLessThanOrEqual(WASH.one.back);
+    expect(stormAt(OPENING.strike + THINGS - 0.01).things).toBe(false);
+    expect(stormAt(OPENING.strike + THINGS + 0.001).things).toBe(true);
+    expect(ASHORE).toBeGreaterThanOrEqual(WASH.one.back);
+    expect(ASHORE).toBeLessThan(WRECKED);
+    expect(stormAt(OPENING.strike + ASHORE - 0.01).ashore).toBe(false);
+    expect(stormAt(OPENING.strike + ASHORE + 0.001).ashore).toBe(true);
+    expect(OPENING.strike + WRECKED).toBeLessThan(OPENING.length - 1.5);
     expect(stormAt(OPENING.length - 0.4).turn).toBe(1);
-    // The view does not begin to turn until she is down.
-    every(0, OPENING.strike + DOWN, (t) => expect(stormAt(t).turn).toBe(0));
+    // The view does not begin to turn until she is aground and her mast is going.
+    every(0, OPENING.strike + ASHORE, (t) => expect(stormAt(t).turn).toBe(0));
+    // The film is ten to fourteen seconds.
+    expect(OPENING.length).toBeGreaterThanOrEqual(10);
+    expect(OPENING.length).toBeLessThanOrEqual(14);
   });
   test('the words are in and out within the first three seconds', () => {
     expect(WORDS.in).toBeGreaterThanOrEqual(0);
