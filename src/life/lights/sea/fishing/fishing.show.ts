@@ -113,7 +113,7 @@ function drop(d: Drawn): void {
   for (const g of d.gulls) g.release();
 }
 
-function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): void {
+function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean, boat: { x: number; z: number }): void {
   const { x, z } = d.r;
   const ph = d.r.r * 40;
   d.full += ((thin ? 0 : 1) - d.full) * Math.min(1, dt * 0.8);
@@ -167,7 +167,7 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): vo
   }
   // The Free game's gulls wheeling over it while it is full; climbing away as it thins.
   for (const g of d.gulls) {
-    if (k > 0.15) g.wheel(x, z, dt, { sits: false, lift: (1 - k) * 6, wide: 0.8 }, rough());
+    if (k > 0.15) g.wheel(x, z, dt, { sits: false, lift: (1 - k) * 6, wide: 0.8, over: boat }, rough());
     else g.hide();
   }
 }
@@ -288,7 +288,7 @@ export default defineSystem<State>({
     st.untodo ??= addTodos(st.stage, () =>
       st.first && rules.caught === 0 ? [{ id: 'fishing-first', text: lines.line('fishing.row'), picture: 'town-harbour', at: { x: Math.floor(st.first.x), z: Math.floor(st.first.z) }, hint: lines.line('fishing.hint') }] : [],
     );
-    for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id));
+    for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id), v.boat);
     // Is she in one?
     let inside: Drawn | null = null;
     for (const d of st.drawn.values()) if (Math.hypot(d.r.x - boat.x, d.r.z - boat.z) <= SPOTS.radius && !rules.thin(d.r.id)) inside = d;

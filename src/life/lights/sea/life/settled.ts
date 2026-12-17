@@ -195,7 +195,7 @@ function gulls(stage: LifeStage, seed: number): Drawing {
   const flock = Array.from({ length: n }, (_, i) => new SeaGull(stage, seed + i * 7919, i, n));
   return {
     draw(r, f) {
-      for (const g of flock) g.wheel(r.x, r.z, f.dt, {}, f.still);
+      for (const g of flock) g.wheel(r.x, r.z, f.dt, { over: f.boat }, f.still);
     },
     hide() {
       for (const g of flock) g.hide();
@@ -217,7 +217,7 @@ function tern(stage: LifeStage, seed: number): Drawing {
     draw(r, f) {
       // Circling; then it hangs beating over a fish, folds up and drops in, and climbs away again.
       if (k < 0) {
-        g.wheel(r.x, r.z, f.dt, { sits: false, lift: DIVE.lift, wide: 1.15 }, f.still);
+        g.wheel(r.x, r.z, f.dt, { sits: false, lift: DIVE.lift, wide: 1.15, over: f.boat }, f.still);
         next -= f.dt;
         if (next <= 0 && !f.still) {
           k = 0;

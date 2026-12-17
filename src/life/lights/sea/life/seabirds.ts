@@ -31,6 +31,8 @@ export interface WheelOptions {
   lift?: number;
   /** Its circle wider or tighter (a factor on the harbour gull's). */
   wide?: number;
+  /** Her ship: it climbs over her masts as a harbour gull climbs over what stands under its circle. */
+  over?: { x: number; z: number } | null;
 }
 
 /** One gull over the sea. Make it once, `wheel` or `flyTo` it every frame it is seen, `hide` it when it is not. */
@@ -98,6 +100,10 @@ export class SeaGull {
     spot.x = cx + 0.5 * Math.sin(0.083 * t + this.p2) + r * Math.cos(this.theta) * (1 + 0.12 * Math.sin(0.13 * t + this.p3));
     spot.z = cz + 0.5 * Math.cos(0.061 * t + this.p3) + r * Math.sin(this.theta);
     spot.y = SEA_Y + this.height + (o.lift ?? 0) + 0.2 * Math.sin(0.37 * t + this.p1) + 0.1 * Math.sin(0.9 * t + this.p2);
+    if (o.over) {
+      const near = Math.max(0, 1 - Math.hypot(spot.x - o.over.x, spot.z - o.over.z) / 4.5);
+      spot.y += 3.2 * near * near * (3 - 2 * near);
+    }
   }
 
   /** Seen again after being hidden: it is where it is, with no sweep from where it last was. */
