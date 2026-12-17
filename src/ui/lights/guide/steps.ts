@@ -123,7 +123,8 @@ export type Target =
   /** (Sea 16) `pier`: the three squares in the water where a first pier would pass the rules' test, marked (those not yet built). */
   /** (Slice 04) `dock`: her dock's head; `part`: the shipyard's next part's squares, pale on the ground. */
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'cart' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' };
+  /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'cart' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' };
 
 export interface Step {
   id: string;

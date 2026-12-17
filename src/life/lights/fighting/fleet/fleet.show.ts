@@ -354,7 +354,7 @@ export default defineSystem<State>({
     else if (h.fight && h.quiet >= FIGHT_OVER) st.raids?.holdRaids('fleet', (h.fight = false));
 
     const sea = seaOf(st.stage);
-    st.pierHelms.update(sea?.voyage ?? null, asDrawn(st.stage, f.ships()), !sea || !!sea.hidden?.());
+    st.pierHelms.update(st.stage, sea?.voyage ?? null, asDrawn(st.stage, f.ships()), !sea || !!sea.hidden?.());
   },
   dispose(st) {
     st.pierHelms.release();
@@ -370,7 +370,7 @@ export default defineSystem<State>({
 });
 
 function hideAll(st: State): void {
-  st.pierHelms.update(null, [], true);
+  st.pierHelms.update(st.stage, null, [], true);
   for (const r of st.rings) r.setMatrix(HIDDEN);
   st.target?.setMatrix(HIDDEN);
   st.poses.clear();

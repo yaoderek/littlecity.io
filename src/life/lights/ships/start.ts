@@ -258,14 +258,13 @@ export function startShips(host: ShipsHost): Ships {
   };
   const shipTop = (id: number): { x: number; y: number; z: number } | null => fleetOf(view.stage).find((s) => s.id === id)?.top ?? null;
 
-  // ── taps: a yard opens its card, a ship of the player's hers ──
+  // ── taps: a yard opens its card ──
+  // (Sea 27, Derek 2026-12-16: "taking control shouldn't be a separate action: click to take control." A click on a
+  // ship of hers takes her helm, as she glows under the pointer: src/life/lights/fighting/fleet/pier-helm.ts. Her card
+  // is the Fleet tab's and her dock's.)
   const offTaps = addTapTargets(view.stage, () => {
     if (host.busy()) return [];
     const out: { hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void; card?: boolean }[] = [];
-    for (const s of fleetOf(view.stage)) {
-      const c = { x: s.x, y: SEA_Y + 1, z: s.z };
-      out.push({ hit: (o, d) => hitSphere(o, d, c, s.kind === 'skiff' ? 1.4 : 1.9), act: () => host.openShip?.(s.id), card: true });
-    }
     for (const y of director.yards) {
       const g = yardGeo(y.key);
       if (!g) continue;

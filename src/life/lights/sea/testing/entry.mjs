@@ -150,6 +150,18 @@ try {
       if (b) return b.click();
     }
     if (way === 'e') return page.keyboard.press('KeyE');
+    if (way === 'click') {
+      // (Sea 27) As a player: the pointer onto her (she glows, a hand), then a click on her.
+      const at = await page.evaluate(() => {
+        const b = window.__lc.sea.boat();
+        return b && window.__lc.view.worldToScreen([b.x, 0.85, b.z]);
+      });
+      if (at) {
+        await page.mouse.move(at[0], at[1]);
+        await page.waitForTimeout(80);
+        return page.mouse.down().then(() => page.mouse.up());
+      }
+    }
     await page.evaluate(() => window.__lc.sea.takeHelm());
   };
   await record('in', take, 1600);

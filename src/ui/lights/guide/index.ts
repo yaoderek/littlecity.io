@@ -801,6 +801,12 @@ export function createGuide(o: {
       }
       case 'skiff':
         return skiffPoint();
+      case 'boat': {
+        // (Sea 27) Her mended boat as she lies, over her masthead (a click on her takes the helm): drawn afloat, and
+        // not while she is at a helm or out of the town's view.
+        const h = hullOf(o.stage);
+        return h ? [h.x, h.y + 2.6, h.z] : null;
+      }
       case 'sand': {
         const q = onSand();
         return q.n ? [q.x, level(Math.floor(q.x), Math.floor(q.z)) * CELL_H + 1.5, q.z] : null;

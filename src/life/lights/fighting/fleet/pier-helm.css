@@ -1,0 +1,29 @@
+/* (Sea 27) The ship under the pointer glows (./pier-helm.ts): her hull and rig drawn again over her, warm and blurred,
+   in the screen's light, so by day her timbers brighten and by night she is lit as by a lantern. It comes in softly. */
+.lc-ship-glow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.lc-ship-glow.lc-ship-glow-on { opacity: 1; }
+.lc-ship-glow g { filter: blur(6px); }
+.lc-ship-glow path {
+  stroke: #ffcf7a;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lc-ship-glow-hull {
+  fill: rgba(255, 214, 140, 0.45);
+  stroke-width: 10px;
+  stroke-opacity: 0.8;
+}
+.lc-ship-glow-rig {
+  fill: none;
+  stroke-opacity: 0.95;
+}
