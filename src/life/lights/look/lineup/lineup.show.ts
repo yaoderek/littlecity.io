@@ -18,7 +18,7 @@ import { swellAt, type Swell } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import { hulkMesh } from '@/life/lights/fighting/foes/hulk/hulk.show';
 import { LONGSHIP_SIZE } from '@/life/lights/fighting/foes/longship/longship.show';
-import { sloopMesh } from '@/life/lights/fighting/foes/sloop/sloop.show';
+import { poseSloopSails, sloopMesh } from '@/life/lights/fighting/foes/sloop/sloop.show';
 import { WARSHIP_LOOK } from '@/life/lights/fighting/foes/warship/warship.show';
 import { canvasLocal, canvasShape, newCanvas, trimCanvas, type Canvas } from '@/life/lights/sea/canvas';
 import { boatMesh, RIG, sailMesh, yardMesh } from '@/life/lights/sea/meshes';
@@ -96,7 +96,7 @@ function make(st: State, e: Entry, off: number, i: number): Drawn {
   } else if (e.what === 'settlers') {
     d.meshes = [st.stage.spawnMesh(skiffMesh(), HIDDEN)];
   } else if (e.what === 'sloop') {
-    d.meshes = [st.stage.spawnMesh(sloopMesh(0, false), HIDDEN)];
+    d.meshes = [st.stage.spawnMesh(sloopMesh(0, false, 'hull'), HIDDEN), st.stage.spawnMesh(sloopMesh(0, false, 'main'), HIDDEN), st.stage.spawnMesh(sloopMesh(0, false, 'jib'), HIDDEN)];
   } else if (e.what === 'hulk') {
     d.meshes = [st.stage.spawnMesh(hulkMesh(0), HIDDEN)];
   } else {
@@ -154,7 +154,8 @@ export default defineSystem<State>({
       swellAt(t, (i * 0.137) % 1, 2, 0.4, d.swell);
       const e = d.e;
       if (d.body && e.what === 'body') {
-        d.body.trim(dt, { lee: 0.05, along, strength }, 1.2);
+        // (Headed up, the wind a little on her starboard bow: her yards braced round to it, their faces to the usual view.)
+        d.body.trim(dt, { lee: luff ? -0.3 : 0.05, along, strength }, 1.2);
         fly(x, SEA_Y + d.swell.heave * 0.5, z, yaw, d.swell.pitch * 0.5, d.swell.roll * 0.5, e.scale, d.m);
         d.body.pose(d.m, downwind, e.scale);
         billowSails(d.body, d.m, 1, along, strength, way, dt, t, 61 + i);
@@ -177,6 +178,11 @@ export default defineSystem<State>({
       } else {
         fly(x, SEA_Y + d.swell.heave * 0.5, z, yaw, d.swell.pitch * 0.5, d.swell.roll * 0.5, 1, d.m);
         d.meshes[0]!.setMatrix(d.m);
+        if (e.what === 'sloop') {
+          // Her two sails fill and luff as her own drawing plays them.
+          trimCanvas(d.canvas, dt, along, strength, way);
+          poseSloopSails(d.meshes[1]!, d.meshes[2]!, d.m, canvasShape(d.canvas, t, st.shape).belly, st.m2, st.m);
+        }
       }
     }
   },
