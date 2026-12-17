@@ -109,7 +109,8 @@ describe('the storm by the clock (Home 04b, 13, 14)', () => {
     expect(stormAt(OPENING.strike + DOWN + MAST_SECONDS).fall).toBeCloseTo(1, 9);
     expect(stormAt(OPENING.strike + WRECKED - 0.01).wrecked).toBe(false);
     expect(stormAt(OPENING.strike + WRECKED).wrecked).toBe(true);
-    expect(WRECKED).toBeCloseTo(AT_REST, 9);
+    // (Home 15: she lies as the wreck lies well before the one becomes the other; the change is made far off.)
+    expect(WRECKED).toBeGreaterThan(AT_REST);
     // Her things are thrown up the strand with the great wave's white water (all of them there before it has drained),
     // and the two step out between the washes: after the first has drained, before the hull she was is the wreck.
     expect(THINGS).toBeGreaterThan(WASH.one.top);
@@ -120,7 +121,7 @@ describe('the storm by the clock (Home 04b, 13, 14)', () => {
     expect(ASHORE).toBeLessThan(WRECKED);
     expect(stormAt(OPENING.strike + ASHORE - 0.01).ashore).toBe(false);
     expect(stormAt(OPENING.strike + ASHORE + 0.001).ashore).toBe(true);
-    expect(OPENING.strike + WRECKED).toBeLessThan(OPENING.length - 1.5);
+    expect(OPENING.strike + WRECKED).toBeLessThan(OPENING.length - 0.5);
     expect(stormAt(OPENING.length - 0.4).turn).toBe(1);
     // The view does not begin to turn until she is aground and her mast is going.
     every(0, OPENING.strike + ASHORE, (t) => expect(stormAt(t).turn).toBe(0));

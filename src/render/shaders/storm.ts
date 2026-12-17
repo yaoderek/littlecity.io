@@ -151,6 +151,12 @@ vec2 stormCells(vec2 p, float t){
 }
 // White water lying on the sea or the sand, \`cover\` of it: 1 whole, with small round holes where the water shows;
 // less, the holes open until it is a lace of threads; little, the threads breaking up; 0 none.
+/** (Home 15) How steep the surface stands here by its own shape (its rise over its run: from lying, to standing), 0 to 1. */
+float gStormSteep = 0.0;
+float stormSteep(float y, float from, float to){
+  float rise = length(vec2(dFdx(y), dFdy(y))), run = length(vec2(length(dFdx(vW.xz)), length(dFdy(vW.xz))));
+  return smoothstep(from, to, rise / max(run, 1e-5));
+}
 float stormFoamAt(vec2 xz, float cover, float t){
   if (cover <= 0.01) return 0.0;
   // (Its cells of every size: the lattice they lie on is pulled about.)
@@ -161,7 +167,11 @@ float stormFoamAt(vec2 xz, float cover, float t){
   float hole = mix(0.62, 0.2, smoothstep(0.3, 1.0, cover));
   float body = smoothstep(hole - aa, hole + aa, cell.x) * smoothstep(0.3, 0.55, cover);
   float patchy = smoothstep(0.42 - cover * 0.9, 0.56 - cover * 0.9, n2(xz * 0.8 + vec2(t * 0.1, 0.0)));
-  return max(threads, body) * patchy * smoothstep(0.0, 0.12, cover);
+  // (Home 15: where the surface stands steep, the sea's sheet drawn up against a bank or a bank's own face, a pattern
+  // laid from above is drawn out down it in stripes, and an eye low on the water sees that face square on: there the
+  // white water is plain, and thinner.)
+  float steep = gStormSteep;
+  return mix(max(threads, body) * patchy, 0.45 * smoothstep(0.2, 0.7, cover), steep) * smoothstep(0.0, 0.12, cover);
 }
 /** The storm's sea at this fragment: its tones by its slope, its breaking crests, the white water round her hull. */
 vec3 stormSea(vec3 c, vec2 xz, float edge){
@@ -170,6 +180,7 @@ vec3 stormSea(vec3 c, vec2 xz, float edge){
   vec4 A = uStorm[0], B = uStorm[1], C = uStorm[2], W = uStorm[3], H = uStorm[4];
   vec2 D = A.xy, P = vec2(-D.y, D.x);
   float h = stormLift(xz, edge);
+  gStormSteep = stormSteep(h, 0.7, 1.8);
   vec3 info = gStorm;
   float turn = gStormTurn;
   gStormLifted = h;
@@ -301,14 +312,20 @@ vec3 stormWash(vec3 col, vec3 n, inout float pen){
   col *= mix(vec3(1.0), vec3(0.8, 0.83, 0.92), wet * 0.75);
   float k = smoothstep(0.0, 0.25, W.y) * here;
   // Thin water over the sand behind its front ...
-  float sheet = smoothstep(-fwi, fwi, inside) * k;
+  // (Home 15: a bank's face, even a gentle one, is turned to an eye low on the water while the sand beyond it lies
+  // edge on, so what is laid on it from above is drawn out down it: the lobes of the sheet into tall tongues, the
+  // foam's pattern into stripes. There the water running down is a soft paler wet with no edge, no lip and no pattern.)
+  gStormSteep = stormSteep(vW.y, 0.18, 0.5);
+  float level = 1.0 - gStormSteep;
+  float sheet = mix(smoothstep(-0.5, 0.7, inside) * 0.55, smoothstep(-fwi, fwi, inside), level) * k;
   col = mix(col, mix(col, uShallow, 0.55) * vec3(0.94, 0.97, 1.03), sheet * 0.7);
   // ... its lip white, and the white water it carries behind the lip: whole as it comes, a lace as it drains.
   float wob = (n2(vW.xz * 2.6 + vec2(t * 0.3, 0.0)) - 0.5) * 0.22;
-  float lip = sheet * (1.0 - smoothstep(0.08, 0.12, inside + wob * 0.4));
-  float white = max(lip, stormFoamAt(vW.xz, sheet * W.y * (1.0 - 0.45 * smoothstep(0.0, 2.5, inside)), t));
+  float lip = sheet * (1.0 - smoothstep(0.08, 0.12, inside + wob * 0.4)) * level;
+  float carried = sheet * W.y * (1.0 - 0.45 * smoothstep(0.0, 2.5, inside));
+  float white = max(lip, mix(carried * 0.5, stormFoamAt(vW.xz, carried, t), level));
   col = mix(col, uFoam, white * 0.96);
-  pen = max(pen * (1.0 - sheet * 0.7), (1.0 - smoothstep(0.5, 1.6, abs(inside) / fwi)) * 0.32 * k);
+  pen = max(pen * (1.0 - sheet * 0.7), (1.0 - smoothstep(0.5, 1.6, abs(inside) / fwi)) * 0.32 * k * level);
   return col;
 }
 #endif
