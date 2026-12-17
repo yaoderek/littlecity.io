@@ -17,6 +17,7 @@ import { DESIGN_HEIGHT, lookOf } from '@/parts/people/person';
 import { coinMesh, talkBubbleMesh, type Picture } from '@/parts/people/talk-art';
 import { PEOPLE } from '@/style/people';
 import { LOADS, TALK } from '@/style/town-life';
+import { MAP_DEFAULT, SIZE_X } from '@/core/grid';
 import { cameraAngles, facing } from '../people/people.system';
 import type { Person } from '../people/crowd';
 import type { Load } from '../people/errand';
@@ -149,7 +150,9 @@ export default defineSystem<State>({
         flying.push({ talk: t, s });
       }
       const far = farness(view);
-      const sc = TALK.near + (TALK.far - TALK.near) * far;
+      // (Empire, 2026-12-16, Derek: "the market bargaining bubbles are way too big … they're the scale of people.
+      // Much smaller.") On the big chart a bubble keeps a person's scale at every zoom; the Free island's grow as before.
+      const sc = SIZE_X > MAP_DEFAULT ? TALK.near * 0.55 : TALK.near + (TALK.far - TALK.near) * far;
       const shown = chooseBubbles(all, cap, TALK.gap);
       for (const b of shown) {
         // It pops up: over a tenth of a second, a little past its size and back.
@@ -158,7 +161,7 @@ export default defineSystem<State>({
         draw(state, ctx.stage, `${b.pic}:${b.side}`, () => talkBubbleMesh(b.pic, b.side), facing(b.x, b.y, b.z, cam, sc * k));
       }
       // The coin and the goods in the air (only for talks with a bubble up: the same caps).
-      const grow = 1 + (LOADS.far - 1) * far;
+      const grow = SIZE_X > MAP_DEFAULT ? 1 : 1 + (LOADS.far - 1) * far;
       for (const { talk: t, s } of flying) {
         if (!shown.some((b) => b.talk === t.id)) continue;
         const b = t.buyer;
