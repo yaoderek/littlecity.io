@@ -138,6 +138,30 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ ...helmed, yard: { part: null, short: 0 } })).toBe('sail-out');
   });
 
+  test('(Sea 28) once a yard stands it is the only one spoken of: its next part at every tier, never a new yard', () => {
+    const base = { chapter: 3, inHand: null, boat: boat(true, true), sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm'] as const) };
+    const part = STEPS.find((s) => s.id === 'yard-part')!;
+    const next = STEPS.find((s) => s.id === 'yard-next')!;
+    for (const p of ['slip', 'shed', 'long', 'quay', 'loft', null] as const)
+      for (const ships of [0, 1]) expect(part.when(factsAt({ ...base, yards: 1, ships, yard: { part: p, short: 0, begun: true } }))).toBe(false);
+    // Under way (some of it laid), the next part's note and squares, whatever the tier; not begun, Missions and the card ask.
+    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, begun: true, tier: 3 } })).toBe('yard-next');
+    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, tier: 3 } })).toBe('sail-out');
+    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'long', short: 0, begun: true } }))).toBe('yard.grow-long');
+    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toBe('yard.grow-loft');
+    expect(next.point!(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toEqual([{ world: 'part' }]);
+    // The piece in hand: one click on a pale square lays the whole part.
+    expect(next.text(factsAt({ ...base, yards: 1, inHand: 'dock', yard: { part: 'quay', short: 0, begun: true } }))).toBe('yard.put');
+    // A Dock of its slip taken up: put back, before anything else of the yard, and no ship asked for meanwhile.
+    expect(said({ ...base, yards: 1, ships: 0, yard: { part: 'slip', short: 0, tier: 0 } })).toBe('yard-next');
+    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'slip', short: 0, tier: 0 } }))).toBe('yard.mend');
+    // Nowhere beside it fits: said plainly, the yard pointed at.
+    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'shed', short: 0, begun: true, cramped: true } }))).toBe('yard.cramped');
+    expect(next.point!(factsAt({ ...base, yards: 1, yard: { part: 'shed', short: 0, begun: true, cramped: true } }))).toEqual([{ world: 'yard' }]);
+    // Taken up: said once.
+    expect(said({ ...base, yards: 0, yardGone: true, yard: { part: 'slip', short: 0 } })).toBe('yard-gone');
+  });
+
   test('at a helm nothing is said and nothing moves on', () => {
     expect(outOfSight({ map: false, hud: false, helm: true })).toBe(true);
     const p = fresh();
