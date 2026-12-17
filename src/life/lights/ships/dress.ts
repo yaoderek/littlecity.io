@@ -17,6 +17,13 @@
 //                  and swells to its new size; a ring of sawdust and a few sparkles are thrown off, and the hull's
 //                  bob is kicked (up, a rock fore and aft, settling over MOMENT.settle);
 //   level 3        a bigger moment: a longer build-up, a larger kick, the unlock's burst of stars.
+// (Sea 29) What is fitted to her from the Shop (src/empire/lights/sea/gear.ts) stands on her too, one look each, sized
+// to her hull: a fishing net hung over her starboard rail with its cork floats; a lantern on a post at her stern; a long
+// chaser gun out over her stem (long guns); a rack of great dark balls (heavy shot), a pair joined by a bar (chain shot)
+// or balls glowing in a little brazier (fire shot) on her deck; and the mortar, squat and cocked high on its round bed
+// amidships. A piece fitted is a moment of its own, the upgrade's: the knocks of sawdust where it goes, then it pops in
+// with the overshoot, the ring of sawdust and sparkles, her hull kicked. Taken off, it is gone.
+//
 // The callers ask `kick()` for the hull's extra heave, pitch and roll before they pose her, `sail(level)` for her
 // canvas's scale and `sailOut()` for how far her sail is let fall for the moment.
 //
@@ -25,9 +32,13 @@
 // (src/life/lights/sea/boat.system.ts) on her. The meshes are made once a hull shape (cached by name).
 
 import type { Mat4, Mat4Like, Vec3 } from '@/core/mat4';
-import { compose, rotationZ, translation } from '@/core/mat4';
+import { compose, rotationX, rotationZ, translation } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
+import { GEAR_IDS, type GearId } from '@/empire/lights/sea/gear';
+import { airborne } from '@/gen/airborne';
+import { contentOf } from '@/empire/lights/shared/content';
+import shopRules from '../sea/shop/shop.rules';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { lateenFrame } from '@/parts/actors/ships/sail.part';
 import { cached } from '@/parts/lights/art';
@@ -102,11 +113,18 @@ export interface DressHull {
 }
 
 const NONE: Levels = { hull: 0, guns: 0, sails: 0 };
-/** Her levels as the empire played on this stage has them (none: level 0). */
-export function levelsOn(stage: LifeStage, ship: 'first' | number): Levels {
-  const e = empireOf(stage) as Partial<Pick<Empire, 'upgrades'>> | null;
+/** (Sea 29) Her levels, and what is fitted to her from the Shop. */
+export type Dressed = Levels & { gear?: readonly GearId[] };
+/** Her levels as the empire played on this stage has them (none: level 0), and (Sea 29) what is fitted to her. */
+export function levelsOn(stage: LifeStage, ship: 'first' | number): Dressed {
+  const e = empireOf(stage) as (Partial<Pick<Empire, 'upgrades'>> & object) | null;
   const l = e?.upgrades?.(ship);
-  return l ? { hull: l.hull, guns: l.guns, sails: l.sails } : NONE;
+  const gear = e ? gearOf(e, ship) : [];
+  return l ? { hull: l.hull, guns: l.guns, sails: l.sails, gear } : gear.length ? { ...NONE, gear } : NONE;
+}
+/** (Sea 29) What is fitted to her (the Shop's rules: ../sea/shop/shop.rules.ts). */
+function gearOf(e: object, ship: 'first' | number): readonly GearId[] {
+  return contentOf(e, shopRules)?.on(ship) ?? [];
 }
 
 /** A big ship's hull (src/parts/actors/ships: her rig's), as the dress needs it. */
@@ -240,6 +258,123 @@ function gunMesh(): MeshData {
   });
 }
 
+// ── (Sea 29) what is fitted to her ─────────────────────────────────
+
+/** Where a piece of equipment stands on a hull (her own units), which way is her bow (+1 or −1 along z), its size (half beams). */
+export interface GearSpot {
+  x: number;
+  y: number;
+  z: number;
+  fz: number;
+  size: number;
+}
+
+/** Each piece's station along her (0 stern, 1 bow), its side (+1 starboard, 0 the centre line), and its size. */
+const GEAR_AT: Record<GearId, { t: number; side: number; size: number; deck?: boolean }> = {
+  net: { t: 0.36, side: 1, size: 1 },
+  lamp: { t: 0.05, side: 0, size: 1 },
+  long: { t: 0.96, side: 0, size: 1 },
+  heavy: { t: 0.66, side: 0, size: 1, deck: true },
+  chain: { t: 0.76, side: 0, size: 1, deck: true },
+  fire: { t: 0.28, side: 0, size: 1, deck: true },
+  mortar: { t: 0.58, side: 0, size: 1.15, deck: true },
+};
+
+/** (Sea 29) A piece's spot on a hull. */
+export function gearSpot(h: DressHull, id: GearId): GearSpot {
+  const a = GEAR_AT[id];
+  const top = h.top(a.t);
+  const fz = Math.sign(h.z(1, top) - h.z(0, top)) || 1;
+  // (On her deck: a little under her rail; on her rail; over the side, just outside it.)
+  const y = a.deck ? top - h.halfBeam * 0.22 : top;
+  const x = a.side ? a.side * (h.outer(a.t, top) + h.halfBeam * 0.02) : 0;
+  return { x, y, z: h.z(a.t, top), fz, size: a.size * (h.small ? 0.85 : 1) };
+}
+
+const NET = '#e8dcc0';
+const NET_LINE = '#8a7a5e';
+const FLOAT = '#e0842f';
+const LAMP_GLASS = '#ffd96e';
+const EMBER = '#f06a32';
+const BED = '#9a5a3a';
+
+/** A ball of radius r about (x, y, z). */
+const ballAt = (b: MeshBuilder, x: number, y: number, z: number, r: number): void => {
+  b.at(translation(x, y, z), () => b.lathe([[0, -r], [r * 0.72, -r * 0.7], [r, 0], [r * 0.72, r * 0.7], [0, r]], { segments: 9 }));
+};
+
+/** (Sea 29) A piece's drawing, in half beams: +Z toward her bow, +Y up, its foot at the origin (the net hangs from it). */
+function gearMesh(id: GearId): MeshData {
+  return cached(`dress-gear:1:${id}`, () => {
+    const b = new MeshBuilder({ ink: `dress-gear-${id}` });
+    if (id === 'net') {
+      b.with({ color: NET, pattern: PATTERN.none, ink: 'net' }, () => {
+        // Hung over her rail: from the rail down toward the water, bellying out a little at its foot.
+        const rows: [number, number][] = [[0, 0.04], [-0.45, 0.09], [-0.85, 0.16]];
+        for (let i = 0; i < rows.length - 1; i++) {
+          const [y0, x0] = rows[i]!, [y1, x1] = rows[i + 1]!;
+          const p: Vec3[] = [[x0, y0, -0.6], [x1, y1, -0.55], [x1, y1, 0.55], [x0, y0, 0.6]];
+          b.quad(p[0]!, p[1]!, p[2]!, p[3]!);
+          b.quad(p[3]!, p[2]!, p[1]!, p[0]!);
+        }
+      });
+      b.with({ color: NET_LINE, pattern: PATTERN.none, ink: 'mesh' }, () => {
+        for (const z of [-0.3, 0, 0.3]) b.box([0.06, -0.8, z - 0.015], [0.12, 0, z + 0.015]);
+        for (const [y, x] of [[-0.3, 0.09], [-0.6, 0.13]] as const) b.box([x - 0.02, y - 0.015, -0.56], [x + 0.03, y + 0.015, 0.56]);
+      });
+      b.with({ color: FLOAT, pattern: PATTERN.none, ink: 'floats' }, () => {
+        for (const z of [-0.45, -0.15, 0.15, 0.45]) b.box([0.02, -0.04, z - 0.07], [0.16, 0.08, z + 0.07]);
+      });
+    } else if (id === 'lamp') {
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'post' }, () => b.box([-0.04, 0, -0.04], [0.04, 0.95, 0.04]));
+      b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'lantern' }, () => {
+        b.box([-0.13, 0.93, -0.13], [0.13, 0.99, 0.13]);
+        b.at(translation(0, 1.27, 0), () => b.lathe([[0.15, 0], [0.04, 0.13], [0, 0.14]], { segments: 8 }));
+      });
+      b.with({ color: LAMP_GLASS, pattern: airborne(PATTERN.glow), ink: 'glass' }, () => b.box([-0.11, 0.99, -0.11], [0.11, 1.27, 0.11]));
+    } else if (id === 'long') {
+      b.with({ color: CARRIAGE, pattern: PATTERN.planks, ink: 'bed' }, () => b.box([-0.13, -0.05, -0.3], [0.13, 0.1, 0.2]));
+      b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'barrel' }, () =>
+        b.at(compose(translation(0, 0.2, -0.25), rotationX(Math.PI / 2)), () => b.lathe([[0, 0], [0.13, 0.02], [0.13, 0.25], [0.1, 0.3], [0.085, 1.6], [0.11, 1.62], [0.11, 1.75], [0.06, 1.75]], { segments: 10 })),
+      );
+    } else if (id === 'heavy' || id === 'chain' || id === 'fire') {
+      if (id !== 'fire') b.with({ color: CARRIAGE, pattern: PATTERN.planks, ink: 'rack' }, () => b.box([-0.32, 0, -0.24], [0.32, 0.09, 0.24]));
+      if (id === 'heavy')
+        b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'shot' }, () => {
+          for (const [x, z] of [[-0.14, -0.08], [0.14, -0.08], [0, 0.13]] as const) ballAt(b, x, 0.22, z, 0.13);
+          ballAt(b, 0, 0.42, 0, 0.13);
+        });
+      if (id === 'chain')
+        b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'shot' }, () => {
+          for (const x of [-0.2, 0.2]) ballAt(b, x, 0.22, 0, 0.13);
+          b.box([-0.2, 0.2, -0.025], [0.2, 0.245, 0.025]);
+        });
+      if (id === 'fire') {
+        b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'brazier' }, () => {
+          for (const a of [0, 2.1, 4.2]) b.box([Math.cos(a) * 0.18 - 0.025, 0, Math.sin(a) * 0.18 - 0.025], [Math.cos(a) * 0.18 + 0.025, 0.16, Math.sin(a) * 0.18 + 0.025]);
+          b.at(translation(0, 0.14, 0), () => b.lathe([[0, 0], [0.24, 0.04], [0.3, 0.2], [0.27, 0.2]], { segments: 10 }));
+        });
+        b.with({ color: EMBER, pattern: airborne(PATTERN.glow), ink: 'embers' }, () => {
+          for (const [x, z] of [[-0.1, -0.06], [0.1, -0.05], [0, 0.1]] as const) ballAt(b, x, 0.33, z, 0.1);
+        });
+      }
+    } else {
+      // The mortar: a round bed of timbers, two cheeks, and its squat barrel cocked high toward her bow.
+      b.with({ color: BED, pattern: PATTERN.planks, ink: 'bed' }, () => b.lathe([[0.52, 0], [0.52, 0.16], [0, 0.17]], { segments: 14 }));
+      b.with({ color: CARRIAGE, pattern: PATTERN.planks, ink: 'cheeks' }, () => {
+        for (const x of [-0.36, 0.26]) b.box([x, 0.16, -0.28], [x + 0.1, 0.5, 0.24]);
+      });
+      b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'barrel' }, () =>
+        b.at(compose(translation(0, 0.42, -0.04), rotationX(0.62)), () => b.lathe([[0, -0.3], [0.26, -0.28], [0.32, -0.05], [0.29, 0.32], [0.33, 0.42], [0.33, 0.5], [0.24, 0.5], [0.2, 0.42]], { segments: 12 })),
+      );
+      b.with({ color: '#2a2830', pattern: PATTERN.none, ink: 'bore' }, () =>
+        b.at(compose(translation(0, 0.42, -0.04), rotationX(0.62)), () => b.lathe([[0.2, 0.43], [0, 0.44]], { segments: 10 })),
+      );
+    }
+    return b.build();
+  });
+}
+
 /** A pale wood shaving, a curl about 1 across, flicked out by the work. */
 function shavingMesh(): MeshData {
   return cached('dress-shaving', () => {
@@ -294,7 +429,9 @@ export function growAt(t: number, at: number): number {
 }
 
 interface Moment {
-  what: Upgrade;
+  /** An upgrade, or (Sea 29) a piece of equipment fitted (`gear`). */
+  what: Upgrade | 'gear';
+  gear?: GearId;
   level: number;
   t: number;
   /** When the part arrives (the build-up's length). */
@@ -320,6 +457,9 @@ export class Dress {
   private chipsAt: { p: Vec3; v: Vec3; t0: number; spin: number; unit: number }[] = [];
   private was: Levels | null = null;
   private moment: Moment | null = null;
+  /** (Sea 29) What is fitted to her, drawn: a piece each. */
+  private gear = new Map<GearId, InstanceHandle>();
+  private gearWas: string | null = null;
   private m: Mat4 = new Array<number>(16).fill(0);
   private w: Mat4 = new Array<number>(16).fill(0);
 
@@ -332,6 +472,7 @@ export class Dress {
       this.moment.t += dt;
       if (this.moment.t >= MOMENT.end) this.endMoment();
     }
+    this.setGear((l as Dressed).gear ?? []);
     if (was && was.hull === l.hull && was.guns === l.guns && was.sails === l.sails) return;
     this.was = { hull: l.hull, guns: l.guns, sails: l.sails };
     // A level gained since she was first drawn: its moment (one at a time; a second buy ends the first at once).
@@ -361,6 +502,27 @@ export class Dress {
     }
   }
 
+  /** (Sea 29) What is fitted to her: pieces made or put away; a piece fitted since she was first drawn, its moment. */
+  private setGear(list: readonly GearId[]): void {
+    const k = list.join(',');
+    if (k === this.gearWas) return;
+    const first = this.gearWas === null;
+    this.gearWas = k;
+    for (const [id, h] of this.gear)
+      if (!list.includes(id)) {
+        h.release();
+        this.gear.delete(id);
+      }
+    for (const id of list) {
+      if (this.gear.has(id) || !GEAR_IDS.includes(id)) continue;
+      this.gear.set(id, this.stage.spawnMesh(gearMesh(id), HIDDEN));
+      if (!first) {
+        this.endMoment();
+        this.moment = { what: 'gear', gear: id, level: 1, t: 0, at: MOMENT.build, top: id === 'mortar', knocks: 0, popped: false, sailFrom: 1, n: momentsMade++ };
+      }
+    }
+  }
+
   /** The hull's kick from a moment now (nothing: all zero). Asked before her hull is posed. */
   kick(): Kick {
     const m = this.moment;
@@ -384,7 +546,7 @@ export class Dress {
   }
 
   /** (For tests and pictures) The moment playing: what, its level, its seconds. */
-  get playing(): { what: Upgrade; level: number; t: number } | null {
+  get playing(): { what: Upgrade | 'gear'; level: number; t: number } | null {
     const m = this.moment;
     return m ? { what: m.what, level: m.level, t: m.t } : null;
   }
@@ -403,6 +565,10 @@ export class Dress {
   /** Where the moment's work is, in her own units: the new guns, the new band's two sides, or her yard. */
   private workAt(m: Moment): Vec3[] {
     const h = this.hull;
+    if (m.what === 'gear' && m.gear) {
+      const g = gearSpot(h, m.gear);
+      return [[g.x, g.y + h.halfBeam * 0.3, g.z]];
+    }
     if (m.what === 'guns') {
       const born = this.gunsAt.filter((g) => g.born);
       return (born.length ? born : this.gunsAt).map((g) => [g.x + g.dx * gunSize(h) * 0.5, g.y, g.z + g.dz * gunSize(h) * 0.5] as Vec3);
@@ -529,6 +695,26 @@ export class Dress {
       m[12] = x; m[13] = y; m[14] = z;
       gun.setMatrix(mulInto(this.w, hull, m));
     });
+    // (Sea 29) What is fitted to her: each piece at its spot; the one just fitted grows in with the pop.
+    for (const [id, gh] of this.gear) {
+      const sp = gearSpot(this.hull, id);
+      const born = mo?.what === 'gear' && mo.gear === id;
+      const k2 = born ? g : 1;
+      if (k2 <= 0) {
+        gh.setMatrix(HIDDEN);
+        continue;
+      }
+      const sc = this.hull.halfBeam * sp.size * k2;
+      const m = this.m;
+      m.fill(0);
+      // T(spot) · R(its forward onto her bow, +Z along her) · S(sc)
+      m[0] = sp.fz * sc; m[2] = 0;
+      m[5] = sc;
+      m[8] = 0; m[10] = sp.fz * sc;
+      m[15] = 1;
+      m[12] = sp.x; m[13] = sp.y; m[14] = sp.z;
+      gh.setMatrix(mulInto(this.w, hull, m));
+    }
     // The shavings: flicked out, falling, spinning; gone after a second.
     if (mo)
       this.chips.forEach((c, i) => {
@@ -541,11 +727,13 @@ export class Dress {
   }
 
   hide(): void {
-    for (const h of [...this.bands, ...this.guns, ...this.chips]) h.setMatrix(HIDDEN);
+    for (const h of [...this.bands, ...this.guns, ...this.chips, ...this.gear.values()]) h.setMatrix(HIDDEN);
   }
 
   release(): void {
-    for (const h of [...this.bands, ...this.guns, ...this.chips]) h.release();
+    for (const h of [...this.bands, ...this.guns, ...this.chips, ...this.gear.values()]) h.release();
+    this.gear.clear();
+    this.gearWas = null;
     this.bands = [];
     this.guns = [];
     this.gunsAt = [];
