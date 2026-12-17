@@ -33,6 +33,7 @@ import { ShipBody } from '@/life/ships/body';
 import lines from './red-pair.lines';
 import pairs, { BRIG, hullOfBrig, type BrigView, type PairTold, type RedPairs } from './red-pair.rules';
 import '../grey-navy/grey-navy.css';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds a brig takes to go under; columns from her within which brigs are drawn; at most this many drawn. */
@@ -117,6 +118,7 @@ function drawBrigs(st: State, all: readonly BrigView[], her: { x: number; z: num
     d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, 1.2);
     const way = Math.min(1, b.way / 2.4);
     swellAt(t, (b.slot * 0.37 + b.x * 0.013) % 1, h.long * 0.35, w.strength * (1 + way), d.swell);
+    joltOf(st.stage, d.x, d.z, t, d.swell); // (Fighting 19) a hit shakes her
     const k = d.sink;
     const ox = d.x - sin * h.mid, oz = d.z - cos * h.mid;
     // A brig heels a little under full sail; going down, it settles by the stern and lists.

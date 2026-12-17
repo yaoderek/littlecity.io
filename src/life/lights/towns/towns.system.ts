@@ -52,6 +52,8 @@ import { LoadPlay } from './loading';
 import { cratesOf } from './crates';
 import { releasePierLife, stepPierLife } from './pier-life';
 import { townsOf, type LoadToCarry, type TownsShow } from './show';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { TRADER_SHIP, townShipDown } from '../fighting/town-ships/down';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
@@ -157,6 +159,18 @@ export function drawnTrader(stage: LifeStage): { x: number; y: number; z: number
   return states.get(stage)?.drawn ?? null;
 }
 
+/** (Fighting 19) Where her cog is drawn now (one object, kept), or null: not drawn, or sunk and gone under. */
+const TRADER_AT = { x: 0, z: 0, heading: 0 };
+export function traderAt(stage: LifeStage): Readonly<typeof TRADER_AT> | null {
+  const st = states.get(stage);
+  const k = st?.keep;
+  if (!st || !k || !st.ship || !st.show?.trader || (townShipDown(stage, TRADER_SHIP) ?? 0) >= 1) return null;
+  TRADER_AT.x = k.x;
+  TRADER_AT.z = k.z;
+  TRADER_AT.heading = k.heading;
+  return TRADER_AT;
+}
+
 /** What the towns' life is doing (tests and the pictures). */
 export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; heading: number; state: string } | null; carrying: number; carried: number; crew: number; landed: number } | null {
   const st = states.get(stage);
@@ -173,7 +187,9 @@ export function townsLife(stage: LifeStage): { puffs: number; banners: Record<st
   const k = st.keep && st.ship ? st.keep : null;
   const yaw = Number.isFinite(st.yaw) && st.ship ? st.yaw : at ? at.yaw + (boat!.boat.speed < -0.01 || boat!.boat.state === 'back' ? Math.PI : 0) : 0;
   const heading = k ? k.heading : ((((yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
-  return { puffs, banners, boat: boat && at ? { x: k ? k.x : at.x, z: k ? k.z : at.z, heading, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
+  // (Fighting 19) Sunk by her guns and under: no hull of hers on the water until her town has another.
+  const under = (townShipDown(stage, TRADER_SHIP) ?? 0) >= 1;
+  return { puffs, banners, boat: boat && at && !under ? { x: k ? k.x : at.x, z: k ? k.z : at.z, heading, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
 }
 
 // ───────────────────────────────────────────────────────────────── smoke ──
@@ -345,6 +361,16 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
     st.lastZ = at.z;
   }
   const ship = st.ship;
+  // (Fighting 19) Struck to her last by her guns: she settles by the stern and lists over three seconds, then is gone
+  // (nothing of her drawn) until her town has another.
+  const down = townShipDown(st.stage, TRADER_SHIP);
+  if (down !== null && down >= 1) {
+    ship.pose(HIDDEN, 0, SHIP_SCALE);
+    for (const h of st.deck) h.setMatrix(HIDDEN);
+    st.drawn = null;
+    return;
+  }
+  const sk = down === null ? 0 : down * down * (3 - 2 * down);
   // Her heading: along the way, about when she goes home; turned smoothly (the keeper turns her).
   st.yaw = at.yaw;
   const way = Math.min(1, Math.abs(tr.boat.speed) / 2);
@@ -353,8 +379,9 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   ship.setAll(tr.boat.state === 'out' || tr.boat.state === 'back' ? 1 : 0);
   ship.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, SHIPS.sailTime);
   swellAt(signals.time.seconds, 0.37, (ship.rig.bow - ship.rig.stern) * 0.35, w.strength * (1 + way), st.swell);
+  joltOf(st.stage, at.x, at.z, signals.time.seconds, st.swell); // (Fighting 19) a hit shakes her
   const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
-  fly(at.x, SEA_Y + st.swell.heave * 0.6, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02, st.swell.roll * 0.5 + heel, SHIP_SCALE, st.m);
+  fly(at.x, SEA_Y + st.swell.heave * 0.6 - sk * sk * 3.2, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02 - sk * 0.3, st.swell.roll * 0.5 + heel + sk * 0.5, SHIP_SCALE, st.m);
   ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SHIP_SCALE);
   // Over her mast where she lies, without the swell: the bubble and her card stand still while she sways.
   fly(at.x, SEA_Y, at.z, st.yaw, 0, 0, SHIP_SCALE, STEADY);

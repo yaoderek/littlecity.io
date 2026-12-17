@@ -29,11 +29,11 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
+import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '../blast/hit';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { tellRig } from '@/life/lights/sea/rig';
 import { sayAtSea, seaOf, type SeaLine } from '@/life/lights/sea/show';
-import { rough } from '@/life/lights/view';
 import { arc } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { hopeSpec } from '@/parts/lights/hope';
@@ -227,6 +227,7 @@ function warm(st: State): void {
   for (let look = 0; look < 3; look++) st.fx.warm(`timber${look}`, () => timberMesh(look));
   st.fx.warm('splash', splashMesh);
   st.fx.warm('dust', dustPuffMesh);
+  warmHits(st.fx);
   st.rings.push(Array.from({ length: RING.strokes }, () => st.stage.spawnMesh(ringStrokeMesh(), HIDDEN)));
   st.holes = [1, 2, 3].map((k) => st.stage.spawnMesh(herHolesMesh(k), HIDDEN));
   st.ropes = Array.from({ length: ROPES.n * ROPES.lengths }, () => st.stage.spawnMesh(ropeMesh(), HIDDEN));
@@ -387,9 +388,13 @@ export default defineSystem<State>({
       st.seenFalls.add(f);
       if (!st.warmed) continue;
       const y = f.hit ? (hull?.y ?? SEA_Y) + 0.5 : SEA_Y;
+      // (Fighting 19) A ball on one of her ships is the one hit (../blast/hit.ts), the one that sinks her a kill; a
+      // miss the big splash; on land a thud.
+      const kill = f.hit && d.told.some((x) => (x.what === 'sunk' || x.what === 'fleet-sunk') && x.at === f.at);
       st.fx.grown(f.x, y, f.z, () => {
-        if (f.hit) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5, y);
-        else splashAt(st.fx, st.stage, f.x, f.z);
+        if (f.hit) hitAt(st.fx, st.stage, f.x, y, f.z, { kill });
+        else if (voyage.solid(f.x, f.z)) thudAt(st.fx, f.x, SEA_Y + 0.3, f.z);
+        else bigSplashAt(st.fx, st.stage, f.x, f.z);
       });
     }
 
@@ -482,7 +487,7 @@ export default defineSystem<State>({
       const ride = (): ReturnType<typeof hullOf> => hullOf(stage);
       if (x.what === 'grapnels' && over) say(st, 'sea-duel-grapnels', lines.line('duel.grapnels'), over.x, over.y, over.z, ride);
       else if (x.what === 'sunk' && x.sunk) say(st, 'sea-duel-sunk', lines.line('duel.sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z, undefined, SAID_HOME);
-      else if (x.what === 'fleet-sunk' && x.sunk) say(st, 'sea-duel-fleet-sunk', lines.line('duel.fleet-sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z);
+      else if (x.what === 'fleet-sunk' && x.sunk && !x.to) say(st, 'sea-duel-fleet-sunk', lines.line('duel.fleet-sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z);
       else if (x.what === 'first-back' && over) say(st, 'sea-duel-first-back', lines.line(x.why === 'gold' ? 'duel.first-back.gold' : 'duel.first-back.yard'), over.x, over.y, over.z, ride, SAID_HOME);
       else if (x.what === 'boarded' && over) say(st, 'sea-duel-boarded', lines.line('duel.boarded', { n: x.n ?? 0 }), over.x, over.y, over.z, ride);
       else if (x.what === 'strikes') {

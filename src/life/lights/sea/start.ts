@@ -140,7 +140,7 @@ export interface Sea {
     /** (Fighting 10d) The mouse's look: degrees the view is turned round her from behind her (+: to her left), its tilt, and the mouse (held by the page, freed by Escape, or never held). */
     look: { yaw: number; tilt: number; mouse: 'locked' | 'freed' | 'free' };
     /** (Fighting 10b) The circle as drawn: where, its radius, the weapon, seconds to load, how far drawn round (1: loaded), held at the reach. */
-    aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null;
+    aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean; ticks?: number } | null;
     /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
     foes: { id: string; x: number; z: number; heading?: number | null }[];
     /** (Fighting 10b, for the fight's tally) The falls of the last seconds, hers and the foes', the foes' rings, and her hull. */
@@ -201,7 +201,8 @@ export function startSea(host: SeaHost): Sea {
     const out: Afloat[] = [];
     const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
     for (const f of empire.foes()) {
-      if (!f.afloat) continue;
+      // (Fighting 19) A town's ship (her trader) is listed as its own hull below, not again as a foe.
+      if (!f.afloat || f.town !== undefined) continue;
       foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
       box(`foe:${f.id}`, boxOfFoe(f));
     }
@@ -699,8 +700,13 @@ export function startSea(host: SeaHost): Sea {
       }
     }
     const ray: Ray = mouse ? eyeRay(eye, ...aimPoint(), W(), H()) : eyeRay(eye, x, y, W(), H());
+    // (Fighting 19, Derek: "You should be able to shoot anything") Her gun loaded and laid there, the click fires,
+    // whatever stands under it (a town's trader, a town's own house): the town's taps wait for an unloaded gun.
+    const point = aimTarget(ray);
+    const ready = mouse && point ? contentOf(empire, gun)?.aim(point) : null;
+    if (ready?.gun && ready.loaded <= 1e-6) return onHelmClick(point);
     if (townTap(view.stage, ray)) return;
-    onHelmClick(aimTarget(ray));
+    onHelmClick(point);
   };
   // The view eased to a point and zoom (the repair, the relight), over `seconds`: never a jump.
   let glide: { from: { x: number; y: number; z: number; zoom: number }; to: { x: number; y: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
@@ -875,23 +881,34 @@ export function startSea(host: SeaHost): Sea {
   ringLine.setAttribute('class', 'lc-sea-ring-line');
   ringSvg.append(ringUnder, ringLine);
   layer.appendChild(ringSvg);
-  // (Fighting 10b, 10d) With a gun aboard, the water at the view's middle wears one circle, the size of where the balls
-  // may fall (the gun's `aim`), in the ring's pencil. Past the gun's reach it stops at the reach, and a faint arc
-  // of the reach shows there. While the crew loads it is drawn open, closing as they load: whole, it is loaded.
+  // (Fighting 10b, 10d) With a gun aboard, the water where her aim lands wears her reticle, the size of where the balls
+  // may fall (the gun's `aim`). Past the gun's reach it stops at the reach, greyed, and a faint arc of the reach shows.
+  // (Fighting 19, Derek 2026-12-16: "it should be a crosshair, an area of impact. When it's reloading, it should show
+  // segmented lines… a cool reload animation where the lines tick up, like tank games") Its ring is cut into RETICLE.
+  // ticks; while the crew loads, the ticks fill in one by one clockwise from its far side (the newest bright a moment),
+  // the rest faint; four short ticks point in at a small centre. Loaded, it pulses once and the centre lights.
   const aimSvg = document.createElementNS(NS, 'svg');
   aimSvg.setAttribute('class', 'lc-sea-ring lc-sea-aim');
   aimSvg.dataset.ui = 'sea-aim';
-  const aimReach = document.createElementNS(NS, 'path');
-  aimReach.setAttribute('class', 'lc-sea-aim-reach');
-  const aimUnder = document.createElementNS(NS, 'path');
-  aimUnder.setAttribute('class', 'lc-sea-ring-under');
-  // (Fighting 10c) Loading, the whole circle also wears the ink outline at half strength, so it is found on bright water.
-  const aimGhost = document.createElementNS(NS, 'path');
-  aimGhost.setAttribute('class', 'lc-sea-aim-ghost');
-  const aimLine = document.createElementNS(NS, 'path');
-  aimLine.setAttribute('class', 'lc-sea-ring-line');
-  aimSvg.append(aimReach, aimUnder, aimGhost, aimLine);
+  const aimPath = (cls: string): SVGPathElement => {
+    const el = document.createElementNS(NS, 'path');
+    el.setAttribute('class', cls);
+    return el;
+  };
+  const aimReach = aimPath('lc-sea-aim-reach');
+  const aimUnder = aimPath('lc-sea-ring-under');
+  const aimEmpty = aimPath('lc-sea-aim-empty');
+  const aimLine = aimPath('lc-sea-ring-line lc-sea-aim-ticks');
+  const aimFresh = aimPath('lc-sea-aim-fresh');
+  const aimCross = aimPath('lc-sea-aim-cross');
+  const aimDot = aimPath('lc-sea-aim-dot');
+  const aimPulse = aimPath('lc-sea-aim-pulse');
+  aimSvg.append(aimReach, aimUnder, aimEmpty, aimLine, aimFresh, aimCross, aimDot, aimPulse);
   layer.appendChild(aimSvg);
+  /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. */
+  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55 } as const;
+  /** The reticle's clock (seconds), the ticks filled last frame, when the newest filled and when it was last loaded. */
+  const reticle = { t: 0, filled: -1, freshAt: -9, readyAt: -9 };
   // (Fighting 17) The helm's crosshair: where the mouse aims (the circle follows it, held inside her reach).
   const cross = document.createElement('div');
   cross.className = 'lc-sea-cross';
@@ -900,7 +917,7 @@ export function startSea(host: SeaHost): Sea {
   cross.innerHTML = '<svg viewBox="-9 -9 18 18"><path class="lc-sea-cross-under" d="M-6 0H-2M2 0H6M0 -6V-2M0 2V6"/><path class="lc-sea-cross-line" d="M-6 0H-2M2 0H6M0 -6V-2M0 2V6"/></svg>';
   layer.appendChild(cross);
   /** What the circle drew last (for pictures and tests): where, how big, how far loaded (1: loaded), at the reach. */
-  let aimDrawn: { x: number; z: number; y?: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null = null;
+  let aimDrawn: { x: number; z: number; y?: number; r: number; gun: string; loaded: number; part: number; atReach: boolean; ticks: number } | null = null;
   /** A line through water points as the eye sees them (null: some behind the eye). */
   const waterLine = (eye: EyePose, pts: readonly (readonly [number, number])[], close: boolean, y = SEA_Y + 0.05): string | null => {
     let d = '';
@@ -914,42 +931,74 @@ export function startSea(host: SeaHost): Sea {
   /** Points round a middle from angle a0 through `sweep` radians, `n` steps. */
   const arcOf = (x: number, z: number, r: number, a0: number, sweep: number, n: number): [number, number][] =>
     Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(a0 + (sweep * i) / n) * r, z + Math.sin(a0 + (sweep * i) / n) * r] as [number, number]);
-  /** The circle at the view's middle, drawn through the eye in use; hidden with no gun, or on a phone (a tap fires where it taps). */
-  const drawAim = (eye: EyePose | null, on: boolean): void => {
+  /** The reticle where her aim lands, drawn through the eye in use; hidden with no gun, or on a phone (a tap fires where it taps). */
+  const drawAim = (eye: EyePose | null, on: boolean, dt = 0): void => {
+    reticle.t += dt;
     const g = on && eye && !touch ? contentOf(empire, gun) : null;
     const want = g && eye ? aimTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null;
     const a = g && want ? g.aim(want) : null;
-    if (!g || !eye || !want || !a || !a.gun) {
+    const hide = (): void => {
       aimSvg.style.display = 'none';
       aimDrawn = null;
       show.aim = null;
-      return;
-    }
+      reticle.filled = -1;
+    };
+    if (!g || !eye || !want || !a || !a.gun) return hide();
     const kind = g.kinds.find((k) => k.name === a.gun);
     const whole = kind ? (kind.handReload ?? kind.reload) : 1;
     const part = a.loaded <= 1e-6 ? 1 : Math.max(0, Math.min(1, 1 - a.loaded / Math.max(0.1, whole)));
     const b = voyage.boat;
     const reach = g.reach(voyage.craft as Parameters<Gun['reach']>[0]);
     const atReach = Math.hypot(want.x - b.x, want.z - b.z) > reach + 1e-3;
-    // (Open from the circle's far side as the eye looks, round clockwise as seen from above.)
+    // (From the circle's far side as the eye looks, round clockwise as seen from above.)
     const far = Math.atan2(-Math.cos((eye.yaw * Math.PI) / 180), -Math.sin((eye.yaw * Math.PI) / 180));
-    // (Laid up a wall, the circle is drawn at that height.)
+    // (Laid up a wall, it is drawn at that height.)
     const ringY = a.y ?? SEA_Y + 0.05;
-    const ring = waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2, 48), true, ringY);
-    const open = part >= 1 ? ring : waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2 * part, Math.max(2, Math.ceil(48 * part))), false, ringY);
-    if (!ring || !open) {
-      aimSvg.style.display = 'none';
-      aimDrawn = null;
-      show.aim = null;
-      return;
+    const n = RETICLE.ticks, step = (Math.PI * 2) / n;
+    const filled = part >= 1 ? n : Math.floor(part * n + 1e-6);
+    // A tick filled since last frame is the fresh one; the ring loaded since last frame pulses (not as she first aims).
+    if (reticle.filled >= 0 && filled > reticle.filled) {
+      if (filled >= n) reticle.readyAt = reticle.t;
+      else reticle.freshAt = reticle.t;
     }
+    reticle.filled = filled;
+    const tick = (i: number, r = a.r): string | null => waterLine(eye, arcOf(a.x, a.z, r, far + i * step + RETICLE.gap / 2, step - RETICLE.gap, 6), false, ringY);
+    let loadedD = '', emptyD = '', freshD = '';
+    for (let i = 0; i < n; i++) {
+      const d = tick(i);
+      if (d === null) return hide();
+      if (i < filled) loadedD += d;
+      else emptyD += d;
+      if (i === filled - 1 && filled < n && reticle.t - reticle.freshAt < RETICLE.fresh) freshD = d;
+    }
+    // Four short ticks pointing in at the centre (square to the eye: at its far, near and two sides), and the centre.
+    let crossD = '';
+    for (let k = 0; k < 4; k++) {
+      const ang = far + (k * Math.PI) / 2;
+      const c = Math.cos(ang), sn = Math.sin(ang);
+      const d = waterLine(eye, [[a.x + c * a.r * RETICLE.crossOut, a.z + sn * a.r * RETICLE.crossOut], [a.x + c * a.r * RETICLE.crossIn, a.z + sn * a.r * RETICLE.crossIn]], false, ringY);
+      if (d === null) return hide();
+      crossD += d;
+    }
+    const dot = waterLine(eye, arcOf(a.x, a.z, a.r * RETICLE.dot, far, Math.PI * 2, 14), true, ringY);
+    if (dot === null) return hide();
     const bearing = Math.atan2(a.z - b.z, a.x - b.x);
     const edge = atReach ? waterLine(eye, arcOf(b.x, b.z, reach, bearing - 0.5, 1, 20), false) : null;
     aimReach.setAttribute('d', edge ?? '');
-    aimUnder.setAttribute('d', ring);
-    aimGhost.setAttribute('d', part < 1 ? ring : '');
-    aimLine.setAttribute('d', part > 0.004 ? open : '');
+    aimUnder.setAttribute('d', loadedD + emptyD + crossD + dot);
+    aimEmpty.setAttribute('d', emptyD);
+    aimLine.setAttribute('d', loadedD);
+    aimFresh.setAttribute('d', freshD);
+    aimCross.setAttribute('d', crossD);
+    aimDot.setAttribute('d', dot);
+    // Loaded: one ring swells out from it and fades (once), and the centre lights.
+    const pu = (reticle.t - reticle.readyAt) / RETICLE.pulse;
+    const pulse = pu >= 0 && pu < 1 && part >= 1 ? waterLine(eye, arcOf(a.x, a.z, a.r * (1 + RETICLE.pulseGrow * (1 - (1 - pu) ** 2)), far, Math.PI * 2, 40), true, ringY) : null;
+    aimPulse.setAttribute('d', pulse ?? '');
+    if (pulse) aimPulse.style.opacity = (1 - pu).toFixed(2);
     aimSvg.classList.toggle('lc-sea-aim-loading', part < 1);
+    aimSvg.classList.toggle('lc-sea-aim-ready', part >= 1);
+    aimSvg.classList.toggle('lc-sea-aim-far', atReach);
     if (aimFired) {
       aimFired = false;
       aimSvg.classList.remove('lc-sea-ring-on');
@@ -957,7 +1006,7 @@ export function startSea(host: SeaHost): Sea {
       aimSvg.classList.add('lc-sea-ring-on');
     }
     aimSvg.style.display = 'block';
-    aimDrawn = { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, part, atReach };
+    aimDrawn = { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, part, atReach, ticks: filled };
     show.aim = { x: a.x, z: a.z };
   };
   // The mark at the screen's edge for a foe that fires at her from out of the view (order 10): a small arrowhead.
@@ -1573,7 +1622,7 @@ export function startSea(host: SeaHost): Sea {
         wordB.el.hidden = true;
       }
       ringWas = cur && pts ? cur.target.id : null;
-      drawAim(eye, helming && !!voyage.helm);
+      drawAim(eye, helming && !!voyage.helm, dt);
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
       cross.hidden = !cc;

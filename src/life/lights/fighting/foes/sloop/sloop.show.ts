@@ -26,6 +26,11 @@ import { deck, drawHull, flat, spar, stick, type HullSpec } from '@/parts/actors
 import { cached } from '@/parts/lights/art';
 import lines from './sloop.lines';
 import sloop, { SLOOP, SLOOP_DRAWN, SLOOP_MIDDLE } from './sloop.rules';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
+
+/** (Fighting 19) Her shake, read afresh each frame into one object. */
+const JOLT_SWELL = { heave: 0, roll: 0, pitch: 0 };
+const JOLTED = (): typeof JOLT_SWELL => ((JOLT_SWELL.heave = 0), (JOLT_SWELL.roll = 0), (JOLT_SWELL.pitch = 0), JOLT_SWELL);
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** She is built small and drawn this many times the size (as the first boat is: her own is 2.9). */
@@ -228,7 +233,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.sloop',
   order: 44,
   create: (ctx) => ({ stage: ctx.stage, ships: new Map(), named: new Set(), back: [], time: 0, m: new Array<number>(16).fill(0) }),
-  update(st, dt) {
+  update(st, dt, signals) {
     const empire = empireOf(st.stage);
     const sl = empire ? contentOf(empire, sloop) : null;
     st.time += dt;
@@ -259,8 +264,10 @@ export default defineSystem<State>({
         const y = SEA_Y - 0.03 + 0.03 * Math.sin(t * 1.05) - 0.07 * d.down;
         const pitch = 0.02 * Math.sin(t * 0.8) + 0.025 * d.way - 0.05 * d.down;
         const roll = 0.03 * Math.sin(t * 0.9) - 0.05 * d.way + 0.05 * d.down;
+        // (Fighting 19) A hit shakes her.
+        const jolt = joltOf(st.stage, s.x, s.z, signals.time.seconds, JOLTED());
         // (Fighting 06c) Drawn at SLOOP_DRAWN, laid SLOOP_MIDDLE astern: her drawn hull is her rectangle.
-        const m = fly(s.x - Math.sin(yaw) * SLOOP_MIDDLE, y, s.z - Math.cos(yaw) * SLOOP_MIDDLE, yaw, pitch, roll, SLOOP_DRAWN, st.m);
+        const m = fly(s.x - Math.sin(yaw) * SLOOP_MIDDLE, y + jolt.heave, s.z - Math.cos(yaw) * SLOOP_MIDDLE, yaw, pitch + jolt.pitch, roll + jolt.roll, SLOOP_DRAWN, st.m);
         d.hulls.forEach((h, k) => h.setMatrix(k === which ? m : HIDDEN));
         // Her wake astern while she has way on: a ring each WAKE_EVERY columns she makes, at any speed.
         d.wake -= moved * dt;

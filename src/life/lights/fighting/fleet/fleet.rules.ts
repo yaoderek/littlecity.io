@@ -33,7 +33,7 @@
 // air, reloads and her target are not saved.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, claimShips, craftKey, goneOf, FOE_HULL, foeById, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { atHelmOf, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -583,6 +583,9 @@ export default defineRules<FleetBag, Fleet>({
     const takenWas = new Map<string, number>();
     /** Where she was at the helm last (not saved: after a load her ships lie where they are), and her pace. */
     let herWas: { x: number; z: number; t: number } | null = null;
+    /** (Fighting 19) Her ship at the helm last tick (its key) and where she was. */
+    let hkWas: string | null = null;
+    let herLast: { x: number; z: number; heading: number } | null = null;
     let herPace = 0;
     /** Her wake: where she has been at the helm, a column apart, the newest first (a station over land takes it). */
     let wake: { x: number; z: number }[] = [];
@@ -970,7 +973,7 @@ export default defineRules<FleetBag, Fleet>({
         return target;
       },
       mark(foe) {
-        if (typeof foe === 'string' && foesOf(ctx).some((f) => f.id === foe && f.afloat)) target = foe;
+        if (typeof foe === 'string' && foesOf(ctx).some((f) => f.id === foe && f.afloat && enemy(f))) target = foe;
       },
       inReach() {
         const mine = afloat()
@@ -978,7 +981,7 @@ export default defineRules<FleetBag, Fleet>({
           .map((k) => whereOf(k))
           .filter((p): p is NonNullable<typeof p> => !!p);
         return foesOf(ctx)
-          .filter((f) => f.afloat && f.taken < f.hits && mine.some((p) => reachOf(p, f) <= FLEET_GUN.reach))
+          .filter((f) => f.afloat && f.taken < f.hits && (enemy(f) || f.id === focus) && mine.some((p) => reachOf(p, f) <= FLEET_GUN.reach))
           .map((f) => ({ foe: f.id, x: f.x, z: f.z, r: f.r, hers: f.id === target }));
       },
       ships() {
@@ -1093,7 +1096,8 @@ export default defineRules<FleetBag, Fleet>({
         let changed = false;
         const ships = afloat();
         const hk = helmKey();
-        const foes = foesOf(ctx).filter((f) => f.afloat);
+        // (Fighting 19) A town's ship is no foe of her fleet's unless she picks it (T): they fire on enemies by themselves.
+        const foes = foesOf(ctx).filter((f) => f.afloat && (enemy(f) || f.id === focus));
         for (const f of foes) {
           const w = foeWas.get(f.id);
           if (w && t > w.t) foeWas.set(f.id, { x: f.x, z: f.z, t, vx: (f.x - w.x) / (t - w.t), vz: (f.z - w.z) / (t - w.t) });
@@ -1108,6 +1112,12 @@ export default defineRules<FleetBag, Fleet>({
           focus = null;
           changed = true;
         }
+        // (Fighting 19) Command passed (her ship at the helm went down and she took another's helm at once): the one she
+        // left lies out where she was, going down there, not at her mooring.
+        const herNow = atHelmOf(ctx);
+        if (hkWas && hk && hkWas !== hk && herLast && !bag.out[hkWas]) bag.out[hkWas] = { x: herLast.x, z: herLast.z, heading: herLast.heading, order: null };
+        hkWas = hk;
+        herLast = herNow ? { x: herNow.x, z: herNow.z, heading: herNow.heading } : null;
         // Her pace and her wake.
         const her = atHelmOf(ctx);
         if (her) {

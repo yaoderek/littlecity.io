@@ -48,9 +48,11 @@ import { canvasLocal, canvasShape, newCanvas, trimCanvas, type Canvas } from './
 import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { empireOf, landingOf } from '../empire';
 import fleet from '../fighting/fleet/fleet.rules';
+import duel from '../fighting/duel/duel.rules';
 import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The repair, seconds from the moment she is mended: walking down, mending, the mast, the push, the settle. */
@@ -639,7 +641,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const accel = dt > 0 ? (b.speed - st.speedWas) / dt : 0;
   st.speedWas = b.speed;
   const yaw = (b.heading * Math.PI) / 180 + Math.PI;
-  const swell = swellAt(seconds, 0.61, 3.2, w.strength * (1 + way));
+  const swell = joltOf(st.stage, b.x, b.z, seconds, swellAt(seconds, 0.61, 3.2, w.strength * (1 + way))); // (Fighting 19) a hit shakes her
   // Heel: to leeward with the wind across her sail, out of a turn; the bow lifts with her way.
   const sx = Math.sin(yaw), sz = Math.cos(yaw);
   const across = (w.dirX * sz - w.dirZ * sx) * Math.min(1.2, w.strength);
@@ -775,7 +777,11 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
  */
 function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: number; strength: number }): boolean {
   const e = empireOf(st.stage);
-  const f = e ? contentOf(e, fleet)?.ships().find((s) => s.ship === 'first') : undefined;
+  // (Fighting 19) Going down after command passed from her (she was at her helm, now another's): where she went down.
+  const d = e ? contentOf(e, duel) : null;
+  const sink = d?.goingShare('first') ?? null;
+  const going = sink !== null ? d!.sinkings.find((k) => k.key === 'first') : undefined;
+  const f = going ?? (e ? contentOf(e, fleet)?.ships().find((s) => s.ship === 'first') : undefined);
   if (!f || !Number.isFinite(f.x) || !Number.isFinite(f.z)) return false;
   const was = st.follow;
   const moved = was ? Math.hypot(f.x - was.x, f.z - was.z) : 0;
@@ -786,10 +792,12 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   const m = (st.fm ??= new Array<number>(16).fill(0));
   const yaw = (f.heading * Math.PI) / 180 + Math.PI;
   const way = Math.min(1, speed / HELM.top);
-  const swell = swellAt(seconds, 0.61, 3.2, w.strength * (1 + way));
+  const swell = joltOf(st.stage, f.x, f.z, seconds, swellAt(seconds, 0.61, 3.2, w.strength * (1 + way))); // (Fighting 19) a hit shakes her
   const y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4);
   const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
-  st.hull!.setMatrix(fly(f.x, y + kick.heave, f.z, yaw, swell.pitch - way * 0.035 + kick.pitch, swell.roll + kick.roll, 1, m));
+  // (Going down: she settles by the stern and lists, under in the duel's three seconds.)
+  const sk = going && sink !== null ? sink * sink * (3 - 2 * sink) : 0;
+  st.hull!.setMatrix(fly(f.x, y + kick.heave - sk * sk * (RIG.headY + 1), f.z, yaw, swell.pitch - way * 0.035 + kick.pitch - sk * 0.3, swell.roll + kick.roll + sk * 0.55, 1, m));
   dressed.dress.pose(m);
   const grow = dressed.dress.sail(dressed.up.sails);
   const sx = Math.sin(yaw), sz = Math.cos(yaw);

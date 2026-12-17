@@ -306,15 +306,54 @@
      screen's corner.) */
   opacity: 0.5;
 }
-/* (Fighting 10b) The cursor's circle: the ring's pencil. Loading, the pale line under it shows the whole circle and the
-   pencil goes round as the crew loads. Past the reach, a faint pencil arc of the reach. */
-.lc-sea-aim-loading .lc-sea-ring-under {
-  stroke: rgba(255, 246, 220, 0.38);
+/* (Fighting 19) Her reticle where the aim lands: its ring cut into ticks in the ring's ink over a pale halo; while the
+   crew loads, the ticks still to load are faint and the newest one loaded is warm and bold a moment; four ticks point
+   in at a small centre ring. Loaded, the centre fills with the lamp's yellow and one warm ring swells out once. Past
+   the reach it greys. */
+.lc-sea-aim .lc-sea-ring-under {
+  stroke-width: 5.4;
+  stroke: rgba(255, 246, 220, 0.62);
 }
-/* (Fighting 10c) Loading, the whole circle in the ink at half strength under the growing pencil: found on bright water. */
-.lc-sea-aim-ghost {
-  stroke: rgba(58, 46, 38, 0.43);
-  stroke-width: 1.5;
+.lc-sea-aim .lc-sea-aim-ticks {
+  stroke-width: 2.8;
+  stroke: rgba(58, 46, 38, 0.9);
+}
+.lc-sea-aim-empty {
+  stroke: rgba(58, 46, 38, 0.3);
+  stroke-width: 1.4;
+}
+.lc-sea-aim-fresh {
+  stroke: #e0842f;
+  stroke-width: 4.2;
+}
+.lc-sea-aim-cross {
+  stroke: rgba(58, 46, 38, 0.9);
+  stroke-width: 2.4;
+}
+.lc-sea-aim-dot {
+  fill: rgba(255, 246, 220, 0.35);
+  stroke: rgba(58, 46, 38, 0.8);
+  stroke-width: 1.4;
+}
+.lc-sea-aim-ready .lc-sea-aim-dot {
+  fill: #ffd96e;
+  stroke: rgba(58, 46, 38, 0.95);
+  stroke-width: 1.6;
+}
+.lc-sea-aim-pulse {
+  stroke: #f0a04b;
+  stroke-width: 2.6;
+}
+.lc-sea-aim-far .lc-sea-aim-ticks,
+.lc-sea-aim-far .lc-sea-aim-cross,
+.lc-sea-aim-far .lc-sea-aim-dot {
+  stroke: rgba(96, 90, 84, 0.55);
+}
+.lc-sea-aim-far .lc-sea-aim-dot {
+  fill: rgba(255, 246, 220, 0.25);
+}
+.lc-sea-aim-far .lc-sea-aim-fresh {
+  stroke: rgba(150, 140, 128, 0.7);
 }
 .lc-sea-aim-reach {
   stroke: rgba(58, 46, 38, 0.32);

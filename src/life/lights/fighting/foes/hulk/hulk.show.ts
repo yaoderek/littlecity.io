@@ -33,6 +33,10 @@ import { powderSmokeMesh, splashMesh, timberMesh } from '@/parts/lights/battle';
 import { LONGSHIP, LONGSHIP_SPEC } from '@/parts/raid/longship';
 import lines from './hulk.lines';
 import hulk from './hulk.rules';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
+
+/** (Fighting 19) Her shake, read afresh each frame into one object. */
+const JOLT_SWELL = { heave: 0, roll: 0, pitch: 0 };
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** She is drawn the size of the raiders' longship (the battle's `LONG_SIZE`). */
@@ -264,7 +268,9 @@ export default defineSystem<State>({
       st.list = Math.max(0, Math.min(1, st.list + (h.taken >= 2 ? dt : -dt) / 0.8));
       const t = st.time;
       const list = LIST * easeInOut(st.list);
-      show(Math.min(2, h.taken), fly(h.at.x, SEA_Y - 0.02 - list * 0.2 + 0.025 * Math.sin(t * 1.1), h.at.z, yaw, 0.025 * Math.sin(t * 0.7), list + 0.035 * Math.sin(t * 0.9), SIZE, st.m));
+      // (Fighting 19) A hit shakes her.
+      const j = joltOf(st.stage, h.at.x, h.at.z, signals.time.seconds, ((JOLT_SWELL.heave = 0), (JOLT_SWELL.roll = 0), (JOLT_SWELL.pitch = 0), JOLT_SWELL));
+      show(Math.min(2, h.taken), fly(h.at.x, SEA_Y - 0.02 - list * 0.2 + 0.025 * Math.sin(t * 1.1) + j.heave, h.at.z, yaw, 0.025 * Math.sin(t * 0.7) + j.pitch, list + 0.035 * Math.sin(t * 0.9) + j.roll, SIZE, st.m));
       st.wisp -= dt;
       if (st.wisp <= 0 && !rough()) {
         st.wisp = 1.3;
