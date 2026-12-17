@@ -1,6 +1,6 @@
 // (Home 14) The opening's storm sea in the surface shader: the sea itself rising and falling in long swells, a great
 // wave, and its white water running up the strand. Compiled only into the Empire's materials (every hook in
-// surface.ts is inside `#ifdef SEA_DEPTH`): Free build never compiles a line of it. Nothing told
+// surface.ts is inside `#ifdef SEA_DEPTH`, or `SEA_FLOAT` for the movers' material): Free build never compiles a line of it. Nothing told
 // (render/sea-storm.ts), nothing drawn: every hook is behind `uStorm[0].w + uStorm[1].w > 0`.
 //
 // The water's height is one function of a place and the storm's clock (`stormLift`), read three times:
@@ -28,7 +28,7 @@ export const STORM_BANK = 0.37;
  */
 export const STORM_SWELLS = [
   { k: 0.9, speed: 4.2, cos: 1, sin: 0, tall: 0.6, at: 0 },
-  { k: 1.45, speed: 3.3, cos: 0.914, sin: 0.407, tall: 0.18, at: 1.7 },
+  { k: 1.45, speed: 3.3, cos: 0.8, sin: 0.6, tall: 0.2, at: 1.7 },
   { k: 2.7, speed: 2.4, cos: 0.82, sin: -0.574, tall: 0.05, at: 4.1 },
 ] as const;
 /** A swell's shape, averaged through its turn (stormWave): taken off it, so the sea keeps its level. */
@@ -39,7 +39,7 @@ const [S1, S2, S3] = STORM_SWELLS;
 
 /** Declarations and the water's height, for both stages. */
 export const STORM_SHARED = /* glsl */ `
-#ifdef SEA_DEPTH
+#if defined(SEA_DEPTH) || defined(SEA_FLOAT)
 uniform vec4 uStorm[5];
 // What stormLift found at the last point: x how near a swell's crest (0 a trough to 1 a crest), y the great wave's
 // body there (0 to 1), z how far ahead of the great wave's crest (columns; negative on its back); and where in the
@@ -48,7 +48,8 @@ vec3 gStorm;
 float gStormTurn;
 bool stormOn(){ return uStorm[0].w + uStorm[1].w > 0.0; }
 // One swell's shape through its turn: a peaked crest and a long trough, its face steeper than its back (0 to 1).
-float stormWave(float th){ float s = 0.5 + 0.5 * cos(th + 0.45 * (1.0 - cos(th))); return s * sqrt(s); }
+// (Never the root of a hair less than nothing, at a trough's very bottom: a point of the sheet lost was a hole in the sea.)
+float stormWave(float th){ float s = max(0.0, 0.5 + 0.5 * cos(th + 0.45 * (1.0 - cos(th)))); return s * sqrt(s); }
 // How far the water stands above the sea's level at a point (columns), \`edge\` its distance from the shore.
 float stormLift(vec2 xz, float edge){
   vec4 A = uStorm[0], B = uStorm[1], C = uStorm[2];
@@ -81,10 +82,40 @@ float stormLift(vec2 xz, float edge){
 #endif
 `;
 
-/** The vertex stage: the sea's own sheet lifted (after the slot's matrix and \`pat\`; \`s\` is the slot). */
+/**
+ * The vertex stage (after the slot's matrix and \`pat\`; \`s\` is the slot): the sea's own sheet lifted (and what lay
+ * under it sunk deeper, out of a trough's reach); and, in the
+ * movers' material (SEA_FLOAT), whatever lies at the sea's level (an instance standing there: a drifting log, a cask, a
+ * ring on the water, a shadow under it) lifted whole with the water under its middle, so it rides the swell and is
+ * never left hanging over a trough or sunk under a crest. vFloat: x that lift, y 1 for an instance that floats by its
+ * own reckoning (the fragment stage then hides what lay under the sea at rest: STORM_UNDER).
+ */
 export const STORM_VERTEX_MAIN = /* glsl */ `
 #ifdef SEA_DEPTH
-  if (s == 0 && stormOn() && (abs(pat - 11.0) < 0.5 || abs(pat - 40.0) < 0.5) && n.y > 0.9 && abs(p.y - uSeaY) < 0.02) p.y += stormLift(p.xz, ink.y / 256.0);
+  if (stormOn()) {
+    if (s == 0 && (abs(pat - 11.0) < 0.5 || abs(pat - 40.0) < 0.5) && n.y > 0.9 && abs(p.y - uSeaY) < 0.02) p.y += stormLift(p.xz, ink.y / 256.0);
+    // What lay under the sea at rest (a bank's foot, a stone on the bottom) lies deeper while the storm stands: a
+    // trough going by never uncovers a stone's flat top, and a bank runs on down under the water that has left it.
+    else if (p.y < uSeaY - 0.005) p.y -= 0.45 * (1.0 - smoothstep(30.0, 46.0, length(p.xz - uStorm[2].xy)));
+  }
+#endif
+#ifdef SEA_FLOAT
+  vFloat = vec2(0.0);
+  if (s > 0 && stormOn()) {
+    // (An instance whose own fourth number is a half floats by its own reckoning: her boat, src/life/lights/opening.)
+    if (abs(params.w - 0.5) < 0.1) vFloat.y = 1.0;
+    else if (abs(vOrigin.y - uSeaY) < 0.2) {
+      vFloat.x = stormLift(vOrigin.xz, 4.0);
+      p.y += vFloat.x;
+    }
+  }
+#endif
+`;
+
+/** The movers' fragment stage, first thing: what lay under the sea at rest lies under it still, though a trough has gone by over it. */
+export const STORM_UNDER = /* glsl */ `
+#ifdef SEA_FLOAT
+  if (stormOn() && vFloat.y < 0.5 && vW.y - vFloat.x < uSeaY - 0.001) discard;
 #endif
 `;
 
@@ -104,8 +135,9 @@ float stormChurn(vec2 xz){
   f -= (vec2(h1(c + 2.0), h1(c + 9.0)) - 0.5) * 0.4;
   return (1.0 - smoothstep(0.03, 0.07, abs(length(f) - 0.2))) * step(0.5, r) * fade(0.2);
 }
-// White water's lace: nothing on the threads between its cells, rising to about 1 in a cell's middle (the cells drift a little).
-float stormCells(vec2 p, float t){
+// White water's cells (they drift a little): x how far from the nearest cell's middle, y nothing on the threads between
+// cells, rising to about 1 in a cell's middle.
+vec2 stormCells(vec2 p, float t){
   vec2 i = floor(p), f = fract(p);
   float d1 = 8.0, d2 = 8.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
@@ -115,20 +147,21 @@ float stormCells(vec2 p, float t){
     float d = dot(r, r);
     if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
   }
-  return sqrt(d2) - sqrt(d1);
+  return vec2(sqrt(d1), sqrt(d2) - sqrt(d1));
 }
-// White water lying on the sea or the sand, \`cover\` of it (1 whole, with small holes; less, a lace of threads; little, the
-// threads breaking up; 0 none).
+// White water lying on the sea or the sand, \`cover\` of it: 1 whole, with small round holes where the water shows;
+// less, the holes open until it is a lace of threads; little, the threads breaking up; 0 none.
 float stormFoamAt(vec2 xz, float cover, float t){
   if (cover <= 0.01) return 0.0;
   // (Its cells of every size: the lattice they lie on is pulled about.)
-  vec2 pull = (vec2(n2(xz * 0.55 + 2.0), n2(xz * 0.55 + 9.0)) - 0.5) * 2.6;
-  float lace = stormCells(xz * 2.0 + pull, t);
-  float wd = cover * cover * 1.05 + 0.035;
-  float aa = max(fwidth(lace) * 1.2, 0.01);
-  float threads = 1.0 - smoothstep(wd - aa, wd + aa, lace);
+  vec2 pull = (vec2(n2(xz * 0.55 + 2.0), n2(xz * 0.55 + 9.0)) - 0.5) * 2.8;
+  vec2 cell = stormCells(xz * 2.5 + pull, t);
+  float aa = max(fwidth(cell.x) * 1.2, 0.01);
+  float threads = 1.0 - smoothstep(0.05 + 0.1 * cover - aa, 0.05 + 0.1 * cover + aa, cell.y);
+  float hole = mix(0.62, 0.2, smoothstep(0.3, 1.0, cover));
+  float body = smoothstep(hole - aa, hole + aa, cell.x) * smoothstep(0.3, 0.55, cover);
   float patchy = smoothstep(0.42 - cover * 0.9, 0.56 - cover * 0.9, n2(xz * 0.8 + vec2(t * 0.1, 0.0)));
-  return threads * patchy * smoothstep(0.0, 0.12, cover);
+  return max(threads, body) * patchy * smoothstep(0.0, 0.12, cover);
 }
 /** The storm's sea at this fragment: its tones by its slope, its breaking crests, the white water round her hull. */
 vec3 stormSea(vec3 c, vec2 xz, float edge){

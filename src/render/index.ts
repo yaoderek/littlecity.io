@@ -497,9 +497,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // The movers (actors and spawned things) are drawn the same way, except that the edge of the map is a
   // wall they are cut off at (a ship sailing in or out); a ship crossing it also has its cut face filled
   // (CAP: its back faces, flat and dark). Nothing inside the map is touched by either.
+  // (Home 14: the Empire's also lift what floats on the sea with the opening's storm, SEA_FLOAT: shaders/storm.ts.)
   const moverMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { EDGECUT: 1 },
+    defines: { EDGECUT: 1, ...(seaDepthOn ? { SEA_FLOAT: 1 } : {}) },
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,

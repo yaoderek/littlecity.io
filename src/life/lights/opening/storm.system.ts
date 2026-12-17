@@ -44,7 +44,7 @@ import { fly, mulInto, place } from '../../motion/pose';
 import { landfallFilm } from '../landfall.system';
 import { lanternMesh, RIG, sailMesh } from '../sea/meshes';
 import { Walker } from '../walker';
-import { FLASHES, OPENING, stormAt, WRECKED } from './beats';
+import { ASHORE, ease, FLASHES, OPENING, stormAt, WRECKED } from './beats';
 import { STORM_RIG, stormHullMesh, stormMastMesh } from './boat';
 import { stormCourse, type Course } from './course';
 import { boltMesh } from './sea-art';
@@ -64,6 +64,10 @@ const BOLT_AT = [
 ] as const;
 const BOLT_LIGHT = { up: 2, reach: 7, strength: 0.85 } as const;
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+/** The two stepping out of her: how long each takes (seconds), how long after the first the second goes, and how high over her side. */
+const STEP_OUT = { long: 0.55, apart: 0.22, high: 0.32 } as const;
+/** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
+const AFLOAT = 0.5;
 const DEG = 180 / Math.PI;
 /** The shorter way round from one heading to another (any unit, `whole` a full turn). */
 const turnTo = (from: number, to: number, whole: number): number => ((((to - from) % whole) + whole * 1.5) % whole) - whole / 2;
@@ -108,6 +112,8 @@ interface State {
   seed: number;
   /** The landing's wreck is drawn (she has struck, and the hull she was is it). */
   wrecked: boolean;
+  /** What of the landing's is drawn now (the wreck 2, her things 1): told again only when it changes. */
+  shown: number;
   /** The game's weather as the storm last told it (left as the film's end leaves it, skipped or not). */
   weather: WeatherSignal | null;
   m: number[];
@@ -216,17 +222,28 @@ function frame(st: State, dt: number, signals: Signals): void {
     const land = (cx: number, cz: number): boolean => !inColumnBounds(cx, cz) || (h[columnIndex(cx, cz)] ?? 0) > 0;
     st.course = courseFor(shape, W);
     st.voyage = voyageOf(st.course, { land }, W);
-    st.hull = st.stage.spawnMesh(inTheAir(stormHullMesh()), HIDDEN);
-    st.mast = st.stage.spawnMesh(inTheAir(stormMastMesh()), HIDDEN);
-    st.sail = st.stage.spawnMesh(inTheAir(sailMesh()), HIDDEN);
-    st.lamp = st.stage.spawnMesh(inTheAir(lanternMesh()), HIDDEN);
+    // (Everything of hers floats by her own reckoning, ./voyage.ts: the renderer is told so, AFLOAT, and neither lifts
+    // it with the swell a second time nor hides what of her hull rides below the sea's level in a trough.)
+    const afloat = (mesh: MeshData): InstanceHandle => {
+      const h = st.stage.spawnMesh(inTheAir(mesh), HIDDEN);
+      h.setParams(1, 0, 0, AFLOAT);
+      return h;
+    };
+    st.hull = afloat(stormHullMesh());
+    st.mast = afloat(stormMastMesh());
+    st.sail = afloat(sailMesh());
+    st.lamp = afloat(lanternMesh());
     st.bolts = FLASHES.map((_, k) => ({ glow: st.stage.spawnMesh(boltMesh(k, true), HIDDEN), core: st.stage.spawnMesh(boltMesh(k, false), HIDDEN) }));
+    // (The two aboard are things of the air too, as her hull is: nothing that stands on the ground moves while the
+    // storm plays, so the grounding is not drawn again for it, the dearest pass of a frame.)
+    const air: LifeStage = { ...st.stage, spawnMesh: afloat };
     st.crew = [0, 1].map((i) => {
-      const c = new Walker(st.stage, st.seed, i);
+      const c = new Walker(air, st.seed, i);
       c.still = 'sit';
       return c;
     });
     st.wrecked = false;
+    st.shown = 0;
     film.wreck(false);
     // The view's side: whichever sees the wind more across the picture (rain blown toward or away from the view falls
     // straight down the page; across it, it leans).
@@ -264,22 +281,38 @@ function frame(st: State, dt: number, signals: Signals): void {
   }
   // (Told until the sand has dried: the washes outlast her.)
   setSeaStorm(t < OPENING.strike + WASH.dry ? sea : null);
-  (globalThis as { __lcStormSea?: unknown }).__lcStormSea = { sea, at, up: voyage.up, grounds: voyage.grounds, W };
   fly(at.x, at.y, at.z, at.yaw, at.pitch, at.roll, 1, st.m);
 
-  if (b.wrecked !== st.wrecked) {
+  // The hull she was is the wreck once she lies as it lies; her things are on the strand from when the great wave has
+  // thrown them up it (under its white water as they come).
+  const shown = (b.wrecked ? 2 : 0) + (b.things ? 1 : 0);
+  if (shown !== st.shown) {
+    st.shown = shown;
     st.wrecked = b.wrecked;
-    film.wreck(b.wrecked);
+    film.wreck(b.wrecked, b.things);
     if (b.wrecked) for (const h of [st.hull, st.mast, st.sail, st.lamp]) h?.setMatrix(HIDDEN);
   }
-  // The two aboard, until the hull she was is the wreck (they are next seen coming up the sand).
+  // The two aboard: at her tiller and on her thwart; once the first wash has drained from under her they step out
+  // over her side onto the sand, one after the other, to where the landing's two then stand (the same two: from
+  // there they are the landing's, coming up the sand).
+  const out = film.comes();
   st.crew.forEach((c, i) => {
-    if (b.wrecked) {
+    if (b.ashore) {
       if (c.shown) c.hide();
       return;
     }
     const lz = RIG.seat.z + i * 0.95, ly = RIG.seat.y + 0.02;
-    c.at({ x: st.m[12]! + st.m[4]! * ly + st.m[8]! * lz, y: st.m[13]! + st.m[5]! * ly + st.m[9]! * lz, z: st.m[14]! + st.m[6]! * ly + st.m[10]! * lz }, at.yaw);
+    const seat = { x: st.m[12]! + st.m[4]! * ly + st.m[8]! * lz, y: st.m[13]! + st.m[5]! * ly + st.m[9]! * lz, z: st.m[14]! + st.m[6]! * ly + st.m[10]! * lz };
+    const to = out[i];
+    const k = to ? ease((t - (OPENING.strike + ASHORE - STEP_OUT.long - (1 - i) * STEP_OUT.apart)) / STEP_OUT.long) : 0;
+    if (k <= 0 || !to) {
+      c.still = 'sit';
+      c.at(seat, at.yaw);
+    } else {
+      // Up and over the gunwale and down onto the sand.
+      c.still = k < 1 ? 'leap' : 'stand';
+      c.at({ x: seat.x + (to.x - seat.x) * k, y: seat.y + (to.y - seat.y) * k + STEP_OUT.high * Math.sin(Math.PI * k), z: seat.z + (to.z - seat.z) * k }, Math.atan2(to.x - seat.x, to.z - seat.z));
+    }
     c.update(dt);
   });
   let lit = 0, gx = 0, gy = 0, gz = 0;
@@ -365,7 +398,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, weather: null, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },

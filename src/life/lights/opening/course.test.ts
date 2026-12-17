@@ -3,9 +3,9 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { columnIndex, inColumnBounds, setMapSize } from '@/core/grid';
 import { generateLanding } from '@/world/big/empire-world';
 import { layBeach } from '../beach';
-import { boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THUNDER, WORDS, WRECKED } from './beats';
+import { ASHORE, boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THINGS, THUNDER, WORDS, WRECKED } from './beats';
 import { COURSE_LENGTH, stormCourse } from './course';
-import { AT_REST } from './voyage';
+import { AT_REST, WASH } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -110,10 +110,20 @@ describe('the storm by the clock (Home 04b, 13, 14)', () => {
     expect(stormAt(OPENING.strike + WRECKED - 0.01).wrecked).toBe(false);
     expect(stormAt(OPENING.strike + WRECKED).wrecked).toBe(true);
     expect(WRECKED).toBeCloseTo(AT_REST, 9);
+    // Her things are thrown up the strand under the great wave's white water (its wash is at its height then), and the
+    // two step out between the washes: after the first has drained, before the hull she was is the wreck.
+    expect(THINGS).toBeGreaterThan(WASH.one.from);
+    expect(THINGS).toBeLessThanOrEqual(WASH.one.top);
+    expect(stormAt(OPENING.strike + THINGS - 0.01).things).toBe(false);
+    expect(stormAt(OPENING.strike + THINGS).things).toBe(true);
+    expect(ASHORE).toBeGreaterThanOrEqual(WASH.one.back);
+    expect(ASHORE).toBeLessThan(WRECKED);
+    expect(stormAt(OPENING.strike + ASHORE - 0.01).ashore).toBe(false);
+    expect(stormAt(OPENING.strike + ASHORE).ashore).toBe(true);
     expect(OPENING.strike + WRECKED).toBeLessThan(OPENING.length - 1.5);
     expect(stormAt(OPENING.length - 0.4).turn).toBe(1);
     // The view does not begin to turn until she is aground and her mast is going.
-    every(0, OPENING.strike + DOWN, (t) => expect(stormAt(t).turn).toBe(0));
+    every(0, OPENING.strike + ASHORE, (t) => expect(stormAt(t).turn).toBe(0));
     // The film is ten to fourteen seconds.
     expect(OPENING.length).toBeGreaterThanOrEqual(10);
     expect(OPENING.length).toBeLessThanOrEqual(14);

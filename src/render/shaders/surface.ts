@@ -22,7 +22,7 @@
 
 import { SEASON_FRAGMENT, SEASON_VERTEX } from './season';
 import { SEA_FRAGMENT, SEA_VERTEX, SEA_VERTEX_MAIN } from './sea';
-import { STORM_FRAGMENT, STORM_SHARED, STORM_VERTEX_MAIN } from './storm';
+import { STORM_FRAGMENT, STORM_SHARED, STORM_UNDER, STORM_VERTEX_MAIN } from './storm';
 import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
 import { MIST_GLSL } from '../mist';
 
@@ -82,8 +82,11 @@ flat out float vTie;
 ${SEASON_VERTEX}
 ${SEA_VERTEX}
 ${COLOR}
-#ifdef SEA_DEPTH
+#if defined(SEA_DEPTH) || defined(SEA_FLOAT)
 uniform float uSeaY;   // (Home 14) the waterline, for the storm's sea (./storm.ts)
+#endif
+#ifdef SEA_FLOAT
+flat out vec2 vFloat;  // (Home 14) how far the storm's sea has lifted this floating thing, and 1 if it floats by its own reckoning
 #endif
 ${STORM_SHARED}
 
@@ -213,6 +216,9 @@ flat in float vPat;
 flat in vec2 vId;
 flat in vec3 vOrigin;
 flat in float vCut;
+#ifdef SEA_FLOAT
+flat in vec2 vFloat;
+#endif
 #ifdef PERSP
 in float vLin;
 flat in float vTie;
@@ -587,7 +593,12 @@ void main(){
   // And the sea is a floor they pass through: nothing that moves on the water is drawn below its surface
   // (the sea is opaque, so this hides nothing that could be seen; but a ship going down, a capsized boat or a
   // wreck sinking near the slab's edge would otherwise show through it and hang under the map).
+#ifdef SEA_FLOAT
+  // (Home 14: ... the floor being the sea at rest, wherever the opening's storm has lifted what floats on it.)
+  if (vCut > 0.5 && vFloat.y < 0.5 && vW.y - vFloat.x < uSeaY - 0.015) discard;
+#else
   if (vCut > 0.5 && vW.y < uSeaY - 0.015) discard;
+#endif
 #endif
 #if defined(CAP)
   // The cut face of a ship crossing the edge: its back faces, seen through the cut, drawn as a flat dark
@@ -596,6 +607,7 @@ void main(){
   oId = vec4(0.5, 0.5, vId.y, 1.0 - vId.x);
   return;
 #endif
+${STORM_UNDER}
   vec3 n = normalize(vN);
   int pat = int(vPat + 0.5);
   float s = toneOf(n);

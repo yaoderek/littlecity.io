@@ -69,7 +69,7 @@ const smoothstep = (a: number, b: number, x: number): number => {
 };
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 const wave = (th: number): number => {
-  const s = 0.5 + 0.5 * Math.cos(th + 0.45 * (1 - Math.cos(th)));
+  const s = Math.max(0, 0.5 + 0.5 * Math.cos(th + 0.45 * (1 - Math.cos(th))));
   return s * Math.sqrt(s);
 };
 

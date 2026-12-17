@@ -3,7 +3,7 @@
 // (Once per Empire is the boot's `fresh`, which only a new Empire has: ./before.test.ts.)
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { atHelm } from '../at-helm/at-helm';
-import { OPENING, WRECKED } from './beats';
+import { ASHORE, OPENING } from './beats';
 import { HURRY, hurried, playOpening, type OpeningHandle } from './film';
 
 const h = vi.hoisted(() => {
@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 describe('the opening plays once and gets out of the way (Home 04b)', () => {
-  test('it plays through: the interface and the guide wait, they come ashore once she lies as the wreck, and at the end nothing of it is left', () => {
+  test('it plays through: the interface and the guide wait, they come ashore once she is aground and the wash has drained, and at the end nothing of it is left', () => {
     const p = page('?empire=new&seed=7');
     p.run(0.5);
     expect(h.calls).toEqual(['hold', 'begin']);
@@ -82,10 +82,10 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(p.classes.has('lc-hud-hidden')).toBe(true);
     expect(p.handle.left()).toBe(2); // the veil and the words (Home 13: no flash laid over the page; the lightning is in the world)
     expect(p.handle.over).toBe(false);
-    // (Home 14) The two come up the sand once the hull they sat in is the wreck: not while she is still being washed up it.
-    p.run(OPENING.strike + WRECKED - 0.1);
+    // (Home 14) The two step out onto the sand once the first wash has drained from under her.
+    p.run(OPENING.strike + ASHORE - 0.1);
     expect(h.calls).not.toContain('ashore');
-    p.run(OPENING.strike + WRECKED + 0.1);
+    p.run(OPENING.strike + ASHORE + 0.1);
     expect(h.calls).toContain('ashore');
     p.run(OPENING.length - 0.1);
     expect(p.handle.over).toBe(false);

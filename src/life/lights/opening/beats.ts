@@ -1,13 +1,13 @@
 // The opening's clock (Home 04, 04b, 13, 14): what the storm is doing at each second. Pure. Owner: Home.
 //
-// Thirteen and a half seconds: she labours in over the swell for five, a great wave takes her and reaches the water's
+// Fourteen seconds: she labours in over the swell for five, a great wave takes her and reaches the water's
 // edge with her at seven, breaks and leaves her aground; the next wash pushes her up to where the wreck lies by ten
 // and a half, and the storm is gone from over the beach as the dawn comes (from there on it is order 04's hand-over
 // as it was). Where she is and the sea under her are ./voyage.ts, from the same clock. Everything the world shows of
 // the storm is a function of the film's one clock, so a held moment (`&openingAt=`) is the same picture every time.
 
 /** Seconds: the film's length, the great wave at the water's edge, the storm gone from over the beach, and no skipping before. */
-export const OPENING = { length: 13.5, strike: 7, clear: 10.6, noSkip: 1 } as const;
+export const OPENING = { length: 14, strike: 7, clear: 10.6, noSkip: 1 } as const;
 /**
  * (Home 13) The lightning: when each bolt strikes. Each is a forked bolt from the cloud to the sea or the headland
  * (./sea-art.ts), seen for a few frames: a stroke, a flicker, the return stroke, gone (BOLT_FLICKER); the light
@@ -32,14 +32,17 @@ export const DAWN_AT = 0.62;
 /** (Home 14) Her mast cracks this long after the strike (she has grounded), and is over the side MAST_SECONDS after. */
 export const DOWN = 0.5;
 export const MAST_SECONDS = 0.95;
+/** (Home 14) The two step out of her onto the sand this long after the strike (the first wash has drained from under her), and her things are thrown up the strand at THINGS. */
+export const ASHORE = 1.9;
+export const THINGS = 0.7;
 /** The hull she was is the wreck itself from this long after the strike (./voyage.ts AT_REST: she lies as it lies). */
 export const WRECKED = 3.8;
 /** How bright the lightning is told to the game's own light (its grade and its cloud), 0 to 1, at a bolt's peak. */
 export const FLASH_AMOUNT = 0.38;
 /** The words are up from, and gone by, these seconds. */
 export const WORDS = { in: 0.35, out: 2.9, fade: 0.45 } as const;
-/** When the view begins to come round to the town (she is aground, the first wash drawing back). */
-const TURN_FROM = OPENING.strike + 2.0;
+/** When the view begins to come round to the town (the next wash has pushed her up the sand). */
+const TURN_FROM = OPENING.strike + 2.9;
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 export const ease = (v: number): number => {
@@ -77,6 +80,9 @@ export interface Beat {
   fall: number;
   /** The hull she was is the wreck now. */
   wrecked: boolean;
+  /** (Home 14) Her things lie on the strand (the great wave has thrown them up it), and the two have stepped out of her. */
+  things: boolean;
+  ashore: boolean;
   /** The view: 0 over her to 1 the town's usual angle. */
   turn: number;
 }
@@ -107,6 +113,8 @@ export function stormAt(t: number): Beat {
     sky: t < S ? 0 : DAWN_AT * ease(after / (OPENING.length - S)),
     fall: clamp(down / MAST_SECONDS),
     wrecked: after >= WRECKED,
+    things: after >= THINGS,
+    ashore: after >= ASHORE,
     turn: ease((t - TURN_FROM) / (OPENING.length - 0.4 - TURN_FROM)),
   };
 }

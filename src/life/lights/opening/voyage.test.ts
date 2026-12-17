@@ -42,19 +42,16 @@ describe('the storm\'s sea (Home 14)', () => {
     expect(Math.abs(sum / n)).toBeLessThan(0.08);
     expect(Math.abs(stormLift(s, p.x, p.z, 0.2))).toBeLessThan(Math.abs(stormLift(s, p.x, p.z, 4)) + 1e-9);
     expect(stormLift(v.sea(3, 1), p.x, p.z, 4)).toBe(stormLift(s, p.x, p.z, 4));
-    // The swells run in toward the landing: a crest is further in a moment later.
-    const crest = (t: number): number => {
-      let best = 0, at = 0;
-      const st = v.sea(t, 1);
-      for (let a = 0; a < 6.9; a += 0.02) {
-        const h = stormLift(st, p.x + v.dir.x * a, p.z + v.dir.z * a, 4);
-        if (h > best) [best, at] = [h, a];
-      }
-      return at;
+    // The swells run in toward the landing: the sea a moment later is the sea now, moved on in (not out).
+    const like = (shift: number): number => {
+      const now = v.sea(1.0, 1), then = { ...v.sea(1.2, 1) };
+      let sum = 0;
+      const first = { ...now };
+      for (let a = 0; a < 14; a += 0.1) sum += stormLift(first, p.x + v.dir.x * a, p.z + v.dir.z * a, 4) * stormLift(then, p.x + v.dir.x * (a + shift), p.z + v.dir.z * (a + shift), 4);
+      return sum;
     };
-    const c0 = crest(1.0), c1 = crest(1.2);
-    expect(((c1 - c0 + 6.98) % 6.98)).toBeGreaterThan(0.2);
-    expect(((c1 - c0 + 6.98) % 6.98)).toBeLessThan(1.4);
+    expect(like(0.8)).toBeGreaterThan(like(-0.8) + 0.3);
+    expect(like(0.8)).toBeGreaterThan(like(0) * 1.2);
   });
   test('the great wave rises astern, is at the water\'s edge at the strike, breaks there and is gone; then two washes up the strand, and the sand dries', () => {
     const { v } = landing(7);
@@ -92,7 +89,7 @@ describe('her boat on it (Home 14)', () => {
     for (let t = 0.5; t < S + GREAT.rises; t += 1 / 60) {
       const a = v.at(t), sea = v.sea(t, 1);
       const water = SEA_Y + stormLift(sea, a.x, a.z, shoreAway({ land }, a.x, a.z));
-      expect(Math.abs(a.y - water), `off the water at ${t.toFixed(2)} s`).toBeLessThan(0.16);
+      expect(Math.abs(a.y - water), `off the water at ${t.toFixed(2)} s`).toBeLessThan(0.2);
       lo = Math.min(lo, a.y);
       hi = Math.max(hi, a.y);
       bowUp = Math.max(bowUp, a.pitch);

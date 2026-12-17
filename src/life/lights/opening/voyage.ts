@@ -188,9 +188,9 @@ export function voyageOf(c: Course, w: VoyageWorld, wreck: { x: number; y: numbe
     const slope = (hb - ha) / (2 * R);
     // (Lying on the sand she lies as the wreck lies: its own trim, and heeled over as the water leaves her.)
     const wantPitch = Math.atan((sb - sa) / (2 * R)) * 0.9 + wreck.pitch * held(gm, wm) * held(ga, wa);
-    const wantRoll = lerp(Math.atan((hl - hr) / (2 * HALF_BEAM)) * 0.75, wreck.roll, ease((gm - wm - 0.02) / 0.2) * held(ga, wa) * (1 - 0.55 * wash));
+    const wantRoll = lerp(Math.atan((hl - hr) / (2 * HALF_BEAM)) * 1.0, wreck.roll, ease((gm - wm - 0.02) / 0.2) * held(ga, wa) * (1 - 0.55 * wash));
     // Her hull on its springs: quick in heave, a little slower in pitch, slow and loose in roll.
-    const ky = lerp(60, 140, aground), cy = lerp(9, 20, aground);
+    const ky = lerp(120, 140, aground), cy = lerp(14, 20, aground);
     vy += (ky * (wantY - y) - cy * vy) * STEP;
     y += vy * STEP;
     vp += (42 * (wantPitch - pitch) - 6.4 * vp) * STEP;
@@ -209,7 +209,8 @@ export function voyageOf(c: Course, w: VoyageWorld, wreck: { x: number; y: numbe
     v = Math.max(0, v + a * STEP);
     s = Math.min(c.length, s + v * STEP);
     // Her head follows her course; taken by the wave she slews, to lie as the wreck lies.
-    const slew = ease((s - breakS) / Math.max(0.5, c.length - breakS));
+    // (From a way off the edge: the wave has her quarter and she begins to broach.)
+    const slew = ease((s - (breakS - 2.5)) / Math.max(0.5, c.length - breakS + 2.5));
     const wantYaw = p.yaw + turn(p.yaw, wYaw(p.yaw)) * slew;
     yaw += turn(yaw, wantYaw) * Math.min(1, STEP * 7);
     T.s[i] = s;
