@@ -9,6 +9,7 @@
 // `lost` (a bitmask of masts, fore 1, main 2, mizzen 4) leaves a mast shot away as a splintered stump.
 // (Fighting 16) The Red Sails' brig too (rig.ts RED_LOOK): two masts, dark wood with red upper works over a cream band
 // and its one row of black ports; `lost` 2 its mainmast shot away.
+// (World 13) The Iron Fleet's ironclad and turret ship too (rig.ts IRON_LOOK, drawn by ./ironclad.ts).
 //
 // Frame: afloat, +Z the bow.
 
@@ -18,7 +19,8 @@ import { PALETTE, RAMPS } from '@/style/palette';
 import { drawShipHull, sidePanel, wale } from './hull';
 import { drawMast, line, lantern, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
-import { GREY_LOOK, isGreyLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
+import { drawIronclad } from './ironclad';
+import { GREY_LOOK, isGreyLook, isIronLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
 
 /** Her gun ports' stations along her and the two decks' heights (hull frame). */
 export const FRIGATE_PORTS = { t: [0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76], decks: [0.24, 0.5] } as const;
@@ -110,7 +112,9 @@ export default definePart({
     const b = ctx.mesh();
     const grey = isGreyLook(look) ? (look === GREY_LOOK.line ? 'line' : 'frigate') : undefined;
     const lost = Math.round(item.params?.lost ?? 0);
-    drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : {});
+    // (World 13) The Iron Fleet's ironclads and turret ships (./ironclad.ts).
+    if (isIronLook(look)) drawIronclad(b, rigOf('frigate', look), shipPaint(look, 'galleon'), look, lost);
+    else drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : {});
     return { mesh: b.build(), animated: true };
   },
 });

@@ -89,6 +89,8 @@ export interface FoeArms {
    * along its keel from the ring's as its gun stands from its middle. Left out: one.
    */
   volley?: number;
+  /** (World 13) Hits a ball of it does when it strikes her (the Iron City's guns, the Iron Fleet's). Left out: one. */
+  power?: number;
 }
 
 /** `drift`: the duel leaves it be; `hold`: keeps its place, turns its side to her; `hunt`: closes on her, then turns its side. */
@@ -228,10 +230,12 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
   // (Platform 17b: no lists made to check them; every foe is made again for each listing, many times a frame.)
   if (!(reach > 0 && lay > 0 && wait > 0 && reload > 0)) return null;
   const volley = Math.floor(finite(a.volley, 1));
+  // (World 13) Hits a ball does, kept only when it is more than one.
+  const power = Math.min(6, Math.max(1, Math.floor(finite(a.power, 1))));
   const h = f.home;
   const home = h && typeof h === 'object' && Number.isFinite(h.x) && Number.isFinite(h.z) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
   return {
-    armed: volley > 1 ? { reach, lay, wait, reload, volley: Math.min(12, volley) } : { reach, lay, wait, reload },
+    armed: { reach, lay, wait, reload, ...(volley > 1 ? { volley: Math.min(12, volley) } : {}), ...(power > 1 ? { power } : {}) },
     boards: f.boards === true,
     moves: MOVES.includes(f.moves as FoeMoves) ? f.moves! : 'drift',
     home,
@@ -308,7 +312,7 @@ interface Made {
   owner: string;
   id: unknown; x: unknown; z: unknown; r: unknown; hits: unknown; taken: unknown; afloat: unknown; heading: unknown;
   long: unknown; beam: unknown; muzzle: unknown; prefer: unknown; boards: unknown; moves: unknown; speed: unknown;
-  armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown;
+  armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown;
   home: unknown; hx: unknown; hz: unknown; hr: unknown;
 }
 const made = new WeakMap<FoeClaim, Made>();
@@ -320,7 +324,7 @@ function said(f: FoeClaim, foe: Foe, owner: string): Made {
     foe, owner,
     id: f.id, x: f.x, z: f.z, r: f.r, hits: f.hits, taken: f.taken, afloat: f.afloat, heading: f.heading,
     long: f.long, beam: f.beam, muzzle: f.muzzle, prefer: f.prefer, boards: f.boards, moves: f.moves, speed: f.speed,
-    armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley,
+    armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley, power: a?.power,
     home: f.home, hx: h?.x, hz: h?.z, hr: h?.r,
   };
 }
@@ -331,7 +335,7 @@ function same(m: Made, f: FoeClaim, owner: string): boolean {
   if (m.afloat !== f.afloat || m.heading !== f.heading || m.long !== f.long || m.beam !== f.beam || m.muzzle !== f.muzzle) return false;
   if (m.prefer !== f.prefer || m.boards !== f.boards || m.moves !== f.moves || m.speed !== f.speed || m.armed !== f.armed || m.home !== f.home) return false;
   const a = f.armed && typeof f.armed === 'object' ? f.armed : null;
-  if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley)) return false;
+  if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley || m.power !== a.power)) return false;
   const h = f.home && typeof f.home === 'object' ? f.home : null;
   return !h || (m.hx === h.x && m.hz === h.z && m.hr === h.r);
 }

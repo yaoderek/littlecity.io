@@ -28,26 +28,16 @@
 
 import type { Wonder } from '@/world/big/wonders';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
+import { boomCells, chimneys, deg, GATE_TOP, GATE_X, inMouth, MOUTH, MX, MZ, onAvenue, R, rOf } from './iron-city.plan';
+
+export { boomCells, chimneys, ironRing, MOUTH, MX, MZ, R } from './iron-city.plan';
 
 /** Its map (the chart's slot, @/world/big/chart). */
 export const ACROSS = 120;
-/** The city's middle (own-map columns): the spire's middle column. */
-export const MX = 62, MZ = 60;
-/**
- * Radii from the middle (columns): the plateau's edge (the inner wall stands on it, INNER0 to INNER1), the lower
- * city's terraces (TER1, TER2, the quay to SHORE), the lagoon, the breakwater (MOLE0 to MOLE1) and its wall on it
- * (WALL0 to WALL1, the bastions centred on BASTION).
- */
-export const R = { INNER0: 20.5, INNER1: 22.5, TER1: 25.5, TER2: 28.5, SHORE: 31.5, MOLE0: 44.6, WALL0: 45.6, WALL1: 47.6, BASTION: 46.6, MOLE1: 49.2 } as const;
 /** Levels: the plateau, the two terraces, the quay; the breakwater; the outer wall's walk; its bastions' tops. */
 const PLATEAU = 13, T1 = 9, T2 = 5, QUAY = 2, MOLE = 6, WALK = 9, OUT_BASTION = 12;
 /** The inner wall's walk and its bastions' tops (a gun stands on each). */
 const INNER_WALK = 18, IN_BASTION = 21;
-/** The mouth: open water where |z - MZ - 0.5| < MOUTH on the west side; the boom's column (x). */
-export const MOUTH = 3;
-export const BOOM_X = MX - 48;
-/** The gate towers' columns (x0..x1) and their top; the gun on each stands on that top. */
-const GATE_X = [MX - 50, MX - 45] as const, GATE_TOP = 21;
 /** The outer bastions' bearings (degrees: 0 east, 90 south; the mouth is at 180) and the inner bastions'. */
 const OUT_BEARINGS = [0, 30, 60, 90, 120, 150, 210, 240, 270, 300, 330] as const;
 const IN_BEARINGS = [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5] as const;
@@ -69,46 +59,6 @@ const MANOR = 4, COPPER = 5, TUDOR = 3;
 export const version = 1;
 
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const rOf = (x: number, z: number): number => Math.hypot(x - MX, z - MZ);
-const deg = (x: number, z: number): number => ((Math.atan2(z - MZ, x - MX) * 180) / Math.PI + 360) % 360;
-const inMouth = (x: number, z: number): boolean => x < MX && Math.abs(z - MZ) <= MOUTH - (z > MZ ? 1 : 0) && rOf(x, z) > R.SHORE + 4;
-/** The four avenues up the terraces: three columns wide along the axes through the middle. */
-const onAvenue = (x: number, z: number): boolean => Math.abs(x - MX) <= 1 || Math.abs(z - MZ) <= 1;
-
-/** Which of the city's guns stands at (x, z) of its own map: the gate towers', the outer wall's or the inner ring's. */
-export function ironRing(x: number, z: number): 'gate' | 'wall' | 'inner' {
-  const d = rOf(x, z);
-  if (d < (R.INNER1 + R.SHORE) / 2) return 'inner';
-  return x <= GATE_X[1] && Math.abs(z - MZ) <= MOUTH + 6 ? 'gate' : 'wall';
-}
-
-/** The boom across the mouth (own-map columns): where it lies; the siege blows these apart. */
-export function boomCells(): { x: number; z: number }[] {
-  const out: { x: number; z: number }[] = [];
-  for (let z = MZ - MOUTH; z <= MZ + MOUTH - 1; z++) out.push({ x: BOOM_X, z });
-  return out;
-}
-
-/** The works' chimneys (own-map columns and the level of each top): where the city's smoke rises. */
-export function chimneys(): { x: number; z: number; top: number }[] {
-  return CHIMNEYS.map(([b, r, h]) => {
-    const a = (b * Math.PI) / 180;
-    const x = Math.round(MX + Math.cos(a) * r), z = Math.round(MZ + Math.sin(a) * r);
-    return { x, z, top: h };
-  });
-}
-/** Bearing, radius and top level of each chimney (on the terraces, away from the avenues). */
-const CHIMNEYS: readonly (readonly [number, number, number])[] = [
-  [20, 24, 19],
-  [62, 27, 16],
-  [118, 24, 20],
-  [152, 27, 16],
-  [205, 24, 19],
-  [242, 27, 15],
-  [298, 24, 20],
-  [332, 27, 16],
-];
-
 /** The land's level: sea, the breakwater with its mouth, the lagoon, the quay, two terraces and the plateau. */
 function levelOf(x: number, z: number): number {
   const d = rOf(x, z);

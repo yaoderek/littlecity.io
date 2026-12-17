@@ -1,0 +1,222 @@
+// The siege of the Iron City as it is seen (World 13), from its rules (./iron-city.rules.ts) and nothing else.
+//
+//   the boom      when its rules say the boom is down, each of its timbers still standing goes up in the one blast
+//                 (the Free game's mischief blast, the cannonball's own), one after another across the mouth, BOOM_GAP
+//                 seconds apart: the way in is open (rubble on the water bars nothing). A reloaded save whose boom is
+//                 down and its timbers already rubble does nothing.
+//   the smoke     the city's works' chimneys smoke while she is within SMOKE_NEAR columns of the city: a soft puff from
+//                 each chimney top every SMOKE seconds, drifting downwind (the steamers' own puff, src/life/ships/tug.ts).
+//   the Missions  the siege's first step not done, with its hint (the logbook's hook: shown in the Missions ashore and
+//                 at the helm, its hint tucked with them): breach the outer wall (the gate towers' guns, n of m), sink
+//                 the ironclads (n of m), silence the inner ring (n of m), light the Iron Light. Leads while she is near.
+//   the hand      the first time she sights the city at the helm, the guide's hand points at the gate towers for HAND
+//                 seconds (the lookout towers' glove, ../towers/towers.show.ts).
+//   the words     her first sight of the city (the helm's caption, and its hint on the passing line), the boom going,
+//                 the treasury and the iron plate when the Iron Light is lit. (Its conquest is the conquest's own.)
+
+import { CELL_H, key } from '@/core/grid';
+import type { World } from '@/core/world';
+import type { EyePose } from '@/render/api';
+import { contentOf } from '@/empire/lights/shared/content';
+import { defineSystem, type LifeStage } from '@/life/api';
+import { mischiefOf } from '@/life/mischief/director';
+import { steamerSmoke } from '@/life/ships/tug';
+import { PALETTE, RAMPS } from '@/style/palette';
+import { ruinStage } from '@/world/damage';
+import { chimneys, GATE_TOP, GATE_X, MZ } from '../../wonders/iron-city.plan';
+import { empireOf } from '../../empire';
+import { eyeToScreen } from '../../sea/eye';
+import { sayAtSea, seaOf } from '../../sea/show';
+import { passLine } from '../../tag/passing';
+import { addTodos } from '../../todo';
+import { appView } from '../../view';
+import { lookingFrom } from '../sight';
+import lines from './iron-city.lines';
+import siege, { SIEGE, type Siege, type SiegeTold } from './iron-city.rules';
+
+/** Seconds between the boom's timbers going up; the blast's power (her cannonball's). */
+const BOOM_GAP = 0.28, BOOM_POWER = 1.5;
+/** Seconds between a chimney's puffs; within this many columns of the city's middle only. */
+const SMOKE = 1.7, SMOKE_NEAR = 160;
+/** Seconds the hand points at the gate. */
+const HAND = 14;
+/** Seconds a said line stays. */
+const SAY = 6;
+
+interface State {
+  stage: LifeStage;
+  world: World | null;
+  seenTold: WeakSet<SiegeTold>;
+  /** The boom's timbers still to blow, and seconds to the next. */
+  blowing: { x: number; z: number }[];
+  blowIn: number;
+  smoke: number[];
+  hand: { el: HTMLElement; t: number } | null;
+  handDone: boolean;
+  untodo: (() => void) | null;
+  later: { in: number; text: string; ui: string; life: number }[];
+}
+
+const GLOVE =
+  `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="${PALETTE.ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` +
+  `<path d="M15.4 4.2 L33.6 4.4 L33.2 10.6 L15.6 10.4 Z" fill="${RAMPS.roof[1]}"/>` +
+  `<path d="M16 10.6 L33 10.8 Q37.6 17.4 35.6 24.8 Q33.6 30.4 27.8 30.6 L26.2 30.4 L26.2 41.8 Q26 45.6 22.8 45.6 Q19.6 45.6 19.6 41.8 L19.6 29.6 Q14.2 28.6 13.4 23.2 Q9.6 21.4 11.4 17.4 Q13.4 14.8 16.4 16.8 Z" fill="${PALETTE.white}"/>` +
+  `<path stroke-width="1.2" d="M26.4 24.6 Q30.6 25.8 35 23.6 M26.8 19.4 Q31 20.8 35.8 18.6 M16.4 16.8 Q16.8 20.6 19.6 22.6 M19.6 29.6 L19.6 25.6"/></svg>`;
+
+function caption(stage: LifeStage, text: string): void {
+  const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
+  if (seaOf(stage)?.voyage.helm && helm?.announce) helm.announce(text);
+  else sayAtSea({ ui: 'iron-city', text, x: 0, y: 0, z: 0, life: SAY }, stage);
+}
+
+function sayTold(st: State, api: Siege): void {
+  for (const tl of api.told) {
+    if (st.seenTold.has(tl)) continue;
+    st.seenTold.add(tl);
+    if (tl.what === 'seen') {
+      caption(st.stage, lines.line('iron-city.first'));
+      passLine(st.stage, { key: 'iron-city:hint', text: lines.line('iron-city.first-hint'), life: 8 });
+    } else if (tl.what === 'boom') {
+      st.blowing = [...api.boomAt()];
+      st.blowIn = 0.6;
+      st.later.push({ in: 1.2, text: lines.line('iron-city.boom'), ui: 'iron-city', life: SAY });
+    } else if (tl.what === 'won') {
+      st.later.push({ in: 2.5, text: lines.line('iron-city.treasury'), ui: 'iron-city', life: 7 });
+      if ((tl.n ?? 0) > 0) st.later.push({ in: 5, text: lines.line('iron-city.plate'), ui: 'iron-city-plate', life: 8 });
+    }
+  }
+}
+
+/** Blows the boom's timbers that still stand, one after another (a save whose boom is down finds them rubble). */
+function blowBoom(st: State, api: Siege, dt: number): void {
+  const w = st.world;
+  if (!st.blowing.length) {
+    // (A save reloaded with the boom down: any timber still whole is blown at once, quietly, one at a time.)
+    if (!api.boomHolds() && w) {
+      const left = api.boomAt().filter((b) => {
+        const blk = w.blocks.get(key(Math.floor(b.x), 0, Math.floor(b.z)));
+        return !!blk && ruinStage(blk.ruin) < 3;
+      });
+      if (left.length) [st.blowing, st.blowIn] = [left, 0];
+    }
+    return;
+  }
+  st.blowIn -= dt;
+  if (st.blowIn > 0) return;
+  st.blowIn = BOOM_GAP;
+  const b = st.blowing.shift()!;
+  mischiefOf(st.stage).blastNow([b.x, CELL_H * 0.5, b.z], BOOM_POWER);
+}
+
+/** The works' chimneys smoke while she is near. */
+function smoke(st: State, api: Siege, dt: number, wind: (x: number, z: number) => { dirX: number; dirZ: number; strength: number }): void {
+  const c = api.city;
+  const b = lookingFrom(st.stage);
+  if (!c || !b || Math.hypot(b.x - c.x, b.z - c.z) > SMOKE_NEAR) return;
+  chimneys().forEach((ch, i) => {
+    st.smoke[i] = (st.smoke[i] ?? (i * 0.41) % SMOKE) - dt;
+    if (st.smoke[i]! > 0) return;
+    st.smoke[i] = SMOKE;
+    const x = c.x0 + ch.x + 0.5, z = c.z0 + ch.z + 0.5;
+    const w = st.world;
+    // (A chimney blasted to rubble smokes no more.)
+    const top = w?.blocks.get(key(c.x0 + ch.x, ch.top - 1, c.z0 + ch.z));
+    if (w && (!top || ruinStage(top.ruin) >= 2)) return;
+    steamerSmoke(st.stage, x, ch.top * CELL_H + 0.2, z, 0.55, wind(x, z), 0);
+  });
+}
+
+function drawHand(st: State, api: Siege, dt: number): void {
+  const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
+  const voyage = seaOf(st.stage)?.voyage;
+  const view = appView();
+  const eye = (view?.getEyeCamera?.() as EyePose | null | undefined) ?? null;
+  const c = api.city;
+  if (!c) return;
+  if (!st.hand && !st.handDone && layer && voyage?.helm && api.seen && api.boomHolds()) {
+    const el = document.createElement('div');
+    el.className = 'lc-tutor-hand lc-guide-hand';
+    el.dataset.ui = 'iron-city-hand';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = GLOVE;
+    el.style.pointerEvents = 'none';
+    layer.appendChild(el);
+    st.hand = { el, t: 0 };
+  }
+  const h = st.hand;
+  if (!h) return;
+  h.t += dt;
+  if (h.t > HAND || !api.boomHolds() || !voyage?.helm || !layer) {
+    h.el.remove();
+    st.hand = null;
+    st.handDone = true;
+    return;
+  }
+  // Over the gate tower north of the mouth, its gun's top.
+  const w = view?.canvas?.clientWidth ?? 0, ht = view?.canvas?.clientHeight ?? 0;
+  const top = { x: c.x0 + (GATE_X[0] + GATE_X[1]) / 2 + 0.5, y: (GATE_TOP + 1.6) * CELL_H, z: c.z0 + MZ - 6 };
+  const over = eye ? eyeToScreen(eye, [top.x, top.y, top.z], w, ht) : null;
+  const up = !!over && over[1] < 70;
+  const at = up && eye ? eyeToScreen(eye, [top.x, top.y - 6, top.z], w, ht) : over;
+  const on = !!at && at[0] > 0 && at[0] < w && at[1] > 0 && at[1] < ht;
+  h.el.hidden = !on;
+  h.el.classList.toggle('lc-guide-hand-up', up);
+  if (at && on) h.el.style.transform = `translate(${Math.round(at[0] - 28)}px, ${Math.round(up ? at[1] + 6 : at[1] - 56)}px)`;
+}
+
+/** The Missions' row: the siege's first step not done. */
+function row(api: Siege, near: boolean): { id: string; text: string; picture: 'cannon' | 'lighthouse'; at: { x: number; z: number }; hint: string; lead: boolean }[] {
+  const c = api.city;
+  if (!c || !api.seen) return [];
+  const n = api.counts();
+  const done = (p: [number, number]): number => p[1] - p[0];
+  switch (api.step()) {
+    case 'breach':
+      return [{ id: 'iron-city', text: lines.line('iron-city.breach', { n: done(n.gate), of: n.gate[1] || 2 }), picture: 'cannon', at: api.mouth() ?? c, hint: lines.line('iron-city.breach-hint'), lead: near }];
+    case 'fleet':
+      return [{ id: 'iron-city', text: lines.line('iron-city.fleet', { n: done(n.fleet), of: n.fleet[1] }), picture: 'cannon', at: c, hint: lines.line('iron-city.fleet-hint'), lead: near }];
+    case 'inner':
+      return [{ id: 'iron-city', text: lines.line('iron-city.inner', { n: done(n.inner), of: n.inner[1] || 8 }), picture: 'cannon', at: c, hint: lines.line('iron-city.inner-hint'), lead: near }];
+    case 'light':
+      return [{ id: 'iron-city', text: lines.line('iron-city.light'), picture: 'lighthouse', at: c, hint: lines.line('iron-city.light-hint'), lead: near }];
+    default:
+      return [];
+  }
+}
+
+export default defineSystem<State>({
+  id: 'lights.fighting.iron-city',
+  order: 45,
+  create(ctx) {
+    const st: State = { stage: ctx.stage, world: null, seenTold: new WeakSet(), blowing: [], blowIn: 0, smoke: [], hand: null, handDone: false, untodo: null, later: [] };
+    st.untodo = addTodos(ctx.stage, () => {
+      const e = empireOf(st.stage);
+      const api = e ? contentOf(e, siege) : null;
+      if (!api?.city) return [];
+      const b = lookingFrom(st.stage);
+      return row(api, !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20);
+    });
+    return st;
+  },
+  update(st, dt, signals) {
+    const e = empireOf(st.stage);
+    const api = e ? contentOf(e, siege) : null;
+    for (const l of st.later) l.in -= dt;
+    for (const l of st.later.filter((x) => x.in <= 0)) sayAtSea({ ui: l.ui, text: l.text, x: 0, y: 0, z: 0, life: l.life }, st.stage);
+    st.later = st.later.filter((x) => x.in > 0);
+    if (!api?.city) return;
+    const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
+    if (lc && lc.ironCity !== api) lc.ironCity = api;
+    sayTold(st, api);
+    blowBoom(st, api, dt);
+    smoke(st, api, dt, signals.wind);
+    drawHand(st, api, dt);
+  },
+  sync(st, next) {
+    st.world = next.shape.world;
+  },
+  dispose(st) {
+    st.hand?.el.remove();
+    st.untodo?.();
+  },
+});

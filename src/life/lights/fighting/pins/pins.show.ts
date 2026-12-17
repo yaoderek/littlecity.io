@@ -150,7 +150,7 @@ export default defineSystem<State>({
     // (2026-12-16) A pin or edge pointer never stands over the helm's corner cards (the patrol's hull bars, the
     // Missions at the helm): it would cover their words.
     const lr = layer.getBoundingClientRect();
-    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="grey-navy-card"], [data-ui="red-pair-card"], [data-ui="helm-missions"]')]
+    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="grey-navy-card"], [data-ui="red-pair-card"], [data-ui="iron-fleet-card"], [data-ui="helm-missions"]')]
       .filter((c) => !c.hidden && c.offsetParent !== null)
       .map((c) => c.getBoundingClientRect());
     const covered = (x: number, y: number): boolean => cards.some((r) => x >= r.left - lr.left - 14 && x <= r.right - lr.left + 14 && y >= r.top - lr.top - 24 && y <= r.bottom - lr.top + 14);
