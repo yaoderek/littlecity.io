@@ -27,10 +27,15 @@ import { watersOf, type Waters } from '@/life/lights/sea/life/waters';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { appView, capFor, rough } from '@/life/lights/view';
-import { arc, clamp01, easeInOut, easeOut } from '@/life/motion/ease';
+import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
-import { fishShadowMesh, flyingGullMesh, shoalMesh } from '@/parts/lights/finds';
-import { boilMesh, floatsMesh, haulMesh, leapMesh } from './fishing.meshes';
+import { onTwos } from '@/life/motion/twos';
+import { fishShadowMesh, shoalMesh } from '@/parts/lights/finds';
+import { fishMesh } from '@/life/lights/sea/life/sealife.meshes';
+import { SeaGull } from '@/life/lights/sea/life/seabirds';
+import { splash } from '@/life/lights/sea/life/splash';
+import { Fx } from '@/life/lights/sea/acts/gun.show';
+import { boilMesh, FISH_LOOK, floatsMesh, haulMesh } from './fishing.meshes';
 import lines from './fishing.lines';
 import fishing, { CATCHES, type Catch } from './fishing.rules';
 import { hasNet } from './net';
@@ -49,13 +54,14 @@ interface Drawn {
   /** The water boiling with fish, its two drawings shown in turn. */
   boil: [InstanceHandle, InstanceHandle];
   shadows: InstanceHandle[];
-  leapers: { h: InstanceHandle; t: number; next: number; a: number }[];
-  gulls: InstanceHandle[][];
+  leapers: { h: InstanceHandle; t: number; next: number; a: number; y: number }[];
+  gulls: SeaGull[];
   /** 0 thin to 1 full, eased as it is fished or comes back. */
   full: number;
 }
 
 interface State {
+  fx: Fx;
   stage: LifeStage;
   seed: number;
   waters: Waters | null;
@@ -96,17 +102,18 @@ function make(st: State, r: Resident, fish: Catch): Drawn {
     wash: s.spawnMesh(shoalMesh(), HIDDEN),
     boil: [s.spawnMesh(boilMesh(0), HIDDEN), s.spawnMesh(boilMesh(1), HIDDEN)],
     shadows: Array.from({ length: 4 }, () => s.spawnMesh(fishShadowMesh(), HIDDEN)),
-    leapers: rough() ? [] : Array.from({ length: 3 }, (_, i) => ({ h: s.spawnMesh(leapMesh(fish), HIDDEN), t: -1, next: 0.3 + i * 0.6, a: 0 })),
-    gulls: Array.from({ length: 3 }, () => [s.spawnMesh(flyingGullMesh(0), HIDDEN), s.spawnMesh(flyingGullMesh(1), HIDDEN)]),
+    leapers: rough() ? [] : Array.from({ length: 3 }, (_, i) => ({ h: s.spawnMesh(fishMesh(fish, FISH_LOOK[fish][0], FISH_LOOK[fish][1]), HIDDEN), t: -1, next: 0.3 + i * 0.6, a: 0, y: 0 })),
+    gulls: Array.from({ length: 3 }, (_, i) => new SeaGull(s, Math.floor(r.r * 1e6) + i * 7919, i, 3)),
     full: 1,
   };
 }
 
 function drop(d: Drawn): void {
-  for (const h of [d.wash, ...d.boil, ...d.shadows, ...d.leapers.map((l) => l.h), ...d.gulls.flat()]) h.release();
+  for (const h of [d.wash, ...d.boil, ...d.shadows, ...d.leapers.map((l) => l.h)]) h.release();
+  for (const g of d.gulls) g.release();
 }
 
-function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): void {
+function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean, boat: { x: number; z: number }): void {
   const { x, z } = d.r;
   const ph = d.r.r * 40;
   d.full += ((thin ? 0 : 1) - d.full) * Math.min(1, dt * 0.8);
@@ -138,32 +145,31 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): vo
       }
       continue;
     }
-    l.t += dt / 0.75;
+    // A leap: out of the boil in a quick arc, nose up, over and nose down, its body flicking (on twos) as it goes.
+    const was = l.t;
+    l.t += dt / 0.8;
     const r = 0.4 + 0.9 * ((l.a * 7.3) % 1);
     const yaw = l.a + Math.PI / 2;
-    const px = x + Math.cos(l.a) * r + Math.sin(yaw) * (l.t - 0.5) * 0.6, pz = z + Math.sin(l.a) * r + Math.cos(yaw) * (l.t - 0.5) * 0.6;
+    const run = 1.0;
+    const px = x + Math.cos(l.a) * r + Math.sin(yaw) * (l.t - 0.5) * run, pz = z + Math.sin(l.a) * r + Math.cos(yaw) * (l.t - 0.5) * run;
     if (l.t >= 1) {
       l.t = -1;
       l.next = 0.4 + rand(st.seed, 'fishing', d.r.id, 'next', i, Math.floor(t)) * 1.2;
-      wakeRing(st.stage, px, pz, 0.08, 1.8, 0.6);
+      splash(st.fx, st.stage, px, pz, 0.2);
       l.h.setMatrix(HIDDEN);
       continue;
     }
-    if (l.t < dt / 0.75 + 1e-6) wakeRing(st.stage, px, pz, 0.07, 1.6, 0.5);
-    l.h.setMatrix(fly(px, SEA_Y - 0.05 + arc(l.t) * 0.6, pz, yaw, (0.5 - l.t) * 2.4, 0, 1.5, M));
+    if (was <= 0) wakeRing(st.stage, px, pz, 0.08, 1.8, 0.6);
+    const high = 0.62 * 4 * l.t * (1 - l.t);
+    const pitch = Math.atan2(0.62 * 4 * (1 - 2 * l.t), run);
+    const flick = 0.3 * Math.sin(onTwos(t, i * 0.37) * 22 + i);
+    l.h.setMatrix(fly(px, SEA_Y - 0.06 + high, pz, yaw + flick, pitch, flick * 0.8, 1.5, M));
   }
-  // Gulls wheeling over it while it is full; climbing away as it thins.
-  const beat = Math.floor(t * 4) % 2;
-  d.gulls.forEach((g, i) => {
-    const sp = (0.5 - i * 0.08) * (d.r.r > 0.5 ? 1 : -1);
-    const a = ph + i * 2.1 + t * sp;
-    const rad = 1.3 + i * 0.55;
-    const y = SEA_Y + 1.7 + i * 0.45 + (1 - k) * 6;
-    const m = fly(x + Math.cos(a) * rad, y + 0.15 * Math.sin(a * 2), z + Math.sin(a) * rad, Math.atan2(-Math.sin(a), Math.cos(a)) + (sp > 0 ? 0 : Math.PI), 0, 0.25 * Math.sign(sp), 1.8, M);
-    const show = k > 0.15;
-    g[(beat + i) % 2]!.setMatrix(show ? m : HIDDEN);
-    g[1 - ((beat + i) % 2)]!.setMatrix(HIDDEN);
-  });
+  // The Free game's gulls wheeling over it while it is full; climbing away as it thins.
+  for (const g of d.gulls) {
+    if (k > 0.15) g.wheel(x, z, dt, { sits: false, lift: (1 - k) * 6, wide: 0.8, over: boat }, rough());
+    else g.hide();
+  }
 }
 
 function showPill(st: State, text: string, x: number, z: number): void {
@@ -218,6 +224,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage,
       seed: ctx.seed,
+      fx: new Fx(ctx.stage),
       waters: null,
       from: null,
       spots: spotsOf(ctx.seed),
@@ -246,6 +253,7 @@ export default defineSystem<State>({
     st.waters = terrain.shelf ? watersOf(terrain) : null;
   },
   update(st, dt, signals) {
+    st.fx.step(dt);
     movePill(st, dt);
     const empire = empireOf(st.stage);
     const rules = empire ? contentOf(empire, fishing) : null;
@@ -280,7 +288,7 @@ export default defineSystem<State>({
     st.untodo ??= addTodos(st.stage, () =>
       st.first && rules.caught === 0 ? [{ id: 'fishing-first', text: lines.line('fishing.row'), picture: 'town-harbour', at: { x: Math.floor(st.first.x), z: Math.floor(st.first.z) }, hint: lines.line('fishing.hint') }] : [],
     );
-    for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id));
+    for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id), v.boat);
     // Is she in one?
     let inside: Drawn | null = null;
     for (const d of st.drawn.values()) if (Math.hypot(d.r.x - boat.x, d.r.z - boat.z) <= SPOTS.radius && !rules.thin(d.r.id)) inside = d;
@@ -350,6 +358,7 @@ export default defineSystem<State>({
   },
   dispose(st) {
     for (const d of st.drawn.values()) drop(d);
+    st.fx.release();
     st.floats?.release();
     for (const h of Object.values(st.hauls)) h?.release();
     st.pill?.el.remove();

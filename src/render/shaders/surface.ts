@@ -456,15 +456,18 @@ vec3 seaWild(vec3 c, vec2 xz){
     c *= 1.0 - rough * 0.32 * trough;
     c = mix(c, c * 1.32, rough * 0.55 * crest);
     // White water breaking along the face of each crest, in ragged lengths; spindrift streaked along the wind.
-    float front = sin(ph - 0.45);
-    // (Each length a tapered stroke along its crest, about four columns long; one in two of them breaking.)
-    float wave = floor(ph / 6.2831853);
+    // (Look 03: each a thin crisp line just down the face of its crest, a quarter of a column at its thickest. It
+    // was measured on the swell's sine, which is flat at its top: the strokes came out blocks two columns wide.)
+    float off = ph - 2.02;
+    float wave = floor(off / 6.2831853 + 0.5);
+    float from = abs(off - wave * 6.2831853);
     float seg = aside * 0.24 + wave * 3.1, su = fract(seg);
     float on = step(0.62, h1(vec2(floor(seg), wave)));
     float taper = sin(su * 3.14159);
-    float brk = on * (1.0 - smoothstep(0.0, 0.025 + 0.06 * taper * taper, 1.0 - front)) * smoothstep(0.15, 0.4, taper) * 0.8;
-    float streak = smoothstep(0.74, 0.92, n2(vec2(aside * 0.9, along * 0.12 - uTime * 0.3))) * 0.4 * (0.35 + 0.65 * crest);
-    gWildFoam = max(gWildFoam, rough * max(brk, streak) * fade(0.4));
+    float wide = 0.02 + 0.1 * taper * taper;
+    float brk = on * (1.0 - smoothstep(wide * 0.75, wide, from)) * step(0.1, taper) * 0.85;
+    // (Look 03: the spindrift is gone. It was smoothed noise, and lay on the swells as pale blurred blocks.)
+    gWildFoam = max(gWildFoam, rough * brk * fade(0.4));
     gWildCalm = 1.0 - rough * 0.6;
   }
   // Whirlpools: the water turning round and in, the bowl darkening to its eye.
@@ -494,8 +497,12 @@ vec3 seaWild(vec3 c, vec2 xz){
     float arm1 = fract((a + turn * 0.5) * 4.0 / 6.2831853 + wind * 1.35 * p.w + n2(xz * 0.3) * 0.16);
     float arm2 = fract((a + turn * 1.2) * 7.0 / 6.2831853 + wind * 2.1 * p.w + n2(xz * 0.6) * 0.1);
     float w1 = 0.06 + 0.16 * u, w2 = 0.05 + 0.1 * u;
-    float f1 = 1.0 - smoothstep(0.0, w1, min(arm1, 1.0 - arm1) - 0.025);
-    float f2 = 1.0 - smoothstep(0.0, w2, min(arm2, 1.0 - arm2) - 0.02);
+    // (Look 03: each arm a painted stroke with an edge, ragged along its length, over a faint wash of itself. They
+    // were soft all through, and read as airbrushed haze.)
+    float d1 = min(arm1, 1.0 - arm1), d2 = min(arm2, 1.0 - arm2);
+    float rag = 0.75 + 0.5 * n2(vec2(a * 5.0 + turn * 1.5, d * 0.5));
+    float f1 = max(1.0 - smoothstep(w1 * 0.42 * rag, w1 * 0.5 * rag, d1), 0.3 * (1.0 - smoothstep(0.0, w1 * 1.2, d1)));
+    float f2 = 1.0 - smoothstep(w2 * 0.4 * rag, w2 * 0.5 * rag, d2);
     float broken = smoothstep(0.25, 0.55, n2(vec2(a * 2.5 + turn * 0.6, d * 0.7)));
     float arms = max(f1 * (0.6 + 0.4 * broken), f2 * smoothstep(0.3, 0.75, u) * broken * 0.85);
     // Foam thickest in the turning middle; thin at the rim (it fades into the sea), none down the eye.

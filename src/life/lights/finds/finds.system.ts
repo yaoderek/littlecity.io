@@ -43,7 +43,7 @@ import { lampOf, ownTower } from '@/life/lights/lighthouses/slot';
 import { glintMesh } from '@/parts/lights/art';
 import { hearthMesh, smokePuffMesh } from '@/parts/lights/landfall';
 import {
-  BEACON, BEACON_WIDTH, beaconBeamMesh, beaconMesh, bottleMesh, carvedStoneMesh, crateMesh, crowMesh, fallenColumnMesh, firMesh, fishMesh, fishShadowMesh, flyingGullMesh,
+  BEACON, BEACON_WIDTH, beaconBeamMesh, beaconMesh, bottleMesh, carvedStoneMesh, crateMesh, crowMesh, fallenColumnMesh, firMesh, fishShadowMesh,
   ivyMesh, lampMesh, mossMesh, oldArchMesh, pennantMesh, reefCapMesh, reefFootMesh, reefMesh, reefWreckMesh, shoalMesh, templeStepsMesh, wreckCargo,
 } from '@/parts/lights/finds';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
@@ -57,6 +57,8 @@ import { onTwos, Twos } from '../../motion/twos';
 import { puffOpacity } from '../../wind/smoke.behaviour';
 import { coinFrom, riseTo } from '../gold.system';
 import { empireOf } from '../empire';
+import { SeaGull } from '../sea/life/seabirds';
+import { fishMesh as leapingFishMesh } from '../sea/life/sealife.meshes';
 import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { appView, capFor, rough } from '../view';
@@ -64,6 +66,8 @@ import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from '
 import { beaconLay, ruinLay, timberTrees, wreckLay, type BeaconLay, type RuinLay, type WreckLay } from './layout';
 import { reefPlaces, rocksOf, type Rock } from './rocks';
 
+/** A shoal's leaping fish: silver, pale beneath. */
+const F_FISH = ['#9fb6c8', '#eef2f2'] as const;
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 const M2 = new Array<number>(16).fill(0);
@@ -120,7 +124,8 @@ interface Shoal {
   jumper: InstanceHandle | null;
   next: number;
   jump: number;
-  gulls: { h: [InstanceHandle, InstanceHandle]; r: number; speed: number; phase: number; h0: number }[];
+  /** The Free game's own gulls, wheeling over it (src/life/lights/sea/life/seabirds.ts). */
+  gulls: SeaGull[];
 }
 
 interface Drawn {
@@ -259,7 +264,7 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     const sh: Shoal = { shadows: [], jumper: null, next: 2 + rand(st.seed, 'jump', f.id) * 2, jump: -1, gulls: [] };
     for (let i = 0; i < capFor(6, 4, 2); i++) sh.shadows.push({ h: stage.spawnMesh(fishShadowMesh(), HIDDEN), r: 0.35 + 0.7 * rand(st.seed, f.id, 'r', i), speed: (0.35 + 0.3 * rand(st.seed, f.id, 's', i)) * (i % 2 ? 1 : -1), phase: rand(st.seed, f.id, 'p', i) * 6.28 });
     for (let i = 0; i < capFor(2, 1, 0); i++) {
-      sh.gulls.push({ h: [stage.spawnMesh(flyingGullMesh(0), HIDDEN), stage.spawnMesh(flyingGullMesh(1), HIDDEN)], r: 1.3 + i * 0.5, speed: 0.45 - i * 0.08, phase: i * 3, h0: 2.0 + i * 0.5 });
+      sh.gulls.push(new SeaGull(stage, hash(st.seed, f.id, 'gull', i), i, 2));
     }
     d.shoal = sh;
     d.top = { x, y: SEA_Y + 2.4, z };
@@ -293,7 +298,10 @@ function release(d: Drawn): void {
     for (const h of [b.tower, b.lamp, b.flag, b.spark, b.beam, b.pool, b.glow, ...b.flames, ...b.keeper, ...b.puffs.map((p) => p.h)]) h?.release();
   }
   if (d.timber) for (const h of d.timber.firs.values()) h.release();
-  if (d.shoal) for (const h of [...d.shoal.shadows.map((s) => s.h), d.shoal.jumper, ...d.shoal.gulls.flatMap((g) => g.h)]) h?.release();
+  if (d.shoal) {
+    for (const h of [...d.shoal.shadows.map((s) => s.h), d.shoal.jumper]) h?.release();
+    for (const g of d.shoal.gulls) g.release();
+  }
   if (d.bottle) {
     d.bottle.h.release();
     d.bottle.glint?.release();
@@ -469,29 +477,22 @@ function drawShoal(st: State, d: Drawn, dt: number): void {
       sh.next = 3 + rand(st.seed, d.find.id, 'next', Math.floor(t)) * 2;
     }
     if (sh.jump >= 0) {
-      sh.jumper ??= st.stage.spawnMesh(fishMesh(), HIDDEN);
+      sh.jumper ??= st.stage.spawnMesh(leapingFishMesh('silver', F_FISH[0], F_FISH[1]), HIDDEN);
       sh.jump += dt / 0.7;
       const k = sh.jump;
       const a = rand(st.seed, d.find.id, 'leap', Math.floor(sh.next * 10)) * 6.28;
       const yaw = a + Math.PI / 2;
       const px = x + Math.cos(a) * 0.5 + Math.sin(yaw) * (k - 0.5) * 0.5, pz = z + Math.sin(a) * 0.5 + Math.cos(yaw) * (k - 0.5) * 0.5;
-      sh.jumper.setMatrix(k >= 1 ? HIDDEN : fly(px, SEA_Y + arc(k) * 0.45, pz, yaw, (0.5 - k) * 2.2, 0, 1.6, M));
+      // (Its nose along its arc: up as it leaves, down as it goes back in.)
+      sh.jumper.setMatrix(k >= 1 ? HIDDEN : fly(px, SEA_Y - 0.05 + 0.5 * 4 * k * (1 - k), pz, yaw, Math.atan2(0.5 * 4 * (1 - 2 * k), 0.7), 0, 1.4, M));
       if (k >= 1) {
         sh.jump = -1;
         fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.3, (q, out) => place(px, SEA_Y + 0.02, pz, 0, 0.2 + q * 0.3, 0.06, 0.2 + q * 0.3, out));
       }
     }
   }
-  // Two gulls wheeling over it, wings beating on twos.
-  const beat = Math.floor(onTwos(t) * 4) % 2;
-  for (const g of sh.gulls) {
-    const a = g.phase + t * g.speed;
-    const px = x + Math.cos(a) * g.r, pz = z + Math.sin(a) * g.r;
-    const yaw = Math.atan2(-Math.sin(a), Math.cos(a)) + (g.speed > 0 ? 0 : Math.PI);
-    const m = fly(px, SEA_Y + g.h0 + 0.15 * Math.sin(a * 2), pz, yaw, 0, 0.25, 1.8, M);
-    g.h[beat]!.setMatrix(m);
-    g.h[1 - beat]!.setMatrix(HIDDEN);
-  }
+  // Two gulls wheeling over it: the Free game's own.
+  for (const g of sh.gulls) g.wheel(x, z, dt, { sits: false, wide: 0.75 }, rough());
 }
 
 function drawBottle(st: State, d: Drawn, dt: number, done: boolean): void {

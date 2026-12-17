@@ -20,25 +20,6 @@ export const FISH_LOOK: Record<Catch, readonly [string, string]> = {
 const TWINE = mixColor(PALETTE.wood, '#e9dcc0', 0.55);
 const CORK = '#c8a06a';
 
-/** A fish leaping, about 0.36 long along +Z, its middle at the origin: its water's colours. */
-export function leapMesh(fish: Catch): MeshData {
-  return cached(`fishing-leap-${fish}`, () => {
-    const [back, belly] = FISH_LOOK[fish];
-    const b = new MeshBuilder({ ink: 'fishing-leap' });
-    b.setPattern(PATTERN.none).setColor(back).setInk('fish');
-    ball(b, 0, 0.01, 0.02, 0.045, 0.05, 0.15, 9, 5);
-    b.tri([0, 0.01, -0.12], [0, 0.09, -0.23], [0, -0.07, -0.23]);
-    b.tri([0, 0.01, -0.12], [0, -0.07, -0.23], [0, 0.09, -0.23]);
-    b.tri([0, 0.05, 0.0], [0, 0.1, -0.06], [0, 0.05, -0.09]);
-    b.tri([0, 0.05, 0.0], [0, 0.05, -0.09], [0, 0.1, -0.06]);
-    b.setColor(belly).setInk('belly');
-    ball(b, 0, -0.018, 0.03, 0.036, 0.03, 0.12, 8, 4);
-    b.setColor(PALETTE.ink).setInk('eye');
-    for (const s of [-1, 1]) ball(b, s * 0.035, 0.02, 0.11, 0.009, 0.009, 0.009, 4, 2);
-    return b.build();
-  });
-}
-
 /** Her net in the water: a ring of cork floats about 1.4 across and the twine between them, lying on the surface. */
 export function floatsMesh(): MeshData {
   return cached('fishing-floats', () => {

@@ -34,7 +34,7 @@ import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { ball, flatRing } from '@/parts/actors/kit';
 import { mound, tube } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
-import { airborne, MIST } from '@/gen/airborne';
+import { MIST } from '@/gen/airborne';
 import { cached } from './art';
 import { LIGHTS_LOOK as E } from './look';
 
@@ -618,39 +618,6 @@ export function fishShadowMesh(): MeshData {
     b.setColor(F.fishShadow).setPattern(MIST).setInk('shadow');
     const pts: Vec3[] = [[0, 0, 0.16], [0.05, 0, 0.04], [0.04, 0, -0.08], [0.07, 0, -0.15], [-0.07, 0, -0.15], [-0.04, 0, -0.08], [-0.05, 0, 0.04]];
     for (let i = 1; i + 1 < pts.length; i++) b.tri(pts[0]!, pts[i + 1]!, pts[i]!, { normals: [up, up, up] });
-    return b.build();
-  });
-}
-
-/** A silver fish leaping, about 0.3 long along +Z, its middle at the origin. */
-export function fishMesh(): MeshData {
-  return cached('finds-fish', () => {
-    const b = new MeshBuilder({ ink: 'finds-fish' });
-    b.setColor(F.fish).setPattern(PATTERN.none).setInk('fish');
-    ball(b, 0, 0, 0.02, 0.04, 0.05, 0.13, 8, 4);
-    b.tri([0, 0, -0.1], [0, 0.07, -0.2], [0, -0.07, -0.2]);
-    b.tri([0, 0, -0.1], [0, -0.07, -0.2], [0, 0.07, -0.2]);
-    return b.build();
-  });
-}
-
-/** A gull in flight, wings up (0) or down (1): white body, grey wings in a shallow V, facing +Z, about 0.5 across. */
-export function flyingGullMesh(beat: number): MeshData {
-  const k = beat ? 1 : 0;
-  return cached(`finds-gull-fly-${k}`, () => {
-    const b = new MeshBuilder({ ink: 'finds-gull-fly' });
-    b.setColor(PALETTE.white).setPattern(airborne(PATTERN.none)).setInk('body');
-    ball(b, 0, 0, 0, 0.035, 0.035, 0.1, 7, 4);
-    b.setColor('#c9ccd3').setInk('wings');
-    const lift = k ? -0.04 : 0.09;
-    for (const s of [-1, 1]) {
-      const root0: Vec3 = [0, 0.01, 0.04], root1: Vec3 = [0, 0.01, -0.04];
-      const elbow: Vec3 = [s * 0.13, 0.02 + lift * 0.6, 0.01], tip: Vec3 = [s * 0.26, lift, -0.04];
-      b.quad(root0, elbow, tip, root1);
-      b.quad(root1, tip, elbow, root0);
-    }
-    b.setColor(PALETTE.yellow).setInk('beak');
-    b.at(compose(translation(0, 0, 0.1), rotationX(Math.PI / 2)), () => b.lathe([[0.012, 0], [0, 0.04]], { segments: 5 }));
     return b.build();
   });
 }
