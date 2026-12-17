@@ -79,13 +79,14 @@ describe("the towns' acts at sea", () => {
     expect(inReach(allActs(), world(e, { x: 90, z: 90.5 })).some((o) => o.act.name === 'hail')).toBe(false);
   });
 
-  it("the net is not offered while a town's act is; away from her it is", () => {
+  // (Sea 29) The old E-cast net at the near shoals is retired: fishing is Life 01's spots with a bought net, never an
+  // act, so a town's act never competes with it.
+  it("no net act is offered beside a town's act, nor away from her", () => {
     const e = empire();
     atSea(e);
-    const near = inReach(allActs(), world(e, { x: 106, z: 90.5 }));
-    expect(near.map((o) => o.act.name)).not.toContain('net');
+    expect(inReach(allActs(), world(e, { x: 106, z: 90.5 })).map((o) => o.act.name)).not.toContain('net');
     useTownsAtSea(null);
-    expect(inReach(allActs(), world(e, { x: 106, z: 90.5 })).map((o) => o.act.name)).toContain('net');
+    expect(inReach(allActs(), world(e, { x: 106, z: 90.5 })).map((o) => o.act.name)).not.toContain('net');
   });
 
   it('E hails her: met by it, the bell and her name, then her lines one at a time over her pier; hailed, nothing more is offered', () => {
