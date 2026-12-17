@@ -41,7 +41,7 @@
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
 import { rand } from '@/core/rand';
-import { craftKey, foeById, goneOf, FOE_HULL, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { GEAR_FX, hitShare, reachMore, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
@@ -277,8 +277,7 @@ export default defineRules<GunBag, Gun>({
       const share = hitShare(s.content.shop, key), shot = shotFxOf(s.content.shop, key);
       return share === 1 && !shot.chain && !shot.fire ? null : { share, ...shot };
     };
-    /** (Sea 29) Foes set burning by her fire shot: until when, and when the next hit of the fire comes (seconds of play). */
-    const burning = new Map<string, { until: number; next: number }>();
+
     /** The long gun's balls a side on a craft (0: none). */
     const longOf = (craft: GunHer['craft']): number => {
       if (craft.kind === 'dinghy') return 0;
@@ -412,7 +411,7 @@ export default defineRules<GunBag, Gun>({
       if (!fx) return;
       const t = s.played;
       if (fx.chain) slowFoe(ctx, id, GEAR_FX.chain.pace, t + GEAR_FX.chain.seconds);
-      if (fx.fire) burning.set(id, { until: t + GEAR_FX.fire.seconds, next: Math.min(burning.get(id)?.next ?? Infinity, t + GEAR_FX.fire.every) });
+      if (fx.fire) burnFoe(ctx, id, GEAR_FX.fire.every, t + GEAR_FX.fire.seconds);
     }
 
     function unfitGun(name: string, lies?: Lying | null, c?: GunHer['craft'] | null): GunUnfit | null {
@@ -483,17 +482,8 @@ export default defineRules<GunBag, Gun>({
         }
         // The balls come down.
         let changed = false;
-        // (Sea 29) The fire on a burning foe: a hit every GEAR_FX.fire.every seconds while it burns.
-        for (const [id, b] of burning) {
-          if (!ids.has(id) || b.until < t - 1e-9) {
-            burning.delete(id);
-            continue;
-          }
-          if (b.next > t) continue;
-          b.next += GEAR_FX.fire.every;
-          strikeFoe(ctx, id);
-          changed = true;
-        }
+        // (Sea 29) The fire on a burning foe (hers or her fleet's fire shot): a hit every GEAR_FX.fire.every seconds.
+        if (burnFoes(ctx, GEAR_FX.fire.every)) changed = true;
         const flying: Ball[] = [];
         for (const b of balls) {
           if (b.lands > t) {
@@ -601,14 +591,7 @@ export default defineRules<GunBag, Gun>({
           const c = asCraft(craft ?? her?.craft);
           return Math.max(LONG.reach, ...armsOf(c).map((g) => g.reach)) + moreOf(c);
         },
-        burning: () => {
-          const out: { id: string; x: number; z: number; left: number }[] = [];
-          for (const [id, b] of burning) {
-            const f = foe(id);
-            if (f) out.push({ id, x: f.x, z: f.z, left: Math.max(0, b.until - s.played) });
-          }
-          return out;
-        },
+        burning: () => burningOf(ctx),
         kinds: GUNS,
         fittedOn: (craft) => armsOf(asCraft(craft ?? her?.craft)).map((g) => g.name),
         unfitGun,

@@ -33,7 +33,8 @@
 // air, reloads and her target are not saved.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { atHelmOf, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { GEAR_FX, hitShare, reachMore, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -930,10 +931,16 @@ export default defineRules<FleetBag, Fleet>({
       const [dx, dz] = directionOf(at.heading);
       return Math.min(...[-HALF, 0, HALF].map((k) => Math.hypot(f.x - at.x - dx * k, f.z - at.z - dz * k)));
     };
+    /** (Sea 29) A ship's key among her upgrades and equipment (`'first'` or her id) from her fleet key (`cog-3`). */
+    const gearKey = (key: string): string => (key === 'first' ? 'first' : key.slice(key.lastIndexOf('-') + 1));
+    /** (Sea 29) Each foe's part of a hit not yet struck by her fleet's heavy shot. */
+    const parts = new Map<string, number>();
     function shoot(key: string, at: { x: number; z: number; heading: number }, foes: Foe[], order: FleetOrder | null, t: number): void {
       const guns = gunsOf(key);
       if (guns <= 0) return;
-      const ok = (f: Foe): 'port' | 'starboard' | null => (reachOf(at, f) <= FLEET_GUN.reach ? sideOn(at, f.x, f.z) : null);
+      // (Sea 29) Her long guns reach further.
+      const reach = FLEET_GUN.reach + reachMore(s.content.shop, gearKey(key));
+      const ok = (f: Foe): 'port' | 'starboard' | null => (reachOf(at, f) <= reach ? sideOn(at, f.x, f.z) : null);
       let foe: Foe | null = null;
       if (order?.kind === 'fire') {
         const f = foes.find((x) => x.id === order.foe);
@@ -1276,7 +1283,14 @@ export default defineRules<FleetBag, Fleet>({
           const hit = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
           falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
           if (hit) {
-            strikeFoe(ctx, b.foe);
+            // (Sea 29) Her equipment: heavy shot counts more (parts add up), chain shot tears sails, fire shot burns.
+            const gk = gearKey(b.ship), fx = shotFxOf(s.content.shop, gk);
+            let now = (parts.get(b.foe) ?? 0) + hitShare(s.content.shop, gk);
+            while (now >= 1 - 1e-9 && strikeFoe(ctx, b.foe)) now -= 1;
+            if (now > 1e-9) parts.set(b.foe, Math.min(1, now));
+            else parts.delete(b.foe);
+            if (fx.chain) slowFoe(ctx, b.foe, GEAR_FX.chain.pace, t + GEAR_FX.chain.seconds);
+            if (fx.fire) burnFoe(ctx, b.foe, GEAR_FX.fire.every, t + GEAR_FX.fire.seconds);
             const g = foeById(ctx, b.foe);
             if (g) takenWas.set(g.id, g.taken);
           }

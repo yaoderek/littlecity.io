@@ -203,6 +203,8 @@ interface Registry {
   lists: Map<string, readonly FoeClaim[]>;
   /** (Sea 29) Foes whose sails chain shot tore: their share of pace, and until when. */
   slow?: Map<string, { share: number; until: number }>;
+  /** (Sea 29) Foes fire shot set burning: until when, and when the fire's next hit comes. */
+  burn?: Map<string, { until: number; next: number }>;
 }
 
 /** A circle of water no gun laid at a ship inside draws tighter than wide (columns). */
@@ -500,6 +502,60 @@ export function paceOf(ctx: Ctx, id: string): number {
     return 1;
   }
   return w.share;
+}
+
+/**
+ * (Sea 29) Fire shot set a foe burning: one more hit every `every` seconds until `until` (seconds of play); a fresh
+ * fire runs on from now. Burned by `burnFoes` (the gun's rules call it each tick). Not saved.
+ */
+export function burnFoe(ctx: Ctx, id: string, every: number, until: number): void {
+  if (!(every > 0) || !Number.isFinite(until)) return;
+  const burn = (registryOf(ctx).burn ??= new Map());
+  const was = burn.get(id);
+  burn.set(id, { until: Math.max(until, was?.until ?? 0), next: Math.min(was?.next ?? Infinity, ctx.s.played + every) });
+}
+
+/** (Sea 29) The fire's hits come (`every` seconds apart); a foe gone or burnt out is let be. True: something struck. */
+export function burnFoes(ctx: Ctx, every: number): boolean {
+  const burn = registryOf(ctx).burn;
+  if (!burn?.size) return false;
+  const t = ctx.s.played;
+  let any = false;
+  for (const [id, b] of burn) {
+    const f = foeById(ctx, id, true);
+    if (!f || b.until < t - 1e-9 || f.taken >= f.hits) {
+      burn.delete(id);
+      continue;
+    }
+    if (b.next > t) continue;
+    b.next += every;
+    any = strikeFoe(ctx, id) || any;
+  }
+  return any;
+}
+
+/** (Sea 29) The foes burning now: where, and seconds of fire left (the drawing's flames). */
+export function burningOf(ctx: Ctx): { id: string; x: number; z: number; left: number }[] {
+  const burn = registryOf(ctx).burn;
+  if (!burn?.size) return [];
+  const out: { id: string; x: number; z: number; left: number }[] = [];
+  for (const [id, b] of burn) {
+    const f = foeById(ctx, id, true);
+    if (f && b.until > ctx.s.played) out.push({ id, x: f.x, z: f.z, left: b.until - ctx.s.played });
+  }
+  return out;
+}
+
+/** (Sea 29) The foes whose sails are torn now: where, and seconds left (the drawing's rags). */
+export function tornOf(ctx: Ctx): { id: string; x: number; z: number; left: number }[] {
+  const slow = registryOf(ctx).slow;
+  if (!slow?.size) return [];
+  const out: { id: string; x: number; z: number; left: number }[] = [];
+  for (const [id, w] of slow) {
+    const f = w.until > ctx.s.played ? foeById(ctx, id, true) : undefined;
+    if (f) out.push({ id, x: f.x, z: f.z, left: w.until - ctx.s.played });
+  }
+  return out;
 }
 
 /** Tells the foes where she is now (the gun's act, at the helm). */
