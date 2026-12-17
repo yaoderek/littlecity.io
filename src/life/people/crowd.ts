@@ -174,6 +174,11 @@ export interface Person {
   leaving: boolean;
   /** Come up out of the water (mischief: off a ship or boat that went down): on their way in at a door. */
   ashore?: boolean;
+  /**
+   * (Platform 27, Empire) Not wanted out of doors any more while their home still stands (the view moved on, or
+   * fewer live there now): they walk home and in at their own door, and are gone, never off into the sea.
+   */
+  retiring?: boolean;
   /** Stop and look (L26): seconds left, and the heading to turn to. */
   startled: number;
   startledFace: number;
@@ -265,6 +270,18 @@ export interface CrowdEvents {
   removed?(person: Person): void;
 }
 
+/** (Platform 27) Seconds after the crowd first sees a town within which the rules' count is the town as it was. */
+const SETTLED_AFTER = 5;
+
+/** A resident the crowd walks (or keeps in, `indoors`): their home, their place in it, their look. */
+interface Wanted {
+  home: StructureId;
+  index: number;
+  look: number;
+  child: boolean;
+  indoors: boolean;
+}
+
 export interface CrowdOptions {
   /** How many residents to run (L21: 60 on a desktop, 30 on a phone). Default PEOPLE.cap. */
   cap?: number;
@@ -287,6 +304,13 @@ export interface CrowdOptions {
   favour?(h: Haunt): number;
   /** The bikes by front doors and their riders (bikes.ts): the cap and the weather; false for none. */
   bikes?: BikeOptions | false;
+  /**
+   * (Platform 27, Empire) Who lives in each home now: a house's structure id → how many of its residents, in the
+   * plan's order, live there (a house not in it has nobody). Null or absent: every resident the plan gives (the
+   * Free game). With it, nobody comes ashore or walks off into the sea: a newcomer to a home is first seen at its
+   * door, and one no longer wanted while the home stands walks home and in. Asked at each sync and `recount`.
+   */
+  households?(): ReadonlyMap<number, number> | null;
 }
 
 export interface Crowd {
@@ -301,6 +325,11 @@ export interface Crowd {
   readonly doors: DoorTable;
   /** The town changed (or is shown for the first time). Does nothing until the dressing has arrived. */
   sync(shape: ShapePlan, dressing: DressingPlan | null, time: TimeSignal): void;
+  /**
+   * (Platform 27) Who lives here chosen again on the graph as it is (no new dressing): `households` changed, or the
+   * view moved. Newcomers come out of their own doors; those no longer wanted go home and in.
+   */
+  recount(time: TimeSignal): void;
   step(dt: number, time: TimeSignal): void;
   /** A block landed in this cell: people near it stop and look (L26). */
   blockLanded(cell: CellKey): void;
@@ -832,6 +861,11 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if (!nav || p.node < 0) return null;
     const part = nav.part[p.node]!;
     const here = nav.nodes[p.node]!.cell;
+    if (p.retiring) {
+      // (Empire) Home and in at their own door, if it can be walked to from here.
+      const own = homeDoor(p);
+      if (own && nav.part[own.node] === part) return { kind: 'leave', node: own.node, haunt: null, door: own, spot: null, face: NaN, pose: 'stand', linger: 0, seat: -1 };
+    }
     // Out of the water already: they go in, not back out to sea.
     const inland = p.ashore === true;
     let best: Haunt | null = null;
@@ -1321,6 +1355,12 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   // ── L50: the scuffle ──────────────────────────────────────────────────
   let inns = new Set<StructureId>();
   let shapeNow: ShapePlan | null = null;
+  /** (Platform 27) The dressing last synced, for `recount`. */
+  let dressingNow: DressingPlan | null = null;
+  /** (Platform 27) How many lived in each home at the last choosing (with `households`): a newcomer past it is new in town. */
+  let livedBefore: ReadonlyMap<number, number> = new Map();
+  /** (Platform 27) When the crowd first saw a town (seconds): the rules' first answer may come a moment after it. */
+  let firstSeenAt = NaN;
   const scuffles = createScuffles({
     people,
     nav: () => nav,
@@ -1844,6 +1884,112 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     };
   };
 
+
+  /**
+   * Who lives here now (L21): the plan's residents in order, up to the cap; with `households` (Empire) only those
+   * living there now. Those who can never leave their house (resident/indoors) are kept, at home, and not counted.
+   */
+  const choose = (shape: ShapePlan, dressing: DressingPlan): { wanted: Map<string, Wanted>; walkers: number; cap: number; living: ReadonlyMap<number, number> | null } => {
+    const cap = opts.cap ?? PEOPLE.cap;
+    const living = opts.households?.() ?? null;
+    const wanted = new Map<string, Wanted>();
+    let walkers = 0;
+    // One world: the walkers are the residents of the homes nearest the middle of the view (../focus.ts).
+    const focus = SIZE_X > MAP_DEFAULT ? lifeFocus() : null;
+    let residents: readonly Actor[] = dressing.actors;
+    if (living) residents = residents.filter((a) => a.type === 'resident' && a.home !== undefined && (((a.params ?? {}) as { index?: number }).index ?? 0) < (living.get(a.home) ?? 0));
+    if (focus) {
+      const far = (a: Actor): number => {
+        const s = a.home === undefined ? undefined : shape.structures.get(a.home);
+        const c = s?.cells[0];
+        return c === undefined ? Infinity : Math.hypot(keyX(c) - focus.x, keyZ(c) - focus.z);
+      };
+      residents = residents.filter((a) => a.type === 'resident').map((a) => [far(a), a] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+      // (Towns, Stage 3: homes beyond the waking reach keep their people in: a town far off is not walked
+      // while nobody sees it. They step out of their doors when the view comes near and the crowd is chosen again.)
+      residents = residents.filter((a) => {
+        const c = a.home === undefined ? undefined : shape.structures.get(a.home)?.cells[0];
+        return c === undefined || !asleepAt(keyX(c), keyZ(c));
+      });
+    }
+    for (const a of residents) {
+      if (a.type !== 'resident' || a.home === undefined) continue;
+      if (a.variant !== 'indoors' && walkers++ >= cap) continue;
+      const params = (a.params ?? {}) as { index?: number; look?: number };
+      wanted.set(a.id, { home: a.home, index: params.index ?? 0, look: params.look ?? 0, child: a.variant === 'child', indoors: a.variant === 'indoors' });
+    }
+    return { wanted, walkers, cap, living };
+  };
+
+  /**
+   * (Platform 27, Empire) One no longer wanted while their home still stands: in their house already (or inside
+   * anywhere), gone at once, unseen; out of doors, home and in at their own door (`retiring`). False when they have no
+   * home to go to (it came down): they leave as anybody does then.
+   */
+  const retire = (p: Person): boolean => {
+    if (!homeDoor(p)) return false;
+    if (p.mode === 'home' || p.mode === 'visit') {
+      remove(p);
+      return true;
+    }
+    p.leaving = true;
+    p.retiring = true;
+    p.want = null;
+    return false;
+  };
+
+  /** A newcomer first seen at their own door (Empire): in their house, out when their stay inside is up. */
+  const settleIn = (p: Person): void => {
+    const door = homeDoor(p);
+    p.mode = 'home';
+    p.visible = false;
+    p.timer = PEOPLE.homeMin + rand(p.seed, 'first-stay') * (PEOPLE.homeMax - PEOPLE.homeMin);
+    if (door) standAt(p, door.node);
+    setHome(p.home, 1);
+  };
+
+  /** Newcomers added, the night owls and the jobs given again (`sync`, `recount`); the newcomers, to be `started`. */
+  const settle = (wanted: Map<string, Wanted>, walkers: number, cap: number): Person[] => {
+    const fresh: Person[] = [];
+    for (const [id, w] of wanted) {
+      const had = byId.get(id);
+      if (had && had.mode !== 'gone') {
+        had.home = w.home;
+        had.shutIn = w.indoors;
+        continue;
+      }
+      const p = makePerson(id, w.home, w.index, w.look, w.child);
+      p.shutIn = w.indoors;
+      people.push(p);
+      byId.set(id, p);
+      fresh.push(p);
+      events.added?.(p);
+    }
+    // The night owls (L25): the lowest ranks, never more than a tenth of the town.
+    const owls = Math.floor(Math.min(walkers, cap) * PEOPLE.nightOut);
+    const ranked = people.filter((p) => p.mode !== 'gone' && !p.leaving && !p.shutIn).sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
+    for (const p of people) p.owl = false;
+    ranked.forEach((p, i) => (p.owl = i < owls));
+    assignJobs();
+    return fresh;
+  };
+
+  /** Where newcomers are first seen: the town about its day (the first sync), ashore (Free), at their door (Empire). */
+  const started = (fresh: readonly Person[], living: ReadonlyMap<number, number> | null, first: boolean, time: TimeSignal): void => {
+    let order = 0;
+    for (const p of fresh) {
+      p.part = time.part;
+      if (first) warmStart(p, time);
+      else if (!living) arriveFromShore(p, order++);
+      // (Empire) New in a home (settlers moved in): first seen at its door. Only come near: about their day already,
+      // at the waking reach's edge, past the view's. The rules' first count, a moment after the page's first
+      // dressing, is the town as it already was: about their day.
+      else if (p.index >= (livedBefore.get(p.home) ?? 0) && time.seconds - firstSeenAt > SETTLED_AFTER) settleIn(p);
+      else warmStart(p, time);
+    }
+    if (living) livedBefore = living;
+  };
+
   const crowd: Crowd = {
     ashore(x, y, z, heading, look) {
       if (!nav) return null;
@@ -1909,6 +2055,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if (!dressing) return;
       now = time;
       const first = nav === null;
+      if (first) firstSeenAt = time.seconds;
       // (Adopted people are carried from the graph they walked on.)
       const old = nav ?? adoptedNav;
       adoptedNav = null;
@@ -1932,33 +2079,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       readHaunts(dressing);
 
       // Who lives here now (L21): the plan's residents in order, up to the cap.
-      const cap = opts.cap ?? PEOPLE.cap;
-      // Those who can never leave their house (resident/indoors) are kept, at home, and are not counted.
-      const wanted = new Map<string, { home: StructureId; index: number; look: number; child: boolean; indoors: boolean }>();
-      let walkers = 0;
-      // One world: the walkers are the residents of the homes nearest the middle of the view (../focus.ts).
-      const focus = SIZE_X > MAP_DEFAULT ? lifeFocus() : null;
-      let residents: readonly Actor[] = dressing.actors;
-      if (focus) {
-        const far = (a: Actor): number => {
-          const s = a.home === undefined ? undefined : shape.structures.get(a.home);
-          const c = s?.cells[0];
-          return c === undefined ? Infinity : Math.hypot(keyX(c) - focus.x, keyZ(c) - focus.z);
-        };
-        residents = dressing.actors.filter((a) => a.type === 'resident').map((a) => [far(a), a] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-        // (Towns, Stage 3: homes beyond the waking reach keep their people in: a town far off is not walked
-        // while nobody sees it. They step out of their doors when the view comes near and the crowd is chosen again.)
-        residents = residents.filter((a) => {
-          const c = a.home === undefined ? undefined : shape.structures.get(a.home)?.cells[0];
-          return c === undefined || !asleepAt(keyX(c), keyZ(c));
-        });
-      }
-      for (const a of residents) {
-        if (a.type !== 'resident' || a.home === undefined) continue;
-        if (a.variant !== 'indoors' && walkers++ >= cap) continue;
-        const params = (a.params ?? {}) as { index?: number; look?: number };
-        wanted.set(a.id, { home: a.home, index: params.index ?? 0, look: params.look ?? 0, child: a.variant === 'child', indoors: a.variant === 'indoors' });
-      }
+      const { wanted, walkers, cap, living } = choose(shape, dressing);
+      dressingNow = dressing;
 
       // Those already here: keep them where they are if the ground under them is still ground.
       for (const p of people) {
@@ -1966,13 +2088,15 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         p.want = null; // it names nodes and doors of the old graph
         const still = wanted.has(p.id);
         if (still && p.leaving) {
-          // Their home is back (an undo): they turn round.
+          // Their home is back (an undo), or they are wanted again on their way in (Empire): they turn round.
           p.leaving = false;
+          p.retiring = false;
           p.fade = 1;
           p.want = null;
           if (p.goal?.kind === 'leave') p.goal = null;
         }
         // A raider (src/life/raid) is nobody's resident: the raid sends them home, not the town's change.
+        if (!still && !p.leaving && !p.raider && living && retire(p)) continue;
         if (!still && !p.leaving && !p.raider) {
           if (p.mode === 'home') {
             // The house came down with them in it: they are standing where its door was.
@@ -2058,37 +2182,29 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       for (const p of adoptedHidden) if (p.mode === 'wait') p.visible = false;
       adoptedHidden = [];
 
-      // Newcomers.
-      let order = 0;
-      const fresh: Person[] = [];
-      for (const [id, w] of wanted) {
-        const had = byId.get(id);
-        if (had && had.mode !== 'gone') {
-          had.home = w.home;
-          had.shutIn = w.indoors;
-          continue;
-        }
-        const p = makePerson(id, w.home, w.index, w.look, w.child);
-        p.shutIn = w.indoors;
-        people.push(p);
-        byId.set(id, p);
-        fresh.push(p);
-        events.added?.(p);
-      }
-      // The night owls (L25): the lowest ranks, never more than a tenth of the town.
-      const owls = Math.floor(Math.min(walkers, cap) * PEOPLE.nightOut);
-      const ranked = people.filter((p) => p.mode !== 'gone' && !p.leaving && !p.shutIn).sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
-      for (const p of people) p.owl = false;
-      ranked.forEach((p, i) => (p.owl = i < owls));
-      assignJobs();
+      const fresh = settle(wanted, walkers, cap);
       inns = new Set([...shape.roles].filter(([, r]) => r.role === 'inn').map(([id]) => id));
       scuffles.sync();
       if (opts.bikes !== false) bikes.sync(shape, dressing, nav);
-      for (const p of fresh) {
-        p.part = time.part;
-        if (first) warmStart(p, time);
-        else arriveFromShore(p, order++);
+      started(fresh, living, first, time);
+    },
+
+    recount(time) {
+      if (!nav || !shapeNow || !dressingNow || !opts.households) return;
+      now = time;
+      const { wanted, walkers, cap, living } = choose(shapeNow, dressingNow);
+      for (const p of people) {
+        if (p.mode === 'gone' || p.raider || p.ashore) continue;
+        const still = wanted.has(p.id);
+        if (still && p.retiring) {
+          // Wanted again on their way in: they turn round (their next goal is chosen as anybody's).
+          p.retiring = false;
+          p.leaving = false;
+          if (p.goal?.kind === 'leave') p.goal = null;
+          if (p.want?.kind === 'leave') p.want = null;
+        } else if (!still && !p.leaving) retire(p);
       }
+      started(settle(wanted, walkers, cap), living, false, time);
     },
 
     step(dt, time) {

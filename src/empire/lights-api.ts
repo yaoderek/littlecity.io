@@ -506,6 +506,11 @@ export interface Empire {
   upgrade?(ship: 'first' | number, what: 'hull' | 'guns' | 'sails'): null | 'top' | 'yard' | 'gold' | 'blocks' | 'ship';
   /** The player's own towns (not the survivor towns of `towns()`): the landing first. */
   homeTowns(): readonly HomeTown[];
+  /**
+   * (Platform 27) Who lives in each of her homes now: the house's structure id → its people (the homes fill in the
+   * order built, up to `people`). The town walks these and nobody else. Optional so a fake need not have it.
+   */
+  households?(): ReadonlyMap<number, number>;
 
   // ── Stage 5a: across the water, and the Red Sails ──
   /**

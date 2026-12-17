@@ -15,7 +15,7 @@ export type { Gathering, Producer, ProducerKind, Ripe } from '@/empire/lights-ap
 export type TownEvents = EmpireEvents;
 
 /** The empire as the town reads it: the part of the frozen `Empire` (src/empire/lights-api.ts) the town uses. */
-export type TownEmpire = Pick<Empire, 'gold' | 'rate' | 'blocks' | 'people' | 'homes' | 'happiness' | 'chapter' | 'night' | 'producers' | 'ripe' | 'on' | 'gather' | 'carried'>;
+export type TownEmpire = Pick<Empire, 'gold' | 'rate' | 'blocks' | 'people' | 'homes' | 'happiness' | 'chapter' | 'night' | 'producers' | 'ripe' | 'on' | 'gather' | 'carried' | 'households'>;
 
 const own = new WeakMap<LifeStage, TownEmpire>();
 
