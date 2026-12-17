@@ -7,7 +7,7 @@ import { defineScene } from '@/app/ready/scene';
 export default defineScene({
   id: 'opening',
   name: 'The opening',
-  sees: 'The storm, the ship driven onto the strand, and the hand-over at the fire, as a new Empire opens.',
+  sees: 'The storm: her boat labouring over the swell, forked lightning, a great wave carrying her up onto the strand, and the hand-over at the fire, as a new Empire opens.',
   from: 'fresh',
   make: ({ look }) => look,
 });
