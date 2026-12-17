@@ -60,6 +60,15 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
     const f = fire();
     return !!f && keyX(e.cell) === Math.floor(f.x) && keyZ(e.cell) === Math.floor(f.z);
   };
+  /** (Sea 31) Is the next one of this special piece's price there: its Blocks if it is priced in Blocks, else its gold. */
+  const affords = (piece: SpecialPiece | null): boolean => {
+    if (!piece) return false;
+    const e = empire();
+    const offer = e.specials().find((s) => s.piece === piece);
+    if (!offer) return false;
+    const inBlocks = e.priceInBlocks?.(piece) ?? null;
+    return inBlocks !== null ? e.blocks >= inBlocks : e.gold >= offer.price;
+  };
   const clear = (edits: readonly Edit[]): readonly Edit[] => (edits.some(onFire) ? edits.filter((e) => !onFire(e)) : edits);
   /** Asks the Empire about edits the game would take (buying a special piece in them if need be); null if refused. */
   const ask = (edits: readonly Edit[]): readonly Edit[] | null => {
@@ -104,14 +113,14 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
         const v = game.can(e);
         lastRule = v.ok ? null : v.reason;
         if (!v.ok) return v;
-        // A special piece not held is shown as it will be placed: bought on the click, if the gold is there.
+        // A special piece not held is shown as it will be placed: bought on the click, if its price is there.
+        // (Sea 31, Derek 2026-12-16: "I click on a windmill … it doesn't preview the windmill itself when I'm hovering over
+        // the ground.") A piece priced in Blocks (the Windmill since Slice 04e, the Stall since 04d: `priceInBlocks`) is
+        // asked of the Blocks, as `buySpecial` asks; before, every special asked the gold, so with the gold short the
+        // ghost said no though the click would buy it.
         const answer = empire().allows([e]);
         if (answer.ok) return answer.edits.length > 0 ? v : no;
-        if (answer.why === 'special') {
-          const piece = specialOf(e);
-          const offer = piece ? empire().specials().find((s) => s.piece === piece) : undefined;
-          return offer && empire().gold >= offer.price ? v : no;
-        }
+        if (answer.why === 'special') return affords(specialOf(e)) ? v : no;
         return no;
       },
     },
