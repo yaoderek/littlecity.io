@@ -37,7 +37,11 @@ function read(seed: number) {
   const home = new Set<number>([fire.x + fire.z * N]);
   for (const q = [fire.x + fire.z * N]; q.length; ) {
     const c = q.pop()!;
-    for (const d of [-1, 1, -N, N]) if (h[c + d]! > 0 && !home.has(c + d)) (home.add(c + d), q.push(c + d));
+    for (const d of [-1, 1, -N, N]) {
+      if (h[c + d]! === 0 || home.has(c + d)) continue;
+      home.add(c + d);
+      q.push(c + d);
+    }
   }
   const homeAt = (x: number, z: number): boolean => home.has(x + z * N);
   /** Of 16 bearings from a column, how many meet the home island within `r`. */

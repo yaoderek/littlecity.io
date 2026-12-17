@@ -4,7 +4,6 @@
 // pathfinder, frigate, galleon), lying in the bay; played on to a bright late morning. The camera high over the bay: the C of the island round it, the
 // mouth to the open sea, the yard and the fleet inside.
 import { defineScene } from '@/app/ready/scene';
-// eslint-disable-next-line no-restricted-imports
 import { phaseAt, phaseOfPart } from '@/app/lights-ready';
 import { herPier, tellSea } from '@/life/lights/sea/scenes';
 import { buildTier } from '@/life/lights/ships/scenes/tiers';
