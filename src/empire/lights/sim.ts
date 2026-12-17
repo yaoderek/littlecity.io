@@ -56,8 +56,6 @@ const SIM_FINDS: Find[] = [
  */
 export const SIM_TREES = 6;
 export const SIM_TREES_PER_LEVEL = 6;
-/** The model taps a spar onto the first night's fire every this many seconds (or when it burns low): all five things come. */
-export const SPAR_EVERY = 20;
 /** The landing's fire, for the model (where it stands only matters to the light it answers). */
 const SIM_FIRE = { x: 12, z: 12 };
 /** Gold the model keeps when building up the fire (the stall and blocks come first). */
@@ -106,7 +104,7 @@ function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
     (b) => void b.house(ox + 7, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people: homes for twelve
   ];
   // Chapter 5 (variants of 100 and more: the sea to the south, from z = 36): homes for eighty, green and fun
-  // and pride and walls for their happiness, and a shipyard.
+  // and pride and walls, and a shipyard.
   if (variant >= 100) {
     const row = (z: number, from: number) => (b: TownBuilder) => {
       for (let i = from; i < from + 3; i++) b.house(4 + i * 4, z, { w: 2, d: 2, floors: 2, color: i % 8 });
@@ -252,8 +250,6 @@ export interface SimResult {
   raidAt: number | null;
   ch4At: number | null;
   /** Chapter 5 (with `upTo` 5): minutes of play at each milestone; an 8-hour return at chapter 5's start: its gold, and the chapter after it. */
-  links0At: number | null;
-  cartAt: number | null;
   yardAt: number | null;
   launchAt: number | null;
   routeAt: number | null;
@@ -272,12 +268,10 @@ export interface SimResult {
   away8ch6: number;
   /** The steps in the order they were built. */
   order: number[];
-  /** The first fifteen minutes: how many of them had something done in them; when the stall was bought, the first spar fed, the fire first built up; spars fed. */
+  /** The first fifteen minutes: how many of them had something done in them; when the stall was bought, the fire first built up. */
   activeMinutes: number;
   stallAt: number | null;
-  sparAt: number | null;
   fireAt: number | null;
-  sparsFed: number;
   /** The longest stretch (seconds) of only passing the time with no boat on its way; seconds when nothing suggested could be made. */
   longestIdle: number;
   unmakeable: number;
@@ -357,10 +351,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   // a job, a tap), and when the stall was bought, the fire first fed (spar or gold), the fire built up.
   const busyMinute = new Array<number>(15).fill(0);
   let stallAt: number | null = null;
-  let sparAt: number | null = null;
   let fireAt: number | null = null;
-  let sparsFed = 0;
-  let lastSpar = -Infinity;
   const acted = () => {
     const m = Math.floor((play - 1) / 60);
     if (m < 15) busyMinute[m] = Math.max(busyMinute[m]!, 1);
@@ -381,8 +372,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let raidAt: number | null = null;
   let ch4At: number | null = null;
   // Chapter 5: the first link at work, the first handcart, the shipyard, the first ship launched, the first route, 80 people, chapter 5 done.
-  let links0At: number | null = null;
-  let cartAt: number | null = null;
   let yardAt: number | null = null;
   let launchAt: number | null = null;
   let routeAt: number | null = null;
@@ -491,8 +480,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       }
       // Chapter 5's milestones.
       if (upTo >= 5) {
-        if (links0At === null && e.links().length > 0) links0At = play / 60;
-        if (cartAt === null && e.links().some((l) => l.cart)) cartAt = play / 60;
         if (yardAt === null && e.yards().length > 0) yardAt = play / 60;
         if (launchAt === null && e.ships().some((x) => x.state !== 'building')) launchAt = play / 60;
         if (routeAt === null && e.ships().some((x) => x.state === 'route')) routeAt = play / 60;
@@ -578,17 +565,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         ruined = false;
         see(built); // mended: the house stands again
         say('mended');
-      }
-    }
-    // The first night: a spar on the fire whenever it burns low (Round A, proposal 5).
-    if (e.spars > 0 && (e.glow < 1 || play - lastSpar >= SPAR_EVERY)) {
-      const g = e.feedSpar();
-      if (g) {
-        sparsFed++;
-        lastSpar = play;
-        sparAt ??= play / 60;
-        acted();
-        say(`a spar on the fire: ${g}`);
       }
     }
     // Build up the fire when the gold is there and nothing in the build order wants it more (proposal 1); not
@@ -834,7 +810,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, sparAt, fireAt, sparsFed, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, links0At, cartAt, yardAt, launchAt, routeAt, people80At, ch5At, away8, away8Chapter, noticedAt, firstAssaultAt, fleetAt, sailedAt, redAt, fleetMade, assaults, away8ch6, order, longestIdle, unmakeable, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, fireAt, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, yardAt, launchAt, routeAt, people80At, ch5At, away8, away8Chapter, noticedAt, firstAssaultAt, fleetAt, sailedAt, redAt, fleetMade, assaults, away8ch6, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
 /** Every kind of player on `seeds` seeds, through chapter `upTo`'s end (2: the flag). */

@@ -62,8 +62,6 @@ export type ProducerKind =
   | 'port'
   /** A friendly town's trade route (Stage 3): a steady rate while her trader sails; its coin rises at the player's shore. */
   | 'route'
-  /** Round A: a rock fisher taught by hand; carries the catch to the nearest stall within 40 steps. */
-  | 'fisher'
   /** Stage 4: blocks, slowly, not gold (a `blocks` event with why `sawpit` / `quarry` at the building). */
   | 'sawpit'
   | 'quarry';
@@ -74,34 +72,10 @@ export interface Producer {
   kind: ProducerKind;
   /** Where its gold rises: outside its door, a stall's counter, a pier's head. */
   at: CellKey;
-  /** Gold per second now, chains and happiness included. */
+  /** Gold per second now: its plain rate (Platform 29), 0 for a Stall with nothing to sell. */
   rate: number;
   /** (Home 12) Always true for the rules' producers: every place works from the moment it stands. */
   staffed: boolean;
-  /**
-   * Stage 4 (Sacks at the door): loads stacked at its door waiting to be carried (a source), or at its counter
-   * waiting to be sold (a seller), 0–6. (Always given by the rules; optional for fakes written before.)
-   */
-  waiting?: number;
-}
-
-/** A good carried from one producer to the next (design 7.2: sacks, carts, baskets). */
-export interface ChainLink {
-  /** Producer keys and where each one's gold rises. */
-  from: string;
-  to: string;
-  fromAt: CellKey;
-  toAt: CellKey;
-  good: 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey' | 'ship';
-  /** Steps walked between them, and how much of the link's bonus is carried: loads carried over loads made (Stage 4). */
-  steps: number;
-  share: number;
-  /** Gold per second it adds to `to`, happiness included. */
-  rate: number;
-  /** Stage 4: carried by handcart (the walk is path or plaza all the way), and loads a minute made and carried. */
-  cart?: boolean;
-  made?: number;
-  carried?: number;
 }
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
@@ -170,15 +144,13 @@ export interface HomeTown {
   flag: CellKey;
   people: number;
   homes: number;
-  happiness: number;
 }
 
-/** A grower's ripe bonus: a bubble bobs over `at` until it is gathered. `golden`: worth more (a full chain). */
+/** A grower's ripe bonus: a bubble bobs over `at` until it is gathered. */
 export interface Ripe {
   key: string;
   at: CellKey;
   kind: ProducerKind;
-  golden: boolean;
   /** Round A (Swelling bubbles): 0 plain, 1 plump, 2 heavy, 3 bursting. It goes on swelling while left. (Always given by the rules.) */
   size?: 0 | 1 | 2 | 3;
 }
@@ -194,45 +166,15 @@ export interface Gathering {
   crew?: number;
 }
 
-/** Round A (Show them once): the trades a job done well by hand teaches. */
-export type Trade = 'woodcutter' | 'fisher' | 'gatherer';
-/** Round A (Keep the fire in): what each spar thrown on the first night's fire brings to the edge of the light, in order. */
-export type SparGrant = 'barrel' | 'survivor' | 'chest' | 'far-light' | 'cat';
-/** Round A (Big days pay): the town's happenings, on the play clock. */
-export type BigDayKind = 'market' | 'wedding' | 'show' | 'supper';
-
 /**
  * Home 02 (one idea at a time): the ideas a town meets, in the order a new game meets them. Each is a plain fact
- * of the save (`Empire.knows`): a home stands; one Discovery made; a spar once fed; more than two people; a load
- * of apples once eaten; a load once sold; a Block once bought.
+ * of the save (`Empire.knows`): a home stands; one Discovery made; the fire built up; more than two people; an
+ * orchard standing; a load once sold; a Block once bought.
  */
 export type Idea = 'roof' | 'shape' | 'fire' | 'people' | 'orchard' | 'gold' | 'buying';
 export const IDEAS: readonly Idea[] = ['roof', 'shape', 'fire', 'people', 'orchard', 'gold', 'buying'];
 /** Ideas since cut (Slice 03b: the almanac, the first chain, wishes, the Flag): an old save's marks of them are dropped on load. */
 export const CUT_IDEAS: readonly string[] = ['almanac', 'chain', 'wish', 'flag'];
-
-/**
- * Home 02 (lend a hand): work a tap may start now, in the town's view. `spar`: one of the wreck's spars on the
- * sand, carried to the first night's fire; `ripe`: a grower's ripe crop, picked and carried; `fell`: a tree in
- * the light, felled. `pays`: what `lent` will pay for it now. Keys: `spar:<i>`, `ripe:<producer key>`, `fell:<cell>`.
- */
-export interface Hand {
-  key: string;
-  kind: 'spar' | 'ripe' | 'fell';
-  at: CellKey;
-  pays: { gold: number; blocks: number };
-}
-/** Home 02: a hand lent: who goes (the door of their home, or the fire's cell for the castaways) and the walk there. */
-export interface Lend {
-  key: string;
-  /** Where the person sets out: their home's door, or (before two people have homes) the landing's fire. */
-  from: CellKey;
-  /** Their home's door, or null for a castaway at the fire. */
-  home: CellKey | null;
-  /** The cells walked, from `from` to beside the work (both ends included); `steps` is its length less one. */
-  walk: readonly CellKey[];
-  steps: number;
-}
 
 /**
  * A find of the world (design 8): placed by the generator (`WorldPlan.finds`, the Voyage owner's) and handed to
@@ -271,7 +213,8 @@ export interface Lighthouse extends LighthousePlace {
 export type RelightBlock = 'asleep' | 'fort' | 'guarded' | 'gold';
 
 /** A good a survivor town makes or wants (any carried good but ship goods). */
-export type Good = Exclude<ChainLink['good'], 'ship'>;
+/** The goods a town makes (a survivor town's, a trader's deal). */
+export type Good = 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey';
 
 /** A survivor town of the world (`WorldPlan.towns`, the Towns owner's), handed over with `setTowns` at boot (not saved). */
 export interface Town {
@@ -332,10 +275,10 @@ export type Power = 'lightning' | 'bomb' | 'big-one';
 
 /**
  * Why gold came in (`earned`): steady income, or a one-time payment of a kind. `'gather'` is a ripe bubble
- * tapped (paid at the tap); `'auto'` is what the town gathers by itself (a barn, the taught gatherer):
+ * tapped (paid at the tap); `'auto'` is what the town gathers by itself (a barn):
  * quiet, no coin, like `'rate'`.
  */
-export type EarnedWhy = 'rate' | 'gather' | 'auto' | 'job' | 'salvage' | 'deal' | 'spar' | 'away' | 'discovery';
+export type EarnedWhy = 'rate' | 'gather' | 'auto' | 'job' | 'salvage' | 'deal' | 'away' | 'discovery';
 
 export interface EmpireEvents {
   /** A raid's loss was taken (`raidOver`, or a raid never reported closed by the rules): `gold` carried off. */
@@ -370,7 +313,7 @@ export interface EmpireEvents {
    */
   earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' | 'sawpit' | 'quarry' | 'lighthouse' };
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'sawpit' | 'quarry' | 'lighthouse' };
   /** Stage 4: a ship slides down the slip. */
   launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
   /** Stage 5a: a survivor town joined the empire: its light is the player's now (drop the `Light.town` flag). */
@@ -388,12 +331,6 @@ export interface EmpireEvents {
   settlers: { n: number };
   /** Round A: a settlers' boat's sail shows at the edge of the light: `n` aboard, landing in `landsIn` seconds of play (then `settlers`). */
   boat: { n: number; landsIn: number };
-  /** Round A: the first night's fire never fell to embers: +`blocks` at dawn (already counted). */
-  fireHeld: { blocks: number };
-  /** Round A: a settler was taught a trade by the player's hand; `home` is their door. */
-  taught: { trade: Trade; home: CellKey };
-  /** Round A: a big day begins at `at` (a plaza, a chapel, a bandstand, a field) and lasts `lasts` seconds of play. */
-  bigDay: { kind: BigDayKind; at: CellKey; lasts: number };
   /** A chapter's goal was met; `n` is the new chapter. */
   chapter: { n: number };
   /** A grower's bonus has ripened. */
@@ -419,7 +356,7 @@ export interface Empire {
   readonly rate: number;
   /**
    * (Home 10c) The gold a second shown beside the gold: `rate` plus what the town gathered by itself (why
-   * `'auto'`: a barn, the taught gatherer) over the last two minutes of play. Not saved; after a load it
+   * `'auto'`: a barn) over the last two minutes of play. Not saved; after a load it
    * starts at `rate` and fills in. Only the count reads it: prices, the guide, the scenes and the sim keep `rate`.
    */
   readonly shownRate: number;
@@ -427,8 +364,6 @@ export interface Empire {
   readonly people: number;
   /** How many the town's sound houses hold (one person per two house blocks). */
   readonly homes: number;
-  /** 0–100. */
-  readonly happiness: number;
   readonly chapter: number;
   readonly goal: Goal;
   /** Seconds of play until the next settlers' boat lands (the town may show its sail coming), or null when none is coming. */
@@ -538,56 +473,27 @@ export interface Empire {
   battleOver(nation: NationId, r: BattleResult): boolean;
   /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
   setFire(x: number, z: number): void;
-  /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */
-  readonly glow: number;
-  /** Spars from the wreck left on the sand for the first night's fire (5 at landfall). */
-  readonly spars: number;
-  /** Throw a spar on: the fire is bright again, and the next of the five things comes to the edge of the light (null: none left, or not the night). */
-  feedSpar(): SparGrant | null;
-  /** Burn one of the player's blocks: bright for the rest of the night. False: no block, or not the night. */
-  feedBlock(): boolean;
 
-  // ── Home 02: jobs by one tap, and one idea at a time ──
-  /**
-   * The work a tap may start now: each spar left through the first night, each ripe crop, each tree in the
-   * light that is not part of a producer; each only while a free person can walk to it in 40 steps or fewer,
-   * and not while it is lent. Spars come first, then ripe crops, then trees nearest first.
-   */
-  hands(): readonly Hand[];
-  /**
-   * Lend a hand: the nearest free person by the walk goes (the hand is held for them until `lent`); null when
-   * it is not offered now. Several may be lent at once, one to each free person. A hold is not saved.
-   */
-  lend(key: string): Lend | null;
-  /** The work is done (the life layer says so): pays once and lets the person go. Null: not lent, or gone. */
-  lent(key: string): { gold: number; blocks: number } | null;
-  /** Let a lent hand go unpaid (its person could not get there). */
-  unlend(key: string): void;
+  // ── Home 02: one idea at a time; (Platform 29) felling where she clicks ──
+  /** The trees she may fell now: in the light, not a building's, not a sapling; none before the first roof. */
+  fellable(): readonly CellKey[];
+  /** Fell the tree at `cell`: it comes down now and its Block arrives (event `blocks`, why 'felling'). Null: not one she may fell. */
+  fell(cell: CellKey): { blocks: number } | null;
   /** Does the town know this idea yet (a plain fact of the save)? */
   knows(idea: Idea): boolean;
-  /** The town has met an idea only the town's view sees (apples eaten). */
+  /** The town has met an idea only the town's view sees (apples picked). */
   teach(idea: Idea): void;
-  /** Where the wreck's spars lie on the sand, laid by the rules within 12 steps by walk of the fire (those left; `spar:<i>` is index i). */
-  sparsAt(): readonly { key: string; at: CellKey }[];
-  /** Saplings where trees were felled: where, and seconds of play until each is a tree again (as `stumps`). */
-  saplings(): readonly { at: CellKey; back: number }[];
   /** Seconds of play from a new game's start (at dawn) until its first dusk begins; the shell's sky should open so. */
   readonly firstDusk: number;
   /** (Slice 04d) Seconds of play in all (the year's count is read from it). Optional for older fakes. */
   readonly played?: number;
   /** What the next special piece costs in Blocks now (the first Stall, before gold is known), or null: it costs gold. */
   priceInBlocks(piece: SpecialPiece): number | null;
-  /** The trades the hand can teach: how far along each is, and the home of the one taught. */
-  apprentices(): readonly { trade: Trade; done: number; of: number; taught: boolean; home: CellKey | null }[];
-  /** The big days on now, and how many seconds of play each has left. */
-  bigDays(): readonly { kind: BigDayKind; at: CellKey; left: number }[];
   /** Trees felled and not yet grown back: where, and seconds of play until each is back. A stump cannot be felled. */
   stumps(): readonly { at: CellKey; back: number }[];
   /** What has become of each find so far: seen, salvaged, relit, mended (by id). */
   finds(): { seen: readonly string[]; salvaged: readonly string[]; relit: readonly string[]; mended: readonly string[] };
   producers(): readonly Producer[];
-  /** The chains' links at work now (both ends staffed): what the town shows carried, from one building to the next. */
-  links(): readonly ChainLink[];
   ripe(): readonly Ripe[];
   /** Three almanac buildings that could be made now with what the player holds, not yet made; cheapest first. */
   /** (Slice 04d) `isNew`: a kind not on her bar yet (the tries bring new kinds one at a time). */
@@ -608,9 +514,9 @@ export interface Empire {
   allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' };
   buyBlocks(n: number): boolean;
   buySpecial(piece: SpecialPiece): boolean;
-  /** Gather a ripe bonus: a tap (paid now, at the crop), a job (half as much again, paid when carried in), or a barn (by itself: paid now, why 'auto'). */
-  gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null;
-  /** The town reports each stop a gathering reaches; a job's or a deal's pay arrives at the last. */
+  /** Gather a ripe bonus: a tap (paid now, at the crop), or a barn (by itself: paid now, why 'auto'). */
+  gather(key: string, by: 'tap' | 'auto'): Gathering | null;
+  /** The town reports each stop a gathering reaches; a deal's pay arrives at the last. */
   carried(id: number, stop: number): void;
   /** A mini-game was played: `quality` 0–1. Pays gold (fishing) or blocks (felling), tapering after a few goes in a day. */
   jobPaid(job: string, quality: number, at: CellKey): { gold: number; blocks: number };
@@ -716,10 +622,6 @@ export interface Empire {
   tick(now: number, play: number): void;
   /** Plain data, saved with the world; `createEmpire(seed, snapshot, now)` restores it. */
   snapshot(): unknown;
-
-  // ── Home 03: what goods are for ──
-  /** A seller's unsold loads above ten, by good, summed over the town's sellers (a trader's to buy). */
-  stock(good: Good): number;
 
   // ── Home 03b: people start from the first town (retired by Home 12c: every home is lived in the moment it stands) ──
   /** Does nothing and answers 0: nobody is carried by boat any more (Home 12c). */

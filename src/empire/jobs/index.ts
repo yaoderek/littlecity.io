@@ -4,8 +4,7 @@
 // played (src/app/lights.ts, startLightsJobs) and calls `step` once a frame; Free build never does.
 //
 // The first-person fishing, felling and harvest were deleted (order Home 02b, "third person everything"):
-// a tree is felled, a spar carried and a crop picked by a person of the town the player lends a hand
-// (src/life/lights/work/lend.system.ts).
+// a tree is felled where she right-clicks (src/life/lights/work/fell.system.ts) and a crop picked by a tap.
 
 import type { TownView } from '@/render/api';
 import { createJobFrame, type JobFrame } from './frame';

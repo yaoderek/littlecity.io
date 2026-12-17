@@ -9,10 +9,9 @@ import type { CellKey, EdgeKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from '../../light';
-import type { BigDayKind, ChainLink, EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Power, Producer, SparGrant, SpecialPiece, Town, Trade } from '../../lights-api';
-import type { Link } from '../home/chains';
+import type { EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Power, Producer, SpecialPiece, Town } from '../../lights-api';
 import type { Found } from '../home/gold';
-import type { Home, Walks } from '../home/staff';
+import type { Home } from '../home/staff';
 import type { YardGrowAt, YardPiece } from '../sea/yard';
 import type { Cost, Spent } from './blocks';
 import type { Owner } from './own';
@@ -45,23 +44,13 @@ export interface Ctx {
   ownerKey: string;
   /** Stage 4: the shipyards standing. (Sea 24) `slip`: its tier (1–5, ../sea/yard.ts), what a ship needs (SHIPS[kind].slip); `grow`: where its next tier goes. */
   yardList: { key: string; at: CellKey; slip: number; grow?: YardGrowAt | null; pieces?: readonly YardPiece[] }[];
-  /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's people and happiness. */
+  /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's people. */
   homeTownsAt: { id: string; x: number; z: number; flag: CellKey }[];
   houseTown: Map<number, number>;
   producerTown: Map<string, number>;
-  townHappy: number[];
   townPeople: number[];
-  /** Loads waiting at each producer's door or counter (Stage 4). */
-  waiting: Map<string, number>;
-  /** Big days on now, and the plaza whose market is on. */
-  bigNow: { kind: BigDayKind; at: CellKey; from: number; lasts: number }[];
-  bigOn: { market?: number };
-  /** Plazas by size (cells), and a chapel's cell, for the big days. */
-  plazaSize: Map<number, number>;
-  chapelAt: CellKey | null;
-  /** Trees standing in the light (for the woodcutter). */
+  /** Trees standing in the light, not a building's (what she may fell). */
   trees: CellKey[];
-  walks: Walks;
   lastMask: LightMask | null;
   readonly findsById: Map<string, Find>;
   townList: Town[];
@@ -70,15 +59,10 @@ export interface Ctx {
   /** The first house's cell (where trade lands when there is no producer yet). */
   firstHome: CellKey | null;
   natural: Set<EdgeKey>;
-  // Staffing and rates, worked out again whenever people, producers or happiness change.
+  // The rates, worked out again whenever people or producers change.
   list: Producer[];
   byKey: Map<string, Producer>;
-  allLinks: Link[];
-  /** The links last found, and what they were found from (see's look). */
-  linksOf: { nav: DressingPlan['nav'] | null; key: string; links: Link[] } | null;
-  links: ChainLink[];
   rate: number;
-  happiness: number;
   // Time: `play` counts only by its differences; the first tick of a session anchors it.
   lastPlay: number | null;
   lastNow: number | null;
@@ -115,28 +99,22 @@ export interface Ctx {
   // ── Home (home/) ──
   awake(): number;
   restaff(): void;
-  golden(key: string): boolean;
   waited(key: string): number;
   sizeOf(key: string): 0 | 1 | 2 | 3;
   ripeGold(p: Producer): number;
-  gathererFor(p: Producer): boolean;
   barnFor(p: Producer): Producer | null;
-  gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null;
+  gather(key: string, by: 'tap' | 'auto'): Gathering | null;
   carried(id: number, stop: number): void;
   ripen(dt: number): boolean;
-  glow(): number;
   sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void;
-  feedSpar(): SparGrant | null;
   discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
   nearestHolding(entry: string, shape: ShapePlan, to: CellKey): CellKey | null;
   boatEvery(): number;
   boatDue(): number | null;
-  handBonus(trade: Trade, goes: number): number;
-  learn(trade: Trade, at: CellKey): void;
-  woodcutter(): boolean;
-  bigPlaces(): { market?: { plaza: number; at: CellKey }; chapel?: CellKey; show?: CellKey; field?: CellKey };
-  bigTick(): boolean;
   cutTick(dt: number): boolean;
+  /** (Platform 29) Fell a tree where she clicked: its Block now (null: not one she may fell). */
+  fell(cell: CellKey): { blocks: number } | null;
+  fellable(): CellKey[];
 
   // ── Sea (sea/) ──
   beaconPrice(): number;

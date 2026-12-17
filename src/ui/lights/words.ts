@@ -82,35 +82,26 @@ export function kindName(kind: string): string {
 
 // ── the goal line ────────────────────────────────────────────────────────
 
-/** What the goal line is written from: the chapter, its goal, the people, the producers (and through the first night, the fire). */
-export type GoalFacts = Pick<Empire, 'chapter' | 'goal' | 'people' | 'producers'> & Partial<Pick<Empire, 'night' | 'glow' | 'spars' | 'blocks'>>;
-
-/** The first night's fire counts as burning low below this glow (the rules' first step down). */
-const LOW = 0.9;
+/** What the goal line is written from: the chapter, its goal, the people, the producers (and the first night). */
+export type GoalFacts = Pick<Empire, 'chapter' | 'goal' | 'people' | 'producers'> & Partial<Pick<Empire, 'night'>>;
 
 /**
  * The goal line, never stale (art-1 fix 10): the chapter's own goal until something of it is met, then what
- * is left. Chapter 1: the roof and the fire before dark, then (the house up, night falling) the night's own
- * line. Chapter 2: what is still to do of twelve people and a stall earning ("7 more people, and get a stall
- * earning"). Later chapters: the goal as the rules say it.
+ * is left. Chapter 1: the roof before dark, then (night falling) a roof before morning. Chapter 2: what is still
+ * to do of twelve people and a stall earning ("7 more people, and get a stall earning"). Later chapters: the goal
+ * as the rules say it. (Platform 29: the first night asks nothing of the fire.)
  */
 export function goalWords(e: GoalFacts): string {
   const g = e.goal;
   // (Slice 04) Chapters 1 to 3 are the first half hour: a roof, a stall selling, the boat mended and a ship launched.
   if (e.chapter <= 3 && (e.chapter > 1 || (e.night ?? 0) <= 0)) return halfGoal(e.chapter);
   if (e.chapter <= 1) {
-    // The first evening and night as the sky brings them (it runs by itself): a roof before dark; the fire
-    // kept in through the night; the morning. Never a line that asks for nothing.
+    // The first evening and night as the sky brings them (it runs by itself): a roof before dark, then the morning.
     const roof = g.done >= 1;
     const n = e.night ?? 0;
     if (n <= 0) return roof ? t('The roof is up. Night is coming: see it through by the fire') : say(g.line);
     if (n >= 1) return roof ? t('Keep the fire in till morning') : t('Morning: get a roof up');
-    const low = (e.glow ?? 1) < LOW;
-    if (low && (e.spars ?? 0) > 0) return t('The fire is burning low: tap a spar on the sand');
-    if (low && (e.blocks ?? 0) >= 1) return t('The fire is burning low: tap it to throw a block on');
-    if (!roof) return t('Get a roof up by the fire before morning');
-    if ((e.spars ?? 0) > 0) return t('Keep the fire in: tap a spar on the sand to throw it on');
-    return t('Keep the fire in till morning');
+    return roof ? t('Keep the fire in till morning') : t('Get a roof up by the fire before morning');
   }
   if (e.chapter === 4) return g.done >= 1 ? t('See off a raid, or mend after it') : say(g.line);
   if (e.chapter !== 2) return say(g.line);

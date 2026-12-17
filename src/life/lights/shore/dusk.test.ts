@@ -1,5 +1,6 @@
 // `ready=dusk` (./dusk.scene.ts), opened as the shell opens a prepared scene: a minute before the first night
-// falls, the dusk at its very start, one roof standing and the night's spars not yet offered.
+// falls, the dusk at its very start, one roof standing. (Since Slice 04 the roof ends chapter 1, so the rules count the
+// first night passed: it holds nothing up.)
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { readyBoot } from '@/app/lights-ready';
@@ -31,6 +32,6 @@ describe('ready=dusk', () => {
     const run = runLights(boot, boot.world, shape, () => {}, () => NOW + 300);
     run.dressed(boot.world, shape, resolveDressing(shape));
     expect(run.empire.homes).toBeGreaterThanOrEqual(1);
-    expect(run.empire.night).toBe(0);
+    expect(run.empire.night).toBe(1);
   }, 120_000);
 });

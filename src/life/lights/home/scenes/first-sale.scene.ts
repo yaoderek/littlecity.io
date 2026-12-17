@@ -2,10 +2,33 @@
 // an orchard, and the first Stall (paid for in Blocks) just set down, its first load a few seconds from sold. The page that opens sees the one coin rise from the Stall and the gold count come
 // to the bar for the first time; then the Blocks count grows its price tag and she can buy one Block.
 
+import { columnIndex, keyX, keyZ } from '@/core/grid';
+import { MAT } from '@/core/world';
 import { defineScene } from '@/app/ready/scene';
 import type { Piece, Stage } from '@/app/lights-ready';
-import { orchardPlace } from './hands.scene';
 import { emptyHomes, pastMarks } from './settlers.scene';
+
+/** Six trees on a grid of two (an orchard: src/rules/urban/orchards.fact.ts), its corner at (x, z) in seed 7's frame. */
+const orchardAt = (x: number, z: number): Piece[] =>
+  [0, 2, 4].flatMap((dx) => [0, 2].map((dz): Piece => ({ id: `orchard-${dx / 2}-${dz / 2}`, kind: 'tree', cols: [[x + dx, z + dz]], phase: 'town' })));
+/** Where the orchard may go, nearest the houses first. */
+const ORCHARD_AT: readonly [number, number][] = [[66, 99], [67, 99], [68, 99], [66, 100], [64, 99], [69, 100], [65, 101], [70, 99], [62, 99], [73, 99], [64, 92], [66, 91]];
+
+/** The first place on open grass, all on one level, nothing beside (an orchard is only trees on a grid). */
+export function orchardPlace(st: Stage): Piece[] {
+  const g = st.g.terrain;
+  const near = new Set<string>();
+  for (const c of st.b.world.blocks.keys()) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) near.add(`${keyX(c) + dx},${keyZ(c) + dz}`);
+  for (const [x, z] of ORCHARD_AT) {
+    const trees = orchardAt(x, z);
+    const cols = trees.map((t) => st.colsOf(t)[0]!);
+    const h = cols.map(([cx, cz]) => g.height[columnIndex(cx, cz)]!);
+    if (h.some((v) => v !== h[0] || v <= 0)) continue;
+    if (cols.some(([cx, cz]) => g.material[columnIndex(cx, cz)] === MAT.sand || near.has(`${cx},${cz}`))) continue;
+    return trees;
+  }
+  return orchardAt(ORCHARD_AT[0]![0], ORCHARD_AT[0]![1]);
+}
 
 /** Where the Stall may go, in seed 7's frame: the first that fits is built. */
 const STALLS: readonly Piece[] = [[74, 97], [73, 98], [70, 98], [74, 95], [69, 95], [67, 97], [75, 98], [66, 95]].map(

@@ -20,7 +20,7 @@ export const HOME_BAG = '@home';
 /** The sellers: a load reaching one is sold at once, so one standing means gold is known. */
 const SELLERS = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
 
-/** The ideas the shell may teach (what only a tap shows: apples eaten). */
+/** The ideas the shell may teach (what only a tap shows: apples picked). */
 const TAUGHT_BY_TAP = new Set<Idea>(['orchard']);
 
 /** The chapter the stall's goal is passed by: a save past it has sold. */
@@ -76,11 +76,12 @@ export function ideasOf(ctx: Ctx): Ideas {
       case 'shape':
         return s.discovered.length > 0;
       case 'fire':
-        return s.night.grants > 0 || s.fire.level > 0 || s.chapter > 1;
+        return s.fire.level > 0 || s.chapter > 1;
       case 'people':
         return s.people > 2;
       case 'orchard':
-        return false;
+        // (Platform 29) An orchard standing: what her Stall sells.
+        return ctx.found.some((p) => p.kind === 'orchard');
       case 'gold':
         return s.gold > 0 || s.chapter >= PAST_THE_STALL || s.bought.blocks > 0 || ctx.found.some((p) => SELLERS.has(p.kind));
       case 'buying':

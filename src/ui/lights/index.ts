@@ -30,9 +30,7 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
-import { createReachLines } from './reach/lines';
-import { HELD_PRODUCER } from './reach/reach';
-import { createSparHand } from './spar-hand';
+import { createFelling } from './fell';
 import type { Light } from '@/empire/light';
 import type { FireEmpire } from '@/life/lights/shore/fire';
 import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
@@ -248,7 +246,6 @@ export function createLightsUi(o: {
           o.say(t('Not enough gold'), x, y);
           track('empire_refused', { why: 'fire' });
         },
-        burnt: () => (dirty = true),
         track,
         // (Home 06b5) While the guide's note asks for the fire, the tap on it builds it up.
         asked: () => guide?.asking() === 'fire',
@@ -256,13 +253,9 @@ export function createLightsUi(o: {
     : null;
 
   // Round A (Shore): pencil on the ground's little picture (./pencil.ts).
-  // (Home 06c) A Stall or a Windmill held over a square: pencil lines to whom it would feed (./reach/lines.ts).
-  const reach = view?.screenToRay ? createReachLines({ game: o.game, producers: () => empire().producers(), worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
-  /** (Home 06c) The pointer is over the town (its hover has not ended). */
-  let hovering = false;
   const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p), (entry) => plotPaysOf(empire(), entry)) : null;
-  // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
-  const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
+  // (Slice 04f, Platform 29) A right-click on a tree fells it (./fell.ts).
+  const felling = view ? createFelling(view.stage, (p) => view.worldToScreen(p)) : null;
   // Home 05: firelight laid on the page (./firelight.ts), made once the canvas is known.
   let firelight: Firelight | null = null;
 
@@ -541,8 +534,6 @@ export function createLightsUi(o: {
     }),
     empire().on('earned', (p) => p.why !== undefined && p.why !== 'rate' && p.why !== 'auto' && count.bump(true)),
     empire().on('traded', () => count.bump(true)),
-    // Round A (Keep the fire in): the first night's fire never fell to embers.
-    empire().on('fireHeld', (p) => count.line(t({ one: 'The fire held through the night: +{n} block', other: 'The fire held through the night: +{n} blocks' }, { n: p.blocks }))),
     empire().on('away', (a) => {
       // (Home 06c) On the shared paper tag, which tills earned, by name; not one bare sum.
       if (a.gold > 0) {
@@ -614,7 +605,6 @@ export function createLightsUi(o: {
     },
     hover(x, y) {
       mend?.at(x, y);
-      hovering = x !== null;
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -647,7 +637,6 @@ export function createLightsUi(o: {
       root = r;
       canvasEl = canvas;
       r.classList.add('lc-lights');
-      if (reach) r.append(reach.el);
       r.append(count.el, gold.el, almanac.el);
       // (Slice 04b) On the right, in the count's column under it: the Almanac's button, then the Missions.
       const goalLine = count.el.querySelector<HTMLElement>('[data-ui="goal-line"]');
@@ -661,7 +650,6 @@ export function createLightsUi(o: {
       if (mend) r.append(mend.el);
       if (fire) r.append(fire.el);
       if (pencil) r.append(pencil.el);
-      if (sparHand) r.append(sparHand.el);
       if (view && !firelight) firelight = createFirelight(view.stage, canvas, (p) => view.worldToScreen(p));
       if (guide) r.append(guide.el);
       lightsTray.attach(t0.el);
@@ -754,7 +742,7 @@ export function createLightsUi(o: {
     fell(cell, x, y) {
       // (Sea 29) A right click on a ship of hers (glowing under the pointer) opens her card, and fells nothing.
       if (!isMap() && rightTapAt()) return true;
-      if (!sparHand || isMap() || !sparHand.fellAt(x, y, cell)) return false;
+      if (!felling || isMap() || !felling.fellAt(x, y, cell)) return false;
       hush = { x, y };
       return true;
     },
@@ -804,10 +792,6 @@ export function createLightsUi(o: {
         if (POWER_OF_TOOL[tray.state.item] === p.power) tray.setIdle(true);
       }
       pencil?.frame(map);
-      // (Home 06c) Nothing is worked out unless a Stall or a Windmill is in hand over the town, off the map.
-      const held = tray && !tray.state.idle && HELD_PRODUCER[tray.state.item] && !map && hovering && pointer && !api.noPreview(pointer.x, pointer.y) ? tray.state.item : null;
-      reach?.frame(held, held ? pointer : null);
-      sparHand?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
@@ -876,7 +860,6 @@ export function createLightsUi(o: {
       mend?.el.remove();
       fire?.dispose();
       pencil?.dispose();
-      sparHand?.dispose();
       firelight?.dispose();
       firelight = null;
       guide?.dispose();

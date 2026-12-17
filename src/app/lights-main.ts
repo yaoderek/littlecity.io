@@ -13,7 +13,8 @@ export { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 export { setClearLand } from '@/life/lights/shore/clear';
 export { runOnOf } from '@/life/lights/shore/runon';
 export { shoreRock } from '@/life/lights/shore/rock';
-export { lendingOn } from '@/life/lights/work/lend.system';
+// (Platform 29) The trees felled, for tests and pictures (main.ts's `lending`: nobody is lent now, felling is direct).
+export { fellingOn as lendingOn } from '@/life/lights/work/fell.system';
 export { startSea } from '@/life/lights/sea/start';
 export { startTowns } from '@/life/lights/towns/start';
 export { startShips } from '@/life/lights/ships/start';

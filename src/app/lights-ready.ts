@@ -7,7 +7,7 @@
 // Reached only from bootLights (src/app/lights.ts, one marked call, a dynamic import: Free build never
 // loads this file). Every scene is made the honest way, so it is a true game state that plays on from
 // there: real block edits on the generated world (the scenario builder's TownBuilder: canApply/applyEdit,
-// with the light's own build gate on), the rules' real calls (see, tick with the sky, feedSpar, buySpecial,
+// with the light's own build gate on), the rules' real calls (see, tick with the sky, buySpecial,
 // feedFire, gather, jobPaid, found, repairBoat), the rules' snapshot written as the shell writes it, and
 // the sky set through `state.sky` (the shell's own start). The few numbers written straight into the
 // snapshot are named where they are written (WRITTEN): the gold and blocks in hand, and the save's clock.
@@ -546,7 +546,7 @@ export interface Ready {
 /** Seconds of play when the chapter 2 town opens: the third town day's late dawn, the market 8 s off. */
 export const TOWN_OPENS = 3 * 480 + 232;
 
-/** The first night: one house, played to the moment the night falls (the spars are offered from then). */
+/** The first night: one house, played to the moment the night falls. */
 export function night(st: Stage): void {
   st.build(TOWN.filter((p) => p.phase === 'first'));
   st.look();
@@ -556,11 +556,7 @@ export function night(st: Stage): void {
 /** Chapter 2's town, up to the moment it opens. */
 export function town(st: Stage): { last: string | null } {
   night(st);
-  // The first night: a spar on the fire every 20 s, all five; dawn passes, chapter 2.
-  for (const at of [95, 115, 135, 155, 175]) {
-    st.tickTo(at);
-    st.e.feedSpar();
-  }
+  // The first night passes; dawn, chapter 2.
   st.tickTo(200);
   // What the player earned and bought meanwhile (WRITTEN, see grant), then the specials bought and the fire built up.
   st.grant({ gold: 1200, blocks: 120 });
@@ -582,7 +578,7 @@ export function town(st: Stage): { last: string | null } {
   st.tickTo(TOWN_OPENS - 140);
   const wheat = st.ripeOf('wheat-field');
   if (wheat) st.e.gather(wheat, 'tap');
-  // Two fish from the rock and two trees felled by hand: one more of each teaches the trade.
+  // Two fish from the rock and two trees felled.
   st.tickTo(TOWN_OPENS - 50);
   const g = st.g;
   const rock = shoreRock(g.terrain, g.plan.size, g.plan.landing.fire, g.plan.landing.cove);
@@ -598,7 +594,7 @@ export function town(st: Stage): { last: string | null } {
     if (!c) continue;
     const cell = key(c[0], st.b.onTerrain(c[0], c[1]) - 1, c[1]);
     if (st.b.world.blocks.get(cell)?.kind !== 'tree') continue;
-    // The rules keep the stump (drawn by src/life/lights/work/lend.system.ts, with its sapling).
+    // The rules keep the stump (drawn by src/life/lights/work/fell.system.ts, with its sapling).
     st.e.jobPaid('felling', 0.8, cell);
     st.tick(6);
   }

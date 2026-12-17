@@ -24,11 +24,8 @@ import { firePoint, fireTapped } from '@/life/lights/shore/fire';
 import { addTapTargets, NEAR_PX, type TapTarget } from '@/life/lights/taps';
 import { hitBox } from '@/life/lights/shore/ground';
 import { duskOn } from '@/life/lights/shore/firepool.system';
-import { promisedOn } from '@/life/lights/shore/lantern.system';
 import { pencilOn, plotHiddenOf, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
 import { ripeTop } from '@/life/lights/ripe.system';
-import { holdDawn } from '@/life/lights/shore/runon';
-import promisedRules from '@/life/lights/shore/promised.rules';
 import { el, iconButton } from '../../dom';
 import { icon } from '../../icons';
 import start from './start.lines';
@@ -46,12 +43,12 @@ import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
-import { lendingOn, treeHands } from '@/life/lights/work/lend.system';
+import { fellableTrees, fellingOn } from '@/life/lights/work/fell.system';
 import { PART_PIECE } from './half-hour';
 import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
 import breadRules from '@/life/lights/home/bread/bread.rules';
-import { advance, cardLine, dawnWaits, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
+import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
@@ -125,8 +122,6 @@ export interface Guide {
   dispose(): void;
 }
 
-/** The first night's spars at landfall (the rules' FIRE_NIGHT.spars). */
-const SPARS = 5;
 /** (Slice 04d) Columns she sails from where she took the helm before "Set sail and get exploring!" is done. */
 const SAILED = 14;
 /** (Home 06a) A settler this near where she stepped ashore is still on the sand (columns). */
@@ -251,7 +246,7 @@ export function createGuide(o: {
     e0.on('boat', () => void seen.add('sail')),
     e0.on('settlers', () => void seen.delete('sail')),
     e0.on('blocks', (b) => void (b.why === 'felling' && seen.add('felled'))),
-    e0.on('earned', (p) => void (p.why === 'gather' ? seen.add('gathered') : p.why === 'spar' ? seen.add('spar') : 0)),
+    e0.on('earned', (p) => void (p.why === 'gather' && seen.add('gathered'))),
     e0.on('relit', () => void seen.add('relit')),
     // (Slice 04d) Something found at sea, from her helm: she has been exploring.
     e0.on('found', () => void (atHelm() && seen.add('sailed'))),
@@ -261,7 +256,6 @@ export function createGuide(o: {
   const onClick = (ev: Event): void => {
     if (!(ev.target instanceof Element)) return;
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
-    if (ev.target.closest('[data-ui="spar-hand"]')) seen.add('spar');
     // (Slice 04b) The hammer over her clicked: the mend is asked for (short of gold, the stall's hint comes).
     if (ev.target.closest('[data-ui="sea-repair"]')) seen.add('mend');
     // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
@@ -350,22 +344,6 @@ export function createGuide(o: {
       return contentOf(e, firstShape)?.found().length ?? 0;
     } catch {
       return 0;
-    }
-  };
-  /**
-   * The promised boat (Home 05d): the rules' word for where the promise stands, and the town's for where she
-   * lies: until she is seen at anchor she is still coming (none where the rules are not loaded: a fake's).
-   */
-  const promisedNow = (e: Empire): Facts['promised'] => {
-    try {
-      const phase = contentOf(e, promisedRules)?.phase() ?? null;
-      if (phase !== 'waits' && phase !== 'kept') return phase;
-      // As she is drawn: still on her way to her anchor (or not yet made after a reload), nothing is said of her;
-      // her people going ashore (the rules count them before they land), nothing is said of boats.
-      const stepping = settlersOn(o.stage)?.skiffs.some((k) => k.phase === 'in' || k.phase === 'off') ?? false;
-      return promisedSaid(phase, promisedOn(o.stage)?.phase ?? null, stepping);
-    } catch {
-      return null;
     }
   };
   // (Slice 04) The shipyard the guide asks for, part by part: where it fits (./yard-plan.ts), kept while she builds
@@ -470,8 +448,9 @@ export function createGuide(o: {
     const stall = producers.find((p) => p.kind === 'stall');
     if (!stall || !producers.some((p) => p.kind === 'orchard')) return null;
     const have = (k: string): boolean => producers.some((p) => p.kind === k);
-    const sold = e.links().some((l) => l.good === 'loaves' && l.to.startsWith('stall@') && l.share > 0);
-    if (have('wheat-field') && have('windmill') && have('bakery')) return { part: null, short: 0, sold };
+    // (Platform 29) All three standing anywhere, her stall sells bread at once: nothing is carried to it.
+    const sold = have('wheat-field') && have('windmill') && have('bakery');
+    if (sold) return { part: null, short: 0, sold };
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${stall.at}`;
     if (k !== breadKey || !breadPlan) {
       breadKey = k;
@@ -562,14 +541,12 @@ export function createGuide(o: {
       }
     } else if (!helm) sailFrom = null;
     if (o.asksOpen()) seen.add('asks');
-    if (e.spars < SPARS) seen.add('spar');
-    // (Slice 04c) Somebody sent to fell a tree: the felling mission is done at the click.
-    if (!seen.has('felled') && (lendingOn(o.stage)?.fellers.length ?? 0) > 0) seen.add('felled');
+    // (Slice 04c) A tree felled: the felling mission is done at the click.
+    if (!seen.has('felled') && (fellingOn(o.stage)?.felled ?? 0) > 0) seen.add('felled');
     if (progress.showing === 'afternoon') {
       pencilFrom ??= o.game.world.blocks.size;
       if (o.game.world.blocks.size > pencilFrom) seen.add('plot');
     } else pencilFrom = null;
-    const links = e.links();
     const ships = e.ships();
     return {
       chapter: e.chapter,
@@ -580,7 +557,6 @@ export function createGuide(o: {
       people: e.people,
       homes: e.homes,
       night: e.night,
-      spars: e.spars,
       placed: placed(),
       shapes: shapes(e),
       found: shapes(e) + (e.knows('shape') || seen.has('discovered') ? 1 : 0),
@@ -597,9 +573,7 @@ export function createGuide(o: {
       // has none, and the note stood over nothing (06b5's seed 12 stall).
       ripe: e.ripe().some((r) => ripeTop(o.stage, r.key) !== null),
       pencil: !!visible('[data-ui="pencil"]'),
-      promised: promisedNow(e),
       dusk: duskOn(o.stage),
-      sparHand: !!visible('[data-ui="spar-hand"]'),
       boat: e.boat,
       boatSteps: e.boatSteps(),
       dockGold: DOCK_GOLD,
@@ -613,7 +587,6 @@ export function createGuide(o: {
       raid: e.raiding !== null,
       raidSaid: raidSayingOf(o.stage)?.say(kindName) ?? null,
       gun: !!visible('[data-ui="gun-bubble"]'),
-      carriedOnFoot: links.length > 0 && links.every((l) => !l.cart),
       yards: e.yards().length,
       ships: ships.length,
       houses: housesNow(),
@@ -752,8 +725,6 @@ export function createGuide(o: {
   const onSand = (): { n: number; x: number; z: number } => {
     let n = 0, x = 0, z = 0;
     for (const k of settlersOn(o.stage)?.skiffs ?? []) {
-      // (Not the promised boat's: her people have their roof, and her note is the morning's own.)
-      if (k.promised) continue;
       for (const q of k.people) {
         if (q.at !== 'ashore' && !(q.at === 'home' && Math.hypot(q.x - k.shore.x, q.z - k.shore.z) < SAND)) continue;
         n++;
@@ -870,12 +841,8 @@ export function createGuide(o: {
       case 'tree': {
         // (Slice 04c) The nearest tree she may fell, at its top (where its timber mark comes under the pointer).
         const f = o.source.fire;
-        const t0 = treeHands(o.stage, 1, f ?? null)[0];
+        const t0 = fellableTrees(o.stage, 1, f ?? null)[0];
         return t0 ? [t0.x, t0.y + 0.2, t0.z] : null;
-      }
-      case 'cart': {
-        const l = e.links().find((x) => !x.cart);
-        return l ? cellPoint(l.fromAt, 1.4) : null;
       }
       case 'dock': {
         // (Slice 04) Her dock's head: the pier's own, else the Dock farthest out.
@@ -1297,8 +1264,6 @@ export function createGuide(o: {
               pencilEntry(o.stage, 'orchard', stallAt);
             }
           }
-          // (Home 06a4) The first dawn is not called while the lantern's note is still to be read.
-          holdDawn(o.stage, !off && dawnWaits(now, progress));
         } catch (error) {
           // The guide never stops the game: a fault here is reported once and the guide goes quiet.
           console.error('lights: the guide failed', error);

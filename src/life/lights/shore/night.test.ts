@@ -1,17 +1,14 @@
-// Home 05's first night: the Empire's own night in the grade, the pool of firelight's reach and strength, and
-// the lantern after the third spar.
+// Home 05's first night: the Empire's own night in the grade, the pool of firelight's reach and strength.
+// (Platform 29: the spars, the taller flames and the lantern they brought are cut.)
 import { afterEach, describe, expect, test } from 'vitest';
 import type { TimeSignal } from '@/life/api';
 import { partPhases, timeAt } from '@/life/signals';
 import { empireNightOn, gradeAt, gradeColor, leafy, useEmpireNight } from '@/render/grade';
-import { POOL_GONE, POOL_R, POOL_STEP, poolReach, poolStrength, sparsBurnt, sparTall } from './firepool.system';
-import { lanternWanted } from './lantern.system';
-import { ANCHOR_OFF, FIRST_FAR, onRun, stations } from './promised';
+import { POOL_GONE, POOL_R, poolStrength } from './firepool.system';
 
 afterEach(() => useEmpireNight(false));
 
 const NIGHT: TimeSignal = { phase: 0.8, part: 'night', isDay: false, isDusk: false, isNight: true, isDawn: false, light: 0, seconds: 0 };
-const night = (spars: number, glow = 1) => ({ chapter: 1, night: 0.4, spars, glow }) as unknown as Parameters<typeof poolReach>[0];
 
 describe('the Empire’s night', () => {
   test('Free build’s night is as it was until an Empire turns its own on, and again after', () => {
@@ -26,54 +23,12 @@ describe('the Empire’s night', () => {
 });
 
 describe('the pool of firelight', () => {
-  test('eight columns wide for a fire just lit, wider by each spar, drawn in over embers', () => {
-    expect(sparsBurnt(night(5))).toBe(0);
-    expect(poolReach(night(5)) * 2).toBe(POOL_R * 2);
+  test('eight columns wide, the same every night', () => {
     expect(POOL_R * 2).toBe(8);
-    expect(poolReach(night(4))).toBeCloseTo(POOL_R + POOL_STEP);
-    expect(poolReach(night(2))).toBeGreaterThan(poolReach(night(3)));
-    expect(poolReach(night(4, 0.2))).toBeLessThan(poolReach(night(4, 1)));
   });
   test('nothing by day, full in the dark', () => {
-    expect(poolStrength(night(5), 0)).toBe(0);
-    expect(poolStrength(night(5), 1)).toBeCloseTo(1);
-    expect(poolStrength(night(5, 0.2), 1)).toBeLessThan(1);
-  });
-});
-
-describe('each spar is seen to matter', () => {
-  test('the flames stand taller by each spar burnt in the first night, and their own height on any other', () => {
-    expect(sparTall(night(5))).toBe(1);
-    expect(sparTall(night(4))).toBeGreaterThan(1.15);
-    expect(sparTall(night(3)) - sparTall(night(4))).toBeGreaterThan(0.15);
-    expect(sparTall(night(2)) - sparTall(night(3))).toBeGreaterThan(0.15);
-    expect(sparTall({ chapter: 2, night: 0.4, spars: 0 } as unknown as Parameters<typeof sparTall>[0])).toBe(1);
-  });
-});
-
-describe('the lantern', () => {
-  test('shows once three spars are burnt in the first night, never before or after it', () => {
-    expect(lanternWanted(night(3))).toBe(false);
-    expect(lanternWanted(night(2))).toBe(true);
-    expect(lanternWanted(night(0))).toBe(true);
-    expect(lanternWanted({ chapter: 2, night: 0.4, spars: 0 } as unknown as Parameters<typeof lanternWanted>[0])).toBe(false);
-  });
-  test('the promised boat lies far out inside the picture, nearer with each spar, and at anchor off her berth', () => {
-    const fire = { x: 50, z: 50 }, run = { far: { x: 50, z: 86 }, berth: { x: 50, z: 56 } };
-    // No picture to ask: the farthest place within FIRST_FAR columns of the fire.
-    const open = stations(run, 30, fire, null);
-    expect(Math.hypot(onRun(run, open.spar[0], 30).z - fire.z)).toBeLessThanOrEqual(FIRST_FAR);
-    expect(Math.hypot(onRun(run, open.spar[0] - 0.25, 30).z - fire.z)).toBeGreaterThan(FIRST_FAR);
-    expect(open.spar[0]).toBeLessThan(open.spar[1]);
-    expect(open.spar[1]).toBeLessThan(open.spar[2]);
-    expect(open.spar[2]).toBeLessThan(open.anchor);
-    expect(open.anchor).toBe(30 - ANCHOR_OFF);
-    // The picture ends at z = 66: she first shows inside it.
-    const framed = stations(run, 30, fire, (p) => p.z <= 66);
-    expect(onRun(run, framed.spar[0], 30).z).toBeLessThanOrEqual(66);
-    expect(framed.spar[0]).toBeGreaterThan(open.spar[0]);
-    // Nothing of her run is in the picture: she still keeps off her anchorage by night.
-    expect(stations(run, 30, fire, () => false).spar[0]).toBe(30 - ANCHOR_OFF - 2);
+    expect(poolStrength(0)).toBe(0);
+    expect(poolStrength(1)).toBeCloseTo(1);
   });
 });
 
@@ -137,9 +92,8 @@ describe('the Empire’s dawn and dusk (Home 05b)', () => {
     expect([0.1, 0.25, 0.5, 0.75, 0.9].map((w) => JSON.stringify([at('dawn', w), at('dusk', w)]))).toEqual(free);
   });
   test('the pool pales through the dawn and is gone before the ground is in colour', () => {
-    const e = { chapter: 2, night: 1, spars: 0 } as unknown as Parameters<typeof poolStrength>[0];
-    expect(poolStrength(e, 0.9, 0.2)).toBeLessThan(poolStrength(e, 0.9, 0.05));
-    expect(poolStrength(e, 0.9, POOL_GONE)).toBe(0);
-    expect(poolStrength(e, 0.6, 0.5)).toBe(0);
+    expect(poolStrength(0.9, 0.2)).toBeLessThan(poolStrength(0.9, 0.05));
+    expect(poolStrength(0.9, POOL_GONE)).toBe(0);
+    expect(poolStrength(0.6, 0.5)).toBe(0);
   });
 });

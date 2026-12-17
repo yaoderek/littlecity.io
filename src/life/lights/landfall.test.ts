@@ -191,47 +191,6 @@ describe('landfall', () => {
     off();
   });
 
-  test('keep the fire in (Round A): a spar tapped is carried to the fire and thrown on; each brings the next thing to the edge', async () => {
-    const { tapAt } = await import('./taps');
-    const grants = ['barrel', 'survivor', 'chest', 'far-light', 'cat'] as const;
-    const e = fakeEmpire({ blocks: 0, people: 3, chapter: 1 }) as FakeEmpire & { spars: number; glow: number; fire: { level: number; reach: number; price: number | null }; feedSpar(): string | null };
-    e.spars = 5;
-    e.glow = 1;
-    e.fire = { level: 0, reach: 10, price: null };
-    let fed = 0;
-    e.feedSpar = () => (e.spars > 0 ? (e.spars--, grants[fed++]!) : null);
-    const { step, view, hold, rec } = run(e);
-    hold('night');
-    step(0.5);
-    expect(view().spars.length).toBe(5);
-    // Before the night (dusk, no house): the spars lie there but are not taken.
-    const tap = (p: { x: number; y: number; z: number }): boolean => tapAt(rec.stage, { origin: [p.x + 5, p.y + 6, p.z + 5], dir: [-5, -6, -5] });
-    expect(tap(view().spars[0]!)).toBe(false);
-    e.night = 0.3;
-    for (let k = 0; k < grants.length; k++) {
-      const before = view().settlers.length;
-      const sp = view().spars[0]!;
-      expect(tap(sp)).toBe(true);
-      expect(view().settlers.some((q) => q.busy)).toBe(true);
-      for (let i = 0; i < 240 && fed === k; i++) step(0.25);
-      expect(fed).toBe(k + 1);
-      if (grants[k] === 'survivor') expect(view().settlers.length).toBe(before + 1);
-      if (grants[k] === 'far-light') {
-        step(1.5);
-        expect(view().far!.strength).toBeGreaterThan(0.9);
-        step(4);
-        expect(view().far).toBeNull();
-      }
-      step(6);
-    }
-    expect(view().spars.length).toBe(0);
-    for (let i = 0; i < 60 && !view().cat?.sitting; i++) step(0.5);
-    expect(view().cat?.sitting).toBe(true);
-    // Nobody is left carrying anything.
-    step(10);
-    expect(view().settlers.every((q) => !q.busy && q.load === null)).toBe(true);
-  });
-
   test('the sky runs by itself: the survivors light the fire as dusk deepens, with no house up', async () => {
     const { partPhases } = await import('@/life/signals');
     const e = fakeEmpire({ blocks: 8, people: 4, chapter: 1 });

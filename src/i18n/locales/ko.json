@@ -315,11 +315,8 @@
   "Sail there": "거기로 항해",
   "Relight: {gold} gold": "다시 불 붙이기: {gold} 골드",
   "Sail the boat beside it to relight it.": "다시 불을 붙이려면 배를 옆에 대세요.",
-  "Throw a block on": "블록 던져 넣기",
-  "Throw a block on the fire: it burns bright all night": "불에 블록을 던져 넣으세요: 밤새 환하게 타요",
   "Build up the fire for {gold} gold: its light reaches further": "{gold} 골드로 불을 키우세요: 불빛이 더 멀리 닿아요",
   "Next": "다음",
-  "Each spar brings something out of the dark. Nothing is lost if it burns low.": "나무 기둥 하나마다 어둠 속에서 무언가가 찾아와요. 불이 약해져도 잃는 건 없어요.",
   "Chapter 2: Staying. People must eat.": "2장: 머무르기. 사람들은 먹어야 해요.",
   "A boat! People come to settle when there are empty homes.": "배예요! 빈집이 있으면 사람들이 정착하러 와요.",
   "No empty homes, so no boat comes. Add House blocks.": "빈집이 없어서 배가 오지 않아요. 집 블록을 더 놓으세요.",
@@ -339,7 +336,6 @@
   "A trader will come to your shore. Keep the town earning until she does.": "상인이 해안으로 찾아올 거예요. 그때까지 마을이 계속 벌게 하세요.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "안개 속에서 약탈자가 나타날 거예요. 해안가에 대포를 놓으세요.",
   "Chapter 5: The town works. It does what you did by hand.": "5장: 마을이 일해요. 당신이 손으로 하던 일을 마을이 스스로 해요.",
-  "A handcart needs a paved lane. Lay Path from the maker to the seller.": "손수레에는 포장된 길이 필요해요. 만드는 곳에서 파는 곳까지 길을 놓으세요.",
   "Tap the shipyard to lay down a ship.": "조선소를 탭해서 배를 짓기 시작하세요.",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "조선소를 탭해서 코그선을 우호적인 마을로 보내세요: 꾸준한 골드가 들어와요.",
   "The town needs a shipyard. The logbook shows how to make one.": "마을에 조선소가 필요해요. 항해 일지에 만드는 법이 있어요.",
@@ -348,9 +344,6 @@
   },
   "Chapter 6: Across the water. They will come for you.": "6장: 바다 건너. 그들이 당신을 노리고 올 거예요.",
   "Chapter 7: The Great Light. Rebuild it, and the mist lifts.": "7장: 위대한 빛. 다시 세우면 안개가 걷혀요.",
-  "The fire held through the night: +{n} blocks": {
-    "other": "불이 밤새 버텼어요: 블록 +{n}"
-  },
   "No blocks left: fell a tree, discover a building, or buy some": "블록이 없어요: 나무를 베거나, 건물을 발견하거나, 사세요",
   "{n} blocks": {
     "other": "블록 {n}개"
@@ -371,7 +364,6 @@
   "No friendly town to trade with yet": "아직 거래할 우호적인 마을이 없어요",
   "Trade with {town}": "{town}과(와) 거래하기",
   "She cannot trade there now": "지금은 그곳과 거래할 수 없어요",
-  "Throw this spar on the fire": "이 나무 기둥을 불에 던져 넣기",
   "Bought": "샀어요",
   "Sold": "팔았어요",
   "Go fishing while she is here: the catch is hers": "그녀가 있는 동안 낚시하세요: 잡은 건 그녀 몫이에요",
@@ -407,10 +399,7 @@
   "The roof is up. Night is coming: see it through by the fire": "지붕이 올라갔어요. 밤이 와요: 불 곁에서 밤을 보내세요",
   "Keep the fire in till morning": "아침까지 불을 꺼뜨리지 마세요",
   "Morning: get a roof up": "아침이에요: 지붕을 올리세요",
-  "The fire is burning low: tap a spar on the sand": "불이 약해지고 있어요: 모래 위의 나무 기둥을 탭하세요",
-  "The fire is burning low: tap it to throw a block on": "불이 약해지고 있어요: 불을 탭해 블록을 던져 넣으세요",
   "Get a roof up by the fire before morning": "아침이 오기 전에 불 곁에 지붕을 올리세요",
-  "Keep the fire in: tap a spar on the sand to throw it on": "불을 지키세요: 모래 위의 나무 기둥을 탭해 던져 넣으세요",
   "See off a raid, or mend after it": "습격을 물리치거나, 그 뒤에 수리하기",
   "{n} more people, and get a stall earning": {
     "other": "{n}명 더, 그리고 노점으로 돈을 버세요"

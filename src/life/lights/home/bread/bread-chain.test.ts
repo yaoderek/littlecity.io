@@ -1,6 +1,6 @@
 // (Slice 04e) The bread chain on seed 7, played as she would: the orchard sells, she lays the field where the guide
 // plans it (one Block), buys and sets the Windmill (two), sets a House right beside it (one). The rules then find a wheat
-// field, a Windmill and a bakery; grain, flour and loaves are carried; her stall sells bread and earns more. And the
+// field, a Windmill and a bakery, and (Platform 29) at once her stall sells bread and earns more: nothing is carried. And the
 // three prepared scenes open as the address opens them, the guide saying their step.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { key, setMapSize } from '@/core/grid';
@@ -10,6 +10,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { setBuildGate } from '@/world/world';
 import { advance, factsAt, progressFrom, STEPS } from '@/ui/lights/guide/steps';
 import { breadTown } from './bread-field.scene';
+import { STALL_BREAD } from '@/empire/lights/home/tuning';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -56,17 +57,12 @@ describe('the bread chain on seed 7', () => {
     console.log(`bread on seed 7: Blocks after the bakery ${st.e.blocks}`);
     const kinds = new Set(st.e.producers().map((q) => q.kind));
     for (const k of ['wheat-field', 'windmill', 'bakery', 'stall', 'orchard'] as const) expect(kinds.has(k)).toBe(true);
-    let t = 0;
-    for (; t < 240 && !st.e.links().some((l) => l.good === 'loaves' && l.to.startsWith('stall@') && l.share > 0); t++) st.tick(1);
-    const goods = new Set(st.e.links().map((l) => l.good));
-    for (const g of ['grain', 'flour', 'loaves'] as const) expect(goods.has(g)).toBe(true);
-    st.tick(60);
-    st.look();
+    // The moment the bakery stands: her stall sells bread (RATE.stall + STALL_BREAD), wherever the three are.
     const after = { rate: st.e.rate, stall: stallRate(st) };
-    expect(after.stall).toBeGreaterThan(before.stall);
+    expect(after.stall).toBeCloseTo(before.stall + STALL_BREAD * st.e.producers().filter((q) => q.kind === 'stall').length, 6);
     expect(after.rate).toBeGreaterThan(before.rate);
     // The pace, for the order's Result.
-    console.log(`bread on seed 7: orchard sold at ${(before.played ?? 0).toFixed(0)} s of play, ${before.rate.toFixed(3)} g/s (stall ${before.stall.toFixed(3)}); loaves at the stall ${t} s after the House; then ${after.rate.toFixed(3)} g/s (stall ${after.stall.toFixed(3)})`);
+    console.log(`bread on seed 7: orchard sold at ${(before.played ?? 0).toFixed(0)} s of play, ${before.rate.toFixed(3)} g/s (stall ${before.stall.toFixed(3)}); then ${after.rate.toFixed(3)} g/s (stall ${after.stall.toFixed(3)})`);
   });
 });
 

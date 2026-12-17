@@ -95,10 +95,11 @@ export function buildStageOf(progress: number): { stage: BuildStage; within: num
 }
 
 /**
- * A ship on a route to a friendly town: 0.42 gold/s at standing 50 (Home 03's ×0.35 of the old 1.2, Platform 05b),
- * growing with standing (0.84 at 100). Away, her quay holds 20 minutes of it, like a till (shared/away.ts).
+ * A ship on a route to a friendly town: 0.5 gold/s, plainly (Platform 29: it was 0.42 at standing 50, growing with the
+ * town's standing to 0.84 at 100, a multiplier nobody saw). Away, her quay holds 20 minutes of it, like a till
+ * (shared/away.ts).
  */
-export const SHIP_ROUTE = { rate: 0.42 } as const;
+export const SHIP_ROUTE = { rate: 0.5 } as const;
 
 /**
  * (Slice 04) A Dock costs gold besides its Block, taken as it is laid (and given back as it is taken up), as a

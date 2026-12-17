@@ -24,11 +24,9 @@ import { installLight, lightApi } from './shared/light';
 import { installLook } from './shared/look';
 import { installProgress, progressApi } from './shared/progress';
 import { readState } from './shared/state';
-import { START_HAPPINESS } from './tuning';
 
 export { newState, readState, type LightsState } from './shared/state';
 export { coinOf } from './shared/ledger';
-export { happinessFactor } from './home/rules';
 
 type Listener = (p: unknown) => void;
 
@@ -62,15 +60,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
     homeTownsAt: [],
     houseTown: new Map<number, number>(),
     producerTown: new Map<string, number>(),
-    townHappy: [],
     townPeople: [],
-    waiting: new Map<string, number>(),
-    bigNow: [],
-    bigOn: {},
-    plazaSize: new Map<number, number>(),
-    chapelAt: null,
     trees: [],
-    walks: { nav: null, at: new Map(), door: new Map() },
     lastMask: null,
     findsById: new Map<string, Find>(),
     townList: [],
@@ -79,11 +70,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
     natural: new Set<EdgeKey>(s.naturalEdges),
     list: [],
     byKey: new Map<string, Producer>(),
-    allLinks: [],
-    linksOf: null,
-    links: [],
     rate: 0,
-    happiness: START_HAPPINESS,
     lastPlay: null,
     lastNow: null,
     awaySeconds: saved && s.now < now ? (now - s.now) / 1000 : 0,

@@ -315,11 +315,8 @@
   "Sail there": "そこへ行く",
   "Relight: {gold} gold": "ともす：{gold}ゴールド",
   "Sail the boat beside it to relight it.": "ともすには船を横につけましょう。",
-  "Throw a block on": "ブロックをくべる",
-  "Throw a block on the fire: it burns bright all night": "火にブロックをくべよう：ひと晩じゅう明るく燃えます",
   "Build up the fire for {gold} gold: its light reaches further": "{gold}ゴールドで火を大きくする：光がもっと遠くまで届きます",
   "Next": "次へ",
-  "Each spar brings something out of the dark. Nothing is lost if it burns low.": "木材をくべるたび、闇から何かがやって来ます。火が弱まっても何も失いません。",
   "Chapter 2: Staying. People must eat.": "第2章：ここで暮らす。人は食べなければなりません。",
   "A boat! People come to settle when there are empty homes.": "船です！空き家があると、人が移り住んできます。",
   "No empty homes, so no boat comes. Add House blocks.": "空き家がないので、船が来ません。家のブロックを足しましょう。",
@@ -339,7 +336,6 @@
   "A trader will come to your shore. Keep the town earning until she does.": "やがて商人が岸にやって来ます。それまで町の稼ぎを保ちましょう。",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "霧の中から略奪者がやって来ます。岸辺に大砲を置きましょう。",
   "Chapter 5: The town works. It does what you did by hand.": "第5章：町が働く。あなたが手でしていたことを、町が自分でします。",
-  "A handcart needs a paved lane. Lay Path from the maker to the seller.": "手押し車には舗装した道がいります。作る所から売る所まで道を敷きましょう。",
   "Tap the shipyard to lay down a ship.": "造船所をタップして、船を造りはじめましょう。",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "造船所をタップして、コグ船を友好的な町へ送りましょう：安定した金貨になります。",
   "The town needs a shipyard. The logbook shows how to make one.": "町には造船所が必要です。作り方は航海日誌にあります。",
@@ -348,9 +344,6 @@
   },
   "Chapter 6: Across the water. They will come for you.": "第6章：海の向こうへ。やつらはあなたを狙って来ます。",
   "Chapter 7: The Great Light. Rebuild it, and the mist lifts.": "第7章：大いなる灯。建て直せば、霧が晴れます。",
-  "The fire held through the night: +{n} blocks": {
-    "other": "火はひと晩もちこたえた：ブロック+{n}"
-  },
   "No blocks left: fell a tree, discover a building, or buy some": "ブロックがありません。木を切るか、建物を見つけるか、買ってください",
   "{n} blocks": {
     "other": "{n}ブロック"
@@ -371,7 +364,6 @@
   "No friendly town to trade with yet": "取引できる友好的な町はまだありません",
   "Trade with {town}": "{town}と取引する",
   "She cannot trade there now": "いまはそこと取引できません",
-  "Throw this spar on the fire": "この木材を火にくべる",
   "Bought": "買いました",
   "Sold": "売りました",
   "Go fishing while she is here: the catch is hers": "彼女がいるあいだに釣りをしましょう：釣った魚は彼女のものです",
@@ -407,10 +399,7 @@
   "The roof is up. Night is coming: see it through by the fire": "屋根ができた。夜が来る：火のそばで夜を越そう",
   "Keep the fire in till morning": "朝まで火を絶やさないで",
   "Morning: get a roof up": "朝です：屋根を建てよう",
-  "The fire is burning low: tap a spar on the sand": "火が弱まっています：砂浜の木材をタップ",
-  "The fire is burning low: tap it to throw a block on": "火が弱まっています：火をタップしてブロックをくべよう",
   "Get a roof up by the fire before morning": "朝までに火のそばに屋根を建てよう",
-  "Keep the fire in: tap a spar on the sand to throw it on": "火を絶やさないで：砂浜の木材をタップしてくべよう",
   "See off a raid, or mend after it": "襲撃を追い払うか、そのあと修理する",
   "{n} more people, and get a stall earning": {
     "other": "あと{n}人、そして屋台で稼ごう"

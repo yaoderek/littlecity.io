@@ -1,10 +1,9 @@
-// Home 06a's prepared scene: `?empire=new&ready=settlers`. The first morning, and the boat the night's fire
-// promised about to come in: within a quarter of a minute she lands, her people walk up to the door, and the
-// note says "They have a roof now. More House blocks bring more boats." (Home 06a2.)
+// Home 06a's prepared scene: `?empire=new&ready=settlers`. The first morning, a second roof just up and standing
+// empty: within half a minute a boat comes in and her people walk up to the door. (Home 06a2; Platform 29: no boat
+// is promised by the first night's fire.)
 
 import { defineScene } from '@/app/ready/scene';
 import type { Piece, Stage } from '@/app/lights-ready';
-import { PROMISED_AFTER } from '@/life/lights/shore/promised.rules';
 import { keptOf, STEPS, taughtBefore } from '@/ui/lights/guide/steps';
 
 /** Houses for the boat to fill, in seed 7's frame (turned to fit any landing): the first two that fit are built. */
@@ -17,10 +16,8 @@ const HOMES: readonly Piece[] = [
   { id: 'set-h7', kind: 'house', cols: [[65, 96], [66, 96]], floors: 1, color: 2, phase: 'town' },
 ];
 
-/** The first night with one spar on the fire (no boat is promised), then the morning: two more houses, standing empty. */
+/** The first night, then the morning: two more houses, standing empty. */
 export function emptyHomes(st: Stage, houses = 2): string[] {
-  st.tickTo(95);
-  st.e.feedSpar();
   st.tickTo(200);
   // WRITTEN: the Blocks the houses took (felled and salvaged through the first day), spent at once below.
   st.grant({ blocks: 40 });
@@ -40,27 +37,20 @@ export function pastMarks(state: Record<string, unknown>, more: readonly string[
 }
 export default defineScene({
   id: 'settlers',
-  name: 'The promised boat lands',
-  sees: 'The first morning: a second roof just up and the boat the night\'s fire promised about to come in. Within a quarter of a minute she lands in sight, her people step onto the sand and walk up to the door, and the note says "They have a roof now. More House blocks bring more boats."',
+  name: 'A boat lands',
+  sees: 'The first morning: a second roof just up and standing empty. Within half a minute a boat lands in sight, her people step onto the sand and walk up to the door.',
   from: 'night',
   make({ st, state, look }) {
     // (Home 06a2: a boat brings as many as there are empty homes, so nobody stands roofless on the sand and
-    // nothing is staged as if they did. Three spars on the first night's fire promise a boat; she lies at
-    // anchor from the dawn until a home stands empty, and then comes in.)
-    st.tickTo(95);
-    for (let i = 0; i < PROMISED_AFTER; i++) {
-      st.e.feedSpar();
-      st.tick(2);
-    }
+    // nothing is staged as if they did.)
     for (let i = 0; i < 400 && st.e.chapter < 2; i++) st.tick(1);
     // WRITTEN: the Blocks the second house took, spent at once.
     st.grant({ blocks: 20 });
     const built: string[] = [];
     for (const p of HOMES) if (built.length < 1) built.push(...st.build([p]));
     st.look();
-    // Nothing is played on from here: the rules send for her at their next turn, which is the page's first
-    // (the survivor the fire was owed a bed for is counted in, and the promised boat brings her): the page that
-    // opens sees her come in from her anchor.
+    // Nothing is played on from here: the rules send a boat for the empty home, and the page that opens sees her
+    // come in.
     st.grant({ setBlocks: 6, setGold: 0 });
     pastMarks(state);
     return { x: (look.x + st.fire.x) / 2, z: (look.z + st.fire.z) / 2, zoom: 2.2 };

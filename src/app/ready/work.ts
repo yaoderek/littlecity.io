@@ -1,16 +1,12 @@
 // The prepared scene of the town at work (Stage 4, Work owner): `?empire=new&ready=chains`.
 //
-// Chapter 5's town, about forty people, and three things to read by watching:
+// Chapter 5's town, about forty people, every building paying its plain rate (Platform 29: nothing is carried
+// between buildings, so the carriers, handcarts and crates this scene was made to show are cut; it stays as a big
+// town at work, the edit cost's measure, tools/edit-cost.mjs):
 //
-//   the bread    grain → flour → loaves → the stall, whole and compact on one side: a wheat field by its
-//                windmill, a bakery and a stall round a small square, each link a few steps long, a carrier
-//                on every one
-//   the apples   on the other side an orchard and its shop 26 steps apart over grass, apples stacked at the
-//                orchard's door (the walk is too long for one carrier), a lane laid along it with six squares
-//                missing and six squares of Path in hand: pave the gaps and the carrier comes back pushing a
-//                handcart, and the stack goes down within a minute
-//   the stall    crates waiting at the market stall's counter (more arrives than it sells), beside an empty
-//                square of its plaza, and a second Stall held: put it there and the crates go
+//   the bread    a wheat field by its windmill, a bakery and a stall round a small square on one side
+//   the apples   on the other side an orchard, and its shop down a lane with six squares of it left unpaved
+//   the stall    beside an empty square of its plaza, and a second Stall held
 //
 // Made the honest way (lights-ready.ts): the chapter 2 town, then real edits for the rest and the rules'
 // own calls. WRITTEN (no call makes them in a scene's time): the chapter (5), the people (the homes full).
@@ -22,7 +18,7 @@ import type { Stage } from '../lights-ready';
 export const CHAINS_SCENE = {
   id: 'chains',
   name: 'The town works',
-  sees: 'Chapter 5 by the fire: sacks and loaves carried along the whole bread chain (field, mill, bakery, stall), handcarts on the square; crates waiting at the stall with a second Stall held for the empty squares beside it; an orchard and its shop down a lane with gaps to pave.',
+  sees: 'Chapter 5 by the fire, every building at work: the bread side (field, mill, bakery, stall round a small square), a second Stall held for the empty squares beside it; an orchard and its shop down a lane.',
 } as const;
 
 /** A lot: its corner (absolute columns) and its ground's height. */
@@ -152,10 +148,6 @@ function sellers(st: Stage): { x: number; z: number }[] {
 /** Builds the scene: the first night got through, then the town at work, by real edits. */
 export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
   night(st);
-  for (const at of [95, 115, 135, 155, 175]) {
-    st.tickTo(at);
-    st.e.feedSpar();
-  }
   st.tickTo(200);
   // What the player earned and bought by chapter 5 (WRITTEN, as the other scenes: see Stage.grant).
   st.grant({ gold: 6000, blocks: 400 });
@@ -326,20 +318,3 @@ export function lookOver(cols: readonly (readonly [number, number])[]): { x: num
   const zoom = Math.max(1.6, Math.min(2.6, across, down));
   return { x: (u + v) / 2 + 0.5, z: (v - u) / 2 + 0.5, zoom: Math.round(zoom * 100) / 100 };
 }
-
-/** The six gaps paved (what the player does with the Path in hand), for the test. */
-export function paveGaps(st: Stage, gaps: readonly [number, number][]): number {
-  let n = 0;
-  for (const [x, z] of gaps) {
-    const was = st.b.world;
-    try {
-      st.b.floor('path', x, z);
-      n++;
-    } catch {
-      st.b.world = was;
-    }
-  }
-  st.look();
-  return n;
-}
-

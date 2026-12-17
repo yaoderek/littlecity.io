@@ -2,7 +2,7 @@
 // Owner: Platform.
 
 import type { Empire } from '../../lights-api';
-import { AWAY_MIN, BLOCK_EASE, BOAT_MAX, BOAT_SIGHTED, FIRST_SETTLERS, HAPPY_TO_ARRIVE, MAX_TICK } from '../tuning';
+import { AWAY_MIN, BLOCK_EASE, BOAT_MAX, BOAT_SIGHTED, MAX_TICK } from '../tuning';
 import { awayEarnings, awayHours } from './away';
 import type { Ctx } from './context';
 import { coinOf } from './ledger';
@@ -38,17 +38,8 @@ export function installClock(ctx: Ctx): void {
       } else s.made[p.key] = m;
     }
     if (ctx.ripen(dt)) changed = true;
-    if (ctx.woodcutter()) changed = true;
-    if (ctx.bigTick()) changed = true;
     if (ctx.cutTick(dt)) changed = true;
     if (ctx.warTick()) changed = true;
-    if (s.night.survivorOwed && ctx.awake() < ctx.homes) {
-      s.night.survivorOwed = false;
-      s.people++;
-      ctx.restaff();
-      emit('settlers', { n: 1 });
-      changed = true;
-    }
     // The bought blocks' price eases back a step each minute of play without buying (mend 5).
     while (s.bought.blocks > 0 && s.played - s.eased >= BLOCK_EASE) {
       s.bought.blocks--;
@@ -65,7 +56,7 @@ export function installClock(ctx: Ctx): void {
     if (ctx.raidTick()) changed = true;
     if (ctx.contentTick(dt)) changed = true;
     const due = ctx.boatDue();
-    const room = () => Math.min(BOAT_MAX, ctx.homes - ctx.awake(), s.people < FIRST_SETTLERS && ctx.happiness < HAPPY_TO_ARRIVE ? FIRST_SETTLERS - s.people : Infinity);
+    const room = () => Math.min(BOAT_MAX, ctx.homes - ctx.awake());
     if (s.sail) {
       // A boat on her way lands when due; the count goes up as they step ashore (Round A, proposal 7a).
       if (s.played >= s.sail.landsAt) {
