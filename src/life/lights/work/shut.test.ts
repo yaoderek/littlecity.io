@@ -17,7 +17,7 @@ import { useEmpire, type Producer } from '../empire';
 import { fakeEmpire } from '../testing/fake';
 import { millStill, shutHooksOf } from './hooks';
 import { isShut, planShut, placeCells, vetoesOf } from './shut';
-import shut, { shutNow } from './shut.system';
+import shut from './shut.system';
 
 function town() {
   const terrain = flatTerrain(3);
@@ -95,7 +95,6 @@ describe('shut means shut', () => {
     const mill = producersOf(t0, () => null).find((p) => p.kind === 'windmill')!;
     const millAt = placeCells(t0.shape, mill).structure!;
     expect(millStill(rec.stage, millAt)).toBe(false);
-    expect(shutNow(rec.stage).size).toBe(0);
     const h = shutHooksOf(crowd)!;
     expect(h.job(millAt, mill.at)).toBe(false);
     expect(h.plan('bread', [{ cell: mill.at, door: { structure: millAt } }])).toBe(false);

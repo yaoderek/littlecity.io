@@ -6,8 +6,7 @@
 // carrying legs are not offered, because the rules carry each link themselves (./shut.ts CARRIED_LEGS,
 // `planShut`). No job is vetoed. Free build never sets the seam.
 
-import { defineSystem, type LifeStage } from '@/life/api';
-import type { StructureId } from '@/resolve/plan';
+import { defineSystem } from '@/life/api';
 import { crowdOf } from '../../doors/table';
 import { empireOf } from '../empire';
 import { setShutHooks, workSwitch, type ShutHooks } from './hooks';
@@ -20,12 +19,6 @@ interface State {
 
 /** Nothing is shut: the vetoes are empty, and only the carried legs are kept from the crowd. */
 const NONE = vetoesOf([]);
-const EMPTY: ReadonlySet<StructureId> = new Set();
-
-/** The structures drawn shut now: none (mood.system.ts still asks, to leave their windows alone). */
-export function shutNow(_stage: LifeStage): ReadonlySet<StructureId> {
-  return EMPTY;
-}
 
 export default defineSystem<State>({
   id: 'lights.work.shut',

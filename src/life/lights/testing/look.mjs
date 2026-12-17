@@ -200,13 +200,6 @@ try {
       await shot('discovery: blocks and gold flying to the counts');
       await play(4000);
       await play(6000);
-      // The mood.
-      await act(() => (window.__fake.happiness = 85));
-      await play(3500);
-      await shot('a happy town: bunting across the street');
-      await act(() => (window.__fake.happiness = 20));
-      await play(7000);
-      await shot('an unhappy town: shutters shut, people hurrying');
     },
     async landfall() {
       await act(() => window.__lc.signals.hold('day'));
