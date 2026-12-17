@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T02:05:46.051061",
+  "updated": "2026-12-17T02:16:34.619479",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -48,7 +48,7 @@
       "id": "kraken",
       "title": "The kraken fight",
       "area": "Enemies & fights",
-      "state": "review",
+      "state": "todo",
       "what": "Writhing 16-joint arms, five warned attacks (slam, sweep, ink, grab, lunge), every part shootable, damage shows, a parts card. Squid head now.",
       "links": [
         {
@@ -64,7 +64,8 @@
           "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken-grab&seed=7&v=76"
         }
       ],
-      "ref": "Fighting 18 / Look 03"
+      "ref": "Fighting 18 / Look 03",
+      "note": "Derek 12-17: still janky and stiff. Being rebuilt (Fighting 20)."
     },
     {
       "id": "iron",
@@ -115,7 +116,7 @@
       "id": "people",
       "title": "Fewer people in town",
       "area": "Start & economy",
-      "state": "review",
+      "state": "approved",
       "what": "Only her own residents walk (28\u201332 in the full harbour instead of 67); no one walks out of or into the sea.",
       "links": [
         {
@@ -123,7 +124,14 @@
           "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=76"
         }
       ],
-      "ref": "Platform 27"
+      "ref": "Platform 27",
+      "derek": [
+        {
+          "at": "2026-12-17T10:13:31.770Z",
+          "action": "approve"
+        }
+      ],
+      "updated": "2026-12-17T10:13:31.770Z"
     },
     {
       "id": "life",
@@ -329,7 +337,7 @@
       "id": "start",
       "title": "The guided start",
       "area": "Start & economy",
-      "state": "review",
+      "state": "approved",
       "what": "Two houses, the Almanac, Missions, stall, orchard, bread, mend, dock, shipyard, a ship, the helm.",
       "links": [
         {
@@ -345,7 +353,14 @@
           "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stall-empty&seed=7&v=76"
         }
       ],
-      "ref": "Slices 04\u201304f"
+      "ref": "Slices 04\u201304f",
+      "derek": [
+        {
+          "at": "2026-12-17T10:13:40.732Z",
+          "action": "approve"
+        }
+      ],
+      "updated": "2026-12-17T10:13:40.732Z"
     },
     {
       "id": "q-diff",
@@ -361,13 +376,22 @@
         "Too hard",
         "Too easy"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:11:52.942Z",
+          "action": "answer",
+          "pick": "Too easy"
+        }
+      ],
+      "answer": "Too easy",
+      "updated": "2026-12-17T10:11:52.942Z"
     },
     {
       "id": "q-kraken",
       "title": "Kraken's head",
       "area": "Look & art",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -376,7 +400,21 @@
         "Yes, make it scarier",
         "It's fine"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:12:20.089Z",
+          "action": "answer",
+          "pick": "Yes, make it scarier"
+        },
+        {
+          "at": "2026-12-17T10:12:22.231Z",
+          "action": "answer",
+          "pick": "It's fine"
+        }
+      ],
+      "answer": "Yes, make it scarier",
+      "updated": "2026-12-17T10:12:22.231Z"
     },
     {
       "id": "q-foam",
@@ -391,7 +429,16 @@
         "Make them finer",
         "Fine as is"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:12:26.528Z",
+          "action": "answer",
+          "pick": "Fine as is"
+        }
+      ],
+      "answer": "Fine as is",
+      "updated": "2026-12-17T10:12:26.528Z"
     },
     {
       "id": "q-orchard",
@@ -406,7 +453,20 @@
         "4 trees in Empire",
         "Keep 6"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:11:35.103Z",
+          "action": "answer"
+        },
+        {
+          "at": "2026-12-17T10:11:37.549Z",
+          "action": "answer",
+          "pick": "4 trees in Empire"
+        }
+      ],
+      "updated": "2026-12-17T10:11:37.549Z",
+      "answer": "4 trees in Empire"
     },
     {
       "id": "q-dolphin",
@@ -421,7 +481,16 @@
         "Keep 2\u20133",
         "3, and rarer"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:12:30.492Z",
+          "action": "answer",
+          "pick": "Keep 2\u20133"
+        }
+      ],
+      "answer": "Keep 2\u20133",
+      "updated": "2026-12-17T10:12:30.492Z"
     },
     {
       "id": "q-mapreveal",
@@ -436,7 +505,16 @@
         "Keep",
         "Only when visited"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:11:47.224Z",
+          "action": "answer",
+          "pick": "Keep"
+        }
+      ],
+      "answer": "Keep",
+      "updated": "2026-12-17T10:11:47.224Z"
     },
     {
       "id": "q-command",
@@ -451,7 +529,16 @@
         "Nearest",
         "Strongest"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:11:56.656Z",
+          "action": "answer",
+          "pick": "Nearest"
+        }
+      ],
+      "answer": "Nearest",
+      "updated": "2026-12-17T10:11:56.656Z"
     },
     {
       "id": "q-wary",
@@ -466,7 +553,16 @@
         "No, only when I target them",
         "Yes"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:12:07.457Z",
+          "action": "answer",
+          "pick": "No, only when I target them"
+        }
+      ],
+      "answer": "No, only when I target them",
+      "updated": "2026-12-17T10:12:07.457Z"
     },
     {
       "id": "q-reticle",
@@ -481,7 +577,16 @@
         "Bigger",
         "Keep true size"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:12:17.039Z",
+          "action": "answer",
+          "pick": "Bigger"
+        }
+      ],
+      "answer": "Bigger",
+      "updated": "2026-12-17T10:12:17.039Z"
     },
     {
       "id": "q-minimap",
@@ -496,7 +601,16 @@
         "Turns with me",
         "North up"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:11:33.948Z",
+          "action": "answer",
+          "pick": "Turns with me"
+        }
+      ],
+      "answer": "Turns with me",
+      "updated": "2026-12-17T10:11:33.948Z"
     },
     {
       "id": "q-mortar",
@@ -511,7 +625,16 @@
         "Fine",
         "Weaker"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:11:43.590Z",
+          "action": "answer",
+          "pick": "Fine"
+        }
+      ],
+      "answer": "Fine",
+      "updated": "2026-12-17T10:11:43.590Z"
     },
     {
       "id": "q-stormsky",
@@ -526,34 +649,43 @@
         "Hide them",
         "Leave them"
       ],
-      "pick": true
+      "pick": true,
+      "derek": [
+        {
+          "at": "2026-12-17T10:12:36.450Z",
+          "action": "answer",
+          "pick": "Leave them"
+        }
+      ],
+      "answer": "Leave them",
+      "updated": "2026-12-17T10:12:36.450Z"
     },
     {
       "id": "t-ironyard",
       "title": "Ironclad in your own shipyard",
       "area": "Ships & fleet",
-      "state": "todo",
+      "state": "building",
       "what": "Iron plate stands in as the Iron City's unlock today.",
       "links": [],
-      "ref": ""
+      "ref": "Sea 32"
     },
     {
       "id": "t-serpent",
       "title": "A sea serpent",
       "area": "Enemies & fights",
-      "state": "todo",
+      "state": "building",
       "what": "A second horror of the deep for the hostile sea.",
       "links": [],
-      "ref": ""
+      "ref": "Fighting 21 (Fable)"
     },
     {
       "id": "t-ridges",
       "title": "Mountains as ridges",
       "area": "World & sea",
-      "state": "todo",
+      "state": "building",
       "what": "Mountains are stepped domes; make sharp ridges and peaks.",
       "links": [],
-      "ref": ""
+      "ref": "World 14"
     },
     {
       "id": "t-rain",
@@ -617,6 +749,24 @@
       "what": "Platform 26: ~1,830 lines.",
       "links": [],
       "ref": ""
+    },
+    {
+      "id": "f20",
+      "title": "The kraken done right",
+      "area": "Enemies & fights",
+      "state": "building",
+      "what": "Smooth tapering tentacles that writhe with follow-through, a living head with eyes and beak, damage on the skin. Same fight rules.",
+      "ref": "Fighting 20 (Fable)",
+      "links": []
+    },
+    {
+      "id": "perf-loop",
+      "title": "Standing performance agent",
+      "area": "Performance",
+      "state": "todo",
+      "what": "Starts when Platform 28 lands: profiles real play, cuts the biggest cost, measures, repeats. Never stops looking for redraws and wasted rendering.",
+      "ref": "Platform 30+",
+      "links": []
     }
   ]
 }
