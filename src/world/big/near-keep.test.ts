@@ -30,7 +30,7 @@ describe('the near sea kept between loads', () => {
     const keep = memoryKeep();
     const a = await generateEmpireWorldSoon(seed, { landing: LANDING }, Promise.resolve(), keep);
     expect(keep.puts).toBe(1);
-    expect([...keep.rows.keys()]).toEqual([`${seed}:1:3`]);
+    expect([...keep.rows.keys()]).toEqual([`${seed}:1:6`]);
     const b = await generateEmpireWorldSoon(seed, { landing: LANDING }, Promise.resolve(), keep);
     expect(keep.puts).toBe(1);
     for (const g of [a, b]) {
@@ -46,11 +46,11 @@ describe('the near sea kept between loads', () => {
   test('a broken, partial or other seed’s copy is not taken: the sea is made again', async () => {
     const keep = memoryKeep();
     await generateEmpireWorldSoon(seed, { landing: LANDING }, Promise.resolve(), keep);
-    const good = keep.rows.get(`${seed}:1:3`) as EmpireWorld;
+    const good = keep.rows.get(`${seed}:1:6`) as EmpireWorld;
     expect(keptNear(structuredClone(good))).not.toBeNull();
     const broken: unknown[] = [null, 'x', {}, { ...good, world: { ...good.world, blocks: [] } }, { ...good, terrain: { ...good.terrain, height: new Uint8Array(3) } }, { ...good, plan: { ...good.plan, towns: undefined } }];
     for (const b of broken) expect(keptNear(b)).toBeNull();
-    keep.rows.set(`${seed}:1:3`, { ...good, world: { ...good.world, seed: seed + 1 } });
+    keep.rows.set(`${seed}:1:6`, { ...good, world: { ...good.world, seed: seed + 1 } });
     const g = await generateEmpireWorldSoon(seed, { landing: LANDING }, Promise.resolve(), keep);
     expect(keep.puts).toBe(2);
     expect(g.plan).toEqual(fresh.plan);

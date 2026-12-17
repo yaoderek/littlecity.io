@@ -6,7 +6,8 @@
 //              half a column off the pier's edge, her bow to the shore (a pier shorter than her berth: she
 //              lies on past its end)
 //   anchorage  no berth free: she lies at anchor on the pier's line 5 columns off its end, the next 5 columns
-//              beyond her, her bow to the pier (clear of both sides' lanes)
+//              beyond her, her bow to the pier (clear of both sides' lanes); where the line meets land (a bay's far
+//              shore), in rows beside it
 //   the lane   a ship casting off or coming in keeps to her side's fairway, outside the berthed hulls (the
 //              widest's beam and half a column more), from her berth to two columns past the pier's end; she
 //              waits while another ship is under way in it
@@ -32,6 +33,8 @@ export const GAP = 0.5;
 /** The anchorage: this far off the pier's end, and this far apart. */
 export const ANCHOR_OFF = 5;
 export const ANCHOR_APART = 5;
+/** (World 12) Rows of the anchorage beside the pier's line, this far apart (a galleon's beam and room to swing). */
+export const ANCHOR_ROW = 5;
 /** The lane runs this far past the pier's end. */
 export const LANE_PAST = 2;
 
@@ -114,14 +117,22 @@ export function berths<Id>(p: Pier, hulls: readonly { id: Id; kind: BerthKind }[
       // At anchor on the pier's line off its end, each next 5 columns beyond the one before (a column further out
       // while the place is refused; the first place tried if none within 24 is taken).
       const half = HULL[h.kind].length / 2;
-      const anchorAt = (u: number): Lie<Id> => {
-        const at = onPier(p, u, 0);
-        return { id: h.id, kind: h.kind, x: at.x, z: at.z, yaw, at: 'anchorage', side: 0, u, across: 0 };
+      const anchorAt = (u: number, across = 0): Lie<Id> => {
+        const at = onPier(p, u, across);
+        return { id: h.id, kind: h.kind, x: at.x, z: at.z, yaw, at: 'anchorage', side: 0, u, across };
       };
       for (let k = 0; k < 24 && !lie; k++) {
         const l = anchorAt(anchorU + k + half);
         if (fits(l)) lie = l;
       }
+      // (World 12) In a bay the pier's line soon meets the far shore: then in rows beside it, either side, nearest
+      // first (else every ship after the first lay at the first's place, hull through hull).
+      for (let row = 1; row <= 4 && !lie; row++)
+        for (const side of [1, -1])
+          for (let k = 0; k < 24 && !lie; k++) {
+            const l = anchorAt(anchorU + k + half, side * row * ANCHOR_ROW);
+            if (fits(l)) lie = l;
+          }
       lie ??= anchorAt(anchorU + half);
       anchorU = lie.u + half + ANCHOR_APART;
     }

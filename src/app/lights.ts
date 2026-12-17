@@ -211,9 +211,10 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   // (World 06) A save made on the 512 chart (shape 4), or on the wide one before its outer sea last changed, is laid
   // anew round her (src/world/big/relay.ts): her town, her ground, her ships and what she lit and took all kept.
   let { world, seen, state, ground } = read;
-  if (shape === 4 || (shape === LANDING && state.outer !== outerHash())) {
+  // (World 12) A shape 5 save stays on its own landing (5) when it is laid anew: only a new Empire lands on LANDING.
+  if (shape === 4 || (shape >= 5 && state.outer !== outerHash())) {
     ({ world, seen, state, ground } = relayRecord(read, g, shape));
-    state.landing = LANDING;
+    state.landing = shape === 4 ? 5 : shape;
     state.outer = outerHash();
   }
   applyGround(g.terrain, ground);

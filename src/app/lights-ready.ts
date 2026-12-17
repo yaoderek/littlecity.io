@@ -203,7 +203,8 @@ const heightOf = (g: Ground, x: number, z: number): number => (x < 0 || z < 0 ||
 function fits(g: Ground, p: Piece, cols: readonly (readonly [number, number])[]): boolean {
   // A path goes where it can (round a tree, short of the fire).
   if (p.kind === 'path') return pathCols(g, [...cols] as [number, number][]).length * 2 >= cols.length && cols.length > 0;
-  if (p.kind === 'dock') return cols.every(([x, z]) => heightOf(g, x, z) === 0 && !g.blocked(x, z));
+  // (World 12) A dock within three columns of land (a pier off a beach), never adrift out in a bay.
+  if (p.kind === 'dock') return cols.every(([x, z]) => heightOf(g, x, z) === 0 && !g.blocked(x, z) && landNear(g, x, z, 3));
   const h = heightOf(g, cols[0]![0], cols[0]![1]);
   if (h === 0) return false;
   for (const [x, z] of cols) {
@@ -214,6 +215,11 @@ function fits(g: Ground, p: Piece, cols: readonly (readonly [number, number])[])
   }
   return true;
 }
+
+const landNear = (g: Ground, x: number, z: number, r: number): boolean => {
+  for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (heightOf(g, x + dx, z + dz) > 0) return true;
+  return false;
+};
 
 const pathCols = (g: Ground, cols: [number, number][]): [number, number][] => cols.filter(([x, z]) => heightOf(g, x, z) > 0 && !g.blocked(x, z));
 
