@@ -409,14 +409,15 @@ export function createShipyardUi(o: {
     }
     const said = nextSaid(y);
     if (said) out.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': y.grow?.part ?? '' }, text: said }));
-    if (y.grow?.moved) out.push(el('p', { class: 'lc-deal-line lc-yard-moved', attrs: { 'data-ui': 'yard-moved' }, text: yardLines.line('yard.moved') }));
+    // ("Show me", and beside it, when its usual place is taken, that its squares are beside the yard where it fits.)
+    const moved = y.grow?.moved ? el('p', { class: 'lc-deal-line lc-yard-moved', attrs: { 'data-ui': 'yard-moved' }, text: yardLines.line('yard.moved') }) : null;
     if (o.showMe && y.grow && y.grow.cols.length > 0 && y.building === null) {
       const b = el('button', { class: 'lc-text-btn lc-yard-show', text: yardLines.line('yard.show'), attrs: { type: 'button', 'data-act': 'show-yard' } });
       b.addEventListener('click', () => {
         if (o.showMe!()) api.close();
       });
-      out.push(el('div', { class: 'lc-find-acts lc-yard-acts' }, [b]));
-    }
+      out.push(el('div', { class: 'lc-find-acts lc-yard-acts' }, moved ? [b, moved] : [b]));
+    } else if (moved) out.push(moved);
     return out;
   };
   /** (Slice 05) A small link to her fleet (the dock card's Fleet tab), under the ships the yard builds. */
