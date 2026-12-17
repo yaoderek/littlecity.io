@@ -312,6 +312,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
           slip: y.slip,
           tier: y.slip,
           grow: y.grow ?? null,
+          ...(y.pieces ? { pieces: y.pieces } : {}),
           building: on ? on.id : null,
           offers: SHIP_KINDS.map((kind) => ({ kind, price: SHIPS[kind].price, minutes: SHIPS[kind].minutes, can: !on && y.slip >= SHIPS[kind].slip && s.gold >= SHIPS[kind].price })),
         };

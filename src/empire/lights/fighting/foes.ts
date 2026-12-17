@@ -203,6 +203,10 @@ interface Registry {
   veils: Map<string, () => readonly Veil[]>;
   /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. */
   lists: Map<string, readonly FoeClaim[]>;
+  /** (Sea 29) Foes whose sails chain shot tore: their share of pace, and until when. */
+  slow?: Map<string, { share: number; until: number }>;
+  /** (Sea 29) Foes fire shot set burning: until when, and when the fire's next hit comes. */
+  burn?: Map<string, { until: number; next: number }>;
 }
 
 /** A circle of water no gun laid at a ship inside draws tighter than wide (columns). */
@@ -480,6 +484,82 @@ export function strikeFoe(ctx: Ctx, id: string): boolean {
   if (!foe) return false;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
   return true;
+}
+
+/**
+ * (Sea 29) Chain shot tore a foe's sails: it sails at `share` of its pace until `until` (seconds of play). Whoever
+ * moves it reads `paceOf` (the duel's steer; a navy's own pace). Not saved: torn sails are a moment of a fight.
+ */
+export function slowFoe(ctx: Ctx, id: string, share: number, until: number): void {
+  if (!Number.isFinite(share) || !Number.isFinite(until)) return;
+  const slow = (registryOf(ctx).slow ??= new Map());
+  const was = slow.get(id);
+  slow.set(id, { share: Math.max(0.1, Math.min(1, Math.min(share, was && was.until > ctx.s.played ? was.share : 1))), until: Math.max(until, was?.until ?? 0) });
+}
+
+/** (Sea 29) A foe's share of its pace now: below 1 while its sails are torn (`slowFoe`), else 1. */
+export function paceOf(ctx: Ctx, id: string): number {
+  const w = registryOf(ctx).slow?.get(id);
+  if (!w) return 1;
+  if (w.until <= ctx.s.played) {
+    registryOf(ctx).slow!.delete(id);
+    return 1;
+  }
+  return w.share;
+}
+
+/**
+ * (Sea 29) Fire shot set a foe burning: one more hit every `every` seconds until `until` (seconds of play); a fresh
+ * fire runs on from now. Burned by `burnFoes` (the gun's rules call it each tick). Not saved.
+ */
+export function burnFoe(ctx: Ctx, id: string, every: number, until: number): void {
+  if (!(every > 0) || !Number.isFinite(until)) return;
+  const burn = (registryOf(ctx).burn ??= new Map());
+  const was = burn.get(id);
+  burn.set(id, { until: Math.max(until, was?.until ?? 0), next: Math.min(was?.next ?? Infinity, ctx.s.played + every) });
+}
+
+/** (Sea 29) The fire's hits come (`every` seconds apart); a foe gone or burnt out is let be. True: something struck. */
+export function burnFoes(ctx: Ctx, every: number): boolean {
+  const burn = registryOf(ctx).burn;
+  if (!burn?.size) return false;
+  const t = ctx.s.played;
+  let any = false;
+  for (const [id, b] of burn) {
+    const f = foeById(ctx, id, true);
+    if (!f || b.until < t - 1e-9 || f.taken >= f.hits) {
+      burn.delete(id);
+      continue;
+    }
+    if (b.next > t) continue;
+    b.next += every;
+    any = strikeFoe(ctx, id) || any;
+  }
+  return any;
+}
+
+/** (Sea 29) The foes burning now: where, and seconds of fire left (the drawing's flames). */
+export function burningOf(ctx: Ctx): { id: string; x: number; z: number; left: number }[] {
+  const burn = registryOf(ctx).burn;
+  if (!burn?.size) return [];
+  const out: { id: string; x: number; z: number; left: number }[] = [];
+  for (const [id, b] of burn) {
+    const f = foeById(ctx, id, true);
+    if (f && b.until > ctx.s.played) out.push({ id, x: f.x, z: f.z, left: b.until - ctx.s.played });
+  }
+  return out;
+}
+
+/** (Sea 29) The foes whose sails are torn now: where, and seconds left (the drawing's rags). */
+export function tornOf(ctx: Ctx): { id: string; x: number; z: number; left: number }[] {
+  const slow = registryOf(ctx).slow;
+  if (!slow?.size) return [];
+  const out: { id: string; x: number; z: number; left: number }[] = [];
+  for (const [id, w] of slow) {
+    const f = w.until > ctx.s.played ? foeById(ctx, id, true) : undefined;
+    if (f) out.push({ id, x: f.x, z: f.z, left: w.until - ctx.s.played });
+  }
+  return out;
 }
 
 /** Tells the foes where she is now (the gun's act, at the helm). */

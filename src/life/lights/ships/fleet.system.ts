@@ -27,6 +27,7 @@ const STEADY: number[] = new Array<number>(16).fill(0);
 import { raidsOf } from '@/life/raid/raids';
 import { fleetPose as battlePose } from '../fighting/fleet/afloat';
 import { ShipBody } from '@/life/ships/body';
+import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import { HULL, hullGap, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
@@ -51,6 +52,7 @@ import { shipsOf, type ShipsShow } from './show';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
 import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { roughSwellOf } from '@/life/lights/sea/hostile/rough-sea/swell';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Her bow lies this far short of the quay's column, and of their pier (columns). */
@@ -337,7 +339,7 @@ function plyPose(d: Drawn): Pose {
 function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
   const dr = drawingOf(kind);
   const a = st.show!.director.take(id);
-  const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0);
+  const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0, { style: EMPIRE_STYLE.hers });
   const d: Drawn = {
     id, kind, scale: dr.scale, body,
     x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, speed: 0,
@@ -785,6 +787,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const way = Math.min(1, d.speed / 2);
   swellAt(signals.time.seconds, (d.id * 0.137) % 1, (d.body.rig.bow - d.body.rig.stern) * 0.35 * d.scale, w.strength * (1 + way), d.swell);
   joltOf(st.stage, d.x, d.z, signals.time.seconds, d.swell); // (Fighting 19) a hit shakes her
+  // (Sea 30) Rough water: big swells pitch, roll and heave her (not eased by `calm`: added after it).
+  const seas = roughSwellOf(st.stage, d.x, d.z, signals.time.seconds);
   const calm = lying ? 0.45 : 0.6;
   const heel = -0.05 * Math.min(1, w.strength) * d.body.canvas * (w.dirX * cos - w.dirZ * sin);
   // (Battle, marked: a ship going down settles by the stern and lists, under the water, never shrunk.)
@@ -797,7 +801,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
   d.dress.set(up, dt);
   const kick = d.dress.kick();
-  fly(dx, SEA_Y + d.swell.heave * calm - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3 + kick.pitch, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
+  fly(dx, SEA_Y + d.swell.heave * calm + seas.heave - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm + seas.pitch - way * 0.02 - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   d.dress.pose(d.m);
   // (Look 01) Her canvas grown by the dress, and filling, breathing and luffing with the wind and her way (./billow.ts).

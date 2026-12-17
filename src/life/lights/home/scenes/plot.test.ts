@@ -5,7 +5,7 @@
 // plot is pencilled, it never touches a building, and it is not laid behind the bar.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { columnIndex, inColumnBounds, key, keyX, keyZ, setMapSize } from '@/core/grid';
-import { generateLanding, LANDING } from '@/world/big/empire-world';
+import { generateLanding, LANDING, landingOnChart } from '@/world/big/empire-world';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { MAT } from '@/core/world';
 import { loadContentRules } from '@/empire/lights/shared/content';
@@ -29,9 +29,10 @@ const NOW = 1_800_000_000_000;
 
 /** (Home 06a6) Where seeds 7, 1 and 12 landed before the landing was mended. */
 const PINNED: Record<number, unknown> = {
-  7: {"landing":{"land":0,"x":83,"z":87,"fire":{"x":72,"z":93},"cove":{"x":71,"z":90},"stream":[23113,23114,22858,22859,22860,22861,22862,22606,22607,22608,22609,22610,22611,22612,22613,22357,22358,22359],"finds":[{"kind":"good-timber","x":89,"z":80},{"kind":"ruined-hut","x":108,"z":87}],"wreck":{"x":69,"z":94.5,"yaw":0,"tide":[{"x":67.8,"z":94.5},{"x":70.497,"z":93.5},{"x":70.109,"z":94.041},{"x":67.337,"z":95.189},{"x":70.177,"z":94.734},{"x":67.727,"z":95.773}]}},"wreck":[69,94.5,0],"roof":{"x":74,"z":92},"house":[72,96],"plot":{"x0":71,"z0":98,"x1":76,"z1":102}},
-  1: {"landing":{"land":0,"x":83,"z":87,"fire":{"x":74,"z":81},"cove":{"x":76,"z":79},"stream":[20557,20558,20814,20815,21071,21072,21328,21584,21585,21841,22097,22098,22099,22355,22611,22612,22868],"finds":[{"kind":"good-timber","x":70,"z":100},{"kind":"ruined-hut","x":88,"z":107}],"wreck":{"x":71,"z":77.5,"yaw":0,"tide":[{"x":72.2,"z":77.5},{"x":72.663,"z":78.189},{"x":70.59,"z":75.44},{"x":73.494,"z":78.533},{"x":69.967,"z":75.006},{"x":72.273,"z":78.773}]}},"wreck":[71,77.5,0],"roof":{"x":75,"z":83},"house":[72,85],"plot":{"x0":75,"z0":85,"x1":79,"z1":87}},
-  12: {"landing":{"land":0,"x":83,"z":80,"fire":{"x":75,"z":75},"cove":{"x":76,"z":72},"stream":[19021,19022,19278,19279,19535,19536,19792,20048,20049,20050,20306,20307,20563],"finds":[{"kind":"good-timber","x":86,"z":95},{"kind":"ruined-hut","x":104,"z":65}],"wreck":{"x":71,"z":72.5,"yaw":0,"tide":[{"x":72.2,"z":72.5},{"x":73.1,"z":72.5},{"x":70.59,"z":70.44},{"x":69.967,"z":70.006},{"x":72.663,"z":73.189},{"x":69.833,"z":70.754}]}},"wreck":[71,72.5,0],"roof":{"x":77,"z":76},"house":[82,75],"plot":{"x0":79,"z0":71,"x1":83,"z1":73}},
+  // (World 12) Re-taken on the harbour home (landing 6), deliberately: the landing moved round the C-shaped bay.
+  7: {"landing":{"land":0,"x":94,"z":89,"fire":{"x":93,"z":84},"cove":{"x":85,"z":84},"stream":[105559,106583,106584,107608,107609,108633,108634,109658,109659,110683,111707],"finds":[{"kind":"good-timber","x":118,"z":87},{"kind":"ruined-hut","x":64,"z":113}],"wreck":{"x":88.5,"z":84,"yaw":3.141592653589793,"tide":[{"x":88.5,"z":86.1},{"x":88.09,"z":81.94},{"x":87.467,"z":81.506},{"x":88.5,"z":87},{"x":88.5,"z":87.9},{"x":87.856,"z":80.763}]}},"wreck":[88.5,84,3.14],"roof":{"x":95,"z":83},"house":[95,89],"plot":{"x0":92,"z0":91,"x1":97,"z1":95}},
+  1: {"landing":{"land":0,"x":93,"z":94,"fire":{"x":92,"z":91},"cove":{"x":84,"z":91},"stream":[113750,114774,115798,115799,115800,116824,116825,116826,117850,117851,117852,117853,118877],"finds":[{"kind":"good-timber","x":109,"z":117},{"kind":"ruined-hut","x":62,"z":78}],"wreck":{"x":87.5,"z":90,"yaw":3.141592653589793,"tide":[{"x":87.09,"z":87.94},{"x":88.418,"z":92.217},{"x":86.467,"z":87.506},{"x":88.319,"z":94.119},{"x":88.763,"z":93.049},{"x":86.856,"z":86.763}]}},"wreck":[87.5,90,3.14],"roof":{"x":94,"z":92},"house":[95,91],"plot":{"x0":97,"z0":88,"x1":102,"z1":92}},
+  12: {"landing":{"land":0,"x":94,"z":94,"fire":{"x":93,"z":91},"cove":{"x":85,"z":91},"stream":[111703,112727,112728,113752,113753,114777,114778,115802,115803,116827,116828,117852],"finds":[{"kind":"good-timber","x":120,"z":85},{"kind":"ruined-hut","x":89,"z":131}],"wreck":{"x":88.5,"z":90,"yaw":3.141592653589793,"tide":[{"x":88.5,"z":87.9},{"x":89.418,"z":92.217},{"x":88.5,"z":87},{"x":87.798,"z":86.469},{"x":89.319,"z":94.119},{"x":89.763,"z":93.049}]}},"wreck":[88.5,90,3.14],"roof":{"x":95,"z":92},"house":[97,91],"plot":{"x0":99,"z0":89,"x1":104,"z1":93}},
 };
 
 describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
@@ -135,7 +136,8 @@ describe('seeds 7, 1 and 12 land where they always have (Home 06a6)', () => {
       house: [keyX(at!), keyZ(at!)],
       plot,
     }).toEqual(PINNED[seed]);
-    expect(JSON.stringify(land.landing)).toBe(JSON.stringify(boot.plan.landing));
+    // (World 12) The landing alone is said on the near sea's own map; the scene's on the chart (its stream's columns).
+    expect(JSON.stringify(landingOnChart(land.landing))).toBe(JSON.stringify(boot.plan.landing));
   });
 });
 

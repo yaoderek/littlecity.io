@@ -31,6 +31,8 @@ import { fly, mulInto, place } from '@/life/motion/pose';
 const STEADY: number[] = new Array<number>(16).fill(0);
 
 import { ShipBody } from '@/life/ships/body';
+import { billowSails } from '@/life/lights/ships/billow';
+import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import type { Person } from '@/life/people/crowd';
 import { raidsOf } from '@/life/raid/raids';
 import type { Board, PlanStep } from '@/life/town/board';
@@ -355,7 +357,7 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
     return;
   }
   if (!st.ship) {
-    st.ship = new ShipBody(st.stage, 'cog', 3, HIDDEN, 0);
+    st.ship = new ShipBody(st.stage, 'cog', 3, HIDDEN, 0, { style: EMPIRE_STYLE.merchant });
     st.yaw = at.yaw;
     st.lastX = at.x;
     st.lastZ = at.z;
@@ -383,6 +385,8 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
   fly(at.x, SEA_Y + st.swell.heave * 0.6 - sk * sk * 3.2, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02 - sk * 0.3, st.swell.roll * 0.5 + heel + sk * 0.5, SHIP_SCALE, st.m);
   ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SHIP_SCALE);
+  // (Look 02) Her canvas fills, breathes and luffs as every ship's of the Empire.
+  billowSails(ship, st.m, 1, w.dirX * sin + w.dirZ * cos, w.strength, way, dt, signals.time.seconds, 5);
   // Over her mast where she lies, without the swell: the bubble and her card stand still while she sways.
   fly(at.x, SEA_Y, at.z, st.yaw, 0, 0, SHIP_SCALE, STEADY);
   const top = mulInto(st.m3, STEADY, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m2));

@@ -16,10 +16,13 @@
 import { compose, rotationX, translation, type Vec3 } from '@/core/mat4';
 import { definePart } from '@/gen/api';
 import { PALETTE, RAMPS } from '@/style/palette';
-import { drawShipHull, sidePanel, wale } from './hull';
+import { finishShip, ports } from './empire/finish';
+import { livery, type Livery } from './empire/livery';
+import { EMPIRE_STYLE, empireStyleOf } from './empire/style';
+import { drawShipHull, shipShape, sidePanel, wale } from './hull';
 import { drawMast, line, lantern, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
-import { drawIronclad } from './ironclad';
+import { drawIronclad, IRON_BANDS } from './ironclad';
 import { GREY_LOOK, isGreyLook, isIronLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
 
 /** Her gun ports' stations along her and the two decks' heights (hull frame). */
@@ -34,10 +37,32 @@ const GREY_PORTS = {
 /** (Fighting 16) The brig's one row of ports: the stations along her and the row's foot (hull frame). */
 const RED_PORTS = { t: [0.3, 0.39, 0.48, 0.57, 0.66], deck: 0.2 } as const;
 
-export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint, o: { grey?: 'frigate' | 'line'; red?: boolean; lost?: number } = {}): void {
+/** (Look 02) Her rows of ports, each row's foot (hull frame), by which of the frigate's looks she is. */
+export function frigateRows(o: { grey?: 'frigate' | 'line'; red?: boolean }): { t: readonly number[]; decks: readonly number[] } {
+  return o.grey ? GREY_PORTS[o.grey] : o.red ? { t: RED_PORTS.t, decks: [RED_PORTS.deck] } : FRIGATE_PORTS;
+}
+
+/** (Look 02) Her paint changes in the Empire's style: the boot stripe, and the wale under her lowest row of ports. */
+export function frigateBands(o: { grey?: 'frigate' | 'line'; red?: boolean }): { boot: number; wale: readonly [number, number] } {
+  const y = frigateRows(o).decks[0]!;
+  return { boot: 0.07, wale: [y - 0.045, y] };
+}
+
+/** `empire`: (Look 02) drawn in the Empire's ship style in that livery (./empire): her ports on their bands, their lids triced up. */
+export function drawFrigate(b: Parameters<typeof drawShipHull>[0], rig: ShipRig, paint: ShipPaint, o: { grey?: 'frigate' | 'line'; red?: boolean; lost?: number; empire?: Livery } = {}): void {
   const lost = (i: number): boolean => ((o.lost ?? 0) & (1 << i)) !== 0;
   let hull: ReturnType<typeof drawShipHull>;
-  if (o.red) {
+  if (o.empire) {
+    const liv = o.empire;
+    const rows = frigateRows(o);
+    hull = drawShipHull(b, rig.spec, liv, { ...frigateBands(o), waleOut: 0.03 });
+    rows.decks.forEach((y, i) => {
+      // Each row on its band (a strake of the side's band colour, or a thin wale over it), its ports with their lids.
+      if (liv.band) wale(b, hull, y + 0.02, y + 0.15, 0.014, 0.05, 0.93, liv.band, `band${i}`);
+      else if (i > 0) wale(b, hull, y - 0.03, y, 0.022, 0.04, 0.95, liv.wale, `wale${i}`);
+      ports(b, hull, rows.t, y + 0.085, liv, `ports${i}`);
+    });
+  } else if (o.red) {
     // The Red Sails' brig: its paint as it is (red upper works), a cream band along its one row of ports, the ports black.
     const y = RED_PORTS.deck;
     hull = drawShipHull(b, rig.spec, paint, { boot: 0.06, wale: [y + 0.03, y + 0.13], waleOut: 0.022 });
@@ -112,9 +137,23 @@ export default definePart({
     const b = ctx.mesh();
     const grey = isGreyLook(look) ? (look === GREY_LOOK.line ? 'line' : 'frigate') : undefined;
     const lost = Math.round(item.params?.lost ?? 0);
-    // (World 13) The Iron Fleet's ironclads and turret ships (./ironclad.ts).
-    if (isIronLook(look)) drawIronclad(b, rigOf('frigate', look), shipPaint(look, 'galleon'), look, lost);
-    else drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : {});
+    const style = empireStyleOf(item.params, look);
+    // (World 13) The Iron Fleet's ironclads and turret ships (./ironclad.ts), in their own paint.
+    if (isIronLook(look)) {
+      // The iron livery's paint, and the one style's finish: its plates' seams, the rust strake under the rail, anchors.
+      const rig = rigOf('frigate', look), liv = livery(style || EMPIRE_STYLE.iron);
+      drawIronclad(b, rig, liv, look, lost);
+      finishShip(b, shipShape(rig.spec), liv, IRON_BANDS, { anchor: [0.88, 0.3], strake: 0.06 });
+    }
+    else if (style) {
+      // (Look 02) The Empire's ship style in its side's livery (./empire): her cabin windows, anchors and figurehead.
+      const rig = rigOf('frigate', look), liv = livery(style);
+      const o: { grey?: 'frigate' | 'line'; red?: boolean; lost: number } = grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : { lost };
+      drawFrigate(b, rig, liv, { ...o, empire: liv });
+      const hull = shipShape(rig.spec), rail0 = rig.spec.rail(0);
+      const zs = hull.z(1, 0.5);
+      finishShip(b, hull, liv, frigateBands(o), { anchor: [0.86, grey === 'line' ? 0.46 : 0.38], stern: [rail0 - 0.2, grey === 'line' ? 5 : 4, 0.09], figure: [0, 0.56, zs + 0.5] });
+    } else drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : {});
     return { mesh: b.build(), animated: true };
   },
 });

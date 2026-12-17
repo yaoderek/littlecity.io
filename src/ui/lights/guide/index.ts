@@ -86,6 +86,11 @@ export interface Guide {
    * yard's house went one square off; a square half hidden behind the last house laid the next on top of it.
    */
   markedAt(origin: readonly [number, number, number], dir: readonly [number, number, number], item: string): CellKey | null;
+  /**
+   * (Sea 28) A click along this ray on a pale square of the shipyard's part (the piece in hand, `item`): every cell of
+   * that part still to lay, the lower storeys first, so one click lays it all (what her Blocks pay for). Null: not on one.
+   */
+  partRun(origin: readonly [number, number, number], dir: readonly [number, number, number], item: string): CellKey[] | null;
   /** (Home 06b) The goal card's line in chapter 2 from the Stall's first load (./steps.ts cardLine), or null: the rules' words. */
   card(): string | null;
   /** (Home 09) The logbook's To do now (./todo.ts): the card's line first, then the story's next stops. */
@@ -98,6 +103,12 @@ export interface Guide {
    * its steps can point now.
    */
   show(steps: readonly string[], id?: string): boolean;
+  /**
+   * (Sea 28) The shipyard card's "Show me": the note on her yard's next part and the hand on its piece (as a tap on
+   * Missions' "Grow your shipyard"), and the view brought round smoothly to its pale squares (her click: the one move
+   * of the camera it makes). False: nothing to show.
+   */
+  showYard(): boolean;
   /** (Slice 04b) Something of the interface was seen or used: the Almanac opened. */
   saw(what: 'almanac'): void;
   /** (Slice 04b) The step wanted now, its note up or tucked away (the Almanac's button breathes for its own), or null. */
@@ -124,6 +135,8 @@ const SAND = 5;
 const EVERY = 12;
 /** A note leaves, and the next comes, over this long (ms): never a jump. */
 const SWAP_MS = 380;
+/** (Sea 28) "Your shipyard is gone" is said this long (ms) after its slip is taken up. */
+const GONE_MS = 8000;
 /** (Home 09) A tapped to-do's note stays this long (ms), unless it is done first. */
 const PIN_MS = 12000;
 
@@ -190,7 +203,7 @@ export function createGuide(o: {
   }
   ghost.style.display = 'none';
   /** (Slice 04f) The pale squares drawn this frame, for `markedAt`: each square's corner, the top it lies on, its cell, and its piece. */
-  let marks: { x: number; z: number; top: number; cell: CellKey; piece: string }[] = [];
+  let marks: { x: number; z: number; top: number; cell: CellKey; piece: string; yard?: true }[] = [];
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
   const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, finger, note]);
@@ -367,20 +380,32 @@ export function createGuide(o: {
     return n;
   };
   const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * (part === 'loft' ? 2 : 1);
+  /** (Sea 28) The pieces each part takes whole: what `begun` is read against. */
+  const PART_COLS: Readonly<Record<YardPart, number>> = { slip: 4, shed: 4, long: 8, quay: 8, loft: 4 };
+  /** (Sea 28) Her yards of pieces last looked at (keys), and when one of them was last taken up (ms). */
+  let yardKeys: string[] | null = null, goneAt = -Infinity;
   const yardNow = (e: Empire): Facts['yard'] => {
-    const fire = o.source.fire;
-    if (!fire || !e.boat.repaired) return null;
     // (Sea 24) A yard standing: its next tier where the rules lay it (`Yard.grow`), its squares the ghost's.
+    // (Sea 28) Her first yard, always: the guide speaks only of the one she has, whatever else stands; never of a new one.
     const ys = e.yards();
+    const keys = ys.filter((y) => y.pieces).map((y) => y.key);
+    if (yardKeys && yardKeys.some((k) => !keys.includes(k))) goneAt = performance.now();
+    yardKeys = keys;
     if (ys.length > 0) {
-      const g = ys.find((y) => y.grow)?.grow ?? null;
-      if (!g || !g.cols.length) return { part: null, short: 0 };
+      const y = ys.find((x) => x.pieces) ?? ys[0]!;
+      const tier = y.tier ?? y.slip;
+      const g = y.grow ?? null;
+      if (!g) return { part: null, short: 0, tier };
+      if (g.cramped || !g.cols.length) return { part: g.part, short: 0, left: 0, tier, cramped: !!g.cramped };
       const none = { cols: [], y: 0 };
       yardPlan = { parts: { slip: none, shed: none, long: none, quay: none, loft: none, [g.part]: { cols: [...g.cols], y: g.y } }, dx: 0, dz: 0 };
       growing = true;
-      const left = partNeeds(g.part, g.cols) - yardBuilt(g.part, g.cols, g.y);
-      return { part: g.part, short: Math.max(0, left - e.blocks) };
+      const built = yardBuilt(g.part, g.cols, g.y);
+      const left = partNeeds(g.part, g.cols) - built;
+      return { part: g.part, short: Math.max(0, left - e.blocks), left, tier, begun: g.part === 'slip' || built > 0 || g.cols.length < PART_COLS[g.part] };
     }
+    const fire = o.source.fire;
+    if (!fire || !e.boat.repaired) return null;
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}`;
     if (growing) [yardPlan, growing] = [null, false];
     if (k !== yardKey || !yardPlan) {
@@ -580,6 +605,7 @@ export function createGuide(o: {
       boatSteps: e.boatSteps(),
       dockGold: DOCK_GOLD,
       yard: yardNow(e),
+      yardGone: performance.now() - goneAt < GONE_MS,
       bread: breadNow(e),
       sailTo: sailNow(e),
       beaconPrice: e.beaconPrice,
@@ -1076,7 +1102,7 @@ export function createGuide(o: {
           const lift = part === 'loft' && o.game.world.blocks.has(key(c.x, yp.y, c.z)) ? CELL_H : 0;
           partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: top + lift }));
           partSquares[i]!.setAttribute('data-square', 'part');
-          marks.push({ x: c.x, z: c.z, top: top + lift, cell: key(c.x, dockish ? 0 : yp.y + (lift > 0 ? 1 : 0), c.z), piece: PART_PIECE[part] });
+          marks.push({ x: c.x, z: c.z, top: top + lift, cell: key(c.x, dockish ? 0 : yp.y + (lift > 0 ? 1 : 0), c.z), piece: PART_PIECE[part], yard: true });
           partSquares[i]!.style.display = '';
           i++;
         }
@@ -1216,6 +1242,20 @@ export function createGuide(o: {
       }
       return best;
     },
+    partRun(origin, dir, item) {
+      const at = api.markedAt(origin, dir, item);
+      const part = now?.yard?.part;
+      if (at === null || !part || !yardPlan || !marks.some((m) => m.yard && m.cell === at)) return null;
+      const yp = yardPlan.parts[part];
+      const storeys = part === 'loft' ? 2 : 1;
+      const out: CellKey[] = [];
+      for (let k = 0; k < storeys; k++)
+        for (const c of yp.cols) {
+          const cell = PART_PIECE[part] === 'dock' ? key(c.x, 0, c.z) : key(c.x, yp.y + k, c.z);
+          if (!o.game.world.blocks.has(cell)) out.push(cell);
+        }
+      return out.length ? out : null;
+    },
     frame(map) {
       const host = parent();
       if (!host || faulted) return;
@@ -1242,7 +1282,8 @@ export function createGuide(o: {
           step = r.step;
           if (r.changed) save();
           // (Home 09) A tapped to-do is said over whatever else, for its while, unless it is done.
-          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away)) pinned = null;
+          // (Sea 28) A yard's step shown on a tap goes once the yard has no part left to build.
+          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away || ((pinned.step.id === 'yard-grow' || pinned.step.id === 'yard-next') && !now.yard?.part))) pinned = null;
           if (pinned) step = pinned.step;
           // (Slice 04b) A tucked hint stays put away while its step is the one wanted; the next one is said again.
           wanted = step?.id ?? null;
@@ -1347,6 +1388,18 @@ export function createGuide(o: {
       } catch {
         return false;
       }
+    },
+    showYard() {
+      const ok = api.show(['yard-grow', 'yard-next', 'yard-part'], 'yard-grow');
+      const f = now ?? facts();
+      const part = f.yard?.part;
+      const cols = part && yardPlan ? yardPlan.parts[part].cols : [];
+      const cam = o.camera?.pose();
+      if (ok && cam && cols.length) {
+        const mx = cols.reduce((a, c) => a + c.x + 0.5, 0) / cols.length, mz = cols.reduce((a, c) => a + c.z + 0.5, 0) / cols.length;
+        o.camera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [mx, 1, mz] });
+      }
+      return ok;
     },
     show(ids, id) {
       try {

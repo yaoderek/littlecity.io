@@ -14,7 +14,8 @@ it. E, Enter or a click does it; a click on another thing in reach moves the rin
    if it was begun. `offered(acts, w)` (`act.ts`) gives the offers in reach and every foe, in reach or not.
 3. An act reads and calls only the `ActWorld` it is handed (`act.ts`): the rules, the boat, the finds.
 4. Its words go through `t()` or `acts.lines.ts`, in all nine languages. Rules of its own go in a
-   `<name>.rules.ts` beside it (`net.rules.ts`), what is drawn in a `<name>.show.ts` (`net.show.ts`).
+   `<name>.rules.ts` beside it (`gun.rules.ts`), what is drawn in a `<name>.show.ts` (`gun.show.ts`). (Sea 29: the old
+   shoal net act is retired; fishing is Life 01's, at its fishing spots, with a net from the Shop.)
 
 ## What a show may ask of the sea
 

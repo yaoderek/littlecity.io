@@ -14,7 +14,7 @@ import type { Link } from '../home/chains';
 import type { Found } from '../home/gold';
 import type { WantCounts } from '../home/happiness';
 import type { Home, Walks } from '../home/staff';
-import type { YardGrow } from '../sea/yard';
+import type { YardGrowAt, YardPiece } from '../sea/yard';
 import type { Cost, Spent } from './blocks';
 import type { Owner } from './own';
 import type { LightsState } from './state';
@@ -45,7 +45,7 @@ export interface Ctx {
   ownerMask: LightMask | null;
   ownerKey: string;
   /** Stage 4: the shipyards standing. (Sea 24) `slip`: its tier (1–5, ../sea/yard.ts), what a ship needs (SHIPS[kind].slip); `grow`: where its next tier goes. */
-  yardList: { key: string; at: CellKey; slip: number; grow?: YardGrow | null }[];
+  yardList: { key: string; at: CellKey; slip: number; grow?: YardGrowAt | null; pieces?: readonly YardPiece[] }[];
   /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's wants, people, happiness. */
   homeTownsAt: { id: string; x: number; z: number; flag: CellKey }[];
   houseTown: Map<number, number>;

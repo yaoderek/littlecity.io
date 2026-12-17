@@ -53,7 +53,7 @@ const DOWN = 3, LIST = 0.2, UNDER = 1.6;
 const TIMBERS: readonly (readonly [number, number, number])[] = [[-0.5, 0.2, 0.4], [0.3, -0.35, 1.9], [0.55, 0.4, 2.8], [-0.15, -0.6, 4.1], [0, 0.1, 5.3]];
 
 /** The burnt longship in the longship's own frame (+Z her bow, y = 0 the waterline), with `holes` balls' holes in her. */
-function hulkMesh(holes: number): MeshData {
+export function hulkMesh(holes: number): MeshData {
   return cached(`fighting-hulk:${holes}`, () => {
     const b = new MeshBuilder({ ink: `hulk-${holes}` });
     const spec = LONGSHIP_SPEC;

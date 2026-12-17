@@ -63,6 +63,7 @@ import { FEEDBACK } from '@/style/animation';
 import type { GuideEntry } from '@/guide/entries';
 import type { TownView } from '@/render/api';
 import { el } from '../dom';
+import { rightTapAt } from './dock';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { discoveryName } from './names';
@@ -157,6 +158,10 @@ export interface LightsUi {
    * the cell a click there lays the piece in (whatever stands in front of the square), or null.
    */
   placeAt?(x: number, y: number): CellKey | null;
+  /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the yard's next part, the view brought to it. */
+  showYard?(): boolean;
+  /** (Sea 28) A click at (x, y) on a pale square of the shipyard's part, the piece in hand: every cell of the part to lay (../guide). */
+  partRun?(x: number, y: number): CellKey[] | null;
   /**
    * (Home 06b5) No piece's preview is drawn at canvas pixels (x, y): a tap there is the fire's, not a piece laid.
    * (Home 06b7) Nor under a bubble or a hand (a tap there gathers), nor after a tap the town took until the
@@ -738,7 +743,17 @@ export function createLightsUi(o: {
       const r = view.screenToRay(x, y);
       return r ? guide.markedAt(r.origin, r.dir, tray.state.item) : null;
     },
+    showYard() {
+      return guide?.showYard() ?? false;
+    },
+    partRun(x, y) {
+      if (!guide || !tray || tray.state.idle || !view?.screenToRay) return null;
+      const r = view.screenToRay(x, y);
+      return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
+    },
     fell(cell, x, y) {
+      // (Sea 29) A right click on a ship of hers (glowing under the pointer) opens her card, and fells nothing.
+      if (!isMap() && rightTapAt()) return true;
       if (!sparHand || isMap() || !sparHand.fellAt(x, y, cell)) return false;
       hush = { x, y };
       return true;

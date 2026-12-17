@@ -79,14 +79,22 @@ export class ShipBody {
   private world: Mat4 = new Array<number>(16).fill(0);
   private tmp: Mat4 = new Array<number>(16).fill(0);
   private released = false;
+  /** (Look 02) The Empire's drawing and livery its pieces were spawned in (0: the Free game's). */
+  readonly style: number;
 
-  /** `pennant`: its masthead pennant drawn that many times its rig's length (the Empire's gift ship flies a long one). */
-  constructor(private stage: LifeStage, readonly kind: ShipKind, readonly look: number, at: Mat4Like, set = 1, opts: { pennant?: number } = {}) {
+  /**
+   * `pennant`: its masthead pennant drawn that many times its rig's length (the Empire's gift ship flies a long one).
+   * `style`: (Look 02) the Empire's own drawing of every piece (src/parts/actors/ships/empire), its livery by
+   * `style` (EMPIRE_STYLE); never given in Free build, so nothing of a Free ship's drawing changes.
+   */
+  constructor(private stage: LifeStage, readonly kind: ShipKind, readonly look: number, at: Mat4Like, set = 1, opts: { pennant?: number; style?: number } = {}) {
     this.rig = rigOf(kind, look);
-    this.hull = stage.spawn({ actor: kind, params: { look } }, at);
+    const style: Record<string, number> = opts.style ? { style: opts.style } : {};
+    this.style = opts.style ?? 0;
+    this.hull = stage.spawn({ actor: kind, params: { look, ...style } }, at);
     const ship = shipIndex(kind);
     this.rig.sails.forEach((def, i) => {
-      const params = { ship, sail: i, look };
+      const params = { ship, sail: i, look, ...style };
       const yard = stage.spawn({ actor: 'ship-sail', variant: 'yard', params }, HIDDEN);
       const cloth = def.kind === 'square'
         ? [stage.spawn({ actor: 'ship-sail', variant: 'cloth', params }, HIDDEN)]
@@ -94,8 +102,8 @@ export class ShipBody {
       for (const c of cloth) c.setVisible(false);
       this.sails.push({ yard, cloth, set, want: set, shown: -1 });
     });
-    if (this.rig.pennant) this.pennant = stage.spawn({ actor: 'ship-flag', variant: 'pennant', params: { look, length: this.rig.pennant.length * (opts.pennant ?? 1) } }, HIDDEN);
-    if (this.rig.ensign) this.ensign = stage.spawn({ actor: 'ship-flag', variant: 'ensign', params: { look, length: this.rig.ensign.length } }, HIDDEN);
+    if (this.rig.pennant) this.pennant = stage.spawn({ actor: 'ship-flag', variant: 'pennant', params: { look, length: this.rig.pennant.length * (opts.pennant ?? 1), ...style } }, HIDDEN);
+    if (this.rig.ensign) this.ensign = stage.spawn({ actor: 'ship-flag', variant: 'ensign', params: { look, length: this.rig.ensign.length, ...style } }, HIDDEN);
     if (this.rig.oars) this.oars = [1, -1].map((side) => stage.spawn({ actor: 'ship-oars', params: { side, look } }, HIDDEN));
   }
 

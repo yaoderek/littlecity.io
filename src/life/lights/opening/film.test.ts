@@ -80,7 +80,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(h.calls).toEqual(['hold', 'begin']);
     expect(atHelm()).toBe(true);
     expect(p.classes.has('lc-hud-hidden')).toBe(true);
-    expect(p.handle.left()).toBe(3);
+    expect(p.handle.left()).toBe(2); // the veil and the words (Home 13: no flash laid over the page; the lightning is in the world)
     expect(p.handle.over).toBe(false);
     p.run(OPENING.strike + 0.5);
     expect(h.calls).not.toContain('ashore');

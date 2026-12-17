@@ -28,6 +28,7 @@ import { drawCog } from './cog.part';
 import { drawFrigate } from './frigate.part';
 import { drawGalleon } from './galleon.part';
 import { drawPathfinder } from './pathfinder.part';
+import { livery } from './empire/livery';
 import { shipPaint } from './paint';
 import { rigOf } from './rig';
 
@@ -87,13 +88,20 @@ interface Full {
 const fulls = new Map<string, Full>();
 
 /** The finished hull, as its part draws it, with its inks sorted. */
-function full(kind: YardKind, look: number): Full {
-  const key = `${kind}:${look}`;
+function full(kind: YardKind, look: number, style = 0): Full {
+  const key = style ? `${kind}:${look}:${style}` : `${kind}:${look}`;
   let f = fulls.get(key);
   if (f) return f;
   const b = new MeshBuilder({ ink: INK });
   const rig = rigOf(kind, look);
-  if (kind === 'cog') drawCog(b, rig, shipPaint(look, 'cog'));
+  // (Look 02) A ship of hers on the Empire's slip is painted as she will sail: the Empire's style, her livery.
+  const liv = style ? livery(style) : null;
+  if (liv) {
+    if (kind === 'cog') drawCog(b, rig, liv, true);
+    else if (kind === 'pathfinder') drawPathfinder(b, rig, liv, true);
+    else if (kind === 'frigate') drawFrigate(b, rig, liv, { empire: liv });
+    else drawGalleon(b, rig, liv);
+  } else if (kind === 'cog') drawCog(b, rig, shipPaint(look, 'cog'));
   else if (kind === 'pathfinder') drawPathfinder(b, rig, shipPaint(look, 'cog'));
   else if (kind === 'frigate') drawFrigate(b, rig, shipPaint(look, 'galleon'));
   else drawGalleon(b, rig, shipPaint(look, 'galleon'));
@@ -228,24 +236,24 @@ function join(a: MeshData, b: MeshData): MeshData {
 const stages = new Map<string, MeshData>();
 const STAGES_KEPT = 4;
 
-/** The drawing of a ship of this kind and look at step `step` of buildSteps(kind) (clamped). */
-export function stageMesh(kind: YardKind, look: number, step: number): MeshData {
+/** The drawing of a ship of this kind and look at step `step` of buildSteps(kind) (clamped); `style` (Look 02) the Empire's. */
+export function stageMesh(kind: YardKind, look: number, step: number, style = 0): MeshData {
   const steps = buildSteps(kind);
   const i = Math.max(0, Math.min(steps.length - 1, Math.round(step)));
-  const key = `${kind}:${look}:${i}`;
+  const key = style ? `${kind}:${look}:${i}:${style}` : `${kind}:${look}:${i}`;
   let m = stages.get(key);
   if (m) {
     stages.delete(key);
     stages.set(key, m);
     return m;
   }
-  m = draw(kind, look, steps[i]!);
+  m = draw(kind, look, steps[i]!, style);
   stages.set(key, m);
   while (stages.size > STAGES_KEPT) stages.delete(stages.keys().next().value!);
   return m;
 }
 
-function draw(kind: YardKind, look: number, s: StageInfo): MeshData {
+function draw(kind: YardKind, look: number, s: StageInfo, style: number): MeshData {
   const ribs = RIBS[kind];
   const cradle = (): MeshData => frame(kind, look, 0, false);
   switch (s.name) {
@@ -256,7 +264,7 @@ function draw(kind: YardKind, look: number, s: StageInfo): MeshData {
     case 'ribs':
       return frame(kind, look, s.k, true);
     case 'planks': {
-      const f = full(kind, look);
+      const f = full(kind, look, style);
       const h = rigOf(kind, look).hull;
       const lo = -h.spec.draft, hi = Math.max(h.rail(0), h.rail(1), h.rail(0.5)) + 0.01;
       const top = lo + ((hi - lo) * s.k) / STRAKES + (s.k === STRAKES ? 1 : 0);
@@ -265,17 +273,13 @@ function draw(kind: YardKind, look: number, s: StageInfo): MeshData {
     }
     case 'deck':
     case 'paint': {
-      const f = full(kind, look);
+      const f = full(kind, look, style);
       const upTo = s.name === 'deck' ? PAINT[0]! : PAINT[s.k]!;
       const body = cut(f.mesh, (_t, _y, _m, ink) => !f.rig.has(ink), (_t, midY) => (midY < upTo ? null : RAW));
       return join(cradle(), body);
     }
     case 'masts':
-      return join(cradle(), f2(kind, look));
+      return join(cradle(), full(kind, look, style).mesh);
   }
 }
 
-/** The finished hull with its cradle under it. */
-function f2(kind: YardKind, look: number): MeshData {
-  return full(kind, look).mesh;
-}

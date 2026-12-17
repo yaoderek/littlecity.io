@@ -1,21 +1,17 @@
-// The dock card's side in the town (Slice 05): her ships and where each one is, and a click on a dock where a ship
-// of hers lies. Owner: Ships. The card itself is src/ui/lights/dock.ts.
+// The ship's card's side in the town (Slice 05, Sea 29): her ships and where each one is. Owner: Ships. The card
+// itself is src/ui/lights/dock.ts.
 //
 //   her ships   the first boat (mended and afloat) and every shipyard ship launched, first boat first, then by id;
 //               where each one is: at the helm, following her, on a trade route, lying at a dock (within DOCK.lies
 //               columns of a dock square of hers, the first boat's pier, a pier she built, the shipyard's quay), or
 //               out at sea (left lying where the helm let her go). A sunk ship is no longer hers: not listed.
-//   the click   every dock square (a `dock` block at the water's level) within DOCK.lies columns of a ship of hers
-//               lying at a dock is a tap target: a click on it opens the card on the nearest such ship. Squares of
-//               the shipyard's slip are the yard's (its card); at most DOCK.cap squares.
+//   (Sea 29) A dock no longer opens a card: a ship's card is her own, a right click on her (src/ui/lights/dock.ts).
 
-import { keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { keyX, keyY, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire, Ship } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
-import type { LifeStage } from '@/life/api';
 import fleet from '../fighting/fleet/fleet.rules';
-import { addTapTargets, hitSphere } from '../taps';
 
 export const DOCK = {
   /** A ship lies at a dock within this many columns of one of its squares (her middle to the square's). */
@@ -71,33 +67,4 @@ export function dockShips(e: Empire, squares: readonly { x: number; z: number }[
     add(s.id, s.kind, s.state === 'route');
   }
   return out;
-}
-
-/**
- * A click on a dock square where a ship of hers lies opens the dock card on her (`open`, with the square's middle
- * to stand the card beside). Returns the unregister.
- */
-export function addDockTaps(stage: LifeStage, o: { empire(): Empire; world(): World; busy(): boolean; open(ship: 'first' | number, at: { x: number; y: number; z: number }): void; slip?(x: number, z: number): boolean }): () => void {
-  const squaresOf = (): { x: number; z: number }[] => dockSquares(o.world());
-  return addTapTargets(stage, () => {
-    if (o.busy()) return [];
-    const squares = squaresOf();
-    if (!squares.length) return [];
-    const lying = dockShips(o.empire(), squares).filter((s) => s.where === 'dock' && Number.isFinite(s.x));
-    if (!lying.length) return [];
-    const out: { hit: (a: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void; card?: boolean }[] = [];
-    for (const q of squares) {
-      if (out.length >= DOCK.cap) break;
-      if (o.slip?.(q.x, q.z)) continue;
-      let best: DockShip | null = null, bd = Infinity;
-      for (const s of lying) {
-        const d = Math.hypot(s.x - q.x, s.z - q.z);
-        if (d <= DOCK.lies && d < bd) [best, bd] = [s, d];
-      }
-      if (!best) continue;
-      const c = { x: q.x, y: SEA_Y + DOCK.up, z: q.z }, ship = best.ship;
-      out.push({ hit: (a, d) => hitSphere(a, d, c, DOCK.r), act: () => o.open(ship, c), card: true });
-    }
-    return out;
-  });
 }

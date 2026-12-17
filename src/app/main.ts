@@ -497,6 +497,8 @@ function syncJobs(): void {
         short: () => lightsUi.count.bump(false),
         track,
         fleet: () => dockUi?.openFleet(),
+        // (Sea 28) The ladder's "Show me": the guide's note and hand on the yard's next part, the view brought to it.
+        showMe: () => lightsUi.showYard?.() ?? false,
       })
     : null;
   if (shipyardUi) ui.el.append(shipyardUi.el);
@@ -504,7 +506,7 @@ function syncJobs(): void {
   dockUi = lightsUi
     ? L!.createDockUi({
         empire: () => run.empire,
-        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false },
+        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null },
         worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         shortGold: () => lightsUi.count.bump(false),
@@ -1336,7 +1338,7 @@ function frame(now: number): void {
   // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
   ships?.frame(Math.min(0.1, real));
   shipyardUi?.frame(ships?.onMap ?? false);
-  dockUi?.frame(ships?.onMap ?? false);
+  dockUi?.frame(ships?.onMap ?? false, !!lightsRun && L!.atHelm());
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
   if (lightsRun && L!.atHelm() && ui?.el.querySelector('.lc-lights-card:not([hidden])')) closeCards();

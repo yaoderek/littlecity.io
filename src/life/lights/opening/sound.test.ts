@@ -41,7 +41,8 @@ describe('landfall is sound on every seed (Home 04)', () => {
     expect([a.x, a.z, a.yaw]).toEqual([b.x, b.z, b.yaw]);
   }, 120_000);
 
+  // (World 12) Re-taken on the harbour home (landing 6), deliberately.
   test('seed 7 keeps its fire where every prepared scene has it', () => {
-    expect(generateLanding(7).landing.fire).toEqual({ x: 72, z: 93 });
+    expect(generateLanding(7).landing.fire).toEqual({ x: 93, z: 84 });
   });
 });

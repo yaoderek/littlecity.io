@@ -1,0 +1,126 @@
+// The Shop (Sea 29): her ships' equipment unlocked, bought and fitted. Pure. Owner: Sea.
+//
+// What the items are, what they cost and do: src/empire/lights/sea/gear.ts. These rules keep the bag
+// (`state.content.shop`: the unlocked items, the pieces in her store, what each ship has fitted) and take the gold.
+// The ship's card (src/ui/lights/dock.ts) is where she does it: the Shop tab unlocks and buys (a piece bought from a
+// ship's card goes straight onto her when it fits), the Ship tab fits and takes off.
+//
+// A ship that is gone (a shipyard ship no longer hers) loses what was fitted to her: the fight drops it as it
+// sinks her (`dropGear`, beside `dropUpgrades`), and the tick tidies any left over.
+
+import { defineRules } from '@/empire/lights/shared/content';
+import { shipKey } from '@/empire/lights/sea/upgrades';
+import { buyWhy, fitGear, fitWhy, GEAR, GEAR_IDS, readGear, SLOTS, unfitGear, unlockWhy, type BuyWhy, type FitWhy, type GearBag, type GearId, type GearKind, type UnlockWhy } from '@/empire/lights/sea/gear';
+
+export type ShipRef = 'first' | number;
+
+export interface Shop {
+  /** The bag as it is now (read only). */
+  readonly bag: Readonly<GearBag>;
+  /** Unlocked. */
+  open(id: GearId): boolean;
+  /** Pieces in her store (bought, not fitted). */
+  stock(id: GearId): number;
+  /** What she has fitted. */
+  on(ship: ShipRef): readonly GearId[];
+  /** Her kind (null: no such ship of hers afloat). */
+  kindOf(ship: ShipRef): GearKind | null;
+  /** Her slots (0: no such ship). */
+  slots(ship: ShipRef): number;
+  /** Unlocks an item (its unlock gold taken). Null: unlocked now; else why not. */
+  unlock(id: GearId): UnlockWhy | null;
+  /**
+   * Buys one piece (its price taken). With `ship`, it is fitted to her at once when it may be (`fitted`), else kept in
+   * the store. `why` null: bought.
+   */
+  buy(id: GearId, ship?: ShipRef | null): { why: BuyWhy | null; fitted: boolean };
+  /** Fits a piece from the store to her. Null: fitted; 'ship': no such ship of hers. */
+  fit(id: GearId, ship: ShipRef): FitWhy | 'ship' | null;
+  /** Why a piece from the store could not be fitted to her now (as `fit`, nothing done). */
+  fitWhy(id: GearId, ship: ShipRef): FitWhy | 'ship' | null;
+  /** Takes a piece off her, back into the store. */
+  unfit(id: GearId, ship: ShipRef): boolean;
+}
+
+export default defineRules<GearBag, Shop>({
+  name: 'shop',
+  read: readGear,
+  install({ ctx, bag }) {
+    const s = ctx.s;
+    const kindOf = (ship: ShipRef): GearKind | null => {
+      if (ship === 'first') return s.boatRepaired ? 'first' : null;
+      const sh = s.ships.find((x) => x.id === ship);
+      return sh && sh.state !== 'building' ? sh.kind : null;
+    };
+    const changed = (): void => ctx.emit('changed', null);
+    const api: Shop = {
+      get bag() {
+        return bag;
+      },
+      open: (id) => bag.open.includes(id),
+      stock: (id) => bag.store[id] ?? 0,
+      on: (ship) => bag.on[shipKey(ship)] ?? [],
+      kindOf,
+      slots: (ship) => {
+        const k = kindOf(ship);
+        return k ? SLOTS[k] : 0;
+      },
+      unlock(id) {
+        if (!GEAR_IDS.includes(id)) return 'open';
+        const why = unlockWhy(bag, id, s.gold);
+        if (why) return why;
+        s.gold -= GEAR[id].unlock;
+        bag.open.push(id);
+        changed();
+        return null;
+      },
+      buy(id, ship = null) {
+        if (!GEAR_IDS.includes(id)) return { why: 'locked', fitted: false };
+        const why = buyWhy(bag, id, s.gold);
+        if (why) return { why, fitted: false };
+        s.gold -= GEAR[id].price;
+        const k = ship === null ? null : kindOf(ship);
+        const on = k !== null && fitGear(bag, id, shipKey(ship), k, false);
+        if (!on) bag.store[id] = (bag.store[id] ?? 0) + 1;
+        changed();
+        return { why: null, fitted: on };
+      },
+      fitWhy(id, ship) {
+        const k = kindOf(ship);
+        return k ? fitWhy(bag, id, shipKey(ship), k) : 'ship';
+      },
+      fit(id, ship) {
+        const k = kindOf(ship);
+        if (!k) return 'ship';
+        const why = fitWhy(bag, id, shipKey(ship), k);
+        if (why) return why;
+        fitGear(bag, id, shipKey(ship), k);
+        changed();
+        return null;
+      },
+      unfit(id, ship) {
+        if (!unfitGear(bag, id, shipKey(ship))) return false;
+        changed();
+        return true;
+      },
+    };
+    let since = 0;
+    return {
+      tick(dt) {
+        // Now and then: what is fitted to a shipyard ship no longer hers is gone with her.
+        if ((since += dt) < 2) return false;
+        since = 0;
+        let gone = false;
+        for (const k of Object.keys(bag.on)) {
+          if (k === 'first') continue;
+          if (!s.ships.some((x) => String(x.id) === k)) {
+            delete bag.on[k];
+            gone = true;
+          }
+        }
+        return gone;
+      },
+      api,
+    };
+  },
+});

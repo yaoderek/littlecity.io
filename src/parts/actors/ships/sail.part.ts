@@ -25,6 +25,9 @@ import type { ColorInput, MeshBuilder } from '@/gen/mesh';
 import { face } from '../boats/hull';
 import { ball } from '../kit';
 import { shipPaint } from './paint';
+import { lateenCloth, lateenFurl, squareCloth, squareFurl } from './empire/cloth';
+import { livery } from './empire/livery';
+import { empireStyleOf } from './empire/style';
 import { rigOf, shipOfIndex, type SailDef } from './rig';
 
 const GAP = 0.004;
@@ -81,10 +84,36 @@ export default definePart({
     const look = Math.abs(Math.round(item.params?.look ?? 0));
     const rig = rigOf(kind, look);
     const sail = rig.sails[Math.max(0, Math.min(rig.sails.length - 1, Math.round(item.params?.sail ?? 0)))]!;
-    const paint = shipPaint(look, kind);
+    const style = empireStyleOf(item.params, look);
+    const paint = style ? livery(style) : shipPaint(look, kind);
     const b = ctx.mesh();
     const furled = item.variant === 'yard';
-    if (sail.kind === 'square') {
+    if (style) {
+      // (Look 02) The Empire's canvas: cut to fill, soft light across it, seams and the side's mark (./empire/cloth.ts).
+      const liv = livery(style);
+      if (sail.kind === 'square') {
+        if (furled) {
+          const yard = sail.head / 2 + 0.14;
+          b.with({ color: liv.spar, ink: 'yard' }, () => {
+            b.at([0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], () => b.lathe([[0, -yard - 0.02], [0.022, -yard], [0.042, 0], [0.022, yard], [0, yard + 0.02]], { segments: 6 }));
+          });
+          squareFurl(b, sail, liv);
+        } else squareCloth(b, sail, liv);
+      } else {
+        const f = intoLateen(sail, sail.yardFore!), a = intoLateen(sail, sail.yardAft!);
+        const lenF = f[2], lenA = -a[2];
+        if (furled) {
+          b.with({ color: liv.spar, ink: 'yard' }, () => {
+            b.at([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1], () => b.lathe([[0, -lenF - 0.02], [0.024, -lenF], [0.04, 0], [0.02, lenA], [0, lenA + 0.02]], { segments: 6 }));
+          });
+          lateenFurl(b, liv, lenF, lenA);
+        } else {
+          const side = (item.params?.side ?? 1) < 0 ? -1 : 1;
+          const clew = intoLateen(sail, [0, -sail.at[1] + rig.hull.rail(0.05) + 0.25, sail.yardAft![2] * 0.55]);
+          lateenCloth(b, sail, liv, side, lenF, lenA, clew);
+        }
+      }
+    } else if (sail.kind === 'square') {
       const yard = sail.head / 2 + 0.14;
       if (furled) {
         b.with({ color: paint.spar, ink: 'yard' }, () => {
