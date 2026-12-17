@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T02:17:13.013361",
+  "updated": "2026-12-17T02:20:12.398487",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -15,11 +15,16 @@
       "id": "p28",
       "title": "Sailing playable again",
       "area": "Performance",
-      "state": "todo",
+      "state": "review",
       "what": "Finding which recent change made sailing and turning jittery (build-by-build timing), then fixing each cause without changing the look. Goal: smooth sailing, the view follows the mouse instantly, no hitch over 50 ms.",
-      "links": [],
+      "links": [
+        {
+          "label": "Sail and turn",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=helm-chart&seed=7&v=77"
+        }
+      ],
       "ref": "Platform 28",
-      "note": "Paused 2026-12-17 to save usage (Derek at 96%). Its branch keeps what was done."
+      "note": "Partly done (stopped to save usage): two fixes merged. More may be needed."
     },
     {
       "id": "p29",
