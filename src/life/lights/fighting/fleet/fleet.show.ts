@@ -7,8 +7,8 @@
 //                  where her aimed ball falls. Her ships fire at that one first.
 //   in reach       a red ring on the water under every foe in reach of one of her ships, a bright one breathing
 //                  under the one she last fired at.
-//   her shots      each ship firing by herself: smoke at her rail, the ball's arc, a splash or splinters.
-//   hit            a flash where a foe's ball strikes one of her ships (the duel's splinters fly from there too).
+//   her shots      each ship firing by herself: smoke at her rail, the ball's arc, and where it falls the one hit or
+//                  the big splash (Fighting 19, ../blast/hit.ts). A foe's ball on one of hers is the duel's to draw.
 //   the one line   the first time her ships follow her: what they do, said over her ship, once in a game.
 //   raids held     from a fleet ball's first shot until no ball has flown for FIGHT_OVER seconds ('fleet').
 //
@@ -24,17 +24,17 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { useFleetPoses, type FleetPose as BattlePose } from './afloat';
 import { empireOf } from '@/life/lights/empire';
 import gun, { type Ball } from '@/life/lights/sea/acts/gun.rules';
-import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
+import { hullSide, smoke } from '@/life/lights/sea/acts/gun.show';
+import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '../blast/hit';
 import { fleshAt } from '../kraken/flesh';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
-import { rough } from '@/life/lights/view';
 import { arc } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, timberMesh } from '@/parts/lights/battle';
 import { cached } from '@/parts/lights/art';
 import type { ShapePlan } from '@/resolve/plan';
-import duel, { type DuelFall } from '../duel/duel.rules';
+import duel from '../duel/duel.rules';
 import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
 import { ARC } from '../blast/arc';
@@ -51,7 +51,7 @@ const CAP = { rings: 8 } as const;
 /** Her aimed ball is about the foe nearest where it falls, within so many columns past its circle and the foe's hull. */
 const AIMED = 3;
 /** Seconds the one line stands; seconds a hit's flash lasts. */
-const SAY = 7, FLASH = 0.32;
+const SAY = 7;
 
 /** A thin ring lying on the water, 1 across, y = 0 the water. */
 function ringMesh(colour: string, ink: string): MeshData {
@@ -62,16 +62,6 @@ function ringMesh(colour: string, ink: string): MeshData {
     b.lathe([[1, 0], [0.84, 0]], { segments: 40 });
     b.setColor(colour);
     b.lathe([[0.96, 0.012], [0.88, 0.012]], { segments: 40 });
-    return b.build();
-  });
-}
-
-/** A hit's flash: a little ball of light, 1 across. */
-function flashMesh(): MeshData {
-  return cached('fleet-flash', () => {
-    const b = new MeshBuilder({ ink: 'fleet-flash' });
-    b.setColor('#fff1b8').setPattern(airborne(PATTERN.none)).setInk('flash');
-    b.lathe([[0, -0.5], [0.36, -0.36], [0.5, 0], [0.36, 0.36], [0, 0.5]], { segments: 10 });
     return b.build();
   });
 }
@@ -101,7 +91,6 @@ interface State {
   seenBalls: WeakSet<FleetBall>;
   seenFalls: WeakSet<FleetFall>;
   seenAims: WeakSet<Ball>;
-  seenHits: WeakSet<DuelFall>;
   /** (Lighthouses 08c) "Take the helm" over each ship of hers at her pier. */
   pierHelms: PierHelms;
   holds: { fight: boolean; quiet: number };
@@ -151,7 +140,13 @@ function warm(st: State): void {
   for (let look = 0; look < 3; look++) st.fx.warm(`timber${look}`, () => timberMesh(look));
   st.fx.warm('splash', splashMesh);
   st.fx.warm('dust', dustPuffMesh);
-  st.fx.warm('flash', flashMesh);
+  warmHits(st.fx);
+}
+
+/** (Fighting 19) A foe afloat now by its id (a struck one: its hits taken), or undefined: gone. */
+function foeNow(st: State, id: string): { x: number; z: number; beam?: number; r: number; taken: number; hits: number } | undefined {
+  const e = empireOf(st.stage);
+  return e ? contentOf(e, gun)?.foes().find((f) => f.id === id) : undefined;
 }
 
 function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
@@ -188,11 +183,14 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
     st.seenFalls.add(fall);
     warm(st);
     st.fx.grown(fall.x, SEA_Y + (fall.hit ? 0.6 : 0), fall.z, () => {
-      // (Fighting 14: a hit on the kraken is its own to draw: no splinters off flesh.)
+      // (Fighting 19) A hit is the one hit (../blast/hit.ts: no splinters off the kraken's flesh), the ball that sinks
+      // it a kill; a miss the big splash, on land a thud.
       if (fall.hit) {
-        if (!fleshAt(st.stage, fall.x, fall.z)) splintersAt(st.fx, fall.x, fall.z, rough() ? 3 : 5, SEA_Y + 0.6);
-      }
-      else splashAt(st.fx, st.stage, fall.x, fall.z);
+        const foe = foeNow(st, fall.foe);
+        const at = foe ? hullSide(fall, foe) : fall;
+        hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z, { kill: !foe || foe.taken >= foe.hits, flesh: fleshAt(st.stage, fall.x, fall.z) });
+      } else if (seaOf(st.stage)?.voyage.solid(fall.x, fall.z)) thudAt(st.fx, fall.x, SEA_Y + 0.3, fall.z);
+      else bigSplashAt(st.fx, st.stage, fall.x, fall.z);
     });
   }
   return shot || st.flights.length > 0;
@@ -245,23 +243,6 @@ function drawReach(st: State, empire: Town, f: Fleet): void {
   if (!hers) st.target?.setMatrix(HIDDEN);
 }
 
-/** A flash where a foe's ball strikes one of her ships. */
-function drawHits(st: State, empire: Town): void {
-  for (const fall of contentOf(empire, duel)?.falls ?? []) {
-    if (st.seenHits.has(fall)) continue;
-    st.seenHits.add(fall);
-    if (!fall.hit) continue;
-    warm(st);
-    const y = SEA_Y + 0.9;
-    st.fx.grown(fall.x, y, fall.z, () =>
-      st.fx.play('flash', flashMesh, FLASH, (t, m) => {
-        const s = 0.5 + 1.9 * Math.sin(Math.min(1, t) * Math.PI) * (1 - t * 0.4);
-        place(fall.x, y + t * 0.3, fall.z, 0, s, s, s, m);
-      }),
-    );
-  }
-}
-
 /** The one line, the first time her ships follow her, said over her ship. */
 function sayOnce(st: State, f: Fleet): void {
   // (Said at the helm, which is a job with its own eye and the interface put away: the sea's lines are said there.)
@@ -282,7 +263,7 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = {
       stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(), rings: [], target: null,
-      flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), seenHits: new WeakSet(), pierHelms: new PierHelms(),
+      flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), pierHelms: new PierHelms(),
       holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
     };
     useFleetPoses(ctx.stage, (id) => st.poses.get(id) ?? null);
@@ -341,7 +322,6 @@ export default defineSystem<State>({
 
     markHers(st, empire, f);
     drawReach(st, empire, f);
-    drawHits(st, empire);
     sayOnce(st, f);
 
     // ── her shots, and raids held while her fleet fights ──

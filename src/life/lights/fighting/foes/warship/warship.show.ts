@@ -13,6 +13,7 @@ import { drawingOf } from '@/life/lights/ships/director';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import warship from './warship.rules';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
 
 /** Its livery: a dark one of the galleon's (oxblood upper works, a white wale: a war livery). */
 export const WARSHIP_LOOK = 3;
@@ -71,6 +72,7 @@ export default defineSystem<State>({
         d.wake = 0.5;
       }
       swellAt(t, 0.31, 3.2, 0.8, d.swell);
+      joltOf(st.stage, d.x, d.z, t, d.swell); // (Fighting 19) a hit shakes her
       const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw), mid = hullMiddleOf('galleon');
       const k = d.sink;
       fly(d.x - sin * mid, SEA_Y + d.swell.heave * 0.5 - k * k * 3.2, d.z - cos * mid, d.yaw, d.swell.pitch * 0.5 - k * 0.3, d.swell.roll * 0.5 + k * 0.45, scale, d.m);

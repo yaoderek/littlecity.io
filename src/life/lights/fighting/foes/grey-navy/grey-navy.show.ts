@@ -36,6 +36,7 @@ import fleet from '../../fleet/fleet.rules';
 import lines from './grey-navy.lines';
 import navy, { hullOfKind, NAVY, type Navy, type NavyKind, type NavyTold, type NavyView } from './grey-navy.rules';
 import './grey-navy.css';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds a ship takes to go under; columns from her within which its ships are drawn; at most this many drawn. */
@@ -131,6 +132,7 @@ function drawShips(st: State, all: readonly NavyView[], her: { x: number; z: num
     d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, 1.2);
     const way = Math.min(1, s.way / 2);
     swellAt(t, (s.slot * 0.31 + s.x * 0.013) % 1, h.long * 0.35, w.strength * (1 + way), d.swell);
+    joltOf(st.stage, d.x, d.z, t, d.swell); // (Fighting 19) a hit shakes her
     const k = d.sink, scale = NAVY.kinds[s.kind].scale;
     // Its hull's middle where the rules have it; a ship going down settles by the stern and lists.
     const ox = d.x - sin * h.mid, oz = d.z - cos * h.mid;

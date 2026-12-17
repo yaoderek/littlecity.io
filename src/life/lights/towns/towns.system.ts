@@ -52,6 +52,7 @@ import { LoadPlay } from './loading';
 import { cratesOf } from './crates';
 import { releasePierLife, stepPierLife } from './pier-life';
 import { townsOf, type LoadToCarry, type TownsShow } from './show';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
@@ -353,6 +354,7 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   ship.setAll(tr.boat.state === 'out' || tr.boat.state === 'back' ? 1 : 0);
   ship.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, SHIPS.sailTime);
   swellAt(signals.time.seconds, 0.37, (ship.rig.bow - ship.rig.stern) * 0.35, w.strength * (1 + way), st.swell);
+  joltOf(st.stage, at.x, at.z, signals.time.seconds, st.swell); // (Fighting 19) a hit shakes her
   const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
   fly(at.x, SEA_Y + st.swell.heave * 0.6, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02, st.swell.roll * 0.5 + heel, SHIP_SCALE, st.m);
   ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SHIP_SCALE);

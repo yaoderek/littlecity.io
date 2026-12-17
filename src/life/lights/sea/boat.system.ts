@@ -51,6 +51,7 @@ import fleet from '../fighting/fleet/fleet.rules';
 import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
+import { joltOf } from '@/life/lights/fighting/blast/hit';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The repair, seconds from the moment she is mended: walking down, mending, the mast, the push, the settle. */
@@ -639,7 +640,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const accel = dt > 0 ? (b.speed - st.speedWas) / dt : 0;
   st.speedWas = b.speed;
   const yaw = (b.heading * Math.PI) / 180 + Math.PI;
-  const swell = swellAt(seconds, 0.61, 3.2, w.strength * (1 + way));
+  const swell = joltOf(st.stage, b.x, b.z, seconds, swellAt(seconds, 0.61, 3.2, w.strength * (1 + way))); // (Fighting 19) a hit shakes her
   // Heel: to leeward with the wind across her sail, out of a turn; the bow lifts with her way.
   const sx = Math.sin(yaw), sz = Math.cos(yaw);
   const across = (w.dirX * sz - w.dirZ * sx) * Math.min(1.2, w.strength);
@@ -786,7 +787,7 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   const m = (st.fm ??= new Array<number>(16).fill(0));
   const yaw = (f.heading * Math.PI) / 180 + Math.PI;
   const way = Math.min(1, speed / HELM.top);
-  const swell = swellAt(seconds, 0.61, 3.2, w.strength * (1 + way));
+  const swell = joltOf(st.stage, f.x, f.z, seconds, swellAt(seconds, 0.61, 3.2, w.strength * (1 + way))); // (Fighting 19) a hit shakes her
   const y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4);
   const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
   st.hull!.setMatrix(fly(f.x, y + kick.heave, f.z, yaw, swell.pitch - way * 0.035 + kick.pitch, swell.roll + kick.roll, 1, m));

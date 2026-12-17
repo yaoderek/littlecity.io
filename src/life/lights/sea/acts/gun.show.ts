@@ -38,6 +38,7 @@ import { actTag, tagWords } from '../../tag/tag';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import { ARC, FALL_Y } from '@/life/lights/fighting/blast/arc';
 import { fleshAt } from '@/life/lights/fighting/kraken/flesh';
+import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -77,7 +78,7 @@ export class Fx {
   constructor(private stage: LifeStage) {}
 
   play(key: string, mesh: () => MeshData, life: number, pose: (t: number, m: number[]) => void, delay = 0): void {
-    if (this.live.length >= 48) return;
+    if (this.live.length >= 96) return;
     const h = this.idle.get(key)?.pop() ?? this.stage.spawnMesh(mesh(), HIDDEN);
     this.live.push({ h, key, age: -delay, life, pose });
   }
@@ -135,6 +136,7 @@ function warm(st: State): void {
   for (let look = 0; look < 3; look++) st.fx.warm(`timber${look}`, () => timberMesh(look));
   st.fx.warm('splash', splashMesh);
   st.fx.warm('dust', dustPuffMesh);
+  warmHits(st.fx);
 }
 
 /** A ball on a hull: splinters thrown up and falling into the sea, and a small puff of dust. */
@@ -400,6 +402,30 @@ export function railTag(st: { side: number }, show: SeaShow, hull: ReturnType<ty
   return { x, y, side };
 }
 
+/**
+ * (Fighting 19) One of her balls come down, as it is seen: on a hull (her own fleet's or a town's too) the hit at the
+ * hull's side nearest where it fell, the ball that sinks it a kill; on blocks a burst over the blast; on land a thud;
+ * in the sea the big splash.
+ */
+function fallSeen(st: State, g: Gun, f: Fall, voyage: Voyage): void {
+  if (f.hit) {
+    const foe = f.foe ? g.foes().find((o) => o.id === f.foe) : undefined;
+    const at = foe ? hullSide(f, foe) : f;
+    const kill = !foe || foe.taken >= foe.hits;
+    hitAt(st.fx, st.stage, at.x, f.y ?? SEA_Y + 0.6, at.z, { kill, flesh: fleshAt(st.stage, f.x, f.z) });
+  } else if (f.y !== undefined) thudAt(st.fx, f.x, f.y, f.z);
+  else if (voyage.solid(f.x, f.z)) thudAt(st.fx, f.x, SEA_Y + 0.3, f.z);
+  else bigSplashAt(st.fx, st.stage, f.x, f.z);
+}
+
+/** The point of a hull's side nearest where a ball fell (within its beam of its middle): the hit is drawn on her, not on the water by her. */
+export function hullSide(f: { x: number; z: number }, hull: { x: number; z: number; beam?: number; r?: number }): { x: number; z: number } {
+  const dx = f.x - hull.x, dz = f.z - hull.z, d = Math.hypot(dx, dz);
+  const keep = Math.max(0.2, (hull.beam ?? (hull.r ?? 0.9) * 1.2) / 2);
+  if (d <= keep) return f;
+  return { x: hull.x + (dx / d) * keep, z: hull.z + (dz / d) * keep };
+}
+
 export default defineSystem<State>({
   id: 'lights.sea.gun',
   order: 43,
@@ -512,10 +538,9 @@ export default defineSystem<State>({
       st.seenFalls.add(f);
       // (Slice 02: one on blocks is the mischief blast's, ../../fighting/blast/blast.show.ts; a ship by it still splinters.)
       // (Fighting 14: a hit on the kraken is its own to draw: no splinters off flesh.)
-      if (f.hit) {
-        if (!fleshAt(st.stage, f.x, f.z)) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5);
-      }
-      else if (f.y === undefined) splashAt(st.fx, st.stage, f.x, f.z);
+      // (Fighting 19) Every ball that strikes shows the hit (./../../fighting/blast/hit.ts), a sinking one bigger; a
+      // miss into the sea the big splash; on blocks the blast and a burst; on land a thud.
+      fallSeen(st, g, f, voyage);
     }
 
     // ── two of the crew at the gun: bent to it while it is loaded again, standing clear once it is ──
