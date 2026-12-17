@@ -16,28 +16,45 @@
 // Cheap: one small mesh each, a fixed pool of instances near her, nothing made a frame; nothing far away exists.
 
 import { SEA_Y } from '@/core/grid';
+import type { Mat4, Mat4Like } from '@/core/mat4';
+import { rand } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import { drawnHullOf } from '@/empire/voyage/sailing';
-import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
+import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { capFor, rough } from '@/life/lights/view';
-import { arc, clamp01, easeIn, easeInOut, easeOut } from '@/life/motion/ease';
-import { fly, mulInto, place } from '@/life/motion/pose';
-import { compose, rotationX, translation } from '@/core/mat4';
-import { rand } from '@/core/rand';
+import { angleDelta, clamp01, easeIn, easeInOut, easeOut, glide, lerp } from '@/life/motion/ease';
+import { fly, place } from '@/life/motion/pose';
+import { onTwos } from '@/life/motion/twos';
 import lines from './sealife.lines';
-import { dolphinMesh, flukesMesh, flyingFishMesh, spoutMesh, underMesh, whaleMesh } from './sealife.meshes';
+import { DOLPHIN_HINGE, dolphinMesh, dolphinTailMesh, flyingFishMesh, underMesh, WHALE_HINGE, whaleMesh, whaleTailMesh, whaleUnderMesh } from './sealife.meshes';
 import sealife from './sealife.rules';
 import { dropSettled, drawSettled, HIDDEN, hideSettled, makeSettled, settledCounts, type Settled } from './settled';
+import { blow, splash } from './splash';
 import { watersOf, type Waters } from './waters';
 
-const M = new Array<number>(16).fill(0);
-const M2 = new Array<number>(16).fill(0);
-/** Where the flukes join the body in the whale's own frame, lying flat behind it (a breach draws them with it). */
-const TAIL = compose(translation(0, -0.17, -2.35), rotationX(-Math.PI / 2));
+const M: Mat4 = new Array<number>(16).fill(0);
+const M2: Mat4 = new Array<number>(16).fill(0);
+const TAU = Math.PI * 2;
+
+/** A piece hinged on a body at `h` (the body's frame), turned up about the hinge by `a` radians: body × T(h) × Rx(a), into `out`. */
+export function hinged(out: Mat4, body: Mat4Like, h: readonly [number, number, number], a: number): Mat4 {
+  const c = Math.cos(a), s = Math.sin(a);
+  for (let r = 0; r < 3; r++) {
+    const X = body[r]!, Y = body[4 + r]!, Z = body[8 + r]!;
+    out[r] = X;
+    out[4 + r] = c * Y + s * Z;
+    out[8 + r] = -s * Y + c * Z;
+    out[12 + r] = body[12 + r]! + h[0] * X + h[1] * Y + h[2] * Z;
+  }
+  out[3] = out[7] = out[11] = 0;
+  out[15] = 1;
+  return out;
+}
 
 /** The pod: how it comes, stays and goes (seconds, columns). */
 export const POD = {
@@ -54,10 +71,26 @@ export const POD = {
   idle: 6,
   /** Columns off her side they come from. */
   from: 13,
+  /** How deep a dolphin swims between breaths (its middle under the water: the tip of its fin just cuts the surface). */
+  deep: 0.2,
+  /** Round a ship lying still they swim a ring this wide (and each a little wider), at this pace (columns a second). */
+  ring: 2.7,
+  pace: 2.3,
 } as const;
 
-/** The whale: how often in the deep, how far off. */
-export const WHALE = { first: 3, again: [45, 90], near: 8, far: 13, show: 9.5, breach: 0.35, size: 1.6 } as const;
+/** A dolphin's ways out of the water: seconds in it, how high its middle rises over the water, how far it surges ahead of its place. */
+const ARCS = {
+  /** A breath: the back and the fin roll over. */
+  roll: { time: 0.8, high: -0.035, surge: 0.35 },
+  /** A leap: all of it clear, in a long low arc. */
+  leap: { time: 0.95, high: 0.5, surge: 1.15 },
+  /** Now and then a high one, with a twist. */
+  high: { time: 1.15, high: 0.9, surge: 1.35 },
+} as const;
+type ArcKind = keyof typeof ARCS;
+
+/** The whale: how often in the deep, how far off, its size (the drawing is 4.4 long). */
+export const WHALE = { first: 3, again: [45, 90], near: 8, far: 13, show: 10.5, breach: 0.35, size: 1.6, pace: 0.9 } as const;
 /** Flying fish: how often under way, how many. */
 export const FLYERS = { first: 6, again: [14, 32], n: [4, 6], way: 1.2 } as const;
 
@@ -65,19 +98,32 @@ export const FLYERS = { first: 6, again: [14, 32], n: [4, 6], way: 1.2 } as cons
 
 interface Dolphin {
   body: InstanceHandle;
+  tail: InstanceHandle;
   under: InstanceHandle;
   /** Its station at her bow: columns ahead of her middle past her bow, across (+ starboard). */
   ahead: number;
   lat: number;
-  /** Its breath: seconds a cycle, and where in it. */
-  period: number;
-  phase: number;
   x: number;
   z: number;
   yaw: number;
-  /** In the air last frame (a ring as it leaves and as it comes down). */
-  air: boolean;
-  cycle: number;
+  pitch: number;
+  /** Its middle's height over the water now. */
+  y: number;
+  /** In the water between breaths (seconds left), or in an arc (seconds into it). */
+  arc: ArcKind | null;
+  t: number;
+  wait: number;
+  /** Counts its breaths, so each gets its own seeded chance. */
+  n: number;
+  /** How far ahead of its place its last arc has carried it (it falls back to its place under the water). */
+  surge: number;
+  /** Its place on the ring round a ship lying still (radians). */
+  round: number;
+  /** Which of the twelve drawings a second is its own; its tail as last drawn. */
+  phase: number;
+  drawn: number;
+  wag: number;
+  out: boolean;
 }
 
 interface Pod {
@@ -93,17 +139,19 @@ interface Pod {
   greet: boolean;
   /** Brought by a prepared scene: it stays with her lying still a while too. */
   forced: boolean;
+  /** 0 riding her bow to 1 ringing a ship that lies still. */
+  still: number;
 }
 
 /** How quickly a dolphin closes on its place (a second's share, as a rate). */
 const FOLLOW = 3.2;
 
 const STATIONS: readonly [ahead: number, lat: number][] = [
-  [0.9, -0.85],
-  [0.6, 0.95],
-  [2.0, 0.1],
-  [-0.3, -1.6],
-  [-0.1, 1.7],
+  [0.9, -0.95],
+  [0.6, 1.05],
+  [2.1, 0.15],
+  [-0.3, -1.7],
+  [-0.1, 1.8],
 ];
 
 // ── the whale ──
@@ -113,10 +161,16 @@ interface Whale {
   x: number;
   z: number;
   yaw: number;
+  /** Its middle's height over the water (world units), its pitch, its roll. */
+  y: number;
+  pitch: number;
+  roll: number;
   breach: boolean;
-  rings: number;
-  /** The way from her to it: its flukes are raised broadside to her as it sounds. */
+  /** What it has done so far (a blow, a ring, a splash: each once). */
+  did: number;
+  /** The way from her to it: it turns away from her as it sounds, so its flukes rise square to her. */
   away: number;
+  yaw0: number;
 }
 
 // ── flying fish ──
@@ -131,11 +185,14 @@ interface Flyer {
   life: number;
   high: number;
   delay: number;
+  y: number;
+  ph: number;
 }
 
 interface State {
   stage: LifeStage;
   seed: number;
+  fx: Fx;
   waters: Waters | null;
   /** The terrain the waters were read from (a new shape: read again). */
   from: object | null;
@@ -146,7 +203,7 @@ interface State {
   podDue: number;
   pods: number;
   whale: Whale | null;
-  whaleH: { body: InstanceHandle; flukes: InstanceHandle; spout: InstanceHandle } | null;
+  whaleH: { body: InstanceHandle; tail: InstanceHandle; under: InstanceHandle } | null;
   whaleWait: number;
   whaleDue: number;
   whales: number;
@@ -202,13 +259,16 @@ function podWater(w: Waters, x: number, z: number): boolean {
   return w.water(x, z) && w.climate(x, z) !== 'cold' && w.band(x, z) !== 'deep';
 }
 
+function hideDolphin(d: Dolphin): void {
+  d.body.setMatrix(HIDDEN);
+  d.tail.setMatrix(HIDDEN);
+  d.under.setMatrix(HIDDEN);
+}
+
 function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; speed: number; bow: number; beam: number }, t: number, dt: number): void {
   const pod = st.pod;
   if (!pod) {
-    for (const d of st.dolphins) {
-      d.body.setMatrix(HIDDEN);
-      d.under.setMatrix(HIDDEN);
-    }
+    for (const d of st.dolphins) hideDolphin(d);
     return;
   }
   pod.t += dt;
@@ -226,26 +286,61 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
     drawPod(st, w, b, t, 0);
     return;
   }
+  // Under way they ride her bow; round a ship lying still they swim a ring (never hanging in the water beside her).
+  pod.still += ((Math.abs(b.speed) < POD.way * 0.6 ? 1 : 0) - pod.still) * glide(0.9, dt);
   const come = easeInOut(clamp01(pod.t / POD.come));
   const go = pod.going === null ? 0 : easeIn(clamp01(pod.going / POD.go));
+  const with_ = come > 0.85 && go < 0.15;
+  const calm = !rough();
   for (let i = 0; i < st.dolphins.length; i++) {
     const d = st.dolphins[i]!;
     if (i >= pod.n) {
-      d.body.setMatrix(HIDDEN);
-      d.under.setMatrix(HIDDEN);
+      hideDolphin(d);
       continue;
     }
-    // Its station, wandering a little; coming in from her side and astern; going off the same way.
-    const ahead0 = b.bow + d.ahead + Math.sin(t * 0.45 + i * 1.7) * 0.35;
+    // ── its breath: under a while, then up in an arc (a roll of the back, a leap, now and then a high one) ──
+    let high = -POD.deep, rise = 0, kk = 0;
+    if (d.arc) {
+      const A = ARCS[d.arc];
+      d.t += dt;
+      kk = d.t / A.time;
+      if (kk >= 1) {
+        d.arc = null;
+        d.wait = (with_ ? 0.5 : 1.1) + 1.1 * rand(st.seed, 'sealife', 'gap', i, d.n);
+        kk = 0;
+      } else {
+        // A thrown thing's path: up and over, as fast down as it went up.
+        high = -POD.deep + (A.high + POD.deep) * 4 * kk * (1 - kk);
+        rise = ((A.high + POD.deep) * 4 * (1 - 2 * kk)) / A.time;
+        // It surges ahead of its place while it is out, and falls back to it under the water.
+        d.surge = A.surge * easeInOut(kk);
+      }
+    }
+    if (!d.arc) {
+      d.wait -= dt;
+      d.surge += (0 - d.surge) * glide(1.3, dt);
+      if (d.wait <= 0) {
+        const r = rand(st.seed, 'sealife', 'arc', i, d.n++);
+        d.arc = !with_ || !calm ? 'roll' : d.n % 5 === 2 ? 'high' : r < 0.5 ? 'leap' : 'roll';
+        d.t = 0;
+      }
+    }
+    // ── its place: at her bow, wandering a little; or on its ring round her; coming in from her side, going off astern ──
+    const ahead0 = b.bow + d.ahead + Math.sin(t * 0.45 + i * 1.7) * 0.35 + d.surge;
     // (Alongside her, clear of her side however broad she is.)
     const clear = d.ahead < 0.1 ? b.beam / 2 + 0.5 : 0;
     let lat0 = Math.sign(d.lat) * Math.max(Math.abs(d.lat), clear) + Math.sin(t * 0.6 + i * 2.3) * 0.22;
-    const sx0 = b.x + fx * ahead0 + rx * lat0, sz0 = b.z + fz * ahead0 + rz * lat0;
-    if (!w.water(sx0, sz0)) lat0 *= 0.3;
+    if (!w.water(b.x + fx * ahead0 + rx * lat0, b.z + fz * ahead0 + rz * lat0)) lat0 *= 0.3;
+    // (The ring: each a little wider than the last and spread round it, quicker while it is out of the water.)
+    const R = POD.ring + b.beam / 2 + i * 0.55;
+    d.round += ((pod.side * POD.pace * (d.arc && d.arc !== 'roll' ? 1.35 : 1)) / R) * dt * pod.still;
+    const ringA = Math.cos(d.round) * R, ringL = Math.sin(d.round) * R;
     const fromA = -4 - i * 1.2, fromL = pod.side * (POD.from + i * 1.5);
     const awayA = -6 - i * 2, awayL = pod.side * (POD.from + 2 + i);
     const k = pod.going === null ? come : 1;
-    let ah = fromA + (ahead0 - fromA) * k, la = fromL + (lat0 - fromL) * k;
+    let ah = lerp(ahead0, ringA, pod.still), la = lerp(lat0, ringL, pod.still);
+    ah = fromA + (ah - fromA) * k;
+    la = fromL + (la - fromL) * k;
     ah += (awayA - ah) * go;
     la += (awayL - la) * go;
     // (Led by her way: it follows its place a moment behind, so the place is set that much ahead.)
@@ -255,6 +350,7 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
       d.x = tx;
       d.z = tz;
       d.yaw = b.yaw;
+      d.pitch = 0;
     }
     // It follows its place (the lag reads as swimming), turned the way it goes.
     const px = d.x, pz = d.z;
@@ -262,40 +358,38 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
     d.x += (tx - d.x) * f;
     d.z += (tz - d.z) * f;
     const vx = (d.x - px) / Math.max(dt, 1e-3), vz = (d.z - pz) / Math.max(dt, 1e-3);
-    if (vx * vx + vz * vz > 0.04) {
-      const want = Math.atan2(vx, vz);
-      let dy = want - d.yaw;
-      while (dy > Math.PI) dy -= Math.PI * 2;
-      while (dy < -Math.PI) dy += Math.PI * 2;
-      d.yaw += dy * Math.min(1, dt * 4);
+    const way = Math.hypot(vx, vz);
+    if (way > 0.2) d.yaw += angleDelta(d.yaw, Math.atan2(vx, vz)) * Math.min(1, dt * 5);
+    // Its nose along its path: up as it leaves the water, level over the top, down as it goes back in.
+    const want = d.arc ? Math.atan2(rise, Math.max(way, 1.6)) : 0;
+    d.pitch += (Math.max(-1.1, Math.min(1.1, want)) - d.pitch) * glide(d.arc ? 14 : 5, dt);
+    d.y = high;
+    const twist = d.arc === 'high' ? Math.sin(kk * Math.PI) * 1.1 * (i % 2 ? 1 : -1) : 0;
+    // ── drawn: the body and its tail (beating, on twos); under the water its shape on the surface ──
+    const q = onTwos(t, d.phase);
+    if (q !== d.drawn) {
+      d.drawn = q;
+      // Under the water the tail drives it; in the air it trails, curled down as it comes over the top.
+      d.wag = d.arc && d.arc !== 'roll' ? -0.3 * Math.sin(kk * Math.PI) + 0.12 * Math.sin(q * 19 + i) : 0.24 * Math.sin(q * 13 + i * 2.1);
     }
-    // Its breath: under, then up in a low arc (every fourth one high, with a roll), and under again. Not while
-    // coming in or going: then they are shapes under the water.
-    const u = (t + d.phase) / d.period;
-    const cycle = Math.floor(u);
-    const high = (cycle + i) % 4 === 0;
-    const L = high ? 0.42 : 0.3;
-    const into = u - cycle;
-    const leaping = into < L && come > 0.85 && go < 0.15 && !rough();
-    if (leaping) {
-      const kk = into / L;
-      const H = high ? 1.05 : 0.5;
-      const y = SEA_Y - 0.22 + arc(kk) * H;
-      const pitch = (0.5 - kk) * (high ? 2.0 : 1.5);
-      const roll = high ? Math.sin(kk * Math.PI) * 0.6 * (i % 2 ? 1 : -1) : 0;
-      d.body.setMatrix(fly(d.x, y, d.z, d.yaw, pitch, roll, 1, M));
-      if (!d.air || d.cycle !== cycle) wakeRing(st.stage, d.x, d.z, 0.18, 1.8, 0.9);
-      d.air = true;
-      d.cycle = cycle;
-      d.under.setMatrix(HIDDEN);
-    } else {
-      if (d.air) wakeRing(st.stage, d.x, d.z, 0.22, 2.1, 1.0);
-      d.air = false;
-      // Just under, riding: its fin cutting the water and the top of its back now and then breaking it.
-      const ride = come > 0.85 && go < 0.15;
-      d.body.setMatrix(fly(d.x, SEA_Y - (ride ? 0.17 : 0.3) + 0.04 * Math.max(0, Math.sin(into * Math.PI * 2 + i)), d.z, d.yaw, 0, 0, 1, M));
-      d.under.setMatrix(place(d.x, SEA_Y + 0.03, d.z, d.yaw, 1, 1, 1.05, M));
-      d.under.setParams(0.38 * (1 - go));
+    const body = fly(d.x, SEA_Y + d.y, d.z, d.yaw, d.pitch, twist, 1, M);
+    d.body.setMatrix(body);
+    d.tail.setMatrix(hinged(M2, body, DOLPHIN_HINGE, d.wag));
+    // (Its shape on the water: strong while it is under, faint as a shadow while it is in the air.)
+    const under = clamp01((0.02 - d.y) / 0.14);
+    d.under.setMatrix(place(d.x, SEA_Y + 0.03, d.z, d.yaw, 1, 1, 1, M));
+    d.under.setParams((0.12 + 0.3 * under) * (1 - go) * Math.min(1, pod.t / 1.2));
+    // ── the water: a ring as its back rolls over; white water thrown up as it leaps out, more as it comes down ──
+    const out = d.y > -0.02;
+    if (out !== d.out) {
+      d.out = out;
+      const nx = d.x + Math.sin(d.yaw) * 0.35, nz = d.z + Math.cos(d.yaw) * 0.35;
+      if (d.arc === 'roll' || !d.arc) wakeRing(st.stage, nx, nz, 0.16, 1.9, 0.9);
+      else if (out) splash(st.fx, st.stage, d.x, d.z, d.arc === 'high' ? 0.4 : 0.3, 0, d.yaw);
+      else {
+        splash(st.fx, st.stage, nx, nz, d.arc === 'high' ? 0.62 : 0.46, 0, d.yaw);
+        wakeRing(st.stage, nx, nz, 0.28, 2.4, 1.3);
+      }
     }
   }
 }
@@ -303,7 +397,15 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
 function startPod(st: State, b: { x: number; z: number }, forced = false): void {
   const n = Math.min(st.dolphins.length, 3 + Math.floor(rand(st.seed, 'sealife', 'pod-n', st.pods) * 3));
   const side = rand(st.seed, 'sealife', 'pod-side', st.pods) < 0.5 ? -1 : 1;
-  st.pod = { t: 0, n, side, ride: between(st.seed, POD.ride, 'ride', st.pods), going: null, idle: 0, greet: false, forced };
+  st.pod = { t: 0, n, side, ride: between(st.seed, POD.ride, 'ride', st.pods), going: null, idle: 0, greet: false, forced, still: 0 };
+  for (let i = 0; i < st.dolphins.length; i++) {
+    const d = st.dolphins[i]!;
+    d.arc = null;
+    d.wait = 0.6 + i * 0.5;
+    d.surge = 0;
+    d.round = (i / Math.max(1, n)) * TAU;
+    d.out = false;
+  }
   st.pods++;
   const empire = empireOf(st.stage);
   const rules = empire ? contentOf(empire, sealife) : null;
@@ -332,7 +434,7 @@ function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number
     const ahead = { x: b.x + fx * Math.max(0, b.speed) * 6, z: b.z + fz * Math.max(0, b.speed) * 6 };
     const end = (y: number): number => Math.hypot(x + Math.sin(y) * 7 - ahead.x, z + Math.cos(y) * 7 - ahead.z);
     const yaw = end(away + Math.PI / 2) >= end(away - Math.PI / 2) ? away + Math.PI / 2 : away - Math.PI / 2;
-    st.whale = { t: 0, x, z, yaw, breach: breach || (st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach), rings: 0, away };
+    st.whale = { t: 0, x, z, yaw, yaw0: yaw, y: -2 * WHALE.size, pitch: 0, roll: 0, breach: breach || (st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach), did: 0, away };
     st.whales++;
     const empire = empireOf(st.stage);
     const rules = empire ? contentOf(empire, sealife) : null;
@@ -345,67 +447,122 @@ function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number
   return false;
 }
 
-function drawWhale(st: State, dt: number): void {
+/** A value through keys [t, v] (rising t), eased between each pair. */
+function through(keys: readonly (readonly [number, number])[], t: number): number {
+  if (t <= keys[0]![0]) return keys[0]![1];
+  for (let i = 0; i + 1 < keys.length; i++) {
+    const [t0, v0] = keys[i]!, [t1, v1] = keys[i + 1]!;
+    if (t <= t1) return v0 + (v1 - v0) * easeInOut((t - t0) / (t1 - t0));
+  }
+  return keys[keys.length - 1]![1];
+}
+
+/** The whale at the surface (its middle's height in its own lengths-across, its pitch) until it sounds at `SOUND` seconds. */
+const SOUND = 5.2;
+const SURFACE_Y: readonly (readonly [number, number])[] = [[0, -1.0], [1.5, -0.2], [3.0, -0.36], [4.4, -0.2], [SOUND, -0.2]];
+const SURFACE_PITCH: readonly (readonly [number, number])[] = [[0, 0.24], [1.5, 0.08], [3.0, -0.04], [4.4, 0.07], [SOUND, 0]];
+const DIVE_PITCH: readonly (readonly [number, number])[] = [[SOUND, 0], [7.3, -0.85], [9.2, -1.3]];
+/** Its tail on its stock as it sounds: lifted, the flukes carried high, then following the body down. */
+const DIVE_TAIL: readonly (readonly [number, number])[] = [[SOUND + 0.3, 0], [7.2, 0.6], [9.2, 0.1]];
+
+function drawWhale(st: State, signals: Signals, dt: number): void {
   const wh = st.whale;
   const h = st.whaleH;
   if (!h) return;
   if (!wh) {
     h.body.setMatrix(HIDDEN);
-    h.flukes.setMatrix(HIDDEN);
-    h.spout.setMatrix(HIDDEN);
+    h.tail.setMatrix(HIDDEN);
+    h.under.setMatrix(HIDDEN);
     return;
   }
   wh.t += dt;
   const t = wh.t;
-  const [fx, fz] = forward(wh.yaw);
-  const ring = (n: number, x: number, z: number, r: number, grow: number, life: number): void => {
-    if (wh.rings >= n) return;
-    wh.rings = n;
-    wakeRing(st.stage, x, z, r, grow, life);
+  const S = WHALE.size;
+  const once = (n: number): boolean => {
+    if (wh.did >= n) return false;
+    wh.did = n;
+    return true;
   };
+  let tail = 0, shade = 0;
   if (wh.breach) {
-    // Up out of the deep nearly upright, turning; over onto its side; down in a great ring.
-    const k = clamp01(t / 3.4);
-    const x = wh.x + fx * k * 1.5, z = wh.z + fz * k * 1.5;
-    const rise = k < 0.45 ? easeOut(k / 0.45) : 1 - easeIn((k - 0.45) / 0.55);
-    const pitch = 1.25 - 1.25 * easeInOut(clamp01((k - 0.25) / 0.7));
-    const roll = easeInOut(clamp01((k - 0.3) / 0.6)) * 1.4;
-    const y = SEA_Y - 2.6 * WHALE.size + rise * 3.6 * WHALE.size;
-    if (k > 0.02) ring(1, wh.x, wh.z, 0.9, 2.2, 1.6);
-    if (k > 0.97) ring(2, x + fx * 1.2, z + fz * 1.2, 1.6, 2.6, 2.2);
-    const body = fly(x, y, z, wh.yaw, pitch, roll, WHALE.size, M);
-    h.body.setMatrix(k < 1 ? body : HIDDEN);
-    h.flukes.setMatrix(k < 1 ? mulInto(M2, body, TAIL) : HIDDEN);
-    const sp = clamp01((t - 3.2) / 1.4);
-    h.spout.setMatrix(sp > 0 && sp < 1 ? place(x + fx * 1.2, SEA_Y, z + fz * 1.2, 0, 1.6 + sp * 1.4, 0.7 + sp * 0.5, 1.6 + sp * 1.4, M) : HIDDEN);
-    h.spout.setParams(0.55 * (1 - sp));
-    if (t > 5) st.whale = null;
+    // Up out of the deep along its own length, two thirds of it clear, turning onto its back; it hangs, topples, and
+    // comes down flat in a great burst of white water.
+    const UP = 1.05;
+    const [fx, fz] = forward(wh.yaw);
+    const launch = clamp01((t - 0.6) / 1.15), fall = clamp01((t - 1.75) / 0.95), sink = clamp01((t - 2.62) / 0.9);
+    const along = (-2.4 + 3.35 * easeOut(launch)) * S;
+    wh.pitch = UP - (UP - 0.08) * easeIn(fall);
+    wh.roll = 1.75 * easeInOut(clamp01((t - 0.9) / 1.7));
+    const fwd = along * Math.cos(UP) + 1.1 * S * easeInOut(fall);
+    wh.y = along * Math.sin(UP) - (0.95 * S * Math.sin(UP) + 0.25 * S) * easeIn(fall) - 2.4 * S * easeInOut(sink);
+    const x = wh.x + fx * fwd, z = wh.z + fz * fwd;
+    tail = -0.25 * Math.sin(launch * Math.PI) + 0.3 * easeInOut(fall) * (1 - sink);
+    shade = Math.min(1, t / 0.6) * (1 - clamp01((t - 0.6) / 0.5)) + 0.8 * sink * (1 - sink) * 4 * 0.5;
+    if (t > 0.15 && once(1)) wakeRing(st.stage, wh.x - fx * 1.5 * S * Math.cos(UP), wh.z - fz * 1.5 * S * Math.cos(UP), 0.9, 2.4, 1.6);
+    if (t > 0.62 && once(2)) splash(st.fx, st.stage, wh.x + fx * (-0.6 * S), wh.z + fz * (-0.6 * S), 1.5);
+    if (fall > 0.82 && once(3)) {
+      splash(st.fx, st.stage, x, z, 2.7);
+      splash(st.fx, st.stage, x + fx * 1.5 * S, z + fz * 1.5 * S, 1.9, 0.06);
+      splash(st.fx, st.stage, x - fx * 1.4 * S, z - fz * 1.4 * S, 1.6, 0.12);
+      wakeRing(st.stage, x, z, 1.8, 2.8, 2.6);
+    }
+    if (sink > 0.5 && once(4)) wakeRing(st.stage, x, z, 1.2, 3.2, 2.8);
+    const body = fly(x, SEA_Y + wh.y, z, wh.yaw, wh.pitch, wh.roll, S, M);
+    h.body.setMatrix(body);
+    h.tail.setMatrix(hinged(M2, body, WHALE_HINGE, tail));
+    h.under.setMatrix(place(x, SEA_Y + 0.03, z, wh.yaw, S, 1, S, M));
+    h.under.setParams(0.5 * clamp01(shade));
+    if (t > 4.4) st.whale = null;
     return;
   }
-  // The blow (twice: as it comes up, and again on its roll), then the back rolling up and over as it swims on,
-  // then the flukes raised as it sounds.
-  const S = WHALE.size;
-  const blow = t < 3 ? t / 1.7 : (t - 3) / 1.7;
-  const sp = clamp01(blow);
-  const head = { x: wh.x + fx * (t * 0.7 + 1.3 * S), z: wh.z + fz * (t * 0.7 + 1.3 * S) };
-  h.spout.setMatrix(sp > 0 && sp < 1 ? place(head.x, SEA_Y, head.z, 0, (0.7 + sp * 1.1) * S, (0.5 + easeOut(sp) * 0.8) * S, (0.7 + sp * 1.1) * S, M) : HIDDEN);
-  h.spout.setParams(0.95 * (1 - easeIn(sp)));
-  const x = wh.x + fx * t * 0.7, z = wh.z + fz * t * 0.7;
-  const roll = clamp01((t - 0.3) / 5.2);
-  const sink = clamp01((t - 5.5) / 1.5);
-  const y = SEA_Y - 0.62 * S + 0.62 * S * Math.sin(Math.PI * Math.min(1, roll * 1.1)) - sink * 1.5 * S;
-  const pitch = 0.18 - 0.42 * roll;
-  if (t > 0.2) ring(1, x, z, 0.5, 1.6, 1.6);
-  h.body.setMatrix(t < 7.2 ? fly(x, y, z, wh.yaw, pitch, 0, S, M) : HIDDEN);
-  // Flukes: up from the water behind it, high a moment, and down into a ring.
-  const fk = clamp01((t - 5.6) / 3.2);
-  const tail = { x: x - fx * 1.6 * S, z: z - fz * 1.6 * S };
-  if (fk > 0 && fk < 1) {
-    const up = fk < 0.4 ? easeOut(fk / 0.4) : fk < 0.65 ? 1 : 1 - easeIn((fk - 0.65) / 0.35);
-    const lean = -0.5 + 0.8 * fk;
-    h.flukes.setMatrix(fly(tail.x + fx * fk * 0.8, SEA_Y - 1.25 * S + up * 1.35 * S, tail.z + fz * fk * 0.8, wh.away, lean, 0, S, M));
-    if (fk > 0.95) ring(2, tail.x + fx * 0.8, tail.z + fz * 0.8, 0.45, 1.7, 1.4);
-  } else h.flukes.setMatrix(HIDDEN);
+  // It comes up and blows; swims on, its back awash, and blows again; then arches its back, lifts its flukes clear
+  // and slides down after its own nose, turning away from her as it goes.
+  const sounding = t > SOUND;
+  wh.yaw = wh.yaw0 + angleDelta(wh.yaw0, wh.away) * 0.75 * easeInOut(clamp01((t - 4.4) / 2.8));
+  const [fx, fz] = forward(wh.yaw);
+  const pace = WHALE.pace * (0.6 + 0.4 * clamp01(t / 2));
+  if (!sounding) {
+    wh.y = through(SURFACE_Y, t) * S;
+    wh.pitch = through(SURFACE_PITCH, t);
+    wh.x += fx * pace * dt;
+    wh.z += fz * pace * dt;
+    tail = 0.1 * Math.sin(t * 2.1);
+  } else {
+    wh.pitch = through(DIVE_PITCH, t);
+    const v = pace * (1 + 0.5 * clamp01((t - 7) / 1.5));
+    wh.x += fx * v * Math.cos(wh.pitch) * dt;
+    wh.z += fz * v * Math.cos(wh.pitch) * dt;
+    wh.y += v * Math.sin(wh.pitch) * dt;
+    tail = through(DIVE_TAIL, t);
+  }
+  const body = fly(wh.x, SEA_Y + wh.y, wh.z, wh.yaw, wh.pitch, 0, S, M);
+  h.body.setMatrix(body);
+  h.tail.setMatrix(hinged(M2, body, WHALE_HINGE, tail));
+  // Its bulk under the water: seen as it rises, along its sides while it swims, gone as it sounds.
+  shade = Math.min(1, t / 1.2) * (1 - clamp01((t - SOUND - 0.6) / 1.6));
+  h.under.setMatrix(place(wh.x, SEA_Y + 0.03, wh.z, wh.yaw, S, 1, S, M));
+  h.under.setParams(0.42 * shade);
+  // The blow, from the crown of its head, as its head clears the water; the wash round it as it swims.
+  const head = { x: wh.x + fx * 1.36 * S, z: wh.z + fz * 1.36 * S };
+  const wind = signals.wind(wh.x, wh.z);
+  const puff = (): void => blow(st.stage, head.x, SEA_Y + wh.y + 0.32 * S, head.z, wh.yaw, 2.1, wind.dirX * 0.25 * wind.strength, wind.dirZ * 0.25 * wind.strength);
+  if (t > 1.25 && once(1)) {
+    puff();
+    wakeRing(st.stage, wh.x + fx * 0.6 * S, wh.z + fz * 0.6 * S, 1.3, 2.0, 2.2);
+  }
+  if (t > 2.7 && once(2)) wakeRing(st.stage, head.x, head.z, 0.9, 2.2, 2.0);
+  if (t > 4.2 && once(3)) {
+    puff();
+    wakeRing(st.stage, wh.x, wh.z, 1.2, 2.0, 2.2);
+  }
+  if (t > 6.2 && once(4)) wakeRing(st.stage, wh.x + fx * 0.4 * S, wh.z + fz * 0.4 * S, 1.0, 2.4, 2.2);
+  // The flukes going under: the last of it, a little white water and a wide ring.
+  const flukes = wh.y - (1.3 * Math.sin(wh.pitch) + 1.2 * Math.sin(wh.pitch + tail)) * S;
+  if (t > 7.4 && flukes < 0.1 && once(5)) {
+    const bx = wh.x - fx * 1.6 * S * Math.cos(wh.pitch), bz = wh.z - fz * 1.6 * S * Math.cos(wh.pitch);
+    splash(st.fx, st.stage, bx, bz, 0.7);
+    wakeRing(st.stage, bx, bz, 0.8, 3.0, 2.6);
+  }
   if (t > WHALE.show) st.whale = null;
 }
 
@@ -432,9 +589,16 @@ function startFlight(st: State, w: Waters, b: { x: number; z: number; yaw: numbe
     const turn = side * (0.25 + r('t') * 0.5);
     const c = Math.cos(turn), s = Math.sin(turn);
     const speed = Math.max(0, b.speed) + 3.2 + r('v') * 1.6;
-    Object.assign(f, { x, z, vx: (fx * c + fz * s) * speed, vz: (-fx * s + fz * c) * speed, t: 0, life: 1.3 + r('life') * 0.8, high: 0.3 + r('h') * 0.25, delay: i * 0.12 + r('d') * 0.2 });
+    Object.assign(f, { x, z, vx: (fx * c + fz * s) * speed, vz: (-fx * s + fz * c) * speed, t: 0, life: 1.5 + r('life') * 0.9, high: 0.34 + r('h') * 0.26, delay: i * 0.14 + r('d') * 0.22, y: 0, ph: r('ph') * TAU });
   }
   st.flights++;
+}
+
+/** A flying fish's height through its flight (0 to 1): out of the water fast, a long glide sinking slowly, a quick drop. */
+function glidePath(k: number): number {
+  if (k < 0.16) return easeOut(k / 0.16);
+  if (k < 0.8) return 1 - 0.45 * easeInOut((k - 0.16) / 0.64);
+  return 0.55 * (1 - easeIn((k - 0.8) / 0.2));
 }
 
 function drawFlyers(st: State, w: Waters, dt: number): void {
@@ -446,32 +610,32 @@ function drawFlyers(st: State, w: Waters, dt: number): void {
     if (f.delay > 0) {
       f.delay -= dt;
       f.h.setMatrix(HIDDEN);
-      if (f.delay <= 0) wakeRing(st.stage, f.x, f.z, 0.08, 1.6, 0.6);
+      if (f.delay <= 0) wakeRing(st.stage, f.x, f.z, 0.08, 1.8, 0.7);
       continue;
     }
     f.t += dt;
-    f.x += f.vx * dt;
-    f.z += f.vz * dt;
+    // (Quickest as it bursts out, easing as it glides.)
     const k = f.t / f.life;
+    const pace = 1.25 - 0.5 * k;
+    f.x += f.vx * pace * dt;
+    f.z += f.vz * pace * dt;
     if (k >= 1 || !w.water(f.x, f.z)) {
       f.t = f.life;
-      wakeRing(st.stage, f.x, f.z, 0.08, 1.8, 0.7);
+      wakeRing(st.stage, f.x, f.z, 0.09, 2.0, 0.8);
       f.h.setMatrix(HIDDEN);
       continue;
     }
-    // Up out of the water quickly, a long low glide, down.
-    const y = SEA_Y + 0.05 + f.high * Math.min(1, k * 5, (1 - k) * 3);
-    const yaw = Math.atan2(f.vx, f.vz);
-    f.h.setMatrix(fly(f.x, y, f.z, yaw, k < 0.2 ? 0.35 : k > 0.75 ? -0.25 : 0, Math.sin(f.t * 9) * 0.08, 1.7, M));
+    const y = f.high * glidePath(k);
+    // Its nose along its path; a slow rock on its wings as it glides.
+    const pitch = Math.max(-0.7, Math.min(0.8, Math.atan2((y - f.y) / Math.max(dt, 1e-3), Math.hypot(f.vx, f.vz) * pace)));
+    f.y = y;
+    f.h.setMatrix(fly(f.x, SEA_Y + 0.03 + y, f.z, Math.atan2(f.vx, f.vz), pitch, Math.sin(f.t * 4.2 + f.ph) * 0.14, 1.7, M));
   }
 }
 
 function hideAll(st: State): void {
-  for (const d of st.dolphins) {
-    d.body.setMatrix(HIDDEN);
-    d.under.setMatrix(HIDDEN);
-  }
-  if (st.whaleH) for (const h of [st.whaleH.body, st.whaleH.flukes, st.whaleH.spout]) h.setMatrix(HIDDEN);
+  for (const d of st.dolphins) hideDolphin(d);
+  if (st.whaleH) for (const h of [st.whaleH.body, st.whaleH.tail, st.whaleH.under]) h.setMatrix(HIDDEN);
   for (const f of st.flyers) f.h.setMatrix(HIDDEN);
   hideSettled(st.settled);
 }
@@ -482,6 +646,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage,
       seed: ctx.seed,
+      fx: new Fx(ctx.stage),
       waters: null,
       from: null,
       dolphins: [],
@@ -527,10 +692,14 @@ export default defineSystem<State>({
     if (!st.dolphins.length) {
       for (let i = 0; i < capFor(5, 4, 3); i++) {
         const [ahead, lat] = STATIONS[i]!;
-        st.dolphins.push({ body: st.stage.spawnMesh(dolphinMesh(), HIDDEN), under: st.stage.spawnMesh(underMesh(), HIDDEN), ahead, lat, period: 2.3 + rand(st.seed, 'sealife', 'breath', i) * 1.1, phase: rand(st.seed, 'sealife', 'phase', i) * 5, x: 0, z: 0, yaw: 0, air: false, cycle: -1 });
+        st.dolphins.push({
+          body: st.stage.spawnMesh(dolphinMesh(), HIDDEN), tail: st.stage.spawnMesh(dolphinTailMesh(), HIDDEN), under: st.stage.spawnMesh(underMesh(), HIDDEN),
+          ahead, lat, x: 0, z: 0, yaw: 0, pitch: 0, y: -POD.deep, arc: null, t: 0, wait: 1, n: Math.floor(rand(st.seed, 'sealife', 'breath', i) * 5), surge: 0, round: 0,
+          phase: rand(st.seed, 'sealife', 'phase', i), drawn: NaN, wag: 0, out: false,
+        });
       }
-      st.whaleH = { body: st.stage.spawnMesh(whaleMesh(), HIDDEN), flukes: st.stage.spawnMesh(flukesMesh(), HIDDEN), spout: st.stage.spawnMesh(spoutMesh(), HIDDEN) };
-      for (let i = 0; i < capFor(FLYERS.n[1], 4, 0); i++) st.flyers.push({ h: st.stage.spawnMesh(flyingFishMesh(), HIDDEN), x: 0, z: 0, vx: 0, vz: 0, t: 0, life: 0, high: 0, delay: 0 });
+      st.whaleH = { body: st.stage.spawnMesh(whaleMesh(), HIDDEN), tail: st.stage.spawnMesh(whaleTailMesh(), HIDDEN), under: st.stage.spawnMesh(whaleUnderMesh(), HIDDEN) };
+      for (let i = 0; i < capFor(FLYERS.n[1], 4, 0); i++) st.flyers.push({ h: st.stage.spawnMesh(flyingFishMesh(), HIDDEN), x: 0, z: 0, vx: 0, vz: 0, t: 0, life: 0, high: 0, delay: 0, y: 0, ph: 0 });
       st.untodo = addTodos(st.stage, () => (st.pod?.greet && st.pod.going === null ? [{ id: 'sealife-dolphins', text: lines.line('sealife.dolphins-row'), picture: 'heart', hint: lines.line('sealife.dolphins-hint') }] : []));
     }
     const under = boat.speed >= POD.way;
@@ -554,7 +723,7 @@ export default defineSystem<State>({
         st.whaleDue = startWhale(st, w, b, breach) ? between(st.seed, WHALE.again, 'whale', st.whales) : 4;
       }
     }
-    drawWhale(st, dt);
+    drawWhale(st, signals, dt);
     // Flying fish.
     if (st.flyers.length) {
       const good = w.water(b.x, b.z) && w.climate(b.x, b.z) !== 'cold' && boat.speed >= FLYERS.way;
@@ -567,14 +736,13 @@ export default defineSystem<State>({
       }
       drawFlyers(st, w, dt);
     }
-    drawSettled(st.stage, st.settled, w, b, t, dt, show?.seen);
+    drawSettled(st.stage, st.settled, st.fx, w, b, t, dt, show?.seen);
+    st.fx.step(dt);
   },
   dispose(st) {
-    for (const d of st.dolphins) {
-      d.body.release();
-      d.under.release();
-    }
-    if (st.whaleH) for (const h of [st.whaleH.body, st.whaleH.flukes, st.whaleH.spout]) h.release();
+    for (const d of st.dolphins) for (const h of [d.body, d.tail, d.under]) h.release();
+    if (st.whaleH) for (const h of [st.whaleH.body, st.whaleH.tail, st.whaleH.under]) h.release();
+    st.fx.release();
     for (const f of st.flyers) f.h.release();
     dropSettled(st.settled);
     st.untodo?.();
