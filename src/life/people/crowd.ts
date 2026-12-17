@@ -1079,7 +1079,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if (doorsFor !== nav) {
         doorsFor = nav;
         doorsAt = new Map();
-        for (const d of nav.doors) if (d.node >= 0 && d.dir !== undefined) doorsAt.set(d.node, [...(doorsAt.get(d.node) ?? []), d]);
+        // (Platform 27: pushed, not a new list a door: the Empire's graph is the whole chart's, made again each sync.)
+        for (const d of nav.doors) {
+          if (d.node < 0 || d.dir === undefined) continue;
+          const at = doorsAt.get(d.node);
+          if (at) at.push(d);
+          else doorsAt.set(d.node, [d]);
+        }
       }
       for (const d of doorsAt.get(p.node) ?? []) {
         const [dx, dz] = DIR4[d.dir!]!;

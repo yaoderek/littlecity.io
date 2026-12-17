@@ -721,6 +721,8 @@ export function rebuildChain(given?: Director): RebuildChain {
   const sites = new Map<StructureId, Person[]>();
   let look = 0;
   const LOADS: Load[] = ['ladder', 'hod', 'cart'];
+  /** The buildings being mended, and the town they were read from. */
+  let mendingOf: { shape: object; blocks: object; rebuild: boolean; set: Set<StructureId> } | null = null;
 
   const goHome = (board: Board, p: Person): void => {
     if (board.plans.get(p)?.chain !== chain && tagOf(p) !== 'rebuild:work') return;
@@ -746,16 +748,21 @@ export function rebuildChain(given?: Director): RebuildChain {
       const d = dir(board);
       if (!d || !board.nav || !board.shape) return;
       const shape = board.shape;
-      // Which buildings are being mended now.
-      const mending = new Set<StructureId>();
-      if (d.rebuild) {
-        // (Platform 17b: a frame's walk over every piece of the world, the Empire's whole chart, made no garbage.)
-        shape.world.blocks.forEach((b, cell) => {
-          if (!b.ruin || !ruinMending(b.ruin)) return;
-          const sid = shape.structureAt.get(cell);
-          if (sid !== undefined) mending.add(sid);
-        });
+      // Which buildings are being mended now. (Platform 27: worked out again only when the town changed: it was a walk
+      // over every piece of the world each frame, the Empire's whole chart, about half a millisecond a frame there.)
+      if (!mendingOf || mendingOf.shape !== shape || mendingOf.blocks !== shape.world.blocks || mendingOf.rebuild !== d.rebuild) {
+        const set = new Set<StructureId>();
+        if (d.rebuild) {
+          // (Platform 17b: a walk over every piece of the world, the Empire's whole chart, made no garbage.)
+          shape.world.blocks.forEach((b, cell) => {
+            if (!b.ruin || !ruinMending(b.ruin)) return;
+            const sid = shape.structureAt.get(cell);
+            if (sid !== undefined) set.add(sid);
+          });
+        }
+        mendingOf = { shape, blocks: shape.world.blocks, rebuild: d.rebuild, set };
       }
+      const mending: ReadonlySet<StructureId> = mendingOf.set;
       // Crews of buildings that are whole again (or the switch is off) go home.
       for (const [sid, crew] of sites) {
         if (mending.has(sid)) continue;
