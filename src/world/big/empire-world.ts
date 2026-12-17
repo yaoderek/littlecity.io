@@ -42,6 +42,7 @@ import { stampPlaces, type WorldPlace } from './places';
 import { stampTowers } from './towers';
 import { REGIONS } from './regions';
 import { geography } from './geography/geography';
+import { harbourIsland, type Harbour } from './harbour';
 
 export type { Find, FindKind } from './finds';
 export type { WorldTown } from './towns';
@@ -307,7 +308,7 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
   const landing = opts.landing ?? 1;
   // (World 06) 4 and 5 are both the near sea landed as 3 on the chart with its wonders: the chart is the wide one now,
   // so a shape 4 save's wonders stand at the new slots (its record is moved there on load, ./save.ts `relayRecord`).
-  return onChart(nearWorld(seed, { nations: opts.nations, landing: landing >= 4 ? 3 : (landing as 1 | 2 | 3) }), landing >= 4);
+  return onChart(nearWorld(seed, { nations: opts.nations, landing: nearShape(landing) }), landing >= 4);
 }
 
 /**
@@ -316,7 +317,7 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
  */
 export async function generateEmpireWorldSoon(seed: number, opts: { nations?: boolean; landing?: Shape }, between: Promise<unknown>, keep?: NearKeep): Promise<EmpireWorld> {
   const landing = opts.landing ?? 1;
-  const nearOpts = { nations: opts.nations, landing: landing >= 4 ? 3 : (landing as 1 | 2 | 3) } as const;
+  const nearOpts = { nations: opts.nations, landing: nearShape(landing) } as const;
   // (Platform 17b) The near sea is the same for a seed every time (0.75 to 1 s on every load, a saved Empire's too): a
   // copy kept by the page is taken when it is whole, else it is made and a copy kept.
   const key = `${seed}:${nearOpts.nations === false ? 0 : 1}:${nearOpts.landing}`;
@@ -353,7 +354,7 @@ export function keptNear(v: unknown): EmpireWorld | null {
 }
 
 /** The seeded world on the near sea (NEAR_SIZE a side), as every Empire's world was made before the chart. */
-function nearWorld(seed: number, opts: { nations?: boolean; landing: 1 | 2 | 3 }): EmpireWorld {
+function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }): EmpireWorld {
   // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the
   // finds no room, they are reserved again elsewhere.)
   const landing = opts.landing;
@@ -387,16 +388,23 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: 1 | 2 | 3 }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 5;
+export const LANDING = 6;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
- * chart, 1024 a side, the wonders spread out). 4 is never made new: a shape 4 save is moved onto 5 when it opens.
+ * chart, 1024 a side, the wonders spread out), 6 (World 12: as 5, but the home island a harbour home, ./harbour.ts: a
+ * wide flat island round a big C-shaped bay, the wreck on the bay's sandy shore). 4 is never made new: a shape 4 save
+ * is moved onto 5 when it opens; a shape 5 save opens on 5 as it was.
  */
-export type Shape = 1 | 2 | 3 | 4 | 5;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 ? v : 1;
+}
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 the harbour home. */
+type NearShape = 1 | 2 | 3 | 6;
+function nearShape(landing: Shape): NearShape {
+  return landing === 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
 }
 
 /**
@@ -481,11 +489,11 @@ export function landingOnChart(l: WorldPlan['landing'], n = NEAR_SIZE): WorldPla
 export function generateLanding(seed: number, opts: { landing?: Shape } = {}): Pick<EmpireWorld, 'terrain'> & { landing: WorldPlan['landing']; blocks: ReadonlyMap<CellKey, Block> } {
   // (World 01: a landing on the chart is shaped as 3; the landing alone is on the near sea's own map.)
   const v = opts.landing ?? LANDING;
-  const g = generate(seed, 0, false, v >= 4 ? 3 : (v as 1 | 2 | 3), true, 0);
+  const g = generate(seed, 0, false, nearShape(v), true, 0);
   return { terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks };
 }
 
-function generate(seed: number, variant: number, withNations: boolean, landingV: 1 | 2 | 3, landingOnly: boolean, skip: number, lenient = false): EmpireWorld {
+function generate(seed: number, variant: number, withNations: boolean, landingV: NearShape, landingOnly: boolean, skip: number, lenient = false): EmpireWorld {
   const size = NEAR_SIZE;
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
@@ -589,7 +597,21 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   // more, so a find in the water beside it is too), its cove facing the near corner.
   let home: PlanLand | null = null;
   let shaped: Landing | null = null;
-  for (let k = 0; !shaped && k < 60; k++) {
+  // (World 12) Landing 6: the harbour home (./harbour.ts), drawn for the seed (and drawn again only where it cannot
+  // be shaped, or is passed over).
+  for (let k = 0; landingV === 6 && !shaped && k < 12; k++) {
+    const hb = harbourIsland(k === 0 ? seed : hash(seed, 'harbour-again', k) | 0);
+    const m = MARGIN_HOME + 2;
+    home = stamp(hb, m + (hb.x1 - hb.x0) / 2 + randInt(0, 3, seed, 'lx', k), m + (hb.z1 - hb.z0) / 2 + randInt(0, 3, seed, 'lz', k), m, false);
+    if (!home) continue;
+    shaped = shapeHarbour(hash(seed, 'shape', k), home, hb, home.box[0] - hb.x0, home.box[1] - hb.z0, height, material, owner, size);
+    if (shaped && skip > 0) {
+      skip--;
+      shaped = null;
+    }
+    if (!shaped) unstamp(home);
+  }
+  for (let k = 0; landingV !== 6 && !shaped && k < 60; k++) {
     const isl = island(hash(seed, 'landing', k) | 0);
     if (isl.bx1 < 0) continue;
     const across = Math.max(isl.bx1 - isl.bx0, isl.bz1 - isl.bz0) + 1;
@@ -598,7 +620,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     const m = MARGIN_HOME + 2;
     home = stamp(dr, m + (dr.x1 - dr.x0) / 2 + randInt(0, 3, seed, 'lx', k), m + (dr.z1 - dr.z0) / 2 + randInt(0, 3, seed, 'lz', k), m, false);
     if (!home) continue;
-    shaped = shapeLanding(hash(seed, 'shape', k), home, height, material, owner, size, landingV);
+    shaped = shapeLanding(hash(seed, 'shape', k), home, height, material, owner, size, landingV as 1 | 2 | 3);
     // (Home 04: `skip` landings that could be shaped are passed over; see generateEmpireWorld.)
     if (shaped && skip > 0) {
       skip--;
@@ -1170,6 +1192,138 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
       { kind: 'ruined-hut', ...hut },
     ],
     stream,
+    trees,
+  };
+}
+
+/**
+ * (World 12) The landing on a harbour home (./harbour.ts, stamped `lx`, `lz` from its own grid): the fire on the flat
+ * ground of the bay's flank where the island wants it (or the nearest sound camp to it), the wreck on the bay's sandy
+ * shore below it with its six crates (Platform 06's strand, `layStrand3`), the cove the bay's water off that shore,
+ * the stream the island's own; the first hour's finds in the misted part, woods and trees about the island but never
+ * on the bay's shore or the flat ground between the fire and the bay (where the town, the docks and the shipyard
+ * go). Null if it cannot be shaped so (the caller draws another).
+ */
+function shapeHarbour(seed: number, land: PlanLand, hb: Harbour, lx: number, lz: number, height: Uint8Array, material: Uint8Array, owner: Int32Array, size: number): Landing | null {
+  const { tether, smallReach } = SHAPED_FOR;
+  const own = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && owner[x + z * size] === land.id && height[x + z * size]! > 0;
+  const [bx0, bz0, bx1, bz1] = land.box;
+  const all: number[] = [];
+  for (let z = bz0; z < bz1; z++) for (let x = bx0; x < bx1; x++) if (own(x, z)) all.push(x + z * size);
+  const want = { x: hb.camp.x + lx, z: hb.camp.z + lz }, cove = { x: hb.cove.x + lx, z: hb.cove.z + lz };
+  const bay = { x: hb.bay.x + lx, z: hb.bay.z + lz };
+  if (height[cove.x + cove.z * size] !== 0) return null;
+  const dry = (x: number, z: number): boolean => {
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!own(x + dx, z + dz)) return false;
+    return true;
+  };
+  const grass = (x: number, z: number): boolean => own(x, z) && material[x + z * size] === MAT.grass;
+  // The fire: the nearest sound camp to where the island wants it, with a strand for the wreck below it.
+  const camps: { x: number; z: number; d: number }[] = [];
+  for (let z = want.z - 5; z <= want.z + 5; z++)
+    for (let x = want.x - 5; x <= want.x + 5; x++) if (grass(x, z) && dry(x, z)) camps.push({ x, z, d: Math.hypot(x - want.x, z - want.z) });
+  camps.sort((a, b) => a.d - b.d);
+  let fire: { x: number; z: number } | null = null;
+  let wreck: Landing['wreck'];
+  let strand: Set<number> | null = null;
+  for (const c of camps) {
+    if (!campGround(c, height, size)) continue;
+    const laid = layStrand3(c, cove, height, material, own, size);
+    if (!laid) continue;
+    fire = { x: c.x, z: c.z };
+    wreck = { ...laid.bed, tide: laid.tide };
+    strand = laid.strand;
+    break;
+  }
+  if (!fire || !wreck) return null;
+  const F = fire;
+  const dist = (x: number, z: number): number => Math.hypot(x - F.x, z - F.z);
+  // A town can grow from the fire across the whole island.
+  for (const c of all) if (dist(c % size, Math.floor(c / size)) > tether + smallReach - 3) return null;
+  /** By the bay: its water and its shore, and the flat ground between it and the fire, are kept for the town. */
+  const byBay = (x: number, z: number): boolean => Math.hypot(x - bay.x, z - bay.z) <= hb.size.width + 6 || dist(x, z) < 13;
+  const misted = all.filter((c) => {
+    const x = c % size, z = Math.floor(c / size);
+    return grass(x, z) && dry(x, z);
+  });
+  const pick = (tag: string, lo: number, hi: number, apart: { x: number; z: number }[]): { x: number; z: number } | null => {
+    const cands = misted.filter((c) => {
+      const x = c % size, z = Math.floor(c / size), d = dist(x, z);
+      return d >= lo && d <= hi && !byBay(x, z) && apart.every((p) => Math.hypot(x - p.x, z - p.z) >= 14);
+    });
+    if (cands.length === 0) return null;
+    const c = cands[Math.floor(rand(seed, tag) * cands.length)]!;
+    return { x: c % size, z: Math.floor(c / size) };
+  };
+  // (The first fire lights 20 round it now, src/empire/lights/home/tuning.ts FIRE_START_REACH: the finds lie past it.)
+  const timber = pick('timber', 23, 33, []);
+  const hut = timber && pick('hut', 28, tether - 2, [timber]);
+  if (!timber || !hut) return null;
+  const trees: number[] = [];
+  const taken = new Set<number>([hut.x + hut.z * size]);
+  const plant = (x: number, z: number): boolean => {
+    const c = x + z * size;
+    if (!own(x, z) || taken.has(c) || dist(x, z) < 3 || strand?.has(c) || material[c] === MAT.sand || material[c] === MAT.rock) return false;
+    taken.add(c);
+    trees.push(c);
+    return true;
+  };
+  const clump = (cx: number, cz: number, r: number, n: number, tag: string): void => {
+    for (let i = 0, made = 0; made < n && i < n * 30; i++) {
+      const x = cx + randInt(-r, r, seed, tag, 'x', i), z = cz + randInt(-r, r, seed, tag, 'z', i);
+      if (Math.hypot(x - cx, z - cz) > r + 0.5 || byBay(x, z)) continue;
+      if (plant(x, z)) made++;
+    }
+  };
+  clump(timber.x, timber.z, 2, 9, 'timber');
+  const woods: { x: number; z: number }[] = [];
+  const shoreCols = misted.filter((c) => [c - 2, c + 2, c - 2 * size, c + 2 * size].some((n) => height[n] === 0 && material[n] !== MAT_RIVER));
+  const spots: [string, number[], number, number][] = [
+    ['shore-woods', shoreCols, 16, tether],
+    ['inland-woods', misted, 20, tether],
+    ['far-woods', misted, 30, tether + 5],
+    ['arm-woods', misted, 16, tether + 5],
+  ];
+  for (const [tag, from, lo, hi] of spots) {
+    const cands = from.filter((c) => {
+      const x = c % size, z = Math.floor(c / size), d = dist(x, z);
+      return d >= lo && d <= hi && !byBay(x, z) && [timber, hut, ...woods].every((p) => Math.hypot(x - p.x, z - p.z) >= 12);
+    });
+    if (cands.length === 0) continue;
+    const c = cands[Math.floor(rand(seed, tag) * cands.length)]!;
+    const w = { x: c % size, z: Math.floor(c / size) };
+    woods.push(w);
+    clump(w.x, w.z, 4, randInt(14, 20, seed, tag, 'n'), tag);
+  }
+  if (woods.length < 2) return null;
+  // Lone trees over the misted part, thinner toward the town.
+  const far = all.filter((c) => {
+    const x = c % size, z = Math.floor(c / size);
+    return dist(x, z) >= 17 && !byBay(x, z) && material[c] === MAT.grass;
+  });
+  for (let i = 0, made = 0; made < 60 && i < 300 && far.length; i++) {
+    const c = far[Math.floor(rand(seed, 'lone', i) * far.length)]!;
+    if (plant(c % size, Math.floor(c / size))) made++;
+  }
+  // A few at the clearing's edge, inland of the fire (her first timber).
+  const rim = all.filter((c) => {
+    const x = c % size, z = Math.floor(c / size), d = dist(x, z);
+    return d >= 8 && d <= 11 && material[c] === MAT.grass && Math.hypot(x - bay.x, z - bay.z) > Math.hypot(F.x - bay.x, F.z - bay.z) + 2;
+  });
+  for (let i = 0, made = 0; made < 4 && i < 60 && rim.length; i++) {
+    const c = rim[Math.floor(rand(seed, 'rim', i) * rim.length)]!;
+    if (plant(c % size, Math.floor(c / size))) made++;
+  }
+  return {
+    fire: F,
+    cove,
+    wreck,
+    woods,
+    finds: [
+      { kind: 'good-timber', ...timber },
+      { kind: 'ruined-hut', ...hut },
+    ],
+    stream: hb.stream.map((k) => (k % hb.w) + lx + (Math.floor(k / hb.w) + lz) * size),
     trees,
   };
 }
