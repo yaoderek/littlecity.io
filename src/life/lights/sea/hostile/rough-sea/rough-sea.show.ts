@@ -39,7 +39,7 @@ import lines from './rough-sea.lines';
 import roughSea, { STORM, type RoughSea, type Strike } from './rough-sea.rules';
 
 /** The weather leaned on: at the heart of rough water, and in a storm (cloud, rain, wind); seconds to ease. */
-export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud: 0.95, rain: 0.88, gust: 1 }, ease: 2.5 } as const;
+export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud: 1, rain: 1, gust: 1 }, ease: 2.5 } as const;
 /** Rough water said again only after this many seconds; spray over her bow at least this rough. */
 export const SAID = { rough: 90, spray: 0.3, life: 4.5 } as const;
 

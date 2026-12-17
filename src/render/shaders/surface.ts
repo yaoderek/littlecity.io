@@ -460,9 +460,9 @@ vec3 seaWild(vec3 c, vec2 xz){
     // (Each length a tapered stroke along its crest, about four columns long; one in two of them breaking.)
     float wave = floor(ph / 6.2831853);
     float seg = aside * 0.24 + wave * 3.1, su = fract(seg);
-    float on = step(0.5, h1(vec2(floor(seg), wave)));
+    float on = step(0.62, h1(vec2(floor(seg), wave)));
     float taper = sin(su * 3.14159);
-    float brk = on * (1.0 - smoothstep(0.0, 0.035 + 0.09 * taper * taper, 1.0 - front)) * smoothstep(0.15, 0.4, taper);
+    float brk = on * (1.0 - smoothstep(0.0, 0.025 + 0.06 * taper * taper, 1.0 - front)) * smoothstep(0.15, 0.4, taper) * 0.8;
     float streak = smoothstep(0.74, 0.92, n2(vec2(aside * 0.9, along * 0.12 - uTime * 0.3))) * 0.4 * (0.35 + 0.65 * crest);
     gWildFoam = max(gWildFoam, rough * max(brk, streak) * fade(0.4));
     gWildCalm = 1.0 - rough * 0.6;
