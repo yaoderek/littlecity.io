@@ -104,7 +104,36 @@ function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | '
 }
 
 /** (Sea 24) Her shipyard has grown past its first tier (its next part is no longer the small house). */
-export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part !== 'shed';
+export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part !== 'shed' && (f.yard.tier ?? 2) >= 2;
+/** (Sea 28) Her shipyard is as big as it grows. */
+export const yardTop = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part === null;
+
+/** (Sea 28) What each part's step asks, in words: the slip's missing Dock, or the part grown onto the yard. */
+const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-shed', long: 'yard.grow-long', quay: 'yard.grow-quay', loft: 'yard.grow-loft' } as const;
+/**
+ * (Sea 28) A yard step's note: its ask till the piece is in hand; in hand, the Blocks it is short, else that one click
+ * on a pale square lays the whole part; nowhere beside the yard for it, that plainly.
+ */
+function yardSaid(f: Facts, ask: Parameters<typeof yardLines.line>[0]): string {
+  const y = f.yard;
+  if (!y?.part) return yardLines.line(ask);
+  if (y.cramped) return yardLines.line('yard.cramped');
+  if (f.inHand !== PART_PIECE[y.part]) return yardLines.line(ask);
+  return y.short > 0 ? halfLines.line('half.blocks', { n: y.short }) : yardLines.line('yard.put');
+}
+/** (Sea 28) Where a yard step points: its part's pale squares (the yard itself when none fit), or the Blocks short. */
+function yardPoint(f: Facts): readonly Target[] {
+  const y = f.yard;
+  if (!y?.part) return [];
+  if (y.cramped) return [{ world: 'yard' }];
+  if (f.inHand === PART_PIECE[y.part] && y.short > 0) return BLOCKS;
+  return [{ world: 'part' }];
+}
+/** (Sea 28) The piece a yard step wants, ringed on the bar till it is in hand. */
+function yardLook(f: Facts): { ui: string } | null {
+  const part = f.yard?.part;
+  return !part || f.yard?.cramped || f.inHand === PART_PIECE[part] ? null : item(PART_PIECE[part]);
+}
 
 export const HALF_HOUR: readonly Step[] = [
   {
@@ -249,35 +278,48 @@ export const HALF_HOUR: readonly Step[] = [
     point: () => [{ world: 'boat' }, { world: 'dock' }],
   },
   {
+    // (Sea 28) A shipyard of hers taken up (every Dock of its slip): said once, plainly.
+    id: 'yard-gone',
+    chapter: 3,
+    kind: 'read',
+    again: true,
+    when: (f) => f.yardGone === true && !f.atHelm,
+    text: () => yardLines.line('yard.gone'),
+  },
+  {
     // (Sea 24) The first shipyard: four Docks out from the shore, their squares pale on the water, the Dock on the bar
-    // pointed at; Blocks short, where to get them. Asked each time (a Dock taken up is asked again).
+    // pointed at; Blocks short, where to get them. Asked each time (a Dock taken up is asked again). (Sea 28) Only while
+    // no yard of hers stands: never again once one does, whatever is built beside it.
     id: 'yard-part',
     chapter: 3,
     kind: 'do',
     goal: true,
     again: true,
     when: (f) => yardAsked(f) && !f.atHelm && !!f.yard?.part,
-    text: (f) => {
-      const y = f.yard!;
-      const piece = PART_PIECE[y.part!];
-      if (f.inHand === piece && y.short > 0) return halfLines.line('half.blocks', { n: y.short });
-      return yardLines.line('yard.slip');
-    },
-    point: (f) => {
-      const y = f.yard!;
-      const piece = PART_PIECE[y.part!];
-      if (f.inHand === piece && y.short > 0) return BLOCKS;
-      return [{ world: 'part' }];
-    },
+    text: (f) => yardSaid(f, 'yard.slip'),
+    point: yardPoint,
     // (The part's squares pale on the ground at once, its piece ringed on the bar till it is in hand.)
-    look: (f) => (!f.yard?.part || f.inHand === PART_PIECE[f.yard.part] ? null : item(PART_PIECE[f.yard.part])),
+    look: yardLook,
+  },
+  {
+    // (Sea 28) Her yard's next part while it is under way (some of it laid), or its slip missing a Dock: this yard's
+    // squares, never a new yard's. Also what a tap on Missions' "Grow your shipyard", or the yard card's "Show me", says
+    // and points at for any tier (./todo.ts, ../shipyard.ts).
+    id: 'yard-next',
+    chapter: 3,
+    kind: 'do',
+    again: true,
+    when: (f) => f.yards > 0 && !f.atHelm && !!f.yard?.part && (f.yard.part === 'slip' || f.yard.begun === true),
+    text: (f) => yardSaid(f, f.yard?.part ? YARD_ASK[f.yard.part] : 'yard.grow'),
+    point: yardPoint,
+    look: yardLook,
   },
   {
     id: 'yard-ship',
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.yards > 0 && f.ships === 0 && !f.atHelm,
+    when: (f) => f.yards > 0 && f.ships === 0 && !f.atHelm && (f.yard?.tier ?? 1) > 0,
     done: (f) => f.ships > 0,
     text: () => halfLines.line('half.ship'),
     point: () => [{ world: 'yard' }],
@@ -296,16 +338,17 @@ export const HALF_HOUR: readonly Step[] = [
   {
     // (Sea 24) Derek, 2026-12-16: "if you build [an upgrade to your shipyard] then you have access to more". Once her
     // ship is out and her helm taken: the small house behind the slip, its squares pale on the ground (the rules'
-    // `Yard.grow`), the House pointed at. Done the moment the yard is past its first tier, by any route.
+    // `Yard.grow`), the House pointed at. Done the moment the yard is past its first tier, by any route. (Sea 28) The
+    // tiers after it: Missions keep "Grow your shipyard" and a tap on it, or the yard card's "Show me", shows them.
     id: 'yard-grow',
     chapter: 3,
     kind: 'do',
     goal: true,
     when: (f) => f.yards > 0 && f.ships > 0 && (f.seen.has('helm') || f.taught.has('fleet-helm')) && f.yard?.part === 'shed' && !f.atHelm,
     done: yardGrown,
-    text: (f) => (f.inHand === 'house' && (f.yard?.short ?? 0) > 0 ? halfLines.line('half.blocks', { n: f.yard!.short }) : yardLines.line('yard.grow-shed')),
-    point: (f) => (f.inHand === 'house' && (f.yard?.short ?? 0) > 0 ? BLOCKS : [{ world: 'part' }]),
-    look: (f) => (f.inHand === 'house' ? null : item('house')),
+    text: (f) => yardSaid(f, 'yard.grow-shed'),
+    point: yardPoint,
+    look: yardLook,
   },
   {
     // Out at sea: the nearest thing worth sailing to. Said ashore; the logbook keeps it.

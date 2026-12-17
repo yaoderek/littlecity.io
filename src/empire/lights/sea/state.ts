@@ -5,6 +5,7 @@
 import type { SeaLight } from './water';
 import { CRAFT, KIT_PIECES, type CraftKind, type KitPiece } from './tuning';
 import { readUpgrades, type Levels } from './upgrades';
+import { readKeptYards, type KeptYard } from './yard';
 
 /** A hull lying where she sank: kept for good (never expires). A save's `raised` (Slice 03: raising is cut) is read and dropped. */
 export interface Sunk {
@@ -35,10 +36,15 @@ export interface SeaState {
   sailed: boolean;
   /** (Slice 05) Her ships' upgrades by ship (`'first'` or a shipyard ship's id): ./upgrades.ts. Absent: level 0. */
   up: Record<string, Levels>;
+  /**
+   * (Sea 28) Her shipyards, each kept from the moment its slip of four Docks was first seen until every Dock of that
+   * slip is taken up (./yard.ts `seeYards`). Absent in older saves: their yards are found again by their blocks.
+   */
+  yards: KeptYard[];
 }
 
 export function newSea(): SeaState {
-  return { kit: { oil: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false, up: {} };
+  return { kit: { oil: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false, up: {}, yards: [] };
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -81,5 +87,6 @@ export function readSea(saved: unknown, mended: boolean): SeaState {
   // A save from before Sea 15 has no word of it: mended with her oil aboard, she had cast off as she pleased.
   s.sailed = 'sailed' in o ? o.sailed === true && mended : mended && s.kit.oil;
   s.up = readUpgrades(o.up);
+  s.yards = readKeptYards(o.yards);
   return s;
 }

@@ -1,9 +1,9 @@
-// A shipyard of four pieces (src/empire/lights/sea/yard.ts) in the base yard's frame (a YardGeo), so the hull on
+// A shipyard of pieces (src/empire/lights/sea/yard.ts) in the base yard's frame (a YardGeo), so the hull on
 // its slip, the launch and the ships lying off it are posed as an old yard's are. Owner: Sea.
 
 import { CELL_H, key } from '@/core/grid';
-import type { World } from '@/core/world';
-import { findPieceYards, slipOf, type PieceYard, type YardPiece } from '@/empire/lights/sea/yard';
+import { slipOf, type PieceYard, type YardPiece } from '@/empire/lights/sea/yard';
+import type { Yard } from '@/empire/lights-api';
 import type { YardGeo } from '@/life/town/chains/shipyard';
 
 /** A four-piece yard as drawn: its pieces, the slip's frame, and the quay's run (its first column, along, out). */
@@ -29,20 +29,23 @@ export function pieceGeo(p: YardPiece): YardGeo {
   return { ox, oz, sx: p.dx, sz: p.dz, yaw, n: p.n, slip, left, right, head: key(p.x - p.dx, 1, p.z - p.dz) };
 }
 
-/** The four-piece yards in a world (water: no land there), with their frames; cached on the world. */
-export function pieceYardsOf(): (w: World, water: (x: number, z: number) => boolean, keys: ReadonlySet<string>) => PieceYardDrawn[] {
-  let at: { w: World; keys: string; out: PieceYardDrawn[] } | null = null;
-  return (w, water, keys) => {
-    const k = [...keys].sort().join(',');
-    if (at && at.w === w && at.keys === k) return at.out;
-    const out = findPieceYards(w, water)
-      .filter((y) => keys.has(y.key))
-      .map((y) => {
-        const s = slipOf(y);
-        const house = y.pieces.find((p) => p.kind === 'shed') ?? s;
-        return { key: y.key, yard: y, geo: pieceGeo(s), slip: s, ground: house.y * CELL_H };
-      });
-    at = { w, keys: k, out };
+/**
+ * The yards of pieces as the rules read them (`Empire.yards()`, Sea 28: kept where they stand), with their frames;
+ * worked out again only when one of them changes. A yard whose slip is missing a Dock (tier 0) is not drawn.
+ */
+export function pieceYardsOf(): (yards: readonly Yard[]) => PieceYardDrawn[] {
+  let at: { k: string; out: PieceYardDrawn[] } | null = null;
+  return (yards) => {
+    const mine = yards.filter((y) => y.pieces?.some((p) => p.kind === 'slip'));
+    const k = mine.map((y) => `${y.key}|${y.tier ?? y.slip}|${y.pieces!.map((p) => `${p.kind}${p.x},${p.z},${p.n},${p.y}`).join(';')}`).join('/');
+    if (at && at.k === k) return at.out;
+    const out = mine.map((y) => {
+      const yard: PieceYard = { key: y.key, at: y.at, tier: y.tier ?? y.slip, slip: y.slip, pieces: y.pieces!.map((p) => ({ ...p, cols: [...p.cols] })) };
+      const s = slipOf(yard);
+      const house = yard.pieces.find((p) => p.kind === 'shed') ?? s;
+      return { key: y.key, yard, geo: pieceGeo(s), slip: s, ground: house.y * CELL_H };
+    });
+    at = { k, out };
     return out;
   };
 }

@@ -497,6 +497,8 @@ function syncJobs(): void {
         short: () => lightsUi.count.bump(false),
         track,
         fleet: () => dockUi?.openFleet(),
+        // (Sea 28) The ladder's "Show me": the guide's note and hand on the yard's next part, the view brought to it.
+        showMe: () => lightsUi.showYard?.() ?? false,
       })
     : null;
   if (shipyardUi) ui.el.append(shipyardUi.el);

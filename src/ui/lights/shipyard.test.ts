@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Ship, TownState, Yard } from './api';
 import { SHIP_ROWS } from '@/empire/lights/tuning';
-import { nextLine, offersOf, shipBars, shipFor, shipName, shipOffer, shipPicture, slipFor, slipLine, whyNot } from './shipyard';
+import { ladderOf, nextLine, nextSaid, offersOf, shipBars, shipFor, shipName, shipOffer, shipPicture, slipFor, slipLine, whyNot } from './shipyard';
 
 const OFFERS: Yard['offers'] = [
   { kind: 'skiff', price: 150, minutes: 2, can: true },
@@ -42,6 +42,19 @@ describe("the shipyard's card", () => {
     expect(nextLine({ grow: { part: 'shed', cols: [], y: 1 } })).toBe('yard.next-shed');
     expect(nextLine({ grow: null })).toBeNull();
     expect(nextLine({})).toBeNull();
+  });
+  test('(Sea 28) the ladder: five tiers, those it stands at ticked, the next, the rest; each the ship it opens', () => {
+    const l = ladderOf({ slip: 2, tier: 2 });
+    expect(l.map((r) => r.state)).toEqual(['done', 'done', 'next', 'later', 'later']);
+    expect(l.map((r) => r.part)).toEqual(['slip', 'shed', 'long', 'quay', 'loft']);
+    expect(l.map((r) => r.ship)).toEqual(['skiff', 'cog', 'pathfinder', 'frigate', 'galleon']);
+    expect(ladderOf({ slip: 0 }).map((r) => r.state)).toEqual(['next', 'later', 'later', 'later', 'later']);
+    expect(ladderOf({ slip: 5, tier: 5 }).every((r) => r.state === 'done')).toBe(true);
+    // Under the next step: how it is built and what it opens; a Dock of the slip to put back; no room beside it.
+    expect(nextSaid({ grow: { part: 'quay', cols: [{ x: 1, z: 1 }], y: 0 } })).toBe('yard.next-quay');
+    expect(nextSaid({ grow: { part: 'slip', cols: [{ x: 1, z: 1 }], y: 0 } })).toBe('yard.mend');
+    expect(nextSaid({ grow: { part: 'loft', cols: [], y: 1, cramped: true } })).toBe('yard.cramped');
+    expect(nextSaid({ grow: null })).toBeNull();
   });
   test('two rows: Explore (skiff, pathfinder) and Fight (cog, galleon, frigate)', () => {
     expect(SHIP_ROWS).toEqual({ explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate'] });
