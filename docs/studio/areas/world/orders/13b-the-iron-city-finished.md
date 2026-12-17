@@ -31,7 +31,7 @@ sequence of an ironclad under way, in `docs/studio/areas/world/pictures/13b-*.pn
 
 ---
 
-## Result (2026-12-16, branch `studio/world/13b-iron-finish`, four commits on lights/main `8ab01522`)
+## Result (2026-12-16, branch `studio/world/13b-iron-finish`, five commits on lights/main `8ab01522`)
 
 Free build unchanged: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` after every unit; `tools/free-graph.test.ts` passes. No new
 line for the player (nothing to translate). Every picture below is from the built game at 1440 × 900, 1x, and I opened each.
