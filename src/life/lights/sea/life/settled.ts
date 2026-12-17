@@ -43,16 +43,30 @@ function landNear(w: Waters, x: number, z: number, r: number): boolean {
   return false;
 }
 
-/** Each kind: where it lives, how many are drawn and how far off. */
+/**
+ * Each kind: where it lives, how many are drawn and how far off. (Sea 31, Derek 2026-12-16: "a little too many … decrease
+ * their frequency by one half … it's kind of lagging the game a little.") Every animal's `chance` (how many cells have
+ * one: how often she meets one) and its `cap` (how many are drawn at once) are half Life 01's and Look 03's (`BEFORE`),
+ * a cap of one kept at one; the floes are ice, not animals, and stay as they were.
+ */
 export const KINDS = {
-  turtle: { cell: 9, chance: 0.4, tries: 6, reach: 30, cap: [4, 2, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.25 && w.depth(x, z) >= 0.6 && w.open(x, z, 2) },
-  reef: { cell: 7, chance: 0.5, tries: 6, reach: 24, cap: [5, 3, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.3 && w.depth(x, z) >= 0.8 && w.open(x, z, 1) },
+  turtle: { cell: 9, chance: 0.2, tries: 6, reach: 30, cap: [2, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.25 && w.depth(x, z) >= 0.6 && w.open(x, z, 2) },
+  reef: { cell: 7, chance: 0.25, tries: 6, reach: 24, cap: [3, 2, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.3 && w.depth(x, z) >= 0.8 && w.open(x, z, 1) },
   floe: { cell: 6, chance: 0.45, tries: 4, reach: 40, cap: [10, 5, 3], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) < -0.55 && w.open(x, z, 1) },
-  gulls: { cell: 22, chance: 0.6, tries: 20, reach: 40, cap: [2, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && landNear(w, x, z, 3) },
-  tern: { cell: 16, chance: 0.5, tries: 6, reach: 34, cap: [3, 2, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > -0.3 && w.depth(x, z) >= 0.3 && w.open(x, z, 2) },
-  sheep: { cell: 12, chance: 0.4, tries: 20, reach: 40, cap: [6, 3, 1], suits: (w: Waters, x: number, z: number) => w.warmth(x, z) > -0.3 && w.material(x, z) === MAT.grass && w.level(x, z) >= 1 && w.level(x, z) <= 5 && !w.coast(x, z) },
+  gulls: { cell: 22, chance: 0.3, tries: 20, reach: 40, cap: [1, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && landNear(w, x, z, 3) },
+  tern: { cell: 16, chance: 0.25, tries: 6, reach: 34, cap: [2, 1, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > -0.3 && w.depth(x, z) >= 0.3 && w.open(x, z, 2) },
+  sheep: { cell: 12, chance: 0.2, tries: 20, reach: 40, cap: [3, 2, 1], suits: (w: Waters, x: number, z: number) => w.warmth(x, z) > -0.3 && w.material(x, z) === MAT.grass && w.level(x, z) >= 1 && w.level(x, z) <= 5 && !w.coast(x, z) },
 } as const;
 export type KindName = keyof typeof KINDS;
+/** (Sea 31) Life 01's and Look 03's share of cells and desktop cap, before they were halved (the numbers' record and its test). */
+export const BEFORE: Readonly<Record<KindName, { chance: number; cap: number }>> = {
+  turtle: { chance: 0.4, cap: 4 },
+  reef: { chance: 0.5, cap: 5 },
+  floe: { chance: 0.45, cap: 10 },
+  gulls: { chance: 0.6, cap: 2 },
+  tern: { chance: 0.5, cap: 3 },
+  sheep: { chance: 0.4, cap: 6 },
+};
 
 export interface Boat {
   x: number;
