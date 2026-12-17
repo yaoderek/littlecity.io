@@ -575,7 +575,7 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     // A run of docks: its first column on the landward row, along its length, out to the water.
     const [ox, oz] = part === 'long' ? [k.dx, k.dz] : f.out;
     const landward = f.cols.filter((c) => !f.cols.some((d) => d.x === c.x - ox && d.z === c.z - oz));
-    const sx = landward.map((c) => c.x), sz = landward.map((c) => c.z);
+    const sx = landward.map((c) => c.x);
     const along: [number, number] = Math.max(...sx) - Math.min(...sx) > 0 ? [1, 0] : [0, 1];
     const first = landward.reduce((a, c) => (c.x * along[0] + c.z * along[1] < a.x * along[0] + a.z * along[1] ? c : a));
     const nn = landward.length;
@@ -598,15 +598,11 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     const s = slipOf(p);
     const ax = -s.dz, az = s.dx;
     const quay = p.pieces.find((q) => q.kind === 'quay');
-    let side: 1 | -1 = 1;
-    if (quay) side = (quay.x - s.x) * ax + (quay.z - s.z) * az > 0 ? 1 : -1;
-    else {
-      const fits = (sd: 1 | -1): number => {
-        const l = yardLayout(s.x, s.z, s.dx, s.dz, ax, az, sd);
-        return (l.quay.every((c) => g.water(c.x, c.z) && !w.blocks.has(key(c.x, 0, c.z))) ? 2 : 0) + (l.loft.every((c) => !g.water(c.x, c.z)) ? 1 : 0);
-      };
-      side = fits(-1) > fits(1) ? -1 : 1;
-    }
+    const fits = (sd: 1 | -1): number => {
+      const l = yardLayout(s.x, s.z, s.dx, s.dz, ax, az, sd);
+      return (l.quay.every((c) => g.water(c.x, c.z) && !w.blocks.has(key(c.x, 0, c.z))) ? 2 : 0) + (l.loft.every((c) => !g.water(c.x, c.z)) ? 1 : 0);
+    };
+    const side: 1 | -1 = quay ? ((quay.x - s.x) * ax + (quay.z - s.z) * az > 0 ? 1 : -1) : fits(-1) > fits(1) ? -1 : 1;
     const y = read({ key: p.key, x: s.x, z: s.z, dx: s.dx, dz: s.dz, side, parts: {} });
     if (y) out.push(y);
   }
