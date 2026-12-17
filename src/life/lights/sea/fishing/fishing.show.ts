@@ -1,0 +1,352 @@
+// Fishing as it is seen and done (Life 01). Derek: "you go fishing at the various fishing spots to get gold".
+//
+//   the shoals     out on the shelves and reefs near her (./spots.ts): a patch of darker water with a bar of foam, fish
+//                  shadows circling under it, fish leaping in its water's colours (cod, mackerel, snapper, tuna), and
+//                  gulls wheeling over it. A fished shoal is thin (a faint wash, no fish leaping, no gulls) until it
+//                  comes back (./fishing.rules.ts).
+//   fishing        with a net aboard (./net.ts `hasNet`: Sea 29's shop answers), she sails slowly through a shoal: her
+//                  net's floats lie on the water beside her and fill; after HAUL seconds in it the net comes up full,
+//                  swings aboard, its gold coin rises and the sea's pill says "Mackerel: +25 gold". Too fast: a line,
+//                  "Too fast for the net"; no net: "You need a fishing net: buy one at the shipyard's shop".
+//   the Mission    the first shoal she sees: a Missions row "Fish here: sail slowly through the shoal" on it, with its
+//                  hint, until her first catch.
+//
+// Caps: shoals drawn 4/3/2; each its wash, 4 shadows, 2 leaping fish, 3 gulls.
+
+import { SEA_Y } from '@/core/grid';
+import { rand } from '@/core/rand';
+import { contentOf } from '@/empire/lights/shared/content';
+import { drawnHullOf } from '@/empire/voyage/sailing';
+import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { wakeRing } from '@/life/boats/afloat';
+import { empireOf } from '@/life/lights/empire';
+import { seenOnScreen } from '@/life/lights/sea/eye';
+import type { Resident } from '@/life/lights/sea/life/residents';
+import { HIDDEN } from '@/life/lights/sea/life/settled';
+import { watersOf, type Waters } from '@/life/lights/sea/life/waters';
+import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { addTodos } from '@/life/lights/todo';
+import { appView, capFor, rough } from '@/life/lights/view';
+import { arc, clamp01, easeInOut, easeOut } from '@/life/motion/ease';
+import { fly, place } from '@/life/motion/pose';
+import { fishShadowMesh, flyingGullMesh, shoalMesh } from '@/parts/lights/finds';
+import { floatsMesh, haulMesh, leapMesh } from './fishing.meshes';
+import lines from './fishing.lines';
+import fishing, { CATCHES, type Catch } from './fishing.rules';
+import { hasNet } from './net';
+import { catchOf, SPOTS, spotsOf } from './spots';
+
+/** Seconds in a shoal, slow, for the net to fill; her speed (columns a second) at most for it to fill. */
+export const HAUL = { fill: 2.6, slow: 1.45, up: 1.6, pill: 2.8 } as const;
+/** Columns from her within which the first shoal she sees gives its Missions row. */
+const FIRST_SEEN = 32;
+const M = new Array<number>(16).fill(0);
+
+interface Drawn {
+  r: Resident;
+  fish: Catch;
+  wash: InstanceHandle;
+  shadows: InstanceHandle[];
+  leapers: { h: InstanceHandle; t: number; next: number; a: number }[];
+  gulls: InstanceHandle[][];
+  /** 0 thin to 1 full, eased as it is fished or comes back. */
+  full: number;
+}
+
+interface State {
+  stage: LifeStage;
+  seed: number;
+  waters: Waters | null;
+  from: object | null;
+  spots: ReturnType<typeof spotsOf>;
+  drawn: Map<string, Drawn>;
+  near: Resident[];
+  look: number;
+  /** The shoal she is in now, and the net filling (0 to 1). */
+  in: string | null;
+  fill: number;
+  told: { noNet: boolean; slow: boolean };
+  floats: InstanceHandle | null;
+  floatsK: number;
+  haul: { h: InstanceHandle; fish: Catch; t: number; x: number; z: number } | null;
+  hauls: Partial<Record<Catch, InstanceHandle>>;
+  pill: { el: HTMLElement; x: number; z: number; t: number } | null;
+  /** The shoal that gives the Missions row (the first she saw, until her first catch). */
+  first: Resident | null;
+  untodo: (() => void) | null;
+  unsay: (() => void) | null;
+}
+
+const states = new WeakMap<LifeStage, State>();
+
+/** (Tests, pictures) The shoals drawn near her, the one she is in, and how full her net is. */
+export function fishingNow(stage: LifeStage): { spots: { id: string; x: number; z: number; fish: Catch; thin: boolean }[]; in: string | null; fill: number; hauling: boolean } | null {
+  const st = states.get(stage);
+  if (!st) return null;
+  return { spots: [...st.drawn.values()].map((d) => ({ id: d.r.id, x: d.r.x, z: d.r.z, fish: d.fish, thin: d.full < 0.5 })), in: st.in, fill: st.fill, hauling: !!st.haul };
+}
+
+function make(st: State, r: Resident, fish: Catch): Drawn {
+  const s = st.stage;
+  return {
+    r,
+    fish,
+    wash: s.spawnMesh(shoalMesh(), HIDDEN),
+    shadows: Array.from({ length: 4 }, () => s.spawnMesh(fishShadowMesh(), HIDDEN)),
+    leapers: rough() ? [] : Array.from({ length: 2 }, (_, i) => ({ h: s.spawnMesh(leapMesh(fish), HIDDEN), t: -1, next: 0.4 + i * 0.9, a: 0 })),
+    gulls: Array.from({ length: 3 }, () => [s.spawnMesh(flyingGullMesh(0), HIDDEN), s.spawnMesh(flyingGullMesh(1), HIDDEN)]),
+    full: 1,
+  };
+}
+
+function drop(d: Drawn): void {
+  for (const h of [d.wash, ...d.shadows, ...d.leapers.map((l) => l.h), ...d.gulls.flat()]) h.release();
+}
+
+function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean): void {
+  const { x, z } = d.r;
+  const ph = d.r.r * 40;
+  d.full += ((thin ? 0 : 1) - d.full) * Math.min(1, dt * 0.8);
+  const k = d.full;
+  d.wash.setMatrix(place(x, SEA_Y, z, ph, 1.5, 1, 1.5, M));
+  d.wash.setParams(0.2 + 0.4 * k);
+  // Fish shadows circling under it.
+  d.shadows.forEach((h, i) => {
+    const sp = (0.4 + 0.25 * ((i * 0.37 + d.r.r) % 1)) * (i % 2 ? 1 : -1);
+    const a = ph + i * 1.6 + t * sp;
+    const rad = 0.5 + i * 0.38;
+    h.setMatrix(i < 1 + Math.round(3 * k) ? place(x + Math.cos(a) * rad, SEA_Y + 0.045, z + Math.sin(a) * rad, -a + (sp > 0 ? 0 : Math.PI), 1.5, 1, 1.5, M) : HIDDEN);
+    h.setParams(0.5);
+  });
+  // Fish leaping: one, then another, here and there in it.
+  for (let i = 0; i < d.leapers.length; i++) {
+    const l = d.leapers[i]!;
+    if (l.t < 0) {
+      l.next -= dt;
+      l.h.setMatrix(HIDDEN);
+      if (l.next <= 0 && k > 0.5) {
+        l.t = 0;
+        l.a = rand(st.seed, 'fishing', d.r.id, i, Math.floor(t * 3)) * Math.PI * 2;
+      }
+      continue;
+    }
+    l.t += dt / 0.75;
+    const r = 0.4 + 0.9 * ((l.a * 7.3) % 1);
+    const yaw = l.a + Math.PI / 2;
+    const px = x + Math.cos(l.a) * r + Math.sin(yaw) * (l.t - 0.5) * 0.6, pz = z + Math.sin(l.a) * r + Math.cos(yaw) * (l.t - 0.5) * 0.6;
+    if (l.t >= 1) {
+      l.t = -1;
+      l.next = 0.6 + rand(st.seed, 'fishing', d.r.id, 'next', i, Math.floor(t)) * 1.4;
+      wakeRing(st.stage, px, pz, 0.08, 1.8, 0.6);
+      l.h.setMatrix(HIDDEN);
+      continue;
+    }
+    if (l.t < dt / 0.75 + 1e-6) wakeRing(st.stage, px, pz, 0.07, 1.6, 0.5);
+    l.h.setMatrix(fly(px, SEA_Y - 0.05 + arc(l.t) * 0.6, pz, yaw, (0.5 - l.t) * 2.4, 0, 1.5, M));
+  }
+  // Gulls wheeling over it while it is full; climbing away as it thins.
+  const beat = Math.floor(t * 4) % 2;
+  d.gulls.forEach((g, i) => {
+    const sp = (0.5 - i * 0.08) * (d.r.r > 0.5 ? 1 : -1);
+    const a = ph + i * 2.1 + t * sp;
+    const rad = 1.3 + i * 0.55;
+    const y = SEA_Y + 1.7 + i * 0.45 + (1 - k) * 6;
+    const m = fly(x + Math.cos(a) * rad, y + 0.15 * Math.sin(a * 2), z + Math.sin(a) * rad, Math.atan2(-Math.sin(a), Math.cos(a)) + (sp > 0 ? 0 : Math.PI), 0, 0.25 * Math.sign(sp), 1.8, M);
+    const show = k > 0.15;
+    g[(beat + i) % 2]!.setMatrix(show ? m : HIDDEN);
+    g[1 - ((beat + i) % 2)]!.setMatrix(HIDDEN);
+  });
+}
+
+function showPill(st: State, text: string, x: number, z: number): void {
+  if (typeof document === 'undefined') return;
+  const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
+  if (!layer) return;
+  st.pill?.el.remove();
+  const el = document.createElement('div');
+  el.className = 'lc-sea-bubble lc-sea-pop';
+  el.dataset.ui = 'sea-fishing';
+  el.style.pointerEvents = 'none';
+  const b = document.createElement('b');
+  b.textContent = text;
+  el.appendChild(b);
+  layer.appendChild(el);
+  st.pill = { el, x, z, t: 0 };
+}
+
+function movePill(st: State, dt: number): void {
+  const p = st.pill;
+  if (!p) return;
+  p.t += dt;
+  const view = appView();
+  if (p.t >= HAUL.pill || !view?.worldToScreen) {
+    p.el.remove();
+    st.pill = null;
+    return;
+  }
+  const [sx, sy] = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [p.x, SEA_Y + 1.4, p.z]);
+  p.el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px)`;
+  p.el.style.opacity = p.t > HAUL.pill - 0.25 ? '0' : '';
+}
+
+function say(st: State, key: 'fishing.no-net' | 'fishing.slower', x: number, z: number): void {
+  st.unsay?.();
+  st.unsay = sayAtSea({ ui: 'fishing-say', text: lines.line(key), x, y: SEA_Y, z, life: 4 }, st.stage);
+}
+
+function hideAll(st: State): void {
+  for (const d of st.drawn.values()) drop(d);
+  st.drawn.clear();
+  st.floats?.setMatrix(HIDDEN);
+  for (const h of Object.values(st.hauls)) h?.setMatrix(HIDDEN);
+  st.haul = null;
+  st.in = null;
+  st.fill = 0;
+}
+
+export default defineSystem<State>({
+  id: 'lights.fishing',
+  create: (ctx) => {
+    const st: State = {
+      stage: ctx.stage,
+      seed: ctx.seed,
+      waters: null,
+      from: null,
+      spots: spotsOf(ctx.seed),
+      drawn: new Map(),
+      near: [],
+      look: 0,
+      in: null,
+      fill: 0,
+      told: { noNet: false, slow: false },
+      floats: null,
+      floatsK: 0,
+      haul: null,
+      hauls: {},
+      pill: null,
+      first: null,
+      untodo: null,
+      unsay: null,
+    };
+    states.set(ctx.stage, st);
+    return st;
+  },
+  sync(st, next) {
+    const terrain = next.shape.terrain;
+    if (terrain === st.from) return;
+    st.from = terrain;
+    st.waters = terrain.shelf ? watersOf(terrain) : null;
+  },
+  update(st, dt, signals) {
+    movePill(st, dt);
+    const empire = empireOf(st.stage);
+    const rules = empire ? contentOf(empire, fishing) : null;
+    const show = seaOf(st.stage);
+    const v = show?.voyage;
+    const w = st.waters;
+    if (!rules || !v || !w || !v.repaired) return hideAll(st);
+    const t = signals.time.seconds;
+    const boat = v.boat;
+    // Which shoals are near (every half second).
+    st.look -= dt;
+    if (st.look <= 0) {
+      st.look = 0.5;
+      st.spots.near(w, boat.x, boat.z, SPOTS.reach, capFor(SPOTS.cap, 3, 2) + 2, st.near);
+      if (show?.seen) st.near = st.near.filter((r) => show.seen!(Math.floor(r.x), Math.floor(r.z)));
+      st.near.length = Math.min(st.near.length, capFor(SPOTS.cap, 3, 2));
+      const keep = new Set(st.near.map((r) => r.id));
+      for (const [id, d] of st.drawn) {
+        if (keep.has(id)) continue;
+        drop(d);
+        st.drawn.delete(id);
+      }
+      for (const r of st.near) if (!st.drawn.has(r.id)) st.drawn.set(r.id, make(st, r, catchOf(w, r)));
+      // The first shoal she sees gives its Missions row.
+      const nearest = st.near[0];
+      if (!st.first && rules.caught === 0 && nearest && Math.hypot(nearest.x - boat.x, nearest.z - boat.z) <= FIRST_SEEN) {
+        rules.see();
+        st.first = nearest;
+      }
+      if (st.first && !st.drawn.has(st.first.id)) st.first = st.near.find((r) => !rules.thin(r.id)) ?? null;
+    }
+    st.untodo ??= addTodos(st.stage, () =>
+      st.first && rules.caught === 0 ? [{ id: 'fishing-first', text: lines.line('fishing.row'), picture: 'town-harbour', at: { x: Math.floor(st.first.x), z: Math.floor(st.first.z) }, hint: lines.line('fishing.hint') }] : [],
+    );
+    for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id));
+    // Is she in one?
+    let inside: Drawn | null = null;
+    for (const d of st.drawn.values()) if (Math.hypot(d.r.x - boat.x, d.r.z - boat.z) <= SPOTS.radius && !rules.thin(d.r.id)) inside = d;
+    const id = inside?.r.id ?? null;
+    if (id !== st.in) {
+      st.in = id;
+      st.fill = 0;
+      st.told = { noNet: false, slow: false };
+    }
+    const net = hasNet(v.craft.ship ?? null);
+    const yaw = (boat.heading * Math.PI) / 180 + Math.PI;
+    let beam = 0.9;
+    try {
+      beam = drawnHullOf(v.craft.kind)[1];
+    } catch {
+      /* the first boat's */
+    }
+    // Her net's floats: on the water beside her (starboard), at her middle.
+    const sx = boat.x + Math.cos(yaw) * (beam / 2 + 0.75), sz = boat.z - Math.sin(yaw) * (beam / 2 + 0.75);
+    if (inside && v.helm && !st.haul) {
+      if (!net) {
+        if (!st.told.noNet) {
+          say(st, 'fishing.no-net', boat.x, boat.z);
+          st.told.noNet = true;
+        }
+      } else if (Math.abs(boat.speed) > HAUL.slow) {
+        st.fill = Math.max(0, st.fill - dt / HAUL.fill);
+        if (!st.told.slow) {
+          say(st, 'fishing.slower', boat.x, boat.z);
+          st.told.slow = true;
+        }
+      } else {
+        st.fill += dt / HAUL.fill;
+        if (st.fill >= 1) {
+          const gold = rules.haul(inside.r.id, inside.r.x, inside.r.z, inside.fish);
+          st.fill = 0;
+          if (gold > 0) {
+            const h = (st.hauls[inside.fish] ??= st.stage.spawnMesh(haulMesh(inside.fish), HIDDEN));
+            st.haul = { h, fish: inside.fish, t: 0, x: sx, z: sz };
+            wakeRing(st.stage, sx, sz, 0.5, 1.8, 1.2);
+            showPill(st, lines.line(`fishing.${inside.fish}`, { gold }), boat.x, boat.z);
+            if (st.first?.id === inside.r.id) st.first = null;
+          }
+        }
+      }
+    } else if (!inside) st.fill = 0;
+    // The floats: out while the net fills, drawn in as she leaves or it comes up.
+    const want = inside && net && !st.haul && st.fill > 0 ? 1 : 0;
+    st.floatsK += (want - st.floatsK) * Math.min(1, dt * 3);
+    st.floats ??= st.stage.spawnMesh(floatsMesh(), HIDDEN);
+    st.floats.setMatrix(st.floatsK > 0.03 ? fly(sx, SEA_Y + Math.sin(t * 2.2) * 0.02, sz, yaw + Math.sin(t * 0.7) * 0.08, 0, Math.sin(t * 1.7) * 0.04, 0.4 + 0.6 * st.floatsK, M) : HIDDEN);
+    // The haul: up out of the water beside her, swung aboard, into her hold.
+    if (st.haul) {
+      const hl = st.haul;
+      hl.t += dt;
+      const k = clamp01(hl.t / HAUL.up);
+      const up = easeOut(clamp01(k / 0.45));
+      const swing = easeInOut(clamp01((k - 0.5) / 0.35));
+      const gone = clamp01((k - 0.85) / 0.15);
+      const hx = sx + (boat.x - sx) * swing, hz = sz + (boat.z - sz) * swing;
+      const y = SEA_Y - 0.6 + up * 1.45 - swing * 0.25;
+      const s = 0.85 * (1 - gone * 0.8);
+      hl.h.setMatrix(k >= 1 ? HIDDEN : fly(hx, y, hz, yaw + k * 1.5, 0, Math.sin(k * 9) * 0.12 * (1 - k), s, M));
+      if (k >= 1) st.haul = null;
+    }
+    for (const f of CATCHES) if (st.hauls[f] && st.haul?.fish !== f) st.hauls[f]!.setMatrix(HIDDEN);
+  },
+  dispose(st) {
+    for (const d of st.drawn.values()) drop(d);
+    st.floats?.release();
+    for (const h of Object.values(st.hauls)) h?.release();
+    st.pill?.el.remove();
+    st.untodo?.();
+    st.unsay?.();
+    states.delete(st.stage);
+  },
+});
