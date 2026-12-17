@@ -40,7 +40,7 @@ import { Walker } from '../walker';
 import { ease, FLASHES, OPENING, stormAt } from './beats';
 import { STORM_RIG, stormHullMesh, stormMastMesh } from './boat';
 import { BOW_REACH, stormCourse, type Course } from './course';
-import { boltMesh, foamMesh, sprayMesh, waveMesh } from './sea-art';
+import { boltMesh, flotsamMesh, foamMesh, sprayMesh, waveMesh } from './sea-art';
 import { breakAt, greatAt, RUN_UP, runAt, sailAt, surfaceAt, SURGE, SWELL, swellsAt, type Great } from './surge';
 
 /** The view over her: degrees above the horizon, how close, how far ahead of her it looks (columns), and how far round
@@ -87,6 +87,7 @@ interface State {
   swells: InstanceHandle[];
   foam: InstanceHandle[];
   spray: InstanceHandle | null;
+  flotsam: InstanceHandle[];
   bolts: { core: InstanceHandle; glow: InstanceHandle }[];
   /** How wide the water is either side of her course, every quarter column along it (columns, to the banks). */
   banks: { l: Float32Array; r: Float32Array } | null;
@@ -125,7 +126,7 @@ export interface StormFilm {
 }
 
 function release(st: State): void {
-  for (const h of [st.hull, st.mast, st.sail, st.lamp, st.spray, ...st.great, ...st.swells, ...st.foam]) h?.release();
+  for (const h of [st.hull, st.mast, st.sail, st.lamp, st.spray, ...st.great, ...st.swells, ...st.foam, ...st.flotsam]) h?.release();
   for (const b of st.bolts) {
     b.core.release();
     b.glow.release();
@@ -134,6 +135,7 @@ function release(st: State): void {
   st.great = [];
   st.swells = [];
   st.foam = [];
+  st.flotsam = [];
   st.bolts = [];
   st.banks = null;
   if (st.boltLit) useWarmLight(0, null);
@@ -263,6 +265,7 @@ function frame(st: State, dt: number, signals: Signals): void {
     st.swells = [0, 1, 2, 3].map(() => st.stage.spawnMesh(waveMesh(SWELL_BAKE), HIDDEN));
     st.foam = Array.from({ length: RUN_FOAM + BREAK_FOAM }, (_, i) => st.stage.spawnMesh(foamMesh(i), HIDDEN));
     st.spray = st.stage.spawnMesh(sprayMesh(), HIDDEN);
+    st.flotsam = [0, 1, 2, 3].map((i) => st.stage.spawnMesh(flotsamMesh(i), HIDDEN));
     st.bolts = FLASHES.map((_, k) => ({ glow: st.stage.spawnMesh(boltMesh(k, true), HIDDEN), core: st.stage.spawnMesh(boltMesh(k, false), HIDDEN) }));
     st.crew = [0, 1].map((i) => {
       const c = new Walker(st.stage, st.seed, i);
@@ -466,6 +469,28 @@ function sea(st: State, t: number, heavy: number, g: Great): void {
     const r = (1.3 + 0.6 * ((j * 0.29) % 1)) * size;
     h.setMatrix(size > 0.04 ? place(x, groundAt(shape, x, z) + 0.02, z, j * 2.3, r, 1, r, st.m2) : HIDDEN);
   }
+  // Her odds and ends: they come up out of the water where the wave broke, wash up the strand behind its front, are
+  // carried back down into the water by the backwash, and drift there, sinking, as the morning comes.
+  const water = CELL_H + 0.06 - (CELL_H + 0.06 - SEA_Y) * ease((t - SURGE.back) / (SURGE.gone - SURGE.back));
+  st.flotsam.forEach((h, i) => {
+    const u = t - SURGE.breaks - 0.05 - i * 0.07;
+    if (u <= 0 || st.calm) {
+      h.setMatrix(HIDDEN);
+      return;
+    }
+    const edge = c.afloat;
+    const along = edge - 1.2 - i * 0.45 + Math.max(0, run.to - edge + 1.2) * (0.62 - i * 0.06) - 2.2 * ease((t - SURGE.back) / 1.6);
+    const q = c.at(Math.min(c.length + 1, along)), aside = [-1.1, 0.9, 0.2, -0.4][i]!;
+    const x = q.x + Math.cos(q.yaw) * aside, z = q.z - Math.sin(q.yaw) * aside;
+    // The ground under it, smoothed over a column (it is carried up over the bank, not lifted onto it in a frame).
+    let ground = 0;
+    for (let k = -2; k <= 2; k++) ground += groundAt(shape, x + Math.sin(q.yaw) * k * 0.25, z + Math.cos(q.yaw) * k * 0.25) / 5;
+    const rise = ease(u / 0.35), sink = ease((t - SURGE.gone) / 2.2);
+    // (The white water stands high only over the strand; over the creek it is the sea's own level.)
+    const level = SEA_Y + 0.03 + (water - SEA_Y - 0.03) * ease((along - edge + 1.5) / 1.5);
+    const y = Math.max(ground + 0.05, level + 0.015 * Math.sin(t * 3 + i * 2)) - 0.2 * (1 - rise) - 0.3 * sink;
+    h.setMatrix(fly(x, y, z, i * 1.3 + u * 0.5 * (i % 2 ? 1 : -1), 0.08 * Math.sin(t * 2.3 + i), 0.1 * Math.sin(t * 1.9 + i * 1.7), 1, st.m2));
+  });
   // Spray off her bow: as each swell lifts her bow and lets it fall, and all the while she is on the great wave's face.
   let spray = 0;
   const s = sailAt(c, Math.min(t, SURGE.breaks));
@@ -487,7 +512,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], great: [], swells: [], foam: [], spray: null, bolts: [], banks: null, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, weather: null, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], great: [], flotsam: [], swells: [], foam: [], spray: null, bolts: [], banks: null, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, weather: null, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },

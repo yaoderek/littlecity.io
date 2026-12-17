@@ -4,12 +4,13 @@
 //
 // Every one is "air" to the renderer (airborne patterns): moving them every frame costs no grounding redraw.
 
+import { compose, rotationZ, translation } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall } from '@/gen/soft';
 import { cached } from '@/parts/lights/art';
-import { PALETTE } from '@/style/palette';
+import { PALETTE, RAMPS } from '@/style/palette';
 import { GREAT, profile } from './surge';
 
 /**
@@ -232,6 +233,27 @@ export function boltMesh(look: number, glow: boolean): MeshData {
         const ex = (dx / l) * w0 * 0.6, ey = (dy / l) * w0 * 0.6;
         b.quad([ax - px * w0 - ex, ay - py * w0 - ey, z], [bx - px * w1 + ex, by - py * w1 + ey, z], [bx + px * w1 + ex, by + py * w1 + ey, z], [ax + px * w0 - ex, ay + py * w0 - ey, z]);
       }
+    }
+    return b.build();
+  });
+}
+
+/** Her odds and ends washing about in the white water (Home 13): a broken plank (looks 0 to 2) or a cask (3). Middle at the origin, floating. */
+export function flotsamMesh(look: number): MeshData {
+  return cached(`storm-flotsam:${look % 4}`, () => {
+    const b = new MeshBuilder({ ink: `storm-flotsam-${look % 4}` });
+    if (look % 4 === 3) {
+      b.setPattern(airborne(PATTERN.planks)).setColor(RAMPS.wood[3]!).setInk('cask');
+      // A cask on its side, along x.
+      b.at(rotationZ(Math.PI / 2), () => b.lathe([[0.13, -0.2], [0.17, -0.1], [0.18, 0], [0.17, 0.1], [0.13, 0.2]], { segments: 10, capBottom: true, capTop: true }));
+      b.setPattern(airborne(PATTERN.metal)).setColor('#6d6259').setInk('hoops');
+      for (const x of [-0.12, 0.12]) b.at(compose(translation(x, 0, 0), rotationZ(Math.PI / 2)), () => b.lathe([[0.18, -0.015], [0.18, 0.015]], { segments: 10 }));
+    } else {
+      const long = 0.7 + 0.25 * (look % 3);
+      b.setPattern(airborne(PATTERN.planks)).setColor(RAMPS.wood[(look * 3) % 8]!).setInk('plank');
+      b.box([-long / 2, -0.03, -0.08], [long / 2, 0.03, 0.08]);
+      // Its broken end: a split splinter.
+      b.box([long / 2, -0.025, -0.07], [long / 2 + 0.14, 0.02, -0.01]);
     }
     return b.build();
   });
