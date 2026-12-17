@@ -32,9 +32,13 @@ export const DAWN_AT = 0.62;
 /** (Home 14) Her mast cracks this long after the strike (she has grounded), and is over the side MAST_SECONDS after. */
 export const DOWN = 0.5;
 export const MAST_SECONDS = 0.95;
-/** (Home 14) The two step out of her onto the sand this long after the strike (the first wash has drained from under her), and her things are thrown up the strand at THINGS. */
+/**
+ * (Home 14) The two step out of her onto the sand this long after the strike (the first wash has drained from under
+ * her). Her things are thrown up the strand with the great wave's white water: they come into sight as it passes over
+ * them (./storm.system.ts), and all of them lie there by THINGS.
+ */
 export const ASHORE = 1.9;
-export const THINGS = 0.7;
+export const THINGS = 1.7;
 /** The hull she was is the wreck itself from this long after the strike (./voyage.ts AT_REST: she lies as it lies). */
 export const WRECKED = 3.8;
 /** How bright the lightning is told to the game's own light (its grade and its cloud), 0 to 1, at a bolt's peak. */

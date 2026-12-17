@@ -680,8 +680,12 @@ export interface LandfallFilm {
   ashore(): void;
   done(): void;
   sky(dawn: number): void;
-  /** (Home 14) `things`: her crates, timbers and odds and ends on the sand, shown apart from the wreck itself (the wave throws them up the strand before the hull she was lies still). */
-  wreck(shown: boolean, things?: boolean): void;
+  /**
+   * (Home 14) `things`: her crates, timbers and odds and ends on the sand, shown apart from the wreck itself (the wave
+   * throws them up the strand before the hull she was lies still); a function says it for each by where it lies
+   * (they come into sight one after another as the white water passes over them, not all at a blink).
+   */
+  wreck(shown: boolean, things?: boolean | ((x: number, z: number) => boolean)): void;
   /** (Home 14) Where each of the two stands as `ashore` begins: on the sand at the hull's landward side (the two who sat in her step out to there). */
   comes(): Pt[];
 }
@@ -767,11 +771,14 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
     wreck(shown, things = shown) {
       if (st.empire && (st.empire as { boat?: { repaired: boolean } }).boat?.repaired) return;
       st.wreck?.setVisible(shown);
-      for (const h of st.strewn) h.setVisible(things);
+      const b = st.beach;
+      const seen = (p: P2 | null | undefined): boolean => (typeof things === 'function' ? !!p && things(p.x, p.z) : things);
+      // (Her odds and ends, then the marks they were dragged up the sand by: as the landing laid them, sync above.)
+      st.strewn.forEach((h, i) => h.setVisible(seen(b && (i < b.strewn.length ? b.strewn[i]!.at : b.drag[i - b.strewn.length]?.from))));
       // (Home 05e.) Her crates and timbers too: they came ashore with her, so they are not on the sand in the flashes.
-      st.bare = !things;
-      for (const h of st.pile) h?.setVisible(things);
-      for (const sp of st.spars) sp.h?.setVisible(things);
+      st.bare = things === false;
+      st.pile.forEach((h, i) => h?.setVisible(seen(b?.pile[i]?.at)));
+      for (const sp of st.spars) sp.h?.setVisible(seen(sp.at));
     },
     comes,
   };

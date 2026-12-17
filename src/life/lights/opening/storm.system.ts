@@ -64,6 +64,8 @@ const BOLT_AT = [
 ] as const;
 const BOLT_LIGHT = { up: 2, reach: 7, strength: 0.85 } as const;
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+/** Her things come into sight up the strand at this pace (columns a second: the white water's own, and on past its reach). */
+const THROWN = 4.4;
 /** The two stepping out of her: how long each takes (seconds), how long after the first the second goes, and how high over her side. */
 const STEP_OUT = { long: 0.55, apart: 0.22, high: 0.32 } as const;
 /** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
@@ -258,7 +260,8 @@ function frame(st: State, dt: number, signals: Signals): void {
   const t = st.t, b = stormAt(t), voyage = st.voyage;
 
   // The sky, and the game's own weather told what the storm is.
-  const tune = (globalThis as { __lcStormView?: Partial<typeof STORM_VIEW> & { sky?: number; rain?: number } }).__lcStormView;
+  // (For pictures, a held film looked at another way: its view, and the sky and the rain held.)
+  const tune = (globalThis as { __lcOpeningLook?: Partial<typeof STORM_VIEW> & { sky?: number; rain?: number } }).__lcOpeningLook;
   film.sky(tune?.sky ?? b.sky);
   const w = (signals as { weather?: WeatherSignal }).weather;
   if (w && !Object.isFrozen(w)) {
@@ -285,11 +288,15 @@ function frame(st: State, dt: number, signals: Signals): void {
 
   // The hull she was is the wreck once she lies as it lies; her things are on the strand from when the great wave has
   // thrown them up it (under its white water as they come).
+  // (They come into sight one after another, each as the white water's front has passed over it and on up the sand.)
+  const thrown = (t - (OPENING.strike + WASH.one.from)) * THROWN;
+  const coming = !b.things && thrown > 0;
   const shown = (b.wrecked ? 2 : 0) + (b.things ? 1 : 0);
-  if (shown !== st.shown) {
+  if (shown !== st.shown || coming) {
     st.shown = shown;
     st.wrecked = b.wrecked;
-    film.wreck(b.wrecked, b.things);
+    const L = voyage.landing, D = voyage.dir;
+    film.wreck(b.wrecked, coming ? (x, z) => (x - L.x) * D.x + (z - L.z) * D.z < thrown - 0.5 : b.things);
     if (b.wrecked) for (const h of [st.hull, st.mast, st.sail, st.lamp]) h?.setMatrix(HIDDEN);
   }
   // The two aboard: at her tiller and on her thwart; once the first wash has drained from under her they step out

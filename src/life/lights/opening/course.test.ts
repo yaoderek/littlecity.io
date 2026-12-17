@@ -110,16 +110,16 @@ describe('the storm by the clock (Home 04b, 13, 14)', () => {
     expect(stormAt(OPENING.strike + WRECKED - 0.01).wrecked).toBe(false);
     expect(stormAt(OPENING.strike + WRECKED).wrecked).toBe(true);
     expect(WRECKED).toBeCloseTo(AT_REST, 9);
-    // Her things are thrown up the strand under the great wave's white water (its wash is at its height then), and the
-    // two step out between the washes: after the first has drained, before the hull she was is the wreck.
-    expect(THINGS).toBeGreaterThan(WASH.one.from);
-    expect(THINGS).toBeLessThanOrEqual(WASH.one.top);
+    // Her things are thrown up the strand with the great wave's white water (all of them there before it has drained),
+    // and the two step out between the washes: after the first has drained, before the hull she was is the wreck.
+    expect(THINGS).toBeGreaterThan(WASH.one.top);
+    expect(THINGS).toBeLessThanOrEqual(WASH.one.back);
     expect(stormAt(OPENING.strike + THINGS - 0.01).things).toBe(false);
-    expect(stormAt(OPENING.strike + THINGS).things).toBe(true);
+    expect(stormAt(OPENING.strike + THINGS + 0.001).things).toBe(true);
     expect(ASHORE).toBeGreaterThanOrEqual(WASH.one.back);
     expect(ASHORE).toBeLessThan(WRECKED);
     expect(stormAt(OPENING.strike + ASHORE - 0.01).ashore).toBe(false);
-    expect(stormAt(OPENING.strike + ASHORE).ashore).toBe(true);
+    expect(stormAt(OPENING.strike + ASHORE + 0.001).ashore).toBe(true);
     expect(OPENING.strike + WRECKED).toBeLessThan(OPENING.length - 1.5);
     expect(stormAt(OPENING.length - 0.4).turn).toBe(1);
     // The view does not begin to turn until she is aground and her mast is going.

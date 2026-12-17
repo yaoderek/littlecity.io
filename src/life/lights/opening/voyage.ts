@@ -187,8 +187,12 @@ export function voyageOf(c: Course, w: VoyageWorld, wreck: { x: number; y: numbe
     const wantY = (sb + 2 * sm + sa) / 4 + 0.05 * wash * (1 - aground);
     const slope = (hb - ha) / (2 * R);
     // (Lying on the sand she lies as the wreck lies: its own trim, and heeled over as the water leaves her.)
-    const wantPitch = Math.atan((sb - sa) / (2 * R)) * 0.9 + wreck.pitch * held(gm, wm) * held(ga, wa);
-    const wantRoll = lerp(Math.atan((hl - hr) / (2 * HALF_BEAM)) * 1.0, wreck.roll, ease((gm - wm - 0.02) / 0.2) * held(ga, wa) * (1 - 0.55 * wash));
+    // (She is a boat still, not thrown end over end: the water's slope tells on her less the steeper it is.)
+    const soft = (v: number, most: number): number => most * Math.tanh(v / most);
+    const wantPitch = soft(Math.atan((sb - sa) / (2 * R)) * 0.9, 0.34) + wreck.pitch * held(gm, wm) * held(ga, wa);
+    // (Her heel once the sand has her forefoot is toward how she will lie: she never comes upright on her keel there.)
+    const lies = Math.max(ease((gm - wm - 0.02) / 0.2) * held(ga, wa), 0.45 * held(gb, wb)) * (1 - 0.5 * wash);
+    const wantRoll = lerp(soft(Math.atan((hl - hr) / (2 * HALF_BEAM)), 0.2), wreck.roll, lies);
     // Her hull on its springs: quick in heave, a little slower in pitch, slow and loose in roll.
     const ky = lerp(120, 140, aground), cy = lerp(14, 20, aground);
     vy += (ky * (wantY - y) - cy * vy) * STEP;
