@@ -192,17 +192,6 @@ export function stormCourse(land: (cx: number, cz: number) => boolean, wreck: { 
   };
 }
 
-/** Half her hull's length, middle to stem (columns: the fishing boat's 1.1 at the wreck's scale of 2.9, and a hair). */
+/** Half her hull's length, middle to stem (columns: the fishing boat's 1.1 at the wreck's scale of 2.9, and a hair). Home 05e,
+ * 13: afloat, her middle keeps this far short of the water's edge, so her stem is never on the sand before the wave breaks. */
 export const BOW_REACH = 1.65;
-
-/**
- * Columns along `course` her middle is, `sail` of the way through her run in and `struck` of the way through
- * being thrown up the strand (both 0 to 1). Home 05e: afloat, her middle keeps her bow's length short of the
- * water's edge, so her stem is never on the sand before she strikes; the strike throws her the rest.
- */
-export function hullAlong(course: Course, sail: number, struck: number): number {
-  const reach = Math.max(0, course.afloat - BOW_REACH);
-  // (Thrown: fast at first, then settling.)
-  const k = 1 - (1 - struck) * (1 - struck);
-  return reach * sail + (course.length - reach) * k;
-}

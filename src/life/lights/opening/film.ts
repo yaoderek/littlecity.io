@@ -3,9 +3,11 @@
 //   0 to 7 s    the game's own world at night, from above and behind her boat: the real sea off her island in
 //               a heavy swell, her lantern lit, the game's rain slanting over it, and the real shore ahead.
 //               "Welcome to Empire mode" on a small paper note in the lower third, gone by 3 s.
-//               Lightning at 3.5, 5.5 and 6.8 s (70 ms each) lights the real coast.
-//   7 s         she strikes where the wreck lies; her mast goes over the side in a second, and the hull she
-//               was is the wreck (./storm.system.ts draws all of it, from ./beats.ts' clock)
+//               Three forked bolts of lightning strike ahead of her (Home 13), each a few frames.
+//   4 to 7 s    a great wave rises astern of her, lifts her and carries her in; at 7 s it breaks on the strand
+//               and its white water runs up the sand with her; she is set down where the wreck lies, her mast
+//               goes over the side, and the hull she was is the wreck, the wave drawing back down the sand
+//               (./storm.system.ts draws all of it, from the clock of ./beats.ts and ./surge.ts)
 //   7 to 12 s   no cut: the view comes down and round to the town's usual angle while the rain thins and
 //               dawn rises, the two come up from the water's edge with a crate, one kneels and the fire
 //               catches (src/life/lights/landfall.system.ts, `landfallFilm`)
@@ -24,7 +26,7 @@ import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import { setAtHelm } from '../at-helm/at-helm';
 import { landfallFilm, landfallOn } from '../landfall.system';
-import { DAWN_AT, ease, OPENING, stormAt, WORDS } from './beats';
+import { DAWN_AT, ease, OPENING, WORDS } from './beats';
 import lines from './opening.lines';
 import { stormFilm } from './storm.system';
 
@@ -43,6 +45,8 @@ export interface OpeningHandle {
   boat(): unknown;
   /** What the film has on the page now (nothing after the hand-over). */
   left(): number;
+  /** (Home 13) Held (`&openingAt=`): moves the held moment, for a sequence of pictures. */
+  seek?(t: number): void;
 }
 
 /** What is kept from the game while the film plays, and what follows the tap that skips it. */
@@ -82,7 +86,10 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   (window as unknown as { __lcOpening?: OpeningHandle }).__lcOpening = handle;
   const home = o.view.getCamera();
   const none = params.get('opening') === '0' || params.get('ready') === 'landfall';
-  const held = params.has('openingAt') ? Number(params.get('openingAt')) : null;
+  let held = params.has('openingAt') ? Number(params.get('openingAt')) : null;
+  if (held !== null) handle.seek = (t: number): void => {
+    held = t;
+  };
 
   let stopped = false;
   /** (Slice 04b) The tap that hurries the film: when (performance.now) and where the film's clock was. */
@@ -162,12 +169,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   note.setAttribute('role', 'status');
   note.textContent = lines.line('opening.welcome') || t('Welcome to Empire mode');
   note.style.cssText = `position:fixed;left:50%;top:79%;z-index:2147483000;pointer-events:none;opacity:0;padding:7px 14px;font:14px/1.35 ${getComputedStyle(o.parent).fontFamily || 'sans-serif'};white-space:nowrap;background:var(--lc-card,#f7f0df);color:var(--lc-ink,#3a2a22);transform:translate(-50%,0) rotate(-1.2deg);`;
-  // The lightning's colour: the game's own flash lights its ground and cloud; this lays its rose over that light for the same 70 ms.
-  const rose = document.createElement('div');
-  rose.dataset.ui = 'opening-flash';
-  rose.style.cssText = 'position:fixed;inset:0;z-index:2147482980;pointer-events:none;display:none;mix-blend-mode:soft-light;background:radial-gradient(ellipse at 50% 30%,rgba(255,206,220,0.85),rgba(255,170,196,0.45) 70%);';
-  document.body.append(rose, veil, note);
-  made.push(rose, veil, note);
+  document.body.append(veil, note);
+  made.push(veil, note);
 
   const t0 = performance.now();
   let begun = false, isHeld = false, ashore = false;
@@ -200,7 +203,6 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const lift = storm?.afloat || t > OPENING.strike ? 1 : 0;
     veil.style.opacity = String(Math.max(0, Number(veil.style.opacity) - (lift ? 0.045 : 0)));
     if (held !== null && lift) veil.style.opacity = '0';
-    rose.style.display = !hurry && stormAt(t).flash > 0 ? 'block' : 'none';
     const shown = ease((t - WORDS.in) / WORDS.fade) * (1 - ease((t - (WORDS.out - WORDS.fade)) / WORDS.fade));
     note.style.opacity = shown.toFixed(3);
     note.style.transform = `translate(-50%,${((1 - shown) * 8).toFixed(1)}px) rotate(-1.2deg)`;
