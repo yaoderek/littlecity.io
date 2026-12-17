@@ -28,7 +28,7 @@ export function armedAtSea(kit: Parameters<Parameters<typeof defineScene>[0]['ma
 export default defineScene({
   id: 'kraken',
   name: 'The kraken',
-  sees: 'At the helm of her armed first boat out at sea: "Kraken!", the water darkens round her and four great arms rise in a ring, its eyes off her bow. Aim the circle on an arm\'s foot and click: two hits beat an arm; the rearing one slams where she is going (turn away, or hit it). All four down, its head rears up: three hits drive it off, its hoard floats to sail through, and the first time "New: Kraken hide".',
+  sees: 'At the helm of her armed first boat out at sea: "Kraken!", the water churns round her and four great arms rise writhing in a ring, its head surfacing off her bow, eyes glowing. Put the crosshair on any part and click: its head (six hits drive it off; each makes it duck under) or an arm (three sever it, and hurt its head). Its attacks, each read first: a slam (red ring), a sweep (red arc), its ink (her circle hidden), a grab (ring of red hooks: shoot the arm loose), a lunge (red lane: slip aside).',
   from: 'voyage',
   make: armedAtSea,
   up: (lc) => void lc.sea?.takeHelm(),

@@ -139,7 +139,13 @@ describe('her fleet takes hits and sinks (Fighting 17)', () => {
     // A cog of hers lies to 2.5 columns off her beam, inside its arms' reach.
     claimShips(kept!, 'test', () => [{ craft: { kind: 'cog', ship: 4 }, x: her.x + 2.5, z: her.z, heading: 0 }]);
     run(KRAKEN.churn + KRAKEN.stagger * 6 + KRAKEN.rise + 0.2);
-    run(KRAKEN.first + KRAKEN.rear + KRAKEN.slam + 0.5 + KRAKEN.every * 4);
-    expect(d.hull({ kind: 'cog', ship: 4 }).hits).toBeGreaterThan(0);
+    // (Fighting 18: struck, swept or held and squeezed; a cog may go down under it, its hits then let go.)
+    let most = 0;
+    for (let t = 0; t < KRAKEN.first + KRAKEN.rear + KRAKEN.slam + 0.5 + KRAKEN.every * 4; t += 0.1) {
+      run(0.1);
+      const h = d.hull({ kind: 'cog', ship: 4 });
+      most = Math.max(most, h.sunk ? 1 : h.hits);
+    }
+    expect(most).toBeGreaterThan(0);
   });
 });
