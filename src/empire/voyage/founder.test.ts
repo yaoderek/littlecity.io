@@ -1,4 +1,4 @@
-// Sea order 02 at the helm, on the real world of seed 7: the oil to cast off, any ship taken at the helm at her
+// Sea order 02 at the helm, on the real world of seed 7: casting off once mended, any ship taken at the helm at her
 // own speed, and (wrecks on) foundering past the lamp's end, the dinghy home.
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
@@ -18,17 +18,16 @@ const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
 /** No wind: each craft makes exactly her own top speed. */
 const CALM = { dirX: 1, dirZ: 0, strength: 0 };
 
-/** A real Empire, mended, in chapter 3 with `gold` (its oil bought when `oil`). */
-function empireWith(gold: number, oil = true): Empire {
+/** A real Empire, mended, in chapter 3 with `gold`. */
+function empireWith(gold: number): Empire {
   const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-  const e = createEmpire(1, { ...base, chapter: 3, gold: gold + BOAT_REPAIR + 60 }, 0);
+  const e = createEmpire(1, { ...base, chapter: 3, gold: gold + BOAT_REPAIR }, 0);
   e.repairBoat();
-  if (oil) e.fitOut('oil');
   return e;
 }
 
 /**
- * The voyage's rules: finds and beacons stood in (as in voyage.test), the kit, the ships and the sunk hulls
+ * The voyage's rules: finds and beacons stood in (as in voyage.test), the ships and the sunk hulls
  * the real Empire's. Only the home pier lights the sea (the Empire's own fire lies on another map).
  */
 function rulesOf(e: Empire, ships: { id: number; kind: 'cog' | 'galleon' | 'skiff'; state: string }[] = []): VoyageRules {
@@ -44,9 +43,6 @@ function rulesOf(e: Empire, ships: { id: number; kind: 'cog' | 'galleon' | 'skif
     found: () => false,
     relight: (): Light | null => null,
     finds: () => ({ seen: [], relit: [] }),
-    get kit() {
-      return e.kit;
-    },
     litWater: () => [],
     ships: () => ships,
     yards: () => [],
@@ -83,11 +79,8 @@ function outToSea(v: Voyage, w: EmpireWorld, done: () => boolean): number {
 }
 
 describe('casting off', () => {
-  // (Slice 04) The lamp oil comes aboard with the mend: a mended boat casts off at once, never asked for oil.
-  test('the mend puts her lamp oil aboard: a mended boat casts off at once', () => {
-    const e = empireWith(100, false);
-    expect(e.kit.oil).toBe(true);
-    expect(e.fitOut('oil')).toBe(false); // already aboard
+  test('a mended boat casts off at once', () => {
+    const e = empireWith(100);
     const { v } = voyageOf(rulesOf(e), false);
     expect(v.castOff()).toBeNull();
     expect(v.takeHelm(true)).toBe(true);

@@ -289,7 +289,8 @@ export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
     s.people = 400;
     st.e = st.fresh(s);
     st.look();
-    if (more >= 4 || st.e.producers().every((p) => p.worker !== null) || !addHome()) break;
+    // (Platform 26: a route was the one producer with no worker's door; the doors are gone, the loop is as it was.)
+    if (more >= 4 || st.e.producers().every((p) => p.kind !== 'route') || !addHome()) break;
   }
   st.tick(60);
   // (Platform 08: the camera on the works, the bread and the orchard's lane together, not on the bread alone

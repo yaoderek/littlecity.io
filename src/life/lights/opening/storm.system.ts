@@ -22,8 +22,9 @@
 //   the night    the sky held at the dawn's first dark (the night's picture; never the rules' first night), her clearing in the mist (the view's lamp), the heavy sea
 //                (render/cloud.ts `setSeaLook`), and the game's own weather told what the storm is: its rain
 //                over the cloud, its wind, its lightning.
-//   the view     low, from the sea, off her quarter: the swells rise between the eye and her, the shore ahead; it
-//                follows her smoothly, and once she is aground comes up and round to the town's usual angle.
+//   the view     (Home 15) from right behind her, through the perspective eye, riding the same sea (./chase.ts): the
+//                swells lift the eye and then her, the shore ahead past her sail; once she is aground it comes up and
+//                round to her on the strand and out to the town's usual picture.
 //
 // It runs after the sea's own frame and the landing (order 42), so what it says of the lamp, the sea and the
 // sky is what is drawn. When the film ends everything is released: no mesh, no light, nothing said to the sky
@@ -37,22 +38,20 @@ import type { WeatherSignal } from '@/life/season';
 import type { CameraPose, TownView } from '@/render/api';
 import { setSeaLook } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
-import { setSeaStorm, type SeaStorm } from '@/render/sea-storm';
+import { setSeaStorm, stormLift, type SeaStorm } from '@/render/sea-storm';
 import { useWarmLight } from '@/render/warmlight';
 import type { ShapePlan } from '@/resolve/plan';
 import { fly, mulInto, place } from '../../motion/pose';
 import { landfallFilm } from '../landfall.system';
 import { lanternMesh, RIG, sailMesh } from '../sea/meshes';
 import { Walker } from '../walker';
-import { ASHORE, ease, FLASHES, OPENING, stormAt, WRECKED } from './beats';
+import { ASHORE, ease, FLASHES, OPENING, stormAt } from './beats';
 import { STORM_RIG, stormHullMesh, stormMastMesh } from './boat';
 import { stormCourse, type Course } from './course';
 import { boltMesh } from './sea-art';
-import { voyageOf, WASH, type Afloat, type Voyage } from './voyage';
+import { chaseOf, type CHASE, type Chase } from './chase';
+import { shoreAway, voyageOf, WASH, type Afloat, type Voyage } from './voyage';
 
-/** The view over her: degrees above the horizon, how close, how far ahead of her it looks (columns), and how far round
- * from straight astern it stands (degrees: off her quarter, so the swells are seen along their length, rising). */
-export const STORM_VIEW = { pitch: 17, zoom: 3.6, ahead: 2.2, quarter: 62 } as const;
 /** How far her lantern's light reaches over the water (columns), and how strong. */
 const LANTERN = { reach: 7, strength: 1.25 } as const;
 /** A bolt's foot: columns ahead of her and aside (each bolt its own side; mirrored with the view's side), and the light at
@@ -70,9 +69,6 @@ const THROWN = 4.4;
 const STEP_OUT = { long: 0.55, apart: 0.22, high: 0.32 } as const;
 /** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
 const AFLOAT = 0.5;
-const DEG = 180 / Math.PI;
-/** The shorter way round from one heading to another (any unit, `whole` a full turn). */
-const turnTo = (from: number, to: number, whole: number): number => ((((to - from) % whole) + whole * 1.5) % whole) - whole / 2;
 
 /** A mesh as a thing of the air (src/gen/airborne.ts): the sea's floor never cuts it off (her hull rides below the
  * sea's level in a trough), and moving it every frame costs no redraw of the grounding. */
@@ -105,11 +101,17 @@ interface State {
   bolts: { core: InstanceHandle; glow: InstanceHandle }[];
   /** (Home 14) Her voyage on the storm's sea, what the sea is told of it, and her pose now. */
   voyage: Voyage | null;
+  /** (Home 15) The film's view: the eye astern of her, and on to the builder's (./chase.ts). `eyed`: the view's eye is ours. */
+  chase: Chase | null;
+  chased: unknown;
+  eyed: boolean;
+  /** The eye's shaders are ready (the film's clock waits for it under the night's veil). */
+  ready: boolean;
   sea: SeaStorm;
   pose: Afloat;
   /** The light at a bolt's foot is in slot 0 (given back when it goes). */
   boltLit: boolean;
-  /** Which side of astern the view stands (1 or -1): the side the wind blows across, so the rain is seen leaning. */
+  /** Which side of her wake the eye stands (1 or -1): the side the builder's view is on. */
   side: number;
   seed: number;
   /** The landing's wreck is drawn (she has struck, and the hull she was is it). */
@@ -135,6 +137,8 @@ export interface StormFilm {
   at(t: number, calm?: boolean): void;
   /** Ended (the hand-over, or a skip): everything given back, the wreck on the beach. */
   end(): void;
+  /** (Home 15) The view's eye is ready to draw (its shaders made): the film's clock starts then. */
+  readonly ready: boolean;
   /** Her boat is on the water. */
   readonly afloat: boolean;
   /** Where her hull is (null: not drawn). */
@@ -150,6 +154,9 @@ function release(st: State): void {
   st.hull = st.mast = st.sail = st.lamp = null;
   st.bolts = [];
   st.voyage = null;
+  st.chase = null;
+  if (st.eyed) st.view?.setEyeCamera(null);
+  st.eyed = false;
   setSeaStorm(null);
   if (st.boltLit) useWarmLight(0, null);
   st.boltLit = false;
@@ -168,6 +175,11 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
       st.t = 0;
       st.view = view;
       st.home = { ...home };
+      // (Home 15) The film is seen through the perspective eye: its shaders are made now, under the night's veil.
+      st.ready = !view.prepareEye;
+      void view.prepareEye?.().then(() => {
+        st.ready = true;
+      });
     },
     at(t, calm = false) {
       st.t = t;
@@ -192,6 +204,9 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
       st.view = null;
       landfallFilm(stage)?.wreck(true);
       st.wrecked = true;
+    },
+    get ready() {
+      return st.ready;
     },
     get afloat() {
       return st.on && !!st.hull && !st.wrecked;
@@ -247,21 +262,16 @@ function frame(st: State, dt: number, signals: Signals): void {
     st.wrecked = false;
     st.shown = 0;
     film.wreck(false);
-    // The view's side: whichever sees the wind more across the picture (rain blown toward or away from the view falls
-    // straight down the page; across it, it leans).
-    const a = st.course.at(0), wind = signals.wind(a.x, a.z);
-    const along = Math.atan2(st.voyage.dir.x, st.voyage.dir.z);
-    const across = (q: number): number => {
-      const v = along + q * (STORM_VIEW.quarter * Math.PI) / 180;
-      return Math.abs(Math.sin(v) * wind.dirZ - Math.cos(v) * wind.dirX);
-    };
-    st.side = across(-1) > across(1) ? -1 : 1;
+    // The side of her wake the eye stands on: the side it will come round to (toward where the builder's view stands),
+    // so its move up to the beach carries on the way it already leans.
+    const D = st.voyage.dir, hy = (st.home!.yaw * Math.PI) / 180;
+    st.side = D.z * Math.sin(hy) - D.x * Math.cos(hy) >= 0 ? 1 : -1;
   }
   const t = st.t, b = stormAt(t), voyage = st.voyage;
 
   // The sky, and the game's own weather told what the storm is.
   // (For pictures, a held film looked at another way: its view, and the sky and the rain held.)
-  const tune = (globalThis as { __lcOpeningLook?: Partial<typeof STORM_VIEW> & { sky?: number; rain?: number } }).__lcOpeningLook;
+  const tune = (globalThis as { __lcOpeningLook?: Partial<typeof CHASE> & { sky?: number; rain?: number } }).__lcOpeningLook;
   film.sky(tune?.sky ?? b.sky);
   const w = (signals as { weather?: WeatherSignal }).weather;
   if (w && !Object.isFrozen(w)) {
@@ -332,7 +342,9 @@ function frame(st: State, dt: number, signals: Signals): void {
     st.mast!.setMatrix(st.m3);
     // Its yard and sail, full of the wind until it goes; her lantern at the masthead.
     const fill = 1 + 0.25 * Math.sin(t * 9) * (1 - f);
-    st.sail!.setMatrix(mulInto(st.m4, st.m3, place(0, R.yardUp, fore, 0, 1, 1 - 0.45 * f, fill, st.m2)));
+    // (Home 15: as the top goes over, its yard swings round to lie along her side, so the sail is cloth draped
+    // over her gunwale and down to the sand, not a sheet stood on its edge across her: seen close now.)
+    st.sail!.setMatrix(mulInto(st.m4, st.m3, place(0, R.yardUp, fore, -f * 1.25, 1, 1 - 0.45 * f, fill * (1 - 0.6 * f), st.m2)));
     mulInto(st.m4, st.m3, place(0, R.headUp, fore, 0, 1, 1, 1, st.m2));
     lit = b.lantern;
     st.lamp!.setMatrix(lit > 0.05 ? st.m4 : HIDDEN);
@@ -344,27 +356,38 @@ function frame(st: State, dt: number, signals: Signals): void {
   const flicker = 0.93 + 0.07 * Math.sin(t * 17) * Math.sin(t * 7.3);
   useWarmLight(1, lit > 0.01 ? { x: gx, y: gy + 0.2, z: gz, reach: LANTERN.reach, strength: LANTERN.strength * lit * flicker } : null);
 
-  // The view: low, from the sea, off her quarter, looking the way the swells run; after she is aground, up and round
-  // to the town. It follows where she is on average over a second and a bit (so it eases into her run on the great
-  // wave and out of it, and never jerks with her on a swell).
+  // The view (Home 15, ./chase.ts): from right behind her, riding the same sea; once she has struck, up and round
+  // to her on the strand, and out to the builder's own picture, where the eye is given back.
   const home = st.home!;
   const dx = voyage.dir.x, dz = voyage.dir.z;
-  const V = { ...STORM_VIEW, ...tune };
-  const yaw = Math.atan2(-dx, -dz) * DEG + V.quarter * st.side;
-  let lx = 0, lz = 0;
-  for (let k = -4; k <= 4; k++) {
-    const q = voyage.at(Math.min(Math.max(0, t + k * 0.16), OPENING.strike + WRECKED), LOOK);
-    lx += q.x / 9;
-    lz += q.z / 9;
+  if (!st.chase || st.chased !== tune) {
+    const tmp = {} as SeaStorm;
+    const h = shape.terrain.height;
+    const world = { land: (cx: number, cz: number): boolean => !inColumnBounds(cx, cz) || (h[columnIndex(cx, cz)] ?? 0) > 0 };
+    st.chased = tune;
+    st.chase = chaseOf(
+      st.course!,
+      voyage,
+      {
+        water: (at, x, z) => (at < OPENING.strike + WASH.dry ? stormLift(voyage.sea(at, stormAt(at).heavy, tmp), x, z, shoreAway(world, x, z)) : 0),
+        ground: (x, z) => groundAt(shape, x, z),
+      },
+      W,
+      home,
+      st.side,
+      tune,
+    );
   }
-  const tx = lx + dx * V.ahead, tz = lz + dz * V.ahead;
-  const u = b.turn;
-  view.setCamera({
-    yaw: yaw + turnTo(yaw, home.yaw, 360) * u,
-    pitch: V.pitch + (home.pitch - V.pitch) * u,
-    zoom: V.zoom + (home.zoom - V.zoom) * u,
-    target: [tx + (home.target[0] - tx) * u, 0.5 + (home.target[1] - 0.5) * u, tz + (home.target[2] - tz) * u],
-  });
+  const eye = st.chase.at(t);
+  const yaw = eye.yaw;
+  if (b.turn >= 1) {
+    if (st.eyed) view.setEyeCamera(null);
+    st.eyed = false;
+    view.setCamera(home);
+  } else {
+    view.setEyeCamera(eye);
+    st.eyed = true;
+  }
 
   // The lightning: its bolt between the cloud and the sea or the headland ahead of her, facing the view.
   const bolt = st.calm ? null : b.bolt;
@@ -405,7 +428,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },

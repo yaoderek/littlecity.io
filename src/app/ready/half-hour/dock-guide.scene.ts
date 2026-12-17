@@ -13,10 +13,9 @@ export default defineScene({
   from: 'voyage',
   make({ st, state, seed }) {
     wrecked(st, 200);
-    // (WRITTEN, as a player has it here: the mend paid and her oil aboard with it.)
-    const s = st.e.snapshot() as { boatRepaired?: boolean; sea: { kit: Record<'oil', boolean> } };
+    // (WRITTEN, as a player has it here: the mend paid.)
+    const s = st.e.snapshot() as { boatRepaired?: boolean };
     s.boatRepaired = true;
-    s.sea.kit = { oil: true };
     st.e = st.fresh(s);
     tellSea(st);
     st.look();

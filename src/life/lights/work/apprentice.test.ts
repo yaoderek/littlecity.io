@@ -70,8 +70,8 @@ describe('show them once', () => {
   });
 
   test('the rock fisher sells at the stall her link feeds, else the nearest within 40 steps', () => {
-    const stall = (x: number): Producer => ({ key: `stall@${x}`, kind: 'stall', at: key(x, 1, 10), rate: 0.3, staffed: true, worker: HOME });
-    const fisher: Producer = { key: 'fisher@1', kind: 'fisher', at: key(22, 1, 10), rate: 0, staffed: true, worker: HOME };
+    const stall = (x: number): Producer => ({ key: `stall@${x}`, kind: 'stall', at: key(x, 1, 10), rate: 0.3, staffed: true });
+    const fisher: Producer = { key: 'fisher@1', kind: 'fisher', at: key(22, 1, 10), rate: 0, staffed: true };
     const rock = key(22, 1, 10);
     expect(fisherStall([stall(30), stall(60)], [], rock)).toBe(key(30, 1, 10));
     expect(fisherStall([stall(90)], [], rock)).toBeNull();
@@ -131,7 +131,7 @@ describe('show them once', () => {
   });
 
   test('the rock fisher fishes, then carries her catch to the stall and back', () => {
-    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: key(26, 1, 14), rate: 0.3, staffed: true, worker: HOME }] });
+    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: key(26, 1, 14), rate: 0.3, staffed: true }] });
     const { step, on } = run(e);
     step(0.1);
     e.emit('taught', { trade: 'fisher', home: HOME });

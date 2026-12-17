@@ -11,7 +11,7 @@ import type { Ctx } from '../shared/context';
 import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
-import { BEACON, BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, KIT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
+import { BEACON, BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';
 import { levelsOf, shipKey, upgradePrice, upgradeWhy, UPGRADES } from './upgrades';
@@ -141,10 +141,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         gold: s.gold,
         repaired: s.boatRepaired,
         pier: pierStands(),
-        oil: s.sea.kit.oil,
         sailed: s.sea.sailed,
         mendGold: BOAT_REPAIR,
-        oilGold: KIT.oil,
       });
     },
     get beaconPrice() {
@@ -154,31 +152,17 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
     },
     repairBoat() {
-      // (Slice 04) Mended where she lies on the sand, no pier first; the lamp oil comes aboard with the mend (one
-      // price, one tap: pay, mended). Her pier is built after, and she comes round to it by herself.
+      // (Slice 04) Mended where she lies on the sand, no pier first (one price, one tap: pay, mended). Her pier is built after, and she comes round to it by herself.
       // (Slice 04b) Asked from chapter 2: her first mission, before the stall that earns it.
       if (s.boatRepaired || s.chapter < 2 || s.gold < BOAT_REPAIR) return false;
       s.gold -= BOAT_REPAIR;
       s.boatRepaired = true;
-      s.sea.kit.oil = true;
       ctx.afterFind();
-      return true;
-    },
-    get kit() {
-      return { ...s.sea.kit };
-    },
-    fitOut(piece) {
-      if (!s.boatRepaired || !(piece in KIT) || s.sea.kit[piece] || s.gold < KIT[piece]) return false;
-      s.gold -= KIT[piece];
-      s.sea.kit[piece] = true;
-      emit('changed', null);
       return true;
     },
     castOff(craft = 'first', going = false) {
       if (craft !== 'first') return null; // a shipyard's ship is launched with all three
       if (!s.boatRepaired) return 'unmended';
-      // (Slice 04) The oil comes with the mend; an old save mended before that has it put aboard now.
-      if (!s.sea.kit.oil) s.sea.kit.oil = true;
       // (Sea 15) Going: she casts off now, and her steps are done for good.
       if (going && !s.sea.sailed) {
         s.sea.sailed = true;
@@ -218,7 +202,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return n ? { id: n.id, x: n.x, z: n.z } : null;
     },
     sunk() {
-      return s.sea.sunk.map((h) => ({ ...h, kit: { ...h.kit }, hold: { ...h.hold }, ship: h.ship && { ...h.ship } }));
+      return s.sea.sunk.map((h) => ({ ...h, hold: { ...h.hold }, ship: h.ship && { ...h.ship } }));
     },
     sink(c) {
       const id = s.sea.nextSunk++;
@@ -228,8 +212,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         s.ships = s.ships.filter((x) => x !== sh);
         if (s.flagship === sh.id) s.flagship = null;
       }
-      const kit = sh ? { oil: true } : { ...s.sea.kit };
-      s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, kit, hold: {} });
+      s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, hold: {} });
       emit('changed', null);
       return id;
     },

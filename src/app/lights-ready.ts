@@ -640,10 +640,9 @@ function nudge(st: Stage, group: readonly Piece[]): void {
 function chapter3(st: Stage): void {
   town(st);
   st.look();
-  // Gold for the boat's mend and her lamp oil (WRITTEN: what the player earned), then the rules' own mend and fitting out.
+  // Gold for the boat's mend and 60 more (WRITTEN: what the player earned), then the rules' own mend.
   st.grant({ gold: st.e.boat.cost + 60 });
   st.e.repairBoat();
-  st.e.fitOut('oil');
   st.tickTo(TOWN_OPENS + 80);
   const wreck = nearestFind(st, 'wreck');
   if (wreck) {

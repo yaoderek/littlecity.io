@@ -19,7 +19,7 @@ import { CARRIED_LEGS, planShut, vetoesOf } from './shut';
 
 const A = key(12, 1, 20), B = key(24, 1, 20);
 const link = (o: Partial<ChainLink> = {}): ChainLink => ({ from: 'windmill@1', to: 'bakery@2', fromAt: A, toAt: B, good: 'flour', steps: 12, share: 1, rate: 0.1, cart: false, made: 1.5, carried: 1.5, ...o });
-const prod = (k: string, at: number, waiting = 0): Producer => ({ key: k, kind: k.split('@')[0] as Producer['kind'], at, rate: 0.3, staffed: true, worker: A, waiting });
+const prod = (k: string, at: number, waiting = 0): Producer => ({ key: k, kind: k.split('@')[0] as Producer['kind'], at, rate: 0.3, staffed: true, waiting });
 
 function town() {
   const terrain = flatTerrain(3);

@@ -701,13 +701,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         startJob('fishing'); // the mend is paid in gold
         continue;
       }
-      // Her lamp oil (she cannot cast off without it), bought once.
-      const kitLack = (['oil'] as const).find((p) => !e.kit[p]);
-      if (kitLack) {
-        if (e.fitOut(kitLack)) say(`fitted out: ${kitLack}`);
-        else startJob('fishing');
-        continue;
-      }
       if (relitAt === null && trip === 'home') {
         // Out to the wreck: seen on the way, dived on.
         say('sailing to the wreck');

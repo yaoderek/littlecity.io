@@ -88,13 +88,13 @@ describe('prepared scenes', () => {
     const sky = skyNow((boot.state.sky as { phase: number }).phase);
     expect(['dawn', 'day']).toContain(sky.part);
     const { e, frames } = open(boot);
-    const why = JSON.stringify({ people: e.people, homes: e.homes, producers: e.producers().map((p) => `${p.kind}:${p.worker === null ? 'shut' : 'open'}`) });
+    const why = JSON.stringify({ people: e.people, homes: e.homes, producers: e.producers().map((p) => `${p.kind}:${p.staffed ? 'open' : 'shut'}`) });
     // (Slice 03b) No Flag to raise: its people and earning stall finish chapter 2, so the town is in chapter 3.
     expect(e.chapter, why).toBe(3);
     expect(e.people, why).toBeGreaterThanOrEqual(18);
     expect(e.producers().some((p) => p.kind === 'stall' && p.staffed && p.rate > 0), why).toBe(true);
     // (Home 12) Every place works the moment it stands: none shut, whatever the people.
-    const shut = e.producers().filter((p) => p.worker === null && p.kind !== 'route');
+    const shut = e.producers().filter((p) => !p.staffed && p.kind !== 'route');
     expect(shut, why).toEqual([]);
     for (const kind of ['shop', 'windmill', 'wheat-field', 'orchard'] as const) expect(e.producers().some((p) => p.kind === kind), `${kind} ${why}`).toBe(true);
     // Ripe bubbles at more than one size.
@@ -127,7 +127,7 @@ describe('prepared scenes', () => {
     expect(market).toBe(true);
     frames(30);
     expect(e.people).toBeGreaterThan(sizesPeople);
-    expect(e.producers().filter((p) => p.kind !== 'route').every((p) => p.staffed && p.worker !== null), JSON.stringify(e.producers().map((p) => `${p.kind}:${p.worker}`))).toBe(true);
+    expect(e.producers().filter((p) => p.kind !== 'route').every((p) => p.staffed), JSON.stringify(e.producers().map((p) => `${p.kind}:${p.staffed}`))).toBe(true);
   });
 
   test('voyage: chapter 3, the boat mended at her berth, 1,200 gold, a wreck found and not salvaged', () => {

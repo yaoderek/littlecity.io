@@ -5,21 +5,19 @@ import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
-import { type BigDayKind, type Empire, type Gathering, type Good, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS } from '../../lights-api';
+import { type BigDayKind, type Empire, type Gathering, type Good, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
-import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
+import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
 import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import type { Found } from './gold';
-import { wantsOf } from './happiness';
 import { col, eaten, type HomeGoods } from './goods';
 import { offered, type OfferFacts } from './offer';
-import { workDoors } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
 import { type Reach, reachOf } from './reach';
-import { EATEN, FIRST_DUSK, IN_BLOCKS, STOCK } from './tuning';
+import { FIRST_DUSK, IN_BLOCKS, STOCK } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
@@ -152,24 +150,13 @@ export function installHome(ctx: Ctx): void {
   goods.offered = (thing) => offered(thing, offerFacts());
   function restaff(): void {
     // Every place works (Home 12; was Hands wanted): every producer of each of her towns is worked from the
-    // moment it stands, whatever the people. Its drawn worker comes from the nearest lived-in home of its own town
-    // (./staff.ts `workDoors`). The taught trades (woodcutter, fisher, gatherer) are hands added, as before.
+    // moment it stands, whatever the people (Platform 26: no worker of its own is found or drawn). The taught trades
+    // (woodcutter, fisher, gatherer) are hands added, as before.
     const n = Math.max(1, ctx.homeTownsAt.length);
     const peopleIn = new Array<number>(n).fill(0);
     // The homes fill in the order they were built, every one of them (Home 12c).
-    const filled = reach.filled();
-    const lived = new Set<number>();
-    for (const [id, k] of filled) {
-      peopleIn[ctx.houseTown.get(id) ?? 0]! += k;
-      if (k > 0) lived.add(id);
-    }
-    const doorOf = new Map<string, CellKey>();
-    for (let t = 0; t < n; t++) {
-      const fs = ctx.found.filter((p) => (ctx.producerTown.get(p.key) ?? 0) === t);
-      const hs = ctx.homeList.filter((h) => (ctx.houseTown.get(h.id) ?? 0) === t);
-      for (const [k, d] of workDoors(fs, hs, ctx.walks, lived)) doorOf.set(k, d);
-    }
-    const staffed = new Set<string>(doorOf.keys());
+    for (const [id, k] of reach.filled()) peopleIn[ctx.houseTown.get(id) ?? 0]! += k;
+    const staffed = new Set<string>(ctx.found.map((p) => p.key));
     const at = new Map<string, CellKey>(ctx.found.map((p) => [p.key, p.at]));
     const kindOf = new Map<string, ProducerKind>(ctx.found.map((p) => [p.key, p.kind]));
     // What arrives where: a made good (loaves) is worth only as much as its own input (flour) reaches its maker.
@@ -218,32 +205,10 @@ export function installHome(ctx: Ctx): void {
     const homesNow = eatenNow(staffed, kindOf);
     const today = Math.floor(s.played / TOWN_DAY);
     const happyIn = new Array<number>(n).fill(START_HAPPINESS);
-    const wantsIn: Record<Want, number | null>[] = [];
-    for (let t = 0; t < n; t++) {
-      const foods = new Set<string>();
-      for (const l of ctx.links) if ((FOODS as readonly string[]).includes(l.good) && (ctx.producerTown.get(l.to) ?? 0) === t) foods.add(l.good);
-      const market = ctx.found.some((p) => staffed.has(p.key) && (ctx.producerTown.get(p.key) ?? 0) === t && (p.kind === 'stall' || p.kind === 'inn'));
-      // Big days: a harvest supper doubles the food the next town day; a show meets fun for the rest of its day;
-      // a wedding lifts happiness until the next town day (Round A, proposal 4).
-      const kinds = foods.size + (market ? 1 : 0);
-      const w = wantsOf(ctx.countsIn[t] ?? ctx.counts, peopleIn[t]!, s.big.supperFeeds === today ? kinds * 2 : kinds, s.raided);
-      if (s.big.showDay === today && w.fun !== null) w.fun = 1;
-      wantsIn.push(w);
-      happyIn[t] = Math.min(100, townHappiness(homesNow, t) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
-    }
+    // A wedding lifts happiness until the next town day (Round A, proposal 4).
+    for (let t = 0; t < n; t++) happyIn[t] = Math.min(100, townHappiness(homesNow, t) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
     const all = peopleIn.reduce((a, b) => a + b, 0);
     ctx.happiness = all > 0 ? Math.round(peopleIn.reduce((a, p, t) => a + p * happyIn[t]!, 0) / all) : happyIn[0]!;
-    ctx.wants = { food: null, green: null, fun: null, pride: null, safety: null };
-    for (const want of WANTS) {
-      let sum = 0;
-      let weight = 0;
-      wantsIn.forEach((w, t) => {
-        if (w[want] === null) return;
-        sum += w[want]! * Math.max(1, peopleIn[t]!);
-        weight += Math.max(1, peopleIn[t]!);
-      });
-      ctx.wants[want] = weight > 0 ? sum / weight : null;
-    }
     ctx.townHappy = happyIn;
     ctx.townPeople = peopleIn;
     const factorOf = (key: string) => happinessFactor(happyIn[ctx.producerTown.get(key) ?? 0]!);
@@ -257,7 +222,7 @@ export function installHome(ctx: Ctx): void {
       const base = p.kind === 'stall' && !bonus.has(p.key) ? 0 : p.base;
       const r = on ? (base + (bonus.get(p.key) ?? 0)) * factorOf(p.key) * (marketDay ? BIG.marketMultiplier : 1) : 0;
       ctx.rate += r;
-      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null, waiting: on ? (ctx.waiting.get(p.key) ?? 0) : 0 };
+      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, waiting: on ? (ctx.waiting.get(p.key) ?? 0) : 0 };
     });
     // A friendly town's route pays a steady rate (no workers of the player's: her crew sails it).
     const shore = ctx.landingAt();
@@ -265,22 +230,22 @@ export function installHome(ctx: Ctx): void {
       if (stanceOf(ctx.townOf(t.id).standing) !== 'friendly' || shore === null) continue;
       const r = RATE.route * f;
       ctx.rate += r;
-      ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+      ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true });
     }
     // A ship of the player's on a route to a friendly town (Stage 4): nearly three good stalls, growing with standing.
     for (const sh of s.ships) {
       if (sh.state !== 'route' || sh.route === null || shore === null) continue;
       const r = SHIP_ROUTE.rate * (ctx.townOf(sh.route).standing / STANDING.friendly) * f;
       ctx.rate += r;
-      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true });
     }
     // (World 08) A guarded place she has taken pays a steady rate, shown in her gold a second (no coin: ../places).
     for (const p of shore === null ? [] : takenOf(ctx)) {
       ctx.rate += TAKEN.rate;
-      ctx.list.push({ key: `place@${p.id}`, kind: 'route', at: shore!, rate: TAKEN.rate, staffed: true, worker: null });
+      ctx.list.push({ key: `place@${p.id}`, kind: 'route', at: shore!, rate: TAKEN.rate, staffed: true });
     }
     // The rock fisher is a worker of the town, earning through the stall she feeds.
-    if (s.taught.fisher) ctx.list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true, worker: s.taught.fisher.home });
+    if (s.taught.fisher) ctx.list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true });
     // Blocks before gold (Home 02): the town earns nothing until it knows gold (a seller stands, gold is held).
     ideas.notice();
     if (!goldKnown()) {
@@ -771,14 +736,6 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     get happiness() {
       return ctx.happiness;
-    },
-    get wants() {
-      return ctx.wants;
-    },
-    // Home 03: the old callers' want (a good lacking at some home, else the green).
-    get lowestWant(): Want | null {
-      if (home.goods.homes.some((h) => h.goods.size < EATEN.goods)) return 'food';
-      return home.goods.homes.some((h) => !h.green) ? 'green' : null;
     },
     // Home 03b's boat, kept on the API: nobody is carried and no home is unreached (Home 12c).
     embark: (n) => home.reach.embark(n),

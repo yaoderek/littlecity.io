@@ -91,7 +91,7 @@ describe('gold', () => {
     expect(stall).toBeDefined();
     // (Home 12) Nobody lives here yet, and it works at once: no worker is waited for.
     expect(stall!.staffed).toBe(true);
-    expect(stall!.worker).not.toBeNull();
+    expect(stall!.staffed).toBe(true);
     const at = play(e, FIRST_BOAT + 2);
     expect(e.people).toBeGreaterThan(0);
     const fed = e.producers().find((p) => p.kind === 'stall')!;

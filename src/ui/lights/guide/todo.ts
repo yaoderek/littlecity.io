@@ -226,7 +226,7 @@ export const STOPS: readonly TodoStop[] = [
   },
 ];
 
-const BOAT_PICTURE: Readonly<Record<string, TodoPicture>> = { pier: { icon: 'dock' }, mend: { icon: 'mend' }, oil: { icon: 'torch' }, 'cast-off': { boat: true } };
+const BOAT_PICTURE: Readonly<Record<string, TodoPicture>> = { pier: { icon: 'dock' }, mend: { icon: 'mend' }, 'cast-off': { boat: true } };
 
 /** (Sea 16) The first boat's steps as stops, from the rules' own list (./boat.ts `boatLog`): its name, its gold, done or not. */
 export function boatStops(f: Facts): TodoStop[] {

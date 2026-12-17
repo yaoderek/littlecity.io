@@ -103,7 +103,6 @@ describe("Firstlight's scene", () => {
     expect(r.look).toMatchObject({ x: lying.x, z: lying.z, on: 'boat' });
     expect(r.up).toBeUndefined(); // the helm not taken: the offer shows
     expect(e.gold).toBe(1000);
-    expect(e.kit).toEqual({ oil: true });
     expect(e.relightBlock(me.id)).toBeNull();
     expect(e.relight(me.id)).not.toBeNull();
     expect(contentOf(e, firstlight)!.state()).toBe('lit');

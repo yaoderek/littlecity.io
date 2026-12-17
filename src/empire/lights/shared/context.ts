@@ -9,10 +9,9 @@ import type { CellKey, EdgeKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from '../../light';
-import type { BigDayKind, ChainLink, EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Power, Producer, SparGrant, SpecialPiece, Town, Trade, Want } from '../../lights-api';
+import type { BigDayKind, ChainLink, EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Power, Producer, SparGrant, SpecialPiece, Town, Trade } from '../../lights-api';
 import type { Link } from '../home/chains';
 import type { Found } from '../home/gold';
-import type { WantCounts } from '../home/happiness';
 import type { Home, Walks } from '../home/staff';
 import type { YardGrowAt, YardPiece } from '../sea/yard';
 import type { Cost, Spent } from './blocks';
@@ -46,11 +45,10 @@ export interface Ctx {
   ownerKey: string;
   /** Stage 4: the shipyards standing. (Sea 24) `slip`: its tier (1–5, ../sea/yard.ts), what a ship needs (SHIPS[kind].slip); `grow`: where its next tier goes. */
   yardList: { key: string; at: CellKey; slip: number; grow?: YardGrowAt | null; pieces?: readonly YardPiece[] }[];
-  /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's wants, people, happiness. */
+  /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's people and happiness. */
   homeTownsAt: { id: string; x: number; z: number; flag: CellKey }[];
   houseTown: Map<number, number>;
   producerTown: Map<string, number>;
-  countsIn: WantCounts[];
   townHappy: number[];
   townPeople: number[];
   /** Loads waiting at each producer's door or counter (Stage 4). */
@@ -81,8 +79,6 @@ export interface Ctx {
   links: ChainLink[];
   rate: number;
   happiness: number;
-  wants: Record<Want, number | null>;
-  counts: WantCounts;
   // Time: `play` counts only by its differences; the first tick of a session anchors it.
   lastPlay: number | null;
   lastNow: number | null;

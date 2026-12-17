@@ -82,14 +82,13 @@ describe("Sea's prepared scenes", () => {
     e.setWater((x, z) => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && h[x + z * EMPIRE_SIZE] === 0);
     return e;
   };
-  // (Slice 04) The mend comes first, where she lies on the sand, her oil aboard with it: then her pier, then casting off.
+  // (Slice 04) The mend comes first, where she lies on the sand: then her pier, then casting off.
   it('boat-pier: chapter 3, the boat mended on the sand, no Dock standing, 250 gold and Blocks for a pier; the pier is the step', () => {
     const { r, state } = opened(boatPier);
     const e = booted(r, state);
     expect(e.boat.pier).toBe(false);
     expect(e.chapter).toBe(3);
     expect(e.boat.repaired).toBe(true);
-    expect(e.kit).toEqual({ oil: true });
     expect(e.gold).toBe(250);
     expect(e.blocks).toBeGreaterThanOrEqual(3);
     expect(docksOf(r)).toHaveLength(0);
@@ -104,7 +103,6 @@ describe("Sea's prepared scenes", () => {
     expect(e.boat.repaired).toBe(false);
     expect(e.gold).toBe(250);
     expect(docksOf(r)).toHaveLength(3);
-    expect(e.kit).toEqual({ oil: false });
   });
 
   it('duel-two: the duel, and a second sloop on her port quarter on open water', () => {

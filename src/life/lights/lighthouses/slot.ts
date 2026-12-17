@@ -9,11 +9,10 @@
 //
 // From then on the plain drawing steps aside for that number and no other: ./plain.show.ts draws nothing of the
 // price at its foot, and (with `tower: true`) the finds' own tower is not drawn there. Its `show` is told what
-// to draw each time anything of it changes: its state, what has been set down, what is still owed (and once
+// to draw each time anything of it changes: its state or the side it is seen from (and once
 // when it first comes in sight; `null` when it is out of sight or the game is put away). Two drawings for one
 // number is a mistake and throws, as two claims on a number do in the rules.
 import type { LifeStage } from '@/life/api';
-import type { Paid } from './price';
 
 /** A lighthouse as its drawing is told it. */
 export interface LighthouseSeen {
@@ -21,10 +20,6 @@ export interface LighthouseSeen {
   id: string;
   /** dead: nothing set down yet. contested: its price is being paid. lit. */
   state: 'dead' | 'contested' | 'lit';
-  /** What has been carried up and set down so far. */
-  given: Paid;
-  /** What it still wants carried out (nothing left: only its gold stands between it and its light). */
-  owed: Paid;
   /** Its tower's foot, and the yaw from there toward its landing (the side she lies off, where things are set down). */
   foot: { x: number; y: number; z: number };
   front: number;
@@ -41,7 +36,7 @@ export interface LighthouseDrawing {
    * pill stands clear. Without it the plain tower's are taken.
    */
   lamp?: { bowl: number; top: number };
-  /** Draw it so (called when it first comes in sight and each time its state, what is given or what is owed changes); null: take it away. */
+  /** Draw it so (called when it first comes in sight and each time its state or its side changes); null: take it away. */
   show(seen: LighthouseSeen | null, stage: LifeStage): void;
 }
 
@@ -68,7 +63,7 @@ export function drawingOf(n: number): LighthouseDrawing | null {
  */
 export function tell(told: Map<number, string>, n: number, seen: LighthouseSeen | null, stage: LifeStage, plain: (seen: LighthouseSeen | null) => void): boolean {
   const claim = drawingOf(n);
-  const key = `${claim ? 'own' : 'plain'}|${seen ? `${seen.state}|${JSON.stringify(seen.given)}|${JSON.stringify(seen.owed)}|${seen.front.toFixed(2)}` : 'unseen'}`;
+  const key = `${claim ? 'own' : 'plain'}|${seen ? `${seen.state}|${seen.front.toFixed(2)}` : 'unseen'}`;
   if (told.get(n) === key) return false;
   told.set(n, key);
   if (claim) {
