@@ -15,5 +15,6 @@ export default defineScene({
   up: (lc) => {
     lc.sea?.takeHelm();
     sealifeSoon('pod');
+    sealifeSoon('flyers');
   },
 });

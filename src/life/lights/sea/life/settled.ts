@@ -244,8 +244,9 @@ function draw(stage: LifeStage, name: KindName, r: Resident, h: InstanceHandle[]
       const a = ph + s.t * 0.45;
       const x = r.x + Math.sin(a) * 1.1, z = r.z + Math.sin(a * 2) * 0.55;
       const dx = Math.cos(a) * 1.1, dz = Math.cos(a * 2) * 1.1;
-      h[0]!.setMatrix(place(x, SEA_Y + 0.03, z, Math.atan2(dx, dz), 1, 1, 1, M));
-      h[0]!.setParams(0.6);
+      h[0]!.setMatrix(place(x, SEA_Y + 0.03, z, Math.atan2(dx, dz), 1.5, 1, 1.5, M));
+      // A glint now and then as the school turns.
+      h[0]!.setParams(0.85 + 0.15 * Math.max(0, Math.sin(t * 1.3 + ph)));
       return;
     }
     case 'seal': {

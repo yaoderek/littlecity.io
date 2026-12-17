@@ -25,7 +25,8 @@ import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { capFor, rough } from '@/life/lights/view';
 import { arc, clamp01, easeIn, easeInOut, easeOut } from '@/life/motion/ease';
-import { fly, place } from '@/life/motion/pose';
+import { fly, mulInto, place } from '@/life/motion/pose';
+import { compose, rotationX, translation } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import lines from './sealife.lines';
 import { dolphinMesh, flukesMesh, flyingFishMesh, spoutMesh, underMesh, whaleMesh } from './sealife.meshes';
@@ -34,6 +35,9 @@ import { dropSettled, drawSettled, HIDDEN, hideSettled, makeSettled, settledCoun
 import { watersOf, type Waters } from './waters';
 
 const M = new Array<number>(16).fill(0);
+const M2 = new Array<number>(16).fill(0);
+/** Where the flukes join the body in the whale's own frame, lying flat behind it (a breach draws them with it). */
+const TAIL = compose(translation(0, -0.17, -2.35), rotationX(-Math.PI / 2));
 
 /** The pod: how it comes, stays and goes (seconds, columns). */
 export const POD = {
@@ -111,6 +115,8 @@ interface Whale {
   yaw: number;
   breach: boolean;
   rings: number;
+  /** The way from her to it: its flukes are raised broadside to her as it sounds. */
+  away: number;
 }
 
 // ── flying fish ──
@@ -169,10 +175,10 @@ export function sealifeNow(stage: LifeStage): { pod: number; riding: boolean; wh
 }
 
 /** Asked for by a prepared scene: the next pod, whale or flight comes at once where the water suits it. */
-const soon = new Set<'pod' | 'whale' | 'flyers'>();
+const soon = new Set<'pod' | 'whale' | 'breach' | 'flyers'>();
 
 /** (Prepared scenes) The next pod, whale or flight comes at once, if the water suits it (a pod even with her lying still). */
-export function sealifeSoon(what: 'pod' | 'whale' | 'flyers'): void {
+export function sealifeSoon(what: 'pod' | 'whale' | 'breach' | 'flyers'): void {
   soon.add(what);
 }
 
@@ -310,7 +316,7 @@ function startPod(st: State, b: { x: number; z: number }, forced = false): void 
 
 // ── the whale ──
 
-function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number }): boolean {
+function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number }, breach = false): boolean {
   const [fx, fz] = forward(b.yaw);
   for (let i = 0; i < 12; i++) {
     const side = rand(st.seed, 'sealife', 'whale-side', st.whales, i) < 0.5 ? -1 : 1;
@@ -320,9 +326,9 @@ function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const x = b.x + dx * dist, z = b.z + dz * dist;
     if (!w.water(x, z) || w.band(x, z) !== 'deep' || !w.open(x, z, 4)) continue;
-    // It swims across her way, the same way she goes, a little off it.
-    const yaw = b.yaw + side * 0.5;
-    st.whale = { t: 0, x, z, yaw, breach: st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach, rings: 0 };
+    // It swims across her bow's line, so she sees it side on: its long back, its flukes, a breach's whole length.
+    const yaw = b.yaw - side * 1.35;
+    st.whale = { t: 0, x, z, yaw, breach: breach || (st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach), rings: 0, away: Math.atan2(x - b.x, z - b.z) };
     st.whales++;
     const empire = empireOf(st.stage);
     const rules = empire ? contentOf(empire, sealife) : null;
@@ -363,8 +369,9 @@ function drawWhale(st: State, dt: number): void {
     const y = SEA_Y - 2.6 * WHALE.size + rise * 3.6 * WHALE.size;
     if (k > 0.02) ring(1, wh.x, wh.z, 0.9, 2.2, 1.6);
     if (k > 0.97) ring(2, x + fx * 1.2, z + fz * 1.2, 1.6, 2.6, 2.2);
-    h.body.setMatrix(k < 1 ? fly(x, y, z, wh.yaw, pitch, roll, WHALE.size, M) : HIDDEN);
-    h.flukes.setMatrix(HIDDEN);
+    const body = fly(x, y, z, wh.yaw, pitch, roll, WHALE.size, M);
+    h.body.setMatrix(k < 1 ? body : HIDDEN);
+    h.flukes.setMatrix(k < 1 ? mulInto(M2, body, TAIL) : HIDDEN);
     const sp = clamp01((t - 3.2) / 1.4);
     h.spout.setMatrix(sp > 0 && sp < 1 ? place(x + fx * 1.2, SEA_Y, z + fz * 1.2, 0, 1.6 + sp * 1.4, 0.7 + sp * 0.5, 1.6 + sp * 1.4, M) : HIDDEN);
     h.spout.setParams(0.55 * (1 - sp));
@@ -392,7 +399,7 @@ function drawWhale(st: State, dt: number): void {
   if (fk > 0 && fk < 1) {
     const up = fk < 0.4 ? easeOut(fk / 0.4) : fk < 0.65 ? 1 : 1 - easeIn((fk - 0.65) / 0.35);
     const lean = -0.5 + 0.8 * fk;
-    h.flukes.setMatrix(fly(tail.x + fx * fk * 0.8, SEA_Y - 1.25 * S + up * 1.35 * S, tail.z + fz * fk * 0.8, wh.yaw, lean, 0, S, M));
+    h.flukes.setMatrix(fly(tail.x + fx * fk * 0.8, SEA_Y - 1.25 * S + up * 1.35 * S, tail.z + fz * fk * 0.8, wh.away, lean, 0, S, M));
     if (fk > 0.95) ring(2, tail.x + fx * 0.8, tail.z + fz * 0.8, 0.45, 1.7, 1.4);
   } else h.flukes.setMatrix(HIDDEN);
   if (t > WHALE.show) st.whale = null;
@@ -451,7 +458,7 @@ function drawFlyers(st: State, w: Waters, dt: number): void {
     // Up out of the water quickly, a long low glide, down.
     const y = SEA_Y + 0.05 + f.high * Math.min(1, k * 5, (1 - k) * 3);
     const yaw = Math.atan2(f.vx, f.vz);
-    f.h.setMatrix(fly(f.x, y, f.z, yaw, k < 0.2 ? 0.35 : k > 0.75 ? -0.25 : 0, Math.sin(f.t * 9) * 0.08, 1.35, M));
+    f.h.setMatrix(fly(f.x, y, f.z, yaw, k < 0.2 ? 0.35 : k > 0.75 ? -0.25 : 0, Math.sin(f.t * 9) * 0.08, 1.7, M));
   }
 }
 
@@ -535,10 +542,12 @@ export default defineSystem<State>({
     // The whale.
     if (!st.whale) {
       if (w.band(b.x, b.z) === 'deep') st.whaleWait += dt;
-      if (soon.delete('whale')) st.whaleWait = st.whaleDue = 1;
+      if (soon.has('whale') || soon.has('breach')) st.whaleWait = st.whaleDue = 1;
       if (st.whaleWait >= st.whaleDue) {
         st.whaleWait = 0;
-        st.whaleDue = startWhale(st, w, b) ? between(st.seed, WHALE.again, 'whale', st.whales) : 4;
+        const breach = soon.delete('breach');
+        soon.delete('whale');
+        st.whaleDue = startWhale(st, w, b, breach) ? between(st.seed, WHALE.again, 'whale', st.whales) : 4;
       }
     }
     drawWhale(st, dt);

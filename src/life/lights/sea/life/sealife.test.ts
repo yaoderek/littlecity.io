@@ -65,8 +65,8 @@ describe('the sea life’s scenes', () => {
     expect(near(w, 'puffins', v.x, v.z)).toBeGreaterThan(0);
   }, 240_000);
 
-  test('deep-whale: deep open water at her and off her bow, where a whale may rise', () => {
-    const { v, w } = boot('deep-whale');
+  test.each(['deep-whale', 'whale-breach'])('%s: deep open water at her and off her bow, where a whale may rise', (id) => {
+    const { v, w } = boot(id);
     expect(w.band(v.x, v.z)).toBe('deep');
     let room = 0;
     for (let a = 0; a < 24; a++) {
