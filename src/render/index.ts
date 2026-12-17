@@ -2662,6 +2662,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     render(signals: Signals) {
       // Packed: nothing is drawn, and nothing waited for, until the first frame's shaders are built.
       if (!shadersReady()) return;
+      // (Sea 26, Platform 28) The helm chart's picture read back, if the card is done with it: first, before this frame draws.
+      chartWin?.begin(renderer);
       // A style value changed (the tuning panel, the gallery's sliders): redraw the town with it,
       // whether or not anyone calls setTown again.
       if (shape && styleVersion() !== seenStyle) {
@@ -3087,8 +3089,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           markList = marksOfMask(mistMask);
         }
         wm.pass.stepFor(MAP_PAINT_MS);
-        // (Sea 26) The helm's small chart, from the same painting, when it was asked for.
-        chartWin?.step(renderer, wm.pass);
+        // (Sea 26) The helm's small chart, from the same painting, when it was asked for. (Platform 28: drawn in a
+        // corner of the page's own buffer when this frame's picture will cover it all after: the 3D view, no map.)
+        chartWin?.step(renderer, wm.pass, flatPass === null && (lens !== null || flatFade(mapSw.k) <= 0));
       }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(mapSw.k);

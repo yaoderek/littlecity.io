@@ -128,7 +128,10 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   nTag.textContent = lines.line('chart.north');
   el.append(disc, nTag);
   parent.appendChild(el);
-  const mg = map.getContext('2d');
+  // (Platform 28) The painting comes as a bitmap made on the graphics card, shown as it is (no copy, no pixels read).
+  const mg = map.getContext('bitmaprenderer');
+  /** The painting came bottom row first: shown turned over. */
+  let flipped = false;
   const g = marks.getContext('2d');
 
   // The map's drawings, painted once at the screen's sharpness (a 32 box each, in a row).
@@ -160,9 +163,10 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     const her = src.her();
     const span = (CHART.reach * 2 * P) / S;
     src.view.chart?.({ x: her.x, z: her.z, span, px: P * dpr, css: PX_A_COLUMN }, (p) => {
-      if (!mg) return;
+      if (!mg) return p.bitmap.close();
       if (map.width !== p.px) map.width = map.height = p.px;
-      mg.putImageData(new ImageData(p.data, p.px, p.px), 0, 0);
+      mg.transferFromImageBitmap(p.bitmap);
+      flipped = p.flipped;
       painted = { x: p.x, z: p.z };
       map.classList.add('lc-helm-chart-on');
     });
@@ -187,7 +191,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, S, S);
     // The painting slides and turns under the rim (a transform: nothing is painted again for it).
-    if (painted) map.style.transform = pictureTransform(painted.x, painted.z, her.x, her.z, yaw);
+    if (painted) map.style.transform = pictureTransform(painted.x, painted.z, her.x, her.z, yaw) + (flipped ? ' scaleY(-1)' : '');
     const at = (x: number, z: number): [number, number] => {
       const [sx, sy] = onChart(x - her.x, z - her.z, yaw);
       return [R + sx, R + sy];
