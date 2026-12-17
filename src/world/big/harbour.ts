@@ -4,9 +4,9 @@
 // water-based. Have a C-shaped bay, and that should be where you crash: you crash on the beach next to the C-shaped
 // bay." So, drawn here on its own grid (as the old home landmass was drawn from the island generator):
 //
-//   the bay      a big round bay (about 30 across) cut into the island's outer shore, its mouth narrower than its
-//                middle (about 17 across, a galleon's room and more): the land curls round it in a C, a headland at
-//                each horn. Its shores run straight along a grid line for a stretch on every side (a superellipse),
+//   the bay      a big round bay (33 to 36 across, 23 to 26 deep) cut into the island's outer shore, its mouth
+//                narrower than its middle (14 to 17 across and a little aslant, a galleon's room and more): the land
+//                curls round it in a C, a headland at each horn. Its shores run straight along a grid line for a stretch on every side (a superellipse),
 //                so a shipyard's slip and quay fit off them; a band of sand at the lowest level runs all round it.
 //   the island   a wide, gently rising island round the bay, about 80 to 90 across: flat (the lowest level) round the
 //                camp and the bay, a terrace or two further off, higher ground only toward its far end (a hill),
