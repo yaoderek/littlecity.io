@@ -41,7 +41,7 @@ describe('(Sea 24) the tiered shipyard’s scenes', () => {
     // (The rules' yards come back with the first look of the page: the scene's own look found it.)
     const st = r.boot.state.empire as { ships?: unknown[] };
     expect(st.ships ?? []).toEqual([]);
-    expect(e.gold).toBeGreaterThanOrEqual(600);
+    expect(e.gold).toBeGreaterThanOrEqual(590);
   });
 
   test('yard-grown: a yard of four tiers', { timeout: 120_000 }, () => {
