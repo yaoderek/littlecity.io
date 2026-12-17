@@ -25,6 +25,10 @@
 // How it stands: the walls, bastions, towers and spire are marble (stone) on land, or houses on marble; every arch is
 // one or two columns from something solid (the gantries cross one-column streets, the gates' lintels three columns),
 // so nothing grows a post it was not built with. The plateau, the terraces and the breakwater are land.
+//
+// (Its stone is coursed in bands every third level, its quays' and works' sheds two high: every mass of one tone is
+// under three levels, so none is taken for a castle's keep. A city of a hundred and fifty keeps made the castles'
+// search, src/rules/life/castle.lib.ts, cost seconds a minute while she was near.)
 
 import type { Wonder } from '@/world/big/wonders';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
@@ -56,7 +60,7 @@ const MANOR = 4, COPPER = 5, TUDOR = 3;
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 2;
+export const version = 3;
 
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 /** The land's level: sea, the breakwater with its mouth, the lagoon, the quay, two terraces and the plateau. */
@@ -91,7 +95,7 @@ function build(): Wonder {
   const bastion = (cx: number, cz: number, rad: number, to: number, color: number): void => {
     each(Math.floor(cx - rad), Math.floor(cz - rad), Math.ceil(cx + rad), Math.ceil(cz + rad), (x, z) => {
       if (Math.hypot(x - cx, z - cz) > rad + 0.01 || b.ground(x, z) === 0) return;
-      for (let y = b.ground(x, z); y < to; y++) stone(x, y, z, y === to - 1 ? COPE : (to - y) % 4 === 0 ? KEEP : color);
+      for (let y = b.ground(x, z); y < to; y++) stone(x, y, z, y === to - 1 ? COPE : (to - y) % 3 === 0 ? KEEP : color);
     });
     const gx = Math.round(cx), gz = Math.round(cz);
     // Merlons on its rim (every other column), the cannon on its middle.
@@ -127,7 +131,7 @@ function build(): Wonder {
         const k = GATE_TOP - y;
         // A stage of arches under the coping, banded every four, arrow slits read as arches up its corners.
         if (edge && k >= 2 && k <= 4 && (x + z) % 2 === 0) put('arch', x, y, z, KEEP);
-        else stone(x, y, z, y === GATE_TOP - 1 ? COPE : k % 5 === 0 ? COPE : STONE[3]);
+        else stone(x, y, z, y === GATE_TOP - 1 ? COPE : k % 3 === 0 ? COPE : STONE[3]);
       }
       if (edge && (x + z) % 2 === 0) stone(x, GATE_TOP, z, STONE[3]);
     });
@@ -167,8 +171,8 @@ function build(): Wonder {
       for (let y = Math.max(from, b.ground(x, z)); y < to; y++) {
         const up = y - from;
         if (y === to - 1) stone(x, y, z, COPE);
-        else if (face && !corner && hw > 1 && up % 4 !== 0 && up > 1 && (x + z + k) % 2 === 0) put('arch', x, y, z, KEEP);
-        else stone(x, y, z, corner ? STONE[3] : up % 4 === 0 ? COPE : KEEP);
+        else if (face && !corner && hw > 1 && up % 3 !== 0 && up > 1 && (x + z + k) % 2 === 0) put('arch', x, y, z, KEEP);
+        else stone(x, y, z, up % 3 === 0 ? COPE : corner ? STONE[3] : KEEP);
       }
       // Battlements round each stage's walk, beyond the next stage.
       const next = SPIRE[k + 1]?.[0] ?? -1;
@@ -256,8 +260,8 @@ function build(): Wonder {
       for (; y < h; y++) {
         for (const [x, z] of cells) {
           const up = y - PLATEAU;
-          if (edgeMid(x, z) && up % 5 !== 0 && up % 5 !== 4) put('arch', x, y, z, KEEP);
-          else stone(x, y, z, up % 5 === 0 ? COPE : stoneC);
+          if (edgeMid(x, z) && up % 3 !== 0) put('arch', x, y, z, KEEP);
+          else stone(x, y, z, up % 3 === 0 ? COPE : stoneC);
         }
       }
       for (const [x, z] of cells) {
@@ -267,7 +271,7 @@ function build(): Wonder {
     } else {
       // Iron-framed: stone to near its top, then an open frame of iron pillars, a gantry deck across it, a roof above.
       const frame = h - 5;
-      for (; y < frame; y++) for (const [x, z] of cells) stone(x, y, z, (y - PLATEAU) % 6 === 0 ? COPE : stoneC);
+      for (; y < frame; y++) for (const [x, z] of cells) stone(x, y, z, (y - PLATEAU) % 3 === 0 ? COPE : stoneC);
       for (const [x, z] of cells) if (!mid(x, z) && !edgeMid(x, z)) for (let k = frame; k < h; k++) put('pillar', x, k, z, KEEP);
       for (const [x, z] of cells) if (mid(x, z) || edgeMid(x, z)) put('arch', x, frame + 2, z, KEEP);
       for (const [x, z] of cells) if (!mid(x, z) && !edgeMid(x, z)) attempt(() => styledAt(b, x, h, z, COPPER, 2));
@@ -294,7 +298,7 @@ function build(): Wonder {
     if (works(x, z)) {
       const c = chim.find((q) => q.x === x && q.z === z);
       if (c) for (let y = h; y < c.top; y++) put('tower', x, y, z, y >= c.top - 2 ? KEEP : STONE[3]);
-      else for (let y = h; y < h + 3; y++) stone(x, y, z, STONE[1]);
+      else for (let y = h; y < h + 2; y++) stone(x, y, z, STONE[1]);
       return;
     }
     const pick = roll();
@@ -302,7 +306,7 @@ function build(): Wonder {
       // The quay: warehouses of stone, stalls and the odd crane's post.
       if (pick < 0.1) return void put('stall', x, h, z);
       if (pick < 0.16) return void put('tree', x, h, z);
-      for (let y = h; y < h + 2 + (pick < 0.5 ? 1 : 0); y++) stone(x, y, z, STONE[(Math.floor(deg(x, z) / 24) % 2) + 1]!);
+      for (let y = h; y < h + 2; y++) stone(x, y, z, STONE[(Math.floor(deg(x, z) / 24) % 2) + 1]!);
       return;
     }
     if (pick < 0.06) return void put('tree', x, h, z);

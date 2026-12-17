@@ -4,7 +4,7 @@
 //
 // Squadrons. Each sails a route as the Grey Court's patrols do, in formation (an ironclad leads), every ship a foe
 // (`claimFoes`) that the duel fires for and that it moves itself. `walls` steams round the city's outer wall, just
-// outside it; `anchorage` runs up and down the lane west of it. Their guns reach further than anything at sea (ironclad
+// outside it; `anchorage` runs up and down the water east of the Iron Hills. Their guns reach further than anything at sea (ironclad
 // 21, turret ship 23; hers 15) and hit harder (`power`: hits a ball that strikes her), so she must bring her fleet.
 //
 // A fight. A squadron sees her when a ship of hers comes within FLEET.sight of one of its ships inside its waters;
@@ -74,7 +74,7 @@ export const FLEET = {
   /** The world's squadrons: a route of points (a loop), a berth (where it mends), ships by kind. */
   squadrons: [
     { id: 'walls', route: round(60, [200, 250, 300, 340, 20, 70, 120, 160]), berth: [CITY.x + 57, CITY.z + 2], ships: ['ironclad', 'turret', 'ironclad', 'turret'] },
-    { id: 'anchorage', route: [[782, 290], [782, 504]], berth: [CITY.x + 57, CITY.z + 2], ships: ['ironclad', 'turret', 'turret'] },
+    { id: 'anchorage', route: [[978, 300], [978, 486]], berth: [CITY.x + 57, CITY.z + 2], ships: ['ironclad', 'turret', 'turret'] },
   ] as readonly { id: string; route: readonly (readonly [number, number])[]; berth: readonly [number, number]; ships: readonly IronKind[] }[],
 } as const;
 

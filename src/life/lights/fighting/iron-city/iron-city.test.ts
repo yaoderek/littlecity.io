@@ -16,6 +16,7 @@ import cityScene, { HER_FLEET } from './iron-city.scene';
 import fleetScene from './iron-fleet.scene';
 import breachScene from './iron-breach.scene';
 import lightScene, { IRON_LIGHT } from './iron-light.scene';
+import farScene from './iron-far.scene';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -65,11 +66,11 @@ describe('the Iron City’s guns', () => {
 
 describe('the Iron City’s scenes', () => {
   test('they open as the shell opens them: her upgraded fleet at the helm by the city, set up as each says', () => {
-    for (const sc of [cityScene, fleetScene, breachScene, lightScene]) {
+    for (const sc of [cityScene, fleetScene, breachScene, lightScene, farScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       expect(r.look, sc.id).toMatchObject({ on: 'boat' });
       const d = Math.hypot(r.look.x - 856, r.look.z - 440);
-      expect(d, sc.id).toBeLessThan(130);
+      expect(d, sc.id).toBeLessThan(sc === farScene ? 170 : 130);
       const saved = JSON.parse(JSON.stringify(r.boot.state.empire)) as { ships: { kind: string }[]; content: Record<string, Record<string, unknown>>; gold?: number };
       expect(saved.ships.map((s) => s.kind).sort(), sc.id).toEqual([...HER_FLEET].sort());
       const bag = saved.content['iron-city'] as { boom?: boolean } | undefined;
