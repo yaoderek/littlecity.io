@@ -446,14 +446,25 @@ vec3 seaWild(vec3 c, vec2 xz){
     rough = max(rough, p.w * (1.0 - smoothstep(p.z * 0.5, p.z, length(xz - p.xy))));
   }
   if (rough > 0.001) {
-    vec2 dir = vec2(0.844, 0.537);
-    float ph = dot(xz, dir) * 0.62 - uTime * 1.15 + n2(xz * 0.06) * 3.0;
-    float crest = sin(ph) * 0.75 + sin(ph * 1.9 + n2(xz * 0.13) * 2.0) * 0.25;
-    c = mix(c, c * (uSeaDeep / uSea), rough * 0.55);
-    c *= 1.0 + rough * 0.16 * crest;
-    float cap = smoothstep(0.62, 0.92, crest) * smoothstep(0.42, 0.62, n2(xz * vec2(0.55, 0.9) + vec2(uTime * 0.12, 0.0)));
-    float streak = smoothstep(0.7, 0.95, n2(vec2(dot(xz, vec2(-dir.y, dir.x)) * 0.35, ph * 0.5))) * smoothstep(-0.2, 0.5, crest) * 0.5;
-    gWildFoam = max(gWildFoam, rough * max(cap, streak) * fade(0.4));
+    vec2 dir = vec2(0.844, 0.537), across = vec2(-dir.y, dir.x);
+    float along = dot(xz, dir), aside = dot(xz, across);
+    // (The crests bend and wander a little along their length, as swells do.)
+    float ph = along * 0.5 - uTime * 1.1 + n2(xz * 0.045) * 3.5 + sin(aside * 0.08) * 1.2;
+    float sw = sin(ph);
+    float crest = pow(0.5 + 0.5 * sw, 3.0), trough = pow(0.5 - 0.5 * sw, 2.0);
+    c = mix(c, c * (uSeaDeep / uSea), rough * 0.6);
+    c *= 1.0 - rough * 0.32 * trough;
+    c = mix(c, c * 1.32, rough * 0.55 * crest);
+    // White water breaking along the face of each crest, in ragged lengths; spindrift streaked along the wind.
+    float front = sin(ph - 0.45);
+    // (Each length a tapered stroke along its crest, about four columns long; one in two of them breaking.)
+    float wave = floor(ph / 6.2831853);
+    float seg = aside * 0.24 + wave * 3.1, su = fract(seg);
+    float on = step(0.5, h1(vec2(floor(seg), wave)));
+    float taper = sin(su * 3.14159);
+    float brk = on * (1.0 - smoothstep(0.0, 0.035 + 0.09 * taper * taper, 1.0 - front)) * smoothstep(0.15, 0.4, taper);
+    float streak = smoothstep(0.74, 0.92, n2(vec2(aside * 0.9, along * 0.12 - uTime * 0.3))) * 0.4 * (0.35 + 0.65 * crest);
+    gWildFoam = max(gWildFoam, rough * max(brk, streak) * fade(0.4));
     gWildCalm = 1.0 - rough * 0.6;
   }
   // Whirlpools: the water turning round and in, the bowl darkening to its eye.
@@ -465,27 +476,34 @@ vec3 seaWild(vec3 c, vec2 xz){
     if (d >= p.z) continue;
     float u = 1.0 - d / p.z;
     float a = atan(v.y, v.x);
-    // The bowl: lit on its far wall from the light's side, shaded on the near, deepest at the eye.
-    float bowl = u * u;
+    // The bowl: the water sinking toward the eye, darker and deeper blue the further down, its far wall catching the
+    // light and its near wall in shade; the eye itself a deep indigo hole.
+    float bowl = smoothstep(0.0, 1.0, u);
     float side = dot(normalize(v + vec2(1e-4)), normalize(uLight.xz + vec2(1e-4)));
-    c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.0, 0.6, u) * 0.75);
-    c *= 1.0 - 0.28 * bowl * side - 0.1 * bowl;
+    vec3 deep = uSeaDeep * vec3(0.5, 0.55, 0.78);
+    c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.0, 0.45, u) * 0.8);
+    c = mix(c, deep, pow(bowl, 1.3) * 0.85);
+    c *= 1.0 - 0.35 * bowl * bowl * side;
     float eyeR = max(1.3, p.z * 0.075);
-    float eye = 1.0 - smoothstep(eyeR * 0.55, eyeR * 1.9, d);
-    c = mix(c, uSeaDeep * vec3(0.22, 0.24, 0.42), eye * 0.92);
-    // Foam arms winding in (log spirals), turning; a second, finer set turning faster near the eye.
+    float eye = 1.0 - smoothstep(eyeR * 1.1, eyeR * 2.9, d);
+    c = mix(c, uSeaDeep * vec3(0.13, 0.15, 0.3), eye);
+    // Foam arms winding in (log spirals), turning; a second, finer set turning faster near the eye. They tighten as
+    // they near it and fade out at the rim into the sea.
     float turn = p.w * uTime;
-    float arm1 = fract((a + turn * 0.55) * 3.0 / 6.2831853 + log(d + 0.7) * 0.9 * p.w + n2(xz * 0.35) * 0.18);
-    float arm2 = fract((a + turn * 1.3) * 5.0 / 6.2831853 + log(d + 0.4) * 1.6 * p.w + n2(xz * 0.7) * 0.12);
-    float w1 = 0.05 + 0.13 * u, w2 = 0.04 + 0.08 * u;
-    float f1 = 1.0 - smoothstep(0.0, w1, min(arm1, 1.0 - arm1) - 0.02);
-    float f2 = 1.0 - smoothstep(0.0, w2, min(arm2, 1.0 - arm2) - 0.015);
-    float broken = smoothstep(0.3, 0.6, n2(vec2(a * 3.0 + turn * 0.8, d * 0.8)));
-    float arms = max(f1 * (0.55 + 0.45 * broken), f2 * smoothstep(0.35, 0.8, u) * broken * 0.8);
-    // Foam thickest in the turning middle; none at the rim (it fades into the sea) or down the eye.
-    float body = smoothstep(0.02, 0.3, u) * (1.0 - eye);
+    float wind = log(d + 0.8);
+    float arm1 = fract((a + turn * 0.5) * 4.0 / 6.2831853 + wind * 1.35 * p.w + n2(xz * 0.3) * 0.16);
+    float arm2 = fract((a + turn * 1.2) * 7.0 / 6.2831853 + wind * 2.1 * p.w + n2(xz * 0.6) * 0.1);
+    float w1 = 0.06 + 0.16 * u, w2 = 0.05 + 0.1 * u;
+    float f1 = 1.0 - smoothstep(0.0, w1, min(arm1, 1.0 - arm1) - 0.025);
+    float f2 = 1.0 - smoothstep(0.0, w2, min(arm2, 1.0 - arm2) - 0.02);
+    float broken = smoothstep(0.25, 0.55, n2(vec2(a * 2.5 + turn * 0.6, d * 0.7)));
+    float arms = max(f1 * (0.6 + 0.4 * broken), f2 * smoothstep(0.3, 0.75, u) * broken * 0.85);
+    // Foam thickest in the turning middle; thin at the rim (it fades into the sea), none down the eye.
+    float body = smoothstep(0.0, 0.35, u) * (1.0 - eye);
     // The lip of the eye: a ring of white water churning round it.
-    float lip = (1.0 - smoothstep(0.0, eyeR * 0.6, abs(d - eyeR * 1.55))) * (0.6 + 0.4 * n2(vec2(a * 4.0 + turn * 2.0, 0.0)));
+    float lip = (1.0 - smoothstep(0.0, eyeR * 0.5, abs(d - eyeR * 3.0))) * (0.65 + 0.35 * n2(vec2(a * 4.0 + turn * 2.0, 0.0)));
+    // The water between the arms: streaked along the turn, a little paler on the lit wall.
+    c = mix(c, c * 1.25, (1.0 - smoothstep(0.0, 0.5, min(arm1, 1.0 - arm1))) * 0.35 * body * max(side, 0.0));
     gWildFoam = max(gWildFoam, max(arms * body, lip) * fade(0.25));
     gWildCalm = min(gWildCalm, smoothstep(0.08, 0.0, u));
   }

@@ -237,7 +237,9 @@ export default defineRules<Bag, RoughSea>({
     };
     wildBy.set(ctx, (x, z) => ({ rough: roughAt(x, z), storm: stormAt(x, z) }));
 
-    const home = (): { x: number; z: number } | null => (ctx.firstHome === null ? null : { x: keyX(ctx.firstHome), z: keyZ(ctx.firstHome) });
+    /** Home: the landing's fire (else the first home). */
+    const home = (): { x: number; z: number } | null =>
+      s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : ctx.firstHome === null ? null : { x: keyX(ctx.firstHome), z: keyZ(ctx.firstHome) };
     const begin = (her: { x: number; z: number }, patch: RoughPatchNow | null, at: { x: number; z: number } | null): void => {
       const px = patch ? patch.x : her.x, pz = patch ? patch.z : her.z;
       const x = at ? at.x : her.x + (px - her.x) * STORM.toward, z = at ? at.z : her.z + (pz - her.z) * STORM.toward;

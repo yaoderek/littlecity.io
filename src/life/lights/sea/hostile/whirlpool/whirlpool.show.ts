@@ -25,7 +25,7 @@ import lines from './whirlpool.lines';
 import whirlpool, { eyeOf, POOL, WHIRLPOOLS, type Whirlpool, type Whirlpools, type WhirlpoolTold } from './whirlpool.rules';
 
 /** Spray drawn round the nearest whirlpool within VIEW columns of the view: fans at two rings, a burst every `burst` seconds. */
-export const SHOWN = { view: 140, fans: 9, burst: 0.75, near: 14, say: 4.5 } as const;
+export const SHOWN = { view: 140, fans: 6, burst: 0.75, near: 14, say: 4.5 } as const;
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
@@ -46,7 +46,7 @@ interface State {
 
 /** The ring a fan rides (columns from the eye) and its angular speed (radians a second, + as the water goes: anticlockwise from above). */
 function ringOf(p: Whirlpool, k: number): { d: number; w: number } {
-  const d = k === 0 ? eyeOf(p) * 1.8 : p.r * 0.42;
+  const d = k === 0 ? eyeOf(p) * 3 : p.r * 0.42;
   const u = 1 - d / p.r;
   return { d, w: (POOL.swirl * u ** 1.1) / d };
 }
@@ -65,7 +65,7 @@ export default defineSystem<State>({
     st.fx ??= new Fx(st.stage);
     st.fx.step(dt);
     if (st.fans.length === 0) {
-      for (let i = 0; i < SHOWN.fans * 2; i++) st.fans.push(st.stage.spawnMesh(sprayMesh(), HIDDEN));
+      for (let i = 0; i < SHOWN.fans; i++) st.fans.push(st.stage.spawnMesh(sprayMesh(), HIDDEN));
       warmHits(st.fx);
     }
     // The water: every whirlpool told to the sea's shader (it draws only what is on the screen).
@@ -78,14 +78,14 @@ export default defineSystem<State>({
     const p = n && n.d <= SHOWN.view ? n.pool : null;
     st.fans.forEach((h, i) => {
       if (!p) return h.setMatrix(HIDDEN);
-      const ring = ringOf(p, i < SHOWN.fans ? 0 : 1);
-      const j = i % SHOWN.fans;
+      const ring = ringOf(p, 0);
+      const j = i;
       // (Anticlockwise from above is toward a smaller atan2(z, x): the current's own way, ./whirlpool.rules.ts.)
-      const a = (j / SHOWN.fans) * Math.PI * 2 + (i < SHOWN.fans ? 0 : 0.35) - ring.w * st.t;
+      const a = (j / SHOWN.fans) * Math.PI * 2 - ring.w * st.t;
       const x = p.x + Math.cos(a) * ring.d, z = p.z + Math.sin(a) * ring.d;
       // Facing along the current, thrown up and falling in a slow breath of its own.
       const yaw = Math.atan2(Math.sin(a), -Math.cos(a));
-      const s = (i < SHOWN.fans ? 1.7 : 1.15) * (0.75 + 0.35 * Math.sin(st.t * 1.6 + j * 2.1));
+      const s = 2.6 * (0.7 + 0.3 * Math.sin(st.t * 1.6 + j * 2.1));
       h.setMatrix(place(x, SEA_Y - 0.08, z, yaw, s * 1.4, s, s * 1.2, st.m));
     });
     if (p) {
@@ -94,7 +94,7 @@ export default defineSystem<State>({
         st.burstIn = SHOWN.burst;
         const k = st.bursts++;
         const a = k * 2.39996 - st.t * ringOf(p, 0).w;
-        const d = eyeOf(p) * (1.6 + (k % 3) * 0.35);
+        const d = eyeOf(p) * (2.7 + (k % 3) * 0.4);
         splashAt(st.fx, st.stage, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 1.05 + (k % 4) * 0.12);
       }
     }

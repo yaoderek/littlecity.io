@@ -9,7 +9,7 @@ import { helmScene } from '@/life/lights/fighting/foes/grey-navy/grey-patrol.sce
 import roughSea, { ROUGH } from './rough-sea.rules';
 
 /** The patch the scenes lie in (ROUGH.anchors), and where in it she is laid (columns off its middle). */
-export const ROUGH_SCENE = { patch: 1, off: { x: -6, z: 4 } } as const;
+export const ROUGH_SCENE = { patch: 2, off: { x: -6, z: 4 } } as const;
 
 /** Her ships at the helm in the heart of rough water, a patch held there at its fullest: the look, or null. */
 export function inRough(kit: SceneKit, id: string, kinds: readonly string[]): { her: { x: number; z: number; heading: number }; look: SceneKit['look'] } | null {
