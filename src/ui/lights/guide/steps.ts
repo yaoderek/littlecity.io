@@ -16,15 +16,13 @@ import { HALF_HOUR } from './half-hour';
 import type { YardPart } from './yard-plan';
 import type { BreadPart } from './bread-plan';
 import firstSale from './first-sale.lines';
-import firstSteps from './first-steps.lines';
 import start from './start.lines';
-import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
 /** (Slice 04) `dock`: she has clicked her dock. */
 /** (Slice 04b) `almanac`: she has opened the Almanac; `almanac-more`: opened it with an orchard standing; `mend`: the mend asked for (its mission or the hammer clicked). */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed';
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'asks' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -37,7 +35,6 @@ export interface Facts {
   homes: number;
   /** The first night: 0 before it, 0–1 through it, 1 from its dawn. */
   night: number;
-  spars: number;
   /** Blocks the player has put down so far. */
   placed: number;
   /** Discoveries the town has made so far (kept with the save), and how many of them are the first shapes (a second Block set beside or on top). */
@@ -63,16 +60,8 @@ export interface Facts {
   ripe: boolean;
   /** The town's pencilled suggestion is on the screen. */
   pencil: boolean;
-  /**
-   * Home 05d: the boat promised on the first night (src/life/lights/shore/promised.rules.ts): `coming` by night
-   * and until she is at anchor, `waits` at anchor for a roof, `landing` as she comes in, `kept` for the rest
-   * of that morning. Null: no boat was promised, or the morning is over.
-   */
-  promised: PromisedPhase | null;
   /** The sky's dusk is on (the first evening, before the first night falls). */
   dusk: boolean;
-  /** A spar's hand is offered on the sand (the first night). */
-  sparHand: boolean;
   boat: { repaired: boolean; cost: number; pier?: boolean };
   beaconPrice: number;
   atHelm: boolean;
@@ -82,8 +71,6 @@ export interface Facts {
   /** (Fighting 03b) What is said of a raid now (the warning, the shore's line till the keel, the end line), or null. */
   raidSaid: string | null;
   gun: boolean;
-  /** Goods are carried, none by handcart. */
-  carriedOnFoot: boolean;
   yards: number;
   ships: number;
   /** A cog lies idle and a friendly town has no route. */
@@ -120,7 +107,7 @@ export interface Facts {
 /** Where the hand points: a thing of the interface (a soft ring), or a thing in the town (the small arrow). */
 export type Target =
   | { ui: string }
-  /** A button that floats over the town (a spar's hand, a job's hand, the boat's wheel): the arrow over it. */
+  /** A button that floats over the town (a job's hand, the boat's wheel): the arrow over it. */
   | { over: string }
   /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
@@ -128,7 +115,7 @@ export type Target =
   /** (Slice 04) `dock`: her dock's head; `part`: the shipyard's next part's squares, pale on the ground. */
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
   /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'cart' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' };
 
 export interface Step {
   id: string;
@@ -175,32 +162,7 @@ export type CardStop = 'sale' | 'block' | 'people';
 export function cardStop(_f: Facts): CardStop | null {
   return null;
 }
-const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
 const needPeople = (f: Facts, n: number): boolean => f.people < n;
-
-/**
- * (Home 06a4) The first dawn waits for the lantern's note to be read (src/life/lights/shore/runon.ts
- * `holdDawn`): true while that note is still owed in the first night, or is on the screen and has not been
- * up long enough to read. Read and passed, or up for READ seconds with nobody tapping it on, the dawn is
- * free to be called (a note left standing never keeps the night).
- */
-export function dawnWaits(f: Pick<Facts, 'chapter' | 'night'>, p: Progress): boolean {
-  if (f.chapter > 1 || f.night <= 0 || f.night >= 1 || p.taught.has('lantern')) return false;
-  return p.showing !== 'lantern' || p.shownFor < READ;
-}
-
-/**
- * The promised boat as the guide speaks of her (Home 05d), from the rules' word (`waits` at anchor, `kept`
- * once her people are counted) and the town's (how she is drawn): still on her way to her anchor nothing is
- * said of her; her people going ashore nothing is said of boats. (Home 06a) Once the rules have her people
- * ashore she is landing only while a skiff is still coming in or they are stepping off (`stepping`): her lamp
- * is not let go until she is far out and the last of them is through a door, and on a shore a long walk from
- * the homes that was over a minute with "They have a roof now." never said.
- */
-export function promisedSaid(phase: 'waits' | 'kept', drawn: string | null, stepping: boolean): Facts['promised'] {
-  if (drawn === 'landing' && (phase === 'waits' || stepping)) return 'landing';
-  return phase === 'waits' && drawn !== 'anchor' ? 'coming' : phase;
-}
 
 /** The people chapter 2 and chapter 5 ask for (the rules' FIRST_SETTLERS and CH5.people). */
 const PEOPLE_2 = 12;
@@ -233,36 +195,9 @@ export const STEPS: readonly Step[] = [
     text: (f) => start.line(f.inHand === 'house' ? 'start.house' : 'start.house-pick'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'spot' }] : [item('house')]),
   },
-  {
-    // (Only while a spar's hand is offered: the arrow always has something to point at.)
-    id: 'night',
-    chapter: 1,
-    kind: 'do',
-    goal: true,
-    when: (f) => firstNight(f) && f.spars > 0 && f.sparHand,
-    done: (f) => f.seen.has('spar') || f.chapter > 1,
-    text: () => firstSteps.line('first-steps.night'),
-    // (Never the fire itself: a tap on it in the night throws one of the player's blocks on.)
-    point: () => [{ over: '[data-ui="spar-hand"]' }],
-  },
-  {
-    // Home 05: after the third spar a lantern shows far out on the water (src/life/lights/shore/lantern.system.ts).
-    id: 'lantern',
-    chapter: 1,
-    kind: 'read',
-    when: (f) => firstNight(f) && f.spars <= 2,
-    text: () => firstSteps.line('first-steps.lantern'),
-  },
-  {
-    id: 'night-low',
-    chapter: 1,
-    kind: 'read',
-    when: (f) => firstNight(f) && f.seen.has('spar'),
-    text: () => t('Each spar brings something out of the dark. Nothing is lost if it burns low.'),
-  },
   // ── 2, 3. (Slice 04) The first half hour: a stall, something for it to sell, the boat mended, her dock, the
-  // shipyard part by part, a ship, the helm (./half-hour.ts). The first night's steps above stay for a player who
-  // lets the dusk come before her roof; nothing else of the old opening is asked.
+  // shipyard part by part, a ship, the helm (./half-hour.ts). (Platform 29: the first night asks nothing: its spars
+  // and the boat they promised are cut.) Nothing else of the old opening is asked.
   ...HALF_HOUR,
 
   // ── 4. Not alone ──
@@ -304,14 +239,6 @@ export const STEPS: readonly Step[] = [
   },
 
   // ── 5. The town works ──
-  {
-    id: 'cart',
-    chapter: 5,
-    kind: 'read',
-    when: (f) => f.chapter >= 5 && f.carriedOnFoot,
-    text: () => t('A handcart needs a paved lane. Lay Path from the maker to the seller.'),
-    point: () => [{ world: 'cart' }],
-  },
   {
     id: 'cog',
     chapter: 5,
@@ -460,7 +387,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     people: 0,
     homes: 0,
     night: 0,
-    spars: 5,
     placed: 0,
     found: 0,
     shapes: 0,
@@ -475,9 +401,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     plot: null,
     goldShown: false,
     blockPrice: 10,
-    promised: null,
     dusk: false,
-    sparHand: true,
     boat: { repaired: false, cost: 20 },
     beaconPrice: 400,
     atHelm: false,
@@ -485,7 +409,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     raid: false,
     raidSaid: null,
     gun: false,
-    carriedOnFoot: false,
     yards: 0,
     ships: 0,
     cogToSend: false,

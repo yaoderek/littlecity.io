@@ -315,11 +315,8 @@
   "Sail there": "开船过去",
   "Relight: {gold} gold": "重新点燃：{gold} 金币",
   "Sail the boat beside it to relight it.": "把船停到它旁边才能重新点燃。",
-  "Throw a block on": "丢一块方块进去",
-  "Throw a block on the fire: it burns bright all night": "往火里丢一块方块：它会整夜烧得旺旺的",
   "Build up the fire for {gold} gold: its light reaches further": "花{gold}金币把火烧大：火光照得更远",
   "Next": "下一条",
-  "Each spar brings something out of the dark. Nothing is lost if it burns low.": "每根木杆都会从黑暗里引来点什么。火小了也不会有损失。",
   "Chapter 2: Staying. People must eat.": "第二章：留下来。人总得吃饭。",
   "A boat! People come to settle when there are empty homes.": "有船来了！有空房子，就会有人来安家。",
   "No empty homes, so no boat comes. Add House blocks.": "没有空房子，所以没有船来。再放些房子方块。",
@@ -339,7 +336,6 @@
   "A trader will come to your shore. Keep the town earning until she does.": "会有商人来到你的岸边。在那之前，让小镇继续赚钱。",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "强盗会从迷雾里出来。在岸边放一门大炮。",
   "Chapter 5: The town works. It does what you did by hand.": "第五章：小镇运转起来。你亲手做过的事，它自己会做。",
-  "A handcart needs a paved lane. Lay Path from the maker to the seller.": "手推车要走铺好的路。从做东西的地方铺小路到卖东西的地方。",
   "Tap the shipyard to lay down a ship.": "点造船厂，开工造一艘船。",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "点造船厂，派你的柯克船去友好的小镇：稳定的金币收入。",
   "The town needs a shipyard. The logbook shows how to make one.": "小镇需要一座造船厂。航海日志里有建造方法。",
@@ -348,9 +344,6 @@
   },
   "Chapter 6: Across the water. They will come for you.": "第六章：渡海而去。他们会来找你。",
   "Chapter 7: The Great Light. Rebuild it, and the mist lifts.": "第七章：大灯塔。把它重建起来，迷雾就会散去。",
-  "The fire held through the night: +{n} blocks": {
-    "other": "火撑过了整夜：+{n}个方块"
-  },
   "No blocks left: fell a tree, discover a building, or buy some": "方块用完了：砍一棵树、发现一座建筑，或者买一些",
   "{n} blocks": {
     "other": "{n} 个方块"
@@ -371,7 +364,6 @@
   "No friendly town to trade with yet": "还没有可以做买卖的友好城镇",
   "Trade with {town}": "和{town}做买卖",
   "She cannot trade there now": "她现在不能去那里做买卖",
-  "Throw this spar on the fire": "把这根木杆丢进火里",
   "Bought": "已买下",
   "Sold": "已卖出",
   "Go fishing while she is here: the catch is hers": "趁她还在，去钓鱼吧：钓到的归她",
@@ -407,10 +399,7 @@
   "The roof is up. Night is coming: see it through by the fire": "屋顶搭好了。夜晚要来了：守在火边熬过去",
   "Keep the fire in till morning": "让火一直烧到天亮",
   "Morning: get a roof up": "天亮了：快搭个屋顶",
-  "The fire is burning low: tap a spar on the sand": "火快灭了：点沙滩上的一根木杆",
-  "The fire is burning low: tap it to throw a block on": "火快灭了：点一下火，丢一块方块进去",
   "Get a roof up by the fire before morning": "天亮前在火边搭个屋顶",
-  "Keep the fire in: tap a spar on the sand to throw it on": "别让火灭了：点沙滩上的木杆，把它丢进火里",
   "See off a raid, or mend after it": "击退一次袭击，或在袭击后修补",
   "{n} more people, and get a stall earning": {
     "other": "再来{n}个人，再让摊位赚钱"

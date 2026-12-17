@@ -22,8 +22,8 @@ function see(e: Empire, build: (b: TownBuilder) => void) {
   return t;
 }
 
-/** The places of the player's (not a route or a rock fisher). */
-const places = (e: Empire) => e.producers().filter((p) => p.kind !== 'route' && p.kind !== 'fisher');
+/** The places of the player's (not a route). */
+const places = (e: Empire) => e.producers().filter((p) => p.kind !== 'route');
 const why = (e: Empire) => JSON.stringify({ people: e.people, homes: e.homes, places: places(e).map((p) => `${p.kind}:${p.staffed ? 'on' : 'shut'}:${p.rate.toFixed(3)}`) });
 
 /** The first town laid in the order a player builds it, ten places and more: orchards, Stalls, fields, Windmills, a bakery. */
@@ -73,13 +73,18 @@ describe('every place works and pays the moment it stands (Home 12)', () => {
   });
 
 
-  test('a hand is still lent with every place at work: the places take nobody from home', () => {
+  test('(Platform 29) a tree is felled where she clicks, its Block at once, with every place at work', () => {
     const e = known(0);
     see(e, tenPlaces);
     play(e, 240);
-    const hs = e.hands();
-    expect(hs.length, why(e)).toBeGreaterThan(0);
-    expect(e.lend(hs[0]!.key), why(e)).not.toBeNull();
+    const trees = e.fellable();
+    expect(trees.length, why(e)).toBeGreaterThan(0);
+    const blocks = e.blocks;
+    expect(e.fell(trees[0]!)).toEqual({ blocks: 1 });
+    expect(e.blocks).toBe(blocks + 1);
+    // A sapling now: not felled again until it is a tree.
+    expect(e.fellable()).not.toContain(trees[0]);
+    expect(e.fell(trees[0]!)).toBeNull();
   });
 });
 

@@ -67,7 +67,7 @@ describe('prepared scenes', () => {
   });
 
   // (Slice 04) The roof ends chapter 1 and the first night with it: no spars are offered once a house stands.
-  test('night: one house, the night just fallen; its roof has ended chapter 1, so no spars wait on the sand', () => {
+  test('night: one house, the night just fallen; its roof has ended chapter 1', () => {
     const boot = scene('night');
     const sky = skyNow((boot.state.sky as { phase: number }).phase);
     expect(sky.part).toBe('night');
@@ -76,11 +76,8 @@ describe('prepared scenes', () => {
     expect(e.chapter).toBe(2);
     expect(e.homes).toBeGreaterThanOrEqual(1);
     expect(e.people).toBeGreaterThanOrEqual(1);
-    expect(e.spars).toBe(0);
     expect(e.night).toBe(1);
-    expect(e.glow).toBe(1);
     frames(10);
-    expect(e.feedSpar()).toBeNull();
   });
 
   test('town: all of Round A in one place', () => {
@@ -107,25 +104,16 @@ describe('prepared scenes', () => {
     expect(e.fire.price).not.toBeNull();
     expect(e.gold).toBeGreaterThanOrEqual(e.fire.price!);
     expect(e.gold).toBeGreaterThanOrEqual(e.blockPrice(1));
-    // One more tree and one more fish teaches each trade. (Slice 03b: no Flag is held; the Flag is cut.)
-    const a = Object.fromEntries(e.apprentices().map((x) => [x.trade, x]));
-    expect(a.woodcutter!.of - a.woodcutter!.done).toBe(1);
-    expect(a.fisher!.of - a.fisher!.done).toBe(1);
+    // (Slice 03b: no Flag is held; the Flag is cut.)
     expect(e.specials().some((s) => (s.piece as string) === 'flag')).toBe(false);
     // A settlers' boat due soon; an empty home for her.
     expect(e.homes).toBeGreaterThan(e.people);
     expect(e.boatDue).not.toBeNull();
     expect(e.boatDue!).toBeGreaterThan(5);
     expect(e.boatDue!).toBeLessThanOrEqual(25);
-    // The market within two minutes, and the boat's settler moving in (Home 12: she opens nothing; all work).
+    // The boat's settler moving in (Home 12: she opens nothing; all work). (Platform 29: no market day.)
     const sizesPeople = e.people;
-    let market = false;
-    for (let s = 0; s < 120 && !market; s += 2) {
-      frames(2);
-      market = e.bigDays().some((b) => b.kind === 'market');
-    }
-    expect(market).toBe(true);
-    frames(30);
+    frames(40);
     expect(e.people).toBeGreaterThan(sizesPeople);
     expect(e.producers().filter((p) => p.kind !== 'route').every((p) => p.staffed), JSON.stringify(e.producers().map((p) => `${p.kind}:${p.staffed}`))).toBe(true);
   });

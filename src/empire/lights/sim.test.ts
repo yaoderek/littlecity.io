@@ -60,8 +60,10 @@ describe('pacing, chapter 3', () => {
     }
   });
 
-  test('a Lighthouse is affordable within five minutes of the beacon', () => {
-    for (const r of ch3) expect(r.lighthouseAt! - r.relitAt!, `${r.kind} seed ${r.seed}`).toBeLessThanOrEqual(5);
+  // (Platform 29) Six minutes, was five: the model player's chapter 3 gold came partly from the taught rock fisher's
+  // doubled hand fishing and the first night's barrel and chest, all cut (it waited 3.6 minutes on seeds 1 to 8).
+  test('a Lighthouse is affordable within six minutes of the beacon', () => {
+    for (const r of ch3) expect(r.lighthouseAt! - r.relitAt!, `${r.kind} seed ${r.seed}`).toBeLessThanOrEqual(6);
   });
 
   test('never stuck through chapter 3', () => {

@@ -321,11 +321,8 @@
   "Sail there": "Oraya yelken aç",
   "Relight: {gold} gold": "Yeniden yak: {gold} altın",
   "Sail the boat beside it to relight it.": "Yeniden yakmak için tekneyi yanına yanaştır.",
-  "Throw a block on": "Bir blok at",
-  "Throw a block on the fire: it burns bright all night": "Ateşe bir blok at: bütün gece parlak yanar",
   "Build up the fire for {gold} gold: its light reaches further": "{gold} altına ateşi büyüt: ışığı daha uzağa ulaşır",
   "Next": "Sonraki",
-  "Each spar brings something out of the dark. Nothing is lost if it burns low.": "Her direk karanlıktan bir şey getirir. Ateş azalsa da hiçbir şey kaybolmaz.",
   "Chapter 2: Staying. People must eat.": "Bölüm 2: Kalmak. İnsanların yemesi gerek.",
   "A boat! People come to settle when there are empty homes.": "Bir tekne! Boş evler olunca insanlar yerleşmeye gelir.",
   "No empty homes, so no boat comes. Add House blocks.": "Boş ev yok, bu yüzden tekne gelmiyor. Ev blokları ekle.",
@@ -345,7 +342,6 @@
   "A trader will come to your shore. Keep the town earning until she does.": "Kıyına bir tüccar gelecek. O gelene kadar kasaban kazanmayı sürdürsün.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Sisin içinden yağmacılar çıkacak. Kıyıya bir Top yerleştir.",
   "Chapter 5: The town works. It does what you did by hand.": "Bölüm 5: Kasaba çalışıyor. Senin elle yaptığını artık o yapıyor.",
-  "A handcart needs a paved lane. Lay Path from the maker to the seller.": "El arabası döşeli bir yol ister. Üretenden satana Yol döşe.",
   "Tap the shipyard to lay down a ship.": "Bir gemi kızağa koymak için tersaneye dokun.",
   "Tap the shipyard and send your cog to a friendly town: steady gold.": "Tersaneye dokun ve kokanı dost bir kasabaya gönder: düzenli altın.",
   "The town needs a shipyard. The logbook shows how to make one.": "Kasabaya bir tersane gerek. Seyir defteri nasıl yapılacağını gösterir.",
@@ -354,9 +350,6 @@
   },
   "Chapter 6: Across the water. They will come for you.": "Bölüm 6: Suyun ötesi. Senin için gelecekler.",
   "Chapter 7: The Great Light. Rebuild it, and the mist lifts.": "Bölüm 7: Büyük Işık. Onu yeniden kur, sis kalkar.",
-  "The fire held through the night: +{n} blocks": {
-    "other": "Ateş bütün gece dayandı: +{n} blok"
-  },
   "No blocks left: fell a tree, discover a building, or buy some": "Blok kalmadı: bir ağaç kes, bir yapı keşfet ya da biraz satın al",
   "{n} blocks": {
     "one": "{n} blok",
@@ -378,7 +371,6 @@
   "No friendly town to trade with yet": "Henüz ticaret yapacak dost kasaba yok",
   "Trade with {town}": "{town} ile ticaret yap",
   "She cannot trade there now": "Şu an orada ticaret yapamaz",
-  "Throw this spar on the fire": "Bu direği ateşe at",
   "Bought": "Alındı",
   "Sold": "Satıldı",
   "Go fishing while she is here: the catch is hers": "O buradayken balığa çık: av onun",
@@ -414,10 +406,7 @@
   "The roof is up. Night is coming: see it through by the fire": "Çatı kuruldu. Gece geliyor: ateşin başında geçir",
   "Keep the fire in till morning": "Sabaha kadar ateşi söndürme",
   "Morning: get a roof up": "Sabah oldu: bir çatı kur",
-  "The fire is burning low: tap a spar on the sand": "Ateş sönüyor: kumdaki bir direğe dokun",
-  "The fire is burning low: tap it to throw a block on": "Ateş sönüyor: bir blok atmak için ateşe dokun",
   "Get a roof up by the fire before morning": "Sabaha kadar ateşin yanına bir çatı kur",
-  "Keep the fire in: tap a spar on the sand to throw it on": "Ateşi söndürme: kumdaki bir direğe dokunup ateşe at",
   "See off a raid, or mend after it": "Bir baskını püskürt ya da ardından onar",
   "{n} more people, and get a stall earning": {
     "other": "{n} kişi daha, bir de bir tezgâhı kazandır"

@@ -5,8 +5,6 @@
 // the page, whose first look then paid a Discovery in gold before the first sale.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { loadContentRules } from '@/empire/lights/shared/content';
-import promisedRules from '@/life/lights/shore/promised.rules';
-import { contentOf } from '@/empire/lights/shared/content';
 import { setMapSize } from '@/core/grid';
 import { readyBoot } from '@/app/lights-ready';
 import { runLights, skyNow } from '@/app/lights';
@@ -54,7 +52,7 @@ function open(scene: string, seed: number) {
 }
 
 describe.each([7, 1, 12])('ready=settlers, seed %i', (seed) => {
-  test('the first morning, a boat promised: a home empty for her people: she is sent for, and the promise is kept with a roof for each', () => {
+  test('the first morning, a home empty: a boat is sent for it, a roof for each of her people', () => {
     const { e, play, part, taught } = open('settlers', seed);
     const why = JSON.stringify({ people: e.people, homes: e.homes, due: e.boatDue });
     expect(['dawn', 'day']).toContain(part());
@@ -65,12 +63,11 @@ describe.each([7, 1, 12])('ready=settlers, seed %i', (seed) => {
     expect(taught).toContain('chapter-2');
     expect(taught).toContain('sail');
     expect(taught).not.toContain('homes');
-    // The boat that was promised is sent for at the page's first turn (a home stands empty for her people),
-    // and the promise is kept: everyone with a roof, nobody roofless.
-    const phase = (): unknown => contentOf(e, promisedRules)?.phase();
-    play(20, () => phase() === 'kept');
-    expect(phase(), why).toBe('kept');
-    expect(e.people, why).toBeGreaterThanOrEqual(3);
+    // A boat comes for the empty home (Platform 29: none was promised by the first night's fire): everyone with a
+    // roof, nobody roofless.
+    const was = e.people;
+    play(40, () => e.people > was);
+    expect(e.people, why).toBeGreaterThan(was);
     expect(e.people).toBeLessThanOrEqual(e.homes);
   });
 });

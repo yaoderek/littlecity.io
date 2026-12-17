@@ -4,20 +4,20 @@ import { describe, expect, test } from 'vitest';
 import { edgeKey, key } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import { createEmpire } from '../lights-api';
-import { coinOf, happinessFactor } from './empire';
+import { coinOf } from './empire';
+import { plainRates } from './home/rules';
 import { fedStalls, knowingGold, play, played, town } from './testing';
-import { BOAT_EVERY, BOAT_MAX, COIN_SUMS, FIRST_BOAT, RATE, SPECIAL, WRECK_BLOCKS } from './tuning';
+import { BOAT_EVERY, BOAT_MAX, COIN_SUMS, FIRST_BOAT, RATE, SPECIAL, STALL_BREAD, WRECK_BLOCKS } from './tuning';
 import { FIRST_DAWN, FIRST_DARK } from './sky';
 
 const placeHouse = (x: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, 1, z), kind: 'house', color: 0, from: null });
 
 describe('landfall', () => {
-  test("the wreck's blocks; no gold, nobody yet, happiness 50, chapter 1", () => {
+  test("the wreck's blocks; no gold, nobody yet, chapter 1", () => {
     const e = createEmpire(1, null, 0);
     expect(e.blocks).toBe(WRECK_BLOCKS);
     expect(e.gold).toBe(0);
     expect(e.people).toBe(0);
-    expect(e.happiness).toBe(50);
     expect(e.chapter).toBe(1);
     expect(e.goal.of).toBe(1); // (Slice 04) chapter 1 is a roof, no first night waited for
     expect(e.goal.done).toBe(0);
@@ -96,14 +96,14 @@ describe('gold', () => {
     expect(e.people).toBeGreaterThan(0);
     const fed = e.producers().find((p) => p.kind === 'stall')!;
     expect(fed.staffed).toBe(true);
-    // Its apples make it earn above its own rate, by the town's happiness; the town's rate is its producers' sum.
-    expect(fed.rate).toBeGreaterThan(RATE.stall * happinessFactor(e.happiness) - 1e-9);
+    // (Platform 29) An orchard stands: the stall sells, and pays its plain rate; the town's rate is its producers' sum.
+    expect(fed.rate).toBeCloseTo(RATE.stall, 9);
     const r = e.producers().reduce((a, p) => a + p.rate, 0);
     expect(e.rate).toBeCloseTo(r);
     const g0 = e.gold;
     coins.length = 0;
     play(e, 60, at);
-    // Its apples keep arriving: the rate may move a little within the minute, so the gold lies between the two.
+    // (The rate may move a little within the minute as a boat lands, so the gold lies between the two.)
     const lo = Math.min(r, e.rate);
     const hi = Math.max(r, e.rate);
     expect(e.gold - g0).toBeGreaterThanOrEqual(Math.floor(lo * 60) - coinOf(lo));
@@ -114,11 +114,17 @@ describe('gold', () => {
     expect(coins.reduce((a, b) => a + b, 0)).toBe(e.gold - g0);
   });
 
-  test('happiness multiplies: ×0.6 at 0, ×1 at 50, ×1.5 at 100', () => {
-    expect(happinessFactor(0)).toBeCloseTo(0.6);
-    expect(happinessFactor(50)).toBeCloseTo(1);
-    expect(happinessFactor(100)).toBeCloseTo(1.5);
-    expect(happinessFactor(75)).toBeCloseTo(1.25);
+  test('(Platform 29) every building pays its plain rate: no happiness, nothing carried, no plaza; a stall sells once anything is made', () => {
+    const rates = plainRates(['stall', 'shop', 'inn']);
+    // Nothing made anywhere: the stall has nothing to sell.
+    expect(rates('stall')).toBe(0);
+    expect(rates('shop')).toBe(RATE.shop);
+    expect(rates('inn')).toBe(RATE.inn);
+    // An orchard (or fish, herbs, honey, wool, ship goods) anywhere: the stall sells.
+    for (const k of ['orchard', 'pier', 'herb-garden', 'hives', 'paddock', 'quay', 'port'] as const) expect(plainRates(['stall', k])('stall')).toBe(RATE.stall);
+    // A field, a windmill and a bakery anywhere: it sells bread too; two of the three are not bread.
+    expect(plainRates(['stall', 'wheat-field', 'windmill', 'bakery'])('stall')).toBeCloseTo(RATE.stall + STALL_BREAD, 9);
+    expect(plainRates(['stall', 'orchard', 'wheat-field', 'windmill'])('stall')).toBe(RATE.stall);
   });
 
   test('a special is bought with gold and then may be placed', () => {
@@ -193,59 +199,25 @@ describe('chapter 1', () => {
   });
 });
 
-describe('keep the fire in', () => {
-  // (Slice 04) A roof ends the first night at once (chapter 2): the fire's night is only seen with no roof by dark.
-  test('the fire burns down by thirds of the night; a spar makes it bright and brings the next thing; never to embers: +2 blocks at dawn', () => {
+describe('the first night (Platform 29: it asks nothing)', () => {
+  test('it falls and passes by the sky alone: nothing to feed, nothing given or lost at dawn', () => {
     const e = knowingGold();
     played(() => {}, e);
-    const held: number[] = [];
-    e.on('fireHeld', (p) => held.push(p.blocks));
-    expect(e.spars).toBe(5);
-    expect(e.feedSpar()).toBeNull(); // not dark yet
-    let t = play(e, FIRST_DARK + 1);
-    expect(e.glow).toBe(1);
-    const third = (FIRST_DAWN - FIRST_DARK) / 3;
-    t = play(e, third, t);
-    expect(e.glow).toBeCloseTo(0.6);
-    const gold = e.gold;
-    expect(e.feedSpar()).toBe('barrel');
-    expect(e.gold).toBe(gold + 10);
-    expect(e.glow).toBe(1);
-    t = play(e, third * 0.9, t);
-    expect(e.feedSpar()).toBe('survivor');
-    t = play(e, third * 0.9, t);
-    expect(e.feedSpar()).toBe('chest');
-    expect(e.spars).toBe(2);
     const blocks = e.blocks;
+    const t = play(e, FIRST_DARK + 1);
+    expect(e.night).toBeGreaterThan(0);
     play(e, FIRST_DAWN - t.play + 2, t);
-    expect(held).toEqual([2]);
-    expect(e.blocks).toBe(blocks + 2);
-    expect(e.spars).toBe(0);
-    expect(e.glow).toBe(1);
+    expect(e.night).toBe(1);
+    expect(e.blocks).toBe(blocks);
   });
 
-  test('left to embers, no gift at dawn; a block burnt keeps it bright all night', () => {
-    const a = createEmpire(1, null, 0);
-    played(() => {}, a);
-    const held: number[] = [];
-    a.on('fireHeld', (p) => held.push(p.blocks));
-    play(a, FIRST_DAWN + 2);
-    expect(held).toEqual([]);
-    const b = createEmpire(1, null, 0);
-    played(() => {}, b);
-    b.on('fireHeld', (p) => held.push(p.blocks));
-    const t = play(b, FIRST_DARK + 1);
-    const blocks = b.blocks;
-    expect(b.feedBlock()).toBe(true);
-    expect(b.blocks).toBe(blocks - 1);
-    play(b, FIRST_DAWN - FIRST_DARK, t);
-    expect(held).toEqual([2]);
-  });
-
-  test('an old save inside the timed night opens with the night passed', () => {
+  test('an old save inside the timed night opens with the night passed; an old save mid-night with its spars reads without a throw', () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const old = createEmpire(1, { ...base, night: undefined, houseAt: 30 }, 0);
     expect(old.night).toBe(1);
+    const mid = createEmpire(1, { ...base, night: { first: 'night', progress: 0.4, brightAt: 0.2, allNight: false, embers: false, spars: 3, grants: 2, survivorOwed: true }, hands: { woodcutter: 2 }, taught: { fisher: { home: 5, next: 0 } }, big: { begun: ['market@1'] } }, 0);
+    expect(mid.night).toBeCloseTo(0.4);
+    expect(JSON.stringify(mid.snapshot())).not.toMatch(/spars|survivorOwed|taught|"big"/);
   });
 });
 

@@ -11,7 +11,6 @@ export interface FakeEmpire extends TownEmpire {
   blocks: number;
   people: number;
   homes: number;
-  happiness: number;
   chapter: number;
   list: { producers: Producer[]; ripe: Ripe[] };
   /** Every call the town made: [name, ...args]. */
@@ -19,7 +18,7 @@ export interface FakeEmpire extends TownEmpire {
   emit<E extends keyof TownEvents>(e: E, p: TownEvents[E]): void;
 }
 
-export function fakeEmpire(init: Partial<Pick<FakeEmpire, 'night' | 'gold' | 'rate' | 'blocks' | 'people' | 'homes' | 'happiness' | 'chapter'>> & { producers?: Producer[]; ripe?: Ripe[]; stops?: (key: string) => CellKey[] } = {}): FakeEmpire {
+export function fakeEmpire(init: Partial<Pick<FakeEmpire, 'night' | 'gold' | 'rate' | 'blocks' | 'people' | 'homes' | 'chapter'>> & { producers?: Producer[]; ripe?: Ripe[]; stops?: (key: string) => CellKey[] } = {}): FakeEmpire {
   const listeners = new Map<string, Set<(p: never) => void>>();
   let ids = 0;
   const e: FakeEmpire = {
@@ -28,7 +27,6 @@ export function fakeEmpire(init: Partial<Pick<FakeEmpire, 'night' | 'gold' | 'ra
     blocks: init.blocks ?? 8,
     people: init.people ?? 4,
     homes: init.homes ?? 0,
-    happiness: init.happiness ?? 50,
     chapter: init.chapter ?? 1,
     night: init.night ?? 0,
     list: { producers: init.producers ?? [], ripe: init.ripe ?? [] },
@@ -49,7 +47,7 @@ export function fakeEmpire(init: Partial<Pick<FakeEmpire, 'night' | 'gold' | 'ra
       const r = e.list.ripe.find((q) => q.key === key);
       if (!r) return null;
       e.list.ripe = e.list.ripe.filter((q) => q.key !== key);
-      const g: Gathering = { id: ++ids, key, kind: r.kind, gold: r.golden ? 60 : 20, stops: init.stops?.(key) ?? [] };
+      const g: Gathering = { id: ++ids, key, kind: r.kind, gold: 20, stops: init.stops?.(key) ?? [] };
       return g;
     },
     carried(id, stop) {

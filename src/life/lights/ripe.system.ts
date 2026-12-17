@@ -2,14 +2,14 @@
 // first Empire build's growers.system.ts (branch empire/town).
 //
 //   ripe       a bubble bobs over each `ripe()` grower with the thing in it (a sheaf, an apple, a fish),
-//              big enough to read from the whole clearing; a golden one is gold and glints. It waits,
+//              big enough to read from the whole clearing. It waits,
 //              and swells as it waits (Round A, `Ripe.size`): plain, plump, heavy with a gold rim,
 //              bursting (gold seeds round it); it grows to each size over a second, never pops
 //   a tap      (`tapAt`, taps.ts: the interface asks the town first for any click) pops it with a puff and
 //              asks the empire to gather it: `gather(key, 'tap')`
 //   the work   the town's people come out (the residents, through the town's own chains: the board) and
-//              do it where it grows (mow, pick, haul the net), then carry the goods stop by stop
-//              (`gathering.stops`), telling the empire at each (`carried(id, stop)`). It was paid at the
+//              do it where it grows (mow, pick, haul the net) and take it home (`gathering.stops`: since
+//              Platform 29 only the crop itself; nothing is carried to a stall). It was paid at the
 //              tap and its coin has risen already: one, from the bubble, every time (Home 10, 10b;
 //              gold.system.ts coinFrom); carrying it in pays nothing more
 //   nobody     a town with nobody free to go (or a test without a board): the goods are taken along the
@@ -42,7 +42,6 @@ import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire
 import { coinFrom, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
-import { treeHands } from './work/lend.system';
 
 /** What each grower shows in its bubble, what its goods are carried as, and how its people work it. */
 export const GROWN: Partial<Record<ProducerKind, { pic: CardPicture; load: Load; tool: Load | null; pose: PoseName; hands: number }>> = {
@@ -351,9 +350,8 @@ function step(st: State, dt: number): void {
     const busy = new Set([...st.playing.values()].filter((p) => !p.done).map((p) => p.g.key));
     const was = st.list;
     const all = e.ripe().filter((r) => !busy.has(r.key) && !st.waiting.some((g) => g.key === r.key));
-    // (The timber marks are a kind on screen too: a log in a bubble.)
-    st.list = e.chapter < AFTER_FLAG ? fewKinds(all, was, treeHands(st.stage, 1, null).length > 0 ? 1 : 0) : all;
-    // Gathered by itself (a barn, the taught gatherer): it pops where it hung, never just goes.
+    st.list = e.chapter < AFTER_FLAG ? fewKinds(all, was, 0) : all;
+    // Gathered by itself (a barn): it pops where it hung, never just goes.
     for (const r of was) {
       if (st.list.some((q) => q.key === r.key) || busy.has(r.key)) continue;
       // (Home 06c) Still ripe, only waiting its kind's turn to show: it stays as it was until then.
@@ -371,7 +369,7 @@ function step(st: State, dt: number): void {
   while (st.waiting.length && [...st.playing.values()].filter((p) => !p.done).length < cap) {
     const g = st.waiting.shift()!;
     const at = ripeCell.get(g.id);
-    if (at !== undefined && !st.list.some((r) => r.key === g.key)) st.list = [...st.list, { key: g.key, at, kind: g.kind, golden: false }];
+    if (at !== undefined && !st.list.some((r) => r.key === g.key)) st.list = [...st.list, { key: g.key, at, kind: g.kind }];
     play(st, g, board);
     st.list = st.list.filter((r) => r.key !== g.key);
   }
@@ -417,7 +415,7 @@ function draw(st: State, seconds: number, dt: number): void {
   const k0 = zoomScale(0.65, 2.1) * (phoneSized() ? 1.25 : 1);
   const cheap = rough();
   const queued = new Set(st.waiting.map((g) => g.key));
-  const list: Ripe[] = [...st.list, ...st.waiting.map((g) => ({ key: g.key, at: ripeCell.get(g.id) ?? 0, kind: g.kind, golden: false, size: st.sizes.get(g.key)?.size ?? 0 }))];
+  const list: Ripe[] = [...st.list, ...st.waiting.map((g) => ({ key: g.key, at: ripeCell.get(g.id) ?? 0, kind: g.kind, size: st.sizes.get(g.key)?.size ?? 0 }))];
   const seen = new Set<string>();
   for (const r of list) {
     seen.add(r.key);

@@ -40,7 +40,6 @@ import { onTwos } from '../motion/twos';
 import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type TownEmpire } from './empire';
 import { clearLandOf } from './shore/clear';
-import { takePromised, type BowLamp } from './shore/promised';
 import { groundY, isLand, Paths, type P2 } from './paths';
 import { capFor } from './view';
 import { Walker, type Pt } from './walker';
@@ -165,8 +164,6 @@ interface Skiff {
   yaw: number;
   seed: number;
   turn: number;
-  /** Home 05b: she is the boat that was promised, and this is her bow lantern (posed with her hull, let go with her). */
-  lamp?: BowLamp;
   /** (Sea 23) Her way in, straight from far out to the berth; as laid round what is solid now; the Keeper that sails her on it. */
   way: SeaRoute;
   laid: SeaRoute | null;
@@ -278,30 +275,25 @@ export function showFrom(lf: Landfall, fire: P2 | null, reach: number): number {
 function launch(st: State, q: { n: number; landsIn: number | null; counted: boolean }): void {
   const fire = landingOf(st.stage)?.fire ?? null;
   const fireC = fire ? { x: fire.x + 0.5, z: fire.z + 0.5 } : null;
-  // Home 05b: a boat promised on the first night lies out there already (src/life/lights/shore/lantern.system.ts).
-  // She is the boat the rules have sent (for an empty home, or for the bed the fire's fourth survivor was
-  // owed): she comes in from where she lies, with whom she has aboard.
-  const waiting = takePromised<Landfall>(st.stage);
-  const lf = waiting?.run ?? (q.landsIn !== null ? landfallFor(st.shape!, newestHome(st), fireC, clearLandOf(st.stage), st.landfall, null) : null) ?? st.landfall!;
+  const lf = (q.landsIn !== null ? landfallFor(st.shape!, newestHome(st), fireC, clearLandOf(st.stage), st.landfall, null) : null) ?? st.landfall!;
   // Timed: her sail shows at the edge of the light and she lands `landsIn` seconds later.
-  const s0 = waiting ? waiting.s : q.landsIn !== null ? showFrom(lf, fireC, (st.empire as { fire?: { reach: number } } | null)?.fire?.reach ?? 10) : 0;
+  const s0 = q.landsIn !== null ? showFrom(lf, fireC, (st.empire as { fire?: { reach: number } } | null)?.fire?.reach ?? 10) : 0;
   const speed = q.landsIn !== null ? sailTime(s0) / Math.max(1, q.landsIn) : SPEED;
   const n = q.n;
   const seed = ++st.seq;
-  const hull = waiting?.hull ?? st.stage.spawnMesh(skiffMesh(), HIDDEN);
-  const boatman = waiting?.boatman ?? new Walker(st.stage, st.seed + 7919 * seed, 0);
+  const hull = st.stage.spawnMesh(skiffMesh(), HIDDEN);
+  const boatman = new Walker(st.stage, st.seed + 7919 * seed, 0);
   boatman.still = 'sit';
-  // (Nobody is added to the promised boat as she lies in sight: the last ashore brings the rest of the count.)
-  const shown = waiting ? waiting.people.length : Math.min(n, capFor(6, 4, 3), SKIFF_SEATS.length - 1);
+  const shown = Math.min(n, capFor(6, 4, 3), SKIFF_SEATS.length - 1);
   const people: Passenger[] = [];
   for (let i = 0; i < shown; i++) {
-    const w = waiting?.people[i] ?? new Walker(st.stage, st.seed + 104729 * seed, i + 1, rand(seed, 'child', i) < 0.2);
+    const w = new Walker(st.stage, st.seed + 104729 * seed, i + 1, rand(seed, 'child', i) < 0.2);
     w.still = 'sit';
-    if (!waiting?.people[i]) w.load = rand(seed, 'bundle', i) < 0.7 ? 'sack' : 'crate';
+    w.load = rand(seed, 'bundle', i) < 0.7 ? 'sack' : 'crate';
     people.push({ w, seat: i, at: 'aboard', door: null });
   }
   const p0 = poseAt(lf, s0);
-  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, stood: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0, lamp: waiting?.lamp, way: new SeaRoute([lf.far, lf.berth], false), laid: null, keep: null, v: speed, lastYaw: lf.yaw, heel: 0, wake: 0 });
+  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, stood: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0, way: new SeaRoute([lf.far, lf.berth], false), laid: null, keep: null, v: speed, lastYaw: lf.yaw, heel: 0, wake: 0 });
 }
 
 /** (Sea 23) Every other hull afloat she keeps off: the voyage's craft, and her boat lying idle at her berth (drawn there). */
@@ -427,7 +419,6 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
       wakeRing(st.stage, k.x + Math.sin(k.yaw) * back * 0.9, k.z + Math.cos(k.yaw) * back * 0.9, 0.25, 1.6, 2);
     }
   }
-  k.lamp?.pose(M);
   k.boatman.at(seatAt(k, SKIFF_SEATS.length - 1), k.yaw);
   k.boatman.y += bob;
   k.boatman.update(dt);
@@ -457,7 +448,6 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
 }
 
 function release(k: Skiff): void {
-  k.lamp?.release();
   k.hull.release();
   k.boatman.release();
   for (const p of k.people) p.w.release();
@@ -479,12 +469,12 @@ export function aboardOn(stage: LifeStage): number {
 }
 
 /** The skiffs as the town draws them (tests, the pictures). */
-export function settlersOn(stage: LifeStage): { landfall: Landfall | null; skiffs: { phase: string; promised: boolean; x: number; z: number; shore: Pt; people: { at: string; x: number; z: number }[] }[]; queue: number; housed: number } | null {
+export function settlersOn(stage: LifeStage): { landfall: Landfall | null; skiffs: { phase: string; x: number; z: number; shore: Pt; people: { at: string; x: number; z: number }[] }[]; queue: number; housed: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   return {
     landfall: st.landfall,
-    skiffs: st.skiffs.map((k) => ({ phase: k.phase, promised: !!k.lamp, x: k.x, z: k.z, shore: k.lf.shore, people: k.people.map((p) => ({ at: p.at, x: p.w.x, z: p.w.z })) })),
+    skiffs: st.skiffs.map((k) => ({ phase: k.phase, x: k.x, z: k.z, shore: k.lf.shore, people: k.people.map((p) => ({ at: p.at, x: p.w.x, z: p.w.z })) })),
     queue: st.queue.length,
     housed: st.housed,
   };

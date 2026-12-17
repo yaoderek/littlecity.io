@@ -13,12 +13,8 @@ import { setLanding, useEmpire } from './empire';
 import { isLand } from './paths';
 import settlers, { aboardOn, FAR, findLandfall, IN_FRAME, landfallFor, sailTime, settlersOn } from './settlers.system';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
-import { skiffMesh } from '@/parts/lights/landfall';
-import { offerPromised } from './shore/promised';
-import { Walker } from './walker';
 
 const LANDING = { fire: { x: 20, z: 10 }, cove: { x: 20, z: 3 } };
-const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
 function town() {
   const terrain = flatTerrain(3);
@@ -121,35 +117,6 @@ describe('settlers arriving', () => {
     }
     // One at a time.
     expect(seen).toEqual([3, 2, 1, 0]);
-  });
-
-  test('Home 05b: the boat promised in the night is the boat that comes, from where she lies, with whom she has aboard', () => {
-    const e = fakeEmpire({ chapter: 2, people: 2, homes: 3 });
-    const { rec, step, on } = run(e);
-    step(0.1);
-    const lf = on().landfall!;
-    const one = new Walker(rec.stage, 1, 1);
-    let taken = 0, let_go = 0;
-    const lamp = { pose: () => undefined, release: () => void let_go++ };
-    offerPromised(rec.stage, () => (taken++ ? null : { run: lf, s: FAR - 3.2, hull: rec.stage.spawnMesh(skiffMesh(), HIDDEN), boatman: new Walker(rec.stage, 1, 0), people: [one], lamp }));
-    // The bed the fire's survivor was owed: no boat is called, the rules only count her in.
-    e.emit('settlers', { n: 1 });
-    step(0.2);
-    expect(taken).toBe(1);
-    const k = on().skiffs[0]!;
-    expect(on().skiffs.length).toBe(1);
-    expect(Math.hypot(k.x - lf.berth.x, k.z - lf.berth.z)).toBeLessThan(4);
-    expect(k.people.length).toBe(1);
-    for (let i = 0; i < 200 && on().housed < 1; i++) step(0.5);
-    expect(on().housed).toBe(1);
-    for (let i = 0; i < 200 && on().skiffs.length; i++) step(0.5);
-    expect(on().skiffs.length).toBe(0);
-    expect(let_go).toBe(1);
-    // The next boat is an ordinary one, from far out.
-    e.emit('settlers', { n: 1 });
-    step(0.2);
-    expect(Math.hypot(on().skiffs[0]!.x - lf.berth.x, on().skiffs[0]!.z - lf.berth.z)).toBeGreaterThan(FAR - 2);
-    offerPromised(rec.stage, null);
   });
 
   test('Home 05b: where the shore nearest the cove has no way in, the next that has one is taken, the fire\u2019s bank first', () => {

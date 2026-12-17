@@ -55,8 +55,8 @@ export const COIN_SUMS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 
 /** A mended ruin's buildings count as the player's within this many columns of its find. */
 export const MEND_NEAR = 6;
 
-/** Chapter 5's goal (design 4): 80 people, happiness 60, a shipyard, a ship launched. */
-export const CH5 = { people: 80, happiness: 60 } as const;
+/** Chapter 5's goal (design 4): 80 people, a shipyard, a ship launched. */
+export const CH5 = { people: 80 } as const;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;

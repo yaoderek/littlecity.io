@@ -57,7 +57,7 @@ try {
       import('/src/world/big/empire-world.ts'),
     ]);
     const plan = generateEmpireWorld(seed).plan;
-    const e = fakeEmpire({ blocks: 8, people: 4, chapter: 1, happiness: 50 });
+    const e = fakeEmpire({ blocks: 8, people: 4, chapter: 1 });
     window.__fake = e;
     window.__landing = plan.landing;
     setLanding(lc.view.stage, plan.landing);

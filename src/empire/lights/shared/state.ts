@@ -2,8 +2,8 @@
 // Plain data only (numbers, strings, arrays, records); readState never throws.
 
 import type { CellKey, EdgeKey } from '@/core/grid';
-import { SPECIAL_PIECES, type Deal, type NationId, type Power, type ShipKind, type SpecialPiece, type Trade } from '../../lights-api';
-import { FIRE_LEVELS, FIRE_NIGHT, SHIP_KINDS, STANDING, WRECK_BLOCKS } from '../tuning';
+import { SPECIAL_PIECES, type Deal, type NationId, type Power, type ShipKind, type SpecialPiece } from '../../lights-api';
+import { FIRE_LEVELS, SHIP_KINDS, STANDING, WRECK_BLOCKS } from '../tuning';
 import { newSea, readSea, type SeaState } from '../sea/state';
 import { newChain, readChain, type ChainState } from '../lighthouses/state';
 
@@ -58,18 +58,12 @@ export interface LightsState {
   relit: { id: string; x: number; z: number }[];
   mended: { id: string; x: number; z: number }[];
   /**
-   * Round A: the first night as the sky gives it, and its fire: before it falls, through it (with how far), or
-   * done; where the fire was last made bright, burnt bright all night, fell to embers; spars left, grants given.
+   * Round A: the first night as the sky gives it: before it falls, through it (with how far), or done. (Platform 29:
+   * its spars, the fire's glow and what the spars brought are cut; an old save's are read and dropped.)
    */
   night: {
     first: 'before' | 'night' | 'done';
     progress: number;
-    brightAt: number;
-    allNight: boolean;
-    embers: boolean;
-    spars: number;
-    grants: number;
-    survivorOwed: boolean;
   };
   /** Stage 4: the player's ships (building on clock time from `startedAt`), a ship ever launched, the blocks the sawpits and quarries are cutting. */
   ships: { id: number; kind: ShipKind; state: 'building' | 'idle' | 'route'; startedAt: number; yard: string; route: string | null; inFleet?: boolean }[];
@@ -84,18 +78,13 @@ export interface LightsState {
   nextShip: number;
   launchedEver: boolean;
   cut: Record<string, number>;
-  /** Round A: big days: which began (kind@day), and their effects' days. */
-  big: { begun: string[]; showDay: number | null; weddingDay: number | null; supperDay: number | null; supperFeeds: number | null; harvestDay: number | null };
-  /** Round A: goes done by hand toward each trade, and the trades taught (the learner's home; the woodcutter's next tree). */
-  hands: Partial<Record<Trade, number>>;
-  taught: Partial<Record<Trade, { home: CellKey; next: number }>>;
   /** Round A: a settlers' boat whose sail has shown: how many aboard, and when she lands (seconds of play). */
   sail: { n: number; landsAt: number } | null;
   /** Round A: the landing's fire: how far it has been built up, and where it stands. */
   fire: { level: number; x: number | null; z: number | null };
   /** Round A: how long each ripe bubble has waited (play, and time away). */
   swell: Record<string, { play: number; away: number }>;
-  /** Round A: trees felled by hand or by a woodcutter, and when each grows back (seconds of play). */
+  /** Round A: trees felled, and when each grows back (seconds of play). */
   stumps: { at: CellKey; back: number }[];
   /** When the bought blocks' price last eased (or a block was bought): seconds of play. */
   eased: number;
@@ -154,7 +143,7 @@ export function newState(seed: number, now: number): LightsState {
     salvaged: [],
     relit: [],
     mended: [],
-    night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
+    night: { first: 'before', progress: 0 },
     ships: [],
     nextShip: 1,
     flagship: null,
@@ -165,9 +154,6 @@ export function newState(seed: number, now: number): LightsState {
     forts: [],
     launchedEver: false,
     cut: {},
-    big: { begun: [], showDay: null, weddingDay: null, supperDay: null, supperFeeds: null, harvestDay: null },
-    hands: {},
-    taught: {},
     sail: null,
     fire: { level: 0, x: null, z: null },
     swell: {},
@@ -251,25 +237,11 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   // chapter 1, or inside the old timed night (a house stood), opens with the night passed.
   const nt = rec(o.night);
   if (typeof nt.first === 'string' && ['before', 'night', 'done'].includes(nt.first)) {
-    s.night = {
-      first: nt.first as 'before' | 'night' | 'done',
-      progress: num(nt.progress, 0),
-      brightAt: num(nt.brightAt, 0),
-      allNight: nt.allNight === true,
-      embers: nt.embers === true,
-      spars: Math.max(0, num(nt.spars, 0)),
-      grants: Math.max(0, num(nt.grants, 0)),
-      survivorOwed: nt.survivorOwed === true,
-    };
-  } else if (s.chapter > 1 || s.houseAt !== null) s.night = { ...s.night, first: 'done', spars: 0 };
+    s.night = { first: nt.first as 'before' | 'night' | 'done', progress: num(nt.progress, 0) };
+  } else if (s.chapter > 1 || s.houseAt !== null) s.night = { ...s.night, first: 'done' };
   s.stumps = Array.isArray(o.stumps) ? (o.stumps as Record<string, unknown>[]).filter((t) => t && typeof t.at === 'number').map((t) => ({ at: t.at as number, back: num(t.back, 0) })) : [];
   s.eased = num(o.eased, s.played);
-  for (const tr of ['woodcutter', 'fisher', 'gatherer'] as const) {
-    const h = num(rec(o.hands)[tr], 0);
-    if (h > 0) s.hands[tr] = h;
-    const t = rec(o.taught)[tr];
-    if (t && typeof rec(t).home === 'number') s.taught[tr] = { home: rec(t).home as number, next: num(rec(t).next, 0) };
-  }
+  // (Platform 29) An old save's taught trades (`hands`, `taught`) and big days (`big`) are cut: read and dropped.
   // Stage 4 (absent in older saves: the defaults stand).
   if (Array.isArray(o.ships))
     for (const x of o.ships as Record<string, unknown>[]) {
@@ -308,16 +280,6 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   }
   if (Array.isArray(o.forts)) for (const f of o.forts as Record<string, unknown>[]) if (f && NATION_IDS.includes(f.id as NationId)) s.forts.push({ id: f.id as NationId, x: num(f.x, 0), z: num(f.z, 0) });
   for (const [k, v] of Object.entries(rec(o.cut))) if (num(v, -1) >= 0) s.cut[k] = v as number;
-  const bg = rec(o.big);
-  const dayOf = (x: unknown) => (typeof x === 'number' ? x : null);
-  s.big = {
-    begun: Array.isArray(bg.begun) ? bg.begun.filter((x): x is string => typeof x === 'string') : [],
-    showDay: dayOf(bg.showDay),
-    weddingDay: dayOf(bg.weddingDay),
-    supperDay: dayOf(bg.supperDay),
-    supperFeeds: dayOf(bg.supperFeeds),
-    harvestDay: dayOf(bg.harvestDay),
-  };
   const sl = o.sail ? rec(o.sail) : null;
   s.sail = sl ? { n: Math.max(0, num(sl.n, 0)), landsAt: num(sl.landsAt, 0) } : null;
   const fr = rec(o.fire);

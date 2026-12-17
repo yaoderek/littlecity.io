@@ -2,7 +2,7 @@
 //
 // The sky runs by itself in every chapter (src/life/signals.ts), eight minutes a loop, and the rules are only
 // told where it is. On the first day that left her nearly five minutes of afternoon with her one roof up and
-// nothing asked of her, and at the end of the first night more than a minute with every spar on the fire.
+// nothing asked of her, and a first night with nothing in it to do (Platform 29: its spars are cut).
 // So, twice and never again, the hour is called by what she has done:
 //
 //   the first dusk   once the first roof is up and her first Discovery is found, the afternoon runs on: the
@@ -11,11 +11,9 @@
 //                    hour, so what is seen of it is the last of it: the light leaning warm, then gold, over
 //                    about a quarter of a minute as the run eases out into the dusk's own pace. If dusk is nearer than that already, nothing is done: the dusk falls
 //                    where it falls and no sooner.
-//   the first dawn   when the last spar is on the fire, the fire is not down to embers and the lantern's note
-//                    has been read (the guide says: `holdDawn`), NIGHT_WAIT seconds later the night runs on
-//                    and is DAWN_IN into the dawn NIGHT_RUN seconds after that. The rules' night is held where
-//                    it was while it runs (`night`): the fire burns down by the hours of the night, and a
-//                    fire she has just fed must not fall to embers because the hours were hurried.
+//   the first dawn   NIGHT_WAIT seconds into the first night it runs on, and is DAWN_IN into the dawn NIGHT_RUN
+//                    seconds after that: the night never holds anything up. The rules' night is held where it
+//                    was while it runs (`night`).
 //
 // Nothing is kept with the save: a town opened again in its first day or night is called again from where
 // its sky stands (the run begins gently again); an older save plays on the same way; any later day or night
@@ -31,7 +29,7 @@ import { TIME } from '@/style/time';
 export const DAY_RUN = 45;
 /** How far into the dusk the first day's run ends (0 to 1): what is left of the dusk is its own pace. */
 export const DUSK_IN = 0.4;
-/** Seconds the fire is watched with its last spar on before the night runs on, and seconds the run takes. */
+/** Seconds of the first night before it runs on, and seconds the run takes. */
 export const NIGHT_WAIT = 4;
 export const NIGHT_RUN = 14;
 /** How far into the dawn the first night's run ends (0 to 1). */
@@ -44,13 +42,8 @@ export interface RunFacts {
   /** The first roof is up; the first Discovery is found. */
   roof: boolean;
   found: boolean;
-  /** Spars still lying on the sand; how far through the first night the rules are (0 to 1). */
-  spars: number;
+  /** How far through the first night the rules are (0 to 1). */
   night: number;
-  /** The fire has been let go down to embers. */
-  embers: boolean;
-  /** The lantern's note is not read yet (the guide's word; false with no guide). */
-  reading: boolean;
 }
 
 interface Run {
@@ -65,7 +58,7 @@ interface Run {
 /** What is remembered between frames (this sitting only). */
 export interface RunOnState {
   run: Run | null;
-  /** Seconds the last spar has been on the fire with its note read. */
+  /** Seconds of the first night seen before it runs on. */
   waited: number;
 }
 
@@ -107,7 +100,7 @@ export function stepRunOn(st: RunOnState, f: RunFacts, phase: number, dt: number
       // Dusk nearer than the run would bring it (the slow player): it falls where it falls today.
       const toDusk = wrap(p.dusk.start - phase);
       if (toDusk * loop() > DAY_RUN) st.run = { from: phase, by, lasts: DAY_RUN / eased(toDusk / by), t: 0, night: null };
-    } else if (f.first === 'night' && inNight && f.spars <= 0 && !f.embers && !f.reading) {
+    } else if (f.first === 'night' && inNight) {
       st.waited += dt;
       const to = p.dawn.start + DAWN_IN * (1 - p.dawn.start);
       const by = wrap(to - phase);
@@ -129,7 +122,6 @@ export function stepRunOn(st: RunOnState, f: RunFacts, phase: number, dt: number
 // ── the stage's slots: what the system worked out, for the shell; what the guide says, for the system ──
 
 const outs = new WeakMap<LifeStage, RunOn>();
-const holds = new WeakMap<LifeStage, boolean>();
 
 export function setRunOn(stage: LifeStage, on: RunOn | null): void {
   if (on) outs.set(stage, on);
@@ -139,14 +131,4 @@ export function setRunOn(stage: LifeStage, on: RunOn | null): void {
 /** Where the first day's or the first night's run puts the sky this frame (null: the sky is left to itself, as at every other hour). */
 export function runOnOf(stage: LifeStage): RunOn | null {
   return outs.get(stage) ?? null;
-}
-
-/** The guide's word: the lantern's note is up and not read yet, so the dawn waits for it. */
-export function holdDawn(stage: LifeStage, hold: boolean): void {
-  if (hold) holds.set(stage, true);
-  else holds.delete(stage);
-}
-
-export function dawnHeld(stage: LifeStage): boolean {
-  return holds.get(stage) === true;
 }

@@ -5,7 +5,7 @@
 | Folder | What | Owner |
 |---|---|---|
 | `shared/` | the save (`state.ts`), the context (`context.ts`), gold and blocks (`ledger.ts`), chapters and goals (`progress.ts`), the great lights (`light.ts`), the look (`look.ts`: `see()`), the clock (`clock.ts`: `tick()`) | Platform |
-| `home/` | landfall, settlers, jobs, work and chains, happiness, days and nights | Home |
+| `home/` | landfall, settlers, gold (each building its plain rate, Platform 29), the crops' bubbles, felling, days and nights | Home |
 | `sea/` | sailing, finds, salvage, beacons, bridges, ships and the shipyard | Sea |
 | `fighting/` | raids, cannon, battles, Mend, powers | Fighting |
 | `neighbours/` | towns, traders, standing, nations and their forts | Neighbours |
@@ -36,7 +36,7 @@ Every call from one area to another goes through `ctx.<rule>()`, declared in `sh
 - Progress calls home's `awake`.
 - Every area calls the shared ledger (`pay`, `payGold`, `addBlocks`, `blocksLeft`, `held`, `blockPrice`, `givePiece`), `checkChapter` and the lights.
 
-Plain imports between areas: `stanceOf` (`neighbours/towns.ts`) in home, sea and fighting; `fortNow` (`fighting/war.ts`) in neighbours; the look's finders in `home/` (chains, gold, happiness, staff).
+Plain imports between areas: `stanceOf` (`neighbours/towns.ts`) in home, sea and fighting; `fortNow` (`fighting/war.ts`) in neighbours; the look's finders in `home/` (gold, staff).
 
 ## Rules for changing this
 

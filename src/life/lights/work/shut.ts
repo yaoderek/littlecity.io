@@ -1,13 +1,12 @@
 // A place in the town, and which of the town's plans the Empire keeps from the crowd. Owner: Work. Pure.
 //
 // (Home 12, 12b) Every place works the moment it stands, and nothing of a shut place is drawn (its board,
-// shutters, sheet and still mill were deleted in 12b; Platform 26 took `isShut`). Kept: the place's cells and door
-// side (carry.system.ts reads `anchorOf`, `placeCells`, `outOf`), `planShut` and CARRIED_LEGS (the base town's
-// carrying legs the Empire carries itself).
+// shutters, sheet and still mill were deleted in 12b; Platform 26 took `isShut`). Kept: `planShut` and CARRIED_LEGS
+// (the base town's carrying legs, never offered in an Empire: Platform 29, nothing walks goods between buildings).
 
-import { DIR4, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
-import type { ShapePlan, StructureId } from '@/resolve/plan';
-import type { Producer, ProducerKind } from '../empire';
+import { neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import type { StructureId } from '@/resolve/plan';
+import type { ProducerKind } from '../empire';
 import type { StepLike } from './hooks';
 
 /** A shut place as the town shows it. */
@@ -22,39 +21,6 @@ export interface ShutPlace {
   at: CellKey;
   /** The way out of its door or counter (from the building to `at`), or null where it has none. */
   out: Dir4 | null;
-}
-
-/** The anchor of a producer's key (`kind@anchor`). */
-export function anchorOf(key: string): CellKey {
-  return Number(key.slice(key.lastIndexOf('@') + 1));
-}
-
-/** The cells a producer is: its structure's (a building, a field), else an orchard's trees about its anchor, else its anchor. */
-export function placeCells(shape: ShapePlan, p: Producer): { structure: StructureId | null; cells: CellKey[] } {
-  const a = anchorOf(p.key);
-  const sid = shape.structureAt.get(a) ?? shape.floorAt.get(a);
-  const s = sid !== undefined ? shape.structures.get(sid) : undefined;
-  if (s && s.kind !== 'tree') return { structure: s.id, cells: [...s.cells] };
-  if (p.kind === 'orchard') {
-    const out: CellKey[] = [];
-    for (const t of shape.structures.values()) {
-      if (t.kind !== 'tree') continue;
-      const c = t.cells[0]!;
-      if (Math.abs(keyX(c) - keyX(a)) <= 4 && Math.abs(keyZ(c) - keyZ(a)) <= 4) out.push(c);
-    }
-    return { structure: null, cells: out.length ? out : [a] };
-  }
-  return { structure: null, cells: [a] };
-}
-
-/** The side of a building `at` stands on: the direction from its cells to `at` (a column beside it, at any level: a stoop), or null. */
-export function outOf(cells: readonly CellKey[], at: CellKey): Dir4 | null {
-  const cols = new Set(cells.map((c) => `${keyX(c)},${keyZ(c)}`));
-  for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
-    const [dx, dz] = DIR4[d]!;
-    if (cols.has(`${keyX(at) - dx},${keyZ(at) - dz}`)) return d;
-  }
-  return null;
 }
 
 /** The chains whose plans are work or trade (src/life/town/chains): none of them goes to a shut place. */
@@ -85,9 +51,9 @@ export function vetoesOf(places: readonly Pick<ShutPlace, 'structure' | 'cells' 
 
 /**
  * The base town's own carrying legs (the miller's sacks, the baker's trays to the stall, apples and the catch
- * to market): in Empire the chains' links are carried by the rules' measure (work/carry.system.ts), so these
- * are not offered (two carriers on one link would say the wrong thing about it). Work at the source (the
- * baker baking, the fisher fishing, the pickers) and the buyers stay.
+ * to market): never offered in an Empire (Platform 29: a building pays its own plain rate, and nothing is
+ * carried between buildings, so nobody is drawn carrying as if it were). Work at the source (the baker baking,
+ * the fisher fishing, the pickers) and the buyers stay.
  */
 export const CARRIED_LEGS: ReadonlySet<string> = new Set(['bread:sack', 'bread:lift', 'bread:grain', 'bread:fill', 'bread:deliver', 'apples:lift', 'apples:deliver', 'fish:deliver']);
 

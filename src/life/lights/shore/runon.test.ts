@@ -1,13 +1,12 @@
 // The first day and the first night run on by her play (Home 06a4, ./runon.ts): the quick player's dusk is
 // called and comes without a jump; the slow player's dusk falls where it fell; no later day or night is
-// touched; the dawn is called by the last spar and its note, and not for a fire let go out; a save opened
+// touched; the dawn is called a few seconds into the first night (Platform 29: it asks nothing); a save opened
 // again, or an older one, is read without a throw and its hour is never jumped.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { Stage } from '@/app/lights-ready';
 import { skyNow } from '@/app/lights';
 import { loadContentRules } from '@/empire/lights/shared/content';
-import { FIRE_NIGHT } from '@/empire/lights/home/tuning';
 import { FIRST_DARK } from '@/empire/lights/sky';
 import type { Empire } from '@/empire/lights-api';
 import { partPhases } from '@/life/signals';
@@ -31,8 +30,8 @@ const P = partPhases();
 const wrap = (p: number): number => ((p % 1) + 1) % 1;
 /** Seconds of sky from one phase on to another. */
 const ahead = (from: number, to: number): number => wrap(to - from) * LOOP;
-const day = (over: Partial<RunFacts> = {}): RunFacts => ({ first: 'day', roof: true, found: true, spars: 5, night: 0, embers: false, reading: false, ...over });
-const night = (over: Partial<RunFacts> = {}): RunFacts => ({ first: 'night', roof: true, found: true, spars: 0, night: 0.4, embers: false, reading: false, ...over });
+const day = (over: Partial<RunFacts> = {}): RunFacts => ({ first: 'day', roof: true, found: true, night: 0, ...over });
+const night = (over: Partial<RunFacts> = {}): RunFacts => ({ first: 'night', roof: true, found: true, night: 0.4, ...over });
 
 /**
  * The sky as the shell runs it for `secs` seconds from `phase` (its own pace, and the run's word where it has
@@ -124,7 +123,7 @@ describe('the first dusk is called by her play', () => {
 describe('the first dawn is called by her play', () => {
   const fed = wrap(P.night.start + 40 / LOOP);
 
-  test('the last spar on the fire and its note read: the dawn begins within 20 seconds, never at a jump, the rules\' night held', () => {
+  test('(Platform 29) the first night asks nothing: the dawn begins within 20 seconds, never at a jump, the rules\' night held', () => {
     const r = play(() => night(), fed, 30, 'dawn');
     expect(r.at!).toBeGreaterThan(NIGHT_WAIT);
     expect(r.at!).toBeLessThan(20);
@@ -133,20 +132,6 @@ describe('the first dawn is called by her play', () => {
     const end = play(() => night(), fed, NIGHT_WAIT + NIGHT_RUN + 0.3, 'dawn');
     expect(skyNow(end.phase).part).toBe('dawn');
     expect(skyNow(end.phase).progress).toBeLessThan(DAWN_IN + 0.03);
-  });
-
-  test('a spar still on the sand, a fire let go out, or the note unread: the night is as long as it is today', () => {
-    for (const f of [night({ spars: 1 }), night({ embers: true }), night({ reading: true })]) {
-      const r = play(() => f, fed, 80, 'dawn');
-      expect(r.at!).toBeCloseTo(TIME.night - 40, 0);
-      expect(r.step).toBeLessThan(0.11);
-    }
-  });
-
-  test('the note read late: the dawn is called from then', () => {
-    const r = play((t) => night({ reading: t < 10 }), fed, 40, 'dawn');
-    expect(r.at!).toBeGreaterThan(10 + NIGHT_WAIT);
-    expect(r.at!).toBeLessThan(30);
   });
 
   test('dawn a few seconds off already: nothing is done', () => {
@@ -159,43 +144,35 @@ describe('the first dawn is called by her play', () => {
 describe('what the run reads of a real Empire', () => {
   test('a new town: nothing until the roof and the first Discovery; then the day is called', () => {
     const st = new Stage(7);
-    expect(runFacts(st.e, false)).toMatchObject({ first: 'day', roof: false, found: false });
+    expect(runFacts(st.e)).toMatchObject({ first: 'day', roof: false, found: false });
     const [x, z] = firstRoof(st);
-    expect(runFacts(st.e, false)).toMatchObject({ first: 'day', roof: true, found: false });
+    expect(runFacts(st.e)).toMatchObject({ first: 'day', roof: true, found: false });
     // The second Block beside the first roof: the first shape, her first Discovery.
     st.b.block('house', x + 1, st.b.onTerrain(x, z) - 1, z, { color: 2 });
     st.look();
     st.tick(1);
-    expect(runFacts(st.e, false)).toMatchObject({ first: 'day', roof: true, found: true });
+    expect(runFacts(st.e)).toMatchObject({ first: 'day', roof: true, found: true });
   }, 120_000);
 
-  test('the first night: five spars fed and the fire bright is the call; the rules\' night held, the fire does not fall to embers as the hours are hurried', () => {
+  test('the first night: nothing to feed; the rules\' night held while it runs on', () => {
+    // (No roof: since Slice 04 a roof ends chapter 1, and the first night is only met without one.)
     const st = new Stage(7);
-    firstRoof(st);
     st.tickTo(FIRST_DARK + 4);
-    expect(runFacts(st.e, false)).toMatchObject({ first: 'night', spars: 5 });
-    for (let i = 0; i < 5; i++) st.e.feedSpar();
-    const f = runFacts(st.e, false);
-    expect(f).toMatchObject({ first: 'night', spars: 0, embers: false, reading: false });
-    expect(runFacts(st.e, true).reading).toBe(true);
+    const f = runFacts(st.e);
+    expect(f).toMatchObject({ first: 'night' });
     // As the shell tells it while the night runs on (src/app/main.ts followSky): never past where it was held.
     const held = f.night;
     for (let p = held; p < 1; p += 0.02) st.e.sky('night', Math.min(p, held));
-    expect(st.e.glow).toBe(1);
-    expect(runFacts(st.e, false).embers).toBe(false);
-    // Told the hurried hours themselves, the same fire is down to embers before the dawn: why it is held.
-    for (let p = held; p < 1; p += 0.02) st.e.sky('night', p);
-    expect(st.e.glow).toBe(FIRE_NIGHT.glow[2]);
-    expect(runFacts(st.e, false).embers).toBe(true);
+    expect(runFacts(st.e).first).toBe('night');
     // The dawn: the first night is over, and nothing more is ever called.
     st.e.sky('dawn', 0.05);
-    expect(runFacts(st.e, false).first).toBe('done');
+    expect(runFacts(st.e).first).toBe('done');
   }, 120_000);
 
   test('an older Empire, or a fake with none of the newer things: read without a throw, and its hour is not jumped', () => {
     const old = { chapter: 1, night: 0, homes: 1 } as unknown as Empire;
-    expect(runFacts(old, false)).toMatchObject({ first: 'day', roof: true, found: false, spars: 0, embers: false });
-    expect(runFacts({ chapter: 4, night: 0, homes: 9 } as unknown as Empire, false).first).toBe('done');
+    expect(runFacts(old)).toMatchObject({ first: 'day', roof: true, found: false });
+    expect(runFacts({ chapter: 4, night: 0, homes: 9 } as unknown as Empire).first).toBe('done');
     // A save opened again in its first afternoon with its roof and its Discovery: the first frame moves the sky by nothing that is seen.
     const mid = wrap(P.day.start + 100 / LOOP);
     const on = stepRunOn(newRunOn(), day(), mid, DT)!;

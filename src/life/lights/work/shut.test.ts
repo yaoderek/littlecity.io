@@ -16,7 +16,7 @@ import { recordingStage } from '../../testing/stage';
 import { useEmpire, type Producer } from '../empire';
 import { fakeEmpire } from '../testing/fake';
 import { millStill, shutHooksOf } from './hooks';
-import { planShut, placeCells, vetoesOf } from './shut';
+import { planShut, vetoesOf } from './shut';
 import shut from './shut.system';
 
 function town() {
@@ -54,6 +54,12 @@ function run(producers: Producer[] | null) {
   };
   return { t, rec, e, crowd, step };
 }
+
+/** A producer's building and its cells, from its key's anchor (`kind@anchor`). */
+const placeCells = (shape: { structureAt: Map<number, number>; structures: Map<number, { id: number; cells: readonly number[] }> }, p: { key: string }) => {
+  const s = shape.structures.get(shape.structureAt.get(Number(p.key.slice(p.key.lastIndexOf('@') + 1)))!)!;
+  return { structure: s.id, cells: [...s.cells] };
+};
 
 describe('shut means shut', () => {
   test('the carried legs are never offered; with no shut place, work and errands go by', () => {

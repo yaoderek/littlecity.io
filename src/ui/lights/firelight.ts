@@ -1,6 +1,6 @@
 // Firelight on the page (Home 05: the first night is warm). Owner: Home (src/ui/lights).
 //
-// The landing's fire and the promised boat's lantern are lights in the picture itself (Home 05b:
+// The landing's fire is a light in the picture itself (Home 05b:
 // src/render/warmlight.ts, read by the composite pass). The homes' doors and windows are many and small, and
 // their light is still laid over the finished picture here, directly above the canvas and under every piece
 // of the interface: for each pool the town reports (src/life/lights/doorlight.system.ts) two soft ovals in
@@ -19,7 +19,6 @@ import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
 import { doorPoolsOn } from '@/life/lights/doorlight.system';
 import { paleOn } from '@/life/lights/shore/firepool.system';
-import { lanternOn } from '@/life/lights/shore/lantern.system';
 
 export interface Firelight {
   frame(map: boolean): void;
@@ -79,12 +78,6 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
   layer.setAttribute('aria-hidden', 'true');
   layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;';
   canvas.insertAdjacentElement('afterend', layer);
-  // The lantern far out on the water: one small steady light (never as bright as the fire) and its glow.
-  const lantern = doc.createElement('div');
-  lantern.setAttribute('data-ui', 'lantern');
-  lantern.style.cssText = 'position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:radial-gradient(closest-side, rgb(255, 240, 200) 0%, rgb(255, 205, 120) 14%, rgba(255, 170, 70, 0.5) 26%, rgba(255, 150, 60, 0.16) 55%, rgba(255, 150, 60, 0) 100%);will-change:transform,opacity;display:none;';
-  layer.append(lantern);
-  let lanternShown = false;
   const ovals: Oval[] = [];
   const oval = (i: number): Oval => {
     let o = ovals[i];
@@ -149,16 +142,6 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
           const d = doors[i]!;
           if (d.strength * pale > 0.01) put(n++, d.x, d.y, d.z, d.reach, 0.5, d.strength * pale);
         }
-      }
-      const l = map ? null : lanternOn(stage);
-      if (l) {
-        const c = worldToScreen([l.x, l.y, l.z]);
-        lantern.style.transform = `translate(${c[0].toFixed(1)}px, ${c[1].toFixed(1)}px)`;
-        lantern.style.opacity = l.strength.toFixed(3);
-      }
-      if (!!l !== lanternShown) {
-        lanternShown = !!l;
-        lantern.style.display = l ? 'block' : 'none';
       }
       hide(n);
     },

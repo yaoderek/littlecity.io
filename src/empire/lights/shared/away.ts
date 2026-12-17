@@ -1,19 +1,19 @@
 // Away (design 7.2): producers go on earning while the player is away, for up to 2 hours, lengthened by a
 // town hall and warehouses to 8 at most; nothing else moves. Owner: Rules. Pure.
-// The till (Home 03): away, each building sells only until its till holds TILL.loads loads (a load every
-// CARRY.sellEvery seconds, so TILL_SECONDS of its rate); each till pays once on return. A ship of the player's on
+// The till (Home 03): away, each building earns at most TILL_SECONDS of its rate (20 minutes); each till pays once
+// on return. (Platform 29: it was counted in loads carried; nothing is carried now, the cap is the same.) A ship of the player's on
 // a route is the same (Platform 05b): her quay holds TILL_SECONDS of her route's gold, no more, and pays in with
 // the tills. A friendly town's own trader (Home's route) sails on.
 
 import type { CellKey } from '@/core/grid';
 import type { Producer } from '../../lights-api';
-import { AWAY_BASE_HOURS, AWAY_MAX_HOURS, AWAY_PER_TOWN_HALL, AWAY_PER_WAREHOUSE, CARRY, TILL } from '../tuning';
+import { AWAY_BASE_HOURS, AWAY_MAX_HOURS, AWAY_PER_TOWN_HALL, AWAY_PER_WAREHOUSE } from '../tuning';
 
 /** A player's ship on a route: her producer's key (home/rules.ts). */
 const SHIP_KEY = 'ship@';
 
-/** Seconds of a building's (or a ship's route's) rate its till holds: 40 loads, a load every 30 s, so 20 minutes. */
-export const TILL_SECONDS = TILL.loads * CARRY.sellEvery;
+/** Seconds of a building's (or a ship's route's) rate its till holds: 20 minutes. */
+export const TILL_SECONDS = 1200;
 
 /** How many hours away still earn, by the town hall and warehouses standing. */
 export function awayHours(townHalls: number, warehouses: number): number {

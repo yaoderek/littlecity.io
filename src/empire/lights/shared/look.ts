@@ -7,9 +7,8 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { householdOf } from '@/rules/life/people.lib';
 import type { LightMask } from '../../light';
-import { findLinks } from '../home/chains';
 import { findProducers } from '../home/gold';
-import { findWalks, homesFor } from '../home/staff';
+import { homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
 import { seeYards } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
@@ -73,12 +72,6 @@ export function installLook(ctx: Ctx): void {
     // Every producer of the player's, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
     const all = findProducers(shape, dressing, null, ruined).filter((p) => own.owns(p.structure !== null ? (shape.structures.get(p.structure)?.cells ?? p.cells) : p.cells));
     ctx.found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
-    // (Perf: the same producers on the same walking graph have the same links; the look after an edit, before
-    // its dressing, reads the graph the last dressing made.)
-    const linkNav = dressing?.nav ?? null;
-    const linkKey = ctx.found.map((p) => `${p.key}|${p.kind}|${p.structure}|${p.cells.join(',')}`).join(';');
-    if (!ctx.linksOf || ctx.linksOf.nav !== linkNav || ctx.linksOf.key !== linkKey) ctx.linksOf = { nav: linkNav, key: linkKey, links: findLinks(ctx.found, linkNav) };
-    ctx.allLinks = ctx.linksOf.links;
     if (dressing) {
       // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
       const keys = new Set(all.map((p) => p.key));
@@ -95,7 +88,7 @@ export function installLook(ctx: Ctx): void {
       ctx.homesAll += n;
       if (!ruined.has(st.id) && own.clear(st.cells[0]!)) ctx.homes += n;
     }
-    // The homes on clear land and the walks from each producer to their doors (staffing by walk).
+    // The homes on clear land, with their doors.
     const awakeHouses = [...shape.structures.values()].filter(
       (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && own.mine(st.cells),
     );
@@ -124,13 +117,6 @@ export function installLook(ctx: Ctx): void {
     };
     ctx.houseTown = new Map(awakeHouses.map((h) => [h.id, nearestTown(keyX(h.cells[0]!), keyZ(h.cells[0]!))]));
     ctx.producerTown = new Map(ctx.found.map((p) => [p.key, nearestTown(keyX(p.anchor), keyZ(p.anchor))]));
-    ctx.plazaSize = new Map();
-    for (const st of shape.structures.values()) if (st.kind === 'plaza' && own.mine(st.cells)) ctx.plazaSize.set(st.id, st.cells.length);
-    ctx.chapelAt = null;
-    for (const [id, r] of shape.roles) {
-      const st = shape.structures.get(id);
-      if (r.role === 'chapel' && !ruined.has(id) && st && own.mine(st.cells)) ctx.chapelAt ??= st.cells[0] ?? null;
-    }
     // Shipyards (the base game's, recognised as now) and their slips: the way itself (not the side decks).
     const slips = new Map<number, number>();
     for (const ft of shape.features) if (ft.type === 'slipway' && ft.variant === 'way') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
@@ -186,7 +172,7 @@ export function installLook(ctx: Ctx): void {
       });
       ctx.dockCharge(docks);
     }
-    // Trees the woodcutter may fell: in the light, not part of a producer (an orchard's trees) and not a find's
+    // Trees she may fell: in the light, not part of a producer (an orchard's trees) and not a find's
     // good timber (that is salvage's).
     const working = new Set<CellKey>();
     for (const p of all) for (const c of p.cells) working.add(c);
@@ -198,7 +184,6 @@ export function installLook(ctx: Ctx): void {
       if (timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2)) return;
       trees.push(cell);
     });
-    ctx.walks = findWalks(ctx.found, ctx.homeList, dressing?.nav ?? null);
     ctx.lastMask = mask;
     ctx.halls = 0;
     ctx.warehouses = 0;

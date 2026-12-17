@@ -45,7 +45,7 @@ describe('ripe bubbles and gathering', () => {
   test('a bubble over each ripe grower; a tap gathers it and is paid at the tap; the goods go stop by stop', () => {
     // As the rules give them: the crop's own cell first, then where the load is carried to.
     const stops = [key(10, 1, 10), key(18, 1, 10)];
-    const e = fakeEmpire({ ripe: [{ key: 'wheat-field@1', at: key(10, 1, 10), kind: 'wheat-field', golden: false }, { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard', golden: true }], stops: () => stops });
+    const e = fakeEmpire({ ripe: [{ key: 'wheat-field@1', at: key(10, 1, 10), kind: 'wheat-field' }, { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard' }], stops: () => stops });
     const { rec, step, on, coins } = run(e);
     step(0.6);
     expect(new Set(on().bubbles)).toEqual(new Set(['wheat-field@1', 'orchard@2']));
@@ -79,7 +79,7 @@ describe('ripe bubbles and gathering', () => {
 
   test('(Home 10) the coin, every time: one at the tap, from the bubble, whether the pay is far off or near', () => {
     const far = [key(40, 1, 10)];
-    const e = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier', golden: false }], stops: () => far });
+    const e = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier' }], stops: () => far });
     const { rec, step, on, coins } = run(e);
     step(0.6);
     tapAt(rec.stage, down(10, 10));
@@ -89,7 +89,7 @@ describe('ripe bubbles and gathering', () => {
     // It rises from where the click was: over the pier, not from where the load is carried to.
     const coin = rec.spawned.filter((r) => r.visible && !r.released && r.params[3] === TOKEN).at(-1)!;
     expect(Math.abs(coin.matrix[12]! - 10.5)).toBeLessThan(1.5);
-    const e2 = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier', golden: false }], stops: () => [key(11, 1, 10)] });
+    const e2 = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier' }], stops: () => [key(11, 1, 10)] });
     const r2 = run(e2);
     r2.step(0.6);
     tapAt(r2.rec.stage, down(10, 10));
@@ -102,7 +102,7 @@ describe('ripe bubbles and gathering', () => {
   });
 
   test('a tap that misses every bubble is not taken', () => {
-    const e = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier', golden: false }] });
+    const e = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier' }] });
     const { rec, step } = run(e);
     step(0.6);
     expect(tapAt(rec.stage, down(25, 25))).toBe(false);
@@ -113,7 +113,7 @@ describe('ripe bubbles and gathering', () => {
 describe('swelling bubbles (Round A)', () => {
   test('one bubble, one size, whatever it holds', () => {
     expect(new Set(SIZE_SCALE).size).toBe(1);
-    const r = { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard' as const, golden: true, size: 0 as 0 | 1 | 2 | 3 };
+    const r = { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard' as const, size: 0 as 0 | 1 | 2 | 3 };
     const e = fakeEmpire({ ripe: [r] });
     const { step, on } = run(e);
     step(0.6);
@@ -124,7 +124,7 @@ describe('swelling bubbles (Round A)', () => {
   });
 
   test('a bubble without a size (a fake from before Round A) is plain', () => {
-    expect(sizeOf({ key: 'a', at: 0, kind: 'orchard', golden: false })).toBe(0);
+    expect(sizeOf({ key: 'a', at: 0, kind: 'orchard' })).toBe(0);
     expect(swell(1, 3, 100)).toBeCloseTo(SIZE_SCALE[3]);
   });
 
@@ -143,7 +143,7 @@ describe('swelling bubbles (Round A)', () => {
 });
 
 test('a bubble gathered by itself (a barn, the taught gatherer) pops where it hung', () => {
-  const e = fakeEmpire({ ripe: [{ key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard', golden: false, size: 1 }] });
+  const e = fakeEmpire({ ripe: [{ key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard', size: 1 }] });
   const { step, on } = run(e);
   step(0.6);
   expect(on().bubbles).toEqual(['orchard@2']);
@@ -155,7 +155,7 @@ test('a bubble gathered by itself (a barn, the taught gatherer) pops where it hu
 
 
 describe('(Home 06c) no more than three kinds of bubble before the Flag', () => {
-  const r = (k: string, kind: Ripe['kind']): Ripe => ({ key: k, at: key(1, 1, 1), kind, golden: false });
+  const r = (k: string, kind: Ripe['kind']): Ripe => ({ key: k, at: key(1, 1, 1), kind });
   const ripeNow = [r('a', 'orchard'), r('b', 'hives'), r('c', 'wheat-field'), r('d', 'pier'), r('e', 'orchard')];
   test('the first three kinds in the rules order show, every bubble of each', () => {
     expect(KINDS_BEFORE_FLAG).toBe(3);
