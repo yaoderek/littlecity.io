@@ -31,7 +31,7 @@ export const GREAT = { height: 1.05, back: 3.2, front: 1.4 } as const;
 /** Her middle rides this far ahead of the great wave's crest, on its face. */
 const ON_FACE = 0.6;
 /** How far up the strand past where she lies the white water runs (columns). */
-export const RUN_UP = 1.6;
+export const RUN_UP = 3;
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 

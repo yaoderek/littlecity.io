@@ -41,7 +41,7 @@ import { ease, FLASHES, OPENING, stormAt } from './beats';
 import { STORM_RIG, stormHullMesh, stormMastMesh } from './boat';
 import { BOW_REACH, stormCourse, type Course } from './course';
 import { boltMesh, foamMesh, sprayMesh, waveMesh } from './sea-art';
-import { breakAt, greatAt, runAt, sailAt, surfaceAt, SURGE, SWELL, swellsAt, type Great } from './surge';
+import { breakAt, greatAt, RUN_UP, runAt, sailAt, surfaceAt, SURGE, SWELL, swellsAt, type Great } from './surge';
 
 /** The view over her: degrees above the horizon, how close, how far ahead of her it looks (columns), and how far round
  * from straight astern it stands (degrees: a three-quarter view, so the swells and the great wave are seen side-on). */
@@ -56,7 +56,7 @@ const BOLT_AT = [
 ] as const;
 const BOLT_LIGHT = { up: 2, reach: 7, strength: 0.85 } as const;
 /** White water: patches up the strand with the wave, and round the place it broke. */
-const RUN_FOAM = 14, BREAK_FOAM = 10;
+const RUN_FOAM = 18, BREAK_FOAM = 10;
 /** The great wave is drawn at these heights (the nearest is shown: its shading stays true as it rises), and the swells at theirs. */
 const GREAT_BAKES = [0.3, 0.55, 0.8, 1.05].map((h) => ({ w: 5, h, long: 1 }));
 const SWELL_BAKE = { w: 7, h: 0.15, long: SWELL.long };
@@ -422,7 +422,7 @@ function sea(st: State, t: number, heavy: number, g: Great): void {
   st.great.forEach((h, i) => h.setMatrix(g.height > 0.01 && i === near ? waveAt(st, g.crest, g.height, 1, 0.15 + 0.9 * g.broken, st.m2) : HIDDEN));
   // White water up the strand with the wave, and drawing back down it; and round where the wave broke.
   const run = runAt(c, t);
-  const top = c.length + 1.6;
+  const top = c.length + RUN_UP;
   for (let i = 0; i < RUN_FOAM; i++) {
     const h = st.foam[i]!;
     const along = c.afloat - 0.6 + ((i + 0.5) / RUN_FOAM) * (top - c.afloat + 0.6);
@@ -431,11 +431,13 @@ function sea(st: State, t: number, heavy: number, g: Great): void {
       h.setMatrix(HIDDEN);
       continue;
     }
-    const q = c.at(Math.min(c.length, along) - run.back * 0.5), aside = (((i * 0.618) % 1) - 0.5) * 4.2;
+    const q = c.at(Math.min(c.length, along) - run.back * 0.5), aside = (((i * 0.618) % 1) - 0.5) * (along > c.afloat ? 5.2 : 3.6);
     const x = q.x + Math.cos(q.yaw) * aside + (along > c.length ? Math.sin(q.yaw) * (along - c.length) : 0);
     const z = q.z - Math.sin(q.yaw) * aside + (along > c.length ? Math.cos(q.yaw) * (along - c.length) : 0);
     const r = (1.5 + 0.7 * ((i * 0.37) % 1)) * size;
-    h.setMatrix(place(x, groundAt(shape, x, z) + 0.015, z, i * 1.7, r, 1, r, st.m2));
+    // (The wave runs up the strand, never over a bank above it.)
+    const y = groundAt(shape, x, z);
+    h.setMatrix(y <= CELL_H + 0.01 ? place(x, y + 0.015, z, i * 1.7, r, 1, r, st.m2) : HIDDEN);
   }
   const b0 = breakAt(c);
   for (let j = 0; j < BREAK_FOAM; j++) {
