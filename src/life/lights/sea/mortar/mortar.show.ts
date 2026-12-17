@@ -29,7 +29,7 @@ import mortar, { MORTAR, type ShellFall } from './mortar.rules';
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The shell: the cannon's ball this many times its size. The small nuke: its sizes in columns, its seconds. */
 const SHELL = 3.2;
-const NUKE = { ring: 7.5, ringLife: 0.7, ball: 1.5, cap: 4.2, life: 3.2 } as const;
+const NUKE = { ring: 8, ringLife: 0.8, ball: 2.6, cap: 5.5, lobe: 1.6, smoke: 1.9 } as const;
 
 /** The arc the shell flies (the reticle's): from her rail to the point, as high as 2 + a third of the way. */
 export function shellAt(from: { x: number; z: number }, to: { x: number; z: number }, u: number): [number, number, number] {
@@ -57,9 +57,9 @@ interface State {
 function smallNuke(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): void {
   const fx = st.fx, x = f.x, z = f.z, y = f.y ?? SEA_Y;
   // The flash: the nuke's fireball, white-hot, swelling and gone in a third of a second.
-  fx.play('m-ball', fireballMesh, 0.38, (t, m) => {
-    const s = NUKE.ball * (t < 0.3 ? easeOut(t / 0.3) * 1.15 : 1.15 - 0.9 * (t - 0.3));
-    place(x, y + 0.4 + t * 0.6, z, 0, s, s * 0.9, s, m);
+  fx.play('m-ball', fireballMesh, 0.75, (t, m) => {
+    const s = NUKE.ball * (t < 0.25 ? easeOut(t / 0.25) * 1.1 : 1.1 - 1.0 * (t - 0.25));
+    place(x, y + 0.6 + t * 2.4, z, 0, s, s * 0.9, s, m);
   });
   // The ring racing out over the water (the nuke's shockwave, ARCS pieces round).
   for (let i = 0; i < ARCS; i++) {
@@ -73,27 +73,27 @@ function smallNuke(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): v
   const lobes = 7;
   for (let i = 0; i < lobes; i++) {
     const a = (i / lobes) * Math.PI * 2, tone = 1 + (i % 3);
-    fx.play(`m-fire${i % 3}${tone}`, () => fireLobeMesh(i % 3, tone), 1.5, (t, m) => {
+    fx.play(`m-fire${i % 3}${tone}`, () => fireLobeMesh(i % 3, tone), 2.0, (t, m) => {
       const up = NUKE.cap * easeOut(Math.min(1, t * 1.4));
-      const out = 0.55 + 0.9 * easeOut(t);
-      const s = 0.75 * (t < 0.15 ? t / 0.15 : t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1) * (0.9 + 0.2 * (i % 2));
+      const out = 0.7 + 1.3 * easeOut(t);
+      const s = NUKE.lobe * (t < 0.12 ? t / 0.12 : t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1) * (0.9 + 0.2 * (i % 2));
       place(x + Math.cos(a) * out, y + up + Math.sin(a * 2) * 0.2, z + Math.sin(a) * out, a, s, s * 0.8, s, m);
     }, 0.05 + (i % 3) * 0.03);
   }
   for (let i = 0; i < 3; i++) {
-    fx.play(`m-stem${i}`, () => fireLobeMesh(i, 0), 1.2, (t, m) => {
-      const s = 0.55 * (t < 0.2 ? t / 0.2 : 1 - 0.8 * Math.max(0, t - 0.5) / 0.5);
-      place(x, y + (0.6 + i * 1.1) * easeOut(Math.min(1, t * 1.6)), z, i, s, s * 1.1, s, m);
+    fx.play(`m-stem${i}`, () => fireLobeMesh(i, 0), 1.8, (t, m) => {
+      const s = 1.0 * (t < 0.15 ? t / 0.15 : 1 - 0.85 * Math.max(0, t - 0.5) / 0.5);
+      place(x, y + (0.8 + i * 1.5) * easeOut(Math.min(1, t * 1.6)), z, i, s, s * 1.2, s, m);
     }, 0.08);
   }
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.4, shade = i % 3;
-    fx.play(`m-smoke${i % 3}${shade}`, () => smokeMesh(false, i % 3, shade), 2.2, (t, m) => {
-      const up = NUKE.cap + 0.4 + 1.6 * t;
-      const out = 0.8 + 1.4 * easeOut(t);
-      const s = 0.85 * (t < 0.2 ? t / 0.2 : 1 - easeOut(Math.max(0, t - 0.45) / 0.55));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.4, shade = i % 3;
+    fx.play(`m-smoke${i % 3}${shade}`, () => smokeMesh(false, i % 3, shade), 3.0, (t, m) => {
+      const up = NUKE.cap + 0.6 + 2.2 * t;
+      const out = 1.0 + 1.8 * easeOut(t);
+      const s = NUKE.smoke * (t < 0.2 ? t / 0.2 : 1 - easeOut(Math.max(0, t - 0.45) / 0.55));
       place(x + Math.cos(a) * out + t * 0.8, y + up, z + Math.sin(a) * out, a, s, s * 0.75, s, m);
-    }, 1.0 + (i % 3) * 0.08);
+    }, 0.9 + (i % 3) * 0.08);
   }
   // On the water, a great splash; on every hull struck, the hit.
   if (f.y === undefined) splashAt(fx, st.stage, x, z, 2.2);

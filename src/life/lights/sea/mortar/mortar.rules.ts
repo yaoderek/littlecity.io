@@ -3,7 +3,8 @@
 // Fitted to a frigate or a galleon (src/empire/lights/sea/gear.ts), it is fired from her helm by her own hand: a right
 // click or R at the point her view looks at (the mortar's big circle there: ./mortar.show.ts). The shell is lobbed
 // high and lands MORTAR.flight seconds later; there:
-//   - every foe whose hull touches the blast's circle (MORTAR.radius) is badly hurt: MORTAR.hurt of its hits, never
+//   - every foe whose hull touches the blast's circle (MORTAR.radius) is badly hurt (a foe ashore only by a shell come
+//     down on the land or blocks, never one into the sea below it): MORTAR.hurt of its hits, never
 //     fewer than MORTAR.least (a frigate of the Grey Court loses a quarter of her timbers in one shell);
 //   - a ship of her own in it is hurt too (MORTAR.own hits): it is a bomb, not a friend;
 //   - what stands there is blasted with the Free game's own blast at MORTAR.power (the nuke is 7, a cannonball 1.5):
@@ -153,8 +154,11 @@ export default defineRules<MortarBag, Mortar>({
     const land = (sh: Shell): ShellFall => {
       const c = { x: sh.x, z: sh.z, r: MORTAR.radius };
       const hurt: string[] = [];
+      const y = standsAt(sh.x, sh.z);
       for (const f of foesOf(ctx) as Foe[]) {
-        if (!f.afloat && Math.hypot(f.x - c.x, f.z - c.z) > c.r) continue;
+        // (A foe ashore, a gun on a tower, is hurt only by a shell come down on the land or the blocks it stands on, not
+        // by one into the sea at the cliff's foot.)
+        if (!f.afloat && (y === undefined || Math.hypot(f.x - c.x, f.z - c.z) > c.r)) continue;
         if (!touches(f, c)) continue;
         const n = Math.max(MORTAR.least, Math.ceil(f.hits * MORTAR.hurt));
         for (let i = 0; i < n && f.taken + i < f.hits; i++) if (!strikeFoe(ctx, f.id)) break;
@@ -168,7 +172,6 @@ export default defineRules<MortarBag, Mortar>({
         hurtShip(ctx, o.craft as FoeCraft, MORTAR.own);
         own.push(o.key);
       }
-      const y = standsAt(sh.x, sh.z);
       return { n: sh.n, x: sh.x, z: sh.z, at: sh.lands, ...(y === undefined ? {} : { y: Math.max(SEA_Y, y) }), foes: hurt, own };
     };
     const api: Mortar = {
