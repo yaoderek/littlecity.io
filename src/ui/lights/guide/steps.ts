@@ -73,8 +73,6 @@ export interface Facts {
   dusk: boolean;
   /** A spar's hand is offered on the sand (the first night). */
   sparHand: boolean;
-  /** The jobs' hands on screen now. */
-  hands: { tree: boolean };
   boat: { repaired: boolean; cost: number; pier?: boolean };
   beaconPrice: number;
   atHelm: boolean;
@@ -480,7 +478,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     promised: null,
     dusk: false,
     sparHand: true,
-    hands: { tree: false },
     boat: { repaired: false, cost: 20 },
     beaconPrice: 400,
     atHelm: false,
