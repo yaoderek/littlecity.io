@@ -46,6 +46,7 @@ import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { EyePose } from '@/render/api';
 import type { Job, JobContext, JobInput } from './types';
+import { eyeBetween, glideSeconds } from './glide';
 
 export interface HelmTarget {
   voyage: Voyage;
@@ -181,6 +182,9 @@ export const TILT = { up: 5, down: 8, per: 0.5 } as const;
  */
 export const FRAME = { elev: 27, rise: 4, low: 0.33, clear: 2 } as const;
 
+/** (Sea 27) Seconds the view takes to carry across to another ship of hers when the helm passes to her (more for a turn). */
+export const CARRY_SECONDS = 1.0;
+
 /**
  * A wonder's look round: its waters reach `reach` columns past its edge. The eye swings out to it and back at
  * `ease` a second (never a snap), stands off it so the whole of it shows with `room` to spare, at `rise` of its
@@ -269,6 +273,11 @@ export function helmJob(): HelmJob {
   let mouseYaw = 0;
   let tilt = 0;
   let lastEye: EyePose | null = null;
+  /** (Sea 27) The craft at the helm (her kind and ship), and the carry across from the eye on the last one when it changes. */
+  let craftKey = '';
+  /** The eye shown last frame. */
+  let shown: EyePose | null = null;
+  let carry: { from: EyePose; t: number } | null = null;
   let offs: (() => void)[] = [];
   const hint = (text: string | null): void => {
     if ((text ?? '') === hinted) return;
@@ -309,6 +318,7 @@ export function helmJob(): HelmJob {
       if (!v.repaired || v.relighting || v.launching) return false;
       ctx = c;
       target = tg;
+      shown = null;
       camYaw = v.boat.heading;
       hinted = '';
       time = 0;
@@ -333,6 +343,8 @@ export function helmJob(): HelmJob {
       if (pick === undefined || !takeHerHelm(v, pick)) takeHerHelm(v, tg.craft?.());
       if (!v.helm) return false;
       ({ size, half } = helmSize(v.craft.kind));
+      craftKey = `${v.craft.kind}:${v.craft.ship ?? ''}`;
+      carry = null;
       offs = [v.on('helm', () => (tookBack = 3))];
       tg.brail(false);
       job.step(0, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 });
@@ -494,6 +506,19 @@ export function helmJob(): HelmJob {
       const pitch = (Math.atan2(ty - py, Math.hypot(tx - px, tz - pz)) * 180) / Math.PI;
       // (Fighting 10d) The mouse's tilt, about the eye: up sends the view's middle out over the water, down brings it in.
       lastEye = { eye: [px, py, pz], yaw, pitch: pitch + (ml ? tilt : 0) * (1 - wk), fov: fov + (CHASE.fov - fov) * wk };
+      // (Sea 27) The helm passed to another ship of hers (Fighting 19's command passing, the duel's next ship): the view
+      // carries across from where it was to behind her in one eased move (./glide.ts eyeBetween), never a cut.
+      const key = `${v.craft.kind}:${v.craft.ship ?? ''}`;
+      if (key !== craftKey) {
+        if (shown) carry = { from: shown, t: 0 };
+        craftKey = key;
+      }
+      if (carry) {
+        carry.t = Math.min(1, carry.t + dt / glideSeconds(CARRY_SECONDS, carry.from.yaw, lastEye.yaw));
+        lastEye = eyeBetween(carry.from, lastEye, smooth(carry.t));
+        if (carry.t >= 1) carry = null;
+      }
+      shown = lastEye;
       ctx.eye(lastEye);
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.

@@ -14,6 +14,7 @@
 // builder's picture, the last is the job's eye exactly, and nothing between jumps, flashes or turns back. The way out
 // is the same path backwards.
 
+import { SEA_Y } from "@/core/grid";
 import type { EyePose } from "@/render/api";
 import { eyeFocus, streamBetween } from "@/render/stream";
 
@@ -114,4 +115,23 @@ function forward(p: { yaw: number; pitch: number }): [number, number, number] {
   const y = p.yaw * DEG,
     x = p.pitch * DEG;
   return [-Math.sin(y) * Math.cos(x), Math.sin(x), -Math.cos(y) * Math.cos(x)];
+}
+
+/**
+ * (Sea 27) From one job's eye to another's, `s` of the way (already eased): the helm passing to another ship of hers.
+ * Both are read as orbits round where they look at the water, and moved between as the glide moves (the point slid,
+ * turned the short way, the picture's size and the lens evenly), so the view carries across to her with no cut.
+ */
+export function eyeBetween(from: EyePose, to: EyePose, s: number): EyePose {
+  const k = Math.min(1, Math.max(0, s));
+  if (k <= 0) return from;
+  if (k >= 1) return to;
+  const a = jobOrbit(from, SEA_Y), b = jobOrbit(to, SEA_Y);
+  return eyeOf({
+    at: [lerp(a.at[0], b.at[0], k), lerp(a.at[1], b.at[1], k), lerp(a.at[2], b.at[2], k)],
+    yaw: (((a.yaw + turn(a.yaw, b.yaw) * k) % 360) + 360) % 360,
+    pitch: lerp(a.pitch, b.pitch, k),
+    half: Math.exp(lerp(Math.log(a.half), Math.log(b.half), k)),
+    fov: (2 * Math.atan(lerp(Math.tan((a.fov * DEG) / 2), Math.tan((b.fov * DEG) / 2), k))) / DEG,
+  });
 }

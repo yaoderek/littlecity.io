@@ -2,12 +2,14 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { askHelm, HELM_VIEW, helmJob, helmSize, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
+import { askHelm, FRAME, HELM_VIEW, helmJob, helmSize, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
+import { SEA_Y } from '@/core/grid';
+import { eyeFrame, eyeProject } from '@/render/eyecam';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
 
-function rig(speed = 0, touch = true) {
+function rig(speed = 0, touch = true, screen?: { w: number; h: number }) {
   const voyage: Record<string, unknown> = {
     repaired: true,
     relighting: null,
@@ -32,7 +34,7 @@ function rig(speed = 0, touch = true) {
   let acts = 0;
   const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: (p) => eyes.push(p), hint: () => {}, show: () => {}, leave: () => {} };
   const job = helmJob();
-  job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, touch, mouseLook: true, click: (_x, _y, _e, at) => clicks.push(at), act: () => acts++ });
+  job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, touch, mouseLook: true, click: (_x, _y, _e, at) => clicks.push(at), act: () => acts++, ...(screen ? { screen: () => screen } : {}) });
   return { job, voyage: voyage as unknown as Voyage, eyes, clicks, acts: () => acts };
 }
 
@@ -310,5 +312,61 @@ describe('(Sea 22c) the helm stands back by her size', () => {
     for (const k of ['pathfinder', 'galleon', 'frigate'] as const) expect(helmSize(k).size).toBeGreaterThan(1.5);
     expect(pathfinder).toBeGreaterThan(cog);
     expect(helmSize('galleon').half).toBeGreaterThan(helmSize('first').half);
+  });
+});
+
+// (Sea 27) Derek, 2026-12-16: "Your view should always be locked to the cursor no matter where you're at… There should not
+// be a dead zone." And: "Have the boat be higher on my screen."
+describe('(Sea 27) the helm\'s view', () => {
+  const W = 1440, H = 900;
+  const last = (eyes: EyePose[]): EyePose => eyes[eyes.length - 1]!;
+
+  test('no dead zone: the least movement of the mouse turns the view at once, and the crosshair stays at the middle', () => {
+    const { job, eyes } = rig(0, false, { w: W, h: H });
+    const y0 = last(eyes).yaw;
+    job.step(0.05, { ...none, dx: 4 });
+    expect(((y0 - last(eyes).yaw) % 360 + 360) % 360).toBeCloseTo(4 * HELM_VIEW.look, 3);
+    const p0 = last(eyes).pitch;
+    job.step(0.05, { ...none, dy: -6 });
+    expect(last(eyes).pitch).toBeGreaterThan(p0);
+    for (let i = 0; i < 20; i++) job.step(0.05, { ...none, dx: 300, dy: 40 });
+    expect(job.cursor()).toEqual({ x: W / 2, y: H / 2 });
+  });
+
+  test('her boat sits about the lower third, the sea and its horizon above her', () => {
+    const { job, eyes } = rig(0, false, { w: W, h: H });
+    for (let i = 0; i < 10; i++) job.step(0.05, none);
+    const e = last(eyes);
+    const f = eyeFrame(e, W, H, true);
+    const [, y] = eyeProject(f, [100, SEA_Y + 0.2, 100], W, H);
+    expect(y / H).toBeGreaterThan(0.6);
+    expect(y / H).toBeLessThan(0.74);
+    expect(y / H).toBeCloseTo(0.5 + FRAME.low / 2, 1);
+    // The horizon in the picture (the view looks down less than half its lens).
+    expect(-e.pitch).toBeLessThan(e.fov / 2);
+  });
+
+  test('the helm passed to another ship of hers: the view carries across to her, no cut', () => {
+    const { job, voyage, eyes } = rig(0, false, { w: W, h: H });
+    for (let i = 0; i < 5; i++) job.step(0.05, none);
+    const before = last(eyes);
+    const v = voyage as unknown as { boat: { x: number; z: number; heading: number }; craft: { kind: string; ship: number | null } };
+    v.boat.x = 130;
+    v.boat.z = 90;
+    v.boat.heading = 90;
+    v.craft = { kind: 'cog', ship: 4 };
+    job.step(1 / 60, none);
+    const first = last(eyes);
+    expect(Math.hypot(first.eye[0] - before.eye[0], first.eye[2] - before.eye[2])).toBeLessThan(1);
+    let was = first;
+    for (let i = 0; i < 120; i++) {
+      job.step(1 / 60, none);
+      const now = last(eyes);
+      expect(Math.hypot(now.eye[0] - was.eye[0], now.eye[1] - was.eye[1], now.eye[2] - was.eye[2])).toBeLessThan(1.5);
+      was = now;
+    }
+    // Across: behind her new ship.
+    expect(Math.hypot(was.eye[0] - 130, was.eye[2] - 90)).toBeLessThan(40);
+    expect(Math.hypot(was.eye[0] - before.eye[0], was.eye[2] - before.eye[2])).toBeGreaterThan(15);
   });
 });
