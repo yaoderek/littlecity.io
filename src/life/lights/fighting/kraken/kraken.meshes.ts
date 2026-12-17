@@ -13,6 +13,7 @@
 import type { Vec3 } from '@/core/mat4';
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { smoothLathe } from '@/gen/soft';
 import { flat } from '@/parts/actors/boats/hull';
 import { dab, lump, mixColor, tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
@@ -108,45 +109,59 @@ export function woundMesh(look: number): MeshData {
   });
 }
 
-/** Where its eyes sit on its head (its own frame, +Z its front), how far each looks out to its side, and how big. */
-export const EYES = { x: 0.82, y: 0.78, z: 1.0, out: 0.4, r: 0.5 } as const;
+/**
+ * Where its eyes sit on its head (its own frame, +Z its front), how far each looks out to its side, and how big.
+ * (Look 03: wide apart on the sides of its head and smaller, as a squid's are. Close together and facing forward over
+ * a beak, under two brows, they made an owl's face.)
+ */
+export const EYES = { x: 1.2, y: 0.52, z: 0.66, out: 0.9, r: 0.37 } as const;
 /** Where its mantle sits, and its lower beak's hinge. */
 export const MANTLE = { y: 0.95, z: -0.7 } as const;
 export const JAW = { y: -0.12, z: 1.2 } as const;
 
-/** Its head (all but the mantle, the eyes and the lower beak). `level`: how hurt (0 whole). */
+/** The pale rings and spots of its skin. */
+const SPOT = mixColor(SKIN, PALETTE.white, 0.32);
+
+/**
+ * Its head (all but the mantle, the eyes and the lower beak). `level`: how hurt (0 whole). A broad, low, smooth
+ * head, wider than it is tall, an eye out on each side in a dark socket ringed pale; its beak small and low, at the
+ * water; its body under it going down into the sea.
+ */
 export function headMesh(level: number): MeshData {
-  return cached(`kraken-head-${level}`, () => {
+  return cached(`kraken-head2-${level}`, () => {
     const b = new MeshBuilder({ ink: 'kraken-head' });
     b.setPattern(airborne(PATTERN.none));
     const skin = skinAt(level), dark = mixColor(SKIN_DARK, PALETTE.ink, 0.1 * level);
     b.setColor(skin).setInk('face');
-    // The face, broad and low; its body under it, going down into the sea (reared up, it never floats over the water).
-    lump(b, 0, 0.32, 0.15, 1.65, 0.85, 1.35, { seg: 18, rings: 8 });
+    // The head, broad and low; its body under it, going down into the sea (reared up, it never floats over the water).
+    lump(b, 0, 0.3, 0.1, 1.72, 0.8, 1.3, { seg: 18, rings: 8 });
     lump(b, 0, -1.3, -0.2, 1.55, 1.9, 1.4, { seg: 16, rings: 7 });
-    // The maw: dark, under its brow, behind the beak.
+    // The maw: dark, low on its front, behind the beak.
     b.setColor(MAW).setInk('maw');
-    lump(b, 0, JAW.y + 0.05, JAW.z - 0.18, 0.48, 0.34, 0.3, { seg: 12, rings: 5 });
-    // The upper beak: a hooked horn pointing down and out.
+    lump(b, 0, JAW.y + 0.02, JAW.z - 0.2, 0.4, 0.24, 0.3, { seg: 12, rings: 5 });
+    // The upper beak: a short hooked horn, tucked low.
     b.setColor(HORN).setInk('beak');
-    tube(b, [[0, JAW.y + 0.32, JAW.z - 0.12], [0, JAW.y + 0.2, JAW.z + 0.2], [0, JAW.y - 0.12, JAW.z + 0.32]], [0.24, 0.16, 0.03], { seg: 8, capStart: true, capEnd: true });
+    tube(b, [[0, JAW.y + 0.2, JAW.z - 0.16], [0, JAW.y + 0.12, JAW.z + 0.12], [0, JAW.y - 0.1, JAW.z + 0.24]], [0.2, 0.13, 0.03], { seg: 8, capStart: true, capEnd: true });
     for (const side of [-1, 1]) {
       b.push();
       b.translate(side * EYES.x, EYES.y, EYES.z);
       b.rotateY(side * EYES.out);
-      // A deep socket round the eye, and a heavy ridge of brow over it, low toward the middle: it frowns.
+      // A pale ring of skin round the eye, and inside it the deep socket the eye sits in.
+      b.setColor(SPOT).setInk('face');
+      lump(b, 0, 0, -0.2, EYES.r * 1.55, EYES.r * 1.4, EYES.r * 0.8, { seg: 16, rings: 6 });
       b.setColor(dark).setInk('socket');
-      lump(b, 0, 0, -0.18, EYES.r * 1.2, EYES.r * 1.14, EYES.r * 0.85, { seg: 16, rings: 8 });
+      lump(b, 0, 0, -0.14, EYES.r * 1.2, EYES.r * 1.12, EYES.r * 0.85, { seg: 16, rings: 8 });
+      b.pop();
+    }
+    // Pale spots over its crown, between the eyes and back toward the mantle.
+    b.setColor(SPOT).setInk('face');
+    for (let i = 0; i < 9; i++) {
+      const a = (hash(i, 2, 7) - 0.5) * 1.5, up = 0.5 + hash(i, 3, 7) * 0.7;
+      const nx = Math.sin(a) * Math.cos(up), ny = Math.sin(up), nz = Math.cos(a) * Math.cos(up);
       b.push();
-      b.translate(-side * 0.05, EYES.r * 0.86, 0.08);
-      b.rotateZ(side * 0.38);
-      b.setColor(skin).setInk('brow');
-      lump(b, 0, 0, 0, EYES.r * 1.25, EYES.r * 0.42, EYES.r * 0.95, { seg: 14, rings: 6 });
+      b.translate(nx * 1.7, 0.3 + ny * 0.79, 0.1 + nz * 1.28);
+      dab(b, 0, 0, 0, 0.07 + 0.09 * hash(i, 4, 7), [nx, ny, nz], 8, 0.006);
       b.pop();
-      b.pop();
-      // Ridges down its cheeks, under the eyes.
-      b.setColor(dark).setInk('face');
-      tube(b, [[side * 1.05, 0.38, 0.95], [side * 0.85, 0.05, 1.12], [side * 0.45, -0.12, 1.22]], [0.07, 0.09, 0.05], { seg: 7, capStart: true, capEnd: true });
     }
     // Hurt: dark blotches over its face.
     if (level > 0) {
@@ -155,7 +170,7 @@ export function headMesh(level: number): MeshData {
         const a = hash(i, level, 3) * Math.PI * 1.6 - Math.PI * 0.8, up = 0.15 + hash(i, level, 9) * 0.55;
         const nx = Math.sin(a) * Math.cos(up), ny = Math.sin(up), nz = Math.cos(a) * Math.cos(up);
         b.push();
-        b.translate(nx * 1.62, 0.32 + ny * 0.84, 0.15 + nz * 1.33);
+        b.translate(nx * 1.69, 0.3 + ny * 0.79, 0.1 + nz * 1.28);
         dab(b, 0, 0, 0, 0.16 + 0.08 * hash(i, 1, level), [nx, ny, nz], 7, 0.006);
         b.pop();
       }
@@ -164,31 +179,41 @@ export function headMesh(level: number): MeshData {
   });
 }
 
-/** Its mantle: the great bulb up and back of its face, round darker spots on it (more when hurt). Its origin is MANTLE. */
+/**
+ * Its mantle (about its own middle: it breathes): a great squid's, tall and pointed, leaning back from its head, a
+ * fin down each side of its tip (an arrowhead), pale spots scattered over it.
+ */
 export function mantleMesh(level: number): MeshData {
-  return cached(`kraken-mantle-${level}`, () => {
+  return cached(`kraken-mantle3-${level}`, () => {
     const b = new MeshBuilder({ ink: 'kraken-head' });
     b.setPattern(airborne(PATTERN.none));
-    b.setColor(skinAt(level)).setInk('mantle');
-    lump(b, 0, 0, 0, 1.5, 1.7, 1.55, { seg: 18, rings: 11 });
-    // A few soft folds where it meets the face.
-    b.setColor(SKIN_DARK);
-    const spots: [number, number, number, number][] = [[0.45, 0.85, 0.3, 0.2], [-0.35, 0.9, -0.1, 0.24], [0.75, 0.5, -0.45, 0.18], [-0.8, 0.45, 0.05, 0.16], [0.1, 0.7, -0.75, 0.2], [-0.5, 0.2, -0.8, 0.17]];
-    for (let i = 0; i < level * 3; i++) spots.push([hash(i, 4, level) * 2 - 1, 0.2 + hash(i, 5, level), hash(i, 6, level) * 2 - 1.2, 0.14 + 0.1 * hash(i, 7, level)]);
-    for (const [ux, uy, uz, r] of spots) {
-      const l = Math.hypot(ux, uy, uz);
-      const nx = ux / l, ny = uy / l, nz = uz / l;
-      b.setColor(level > 0 && r > 0.2 ? blotchAt(level) : SKIN_DARK);
+    const skin = skinAt(level);
+    b.rotateX(-0.42);
+    b.setColor(skin).setInk('mantle');
+    // Turned from its foot (inside the head) up to its point.
+    smoothLathe(b, [[0, -1.5], [1.1, -1.25], [1.5, -0.5], [1.52, 0.3], [1.32, 1.1], [0.98, 1.8], [0.55, 2.45], [0.18, 2.9], [0, 3.0]], { segments: 18 });
+    // The fins: each side a blade running up to the tip, so its top is an arrowhead.
+    for (const side of [-1, 1]) {
+      const p = (x: number, y: number): Vec3 => [side * x, y, -0.25];
+      const pts = [p(1.15, 1.2), p(1.6, 1.3), p(1.95, 1.6), p(1.9, 1.95), p(1.35, 2.5), p(0.7, 2.7), p(0.15, 2.95), p(0.3, 2.0)];
+      b.setColor(mixColor(skin, SKIN_DARK, 0.35));
+      b.polygon(side > 0 ? pts : [...pts].reverse());
+      b.polygon(side > 0 ? [...pts].reverse() : pts);
+    }
+    // Pale spots down it, bigger toward its foot; hurt, dark blotches among them.
+    const at = (h: number): number => (h < -0.5 ? 1.3 : h < 0.3 ? 1.52 : h < 1.2 ? 1.52 - (h - 0.3) * 0.24 : h < 2 ? 1.3 - (h - 1.2) * 0.44 : 0.95 - (h - 2) * 0.64);
+    for (let i = 0; i < 16 + level * 3; i++) {
+      const a = hash(i, 4, 11) * Math.PI * 2, h = -0.3 + hash(i, 5, 11) * 2.6;
+      const r = at(h) + 0.01, nx = Math.sin(a), nz = Math.cos(a);
+      b.setColor(i >= 16 ? blotchAt(level) : SPOT);
       b.push();
-      b.translate(nx * 1.5, ny * 1.7, nz * 1.55);
-      dab(b, -nx * 0.02, -ny * 0.02, -nz * 0.02, r, [nx, ny, nz], 9, 0.004);
+      b.translate(nx * r, h, nz * r);
+      dab(b, 0, 0, 0, (i >= 16 ? 0.2 : 0.09 + 0.1 * hash(i, 7, 11)) * (1.15 - 0.2 * h), [nx, 0.25, nz], 9, 0.004);
       b.pop();
     }
     return b.build();
   });
 }
-
-/** An eye at the origin looking along +Z: a gold ball that glows (its instance's param a), a long dark slit and a glint. */
 export function eyeMesh(): MeshData {
   return cached('kraken-eye', () => {
     const b = new MeshBuilder({ ink: 'kraken-eye' });
