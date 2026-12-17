@@ -1,6 +1,7 @@
-// The opening (Home 04, 04b, 13, 14): fourteen seconds, once, for a new Empire. Owner: Home.
+// The opening (Home 04, 04b, 13, 14, 15): fourteen seconds, once, for a new Empire. Owner: Home.
 //
-//   0 to 7 s    the game's own world at night, seen low from the sea off her quarter: the real sea off her island
+//   0 to 7 s    the game's own world at night, seen from right behind her through the perspective eye (Home 15,
+//               ./chase.ts: the eye rides the same sea astern of her, on her own wake): the real sea off her island
 //               rising and falling in long swells that roll in to the shore (the sea itself: src/render/shaders/storm.ts),
 //               her boat tossed on them (./voyage.ts: she floats on that water), her lantern lit, the game's rain
 //               slanting over it, the real shore ahead. "Welcome to Empire mode" on a small paper note in the lower
@@ -11,7 +12,8 @@
 //   9 to 11 s   the two step out of her onto the sand and hurry up it; the next wash floats her a moment and pushes her
 //               up to where the wreck lies, and from 10.8 s the hull she was is the wreck (./storm.system.ts draws all
 //               of it, from the clock of ./beats.ts)
-//   10 to 14 s  no cut: the view comes up and round to the town's usual angle while the rain thins and dawn rises,
+//   7.4 to 14 s no cut: the view comes up and round to her on the strand, then out to the town's usual picture (the
+//               eye given back for the builder's camera at 13.6 s, the two pictures alike) while the rain thins and dawn rises,
 //               one kneels and the fire catches (src/life/lights/landfall.system.ts, `landfallFilm`)
 //   14 s        the hand-over: the interface rises. The same whether the film ran, was hurried (any tap
 //               or key after the first second) or was never played (`&opening=0`, `ready=landfall`).
@@ -23,7 +25,7 @@
 // Nothing of the storm is a picture laid over the page: this file only keeps the clock, the words, the skip
 // and the hand-over. Loaded only by src/app/lights.ts for a new Empire (its own chunk).
 // `&openingAt=<seconds>` holds the film at one moment (for pictures; `__lcOpening.seek(t)` then moves it, and
-// `window.__lcOpeningLook = { pitch, zoom, quarter, ahead, sky, rain }` looks at it another way: ./storm.system.ts).
+// `window.__lcOpeningLook = { back, aside, up, ahead, lookUp, fov, sky, rain }` looks at it another way: ./storm.system.ts).
 // `window.__lcOpening` says where it is.
 
 import { t } from '@/i18n';
