@@ -1275,10 +1275,11 @@ export function startSea(host: SeaHost): Sea {
           if (keysSaid.under >= KEYS.seconds) keysSaid.done = true;
         } else if (keysSaid.seen) keysSaid.done = true;
       }
-      const keys = steering && !keysSaid.done;
+      const keys = steering && !keysSaid.done && !host.jobs.frame.gliding;
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
-      chart.step(dt, atHelm && voyage.helm);
+      // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
+      chart.step(dt, atHelm && voyage.helm && !host.jobs.frame.gliding);
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));

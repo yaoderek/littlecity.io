@@ -16,6 +16,12 @@
   pointer-events: none;
 }
 .lc-helm-chart[hidden] { display: none; }
+/* (Sea 27) It comes in softly as the glide down to her ends, never a pale disc popping up mid-glide. */
+.lc-helm-chart:not([hidden]) { animation: lc-helm-chart-in 0.45s ease both; }
+@keyframes lc-helm-chart-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 /* (A phone: the stick is low on the left; the chart stands low on the right.) */
 .lc-helm-chart.lc-helm-chart-touch {
   left: auto;

@@ -21,7 +21,7 @@ import { t } from '@/i18n';
 import { el, isCoarsePointer } from './dom';
 import type { Job, JobContext, JobId, JobsEmpire } from './types';
 import { createInputGather, JOB_KEYS, type FrameInput } from './input';
-import { GLIDE_IN, GLIDE_OUT, glidePose, smooth } from './glide';
+import { GLIDE_IN, GLIDE_OUT, glidePose, glideSeconds, smooth } from './glide';
 import './jobs.css';
 
 export interface JobFrameHost {
@@ -41,6 +41,8 @@ export interface JobFrame {
   /** Starts a job where `target` says (its own kind of target). False: another is running, it is not registered, or it cannot start there. */
   start(id: JobId, target: unknown): boolean;
   readonly active: JobId | null;
+  /** (Sea 27) The eye is gliding down into a job or back up out of one: what stands at the job's own view waits for its end. */
+  readonly gliding: boolean;
   /** Ends the job running now (as Leave does). */
   leave(): void;
   /** Once a frame, from the shell: the town's step and the real time that passed (seconds). */
@@ -83,7 +85,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let forced: Partial<FrameInput> | null = null;
   let testHeld = false;
   /** The glide down to the job's eye or back up to the builder's view, and the job's own eye (where it glides to). */
-  let glide: { dir: 'in' | 'out'; t: number; from: CameraPose; eye: EyePose | null } | null = null;
+  let glide: { dir: 'in' | 'out'; t: number; from: CameraPose; eye: EyePose | null; seconds: number } | null = null;
   let jobEye: EyePose | null = null;
   let ending: JobId | null = null;
   const builderEye = (from: CameraPose) => (fov: number): EyePose => {
@@ -350,7 +352,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const stepGlide = (real: number): void => {
     const g = glide;
     if (!g) return;
-    g.t = Math.min(1, g.t + Math.min(0.1, real) / (g.dir === 'in' ? GLIDE_IN : GLIDE_OUT));
+    g.t = Math.min(1, g.t + Math.min(0.1, real) / g.seconds);
     const to = g.dir === 'in' ? jobEye : g.eye;
     if (!to) {
       glide = null;
@@ -419,6 +421,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     get active() {
       return running?.id ?? ending;
     },
+    get gliding() {
+      return glide !== null;
+    },
     step: (dt, real) => frame(dt, real),
     register(job) {
       jobs.set(job.id, job as Job<unknown>);
@@ -433,8 +438,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       caption.hidden = true;
       captionLeft = 0;
       running = job;
-      // The builder's view as drawn now: the glide starts from it and ends back on it.
-      const from = view.getCamera();
+      // The builder's view as drawn now: the glide starts from it and ends back on it. (Sea 27: as shown, not where
+      // an ease still under way is going, so the first frame is the picture the player was looking at.)
+      const from = view.nav?.shown() ?? view.getCamera();
+      view.setCamera(from);
       jobEye = null;
       if (!job.start(context(empire), target)) {
         running = null;
@@ -442,7 +449,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         view.setEyeCamera(null);
         return false;
       }
-      glide = { dir: 'in', t: 0, from, eye: null };
+      // (Sea 27) A longer turn round to her takes a little longer (./glide.ts glideSeconds).
+      glide = { dir: 'in', t: 0, from, eye: null, seconds: glideSeconds(GLIDE_IN, from.yaw, (jobEye as EyePose | null)?.yaw ?? from.yaw) };
       stepGlide(0);
       played = { since: performance.now(), gold: 0, blocks: 0 };
       hud(true);
@@ -467,7 +475,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       const shown = view.getEyeCamera() ?? jobEye;
       const from = glide?.from ?? view.getCamera();
       const t0 = glide?.dir === 'in' ? 1 - glide.t : 0;
-      glide = shown ? { dir: 'out', t: t0, from, eye: glide?.dir === 'in' ? jobEye : shown } : null;
+      const back = glide?.dir === 'in' ? jobEye : shown;
+      glide = shown ? { dir: 'out', t: t0, from, eye: back, seconds: glideSeconds(GLIDE_OUT, from.yaw, back?.yaw ?? from.yaw) } : null;
       try {
         job.end();
       } finally {
