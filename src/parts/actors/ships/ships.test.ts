@@ -10,7 +10,7 @@ import type { Actor } from '@/resolve/plan';
 import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
-import { GREY_LOOK, RED_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
+import { GREY_LOOK, IRON_LOOK, ironFunnels, RED_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
 
 const terrain = flatTerrain(5);
 const plan = resolveTown(new TownBuilder(emptyWorld(5), terrain).world, terrain).shape;
@@ -59,6 +59,31 @@ describe('big ship drawings', () => {
     });
     expect(rig.masts).toHaveLength(2);
     expect(rig.spec.length).toBeLessThan(rigOf('frigate', 0).spec.length);
+  });
+
+  test('(World 13b) the Iron Fleet’s ironclad and turret ship draw, whole and with masts shot away, their sails too; their hulls on the water are World 13’s', () => {
+    for (const [look, losts] of [[IRON_LOOK.ironclad, [0, 2, 3]], [IRON_LOOK.turret, [0, 1]]] as const) {
+      for (const lost of losts) {
+        const mesh = draw('frigate', undefined, { look, lost });
+        expect(validateMesh(mesh)).toEqual([]);
+        expect(findDuplicateFaces(mesh)).toBe(0);
+        // (Riveted plate, a battery or turrets, funnels, boats: the richest hulls afloat, and at most eight of them.)
+        expect(triangleCount(mesh)).toBeLessThan(16000);
+        expect(inkGroups(mesh).size).toBeGreaterThan(30);
+      }
+      const rig = rigOf('frigate', look);
+      rig.sails.forEach((s, i) => {
+        for (const side of s.kind === 'lateen' ? [1, -1] : [1]) expect(validateMesh(draw('ship-sail', 'cloth', { ship: shipIndex('frigate'), sail: i, look, side }))).toEqual([]);
+        expect(validateMesh(draw('ship-sail', 'yard', { ship: shipIndex('frigate'), sail: i, look }))).toEqual([]);
+      });
+      // A funnel's top stands over her deck, abaft its foot (it is raked).
+      for (const [, y] of ironFunnels(look)) expect(y).toBeGreaterThan(rig.spec.rail(0.5) + 1.2);
+    }
+    // The rules' hulls (her length on the water, her beam) are as World 13 laid them.
+    const clad = rigOf('frigate', IRON_LOOK.ironclad), turret = rigOf('frigate', IRON_LOOK.turret);
+    expect(clad.bow - clad.stern).toBeCloseTo(6.9 - 0.06 * 0.7 - 0.22 * 0.66 + 0.5, 6);
+    expect(turret.bow - turret.stern).toBeCloseTo(5.7 - 0.06 * 0.6 - 0.22 * 0.56 + 0.45, 6);
+    expect([clad.halfBeam, turret.halfBeam]).toEqual([1.95 / 2, 1.72 / 2]);
   });
 
   test('every sail of every ship draws, furled and set; flags, oars, plank and goods draw', () => {

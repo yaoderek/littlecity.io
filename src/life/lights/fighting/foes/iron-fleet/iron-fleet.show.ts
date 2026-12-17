@@ -3,7 +3,7 @@
 //   its ships      the frigate's part in the Iron Fleet's looks (rig.ts IRON_LOOK, drawn by ironclad.ts): iron hulls,
 //                  the ironclad's battery and two funnels, the turret ship's two turrets; riding the swell, their sails
 //                  filling as hers do, a wake as they make way, and smoke from their funnels while they steam (a soft
-//                  puff each funnel every SMOKE seconds, drifting downwind: the steamers' own, src/life/ships/tug.ts).
+//                  puff each funnel every SMOKE seconds, left astern and drifting downwind: the game's drawn cloud, `funnelSmoke`).
 //                  A mast shot away is a stump; at its last hit a ship settles by the stern, lists and goes under in
 //                  DOWN seconds. Drawn only within NEAR columns of her.
 //   its card       at the helm while a squadron is in sight: the Grey Court patrol's card (../grey-navy/grey-navy.css),
@@ -27,7 +27,8 @@ import { appView } from '@/life/lights/view';
 import { billowSails } from '@/life/lights/ships/billow';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
-import { steamerSmoke } from '@/life/ships/tug';
+import { fxOf } from '@/life/fx/fx';
+import { place } from '@/life/motion/pose';
 import { ironFunnels } from '@/parts/actors/ships/rig';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
 import lines from './iron-fleet.lines';
@@ -40,8 +41,11 @@ const NEAR = 170;
 const CAP = 8;
 const SAY = 4;
 /** Seconds between puffs from each funnel while it steams; within this many columns of her only. */
-const SMOKE = 0.9;
-const SMOKE_NEAR = 110;
+const SMOKE = 0.8;
+const SMOKE_NEAR = 150;
+const PUFF = { actor: 'puff', variant: 'smoke' } as const;
+/** A puff of funnel smoke: seconds it lives, how far it climbs and the wind carries it (world units), its size at first and at its biggest. */
+const PLUME = { life: 3.6, rise: 1.5, drift: 2.4, from: 0.2, to: 0.85 } as const;
 /** Masts shot away, by how many: the mainmast first (bit 2), then the foremast (bit 1). A turret ship has one mast. */
 const lostBits = (kind: IronKind, n: number): number => (kind === 'turret' ? (n > 0 ? 1 : 0) : [0, 2, 3][Math.min(2, n)]!);
 const lostMasts = (kind: IronKind): number[] => (kind === 'turret' ? [0] : [1, 0]);
@@ -55,6 +59,7 @@ interface Drawn {
   sink: number;
   wake: number;
   smoke: number;
+  puffs: number;
   m: Mat4;
   x: number;
   z: number;
@@ -66,6 +71,20 @@ interface State {
   seenTold: WeakSet<IronTold>;
   card: HTMLElement | null;
   cardKey: string;
+}
+
+/**
+ * (World 13b) A puff of smoke from a funnel's top at (x, y, z): the game's own drawn cloud (a chimney's, and the Iron
+ * City's stacks': ../../iron-city/iron-city.show.ts), at a funnel's size. It is left where it rose, swelling and leaning
+ * downwind, so a ship under way trails a line of them astern; it thins to nothing at the end of its life.
+ */
+function funnelSmoke(stage: LifeStage, x: number, y: number, z: number, wind: { dirX: number; dirZ: number; strength: number }, n: number): void {
+  const carry = PLUME.drift * (0.5 + wind.strength);
+  fxOf(stage).play(PUFF, PLUME.life, (t, m) => {
+    const grow = Math.min(1, t / 0.5), fade = t > 0.75 ? (1 - t) / 0.25 : 1;
+    const s = (PLUME.from + (PLUME.to - PLUME.from) * grow) * fade;
+    place(x + wind.dirX * carry * t, y + PLUME.rise * (1 - (1 - t) * (1 - t)), z + wind.dirZ * carry * t, n * 2.3, s, s * 0.9, s, m);
+  });
 }
 
 function bodyOf(st: State, kind: IronKind, masts: number): ShipBody {
@@ -100,7 +119,7 @@ function drawShips(st: State, all: readonly IronView[], her: { x: number; z: num
       d.masts = masts;
     }
     if (!d) {
-      d = { body: bodyOf(st, s.kind, masts), kind: s.kind, masts, yaw, swell: { heave: 0, roll: 0, pitch: 0 }, sink: 0, wake: 0, smoke: (s.slot * 0.37) % SMOKE, m: new Array<number>(16).fill(0), x: s.x, z: s.z };
+      d = { body: bodyOf(st, s.kind, masts), kind: s.kind, masts, yaw, swell: { heave: 0, roll: 0, pitch: 0 }, sink: 0, wake: 0, smoke: (s.slot * 0.37) % SMOKE, puffs: s.slot * 3, m: new Array<number>(16).fill(0), x: s.x, z: s.z };
       st.ships.set(s.id, d);
     }
     d.x = s.x;
@@ -133,7 +152,7 @@ function drawShips(st: State, all: readonly IronView[], her: { x: number; z: num
       d.smoke = SMOKE * (s.mode === 'mend' ? 2.5 : 1);
       for (const [fxl, fyl, fzl] of ironFunnels(FLEET.kinds[s.kind].look)) {
         const x = ox + (fxl * cos + fzl * sin) * scale, z = oz + (-fxl * sin + fzl * cos) * scale;
-        steamerSmoke(st.stage, x, SEA_Y + fyl * scale, z, 0.32, w, 0);
+        funnelSmoke(st.stage, x, SEA_Y + fyl * scale, z, w, d.puffs++);
       }
     }
   }

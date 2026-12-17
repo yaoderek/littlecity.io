@@ -151,13 +151,13 @@ export function gateBridgeMesh(span: number, half: number): MeshData {
         const x = sx * half;
         for (let k = 0; k < n; k++) {
           const za = -L + (span * k) / n, zb = -L + (span * (k + 1)) / n;
-          stick(b, [x, top, za], [x, top, zb], 0.2);
           stick(b, [x, low(za), za], [x, low(zb), zb], 0.22);
           stick(b, [x, low(za), za], [x, top, za], 0.13);
           const up = k < n / 2;
           stick(b, [x, up ? low(za) : top, za], [x, up ? top : low(zb), zb], 0.1);
         }
         stick(b, [x, low(L), L], [x, top, L], 0.13);
+        stick(b, [x, top, -L], [x, top, L], 0.2);
       }
       // The deck's beams across, and the rail's top across each end.
       for (let k = 0; k <= n; k += 2) stick(b, [-half, 0, -L + (span * k) / n], [half, 0, -L + (span * k) / n], 0.14);
@@ -185,7 +185,8 @@ export function gateBridgeMesh(span: number, half: number): MeshData {
         }
         b.with({ color: BRASS, pattern: PATTERN.none, ink: `wheel${s}${zc}` }, () => {
           flat(b, rim, [s, 0, 0]);
-          flat(b, rim, [-s, 0, 0]);
+          // (Its back a hair behind its face: a wheel has thickness, and no face lies in another's.)
+          flat(b, rim.map((p): Vec3 => [p[0] - s * 0.04, p[1], p[2]]), [-s, 0, 0]);
         });
         b.with({ color: IRON, pattern: PATTERN.none, ink: `wheel${s}${zc}` }, () => {
           const hub: Vec3[] = Array.from({ length: 8 }, (_, k): Vec3 => [x + s * 0.01, cy + Math.sin((k / 8) * Math.PI * 2) * r * 0.3, zc + Math.cos((k / 8) * Math.PI * 2) * r * 0.3]);

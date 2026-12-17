@@ -94,7 +94,10 @@ function handRail(b: MeshBuilder, pts: readonly Vec3[], h: number, color: ColorI
     pts.forEach((p, i) => {
       stick(b, p, up(p), 0.018);
       const q = pts[i + 1] ?? (closed ? pts[0] : undefined);
-      if (q) stick(b, up(p), up(q), 0.016);
+      if (!q) return;
+      // (Each length stops a hair short of the next stanchion: on a straight run their ends would lie in one another.)
+      const a = up(p), c = up(q), len = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) || 1, k = 1 - 0.006 / len;
+      stick(b, a, [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k], 0.016);
     });
   });
 }
@@ -401,7 +404,8 @@ export function drawIronclad(b: MeshBuilder, rig: ShipRig, liv: Livery, look: nu
         b.with({ color: liv.lid, ink: `battery-lid${s}${k}` }, () => {
           const h0 = onWall(t, 0.62, s, 0.01);
           flat(b, [[h0[0], h0[1], h0[2] - 0.1], [h0[0], h0[1], h0[2] + 0.1], [h0[0] + s * 0.12, h0[1] + 0.07, h0[2] + 0.1], [h0[0] + s * 0.12, h0[1] + 0.07, h0[2] - 0.1]], [s, -0.6, 0]);
-          flat(b, [[h0[0], h0[1], h0[2] - 0.1], [h0[0], h0[1], h0[2] + 0.1], [h0[0] + s * 0.12, h0[1] + 0.07, h0[2] + 0.1], [h0[0] + s * 0.12, h0[1] + 0.07, h0[2] - 0.1]], [-s, 0.6, 0]);
+          // (Its upper face a hair over its under: a lid has thickness, and no face lies in another's.)
+          flat(b, [[h0[0], h0[1] + 0.014, h0[2] - 0.1], [h0[0], h0[1] + 0.014, h0[2] + 0.1], [h0[0] + s * 0.12, h0[1] + 0.084, h0[2] + 0.1], [h0[0] + s * 0.12, h0[1] + 0.084, h0[2] - 0.1]], [-s, 0.6, 0]);
         });
         gun(b, [c[0] - s * 0.1, c[1], c[2]], [s, 0, 0], 0.4, 0.05, `battery-gun${s}${k}`);
       }
