@@ -45,7 +45,11 @@ describe('a town’s ship under her guns (Fighting 19)', () => {
       w.g.her(w.her);
       if (w.g.fireAt({ x: ship.x, z: ship.z })) shots++;
       w.run(0.1);
-      for (const t of r.told) if (!seen.has(t)) (seen.add(t), said.push(t));
+      for (const t of r.told) {
+        if (seen.has(t)) continue;
+        seen.add(t);
+        said.push(t);
+      }
     }
     expect(r.sunkFor(TRADER_SHIP)).not.toBeNull();
     expect(shots).toBeGreaterThanOrEqual(TOWN_SHIP.hits);
