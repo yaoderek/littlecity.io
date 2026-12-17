@@ -14,7 +14,6 @@ import { spentIn } from '@/empire/lights/shared/blocks';
 import { isWorlds } from '@/empire/lights/shared/own';
 import { setBuildGate } from '@/world/world';
 import { CHART_SIZE, NEAR_SIZE, SLOTS } from './chart';
-import { LANDING } from './empire-world';
 import { placeVersions, setPlaceMaker, type PlaceMaker } from './places';
 import { outerHash } from './relay';
 
@@ -62,7 +61,7 @@ describe('an Empire saved on the 512 chart (landing shape 4) opens on the wide c
     const b = (await bootLights(params, 10, async () => shelf))!;
     expect(b.keeps).toBe(true);
     expect(b.plan.size).toBe(CHART_SIZE);
-    expect(b.state.landing).toBe(LANDING);
+    expect(b.state.landing).toBe(5);
     expect(b.state.outer).toBe(outerHash());
     const e = b.state.empire as { baseSeq: number; laid: [number, number][]; relit: { id: string; x: number; z: number }[]; naturalEdges: number[]; ships: { id: number; kind: string }[] };
     // Her 40 near pieces and her 5 on the Cathedral's old island: the same cells, the same kinds, still hers.

@@ -15,7 +15,6 @@ import { spentIn } from '@/empire/lights/shared/blocks';
 import { isWorlds } from '@/empire/lights/shared/own';
 import { setBuildGate } from '@/world/world';
 import { CHART_SIZE, NEAR_SIZE } from './chart';
-import { LANDING } from './empire-world';
 import { geography } from './geography/geography';
 import { outerHash } from './relay';
 
@@ -50,7 +49,7 @@ const outerHers = hers.filter((b) => !(kx(b[0]) < NEAR_SIZE && kz(b[0]) < NEAR_S
 describe('an Empire saved before the island chains opens among them', () => {
   test('the fixture is what it says', () => {
     expect(fixture.size).toBe(CHART_SIZE);
-    expect(fixture.state.landing).toBe(LANDING);
+    expect(fixture.state.landing).toBe(5);
     expect(fixture.state.outer).not.toBe(outerHash());
     expect(hers).toHaveLength(55);
     expect(outerHers).toHaveLength(15);
@@ -64,7 +63,7 @@ describe('an Empire saved before the island chains opens among them', () => {
     const shelf = memoryShelf(oldRecord());
     const b = (await bootLights(params, 10, async () => shelf))!;
     expect(b.keeps).toBe(true);
-    expect(b.state.landing).toBe(LANDING);
+    expect(b.state.landing).toBe(5);
     expect(b.state.outer).toBe(outerHash());
     const e = b.state.empire as { baseSeq: number; laid: [number, number][]; relit: { id: string; x: number; z: number }[]; naturalEdges: number[]; ships: { id: number; kind: string }[] };
     for (const [c, kind] of hers) {
