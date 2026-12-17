@@ -47,11 +47,11 @@ import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/finds';
-import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
+import { drawnBoat, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
 import { GREAT, GREAT_TALL, greatOnWonder, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
-import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
+import { addTapTargets, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
@@ -61,7 +61,7 @@ import gun, { type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
-import { firstBoatTag } from '@/life/lights/fighting/fleet/pier-helm';
+import { setWheelAct } from '@/life/lights/fighting/fleet/pier-helm';
 import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
 import { pickAt } from '@/life/lights/fighting/target/pick';
 import targetLines from '@/life/lights/fighting/target/target.lines';
@@ -71,7 +71,6 @@ import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
 import firstBoat from './firstboat.lines';
-import seaLines from './sea.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { mountPassing, passLine, setPassing } from '../tag/passing';
 import kitLines from './kit.lines';
@@ -163,9 +162,6 @@ export function resetKeysLine(): void {
 /** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, and how high a hull hides the water behind it. */
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
 
-const WHEEL_SVG =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/>' +
-  '<path d="M12 2.5v7.9M12 13.6v7.9M2.5 12h7.9M13.6 12h7.9M5.3 5.3l5.6 5.6M13.1 13.1l5.6 5.6M18.7 5.3l-5.6 5.6M10.9 13.1l-5.6 5.6"/></svg>';
 // (Sea 16) A small pier, drawn as the hammer is: its deck out over two piles, the water under it.
 const PIER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h15"/><path d="M3 13h15"/><path d="M7 13v6"/><path d="M14 13v6"/><path d="M3 20c2-1.4 4-1.4 6 0s4 1.4 6 0 4-1.4 6 0"/></svg>';
 const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8.5-8.5"/><path d="M11.5 4.5l3-1.5 6 6-1.5 3-2-2-2 2-3.5-3.5 2-2z"/></svg>';
@@ -808,7 +804,6 @@ export function startSea(host: SeaHost): Sea {
   });
   repairB.el.classList.add('lc-sea-tag', 'lc-sea-mend');
   repairB.el.style.setProperty('--lift', '16px');
-  const wheelB = bubble('sea-helm', WHEEL_SVG, () => void takeHelm());
   // The crates' tags: a name and a price on a stalk over each crate; a click buys it.
   const tagOf = (piece: KitPiece): Bubble => {
     const b = bubble(`sea-kit-${piece}`, '<i></i>', (el) => {
@@ -829,21 +824,13 @@ export function startSea(host: SeaHost): Sea {
     return b;
   };
   const tags: Record<KitPiece, Bubble> = { oil: tagOf('oil') };
-  // A click on her as she lies: the helm, or (no oil aboard) the oil's crate hops.
-  const offHerTap = addTapTargets(view.stage, () => herTap);
-  const herTap = [
-    {
-      hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): number | null => {
-        const h = hullOf(view.stage);
-        if (!h || !voyage.repaired || voyage.launching || voyage.relighting || host.jobs.frame.active !== null) return null;
-        return hitSphere(o, d, { x: h.x, y: h.y + 0.5, z: h.z }, 1.15);
-      },
-      act: (): void => {
-        if (kitAboard.oil) void takeHelm();
-        else noOil();
-      },
-    },
-  ];
+  // A click on her as she lies (or E while she glows under the pointer): the helm, or (no oil aboard) the oil's crate
+  // hops. (Sea 27: she glows and is picked by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
+  setWheelAct(view.stage, () => {
+    if (!voyage.repaired || voyage.launching || voyage.relighting || host.jobs.frame.active !== null) return;
+    if (kitAboard.oil) void takeHelm();
+    else noOil();
+  });
   // (Sea 16i) Each pier tag's spot over its crate (tag-spots.ts): the one it keeps, and the one it is drawn at
   // now, eased toward it.
   const pierTags = new Set<HTMLElement>(Object.values(tags).map((b) => b.el));
@@ -1275,10 +1262,11 @@ export function startSea(host: SeaHost): Sea {
           if (keysSaid.under >= KEYS.seconds) keysSaid.done = true;
         } else if (keysSaid.seen) keysSaid.done = true;
       }
-      const keys = steering && !keysSaid.done;
+      const keys = steering && !keysSaid.done && !host.jobs.frame.gliding;
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
-      chart.step(dt, atHelm && voyage.helm);
+      // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
+      chart.step(dt, atHelm && voyage.helm && !host.jobs.frame.gliding);
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
@@ -1388,12 +1376,8 @@ export function startSea(host: SeaHost): Sea {
       // (Slice 04) The lamp oil comes aboard with the mend: no crate is laid for it.
       if (empire.kit.oil) kitAboard.oil = true;
       const top = drawnBoat(view.stage);
-      // (Platform 13) The wheel says its act.
-      fill(wheelB, seaLines.line('sea.take-helm'));
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
-      // (Sea 22c) With ships of hers tagged by her, her wheel shows only while she is under the pointer (pier-helm.ts).
-      place(wheelB, top, !away && lying && !relight && kitAboard.oil && firstBoatTag() !== false);
       // The kit's crates: laid out once she is mended and lies at her berth; a carried one is gone from the pier.
       const fitting = voyage.repaired && !voyage.launching && repairing(view.stage) === null;
       if (fitting && crates.length === 0 && KIT_PIECES.some((p) => !kitAboard[p])) layCrates(world);
@@ -1678,7 +1662,7 @@ export function startSea(host: SeaHost): Sea {
       offRelit();
       chart.dispose();
       wonderTag.remove();
-      offHerTap();
+      setWheelAct(view.stage, null);
       offMistTap();
       setAtHelm(false);
       setBringingIn(false);

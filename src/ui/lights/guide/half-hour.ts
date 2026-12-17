@@ -237,7 +237,7 @@ export const HALF_HOUR: readonly Step[] = [
   },
   {
     // (Slice 04d) Derek, 2026-12-16: "After building the dock, the next piece of advice should be: Set sail and get
-    // exploring!" Her wheel over her at the pier pointed at (her dock if it is not drawn). At the helm nothing is
+    // exploring!" Her boat at the pier pointed at (Sea 27: a click on her takes the helm; her dock if she is not drawn). At the helm nothing is
     // said (Platform 07); the Missions keep the line till she has sailed out some way or found something.
     id: 'set-sail',
     chapter: 3,
@@ -246,7 +246,7 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => f.chapter >= 3 && f.boat.repaired && docked(f) && !f.atHelm && f.yards === 0 && !sailed(f),
     done: sailed,
     text: () => sailLines.line('setsail.note'),
-    point: () => [{ over: '[data-ui="sea-helm"]' }, { over: '[data-ui="pier-helm"]' }, { world: 'dock' }],
+    point: () => [{ world: 'boat' }, { world: 'dock' }],
   },
   {
     // (Sea 24) The first shipyard: four Docks out from the shore, their squares pale on the water, the Dock on the bar
@@ -291,7 +291,7 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => f.ships > 0 && f.boat.repaired && !f.atHelm && !f.seen.has('helm'),
     done: (f) => f.seen.has('helm'),
     text: () => halfLines.line('half.helm'),
-    point: () => [{ over: '[data-ui="sea-helm"]' }, { over: '[data-ui="pier-helm"]' }],
+    point: () => [{ world: 'boat' }],
   },
   {
     // (Sea 24) Derek, 2026-12-16: "if you build [an upgrade to your shipyard] then you have access to more". Once her

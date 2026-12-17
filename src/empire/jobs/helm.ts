@@ -9,9 +9,9 @@
 //               while they look. With a mouse there is no drag (Fighting 10d): its movement turns the view round her
 //               at once, all the way round, and tilts it a little (TILT); a still mouse is a still view, and the
 //               view keeps its way on the water as she turns under it. The gun aims at the view's middle.
-//               (Fighting 17, Derek 2026-12-16: "you can move your cursor out of the aiming circle") The mouse moves
-//               a crosshair over the screen (`cursor`), the gun aims through it, and only a push past the crosshair's
-//               box (CURSOR) turns and tilts the view, by that much: a still mouse is still a still view
+//               (Sea 27, Derek 2026-12-16: "whatever you look at should be your cursor movement. There should not be a
+//               dead zone") Every movement of the mouse turns the view; the crosshair stands at the screen's aim point
+//               (`cursor`, the view's middle), and the gun aims through it. (Fighting 17's crosshair box is undone.)
 //   target      (Fighting 17) T: the enemy ship nearest the crosshair is her fleet's target (`target.pick`)
 //   act         a plain click or tap (under 8 pixels of movement) acts on what is under it, as from the town's
 //               view: a find's pill, a find, a town (`target.click`); E or Enter does the nearest thing in reach
@@ -22,6 +22,8 @@
 //               Leave was; she glides on to a stop by herself. With keys there is no Leave button (a phone keeps it)
 //   the eyes    a chase view, above and behind her a little to port, looking at the water 6 columns ahead of
 //               her bow, so where she is going is seen beside her. (Third person only: there are no bow's eyes.)
+//               (Sea 27) With a mouse she sits about the lower third of the picture with the sea ahead over her (FRAME)
+//   taking it   the frame's glide (./glide.ts): from the builder's view down and round to behind her, one eased move
 //   Sail there  her course set from a find's card: she steers herself until a steering key, a drag or the
 //               stick takes the helm back ("You have the helm")
 //   the craft   (Lighthouses 08b) any ship of hers lying whole, the galleon too: the one the target names (her first
@@ -44,6 +46,7 @@ import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { EyePose } from '@/render/api';
 import type { Job, JobContext, JobInput } from './types';
+import { eyeBetween, glideSeconds } from './glide';
 
 export interface HelmTarget {
   voyage: Voyage;
@@ -144,7 +147,7 @@ export interface HelmJob extends Job<HelmTarget> {
   showing(): string | null;
   /** Something found while at the helm: its name held up for a moment (the frame's caption). */
   announce(title: string): void;
-  /** (Fighting 17) Where the crosshair stands (CSS pixels on the canvas), or null: none (a phone, or no screen told). */
+  /** (Fighting 17; Sea 27) Where the crosshair stands, the screen's aim point (CSS pixels on the canvas: the view's middle), or null: none (a phone, or no screen told). */
   cursor(): { x: number; y: number } | null;
   /** For tests and pictures: which eyes, the camera's yaw, the eye's lift over land. */
   debug(): { eyes: 'chase' | 'helm'; yaw: number; lift: number; look: { yaw: number; elev: number; zoom: number; held: number; tilt: number } };
@@ -164,21 +167,23 @@ export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
 export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZoom: 2.8 };
 
 /**
- * (Fighting 10d) The view a mouse turns: from `lift` degrees higher round her than the chase eye, it looks at the
- * water `ahead` columns before her bow along its own way (so its middle, where the gun aims, lies clear of her ship
- * and over her masthead, inside the long gun's reach), and the mouse tilts it about the eye (degrees) at most `up`
- * (the middle then lies past the reach, her hull still in the picture) and `down` (the middle by her bow); `per`:
- * the tilt for a degree of the turn, so the aim moves gently.
+ * (Fighting 10d) The mouse tilts the view about the eye (degrees) at most `up` (the middle then lies farther out over the
+ * water, her hull still in the picture) and `down` (the middle by her bow); `per`: the tilt for a degree of the turn,
+ * so the aim moves gently.
  */
-export const TILT = { lift: 10, ahead: 9, up: 5, down: 8, per: 0.5 } as const;
+export const TILT = { up: 5, down: 8, per: 0.5 } as const;
 
 /**
- * (Fighting 17) The crosshair's box round the screen's middle, as shares of the screen's width (`across`, either way)
- * and height (`up`, `down`): inside it the mouse moves the crosshair alone; pushed past its edge it turns (or tilts)
- * the view by the rest, at HELM_VIEW.look. `start`: where it stands as she takes the helm, a share of the height
- * under the middle (the view's middle, as before 17).
+ * (Sea 27, Derek 2026-12-16: "Have the boat be higher on my screen, it's a bit too low") How the view a mouse turns
+ * frames her: the eye stands `elev` degrees up round her (and `rise` more for each unit of her size past 1, BIG), and
+ * looks so that her middle sits `low` of the half height under the picture's middle (0.33: about the lower third), the
+ * sea ahead and its horizon above her. The view's middle (the crosshair, where the gun aims) is then the water some way
+ * past her bow, never nearer to it than `clear` columns.
  */
-export const CURSOR = { across: 0.4, up: 0.34, down: 0.38, start: 0 } as const;
+export const FRAME = { elev: 27, rise: 4, low: 0.33, clear: 2 } as const;
+
+/** (Sea 27) Seconds the view takes to carry across to another ship of hers when the helm passes to her (more for a turn). */
+export const CARRY_SECONDS = 1.0;
 
 /**
  * A wonder's look round: its waters reach `reach` columns past its edge. The eye swings out to it and back at
@@ -267,9 +272,12 @@ export function helmJob(): HelmJob {
   /** (Fighting 10d) With a mouse: the view's way on the water (degrees, as a heading) and its tilt. */
   let mouseYaw = 0;
   let tilt = 0;
-  /** (Fighting 17) The crosshair, CSS pixels from the screen's middle. */
-  let cur = { x: 0, y: 0 };
   let lastEye: EyePose | null = null;
+  /** (Sea 27) The craft at the helm (her kind and ship), and the carry across from the eye on the last one when it changes. */
+  let craftKey = '';
+  /** The eye shown last frame. */
+  let shown: EyePose | null = null;
+  let carry: { from: EyePose; t: number } | null = null;
   let offs: (() => void)[] = [];
   const hint = (text: string | null): void => {
     if ((text ?? '') === hinted) return;
@@ -310,6 +318,7 @@ export function helmJob(): HelmJob {
       if (!v.repaired || v.relighting || v.launching) return false;
       ctx = c;
       target = tg;
+      shown = null;
       camYaw = v.boat.heading;
       hinted = '';
       time = 0;
@@ -328,13 +337,14 @@ export function helmJob(): HelmJob {
       auto = 1;
       mouseYaw = v.boat.heading;
       tilt = 0;
-      cur = { x: 0, y: (tg.screen?.().h ?? 0) * CURSOR.start };
       // (08c) A ship asked for at her pier first.
       const pick = asked.get(v);
       asked.delete(v);
       if (pick === undefined || !takeHerHelm(v, pick)) takeHerHelm(v, tg.craft?.());
       if (!v.helm) return false;
       ({ size, half } = helmSize(v.craft.kind));
+      craftKey = `${v.craft.kind}:${v.craft.ship ?? ''}`;
+      carry = null;
       offs = [v.on('helm', () => (tookBack = 3))];
       tg.brail(false);
       job.step(0, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 });
@@ -367,17 +377,11 @@ export function helmJob(): HelmJob {
       // A wonder's look round: the mouse (or a finger's drag) turns it round the wonder, not her view.
       if (look) look.around = (look.around - input.dx * (target.touch ? HELM_VIEW.drag : HELM_VIEW.look) + 360) % 360;
       else if (ml) {
-        // (Fighting 17) The crosshair takes the movement inside its box; what pushes past the box's edge turns the view.
-        const sc = target.screen?.();
-        let dx = input.dx, dy = input.dy;
-        if (sc && sc.w > 0 && sc.h > 0) {
-          const bx = sc.w * CURSOR.across, up = sc.h * CURSOR.up, down = sc.h * CURSOR.down;
-          const nx = cur.x + dx, ny = cur.y + dy;
-          cur = { x: Math.max(-bx, Math.min(bx, nx)), y: Math.max(-up, Math.min(down, ny)) };
-          [dx, dy] = [nx - cur.x, ny - cur.y];
-        }
-        mouseYaw = (((mouseYaw - dx * HELM_VIEW.look) % 360) + 360) % 360;
-        tilt = Math.max(-TILT.down, Math.min(TILT.up, tilt - dy * HELM_VIEW.look * TILT.per));
+        // (Sea 27, Derek 2026-12-16: "Your view should always be locked to the cursor no matter where you're at… There
+        // should not be a dead zone.") Every movement turns and tilts the view at once; the crosshair stays at the aim
+        // point (`cursor`), so wherever the view points is where the gun aims. (Fighting 17's box is gone.)
+        mouseYaw = (((mouseYaw - input.dx * HELM_VIEW.look) % 360) + 360) % 360;
+        tilt = Math.max(-TILT.down, Math.min(TILT.up, tilt - input.dy * HELM_VIEW.look * TILT.per));
       }
       // (Fighting 17) T: her fleet's target, the enemy ship nearest the crosshair (or the view's middle).
       if (input.target && target.pick) {
@@ -423,7 +427,7 @@ export function helmJob(): HelmJob {
       // (A mouse: the chase line turned to the mouse's way, so her own turn takes nothing from it.)
       if (ml) {
         userYaw = ((((mouseYaw - camYaw) % 360) + 540) % 360) - 180;
-        userElev = TILT.lift;
+        // (Sea 27: the elevation is FRAME's, set below once her own is known.)
       }
       const way = Math.max(0, Math.min(1, boat.speed / HELM.top));
       pull += (way - pull) * Math.min(1, dt * 0.8);
@@ -445,6 +449,8 @@ export function helmJob(): HelmJob {
       // Round her: the chase line turned by the player's look, its height and distance theirs within limits.
       const D = Math.hypot(back, up) * zoom * size;
       const own = (Math.atan2(up, back) * 180) / Math.PI + (size - 1) * BIG.rise;
+      // (Sea 27) With a mouse the eye stands at FRAME's height round her.
+      if (ml) userElev = FRAME.elev + (size - 1) * FRAME.rise - own;
       const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, own + userElev));
       userElev = elev - own;
       const yr = ((camYaw + userYaw) * Math.PI) / 180;
@@ -463,8 +469,12 @@ export function helmJob(): HelmJob {
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
       // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
       const ax = ml ? lx : fx, az = ml ? lz : fz;
-      // (Sea 22c: past her own bow; the mouse's middle as far past it on every craft, the chase eye's scaled with her.)
-      const ahead = half + (ml ? TILT.ahead : CHASE.ahead * size);
+      // (Sea 22c: past her own bow, the chase eye's scaled with her.) (Sea 27) With a mouse: as far out as puts her middle
+      // FRAME.low under the picture's middle, never nearer her bow than FRAME.clear.
+      const fov = CHASE.fov + pull * 4;
+      const high = base + lift - SEA_Y;
+      const below = Math.atan2(high, hd) - Math.atan(FRAME.low * Math.tan((fov * Math.PI) / 360));
+      const ahead = ml ? Math.max(half + FRAME.clear, below > 0.02 ? high / Math.tan(below) - hd : 0) : half + CHASE.ahead * size;
       let tx = boat.x + ax * ahead, tz = boat.z + az * ahead, ty = SEA_Y;
       if (lamp) {
         tx += (((boat.x + lamp.x) / 2) - tx) * nearA;
@@ -495,7 +505,20 @@ export function helmJob(): HelmJob {
       const yaw = headingOf(tx - px, tz - pz);
       const pitch = (Math.atan2(ty - py, Math.hypot(tx - px, tz - pz)) * 180) / Math.PI;
       // (Fighting 10d) The mouse's tilt, about the eye: up sends the view's middle out over the water, down brings it in.
-      lastEye = { eye: [px, py, pz], yaw, pitch: pitch + (ml ? tilt : 0) * (1 - wk), fov: CHASE.fov + pull * 4 * (1 - wk) };
+      lastEye = { eye: [px, py, pz], yaw, pitch: pitch + (ml ? tilt : 0) * (1 - wk), fov: fov + (CHASE.fov - fov) * wk };
+      // (Sea 27) The helm passed to another ship of hers (Fighting 19's command passing, the duel's next ship): the view
+      // carries across from where it was to behind her in one eased move (./glide.ts eyeBetween), never a cut.
+      const key = `${v.craft.kind}:${v.craft.ship ?? ''}`;
+      if (key !== craftKey) {
+        if (shown) carry = { from: shown, t: 0 };
+        craftKey = key;
+      }
+      if (carry) {
+        carry.t = Math.min(1, carry.t + dt / glideSeconds(CARRY_SECONDS, carry.from.yaw, lastEye.yaw));
+        lastEye = eyeBetween(carry.from, lastEye, smooth(carry.t));
+        if (carry.t >= 1) carry = null;
+      }
+      shown = lastEye;
       ctx.eye(lastEye);
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.
@@ -534,7 +557,7 @@ export function helmJob(): HelmJob {
     cursor() {
       const sc = target?.screen?.();
       if (!target || target.touch || !target.mouseLook || !sc || !(sc.w > 0)) return null;
-      return { x: sc.w / 2 + cur.x, y: sc.h / 2 + cur.y };
+      return { x: sc.w / 2, y: sc.h / 2 };
     },
     debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held, tilt } }),
   };

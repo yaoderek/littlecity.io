@@ -77,7 +77,8 @@ export function boatGuide(quiet: (f: Facts) => boolean, dock: Target): Step[] {
     { ...step('mend', { point: (f) => (asked(f, 'mend')?.stop === 'gold' ? [GOLD] : [{ over: '[data-ui="sea-repair"]' }]) }), when: (f) => asked(f, 'mend') !== null && f.chapter === 3 && !quiet(f) && !f.atHelm },
     step('oil', { point: (f) => (asked(f, 'oil')?.stop === 'gold' ? [GOLD] : [{ over: '[data-ui="sea-kit-oil"]' }]) }),
     {
-      ...step('cast-off', { point: () => [{ over: '[data-ui="sea-helm"]' }] }),
+      // (Sea 27) At her: she glows under the pointer and a click takes her helm (no wheel over her any more).
+      ...step('cast-off', { point: () => [{ world: 'boat' }] }),
       when: (f) => asked(f, 'cast-off') !== null && f.chapter === 3 && !f.atHelm && !f.taught.has('helm') && !f.seen.has('helm') && !f.seen.has('relit'),
       done: (f) => done(f, 'cast-off') || f.seen.has('helm'),
     },
