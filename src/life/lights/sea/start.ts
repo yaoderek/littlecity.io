@@ -489,8 +489,10 @@ export function startSea(host: SeaHost): Sea {
     ground: (x: number, z: number) => (x >= 0 && z >= 0 && x < plan.size && z < plan.size ? (host.height[x + z * plan.size] ?? 0) : 0),
     find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
     // The standing wonder nearest her: its look round (the helm's eye, on her first coming or from its name's tag).
-    // (Sea 31: ./first-sight/first-sight.ts; every wonder of the chart, the Great Lighthouse named as the chain's Great one.)
-    wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => wondersSeen(host.state.seaWondersSeen).includes(id)),
+    // (Sea 31: ./first-sight/first-sight.ts; every wonder of the chart, the Great Lighthouse named as the chain's Great one.
+    // One not yet seen, or the one whose look round shows now, comes before the rest: so a nearer wonder seen before (the
+    // Sea Wall beside the Iron City) never cuts a first look round short.)
+    wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => id !== helm.showing() && wondersSeen(host.state.seaWondersSeen).includes(id)),
     drawn: () => !document.querySelector('.lc-loading'),
     // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
     firstVisit: (id: string) => {

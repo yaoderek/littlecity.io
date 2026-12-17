@@ -19,35 +19,38 @@ const empire = { lighthouses: () => lights.map((l) => ({ id: l.id, n: l.n })) } 
 const named = (id: string): string | null => lighthouseName(empire, id);
 
 /** A helm sailing her in a straight line from (x0, z0) to (x1, z1), one column a step: the wonders whose look round began, with the names shown. */
-function sail(x0: number, z0: number, x1: number, z1: number, seen: Set<string>): { began: string[]; shown: string[] } {
+function sail(x0: number, z0: number, x1: number, z1: number, seen: Set<string>, hold = 0): { began: string[]; shown: string[]; lasted: Record<string, number> } {
   const boat = { x: x0, z: z0, heading: 0, speed: 3, throttle: 0 };
   const voyage = { repaired: true, relighting: null, launching: false, helm: false, boat, reached: null, course: null, steer: 0, throttle: 0, craft: { kind: 'first', ship: null }, takeHelm: () => true, on: () => () => {}, isLit: () => false };
   const shown: string[] = [];
   const began: string[] = [];
   const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: () => {}, hint: () => {}, show: (c) => void shown.push(c.title), leave: () => {} };
+  const job = helmJob();
   const target: HelmTarget = {
     voyage: voyage as unknown as Voyage,
     aspect: () => 1.6,
     follow: () => {},
     brail: () => {},
     mouseLook: true,
-    wonder: (x, z) => wonderInSight(wonders, x, z, named, (id) => seen.has(id)),
+    // As ./start.ts asks: the one whose look round shows now comes first too.
+    wonder: (x, z) => wonderInSight(wonders, x, z, named, (id) => id !== job.showing() && seen.has(id)),
     firstVisit: (id) => (seen.has(id) ? false : (seen.add(id), true)),
   };
-  const job = helmJob();
   job.start(ctx, target);
   const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0));
   let was: string | null = null;
-  for (let i = 0; i <= n; i++) {
-    boat.x = x0 + ((x1 - x0) * i) / n;
-    boat.z = z0 + ((z1 - z0) * i) / n;
+  const lasted: Record<string, number> = {};
+  for (let i = 0; i <= n + hold; i++) {
+    boat.x = x0 + ((x1 - x0) * Math.min(i, n)) / n;
+    boat.z = z0 + ((z1 - z0) * Math.min(i, n)) / n;
     job.step(0.05, none);
     const now = job.showing();
     if (now && now !== was) began.push(now);
+    if (now) lasted[now] = (lasted[now] ?? 0) + 0.05;
     was = now;
   }
   job.end();
-  return { began, shown };
+  return { began, shown, lasted };
 }
 
 describe('(Sea 31) every wonder\'s first sight at the helm', () => {
@@ -108,8 +111,10 @@ describe('(Sea 31) every wonder\'s first sight at the helm', () => {
     expect(wonderInSight(wonders, x, z, named, () => true)?.id).toBe('sea-wall');
     // Sailing east from the Sea Wall's waters (seen) into the Iron City's: its look round begins there.
     const seen = new Set(['sea-wall']);
-    const run = sail(wall.x + 40, wall.z, x + 4, z, seen);
+    const run = sail(wall.x + 40, wall.z, x + 4, z, seen, 400);
     expect(run.began).toEqual(['iron-city']);
+    // And it plays out (the nearer Sea Wall, seen before, never cuts it short).
+    expect(run.lasted['iron-city']).toBeGreaterThan(8);
   });
 
   test('a missing or broken list of wonders seen never throws', () => {
