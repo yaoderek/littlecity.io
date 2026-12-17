@@ -1923,12 +1923,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
 
   /**
    * (Platform 27, Empire) One no longer wanted while their home still stands: in their house already (or inside
-   * anywhere), gone at once, unseen; out of doors, home and in at their own door (`retiring`). False when they have no
+   * anywhere, or far from the view), gone at once, unseen; out of doors, home and in at their own door (`retiring`). False when they have no
    * home to go to (it came down): they leave as anybody does then.
    */
   const retire = (p: Person): boolean => {
     if (!homeDoor(p)) return false;
-    if (p.mode === 'home' || p.mode === 'visit') {
+    // Inside, or out of doors past the waking reach (beyond the view's edge): gone at once, unseen.
+    if (p.mode === 'home' || p.mode === 'visit' || asleepAt(p.x, p.z)) {
       remove(p);
       return true;
     }
@@ -2097,6 +2098,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         }
         // A raider (src/life/raid) is nobody's resident: the raid sends them home, not the town's change.
         if (!still && !p.leaving && !p.raider && living && retire(p)) continue;
+        if (!still && p.retiring && asleepAt(p.x, p.z)) {
+          remove(p);
+          continue;
+        }
         if (!still && !p.leaving && !p.raider) {
           if (p.mode === 'home') {
             // The house came down with them in it: they are standing where its door was.
@@ -2203,6 +2208,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           if (p.goal?.kind === 'leave') p.goal = null;
           if (p.want?.kind === 'leave') p.want = null;
         } else if (!still && !p.leaving) retire(p);
+        else if (!still && p.retiring && asleepAt(p.x, p.z)) remove(p);
       }
       started(settle(wanted, walkers, cap), living, false, time);
     },
