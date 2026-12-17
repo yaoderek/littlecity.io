@@ -1558,7 +1558,15 @@ export function createInterface(host: InterfaceHost): Interface {
       if (!seen) return;
       const length = heldLength();
       handAt = [seen.pick.point[0], seen.pick.point[1], seen.pick.point[2]];
+      // Empire (Sea 28): a click on a pale square of the shipyard's next part lays the whole part, as one undo step.
+      const part = lightsUi?.partRun?.(x, y) ?? null;
       const done = collector.hand(() => {
+        const first = part && part.length > 1 ? planUse(tool(), seen.pick, seen.ctx).tries[0] : undefined;
+        if (part && first?.type === 'placeBlock') {
+          const placed = handGame.editRun(part.map((cell) => ({ ...first, cell, from: null })));
+          if (placed === 0) lightsUi?.showRefusal(x, y);
+          return placed > 0;
+        }
         if (length !== null && length > 1 && !isLandTool(item)) {
           placeRun(x, y, seen, length);
           return true;

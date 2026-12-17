@@ -28,7 +28,7 @@ import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
-import { docked, felled, sailed, twoHouses, yardGrown } from './half-hour';
+import { docked, felled, sailed, twoHouses, yardTop } from './half-hour';
 import yardLines from '../yard.lines';
 import sail from './setsail.lines';
 
@@ -206,14 +206,15 @@ export const STOPS: readonly TodoStop[] = [
     picture: () => ({ boat: true }),
   },
   {
-    // (Sea 24) Her shipyard's second tier: a small house behind its slip (four House Blocks).
+    // (Sea 24) Her shipyard's second tier: a small house behind its slip (four House Blocks). (Sea 28) And every tier
+    // after it, of the yard she has: kept till it is as big as it grows; a tap on it shows the next part's squares.
     id: 'yard-grow',
-    steps: ['yard-grow'],
+    steps: ['yard-grow', 'yard-next'],
     want: (f) => f.chapter >= 3 && f.yards > 0 && f.ships > 0,
-    done: (f) => yardGrown(f) || f.taught.has('yard-grow'),
+    done: yardTop,
     text: () => yardLines.line('yard.grow'),
     picture: () => ({ entry: 'shipyard' }),
-    cost: () => ({ blocks: 4 }),
+    cost: (f) => ({ blocks: f.yard?.left ?? 4 }),
   },
   {
     id: 'sail-out',

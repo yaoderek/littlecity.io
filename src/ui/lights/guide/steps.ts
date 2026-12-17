@@ -96,7 +96,14 @@ export interface Facts {
   /** (Slice 04) What one Dock costs in gold besides its Block. */
   dockGold?: number;
   /** (Slice 04) The shipyard's next part to build where the guide plans it (./yard-plan.ts), and the Blocks short for it; null: none planned. */
-  yard?: { part: YardPart | null; short: number } | null;
+  /**
+   * (Sea 28) Once a yard stands, all of it is her first yard's (the rules' `Yard.grow`): `part` its next part (`slip`: a
+   * Dock of its slip to put back), `left` the Blocks that part still takes, `begun` some of it stands already,
+   * `cramped` nowhere beside the yard fits it, `tier` the yard's tier now.
+   */
+  yard?: { part: YardPart | null; short: number; left?: number; begun?: boolean; cramped?: boolean; tier?: number } | null;
+  /** (Sea 28) A shipyard of hers was taken up a moment ago (its slip gone): said once. */
+  yardGone?: boolean;
   /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none. */
   sailTo?: 'wreck' | 'beacon' | 'find' | null;
   /** (Slice 04b) Her House Blocks standing by the landing. */
