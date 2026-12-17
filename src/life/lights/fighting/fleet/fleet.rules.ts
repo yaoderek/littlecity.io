@@ -42,6 +42,7 @@ import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, drawnHullOf as craftHull, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
+import { heldOf } from '../kraken/held';
 
 export const FLEET = {
   /**
@@ -1144,6 +1145,19 @@ export default defineRules<FleetBag, Fleet>({
           }
           // (Fighting 17) Going down: she lies where she was hit, and settles.
           if (gone(key)) continue;
+          // (Fighting 18) Held in a kraken's arm: she goes nowhere of her own, dragged where it pulls her and turned
+          // helplessly, her guns still firing.
+          const grip = o ? heldOf(ctx, key) : null;
+          if (o && grip) {
+            const f = Math.min(1, dt * 3);
+            const x = o.x + (grip.x - o.x) * f, z = o.z + (grip.z - o.z) * f;
+            if (water(x, z)) [o.x, o.z] = [x, z];
+            o.heading = (((o.heading + grip.spin * dt) % 360) + 360) % 360;
+            changed = true;
+            const at = whereOf(key);
+            if (at) shoot(key, at, foes, o.order ?? null, t);
+            continue;
+          }
           if (o && !lead && !gone(key) && nearPier && !o.moored && (o.order === null || o.order.kind === 'fire')) {
             o.order = nearPier.home ? { kind: 'home' } : { kind: 'home', at: { x: nearPier.x, z: nearPier.z } };
             changed = true;

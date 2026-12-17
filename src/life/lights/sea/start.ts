@@ -64,6 +64,7 @@ import { createHorizon, type Horizon, type Standing } from './horizon';
 import { firstBoatTag } from '@/life/lights/fighting/fleet/pier-helm';
 import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
 import { pickAt } from '@/life/lights/fighting/target/pick';
+import { fleshOnRay } from '@/life/lights/fighting/kraken/flesh';
 import targetLines from '@/life/lights/fighting/target/target.lines';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel, type LostWith } from '@/life/lights/fighting/duel/duel.rules';
@@ -625,7 +626,11 @@ export function startSea(host: SeaHost): Sea {
     const w = host.world();
     const k = (0.5 * CELL_H - o[1]!) / d[1]!;
     const step = 0.15 / len;
+    // (Fighting 18) The kraken as drawn: the aim stops on an arm or its head where the ray meets it, within her reach.
+    const fl = fleshOnRay(view.stage, o, d, k);
+    const flesh = fl && Math.hypot(fl.x - b.x, fl.z - b.z) <= reach && Math.hypot(fl.x - b.x, fl.z - b.z) >= 2 ? { x: fl.x, z: fl.z, y: fl.y, t: fl.t } : null;
     for (let t = 0; t < k; t += step) {
+      if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
       if (y > SEA_Y + AIM_CLIMB + CELL_H || Math.hypot(x - b.x, z - b.z) > reach) continue;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
@@ -637,7 +642,7 @@ export function startSea(host: SeaHost): Sea {
       if (Math.hypot(x - b.x, z - b.z) < 2) continue;
       return { x, z, y };
     }
-    return sea;
+    return flesh ? { x: flesh.x, z: flesh.z, y: flesh.y } : sea;
   };
   /** (Fighting 10b) Fired at the circle: the circle swells once (read by the frame). */
   let aimFired = false;
