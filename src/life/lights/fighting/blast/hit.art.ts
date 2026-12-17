@@ -95,11 +95,12 @@ export function columnMesh(): MeshData {
     b.setColor(PALETTE.foam).setPattern(airborne(PATTERN.foam)).setInk('column');
     // A waist, then the head flaring out like a thrown bowl of water.
     b.lathe([[0.5, 0], [0.36, 0.12], [0.22, 0.38], [0.2, 0.58], [0.28, 0.74], [0.4, 0.86], [0.34, 0.95], [0.16, 1], [0, 1.01]], { segments: 14 });
-    // Lumps round the flared head and a few hanging off it, so it reads as thrown water, not a post.
+    // Lumps round the flared head and a few hanging off it, so it reads as thrown water, not a post. (Flat here: the
+    // column is drawn near three times as tall as it is wide, which rounds them.)
     b.setInk('lumps');
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.3, out = i % 2 ? 0.46 : 0.38;
-      smoothBall(b, Math.cos(a) * out, 0.86 + (i % 3) * 0.05 - (i % 2) * 0.1, Math.sin(a) * out, 0.13, 0.15, 0.13, 8, 5);
+      smoothBall(b, Math.cos(a) * out, 0.86 + (i % 3) * 0.05 - (i % 2) * 0.1, Math.sin(a) * out, 0.14, 0.07, 0.14, 8, 5);
     }
     b.setInk('skirt').setColor('#dff0f4');
     b.lathe([[0.62, 0], [0.5, 0.06], [0.36, 0.04]], { segments: 16 });
