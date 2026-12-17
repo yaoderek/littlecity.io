@@ -128,7 +128,6 @@ export function createInputGather(): InputGather {
         act: tapped.has('KeyE') || tapped.has('Enter'),
         look: tapped.has('KeyQ'),
         target: tapped.has('KeyT'),
-        leave: tapped.has('KeyS'),
       };
       wentDown = cameUp = false;
       tapped.clear();
@@ -140,3 +139,18 @@ export function createInputGather(): InputGather {
 
 /** An input with nothing in it (tests, and a frame with no hands). */
 export const NO_INPUT: Readonly<FrameInput> = Object.freeze({ held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0, touch: false });
+
+/** (Sea 31) Switching away loses the keys about when it lets a held cursor go (in either order): within this many ms, it was that. */
+export const AWAY_MS = 400;
+/** (Sea 31) The browser takes this long at least to say the window lost the keys after it let the cursor go (ms). */
+export const SETTLE_MS = 30;
+
+/**
+ * (Sea 31) A held cursor let go at the helm, told apart: the player switched away ('away': the helm goes on, its view
+ * holds), pressed Escape ('escape': the browser took the key itself to let the cursor go, so the helm is left), or it
+ * cannot be told yet ('wait'). `lostAt` and `awayAt` (when the page last lost the keys) and `now` are performance.now().
+ */
+export function lockLoss(o: { now: number; lostAt: number; awayAt: number; hidden: boolean; focused: boolean }): 'away' | 'escape' | 'wait' {
+  if (o.hidden || !o.focused || Math.abs(o.awayAt - o.lostAt) < AWAY_MS) return 'away';
+  return o.now - o.lostAt < SETTLE_MS ? 'wait' : 'escape';
+}

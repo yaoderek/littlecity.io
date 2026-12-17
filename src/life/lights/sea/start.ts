@@ -32,7 +32,8 @@ import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
-import { helmJob, WONDER, type HelmClick, type HelmJob, type HelmWonder } from '@/empire/jobs/helm';
+import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
+import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -488,24 +489,18 @@ export function startSea(host: SeaHost): Sea {
     ground: (x: number, z: number) => (x >= 0 && z >= 0 && x < plan.size && z < plan.size ? (host.height[x + z * plan.size] ?? 0) : 0),
     find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
     // The standing wonder nearest her: its look round (the helm's eye, on her first coming or from its name's tag).
-    wonder: (x: number, z: number) => {
-      let best: HelmWonder | null = null;
-      let bd = Infinity;
-      for (const w of plan.wonders ?? []) {
-        if (!w.built || w.top === undefined) continue;
-        const across = Math.max(w.box[2] - w.box[0], w.box[3] - w.box[1]);
-        const d = Math.hypot(w.x - x, w.z - z);
-        if (d > across / 2 + WONDER.reach || d >= bd) continue;
-        bd = d;
-        best = { id: w.id, name: lighthouseName(empire, `wonder-${w.id}`) ?? w.name, x: w.x + 0.5, z: w.z + 0.5, top: (w.top + 1) * CELL_H, across };
-      }
-      return best;
-    },
+    // (Sea 31: ./first-sight/first-sight.ts; every wonder of the chart, the Great Lighthouse named as the chain's Great one.
+    // One not yet seen, or the one whose look round shows now, comes before the rest: so a nearer wonder seen before (the
+    // Sea Wall beside the Iron City) never cuts a first look round short.)
+    wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => id !== helm.showing() && wondersSeen(host.state.seaWondersSeen).includes(id)),
     drawn: () => !document.querySelector('.lc-loading'),
     // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
     firstVisit: (id: string) => {
-      const seen = Array.isArray(host.state.seaWondersSeen) ? (host.state.seaWondersSeen as unknown[]).filter((v): v is string => typeof v === 'string') : [];
+      const seen = wondersSeen(host.state.seaWondersSeen);
       if (seen.includes(id)) return false;
+      // (Sea 31) She has seen it whole: its footprint explored, so its look round shows it, not its shape in the mist.
+      const w = plan.wonders?.find((v) => v.id === id);
+      if (w) seeWonder(host.field, w);
       host.state.seaWondersSeen = [...seen, id];
       return true;
     },

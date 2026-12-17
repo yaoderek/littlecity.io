@@ -31,12 +31,13 @@ import { hashCombine } from '@/core/rand';
 import type { Terrain } from '@/core/world';
 import type { GenOutput, PartOutput } from '@/gen/api';
 import { createLayout, type Layout } from '@/gen/layout';
-import { MeshBuilder, parseColor, type MeshData } from '@/gen/mesh';
+import { MeshBuilder, parseColor, transformMesh, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage, Signals, SpawnSpec } from '@/life/api';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, StructureId } from '@/resolve/plan';
 import { dressingDelta, type DressingDelta } from '@/resolve/dressing-delta';
 import { seasonOf, weatherOf } from '@/life/season';
 import { GRADE, LOOK } from '@/style/look';
+import { WINDMILL } from '@/style/houses';
 import { PALETTE } from '@/style/palette';
 import { TERRAIN } from '@/style/terrain';
 import { SEASON_LOOK } from '@/style/season';
@@ -2061,6 +2062,25 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
 
   // ── the ghost preview ────────────────────────────────────────────────────
+  /**
+   * (Sea 31) What life hangs at a ghost piece's sockets, built as the dressing would (src/rules/life/L03.*): a
+   * Windmill's cap and its sails at its 'mill-hub', the sails sized by its storeys. Only what a part is registered for.
+   */
+  const ghostDress = (s: Structure, plan: ShapePlan, anchors: Record<string, Mat4Like>, reg: Registries): [MeshData, Mat4Like][] => {
+    const out: [MeshData, Mat4Like][] = [];
+    for (const so of plan.sockets) {
+      if (so.structure !== s.id || so.type !== 'mill-hub') continue;
+      const at = anchors[so.id];
+      if (!at) continue;
+      const size = Math.min(WINDMILL.sailMax, WINDMILL.sail + (s.cells.length - 1) * WINDMILL.sailPerCell);
+      for (const [type, params] of [['mill-cap', undefined], ['windmill-sails', { size: Math.round(size * 100) / 100 }]] as const) {
+        if (!reg.parts.has('actor', type)) continue;
+        const actor = { id: `ghost:${so.id}:${type}`, type, at: { socket: so.id }, home: s.id, rule: 'ghost', hash: 0, ...(params ? { params } : {}) } as unknown as Actor;
+        out.push([reg.parts.actor(actor, { plan }).mesh, at]);
+      }
+    }
+    return out;
+  };
   const clearGhost = (): void => {
     for (const k of ghostKeys) dynamic.pool.remove(k);
     for (const s of ghostSlots) slots.release(s);
@@ -2242,7 +2262,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const slot = ghostSlot(0);
         for (const id of ghost.show) {
           const s = ghost.plan.structures.get(id);
-          if (s) add(reg.generators.build(s, ghost.plan, reg.parts).mesh, slot);
+          if (!s) continue;
+          const built = reg.generators.build(s, ghost.plan, reg.parts);
+          add(built.mesh, slot);
+          // (Sea 31) Empire: the moving parts at its sockets (a Windmill's cap and sails), as life would hang them.
+          if (ghost.dress) for (const [mesh, at] of ghostDress(s, ghost.plan, built.anchors ?? {}, reg)) add(transformMesh(mesh, at), slot);
         }
       }
       if (shape && ghost.plan.terrain !== shape.terrain) {

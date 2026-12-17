@@ -29,7 +29,7 @@
 //
 // Tapping a find (not its bubble) tells the interface to open its card (`tellFinds`). A ruin is tapped on its
 // own stones, the beacon on its tower, so the one behind the other is never opened by mistake.
-// Caps: gulls 3/2/0 a wreck and 2/1/0 a beacon or shoal, crows 3/2/0 a ruin, ivy 3/2/1 a building, fish
+// Caps: gulls 3/2/0 a wreck and 2/1/0 a beacon (sitting), 1/1/0 a shoal (wheeling: Sea 31, it was 2/1/0), crows 3/2/0 a ruin, ivy 3/2/1 a building, fish
 // shadows 6/4/2 a shoal; at the rough levels no firelight, no smoke, no leaping fish, the lamp does not flicker.
 
 import { CELL_H, key as keyOf, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
@@ -263,8 +263,9 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     add(shoalMesh(), place(x, SEA_Y, z, rand(st.seed, 'shoal', f.id) * 6.28, 1, 1, 1, M)).setParams(0.55);
     const sh: Shoal = { shadows: [], jumper: null, next: 2 + rand(st.seed, 'jump', f.id) * 2, jump: -1, gulls: [] };
     for (let i = 0; i < capFor(6, 4, 2); i++) sh.shadows.push({ h: stage.spawnMesh(fishShadowMesh(), HIDDEN), r: 0.35 + 0.7 * rand(st.seed, f.id, 'r', i), speed: (0.35 + 0.3 * rand(st.seed, f.id, 's', i)) * (i % 2 ? 1 : -1), phase: rand(st.seed, f.id, 'p', i) * 6.28 });
-    for (let i = 0; i < capFor(2, 1, 0); i++) {
-      sh.gulls.push(new SeaGull(stage, hash(st.seed, f.id, 'gull', i), i, 2));
+    // (Sea 31: one gull wheeling over a shoal, not two: Derek, 2026-12-16, "a little too many".)
+    for (let i = 0; i < capFor(1, 1, 0); i++) {
+      sh.gulls.push(new SeaGull(stage, hash(st.seed, f.id, 'gull', i), i, 1));
     }
     d.shoal = sh;
     d.top = { x, y: SEA_Y + 2.4, z };

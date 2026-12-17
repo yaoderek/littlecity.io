@@ -11,7 +11,7 @@
 //   the Mission    the first shoal she sees: a Missions row "Fish here: sail slowly through the shoal" on it, with its
 //                  hint, until her first catch.
 //
-// Caps: shoals drawn 4/3/2; each its wash, 4 shadows, 2 leaping fish, 3 gulls.
+// Caps: shoals drawn 4/3/2; each its wash, 4 shadows, 3 leaping fish, 2 gulls (Sea 31: it was 3).
 
 import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
@@ -45,6 +45,8 @@ import { catchOf, SPOTS, spotsOf } from './spots';
 export const HAUL = { fill: 2.6, slow: 1.45, up: 1.6, pill: 2.8 } as const;
 /** Columns from her within which the first shoal she sees gives its Missions row. */
 const FIRST_SEEN = 32;
+/** (Sea 31) Gulls wheeling over a full shoal (Life 01 had three). */
+const SPOT_GULLS = 2;
 const M = new Array<number>(16).fill(0);
 
 interface Drawn {
@@ -103,7 +105,8 @@ function make(st: State, r: Resident, fish: Catch): Drawn {
     boil: [s.spawnMesh(boilMesh(0), HIDDEN), s.spawnMesh(boilMesh(1), HIDDEN)],
     shadows: Array.from({ length: 4 }, () => s.spawnMesh(fishShadowMesh(), HIDDEN)),
     leapers: rough() ? [] : Array.from({ length: 3 }, (_, i) => ({ h: s.spawnMesh(fishMesh(fish, FISH_LOOK[fish][0], FISH_LOOK[fish][1]), HIDDEN), t: -1, next: 0.3 + i * 0.6, a: 0, y: 0 })),
-    gulls: Array.from({ length: 3 }, (_, i) => new SeaGull(s, Math.floor(r.r * 1e6) + i * 7919, i, 3)),
+    // (Sea 31: two gulls, not three: Derek, 2026-12-16, "a little too many".)
+    gulls: Array.from({ length: SPOT_GULLS }, (_, i) => new SeaGull(s, Math.floor(r.r * 1e6) + i * 7919, i, SPOT_GULLS)),
     full: 1,
   };
 }

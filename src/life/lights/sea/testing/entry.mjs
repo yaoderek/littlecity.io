@@ -167,7 +167,7 @@ try {
   await record('in', take, 1600);
   await page.screenshot({ path: path.join(outDir, 'helm.png') });
   await wait(1500);
-  await record('out', () => page.keyboard.press('KeyS'), 1500);
+  await record('out', () => page.keyboard.press('Escape'), 1500);
   await page.screenshot({ path: path.join(outDir, 'after.png') });
   if (errors.length) console.log('page errors:\n' + errors.slice(0, 8).join('\n'));
 } catch (err) {

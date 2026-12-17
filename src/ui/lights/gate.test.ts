@@ -204,5 +204,33 @@ describe('the fire\'s square (Home 06b5)', () => {
     expect(hand.editRun([house(key(9, 0, 20)), house(key(10, 0, 20)), house(key(12, 0, 20))])).toBe(2);
     expect(done.map((e) => (e as { cell: number }).cell)).toEqual([key(11, 0, 20), key(9, 0, 20), key(12, 0, 20)]);
   });
-});
 
+  test('(Sea 31) a piece priced in Blocks (the Windmill) shows its ghost with the Blocks there, whatever the gold', () => {
+    const mill = (cell: number): Edit => ({ type: 'placeBlock', cell, kind: 'windmill', color: 'auto', from: null });
+    const make = (blocks: number) => {
+      let held = 0;
+      let b = blocks;
+      const empire = {
+        get blocks() {
+          return b;
+        },
+        gold: 3,
+        specials: () => [{ piece: 'windmill' as const, price: 90, held }],
+        priceInBlocks: (p: SpecialPiece) => (p === 'windmill' ? 2 : null),
+        allows: (edits: readonly Edit[]) => (held > 0 ? { ok: true as const, edits } : { ok: false as const, why: 'special' as const }),
+        buySpecial: (p: SpecialPiece) => (p === 'windmill' && b >= 2 ? ((b -= 2), held++, true) : false),
+      } as unknown as Empire;
+      return empire;
+    };
+    const { game } = fakeGame();
+    const hand = lightsGame(game, () => make(2), () => {});
+    expect(hand.can(mill(4)).ok).toBe(true);
+    expect(lightsGame(game, () => make(1), () => {}).can(mill(4)).ok).toBe(false);
+    // The click buys it with the Blocks, as the ghost said.
+    const e = make(2);
+    const a = fakeGame();
+    expect(lightsGame(a.game, () => e, () => {}).edit(mill(4)).ok).toBe(true);
+    expect(e.blocks).toBe(0);
+    expect(a.done).toEqual([mill(4)]);
+  });
+});

@@ -52,9 +52,9 @@ try {
   await page.goto(`http://127.0.0.1:${port}/?empire=new&ready=${scene}&seed=${flags.seed ?? 7}${at}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__lc?.sea, null, { timeout: 120_000 }).catch(() => undefined);
   await page.waitForTimeout(8000);
-  // (A scene that opens at the helm: S leaves it, back to the builder's view.)
+  // (A scene that opens at the helm: Escape leaves it, back to the builder's view.)
   if (await page.evaluate(() => window.__lc.jobs?.frame?.active === 'helm')) {
-    await page.keyboard.press('KeyS');
+    await page.keyboard.press('Escape');
     await page.waitForTimeout(2500);
   }
   await page.mouse.move(5, 450);

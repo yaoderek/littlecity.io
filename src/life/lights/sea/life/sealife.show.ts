@@ -2,16 +2,19 @@
 // Derek: "maybe if you have a shallow water reef, in the shallower waters there are dolphins that swim alongside your
 // ship. They jump out of the water; it's just kind of nice."
 //
-//   dolphins       on warm and mild shelves and shoals, while she is under way: a pod of three to five comes in from
-//                  her side under the water, takes station at her bow and rides its wave, each surfacing in its own
-//                  rhythm in low leaps (now and then one high), and after half a minute or so peels off and is gone.
+//   dolphins       on warm and mild shelves and shoals, while she is under way: a pod of two or three (Sea 31; it was
+//                  three to five) comes in from her side under the water, takes station at her bow and rides its wave,
+//                  each surfacing in its own rhythm in low leaps (now and then one high), and after half a minute or so peels off and is gone.
 //                  The first pod ever: a said line and a Missions row while they are with her (a delight, no task).
 //   whale          in the deep, now and then, well off her side: the blow first, then the long back rolling up and
 //                  over, then the flukes raised as it sounds. Sometimes, instead, a breach: it rises clear and falls
 //                  back on its side in a great ring. The first whale is named.
-//   flying fish    in the deep and on shelves of mild and warm water while she is under way: a handful burst from the
+//   flying fish    in the deep and on shelves of mild and warm water while she is under way: two or three burst from the
 //                  water ahead of her bow and glide off low, each touching down in a little ring.
-//   the settled    turtles, reef fish, seals, puffins, floes, gulls, terns, crabs, goats, sheep (./settled.ts).
+//   the settled    turtles, reef fish, floes, gulls, terns, sheep (./settled.ts).
+//
+// (Sea 31, Derek 2026-12-16: "a little too many … decrease their frequency by one half") Pods, whales and flights come
+// half as often as Life 01 had them, a pod and a flight are half as many, and the settled are half as many (./settled.ts).
 //
 // Cheap: one small mesh each, a fixed pool of instances near her, nothing made a frame; nothing far away exists.
 
@@ -57,13 +60,16 @@ export function hinged(out: Mat4, body: Mat4Like, h: readonly [number, number, n
   return out;
 }
 
-/** The pod: how it comes, stays and goes (seconds, columns). */
+/**
+ * The pod: how it comes, stays and goes (seconds, columns). (Sea 31, Derek 2026-12-16: "decrease their frequency by one
+ * half") The waits between pods, whales and flying fish are twice Life 01's, and a pod or a flight is half as many.
+ */
 export const POD = {
   /** Under way at least this (columns a second) for them to come, and to stay. */
   way: 0.9,
   /** In good water and under way this long before the first pod ever comes; after a pod, this long (×0.6 in warm water). */
   first: 4,
-  again: [50, 100],
+  again: [100, 200],
   /** Seconds coming in, riding (a range), going. */
   come: 4.5,
   ride: [30, 50],
@@ -91,9 +97,11 @@ const ARCS = {
 type ArcKind = keyof typeof ARCS;
 
 /** The whale: how often in the deep, how far off, its size (the drawing is 4.4 long). */
-export const WHALE = { first: 3, again: [45, 90], near: 8, far: 13, show: 10.5, breach: 0.35, size: 1.6, pace: 0.9 } as const;
+export const WHALE = { first: 3, again: [90, 180], near: 8, far: 13, show: 10.5, breach: 0.35, size: 1.6, pace: 0.9 } as const;
 /** Flying fish: how often under way, how many. */
-export const FLYERS = { first: 6, again: [14, 32], n: [4, 6], way: 1.2 } as const;
+export const FLYERS = { first: 6, again: [28, 64], n: [2, 3], way: 1.2 } as const;
+/** (Sea 31) A pod is this many dolphins (Life 01: three to five), its pool of drawings the most of them. */
+export const POD_N = [2, 3] as const;
 
 // ── the pod ──
 
@@ -396,7 +404,7 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
 }
 
 function startPod(st: State, b: { x: number; z: number }, forced = false): void {
-  const n = Math.min(st.dolphins.length, 3 + Math.floor(rand(st.seed, 'sealife', 'pod-n', st.pods) * 3));
+  const n = Math.min(st.dolphins.length, POD_N[0] + Math.floor(rand(st.seed, 'sealife', 'pod-n', st.pods) * (POD_N[1] - POD_N[0] + 1)));
   const side = rand(st.seed, 'sealife', 'pod-side', st.pods) < 0.5 ? -1 : 1;
   st.pod = { t: 0, n, side, ride: between(st.seed, POD.ride, 'ride', st.pods), going: null, idle: 0, greet: false, forced, still: 0 };
   for (let i = 0; i < st.dolphins.length; i++) {
@@ -693,7 +701,7 @@ export default defineSystem<State>({
     const b = { x: boat.x, z: boat.z, yaw, speed: boat.speed, bow, beam };
     // Instances, made once.
     if (!st.dolphins.length) {
-      for (let i = 0; i < capFor(5, 4, 3); i++) {
+      for (let i = 0; i < capFor(POD_N[1], POD_N[1], 2); i++) {
         const [ahead, lat] = STATIONS[i]!;
         st.dolphins.push({
           body: st.stage.spawnMesh(dolphinMesh(), HIDDEN), tail: st.stage.spawnMesh(dolphinTailMesh(), HIDDEN), under: st.stage.spawnMesh(underMesh(), HIDDEN),
