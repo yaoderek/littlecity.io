@@ -1,0 +1,116 @@
+// (World 13b) The Iron City's ironworks as they are seen: its works' chimney stacks, its wharves' cranes and the Iron
+// Spire's clock (./iron-works.meshes.ts), stood where the city's plan says (../../wonders/iron-city.plan.ts).
+//
+//   near only    drawn while she is within NEAR columns of the city's middle (far off the city is its cheap silhouette,
+//                and these are too fine to see); taken down again beyond FAR.
+//   the gate     the sea gate's bridge between the gate towers; its portcullis hangs to the water while the boom holds
+//                (the siege's rules, ./iron-city.rules.ts) and is gone with the boom when the gate towers' guns fall.
+//   what breaks  each stands on a block of the city (a stack on its works' shed, a crane on its plinth, a clock on the
+//                spire's stone behind it): while that block is rubble or gone, it is not drawn (the blast that broke
+//                the block has thrown its dust over it).
+//
+// Nothing is saved, nothing said. The stacks' smoke is the siege's show's (./iron-city.show.ts).
+
+import { CELL_H, key, SEA_Y } from '@/core/grid';
+import type { Mat4 } from '@/core/mat4';
+import type { MeshData } from '@/gen/mesh';
+import type { World } from '@/core/world';
+import { contentOf } from '@/empire/lights/shared/content';
+import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { place } from '@/life/motion/pose';
+import { ruinStage } from '@/world/damage';
+import { chimneys, CLOCK, cranes, MX, MZ, SEA_GATE } from '../../wonders/iron-city.plan';
+import { empireOf } from '../../empire';
+import { lookingFrom } from '../sight';
+import siege from './iron-city.rules';
+import { clockMesh, craneMesh, gateBridgeMesh, gateGrilleMesh, stackMesh } from './iron-works.meshes';
+
+/** Columns from the city's middle within which the ironworks are drawn, and beyond which they are taken down. */
+const NEAR = 240, FAR = 270;
+/** Seconds between looks at what stands. */
+const LOOK = 0.5;
+/** A crane's tower (world units). */
+const CRANE_TALL = 8.4;
+/** The sea gate's bridge: its girders this far either side of its middle line (columns). */
+const GATE_HALF = 1.1;
+
+interface Piece {
+  mesh: () => MeshData;
+  /** Its foot (own-map columns, world height) and yaw. */
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** The block it stands on (own-map cell), and any others it is built into: all must stand. */
+  on: readonly [number, number, number];
+  also?: readonly (readonly [number, number, number])[];
+  /** Drawn only while the boom holds (the sea gate's portcullis: it is blown with the boom). */
+  boom?: boolean;
+  handle: InstanceHandle | null;
+}
+
+interface State {
+  stage: LifeStage;
+  world: World | null;
+  pieces: Piece[];
+  look: number;
+  m: Mat4;
+}
+
+/** Every piece of the ironworks, on the city's own map. */
+export function ironWorks(): Omit<Piece, 'handle'>[] {
+  const out: Omit<Piece, 'handle'>[] = [];
+  for (const c of chimneys()) {
+    const h = (c.top - c.foot) * CELL_H;
+    out.push({ mesh: () => stackMesh(h), x: c.x + 0.5, y: c.foot * CELL_H, z: c.z + 0.5, yaw: 0, on: [c.x, c.foot - 1, c.z] });
+  }
+  for (const c of cranes()) {
+    // Its jib out over the lagoon: +Z turned to its bearing.
+    out.push({ mesh: () => craneMesh(CRANE_TALL), x: c.x + 0.5, y: c.foot * CELL_H, z: c.z + 0.5, yaw: Math.PI / 2 - (c.bearing * Math.PI) / 180, on: [c.x, c.foot - 1, c.z] });
+  }
+  const y = CLOCK.level * CELL_H, off = CLOCK.half + 0.5, level = Math.floor(CLOCK.level);
+  for (const [dx, dz, yaw] of [[0, 1, 0], [1, 0, Math.PI / 2], [0, -1, Math.PI], [-1, 0, -Math.PI / 2]] as const) {
+    out.push({ mesh: () => clockMesh(CLOCK.r), x: MX + 0.5 + dx * off, y, z: MZ + 0.5 + dz * off, yaw, on: [MX + dx * CLOCK.half, level, MZ + dz * CLOCK.half] });
+  }
+  // The sea gate: its bridge between the gate towers, and the portcullis hung from it down to the water while the boom holds.
+  const gy = SEA_GATE.level * CELL_H, [gn, gs] = SEA_GATE.on;
+  out.push({ mesh: () => gateBridgeMesh(SEA_GATE.span, GATE_HALF), x: SEA_GATE.x, y: gy, z: SEA_GATE.z, yaw: 0, on: gn, also: [gs] });
+  out.push({ mesh: () => gateGrilleMesh(SEA_GATE.span, gy - 0.15 - SEA_Y), x: SEA_GATE.x, y: gy - 0.15, z: SEA_GATE.z, yaw: 0, on: gn, also: [gs], boom: true });
+  return out;
+}
+
+export default defineSystem<State>({
+  id: 'lights.fighting.iron-works',
+  order: 45,
+  create: (ctx) => ({ stage: ctx.stage, world: null, pieces: ironWorks().map((p) => ({ ...p, handle: null })), look: 0, m: new Array<number>(16).fill(0) }),
+  update(st, dt) {
+    st.look -= dt;
+    if (st.look > 0) return;
+    st.look = LOOK;
+    const e = empireOf(st.stage);
+    const city = e ? (contentOf(e, siege)?.city ?? null) : null;
+    const from = lookingFrom(st.stage);
+    const d = city && from ? Math.hypot(from.x - city.x, from.z - city.z) : Infinity;
+    const w = st.world;
+    const api = e ? contentOf(e, siege) : null;
+    const sound = (c: readonly [number, number, number]): boolean => {
+      const block = city && w ? w.blocks.get(key(city.x0 + c[0], c[1], city.z0 + c[2])) : undefined;
+      return !!block && ruinStage(block.ruin) < 2;
+    };
+    for (const p of st.pieces) {
+      const stands = d <= FAR && sound(p.on) && (p.also ?? []).every(sound) && (!p.boom || !!api?.boomHolds());
+      const want = !!city && stands && (p.handle ? d <= FAR : d <= NEAR);
+      if (want && !p.handle) p.handle = st.stage.spawnMesh(p.mesh(), place(city!.x0 + p.x, p.y, city!.z0 + p.z, p.yaw, 1, 1, 1, st.m));
+      else if (!want && p.handle) {
+        p.handle.release();
+        p.handle = null;
+      }
+    }
+  },
+  sync(st, next) {
+    st.world = next.shape.world;
+  },
+  dispose(st) {
+    for (const p of st.pieces) p.handle?.release();
+  },
+});

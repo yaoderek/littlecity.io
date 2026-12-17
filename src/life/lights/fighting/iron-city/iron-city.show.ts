@@ -4,8 +4,8 @@
 //                 (the Free game's mischief blast, the cannonball's own), one after another across the mouth, BOOM_GAP
 //                 seconds apart: the way in is open (rubble on the water bars nothing). A reloaded save whose boom is
 //                 down and its timbers already rubble does nothing.
-//   the smoke     the city's works' chimneys smoke while she is within SMOKE_NEAR columns of the city: a soft puff from
-//                 each chimney top every SMOKE seconds, drifting downwind (the steamers' own puff, src/life/ships/tug.ts).
+//   the smoke     the city's works' stacks (./iron-works.show.ts) smoke while she is within SMOKE_NEAR columns of the city: a soft puff from
+//                 each stack's top every SMOKE seconds, drifting downwind (the steamers' own puff, src/life/ships/tug.ts).
 //   the Missions  the siege's first step not done, with its hint (the logbook's hook: shown in the Missions ashore and
 //                 at the helm, its hint tucked with them): breach the outer wall (the gate towers' guns, n of m), sink
 //                 the ironclads (n of m), silence the inner ring (n of m), light the Iron Light. Leads while she is near.
@@ -20,7 +20,8 @@ import type { EyePose } from '@/render/api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { mischiefOf } from '@/life/mischief/director';
-import { steamerSmoke } from '@/life/ships/tug';
+import { fxOf } from '@/life/fx/fx';
+import { place } from '@/life/motion/pose';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { ruinStage } from '@/world/damage';
 import { chimneys, GATE_TOP, GATE_X, MZ } from '../../wonders/iron-city.plan';
@@ -37,7 +38,7 @@ import siege, { SIEGE, type Siege, type SiegeTold } from './iron-city.rules';
 /** Seconds between the boom's timbers going up; the blast's power (her cannonball's). */
 const BOOM_GAP = 0.28, BOOM_POWER = 1.5;
 /** Seconds between a chimney's puffs; within this many columns of the city's middle only. */
-const SMOKE = 1.7, SMOKE_NEAR = 160;
+const SMOKE = 1.3, SMOKE_NEAR = 160;
 /** Seconds the hand points at the gate. */
 const HAND = 14;
 /** Seconds a said line stays. */
@@ -51,6 +52,7 @@ interface State {
   blowing: { x: number; z: number }[];
   blowIn: number;
   smoke: number[];
+  puffs: number;
   hand: { el: HTMLElement; t: number } | null;
   handDone: boolean;
   untodo: (() => void) | null;
@@ -110,7 +112,25 @@ function blowBoom(st: State, api: Siege, dt: number): void {
   mischiefOf(st.stage).blastNow([b.x, CELL_H * 0.5, b.z], BOOM_POWER);
 }
 
-/** The works' chimneys smoke while she is near. */
+const PUFF = { actor: 'puff', variant: 'smoke' } as const;
+/** Seconds a puff of a stack's smoke lives; how far it climbs and how far the wind carries it (world units); its size at first and at its biggest. */
+const PLUME = { life: 6.5, rise: 4.2, drift: 5.5, from: 0.55, to: 2.3 } as const;
+
+/**
+ * A puff of a works' stack's smoke from its lip at (x, y, z): the game's own drawn cloud (a house's chimney's, L02),
+ * at the stack's size: it swells as it climbs and leans downwind, and thins to nothing at the end of its life.
+ */
+function stackSmoke(stage: LifeStage, x: number, y: number, z: number, wind: { dirX: number; dirZ: number; strength: number }, n: number): void {
+  const carry = PLUME.drift * (0.5 + wind.strength), side = ((n * 0.618) % 1) - 0.5;
+  fxOf(stage).play(PUFF, PLUME.life, (t, m) => {
+    const grow = Math.min(1, t / 0.55), fade = t > 0.8 ? (1 - t) / 0.2 : 1;
+    const s = (PLUME.from + (PLUME.to - PLUME.from) * grow) * fade;
+    const out = t * t * 0.6 + t * 0.4;
+    place(x + wind.dirX * carry * out + wind.dirZ * side * t * 0.9, y + PLUME.rise * (1 - (1 - t) * (1 - t)) * 0.8 + t * 0.6, z + wind.dirZ * carry * out - wind.dirX * side * t * 0.9, n * 1.9, s, s * 0.9, s, m);
+  });
+}
+
+/** The works' stacks smoke while she is near. */
 function smoke(st: State, api: Siege, dt: number, wind: (x: number, z: number) => { dirX: number; dirZ: number; strength: number }): void {
   const c = api.city;
   const b = lookingFrom(st.stage);
@@ -121,10 +141,10 @@ function smoke(st: State, api: Siege, dt: number, wind: (x: number, z: number) =
     st.smoke[i] = SMOKE;
     const x = c.x0 + ch.x + 0.5, z = c.z0 + ch.z + 0.5;
     const w = st.world;
-    // (A chimney blasted to rubble smokes no more.)
-    const top = w?.blocks.get(key(c.x0 + ch.x, ch.top - 1, c.z0 + ch.z));
-    if (w && (!top || ruinStage(top.ruin) >= 2)) return;
-    steamerSmoke(st.stage, x, ch.top * CELL_H + 0.2, z, 0.55, wind(x, z), 0);
+    // (A stack whose works' shed is blasted to rubble has fallen: it smokes no more. ./iron-works.show.ts draws the stack.)
+    const shed = w?.blocks.get(key(c.x0 + ch.x, ch.foot - 1, c.z0 + ch.z));
+    if (w && (!shed || ruinStage(shed.ruin) >= 2)) return;
+    stackSmoke(st.stage, x, ch.top * CELL_H, z, wind(x, z), i + st.puffs++);
   });
 }
 
@@ -190,7 +210,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.iron-city',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, world: null, seenTold: new WeakSet(), blowing: [], blowIn: 0, smoke: [], hand: null, handDone: false, untodo: null, later: [] };
+    const st: State = { stage: ctx.stage, world: null, seenTold: new WeakSet(), blowing: [], blowIn: 0, smoke: [], puffs: 0, hand: null, handDone: false, untodo: null, later: [] };
     st.untodo = addTodos(ctx.stage, () => {
       const e = empireOf(st.stage);
       const api = e ? contentOf(e, siege) : null;

@@ -32,14 +32,16 @@
 
 import type { Wonder } from '@/world/big/wonders';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
-import { boomCells, chimneys, deg, GATE_TOP, GATE_X, inMouth, MOUTH, MX, MZ, onAvenue, R, rOf } from './iron-city.plan';
+import { boomCells, chimneys, CLOCK, cranes, deg, GATE_TOP, GATE_X, inMouth, MOUTH, MX, MZ, onAvenue, QUAY, R, rOf, SHED, TERRACE } from './iron-city.plan';
 
-export { boomCells, chimneys, ironRing, MOUTH, MX, MZ, R } from './iron-city.plan';
+export { boomCells, chimneys, cranes, ironRing, MOUTH, MX, MZ, R } from './iron-city.plan';
 
 /** Its map (the chart's slot, @/world/big/chart). */
 export const ACROSS = 120;
 /** Levels: the plateau, the two terraces, the quay; the breakwater; the outer wall's walk; its bastions' tops. */
-const PLATEAU = 13, T1 = 9, T2 = 5, QUAY = 2, MOLE = 6, WALK = 9, OUT_BASTION = 12;
+const PLATEAU = 13, [T1, T2] = TERRACE, MOLE = 6, WALK = 10, OUT_BASTION = 13;
+/** The gate towers' lower stage's top: their upper stage stands a column in from it, a turret on each corner of the step. */
+const GATE_STEP = 15;
 /** The inner wall's walk and its bastions' tops (a gun stands on each). */
 const INNER_WALK = 18, IN_BASTION = 21;
 /** The outer bastions' bearings (degrees: 0 east, 90 south; the mouth is at 180) and the inner bastions'. */
@@ -55,12 +57,14 @@ const LIGHT = 62;
 /** Stone tones (palette ramp `stone`) and brick and plaster walls (ramp `wall`) the city is built of. */
 const STONE = [6, 4, 7, 2] as const, COPE = 3, KEEP = 0;
 const BRICK = [2, 6, 0, 5, 1] as const;
+/** The wall colour under each roofed style's top storeys (its roof's own colour comes with it: src/style/houses.ts). */
+const ROOF_WALL: Record<number, number> = { 1: 5, 5: 2, 6: 5, 3: 6 };
 /** House styles: Manor (tall windows, slate roof), Farm (its copper-green roof on brick), Tudor (the works' sheds). */
-const MANOR = 4, COPPER = 5, TUDOR = 3;
+const HARBOUR = 1, MANOR = 4, COPPER = 5, TUDOR = 3, VILLA = 6;
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 3;
+export const version = 4;
 
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 /** The land's level: sea, the breakwater with its mouth, the lagoon, the quay, two terraces and the plateau. */
@@ -91,63 +95,87 @@ function build(): Wonder {
   const stone = (x: number, y: number, z: number, color: number): boolean => attempt(() => b.block('marble', x, y, z, { color }));
   const put = (kind: Parameters<typeof b.block>[0], x: number, y: number, z: number, color?: number): boolean => attempt(() => b.block(kind, x, y, z, color === undefined ? {} : { color }));
   const floor = (x: number, z: number, kind: 'path' | 'plaza' | 'garden'): void => void attempt(() => b.edit({ type: 'placeFloor', cell: b.cell(x, b.ground(x, z), z), floor: kind }));
-  /** A round bastion of stone, `rad` columns, from the ground to `to` (its top level), a cannon on its middle; crenellated. */
+  /**
+   * A round bastion of one stone, `rad` columns, from the ground to `to` (its top level), a cannon on its middle. (Of
+   * one stone from foot to top it is a keep, src/rules/roles/R-M03: the game's own battlements, arrow slits and windows.)
+   */
   const bastion = (cx: number, cz: number, rad: number, to: number, color: number): void => {
     each(Math.floor(cx - rad), Math.floor(cz - rad), Math.ceil(cx + rad), Math.ceil(cz + rad), (x, z) => {
       if (Math.hypot(x - cx, z - cz) > rad + 0.01 || b.ground(x, z) === 0) return;
-      for (let y = b.ground(x, z); y < to; y++) stone(x, y, z, y === to - 1 ? COPE : (to - y) % 3 === 0 ? KEEP : color);
+      for (let y = b.ground(x, z); y < to; y++) stone(x, y, z, color);
     });
-    const gx = Math.round(cx), gz = Math.round(cz);
-    // Merlons on its rim (every other column), the cannon on its middle.
-    each(Math.floor(cx - rad), Math.floor(cz - rad), Math.ceil(cx + rad), Math.ceil(cz + rad), (x, z) => {
-      const dd = Math.hypot(x - cx, z - cz);
-      if (dd > rad + 0.01 || dd < rad - 1.01 || (x + z) % 2 !== 0 || !taken(x, to - 1, z)) return;
-      stone(x, to, z, color);
+    put('cannon', Math.round(cx), to, Math.round(cz));
+  };
+  /**
+   * A covered walk on a wall's top (its walk at `top`), radius r0 to r1: a timber gallery of one storey under a tiled
+   * roof all along it, in stretches of `span` degrees each of its own style, and at each bearing of `houses` a
+   * guardhouse a storey taller under a copper roof. Nothing over an avenue's gate or where something stands.
+   */
+  const gallery = (r0: number, r1: number, top: number, span: number, styles: readonly number[], houses: readonly number[]): void => {
+    each(0, 0, ACROSS - 1, ACROSS - 1, (x, z) => {
+      const d = rOf(x, z);
+      if (d < r0 || d >= r1 || !taken(x, top - 1, z) || taken(x, top, z)) return;
+      if (b.world.blocks.get(b.cell(x, top - 1, z))?.kind !== 'marble') return;
+      const a = deg(x, z);
+      const guard = houses.some((bd) => Math.abs(((a - bd + 540) % 360) - 180) * (Math.PI / 180) * d <= 1.6);
+      const style = guard ? COPPER : styles[Math.floor(a / span) % styles.length]!;
+      const color = style === COPPER ? 2 : ROOF_WALL[style] ?? BRICK[Math.floor(a / span) % BRICK.length]!;
+      for (let y = top; y < top + (guard ? 2 : 1); y++) attempt(() => styledAt(b, x, y, z, style, color));
     });
-    put('cannon', gx, to, gz);
   };
 
-  // ── the outer wall: stone on the breakwater, a segment between each two bastions in its own tone ──
-  each(0, 0, ACROSS - 1, ACROSS - 1, (x, z) => {
-    const d = rOf(x, z);
-    if (d < R.WALL0 || d >= R.WALL1 || b.ground(x, z) !== MOLE) return;
-    const seg = Math.floor(((deg(x, z) + 15) % 360) / 30);
-    for (let y = MOLE; y < WALK; y++) stone(x, y, z, y === WALK - 1 ? COPE : STONE[seg % 2]!);
-    // Merlons along its outer edge.
-    if (d >= R.WALL1 - 1 && (x + z) % 2 === 0) stone(x, WALK, z, STONE[seg % 2]!);
-  });
+  // ── the outer wall: its bastions first, then the wall between them on the breakwater, each stretch of one stone
+  // (alternately two tones), a buttress standing out of it every few columns ──
   for (const bd of OUT_BEARINGS) {
     const a = (bd * Math.PI) / 180;
-    bastion(MX + Math.cos(a) * R.BASTION, MZ + Math.sin(a) * R.BASTION, 1.9, OUT_BASTION, STONE[2]);
+    bastion(MX + Math.cos(a) * R.BASTION, MZ + Math.sin(a) * R.BASTION, 2.3, OUT_BASTION, STONE[2]);
   }
+  each(0, 0, ACROSS - 1, ACROSS - 1, (x, z) => {
+    const d = rOf(x, z), ground = b.ground(x, z);
+    if (d < R.WALL0 || d >= R.WALL1 + 1 || ground < 3 || inMouth(x, z)) return;
+    const seg = Math.floor(((deg(x, z) + 15) % 360) / 30);
+    if (d < R.WALL1) {
+      for (let y = ground; y < WALK; y++) stone(x, y, z, STONE[seg % 2]!);
+      return;
+    }
+    // A buttress: one column standing out of the wall's foot, a level under its walk.
+    const off = Math.abs(((deg(x, z) + 3.75) % 7.5) - 3.75) * (Math.PI / 180) * d;
+    if (off < 0.55) for (let y = ground; y < WALK - 1; y++) stone(x, y, z, STONE[seg % 2]!);
+  });
+  gallery(R.WALL0, R.WALL1, WALK, 30, [TUDOR, VILLA], [15, 45, 75, 105, 135, 225, 255, 285, 315, 345]);
 
-  // ── the gate towers either side of the mouth, a gun on each; the boom across the mouth at the water ──
+  // ── the gate towers either side of the mouth: a broad lower stage, an upper stage a column in from it with the gun
+  // on its top, and a turret on each corner of the step (of one stone: keeps, embattled and slitted by the game) ──
   for (const [z0, z1] of [[MZ - MOUTH - 5, MZ - MOUTH - 1], [MZ + MOUTH, MZ + MOUTH + 4]] as const) {
     each(GATE_X[0], z0, GATE_X[1], z1, (x, z) => {
       const ground = b.ground(x, z);
       if (ground === 0) return;
       const edge = x === GATE_X[0] || x === GATE_X[1] || z === z0 || z === z1;
-      for (let y = ground; y < GATE_TOP; y++) {
-        const k = GATE_TOP - y;
-        // A stage of arches under the coping, banded every four, arrow slits read as arches up its corners.
-        if (edge && k >= 2 && k <= 4 && (x + z) % 2 === 0) put('arch', x, y, z, KEEP);
-        else stone(x, y, z, y === GATE_TOP - 1 ? COPE : k % 3 === 0 ? COPE : STONE[3]);
-      }
-      if (edge && (x + z) % 2 === 0) stone(x, GATE_TOP, z, STONE[3]);
+      const corner = (x === GATE_X[0] || x === GATE_X[1]) && (z === z0 || z === z1);
+      for (let y = ground; y < (edge ? GATE_STEP : GATE_TOP); y++) stone(x, y, z, STONE[3]);
+      if (corner) for (let y = GATE_STEP; y < GATE_STEP + 4; y++) put('tower', x, y, z, STONE[1]);
+      // A roofed timber hoarding round the step, between the turrets.
+      else if (edge) attempt(() => styledAt(b, x, GATE_STEP, z, TUDOR, ROOF_WALL[TUDOR]!));
     });
     put('cannon', Math.round((GATE_X[0] + GATE_X[1]) / 2), GATE_TOP, Math.round((z0 + z1) / 2));
+    for (const x of [GATE_X[0] + 1, GATE_X[1] - 1]) put('flag', x, GATE_TOP, z0 + 1, 0);
   }
   for (const c of boomCells()) put('dock', c.x, 0, c.z);
 
-  // ── the inner wall on the plateau's rim: gates where the avenues pass, lintels of arches over them ──
+  // ── the inner wall on the plateau's rim: its bastions first (standing out over the first terrace: in her reach from
+  // the lagoon's near water, never from outside the wall), then the wall between them; gates where the avenues pass ──
+  for (const bd of IN_BEARINGS) {
+    const a = (bd * Math.PI) / 180;
+    bastion(MX + Math.cos(a) * (R.INNER1 + 0.9), MZ + Math.sin(a) * (R.INNER1 + 0.9), 2.2, IN_BASTION, STONE[3]);
+  }
   each(0, 0, ACROSS - 1, ACROSS - 1, (x, z) => {
     const d = rOf(x, z);
     if (d < R.INNER0 || d >= R.INNER1 || b.ground(x, z) !== PLATEAU) return;
     if (onAvenue(x, z)) return;
-    const seg = Math.floor(((deg(x, z) + 22.5) % 360) / 45);
-    for (let y = PLATEAU; y < INNER_WALK; y++) stone(x, y, z, y === INNER_WALK - 1 ? COPE : (INNER_WALK - y) % 3 === 0 ? KEEP : STONE[seg % 2]!);
-    if (d >= R.INNER1 - 1 && (x + z) % 2 === 0) stone(x, INNER_WALK, z, STONE[seg % 2]!);
+    const seg = Math.floor(deg(x, z) / 22.5);
+    for (let y = PLATEAU; y < INNER_WALK; y++) stone(x, y, z, STONE[(seg + 1) % 2 === 0 ? 2 : 1]!);
   });
+  gallery(R.INNER0, R.INNER1, INNER_WALK, 45, [MANOR, HARBOUR], [45, 135, 225, 315]);
   // The four gates: a lintel of arches over each avenue where it passes through the wall (the outer columns first).
   for (let pass = 0; pass < 2; pass++) {
     each(0, 0, ACROSS - 1, ACROSS - 1, (x, z) => {
@@ -156,27 +184,20 @@ function build(): Wonder {
       for (let y = INNER_WALK - 2; y < INNER_WALK; y++) put('arch', x, y, z, KEEP);
     });
   }
-  for (const bd of IN_BEARINGS) {
-    const a = (bd * Math.PI) / 180;
-    // (Standing out over the first terrace: in her reach from the lagoon's near water, never from outside the wall.)
-    bastion(MX + Math.cos(a) * (R.INNER1 + 0.9), MZ + Math.sin(a) * (R.INNER1 + 0.9), 2.2, IN_BASTION, STONE[3]);
-  }
-
-  // ── the Iron Spire: three stages, each with arcaded faces and a coping, an iron crown, the lighthouse ──
+  // ── the Iron Spire: three stages, each of one stone (a keep: embattled round its walk), arcaded on its faces ──
   let from = PLATEAU;
   SPIRE.forEach(([hw, to], k) => {
+    const tone = [KEEP, STONE[3], KEEP][k]!;
     each(MX - hw, MZ - hw, MX + hw, MZ + hw, (x, z) => {
       const face = Math.abs(x - MX) === hw || Math.abs(z - MZ) === hw;
       const corner = Math.abs(x - MX) === hw && Math.abs(z - MZ) === hw;
       for (let y = Math.max(from, b.ground(x, z)); y < to; y++) {
         const up = y - from;
-        if (y === to - 1) stone(x, y, z, COPE);
-        else if (face && !corner && hw > 1 && up % 3 !== 0 && up > 1 && (x + z + k) % 2 === 0) put('arch', x, y, z, KEEP);
-        else stone(x, y, z, up % 3 === 0 ? COPE : corner ? STONE[3] : KEEP);
+        // (No arcade behind the great clock on the second stage: ./iron-city.plan.ts CLOCK.)
+        const clock = k === 1 && Math.abs(y + 0.5 - CLOCK.level) < 3.2;
+        if (face && !corner && hw > 1 && up % 4 === 2 && y < to - 2 && (x + z + k) % 2 === 0 && !clock) put('arch', x, y, z, KEEP);
+        else stone(x, y, z, tone);
       }
-      // Battlements round each stage's walk, beyond the next stage.
-      const next = SPIRE[k + 1]?.[0] ?? -1;
-      if (face && (Math.abs(x - MX) > next || Math.abs(z - MZ) > next) && (x + z) % 2 === 0 && k < SPIRE.length - 1) stone(x, to, z, STONE[3]);
     });
     from = to;
   });
@@ -240,14 +261,14 @@ function build(): Wonder {
     const brick = BRICK[(x0 + z0 * 3 + kind) % BRICK.length]!;
     const stoneC = STONE[(x0 + z0 + kind) % STONE.length]!;
     // A plinth of stone, two levels.
-    for (const [x, z] of cells) for (let y = PLATEAU; y < PLATEAU + 2; y++) stone(x, y, z, COPE);
+    for (const [x, z] of cells) for (let y = PLATEAU; y < PLATEAU + 2; y++) stone(x, y, z, kind < 58 ? COPE : stoneC);
     let y = PLATEAU + 2;
     if (kind < 58) {
       // Brick: storeys of tall windows in sections of six or seven, a band of stone between; a copper or slate roof.
-      const roof = kind % 3 === 0 ? COPPER : MANOR;
+      const roof = kind % 3 === 0 ? COPPER : kind % 5 === 1 ? VILLA : kind % 7 === 2 ? TUDOR : MANOR;
       while (y < h) {
         const section = Math.min(h - y, 6 + (kind % 2));
-        for (let k = 0; k < section; k++, y++) for (const [x, z] of cells) attempt(() => styledAt(b, x, y, z, y >= h - 2 ? roof : MANOR, roof === COPPER && y >= h - 2 ? 2 : brick));
+        for (let k = 0; k < section; k++, y++) for (const [x, z] of cells) attempt(() => styledAt(b, x, y, z, y >= h - 2 ? roof : MANOR, roof !== MANOR && y >= h - 2 ? ROOF_WALL[roof]! : brick));
         if (y < h - 2) {
           for (const [x, z] of cells) stone(x, y, z, COPE);
           y++;
@@ -260,8 +281,8 @@ function build(): Wonder {
       for (; y < h; y++) {
         for (const [x, z] of cells) {
           const up = y - PLATEAU;
-          if (edgeMid(x, z) && up % 3 !== 0) put('arch', x, y, z, KEEP);
-          else stone(x, y, z, up % 3 === 0 ? COPE : stoneC);
+          if (edgeMid(x, z) && up % 4 === 2 && y < h - 2) put('arch', x, y, z, KEEP);
+          else stone(x, y, z, stoneC);
         }
       }
       for (const [x, z] of cells) {
@@ -271,13 +292,16 @@ function build(): Wonder {
     } else {
       // Iron-framed: stone to near its top, then an open frame of iron pillars, a gantry deck across it, a roof above.
       const frame = h - 5;
-      for (; y < frame; y++) for (const [x, z] of cells) stone(x, y, z, (y - PLATEAU) % 3 === 0 ? COPE : stoneC);
+      for (; y < frame; y++) for (const [x, z] of cells) stone(x, y, z, stoneC);
       for (const [x, z] of cells) if (!mid(x, z) && !edgeMid(x, z)) for (let k = frame; k < h; k++) put('pillar', x, k, z, KEEP);
       for (const [x, z] of cells) if (mid(x, z) || edgeMid(x, z)) put('arch', x, frame + 2, z, KEEP);
       for (const [x, z] of cells) if (!mid(x, z) && !edgeMid(x, z)) attempt(() => styledAt(b, x, h, z, COPPER, 2));
       if (kind >= 94) for (let k = frame; k < frame + 7; k++) put('tower', x0 + 1, k + 3, z0 + 1, KEEP);
     }
   }
+
+  // The wharves' cranes' plinths on the quay (the cranes are drawn: ../fighting/iron-city/iron-works.show.ts).
+  for (const c of cranes()) if (b.ground(c.x, c.z) === QUAY) stone(c.x, QUAY, c.z, STONE[1]);
 
   // ── the lower city on the terraces: a street round each terrace's front, lanes up and down, houses and works ──
   const chim = chimneys();
@@ -296,9 +320,8 @@ function build(): Wonder {
     const lane = Math.abs(((deg(x, z) + 7.5) % 15) - 7.5) * (Math.PI / 180) * d < 0.6;
     if (front || lane) return floor(x, z, 'path');
     if (works(x, z)) {
-      const c = chim.find((q) => q.x === x && q.z === z);
-      if (c) for (let y = h; y < c.top; y++) put('tower', x, y, z, y >= c.top - 2 ? KEEP : STONE[3]);
-      else for (let y = h; y < h + 2; y++) stone(x, y, z, STONE[1]);
+      // (The works' shed; the stack on its middle is drawn: ../fighting/iron-city/iron-works.show.ts.)
+      for (let y = h; y < h + SHED; y++) stone(x, y, z, STONE[1]);
       return;
     }
     const pick = roll();
