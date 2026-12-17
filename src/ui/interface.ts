@@ -36,6 +36,7 @@ import { CHARACTERS, type Character } from '@/townmaker/character';
 import { findIslandForTown, kindWeights, MAY_FALL_BACK, planKind } from '@/townmaker/kinds';
 import { findIsland } from '@/terrain/kinds';
 import { hash } from '@/core/rand';
+import { bareGroundColor } from '@/world/world';
 import { copyText, download, downloadTown, makePostcard, readTownFile, shareLink } from './files';
 import type { GestureSink } from './gestures';
 import { createGhostPace, ghostFor, ghostForLand, ghostForRun } from './ghost';
@@ -1563,7 +1564,9 @@ export function createInterface(host: InterfaceHost): Interface {
       const done = collector.hand(() => {
         const first = part && part.length > 1 ? planUse(tool(), seen.pick, seen.ctx).tries[0] : undefined;
         if (part && first?.type === 'placeBlock') {
-          const placed = handGame.editRun(part.map((cell) => ({ ...first, cell, from: null })));
+          // (One colour for the whole part, the clicked square's, so its Houses stand as one house.)
+          const color = first.color === 'auto' ? bareGroundColor(game.world.seed, first.cell, first.kind) : first.color;
+          const placed = handGame.editRun(part.map((cell) => ({ ...first, cell, color, from: null })));
           if (placed === 0) lightsUi?.showRefusal(x, y);
           return placed > 0;
         }

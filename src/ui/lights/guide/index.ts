@@ -1282,7 +1282,8 @@ export function createGuide(o: {
           step = r.step;
           if (r.changed) save();
           // (Home 09) A tapped to-do is said over whatever else, for its while, unless it is done.
-          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away)) pinned = null;
+          // (Sea 28) A yard's step shown on a tap goes once the yard has no part left to build.
+          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away || (pinned.step.id.startsWith('yard-') && !now.yard?.part))) pinned = null;
           if (pinned) step = pinned.step;
           // (Slice 04b) A tucked hint stays put away while its step is the one wanted; the next one is said again.
           wanted = step?.id ?? null;

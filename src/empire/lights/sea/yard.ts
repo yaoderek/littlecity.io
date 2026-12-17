@@ -509,7 +509,20 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     const kept0 = k.parts[part];
     if (kept0) tries.push({ cols: kept0, own: false, moved: !usualCols.some((u) => same(u, kept0)) });
     for (const u of usualCols) if (!kept0 || !same(u, kept0)) tries.push({ cols: u, own: part === 'long', moved: false });
-    const usual = tries.length;
+    const leftOf = (cols: readonly { x: number; z: number }[]): { x: number; z: number }[] =>
+      cols.filter((c) => {
+        if (s.piece === 'dock') return !blockAt(c.x, 0, c.z);
+        const h = g.level(c.x, c.z);
+        let m = 0;
+        while (m < s.storeys && blockAt(c.x, h + m, c.z)?.kind === 'house') m++;
+        return m < s.storeys;
+      });
+    const found = (t: (typeof tries)[number], j: { built: number; y: number }, whole: boolean): Found => ({ cols: t.cols, left: whole ? [] : leftOf(t.cols), y: j.y, moved: t.moved, out: outOf(t.cols, k) });
+    // Standing whole where it was found or in its usual place: found (the usual case, every look: nothing more read).
+    const usual = tries.map((t) => ({ t, j: judge(t.cols, t.own) }));
+    for (const u of usual) if (u.j && u.j.built >= need) return found(u.t, u.j, true);
+    // Else every place touching the yard, nearest its slip's head first: standing whole there, found; else its usual
+    // place where it fits; else the place beside the yard where most of it stands already.
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const c of cells) {
       const x = c % 4096, z = Math.floor(c / 4096);
@@ -532,22 +545,17 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
           around.push({ cols, d: Math.hypot(x0 + wx / 2 - hx, z0 + wz / 2 - hz) });
         }
     around.sort((a, b) => a.d - b.d);
-    for (const a of around) tries.push({ cols: a.cols, own: false, moved: true });
-    const leftOf = (cols: readonly { x: number; z: number }[]): { x: number; z: number }[] =>
-      cols.filter((c) => {
-        if (s.piece === 'dock') return !blockAt(c.x, 0, c.z);
-        const h = g.level(c.x, c.z);
-        let m = 0;
-        while (m < s.storeys && blockAt(c.x, h + m, c.z)?.kind === 'house') m++;
-        return m < s.storeys;
-      });
-    const judged = tries.map((t) => ({ t, j: judge(t.cols, t.own), moved: t.moved }));
-    // Standing whole somewhere: found. Else its usual place, where it fits; else the place beside the yard where most
-    // of it stands already, the nearest first.
-    const whole = judged.find((x) => x.j && x.j.built >= need);
-    const pick = whole ?? judged.slice(0, usual).find((x) => x.j) ?? judged.slice(usual).reduce<(typeof judged)[number] | null>((a, x) => (x.j && (!a || x.j.built > a.j!.built) ? x : a), null);
-    if (!pick?.j) return null;
-    return { cols: pick.t.cols, left: whole ? [] : leftOf(pick.t.cols), y: pick.j.y, moved: pick.moved, out: outOf(pick.t.cols, k) };
+    let best: { t: (typeof tries)[number]; j: { built: number; y: number } } | null = null;
+    for (const a of around) {
+      const t = { cols: a.cols, own: false, moved: true };
+      const j = judge(t.cols, false);
+      if (!j) continue;
+      if (j.built >= need) return found(t, j, true);
+      if (!best || j.built > best.j.built) best = { t, j };
+    }
+    const fits = usual.find((u) => u.j);
+    if (fits) return found(fits.t, fits.j!, false);
+    return best ? found(best.t, best.j, false) : null;
   };
   /** Which way is out to the water from a quay's columns: across its run, toward the side with less land. */
   const outOf = (cols: readonly { x: number; z: number }[], k: KeptYard): [number, number] => {
