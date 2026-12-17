@@ -91,6 +91,9 @@ interface Pod {
   forced: boolean;
 }
 
+/** How quickly a dolphin closes on its place (a second's share, as a rate). */
+const FOLLOW = 3.2;
+
 const STATIONS: readonly [ahead: number, lat: number][] = [
   [0.9, -0.85],
   [0.6, 0.95],
@@ -239,7 +242,9 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
     let ah = fromA + (ahead0 - fromA) * k, la = fromL + (lat0 - fromL) * k;
     ah += (awayA - ah) * go;
     la += (awayL - la) * go;
-    const tx = b.x + fx * ah + rx * la, tz = b.z + fz * ah + rz * la;
+    // (Led by her way: it follows its place a moment behind, so the place is set that much ahead.)
+    const lead = Math.max(0, b.speed) / FOLLOW;
+    const tx = b.x + fx * (ah + lead) + rx * la, tz = b.z + fz * (ah + lead) + rz * la;
     if (pod.t <= dt + 1e-6) {
       d.x = tx;
       d.z = tz;
@@ -247,7 +252,7 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
     }
     // It follows its place (the lag reads as swimming), turned the way it goes.
     const px = d.x, pz = d.z;
-    const f = 1 - Math.exp(-dt * 3.2);
+    const f = 1 - Math.exp(-dt * FOLLOW);
     d.x += (tx - d.x) * f;
     d.z += (tz - d.z) * f;
     const vx = (d.x - px) / Math.max(dt, 1e-3), vz = (d.z - pz) / Math.max(dt, 1e-3);
@@ -280,8 +285,9 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
     } else {
       if (d.air) wakeRing(st.stage, d.x, d.z, 0.22, 2.1, 1.0);
       d.air = false;
-      // Just under: its back now and then shows (a rounded dark shape breaking the surface as it rides).
-      d.body.setMatrix(fly(d.x, SEA_Y - 0.21 + 0.06 * Math.max(0, Math.sin(into * Math.PI * 2 + i)), d.z, d.yaw, 0, 0, 1, M));
+      // Just under, riding: its fin cutting the water and the top of its back now and then breaking it.
+      const ride = come > 0.85 && go < 0.15;
+      d.body.setMatrix(fly(d.x, SEA_Y - (ride ? 0.17 : 0.3) + 0.04 * Math.max(0, Math.sin(into * Math.PI * 2 + i)), d.z, d.yaw, 0, 0, 1, M));
       d.under.setMatrix(place(d.x, SEA_Y + 0.03, d.z, d.yaw, 1, 1, 1.05, M));
       d.under.setParams(0.38 * (1 - go));
     }
@@ -368,10 +374,10 @@ function drawWhale(st: State, dt: number): void {
   // The blow (twice: as it comes up, and again on its roll), then the back rolling up and over as it swims on,
   // then the flukes raised as it sounds.
   const S = WHALE.size;
-  const blow = t < 3 ? t / 2.4 : (t - 3) / 2.4;
+  const blow = t < 3 ? t / 1.7 : (t - 3) / 1.7;
   const sp = clamp01(blow);
   const head = { x: wh.x + fx * (t * 0.7 + 1.3 * S), z: wh.z + fz * (t * 0.7 + 1.3 * S) };
-  h.spout.setMatrix(sp > 0 && sp < 1 ? place(head.x, SEA_Y, head.z, 0, (0.7 + sp * 0.9) * S, (0.6 + easeOut(sp) * 1.5) * S, (0.7 + sp * 0.9) * S, M) : HIDDEN);
+  h.spout.setMatrix(sp > 0 && sp < 1 ? place(head.x, SEA_Y, head.z, 0, (0.7 + sp * 1.1) * S, (0.5 + easeOut(sp) * 0.8) * S, (0.7 + sp * 1.1) * S, M) : HIDDEN);
   h.spout.setParams(0.95 * (1 - easeIn(sp)));
   const x = wh.x + fx * t * 0.7, z = wh.z + fz * t * 0.7;
   const roll = clamp01((t - 0.3) / 5.2);
