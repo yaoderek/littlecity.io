@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T02:16:34.619479",
+  "updated": "2026-12-17T02:16:51.327190",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -366,7 +366,7 @@
       "id": "q-diff",
       "title": "Difficulty",
       "area": "Enemies & fights",
-      "state": "decide",
+      "state": "approved",
       "what": "Red Sails outrun your first boat; 3 upgraded ships beat a Grey Court patrol but lose one; far towers ~45 s; a lone kraken fight ~1 min; whirlpools take you in ~3 s if you sail straight in; storm lightning every 6\u201310 s.",
       "links": [],
       "ref": "",
@@ -385,7 +385,8 @@
         }
       ],
       "answer": "Too easy",
-      "updated": "2026-12-17T10:11:52.942Z"
+      "updated": "2026-12-17T10:11:52.942Z",
+      "note": "Your answer: Too easy"
     },
     {
       "id": "q-kraken",
@@ -413,14 +414,14 @@
           "pick": "It's fine"
         }
       ],
-      "answer": "Yes, make it scarier",
+      "answer": "It's fine",
       "updated": "2026-12-17T10:12:22.231Z"
     },
     {
       "id": "q-foam",
       "title": "Foam pattern in the opening",
       "area": "Look & art",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -438,13 +439,14 @@
         }
       ],
       "answer": "Fine as is",
-      "updated": "2026-12-17T10:12:26.528Z"
+      "updated": "2026-12-17T10:12:26.528Z",
+      "note": "Your answer: Fine as is"
     },
     {
       "id": "q-orchard",
       "title": "Orchard size",
       "area": "Start & economy",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -466,13 +468,14 @@
         }
       ],
       "updated": "2026-12-17T10:11:37.549Z",
-      "answer": "4 trees in Empire"
+      "answer": "4 trees in Empire",
+      "note": "Your answer: 4 trees in Empire"
     },
     {
       "id": "q-dolphin",
       "title": "Dolphin pods",
       "area": "Look & art",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -490,13 +493,14 @@
         }
       ],
       "answer": "Keep 2\u20133",
-      "updated": "2026-12-17T10:12:30.492Z"
+      "updated": "2026-12-17T10:12:30.492Z",
+      "note": "Your answer: Keep 2\u20133"
     },
     {
       "id": "q-mapreveal",
       "title": "Seeing a wonder reveals it on the map",
       "area": "World & sea",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -514,13 +518,14 @@
         }
       ],
       "answer": "Keep",
-      "updated": "2026-12-17T10:11:47.224Z"
+      "updated": "2026-12-17T10:11:47.224Z",
+      "note": "Your answer: Keep"
     },
     {
       "id": "q-command",
       "title": "Who takes command when your ship sinks",
       "area": "Enemies & fights",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -538,13 +543,14 @@
         }
       ],
       "answer": "Nearest",
-      "updated": "2026-12-17T10:11:56.656Z"
+      "updated": "2026-12-17T10:11:56.656Z",
+      "note": "Your answer: Nearest"
     },
     {
       "id": "q-wary",
       "title": "Fleet and wary towns",
       "area": "Enemies & fights",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -562,13 +568,14 @@
         }
       ],
       "answer": "No, only when I target them",
-      "updated": "2026-12-17T10:12:07.457Z"
+      "updated": "2026-12-17T10:12:07.457Z",
+      "note": "Your answer: No, only when I target them"
     },
     {
       "id": "q-reticle",
       "title": "Reticle size",
       "area": "Enemies & fights",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -586,13 +593,14 @@
         }
       ],
       "answer": "Bigger",
-      "updated": "2026-12-17T10:12:17.039Z"
+      "updated": "2026-12-17T10:12:17.039Z",
+      "note": "Your answer: Bigger"
     },
     {
       "id": "q-minimap",
       "title": "Mini-map",
       "area": "Ships & fleet",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -610,13 +618,14 @@
         }
       ],
       "answer": "Turns with me",
-      "updated": "2026-12-17T10:11:33.948Z"
+      "updated": "2026-12-17T10:11:33.948Z",
+      "note": "Your answer: Turns with me"
     },
     {
       "id": "q-mortar",
       "title": "Mortar strength",
       "area": "Ships & fleet",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -634,13 +643,14 @@
         }
       ],
       "answer": "Fine",
-      "updated": "2026-12-17T10:11:43.590Z"
+      "updated": "2026-12-17T10:11:43.590Z",
+      "note": "Your answer: Fine"
     },
     {
       "id": "q-stormsky",
       "title": "Wonders in the storm sky",
       "area": "Look & art",
-      "state": "decide",
+      "state": "approved",
       "what": "",
       "links": [],
       "ref": "",
@@ -658,7 +668,8 @@
         }
       ],
       "answer": "Leave them",
-      "updated": "2026-12-17T10:12:36.450Z"
+      "updated": "2026-12-17T10:12:36.450Z",
+      "note": "Your answer: Leave them"
     },
     {
       "id": "t-ironyard",
@@ -766,6 +777,15 @@
       "state": "todo",
       "what": "Starts when Platform 28 lands: profiles real play, cuts the biggest cost, measures, repeats. Never stops looking for redraws and wasted rendering.",
       "ref": "Platform 30+",
+      "links": []
+    },
+    {
+      "id": "t-tune",
+      "title": "Harder fights, 4-tree orchard, bigger reticle",
+      "area": "Enemies & fights",
+      "state": "todo",
+      "what": "From your answers: difficulty up across patrols, raiders, towers, kraken; an Empire orchard of 4 trees; the reticle drawn bigger and bolder.",
+      "ref": "Fighting 22 (queued: starts when a slot frees)",
       "links": []
     }
   ]
