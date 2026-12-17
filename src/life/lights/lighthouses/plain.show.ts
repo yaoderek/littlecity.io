@@ -3,18 +3,15 @@
 // Dead, a lighthouse is the finds' dark tower with gulls on its gallery; lit, their warm one with its fire and
 // beam (src/life/lights/finds/finds.system.ts). Between the two, from the first boatload set down at its foot
 // until it is relit, this draws that someone is at work there: lanterns lit on posts about its foot, a watch
-// fire with a thin wisp of smoke, and what has been carried up standing on a working stage of planks on the side of its
-// landing, where it counts by eye whatever the rock does: each cask of oil in a row, each boatload of blocks a
-// course laid on the last (./price.ts `footLay`).
-// Everything is drawn bigger than life (`FOOT`), so from 20 columns two casks are still two.
+// fire with a thin wisp of smoke, on a working stage of planks on the side of its landing (./price.ts `footLay`).
+// Everything is drawn bigger than life (`FOOT`), to be seen from 20 columns.
 //
 // It is also the slot's screen half (./slot.ts): every lighthouse in sight is told to its own drawing when it
-// has one (`drawLighthouse`), and for that number this draws nothing. (Slice 01: nothing is carried up any more, so
-// what is given stays empty: a contested one shows its lanterns and fire only.) Nothing here is saved.
+// has one (`drawLighthouse`), and for that number this draws nothing. Nothing here is saved.
 // The smoke is the game's soft wash (the MIST pattern, as a chimney's), told of over the mist so it shows from
 // the helm at 20 columns by day and by night (the overlay's own word for it: param c = -2, surface.ts).
 // It is a thin wisp (Lighthouses 06): a third of a column wide at the fire, never higher than the tower's lamp.
-// Caps: 12 casks and 8 courses drawn at one foot, 3 lanterns, 9 soft puffs in the one wisp of smoke.
+// Caps: 3 lanterns at one foot, 9 soft puffs in the one wisp of smoke.
 
 import { greatOnWonder } from '@/life/lights/lighthouses/chain';
 import { GREAT_N } from '@/world/big/lighthouses';
@@ -28,9 +25,9 @@ import { groundY } from '@/life/lights/paths';
 import { seaOf } from '@/life/lights/sea/show';
 import { easeOut } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
-import { blockCourseMesh, caskMesh, footLanternMesh, lanternGlowMesh, stageDeckMesh, stagePostMesh, stageSmokeMesh } from '@/parts/lights/finds';
+import { footLanternMesh, lanternGlowMesh, stageDeckMesh, stagePostMesh, stageSmokeMesh } from '@/parts/lights/finds';
 import type { ShapePlan } from '@/resolve/plan';
-import { FOOT, footLay, type Paid } from './price';
+import { FOOT, footLay } from './price';
 import { drawingOf, type LighthouseDrawing, type LighthouseSeen, tell } from './slot';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -95,7 +92,6 @@ interface State {
   shape: ShapePlan | null;
   empire: Empire | null;
   offs: (() => void)[];
-  given: Record<string, Paid>;
   /** What each number was last drawn (or told) as. */
   told: Map<number, string>;
   plain: Map<number, Standing>;
@@ -116,7 +112,7 @@ function drawPlain(st: State, seen: LighthouseSeen | null, n: number): void {
   const shape = st.shape;
   if (!seen || seen.state !== 'contested' || !shape) return;
   const { foot } = seen;
-  const lay = footLay(foot.x, foot.z, seen.front, { oil: Math.min(12, seen.given.oil ?? 0), blocks: Math.min(80, seen.given.blocks ?? 0) });
+  const lay = footLay(foot.x, foot.z, seen.front);
   const s: Standing = { things: [], glows: [], puffs: [], fire: { x: foot.x, y: foot.y, z: foot.z }, away: { x: Math.cos(seen.front), z: -Math.sin(seen.front) } };
   // The stage is level with the tower's foot (lifted over a rock that stands higher under its middle), on legs
   // down to whatever lies under each corner: the rock is seldom flat, and what is carried must stand in sight.
@@ -128,8 +124,6 @@ function drawPlain(st: State, seen: LighthouseSeen | null, n: number): void {
     const drop = y - 0.12 - groundY(shape, px, pz);
     if (drop > 0.05) s.things.push(st.stage.spawnMesh(stagePostMesh(), place(px, y - 0.12, pz, g.yaw, 1, drop + 0.15, 1, M)));
   }
-  for (const c of lay.casks) s.things.push(st.stage.spawnMesh(caskMesh(), place(c.x, y, c.z, c.yaw, FOOT.cask, FOOT.cask, FOOT.cask, M)));
-  for (const c of lay.courses) s.things.push(st.stage.spawnMesh(blockCourseMesh(c.up % 2 === 1), place(c.x, y + c.up * 0.29 * FOOT.course, c.z, c.yaw, FOOT.course, FOOT.course, FOOT.course, M)));
   lay.lanterns.forEach((l, i) => {
     // The two on the stage stand on its planks; the one behind the tower on the ground there (none when that is water).
     let p = { x: l.x, y, z: l.z };
@@ -178,7 +172,7 @@ function look(st: State): void {
     if (l.kind === 'wonder' || onGreatWonder(l)) continue;
     const claim = drawingOf(l.n);
     let seen: LighthouseSeen | null = null;
-    if (host.rules.status(l.id).found) seen = { n: l.n, id: l.id, state: l.state, given: { ...(st.given[l.id] ?? {}) }, owed: {}, ...footOf(st, shape, l) };
+    if (host.rules.status(l.id).found) seen = { n: l.n, id: l.id, state: l.state, ...footOf(st, shape, l) };
     // Its own drawing speaks for its number and the plain one steps aside there (./slot.ts `tell`); else the plain one.
     if (claim) st.own.set(l.n, claim);
     else st.own.delete(l.n);
@@ -190,11 +184,9 @@ function listen(st: State, e: Empire | null): void {
   for (const off of st.offs) off();
   st.offs = [];
   st.empire = e;
-  st.given = {};
   st.told.clear();
   st.again = 0;
   if (!e) return;
-  // (Slice 01: nothing is carried out to a lighthouse any more; `given` stays empty.)
   st.offs.push(e.on('relit', () => (st.again = 0)));
 }
 
@@ -202,7 +194,7 @@ export default defineSystem<State>({
   id: 'lights.lighthouses.plain',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, empire: null, offs: [], given: {}, told: new Map(), plain: new Map(), own: new Map(), again: 0 };
+    const st: State = { stage: ctx.stage, shape: null, empire: null, offs: [], told: new Map(), plain: new Map(), own: new Map(), again: 0 };
     states.set(ctx.stage, st);
     return st;
   },

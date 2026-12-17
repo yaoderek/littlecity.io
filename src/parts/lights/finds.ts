@@ -675,44 +675,8 @@ export function landingMesh(): MeshData {
 
 // ───────────────────────────────────── the price carried (Lighthouses 05) ──
 
-/** The carried things' own colours: a cask's warm oak and its amber head, cut stone light and in shade, a lantern's brass. */
-export const PRICE_LOOK = { stave: '#b9824a', hoop: '#5a4334', head: '#e9b04a', block: '#e6d3ae', blockShade: '#cdb78f', brass: '#c9a13e', post: '#7a5a3e' } as const;
-
-/**
- * A cask of lamp oil standing on its end, 0.44 tall and 0.34 across its belly: oak staves, two dark hoops, an
- * amber head (the oil's own colour), so it is told from a crate at a glance. On the pier, on her deck, and (drawn
- * bigger) at a lighthouse's foot.
- */
-export function caskMesh(): MeshData {
-  return cached('price-cask', () => {
-    const b = new MeshBuilder({ ink: 'price-cask' });
-    b.setColor(PRICE_LOOK.stave).setPattern(PATTERN.planks).setInk('cask');
-    b.lathe([[0.125, 0], [0.16, 0.11], [0.17, 0.22], [0.16, 0.33], [0.125, 0.44], [0, 0.44]], { segments: 10, capBottom: true });
-    b.setColor(PRICE_LOOK.hoop).setPattern(PATTERN.none).setInk('cask-hoop');
-    for (const [y, r] of [[0.07, 0.15], [0.32, 0.165]] as const) b.lathe([[r, y], [r + 0.014, y + 0.008], [r + 0.014, y + 0.045], [r, y + 0.053]], { segments: 10 });
-    b.setColor(PRICE_LOOK.head).setInk('cask-head');
-    b.lathe([[0.1, 0.44], [0.1, 0.452], [0, 0.452]], { segments: 10 });
-    return b.build();
-  });
-}
-
-/**
- * A boatload of cut blocks, ten of them: a course five long and two deep, 1.5 by 0.3 by 0.6, its joints open so
- * the blocks count. `shade`: the darker stone (courses laid one on another alternate, and so count by eye too).
- * Its origin is the middle of its foot; it runs along X.
- */
-export function blockCourseMesh(shade = false): MeshData {
-  return cached(`price-course-${shade ? 1 : 0}`, () => {
-    const b = new MeshBuilder({ ink: `price-course-${shade ? 1 : 0}` });
-    b.setColor(shade ? PRICE_LOOK.blockShade : PRICE_LOOK.block).setPattern(PATTERN.none);
-    for (let k = 0; k < 2; k++)
-      for (let i = 0; i < 5; i++) {
-        b.setInk(`block-${k}-${i}`);
-        b.boxAt([(i - 2) * 0.3, 0, (k - 0.5) * 0.3], [0.27, 0.28 + rnd(i, k) * 0.02, 0.27]);
-      }
-    return b.build();
-  });
-}
+/** The foot's own colours: cut stone light and in shade, a lantern's brass, a post. */
+export const PRICE_LOOK = { block: '#e6d3ae', blockShade: '#cdb78f', brass: '#c9a13e', post: '#7a5a3e' } as const;
 
 /**
  * A lantern on a post stuck in the ground, 1.1 tall: someone is at work here. The post, a little bracket, and

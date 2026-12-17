@@ -66,7 +66,7 @@ import { pickAt } from '@/life/lights/fighting/target/pick';
 import { fleshOnRay } from '@/life/lights/fighting/kraken/flesh';
 import targetLines from '@/life/lights/fighting/target/target.lines';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
-import duel, { boxOfFoe, type Duel, type LostWith } from '@/life/lights/fighting/duel/duel.rules';
+import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
@@ -1409,8 +1409,7 @@ export function startSea(host: SeaHost): Sea {
         if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
         else if (host.jobs.frame.active === null) {
           easeView(berth.x, berth.z, 1.9, 0.05);
-          const lost = dl.layHome();
-          if (lost) host.tell(duelLines.line('duel.lost-with', { what: lostWords(lost) }));
+          dl.layHome();
           if (dl.firstLost && dl.next() === null) host.tell(duelLines.line('duel.to-yard'));
           helmBack = !dl.firstLost;
           lifting = null;
@@ -1753,11 +1752,3 @@ export function startSea(host: SeaHost): Sea {
   };
 }
 
-/** (Fighting 12) What went down with her, in words: "2 casks of oil, 3 blocks". */
-function lostWords(l: LostWith): string {
-  const parts: string[] = [];
-  if (l.oil > 0) parts.push(duelLines.line('duel.oil', { n: l.oil }));
-  if (l.blocks > 0) parts.push(duelLines.line('duel.blocks', { n: l.blocks }));
-  if (l.goods) parts.push(duelLines.line('duel.load'));
-  return parts.join(', ');
-}
