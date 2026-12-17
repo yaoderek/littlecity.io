@@ -53,6 +53,7 @@ import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { roughHere } from './hostile/rough-sea/swell';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The repair, seconds from the moment she is mended: walking down, mending, the mast, the push, the settle. */
@@ -649,7 +650,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const lift = -(way * 0.035 + Math.max(-0.02, Math.min(0.03, accel * 0.04)));
   // (Sea, order 03) A heavy sea: long swells lift and drop her, she pitches and rolls (6 degrees at most, two
   // uneven beats each, so no two are alike); as she takes water she rides lower, to a quarter of her freeboard.
-  st.heavy += ((v.helm ? v.heavy : 0) - st.heavy) * Math.min(1, dt * 0.7);
+  // (Sea 30) Rough water is a heavy sea to her (./hostile/rough-sea): she pitches and rolls, spray over her bow.
+  st.heavy += ((v.helm ? Math.max(v.heavy, roughHere(st.stage, b.x, b.z)) : 0) - st.heavy) * Math.min(1, dt * 0.7);
   st.low += ((v.helm ? v.taking : 0) - st.low) * Math.min(1, dt * 0.8);
   const hv = st.heavy;
   const toss = (k: number): number => Math.max(-TOSS, Math.min(TOSS, k));

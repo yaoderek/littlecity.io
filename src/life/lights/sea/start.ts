@@ -71,6 +71,7 @@ import duel, { boxOfFoe, type Duel, type LostWith } from '@/life/lights/fighting
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
+import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { mountPassing, passLine, setPassing } from '../tag/passing';
@@ -560,7 +561,10 @@ export function startSea(host: SeaHost): Sea {
   /** The point on the screen the gun is aimed through (CSS pixels): (Fighting 17) the helm's crosshair, else the view's middle. */
   const aimPoint = (): [number, number] => {
     const c = touch ? null : helm.cursor();
-    return c ? [c.x, c.y] : [W() / 2, H() / 2];
+    const x = c ? c.x : W() / 2, y = c ? c.y : H() / 2;
+    // (Sea 30) In rough water her aim wobbles with the deck (the reticle and the shot alike).
+    const k = seaAtHer.rough;
+    return k > 0.01 ? [x + Math.sin(wildClock * 1.13) * 18 * k, y + Math.sin(wildClock * 0.87 + 1) * 12 * k] : [x, y];
   };
   /** A foe as the view holds it: its hull's box (a foe says its length; its beam and height are a hull's of that length). */
   const heldOf = (g: ActTarget): Held => {
@@ -1281,6 +1285,8 @@ export function startSea(host: SeaHost): Sea {
     host.keep();
   };
   let since = 0;
+  let wildClock = 0;
+  let seaAtHer: SeaAtHer = { rough: 0, pull: 0 };
   const offMoored = voyage.on('moored', () => keepNow());
   const offJob = host.jobs.frame.onChange((a) => {
     if (a === null) keepNow();
@@ -1337,7 +1343,8 @@ export function startSea(host: SeaHost): Sea {
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
-      (b as Boat).pace = contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1;
+      // (Sea 30) Rough water takes a share of it too.
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
       voyage.step(dt, wind);
       const set = met?.effect.set;
       if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
@@ -1348,6 +1355,9 @@ export function startSea(host: SeaHost): Sea {
         const others = voyage.hulls();
         if (hullFits(voyage.solid, nx, nz, b.heading) && deepestIn(at(nx, nz), others) <= deepestIn(at(b.x, b.z), others) + 1e-9) Object.assign(voyage.boat as Boat, { x: nx, z: nz });
       }
+      // (Sea 30) A hostile sea: a whirlpool's current carries her round and in, rough water yaws her about (./hostile).
+      wildClock += dt;
+      seaAtHer = carryHer(empire, voyage, dt, wildClock);
       // Landfall: the relight's shore is remembered while it plays; once the lamp has caught the pennant rises
       // and the view lifts from the helm to the whole shore, where the build bar is (W or a click on her: the helm).
       const rl = voyage.relighting;
