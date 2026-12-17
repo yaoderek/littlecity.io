@@ -509,7 +509,7 @@ function stepStrokes(st: State, dt: number): void {
       } else if (s.mark === 'cap') {
         // (It breaks: thin, then full, then drawn out thin again as the swell leaves it.)
         const full = Math.min(1, u * 4) * Math.min(1, (1 - u) * 2.5);
-        s.h.setMatrix(place(s.x, SEA_Y + 0.02 + 0.04 * bell, s.z, s.yaw, wide * (0.25 + 0.75 * full), 1, s.len * (0.55 + 0.45 * Math.min(1, u * 2.5)), st.m2));
+        s.h.setMatrix(place(s.x, SEA_Y + 0.02, s.z, s.yaw, wide * (0.25 + 0.75 * full), 1, s.len * (0.55 + 0.45 * Math.min(1, u * 2.5)), st.m2));
       } else {
         // (A drop: up and out from the bow, falling, smaller as it goes.)
         const k = wide * (1 - 0.55 * u);

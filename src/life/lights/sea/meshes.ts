@@ -263,9 +263,11 @@ export function dinghyMesh(): MeshData {
 
 /** A short white stroke flat on the water along +Z, 1 long, tapering at both ends (the wake, the wind's streaks). */
 export function strokeMesh(): MeshData {
-  return cached('voyage-stroke', () => {
-    const b = new MeshBuilder({ ink: 'voyage-stroke' });
-    b.with({ color: PALETTE.white, ink: 'stroke', pattern: PATTERN.none }, () => {
+  return cached('voyage-stroke-2', () => {
+    // (Look 03: the ink id is the terrain's sea's own, as a glint's is below. With a pen line round it a thin stroke
+    // was mostly its outline: in wind and rain the water was covered in dark commas.)
+    const b = new MeshBuilder({ ink: 'terrain' });
+    b.with({ color: PALETTE.white, ink: 'sea', pattern: PATTERN.none }, () => {
       const pts: [number, number][] = [[0, 0], [0.2, 0.5], [0.5, 1], [0.8, 0.6], [1, 0]];
       for (let i = 0; i < pts.length - 1; i++) {
         const [z0, w0] = pts[i]!, [z1, w1] = pts[i + 1]!;
@@ -276,29 +278,21 @@ export function strokeMesh(): MeshData {
   });
 }
 
-/** The pencil of a whitecap's underline. */
-const CAP_PENCIL = '#4a3338';
-
 /**
- * A whitecap (Sea, order 03b): a short pale crest lying on the water, 1 long along +Z, breaking toward +X (1 wide at
- * its middle, its line bowed forward like a crest's), a pencil line under it along the side it came from. The caller scales it.
- * White alone on a stroke read as a dark sliver (its outline was most of it): the crest is a body, the line a part.
+ * A whitecap (Sea, order 03b; redrawn by Look 03): a short pale crest lying on the water, 1 long along +Z, breaking
+ * toward +X (1 wide at its middle, its line bowed forward like a crest's, ragged along its breaking edge). The caller
+ * scales it. It is the water's own white, as the sea's wavelets and glints are: the sea's ink id, no pen line and no
+ * pencil under it (outlined and underlined, each was a white leaf stuck on the water).
  */
 export function capMesh(): MeshData {
-  return cached('voyage-cap', () => {
-    const b = new MeshBuilder({ ink: 'voyage-cap' });
-    const at: [number, number][] = [[0, 0.25], [0.06, 0.6], [0.2, 0.88], [0.5, 1], [0.8, 0.88], [0.94, 0.6], [1, 0.25]];
+  return cached('voyage-cap-2', () => {
+    const b = new MeshBuilder({ ink: 'terrain' });
+    const at: [number, number][] = [[0, 0.05], [0.08, 0.5], [0.2, 0.62], [0.3, 0.95], [0.42, 0.7], [0.55, 1], [0.68, 0.72], [0.8, 0.8], [0.92, 0.4], [1, 0.05]];
     const bow = (z: number): number => 1.1 * (1 - (2 * z - 1) ** 2);
-    b.with({ color: PALETTE.white, ink: 'stroke', pattern: PATTERN.none }, () => {
+    b.with({ color: PALETTE.white, ink: 'sea', pattern: PATTERN.none }, () => {
       for (let i = 0; i < at.length - 1; i++) {
         const [z0, w0] = at[i]!, [z1, w1] = at[i + 1]!;
         b.quad([bow(z0), 0, z0], [bow(z1), 0, z1], [bow(z1) + w1, 0, z1], [bow(z0) + w0, 0, z0]);
-      }
-    });
-    b.with({ color: CAP_PENCIL, ink: 'stroke', pattern: PATTERN.none }, () => {
-      for (let i = 0; i < at.length - 1; i++) {
-        const [z0, w0] = at[i]!, [z1, w1] = at[i + 1]!;
-        b.quad([bow(z0) - 0.5 * w0, 0, z0], [bow(z1) - 0.5 * w1, 0, z1], [bow(z1), 0, z1], [bow(z0), 0, z0]);
       }
     });
     return b.build();
@@ -321,9 +315,10 @@ export function glintMesh(): MeshData {
 
 /** A drop of spray (Sea, order 03b): a small white ball, 1 across, its middle at the origin. */
 export function sprayMesh(): MeshData {
-  return cached('voyage-spray', () => {
-    const b = new MeshBuilder({ ink: 'voyage-spray' });
-    b.with({ color: PALETTE.white, ink: 'stroke', pattern: PATTERN.none }, () => {
+  return cached('voyage-spray-2', () => {
+    // (Look 03: the sea's own ink id, as the glints: white water thrown up, never a ring of outlined balls.)
+    const b = new MeshBuilder({ ink: 'terrain' });
+    b.with({ color: PALETTE.white, ink: 'sea', pattern: PATTERN.none }, () => {
       b.lathe([[0.3, -0.4], [0.47, -0.2], [0.5, 0], [0.47, 0.2], [0.3, 0.4], [0, 0.5]], { segments: 6, capBottom: true });
     });
     return b.build();
