@@ -9,6 +9,7 @@ import { makeBabel } from './babel';
 import { channelOf, makeColossus } from './colossus';
 import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
 import { makeGreatLighthouse } from './great-lighthouse';
+import { makeIronCity } from './iron-city';
 import { gateOf, makeSeaWall } from './sea-wall';
 import { harbourOf, makeStarFortress } from './star-fortress';
 import { WGUN } from '../fighting/wonder-guns/wonder-guns.rules';
@@ -54,6 +55,7 @@ describe.each([
   ['great-lighthouse', makeGreatLighthouse],
   ['sea-wall', makeSeaWall],
   ['star-fortress', makeStarFortress],
+  ['iron-city', makeIronCity],
 ] as const)('%s', (id, make) => {
   const w = make();
   test('is built for its slot, its light at its top, under the sky', () => {
