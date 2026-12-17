@@ -143,7 +143,8 @@ export default definePart({
       // The iron livery's paint, and the one style's finish: its plates' seams, the rust strake under the rail, anchors.
       const rig = rigOf('frigate', look), liv = livery(style || EMPIRE_STYLE.iron);
       drawIronclad(b, rig, liv, look, lost);
-      finishShip(b, shipShape(rig.spec), liv, IRON_BANDS, { anchor: [0.88, 0.3], strake: 0.06 });
+      const rail0 = rig.spec.rail(0);
+      finishShip(b, shipShape(rig.spec), liv, IRON_BANDS, { anchor: [0.87, 0.3], strake: 0.045, stern: [rail0 - 0.17, 4, 0.085], seams: false });
     }
     else if (style) {
       // (Look 02) The Empire's ship style in its side's livery (./empire): her cabin windows, anchors and figurehead.

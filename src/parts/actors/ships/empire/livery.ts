@@ -64,9 +64,11 @@ export function livery(style: number): Livery {
         seam: '#b8aa8e', lid: PALETTE.redDark, band: PALETTE.yellow, strake: null,
       };
     case EMPIRE_STYLE.iron:
+      // (World 13b) Red-lead bottom, iron sides, the armour belt a step lighter, brass wale and fittings, rust inside the
+      // port lids and on the sheer strake; warm wood for spars and deck, smoke-greyed canvas with a rust band.
       return {
-        bottom: '#7a4a3a', boot: PALETTE.ink, hull: '#3d3c44', upper: '#5a5760', wale: '#b08a3e', rail: '#b08a3e', deck: RAMPS.wood[3]!, bulkhead: '#5a5760',
-        port: PALETTE.ink, trim: '#c9a24c', spar: '#3d3c44', rope: '#2f2d33', flag: ['#3d3c44', '#c9a24c'], cloth: '#d8cfc0', emblem: '#9a5a3c', mark: 3, figurehead: 0,
+        bottom: '#a8503f', boot: '#a8503f', hull: '#45434d', upper: '#6d6a76', wale: '#c9a24c', rail: '#b9933f', deck: RAMPS.wood[6]!, bulkhead: '#6d6a76',
+        port: PALETTE.ink, trim: '#c9a24c', spar: RAMPS.wood[7]!, rope: '#2f2d33', flag: ['#3d3c44', '#c9a24c'], cloth: '#ddd5c6', emblem: '#9a5a3c', mark: 3, figurehead: 0,
         seam: '#b4aa9a', lid: '#9a5a3c', band: null, strake: '#9a5a3c',
       };
     default:

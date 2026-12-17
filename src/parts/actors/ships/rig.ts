@@ -552,40 +552,74 @@ function brig(): ShipRig {
 export const IRON_LOOK = { ironclad: 8811, turret: 8812 } as const;
 export const isIronLook = (look: number): boolean => look === IRON_LOOK.ironclad || look === IRON_LOOK.turret;
 
-/** An iron hull: low and flat in its sheer, its stem straight down to a ram under the water. */
-function ironSpec(length: number, beam: number, rail: number): ShipHullSpec {
+/**
+ * An iron hull: low and nearly flat in its sheer, a ram bow (its stem leans aft as it rises from the ram at the water),
+ * the sides leaning in above the belt. `l0` is its length on the water (the rules' hull, kept as World 13 laid it);
+ * `decks` its poop, main deck and forecastle (stern to bow), each `under` its rail.
+ */
+function ironSpec(l0: number, beam: number, rail: (t: number) => number, breaks: readonly [number, number], under: number): ShipHullSpec {
+  const stemRake = -0.26, transomRake = 0.2;
+  const [aft, fore] = breaks;
   return {
-    length,
+    length: l0 + stemRake * rail(1) + transomRake * rail(0),
     beam,
     draft: 0.4,
     widest: 0.5,
     widestY: 0.3,
     transom: 0.55,
     bowPoint: 0.9,
-    stemRake: 0.06,
-    transomRake: 0.22,
+    stemRake,
+    transomRake,
     round: 0.36,
     vee: 0.6,
-    tumble: 0.04,
-    rail: railOf(rail, rail + 0.06, 0.1, rail + 0.1, 0.9),
-    decks: [{ t0: 0, t1: 1, y: rail - 0.1 }],
+    tumble: 0.12,
+    rail,
+    decks: [
+      { t0: 0, t1: aft, y: rail(0) - under },
+      { t0: aft, t1: fore, y: rail(0.5) - under },
+      { t0: fore, t1: 1, y: rail(1) - under },
+    ],
     skin: 0.05,
-    stations: [0, 0.04, 0.1, 0.16, 0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.85, 0.9, 0.94, 0.97, 1],
+    stations: [...new Set([0, 0.04, 0.1, aft, 0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, fore, 0.9, 0.94, 0.97, 1])].sort((p, q) => p - q),
   };
+}
+
+/** (World 13b) A funnel of an iron ship: its foot (station along her, the level it stands on), height, radius, lean aft. */
+export interface IronFunnel {
+  t: number;
+  foot: number;
+  h: number;
+  r: number;
+  rake: number;
+}
+
+/** (World 13b) Where an iron ship's upper works stand (stations along her; heights over the water): her drawing's and her smoke's. */
+export const IRON_PLAN = {
+  /** The ironclad: the armoured battery amidships (its roof the level its funnels and bridge stand on). */
+  ironclad: { battery: [0.37, 0.65] as const, roof: 1.16, funnels: [{ t: 0.56, foot: 1.16, h: 1.5, r: 0.16, rake: 0.1 }, { t: 0.45, foot: 1.16, h: 1.5, r: 0.16, rake: 0.1 }] as readonly IronFunnel[] },
+  /** The turret ship: the deckhouse between her turrets, a turret fore and aft. */
+  turret: { house: [0.4, 0.62] as const, roof: 0.84, turrets: [[0.79, 1], [0.21, -1]] as const, funnels: [{ t: 0.5, foot: 0.84, h: 1.5, r: 0.17, rake: 0.1 }] as readonly IronFunnel[] },
+} as const;
+
+/** The funnels of each iron look. */
+export function ironFunnelsOf(look: number): readonly IronFunnel[] {
+  return look === IRON_LOOK.turret ? IRON_PLAN.turret.funnels : IRON_PLAN.ironclad.funnels;
 }
 
 /** Funnels' tops of each iron look (afloat frame): where its smoke comes out. */
 export function ironFunnels(look: number): Vec3[] {
-  const rig = rigOf('frigate', look), h = rig.hull, deck = rig.spec.decks[0]!.y;
-  return look === IRON_LOOK.turret ? [[0, deck + 1.45, h.z(0.5, deck)]] : [[0, deck + 1.75, h.z(0.56, deck)], [0, deck + 1.75, h.z(0.42, deck)]];
+  const h = rigOf('frigate', look).hull;
+  return ironFunnelsOf(look).map((f): Vec3 => [0, f.foot + Math.cos(f.rake) * f.h, h.z(f.t, f.foot) - Math.sin(f.rake) * f.h]);
 }
 
 function ironclad(): ShipRig {
-  const spec = ironSpec(6.9, 1.95, 0.6);
+  // (Its length on the water and its beam are World 13's: the rules' hull is unchanged.)
+  const spec = ironSpec(6.9 - 0.06 * 0.7 - 0.22 * 0.66, 1.95, railOf(0.74, 0.86, 0.14, 0.88, 0.86), [0.14, 0.86], 0.16);
   const hull = shipShape(spec);
-  const masts = [mast(hull, 0.76, 3.9, 0.075, 2.5, 0.03), mast(hull, 0.24, 3.6, 0.07, 2.3, 0.04)];
+  const masts = [mast(hull, 0.76, 4.0, 0.075, 2.55, 0.04), mast(hull, 0.25, 3.7, 0.07, 2.35, 0.06)];
   const [fore, main] = masts as [Mast, Mast];
   const sternZ = hull.z(0, spec.rail(0));
+  const deck = spec.decks[1]!.y;
   return {
     kind: 'frigate',
     spec,
@@ -595,24 +629,28 @@ function ironclad(): ShipRig {
     halfBeam: spec.beam / 2,
     masts,
     sails: [
-      { kind: 'square', mast: 0, at: onMast(fore, 2.05), head: 1.55, foot: 1.8, drop: 1.05, belly: 0.28, order: 1 },
-      { kind: 'square', mast: 0, at: onMast(fore, 3.05), head: 1.0, foot: 1.35, drop: 0.8, belly: 0.2, order: 0 },
-      { kind: 'square', mast: 1, at: onMast(main, 1.95), head: 1.45, foot: 1.7, drop: 1.0, belly: 0.26, order: 3 },
-      { kind: 'square', mast: 1, at: onMast(main, 2.9), head: 0.95, foot: 1.25, drop: 0.75, belly: 0.19, order: 2 },
+      { kind: 'square', mast: 0, at: onMast(fore, 2.15), head: 1.6, foot: 1.85, drop: 1.05, belly: 0.28, order: 1 },
+      { kind: 'square', mast: 0, at: onMast(fore, 3.15), head: 1.05, foot: 1.4, drop: 0.82, belly: 0.2, order: 0 },
+      { kind: 'square', mast: 1, at: onMast(main, 2.05), head: 1.5, foot: 1.75, drop: 0.95, belly: 0.26, order: 3 },
+      { kind: 'square', mast: 1, at: onMast(main, 3.0), head: 0.98, foot: 1.3, drop: 0.78, belly: 0.19, order: 2 },
+      // A spanker on a gaff abaft her mainmast, over the poop.
+      { kind: 'lateen', mast: 1, at: onMast(main, 1.5), head: 0, foot: 0, drop: 0, belly: 0.16, yardFore: [0, -0.22, 0.04], yardAft: [0, 0.55, -1.2], order: 4 },
     ],
     pennant: { at: onMast(fore, fore.head - 0.02), length: 1.7 },
     ensign: { at: [0, spec.rail(0) + 0.55, sternZ - 0.12], length: 0.6 },
-    gangway: [hull.outer(0.6, spec.rail(0.6)), spec.rail(0.6), hull.z(0.6, 0.5)],
-    lanterns: [[0, spec.rail(0) + 0.2, sternZ + 0.02]],
+    gangway: [hull.outer(0.72, spec.rail(0.72)), spec.rail(0.72), hull.z(0.72, deck)],
+    lanterns: [[0.3, spec.rail(0) + 0.22, sternZ + 0.04], [-0.3, spec.rail(0) + 0.22, sternZ + 0.04]],
     oars: null,
-    crew: [[0.3, 0.5, hull.z(0.82, 0.5)], [-0.3, 0.5, hull.z(0.2, 0.5)], [0, 0.5, hull.z(0.1, 0.5)]],
+    crew: [[0.3, deck, hull.z(0.7, deck)], [-0.3, deck, hull.z(0.31, deck)], [0, spec.decks[0]!.y, hull.z(0.07, deck)]],
   };
 }
 
 function turretShip(): ShipRig {
-  const spec = ironSpec(5.7, 1.72, 0.5);
+  const spec = ironSpec(5.7 - 0.06 * 0.6 - 0.22 * 0.56, 1.72, railOf(0.5, 0.56, 0.08, 0.6, 0.93), [0.08, 0.93], 0.1);
   const hull = shipShape(spec);
-  const masts = [mast(hull, 0.62, 3.5, 0.07, 2.3, 0.03)];
+  const deck = spec.decks[1]!.y;
+  // Her one mast, before the deckhouse.
+  const masts = [mast(hull, 0.655, 3.6, 0.07, 2.35, 0.04)];
   const [fore] = masts as [Mast];
   const sternZ = hull.z(0, spec.rail(0));
   return {
@@ -624,15 +662,15 @@ function turretShip(): ShipRig {
     halfBeam: spec.beam / 2,
     masts,
     sails: [
-      { kind: 'square', mast: 0, at: onMast(fore, 1.95), head: 1.5, foot: 1.75, drop: 1.0, belly: 0.27, order: 1 },
-      { kind: 'square', mast: 0, at: onMast(fore, 2.95), head: 1.0, foot: 1.3, drop: 0.75, belly: 0.2, order: 0 },
+      { kind: 'square', mast: 0, at: onMast(fore, 2.0), head: 1.5, foot: 1.75, drop: 0.95, belly: 0.27, order: 1 },
+      { kind: 'square', mast: 0, at: onMast(fore, 2.98), head: 1.0, foot: 1.3, drop: 0.76, belly: 0.2, order: 0 },
     ],
     pennant: { at: onMast(fore, fore.head - 0.02), length: 1.5 },
     ensign: { at: [0, spec.rail(0) + 0.5, sternZ - 0.1], length: 0.55 },
-    gangway: [hull.outer(0.5, spec.rail(0.5)), spec.rail(0.5), hull.z(0.5, 0.4)],
-    lanterns: [[0, spec.rail(0) + 0.2, sternZ + 0.02]],
+    gangway: [hull.outer(0.5, spec.rail(0.5)), spec.rail(0.5), hull.z(0.5, deck)],
+    lanterns: [[0, spec.rail(0) + 0.2, sternZ + 0.03]],
     oars: null,
-    crew: [[0.3, 0.4, hull.z(0.5, 0.4)], [-0.3, 0.4, hull.z(0.4, 0.4)]],
+    crew: [[0.5, deck, hull.z(0.68, deck)], [-0.5, deck, hull.z(0.33, deck)]],
   };
 }
 

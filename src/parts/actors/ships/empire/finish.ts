@@ -132,13 +132,16 @@ export interface Bands {
  * it, an anchor at each bow (`anchor`: station and size), cabin windows across the stern (`stern`: height, panes),
  * a figurehead (`figure`: where).
  */
-export function finishShip(b: MeshBuilder, hull: ShipHull, liv: Livery, bands: Bands, o: { anchor?: readonly [number, number]; stern?: readonly [number, number, number]; figure?: Vec3; strake?: number } = {}): void {
+export function finishShip(b: MeshBuilder, hull: ShipHull, liv: Livery, bands: Bands, o: { anchor?: readonly [number, number]; stern?: readonly [number, number, number]; figure?: Vec3; strake?: number; seams?: boolean } = {}): void {
   const lo = bands.boot, hi = bands.wale[0];
   const below = [lo + (hi - lo) * 0.36, lo + (hi - lo) * 0.7];
   const top = hull.rail(0.5);
   const above = top - bands.wale[1] > 0.22 ? [bands.wale[1] + (top - bands.wale[1]) * 0.45] : [];
-  seams(b, hull, below, liv.hull, 'planks');
-  if (above.length) seams(b, hull, above, liv.upper, 'planks-upper');
+  // (An iron hull has plates, not planks: its part lays its own butts and rivets, `seams: false`.)
+  if (o.seams !== false) {
+    seams(b, hull, below, liv.hull, 'planks');
+    if (above.length) seams(b, hull, above, liv.upper, 'planks-upper');
+  }
   if (liv.strake) sheerStrake(b, hull, o.strake ?? 0.1, liv.strake);
   if (o.anchor) anchors(b, hull, o.anchor[0], o.anchor[1]);
   if (o.stern) sternWindows(b, hull, o.stern[0], o.stern[1], o.stern[2], o.stern[2] * 1.2, liv);
