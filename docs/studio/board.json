@@ -1,0 +1,622 @@
+{
+  "updated": "2026-12-17T02:05:46.051061",
+  "devSite": "https://yaoderek.github.io/littlecity-dev/",
+  "areas": [
+    "Performance",
+    "Start & economy",
+    "Ships & fleet",
+    "World & sea",
+    "Enemies & fights",
+    "Look & art",
+    "Code health"
+  ],
+  "cards": [
+    {
+      "id": "p28",
+      "title": "Sailing playable again",
+      "area": "Performance",
+      "state": "building",
+      "what": "Finding which recent change made sailing and turning jittery (build-by-build timing), then fixing each cause without changing the look. Goal: smooth sailing, the view follows the mouse instantly, no hitch over 50 ms.",
+      "links": [],
+      "ref": "Platform 28"
+    },
+    {
+      "id": "p29",
+      "title": "Economy made plain",
+      "area": "Start & economy",
+      "state": "building",
+      "what": "Removing happiness, the first-night spars, the hidden trades, carriers walking goods and stalls tied to houses/plazas. A building pays what it says, the moment it stands; a stall sells once the town makes anything.",
+      "links": [],
+      "ref": "Platform 29"
+    },
+    {
+      "id": "open",
+      "title": "The opening shot, from behind the ship",
+      "area": "Look & art",
+      "state": "review",
+      "what": "A chase camera behind her wake; swells lift the camera then her; the great wave carries her in; up and round at landfall.",
+      "links": [
+        {
+          "label": "Play the opening",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=76"
+        }
+      ],
+      "ref": "Home 14/15",
+      "note": "Foam cells look big up close: judge them."
+    },
+    {
+      "id": "kraken",
+      "title": "The kraken fight",
+      "area": "Enemies & fights",
+      "state": "review",
+      "what": "Writhing 16-joint arms, five warned attacks (slam, sweep, ink, grab, lunge), every part shootable, damage shows, a parts card. Squid head now.",
+      "links": [
+        {
+          "label": "Kraken",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=76"
+        },
+        {
+          "label": "With a fleet",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken-fleet&seed=7&v=76"
+        },
+        {
+          "label": "Mid-grab",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken-grab&seed=7&v=76"
+        }
+      ],
+      "ref": "Fighting 18 / Look 03"
+    },
+    {
+      "id": "iron",
+      "title": "The Iron City and the Iron Fleet",
+      "area": "World & sea",
+      "state": "review",
+      "what": "Walled harbour city in the far corner, two rings of strong guns, boom gate, ironclads and turret ships, a 4-step siege, the biggest reward.",
+      "links": [
+        {
+          "label": "Before the gate",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=76"
+        },
+        {
+          "label": "The ironclads",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-fleet&seed=7&v=76"
+        },
+        {
+          "label": "At night",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=76&at=night"
+        },
+        {
+          "label": "Ships side by side",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=lineup-iron&seed=7&v=76"
+        }
+      ],
+      "ref": "World 13/13b"
+    },
+    {
+      "id": "keys",
+      "title": "Esc leaves, S backs; wonder first sights",
+      "area": "Ships & fleet",
+      "state": "review",
+      "what": "Esc exits the helm and never moves the view; S slows and backs. Every wonder plays its look-round the first time it comes into sight.",
+      "links": [
+        {
+          "label": "Iron City first sight",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=first-sight-iron&seed=7&v=76"
+        },
+        {
+          "label": "Great Lighthouse first sight",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=first-sight-great&seed=7&v=76"
+        }
+      ],
+      "ref": "Sea 31",
+      "note": "Press Esc at the helm and alt-tab once: the test browser can't check pointer lock."
+    },
+    {
+      "id": "people",
+      "title": "Fewer people in town",
+      "area": "Start & economy",
+      "state": "review",
+      "what": "Only her own residents walk (28\u201332 in the full harbour instead of 67); no one walks out of or into the sea.",
+      "links": [
+        {
+          "label": "Full harbour",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=76"
+        }
+      ],
+      "ref": "Platform 27"
+    },
+    {
+      "id": "life",
+      "title": "Sea life (halved)",
+      "area": "Look & art",
+      "state": "review",
+      "what": "Dolphins at your bow, whales and a breach, turtles, reef and flying fish, the game's own gulls and terns; now half as many.",
+      "links": [
+        {
+          "label": "Dolphins",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=dolphins&seed=7&v=76"
+        },
+        {
+          "label": "Whale breach",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=whale-breach&seed=7&v=76"
+        },
+        {
+          "label": "Fishing spot",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fishing-spot&seed=7&v=76"
+        }
+      ],
+      "ref": "Life 01 / Look 03 / Sea 31"
+    },
+    {
+      "id": "hostile",
+      "title": "The hostile sea",
+      "area": "World & sea",
+      "state": "review",
+      "what": "Four whirlpools, rough-sea patches, storms with lightning striking your ships, a tougher kraken far out.",
+      "links": [
+        {
+          "label": "Whirlpool",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=whirlpool&seed=7&v=76"
+        },
+        {
+          "label": "Storm",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=76"
+        },
+        {
+          "label": "Rough sea",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=rough-sea&seed=7&v=76"
+        }
+      ],
+      "ref": "Sea 30"
+    },
+    {
+      "id": "shop",
+      "title": "Ship card, shop and the mortar",
+      "area": "Ships & fleet",
+      "state": "review",
+      "what": "Hover a ship for stats, right-click for its card (Ship / Shop / Fleet). Items: net, bright lamp, long guns, heavy/chain/fire shot, the mortar mini-nuke (R).",
+      "links": [
+        {
+          "label": "Ship card",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-card&seed=7&v=76"
+        },
+        {
+          "label": "The shop",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=76"
+        },
+        {
+          "label": "Mortar",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=mortar&seed=7&v=76"
+        }
+      ],
+      "ref": "Sea 29"
+    },
+    {
+      "id": "harbour",
+      "title": "Harbour home (C-shaped bay)",
+      "area": "World & sea",
+      "state": "review",
+      "what": "New games start on a wide flat island round a big bay; the wreck on its beach.",
+      "links": [
+        {
+          "label": "New game",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=76"
+        },
+        {
+          "label": "Full harbour",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=76"
+        }
+      ],
+      "ref": "World 12"
+    },
+    {
+      "id": "yard",
+      "title": "Shipyard that just works",
+      "area": "Ships & fleet",
+      "state": "review",
+      "what": "The yard is kept and never unmade by building beside it; one click per tier; a 5-rung ladder with Show me.",
+      "links": [
+        {
+          "label": "Yard ladder",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=yard-ladder&seed=7&v=76"
+        },
+        {
+          "label": "Grow it",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=yard-grow&seed=7&v=76"
+        }
+      ],
+      "ref": "Sea 28"
+    },
+    {
+      "id": "helm",
+      "title": "Taking the helm",
+      "area": "Ships & fleet",
+      "state": "review",
+      "what": "One smooth glide in and out, plain mouse-look, ship higher on screen, hover glow and click a ship to take her.",
+      "links": [
+        {
+          "label": "Hover and click the boat",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=helm-entry&seed=7&v=76"
+        }
+      ],
+      "ref": "Sea 27"
+    },
+    {
+      "id": "shot",
+      "title": "The shot feels good",
+      "area": "Enemies & fights",
+      "state": "review",
+      "what": "A 12-tick reloading reticle, cartoon hits and splashes, shoot any ship (towns get wary), command passes to the next ship when yours sinks.",
+      "links": [
+        {
+          "label": "Reticle",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=reticle&seed=7&v=76"
+        },
+        {
+          "label": "Shoot a trader",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=shoot-trader&seed=7&v=76"
+        },
+        {
+          "label": "Command passes",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=command-passes&seed=7&v=76"
+        }
+      ],
+      "ref": "Fighting 19"
+    },
+    {
+      "id": "fleetfix",
+      "title": "Fleet takes damage, T to target",
+      "area": "Enemies & fights",
+      "state": "review",
+      "what": "Followers sink too; T marks a target for the whole fleet.",
+      "links": [
+        {
+          "label": "Targeting",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fleet-target&seed=7&v=76"
+        },
+        {
+          "label": "A follower sinking",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fleet-sinking&seed=7&v=76"
+        }
+      ],
+      "ref": "Fighting 17"
+    },
+    {
+      "id": "enemies",
+      "title": "Enemy ladder: Red Sails, Grey Court, towers",
+      "area": "Enemies & fights",
+      "state": "review",
+      "what": "Red Sails brig pairs rake your stern; Grey Court patrols outrange you and keep their damage; 34 lookout towers on peaks.",
+      "links": [
+        {
+          "label": "Red Sails pair",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=76"
+        },
+        {
+          "label": "Grey Court patrol",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=76"
+        },
+        {
+          "label": "A strong tower",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=tower-strong&seed=7&v=76"
+        }
+      ],
+      "ref": "Fighting 15/16, World 11"
+    },
+    {
+      "id": "worldgeo",
+      "title": "World geography",
+      "area": "World & sea",
+      "state": "review",
+      "what": "Mountain ranges, fjords, depth shades in three waters, the Stacks, snow, rivers.",
+      "links": [
+        {
+          "label": "Survey from above",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=76"
+        },
+        {
+          "label": "Highlands",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=highlands&seed=7&v=76"
+        },
+        {
+          "label": "The Stacks",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stacks&seed=7&v=76"
+        }
+      ],
+      "ref": "World 10/10b"
+    },
+    {
+      "id": "start",
+      "title": "The guided start",
+      "area": "Start & economy",
+      "state": "review",
+      "what": "Two houses, the Almanac, Missions, stall, orchard, bread, mend, dock, shipyard, a ship, the helm.",
+      "links": [
+        {
+          "label": "From the start",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=76"
+        },
+        {
+          "label": "Bread",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=bread-field&seed=7&v=76"
+        },
+        {
+          "label": "Orchard step",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stall-empty&seed=7&v=76"
+        }
+      ],
+      "ref": "Slices 04\u201304f"
+    },
+    {
+      "id": "q-diff",
+      "title": "Difficulty",
+      "area": "Enemies & fights",
+      "state": "decide",
+      "what": "Red Sails outrun your first boat; 3 upgraded ships beat a Grey Court patrol but lose one; far towers ~45 s; a lone kraken fight ~1 min; whirlpools take you in ~3 s if you sail straight in; storm lightning every 6\u201310 s.",
+      "links": [],
+      "ref": "",
+      "question": "Are the fights the right difficulty?",
+      "options": [
+        "About right",
+        "Too hard",
+        "Too easy"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-kraken",
+      "title": "Kraken's head",
+      "area": "Look & art",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Should the kraken's head get another pass to look scarier?",
+      "options": [
+        "Yes, make it scarier",
+        "It's fine"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-foam",
+      "title": "Foam pattern in the opening",
+      "area": "Look & art",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Do the big honeycomb foam cells up close bother you?",
+      "options": [
+        "Make them finer",
+        "Fine as is"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-orchard",
+      "title": "Orchard size",
+      "area": "Start & economy",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "An orchard needs 6 trees (shared rule with the free game). Make Empire's 4?",
+      "options": [
+        "4 trees in Empire",
+        "Keep 6"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-dolphin",
+      "title": "Dolphin pods",
+      "area": "Look & art",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Pods are now 2\u20133 dolphins. Keep, or 3 and rarer?",
+      "options": [
+        "Keep 2\u20133",
+        "3, and rarer"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-mapreveal",
+      "title": "Seeing a wonder reveals it on the map",
+      "area": "World & sea",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Keep that?",
+      "options": [
+        "Keep",
+        "Only when visited"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-command",
+      "title": "Who takes command when your ship sinks",
+      "area": "Enemies & fights",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Nearest ship (now) or strongest?",
+      "options": [
+        "Nearest",
+        "Strongest"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-wary",
+      "title": "Fleet and wary towns",
+      "area": "Enemies & fights",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Should your fleet fire on its own at ships of a town that's turned wary?",
+      "options": [
+        "No, only when I target them",
+        "Yes"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-reticle",
+      "title": "Reticle size",
+      "area": "Enemies & fights",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Draw the reticle bigger and bolder than the gun's real spread?",
+      "options": [
+        "Bigger",
+        "Keep true size"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-minimap",
+      "title": "Mini-map",
+      "area": "Ships & fleet",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Mini-map turns with your view (now) or north up?",
+      "options": [
+        "Turns with me",
+        "North up"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-mortar",
+      "title": "Mortar strength",
+      "area": "Ships & fleet",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "One mortar shell takes a lookout tower. Too strong?",
+      "options": [
+        "Fine",
+        "Weaker"
+      ],
+      "pick": true
+    },
+    {
+      "id": "q-stormsky",
+      "title": "Wonders in the storm sky",
+      "area": "Look & art",
+      "state": "decide",
+      "what": "",
+      "links": [],
+      "ref": "",
+      "question": "Far wonders faintly show through the storm sky. Hide them during storms?",
+      "options": [
+        "Hide them",
+        "Leave them"
+      ],
+      "pick": true
+    },
+    {
+      "id": "t-ironyard",
+      "title": "Ironclad in your own shipyard",
+      "area": "Ships & fleet",
+      "state": "todo",
+      "what": "Iron plate stands in as the Iron City's unlock today.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "t-serpent",
+      "title": "A sea serpent",
+      "area": "Enemies & fights",
+      "state": "todo",
+      "what": "A second horror of the deep for the hostile sea.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "t-ridges",
+      "title": "Mountains as ridges",
+      "area": "World & sea",
+      "state": "todo",
+      "what": "Mountains are stepped domes; make sharp ridges and peaks.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "t-rain",
+      "title": "Rain in sheets; storms on the mini-map",
+      "area": "World & sea",
+      "state": "todo",
+      "what": "Rain sweeping in bands; storms and whirlpools marked on the chart.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "t-prebuild",
+      "title": "Build a wonder before its first look-round",
+      "area": "Performance",
+      "state": "todo",
+      "what": "Some wonders appear mid-cutscene because they are still being built.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "t-towerframe",
+      "title": "Tower tops on screen at firing range",
+      "area": "Enemies & fights",
+      "state": "todo",
+      "what": "The helm view cuts off a tower's fire at 18 squares.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "a-perf",
+      "title": "Memory crash fixed; Free game loads no Empire code",
+      "area": "Performance",
+      "state": "approved",
+      "what": "Platform 18 and on.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "a-dig",
+      "title": "Digging lag fixed",
+      "area": "Performance",
+      "state": "approved",
+      "what": "Platform 19/19b.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "a-dock",
+      "title": "Dock card and upgrades",
+      "area": "Ships & fleet",
+      "state": "approved",
+      "what": "Slice 05/05b.",
+      "links": [],
+      "ref": ""
+    },
+    {
+      "id": "a-clean",
+      "title": "Old cut code removed",
+      "area": "Code health",
+      "state": "approved",
+      "what": "Platform 26: ~1,830 lines.",
+      "links": [],
+      "ref": ""
+    }
+  ]
+}

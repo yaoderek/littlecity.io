@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Little Empire · studio board</title>
+<style>
+  :root { --ink:#3b2f2a; --paper:#fbf6ec; --card:#fffdf8; --line:#e6dccb; --muted:#8a7d72; --gold:#c9932c; --red:#b8513f; --green:#5f8a4e; --blue:#4b6f9c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.4 -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--paper); }
+  header { padding:14px 20px; display:flex; align-items:baseline; gap:16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--paper); z-index:2; }
+  header h1 { margin:0; font-size:18px; }
+  header .meta { color:var(--muted); font-size:12px; }
+  header .tabs { margin-left:auto; display:flex; gap:6px; }
+  header button { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:5px 10px; cursor:pointer; font:inherit; }
+  header button.on { background:var(--ink); color:var(--paper); }
+  .summary { display:flex; gap:10px; padding:12px 20px 0; flex-wrap:wrap; }
+  .pill { border-radius:999px; padding:4px 10px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--card); }
+  .board { display:grid; grid-template-columns: repeat(5, minmax(240px, 1fr)); gap:14px; padding:16px 20px 40px; align-items:start; }
+  .col h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; display:flex; justify-content:space-between; }
+  .col h2 span { color:var(--muted); font-weight:500; }
+  .col[data-s=review] h2 { color:var(--red); }
+  .col[data-s=decide] h2 { color:var(--gold); }
+  .col[data-s=building] h2 { color:var(--blue); }
+  .col[data-s=approved] h2 { color:var(--green); }
+  .group { margin:0 0 6px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; padding-top:6px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 11px; margin-bottom:8px; box-shadow:0 1px 0 rgba(0,0,0,.04); }
+  .card h3 { margin:0 0 4px; font-size:14px; }
+  .card p { margin:4px 0; color:#5b4e45; }
+  .card .links a { display:inline-block; margin:3px 6px 0 0; font-size:12px; color:var(--blue); }
+  .card .tag { font-size:11px; color:var(--muted); }
+  .card .q { font-weight:600; margin-top:6px; }
+  .card .opts label { display:block; font-size:13px; margin:2px 0; }
+  .card textarea { width:100%; margin-top:6px; min-height:44px; font:inherit; border:1px solid var(--line); border-radius:6px; padding:5px; }
+  .card .acts { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .card .acts button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 8px; cursor:pointer; font-size:12px; }
+  .card .acts .ok { border-color:var(--green); color:var(--green); }
+  .card .acts .no { border-color:var(--red); color:var(--red); }
+  .card .said { font-size:12px; color:var(--green); margin-top:4px; }
+  .area-view .area { padding:16px 20px; border-bottom:1px solid var(--line); }
+  .area-view .area h2 { margin:0 0 8px; font-size:15px; }
+  .area-view .row { display:grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Little Empire · studio board</h1>
+  <span class="meta" id="meta"></span>
+  <div class="tabs"><button id="byState" class="on">By state</button><button id="byArea">By area</button></div>
+</header>
+<div class="summary" id="summary"></div>
+<main id="main"></main>
+<script>
+const STATES = [
+  ['review', 'Needs your review'],
+  ['decide', 'Needs your decision'],
+  ['building', 'Building now'],
+  ['todo', 'To build next'],
+  ['approved', 'Approved / done'],
+];
+let board = null, view = 'state';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' })[c]);
+async function load() { board = await (await fetch('/api/board')).json(); render(); }
+async function act(id, action, extra = {}) {
+  await fetch('/api/act', { method:'POST', body: JSON.stringify({ id, action, ...extra }) });
+  await load();
+}
+function card(c) {
+  const links = (c.links ?? []).map((l) => `<a href="${esc(l.url)}" target="_blank">▶ ${esc(l.label)}</a>`).join('');
+  const said = (c.derek ?? []).slice(-1).map((d) => `<div class="said">You: ${esc(d.action)}${d.pick ? ' · ' + esc(d.pick) : ''}${d.note ? ' · “' + esc(d.note) + '”' : ''}</div>`).join('');
+  let body = `<h3>${esc(c.title)}</h3><div class="tag">${esc(c.area)}${c.ref ? ' · ' + esc(c.ref) : ''}</div>`;
+  if (c.what) body += `<p>${esc(c.what)}</p>`;
+  if (c.note) body += `<p><em>${esc(c.note)}</em></p>`;
+  if (links) body += `<div class="links">${links}</div>`;
+  if (c.state === 'decide') {
+    body += `<div class="q">${esc(c.question)}</div><div class="opts">${(c.options ?? []).map((o, i) => `<label><input type="radio" name="o-${c.id}" value="${esc(o)}" ${c.answer === o ? 'checked' : ''}> ${esc(o)}${i === 0 && c.pick ? ' <span class="tag">(my pick)</span>' : ''}</label>`).join('')}</div>
+      <textarea id="n-${c.id}" placeholder="Or say it in your words…"></textarea>
+      <div class="acts"><button class="ok" onclick="answer('${c.id}')">Send answer</button></div>`;
+  } else if (c.state === 'review') {
+    body += `<textarea id="n-${c.id}" placeholder="Notes after playing (optional)…"></textarea>
+      <div class="acts"><button class="ok" onclick="act('${c.id}','approve',{note:document.getElementById('n-${c.id}').value})">✓ Approve</button>
+      <button class="no" onclick="act('${c.id}','rework',{note:document.getElementById('n-${c.id}').value})">✗ Needs work</button></div>`;
+  }
+  return `<div class="card">${body}${said}</div>`;
+}
+function answer(id) {
+  const pick = document.querySelector(`input[name="o-${id}"]:checked`)?.value;
+  const note = document.getElementById('n-' + id).value;
+  act(id, 'answer', { pick, note });
+}
+function render() {
+  const cs = board.cards;
+  document.getElementById('meta').textContent = `updated ${new Date(board.updated).toLocaleString()} · dev site ${board.devSite}`;
+  document.getElementById('summary').innerHTML = STATES.map(([s, n]) => `<span class="pill">${n}: ${cs.filter((c) => c.state === s).length}</span>`).join('');
+  const areas = board.areas;
+  const main = document.getElementById('main');
+  if (view === 'state') {
+    main.className = 'board';
+    main.innerHTML = STATES.map(([s, n]) => {
+      const mine = cs.filter((c) => c.state === s);
+      const groups = areas.map((a) => [a, mine.filter((c) => c.area === a)]).filter(([, l]) => l.length);
+      return `<div class="col" data-s="${s}"><h2>${n} <span>${mine.length}</span></h2>${groups.map(([a, l]) => `<div class="group">${esc(a)}</div>${l.map(card).join('')}`).join('')}</div>`;
+    }).join('');
+  } else {
+    main.className = 'area-view';
+    main.innerHTML = areas.map((a) => {
+      const mine = cs.filter((c) => c.area === a);
+      if (!mine.length) return '';
+      return `<div class="area"><h2>${esc(a)}</h2><div class="row">${STATES.map(([s, n]) => `<div class="col" data-s="${s}"><h2>${n} <span>${mine.filter((c) => c.state === s).length}</span></h2>${mine.filter((c) => c.state === s).map(card).join('')}</div>`).join('')}</div></div>`;
+    }).join('');
+  }
+}
+document.getElementById('byState').onclick = () => { view = 'state'; document.getElementById('byState').classList.add('on'); document.getElementById('byArea').classList.remove('on'); render(); };
+document.getElementById('byArea').onclick = () => { view = 'area'; document.getElementById('byArea').classList.add('on'); document.getElementById('byState').classList.remove('on'); render(); };
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
