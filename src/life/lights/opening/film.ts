@@ -58,6 +58,8 @@ const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseu
 const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 /** (Slice 04b) Seconds a tap takes the rest of the film to the hand-over in. Less than this left: it plays on as it is. */
 export const HURRY = 1.5;
+/** (Home 15) Seconds, at most, the film's clock waits for the view's eye to be made ready before it starts. */
+const WAIT = 6;
 
 /**
  * (Slice 04b) The film's clock `s` seconds after a tap at `from` (the film running at its own speed then): it eases
@@ -176,11 +178,15 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   document.body.append(veil, note);
   made.push(veil, note);
 
-  const t0 = performance.now();
+  let t0 = performance.now();
+  const born = t0;
   let begun = false, isHeld = false, ashore = false;
   const frame = (): void => {
     if (stopped || handle.over) return;
     const at = performance.now();
+    // (Home 15) The clock waits, under the night's veil, for the landing and for the view's eye to be ready to draw
+    // (never long: WAIT at most), so the film's first second is seen.
+    if (stormFilm(stage)?.ready === false && at - born < WAIT * 1000) t0 = at;
     const t = held !== null ? held : hurry ? hurried(hurry.from, (at - hurry.at) / 1000) : (at - t0) / 1000;
     handle.t = t;
     const film = landfallFilm(stage), storm = stormFilm(stage);

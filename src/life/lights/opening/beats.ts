@@ -45,8 +45,8 @@ export const WRECKED = 3.8;
 export const FLASH_AMOUNT = 0.38;
 /** The words are up from, and gone by, these seconds. */
 export const WORDS = { in: 0.35, out: 2.9, fade: 0.45 } as const;
-/** When the view begins to come round to the town (the next wash has pushed her up the sand). */
-const TURN_FROM = OPENING.strike + 2.9;
+/** (Home 15) The view is the builder's own from this long before the film's end (./chase.ts MOVES ends its move there). */
+export const TURNED = 0.4;
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 export const ease = (v: number): number => {
@@ -87,7 +87,7 @@ export interface Beat {
   /** (Home 14) Her things lie on the strand (the great wave has thrown them up it), and the two have stepped out of her. */
   things: boolean;
   ashore: boolean;
-  /** The view: 0 over her to 1 the town's usual angle. */
+  /** The view: 1 once it is the town's usual picture (the eye is given back), 0 before. */
   turn: number;
 }
 
@@ -119,6 +119,6 @@ export function stormAt(t: number): Beat {
     wrecked: after >= WRECKED,
     things: after >= THINGS,
     ashore: after >= ASHORE,
-    turn: ease((t - TURN_FROM) / (OPENING.length - 0.4 - TURN_FROM)),
+    turn: t >= OPENING.length - TURNED ? 1 : 0,
   };
 }

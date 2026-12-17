@@ -400,7 +400,10 @@ void main(){
     // good".) Aerial perspective for the pen, as a painter keeps it: what is far gives up its detail first (the
     // lines inside a shape go by 160 columns), then its outline thins below the near pen's floor and lightens
     // toward the paper, so a far island is a soft shape and only what is near her stands in firm ink.
-    float away = linZ(d);
+    // (Home 15: by how far it looks, not how far it is. Through a narrow lens, a glide's eye on its way out to the
+    // builder's picture, the eye stands hundreds of columns back from what it shows as near as ever: the ink there
+    // went, and came back at a blow when the builder's camera took over. A lens of 40 degrees or wider is as it was.)
+    float away = linZ(d) * min(1.0, 0.5 * uOut.y / (uPR * uFocal) / 0.364);
     gWeights.yz *= 1.0 - smoothstep(25.0, 160.0, away);
     thick *= mix(1.0, 0.55, smoothstep(30.0, 200.0, away));
     gInkAway = smoothstep(30.0, 280.0, away);

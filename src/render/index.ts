@@ -2778,7 +2778,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const dotL = (a: Vec3): number => a[0] * LIGHT[0] + a[1] * LIGHT[1] + a[2] * LIGHT[2];
       cu.uLightView.value.set(dotL(frame.right), dotL(frame.up), -dotL(frame.forward));
       cu.uGlow.value = grade.glow;
-      cu.uStars.value = grade.stars;
+      // (Home 15) No stars through the opening's storm: its sky is cloud (the storm's sea is told only by the opening, ./sea-storm.ts).
+      cu.uStars.value = grade.stars * (1 - Math.min(1, 2 * (seaStorm()?.swell ?? 0)));
       // Snow on the ground catches the windows' and lamps' light: warmer, wider pools.
       const festive = seasonOf(signals).festival;
       // Far out, a string of bulbs is a few pixels: its glow carries it (the halo grows as the view pulls back).

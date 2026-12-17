@@ -306,7 +306,11 @@ vec3 stormWash(vec3 col, vec3 n, inout float pen){
   // ... its lip white, and the white water it carries behind the lip: whole as it comes, a lace as it drains.
   float wob = (n2(vW.xz * 2.6 + vec2(t * 0.3, 0.0)) - 0.5) * 0.22;
   float lip = sheet * (1.0 - smoothstep(0.08, 0.12, inside + wob * 0.4));
-  float white = max(lip, stormFoamAt(vW.xz, sheet * W.y * (1.0 - 0.45 * smoothstep(0.0, 2.5, inside)), t));
+  // (Home 15: on a bank's steep face the foam's pattern, laid from above, would be drawn out into stripes, and a low
+  // eye sees that face square on: there the water running down it is plain white, thinner.)
+  float level = smoothstep(0.62, 0.9, n.y);
+  float carried = sheet * W.y * (1.0 - 0.45 * smoothstep(0.0, 2.5, inside));
+  float white = max(lip, mix(carried * 0.5, stormFoamAt(vW.xz, carried, t), level));
   col = mix(col, uFoam, white * 0.96);
   pen = max(pen * (1.0 - sheet * 0.7), (1.0 - smoothstep(0.5, 1.6, abs(inside) / fwi)) * 0.32 * k);
   return col;
