@@ -4,7 +4,7 @@ import { ENTRIES, EMPIRE_ENTRIES } from '@/guide/entries';
 import { FIRST_SETTLERS } from '@/empire/lights/tuning';
 import { locale, num, say, t } from '@/i18n';
 import type { ItemId } from '../pieces';
-import type { Deal, Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance, Want } from './api';
+import type { Deal, Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance } from './api';
 import { halfGoal } from './guide/half-hour';
 
 // ── numbers ──────────────────────────────────────────────────────────────
@@ -126,24 +126,6 @@ export function goalWords(e: GoalFacts): string {
       return t('Get a stall earning');
     default:
       return say(g.line);
-  }
-}
-
-// ── The town asks ────────────────────────────────────────────────────────
-
-/** The lowest want in words, with what would raise it (design 7.4). */
-export function wantLine(want: Want): string {
-  switch (want) {
-    case 'food':
-      return t('Your people want more to eat: fish or bread brought to a stall');
-    case 'green':
-      return t('Your people want green: gardens and trees near the homes');
-    case 'fun':
-      return t('Your people want somewhere to play: a playing field near the homes');
-    case 'pride':
-      return t('Your people want something to be proud of: a chapel, a clock tower or a monument');
-    case 'safety':
-      return t('Your people want to feel safe: walls, a cannon, no ruins left standing');
   }
 }
 

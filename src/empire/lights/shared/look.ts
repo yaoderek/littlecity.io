@@ -9,7 +9,6 @@ import { householdOf } from '@/rules/life/people.lib';
 import type { LightMask } from '../../light';
 import { findLinks } from '../home/chains';
 import { findProducers } from '../home/gold';
-import { countWants } from '../home/happiness';
 import { findWalks, homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
 import { seeYards } from '../sea/yard';
@@ -71,7 +70,6 @@ export function installLook(ctx: Ctx): void {
       ctx.ownerKey = ownKey;
     }
     const own = ctx.owner;
-    ctx.counts = countWants(shape, mask, ruined, undefined, own.owns);
     // Every producer of the player's, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
     const all = findProducers(shape, dressing, null, ruined).filter((p) => own.owns(p.structure !== null ? (shape.structures.get(p.structure)?.cells ?? p.cells) : p.cells));
     ctx.found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
@@ -126,7 +124,6 @@ export function installLook(ctx: Ctx): void {
     };
     ctx.houseTown = new Map(awakeHouses.map((h) => [h.id, nearestTown(keyX(h.cells[0]!), keyZ(h.cells[0]!))]));
     ctx.producerTown = new Map(ctx.found.map((p) => [p.key, nearestTown(keyX(p.anchor), keyZ(p.anchor))]));
-    ctx.countsIn = ctx.homeTownsAt.length > 1 ? ctx.homeTownsAt.map((_, i) => ({ ...countWants(shape, mask, ruined, (x, z) => nearestTown(x, z) === i, own.owns), ruins: 0 })) : [];
     ctx.plazaSize = new Map();
     for (const st of shape.structures.values()) if (st.kind === 'plaza' && own.mine(st.cells)) ctx.plazaSize.set(st.id, st.cells.length);
     ctx.chapelAt = null;
@@ -211,8 +208,7 @@ export function installLook(ctx: Ctx): void {
       else if (r.role === 'warehouse') ctx.warehouses++;
     }
     ctx.seen = true;
-    // Safety weighs the player's own ruins (a find's old ruin is not the town's); a raid's ruins all mended answer it.
-    ctx.counts.ruins = now.ruins.size;
+    // A raid's ruins all mended answer it.
     ctx.firstHome = awakeHouses[0]?.cells[0] ?? null;
     if (s.raid.owed && now.ruins.size === 0) {
       s.raid.owed = false;

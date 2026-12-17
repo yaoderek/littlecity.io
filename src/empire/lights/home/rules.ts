@@ -5,21 +5,20 @@ import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
-import { type BigDayKind, type Empire, type Gathering, type Good, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS } from '../../lights-api';
+import { type BigDayKind, type Empire, type Gathering, type Good, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
-import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
+import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
 import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import type { Found } from './gold';
-import { wantsOf } from './happiness';
 import { col, eaten, type HomeGoods } from './goods';
 import { offered, type OfferFacts } from './offer';
 import { workDoors } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
 import { type Reach, reachOf } from './reach';
-import { EATEN, FIRST_DUSK, IN_BLOCKS, STOCK } from './tuning';
+import { FIRST_DUSK, IN_BLOCKS, STOCK } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
@@ -218,32 +217,10 @@ export function installHome(ctx: Ctx): void {
     const homesNow = eatenNow(staffed, kindOf);
     const today = Math.floor(s.played / TOWN_DAY);
     const happyIn = new Array<number>(n).fill(START_HAPPINESS);
-    const wantsIn: Record<Want, number | null>[] = [];
-    for (let t = 0; t < n; t++) {
-      const foods = new Set<string>();
-      for (const l of ctx.links) if ((FOODS as readonly string[]).includes(l.good) && (ctx.producerTown.get(l.to) ?? 0) === t) foods.add(l.good);
-      const market = ctx.found.some((p) => staffed.has(p.key) && (ctx.producerTown.get(p.key) ?? 0) === t && (p.kind === 'stall' || p.kind === 'inn'));
-      // Big days: a harvest supper doubles the food the next town day; a show meets fun for the rest of its day;
-      // a wedding lifts happiness until the next town day (Round A, proposal 4).
-      const kinds = foods.size + (market ? 1 : 0);
-      const w = wantsOf(ctx.countsIn[t] ?? ctx.counts, peopleIn[t]!, s.big.supperFeeds === today ? kinds * 2 : kinds, s.raided);
-      if (s.big.showDay === today && w.fun !== null) w.fun = 1;
-      wantsIn.push(w);
-      happyIn[t] = Math.min(100, townHappiness(homesNow, t) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
-    }
+    // A wedding lifts happiness until the next town day (Round A, proposal 4).
+    for (let t = 0; t < n; t++) happyIn[t] = Math.min(100, townHappiness(homesNow, t) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
     const all = peopleIn.reduce((a, b) => a + b, 0);
     ctx.happiness = all > 0 ? Math.round(peopleIn.reduce((a, p, t) => a + p * happyIn[t]!, 0) / all) : happyIn[0]!;
-    ctx.wants = { food: null, green: null, fun: null, pride: null, safety: null };
-    for (const want of WANTS) {
-      let sum = 0;
-      let weight = 0;
-      wantsIn.forEach((w, t) => {
-        if (w[want] === null) return;
-        sum += w[want]! * Math.max(1, peopleIn[t]!);
-        weight += Math.max(1, peopleIn[t]!);
-      });
-      ctx.wants[want] = weight > 0 ? sum / weight : null;
-    }
     ctx.townHappy = happyIn;
     ctx.townPeople = peopleIn;
     const factorOf = (key: string) => happinessFactor(happyIn[ctx.producerTown.get(key) ?? 0]!);
@@ -771,14 +748,6 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     get happiness() {
       return ctx.happiness;
-    },
-    get wants() {
-      return ctx.wants;
-    },
-    // Home 03: the old callers' want (a good lacking at some home, else the green).
-    get lowestWant(): Want | null {
-      if (home.goods.homes.some((h) => h.goods.size < EATEN.goods)) return 'food';
-      return home.goods.homes.some((h) => !h.green) ? 'green' : null;
     },
     // Home 03b's boat, kept on the API: nobody is carried and no home is unreached (Home 12c).
     embark: (n) => home.reach.embark(n),

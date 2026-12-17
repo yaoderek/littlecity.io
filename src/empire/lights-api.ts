@@ -35,8 +35,6 @@ export type { Sunk } from './lights/sea/state';
 export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind, KitPiece } from './lights/sea/tuning';
 
-export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
-export const WANTS: readonly Want[] = ['food', 'green', 'fun', 'pride', 'safety'];
 
 export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument';
 export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument'];
@@ -437,9 +435,6 @@ export interface Empire {
   readonly homes: number;
   /** 0–100. */
   readonly happiness: number;
-  /** How well each want is met, 0–1; null while the town is too small to feel it. */
-  readonly wants: Readonly<Record<Want, number | null>>;
-  readonly lowestWant: Want | null;
   readonly chapter: number;
   readonly goal: Goal;
   /** Seconds of play until the next settlers' boat lands (the town may show its sail coming), or null when none is coming. */

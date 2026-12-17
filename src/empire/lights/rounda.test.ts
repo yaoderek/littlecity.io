@@ -6,9 +6,8 @@ import { key } from '@/core/grid';
 import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { findProducers } from './home/gold';
-import { countWants, wantsOf } from './home/happiness';
 import { knowingGold, play, played, town } from './testing';
-import { BIG, PENCIL, BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
+import { BIG, PENCIL, BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
@@ -43,19 +42,6 @@ describe('mend 5: the bought blocks ease back', () => {
     expect(e.blockPrice(1)).toBeLessThan(dear);
     play(e, BLOCK_EASE * 10, t);
     expect(e.blockPrice(1)).toBe(Math.ceil(BLOCK_PRICE.first * BLOCK_PRICE.ease.from)); // the first bought, eased in (Home 06a3)
-  });
-});
-
-describe('mend 6: a playing field serves the 20 people nearest it', () => {
-  test('one green in a big town meets only the share of it that it serves', () => {
-    const t = town((b) => {
-      b.house(6, 6, { w: 5, d: 4, floors: 2 }).house(14, 6, { w: 5, d: 4, floors: 2 }).house(22, 6, { w: 5, d: 4, floors: 2 });
-      entry('kickabout-green').build(b);
-    });
-    const c = countWants(t.shape, null, new Set());
-    expect(c.homeCap).toBeGreaterThanOrEqual(60);
-    expect(c.fun).toBe(FUN_SERVES);
-    expect(wantsOf(c, c.homeCap!, 0, false).fun).toBeCloseTo(FUN_SERVES / c.homeCap!);
   });
 });
 

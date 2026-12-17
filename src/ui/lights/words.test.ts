@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { goalWords, goldRows, goldText, kindName, onTray, rateNumber, wantLine, entryOf } from './words';
+import { goalWords, goldRows, goldText, kindName, onTray, rateNumber, entryOf } from './words';
 import type { Producer } from './api';
 
 const p = (kind: string, rate: number, staffed = true): Producer => ({ key: `${kind}@${rate}`, kind: kind as Producer['kind'], at: 0, rate, staffed });
@@ -40,11 +40,7 @@ describe('the gold card', () => {
   });
 });
 
-describe('The town asks', () => {
-  test('every want has a line that says what would raise it', () => {
-    for (const w of ['food', 'green', 'fun', 'pride', 'safety'] as const) expect(wantLine(w)).toMatch(/: /);
-    expect(wantLine('fun')).toBe('Your people want somewhere to play: a playing field near the homes');
-  });
+describe('The almanac', () => {
   test('a suggestion is the almanac’s entry', () => {
     expect(entryOf('chapel')?.name).toBe('Chapel');
     expect(entryOf('no-such-thing')).toBeNull();
