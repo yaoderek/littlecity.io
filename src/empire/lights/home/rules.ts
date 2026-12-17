@@ -906,6 +906,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return ctx.bigNow.map((b) => ({ kind: b.kind, at: b.at, left: Math.max(0, b.from + b.lasts - off) }));
     },
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
+    households: () => home.reach.filled(),
     homeTowns() {
       return ctx.homeTownsAt.map((t, i) => ({
         id: t.id,

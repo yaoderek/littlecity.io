@@ -12,6 +12,7 @@ import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { asleepAt } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -101,6 +102,12 @@ export default defineSystem<State>({
             return;
           }
           live.add(id);
+          // (Platform 27) Far from the view (src/life/focus.ts, past the view's edge) it sleeps: not posed, its oars
+          // and crew as they were; woken where its rules have it by then. Its sinking runs to its end wherever it is.
+          if (d && d.sunk === null && !s.sunk && asleepAt(s.x, s.z)) {
+            d.was = null;
+            return;
+          }
           if (!d) st.ships.set(id, (d = drawnOf(st, id, st.ships.size + i)));
           const v = d.v;
           const moved = d.was && dt > 0 ? Math.hypot(s.x - d.was.x, s.z - d.was.z) / dt : 0;

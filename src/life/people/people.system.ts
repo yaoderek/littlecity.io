@@ -50,6 +50,7 @@ import type { Scuffle } from './scuffle';
 import { bikePose, createBikeArt, rollFigure, type BikeArt } from './bike-art';
 import { inBasket, type Bikes } from './bikes';
 import { BIKE } from '@/style/people';
+import { empireOf } from '../lights/empire'; // a seam: types and a WeakMap only (Free build never sets an empire)
 
 declare module '@/life/api' {
   interface SignalEvents {
@@ -375,7 +376,13 @@ interface State {
   bikeArt: BikeArt;
   /** The ground under the town, for where a fishing line can reach the water. */
   sea: Sea | null;
+  /** (Platform 27, Empire) The rules' households last walked, and when they were last asked (play seconds). */
+  households: ReadonlyMap<number, number> | null;
+  askedAt: number;
 }
+
+/** (Platform 27) How often the rules are asked whether who lives where changed (seconds). */
+const HOUSEHOLDS_EVERY = 0.5;
 
 interface Sea {
   height: Uint8Array;
@@ -733,6 +740,8 @@ export default defineSystem<State>({
       bikes: { cap: bikeCap, weather: () => weatherOf(ctx.signals) },
       // L38–L40: the quay draws a crowd while a big ship is in.
       favour: (h) => (shipInFor(ctx.stage, h.id.split('/')[0]!) ? 6 : 0),
+      // (Platform 27) Empire: the town walks the people the rules say live in each home, nobody else.
+      households: () => empireOf(ctx.stage)?.households?.() ?? null,
       seatAt(socket) {
         const m = ctx.stage.socket(socket);
         if (!m || (m[12] === 0 && m[13] === 0 && m[14] === 0)) return null;
@@ -800,7 +809,7 @@ export default defineSystem<State>({
     (globalThis as { __lcTown?: LivingTown }).__lcTown = town;
     // Empire's jobs find the fisher, the field and the time of day through it (./reach.ts).
     setLivingTown(ctx.stage, town, ctx.signals);
-    return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null, bikeArt: createBikeArt(ctx.stage), sea: null };
+    return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null, bikeArt: createBikeArt(ctx.stage), sea: null, households: null, askedAt: -Infinity };
   },
   sync(state, next, _prev, ctx) {
     setGround(ctx.stage, next.shape.facts.terrain.height);
@@ -819,6 +828,7 @@ export default defineSystem<State>({
     }
     for (const h of state.standIns) h.setVisible(false);
     state.town.sync(next.shape, next.dressing, ctx.signals.time);
+    state.households = empireOf(ctx.stage)?.households?.() ?? null;
     state.fresh = true;
     // The lamps on the lamplighter's round wait for them: each a little longer than the walk to it
     // should take, so a lamp they never reach still lights, in round order.
@@ -829,6 +839,15 @@ export default defineSystem<State>({
   update(state, dt, signals, ctx) {
     // Whatever else touches the plan's instances (pop-in, a re-sync), the stand-ins stay hidden.
     for (const h of state.standIns) h.setVisible(false);
+    // (Platform 27) Empire: settlers moved in or out since: the crowd chosen again (newcomers come out of their doors).
+    if (signals.time.seconds - state.askedAt >= HOUSEHOLDS_EVERY) {
+      state.askedAt = signals.time.seconds;
+      const now = empireOf(ctx.stage)?.households?.() ?? null;
+      if (now && now !== state.households) {
+        state.households = now;
+        state.crowd.recount(signals.time);
+      }
+    }
     state.town.board.setSky(seasonOf(signals), weatherOf(signals));
     sky.rain = weatherOf(signals).rain;
     sky.cold = seasonOf(signals).cold;
