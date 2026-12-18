@@ -902,6 +902,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   mapCamera.lookAt(SIZE_X / 2, 0, SIZE_Z / 2);
   mapCamera.updateMatrixWorld(true);
   let groundStale = true;
+  /** (Platform 31) Geometry changed since the grounding picture was last drawn (drawn at once, or soon at an eye). */
+  let groundDue = false;
   let groundAge = 0;
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAMERA_NEAR, CAMERA_FAR);
@@ -3196,7 +3198,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Things in the air (src/gen/airborne.ts) are not in the picture and never make it stale.
       // A still town pays nothing for it.
       groundAge++;
-      if (rebuilt) groundStale = true;
+      // (Platform 31) At an eye (fly mode, the helm) chunks come in nearly every frame as it moves: the picture follows
+      // them every GROUND_ITEMS frames there, as it follows moving things, not in every frame one arrives.
+      if (rebuilt) groundDue = true;
+      if (groundDue && (!lens || groundAge >= GROUND_ITEMS)) groundStale = true;
       else if (slots.urgent && groundAge >= 2) groundStale = true;
       else if (slots.moved && groundAge >= GROUND_ITEMS) groundStale = true;
       // Empire: drawn far enough back the sea is a flat map (sea/flat.ts), laid over the page as it fades
@@ -3291,6 +3296,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!flatOnly) {
       if (groundStale && LOOK.ground > 0) {
         groundStale = false;
+        groundDue = false;
         slots.moved = false;
         slots.urgent = false;
         groundAge = 0;

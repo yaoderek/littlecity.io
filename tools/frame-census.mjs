@@ -9,6 +9,7 @@
 //        (states also: far, the builder's view zoomed out; farpan, the same panned across; sweep, the wheel out and in)
 //        [--scene dock-fleet]   (the home scene: a built town with a fleet in the bay)
 //        [--shots dir]   (the screen at the end of each window, <dir>/<label>-<state>.png)
+//        [--passes]   (each render pass's time on the card, the view's profileLive: each waited for, so read for the split)
 //        [--profile]   (a CPU profile of each window, saved as <out>/<label>-<state>.cpuprofile; tools/profile-tree.mjs)
 //
 // What is counted, each frame of the window (the page's hooks are only installed when `window.__lcCensus` is set, by
@@ -65,7 +66,7 @@ function hooks() {
     // no storage
   }
   const C = (w.__census = { on: false, frames: [], cur: null, t: -1, done: 0 });
-  const zero = () => ({ t: 0, gap: 0, gpu: -1, js: 0, parts: {}, sys: {}, passes: {}, draws: 0, buf: 0, tex: 0, texSrc: 0, texSrcN: 0, compiles: 0, paints: {}, dom: {}, timers: {}, rafs: {}, workerOut: {}, workerIn: {}, ups: {}, same: {} });
+  const zero = () => ({ t: 0, gap: 0, gpu: -1, js: 0, parts: {}, sys: {}, passes: {}, draws: 0, buf: 0, tex: 0, texSrc: 0, texSrcN: 0, compiles: 0, paints: {}, dom: {}, timers: {}, rafs: {}, workerOut: {}, workerIn: {}, ups: {}, same: {}, waits: {} });
   C.cur = zero();
   const add = (o, k, v = 1) => (o[k] = (o[k] ?? 0) + v);
   w.__lcCensus = {
@@ -239,6 +240,25 @@ function hooks() {
   };
   for (const n of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D']) wrap(P, n, texCount);
   wrap(P, 'compileShader', () => C.cur.compiles++);
+  // GL calls that make the page wait for the card (a link not finished, a read back): any over 4 ms, by where.
+  for (const n of ['getProgramParameter', 'getShaderParameter', 'getActiveAttrib', 'getActiveUniform', 'getUniformLocation', 'getAttribLocation', 'readPixels', 'finish', 'getError', 'clientWaitSync', 'getBufferSubData', 'linkProgram']) {
+    const f = P[n];
+    if (typeof f !== 'function') continue;
+    P[n] = function (...a) {
+      if (!C.on) return f.apply(this, a);
+      const t0 = performance.now();
+      const r = f.apply(this, a);
+      const ms = performance.now() - t0;
+      if (ms > 4) {
+        const k = `${n} ${upStack()}`;
+        const b = C.cur.waits;
+        b[k] = b[k] ?? [0, 0];
+        b[k][0]++;
+        b[k][1] += ms;
+      }
+      return r;
+    };
+  }
   // 2D canvases: paint calls, by canvas.
   const X = CanvasRenderingContext2D.prototype;
   const nameOf = (cv) => {
@@ -473,6 +493,7 @@ function report(state, all, extra) {
   const cbs = (key) => agg(key).map(([k, e]) => [k.replace(/\|/g, '/'), (e.n / n).toFixed(2), (e.ms / n).toFixed(3), `${Math.round((100 * e.on) / n)}%`]);
   md.push(table('animation-frame callback', cbs('rafs'), ['calls a frame', 'ms a frame', 'frames']));
   md.push(table('timer / interval fired', cbs('timers'), ['calls a frame', 'ms a frame', 'frames']));
+  md.push(table('GL call that waited for the card (> 4 ms)', agg('waits').map(([k, e]) => [k.replace(/\|/g, '/'), e.n, e.ms.toFixed(0), e.max.toFixed(0)]), ['calls', 'ms in all', 'worst ms']));
   md.push(table('worker message', [...counts('workerOut').map(([k, e]) => [`→ ${k}`, (e.c / n).toFixed(2), `${Math.round((100 * e.on) / n)}%`]), ...counts('workerIn').map(([k, e]) => [`← ${k}`, (e.c / n).toFixed(2), `${Math.round((100 * e.on) / n)}%`])], ['messages a frame', 'frames']));
   return md.join('\n\n');
 }
@@ -504,7 +525,10 @@ try {
       window.__census.frames = [];
       window.__census.on = true;
     });
+    if (flags.passes) await page.evaluate(() => window.__lc.view.profileLive?.(true));
     await during(page, state);
+    const passes = flags.passes ? await page.evaluate(() => window.__lc.view.profileLive?.(false)) : null;
+    if (passes) console.log(`  passes on the card (ms a frame, each waited for: read for the split): ${Object.entries(passes).filter(([k]) => !k.endsWith('#')).map(([k, v]) => `${k} ${(v / Math.max(1, passes['frames#'] ?? 1)).toFixed(2)}`).join(' | ')}`);
     if (cdp) {
       const { profile } = await cdp.send('Profiler.stop');
       fs.writeFileSync(path.join(out, `${label}-${state}.cpuprofile`), JSON.stringify(profile));
