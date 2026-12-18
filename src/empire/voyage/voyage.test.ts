@@ -8,7 +8,7 @@ import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH } from '@/world/big/finds';
 import { CRAFT, LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
-import { HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
+import { directionOf, HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
 import { BERTH_REACH, CATCH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, SAIL_SIGHT, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
@@ -385,9 +385,9 @@ describe('the boat', () => {
     // Laid in open water 30 columns in from an edge (the first such found), bow straight out.
     let at: { x: number; z: number; heading: number } | null = null;
     for (let k = 40; k < size - 40 && !at; k++)
-      for (const [x, z, heading] of [[EDGE + 30, k, 270], [size - EDGE - 30, k, 90], [k, EDGE + 30, 0], [k, size - EDGE - 30, 180]] as const) {
+      for (const [x, z, heading] of [[EDGE + 30, k, 90], [size - EDGE - 30, k, 270], [k, EDGE + 30, 0], [k, size - EDGE - 30, 180]] as const) {
         let open = true;
-        const [fx, fz] = heading === 270 ? [-1, 0] : heading === 90 ? [1, 0] : heading === 0 ? [0, -1] : [0, 1];
+        const [fx, fz] = directionOf(heading);
         for (let d = -3; d <= 30 && open; d++) for (let s2 = -2; s2 <= 2 && open; s2++) if (v.solid(x + 0.5 + fx * d - fz * s2, z + 0.5 + fz * d + fx * s2)) open = false;
         if (open) {
           at = { x: x + 0.5, z: z + 0.5, heading };
