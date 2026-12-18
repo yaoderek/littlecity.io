@@ -54,7 +54,7 @@ export function streamBetween(a: readonly [number, number, number], b: readonly 
  */
 export const ROW_STRIPS = 16;
 /** Milliseconds a frame may spend building a chunk that is coming in. */
-export const STREAM_MS = 5;
+export const STREAM_MS = 4;
 /** (Platform 25) Milliseconds a frame the stream may build while the map gives way over a place not built (index.ts). */
 export const LAND_MS = 10;
 /** (Platform 25) Where the map's change (0 the 3D view, 1 the map) waits for them: still straight overhead, the map mostly showing. */
@@ -93,7 +93,11 @@ const keysOf = new WeakMap<readonly Chunk[], string[]>();
  * What to change for a focus at (x, z): the chunks to bring in (not full, within NEAR), nearest first; and
  * the full ones to send back (beyond FAR). `lift`: the eye's height over LIFT_FROM (liftOf), counted in.
  */
-export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0): { enter: Chunk[]; leave: string[] } {
+export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity): { enter: Chunk[]; leave: string[] } {
+  // Perspective: a one-column feature projects to roughly focalPixels / distance.
+  // Keep the landing radius even on small displays. Preserve a wider exit band.
+  const near = Math.max(SNAP, Math.min(NEAR, focalPixels / 6));
+  const far = near * (FAR / NEAR);
   const enter: { c: Chunk; d: number }[] = [];
   const leave: string[] = [];
   // (Platform 16) The keys written once per list, not a few thousand strings a frame.
@@ -105,8 +109,8 @@ export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, 
     const d = lift > 0 ? Math.hypot(g, lift) : g;
     const k = keys[i]!;
     if (full.has(k)) {
-      if (d > FAR) leave.push(k);
-    } else if (d <= NEAR) enter.push({ c, d });
+      if (d > far) leave.push(k);
+    } else if (d <= near) enter.push({ c, d });
   }
   enter.sort((a, b) => a.d - b.d);
   return { enter: enter.map((e) => e.c), leave };

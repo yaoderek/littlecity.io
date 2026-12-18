@@ -22,6 +22,13 @@ const house = (id: string, x0: number, z0: number, w: number, h: number, y0 = 1)
 };
 
 describe('which chunks stream', () => {
+  test('a small screen keeps the landing detailed but skips subpixel detail, with hysteresis on return', () => {
+    const chunks = [chunkAt(0, 0), chunkAt(3, 0), chunkAt(4, 0)];
+    const low = streamPlan(chunks, new Set(), 0, 0, 0, 40);
+    expect(low.enter.map(c => c.cx)).toEqual([0]);
+    expect(streamPlan(chunks, new Set(chunks.map(chunkKey)), 0, 0, 0, 40).leave).toEqual(['4:0']);
+    expect(streamPlan(chunks, new Set(), 0, 0, 0, 500).enter).toEqual(chunks);
+  });
   test('distance is to the nearest edge of the chunk, zero inside it', () => {
     const c = chunkAt(1, 1); // columns 16..31
     expect(chunkDistance(c, 20, 20)).toBe(0);

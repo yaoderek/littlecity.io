@@ -1950,7 +1950,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!charting) focusAt = [x, z];
     const lift = focusLift();
     if (!eyePose) noteMove(x, z);
-    const plan = streamPlan(chunkList, full, x, z, lift);
+    const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : Infinity;
+    const plan = streamPlan(chunkList, full, x, z, lift, focalPixels);
     // (Platform 31) Zoomed out in the builder's view the world is drawn from its tiles (the silhouettes): no chunk is
     // brought in in full for it, those full already stay until they are far; zooming back in brings them in.
     if (tiledNow()) plan.enter.length = 0;
@@ -1996,7 +1997,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         bringIn(plan.enter[i]!, next);
       }
       const k = chunkKey(arriving!.chunk);
-      if (!stepArrival(next, (landing ? streamMs : STREAM_MS) - (performance.now() - t0))) break;
+      if (!stepArrival(next, streamMs - (performance.now() - t0))) break;
       changed.push(k);
     }
     stepFar();
