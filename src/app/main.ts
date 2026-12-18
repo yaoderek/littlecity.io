@@ -803,6 +803,8 @@ function landfallFocus(boot: LightsBoot): { x: number; z: number } {
   landfallAt ??= L!.openingFocus(L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed));
   return landfallAt;
 }
+/** (World 15) Empire: columns from the home view's middle within which a tall top is fitted into it. */
+const HOME_TOPS = 96;
 /** The whole-island view a new island opens on (Escape with nothing open glides back to it). */
 function homeCamera(): CameraPose {
   // One world: the whole-island view over the first landmass (its 48 square, as an island opens).
@@ -823,7 +825,11 @@ function homeCamera(): CameraPose {
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   const home = aspect < 1 ? { ...c, zoom: fire ? Math.min(c.zoom, 1.55 * aspect) : Math.max(0.7, c.zoom * Math.min(1, aspect * 1.05)) } : c;
   // A town taller than the old 32 storeys: drawn back and lifted until its tops are in the picture too.
-  return isTall(game.world) ? fitTops(home, columnTops(game.world.blocks.keys()), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
+  // (World 15) Empire: only the tops round home count. With home in the chart's middle, a wonder far up the screen
+  // (the Drowned Cathedral, Babel) drew the view out to the widest zoom, the island a speck under the mist.
+  const near = (c: number): boolean => Math.abs(keyX(c) - home.target[0]) < HOME_TOPS && Math.abs(keyZ(c) - home.target[2]) < HOME_TOPS;
+  const cells = lightsBoot ? [...game.world.blocks.keys()].filter(near) : game.world.blocks.keys();
+  return isTall(game.world) ? fitTops(home, columnTops(cells), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
 }
 view.setCamera(scenarioCamera ?? homeCamera());
 
