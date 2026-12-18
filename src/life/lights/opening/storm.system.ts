@@ -35,6 +35,7 @@ import { AIRBORNE } from '@/gen/airborne';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { WeatherSignal } from '@/life/season';
+import { warmAudio } from '@/life/sound/context';
 import type { CameraPose, TownView } from '@/render/api';
 import { setSeaLook } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
@@ -199,6 +200,9 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
       st.view = view;
       st.home = { ...home };
       setFilming(true);
+      // (Home 16) The page's sound is made now, under the night's veil while the eye's shaders are (the clock waits):
+      // made at its own idle moment it froze the film's first second for 100 to 300 ms.
+      warmAudio();
       st.gaps = [];
       st.lastT = -1;
       st.cheap = false;
@@ -281,14 +285,22 @@ function watchSlow(st: State, dt: number, view: TownView): void {
   if (sum >= SLOW.window && slow >= SLOW.share * n) cheapen(st, view, true);
 }
 
+/**
+ * (Home 16) The level a slow device's film is drawn at: the first below `level` with no super-sampling and at most
+ * SLOW.pixels device pixels to a CSS pixel, else the next one down; never a rough one (−1: none lower).
+ */
+export function cheapLevel(levels: readonly { pixelRatio: number; superSample: number; rough?: true }[], level: number): number {
+  const lower = levels.findIndex((l, i) => i > level && !l.rough && l.superSample <= 1 && l.pixelRatio <= SLOW.pixels);
+  return lower >= 0 ? lower : levels.findIndex((l, i) => i > level && !l.rough);
+}
+
 /** (Home 16) The film drawn the cheap way (or back): the sea's white water and the rain (read each frame), and the view's level. */
 function cheapen(st: State, view: TownView, on: boolean): void {
   st.cheap = on;
   const q = view.quality?.();
   if (!q || !view.setQuality) return;
   if (on) {
-    const lower = q.levels.findIndex((l, i) => i > q.level && !l.rough && l.superSample <= 1 && l.pixelRatio <= SLOW.pixels);
-    const at = lower >= 0 ? lower : q.levels.findIndex((l, i) => i > q.level && !l.rough);
+    const at = cheapLevel(q.levels, q.level);
     if (at < 0) return;
     st.levelWas ??= q.level;
     st.lowered = at;
