@@ -30,7 +30,7 @@ function run() {
   const signals = createSignals(1);
   const ctx = { stage: rec.stage, signals, seed: 1 };
   const st = fell.create(ctx);
-  fell.sync?.(st, t, ctx as never);
+  fell.sync?.(st, t, null, ctx as never);
   const stumps: { at: CellKey; back: number }[] = [];
   const felled: CellKey[] = [];
   const e = Object.assign(fakeEmpire({ homes: 2 }), {
