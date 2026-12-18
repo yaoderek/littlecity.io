@@ -26,7 +26,7 @@ import { hash } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { packRuin } from '@/world/damage';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
-import { CHART_SIZE, NEAR_SIZE, SLOTS, SLOTS_4, slotBox } from './chart';
+import { CHART_SIZE, inNear, NEAR_AT, NEAR_SIZE, SLOTS, SLOTS_4, slotBox } from './chart';
 import { worldsSeq } from './save';
 import { wonderOf, wonderVersion } from './wonders';
 import { placeVersions } from './places';
@@ -60,7 +60,8 @@ export function outerHash(): number {
   return h >>> 0;
 }
 
-const near = (x: number, z: number): boolean => x < NEAR_SIZE && z < NEAR_SIZE;
+/** (World 15) The near sea where it lies (a save of landing 7 on: one of 4 to 6 is never relaid, src/app/lights.ts). */
+const near = inNear;
 const nearCell = (c: CellKey): boolean => near(keyX(c), keyZ(c));
 const rec = (x: unknown): Record<string, unknown> | null => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -235,7 +236,7 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
 
   // 6. What she had seen beyond the near sea is under the mist again.
   const seen = new Uint8Array(size * size);
-  for (let z = 0; z < NEAR_SIZE; z++) seen.set(read.seen.subarray(z * size, z * size + NEAR_SIZE), z * size);
+  for (let z = NEAR_AT.z; z < NEAR_AT.z + NEAR_SIZE; z++) seen.set(read.seen.subarray(z * size + NEAR_AT.x, z * size + NEAR_AT.x + NEAR_SIZE), z * size + NEAR_AT.x);
 
   // 7. Ships beyond the near sea open at her home berth.
   const voyage = rec(state.voyage);

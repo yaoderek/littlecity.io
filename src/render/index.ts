@@ -89,7 +89,7 @@ import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { createChartWindow, type ChartWindow } from './chart-window';
 import { CHART_WATERS, coverOf, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
-import { seaStorm, stormRows } from './sea-storm';
+import { isFilming, seaStorm, stormRows } from './sea-storm';
 
 /** (Home 14) The sea's own ink id (src/gen/terrain: the 'terrain' builder's 'sea'), for the storm's sea in the composite. */
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
@@ -435,7 +435,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uSeaSwirl: { value: Array.from({ length: SEA_SWIRLS }, () => new THREE.Vector4()) },
     uSeaRough: { value: Array.from({ length: SEA_ROUGHS }, () => new THREE.Vector4()) },
     // (Home 14) The opening's storm sea (SEA_DEPTH only; ./sea-storm.ts, shaders/storm.ts)
-    uStorm: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) },
+    uStorm: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
     uSlab: { value: TERRAIN.slabRadius },
     uWhite: v3(),
     uTimber: v3(),
@@ -3538,7 +3538,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const chunkPoolAt = [...chunkPools.values()];
   const veilShown = new Uint8Array(CHUNKS_X * CHUNKS_Z);
   function veil(): void {
-    const base = streaming && !lens && !eyePose ? seenChunks() : null;
+    // (Home 16) And at the opening's eye (./sea-storm.ts `isFilming`): low on the water under a night's cloud, it sees the
+    // cloud's bank, not the chart under it; the whole chart drawn behind it was 400 draw calls and 1.5 million triangles a frame.
+    const base = streaming && ((!lens && !eyePose) || isFilming()) ? seenChunks() : null;
     if (!base) {
       for (const p of allPools) p.veiled = false;
       return;

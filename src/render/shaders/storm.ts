@@ -17,6 +17,7 @@
 // uStorm[3]  the white water on the strand: x its front (columns past the landing), y how much of it (0 to 1),
 //            z how far the sand is wet, w how wet
 // uStorm[4]  x, z her hull's middle, z her heading (radians), w the white water round her (0 none to 1)
+// uStorm[5]  (Home 16) x 1 on a slow device: the white water's cells from four neighbours, not nine (stormFoamAt), no churned rings
 
 /** Half her hull's length and beam at the waterline (columns), for the white water round her. */
 export const STORM_HULL = { half: 1.5, beam: 0.52 } as const;
@@ -41,7 +42,7 @@ const [S1, S2, S3] = STORM_SWELLS;
 /** Declarations and the water's height, for both stages. */
 export const STORM_SHARED = /* glsl */ `
 #if defined(SEA_DEPTH) || defined(SEA_FLOAT)
-uniform vec4 uStorm[5];
+uniform vec4 uStorm[6];
 // What stormLift found at the last point: x how near a swell's crest (0 a trough to 1 a crest), y the great wave's
 // body there (0 to 1), z how far ahead of the great wave's crest (columns; negative on its back); and where in the
 // first swell's turn the point is (radians; a crest at every whole turn).
@@ -138,6 +139,7 @@ float gStormInk = 0.0;
 float stormStripe(float x, float w){ float fw = min(fwidth(x) * 1.2, 0.3); return 1.0 - smoothstep(w - fw, w + fw, abs(fract(x) - 0.5)); }
 // Churned white water's own marks: small rings of the sea's colour in it, as the foam pattern's.
 float stormChurn(vec2 xz){
+  if (uStorm[5].x > 0.5) return 0.0;
   vec2 p = xz * 5.0 + vec2(uTime * 0.12, uTime * 0.05); vec2 c = floor(p); vec2 f = fract(p) - 0.5;
   float r = h1(c);
   f -= (vec2(h1(c + 2.0), h1(c + 9.0)) - 0.5) * 0.4;
@@ -157,6 +159,19 @@ vec2 stormCells(vec2 p, float t){
   }
   return vec2(sqrt(d1), sqrt(d2) - sqrt(d1));
 }
+// (Home 16) The same, from the four cells round the nearest corner only (a slow device's: under half the work).
+vec2 stormCells4(vec2 p, float t){
+  vec2 i = floor(p), f = fract(p), o0 = step(0.5, f) - 1.0;
+  float d1 = 8.0, d2 = 8.0;
+  for (int y = 0; y <= 1; y++) for (int x = 0; x <= 1; x++) {
+    vec2 g = o0 + vec2(float(x), float(y));
+    vec2 o = 0.5 + 0.36 * sin(t * 0.7 + 6.2831853 * vec2(h1(i + g), h1(i + g + 31.7)));
+    vec2 r = g + o - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return vec2(sqrt(d1), sqrt(d2) - sqrt(d1));
+}
 // White water lying on the sea or the sand, \`cover\` of it: 1 whole, with small round holes where the water shows;
 // less, the holes open until it is a lace of threads; little, the threads breaking up; 0 none.
 /** (Home 15) How steep the surface stands here by its own shape (its rise over its run: from lying, to standing), 0 to 1. */
@@ -169,7 +184,8 @@ float stormFoamAt(vec2 xz, float cover, float t){
   if (cover <= 0.01) return 0.0;
   // (Its cells of every size: the lattice they lie on is pulled about.)
   vec2 pull = (vec2(n2(xz * 0.55 + 2.0), n2(xz * 0.55 + 9.0)) - 0.5) * 2.8;
-  vec2 cell = stormCells(xz * 2.5 + pull, t);
+  // (Home 16) On a slow device the four nearest cells, not nine: the same pattern, a rare thread out of place.
+  vec2 cell = uStorm[5].x > 0.5 ? stormCells4(xz * 2.5 + pull, t) : stormCells(xz * 2.5 + pull, t);
   float aa = max(fwidth(cell.x) * 1.2, 0.01);
   float threads = 1.0 - smoothstep(0.05 + 0.1 * cover - aa, 0.05 + 0.1 * cover + aa, cell.y);
   float hole = mix(0.62, 0.2, smoothstep(0.3, 1.0, cover));

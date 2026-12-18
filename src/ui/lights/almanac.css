@@ -5,6 +5,9 @@
 .lc-almanac-card { display: flex; padding: 3px; }
 .lc-almanac-card:has(> .lc-almanac-open[hidden]) { display: none; }
 .lc-almanac-open[hidden] { display: none; }
+/* (Home 17) Zoomed out: the button steps back, softly, its place kept (the Missions under it do not move). */
+.lc-almanac-card { transition: opacity 0.3s ease, visibility 0.3s; }
+.lc-almanac-card:has(> .lc-almanac-away) { opacity: 0; visibility: hidden; pointer-events: none; }
 /* Called for (the guide asks her to look): its card breathes in the guide's ring colours until opened. */
 .lc-almanac-card:has(> .lc-almanac-call) { animation: lc-almanac-call 2.2s ease-in-out infinite; }
 @keyframes lc-almanac-call {

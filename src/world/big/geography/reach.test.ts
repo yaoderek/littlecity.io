@@ -1,8 +1,8 @@
 // (World 09) Every place and every wonder can be reached by water from the near sea, with room for a hull: the
-// islands never shut one in.
+// islands never shut one in. (World 15: from home's bay, the near sea in the chart's block (1,1).)
 import '@/life/lights/towns/grow';
 import { describe, expect, test } from 'vitest';
-import { NEAR_SIZE } from '../chart';
+import { NEAR_AT, NEAR_SIZE } from '../chart';
 import { generateEmpireWorld, LANDING } from '../empire-world';
 
 describe('the outer sea is open to her', () => {
@@ -18,8 +18,8 @@ describe('the outer sea is open to her', () => {
         room[x + z * size] = ok;
       }
     }
-    // Flooded from the lane east of the near sea (always open water).
-    const start = NEAR_SIZE + 1 + (NEAR_SIZE / 2) * size;
+    // Flooded from the lane east of the near sea (always open water), and (World 15) home's bay is in it.
+    const start = NEAR_AT.x + NEAR_SIZE + 1 + (NEAR_AT.z + NEAR_SIZE / 2) * size;
     expect(room[start]).toBe(1);
     const got = new Uint8Array(N);
     const stack = [start];
@@ -40,6 +40,8 @@ describe('the outer sea is open to her', () => {
       }
       return false;
     };
+    const bay = g.plan.landing.bay!;
+    expect(nearGot(Math.floor(bay.x), Math.floor(bay.z), 3), 'home’s bay').toBe(true);
     const places = g.plan.places ?? [];
     expect(places.length).toBeGreaterThanOrEqual(20);
     for (const p of places) {

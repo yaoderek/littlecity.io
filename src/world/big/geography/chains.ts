@@ -8,6 +8,10 @@
 // cuts river valleys that drown into inlets and fjords where they reach the sea, and lets the low ends of a range
 // break up into its archipelago. A range whose crest lies under the water is a bank: shoals, cays and lagoons.
 //
+// (World 15) Everything here is written on the chart as DESIGNED, the near sea in its north-west corner; the chart as
+// it lies has its blocks rearranged (../chart.ts ARRANGE: the near sea in block (1,1), the Drowned Reach in the corner),
+// and ./geography.ts moves each block's land whole to where it lies. The block numbers below are the design's.
+//
 // The chart, as a geographer would describe it (north is up, home is the near sea in the north-west corner):
 //   the Northern Highlands   one great mountain land across the north, cold dark water: the Hanging Crags (2,0) a
 //                            horseshoe round the Upside-Down City's gulf, Babel's Reach (3,0) round the Spire's
@@ -386,6 +390,11 @@ export const ANCHORS: readonly Anchor[] = [
   { id: 'burnt-galley', x: 420, z: 740, r: 6, face: 'afloat' },
   { id: 'cinnabar', x: 480, z: 740, r: 11, face: 'afloat' },
   { id: 'exiles-hut', x: 360, z: 740, r: 5, face: 'S' },
+  // (World 15) The Stilt Shallows (0,1): on the keys' east shore, facing home across the lane.
+  { id: 'pelican-key', x: 224, z: 318, r: 12, face: 'E' },
+  { id: 'driftwood-house', x: 206, z: 398, r: 5, face: 'E' },
+  { id: 'sunk-schooner', x: 232, z: 276, r: 6, face: 'afloat' },
+  { id: 'gull-key', x: 230, z: 446, r: 12, face: 'afloat' },
 ];
 
 /** The design as one table (what ../relay.ts folds into the outer sea's hash). */

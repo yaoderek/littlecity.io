@@ -49,6 +49,7 @@ import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
 import { liftOf } from '@/render/stream';
+import { isFilming } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -840,6 +841,8 @@ function landfallFocus(boot: LightsBoot): { x: number; z: number } {
   landfallAt ??= L!.openingFocus(L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed));
   return landfallAt;
 }
+/** (World 15) Empire: columns from the home view's middle within which a tall top is fitted into it. */
+const HOME_TOPS = 96;
 /** The whole-island view a new island opens on (Escape with nothing open glides back to it). */
 function homeCamera(): CameraPose {
   // One world: the whole-island view over the first landmass (its 48 square, as an island opens).
@@ -860,7 +863,11 @@ function homeCamera(): CameraPose {
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   const home = aspect < 1 ? { ...c, zoom: fire ? Math.min(c.zoom, 1.55 * aspect) : Math.max(0.7, c.zoom * Math.min(1, aspect * 1.05)) } : c;
   // A town taller than the old 32 storeys: drawn back and lifted until its tops are in the picture too.
-  return isTall(game.world) ? fitTops(home, columnTops(game.world.blocks.keys()), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
+  // (World 15) Empire: only the tops round home count. With home in the chart's middle, a wonder far up the screen
+  // (the Drowned Cathedral, Babel) drew the view out to the widest zoom, the island a speck under the mist.
+  const near = (c: number): boolean => Math.abs(keyX(c) - home.target[0]) < HOME_TOPS && Math.abs(keyZ(c) - home.target[2]) < HOME_TOPS;
+  const cells = lightsBoot ? [...game.world.blocks.keys()].filter(near) : game.world.blocks.keys();
+  return isTall(game.world) ? fitTops(home, columnTops(cells), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
 }
 view.setCamera(scenarioCamera ?? homeCamera());
 
@@ -1297,7 +1304,9 @@ function frame(now: number): void {
     ready = held.ready.shape === game.shape ? held.ready : null;
     pollMs = held.ms;
     held = null;
-  } else if ((!afterHand || afterHand.ready.shape !== game.shape) && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
+  } else if ((!afterHand || afterHand.ready.shape !== game.shape) && !isFilming() && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
+    // (Home 16) Not while the opening's film plays: the far world's shapes and the dressing of what lies under the mist
+    // round her were a quarter of the film's every frame (and most of its garbage); they follow from the hand-over.
     ready = game.poll();
     const took = performance.now() - dressFrom;
     // Empire (Perf owner): a dressing that took long to work out is handed to the view, life and the rules
@@ -1338,7 +1347,8 @@ function frame(now: number): void {
     // The ghost's shaders are linked once, while idle, not on the first hover over the town.
     if (!ghostQueued) {
       ghostQueued = true;
-      const prepare = (): void => view.prepareGhost?.();
+      // (Home 16) Not in the middle of the opening's film (a stall of 200 ms there): after it.
+      const prepare = (): void => void (isFilming() ? setTimeout(prepare, 1000) : view.prepareGhost?.());
       const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
       if (idle) idle(prepare, { timeout: 4000 });
       else setTimeout(prepare, 1500);

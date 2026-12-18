@@ -129,8 +129,8 @@ export function fleetOff(kit: SceneKit, which: string, region: string, off: numb
   return at && fleetAt(kit, at.x, at.z, at.heading, craft, galleon, cogs, () => lightRound(kit, `place:${p.id}`, p.x, p.z, r));
 }
 
-/** Where the Greenwood's scene starts: just over the near sea's edge (column 256), toward the World Tree. */
-export const GREENWOOD_START = { x: 268, z: 176 } as const;
+/** Where the Greenwood's scene starts: just over the near sea's north edge (row 256: World 15), toward the World Tree. */
+export const GREENWOOD_START = { x: 372, z: 250 } as const;
 
 /**
  * Her first boat on the Greenwood's open water by the near sea's edge, her bow to the World Tree; the water lit and

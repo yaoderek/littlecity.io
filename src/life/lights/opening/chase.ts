@@ -201,9 +201,11 @@ export function chaseOf(c: Course, v: Voyage, w: ChaseWorld, wreck: { x: number;
     at(t) {
       const up = ease((t - MOVES.up[0]) / (MOVES.up[1] - MOVES.up[0])), out = ease((t - MOVES.out[0]) / (MOVES.out[1] - MOVES.out[0]));
       const o = between(between(chaseOrbit(t), beach, up), town, out);
-      // (Where a big world's stream centres, src/render/stream.ts: round what is looked at, never round an eye that
-      // the narrowing lens has sent thousands of columns back.)
-      return { ...eyeOf(o), stream: [o.at[0], o.at[2], 0] };
+      // (Where a big world's stream centres, src/render/stream.ts: never round an eye that the narrowing lens has sent
+      // thousands of columns back. Home 16: and not round what is looked at either, but round the town's own picture all
+      // through: the world round it is in already when the film begins, her water is well inside its reach, and a centre
+      // that travelled with her built the sea's and the bank's chunks on her side afresh, most of the film's garbage.)
+      return { ...eyeOf(o), stream: [home.target[0], home.target[2], 0] };
     },
   };
 }

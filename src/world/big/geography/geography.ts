@@ -23,8 +23,15 @@
 // crag, meadow), its height and how steep it is (bare rock on the high and steep ground). The water's depth is the
 // SHELF (0 the deep, 255 at the surface): the map and the sea draw it in bands.
 //
+// (World 15) It is made on the chart as DESIGNED (the near sea in block (0,0), as ./chains.ts is written) and each
+// block is then moved whole to where it lies (../chart.ts ARRANGE): the Rubik's-cube turn. So a block's land is
+// exactly as it was designed, wherever it lies; what reads the chart as it lies (the wonders' slots, the lookouts)
+// is read back onto the design, and the chart's edge is looked up where each column will lie. Where a block now
+// meets another than it was designed beside (or the near sea), its shallows deepen away toward that side, so no
+// straight line shows in the water where the two meet.
+//
 // What it keeps clear (docs/studio/areas/world/WORLD-PLAN.md §2):
-//   - the near sea (block 0,0): never touched;
+//   - the near sea: never touched;
 //   - LANE columns either side of every block line, and EDGE from the chart's edge: a district's box stays in one
 //     block (src/resolve/districts.ts), and the sails between regions stay open. The land falls toward a lane
 //     unevenly, so where a land crosses a block line it narrows to two capes and a strait;
@@ -35,12 +42,12 @@
 //
 // Pure. No clock, no chance but the hashes here.
 
-import { BLOCK, CHART_SIZE, EDGE, NEAR_SIZE, SLOTS, slotBox } from '../chart';
+import { ARRANGE, arranged, BLOCK, CHART_SIZE, designed, EDGE, NEAR_AT, NEAR_SIZE, SLOTS, slotBox } from '../chart';
 import { TOWERS } from '../towers';
 import { DESIGN, type Design, type Ground, type Karst, type Range } from './chains';
 
 /** Raise when the land this makes changes: ../relay.ts `outerHash` folds it in, and kept Empires' outer sea is laid anew. */
-export const GEOGRAPHY_VERSION = 3;
+export const GEOGRAPHY_VERSION = 4;
 
 /** No land within this of a block line. */
 export const LANE = 10;
@@ -62,9 +69,13 @@ const WATER = 0,
   /** A river's water (src/terrain/terrain2.ts MAT_RIVER: the ground's mesh draws it flowing). */
   MAT_RIVER = 4;
 
+/** (World 15) The near sea's first column and row on the chart as designed (where ARRANGE takes it from). */
+const NEAR_D = designed(NEAR_AT.x, NEAR_AT.z);
+const inNearD = (x: number, z: number): boolean => x >= NEAR_D[0] && z >= NEAR_D[1] && x < NEAR_D[0] + NEAR_SIZE && z < NEAR_D[1] + NEAR_SIZE;
+
 export interface Geography {
   size: number;
-  /** The land's height (0 the sea) and top material (MAT), row-major; all sea in the near sea. */
+  /** The land's height (0 the sea) and top material (MAT), row-major, on the chart as it lies; all sea in the near sea. */
   height: Uint8Array;
   material: Uint8Array;
   /** How shallow the water is (0 the deep, 255 just under the surface), row-major. */
@@ -376,17 +387,30 @@ export function make(design: Design = DESIGN): Geography {
   // to the lane's hard edge and stands there cut off along a ruled line. The drowning begins at a distance that
   // wanders far and near along a lane (bays, capes) and a little at every scale, so a strait between two lands is
   // as crooked as any coast, its capes where the land was high.
-  const boxes = SLOTS.map((s) => slotBox(s));
+  // (World 15) The wonders' slots and the lookouts, said on the chart as it lies, read back onto the design.
+  const boxes = SLOTS.map((s) => {
+    const [x, z] = designed(s.x, s.z);
+    return slotBox({ x, z, across: s.across });
+  });
+  const towers = TOWERS.map((t) => {
+    const [x, z] = designed(t.x, t.z);
+    return { x, z };
+  });
+  /** How far a designed column will lie from the chart's edge. */
+  const edgeOf = (x: number, z: number): number => {
+    const [cx, cz] = arranged(x, z);
+    return Math.min(cx, cz, size - 1 - cx, size - 1 - cz);
+  };
   /** What a land column of elevation `e` becomes at (x, z), drowned for what must stay water. */
   const keepOut = (x: number, z: number, e: number): number => {
     const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
       lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
-    const edge = Math.min(x, z, size - 1 - x, size - 1 - z);
+    const edge = edgeOf(x, z);
     const wobble = 10 * (fbm(x / 23, z / 23, 77, 2) + 1);
     // A lookout (../towers.ts) was set on its headland as World 10 laid it, where her guns can reach it: round its
     // foot the land is drowned as it was then (a fixed fall toward the lane), and the new way only further off.
     let near = 99;
-    for (const w of TOWERS) {
+    for (const w of towers) {
       const dx = w.x - x,
         dz = w.z - z;
       if (dx * dx + dz * dz < 400) near = Math.min(near, Math.sqrt(dx * dx + dz * dz));
@@ -431,10 +455,10 @@ export function make(design: Design = DESIGN): Geography {
     return now >= 1 ? ne : was + (ne - was) * now;
   };
   const hardOut = (x: number, z: number): boolean => {
-    if (x < NEAR_SIZE && z < NEAR_SIZE) return true;
+    if (inNearD(x, z)) return true;
     const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
       lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
-    if (Math.min(lx, lz) < LANE || Math.min(x, z, size - 1 - x, size - 1 - z) < EDGE) return true;
+    if (Math.min(lx, lz) < LANE || edgeOf(x, z) < EDGE) return true;
     for (const [x0, z0, x1, z1] of boxes) if (x >= x0 - WONDER_CLEAR && x < x1 + WONDER_CLEAR && z >= z0 - WONDER_CLEAR && z < z1 + WONDER_CLEAR) return true;
     return false;
   };
@@ -485,7 +509,7 @@ export function make(design: Design = DESIGN): Geography {
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
       const k = x + z * size;
-      if (x < NEAR_SIZE && z < NEAR_SIZE) {
+      if (inNearD(x, z)) {
         E[k] = -DEEP;
         continue;
       }
@@ -507,7 +531,7 @@ export function make(design: Design = DESIGN): Geography {
       z = (k - x) / size;
     if (E[k]! > 0 && !hardOut(x, z)) inland[k] = E[k]!;
   }
-  const river = rivers(inland, E, size, (x, z) => at(vline, x, z), (x, z) => at(vbase, x, z), [...design.anchors, ...TOWERS.map((t) => ({ x: t.x, z: t.z, r: 4 }))]);
+  const river = rivers(inland, E, size, (x, z) => at(vline, x, z), (x, z) => at(vbase, x, z), [...design.anchors, ...towers.map((t) => ({ x: t.x, z: t.z, r: 4 }))]);
   tidy(inland, size, river);
 
   const height = new Uint8Array(N),
@@ -522,19 +546,21 @@ export function make(design: Design = DESIGN): Geography {
     return false;
   };
   const groves = (x: number, z: number): number => sm(-0.05, 0.38, fbm(x / 13, z / 13, 31, 2));
+  const seams = seamsOf();
   const trees: number[] = [];
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
       const k = x + z * size,
         d = inland[k]!;
       if (d <= 0) {
-        if (x < NEAR_SIZE && z < NEAR_SIZE) continue;
+        if (inNearD(x, z)) continue;
         // The water's depth: the deep 0, the surface 255.
         const e = Math.min(-0.05, E[k]!);
         // (World 10b) Toward the near sea (which has no shelf of its own here) the shallows deepen away, so no
-        // straight line shows where the near sea's water begins.
-        const toNear = Math.hypot(Math.max(0, x - NEAR_SIZE + 1), Math.max(0, z - NEAR_SIZE + 1));
-        shelf[k] = Math.round(255 * Math.min(1, Math.max(0, 1 + e / DEEP)) * (toNear < 40 ? sm(2, 40, toNear) : 1));
+        // straight line shows where the near sea's water begins; (World 15) and so toward every block it now meets
+        // that it was not designed beside.
+        const toSeam = seams(x, z);
+        shelf[k] = Math.round(255 * Math.min(1, Math.max(0, 1 + e / DEEP)) * (toSeam < 40 ? sm(2, 40, toSeam) : 1));
         if (river[k]) material[k] = MAT_RIVER;
         continue;
       }
@@ -562,7 +588,79 @@ export function make(design: Design = DESIGN): Geography {
       if (m === GRASS && hgt >= (ground === 'green' ? 2 : 1) && (slope < 1.1 || ground === 'karst') && d > 1.2 && h2(x, z, 97) < want) trees.push(k);
     }
   }
-  return { size, height, material, shelf, trees: Int32Array.from(trees) };
+  return arrange({ size, height, material, shelf, trees: Int32Array.from(trees) });
+}
+
+/** (World 15) The designed block (bx, bz)'s place on the chart, or null off the chart. */
+function liesAt(bx: number, bz: number): readonly [number, number] | null {
+  return ARRANGE[bz]?.[bx] ?? null;
+}
+
+/**
+ * (World 15) For a designed column: how far it lies from the nearest block it will now meet that it was not designed
+ * beside (or the near sea, or the chart's edge where it was designed to meet a block); 99 if none within 40.
+ */
+function seamsOf(): (x: number, z: number) => number {
+  const nb = ARRANGE.length;
+  const nearB = [NEAR_AT.x / BLOCK, NEAR_AT.z / BLOCK];
+  // Each designed block's changed neighbours: [dx, dz] of the eight round it.
+  const changed: [number, number][][] = [];
+  for (let bz = 0; bz < nb; bz++) {
+    for (let bx = 0; bx < nb; bx++) {
+      const at = liesAt(bx, bz)!;
+      const list: [number, number][] = [];
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dz) continue;
+          const was = liesAt(bx + dx, bz + dz);
+          const cx = at[0] + dx, cz = at[1] + dz;
+          const onChart = cx >= 0 && cz >= 0 && cx < nb && cz < nb;
+          const same = was ? onChart && was[0] === cx && was[1] === cz : !onChart;
+          const near = onChart && cx === nearB[0] && cz === nearB[1];
+          if (!same || near) list.push([dx, dz]);
+        }
+      }
+      changed.push(list);
+    }
+  }
+  return (x, z) => {
+    const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK);
+    const lx = x - bx * BLOCK, lz = z - bz * BLOCK;
+    let d = 99;
+    for (const [dx, dz] of changed[bx + bz * nb] ?? []) {
+      // The distance to that neighbour's block (its side, or its corner).
+      const ox = dx < 0 ? lx + 1 : dx > 0 ? BLOCK - lx : 0,
+        oz = dz < 0 ? lz + 1 : dz > 0 ? BLOCK - lz : 0;
+      d = Math.min(d, Math.hypot(ox, oz));
+    }
+    return d;
+  };
+}
+
+/** (World 15) The geography made on the design, each block moved whole to where it lies (../chart.ts ARRANGE). */
+function arrange(g: Geography): Geography {
+  const { size } = g;
+  const nb = ARRANGE.length;
+  if (ARRANGE.every((row, bz) => row.every(([x, z], bx) => x === bx && z === bz))) return g;
+  const height = new Uint8Array(g.height.length),
+    material = new Uint8Array(g.material.length),
+    shelf = new Uint8Array(g.shelf.length);
+  for (let bz = 0; bz < nb; bz++) {
+    for (let bx = 0; bx < nb; bx++) {
+      const [cx, cz] = liesAt(bx, bz)!;
+      for (let r = 0; r < BLOCK; r++) {
+        const from = (bz * BLOCK + r) * size + bx * BLOCK, to = (cz * BLOCK + r) * size + cx * BLOCK;
+        height.set(g.height.subarray(from, from + BLOCK), to);
+        material.set(g.material.subarray(from, from + BLOCK), to);
+        shelf.set(g.shelf.subarray(from, from + BLOCK), to);
+      }
+    }
+  }
+  const trees = Int32Array.from(g.trees, (k) => {
+    const x = k % size, [cx, cz] = arranged(x, (k - x) / size);
+    return cx + cz * size;
+  }).sort();
+  return { size, height, material, shelf, trees };
 }
 
 /**
@@ -827,7 +925,7 @@ function tidy(inland: Float32Array, size: number, river?: Uint8Array): void {
   }
   for (let k0 = 0; k0 < N; k0++) {
     if (open[k0] || land(k0) || mark[k0] === 2) continue;
-    if (k0 % size < NEAR_SIZE && k0 < NEAR_SIZE * size) continue;
+    if (inNearD(k0 % size, Math.floor(k0 / size))) continue;
     const cells = [k0];
     mark[k0] = 2;
     stack.push(k0);

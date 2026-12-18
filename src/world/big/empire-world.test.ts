@@ -3,12 +3,12 @@
 // Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
-import { keyX, keyZ, setMapSize } from '@/core/grid';
+import { key, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { FIRE_REACH, maskOf, SMALL_REACH, TETHER, type Light } from '@/empire/light';
 import { ruinStage } from '@/world/damage';
-import { NEAR_SIZE } from './chart';
-import { BANDS, bandOf, EMPIRE_SIZE, generateEmpireWorld, MARGIN_CAPITAL, MARGIN_HOME, MARGIN_LAND, SHAPED_FOR, type Band, type EmpireWorld } from './empire-world';
+import { inNear, NEAR_AT, NEAR_SIZE, nearOf } from './chart';
+import { BANDS, bandOf, EMPIRE_SIZE, generateEmpireWorld, generateEmpireWorldSoon, MARGIN_CAPITAL, MARGIN_HOME, MARGIN_LAND, SHAPED_FOR, type Band, type EmpireWorld } from './empire-world';
 
 afterAll(() => setMapSize(48));
 
@@ -180,4 +180,69 @@ describe('the empire world', () => {
     expect(JSON.stringify(a.plan)).toBe(JSON.stringify(b.plan));
     expect([...a.world.blocks.keys()]).toEqual([...b.world.blocks.keys()]);
   });
+});
+
+// (World 15) A new Empire's near sea is laid in the chart's block (1,1): the same seeded world, every column, piece and
+// point of it moved there whole.
+describe('the near sea laid in the middle (landing 7)', () => {
+  test.each([7, 12])('seed %i: the near sea as made, moved whole to NEAR_AT', async (seed) => {
+    // The near sea as it is made, on its own map: what the page keeps between loads.
+    let raw: EmpireWorld | null = null;
+    const now = await generateEmpireWorldSoon(seed, { landing: 7 }, Promise.resolve(), { get: async () => null, put: (_k, w) => void (raw = structuredClone(w)) });
+    const was = raw as unknown as EmpireWorld;
+    const N = NEAR_SIZE;
+    expect(was.plan.size).toBe(N);
+    expect(now.plan.size).toBe(EMPIRE_SIZE);
+    // The land, column for column.
+    expect(Buffer.from(nearOf(now.terrain.height, NEAR_AT)).equals(Buffer.from(was.terrain.height))).toBe(true);
+    expect(Buffer.from(nearOf(now.terrain.material, NEAR_AT)).equals(Buffer.from(was.terrain.material))).toBe(true);
+    // Every piece of the near sea, moved, and nothing else in it.
+    for (const [c, b] of was.world.blocks) {
+      const moved = key(keyX(c) + NEAR_AT.x, keyY(c), keyZ(c) + NEAR_AT.z);
+      expect(now.world.blocks.get(moved)?.kind, `${keyX(c)},${keyZ(c)}`).toBe(b.kind);
+    }
+    expect([...now.world.blocks.keys()].filter((c) => inNear(keyX(c), keyZ(c)))).toHaveLength(was.world.blocks.size);
+    expect([...now.world.floors.keys()].filter((c) => inNear(keyX(c), keyZ(c)))).toHaveLength(was.world.floors.size);
+    for (const [e, k] of was.world.edges) {
+      const c = e >> 1;
+      expect(now.world.edges.get(key(keyX(c) + NEAR_AT.x, keyY(c), keyZ(c) + NEAR_AT.z) * 2 + (e & 1))).toBe(k);
+    }
+    // Every point of its plan inside it, and each the one made moved (the bay's way out a way, unmoved).
+    const parts = (w: EmpireWorld): unknown => ({ landing: w.plan.landing, lands: w.plan.lands, towns: w.plan.towns, nations: w.plan.nations, seaway: w.plan.seaway, capital: w.plan.capital });
+    const points = (v: unknown, out: [number, number][] = []): [number, number][] => {
+      if (Array.isArray(v)) for (const e of v) points(e, out);
+      else if (v && typeof v === 'object') {
+        const o = v as Record<string, unknown>;
+        if (typeof o.x === 'number' && typeof o.z === 'number') out.push([o.x, o.z]);
+        for (const [k, e] of Object.entries(o)) if (!(k === 'out' && 'across' in o)) points(e, out);
+      }
+      return out;
+    };
+    const a = points(parts(was)), b = points(parts(now));
+    expect(a.length).toBeGreaterThan(100);
+    expect(b).toHaveLength(a.length);
+    b.forEach(([x, z], i) => {
+      expect([x, z]).toEqual([a[i]![0] + NEAR_AT.x, a[i]![1] + NEAR_AT.z]);
+      expect(inNear(Math.floor(x), Math.floor(z)), `${x},${z}`).toBe(true);
+    });
+    for (const l of now.plan.lands) {
+      const o = was.plan.lands[l.id]!;
+      expect(l.box).toEqual([o.box[0] + NEAR_AT.x, o.box[1] + NEAR_AT.z, o.box[2] + NEAR_AT.x, o.box[3] + NEAR_AT.z]);
+    }
+    expect(now.plan.near).toEqual(was.plan.near);
+    expect(now.plan.landing.bay!.out).toEqual(was.plan.landing.bay!.out);
+    for (let i = 0; i < now.plan.landing.stream.length; i++) {
+      const s = was.plan.landing.stream[i]!, t = now.plan.landing.stream[i]!;
+      expect([t % n, Math.floor(t / n)]).toEqual([(s % N) + NEAR_AT.x, Math.floor(s / N) + NEAR_AT.z]);
+    }
+    for (const f of now.plan.finds) {
+      if (!inNear(f.x, f.z)) continue;
+      expect(was.plan.finds.some((o) => o.id === f.id && o.x + NEAR_AT.x === f.x && o.z + NEAR_AT.z === f.z), f.id).toBe(true);
+      for (const c of f.cells ?? []) expect(now.world.blocks.has(c), f.id).toBe(true);
+    }
+    // The chart round it: the Drowned Reach where the near sea was designed, in the first corner.
+    let corner = 0;
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (now.terrain.height[at(x, z)]) corner++;
+    expect(corner).toBeGreaterThan(2000);
+  }, 120_000);
 });

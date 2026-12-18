@@ -39,8 +39,12 @@ export const VEIL_NIGHT = 0.4;
  * bank. (Before, it was the dark water's umber and plum laid deep: her track read as a dark stain.) At a helm the
  * dark water is still laid round her, `round` columns (full within the first, gone by the second): her lamp's warning.
  * On the map (./worldmap-pass.ts) the haze over it is `map`: the map draws the sea in its own colours.
+ *
+ * (Sea 33, Derek 2026-12-18: "you should continuously clear ways of light as you explore.") Made stronger: the haze is
+ * thin enough that the sea she has sailed shows in its own colour through it (`near` by the lit edge, `far` out where
+ * the sea is darkest), still a shade softer than lit water so lit and explored differ; on the map `map`.
  */
-export const SEEN_SEA = { near: 0.8, far: 0.88, round: [24, 44], map: 0.3 } as const;
+export const SEEN_SEA = { near: 0.42, far: 0.52, round: [24, 44], map: 0.14 } as const;
 /** Seconds newly explored ground takes to come out of the mist. */
 export const SEEN_EASE = 0.4;
 /** Steps of the edge's distance a column (in r, about 128). */

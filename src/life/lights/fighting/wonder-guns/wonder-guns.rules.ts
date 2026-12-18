@@ -87,6 +87,8 @@ export const WGUN = {
 export const ARMOUR = {
   near: 2,
   far: { from: 30, at: 550, per: 70, step: 5, most: 60 },
+  // (World 15) Measured from the chart's north-west, where home lay when this was tuned: home is in the middle now,
+  // but the far towers stand where they stood, so each keeps the armour it was played with.
   home: { x: 112, z: 112 },
   chip: 0.55,
   before: 1.6,

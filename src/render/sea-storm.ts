@@ -37,9 +37,20 @@ export interface SeaStorm {
   hullZ: number;
   hullYaw: number;
   hullK: number;
+  /** (Home 16) 1: a slow device's storm, its white water drawn the cheap way (no cells); 0 or absent: the whole. */
+  cheap?: number;
 }
 
 let told: SeaStorm | null = null;
+let filming = false;
+
+/** (Home 16) The opening's film is playing (from its first frame to the hand-over): the far world's work waits. */
+export function setFilming(on: boolean): void {
+  filming = on;
+}
+export function isFilming(): boolean {
+  return filming;
+}
 
 export function setSeaStorm(s: SeaStorm | null): void {
   told = s;
@@ -50,7 +61,7 @@ export function seaStorm(): SeaStorm | null {
   return told;
 }
 
-/** The five rows the shader takes (uStorm), all zero for no storm. */
+/** The six rows the shader takes (uStorm), all zero for no storm. */
 export function stormRows(s: SeaStorm | null, out: { set(x: number, y: number, z: number, w: number): unknown }[]): void {
   if (!s) {
     for (const v of out) v.set(0, 0, 0, 0);
@@ -61,6 +72,7 @@ export function stormRows(s: SeaStorm | null, out: { set(x: number, y: number, z
   out[2]!.set(s.landX, s.landZ, s.landR, s.broken);
   out[3]!.set(s.wash, s.washK, s.wet, s.wetK);
   out[4]!.set(s.hullX, s.hullZ, s.hullYaw, s.hullK);
+  out[5]?.set(s.cheap ?? 0, 0, 0, 0);
 }
 
 const smoothstep = (a: number, b: number, x: number): number => {

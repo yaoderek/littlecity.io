@@ -1,12 +1,12 @@
 // (Sea 25) The helm stops only against what is drawn: ./stops.ts sails her from open water all round home and out
 // into the first region of seed 7 (the prepared scene `voyage`, as the shell opens it), straight on and turning, the
 // first boat and a cog, and every stop is held against something drawn within NOTHING columns of her drawn hull, or
-// is her lamp's end (told by the turn-back note). Before Sea 25: 23 stops against a wreck's ring of open water and 207
+// is the chart's soft line (Sea 33: told plainly; the dark holds her nowhere). Before Sea 25: 23 stops against a wreck's ring of open water and 207
 // against the world's unseen last columns.
 import '@/life/lights/towns/grow';
 import { describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
-import { solidOf, WRECK_PAD } from '@/empire/voyage/voyage';
+import { EDGE, EDGE_SOFT, solidOf, WRECK_PAD } from '@/empire/voyage/voyage';
 import { depthIn } from '@/empire/voyage/solid';
 import { hullGap } from '@/empire/voyage/sailing';
 import { wreckBox } from '@/empire/voyage/wreck';
@@ -26,13 +26,16 @@ describe('the helm stops only against what is drawn (seed 7)', () => {
   test('no stop against nothing round home and out to the first region; stops at land, piers and wrecks are against them', () => {
     const out = sailStops(place(), { kinds: ['first', 'cog'], reach: 100, every: 10, headings: 8, turning: true });
     expect(out.runs).toBeGreaterThan(2000);
-    // (The tool finds stops: against land, what is built, a wreck, and her lamp's end.)
+    // (The tool finds stops: against land, what is built, a wreck, and the chart's soft line. Sea 33: never her lamp's end.)
+    expect(out.stops.filter((s) => s.held === 'lamp')).toEqual([]);
     expect(out.stops.filter((s) => s.held === 'land').length).toBeGreaterThan(100);
     expect(out.stops.filter((s) => s.held === 'wreck').length).toBeGreaterThan(0);
     const nothing = out.stops.filter((s) => s.nothing);
     expect(nothing.map((s) => `${s.run}: ${s.held} ${s.at}, ${s.gap.toFixed(2)} off`)).toEqual([]);
-    for (const s of out.stops) if (s.held !== 'lamp') expect(s.gap).toBeLessThanOrEqual(NOTHING);
-    // (The world's last columns are never what holds her: her lamp gives out first.)
+    for (const s of out.stops) if (s.held !== 'chart') expect(s.gap).toBeLessThanOrEqual(NOTHING);
+    // (The world's last columns are never what holds her: the chart's soft line holds her first, short of them.)
+    const size = place().plan.size;
+    for (const s of out.stops.filter((q) => q.held === 'chart')) expect(Math.min(s.x, s.z, size - s.x, size - s.z)).toBeLessThan(EDGE + EDGE_SOFT.off + 0.5);
     expect(out.stops.filter((s) => s.held === 'edge')).toEqual([]);
   });
 

@@ -1,9 +1,10 @@
-// (World 09, 10) The outer sea's geography keeps its promises: the same every time, nothing in the near sea, the lanes,
+// (World 09, 10) The outer sea's geography keeps its promises: the same every time, nothing in the near sea (World 15:
+// in block (1,1)), the lanes,
 // the chart's edge and each wonder's water left open, land in every outer block but never most of it, shallows and
 // deep water, no channel one column wide, real mountains, every named peak a summit and every pass a saddle, and
 // every place of the regions' tables on the coast its anchor says.
 import { describe, expect, test } from 'vitest';
-import { BLOCK, CHART_SIZE, EDGE, NEAR_SIZE, SLOTS, slotBox } from '../chart';
+import { arranged, BLOCK, CHART_SIZE, EDGE, inNear, NEAR_AT, NEAR_SIZE, SLOTS, slotBox } from '../chart';
 import { ANCHORS, PASSES, PEAKS } from './chains';
 import { geography, LANE, make, TOP, WONDER_CLEAR } from './geography';
 import { REGIONS } from '../regions';
@@ -23,8 +24,8 @@ describe('the outer sea’s geography', () => {
   });
 
   test('leaves the near sea alone', () => {
-    for (let z = 0; z < NEAR_SIZE; z++) {
-      for (let x = 0; x < NEAR_SIZE; x++) {
+    for (let z = NEAR_AT.z; z < NEAR_AT.z + NEAR_SIZE; z++) {
+      for (let x = NEAR_AT.x; x < NEAR_AT.x + NEAR_SIZE; x++) {
         if (at(x, z) || g.shelf[x + z * S]) throw new Error(`geography in the near sea at ${x},${z}`);
       }
     }
@@ -62,7 +63,7 @@ describe('the outer sea’s geography', () => {
       sea = 0;
     for (let bz = 0; bz < S / BLOCK; bz++) {
       for (let bx = 0; bx < S / BLOCK; bx++) {
-        if (!bx && !bz) continue;
+        if (inNear(bx * BLOCK, bz * BLOCK)) continue;
         let land = 0;
         for (let z = bz * BLOCK; z < (bz + 1) * BLOCK; z++) {
           for (let x = bx * BLOCK; x < (bx + 1) * BLOCK; x++) {
@@ -103,12 +104,14 @@ describe('the outer sea’s geography', () => {
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) m = Math.max(m, at(x + dx, z + dz));
       return m;
     };
-    for (const p of PEAKS) expect(top(p.x, p.z, 8), p.id).toBeGreaterThanOrEqual(11);
-    for (const p of PEAKS) expect(top(p.x, p.z, 8), p.id).toBeLessThanOrEqual(TOP);
+    // (World 15: the design's names, where their blocks now lie.)
+    const lies = (p: { x: number; z: number }): [number, number] => arranged(p.x, p.z);
+    for (const p of PEAKS) expect(top(...lies(p), 8), p.id).toBeGreaterThanOrEqual(11);
+    for (const p of PEAKS) expect(top(...lies(p), 8), p.id).toBeLessThanOrEqual(TOP);
     for (const p of PASSES) {
-      const h = top(p.x, p.z, 3);
+      const h = top(...lies(p), 3);
       expect(h, `${p.id} is land`).toBeGreaterThan(0);
-      expect(h, `${p.id} lies under the range round it`).toBeLessThan(top(p.x, p.z, 40));
+      expect(h, `${p.id} lies under the range round it`).toBeLessThan(top(...lies(p), 40));
     }
   });
 
@@ -117,7 +120,8 @@ describe('the outer sea’s geography', () => {
     expect(ANCHORS.map((a) => a.id).sort()).toEqual(places.map((p) => p.id).sort());
     for (const a of ANCHORS) {
       const p = places.find((q) => q.id === a.id)!;
-      expect([p.x, p.z], a.id).toEqual([a.x, a.z]);
+      // (World 15) An anchor is written on the design; its place on the chart as it lies.
+      expect([p.x, p.z], a.id).toEqual(arranged(a.x, a.z));
       expect(a.face === 'afloat', a.id).toBe(!!p.afloat);
     }
   });

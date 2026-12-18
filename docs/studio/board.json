@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T03:07:01.989122",
+  "updated": "2026-12-18T02:23:03.378450",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -820,6 +820,122 @@
       ],
       "pick": true,
       "links": []
+    },
+    {
+      "id": "p31",
+      "title": "Only what is seen runs; far world as map tiles",
+      "area": "Performance",
+      "state": "building",
+      "what": "A census of everything running each frame (systems, passes, uploads, repaints, timers) at home, building, sailing, the map and fly mode; cut to the common-sense minimum; the zoomed-out view drawn from cached tiles like Google Maps.",
+      "ref": "Platform 31 \u00b7 Conductor workspace empire-perf (port-moresby); message it directly",
+      "links": [
+        {
+          "label": "Open the session in Conductor",
+          "url": "conductor://workspace?id=0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d&session=1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+        }
+      ]
+    },
+    {
+      "id": "h16",
+      "title": "The opening light enough for any laptop",
+      "area": "Performance",
+      "state": "review",
+      "what": "The intro measured and fixed on Retina laptops: no crash, 30+ fps, graceful fallback on slow machines.",
+      "ref": "Home 16 (on the $200 key)",
+      "links": [
+        {
+          "label": "Play the intro",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=81"
+        }
+      ],
+      "note": "Merged. \u00d71 44\u219260 fps; \u00d72 39\u219248.5 fps; memory 1019\u2192728 MB; no crash at 256 MB. Cost $8.87 on the promo key."
+    },
+    {
+      "id": "h17",
+      "title": "Trees: axe on left-click, no stumps; Almanac hides when zoomed out",
+      "area": "Start & economy",
+      "state": "building",
+      "what": "Hover a tree: an axe icon; left-click: the axe chops it down, the Block arrives, bare ground left. The Almanac's button hides when zoomed out (an open sheet stays open).",
+      "ref": "Home 17 \u00b7 Conductor workspace empire-trees",
+      "links": [
+        {
+          "label": "Open the session in Conductor",
+          "url": "conductor://workspace?id=4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a71&session=5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b82"
+        }
+      ]
+    },
+    {
+      "id": "s33",
+      "title": "Sail anywhere",
+      "area": "World & sea",
+      "state": "building",
+      "what": "No turn-back but the chart's edge; sailing clears a lasting lane of light; hailing a friendly town lights its island.",
+      "ref": "Sea 33 \u00b7 Conductor empire-sail-anywhere",
+      "links": [
+        {
+          "label": "Open the session",
+          "url": "conductor://workspace?id=7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01&session=8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e12"
+        }
+      ]
+    },
+    {
+      "id": "w15",
+      "title": "Home in the middle",
+      "area": "World & sea",
+      "state": "building",
+      "what": "The harbour home near the chart's middle; blocks rearranged so every direction has something within a short sail; harder regions further out.",
+      "ref": "World 15 \u00b7 Conductor empire-home-middle",
+      "links": [
+        {
+          "label": "Open the session",
+          "url": "conductor://workspace?id=0e1f2a3b-4c5d-4e6f-9a7b-8c9d0e1f2a34&session=1f2a3b4c-5d6e-4f7a-8b8c-9d0e1f2a3b45"
+        }
+      ]
+    }
+  ],
+  "quick": [
+    {
+      "label": "The intro (new game, from the start)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=81",
+      "main": true
+    },
+    {
+      "label": "The full map (survey, fly over everything)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=81",
+      "main": true
+    },
+    {
+      "label": "The battle (your fleet vs a Grey Court patrol)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=81",
+      "main": true
+    },
+    {
+      "label": "Harbour, fully built",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=81"
+    },
+    {
+      "label": "Iron City",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=81"
+    },
+    {
+      "label": "Kraken",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=81"
+    },
+    {
+      "label": "Red Sails pair",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=81"
+    },
+    {
+      "label": "Storm",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=81"
+    },
+    {
+      "label": "Ship shop",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=81"
+    },
+    {
+      "label": "All scenes (list)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=81"
     }
   ]
 }
