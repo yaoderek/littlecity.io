@@ -630,7 +630,7 @@ export function createLightsUi(o: {
         const r = view.screenToRay(x, y);
         if (r && townGather(view.stage, r)) hush = pointer;
       }
-      // (Home 17) A tree of hers under it wears the axe, and the pointer is an axe.
+      // (Home 17) Over a tree of hers the pointer is an axe (the only axe shown while hovering).
       const axe = x !== null && y !== undefined && axeOn() ? (felling?.hover(x, y, pick ?? null) ?? null) : felling?.hover(null, 0, null);
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
@@ -762,6 +762,7 @@ export function createLightsUi(o: {
     chop(x, y, pick) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
       hush = { x, y };
+      // The pointer's axe has gone to chop: the pointer is a plain pointer again (the press's end puts it back).
       return true;
     },
     fell() {

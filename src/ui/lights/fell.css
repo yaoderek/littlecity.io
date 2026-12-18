@@ -1,6 +1,5 @@
-/* The axe over a tree she may fell, and at its trunk while it chops (./fell.ts; Home 17). Owner: Home. Drawn in the
-   tray's manner (ink, the wobble) with the markers' white halo (Free build's .lc-marker), small; it never takes a
-   click. */
+/* The axe at a tree's trunk while it chops (./fell.ts; Home 17). Owner: Home. The pointer's own axe (the cursor's
+   drawing), gone from the pointer to chop; it never takes a click. */
 .lc-axes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 .lc-axe {
   position: absolute;
@@ -10,7 +9,6 @@
   height: 28px;
   pointer-events: none;
   will-change: transform;
-  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
 }
 .lc-axe[hidden] { display: none; }
 /* A chip out of the cut: a sliver of pale sapwood with an ink edge, the axe's own manner. */

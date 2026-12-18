@@ -2,9 +2,10 @@
 //
 // Derek, 2026-12-18: "Trees should show an axe icon when you hover over them; if you click them it chops down the tree
 // with the axe icon cutting it down." "And by click I mean left click." With nothing in hand (or Auto), the pointer
-// over a tree she may fell (the rules' `fellable`) shows an axe over its crown, drawn in the game's icon manner (the
-// tray's ink and wobble, the markers' white halo), and the pointer is an axe. A left-click chops it: the axe comes
-// down beside the trunk and swings into it, little chips of pale wood flying out of the cut at each bite, drawn in the
+// over a tree she may fell (the rules' `fellable`) is an axe (one icon only: Derek, 2026-12-18, "it should only be
+// one, which is the cursor one when hovering"). A left-click chops it: the axe leaves the pointer (a plain pointer
+// meanwhile), drawn in the game's icon manner (the tray's ink and wobble, the markers' white halo), goes to the trunk
+// and swings into it, little chips of pale wood flying out of the cut at each bite, drawn in the
 // same manner (src/life/lights/work/fell.system.ts times the blows and fells it at the last). With a piece in hand a left-click places the piece as always; right-click erases.
 //
 // Which tree is under the pointer: the block the click would pick, if it is a tree of hers; else the nearest tree
@@ -38,27 +39,26 @@ const BODY =
   `<path stroke-width="1.2" d="M15.4 37.4 L18.2 39.2"/>`;
 const PIVOT: readonly [number, number] = [11, 43];
 const EDGE: readonly [number, number] = [42.4, 18];
-/** The axe as the tray draws a tool (ink outline, the wobble). */
+/** The axe as the cursor draws it (the same handle and ink), so the one leaving the pointer is the pointer's own. */
 export const AXE_ICON =
   `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="${PALETTE.ink}" ` +
-  `stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">${BODY}</g></svg>`;
+  `stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${BODY.replaceAll(PALETTE.wood, RAMPS.wood[2] ?? PALETTE.wood)}</svg>`;
 
-/** The pointer over a tree she may fell: the axe, raised to chop (its point the blade's edge). */
+/** The pointer over a tree she may fell: the axe, raised to chop (its point the blade's edge). 32 px, turned `deg`. */
+const CURSOR = { size: 32, deg: -28, x: 18, y: 6 } as const;
 const cursorOf = (deg: number, x: number, y: number): string => {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 48 48" fill="none" stroke="${PALETTE.ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">` +
     `<g transform="rotate(${deg} 11 43)">${BODY.replaceAll(PALETTE.wood, RAMPS.wood[2] ?? PALETTE.wood)}</g></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, pointer`;
 };
-export const AXE_CURSOR = cursorOf(-28, 18, 6);
+export const AXE_CURSOR = cursorOf(CURSOR.deg, CURSOR.x, CURSOR.y);
 export const isAxeCursor = (c: string): boolean => c === AXE_CURSOR;
 
 /** The axe's size on screen (px): about two thirds of the tree's drawn height, within these (at the trunk, a little more). */
 const SIZE_MIN = 22;
 const SIZE_MAX = 34;
 const CHOP_SIZE = 1.2;
-/** Over the crown (the hover): upright as drawn, its middle this many px over the crown's top. */
-const OVER = 15;
 /** Its turn (degrees, clockwise) wound back, and in the cut. */
 const RAISED = -62;
 const STRUCK = 22;
@@ -86,15 +86,17 @@ type Tree = { cell: CellKey; x: number; y: number; z: number; foot: number; scal
 const along = (r: { origin: Vec3; dir: Vec3 }, x: number, y: number, z: number): number => (x - r.origin[0]) * r.dir[0] + (y - r.origin[1]) * r.dir[1] + (z - r.origin[2]) * r.dir[2];
 
 export interface Felling {
-  /** The axes over the town (one over the tree under the pointer, one at each tree being chopped). */
+  /** The axes at work over the town (one at each tree being chopped). */
   readonly el: HTMLElement;
-  /** The tree under the pointer now (it wears the axe), or null. */
+  /** The tree under the pointer now (the pointer is the axe), or null. */
   readonly over: CellKey | null;
+  /** An axe is at work (tests, the pictures). */
+  readonly busy: boolean;
   /** The pointer moved (null: it left, or felling is not on now): the tree under it wears the axe. */
   hover(x: number | null, y: number, pick: Picker | null): CellKey | null;
   /** A left-click with nothing in hand: the tree under it is chopped. False: no tree of hers there. */
   chop(x: number, y: number, pick: Picker | null): boolean;
-  /** Each frame: the axes follow their trees; `on` false (the map, a piece in hand) puts the hover's away. */
+  /** Each frame: the axes follow their trees; `on` false (the map, a piece in hand): no tree is under the pointer. */
   frame(on: boolean): void;
   dispose(): void;
 }
@@ -102,10 +104,8 @@ export interface Felling {
 export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number], screenToRay?: (x: number, y: number) => { origin: Vec3; dir: Vec3 } | null | undefined): Felling {
   const layer = el('div', { class: 'lc-axes', attrs: { 'data-ui': 'axes', 'aria-hidden': 'true' } });
   const makeAxe = (): HTMLElement => el('div', { class: 'lc-axe', attrs: { 'data-ui': 'axe' }, html: AXE_ICON });
-  const hoverAxe = makeAxe();
-  hoverAxe.hidden = true;
-  layer.append(hoverAxe);
-  const chopAxes = new Map<CellKey, { el: HTMLElement; t: number }>();
+  /** Each axe at work: its element, the chop's seconds last drawn, and where it left the pointer (the cursor's pose). */
+  const chopAxes = new Map<CellKey, { el: HTMLElement; t: number; from: { x: number; y: number } }>();
   const chips: Chip[] = [];
   let seq = 0;
   let last = performance.now();
@@ -210,10 +210,10 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
     const o = alpha >= 1 ? '' : alpha.toFixed(2);
     if (axe.style.opacity !== o) axe.style.opacity = o;
   };
-  /** The handle's foot for the axe drawn upright with its middle OVER px over the crown's top. */
-  const overPivot = (tx: number, ty: number, size: number): [number, number] => {
-    const s = size / 48;
-    return [tx - (24 - PIVOT[0]) * s, ty - OVER - (24 - PIVOT[1]) * s];
+  /** The handle's foot of the axe cursor whose point is at (x, y): where the chop's axe leaves the pointer. */
+  const cursorPivot = (x: number, y: number): { x: number; y: number } => {
+    const s = CURSOR.size / 48;
+    return { x: x - CURSOR.x + PIVOT[0] * s, y: y - CURSOR.y + PIVOT[1] * s };
   };
   /** The handle's foot for the axe in the cut: turned STRUCK, its blade's edge on the trunk's left side. */
   const cutPivot = (bx: number, by: number, size: number, trunk: number): [number, number] => {
@@ -244,18 +244,14 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
     chop(x, y, pick) {
       const q = under(x, y, pick);
       if (!q || !chopTree(stage, q.cell, viewAt(q.x, q.foot, q.z))) return false;
-      // The axe over its crown is the one that comes down to chop.
-      const d = drawn(q);
-      const size = sizeOf(d.h);
+      // The pointer's own axe leaves the hand and goes to chop (the pointer is a plain one meanwhile): one axe.
+      const from = cursorPivot(x, y);
       const axe = makeAxe();
-      const [px, py] = overPivot(d.tx, d.ty, size);
-      place(axe, size, px, py, 0, 1);
-      axe.hidden = false;
+      place(axe, CURSOR.size, from.x, from.y, CURSOR.deg, 1);
       layer.append(axe);
-      chopAxes.set(q.cell, { el: axe, t: 0 });
+      chopAxes.set(q.cell, { el: axe, t: 0, from });
       treesAt = -Infinity;
       over = null;
-      hoverAxe.hidden = true;
       return true;
     },
     frame(on) {
@@ -282,18 +278,18 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
         const [cx, cy] = cutPivot(bx, by, size, trunk);
         const lift = axeLift(c.t);
         let deg = lerp(STRUCK, RAISED, lift);
-        let px = cx, py = cy;
-        // First it comes down from over the crown, wound back.
+        let px = cx, py = cy, sz = size;
+        // First it goes from the pointer to the trunk, wound back.
         const come = BLOW * 0.55;
         if (c.t < come) {
           const g = easeInOut(c.t / come);
-          const [ox, oy] = overPivot(tx, ty, size);
-          px = lerp(ox, cx, g);
-          py = lerp(oy, cy, g);
-          deg = lerp(0, RAISED, g);
+          px = lerp(held.from.x, cx, g);
+          py = lerp(held.from.y, cy, g);
+          deg = lerp(CURSOR.deg, RAISED, g);
+          sz = Math.round(lerp(CURSOR.size, size, g));
         }
         const alpha = c.t <= HIT ? 1 : 1 - clamp01((c.t - HIT) / AXE_AFTER);
-        place(axe, size, px, py, deg, alpha);
+        place(axe, sz, px, py, deg, alpha);
       }
       for (const [cell, held] of chopAxes)
         if (!live.has(cell)) {
@@ -319,7 +315,7 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
         chips[w++] = ch;
       }
       chips.length = w;
-      // The tree under the pointer wears the axe (looked at again when the view has moved under a still pointer).
+      // The tree under the pointer (the axe cursor; looked at again when the view has moved under a still pointer).
       if (!on) over = null;
       else if (picker) {
         const r = screenToRay?.(lastX, lastY);
@@ -330,15 +326,9 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
         }
       }
       if (over && chopAxes.has(over.cell)) over = null;
-      if (!over) {
-        if (!hoverAxe.hidden) hoverAxe.hidden = true;
-        return;
-      }
-      const d = drawn(over);
-      const size = sizeOf(d.h);
-      const [px, py] = overPivot(d.tx, d.ty, size);
-      place(hoverAxe, size, px, py, 0, 1);
-      if (hoverAxe.hidden) hoverAxe.hidden = false;
+    },
+    get busy() {
+      return chopAxes.size > 0;
     },
     dispose() {
       layer.remove();
