@@ -243,6 +243,7 @@ try {
         gzKB: Math.round(gzip / 1024),
         gl: r.gl,
         marks: r.marks,
+        files: r.js.map(([u, b]) => [new URL(u).pathname.split('/').pop(), b]),
       };
       rows.push(row);
       console.log(

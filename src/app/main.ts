@@ -129,6 +129,17 @@ async function denseStamps(n: number): Promise<Stamp[]> {
 const townOf = (world: World): GameStart => ({ world, terrain: terrainOf(world) });
 const newSeed = (): number => hash(Date.now() | 0, 'island', Math.floor(Math.random() * 0x7fffffff)) | 0;
 
+// (Platform 31, Derek's notes M2) On an Empire address its code is fetched now, beside the language, and the moment it is
+// here the workers begin the chart and a new Empire's near sea (src/app/lights.ts startLights). The Free game loads none.
+const bootNow = Date.now();
+const lightsMainSoon: Promise<typeof LightsMain> | null =
+  new URLSearchParams(location.search).get('empire') !== null
+    ? import('./lights-main').then((m) => {
+        m.startLights(new URLSearchParams(location.search), bootNow);
+        return m;
+      })
+    : null;
+
 // ── which language (src/i18n) ────────────────────────────────────────────
 // Before anything says a word: ?lang= (a preview), the player's choice in the menu, the browser's languages.
 await loadLanguage(pickLang({ param: new URLSearchParams(location.search).get('lang'), chosen: storage()?.getItem(LANG_KEY), browser: navigator.languages ?? [navigator.language], path: location.pathname }));
@@ -174,11 +185,11 @@ const debugClock = debug ? createDebugClock() : null;
 const debugOn = debug ? { neverShort: true } : null;
 // Debug: the opening storm is skipped unless the address says otherwise (the panel's switch; the film reads it).
 // (Platform 18) The Empire's code, fetched only on an Empire address (./lights-main.ts): the Free game loads none of it.
-const L: typeof LightsMain | null = params.get('empire') !== null ? await import('./lights-main') : null;
+const L: typeof LightsMain | null = lightsMainSoon ? await lightsMainSoon : null;
 if (L) startMark('empire-code');
 if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${L!.stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
-const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, Date.now(), undefined, saveKeyOf(debug)) : null;
+const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, bootNow, undefined, saveKeyOf(debug)) : null;
 startMark('world');
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
