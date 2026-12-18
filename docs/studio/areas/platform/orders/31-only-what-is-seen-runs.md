@@ -47,3 +47,135 @@ level of detail, pre-process the world's shapes once (coastlines and terrain con
 tolerance; terrain meshes and structure silhouettes decimated: fewer vertices the further out; merged per tile into one
 buffer), cache them per tile, and draw them with WebGL; only the tiles in view at the level for the zoom, finer near,
 coarser far, rebuilt only where the world changed. Image tiles are fine for the farthest levels.
+
+## Result
+
+Branch `yaoderek/empire-visible-only-perf` (this Conductor workspace; from `studio/platform/31-minimum` at cb79b8cf, whose
+WIP census hooks in `main.ts` and `life/runtime.ts` were kept: they do nothing unless the census tool sets
+`__lcCensus`). Commits 2df18ac0 … ebcb8747, then this Result. Nothing pushed or deployed. Free digest `78d81893…` after
+every commit; `tools/free-graph.test.ts` and `src/app/free-entry.test.ts` pass.
+
+### 1. The census (`tools/frame-census.mjs`)
+On the built game (`vite build --minify false`), through `tools/turn.sh gpu`, 1440 × 900, ×1 (`--dpr 2` for ×2),
+quality 0. Each frame: main.ts's parts (rules, sea, towns, ships, life, render, ui …), every life system (awake = over
+0.02 ms), every draw call by render target, uploads by where they came from (bytes actually sent: the old `--gl` count
+read a whole array for every row three sends), shader compiles, GL calls that waited for the card, 2D canvas paints by
+canvas, DOM changes by class, DOM writes that changed nothing (hidden, className, setAttribute, textContent, classList)
+by caller, class changes, timers/intervals/rAF callbacks by where they were set, worker messages; the card's time a
+frame (timer queries, unreliable on this shared card: read the frame gaps), the view's draw calls, triangles and
+vertices drawn by pool. States: `home` (dock-fleet, idle), `build` (a house a second round her fire), `helm`
+(open-sea, sailing 400 ahead), `map` (M, the wheel out to the whole chart), `far` (the builder's view zoomed out to
+about 0.43), `farpan` (the same, panned across), `sweep` (the wheel out 20 and in), `fly` (the survey, W held).
+`--profile` saves each window's CPU profile, `--passes` each pass's time on the card, `--shots` a picture.
+Full tables: `.context/platform-31/final-{before,a6}-{1,2}.md`.
+
+### 2. Before → after (6 s windows from 6 s after the loader, so the start's work is in them; load average 7–13)
+| state | frames over 25 ms | JS a frame median / p95 (ms) | draws a frame |
+|---|---|---|---|
+| home, idle | 5 → **0** | 4.6 / 19.2 → **3.9 / 7.2** | 46 → 39 |
+| building, a house a second | 23 → 17 | 6.0 / 27.1 → 4.1 / 23.1 | 88 → 85 |
+| helm, sailing | 87 → **5** | 20.3 / 43.2 → **4.9 / 14.4** | 262 → **89** |
+| map held, whole chart | 0 → 0 | 3.9 / 5.7 → 3.2 / 4.3 | 0 → 0 |
+| zoomed out 0.43, held | 1 → 2 | 6.7 / 12.3 → 4.8 / 10.1 | 91 → 92 |
+| zoomed out, panning | 39 → **10** | 16.2 / 30.9 → **4.1** / 23.5 | 128 → 67 |
+| wheel out to the map and in | 75 → **23** | 16.1 / 42.0 → **4.7** / 21.9 | 34 → 30 |
+| fly (survey, W held) | 10 → 6 | 13.9 / 23.2 → 11.1 / 20.2 | 339 → **102** |
+| ×2 home | 75 → 54 (card-bound) | 14.4 / 31.6 → **4.3 / 5.5** | 59 → 39 |
+| ×2 helm | 89 → **9** | 20.1 / 48.4 → 7.0 / 18.4 | 251 → 90 |
+| ×2 fly | 6 → 5 | 12.1 / 20.3 → 11.7 / 19.9 | 350 → 101 |
+
+The start, 40 s from the loader at home: frames carrying background work for about **26 s → 2 s** (the far districts,
+§3). Long tasks after the loader (`empire-speed`): dock-fleet 171, 71, 63, 58, 57 ms → **one, 141 ms**; the survey 99, 98,
+80, 59, 57 → 61, 59. Uploads at home: 512 KB a frame (the slot table) → 9–24 KB. DOM writes that changed nothing: 17 a
+frame → none.
+
+### 3. The cuts (each at its root, the look kept)
+1. **The far world worked out only where it can be seen** (`src/app/seeable.ts`, `DressFocus.wanted` in
+   `src/resolve/districts.ts`). After the start every far district's shape was worked out in the background, nearest
+   first, 11–40 ms a frame for about 26 s of every session (a rule's step can be 100 ms). Now a district beyond
+   SHAPE_NEAR is worked out once land within 64 columns of it has been seen or lit, it holds a wonder (seen through the
+   cloud), or there is no mist (the survey); what lies under unexplored cloud waits until she comes near. The picture at
+   the helm and zoomed out is the same (`helm-before-after-diff.png`: only waves and sparkles differ).
+2. **Zoomed out, the builder's view draws the world from its tiles** (`TILE_ZOOM` 0.8 in `src/render/index.ts`,
+   `view.tiled()`): no chunk is brought in in full for it, no district dressed or let go (`DressFocus.hold`), life not
+   synced again as it pans; those full already stay; zooming back in brings them in. Panning zoomed out went from
+   streaming, dressing, life syncs and the rules' look every few frames to none of it.
+3. **The slot table** (`src/render/slots.ts`): a matrix set again unchanged is no move (most things hold still most
+   frames, and every one marked the grounding picture stale), and only the changed spans go to the card (three's update
+   ranges, a span a row, waiting for the upload; the whole table when new or most rows changed): 512 KB a frame → 9–24 KB.
+4. **The scenes' matrices** (`src/render/still-scene.ts`): each render call worked out every pool's world matrix again
+   (thousands of pools, shown or veiled, several passes): 0.8–1.4 ms a frame → about 0.1.
+5. **DOM written only on change**: the sea's tags and marks, the dock's hover, the count, the towns' bubble, the
+   mortar's word, the pencil's picture, the finds' pins and chain, the gun's tag (`data-stand`), the helm chart's
+   transform, the trade cards' class (classList.add/remove write even when nothing changes). The empty helm horizon is
+   no longer cleared every frame.
+6. **The grounding picture at an eye** follows chunks coming in every fourth frame, as it follows moving things (fly
+   mode's ground pass on the card about 2.4 ms a frame → 1.0).
+7. **Vector tiles for the far world at an eye** (§4).
+
+tried and undone: a 7 ms frame-work share for the Empire (`FRAME_WORK_MS`, 12): the same work spread thinner meant more
+frames carrying forced work (the shares run whole every third frame): worse in every moving state.
+
+### 4. The tiles (Derek's addendum)
+`src/render/tiles.ts` (pure, `tiles.test.ts`), wired in `src/render/index.ts` (`chooseTiles`, `buildTile`).
+- **Levels**: level 1 is the stream's silhouettes (a chunk's land as merged rectangles, pieces as boxes, pooled 4 × 4
+  chunks = 64 columns). Over it a quadtree of two coarser levels, 128 columns (blocks of 2) and 256 (blocks of 4).
+- **Made once a tile**: heights decimated (a block as high as its highest column, of that column's ground); each terrace
+  level's outline traced on the block grid (every loop with the land on its left; holes found by signed area and
+  containment; touching corners kept apart), simplified with **Ramer-Douglas-Peucker** (1.2 and 2.5 columns), tops
+  triangulated with their holes, the cliff under each run one quad, the sea one sheet a tile, the world's edge where it
+  runs through; the pieces decimated the same way, each block's tallest one box, runs alike merged. One pool a tile.
+- **Drawn**: at an eye (the helm, fly mode) each part of the world at the coarsest level its distance allows (128 from
+  260 columns, 256 from 520; back finer only 10% nearer, no flicker), the finer pools under a coarse tile kept out of
+  sight. Built in the frame's spare time (4 ms share), nearest first; built again only when a chunk's silhouette under it
+  changed (its hash from the chunks' silhouette hashes); a tile not ready leaves its finer pools drawing. In the
+  builder's view none is used: a column is 5 to 15 pixels there, and the map's painting (the image level) takes over
+  below zoom 0.25.
+- **Numbers**: fly (survey): far vertices drawn 1.75 M → 0.80 M (tiles 0.43 M + silhouettes 0.37 M), draws 280 → 100–114,
+  pools shown 360 → 182; helm: draws 180 → 90. The whole world's coarse tiles hold 0.68 M vertices. A round island's
+  256 tile is under a quarter of its silhouettes (test). Picture: `fly-silhouettes-above-tiles-below.png` (the same
+  view, silhouettes above, tiles below: the same islands and terraces).
+
+### 5. The census after, what still runs each frame (home idle)
+render 1.7 ms (one 2880 × 1800 two-target pass, 33 draws, the composite), life 1.4 (ships 0.14, people 0.13, fleet
+0.09, finds, yards, boat, gold, then some 20 systems under 0.05 each, the fighting ones among them though no foe is
+near), rules 0.5, sea 0.4, ui 0.35. Uploads: the moving slots' spans and the 32 × 32 wind. No timers, no workers, no 2D
+paints, no DOM writes. At the helm the chart's 168 px canvas is painted each frame (she moves) and its transform written.
+
+### What is left (ranked)
+1. **Building**: an edit is one task of about 60 ms (the click): the district resolved (6), the districts joined into
+   the world's shape (`joinShapes`, every map copied: 9), the partition checked (8), life's sync (11), the rules' look
+   `see` (13), the world's maps copied (`applyEdit` → `owned`, 4), the view (6). Needs the join made incremental and
+   `see`/life handed to the next frames (Logic's and the rules' code; not cut here).
+2. **Fly mode** at the survey's height streams full chunks and dresses districts as it flies (dressing steps of 10–30 ms,
+   life syncs, `createSolidMap` 11–16 ms, `laneOf` 24 ms): JS median 11 ms. A fast eye could dress only when slow.
+3. **The card** at ×2 and quality 0 (home 18 ms, the helm more): the governor's to lower; the main pass at 2880 × 1800 is
+   7 ms on this shared card at ×1.
+4. Birds' `columnTops` is worked out over the whole chart for each new shape (10 ms at the helm when a district comes
+   in); the fighting systems run at home with no foe near (0.3 ms together).
+5. The pictured start of a prepared scene (`ready=`) is 4–5 s of long tasks before the first frame (not the normal
+   opening; Home 16 owns the opening).
+
+### Tests run (through `tools/turn.sh heavy`)
+Typecheck clean; eslint clean on every changed file. vitest: `src/render` (25 files, with the new `tiles.test.ts` and the
+slot spans in `slots.test.ts`; `item-kind.test.ts` changed to move a slot for real), `src/resolve` (with
+`free-entry`, `free-graph`), the new `src/app/seeable.test.ts`, `src/world/big/no-throw/001-010.test.ts` and
+`src/life/lights/opening/before.test.ts` (resolver touched: pass), `src/life/lights/sea` and `src/ui/lights` (6 reds
+there are the same before this work: the cut oil, the sea scenes' voyage lying, timeouts of the slow pier checks).
+
+### Traps
+- `classList.add`/`remove` write the attribute even when nothing changes (a mutation and a style check); `toggle(x, on)`
+  does not.
+- The old `--gl` upload count read a whole array for each row of three's update ranges (the mist's 13 MB a frame was
+  a few KB).
+- A CPU profile's "frames" join when the page is never idle; read the frame gaps. The card timer queries here are
+  shared with other sessions' browsers.
+- The census's first frame carries the tool's own start: left out.
+
+### Pictures
+`.context/platform-31/`: `fly-silhouettes-above-tiles-below.png`, `helm-before-after-diff.png` (before, after, the
+pixels that differ), `zoomed-out-home.png`.
+
+### Asks
+- `derek-perf-notes.md` appeared in this workspace (untracked, not committed): its first priority (the camera and a
+  house placed while the archipelago loads) is what §3.1 cut; its startup and phone work is for a following order.
