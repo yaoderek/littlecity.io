@@ -1195,8 +1195,21 @@ const LIFE_SLICE_MS = 5;
 const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(10, 10, 20);
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
+/**
+ * (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, the time since the
+ * last mark goes to the part named. Nothing is done otherwise.
+ */
+let censusAt = 0;
+function census(name: string): void {
+  const c = (globalThis as { __lcCensus?: { part(name: string, ms: number): void } }).__lcCensus;
+  if (!c) return;
+  const t = performance.now();
+  if (name) c.part(name, t - censusAt);
+  censusAt = t;
+}
 function frame(now: number): void {
   frameBegins();
+  census('');
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   frameDrawn(now - last, governor?.level ?? 0);
@@ -1311,10 +1324,12 @@ function frame(now: number): void {
     }
     townWork += performance.now() - t0;
   }
+  census('dressing');
   // The survey takes off by itself once the world is dressed.
   if (survey && !surveyStarted && lastReady && ui) surveyStarted = ui.fly.enter() || ui.fly.active;
   // Fly mode moves the eye on real time (it carries on when the town's clock is held).
   ui?.fly.frame(real);
+  census('fly');
   // Flames turn to whichever eye draws: fly mode's while flying (its pitch is above the horizon, the
   // orbit camera's below it).
   const eye = view.getEyeCamera();
@@ -1324,25 +1339,33 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null || held !== null;
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
+  census('cameras');
   lightsRun?.frame(real * speed);
+  census('rules');
   // Platform 10: never short. Every price was paid above; gold and Blocks are topped back up through the rules.
   if (debugOn?.neverShort && lightsRun) keepTopped(lightsRun.empire);
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
+  census('jobs');
   // Voyage owner (Stage 2, marked): the boat sails on real time (the town's clock may be held).
   sea?.frame(Math.min(0.1, real));
+  census('sea');
   // Towns owner (Stage 3, marked): the towns met, the trader's boat by the rules' word.
   towns?.frame(Math.min(0.1, real));
+  census('towns');
   // Nations (Stage 5a, marked): noticing, the moment, their assaults under way.
   nations?.frame(Math.min(0.1, real));
+  census('nations');
   // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
   ships?.frame(Math.min(0.1, real));
+  census('ships');
   shipyardUi?.frame(ships?.onMap ?? false);
   dockUi?.frame(ships?.onMap ?? false, !!lightsRun && L!.atHelm());
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
   if (lightsRun && L!.atHelm() && ui?.el.querySelector('.lc-lights-card:not([hidden])')) closeCards();
   defence?.frame();
+  census('cards+defence');
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -1367,6 +1390,7 @@ function frame(now: number): void {
     const f = lightsRun.field;
     view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}), ...(nations?.marks() ?? {}) });
   }
+  census('mist+marks');
   if (oneWorld || lightsBoot) {
     const cam = view.getCamera();
     const [fx, , fz] = cam.target;
@@ -1385,13 +1409,17 @@ function frame(now: number): void {
       else life.sync(town);
     }
   }
+  census('focus');
   const lifeAt = performance.now();
   life.update(dt);
   const renderAt = performance.now();
+  census('life');
   mischief.flush();
   mischief.holdEdits = false;
   ui?.beforeRender();
+  census('ui-before');
   render();
+  census('render');
   // The last frames' costs, for the tools (window.__lc.costs): life, and drawing.
   costs.push([renderAt - lifeAt, performance.now() - renderAt]);
   if (costs.length > 240) costs.shift();
@@ -1406,6 +1434,7 @@ function frame(now: number): void {
     loaderGoneAt ||= performance.now();
   }
   ui?.frame();
+  census('ui');
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).
   // (Interface, Stage 3, marked: in Empire the raid is the interface's one line at the top, not a note.)
   if (ui) (note ??= sceneNote(ui, undefined, lightsBoot ? NOTED_IN_EMPIRE : undefined)).update(view.stage);
@@ -1414,6 +1443,7 @@ function frame(now: number): void {
     const v = statsWatch.update(performance.now());
     if (v) (statsStrip ??= createStatsStrip(ui.el)).show(v);
   }
+  census('notes');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
