@@ -316,6 +316,8 @@ export interface VoyageHost {
   wreck?: { x: number; z: number; yaw?: number } | null;
   /** A craft past her lamp's end founders (on from Sea order 05); off, she is held there. */
   wrecks?: boolean;
+  /** (Sea 33) Her lane's width as a share of her kind's (`sightOf`): the bright lamp's 1.5. Left out: 1. */
+  sightShare?(craft: Readonly<Craft>): number;
   /** Where a ship of the player's lies (her berth), for taking her helm; else she puts out from the home berth. */
   shipAt?(id: number): { x: number; z: number; heading: number } | null;
   /**
@@ -818,7 +820,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     if (rules.boat.repaired && (!lookedAt || Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) >= LOOK_STEP)) {
       // A jump (a save opened, her berth after the launch's cut): looked at afresh, not swept across.
       const from = lookedAt && Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) < 12 ? lookedAt : null;
-      sweep(field, from, { x: boat.x, z: boat.z }, sightOf(craft.kind));
+      sweep(field, from, { x: boat.x, z: boat.z }, sightOf(craft.kind) * (craft.kind === 'dinghy' ? 1 : Math.max(1, Math.min(2, host.sightShare?.(craft) ?? 1))));
       lookedAt = { x: boat.x, z: boat.z };
     }
     if (field.version === fieldSeen) return;

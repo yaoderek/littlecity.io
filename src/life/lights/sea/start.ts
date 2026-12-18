@@ -79,6 +79,8 @@ import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import shopRules from './shop/shop.rules';
+import { lampShare } from '@/empire/lights/sea/gear';
+import { shipKey } from '@/empire/lights/sea/upgrades';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
 import { useSea, type SeaShow, type WreckPose } from './show';
@@ -240,6 +242,8 @@ export function startSea(host: SeaHost): Sea {
     rules: empire,
     saved: host.state.voyage ?? null,
     wreck: laidFor,
+    // (Sea 33) The bright lamp widens the lane she clears as she sails ("she sees further through the mist").
+    sightShare: (c) => lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)),
   });
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };

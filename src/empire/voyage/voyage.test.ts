@@ -10,7 +10,7 @@ import { FIND_REACH } from '@/world/big/finds';
 import { CRAFT, LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
-import { BERTH_REACH, CATCH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
+import { BERTH_REACH, CATCH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, SAIL_SIGHT, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -283,6 +283,41 @@ describe('the boat', () => {
       track.push({ x: b.x, z: b.z });
     }
     for (const p of track) for (const [dx, dz] of [[14, 0], [-14, 0], [0, 14], [0, -14], [9, 9], [-9, -9]] as const) expect(field.seen(Math.floor(p.x + dx), Math.floor(p.z + dz))).toBe(true);
+  });
+
+  test('(Sea 33) far out past her old lamp end her lane is explored SAIL_SIGHT either side, into the saved seen array (its size fixed however far she sails); a bright lamp widens it', () => {
+    const w = worldOf(7);
+    const fire = w.plan.landing.fire;
+    const run = (share?: number) => {
+      const seen = new Uint8Array(w.plan.size ** 2);
+      const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], seen);
+      const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules: fakeRules(), ...(share ? { sightShare: () => share } : {}) });
+      sailTheWay(v, w);
+      const cap = w.plan.capital;
+      const track: { x: number; z: number; far: number }[] = [];
+      for (let t = 0; t < 240; t += 0.1) {
+        v.steer = steerToward(v.boat as never, cap.x, cap.z, v.solid);
+        v.step(0.1, WIND);
+        track.push({ x: v.boat.x, z: v.boat.z, far: v.darkAt(v.boat.x, v.boat.z) });
+      }
+      return { seen, field, track, bytes: seen.byteLength };
+    };
+    const plain = run();
+    const far = plain.track.filter((p) => p.far > LAMP.first + TAKING);
+    expect(far.length).toBeGreaterThan(100);
+    // Square across her track either side, SAIL_SIGHT − 1 out: explored (whatever her heading, one of the pair lies across it).
+    const r = SAIL_SIGHT - 1.5;
+    for (const p of far.filter((_, i) => i % 10 === 0)) {
+      const across = [[r, 0], [-r, 0], [0, r], [0, -r]].filter(([dx, dz]) => plain.field.seen(Math.floor(p.x + dx!), Math.floor(p.z + dz!)));
+      expect(across.length, `${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBeGreaterThanOrEqual(2);
+    }
+    expect(plain.bytes).toBe(w.plan.size ** 2);
+    // Kept: a field made again from the saved array sees the same lane.
+    const again = maskOf(w.plan.size, [], new Uint8Array(plain.seen));
+    for (const p of far.filter((_, i) => i % 25 === 0)) expect(again.seen(Math.floor(p.x), Math.floor(p.z))).toBe(true);
+    // The bright lamp (1.5): more explored for the same voyage.
+    const count = (a: Uint8Array) => a.reduce((n, x) => n + (x ? 1 : 0), 0);
+    expect(count(run(1.5).seen)).toBeGreaterThan(count(plain.seen) * 1.2);
   });
 
   test('the wind never slows her; a following wind adds 15%', () => {
