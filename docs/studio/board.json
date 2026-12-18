@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T20:01:54.375Z",
+  "updated": "2026-12-18T20:55:06.021Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -825,7 +825,7 @@
       "id": "p31",
       "title": "Only what is seen runs; far world as map tiles",
       "area": "Performance",
-      "state": "building",
+      "state": "review",
       "what": "A census of everything running each frame (systems, passes, uploads, repaints, timers) at home, building, sailing, the map and fly mode; cut to the common-sense minimum; the zoomed-out view drawn from cached tiles like Google Maps.",
       "ref": "Platform 31 · Conductor workspace empire-perf (port-moresby); message it directly",
       "links": [
@@ -834,8 +834,8 @@
           "url": "conductor://workspace?id=0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d&session=1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
         }
       ],
-      "note": "Merged, then reverted: up close houses and trees came out as plain blocks. Now fixing that, plus your zoom-out notes: hide birds and small life when they are too small to see, and draw far lines simplified and crisp per zoom (Google-Maps style) or hide them.",
-      "updated": "2026-12-18T20:01:54.375Z"
+      "note": "Live on dev. Near houses fixed (with a test). Life under 3 px on screen sleeps hidden; routes simplified per zoom; no ink thinner than 0.8 px. Harbour: 34 slow frames → 0. Not done: lane of light and depth bands are shader fields, not lines; far view only slightly cleaner.",
+      "updated": "2026-12-18T20:55:06.021Z"
     },
     {
       "id": "h16",
@@ -862,11 +862,11 @@
       "links": [
         {
           "label": "Chop a tree",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=82"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=83"
         },
         {
           "label": "From the start",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=82"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=83"
         }
       ],
       "note": "Merged."
@@ -881,11 +881,11 @@
       "links": [
         {
           "label": "Far out at sea",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=far-sail&seed=7&v=82"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=far-sail&seed=7&v=83"
         },
         {
           "label": "Hail lights a town",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=hail-lights&seed=7&v=82"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=hail-lights&seed=7&v=83"
         }
       ],
       "note": "Merged. Bug being fixed: held at the chart edge, she can't turn away."
@@ -900,11 +900,11 @@
       "links": [
         {
           "label": "New game (home near the middle)",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=82"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=83"
         },
         {
           "label": "Full map",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=82"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=83"
         }
       ],
       "note": "Merged."
@@ -913,46 +913,46 @@
   "quick": [
     {
       "label": "The intro (new game, from the start)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=82",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=83",
       "main": true
     },
     {
       "label": "The full map (survey, fly over everything)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=82",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=83",
       "main": true
     },
     {
       "label": "The battle (your fleet vs a Grey Court patrol)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=82",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=83",
       "main": true
     },
     {
       "label": "Harbour, fully built",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=82"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=83"
     },
     {
       "label": "Iron City",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=82"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=83"
     },
     {
       "label": "Kraken",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=82"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=83"
     },
     {
       "label": "Red Sails pair",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=82"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=83"
     },
     {
       "label": "Storm",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=82"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=83"
     },
     {
       "label": "Ship shop",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=82"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=83"
     },
     {
       "label": "All scenes (list)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=82"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=83"
     }
   ]
 }
