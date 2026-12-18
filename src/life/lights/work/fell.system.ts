@@ -1,31 +1,27 @@
 // Felling, seen (Platform 29: felling made direct; Home 17: chopped with the axe, no stumps). Owner: Work.
 //
 // A left-click on a tree she may fell, nothing in hand (or Auto), starts a chop (`chopTree`, asked by
-// src/ui/lights/fell.ts): the axe (drawn by the interface over the trunk, reading `choppingOn`) swings into the trunk
-// BLOWS times, little chips flying at each blow; at the last the rules fell it (`fell(cell)`), its Block's card rises
-// from its crown to the count, and it tips over away from the houses. It lies a moment, then is gone in a puff of dust
+// src/ui/lights/fell.ts): the axe (drawn by the interface by the trunk, reading `choppingOn`, its chips thrown at each
+// bite, `bitesBetween`) swings into the trunk BLOWS times; at the last the rules fell it (`fell(cell)`), its Block's
+// card rises from its crown to the count, and it tips over away from the houses. It lies a moment, then is gone in a puff of dust
 // and the ground is bare: no stump, no sapling (Derek, 2026-12-18: "Remove tree stumps from the game, no reason for
 // them to be left behind"). The rules still count it back (`stumps()`); when they say it is a tree again it grows up
 // out of the bare ground over a couple of seconds. A tree the rules hold felled that nobody felled here (a save, a
 // scene) is simply not there. Nobody walks out to it and nothing is carried.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
-import { compose, scaling, translation, type Mat4 } from '@/core/mat4';
+import { compose, scaling, translation } from '@/core/mat4';
 import type { Empire } from '@/empire/lights-api';
-import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { mixColor } from '@/parts/ground/kit';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import { PALETTE } from '@/style/palette';
 import { fxOf } from '../../fx/fx';
 import { clamp01, easeIn, easeOut } from '../../motion/ease';
 import { place } from '../../motion/pose';
 import { empireOf, type TownEmpire } from '../empire';
 import { riseTo } from '../gold.system';
 import type { P2 } from '../paths';
-import { appView, MeshPool } from '../view';
 import { workSwitch } from './hooks';
-import { NOTCH_Y, tipToward, treeAt, treeHeight, trunkRadius, type TreeAt } from './trees';
+import { NOTCH_Y, tipToward, treeAt, treeHeight, type TreeAt } from './trees';
 
 /** What felling reads of the empire (a test's fake may leave it out: then nothing is felled). */
 type FellEmpire = TownEmpire & Partial<Pick<Empire, 'fell' | 'fellable' | 'stumps'>>;
@@ -44,9 +40,6 @@ export const FALL = 1.4;
 const LIE = 1.2;
 /** Seconds a tree takes to grow back up out of the bare ground once the rules say it is a tree again. */
 export const GROW = 2.6;
-/** A chip's life, seconds, and how many fly at a blow. */
-const CHIP_LIFE = 0.55;
-const CHIPS = 4;
 
 /**
  * How raised the axe is `c` seconds into the chop: 1 up behind (wound back), 0 in the cut. Each blow is wound back
@@ -83,9 +76,6 @@ interface Fall {
   /** The way it falls (unit, level). */
   dx: number;
   dz: number;
-  /** The axe's side (unit, level): the chips fly out of the cut this way. */
-  sx: number;
-  sz: number;
   /** The rules have felled it (its Block paid). */
   felled: boolean;
   /** Gone from where it lay: bare ground. */
@@ -94,31 +84,13 @@ interface Fall {
   grow: number;
 }
 
-interface Chip {
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  age: number;
-  spin: number;
-  /** The ground under it (it stops there). */
-  floor: number;
-}
-
 interface State {
   stage: LifeStage;
   empire: FellEmpire | null;
   shape: ShapePlan | null;
-  pool: MeshPool;
   falls: Map<CellKey, Fall>;
-  chips: Chip[];
   /** Trees felled here (tests, the guide). */
   felled: number;
-  /** Chips thrown (tests, the pictures). */
-  thrown: number;
-  seq: number;
 }
 
 /**
@@ -162,64 +134,12 @@ export function biteHeight(t: Pick<TreeAt, 'scale' | 'species'>): number {
   return Math.max(NOTCH_Y, treeHeight(t) * 0.2);
 }
 
-/** A wood chip: a small pale sliver of sapwood with a bark edge. Made once. */
-let chip: MeshData | null = null;
-function chipMesh(): MeshData {
-  if (chip) return chip;
-  const b = new MeshBuilder({ ink: 'job-chip' });
-  b.setInk('wood').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.35)).setPattern(PATTERN.none);
-  b.boxAt([0, 0, 0], [1, 0.35, 0.6]);
-  b.setInk('bark').setColor(PALETTE.trunk).setPattern(PATTERN.none);
-  b.boxAt([0, 0, -0.36], [1, 0.36, 0.14]);
-  return (chip = b.build());
-}
-/** A chip's size, world units. */
-const CHIP = 0.075;
-
-/** A blow bites: a few chips fly out of the cut on the axe's side, up and away, and drop. */
-function throwChips(st: State, f: Fall): void {
-  const y = f.tree.y + biteHeight(f.tree);
-  const r = trunkRadius(f.tree);
-  for (let i = 0; i < CHIPS; i++) {
-    const s = ++st.seq;
-    // (A spread of ways about the axe's side, worked from the count: no chance in the drawing.)
-    const a = ((s * 0.618) % 1) * 1.6 - 0.8;
-    const c = Math.cos(a), sn = Math.sin(a);
-    const wx = f.sx * c - f.sz * sn, wz = f.sx * sn + f.sz * c;
-    const speed = 0.9 + ((s * 0.371) % 1) * 0.7;
-    st.chips.push({ x: f.tree.x + wx * r, y, z: f.tree.z + wz * r, vx: wx * speed, vy: 1.1 + ((s * 0.233) % 1) * 0.9, vz: wz * speed, age: 0, spin: s * 1.3, floor: f.tree.y });
-    st.thrown++;
-  }
-}
-
-const scratch: Mat4 = new Array<number>(16).fill(0);
-
-function drawChips(st: State, dt: number): void {
-  let w = 0;
-  for (const c of st.chips) {
-    c.age += dt;
-    if (c.age >= CHIP_LIFE) continue;
-    if (c.y > c.floor + 0.01) {
-      c.vy -= 6.5 * dt;
-      c.x += c.vx * dt;
-      c.y = Math.max(c.floor + 0.01, c.y + c.vy * dt);
-      c.z += c.vz * dt;
-      c.spin += dt * 9;
-    }
-    // (Small and gone by shrinking in its last moment: nothing pops.)
-    const k = CHIP * (1 - easeIn(clamp01((c.age - CHIP_LIFE * 0.6) / (CHIP_LIFE * 0.4))));
-    st.pool.draw('chip', chipMesh, place(c.x, c.y, c.z, c.spin, k, k, k, scratch));
-    st.chips[w++] = c;
-  }
-  st.chips.length = w;
-}
-
 const hide = (f: Fall): void => {
   f.taken = true;
   f.lift?.setVisible(false);
 };
 
-/** The trees chopped, falling, lying, gone, and growing back; and their chips. */
+/** The trees chopped, falling, lying, gone, and growing back. */
 function drawFalls(st: State, dt: number): void {
   const stumps = st.empire?.stumps?.() ?? [];
   const held = new Set<CellKey>();
@@ -230,17 +150,15 @@ function drawFalls(st: State, dt: number): void {
       if (st.falls.has(s.at)) continue;
       const tree = treeAt(st.shape, s.at);
       if (!tree) continue;
-      const f: Fall = { tree, lift: st.stage.liftStructure(tree.id), t: HIT + FALL + LIE, dx: 1, dz: 0, sx: 1, sz: 0, felled: true, taken: true, grow: -1 };
+      const f: Fall = { tree, lift: st.stage.liftStructure(tree.id), t: HIT + FALL + LIE, dx: 1, dz: 0, felled: true, taken: true, grow: -1 };
       hide(f);
       st.falls.set(s.at, f);
     }
   for (const [cell, f] of st.falls) {
-    const was = f.t;
     f.t += dt;
     const foot: [number, number, number] = [f.tree.x, f.tree.y, f.tree.z];
     if (!f.felled) {
-      // The axe at work: chips at each bite; at the last the rules fell it (or it stands, if they say no now).
-      for (let n = bitesBetween(was, f.t); n > 0; n--) throwChips(st, f);
+      // The axe at work; at its last bite the rules fell it (or it stands, if they say no now).
       if (f.t < HIT) continue;
       const paid = st.empire?.fell?.(cell);
       if (!paid) {
@@ -282,31 +200,33 @@ function drawFalls(st: State, dt: number): void {
 function attach(st: State, e: FellEmpire | null): void {
   for (const f of st.falls.values()) f.lift?.release();
   st.falls.clear();
-  st.chips.length = 0;
   st.empire = e;
 }
 
 const states = new WeakMap<LifeStage, State>();
 
+/** The view's level ways at a tree (unit): the screen's left of it (the axe's side), and toward the camera. */
+export interface ChopView {
+  left: P2;
+  near: P2;
+}
+
 /**
  * (Home 17) A tree left-clicked with nothing in hand (src/ui/lights/fell.ts): the axe starts on it; at its last blow
- * the rules fell it and its Block comes, and it falls away from the houses and the axe. False when it is not one she
- * may fell now (the click goes on as before).
+ * the rules fell it and its Block comes, and it falls away from the houses, and from the axe and the camera when the
+ * houses leave it the choice (so it is seen falling, not hidden by its crown). False when it is not one she may fell
+ * now (the click goes on as before).
  */
-export function chopTree(stage: LifeStage, cell: CellKey): boolean {
+export function chopTree(stage: LifeStage, cell: CellKey, view?: ChopView): boolean {
   const st = states.get(stage);
   const e = st?.empire;
   if (!st || !e?.fell || !st.shape || workSwitch.off) return false;
   const tree = treeAt(st.shape, cell);
   if (!tree || st.falls.has(cell)) return false;
   if (e.fellable && !e.fellable().includes(cell)) return false;
-  // The view's level ways: f toward the view's target, r to the screen's right. The axe comes from the screen's left;
-  // the tree falls away from it and from the camera when the houses leave it the choice (so it is seen falling).
-  const yaw = (appView()?.getCamera?.()?.yaw ?? 45) * (Math.PI / 180);
-  const fx = Math.sin(yaw), fz = Math.cos(yaw);
-  const rx = -fz, rz = fx;
-  const way = fallWay(st.shape, tree, { x: tree.x - rx * 3 - fx * 2, z: tree.z - rz * 3 - fz * 2 });
-  st.falls.set(cell, { tree, lift: st.stage.liftStructure(tree.id), t: 0, dx: way.dx, dz: way.dz, sx: -rx, sz: -rz, felled: false, taken: false, grow: -1 });
+  const l = view?.left ?? { x: -1, z: 0 }, n = view?.near ?? { x: 0, z: 1 };
+  const way = fallWay(st.shape, tree, { x: tree.x + l.x * 3 + n.x * 2, z: tree.z + l.z * 3 + n.z * 2 });
+  st.falls.set(cell, { tree, lift: st.stage.liftStructure(tree.id), t: 0, dx: way.dx, dz: way.dz, felled: false, taken: false, grow: -1 });
   return true;
 }
 
@@ -335,7 +255,8 @@ export interface Chop {
   x: number;
   y: number;
   z: number;
-  /** The point over its crown, where the hover's axe stood (world units). */
+  /** The foot of its trunk, and the point over its crown where the hover's axe stood (world units). */
+  foot: number;
   top: number;
   t: number;
 }
@@ -347,13 +268,13 @@ export function choppingOn(stage: LifeStage): Chop[] {
   const out: Chop[] = [];
   for (const [cell, f] of st.falls) {
     if (f.t >= HIT + AXE_AFTER) continue;
-    out.push({ cell, x: f.tree.x, y: f.tree.y + biteHeight(f.tree), z: f.tree.z, top: f.tree.y + treeHeight(f.tree) + 0.08, t: f.t });
+    out.push({ cell, x: f.tree.x, y: f.tree.y + biteHeight(f.tree), z: f.tree.z, foot: f.tree.y, top: f.tree.y + treeHeight(f.tree) + 0.08, t: f.t });
   }
   return out;
 }
 
 /** The trees chopped, falling and felled here (tests, the pictures, the guide). */
-export function fellingOn(stage: LifeStage): { falls: number; felled: number; chops: number; chips: number; thrown: number; bare: number; growing: number } | null {
+export function fellingOn(stage: LifeStage): { falls: number; felled: number; chops: number; bare: number; growing: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   let chops = 0, bare = 0, growing = 0;
@@ -362,14 +283,14 @@ export function fellingOn(stage: LifeStage): { falls: number; felled: number; ch
     else if (f.taken && f.grow < 0) bare++;
     else if (f.taken) growing++;
   }
-  return { falls: st.falls.size, felled: st.felled, chops, chips: st.chips.length, thrown: st.thrown, bare, growing };
+  return { falls: st.falls.size, felled: st.felled, chops, bare, growing };
 }
 
 export default defineSystem<State>({
   id: 'lights.work.fell',
   order: 46,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, shape: null, pool: new MeshPool(ctx.stage), falls: new Map(), chips: [], felled: 0, thrown: 0, seq: 0 };
+    const st: State = { stage: ctx.stage, empire: null, shape: null, falls: new Map(), felled: 0 };
     states.set(ctx.stage, st);
     return st;
   },
@@ -392,16 +313,10 @@ export default defineSystem<State>({
     if (workSwitch.off) return;
     const empire = empireOf(ctx.stage) as FellEmpire | null;
     if (empire !== st.empire) attach(st, empire);
-    st.pool.begin();
-    if (empire) {
-      drawFalls(st, dt);
-      drawChips(st, dt);
-    }
-    st.pool.end();
+    if (empire) drawFalls(st, dt);
   },
   dispose(st) {
     attach(st, null);
-    st.pool.release();
     states.delete(st.stage);
   },
 });

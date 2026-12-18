@@ -4,8 +4,8 @@
 // with the axe icon cutting it down." "And by click I mean left click." With nothing in hand (or Auto), the pointer
 // over a tree she may fell (the rules' `fellable`) shows an axe over its crown, drawn in the game's icon manner (the
 // tray's ink and wobble, the markers' white halo), and the pointer is an axe. A left-click chops it: the axe comes
-// down beside the trunk and swings into it (src/life/lights/work/fell.system.ts times the blows, throws the chips and
-// fells it at the last). With a piece in hand a left-click places the piece as always; right-click erases.
+// down beside the trunk and swings into it, little chips of pale wood flying out of the cut at each bite, drawn in the
+// same manner (src/life/lights/work/fell.system.ts times the blows and fells it at the last). With a piece in hand a left-click places the piece as always; right-click erases.
 //
 // Which tree is under the pointer: the block the click would pick, if it is a tree of hers; else the nearest tree
 // whose trunk or crown is drawn under the pointer, so long as nothing the pick hit stands in front of it.
@@ -14,8 +14,8 @@ import type { CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
 import { empireOf, landingOf } from '@/life/lights/empire';
-import { AXE_AFTER, axeLift, BLOW, chopTree, choppingOn, fellableTrees, HIT } from '@/life/lights/work/fell.system';
-import { clamp01, easeInOut, lerp } from '@/life/motion/ease';
+import { AXE_AFTER, axeLift, bitesBetween, BLOW, chopTree, choppingOn, fellableTrees, HIT, type ChopView } from '@/life/lights/work/fell.system';
+import { clamp01, easeIn, easeInOut, lerp } from '@/life/motion/ease';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { el } from '../dom';
 import './fell.css';
@@ -53,14 +53,32 @@ const cursorOf = (deg: number, x: number, y: number): string => {
 export const AXE_CURSOR = cursorOf(-28, 18, 6);
 export const isAxeCursor = (c: string): boolean => c === AXE_CURSOR;
 
-/** The axe's size on screen (px): about two thirds of the tree's drawn height, within these. */
+/** The axe's size on screen (px): about two thirds of the tree's drawn height, within these (at the trunk, a little more). */
 const SIZE_MIN = 22;
 const SIZE_MAX = 34;
+const CHOP_SIZE = 1.2;
 /** Over the crown (the hover): upright as drawn, its middle this many px over the crown's top. */
 const OVER = 15;
 /** Its turn (degrees, clockwise) wound back, and in the cut. */
-const RAISED = -48;
-const STRUCK = 18;
+const RAISED = -62;
+const STRUCK = 22;
+/** Chips at a bite: how many, their life (s), their fall (px/s²). */
+const CHIPS = 4;
+const CHIP_LIFE = 0.5;
+const CHIP_FALL = 520;
+
+interface Chip {
+  el: HTMLElement;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  spin: number;
+  turn: number;
+  age: number;
+  /** The ground's line under it on the screen: it stops there. */
+  floor: number;
+}
 
 type Tree = { cell: CellKey; x: number; y: number; z: number; foot: number; scale: number };
 
@@ -87,7 +105,37 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
   const hoverAxe = makeAxe();
   hoverAxe.hidden = true;
   layer.append(hoverAxe);
-  const chopAxes = new Map<CellKey, HTMLElement>();
+  const chopAxes = new Map<CellKey, { el: HTMLElement; t: number }>();
+  const chips: Chip[] = [];
+  let seq = 0;
+  let last = performance.now();
+  /** A bite: a few chips fly out of the cut on the axe's side, up, and drop (a spread worked from a count, no chance); px, px/s. */
+  const throwChips = (x: number, y: number, floor: number, size: number): void => {
+    for (let i = 0; i < CHIPS; i++) {
+      const s = ++seq;
+      const a = Math.PI * (0.62 + ((s * 0.618) % 1) * 0.5);
+      const v = size * (2 + ((s * 0.371) % 1) * 1.5);
+      const node = el('span', { class: 'lc-axe-chip' });
+      layer.append(node);
+      chips.push({ el: node, x, y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v - size * 2.5, spin: (s * 47) % 360, turn: s % 2 ? 540 : -540, age: 0, floor });
+    }
+  };
+  /** The view's level ways at a point: the screen's left, and toward the camera (unit, from how the ground is drawn). */
+  const viewAt = (x: number, y: number, z: number): ChopView | undefined => {
+    const [ox, oy] = worldToScreen([x, y, z]);
+    const [ax, ay] = worldToScreen([x + 1, y, z]);
+    const [bx, by] = worldToScreen([x, y, z + 1]);
+    const X = [ax - ox, ay - oy], Z = [bx - ox, by - oy];
+    const det = X[0]! * Z[1]! - Z[0]! * X[1]!;
+    if (Math.abs(det) < 1e-6) return undefined;
+    // The level way whose drawing goes (sx, sy) on the screen.
+    const way = (sx: number, sy: number) => {
+      const a = (sx * Z[1]! - Z[0]! * sy) / det, b = (X[0]! * sy - sx * X[1]!) / det;
+      const l = Math.hypot(a, b) || 1;
+      return { x: a / l, z: b / l };
+    };
+    return { left: way(-1, 0), near: way(0, 1) };
+  };
 
   let trees: Tree[] = [];
   let treesAt = -Infinity;
@@ -195,7 +243,7 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
     },
     chop(x, y, pick) {
       const q = under(x, y, pick);
-      if (!q || !chopTree(stage, q.cell)) return false;
+      if (!q || !chopTree(stage, q.cell, viewAt(q.x, q.foot, q.z))) return false;
       // The axe over its crown is the one that comes down to chop.
       const d = drawn(q);
       const size = sizeOf(d.h);
@@ -204,26 +252,33 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
       place(axe, size, px, py, 0, 1);
       axe.hidden = false;
       layer.append(axe);
-      chopAxes.set(q.cell, axe);
+      chopAxes.set(q.cell, { el: axe, t: 0 });
       treesAt = -Infinity;
       over = null;
       hoverAxe.hidden = true;
       return true;
     },
     frame(on) {
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
       // The axes at work, each beside its trunk.
       const chops = choppingOn(stage);
       const live = new Set<CellKey>();
       for (const c of chops) {
-        const axe = chopAxes.get(c.cell);
-        if (!axe) continue;
+        const held = chopAxes.get(c.cell);
+        if (!held) continue;
+        const axe = held.el;
         live.add(c.cell);
         const [bx, by] = worldToScreen([c.x, c.y, c.z]);
-        const [fx, fy] = worldToScreen([c.x, c.y - 0.1, c.z]);
+        const [fx, fy] = worldToScreen([c.x, c.foot, c.z]);
         const [tx, ty] = worldToScreen([c.x, c.top, c.z]);
         const h = Math.hypot(tx - fx, ty - fy);
-        const size = sizeOf(h);
+        const size = Math.round(sizeOf(h) * CHOP_SIZE);
         const trunk = Math.max(1.5, h * 0.035);
+        // A bite since the last frame: chips out of the cut.
+        for (let n = bitesBetween(held.t, c.t); n > 0; n--) throwChips(bx - trunk, by, fy, size);
+        held.t = c.t;
         const [cx, cy] = cutPivot(bx, by, size, trunk);
         const lift = axeLift(c.t);
         let deg = lerp(STRUCK, RAISED, lift);
@@ -240,11 +295,30 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
         const alpha = c.t <= HIT ? 1 : 1 - clamp01((c.t - HIT) / AXE_AFTER);
         place(axe, size, px, py, deg, alpha);
       }
-      for (const [cell, axe] of chopAxes)
+      for (const [cell, held] of chopAxes)
         if (!live.has(cell)) {
-          axe.remove();
+          held.el.remove();
           chopAxes.delete(cell);
         }
+      // The chips fly, drop to the ground, and are gone by shrinking (nothing pops).
+      let w = 0;
+      for (const ch of chips) {
+        ch.age += dt;
+        if (ch.age >= CHIP_LIFE) {
+          ch.el.remove();
+          continue;
+        }
+        if (ch.y < ch.floor) {
+          ch.vy += CHIP_FALL * dt;
+          ch.x += ch.vx * dt;
+          ch.y = Math.min(ch.floor, ch.y + ch.vy * dt);
+          ch.spin += ch.turn * dt;
+        }
+        const k = 1 - easeIn(clamp01((ch.age - CHIP_LIFE * 0.6) / (CHIP_LIFE * 0.4)));
+        ch.el.style.transform = `translate(${ch.x.toFixed(1)}px, ${ch.y.toFixed(1)}px) rotate(${ch.spin.toFixed(0)}deg) scale(${k.toFixed(2)})`;
+        chips[w++] = ch;
+      }
+      chips.length = w;
       // The tree under the pointer wears the axe (looked at again when the view has moved under a still pointer).
       if (!on) over = null;
       else if (picker) {
@@ -269,6 +343,7 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
     dispose() {
       layer.remove();
       chopAxes.clear();
+      chips.length = 0;
     },
   };
   return api;

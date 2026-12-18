@@ -15,7 +15,7 @@
 //   bread-mill   one Block), a Windmill beside it, a bakery (a House right beside the Windmill), each part's squares
 //   bread-bakery pale on the ground where the chain fits by her stall (./bread-plan.ts), its piece pointed at
 //   bread-sold   Her stall sells bread: a loaf pays more than an apple (read once)
-//   fell         (Slice 04c) While the mend's gold comes in: (04f) right-click a tree to fell it for a Block
+//   fell         (Slice 04c) While the mend's gold comes in: (Home 17) hover a tree and click it to chop it down
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   set-sail     (Slice 04d) Set sail and get exploring! Take the helm (done when she has sailed out some way or

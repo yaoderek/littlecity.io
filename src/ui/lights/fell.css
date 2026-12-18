@@ -13,3 +13,16 @@
   filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
 }
 .lc-axe[hidden] { display: none; }
+/* A chip out of the cut: a sliver of pale sapwood with an ink edge, the axe's own manner. */
+.lc-axe-chip {
+  position: absolute;
+  left: -3px;
+  top: -2px;
+  width: 6px;
+  height: 3.5px;
+  border-radius: 1px 2px 1px 2px;
+  background: color-mix(in srgb, #c99764 75%, #fff); /* PALETTE.wood, paled: sapwood */
+  border: 1px solid var(--lc-ink, #3b3230);
+  pointer-events: none;
+  will-change: transform;
+}
