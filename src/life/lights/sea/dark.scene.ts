@@ -8,7 +8,7 @@ import { fitted, seaSpot } from './scenes';
 export default defineScene({
   id: 'dark',
   name: 'The dark ahead',
-  sees: 'At the helm at the edge of home\'s lit water: a dead beacon\'s dark tower above the mist ahead, birds round its head. Drag to look round to home: its fire\'s glow. Hold W: the lamp thins.',
+  sees: 'At the helm at the edge of home\'s lit water: a dead beacon\'s dark tower above the mist ahead, birds round its head. Look round to home: its fire\'s glow. Hold W: she sails on into the mist (Sea 33).',
   from: 'voyage',
   make({ st, state, seed, look }) {
     fitted(st);

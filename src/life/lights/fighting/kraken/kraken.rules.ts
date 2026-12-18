@@ -10,7 +10,7 @@
 //   - it is not her first sail out (her helm taken KRAKEN.sails times at least, counted here);
 //   - she is KRAKEN.away columns or more from her home berth;
 //   - the last kraken ended KRAKEN.rest seconds of play ago or more;
-//   - she has KRAKEN.lampRoom columns of her lamp's reach left past where she is (no fight in the heavy sea);
+//   - (Sea 33: her lamp's reach no longer limits where it rises: far water is where it is met)
 //   - there is open water round her for it.
 // It rises round her: the water churns (KRAKEN.churn seconds), then four to six arms rise in a ring KRAKEN.ring
 // columns round her (one more for each ship of her fleet seen, to six), and its head surfaces KRAKEN.headOff off her
@@ -53,7 +53,6 @@ import { atHelmOf, craftKey, goneOf, shipsSeen, type FoeCraft, type FoeClaim } f
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { craftUpKey, gunsWith, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades';
-import { lampOf } from '@/empire/lights/sea/water';
 import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 import { hurtShip } from '../duel/duel.rules';
@@ -173,8 +172,6 @@ export const KRAKEN = {
   spread: 2.2,
   /** Hull levels each ship of hers that fought takes the first time it is driven off (the kraken's hide). */
   hull: 1,
-  /** Columns of her lamp's reach she must have left past where she is (room to fight without the heavy sea). */
-  lampRoom: 15,
   /** Open water this many columns round her for it to rise (sampled on rings). */
   room: 7,
   tries: 24,
@@ -504,7 +501,6 @@ export default defineRules<KrakenBag, Kraken>({
       if (bag.last !== null && s.played - bag.last < KRAKEN.rest * (wildOf(her)?.rest ?? 1)) return false;
       if (Math.hypot(her.x - her.home.x, her.z - her.home.z) < KRAKEN.away) return false;
       if (!armed(her)) return false;
-      if (her.dark(her.x, her.z) > lampOf(her.kind) - KRAKEN.lampRoom) return false;
       return layOut(her, armsFor(her), bag.met + 1) !== null;
     };
 

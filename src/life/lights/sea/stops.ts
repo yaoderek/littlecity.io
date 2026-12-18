@@ -34,7 +34,8 @@ export interface Place {
   blocks: ReadonlyMap<CellKey, Block>;
 }
 
-export type Held = 'land' | 'built' | 'wreck' | 'edge' | 'lamp' | 'hull' | 'none';
+/** (Sea 33) `chart`: the chart's soft line (the voyage's `edge`), where she is held and told; `edge`: the world's unseen last columns (never). */
+export type Held = 'land' | 'built' | 'wreck' | 'edge' | 'chart' | 'lamp' | 'hull' | 'none';
 
 export interface Stop {
   run: string;
@@ -154,8 +155,9 @@ export function sailStops(place: Place, opts: { kinds?: readonly CraftKind[]; re
               if (still < 0.5) continue;
               const her: HullBox = { x: boat.x, z: boat.z, heading: boat.heading, long, beam };
               const drawn: HullBox = { ...her, long: dl, beam: db };
-              const lamp = v.taking >= 0.99;
-              const by = lamp ? { held: 'lamp' as const, at: '' } : heldBy(her);
+              // (Sea 33: the chart's edge holds her at its soft line, `edge`; a rough patch's taking, with wrecks off.)
+              const lamp = v.taking >= 0.99 || v.edge >= 0.99;
+              const by = lamp ? { held: v.edge >= 0.99 ? ('chart' as const) : ('lamp' as const), at: '' } : heldBy(her);
               const gap = drawnGap(drawn);
               const nothing = !lamp && gap > NOTHING;
               out.stops.push({ run, kind, x: boat.x, z: boat.z, heading: boat.heading, held: by.held, at: by.at, gap, nothing });

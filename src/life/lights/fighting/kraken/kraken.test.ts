@@ -105,10 +105,10 @@ describe('the kraken', () => {
     const near = sea();
     near.her.x = HOME.x + 20;
     expect(near.k.may(near.her)).toBe(false);
-    // Near the end of her lamp's reach (the heavy sea past it): never.
-    const edge = sea();
-    edge.her.dark = () => 40;
-    expect(edge.k.may(edge.her)).toBe(false);
+    // (Sea 33) Far out in the dark, past any lamp's old reach: it may rise there too (far water is where it waits).
+    const far = sea();
+    far.her.dark = () => 200;
+    expect(far.k.may(far.her)).toBe(true);
     const s = sea();
     expect(s.k.may(s.her)).toBe(true);
     expect(untilUp(s)).toBe(true);
