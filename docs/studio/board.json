@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T00:07:30.297574",
+  "updated": "2026-12-18T00:12:30.970744",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -843,6 +843,51 @@
       "what": "The intro measured and fixed on Retina laptops: no crash, 30+ fps, graceful fallback on slow machines.",
       "ref": "Home 16 (on the $200 key)",
       "links": []
+    }
+  ],
+  "quick": [
+    {
+      "label": "The intro (new game, from the start)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=80",
+      "main": true
+    },
+    {
+      "label": "The full map (survey, fly over everything)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=80",
+      "main": true
+    },
+    {
+      "label": "The battle (your fleet vs a Grey Court patrol)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=80",
+      "main": true
+    },
+    {
+      "label": "Harbour, fully built",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=80"
+    },
+    {
+      "label": "Iron City",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=80"
+    },
+    {
+      "label": "Kraken",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=80"
+    },
+    {
+      "label": "Red Sails pair",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=80"
+    },
+    {
+      "label": "Storm",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=80"
+    },
+    {
+      "label": "Ship shop",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=80"
+    },
+    {
+      "label": "All scenes (list)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=80"
     }
   ]
 }
