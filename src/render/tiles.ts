@@ -43,8 +43,10 @@ export interface TileLevel {
 
 /** The coarser levels, finest first (level 1 is the stream's silhouettes, 64 columns a side). */
 export const LEVELS: readonly TileLevel[] = [
-  { size: 128, f: 2, eps: 1.2, from: 260 },
-  { size: 256, f: 4, eps: 2.5, from: 520 },
+  // (Platform 31, after the survey's pictures: nearer than this the coarse land and pieces showed, a softer coast and
+  // flattened towns seen from the survey's height. Out here they are a pixel or two under the far haze.)
+  { size: 128, f: 2, eps: 1.2, from: 600 },
+  { size: 256, f: 4, eps: 2.5, from: 900 },
 ];
 /** Back to the finer level only this much nearer than `from` (no flicker at the line). */
 export const LEVEL_HYSTERESIS = 0.9;
@@ -282,7 +284,7 @@ export function tileMesh(terrain: Terrain, x0: number, z0: number, level: TileLe
   b.box([x0 - o, SEA_Y, z0 - o], [x1 + o, SEA_Y, z1 + o], { only: ['top'] });
   for (const c of chunks) emitSlab(b, c);
   // The pieces, decimated as the land is: each f × f block that holds any is one box over as much of the block as its
-  // pieces cover (a spire stays thin), as high as their columns are on average, in the tallest piece's colour and
+  // pieces cover (a spire stays thin), as high as the tallest of them, in the tallest piece's colour and
   // lines; full blocks alike along a row are one box.
   const s = new MeshBuilder({ ink: 'far' });
   const colTop = new Map<number, number>(), colBase = new Map<number, number>(), colWho = new Map<number, Structure>();
@@ -323,7 +325,7 @@ export function tileMesh(terrain: Terrain, x0: number, z0: number, level: TileLe
         continue;
       }
       s.setColor(rampColor(st.kind, st.color)).setPattern(PATTERN.none).setInk(st.id);
-      const top = sy[k]! / n[k]!;
+      const top = tall[k]!;
       if (n[k] === f * f) {
         let i1 = i;
         while (i1 + 1 < w && n[k + i1 + 1 - i] === f * f && who[k + i1 + 1 - i] === st && sy[k + i1 + 1 - i] === sy[k] && base[k + i1 + 1 - i] === base[k]) i1++;
