@@ -1,0 +1,15 @@
+/* The axe over a tree she may fell, and at its trunk while it chops (./fell.ts; Home 17). Owner: Home. Drawn in the
+   tray's manner (ink, the wobble) with the markers' white halo (Free build's .lc-marker), small; it never takes a
+   click. */
+.lc-axes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.lc-axe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
+}
+.lc-axe[hidden] { display: none; }

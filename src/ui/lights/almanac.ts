@@ -49,6 +49,12 @@ export interface Almanac {
   refresh(): void;
   /** The button pulses (the guide asks her to look in it) or not. */
   call(on: boolean): void;
+  /**
+   * (Home 17) The view is zoomed out: the button steps back (fades, its place kept so the Missions stay put) until the
+   * view comes in again. Derek, 2026-12-18: "The Almanac should get auto-hidden when you zoom out (if opened, the card
+   * stays open)." An open sheet is never closed by it, and keeps its button (the way to close it).
+   */
+  away(on: boolean): void;
   dispose(): void;
 }
 
@@ -260,6 +266,10 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     },
     call(on) {
       if (button.classList.contains('lc-almanac-call') !== on) button.classList.toggle('lc-almanac-call', on);
+    },
+    away(on) {
+      const want = on && !isOpen;
+      if (button.classList.contains('lc-almanac-away') !== want) button.classList.toggle('lc-almanac-away', want);
     },
     dispose() {
       window.removeEventListener('keydown', onKey, true);

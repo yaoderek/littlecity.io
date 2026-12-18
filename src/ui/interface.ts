@@ -1062,6 +1062,12 @@ export function createInterface(host: InterfaceHost): Interface {
     return pick ? { pick, ctx: { world: game.world, terrain: game.terrain, kinds: game.shape.kinds, rayDir: ray.dir } } : null;
   };
 
+  /** Empire (Home 17): what a click at (x, y) picks, trees and all: the axe's tree under the pointer (./lights/fell.ts). */
+  const treePick = (x: number, y: number): { cell: CellKey | null; point: [number, number, number] } | null => {
+    const seen = look(x, y, game.world, false);
+    return seen ? { cell: seen.pick.hit === 'block' ? seen.pick.cell : null, point: [seen.pick.point[0], seen.pick.point[1], seen.pick.point[2]] } : null;
+  };
+
   const refuse = (reason: string, x: number, y: number): void => {
     // Empire on the one world: Blocks or gold refused it (./lights/gate.ts), shown its own way.
     if (lightsUi?.showRefusal(x, y) || reason === kit?.LIGHTS_REFUSED) return;
@@ -1546,6 +1552,8 @@ export function createInterface(host: InterfaceHost): Interface {
         }
         return;
       }
+      // Empire (Home 17): nothing in hand (or Auto), a click on a tree she may fell chops it down with the axe.
+      if (lightsUi?.chop && (tray.state.idle || tray.state.item === 'auto') && lightsUi.chop(x, y, treePick)) return;
       // Empire on the one world: a ripe bubble under the click is gathered, not built on (the town's taps).
       if (lightsUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
         if (lightsUi.tap(view.stage, view.screenToRay(x, y))) return;
@@ -1595,7 +1603,7 @@ export function createInterface(host: InterfaceHost): Interface {
       // reaches here. Over the flat map nothing is aimed at, so nothing is erased.
       if (dismissing || hudHidden || nav?.charting) return;
       if (growth.active) return growth.skip();
-      // Empire (Slice 04f): a right click on a tree fells it for a Block, whatever is in hand (the Axe is gone).
+      // Empire (Sea 29): a right click on a ship of hers opens her card. (Home 17: trees are chopped by a left click.)
       const seen = look(x, y, game.world, false);
       if (lightsUi?.fell?.(seen?.pick.hit === 'block' ? seen.pick.cell : null, x, y)) return;
       if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
@@ -1639,7 +1647,7 @@ export function createInterface(host: InterfaceHost): Interface {
       // (Over the flat map nothing is aimed at: the island under it is hidden.)
       if (nav?.charting) return sink.hoverEnd();
       hoverAt = { x, y };
-      lightsUi?.hover(x, y);
+      lightsUi?.hover(x, y, treePick);
       if (handHeld()) canvas.style.cursor = hand.hover(x, y) ? 'grab' : '';
       ghostPace.want();
     },
