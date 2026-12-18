@@ -12,6 +12,7 @@
 // (layMarks, markAt: tested in Node); the drawing needs a document and is made on first use.
 
 import * as THREE from 'three';
+import { stillScene } from './still-scene';
 
 /** What a mark is drawn as. */
 // (Nations, Stage 5a: 'fort' a nation's fort once explored, 'fort-taken' one the player took; 'sails' an assault's
@@ -500,7 +501,7 @@ export function createMapMarks(): MapMarksDraw {
   });
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
-  const scene = new THREE.Scene().add(mesh);
+  const scene = stillScene().add(mesh);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   let laidNow: LaidMark[] = [];
   let shownAlpha = 0;

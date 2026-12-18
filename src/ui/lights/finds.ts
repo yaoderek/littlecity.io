@@ -37,6 +37,11 @@ import { goldText } from './words';
 import '@/life/lights/sea/sea.css';
 import './finds.css';
 
+/** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
+function hide(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
 /** What the shell hands the interface of the finds (src/app/main.ts). */
 export interface FindsSource {
   /** The world plan's finds (`findsFromPlan(plan)`). */
@@ -213,7 +218,7 @@ export function createFindsUi(o: {
   const pills = el('div', { class: 'lc-find-pills' });
   // (Lighthouses 04: the chain's own ink over the map's towers: the rings, their gold, the Great one.)
   const chain = el('div', { class: 'lc-chain-marks', attrs: { 'data-ui': 'chain-marks' } });
-  chain.hidden = true;
+  hide(chain, true);
   root.append(chain, pins, pills, names);
 
   // ── Found! ─────────────────────────────────────────────────────────────
@@ -279,7 +284,7 @@ export function createFindsUi(o: {
     const left = Math.min(Math.max(8, tx), Math.max(8, W - nw - 8));
     const topPx = Math.min(Math.max(96, ty), Math.max(96, H - nh - 120));
     w.node.style.transform = `translate(${left.toFixed(0)}px, ${topPx.toFixed(0)}px)`;
-    w.leader.hidden = off;
+    hide(w.leader, off);
     if (!off) {
       const ex = side > 0 ? left : left + nw, ey = topPx + nh - 4;
       const len = Math.hypot(ex - x, ey - y);
@@ -462,7 +467,7 @@ export function createFindsUi(o: {
         chainIn = 0.3;
         readChain();
       }
-      chain.hidden = !map;
+      hide(chain, !map);
       if (map) drawChain();
       // Names, beside their finds, for three seconds, one at a time.
       nextName(dt);
@@ -483,10 +488,10 @@ export function createFindsUi(o: {
       });
       writing.forEach((w, i) => placeName(w, at.slice(0, i).filter((p) => Math.hypot(p[0] - at[i]![0], p[1] - at[i]![1]) < 160).length));
       // (On the map a find is its mark and its name: no pill stands over it.)
-      pills.hidden = map;
+      hide(pills, map);
       if (!map) drawPills();
       // The pins, on the map only.
-      pins.hidden = !map || !PINS_IN_DOM;
+      hide(pins, !map || !PINS_IN_DOM);
       if (!pins.hidden) {
         syncPins(marksOf(host));
         for (const [id, n] of pinNodes) {
@@ -512,14 +517,14 @@ export function createFindsUi(o: {
       if (!f || !findName(f, false)) return;
       open = id;
       cardKey = '';
-      card.hidden = false;
+      hide(card, false);
       fill(f);
       placeCard(f);
     },
     close() {
       if (!open) return false;
       open = null;
-      card.hidden = true;
+      hide(card, true);
       return true;
     },
     debug: () => ({ card: open, names: writing.map((w) => w.id), pins: pinNodes.size, chain: chainList.map((m) => ({ id: m.id, role: m.role, great: m.great, gold: m.gold })) }),

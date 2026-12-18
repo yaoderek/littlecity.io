@@ -500,11 +500,12 @@ export function createShipyardUi(o: {
   const place = (): void => {
     const at = anchor();
     if (!at) {
-      card.classList.remove('lc-trade-card-beside');
-      card.style.transform = '';
+      // (Platform 31) Asked every frame: the page written only when it changes (toggle with a side writes nothing then).
+      card.classList.toggle('lc-trade-card-beside', false);
+      if (card.style.transform) card.style.transform = '';
       return;
     }
-    card.classList.add('lc-trade-card-beside');
+    card.classList.toggle('lc-trade-card-beside', true);
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
     const off = 48;
     const W = root.clientWidth || window.innerWidth;

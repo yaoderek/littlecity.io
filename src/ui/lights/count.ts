@@ -20,6 +20,11 @@ import type { Empire } from './api';
 import { goalWords, goldText, rateText } from './words';
 import './lights.css';
 
+/** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
+function setHidden(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
 /** A coin, drawn in ink like the tray's icons. */
 export const COIN = `<svg class="lc-coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="#f2c14e" stroke="currentColor" stroke-width="1.8"/><path d="M9.2 9.6c0-1.3 1.2-2 2.8-2s2.8.7 2.8 1.9M14.8 14.4c0 1.3-1.2 2-2.8 2s-2.8-.7-2.8-1.9M12 6v12" fill="none" stroke="#9a6a12" stroke-width="1.4" stroke-linecap="round"/></svg>`;
 
@@ -129,13 +134,13 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       // Chapter 1: the goal in one line, in the count's place.
       const now = performance.now();
       const opening = e.chapter <= 1;
-      numbers.hidden = opening;
+      setHidden(numbers, opening);
       // (Mend 13: a chapter that cannot be played yet in this build has no goal to show.)
       // (Guide, marked: the goal line is always there, in every chapter: it is the way to "what now?". When
       // the goal moves on it comes in afresh, as it used to peek.)
       // (Home 04: before the first roof is up nothing is on the screen but the note, the bar and the Blocks.)
       const showGoal = !onMap && (opts.playable?.(e.chapter) ?? true) && !(opening && e.homes === 0);
-      goal.hidden = !showGoal;
+      setHidden(goal, !showGoal);
       const fresh = !opening && now < peekUntil;
       if (fresh !== peeking) {
         peeking = fresh;
@@ -160,7 +165,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       }
       const goldOn = goldHere(e);
       if (gold.hidden === goldOn) {
-        gold.hidden = !goldOn;
+        setHidden(gold, !goldOn);
         // (It comes in with what is there: the first coin is not counted up from nothing behind a hidden count.)
         if (goldOn) gold.classList.add('lc-gold-came');
       }

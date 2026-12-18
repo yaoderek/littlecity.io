@@ -11,9 +11,6 @@ const behaviourModules = import.meta.glob('/src/life/**/*.behaviour.ts', { eager
 // (Platform 18) The Empire's own systems (src/life/lights) are not in Free build's first load: they are fetched with
 // the content's drawings by the Empire's boot (loadContentShows). In Free build there is no Empire for them to run.
 const systemModules = import.meta.glob(['/src/life/**/*.system.ts', '!/src/life/lights/**'], { eager: true });
-const empireSystemModules = import.meta.glob('/src/life/lights/**/*.system.ts');
-// Lazy: each content's drawing is its own chunk.
-const showModules = import.meta.glob('/src/life/**/*.show.ts');
 let shows: Record<string, unknown> = {};
 let showing: Promise<void> | null = null;
 
@@ -54,10 +51,9 @@ export function allSystems(): readonly System[] {
  */
 export function loadContentShows(): Promise<void> {
   return (showing ??= (async () => {
-    const lazy = { ...empireSystemModules, ...showModules };
-    const files = Object.keys(lazy).sort();
-    const mods = await Promise.all(files.map((f) => lazy[f]!()));
-    shows = Object.fromEntries(files.map((f, i) => [f, mods[i]]));
+    // (Platform 31) All of them in one module, one fetch (./content-all.ts), not a file each.
+    const all = (await import('./content-all')).default;
+    shows = Object.fromEntries(Object.keys(all).sort().map((f) => [f, all[f]]));
     systems = null;
   })());
 }

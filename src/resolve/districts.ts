@@ -92,6 +92,19 @@ export interface DressFocus {
   dressNear?: number;
   /** (Platform 14e) With lazyShapes: worked out at once within this of the focus (columns; SHAPE_NEAR when not given). */
   shapeNear?: number;
+  /**
+   * (Platform 31) While this says so (the builder's view zoomed out to the world's tiles), no dressed district lets
+   * its dressing go however far the focus moves: they go once it says no again.
+   */
+  hold?(): boolean;
+  /**
+   * (Platform 31) With lazyShapes: a district beyond SHAPE_NEAR has its shape worked out after the start only once
+   * this says it can be seen (its land seen or near what is, a wonder that shows through the cloud): what lies under
+   * unexplored cloud waits until she comes near it. Asked again for one not yet wanted when `wantedVersion` changes.
+   * Without it every district is worked out, as before.
+   */
+  wanted?(box: readonly [number, number, number, number]): boolean;
+  wantedVersion?(): number;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -260,6 +273,9 @@ interface Waiting {
   done: Part | null;
   /** Its place in the world's list of districts (the joined shape keeps that order). */
   rank: number;
+  /** (Platform 31) Whether DressFocus.wanted said it can be seen, and at which wantedVersion it was asked. */
+  wanted?: boolean;
+  wantedAt?: number;
 }
 
 interface Part {
@@ -432,19 +448,40 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    * nearest to the focus first. Hands them on, as a new shape of the same world with the same dressing, once
    * SHAPE_BATCH are done, the last is done, or one done is within SHAPE_NEAR of where she is now.
    */
+  /** (Platform 31) The last growShapes found no district waiting that can be seen (DressFocus.wanted). */
+  let shapesSettled = false;
   const growShapes = (focus: { x: number; z: number } | null): { shape: ShapePlan; dressing: DressingPlan } | null => {
     if (!shape) return null;
     const slice = focusOf()?.slice;
     const until = slice ? slice.now() + slice.ms : 0;
     let near = false;
+    let seenAll = false;
+    shapesSettled = false;
+    const df = focusOf();
+    const wv = df?.wantedVersion?.() ?? 0;
+    /** (Platform 31) A district that can be seen (see DressFocus.wanted), or within SHAPE_NEAR, or begun. */
+    const seeable = (x: Waiting, d: number): boolean => {
+      if (!df?.wanted || d <= SHAPE_NEAR || x.steps || x.done) return true;
+      if (x.wanted) return true;
+      if (x.wantedAt !== wv) {
+        x.wantedAt = wv;
+        x.wanted = df.wanted(x.spec.box);
+      }
+      return x.wanted === true;
+    };
     for (;;) {
       let w: Waiting | null = null;
       let wd = Infinity;
       for (const x of waiting.values()) {
         const d = focus ? boxDistance(x.spec.box, focus.x, focus.z) : 0;
-        if (d < wd) [w, wd] = [x, d];
+        if (d < wd && seeable(x, d)) [w, wd] = [x, d];
       }
-      if (!w) break;
+      if (!w) {
+        // (Platform 31) None left that can be seen: those done so far go now, as the last would have.
+        shapesSettled = grown.length === 0;
+        seenAll = true;
+        break;
+      }
       if (!w.done) {
         const [x0, z0, x1, z1] = w.spec.box;
         w.steps ??= resolveShapeSteps(w.world, w.terrain, opts);
@@ -465,7 +502,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (wd <= SHAPE_NEAR) near = true;
       if (grown.length >= SHAPE_BATCH || !slice || slice.now() >= until) break;
     }
-    if (grown.length === 0 || (!near && waiting.size > 0 && grown.length < SHAPE_BATCH)) return null;
+    if (grown.length === 0 || (!near && !seenAll && waiting.size > 0 && grown.length < SHAPE_BATCH)) return null;
     const world = shape.world;
     const next = [...order, ...grown].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
     // (One lent dressed brings its dressing; the next polls let it go if it is far.)
@@ -527,13 +564,14 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       // A new shape dresses all it wants at once (the rules read it); a district she comes near, one a call, or
       // a slice of one a call (DressFocus.slice), the nearest first.
       const fresh = dressed !== version;
+      const holding = df?.hold?.() ?? false;
       let changed = false;
       let near: Part | null = null;
       let nearD = Infinity;
       for (const p of order) {
         const d = focus ? boxDistance(p.spec.box, focus.x, focus.z) : 0;
         if (p.dressing) {
-          if (d > DRESS_DROP && !kept(p)) {
+          if (d > DRESS_DROP && !holding && !kept(p)) {
             p.dressing = null;
             changed = true;
           }
@@ -585,7 +623,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (grew) return grew;
       }
       if (!fresh && !changed) {
-        if (!warmed && focus && !near && !working && waiting.size === 0 && grown.length === 0) {
+        if (!warmed && focus && !near && !working && (waiting.size === 0 || shapesSettled) && grown.length === 0) {
           warming ??= warmIslandSteps(shape.world, base);
           if (warming.next().done) {
             warmed = true;

@@ -1231,6 +1231,19 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     sync(nextShape, _dressing, calls) {
       const changed = nextShape !== shape;
       shape = nextShape;
+      // (Platform 31) Nothing calling and nothing afloat: no berth to find (finding them is the whole world's facts: a
+      // fifth of a second at an Empire's start). The fields are let go, as for a sea that changed.
+      if (calls.length === 0 && ships.length === 0 && passers.length === 0 && barges.length === 0) {
+        if (changed) {
+          lastSea = null;
+          lastBerths = '';
+          fields.clear();
+          checkPiles(nextShape);
+        }
+        // (As the full sync does: a town opened, so a port built later sees its ships come in, not appear moored.)
+        opened = true;
+        return;
+      }
       const berths = findBerths(nextShape.facts);
       // (Perf, Lights: what a ship plans and checks against is the sea's obstacles, the small boats' moorings
       // and the berths. A house placed ashore changes none of them: the fields stand, and the ships are not
