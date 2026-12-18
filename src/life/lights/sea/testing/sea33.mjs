@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window, document, setTimeout, clearTimeout, requestAnimationFrame */
+/* global process, console, window, document, setTimeout, clearTimeout, requestAnimationFrame, performance */
 // (Sea 33) Sail anywhere, the lane she clears and a town lit by her hail, in the BUILT game, with pictures.
 //
 //   tools/turn.sh gpu node src/life/lights/sea/testing/sea33.mjs --dist .context/sea-33/dist --out .context/sea-33/now
