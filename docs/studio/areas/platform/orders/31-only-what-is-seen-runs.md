@@ -48,6 +48,31 @@ tolerance; terrain meshes and structure silhouettes decimated: fewer vertices th
 buffer), cache them per tile, and draw them with WebGL; only the tiles in view at the level for the zoom, finer near,
 coarser far, rebuilt only where the world changed. Image tiles are fine for the farthest levels.
 
+## Addendum 2 from Derek (2026-12-18): his performance notes, the plan and the measures
+His notes are `docs/studio/areas/platform/derek-perf-notes-2026-12-18.md` (lights/main; a copy in this workspace as
+`derek-perf-notes.md`). The census, the minimum-running rule and the vector tiles above stay; his milestones are the plan
+and his targets the measures, and the Result reports against them.
+- **First priority**: the player can move the camera or place a house while the rest of the archipelago loads. Two
+  milestones measured apart: **world visible** (recognisable terrain drawn) and **first responsive action** (steering
+  in survey mode; a valid house placed and seen in build mode). `performance.mark/measure` round module loading, world
+  generation, mesh construction, shader setup, buffer uploads, first terrain and first input; main-thread tasks over 50 ms.
+- **Baseline** (his, seed 7 survey, dev build, M4 Max headless, 1280 × 793): cold first draw 3.32 s, loader 3.72 s,
+  longest task 570 ms; repeat visit first draw 1.55 s, loader 1.99 s, tasks 459/575/377 ms; 4× throttled 4.67/6.22 s,
+  longest 1,957 ms; 591 JS resources, 2.19 MB transferred, 5.50 MB decoded.
+- **Targets**: desktop visible < 1 s, input < 2 s, 60 fps; recent phones 1.5 / 3 s, 60 fps aimed; older phones 2 / 4 s, 30 fps.
+- **M1, startup**: marks; compare module graphs; dynamic-import optional systems (raids, rare events, advanced ships,
+  cinematics, dev tools); fewer than 50 critical JS requests and under 1 MB initial compressed JS (experimental, kept if
+  time to interaction improves); init loops split into jobs that yield to input; a 2–4 ms background budget a frame.
+- **M2, stream in the player's order**: survey: ocean, silhouettes, landmarks, light first, flight controls as soon as the
+  overview is usable; normal Empire: the home island first; nearby islands toward the direction of travel; distant ones
+  simplified, refined as they grow on screen, the old mesh kept until the new is ready. Generation to workers (reuse the
+  world-map worker; typed arrays transferred; deterministic per seed and region). Detail by screen size, with hysteresis.
+- **M3, WebGL and quality**: essential shaders first, KHR_parallel_shader_compile before any program status or log;
+  uploads spread; quality profiles (Ultra; High DPR ≤ 1.5; Balanced ≤ 1.25; Performance 1.0 at 30 fps) by sustained frame
+  time, text and controls kept sharp.
+- **M4, repeat visits**: an IndexedDB cache of deterministic terrain, nav and simplified meshes where faster than
+  making them again, apart from saves, bounded and safe to lose.
+
 ## Result
 
 Branch `yaoderek/empire-visible-only-perf` (this Conductor workspace; from `studio/platform/31-minimum` at cb79b8cf, whose
