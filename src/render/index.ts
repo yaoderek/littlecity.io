@@ -341,6 +341,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const slots = new SlotTable();
   let slotGeneration = -1;
   let slotTex = new THREE.DataTexture(slots.data, SLOT_WIDTH, slots.rows, THREE.RGBAFormat, THREE.FloatType);
+  /** (Platform 31) The slot texture must go whole at its next upload (new, or most of it changed). */
+  let slotWhole = true;
+  /** three calls this once the slot texture went up (its spans are cleared by three itself). */
+  const slotSent = (): void => {
+    slotWhole = false;
+  };
+  slotTex.onUpdate = slotSent;
   const windData = new Uint8Array(WIND_TEXELS * WIND_TEXELS * 4);
   const windTex = new THREE.DataTexture(windData, WIND_TEXELS, WIND_TEXELS, THREE.RGBAFormat, THREE.UnsignedByteType);
   windTex.minFilter = windTex.magFilter = THREE.LinearFilter;
@@ -2978,10 +2985,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         slotTex.dispose();
         slotTex = new THREE.DataTexture(slots.data, SLOT_WIDTH, slots.rows, THREE.RGBAFormat, THREE.FloatType);
         surfaceUniforms.uSlots.value = slotTex;
+        slotTex.onUpdate = slotSent;
+        slots.takeRanges(() => {});
+        slotWhole = true;
         slots.dirty = true;
       }
       if (slots.dirty) {
         slots.dirty = false;
+        // (Platform 31) Only the slots that changed go to the card (a span a row), not the whole table (512 KB every
+        // frame anything moved). Spans wait for the upload (a frame that draws nothing with the table sends none);
+        // the whole goes when the texture is new, when most rows changed, or when too many spans waited.
+        const spans = slots.takeRanges((start, count) => {
+          if (!slotWhole) slotTex.addUpdateRange(start, count);
+        });
+        if (!spans || slotTex.updateRanges.length > slots.rows * 2) slotWhole = true;
+        if (slotWhole) slotTex.clearUpdateRanges();
         slotTex.needsUpdate = true;
       }
       veil();
