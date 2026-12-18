@@ -90,13 +90,16 @@ export function collectLines(modules: Record<string, unknown>): ContentLines[] {
   return out;
 }
 
+// Lazy: each file is its own chunk, fetched only when the Empire boots.
+const lineModules = import.meta.glob('/src/**/*.lines.ts');
 let loaded: Promise<ContentLines[]> | null = null;
 
 /** Finds every `*.lines.ts` and adds its lines to what `t()` reads (once; later calls wait on the first). */
 export function loadContentLines(): Promise<ContentLines[]> {
   return (loaded ??= (async () => {
-    // (Platform 31) All of them in one module, one fetch (./content-all.ts), not a file each.
-    const found = collectLines((await import('./content-all')).default);
+    const files = Object.keys(lineModules).sort();
+    const mods = await Promise.all(files.map((f) => lineModules[f]!()));
+    const found = collectLines(Object.fromEntries(files.map((f, i) => [f, mods[i]])));
     for (const c of found) addLines(c.byLang);
     return found;
   })());

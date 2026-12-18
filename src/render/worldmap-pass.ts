@@ -6,7 +6,6 @@
 // flatFade, timed); once it covers everything the world is not drawn.
 
 import * as THREE from 'three';
-import { stillScene } from './still-scene';
 import { SEA_Y } from '@/core/grid';
 import { MIST_GLSL, SEEN_SEA } from './mist';
 import { screenVertex } from './shaders/composite';
@@ -175,7 +174,7 @@ export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture)
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;
-  const scene = stillScene().add(mesh);
+  const scene = new THREE.Scene().add(mesh);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   /** Uploads what was painted: all of it, or (a change) only its rows' spans. */
   const upload = (px: Uint8ClampedArray, size: number, rect: [number, number, number, number] | null): void => {

@@ -116,8 +116,6 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   disc.className = 'lc-helm-chart-disc';
   const map = document.createElement('canvas');
   map.className = 'lc-helm-chart-map';
-  /** (Platform 31) The picture's transform as last written. */
-  let mapTransform = '';
   map.style.width = map.style.height = `${P}px`;
   map.style.left = map.style.top = `${(S - P) / 2}px`;
   const marks = document.createElement('canvas');
@@ -193,11 +191,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, S, S);
     // The painting slides and turns under the rim (a transform: nothing is painted again for it).
-    if (painted) {
-      // (Platform 31) Written only when it moved (at anchor, or the view held still, it does not).
-      const tf = pictureTransform(painted.x, painted.z, her.x, her.z, yaw) + (flipped ? ' scaleY(-1)' : '');
-      if (tf !== mapTransform) map.style.transform = mapTransform = tf;
-    }
+    if (painted) map.style.transform = pictureTransform(painted.x, painted.z, her.x, her.z, yaw) + (flipped ? ' scaleY(-1)' : '');
     const at = (x: number, z: number): [number, number] => {
       const [sx, sy] = onChart(x - her.x, z - her.z, yaw);
       return [R + sx, R + sy];

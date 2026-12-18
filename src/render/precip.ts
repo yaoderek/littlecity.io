@@ -5,7 +5,6 @@
 // and snow, while one turns into the other); none at all under a dry sky.
 
 import * as THREE from 'three';
-import { stillScene } from './still-scene';
 import { WEATHER } from '@/style/season';
 import { PALETTE } from '@/style/palette';
 import { parseColor } from '@/gen/mesh';
@@ -92,7 +91,7 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
   for (let i = 0; i < ids.length; i++) ids[i] = i;
   geometry.setAttribute('position', new THREE.BufferAttribute(ids, 1));
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
-  const scene = stillScene();
+  const scene = new THREE.Scene();
   const make = (snow: boolean) => {
     const u = {
       ...shared,

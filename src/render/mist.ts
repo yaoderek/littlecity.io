@@ -217,8 +217,7 @@ export function edgeAt(field: Uint8Array, size: number, x: number, z: number): n
  * The field the view uploads (RGBA bytes, size × size, row-major like the mask): r the light's edge
  * (edgeDistance, about 128), g seen, b the lamplight.
  */
-/** The field made over the whole map (mistField's own way, and its reference in the tests). */
-export function mistFieldWhole(size: number, bytes: Uint8Array): Uint8Array {
+export function mistField(size: number, bytes: Uint8Array): Uint8Array {
   const clearOf = new Uint8Array(size * size), seen = new Float32Array(size * size);
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
@@ -350,34 +349,6 @@ function blurRect(f: Float32Array, w: number, h: number, r: number): void {
       }
     }
   }
-}
-
-/**
- * The mist's field for a mask: per column, r the light's edge (edgeDistance), g what is explored, b the glow, a the clear
- * columns. (Platform 31) Made only round what the mask holds (the rest of the map is the field of nothing seen, the
- * same texel everywhere: mistFieldPatch from it), not over the whole chart: a new Empire's first field was 130 ms of
- * its first frame. The same bytes as mistFieldWhole.
- */
-export function mistField(size: number, bytes: Uint8Array): Uint8Array {
-  let any = false;
-  for (let i = 0; i < bytes.length && !any; i++) if (bytes[i]) any = true;
-  const empty = new Uint8Array(size * size * 4);
-  // (Four bytes at a time, in the page's own byte order.)
-  new Uint32Array(empty.buffer).fill(new Uint32Array(emptyTexel(size).slice().buffer)[0]!);
-  if (!any) return empty;
-  return mistFieldPatch(size, bytes, new Uint8Array(size * size), empty);
-}
-
-/** The field's texel where nothing is seen or clear for a long way (worked out once a size, on a small map). */
-const emptyTexels = new Map<number, Uint8Array>();
-function emptyTexel(size: number): Uint8Array {
-  let t = emptyTexels.get(size);
-  if (!t) {
-    // (The world's misty edge scales only what is seen: with nothing seen every texel is the same.)
-    const n = Math.min(size, 4 * REACH);
-    emptyTexels.set(size, (t = mistFieldWhole(n, new Uint8Array(n * n)).slice((Math.floor(n / 2) * n + Math.floor(n / 2)) * 4, (Math.floor(n / 2) * n + Math.floor(n / 2)) * 4 + 4)));
-  }
-  return t;
 }
 
 /** Columns past which the light's edge is held at its limit (edgeDistance's cap): a change reaches no further. */

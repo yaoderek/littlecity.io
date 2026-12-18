@@ -92,11 +92,6 @@ import { chartSource } from './chart/source';
 import './sea.css';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 
-/** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
-function hide(el: HTMLElement, hidden: boolean): void {
-  if (el.hidden !== hidden) el.hidden = hidden;
-}
-
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
 const MAP_ZOOM = 0.5;
 
@@ -864,7 +859,7 @@ export function startSea(host: SeaHost): Sea {
   // The relighting settler's lantern: a warm point that never shrinks under 10 pixels, so he is followed.
   const torch = document.createElement('div');
   torch.className = 'lc-sea-torch';
-  hide(torch, true);
+  torch.hidden = true;
   layer.appendChild(torch);
   // At the helm, the one thing in reach: a ring drawn on the water round it (through the helm's eye) and one
   // word above it, in the sea's paper; the ring swells once as it comes to a thing.
@@ -910,7 +905,7 @@ export function startSea(host: SeaHost): Sea {
   const cross = document.createElement('div');
   cross.className = 'lc-sea-cross';
   cross.dataset.ui = 'sea-cross';
-  hide(cross, true);
+  cross.hidden = true;
   cross.innerHTML = '<svg viewBox="-9 -9 18 18"><path class="lc-sea-cross-under" d="M-6 0H-2M2 0H6M0 -6V-2M0 2V6"/><path class="lc-sea-cross-line" d="M-6 0H-2M2 0H6M0 -6V-2M0 2V6"/></svg>';
   layer.appendChild(cross);
   /** What the circle drew last (for pictures and tests): where, how big, how far loaded (1: loaded), at the reach. */
@@ -1029,7 +1024,7 @@ export function startSea(host: SeaHost): Sea {
   const edgeMark = document.createElement('div');
   edgeMark.className = 'lc-sea-edge';
   edgeMark.dataset.ui = 'sea-edge';
-  hide(edgeMark, true);
+  edgeMark.hidden = true;
   const edgeSvg = document.createElementNS(NS, 'svg');
   edgeSvg.setAttribute('viewBox', '-13 -13 26 26');
   const edgePath = document.createElementNS(NS, 'path');
@@ -1136,7 +1131,7 @@ export function startSea(host: SeaHost): Sea {
   };
   const place = (b: Bubble, at: { x: number; y: number; z: number } | null, on: boolean, top = -40, lift = 0, screen: readonly [number, number] | null = null): void => {
     if (!on || !at) {
-      hide(b.el, true);
+      b.el.hidden = true;
       return;
     }
     // (`screen`: stood there on the screen instead, canvas pixels.)
@@ -1145,11 +1140,11 @@ export function startSea(host: SeaHost): Sea {
     const y = Math.max(y0, top) - lift;
     const r = view.canvas.getBoundingClientRect();
     if (x < -40 || y0 < -40 || x > r.width + 40 || y > r.height + 40) {
-      hide(b.el, true);
+      b.el.hidden = true;
       return;
     }
     if (b.el.hidden) {
-      hide(b.el, false);
+      b.el.hidden = false;
       b.el.classList.remove('lc-act-in');
       void b.el.offsetWidth;
       b.el.classList.add('lc-act-in');
@@ -1273,13 +1268,13 @@ export function startSea(host: SeaHost): Sea {
   const placeWonderTag = (): void => {
     const at = host.jobs.frame.active === 'helm' ? helmTarget.wonder(voyage.boat.x, voyage.boat.z) : null;
     if (!at || helm.showing()) {
-      hide(wonderTag, true);
+      wonderTag.hidden = true;
       return;
     }
     if (wonderTagFor !== at.name) tagWords(wonderTag, '', (wonderTagFor = at.name));
     const [sx, sy] = view.worldToScreen([at.x, at.top + 2, at.z]);
     const W0 = view.canvas.clientWidth, H0 = view.canvas.clientHeight;
-    hide(wonderTag, false);
+    wonderTag.hidden = false;
     wonderTag.style.transform = `translate(${Math.round(Math.max(60, Math.min(W0 - 60, sx)))}px, ${Math.round(Math.max(96, Math.min(H0 - 140, sy)))}px)`;
   };
   // At the helm the frame's caption holds up each find's name as it comes out of the mist.
@@ -1291,7 +1286,7 @@ export function startSea(host: SeaHost): Sea {
     el.className = 'lc-sea-name';
     el.dataset.ui = 'sea-name';
     el.textContent = lighthouseName(empire, q.id) ?? findName(q);
-    hide(el, true);
+    el.hidden = true;
     layer.appendChild(el);
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
@@ -1486,7 +1481,7 @@ export function startSea(host: SeaHost): Sea {
           const at = { x: gunAt.x, y: gunAt.y + 0.5, z: gunAt.z };
           const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
           stood.push({ tag: { el: gunEl, key: 'gun' }, at, sx, sy, wide: gunEl.offsetWidth || 120, tall: gunEl.offsetHeight || 26 });
-        } else hide(gunEl, true);
+        } else gunEl.hidden = true;
       }
       if (gunEl && (gunEl.hidden || gunEl.dataset.stand !== 'pier')) drawnSpot.delete(gunEl);
       if (stood.length > 0) {
@@ -1594,7 +1589,7 @@ export function startSea(host: SeaHost): Sea {
         fightFiring = foes.filter((f) => f.firing).map((f) => f.id);
         fightMark = mark ? mark.id : null;
         if (mark && fightMark) edgeMark.style.transform = `translate(${Math.round(mark.at.x)}px, ${Math.round(mark.at.y)}px) rotate(${mark.at.turn.toFixed(1)}deg)`;
-        hide(edgeMark, !fightMark);
+        edgeMark.hidden = !fightMark;
       } else {
         fight.reset();
         fightOn = null;
@@ -1603,7 +1598,7 @@ export function startSea(host: SeaHost): Sea {
         fightSecond = { id: null, quiet: 0 };
         fightMark = null;
         fightFiring = [];
-        hide(edgeMark, true);
+        edgeMark.hidden = true;
       }
       turnback.step(atHelm && voyage.helm ? voyage : null);
       const hidden: boolean[] = [];
@@ -1626,24 +1621,24 @@ export function startSea(host: SeaHost): Sea {
         // (Kept on the screen: under the top's bar, inside the sides.)
         if (sp) {
           if (wordB.el.hidden) {
-            hide(wordB.el, false);
+            wordB.el.hidden = false;
             wordB.el.classList.remove('lc-act-in');
             void wordB.el.offsetWidth;
             wordB.el.classList.add('lc-act-in');
           }
           const half = wordB.el.offsetWidth / 2 + 8;
           wordB.el.style.transform = `translate(${Math.round(Math.max(half, Math.min(W() - half, sp[0])))}px, ${Math.round(Math.max(96, sp[1]))}px)`;
-        } else hide(wordB.el, true);
+        } else wordB.el.hidden = true;
       } else {
         ringSvg.style.display = 'none';
-        hide(wordB.el, true);
+        wordB.el.hidden = true;
       }
       ringWas = cur && pts ? cur.target.id : null;
       drawAim(eye, helming && !!voyage.helm, dt);
       mortarAim.draw(eye, helming && !!voyage.helm && !touch, eye && helming ? mortarTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
-      hide(cross, !cc);
+      cross.hidden = !cc;
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
@@ -1660,16 +1655,16 @@ export function startSea(host: SeaHost): Sea {
         // (Its four seconds begin as it is first shown; a name off the screen is not written at all.)
         if (sp && sp[0] > 60 && sp[0] < W() - 60 && sp[1] > 110 && sp[1] < H() - 80) {
           if (n.el.hidden) n.age = 0;
-          hide(n.el, false);
+          n.el.hidden = false;
           n.el.style.transform = `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)`;
         } else if (!n.el.hidden) n.el.style.transform = sp ? `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)` : n.el.style.transform;
       }
       const tp = torchAt(view.stage);
       if (tp && host.jobs.frame.active === null && !view.getEyeCamera()) {
         const [x, y] = view.worldToScreen([tp.x, tp.y, tp.z]);
-        hide(torch, false);
+        torch.hidden = false;
         torch.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-      } else hide(torch, true);
+      } else torch.hidden = true;
       // The boat's lamp at a helm: its pool as wide as her lamp is long. (Sea 25: only at a helm, where the dark water
       // round her is her lamp's warning; left, what she explored is the light lane of explored sea, render/mist.ts
       // SEEN_SEA, and a boat lying out of the helm is not drawn.)

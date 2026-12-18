@@ -263,12 +263,11 @@ export function createTownsUi(o: {
     const at = anchor();
     if (!at) {
       // Nowhere to stand beside: where the other small cards are, under the count.
-      // (Platform 31) Asked every frame: the page written only when it changes (toggle with a side writes nothing then).
-      card.classList.toggle('lc-trade-card-beside', false);
-      if (card.style.transform) card.style.transform = '';
+      card.classList.remove('lc-trade-card-beside');
+      card.style.transform = '';
       return;
     }
-    card.classList.toggle('lc-trade-card-beside', true);
+    card.classList.add('lc-trade-card-beside');
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
     if (open === 'trader') {
       // (Neighbours 04) At the side away from her, still: her side of the screen is taken once, when it opens.

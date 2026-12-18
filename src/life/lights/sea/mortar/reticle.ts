@@ -15,11 +15,6 @@ import lines from './mortar.lines';
 import mortar, { MORTAR } from './mortar.rules';
 import './mortar.css';
 
-/** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
-function setHidden(el: HTMLElement, hidden: boolean): void {
-  if (el.hidden !== hidden) el.hidden = hidden;
-}
-
 const NS = 'http://www.w3.org/2000/svg';
 
 export interface MortarReticle {
@@ -66,7 +61,7 @@ export function mountMortarReticle(
   const word = document.createElement('div');
   word.className = 'lc-mortar-word';
   word.dataset.ui = 'mortar-word';
-  setHidden(word, true);
+  word.hidden = true;
   word.textContent = lines.line('mortar.ready');
   layer.appendChild(word);
 
@@ -75,7 +70,7 @@ export function mountMortarReticle(
   let t = 0, firedAt = -9, readyAt = -9, wasLoaded = 1;
   const hide = (): void => {
     svg.style.display = 'none';
-    setHidden(word, true);
+    word.hidden = true;
     last = null;
   };
   const circle = (x: number, z: number, r: number, a0: number, sweep: number, n: number): [number, number][] =>
@@ -136,7 +131,7 @@ export function mountMortarReticle(
       svg.style.display = 'block';
       // The words under the circle while it is ready: how to fire it.
       const below = o.toScreen(eye, [a.x - Math.cos(far) * R * 1.05, gy, a.z - Math.sin(far) * R * 1.05]);
-      setHidden(word, !ready || !below);
+      word.hidden = !ready || !below;
       if (below && ready) word.style.transform = `translate(${Math.round(below[0])}px, ${Math.round(below[1] + 6)}px) translateX(-50%)`;
       last = { x: a.x, z: a.z, loaded: part, held: a.held, near: a.near };
     },

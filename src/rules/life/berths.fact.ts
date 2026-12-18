@@ -115,13 +115,10 @@ function portFaces(f: Facts): Map<number, { port: number; side: Dir4 }> {
 }
 
 /** Quay columns: a dock at sea level, or a quay wall's low cell. Value: the level people stand on (+1), 0 if none. */
-function quayColumns(f: Facts, touched: number[] = []): Uint8Array {
+function quayColumns(f: Facts): Uint8Array {
   const q = new Uint8Array(SIZE_X * SIZE_Z);
   for (const [c, k] of f.kinds) {
-    if (k !== 'dock' || keyY(c) !== 0) continue;
-    const i = columnIndex(keyX(c), keyZ(c));
-    q[i] = 2;
-    touched.push(i);
+    if (k === 'dock' && keyY(c) === 0) q[columnIndex(keyX(c), keyZ(c))] = 2;
   }
   if (f.shapeReady) {
     for (const [id, r] of f.shape.roles) {
@@ -132,7 +129,6 @@ function quayColumns(f: Facts, touched: number[] = []): Uint8Array {
         if (keyY(c) > 1 || f.kinds.has(key(keyX(c), keyY(c) + 1, keyZ(c)))) continue;
         const i = columnIndex(keyX(c), keyZ(c));
         q[i] = Math.max(q[i]!, keyY(c) + 2);
-        touched.push(i);
       }
     }
     // A shipyard's docks are its slip and its working decks (R-D05): no ship berths alongside them.
@@ -162,29 +158,18 @@ export const berths = joinable(
 );
 
 function berthsOf(f: Facts): Berth[] {
-  // (Platform 31) The quay's rows and columns from the columns it set, not a walk over the whole chart for each district
-  // (most of a district's million columns are open sea): the same rows, a fifth of a second less at an Empire's start.
-  const touched: number[] = [];
-  const quay = quayColumns(f, touched);
+  const quay = quayColumns(f);
   const quayRows = new Uint8Array(SIZE_Z), quayCols = new Uint8Array(SIZE_X);
-  for (const i of touched) {
+  for (let i = 0; i < quay.length; i++) {
     if (!quay[i]) continue;
     quayRows[(i / SIZE_X) | 0] = 1;
     quayCols[i % SIZE_X] = 1;
   }
   if (!quayRows.includes(1)) return [];
   const ports = portFaces(f);
-  // (Platform 31) The water's obstacles asked column by column (land, or anything standing in it), not a mask of the
-  // whole chart made for each district with a quay: the same answers, a fifth of a second less at an Empire's start.
-  const standing = new Set<number>();
-  for (const k of f.kinds.keys()) standing.add(columnIndex(keyX(k), keyZ(k)));
-  const height = f.terrain.height;
+  const blocked = obstacleColumns(f.terrain, f.kinds);
   const W = Math.max(1, Math.round(SHIPS.berthWater));
-  const clear = (x: number, z: number): boolean => {
-    if (!inColumnBounds(x, z)) return false;
-    const i = columnIndex(x, z);
-    return height[i] === 0 && !standing.has(i);
-  };
+  const clear = (x: number, z: number): boolean => inColumnBounds(x, z) && blocked[columnIndex(x, z)] === 0;
   const out: Berth[] = [];
   for (const side of [0, 1, 2, 3] as Dir4[]) {
     const [ox, oz] = DIR4[side]!;

@@ -40,8 +40,7 @@ import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
 import { nearKeep } from './near-keep';
-import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDING, nearKeyOf, shapeOf, type NearKeep, type Shape, type WorldPlan } from '@/world/big/empire-world';
-import { nearSoon } from './near-soon';
+import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, LANDING, shapeOf, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
@@ -136,55 +135,19 @@ export function goodLanding(seed: number): string[] {
   return landingFaults(g, fire, wreck, roofSpot({ fire, wreck, level, free: (x, z) => !taken.has(columnIndex(x, z)) }));
 }
 
-/** (Platform 31) What `startLights` began for a page's boot: the keeper, and a new Empire's near sea from a worker. */
-let begun: { params: string; now: number; keep: NearKeep | null; seed: number | null; near: Promise<unknown> | null } | null = null;
-
-/** A new Empire's seed as the boot reads it (null: not a new Empire, or a prepared scene). */
-function newSeedOf(params: URLSearchParams, now: number): number | null {
-  const asked = params.get('empire');
-  const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  return asked === 'new' && !ready ? (params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0) : null;
-}
-
-/**
- * (Platform 31, Derek's notes M2) Begun by the page as soon as the Empire's code is here, before the language and the
- * rest are loaded: the chart's geography and a new Empire's near sea are made in workers from then on (a copy kept from
- * an earlier visit is read instead). `bootLights` with the same address and clock takes what was begun.
- */
-export function startLights(params: URLSearchParams, now: number): void {
-  const asked = params.get('empire');
-  if (asked === null || begun) return;
-  const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  void geographySoon();
-  const keep = ready ? null : nearKeep();
-  const seed = newSeedOf(params, now);
-  begun = { params: params.toString(), now, keep, seed, near: seed !== null ? nearUnlessKept(keep, seed, LANDING) : null };
-}
-
-/** (Platform 31) The near sea from a worker, unless a copy is kept (then null: the kept one is read as before). */
-async function nearUnlessKept(keep: NearKeep | null, seed: number, landing: Shape): Promise<unknown> {
-  return keep && keptNear(await keep.get(nearKeyOf(seed, { landing })).catch(() => null)) ? null : nearSoon(seed, { landing });
-}
-
 export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
   // (Platform 17) The chart's geography, the same on every seed, is made in a worker while the near sea is made here.
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
   const geo = geographySoon();
-  const was = begun && begun.params === params.toString() && begun.now === now ? begun : null;
   // (Platform 17b) The near sea as this build made it last time for this seed, if the page kept it (./near-keep.ts).
-  const keep = was ? was.keep : ready ? null : nearKeep();
-  // (Platform 31, Derek's notes M2) A new Empire's near sea is made in a worker (begun by startLights, or from here on),
-  // while the content below is fetched (./near-soon: off the page's thread; a kept copy is taken instead, unasked).
-  const newSeedNow = newSeedOf(params, now);
-  const early = was ? was.near : newSeedNow !== null ? nearUnlessKept(keep, newSeedNow, LANDING) : null;
+  const keep = ready ? null : nearKeep();
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
-  // drawing and lines, fetched here only (each kind one module, ./content-all.ts), before any empire is made or drawn.
+  // drawing and lines, each file its own chunk, fetched here only, before any empire is made or drawn.
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
-  const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> =>
-    generateEmpireWorldSoon(seed, { landing }, geo, keep ?? undefined, seed === newSeedNow && landing === LANDING && early ? early : () => nearSoon(seed, { landing }));
+  const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> => generateEmpireWorldSoon(seed, { landing }, geo, keep ?? undefined);
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     const g = await made(seed, LANDING);

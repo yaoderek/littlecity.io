@@ -195,14 +195,13 @@ export class PriceTag {
    */
   ask(text: string): void {
     const el = this.fill(text);
-    // (Platform 31) Asked every frame on the pier: written once.
-    if (el && el.dataset.stand !== 'pier') el.dataset.stand = 'pier';
+    if (el) el.dataset.stand = 'pier';
   }
 
   show(text: string, x: number, y: number, fly: number, lift: number): void {
     const el = this.fill(text);
     if (!el) return;
-    if (el.dataset.stand !== undefined) delete el.dataset.stand;
+    delete el.dataset.stand;
     if (el.hidden) {
       el.hidden = false;
       el.classList.remove('lc-act-in');
@@ -236,9 +235,8 @@ export class PriceTag {
 
   hide(): void {
     if (!this.el) return;
-    // (Platform 31) Hidden every frame it is not wanted: the page written only when that changes.
-    if (!this.el.hidden) this.el.hidden = true;
-    if (this.el.dataset.stand !== undefined) delete this.el.dataset.stand;
+    this.el.hidden = true;
+    delete this.el.dataset.stand;
   }
 
   release(): void {

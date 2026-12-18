@@ -92,14 +92,6 @@ import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 // The jobs over the empire being played (see syncJobs below).
 import type { EmpireJobs, JobsEmpire } from '@/empire/jobs';
 
-/**
- * (Platform 31, Derek's notes M1) The start's milestones as performance marks (`lc:*`), read by tools/startup.mjs:
- * main (this module running), empire-code, world, view, first-frame, loader. A mark costs nothing to the game.
- */
-const startMark = (name: string): void => void performance.mark(`lc:${name}`);
-startMark('main');
-let firstFrameMarked = false;
-
 function storage(): Storage | null {
   try {
     return window.localStorage;
@@ -129,17 +121,6 @@ async function denseStamps(n: number): Promise<Stamp[]> {
 /** A saved or shared town: on the island its own generator made (World.terrainGen; absent = 1). */
 const townOf = (world: World): GameStart => ({ world, terrain: terrainOf(world) });
 const newSeed = (): number => hash(Date.now() | 0, 'island', Math.floor(Math.random() * 0x7fffffff)) | 0;
-
-// (Platform 31, Derek's notes M2) On an Empire address its code is fetched now, beside the language, and the moment it is
-// here the workers begin the chart and a new Empire's near sea (src/app/lights.ts startLights). The Free game loads none.
-const bootNow = Date.now();
-const lightsMainSoon: Promise<typeof LightsMain> | null =
-  new URLSearchParams(location.search).get('empire') !== null
-    ? import('./lights-main').then((m) => {
-        m.startLights(new URLSearchParams(location.search), bootNow);
-        return m;
-      })
-    : null;
 
 // ── which language (src/i18n) ────────────────────────────────────────────
 // Before anything says a word: ?lang= (a preview), the player's choice in the menu, the browser's languages.
@@ -186,12 +167,10 @@ const debugClock = debug ? createDebugClock() : null;
 const debugOn = debug ? { neverShort: true } : null;
 // Debug: the opening storm is skipped unless the address says otherwise (the panel's switch; the film reads it).
 // (Platform 18) The Empire's code, fetched only on an Empire address (./lights-main.ts): the Free game loads none of it.
-const L: typeof LightsMain | null = lightsMainSoon ? await lightsMainSoon : null;
-if (L) startMark('empire-code');
+const L: typeof LightsMain | null = params.get('empire') !== null ? await import('./lights-main') : null;
 if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${L!.stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
-const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, bootNow, undefined, saveKeyOf(debug)) : null;
-startMark('world');
+const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, Date.now(), undefined, saveKeyOf(debug)) : null;
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
 /** The town on screen, once the game exists (the keeper asks before it does). */
@@ -263,10 +242,6 @@ const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
 });
-startMark('view');
-// (Platform 31, Derek's notes M2) An Empire under its mist shows the home island first: the far chart's silhouettes,
-// under cloud, follow after the first frame (the survey, with no mist, draws them all at once as before).
-if (lightsBoot && !survey) view.farFirst?.(160);
 let signals: TownSignals = createSignals(start.world.seed);
 applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
 // ── Shore (Round A, Derek 2026-12-09): in Empire the sky is never moved by anything the player does. The
@@ -358,14 +333,6 @@ if (lightsBoot && mineNow) {
   setDressFocus({ lazyShapes: true, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
 }
 
-/** (Platform 31) Life's sync after an edit, a few systems a frame (Empire). */
-let editLife: Generator<void, void> | null = null;
-function finishEditLife(): void {
-  if (!editLife) return;
-  while (!editLife.next().done);
-  editLife = null;
-}
-
 const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]) {
@@ -375,12 +342,7 @@ const game = createGame(tiered(start), {
     // Mischief's edits are spread over frames. The player's own (a click, a growth piece) draws what it
     // changed and leaves mischief's waiting rebuilds waiting. Undo, redo, abort and a new town draw all now.
     view.setTown(shape, null, { spread: fromMischief || (landed !== null ? 'waiting' : false) });
-    // (Platform 31) Empire: a piece placed is drawn at once and life follows it over the next frames, a few systems a
-    // frame (as a district handed on does), not all in the click (its whole sync was a fifth of an edit's freeze).
-    // A sync still under way when another comes is finished first.
-    finishEditLife();
-    if (lightsBoot && landed !== null) editLife = life.syncSteps({ shape, dressing: null });
-    else life.sync({ shape, dressing: null });
+    life.sync({ shape, dressing: null });
     townShown(shape, landed !== null);
     for (const e of landed ? [landed, ...(more ?? [])] : []) {
       if (e.type === 'placeBlock') signals.emit('blockLanded', e.cell);
@@ -892,11 +854,7 @@ const START_DRESS_NEAR = 24;
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
 if (lightsBoot && mineNow) {
   const mine = mineNow;
-  // (Platform 31) The far districts worked out after the start are only those that can be seen (src/app/seeable.ts).
-  const seeable = L!.seeableDistricts(survey || !lightsRun ? null : lightsRun.field, () => performance.now());
   setDressFocus({
-    wanted: (box) => seeable.wanted(box),
-    wantedVersion: () => seeable.version(),
     // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
     lazyShapes: true,
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
@@ -908,12 +866,8 @@ if (lightsBoot && mineNow) {
     // (2026-12-15) An eye flying high sees the world as its silhouette: no district is dressed for it (what is
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
-      // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
-      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : DRESS_NEAR;
+      return eyeLift() > 0 ? 0 : !loaderGoneAt ? START_DRESS_NEAR : DRESS_NEAR;
     },
-    // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
-    // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.
-    hold: () => !!view.tiled?.(),
     keepVersion: () => lightsRun?.landMask.version ?? -1,
     keep: (w, [x0, z0, x1, z1]) => {
       if (mine(w)) return true;
@@ -1248,21 +1202,8 @@ const LIFE_SLICE_MS = 5;
 const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(10, 10, 20);
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
-/**
- * (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, the time since the
- * last mark goes to the part named. Nothing is done otherwise.
- */
-let censusAt = 0;
-function census(name: string): void {
-  const c = (globalThis as { __lcCensus?: { part(name: string, ms: number): void } }).__lcCensus;
-  if (!c) return;
-  const t = performance.now();
-  if (name) c.part(name, t - censusAt);
-  censusAt = t;
-}
 function frame(now: number): void {
   frameBegins();
-  census('');
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   frameDrawn(now - last, governor?.level ?? 0);
@@ -1331,7 +1272,6 @@ function frame(now: number): void {
     // (Platform 14b) Empire: districts that only came near (or were let go) reach life, the rules and the
     // interface over the next frames, so no one frame carries it all; their meshes are built a few
     // milliseconds a frame too (the view's drawSeen).
-    finishEditLife();
     if (byDistance && lightsBoot) afterHand = { ready, life: life.syncSteps(ready), settled: true, tell: true };
     else {
       if (byDistance) asSettled(() => life.sync(ready!));
@@ -1381,12 +1321,10 @@ function frame(now: number): void {
     }
     townWork += performance.now() - t0;
   }
-  census('dressing');
   // The survey takes off by itself once the world is dressed.
   if (survey && !surveyStarted && lastReady && ui) surveyStarted = ui.fly.enter() || ui.fly.active;
   // Fly mode moves the eye on real time (it carries on when the town's clock is held).
   ui?.fly.frame(real);
-  census('fly');
   // Flames turn to whichever eye draws: fly mode's while flying (its pitch is above the horizon, the
   // orbit camera's below it).
   const eye = view.getEyeCamera();
@@ -1396,33 +1334,25 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null || held !== null;
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
-  census('cameras');
   lightsRun?.frame(real * speed);
-  census('rules');
   // Platform 10: never short. Every price was paid above; gold and Blocks are topped back up through the rules.
   if (debugOn?.neverShort && lightsRun) keepTopped(lightsRun.empire);
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
-  census('jobs');
   // Voyage owner (Stage 2, marked): the boat sails on real time (the town's clock may be held).
   sea?.frame(Math.min(0.1, real));
-  census('sea');
   // Towns owner (Stage 3, marked): the towns met, the trader's boat by the rules' word.
   towns?.frame(Math.min(0.1, real));
-  census('towns');
   // Nations (Stage 5a, marked): noticing, the moment, their assaults under way.
   nations?.frame(Math.min(0.1, real));
-  census('nations');
   // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
   ships?.frame(Math.min(0.1, real));
-  census('ships');
   shipyardUi?.frame(ships?.onMap ?? false);
   dockUi?.frame(ships?.onMap ?? false, !!lightsRun && L!.atHelm());
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
   if (lightsRun && L!.atHelm() && ui?.el.querySelector('.lc-lights-card:not([hidden])')) closeCards();
   defence?.frame();
-  census('cards+defence');
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -1447,7 +1377,6 @@ function frame(now: number): void {
     const f = lightsRun.field;
     view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}), ...(nations?.marks() ?? {}) });
   }
-  census('mist+marks');
   if (oneWorld || lightsBoot) {
     const cam = view.getCamera();
     const [fx, , fz] = cam.target;
@@ -1458,36 +1387,21 @@ function frame(now: number): void {
     const lift = eyeLift();
     if (lightsBoot && eye && lift > 0) setLifeFocus(eye.eye[0], eye.eye[2], Math.max(0, 120 - lift));
     else setLifeFocus(fx, fz, lightsBoot ? wakeReach(cam) : Infinity);
-    // (Platform 31) Not while the builder's view is zoomed out to the world's tiles: it follows once zoomed back in.
-    if (lastReady && !ready && !held && !afterHand && !view.tiled?.() && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
+    if (lastReady && !ready && !held && !afterHand && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
       syncedAt = [fx, 0, fz];
       const town = { shape: game.shape, dressing: lastReady.dressing };
       // (Platform 14b) Empire: a few systems a frame too (a whole sync was a 30 ms frame as she sailed).
-      finishEditLife();
       if (lightsBoot) afterHand = { ready: town, life: life.syncSteps(town), settled: false, tell: false };
       else life.sync(town);
     }
   }
-  // (Platform 31) Life following the last edit, in what is left of the frame (all of it after a few frames at most).
-  if (editLife) {
-    const until = performance.now() + Math.max(1, lifeShare.budget(performance.now()));
-    while (editLife && performance.now() < until) if (editLife.next().done) editLife = null;
-  }
-  census('focus');
   const lifeAt = performance.now();
   life.update(dt);
   const renderAt = performance.now();
-  census('life');
   mischief.flush();
   mischief.holdEdits = false;
   ui?.beforeRender();
-  census('ui-before');
   render();
-  if (!firstFrameMarked) {
-    firstFrameMarked = true;
-    startMark('first-frame');
-  }
-  census('render');
   // The last frames' costs, for the tools (window.__lc.costs): life, and drawing.
   costs.push([renderAt - lifeAt, performance.now() - renderAt]);
   if (costs.length > 240) costs.shift();
@@ -1499,11 +1413,9 @@ function frame(now: number): void {
   if (loaderDue && view.started?.() !== false) {
     loaderDue = false;
     dismissLoader();
-    if (!loaderGoneAt) startMark('loader');
     loaderGoneAt ||= performance.now();
   }
   ui?.frame();
-  census('ui');
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).
   // (Interface, Stage 3, marked: in Empire the raid is the interface's one line at the top, not a note.)
   if (ui) (note ??= sceneNote(ui, undefined, lightsBoot ? NOTED_IN_EMPIRE : undefined)).update(view.stage);
@@ -1512,7 +1424,6 @@ function frame(now: number): void {
     const v = statsWatch.update(performance.now());
     if (v) (statsStrip ??= createStatsStrip(ui.el)).show(v);
   }
-  census('notes');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

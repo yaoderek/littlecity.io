@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { translation } from '@/core/mat4';
+import { identity } from '@/core/mat4';
 import { AIRBORNE } from '@/gen/airborne';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
 import { itemKind } from './item-kind';
@@ -16,7 +16,7 @@ test('a swinging shop sign never makes the grounding picture stale; a thing that
     const s = slots.alloc();
     slots.setKind(s, itemKind(type, board));
     slots.moved = false;
-    slots.setMatrix(s, translation(1, 0, 0));
+    slots.setMatrix(s, identity());
     return slots.moved;
   };
   expect(redrawn('hanging-sign')).toBe(false);

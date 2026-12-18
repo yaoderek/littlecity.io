@@ -16,11 +16,6 @@ import lines from './logbook.lines';
 import { blockIcon } from './block-icon';
 import { discoveryName } from './names';
 
-/** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
-function hide(el: HTMLElement, hidden: boolean): void {
-  if (el.hidden !== hidden) el.hidden = hidden;
-}
-
 export interface PencilPicture {
   readonly el: HTMLElement;
   frame(map: boolean): void;
@@ -52,7 +47,7 @@ export function createPencilPicture(
     const n = pays?.(entry) ?? null;
     if (n === paid) return;
     paid = n;
-    hide(pay, n === null);
+    pay.hidden = n === null;
     if (n !== null) {
       payText.textContent = lines.line('logbook.pay-blocks', { n });
       pay.dataset.pay = String(n);
@@ -75,7 +70,7 @@ export function createPencilPicture(
       const p = map ? null : drawn;
       // (Slice 04b) Begun: the plot's picture and its tag go with its outline.
       if (!p || p.strength <= 0.01 || p.started) {
-        hide(pic, true);
+        pic.hidden = true;
         return;
       }
       if (p.entry !== entry) {
@@ -93,10 +88,10 @@ export function createPencilPicture(
       const wide = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const k = Math.min(1, wide / 60);
       if (k < 0.45) {
-        hide(pic, true);
+        pic.hidden = true;
         return;
       }
-      hide(pic, false);
+      pic.hidden = false;
       const dark = darkOn(stage);
       pic.style.opacity = String(Math.round(p.strength * (1 - 0.35 * dark) * 100) / 100);
       pic.style.filter = dark > 0.02 ? `brightness(${(1 - 0.6 * dark).toFixed(2)}) saturate(${(1 - 0.4 * dark).toFixed(2)})` : '';

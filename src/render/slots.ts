@@ -39,14 +39,6 @@ export class SlotTable {
   /** Set whenever `data` changes; the view clears it after uploading. */
   dirty = true;
   /**
-   * (Platform 31) Which slots changed since the view last uploaded, per texture row: the lowest and highest slot of
-   * each row (-1: none), so only those spans go to the card (`takeRanges`), not the whole table every frame.
-   */
-  private rowLo = new Int32Array(this.rows).fill(-1);
-  private rowHi = new Int32Array(this.rows).fill(-1);
-  /** Rows with a change since the last upload. */
-  private rowsDirty: number[] = [];
-  /**
    * Set whenever something that stands in the grounding picture moved, appeared or vanished (not for
    * params, and not for slots allocated `aloof`); the view clears it.
    */
@@ -93,8 +85,6 @@ export class SlotTable {
   setMatrix(slot: number, m: Mat4Like): void {
     const k = slot * 12;
     const t = this.matrix;
-    // (Platform 31) The same matrix again (most things hold still most frames): nothing to send, nothing moved.
-    if (t[k] === m[0] && t[k + 1] === m[4] && t[k + 2] === m[8] && t[k + 3] === m[12] && t[k + 4] === m[1] && t[k + 5] === m[5] && t[k + 6] === m[9] && t[k + 7] === m[13] && t[k + 8] === m[2] && t[k + 9] === m[6] && t[k + 10] === m[10] && t[k + 11] === m[14]) return;
     t[k] = m[0]!; t[k + 1] = m[4]!; t[k + 2] = m[8]!; t[k + 3] = m[12]!;
     t[k + 4] = m[1]!; t[k + 5] = m[5]!; t[k + 6] = m[9]!; t[k + 7] = m[13]!;
     t[k + 8] = m[2]!; t[k + 9] = m[6]!; t[k + 10] = m[10]!; t[k + 11] = m[14]!;
@@ -117,7 +107,7 @@ export class SlotTable {
     else {
       // A zero matrix collapses every vertex of the slot to one point: nothing is drawn.
       this.data.fill(0, slot * FLOATS, slot * FLOATS + 12);
-      this.mark(slot);
+      this.dirty = true;
       this.touch(slot);
     }
   }
@@ -131,42 +121,15 @@ export class SlotTable {
     const t = this.data;
     if (t[k] === a && t[k + 1] === b && t[k + 2] === c && t[k + 3] === d) return;
     t[k] = a; t[k + 1] = b; t[k + 2] = c; t[k + 3] = d;
-    this.mark(slot);
+    this.dirty = true;
   }
 
   private write(slot: number): void {
     // By hand: some hundreds a frame, and a subarray is an object each time.
     const from = this.matrix, to = this.data;
     for (let i = 0, a = slot * 12, b = slot * FLOATS; i < 12; i++) to[b + i] = from[a + i]!;
-    this.mark(slot);
-    this.touch(slot);
-  }
-
-  /** `data` changed at this slot. */
-  private mark(slot: number): void {
     this.dirty = true;
-    const r = (slot / SLOT_COLS) | 0;
-    if (r >= this.rowLo.length) return;
-    if (this.rowLo[r] < 0) {
-      this.rowLo[r] = this.rowHi[r] = slot;
-      this.rowsDirty.push(r);
-    } else if (slot < this.rowLo[r]!) this.rowLo[r] = slot;
-    else if (slot > this.rowHi[r]!) this.rowHi[r] = slot;
-  }
-
-  /**
-   * (Platform 31) The spans of `data` changed since the last call (start and count in floats, one or none a row), for
-   * the texture's update ranges; or false when the whole table should go (it grew, or most rows changed). Clears them.
-   */
-  takeRanges(add: (start: number, count: number) => void): boolean {
-    const rows = this.rowsDirty;
-    const whole = rows.length * 2 > this.rows;
-    for (const r of rows) {
-      if (!whole) add(this.rowLo[r]! * FLOATS, (this.rowHi[r]! - this.rowLo[r]! + 1) * FLOATS);
-      this.rowLo[r] = this.rowHi[r] = -1;
-    }
-    rows.length = 0;
-    return !whole;
+    this.touch(slot);
   }
 
   private touch(slot: number): void {
@@ -206,10 +169,6 @@ export class SlotTable {
     const kind = new Uint8Array(this.capacity);
     kind.set(this.kind);
     this.kind = kind;
-    for (const r of this.rowsDirty) this.rowLo[r] = this.rowHi[r] = -1;
-    this.rowsDirty.length = 0;
-    this.rowLo = new Int32Array(this.rows).fill(-1);
-    this.rowHi = new Int32Array(this.rows).fill(-1);
     this.generation++;
     this.dirty = true;
   }

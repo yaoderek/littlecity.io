@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { translation } from '@/core/mat4';
+import { identity, translation } from '@/core/mat4';
 import { airborne, isAirMesh, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
 import { SLOT_AIR, SLOT_LIFTED, SlotTable } from './slots';
@@ -19,12 +19,8 @@ describe('what makes the grounding picture stale', () => {
     t.setMatrix(grounded, translation(1, 0, 0));
     expect([t.moved, t.urgent]).toEqual([true, false]);
     t.moved = false;
-    t.setMatrix(lifted, translation(0, 2, 0));
+    t.setMatrix(lifted, identity());
     expect([t.moved, t.urgent]).toEqual([true, true]);
-    // (Platform 31) The same matrix again is no move.
-    t.moved = t.urgent = false;
-    t.setMatrix(lifted, translation(0, 2, 0));
-    expect([t.moved, t.urgent, t.dirty]).toEqual([false, false, true]);
     // A freed slot forgets it was in the air.
     t.release(air);
     const again = t.alloc();
@@ -32,26 +28,6 @@ describe('what makes the grounding picture stale', () => {
     t.moved = false;
     t.setMatrix(again, translation(0, 1, 0));
     expect(t.moved).toBe(true);
-  });
-
-  test('(Platform 31) only the changed slots are handed on, a span a row; most rows changed: the whole', () => {
-    const t = new SlotTable();
-    for (let i = 0; i < 300; i++) t.alloc();
-    t.takeRanges(() => {});
-    t.dirty = false;
-    t.setMatrix(5, translation(1, 0, 0));
-    t.setMatrix(9, translation(1, 0, 0));
-    t.setParams(70, 0.5);
-    t.setMatrix(5, translation(1, 0, 0));
-    const spans: [number, number][] = [];
-    expect(t.takeRanges((s, c) => spans.push([s, c]))).toBe(true);
-    expect(spans).toEqual([[5 * 16, 5 * 16], [70 * 16, 16]]);
-    expect(t.dirty).toBe(true);
-    // Handed on once: nothing the next time.
-    expect(t.takeRanges(() => spans.push([0, 0]))).toBe(true);
-    expect(spans.length).toBe(2);
-    for (let r = 0; r < t.rows; r++) t.setParams(1 + r * 64, 0.25);
-    expect(t.takeRanges(() => {})).toBe(false);
   });
 
   test('a mesh is air only when every vertex is airborne, mist or a beam', () => {

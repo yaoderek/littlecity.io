@@ -93,8 +93,6 @@ export class PoolMesh {
   held = false;
   /** (Platform 25) Out of sight while true: all of it lies under the mist nobody has seen through (render/index.ts). */
   veiled = false;
-  /** (Platform 31) Out of sight while true: a coarser tile draws this part of the far world (render/tiles.ts). */
-  coarse = false;
   /** (Platform 22) The shared zero slot array this pool's geometry has, while nothing in it has a slot. */
   private zero: THREE.BufferAttribute | null = null;
   /** (Platform 25) With a context: this pool's own buffers on the card (position, normal, color, ink; its own slots), the vertices they hold room for, and the shared zeros it has. */
@@ -182,8 +180,8 @@ export class PoolMesh {
     }
     this.geometry.setDrawRange(0, pool.count);
     const live = pool.count - pool.garbage > 0;
-    this.mesh.visible = live && !this.held && !this.veiled && !this.coarse && pool.solidEntries > 0;
-    this.overlay.visible = live && !this.held && !this.veiled && !this.coarse && pool.beamEntries > 0;
+    this.mesh.visible = live && !this.held && !this.veiled && pool.solidEntries > 0;
+    this.overlay.visible = live && !this.held && !this.veiled && pool.beamEntries > 0;
     if (this.cull && live) {
       // Generous: lifted structures bounce and trees sway a little outside their rest bounds.
       const { min, max } = pool;

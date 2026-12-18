@@ -260,18 +260,11 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     },
     syncSteps,
     update(dt) {
-      // (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, each system's
-      // update is timed. Nothing is done otherwise.
-      const census = (globalThis as { __lcCensus?: { sys(id: string, ms: number): void } }).__lcCensus;
       if (systemCtx) {
         for (let i = 0; i < systems.length; i++) {
           const s = systems[i]!;
           try {
-            if (census) {
-              const t0 = performance.now();
-              s.update(systemState.get(s), dt, signals, systemCtx);
-              census.sys(s.id, performance.now() - t0);
-            } else s.update(systemState.get(s), dt, signals, systemCtx);
+            s.update(systemState.get(s), dt, signals, systemCtx);
           } catch (error) {
             report(`system '${s.id}' (update)`, error);
             systems = systems.filter((x) => x !== s);

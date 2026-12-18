@@ -320,23 +320,15 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
  * (Platform 17) `generateEmpireWorld`, the same world, with `between` awaited once the near sea is made and before it
  * is laid on the chart: the page makes the chart's geography in a worker meanwhile (./geography/soon.ts).
  */
-export async function generateEmpireWorldSoon(seed: number, opts: { nations?: boolean; landing?: Shape }, between: Promise<unknown>, keep?: NearKeep, soon?: Promise<unknown> | (() => Promise<unknown>)): Promise<EmpireWorld> {
+export async function generateEmpireWorldSoon(seed: number, opts: { nations?: boolean; landing?: Shape }, between: Promise<unknown>, keep?: NearKeep): Promise<EmpireWorld> {
   const landing = opts.landing ?? 1;
   const nearOpts = { nations: opts.nations, landing: nearShape(landing) } as const;
   // (Platform 17b) The near sea is the same for a seed every time (0.75 to 1 s on every load, a saved Empire's too): a
   // copy kept by the page is taken when it is whole, else it is made and a copy kept.
-  const key = nearKeyOf(seed, opts);
+  const key = `${seed}:${nearOpts.nations === false ? 0 : 1}:${nearOpts.landing}`;
   let near = keep ? keptNear(await keep.get(key).catch(() => null)) : null;
-  let made = false;
-  // (Platform 31) Else the one a worker made meanwhile (src/app/near-soon.ts), the very same world.
-  if (!(near && near.world.seed === seed) && soon) {
-    near = keptNear(await (typeof soon === 'function' ? soon() : soon).catch(() => null));
-    made = true;
-  }
-  if (near && near.world.seed === seed) {
-    setMapSize(near.plan.size);
-    if (made) keep?.put(key, near);
-  } else {
+  if (near && near.world.seed === seed) setMapSize(near.plan.size);
+  else {
     near = nearWorld(seed, nearOpts);
     keep?.put(key, near);
   }
@@ -364,16 +356,6 @@ export function keptNear(v: unknown): EmpireWorld | null {
   if (typeof n !== 'number' || n <= 0 || !(terrain.height instanceof Uint8Array) || !(terrain.material instanceof Uint8Array)) return null;
   if (terrain.height.length !== n * n || terrain.material.length !== n * n || !plan.landing || !Array.isArray(plan.towns) || !Array.isArray(plan.finds)) return null;
   return g as EmpireWorld;
-}
-
-/** (Platform 31) The near sea's key, as kept (./near-keep) and as a worker is asked for it (src/app/near-soon.ts). */
-export function nearKeyOf(seed: number, opts: { nations?: boolean; landing?: Shape }): string {
-  return `${seed}:${opts.nations === false ? 0 : 1}:${nearShape(opts.landing ?? 1)}`;
-}
-
-/** (Platform 31) The near sea for a seed as `generateEmpireWorldSoon` makes it (for its worker, src/app/near.worker.ts). */
-export function nearWorldOf(seed: number, opts: { nations?: boolean; landing?: Shape }): EmpireWorld {
-  return nearWorld(seed, { nations: opts.nations, landing: nearShape(opts.landing ?? 1) });
 }
 
 /** The seeded world on the near sea (NEAR_SIZE a side), as every Empire's world was made before the chart. */
