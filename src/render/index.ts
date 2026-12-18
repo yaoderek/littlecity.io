@@ -71,6 +71,7 @@ import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { stillScene } from './still-scene';
+import { LEVEL_HYSTERESIS, LEVELS, tileMesh } from './tiles';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
@@ -1005,6 +1006,129 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     p.pool.remove(`f:t:${k}`);
     if (p.pool.entries.size === 0) p.pool.release();
   };
+  // ── (Platform 31) the far world's coarser tiles (./tiles.ts) ──────────────────────────────────────────────
+  /** Each coarse tile's pool and what it was built from (its chunks' silhouette hashes): `${level}:${tx}:${tz}`. */
+  const tilePools = new Map<string, { pool: PoolMesh; hash: number }>();
+  /** The tiles shown at a coarser level last frame (for the hysteresis), by key. */
+  const tileShown = new Set<string>();
+  const tileShare = new FrameShare(4);
+  /** A far pool's tile key → its first chunk's, as `covered` keys them. */
+  const farFirst = new Map<string, string>();
+  let tilesOn = false;
+  /** Tile keys of a level, row by row, with each one's chunks (by key) and its square. */
+  const tileGrid = LEVELS.map((lv, li) => {
+    const n = Math.ceil(SIZE_X / lv.size), m = Math.ceil(SIZE_Z / lv.size);
+    const out: { key: string; li: number; x0: number; z0: number; chunks: string[] }[] = [];
+    for (let tz = 0; tz < m; tz++)
+      for (let tx = 0; tx < n; tx++) {
+        const x0 = tx * lv.size, z0 = tz * lv.size;
+        const chunks: string[] = [];
+        for (let cz = Math.floor(z0 / CHUNK); cz * CHUNK < Math.min(SIZE_Z, z0 + lv.size); cz++) for (let cx = Math.floor(x0 / CHUNK); cx * CHUNK < Math.min(SIZE_X, x0 + lv.size); cx++) chunks.push(`${cx}:${cz}`);
+        out.push({ key: `${li}:${tx}:${tz}`, li, x0, z0, chunks });
+      }
+    return out;
+  });
+  /** What a coarse tile is drawn from: its chunks' silhouettes (0 while one has none: not ready). */
+  const tileHash = (t: { chunks: string[] }): number => {
+    let h = hashCombine(styleVersion(), t.chunks.length);
+    for (const k of t.chunks) {
+      if (full.has(k)) return 0;
+      const f = farHashes.get(k);
+      if (f === undefined) return 0;
+      h = hashCombine(h, f);
+    }
+    return h || 1;
+  };
+  /** Builds (or builds again) one coarse tile from the shape as it is now. */
+  const buildTile = (t: { key: string; li: number; x0: number; z0: number; chunks: string[] }, hash: number, next: ShapePlan): void => {
+    const seen = new Set<StructureId>();
+    const list: Structure[] = [];
+    for (const k of t.chunks)
+      for (const st of byChunk.get(k) ?? []) {
+        if (seen.has(st.id)) continue;
+        seen.add(st.id);
+        list.push(st);
+      }
+    const m = tileMesh(next.terrain, t.x0, t.z0, LEVELS[t.li]!, list, t.chunks.map((k) => chunkByKey.get(k)!));
+    let e = tilePools.get(t.key);
+    if (!e) {
+      const pool = addPool(true);
+      allPools.push(pool);
+      e = { pool, hash: 0 };
+      tilePools.set(t.key, e);
+    }
+    e.pool.pool.put(`t:l:${t.key}`, hash, m.land, 0);
+    e.pool.pool.put(`t:s:${t.key}`, hash, m.pieces, 0);
+    e.pool.coarse = true;
+    e.hash = hash;
+  };
+  /**
+   * Each frame at an eye (the helm, fly mode): every part of the far world is drawn at the coarsest level its distance
+   * allows (LEVELS: the coarsest first, then its quarters), and the finer pools under a coarse tile drawn are kept out
+   * of sight. A tile not yet built, or built from silhouettes that changed since, is built in the frame's spare time
+   * (nearest first) and its finer pools draw it meanwhile. Elsewhere (the builder's view) none is used.
+   */
+  const chooseTiles = (next: ShapePlan | null): void => {
+    const eye = eyePose && streaming && next ? eyePose.eye : null;
+    if (!eye) {
+      if (tilesOn) {
+        tilesOn = false;
+        for (const p of farPools.values()) p.coarse = false;
+        for (const e of tilePools.values()) e.pool.coarse = true;
+        tileShown.clear();
+      }
+      return;
+    }
+    tilesOn = true;
+    const ex = eye[0], ey = Math.max(0, eye[1] - SEA_Y), ez = eye[2];
+    const dist = (x0: number, z0: number, size: number): number => {
+      const dx = Math.max(x0 - ex, 0, ex - (x0 + size)), dz = Math.max(z0 - ez, 0, ez - (z0 + size));
+      return Math.hypot(dx, dz, ey);
+    };
+    /** Far tiles (by their FAR_TILE key) a coarser tile draws this frame. */
+    const covered = new Set<string>();
+    const due: { t: (typeof tileGrid)[number][number]; hash: number; d: number }[] = [];
+    const shown = new Set<string>();
+    // Coarsest first: a tile drawn there takes its whole square; the finer levels look only at what is left.
+    for (let li = LEVELS.length - 1; li >= 0; li--) {
+      const lv = LEVELS[li]!;
+      for (const t of tileGrid[li]!) {
+        const e = tilePools.get(t.key);
+        const d = dist(t.x0, t.z0, lv.size);
+        const want = d >= lv.from * (tileShown.has(t.key) ? LEVEL_HYSTERESIS : 1) && !covered.has(`c:${t.chunks[0]}`);
+        if (!want) {
+          if (e) e.pool.coarse = true;
+          continue;
+        }
+        const hash = tileHash(t);
+        if (hash !== 0 && (!e || e.hash !== hash)) due.push({ t, hash, d });
+        if (!e || e.hash === 0 || hash === 0) continue;
+        // (A tile built from silhouettes since changed is still drawn until it is built again.)
+        e.pool.coarse = false;
+        shown.add(t.key);
+        for (const k of t.chunks) covered.add(`c:${k}`);
+      }
+    }
+    tileShown.clear();
+    for (const k of shown) tileShown.add(k);
+    for (const [t, p] of farPools) {
+      let c = farFirst.get(t);
+      if (c === undefined) {
+        const [tx, tz] = t.split(':').map(Number) as [number, number];
+        farFirst.set(t, (c = `c:${tx * FAR_TILE}:${tz * FAR_TILE}`));
+      }
+      p.coarse = covered.has(c);
+    }
+    if (due.length === 0 || !next) return;
+    const ms = tileShare.budget();
+    if (ms <= 0) return;
+    const t0 = performance.now();
+    due.sort((a, b) => a.d - b.d);
+    for (const { t, hash } of due) {
+      buildTile(t, hash, next);
+      if (performance.now() - t0 >= ms) break;
+    }
+  };
   // The debug handle on the moving things' pool (tools): vertices drawn, and how many of them are retired.
   (globalThis as { __lcMovers?: { count: number; garbage: number } }).__lcMovers = movers.pool;
   const chunkKeyOf = (x: number, z: number): string => `${Math.floor(x / CHUNK)}:${Math.floor(z / CHUNK)}`;
@@ -1227,6 +1351,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       p.held = streaming;
     }
     for (const p of farPools.values()) p.pool.release();
+    // (Platform 31) The coarse tiles go with the silhouettes they were made from.
+    for (const e of tilePools.values()) {
+      e.pool.pool.release();
+      e.hash = 0;
+      e.pool.coarse = true;
+    }
+    tileShown.clear();
     full.clear();
     farHashes.clear();
     farLandHashes.clear();
@@ -3021,6 +3152,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         slotTex.needsUpdate = true;
       }
       veil();
+      chooseTiles(shape);
       let overlay = false;
       let rebuilt = false;
       for (const p of allPools) {
@@ -3246,6 +3378,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const kindOf = new Map<PoolMesh, string>([[dynamic, 'dynamic'], [movers, 'movers'], [haze, 'haze']]);
       for (const p of chunkPools.values()) kindOf.set(p, 'chunk');
       for (const p of farPools.values()) kindOf.set(p, 'far');
+      for (const e of tilePools.values()) kindOf.set(e.pool, 'tile');
       by['pool:chunk:fits'] = stillFits;
       by['stream:in'] = streamCount.in;
       by['stream:back'] = streamCount.back;
