@@ -386,6 +386,11 @@ export const ANCHORS: readonly Anchor[] = [
   { id: 'burnt-galley', x: 420, z: 740, r: 6, face: 'afloat' },
   { id: 'cinnabar', x: 480, z: 740, r: 11, face: 'afloat' },
   { id: 'exiles-hut', x: 360, z: 740, r: 5, face: 'S' },
+  // (World 15) The Stilt Shallows (0,1): on the keys' east shore, facing home across the lane.
+  { id: 'pelican-key', x: 224, z: 318, r: 12, face: 'E' },
+  { id: 'driftwood-house', x: 206, z: 398, r: 5, face: 'E' },
+  { id: 'sunk-schooner', x: 232, z: 276, r: 6, face: 'afloat' },
+  { id: 'gull-key', x: 230, z: 446, r: 12, face: 'afloat' },
 ];
 
 /** The design as one table (what ../relay.ts folds into the outer sea's hash). */

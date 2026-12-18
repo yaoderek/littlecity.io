@@ -4,7 +4,7 @@ import '@/life/lights/towns/grow';
 import { keyX, keyZ } from '@/core/grid';
 import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
 import { make } from '@/world/big/geography/geography';
-import { SLOTS, slotBox } from '@/world/big/chart';
+import { inNear, SLOTS, slotBox } from '@/world/big/chart';
 import { REGIONS } from '@/world/big/regions';
 import { TOWERS } from '@/world/big/towers';
 import { chartPainter, chartWorld, coverOf, mapScale } from '@/render/worldmap';
@@ -15,6 +15,8 @@ export interface LookOptions {
   /** Pixels a column in the picture (the painter's own scale, mapScale, boxed down). */
   px: number;
   stats: boolean;
+  /** (World 15) Rings this many columns round home's fire (none: no ring), and home marked. */
+  rings?: number[];
   log(line: string): void;
 }
 
@@ -55,7 +57,37 @@ export function main(o: LookOptions): { width: number; height: number; rgb: Uint
     }
   }
   o.log(`painted ${Date.now() - t0} ms`);
+  if (o.rings?.length) markHome(rgb, width, height, r, S / f, g.plan.landing.fire, o.rings);
   return { width, height, rgb };
+}
+
+/**
+ * (World 15) Home marked on the picture: a dot at the fire, ringed, and a dashed ring `rings` columns round it (the
+ * first strong, the rest faint), so what lies within a short sail of home in every direction can be read at a glance.
+ */
+function markHome(rgb: Uint8Array, width: number, height: number, r: readonly number[], k: number, fire: { x: number; z: number }, rings: readonly number[]): void {
+  const cx = (fire.x + 0.5 - r[0]!) * k, cy = (fire.z + 0.5 - r[1]!) * k;
+  const put = (x: number, y: number, c: readonly number[], a = 1): void => {
+    const px = Math.round(x), py = Math.round(y);
+    if (px < 0 || py < 0 || px >= width || py >= height) return;
+    const d = (py * width + px) * 3;
+    for (let i = 0; i < 3; i++) rgb[d + i] = Math.round(rgb[d + i]! * (1 - a) + c[i]! * a);
+  };
+  const disc = (x: number, y: number, rad: number, c: readonly number[], a = 1): void => {
+    for (let dy = -Math.ceil(rad); dy <= rad; dy++) for (let dx = -Math.ceil(rad); dx <= rad; dx++) if (dx * dx + dy * dy <= rad * rad) put(x + dx, y + dy, c, a);
+  };
+  rings.forEach((cols, i) => {
+    const rad = cols * k, n = Math.ceil(rad * 2 * Math.PI);
+    const w = Math.max(1, k * (i === 0 ? 1.6 : 0.9));
+    for (let s = 0; s < n; s++) {
+      const a = (s / n) * Math.PI * 2;
+      // Dashed: eight dashes a ring's quarter.
+      if (Math.floor((a / (Math.PI * 2)) * 64) % 2) continue;
+      disc(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, w, [255, 255, 255], i === 0 ? 0.95 : 0.6);
+    }
+  });
+  disc(cx, cy, Math.max(4, k * 4.5), [255, 255, 255]);
+  disc(cx, cy, Math.max(3, k * 3.2), [200, 40, 50]);
 }
 
 /** The land's share of each block and the islands' sizes (land joined by its four sides). */
@@ -74,7 +106,7 @@ function stats(height: Uint8Array, size: number, pieces: [number, number, string
   const sizes: number[] = [];
   let widest = 0;
   for (let i = 0; i < size * size; i++) {
-    if (!height[i] || seen[i] || (i % size < B && i < B * size)) continue;
+    if (!height[i] || seen[i] || inNear(i % size, Math.floor(i / size))) continue;
     let n = 0, x0 = size, x1 = 0, z0 = size, z1 = 0;
     const q = [i];
     seen[i] = 1;
@@ -98,8 +130,8 @@ function stats(height: Uint8Array, size: number, pieces: [number, number, string
   }
   sizes.sort((a, b) => b - a);
   log(`islands beyond the near sea: ${sizes.length}; widest ${widest} across; biggest ${sizes.slice(0, 8).join(', ')} columns`);
-  const trees = pieces.filter((p) => p[2] === 'tree' && !(p[0] < B && p[1] < B)).length;
-  log(`pieces beyond the near sea: ${pieces.filter((p) => !(p[0] < B && p[1] < B)).length} (trees ${trees})`);
+  const trees = pieces.filter((p) => p[2] === 'tree' && !inNear(p[0], p[1])).length;
+  log(`pieces beyond the near sea: ${pieces.filter((p) => !inNear(p[0], p[1])).length} (trees ${trees})`);
 }
 
 /** The geography alone (no world, no pieces), a pixel a column, in a few seconds: for shaping the chains. */
