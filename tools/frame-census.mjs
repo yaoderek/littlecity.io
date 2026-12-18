@@ -6,7 +6,9 @@
 //
 //   tools/turn.sh gpu node tools/frame-census.mjs --dist .context/p31/dist-before [--port 5393] [--label before]
 //        [--states home,build,helm,map,fly] [--seconds 8] [--settle 6] [--dpr 1] [--out .context/p31/census]
+//        (states also: far, the builder's view zoomed out; farpan, the same panned across; sweep, the wheel out and in)
 //        [--scene dock-fleet]   (the home scene: a built town with a fleet in the bay)
+//        [--shots dir]   (the screen at the end of each window, <dir>/<label>-<state>.png)
 //        [--profile]   (a CPU profile of each window, saved as <out>/<label>-<state>.cpuprofile; tools/profile-tree.mjs)
 //
 // What is counted, each frame of the window (the page's hooks are only installed when `window.__lcCensus` is set, by
@@ -63,7 +65,7 @@ function hooks() {
     // no storage
   }
   const C = (w.__census = { on: false, frames: [], cur: null, t: -1, done: 0 });
-  const zero = () => ({ t: 0, gap: 0, js: 0, parts: {}, sys: {}, passes: {}, draws: 0, buf: 0, tex: 0, texSrc: 0, texSrcN: 0, compiles: 0, paints: {}, dom: {}, timers: {}, rafs: {}, workerOut: {}, workerIn: {}, ups: {}, same: {} });
+  const zero = () => ({ t: 0, gap: 0, gpu: -1, js: 0, parts: {}, sys: {}, passes: {}, draws: 0, buf: 0, tex: 0, texSrc: 0, texSrcN: 0, compiles: 0, paints: {}, dom: {}, timers: {}, rafs: {}, workerOut: {}, workerIn: {}, ups: {}, same: {} });
   C.cur = zero();
   const add = (o, k, v = 1) => (o[k] = (o[k] ?? 0) + v);
   w.__lcCensus = {
@@ -113,14 +115,42 @@ function hooks() {
     return si(timed('timers', fn, `interval(${ms}) ${where(fn)}`), ms, ...rest);
   };
   const raf = w.requestAnimationFrame.bind(w);
+  // The card's time for each frame's GL work (EXT_disjoint_timer_query_webgl2, when the browser gives it).
+  const G = { gl: null, ext: null, q: null, pending: [] };
   const flush = (t) => {
     if (C.on && C.t >= 0) {
       C.cur.t = t;
       C.cur.gap = t - C.t;
       C.frames.push(C.cur);
     }
+    const gl = G.gl, ext = G.ext;
+    if (gl && ext) {
+      if (G.q) {
+        gl.endQuery(ext.TIME_ELAPSED_EXT);
+        G.pending.push([G.q, C.on ? C.cur : null]);
+        G.q = null;
+      }
+      while (G.pending.length && gl.getQueryParameter(G.pending[0][0], gl.QUERY_RESULT_AVAILABLE)) {
+        const [q, f] = G.pending.shift();
+        if (f && !gl.getParameter(ext.GPU_DISJOINT_EXT)) f.gpu = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+        gl.deleteQuery(q);
+      }
+      if (G.pending.length < 8) {
+        G.q = gl.createQuery();
+        gl.beginQuery(ext.TIME_ELAPSED_EXT, G.q);
+      }
+    }
     C.cur = zero();
     C.t = t;
+  };
+  const getContext = w.HTMLCanvasElement.prototype.getContext;
+  w.HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    const c = getContext.call(this, kind, ...rest);
+    if (c && kind === 'webgl2' && !G.gl) {
+      G.gl = c;
+      G.ext = c.getExtension('EXT_disjoint_timer_query_webgl2');
+    }
+    return c;
   };
   w.requestAnimationFrame = (cb) => {
     const at = where(cb);
@@ -298,6 +328,26 @@ async function enter(page, state) {
       await page.waitForTimeout(100);
     }
     await page.waitForTimeout(2000);
+  } else if (state === 'far' || state === 'farpan') {
+    // The builder's view zoomed out (no map): six notches of the wheel, about zoom 0.43.
+    await page.mouse.move(720, 450);
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.wheel(0, 240);
+      await page.waitForTimeout(120);
+    }
+    await page.waitForTimeout(2500);
+    if (state === 'farpan')
+      await page.evaluate(() => {
+        const view = window.__lc.view;
+        let last = performance.now();
+        const push = (t) => {
+          const dt = Math.min(0.1, (t - last) / 1000);
+          last = t;
+          view.pan(-400 * dt, -140 * dt);
+          window.requestAnimationFrame(push);
+        };
+        window.requestAnimationFrame(push);
+      });
   } else if (state === 'fly') {
     await page.waitForFunction(() => window.__lc?.ui?.fly?.phase === 'flying', null, { timeout: 60000 }).catch(() => {});
     await page.evaluate(() => window.__lc.ui.fly.testKey?.('KeyW', true));
@@ -307,6 +357,18 @@ async function enter(page, state) {
 
 /** While the window runs (build: a house a second round her fire). */
 async function during(page, state) {
+  if (state === 'sweep') {
+    // The wheel out 20 notches from the builder's view (through the zoomed-out world into the map) and back in.
+    await page.mouse.move(720, 450);
+    const t0 = Date.now();
+    while (Date.now() - t0 < seconds * 1000)
+      for (const dir of [1, -1])
+        for (let i = 0; i < 20; i++) {
+          await page.mouse.wheel(0, 240 * dir);
+          await page.waitForTimeout(100);
+        }
+    return;
+  }
   if (state !== 'build') return page.waitForTimeout(seconds * 1000);
   const t0 = Date.now();
   let n = 0, built = 0;
@@ -338,7 +400,7 @@ async function during(page, state) {
   console.log(`  (built ${built} houses)`);
 }
 
-const SCENE_OF = { home: homeScene, build: homeScene, helm: 'open-sea', map: homeScene, fly: null };
+const SCENE_OF = { home: homeScene, build: homeScene, helm: 'open-sea', map: homeScene, far: homeScene, farpan: homeScene, sweep: homeScene, fly: null };
 
 function table(title, rows, cols) {
   const lines = [`| ${title} | ${cols.join(' | ')} |`, `|---|${cols.map(() => '---:').join('|')}|`];
@@ -346,14 +408,19 @@ function table(title, rows, cols) {
   return lines.join('\n');
 }
 
-function report(state, frames, extra) {
+function report(state, all, extra) {
+  // (The window's first frame carries the tool's own start: left out.)
+  const frames = all.slice(1);
   const n = frames.length || 1;
+  const gpu = frames.map((f) => f.gpu).filter((x) => x >= 0);
   const gaps = frames.map((f) => f.gap), js = frames.map((f) => f.js);
   const md = [];
   md.push(`### ${label} · ${state} (${frames.length} frames${extra ? `, ${extra}` : ''})`);
   md.push(
     `Frame gap median ${pct(gaps, 0.5).toFixed(1)} p95 ${pct(gaps, 0.95).toFixed(1)} worst ${Math.max(...gaps).toFixed(0)} ms, over 25: ${gaps.filter((x) => x > 25).length}, over 33: ${gaps.filter((x) => x > 33).length}. ` +
+      `Worst gaps at ${[...frames].sort((a, b) => b.gap - a.gap).slice(0, 4).map((f) => `${f.gap.toFixed(0)}@${((f.t - frames[0].t) / 1000).toFixed(1)}s`).join(' ')}. ` +
       `JS a frame median ${pct(js, 0.5).toFixed(2)} p95 ${pct(js, 0.95).toFixed(2)} worst ${Math.max(...js).toFixed(1)} ms. ` +
+      (gpu.length ? `Card a frame median ${pct(gpu, 0.5).toFixed(1)} p95 ${pct(gpu, 0.95).toFixed(1)} worst ${Math.max(...gpu).toFixed(1)} ms. ` : 'Card time: not given. ') +
       `Draws a frame ${(frames.reduce((a, f) => a + f.draws, 0) / n).toFixed(1)}, buffers ${(frames.reduce((a, f) => a + f.buf, 0) / n / 1024).toFixed(1)} KB, array textures ${(frames.reduce((a, f) => a + f.tex, 0) / n / 1024).toFixed(1)} KB, canvas/image textures ${(frames.reduce((a, f) => a + f.texSrcN, 0) / n).toFixed(2)} (${(frames.reduce((a, f) => a + f.texSrc, 0) / n / 1024).toFixed(0)} KB), shader compiles ${frames.reduce((a, f) => a + f.compiles, 0)}.`,
   );
   const agg = (key, awake = 0.02) => {
@@ -446,7 +513,23 @@ try {
       window.__census.on = false;
       return window.__census.frames;
     });
-    const md = report(state, frames, errors.length ? `errors ${errors.length}: ${errors[0]}` : '');
+    // The view's own count: draw calls and triangles of the last frame, and the vertices on the card by kind.
+    const stats = await page.evaluate(() => {
+      const s = window.__lc?.view?.stats?.();
+      if (!s) return '';
+      const by = s.gpu?.by ?? {};
+      const k = (x) => `${(x / 1000).toFixed(0)}k`;
+      const kinds = Object.entries(by).filter(([n]) => /^pool:\w+:used$/.test(n)).map(([n, v]) => `${n.split(':')[1]} ${k(v)}`).join(', ');
+      const entries = Object.entries(by).filter(([n]) => !n.startsWith('pool:') && !n.startsWith('stream:')).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, v]) => `${n} ${k(v)}`).join(', ');
+      const drawn = Object.entries(by).filter(([n]) => /^pool:\w+:drawn$/.test(n)).map(([n, v]) => `${n.split(':')[1]} ${k(v)}`).join(', ');
+      return `View: ${s.drawCalls} draw calls, ${(s.triangles / 1e6).toFixed(2)} M triangles; vertices drawn by pool: ${drawn}; pools shown ${by['pool:shown']} veiled ${by['pool:veiled']}; vertices by pool: ${kinds}; by entry: ${entries}.`;
+    });
+    if (flags.shots) {
+      const dir = path.resolve(ROOT, String(flags.shots));
+      fs.mkdirSync(dir, { recursive: true });
+      await page.screenshot({ path: path.join(dir, `${label}-${state}.png`) });
+    }
+    const md = report(state, frames, errors.length ? `errors ${errors.length}: ${errors[0]}` : '') + (stats ? `\n\n${stats}` : '');
     console.log(md + '\n');
     all.push(md);
     await ctx.close();

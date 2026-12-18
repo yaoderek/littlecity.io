@@ -92,6 +92,11 @@ export interface DressFocus {
   dressNear?: number;
   /** (Platform 14e) With lazyShapes: worked out at once within this of the focus (columns; SHAPE_NEAR when not given). */
   shapeNear?: number;
+  /**
+   * (Platform 31) While this says so (the builder's view zoomed out to the world's tiles), no dressed district lets
+   * its dressing go however far the focus moves: they go once it says no again.
+   */
+  hold?(): boolean;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -527,13 +532,14 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       // A new shape dresses all it wants at once (the rules read it); a district she comes near, one a call, or
       // a slice of one a call (DressFocus.slice), the nearest first.
       const fresh = dressed !== version;
+      const holding = df?.hold?.() ?? false;
       let changed = false;
       let near: Part | null = null;
       let nearD = Infinity;
       for (const p of order) {
         const d = focus ? boxDistance(p.spec.box, focus.x, focus.z) : 0;
         if (p.dressing) {
-          if (d > DRESS_DROP && !kept(p)) {
+          if (d > DRESS_DROP && !holding && !kept(p)) {
             p.dressing = null;
             changed = true;
           }

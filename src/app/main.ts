@@ -859,8 +859,12 @@ if (lightsBoot && mineNow) {
     // (2026-12-15) An eye flying high sees the world as its silhouette: no district is dressed for it (what is
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
-      return eyeLift() > 0 ? 0 : !loaderGoneAt ? START_DRESS_NEAR : DRESS_NEAR;
+      // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
+      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : DRESS_NEAR;
     },
+    // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
+    // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.
+    hold: () => !!view.tiled?.(),
     keepVersion: () => lightsRun?.landMask.version ?? -1,
     keep: (w, [x0, z0, x1, z1]) => {
       if (mine(w)) return true;
@@ -1401,7 +1405,8 @@ function frame(now: number): void {
     const lift = eyeLift();
     if (lightsBoot && eye && lift > 0) setLifeFocus(eye.eye[0], eye.eye[2], Math.max(0, 120 - lift));
     else setLifeFocus(fx, fz, lightsBoot ? wakeReach(cam) : Infinity);
-    if (lastReady && !ready && !held && !afterHand && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
+    // (Platform 31) Not while the builder's view is zoomed out to the world's tiles: it follows once zoomed back in.
+    if (lastReady && !ready && !held && !afterHand && !view.tiled?.() && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
       syncedAt = [fx, 0, fz];
       const town = { shape: game.shape, dressing: lastReady.dressing };
       // (Platform 14b) Empire: a few systems a frame too (a whole sync was a 30 ms frame as she sailed).

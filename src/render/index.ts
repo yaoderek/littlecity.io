@@ -70,6 +70,7 @@ import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
+import { stillScene } from './still-scene';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
@@ -97,6 +98,11 @@ import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 
 /** (World 06) A big world's silhouettes are pooled this many chunks a side (a pool is a draw call in every pass). */
 const FAR_TILE = 4;
+/**
+ * (Platform 31) The builder's view zoomed out further than this draws the world from its tiles (the pooled
+ * silhouettes, src/render/stream.ts): a column is a few pixels there, a house a dozen.
+ */
+export const TILE_ZOOM = 0.8;
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
@@ -868,23 +874,24 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const screenMesh = (material: THREE.Material): THREE.Mesh => {
     const m = new THREE.Mesh(screenGeometry, material);
     m.frustumCulled = false;
+    m.matrixAutoUpdate = false;
     return m;
   };
-  const scene = new THREE.Scene();
-  const overlayScene = new THREE.Scene();
+  const scene = stillScene();
+  const overlayScene = stillScene();
   const paperMesh = screenMesh(paperMaterial);
   paperMesh.renderOrder = -1;
   scene.add(paperMesh);
-  const postScene = new THREE.Scene();
+  const postScene = stillScene();
   const postMesh = screenMesh(compositeMaterial);
   postScene.add(postMesh);
   const inkMesh = screenMesh(inkMaterial);
-  const inkScene = new THREE.Scene().add(inkMesh);
-  const shadeScene = new THREE.Scene().add(screenMesh(shadeMaterial));
+  const inkScene = stillScene().add(inkMesh);
+  const shadeScene = stillScene().add(screenMesh(shadeMaterial));
   // Packed only: the pass that splits the town's one target into the colour and the ink ids.
   const unpackUniforms = { tPacked: { value: town.draw.texture as THREE.Texture } };
   const unpackMaterial = packed ? new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader: unpackFragment, uniforms: unpackUniforms, depthTest: false, depthWrite: false }) : null;
-  const unpackScene = unpackMaterial ? new THREE.Scene().add(screenMesh(unpackMaterial)) : null;
+  const unpackScene = unpackMaterial ? stillScene().add(screenMesh(unpackMaterial)) : null;
   // The height pass ignores this camera's matrices (its shader maps the map square itself), but
   // Three.js still culls against it, so it looks straight down at the whole map from above.
   const mapReach = Math.max(40, Math.max(SIZE_X, SIZE_Z) / 2 + 16);
@@ -937,8 +944,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (it.mover) removeMover(`i:${id}`);
     else dynamic.pool.remove(`i:${id}`);
   };
-  const ghostScene = new THREE.Scene().add(dynamic.addView(ghostMaterial));
-  const ghostPostScene = new THREE.Scene().add(screenMesh(ghostComposite));
+  const ghostScene = stillScene().add(dynamic.addView(ghostMaterial));
+  const ghostPostScene = stillScene().add(screenMesh(ghostComposite));
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
   canvas.addEventListener('webglcontextrestored', () => {
     for (const p of allPools) p.restored();
@@ -1609,6 +1616,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     return [shown.target[0], shown.target[2]];
   };
+  /**
+   * (Platform 31) The builder's view zoomed out past TILE_ZOOM (and not at an eye): the world drawn from its tiles, the
+   * pooled silhouettes, as the map's painting is drawn further out; nothing is built in full or dressed for the view.
+   */
+  const tiledNow = (): boolean => !eyePose && streaming && shown.zoom < TILE_ZOOM;
   /** How far the eye's height lifts it from every chunk (0 for the builder's view). */
   const focusLift = (): number => (eyePose ? (eyePose.stream ?? eyeFocus(eyePose.eye, eyePose.yaw))[2] : 0);
   /** The props and actors standing in each chunk (on a structure: the structure's chunk), for the dressing to follow a chunk. */
@@ -1767,6 +1779,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!charting) focusAt = [x, z];
     const lift = focusLift();
     const plan = streamPlan(chunkList, full, x, z, lift);
+    // (Platform 31) Zoomed out in the builder's view the world is drawn from its tiles (the silhouettes): no chunk is
+    // brought in in full for it, those full already stay until they are far; zooming back in brings them in.
+    if (tiledNow()) plan.enter.length = 0;
     const changed: string[] = [];
     // (Platform 24) A few milliseconds of sending back a frame (at least one): after a long move the far chunks went
     // back all in one frame. The rest stay full a frame or two longer.
@@ -1793,7 +1808,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const t0 = performance.now();
     // (Platform 25) The map giving way: whether a chunk near where it comes down is still to be built (or coming in).
     const near = (c: Chunk): boolean => Math.hypot(chunkDistance(c, x, z), lift) <= SNAP;
-    nearMissing = charting && ((plan.enter[0] !== undefined && near(plan.enter[0])) || (arriving !== null && near(arriving.chunk)));
+    nearMissing = charting && !tiledNow() && ((plan.enter[0] !== undefined && near(plan.enter[0])) || (arriving !== null && near(arriving.chunk)));
     // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame. (Platform 25)
     // While the map gives way over a place not built, LAND_MS.
     const landing = charting && nearMissing;
@@ -2181,7 +2196,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const buildsAhead = !packed || renderer.extensions.has('KHR_parallel_shader_compile');
   let startFence: WebGLSync | null = null;
   const compile = (...materials: THREE.Material[]): void => {
-    const all = new THREE.Scene();
+    const all = stillScene();
     for (const m of materials) all.add(screenMesh(m));
     renderer.compile(all, camera);
     if (starting) for (const m of materials) starting.add(m);
@@ -2245,7 +2260,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       stormKept.set(m, k);
       // Built where they wait for nothing (a program is keyed by its shaders and defines alone: the very ones the
       // materials will find); kept from then on, never drawn.
-      void renderer.compileAsync(new THREE.Scene().add(screenMesh(k.calm), screenMesh(k.stormy)), camera).catch(() => undefined);
+      void renderer.compileAsync(stillScene().add(screenMesh(k.calm), screenMesh(k.stormy)), camera).catch(() => undefined);
     }
     return k;
   };
@@ -2464,7 +2479,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Platform 24) And the twins no mesh wears until something shows them (three compiles what is shown): the
       // ships' caps (first drawn as she lands from fly mode, 58 ms cold) and the bare trees.
       const twins = perspMaterials();
-      compiling.push(renderer.compileAsync(new THREE.Scene().add(screenMesh(twins.cap), ...(buildsAhead ? [screenMesh(twins.bare)] : [])), perspCamera));
+      compiling.push(renderer.compileAsync(stillScene().add(screenMesh(twins.cap), ...(buildsAhead ? [screenMesh(twins.bare)] : [])), perspCamera));
       renderer.setRenderTarget(null);
       compiling.push(renderer.compileAsync(postScene, postCamera), renderer.compileAsync(overlayScene, perspCamera));
       if (halfInk) {
@@ -2493,12 +2508,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // keyed by its shader and defines alone, so the ghost's buffer stays unmade until first used.
       const probe = new THREE.Mesh(new THREE.BufferGeometry(), ghostMaterial);
       probe.frustumCulled = false;
-      void renderer.compileAsync(new THREE.Scene().add(probe), camera).then(() => probe.geometry.dispose(), () => probe.geometry.dispose());
+      void renderer.compileAsync(stillScene().add(probe), camera).then(() => probe.geometry.dispose(), () => probe.geometry.dispose());
       void renderer.compileAsync(ghostPostScene, postCamera).catch(() => undefined);
       // And what is first drawn in the middle of play, in one frame: rain and snow, a ship at the edge of the
       // map, the leaves coming down.
       void renderer.compileAsync(precip.scene, camera).catch(() => undefined);
-      void renderer.compileAsync(new THREE.Scene().add(screenMesh(capMaterial), ...(buildsAhead ? [screenMesh(bareMaterial)] : [])), camera).catch(() => undefined);
+      void renderer.compileAsync(stillScene().add(screenMesh(capMaterial), ...(buildsAhead ? [screenMesh(bareMaterial)] : [])), camera).catch(() => undefined);
       // (Platform 24) And the map's marks (made now, not at the first M), compiled as they are drawn, to the screen.
       if (worldMapOn()) {
         const marks = (mapMarks ??= createMapMarks());
@@ -2515,6 +2530,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     gpu() {
       return gpuName;
+    },
+    tiled() {
+      return tiledNow();
     },
     streamFocus() {
       // (Platform 24) The dressing follows the stream: zooming the map out took every district near the view out
@@ -3246,6 +3264,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         by[`${kind}:used`] = (by[`${kind}:used`] ?? 0) + p.pool.count;
         by[`${kind}:garbage`] = (by[`${kind}:garbage`] ?? 0) + p.pool.garbage;
         if (p.pool.capacity > 0) by[`${kind}:n`] = (by[`${kind}:n`] ?? 0) + 1;
+        // (Platform 31) The vertices of the pools drawn last frame, by kind.
+        if (p.mesh.visible) by[`${kind}:drawn`] = (by[`${kind}:drawn`] ?? 0) + p.pool.count;
         for (const e of p.pool.entries.values()) {
           const k = e.key.startsWith('l:') ? e.key.slice(0, e.key.indexOf(':', 2)) : e.key.slice(0, 2);
           by[k] = (by[k] ?? 0) + e.count;
