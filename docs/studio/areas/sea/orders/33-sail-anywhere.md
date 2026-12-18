@@ -130,7 +130,7 @@ gone. The guide's and the Missions' lines say "Sail out into the mist…", so no
   - `hail-light/*` (7 tests).
   - `towns/hail.test.ts`, `sea/acts/*`, `src/i18n/content.test.ts`, `tools/free-graph.test.ts`,
     `app/ready/scene.test.ts`, `empire/lights/litwater` and `sources`.
-- The last batch (render mist, worldmap, chart, at-helm, squall, her-pier, landfall, neighbours, guide) is written below.
+- Also passed: render `mist`, `mist.patch` and `worldmap`; `sea/chart`; `squall`; `empire/lights/neighbours`; `ui/lights/guide`; `at-helm`; `her-pier`; `landfall` (15 files, 107 tests).
 - Typecheck is clean. eslint is clean on every changed file. Free digest `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`
   before and after.
 - `stops.test.ts` is updated, not run: it is long. Stops at the soft line are `chart` and must lie within it; none is
