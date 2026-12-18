@@ -7,7 +7,7 @@ import { rand } from '@/core/rand';
 import { PALETTE } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
 import type { Structure } from '@/resolve/plan';
-import { chunkDistance, chunkKey, FAR, farHash, farTerrain, NEAR, silhouetteOf, streamPlan } from './stream';
+import { chunkDistance, chunkKey, drawsFromTiles, FAR, farHash, farTerrain, NEAR, silhouetteOf, STILL_MS, streamPlan, TILE_ZOOM } from './stream';
 
 const flat = (level: number): Terrain => ({
   seed: 1,
@@ -173,5 +173,19 @@ describe('the far land with fewer faces (Platform 21)', () => {
       after += vertexCount(now);
     }
     expect(after).toBeLessThan(before * 0.75);
+  });
+});
+
+describe('(Platform 31) the near area at the builder\'s zooms is always built in full', () => {
+  test('never drawn from the tiles at a zoom a player builds at (harbour-full opens at 0.75), still or panning', () => {
+    for (const zoom of [0.5, 0.6, 0.75, 1, 1.5, 2.2, 6, 14])
+      for (const sinceMoved of [0, 100, 10000]) expect(drawsFromTiles({ eye: false, streaming: true, zoom, sinceMoved })).toBe(false);
+  });
+  test('only zoomed out past TILE_ZOOM, only while panning, never at an eye or on the Free island', () => {
+    expect(drawsFromTiles({ eye: false, streaming: true, zoom: 0.4, sinceMoved: 0 })).toBe(true);
+    expect(drawsFromTiles({ eye: false, streaming: true, zoom: 0.4, sinceMoved: STILL_MS + 1 })).toBe(false);
+    expect(drawsFromTiles({ eye: true, streaming: true, zoom: 0.4, sinceMoved: 0 })).toBe(false);
+    expect(drawsFromTiles({ eye: false, streaming: false, zoom: 0.4, sinceMoved: 0 })).toBe(false);
+    expect(TILE_ZOOM).toBeLessThanOrEqual(0.5);
   });
 });

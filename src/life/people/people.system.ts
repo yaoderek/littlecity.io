@@ -50,6 +50,7 @@ import type { Scuffle } from './scuffle';
 import { bikePose, createBikeArt, rollFigure, type BikeArt } from './bike-art';
 import { inBasket, type Bikes } from './bikes';
 import { BIKE } from '@/style/people';
+import { TINY_SIZE, tinyKind } from '../tiny';
 import { empireOf } from '../lights/empire'; // a seam: types and a WeakMap only (Free build never sets an empire)
 
 declare module '@/life/api' {
@@ -358,6 +359,8 @@ export function toolOf(p: Person, pose: string): Tool | null {
 const toolMeshes = new Map<Tool, MeshData>();
 
 interface State {
+  /** (Platform 31) Everyone hidden while a person is too small to be seen (src/life/tiny.ts). */
+  tinyHidden?: boolean;
   crowd: Crowd;
   /** The crowd with the town's chains on it (L51 and up). */
   town: LivingTown;
@@ -502,22 +505,29 @@ function tumbled(t: NonNullable<Person['tumble']>, scale: number, x: number, y: 
   }
 }
 
+/** A figure out of sight: its parts hidden, what it held let go (drawn afresh when it shows again). */
+function hideFigure(d: Drawn): void {
+  if (d.shown && d.handles) for (const h of d.handles) h.setVisible(false);
+  d.shown = false;
+  d.tool?.handle.release();
+  d.tool = null;
+  d.load?.handle.release();
+  d.load = null;
+  d.askew?.release();
+  d.askew = null;
+  d.finery?.setVisible(false);
+  d.edgeX = d.edgeZ = 0;
+  d.bubble?.release();
+  d.bubble = null;
+}
+
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
   // Empire: somebody whose work the player has taken over is not drawn until the job ends (./reach.ts).
   const visible = p.visible && !p.inCloud && p.fade > (edge ? 0.001 : 0.02) && !isAside(stage, p);
   if (!visible) {
-    if (d.shown && d.handles) for (const h of d.handles) h.setVisible(false);
-    d.shown = false;
-    d.tool?.handle.release();
-    d.tool = null;
-    d.load?.handle.release();
-    d.load = null;
-    d.askew?.release();
-    d.askew = null;
-    d.finery?.setVisible(false);
-    d.edgeX = d.edgeZ = 0;
+    hideFigure(d);
     return;
   }
   // Seasons: each puts on (or takes off) their winter things at their own point as it turns cold.
@@ -847,6 +857,19 @@ export default defineSystem<State>({
         state.households = now;
         state.crowd.recount(signals.time);
       }
+    }
+    // (Platform 31) Zoomed out until a person is under a few pixels (src/life/tiny.ts, the Empire): nobody is drawn or
+    // walked; they take up where they were when the view comes in again.
+    if (tinyKind(ctx.stage, TINY_SIZE.person!) === true) {
+      if (!state.tinyHidden) {
+        for (const d of state.drawn.values()) hideFigure(d);
+        state.tinyHidden = true;
+      }
+      return;
+    }
+    if (state.tinyHidden) {
+      state.tinyHidden = false;
+      state.fresh = true;
     }
     state.town.board.setSky(seasonOf(signals), weatherOf(signals));
     sky.rain = weatherOf(signals).rain;

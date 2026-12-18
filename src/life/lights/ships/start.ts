@@ -43,6 +43,7 @@ import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
 import { useShips, type ShipsShow } from './show';
 import wayLines from './way.lines';
+import { rdp } from '@/render/tiles';
 
 /** Below this zoom (or once the flat map takes over) the view is a map. */
 const MAP_ZOOM = 0.5;
@@ -322,8 +323,14 @@ export function startShips(host: ShipsHost): Ships {
         svg.append(line, hull);
         marks.set(s.id, (m = { line, hull, key: '' }));
       }
-      const pts = s.line!.map((p) => view.worldToScreen([p.x, SEA_Y, p.z]));
-      m.line.setAttribute('points', pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '));
+      // (Platform 31) Her route simplified to a pixel at this zoom (Ramer-Douglas-Peucker): a column a point was hundreds
+      // of points a pixel at the whole chart. Written only when it changed.
+      const pts = rdp(s.line!.map((p) => view.worldToScreen([p.x, SEA_Y, p.z]) as [number, number]), 1);
+      const key = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+      if (key !== m.key) {
+        m.key = key;
+        m.line.setAttribute('points', key);
+      }
       const [hx, hy] = view.worldToScreen([s.x, SEA_Y, s.z]);
       const [ax, ay] = view.worldToScreen([s.x + Math.sin(s.yaw), SEA_Y, s.z + Math.cos(s.yaw)]);
       const deg = (Math.atan2(ax - hx, -(ay - hy)) * 180) / Math.PI;

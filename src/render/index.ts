@@ -80,7 +80,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
-import { chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -99,14 +99,9 @@ import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 
 /** (World 06) A big world's silhouettes are pooled this many chunks a side (a pool is a draw call in every pass). */
 const FAR_TILE = 4;
-/**
- * (Platform 31) The builder's view zoomed out further than this, while it pans, draws what comes into view from the tiles
- * (the pooled silhouettes, src/render/stream.ts): a column is a few pixels there, a house a dozen. At every zoom nearer
- * (the scenes' 0.75, the start's), and at this one once the view holds still, the near area is built in full as ever.
- */
-export const TILE_ZOOM = 0.5;
-/** (Platform 31) The view counts as panning for this long (ms) after its centre last moved. */
-const STILL_MS = 350;
+/** (Platform 31) On the big world no ink line is drawn thinner than this (CSS pixels): it fades instead. */
+const INK_MIN_PX = 0.8;
+
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
@@ -1786,7 +1781,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * (Platform 31) The builder's view zoomed out past TILE_ZOOM (and not at an eye): the world drawn from its tiles, the
    * pooled silhouettes, as the map's painting is drawn further out; nothing is built in full or dressed for the view.
    */
-  const tiledNow = (): boolean => !eyePose && streaming && shown.zoom < TILE_ZOOM && performance.now() - movedAt < STILL_MS;
+  const tiledNow = (): boolean => drawsFromTiles({ eye: eyePose !== null, streaming, zoom: shown.zoom, sinceMoved: performance.now() - movedAt });
   /** (Platform 31) When the builder's view centre last moved, and where it was. */
   let movedAt = -Infinity;
   let movedFrom: [number, number] | null = null;
@@ -2216,6 +2211,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const stage: LifeStage = {
     instance(itemId) {
       return items.get(itemId)?.handle ?? null;
+    },
+    // (Platform 31) What a world unit covers on screen (CSS pixels): src/life/tiny.ts sleeps what is too small to see.
+    pixelScale() {
+      return lens || eyePose ? null : pixelsPerUnit(shown, height);
+    },
+    pixelsAt(x, y, z) {
+      if (!lens) return pixelsPerUnit(shown, height);
+      const d = Math.hypot(x - lens.eye[0], y - lens.eye[1], z - lens.eye[2]);
+      return lens.focal / Math.max(0.5, d);
     },
     spawn(part: SpawnSpec, at) {
       if (!shape || !registries) throw new Error('stage.spawn: no town yet');
@@ -3046,13 +3050,25 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Line weight by zoom. Out at the overview every line is the thin far width. Coming in, the
       // outline grows toward inkWidth; the lines inside a shape follow it to playing zoom and then
       // ease back to inkWidthInner, so a close-up is a pen drawing and not a sticker.
-      const outline = (LOOK.inkWidthFar + (LOOK.inkWidth - LOOK.inkWidthFar) * closeness) * Math.max(0.7, beyond);
+      let outline = (LOOK.inkWidthFar + (LOOK.inkWidth - LOOK.inkWidthFar) * closeness) * Math.max(0.7, beyond);
       const ease = Math.min(1, Math.max(0, (closeness - 0.25) / 0.6));
-      const inner = outline + (Math.min(outline, LOOK.inkWidthInner) - outline) * ease * ease * (3 - 2 * ease);
+      let inner = outline + (Math.min(outline, LOOK.inkWidthInner) - outline) * ease * ease * (3 - 2 * ease);
+      // (Platform 31, Derek: "lines get fuzzed up and blurry when they could be a smoother line or hidden") On the big
+      // world a line is never drawn thinner than INK_MIN_PX (a thinner one is a grey smear): narrower than that it keeps
+      // that width and fades instead, the inner lines first.
+      let lineFade = 1, innerFade = 1;
+      if (streaming && outline < INK_MIN_PX) {
+        lineFade = outline / INK_MIN_PX;
+        outline = INK_MIN_PX;
+      }
+      if (streaming && inner < INK_MIN_PX) {
+        innerFade = Math.max(0, inner / INK_MIN_PX) ** 2;
+        inner = INK_MIN_PX;
+      }
       cu.uThick.value = outline;
       cu.uInner.value = inner / Math.max(1e-3, outline);
       cu.uDepthT.value = LOOK.inkDepth;
-      cu.uWeights.value.set(LOOK.inkSilhouette, LOOK.inkSeam * detail, LOOK.inkCrease * detail);
+      cu.uWeights.value.set(LOOK.inkSilhouette * lineFade, LOOK.inkSeam * detail * innerFade, LOOK.inkCrease * detail * innerFade);
       cu.uWobble.value = LOOK.wobble;
       cu.uBoil.value = LOOK.boil;
       cu.uPaperAmt.value = LOOK.paper;

@@ -37,6 +37,7 @@ import { hash } from '@/core/rand';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
+import { setTinyCull } from '@/life/tiny';
 import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { crowdOf } from '@/life/doors/table';
@@ -264,6 +265,8 @@ const view = createTownView(canvas, {
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
 });
 startMark('view');
+// (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
+if (lightsBoot) setTinyCull(true);
 // (Platform 31, Derek's notes M2) An Empire under its mist shows the home island first: the far chart's silhouettes,
 // under cloud, follow after the first frame (the survey, with no mist, draws them all at once as before).
 if (lightsBoot && !survey) view.farFirst?.(160);
