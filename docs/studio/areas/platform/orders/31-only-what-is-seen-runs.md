@@ -156,10 +156,61 @@ frames carrying forced work (the shares run whole every third frame): worse in e
   changed (its hash from the chunks' silhouette hashes); a tile not ready leaves its finer pools drawing. In the
   builder's view none is used: a column is 5 to 15 pixels there, and the map's painting (the image level) takes over
   below zoom 0.25.
-- **Numbers**: fly (survey): far vertices drawn 1.75 M → 0.80 M (tiles 0.43 M + silhouettes 0.37 M), draws 280 → 100–114,
-  pools shown 360 → 182; helm: draws 180 → 90. The whole world's coarse tiles hold 0.68 M vertices. A round island's
-  256 tile is under a quarter of its silhouettes (test). Picture: `fly-silhouettes-above-tiles-below.png` (the same
-  view, silhouettes above, tiles below: the same islands and terraces).
+- **Numbers** (after 03cdd554, which fixed the first wiring: tiles and far pools made at an eye wore the builder's
+  materials and drew nothing, so the far chart was empty seen from high; the earlier numbers here were read off that):
+  fly (survey, 6 s): draw calls a frame 348 → **100**, the card's time a frame median 13.3 → **8.2 ms**, far vertices
+  drawn 1.75 M → 0.96 M (silhouettes 0.56 M, tiles 0.40 M), pools drawn 360 → 207; helm: draws 187 → 90. The whole
+  world's coarse tiles hold 0.7 M vertices; a round island's 256 tile is under a quarter of its silhouettes (test).
+  Pictures: `survey-silhouettes-left-tiles-right.png` (the whole chart from the survey's height; the light differs
+  with the hour), `fly-silhouettes-above-tiles-below.png`.
+
+### 4b. Against Derek's targets (his notes, Addendum 2)
+`tools/startup.mjs` on the minified build (`vite build`), 1280 × 793 as his baseline, local server (no network: his
+cold numbers include it), two runs each, base = this branch before 03cdd554 → after. **Visible** = the first WebGL draw;
+**responsive** = the eye steers on W in the survey / a valid house placed and the next frame drawn in build mode.
+| | visible cold | responsive cold | visible repeat | responsive repeat | longest tasks before responsive (cold) |
+|---|---|---|---|---|---|
+| survey | 2.27, 2.24 → **1.89, 1.86 s** | 2.80, 2.91 → **2.28, 2.31 s** | 1.62, 1.71 → **1.34, 1.37 s** | 2.06, 2.15 → **1.86, 1.90 s** | 719, 559, 531 → 695, 481, 302 ms |
+| Empire opening | 2.40, 2.41 → **1.92, 1.89 s** | 2.79, 2.76 → **2.35, 2.25 s** | 2.28, 1.78 → **1.42, 1.53 s** | 2.70, 2.24 → **1.81, 2.01 s** | 747, 736, 554 → 692, 442, 368 ms |
+| Free (reference) | 0.29 → 0.30–0.33 s | 0.34 → 0.34–0.39 s | 0.26 → 0.26 s | 0.32 → 0.32 s | 135, 62 → 133–150, 62 ms |
+
+Desktop target: visible < 1 s, input < 2 s, 60 fps. **Input under 2 s holds on a repeat visit (1.8–2.0 s); cold it is
+2.25–2.3 s; visible is 1.4–1.9 s, not under 1 s.** 60 fps: met at home, the map, the helm (5 frames over 25 ms in 6 s)
+and zoomed out held; not at all times panning zoomed out, sweeping the wheel, building or in fly mode (§2). The phone
+targets were not measured (no device here; `--throttle 4` is in the tool as his stress test).
+
+Where the start's time goes now (marks, cold): the page and its modules 0.25 s (241 JS files, 4.4 MB, 1.55 MB gzip
+before the first draw), **the near sea made (`generateEmpireWorldSoon` → `nearWorld`: the islands 290 ms, the survivor
+towns planned 320 ms) about 1.0 s, one task of 690–720 ms** (on a repeat visit the kept copy, 0.5 s), the game made
+and its first frame 0.55–0.65 s (the districts' first resolve 106 ms, the harbour's berths over the whole chart 175 ms
+in life's first sync, the first programs waited for 130 ms), the loader 0.35 s after.
+
+What was done for it (M1–M3):
+- **Marks** `lc:main`, `lc:empire-code`, `lc:world`, `lc:view`, `lc:first-frame`, `lc:loader` (main.ts), and the tool,
+  which also counts the JS fetched before the first draw (files, bytes, gzip), the long tasks, the shaders compiled and
+  the time in GL program and upload calls before the first draw.
+- **M2, the home island first**: an Empire under its mist draws the silhouettes within 160 columns at once and the
+  rest of the chart after the first frame, nearest first, in spare time (uploads before the first draw 56 → 30 MB); a
+  big world's first frame shows its land as silhouettes and brings the chunks round the view in over the next frames
+  (the old mesh kept until the new is whole), not all at once in the first frame: the game's view to its first frame
+  about 1.0 → 0.65 s. The pictures of the opening's first second are the same (`opening-first-and-settled.png`).
+- **M2, distant islands simplified, refined as they come near, with hysteresis**: the vector tiles (§4).
+- **M3**: the first frame's shaders were already handed to the driver at the view's making (Platform 17); fly mode's
+  in the background.
+- **M1, the request count**: tried grouping the Empire's modules into two files (`manualChunks` on `isEmpireFile`):
+  the Free game then loaded the Empire's file (rollup moved shared modules into it). Undone; it needs the groups cut
+  on the content files alone, with a check that Free's first load is unchanged.
+
+Next, in order of what they would buy (none started):
+1. **The near sea made in a worker** (M2; the chart's geography already is, `geography/soon.ts`): the 0.7 s task off the
+   main thread; with the content modules fetched and the shaders compiling meanwhile, visible cold near 1.2 s.
+2. **The survivor towns planned after the first frame** (320 ms of it): their islands are reserved before; the towns
+   themselves could follow (World's code, and "a world once made is made the same" holds the order of making).
+3. **Life's first sync** without the harbour's berths over the whole chart (175 ms; `src/life/ships/visit.ts`, Free's
+   code: only for districts dressed).
+4. **The edit as one task** (60 ms, §What is left 1) and **the request count** (M1, as above).
+5. **Quality profiles by sustained frame time** (M3: the governor exists, `src/render/quality.ts`; DPR caps per profile)
+   and the IndexedDB cache beyond the near sea (M4).
 
 ### 5. The census after, what still runs each frame (home idle)
 render 1.7 ms (one 2880 × 1800 two-target pass, 33 draws, the composite), life 1.4 (ships 0.14, people 0.13, fleet
@@ -199,9 +250,10 @@ moor-dock, `solid-check`, 12 crossings); `her-pier` failed once under load (a ti
 - The census's first frame carries the tool's own start: left out.
 
 ### Pictures
-`.context/platform-31/`: `fly-silhouettes-above-tiles-below.png`, `helm-before-after-diff.png` (before, after, the
-pixels that differ), `zoomed-out-home.png`.
+`.context/platform-31/`: `fly-silhouettes-above-tiles-below.png`, `survey-silhouettes-left-tiles-right.png`,
+`opening-first-and-settled.png` (base above, after below: first draw, then settled), `helm-before-after-diff.png`
+(before, after, the pixels that differ), `zoomed-out-home.png`.
 
 ### Asks
-- `derek-perf-notes.md` appeared in this workspace (untracked, not committed): its first priority (the camera and a
-  house placed while the archipelago loads) is what §3.1 cut; its startup and phone work is for a following order.
+- Derek's notes are folded in (Addendum 2, §4b). The near sea in a worker and the towns after the first frame touch
+  World's generator: an order of their own, with the no-throw and opening fingerprints run.
