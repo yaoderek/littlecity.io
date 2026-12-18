@@ -215,6 +215,29 @@ Next, in order of what they would buy (none started):
 5. **Quality profiles by sustained frame time** (M3: the governor exists, `src/render/quality.ts`; DPR caps per profile)
    and the IndexedDB cache beyond the near sea (M4).
 
+### 4c. Derek, 2026-12-18 evening: "the request count can be cut… why are there freezes… go fix them"
+Done (commits 52cc0850, 41d53cae, 25a461d1), measured with `tools/startup.mjs` on the minified build, the quiet run:
+| | before 4c | after |
+|---|---|---|
+| JS files before the first frame, Empire | 241 | **70** (the Empire's content was a file each; now `content-all.ts` × 3) |
+| JS files before the first frame, Free | 127 | **39** (the same code: fewer lazy entries split it) |
+| longest tasks before responsive, opening cold | 692, 442, 368 ms (all 1.9 s) | **430, 426, 224 ms (all 1.2 s)** |
+| survey cold: visible / responsive | 1.89 / 2.28 s | **1.83 / 2.36 s** (the near sea now off the thread: no 700 ms freeze) |
+| survey repeat | 1.34 / 1.86 s | **1.27 / 1.77 s** |
+| opening cold | 1.92 / 2.35 s | **1.78 / 2.18 s** |
+| opening repeat | 1.42 / 1.81 s | **1.18 / 1.55 s** |
+| an edit (a house placed), one task | about 60 ms | **about 36–44 ms** |
+- The near sea is made in a worker (`src/app/near.worker.ts`, `near-soon.ts`), begun the moment the Empire's code is
+  here (`startLights`, before the language loads); `tools/near-same.mjs` checks on the built game that the worker's world
+  is the page's own (seeds 7, 12, 99: the same).
+- The mist's first field made round what is seen (130 ms → a few; `mist-fast.test.ts`: the same bytes); berths found
+  from the quay's own columns (180 ms → a few; the same berths); the harbour finds none while nothing calls or sails.
+- After an edit life follows over the next frames (`editLife`), not in the click.
+Left in the start's longest task: the trader's route (`startTowns` → `makeRoute`, 80–120 ms, Towns' code), the chart laid
+on the main thread after the worker (`onChart`, stamping the wonders, 90–145 ms), the first districts' shapes (150 ms), the
+first frame's programs waited for (115 ms). In an edit: the rules' `see` (10–15 ms), the district resolved (5) and the
+partition checked (8).
+
 ### 5. The census after, what still runs each frame (home idle)
 render 1.7 ms (one 2880 × 1800 two-target pass, 33 draws, the composite), life 1.4 (ships 0.14, people 0.13, fleet
 0.09, finds, yards, boat, gold, then some 20 systems under 0.05 each, the fighting ones among them though no foe is
