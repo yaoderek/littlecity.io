@@ -30,7 +30,7 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
-import { createFelling } from './fell';
+import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
 import type { Light } from '@/empire/light';
 import type { FireEmpire } from '@/life/lights/shore/fire';
 import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
@@ -114,6 +114,12 @@ const START_LENGTH: Partial<Record<ItemId, number>> = { garden: 2 };
 const KEYS_EVERY = 20;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
 const MAP_ZOOM = 0.5;
+/**
+ * (Home 17) Zoomed out below this (the town is seen at about 2 to 2.7; the map comes in near 0.5) the Almanac's button
+ * steps back; it comes again in above ALMANAC_BACK (a band, so a resting wheel never flutters it).
+ */
+const ALMANAC_AWAY = 1.35;
+const ALMANAC_BACK = 1.55;
 
 export interface LightsUi {
   readonly count: Count;
@@ -142,13 +148,18 @@ export interface LightsUi {
   mapTowns(): { towns: readonly { id: string; x: number; z: number; name: string; met: boolean }[]; raid: { x: number; z: number } | null };
   /**
    * Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. (Slice 04f) A ripe
-   * bubble under it is gathered.
+   * bubble under it is gathered. (Home 17) A tree she may fell under it wears the axe (`pick`: what a click there would
+   * pick, trees and all).
    */
-  hover(x: number | null, y?: number): void;
+  hover(x: number | null, y?: number, pick?: Picker): void;
   /**
-   * (Slice 04f) A right-click (or the eraser's click) on the town at canvas pixels (x, y), `cell` the block the pointer
-   * picked (null: the ground, the water or nothing): a tree she may fell is felled (somebody is sent; its Block comes),
-   * and true is returned, so nothing is erased. False: the interface erases as before.
+   * (Home 17) A left-click with nothing in hand (or Auto) at canvas pixels (x, y): a tree she may fell there is chopped
+   * down with the axe (its Block comes), and true is returned. False: the click goes on as before.
+   */
+  chop?(x: number, y: number, pick: Picker): boolean;
+  /**
+   * (Sea 29) A right-click (or the eraser's click) on the town at canvas pixels (x, y): on a ship of hers it opens her
+   * card, and true is returned, so nothing is erased. (Home 17: trees are chopped by a left-click now, not felled here.)
    */
   fell?(cell: CellKey | null, x: number, y: number): boolean;
   /**
@@ -254,8 +265,8 @@ export function createLightsUi(o: {
 
   // Round A (Shore): pencil on the ground's little picture (./pencil.ts).
   const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p), (entry) => plotPaysOf(empire(), entry)) : null;
-  // (Slice 04f, Platform 29) A right-click on a tree fells it (./fell.ts).
-  const felling = view ? createFelling(view.stage, (p) => view.worldToScreen(p)) : null;
+  // (Home 17) A tree under the pointer wears the axe; a left-click with nothing in hand chops it down (./fell.ts).
+  const felling = view ? createFelling(view.stage, (p) => view.worldToScreen(p), view.screenToRay ? (x, y) => view.screenToRay!(x, y) : undefined) : null;
   // Home 05: firelight laid on the page (./firelight.ts), made once the canvas is known.
   let firelight: Firelight | null = null;
 
@@ -462,6 +473,8 @@ export function createLightsUi(o: {
   };
   /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
   const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
+  /** (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. */
+  const axeOn = (): boolean => !!felling && !pieceHeld() && !isMap() && (towns?.open ?? null) === null;
   /** (Platform 13) Would a click at this point of the canvas act on something of the town's (nothing done now)? */
   const pointerTakes = (x: number, y: number): boolean => {
     // (Held as a click is: anything but a mischief tool lets the town's taps take the click first, ../interface.ts
@@ -550,6 +563,8 @@ export function createLightsUi(o: {
   let refreshIn = 0;
   /** The view is a map (far out, or the flat chart): the tray, the hands and the extras step back. */
   let mapped = false;
+  /** (Home 17) The Almanac's button stepped back (zoomed out). */
+  let almanacAway = false;
   const isMap = (): boolean => {
     const cam = view?.getCamera?.();
     if (!cam) return false;
@@ -603,7 +618,7 @@ export function createLightsUi(o: {
       });
       return { towns: list, raid: raid?.from() ?? null };
     },
-    hover(x, y) {
+    hover(x, y, pick) {
       mend?.at(x, y);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
@@ -615,10 +630,12 @@ export function createLightsUi(o: {
         const r = view.screenToRay(x, y);
         if (r && townGather(view.stage, r)) hush = pointer;
       }
+      // (Home 17) Over a tree of hers the pointer is an axe (the only axe shown while hovering).
+      const axe = x !== null && y !== undefined && axeOn() ? (felling?.hover(x, y, pick ?? null) ?? null) : felling?.hover(null, 0, null);
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
-      if (now !== '' && now !== 'pointer') return;
-      const want = x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
+      if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
     startLength: (item) => START_LENGTH[item] ?? null,
@@ -630,6 +647,8 @@ export function createLightsUi(o: {
       const r = o.view?.screenToRay?.(x, y);
       if (!r) return false;
       if (guide?.overFire(r.origin, r.dir, x, y)) return true;
+      // (Home 17) A tree wearing the axe: a click chops it, no piece is laid there.
+      if (felling?.over != null && axeOn()) return true;
       return townTakes(o.view!.stage, r);
     },
     attach(t0, r, canvas) {
@@ -649,6 +668,7 @@ export function createLightsUi(o: {
       if (towns) r.append(towns.el);
       if (mend) r.append(mend.el);
       if (fire) r.append(fire.el);
+      if (felling) r.append(felling.el);
       if (pencil) r.append(pencil.el);
       if (view && !firelight) firelight = createFirelight(view.stage, canvas, (p) => view.worldToScreen(p));
       if (guide) r.append(guide.el);
@@ -739,12 +759,15 @@ export function createLightsUi(o: {
       const r = view.screenToRay(x, y);
       return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
     },
-    fell(cell, x, y) {
-      // (Sea 29) A right click on a ship of hers (glowing under the pointer) opens her card, and fells nothing.
-      if (!isMap() && rightTapAt()) return true;
-      if (!felling || isMap() || !felling.fellAt(x, y, cell)) return false;
+    chop(x, y, pick) {
+      if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
       hush = { x, y };
+      // The pointer's axe has gone to chop: the pointer is a plain pointer again (the press's end puts it back).
       return true;
+    },
+    fell() {
+      // (Sea 29) A right click on a ship of hers (glowing under the pointer) opens her card, and erases nothing.
+      return !isMap() && rightTapAt();
     },
     closeAll(o2) {
       const a = gold.close();
@@ -781,6 +804,14 @@ export function createLightsUi(o: {
         }
       }
       fire?.frame();
+      felling?.frame(axeOn());
+      // (Home 17) Zoomed out, the Almanac's button steps back (an open sheet stays open, with its button).
+      const zoom = view?.getCamera?.()?.zoom;
+      if (zoom !== undefined) {
+        if (!almanacAway && (map || zoom < ALMANAC_AWAY)) almanacAway = true;
+        else if (almanacAway && !map && zoom > ALMANAC_BACK) almanacAway = false;
+      }
+      almanac.away(almanacAway);
       towns?.frame(map);
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
@@ -860,6 +891,7 @@ export function createLightsUi(o: {
       mend?.el.remove();
       fire?.dispose();
       pencil?.dispose();
+      felling?.dispose();
       firelight?.dispose();
       firelight = null;
       guide?.dispose();

@@ -38,7 +38,7 @@ describe('(Slice 04f) the start fixed: its scenes', () => {
     expect(said(s, { stall: { price: 60, blocks: 1, held: 0, built: 1, earning: 0 }, boat: { repaired: false, cost: 150 } })).toBe('stall-empty');
   });
 
-  test('fell-tree: the felling asked for (past the bread chain), right-click', () => {
+  test('fell-tree: the felling asked for (past the bread chain), chopped with the axe by a left-click', () => {
     const { s } = open('fell-tree');
     expect(said(s, { stall: { price: 60, blocks: 1, held: 0, built: 1, earning: 1 }, orchards: 1, boat: { repaired: false, cost: 150 } })).toBe('fell');
   });

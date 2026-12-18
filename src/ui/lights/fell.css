@@ -1,0 +1,26 @@
+/* The axe at a tree's trunk while it chops (./fell.ts; Home 17). Owner: Home. The pointer's own axe (the cursor's
+   drawing), gone from the pointer to chop; it never takes a click. */
+.lc-axes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.lc-axe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  will-change: transform;
+}
+.lc-axe[hidden] { display: none; }
+/* A chip out of the cut: a sliver of pale sapwood with an ink edge, the axe's own manner. */
+.lc-axe-chip {
+  position: absolute;
+  left: -3px;
+  top: -2px;
+  width: 6px;
+  height: 3.5px;
+  border-radius: 1px 2px 1px 2px;
+  background: color-mix(in srgb, #c99764 75%, #fff); /* PALETTE.wood, paled: sapwood */
+  border: 1px solid var(--lc-ink, #3b3230);
+  pointer-events: none;
+  will-change: transform;
+}

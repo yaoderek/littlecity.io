@@ -48,8 +48,8 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ ...base, chapter: 2, stall: stall(1, 0) })).not.toBe('more');
     const more = new Set(['almanac-more'] as const);
     expect(said({ ...base, seen: more })).toBe('fell');
-    // (Slice 04f) The Axe is gone: a right-click on a tree fells it, the arrow on the nearest tree, whatever is in hand.
-    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/fell\.hint|Right-click a tree/);
+    // (Home 17) A tree under the pointer wears the axe; a left-click chops it down. The hand on the nearest tree.
+    expect(STEPS.find((s) => s.id === 'fell')!.text(factsAt(base))).toMatch(/fell\.hint|Hover a tree and click it to chop it down/);
     // (Slice 04d) The Axe in Tools first, then the tree.
     expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt(base))).toEqual([{ world: 'tree' }]);
     expect(STEPS.find((s) => s.id === 'fell')!.point!(factsAt({ ...base, inHand: 'house' }))).toEqual([{ world: 'tree' }]);

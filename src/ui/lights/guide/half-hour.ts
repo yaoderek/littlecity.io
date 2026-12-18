@@ -15,7 +15,7 @@
 //   bread-mill   one Block), a Windmill beside it, a bakery (a House right beside the Windmill), each part's squares
 //   bread-bakery pale on the ground where the chain fits by her stall (./bread-plan.ts), its piece pointed at
 //   bread-sold   Her stall sells bread: a loaf pays more than an apple (read once)
-//   fell         (Slice 04c) While the mend's gold comes in: (04f) right-click a tree to fell it for a Block
+//   fell         (Slice 04c) While the mend's gold comes in: (Home 17) hover a tree and click it to chop it down
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   set-sail     (Slice 04d) Set sail and get exploring! Take the helm (done when she has sailed out some way or
@@ -233,9 +233,9 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !felled(f) && !f.atHelm,
     done: (f) => felled(f) || f.boat.repaired,
-    // (Slice 04f) Derek, 2026-12-16: "The axe mechanic is really broken … It's confusing how it's right-click to delete
-    // when you can just right-click delete most trees anyway." The Axe is gone: a right-click on a tree fells it, whatever
-    // is in hand. The arrow on the nearest tree she may fell.
+    // (Home 17) Derek, 2026-12-18: "Trees should show an axe icon when you hover over them; if you click them it chops
+    // down the tree with the axe icon cutting it down." A left-click with nothing in hand (or Auto) chops it down. The
+    // hand on the nearest tree she may fell.
     text: () => fellLines.line('fell.hint'),
     point: () => [{ world: 'tree' }],
   },
