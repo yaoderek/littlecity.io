@@ -31,6 +31,7 @@
 // and switched off (that item stops moving); the frame loop carries on.
 
 import { hash, rand } from '@/core/rand';
+import { TINY_SIZE, tinyAt, tinyCullOn, tinyKind } from './tiny';
 import type { Actor, Prop } from '@/resolve/plan';
 import type {
   Behaviour,
@@ -80,13 +81,23 @@ class Posed implements InstanceHandle {
   }
   setVisible(v: boolean): void {
     this.visible = v;
-    this.real.setVisible(v);
+    if (!this.culled) this.real.setVisible(v);
   }
   setParams(a: number, b = 0, c = 0, d = 0): void {
     this.params = [a, b, c, d];
     this.real.setParams(a, b, c, d);
   }
   release(): void {}
+  /**
+   * (Platform 31) Too small to be seen (src/life/tiny.ts): hidden on the renderer's instance without forgetting what the
+   * behaviour set; awake again, its own visibility put back.
+   */
+  culled = false;
+  cull(tiny: boolean): void {
+    if (tiny === this.culled) return;
+    this.culled = tiny;
+    this.real.setVisible(tiny ? false : (this.visible ?? true));
+  }
   /** (Sea 25) Where the behaviour last put it (columns), or NaN before it has posed it. */
   posedAt(): [number, number] {
     return this.m ? [this.m[12]!, this.m[14]!] : [NaN, NaN];
@@ -280,8 +291,23 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
         }
       }
       let broken = false;
+      // (Platform 31) Each kind too small to be seen sleeps hidden: one check a kind in the builder's view.
+      const tinyNow = tinyCullOn() ? new Map<string, boolean | null>() : null;
       for (let i = 0; i < active.length; i++) {
         const r = active[i]!;
+        const size = tinyNow ? TINY_SIZE[r.behaviour.type] : undefined;
+        if (size !== undefined && tinyNow) {
+          let kind = tinyNow.get(r.behaviour.type);
+          if (kind === undefined) tinyNow.set(r.behaviour.type, (kind = tinyKind(stage, size)));
+          let tiny = kind;
+          if (tiny === null) {
+            const inst = r.ctx.instance as Posed;
+            const [px, pz] = r.ctx.item.at === null && inst instanceof Posed ? inst.posedAt() : [r.x, r.z];
+            tiny = Number.isFinite(px) && tinyAt(stage, size, px, 1, pz);
+          }
+          if (r.ctx.instance instanceof Posed) r.ctx.instance.cull(tiny);
+          if (tiny) continue;
+        }
         // Empire: far from the view it sleeps (src/life/focus.ts); it takes up where it was when the view comes near.
         // (Sea 25) A free-roaming actor (a gull, a swift: its item stands nowhere, its instance at the world's origin)
         // sleeps by where its behaviour last put it: by its item's place every gull of a far town slept for good, frozen

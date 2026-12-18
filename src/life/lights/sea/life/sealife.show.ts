@@ -40,6 +40,7 @@ import sealife from './sealife.rules';
 import { dropSettled, drawSettled, HIDDEN, hideSettled, makeSettled, settledCounts, settledWhere, type Settled } from './settled';
 import { blow, splash } from './splash';
 import { watersOf, type Waters } from './waters';
+import { TINY_SIZE, tinyAt } from '@/life/tiny';
 
 const M: Mat4 = new Array<number>(16).fill(0);
 const M2: Mat4 = new Array<number>(16).fill(0);
@@ -694,6 +695,8 @@ export default defineSystem<State>({
     const v = show?.voyage;
     const w = st.waters;
     if (!empire || !v || !w || !v.repaired) return hideAll(st);
+    // (Platform 31) Too small to be seen round her at this zoom (src/life/tiny.ts): none drawn or moved.
+    if (tinyAt(st.stage, TINY_SIZE.fish!, v.boat.x, 0.4, v.boat.z)) return hideAll(st);
     const t = signals.time.seconds;
     const boat = v.boat;
     const yaw = (boat.heading * Math.PI) / 180 + Math.PI;

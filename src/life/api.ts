@@ -118,6 +118,12 @@ export interface LifeStage {
   liftStructure(id: StructureId): InstanceHandle | null;
   /** World frame of a socket of the current plans. */
   socket(id: string): Mat4Like | null;
+  /**
+   * (Platform 31) Screen pixels a world unit covers: the same everywhere in the builder's view (`pixelScale`, null at an
+   * eye), and at a point for an eye (`pixelsAt`). For life too small to be seen: src/life/tiny.ts.
+   */
+  pixelScale?(): number | null;
+  pixelsAt?(x: number, y: number, z: number): number;
 }
 
 // ─────────────────────────────────────────────────────────── behaviours ──

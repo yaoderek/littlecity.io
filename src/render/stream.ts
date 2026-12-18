@@ -64,6 +64,22 @@ export const LAND_HOLD_S = 1.5;
 
 export const chunkKey = (c: { cx: number; cz: number }): string => `${c.cx}:${c.cz}`;
 
+/**
+ * (Platform 31) The builder's view zoomed out further than this, while it pans, draws what comes into view from the
+ * silhouettes and tiles: a column is a few pixels there, a house a dozen. At every zoom nearer (the scenes' 0.75, the
+ * start's), and at this one once the view holds still, the near area is built in full as ever.
+ */
+export const TILE_ZOOM = 0.5;
+/** (Platform 31) The view counts as panning for this long (ms) after its centre last moved. */
+export const STILL_MS = 350;
+/**
+ * (Platform 31) Whether the builder's view now draws what comes into view from the tiles (nothing near built in full for
+ * it): only on a big world, never at an eye, only zoomed out past TILE_ZOOM and only while it pans.
+ */
+export function drawsFromTiles(o: { eye: boolean; streaming: boolean; zoom: number; sinceMoved: number }): boolean {
+  return !o.eye && o.streaming && o.zoom < TILE_ZOOM && o.sinceMoved < STILL_MS;
+}
+
 /** Distance (columns) from the point (x, z) to the nearest point of the chunk's square. */
 export function chunkDistance(c: Chunk, x: number, z: number): number {
   const dx = Math.max(c.x0 - x, 0, x - (c.x1 + 1));
@@ -132,7 +148,9 @@ export function silhouetteOf(structures: readonly Structure[], terrain: Terrain)
     return true;
   };
   for (const s of structures) {
-    b.setColor(rampColor(s.kind, s.color)).setPattern(PATTERN.none).setInk(s.id);
+    // (Platform 31) The small pieces (trees, fences, pillars: their boxes inset) share one ink: a wood far off is one
+    // shape with one outline, not a box drawn round every tree (a thicket of lines that blurs at a distance).
+    b.setColor(rampColor(s.kind, s.color)).setPattern(PATTERN.none).setInk(insetOf(s.kind) > FULL ? 'small' : s.id);
     if (isFloorKind(s.kind)) {
       for (const c of s.cells) {
         const x = keyX(c), y = keyY(c) * CELL_H, z = keyZ(c);

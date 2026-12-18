@@ -238,6 +238,79 @@ on the main thread after the worker (`onChart`, stamping the wonders, 90–145 m
 first frame's programs waited for (115 ms). In an edit: the rules' `see` (10–15 ms), the district resolved (5) and the
 partition checked (8).
 
+### 4d. The director's revert (2026-12-18 night): the regression, its cause and fix, after merging lights/main
+lights/main (Home 17, Sea 33, World 15: home at the chart's block (1,1)) merged in at 49381cd1, before the revert (merging
+the revert would have taken this branch's work out). Commit b7b4f413.
+- **The regression**: in `ready=harbour-full` every house and tree was a block, for good. **Cause**: the scene's builder
+  zoom is 0.75 and the "drawn from the tiles" zoom was below 0.8: no chunk was ever brought in in full there, and the first
+  frame no longer snapped its near chunks in. **Fix**: the builder's view uses the tiles for what comes into view only
+  zoomed out past **0.5** and only **while it pans** (once it holds still for 0.35 s the near area streams in as ever); the
+  first frame snaps its near chunks in as before (the "first look as silhouettes" change is undone); a near chunk whose
+  silhouette is still waiting has it drawn at once, so no hole shows while one comes in.
+- **The survey** (pictures): the coarse tiles began at 260 columns from the eye, so from the survey's height most of the
+  chart was coarse: towns flattened, wonders boxed, coasts blockier. Now they begin at 600 and 900 columns, never cover a
+  chunk holding a wonder or any big piece (BIG cells), and a tile's piece box is as tall as the tallest piece in it.
+- Home's move: nothing in the tiles or the start assumes where home is (distances are from the eye, the view's centre or
+  the light field; the near sea's worker makes the very world the page makes: `near-same.mjs`, seeds 7, 12, 99, after
+  the merge: the same).
+- **Pictures** (full size, `.context/platform-31/merge-*`, lights/main above or left, this branch below or right; opened):
+  harbour-full at 20 s (the same houses and trees; only people and gulls differ), harbour-full at 2.5 s and 5 s (the same),
+  home at the start (the same), the town at its closest zoom 14 (the same), the survey (the same islands, wonders and
+  towns).
+- **Against Derek's targets**, lights/main → this branch, minified, 1280 × 793, two runs each (visible = first draw /
+  responsive = steered or a house placed and drawn):
+
+| | lights/main | this branch |
+|---|---|---|
+| survey cold | 2.39, 2.37 / 2.90, 2.93 s | **2.11, 2.06 / 2.53, 2.52 s** |
+| survey repeat | 1.75, 1.82 / 2.19, 2.24 s | **1.59, 1.58 / 1.98, 2.08 s** |
+| opening cold | 2.42, 2.49 / 2.80, 2.86 s | **2.00, 2.03 / 2.37, 2.38 s** |
+| opening repeat | 1.93, 1.99 / 2.33, 2.39 s | **1.52, 1.56 / 1.83, 1.91 s** |
+| long tasks before responsive, opening cold | 735, 697, 633 ms (2.4 s in all) | **635–649, 616–619, 208–213 ms (1.5 s)** |
+| JS files before the first draw, Empire / Free | 241 / 128 | **70–72 / 39** |
+| Free cold visible / responsive | 0.27 / 0.32 s | 0.22 / 0.27 s |
+
+  Desktop target (visible < 1 s, input < 2 s): input under 2 s on a repeat visit at the opening (1.83–1.91 s), just over
+  in the survey (1.98–2.08); cold 2.4–2.5 s; visible 1.5–2.1 s. Not met cold.
+- **Frames** (census, 6 s from 8 s after the loader, lights/main → this branch): home JS median/p95 4.1/6.0 → 3.7/4.8 ms,
+  uploads 684 → 73 KB a frame; helm 5.0/12.5 → 4.2/11.0, draws 182 → 160; zoomed out panning 18 → 5 frames over 25 ms, JS
+  median 14.5 → 3.6 ms; fly 7 → 4 over 25, draws 314 → 169, the card 14.8 → 12.9 ms median.
+- Tests (through `tools/turn.sh heavy`): typecheck, eslint on the changed files; vitest `src/render`, `src/resolve`,
+  `src/rules/life`, `src/life/ships`, `free-graph`, `free-entry`, `seeable`, the no-throw worlds 001–010 and the opening's
+  `before.test.ts`: 66 files, all pass. Free digest `78d81893…`.
+
+### 4e. Derek's notes of 2026-12-18 night: life by size on screen, lines by zoom
+- **The near-houses regression** stays fixed (4d) and now has a test: `src/render/stream.test.ts` "the near area at the
+  builder's zooms is always built in full" (the decision moved to `drawsFromTiles` in `src/render/stream.ts`: never at
+  a zoom of 0.5 or nearer, harbour-full's 0.75 among them, still or panning; only past it, only while panning).
+- **Life culled by its size on screen** (`src/life/tiny.ts`, the Empire only: `setTinyCull` in main.ts). A kind's size
+  (gull 0.6, pigeon 0.35, swift 0.3, insects, leaves, cats, chickens, sheep, grazers, rowers, people 0.9, fish 0.5, …)
+  times the pixels a unit covers: under 3 px it is not updated and not drawn (no animation, no matrix written, its
+  instance hidden, its own visibility kept for when it wakes). The builder's view asks once a kind a frame (one scale
+  for the whole view: `LifeStage.pixelScale`); an eye asks per item by its distance (`pixelsAt`). The behaviours (birds,
+  small animals, rowers) through the runtime; the crowd (nobody walked or drawn while a person is under 3 px); the sea's
+  creatures round her boat. Ships stay as long as a player could see them (not culled).
+- **Lines by zoom**: her routes on the map simplified with Ramer-Douglas-Peucker to 1 px at the zoom drawn (a point a
+  column was hundreds a pixel at the whole chart; written only when changed); a far wood is one shape with one outline
+  (the small pieces of a far silhouette share one ink, not a box drawn round every tree); on the big world no ink line is
+  drawn thinner than 0.8 px: thinner it keeps that width and fades (the inner lines first), instead of a grey smear; the
+  coarse tiles' coasts and terrace outlines are RDP-simplified per level (4) and swapped by distance with hysteresis.
+  Not done: the lane of light and the depth bands are drawn by the shader from fields, not lines (nothing to simplify).
+- **Pictures** (`.context/platform-31/zoom-{survey,far,mid,closest}-before-above-after-below.png`, lights/main
+  49381cd1 above, this branch below, opened): the closest zoom is the same picture (only moving people and pigeons
+  differ); mid and far the same towns, lighter far lines; the survey the same chart.
+- **Numbers** (`tools/zoom-look.mjs`, 1440 × 900, 4 s each, lights/main → this branch):
+
+| zoom | draw calls | triangles | frame median / p95, over 25 ms | JS median / p95 |
+|---|---|---|---|---|
+| survey (an eye at 260) | 242 → **182** | 0.80 → 0.75 M | 16.7 / 16.7, 0 → 16.7 / 16.7, 0 | 3.3 / 4.1 → 2.8 / 3.7 ms |
+| far (zoom 0.43, still) | 86 → 86 | 1.64 → 1.61 M | 16.7 / 16.7, 1 → 16.7 / 16.8, 0 | 4.6 / 7.0 → 3.4 / 4.8 ms |
+| mid (harbour-full, 0.75) | 75 → 75 | 1.44 → 1.38 M | 16.7 / 33.4, **34 → 0** | 14.2 / 42.3 → **3.6 / 6.0 ms** |
+| closest (town, 14) | 14 → 14 | 0.71 → 0.71 M | 16.7 / 16.8, 0 → 16.7 / 16.7, 0 | 3.5 / 4.9 → 2.7 / 3.8 ms |
+  (Vertices drawn by pool this branch: survey 2.31 M, far 5.34 M, mid 4.81 M, closest 4.40 M; lights/main does not count
+  them.) At the far zoom a column is about 8 px, so gulls (4.8 px) and people stay drawn; swifts, insects and leaves sleep;
+  nearer the map, pigeons and fish too.
+
 ### 5. The census after, what still runs each frame (home idle)
 render 1.7 ms (one 2880 × 1800 two-target pass, 33 draws, the composite), life 1.4 (ships 0.14, people 0.13, fleet
 0.09, finds, yards, boat, gold, then some 20 systems under 0.05 each, the fighting ones among them though no foe is
