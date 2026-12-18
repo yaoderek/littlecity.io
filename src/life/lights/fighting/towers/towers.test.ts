@@ -13,7 +13,7 @@ import { hullFits, headingOf } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { checkLines } from '@/i18n/content';
 import { readyBoot } from '@/app/lights-ready';
-import { SLOTS, slotBox } from '@/world/big/chart';
+import { inNear, SLOTS, slotBox } from '@/world/big/chart';
 import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/world/big/empire-world';
 import { REGIONS } from '@/world/big/regions';
 import { LOOKOUT, TOWER_WATCH, TOWERS } from '@/world/big/towers';
@@ -75,7 +75,7 @@ describe('the lookout towers on the chart', () => {
         expect(Math.max(x0 - a.x, a.x - x1, z0 - a.z, a.z - z1), `${a.id} ${s.id}`).toBeGreaterThanOrEqual(20);
       }
       for (const r of REGIONS) for (const p of r.places) expect(Math.hypot(p.x - a.x, p.z - a.z), `${a.id} ${p.id}`).toBeGreaterThanOrEqual(22);
-      expect(a.x >= 256 || a.z >= 256, a.id).toBe(true);
+      expect(inNear(a.x, a.z), a.id).toBe(false);
     }
     expect(new Set(TOWERS.map((t) => t.id)).size).toBe(TOWERS.length);
     expect(TOWERS.length).toBeGreaterThanOrEqual(30);

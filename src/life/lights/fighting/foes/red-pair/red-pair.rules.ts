@@ -2,8 +2,8 @@
 // Court's navy (../grey-navy). Fast two-masted brigs in the Red Sails' red and cream (./red-pair.show.ts), hunting in
 // pairs. Pure.
 //
-// Pairs. Each pair is two brigs sailing a route through its own waters: the west shallows, the Red Sails' waters, the
-// south, and (once she has a shipyard: `yard`) the lanes round the near sea. The leader sails the route at a share of
+// Pairs. Each pair is two brigs sailing a route through its own waters: the Red Sails' waters, the south, and (once she
+// has a shipyard: `yard`) the lanes round the near sea, east, south and west. The leader sails the route at a share of
 // its pace, its mate on its quarter. Every brig is a foe (`claimFoes`) that the duel fires for (its ring round her,
 // its broadside down its side, `armed.volley`), but that it moves itself (`moves: 'drift'`).
 //
@@ -100,12 +100,14 @@ export const PAIRS = {
   mate: [5, -7] as readonly [number, number],
   /**
    * The chart's pairs: a route of points (a loop), a cove, and whether it sails only once she has a shipyard. Columns of
-   * the chart: the near sea's outer lanes (the seeded near world fills 0 to 256), the West Shallows' channel and the
-   * open water south of them, the Red Sails' own waters round their fortress, and the long lane of the south.
+   * the chart: the near sea's outer lanes east and south (World 15: the seeded near world fills 256 to 512), the lane
+   * down its west side and on west between the West Shallows and the Banks, the Red Sails' own waters round their
+   * fortress, and the long lane of the south. (World 15) The lanes round the near sea, home's own waters, sail only once
+   * she has a shipyard: the west lane now runs a hundred columns off home.
    */
   pairs: [
-    { id: 'near', route: [[244, 40], [246, 150], [240, 244], [140, 250], [40, 252]], cove: [250, 252], yard: true },
-    { id: 'west', route: [[256, 280], [258, 400], [252, 505], [130, 512], [20, 512]], cove: [8, 400], yard: false },
+    { id: 'near', route: [[500, 296], [502, 406], [496, 500], [396, 506], [296, 508]], cove: [506, 508], yard: true },
+    { id: 'west', route: [[256, 280], [258, 400], [252, 505], [130, 512], [20, 512]], cove: [8, 400], yard: true },
     { id: 'south', route: [[320, 590], [430, 605], [470, 690], [380, 745], [300, 700]], cove: [440, 590], yard: false },
     { id: 'deep', route: [[80, 776], [300, 776], [560, 780], [300, 770]], cove: [560, 760], yard: false },
   ] as readonly { id: string; route: readonly (readonly [number, number])[]; cove: readonly [number, number]; yard: boolean }[],

@@ -39,14 +39,15 @@ export interface Whirlpool {
 /**
  * The chart's whirlpools (World 10's chart, seed-free: the chart is the same on every seed). The Maw in the wide deep
  * water east of the Strait's islands; the Kettle off the Old Country's east shore; the Spindle in the open sea between
- * the Red Sails' waters and the Middle; the Throat in the sound west of the Drowned Reach (it leaves a passage either
- * side, and the Reach is open from the north and the east).
+ * the Red Sails' waters and the Middle; the Throat in a sound of the Drowned Reach's west side, off its long west
+ * island (it leaves a passage either side). (World 15: the Throat moved with the Reach to the chart's corner, out of the
+ * near sea's lane where it had come to lie a hundred columns from home.)
  */
 export const WHIRLPOOLS: readonly Whirlpool[] = [
   { id: 'maw', x: 700, z: 520, r: 18 },
   { id: 'kettle', x: 240, z: 792, r: 15 },
   { id: 'spindle', x: 560, z: 612, r: 13 },
-  { id: 'throat', x: 262, z: 300, r: 10 },
+  { id: 'throat', x: 40, z: 174, r: 10 },
 ];
 
 export const POOL = {

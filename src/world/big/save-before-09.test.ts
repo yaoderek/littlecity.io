@@ -4,17 +4,21 @@
 // Crags (where an island of the Green Arc now stands), the World Tree's light lit, a skiff anchored out in the Strait
 // (now land). Opened as a player opens it, the outer sea is laid anew with its islands and every piece of hers is
 // where it was, on its ground, still hers.
+//
+// (World 15) A save of landing 5 is no longer opened (./save-put-aside.test.ts). The relay is the same for landing 7, so
+// the fixture is read here as if saved on it: its near sea (her town, its fences, its land edits, what she had seen)
+// moved whole to where the near sea lies now (./chart.ts NEAR_AT); her pieces beyond it lie in blocks that did not move.
 import '@/life/lights/towns/grow';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
-import { keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
+import { key, keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
 import type { Block } from '@/core/world';
 import { bootLights, runLights, type Shelf } from '@/app/lights';
 import { resolveShape } from '@/resolve/index';
 import { spentIn } from '@/empire/lights/shared/blocks';
 import { isWorlds } from '@/empire/lights/shared/own';
 import { setBuildGate } from '@/world/world';
-import { CHART_SIZE, NEAR_SIZE } from './chart';
+import { CHART_SIZE, inNear, NEAR_AT, NEAR_SIZE } from './chart';
 import { geography } from './geography/geography';
 import { outerHash } from './relay';
 
@@ -30,10 +34,28 @@ interface Fixture {
   seen: { runs: [number, number][] };
   state: { landing: number; outer: number; empire: { baseSeq: number; naturalEdges: number[]; relit: { id: string }[] } };
 }
-const fixture = JSON.parse(readFileSync(new URL('./fixtures/shape5-before-09.json', import.meta.url), 'utf8')) as Fixture;
+interface Moved extends Fixture {
+  floors: [number, string][];
+  edges: [number, string][];
+  land: [number, number][];
+}
+const asSaved = JSON.parse(readFileSync(new URL('./fixtures/shape5-before-09.json', import.meta.url), 'utf8')) as Moved;
+/** (World 15) The fixture as if saved on landing 7: its near sea where the near sea lies now. */
+const wasNear = (x: number, z: number): boolean => x < NEAR_SIZE && z < NEAR_SIZE;
+const moveCell = (c: number): number => (wasNear(keyX(c), keyZ(c)) ? key(keyX(c) + NEAR_AT.x, keyY(c), keyZ(c) + NEAR_AT.z) : c);
+const moveEdge = (e: number): number => moveCell(e >> 1) * 2 + (e & 1);
+const moveCol = (i: number): number => (wasNear(i % CHART_SIZE, Math.floor(i / CHART_SIZE)) ? i + NEAR_AT.x + NEAR_AT.z * CHART_SIZE : i);
+const fixture: Moved = {
+  ...asSaved,
+  blocks: asSaved.blocks.map(([c, ...rest]) => [moveCell(c), ...rest]),
+  floors: asSaved.floors.map(([c, f]) => [moveCell(c), f]),
+  edges: asSaved.edges.map(([e, k]) => [moveEdge(e), k]),
+  land: asSaved.land.map(([i, h]) => [moveCol(i), h]),
+  state: { ...asSaved.state, landing: 7, empire: { ...asSaved.state.empire, naturalEdges: asSaved.state.empire.naturalEdges.map(moveEdge) } },
+};
 function oldRecord(): unknown {
   const seen = new Uint8Array(fixture.size * fixture.size);
-  for (const [from, n] of fixture.seen.runs) seen.fill(1, from, from + n);
+  for (const [from, n] of fixture.seen.runs) for (let i = from; i < from + n; i++) seen[moveCol(i)] = 1;
   return { ...structuredClone(fixture), seen };
 }
 function memoryShelf(rec: unknown): Shelf & { rows: Map<string, unknown> } {
@@ -44,12 +66,13 @@ const params = new URLSearchParams('empire=1');
 const old = fixture.state.empire;
 const kx = (c: number): number => keyX(c as CellKey), kz = (c: number): number => keyZ(c as CellKey);
 const hers = fixture.blocks.filter((b) => b[4] >= old.baseSeq);
-const outerHers = hers.filter((b) => !(kx(b[0]) < NEAR_SIZE && kz(b[0]) < NEAR_SIZE));
+const outerHers = hers.filter((b) => !inNear(kx(b[0]), kz(b[0])));
 
 describe('an Empire saved before the island chains opens among them', () => {
   test('the fixture is what it says', () => {
     expect(fixture.size).toBe(CHART_SIZE);
-    expect(fixture.state.landing).toBe(5);
+    expect(asSaved.state.landing).toBe(5);
+    expect(fixture.state.landing).toBe(7);
     expect(fixture.state.outer).not.toBe(outerHash());
     expect(hers).toHaveLength(55);
     expect(outerHers).toHaveLength(15);
@@ -63,7 +86,8 @@ describe('an Empire saved before the island chains opens among them', () => {
     const shelf = memoryShelf(oldRecord());
     const b = (await bootLights(params, 10, async () => shelf))!;
     expect(b.keeps).toBe(true);
-    expect(b.state.landing).toBe(5);
+    expect(b.fresh).toBe(false);
+    expect(b.state.landing).toBe(7);
     expect(b.state.outer).toBe(outerHash());
     const e = b.state.empire as { baseSeq: number; laid: [number, number][]; relit: { id: string; x: number; z: number }[]; naturalEdges: number[]; ships: { id: number; kind: string }[] };
     for (const [c, kind] of hers) {
@@ -98,7 +122,7 @@ describe('an Empire saved before the island chains opens among them', () => {
       {
         ...b.world,
         blocks: new Map(fixture.blocks.map(([c, kind, color, rot, seq]) => [c as CellKey, { kind, color, rot, seq } as Block])),
-        edges: new Map([...b.world.edges].filter(([k]) => kx(k >> 1) < NEAR_SIZE && kz(k >> 1) < NEAR_SIZE)),
+        edges: new Map([...b.world.edges].filter(([k]) => inNear(kx(k >> 1), kz(k >> 1)))),
       },
       old.baseSeq,
       new Set(old.naturalEdges),

@@ -33,7 +33,8 @@ export const ROUGH = {
   anchors: [
     { x: 820, z: 470, r: 44 },
     { x: 630, z: 530, r: 38 },
-    { x: 575, z: 245, r: 36 },
+    // (World 15: east along the sound between the Hanging Crags and Northstrand, home being in the middle now.)
+    { x: 655, z: 262, r: 36 },
     { x: 440, z: 830, r: 40 },
     { x: 250, z: 760, r: 42 },
   ] as readonly { x: number; z: number; r: number }[],
