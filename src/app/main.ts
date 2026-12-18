@@ -357,6 +357,14 @@ if (lightsBoot && mineNow) {
   setDressFocus({ lazyShapes: true, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
 }
 
+/** (Platform 31) Life's sync after an edit, a few systems a frame (Empire). */
+let editLife: Generator<void, void> | null = null;
+function finishEditLife(): void {
+  if (!editLife) return;
+  while (!editLife.next().done);
+  editLife = null;
+}
+
 const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]) {
@@ -366,7 +374,12 @@ const game = createGame(tiered(start), {
     // Mischief's edits are spread over frames. The player's own (a click, a growth piece) draws what it
     // changed and leaves mischief's waiting rebuilds waiting. Undo, redo, abort and a new town draw all now.
     view.setTown(shape, null, { spread: fromMischief || (landed !== null ? 'waiting' : false) });
-    life.sync({ shape, dressing: null });
+    // (Platform 31) Empire: a piece placed is drawn at once and life follows it over the next frames, a few systems a
+    // frame (as a district handed on does), not all in the click (its whole sync was a fifth of an edit's freeze).
+    // A sync still under way when another comes is finished first.
+    finishEditLife();
+    if (lightsBoot && landed !== null) editLife = life.syncSteps({ shape, dressing: null });
+    else life.sync({ shape, dressing: null });
     townShown(shape, landed !== null);
     for (const e of landed ? [landed, ...(more ?? [])] : []) {
       if (e.type === 'placeBlock') signals.emit('blockLanded', e.cell);
@@ -1309,6 +1322,7 @@ function frame(now: number): void {
     // (Platform 14b) Empire: districts that only came near (or were let go) reach life, the rules and the
     // interface over the next frames, so no one frame carries it all; their meshes are built a few
     // milliseconds a frame too (the view's drawSeen).
+    finishEditLife();
     if (byDistance && lightsBoot) afterHand = { ready, life: life.syncSteps(ready), settled: true, tell: true };
     else {
       if (byDistance) asSettled(() => life.sync(ready!));
@@ -1439,9 +1453,15 @@ function frame(now: number): void {
       syncedAt = [fx, 0, fz];
       const town = { shape: game.shape, dressing: lastReady.dressing };
       // (Platform 14b) Empire: a few systems a frame too (a whole sync was a 30 ms frame as she sailed).
+      finishEditLife();
       if (lightsBoot) afterHand = { ready: town, life: life.syncSteps(town), settled: false, tell: false };
       else life.sync(town);
     }
+  }
+  // (Platform 31) Life following the last edit, in what is left of the frame (all of it after a few frames at most).
+  if (editLife) {
+    const until = performance.now() + Math.max(1, lifeShare.budget(performance.now()));
+    while (editLife && performance.now() < until) if (editLife.next().done) editLife = null;
   }
   census('focus');
   const lifeAt = performance.now();
