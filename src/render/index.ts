@@ -3328,7 +3328,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const chunkPoolAt = [...chunkPools.values()];
   const veilShown = new Uint8Array(CHUNKS_X * CHUNKS_Z);
   function veil(): void {
-    const base = streaming && !lens && !eyePose ? seenChunks() : null;
+    // (Home 16) And at the opening's eye (the storm told): low on the water under a night's cloud, it sees the cloud's
+    // bank, not the chart under it; the whole chart drawn behind it was 400 draw calls and 1.5 million triangles a frame.
+    const base = streaming && ((!lens && !eyePose) || seaStorm() !== null) ? seenChunks() : null;
     if (!base) {
       for (const p of allPools) p.veiled = false;
       return;

@@ -455,28 +455,32 @@ export class Director {
     if (!this.rebuild || !shape) return;
     const burning = new Set<StructureId | undefined>(this.engine.burning().map((b) => b.structure));
     const bySid = new Map<StructureId, CellKey[]>();
-    for (const [cell, b] of shape.world.blocks) {
-      if (!b.ruin) continue;
+    // (Home 16: forEach, not for-of: an entry array for every block of the world twice a second was most of the
+    // Empire's garbage while its opening plays.)
+    shape.world.blocks.forEach((b, cell) => {
+      if (!b.ruin) return;
       const sid = shape.structureAt.get(cell);
-      if (sid === undefined || burning.has(sid)) continue;
+      if (sid === undefined || burning.has(sid)) return;
       let l = bySid.get(sid);
       if (!l) bySid.set(sid, (l = []));
       l.push(cell);
-    }
+    });
     for (const sid of [...this.mendOwed.keys()]) if (!bySid.has(sid)) this.mendOwed.delete(sid);
     // Every building due a repair this tick, in structure order; the cap serves them in turn from the cursor.
     const due: { sid: StructureId; cells: CellKey[]; steps: number; rate: number }[] = [];
     for (const [sid, cells] of [...bySid].sort((a, b) => a[0] - b[0])) {
-      const since = Math.min(...cells.map((c) => this.engine.sinceHit(c)));
-      const wait = MEND.quiet + rand(sid, 'mend-wait') * MEND.stagger;
-      if (since < wait) {
+      const ruins = cells.map((c) => shape.world.blocks.get(c)!.ruin!);
+      // What the town keeps as it is (the old empire's ruins) waits, unless its mending was paid for (Empire:
+      // scaffolding up is the player's own Mend, and the builders see it through). (Home 16: asked first, before the
+      // hits are looked up: the Empire's world is thousands of kept ruins, and either way they wait.)
+      if (this.keep(sid) && !(this.paidMending && ruins.some((r) => (r & 8) !== 0))) {
         this.mendOwed.delete(sid);
         continue;
       }
-      const ruins = cells.map((c) => shape.world.blocks.get(c)!.ruin!);
-      // What the town keeps as it is (the old empire's ruins) waits, unless its mending was paid for (Empire:
-      // scaffolding up is the player's own Mend, and the builders see it through).
-      if (this.keep(sid) && !(this.paidMending && ruins.some((r) => (r & 8) !== 0))) {
+      let since = Infinity;
+      for (const c of cells) since = Math.min(since, this.engine.sinceHit(c));
+      const wait = MEND.quiet + rand(sid, 'mend-wait') * MEND.stagger;
+      if (since < wait) {
         this.mendOwed.delete(sid);
         continue;
       }
