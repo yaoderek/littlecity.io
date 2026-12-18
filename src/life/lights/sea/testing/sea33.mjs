@@ -152,6 +152,16 @@ try {
       say(`edge: W held ${((k + 1) * 2.5).toFixed(1)} s ${JSON.stringify(await her(page))}`);
     }
     await shot(page, 'edge');
+    // Held at the line: D held (W still down) turns her; then on, she sails off the edge.
+    await page.keyboard.down('KeyD');
+    for (let k = 0; k < 4; k++) {
+      await page.waitForTimeout(1500);
+      say(`edge: D held ${((k + 1) * 1.5).toFixed(1)} s ${JSON.stringify(await page.evaluate(() => ({ heading: +window.__lc.sea.voyage.boat.heading.toFixed(0), x: +window.__lc.sea.voyage.boat.x.toFixed(1), z: +window.__lc.sea.voyage.boat.z.toFixed(1) })))}`);
+    }
+    await page.keyboard.up('KeyD');
+    await page.waitForTimeout(5000);
+    say(`edge: sailed off ${JSON.stringify(await her(page))}`);
+    await shot(page, 'edge-off');
     await page.keyboard.up('KeyW');
     await ctx.close();
   }
