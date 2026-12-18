@@ -382,9 +382,9 @@ describe('the boat', () => {
   test('(Sea 33) at the chart\'s edge alone she eases and is held at its soft line, short of the world\'s last columns; she turns away freely', () => {
     const { v, w } = boatIn(7);
     const size = w.plan.size;
-    // Laid in open water 30 columns in from an edge (the first such found), bow straight out.
+    // Laid in open water 30 columns in from an edge (the first such found, clear of the corners), bow straight out.
     let at: { x: number; z: number; heading: number } | null = null;
-    for (let k = 40; k < size - 40 && !at; k++)
+    for (let k = Math.floor(size / 4); k < size - 40 && !at; k++)
       for (const [x, z, heading] of [[EDGE + 30, k, 90], [size - EDGE - 30, k, 270], [k, EDGE + 30, 0], [k, size - EDGE - 30, 180]] as const) {
         let open = true;
         const [fx, fz] = directionOf(heading);
@@ -412,9 +412,18 @@ describe('the boat', () => {
     // Nothing else: no water, no heavy sea, her lamp whole.
     expect(v.taking).toBe(0);
     expect(v.heavy).toBe(0);
-    // Turned about, she sails off at once.
+    // Turned about (held still, she turns at her least rate: HELM.minTurn of her turn), she sails off at once.
+    const [ox, oz] = directionOf(at!.heading);
+    const h0 = v.boat.heading;
+    let turning = 0;
     v.steer = 1;
-    for (let t = 0; t < 180 / CRAFT.first.turn; t += 0.1) v.step(0.1, CALM);
+    for (; turning < 12; turning += 0.1) {
+      v.step(0.1, CALM);
+      const [fx, fz] = directionOf(v.boat.heading);
+      if (fx * ox + fz * oz < -0.95) break;
+    }
+    expect(v.boat.heading).not.toBe(h0);
+    expect(turning).toBeLessThan(12);
     v.steer = 0;
     for (let t = 0; t < 20; t += 0.1) v.step(0.1, CALM);
     expect(off()).toBeGreaterThan(EDGE + EDGE_SOFT.off + 10);

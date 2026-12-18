@@ -154,3 +154,17 @@ gone. The guide's and the Missions' lines say "Sail out into the mist…", so no
 5. **Render:** the world's edge is a hard slab line when she sails up to it. Laying the mist over the last columns
    would make the only stop look like the rest.
 6. Whoever owns `sea/scenes.test.ts` `duel-two`: it fails on lights/main as it stands.
+
+### After the merge (2026-12-18, director's report: "held at the edge she cannot turn")
+- **Cause: the test, not the game.**
+  - Held at the edge she has no way on, so she turns at her least rate (`HELM.minTurn`: 30° a second for the first
+    boat, not her full 45°). The test steered for 180/45 = 4 s, about 120°.
+  - Its spot was the first open water found from k = 40: the north-west corner, 40 columns from the north edge. After
+    the part-turn she sailed 20 s into the north edge and was held there (`off()` 7.5).
+  - I probed `stepBoat` directly: held at the west edge with steer 1 for 60 s she circles the whole time. No `room.fits`,
+    edge limit or slide `carried` state stops the turn.
+- **Seen in the built game** (`sea33.mjs --only edge`): held at the east edge with W down, D turns her 270 → 225 →
+  179 → 115 → 47 over 6 s and she sails off at 3.4 columns a second. Picture: `edge-off.png`.
+- **The test now:** it lays her clear of the corners, steers until her bow points back in (allowing up to 12 s), checks
+  that her heading changed, then sails her off.
+- `voyage.test.ts` 39/39, founder, turnback and hail-light pass. Typecheck and lint clean, Free digest unchanged.
