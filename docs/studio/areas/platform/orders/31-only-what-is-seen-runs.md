@@ -109,6 +109,9 @@ Full tables: `.context/platform-31/final-{before,a6}-{1,2}.md`.
 | ×2 helm | 89 → **9** | 20.1 / 48.4 → 7.0 / 18.4 | 251 → 90 |
 | ×2 fly | 6 → 5 | 12.1 / 20.3 → 11.7 / 19.9 | 350 → 101 |
 
+(The fly and helm rows were read before 03cdd554, while the coarse tiles drew nothing at an eye; read again after: fly
+10 → 15 over 25 ms, JS 11.3 → 11.2 ms median, draws 348 → 100, the card 13.3 → 8.2 ms; helm 9 → 2 over 25, draws 187 → 90.)
+
 The start, 40 s from the loader at home: frames carrying background work for about **26 s → 2 s** (the far districts,
 §3). Long tasks after the loader (`empire-speed`): dock-fleet 171, 71, 63, 58, 57 ms → **one, 141 ms**; the survey 99, 98,
 80, 59, 57 → 61, 59. Uploads at home: 512 KB a frame (the slot table) → 9–24 KB. DOM writes that changed nothing: 17 a
