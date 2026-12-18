@@ -5,6 +5,7 @@
 
 export { stormSearch } from '@/ui/lights/debug-address';
 export { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs } from './lights';
+export { seeableDistricts } from './seeable';
 export { townPlays } from '@/ui/lights/town';
 export { findsFromPlan } from '@/life/lights/finds/finds';
 export { atHelm } from '@/life/lights/at-helm/at-helm';

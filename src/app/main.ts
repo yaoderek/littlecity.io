@@ -847,7 +847,11 @@ const START_DRESS_NEAR = 24;
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
 if (lightsBoot && mineNow) {
   const mine = mineNow;
+  // (Platform 31) The far districts worked out after the start are only those that can be seen (src/app/seeable.ts).
+  const seeable = L!.seeableDistricts(survey || !lightsRun ? null : lightsRun.field, () => performance.now());
   setDressFocus({
+    wanted: (box) => seeable.wanted(box),
+    wantedVersion: () => seeable.version(),
     // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
     lazyShapes: true,
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
