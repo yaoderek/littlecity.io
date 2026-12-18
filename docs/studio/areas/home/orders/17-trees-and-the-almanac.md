@@ -87,3 +87,8 @@ so the chips are DOM, in the axe's own manner.
 `src/empire/jobs/index.ts:7` and `src/empire/lights/home/tuning.ts:145` (comments only). In `ready=fell-tree` the
 Missions list "Bake bread for your stall" first and "Fell a tree" third, while the note asks for the felling. That's the
 logbook's order, not changed here.
+
+**Follow-up, Derek on the preview (2026-12-18):** "it should only be one, which is the cursor one when hovering. When you
+click it should play the chop." Hovering now shows only the axe cursor; the icon over the crown is gone. On click, the pointer's
+own axe (drawn the same as the cursor, without the halo) leaves the pointer, goes to the trunk and plays the chop, and
+the pointer is a plain pointer meanwhile. Pictures: `.context/home-17/d/`, contact sheet `.context/home-17/d-sheet.png`.
