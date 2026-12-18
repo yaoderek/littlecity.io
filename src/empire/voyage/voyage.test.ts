@@ -7,10 +7,10 @@ import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH } from '@/world/big/finds';
-import { LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
+import { CRAFT, LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
-import { BERTH_REACH, CATCH, createVoyage, LOOK_STEP, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
+import { BERTH_REACH, CATCH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -54,6 +54,7 @@ function boatIn(seed: number, rules = fakeRules(), saved?: unknown, landing?: Vo
 }
 
 const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
+const CALM = { dirX: 1, dirZ: 0, strength: 0 };
 
 /** A helmsman along the seaway to its end: seconds taken (or Infinity), never through anything solid. */
 function sailTheWay(v: Voyage, w: EmpireWorld, upTo = 600): number {
@@ -320,35 +321,69 @@ describe('the boat', () => {
     expect(v.solid(w.plan.size - 1, 128)).toBe(true);
   });
 
-  test.each([3, 7, 11])('seed %i: nothing turns her back: out toward the capital the lamp thins, the sea grows heavy, and she is held at its end', (seed) => {
+  test.each([3, 7, 11])('seed %i: (Sea 33) nothing turns her back: out toward the capital, far past her old lamp end, nothing slows, warns or holds her', (seed) => {
     const { v, w } = boatIn(seed);
     // Out along the seaway to the beacon, then straight on out toward the capital at full sail.
     sailTheWay(v, w);
     const cap = w.plan.capital;
-    let most = 0, heavy = 0, least = 1;
+    let most = 0, felt = 0, least = 1, edge = 0;
     for (let t = 0; t < 240; t += 0.1) {
       v.steer = steerToward(v.boat as never, cap.x, cap.z, v.solid);
       v.step(0.1, WIND);
       most = Math.max(most, v.darkAt(v.boat.x, v.boat.z));
-      heavy = Math.max(heavy, v.heavy);
+      felt = Math.max(felt, v.heavy, v.taking);
       least = Math.min(least, v.lamp);
+      edge = Math.max(edge, v.edge);
       expect(v.rough).toBe(v.heavy);
     }
-    expect(heavy).toBe(1);
-    expect(least).toBe(0);
-    // Held where her taking ends (wrecks off), never further: the home pier lights 30, her lamp 45, 8 taking.
-    expect(most).toBeGreaterThan(LAMP.first);
-    expect(most).toBeLessThanOrEqual(LAMP.first + TAKING + 0.2);
-    expect(v.taking).toBeGreaterThan(0.9);
-    // Turned for home, she is mended at once.
-    for (let t = 0; t < 120 && v.darkAt(v.boat.x, v.boat.z) > LAMP.first - 5; t += 0.1) {
-      v.steer = steerToward(v.boat as never, v.berth.x, v.berth.z, v.solid);
-      v.step(0.1, WIND);
-    }
-    expect(v.darkAt(v.boat.x, v.boat.z)).toBeLessThanOrEqual(LAMP.first - 5);
-    expect(v.heavy).toBe(0);
-    expect(v.taking).toBe(0);
+    expect(felt).toBe(0);
+    expect(least).toBe(1);
+    expect(edge).toBe(0);
+    // (Before Sea 33 she was held at 45 + 8 columns from lit water.)
+    expect(most).toBeGreaterThan(LAMP.first + TAKING + 20);
     expect(LIT_WATER).toBe(30);
+  });
+
+  test('(Sea 33) at the chart\'s edge alone she eases and is held at its soft line, short of the world\'s last columns; she turns away freely', () => {
+    const { v, w } = boatIn(7);
+    const size = w.plan.size;
+    // Laid in open water 30 columns in from an edge (the first such found), bow straight out.
+    let at: { x: number; z: number; heading: number } | null = null;
+    for (let k = 40; k < size - 40 && !at; k++)
+      for (const [x, z, heading] of [[EDGE + 30, k, 270], [size - EDGE - 30, k, 90], [k, EDGE + 30, 0], [k, size - EDGE - 30, 180]] as const) {
+        let open = true;
+        const [fx, fz] = heading === 270 ? [-1, 0] : heading === 90 ? [1, 0] : heading === 0 ? [0, -1] : [0, 1];
+        for (let d = -3; d <= 30 && open; d++) for (let s2 = -2; s2 <= 2 && open; s2++) if (v.solid(x + 0.5 + fx * d - fz * s2, z + 0.5 + fz * d + fx * s2)) open = false;
+        if (open) {
+          at = { x: x + 0.5, z: z + 0.5, heading };
+          break;
+        }
+      }
+    expect(at).not.toBeNull();
+    v.takeHelm(true);
+    Object.assign(v.boat, { ...at!, speed: 0, throttle: 0 });
+    v.throttle = 1;
+    v.steer = 0;
+    const off = (): number => Math.min(v.boat.x, v.boat.z, size - v.boat.x, size - v.boat.z);
+    let slowest = Infinity;
+    for (let t = 0; t < 60; t += 0.1) {
+      v.step(0.1, CALM);
+      if (v.edge > 0.5 && v.edge < 0.9) slowest = Math.min(slowest, v.boat.speed);
+    }
+    expect(v.edge).toBeGreaterThan(0.95);
+    expect(off()).toBeGreaterThan(EDGE + EDGE_SOFT.off - 0.6);
+    expect(off()).toBeLessThan(EDGE + EDGE_SOFT.off + 0.6);
+    expect(slowest).toBeLessThan(CRAFT.first.top * 0.9);
+    // Nothing else: no water, no heavy sea, her lamp whole.
+    expect(v.taking).toBe(0);
+    expect(v.heavy).toBe(0);
+    // Turned about, she sails off at once.
+    v.steer = 1;
+    for (let t = 0; t < 180 / CRAFT.first.turn; t += 0.1) v.step(0.1, CALM);
+    v.steer = 0;
+    for (let t = 0; t < 20; t += 0.1) v.step(0.1, CALM);
+    expect(off()).toBeGreaterThan(EDGE + EDGE_SOFT.off + 10);
+    expect(v.edge).toBe(0);
   });
 
   test('her bow is never turned by the sea: in the heavy sea, the helm let be, she holds her heading', () => {

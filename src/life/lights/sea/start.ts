@@ -790,7 +790,7 @@ export function startSea(host: SeaHost): Sea {
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
   const passBottom = touch ? 150 : 16;
   let frameHint: HTMLElement | null = null;
-  // (Sea 20) Near her lamp's reach: one note at the top, and the way to the nearest lit water (./turnback.ts).
+  // (Sea 20, Sea 33) One note at the top: the chart's edge, or a rough patch (./turnback.ts). Nothing turns her back.
   const turnback = mountTurnback(layer);
   let keysUp = false;
   /** She is steered now (the helm's view): the passing line is at the bottom. */
@@ -1596,7 +1596,7 @@ export function startSea(host: SeaHost): Sea {
         fightFiring = [];
         edgeMark.hidden = true;
       }
-      turnback.step(dt, atHelm && voyage.helm && voyage.craft.kind !== 'dinghy' ? { felt: voyage, x: b.x, z: b.z, darkAt: voyage.darkAt } : null, eye, W(), H());
+      turnback.step(atHelm && voyage.helm ? voyage : null);
       const hidden: boolean[] = [];
       const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
       if (cur && eye && pts) {

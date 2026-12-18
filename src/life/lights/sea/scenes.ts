@@ -1,4 +1,4 @@
-// Where Sea's prepared scenes put the boat (./dark.scene.ts, ./heavy.scene.ts). Owner: Sea. Shell code's helper:
+// Where Sea's prepared scenes put the boat (./dark.scene.ts, ./far-sail.scene.ts). Owner: Sea. Shell code's helper:
 // it reads the throwaway empire's Stage (src/app/lights-ready.ts) and the sea's own rules, and writes nothing.
 
 // (A type only, gone when built: this is the scene files' helper, shell code as they are, kept beside them.)

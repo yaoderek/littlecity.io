@@ -3,7 +3,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
-import { darkAt, lampOf } from '@/empire/lights/sea/water';
+import { darkAt } from '@/empire/lights/sea/water';
+import { LAMP, TAKING } from '@/empire/lights/sea/tuning';
 import { clearAhead, directionOf, hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
@@ -11,7 +12,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import boatMend from './boat-mend.scene';
 import boatPier from './boat-pier.scene';
 import dark from './dark.scene';
-import heavy from './heavy.scene';
+import farSail, { FAR_SAIL } from './far-sail.scene';
 import twoFoes, { TWO_FOES } from './two-foes.scene';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { DUEL_SCENE } from '@/life/lights/fighting/foes/sloop/duel.scene';
@@ -50,20 +51,27 @@ describe("Sea's prepared scenes", () => {
     expect(took).toBe(1);
   });
 
-  it("heavy: one column inside her lamp's end, bow outward, water to run on into the dark", () => {
-    const { r, lying, solid } = opened(heavy);
+  it('(Sea 33) far-sail: far out in the unexplored mist, past where she once foundered, bow outward, her lane explored behind her', () => {
+    const { r, lying, solid, berth, plan } = opened(farSail);
     expect(lying).toBeTruthy();
     expect({ x: r.look.x, z: r.look.z }).toEqual({ x: lying.x, z: lying.z });
     expect(hullFits(solid, lying.x, lying.z, lying.heading)).toBe(true);
-    expect(clearAhead(solid, lying.x, lying.z, lying.heading, 40)).toBeGreaterThanOrEqual(14);
-    expect(lampOf('first')).toBe(45);
+    expect(clearAhead(solid, lying.x, lying.z, lying.heading, 40)).toBeGreaterThanOrEqual(FAR_SAIL.ahead);
+    const lights = [{ x: berth.x, z: berth.z }, { x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
+    expect(darkAt(lights, lying.x, lying.z)).toBeGreaterThan(LAMP.first + TAKING + 10);
+    // Her lane: explored at her, half way home and beside her track; ahead of her bow, mist.
+    const seen = (x: number, z: number): boolean => r.boot.seen[Math.floor(x) + Math.floor(z) * plan.size] === 1;
+    expect(seen(lying.x, lying.z)).toBe(true);
+    expect(seen((lying.x + berth.x) / 2, (lying.z + berth.z) / 2)).toBe(true);
+    const [fx, fz] = directionOf(lying.heading);
+    expect(seen(lying.x + fx * 25, lying.z + fz * 25)).toBe(false);
     let took = 0;
     r.up?.({ sea: { takeHelm: () => (took++, true), boat: () => null } });
     expect(took).toBe(1);
   });
 
-  it('both lie where the rules say: dark at the edge of lit water, heavy a column short of the lamp', () => {
-    for (const [scene, want] of [[dark, -1], [heavy, lampOf('first') - 1]] as const) {
+  it('they lie where the rules say: dark at the edge of lit water, far-sail far past it', () => {
+    for (const [scene, want] of [[dark, -1], [farSail, FAR_SAIL.dark]] as const) {
       const { plan, lying, berth } = opened(scene);
       const lights = [{ x: berth.x, z: berth.z }, { x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
       const edge = Math.min(...lights.map((l) => Math.hypot(lying.x - l.x, lying.z - l.z) - 30));
