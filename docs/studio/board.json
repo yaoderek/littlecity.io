@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T00:49:44.484977",
+  "updated": "2026-12-18T01:19:38.219074",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -849,6 +849,20 @@
         }
       ],
       "note": "Merged. \u00d71 44\u219260 fps; \u00d72 39\u219248.5 fps; memory 1019\u2192728 MB; no crash at 256 MB. Cost $8.87 on the promo key."
+    },
+    {
+      "id": "h17",
+      "title": "Trees: axe on left-click, no stumps; Almanac hides when zoomed out",
+      "area": "Start & economy",
+      "state": "building",
+      "what": "Hover a tree: an axe icon; left-click: the axe chops it down, the Block arrives, bare ground left. The Almanac's button hides when zoomed out (an open sheet stays open).",
+      "ref": "Home 17 \u00b7 Conductor workspace empire-trees",
+      "links": [
+        {
+          "label": "Open the session in Conductor",
+          "url": "conductor://workspace?id=4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a71&session=5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b82"
+        }
+      ]
     }
   ],
   "quick": [
