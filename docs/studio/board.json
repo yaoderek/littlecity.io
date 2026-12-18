@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T23:59:07.030741",
+  "updated": "2026-12-18T00:04:45.022381",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -827,8 +827,13 @@
       "area": "Performance",
       "state": "building",
       "what": "A census of everything running each frame (systems, passes, uploads, repaints, timers) at home, building, sailing, the map and fly mode; cut to the common-sense minimum; the zoomed-out view drawn from cached tiles like Google Maps.",
-      "ref": "Platform 31 (on the $200 key)",
-      "links": []
+      "ref": "Platform 31 \u00b7 Conductor workspace empire-perf (miami); message it directly",
+      "links": [
+        {
+          "label": "Open the session in Conductor",
+          "url": "conductor://workspace?id=7d3c2a41-5b6e-4f8a-9c1d-2e3f4a5b6c71&session=8e4d3b52-6c7f-4a9b-8d2e-3f4a5b6c7d82"
+        }
+      ]
     },
     {
       "id": "h16",
