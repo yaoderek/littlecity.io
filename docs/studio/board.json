@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T11:54:45.286917",
+  "updated": "2026-12-18T20:01:54.375Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -133,7 +133,7 @@
       "title": "Fewer people in town",
       "area": "Start & economy",
       "state": "approved",
-      "what": "Only her own residents walk (28\u201332 in the full harbour instead of 67); no one walks out of or into the sea.",
+      "what": "Only her own residents walk (28–32 in the full harbour instead of 67); no one walks out of or into the sea.",
       "links": [
         {
           "label": "Full harbour",
@@ -369,7 +369,7 @@
           "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stall-empty&seed=7&v=76"
         }
       ],
-      "ref": "Slices 04\u201304f",
+      "ref": "Slices 04–04f",
       "derek": [
         {
           "at": "2026-12-17T10:13:40.732Z",
@@ -383,7 +383,7 @@
       "title": "Difficulty",
       "area": "Enemies & fights",
       "state": "approved",
-      "what": "Red Sails outrun your first boat; 3 upgraded ships beat a Grey Court patrol but lose one; far towers ~45 s; a lone kraken fight ~1 min; whirlpools take you in ~3 s if you sail straight in; storm lightning every 6\u201310 s.",
+      "what": "Red Sails outrun your first boat; 3 upgraded ships beat a Grey Court patrol but lose one; far towers ~45 s; a lone kraken fight ~1 min; whirlpools take you in ~3 s if you sail straight in; storm lightning every 6–10 s.",
       "links": [],
       "ref": "",
       "question": "Are the fights the right difficulty?",
@@ -495,9 +495,9 @@
       "what": "",
       "links": [],
       "ref": "",
-      "question": "Pods are now 2\u20133 dolphins. Keep, or 3 and rarer?",
+      "question": "Pods are now 2–3 dolphins. Keep, or 3 and rarer?",
       "options": [
-        "Keep 2\u20133",
+        "Keep 2–3",
         "3, and rarer"
       ],
       "pick": true,
@@ -505,12 +505,12 @@
         {
           "at": "2026-12-17T10:12:30.492Z",
           "action": "answer",
-          "pick": "Keep 2\u20133"
+          "pick": "Keep 2–3"
         }
       ],
-      "answer": "Keep 2\u20133",
+      "answer": "Keep 2–3",
       "updated": "2026-12-17T10:12:30.492Z",
-      "note": "Your answer: Keep 2\u20133"
+      "note": "Your answer: Keep 2–3"
     },
     {
       "id": "q-mapreveal",
@@ -813,7 +813,7 @@
       "title": "Show each building's rate",
       "area": "Start & economy",
       "state": "decide",
-      "question": "Show the gold/s on each building in the build bar and Almanac (e.g. 'Stall \u00b7 0.24/s')?",
+      "question": "Show the gold/s on each building in the build bar and Almanac (e.g. 'Stall · 0.24/s')?",
       "options": [
         "Yes",
         "No"
@@ -827,14 +827,15 @@
       "area": "Performance",
       "state": "building",
       "what": "A census of everything running each frame (systems, passes, uploads, repaints, timers) at home, building, sailing, the map and fly mode; cut to the common-sense minimum; the zoomed-out view drawn from cached tiles like Google Maps.",
-      "ref": "Platform 31 \u00b7 Conductor workspace empire-perf (port-moresby); message it directly",
+      "ref": "Platform 31 · Conductor workspace empire-perf (port-moresby); message it directly",
       "links": [
         {
           "label": "Open the session in Conductor",
           "url": "conductor://workspace?id=0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d&session=1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
         }
       ],
-      "note": "Merged then reverted: up-close houses drew as blocks. Session fixing it."
+      "note": "Merged, then reverted: up close houses and trees came out as plain blocks. Now fixing that, plus your zoom-out notes: hide birds and small life when they are too small to see, and draw far lines simplified and crisp per zoom (Google-Maps style) or hide them.",
+      "updated": "2026-12-18T20:01:54.375Z"
     },
     {
       "id": "h16",
@@ -849,7 +850,7 @@
           "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=81"
         }
       ],
-      "note": "Merged. \u00d71 44\u219260 fps; \u00d72 39\u219248.5 fps; memory 1019\u2192728 MB; no crash at 256 MB. Cost $8.87 on the promo key."
+      "note": "Merged. ×1 44→60 fps; ×2 39→48.5 fps; memory 1019→728 MB; no crash at 256 MB. Cost $8.87 on the promo key."
     },
     {
       "id": "h17",
@@ -857,7 +858,7 @@
       "area": "Start & economy",
       "state": "review",
       "what": "Hover a tree: an axe icon; left-click: the axe chops it down, the Block arrives, bare ground left. The Almanac's button hides when zoomed out (an open sheet stays open).",
-      "ref": "Home 17 \u00b7 Conductor workspace empire-trees",
+      "ref": "Home 17 · Conductor workspace empire-trees",
       "links": [
         {
           "label": "Chop a tree",
@@ -876,7 +877,7 @@
       "area": "World & sea",
       "state": "review",
       "what": "No turn-back but the chart's edge; sailing clears a lasting lane of light; hailing a friendly town lights its island.",
-      "ref": "Sea 33 \u00b7 Conductor empire-sail-anywhere",
+      "ref": "Sea 33 · Conductor empire-sail-anywhere",
       "links": [
         {
           "label": "Far out at sea",
@@ -895,7 +896,7 @@
       "area": "World & sea",
       "state": "review",
       "what": "The harbour home near the chart's middle; blocks rearranged so every direction has something within a short sail; harder regions further out.",
-      "ref": "World 15 \u00b7 Conductor empire-home-middle",
+      "ref": "World 15 · Conductor empire-home-middle",
       "links": [
         {
           "label": "New game (home near the middle)",
