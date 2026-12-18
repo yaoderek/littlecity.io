@@ -188,7 +188,7 @@ describe('the Red Sails’ raiders', () => {
     w.run(0.5);
     const rp = contentOf(w.e, pairs)!;
     expect([...rp.laid].sort()).toEqual(PAIRS.pairs.filter((p) => !p.yard).map((p) => p.id).sort());
-    expect(rp.brigs()).toHaveLength(2 * (PAIRS.pairs.length - 1));
+    expect(rp.brigs()).toHaveLength(2 * PAIRS.pairs.filter((p) => !p.yard).length);
   });
 
   test('its scenes open as the shell opens them: at her helm in the West Shallows’ channel, the pair laid ahead', () => {

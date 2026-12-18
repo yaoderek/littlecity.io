@@ -2,7 +2,7 @@
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
-import { generateEmpireWorld, generateLanding, LANDING } from '@/world/big/empire-world';
+import { generateEmpireWorld, generateLanding, LANDING, landingOnChart } from '@/world/big/empire-world';
 import { layBeach } from '../beach';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { faults } from './sound';
@@ -35,10 +35,12 @@ describe('landfall is sound on every seed (Home 04)', () => {
     const g = generateEmpireWorld(seed, { nations: false, landing: LANDING });
     expect(faults({ terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks.keys(), seed }, roofSpot)).toEqual([]);
     const alone = generateLanding(seed);
-    expect(g.plan.landing.fire).toEqual(alone.landing.fire);
-    expect(g.plan.landing.cove).toEqual(alone.landing.cove);
+    // (World 15) The landing alone is said on the near sea's own map; the world's where the near sea lies on the chart.
+    const on = landingOnChart(alone.landing), dx = on.fire.x - alone.landing.fire.x, dz = on.fire.z - alone.landing.fire.z;
+    expect(g.plan.landing.fire).toEqual(on.fire);
+    expect(g.plan.landing.cove).toEqual(on.cove);
     const a = layBeach(g.terrain, g.plan.landing, seed).wreck, b = layBeach(alone.terrain, alone.landing, seed).wreck;
-    expect([a.x, a.z, a.yaw]).toEqual([b.x, b.z, b.yaw]);
+    expect([a.x - dx, a.z - dz, a.yaw]).toEqual([b.x, b.z, b.yaw]);
   }, 120_000);
 
   // (World 12) Re-taken on the harbour home (landing 6), deliberately.

@@ -68,8 +68,11 @@ test('the Greenwood scene starts just past the near sea, its bow to the World Tr
   const boot = readyBoot(new URLSearchParams('empire=new&ready=greenwood&seed=7'), NOW, []);
   const v = boatOf(boot);
   const tree = SLOTS.find((s) => s.id === 'world-tree')!;
+  // (World 15) Just over the near sea's north edge (row 256), the near sea in the chart's block (1,1).
   expect(v.x).toBeGreaterThan(256);
-  expect(v.x).toBeLessThan(300);
+  expect(v.x).toBeLessThan(512);
+  expect(v.z).toBeGreaterThan(220);
+  expect(v.z).toBeLessThan(256);
   expect(offBow(v, tree.x, tree.z, headingOf)).toBeLessThan(0.05);
   // The way out is cleared, the World Tree's middle too.
   expect(boot.seen[tree.x + tree.z * EMPIRE_SIZE]).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 // `?empire=new&ready=open-sea`: mid-way out (Slice 01c, "seen through the mist"). The fitted first boat at the helm
-// in the open sea between home and the middle sea, her bow to the south: the Sky Village, the Drowned Cathedral and
-// the Colossus stand over the mist ahead, plain shapes softened by distance. Nothing about the mist is written but
-// her own way out, seen, and a little lit water round her.
+// in the open sea between home and the middle sea, her bow to the south: the Star Fortress and the Colossus stand over
+// the mist ahead, plain shapes softened by distance. Nothing about the mist is written but her own way out, seen, and a
+// little lit water round her. (World 15: the near sea's own water, where it lies now, block (1,1).)
 
 import { defineScene } from '@/app/ready/scene';
 import { headingOf, hullFits } from '@/empire/voyage/sailing';
@@ -10,13 +10,13 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { fitted } from './scenes';
 
 /** Where she lies (columns), and the bearing she looks along (radians from east, toward south). */
-export const AT = { x: 180, z: 200 } as const;
+export const AT = { x: 436, z: 456 } as const;
 export const BEARING = (85 * Math.PI) / 180;
 
 export default defineScene({
   id: 'open-sea',
   name: 'The open sea',
-  sees: 'At the helm mid-way out from home, her bow to the south: three wonders (the Sky Village, the Drowned Cathedral, the Colossus) stand over the mist, softened by distance.',
+  sees: 'At the helm mid-way out from home, her bow to the south: the Star Fortress and the Colossus stand over the mist, softened by distance.',
   from: 'voyage',
   make({ st, state, look }) {
     fitted(st);
