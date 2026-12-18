@@ -85,11 +85,12 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     // (Home 14) The two step out onto the sand once the first wash has drained from under her.
     p.run(OPENING.strike + ASHORE - 0.1);
     expect(h.calls).not.toContain('ashore');
-    p.run(OPENING.strike + ASHORE + 0.1);
+    // (Home 16: the film's clock starts after the eye's first six even frames under the veil, a tenth of a second late.)
+    p.run(OPENING.strike + ASHORE + 0.25);
     expect(h.calls).toContain('ashore');
     p.run(OPENING.length - 0.1);
     expect(p.handle.over).toBe(false);
-    p.run(OPENING.length + 0.1);
+    p.run(OPENING.length + 0.25);
     expect(p.handle.over).toBe(true);
     expect(h.calls).toEqual(['hold', 'begin', 'ashore', 'end', 'done']);
     expect(p.view.setCamera).toHaveBeenLastCalledWith({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] });
