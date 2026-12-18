@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T03:07:01.989122",
+  "updated": "2026-12-17T23:59:07.030741",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -819,6 +819,24 @@
         "No"
       ],
       "pick": true,
+      "links": []
+    },
+    {
+      "id": "p31",
+      "title": "Only what is seen runs; far world as map tiles",
+      "area": "Performance",
+      "state": "building",
+      "what": "A census of everything running each frame (systems, passes, uploads, repaints, timers) at home, building, sailing, the map and fly mode; cut to the common-sense minimum; the zoomed-out view drawn from cached tiles like Google Maps.",
+      "ref": "Platform 31 (on the $200 key)",
+      "links": []
+    },
+    {
+      "id": "h16",
+      "title": "The opening light enough for any laptop",
+      "area": "Performance",
+      "state": "building",
+      "what": "The intro measured and fixed on Retina laptops: no crash, 30+ fps, graceful fallback on slow machines.",
+      "ref": "Home 16 (on the $200 key)",
       "links": []
     }
   ]
