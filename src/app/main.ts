@@ -49,7 +49,7 @@ import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
 import { liftOf } from '@/render/stream';
-import { seaStorm } from '@/render/sea-storm';
+import { isFilming } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -1239,8 +1239,8 @@ function frame(now: number): void {
     ready = held.ready.shape === game.shape ? held.ready : null;
     pollMs = held.ms;
     held = null;
-  } else if ((!afterHand || afterHand.ready.shape !== game.shape) && !seaStorm() && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
-    // (Home 16) Not while the opening's storm plays: the far world's shapes and the dressing of what lies under the mist
+  } else if ((!afterHand || afterHand.ready.shape !== game.shape) && !isFilming() && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
+    // (Home 16) Not while the opening's film plays: the far world's shapes and the dressing of what lies under the mist
     // round her were a quarter of the film's every frame (and most of its garbage); they follow from the hand-over.
     ready = game.poll();
     const took = performance.now() - dressFrom;
@@ -1281,8 +1281,8 @@ function frame(now: number): void {
     // The ghost's shaders are linked once, while idle, not on the first hover over the town.
     if (!ghostQueued) {
       ghostQueued = true;
-      // (Home 16) Not in the middle of the opening's storm (a stall of 200 ms there): after it.
-      const prepare = (): void => void (seaStorm() ? setTimeout(prepare, 1000) : view.prepareGhost?.());
+      // (Home 16) Not in the middle of the opening's film (a stall of 200 ms there): after it.
+      const prepare = (): void => void (isFilming() ? setTimeout(prepare, 1000) : view.prepareGhost?.());
       const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
       if (idle) idle(prepare, { timeout: 4000 });
       else setTimeout(prepare, 1500);

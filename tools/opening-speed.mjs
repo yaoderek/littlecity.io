@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, clearTimeout, performance, requestAnimationFrame, PerformanceObserver, WebGL2RenderingContext, HTMLCanvasElement */
+/* global setTimeout, clearTimeout, performance, requestAnimationFrame, PerformanceObserver, WebGL2RenderingContext, HTMLCanvasElement, MutationObserver */
 // (Home 16) The opening's film in the BUILT game, frame by frame: each frame's gap, its JS (animation-frame callbacks),
 // the card's time for its GL work (EXT_disjoint_timer_query_webgl2), shaders compiled and programs linked, all keyed to
 // the film's own clock (`__lcOpening.t`), from the page's start to `seconds` after the loader went. Through
@@ -174,6 +174,8 @@ try {
     const tick = () => raf(tick);
     raf(tick);
   });
+  // --lod 0|1: the film held at its whole or its cheap drawing (storm.system.ts SLOW), whatever the frames.
+  if (flags.lod !== undefined) await ctx.addInitScript((l) => (window.__lcOpeningLod = l), Number(flags.lod));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));

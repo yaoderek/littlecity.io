@@ -51,6 +51,8 @@ export interface OpeningHandle {
   boat(): unknown;
   /** What the film has on the page now (nothing after the hand-over). */
   left(): number;
+  /** (Home 16) 1 once the film is drawn the cheap way on a slow device (storm.system.ts SLOW). */
+  readonly lod: number;
   /** (Home 13) Held (`&openingAt=`): moves the held moment, for a sequence of pictures. */
   seek?(t: number): void;
 }
@@ -90,6 +92,9 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     who: () => landfallOn(stage)?.settlers ?? null,
     boat: () => stormFilm(stage)?.boat ?? null,
     left: () => made.filter((el) => el.isConnected).length,
+    get lod() {
+      return stormFilm(stage)?.lod ?? 0;
+    },
   };
   (window as unknown as { __lcOpening?: OpeningHandle }).__lcOpening = handle;
   const home = o.view.getCamera();

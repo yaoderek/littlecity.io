@@ -38,7 +38,7 @@ import type { WeatherSignal } from '@/life/season';
 import type { CameraPose, TownView } from '@/render/api';
 import { setSeaLook } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
-import { setSeaStorm, stormLift, type SeaStorm } from '@/render/sea-storm';
+import { setFilming, setSeaStorm, stormLift, type SeaStorm } from '@/render/sea-storm';
 import { useWarmLight } from '@/render/warmlight';
 import type { ShapePlan } from '@/resolve/plan';
 import { fly, mulInto, place } from '../../motion/pose';
@@ -67,6 +67,15 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const THROWN = 4.4;
 /** The two stepping out of her: how long each takes (seconds), how long after the first the second goes, and how high over her side. */
 const STEP_OUT = { long: 0.55, apart: 0.22, high: 0.32 } as const;
+/**
+ * (Home 16) A slow device: when, over the last `window` seconds of the film running (not held), `share` of its frames
+ * took longer than `frame` seconds, the rest of the film is drawn the cheap way: its white water without cells
+ * (shaders/storm.ts), `rain` of its rain, and the view a level of the game's own lower (`level`: the first level drawn
+ * at no more than `pixels` device pixels to a CSS pixel, without super-sampling, never a rough one), given back at the
+ * hand-over. Not before `after` seconds (the first frames are the shaders' and the stream's). Once cheap, cheap to the
+ * end: nothing flips back and forth. `window.__lcOpeningLod = 0 | 1` holds it either way (for pictures).
+ */
+export const SLOW = { frame: 0.034, window: 1, share: 0.6, after: 0.4, rain: 0.55, pixels: 1.5 } as const;
 /** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
 const AFLOAT = 0.5;
 
@@ -120,6 +129,14 @@ interface State {
   shown: number;
   /** The game's weather as the storm last told it (left as the film's end leaves it, skipped or not). */
   weather: WeatherSignal | null;
+  /** (Home 16) The last frames' gaps (seconds) while the film ran, and the clock they ran to; cheap once slow. */
+  gaps: number[];
+  lastT: number;
+  cheap: boolean;
+  /** (Home 16) The view's level before the film lowered it (null: it did not). */
+  levelWas: number | null;
+  /** (Home 16) The level it lowered the view to. */
+  lowered: number;
   m: number[];
   m2: number[];
   m3: number[];
@@ -135,6 +152,8 @@ export interface StormFilm {
   /** The film's clock, each frame. */
   /** (Slice 04b) `calm`: the film is being hurried to its end: no lightning (a flash a frame long would flicker). */
   at(t: number, calm?: boolean): void;
+  /** (Home 16) 1 once the film is drawn the cheap way on a slow device (SLOW), else 0. */
+  readonly lod: number;
   /** Ended (the hand-over, or a skip): everything given back, the wreck on the beach. */
   end(): void;
   /** (Home 15) The view's eye is ready to draw (its shaders made): the film's clock starts then. */
@@ -158,6 +177,10 @@ function release(st: State): void {
   if (st.eyed) st.view?.setEyeCamera(null);
   st.eyed = false;
   setSeaStorm(null);
+  setFilming(false);
+  // (Home 16) The view's level given back, unless something else has set it since.
+  if (st.levelWas !== null && st.view?.quality && st.view.setQuality && st.view.quality().level === st.lowered) st.view.setQuality(st.levelWas);
+  st.levelWas = null;
   if (st.boltLit) useWarmLight(0, null);
   st.boltLit = false;
   for (const c of st.crew) c.release();
@@ -175,6 +198,11 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
       st.t = 0;
       st.view = view;
       st.home = { ...home };
+      setFilming(true);
+      st.gaps = [];
+      st.lastT = -1;
+      st.cheap = false;
+      st.levelWas = null;
       // (Home 15) The film is seen through the perspective eye: its shaders are made now, under the night's veil.
       st.ready = !view.prepareEye;
       void view.prepareEye?.().then(() => {
@@ -208,6 +236,9 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
     get ready() {
       return st.ready;
     },
+    get lod() {
+      return st.cheap ? 1 : 0;
+    },
     get afloat() {
       return st.on && !!st.hull && !st.wrecked;
     },
@@ -228,6 +259,44 @@ function groundAt(shape: ShapePlan, x: number, z: number): number {
   const cx = Math.floor(x), cz = Math.floor(z);
   const h = inColumnBounds(cx, cz) ? (shape.terrain.height[columnIndex(cx, cz)] ?? 0) : 0;
   return h > 0 ? h * CELL_H : SEA_Y;
+}
+
+/** (Home 16) The film's frames watched while it runs: a second of slow ones and the rest of it is drawn the cheap way (SLOW). */
+function watchSlow(st: State, dt: number, view: TownView): void {
+  const force = (globalThis as { __lcOpeningLod?: number }).__lcOpeningLod;
+  const running = st.t > st.lastT + 1e-4;
+  st.lastT = st.t;
+  if (force === 0 || force === 1) {
+    if ((force === 1) !== st.cheap) cheapen(st, view, force === 1);
+    return;
+  }
+  if (st.cheap || !running || st.t < SLOW.after || !st.ready) return;
+  st.gaps.push(dt);
+  let sum = 0, slow = 0, n = 0;
+  for (let i = st.gaps.length - 1; i >= 0 && sum < SLOW.window; i--, n++) {
+    sum += st.gaps[i]!;
+    if (st.gaps[i]! > SLOW.frame) slow++;
+  }
+  if (st.gaps.length > n) st.gaps.splice(0, st.gaps.length - n);
+  if (sum >= SLOW.window && slow >= SLOW.share * n) cheapen(st, view, true);
+}
+
+/** (Home 16) The film drawn the cheap way (or back): the sea's white water and the rain (read each frame), and the view's level. */
+function cheapen(st: State, view: TownView, on: boolean): void {
+  st.cheap = on;
+  const q = view.quality?.();
+  if (!q || !view.setQuality) return;
+  if (on) {
+    const lower = q.levels.findIndex((l, i) => i > q.level && !l.rough && l.superSample <= 1 && l.pixelRatio <= SLOW.pixels);
+    const at = lower >= 0 ? lower : q.levels.findIndex((l, i) => i > q.level && !l.rough);
+    if (at < 0) return;
+    st.levelWas ??= q.level;
+    st.lowered = at;
+    view.setQuality(at);
+  } else if (st.levelWas !== null) {
+    if (q.level === st.lowered) view.setQuality(st.levelWas);
+    st.levelWas = null;
+  }
 }
 
 function frame(st: State, dt: number, signals: Signals): void {
@@ -268,6 +337,7 @@ function frame(st: State, dt: number, signals: Signals): void {
     st.side = D.z * Math.sin(hy) - D.x * Math.cos(hy) >= 0 ? 1 : -1;
   }
   const t = st.t, b = stormAt(t), voyage = st.voyage;
+  watchSlow(st, dt, view);
 
   // The sky, and the game's own weather told what the storm is.
   // (For pictures, a held film looked at another way: its view, and the sky and the rain held.)
@@ -276,7 +346,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   const w = (signals as { weather?: WeatherSignal }).weather;
   if (w && !Object.isFrozen(w)) {
     st.weather = w;
-    w.rain = tune?.rain ?? b.rain;
+    w.rain = (tune?.rain ?? b.rain) * (st.cheap ? SLOW.rain : 1);
     w.gust = b.gust;
     w.cloud = b.cloud;
     w.flash = st.calm ? 0 : b.flash;
@@ -286,6 +356,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   // driven, none once the ground has her).
   const at = voyage.at(t, st.pose);
   const sea = voyage.sea(t, b.heavy, st.sea);
+  sea.cheap = st.cheap ? 1 : 0;
   if (!b.wrecked) {
     sea.hullX = at.x;
     sea.hullZ = at.z;
@@ -428,7 +499,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },
