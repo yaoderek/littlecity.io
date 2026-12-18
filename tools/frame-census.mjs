@@ -66,7 +66,7 @@ function hooks() {
     // no storage
   }
   const C = (w.__census = { on: false, frames: [], cur: null, t: -1, done: 0 });
-  const zero = () => ({ t: 0, gap: 0, gpu: -1, js: 0, parts: {}, sys: {}, passes: {}, draws: 0, buf: 0, tex: 0, texSrc: 0, texSrcN: 0, compiles: 0, paints: {}, dom: {}, timers: {}, rafs: {}, workerOut: {}, workerIn: {}, ups: {}, same: {}, waits: {} });
+  const zero = () => ({ t: 0, gap: 0, gpu: -1, js: 0, parts: {}, sys: {}, passes: {}, draws: 0, buf: 0, tex: 0, texSrc: 0, texSrcN: 0, compiles: 0, paints: {}, dom: {}, timers: {}, rafs: {}, workerOut: {}, workerIn: {}, ups: {}, same: {}, waits: {}, flips: {} });
   C.cur = zero();
   const add = (o, k, v = 1) => (o[k] = (o[k] ?? 0) + v);
   w.__lcCensus = {
@@ -293,9 +293,22 @@ function hooks() {
   const hid = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden');
   Object.defineProperty(HTMLElement.prototype, 'hidden', { ...hid, set(v) { if (C.on && !!v === this.hidden) sameAt('hidden'); hid.set.call(this, v); } });
   const cn = Object.getOwnPropertyDescriptor(Element.prototype, 'className');
-  Object.defineProperty(Element.prototype, 'className', { ...cn, set(v) { if (C.on && v === this.className) sameAt('className'); cn.set.call(this, v); } });
+  Object.defineProperty(Element.prototype, 'className', { ...cn, set(v) { if (C.on && v === this.className) sameAt('className'); else if (C.on) add(C.cur.flips, `className ${String(this.className).split(' ').slice(0, 2).join('.')} → ${String(v).split(' ').slice(0, 3).join('.')} ${upStack()}`); cn.set.call(this, v); } });
   const sa = Element.prototype.setAttribute;
-  Element.prototype.setAttribute = function (k, v) { if (C.on && this.getAttribute(k) === String(v)) sameAt(`@${k}`); return sa.call(this, k, v); };
+  Element.prototype.setAttribute = function (k, v) { if (C.on && this.getAttribute(k) === String(v)) sameAt(`@${k}`); else if (C.on && k === 'class') add(C.cur.flips, `@class → ${String(v).split(' ').slice(0, 3).join('.')} ${upStack()}`); return sa.call(this, k, v); };
+  // Class changes that did change something, by where (a class flipped every frame is a repaint every frame).
+  const TL = w.DOMTokenList.prototype;
+  for (const n of ['add', 'remove', 'toggle', 'replace']) {
+    const f = TL[n];
+    TL[n] = function (...a) {
+      const before = C.on ? this.value : null;
+      const r = f.apply(this, a);
+      if (C.on && this.value !== before) add(C.cur.flips, `classList.${n}(${a[0]}) ${upStack()}`);
+      // (add and remove write the attribute even when nothing changed: a mutation and a style check each time)
+      else if (C.on && (n === 'add' || n === 'remove')) sameAt(`classList.${n}(${a[0]})`);
+      return r;
+    };
+  }
   const tc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
   Object.defineProperty(Node.prototype, 'textContent', { ...tc, set(v) { if (C.on && String(v) === this.textContent) sameAt('textContent'); tc.set.call(this, v); } });
   // DOM: every change, by the element's class.
@@ -488,6 +501,7 @@ function report(state, all, extra) {
   md.push(table('render target (pass) · viewport', counts('passes').map(([k, e]) => [k, (e.c / n).toFixed(1), `${Math.round((100 * e.on) / n)}%`]), ['draws a frame', 'frames drawn']));
   md.push(table('texture upload from', counts('ups').map(([k, e]) => [k, (e.c / n / 1024).toFixed(1), `${Math.round((100 * e.on) / n)}%`]), ['KB a frame', 'frames']));
   md.push(table('DOM write that changed nothing, from', counts('same').slice(0, 20).map(([k, e]) => [k, (e.c / n).toFixed(2), `${Math.round((100 * e.on) / n)}%`]), ['writes a frame', 'frames']));
+  md.push(table('class changed, from', counts('flips').slice(0, 12).map(([k, e]) => [k, (e.c / n).toFixed(2), `${Math.round((100 * e.on) / n)}%`]), ['changes a frame', 'frames']));
   md.push(table('2D canvas painted', counts('paints').map(([k, e]) => [k, (e.c / n).toFixed(1), `${Math.round((100 * e.on) / n)}%`]), ['paint calls a frame', 'frames painted']));
   md.push(table('DOM change', counts('dom').slice(0, 30).map(([k, e]) => [k, (e.c / n).toFixed(2), `${Math.round((100 * e.on) / n)}%`]), ['changes a frame', 'frames changed']));
   const cbs = (key) => agg(key).map(([k, e]) => [k.replace(/\|/g, '/'), (e.n / n).toFixed(2), (e.ms / n).toFixed(3), `${Math.round((100 * e.on) / n)}%`]);

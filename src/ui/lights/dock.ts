@@ -612,11 +612,12 @@ export function createDockUi(o: {
   const place = (): void => {
     const p = anchor();
     if (!p) {
-      card.classList.remove('lc-trade-card-beside');
-      card.style.transform = '';
+      // (Platform 31) Asked every frame: the page written only when it changes (toggle with a side writes nothing then).
+      card.classList.toggle('lc-trade-card-beside', false);
+      if (card.style.transform) card.style.transform = '';
       return;
     }
-    card.classList.add('lc-trade-card-beside');
+    card.classList.toggle('lc-trade-card-beside', true);
     let [x, y] = o.worldToScreen([p.x, p.y, p.z]);
     // (Clear of the tag over her masthead: a little further off than the yard's card.)
     let off = 76;
