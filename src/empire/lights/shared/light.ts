@@ -11,6 +11,14 @@ import type { Ctx } from './context';
 /** A relit beacon's great light (design 6: reach 16; the Great one's clears greatLighthouseReach of the map). */
 export const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: id === GREAT.id ? greatLighthouseReach(CHAIN.map) : BEACON_REACH });
 
+/** (Sea 33) A content's own great lights (a hailed town's), asked whenever `lights()` is: `addLights(ctx, list)` at its install. */
+const extra = new WeakMap<object, (() => readonly Light[])[]>();
+export function addLights(ctx: Ctx, list: () => readonly Light[]): void {
+  const had = extra.get(ctx);
+  if (had) had.push(list);
+  else extra.set(ctx, [list]);
+}
+
 export function installLight(ctx: Ctx): void {
   const s = ctx.s;
   function fortLight(f: { id: NationId; x: number; z: number }): Light {
@@ -43,6 +51,8 @@ export function lightApi(ctx: Ctx): Partial<Empire> {
         ...s.forts.filter((f) => s.nations[f.id]?.beaten).map(ctx.fortLight),
         // (World 08) The guarded places she has taken.
         ...takenOf(ctx).map(takenLight),
+        // (Sea 33) A content's own (the towns lit by a hail: src/life/lights/towns/hail-light).
+        ...(extra.get(ctx) ?? []).flatMap((list) => list()),
       ];
     },
   };

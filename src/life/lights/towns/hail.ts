@@ -16,6 +16,8 @@ import type { Empire, Good } from '@/empire/lights-api';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { contentOf } from '@/empire/lights/shared/content';
 import mole from '../lighthouses/mole/mole.rules';
+import hailLight from './hail-light/hail-light.rules';
+import hailLightLines from './hail-light/hail-light.lines';
 import { num, t } from '@/i18n';
 import type { WorldTown } from '@/world/big/towns';
 import { directionOf } from '@/empire/voyage/sailing';
@@ -255,6 +257,8 @@ export function hailTown(w: ActWorld, id: string): boolean {
   const first = !n.hailed(id);
   n.hail(id);
   const words = n.hailWords(id).map(hailLine);
+  // (Sea 33) Hailed and not wary of her, her shore is lit for her at once: said last, plainly (./hail-light).
+  if (contentOf(w.empire, hailLight)?.light(id)) words.push(hailLightLines.line('hail-light.lit', { town: tw.name }));
   if (first) {
     inUse!.bell();
     // (Her name over her roofs, at the height of her pole's foot: the banner is run up above it. Over the pole's top
