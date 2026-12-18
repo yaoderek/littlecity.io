@@ -160,8 +160,9 @@ paints, no DOM writes. At the helm the chart's 168 px canvas is painted each fra
 Typecheck clean; eslint clean on every changed file. vitest: `src/render` (25 files, with the new `tiles.test.ts` and the
 slot spans in `slots.test.ts`; `item-kind.test.ts` changed to move a slot for real), `src/resolve` (with
 `free-entry`, `free-graph`), the new `src/app/seeable.test.ts`, `src/world/big/no-throw/001-010.test.ts` and
-`src/life/lights/opening/before.test.ts` (resolver touched: pass), `src/life/lights/sea` and `src/ui/lights` (6 reds
-there are the same before this work: the cut oil, the sea scenes' voyage lying, timeouts of the slow pier checks).
+`src/life/lights/opening/before.test.ts` (resolver touched: pass), `src/life/lights/sea` and `src/ui/lights`: five reds,
+the same on the base commit cb79b8cf run beside it (`any-pier`, `helm-entry` (the cut oil), `scenes` duel-two, `moor/scenes`
+moor-dock, `solid-check`, 12 crossings); `her-pier` failed once under load (a timing test) and passes run again.
 
 ### Traps
 - `classList.add`/`remove` write the attribute even when nothing changes (a mutation and a style check); `toggle(x, on)`
