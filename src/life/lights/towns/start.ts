@@ -44,6 +44,11 @@ import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier }
 import { forgetJoins, joined, tickJoin } from './join';
 import '../sea/sea.css';
 
+/** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
+function setHidden(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubble. */
 const MAP_ZOOM = 0.5;
 /** (Neighbours 04) How far inland of the pier's root her crew set the crates of blocks down (columns). */
@@ -390,12 +395,12 @@ export function startTowns(host: TownsHost): Towns {
       const here = empire.traderHere();
       const on = !away && boat.state === 'moored' && here !== null && here.deals.some((d) => !d.done);
       const top = on ? drawnTrader(view.stage) : null;
-      if (!top) bubble.hidden = true;
+      if (!top) setHidden(bubble, true);
       else {
         const [x, y] = view.worldToScreen([top.x, top.y, top.z]);
-        if (x < -40 || y < -40 || x > r.width + 40 || y > r.height + 40) bubble.hidden = true;
+        if (x < -40 || y < -40 || x > r.width + 40 || y > r.height + 40) setHidden(bubble, true);
         else {
-          bubble.hidden = false;
+          setHidden(bubble, false);
           bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
           const text = t('Trade');
           if (text !== wordWas) tagWords(bubble, SCALES_SVG, (wordWas = text));

@@ -62,17 +62,14 @@ export function collectRules(modules: Record<string, unknown>): ContentRules[] {
   return out;
 }
 
-// Lazy: each file is its own chunk, fetched only when the Empire boots.
-const ruleModules = import.meta.glob('/src/**/*.rules.ts');
 let found: readonly ContentRules[] = [];
 let loading: Promise<readonly ContentRules[]> | null = null;
 
 /** Finds every `*.rules.ts` (once; later calls wait on the first). createEmpire() installs what was found. */
 export function loadContentRules(): Promise<readonly ContentRules[]> {
   return (loading ??= (async () => {
-    const files = Object.keys(ruleModules).sort();
-    const mods = await Promise.all(files.map((f) => ruleModules[f]!()));
-    return (found = collectRules(Object.fromEntries(files.map((f, i) => [f, mods[i]]))));
+    // (Platform 31) All of them in one module, one fetch (./content-all.ts), not a file each.
+    return (found = collectRules((await import('./content-all')).default));
   })());
 }
 

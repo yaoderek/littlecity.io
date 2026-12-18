@@ -63,6 +63,11 @@ import { shipName, shipPicture } from './shipyard';
 import './shipyard.css';
 import './dock.css';
 
+/** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
+function setHidden(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
 export type ShipRef = 'first' | number;
 
 /** What the shell hands the ship's card (src/app/main.ts, from src/life/lights/ships/start.ts). */
@@ -607,11 +612,12 @@ export function createDockUi(o: {
   const place = (): void => {
     const p = anchor();
     if (!p) {
-      card.classList.remove('lc-trade-card-beside');
-      card.style.transform = '';
+      // (Platform 31) Asked every frame: the page written only when it changes (toggle with a side writes nothing then).
+      card.classList.toggle('lc-trade-card-beside', false);
+      if (card.style.transform) card.style.transform = '';
       return;
     }
-    card.classList.add('lc-trade-card-beside');
+    card.classList.toggle('lc-trade-card-beside', true);
     let [x, y] = o.worldToScreen([p.x, p.y, p.z]);
     // (Clear of the tag over her masthead: a little further off than the yard's card.)
     let off = 76;
@@ -693,17 +699,17 @@ export function createDockUi(o: {
     const s = who !== null && open === null ? find(who) : null;
     if (!s) {
       hovering = null;
-      hoverEl.hidden = true;
+      setHidden(hoverEl, true);
       return;
     }
     hovering = who;
     fillHover(s);
-    hoverEl.hidden = false;
+    setHidden(hoverEl, false);
     placeHover(who!);
   };
   const placeHover = (ship: ShipRef): void => {
     const p = o.source.shipTop(ship);
-    if (!p) return void (hoverEl.hidden = true);
+    if (!p) return void (setHidden(hoverEl, true));
     const [mx, my] = o.worldToScreen([p.x, p.y, p.z]);
     const [, wy] = o.worldToScreen([p.x, SEA_Y, p.z]);
     const W = root.clientWidth || window.innerWidth;
@@ -725,8 +731,8 @@ export function createDockUi(o: {
     openShip(ship, where = null) {
       if (!find(ship)) return false;
       at = where;
-      card.hidden = false;
-      hoverEl.hidden = true;
+      setHidden(card, false);
+      setHidden(hoverEl, true);
       showShip(ship);
       o.track?.('empire_dock_card', { tab: 'ship', kind: find(ship)?.kind ?? '' });
       return true;
@@ -735,16 +741,16 @@ export function createDockUi(o: {
       if (ship !== null && find(ship)) on = ship;
       if (on !== null && !find(on)) on = null;
       at = null;
-      card.hidden = false;
-      hoverEl.hidden = true;
+      setHidden(card, false);
+      setHidden(hoverEl, true);
       showShop();
       o.track?.('empire_dock_card', { tab: 'shop', kind: on !== null ? (find(on)?.kind ?? '') : '' });
       return true;
     },
     openFleet(where = null) {
       at = where;
-      card.hidden = false;
-      hoverEl.hidden = true;
+      setHidden(card, false);
+      setHidden(hoverEl, true);
       if (on !== null && !find(on)) on = null;
       showFleet();
       o.track?.('empire_dock_card', { tab: 'fleet', kind: '' });
@@ -753,7 +759,7 @@ export function createDockUi(o: {
     close() {
       if (!open) return false;
       open = null;
-      card.hidden = true;
+      setHidden(card, true);
       return true;
     },
     rightTap() {

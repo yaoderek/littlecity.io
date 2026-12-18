@@ -97,6 +97,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
 
   const glow = (x: number, y: number, r: number, a: number, rgb = '255, 205, 128'): void => {
     if (!g || a <= 0.01) return;
+    empty = false;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
     grad.addColorStop(0, `rgba(255, 240, 205, ${a})`);
     grad.addColorStop(0.25, `rgba(${rgb}, ${a * 0.75})`);
@@ -106,6 +107,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
   };
   const halo = (x: number, y: number, rx: number, ry: number, a: number): void => {
     if (!g || a <= 0.01) return;
+    empty = false;
     g.save();
     g.translate(x, y);
     g.scale(1, ry / rx);
@@ -120,6 +122,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
   /** The tower: a tapered shaft, a gallery, the lamp room and its cap, pencilled (two passes a hair apart). */
   const tower = (x: number, footY: number, hpx: number, a: number, lit: boolean, pencil: number, seed: number): void => {
     if (!g || a <= 0.01) return;
+    empty = false;
     const w = Math.max(4, hpx * 0.24);
     const shaft = hpx * 0.74, room = hpx * 0.14, cap = hpx * 0.12;
     const top = footY - shaft;
@@ -189,6 +192,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
   };
   const bird = (x: number, y: number, s: number, flap: number, bank: number, a: number): void => {
     if (!g) return;
+    empty = false;
     const up = s * (0.25 + 0.35 * flap);
     g.save();
     g.translate(x, y);
@@ -213,8 +217,10 @@ export function createHorizon(layer: HTMLElement): Horizon {
         canvas.height = Math.round(v.h * dpr);
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, v.w, v.h);
-      empty = false;
+      // (Platform 31) Cleared only when something was drawn the frame before (an empty horizon, the open sea with
+      // no tower in sight, paints nothing at all); each shape drawn marks it.
+      if (!empty) g.clearRect(0, 0, v.w, v.h);
+      empty = true;
       time += v.dt;
       last = [];
       if (beam) {
@@ -295,6 +301,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
           const p = v.project([b.from.x + cx * dist, y, b.from.z + cz * dist]);
           pts.push(p ? [p[0], p[1], u] : null);
         }
+        empty = false;
         g.save();
         // (Butt ends: round ones would bead where the stretches meet.)
         g.lineCap = 'butt';
