@@ -115,7 +115,8 @@ export function nationScene(id: NationSceneId, st: Stage, state: Record<string, 
 
   // Her way out explored, and their coast round the fort, the harbour and the outposts.
   exploreAlong(st, way);
-  for (const p of [{ x: cx, z: cz, r: 16 }, { ...harbour, r: 12 }, ...n.outposts.map((o) => ({ x: o.x + 0.5, z: o.z + 0.5, r: 7 }))]) st.field.look(p.x, p.z, p.r);
+  // (World 15: and each berth, which her way out no longer always passes now the near sea lies in the chart's middle.)
+  for (const p of [{ x: cx, z: cz, r: 16 }, { ...harbour, r: 12 }, ...n.outposts.map((o) => ({ x: o.x + 0.5, z: o.z + 0.5, r: 7 })), ...n.berths.map((b) => ({ x: b.x, z: b.z, r: 4 }))]) st.field.look(p.x, p.z, p.r);
   st.look();
   const boat = lieAt(st, off, 10);
   if (boat) state.voyage = boat;
