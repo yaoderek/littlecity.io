@@ -91,6 +91,14 @@ import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 // The jobs over the empire being played (see syncJobs below).
 import type { EmpireJobs, JobsEmpire } from '@/empire/jobs';
 
+/**
+ * (Platform 31, Derek's notes M1) The start's milestones as performance marks (`lc:*`), read by tools/startup.mjs:
+ * main (this module running), empire-code, world, view, first-frame, loader. A mark costs nothing to the game.
+ */
+const startMark = (name: string): void => void performance.mark(`lc:${name}`);
+startMark('main');
+let firstFrameMarked = false;
+
 function storage(): Storage | null {
   try {
     return window.localStorage;
@@ -167,9 +175,11 @@ const debugOn = debug ? { neverShort: true } : null;
 // Debug: the opening storm is skipped unless the address says otherwise (the panel's switch; the film reads it).
 // (Platform 18) The Empire's code, fetched only on an Empire address (./lights-main.ts): the Free game loads none of it.
 const L: typeof LightsMain | null = params.get('empire') !== null ? await import('./lights-main') : null;
+if (L) startMark('empire-code');
 if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${L!.stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
 const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, Date.now(), undefined, saveKeyOf(debug)) : null;
+startMark('world');
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
 /** The town on screen, once the game exists (the keeper asks before it does). */
@@ -241,6 +251,10 @@ const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
 });
+startMark('view');
+// (Platform 31, Derek's notes M2) An Empire under its mist shows the home island first: the far chart's silhouettes,
+// under cloud, follow after the first frame (the survey, with no mist, draws them all at once as before).
+if (lightsBoot && !survey) view.farFirst?.(160);
 let signals: TownSignals = createSignals(start.world.seed);
 applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
 // ── Shore (Round A, Derek 2026-12-09): in Empire the sky is never moved by anything the player does. The
@@ -1428,6 +1442,10 @@ function frame(now: number): void {
   ui?.beforeRender();
   census('ui-before');
   render();
+  if (!firstFrameMarked) {
+    firstFrameMarked = true;
+    startMark('first-frame');
+  }
   census('render');
   // The last frames' costs, for the tools (window.__lc.costs): life, and drawing.
   costs.push([renderAt - lifeAt, performance.now() - renderAt]);
@@ -1440,6 +1458,7 @@ function frame(now: number): void {
   if (loaderDue && view.started?.() !== false) {
     loaderDue = false;
     dismissLoader();
+    if (!loaderGoneAt) startMark('loader');
     loaderGoneAt ||= performance.now();
   }
   ui?.frame();

@@ -997,6 +997,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       p = addPool(true);
       farPools.set(t, p);
       allPools.push(p);
+      // (Platform 31) One made while at an eye wears the eye's materials, as the others were dressed (it drew nothing).
+      dressPool(p);
     }
     return p;
   };
@@ -1056,6 +1058,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!e) {
       const pool = addPool(true);
       allPools.push(pool);
+      // (Made at an eye: in the materials worn there, as every other pool was dressed when the eye began.)
+      dressPool(pool);
       e = { pool, hash: 0 };
       tilePools.set(t.key, e);
     }
@@ -1292,12 +1296,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * Dresses every mesh in the orbit camera's materials or in their fly-mode twins, and the town's
    * own pools in the bare-tree variant while broadleaves are losing their leaves (Seasons).
    */
+  /** A pool in the materials worn now (the fly-mode twins at an eye). */
+  const dressPool = (p: PoolMesh, m: ReturnType<typeof perspMaterials> | null = wearing === 'fly' ? perspMaterials() : null): void => {
+    p.mesh.material = p === movers || p === haze ? (m?.movers ?? moverMaterial) : bareOn ? (m?.bare ?? bareMaterial) : (m?.surface ?? surfaceMaterial);
+    p.overlay.material = m?.overlay ?? overlayMaterial;
+  };
   const dress = (): void => {
     const m = wearing === 'fly' ? perspMaterials() : null;
-    for (const p of allPools) {
-      p.mesh.material = p === movers || p === haze ? (m?.movers ?? moverMaterial) : bareOn ? (m?.bare ?? bareMaterial) : (m?.surface ?? surfaceMaterial);
-      p.overlay.material = m?.overlay ?? overlayMaterial;
-    }
+    for (const p of allPools) dressPool(p, m);
     for (const c of moverCaps) c.material = m?.cap ?? capMaterial;
     paperMesh.material = m?.sky ?? paperMaterial;
     postMesh.material = m?.composite ?? compositeMaterial;
@@ -1545,7 +1551,24 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (streaming) {
       // (Platform 23) A spread sync (a far district worked out while she sails) leaves the silhouettes to draw again
       // to stepFar, a few a frame; the others (the start, an edit) draw them now.
-      for (const chunk of chunkList) if (!full.has(chunkKey(chunk)) || arriving?.chunk === chunk) syncFar(chunk, next, spread !== true);
+      // (Platform 31, Derek's notes M2: the home island first) The very first sync with a reach asked for (farFirst: a
+      // new or saved Empire under its mist, not the survey) draws the silhouettes within it now and the rest of the
+      // chart after the first frame, nearest first, in the frame's spare time (stepFar): what lies under the cloud
+      // was 140 ms and 56 MB sent to the card before anything showed.
+      const first = farFirstReach !== null && farHashes.size === 0 && spread !== true;
+      const [fx, fz] = first ? focusPoint() : [0, 0];
+      const later: [Chunk, number][] = [];
+      for (const chunk of chunkList) {
+        if (full.has(chunkKey(chunk)) && arriving?.chunk !== chunk) continue;
+        const d = first ? chunkDistance(chunk, fx, fz) : 0;
+        if (first && d > farFirstReach!) later.push([chunk, d]);
+        // (One still waiting from the first sync stays waiting: an edit does not draw the rest of the chart at once.)
+        else syncFar(chunk, next, spread !== true && !farDue.has(chunkKey(chunk)));
+      }
+      if (later.length) {
+        later.sort((a, b) => a[1] - b[1]);
+        for (const [chunk] of later) syncFar(chunk, next, false);
+      }
       fitFar();
     }
   };
@@ -1603,6 +1626,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const id in d.anchors) anchorFrames.delete(id);
   };
   /** Draws a chunk's silhouette again if what it is drawn from changed. */
+  /** (Platform 31) The reach (columns) the first sync draws silhouettes in at once, or null: all (view.farFirst). */
+  let farFirstReach: number | null = null;
   /** (Platform 23) Far chunks whose silhouettes are to be drawn again (a spread sync's), in the frame's spare time. */
   const farDue = new Map<string, Chunk>();
   /** Draws the due silhouettes (farDue) within the frame's share, from the shape as it is now. */
@@ -1908,7 +1933,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     // (Coming down from the map the view eases back to the ground it left: the stream goes there, not along the way.)
     const [x, z] = streamCentre();
-    const jumped = !charting && (!focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP);
+    // (Platform 31, Derek's notes M2: the old mesh kept until the new is ready) The very first frame of a big world is
+    // not a jump: the land shows at once as its silhouettes (the same terrain, its pieces as boxes) and the chunks round
+    // the view come in over the next frames, nearest first, each swapped in whole; building them all first was a
+    // quarter of a second before anything showed.
+    const firstLook = !focusAt && full.size === 0 && farHashes.size > 0;
+    const jumped = !charting && !firstLook && (!focusAt || Math.hypot(x - focusAt[0], z - focusAt[1]) > JUMP);
     if (!charting) focusAt = [x, z];
     const lift = focusLift();
     const plan = streamPlan(chunkList, full, x, z, lift);
@@ -2666,6 +2696,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     tiled() {
       return tiledNow();
+    },
+    farFirst(reach) {
+      farFirstReach = reach;
     },
     streamFocus() {
       // (Platform 24) The dressing follows the stream: zooming the map out took every district near the view out

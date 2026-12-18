@@ -236,6 +236,8 @@ export interface TownView {
   streamFocus?(): [number, number];
   /** (Platform 31) Zoomed out in the builder's view: the world drawn from its tiles, nothing built in full or dressed for it. */
   tiled?(): boolean;
+  /** (Platform 31) The first town set draws the far silhouettes within `reach` columns at once, the rest after (null: all). */
+  farFirst?(reach: number | null): void;
   /** Changes to a level (an index into quality().levels). */
   setQuality?(level: number): void;
   /**

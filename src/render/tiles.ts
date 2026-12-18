@@ -281,26 +281,39 @@ export function tileMesh(terrain: Terrain, x0: number, z0: number, level: TileLe
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
   b.box([x0 - o, SEA_Y, z0 - o], [x1 + o, SEA_Y, z1 + o], { only: ['top'] });
   for (const c of chunks) emitSlab(b, c);
-  // The pieces, decimated as the land is: each f × f block that holds any is one box as high as its tallest, in the
-  // tallest's colour and lines; a run of blocks alike along a row is one box.
+  // The pieces, decimated as the land is: each f × f block that holds any is one box over as much of the block as its
+  // pieces cover (a spire stays thin), as high as their columns are on average, in the tallest piece's colour and
+  // lines; full blocks alike along a row are one box.
   const s = new MeshBuilder({ ink: 'far' });
-  const topY = new Float32Array(w * w), baseY = new Float32Array(w * w).fill(Infinity);
-  const who: (Structure | null)[] = new Array<Structure | null>(w * w).fill(null);
+  const colTop = new Map<number, number>(), colBase = new Map<number, number>(), colWho = new Map<number, Structure>();
   for (const st of structures) {
     if (isFloorKind(st.kind)) continue;
-    const inset = INSET[st.kind] ?? 0;
+    const thin = (INSET[st.kind] ?? 0) > 0.2;
     for (const c of st.cells) {
-      const i = Math.floor((keyX(c) - x0) / f), j = Math.floor((keyZ(c) - z0) / f);
-      if (i < 0 || j < 0 || i >= w || j >= w) continue;
-      const k = i + j * w;
+      const x = keyX(c), z = keyZ(c);
+      if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size) continue;
+      const col = x - x0 + (z - z0) * size;
       // A thin piece (a tree, a lamp) stands a little lower than a block, as its silhouette does.
-      const y1 = (keyY(c) + 1) * CELL_H * (inset > 0.2 ? 0.85 : 1), y0 = keyY(c) * CELL_H;
-      if (y1 > topY[k]!) {
-        topY[k] = y1;
-        who[k] = st;
+      const y1 = (keyY(c) + 1) * CELL_H * (thin ? 0.85 : 1), y0 = keyY(c) * CELL_H;
+      if (y1 > (colTop.get(col) ?? -Infinity)) {
+        colTop.set(col, y1);
+        colWho.set(col, st);
       }
-      if (y0 < baseY[k]!) baseY[k] = y0;
+      if (y0 < (colBase.get(col) ?? Infinity)) colBase.set(col, y0);
     }
+  }
+  const n = new Float32Array(w * w), sx = new Float32Array(w * w), sz = new Float32Array(w * w), sy = new Float32Array(w * w), tall = new Float32Array(w * w);
+  const base = new Float32Array(w * w).fill(Infinity);
+  const who: (Structure | null)[] = new Array<Structure | null>(w * w).fill(null);
+  for (const [col, y1] of colTop) {
+    const cx = col % size, cz = Math.floor(col / size);
+    const k = Math.floor(cx / f) + Math.floor(cz / f) * w;
+    n[k]!++;
+    sx[k]! += cx + 0.5;
+    sz[k]! += cz + 0.5;
+    sy[k]! += y1;
+    if (y1 > tall[k]!) [tall[k], who[k]] = [y1, colWho.get(col)!];
+    base[k] = Math.min(base[k]!, colBase.get(col)!);
   }
   for (let j = 0; j < w; j++)
     for (let i = 0; i < w; ) {
@@ -309,12 +322,19 @@ export function tileMesh(terrain: Terrain, x0: number, z0: number, level: TileLe
         i++;
         continue;
       }
-      let i1 = i;
-      while (i1 + 1 < w && who[k + i1 + 1 - i] === st && topY[k + i1 + 1 - i] === topY[k] && baseY[k + i1 + 1 - i] === baseY[k]) i1++;
       s.setColor(rampColor(st.kind, st.color)).setPattern(PATTERN.none).setInk(st.id);
-      const pad = f * 0.12;
-      s.box([x0 + i * f + pad, baseY[k]!, z0 + j * f + pad], [x0 + (i1 + 1) * f - pad, topY[k]!, z0 + (j + 1) * f - pad], { skip: ['bottom'] });
-      i = i1 + 1;
+      const top = sy[k]! / n[k]!;
+      if (n[k] === f * f) {
+        let i1 = i;
+        while (i1 + 1 < w && n[k + i1 + 1 - i] === f * f && who[k + i1 + 1 - i] === st && sy[k + i1 + 1 - i] === sy[k] && base[k + i1 + 1 - i] === base[k]) i1++;
+        s.box([x0 + i * f, base[k]!, z0 + j * f], [x0 + (i1 + 1) * f, top, z0 + (j + 1) * f], { skip: ['bottom'] });
+        i = i1 + 1;
+        continue;
+      }
+      const half = Math.sqrt(n[k]!) / 2;
+      const cx = Math.min(Math.max(sx[k]! / n[k]!, i * f + half), (i + 1) * f - half), cz = Math.min(Math.max(sz[k]! / n[k]!, j * f + half), (j + 1) * f - half);
+      s.box([x0 + cx - half, base[k]!, z0 + cz - half], [x0 + cx + half, top, z0 + cz + half], { skip: ['bottom'] });
+      i++;
     }
   return { land: b.build(), pieces: s.build() };
 }
