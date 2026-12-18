@@ -39,3 +39,11 @@ the far view may soften slightly in the tiles. Targeted tests; typecheck via `to
 Home 16 (the opening's speed) runs beside you in `wt-studio-home16`: keep out of `src/life/lights/opening` and its shaders.
 Read `docs/studio/HOW-TO-WORK.md`, `STUDIO.md` §3 and the Results of Platform 17–29 first (what was already cut).
 Write the Result: the census before/after per state, each cut, the tiles' design and numbers, what is left.
+
+## Addendum from Derek (2026-12-18), for this order or its follow-up
+"Google Maps pre-processes geometries for each zoom level using line-simplification algorithms like Ramer-Douglas-Peucker,
+[and does] client-side vector rendering (WebGL)." So the tiles of §3 should be **vector tiles**, not only images: for each
+level of detail, pre-process the world's shapes once (coastlines and terrain contours simplified with RDP to that level's
+tolerance; terrain meshes and structure silhouettes decimated: fewer vertices the further out; merged per tile into one
+buffer), cache them per tile, and draw them with WebGL; only the tiles in view at the level for the zoom, finer near,
+coarser far, rebuilt only where the world changed. Image tiles are fine for the farthest levels.
