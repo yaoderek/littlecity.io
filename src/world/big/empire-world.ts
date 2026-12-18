@@ -18,16 +18,16 @@
 // Margins (columns from every edge of the map): everything of the first two bands (the home landmass,
 // the wilds and what they hold) MARGIN_HOME; the capital MARGIN_CAPITAL; any land at all MARGIN_LAND.
 //
-// (World 01.) The world is made on the near sea, NEAR_SIZE a side (as every Empire's always was), and laid in
-// the first corner of the hand-made chart (./chart.ts, CHART_SIZE a side): the same columns, the same cell
-// keys, the sea round it only wider. An Empire begun on the chart (landing 4, and 5 on the wide chart) also has its wonders stamped
+// (World 01.) The world is made on the near sea, NEAR_SIZE a side (as every Empire's always was), and laid on the
+// hand-made chart (./chart.ts, CHART_SIZE a side): in its first corner before World 15, and (landing 7 on) at
+// NEAR_AT, block (1,1), every column, piece and point of it moved there whole. An Empire begun on the chart (landing 4, and 5 on the wide chart) also has its wonders stamped
 // into their slots beyond the near sea (./wonders.ts); one saved before it has open sea there.
 //
 // Pure and seeded. `plan` is plain data later stages read: the landing and its fire, every landmass with
 // its band and what it holds (finds, towns and forts are placeholders here: a kind and a column), and
 // the pairs of landmasses near enough to bridge.
 
-import { key, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
+import { key, keyX, keyY, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { hash, rand, randInt, randRange } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { generateTerrain } from '@/terrain/terrain';
@@ -36,7 +36,7 @@ import { placeFinds, type Find } from './finds';
 import { reserveTowns, settleTowns, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
 import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthouses';
-import { CHART_SIZE, NEAR_SIZE } from './chart';
+import { CHART_SIZE, NEAR_SIZE, nearAt } from './chart';
 import { stampWonders, type WorldWonder } from './wonders';
 import { stampPlaces, type WorldPlace } from './places';
 import { stampTowers } from './towers';
@@ -313,7 +313,7 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
   const landing = opts.landing ?? 1;
   // (World 06) 4 and 5 are both the near sea landed as 3 on the chart with its wonders: the chart is the wide one now,
   // so a shape 4 save's wonders stand at the new slots (its record is moved there on load, ./save.ts `relayRecord`).
-  return onChart(nearWorld(seed, { nations: opts.nations, landing: nearShape(landing) }), landing >= 4);
+  return onChart(nearWorld(seed, { nations: opts.nations, landing: nearShape(landing) }), landing >= 4, nearAt(landing));
 }
 
 /**
@@ -333,7 +333,7 @@ export async function generateEmpireWorldSoon(seed: number, opts: { nations?: bo
     keep?.put(key, near);
   }
   if (landing >= 4) await between;
-  return onChart(near, landing >= 4);
+  return onChart(near, landing >= 4, nearAt(landing));
 }
 
 /**
@@ -393,41 +393,47 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 6;
+export const LANDING = 7;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
  * chart, 1024 a side, the wonders spread out), 6 (World 12: as 5, but the home island a harbour home, ./harbour.ts: a
- * wide flat island round a big C-shaped bay, the wreck on the bay's sandy shore). 4 is never made new: a shape 4 save
- * is moved onto 5 when it opens; a shape 5 save opens on 5 as it was.
+ * wide flat island round a big C-shaped bay, the wreck on the bay's sandy shore), 7 (World 15: as 6, but the near sea
+ * laid in the chart's block (1,1), ./chart.ts NEAR_AT, the chart's blocks rearranged round it). 4 to 6 are never made
+ * new, and a save of 4 to 6 is not opened (src/app/lights.ts: it is put aside and a new Empire begun).
  */
-export type Shape = 1 | 2 | 3 | 4 | 5 | 6;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 ? v : 1;
 }
-/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 the harbour home. */
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 and 7 the harbour home. */
 type NearShape = 1 | 2 | 3 | 6;
 function nearShape(landing: Shape): NearShape {
-  return landing === 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
+  return landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
 }
 
 /**
- * The near sea's world laid in the chart's first corner (see the header): every column, piece and point where it
- * was, the rest of the chart open sea, and (`withWonders`) the wonders stamped in their slots. Leaves the map open
- * at the chart's size.
+ * The near sea's world laid on the chart at `at` (see the header): every column, piece and point moved there whole,
+ * the rest of the chart open sea, and (`withWonders`) the wonders stamped in their slots. Leaves the map open at the
+ * chart's size.
  */
-function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
+function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: number }): EmpireWorld {
   const n = near.plan.size, size = CHART_SIZE;
   const height = new Uint8Array(size * size), material = new Uint8Array(size * size);
   for (let z = 0; z < n; z++) {
-    height.set(near.terrain.height.subarray(z * n, z * n + n), z * size);
-    material.set(near.terrain.material.subarray(z * n, z * n + n), z * size);
+    height.set(near.terrain.height.subarray(z * n, z * n + n), (z + at.z) * size + at.x);
+    material.set(near.terrain.material.subarray(z * n, z * n + n), (z + at.z) * size + at.x);
   }
   setMapSize(size);
-  const blocks = new Map(near.world.blocks), floors = new Map(near.world.floors), edges = new Map(near.world.edges);
+  const moved = (c: CellKey): CellKey => (at.x || at.z ? key(keyX(c) + at.x, keyY(c), keyZ(c) + at.z) : c);
+  const blocks = new Map([...near.world.blocks].map(([c, b]) => [moved(c), b]));
+  const floors = new Map([...near.world.floors].map(([c, f]) => [moved(c), f]));
+  // An edge is its west or north cell's key, twice, and which side.
+  const edges = new Map([...near.world.edges].map(([e, k]) => [moved(e >> 1) * 2 + (e & 1), k]));
   const stamped = withWonders ? stampWonders({ size, height, material, blocks, floors, edges, nextSeq: near.world.nextSeq }) : { wonders: [], nextSeq: near.world.nextSeq };
-  const landing = landingOnChart(near.plan.landing, n);
+  const plan = movePlan(near.plan, at);
+  const landing = landingOnChart(near.plan.landing, n, at);
   // (Slice 01c) The wonders' lights join the chain after the Great one, dark, each a beacon find at its foot.
   // (World 09: found before the islands are laid, so each stands where it always did; the islands keep clear of it.)
   const lit = wonderLights(stamped.wonders, height, size, landing.fire);
@@ -464,27 +470,60 @@ function onChart(near: EmpireWorld, withWonders: boolean): EmpireWorld {
       if (!blocks.has(c)) blocks.set(c, { kind: 'tree', color: 0, rot: 0, seq: seq++ });
     }
   }
-  const moved = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
+  const great = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
   return {
     world: { ...near.world, nextSeq: seq, blocks, floors, edges },
     terrain: { ...near.terrain, height, material, ...(geo ? { shelf: shelfRound(geo.shelf, height, size) } : {}) },
     plan: {
-      ...near.plan,
+      ...plan,
       size,
       landing,
       wonders: stamped.wonders,
       places: placed.places,
       // (World 04) With the Great Lighthouse built, the Great one is its light: the near sea's is taken away.
-      lighthouses: [...(near.plan.lighthouses ?? []).filter((l) => !moved.has(l.id)), ...lit],
-      finds: [...near.plan.finds.filter((f) => !moved.has(f.id)), ...lit.map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass }))],
+      lighthouses: [...(plan.lighthouses ?? []).filter((l) => !great.has(l.id)), ...lit],
+      finds: [...plan.finds.filter((f) => !great.has(f.id)), ...lit.map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass }))],
     },
   };
 }
 
-/** A landing said on the near sea's own map (`generateLanding`'s), as the chart says it: its stream is said in
- * column indices, so the same columns on the wider map. */
-export function landingOnChart(l: WorldPlan['landing'], n = NEAR_SIZE): WorldPlan['landing'] {
-  return { ...l, stream: l.stream.map((i) => (i % n) + Math.floor(i / n) * CHART_SIZE) };
+/** A landing said on the near sea's own map (`generateLanding`'s), as the chart says it with the near sea laid at
+ * `at` (./chart.ts `nearAt`; a new Empire's, LANDING's, if not said): its points moved there, its stream (column indices) the same columns on the wider map. */
+export function landingOnChart(l: WorldPlan['landing'], n = NEAR_SIZE, at: { x: number; z: number } = nearAt(LANDING)): WorldPlan['landing'] {
+  const moved = at.x || at.z ? movePoints(l, at) : l;
+  return { ...moved, stream: l.stream.map((i) => (i % n) + at.x + (Math.floor(i / n) + at.z) * CHART_SIZE) };
+}
+
+/**
+ * (World 15) The near sea's plan said where it is laid (`at`): a copy with every point in it moved. A point is any
+ * object with a numeric `x` and `z` (a find, a town and its berth, a fort's every part, a lighthouse and the water off
+ * it, the landing's fire, cove, wreck, crates and bay, but not the bay's way `out`); a landmass's `box` and a ruin's
+ * `cells` (cell keys) too. The landing's stream is moved by `landingOnChart`; the pairs of landmasses (`near`) carry
+ * no point. ./empire-world.test.ts holds every point of the near sea's plan inside it once laid.
+ */
+function movePlan(plan: WorldPlan, at: { x: number; z: number }): WorldPlan {
+  if (!at.x && !at.z) return plan;
+  const out = movePoints(plan, at);
+  out.lands = plan.lands.map((l) => ({ ...movePoints(l, at), box: [l.box[0] + at.x, l.box[1] + at.z, l.box[2] + at.x, l.box[3] + at.z] }));
+  out.near = plan.near;
+  return out;
+}
+function movePoints<T>(v: T, at: { x: number; z: number }): T {
+  if (Array.isArray(v)) return v.map((e) => movePoints(e, at)) as T;
+  if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return v;
+  const o = v as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, e] of Object.entries(o)) {
+    if (k === 'cells' && Array.isArray(e)) out[k] = e.map((c: CellKey) => key(keyX(c) + at.x, keyY(c), keyZ(c) + at.z));
+    // The bay's way out is a way, not a point.
+    else if (k === 'out' && 'across' in o) out[k] = e;
+    else out[k] = movePoints(e, at);
+  }
+  if (typeof o.x === 'number' && typeof o.z === 'number') {
+    out.x = o.x + at.x;
+    out.z = o.z + at.z;
+  }
+  return out as T;
 }
 
 /**

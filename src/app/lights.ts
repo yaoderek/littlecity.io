@@ -207,14 +207,21 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
   // Platform 06: 2 and 3 as they were saved, anything else as 1.)
   const shape = shapeOf(read.state.landing);
+  // (World 15) A save of landing 4 to 6 lies on the chart as it was before its blocks were rearranged round a near sea
+  // in the middle: its town would stand in another region's water. It is put aside untouched, as one that cannot be
+  // read is, and a new Empire begun (Derek's order: old Empire saves need not be kept).
+  if (shape >= 4 && shape <= 6) {
+    await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` });
+    say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
+    return { ...(await fresh(newSeed(), true, shelf)), save };
+  }
   const g = await made(read.world.seed, shape);
-  // (World 06) A save made on the 512 chart (shape 4), or on the wide one before its outer sea last changed, is laid
-  // anew round her (src/world/big/relay.ts): her town, her ground, her ships and what she lit and took all kept.
+  // (World 06) A save made on the chart before its outer sea last changed is laid anew round her
+  // (src/world/big/relay.ts): her town, her ground, her ships and what she lit and took all kept.
   let { world, seen, state, ground } = read;
-  // (World 12) A shape 5 save stays on its own landing (5) when it is laid anew: only a new Empire lands on LANDING.
-  if (shape === 4 || (shape >= 5 && state.outer !== outerHash())) {
+  if (shape >= 7 && state.outer !== outerHash()) {
     ({ world, seen, state, ground } = relayRecord(read, g, shape));
-    state.landing = shape === 4 ? 5 : shape;
+    state.landing = shape;
     state.outer = outerHash();
   }
   applyGround(g.terrain, ground);

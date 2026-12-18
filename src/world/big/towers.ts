@@ -81,12 +81,13 @@ export const TOWERS: readonly TowerSite[] = [
   { id: 'court-south', x: 814, z: 744, people: G, guns: 2, face: 0 },
   { id: 'court-tail', x: 996, z: 782, people: G, guns: 2, face: 2 },
   { id: 'skerry-watch', x: 747, z: 919, people: G, guns: 2, face: 3 },
-  // The Red Sails' watch: the Greenwood (1,0), the Drowned Reach (1,1), the West Shallows (0,1), (0,2): one gun.
+  // The Red Sails' watch: the Greenwood (1,0), the Drowned Reach (0,0), the West Shallows (0,1), (0,2): one gun.
+  // (World 15: the Drowned Reach's four moved with their block from (1,1) to the corner, 256 west and 256 north.)
   { id: 'oakcrown', x: 493, z: 83, people: R, guns: 1, face: 3, watch: 'oakcrown' },
-  { id: 'drowned-north', x: 467, z: 276, people: R, guns: 1, face: 2 },
-  { id: 'drowned-west', x: 292, z: 326, people: R, guns: 1, face: 3 },
-  { id: 'drowned-east', x: 492, z: 468, people: R, guns: 1, face: 3 },
-  { id: 'drowned-south', x: 386, z: 495, people: R, guns: 1, face: 0 },
+  { id: 'drowned-north', x: 211, z: 20, people: R, guns: 1, face: 2 },
+  { id: 'drowned-west', x: 36, z: 70, people: R, guns: 1, face: 3 },
+  { id: 'drowned-east', x: 236, z: 212, people: R, guns: 1, face: 3 },
+  { id: 'drowned-south', x: 130, z: 239, people: R, guns: 1, face: 0 },
   { id: 'stilt-south', x: 87, z: 492, people: R, guns: 1, face: 0 },
   { id: 'banks-head', x: 47, z: 590, people: R, guns: 1, face: 1 },
   // Their own waters (1,2), the Old Country (0,3), (1,3), the Middle (2,2) and the Stacks (2,3): two guns.
