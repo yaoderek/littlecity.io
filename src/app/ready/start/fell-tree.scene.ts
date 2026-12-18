@@ -1,6 +1,6 @@
 // `?empire=new&ready=fell-tree` (Slice 04c): her orchard sells, the Almanac's note read, the mend's gold still
 // coming in. (Home 17) The note says "Hover a tree and click it to chop it down for a Block." with the hand on the
-// nearest tree; "Fell a tree" leads the Missions on the right. Nothing in hand but Auto: a tree under the pointer wears
+// nearest tree; "Fell a tree" is in the Missions on the right. Nothing in hand but Auto: a tree under the pointer wears
 // the axe, and a left-click chops it down.
 
 import { overTown, stallTown } from '@/life/lights/home/scenes/first-sale.scene';
