@@ -9,6 +9,7 @@
 - T0 · design, stutter tool and baseline: [slices/tiles-T0-design.md](slices/tiles-T0-design.md)
 - T1 · quadtree core (`00882ce`; levels 0, 2, 4 on the main thread; 0 holes): [slices/tiles-T1-quadtree-core.md](slices/tiles-T1-quadtree-core.md)
 - T2 · meshing in a pool of 4 workers (`efbc34d`; coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
+- T3 · RDP vector tiles at levels 3 and 4, built in the workers (fly: 29% fewer draw calls, 16% fewer triangles; 0 holes; no frame-time gain claimed): [slices/tiles-T3-rdp-vector-tiles.md](slices/tiles-T3-rdp-vector-tiles.md)
 
 | Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
 |---|---|---|---|---|
@@ -16,8 +17,10 @@
 | T1 | 44.5 / 199 | 420 | 260 | 0 |
 | T1 (×4, T2's runs) | 50.6 / 246 | 494 | 287 | 0 |
 | T2 (×3) | 51.7 / 321 | 539 | 382 | 0 |
+| T2 (×5, T3's runs) | 52.8 / 246 | 548 | 388 | 0 |
+| T3 (×3) | 52.7 / 307 | 460 | 277 | 0 |
 
-`--nodraw` on the 8-core VM; base runs vary widely (see T1 record). T1 and T2 at the bottom are medians of interleaved runs (T2 record).
+`--nodraw` on the 8-core VM; base runs vary widely (see T1 record). The T1, T2 and T3 rows from T2's runs on are medians of interleaved runs (T2 and T3 records); T2's own five runs in T3's series spread from 224 to 441 ms of JS p95.
 
 **Where T1 changed the design (§4), and why.** Content levels are 0, 2 and 4, not 0–2: there is no merged L1, because per-chunk silhouettes in one page pool are one draw either way. The root is the 16 L4 blocks, not an L6 mesh, which needs the image tiles. The cut has no frustum test, because the pools are culled three times already and the height pass draws the whole chart. The start and edits still build silhouettes synchronously until unit 2. The cut runs only when its inputs change. Details are in the T1 record.
 
@@ -30,6 +33,15 @@
 - A chunk going back keeps full 3D until its silhouette is built ahead in a worker.
 - The start's silhouettes, an edit's chunks and `ensureFine` stay synchronous.
 - Unit 2b (`terrainRows` in the pool) is not done, because it needs the world's blocks and a river field per worker, and up close it must match exactly.
+
+**Where T3 changed the design (§4.1, §4.9), and why.**
+
+- L4, the root, is a vector tile too (tolerance 4, pieces on a 4-column grid), not the 8-column grid of T1.
+- Every piece is kept, binned on a 2-column (L3) or 4-column (L4) grid, not only BIG ones: dropping houses would make towns vanish at the swap, and their height would be a larger error than the land's.
+- Plates are stacked (each level's plate is all land at least that high), so two levels' simplified outlines never have to agree; walls run down to the sea floor, so they leave no gap where those outlines differ.
+- The square is clipped and its border corners fixed, with the border's cliffs drawn column by column, instead of a one-column apron.
+- "The coastline once per chart" is a tracing kept per tile in the worker that made it, checked against the tile's land hash and the style values; vector jobs go back to that worker. A tile rebuilt for its pieces is not traced again, and an edit retraces only the tiles over it.
+- Triangulation is three.js's `Earcut` (holes, near-linear), not `MeshBuilder.triangulate` (O(n³), no holes).
 
 ## 1 · The measuring tool
 

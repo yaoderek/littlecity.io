@@ -152,6 +152,25 @@ export function coarseTile(x0: number, z0: number, side: number, step: number, t
     }
   }
   // The pieces: each cell's highest piece as one box from the land up, joined along x while the same.
+  if (pieceBoxes(b, x0, z0, xEnd, zEnd, step, structures, (i) => Math.max(0, tops[i]! >> 2) * CELL_H)) rough = true;
+  // The sea: one sheet, a hair over the square (as the far land's), and the world's edge where it is.
+  const o = 0.02;
+  b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
+  b.box([x0 - o, SEA_Y, z0 - o], [xEnd + o, SEA_Y, zEnd + o], { only: ['top'] });
+  const square: Chunk = { cx: Math.floor(x0 / 16), cz: Math.floor(z0 / 16), x0, z0, x1: xEnd - 1, z1: zEnd - 1 };
+  emitSlab(b, square);
+  return { mesh: b.build(), error: rough ? (step - 1) * Math.SQRT2 : 0 };
+}
+
+/**
+ * (Tiles 3) The pieces standing in the square [x0, xEnd) × [z0, zEnd) on a grid of `step` columns: each cell's highest
+ * piece as one box from `base(cell)` (the land under it) up to its top, in that piece's colour and ink, joined along x
+ * while the same. Floors are left out. Returns whether any piece was given (the grid then counts as rough).
+ */
+export function pieceBoxes(b: MeshBuilder, x0: number, z0: number, xEnd: number, zEnd: number, step: number, structures: readonly Structure[], base: (cell: number) => number): boolean {
+  const W = Math.ceil((xEnd - x0) / step), D = Math.ceil((zEnd - z0) / step);
+  const X = (x: number): number => Math.min(xEnd, x0 + x * step);
+  const Z = (z: number): number => Math.min(zEnd, z0 + z * step);
   const sTop = new Float32Array(W * D);
   const sOf = new Int32Array(W * D).fill(-1);
   structures.forEach((s, n) => {
@@ -167,20 +186,19 @@ export function coarseTile(x0: number, z0: number, side: number, step: number, t
       }
     }
   });
-  if (structures.length > 0) rough = true;
   const looks = new Map<number, [string, number]>();
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; ) {
       const i = x + z * W, n = sOf[i]!;
-      const base = Math.max(0, tops[i]! >> 2) * CELL_H;
-      if (n < 0 || sTop[i]! <= base) {
+      const lo = base(i);
+      if (n < 0 || sTop[i]! <= lo) {
         x++;
         continue;
       }
       let x1 = x;
       while (x1 + 1 < W) {
         const j = x1 + 1 + z * W;
-        if (sOf[j] !== n || sTop[j] !== sTop[i] || tops[j] !== tops[i]) break;
+        if (sOf[j] !== n || sTop[j] !== sTop[i] || base(j) !== lo) break;
         x1++;
       }
       // (Each piece's colour and ink worked out once, not once a run.)
@@ -190,15 +208,9 @@ export function coarseTile(x0: number, z0: number, side: number, step: number, t
         looks.set(n, (seen = [rampColor(s.kind, s.color), FAR_INK.inkOf(s.id)]));
       }
       b.setColor(seen[0]).setPattern(PATTERN.none).setEdge(EDGE_FAR).setInkId(seen[1]);
-      b.box([X(x), base, Z(z)], [X(x1 + 1), sTop[i]!, Z(z + 1)], { skip: ['bottom'] });
+      b.box([X(x), lo, Z(z)], [X(x1 + 1), sTop[i]!, Z(z + 1)], { skip: ['bottom'] });
       x = x1 + 1;
     }
   }
-  // The sea: one sheet, a hair over the square (as the far land's), and the world's edge where it is.
-  const o = 0.02;
-  b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
-  b.box([x0 - o, SEA_Y, z0 - o], [xEnd + o, SEA_Y, zEnd + o], { only: ['top'] });
-  const square: Chunk = { cx: Math.floor(x0 / 16), cz: Math.floor(z0 / 16), x0, z0, x1: xEnd - 1, z1: zEnd - 1 };
-  emitSlab(b, square);
-  return { mesh: b.build(), error: rough ? (step - 1) * Math.SQRT2 : 0 };
+  return structures.length > 0;
 }

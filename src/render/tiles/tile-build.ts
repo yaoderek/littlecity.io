@@ -16,6 +16,7 @@ import type { Structure } from '@/resolve/plan';
 import { packRange } from '../pool';
 import { farTerrain, silhouetteOf } from '../stream';
 import { coarseTile } from './coarse';
+import { vectorLand, vectorPieces, type VectorLand } from './vector';
 
 /** The structures of a tile, packed: per structure `META` numbers in `meta`, its cells then its edges in `keys`. */
 export interface PackedStructures {
@@ -70,7 +71,13 @@ export function unpackStructures(p: PackedStructures): Structure[] {
  */
 export type TileJob =
   | { kind: 'chunk'; id: number; cx: number; cz: number; sil: boolean; land: boolean; structures: PackedStructures }
-  | { kind: 'coarse'; id: number; x0: number; z0: number; side: number; step: number; structures: PackedStructures };
+  | { kind: 'coarse'; id: number; x0: number; z0: number; side: number; step: number; structures: PackedStructures }
+  /**
+   * (Tiles 3) A vector tile (./vector.ts): its land's outlines simplified to `tol`, its pieces on a grid of `step`.
+   * `key` and `land` (the hash of its land as the view has it) let a worker keep the land it traced: a tile whose
+   * land is the same (only its pieces changed) is not traced again.
+   */
+  | { kind: 'vector'; id: number; key: number; land: number; x0: number; z0: number; side: number; tol: number; step: number; structures: PackedStructures };
 
 /** One mesh of a result, packed at `at` bytes into the result's buffer (BYTES_PER_VERTEX a vertex). */
 export interface PackedPart {
@@ -84,10 +91,13 @@ export interface PackedPart {
 export interface TileResult {
   id: number;
   buffer: ArrayBuffer;
-  /** chunk: [silhouette, land] for what was asked (null for what was not); coarse: [mesh]. */
+  /** chunk: [silhouette, land] for what was asked (null for what was not); coarse: [mesh]; vector: [land, pieces or null]. */
   parts: (PackedPart | null)[];
-  /** coarse: the error measured (columns). */
+  /** coarse, vector: the error measured (columns). */
   error: number;
+  /** vector: whether its land was traced again (false: a kept tracing), and the outlines simplified again because they crossed. */
+  traced?: boolean;
+  retried?: number;
   /** Milliseconds the build and the packing took. */
   ms: number;
 }
@@ -95,13 +105,38 @@ export interface TileResult {
 /** Bytes a vertex takes in a result: position 12, normal 4, colour 4, ink 4 (the pool's 26 less the slot). */
 export const BYTES_PER_VERTEX = 24;
 
-/** The meshes a job builds (before packing). */
-export function buildJob(job: TileJob, terrain: Terrain): { meshes: (MeshData | null)[]; error: number } {
+/** (Tiles 3) Traced land kept by a worker, by tile: what it was traced from (the view's land hash, the style values). */
+export type LandKeep = Map<number, { land: number; style: number; v: VectorLand }>;
+/** Vector tiles' land kept at most (the least recently built go first). */
+const LAND_KEEP = 48;
+
+/** The meshes a job builds (before packing). `keep`, `style`: a worker's kept land and its style values' generation. */
+export function buildJob(job: TileJob, terrain: Terrain, keep?: LandKeep, style = 0): { meshes: (MeshData | null)[]; error: number; traced?: boolean; retried?: number } {
   if (job.kind === 'chunk') {
     const chunk: Chunk = chunkAt(job.cx, job.cz);
     const sil = job.sil ? silhouetteOf(unpackStructures(job.structures), terrain) : null;
     const land = job.land ? farTerrain(chunk, terrain) : null;
     return { meshes: [sil, land], error: 0 };
+  }
+  if (job.kind === 'vector') {
+    const kept = keep?.get(job.key);
+    let land: VectorLand, traced = false;
+    if (kept && kept.land === job.land && kept.style === style && !Number.isNaN(job.land)) {
+      land = kept.v;
+      // (Most recently used last.)
+      keep!.delete(job.key);
+      keep!.set(job.key, kept);
+    } else {
+      land = vectorLand(job.x0, job.z0, job.side, job.tol, terrain);
+      traced = true;
+      if (keep) {
+        keep.delete(job.key);
+        keep.set(job.key, { land: job.land, style, v: land });
+        if (keep.size > LAND_KEEP) keep.delete(keep.keys().next().value!);
+      }
+    }
+    const p = vectorPieces(job.x0, job.z0, job.side, job.step, terrain, unpackStructures(job.structures));
+    return { meshes: [land.mesh, p.mesh], error: Math.max(land.error, p.error), traced, retried: traced ? land.retried : 0 };
   }
   const t = coarseTile(job.x0, job.z0, job.side, job.step, terrain, unpackStructures(job.structures));
   return { meshes: [t.mesh], error: t.error };
@@ -152,11 +187,16 @@ export function partViews(buffer: ArrayBuffer, at: number, n: number): { positio
 }
 
 /** A job built and packed: what a worker sends back. */
-export function runJob(job: TileJob, terrain: Terrain, take?: (bytes: number) => ArrayBuffer | null): TileResult {
+export function runJob(job: TileJob, terrain: Terrain, take?: (bytes: number) => ArrayBuffer | null, keep?: LandKeep, style = 0): TileResult {
   const t0 = performance.now();
-  const { meshes, error } = buildJob(job, terrain);
+  const { meshes, error, traced, retried } = buildJob(job, terrain, keep, style);
   const { buffer, parts } = packMeshes(meshes, take);
-  return { id: job.id, buffer, parts, error, ms: performance.now() - t0 };
+  const r: TileResult = { id: job.id, buffer, parts, error, ms: performance.now() - t0 };
+  if (traced !== undefined) {
+    r.traced = traced;
+    r.retried = retried;
+  }
+  return r;
 }
 
 // ── the worker's side (./tile-build.worker.ts posts what `handle` answers; tests call it directly) ──────────────
@@ -185,6 +225,9 @@ const SPARE_KEEP = 8;
 export function createTileHost(): { handle(msg: ToWorker): TileResult | null; terrain(): Terrain | null } {
   let terrain: Terrain | null = null;
   const spares: ArrayBuffer[] = [];
+  /** (Tiles 3) Vector tiles' land as traced, and the generation of the style values it was coloured with. */
+  const keep: LandKeep = new Map();
+  let style = 0;
   return {
     terrain: () => terrain,
     handle(msg) {
@@ -192,6 +235,7 @@ export function createTileHost(): { handle(msg: ToWorker): TileResult | null; te
         case 'terrain':
           if (SIZE_X !== msg.size) setMapSize(msg.size);
           terrain = { seed: msg.seed, height: msg.height, material: msg.material };
+          keep.clear();
           return null;
         case 'patch': {
           if (!terrain) return null;
@@ -204,11 +248,17 @@ export function createTileHost(): { handle(msg: ToWorker): TileResult | null; te
         }
         case 'style': {
           const live = new Map(allStyles().map((m) => [m.name, m.values] as const));
+          let changed = false;
           for (const [name, values] of msg.values) {
             const mine = live.get(name);
             if (!mine) continue;
-            for (const k in values) if (k in mine && mine[k] !== values[k]) setStyle(name, k, values[k]!);
+            for (const k in values)
+              if (k in mine && mine[k] !== values[k]) {
+                setStyle(name, k, values[k]!);
+                changed = true;
+              }
           }
+          if (changed) style++;
           return null;
         }
         case 'recycle':
@@ -225,7 +275,7 @@ export function createTileHost(): { handle(msg: ToWorker): TileResult | null; te
             const i = spares.findIndex((b) => b.byteLength >= bytes);
             if (i < 0 || spares[i]!.byteLength > 2 * Math.max(bytes, 1024)) return null;
             return spares.splice(i, 1)[0]!;
-          });
+          }, keep, style);
         }
       }
     },

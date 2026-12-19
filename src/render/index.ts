@@ -80,6 +80,7 @@ import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
 import { coarseTile } from './tiles/coarse';
+import { vectorTile } from './tiles/vector';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
 import { packStructures, partViews, type PackedPart, type PackedStructures } from './tiles/tile-build';
@@ -104,12 +105,15 @@ import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 /**
  * (Tiles 1) The far world's quadtree (./tiles/quadtree.ts, docs/performance/05-quadtree-tiles.md): the levels with
  * content. 0: a chunk (full 3D, or its silhouette); PAGE: 4 × 4 chunks, a coarse mesh on a 2-column grid (and the pool
- * its chunks' silhouettes share, as World 06's far pools did); BLOCK: 16 × 16 chunks on an 8-column grid, always built
- * (the root: something is always there to draw).
+ * its chunks' silhouettes share, as World 06's far pools did). (Tiles 3) VEC: 8 × 8 chunks, and BLOCK: 16 × 16 chunks,
+ * vector tiles (./tiles/vector.ts: the land's contours simplified with RDP, the pieces on a grid); the blocks always
+ * built (the root: something is always there to draw).
  */
-const PAGE = 2, BLOCK = 4;
-/** Each level's grid (columns a cell). */
-const PAGE_STEP = 2, BLOCK_STEP = 8;
+const PAGE = 2, VEC = 3, BLOCK = 4;
+/** Each level's grid (columns a cell): the page's land and pieces, the vector tiles' pieces. */
+const PAGE_STEP = 2, VEC_STEP = 2, BLOCK_STEP = 4;
+/** (Tiles 3) The vector tiles' outlines' tolerance (columns): half the level's error (§4.1: about 4 and 8). */
+const VEC_TOL = 2, BLOCK_TOL = 4;
 /** The least error a coarse tile counts (columns): the silhouettes' own, so a tile is never coarser where they would show more. */
 const TILE_ERROR_FLOOR = 0.5;
 /** (Tiles 1) Bytes of far geometry kept (silhouettes and coarse tiles) before the least recently drawn go. */
@@ -1005,14 +1009,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // `selectTiles` picks a cut by screen-space error: a page stays drawn until all of its visible chunks can show, and
   // its chunks until it is built. What the cut is missing is built a few a frame (`stepTiles`), nearest and coarsest
   // first; a tile built from an old picture keeps drawing until its rebuild is in.
-  const tree = new Quadtree([BLOCK, PAGE, 0], CHUNKS_X, CHUNKS_Z, SEA_Y - 1, SEA_Y + 24);
+  const tree = new Quadtree([BLOCK, VEC, PAGE, 0], CHUNKS_X, CHUNKS_Z, SEA_Y - 1, SEA_Y + 24);
   const tiles = new TileCache(tree.total, (k) => tree.index(k), tree.keys);
-  const pagesX = tree.countX(1), pagesZ = tree.countZ(1), blocksX = tree.countX(0), blocksZ = tree.countZ(0);
+  const pagesX = tree.countX(2), pagesZ = tree.countZ(2), blocksX = tree.countX(0), blocksZ = tree.countZ(0);
+  const vecsX = tree.countX(1), vecsZ = tree.countZ(1);
   const pageOf = (cx: number, cz: number): number => (cz >> PAGE) * pagesX + (cx >> PAGE);
   /** Per page: its chunks' silhouettes (as World 06's far pools), and its coarse mesh. Per block: its mesh. Made when first needed. */
   const finePools: (PoolMesh | null)[] = new Array(pagesX * pagesZ).fill(null);
   const coarsePools: (PoolMesh | null)[] = new Array(pagesX * pagesZ).fill(null);
   const blockPools: (PoolMesh | null)[] = new Array(blocksX * blocksZ).fill(null);
+  /** (Tiles 3) Per vector tile of level VEC: its mesh. */
+  const vecPools: (PoolMesh | null)[] = new Array(vecsX * vecsZ).fill(null);
+  /** A level ≥ 1 tile's pool list and its place in it. */
+  const poolsOf = (L: number): (PoolMesh | null)[] => (L === BLOCK ? blockPools : L === VEC ? vecPools : coarsePools);
+  const placeOf = (L: number, x: number, y: number): number => y * (L === BLOCK ? blocksX : L === VEC ? vecsX : pagesX) + x;
   const tilePool = (list: (PoolMesh | null)[], i: number): PoolMesh => {
     let p = list[i];
     if (!p) {
@@ -1025,12 +1035,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return p;
   };
   /** Chunks full (or coming in) under each page and block: such a tile is never drawn itself. */
-  const fullInPage = new Int32Array(pagesX * pagesZ), fullInBlock = new Int32Array(blocksX * blocksZ);
+  const fullInPage = new Int32Array(pagesX * pagesZ), fullInBlock = new Int32Array(blocksX * blocksZ), fullInVec = new Int32Array(vecsX * vecsZ);
   const countFull = (k: string, d: number): void => {
     const c = chunkByKey.get(k);
     if (!c) return;
     fullInPage[pageOf(c.cx, c.cz)]! += d;
     fullInBlock[(c.cz >> BLOCK) * blocksX + (c.cx >> BLOCK)]! += d;
+    fullInVec[(c.cz >> VEC) * vecsX + (c.cx >> VEC)]! += d;
     tileStates++;
   };
   /** (Tiles 1) Goes up when a chunk goes full or whole, or back (with the cache's version: what the cut reads). */
@@ -1041,10 +1052,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** A chunk drawn whole in full 3D (no silhouette needed). */
   const wholeAt = new Uint8Array(CHUNKS_X * CHUNKS_Z);
   /** What the cut draws this frame (by page and block), and last frame's (a change redraws the grounding picture). */
-  const pageFine = new Uint8Array(pagesX * pagesZ), pageCoarse = new Uint8Array(pagesX * pagesZ), blockOn = new Uint8Array(blocksX * blocksZ);
+  const pageFine = new Uint8Array(pagesX * pagesZ), pageCoarse = new Uint8Array(pagesX * pagesZ), blockOn = new Uint8Array(blocksX * blocksZ), vecOn = new Uint8Array(vecsX * vecsZ);
   let tileFrame = 0, tilesSwapped = false;
   /** (Tiles 1) Counters for the view's stats (`tiles:*`). */
-  const tileCount = { built: 0, coarse: 0, blocks: 0, swaps: 0, holes: 0, cuts: 0, selectMs: 0, selectMax: 0, buildMax: 0, syncBuilt: 0, uploadMax: 0, uploadKBMax: 0, fitMax: 0, postMax: 0, syncMax: 0, dropped: 0 };
+  const tileCount = { built: 0, coarse: 0, blocks: 0, vector: 0, traced: 0, retried: 0, drawn0: 0, drawn2: 0, drawn3: 0, drawn4: 0, swaps: 0, holes: 0, cuts: 0, selectMs: 0, selectMax: 0, buildMax: 0, syncBuilt: 0, uploadMax: 0, uploadKBMax: 0, fitMax: 0, postMax: 0, syncMax: 0, dropped: 0 };
   // ── (Tiles 2) meshing in a pool of workers (./tiles/workers.ts, docs/performance/05-quadtree-tiles.md §4.8) ──────
   // Where there is a Worker, every tile is built off the page's thread once the loader has gone: the view posts what
   // the cut asks for, and uploads what comes back a few a frame (UPLOAD_MS, UPLOAD_BYTES). Until then (the start), and
@@ -1059,6 +1070,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const parked = new Map<number, { r: Arrived; sil: number; land: number }>();
   /** The jobs out: the tile, and what it was built from (a chunk's silhouette and land hashes, or a tile's hash). */
   const jobs = new Map<number, { key: number; idx: number; sil: number; land: number; hash: number; park: boolean }>();
+  /** (Tiles 3) Per vector tile: the worker that built it last, and the land hash it traced (that worker keeps the tracing). */
+  const vecFrom = new Int8Array(tree.total).fill(-1);
+  const vecLand = new Float64Array(tree.total).fill(NaN);
   let nextJob = 1;
   const uploadShare = new FrameShare(UPLOAD_MS);
   /** When a result was last put in place (the page pools are packed tight FIT_AFTER_MS after). */
@@ -1305,11 +1319,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       p.pool.clear();
       p.held = streaming;
     }
-    for (const list of [finePools, coarsePools, blockPools]) for (const p of list) p?.pool.release();
+    for (const list of [finePools, coarsePools, vecPools, blockPools]) for (const p of list) p?.pool.release();
     for (const k of tree.keys) tiles.drop(k);
     full.clear();
     fullInPage.fill(0);
     fullInBlock.fill(0);
+    fullInVec.fill(0);
     wholeAt.fill(0);
     silDrawn.fill(NaN);
     landDrawn.fill(NaN);
@@ -1573,6 +1588,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (let cx = tileX(key) * s; cx < Math.min(CHUNKS_X, tileX(key) * s + s); cx++) h = hashCombine(h, silNow[cz * CHUNKS_X + cx]!);
     return h;
   };
+  /** (Tiles 3) A tile's land hash: its chunks' (what a worker's kept tracing of it is checked against; NaN until hashed). */
+  const tileLandHash = (key: number): number => {
+    const L = tileLevel(key), s = 1 << L;
+    let h = hashCombine(0x1a4d, L, tileX(key), tileY(key));
+    for (let cz = tileY(key) * s; cz < Math.min(CHUNKS_Z, tileY(key) * s + s); cz++)
+      for (let cx = tileX(key) * s; cx < Math.min(CHUNKS_X, tileX(key) * s + s); cx++) {
+        const l = landNow[cz * CHUNKS_X + cx]!;
+        // (A chunk not hashed yet: no kept tracing is trusted.)
+        if (Number.isNaN(l)) return NaN;
+        h = hashCombine(h, l);
+      }
+    return h;
+  };
   /**
    * (Tiles 1) Every chunk hashed as the town is now. `now`: the silhouettes drawn again at once (as syncFar always did
    * at the start and after an edit); else those drawn from an old picture are marked stale. The coarse tiles from an
@@ -1616,16 +1644,29 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (chunk && !wholeAt[ci(chunk)]) syncFar(chunk, next);
       return;
     }
-    const side = CHUNK << L, step = L === BLOCK ? BLOCK_STEP : PAGE_STEP;
-    const t = coarseTile(x * side, y * side, side, step, next.terrain, structuresIn(key));
-    const p = tilePool(L === BLOCK ? blockPools : coarsePools, L === BLOCK ? y * blocksX + x : y * pagesX + x);
+    const side = CHUNK << L;
+    const p = tilePool(poolsOf(L), placeOf(L, x, y));
     const hash = tileHash(key);
-    p.pool.put('t', hash, t.mesh, 0);
+    let error: number;
+    if (L === PAGE) {
+      const t = coarseTile(x * side, y * side, side, PAGE_STEP, next.terrain, structuresIn(key));
+      p.pool.put('t', hash, t.mesh, 0);
+      error = t.error;
+    } else {
+      // (Tiles 3) A vector tile: its land and its pieces, two entries of the tile's one pool (one draw).
+      const t = vectorTile(x * side, y * side, side, L === BLOCK ? BLOCK_TOL : VEC_TOL, L === BLOCK ? BLOCK_STEP : VEC_STEP, next.terrain, structuresIn(key));
+      p.pool.put('t', hash, t.land.mesh, 0);
+      if (t.pieces) p.pool.put('p', hash, t.pieces, 0);
+      else p.pool.remove('p');
+      error = t.error;
+      tileCount.vector++;
+      tileCount.traced++;
+    }
     p.pool.fit();
-    tiles.set(key, p.pool.count * VERTEX_BYTES, hash, t.error);
+    tiles.set(key, p.pool.count * VERTEX_BYTES, hash, error);
     tileCount.built++;
     if (L === BLOCK) tileCount.blocks++;
-    else tileCount.coarse++;
+    else if (L === PAGE) tileCount.coarse++;
   };
   /** Draws a chunk's silhouette (and its land) again if what it is drawn from changed, into its page's pool. */
   const syncFar = (chunk: Chunk, next: ShapePlan): void => {
@@ -1688,7 +1729,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const L = tileLevel(key), x = tileX(key), y = tileY(key);
     jobAt[tree.index(key)] = 0;
     if (L === 0) dropFar(`${x}:${y}`);
-    else if (L === PAGE) coarsePools[y * pagesX + x]?.pool.release();
+    else if (L === PAGE || L === VEC) poolsOf(L)[placeOf(L, x, y)]?.pool.release();
   };
   /** (Tiles 2) The workers started once the loader has gone (null where there is no Worker, or not yet). */
   const startBuilders = (): TileWorkers | null => {
@@ -1727,10 +1768,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       if (!b.post({ kind: 'chunk', id, cx: x, cz: y, sil, land, structures: sil ? packStructures(byChunk.get(`${x}:${y}`) ?? []) : NO_STRUCTURES })) return false;
       jobs.set(id, { key, idx, sil: sil ? silNow[i]! : NaN, land: land ? landNow[i]! : NaN, hash: 0, park: false });
-    } else {
-      const side = CHUNK << L, step = L === BLOCK ? BLOCK_STEP : PAGE_STEP;
-      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step, structures: packStructures(structuresIn(key)) })) return false;
+    } else if (L === PAGE) {
+      const side = CHUNK << L;
+      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step: PAGE_STEP, structures: packStructures(structuresIn(key)) })) return false;
       jobs.set(id, { key, idx, sil: NaN, land: NaN, hash: tileHash(key), park: false });
+    } else {
+      // (Tiles 3) A vector tile, to the worker that traced it last (it keeps the tracing while the land is the same).
+      const side = CHUNK << L, block = L === BLOCK, land = tileLandHash(key);
+      const job = { kind: 'vector', id, key, land, x0: x * side, z0: y * side, side, tol: block ? BLOCK_TOL : VEC_TOL, step: block ? BLOCK_STEP : VEC_STEP, structures: packStructures(structuresIn(key)) } as const;
+      // (Its land the same as it traced last: only that worker, which keeps the tracing; it waits a frame if that one is full.)
+      if (!b.post(job, vecLand[idx] === land ? vecFrom[idx]! : -1)) return false;
+      jobs.set(id, { key, idx, sil: NaN, land, hash: tileHash(key), park: false });
     }
     jobAt[idx] = id;
     return true;
@@ -1758,7 +1806,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (silDrawn[i] !== silNow[i] || landDrawn[i] !== landNow[i]) tiles.stale(key);
   };
   /** (Tiles 2) One result put in place. Returns the bytes it sent toward the card. */
-  const applyResult = (job: { key: number; sil: number; land: number; hash: number }, r: Arrived): number => {
+  const applyResult = (job: { key: number; idx: number; sil: number; land: number; hash: number }, r: Arrived): number => {
     const key = job.key, L = tileLevel(key), x = tileX(key), y = tileY(key);
     let n = 0;
     for (const part of r.parts) if (part) n += part.count;
@@ -1770,15 +1818,26 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     const part = r.parts[0];
     if (!part) return 0;
-    const p = tilePool(L === BLOCK ? blockPools : coarsePools, L === BLOCK ? y * blocksX + x : y * pagesX + x);
+    const p = tilePool(poolsOf(L), placeOf(L, x, y));
     p.pool.putPacked('t', job.hash, packedOf(r.buffer, part), 0);
+    // (Tiles 3) A vector tile's pieces, the second part: in the same pool (one draw).
+    if (L !== PAGE) {
+      const pieces = r.parts[1];
+      if (pieces) p.pool.putPacked('p', job.hash, packedOf(r.buffer, pieces), 0);
+      else p.pool.remove('p');
+      tileCount.vector++;
+      vecFrom[job.idx] = r.from;
+      vecLand[job.idx] = job.land;
+      if (r.traced) tileCount.traced++;
+      tileCount.retried += r.retried ?? 0;
+    }
     // (Packed tight with the page pools, once the results stop coming: each fit makes the arrays again.)
     farFilled.add(p);
-    tiles.set(key, part.count * VERTEX_BYTES, job.hash, r.error);
+    tiles.set(key, n * VERTEX_BYTES, job.hash, r.error);
     if (job.hash !== tileHash(key)) tiles.stale(key);
     tileCount.built++;
     if (L === BLOCK) tileCount.blocks++;
-    else tileCount.coarse++;
+    else if (L === PAGE) tileCount.coarse++;
     return n * VERTEX_BYTES;
   };
   /** (Tiles 2) Whether putting a result in place would make a new pool. */
@@ -1787,7 +1846,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!job || job.park) return false;
     const L = tileLevel(job.key), x = tileX(job.key), y = tileY(job.key);
     if (L === 0) return finePools[pageOf(x, y)] === null;
-    return (L === BLOCK ? blockPools[y * blocksX + x] : coarsePools[y * pagesX + x]) === null;
+    return poolsOf(L)[placeOf(L, x, y)] === null;
   };
   /** (Tiles 2) Lets a parked silhouette go (its buffer back to its worker). */
   const unpark = (i: number): void => {
@@ -1883,7 +1942,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (tree.wantedCount > 0 && b.free() > 0) {
       syncBuilders(b, next);
       for (let k = tree.takeBest(); k >= 0; k = b.free() > 0 ? tree.takeBest() : -1) {
-        if (!postTile(b, k, next)) break;
+        // (A vector tile waiting for the worker that keeps its tracing does not hold the others back: the cut asks again.)
+        if (!postTile(b, k, next) && tileLevel(k) < VEC) break;
       }
     }
     tileCount.postMax = Math.max(tileCount.postMax, performance.now() - p0);
@@ -3693,7 +3753,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const p of finePools) if (p) kindOf.set(p, 'far');
       for (const p of coarsePools) if (p) kindOf.set(p, 'coarse');
       for (const p of blockPools) if (p) kindOf.set(p, 'block');
+      for (const p of vecPools) if (p) kindOf.set(p, 'vector');
       by['tiles:built'] = tileCount.built;
+      // (Tiles 3) Vector tiles built, of them traced (not a kept tracing), outlines simplified again; tiles drawn by level.
+      by['tiles:vector'] = tileCount.vector;
+      by['tiles:traced'] = tileCount.traced;
+      by['tiles:retried'] = tileCount.retried;
+      by['tiles:drawn0'] = tileCount.drawn0;
+      by['tiles:drawn2'] = tileCount.drawn2;
+      by['tiles:drawn3'] = tileCount.drawn3;
+      by['tiles:drawn4'] = tileCount.drawn4;
       by['tiles:coarse'] = tileCount.coarse;
       by['tiles:blocks'] = tileCount.blocks;
       by['tiles:swaps'] = tileCount.swaps;
@@ -3848,7 +3917,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Tiles 1) The veil is on this frame (the far tiles' visibility reads veilShown: ./tiles/quadtree.ts TileSource). */
   let veilOn = false;
   /** Per page and block: any chunk of it shows through the mist this frame. */
-  const pageShown = new Uint8Array(pagesX * pagesZ), blockShown = new Uint8Array(blocksX * blocksZ);
+  const pageShown = new Uint8Array(pagesX * pagesZ), blockShown = new Uint8Array(blocksX * blocksZ), vecShown = new Uint8Array(vecsX * vecsZ);
   function veil(): void {
     // (Home 16) And at the opening's eye (./sea-storm.ts `isFilming`): low on the water under a night's cloud, it sees the
     // cloud's bank, not the chart under it; the whole chart drawn behind it was 400 draw calls and 1.5 million triangles a frame.
@@ -3868,6 +3937,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Tiles 1) A page or block with no chunk showing is not visible to the cut (selectTiles), so it is not drawn.
     pageShown.fill(0);
     blockShown.fill(0);
+    vecShown.fill(0);
     let h = 0;
     for (let cz = 0; cz < CHUNKS_Z; cz++)
       for (let cx = 0; cx < CHUNKS_X; cx++) {
@@ -3875,6 +3945,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         h = (Math.imul(h, 31) + cz * CHUNKS_X + cx) | 0;
         pageShown[pageOf(cx, cz)] = 1;
         blockShown[(cz >> BLOCK) * blocksX + (cx >> BLOCK)] = 1;
+        vecShown[(cz >> VEC) * vecsX + (cx >> VEC)] = 1;
       }
     veilHash = h;
   }
@@ -3886,19 +3957,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     visible: (k) => {
       if (!veilOn) return true;
       const L = tileLevel(k), x = tileX(k), y = tileY(k);
-      return L === 0 ? veilShown[y * CHUNKS_X + x] === 1 : L === PAGE ? pageShown[y * pagesX + x] === 1 : blockShown[y * blocksX + x] === 1;
+      return L === 0 ? veilShown[y * CHUNKS_X + x] === 1 : L === PAGE ? pageShown[y * pagesX + x] === 1 : L === VEC ? vecShown[y * vecsX + x] === 1 : blockShown[y * blocksX + x] === 1;
     },
     ready: (k, idx) => tiles.state[idx]! >= TILE.ready || (tileLevel(k) === 0 && wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1),
     stale: (_k, idx) => tiles.state[idx] === TILE.stale,
     mustRefine: (k) => {
       const L = tileLevel(k), x = tileX(k), y = tileY(k);
-      return L === PAGE ? fullInPage[y * pagesX + x]! > 0 : L === BLOCK ? fullInBlock[y * blocksX + x]! > 0 : false;
+      return L === PAGE ? fullInPage[y * pagesX + x]! > 0 : L === VEC ? fullInVec[y * vecsX + x]! > 0 : L === BLOCK ? fullInBlock[y * blocksX + x]! > 0 : false;
     },
     error: (k, idx) => {
       const e = tiles.error[idx]!;
       const L = tileLevel(k);
       if (L === 0) return 0;
-      return Math.max(TILE_ERROR_FLOOR, Number.isNaN(e) ? ((L === BLOCK ? BLOCK_STEP : PAGE_STEP) - 1) * Math.SQRT2 : e);
+      // (Before it is built: the page's grid error, the vector tiles' tolerance.)
+      return Math.max(TILE_ERROR_FLOOR, Number.isNaN(e) ? (L === PAGE ? (PAGE_STEP - 1) * Math.SQRT2 : L === VEC ? VEC_TOL : BLOCK_TOL) : e);
     },
   };
   const tileView: TileView = { perspective: false, x: 0, y: 0, z: 0, focal: 0, pxPerCol: 1 };
@@ -3938,14 +4010,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     pageFine.fill(0);
     pageCoarse.fill(0);
     blockOn.fill(0);
+    vecOn.fill(0);
+    tileCount.drawn0 = tileCount.drawn2 = tileCount.drawn3 = tileCount.drawn4 = 0;
     for (let n = 0; n < tree.drawnCount; n++) {
       const k = tree.drawn[n]!, L = tileLevel(k), x = tileX(k), y = tileY(k);
       tiles.touch(k, tileFrame);
+      if (L === 0) tileCount.drawn0++;
+      else if (L === PAGE) tileCount.drawn2++;
+      else if (L === VEC) tileCount.drawn3++;
+      else tileCount.drawn4++;
       if (L === 0) {
         const pg = (y >> PAGE) * pagesX + (x >> PAGE);
         if (pageFine[pg]) continue;
         pageFine[pg] = 1;
       } else if (L === PAGE) pageCoarse[y * pagesX + x] = 1;
+      else if (L === VEC) vecOn[y * vecsX + x] = 1;
       else blockOn[y * blocksX + x] = 1;
       // The tiles that would stand in for it are kept too (once a page: its chunks share them).
       for (let p = tree.parent(k); p >= 0; p = tree.parent(p)) tiles.pin(p, tileFrame);
@@ -3965,6 +4044,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     };
     show(finePools, pageFine);
     show(coarsePools, pageCoarse);
+    show(vecPools, vecOn);
     show(blockPools, blockOn);
     tileCount.selectMs = performance.now() - t0;
     tileCount.selectMax = Math.max(tileCount.selectMax, tileCount.selectMs);

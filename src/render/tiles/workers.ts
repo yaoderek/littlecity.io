@@ -123,10 +123,14 @@ export class TileWorkers {
     for (const w of this.workers) w.postMessage({ t: 'style', values } satisfies ToWorker);
   }
 
-  /** Posts a job to the least busy worker. False when every worker is full (try next frame). */
-  post(job: TileJob): boolean {
+  /**
+   * Posts a job to the least busy worker, or only to worker `only` (a vector tile goes back to the worker that keeps
+   * its traced land). False when that worker, or every worker, is full (try next frame).
+   */
+  post(job: TileJob, only = -1): boolean {
     let best = -1;
-    for (let i = 0; i < this.load.length; i++) if (this.load[i]! < DEPTH && (best < 0 || this.load[i]! < this.load[best]!)) best = i;
+    if (only >= 0 && only < this.load.length) best = this.load[only]! < DEPTH ? only : -1;
+    else for (let i = 0; i < this.load.length; i++) if (this.load[i]! < DEPTH && (best < 0 || this.load[i]! < this.load[best]!)) best = i;
     if (best < 0) return false;
     this.load[best]!++;
     this.posted++;

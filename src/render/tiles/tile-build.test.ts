@@ -9,6 +9,7 @@ import { PALETTE } from '@/style/palette';
 import { VertexPool } from '../pool';
 import { farTerrain, silhouetteOf } from '../stream';
 import { coarseTile } from './coarse';
+import { vectorTile } from './vector';
 import { createTileHost, packStructures, partViews, styleSnapshot, unpackStructures, type TileJob, type TileResult } from './tile-build';
 import { changedRect, poolSize } from './workers';
 
@@ -103,6 +104,30 @@ describe('a tile built by a worker', () => {
       expectSame(r, 0, want.mesh);
       expect(r.error).toBe(want.error);
     }
+  });
+
+  test('a vector tile is what vectorTile packs (land, then pieces), and its land is traced once while it is the same', () => {
+    setMapSize(256);
+    const t = rough(5);
+    const host = hostWith(t);
+    const s = [house(1, 70, 70, 2, 3, 12), house(2, 100, 90, 4, 2, 10)];
+    const job = (id: number, land: number, list: Structure[]): TileJob => ({ kind: 'vector', id, key: 7, land, x0: 0, z0: 0, side: 128, tol: 2, step: 2, structures: packStructures(list) });
+    const want = vectorTile(0, 0, 128, 2, 2, t, s);
+    const a = host.handle({ t: 'job', job: job(1, 42, s) })!;
+    expectSame(a, 0, want.land.mesh);
+    expectSame(a, 1, want.pieces!);
+    expect(a.error).toBe(want.error);
+    expect(a.traced).toBe(true);
+    // The same land, other pieces: the land kept, the pieces new.
+    const b = host.handle({ t: 'job', job: job(2, 42, s.slice(0, 1)) })!;
+    expect(b.traced).toBe(false);
+    expectSame(b, 0, want.land.mesh);
+    expectSame(b, 1, vectorTile(0, 0, 128, 2, 2, t, s.slice(0, 1)).pieces!);
+    // Another land hash (an edit under it): traced again.
+    expect(host.handle({ t: 'job', job: job(3, 43, []) })!.traced).toBe(true);
+    // New style values: traced again (its colours are the style's).
+    host.handle({ t: 'style', values: styleSnapshot().map(([n, v]) => [n, n === 'palette' ? { ...v, sand: '#123456' } : v] as [string, typeof v]) });
+    expect(host.handle({ t: 'job', job: job(4, 43, []) })!.traced).toBe(true);
   });
 
   test("an edit's rectangle patches the worker's copy of the chart", () => {

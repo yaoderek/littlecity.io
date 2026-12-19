@@ -120,6 +120,38 @@ describe('selection', () => {
     }
   });
 
+  test('(Tiles 3) the view\'s four levels (blocks, vector tiles, pages, chunks) over a wider chart: no holes, nothing drawn unbuilt, coarser where farther', () => {
+    // 64 × 64 chunks, as the 1024 chart: blocks 4 × 4, vector tiles 8 × 8, pages 16 × 16.
+    const q = new Quadtree([4, 3, 2, 0], 64, 64, 0, 16);
+    let seed = 11;
+    const rnd = (): number => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+    const err: Record<number, number> = { 0: 0, 2: 1.41, 3: 2, 4: 4.2 };
+    const src = (ready: Set<number>): TileSource => ({ visible: () => true, ready: (k) => ready.has(k), stale: () => false, mustRefine: () => false, error: (k) => err[tileLevel(k)]! });
+    const all: number[] = [];
+    for (const L of [3, 2, 0]) for (let y = 0; y < 64 >> L; y++) for (let x = 0; x < 64 >> L; x++) all.push(tileKey(L, x, y));
+    for (let trial = 0; trial < 200; trial++) {
+      const ready = new Set<number>();
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) ready.add(tileKey(4, x, y));
+      for (const k of all) if (rnd() < 0.75) ready.add(k);
+      q.select(src(ready), eye(rnd() * 1024, 20 + rnd() * 600, rnd() * 1024, 700));
+      const n = new Array<number>(64 * 64).fill(0);
+      for (const k of Array.from(q.drawn.subarray(0, q.drawnCount))) {
+        expect(ready.has(k)).toBe(true);
+        const s = 1 << tileLevel(k);
+        for (let y = tileY(k) * s; y < tileY(k) * s + s; y++) for (let x = tileX(k) * s; x < tileX(k) * s + s; x++) n[y * 64 + x]!++;
+      }
+      expect(n.every((c) => c === 1)).toBe(true);
+      expect(q.holes).toBe(0);
+    }
+    // All built, an eye low over one corner: chunks near it, vector tiles at the far corner (ε·f/d ≤ τ there).
+    const ready = new Set<number>(all);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) ready.add(tileKey(4, x, y));
+    q.select(src(ready), eye(8, 40, 8, 700));
+    const got = Array.from(q.drawn.subarray(0, q.drawnCount));
+    expect(got).toContain(tileKey(0, 0, 0));
+    expect(got).toContain(tileKey(3, 7, 7));
+  });
+
   test('a child not visible does not hold the swap back, and is not drawn', () => {
     const q = make();
     const hidden = new Set<number>();
