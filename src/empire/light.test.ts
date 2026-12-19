@@ -1,6 +1,7 @@
 // Light and mist (lights design section 6): which columns a light reaches, the clear and seen masks,
 // kept up to date as lights come and go.
 
+import { FULL } from '../../tests/helpers/tier';
 import { describe, expect, test } from 'vitest';
 import { edgeKey, key, type CellKey } from '@/core/grid';
 import { isFloorKind, type Kind, type StructureKind } from '@/core/kinds';
@@ -328,7 +329,8 @@ describe('seeing', () => {
     for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) expect(m.clear(x, z)).toBe(brute[x + z * size] === 2);
   });
 
-  test('cheap: a full 256 mask with 400 lights under 4 ms; one edit after it under 0.5 ms', () => {
+  // A wall-clock budget: the full run only (docs/swarm/test-diet.md); the gate's shared runners miss it by a fraction.
+  test.runIf(FULL)('cheap: a full 256 mask with 400 lights under 4 ms; one edit after it under 0.5 ms', () => {
     const lights = townLights(256, 400, 1);
     const best = (fn: () => void, n: number): number => {
       let b = Infinity;
