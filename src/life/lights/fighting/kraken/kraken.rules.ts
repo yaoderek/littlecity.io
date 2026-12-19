@@ -303,7 +303,7 @@ interface KrakenBag {
   /** When the last ended (seconds of play), or null: never met. */
   last: number | null;
   /** A prepared scene's: the next dealt is at its last moment ('won'), with its arms severed and its head up ('head'), or holding a ship of her fleet ('grab'). */
-  prep?: 'won' | 'head' | 'grab';
+  prep?: 'won' | 'head' | 'grab' | 'shore';
   /** (Fighting 23) Seconds of play her fleet first grew strong enough to draw a kraken (null: not yet). */
   since: number | null;
   /** (Fighting 23) She was told bigger fleets draw krakens; she was told of the spear (a kraken rose with none aboard). */
@@ -331,6 +331,8 @@ export interface Kraken {
   prepareHead(): void;
   /** A prepared scene: the next kraken dealt has its arms up, one holding a ship of her fleet (else hers). */
   prepareGrab(): void;
+  /** (Fighting 23) A prepared scene: the next kraken dealt rises ahead of her bow just past the line of home waters (she lies inside it), and gives up. */
+  prepareShore(): void;
   /** (Fighting 23) Her fleet's strength now (./fair.ts). */
   readonly strength: number;
   /** (Fighting 23) Seconds of play between krakens for her fleet as it is, in calm water (Infinity: none come). */
@@ -424,7 +426,7 @@ export default defineRules<KrakenBag, Kraken>({
       met: whole(o.met),
       won: whole(o.won),
       last: typeof o.last === 'number' && Number.isFinite(o.last) ? o.last : null,
-      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' ? { prep: o.prep } : {}),
+      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' || o.prep === 'shore' ? { prep: o.prep } : {}),
       since: typeof o.since === 'number' && Number.isFinite(o.since) ? o.since : null,
       warned: o.warned === true,
       spearTold: o.spearTold === true,
@@ -532,6 +534,18 @@ export default defineRules<KrakenBag, Kraken>({
         }
       }
       return arms.length >= 3 ? { head, arms } : null;
+    };
+    /** (A prepared scene, 'shore') Its arms and head laid round the first open water ahead of her bow past home waters. */
+    const shoreLay = (her: Readonly<Her>): ReturnType<typeof layOut> => {
+      const [fx, fz] = directionOf(her.heading);
+      for (let d = 4; d < 40; d++) {
+        const x = her.x + fx * d, z = her.z + fz * d;
+        if (safe(x, z, her)) continue;
+        const at = { ...her, x: x + fx * KRAKEN.ring[1] * sizeFor(her), z: z + fz * KRAKEN.ring[1] * sizeFor(her) };
+        const l = layOut(at, armsFor(her), bag.met + 1);
+        if (l) return l;
+      }
+      return null;
     };
     /** Its size against the ship she sails. */
     const sizeFor = (her: Readonly<Her>): number => KRAKEN.size[her.kind] ?? 1;
@@ -839,8 +853,9 @@ export default defineRules<KrakenBag, Kraken>({
         won(her);
         return true;
       }
-      // (Fighting 23) She is in home waters: it gives up at the line, its arms sinking, its head turning away.
-      if (safe(her.x, her.z, her)) {
+      // (Fighting 23) She is in home waters: it gives up at the line, its arms sinking, its head turning away (once it
+      // has risen: it never rises there, but she may slip in while the water still churns).
+      if (safe(her.x, her.z, her) && !k.arms.some((a) => a.phase === 'wait' || a.phase === 'rise')) {
         k.ending = 'fled';
         k.endAt = k.t;
         k.attack = null;
@@ -1218,7 +1233,9 @@ export default defineRules<KrakenBag, Kraken>({
         herNow = her;
         bag.met++;
         const all = ships(her);
-        const lay = layOut(her, armsFor(her), bag.met) ?? { head: { x: her.x, z: her.z - KRAKEN.headOff }, arms: [] };
+        // (A prepared scene, 'shore': she lies just inside home waters, bow out; it rises ahead of her past the line.)
+        let lay = bag.prep === 'shore' ? shoreLay(her) : null;
+        lay ??= layOut(her, armsFor(her), bag.met) ?? { head: { x: her.x, z: her.z - KRAKEN.headOff }, arms: [] };
         const health = healthOf(all);
         // (Sea 30) Tougher in the deep and in wild water.
         const wild = wildOf(her);
@@ -1384,6 +1401,9 @@ export default defineRules<KrakenBag, Kraken>({
         },
         prepareGrab() {
           bag.prep = 'grab';
+        },
+        prepareShore() {
+          bag.prep = 'shore';
         },
         get strength() {
           return strengthNow();

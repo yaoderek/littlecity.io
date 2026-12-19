@@ -65,6 +65,7 @@ import { setWheelAct } from '@/life/lights/fighting/fleet/pier-helm';
 import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
 import { pickAt } from '@/life/lights/fighting/target/pick';
 import { fleshOnRay } from '@/life/lights/fighting/kraken/flesh';
+import krakenRules from '@/life/lights/fighting/kraken/kraken.rules';
 import targetLines from '@/life/lights/fighting/target/target.lines';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
@@ -1242,12 +1243,18 @@ export function startSea(host: SeaHost): Sea {
   // keys and clicks (capture), and only then: otherwise a right click turns the view as before.
   const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && !touch && (contentOf(empire, mortarRules)?.armed() ?? false);
   const onMortarKey = (e: KeyboardEvent): boolean => {
+    // (Fighting 23) F at the helm throws a kraken spear while a kraken is up and she carries one.
+    if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm) {
+      if (!contentOf(empire, krakenRules)?.throwSpear()) return false;
+      e.preventDefault();
+      return true;
+    }
     if (e.code !== 'KeyR' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
     e.preventDefault();
     mortarAim.fire();
     return true;
   };
-  // (The job's frame takes every key at a helm: R is handed to the mortar first.)
+  // (The job's frame takes every key at a helm: R is handed to the mortar first, F to the kraken spear.)
   host.jobs.frame.keyFirst = onMortarKey;
   const onMortarDown = (e: PointerEvent): void => {
     if (e.button !== 2 || e.pointerType !== 'mouse' || !mortarHere()) return;

@@ -21,6 +21,13 @@
 //                nearest her until her first hit; a ship held; its ink; its head up; driven off; "New: Kraken hide";
 //                given up. Its card at the helm (./kraken.card.ts), and a Missions row while it is up.
 //
+//   (F 23)       home waters: "It won't follow you into the harbour" as it gives up at the line, its arms sinking and its
+//                head turning away from her before it goes under; "Open sea", "Safe waters" and, once, "Bigger fleets draw
+//                krakens in open water" at the helm. The kraken spear: its card's foot ("F Kraken spear (2)"); thrown, a
+//                harpoon flies from her bow on its line in a low arc to its head (or where its head lies under), strikes
+//                with a burst of spray and ink, and the kraken goes down at once, the line taut after it, then let go.
+//                The first kraken with none aboard: "A kraken spear from the Shop drives one off at once".
+//
 // The balls her guns and her fleet fire at it are theirs to draw; a hit on it is drawn here (./flesh.ts keeps their
 // splinters off flesh, and tells her aim where a ray meets it). Cheap: per-instance matrices, nothing made a frame
 // but on a hit or a told thing; at most six arms of 16 pieces, their wounds, one head of six parts, 64 strokes of
@@ -29,7 +36,7 @@
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
-import { drawnHullOf } from '@/empire/voyage/sailing';
+import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
@@ -44,7 +51,8 @@ import { ARM, blend, copyWrithe, floor, mixWrithe, rayOnSpine, spine, wrap, writ
 import { cardState, drawCard, dropCard, type CardState } from './kraken.card';
 import { claimFlesh, type FleshHit } from './flesh';
 import lines from './kraken.lines';
-import { bubbleMesh, dropMesh, EYES, eyeMesh, headMesh, inkMesh, JAW, jawMesh, lidMesh, MANTLE, mantleMesh, pieceMesh, strokeMesh, TAPER, woundMesh } from './kraken.meshes';
+import { bubbleMesh, dropMesh, EYES, eyeMesh, headMesh, inkMesh, JAW, jawMesh, lidMesh, MANTLE, mantleMesh, pieceMesh, spearMesh, strokeMesh, TAPER, woundMesh } from './kraken.meshes';
+import { ropeMesh } from '../duel/duel.show';
 import kraken, { armStands, footOf, headUp, KRAKEN, type Arm, type Head, type Kraken, type KrakenNow, type KrakenTold } from './kraken.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -159,6 +167,24 @@ interface State {
   /** Scratch: a foot's footprint, a ray's hit. */
   foot: { dir: number; long: number };
   ray: FleshHit;
+  /** (Fighting 23) The spear thrown and its line (made at the first throw), where it struck and when (signal seconds). */
+  spear: SpearView | null;
+}
+
+interface SpearView {
+  h: InstanceHandle;
+  rope: InstanceHandle[];
+  /** Where it was last drawn, the way it flew (for where it sticks), whether it struck, and seconds since. */
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  struck: boolean;
+  since: number;
+  /** Where it sticks in its head (its offset from the head's frame origin), and the head's last place. */
+  off: { x: number; y: number; z: number };
+  shown: boolean;
 }
 
 const armInk = (n: number, i: number): string => `arm${(n * 7 + i) % 12}`;
@@ -490,7 +516,8 @@ function drawArm(st: State, v: ArmView, a: Arm, k: KrakenNow, her: { x: number; 
       break;
     }
     case 'dive': {
-      const e = easeIn(clamp01(p / KRAKEN.dive));
+      // (A spear's end is sooner: its rules take it under in KRAKEN.spear.end of the time.)
+      const e = easeIn(clamp01(p / (KRAKEN.dive * (k.speared ? KRAKEN.spear.end : 1))));
       w1.curl += 2;
       kk = e;
       lift = -e * (len + 0.6);
@@ -772,11 +799,28 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
       open = 0.35 + 0.3 * Math.max(0, Math.sin(t * 2.3));
       break;
     case 'sink': {
-      const e = clamp01(p / KRAKEN.headSink);
-      up = 1 - easeIn(e);
+      const e = clamp01(p / (KRAKEN.headSink * (k.speared ? KRAKEN.spear.end : 1)));
       dy = -3.6 * easeIn(e);
       shut = clamp01(p / 0.5);
-      open = 0.4 * (1 - e);
+      if (k.speared) {
+        // (Fighting 23) Struck by the spear: it jerks up and back, maw gaping, then goes straight down.
+        const j = Math.sin(clamp01(p / 0.5) * Math.PI);
+        up = 0.3 * j;
+        lean = 0.45 * j;
+        open = 0.15 + 0.8 * j;
+        shut = clamp01((p - 0.25) / 0.4);
+      } else {
+        up = 1 - easeIn(e);
+        open = 0.4 * (1 - e);
+      }
+      break;
+    }
+    case 'away': {
+      // (Fighting 23) At the line of home waters: it turns from her (its rules turn it), settling lower, eyes narrowed.
+      const e = easeInOut(clamp01(p / KRAKEN.turn));
+      lean = -0.2 * e;
+      open = 0.22 * (1 - e) + 0.08;
+      shut = 0.3 * e;
       break;
     }
     default:
@@ -1047,8 +1091,38 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
         sayAtSea({ ui: 'kraken', text: lines.line('kraken.head'), x: 0, y: 0, z: 0, life: SAY }, st.stage);
         break;
       case 'won':
-        caption(st, lines.line('kraken.won'));
+        // (Speared: its own caption says it.)
+        if (!k?.speared) caption(st, lines.line('kraken.won'));
         break;
+      // ── (Fighting 23) ──
+      case 'shore':
+        caption(st, lines.line('kraken.shore'));
+        wakeRing(st.stage, tl.x, tl.z, 1.4, 3.6, 2.6);
+        break;
+      case 'open':
+        sayAtSea({ ui: 'kraken-waters', text: lines.line('kraken.open'), x: 0, y: 0, z: 0, life: 3 }, st.stage);
+        break;
+      case 'safe':
+        sayAtSea({ ui: 'kraken-waters', text: lines.line('kraken.safe'), x: 0, y: 0, z: 0, life: 3 }, st.stage);
+        break;
+      case 'fleet':
+        st.later.push({ in: 3.2, text: lines.line('kraken.fleet'), ui: 'kraken-fleet', life: 6 });
+        break;
+      case 'nospear':
+        st.later.push({ in: 2.6, text: lines.line('kraken.nospear'), ui: 'kraken-nospear', life: 6 });
+        break;
+      case 'speared': {
+        // The spear strikes: a burst of spray and its ink, the sea heaving round it; it goes down at once.
+        caption(st, lines.line('kraken.speared'));
+        const hv = st.head;
+        const y = hv?.shown ? hv.y + 0.8 * hv.scale : SEA_Y + 0.3;
+        spray(st, tl.x, y, tl.z, 14);
+        splash(st, tl.x, tl.z, 1.8);
+        for (let i = 0; i < 3; i++) inkPuff(st, tl.x + Math.sin(i * 2.1 + 0.4) * 1.6, tl.z + Math.cos(i * 2.1 + 0.4) * 1.6, 2.2, 3.2, 0.7);
+        wakeRing(st.stage, tl.x, tl.z, 1.6, 4.6, 3);
+        wakeRing(st.stage, tl.x, tl.z, 0.8, 3, 2);
+        break;
+      }
       case 'hide':
         st.later.push({ in: 1.2, text: lines.line('kraken.hide'), ui: 'kraken-hide', life: 7 });
         break;
@@ -1119,6 +1193,94 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
   }
 }
 
+// ── (Fighting 23) the kraken spear ──
+
+/** Its length (columns), its line's lengths, seconds the line stays taut after it strikes and is let go. */
+const SPEAR_DRAWN = { long: 1.9, lengths: 10, taut: 1.1, slack: 0.9 } as const;
+
+function spearView(st: State): SpearView {
+  st.spear ??= {
+    h: st.stage.spawnMesh(spearMesh(), HIDDEN),
+    rope: Array.from({ length: SPEAR_DRAWN.lengths }, () => st.stage.spawnMesh(ropeMesh(), HIDDEN)),
+    x: 0, y: 0, z: 0, yaw: 0, pitch: 0, struck: false, since: 0,
+    off: { x: 0, y: 0, z: 0 },
+    shown: false,
+  };
+  return st.spear;
+}
+
+function hideSpear(st: State): void {
+  const v = st.spear;
+  if (!v || !v.shown) return;
+  v.shown = false;
+  v.struck = false;
+  v.h.setMatrix(HIDDEN);
+  for (const r of v.rope) r.setMatrix(HIDDEN);
+}
+
+/** Its line from her bow `a` to its butt `c`, sagging by `sag` (never under the water), as the duel's grapnel lines. */
+function drawSpearRope(st: State, v: SpearView, ax: number, ay: number, az: number, cx: number, cy: number, cz: number, sag: number): void {
+  const n = SPEAR_DRAWN.lengths;
+  let px = ax, py = ay, pz = az;
+  for (let k = 0; k < n; k++) {
+    const u = (k + 1) / n;
+    const qx = ax + (cx - ax) * u, qz = az + (cz - az) * u, qy = Math.max(SEA_Y - 0.05, ay + (cy - ay) * u - sag * 4 * u * (1 - u));
+    const dx = qx - px, dy = qy - py, dz = qz - pz;
+    const flatLen = Math.hypot(dx, dz), len = Math.hypot(flatLen, dy);
+    mulInto(st.m3, fly(px, py, pz, Math.atan2(dx, dz), Math.atan2(dy, flatLen || 1e-6), 0, 1, st.m), place(0, 0, 0, 0, 1, 1, Math.max(0.001, len), st.m2));
+    v.rope[k]!.setMatrix(st.m3);
+    [px, py, pz] = [qx, qy, qz];
+  }
+}
+
+/**
+ * The spear thrown: from her bow in a low arc to its head (or where its head lies under), its line paying out behind;
+ * struck, it stays in its head as it goes down, the line taut after it a moment, then let go and sinking.
+ */
+function drawSpear(st: State, k: KrakenNow, her: { x: number; z: number; heading: number }, dt: number): void {
+  const sp = k.spear;
+  const [fx, fz] = directionOf(her.heading);
+  const bx = her.x + fx * 0.9, by = SEA_Y + 0.85, bz = her.z + fz * 0.9;
+  const hv = st.head;
+  if (sp) {
+    const v = spearView(st);
+    v.shown = true;
+    v.struck = false;
+    const u = clamp01((k.t - sp.at) / Math.max(0.05, sp.lands - sp.at));
+    const tx = sp.x1, tz = sp.z1;
+    const ty = hv?.shown && headUp(k.head) ? hv.y + 0.75 * hv.scale : SEA_Y + 0.15;
+    const d = Math.hypot(tx - bx, tz - bz), arc = 0.06 * d + 0.4;
+    // Its point along the arc, and the way it flies (its point leads).
+    const px = bx + (tx - bx) * u, pz = bz + (tz - bz) * u, py = by + (ty - by) * u + arc * 4 * u * (1 - u);
+    const vy = ty - by + arc * 4 * (1 - 2 * u);
+    v.yaw = Math.atan2(tx - bx, tz - bz);
+    v.pitch = Math.atan2(vy, d || 1e-6);
+    const cp = Math.cos(v.pitch), L = SPEAR_DRAWN.long;
+    [v.x, v.y, v.z] = [px - Math.sin(v.yaw) * cp * L, py - Math.sin(v.pitch) * L, pz - Math.cos(v.yaw) * cp * L];
+    v.h.setMatrix(fly(v.x, v.y, v.z, v.yaw, v.pitch, u * 2.4, L, st.m));
+    drawSpearRope(st, v, bx, by, bz, v.x, v.y, v.z, 0.3 * (1 - u) + 0.08);
+    // Where it will stick: its butt's place from the head's frame, as it arrives.
+    if (hv) [v.off.x, v.off.y, v.off.z] = [v.x - hv.x, v.y - hv.y, v.z - hv.z];
+    return;
+  }
+  const v = st.spear;
+  if (!v || !v.shown) return;
+  if (!k.speared) return hideSpear(st);
+  if (!v.struck) {
+    v.struck = true;
+    v.since = 0;
+  }
+  v.since += dt;
+  // Stuck in its head as it goes down (where its head is drawn); its line taut after it, then let go and sinking.
+  if (hv?.shown) [v.x, v.y, v.z] = [hv.x + v.off.x, hv.y + v.off.y, hv.z + v.off.z];
+  else v.y -= dt * 2.2;
+  if (v.y < SEA_Y - SPEAR_DRAWN.long - 0.5 || v.since > SPEAR_DRAWN.taut + SPEAR_DRAWN.slack + 1.5) return hideSpear(st);
+  v.h.setMatrix(fly(v.x, v.y, v.z, v.yaw, v.pitch + 0.25 * clamp01(v.since / 0.5), 0, SPEAR_DRAWN.long, st.m));
+  const slack = clamp01((v.since - SPEAR_DRAWN.taut) / SPEAR_DRAWN.slack);
+  if (slack >= 1) for (const r of v.rope) r.setMatrix(HIDDEN);
+  else drawSpearRope(st, v, bx, by - slack * 0.9, bz, v.x, Math.max(SEA_Y - 0.05, v.y), v.z, 0.05 + slack * 1.4);
+}
+
 /** Her aim circle hidden under its ink (eased out and back by the page). */
 function drawInked(st: State, inked: boolean): void {
   if (inked === st.inked) return;
@@ -1163,7 +1325,10 @@ export default defineSystem<State>({
       hidden: false,
       foot: { dir: 0, long: 0 },
       ray: { x: 0, y: 0, z: 0, t: 0 },
+      spear: null,
     };
+    // (Fighting 23) The card's foot, tapped: a spear thrown.
+    st.card.throw = () => void st.kr?.throwSpear();
     return st;
   },
   update(st, dt, signals) {
@@ -1202,6 +1367,7 @@ export default defineSystem<State>({
     const voyage = seaOf(st.stage)?.voyage;
     if (!k || !voyage) {
       hideAll(st);
+      hideSpear(st);
       claimFlesh(st.stage, null);
       drawCard(st.card, null, false);
       drawInked(st, false);
@@ -1219,7 +1385,8 @@ export default defineSystem<State>({
     drawWarnings(st, k);
     drawChurn(st, k, her, dt);
     drawHand(st, k, kr, her);
-    drawCard(st.card, k, !!voyage.helm);
+    drawSpear(st, k, her, dt);
+    drawCard(st.card, k, !!voyage.helm, kr.spears, kr.canSpear);
     drawInked(st, kr.inked);
     claimFlesh(st.stage, fleshAt(st), fleshRay(st));
   },
@@ -1229,6 +1396,8 @@ export default defineSystem<State>({
     if (hv) for (const h of [hv.head, hv.mantle, hv.jaw, ...hv.eyes, ...hv.lids, ...hv.wounds.map((w) => w.h)]) h.release();
     for (const h of [...st.strokes, ...st.idleInks, ...st.inks.map((p) => p.h)]) h.release();
     st.fx.release();
+    if (st.spear) for (const h of [st.spear.h, ...st.spear.rope]) h.release();
+    st.spear = null;
     st.hand?.root.remove();
     dropCard(st.card);
     drawInked(st, false);
