@@ -78,3 +78,138 @@ annoying."
   Typecheck through `tools/turn.sh heavy npm run -s typecheck`. Browser only through `tools/turn.sh gpu`, short runs.
 - **Jobs:** no `sleep` or poll loops, and no single job longer than about 4 minutes. Never push, merge or deploy.
 - **Result:** write it in this order: the numbers chosen, the key, the pictures and the tests run.
+
+## Result (2026-12-19, this workspace's branch `yaoderek/qy3v7`, from lights/main 6227bbe2)
+
+**Done.** Commits 74d7bb3d (rules, Shop, card, deck), 784daa6b (F key, the throw drawn, lines, scenes) and cdfc5b76
+(the throw made readable). Seen in the built game (`vite build` to `.context/dist`, preview on 5430,
+`tools/turn.sh gpu`, 1440 × 900 at 1x, seed 7). Free digest `78d81893…` before and after.
+
+**1. The numbers chosen** (`src/life/lights/fighting/kraken/fair.ts`, pure, `FAIR`)
+- **Strength** (`fleetStrength`, `shipsOwned`): first boat 1, skiff 1, cog 2, pathfinder 2, frigate 3, galleon 4
+  (dinghy 1), plus 1 for every 2 upgrade levels across her ships. Counted: the first boat once mended, and every
+  shipyard ship launched (a ship still building does not count).
+- **Rest between krakens** (`restFor`):
+  - strength 1–2: no kraken at all;
+  - strength 3: 900 s of play;
+  - shortening geometrically to 300 s at 12 and above. For example 6 → about 620 s and 9 → about 430 s.
+  - The wild-water multipliers apply the strongest only: deep ×0.7, rough ×0.6, storm ×0.5. It never goes below
+    120 s.
+  - Toughness in the deep and in wild water is unchanged (×1.25 / 1.4 / 1.6), and so is growth with her guns and
+    ships.
+- **The first kraken:** its rest counts from when her fleet first reached strength 3 (`bag.since`). An old save
+  that is already strong therefore waits one full rest from its first sail after this lands.
+- **Home waters** (`inBay`, `safeWater`): a box round World 12's bay, from the plan's `landing.bay` (middle,
+  half width, half depth, way out). It covers the bay, 12 columns of sea past the mouth, and 3 columns beside and
+  behind. Each of her shipyards counts as a friendly harbour, safe for 14 columns round it. An older landing with
+  no bay falls back to the old rule, 45 columns round the berth.
+  - No kraken rises in home waters (`may`).
+  - Its arms and head never rise or swim into home waters (`wet` refuses them).
+  - The sea now hands the deck `bay` with `her` (one field on `Her`; one line in `sea/start.ts`).
+- **Giving up at the line:** once its arms are up, she crossing into home waters ends the fight:
+  - every arm dives;
+  - its head turns away from her over 1.3 s (`KRAKEN.turn`, head phase `away`), then goes under;
+  - the caption "It won't follow you into the harbour";
+  - no hoard, no hide.
+- **Said at the helm:**
+  - "Open sea" the first time she leaves home waters on a sail;
+  - "Safe waters" the first time she comes back (not said when a kraken gives up at that moment);
+  - once ever, when she is out in open sea with strength 3 or more: "Bigger fleets draw krakens in open water".
+- **The spear** (`src/empire/lights/sea/gear.ts`, the Shop):
+  - Unlock 300 gold, then 50 a piece.
+  - Carried aboard as a count, with no slot, 3 at most a ship (`SPEAR.most`). Bought from her card, a spear goes
+    straight aboard; once she carries 3, it is kept in store. A store's spear can go aboard another ship with "Fit".
+  - Saved in the shop bag as `spears` by ship key. A save with none loads with none, and a broken count reads as
+    none.
+  - A sunk ship takes hers down with her (`dropGear`), and the Shop tidies away spears on ships she no longer has.
+  - Flight time is 0.6 s + 0.045 s a column (about 1 s).
+  - The spear's kill ends the kraken in 0.6× the usual time. The full `kraken-won` ending runs: the hoard, and the
+    first time the hide.
+  - While a spear is in the air, the kraken's next blow waits.
+  - The first kraken that rises with none aboard is followed by "A kraken spear from the Shop drives one off at
+    once" (once ever).
+
+**2. The key: F.** F is free at the helm (not one of the job keys W A S D, arrows, Space, E, Enter, Q, T, and the
+mortar has R).
+- The helm's `keyFirst` hook in `sea/start.ts` passes F to the kraken's `throwSpear()` while she is at the helm.
+- The kraken's card at the helm gets a foot line, "[F] Kraken spear (2)", with the key in the tags' key-cap. It
+  shows only while a spear may be thrown: a kraken up and fighting, none already in the air, at least one aboard.
+- Tapping that foot line throws a spear too (a phone has no F).
+- With her fleet out, the spear is thrown from the ship at her helm, and her spears are counted on that ship.
+
+**What is drawn:**
+- **The throw:** the harpoon is drawn from the game's pieces: the duel's grapnel rope (`ropeMesh`, now exported) and
+  a harpoon mesh (`harpoon()` in `kraken.meshes.ts`: an oiled-ash shaft, lashings, a long iron head with two barbs).
+  It is thrown from her bow and lobbed high over her masts, then drops into the head, or onto the water where the
+  head lies under, with its line paying out behind.
+  - A flat throw was tried first. From the helm camera, straight behind her, it was seen end on as a dot.
+- **The strike:** a burst of spray and ink, rings on the water, and "Speared! The kraken is driven off". The head
+  jerks back with its maw open and sinks with the spear in it; the line stays taut a moment, then goes slack.
+- **On her deck:** the spear lies fore and aft on two chocks on her foredeck, with a coil of line, while she carries
+  one (`dress.ts`). Buying the first plays the Shop's fitting moment.
+
+**Scenes** (both tested as the shell opens them, `fair.scenes.test.ts`, full run):
+- `ready=kraken-spear`: her frigate in open sea by day, two spears aboard; the kraken rises at once.
+- `ready=home-waters`: her armed first boat 4 columns inside the line, bow out to sea. The kraken rises just past the
+  line ahead of her (a prepared `shore` layout), and once risen it gives up.
+
+**3. The pictures** (this worktree's `.context/fighting-23/`, script `shoot.mjs`)
+- `spear-ready.png`: the fight with the card's foot "[F] Kraken spear (2)", and `card.png`.
+- `spear-00…23.png` and `spear-sheet.png`, beside the kraken fight frames as they stand:
+  - frames 2–5: the harpoon climbing over her masts and dropping onto the head;
+  - frames 6–8: the jerk, the arms going under;
+  - frames 8–11: the head sinking in rings.
+- `spear-after.png`: the hoard afloat and "New: Kraken hide".
+- `home-00…27.png` and `home-sheet.png`: the kraken rising past the line, its arms sinking, its head turning away.
+- `home-gives-up.png`: full size, with the caption, its back turned, and the no-spear line.
+- `deck-a/b/c.png` and `deck-pair.png`: the spear on the frigate's foredeck, close.
+
+**Judged:**
+- The card's foot and the give-up read clearly.
+- The throw reads, but it is quick. From behind her it shows as a dark harpoon arcing over the masts. The line is
+  hard to see end on.
+- On deck the spear is small at the usual zoom: like the shop's shot racks, it is seen close.
+- In `home-waters` the sea past the mouth is still misted on a fresh start, so the kraken stands in the mist.
+- The first-boat helm view hides some of the frigate's foredeck behind her rigging.
+
+**4. Tests run** (targeted, `tools/turn.sh heavy`)
+- `kraken.test.ts`: 31 tests, including 11 new under "krakens fair (Fighting 23)" and "the kraken spear in the Shop":
+  - strength;
+  - the rest and its curve, and wild water;
+  - a lone first boat and a boat with one skiff never hunted;
+  - the first kraken's rest from `since`;
+  - no kraken in home waters;
+  - the chase giving up at the line;
+  - Open sea, Safe waters and the fleet warning, each once;
+  - a spear used up and the kraken driven off with its hoard;
+  - no spear: none thrown, and the line said once;
+  - spear saves;
+  - unlock, buying 3 aboard, the 4th to store, fitting to another ship;
+  - a sunk ship's spears gone, and spears on ships no longer hers tidied.
+  The old tests now give her a cog: with a lone first boat no kraken is ever dealt.
+- `fair.scenes.test.ts` with `LC_FULL=1`: 2 passed.
+- Also passed: `sea/shop`, `sea/met`, `ships/dress`, `ships/dock`, `ui/lights/shipyard`, `fighting/duel`,
+  `app/ready/scene.test.ts`, `src/i18n`, `tools/free-graph.test.ts`. That is 224 passed in all.
+- Typecheck is clean. Eslint is clean on every changed file. No world-making file was touched.
+
+**Files outside the kraken's folder:**
+- Sea: `sea/met/deck/deck.rules.ts` (`Her.bay`, optional), `sea/start.ts` (`bay` handed to the deck; F to the spear
+  in `keyFirst`).
+- Sea: `empire/lights/sea/gear.ts` (the spear: counted items), `sea/shop/shop.rules.ts` (`spears()`, tidy),
+  `shop.lines.ts` (5 lines × 9 languages), `shop.test.ts` (the bag's new field).
+- Interface: `ui/lights/dock.ts` (the spears row on Ship, "n aboard" in the Shop, "Aboard the …"),
+  `ui/lights/gear-icons.ts` (its picture).
+- Ships: `ships/dress.ts` (on her deck).
+- Fighting: `duel/duel.show.ts` (`ropeMesh` exported).
+
+**Not done, and judgement calls:**
+- The keys line under the helm (W sail · …) does not list F; the card's foot says it.
+- In the `kraken-spear` scene the fleet warning shows while the kraken is up, because it is the scene's first sail
+  out. In play it comes on the first crossing into open sea, long before a kraken can.
+- Friendly harbours are her shipyards' water. Conquered places and towns of hers with no yard do not count.
+- No sound.
+
+**Asks:**
+1. Director, for Derek: are the rests right (15 min at 3 down to 5 min at 12, gentler in the deep and in storms)?
+   Is the spear's price right (300 to unlock, 50 a piece, 3 a ship)?
+2. Interface: the helm's keys line could add "F spear" while one may be thrown.
