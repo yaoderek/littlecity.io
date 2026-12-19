@@ -78,3 +78,28 @@ annoying."
   Typecheck through `tools/turn.sh heavy npm run -s typecheck`. Browser only through `tools/turn.sh gpu`, short runs.
 - **Jobs:** no `sleep` or poll loops, and no single job longer than about 4 minutes. Never push, merge or deploy.
 - **Result:** write it in this order: the numbers chosen, the key, the pictures and the tests run.
+
+## 5. Added 2026-12-19: more to fit in the slots
+Derek: "add more viable items you could buy, like streamlining, better speed, better whatever. Make the boat a little bit
+more modifiable. Right now there's not really items you can equip in the slots besides the mortar."
+
+The Shop has net, lamp, long guns, heavy shot, chain shot, fire shot and the mortar (`src/empire/lights/sea/gear.ts`), most
+of them guns. Add fittings that change how she sails and lasts, so the slots become real choices:
+- **Copper sheathing:** +15% speed. The first cheap item, so there is something to buy early.
+- **Topsails:** +25% top speed, −10% turning.
+- **Big rudder:** +35% turning.
+- **Iron plating:** +40% hull hits, −10% speed.
+- **Pumps:** out of a fight she mends one hull hit every 20 s at sea.
+- **Swivel guns:** her guns reload 30% faster.
+- **Spyglass:** foes, finds and towns show on the chart from twice as far.
+- **Big hold:** +50% fish and trade gold she brings in.
+
+Rules for every fitting:
+- **Prices:** in the same ladder as the rest (unlock once, then per piece).
+- **Shown on her:** each is visible on the ship, e.g. copper at the waterline, plates on her sides, a taller topsail, a
+  bigger rudder, a swivel on the rail.
+- **Stat bars:** her card's bars (Speed, Guns, Sight, Hull) show the change with the fitting in (a "+15%" beside the bar).
+- **Cheap and early:** two or three can be bought before the first fight, so early ships can be built for speed or toughness.
+
+Keep the effects plain: one number each, read where speed, turning, reload and hull are already read. Add a test per
+effect and a picture of a ship carrying three fittings beside a bare one.
