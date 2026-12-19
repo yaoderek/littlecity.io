@@ -85,7 +85,7 @@ import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileV
 import { TILE, TileCache } from './tiles/tile-cache';
 import { packStructures, partViews, type PackedPart, type PackedStructures } from './tiles/tile-build';
 import { TileWorkers, type Arrived } from './tiles/workers';
-import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
+import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -1081,6 +1081,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let blocksMissing = true;
   const NO_STRUCTURES: PackedStructures = packStructures([]);
   const ci = (c: Chunk): number => c.cz * CHUNKS_X + c.cx;
+  /** (Tiles 5) Each chunk's key by its index (ci), written once. */
+  const chunkKeyAt: string[] = new Array<string>(CHUNKS_X * CHUNKS_Z).fill('');
+  for (const c of chunkList) chunkKeyAt[ci(c)] = chunkKey(c);
   /** A chunk's silhouette taken down (it is whole in full 3D now, or the cache let it go). */
   const dropFar = (k: string): void => {
     const c = chunkByKey.get(k);
@@ -1627,14 +1630,22 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!canWork) for (let by = 0; by < blocksZ; by++) for (let bx = 0; bx < blocksX; bx++) if (!tiles.ready(tileKey(BLOCK, bx, by))) buildTile(tileKey(BLOCK, bx, by), next);
     fitFar();
   };
-  /** The structures standing in a tile's chunks. */
-  const structuresIn = (key: number): Structure[] => {
-    const out: Structure[] = [];
+  /**
+   * The structures standing in a tile's chunks, into `out` (emptied first). (Tiles 5) The chunks' keys written once
+   * (chunkKeyAt), not a string a chunk a call; a post packs them at once from one scratch list.
+   */
+  const structuresIn = (key: number, out: Structure[] = []): Structure[] => {
+    out.length = 0;
     const s = 1 << tileLevel(key);
     for (let cz = tileY(key) * s; cz < Math.min(CHUNKS_Z, tileY(key) * s + s); cz++)
-      for (let cx = tileX(key) * s; cx < Math.min(CHUNKS_X, tileX(key) * s + s); cx++) for (const st of byChunk.get(`${cx}:${cz}`) ?? []) out.push(st);
+      for (let cx = tileX(key) * s; cx < Math.min(CHUNKS_X, tileX(key) * s + s); cx++) {
+        const list = byChunk.get(chunkKeyAt[cz * CHUNKS_X + cx]!);
+        if (list) for (let j = 0; j < list.length; j++) out.push(list[j]!);
+      }
     return out;
   };
+  /** (Tiles 5) The scratch list a post packs from (packStructures copies it at once). */
+  const postScratch: Structure[] = [];
   /** (Tiles 1) Builds (or builds again) one tile from the town as it is now. */
   const buildTile = (key: number, next: ShapePlan): void => {
     const L = tileLevel(key), x = tileX(key), y = tileY(key);
@@ -1722,8 +1733,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     fitFar();
     tileCount.buildMax = Math.max(tileCount.buildMax, performance.now() - t0);
     // (The rest wait for a later frame: the cut asks again whenever what it reads changed, a build included.)
-    tiles.evict(TILE_BUDGET, tileFrame, evictTile, (k) => tileLevel(k) === BLOCK);
+    tiles.evict(TILE_BUDGET, tileFrame, evictTile, keepBlock);
   };
+  /** (Tiles 5) The blocks, the root, are never let go (one function, not one made a frame). */
+  const keepBlock = (k: number): boolean => tileLevel(k) === BLOCK;
   /** The cache let a tile go: its geometry freed. */
   const evictTile = (key: number): void => {
     const L = tileLevel(key), x = tileX(key), y = tileY(key);
@@ -1770,12 +1783,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       jobs.set(id, { key, idx, sil: sil ? silNow[i]! : NaN, land: land ? landNow[i]! : NaN, hash: 0, park: false });
     } else if (L === PAGE) {
       const side = CHUNK << L;
-      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step: PAGE_STEP, structures: packStructures(structuresIn(key)) })) return false;
+      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step: PAGE_STEP, structures: packStructures(structuresIn(key, postScratch)) })) return false;
       jobs.set(id, { key, idx, sil: NaN, land: NaN, hash: tileHash(key), park: false });
     } else {
       // (Tiles 3) A vector tile, to the worker that traced it last (it keeps the tracing while the land is the same).
       const side = CHUNK << L, block = L === BLOCK, land = tileLandHash(key);
-      const job = { kind: 'vector', id, key, land, x0: x * side, z0: y * side, side, tol: block ? BLOCK_TOL : VEC_TOL, step: block ? BLOCK_STEP : VEC_STEP, structures: packStructures(structuresIn(key)) } as const;
+      const job = { kind: 'vector', id, key, land, x0: x * side, z0: y * side, side, tol: block ? BLOCK_TOL : VEC_TOL, step: block ? BLOCK_STEP : VEC_STEP, structures: packStructures(structuresIn(key, postScratch)) } as const;
       // (Its land the same as it traced last: only that worker, which keeps the tracing; it waits a frame if that one is full.)
       if (!b.post(job, vecLand[idx] === land ? vecFrom[idx]! : -1)) return false;
       jobs.set(id, { key, idx, sil: NaN, land, hash: tileHash(key), park: false });
@@ -1948,7 +1961,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     tileCount.postMax = Math.max(tileCount.postMax, performance.now() - p0);
     tileCount.buildMax = Math.max(tileCount.buildMax, performance.now() - t0);
-    tiles.evict(TILE_BUDGET, tileFrame, evictTile, (k) => tileLevel(k) === BLOCK);
+    tiles.evict(TILE_BUDGET, tileFrame, evictTile, keepBlock);
   };
   /**
    * (Tiles 2) Whether a full chunk may go back now: its silhouette is built (by a worker, ahead), or there are no
@@ -2233,6 +2246,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
   /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
   const streamCentre = (): [number, number] => (!chartingNow() ? focusPoint() : mapSw.on ? (focusAt ?? focusPoint()) : [goal.target[0], goal.target[2]]);
+  /** (Tiles 5) The stream's plan, its arrays reused every frame (streamPlan's `out`). */
+  const framePlan: StreamPlan = { enter: [], leave: [] };
   const streamStep = (next: ShapePlan): void => {
     // (Platform 24) The flat map. While it shows, or is on its way in, the 3D world is not looked at and nothing is
     // streamed: the chunks round where the view was stay as they are. (Zooming the map out to the whole chart sent
@@ -2255,7 +2270,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const lift = focusLift();
     if (!eyePose) noteMove(x, z);
     const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : Infinity;
-    const plan = streamPlan(chunkList, full, x, z, lift, focalPixels);
+    // (Tiles 5) Filled again in place: nothing made a frame.
+    const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan);
     // (Platform 31) Zoomed out in the builder's view the world is drawn from its tiles (the silhouettes): no chunk is
     // brought in in full for it, those full already stay until they are far; zooming back in brings them in.
     if (tiledNow()) plan.enter.length = 0;

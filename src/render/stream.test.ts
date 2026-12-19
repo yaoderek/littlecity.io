@@ -7,7 +7,7 @@ import { rand } from '@/core/rand';
 import { PALETTE } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
 import type { Structure } from '@/resolve/plan';
-import { chunkDistance, chunkKey, drawsFromTiles, FAR, farHash, farTerrain, NEAR, silhouetteOf, STILL_MS, streamPlan, TILE_ZOOM } from './stream';
+import { chunkDistance, chunkKey, drawsFromTiles, FAR, farHash, farTerrain, NEAR, silhouetteOf, STILL_MS, streamPlan, TILE_ZOOM, type StreamPlan } from './stream';
 
 const flat = (level: number): Terrain => ({
   seed: 1,
@@ -51,6 +51,31 @@ describe('which chunks stream', () => {
     const p = streamPlan(chunks, full, 8, 8);
     expect(p.leave).toEqual([chunkKey(beyond)]);
     expect(p.enter.some((c) => full.has(chunkKey(c)))).toBe(false);
+  });
+});
+
+describe('the stream plan reused (Tiles 5)', () => {
+  test('filled again in place it is the same plan as a new one, focus after focus, its arrays the same arrays', () => {
+    const chunks = Array.from({ length: 24 * 24 }, (_, i) => chunkAt(i % 24, Math.floor(i / 24)));
+    const out: StreamPlan = { enter: [], leave: [] };
+    const enter = out.enter, leave = out.leave;
+    let seed = 3;
+    const r = (): number => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+    for (let trial = 0; trial < 60; trial++) {
+      const full = new Set(chunks.filter(() => r() < 0.3).map(chunkKey));
+      const x = r() * 384, z = r() * 384, lift = r() < 0.5 ? 0 : r() * 200, focal = r() < 0.3 ? Infinity : 100 + r() * 900;
+      const fresh = streamPlan(chunks, full, x, z, lift, focal);
+      const again = streamPlan(chunks, full, x, z, lift, focal, out);
+      expect(again).toBe(out);
+      expect(again.enter).toBe(enter);
+      expect(again.leave).toBe(leave);
+      expect(again.enter).toEqual(fresh.enter);
+      expect(again.leave).toEqual(fresh.leave);
+      // Nearest first, and as a stable sort by distance would have them (ties in the list's order).
+      const d = (c: Chunk): number => Math.hypot(chunkDistance(c, x, z), lift);
+      const want = chunks.filter((c) => !full.has(chunkKey(c)) && d(c) <= Math.max(40, Math.min(NEAR, focal / 6))).sort((a, b) => d(a) - d(b));
+      expect(again.enter.map(chunkKey)).toEqual(want.map(chunkKey));
+    }
   });
 });
 
@@ -194,5 +219,21 @@ describe('(Platform 31) the near area at the builder\'s zooms is always built in
     expect(drawsFromTiles({ eye: true, streaming: true, zoom: 0.4, sinceMoved: 0 })).toBe(false);
     expect(drawsFromTiles({ eye: false, streaming: false, zoom: 0.4, sinceMoved: 0 })).toBe(false);
     expect(TILE_ZOOM).toBeLessThanOrEqual(0.5);
+  });
+});
+
+describe('the far builds share their builders (Tiles 5)', () => {
+  test('a silhouette and a far land built after bigger ones are what they were built alone', () => {
+    const t = flat(2);
+    const small = [house('a', 2, 2, 2, 2)];
+    const alone = silhouetteOf(small, t);
+    const landAlone = farTerrain(chunkAt(0, 0), t);
+    silhouetteOf([house('b', 0, 0, 12, 6), house('c', 4, 4, 3, 9)], t);
+    farTerrain(chunkAt(1, 1), t);
+    const after = silhouetteOf(small, t), landAfter = farTerrain(chunkAt(0, 0), t);
+    expect(Array.from(after.position)).toEqual(Array.from(alone.position));
+    expect(Array.from(after.inkId)).toEqual(Array.from(alone.inkId));
+    expect(Array.from(landAfter.position)).toEqual(Array.from(landAlone.position));
+    expect(Array.from(landAfter.color)).toEqual(Array.from(landAlone.color));
   });
 });

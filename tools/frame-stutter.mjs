@@ -9,7 +9,7 @@
 //
 //   npx vite build --outDir <dir>
 //   node tools/frame-stutter.mjs --dist <dir> [--port 5401] [--dpr 1,2] [--scenarios fly,builder,map,zoom]
-//        [--settle 8] [--out file.json] [--profile] [--worst 8]
+//        [--settle 8] [--out file.json] [--profile] [--worst 8] [--gc] [--alloc] [--alloc-raw 1]
 //
 // Scenarios:
 //   fly      the survey (survey=1): fly mode high over the chart; climb 3 s, look up to 10° down, then fly forward
@@ -28,11 +28,15 @@
 // machine with a card). Judge the CPU side with `js`, `longTasks`, `uploads` and the counts.
 // --profile: a sampled CPU profile per scenario (function names need an unminified build: `--minify false`); the
 // worst frames' JS by function is printed and kept in the JSON.
+// --gc (Tiles 5): every garbage collection pause on the main thread in the window (tools/lib/gc-trace.mjs), with how
+// much of each worst frame and of each animation frame's task was a pause. --alloc (Tiles 5): a sampled allocation
+// profile over the window (bytes allocated by function, objects since collected included; unminified build for names).
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
+import { GC_CATEGORIES, gcSummary, isGcPause, mainThreadPauses } from './lib/gc-trace.mjs';
 import { parseArgs, ROOT } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
@@ -74,16 +78,21 @@ await new Promise((resolve, reject) => {
  * time (`tdur`: what the thread ran, not the time it waited on the GPU process: with SwiftShader a frame's wall time in
  * JS includes waits on software drawing), its tasks, and each thread's own time.
  */
-async function startTrace(cdp) {
-  const threads = new Map(), procs = new Map(), events = [];
+async function startTrace(cdp, gc = false) {
+  const threads = new Map(), procs = new Map(), events = [], pauses = [];
+  // The page's clock against the trace's: console.timeStamp('fs-sync') at a known performance.now().
+  let syncTs = null;
   cdp.on('Tracing.dataCollected', (e) => {
     for (const ev of e.value) {
       if (ev.ph === 'M' && ev.name === 'thread_name') threads.set(`${ev.pid}:${ev.tid}`, ev.args?.name);
       else if (ev.ph === 'M' && ev.name === 'process_name') procs.set(ev.pid, ev.args?.name);
       else if (ev.ph === 'X' && (ev.name === 'FireAnimationFrame' || ev.name === 'RunTask' || ev.name === 'ThreadControllerImpl::RunTask' || ev.name === 'ThreadPool_RunTask')) events.push(ev);
+      else if (gc && isGcPause(ev)) pauses.push(ev);
+      else if (ev.name === 'TimeStamp' && ev.args?.data?.message === 'fs-sync') syncTs = ev.ts / 1000;
     }
   });
-  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', '__metadata'], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
+  const cats = ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', '__metadata', ...(gc ? GC_CATEGORIES : [])];
+  await cdp.send('Tracing.start', { traceConfig: { includedCategories: [...new Set(cats)], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
   return {
     async stop() {
       const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
@@ -108,7 +117,7 @@ async function startTrace(cdp) {
           } else hi = m - 1;
         }
         const key = at >= 0 && ev.ts <= outer[at].ts + (outer[at].dur ?? 0) ? at : `x${ev.ts}`;
-        const g = groups.get(key) ?? { ts: ev.ts / 1000, cpu: 0, wall: 0 };
+        const g = groups.get(key) ?? { ts: ev.ts / 1000, cpu: 0, wall: 0, task: typeof key === 'number' ? [outer[key].ts / 1000, (outer[key].ts + (outer[key].dur ?? 0)) / 1000] : [ev.ts / 1000, (ev.ts + (ev.dur ?? 0)) / 1000] };
         g.cpu += (ev.tdur ?? 0) / 1000;
         g.wall += (ev.dur ?? 0) / 1000;
         groups.set(key, g);
@@ -131,7 +140,8 @@ async function startTrace(cdp) {
       }
       const span = Math.max(1e-3, (last - first) / 1e6);
       const threadsMsPerS = Object.fromEntries([...by].sort((a, b) => b[1].cpu - a[1].cpu).slice(0, 8).map(([k, b]) => [k, { cpu: Math.round(b.cpu / span), wall: Math.round(b.wall / span), tasksOver25: b.long }]));
-      return { raf, threadsMsPerS };
+      const gcPauses = gc ? mainThreadPauses(pauses, threads) : null;
+      return { raf, threadsMsPerS, gcPauses, syncTs };
     },
   };
 }
@@ -424,9 +434,15 @@ try {
         await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
         await cdp.send('Profiler.start');
       }
-      const trace = await startTrace(cdp);
+      if (flags.alloc) {
+        await cdp.send('HeapProfiler.enable');
+        await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+      }
+      const trace = await startTrace(cdp, Boolean(flags.gc));
       await page.evaluate(() => {
         const f = window.__fs;
+        f.syncAt = performance.now();
+        console.timeStamp('fs-sync');
         f.close();
         f.frames.length = 0;
         f.long.length = 0;
@@ -442,12 +458,18 @@ try {
         f.sample();
         f.on = false;
         f.close();
-        return { t0: f.t0, frames: f.frames, long: f.long, samples: f.samples, texBy: f.texBy, quality: window.__lc.view.quality?.()?.level ?? null };
+        return { t0: f.t0, syncAt: f.syncAt, frames: f.frames, long: f.long, samples: f.samples, texBy: f.texBy, quality: window.__lc.view.quality?.()?.level ?? null };
       });
       const tr = await trace.stop();
       const profile = flags.profile ? (await cdp.send('Profiler.stop')).profile : null;
+      const alloc = flags.alloc ? (await cdp.send('HeapProfiler.stopSampling')).profile : null;
       await ctx.close();
       const r = summarise(name, dpr, got, tr, profile);
+      if (alloc) r.alloc = allocTop(alloc, got.frames.filter((f) => f.gap > 0).length);
+      // --alloc-raw: the whole sampled allocation tree beside --out, for a look below a function.
+      if (alloc && flags['alloc-raw'] && flags.out) fs.writeFileSync(path.resolve(String(flags.out)).replace(/\.json$/, `.alloc-${name}-${dpr}.json`), JSON.stringify(alloc));
+      if (r.gc) console.log(`[frame-stutter] ${name} ×${dpr} ${r.gc.line}`);
+      if (r.alloc) console.log(`[frame-stutter] ${name} ×${dpr} alloc ${r.alloc.totalMB} MB, ${r.alloc.kbPerFrame} KB a frame; top: ${r.alloc.self.slice(0, 8).map(([k, kb]) => `${k} ${kb}`).join(', ')}`);
       r.errors = errors.slice(0, 3);
       results.push(r);
       console.log(JSON.stringify(r.summary));
@@ -523,7 +545,51 @@ function summarise(name, dpr, got, tr, profile) {
   const texBy = Object.fromEntries(Object.entries(got.texBy).sort((a, b) => b[1].kb - a[1].kb).slice(0, 8).map(([k, v]) => [k, { n: v.n, kb: Math.round(v.kb) }]));
   const r = { summary, worst, heaviest, texBy, samples: got.samples.map((x) => ({ ...x, t: r1((x.t - got.t0) / 1000), cost: r1(x.cost) })) };
   if (profile) r.profile = profileFrames(profile);
+  if (tr.gcPauses) {
+    const ps = tr.gcPauses;
+    // Trace clock (ms) of a page time: the sync stamp's offset.
+    const off = tr.syncTs !== null && got.syncAt !== undefined ? tr.syncTs - got.syncAt : null;
+    const inside = (a, b) => ps.reduce((acc, p) => acc + Math.max(0, Math.min(b, p.at + p.ms) - Math.max(a, p.at)), 0);
+    const total = ps.reduce((a, p) => a + p.ms, 0);
+    // Pause time inside the animation frames' tasks, and in the worst frames by JS (trace) and by gap (page clock).
+    const rafGc = cpuFrames.map((f) => inside(f.task[0], f.task[1]));
+    const worstJs = cpuFrames.map((f, i) => ({ cpu: f.cpu, gc: rafGc[i] })).sort((a, b) => b.cpu - a.cpu).slice(0, worstN);
+    const worstGap = off === null ? null : [...fr].sort((a, b) => b.gap - a.gap).slice(0, worstN).map((f) => ({ gap: r1(f.gap), gc: r1(inside(f.t - f.gap + off, f.t + off)) }));
+    r.gc = {
+      line: gcSummary(ps),
+      n: ps.length,
+      totalMs: r1(total),
+      max: r1(Math.max(0, ...ps.map((p) => p.ms))),
+      over10: ps.filter((p) => p.ms > 10).length,
+      inRafMs: r1(rafGc.reduce((a, b) => a + b, 0)),
+      rafWithGc: rafGc.filter((x) => x > 0).length,
+      rafGcMax: r1(Math.max(0, ...rafGc)),
+      worstJs: worstJs.map((w) => ({ cpu: r1(w.cpu), gc: r1(w.gc) })),
+      worstGap,
+      pauses: ps.map((p) => ({ name: p.name, at: r1(p.at - (tr.syncTs ?? ps[0]?.at ?? 0)), ms: r1(p.ms) })),
+    };
+    summary.gc = { n: r.gc.n, totalMs: r.gc.totalMs, max: r.gc.max, over10: r.gc.over10, inRafMs: r.gc.inRafMs, rafGcMax: r.gc.rafGcMax, worstGapGc: worstGap?.map((w) => w.gc) ?? null };
+  }
   return r;
+}
+
+/** A sampled allocation profile: bytes allocated by function (self, and with callees), top 60, and the total. */
+function allocTop(profile, frames) {
+  const self = new Map(), incl = new Map();
+  let total = 0;
+  const nm = (c) => `${c.functionName || '(anon)'}${c.url ? `@${path.basename(c.url).replace(/-[\w-]{8}\.js$/, '')}:${c.lineNumber + 1}` : ''}`;
+  const walk = (n, stack) => {
+    const k = nm(n.callFrame);
+    const size = n.selfSize ?? 0;
+    total += size;
+    self.set(k, (self.get(k) ?? 0) + size);
+    const here = stack.includes(k) ? stack : [...stack, k];
+    for (const s of here) incl.set(s, (incl.get(s) ?? 0) + size);
+    for (const c of n.children ?? []) walk(c, here);
+  };
+  walk(profile.head, []);
+  const top = (m) => [...m].filter(([k]) => !/^\((root|anon)\)$/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([k, b]) => [k, Math.round(b / 1024)]);
+  return { totalMB: r1(total / 1048576), kbPerFrame: Math.round(total / 1024 / Math.max(1, frames)), self: top(self), incl: top(incl) };
 }
 
 /**

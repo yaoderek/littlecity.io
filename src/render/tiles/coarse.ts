@@ -22,6 +22,8 @@ import { terraceGrass } from '@/style/terrain';
 const FOOT = SEA_Y - 0.3;
 /** The silhouettes' ink ids (../stream.ts silhouetteOf builds with `ink: 'far'`). */
 const FAR_INK = new MeshBuilder({ ink: 'far' });
+/** (Tiles 5) The coarse tiles' builder, reset for each (MeshBuilder.reset: its arrays grow once). */
+const COARSE_BUILDER = new MeshBuilder({ ink: 'terrain' });
 
 export interface CoarseTile {
   mesh: MeshData;
@@ -35,7 +37,7 @@ export interface CoarseTile {
  */
 export function coarseTile(x0: number, z0: number, side: number, step: number, terrain: Terrain, structures: readonly Structure[]): CoarseTile {
   // Inks as the far drawing's: the land and the sea in the terrain's, the pieces in the silhouettes' (ids are hashes).
-  const b = new MeshBuilder({ ink: 'terrain' });
+  const b = COARSE_BUILDER.reset();
   const xEnd = Math.min(SIZE_X, x0 + side), zEnd = Math.min(SIZE_Z, z0 + side);
   const W = Math.ceil((xEnd - x0) / step), D = Math.ceil((zEnd - z0) / step);
   let rough = false;

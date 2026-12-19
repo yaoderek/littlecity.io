@@ -336,7 +336,8 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
   const mapView = (): MapView => {
     const e = uniforms.uEye!.value as THREE.Vector3, r = uniforms.uRight!.value as THREE.Vector3, u = uniforms.uUp!.value as THREE.Vector3, f = uniforms.uForward!.value as THREE.Vector3;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    for (let c = 0; c < 4; c++) {
+      const a = c & 1 ? 1 : -1, b = c & 2 ? 1 : -1;
       const px = e.x + r.x * a + u.x * b, py = e.y + r.y * a + u.y * b, pz = e.z + r.z * a + u.z * b;
       const t = (SEA_Y - py) / Math.min(f.y, -1e-4);
       const hx = px + f.x * t, hz = pz + f.z * t;
@@ -347,6 +348,8 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     }
     return { x0, z0, x1, z1, css: (uniforms.uCss!.value as number) || 1 };
   };
+  /** (Tiles 5) The views the wanted tiles were last worked out for: how many, then x0, z0, x1, z1, css each. */
+  const lastViews = new Float64Array(11);
   /** The tiles the views shown lately want; posted to the painter when they change. */
   const rewant = (now: number): void => {
     if (!pyr) return;
@@ -355,6 +358,20 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     if (views.look && now - views.lookAt < LOOK_KEEP) vs.push(views.look);
     // (No view: what was wanted last stays wanted, and held.)
     if (vs.length === 0 && wanted.length > 0) return;
+    // (Tiles 5) The same views as last time want the same tiles: not worked out (and joined into a string) again
+    // every frame the map stands still.
+    let same = wantedSig !== '' && lastViews[0] === vs.length;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i]!, o = 1 + i * 5;
+      if (lastViews[o] !== v.x0 || lastViews[o + 1] !== v.z0 || lastViews[o + 2] !== v.x1 || lastViews[o + 3] !== v.z1 || lastViews[o + 4] !== v.css) same = false;
+      lastViews[o] = v.x0;
+      lastViews[o + 1] = v.z0;
+      lastViews[o + 2] = v.x1;
+      lastViews[o + 3] = v.z1;
+      lastViews[o + 4] = v.css;
+    }
+    lastViews[0] = vs.length;
+    if (same) return;
     const next = wantedTiles(pyr, vs, LAYERS - 8);
     const sig = next.join(',');
     if (sig === wantedSig) return;

@@ -3,6 +3,8 @@
 // LRU over a memory budget. Eviction never takes a tile drawn this frame, the ancestor that stands in for a drawn
 // region, or a tile the caller keeps (the root). Pure: the view frees the geometry in `onEvict`.
 
+import { sortIndicesBy } from './sort';
+
 /** A tile's state. `stale`: built from an old picture of the world; it keeps drawing until its rebuild is in. */
 export const TILE = { absent: 0, queued: 1, building: 2, ready: 3, stale: 4 } as const;
 export type TileState = (typeof TILE)[keyof typeof TILE];
@@ -108,16 +110,20 @@ export class TileCache {
    */
   evict(budget: number, frame: number, onEvict: (key: number) => void, keep?: (key: number) => boolean): number {
     if (this.held <= budget) return 0;
-    const order: number[] = [];
+    // (Tiles 5) Over budget with nothing it may let go (every tile drawn, pinned or kept) it is asked again every frame:
+    // the candidates go into arrays made once, sorted without making any (it was an array and a sort a frame).
+    const order = (this.order ??= new Int32Array(this.total)), spare = (this.spare ??= new Int32Array(this.total));
+    let n = 0;
     for (let i = 0; i < this.total; i++) {
       if (this.state[i]! < TILE.ready || this.used[i] === frame || this.pinned[i] === frame) continue;
       if (keep && keep(this.keys[i]!)) continue;
-      order.push(i);
+      order[n++] = i;
     }
-    order.sort((a, b) => this.used[a]! - this.used[b]!);
+    const sorted = sortIndicesBy(order, n, this.used, spare);
     let freed = 0;
-    for (const i of order) {
+    for (let j = 0; j < n; j++) {
       if (this.held <= budget) break;
+      const i = sorted[j]!;
       const k = this.keys[i]!, b = this.bytes[i]!;
       this.drop(k);
       freed += b;
@@ -126,4 +132,6 @@ export class TileCache {
     }
     return freed;
   }
+  private order: Int32Array | null = null;
+  private spare: Int32Array | null = null;
 }

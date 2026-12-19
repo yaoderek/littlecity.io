@@ -109,10 +109,15 @@ export function wantedTiles(p: Pyramid, views: readonly MapView[], budget: numbe
       for (let tz = z0; tz < z1; tz++) {
         for (let tx = x0; tx < x1; tx++) {
           for (let k = tileKey(d, tx, tz); keyDepth(k) > 0; k = parentOf(k)) {
-            for (const c of childrenOf(parentOf(k))) {
-              if (!tileRect(p, c)) continue;
-              const cs = spanAt(p, keyDepth(c));
-              const dd = Math.hypot((keyX(c) + 0.5) * cs - mx, (keyZ(c) + 0.5) * cs - mz);
+            // (Tiles 5) The four siblings worked out in place: childrenOf's and tileRect's arrays, a pair of them for
+            // every tile on every way down, were most of what the map made a frame while it moved.
+            const cd = keyDepth(k), cs = spanAt(p, cd), bx = keyX(k) & ~1, bz = keyZ(k) & ~1;
+            for (let j = 0; j < 4; j++) {
+              const cx = bx + (j & 1), cz = bz + (j >> 1);
+              if (cx * cs >= p.size || cz * cs >= p.size) continue;
+              const c = tileKey(cd, cx, cz);
+              const ex = (cx + 0.5) * cs - mx, ez = (cz + 0.5) * cs - mz;
+              const dd = Math.sqrt(ex * ex + ez * ez);
               const was = dist.get(c);
               if (was === undefined || dd < was) dist.set(c, dd);
             }

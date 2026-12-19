@@ -14,6 +14,34 @@ const CATEGORIES = ['devtools.timeline', 'v8', 'disabled-by-default-v8.gc', 'bli
 const PAUSES = new Set(['MinorGC', 'MajorGC', 'V8.GCIncrementalMarking', 'V8.GCIncrementalMarkingStart', 'V8.GCIncrementalMarkingFinalize', 'V8.GCFinalizeMC', 'V8.GCScavenger', 'V8.GC_MC_COMPLETE_SWEEPING', 'V8.GCCompactor', 'BlinkGC.AtomicPhase', 'V8.GC_MINOR_MC']);
 const OUTER = new Set(['MinorGC', 'MajorGC']);
 
+/** The trace categories the pauses come in (for a caller that runs its own trace: frame-stutter's --gc). */
+export const GC_CATEGORIES = CATEGORIES;
+/** Whether a trace event is one of the main thread's pauses (complete events only). */
+export const isGcPause = (ev) => ev.ph === 'X' && PAUSES.has(ev.name);
+
+/**
+ * The pauses on the page's main thread from collected pause events, `threads` the trace's thread names
+ * ("pid:tid" → name): [{ name, at (ms, trace clock), ms }], a pause nested in another counted once.
+ */
+export function mainThreadPauses(events, threads) {
+  const byThread = new Map();
+  for (const ev of events) byThread.set(`${ev.pid}:${ev.tid}`, (byThread.get(`${ev.pid}:${ev.tid}`) ?? 0) + 1);
+  // The page's main thread is the renderer's CrRendererMain (workers collect on their own threads).
+  const named = [...threads].filter(([, n]) => n === 'CrRendererMain').map(([k]) => k);
+  const main = named.sort((a, b) => (byThread.get(b) ?? 0) - (byThread.get(a) ?? 0))[0] ?? [...byThread].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (process.env.GC_DEBUG) console.log('gc threads:', [...byThread].map(([k, n]) => `${threads.get(k) ?? '?'} ${k} ${n}`).join(', '), 'main', main);
+  const mine = events.filter((ev) => `${ev.pid}:${ev.tid}` === main).sort((a, b) => a.ts - b.ts);
+  // A pause nested inside another (the scavenger inside MinorGC) is counted once, by the outer event.
+  const out = [];
+  let end = -1;
+  for (const ev of mine) {
+    if (ev.ts < end) continue;
+    out.push({ name: ev.name, at: ev.ts / 1000, ms: (ev.dur ?? 0) / 1000 });
+    end = ev.ts + (ev.dur ?? 0);
+  }
+  return out;
+}
+
 export async function startGcTrace(cdp) {
   const events = [];
   const threads = new Map();
@@ -21,7 +49,7 @@ export async function startGcTrace(cdp) {
   cdp.on('Tracing.dataCollected', (e) => {
     for (const ev of e.value) {
       if (ev.ph === 'M' && ev.name === 'thread_name') threads.set(`${ev.pid}:${ev.tid}`, ev.args?.name);
-      if (ev.ph === "X" && PAUSES.has(ev.name)) events.push(ev);
+      if (isGcPause(ev)) events.push(ev);
       if (process.env.GC_DEBUG && /GC/.test(ev.name)) names.set(`${ev.name} ${ev.ph}`, (names.get(`${ev.name} ${ev.ph}`) ?? 0) + 1);
     }
   });
@@ -31,23 +59,8 @@ export async function startGcTrace(cdp) {
       const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
       await cdp.send('Tracing.end');
       await done;
-      // The page's main thread is the one with the most pauses (workers collect on their own threads).
-      const byThread = new Map();
-      for (const ev of events) byThread.set(`${ev.pid}:${ev.tid}`, (byThread.get(`${ev.pid}:${ev.tid}`) ?? 0) + 1);
-      // The page's main thread is the renderer's CrRendererMain (workers collect on their own threads).
-      const named = [...threads].filter(([, n]) => n === 'CrRendererMain').map(([k]) => k);
-      const main = named.sort((a, b) => (byThread.get(b) ?? 0) - (byThread.get(a) ?? 0))[0] ?? [...byThread].sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (process.env.GC_DEBUG) console.log('gc threads:', [...byThread].map(([k, n]) => `${threads.get(k) ?? '?'} ${k} ${n}`).join(', '), 'main', main, [...names].join(' '));
-      const mine = events.filter((ev) => `${ev.pid}:${ev.tid}` === main).sort((a, b) => a.ts - b.ts);
-      // A pause nested inside another (the scavenger inside MinorGC) is counted once, by the outer event.
-      const out = [];
-      let end = -1;
-      for (const ev of mine) {
-        if (ev.ts < end) continue;
-        out.push({ name: ev.name, at: ev.ts / 1000, ms: (ev.dur ?? 0) / 1000 });
-        end = ev.ts + (ev.dur ?? 0);
-      }
-      return out;
+      if (process.env.GC_DEBUG) console.log('gc events:', [...names].join(' '));
+      return mainThreadPauses(events, threads);
     },
   };
 }

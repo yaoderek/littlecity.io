@@ -27,6 +27,8 @@ export interface Arrived extends TileResult {
 export class TileWorkers {
   private readonly workers: Worker[] = [];
   private readonly load: number[] = [];
+  /** (Tiles 5) The transfer list of a job's post, one array reused. */
+  private readonly transfer: ArrayBuffer[] = [];
   /** Results in, oldest first, for the view to upload (`take`). */
   readonly done: Arrived[] = [];
   private terrain: Terrain | null = null;
@@ -134,7 +136,13 @@ export class TileWorkers {
     if (best < 0) return false;
     this.load[best]!++;
     this.posted++;
-    this.workers[best]!.postMessage({ t: 'job', job } satisfies ToWorker);
+    // (Tiles 5) The structures' arrays handed over, not copied (made for this job alone; the shared empty one has no
+    // bytes and stays).
+    const tr = this.transfer;
+    tr.length = 0;
+    if (job.structures.meta.byteLength > 0) tr.push(job.structures.meta.buffer as ArrayBuffer);
+    if (job.structures.keys.byteLength > 0) tr.push(job.structures.keys.buffer as ArrayBuffer);
+    this.workers[best]!.postMessage({ t: 'job', job } satisfies ToWorker, tr);
     return true;
   }
 

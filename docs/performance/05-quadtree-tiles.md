@@ -11,6 +11,7 @@
 - T2 · meshing in a pool of 4 workers (`efbc34d`; coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
 - T3 · RDP vector tiles at levels 3 and 4, built in the workers (fly: 29% fewer draw calls, 16% fewer triangles; 0 holes; no frame-time gain claimed): [slices/tiles-T3-rdp-vector-tiles.md](slices/tiles-T3-rdp-vector-tiles.md)
 - T4 · image tiles (`8e511d4`): the map as a 256² mip pyramid painted in the worker, a texture array and a 16 × 16 indirection (map and zoom: worst frame 8–21 s → 0.4–0.5 s, texture traffic 134–168 → 50–78 MB; near view unchanged): [slices/tiles-T4-image-tiles.md](slices/tiles-T4-image-tiles.md)
+- T5 · allocation and GC audit (`frame-stutter --gc --alloc`; the stream and tile path's garbage 63–287 → 5–18 KB a frame; the page's 6–8 MB a frame and its GC pauses unchanged, so no frame-time gain claimed): [slices/tiles-T5-gc-audit.md](slices/tiles-T5-gc-audit.md)
 
 | Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
 |---|---|---|---|---|
@@ -22,6 +23,8 @@
 | T3 (×3) | 52.7 / 307 | 460 | 277 | 0 |
 | T3 (×2, T4's runs) | 30.9, 30.6 / 109, 112 | 460, 466 | 213 | 0 |
 | T4 (×2) | 32.8, 34.0 / 115, 70 | 471 | 208, 220 | 0 |
+| T4 (×2, T5's runs) | 27.7, 29.1 / 114, 111 | 471, 472 | 209, 200 | 0 |
+| T5 (×2) | 28.7, 26.6 / 97, 90 | 457, 470 | 215, 200 | 0 |
 
 | Slice | map worst frame (ms) | zoom worst frame (ms) | map / zoom texture MB |
 |---|---|---|---|
@@ -60,6 +63,8 @@
 - Nothing goes up before the map or the helm's chart first asks, because the array's first clear costs seconds under SwiftShader.
 - Levels 5–6 are not drawn in the 3D view: the far root stays T3's vector blocks, and past the widest 3D zoom the view is the map. Details are in the T4 record.
 
+**Where T5 changed the design (§5, unit 5), and why.** The design expected the GC audit to clear the worst frames of GC pauses. The measurement says the stream and tile path made only 3–5% of the page's garbage, and now makes about 0.3%. The pauses that remain in the worst frames (20–240 ms on this VM) come from the other 95%: districts, life, the rules, the dressing and fly's solid map. That is Platform 31 §2's work, and the allocators are listed in the T5 record. `frame-stutter` now measures both (`--gc`: pauses and the GC inside each worst frame; `--alloc`: bytes by function).
+
 ## 1 · The measuring tool
 
 `tools/frame-stutter.mjs` runs the **built** game under `vite preview` on its own port (default 5401). It uses seed 7, `opening=0` and a 1280 × 793 viewport, at device pixel ratio 1 and 2. Each scenario runs on a fresh page and waits for the loader and then 8 s before measuring.
@@ -76,6 +81,7 @@ What it records:
 - **Per frame.** The `requestAnimationFrame` gap. JS time inside the animation-frame callbacks, both as the main thread's own CPU time (Chrome trace, `FireAnimationFrame` grouped by the task round them: `js`) and as wall time (`jsWall`). WebGL draw calls and triangles. Uploads: `bufferData` and `bufferSubData` calls and bytes, plus texture uploads by region size (`texBy`). `readPixels` and synchronous queries. The calls are counted by wrapping `WebGL2RenderingContext.prototype` before the game loads.
 - **Per scenario.** Long tasks (`PerformanceObserver`). Each thread's own CPU time per second (trace). The view's stream counters from `window.__lc.view.stats()`, sampled twice a second: chunks brought in, sent back and snapped; far and chunk pool vertices; zoom; map state. The sample's own cost is recorded and is not counted in `js`. The worst frames by gap, and the frames that sent the most bytes to the card, are listed with their uploads and the stream activity around them.
 - **`--profile`.** A sampled CPU profile: the frames' JS by function overall, over frames above 6 ms, and over spike frames (JS above three times the median). It needs an unminified build (`--minify false`).
+- **`--gc`, `--alloc`, `--alloc-raw 1`** (T5). Every GC pause on the main thread (`tools/lib/gc-trace.mjs`) and how much of each worst frame was a pause. A sampled allocation profile by function, and its whole tree beside `--out`. Names need an unminified build.
 
 **This VM has no GPU, so read the numbers carefully.** Headless Chromium draws WebGL with SwiftShader (ANGLE on Vulkan, `SwiftShader Device (Subzero)`). Measured here before the tool was finished: one frame of the home view took **1.5 to 6 s**, whatever the quality level. The `ground` pass took 1.76 s and the `town` pass 1.48 s (the view's own `profileLive`). Mesa's llvmpipe (`--use-angle=vulkan` with lavapipe) was no better at about 2.5 s a frame. So by default the tool runs with **`--nodraw`**: every draw call is counted (draws, triangles) and then not made. Every upload, program, state change and line of the game's JS still runs, so the frame gaps are the CPU's own. `--draw` draws normally, for a machine with a card. The quality level is pinned to the roughest (`quality=5` at ×1, `4` at ×2), because the governor is off under automation. That affects pixel work only: the stream is driven by CSS pixels.
 

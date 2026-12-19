@@ -28,26 +28,28 @@ export interface PackedStructures {
 const META = 5;
 
 export function packStructures(list: readonly Structure[]): PackedStructures {
+  // (Tiles 5) Plain loops and a list of kinds (a handful): the forEach's callback, its iterators and a Map were most of
+  // what posting a tile made on the main thread.
   let n = 0;
-  for (const s of list) n += s.cells.length + s.edges.length;
+  for (let i = 0; i < list.length; i++) n += list[i]!.cells.length + list[i]!.edges.length;
   const meta = new Float64Array(list.length * META), keys = new Int32Array(n), kinds: string[] = [];
-  const kindAt = new Map<string, number>();
   let at = 0;
-  list.forEach((s, i) => {
-    let k = kindAt.get(s.kind);
-    if (k === undefined) {
-      kindAt.set(s.kind, (k = kinds.length));
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i]!;
+    let k = kinds.indexOf(s.kind);
+    if (k < 0) {
+      k = kinds.length;
       kinds.push(s.kind);
     }
-    const o = i * META;
+    const o = i * META, cells = s.cells, edges = s.edges;
     meta[o] = s.id;
     meta[o + 1] = k;
     meta[o + 2] = s.color;
-    meta[o + 3] = s.cells.length;
-    meta[o + 4] = s.edges.length;
-    for (const c of s.cells) keys[at++] = c;
-    for (const e of s.edges) keys[at++] = e;
-  });
+    meta[o + 3] = cells.length;
+    meta[o + 4] = edges.length;
+    for (let j = 0; j < cells.length; j++) keys[at++] = cells[j]!;
+    for (let j = 0; j < edges.length; j++) keys[at++] = edges[j]!;
+  }
   return { meta, keys, kinds };
 }
 

@@ -37,9 +37,12 @@ export interface VectorLand {
   retried: number;
 }
 
+/** (Tiles 5) The vector tiles' builders, reset for each (MeshBuilder.reset: their arrays grow once). */
+const LAND_BUILDER = new MeshBuilder({ ink: 'terrain' }), PIECES_BUILDER = new MeshBuilder({ ink: 'far' });
+
 /** The land and the sea of the square [x0, x0 + side) × [z0, z0 + side) (clipped to the chart), its outlines simplified to `tol` columns. */
 export function vectorLand(x0: number, z0: number, side: number, tol: number, terrain: Terrain): VectorLand {
-  const b = new MeshBuilder({ ink: 'terrain' });
+  const b = LAND_BUILDER.reset();
   const xEnd = Math.min(SIZE_X, x0 + side), zEnd = Math.min(SIZE_Z, z0 + side);
   const onBorder = (x: number, z: number): boolean => x === x0 || x === xEnd || z === z0 || z === zEnd;
   // Both ends on one border line: the border's own cliffs are drawn below, column by column.
@@ -170,7 +173,7 @@ export function vectorPieces(x0: number, z0: number, side: number, step: number,
       const y = terrain.height[columnIndex(x, z)]! * CELL_H;
       if (y > top[i]!) top[i] = y;
     }
-  const b = new MeshBuilder({ ink: 'far' });
+  const b = PIECES_BUILDER.reset();
   const any = pieceBoxes(b, x0, z0, xEnd, zEnd, step, structures, (i) => top[i]!);
   const mesh = b.build();
   return { mesh: mesh.position.length > 0 ? mesh : null, error: any ? (step - 1) * Math.SQRT2 : 0 };
