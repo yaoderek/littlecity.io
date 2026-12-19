@@ -1292,7 +1292,8 @@ export function createGuide(o: {
           // under the note, and the tap meant for it fell on the note. The note goes above the square.
           if (ghost.style.display !== 'none') {
             const nh = note.offsetHeight || 50;
-            for (const s of [square, square2, square3]) {
+            // (Sea 34) Every pale square the guide draws: a part's squares too (the yard's next part, the orchard).
+            for (const s of [square, square2, square3, ...partSquares]) {
               if (s.style.display === 'none' || !s.getAttribute('points')) continue;
               const r = s.getBoundingClientRect();
               if (r.height > 0 && r.bottom > top - 8 - nh && r.top < top && r.left < hr.left + hr.width / 2 + half && r.right > hr.left + hr.width / 2 - half) top = Math.min(top, r.top - 4);

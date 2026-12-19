@@ -478,14 +478,17 @@ export function layBeach(
   };
 }
 
-/** What the opening view looks at: the wreck, its strewn things and the fire, framed together. */
-export function openingFocus(b: Beach): {
+/**
+ * What the opening view looks at: the wreck, its strewn things and the fire, framed together, and any `also` (Sea 34:
+ * the guide's first roof square, a column's middle).
+ */
+export function openingFocus(b: Beach, also: readonly P2[] = []): {
   x: number;
   z: number;
   across: number;
 } {
-  const xs = [b.wreck.x, b.fire.x, ...b.pile.map((p) => p.at.x)],
-    zs = [b.wreck.z, b.fire.z, ...b.pile.map((p) => p.at.z)];
+  const xs = [b.wreck.x, b.fire.x, ...b.pile.map((p) => p.at.x), ...also.map((p) => p.x)],
+    zs = [b.wreck.z, b.fire.z, ...b.pile.map((p) => p.at.z), ...also.map((p) => p.z)];
   const x0 = Math.min(...xs),
     x1 = Math.max(...xs),
     z0 = Math.min(...zs),

@@ -838,12 +838,27 @@ function guideSource(boot: LightsBoot, run: LightsRun): GuideSource {
     wreck: () => (wreck ??= L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck ?? null),
   };
 }
-/** Empire: where the wreck, its cargo and the fire lie (src/life/lights/beach.ts, as the town lays them). */
+/**
+ * Empire: where the wreck, its cargo and the fire lie (src/life/lights/beach.ts, as the town lays them), and (Sea 34)
+ * the guide's first roof square beside the fire (src/ui/lights/guide/spot.ts, the guide's own search).
+ */
 let landfallAt: { x: number; z: number } | null = null;
 function landfallFocus(boot: LightsBoot): { x: number; z: number } {
-  landfallAt ??= L!.openingFocus(L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed));
+  if (landfallAt) return landfallAt;
+  const beach = L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed);
+  const h = boot.terrain.height, size = boot.plan.size;
+  const level = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 0 : (h[x + z * size] ?? 0));
+  const taken = new Set<number>();
+  for (const k of boot.world.blocks.keys()) taken.add(keyX(k) + keyZ(k) * size);
+  const roof = L!.roofSpot({ fire: beach.fire, wreck: beach.wreck, level, free: (x, z) => !taken.has(x + z * size) });
+  landfallAt = L!.openingFocus(beach, roof ? [{ x: roof.x + 0.5, z: roof.z + 0.5 }] : []);
   return landfallAt;
 }
+/**
+ * (Sea 34) How close the opening stands over the landfall: Derek found the old view (2.7 asked, drawn back to 1.5 by the
+ * tall tops) too far out to see where the first house goes. Fitted tops no longer draw it back.
+ */
+const LANDFALL_ZOOM = 2.1;
 /** (World 15) Empire: columns from the home view's middle within which a tall top is fitted into it. */
 const HOME_TOPS = 96;
 /** The whole-island view a new island opens on (Escape with nothing open glides back to it). */
@@ -855,7 +870,7 @@ function homeCamera(): CameraPose {
   // of it is well across the screen (art-1 fix 1); later, the island's view over the fire.
   const landfall = lightsBoot && (lightsRun ? lightsRun.empire.chapter <= 1 : lightsBoot.fresh) ? landfallFocus(lightsBoot) : null;
   const c = landfall
-    ? { ...opening, zoom: 2.7, target: [landfall.x, 1, landfall.z] as [number, number, number] }
+    ? { ...opening, zoom: LANDFALL_ZOOM, target: [landfall.x, 1, landfall.z] as [number, number, number] }
     : fire
     ? { ...opening, zoom: 1.8, target: [fire.x + 0.5, 1, fire.z + 0.5] as [number, number, number] }
     : land
@@ -864,13 +879,15 @@ function homeCamera(): CameraPose {
   // A phone held upright: pull back so the island's width fits the screen.
   // Empire (art-1 fix 15): the lit clearing round the fire, some 31 columns across, fits the width.
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-  const home = aspect < 1 ? { ...c, zoom: fire ? Math.min(c.zoom, 1.55 * aspect) : Math.max(0.7, c.zoom * Math.min(1, aspect * 1.05)) } : c;
+  // (Sea 34) The landfall on a phone 1.4 times closer than that, as on a wide screen: the first house's square readable.
+  const home = aspect < 1 ? { ...c, zoom: fire ? Math.min(c.zoom, (landfall ? 2.17 : 1.55) * aspect) : Math.max(0.7, c.zoom * Math.min(1, aspect * 1.05)) } : c;
   // A town taller than the old 32 storeys: drawn back and lifted until its tops are in the picture too.
   // (World 15) Empire: only the tops round home count. With home in the chart's middle, a wonder far up the screen
   // (the Drowned Cathedral, Babel) drew the view out to the widest zoom, the island a speck under the mist.
   const near = (c: number): boolean => Math.abs(keyX(c) - home.target[0]) < HOME_TOPS && Math.abs(keyZ(c) - home.target[2]) < HOME_TOPS;
   const cells = lightsBoot ? [...game.world.blocks.keys()].filter(near) : game.world.blocks.keys();
-  return isTall(game.world) ? fitTops(home, columnTops(cells), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
+  // (Sea 34) Not the landfall: what it looks at is the strand, and a tall top behind it drew the view out and down.
+  return isTall(game.world) && !landfall ? fitTops(home, columnTops(cells), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
 }
 view.setCamera(scenarioCamera ?? homeCamera());
 
