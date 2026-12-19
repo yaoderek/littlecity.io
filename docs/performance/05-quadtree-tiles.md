@@ -10,6 +10,7 @@
 - T1 · quadtree core (`00882ce`; levels 0, 2, 4 on the main thread; 0 holes): [slices/tiles-T1-quadtree-core.md](slices/tiles-T1-quadtree-core.md)
 - T2 · meshing in a pool of 4 workers (`efbc34d`; coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
 - T3 · RDP vector tiles at levels 3 and 4, built in the workers (fly: 29% fewer draw calls, 16% fewer triangles; 0 holes; no frame-time gain claimed): [slices/tiles-T3-rdp-vector-tiles.md](slices/tiles-T3-rdp-vector-tiles.md)
+- T4 · image tiles: the map as a 256² mip pyramid painted in the worker, a texture array and a 16 × 16 indirection (map and zoom: worst frame 8–21 s → 0.4–0.5 s, texture traffic 134–168 → 50–78 MB; near view unchanged): [slices/tiles-T4-image-tiles.md](slices/tiles-T4-image-tiles.md)
 
 | Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
 |---|---|---|---|---|
@@ -19,8 +20,16 @@
 | T2 (×3) | 51.7 / 321 | 539 | 382 | 0 |
 | T2 (×5, T3's runs) | 52.8 / 246 | 548 | 388 | 0 |
 | T3 (×3) | 52.7 / 307 | 460 | 277 | 0 |
+| T3 (×2, T4's runs) | 30.9, 30.6 / 109, 112 | 460, 466 | 213 | 0 |
+| T4 (×2) | 32.8, 34.0 / 115, 70 | 471 | 208, 220 | 0 |
 
-`--nodraw` on the 8-core VM; base runs vary widely (see T1 record). The T1, T2 and T3 rows from T2's runs on are medians of interleaved runs (T2 and T3 records); T2's own five runs in T3's series spread from 224 to 441 ms of JS p95.
+| Slice | map worst frame (ms) | zoom worst frame (ms) | map / zoom texture MB |
+|---|---|---|---|
+| base | 18,733 | 18,449 | 134 / 160 |
+| T3 (×2, T4's runs) | 20,666, 8,316 | 17,716, 8,366 | 134, 144 / 166, 168 |
+| T4 (×2) | 517, 450 | 417, 467 | 53, 50 / 78, 77 |
+
+`--nodraw` on the 8-core VM; base runs vary widely (see T1 record). T4's runs were on a less loaded machine (steady JS 30–35 ms), so compare them only with the T3 runs beside them. The T1, T2 and T3 rows from T2's runs on are medians of interleaved runs (T2 and T3 records); T2's own five runs in T3's series spread from 224 to 441 ms of JS p95.
 
 **Where T1 changed the design (§4), and why.** Content levels are 0, 2 and 4, not 0–2: there is no merged L1, because per-chunk silhouettes in one page pool are one draw either way. The root is the 16 L4 blocks, not an L6 mesh, which needs the image tiles. The cut has no frustum test, because the pools are culled three times already and the height pass draws the whole chart. The start and edits still build silhouettes synchronously until unit 2. The cut runs only when its inputs change. Details are in the T1 record.
 
@@ -42,6 +51,14 @@
 - The square is clipped and its border corners fixed, with the border's cliffs drawn column by column, instead of a one-column apron.
 - "The coastline once per chart" is a tracing kept per tile in the worker that made it, checked against the tile's land hash and the style values; vector jobs go back to that worker. A tile rebuilt for its pieces is not traced again, and an edit retraces only the tiles over it.
 - Triangulation is three.js's `Earcut` (holes, near-linear), not `MeshBuilder.triangulate` (O(n³), no holes).
+
+**Where T4 changed the design (§4.7), and why.**
+
+- Each tile carries its own 9 mips and is sampled with `textureGrad`, rather than each pyramid level being one mip. Sampling is then the old texture's wherever the finest tiles are held, at the cost of a third more upload a tile.
+- A coarse tile is painted directly at its own size ("quick") until all its children are painted, then made again from them. Otherwise the root would wait for the whole chart.
+- The depth is chosen by CSS pixels, and the array has 128 layers (43 MB with mips), not 32 MB.
+- Nothing goes up before the map or the helm's chart first asks, because the array's first clear costs seconds under SwiftShader.
+- Levels 5–6 are not drawn in the 3D view: the far root stays T3's vector blocks, and past the widest 3D zoom the view is the map. Details are in the T4 record.
 
 ## 1 · The measuring tool
 

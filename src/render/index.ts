@@ -3591,7 +3591,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             uCss: compositeUniforms.uCss,
             uInk: compositeUniforms.uInk,
             uPaperAmt: compositeUniforms.uPaperAmt,
-          }, (t) => renderer.initTexture(t), (src, dst, x, y) => renderer.copyTextureToTexture(src, dst, null, new THREE.Vector2(x, y))),
+          }, renderer),
           painted: -1,
           shape: null,
         });
@@ -3637,13 +3637,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const fade = flatFade(mapSw.k);
         if (fade > 0 && worldMap) {
           const wm = worldMap;
-          wm.pass.ready();
           const u = wm.pass.uniforms;
           (u.uEye!.value as THREE.Vector3).set(...frame.eye);
           (u.uRight!.value as THREE.Vector3).set(frame.right[0] * frame.halfW, frame.right[1] * frame.halfW, frame.right[2] * frame.halfW);
           (u.uUp!.value as THREE.Vector3).set(frame.up[0] * frame.halfH, frame.up[1] * frame.halfH, frame.up[2] * frame.halfH);
           (u.uForward!.value as THREE.Vector3).set(...frame.forward);
           u.uAlpha!.value = fade;
+          // (Tiles T4) The tiles this view needs are wanted (it never paints the whole chart here).
+          wm.pass.ready();
           flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
           // The marks and the boat, laid on the screen this frame.
           const marks = mapMarks ??= createMapMarks();
@@ -3755,6 +3756,22 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const p of blockPools) if (p) kindOf.set(p, 'block');
       for (const p of vecPools) if (p) kindOf.set(p, 'vector');
       by['tiles:built'] = tileCount.built;
+      // (Tiles 4) The map's image tiles: held, waiting to go up, uploaded, the longest frame's uploads (ms), let go; the
+      // painter's tiles painted, quick, made from children, sent, and its painting (ms).
+      if (worldMap) {
+        const m = worldMap.pass.stats();
+        by['map:held'] = m.held;
+        by['map:queued'] = m.queued;
+        by['map:uploads'] = m.uploads;
+        by['map:uploadMax'] = m.uploadMax;
+        by['map:firstMs'] = m.firstMs;
+        by['map:evicted'] = m.evicted;
+        by['map:painted'] = m.worker?.painted ?? 0;
+        by['map:quick'] = m.worker?.quick ?? 0;
+        by['map:halved'] = m.worker?.halved ?? 0;
+        by['map:sent'] = m.worker?.sent ?? 0;
+        by['map:paintMs'] = m.worker?.paintMs ?? 0;
+      }
       // (Tiles 3) Vector tiles built, of them traced (not a kept tracing), outlines simplified again; tiles drawn by level.
       by['tiles:vector'] = tileCount.vector;
       by['tiles:traced'] = tileCount.traced;

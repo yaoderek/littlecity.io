@@ -293,6 +293,8 @@ function install(noDraw) {
       traced: by['tiles:traced'] ?? 0,
       retried: by['tiles:retried'] ?? 0,
       drawnBy: [by['tiles:drawn0'] ?? 0, by['tiles:drawn2'] ?? 0, by['tiles:drawn3'] ?? 0, by['tiles:drawn4'] ?? 0],
+      // (Tiles 4) mapTiles, the map's image tiles: held, waiting, uploaded, the longest frame's uploads (ms), let go; painted, quick, halved, sent, painting ms; the array's making and first upload (ms).
+      mapTiles: [by['map:held'] ?? 0, by['map:queued'] ?? 0, by['map:uploads'] ?? 0, by['map:uploadMax'] ?? 0, by['map:evicted'] ?? 0, by['map:painted'] ?? 0, by['map:quick'] ?? 0, by['map:halved'] ?? 0, by['map:sent'] ?? 0, Math.round(by['map:paintMs'] ?? 0), by['map:firstMs'] ?? 0],
       shown: by['pool:shown'] ?? 0,
       veiled: by['pool:veiled'] ?? 0,
       pending: s.pending,

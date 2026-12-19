@@ -1,40 +1,45 @@
-// (Platform 17b) The world map painted off the page's thread (./worldmap-pass.ts): the same painter (./worldmap.ts).
-// Each message is a world to paint; the answer is the pixels where it differs from the last one painted (all of it
-// the first time, or none), the rect's alone, handed over (not copied).
+// (Platform 17b, Tiles T4) The world map painted off the page's thread (./worldmap-pass.ts): the same painter
+// (./worldmap.ts), as a pyramid of image tiles (./tiles/image-tiles.ts). The page sends the world as it changes and the
+// tiles it needs; the worker paints a tile at a time (the root at once, then the wanted, then the rest of the chart
+// nearest first), and sends each painted tile with its mips in a buffer handed over, which comes back after upload.
 
-import { chartPainter, chartWorld, dirtyRect, type ChartWorld, type WorldMapInput } from './worldmap';
+import { createImageHost, type HostCounts, type TileOut } from './tiles/image-tiles';
+import type { WorldMapInput } from './worldmap';
 
-export interface MapAsk {
-  id: number;
-  input: WorldMapInput;
-}
+export type MapAsk =
+  | { kind: 'world'; input: WorldMapInput }
+  | { kind: 'want'; keys: number[] }
+  | { kind: 'drop'; keys: number[] }
+  | { kind: 'back'; buf: ArrayBuffer };
 export interface MapAnswer {
-  id: number;
-  size: number;
-  /** The columns painted (end exclusive), or null: nothing changed. */
-  rect: [number, number, number, number] | null;
-  /** All of the map (the rect is the whole chart, painted afresh). */
-  full: boolean;
-  /** The rect's pixels, RGBA, (rect's width × the map's scale) a row. */
-  px: Uint8ClampedArray | null;
+  tiles: TileOut[];
+  /** Every wanted tile is painted as far as it can be and sent. */
+  wantedDone: boolean;
+  counts: HostCounts;
 }
 
-let world: ChartWorld | null = null;
-let done: WorldMapInput | null = null;
-
+const host = createImageHost();
 const post = (self as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage.bind(self);
-self.onmessage = (e: MessageEvent<MapAsk>) => {
-  const { id, input } = e.data;
-  const same = done !== null && done.size === input.size;
-  const rect = same ? dirtyRect(done!, input) : null;
-  world = chartWorld(input, world);
-  done = input;
-  if (same && !rect) {
-    post({ id, size: input.size, rect: null, full: false, px: null } satisfies MapAnswer);
-    return;
+let running = false;
+let lastDone = false;
+const run = (): void => {
+  const r = host.pump();
+  if (r.out.length > 0 || r.wantedDone !== lastDone) {
+    lastDone = r.wantedDone;
+    post({ tiles: r.out, wantedDone: r.wantedDone, counts: host.counts } satisfies MapAnswer, r.out.map((o) => o.buf));
   }
-  const r = rect ?? ([0, 0, input.size, input.size] as [number, number, number, number]);
-  const p = chartPainter(world, undefined, r, true);
-  while (!p.step(1 << 20));
-  post({ id, size: input.size, rect: r, full: !rect, px: p.out } satisfies MapAnswer, [p.out.buffer]);
+  // (A tile at a time, so a change of what is wanted is read between tiles.)
+  if (r.more) setTimeout(run, 0);
+  else running = false;
+};
+self.onmessage = (e: MessageEvent<MapAsk>) => {
+  const m = e.data;
+  if (m.kind === 'world') host.setWorld(m.input);
+  else if (m.kind === 'want') host.want(m.keys);
+  else if (m.kind === 'drop') for (const k of m.keys) host.drop(k);
+  else host.back(m.buf);
+  if (!running) {
+    running = true;
+    setTimeout(run, 0);
+  }
 };
