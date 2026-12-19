@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T08:31:14.219Z",
+  "updated": "2026-12-19T09:27:23.590Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -927,6 +927,15 @@
       "title": "Data center, redone properly (Free game)",
       "what": "Rebuilt from the other agent’s draft on Fable 5.2. A low marble data center with spinning roof fans. The protest is alive: marching, chanting, waving signs, throwing. Molotovs use the game’s own fire, then it is rebuilt. Robots zap a passer-by. Any footprint of 9+ tiles. Comes back as a local preview link for you to try; not live until you say yes.",
       "updated": "2026-12-19T08:31:14.219Z"
+    },
+    {
+      "id": "p32",
+      "area": "Code health",
+      "ref": "Platform 32",
+      "state": "building",
+      "title": "Test suite cut down",
+      "what": "682 test files, about 17 min on the gate. Cut dead tests for removed features along with their code, duplicates, and browser play-throughs a unit test can check. Keep a small browser smoke set (under 10 files). Targets: unit under 2 min, browser under 3, gate under 7. Save, Free-separation and language tests are never cut.",
+      "updated": "2026-12-19T09:27:23.590Z"
     }
   ],
   "quick": [
