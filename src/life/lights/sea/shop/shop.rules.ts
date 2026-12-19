@@ -42,6 +42,12 @@ export interface Shop {
   fitWhy(id: GearId, ship: ShipRef): FitWhy | 'ship' | null;
   /** Takes a piece off her, back into the store. */
   unfit(id: GearId, ship: ShipRef): boolean;
+  /**
+   * (Fighting 23) Puts `id` in one of her slots, in place of `replacing` (null: an empty slot): `replacing` goes back to
+   * the store, and `id` is fitted from the store, else bought (its price taken). Nothing changes if it cannot be done
+   * (`why`: not unlocked, not the gold, not her kind, or no slot).
+   */
+  put(id: GearId, ship: ShipRef, replacing: GearId | null): { why: BuyWhy | FitWhy | 'ship' | null; bought: boolean };
 }
 
 export default defineRules<GearBag, Shop>({
@@ -105,6 +111,31 @@ export default defineRules<GearBag, Shop>({
         if (!unfitGear(bag, id, shipKey(ship))) return false;
         changed();
         return true;
+      },
+      put(id, ship, replacing) {
+        const k = kindOf(ship), key = shipKey(ship);
+        if (!k) return { why: 'ship', bought: false };
+        if (!bag.open.includes(id)) return { why: 'locked', bought: false };
+        if (replacing === id) return { why: null, bought: false };
+        const had = replacing !== null && unfitGear(bag, replacing, key);
+        const back = (): void => void (had && fitGear(bag, replacing!, key, k));
+        const fromStore = (bag.store[id] ?? 0) >= 1;
+        const fw = fitWhy(bag, id, key, k, fromStore);
+        if (fw) {
+          back();
+          return { why: fw, bought: false };
+        }
+        if (!fromStore) {
+          const bw = buyWhy(bag, id, s.gold);
+          if (bw) {
+            back();
+            return { why: bw, bought: false };
+          }
+          s.gold -= GEAR[id].price;
+        }
+        fitGear(bag, id, key, k, fromStore);
+        changed();
+        return { why: null, bought: !fromStore };
       },
     };
     let since = 0;

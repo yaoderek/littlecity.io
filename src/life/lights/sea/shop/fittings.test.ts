@@ -173,4 +173,26 @@ describe('the fittings (Fighting 23 §5)', () => {
     expect(saved.ships.map((x) => x.kind)).toEqual(['frigate', 'frigate', 'galleon']);
     FITTED.forEach((list, i) => expect(saved.content.shop.on[String(ids[i])] ?? []).toEqual([...list]));
   });
+
+  it('a slot chosen on her card: the item goes in it, from her store or bought; what was there goes back to the store', () => {
+    const ship = (id: number, kind: string) => ({ id, kind, state: 'idle', startedAt: 0, yard: 'y', route: null });
+    const base = createEmpire(1, null, 0, [shop]).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, chapter: 6, boatRepaired: true, gold: 1000, ships: [ship(1, 'cog')], content: { shop: { open: ['copper', 'rudder', 'plating'], store: { rudder: 1 }, on: { 1: ['copper'] } } } }, 0, [shop]);
+    const sh = contentOf(e, shop)!;
+    // An empty slot: bought and fitted at once.
+    expect(sh.put('plating', 1, null)).toEqual({ why: null, bought: true });
+    expect(e.gold).toBe(1000 - GEAR.plating.price);
+    expect(sh.on(1)).toEqual(['copper', 'plating']);
+    // A full slot changed: the rudder from her store in place of the copper, which goes to the store.
+    expect(sh.put('rudder', 1, 'copper')).toEqual({ why: null, bought: false });
+    expect(sh.on(1)).toEqual(['plating', 'rudder']);
+    expect(sh.stock('copper')).toBe(1);
+    expect(sh.stock('rudder')).toBe(0);
+    // Not unlocked, or not the gold: nothing changes.
+    expect(sh.put('swivel', 1, 'rudder').why).toBe('locked');
+    const poor = createEmpire(1, { ...base, chapter: 6, boatRepaired: true, gold: 5, ships: [ship(1, 'cog')], content: { shop: { open: ['copper', 'plating'], on: { 1: ['copper'] } } } }, 0, [shop]);
+    const ps = contentOf(poor, shop)!;
+    expect(ps.put('plating', 1, 'copper').why).toBe('gold');
+    expect(ps.on(1)).toEqual(['copper']);
+  });
 });

@@ -7,7 +7,8 @@
 //                over the water past the blast's circle, a fireball swelling and lifting on a short stem into a little
 //                mushroom of fire that darkens to smoke and drifts apart in about three seconds. On blocks the Free
 //                game's blast breaks what stands there (src/life/lights/fighting/blast/blast.show.ts, at MORTAR.power);
-//                on the water a great splash; every hull it struck shows the hit (../../fighting/blast/hit.ts).
+//                every hull it struck shows the hit (../../fighting/blast/hit.ts). (Fighting 23) Into the sea there is
+//                no fireball: a tall burst of water, a ring of splashes, the shock ring over the water, white spray.
 // Caps: two shells, the Fx player's 96 pieces.
 
 import { SEA_Y } from '@/core/grid';
@@ -56,6 +57,8 @@ interface State {
 /** The small nuke where a shell came down (`y`: what stood there, or the sea). */
 function smallNuke(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): void {
   const fx = st.fx, x = f.x, z = f.z, y = f.y ?? SEA_Y;
+  // (Fighting 23) Into the sea it is no fireball: a great burst of water, a ring of spray round it, white mist.
+  if (f.y === undefined) return waterBurst(st, f, e);
   // The flash: the nuke's fireball, white-hot, swelling and gone in a third of a second.
   fx.play('m-ball', fireballMesh, 0.75, (t, m) => {
     const s = NUKE.ball * (t < 0.25 ? easeOut(t / 0.25) * 1.1 : 1.1 - 1.0 * (t - 0.25));
@@ -97,6 +100,38 @@ function smallNuke(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): v
   }
   // On the water, a great splash; on every hull struck, the hit.
   if (f.y === undefined) splashAt(fx, st.stage, x, z, 2.2);
+  const foes = e.foes?.() ?? [];
+  f.foes.forEach((id, i) => {
+    const o = foes.find((q) => q.id === id);
+    if (o) hitAt(fx, st.stage, o.x, SEA_Y + 0.7, o.z, { kill: o.taken >= o.hits, ship: i === 0 });
+  });
+}
+
+/** (Fighting 23) A shell into the sea: a tall column of water, a ring of splashes thrown out round it, the shock ring
+ * racing over the water, white spray settling; every hull struck shows the hit. */
+function waterBurst(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): void {
+  const fx = st.fx, x = f.x, z = f.z;
+  splashAt(fx, st.stage, x, z, 3.2);
+  for (let i = 0; i < ARCS; i++) {
+    const a = (i / ARCS) * Math.PI * 2;
+    fx.play('m-ring', shockRingMesh, NUKE.ringLife, (t, m) => {
+      const r = 0.6 + NUKE.ring * easeOut(t);
+      place(x, SEA_Y + 0.06, z, -a, r, 1, r, m);
+    });
+  }
+  const ring = 6;
+  for (let i = 0; i < ring; i++) {
+    const a = (i / ring) * Math.PI * 2 + 0.3, r = 1.6 + (i % 2) * 0.9;
+    splashAt(fx, st.stage, x + Math.cos(a) * r, z + Math.sin(a) * r, 1.3 + (i % 2) * 0.4);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.2;
+    fx.play(`m-spray${i % 3}`, () => smokeMesh(false, i % 3, 0), 2.2, (t, m) => {
+      const out = 0.6 + 2.2 * easeOut(t);
+      const s = 1.1 * (t < 0.15 ? t / 0.15 : 1 - easeOut(Math.max(0, t - 0.35) / 0.65));
+      place(x + Math.cos(a) * out, SEA_Y + 0.6 + 1.6 * easeOut(Math.min(1, t * 2)) - 0.8 * t, z + Math.sin(a) * out, a, s, s * 0.7, s, m);
+    }, 0.1);
+  }
   const foes = e.foes?.() ?? [];
   f.foes.forEach((id, i) => {
     const o = foes.find((q) => q.id === id);

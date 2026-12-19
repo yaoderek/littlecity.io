@@ -661,12 +661,19 @@ export function startSea(host: SeaHost): Sea {
   };
   /** (Fighting 10b) Fired at the circle: the circle swells once (read by the frame). */
   let aimFired = false;
+  /** (Fighting 23) Her weapon at the helm, chosen with C: her guns (with whatever shot is fitted), or the mortar. */
+  let weapon: 'guns' | 'mortar' = 'guns';
   /**
    * A click on the open water at the helm (nothing tapped there): with a gun aboard it fires there (Fighting 10b,
    * the gun's `fireAt`: held inside her reach, as the circle shows). Unloaded, it does nothing: the
    * circle, still open, says why.
    */
   const onHelmClick = (point: { x: number; z: number; y?: number } | null): void => {
+    // (Fighting 23) With the mortar chosen (C), a click fires it at its big circle.
+    if (weapon === 'mortar' && mortarHere()) {
+      mortarAim.fire();
+      return;
+    }
     const g = contentOf(empire, gun);
     if (!point || !g || !g.aim(point)?.gun) return;
     if (g.fireAt(point)) aimFired = true;
@@ -1239,8 +1246,8 @@ export function startSea(host: SeaHost): Sea {
     },
   ];
   window.addEventListener('keydown', onKey);
-  // (Sea 29) At the helm with a mortar fitted: a right click or R fires it at the big circle. Taken before the job's own
-  // keys and clicks (capture), and only then: otherwise a right click turns the view as before.
+  // (Sea 29) At the helm with a mortar fitted. (Fighting 23: C chooses guns or the mortar, and a click fires the one
+  // chosen; the right click and R no longer fire it.)
   const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && !touch && (contentOf(empire, mortarRules)?.armed() ?? false);
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Fighting 23) F at the helm throws a kraken spear while a kraken is up and she carries one.
@@ -1249,19 +1256,14 @@ export function startSea(host: SeaHost): Sea {
       e.preventDefault();
       return true;
     }
-    if (e.code !== 'KeyR' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
+    if (e.code !== 'KeyC' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
     e.preventDefault();
-    mortarAim.fire();
+    weapon = weapon === 'mortar' ? 'guns' : 'mortar';
+    passing.say({ key: 'weapon', text: mortarLines.line(weapon === 'mortar' ? 'mortar.chosen' : 'mortar.guns'), life: 2 });
     return true;
   };
-  // (The job's frame takes every key at a helm: R is handed to the mortar first, F to the kraken spear.)
+  // (The job's frame takes every key at a helm: C is handed to the weapons first, F to the kraken spear.)
   host.jobs.frame.keyFirst = onMortarKey;
-  const onMortarDown = (e: PointerEvent): void => {
-    if (e.button !== 2 || e.pointerType !== 'mouse' || !mortarHere()) return;
-    e.preventDefault();
-    mortarAim.fire();
-  };
-  window.addEventListener('pointerdown', onMortarDown, true);
   let sight = empire.farSight();
   let heavyShown = 0;
   const offRelit = empire.on('relit', (r) => {
@@ -1648,8 +1650,10 @@ export function startSea(host: SeaHost): Sea {
         hide(wordB.el, true);
       }
       ringWas = cur && pts ? cur.target.id : null;
-      drawAim(eye, helming && !!voyage.helm, dt);
-      mortarAim.draw(eye, helming && !!voyage.helm && !touch, eye && helming ? mortarTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
+      // (Fighting 23) One weapon's circle at a time: her guns', or the mortar's when chosen (and still fitted).
+      if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
+      drawAim(eye, helming && !!voyage.helm && weapon === 'guns', dt);
+      mortarAim.draw(eye, helming && !!voyage.helm && !touch && weapon === 'mortar', eye && helming ? mortarTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
       hide(cross, !cc);
@@ -1748,7 +1752,6 @@ export function startSea(host: SeaHost): Sea {
       setBringingIn(false);
       window.removeEventListener('keydown', onKey);
       if (host.jobs.frame.keyFirst === onMortarKey) host.jobs.frame.keyFirst = null;
-      window.removeEventListener('pointerdown', onMortarDown, true);
       horizon.dispose();
       setSeaLook(null);
       setLampReach(null);

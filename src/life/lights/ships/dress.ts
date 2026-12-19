@@ -307,7 +307,7 @@ export function gearSpot(h: DressHull, id: GearId): GearSpot {
   if (HULL_GEAR.has(id)) return { x: 0, y: 0, z: 0, fz: 1, size: 1 / h.halfBeam };
   if (id === 'topsails') {
     const yd = h.yard ?? ([0, h.top(0.5) + h.halfBeam * 3, h.z(0.5, top)] as Vec3);
-    return { x: yd[0], y: yd[1] + h.halfBeam * 0.15, z: yd[2], fz, size: h.small ? 1.1 : 1.3 };
+    return { x: yd[0], y: yd[1] + h.halfBeam * 0.9, z: yd[2], fz, size: h.small ? 0.9 : 1.1 };
   }
   if (id === 'rudder') {
     const t0 = 0.01, st = h.top(t0);
@@ -334,7 +334,9 @@ const ballAt = (b: MeshBuilder, x: number, y: number, z: number, r: number): voi
 
 /** (Fighting 23 §5) The fittings drawn along her whole hull, in her hull's own frame (made for each hull shape). */
 const HULL_GEAR: ReadonlySet<GearId> = new Set<GearId>(['copper', 'plating']);
-const COPPER = '#c47a48', VERDIGRIS = '#7fb39c', PLATE = '#5d5a63', SAIL = '#f4ecd8';
+const COPPER = '#c47a48', VERDIGRIS = '#7fb39c', PLATE = '#5d5a63';
+/** (Fighting 23 §5) Her canvas this much larger with topsails (about a sails level and a half). */
+const TOPSAILS = 0.16;
 
 /** Copper sheathing (a bright band at her waterline down her length, a pale green line of weathering along its top), or iron plating (dark plates riveted along her sides), on hull `h`. */
 function hullGearMesh(h: DressHull, id: GearId): MeshData {
@@ -376,21 +378,24 @@ function gearMesh(id: GearId): MeshData {
   return cached(`dress-gear:3:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-gear-${id}` });
     if (id === 'topsails') {
-      // (Fighting 23 §5) A topsail over her own: a cream square of canvas bellied forward on its own yard, a short
-      // topmast above, its sheets down to her yard's ends.
-      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'topmast' }, () => {
-        b.box([-0.05, 0, -0.05], [0.05, 2.5, 0.05]);
-        b.box([-1.15, 2.05, -0.05], [1.15, 2.13, 0.05]);
-      });
-      b.with({ color: SAIL, pattern: PATTERN.none, ink: 'topsail' }, () => {
-        const rows = 4;
-        for (let i = 0; i < rows; i++) {
-          const y0 = 2.05 - (i * 1.75) / rows, y1 = 2.05 - ((i + 1) * 1.75) / rows;
-          const w0 = 1.1 + i * 0.1, w1 = 1.1 + (i + 1) * 0.1;
-          const z0 = 0.12 + 0.28 * Math.sin((i / rows) * Math.PI), z1 = 0.12 + 0.28 * Math.sin(((i + 1) / rows) * Math.PI);
-          const p: Vec3[] = [[-w0, y0, z0], [-w1, y1, z1], [w1, y1, z1], [w0, y0, z0]];
+      // (Fighting 23 §5) Topsails show on her own canvas (set larger: `Dress.sail`); here only their sign, a long red
+      // swallowtail pennant streaming aft from her masthead.
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'truck' }, () => b.box([-0.03, 0, -0.03], [0.03, 0.35, 0.03]));
+      b.with({ color: '#c8362f', pattern: PATTERN.none, ink: 'pennant' }, () => {
+        // Along −Z (aft) from the truck, drooping a little and tapering, its end cut in a swallowtail.
+        const at: [number, number, number][] = [[0, 0.32, 0.1], [-0.55, 0.28, 0.08], [-1.1, 0.22, 0.065], [-1.6, 0.15, 0.055]];
+        for (let k = 0; k < at.length - 1; k++) {
+          const [z0, y0, r0] = at[k]!, [z1, y1, r1] = at[k + 1]!;
+          const p: Vec3[] = [[0, y0 + r0, z0], [0, y1 + r1, z1], [0, y1 - r1, z1], [0, y0 - r0, z0]];
           b.quad(p[0]!, p[1]!, p[2]!, p[3]!);
           b.quad(p[3]!, p[2]!, p[1]!, p[0]!);
+        }
+        // The swallowtail: two points past the end.
+        const [ze, ye, re] = at[at.length - 1]!;
+        for (const sd of [1, -1]) {
+          const p: Vec3[] = [[0, ye + sd * re, ze], [0, ye + sd * re * 0.6, ze - 0.35], [0, ye, ze]];
+          b.tri(p[0]!, p[1]!, p[2]!);
+          b.tri(p[2]!, p[1]!, p[0]!);
         }
       });
     } else if (id === 'rudder') {
@@ -682,7 +687,8 @@ export class Dress {
   /** Her canvas's scale for her sails level, growing in through a sails moment. */
   sail(sails: number): number {
     const m = this.moment;
-    const to = sailScale(sails);
+    // (Fighting 23 §5) Topsails: her own canvas set larger (TOPSAILS more), never a second sail stacked on hers.
+    const to = sailScale(sails) * (this.gear.has('topsails') ? 1 + TOPSAILS : 1);
     if (!m || m.what !== 'sails') return to;
     return m.sailFrom + (to - m.sailFrom) * growAt(m.t, m.at);
   }
