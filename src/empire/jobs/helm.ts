@@ -172,8 +172,7 @@ export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZ
  * water, her hull still in the picture) and `down` (the middle by her bow); `per`: the tilt for a degree of the turn,
  * so the aim moves gently.
  */
-// (Fighting 23: `up` 5 to 2 with the lower eye, so the view's middle never lifts over the horizon.)
-export const TILT = { up: 2, down: 8, per: 0.5 } as const;
+export const TILT = { up: 5, down: 8, per: 0.5 } as const;
 
 /**
  * (Sea 27, Derek 2026-12-16: "Have the boat be higher on my screen, it's a bit too low") How the view a mouse turns
@@ -182,9 +181,9 @@ export const TILT = { up: 2, down: 8, per: 0.5 } as const;
  * sea ahead and its horizon above her. The view's middle (the crosshair, where the gun aims) is then the water some way
  * past her bow, never nearer to it than `clear` columns.
  */
-// (Fighting 23, Derek 2026-12-19: "a more natural position … a little bit lower on screen": the eye brought down from
-// 27 degrees to look along the water, the horizon lower in the picture and her ship a little lower in it.)
-export const FRAME = { elev: 17, rise: 3, low: 0.42, clear: 2 } as const;
+// (Fighting 23, Derek 2026-12-19: the ship sat too high on his screen, near its middle; the eye a little higher, not
+// lower. So the eye 30 degrees up, not 27, and her middle half way down the lower half, not a third.)
+export const FRAME = { elev: 30, rise: 4, low: 0.5, clear: 2 } as const;
 
 /** (Sea 27) Seconds the view takes to carry across to another ship of hers when the helm passes to her (more for a turn). */
 export const CARRY_SECONDS = 1.0;
