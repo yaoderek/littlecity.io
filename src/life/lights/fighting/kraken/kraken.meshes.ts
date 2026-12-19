@@ -298,7 +298,7 @@ export function strokeMesh(): MeshData {
 // ── (Fighting 23) the kraken spear ──
 
 /** Its colours: a pale ash shaft, a dark iron head, a tarred hemp lashing. */
-const ASH = mixColor(RAMPS.wall[1]!, PALETTE.trunk, 0.35);
+const ASH = '#9c6a3c';
 const SPEAR_IRON = '#3b3632';
 const LASHING = '#b39563';
 
@@ -328,7 +328,7 @@ export function harpoon(b: MeshBuilder, long: number, r: number): void {
 export function spearMesh(): MeshData {
   return cached('kraken-spear', () => {
     const b = new MeshBuilder({ ink: 'kraken-spear' });
-    harpoon(b, 1, 0.022);
+    harpoon(b, 1, 0.03);
     return b.build();
   });
 }

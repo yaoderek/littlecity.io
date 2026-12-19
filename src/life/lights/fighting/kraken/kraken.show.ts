@@ -805,8 +805,8 @@ function drawHead(st: State, h: Head, k: KrakenNow, her: { x: number; z: number 
       if (k.speared) {
         // (Fighting 23) Struck by the spear: it jerks up and back, maw gaping, then goes straight down.
         const j = Math.sin(clamp01(p / 0.5) * Math.PI);
-        up = 0.3 * j;
-        lean = 0.45 * j;
+        up = 0.15 * j;
+        lean = 0.22 * j;
         open = 0.15 + 0.8 * j;
         shut = clamp01((p - 0.25) / 0.4);
       } else {
@@ -1196,7 +1196,8 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
 // ── (Fighting 23) the kraken spear ──
 
 /** Its length (columns), its line's lengths, seconds the line stays taut after it strikes and is let go. */
-const SPEAR_DRAWN = { long: 1.9, lengths: 10, taut: 1.1, slack: 0.9 } as const;
+/** (Lobbed high: thrown from her helm straight at it, a flat flight would be seen end on.) Its arc's height: `arc` a column of its flight, and `lift` more. */
+const SPEAR_DRAWN = { long: 3.2, lengths: 12, rope: 2.6, taut: 1.1, slack: 0.9, arc: 0.32, lift: 1.6 } as const;
 
 function spearView(st: State): SpearView {
   st.spear ??= {
@@ -1227,7 +1228,7 @@ function drawSpearRope(st: State, v: SpearView, ax: number, ay: number, az: numb
     const qx = ax + (cx - ax) * u, qz = az + (cz - az) * u, qy = Math.max(SEA_Y - 0.05, ay + (cy - ay) * u - sag * 4 * u * (1 - u));
     const dx = qx - px, dy = qy - py, dz = qz - pz;
     const flatLen = Math.hypot(dx, dz), len = Math.hypot(flatLen, dy);
-    mulInto(st.m3, fly(px, py, pz, Math.atan2(dx, dz), Math.atan2(dy, flatLen || 1e-6), 0, 1, st.m), place(0, 0, 0, 0, 1, 1, Math.max(0.001, len), st.m2));
+    mulInto(st.m3, fly(px, py, pz, Math.atan2(dx, dz), Math.atan2(dy, flatLen || 1e-6), 0, 1, st.m), place(0, 0, 0, 0, SPEAR_DRAWN.rope, SPEAR_DRAWN.rope, Math.max(0.001, len), st.m2));
     v.rope[k]!.setMatrix(st.m3);
     [px, py, pz] = [qx, qy, qz];
   }
@@ -1249,7 +1250,7 @@ function drawSpear(st: State, k: KrakenNow, her: { x: number; z: number; heading
     const u = clamp01((k.t - sp.at) / Math.max(0.05, sp.lands - sp.at));
     const tx = sp.x1, tz = sp.z1;
     const ty = hv?.shown && headUp(k.head) ? hv.y + 0.75 * hv.scale : SEA_Y + 0.15;
-    const d = Math.hypot(tx - bx, tz - bz), arc = 0.06 * d + 0.4;
+    const d = Math.hypot(tx - bx, tz - bz), arc = SPEAR_DRAWN.arc * d + SPEAR_DRAWN.lift;
     // Its point along the arc, and the way it flies (its point leads).
     const px = bx + (tx - bx) * u, pz = bz + (tz - bz) * u, py = by + (ty - by) * u + arc * 4 * u * (1 - u);
     const vy = ty - by + arc * 4 * (1 - 2 * u);
