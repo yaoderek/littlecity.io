@@ -4,7 +4,7 @@
 // rate (`ready=town`). The numbers are logged for the order's Result; the bounds hold the start's pace.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
-import { night, Stage, town } from '@/app/lights-ready';
+import { night, Stage } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { setBuildGate } from '@/world/world';
 import { stallTown } from '@/life/lights/home/scenes/first-sale.scene';
@@ -64,24 +64,5 @@ describe('the start pace on seed 7', () => {
     expect(rate).toBeCloseTo(0.77, 2);
     expect(mend).toBeLessThan(380);
   });
-
-  test('the chapter 2 town (ready=town): its rate by kind', { timeout: 240_000 }, () => {
-    const st = new Stage(7);
-    town(st);
-    st.look();
-    st.tick(30);
-    st.look();
-    const by = new Map<string, { n: number; r: number }>();
-    for (const p of st.e.producers()) {
-      const k = by.get(p.kind) ?? { n: 0, r: 0 };
-      k.n++;
-      k.r += p.rate;
-      by.set(p.kind, k);
-    }
-    const kinds = [...by].map(([k, v]) => `${k} ${v.n}×${(v.r / v.n).toFixed(3)}`).join(', ');
-    console.log(`pace seed 7, town: rate ${st.e.rate.toFixed(3)} g/s (${kinds})`);
-    // Before Platform 29: 2.30 g/s on its market day (stalls ×2), about 1.8 on any other day, at happiness 74.
-    expect(st.e.rate).toBeGreaterThan(1.6);
-    expect(st.e.rate).toBeLessThan(2);
-  });
+  // (Platform 32) cut, its scene no longer sets it up: 'the chapter 2 town (ready=town): its rate by kind'
 });

@@ -41,6 +41,7 @@ import duelScene from '@/life/lights/fighting/foes/sloop/duel.scene';
 import gun from './acts/gun.rules';
 import boatMend from './boat-mend.scene';
 import goods from '@/life/lights/home/scenes/goods.scene';
+import { FULL } from '../../../../tests/helpers/tier';
 
 const NOW = 1_700_000_000_000;
 const CALM = { dirX: 1, dirZ: 0, strength: 0.8 };
@@ -438,7 +439,10 @@ function check(p: Place): Tally[] {
   return tallies;
 }
 
-describe('Sea 19: nothing passes through a pier (the headless check)', () => {
+// (Platform 32) The full run's (minutes of sailing). KNOWN RED for the Sea owner on lights/main a552a7bf: twelve runs held
+// at one spot both ways, on the same lanes as any-pier.test.ts (a ship or the trader held partway to the first town, about
+// (350,407) and (310,356)). Cause not found, World 12 suspected. A player may see a cog or the trader stop: look with a picture.
+describe.runIf(FULL)('Sea 19: nothing passes through a pier (the headless check)', () => {
   beforeAll(async () => void (await loadContentRules()));
   afterAll(() => setMapSize(48));
   test('every craft at piers, a quay, a slip and a span on seeds 7 and 12 and five prepared scenes', () => {

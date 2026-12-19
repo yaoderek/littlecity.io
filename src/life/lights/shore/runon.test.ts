@@ -12,7 +12,7 @@ import type { Empire } from '@/empire/lights-api';
 import { partPhases } from '@/life/signals';
 import { TIME } from '@/style/time';
 import { setBuildGate } from '@/world/world';
-import { firstRoof } from '../home/scenes/second-block.scene';
+
 import { DAWN_IN, DAY_RUN, DUSK_IN, NIGHT_RUN, NIGHT_WAIT, newRunOn, stepRunOn, type RunFacts } from './runon';
 import { runFacts } from './runon.system';
 
@@ -142,17 +142,8 @@ describe('the first dawn is called by her play', () => {
 });
 
 describe('what the run reads of a real Empire', () => {
-  test('a new town: nothing until the roof and the first Discovery; then the day is called', () => {
-    const st = new Stage(7);
-    expect(runFacts(st.e)).toMatchObject({ first: 'day', roof: false, found: false });
-    const [x, z] = firstRoof(st);
-    expect(runFacts(st.e)).toMatchObject({ first: 'day', roof: true, found: false });
-    // The second Block beside the first roof: the first shape, her first Discovery.
-    st.b.block('house', x + 1, st.b.onTerrain(x, z) - 1, z, { color: 2 });
-    st.look();
-    st.tick(1);
-    expect(runFacts(st.e)).toMatchObject({ first: 'day', roof: true, found: true });
-  }, 120_000);
+  // (Platform 32) 'a new town: nothing until the roof and the first Discovery; then the day is called' went: since
+  // 049026db the roof ends chapter 1, so the first day is done by the second Block (Platform 29, Ask 1).
 
   test('the first night: nothing to feed; the rules\' night held while it runs on', () => {
     // (No roof: since Slice 04 a roof ends chapter 1, and the first night is only met without one.)

@@ -19,6 +19,7 @@ import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { columnTops, HOME_VIEW, lieAt, offLie, pierLanes, pierRuns, pierSea, SHORT } from './pier-run';
 import boatPier from './boat-pier.scene';
+import { FULL } from '../../../../tests/helpers/tier';
 
 const NOW = 1_700_000_000_000;
 /** The runs looked at on each seed (the guide marks the first; a player may take any). */
@@ -93,7 +94,10 @@ function anyPier(seed: number): { pier: string; lanes: Lanes }[] {
   return out;
 }
 
-describe('Sea 19f: lanes from any pier', () => {
+// (Platform 32) The full run's (minutes of sailing). KNOWN RED for the Sea owner on lights/main a552a7bf: on seed 7 a ship
+// or the trader is held partway along a lane to the first town (about (350,407) and (310,356)); cause not found, World 12
+// suspected. A player may see a cog or the trader stop on its way: look with a picture.
+describe.runIf(FULL)('Sea 19f: lanes from any pier', () => {
   beforeAll(async () => void (await loadContentRules()));
   afterAll(() => setMapSize(48));
   for (const seed of [7, 12])

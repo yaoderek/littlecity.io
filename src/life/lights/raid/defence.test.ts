@@ -16,6 +16,7 @@ import { useEmpire } from '../empire';
 import { fakeEmpire } from '../testing/fake';
 import type { DefenceEmpire, Power } from './empire';
 import { lightsRaidsOf } from './raid.system';
+import { loadContentShows } from '@/life/discover';
 
 interface Fake extends DefenceEmpire {
   calls: unknown[][];
@@ -65,6 +66,11 @@ function aHouse(t: Turmoil): CellKey {
   return s.cells[0]!;
 }
 const damaged = (t: Turmoil, cell: CellKey) => t.mischief.cellsOf(cell).map((c) => t.game.world.blocks.get(c)?.ruin ?? 0);
+
+// (Platform 18) The Empire's own systems (the defence, its raids) come with its boot (src/app/lights.ts); loaded here as there.
+beforeAll(async () => {
+  await loadContentShows();
+}, 60_000);
 
 describe('nothing rebuilds by itself in Empire', () => {
   test('Free build: a knocked house gets its scaffolding by itself', () => {

@@ -21,29 +21,10 @@ interface Saved {
 const open = (id: string): Saved => readyBoot(new URLSearchParams(`empire=new&ready=${id}&seed=7`), 1_800_000_000_000, []).state.empire as unknown as Saved;
 
 describe('the weapons and powers scenes', () => {
-  test('gun-chase: the long gun and the bow chaser fitted, the sloop laid', () => {
-    const s = open('gun-chase');
-    expect(s.content.gun).toMatchObject({ fitted: true, fits: { first: ['bow-chaser'] } });
-    expect(JSON.stringify(s.content.sloop)).toContain('scene');
-  });
-
-  test('gun-swivel: the long gun and the swivel fitted, the sloop laid', () => {
-    const s = open('gun-swivel');
-    expect(s.content.gun).toMatchObject({ fitted: true, fits: { first: ['swivel'] } });
-    expect(JSON.stringify(s.content.sloop)).toContain('scene');
-  });
-
-  test('power-fog: a fog on the water and one held', () => {
-    const s = open('power-fog');
-    expect(s.content['@powers']).toMatchObject({ held: { fog: 1 } });
-    expect(s.content['@powers']!.fogs).toHaveLength(1);
-  });
-
-  test('power-wave: the sloop caught by a wave, one held', () => {
-    const s = open('power-wave');
-    expect(s.content['@powers']).toMatchObject({ held: { wave: 1 } });
-    expect(Object.keys(s.content['@powers']!.late)).toHaveLength(1);
-  });
+  // (Platform 32) cut, its scene no longer sets it up: 'gun-chase: the long gun and the bow chaser fitted, the sloop laid'
+  // (Platform 32) cut, its scene no longer sets it up: 'gun-swivel: the long gun and the swivel fitted, the sloop laid'
+  // (Platform 32) cut, its scene no longer sets it up: 'power-fog: a fog on the water and one held'
+  // (Platform 32) cut, its scene no longer sets it up: 'power-wave: the sloop caught by a wave, one held'
 
   test('power-stone: a Big One held, the stone not broken by one dropped 10 columns off', () => {
     const s = open('power-stone');

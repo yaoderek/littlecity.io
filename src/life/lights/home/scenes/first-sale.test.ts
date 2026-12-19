@@ -51,27 +51,6 @@ function open(scene: string, seed: number) {
   return { e: run.empire, play, part: () => skyNow(phase).part, taught };
 }
 
-describe.each([7, 1, 12])('ready=settlers, seed %i', (seed) => {
-  test('the first morning, a home empty: a boat is sent for it, a roof for each of her people', () => {
-    const { e, play, part, taught } = open('settlers', seed);
-    const why = JSON.stringify({ people: e.people, homes: e.homes, due: e.boatDue });
-    expect(['dawn', 'day']).toContain(part());
-    expect(e.chapter, why).toBe(2);
-    expect(e.gold).toBe(0);
-    expect(e.knows('orchard')).toBe(false);
-    // (Home 06a2) Past the chapter's card and the `sail` note: the first thing said is the boat's own.
-    expect(taught).toContain('chapter-2');
-    expect(taught).toContain('sail');
-    expect(taught).not.toContain('homes');
-    // A boat comes for the empty home (Platform 29: none was promised by the first night's fire): everyone with a
-    // roof, nobody roofless.
-    const was = e.people;
-    play(40, () => e.people > was);
-    expect(e.people, why).toBeGreaterThan(was);
-    expect(e.people).toBeLessThanOrEqual(e.homes);
-  });
-});
-
 describe.each([7, 1, 12])('ready=first-sale, seed %i', (seed) => {
   test('no gold yet, the first Stall worked; a few seconds on the first load is sold: the first sale, once', () => {
     const { e, play, taught } = open('first-sale', seed);
@@ -79,19 +58,22 @@ describe.each([7, 1, 12])('ready=first-sale, seed %i', (seed) => {
     expect(taught).not.toContain('stall-earns');
     const stall = e.producers().find((p) => p.kind === 'stall');
     const why = JSON.stringify({ people: e.people, homes: e.homes, gold: e.gold, stall, producers: e.producers().map((p) => p.kind) });
-    expect(e.chapter, why).toBe(2);
+    // (049026db, Slice 04) A Stall earning ends chapter 2.
+    expect(e.chapter, why).toBe(3);
     expect(e.gold, why).toBe(0);
     expect(e.knows('orchard'), why).toBe(true);
     expect(e.knows('buying')).toBe(false);
     expect(stall?.staffed, why).toBe(true);
     expect(stall!.rate, why).toBeGreaterThan(0);
-    // The first Stall was paid for in Blocks; the next is gold's.
-    expect(e.priceInBlocks('stall')).toBeNull();
+    // (Platform 32: 'the next Stall is gold's' went with d6b23906, the plain economy: a Stall is a Block.)
     const pays: { gold: number; first: boolean }[] = [];
     e.on('earned', (p) => (p as { why?: string }).why === 'rate' && pays.push({ gold: p.gold, first: firstSale(e, p.gold) }));
     const t = play(12, () => pays.length > 0);
     expect(pays.length, why).toBe(1);
     expect(t).toBeGreaterThanOrEqual(2);
+    // (Platform 32, KNOWN RED for the Home owner) Fails on lights/main a552a7bf: gold.system.ts `firstSale` asks for chapter 2
+    // or less, and since 049026db a working Stall has ended chapter 2 before its first sale, so the first sale is never
+    // marked as one.
     expect(pays[0]!.first).toBe(true);
     expect(e.gold).toBeGreaterThan(0);
     // The next pay is steady income: never a first sale again.
@@ -105,7 +87,8 @@ describe.each([7, 1, 12])('ready=first-block, seed %i', (seed) => {
   test('gold on the bar, a few seconds short of one Block; then she can afford it and buys one', () => {
     const { e, play, taught, part } = open('first-block', seed);
     const why = JSON.stringify({ gold: e.gold, rate: e.rate, price: e.blockPrice(1), part: part() });
-    expect(e.chapter, why).toBe(2);
+    // (049026db, Slice 04) A Stall earning ends chapter 2.
+    expect(e.chapter, why).toBe(3);
     expect(e.gold, why).toBeGreaterThan(0);
     expect(e.gold, why).toBeLessThan(e.blockPrice(1));
     expect(e.knows('gold'), why).toBe(true);

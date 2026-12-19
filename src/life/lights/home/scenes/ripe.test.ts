@@ -37,7 +37,7 @@ describe.each([7, 12])('ready=ripe, seed %i', (seed) => {
   test.each(['', 'night'])('a crop ripe, gold on the bar, the ripe note next (at=%s)', (at) => {
     const { e, taught, part } = open(seed, at);
     const why = JSON.stringify({ gold: e.gold, ripe: e.ripe().map((r) => r.kind), part });
-    expect(e.chapter, why).toBe(2);
+    expect(e.chapter, why).toBe(3); // (049026db) a Stall earning ends chapter 2
     expect(e.gold, why).toBeGreaterThan(0);
     expect(e.ripe().length, why).toBeGreaterThan(0);
     expect(taught).toEqual(expect.arrayContaining([...PAST_RIPE]));

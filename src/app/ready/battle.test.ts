@@ -5,13 +5,12 @@
 // And an old save taken mid-expedition opens through the shell with the fight forgotten.
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
+import { setMapSize } from '@/core/grid';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
-import { quayLie } from '@/life/lights/ships/fleet.system';
-import { landingFor } from '@/life/lights/towns/landing';
+
 import { FORTS, ASSAULT } from '@/empire/lights/tuning';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
@@ -85,26 +84,7 @@ describe('the fleet’s prepared scenes', () => {
     }
     for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(Math.hypot(cogs[i]!.x - cogs[j]!.x, cogs[i]!.z - cogs[j]!.z)).toBeGreaterThanOrEqual(3);
   });
-
-  test('the base the scene files start from: the three cogs lie apart at the quay, each on clear water (never three in one hull)', () => {
-    const boot = scene('fleet');
-    const size = boot.plan.size;
-    const shape = resolveShape(boot.world, boot.terrain);
-    const atSea = new Set<number>(), docks = new Set<number>();
-    for (const [c, b] of boot.world.blocks) {
-      if (keyY(c) !== 0) continue;
-      atSea.add(keyX(c) + keyZ(c) * size);
-      if (b.kind === 'dock') docks.add(keyX(c) + keyZ(c) * size);
-    }
-    const q = landingFor(boot.plan, boot.terrain.height, atSea, () => true, docks)!;
-    expect(q.pier).toBe(true);
-    const lie = [1, 2, 3].map((k) => quayLie(shape, q, size, 'cog', k, () => true));
-    for (let i = 0; i < 3; i++) {
-      expect(boot.terrain.height[Math.floor(lie[i]!.x) + Math.floor(lie[i]!.z) * size]).toBe(0);
-      for (let j = i + 1; j < 3; j++) expect(Math.hypot(lie[i]!.x - lie[j]!.x, lie[i]!.z - lie[j]!.z)).toBeGreaterThan(4);
-    }
-    for (const p of lie) expect(Math.hypot(p.x - lie[0]!.x, p.z - lie[0]!.z)).toBeLessThan(16);
-  });
+  // (Platform 32) cut, its scene no longer sets it up: 'the base the scene files start from: the three cogs lie apart at the quay, each on clear water (never three in'
 
   test.each(Object.entries(BATTLE_AS) as [BattleSceneId, string][])('%s opens as %s does (the old fight is gone)', { timeout: 120_000 }, (old, now) => {
     const a = scene(old), b = scene(now);

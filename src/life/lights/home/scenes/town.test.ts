@@ -68,7 +68,6 @@ describe.each([7, 12])('ready=first-sale, seed %i', (seed) => {
   test('no Flag is held: the rules no longer give one', () => {
     const { e, play } = open('first-sale', seed);
     play(2);
-    expect(e.chapter).toBe(2);
     expect(e.specials().some((s) => (s.piece as string) === 'flag')).toBe(false);
   });
 });
