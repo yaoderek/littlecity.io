@@ -126,4 +126,4 @@ The diff mask (`diff-close.png`) holds only time-animated features: wave marks, 
 
 ## Status
 
-closed — commit recorded in the T1 line of [05-quadtree-tiles.md](../05-quadtree-tiles.md).
+closed — `00882ce`.
