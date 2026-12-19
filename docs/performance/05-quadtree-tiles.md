@@ -11,7 +11,7 @@
 - T2 · meshing in a pool of 4 workers (`efbc34d`; coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
 - T3 · RDP vector tiles at levels 3 and 4, built in the workers (fly: 29% fewer draw calls, 16% fewer triangles; 0 holes; no frame-time gain claimed): [slices/tiles-T3-rdp-vector-tiles.md](slices/tiles-T3-rdp-vector-tiles.md)
 - T4 · image tiles (`8e511d4`): the map as a 256² mip pyramid painted in the worker, a texture array and a 16 × 16 indirection (map and zoom: worst frame 8–21 s → 0.4–0.5 s, texture traffic 134–168 → 50–78 MB; near view unchanged): [slices/tiles-T4-image-tiles.md](slices/tiles-T4-image-tiles.md)
-- T5 · allocation and GC audit (`frame-stutter --gc --alloc`; the stream and tile path's garbage 63–287 → 5–18 KB a frame; the page's 6–8 MB a frame and its GC pauses unchanged, so no frame-time gain claimed): [slices/tiles-T5-gc-audit.md](slices/tiles-T5-gc-audit.md)
+- T5 · allocation and GC audit (`26bb2ae`; `frame-stutter --gc --alloc`; the stream and tile path's garbage 63–287 → 5–18 KB a frame; the page's 6–8 MB a frame and its GC pauses unchanged, so no frame-time gain claimed): [slices/tiles-T5-gc-audit.md](slices/tiles-T5-gc-audit.md)
 
 | Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
 |---|---|---|---|---|
