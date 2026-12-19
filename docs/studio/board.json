@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T20:55:06.021Z",
+  "updated": "2026-12-19T08:31:14.219Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -8,7 +8,8 @@
     "World & sea",
     "Enemies & fights",
     "Look & art",
-    "Code health"
+    "Code health",
+    "Free game"
   ],
   "cards": [
     {
@@ -908,6 +909,24 @@
         }
       ],
       "note": "Merged."
+    },
+    {
+      "id": "s34",
+      "area": "Ships & fleet",
+      "ref": "Sea 34",
+      "state": "building",
+      "title": "Start view closer; shipyard and buying ships made plain",
+      "what": "The opening view is about 1.4× closer, with the first house square clear of the hint card. One click anywhere on the yard opens it, even with a piece chosen. Its card shows the slip first (progress, then launched), then ships as picture tiles (locked ones say the one thing they need, with Show me), then one Grow strip, Fleet and Shop.",
+      "updated": "2026-12-19T08:31:14.219Z"
+    },
+    {
+      "id": "free-dc",
+      "area": "Free game",
+      "ref": "Data center",
+      "state": "building",
+      "title": "Data center, redone properly (Free game)",
+      "what": "Rebuilt from the other agent’s draft on Fable 5.2. A low marble data center with spinning roof fans. The protest is alive: marching, chanting, waving signs, throwing. Molotovs use the game’s own fire, then it is rebuilt. Robots zap a passer-by. Any footprint of 9+ tiles. Comes back as a local preview link for you to try; not live until you say yes.",
+      "updated": "2026-12-19T08:31:14.219Z"
     }
   ],
   "quick": [
