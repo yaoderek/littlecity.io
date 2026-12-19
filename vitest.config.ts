@@ -86,6 +86,7 @@ const FULL_ONLY = [
   'src/life/lights/lands/harbour-full.test.ts',
   'src/life/lights/look/lineup/lineup.test.ts',
   'src/empire/lights/room.test.ts',
+  'src/life/lights/sea/helm-entry.test.ts',
   // The sweeps' other files (their own switches run nothing in the gate; left out, they are not even loaded).
   'src/app/ready/every-scene/*.test.ts',
   'src/world/big/no-throw/!(001-010).test.ts',

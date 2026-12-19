@@ -113,7 +113,7 @@ describe('the UFO', () => {
     void UFO;
   }, 120_000);
 
-  test('the town changing mid-abduction (a house built, the dressing again): it carries on and brings the same person back', () => {
+  test.runIf(FULL)('the town changing mid-abduction (a house built, the dressing again): it carries on and brings the same person back', () => {
     const t = grown();
     const crowd = crowdOf(t.stage)!;
     const ufos = ufosOf(t.stage)!;

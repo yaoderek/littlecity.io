@@ -11,6 +11,10 @@ import { CRAFT, LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { directionOf, HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
 import { BERTH_REACH, CATCH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, SAIL_SIGHT, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
+import { sized } from '../../../tests/helpers/tier';
+
+// (Platform 32) Seed 7 in the gate; 3, 7 and 11 in the full run.
+const SEEDS = sized([7], [3, 7, 11]);
 
 afterAll(() => setMapSize(48));
 
@@ -93,7 +97,7 @@ describe('the boat', () => {
     expect(v.reached).toBeNull();
   });
 
-  test.each([3, 7, 11])('seed %i: mended, she floats off the beach and makes her own way out to her berth', (seed) => {
+  test.each(SEEDS)('seed %i: mended, she floats off the beach and makes her own way out to her berth', (seed) => {
     const rules = fakeRules(false);
     const w = worldOf(seed);
     const { v } = boatIn(seed, rules);
@@ -117,7 +121,7 @@ describe('the boat', () => {
     expect(v.boat.x).toBeCloseTo(v.berth.x, 3);
   });
 
-  test.each([3, 7, 11])('seed %i: repaired, she sails the coast to the beacon, seeing as she goes', (seed) => {
+  test.each(SEEDS)('seed %i: repaired, she sails the coast to the beacon, seeing as she goes', (seed) => {
     const { v, w, rules } = boatIn(seed);
     expect(hullFits(v.solid, v.berth.x, v.berth.z, v.berth.heading)).toBe(true);
     // Her berth is off the landing, near the cove.
@@ -131,7 +135,7 @@ describe('the boat', () => {
     for (const id of ['wreck-1', 'wreck-2', 'beacon']) expect(rules.told, id).toContain(id);
   });
 
-  test.each([3, 7, 11])('seed %i: "Sail there" takes her to the first wreck and on to the beacon by herself', (seed) => {
+  test.each(SEEDS)('seed %i: "Sail there" takes her to the first wreck and on to the beacon by herself', (seed) => {
     const { v, w } = boatIn(seed);
     v.takeHelm(true);
     let secs = 0;
@@ -186,7 +190,7 @@ describe('the boat', () => {
     expect(held.t).toBeLessThan(free.t + 60);
   });
 
-  test.each([3, 7, 11])('seed %i: beside a wreck she lies off it, never through it, and stays there when the helm is left', (seed) => {
+  test.each(SEEDS)('seed %i: beside a wreck she lies off it, never through it, and stays there when the helm is left', (seed) => {
     const { v, w } = boatIn(seed);
     v.takeHelm(true);
     const f = w.plan.finds.find((x) => x.id === 'wreck-1')!;
@@ -356,7 +360,7 @@ describe('the boat', () => {
     expect(v.solid(w.plan.size - 1, 128)).toBe(true);
   });
 
-  test.each([3, 7, 11])('seed %i: (Sea 33) nothing turns her back: out toward the capital, far past her old lamp end, nothing slows, warns or holds her', (seed) => {
+  test.each(SEEDS)('seed %i: (Sea 33) nothing turns her back: out toward the capital, far past her old lamp end, nothing slows, warns or holds her', (seed) => {
     const { v, w } = boatIn(seed);
     // Out along the seaway to the beacon, then straight on out toward the capital at full sail.
     sailTheWay(v, w);
@@ -445,7 +449,7 @@ describe('the boat', () => {
     expect(turned).toBeLessThan(1e-6);
   });
 
-  test.each([3, 7, 11])('seed %i: lying off the dead beacon E lights it at once (Slice 01): the gold taken, the lamp catches; and home', (seed) => {
+  test.each(SEEDS)('seed %i: lying off the dead beacon E lights it at once (Slice 01): the gold taken, the lamp catches; and home', (seed) => {
     const { v, w, rules } = boatIn(seed);
     sailTheWay(v, w);
     v.takeHelm(false);

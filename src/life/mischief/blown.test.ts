@@ -17,6 +17,7 @@ import { THROWN } from './thrown';
 import { crittersOf } from './critters';
 import { boatWrecksOf } from './boatwreck';
 import { harbourOf } from '../ships/visit';
+import { FULL } from '../../../tests/helpers/tier';
 
 function town(name = 'grown-town-1'): { t: Turmoil; h: (x: number, z: number) => number } {
   const built = buildScenario(findScenario(name)!);
@@ -95,7 +96,7 @@ describe('people blown about', () => {
     for (const id of before) if (!after.includes(id) && !w.leaving.has(id)) expect.fail(`${id} is gone`);
   }, 120_000);
 
-  test('a bomb in a street throws those near it, not those far off', () => {
+  test.runIf(FULL)('a bomb in a street throws those near it, not those far off', () => {
     const { t, h } = town();
     const crowd = crowdOf(t.stage)!;
     t.run(20);
@@ -111,7 +112,7 @@ describe('people blown about', () => {
     expect(crowd.people.filter((p) => p.mode === 'thrown').length).toBe(0);
   }, 120_000);
 
-  test('animals too: cats, dogs, hens and sheep fly, lie with their legs in the air, and go back to where they were', () => {
+  test.runIf(FULL)('animals too: cats, dogs, hens and sheep fly, lie with their legs in the air, and go back to where they were', () => {
     const { t, h } = town();
     const critters = crittersOf(t.stage);
     expect(critters.size).toBeGreaterThan(3);

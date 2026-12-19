@@ -83,7 +83,7 @@ beforeAll(() => setStyle('raid', 'ashore', 50));
 afterAll(() => setStyle('raid', 'ashore', ashore));
 
 describe('the garrison against a raid', () => {
-  test('one party: the garrison marches out, meets the band and breaks it; it goes early with little burnt and nothing carried off; the soldiers go back to their round', () => {
+  test.runIf(FULL)('one party: the garrison marches out, meets the band and breaks it; it goes early with little burnt and nothing carried off; the soldiers go back to their round', () => {
     // The same raid with the garrison kept in, to set it against.
     setStyle('raid', 'sally', 0);
     const alone = run(town('grown-harbour'));

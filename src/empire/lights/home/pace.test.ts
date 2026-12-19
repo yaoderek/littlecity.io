@@ -9,6 +9,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { setBuildGate } from '@/world/world';
 import { stallTown } from '@/life/lights/home/scenes/first-sale.scene';
 import { breadTown } from '@/life/lights/home/bread/bread-field.scene';
+import { FULL } from '../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -31,7 +32,7 @@ function toMend(st: Stage): number {
 }
 
 describe('the start pace on seed 7', () => {
-  test('orchard alone: the first sale, the rate, the mend', { timeout: 240_000 }, () => {
+  test.runIf(FULL)('orchard alone: the first sale, the rate, the mend', { timeout: 240_000 }, () => {
     const st = new Stage(7);
     night(st);
     stallTown(st);
@@ -48,7 +49,7 @@ describe('the start pace on seed 7', () => {
     expect(mend).toBeLessThan(540);
   });
 
-  test('with the bread chain: the rate, the mend', { timeout: 240_000 }, () => {
+  test.runIf(FULL)('with the bread chain: the rate, the mend', { timeout: 240_000 }, () => {
     const st = new Stage(7);
     night(st);
     breadTown(st, null, LOOK);
