@@ -77,8 +77,8 @@ export interface MetEffect {
 export interface MetEntry {
   /** Its content's name. */
   name: string;
-  /** May it first appear at `at` (columns) with her as she is? Left out: anywhere the deck allows. */
-  may?(at: { x: number; z: number }, her: Readonly<Her>): boolean;
+  /** May it first appear at `at` (columns) with her as she is? Left out: anywhere the deck allows. `prepared`: a prepared scene's deal (only where it may be asked, not when). */
+  may?(at: { x: number; z: number }, her: Readonly<Her>, prepared?: boolean): boolean;
   /** It appears at `at`; `n` is the deck's count dealt (for its rand). */
   begin(at: { x: number; z: number }, her: Readonly<Her>, n: number): void;
   /** One step while dealt: false once it is over (it ended, and has left whatever it leaves). */
@@ -181,7 +181,7 @@ export default defineRules<DeckBag, Deck>({
       return true;
     };
     /** A spot for `e` ahead of her, or null. */
-    const spotFor = (e: MetEntry, her: Readonly<Her>): { x: number; z: number } | null => {
+    const spotFor = (e: MetEntry, her: Readonly<Her>, prepared = false): { x: number; z: number } | null => {
       for (let i = 0; i < DECK.tries; i++) {
         const turn = (rand(seed, 'deck', bag.voyages, bag.dealt, i, 'a') * 2 - 1) * DECK.cone;
         const r = DECK.near + rand(seed, 'deck', bag.voyages, bag.dealt, i, 'r') * (DECK.far - DECK.near);
@@ -190,7 +190,7 @@ export default defineRules<DeckBag, Deck>({
         // (Its column's middle may sit a little nearer than `near`: the next one out is taken then.)
         if (Math.hypot(x - her.x, z - her.z) < DECK.near) continue;
         if (fromKept(x, z, her) < DECK.keep || !open(x, z)) continue;
-        if (e.may && !e.may({ x, z }, her)) continue;
+        if (e.may && !e.may({ x, z }, her, prepared)) continue;
         return { x, z };
       }
       return null;
@@ -257,7 +257,7 @@ export default defineRules<DeckBag, Deck>({
             const p = bag.prepared;
             delete bag.prepared;
             const e = table.entries.get(p.name);
-            const at = e ? p.at ?? spotFor(e, her) : null;
+            const at = e ? p.at ?? spotFor(e, her, true) : null;
             if (e && at) {
               begin(e, at, her);
               return;

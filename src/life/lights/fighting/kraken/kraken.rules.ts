@@ -567,11 +567,12 @@ export default defineRules<KrakenBag, Kraken>({
       if (w.rough > 0.4) return 'rough';
       return Math.hypot(her.x - her.home.x, her.z - her.home.z) >= KRAKEN.deep ? 'deep' : null;
     };
-    const may = (her: Readonly<Her>): boolean => {
+    const may = (her: Readonly<Her>, prepared = false): boolean => {
       if (bag.sails < KRAKEN.sails || her.kind === 'dinghy') return false;
       // (Fighting 23) Never in home waters; only against a fleet strong enough, its rest passed since the last one
-      // (or since her fleet first grew so strong).
+      // (or since her fleet first grew so strong). (A prepared scene's is asked only where, not when.)
       if (safe(her.x, her.z, her)) return false;
+      if (prepared) return armed(her) && layOut(her, armsFor(her), bag.met + 1) !== null;
       const rest = restFor(strengthNow(), wildOf(her));
       if (!Number.isFinite(rest)) return false;
       const from = bag.last ?? bag.since;
@@ -1228,7 +1229,7 @@ export default defineRules<KrakenBag, Kraken>({
 
     joinDeck(ctx, {
       name: 'kraken',
-      may: (_at, her) => may(her),
+      may: (_at, her, prepared) => may(her, prepared === true),
       begin(_at, her) {
         herNow = her;
         bag.met++;
