@@ -33,6 +33,28 @@ Times below are navigation to the first observed action, in milliseconds, median
 
 Only warm survey met the two-second interaction goal. Next priority: profile chart assembly and initial silhouette generation, then split the remaining long tasks before tuning graphics quality.
 
+## Results table (19 December 2026)
+
+The table covers time to first action (`action`), seed 7, 1280 × 793, `opening=0`. It gives medians in ms with the worst run in brackets. There are two machines, and their numbers must not be compared with each other.
+
+- **Base, reference machine:** `d44bc8e`, from [before.jsonl](before.jsonl). Five runs per path on headless Chrome with a real GPU. `CPU=4` was not run.
+- **Loop start and now, Linux VM:** `f72a319` and `2c80b6e`, from [runs/](runs/). This is an 8-core VM with no GPU. `gpu` = `ANGLE (… SwiftShader Device (Subzero) …)`, so it renders in software. Two runs per path, or one at `CPU=4`. Every VM figure is inflated by software rendering. The loader-to-action gap there is mostly frames of about 14 s each, not input handling.
+
+| Path | Base, reference machine (`d44bc8e`) | Loop start, VM (`f72a319`) | Now, VM (`2c80b6e`) | Goal |
+|---|---|---|---|---|
+| Survey, cold | 3,778 (4,094) | 144,429 (150,455) | 149,822 (150,728) | ≤ 2,000 |
+| Home, cold | 3,914 (4,341) | 183,915 (189,929) | 166,996 (168,298) | ≤ 2,000 |
+| Survey, cold, `CPU=4` | not run | 240,312 | 235,362 | ≤ 3,500 |
+| Home, cold, `CPU=4` | not run | 306,171 | 264,666 | ≤ 3,500 |
+| Loader → action gap, worst path median | 213 (home cold) | 120,072 (home cold) | 108,877 (home cold) | < 100 |
+| Loader → action gap, worst path median, `CPU=4` | not run | 174,932 | 152,575 | < 100 |
+| Startup JS requests | 591 | 46 | 46 | < 50 |
+
+- **Requests:** this goal is met.
+- **Time goals:** none is met on either machine.
+- **Time to first action on the VM:** rendering cost dominates it. That cost is shader JIT, rasterising at about 14 s a frame, and canvas readback. A real GPU does not have it, so the 2 s goal has to be re-checked on the reference machine.
+- **Round by round:** see [03-iterations.md](03-iterations.md) for the loop index, and [slices/](slices/) for each round's record.
+
 ## Benchmark protocol and evidence
 
 [Baseline JSONL](before.jsonl) · [Candidate JSONL](after.jsonl). Local Vite production builds at `d44bc8e` and `df152c1`; the baseline game code matched preview `25a52f0`. Seed 7, 1280 × 793, `opening=0` to isolate gameplay startup. Five new browser contexts per mode, each followed by a repeat visit in the same context. Forty navigations total. The broader unit suite ran concurrently; these are indicative measurements under load. No internet download delay or opening cinematic is included. Each line is a separate observation. The `worst` field lists the three largest startup long tasks.

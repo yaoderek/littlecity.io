@@ -62,6 +62,34 @@ Three commits on top of `d44bc8e`. All six slices target **time to first action*
 - **Phase 2D/2E outside the renderer** (census and sleeping systems, HUD and timers) can run in parallel later; the render-pass half waits for the tiles.
 - Every slice records its decisions, trade-offs and benchmarks in its own file under `docs/performance/slices/` before the next slice starts.
 
+## Status (19 December 2026)
+
+**The startup goal is not met.** The loop stopped after one round, because the remaining gap on this VM is software-rendering cost. Results are in the [README results table](README.md#results-table-19-december-2026) and the round index is [03-iterations.md](03-iterations.md).
+
+- **What round 1 fixed** ([record](slices/startup-r1-geography-wait.md), `2c80b6e`): the page waits for the chart-geography worker instead of giving up after 4 s and redoing about 6 s of geography on the main thread.
+  - On the VM, `lc:world` fell by 4–5 s cold and about 3 s warm. At `CPU=4` it fell by 11–15 s.
+  - Loader dismissal is earlier on every path.
+  - `action` improved on five of eight paths. The other three came out 5–19 s worse, which is about one 14 s frame, from one or two runs each.
+  - This bug also triggers on any device whose geography worker needs more than 4 s, such as slow phones. On the reference machine the worker finishes inside 4 s, so no gain is claimed there.
+- **Why the goal is out of reach on this VM.** Headless Chromium renders with SwiftShader, so more than two-thirds of the time to first action is software rendering:
+  - shader JIT: about 90 s of CPU, plus about 13 s blocked in `GetProgramiv` in the first frame;
+  - about 14 s per frame, including about 10.8 s for the town pass;
+  - canvas readback in each commit.
+
+  As a result the loader-to-action gap is about 90–150 s of frames, not input handling. The VM is also about 10× slower than the reference machine at allocation-heavy JS, because page faults are slow.
+- **Goal status:**
+  - Requests: met (46).
+  - Cold survey and home ≤ 2 s: missed, about 150–167 s on the VM against 3.8–3.9 s for the reference base.
+  - `CPU=4` ≤ 3.5 s: missed.
+  - Loader gap < 100 ms: missed. On the VM the gap is render-bound. On the reference base, home's gap was 213 ms.
+- **The 2 s figure must be re-checked on a machine with a real GPU.** Run `RUNS=5 node tools/startup.mjs` and `CPU=4 RUNS=5 node tools/startup.mjs` on the reference machine at `2c80b6e`. The last reference-machine numbers (2,449 survey cold, 2,751 home cold) predate round 1.
+- **What's left, in order:**
+  1. Measure on the reference machine. If the goal is still missed, retest the early-view and shader-overlap idea there with `KHR_parallel_shader_compile` (1D). The diff is described in the round 1 record. It was slower on SwiftShader because compile threads competed with the worker.
+  2. Cut allocations in the near-world worker, `lc:mesh` and the roughly 2 s of world deserialisation plus `onChart` after the worker returns. Let the worker write the near cache to IndexedDB itself instead of a main-thread `structuredClone`.
+  3. Stop the geography and near-world workers contending with each other: start the geography worker after the near-world one, or merge them.
+  4. Fix the honest loader (1F) and bundle size (1G, 1.86 MB gzip against 1 MB). Both are still open.
+  5. On software rendering, the benchmark should compare `loader` and `lc:world`, or poll on a timer, because `action` is quantised by frame time.
+
 ## Ideas from industry and research
 
 Ranked startup leads from [04-research.md](04-research.md). The gains are estimates, not measurements.
