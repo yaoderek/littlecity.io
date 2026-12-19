@@ -8,15 +8,28 @@
 
 - T0 · design, stutter tool and baseline: [slices/tiles-T0-design.md](slices/tiles-T0-design.md)
 - T1 · quadtree core (`00882ce`; levels 0, 2, 4 on the main thread; 0 holes): [slices/tiles-T1-quadtree-core.md](slices/tiles-T1-quadtree-core.md)
+- T2 · meshing in a pool of 4 workers (coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
 
 | Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
 |---|---|---|---|---|
 | base (rerun2) | 53.4 / 307 | 582 | 263 | — |
 | T1 | 44.5 / 199 | 420 | 260 | 0 |
+| T1 (×4, T2's runs) | 50.6 / 246 | 494 | 287 | 0 |
+| T2 (×3) | 51.7 / 321 | 539 | 382 | 0 |
 
-One run each, `--nodraw` on the 8-core VM; base runs vary widely (see T1 record).
+`--nodraw` on the 8-core VM; base runs vary widely (see T1 record). T1 and T2 at the bottom are medians of interleaved runs (T2 record).
 
 **Where T1 changed the design (§4), and why.** Content levels are 0, 2 and 4, not 0–2: there is no merged L1, because per-chunk silhouettes in one page pool are one draw either way. The root is the 16 L4 blocks, not an L6 mesh, which needs the image tiles. The cut has no frustum test, because the pools are culled three times already and the height pass draws the whole chart. The start and edits still build silhouettes synchronously until unit 2. The cut runs only when its inputs change. Details are in the T1 record.
+
+**Where T2 changed the design (§4.8), and why.**
+
+- The pool is `clamp(cores − 1 − 3, 1, 4)`, read as cores less the page and the three other workers. Each worker holds 2 jobs.
+- A result packs 24 bytes a vertex; the pool adds the slot.
+- Edits are patched by a rectangle found by diffing the old and new `Terrain` arrays, because the view gets no dirty rectangle.
+- Buffers are reused best fit, because the largest-first version doubled main-thread GC.
+- A chunk going back keeps full 3D until its silhouette is built ahead in a worker.
+- The start's silhouettes, an edit's chunks and `ensureFine` stay synchronous.
+- Unit 2b (`terrainRows` in the pool) is not done, because it needs the world's blocks and a river field per worker, and up close it must match exactly.
 
 ## 1 · The measuring tool
 

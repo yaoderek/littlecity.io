@@ -82,6 +82,8 @@ import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, war
 import { coarseTile } from './tiles/coarse';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
+import { packStructures, partViews, type PackedPart, type PackedStructures } from './tiles/tile-build';
+import { TileWorkers, type Arrived } from './tiles/workers';
 import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
@@ -114,6 +116,14 @@ const TILE_ERROR_FLOOR = 0.5;
 const TILE_BUDGET = 48 * 1024 * 1024;
 /** (Platform 31) On the big world no ink line is drawn thinner than this (CSS pixels): it fades instead. */
 const INK_MIN_PX = 0.8;
+/** (Tiles 2) A frame's uploads of tiles built by the workers: at most this many milliseconds and bytes (at least one tile). */
+const UPLOAD_MS = 1.5, UPLOAD_BYTES = 512 * 1024;
+/** (Tiles 2) Silhouettes built ahead for chunks about to go back, kept at most this many. */
+const PARKED_MAX = 64;
+/** (Tiles 2) The page pools are packed tight this long after the last result came in. */
+const FIT_AFTER_MS = 500;
+/** (Tiles 2) Milliseconds a frame spent packing page pools tight (at least one). */
+const FIT_MS = 1;
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
@@ -1034,7 +1044,28 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const pageFine = new Uint8Array(pagesX * pagesZ), pageCoarse = new Uint8Array(pagesX * pagesZ), blockOn = new Uint8Array(blocksX * blocksZ);
   let tileFrame = 0, tilesSwapped = false;
   /** (Tiles 1) Counters for the view's stats (`tiles:*`). */
-  const tileCount = { built: 0, coarse: 0, blocks: 0, swaps: 0, holes: 0, cuts: 0, selectMs: 0, selectMax: 0, buildMax: 0 };
+  const tileCount = { built: 0, coarse: 0, blocks: 0, swaps: 0, holes: 0, cuts: 0, selectMs: 0, selectMax: 0, buildMax: 0, syncBuilt: 0, uploadMax: 0, uploadKBMax: 0, fitMax: 0, postMax: 0, syncMax: 0, dropped: 0 };
+  // ── (Tiles 2) meshing in a pool of workers (./tiles/workers.ts, docs/performance/05-quadtree-tiles.md §4.8) ──────
+  // Where there is a Worker, every tile is built off the page's thread once the loader has gone: the view posts what
+  // the cut asks for, and uploads what comes back a few a frame (UPLOAD_MS, UPLOAD_BYTES). Until then (the start), and
+  // for what must be there at once (an edit's chunks, a page about to show a full chunk), the same functions run here.
+  const canWork = typeof Worker !== 'undefined';
+  let builders: TileWorkers | null = null;
+  let buildersTried = false;
+  /** Per tile (flat index): the job in flight for it (0: none). A result whose job is no longer this is dropped. */
+  const jobAt = new Int32Array(tree.total);
+  /** Per chunk: the silhouette being built ahead for it to go back to (sendBack), and those that came. */
+  const parkAt = new Int32Array(CHUNKS_X * CHUNKS_Z);
+  const parked = new Map<number, { r: Arrived; sil: number; land: number }>();
+  /** The jobs out: the tile, and what it was built from (a chunk's silhouette and land hashes, or a tile's hash). */
+  const jobs = new Map<number, { key: number; idx: number; sil: number; land: number; hash: number; park: boolean }>();
+  let nextJob = 1;
+  const uploadShare = new FrameShare(UPLOAD_MS);
+  /** When a result was last put in place (the page pools are packed tight FIT_AFTER_MS after). */
+  let lastUpload = 0;
+  /** Some block is not built, or stale (looked at when the workers have nothing else to do). */
+  let blocksMissing = true;
+  const NO_STRUCTURES: PackedStructures = packStructures([]);
   const ci = (c: Chunk): number => c.cz * CHUNKS_X + c.cx;
   /** A chunk's silhouette taken down (it is whole in full 3D now, or the cache let it go). */
   const dropFar = (k: string): void => {
@@ -1049,6 +1080,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     silDrawn[ci(c)] = NaN;
     landDrawn[ci(c)] = NaN;
     tiles.drop(tileKey(0, c.cx, c.cz));
+    jobAt[tree.index(tileKey(0, c.cx, c.cz))] = 0;
   };
   // The debug handle on the moving things' pool (tools): vertices drawn, and how many of them are retired.
   (globalThis as { __lcMovers?: { count: number; garbage: number } }).__lcMovers = movers.pool;
@@ -1562,7 +1594,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (tileLevel(k) === 0 || !tiles.ready(k)) continue;
       if (tiles.hash[i] !== tileHash(k)) tiles.stale(k);
     }
-    for (let by = 0; by < blocksZ; by++) for (let bx = 0; bx < blocksX; bx++) if (!tiles.ready(tileKey(BLOCK, bx, by))) buildTile(tileKey(BLOCK, bx, by), next);
+    blocksMissing = true;
+    // (Tiles 2) With workers, the blocks come from them like any tile (the chunks' silhouettes cover the chart meanwhile).
+    if (!canWork) for (let by = 0; by < blocksZ; by++) for (let bx = 0; bx < blocksX; bx++) if (!tiles.ready(tileKey(BLOCK, bx, by))) buildTile(tileKey(BLOCK, bx, by), next);
     fitFar();
   };
   /** The structures standing in a tile's chunks. */
@@ -1609,7 +1643,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       p.pool.put(`f:t:${k}`, landNow[i]!, farTerrain(chunk, next.terrain), 0);
       filled = true;
     }
-    if (filled) farFilled.add(p);
+    if (filled) {
+      farFilled.add(p);
+      // (Tiles 2) Built here: a worker's older build of it, still out, is dropped when it comes.
+      jobAt[tree.index(tileKey(0, chunk.cx, chunk.cz))] = 0;
+      if (shownYet) tileCount.syncBuilt++;
+    }
     const s = p.pool.entries.get(`f:s:${k}`), l = p.pool.entries.get(`f:t:${k}`);
     tiles.set(tileKey(0, chunk.cx, chunk.cz), ((s?.count ?? 0) + (l?.count ?? 0)) * VERTEX_BYTES, hashCombine(silNow[i]!, landNow[i]!), 0);
     if (filled) tileCount.built++;
@@ -1626,7 +1665,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** (Tiles 1) Builds what the last cut asked for, most wanted first, within the frame's share. */
   const stepTiles = (): void => {
-    if (!shape || tree.wantedCount === 0) return;
+    if (!shape) return;
+    if (canWork) {
+      stepBuilders(shape);
+      return;
+    }
+    if (tree.wantedCount === 0) return;
     const ms = farShare.budget();
     if (ms <= 0) return;
     const t0 = performance.now();
@@ -1642,8 +1686,227 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The cache let a tile go: its geometry freed. */
   const evictTile = (key: number): void => {
     const L = tileLevel(key), x = tileX(key), y = tileY(key);
+    jobAt[tree.index(key)] = 0;
     if (L === 0) dropFar(`${x}:${y}`);
     else if (L === PAGE) coarsePools[y * pagesX + x]?.pool.release();
+  };
+  /** (Tiles 2) The workers started once the loader has gone (null where there is no Worker, or not yet). */
+  const startBuilders = (): TileWorkers | null => {
+    if (!builders && !buildersTried && canWork && shownYet) {
+      buildersTried = true;
+      builders = TileWorkers.create();
+    }
+    return builders;
+  };
+  /** (Tiles 2) The workers' copy of the chart and of the style values made the same as the town's now. */
+  const syncBuilders = (b: TileWorkers, next: ShapePlan): void => {
+    b.syncStyle();
+    const t = next.terrain;
+    if (b.has(t)) return;
+    const s0 = performance.now();
+    b.syncTerrain(t);
+    tileCount.syncMax = Math.max(tileCount.syncMax, performance.now() - s0);
+  };
+  /** A packed part of a result, as the pool copies it. */
+  const packedOf = (buffer: ArrayBuffer, part: PackedPart): Packed => ({ count: part.count, ...partViews(buffer, part.at, part.count), mist: part.mist, min: part.min, max: part.max });
+  /** (Tiles 2) Posts a tile's build to the workers. False when they are full. */
+  const postTile = (b: TileWorkers, key: number, next: ShapePlan): boolean => {
+    const idx = tree.index(key);
+    if (idx < 0 || jobAt[idx] !== 0) return true;
+    if (tiles.ready(key) && !tiles.isStale(key)) return true;
+    const L = tileLevel(key), x = tileX(key), y = tileY(key), id = nextJob++;
+    if (L === 0) {
+      const chunk = chunkByKey.get(`${x}:${y}`);
+      if (!chunk || wholeAt[ci(chunk)]) return true;
+      const i = ci(chunk);
+      hashChunk(chunk, next);
+      const sil = silDrawn[i] !== silNow[i], land = landDrawn[i] !== landNow[i];
+      if (!sil && !land) {
+        tiles.set(key, tiles.bytes[idx]!, hashCombine(silNow[i]!, landNow[i]!), 0);
+        return true;
+      }
+      if (!b.post({ kind: 'chunk', id, cx: x, cz: y, sil, land, structures: sil ? packStructures(byChunk.get(`${x}:${y}`) ?? []) : NO_STRUCTURES })) return false;
+      jobs.set(id, { key, idx, sil: sil ? silNow[i]! : NaN, land: land ? landNow[i]! : NaN, hash: 0, park: false });
+    } else {
+      const side = CHUNK << L, step = L === BLOCK ? BLOCK_STEP : PAGE_STEP;
+      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step, structures: packStructures(structuresIn(key)) })) return false;
+      jobs.set(id, { key, idx, sil: NaN, land: NaN, hash: tileHash(key), park: false });
+    }
+    jobAt[idx] = id;
+    return true;
+  };
+  /** (Tiles 2) A chunk's silhouette put into its page's pool from a worker's result (the parts it has). */
+  const putFine = (chunk: Chunk, r: Arrived, sil: number, land: number): void => {
+    const k = chunkKey(chunk), i = ci(chunk);
+    const p = tilePool(finePools, pageOf(chunk.cx, chunk.cz));
+    const s = r.parts[0], l = r.parts[1];
+    if (s) {
+      p.pool.putPacked(`f:s:${k}`, sil, packedOf(r.buffer, s), 0);
+      silDrawn[i] = sil;
+    }
+    if (l) {
+      p.pool.putPacked(`f:t:${k}`, land, packedOf(r.buffer, l), 0);
+      landDrawn[i] = land;
+    }
+    farFilled.add(p);
+    tileCount.built++;
+    const key = tileKey(0, chunk.cx, chunk.cz);
+    // Ready once both its parts are in; stale while either is from an older picture than the town's now.
+    if (Number.isNaN(silDrawn[i]!) || Number.isNaN(landDrawn[i]!)) return;
+    const se = p.pool.entries.get(`f:s:${k}`), le = p.pool.entries.get(`f:t:${k}`);
+    tiles.set(key, ((se?.count ?? 0) + (le?.count ?? 0)) * VERTEX_BYTES, hashCombine(silDrawn[i]!, landDrawn[i]!), 0);
+    if (silDrawn[i] !== silNow[i] || landDrawn[i] !== landNow[i]) tiles.stale(key);
+  };
+  /** (Tiles 2) One result put in place. Returns the bytes it sent toward the card. */
+  const applyResult = (job: { key: number; sil: number; land: number; hash: number }, r: Arrived): number => {
+    const key = job.key, L = tileLevel(key), x = tileX(key), y = tileY(key);
+    let n = 0;
+    for (const part of r.parts) if (part) n += part.count;
+    if (L === 0) {
+      const chunk = chunkByKey.get(`${x}:${y}`);
+      if (!chunk || wholeAt[ci(chunk)]) return 0;
+      putFine(chunk, r, job.sil, job.land);
+      return n * VERTEX_BYTES;
+    }
+    const part = r.parts[0];
+    if (!part) return 0;
+    const p = tilePool(L === BLOCK ? blockPools : coarsePools, L === BLOCK ? y * blocksX + x : y * pagesX + x);
+    p.pool.putPacked('t', job.hash, packedOf(r.buffer, part), 0);
+    // (Packed tight with the page pools, once the results stop coming: each fit makes the arrays again.)
+    farFilled.add(p);
+    tiles.set(key, part.count * VERTEX_BYTES, job.hash, r.error);
+    if (job.hash !== tileHash(key)) tiles.stale(key);
+    tileCount.built++;
+    if (L === BLOCK) tileCount.blocks++;
+    else tileCount.coarse++;
+    return n * VERTEX_BYTES;
+  };
+  /** (Tiles 2) Whether putting a result in place would make a new pool. */
+  const needsPool = (r: Arrived): boolean => {
+    const job = jobs.get(r.id);
+    if (!job || job.park) return false;
+    const L = tileLevel(job.key), x = tileX(job.key), y = tileY(job.key);
+    if (L === 0) return finePools[pageOf(x, y)] === null;
+    return (L === BLOCK ? blockPools[y * blocksX + x] : coarsePools[y * pagesX + x]) === null;
+  };
+  /** (Tiles 2) Lets a parked silhouette go (its buffer back to its worker). */
+  const unpark = (i: number): void => {
+    const pk = parked.get(i);
+    if (!pk) return;
+    parked.delete(i);
+    builders?.recycle(pk.r);
+  };
+  /**
+   * (Tiles 2) A frame of the workers' side: what came back put in place within the frame's upload share (UPLOAD_MS,
+   * UPLOAD_BYTES; the first always), then what the cut asks for posted, most wanted first, while a worker has room.
+   */
+  const stepBuilders = (next: ShapePlan): void => {
+    const b = startBuilders();
+    if (!b) return;
+    const t0 = performance.now();
+    // At least one result a frame, more within the frame's upload share.
+    const ms = b.done.length > 0 ? uploadShare.budget(t0) : 0;
+    let bytes = 0, any = false, made = 0;
+    while (b.done.length > 0) {
+      if (any && (bytes >= UPLOAD_BYTES || performance.now() - t0 >= ms)) break;
+      // A tile whose pool is not made yet makes it (a mesh and its views: about 1.5 ms here): one a frame.
+      if (needsPool(b.done[0]!) && made++ > 0) break;
+      const r = b.done.shift()!;
+      const job = jobs.get(r.id);
+      jobs.delete(r.id);
+      if (job?.park) {
+        const i = job.idx;
+        if (parkAt[i] === r.id && !r.failed) {
+          parkAt[i] = 0;
+          unpark(i);
+          parked.set(i, { r, sil: job.sil, land: job.land });
+          if (parked.size > PARKED_MAX) unpark(parked.keys().next().value!);
+          continue;
+        }
+        if (parkAt[i] === r.id) parkAt[i] = 0;
+        b.recycle(r);
+        continue;
+      }
+      if (!job || jobAt[job.idx] !== r.id) {
+        // Cancelled (built here meanwhile, taken down, let go): the cut asks again if it still wants it.
+        tileCount.dropped++;
+        b.recycle(r);
+        continue;
+      }
+      jobAt[job.idx] = 0;
+      if (r.failed) {
+        // A worker could not build it: built here, as without workers.
+        console.warn('tile build failed in a worker; built on the main thread', r.failed);
+        buildTile(job.key, next);
+        any = true;
+        continue;
+      }
+      bytes += applyResult(job, r);
+      any = true;
+      b.recycle(r);
+    }
+    // The page pools a result went into are packed tight only once the results have stopped coming for a while (each
+    // fit makes the pool's arrays again: done after every result, a page's pool was made again twice an upload).
+    if (any) lastUpload = t0;
+    const up = performance.now() - t0;
+    tileCount.uploadMax = Math.max(tileCount.uploadMax, up);
+    tileCount.uploadKBMax = Math.max(tileCount.uploadKBMax, bytes / 1024);
+    if (farFilled.size > 0 && b.done.length === 0 && t0 - lastUpload > FIT_AFTER_MS) {
+      // A few a frame (a hundred page pools packed in one frame were 17 ms here).
+      const f0 = performance.now();
+      for (const p of farFilled) {
+        p.pool.fit();
+        farFilled.delete(p);
+        if (performance.now() - f0 >= FIT_MS) break;
+      }
+      tileCount.fitMax = Math.max(tileCount.fitMax, performance.now() - f0);
+    }
+    // Results not yet put in place hold the workers back (a few frames' worth): the cut's newest wishes go first then.
+    if (b.done.length >= 2 * b.count) {
+      tileCount.buildMax = Math.max(tileCount.buildMax, performance.now() - t0);
+      return;
+    }
+    const p0 = performance.now();
+    // The blocks, the root, first: sixteen jobs, once (and again when stale), so a far region always has its coarsest
+    // tile to show and the cut can draw it (one draw for 16 × 16 chunks). Then what the cut asks for.
+    if (blocksMissing && b.free() > 0) {
+      syncBuilders(b, next);
+      blocksMissing = false;
+      for (let by = 0; by < blocksZ; by++)
+        for (let bx = 0; bx < blocksX; bx++) {
+          const k = tileKey(BLOCK, bx, by);
+          if (tiles.ready(k) && !tiles.isStale(k)) continue;
+          if (jobAt[tree.index(k)] !== 0) continue;
+          if (b.free() === 0 || !postTile(b, k, next)) blocksMissing = true;
+        }
+    }
+    if (tree.wantedCount > 0 && b.free() > 0) {
+      syncBuilders(b, next);
+      for (let k = tree.takeBest(); k >= 0; k = b.free() > 0 ? tree.takeBest() : -1) {
+        if (!postTile(b, k, next)) break;
+      }
+    }
+    tileCount.postMax = Math.max(tileCount.postMax, performance.now() - p0);
+    tileCount.buildMax = Math.max(tileCount.buildMax, performance.now() - t0);
+    tiles.evict(TILE_BUDGET, tileFrame, evictTile, (k) => tileLevel(k) === BLOCK);
+  };
+  /**
+   * (Tiles 2) Whether a full chunk may go back now: its silhouette is built (by a worker, ahead), or there are no
+   * workers (built here, at once, as before). Else its build is asked for, and it stays full a frame or two longer.
+   */
+  const mayLeave = (chunk: Chunk, next: ShapePlan): boolean => {
+    const b = builders;
+    if (!b || arriving?.chunk === chunk) return true;
+    const i = ci(chunk);
+    if (parked.has(i)) return true;
+    if (parkAt[i] !== 0 || b.free() === 0) return false;
+    syncBuilders(b, next);
+    hashChunk(chunk, next);
+    const id = nextJob++;
+    if (!b.post({ kind: 'chunk', id, cx: chunk.cx, cz: chunk.cz, sil: true, land: true, structures: packStructures(byChunk.get(chunkKey(chunk)) ?? []) })) return false;
+    jobs.set(id, { key: tileKey(0, chunk.cx, chunk.cz), idx: i, sil: silNow[i]!, land: landNow[i]!, hash: 0, park: true });
+    parkAt[i] = id;
+    return false;
   };
   /** A full chunk goes back to its silhouette: its structures (but the big ones) and layers are taken down, its memory freed. */
   const sendBack = (chunk: Chunk, next: ShapePlan): void => {
@@ -1669,7 +1932,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     wholeAt[ci(chunk)] = 0;
     tileStates++;
     if (arriving?.chunk === chunk) arriving = null;
-    // Its silhouette at once: the full chunk's geometry is gone this frame.
+    // Its silhouette at once: the full chunk's geometry is gone this frame. (Tiles 2) Built ahead by a worker when there
+    // are workers (mayLeave); only what changed since is built here.
+    const pk = parked.get(ci(chunk));
+    if (pk) {
+      putFine(chunk, pk.r, pk.sil, pk.land);
+      unpark(ci(chunk));
+    }
     syncFar(chunk, next);
     fitFar();
   };
@@ -1936,6 +2205,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const backFrom = performance.now();
     for (const k of plan.leave) {
       if (changed.length > 0 && performance.now() - backFrom > LEAVE_MS) break;
+      if (!mayLeave(chunkByKey.get(k)!, next)) continue;
       sendBack(chunkByKey.get(k)!, next);
       changed.push(k);
     }
@@ -3437,6 +3707,23 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       by['tiles:selectMax'] = tileCount.selectMax;
       by['tiles:buildMax'] = tileCount.buildMax;
       tileCount.selectMax = tileCount.buildMax = 0;
+      // (Tiles 2) The workers: jobs posted and out, results dropped, the longest frame's uploads (ms, KB), the workers' own
+      // building since the last look (ms), silhouettes built ahead to go back, and tiles built here after the loader.
+      by['tiles:workers'] = builders?.count ?? 0;
+      by['tiles:jobs'] = builders?.posted ?? 0;
+      by['tiles:out'] = builders?.busy() ?? 0;
+      by['tiles:waiting'] = builders?.done.length ?? 0;
+      by['tiles:dropped'] = tileCount.dropped;
+      by['tiles:uploadMax'] = tileCount.uploadMax;
+      by['tiles:uploadKBMax'] = Math.round(tileCount.uploadKBMax);
+      by['tiles:workerMs'] = Math.round(builders?.workMs ?? 0);
+      by['tiles:parked'] = parked.size;
+      by['tiles:syncBuilt'] = tileCount.syncBuilt;
+      by['tiles:fitMax'] = tileCount.fitMax;
+      by['tiles:postMax'] = tileCount.postMax;
+      by['tiles:syncMax'] = tileCount.syncMax;
+      tileCount.uploadMax = tileCount.uploadKBMax = tileCount.fitMax = tileCount.postMax = tileCount.syncMax = 0;
+      if (builders) builders.workMs = 0;
       by['pool:chunk:fits'] = stillFits;
       by['stream:in'] = streamCount.in;
       by['stream:back'] = streamCount.back;
@@ -3469,6 +3756,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
     dispose() {
       clearGhost();
+      builders?.terminate();
+      builders = null;
       for (const p of allPools) p.dispose();
       for (const d of structures.values()) d.alive = false;
       structures.clear();
