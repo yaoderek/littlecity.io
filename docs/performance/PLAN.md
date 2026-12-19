@@ -55,7 +55,12 @@ Three commits on top of `d44bc8e`. All six slices target **time to first action*
 - **3B** · Defer world building the film doesn't show, reusing the Phase 1 ordering work.
 - **3C** · Drop to cheaper rain, foam and resolution after a second of frames over 33 ms.
 
-Phases 0 and 1 are under way on `perf/littlew-startup`. Confirm the Phase 1/2 order with Derek: his words point to stutter, so if needed Phase 1 can shrink to 1D and 1F and move straight to Phase 2.
+## Status (18 December 2026, evening)
+
+- **Startup** runs as a recursive loop on `perf/littlew-startup`, not shrunk to 1D and 1F: each round profiles, fixes the biggest cost before first action, re-measures, and keeps the change only if it helps. It continues until the startup goal is met, two rounds in a row gain under 3%, or the remaining gap is shown to be software-rendering cost. The full test-suite baseline (0A) was dropped on this VM (Empire scene tests take 20–80 min each); checks are typecheck, nearby tests, the `tools/startup.mjs` browser check and the Free digest.
+- **Phase 2F, quadtree tiles,** runs in parallel on `perf/littlew-tiles` (worktree `wt-tiles`): design and baseline (`tools/frame-stutter.mjs`), then T1 quadtree core, T2 worker-pool meshing, T3 RDP vector tiles, T4 image tiles, T5 GC audit. It will be rebased onto `perf/littlew-startup`.
+- **Phase 2D/2E outside the renderer** (census and sleeping systems, HUD and timers) can run in parallel later; the render-pass half waits for the tiles.
+- Every slice records its decisions, trade-offs and benchmarks in its own file under `docs/performance/slices/` before the next slice starts.
 
 ## Ideas from industry and research
 
