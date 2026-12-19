@@ -37,6 +37,7 @@ import lines from './grey-navy.lines';
 import navy, { hullOfKind, NAVY, type Navy, type NavyKind, type NavyTold, type NavyView } from './grey-navy.rules';
 import './grey-navy.css';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { foeCards } from './cards';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds a ship takes to go under; columns from her within which its ships are drawn; at most this many drawn. */
@@ -195,7 +196,7 @@ function drawCard(st: State, ships: readonly NavyView[], show: boolean): void {
     const el = document.createElement('div');
     el.className = 'lc-card lc-grey-card';
     el.dataset.ui = 'grey-navy-card';
-    layer.appendChild(el);
+    foeCards(layer).appendChild(el);
     st.card = el;
   }
   const card = st.card;

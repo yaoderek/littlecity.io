@@ -34,6 +34,7 @@ import lines from './red-pair.lines';
 import pairs, { BRIG, hullOfBrig, type BrigView, type PairTold, type RedPairs } from './red-pair.rules';
 import '../grey-navy/grey-navy.css';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { foeCards } from '../grey-navy/cards';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds a brig takes to go under; columns from her within which brigs are drawn; at most this many drawn. */
@@ -195,7 +196,7 @@ function drawCard(st: State, brigs: readonly BrigView[], show: boolean): void {
     const el = document.createElement('div');
     el.className = 'lc-card lc-grey-card';
     el.dataset.ui = 'red-pair-card';
-    layer.appendChild(el);
+    foeCards(layer).appendChild(el);
     st.card = el;
   }
   const card = st.card;

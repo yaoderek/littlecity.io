@@ -608,6 +608,36 @@ export function startSea(host: SeaHost): Sea {
    * block that is not rubble, or the land) within her reach and a few cells over the water: the point a little inside
    * it, at its height. Past that, or with nothing in the way, where the ray meets the water (`waterAt`).
    */
+  /**
+   * (Fighting 23) The first ship's hull a ray from the eye meets before `far` (its parameter): every foe afloat (a town's
+   * ship too), as a box on the water her hull's rectangle and about its freeboard high. Where it meets it, drawn in a
+   * little toward her middle so the ball falls inside her; null: none.
+   */
+  const hullOnRay = (o: readonly number[], d: readonly number[], far: number): { x: number; z: number; y: number; t: number } | null => {
+    let best: { x: number; z: number; y: number; t: number } | null = null;
+    for (const f of empire.foes()) {
+      if (!f.afloat || f.taken >= f.hits) continue;
+      const h = boxOfFoe(f);
+      const [fx, fz] = directionOf(h.heading);
+      const top = SEA_Y + 0.35 + h.beam * 0.45;
+      // The ray in her own frame: along her keel (u), across her (v), up (y).
+      const ox = o[0]! - h.x, oz = o[2]! - h.z;
+      const ou = ox * fx + oz * fz, ov = -ox * fz + oz * fx, du = d[0]! * fx + d[2]! * fz, dv = -d[0]! * fz + d[2]! * fx;
+      let t0 = 0, t1 = Math.min(far, best ? best.t : Infinity);
+      const slab = (p: number, q: number, lo: number, hi: number): boolean => {
+        if (Math.abs(q) < 1e-9) return p >= lo && p <= hi;
+        let a = (lo - p) / q, c = (hi - p) / q;
+        if (a > c) [a, c] = [c, a];
+        t0 = Math.max(t0, a);
+        t1 = Math.min(t1, c);
+        return t0 <= t1;
+      };
+      if (!slab(ou, du, -h.long / 2, h.long / 2) || !slab(ov, dv, -h.beam / 2, h.beam / 2) || !slab(o[1]!, d[1]!, SEA_Y - 0.2, top)) continue;
+      const x = o[0]! + d[0]! * t0, z = o[2]! + d[2]! * t0;
+      best = { x: x + (h.x - x) * 0.3, z: z + (h.z - z) * 0.3, y: SEA_Y, t: t0 };
+    }
+    return best;
+  };
   const aimTarget = (ray: Ray): { x: number; z: number; y?: number } | null => {
     const sea = waterAt(ray);
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
@@ -619,8 +649,12 @@ export function startSea(host: SeaHost): Sea {
     const k = (0.5 * CELL_H - o[1]!) / d[1]!;
     const step = 0.15 / len;
     // (Fighting 18) The kraken as drawn: the aim stops on an arm or its head where the ray meets it, within her reach.
+    // (Fighting 23) And so on a ship's hull (a foe's, a town's trader): aimed at her side, the ball falls on her, not
+    // on the water past her.
     const fl = fleshOnRay(view.stage, o, d, k);
-    const flesh = fl && Math.hypot(fl.x - b.x, fl.z - b.z) <= reach && Math.hypot(fl.x - b.x, fl.z - b.z) >= 2 ? { x: fl.x, z: fl.z, y: fl.y, t: fl.t } : null;
+    const hl = hullOnRay(o, d, k);
+    const near = fl && hl ? (fl.t <= hl.t ? fl : hl) : (fl ?? hl);
+    const flesh = near && Math.hypot(near.x - b.x, near.z - b.z) <= reach && Math.hypot(near.x - b.x, near.z - b.z) >= 2 ? { x: near.x, z: near.z, y: near.y, t: near.t } : null;
     for (let t = 0; t < k; t += step) {
       if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;

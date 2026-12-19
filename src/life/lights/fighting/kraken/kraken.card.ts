@@ -8,6 +8,7 @@ import '../foes/grey-navy/grey-navy.css';
 import './kraken.css';
 import lines from './kraken.lines';
 import type { KrakenNow } from './kraken.rules';
+import { foeCards } from '../foes/grey-navy/cards';
 
 export interface CardState {
   card: HTMLElement | null;
@@ -53,7 +54,7 @@ export function drawCard(st: CardState, k: Readonly<KrakenNow> | null, show: boo
     const el = document.createElement('div');
     el.className = 'lc-card lc-grey-card';
     el.dataset.ui = 'kraken-card';
-    layer.appendChild(el);
+    foeCards(layer).appendChild(el);
     st.card = el;
     st.sig = -1;
   }

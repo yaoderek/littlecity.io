@@ -63,3 +63,18 @@
 .lc-grey-row[data-sunk] .lc-grey-name { text-decoration: line-through; text-decoration-thickness: 2px; }
 .lc-grey-row[data-sunk] .lc-grey-bar { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .lc-grey-bar > i { transition: none; } }
+
+/* (Fighting 23) The foes' cards in one column (./cards.ts): two at once stand one under the other. The column takes the
+   card's old place; a card in it stands in the flow. */
+.lc-foe-cards {
+  position: absolute;
+  left: calc(14px + env(safe-area-inset-left));
+  top: calc(62px + env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+.lc-foe-cards > .lc-grey-card { position: relative; left: auto; top: auto; }
