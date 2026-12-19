@@ -152,8 +152,11 @@ export class YardHover {
       this.parent.prepend(this.svg, this.tag);
     }
     const show = !!key && !!shape;
-    this.svg.classList.toggle('lc-ship-glow-on', show);
-    this.tag!.hidden = !show;
+    // (Platform 31: asked every frame, the page written only when it changes.)
+    if (show !== (this.on !== '')) {
+      this.svg.classList.toggle('lc-ship-glow-on', show);
+      this.tag!.hidden = !show;
+    }
     this.on = show ? key! : '';
     if (!show) return;
     const d = shape!.shapes.map((s) => `M${s.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L')}Z`).join('');
@@ -163,7 +166,8 @@ export class YardHover {
     }
     const word = t('Shipyard');
     if (this.tag!.textContent !== word) this.tag!.textContent = word;
-    this.tag!.style.transform = `translate(${shape!.tag[0].toFixed(0)}px, ${shape!.tag[1].toFixed(0)}px)`;
+    const at = `translate(${shape!.tag[0].toFixed(0)}px, ${shape!.tag[1].toFixed(0)}px)`;
+    if (this.tag!.style.transform !== at) this.tag!.style.transform = at;
   }
 
   dispose(): void {

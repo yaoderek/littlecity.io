@@ -1,7 +1,7 @@
 // (Sea 22) A new ship's launch, as the shell shows it. Owner: Ships.
 //
-//   the plate   as she splashes in (./yard.system.ts `launchesOf`), her name on a cream plate over her: four names
-//               a kind (./launch.lines.ts), hers by her id. It follows her down the ways and as she comes to
+//   the plate   as she splashes in (./yard.system.ts `launchesOf`), her name on a cream plate over her: (Sea 34) the
+//               name her card gives her, by her id (./names.ts; was four a kind, ./launch.lines.ts). It follows her down the ways and as she comes to
 //               rest, PLATE.keep seconds, then fades
 //   the bell    a short rising chime as she goes in (the game has no coin or cheer sound; the conquest's bell is
 //               the model, src/life/lights/fighting/conquest/conquest.show.ts)
@@ -11,6 +11,7 @@
 //
 // The camera is never moved: she is seen where the player is looking, or not at all.
 
+import { herName } from './names';
 import { SEA_Y } from '@/core/grid';
 import type { TownView } from '@/render/api';
 import type { LifeStage } from '@/life/api';
@@ -29,10 +30,12 @@ export const LINE = { keep: 14 } as const;
 /** The chime: a rising third and fifth. */
 const CHIME = { notes: [784, 988, 1175], apart: 0.11, gain: 0.07 } as const;
 
-/** Her name: one of four for her kind, by her id. */
-export function nameOf(kind: ShipKind, id: number): string {
-  const i = (((id * 2654435761) >>> 0) % 4) as 0 | 1 | 2 | 3;
-  return lines.line(`launch.${kind}.${i}`);
+/**
+ * Her name, by her id. (Sea 34) The name her card, her hover card and the Fleet tab give her (a sea bird's:
+ * ./names.ts `herName`): the plate said "Little Tern" over a skiff her card called the Heron.
+ */
+export function nameOf(_kind: ShipKind, id: number): string {
+  return herName(id);
 }
 
 let ac: AudioContext | null = null;

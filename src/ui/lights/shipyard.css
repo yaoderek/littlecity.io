@@ -114,7 +114,9 @@
 .lc-yard-tile-buy { display: inline-flex; align-items: center; justify-content: center; align-self: stretch; min-height: 26px; padding: 2px 6px; }
 .lc-yard-tile-buy .lc-dock-cost { gap: 3px; margin: 0; font-size: 12px; }
 .lc-yard-tile-buy[aria-disabled='true'] { opacity: 0.55; }
-.lc-yard-tile-buy .lc-ship-price.lc-shake { color: var(--lc-refuse); }
+/* Too dear: "62 more gold" said on it, inked in the refusal's colour, not faded. */
+.lc-yard-tile-buy.lc-yard-tile-short { opacity: 1; border-color: var(--lc-refuse); }
+.lc-yard-tile-short .lc-ship-price { color: var(--lc-refuse); }
 /* Not yet: faded, the hull pencilled (dashed, unpainted), a lock on it, and the one thing it needs. */
 .lc-yard-tile-locked { border-style: dashed; }
 .lc-yard-tile-locked .lc-yard-tile-pic .lc-ship-pic { color: #8a8178; }

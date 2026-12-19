@@ -7,6 +7,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { addLines } from '@/i18n';
 import { dockKindWord, dockName, whereWords } from '@/ui/lights/dock';
 import dockLines from '@/ui/lights/dock.lines';
+import nameLines from './names.lines';
 import { UPGRADE_PRICE } from '@/empire/lights/sea/upgrades';
 import { fleetSea, HOME } from '../fighting/fleet/fleet.sea';
 import { dockShips } from './dock';
@@ -14,6 +15,8 @@ import dockCard from './dock-card.scene';
 import dockFleet from './dock-fleet.scene';
 
 addLines(dockLines.byLang);
+// (Sea 34) Her names moved to ./names.lines.ts.
+addLines(nameLines.byLang);
 const NOW = 1_700_000_000_000;
 
 beforeAll(async () => {

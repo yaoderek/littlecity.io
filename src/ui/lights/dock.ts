@@ -59,7 +59,7 @@ import { COIN } from './count';
 import lines from './dock.lines';
 import { gearIcon, LOCK } from './gear-icons';
 import yardLines from './yard.lines';
-import { shipName, shipPicture } from './shipyard';
+import { herName, shipName, shipPicture } from './shipyard';
 import './shipyard.css';
 import './dock.css';
 
@@ -118,10 +118,7 @@ export function dockPicture(kind: DockKind): string {
 
 /** Her name: the first boat is the Hope; a shipyard ship a sea bird's name by her id (a number after the twelfth). */
 export function dockName(ship: ShipRef): string {
-  if (ship === 'first') return lines.line('dock.name-first');
-  const i = Math.max(0, ship - 1);
-  const name = lines.line(`dock.name-${i % 12}` as 'dock.name-0');
-  return i >= 12 ? `${name} ${Math.floor(i / 12) + 1}` : name;
+  return ship === 'first' ? lines.line('dock.name-first') : herName(ship);
 }
 
 /** What she is: "Your first boat", or her kind's word. */

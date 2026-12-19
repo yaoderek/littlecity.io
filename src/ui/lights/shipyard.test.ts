@@ -142,8 +142,8 @@ describe("(Sea 34) the shipyard's card made plain: its rows", () => {
     expect(top.grow).toEqual({ said: 'yard.top', show: false, top: true });
   });
   test('her name by her id and each kind its two-word role', () => {
-    expect(herName(1)).toBe('dock.name-0');
-    expect(herName(13)).toBe('dock.name-0 2');
+    expect(herName(1)).toBe('names.0');
+    expect(herName(13)).toBe('names.0 2');
     for (const k of ['skiff', 'cog', 'pathfinder', 'frigate', 'galleon'] as const) expect(shipRole(k)).toBe(`yard.role-${k}`);
   });
 });

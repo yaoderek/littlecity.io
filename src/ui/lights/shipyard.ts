@@ -47,10 +47,10 @@
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { TOP_TIER, YARD_PARTS, type YardPart } from '@/empire/lights/sea/yard';
-import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_ROWS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
+import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
+import { herName } from '@/life/lights/ships/names';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
-import { icon } from '../icons';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
 import { LOCK } from './gear-icons';
@@ -228,12 +228,8 @@ export function nextSaid(y: Pick<Yard, 'grow'>): string | null {
   return nextLine(y);
 }
 
-/** (Sea 34) A ship of hers by her name: a sea bird's by her id (a number after the twelfth). The ship's card's names too. */
-export function herName(id: number): string {
-  const i = Math.max(0, id - 1);
-  const name = dockLines.line(`dock.name-${i % 12}` as 'dock.name-0');
-  return i >= 12 ? `${name} ${Math.floor(i / 12) + 1}` : name;
-}
+/** (Sea 34) A ship of hers by her name (src/life/lights/ships/names.ts): the same on every card and plate. */
+export { herName } from '@/life/lights/ships/names';
 
 /** (Sea 34) What each ship is for, in two words, on her tile. */
 export function shipRole(kind: ShipKind): string {
@@ -476,7 +472,7 @@ export function createShipyardUi(o: {
       const said = shortSaid && shortSaid.kind === tile.kind && now() < shortSaid.until && tile.short > 0;
       const cost = el('span', { class: 'lc-dock-cost lc-ship-price', attrs: { 'data-ui': `price-${tile.kind}` } }, said ? [el('span', { text: yardLines.line('yard.more-gold', { gold: tile.short.toLocaleString() }) })] : [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: tile.price.toLocaleString() })]);
       const busy = c.slip.state === 'building';
-      const b = el('button', { class: 'lc-text-btn lc-ship-build lc-yard-tile-buy', attrs: { type: 'button', 'data-ui': `build-${tile.kind}`, 'aria-label': `${t('Build')}: ${shipName(tile.kind)} · ${t('{gold} gold', { gold: tile.price.toLocaleString() })}`, ...(tile.short > 0 || busy ? { 'aria-disabled': 'true' } : {}) } }, [cost]);
+      const b = el('button', { class: `lc-text-btn lc-ship-build lc-yard-tile-buy${said ? ' lc-yard-tile-short' : ''}`, attrs: { type: 'button', 'data-ui': `build-${tile.kind}`, 'aria-label': `${t('Build')}: ${shipName(tile.kind)} · ${t('{gold} gold', { gold: tile.price.toLocaleString() })}`, ...(tile.short > 0 || busy ? { 'aria-disabled': 'true' } : {}) } }, [cost]);
       b.addEventListener('click', (ev) => build(y.key, tile.kind, tile.price, cost, ev));
       parts.push(b);
     } else {
