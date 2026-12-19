@@ -1,0 +1,25 @@
+/* (Sea 34) The shipyard under the pointer (./yard-hover.ts): it glows as a ship of hers does (the same warm light,
+   ../fighting/fleet/pier-helm.css `.lc-ship-glow`), and a small "Shipyard" tag stands over it: the sea's name label
+   (../sea/sea.css `.lc-sea-name`: an ink outline on the card's paper), a size smaller. */
+.lc-yard-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  margin-top: -10px;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--lc-ink);
+  background: var(--lc-card);
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 4px;
+  pointer-events: none;
+  animation: lc-yard-tag-in 0.18s ease-out;
+}
+@keyframes lc-yard-tag-in {
+  from {
+    opacity: 0;
+  }
+}

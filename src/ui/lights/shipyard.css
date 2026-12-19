@@ -71,22 +71,59 @@
 .lc-yard-card p.lc-yard-next { margin: 0 0 6px; font-size: 12.5px; line-height: 1.3; }
 .lc-yard-ghost { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
-/* (Sea 28) The yard's ladder: five steps, one line each (its number, or ticked once it stands; what is built onto the
-   yard; the ship it opens, small); the next one inked, the later ones faint. Under it the next step's words and
-   "Show me". */
-.lc-yard-ladder { list-style: none; margin: 0 0 5px; padding: 0; }
-.lc-yard-rung { display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 1px 0; font-size: 12.5px; line-height: 1.2; }
-.lc-yard-rung[data-state='later'] { opacity: 0.45; }
-.lc-yard-rung[data-state='next'] { font-weight: 700; }
-.lc-yard-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 10.5px; font-weight: 700; opacity: 0.8; }
-.lc-yard-rung[data-state='done'] .lc-yard-mark { border: 0; opacity: 1; }
-.lc-yard-mark .lc-icon { width: 20px; height: 20px; display: block; }
-.lc-yard-what { flex: 1 1 auto; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
-.lc-yard-ship { flex: none; display: inline-flex; }
-.lc-yard-ship .lc-ship-pic { width: 24px; height: 18px; }
-.lc-yard-ship-name { flex: none; width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; opacity: 0.75; }
 .lc-yard-card p.lc-yard-moved { margin: 0 0 6px; font-size: 11.5px; line-height: 1.25; font-style: italic; opacity: 0.8; }
 .lc-yard-acts .lc-yard-moved { flex: 1 1 0; min-width: 0; margin: 0; }
 .lc-yard-acts { margin: 0 0 8px; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .lc-yard-acts .lc-yard-show { flex: none; }
 .lc-yard-acts .lc-text-btn { min-height: 28px; padding: 3px 12px; font-size: 12.5px; }
+
+/* (Sea 34) The yard's card made plain (./shipyard.ts): the slip first, one grid of ship tiles, the next step to grow it,
+   and "Your fleet (3)" and "Shop" at the foot. The same frame, fonts and sizes as before (the trader's card's width);
+   a tile is the old row's picture, name, bars and button stood upright, two a row. */
+.lc-yard-slip { margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px dashed rgba(58, 47, 42, 0.22); }
+.lc-yard-card p.lc-yard-slip-free { margin: 0 0 8px; font-size: 12.5px; font-style: italic; opacity: 0.7; }
+.lc-yard-slip .lc-deal-head { gap: 7px; }
+.lc-yard-slip .lc-deal-head .lc-ship-pic { width: 36px; height: 27px; }
+.lc-yard-slip .lc-ship-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-yard-card .lc-yard-slip p.lc-yard-slip-bar { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding-left: 43px; }
+.lc-yard-slip-track { flex: 1 1 auto; height: 6px; border-radius: 3px; background: rgba(58, 47, 42, 0.13); overflow: hidden; }
+.lc-yard-slip-fill { display: block; height: 100%; border-radius: 3px; background: #c08a48; transition: width 0.25s linear; }
+.lc-yard-slip-bar .lc-ship-stage { flex: none; padding-left: 0; font-size: 12px; }
+.lc-yard-slip-acts { margin: 6px 0 0; gap: 6px; }
+.lc-yard-slip-acts .lc-text-btn { min-height: 28px; padding: 3px 12px; font-size: 12.5px; }
+
+.lc-yard-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
+.lc-yard-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 6px 6px;
+  border: 1.2px solid rgba(58, 47, 42, 0.2);
+  border-radius: 9px 7px 10px 6px / 7px 10px 6px 9px;
+  text-align: center;
+}
+.lc-yard-tile-pic { position: relative; display: inline-flex; line-height: 0; }
+.lc-yard-tile-pic .lc-ship-pic { width: 52px; height: 39px; }
+.lc-yard-tile-pic .lc-gear-lock { position: absolute; right: -4px; bottom: 2px; width: 14px; height: 14px; }
+.lc-yard-tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.lc-yard-tile-role { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: 0.7; }
+.lc-yard-tile .lc-ship-bars { align-self: stretch; gap: 5px; padding-left: 0; margin: 3px 0 4px; }
+.lc-yard-tile .lc-ship-bar-word { font-size: 9.5px; }
+.lc-yard-tile-buy { display: inline-flex; align-items: center; justify-content: center; align-self: stretch; min-height: 26px; padding: 2px 6px; }
+.lc-yard-tile-buy .lc-dock-cost { gap: 3px; margin: 0; font-size: 12px; }
+.lc-yard-tile-buy[aria-disabled='true'] { opacity: 0.55; }
+.lc-yard-tile-buy .lc-ship-price.lc-shake { color: var(--lc-refuse); }
+/* Not yet: faded, the hull pencilled (dashed, unpainted), a lock on it, and the one thing it needs. */
+.lc-yard-tile-locked { border-style: dashed; }
+.lc-yard-tile-locked .lc-yard-tile-pic .lc-ship-pic { color: #8a8178; }
+.lc-yard-tile-locked .lc-yard-tile-pic .lc-ship-pic path { fill: none; stroke-dasharray: 2.2 1.6; stroke-width: 1.1; }
+.lc-yard-tile-locked .lc-yard-tile-name,
+.lc-yard-tile-locked .lc-yard-tile-role { opacity: 0.5; }
+.lc-yard-card .lc-yard-tile-need { max-width: none; margin-top: 3px; font-size: 11px; line-height: 1.2; text-align: center; }
+.lc-yard-tile-show { margin-top: 3px; font-size: 11.5px; }
+
+.lc-yard-grow { margin: 0 0 6px; }
+.lc-yard-grow .lc-ship-row:first-child { margin-top: 0; }
+.lc-yard-card p.lc-yard-fleet { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; border-top: 1px dashed rgba(58, 47, 42, 0.22); }

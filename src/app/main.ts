@@ -532,7 +532,7 @@ function syncJobs(): void {
   shipyardUi = lightsUi
     ? L!.createShipyardUi({
         empire: () => run.empire,
-        source: { yardTop: (k) => ships?.yardTop(k) ?? null, slip: (k) => ships?.slip(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false, way: (id) => ships?.way(id) ?? null },
+        source: { yardTop: (k) => ships?.yardTop(k) ?? null, slip: (k) => ships?.slip(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false, way: (id) => ships?.way(id) ?? null, yardRect: (k) => ships?.yardRect(k) ?? null },
         // (Through the helm's eye while it draws: a ship's card opens at the helm too.)
         worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
@@ -541,6 +541,14 @@ function syncJobs(): void {
         fleet: () => dockUi?.openFleet(),
         // (Sea 28) The ladder's "Show me": the guide's note and hand on the yard's next part, the view brought to it.
         showMe: () => lightsUi.showYard?.() ?? false,
+        // (Sea 34) The slip's launched ship: her card; the foot's "Shop": her card's Shop on the newest ship.
+        shipCard: (id) => void dockUi?.openShip(id),
+        shop: () => {
+          const list = ships?.dockShips() ?? [];
+          const newest = list.reduce<number | 'first' | null>((a, s) => (typeof s.ship === 'number' && (a === null || a === 'first' || s.ship > a) ? s.ship : (a ?? s.ship)), null);
+          dockUi?.openShop(newest);
+        },
+        fleetSize: () => ships?.fleetCount() ?? 0,
       })
     : null;
   if (shipyardUi) ui.el.append(shipyardUi.el);

@@ -1,19 +1,23 @@
 // The shipyard's menu and a ship's card (design 12; CONTRACTS Stage 4). Owner: Ships.
 //
-//   the shipyard's card   a tap on a shipyard: what its slip can build, in two rows (Sea 22): Explore (skiff,
-//                         pathfinder) and Fight (cog, galleon, frigate). A ship each: her hull drawn, her name, her
-//                         price in gold on her one button, and three plain bars: Speed, Guns, Sight (her lamp's
-//                         reach). A ship the yard cannot build yet is pencilled in, with what it lacks (Sea 24:
-//                         "Needs a small house at the yard"). Short of gold: the price shakes. While one is on the slip the card says what
-//                         the wrights are at and the seconds left, in words ("ribs going up · 20 s"); the yard
-//                         itself shows it (keel, ribs, planks, mast).
-//                         (Sea 24) At its foot, while it can grow: "Grow your shipyard" and what its next tier is
-//                         made of and opens ("A small house behind the slip …: the cog, and upgrades to level 2"),
-//                         its squares pale on the ground where it goes (the guide's ghost: ./guide/guide.css).
-//                         (Sea 28) The foot is the yard's ladder: its five tiers, each what is built onto it and the
-//                         ship it opens, those it stands at ticked; under the next, how it is built and what it
-//                         opens, and "Show me" (the guide's note and hand on it, the view brought to its squares). The
-//                         ships it cannot build yet are on the ladder, not pencilled above it.
+//   the shipyard's card   (Sea 34, Derek 2026-12-19: "restructure the boat buying menus and like the clicking on shipyard
+//                         mechanic to be more intuitive and just better.") One left click on any part of the yard opens
+//                         it, whatever is in hand (src/life/lights/ships/yard-hover.ts); it stands beside the yard and its
+//                         next part's pale squares, never over them; Esc closes it. Top to bottom:
+//                         - its title, "Shipyard · level 2 of 5", and ✕;
+//                         - the slip, always first: "The slip is free"; or the ship on it (her picture, her name, a bar
+//                           filling and the seconds left, while the yard shows keel, ribs, planks, mast); or "Gull is
+//                           launched" with "Take the helm" and "Her card". The card stays open after Build;
+//                         - the ships, one grid of picture tiles, two a row: her hull drawn large, her name, her role in
+//                           two words ("Fast scout"), Speed / Guns / Sight as three small bars, one price button. What
+//                           the yard builds first, in colour; then what it cannot yet, faded with a lock and the one thing
+//                           it needs ("Needs a small house at the yard", with "Show me"; further on, "Needs shipyard
+//                           level 4"). Short of gold: the price shakes and says how much more ("62 more gold");
+//                         - "Grow your shipyard": only its next step, what it opens, and "Show me";
+//                         - at its foot, "Your fleet (3)" (the ship's card on Fleet) and "Shop" (her card's Shop, on the
+//                           newest ship).
+//                         Before (Sea 22–28): two rows of ships, then a five-step ladder that named the ships again, and
+//                         the card turned into one line once a ship was on the slip.
 //   a ship's card         a tap on a ship of the player's lying idle: a cog or a galleon offers "Trade with <town>"
 //                         for each friendly town without a route; on her route, whom she trades with and "Call her
 //                         home"; every idle ship, "Take the helm" (Sea 22: every kind). On a route built across from shore to shore (Sea 19c), the
@@ -24,14 +28,20 @@
 // town (src/life/lights/ships).
 //
 //   ┌──────────────────────────────┐
-//   │ Shipyard                   ✕ │
-//   │ EXPLORE                      │
-//   │ [⛵] Skiff   [Build 150 gold] │
-//   │      Speed  Guns   Sight     │
-//   │      ▬▬▬▬   ·      ▬▬        │
-//   │ [⛵] Pathfinder   …           │
-//   │ FIGHT                        │
-//   │ …                            │
+//   │ Shipyard · level 2 of 5    ✕ │
+//   │ [⛵] Gull · Skiff            │
+//   │ ▮▮▮▮▮▮▯▯▯  ribs going up · 9 s │
+//   │ ┌──────────┐ ┌──────────┐    │
+//   │ │   ⛵      │ │   ⛵      │    │
+//   │ │ Skiff    │ │ Cog      │    │
+//   │ │Fast scout│ │ Trader   │    │
+//   │ │ ▬ ▬ ▬    │ │ ▬ ▬ ▬    │    │
+//   │ │ [● 150]  │ │ [● 400]  │    │
+//   │ └──────────┘ └──────────┘    │
+//   │ GROW YOUR SHIPYARD           │
+//   │ The slip run out to six…     │
+//   │ [Show me]                    │
+//   │ Your fleet (3)          Shop │
 //   └──────────────────────────────┘
 
 import { CELL_H, SEA_Y } from '@/core/grid';
@@ -42,9 +52,12 @@ import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { icon } from '../icons';
 import { cardBandIn } from './bounds';
+import { COIN } from './count';
+import { LOCK } from './gear-icons';
 import type { Empire, Ship, ShipKind, TownState, Yard } from './api';
 import './shipyard.css';
 import dockLines from './dock.lines';
+import shopLines from '@/life/lights/sea/shop/shop.lines';
 import yardLines from './yard.lines';
 
 /** What the shell hands the shipyard's card (src/app/main.ts, from src/life/lights/ships/start.ts). */
@@ -61,6 +74,11 @@ export interface ShipyardSource {
   helm?(id: number): boolean;
   /** (Sea 19c) Her card's line when her route is built across from shore to shore (she waits at her berth), or null. */
   way?(id: number): string | null;
+  /**
+   * (Sea 34) Where the yard is drawn on the screen with its next part's pale squares (CSS pixels), or null: the card
+   * stands beside all of it, never over it.
+   */
+  yardRect?(key: string): { x0: number; y0: number; x1: number; y1: number } | null;
 }
 
 export interface ShipyardUi {
@@ -210,6 +228,66 @@ export function nextSaid(y: Pick<Yard, 'grow'>): string | null {
   return nextLine(y);
 }
 
+/** (Sea 34) A ship of hers by her name: a sea bird's by her id (a number after the twelfth). The ship's card's names too. */
+export function herName(id: number): string {
+  const i = Math.max(0, id - 1);
+  const name = dockLines.line(`dock.name-${i % 12}` as 'dock.name-0');
+  return i >= 12 ? `${name} ${Math.floor(i / 12) + 1}` : name;
+}
+
+/** (Sea 34) What each ship is for, in two words, on her tile. */
+export function shipRole(kind: ShipKind): string {
+  return yardLines.line(`yard.role-${kind}` as 'yard.role-skiff');
+}
+
+/** (Sea 34) One ship's tile on the yard's card. */
+export interface YardTile {
+  kind: ShipKind;
+  price: number;
+  /** The yard builds her now. */
+  can: boolean;
+  /** Gold still wanted for her (0: enough). */
+  short: number;
+  /** What the yard needs for her, in plain words (null: it builds her). */
+  need: string | null;
+  /** Her need is the yard's next part: "Show me" beside it. */
+  show: boolean;
+}
+
+/** (Sea 34) The yard's card, row by row: its level, the slip, the ships' tiles, the next step to grow it. */
+export interface YardCard {
+  level: number;
+  slip: { state: 'free' } | { state: 'building'; id: number; kind: ShipKind; progress: number } | { state: 'launched'; id: number; kind: ShipKind };
+  tiles: YardTile[];
+  /** The next step: what it is and opens (null at the top), whether "Show me" can frame its squares, the top reached. */
+  grow: { said: string | null; show: boolean; top: boolean };
+}
+
+/**
+ * (Sea 34) The yard's card from the rules' yard, her gold, her ships and the ship launched from it lately (or null).
+ * The tiles: what the yard builds, in the order of the tier each needs, then what it cannot build yet, the same order.
+ */
+export function yardCardOf(y: Pick<Yard, 'slip' | 'tier' | 'offers' | 'grow' | 'building'>, gold: number, ships: readonly Pick<Ship, 'id' | 'kind' | 'state' | 'progress'>[], launched: number | null): YardCard {
+  const level = y.tier ?? y.slip;
+  const on = y.building !== null ? ships.find((x) => x.id === y.building) : undefined;
+  const out = launched !== null ? ships.find((x) => x.id === launched && x.state !== 'building') : undefined;
+  const slip: YardCard['slip'] = on ? { state: 'building', id: on.id, kind: on.kind, progress: on.progress } : out ? { state: 'launched', id: out.id, kind: out.kind } : { state: 'free' };
+  const g = y.grow ?? null;
+  const showable = !!g && g.cols.length > 0 && !g.cramped;
+  const tiles = y.offers
+    .map((x) => {
+      const need = slipFor(x.kind);
+      const can = level >= need;
+      const next = need === level + 1;
+      const why = can ? null : next ? (level === 0 ? yardLines.line('yard.why-slip') : whyNot(level, need)) : yardLines.line('yard.why-level', { n: need });
+      return { kind: x.kind, price: x.price, can, short: Math.max(0, x.price - gold), need: why, show: !can && next && showable, tier: need };
+    })
+    .sort((a, b) => Number(b.can) - Number(a.can) || a.tier - b.tier || a.price - b.price)
+    .map(({ tier: _tier, ...tile }) => tile);
+  const top = level >= TOP_TIER;
+  return { level, slip, tiles, grow: { said: top ? yardLines.line('yard.top') : nextSaid(y), show: !top && showable, top } };
+}
+
 /**
  * What a ship's card offers: the helm (a skiff), her route and "Call her home", or the friendly towns she may trade
  * with. (Sea 22) Every idle ship's card also offers her helm (`createShipyardUi`).
@@ -241,6 +319,12 @@ export function createShipyardUi(o: {
    * to its pale squares (src/ui/lights/index.ts `showYard`). False: nothing shown. Absent: no button.
    */
   showMe?(): boolean;
+  /** (Sea 34) "Her card" on the slip's launched ship: the ship's card on her (src/ui/lights/dock.ts). Absent: no button. */
+  shipCard?(id: number): void;
+  /** (Sea 34) "Shop" at the foot: her card's Shop, on her newest ship. Absent: no button. */
+  shop?(): void;
+  /** (Sea 34) How many ships she has (the Fleet tab's rows, her first boat too), for "Your fleet (3)". */
+  fleetSize?(): number;
 }): ShipyardUi {
   // (Kept on screen at the helm: a ship's card opens there too.)
   const root = el('div', { class: 'lc-survivors lc-shipyard', attrs: { 'data-ui': 'shipyard-ui', 'data-ui-keep': '' } });
@@ -266,6 +350,7 @@ export function createShipyardUi(o: {
 
   let open: string | null = null;
   let key = '';
+  let frames = 0;
 
   const shake = (b: HTMLElement): void => {
     b.classList.remove('lc-shake');
@@ -283,7 +368,8 @@ export function createShipyardUi(o: {
   const ghostX = (): number | null => ghostMid;
   const drawGhost = (): void => {
     const y = open?.startsWith('yard:') ? yardOf(open.slice(5)) : null;
-    const g = y && y.building === null && slipOf(y) < TOP_TIER ? (y.grow ?? null) : null;
+    // (Sea 34) Also while a ship is on the slip: the yard may grow meanwhile.
+    const g = y && slipOf(y) < TOP_TIER ? (y.grow ?? null) : null;
     if (!g || !g.cols.length) {
       ghostMid = null;
       return void (ghost.style.display = 'none');
@@ -316,38 +402,118 @@ export function createShipyardUi(o: {
       el('span', { class: 'lc-ship-bar', attrs: { 'data-bar': what } }, [el('span', { class: 'lc-ship-bar-word', text: word }), el('span', { class: 'lc-ship-bar-track' }, [el('span', { class: 'lc-ship-bar-fill', attrs: { style: `width:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%` } })])]);
     return el('p', { class: 'lc-ship-bars' }, [bar('speed', t('Speed'), b.speed), bar('guns', t('Guns'), b.guns), bar('sight', t('Sight'), b.sight)]);
   };
-  const offerRow = (y: Yard, offer: ReturnType<typeof offersOf>[number]): HTMLElement => {
-    const { fits } = offer;
-    const price = el('span', { class: 'lc-ship-price', attrs: { 'data-ui': `price-${offer.kind}` }, text: t('{gold} gold', { gold: offer.price.toLocaleString() }) });
-    const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(offer.kind) }), el('span', { class: 'lc-ship-name', attrs: { title: shipFor(offer.kind) }, text: shipName(offer.kind) })]);
-    // Her one button with her price on it (or, pencilled, her price and why the slip cannot take her).
-    if (!fits) head.append(price);
-    else {
-      const b = el('button', { class: 'lc-text-btn lc-ship-build', attrs: { type: 'button', 'data-ui': `build-${offer.kind}`, ...(offer.short ? { 'aria-disabled': 'true' } : {}) } }, [el('span', { class: 'lc-ship-build-word', text: t('Build') }), price]);
-      b.addEventListener('click', (ev) => build(y.key, offer.kind, offer.price, price, ev));
-      head.append(b);
+  /** (Sea 34) The ship launched from each yard lately, while she is new (the slip's "Gull is launched"). */
+  const launched = new Map<string, { id: number; at: number }>();
+  /** (Sea 34) The ship seen on each yard's slip, to notice her launch. */
+  const onSlipSeen = new Map<string, number>();
+  /** (Sea 34) Seconds a launch stays on the slip's row (then "The slip is free"). */
+  const LAUNCHED_S = 90;
+  const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const watchSlips = (): void => {
+    for (const y of o.empire().yards()) {
+      const was = onSlipSeen.get(y.key);
+      if (y.building !== null) onSlipSeen.set(y.key, y.building);
+      else if (was !== undefined) {
+        onSlipSeen.delete(y.key);
+        launched.set(y.key, { id: was, at: now() });
+      }
     }
-    // (Sea 24) Pencilled, a ship is her name, her price and what the yard needs for her: no bars (the card keeps its
-    // height, its next tier in sight at its foot).
-    const rows: HTMLElement[] = fits ? [head, barsOf(offer.kind)] : [head];
-    if (!fits) rows.push(el('p', { class: 'lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: whyNot(slipOf(y), offer.need) }));
-    const words = el('div', { class: 'lc-deal-words' }, rows);
-    return el('div', { class: `lc-deal lc-ship-offer${fits ? '' : ' lc-ship-too-big'}`, attrs: { 'data-offer': offer.kind } }, [words]);
   };
-  /** (Sea 22) A row's heading: Explore or Fight. */
-  const rowHead = (row: keyof typeof SHIP_ROWS): HTMLElement => el('p', { class: 'lc-ship-row', attrs: { 'data-row': row }, text: row === 'explore' ? t('Explore') : t('Fight') });
+  const launchedOf = (k: string): number | null => {
+    const l = launched.get(k);
+    if (!l) return null;
+    if (now() - l.at > LAUNCHED_S * 1000) {
+      launched.delete(k);
+      return null;
+    }
+    return l.id;
+  };
+  /** The bar on the slip's row, filled each frame as she grows. */
+  let slipFill: HTMLElement | null = null;
+  /** (Sea 34) A tile's price that was too dear: it says how much more for a moment. */
+  let shortSaid: { kind: ShipKind; until: number } | null = null;
+  /** The slip, always first: free, the ship on it and her bar, or the ship just launched. */
+  const slipRow = (c: YardCard): HTMLElement => {
+    const sl = c.slip;
+    slipFill = null;
+    if (sl.state === 'free') return el('p', { class: 'lc-yard-slip lc-yard-slip-free', attrs: { 'data-ui': 'yard-slip', 'data-slip': 'free' }, text: yardLines.line('yard.free') });
+    const head = el('p', { class: 'lc-deal-head lc-yard-slip-head' }, [
+      el('span', { class: 'lc-deal-pic', html: shipPicture(sl.kind) }),
+      el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'slip-name' }, text: sl.state === 'launched' ? yardLines.line('yard.launched', { ship: herName(sl.id) }) : herName(sl.id) }),
+      el('span', { class: 'lc-dock-kind', text: shipName(sl.kind) }),
+    ]);
+    if (sl.state === 'building') {
+      slipFill = el('span', { class: 'lc-yard-slip-fill', attrs: { style: `width:${(Math.max(0, Math.min(1, sl.progress)) * 100).toFixed(1)}%` } });
+      const words = el('span', { class: 'lc-ship-stage', attrs: { 'data-ui': 'slip-stage' }, text: slipLine(sl.kind, sl.progress) });
+      return el('div', { class: 'lc-yard-slip', attrs: { 'data-ui': 'yard-slip', 'data-slip': 'building' } }, [head, el('p', { class: 'lc-yard-slip-bar' }, [el('span', { class: 'lc-yard-slip-track' }, [slipFill]), words])]);
+    }
+    const acts: HTMLElement[] = [];
+    if (o.source.helm) {
+      const h = el('button', { class: 'lc-text-btn lc-primary', text: t('Take the helm'), attrs: { type: 'button', 'data-act': 'slip-helm' } });
+      h.addEventListener('click', () => {
+        if (o.source.helm!(sl.id)) api.close();
+      });
+      acts.push(h);
+    }
+    if (o.shipCard) {
+      const b = el('button', { class: 'lc-text-btn', text: dockLines.line('dock.her-card'), attrs: { type: 'button', 'data-act': 'slip-card' } });
+      b.addEventListener('click', () => {
+        api.close();
+        o.shipCard!(sl.id);
+      });
+      acts.push(b);
+    }
+    return el('div', { class: 'lc-yard-slip', attrs: { 'data-ui': 'yard-slip', 'data-slip': 'launched' } }, [head, ...(acts.length ? [el('div', { class: 'lc-find-acts lc-yard-slip-acts' }, acts)] : [])]);
+  };
+  /** (Sea 34) One ship's tile: her hull large, her name and role, her three bars, her price; or faded, locked, with her need. */
+  const tileOf = (y: Yard, c: YardCard, tile: YardTile): HTMLElement => {
+    const pic = el('span', { class: 'lc-yard-tile-pic', html: shipPicture(tile.kind) + (tile.can ? '' : LOCK) });
+    const name = el('span', { class: 'lc-ship-name lc-yard-tile-name', text: shipName(tile.kind) });
+    const role = el('span', { class: 'lc-yard-tile-role', attrs: { title: shipFor(tile.kind) }, text: shipRole(tile.kind) });
+    const parts: HTMLElement[] = [pic, name, role];
+    if (tile.can) {
+      parts.push(barsOf(tile.kind));
+      const said = shortSaid && shortSaid.kind === tile.kind && now() < shortSaid.until && tile.short > 0;
+      const cost = el('span', { class: 'lc-dock-cost lc-ship-price', attrs: { 'data-ui': `price-${tile.kind}` } }, said ? [el('span', { text: yardLines.line('yard.more-gold', { gold: tile.short.toLocaleString() }) })] : [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: tile.price.toLocaleString() })]);
+      const busy = c.slip.state === 'building';
+      const b = el('button', { class: 'lc-text-btn lc-ship-build lc-yard-tile-buy', attrs: { type: 'button', 'data-ui': `build-${tile.kind}`, 'aria-label': `${t('Build')}: ${shipName(tile.kind)} · ${t('{gold} gold', { gold: tile.price.toLocaleString() })}`, ...(tile.short > 0 || busy ? { 'aria-disabled': 'true' } : {}) } }, [cost]);
+      b.addEventListener('click', (ev) => build(y.key, tile.kind, tile.price, cost, ev));
+      parts.push(b);
+    } else {
+      parts.push(el('span', { class: 'lc-ship-why lc-yard-tile-need', attrs: { 'data-ui': `why-${tile.kind}` }, text: tile.need ?? '' }));
+      if (tile.show && o.showMe) {
+        const sm = el('button', { class: 'lc-yard-fleet-link lc-yard-tile-show', text: yardLines.line('yard.show'), attrs: { type: 'button', 'data-act': 'show-yard', 'data-for': tile.kind } });
+        sm.addEventListener('click', () => {
+          if (o.showMe!()) api.close();
+        });
+        parts.push(sm);
+      }
+    }
+    return el('div', { class: `lc-yard-tile${tile.can ? '' : ' lc-yard-tile-locked'}`, attrs: { 'data-offer': tile.kind, 'data-can': String(tile.can) } }, parts);
+  };
   const build = (yardKey: string, kind: ShipKind, gold: number, price: HTMLElement, ev: MouseEvent): void => {
     const e = o.empire();
-    if (e.gold < gold) {
+    const y = yardOf(yardKey);
+    if (y && y.building !== null) {
       shake(price);
+      return o.say(yardLines.line('yard.busy'), ev.clientX, ev.clientY);
+    }
+    if (e.gold < gold) {
+      // (Sea 34) The price shakes and says how much more, for a moment; the gold count shakes too.
+      shortSaid = { kind, until: now() + 1800 };
+      key = '';
+      fillYard(yardKey);
+      shake(card.querySelector<HTMLElement>(`[data-ui="price-${kind}"]`) ?? price);
       o.short?.();
-      return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+      return;
     }
     if (!e.buildShip(yardKey, kind)) {
       shake(price);
       return;
     }
     o.track?.('empire_ship_ordered', { kind, gold });
+    // (Sea 34) The card stays open: the slip's bar fills as she grows.
+    watchSlips();
     key = '';
     fillYard(yardKey);
   };
@@ -355,80 +521,59 @@ export function createShipyardUi(o: {
     const y = yardOf(k);
     if (!y) return void api.close();
     const e = o.empire();
-    const on = y.building !== null ? shipOf(y.building) : null;
-    const st = `y|${k}|${slipOf(y)}|${y.grow?.part ?? ''}|${y.grow?.cols.length ?? 0}|${y.grow?.moved ? 1 : 0}|${y.grow?.cramped ? 1 : 0}|${on ? `${on.id}:${on.kind}:${slipLine(on.kind, on.progress)}` : '-'}|${y.offers.map((x) => `${x.kind}${x.price}${e.gold >= x.price}`).join(',')}`;
+    const c = yardCardOf({ ...y, slip: slipOf(y), tier: slipOf(y) }, e.gold, e.ships(), launchedOf(k));
+    // (The slip's bar moves every frame, the card is written again only when what it says changes.)
+    if (c.slip.state === 'building' && slipFill) slipFill.style.width = `${(Math.max(0, Math.min(1, c.slip.progress)) * 100).toFixed(1)}%`;
+    const said = shortSaid && now() < shortSaid.until ? shortSaid.kind : '';
+    const fleetN = o.fleetSize?.() ?? 0;
+    const st = `y|${k}|${c.level}|${c.slip.state === 'building' ? `${c.slip.id}:${slipLine(c.slip.kind, c.slip.progress)}` : c.slip.state === 'launched' ? `L${c.slip.id}` : '-'}|${c.tiles.map((x) => `${x.kind}${x.can ? 1 : 0}${x.short > 0 ? 1 : 0}${x.show ? 1 : 0}`).join(',')}|${said}|${y.grow?.part ?? ''}|${y.grow?.cols.length ?? 0}|${y.grow?.moved ? 1 : 0}|${y.grow?.cramped ? 1 : 0}|${fleetN}`;
     if (st === key) return;
     key = st;
     card.dataset.yard = k;
-    title.replaceChildren(el('span', { text: t('Shipyard') }));
-    if (on) {
-      const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(on.kind) }), el('span', { class: 'lc-ship-name', text: t('On the slip: {ship}', { ship: shipName(on.kind) }) })]);
-      const words = el('p', { class: 'lc-ship-stage', attrs: { 'data-ui': 'slip-stage' }, text: slipLine(on.kind, on.progress) });
-      const link = fleetLink();
-      body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, words, barsOf(on.kind)])]), ...(link ? [link] : []));
-      return;
-    }
-    // (Sea 28) The ships it builds now, each with her button; those it cannot build yet are on its ladder below, each
-    // beside what the yard needs for her.
-    const offers = offersOf({ slip: slipOf(y), offers: y.offers }, e.gold).filter((x) => x.fits);
-    const rows: (HTMLElement | null)[] = [];
-    for (const row of ['explore', 'fight'] as const) {
-      const mine = offers.filter((x) => (SHIP_ROWS[row] as readonly string[]).includes(x.kind));
-      if (!mine.length) continue;
-      rows.push(rowHead(row), ...mine.map((x) => offerRow(y, x)));
-    }
-    // (Any kind in neither row, at the end.)
-    const rest = offers.filter((x) => !(Object.values(SHIP_ROWS) as readonly (readonly string[])[]).some((r) => r.includes(x.kind)));
-    rows.push(...rest.map((x) => offerRow(y, x)));
-    rows.push(...ladderRows(y));
-    rows.push(fleetLink());
-    body.replaceChildren(...rows.filter((r): r is HTMLElement => r !== null));
+    title.replaceChildren(el('span', { text: yardLines.line('yard.level', { n: c.level, of: TOP_TIER }) }));
+    const rows: HTMLElement[] = [slipRow(c)];
+    rows.push(el('div', { class: 'lc-yard-tiles', attrs: { 'data-ui': 'yard-tiles' } }, c.tiles.map((x) => tileOf(y, c, x))));
+    rows.push(...growRows(y, c));
+    const foot = footRow(fleetN);
+    if (foot) rows.push(foot);
+    body.replaceChildren(...rows);
   };
-  /**
-   * (Sea 28) The yard's ladder: five steps, each what is built onto the yard and the ship it opens; those it stands at
-   * ticked; under the next one, how it is built and what it opens, and "Show me" (the view brought to its squares).
-   */
-  const ladderRows = (y: Yard): HTMLElement[] => {
-    const rungs = ladderOf({ slip: slipOf(y), tier: slipOf(y) });
-    const top = rungs.every((r) => r.state === 'done');
-    const list = el(
-      'ol',
-      { class: 'lc-yard-ladder', attrs: { 'data-ui': 'yard-ladder' } },
-      rungs.map((r) =>
-        el('li', { class: 'lc-yard-rung', attrs: { 'data-rung': String(r.tier), 'data-state': r.state, 'data-part': r.part } }, [
-          el('span', { class: 'lc-yard-mark', ...(r.state === 'done' ? { html: icon('tick') } : { text: String(r.tier) }) }),
-          el('span', { class: 'lc-yard-what', text: yardLines.line(`yard.rung-${r.tier}` as 'yard.rung-1') }),
-          ...(r.ship ? [el('span', { class: 'lc-yard-ship', html: shipPicture(r.ship) }), el('span', { class: 'lc-yard-ship-name', text: shipName(r.ship) })] : []),
-        ]),
-      ),
-    );
-    const out: HTMLElement[] = top ? [list] : [el('p', { class: 'lc-ship-row', attrs: { 'data-row': 'grow' }, text: yardLines.line('yard.grow') }), list];
-    if (top) {
-      out.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': 'top' }, text: yardLines.line('yard.top') }));
-      return out;
-    }
-    const said = nextSaid(y);
-    if (said) out.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': y.grow?.part ?? '' }, text: said }));
+  /** (Sea 34) "Grow your shipyard": only its next step, what it opens, and "Show me"; at the top, that it is whole. */
+  const growRows = (y: Yard, c: YardCard): HTMLElement[] => {
+    const box: HTMLElement[] = [];
+    if (!c.grow.top) box.push(el('p', { class: 'lc-ship-row', attrs: { 'data-row': 'grow' }, text: yardLines.line('yard.grow') }));
+    if (c.grow.said) box.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': c.grow.top ? 'top' : (y.grow?.part ?? '') }, text: c.grow.said }));
     // ("Show me", and beside it, when its usual place is taken, that its squares are beside the yard where it fits.)
-    const moved = y.grow?.moved ? el('p', { class: 'lc-deal-line lc-yard-moved', attrs: { 'data-ui': 'yard-moved' }, text: yardLines.line('yard.moved') }) : null;
-    if (o.showMe && y.grow && y.grow.cols.length > 0 && y.building === null) {
+    const moved = y.grow?.moved && !c.grow.top ? el('p', { class: 'lc-deal-line lc-yard-moved', attrs: { 'data-ui': 'yard-moved' }, text: yardLines.line('yard.moved') }) : null;
+    if (o.showMe && c.grow.show) {
       const b = el('button', { class: 'lc-text-btn lc-yard-show', text: yardLines.line('yard.show'), attrs: { type: 'button', 'data-act': 'show-yard' } });
       b.addEventListener('click', () => {
         if (o.showMe!()) api.close();
       });
-      out.push(el('div', { class: 'lc-find-acts lc-yard-acts' }, moved ? [b, moved] : [b]));
-    } else if (moved) out.push(moved);
-    return out;
+      box.push(el('div', { class: 'lc-find-acts lc-yard-acts' }, moved ? [b, moved] : [b]));
+    } else if (moved) box.push(moved);
+    return box.length ? [el('div', { class: 'lc-yard-grow', attrs: { 'data-ui': 'yard-grow' } }, box)] : [];
   };
-  /** (Slice 05) A small link to her fleet (the dock card's Fleet tab), under the ships the yard builds. */
-  const fleetLink = (): HTMLElement | null => {
-    if (!o.fleet) return null;
-    const b = el('button', { class: 'lc-yard-fleet-link', text: dockLines.line('dock.your-fleet'), attrs: { type: 'button', 'data-act': 'fleet' } });
-    b.addEventListener('click', () => {
-      api.close();
-      o.fleet!();
-    });
-    return el('p', { class: 'lc-yard-fleet' }, [b]);
+  /** (Sea 34) The card's foot: "Your fleet (3)" (the ship's card on Fleet) and "Shop" (her card's Shop, the newest ship). */
+  const footRow = (n: number): HTMLElement | null => {
+    const out: HTMLElement[] = [];
+    if (o.fleet) {
+      const b = el('button', { class: 'lc-yard-fleet-link', text: n > 0 ? yardLines.line('yard.fleet-n', { n }) : dockLines.line('dock.your-fleet'), attrs: { type: 'button', 'data-act': 'fleet' } });
+      b.addEventListener('click', () => {
+        api.close();
+        o.fleet!();
+      });
+      out.push(b);
+    }
+    if (o.shop) {
+      const b = el('button', { class: 'lc-yard-fleet-link', text: shopLines.line('shop.tab'), attrs: { type: 'button', 'data-act': 'shop' } });
+      b.addEventListener('click', () => {
+        api.close();
+        o.shop!();
+      });
+      out.push(b);
+    }
+    return out.length ? el('p', { class: 'lc-yard-fleet' }, out) : null;
   };
   // ── a ship's card ────────────────────────────────────────────────────
   const fillShip = (id: number): void => {
@@ -513,6 +658,27 @@ export function createShipyardUi(o: {
     // Never over the tray, and at the helm clear of the Leave button and the hint line (./bounds.ts).
     const { ceiling, floor } = cardBandIn(root);
     let left: number, top: number;
+    // (Sea 34) The yard's card beside the whole yard and its next part's squares, never over them: to the side with
+    // room (the right first), else above or below it; only where none has room, as before.
+    const rect = open?.startsWith('yard:') ? (o.source.yardRect?.(open.slice(5)) ?? null) : null;
+    if (rect) {
+      const gap = 18;
+      const midY = (rect.y0 + rect.y1) / 2;
+      const clampTop = (v: number): number => Math.min(Math.max(ceiling, v), floor - h);
+      const fits = { right: rect.x1 + gap + w <= W - 10, left: rect.x0 - gap - w >= 10, above: rect.y0 - gap - h >= ceiling, below: rect.y1 + gap + h <= floor };
+      if (fits.right || fits.left) {
+        left = fits.right ? rect.x1 + gap : rect.x0 - gap - w;
+        top = clampTop(midY - h / 2);
+      } else if (fits.above || fits.below) {
+        left = Math.min(Math.max(10, (rect.x0 + rect.x1) / 2 - w / 2), W - w - 10);
+        top = fits.above ? rect.y0 - gap - h : rect.y1 + gap;
+      } else {
+        left = rect.x1 + gap + w <= W - 10 || W - rect.x1 > rect.x0 ? Math.min(rect.x1 + gap, W - w - 10) : Math.max(10, rect.x0 - gap - w);
+        top = clampTop(midY - h / 2);
+      }
+      card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
+      return;
+    }
     // (Sea 24) Clear of the next tier's squares: on the side of the yard away from them, where it fits.
     const away = ghostX();
     const right = x + off + w <= W - 10, leftFits = x - off - w >= 10;
@@ -533,7 +699,10 @@ export function createShipyardUi(o: {
     card.dataset.kind = what.startsWith('yard') ? 'yard' : 'ship';
     delete card.dataset.yard;
     delete card.dataset.ship;
-    if (what.startsWith('yard:')) fillYard(what.slice(5));
+    if (what.startsWith('yard:')) {
+      watchSlips();
+      fillYard(what.slice(5));
+    }
     else fillShip(Number(what.slice(5)));
     drawGhost();
     if (open) place();
@@ -563,6 +732,9 @@ export function createShipyardUi(o: {
       return true;
     },
     frame(map) {
+      // (Sea 34) Her launches are noticed whether the card is open or not (a few times a second): the slip's row says
+      // "Gull is launched" for a while after.
+      if ((frames = (frames + 1) % 12) === 0) watchSlips();
       if (!open) return;
       // One card at a time: another of the interface's cards opened, or the map: this one closes.
       if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-yard-card)')) return void api.close();

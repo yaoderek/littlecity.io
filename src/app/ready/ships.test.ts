@@ -51,11 +51,11 @@ const scene = (id: SceneId | 'walled' | 'quay'): LightsBoot => readyBoot(new URL
 
 describe('the ships’ prepared scenes', () => {
   test('listed once each', () => {
-    for (const id of ['shipyard', 'launch', 'route']) expect(SCENES.filter((s) => s.id === id).length).toBe(1);
+    for (const id of ['shipyard-town', 'launch', 'route']) expect(SCENES.filter((s) => s.id === id).length).toBe(1);
   });
 
-  test('shipyard: chapter 5, a shipyard on the shore, nothing on the slip, 1,500 gold, a cog affordable', () => {
-    const { e } = open(scene('shipyard'));
+  test('shipyard-town: chapter 5, a shipyard on the shore, nothing on the slip, 1,500 gold, a cog affordable', () => {
+    const { e } = open(scene('shipyard-town'));
     expect(e.chapter).toBe(5);
     const yards = e.yards();
     expect(yards.length).toBe(1);

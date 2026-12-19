@@ -589,6 +589,7 @@ export function createGuide(o: {
       gun: !!visible('[data-ui="gun-bubble"]'),
       yards: e.yards().length,
       ships: ships.length,
+      afloat: ships.filter((s) => s.state !== 'building').length,
       houses: housesNow(),
       discoveries: shapes(e) + made,
       cogToSend: ships.some((s) => s.kind === 'cog' && s.state === 'idle') && e.towns().some((tw) => tw.stance === 'friendly' && !tw.route),

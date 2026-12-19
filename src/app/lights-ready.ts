@@ -882,7 +882,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       break;
     }
     // Ships (Stage 4, marked): the shipyard, the launch, a route (./ready/ships.ts).
-    case 'shipyard':
+    case 'shipyard-town':
     case 'launch':
     case 'route': {
       const made = shipScene(id, st, state);

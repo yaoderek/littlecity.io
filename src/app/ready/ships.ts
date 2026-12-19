@@ -1,6 +1,7 @@
 // Prepared scenes of Stage 4's ships (docs/lights/HOW-TO-WORK.md, "Prepared scenes"). Owner: Ships.
 //
-//   shipyard  chapter 5: the town of `ready=town` played on through chapter 4 (the raid scene's way: her deals, a
+//   shipyard-town  (was `shipyard` till Sea 34, whose `ready=shipyard` is a first yard of four Docks:
+//             ../../life/lights/ships/scenes/shipyard.scene.ts) chapter 5: the town of `ready=town` played on through chapter 4 (the raid scene's way: her deals, a
 //             gift, the raid seen off and reported as the defence reports it), a shipyard built on the shore by
 //             real edits (a dock three wide running six out, a warehouse at its land end for the timber); 1,500
 //             gold; nothing on the slip. The camera on the slip: tap it and build.
@@ -27,10 +28,10 @@ import { setBuildGate } from '@/world/world';
 import type { Ready, Scene, Stage } from '../lights-ready';
 import { raidFrom } from '../lights-ready';
 
-export type ShipSceneId = 'shipyard' | 'launch' | 'route';
+export type ShipSceneId = 'shipyard-town' | 'launch' | 'route';
 
 export const SHIP_SCENES: readonly (Scene & { id: ShipSceneId })[] = [
-  { id: 'shipyard', name: 'The shipyard', sees: 'Chapter 5: the town with a shipyard of four pieces on the shore (slip, quay, timber shed, sail loft), nothing on the slip, 1,500 gold: click it and build a ship.' },
+  { id: 'shipyard-town', name: 'The shipyard in a chapter 5 town', sees: 'Chapter 5: the town with a shipyard of four pieces on the shore (slip, quay, timber shed, sail loft), nothing on the slip, 1,500 gold: click it and build a ship.' },
   { id: 'launch', name: 'A launch', sees: 'A cog finished on the slip, the yard’s people by her: in ten seconds she slides down the ways with a splash and lies off the yard.' },
   { id: 'route', name: 'A cog’s route', sees: 'One cog setting out on her route to a friendly town (a dotted line on the map); a second lying idle at the quay: tap her and send her to the other.' },
 ];
@@ -301,7 +302,7 @@ function befriend(st: Stage, ...which: number[]): (string | null)[] {
 
 /** Makes a ships' scene on the Stage; answers the camera and what moves the ships' clock with the save's. */
 export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unknown>): { look: Ready['look']; clock?: (snapshot: Record<string, unknown>, now: number, clock: number) => void } {
-  const site = chapter5(st, id === 'shipyard');
+  const site = chapter5(st, id === 'shipyard-town');
   const yard = st.e.yards()[0];
   const mid = site ? slipMiddle(site) : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
   // WRITTEN (all three): the ships' `startedAt` is the rules' clock (ms); the save's clock becomes the page's.
@@ -309,7 +310,7 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
     const ships = snapshot.ships as { startedAt: number }[] | undefined;
     for (const s of ships ?? []) s.startedAt += now - at;
   };
-  if (id === 'shipyard' || !yard) {
+  if (id === 'shipyard-town' || !yard) {
     st.grant({ setGold: 1500 });
     return { look: { ...mid, zoom: 3.2 }, clock };
   }

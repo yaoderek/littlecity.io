@@ -34,6 +34,12 @@ export interface TapTarget {
    * of placing a house."
    */
   card?: boolean;
+  /**
+   * (Sea 34) Taken whatever is in hand, and the pointer is a hand over it with no piece's preview under it: the
+   * shipyard, whose own pieces a click opens (src/life/lights/ships/yard-hover.ts). Its `hit` misses where the click
+   * is the builder's (a pale square of its next part).
+   */
+  always?: boolean;
   /** (Slice 04f) A ripe bubble: gathered as the pointer passes over it (`gatherAt`), no click needed. */
   gather?: boolean;
 }
@@ -104,7 +110,7 @@ function takerAt(stage: LifeStage, ray: Ray, drawn = false, held = false): TapTa
   let best: TapTarget | null = null, bestT = Infinity;
   for (const list of r.targets) {
     for (const t of list()) {
-      if ((drawn && !t.near) || (held && t.card)) continue;
+      if ((drawn && !t.near && !t.always) || (held && t.card && !t.always)) continue;
       const at = t.hit(o, d);
       if (at !== null && at < bestT) {
         bestT = at;

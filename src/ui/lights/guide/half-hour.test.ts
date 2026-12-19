@@ -124,6 +124,9 @@ describe('the first half hour, one step at a time', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['sailed'] as const) };
     expect(said({ ...base, yards: 1, ships: 0, yard: { part: 'shed', short: 0 } })).toBe('yard-ship');
     expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
+    // (Sea 34) Her ship still on the slip: not "Take the helm" yet (it pointed at the first boat); once she is afloat.
+    expect(said({ ...base, yards: 1, ships: 1, afloat: 0, yard: { part: 'shed', short: 0 } })).not.toBe('fleet-helm');
+    expect(said({ ...base, yards: 1, ships: 1, afloat: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
     const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm'] as const) };
     // (Sea 24) "Grow your shipyard": the small house behind its slip, its squares on the ground, the House pointed at.
     expect(said({ ...helmed, yard: { part: 'shed', short: 0 } })).toBe('yard-grow');

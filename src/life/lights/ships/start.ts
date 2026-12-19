@@ -18,7 +18,7 @@
 //
 // Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and the skiff's place.
 
-import { keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
@@ -32,7 +32,8 @@ import { raidsOf } from '@/life/raid/raids';
 import { anchorOf, launchedOn, onSlip, type ShipyardChain } from '@/life/town/chains/shipyard';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { traderWay } from '@/world/big/towns';
-import { addTapTargets, hitSphere } from '../taps';
+import { addTapTargets, hitSphere, type TapTarget } from '../taps';
+import { YardHover, yardBoxes, yardHit, yardOnScreen } from './yard-hover';
 import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
@@ -105,12 +106,18 @@ export interface Ships {
   shipTop(id: number): { x: number; y: number; z: number } | null;
   /** (Slice 05) Her ships and where each is (the dock card's list), first boat first. */
   dockShips(): DockShip[];
+  /** (Sea 34) How many ships the dock card lists (cheap: not where each lies), for the yard's "Your fleet (3)". */
+  fleetCount(): number;
   /** (Slice 05) Over a ship of hers (the first boat too), or null. */
   topOf(ship: 'first' | number): { x: number; y: number; z: number } | null;
   /** (Slice 05) Take any ship's helm, the first boat's too (false: not now). */
   helmOf(ship: 'first' | number): boolean;
   /** (Sea 29) The ship of hers glowing under the pointer in the builder's view (null: none). */
   hovered(): 'first' | number | null;
+  /** (Sea 34) The yard glowing under the pointer in the builder's view ('' none). */
+  readonly yardHovered: string;
+  /** (Sea 34) Where a yard is drawn on the screen with its next part's pale squares (CSS pixels), or null. */
+  yardRect(key: string): { x0: number; y0: number; x1: number; y1: number } | null;
   /** (Sea 19c) Her card's line when her route is built across from shore to shore (she waits at her berth), or null. */
   way(id: number): string | null;
   /** The map's marks layer (tests). */
@@ -266,10 +273,16 @@ export function startShips(host: ShipsHost): Ships {
   // (Sea 27, Derek 2026-12-16: "taking control shouldn't be a separate action: click to take control." A click on a
   // ship of hers takes her helm, as she glows under the pointer: src/life/lights/fighting/fleet/pier-helm.ts. Her card
   // is the Fleet tab's and her dock's.)
+  // (Sea 34) A yard of pieces is met on its own pieces (./yard-hover.ts), and a click there opens its card whatever is
+  // in hand, but on a pale square of its next part (that builds the part). A yard of the base game's: its slip's sphere.
   const offTaps = addTapTargets(view.stage, () => {
     if (host.busy()) return [];
-    const out: { hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void; card?: boolean }[] = [];
+    const out: TapTarget[] = [];
     for (const y of director.yards) {
+      if (y.pieces?.length) {
+        out.push({ hit: (o, d) => yardHit(y, o, d), act: () => host.openYard?.(y.key), always: true });
+        continue;
+      }
       const g = yardGeo(y.key);
       if (!g) continue;
       const p = onSlip(g, 0, g.n * 0.5);
@@ -278,6 +291,34 @@ export function startShips(host: ShipsHost): Ships {
     }
     return out;
   });
+  // (Sea 34) The yard under the pointer in the builder's view glows, with its tag (a ship of hers under it glows instead).
+  const yardHover = new YardHover(host.parent);
+  let pointer: { x: number; y: number } | null = null;
+  const onMove = (e: PointerEvent): void => void (pointer = { x: e.clientX, y: e.clientY });
+  window.addEventListener('pointermove', onMove, { passive: true });
+  const hoverFrame = (): void => {
+    const canvas = view.canvas as HTMLCanvasElement;
+    let key: string | null = null;
+    let shape: ReturnType<typeof yardOnScreen> = null;
+    const over = pointer && typeof document !== 'undefined' ? document.elementFromPoint(pointer.x, pointer.y) : null;
+    if (pointer && over === canvas && !host.busy() && !onMap && hoveredShip(view.stage) === null) {
+      const r = canvas.getBoundingClientRect();
+      const ray = view.screenToRay?.(pointer.x - r.left, pointer.y - r.top);
+      if (ray) {
+        const o = { x: ray.origin[0], y: ray.origin[1], z: ray.origin[2] };
+        const l = Math.hypot(ray.dir[0], ray.dir[1], ray.dir[2]) || 1;
+        const d = { x: ray.dir[0] / l, y: ray.dir[1] / l, z: ray.dir[2] / l };
+        let best = Infinity;
+        for (const y of director.yards) {
+          const k = y.pieces?.length ? yardHit(y, o, d) : null;
+          if (k !== null && k < best) [best, key] = [k, y.key];
+        }
+        const y = key ? director.yards.find((x) => x.key === key) : null;
+        shape = y ? yardOnScreen(y, (p) => view.worldToScreen(p)) : null;
+      }
+    }
+    yardHover.paint(key, shape);
+  };
   // (Sea 29) The dock no longer opens a card: a ship's card is her own, a right click on her (../../../ui/lights/dock.ts).
 
   // ── the map: her route a faint dotted line, a small hull where she is ──
@@ -417,11 +458,35 @@ export function startShips(host: ShipsHost): Ships {
       drawMap(!host.busy() && onMap);
       partCloud(dt);
       launches.frame(dt);
+      hoverFrame();
+    },
+    yardRect(key) {
+      const y = director.yards.find((x) => x.key === key);
+      if (!y?.pieces?.length) return null;
+      const pts: (readonly [number, number])[] = [];
+      for (const b of yardBoxes(y)) for (const [x, yy, z] of [[b.x0, b.y0, b.z0], [b.x1, b.y0, b.z1], [b.x0, b.y1, b.z1], [b.x1, b.y1, b.z0], [b.x1, b.y0, b.z0], [b.x0, b.y0, b.z1], [b.x0, b.y1, b.z0], [b.x1, b.y1, b.z1]] as const) pts.push(view.worldToScreen([x, yy, z]));
+      // Its next part's squares, where the card must not stand either.
+      const g = y.grow;
+      if (g) {
+        const top = g.part === 'shed' || g.part === 'loft' ? (g.y + (g.part === 'loft' ? 2 : 1)) * CELL_H : SEA_Y;
+        for (const c of g.cols) for (const [x, z] of [[c.x, c.z], [c.x + 1, c.z + 1], [c.x + 1, c.z], [c.x, c.z + 1]] as const) pts.push(view.worldToScreen([x, top, z]), view.worldToScreen([x, SEA_Y, z]));
+      }
+      const ok = pts.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      if (!ok.length) return null;
+      const r = view.canvas.getBoundingClientRect();
+      const host0 = host.parent.getBoundingClientRect();
+      const dx = r.left - host0.left, dy = r.top - host0.top;
+      return { x0: Math.min(...ok.map((p) => p[0])) + dx, y0: Math.min(...ok.map((p) => p[1])) + dy, x1: Math.max(...ok.map((p) => p[0])) + dx, y1: Math.max(...ok.map((p) => p[1])) + dy };
+    },
+    /** (Sea 34) The yard glowing under the pointer now ('' none), for tests and pictures. */
+    get yardHovered() {
+      return yardHover.on;
     },
     helm,
     yardTop,
     shipTop,
     dockShips: () => dockShips(empire, dockSquares(host.world())),
+    fleetCount: () => dockShips(empire, null).length,
     topOf: (ship) => {
       if (ship !== 'first') return shipTop(ship);
       const f = dockShips(empire, null).find((x) => x.ship === 'first');
@@ -435,6 +500,8 @@ export function startShips(host: ShipsHost): Ships {
     slip: (key) => show.pieceYards().find((y) => y.key === key)?.yard.tier ?? null,
     dispose() {
       offTaps();
+      window.removeEventListener('pointermove', onMove);
+      yardHover.dispose();
       offJob();
       launches.dispose();
       view.setLamps?.([]);

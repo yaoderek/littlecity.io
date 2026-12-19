@@ -330,7 +330,8 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.ships > 0 && f.boat.repaired && !f.atHelm && !f.seen.has('helm'),
+    // (Sea 34) Once she is afloat: while her ship was still on the slip this pointed at the first boat.
+    when: (f) => (f.afloat ?? f.ships) > 0 && f.boat.repaired && !f.atHelm && !f.seen.has('helm'),
     done: (f) => f.seen.has('helm'),
     text: () => halfLines.line('half.helm'),
     point: () => [{ world: 'boat' }],

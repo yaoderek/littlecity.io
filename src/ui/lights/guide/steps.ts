@@ -73,6 +73,8 @@ export interface Facts {
   gun: boolean;
   yards: number;
   ships: number;
+  /** (Sea 34) Her ships afloat: launched, not on a slip (absent: as `ships`). "Take the helm" waits for one. */
+  afloat?: number;
   /** A cog lies idle and a friendly town has no route. */
   cogToSend: boolean;
   /** (Sea 16) The first boat's four steps as the rules give them (`Empire.boatSteps()`): empty before chapter 3 and once she has cast off. */

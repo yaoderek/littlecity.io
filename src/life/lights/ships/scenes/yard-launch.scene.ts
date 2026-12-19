@@ -15,7 +15,7 @@ export default defineScene({
   id: 'yard-launch',
   name: 'A pathfinder launched',
   sees: 'The shipyard with a pathfinder on the slip, mast stepped: a few seconds in she slides down the ways and splashes in, her name on a cream plate over her and “<name> · Take her helm?” at the bottom; E or a click on it takes her helm.',
-  from: 'shipyard',
+  from: 'shipyard-town',
   make({ st, look }) {
     const height = st.g.terrain.height;
     const water = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && height[x + z * EMPIRE_SIZE] === 0;

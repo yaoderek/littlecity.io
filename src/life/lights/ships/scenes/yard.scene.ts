@@ -18,7 +18,7 @@ export default defineScene({
   id: 'yard',
   name: 'The yard: explore or fight',
   sees: 'The shipyard’s card open over a long slip, 5,000 gold: two rows, Explore (skiff, pathfinder) and Fight (cog, galleon, frigate), each ship with her hull drawn, her price and Speed, Guns and Sight bars, every one of them open to build.',
-  from: 'shipyard',
+  from: 'shipyard-town',
   make({ st, look }) {
     const height = st.g.terrain.height;
     const water = (x: number, z: number): boolean => x >= 1 && z >= 1 && x < EMPIRE_SIZE - 1 && z < EMPIRE_SIZE - 1 && height[x + z * EMPIRE_SIZE] === 0;
