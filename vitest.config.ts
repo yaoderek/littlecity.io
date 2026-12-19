@@ -86,6 +86,10 @@ const FULL_ONLY = [
   'src/life/lights/lands/harbour-full.test.ts',
   'src/life/lights/look/lineup/lineup.test.ts',
   'src/empire/lights/room.test.ts',
+  // The sweeps' other files (their own switches run nothing in the gate; left out, they are not even loaded).
+  'src/app/ready/every-scene/*.test.ts',
+  'src/world/big/no-throw/!(001-010).test.ts',
+  'src/life/lights/sea/berth/seeds-!(01-10).test.ts',
 ];
 const SMOKE = ['tests/e2e/interface.e2e.test.ts', 'tests/e2e/my-towns.e2e.test.ts', 'src/render/view.e2e.test.ts', 'src/ui/lights/lights.e2e.test.ts', 'tests/e2e/smoke-empire.e2e.test.ts'];
 
