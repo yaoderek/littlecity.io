@@ -6,6 +6,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { boatTurn, chartMarks, CHART, onChart, pictureTransform, PX_A_COLUMN } from './chart';
 import scene, { CHART_SCENE } from './helm-chart.scene';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -61,7 +62,7 @@ describe('the helm’s small chart (Sea 26)', () => {
     expect(got.map((m) => m.art)).toEqual(['home', 'beacon-lit', 'beacon']);
   });
 
-  test('its scene opens as the shell opens it: at her frigate’s helm off home, her galleon and cog astern, a Red Sails pair ahead', () => {
+  test.runIf(FULL)('its scene opens as the shell opens it: at her frigate’s helm off home, her galleon and cog astern, a Red Sails pair ahead', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     expect(r.look).toMatchObject({ on: 'boat' });
     let took = 0;

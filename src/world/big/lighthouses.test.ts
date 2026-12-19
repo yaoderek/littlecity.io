@@ -9,6 +9,7 @@ import { nearOf, NEAR_SIZE } from './chart';
 import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from './empire-world';
 import { APART, GREAT_N, REACH, STAND, OPEN_SEA } from './lighthouses';
 import { distanceToLand } from './finds';
+import { sized } from '../../../tests/helpers/tier';
 
 afterAll(() => setMapSize(48));
 
@@ -20,7 +21,8 @@ const worldOf = (seed: number): EmpireWorld => {
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 describe('the chain of lighthouses', () => {
-  const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+  // (Platform 32) In the gate a few seeds, 7 and 12 among them; every seed in the full run.
+  const seeds = sized([1, 2, 7, 11, 12, 23], Array.from({ length: 40 }, (_, i) => i + 1));
   test.each(seeds)('seed %i: ten and the Great one, each within reach, none crowded', (seed) => {
     const { plan, terrain } = worldOf(seed);
     const all = plan.lighthouses;
@@ -122,7 +124,7 @@ describe('the chain of lighthouses', () => {
 
   // Hashes of the plan before the chain was placed (lands, towns, nations, the finds that were) and of the terrain.
   const before: Record<number, [number, number]> = { 7: [297095405, 2909194113], 11: [2790520983, 97945141], 23: [4077549811, 3028801692] };
-  test.each([7, 11, 23])('seed %i: nothing placed before the chain moves', (seed) => {
+  test.each(sized([7, 23], [7, 11, 23]))('seed %i: nothing placed before the chain moves', (seed) => {
     const { plan, terrain } = worldOf(seed);
     const finds = plan.finds.filter((f) => !(f.kind === 'beacon' && f.id !== 'beacon'));
     const j = JSON.stringify({ lands: plan.lands, towns: plan.towns, nations: plan.nations, finds });

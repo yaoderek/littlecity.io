@@ -9,13 +9,16 @@ import { describe, expect, test } from 'vitest';
 import before from './before.json';
 import { stepBoat, type Boat, type Solid } from '@/empire/voyage/sailing';
 import { homeBerth, printed } from './world';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 const BEFORE = before as Record<string, Record<string, string>>;
 
-const seeds = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+// (Platform 32) All fifty in the full run; seed 7 alone in the gate (the seed the director plays).
+const seeds = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i).filter((s) => FULL || s === 7);
 
 export function holds(from: number, to: number): void {
   describe('landings 1 and 2: her berth never moves (order 03d)', () => {
+    if (!seeds(from, to).length) return void test.skip(`seeds ${from} to ${to}: the full run's`);
     test.each(seeds(from, to))('seed %i: the berth and heading on landings 1 and 2 are as before', (seed) => {
       for (const landing of [1, 2] as const) expect(`${landing}: ${printed(homeBerth(seed, landing).berth)}`).toBe(`${landing}: ${BEFORE[landing]![seed]}`);
     }, 60_000);
@@ -48,6 +51,7 @@ export function held(solid: Solid, boat: Boat, steer: number, seconds: number): 
 
 export function measure(from: number, to: number): void {
   describe('landing 3: from her berth, under way in a few seconds whichever way the helm is thrown (order 03d)', () => {
+    if (!seeds(from, to).length) return void test.skip(`seeds ${from} to ${to}: the full run's`);
     test.each(seeds(from, to))('seed %i: W with D, W with A, W let be: never held 6 seconds in a minute (4 on seeds 7, 1, 23, 12)', (seed) => {
       const { solid, berth } = homeBerth(seed, 3);
       const most = WATCHED.has(seed) ? 4 : 6;

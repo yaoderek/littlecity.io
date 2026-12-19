@@ -37,7 +37,7 @@ function open(seed: number) {
 test.each([7, 12])('ready=waits, seed %i: a crop ripe, the waits left to say', (seed) => {
   const { e, taught } = open(seed);
   const why = JSON.stringify({ gold: e.gold, ripe: e.ripe().map((r) => r.kind) });
-  expect(e.chapter, why).toBe(2);
+  expect(e.chapter, why).toBe(3); // (049026db) a Stall earning ends chapter 2
   expect(e.ripe().length, why).toBeGreaterThan(0);
   expect(taught).toEqual(expect.arrayContaining(PAST_RIPE.filter((id) => !WAITS.includes(id))));
   for (const id of WAITS) expect(taught).not.toContain(id);

@@ -171,6 +171,8 @@ describe('sunk, and old or broken saves', () => {
     const { e, d } = harbour();
     e.upgrade!(4, 'hull');
     d.wounded({ kind: 'cog', ship: 4 }, 99);
+    // (Fighting 17, f823b258) She settles over DUEL.down seconds before she is gone.
+    for (let t = 1; t <= DUEL.down + 1; t++) e.tick(t * 1000, t);
     expect(e.ships().some((s) => s.id === 4)).toBe(false);
     expect(levelsOf((e.snapshot() as { sea?: { up?: never } }).sea?.up, '4')).toEqual({ hull: 0, guns: 0, sails: 0 });
   });

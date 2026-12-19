@@ -14,6 +14,7 @@
 //
 // `play(seed)` answers what went wrong on a seed, in words (empty: a good landing).
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { sized } from '../../../../../tests/helpers/tier';
 import { columnIndex, inColumnBounds, key, keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT, type World } from '@/core/world';
 import { hash } from '@/core/rand';
@@ -35,8 +36,8 @@ afterAll(() => {
   setMapSize(48);
 });
 
-/** Seeds swept: 1 to SWEPT. */
-const SWEPT = 300;
+/** Seeds swept: 1 to SWEPT (Platform 32: 7 in the gate, 7 and 1 among them; 300 in the full run). */
+const SWEPT = sized(7, 300);
 const NOW = 1_800_000_000_000;
 /** Houses her town has when the Orchard is asked for (the settlers' morning). */
 const HOUSES = 5;
@@ -173,9 +174,11 @@ test(`a good landing on seeds 1 to ${SWEPT}: every landing a new Empire may be g
       why.push(`seed ${seed} (stone ${p.stone}): ${p.faults.join('; ')}`);
     }
   }
-  // Refused (the shell takes the clock's next seed instead): few, and never 7, 1 or 12.
-  expect(refused).toEqual([37, 70, 92, 122, 203, 243, 272]);
-  expect(bad, why.join('\n')).toEqual(KNOWN);
+  // Refused (the shell takes the clock's next seed instead): none since World 12's harbour home (its Result checked
+  // seeds 1 to 300), and never 7, 1 or 12.
+  expect(refused).toEqual([]);
+  // No new seed that does not play (one listed may since have come right: 23 did by World 12).
+  expect(bad.filter((s) => !KNOWN.includes(s)), why.join('\n')).toEqual([]);
 }, 180_000);
 
 test('a new Empire is never given a refused landing while the clock has a good one', () => {

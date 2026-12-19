@@ -9,6 +9,7 @@ import { drawnHullOf } from '@/empire/voyage/sailing';
 import { fleetSea } from '../../fleet/fleet.sea';
 import duel from '../../duel/duel.rules';
 import warship, { WARSHIP } from './warship.rules';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 const LONG = 240, DT = 0.2;
 /** Her pace east (columns a second) and how near the foe she sails before lying to (as ../../fleet/fleet.sizing.test.ts). */
@@ -58,7 +59,7 @@ describe('the frigate against a man-o\'-war', () => {
     expect(WARSHIP.speed).toBe(CRAFT.galleon.top);
     expect([WARSHIP.long, WARSHIP.beam]).toEqual(drawnHullOf('galleon'));
   });
-  test(`a frigate beats it one on one most of the time, and more often than a galleon (${SEEDS} seeds)`, () => {
+  test.runIf(FULL)(`a frigate beats it one on one most of the time, and more often than a galleon (${SEEDS} seeds)`, () => {
     const frigate = tally('frigate', SEEDS), galleon = tally('galleon', SEEDS);
     expect(frigate.won).toBeGreaterThan(0.8);
     expect(frigate.won).toBeGreaterThan(galleon.won);

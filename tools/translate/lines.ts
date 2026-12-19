@@ -17,6 +17,7 @@ import { HOUSE_STYLES } from '@/style/houses';
 import { ISLAND_KIND_NAMES } from '@/terrain/kinds';
 import { CHARACTER_NAMES } from '@/townmaker/character';
 import type { Plural } from '@/i18n';
+import contentModules from '@/i18n/content-all';
 
 export { LANGS } from '@/i18n';
 
@@ -144,10 +145,23 @@ export function scan(): Found {
   return { lines, dynamic, bare };
 }
 
+/**
+ * The keys a piece of content's own `*.lines.ts` holds in all nine languages (src/i18n/content.ts): `t()` reads them
+ * at run time, so a `t('stack.under')` in the source is not a line of the shared files.
+ */
+function contentKeys(): Set<string> {
+  const keys = new Set<string>();
+  for (const mod of Object.values(contentModules as Record<string, { default?: { $type?: string; byLang?: { en: object } } }>))
+    if (mod.default?.$type === 'lines' && mod.default.byLang) for (const k of Object.keys(mod.default.byLang.en)) keys.add(k);
+  return keys;
+}
+
 /** Every line once, in the order found (source first, then the tables). */
 export function allLines(): Line[] {
   const seen = new Map<string, Line>();
+  const content = contentKeys();
   for (const l of [...scan().lines, ...dataLines()]) {
+    if (content.has(l.key)) continue;
     const had = seen.get(l.key);
     if (!had) seen.set(l.key, l);
     else if (l.plural && !had.plural) seen.set(l.key, { ...l, where: had.where });

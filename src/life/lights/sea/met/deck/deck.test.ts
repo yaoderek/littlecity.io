@@ -8,6 +8,7 @@ import { createEmpire } from '@/empire/lights/empire';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import deck, { DECK, joinDeck, type Her } from './deck.rules';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 interface Dealt {
   name: string;
@@ -162,7 +163,7 @@ describe('the deck', () => {
     expect(log[0]!.cut).toBe(true);
   });
 
-  test('a prepared one is dealt at once, where the scene says, the next time she is at the helm; through a save', () => {
+  test.runIf(FULL)('a prepared one is dealt at once, where the scene says, the next time she is at the helm; through a save', () => {
     const { e, her } = sea(6);
     expect(contentOf(e, deck)!.prepare('bb', { x: 530.5, z: 480.5 })).toBe(true);
     expect(contentOf(e, deck)!.prepare('nothing')).toBe(false);

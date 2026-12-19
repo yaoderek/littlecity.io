@@ -11,6 +11,7 @@ import { Residents } from './residents';
 import sealife from './sealife.rules';
 import { WHALE } from './sealife.show';
 import { bandOf, climateOf, watersOf } from './waters';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 const NOW = 1_800_000_000_000;
 
@@ -46,7 +47,7 @@ function near(w: ReturnType<typeof watersOf>, name: KindName, x: number, z: numb
   return new Residents({ name, cell: k.cell, chance: k.chance, tries: k.tries, suits: k.suits }, 7).near(w, x, z, k.reach, 20).length;
 }
 
-describe('the sea life’s scenes', () => {
+describe.runIf(FULL)('the sea life’s scenes', () => {
   test('dolphins: her ship at the helm on a warm or mild shelf (a pod’s water)', () => {
     const { v, w } = boot('dolphins');
     expect(v).toBeTruthy();

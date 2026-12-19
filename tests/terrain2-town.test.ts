@@ -18,6 +18,7 @@ import { createLife } from '@/life/runtime';
 import { createSignals } from '@/life/signals';
 import { recordingStage } from '@/life/testing/stage';
 import { sized } from './helpers/tier';
+import { FULL } from './helpers/tier';
 
 vi.setConfig({ testTimeout: sized(60_000, 600_000) });
 
@@ -90,7 +91,7 @@ describe('generator 2 islands in the rest of the game', () => {
   });
 
   // Half a minute of game time in the gate, a minute in the full run.
-  test('life on grown towns of every character: a minute of boats and people, nothing thrown, boats afloat', () => {
+  test.runIf(FULL)('life on grown towns of every character: a minute of boats and people, nothing thrown, boats afloat', () => {
     for (const character of ['gentle', 'hilly', 'steep', 'archipelago'] as const) {
       const { seed } = SPREAD.find((s) => s.character === character && s.rivers > 0) ?? SPREAD.find((s) => s.character === character)!;
       const t = generateTerrain(seed, 2);

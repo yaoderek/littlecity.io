@@ -23,6 +23,7 @@ import grabScene from './kraken-grab.scene';
 import fleetScene from './kraken-fleet.scene';
 import { heldOf } from './held';
 import kraken, { armId, armStands, footOf, headId, headUp, KRAKEN, type Arm, type KrakenNow } from './kraken.rules';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 const HOME = { x: 300, z: 300 };
 
@@ -486,7 +487,7 @@ describe('the kraken', () => {
     }
   });
 
-  test('its scenes open as the shell opens them: her armed ship at sea, the kraken dealt at once at the helm', () => {
+  test.runIf(FULL)('its scenes open as the shell opens them: her armed ship at sea, the kraken dealt at once at the helm', () => {
     for (const sc of [scene, wonScene, headScene, grabScene, fleetScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       const lying = r.boot.state.voyage as { x: number; z: number; heading: number };

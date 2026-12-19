@@ -12,6 +12,7 @@ import { fleetSea } from '../fleet/fleet.sea';
 import sinkingScene from '../fleet/fleet-sinking.scene';
 import targetScene, { PICKED } from './fleet-target.scene';
 import { choose, PICK } from './pick';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -81,7 +82,7 @@ describe('her fleet’s target (Fighting 17)', () => {
     expect(contentOf(w.e, duel)).toBeTruthy();
   }, 60_000);
 
-  test('its scenes open as the shell opens them: at her helm, the foes near, the picked brig made her target', () => {
+  test.runIf(FULL)('its scenes open as the shell opens them: at her helm, the foes near, the picked brig made her target', () => {
     for (const sc of [targetScene, sinkingScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       expect(r.look, sc.id).toMatchObject({ on: 'boat' });

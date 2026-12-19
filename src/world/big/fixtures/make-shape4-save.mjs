@@ -1,3 +1,4 @@
+/* global console */
 // Makes shape4-save.json: a real Empire record of landing shape 4 on seed 7, as the trunk's code wrote it before
 // World 06 (the 512 chart, the wonders at their first slots). Kept so the old-save move (World 06, ../save.ts
 // `relayRecord`) is always tested against a save the old code made. Run once, on the old code:

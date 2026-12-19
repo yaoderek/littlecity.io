@@ -9,10 +9,12 @@ import { FIRE_REACH, maskOf, SMALL_REACH, TETHER, type Light } from '@/empire/li
 import { ruinStage } from '@/world/damage';
 import { inNear, NEAR_AT, NEAR_SIZE, nearOf } from './chart';
 import { BANDS, bandOf, EMPIRE_SIZE, generateEmpireWorld, generateEmpireWorldSoon, MARGIN_CAPITAL, MARGIN_HOME, MARGIN_LAND, SHAPED_FOR, type Band, type EmpireWorld } from './empire-world';
+import { sized } from '../../../tests/helpers/tier';
 
 afterAll(() => setMapSize(48));
 
-const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+// (Platform 32) In the gate a few seeds, 7 and 12 among them; every seed in the full run.
+const seeds = sized([1, 2, 7, 12], Array.from({ length: 20 }, (_, i) => i + 1));
 const made = new Map<number, EmpireWorld>();
 const worldOf = (seed: number): EmpireWorld => {
   if (!made.has(seed)) made.set(seed, generateEmpireWorld(seed));

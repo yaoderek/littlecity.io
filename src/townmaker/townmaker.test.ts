@@ -16,7 +16,7 @@ import { ENTRIES as GUIDE } from '@/guide/entries';
 import { CHARACTERS, PROMISES, type Character } from './character';
 import { orchards } from '@/rules/urban/orchards.fact';
 import { growTown, planTown } from './index';
-import { sized } from '../../tests/helpers/tier';
+import { FULL, sized } from '../../tests/helpers/tier';
 
 /** Every role in catalogue part R (RoleVocab). The type check below fails if one is added and not listed. */
 const ROLES = [
@@ -253,7 +253,7 @@ const NOT_PLACED: Record<string, string> = {
 };
 
 describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
-  test('every character is rolled somewhere', () => {
+  test.runIf(FULL)('every character is rolled somewhere', () => {
     const rolled = new Set(survey().map((s) => s.character));
     expect(CHARACTERS.filter((c) => !rolled.has(c))).toEqual([]);
     console.log(`characters: ${CHARACTERS.map((c) => `${c} ${survey().filter((s) => s.character === c).length}`).join(', ')}`);

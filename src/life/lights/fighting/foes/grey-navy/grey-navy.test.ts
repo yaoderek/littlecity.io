@@ -15,6 +15,7 @@ import navy, { callPatrol, isNavy, mastsLost, NAVY, type Navy } from './grey-nav
 import patrolScene from './grey-patrol.scene';
 import loneScene from './grey-patrol-lone.scene';
 import limpingScene from './grey-limping.scene';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -188,7 +189,7 @@ describe('the Grey Court navy', () => {
     expect(s.d.hull({ kind: 'cog', ship: 1 }).hits).toBe(0);
   });
 
-  test('its scenes open as the shell opens them: at her helm in the Court’s water, the patrol laid ahead', () => {
+  test.runIf(FULL)('its scenes open as the shell opens them: at her helm in the Court’s water, the patrol laid ahead', () => {
     for (const sc of [patrolScene, loneScene, limpingScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       expect(r.look).toMatchObject({ on: 'boat' });

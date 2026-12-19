@@ -11,6 +11,7 @@ import { directionOf } from '@/empire/voyage/sailing';
 import deck, { type Her } from '../deck/deck.rules';
 import scene from './squall.scene';
 import squall, { SQUALL, squallPatches } from './squall.rules';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 const HOME = { x: 500, z: 500 };
 
@@ -190,7 +191,7 @@ describe('the squall', () => {
     }
   });
 
-  test('its scene opens as the shell opens it: the fitted boat in dark water, the squall 22 columns off her bow, dealt at once at the helm', () => {
+  test.runIf(FULL)('its scene opens as the shell opens it: the fitted boat in dark water, the squall 22 columns off her bow, dealt at once at the helm', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     const lying = r.boot.state.voyage as { x: number; z: number; heading: number };
     expect(lying).toBeTruthy();

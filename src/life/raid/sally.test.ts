@@ -83,7 +83,7 @@ beforeAll(() => setStyle('raid', 'ashore', 50));
 afterAll(() => setStyle('raid', 'ashore', ashore));
 
 describe('the garrison against a raid', () => {
-  test('one party: the garrison marches out, meets the band and breaks it; it goes early with little burnt and nothing carried off; the soldiers go back to their round', () => {
+  test.runIf(FULL)('one party: the garrison marches out, meets the band and breaks it; it goes early with little burnt and nothing carried off; the soldiers go back to their round', () => {
     // The same raid with the garrison kept in, to set it against.
     setStyle('raid', 'sally', 0);
     const alone = run(town('grown-harbour'));
@@ -125,7 +125,7 @@ describe('the garrison against a raid', () => {
     expect(held(t), 'nobody left hidden in a cloud').toEqual([]);
   }, LONG);
 
-  test('one at a time: a second party called while the garrison is out is not repelled; resting, it does not turn out', () => {
+  test.runIf(FULL)('one at a time: a second party called while the garrison is out is not repelled; resting, it does not turn out', () => {
     const t = town('grown-harbour');
     const raids = raidsOf(t.stage);
     expect(raids.summon({ at: null, kind: 'landing' })).toBeNull();
@@ -165,7 +165,7 @@ describe('the garrison against a raid', () => {
     expect(g.troop!.s).not.toBe(s0);
   }, LONG);
 
-  test('the ship sunk while the garrison marches: the soldiers march home and take up their round', () => {
+  test.runIf(FULL)('the ship sunk while the garrison marches: the soldiers march home and take up their round', () => {
     const t = town('grown-harbour');
     const raids = raidsOf(t.stage);
     raids.summon({ at: null, kind: 'landing' });
@@ -181,7 +181,7 @@ describe('the garrison against a raid', () => {
     expect(held(t)).toEqual([]);
   }, LONG);
 
-  test('the ship sunk in the thick of the fight: everybody let go of, the band swims off, the soldiers march home', () => {
+  test.runIf(FULL)('the ship sunk in the thick of the fight: everybody let go of, the band swims off, the soldiers march home', () => {
     const t = town('grown-harbour');
     const raids = raidsOf(t.stage);
     raids.summon({ at: null, kind: 'landing' });
@@ -195,7 +195,7 @@ describe('the garrison against a raid', () => {
     expect(held(t)).toEqual([]);
   }, LONG);
 
-  test('no castle, no garrison: a raid as before', () => {
+  test.runIf(FULL)('no castle, no garrison: a raid as before', () => {
     const t = town('grown-market');
     expect(garrisonsOf(t.stage).length).toBe(0);
     setStyle('raid', 'ashore', 30);

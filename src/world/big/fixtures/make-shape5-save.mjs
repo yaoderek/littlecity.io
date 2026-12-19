@@ -1,3 +1,4 @@
+/* global console */
 // Makes shape5-before-09.json: a real Empire record on the wide chart (landing shape 5, seed 7) as the trunk's code
 // wrote it before World 09 (no island chains: the outer sea was open water with stamped places). Kept so the re-lay
 // World 09 causes (the outer sea's number changes: ../relay.ts) is always tested against a save the old code made.

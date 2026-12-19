@@ -11,6 +11,7 @@ import { canvasLocal, canvasShape, newCanvas, trimCanvas } from './canvas';
 import { boatMesh, SAIL_BELLY, sailMesh } from './meshes';
 import sail from './sail.scene';
 import sailLuff from './sail-luff.scene';
+import { FULL } from '../../../../tests/helpers/tier';
 
 /** `seconds` of steady sailing at 60 frames a second. */
 function sailFor(seconds: number, along: number, strength: number, way: number, c = newCanvas(3)) {
@@ -89,7 +90,7 @@ describe('her sail', () => {
   });
 });
 
-describe('the sail scenes open as the shell opens them', () => {
+describe.runIf(FULL)('the sail scenes open as the shell opens them', () => {
   beforeAll(async () => void (await loadContentRules()));
   it.each([['sail', sail], ['sail-luff', sailLuff]] as const)('%s: her fitted boat afloat in the open sea, the helm taken on opening', (id, scene) => {
     expect(scene.id).toBe(id);

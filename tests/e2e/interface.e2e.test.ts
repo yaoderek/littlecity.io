@@ -180,7 +180,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the Change tool steps an Auto block through the kinds and back, marks Auto blocks, and turns stairs', async () => {
+  test.runIf(FULL)('the Change tool steps an Auto block through the kinds and back, marks Auto blocks, and turns stairs', async () => {
     const { page, errors } = await open(TOWN);
     expect(await debug(page, 'markers')).toEqual([]);
     await pick(page, 'change');
@@ -222,7 +222,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a house put on a tree takes its place, and one undo brings the tree back', async () => {
+  test.runIf(FULL)('a house put on a tree takes its place, and one undo brings the tree back', async () => {
     const { page, errors } = await open(TOWN);
     const blocks = await count(page);
     await pick(page, 'house');
@@ -243,7 +243,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('fence and wall: the centre of a square places a cell piece, its outer strip an edge piece', async () => {
+  test.runIf(FULL)('fence and wall: the centre of a square places a cell piece, its outer strip an edge piece', async () => {
     const { page, errors } = await open(TOWN);
     await pick(page, 'fence');
     await page.mouse.click(...(await ground(page, 26, 27)));
@@ -269,7 +269,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the tray: drawers switch, number keys pick within the open drawer, the swatch forces a colour', async () => {
+  test.runIf(FULL)('the tray: drawers switch, number keys pick within the open drawer, the swatch forces a colour', async () => {
     const { page, errors } = await open(TOWN);
     const items = (): Promise<string[]> => js(page, `[...document.querySelectorAll('.lc-row [data-item]')].map((b) => b.dataset.item)`);
     expect(await debug(page, 'drawer')).toBe('build');
@@ -319,7 +319,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the ghost follows the mouse, is worked out once per target, and is gone for tools and when the mouse leaves', async () => {
+  test.runIf(FULL)('the ghost follows the mouse, is worked out once per target, and is gone for tools and when the mouse leaves', async () => {
     const { page, errors } = await open(TOWN);
     await page.evaluate(`{
       const view = window.__lc.view, real = view.setGhost.bind(view);
@@ -360,7 +360,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Shift + drag paints a run that undoes as one', async () => {
+  test.runIf(FULL)('Shift + drag paints a run that undoes as one', async () => {
     const { page, errors } = await open(TOWN);
     await pick(page, 'path');
     const from = await ground(page, 20, 29);
@@ -397,7 +397,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the time, season and weather sliders: open beside their button, scrub, settle on a stop, step with arrows, close', async () => {
+  test.runIf(FULL)('the time, season and weather sliders: open beside their button, scrub, settle on a stop, step with arrows, close', async () => {
     // The helper holds summer and clear; this town lets everything run.
     const { page, errors } = await open(`${TOWN}&season=run&weather=auto`);
     const signals = (k: string) => js(page, `window.__lc.signals.${k}`);
@@ -457,7 +457,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('on a phone the slider is a strip across the screen with a thumb a finger can hold', async () => {
+  test.runIf(FULL)('on a phone the slider is a strip across the screen with a thumb a finger can hold', async () => {
     const { page, errors } = await open(TOWN, { width: 390, height: 844, hasTouch: true, isMobile: true });
     await page.tap('[data-ui="sky"]');
     await page.tap('[data-ui="weather"]');
@@ -468,7 +468,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the menu: new island asks first; sound toggles; a refusal is shown, not thrown', async () => {
+  test.runIf(FULL)('the menu: new island asks first; sound toggles; a refusal is shown, not thrown', async () => {
     const { page, errors } = await open(TOWN);
     await page.click('[data-ui="menu-button"]');
     expect(await js(page, `[...document.querySelectorAll('[data-menu]')].map((b) => b.dataset.menu)`)).toEqual(['grow', 'towns', 'new', 'share', 'postcard', 'download', 'open', 'sound', 'rebuild', 'raiders', 'stats', 'language']);
@@ -592,7 +592,7 @@ describe('desktop: mouse and keys', () => {
     expect([...errors, ...visitor.errors, ...other.errors]).toEqual([]);
   });
 
-  test('a refusal is said where it happened: the ghost turns red, the tool shakes, nothing is built', async () => {
+  test.runIf(FULL)('a refusal is said where it happened: the ghost turns red, the tool shakes, nothing is built', async () => {
     const { page, errors } = await open(TOWN);
     // Whatever the real rules are, this is what the interface does when they say no.
     await page.evaluate(`{
@@ -707,7 +707,7 @@ describe('phone: touch', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a one-finger drag orbits instead of placing; two fingers pan and pinch to zoom', async () => {
+  test.runIf(FULL)('a one-finger drag orbits instead of placing; two fingers pan and pinch to zoom', async () => {
     const { page, errors } = await open(TOWN, PHONE);
     const cdp = await page.context().newCDPSession(page);
     const camera = (): Promise<{ yaw: number; pitch: number; zoom: number; target: number[] }> => js(page, 'window.__lc.view.getCamera()');
@@ -744,7 +744,7 @@ describe('phone: touch', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the tray is one row that scrolls sideways, with drawers and 44 px targets', async () => {
+  test.runIf(FULL)('the tray is one row that scrolls sideways, with drawers and 44 px targets', async () => {
     const { page, errors } = await open(TOWN, PHONE);
     // Every button a finger must hit is at least 44 px in both directions.
     const small = await js<string[]>(

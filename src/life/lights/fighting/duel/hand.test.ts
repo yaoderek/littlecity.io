@@ -7,6 +7,7 @@ import { appendFileSync } from 'node:fs';
 import { rand } from '@/core/rand';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { fight, hand } from './hand';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 describe('the duel against a seeded hand', () => {
   beforeAll(async () => {
@@ -22,7 +23,17 @@ describe('the duel against a seeded hand', () => {
     expect(turned.taken).toBeLessThan(held.taken);
   }, 60_000);
 
-  test('three hands, twenty seeded fights each', () => {
+  // (Platform 32) The hulls' promise in the gate on five fights a hand; the twenty-fight tuning record in the full run.
+  test('alongside, not through: the hulls never overlap, five seeded fights a hand', () => {
+    for (const h of [hand(() => false, 5, 'now'), hand((seed, shot) => rand(seed, 'half', shot) < 0.5, 5), hand(() => true, 5)])
+      for (const f of h.fights) {
+        expect(f.grappledGap).toBeGreaterThanOrEqual(0);
+        expect(f.leastGap).toBeGreaterThanOrEqual(0);
+        for (const a of f.square) expect(a).toBeLessThanOrEqual(15);
+      }
+  }, 60_000);
+
+  test.runIf(FULL)('three hands, twenty seeded fights each', () => {
     const never = hand(() => false, 20, 'now');
     const half = hand((seed, shot) => rand(seed, 'half', shot) < 0.5);
     const every = hand(() => true);

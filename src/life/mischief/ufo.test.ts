@@ -17,6 +17,7 @@ import { SAUCER } from './ufo-art';
 import { throwerOf } from './thrown.system';
 import { harbourOf, type Ship } from '../ships/visit';
 import { rigOf } from '@/parts/actors/ships/rig';
+import { FULL, sized } from '../../../tests/helpers/tier';
 
 function grown(): Turmoil {
   const built = buildScenario(findScenario('grown-town-1')!);
@@ -112,7 +113,7 @@ describe('the UFO', () => {
     void UFO;
   }, 120_000);
 
-  test('the town changing mid-abduction (a house built, the dressing again): it carries on and brings the same person back', () => {
+  test.runIf(FULL)('the town changing mid-abduction (a house built, the dressing again): it carries on and brings the same person back', () => {
     const t = grown();
     const crowd = crowdOf(t.stage)!;
     const ufos = ufosOf(t.stage)!;
@@ -180,8 +181,10 @@ describe('the UFO', () => {
     const crowd = crowdOf(t.stage)!;
     const ufos = ufosOf(t.stage)!;
     const th = throwerOf(t.stage)!;
+    // (Platform 32) Ten lifts in the gate, forty in the full run: the glitch it caught (c4cc3374) showed on every lift.
+    const LIFTS = sized(10, 40);
     let lifts = 0, worstOff = 0, worstStep = 0;
-    for (let k = 0; k < 60 && lifts < 40; k++) {
+    for (let k = 0; k < 60 && lifts < LIFTS; k++) {
       // Somebody walking, the nearer the better (a saucer for each, one at a time).
       const p = crowd.people.find((q) => q.visible && q.mode === 'walk' && !ufos.saucers.some((s) => s.person === q));
       if (!p) {
@@ -204,7 +207,7 @@ describe('the UFO', () => {
       if (last) lifts++;
       t.run(0.5);
     }
-    expect(lifts).toBeGreaterThan(20);
+    expect(lifts).toBeGreaterThan(LIFTS / 2);
     expect(worstOff).toBeLessThan(0.02);
     expect(worstStep).toBeLessThan(0.02);
     for (let i = 0; i < 3000 && ufos.saucers.length > 0; i++) t.run(0.1);
@@ -267,7 +270,7 @@ describe('the UFO', () => {
     expect(problems.slice(0, 5)).toEqual([]);
   }, 300_000);
 
-  test('twenty called in quick succession, many over one spot: each takes its own catch (nobody twice), they never pass through each other, and all gone they leave nothing behind', () => {
+  test.runIf(FULL)('twenty called in quick succession, many over one spot: each takes its own catch (nobody twice), they never pass through each other, and all gone they leave nothing behind', () => {
     const t = grown();
     const ufos = ufosOf(t.stage)!;
     const crowd = crowdOf(t.stage)!;
@@ -332,7 +335,7 @@ describe('the UFO and the sailors', () => {
     return s;
   };
 
-  test('a click on a moored ship takes a sailor off its deck: the ship sails on time short a hand, he comes back to it, and nobody is lost', () => {
+  test.runIf(FULL)('a click on a moored ship takes a sailor off its deck: the ship sails on time short a hand, he comes back to it, and nobody is lost', () => {
     // Without the UFO, the same town: when the ship casts off.
     const control = harbourTown();
     const due = castOff(control.t, control.ship);

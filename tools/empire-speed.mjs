@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, clearTimeout, PerformanceObserver, performance, requestAnimationFrame, MutationObserver */
+/* global setTimeout, clearTimeout, PerformanceObserver, performance, requestAnimationFrame, MutationObserver, HTMLCanvasElement, WebGL2RenderingContext, CanvasRenderingContext2D */
 // Empire's speed in the BUILT game (Platform 14): how long until the first playable frame, and how steady the
 // frames are after, at home, at the helm in open sea and at a wonder. Through tools/turn.sh gpu only, after a
 // `npx vite build` into the folder named:

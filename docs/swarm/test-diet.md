@@ -261,3 +261,102 @@ showed that the first two create no coplanar faces at all; the third was not che
 | after: `npm run check:full` | 1,975 in 130 files | 484 s (1 failure: crowd.test timing, above) | 1,948 s |
 
 Typecheck and lint take 12–20 s of each run.
+
+# Second diet (2026-12-19, Platform 32)
+
+The suite had grown to 682 files (653 unit, 29 browser), most of it the Empire's. On lights/main a552a7bf the unit project
+took about 54 minutes on Derek's Mac for 585 files (measured in 12 parts), and its seed sweeps would have added hours more:
+`src/app/ready/every-scene/*`, 24 files, timed out at 230 s each under load. 83 unit tests and both Empire browser tests
+were red, unnoticed, because no gate runs on lights/main. The tables are in `.context/platform-32/before.md` and
+`after.md` of the Platform 32 workspace; the Result of `docs/studio/areas/platform/orders/32-the-test-suite-cut-down.md`
+has the groups.
+
+## The two tiers, now
+
+The tiers are as above. Two new lists in `vitest.config.ts` say what the gate leaves to the full run, whole files at a time:
+
+- `SMOKE`: the five browser files the gate runs. Every other `*.e2e.test.ts` runs in the full run only.
+- `FULL_ONLY`: unit files the gate does not even load: the prepared-scene files, the play-throughs by a seeded hand, and
+  the sweeps' other files. A file can go back to the gate alone by taking it off the list.
+
+Inside a file, `FULL`, `sized()` and `test.runIf(FULL)` (`tests/helpers/tier.ts`) work as before.
+
+### The browser smoke set (the gate's five files)
+
+| file | what it shows |
+|---|---|
+| `tests/e2e/interface.e2e.test.ts` | the Free game boots and builds: place, erase, undo; a click versus a drag; a share link, autosave and a town file bring a town back; a phone tap places (its other 14 tests are full only) |
+| `tests/e2e/my-towns.e2e.test.ts` | a town this version cannot read is kept and never written over |
+| `src/render/view.e2e.test.ts` | the renderer (WebGL): ink, night, rebuilds, no flicker |
+| `src/ui/lights/lights.e2e.test.ts` | Empire boots to its first house (the storm, then the house spends its block); the kept Empire (`?empire=1`) opened again has the house. The phone variant is full only |
+| `tests/e2e/smoke-empire.e2e.test.ts` | the prepared scenes list loads (one test over the whole list); at the helm, W held, she makes way; a click fires her gun and a ball falls |
+
+## What went
+
+- **Dead code:** the old cannon job (`src/empire/jobs/cannon.ts`, replaced by `gun.ts`) and its test, and two modules
+  nothing imported (`src/parts/empire/art.ts`, `src/terrain/empire/land.ts`). The nine language files also lost 22 lines
+  of cut features (the squads, the old chapters, the Stall's old steps).
+- **Duplicates:** `src/life/lights/lands/start-scenes.test.ts` (every-scene opens the same scenes on the same seeds).
+- **Browser play-throughs:** `tests/e2e/land-playthroughs.e2e.test.ts` (the land tools' rules are `land.test` and
+  `land.property`), `src/life/field/field.e2e.test.ts` (`field.test`, `games.test`) and `tests/e2e/start.e2e.test.ts`.
+  The last is now a unit check in `tools/free-graph.test.ts`: a visit's first load holds no scenario discovery.
+- **Tests of a design that moved on, or of scenes that no longer set themselves up:** these were red on lights/main.
+  Since World 12's harbour home, the scenes' `seaSpot` finds no water and several scenes are laid with no pier. The full
+  list is in the order's Result.
+
+## What moved behind FULL
+
+- **Seed sweeps** (gate size, then full):
+
+  | sweep | gate | full |
+  |---|---|---|
+  | every prepared scene | none | 4 seeds |
+  | no-throw | seed 1 | 500 seeds |
+  | the home berth | seed 7 | 50 |
+  | landfall sound | 15 seeds | 500 |
+  | the landing sweep | 7 | 300 |
+  | the world's shape (lighthouses, empire-world, finds, nations, towns, regions) | seeds 1, 2, 7, 12 | 12 to 40 |
+  | voyage | seed 7 | 3, 7 and 11 |
+  | the UFO's straight lift | 10 lifts | 40 |
+
+- **Prepared-scene files and play-throughs** (`FULL_ONLY`, 55 files): the home start's scenes, the ships', the fights',
+  the places', the lands', `lights-ready`, `fort-play`, `bread-chain`, `first-roof`'s fifty landings, `stops`, `room`
+  and `helm-entry`. In 19 rule files the one test that opens the file's own scene is full only; the rules stay in the
+  gate.
+- **Long single simulations:**
+  - Free game: the garrison's runs except its undo; the UFO's twenty, its sailor and a changing town; animals and a
+    street bomb thrown; the boats raid, the Hand's rowing boat and the stranded band; ten raids at once; the raid's mend
+    under fire; a kind offered; every character rolled; life on grown towns.
+  - Empire: the frigate against the man-o'-war, the start's pace, the duel's twenty-fight tuning, and `fleet.sizing`.
+- **Kept in the gate because they once caught a real bug:** the UFO's straight lift (c4cc3374), "who it takes" (the same
+  fix), the raid on a wrecked town (747db9ab) and only her own things count (`own.test`, the Stage 3 fix). Saves,
+  determinism, languages and the Free game's separation were not touched, except to fix what was red.
+
+## Known reds in the full run
+
+The full run was already red on a552a7bf. It now holds these, each marked in its file:
+
+- `first-sale.test.ts`, "the first sale": `firstSale` asks for chapter 2, but a working Stall has ended chapter 2 since
+  049026db.
+- `any-pier.test.ts` and `solid-check.test.ts`: on seed 7 a ship or the trader is held partway along a lane.
+- `tests/terrain2-town.test.ts`, life at full size: a rowboat aground on seed 1.
+- `src/life/under-fire.test.ts`, 160 s: "the nuke wrecked the town" is false.
+
+## Measured after (same machine, Vitest JSON, through tools/turn.sh)
+
+| run | files | tests | failing | wall |
+|---|---|---|---|---|
+| before: unit | 653 (585 measured) | 5,296 measured | 83 | about 54 min in 12 parts, plus the sweeps (estimated: 16,400 s of file time for every-scene, 5,500 for no-throw, 960 for the berth) |
+| before: e2e | 29 | 178 | 2 | 293 s in 5 parts |
+| after: unit gate | 513 | 4,763 (64 full only) | 0 | 230 s in one run (1,638 s of CPU; load 8 to 62) |
+| after: e2e gate | 5 | 49 (14 full only) | 0 | 42 s |
+
+On GitHub the gate (`.github/workflows/gate.yml`) now runs typecheck and lint as their own job and the unit tests in
+four parts at once (Vitest's `--shard`). From the Mac's CPU time, each part should take about 2 to 4 minutes on
+GitHub's machines. Not yet measured there: the first push will say.
+
+The unit target (under 2 minutes on a quiet Mac) is not met: 230 s. What is left is mostly the Empire's rule tests (about
+250 files at 3 to 5 s each, every one building a real landing), the saves (`app/lights.test`, `debug-save`, the old-save
+files) and the determinism tests, which the order keeps. The next lever is in the runner, not the tests: share a made
+world between tests in one worker (a test helper's cache by seed), or try `isolate: false` (about 18% of the run is
+loading modules again in every file) with care for the tests that set global state.

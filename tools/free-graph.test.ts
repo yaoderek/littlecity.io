@@ -16,6 +16,15 @@ describe('the Free game loads no Empire code', () => {
     expect(files).toContain('src/life/discover.ts');
   });
 
+  // (Platform 32, was tests/e2e/start.e2e.test.ts) The scenarios (test towns) once came with every visit: some plan a
+  // whole town as their file loads, and together they were 3.3 of the 4.1 seconds a slow phone worked before its first
+  // picture (found 2026-11-24 from the live numbers). Their discovery is not in the first load; it comes only when one is
+  // asked for. (The guide's own recipes, scenarios/life and scenarios/port, are small and come with the guide.)
+  test('a visit loads no scenarios', () => {
+    const { files } = freeGraph('src/app/main.ts') as { files: string[] };
+    expect(files.filter((f) => f.startsWith('scenarios/core/') || f === 'src/scenario/discover.ts')).toEqual([]);
+  });
+
   test('the seams are still small hooks that import nothing but types', async () => {
     const fs = await import('node:fs');
     for (const f of SEAMS as string[]) {

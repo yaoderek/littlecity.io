@@ -17,6 +17,7 @@ import fleetScene from './iron-fleet.scene';
 import breachScene from './iron-breach.scene';
 import lightScene, { IRON_LIGHT } from './iron-light.scene';
 import farScene from './iron-far.scene';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -64,7 +65,7 @@ describe('the Iron City’s guns', () => {
   });
 });
 
-describe('the Iron City’s scenes', () => {
+describe.runIf(FULL)('the Iron City’s scenes', () => {
   test('they open as the shell opens them: her upgraded fleet at the helm by the city, set up as each says', () => {
     for (const sc of [cityScene, fleetScene, breachScene, lightScene, farScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);

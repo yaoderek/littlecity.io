@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global performance, requestAnimationFrame */
 // Getting round the one world (src/ui/nav.ts), checked with the real pointer, wheel, keys and fingers.
 // Plays the one world under its mist (?size=256&seed=5&towns=4&mist=1, Empire's map controls) and Free
 // build, and asserts what must be true:

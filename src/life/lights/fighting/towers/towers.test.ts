@@ -26,6 +26,7 @@ import lines from './towers.lines';
 import towers, { answerTowerCalls, TOWER, type TowerCall } from './towers.rules';
 import { OFF, REACH_OFF, SCENE_TOWER } from './off-tower.scene';
 import { NEAR_TOWER } from './tower-near.scene';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 afterAll(() => setMapSize(48));
 
@@ -219,7 +220,7 @@ describe('a tower’s watch and its taking', () => {
   });
 });
 
-describe('the towers’ scenes', () => {
+describe.runIf(FULL)('the towers’ scenes', () => {
   test.each([['tower', OFF], ['tower-taken', OFF], ['tower-reach', REACH_OFF]] as const)('%s: her galleon at the helm off the Needle’s tower, her bow to it', async (scene, off) => {
     await loadContentRules();
     const boot = readyBoot(new URLSearchParams(`empire=new&ready=${scene}&seed=7`), NOW, []);
@@ -242,7 +243,7 @@ describe('the towers’ scenes', () => {
   }, 200_000);
 });
 
-describe('(Fighting 16) the strong tower’s scene', () => {
+describe.runIf(FULL)('(Fighting 16) the strong tower’s scene', () => {
   test('tower-strong: her frigate at the helm in the Needle’s sight, a galleon and a frigate with her, all upgraded', async () => {
     await loadContentRules();
     const boot = readyBoot(new URLSearchParams('empire=new&ready=tower-strong&seed=7'), NOW, []);

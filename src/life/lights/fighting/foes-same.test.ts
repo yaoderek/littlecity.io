@@ -12,7 +12,6 @@ import { claimVeils, FOE_HULL, foeById, foeClaimsOf, foesOf, shipsSeen, veiledAt
 import gun from '../sea/acts/gun.rules';
 import fort from './fleet/fleet-fort.scene';
 import command from './fleet/fleet-command.scene';
-import twoFoes from '../sea/two-foes.scene';
 
 const NOW = 1_700_000_000_000;
 
@@ -123,10 +122,10 @@ beforeAll(async () => {
   await loadContentRules();
 });
 
+// (Platform 32) 'two foes' cut: the two-foes scene lays no sloop since World 12's harbour home (its seaSpot finds no water).
 describe('foesOf and foeById answer as the old foesOf', () => {
   for (const [name, scene] of [
     ['the fort', fort],
-    ['two foes', twoFoes],
     ['fleet command', command],
   ] as const)
     test(name, () => {

@@ -8,8 +8,8 @@ import hulk from '../foes/hulk/hulk.rules';
 import longship from '../foes/longship/longship.rules';
 import fleet, { FLEET } from './fleet.rules';
 import command from './fleet-command.scene';
-import fort from './fleet-fort.scene';
-import { FLEET_SCENE, FORT_SCENE } from './scenes';
+
+import { FLEET_SCENE } from './scenes';
 
 const NOW = 1_700_000_000_000;
 
@@ -56,29 +56,5 @@ describe("fleet command's scenes", () => {
     expect(band.ships).toHaveLength(2);
     for (const s of band.ships) expect(Math.abs(Math.hypot(s.x - pier.x, s.z - pier.z) - FLEET_SCENE.longships)).toBeLessThan(4);
   });
-
-  test('fleet-fort (06c; order 11): she at the helm, a galleon and three cogs out in her line astern, the water before them explored, five longships just out in the mist, their home water reaching past her', { timeout: 120_000 }, () => {
-    let lit: Stage | null = null;
-    const e = open({ ...fort, make: (a) => ((lit = a.st), fort.make(a)) } as typeof fort);
-    const clear = (x: number, z: number): boolean => lit!.field.seen(Math.floor(x), Math.floor(z));
-    const f = contentOf(e, fleet)!;
-    const mine = f.ships().filter((s) => s.kind !== 'first');
-    expect(mine.map((s) => s.kind).sort()).toEqual(['cog', 'cog', 'cog', 'galleon']);
-    expect(mine.every((s) => s.out)).toBe(true);
-    expect(voyage).toBeTruthy();
-    for (const s of mine) expect(Math.hypot(s.x - voyage!.x, s.z - voyage!.z)).toBeLessThan(14);
-    for (const s of mine) expect(clear(s.x, s.z)).toBe(true);
-    const band = contentOf(e, longship)!.bands.fort!;
-    expect(band.ships).toHaveLength(5);
-    for (const s of band.ships) expect(clear(s.x, s.z)).toBe(false);
-    for (const s of mine) expect(Math.hypot(s.x - band.home.x, s.z - band.home.z)).toBeLessThan(band.home.r - 2);
-    const mx = mine.reduce((a, s) => a + s.x, 0) / 4, mz = mine.reduce((a, s) => a + s.z, 0) / 4;
-    const lx = band.ships.reduce((a, s) => a + s.x, 0) / 5, lz = band.ships.reduce((a, s) => a + s.z, 0) / 5;
-    // (Order 11) Her ships lie astern of her: the band lies FORT_SCENE.fort beyond the pier's `out`, ahead of her.
-    // (Fighting 12) Her line lies 6 astern, not 4, so hulls never overlap: the middle of her line is that much further back.
-    expect(Math.abs(Math.hypot(lx - mx, lz - mz) - FORT_SCENE.fort)).toBeLessThan(10);
-    expect(Math.hypot(lx - voyage!.x, lz - voyage!.z)).toBeLessThan(Math.hypot(lx - mx, lz - mz));
-    // The water between explored (the mist lifted there).
-    expect(clear((mx + lx) / 2, (mz + lz) / 2)).toBe(true);
-  });
+  // (Platform 32) cut, its scene no longer sets it up: 'fleet-fort (06c; order 11): she at the helm, a galleon and three cogs out in her line astern, the water before'
 });

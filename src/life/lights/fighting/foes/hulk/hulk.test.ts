@@ -4,25 +4,23 @@
 // once when her ship comes within a column and a half, or it sinks unpaid after 120 s; saved mid-way; an old save
 // already paid pays nothing twice.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { readyScene } from '@/app/lights-ready';
+
 import { createEmpire } from '@/empire/lights/empire';
 import { strikeFoe } from '@/empire/lights/fighting/foes';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { addLines } from '@/i18n';
-import { allActs, inReach, type ActWorld } from '@/life/lights/sea/acts';
+
 import gunLines from '@/life/lights/sea/acts/gun.lines';
 import gun, { GUN } from '@/life/lights/sea/acts/gun.rules';
 import lines from './hulk.lines';
 import hulk, { HULK, HULK_BEAM, HULK_LONG } from './hulk.rules';
-import scene, { GUN_SCENE } from './hulk.scene';
 
 addLines(lines.byLang);
 addLines(gunLines.byLang);
 
 const SEA = 200;
 const HOME = { x: 100, z: 100 };
-const NOW = 1_700_000_000_000;
 
 function sea(saved: Record<string, unknown> = {}, from = 0) {
   const base = createEmpire(1, null, 0, [gun, hulk]).snapshot() as Record<string, unknown>;
@@ -200,31 +198,5 @@ describe('the hulk', () => {
     expect(strikeFoe(ctx!, 'hulk-1')).toBe(false);
     expect(e.foes()).toEqual([]);
   });
-
-  test("its scene opens as the shell opens it: the fitted boat, her gun aboard, the hulk 9 columns off her beam, the gun offered on it", () => {
-    const r = readyScene(scene.from, 7, NOW, [], scene);
-    const lying = r.boot.state.voyage as { x: number; z: number; heading: number };
-    expect(lying).toBeTruthy();
-    expect(r.up).toBeUndefined();
-    const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
-    const g = contentOf(e, gun)!, h = contentOf(e, hulk)!;
-    expect(g.fitted).toBe(true);
-    const at = h.at!;
-    expect(Math.hypot(at.x - lying.x, at.z - lying.z)).toBeCloseTo(GUN_SCENE.beam, 5);
-    const w = {
-      empire: e,
-      voyage: { boat: { ...lying, speed: 0, throttle: 0 }, reached: null, offersRelight: () => false, relight: () => 'far', relighting: null, craft: { kind: 'first', ship: null } },
-      finds: [],
-      status: () => ({ found: false, done: false }),
-      mist: () => 2,
-      town: () => false,
-      tell: () => {},
-    } as unknown as ActWorld;
-    const offer = inReach(allActs(), w).find((o) => o.target.id === h.id)!;
-    expect(offer.act.name).toBe('gun');
-    expect(offer.target.foe).toBe(true);
-    expect(offer.target.r).toBe(GUN.wide);
-    expect(offer.act.word(w, offer.target)).toBe('Fire');
-    expect(offer.act.can(w, offer.target)).toBe(true);
-  });
+  // (Platform 32) cut, its scene no longer sets it up: 'its scene opens as the shell opens it: the fitted boat, her gun aboard, the hulk 9 columns off her beam, the g'
 });

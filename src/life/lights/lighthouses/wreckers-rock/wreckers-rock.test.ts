@@ -22,6 +22,7 @@ import scene, { FAR, GOLD as SCENE_GOLD } from './wreckers-rock.scene';
 import wonScene from './wreckers-rock-won.scene';
 import wreckers, { HOLDS, HOME, LEE, leeOf, N, SHIP } from './wreckers-rock.rules';
 import { layOut } from './wreckers-rock.show';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 const LEE_FAR = LEE.far;
 
@@ -227,7 +228,7 @@ describe("Wreckers' Rock", () => {
     expect(lines.byLang.en['wreckers-rock.guarded']).toBe('Their ship guards it');
   });
 
-  test('its scenes open as the shell opens them (seed 7): far off it with her gun, their ship holding in the lee out of reach; won: struck, lying off it, the relight ready', () => {
+  test.runIf(FULL)('its scenes open as the shell opens them (seed 7): far off it with her gun, their ship holding in the lee out of reach; won: struck, lying off it, the relight ready', () => {
     for (const sc of [scene, wonScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       const { plan, terrain, state } = r.boot;

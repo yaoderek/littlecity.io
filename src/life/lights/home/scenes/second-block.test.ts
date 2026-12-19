@@ -43,7 +43,7 @@ describe('ready=second-block', () => {
     test(`seed ${seed}: by day, one roof by the fire, five Blocks, nothing found yet`, () => {
       const { e, part, shapes, found } = open('second-block', seed);
       expect(['day', 'dusk']).toContain(part);
-      expect(e.chapter).toBe(1);
+      expect(e.chapter).toBe(2); // (049026db) the roof ends chapter 1
       expect(e.blocks).toBe(5);
       expect(e.homes).toBeGreaterThanOrEqual(1);
       expect(shapes).toEqual([]);

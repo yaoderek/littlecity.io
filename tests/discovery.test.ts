@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { allGenerators, allParts } from '@/gen/discover';
-import { allBehaviours, allSystems } from '@/life/discover';
+import { allBehaviours, allSystems, loadContentShows } from '@/life/discover';
 import { allFacts, allRules, discoveredRuleFiles } from '@/resolve/engine/discover';
 import { allScenarios } from '@/scenario/discover';
 
@@ -42,11 +42,15 @@ describe('discovery matches the files on disk', () => {
     expect(allFacts().map((f) => f.factName)).toEqual(expect.arrayContaining(['townFacts', 'socketsByType', 'featuresByType']));
   });
 
-  test('generators, layers, parts, behaviours and systems load without clashes', () => {
+  test('generators, layers, parts, behaviours and systems load without clashes', async () => {
     expect(allGenerators().layers().map((l) => l.layer)).toContain('terrain');
     const parts = allParts().list();
     expect(parts.length).toBeGreaterThanOrEqual(filesOnDisk('src/parts', '.part.ts').length);
     expect(allBehaviours().length).toBeGreaterThanOrEqual(filesOnDisk('src/life', '.behaviour.ts').length);
+    // Free build's systems at once; the Empire's (src/life/lights) once its boot has loaded them.
+    const lights = filesOnDisk('src/life', '.system.ts').filter((f) => f.startsWith('/src/life/lights/'));
+    expect(allSystems().length).toBeGreaterThanOrEqual(filesOnDisk('src/life', '.system.ts').length - lights.length);
+    await loadContentShows();
     expect(allSystems().length).toBeGreaterThanOrEqual(filesOnDisk('src/life', '.system.ts').length);
   });
 
