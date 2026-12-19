@@ -18,6 +18,7 @@ import { NAVY } from '../grey-navy/grey-navy.rules';
 import pairs, { BRIG, callPair, isRedPair, mastLost, PAIRS } from './red-pair.rules';
 import pairScene from './red-pair.scene';
 import loneScene from './red-pair-lone.scene';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -191,7 +192,7 @@ describe('the Red Sails’ raiders', () => {
     expect(rp.brigs()).toHaveLength(2 * PAIRS.pairs.filter((p) => !p.yard).length);
   });
 
-  test('its scenes open as the shell opens them: at her helm in the West Shallows’ channel, the pair laid ahead', () => {
+  test.runIf(FULL)('its scenes open as the shell opens them: at her helm in the West Shallows’ channel, the pair laid ahead', () => {
     for (const sc of [pairScene, loneScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       expect(r.look).toMatchObject({ on: 'boat' });

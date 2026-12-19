@@ -10,6 +10,7 @@ import duel, { DUEL, hullOf } from '../duel/duel.rules';
 import { fleetSea } from '../fleet/fleet.sea';
 import scene from './command-passes.scene';
 import { helmOf } from './command.show';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -69,7 +70,7 @@ describe('command passes (Fighting 19)', () => {
     expect(d.came).not.toBeNull();
   });
 
-  test('its scene opens as the shell opens it: at her helm, one hit from her last, two ships of hers with her', () => {
+  test.runIf(FULL)('its scene opens as the shell opens it: at her helm, one hit from her last, two ships of hers with her', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     expect(r.look).toMatchObject({ on: 'boat' });
     let took = 0;

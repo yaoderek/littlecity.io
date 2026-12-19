@@ -15,6 +15,7 @@ import duel from '../../../fighting/duel/duel.rules';
 import { heldOf } from '../../../fighting/kraken/held';
 import scene from './whirlpool.scene';
 import whirlpool, { eyeOf, flowOf, POOL, WHIRLPOOLS, type Whirlpool } from './whirlpool.rules';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 /** Sails her straight away from the eye at `speed` from `u` (0 rim, 1 eye) for up to a minute: out, or lost. */
 function escapes(p: Whirlpool, u: number, speed: number): boolean {
@@ -134,7 +135,7 @@ describe('whirlpools', () => {
     expect(whirlpool.read({ seen: [1, 'nowhere', 'maw', 'maw'] }).seen).toEqual(['maw']);
   });
 
-  test('its scene opens as the shell opens it: her frigate at the helm, the Maw off her bow', () => {
+  test.runIf(FULL)('its scene opens as the shell opens it: her frigate at the helm, the Maw off her bow', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     const v = r.boot.state.voyage as { craft?: number; ships?: Record<string, { x: number; z: number }> };
     expect(r.look).toMatchObject({ on: 'boat' });

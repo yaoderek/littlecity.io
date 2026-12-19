@@ -13,6 +13,7 @@ import duel from '../../../fighting/duel/duel.rules';
 import roughScene from './rough-sea.scene';
 import stormScene from './storm.scene';
 import roughSea, { patchAt, patchStrength, ROUGH, STORM } from './rough-sea.rules';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 function sea(seed = 3, fire: { x: number; z: number } | null = null) {
   let ctx: Ctx | null = null;
@@ -122,7 +123,7 @@ describe('rough water and storms', () => {
       expect(() => roughSea.read(bad)).not.toThrow();
   });
 
-  test('the scenes open as the shell opens them: in rough water, and a storm all but gathered', () => {
+  test.runIf(FULL)('the scenes open as the shell opens them: in rough water, and a storm all but gathered', () => {
     for (const sc of [roughScene, stormScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       expect(r.look).toMatchObject({ on: 'boat' });

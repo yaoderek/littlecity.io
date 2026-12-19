@@ -11,6 +11,7 @@ import firstlight from './firstlight/firstlight.rules';
 import lines from './price.lines';
 import scene, { N } from './light-it/light-it.scene';
 import { giftLine } from './price.show';
+import { FULL } from '../../../../tests/helpers/tier';
 
 addLines(lines.byLang);
 addLines(firstlightLines.byLang);
@@ -23,7 +24,7 @@ describe('the gift named', () => {
     expect(giftLine('nobody-speaks-for-it', 0)).toBeNull();
   });
 
-  test("the light-it scene: lit at once, the gift is called once; the save loaded again calls none, and a second relight is refused", () => {
+  test.runIf(FULL)("the light-it scene: lit at once, the gift is called once; the save loaded again calls none, and a second relight is refused", () => {
     const now = 1_700_000_000_000;
     const r = readyScene(scene.from, 7, now, [], scene);
     const { plan, state, world, terrain } = r.boot;

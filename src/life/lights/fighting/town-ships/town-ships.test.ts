@@ -10,6 +10,7 @@ import { gunSea, HER } from '../guns/sea';
 import { TRADER_SHIP } from './down';
 import scene from './shoot-trader.scene';
 import townShips, { TOWN_SHIP } from './town-ships.rules';
+import { FULL } from '../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -74,7 +75,7 @@ describe('a town’s ship under her guns (Fighting 19)', () => {
     expect(typeof foesOf).toBe('function');
   });
 
-  test('its scene opens as the shell opens it: at her helm off her pier, her gun fitted, her town friendly', () => {
+  test.runIf(FULL)('its scene opens as the shell opens it: at her helm off her pier, her gun fitted, her town friendly', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     expect(r.look).toMatchObject({ on: 'boat' });
     let took = 0;

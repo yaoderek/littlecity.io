@@ -19,6 +19,7 @@ import squall from '../squall/squall.rules';
 import lines from './castaways.lines';
 import scene from './castaways.scene';
 import castaways, { CAST } from './castaways.rules';
+import { FULL } from '../../../../../../tests/helpers/tier';
 
 addLines(lines.byLang);
 
@@ -209,7 +210,7 @@ describe('castaways', () => {
     }
   });
 
-  test('its scene opens as the shell opens it: a raft 20 columns ahead of the fitted boat, dealt at once at the helm', () => {
+  test.runIf(FULL)('its scene opens as the shell opens it: a raft 20 columns ahead of the fitted boat, dealt at once at the helm', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     const lying = r.boot.state.voyage as { x: number; z: number; heading: number };
     expect(lying).toBeTruthy();
