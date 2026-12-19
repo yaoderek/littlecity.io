@@ -84,8 +84,8 @@ function ringStrokeMesh(): MeshData {
   });
 }
 
-/** A length of rope: unit long along +Z from the origin. */
-function ropeMesh(): MeshData {
+/** A length of rope: unit long along +Z from the origin. (Also the kraken spear's line: ../kraken.) */
+export function ropeMesh(): MeshData {
   return cached('duel-rope', () => {
     const b = new MeshBuilder({ ink: 'duel-rope' });
     b.setColor(ROPE).setPattern(airborne(PATTERN.none)).setInk('rope');

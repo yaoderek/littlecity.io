@@ -36,6 +36,7 @@ import { compose, rotationX, rotationZ, translation } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { GEAR_IDS, type GearId } from '@/empire/lights/sea/gear';
+import { harpoon } from '../fighting/kraken/kraken.meshes';
 import { airborne } from '@/gen/airborne';
 import { contentOf } from '@/empire/lights/shared/content';
 import shopRules from '../sea/shop/shop.rules';
@@ -122,9 +123,12 @@ export function levelsOn(stage: LifeStage, ship: 'first' | number): Dressed {
   const gear = e ? gearOf(e, ship) : [];
   return l ? { hull: l.hull, guns: l.guns, sails: l.sails, gear } : gear.length ? { ...NONE, gear } : NONE;
 }
-/** (Sea 29) What is fitted to her (the Shop's rules: ../sea/shop/shop.rules.ts). */
+/** (Sea 29) What is fitted to her (the Shop's rules: ../sea/shop/shop.rules.ts); (Fighting 23) a kraken spear on her deck while she carries one. */
 function gearOf(e: object, ship: 'first' | number): readonly GearId[] {
-  return contentOf(e, shopRules)?.on(ship) ?? [];
+  const sh = contentOf(e, shopRules);
+  if (!sh) return [];
+  const on = sh.on(ship);
+  return sh.spears(ship) > 0 ? [...on, 'spear'] : on;
 }
 
 /** A big ship's hull (src/parts/actors/ships: her rig's), as the dress needs it. */
@@ -277,6 +281,7 @@ const GEAR_AT: Record<GearId, { t: number; side: number; size: number; deck?: bo
   heavy: { t: 0.66, side: 0, size: 1, deck: true },
   chain: { t: 0.76, side: 0, size: 1, deck: true },
   fire: { t: 0.28, side: 0, size: 1, deck: true },
+  spear: { t: 0.8, side: 0, size: 1, deck: true },
   mortar: { t: 0.58, side: 0, size: 1.15, deck: true },
 };
 
@@ -366,6 +371,14 @@ function gearMesh(id: GearId): MeshData {
           for (const [x, z] of [[-0.1, -0.06], [0.1, -0.05], [0, 0.1]] as const) ballAt(b, x, 0.33, z, 0.1);
         });
       }
+    } else if (id === 'spear') {
+      // (Fighting 23) The kraken spear on her foredeck: laid fore and aft on two chocks, its point toward her bow, its
+      // line coiled beside it.
+      b.with({ color: CARRIAGE, pattern: PATTERN.planks, ink: 'chocks' }, () => {
+        for (const z of [-0.5, 0.35]) b.box([-0.2, 0, z - 0.06], [0.2, 0.12, z + 0.06]);
+      });
+      b.at(translation(-0.05, 0.17, -0.9), () => harpoon(b, 1.9, 0.045));
+      b.with({ color: '#b39563', pattern: PATTERN.none, ink: 'coil' }, () => b.at(translation(0.2, 0.02, -0.55), () => b.lathe([[0.2, 0], [0.22, 0.04], [0.2, 0.08], [0.1, 0.08], [0.08, 0.04], [0.1, 0]], { segments: 10 })));
     } else {
       // The mortar: a round bed of timbers, two cheeks, and its squat barrel cocked high toward her bow.
       b.with({ color: BED, pattern: PATTERN.planks, ink: 'bed' }, () => b.lathe([[0.52, 0], [0.52, 0.16], [0, 0.17]], { segments: 14 }));

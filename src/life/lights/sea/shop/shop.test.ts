@@ -73,8 +73,8 @@ describe('the shop', () => {
   });
 
   test('a broken bag reads as nothing; the effects read the bag', () => {
-    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, lamp: -1 }, on: { first: ['lamp', 'lamp', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['lamp'] } });
-    expect(readGear('junk')).toEqual({ open: [], store: {}, on: {} });
+    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, lamp: -1 }, on: { first: ['lamp', 'lamp', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['lamp'] }, spears: {} });
+    expect(readGear('junk')).toEqual({ open: [], store: {}, on: {}, spears: {} });
     const bag = { on: { '3': ['net', 'lamp', 'long', 'heavy', 'chain'] } };
     expect(hasNet(bag, '3')).toBe(true);
     expect(lampShare(bag, '3')).toBe(GEAR_FX.lamp);

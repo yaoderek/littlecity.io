@@ -1371,7 +1371,7 @@ export function startSea(host: SeaHost): Sea {
       const met = contentOf(empire, deck);
       if (met) {
         const berth = voyage.berth;
-        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, docked: !voyage.helm && voyage.repaired && !voyage.mooring && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
+        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && !voyage.mooring && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
         // (In place: the voyage reads its own array.)
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);

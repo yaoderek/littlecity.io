@@ -53,6 +53,8 @@ export interface Her {
   helm: boolean;
   /** Her home berth (the home pier). */
   home: { x: number; z: number };
+  /** (Fighting 23) The home harbour's bay as the world plan tells it (World 12), or none (an older landing). */
+  bay?: { x: number; z: number; across: number; deep: number; out: { x: number; z: number } } | null;
   /** She lies at the home pier: the helm left within reach of her berth. */
   docked: boolean;
   /** The wind's direction where she is (need not be of length 1). */

@@ -18,14 +18,23 @@
 //   chain   a hit tears the struck ship's sails: she sails at GEAR_FX.chain.pace of her pace for GEAR_FX.chain.seconds
 //   fire    a hit sets the struck ship burning: one more hit every GEAR_FX.fire.every seconds for GEAR_FX.fire.seconds
 //   mortar  a frigate or a galleon: one long-recharge arcing shell that lands a small blast (the mortar's own rules)
+//   spear   (Fighting 23) the kraken spear: not fitted in a slot but carried aboard as a count (SPEAR.most a ship),
+//           each thrown once at the helm drives a kraken off at once (the kraken's rules, `takeSpear`)
 //
 // Saved in the shop's bag (`state.content.shop`, src/life/lights/sea/shop/shop.rules.ts): `open` the unlocked items,
 // `store` the pieces bought and not fitted, `on` what each ship has fitted, by her key (`'first'` or her id, as
-// ./upgrades.ts `shipKey`). Anything broken reads as nothing.
+// ./upgrades.ts `shipKey`), and (Fighting 23) `spears` the kraken spears aboard each ship, by her key. Anything broken
+// reads as nothing; a save from before the spear has none aboard.
 
-export type GearId = 'net' | 'lamp' | 'long' | 'heavy' | 'chain' | 'fire' | 'mortar';
+export type GearId = 'net' | 'lamp' | 'long' | 'heavy' | 'chain' | 'fire' | 'spear' | 'mortar';
 /** The Shop's order: cheap and early first, the mortar last. */
-export const GEAR_IDS: readonly GearId[] = ['net', 'lamp', 'long', 'heavy', 'chain', 'fire', 'mortar'];
+export const GEAR_IDS: readonly GearId[] = ['net', 'lamp', 'long', 'heavy', 'chain', 'fire', 'spear', 'mortar'];
+/** (Fighting 23) The items carried aboard as a count, not fitted in a slot. */
+export const COUNTED: readonly GearId[] = ['spear'];
+/** The items fitted in a slot. */
+export const SLOTTED: readonly GearId[] = GEAR_IDS.filter((id) => !COUNTED.includes(id));
+/** (Fighting 23) Kraken spears a ship carries at most. */
+export const SPEAR = { most: 3 } as const;
 
 /** A ship's kind as the card names her: the first boat, or a shipyard kind. */
 export type GearKind = 'first' | 'skiff' | 'cog' | 'pathfinder' | 'frigate' | 'galleon';
@@ -50,6 +59,7 @@ export const GEAR: Readonly<Record<GearId, GearDef>> = {
   heavy: { unlock: 400, price: 180 },
   chain: { unlock: 450, price: 200 },
   fire: { unlock: 600, price: 250 },
+  spear: { unlock: 300, price: 50 },
   mortar: { unlock: 2500, price: 1000, kinds: ['frigate', 'galleon'] },
 };
 
@@ -69,9 +79,12 @@ export interface GearBag {
   open: GearId[];
   store: Partial<Record<GearId, number>>;
   on: Record<string, GearId[]>;
+  /** (Fighting 23) Kraken spears aboard, by her key. */
+  spears: Record<string, number>;
 }
 
 const isGear = (x: unknown): x is GearId => typeof x === 'string' && (GEAR_IDS as readonly string[]).includes(x);
+const isSlotted = (x: unknown): x is GearId => isGear(x) && !COUNTED.includes(x);
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 
 /** The bag read back (never throws: anything broken is nothing). */
@@ -83,10 +96,29 @@ export function readGear(saved: unknown): GearBag {
   const on: Record<string, GearId[]> = {};
   for (const [k, v] of Object.entries(rec(o.on))) {
     if (!/^(first|\d+)$/.test(k) || !Array.isArray(v)) continue;
-    const list = [...new Set(v.filter(isGear))];
+    const list = [...new Set(v.filter(isSlotted))];
     if (list.length) on[k] = list;
   }
-  return { open, store, on };
+  const spears: Record<string, number> = {};
+  for (const [k, v] of Object.entries(rec(o.spears))) if (/^(first|\d+)$/.test(k) && typeof v === 'number' && Number.isFinite(v) && v >= 1) spears[k] = Math.min(SPEAR.most, Math.floor(v));
+  return { open, store, on, spears };
+}
+
+/** (Fighting 23) Kraken spears aboard her (0 for a bag that is not one, or none). */
+export function spearsOn(bag: unknown, key: string | null): number {
+  if (key === null) return 0;
+  const n = rec(rec(bag).spears)[key];
+  return typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
+/** (Fighting 23) One spear thrown from her: one fewer aboard. False: none aboard. `bag`: `state.content.shop`, any shape. */
+export function takeSpear(bag: unknown, key: string | null): boolean {
+  const n = spearsOn(bag, key);
+  if (n <= 0 || key === null) return false;
+  const sp = rec(bag).spears as Record<string, number>;
+  if (n > 1) sp[key] = n - 1;
+  else delete sp[key];
+  return true;
 }
 
 /** What a ship has fitted (by her key; none for a bag that is not one). */
@@ -134,10 +166,17 @@ export function buyWhy(bag: GearBag, id: GearId, gold: number): BuyWhy | null {
   return gold < GEAR[id].price ? 'gold' : null;
 }
 
-/** Why a piece cannot be fitted to her: not her kind, one fitted already, none in the store, or her slots are full. */
+/**
+ * Why a piece cannot be fitted to her: not her kind, one fitted already, none in the store, or her slots are full.
+ * (Fighting 23) A counted item (the spear) takes no slot: it goes aboard, 'full' once she carries SPEAR.most.
+ */
 export type FitWhy = 'none' | 'kind' | 'fitted' | 'full';
 export function fitWhy(bag: GearBag, id: GearId, key: string, kind: GearKind, fromStore = true): FitWhy | null {
   if (!fitsKind(id, kind)) return 'kind';
+  if (COUNTED.includes(id)) {
+    if (fromStore && !((bag.store[id] ?? 0) >= 1)) return 'none';
+    return (bag.spears[key] ?? 0) >= SPEAR.most ? 'full' : null;
+  }
   const on = bag.on[key] ?? [];
   if (on.includes(id)) return 'fitted';
   if (fromStore && !((bag.store[id] ?? 0) >= 1)) return 'none';
@@ -153,7 +192,8 @@ export function fitGear(bag: GearBag, id: GearId, key: string, kind: GearKind, f
     if (n > 0) bag.store[id] = n;
     else delete bag.store[id];
   }
-  (bag.on[key] ??= []).push(id);
+  if (COUNTED.includes(id)) bag.spears[key] = (bag.spears[key] ?? 0) + 1;
+  else (bag.on[key] ??= []).push(id);
   return true;
 }
 
@@ -172,4 +212,6 @@ export function unfitGear(bag: GearBag, id: GearId, key: string): boolean {
 export function dropGear(bag: unknown, key: string | null): void {
   const on = rec(bag).on;
   if (key !== null && on && typeof on === 'object') delete (on as Record<string, unknown>)[key];
+  const sp = rec(bag).spears;
+  if (key !== null && sp && typeof sp === 'object') delete (sp as Record<string, unknown>)[key];
 }

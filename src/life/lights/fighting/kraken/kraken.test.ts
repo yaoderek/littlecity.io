@@ -1,5 +1,5 @@
-// The kraken (orders 14, 18): dealt by the deck only to an armed ship, never on her first sail out, never near home
-// and never twice within KRAKEN.rest; it rises round her (four arms alone, more with a fleet) with its head off her
+// The kraken (orders 14, 18, 23): dealt by the deck only to an armed ship, never on her first sail out, never in home
+// waters, only against a fleet strong enough and never twice within the rest its strength gives; it rises round her (four arms alone, more with a fleet) with its head off her
 // bow. Every part is a foe: its head at any time it is up (it ducks under at a hit), each arm along its footprint;
 // arms are severed, which hurts its head; its head's health gone, it is driven off: its hoard floats, the first time
 // her ship takes a level of Hull. Its attacks each read before they land and each dodged or stopped: a slam (the
@@ -23,19 +23,26 @@ import grabScene from './kraken-grab.scene';
 import fleetScene from './kraken-fleet.scene';
 import { heldOf } from './held';
 import kraken, { armId, armStands, footOf, headId, headUp, KRAKEN, type Arm, type KrakenNow } from './kraken.rules';
+import { FAIR, fleetStrength, inBay, restFor, safeWater, shipsOwned } from './fair';
+import { dropGear, GEAR, readGear, SPEAR, spearsOn, takeSpear } from '@/empire/lights/sea/gear';
+import shopRules from '../../sea/shop/shop.rules';
 import { FULL } from '../../../../../tests/helpers/tier';
 
 const HOME = { x: 300, z: 300 };
 
-function sea(o: { seed?: number; saved?: Record<string, unknown>; gun?: boolean; sails?: number } = {}) {
+/** (Fighting 23) A cog of hers in the yard: with her first boat, strength 3, the least that draws a kraken. */
+const A_COG = { id: 9, kind: 'cog', state: 'idle', startedAt: 0, yard: 'y', route: null };
+
+function sea(o: { seed?: number; saved?: Record<string, unknown>; gun?: boolean; sails?: number; since?: number | null; ships?: unknown[] } = {}) {
   const seed = o.seed ?? 3;
   let ctx: Ctx | null = null;
   const spy = { ...kraken, install: (kit: Parameters<typeof kraken.install>[0]) => ((ctx = kit.ctx), kraken.install(kit)) } as typeof kraken;
   const content = [deck, duel, wreckage, spy];
   const base = createEmpire(seed, null, 0, content).snapshot() as Record<string, unknown>;
-  const bags: Record<string, unknown> = { kraken: { sails: o.sails ?? 2 } };
+  // (Her fleet strong enough for a while already: the first kraken's rest long past.)
+  const bags: Record<string, unknown> = { kraken: { sails: o.sails ?? 2, since: o.since === undefined ? -10000 : o.since } };
   if (o.gun !== false) bags.gun = { fitted: true, shots: 0 };
-  const e = createEmpire(seed, { ...base, chapter: 3, boatRepaired: true, content: bags, ...o.saved }, 0, content);
+  const e = createEmpire(seed, { ...base, chapter: 3, boatRepaired: true, ships: o.ships ?? [A_COG], content: bags, ...o.saved }, 0, content);
   e.setWater(() => true);
   e.setLighthouses([]);
   const d = contentOf(e, deck)!;
@@ -100,7 +107,7 @@ describe('the kraken', () => {
     await loadContentRules();
   });
 
-  test('dealt only to an armed ship, never on her first sail out, never near home, never twice within its rest', () => {
+  test('dealt only to an armed ship, never on her first sail out, never in home waters, never twice within its rest', () => {
     expect(untilUp(sea({ gun: false }))).toBe(false);
     expect(untilUp(sea({ sails: 0 }))).toBe(false);
     const near = sea();
@@ -118,7 +125,7 @@ describe('the kraken', () => {
     expect(s.k.now).toBeNull();
     expect(s.k.last).not.toBeNull();
     expect(s.k.may(s.her)).toBe(false);
-    s.run(KRAKEN.rest + 1);
+    s.run(restFor(3) + 1);
     expect(s.k.may(s.her)).toBe(true);
   });
 
@@ -479,8 +486,9 @@ describe('the kraken', () => {
   });
 
   test('a broken or missing bag never throws', () => {
-    expect(kraken.read(undefined)).toEqual({ sails: 0, met: 0, won: 0, last: null });
-    expect(kraken.read({ sails: 'x', met: -3, won: NaN, last: 'y', prep: 'no' })).toEqual({ sails: 0, met: 0, won: 0, last: null });
+    const none = { sails: 0, met: 0, won: 0, last: null, since: null, warned: false, spearTold: false };
+    expect(kraken.read(undefined)).toEqual(none);
+    expect(kraken.read({ sails: 'x', met: -3, won: NaN, last: 'y', prep: 'no', since: 'z', warned: 1 })).toEqual(none);
     for (const bag of [null, 'kraken', 7, [], { sails: {}, last: Infinity }]) {
       const base = createEmpire(1, null, 0, [deck, duel, wreckage, kraken]).snapshot() as Record<string, unknown>;
       expect(() => createEmpire(1, { ...base, content: { kraken: bag } }, 0, [deck, duel, wreckage, kraken])).not.toThrow();
@@ -503,5 +511,286 @@ describe('the kraken', () => {
       r.up?.({ sea: { takeHelm: () => (took++, true), boat: () => null } });
       expect(took).toBe(1);
     }
+  });
+});
+
+// ── (Fighting 23) krakens fair: home waters safe, its rest by her fleet's strength, the kraken spear ──
+
+/** A bay as World 12's: its middle at (300, 300), its mouth opening west (−x), 17 half wide, 12 half deep. */
+const BAY = { x: 300, z: 300, across: 17, deep: 12, out: { x: -1, z: 0 } };
+const ship = (id: number, kind: string) => ({ id, kind, state: 'idle', startedAt: 0, yard: 'y', route: null });
+const bagsOf = (e: { snapshot(): unknown }): Record<string, unknown> => (e.snapshot() as { content: Record<string, unknown> }).content;
+
+describe('krakens fair (Fighting 23)', () => {
+  beforeAll(async () => {
+    await loadContentRules();
+  });
+
+  test("her fleet's strength: each ship by its kind, one more for every two upgrade levels", () => {
+    expect(fleetStrength([{ kind: 'first' }])).toBe(1);
+    expect(fleetStrength([{ kind: 'first' }, { kind: 'skiff' }])).toBe(2);
+    expect(fleetStrength([{ kind: 'first' }, { kind: 'cog' }])).toBe(3);
+    expect(fleetStrength([{ kind: 'pathfinder' }, { kind: 'frigate' }, { kind: 'galleon' }])).toBe(9);
+    expect(fleetStrength([{ kind: 'first', levels: { hull: 1, guns: 0, sails: 0 } }, { kind: 'skiff', levels: { hull: 0, guns: 1, sails: 1 } }])).toBe(3);
+    // From the save: the first boat once mended, every launched ship (one building does not count), their levels.
+    const s = { boatRepaired: true, ships: [ship(1, 'cog'), { ...ship(2, 'galleon'), state: 'building' }], sea: { up: { first: { hull: 2, guns: 1, sails: 1 } } } };
+    expect(fleetStrength(shipsOwned(s))).toBe(1 + 2 + 2);
+    expect(fleetStrength(shipsOwned({ boatRepaired: false, ships: [] }))).toBe(0);
+  });
+
+  test('the rest between krakens: none below strength 3, about 15 minutes at 3, down smoothly to about 5 at 12; wild water shortens it gently, never below 2', () => {
+    expect(restFor(0)).toBe(Infinity);
+    expect(restFor(1)).toBe(Infinity);
+    expect(restFor(2)).toBe(Infinity);
+    expect(restFor(3)).toBeCloseTo(FAIR.slow, 6);
+    expect(FAIR.slow).toBe(900);
+    expect(restFor(12)).toBeCloseTo(300, 6);
+    expect(restFor(30)).toBeCloseTo(300, 6);
+    for (let n = 3; n < 12; n++) {
+      expect(restFor(n + 1)).toBeLessThan(restFor(n));
+      // (Smoothly: no step more than a fifth of the one before.)
+      expect(restFor(n) - restFor(n + 1)).toBeLessThan(restFor(n) * 0.2);
+    }
+    expect(restFor(3, 'deep')).toBeCloseTo(900 * 0.7, 6);
+    expect(restFor(3, 'rough')).toBeCloseTo(900 * 0.6, 6);
+    expect(restFor(3, 'storm')).toBeCloseTo(450, 6);
+    expect(restFor(12, 'storm')).toBeCloseTo(150, 6);
+    for (let n = 3; n < 40; n++) for (const w of ['deep', 'rough', 'storm'] as const) expect(restFor(n, w)).toBeGreaterThanOrEqual(FAIR.floor);
+    // The kraken's rules read her strength from the save.
+    const lone = sea({ ships: [] });
+    expect(lone.k.strength).toBe(1);
+    expect(lone.k.rest).toBe(Infinity);
+    expect(lone.k.may(lone.her)).toBe(false);
+    expect(untilUp(lone, 1200)).toBe(false);
+    const two = sea({ ships: [ship(9, 'skiff')] });
+    expect(two.k.strength).toBe(2);
+    expect(untilUp(two, 1200)).toBe(false);
+    const big = sea({ ships: [ship(1, 'frigate'), ship(2, 'galleon'), ship(3, 'galleon')] });
+    expect(big.k.strength).toBe(12);
+    expect(big.k.rest).toBeCloseTo(300, 6);
+  });
+
+  test("the first kraken waits its rest from when her fleet first grew strong enough", () => {
+    const s = sea({ since: null });
+    expect(s.k.may(s.her)).toBe(true); // (not told yet: the deck has not stepped)
+    s.run(0.2);
+    expect(s.k.may(s.her)).toBe(false);
+    s.run(restFor(3) - 30, s.sail(0));
+    expect(s.k.now).toBeNull();
+    s.run(40);
+    expect(s.k.may(s.her)).toBe(true);
+  });
+
+  test('no kraken in home waters: the bay and past its mouth, round her shipyards; open sea beyond', () => {
+    // The bay's water and FAIR.mouth columns past its mouth are home; beyond, the open sea.
+    expect(inBay(BAY, 300.5, 300.5)).toBe(true);
+    expect(inBay(BAY, 300.5 - 12 - FAIR.mouth + 0.5, 300.5)).toBe(true);
+    expect(inBay(BAY, 300.5 - 12 - FAIR.mouth - 1, 300.5)).toBe(false);
+    expect(inBay(BAY, 300.5, 300.5 + 17 + FAIR.side + 1)).toBe(false);
+    expect(inBay(BAY, 300.5 + 12 + FAIR.back + 1, 300.5)).toBe(false);
+    expect(safeWater(400, 400, { x: 300, z: 300 }, BAY, [{ x: 405, z: 400 }])).toBe(true);
+    expect(safeWater(400, 400, { x: 300, z: 300 }, null, [])).toBe(false);
+    expect(safeWater(330, 300, { x: 300, z: 300 }, null, [])).toBe(true); // (no bay: FAIR.away round her berth)
+    for (const x of [300, 290, 280, 278]) {
+      const s = sea();
+      s.her.bay = BAY;
+      s.her.x = x;
+      s.her.z = 300;
+      expect(s.k.safe(x, 300)).toBe(false); // (not told her yet)
+      s.run(0.1);
+      expect(s.k.safe(x, 300)).toBe(true);
+      expect(s.k.may(s.her)).toBe(false);
+      expect(untilUp({ ...s, sail: () => () => undefined }, 1200)).toBe(false);
+    }
+    // Out past the line it may rise; and none of it rises inside the line.
+    const o = sea();
+    o.her.bay = BAY;
+    o.her.x = 300.5 - 12 - FAIR.mouth - 6;
+    o.her.z = 300;
+    o.her.heading = 0;
+    o.run(0.1);
+    expect(o.k.may(o.her)).toBe(true);
+    o.d.prepare('kraken');
+    o.run(0.1);
+    const k = o.k.now!;
+    expect(k).not.toBeNull();
+    for (const a of k.arms) expect(inBay(BAY, a.x, a.z)).toBe(false);
+    expect(inBay(BAY, k.head.x, k.head.z)).toBe(false);
+  });
+
+  test("a kraken chasing her gives up at the line: its arms sink, its head turns away and goes under, 'It won't follow you'", () => {
+    const s = sea();
+    s.her.bay = BAY;
+    s.her.x = 300.5 - 12 - FAIR.mouth - 4;
+    s.her.z = 300;
+    s.her.heading = 270; // (toward the bay: +x)
+    const k = standing(s);
+    expect(k.ending).toBeNull();
+    const yaw0 = k.head.yaw;
+    // She sails in over the line.
+    for (let t = 0; t < 6 && !k.ending; t += 0.1) s.run(0.1, s.sail(2.5));
+    expect(k.ending).toBe('fled');
+    expect(k.shore).toBe(true);
+    expect(s.k.told.some((x) => x.what === 'shore')).toBe(true);
+    expect(k.head.phase).toBe('away');
+    for (const a of k.arms) expect(['dive', 'gone']).toContain(a.phase);
+    // Nothing more lands on her, nothing is left; its head has turned from her before it goes.
+    const h0 = s.hits();
+    s.run(KRAKEN.turn - 0.2);
+    expect(Math.abs(Math.cos(k.head.yaw - yaw0))).toBeLessThan(0.95);
+    s.run(KRAKEN.dive + 1);
+    expect(s.k.now).toBeNull();
+    expect(s.hits()).toBe(h0);
+    expect(contentOf(s.e, wreckage)!.afloat.length).toBe(0);
+    expect(s.k.won).toBe(0);
+    // ("Safe waters" is not said over it.)
+    expect(s.k.told.some((x) => x.what === 'safe')).toBe(false);
+  });
+
+  test("at the helm: 'Open sea' leaving home waters once a sail, 'Safe waters' coming back once; the fleet's warning once ever", () => {
+    const s = sea();
+    s.her.bay = BAY;
+    s.her.x = 300;
+    s.her.z = 300;
+    s.her.heading = 90; // (out through the mouth: −x)
+    // (Its told things are kept KRAKEN.kept seconds: gathered here as they come.)
+    const seen = new Set<object>();
+    const run = s.run;
+    s.run = (t, move) => {
+      for (let i = 0; i < Math.round(t * 10); i++) {
+        run(0.1, move);
+        for (const x of s.k.told) seen.add(x);
+      }
+    };
+    s.run(0.2);
+    const count = (w: string): number => [...seen].filter((x) => (x as { what: string }).what === w).length;
+    s.run(14, s.sail(2.5));
+    expect(count('open')).toBe(1);
+    expect(count('fleet')).toBe(1);
+    s.her.heading = 270;
+    s.run(6, s.sail(2.5));
+    expect(count('safe')).toBe(1);
+    s.her.heading = 90;
+    s.run(6, s.sail(2.5));
+    expect(count('open')).toBe(1); // (once a sail)
+    // A new sail: told again; the fleet's warning never again.
+    s.her.heading = 270;
+    s.run(6, s.sail(2.5));
+    s.her.helm = false;
+    s.run(0.2);
+    s.her.helm = true;
+    s.run(0.2);
+    s.her.heading = 90;
+    s.run(6, s.sail(2.5));
+    expect(count('open')).toBe(2);
+    expect(count('fleet')).toBe(1);
+    // A lone first boat (never hunted) is never warned.
+    const lone = sea({ ships: [] });
+    lone.run(2);
+    expect(lone.k.told.some((x) => x.what === 'fleet')).toBe(false);
+  });
+
+  test('a spear thrown is used up and the kraken is driven off at once: every arm sinks, its head sinks, its hoard floats', () => {
+    const s = sea({ saved: { content: { gun: { fitted: true, shots: 0 }, kraken: { sails: 3, since: -10000 }, shop: { open: ['spear'], store: {}, on: {}, spears: { first: 2 } } } } });
+    s.d.prepare('kraken');
+    s.run(0.1);
+    // No spear told: she carries two.
+    expect(s.k.told.some((x) => x.what === 'nospear')).toBe(false);
+    expect(s.k.canSpear).toBe(false); // (the water still churns)
+    s.run(KRAKEN.churn + KRAKEN.stagger * 6 + KRAKEN.rise + 0.2);
+    const k = s.k.now!;
+    expect(s.k.spears).toBe(2);
+    expect(s.k.canSpear).toBe(true);
+    expect(s.k.throwSpear()).toBe(true);
+    expect(s.k.spears).toBe(1);
+    expect(spearsOn(bagsOf(s.e).shop, 'first')).toBe(1);
+    expect(k.spear).not.toBeNull();
+    expect(s.k.throwSpear()).toBe(false); // (one in the air at a time)
+    s.run(KRAKEN.spear.fly + KRAKEN.spear.per * 14 + 0.2);
+    expect(k.speared).toBe(true);
+    expect(k.ending).toBe('won');
+    expect(k.head.phase).toBe('sink');
+    for (const a of k.arms) expect(['dive', 'gone']).toContain(a.phase);
+    expect(s.k.won).toBe(1);
+    expect(s.k.told.some((x) => x.what === 'speared')).toBe(true);
+    expect(contentOf(s.e, wreckage)!.afloat.length).toBe(KRAKEN.firstHoard.pieces);
+    expect(s.k.told.some((x) => x.what === 'hide')).toBe(true);
+    // Its end is sooner than a head shot down.
+    s.run(KRAKEN.headSink * KRAKEN.spear.end + 0.3);
+    expect(s.k.now).toBeNull();
+    expect(s.k.spears).toBe(1);
+    expect(s.k.canSpear).toBe(false); // (no kraken)
+  });
+
+  test('with no spear aboard she cannot throw; the first kraken tells her of the spear, once', () => {
+    const s = sea();
+    const k = standing(s);
+    expect(s.k.spears).toBe(0);
+    expect(s.k.canSpear).toBe(false);
+    expect(s.k.throwSpear()).toBe(false);
+    expect(k.spear).toBeNull();
+    expect(s.k.told.filter((x) => x.what === 'nospear').length).toBe(1);
+    expect((bagsOf(s.e).kraken as { spearTold: boolean }).spearTold).toBe(true);
+  });
+
+  test('a save with no spears loads with none; a broken spear count reads as none', () => {
+    expect(readGear({ open: ['net'], store: {}, on: { first: ['net'] } }).spears).toEqual({});
+    expect(readGear({ spears: { first: 'x', 2: -1, junk: 3, 5: 2.7, 6: 40 } }).spears).toEqual({ 5: 2, 6: SPEAR.most });
+    expect(spearsOn(undefined, 'first')).toBe(0);
+    expect(takeSpear({}, 'first')).toBe(false);
+  });
+});
+
+describe('the kraken spear in the Shop (Fighting 23)', () => {
+  function game(saved: Record<string, unknown> = {}) {
+    const base = createEmpire(1, null, 0, [shopRules]).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, chapter: 6, boatRepaired: true, gold: 2_000, ships: [ship(1, 'cog')], ...saved }, 0, [shopRules]);
+    return { e, s: contentOf(e, shopRules)! };
+  }
+
+  test('unlocked once for a few hundred gold, then bought cheaply a piece at a time; carried aboard as a count, in no slot, three at most', () => {
+    const { e, s } = game();
+    expect(GEAR.spear.unlock).toBeGreaterThanOrEqual(200);
+    expect(GEAR.spear.unlock).toBeLessThanOrEqual(500);
+    expect(GEAR.spear.price * 3).toBeLessThanOrEqual(GEAR.spear.unlock);
+    expect(s.buy('spear', 1).why).toBe('locked');
+    const g0 = e.gold;
+    expect(s.unlock('spear')).toBeNull();
+    expect(e.gold).toBe(g0 - GEAR.spear.unlock);
+    // Bought from her card: aboard her at once, in no slot.
+    expect(s.buy('net', 1).why).toBe('locked');
+    for (let i = 0; i < SPEAR.most; i++) expect(s.buy('spear', 1)).toEqual({ why: null, fitted: true });
+    expect(s.spears(1)).toBe(SPEAR.most);
+    expect(s.on(1)).toEqual([]);
+    expect(e.gold).toBe(g0 - GEAR.spear.unlock - GEAR.spear.price * SPEAR.most);
+    // Her rack full: kept in store; a store's spear goes aboard another ship.
+    expect(s.buy('spear', 1)).toEqual({ why: null, fitted: false });
+    expect(s.stock('spear')).toBe(1);
+    expect(s.fit('spear', 1)).toBe('full');
+    expect(s.fit('spear', 'first')).toBeNull();
+    expect(s.spears('first')).toBe(1);
+    expect(s.stock('spear')).toBe(0);
+    // Slots untouched: a cog's two still take two pieces.
+    s.unlock('net');
+    s.unlock('lamp');
+    expect(s.buy('net', 1).fitted).toBe(true);
+    expect(s.buy('lamp', 1).fitted).toBe(true);
+    // Saved and loaded.
+    const again = createEmpire(1, e.snapshot() as Record<string, unknown>, 0, [shopRules]);
+    expect(contentOf(again, shopRules)!.spears(1)).toBe(SPEAR.most);
+  });
+
+  test("a ship that sinks takes her spears down with her; one no longer hers loses them", () => {
+    const { e, s } = game();
+    s.unlock('spear');
+    s.buy('spear', 1);
+    const bag = bagsOf(e).shop;
+    dropGear(bag, '1');
+    expect(spearsOn(bag, '1')).toBe(0);
+    const g = game({ ships: [], content: { shop: { open: ['spear'], store: {}, on: {}, spears: { 1: 2, first: 1 } } } });
+    g.e.tick(1000, 1);
+    g.e.tick(4000, 4);
+    expect(g.s.spears(1)).toBe(0);
+    expect(g.s.spears('first')).toBe(1);
   });
 });

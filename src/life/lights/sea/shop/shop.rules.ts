@@ -23,6 +23,8 @@ export interface Shop {
   stock(id: GearId): number;
   /** What she has fitted. */
   on(ship: ShipRef): readonly GearId[];
+  /** (Fighting 23) Kraken spears aboard her. */
+  spears(ship: ShipRef): number;
   /** Her kind (null: no such ship of hers afloat). */
   kindOf(ship: ShipRef): GearKind | null;
   /** Her slots (0: no such ship). */
@@ -60,6 +62,7 @@ export default defineRules<GearBag, Shop>({
       open: (id) => bag.open.includes(id),
       stock: (id) => bag.store[id] ?? 0,
       on: (ship) => bag.on[shipKey(ship)] ?? [],
+      spears: (ship) => bag.spears[shipKey(ship)] ?? 0,
       kindOf,
       slots: (ship) => {
         const k = kindOf(ship);
@@ -111,10 +114,11 @@ export default defineRules<GearBag, Shop>({
         if ((since += dt) < 2) return false;
         since = 0;
         let gone = false;
-        for (const k of Object.keys(bag.on)) {
+        for (const k of [...Object.keys(bag.on), ...Object.keys(bag.spears)]) {
           if (k === 'first') continue;
           if (!s.ships.some((x) => String(x.id) === k)) {
             delete bag.on[k];
+            delete bag.spears[k];
             gone = true;
           }
         }

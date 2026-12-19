@@ -41,6 +41,12 @@ const ART: Record<GearId, string> = {
     `<path d="M12 2.5c1.2 3 4.8 4.5 4.8 8.8 0 1-.2 1.8-.6 2.6l-8.4.2C7.4 13.3 7.2 12.4 7.2 11.5 7.2 8.6 9 7.4 10 5.4c.6 1.2.4 2.6 1.2 3.4.7-2 .9-4.2.8-6.3z" fill="#f06a32" ${INK}/>` +
     `<path d="M12 8.6c.8 1.6 2.4 2.4 2.4 4.4l-4.8.2c0-1.8 1.4-2.6 2.4-4.6z" fill="#ffd96e" stroke="none"/>` +
     `<circle cx="12" cy="16.2" r="4.4" fill="${IRON}" ${INK}/>`,
+  // (Fighting 23) The kraken spear: a long ash shaft aslant, a barbed iron head, its rope coiled at the foot.
+  spear:
+    `<path d="M4.2 19.8L16.4 7.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>` +
+    `<path d="M4.2 19.8L16.4 7.6" fill="none" stroke="#d9b37a" stroke-width="1.6" stroke-linecap="round"/>` +
+    `<path d="M15.4 6.6l5.6-3.6-3.6 5.6zM15.6 9.8l-2.6.4.4-2.6zM19 6.2l1.2-2.4" fill="${IRON}" ${INK}/>` +
+    `<path d="M3 15.6c-1.6 1.2-.8 3.4 1.2 3.1M6.2 21.2c-1.6 1.4-4.2.6-4-1.6" fill="none" stroke="#b39563" stroke-width="1.3" stroke-linecap="round"/>`,
   // The mortar: a squat barrel cocked high on its round bed of timbers.
   mortar:
     `<path d="M9 7.2l6.4-3.6 3.2 5.6-6.4 3.6z" fill="${IRON}" ${INK}/>` +
