@@ -8,7 +8,7 @@
 
 - T0 · design, stutter tool and baseline: [slices/tiles-T0-design.md](slices/tiles-T0-design.md)
 - T1 · quadtree core (`00882ce`; levels 0, 2, 4 on the main thread; 0 holes): [slices/tiles-T1-quadtree-core.md](slices/tiles-T1-quadtree-core.md)
-- T2 · meshing in a pool of 4 workers (coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
+- T2 · meshing in a pool of 4 workers (`efbc34d`; coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
 
 | Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
 |---|---|---|---|---|

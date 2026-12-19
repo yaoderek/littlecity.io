@@ -185,4 +185,4 @@ Every T1-against-T2 difference is below the T1-against-T1 noise. The close-up ma
 
 ## Status
 
-closed — closing commit named in the follow-up commit.
+closed — `efbc34d`.
