@@ -238,3 +238,98 @@ mortar has R).
 1. Director, for Derek: are the rests right (15 min at 3 down to 5 min at 12, gentler in the deep and in storms)?
    Is the spear's price right (300 to unlock, 50 a piece, 3 a ship)?
 2. Interface: the helm's keys line could add "F spear" while one may be thrown.
+
+## Result, §5 more to fit in the slots (2026-12-19, same branch, after lights/main merged in at 673fcee5)
+
+**Done.** f8e7e6d3 is §5 alone. 415349b8 is a fix to §1–4 found while testing §5 (see under Fix). Seen in the built
+game (preview on 5430, 1440 × 900 at 1x, seed 7). Free digest `78d81893…` before and after.
+
+**The fittings** (`src/empire/lights/sea/gear.ts`, `GEAR` and `GEAR_FX`; one pure reader each). Each takes a slot like
+the rest, is unlocked once and then bought a piece at a time, gold only.
+
+| Fitting | Unlock | A piece | One number | Read where |
+|---|---|---|---|---|
+| Copper sheathing | 60 | 35 | pace ×1.15 | the duel's `craftPace` (her helm and her fleet following) |
+| Big rudder | 90 | 50 | turn ×1.35 | the helm's `stepBoat` (`Boat.turn`, set by `sea/start.ts`) |
+| Pumps | 120 | 60 | a hit mended every 20 s | the duel's tick: at sea, no new hit and no foe laying on her for 20 s |
+| Spyglass | 180 | 90 | chart reach ×2 | the helm chart (`ChartSource.reach`): foes, towns and lights from 88 columns, not 44 |
+| Iron plating | 220 | 110 | hull ×1.4 (rounded), pace ×0.9 | the duel's `ofHull`; `craftPace` |
+| Big hold | 240 | 120 | gold ×1.5 | Life 01's net haul; her trade route's rate (`home/rules.ts`) |
+| Topsails | 260 | 130 | pace ×1.25, turn ×0.9 | `craftPace`; `stepBoat` |
+| Swivel guns | 500 | 220 | reload ×0.7 | her hand's gun (`gun.rules`) and her fleet's guns (`fleet.rules`) |
+
+- **Cheap and early:** copper, the rudder and the pumps together cost 415 gold, about five minutes of the first half
+  hour's income. So a first boat can be built for speed or toughness before the first fight.
+- **Where they sit in the Shop:** cheap first, mixed among the old items. The Shop now lists 16 rows.
+
+**Seen on her** (`dress.ts`)
+- **Copper and plating** are drawn on her hull itself, made for each hull shape, the way the hull bands are:
+  - copper is a warm band at her waterline with a pale green weathered line along its top;
+  - plating is five dark riveted plates a side.
+- **The topsail** is a cream square of canvas on its own yard and topmast, over her yard.
+- **The big rudder** is a tapered dark blade with iron straps on her sternpost, its tiller over her taffrail.
+- **On deck:** the pumps (a well, a barrel, a long handle, a spout) to port amidships; the spyglass on its stand
+  at her stern; the cargo of the big hold (crates roped down and a barrel) to starboard forward.
+- **The swivel gun** stands on a post at her starboard rail near the bow.
+- **The Shop has a picture for each fitting** (`gear-icons.ts`).
+
+**Her card's bars** (`dock.ts`, `gearNotes`) say what her fittings do, beside the bar, with the fittings' names as its
+title:
+- Sails: "+29% ↻ −10%" (speed, then turning);
+- Hull: "+40%";
+- Guns: "↺ +30%";
+- Lamp: "◎ ×2" (beside the bright lamp's "+50%").
+
+The Speed bar and the next-level marks include the fittings. A long stat line now wraps under the bar instead of
+being cut off.
+
+**Scene:** `ready=fittings`, opened from the launch scene. Her ships lie at sea by day:
+- a bare frigate at her helm;
+- a frigate with copper, plating and topsails;
+- a galleon with the rudder, pumps, swivel guns and spyglass.
+
+Right-click a ship for her card. It is tested as the shell opens it (full run).
+
+**Pictures** (`.context/fighting-23/`)
+- `fit-wide.png` and `fit-wide-zoom.png`: the bare frigate beside the fitted frigate and the galleon.
+- `fit-side.png`, `fit-stern.png` and `fit-close.png`: the fitted frigate, the bare frigate and the galleon, close.
+- `fit-card-3.png` and `fit-cards.png`: the fitted frigate's card: "14 hits +40%", "+29% ↻ −10%".
+- `fit-card-4.png`: the galleon's card: "↺ +30%", "↻ +35%", "◎ ×2".
+
+**How they look:**
+- The topsail and rudder read at the usual zoom.
+- The plating reads as darker sheets.
+- The copper is a thin warm line at her waterline: clear close up, faint at the builder's usual zoom.
+- The deck pieces are as small as Sea 29's shot racks.
+- The galleon's card with four slots is tall, as Sea 29 noted.
+
+**Tests run:** `src/life/lights/sea/shop/fittings.test.ts`, 11 tests: one per effect through its real reader, the
+Shop ladder and the card's notes, and the scene. Also passed (299 in all, `LC_FULL=1`): `sea/shop`, `fighting/duel`,
+fleet and fleet-hits, `sea/acts`, fishing, chart, `ships/dress`, `ships/dock`, `ui/lights/shipyard`, stage4, away,
+sailing, momentum, `src/i18n`, `tools/free-graph.test.ts`, kraken, `app/ready/scene.test.ts`. Typecheck and eslint
+are clean.
+
+**Fix (415349b8):** with §1–4, a kraken prepared by the deck with no spot given was no longer dealt. The deck asks
+the kraken's `may`, which now required fleet strength and the rest. The deck now tells `may` the deal is prepared,
+and a prepared deal is asked only where, not when. This was found by `fleet-hits.test.ts` "the kraken's blows go
+round her ships"; the scenes were unaffected because they give a spot.
+
+**Files outside the Shop:**
+- Fighting: `duel.rules.ts` (pace, hull, pumps), `fleet.rules.ts` (reload).
+- Sea: `acts/gun.rules.ts` (reload), `chart/chart.ts` and `chart/source.ts` (reach), `fishing.rules.ts` (hold),
+  `start.ts` (turn).
+- Voyage: `empire/voyage/sailing.ts` (`Boat.turn`, one multiply).
+- Home: `empire/lights/home/rules.ts` (route × hold).
+- Interface: `ui/lights/dock.ts` and `dock.css` (notes and wrap), `gear-icons.ts`.
+- Ships: `ships/dress.ts`.
+
+**Not done, and judgement calls:**
+- Turning applies to her ship at the helm. Her fleet's ships follow their ways at their kind's pace, which copper,
+  topsails and plating do change; the rudder does not change how they turn.
+- "Finds" do not show on the chart at all (Sea 26 left them off), so the spyglass widens foes, towns and lights.
+- Pumps mend only at sea. Ashore her ships already mend a hit every 12 s.
+- Changes to her hold's trade rate show in her gold a second, not as a coin (quiet income).
+
+**Asks:**
+1. Director, for Derek: are the prices and numbers in the table right? Is the Shop's longer list of 16 fine?
+2. Interface: the Shop could group items (Sailing, Guns, Gear) now that it holds 16.
