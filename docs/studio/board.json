@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T09:27:23.590Z",
+  "updated": "2026-12-19T22:39:56.585Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -863,11 +863,11 @@
       "links": [
         {
           "label": "Chop a tree",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=83"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=84"
         },
         {
           "label": "From the start",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=83"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=84"
         }
       ],
       "note": "Merged."
@@ -882,11 +882,11 @@
       "links": [
         {
           "label": "Far out at sea",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=far-sail&seed=7&v=83"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=far-sail&seed=7&v=84"
         },
         {
           "label": "Hail lights a town",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=hail-lights&seed=7&v=83"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=hail-lights&seed=7&v=84"
         }
       ],
       "note": "Merged. Bug being fixed: held at the chart edge, she can't turn away."
@@ -901,11 +901,11 @@
       "links": [
         {
           "label": "New game (home near the middle)",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=83"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=84"
         },
         {
           "label": "Full map",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=83"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=84"
         }
       ],
       "note": "Merged."
@@ -914,10 +914,11 @@
       "id": "s34",
       "area": "Ships & fleet",
       "ref": "Sea 34",
-      "state": "building",
+      "state": "review",
       "title": "Start view closer; shipyard and buying ships made plain",
       "what": "The opening view is about 1.4× closer, with the first house square clear of the hint card. One click anywhere on the yard opens it, even with a piece chosen. Its card shows the slip first (progress, then launched), then ships as picture tiles (locked ones say the one thing they need, with Show me), then one Grow strip, Fleet and Shop.",
-      "updated": "2026-12-19T08:31:14.219Z"
+      "updated": "2026-12-19T22:39:56.585Z",
+      "note": "On dev (v=84) with Upgrade everywhere and an Upgrade ships button. Try ready=shipyard-built."
     },
     {
       "id": "free-dc",
@@ -932,55 +933,69 @@
       "id": "p32",
       "area": "Code health",
       "ref": "Platform 32",
-      "state": "building",
+      "state": "approved",
       "title": "Test suite cut down",
       "what": "682 test files, about 17 min on the gate. Cut dead tests for removed features along with their code, duplicates, and browser play-throughs a unit test can check. Keep a small browser smoke set (under 10 files). Targets: unit under 2 min, browser under 3, gate under 7. Save, Free-separation and language tests are never cut.",
-      "updated": "2026-12-19T09:27:23.590Z"
+      "updated": "2026-12-19T22:39:56.585Z",
+      "note": "Merged. GitHub gate about 4½ min (was 17)."
+    },
+    {
+      "id": "f23",
+      "area": "Enemies & fights",
+      "ref": "Fighting 23",
+      "state": "building",
+      "title": "Krakens fair: safe harbour, rarer for small fleets, kraken spear",
+      "what": "No kraken in home waters (one chasing you gives up at the harbour mouth). The rate follows fleet strength: none for one or two small ships, about every 15 min at strength 3, down to about 5 min for a big fleet; storms and the deep shorten it gently, never under 2 min. Kraken spear in the Shop: one use, press F at the helm and the kraken is driven off at once, hoard included.",
+      "updated": "2026-12-19T22:39:56.585Z"
     }
   ],
   "quick": [
     {
       "label": "The intro (new game, from the start)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=83",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=84",
       "main": true
     },
     {
       "label": "The full map (survey, fly over everything)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=83",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=84",
       "main": true
     },
     {
       "label": "The battle (your fleet vs a Grey Court patrol)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=83",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=84",
       "main": true
     },
     {
+      "label": "Shipyard (grown, two ships)",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=shipyard-built&seed=7&v=84"
+    },
+    {
       "label": "Harbour, fully built",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=83"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=84"
     },
     {
       "label": "Iron City",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=83"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=84"
     },
     {
       "label": "Kraken",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=83"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=84"
     },
     {
       "label": "Red Sails pair",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=83"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=84"
     },
     {
       "label": "Storm",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=83"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=84"
     },
     {
       "label": "Ship shop",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=83"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=84"
     },
     {
       "label": "All scenes (list)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=83"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=84"
     }
   ]
 }
