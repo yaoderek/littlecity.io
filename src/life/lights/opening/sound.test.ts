@@ -6,15 +6,18 @@ import { generateEmpireWorld, generateLanding, LANDING, landingOnChart } from '@
 import { layBeach } from '../beach';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { faults } from './sound';
+import { sized } from '../../../../tests/helpers/tier';
 
 afterAll(() => setMapSize(48));
 
 describe('landfall is sound on every seed (Home 04)', () => {
   // `generateLanding` is `generateEmpireWorld` left after the home landmass is shaped: the same code, a
   // thirtieth of the time. (The whole world is made for seeds 7 and 23 below, and must agree with it.)
-  test('500 seeds on the landing a new Empire gets (3): the wreck on sand at the water clear of the stream, the six crates on its strand, the fire on level ground with room beside it, a square for the first roof', () => {
+  // (Platform 32) 500 seeds in the full run; in the gate the first 12 and the seeds the old landings got wrong.
+  const SEEDS = sized([...Array.from({ length: 12 }, (_, i) => i + 1), 15, 23, 31], Array.from({ length: 500 }, (_, i) => i + 1));
+  test(`${SEEDS.length} seeds on the landing a new Empire gets (3): the wreck on sand at the water clear of the stream, the six crates on its strand, the fire on level ground with room beside it, a square for the first roof`, () => {
     const bad: string[] = [];
-    for (let seed = 1; seed <= 500; seed++) {
+    for (const seed of SEEDS) {
       const g = generateLanding(seed);
       const f = faults({ terrain: g.terrain, landing: g.landing, blocks: g.blocks.keys(), seed }, roofSpot);
       if (!g.landing.wreck) f.push('no strand laid');
@@ -31,7 +34,7 @@ describe('landfall is sound on every seed (Home 04)', () => {
     }
   });
 
-  test.each([7, 23])('seed %i, the whole world made: sound, and the landing the same as the landing alone', (seed) => {
+  test.each(sized([7], [7, 23]))('seed %i, the whole world made: sound, and the landing the same as the landing alone', (seed) => {
     const g = generateEmpireWorld(seed, { nations: false, landing: LANDING });
     expect(faults({ terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks.keys(), seed }, roofSpot)).toEqual([]);
     const alone = generateLanding(seed);

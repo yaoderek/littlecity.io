@@ -2,11 +2,15 @@
 // finishes in about two minutes. On landing 1 every world that was made before is made exactly as it was
 // (its beacon, land and pieces, by the fingerprints taken before the change), and a seed that threw is made.
 // (Each file imports the town maker first: the world grows its towns with it.)
+//
+// (Platform 32) All 500 in the full run. The gate makes seeds 1 and 2 (the first file's first two), landing 1 still
+// held to its fingerprints there.
 import { afterAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { nearAt, nearOf } from '@/world/big/chart';
 import { generateEmpireWorld, type Shape } from '@/world/big/empire-world';
 import before from '../fixtures/landing-1-before.json';
+import { FULL } from '../../../../tests/helpers/tier';
 
 const fnv = (a: ArrayLike<number>): number => {
   let h = 0x811c9dc5;
@@ -27,10 +31,11 @@ function print(seed: number, landing: Shape): string {
 /** The test for seeds `from` to `from + 9`. */
 export function noThrow(from: number): void {
   afterAll(() => setMapSize(48));
-  test(`seeds ${from} to ${from + 9}: no landing throws, and landing 1 is as it was`, () => {
+  const to = FULL ? from + 9 : from + 1;
+  test.runIf(FULL || from === 1)(`seeds ${from} to ${to}: no landing throws, and landing 1 is as it was`, () => {
     const was = before as Record<string, string>;
     const bad: string[] = [];
-    for (let seed = from; seed < from + 10; seed++) {
+    for (let seed = from; seed <= to; seed++) {
       for (const landing of [1, 3] as const) {
         let got: string;
         try {
@@ -43,5 +48,5 @@ export function noThrow(from: number): void {
       }
     }
     expect(bad).toEqual([]);
-  }, 230_000);
+  }, 600_000);
 }

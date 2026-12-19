@@ -10,6 +10,7 @@ import { setMapSize } from '@/core/grid';
 import { EMPIRE_SIZE, generateEmpireWorld } from '@/world/big/empire-world';
 import { FIRE_REACH, maskOf, SMALL_REACH, type Light } from '../light';
 import { footprint, simulate } from './sim';
+import { sized } from '../../../tests/helpers/tier';
 
 const report: string[] = [];
 afterAll(() => {
@@ -23,7 +24,7 @@ describe('room at the landing', () => {
   const steps = footprint();
   /** The order the model player builds its steps in. */
   const ORDER = simulate(1, 'always').order;
-  test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('seed %i: the model town fits in the lit cove, growing by its own houses', (seed) => {
+  test.each(sized([7], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]))('seed %i: the model town fits in the lit cove, growing by its own houses', (seed) => {
     const w = generateEmpireWorld(seed);
     const fire: Light = { id: 'fire', x: w.plan.landing.fire.x, z: w.plan.landing.fire.z, great: true, reach: FIRE_REACH };
     const land = (x: number, z: number) => x >= 0 && z >= 0 && x < n && z < n && w.terrain.height[x + z * n]! > 0;
