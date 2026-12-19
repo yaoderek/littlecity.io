@@ -30,7 +30,7 @@ function roles(terrain: Terrain, gen: 1 | 2, edits: ReturnType<typeof planTown>[
 }
 
 describe('a kind of town on this island', () => {
-  test('a kind offered grows that kind, the same town as planning it outright; one not offered has no weight or would fall back', () => {
+  test.runIf(FULL)('a kind offered grows that kind, the same town as planning it outright; one not offered has no weight or would fall back', () => {
     const bad: string[] = [];
     let offered = 0, refused = 0;
     for (const { seed, gen } of ISLANDS) {

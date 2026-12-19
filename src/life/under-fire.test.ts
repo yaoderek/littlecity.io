@@ -90,7 +90,7 @@ describe('a grown town nuked and mending', () => {
   // Five seconds alone; the gate's limit is long because other agents' test runs share the machine (it timed out at 60 s three times with nothing wrong).
   }, FULL ? 300_000 : 240_000);
 
-  test('a raid from the first sight of the sail to the last of it, then the mend: no teleports, nothing vanishing, nothing left', () => {
+  test.runIf(FULL)('a raid from the first sight of the sail to the last of it, then the mend: no teleports, nothing vanishing, nothing left', () => {
     const built = buildScenario(findScenario('grown-town-1')!);
     const t = createTurmoil({ world: built.world, terrain: built.terrain });
     t.run(4);

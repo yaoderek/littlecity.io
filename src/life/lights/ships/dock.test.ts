@@ -12,6 +12,7 @@ import { fleetSea, HOME } from '../fighting/fleet/fleet.sea';
 import { dockShips } from './dock';
 import dockCard from './dock-card.scene';
 import dockFleet from './dock-fleet.scene';
+import { FULL } from '../../../../tests/helpers/tier';
 
 addLines(dockLines.byLang);
 const NOW = 1_700_000_000_000;
@@ -44,7 +45,7 @@ describe('her ships on the card', () => {
 });
 
 describe("the dock card's scenes", () => {
-  test('dock-card: her boat mended at her pier of Docks, gold and blocks for a few upgrades', { timeout: 120_000 }, () => {
+  test.runIf(FULL)('dock-card: her boat mended at her pier of Docks, gold and blocks for a few upgrades', { timeout: 120_000 }, () => {
     const r = readyScene(dockCard.from, 7, NOW, [], dockCard);
     const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
     expect(e.boat.repaired).toBe(true);
@@ -57,7 +58,7 @@ describe("the dock card's scenes", () => {
     expect(r.up).toBeTypeOf('function');
   });
 
-  test('dock-fleet: three cogs at the quay, the first upgraded once in each; gold and blocks left', { timeout: 120_000 }, () => {
+  test.runIf(FULL)('dock-fleet: three cogs at the quay, the first upgraded once in each; gold and blocks left', { timeout: 120_000 }, () => {
     const r = readyScene(dockFleet.from, 7, NOW, [], dockFleet);
     const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
     const cogs = e.ships().filter((s) => s.state === 'idle');

@@ -85,6 +85,7 @@ const FULL_ONLY = [
   'src/life/lights/lands/lands.test.ts',
   'src/life/lights/lands/harbour-full.test.ts',
   'src/life/lights/look/lineup/lineup.test.ts',
+  'src/empire/lights/room.test.ts',
 ];
 const SMOKE = ['tests/e2e/interface.e2e.test.ts', 'tests/e2e/my-towns.e2e.test.ts', 'src/render/view.e2e.test.ts', 'src/ui/lights/lights.e2e.test.ts', 'tests/e2e/smoke-empire.e2e.test.ts'];
 

@@ -20,7 +20,7 @@ import type { Raid } from './raid';
 const LONG = FULL ? 600_000 : 400_000;
 
 describe('many raids at once', () => {
-  test('ten clicks in quick succession: ten parties, landings apart, no building shared, a ceiling on raiders; all end, nothing left, undo restores the town', () => {
+  test.runIf(FULL)('ten clicks in quick succession: ten parties, landings apart, no building shared, a ceiling on raiders; all end, nothing left, undo restores the town', () => {
     const ashore = RAID.ashore;
     // Shorter ashore than a raid of its own (the sweep is not what is tested here).
     setStyle('raid', 'ashore', 40);

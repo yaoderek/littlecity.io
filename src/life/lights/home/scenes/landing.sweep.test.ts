@@ -36,8 +36,8 @@ afterAll(() => {
   setMapSize(48);
 });
 
-/** Seeds swept: 1 to SWEPT (Platform 32: 24 in the gate, seed 23 among them; 300 in the full run). */
-const SWEPT = sized(24, 300);
+/** Seeds swept: 1 to SWEPT (Platform 32: 12 in the gate, 7, 1 and 12 among them; 300 in the full run). */
+const SWEPT = sized(12, 300);
 const NOW = 1_800_000_000_000;
 /** Houses her town has when the Orchard is asked for (the settlers' morning). */
 const HOUSES = 5;

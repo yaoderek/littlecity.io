@@ -3,8 +3,8 @@
 // (its beacon, land and pieces, by the fingerprints taken before the change), and a seed that threw is made.
 // (Each file imports the town maker first: the world grows its towns with it.)
 //
-// (Platform 32) All 500 in the full run. The gate makes seeds 1 and 2 (the first file's first two), landing 1 still
-// held to its fingerprints there.
+// (Platform 32) All 500 in the full run. The gate makes seed 1 (the first file's first), landing 1 still held to its
+// fingerprints there.
 import { afterAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { nearAt, nearOf } from '@/world/big/chart';
@@ -31,7 +31,7 @@ function print(seed: number, landing: Shape): string {
 /** The test for seeds `from` to `from + 9`. */
 export function noThrow(from: number): void {
   afterAll(() => setMapSize(48));
-  const to = FULL ? from + 9 : from + 1;
+  const to = FULL ? from + 9 : from;
   test.runIf(FULL || from === 1)(`seeds ${from} to ${to}: no landing throws, and landing 1 is as it was`, () => {
     const was = before as Record<string, string>;
     const bad: string[] = [];

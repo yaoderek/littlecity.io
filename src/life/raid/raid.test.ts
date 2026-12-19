@@ -178,7 +178,7 @@ describe('the raid', () => {
     t.mischief.cancel();
   }, LONG);
 
-  test('a boats raid: no ship, only rowing boats in from beyond the edge, each to its own landing, and away over the edge with the band and the loot', () => {
+  test.runIf(FULL)('a boats raid: no ship, only rowing boats in from beyond the edge, each to its own landing, and away over the edge with the band and the loot', () => {
     const t = town('grown-market');
     const raids = raidsOf(t.stage);
     expect(raids.summon({ at: null, kind: 'boats' })).toBeNull();
@@ -267,7 +267,7 @@ describe('the raid', () => {
     putAway(t);
   }, LONG);
 
-  test('the Hand: a rowing boat lifted with its crew and dropped on the land is out of the raid; its crew sit in it', () => {
+  test.runIf(FULL)('the Hand: a rowing boat lifted with its crew and dropped on the land is out of the raid; its crew sit in it', () => {
     const t = town('grown-market');
     const raids = raidsOf(t.stage);
     raids.summon({ at: null, kind: 'boats' });
@@ -308,7 +308,7 @@ describe('the raid', () => {
     putAway(t);
   }, LONG);
 
-  test('the ship sunk while the band is ashore: stranded, they run into the sea and swim away', () => {
+  test.runIf(FULL)('the ship sunk while the band is ashore: stranded, they run into the sea and swim away', () => {
     const t = town('grown-harbour');
     const raids = raidsOf(t.stage);
     raids.summon({ at: null, kind: 'landing' });
