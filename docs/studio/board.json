@@ -9,7 +9,7 @@
     "Enemies & fights",
     "Look & art",
     "Code health",
-    "free"
+    "Free game"
   ],
   "cards": [
     {
@@ -912,7 +912,7 @@
     },
     {
       "id": "s34",
-      "area": "sea",
+      "area": "Ships & fleet",
       "ref": "Sea 34",
       "state": "building",
       "title": "Start view closer; shipyard and buying ships made plain",
@@ -921,7 +921,7 @@
     },
     {
       "id": "free-dc",
-      "area": "free",
+      "area": "Free game",
       "ref": "Data center",
       "state": "building",
       "title": "Data center, redone properly (Free game)",
