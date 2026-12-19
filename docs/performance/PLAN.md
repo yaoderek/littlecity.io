@@ -56,3 +56,17 @@ Three commits on top of `d44bc8e`. All six slices target **time to first action*
 - **3C** · Drop to cheaper rain, foam and resolution after a second of frames over 33 ms.
 
 Phases 0 and 1 are under way on `perf/littlew-startup`. Confirm the Phase 1/2 order with Derek: his words point to stutter, so if needed Phase 1 can shrink to 1D and 1F and move straight to Phase 2.
+
+## Ideas from industry and research
+
+Ranked startup leads from [04-research.md](04-research.md). The gains are estimates, not measurements.
+
+- **Compile shaders while the world is made (1D).** Create the view and submit compiles before awaiting `bootLights` (`src/app/main.ts:176`, `src/render/index.ts:2185`); poll `KHR_parallel_shader_compile`. About 250–350 ms cold.
+- **Lay the whole chart in the worker.** Move `onChart` (`src/world/big/empire-world.ts:423`) into `src/app/near.worker.ts` and return packed buffers as transfers, not cloned Maps. The suspect for the unattributed time; 0C must confirm.
+- **Start the near worker at page start.** Spawn it before `import('./lights-main')` and the content batches (`src/app/lights.ts:141`), and preload its chunk. About 100–250 ms cold.
+- **Key the near cache on the generator, not the build; bake the geography.** `src/app/near-keep.ts:buildName` drops every cached world on each deploy; `src/world/big/geography/soon.ts` makes seed-independent data on every load.
+- **Far silhouettes near-first, under a budget.** `syncFar` (`src/render/index.ts:1476`), only if 0C finds them in the first `setTown`.
+- **Deadline yields (1E) and an honest loader (1F).** Use `scheduler.yield()` in place of `setTimeout(0)` (`src/startup.ts:23`); dismiss the loader when input works (`main.ts:1413`).
+- **Bundle split and code cache (1G).** Separate the vendor chunk, defer systems the first view does not need, and consider a service-worker precache and compile hints for repeat visits.
+
+**Optimisation rounds: read [04-research.md](04-research.md) before choosing a target, and prefer its ranked leads when the profile agrees.**
