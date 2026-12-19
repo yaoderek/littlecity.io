@@ -19,6 +19,15 @@ const FULL = process.env.LC_FULL === '1';
 // different one or two each run. Two browsers at a time and two more tries; a test that needed one is
 // reported as retried.
 const CI = process.env.CI === 'true';
+// (Platform 32) The browser tests the gate runs: a smoke set, each a promise only a real page can show. The rest of the
+// browser files (the Free game's screens by mouse and finger, the forum, fly mode, the tools' CLIs) run in the full
+// run only. A rule, a state or a card's builder is tested in the unit project, in milliseconds.
+//   the Free game boots and builds; a share link and autosave bring a town back   tests/e2e/interface.e2e.test.ts
+//   a town this version cannot read is never written over (never lose towns)       tests/e2e/my-towns.e2e.test.ts
+//   the renderer draws what it should (WebGL)                                     src/render/view.e2e.test.ts
+//   Empire boots to the first house, and a reload keeps it                        src/ui/lights/lights.e2e.test.ts
+//   the prepared scenes list loads; the helm sails; one fight                     tests/e2e/smoke-empire.e2e.test.ts
+const SMOKE = ['tests/e2e/interface.e2e.test.ts', 'tests/e2e/my-towns.e2e.test.ts', 'src/render/view.e2e.test.ts', 'src/ui/lights/lights.e2e.test.ts', 'tests/e2e/smoke-empire.e2e.test.ts'];
 
 export default mergeConfig(
   viteConfig,
@@ -43,7 +52,7 @@ export default mergeConfig(
             name: 'e2e',
             environment: 'node',
             sequence: { groupOrder: 1 },
-            include: ['{src,tests,scenarios,gallery,tools}/**/*.e2e.test.ts'],
+            include: FULL ? ['{src,tests,scenarios,gallery,tools}/**/*.e2e.test.ts'] : SMOKE,
             exclude: ['**/node_modules/**'],
             globalSetup: ['tests/helpers/e2e-server.ts'],
             // Each worker drives its own Chromium with WebGL: a few at a time, not one per core.

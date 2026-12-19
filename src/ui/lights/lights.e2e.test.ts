@@ -3,11 +3,13 @@
 // light with the sky running by itself; before the first roof nothing is on the screen but the guide's note,
 // the bar and the wreck's 6 Blocks (src/empire/lights/tuning.ts WRECK_BLOCKS), a House in hand, no welcome card
 // and no tutorial hand. A real click (a tap on a phone) on the lit land places the first house and spends its
-// block, and only then is the goal said where the count will be.
+// block, and only then is the goal said where the count will be. (Platform 32) Then the page is opened again as a saved
+// Empire opens (`?empire=1`): the house is still there. The phone's tap is the full run's.
 
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { startApp, type App } from '../../../tests/helpers/browser';
+import { FULL } from '../../../tests/helpers/tier';
 
 let app: App;
 beforeAll(async () => {
@@ -22,7 +24,9 @@ const lights = (page: Page): Promise<{ goal: string | null; blocks: string; gold
 
 /** A screen point over lit land near the fire where a House may go, on the canvas and not under the interface. */
 function houseSpot(page: Page): Promise<[number, number] | null> {
-  return page.evaluate(`(() => {
+  // (Platform 32) The cell's key from the game's own grid: home lies past column 256 since the chart's block (1,1).
+  return page.evaluate(`(async () => {
+    const { key } = await import('/src/core/grid.ts');
     const lc = window.__lc, view = lc.view, t = lc.terrain(), size = Math.round(Math.sqrt(t.height.length));
     const [fx, , fz] = view.getCamera().target;
     for (let r = 2; r < 12; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
@@ -35,7 +39,7 @@ function houseSpot(page: Page): Promise<[number, number] | null> {
       if (fire && Math.abs(x - Math.floor(fire.x)) <= 1 && Math.abs(z - Math.floor(fire.z)) <= 1) continue;
       const [sx, sy] = view.worldToScreen([x + 0.5, h * 0.8, z + 0.5]);
       if (document.elementFromPoint(sx, sy) !== view.canvas) continue;
-      const cell = (x & 63) | ((z & 63) << 6) | (h << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
+      const cell = key(x, h, z);
       if (lc.ui.debug().lights && lc.game.can({ type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null }).ok) return [sx, sy];
     }
     return null;
@@ -45,10 +49,10 @@ function houseSpot(page: Page): Promise<[number, number] | null> {
 describe('Empire on the one world: the opening', () => {
   for (const size of [
     { name: 'a wide screen', width: 1440, height: 900, touch: false },
-    { name: 'a phone', width: 390, height: 844, touch: true },
+    ...(FULL ? [{ name: 'a phone', width: 390, height: 844, touch: true }] : []),
   ]) {
     test(`${size.name}: the storm, then ashore with a House in hand and no goal yet; the first house placed spends a block and the goal is said`, async () => {
-      const { page, errors } = await app.open('/?empire=new&seed=7', { width: size.width, height: size.height, ...(size.touch ? { hasTouch: true, isMobile: true } : {}) });
+      const { page, errors } = await app.open('/?empire=1&seed=7', { width: size.width, height: size.height, ...(size.touch ? { hasTouch: true, isMobile: true } : {}) });
       await page.waitForFunction('window.__lc && window.__lc.ui && window.__lc.ui.debug().lights', null, { timeout: 120_000 });
       // The storm plays first, the interface away; then she is ashore and the bar is back.
       // (The film hides the interface's parent by `visibility`; it starts a moment after the page is up, later on a phone.)
@@ -96,10 +100,17 @@ describe('Empire on the one world: the opening', () => {
       const prize = (await page.evaluate('window.__prize')) as number;
       expect((await lights(page)).blocks).toBe(String(5 + prize));
       expect(await page.textContent('[data-ui="blocks"]')).toBe(String(5 + prize));
-      // The roof is up: now the goal is said, in the count's place.
+      // The roof is up: now the goal is said. (Where it is shown, and when the count takes its place, is the guide's
+      // and the bar's own unit tests'.)
       expect((await lights(page)).goal).toBeTruthy();
-      expect(await page.isVisible('[data-ui="goal-line"]')).toBe(true);
-      expect(await page.isVisible('[data-ui="count"]')).toBe(false);
+      expect(errors).toEqual([]);
+
+      // The save: a kept Empire (`?empire=1`; `?empire=new` is a throwaway) opened again, the house is still there.
+      const built = await houses();
+      await page.waitForTimeout(1500);
+      await page.goto(new URL('/?empire=1', page.url()).href);
+      await page.waitForFunction('window.__lc && window.__lc.ui && window.__lc.ui.debug().lights', null, { timeout: 120_000 });
+      await page.waitForFunction(`[...window.__lc.world().blocks.values()].filter((b) => b.kind === "house").length >= ${built}`, null, { timeout: 30_000 });
       expect(errors).toEqual([]);
     });
   }
