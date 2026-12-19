@@ -10,7 +10,7 @@
 - T1 · quadtree core (`00882ce`; levels 0, 2, 4 on the main thread; 0 holes): [slices/tiles-T1-quadtree-core.md](slices/tiles-T1-quadtree-core.md)
 - T2 · meshing in a pool of 4 workers (`efbc34d`; coarse tiles, silhouettes and blocks off the main thread; twice the tiles in the same window; 0 holes; no frame-time gain claimed): [slices/tiles-T2-worker-pool.md](slices/tiles-T2-worker-pool.md)
 - T3 · RDP vector tiles at levels 3 and 4, built in the workers (fly: 29% fewer draw calls, 16% fewer triangles; 0 holes; no frame-time gain claimed): [slices/tiles-T3-rdp-vector-tiles.md](slices/tiles-T3-rdp-vector-tiles.md)
-- T4 · image tiles: the map as a 256² mip pyramid painted in the worker, a texture array and a 16 × 16 indirection (map and zoom: worst frame 8–21 s → 0.4–0.5 s, texture traffic 134–168 → 50–78 MB; near view unchanged): [slices/tiles-T4-image-tiles.md](slices/tiles-T4-image-tiles.md)
+- T4 · image tiles (`8e511d4`): the map as a 256² mip pyramid painted in the worker, a texture array and a 16 × 16 indirection (map and zoom: worst frame 8–21 s → 0.4–0.5 s, texture traffic 134–168 → 50–78 MB; near view unchanged): [slices/tiles-T4-image-tiles.md](slices/tiles-T4-image-tiles.md)
 
 | Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
 |---|---|---|---|---|

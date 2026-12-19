@@ -120,4 +120,4 @@ The machine was less loaded than in T3's runs (steady JS about 30–35 ms, not 4
 
 ## Status
 
-closed — commit hash in the index line (this file is committed in the closing commit).
+closed — 8e511d4
