@@ -1,0 +1,544 @@
+#!/usr/bin/env node
+/* global performance, PerformanceObserver, MutationObserver, WebGL2RenderingContext, setInterval, setTimeout, clearTimeout */
+// (Tiles 0) Stutter while zooming and panning the global view, in the BUILT game: four scripted scenarios, each on a
+// fresh page (seed 7, no opening), at ×1 and ×2 device pixel ratio. Per frame: the gap between animation frames, the
+// JS run inside animation-frame callbacks, WebGL draw calls and triangles, and uploads (buffer and texture data calls
+// and their bytes), counted by wrapping the WebGL2 context. Per scenario: long tasks, the threads' own CPU time (Chrome
+// trace), and the view's stream counters (window.__lc.view.stats(), sampled twice a second: chunks brought in, sent
+// back, built at once, and the far silhouettes' vertices).
+//
+//   npx vite build --outDir <dir>
+//   node tools/frame-stutter.mjs --dist <dir> [--port 5401] [--dpr 1,2] [--scenarios fly,builder,map,zoom]
+//        [--settle 8] [--out file.json] [--profile] [--worst 8]
+//
+// Scenarios:
+//   fly      the survey (survey=1): fly mode high over the chart; climb 3 s, look up to 10° down, then fly forward
+//            turning (a circle), rising every other half second so the eye stays high.
+//   builder  the builder's view zoomed out a notch at a time to the widest before the map, then panned in a square (keys).
+//   map      M (the map), zoom out 10 notches, pan in a square, zoom in 6 notches and out again.
+//   zoom     from the home close-up, 28 fast notches out to the whole archipelago (the map) and 28 back in.
+//
+// No GPU on a Linux VM: Chromium draws WebGL with SwiftShader on the CPU. Frame gaps and the GPU process's time are
+// then inflated by software rendering; the JS a frame, long tasks, draw calls, triangles and uploads are not (the
+// counts are the same as on a card). Measured 2026-12-18 on this VM: one frame of the home view took 1.5 to 6 s
+// (the ground and town passes over 1.4 s each) whatever the quality level, so frame gaps say nothing there.
+// Hence --nodraw, the default: every WebGL draw call is counted (draws, triangles) and then not made, so nothing is
+// rasterised; uploads, programs, state changes and every line of the game's JS still run. Frame gaps are then the
+// CPU's: the JS, the uploads, the GPU process's command handling and the browser's own work. --draw draws (for a
+// machine with a card). Judge the CPU side with `js`, `longTasks`, `uploads` and the counts.
+// --profile: a sampled CPU profile per scenario (function names need an unminified build: `--minify false`); the
+// worst frames' JS by function is printed and kept in the JSON.
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { launchBrowser } from './lib/browser.mjs';
+import { parseArgs, ROOT } from './lib/vite.mjs';
+
+const { flags } = parseArgs(process.argv.slice(2));
+const dist = path.resolve(ROOT, String(flags.dist ?? 'dist'));
+const port = Number(flags.port ?? 5401);
+const dprs = String(flags.dpr ?? '1,2').split(',').map(Number);
+const scenarios = String(flags.scenarios ?? 'fly,builder,map,zoom').split(',');
+const settle = Number(flags.settle ?? 8);
+const worstN = Number(flags.worst ?? 8);
+const W = Number(flags.width ?? 1280), H = Number(flags.height ?? 793);
+const OVER = 25;
+/** No GPU here (SwiftShader): skip the rasterising so frames run at the CPU's pace (on by default; --draw to draw). */
+const noDraw = !flags.draw;
+if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`no build at ${dist} (npx vite build --outDir ${dist})`);
+
+const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+process.on('exit', () => server.kill());
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  process.exit(1);
+});
+process.on('unhandledRejection', (e) => {
+  console.error(e);
+  process.exit(1);
+});
+await new Promise((resolve, reject) => {
+  const t = setTimeout(() => reject(new Error('preview did not start')), 30000);
+  server.stdout.on('data', (d) => {
+    if (String(d).includes(String(port))) {
+      clearTimeout(t);
+      resolve();
+    }
+  });
+  server.on('exit', (c) => reject(new Error(`preview exited ${c}`)));
+});
+
+/**
+ * A Chrome trace over the window: the main thread's animation-frame callbacks (FireAnimationFrame) with their own CPU
+ * time (`tdur`: what the thread ran, not the time it waited on the GPU process: with SwiftShader a frame's wall time in
+ * JS includes waits on software drawing), its tasks, and each thread's own time.
+ */
+async function startTrace(cdp) {
+  const threads = new Map(), procs = new Map(), events = [];
+  cdp.on('Tracing.dataCollected', (e) => {
+    for (const ev of e.value) {
+      if (ev.ph === 'M' && ev.name === 'thread_name') threads.set(`${ev.pid}:${ev.tid}`, ev.args?.name);
+      else if (ev.ph === 'M' && ev.name === 'process_name') procs.set(ev.pid, ev.args?.name);
+      else if (ev.ph === 'X' && (ev.name === 'FireAnimationFrame' || ev.name === 'RunTask' || ev.name === 'ThreadControllerImpl::RunTask' || ev.name === 'ThreadPool_RunTask')) events.push(ev);
+    }
+  });
+  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', '__metadata'], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
+  return {
+    async stop() {
+      const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
+      await cdp.send('Tracing.end');
+      await done;
+      const name = (ev) => threads.get(`${ev.pid}:${ev.tid}`) ?? '?';
+      const main = events.filter((ev) => name(ev) === 'CrRendererMain');
+      // The renderer's main thread's animation frames: every callback of one frame runs inside one task, so the
+      // callbacks are grouped by the task round them (each frame's JS: its callbacks' own CPU time, summed).
+      const tasks = main.filter((ev) => ev.name !== 'FireAnimationFrame').sort((a, b) => a.ts - b.ts);
+      const outer = [];
+      for (const t of tasks) if (!outer.length || t.ts >= outer[outer.length - 1].ts + (outer[outer.length - 1].dur ?? 0)) outer.push(t);
+      const groups = new Map();
+      for (const ev of main) {
+        if (ev.name !== 'FireAnimationFrame') continue;
+        let lo = 0, hi = outer.length - 1, at = -1;
+        while (lo <= hi) {
+          const m = (lo + hi) >> 1;
+          if (outer[m].ts <= ev.ts) {
+            at = m;
+            lo = m + 1;
+          } else hi = m - 1;
+        }
+        const key = at >= 0 && ev.ts <= outer[at].ts + (outer[at].dur ?? 0) ? at : `x${ev.ts}`;
+        const g = groups.get(key) ?? { ts: ev.ts / 1000, cpu: 0, wall: 0 };
+        g.cpu += (ev.tdur ?? 0) / 1000;
+        g.wall += (ev.dur ?? 0) / 1000;
+        groups.set(key, g);
+      }
+      const raf = [...groups.values()].sort((a, b) => a.ts - b.ts);
+      const by = new Map();
+      let first = Infinity, last = -Infinity;
+      for (const ev of events.sort((a, b) => a.ts - b.ts)) {
+        if (ev.name === 'FireAnimationFrame') continue;
+        const k = `${procs.get(ev.pid) ?? '?'}/${name(ev)}`;
+        const b = by.get(k) ?? { cpu: 0, wall: 0, end: -1, long: 0 };
+        if (ev.ts < b.end) continue;
+        b.end = ev.ts + (ev.dur ?? 0);
+        b.cpu += (ev.tdur ?? 0) / 1000;
+        b.wall += (ev.dur ?? 0) / 1000;
+        if ((ev.tdur ?? 0) > 25000) b.long++;
+        by.set(k, b);
+        first = Math.min(first, ev.ts);
+        last = Math.max(last, b.end);
+      }
+      const span = Math.max(1e-3, (last - first) / 1e6);
+      const threadsMsPerS = Object.fromEntries([...by].sort((a, b) => b[1].cpu - a[1].cpu).slice(0, 8).map(([k, b]) => [k, { cpu: Math.round(b.cpu / span), wall: Math.round(b.wall / span), tasksOver25: b.long }]));
+      return { raf, threadsMsPerS };
+    },
+  };
+}
+
+const sorted = (xs) => [...xs].sort((a, b) => a - b);
+const pct = (xs, p) => (xs.length ? sorted(xs)[Math.min(xs.length - 1, Math.floor(xs.length * p))] : null);
+const r1 = (x) => (x === null || x === undefined || !Number.isFinite(x) ? x : Math.round(x * 10) / 10);
+
+/** Installed in every page before the game: the frame recorder and the WebGL counters (window.__fs). */
+function install(noDraw) {
+  const fs = { on: false, frames: [], cur: null, long: [], samples: [], done: 0, gl: { draws: 0, tris: 0, up: 0, upBytes: 0, tex: 0, texBytes: 0, read: 0, sync: 0 } };
+  window.__fs = fs;
+  try {
+    window.localStorage.setItem('lc:welcomed', '1');
+  } catch {
+    // no storage
+  }
+  const watch = () => {
+    const el = document.querySelector('.lc-loading');
+    if (!el) return false;
+    new MutationObserver(() => {
+      if (el.dataset.state === 'done' && !fs.done) fs.done = performance.now();
+    }).observe(el, { attributes: true });
+    return true;
+  };
+  if (!watch()) document.addEventListener('DOMContentLoaded', watch);
+  // Long tasks (over 50 ms on the main thread, whatever ran them).
+  try {
+    new PerformanceObserver((l) => {
+      if (!fs.on) return;
+      for (const e of l.getEntries()) fs.long.push([e.startTime, e.duration]);
+    }).observe({ type: 'longtask', buffered: false });
+  } catch {
+    // no long task timing
+  }
+  // The WebGL2 calls that draw, upload or wait.
+  const P = WebGL2RenderingContext.prototype;
+  const g = fs.gl;
+  const tri = (mode, n, inst) => (mode === 4 ? Math.floor(n / 3) : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0) * inst;
+  const wrap = (name, f, skip = false) => {
+    const orig = P[name];
+    if (typeof orig !== 'function') return;
+    P[name] = function (...a) {
+      f(a);
+      return skip ? undefined : orig.apply(this, a);
+    };
+  };
+  // --nodraw: the draw calls counted but not made (no rasterising: see the header).
+  const draw = (name, f) => wrap(name, f, noDraw);
+  draw('drawArrays', (a) => { g.draws++; g.tris += tri(a[0], a[2], 1); });
+  draw('drawElements', (a) => { g.draws++; g.tris += tri(a[0], a[1], 1); });
+  draw('drawArraysInstanced', (a) => { g.draws++; g.tris += tri(a[0], a[2], a[3]); });
+  draw('drawElementsInstanced', (a) => { g.draws++; g.tris += tri(a[0], a[1], a[4]); });
+  draw('drawRangeElements', (a) => { g.draws++; g.tris += tri(a[0], a[3], 1); });
+  const bytesOf = (v, count) => (v && typeof v === 'object' && 'byteLength' in v ? (count ? count * (v.BYTES_PER_ELEMENT ?? 1) : v.byteLength) : typeof v === 'number' ? v : 0);
+  // bufferData(target, size | data, usage, srcOffset?, length?); bufferSubData(target, offset, data, srcOffset?, length?)
+  wrap('bufferData', (a) => { g.up++; g.upBytes += bytesOf(a[1], a[4]); });
+  wrap('bufferSubData', (a) => { g.up++; g.upBytes += bytesOf(a[2], a[4]); });
+  // Texture uploads by the region sent (width × height × bytes a texel), not the source's length (three sends a row
+  // range of a big picture with the whole picture as the source). Kept by size, `texBy`, for the window.
+  const per = (format, type) => {
+    const c = format === 0x1908 || format === 0x8d99 ? 4 : format === 0x1907 || format === 0x8d98 ? 3 : format === 0x8227 || format === 0x8228 ? 2 : 1;
+    return c * (type === 0x1406 ? 4 : type === 0x140b || type === 0x1403 || type === 0x1402 ? 2 : 1);
+  };
+  const tex = (w, h, d, format, type) => {
+    const b = (w | 0) * (h | 0) * Math.max(1, d | 0) * per(format, type);
+    g.tex++;
+    g.texBytes += b;
+    if (fs.on) {
+      const k = `${w}x${h}${d > 1 ? `x${d}` : ''}`;
+      const e = (fs.texBy[k] ??= { n: 0, kb: 0 });
+      e.n++;
+      e.kb += b / 1024;
+    }
+  };
+  fs.texBy = {};
+  wrap('texImage2D', (a) => (a.length >= 9 ? tex(a[3], a[4], 1, a[6], a[7]) : tex(a[5]?.width ?? 0, a[5]?.height ?? 0, 1, a[3], a[4])));
+  wrap('texSubImage2D', (a) => (a.length >= 9 ? tex(a[4], a[5], 1, a[6], a[7]) : tex(a[6]?.width ?? 0, a[6]?.height ?? 0, 1, a[4], a[5])));
+  wrap('texImage3D', (a) => tex(a[3], a[4], a[5], a[7], a[8]));
+  wrap('texSubImage3D', (a) => tex(a[5], a[6], a[7], a[8], a[9]));
+  wrap('readPixels', () => { g.read++; });
+  for (const n of ['getError', 'getParameter', 'checkFramebufferStatus', 'getProgramParameter', 'getShaderParameter', 'clientWaitSync', 'getBufferSubData']) wrap(n, () => { g.sync++; });
+  // Every animation-frame callback timed; the callbacks of one frame share its timestamp.
+  const raf = window.requestAnimationFrame.bind(window);
+  let lastT = 0;
+  const close = () => {
+    const c = fs.cur;
+    if (!c) return;
+    c.draws = g.draws; c.tris = g.tris; c.up = g.up; c.upBytes = g.upBytes; c.tex = g.tex; c.texBytes = g.texBytes; c.read = g.read; c.sync = g.sync;
+    for (const k in g) g[k] = 0;
+    if (fs.on) fs.frames.push(c);
+    fs.cur = null;
+  };
+  window.requestAnimationFrame = (cb) =>
+    raf((t) => {
+      if (t !== lastT) {
+        close();
+        fs.cur = { t, gap: lastT ? t - lastT : 0, js: 0 };
+        lastT = t;
+      }
+      const a = performance.now();
+      try {
+        cb(t);
+      } finally {
+        if (fs.cur) fs.cur.js += performance.now() - a;
+      }
+    });
+  // A frame that closes only when the next opens: closed on a timer as well, so the last one of a window counts.
+  fs.close = close;
+  // The view's stream counters, twice a second (stats() walks every pool: its own cost is recorded and is not in `js`).
+  const sample = () => {
+    if (!fs.on) return;
+    const v = window.__lc?.view;
+    if (!v) return;
+    const a = performance.now();
+    const s = v.stats();
+    const by = s.gpu?.by ?? {};
+    const cam = v.getCamera();
+    const eye = v.getEyeCamera?.();
+    fs.samples.push({
+      t: a,
+      cost: 0,
+      in: by['stream:in'] ?? 0,
+      back: by['stream:back'] ?? 0,
+      snap: by['stream:snap'] ?? 0,
+      jumps: by['stream:jumps'] ?? 0,
+      far: by['pool:far:used'] ?? 0,
+      farN: by['pool:far:n'] ?? 0,
+      chunk: by['pool:chunk:used'] ?? 0,
+      chunkN: by['pool:chunk:n'] ?? 0,
+      shown: by['pool:shown'] ?? 0,
+      veiled: by['pool:veiled'] ?? 0,
+      pending: s.pending,
+      zoom: cam.zoom,
+      eyeY: eye ? eye.eye[1] : null,
+      map: v.nav?.map?.().on ?? null,
+    });
+    fs.samples[fs.samples.length - 1].cost = performance.now() - a;
+  };
+  setInterval(sample, 500);
+  fs.sample = sample;
+}
+
+/** Scenario drivers: each runs its moves and returns when done (the window is measured around it). */
+const DRIVE = {
+  async fly(page) {
+    // Climb with Space for 3 s; raise the look to about 10° down (the survey starts 40° down, and flying forward
+    // along that dives into the near world); then forward (W) turning right a little every frame, a wide circle, with
+    // Space held half the time so the eye stays high.
+    await page.evaluate(() => window.__lc.ui.fly.testKey('Space', true));
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => window.__lc.ui.fly.testKey('Space', false));
+    for (let i = 0; i < 40; i++) {
+      const pitch = await page.evaluate(() => window.__lc.ui.fly.debug().pitch);
+      if (pitch >= -12) break;
+      await page.evaluate((dy) => window.__lc.ui.fly.testLook(0, dy), -Math.max(2, Math.min(40, (-10 - pitch) * 4)));
+      await page.waitForTimeout(80);
+    }
+    await page.evaluate(() => {
+      const f = window.__lc.ui.fly;
+      f.testKey('KeyW', true);
+      const raf = window.requestAnimationFrame;
+      window.__turning = 0;
+      const turn = () => {
+        if (window.__turning < 0) return;
+        f.testLook(6, 0);
+        f.testKey('Space', (window.__turning++ >> 5) % 2 === 0);
+        raf(turn);
+      };
+      raf(turn);
+    });
+    await page.waitForTimeout(10000);
+    await page.evaluate(() => {
+      window.__turning = -1;
+      window.__lc.ui.fly.testKey('KeyW', false);
+      window.__lc.ui.fly.testKey('Space', false);
+    });
+    await page.waitForTimeout(1000);
+  },
+  async builder(page) {
+    // Out a notch at a time (wheel, 240 px a notch, at the middle) until the widest the 3D view goes before the map.
+    for (let i = 0; i < 40; i++) {
+      const s = await page.evaluate(() => {
+        const v = window.__lc.view;
+        return { zoom: v.getCamera().zoom, map: v.nav?.map?.().on ?? false, aspect: v.canvas.clientWidth / v.canvas.clientHeight };
+      });
+      // flatStart (src/render/sea/plan.ts): below it the map is one more notch away.
+      const flatStart = (24 * Math.max(1, s.aspect)) / 72;
+      if (s.map || s.zoom < flatStart) break;
+      await page.mouse.wheel(0, 240);
+      await page.waitForTimeout(150);
+    }
+    await page.waitForTimeout(1500);
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(2500);
+      await page.keyboard.up(key);
+    }
+    await page.waitForTimeout(1000);
+  },
+  async map(page) {
+    await page.keyboard.press('m');
+    await page.waitForTimeout(1500);
+    for (let i = 0; i < 10; i++) {
+      await page.mouse.wheel(0, 240);
+      await page.waitForTimeout(150);
+    }
+    await page.waitForTimeout(800);
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(1500);
+      await page.keyboard.up(key);
+    }
+    for (const dir of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.wheel(0, 240 * dir);
+        await page.waitForTimeout(150);
+      }
+    await page.waitForTimeout(1000);
+  },
+  async zoom(page) {
+    for (const dir of [1, -1]) {
+      for (let i = 0; i < 28; i++) {
+        await page.mouse.wheel(0, 240 * dir);
+        await page.waitForTimeout(40);
+      }
+      await page.waitForTimeout(dir > 0 ? 1500 : 3000);
+    }
+  },
+};
+
+const results = [];
+const browser = await launchBrowser();
+try {
+  for (const dpr of dprs) {
+    for (const name of scenarios) {
+      const drive = DRIVE[name];
+      console.error(`[frame-stutter] ${name} ×${dpr}: loading`);
+      if (!drive) throw new Error(`no scenario ${name}`);
+      const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr });
+      await ctx.addInitScript(install, noDraw);
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+      // Quality: the roughest level by default (software rendering at the sharpest is seconds a frame); --quality n.
+      const level = flags.quality !== undefined ? String(flags.quality) : dpr < 1.5 ? '5' : '4';
+      const q = `empire=new&seed=7&opening=0&quality=${level}${name === 'fly' ? '&survey=1' : ''}`;
+      await page.goto(`http://127.0.0.1:${port}/?${q}`, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__fs.done > 0 && window.__lc?.view, null, { timeout: 180000, polling: 200 });
+      await page.waitForTimeout(settle * 1000);
+      if (name === 'fly') await page.waitForFunction(() => window.__lc.ui?.fly?.debug().phase === 'flying', null, { timeout: 30000, polling: 200 });
+      await page.mouse.move(W / 2, H / 2);
+      console.error(`[frame-stutter] ${name} ×${dpr}: measuring`);
+      const cdp = await ctx.newCDPSession(page);
+      if (flags.profile) {
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+        await cdp.send('Profiler.start');
+      }
+      const trace = await startTrace(cdp);
+      await page.evaluate(() => {
+        const f = window.__fs;
+        f.close();
+        f.frames.length = 0;
+        f.long.length = 0;
+        f.samples.length = 0;
+        f.texBy = {};
+        f.on = true;
+        f.t0 = performance.now();
+        f.sample();
+      });
+      await drive(page);
+      const got = await page.evaluate(() => {
+        const f = window.__fs;
+        f.sample();
+        f.on = false;
+        f.close();
+        return { t0: f.t0, frames: f.frames, long: f.long, samples: f.samples, texBy: f.texBy, quality: window.__lc.view.quality?.()?.level ?? null };
+      });
+      const tr = await trace.stop();
+      const profile = flags.profile ? (await cdp.send('Profiler.stop')).profile : null;
+      await ctx.close();
+      const r = summarise(name, dpr, got, tr, profile);
+      r.errors = errors.slice(0, 3);
+      results.push(r);
+      console.log(JSON.stringify(r.summary));
+    }
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}
+const out = { at: new Date().toISOString(), dist, viewport: [W, H], settle, noDraw, results };
+if (flags.out) {
+  fs.mkdirSync(path.dirname(path.resolve(String(flags.out))), { recursive: true });
+  fs.writeFileSync(path.resolve(String(flags.out)), JSON.stringify(out, null, 1));
+}
+
+function summarise(name, dpr, got, tr, profile) {
+  const fr = got.frames.filter((f) => f.gap > 0);
+  const gaps = fr.map((f) => f.gap), js = fr.map((f) => f.js);
+  const sum = (k) => fr.reduce((a, f) => a + f[k], 0);
+  const s0 = got.samples[0], s1 = got.samples[got.samples.length - 1];
+  const d = (k) => (s0 && s1 ? s1[k] - s0[k] : null);
+  // Stream activity per sample interval, to line up with the worst frames.
+  const near = (t) => {
+    for (let i = 1; i < got.samples.length; i++) if (got.samples[i].t >= t) return { in: got.samples[i].in - got.samples[i - 1].in, back: got.samples[i].back - got.samples[i - 1].back, snap: got.samples[i].snap - got.samples[i - 1].snap, far: got.samples[i].far - got.samples[i - 1].far, zoom: r1(got.samples[i].zoom * 1000) / 1000, map: got.samples[i].map };
+    return null;
+  };
+  const row = (f) => ({
+    at: r1((f.t - got.t0) / 1000),
+    gap: r1(f.gap),
+    js: r1(f.js),
+    draws: f.draws,
+    tris: f.tris,
+    up: f.up,
+    upKB: Math.round(f.upBytes / 1024),
+    tex: f.tex,
+    texKB: Math.round(f.texBytes / 1024),
+    read: f.read,
+    stream: near(f.t),
+  });
+  const worst = [...fr].sort((a, b) => b.gap - a.gap).slice(0, worstN).map(row);
+  // The frames that sent the most to the card (buffers and textures).
+  const heaviest = [...fr].sort((a, b) => b.upBytes + b.texBytes - (a.upBytes + a.texBytes)).slice(0, worstN).map(row);
+  // The animation frames' own CPU time (trace), a frame per task (startTrace).
+  const cpuFrames = tr.raf;
+  const jsCpu = cpuFrames.map((f) => f.cpu);
+  const summary = {
+    scenario: name,
+    dpr,
+    frames: fr.length,
+    seconds: r1(sum('gap') / 1000),
+    frame: { p50: r1(pct(gaps, 0.5)), p95: r1(pct(gaps, 0.95)), max: r1(Math.max(0, ...gaps)) },
+    over25: gaps.filter((x) => x > OVER).length,
+    over33: gaps.filter((x) => x > 33.4).length,
+    over50: gaps.filter((x) => x > 50).length,
+    // js: the animation frames' JS as the main thread's own CPU time (trace); jsWall: wall time inside the callbacks
+    // (includes waits on the GPU process, large under software rendering).
+    js: { p50: r1(pct(jsCpu, 0.5)), p95: r1(pct(jsCpu, 0.95)), max: r1(Math.max(0, ...jsCpu)), over6: jsCpu.filter((x) => x > 6).length, frames: jsCpu.length },
+    jsWall: { p50: r1(pct(js, 0.5)), p95: r1(pct(js, 0.95)), max: r1(Math.max(0, ...js)) },
+    longTasks: { n: got.long.length, totalMs: Math.round(got.long.reduce((a, l) => a + l[1], 0)), max: r1(Math.max(0, ...got.long.map((l) => l[1]))) },
+    perFrame: {
+      draws: { p50: pct(fr.map((f) => f.draws), 0.5), max: Math.max(0, ...fr.map((f) => f.draws)) },
+      trisK: { p50: Math.round(pct(fr.map((f) => f.tris), 0.5) / 1000), max: Math.round(Math.max(0, ...fr.map((f) => f.tris)) / 1000) },
+      uploads: { p50: pct(fr.map((f) => f.up), 0.5), p95: pct(fr.map((f) => f.up), 0.95), max: Math.max(0, ...fr.map((f) => f.up)) },
+      uploadKB: { p50: Math.round(pct(fr.map((f) => f.upBytes), 0.5) / 1024), p95: Math.round(pct(fr.map((f) => f.upBytes), 0.95) / 1024), max: Math.round(Math.max(0, ...fr.map((f) => f.upBytes)) / 1024), total: Math.round(sum('upBytes') / 1024) },
+      tex: { total: sum('tex'), totalKB: Math.round(sum('texBytes') / 1024), max: Math.max(0, ...fr.map((f) => f.tex)) },
+      readPixels: sum('read'),
+      syncCalls: sum('sync'),
+    },
+    stream: { in: d('in'), back: d('back'), snap: d('snap'), jumps: d('jumps'), farVertsK: s1 ? Math.round(s1.far / 1000) : null, farPools: s1?.farN ?? null, chunkVertsK: s1 ? Math.round(s1.chunk / 1000) : null, chunkPools: s1?.chunkN ?? null, zoomEnd: s1 ? r1(s1.zoom * 1000) / 1000 : null, map: s1?.map ?? null, eyeY: s1?.eyeY ? r1(s1.eyeY) : null, statsCostMs: r1(Math.max(0, ...got.samples.map((x) => x.cost))) },
+    threadsMsPerS: tr.threadsMsPerS,
+    quality: got.quality,
+  };
+  const texBy = Object.fromEntries(Object.entries(got.texBy).sort((a, b) => b[1].kb - a[1].kb).slice(0, 8).map(([k, v]) => [k, { n: v.n, kb: Math.round(v.kb) }]));
+  const r = { summary, worst, heaviest, texBy, samples: got.samples.map((x) => ({ ...x, t: r1((x.t - got.t0) / 1000), cost: r1(x.cost) })) };
+  if (profile) r.profile = profileFrames(profile);
+  return r;
+}
+
+/**
+ * The CPU profile's animation frames (runs of samples with the game's `frame` on the stack, as tools/map-speed.mjs):
+ * each one's JS; the time by function over all frames, over the frames whose JS was over 6 ms, and over the spikes
+ * (JS over three times the median frame's).
+ */
+function profileFrames(profile) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  const nm = (id) => {
+    const c = byId.get(id).callFrame;
+    return `${c.functionName || '(anon)'}${c.url ? `@${path.basename(c.url).replace(/-[\w-]{8}\.js$/, '')}:${c.lineNumber + 1}` : ''}`;
+  };
+  const frames = [];
+  let cur = null;
+  for (let i = 0; i < profile.samples.length; i++) {
+    const id = profile.samples[i];
+    const us = profile.timeDeltas[i + 1] ?? 0;
+    const name = byId.get(id).callFrame.functionName;
+    if (name === '(idle)' || name === '(program)') {
+      if (cur) frames.push(cur);
+      cur = null;
+      continue;
+    }
+    let inFrame = name === '(garbage collector)' && cur !== null;
+    for (let q = id; q !== undefined && !inFrame; q = parent.get(q)) if (byId.get(q).callFrame.functionName === 'frame') inFrame = true;
+    if (!inFrame) continue;
+    cur ??= { us: 0, by: new Map() };
+    cur.us += us;
+    const seen = new Set();
+    for (let q = id; q !== undefined; q = parent.get(q)) {
+      const k = nm(q);
+      if (seen.has(k) || /^\((root|anon)\)/.test(k)) continue;
+      seen.add(k);
+      cur.by.set(k, (cur.by.get(k) ?? 0) + us);
+    }
+  }
+  if (cur) frames.push(cur);
+  const top = (list, n = 40) => {
+    const by = new Map();
+    for (const f of list) for (const [k, us] of f.by) by.set(k, (by.get(k) ?? 0) + us);
+    return [...by].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => [k, r1(us / 1000 / Math.max(1, list.length))]);
+  };
+  // Over 6 ms (the goal), and the spikes: frames whose JS is over three times the median frame's.
+  const heavy = frames.filter((f) => f.us > 6000);
+  const med = [...frames].map((f) => f.us).sort((a, b) => a - b)[frames.length >> 1] ?? 0;
+  const spikes = frames.filter((f) => f.us > 3 * med);
+  return { frames: frames.length, heavy: heavy.length, medianMs: r1(med / 1000), spikes: spikes.length, all: top(frames), heavyTop: top(heavy, 25), spikeTop: top(spikes, 60) };
+}
