@@ -71,7 +71,6 @@ import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { stillScene } from './still-scene';
-import { LEVEL_HYSTERESIS, LEVELS, tileMesh } from './tiles';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
@@ -80,6 +79,9 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
+import { coarseTile } from './tiles/coarse';
+import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
+import { TILE, TileCache } from './tiles/tile-cache';
 import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
@@ -97,11 +99,21 @@ import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
 
-/** (World 06) A big world's silhouettes are pooled this many chunks a side (a pool is a draw call in every pass). */
-const FAR_TILE = 4;
+/**
+ * (Tiles 1) The far world's quadtree (./tiles/quadtree.ts, docs/performance/05-quadtree-tiles.md): the levels with
+ * content. 0: a chunk (full 3D, or its silhouette); PAGE: 4 × 4 chunks, a coarse mesh on a 2-column grid (and the pool
+ * its chunks' silhouettes share, as World 06's far pools did); BLOCK: 16 × 16 chunks on an 8-column grid, always built
+ * (the root: something is always there to draw).
+ */
+const PAGE = 2, BLOCK = 4;
+/** Each level's grid (columns a cell). */
+const PAGE_STEP = 2, BLOCK_STEP = 8;
+/** The least error a coarse tile counts (columns): the silhouettes' own, so a tile is never coarser where they would show more. */
+const TILE_ERROR_FLOOR = 0.5;
+/** (Tiles 1) Bytes of far geometry kept (silhouettes and coarse tiles) before the least recently drawn go. */
+const TILE_BUDGET = 48 * 1024 * 1024;
 /** (Platform 31) On the big world no ink line is drawn thinner than this (CSS pixels): it fades instead. */
 const INK_MIN_PX = 0.8;
-
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
@@ -964,177 +976,79 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const full = new Set<string>();
   /** (Platform 21) `terrain`: the terrain layer's hash its strips are built at (null when not built in strips). */
   let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[]; terrain: number | null } | null = null;
-  const farPools = new Map<string, PoolMesh>();
-  const farHashes = new Map<string, number>();
   /**
-   * (Platform 21) The land silhouettes' own hashes: a chunk's land is drawn again only when its land changed, not
-   * whenever a piece in it did (a far district worked out after the start brings its pieces, not new land). And
-   * each chunk's land hash, kept while the island is the same object (one walk over the chart a land edit, not
-   * one every time the town is set).
+   * (Platform 21) Each chunk's land hash, kept while the island is the same object (one walk over the chart a land
+   * edit, not one every time the town is set).
    */
-  const farLandHashes = new Map<string, number>();
   const landHashOf = { terrain: null as Terrain | null, by: new Map<string, number>() };
-  /** (Platform 21) Far pools drawn into since syncShape last packed them (VertexPool.fit). */
-  const farFilled = new Set<PoolMesh>();
-  /** (Platform 31) The chunks holding a big piece (BIG cells or more: the wonders): never drawn from a coarse tile. */
-  const bigChunks = new Set<string>();
   /** The plan's structures by chunk, as of the last syncShape (streaming only). */
   let byChunk = new Map<string, Structure[]>();
   let focusAt: [number, number] | null = null;
   /** (Platform 24) Chunks brought in, sent back, and built at once after a jump (the view's stats: `stream:*`). */
   const streamCount = { in: 0, back: 0, snap: 0, jumps: 0 };
   if (streaming) for (const p of chunkPools.values()) p.held = true;
-  // (World 06.) Silhouettes share a pool a FAR_TILE × FAR_TILE square of chunks: one pool a chunk was one draw a
-  // chunk in every pass (the view, the grounding picture, the eye), 4096 of them on the 1024 chart.
-  const farTileOf = (k: string): string => {
-    const [cx, cz] = k.split(':').map(Number) as [number, number];
-    return `${Math.floor(cx / FAR_TILE)}:${Math.floor(cz / FAR_TILE)}`;
-  };
-  const farPool = (k: string): PoolMesh => {
-    const t = farTileOf(k);
-    let p = farPools.get(t);
+
+  // ── (Tiles 1) the far world as a quadtree of tiles (./tiles, docs/performance/05-quadtree-tiles.md) ──────────
+  // Level 0 is a chunk: full 3D when the stream has it (streamPlan, unchanged), else its silhouette (silhouetteOf +
+  // farTerrain) in its page's pool. A page (4 × 4 chunks, World 06's far pool) is one draw call either way: its
+  // chunks' silhouettes, or its own coarse mesh. A block (16 × 16 chunks) is a coarser mesh, always built. Each frame
+  // `selectTiles` picks a cut by screen-space error: a page stays drawn until all of its visible chunks can show, and
+  // its chunks until it is built. What the cut is missing is built a few a frame (`stepTiles`), nearest and coarsest
+  // first; a tile built from an old picture keeps drawing until its rebuild is in.
+  const tree = new Quadtree([BLOCK, PAGE, 0], CHUNKS_X, CHUNKS_Z, SEA_Y - 1, SEA_Y + 24);
+  const tiles = new TileCache(tree.total, (k) => tree.index(k), tree.keys);
+  const pagesX = tree.countX(1), pagesZ = tree.countZ(1), blocksX = tree.countX(0), blocksZ = tree.countZ(0);
+  const pageOf = (cx: number, cz: number): number => (cz >> PAGE) * pagesX + (cx >> PAGE);
+  /** Per page: its chunks' silhouettes (as World 06's far pools), and its coarse mesh. Per block: its mesh. Made when first needed. */
+  const finePools: (PoolMesh | null)[] = new Array(pagesX * pagesZ).fill(null);
+  const coarsePools: (PoolMesh | null)[] = new Array(pagesX * pagesZ).fill(null);
+  const blockPools: (PoolMesh | null)[] = new Array(blocksX * blocksZ).fill(null);
+  const tilePool = (list: (PoolMesh | null)[], i: number): PoolMesh => {
+    let p = list[i];
     if (!p) {
-      p = addPool(true);
-      farPools.set(t, p);
+      p = list[i] = addPool(true);
+      p.off = true;
       allPools.push(p);
       // (Platform 31) One made while at an eye wears the eye's materials, as the others were dressed (it drew nothing).
       dressPool(p);
     }
     return p;
   };
-  /** A chunk's silhouette taken down (its pool freed when it held no other chunk's). */
+  /** Chunks full (or coming in) under each page and block: such a tile is never drawn itself. */
+  const fullInPage = new Int32Array(pagesX * pagesZ), fullInBlock = new Int32Array(blocksX * blocksZ);
+  const countFull = (k: string, d: number): void => {
+    const c = chunkByKey.get(k);
+    if (!c) return;
+    fullInPage[pageOf(c.cx, c.cz)]! += d;
+    fullInBlock[(c.cz >> BLOCK) * blocksX + (c.cx >> BLOCK)]! += d;
+    tileStates++;
+  };
+  /** (Tiles 1) Goes up when a chunk goes full or whole, or back (with the cache's version: what the cut reads). */
+  let tileStates = 0;
+  /** Each chunk's silhouette hash and land hash as drawn (NaN: not drawn), and as the town is now. */
+  const silDrawn = new Float64Array(CHUNKS_X * CHUNKS_Z).fill(NaN), landDrawn = new Float64Array(CHUNKS_X * CHUNKS_Z).fill(NaN);
+  const silNow = new Float64Array(CHUNKS_X * CHUNKS_Z).fill(NaN), landNow = new Float64Array(CHUNKS_X * CHUNKS_Z).fill(NaN);
+  /** A chunk drawn whole in full 3D (no silhouette needed). */
+  const wholeAt = new Uint8Array(CHUNKS_X * CHUNKS_Z);
+  /** What the cut draws this frame (by page and block), and last frame's (a change redraws the grounding picture). */
+  const pageFine = new Uint8Array(pagesX * pagesZ), pageCoarse = new Uint8Array(pagesX * pagesZ), blockOn = new Uint8Array(blocksX * blocksZ);
+  let tileFrame = 0, tilesSwapped = false;
+  /** (Tiles 1) Counters for the view's stats (`tiles:*`). */
+  const tileCount = { built: 0, coarse: 0, blocks: 0, swaps: 0, holes: 0, cuts: 0, selectMs: 0, selectMax: 0, buildMax: 0 };
+  const ci = (c: Chunk): number => c.cz * CHUNKS_X + c.cx;
+  /** A chunk's silhouette taken down (it is whole in full 3D now, or the cache let it go). */
   const dropFar = (k: string): void => {
-    const p = farPools.get(farTileOf(k));
-    if (!p) return;
-    p.pool.remove(`f:s:${k}`);
-    p.pool.remove(`f:t:${k}`);
-    if (p.pool.entries.size === 0) p.pool.release();
-  };
-  // ── (Platform 31) the far world's coarser tiles (./tiles.ts) ──────────────────────────────────────────────
-  /** Each coarse tile's pool and what it was built from (its chunks' silhouette hashes): `${level}:${tx}:${tz}`. */
-  const tilePools = new Map<string, { pool: PoolMesh; hash: number }>();
-  /** The tiles shown at a coarser level last frame (for the hysteresis), by key. */
-  const tileShown = new Set<string>();
-  const tileShare = new FrameShare(4);
-  /** A far pool's tile key → its first chunk's, as `covered` keys them. */
-  const farFirst = new Map<string, string>();
-  let tilesOn = false;
-  /** Tile keys of a level, row by row, with each one's chunks (by key) and its square. */
-  const tileGrid = LEVELS.map((lv, li) => {
-    const n = Math.ceil(SIZE_X / lv.size), m = Math.ceil(SIZE_Z / lv.size);
-    const out: { key: string; li: number; x0: number; z0: number; chunks: string[] }[] = [];
-    for (let tz = 0; tz < m; tz++)
-      for (let tx = 0; tx < n; tx++) {
-        const x0 = tx * lv.size, z0 = tz * lv.size;
-        const chunks: string[] = [];
-        for (let cz = Math.floor(z0 / CHUNK); cz * CHUNK < Math.min(SIZE_Z, z0 + lv.size); cz++) for (let cx = Math.floor(x0 / CHUNK); cx * CHUNK < Math.min(SIZE_X, x0 + lv.size); cx++) chunks.push(`${cx}:${cz}`);
-        out.push({ key: `${li}:${tx}:${tz}`, li, x0, z0, chunks });
-      }
-    return out;
-  });
-  /** What a coarse tile is drawn from: its chunks' silhouettes (0 while one has none: not ready). */
-  const tileHash = (t: { chunks: string[] }): number => {
-    let h = hashCombine(styleVersion(), t.chunks.length);
-    for (const k of t.chunks) {
-      // (A wonder or any big piece keeps its own drawing: a tile would make a block of it.)
-      if (full.has(k) || bigChunks.has(k)) return 0;
-      const f = farHashes.get(k);
-      if (f === undefined) return 0;
-      h = hashCombine(h, f);
+    const c = chunkByKey.get(k);
+    if (!c) return;
+    const p = finePools[pageOf(c.cx, c.cz)];
+    if (p) {
+      p.pool.remove(`f:s:${k}`);
+      p.pool.remove(`f:t:${k}`);
+      if (p.pool.entries.size === 0) p.pool.release();
     }
-    return h || 1;
-  };
-  /** Builds (or builds again) one coarse tile from the shape as it is now. */
-  const buildTile = (t: { key: string; li: number; x0: number; z0: number; chunks: string[] }, hash: number, next: ShapePlan): void => {
-    const seen = new Set<StructureId>();
-    const list: Structure[] = [];
-    for (const k of t.chunks)
-      for (const st of byChunk.get(k) ?? []) {
-        if (seen.has(st.id)) continue;
-        seen.add(st.id);
-        list.push(st);
-      }
-    const m = tileMesh(next.terrain, t.x0, t.z0, LEVELS[t.li]!, list, t.chunks.map((k) => chunkByKey.get(k)!));
-    let e = tilePools.get(t.key);
-    if (!e) {
-      const pool = addPool(true);
-      allPools.push(pool);
-      // (Made at an eye: in the materials worn there, as every other pool was dressed when the eye began.)
-      dressPool(pool);
-      e = { pool, hash: 0 };
-      tilePools.set(t.key, e);
-    }
-    e.pool.pool.put(`t:l:${t.key}`, hash, m.land, 0);
-    e.pool.pool.put(`t:s:${t.key}`, hash, m.pieces, 0);
-    e.pool.coarse = true;
-    e.hash = hash;
-  };
-  /**
-   * Each frame at an eye (the helm, fly mode): every part of the far world is drawn at the coarsest level its distance
-   * allows (LEVELS: the coarsest first, then its quarters), and the finer pools under a coarse tile drawn are kept out
-   * of sight. A tile not yet built, or built from silhouettes that changed since, is built in the frame's spare time
-   * (nearest first) and its finer pools draw it meanwhile. Elsewhere (the builder's view) none is used.
-   */
-  const chooseTiles = (next: ShapePlan | null): void => {
-    const eye = eyePose && streaming && next ? eyePose.eye : null;
-    if (!eye) {
-      if (tilesOn) {
-        tilesOn = false;
-        for (const p of farPools.values()) p.coarse = false;
-        for (const e of tilePools.values()) e.pool.coarse = true;
-        tileShown.clear();
-      }
-      return;
-    }
-    tilesOn = true;
-    const ex = eye[0], ey = Math.max(0, eye[1] - SEA_Y), ez = eye[2];
-    const dist = (x0: number, z0: number, size: number): number => {
-      const dx = Math.max(x0 - ex, 0, ex - (x0 + size)), dz = Math.max(z0 - ez, 0, ez - (z0 + size));
-      return Math.hypot(dx, dz, ey);
-    };
-    /** Far tiles (by their FAR_TILE key) a coarser tile draws this frame. */
-    const covered = new Set<string>();
-    const due: { t: (typeof tileGrid)[number][number]; hash: number; d: number }[] = [];
-    const shown = new Set<string>();
-    // Coarsest first: a tile drawn there takes its whole square; the finer levels look only at what is left.
-    for (let li = LEVELS.length - 1; li >= 0; li--) {
-      const lv = LEVELS[li]!;
-      for (const t of tileGrid[li]!) {
-        const e = tilePools.get(t.key);
-        const d = dist(t.x0, t.z0, lv.size);
-        const want = d >= lv.from * (tileShown.has(t.key) ? LEVEL_HYSTERESIS : 1) && !covered.has(`c:${t.chunks[0]}`);
-        if (!want) {
-          if (e) e.pool.coarse = true;
-          continue;
-        }
-        const hash = tileHash(t);
-        if (hash !== 0 && (!e || e.hash !== hash)) due.push({ t, hash, d });
-        if (!e || e.hash === 0 || hash === 0) continue;
-        // (A tile built from silhouettes since changed is still drawn until it is built again.)
-        e.pool.coarse = false;
-        shown.add(t.key);
-        for (const k of t.chunks) covered.add(`c:${k}`);
-      }
-    }
-    tileShown.clear();
-    for (const k of shown) tileShown.add(k);
-    for (const [t, p] of farPools) {
-      let c = farFirst.get(t);
-      if (c === undefined) {
-        const [tx, tz] = t.split(':').map(Number) as [number, number];
-        farFirst.set(t, (c = `c:${tx * FAR_TILE}:${tz * FAR_TILE}`));
-      }
-      p.coarse = covered.has(c);
-    }
-    if (due.length === 0 || !next) return;
-    const ms = tileShare.budget();
-    if (ms <= 0) return;
-    const t0 = performance.now();
-    due.sort((a, b) => a.d - b.d);
-    for (const { t, hash } of due) {
-      buildTile(t, hash, next);
-      if (performance.now() - t0 >= ms) break;
-    }
+    silDrawn[ci(c)] = NaN;
+    landDrawn[ci(c)] = NaN;
+    tiles.drop(tileKey(0, c.cx, c.cz));
   };
   // The debug handle on the moving things' pool (tools): vertices drawn, and how many of them are retired.
   (globalThis as { __lcMovers?: { count: number; garbage: number } }).__lcMovers = movers.pool;
@@ -1359,17 +1273,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       p.pool.clear();
       p.held = streaming;
     }
-    for (const p of farPools.values()) p.pool.release();
-    // (Platform 31) The coarse tiles go with the silhouettes they were made from.
-    for (const e of tilePools.values()) {
-      e.pool.pool.release();
-      e.hash = 0;
-      e.pool.coarse = true;
-    }
-    tileShown.clear();
+    for (const list of [finePools, coarsePools, blockPools]) for (const p of list) p?.pool.release();
+    for (const k of tree.keys) tiles.drop(k);
     full.clear();
-    farHashes.clear();
-    farLandHashes.clear();
+    fullInPage.fill(0);
+    fullInBlock.fill(0);
+    wholeAt.fill(0);
+    silDrawn.fill(NaN);
+    landDrawn.fill(NaN);
     arriving = null;
     focusAt = null;
     for (const d of structures.values()) {
@@ -1509,13 +1420,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const [id, d] of structures) if (!next.structures.has(id)) dropStructure(id, d);
     if (streaming) {
       byChunk = new Map();
-      bigChunks.clear();
       for (const s of next.structures.values()) {
         const k = structureChunk(s);
         let list = byChunk.get(k);
         if (!list) byChunk.set(k, (list = []));
         list.push(s);
-        if (s.cells.length >= BIG) bigChunks.add(k);
       }
     }
     const changed = new Map<StructureId, Structure>();
@@ -1551,34 +1460,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const spreadMs = spread === true && budget ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
     pending = new Set(spreadMs > 0 ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
-    if (streaming) {
-      // (Platform 23) A spread sync (a far district worked out while she sails) leaves the silhouettes to draw again
-      // to stepFar, a few a frame; the others (the start, an edit) draw them now.
-      // (Platform 31, Derek's notes M2: the home island first) The very first sync with a reach asked for (farFirst: a
-      // new or saved Empire under its mist, not the survey) draws the silhouettes within it now and the rest of the
-      // chart after the first frame, nearest first, in the frame's spare time (stepFar): what lies under the cloud
-      // was 140 ms and 56 MB sent to the card before anything showed.
-      const first = farFirstReach !== null && farHashes.size === 0 && spread !== true;
-      const [fx, fz] = first ? focusPoint() : [0, 0];
-      const later: [Chunk, number][] = [];
-      for (const chunk of chunkList) {
-        if (full.has(chunkKey(chunk)) && arriving?.chunk !== chunk) continue;
-        const d = first ? chunkDistance(chunk, fx, fz) : 0;
-        if (first && d > farFirstReach!) later.push([chunk, d]);
-        // (One still waiting from the first sync stays waiting: an edit does not draw the rest of the chart at once.)
-        else syncFar(chunk, next, spread !== true && !farDue.has(chunkKey(chunk)));
-      }
-      if (later.length) {
-        later.sort((a, b) => a[1] - b[1]);
-        for (const [chunk] of later) syncFar(chunk, next, false);
-      }
-      fitFar();
-    }
-  };
-  /** (Platform 21) The silhouettes drawn again are packed tight: a far pool is filled once and kept. */
-  const fitFar = (): void => {
-    for (const p of farFilled) p.pool.fit();
-    farFilled.clear();
+    // (Tiles 1) The start and an edit draw the chunks' silhouettes now, as before; a spread sync (a far district worked
+    // out while she sails, Platform 23) and the coarse tiles mark what changed stale: each keeps drawing until its
+    // rebuild is in, a few a frame (stepTiles). The blocks, the root, are built now if they are not.
+    if (streaming) staleTiles(next, spread !== true);
   };
   /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
   const dropStructure = (id: StructureId, d: DrawnStructure): void => {
@@ -1628,28 +1513,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const hideAnchors = (d: { anchors: Record<string, Mat4Like> }): void => {
     for (const id in d.anchors) anchorFrames.delete(id);
   };
-  /** Draws a chunk's silhouette again if what it is drawn from changed. */
-  /** (Platform 31) The reach (columns) the first sync draws silhouettes in at once, or null: all (view.farFirst). */
-  let farFirstReach: number | null = null;
-  /** (Platform 23) Far chunks whose silhouettes are to be drawn again (a spread sync's), in the frame's spare time. */
-  const farDue = new Map<string, Chunk>();
-  /** Draws the due silhouettes (farDue) within the frame's share, from the shape as it is now. */
-  const stepFar = (): void => {
-    if (farDue.size === 0 || !shape) return;
-    const ms = farShare.budget();
-    if (ms <= 0) return;
-    const t0 = performance.now();
-    for (const [k, chunk] of farDue) {
-      farDue.delete(k);
-      if (!full.has(k) || arriving?.chunk === chunk) syncFar(chunk, shape);
-      if (performance.now() - t0 >= ms) break;
-    }
-    fitFar();
+  /** (Platform 21) Far pools drawn into since they were last packed (VertexPool.fit). */
+  const farFilled = new Set<PoolMesh>();
+  /** (Platform 21) The silhouettes drawn again are packed tight: a far pool is filled once and kept. */
+  const fitFar = (): void => {
+    for (const p of farFilled) p.pool.fit();
+    farFilled.clear();
   };
-  /** `now` false: only marks it due (farDue) if its silhouette or land would change. */
-  const syncFar = (chunk: Chunk, next: ShapePlan, now = true): void => {
+  /** (Platform 21) A chunk's silhouette and land hashes as the town is now (silNow, landNow). */
+  const hashChunk = (chunk: Chunk, next: ShapePlan): void => {
     const k = chunkKey(chunk);
-    const list = byChunk.get(k) ?? [];
     if (landHashOf.terrain !== next.terrain) {
       landHashOf.terrain = next.terrain;
       landHashOf.by.clear();
@@ -1657,25 +1530,120 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     let land = landHashOf.by.get(k);
     if (land === undefined) landHashOf.by.set(k, (land = farLandHash(chunk, next.terrain)));
     const style = styleVersion();
-    const hash = farHash(chunk, list, next.terrain, style, land);
-    const landHash = hashCombine(style, land);
-    if (!now) {
-      if (farHashes.get(k) !== hash || farLandHashes.get(k) !== landHash) farDue.set(k, chunk);
+    silNow[ci(chunk)] = farHash(chunk, byChunk.get(k) ?? [], next.terrain, style, land);
+    landNow[ci(chunk)] = hashCombine(style, land);
+  };
+  /** A page's or block's content hash: its chunks' (NaN until they are hashed). */
+  const tileHash = (key: number): number => {
+    const L = tileLevel(key), s = 1 << L;
+    let h = hashCombine(0x7173, L, tileX(key), tileY(key));
+    for (let cz = tileY(key) * s; cz < Math.min(CHUNKS_Z, tileY(key) * s + s); cz++)
+      for (let cx = tileX(key) * s; cx < Math.min(CHUNKS_X, tileX(key) * s + s); cx++) h = hashCombine(h, silNow[cz * CHUNKS_X + cx]!);
+    return h;
+  };
+  /**
+   * (Tiles 1) Every chunk hashed as the town is now. `now`: the silhouettes drawn again at once (as syncFar always did
+   * at the start and after an edit); else those drawn from an old picture are marked stale. The coarse tiles from an
+   * old picture are marked stale; the blocks are built if they are not.
+   */
+  const staleTiles = (next: ShapePlan, now: boolean): void => {
+    for (const chunk of chunkList) {
+      const i = ci(chunk);
+      if (now && (!wholeAt[i] || arriving?.chunk === chunk)) {
+        syncFar(chunk, next);
+        continue;
+      }
+      hashChunk(chunk, next);
+      if (Number.isNaN(silDrawn[i]!)) continue;
+      if (silDrawn[i] !== silNow[i] || landDrawn[i] !== landNow[i]) tiles.stale(tileKey(0, chunk.cx, chunk.cz));
+    }
+    for (let i = 0; i < tree.total; i++) {
+      const k = tree.keys[i]!;
+      if (tileLevel(k) === 0 || !tiles.ready(k)) continue;
+      if (tiles.hash[i] !== tileHash(k)) tiles.stale(k);
+    }
+    for (let by = 0; by < blocksZ; by++) for (let bx = 0; bx < blocksX; bx++) if (!tiles.ready(tileKey(BLOCK, bx, by))) buildTile(tileKey(BLOCK, bx, by), next);
+    fitFar();
+  };
+  /** The structures standing in a tile's chunks. */
+  const structuresIn = (key: number): Structure[] => {
+    const out: Structure[] = [];
+    const s = 1 << tileLevel(key);
+    for (let cz = tileY(key) * s; cz < Math.min(CHUNKS_Z, tileY(key) * s + s); cz++)
+      for (let cx = tileX(key) * s; cx < Math.min(CHUNKS_X, tileX(key) * s + s); cx++) for (const st of byChunk.get(`${cx}:${cz}`) ?? []) out.push(st);
+    return out;
+  };
+  /** (Tiles 1) Builds (or builds again) one tile from the town as it is now. */
+  const buildTile = (key: number, next: ShapePlan): void => {
+    const L = tileLevel(key), x = tileX(key), y = tileY(key);
+    if (L === 0) {
+      const chunk = chunkByKey.get(`${x}:${y}`);
+      // Whole in full 3D: nothing to build (and nothing kept).
+      if (chunk && !wholeAt[ci(chunk)]) syncFar(chunk, next);
       return;
     }
-    farDue.delete(k);
-    if (farHashes.get(k) !== hash) {
-      farHashes.set(k, hash);
-      const p = farPool(k);
-      p.pool.put(`f:s:${k}`, hash, silhouetteOf(list, next.terrain), 0);
-      farFilled.add(p);
+    const side = CHUNK << L, step = L === BLOCK ? BLOCK_STEP : PAGE_STEP;
+    const t = coarseTile(x * side, y * side, side, step, next.terrain, structuresIn(key));
+    const p = tilePool(L === BLOCK ? blockPools : coarsePools, L === BLOCK ? y * blocksX + x : y * pagesX + x);
+    const hash = tileHash(key);
+    p.pool.put('t', hash, t.mesh, 0);
+    p.pool.fit();
+    tiles.set(key, p.pool.count * VERTEX_BYTES, hash, t.error);
+    tileCount.built++;
+    if (L === BLOCK) tileCount.blocks++;
+    else tileCount.coarse++;
+  };
+  /** Draws a chunk's silhouette (and its land) again if what it is drawn from changed, into its page's pool. */
+  const syncFar = (chunk: Chunk, next: ShapePlan): void => {
+    const k = chunkKey(chunk), i = ci(chunk);
+    hashChunk(chunk, next);
+    const p = tilePool(finePools, pageOf(chunk.cx, chunk.cz));
+    let filled = false;
+    if (silDrawn[i] !== silNow[i]) {
+      silDrawn[i] = silNow[i]!;
+      p.pool.put(`f:s:${k}`, silNow[i]!, silhouetteOf(byChunk.get(k) ?? [], next.terrain), 0);
+      filled = true;
     }
-    if (farLandHashes.get(k) !== landHash) {
-      farLandHashes.set(k, landHash);
-      const p = farPool(k);
-      p.pool.put(`f:t:${k}`, landHash, farTerrain(chunk, next.terrain), 0);
-      farFilled.add(p);
+    if (landDrawn[i] !== landNow[i]) {
+      landDrawn[i] = landNow[i]!;
+      p.pool.put(`f:t:${k}`, landNow[i]!, farTerrain(chunk, next.terrain), 0);
+      filled = true;
     }
+    if (filled) farFilled.add(p);
+    const s = p.pool.entries.get(`f:s:${k}`), l = p.pool.entries.get(`f:t:${k}`);
+    tiles.set(tileKey(0, chunk.cx, chunk.cz), ((s?.count ?? 0) + (l?.count ?? 0)) * VERTEX_BYTES, hashCombine(silNow[i]!, landNow[i]!), 0);
+    if (filled) tileCount.built++;
+  };
+  /** (Tiles 1) A page about to show full chunks has every chunk's silhouette at once (what the old far pools always had). */
+  const ensureFine = (chunk: Chunk, next: ShapePlan): void => {
+    const px = chunk.cx >> PAGE, pz = chunk.cz >> PAGE;
+    for (let cz = pz << PAGE; cz < Math.min(CHUNKS_Z, (pz + 1) << PAGE); cz++)
+      for (let cx = px << PAGE; cx < Math.min(CHUNKS_X, (px + 1) << PAGE); cx++) {
+        const i = cz * CHUNKS_X + cx;
+        if (!wholeAt[i] && (Number.isNaN(silDrawn[i]!) || !tiles.ready(tileKey(0, cx, cz)))) syncFar(chunkList[i]!, next);
+      }
+    fitFar();
+  };
+  /** (Tiles 1) Builds what the last cut asked for, most wanted first, within the frame's share. */
+  const stepTiles = (): void => {
+    if (!shape || tree.wantedCount === 0) return;
+    const ms = farShare.budget();
+    if (ms <= 0) return;
+    const t0 = performance.now();
+    for (let k = tree.takeBest(); k >= 0; k = tree.takeBest()) {
+      if (!tiles.ready(k) || tiles.isStale(k)) buildTile(k, shape);
+      if (performance.now() - t0 >= ms) break;
+    }
+    fitFar();
+    tileCount.buildMax = Math.max(tileCount.buildMax, performance.now() - t0);
+    // (The rest wait for a later frame: the cut asks again whenever what it reads changed, a build included.)
+    tiles.evict(TILE_BUDGET, tileFrame, evictTile, (k) => tileLevel(k) === BLOCK);
+  };
+  /** The cache let a tile go: its geometry freed. */
+  const evictTile = (key: number): void => {
+    const L = tileLevel(key), x = tileX(key), y = tileY(key);
+    if (L === 0) dropFar(`${x}:${y}`);
+    else if (L === PAGE) coarsePools[y * pagesX + x]?.pool.release();
   };
   /** A full chunk goes back to its silhouette: its structures (but the big ones) and layers are taken down, its memory freed. */
   const sendBack = (chunk: Chunk, next: ShapePlan): void => {
@@ -1697,9 +1665,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (p.pool.entries.size === 0) p.pool.release();
     p.held = true;
     forgetTerrainChunk(chunk);
-    full.delete(k);
+    if (full.delete(k)) countFull(k, -1);
+    wholeAt[ci(chunk)] = 0;
+    tileStates++;
     if (arriving?.chunk === chunk) arriving = null;
+    // Its silhouette at once: the full chunk's geometry is gone this frame.
     syncFar(chunk, next);
+    fitFar();
   };
   /** What of an arriving chunk is still to build. */
   const toBuild = (k: string): StructureId[] =>
@@ -1710,6 +1682,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   const bringIn = (chunk: Chunk, next: ShapePlan): void => {
     const k = chunkKey(chunk);
+    // (Tiles 1) Its page shows its chunks from now on (a page with a full chunk under it is never drawn coarse): every
+    // silhouette of it is there before it does.
+    ensureFine(chunk, next);
+    if (!full.has(k)) countFull(k, 1);
     full.add(k);
     streamCount.in++;
     chunkPools.get(k)!.held = true;
@@ -1762,10 +1738,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     chunkPools.get(k)!.held = false;
     // (Platform 21) Built in strips and pieces, its pool grew a half at a time: packed tight once whole.
     chunkPools.get(k)!.pool.fit();
+    wholeAt[ci(a.chunk)] = 1;
+    tileStates++;
     dropFar(k);
-    farHashes.delete(k);
-    farLandHashes.delete(k);
-    farDue.delete(k);
     return true;
   };
   /** Where the stream centres: a little ahead of an eye, or the middle of the builder's view. */
@@ -1941,7 +1916,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const k = chunkKey(arriving.chunk);
         if (stepArrival(next, streamShare.budget(performance.now()))) followChunks([k]);
       }
-      stepFar();
+      stepTiles();
       return;
     }
     // (Coming down from the map the view eases back to the ground it left: the stream goes there, not along the way.)
@@ -1955,9 +1930,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Platform 31) Zoomed out in the builder's view the world is drawn from its tiles (the silhouettes): no chunk is
     // brought in in full for it, those full already stay until they are far; zooming back in brings them in.
     if (tiledNow()) plan.enter.length = 0;
-    // (Platform 31) A chunk near the view whose silhouette still waits (the chart's far ones are drawn after the first
-    // frame, farFirst, round where the view began) has it drawn now: the land never shows a hole while it comes in.
-    if (farDue.size > 0) for (const c of plan.enter) if (farDue.has(chunkKey(c))) syncFar(c, next);
     const changed: string[] = [];
     // (Platform 24) A few milliseconds of sending back a frame (at least one): after a long move the far chunks went
     // back all in one frame. The rest stay full a frame or two longer.
@@ -2000,7 +1972,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!stepArrival(next, streamMs - (performance.now() - t0))) break;
       changed.push(k);
     }
-    stepFar();
+    stepTiles();
     if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
     followChunks(changed);
   };
@@ -2719,9 +2691,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     tiled() {
       return tiledNow();
     },
-    farFirst(reach) {
-      farFirstReach = reach;
-    },
     streamFocus() {
       // (Platform 24) The dressing follows the stream: zooming the map out took every district near the view out
       // of its reach and dressed the chart's middle, and the way down dressed them all again.
@@ -3221,9 +3190,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         slotTex.needsUpdate = true;
       }
       veil();
-      chooseTiles(shape);
+      selectTiles();
       let overlay = false;
-      let rebuilt = false;
+      let rebuilt = tilesSwapped;
+      tilesSwapped = false;
       for (const p of allPools) {
         const changed = p.sync();
         if (p !== movers && p !== haze) rebuilt ||= changed;
@@ -3450,8 +3420,23 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Platform 22) Each kind of pool's room and use, under `pool:<kind>:cap` and `pool:<kind>:used` (vertices).
       const kindOf = new Map<PoolMesh, string>([[dynamic, 'dynamic'], [movers, 'movers'], [haze, 'haze']]);
       for (const p of chunkPools.values()) kindOf.set(p, 'chunk');
-      for (const p of farPools.values()) kindOf.set(p, 'far');
-      for (const e of tilePools.values()) kindOf.set(e.pool, 'tile');
+      for (const p of finePools) if (p) kindOf.set(p, 'far');
+      for (const p of coarsePools) if (p) kindOf.set(p, 'coarse');
+      for (const p of blockPools) if (p) kindOf.set(p, 'block');
+      by['tiles:built'] = tileCount.built;
+      by['tiles:coarse'] = tileCount.coarse;
+      by['tiles:blocks'] = tileCount.blocks;
+      by['tiles:swaps'] = tileCount.swaps;
+      by['tiles:cuts'] = tileCount.cuts;
+      by['tiles:holes'] = tileCount.holes;
+      by['tiles:evicted'] = tiles.evictions;
+      by['tiles:heldKB'] = Math.round(tiles.held / 1024);
+      by['tiles:drawn'] = tree.drawnCount;
+      by['tiles:selectMs'] = tileCount.selectMs;
+      // (The longest cut and the longest frame's tile building since the last look.)
+      by['tiles:selectMax'] = tileCount.selectMax;
+      by['tiles:buildMax'] = tileCount.buildMax;
+      tileCount.selectMax = tileCount.buildMax = 0;
       by['pool:chunk:fits'] = stillFits;
       by['stream:in'] = streamCount.in;
       by['stream:back'] = streamCount.back;
@@ -3568,29 +3553,132 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const c = Math.max(0, Math.floor(z0 / CHUNK)), d = Math.min(CHUNKS_Z - 1, Math.floor(z1 / CHUNK));
     for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) out[z * CHUNKS_X + x] = 1;
   }
-  /** Each chunk's pool, by chunk index (allChunks' order), and each far tile's pool with its chunks' indices. */
+  /** Each chunk's pool, by chunk index (allChunks' order). */
   const chunkPoolAt = [...chunkPools.values()];
   const veilShown = new Uint8Array(CHUNKS_X * CHUNKS_Z);
+  /** (Tiles 1) The veil is on this frame (the far tiles' visibility reads veilShown: ./tiles/quadtree.ts TileSource). */
+  let veilOn = false;
+  /** Per page and block: any chunk of it shows through the mist this frame. */
+  const pageShown = new Uint8Array(pagesX * pagesZ), blockShown = new Uint8Array(blocksX * blocksZ);
   function veil(): void {
     // (Home 16) And at the opening's eye (./sea-storm.ts `isFilming`): low on the water under a night's cloud, it sees the
     // cloud's bank, not the chart under it; the whole chart drawn behind it was 400 draw calls and 1.5 million triangles a frame.
     const base = streaming && ((!lens && !eyePose) || isFilming()) ? seenChunks() : null;
     if (!base) {
       for (const p of allPools) p.veiled = false;
+      veilOn = false;
       return;
     }
+    veilOn = true;
     veilShown.set(base);
     // Every ship's clearing (hers and the others'), as the shader parts the cloud round them.
     const r = Math.max(LAMP_REACH, NEAR_CLEAR) + VEIL_EDGE;
     if (lamp) markChunks(veilShown, lamp.x - r, lamp.z - r, lamp.x + r, lamp.z + r);
     for (const o of others) markChunks(veilShown, o.x - o.reach - VEIL_EDGE, o.z - o.reach - VEIL_EDGE, o.x + o.reach + VEIL_EDGE, o.z + o.reach + VEIL_EDGE);
     for (let i = 0; i < chunkPoolAt.length; i++) chunkPoolAt[i]!.veiled = veilShown[i] === 0;
-    for (const [t, p] of farPools) {
-      const [tx, tz] = t.split(':').map(Number) as [number, number];
-      let any = false;
-      for (let z = tz * FAR_TILE; z < (tz + 1) * FAR_TILE && z < CHUNKS_Z && !any; z++) for (let x = tx * FAR_TILE; x < (tx + 1) * FAR_TILE && x < CHUNKS_X; x++) if (veilShown[z * CHUNKS_X + x]) any = true;
-      p.veiled = !any;
+    // (Tiles 1) A page or block with no chunk showing is not visible to the cut (selectTiles), so it is not drawn.
+    pageShown.fill(0);
+    blockShown.fill(0);
+    let h = 0;
+    for (let cz = 0; cz < CHUNKS_Z; cz++)
+      for (let cx = 0; cx < CHUNKS_X; cx++) {
+        if (!veilShown[cz * CHUNKS_X + cx]) continue;
+        h = (Math.imul(h, 31) + cz * CHUNKS_X + cx) | 0;
+        pageShown[pageOf(cx, cz)] = 1;
+        blockShown[(cz >> BLOCK) * blocksX + (cx >> BLOCK)] = 1;
+      }
+    veilHash = h;
+  }
+  /** (Tiles 1) What the veil shows, as one number (a change runs the cut again). */
+  let veilHash = 0;
+
+  /** (Tiles 1) What the cut reads of each tile (./tiles/quadtree.ts). */
+  const tileSource: TileSource = {
+    visible: (k) => {
+      if (!veilOn) return true;
+      const L = tileLevel(k), x = tileX(k), y = tileY(k);
+      return L === 0 ? veilShown[y * CHUNKS_X + x] === 1 : L === PAGE ? pageShown[y * pagesX + x] === 1 : blockShown[y * blocksX + x] === 1;
+    },
+    ready: (k, idx) => tiles.state[idx]! >= TILE.ready || (tileLevel(k) === 0 && wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1),
+    stale: (_k, idx) => tiles.state[idx] === TILE.stale,
+    mustRefine: (k) => {
+      const L = tileLevel(k), x = tileX(k), y = tileY(k);
+      return L === PAGE ? fullInPage[y * pagesX + x]! > 0 : L === BLOCK ? fullInBlock[y * blocksX + x]! > 0 : false;
+    },
+    error: (k, idx) => {
+      const e = tiles.error[idx]!;
+      const L = tileLevel(k);
+      if (L === 0) return 0;
+      return Math.max(TILE_ERROR_FLOOR, Number.isNaN(e) ? ((L === BLOCK ? BLOCK_STEP : PAGE_STEP) - 1) * Math.SQRT2 : e);
+    },
+  };
+  const tileView: TileView = { perspective: false, x: 0, y: 0, z: 0, focal: 0, pxPerCol: 1 };
+  /** What the last cut was made from (selectTiles). */
+  const cutAt = { version: -1, states: -1, veil: -2 };
+  /**
+   * (Tiles 1) This frame's cut through the far tiles: which pages show their chunks, which their coarse mesh, which
+   * blocks are drawn. Not while the map covers the world (nothing of it is drawn, and its far zoom would coarsen all).
+   */
+  function selectTiles(): void {
+    if (!streaming || !shape) return;
+    if (chartingNow() && mapSw.on) return;
+    const t0 = performance.now();
+    const persp = lens !== null;
+    const x = lens ? lens.eye[0] : shown.target[0], y = lens ? lens.eye[1] : 0, z = lens ? lens.eye[2] : shown.target[2];
+    const focal = lens ? lens.focal : 0, px = lens ? 0 : height / (2 * frame.halfH);
+    // The cut is the same while nothing it reads moved: the tiles' states, the veil, and the view (an eye a couple of
+    // columns along, a zoom by a hundredth, changes no tile's error by more than the hysteresis would hide). The
+    // orthographic view's error is the same over the whole chart, so panning it alone needs no new cut.
+    const v = tileView;
+    const same =
+      cutAt.version === tiles.version && cutAt.states === tileStates && cutAt.veil === (veilOn ? veilHash : -1) && v.perspective === persp &&
+      (persp ? Math.hypot(v.x - x, v.y - y, v.z - z) < 2 && Math.abs(v.focal - focal) <= v.focal * 0.01 : Math.abs(v.pxPerCol - px) <= v.pxPerCol * 0.01);
+    if (same) return;
+    cutAt.version = tiles.version;
+    cutAt.states = tileStates;
+    cutAt.veil = veilOn ? veilHash : -1;
+    v.perspective = persp;
+    v.x = x;
+    v.y = y;
+    v.z = z;
+    v.focal = focal;
+    v.pxPerCol = px;
+    tree.select(tileSource, tileView);
+    tileCount.cuts++;
+    tileFrame++;
+    pageFine.fill(0);
+    pageCoarse.fill(0);
+    blockOn.fill(0);
+    for (let n = 0; n < tree.drawnCount; n++) {
+      const k = tree.drawn[n]!, L = tileLevel(k), x = tileX(k), y = tileY(k);
+      tiles.touch(k, tileFrame);
+      if (L === 0) {
+        const pg = (y >> PAGE) * pagesX + (x >> PAGE);
+        if (pageFine[pg]) continue;
+        pageFine[pg] = 1;
+      } else if (L === PAGE) pageCoarse[y * pagesX + x] = 1;
+      else blockOn[y * blocksX + x] = 1;
+      // The tiles that would stand in for it are kept too (once a page: its chunks share them).
+      for (let p = tree.parent(k); p >= 0; p = tree.parent(p)) tiles.pin(p, tileFrame);
     }
+    tileCount.holes += tree.holes;
+    const show = (list: (PoolMesh | null)[], on: Uint8Array): void => {
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (!p) continue;
+        const off = on[i] === 0;
+        if (p.off !== off) {
+          p.off = off;
+          tilesSwapped = true;
+          tileCount.swaps++;
+        }
+      }
+    };
+    show(finePools, pageFine);
+    show(coarsePools, pageCoarse);
+    show(blockPools, blockOn);
+    tileCount.selectMs = performance.now() - t0;
+    tileCount.selectMax = Math.max(tileCount.selectMax, tileCount.selectMs);
   }
 
   /** (Platform 25) A uniform's value as numbers, into `out` (a texture by its id and version). */

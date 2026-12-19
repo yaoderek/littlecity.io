@@ -4,6 +4,20 @@
 
 **Purpose.** Platform 31 §3 and its addendum ask that zooming and panning the global view (the builder's view zoomed out, the survey or fly mode high, the map) never stutter: no frame over 25 ms after the first 3 s and under 6 ms of JS a frame. The near area must keep full 3D and look identical up close. This document measures where the stutter comes from today and designs the replacement. The core is a **quadtree of tiles**: a coarse tile stays drawn until all its visible finer children are ready, so zooming and panning never leave a hole or a pop. The second piece is **meshing in a pool of workers**: the main thread only uploads, within a budget per frame. Sources are in [04-research.md](04-research.md) ("Stutter and tiles"); the order is `docs/studio/areas/platform/orders/31-only-what-is-seen-runs.md`.
 
+## Slices
+
+- T0 · design, stutter tool and baseline: [slices/tiles-T0-design.md](slices/tiles-T0-design.md)
+- T1 · quadtree core (levels 0, 2, 4 on the main thread; cut gated; 0 holes): [slices/tiles-T1-quadtree-core.md](slices/tiles-T1-quadtree-core.md)
+
+| Slice | fly JS p50 / p95 (ms) | fly tris p50 (k) | fly draws p50 | holes |
+|---|---|---|---|---|
+| base (rerun2) | 53.4 / 307 | 582 | 263 | — |
+| T1 | 44.5 / 199 | 420 | 260 | 0 |
+
+One run each, `--nodraw` on the 8-core VM; base runs vary widely (see T1 record).
+
+**Where T1 changed the design (§4), and why.** Content levels are 0, 2 and 4, not 0–2: there is no merged L1, because per-chunk silhouettes in one page pool are one draw either way. The root is the 16 L4 blocks, not an L6 mesh, which needs the image tiles. The cut has no frustum test, because the pools are culled three times already and the height pass draws the whole chart. The start and edits still build silhouettes synchronously until unit 2. The cut runs only when its inputs change. Details are in the T1 record.
+
 ## 1 · The measuring tool
 
 `tools/frame-stutter.mjs` runs the **built** game under `vite preview` on its own port (default 5401). It uses seed 7, `opening=0` and a 1280 × 793 viewport, at device pixel ratio 1 and 2. Each scenario runs on a fresh page and waits for the loader and then 8 s before measuring.
