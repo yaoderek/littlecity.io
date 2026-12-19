@@ -238,3 +238,18 @@ click, and the Fleet rows open her card; both already did and are unchanged. Lef
      the yard card's `yardRect`, `shipCard`, `shop` and `fleetSize`.
    - `src/app/lights-main.ts`: exports `roofSpot`.
    - `src/life/lights/beach.ts`: `openingFocus` takes extra points.
+
+### Follow-up 34b (2026-12-19): where ships are upgraded
+Derek could not find where ships are upgraded. The fixes, on lights/main with Platform 32 merged in:
+- **"Upgrade" replaces "Her card"** on every button that opens a ship's card: her hover card, the slip row after a
+  launch, and the Fleet rows. This is `dock.upgrade`, already in nine languages; the old `dock.her-card` key is gone.
+- **The hover card's hint** now reads "Click: take the helm · Right-click: upgrade" (`dock.hover`, nine languages).
+- **"Upgrade ships"** is a new button at the foot of the shipyard's card, first in the row, beside "Your fleet (n)" and
+  "Shop" (new line `yard.upgrade-ships`, nine languages). It opens her newest ship's card on its Ship tab. The foot row
+  can wrap onto two lines for longer languages.
+- **Missions' "Take the helm"** is listed only once a ship is afloat (`todo.ts`, with the `afloat` fact).
+- **Pictures** (built game, 1440 × 900): `.context/sea-34b/yard-card.png`, `upgrade-ships-opens.png`,
+  `hover-card.png`.
+- **Tests:** `ui/lights/guide/*` (a new case in `todo.test.ts`), `shipyard`, `ui/lights/dock*`, `ships/dock`,
+  `ships/yard-hover`, `ships/scenes/shipyard-scenes` and `src/i18n` pass. Typecheck and eslint are clean. The Free
+  digest is `78d81893…`.

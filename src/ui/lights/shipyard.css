@@ -128,4 +128,4 @@
 
 .lc-yard-grow { margin: 0 0 6px; }
 .lc-yard-grow .lc-ship-row:first-child { margin-top: 0; }
-.lc-yard-card p.lc-yard-fleet { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; border-top: 1px dashed rgba(58, 47, 42, 0.22); }
+.lc-yard-card p.lc-yard-fleet { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding-top: 6px; border-top: 1px dashed rgba(58, 47, 42, 0.22); }

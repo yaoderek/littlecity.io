@@ -48,6 +48,14 @@ describe("the logbook's To do", () => {
   });
 });
 
+describe('(Sea 34b) "Take the helm" in Missions', () => {
+  test('waits while her first ship is on the slip; listed once she is launched', () => {
+    const f = (afloat: number) => bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, seen: new Set(['sailed'] as const), yards: 1, ships: 1, afloat, yard: { part: 'shed', short: 0 } });
+    expect(todoRows(f(0)).map((r) => r.id)).not.toContain('helm');
+    expect(todoRows(f(1)).map((r) => r.id)).toContain('helm');
+  });
+});
+
 describe('the town in sight in the first fold (03b)', () => {
   test('with three or more story stops open, the town’s stop still shows', () => {
     const f = bought();

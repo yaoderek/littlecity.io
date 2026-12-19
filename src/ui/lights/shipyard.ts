@@ -14,8 +14,8 @@
 //                           it needs ("Needs a small house at the yard", with "Show me"; further on, "Needs shipyard
 //                           level 4"). Short of gold: the price shakes and says how much more ("62 more gold");
 //                         - "Grow your shipyard": only its next step, what it opens, and "Show me";
-//                         - at its foot, "Your fleet (3)" (the ship's card on Fleet) and "Shop" (her card's Shop, on the
-//                           newest ship).
+//                         - at its foot, (Sea 34b) "Upgrade ships" (the newest ship's card on its Ship tab), "Your
+//                           fleet (3)" (the ship's card on Fleet) and "Shop" (her card's Shop, on the newest ship).
 //                         Before (Sea 22–28): two rows of ships, then a five-step ladder that named the ships again, and
 //                         the card turned into one line once a ship was on the slip.
 //   a ship's card         a tap on a ship of the player's lying idle: a cog or a galleon offers "Trade with <town>"
@@ -319,6 +319,11 @@ export function createShipyardUi(o: {
   shipCard?(id: number): void;
   /** (Sea 34) "Shop" at the foot: her card's Shop, on her newest ship. Absent: no button. */
   shop?(): void;
+  /**
+   * (Sea 34b) "Upgrade ships" at the foot: her newest ship's card on its Ship tab, where the upgrades are (Derek could
+   * not find them). Absent: no button.
+   */
+  upgrade?(): void;
   /** (Sea 34) How many ships she has (the Fleet tab's rows, her first boat too), for "Your fleet (3)". */
   fleetSize?(): number;
 }): ShipyardUi {
@@ -452,7 +457,7 @@ export function createShipyardUi(o: {
       acts.push(h);
     }
     if (o.shipCard) {
-      const b = el('button', { class: 'lc-text-btn', text: dockLines.line('dock.her-card'), attrs: { type: 'button', 'data-act': 'slip-card' } });
+      const b = el('button', { class: 'lc-text-btn', text: dockLines.line('dock.upgrade'), attrs: { type: 'button', 'data-act': 'slip-card' } });
       b.addEventListener('click', () => {
         api.close();
         o.shipCard!(sl.id);
@@ -550,9 +555,20 @@ export function createShipyardUi(o: {
     } else if (moved) box.push(moved);
     return box.length ? [el('div', { class: 'lc-yard-grow', attrs: { 'data-ui': 'yard-grow' } }, box)] : [];
   };
-  /** (Sea 34) The card's foot: "Your fleet (3)" (the ship's card on Fleet) and "Shop" (her card's Shop, the newest ship). */
+  /**
+   * (Sea 34) The card's foot: (Sea 34b) "Upgrade ships" (the newest ship's card on its Ship tab), "Your fleet (3)" (the
+   * ship's card on Fleet) and "Shop" (her card's Shop, the newest ship).
+   */
   const footRow = (n: number): HTMLElement | null => {
     const out: HTMLElement[] = [];
+    if (o.upgrade && n > 0) {
+      const b = el('button', { class: 'lc-yard-fleet-link', text: yardLines.line('yard.upgrade-ships'), attrs: { type: 'button', 'data-act': 'upgrade-ships' } });
+      b.addEventListener('click', () => {
+        api.close();
+        o.upgrade!();
+      });
+      out.push(b);
+    }
     if (o.fleet) {
       const b = el('button', { class: 'lc-yard-fleet-link', text: n > 0 ? yardLines.line('yard.fleet-n', { n }) : dockLines.line('dock.your-fleet'), attrs: { type: 'button', 'data-act': 'fleet' } });
       b.addEventListener('click', () => {

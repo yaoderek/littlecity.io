@@ -26,7 +26,8 @@
 //          or "Buy" with a piece's price. Bought from her card, the piece goes straight onto her when it fits (her slot
 //          free, her kind), else into the store.
 //   Fleet  every ship of hers, one row each: her hull, her name, where she is, her three upgrades as pips, and "Take
-//          the helm" and "Her card" (the Ship tab on her).
+//          the helm" and "Upgrade" (the Ship tab on her). (Sea 34b) Every button that opens her card says "Upgrade"
+//          (it said "Her card": Derek could not find where ships are upgraded).
 //
 //   ┌──────────────────────────────┐
 //   │ Ship  Shop  Fleet          ✕ │
@@ -550,7 +551,7 @@ export function createDockUi(o: {
       });
       acts.append(h);
     }
-    const u = el('button', { class: 'lc-text-btn', text: lines.line('dock.her-card'), attrs: { type: 'button', 'data-act': 'upgrade' } });
+    const u = el('button', { class: 'lc-text-btn', text: lines.line('dock.upgrade'), attrs: { type: 'button', 'data-act': 'upgrade' } });
     u.addEventListener('click', () => showShip(s.ship));
     acts.append(u);
     return el('div', { class: 'lc-deal lc-dock-ship', attrs: { 'data-ship': String(s.ship) } }, [el('div', { class: 'lc-deal-words' }, [head, kind, ups, acts])]);
@@ -668,7 +669,7 @@ export function createDockUi(o: {
       const id = st.gear[i];
       gear.append(el('span', { class: `lc-ship-hover-slot${id ? '' : ' lc-ship-hover-empty'}`, attrs: id ? { title: gearName(id) } : {}, html: id ? gearIcon(id) : '' }));
     }
-    const btn = el('button', { class: 'lc-yard-fleet-link lc-ship-hover-open', text: lines.line('dock.her-card'), attrs: { type: 'button', 'data-act': 'her-card' } });
+    const btn = el('button', { class: 'lc-yard-fleet-link lc-ship-hover-open', text: lines.line('dock.upgrade'), attrs: { type: 'button', 'data-act': 'her-card' } });
     btn.addEventListener('click', () => {
       const who = hovering;
       if (who !== null) api.openShip(who);

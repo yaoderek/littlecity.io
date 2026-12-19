@@ -3,7 +3,7 @@
 // level that needs a bigger yard (./dock.ts). The pieces are said as what they are made of, never by their names
 // (docs/empire/glossary.md): the slip is Docks out from the shore, the timber shed a small house, the quay a dock
 // along the shore, the sail loft a tall house. (Sea 34) The yard's card: its level, its slip, each ship's two-word role,
-// what a locked ship needs, how much more gold, her fleet's count. Owner: Sea.
+// what a locked ship needs, how much more gold, her fleet's count, and "Upgrade ships". Owner: Sea.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('yard', {
@@ -43,6 +43,7 @@ export default defineLines('yard', {
     'yard.busy': 'The slip is busy: one ship at a time',
     'yard.more-gold': '{gold} more gold',
     'yard.fleet-n': 'Your fleet ({n})',
+    'yard.upgrade-ships': 'Upgrade ships',
     'yard.why-slip': 'Needs its missing Dock back',
     'yard.why-level': 'Needs shipyard level {n}',
     'yard.role-skiff': 'Fast scout',
@@ -87,6 +88,7 @@ export default defineLines('yard', {
     'yard.busy': '船台正忙：一次只造一艘',
     'yard.more-gold': '还差 {gold} 金币',
     'yard.fleet-n': '你的船队（{n}）',
+    'yard.upgrade-ships': '升级船只',
     'yard.why-slip': '要先放回缺的码头',
     'yard.why-level': '需要造船厂 {n} 级',
     'yard.role-skiff': '快速侦察',
@@ -131,6 +133,7 @@ export default defineLines('yard', {
     'yard.busy': 'La grada está ocupada: un barco a la vez',
     'yard.more-gold': 'Faltan {gold} de oro',
     'yard.fleet-n': 'Tu flota ({n})',
+    'yard.upgrade-ships': 'Mejorar barcos',
     'yard.why-slip': 'Necesita que vuelvas a poner su Muelle',
     'yard.why-level': 'Necesita astillero de nivel {n}',
     'yard.role-skiff': 'Explorador rápido',
@@ -175,6 +178,7 @@ export default defineLines('yard', {
     'yard.busy': 'La cale est occupée : un navire à la fois',
     'yard.more-gold': 'Encore {gold} or',
     'yard.fleet-n': 'Ta flotte ({n})',
+    'yard.upgrade-ships': 'Améliorer les navires',
     'yard.why-slip': 'Il faut remettre son Ponton',
     'yard.why-level': 'Il faut un chantier de niveau {n}',
     'yard.role-skiff': 'Éclaireur rapide',
@@ -219,6 +223,7 @@ export default defineLines('yard', {
     'yard.busy': 'A carreira está ocupada: um navio de cada vez',
     'yard.more-gold': 'Faltam {gold} de ouro',
     'yard.fleet-n': 'Sua frota ({n})',
+    'yard.upgrade-ships': 'Melhorar navios',
     'yard.why-slip': 'Precisa da Doca que falta',
     'yard.why-level': 'Precisa de estaleiro nível {n}',
     'yard.role-skiff': 'Batedor rápido',
@@ -263,6 +268,7 @@ export default defineLines('yard', {
     'yard.busy': '船台は使用中：一度に一隻です',
     'yard.more-gold': 'あと{gold}ゴールド',
     'yard.fleet-n': 'あなたの船団（{n}）',
+    'yard.upgrade-ships': '船を強化する',
     'yard.why-slip': '足りない桟橋を戻しましょう',
     'yard.why-level': '造船所レベル{n}がいります',
     'yard.role-skiff': '速い偵察船',
@@ -307,6 +313,7 @@ export default defineLines('yard', {
     'yard.busy': '선대가 사용 중이에요: 한 번에 한 척',
     'yard.more-gold': '{gold} 골드 더 필요',
     'yard.fleet-n': '내 함대 ({n})',
+    'yard.upgrade-ships': '배 강화',
     'yard.why-slip': '빠진 부두를 다시 놓아야 해요',
     'yard.why-level': '조선소 레벨 {n} 필요',
     'yard.role-skiff': '빠른 정찰선',
@@ -351,6 +358,7 @@ export default defineLines('yard', {
     'yard.busy': 'Die Helling ist belegt: ein Schiff nach dem anderen',
     'yard.more-gold': 'Noch {gold} Gold',
     'yard.fleet-n': 'Deine Flotte ({n})',
+    'yard.upgrade-ships': 'Schiffe verbessern',
     'yard.why-slip': 'Braucht ihren fehlenden Steg zurück',
     'yard.why-level': 'Braucht Werft-Stufe {n}',
     'yard.role-skiff': 'Schneller Späher',
@@ -395,6 +403,7 @@ export default defineLines('yard', {
     'yard.busy': 'Kızak dolu: aynı anda tek gemi',
     'yard.more-gold': '{gold} altın daha',
     'yard.fleet-n': 'Filon ({n})',
+    'yard.upgrade-ships': 'Gemileri geliştir',
     'yard.why-slip': 'Eksik İskelesi geri konmalı',
     'yard.why-level': 'Tersane seviyesi {n} gerekli',
     'yard.role-skiff': 'Hızlı keşif',

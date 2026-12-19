@@ -44,8 +44,7 @@ export default defineLines('dock', {
     'dock.fit': 'Fit',
     'dock.store': 'In store',
     'dock.to-shop': 'Buy in the Shop',
-    'dock.hover': 'Click: take the helm · Right-click: her card',
-    'dock.her-card': 'Her card',
+    'dock.hover': 'Click: take the helm · Right-click: upgrade',
     'dock.slots-full': 'Her slots are full: take one off first',
   },
   zh: {
@@ -88,8 +87,7 @@ export default defineLines('dock', {
     'dock.fit': '装上',
     'dock.store': '库存',
     'dock.to-shop': '去商店买',
-    'dock.hover': '点击：掌舵 · 右键：她的卡片',
-    'dock.her-card': '她的卡片',
+    'dock.hover': '点击：掌舵 · 右键：升级',
     'dock.slots-full': '装备位已满：先卸下一件',
   },
   es: {
@@ -132,8 +130,7 @@ export default defineLines('dock', {
     'dock.fit': 'Montar',
     'dock.store': 'En el almacén',
     'dock.to-shop': 'Compra en la tienda',
-    'dock.hover': 'Clic: tomar el timón · Clic derecho: su ficha',
-    'dock.her-card': 'Su ficha',
+    'dock.hover': 'Clic: tomar el timón · Clic derecho: mejorar',
     'dock.slots-full': 'No le quedan huecos: quita algo antes',
   },
   fr: {
@@ -176,8 +173,7 @@ export default defineLines('dock', {
     'dock.fit': 'Monter',
     'dock.store': 'En réserve',
     'dock.to-shop': 'Achetez à la boutique',
-    'dock.hover': 'Clic : prendre la barre · Clic droit : sa fiche',
-    'dock.her-card': 'Sa fiche',
+    'dock.hover': 'Clic : prendre la barre · Clic droit : améliorer',
     'dock.slots-full': 'Plus de place : retirez d’abord un objet',
   },
   pt: {
@@ -220,8 +216,7 @@ export default defineLines('dock', {
     'dock.fit': 'Instalar',
     'dock.store': 'No depósito',
     'dock.to-shop': 'Compre na loja',
-    'dock.hover': 'Clique: assumir o leme · Clique direito: a ficha dela',
-    'dock.her-card': 'A ficha dela',
+    'dock.hover': 'Clique: assumir o leme · Clique direito: melhorar',
     'dock.slots-full': 'Sem espaços livres: tire um item antes',
   },
   ja: {
@@ -264,8 +259,7 @@ export default defineLines('dock', {
     'dock.fit': '付ける',
     'dock.store': '在庫',
     'dock.to-shop': 'ショップで買う',
-    'dock.hover': 'クリック：舵をとる・右クリック：この船のカード',
-    'dock.her-card': 'この船のカード',
+    'dock.hover': 'クリック：舵をとる・右クリック：強化する',
     'dock.slots-full': '空きがない：先に一つ外す',
   },
   ko: {
@@ -308,8 +302,7 @@ export default defineLines('dock', {
     'dock.fit': '달기',
     'dock.store': '보관함',
     'dock.to-shop': '상점에서 사기',
-    'dock.hover': '클릭: 키 잡기 · 오른쪽 클릭: 이 배의 카드',
-    'dock.her-card': '이 배의 카드',
+    'dock.hover': '클릭: 키 잡기 · 오른쪽 클릭: 강화',
     'dock.slots-full': '빈 칸이 없어요: 먼저 하나 떼세요',
   },
   de: {
@@ -352,8 +345,7 @@ export default defineLines('dock', {
     'dock.fit': 'Anbringen',
     'dock.store': 'Im Lager',
     'dock.to-shop': 'Im Laden kaufen',
-    'dock.hover': 'Klick: ans Steuer · Rechtsklick: ihre Karte',
-    'dock.her-card': 'Ihre Karte',
+    'dock.hover': 'Klick: ans Steuer · Rechtsklick: verbessern',
     'dock.slots-full': 'Kein Platz frei: erst etwas abnehmen',
   },
   tr: {
@@ -396,8 +388,7 @@ export default defineLines('dock', {
     'dock.fit': 'Tak',
     'dock.store': 'Depoda',
     'dock.to-shop': 'Dükkândan al',
-    'dock.hover': 'Tık: dümene geç · Sağ tık: kartı',
-    'dock.her-card': 'Kartı',
+    'dock.hover': 'Tıkla: dümene geç · Sağ tıkla: geliştir',
     'dock.slots-full': 'Boş yer yok: önce birini sök',
   },
 });

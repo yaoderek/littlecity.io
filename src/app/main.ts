@@ -543,10 +543,11 @@ function syncJobs(): void {
         showMe: () => lightsUi.showYard?.() ?? false,
         // (Sea 34) The slip's launched ship: her card; the foot's "Shop": her card's Shop on the newest ship.
         shipCard: (id) => void dockUi?.openShip(id),
-        shop: () => {
-          const list = ships?.dockShips() ?? [];
-          const newest = list.reduce<number | 'first' | null>((a, s) => (typeof s.ship === 'number' && (a === null || a === 'first' || s.ship > a) ? s.ship : (a ?? s.ship)), null);
-          dockUi?.openShop(newest);
+        shop: () => dockUi?.openShop(newestShip()),
+        // (Sea 34b) "Upgrade ships": the newest ship's card on its Ship tab, where her upgrades are.
+        upgrade: () => {
+          const s = newestShip();
+          if (s !== null) dockUi?.openShip(s);
         },
         fleetSize: () => ships?.fleetCount() ?? 0,
       })
@@ -614,6 +615,11 @@ let nationsKey = '';
 let ships: Ships | null = null;
 let shipyardUi: ShipyardUi | null = null;
 let dockUi: DockUi | null = null;
+/** (Sea 34) Her newest ship (the highest id; the first boat if she has no other), or null: none. */
+function newestShip(): number | 'first' | null {
+  const list = ships?.dockShips() ?? [];
+  return list.reduce<number | 'first' | null>((a, s) => (typeof s.ship === 'number' && (a === null || a === 'first' || s.ship > a) ? s.ship : (a ?? s.ship)), null);
+}
 /** Every Empire card closes (the interface's, the shipyard's, the dock's); true if one was open. */
 function closeCards(): boolean {
   const a = ui?.lights?.closeAll() ?? false;
