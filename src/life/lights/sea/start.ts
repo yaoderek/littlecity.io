@@ -80,8 +80,8 @@ import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import shopRules from './shop/shop.rules';
-import { lampShare } from '@/empire/lights/sea/gear';
-import { shipKey } from '@/empire/lights/sea/upgrades';
+import { lampShare, turnShare } from '@/empire/lights/sea/gear';
+import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
 import { useSea, type SeaShow, type WreckPose } from './show';
@@ -1386,6 +1386,8 @@ export function startSea(host: SeaHost): Sea {
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
       // (Sea 30) Rough water takes a share of it too.
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
+      // (Fighting 23 §5) Her turn: a big rudder, topsails.
+      (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft));
       voyage.step(dt, wind);
       const set = met?.effect.set;
       if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {

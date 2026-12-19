@@ -8,6 +8,9 @@
 
 import { key } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
+import { atHelmOf } from '@/empire/lights/fighting/foes';
+import { holdShare } from '@/empire/lights/sea/gear';
+import { craftUpKey } from '@/empire/lights/sea/upgrades';
 
 export const FISHING = {
   /** Seconds of play a fished shoal stays thin. */
@@ -74,7 +77,8 @@ export default defineRules<FishingBag, Fishing>({
         },
         haul(id, x, z, fish) {
           if (thin(id)) return 0;
-          const gold = FISHING.gold[fish] ?? 0;
+          // (Fighting 23 §5) A big hold brings in more of it.
+          const gold = Math.round((FISHING.gold[fish] ?? 0) * holdShare(s.content.shop, craftUpKey(atHelmOf(ctx)?.craft ?? { kind: 'first', ship: null })));
           if (gold <= 0) return 0;
           bag.thin[id] = s.played + FISHING.again;
           bag.caught++;

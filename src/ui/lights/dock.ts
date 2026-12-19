@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { GEAR, GEAR_IDS, lampShare, SLOTS, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, GEAR, GEAR_FX, GEAR_IDS, hullShare, lampShare, paceShare, reloadShare, SLOTS, turnShare, type GearId, type GearKind } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, tierFor, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -142,8 +142,9 @@ const UP_WHAT: Record<Upgrade, 'dock.hull-what' | 'dock.guns-what' | 'dock.sails
 const KINDS = ['first', 'skiff', 'cog', 'pathfinder', 'frigate', 'galleon'] as const;
 /** (Sea 29) The bars' full lengths: the best of any kind, fully upgraded and fitted. */
 const MOST = {
-  hull: Math.max(...KINDS.map((k) => hullOf(k))) + UPGRADE.hull * UPGRADE_TOP,
-  speed: Math.max(...KINDS.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }),
+  hull: Math.round((Math.max(...KINDS.map((k) => hullOf(k))) + UPGRADE.hull * UPGRADE_TOP) * GEAR_FX.plating.hull),
+  // (Fighting 23 §5: with copper and topsails.)
+  speed: Math.max(...KINDS.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }) * GEAR_FX.copper * GEAR_FX.topsails.pace,
   guns: 6 + UPGRADE.guns * UPGRADE_TOP,
   lamp: Math.max(...KINDS.map((k) => LAMP[k])) * 1.5,
 } as const;
@@ -168,18 +169,39 @@ export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Lev
   const lv = l ?? (e.upgrades?.(s.ship) as Levels | undefined) ?? levelsOf(null, null);
   const c = craftOf(s);
   const h = contentOf(e, duelRules)?.hull(c as never);
-  const of = h?.of ?? hullOf(s.kind) + UPGRADE.hull * lv.hull;
+  const sh0 = contentOf(e, shopRules)?.bag;
+  const of = h?.of ?? hullShare(sh0, shipKey(s.ship), hullOf(s.kind) + UPGRADE.hull * lv.hull);
   const sh = contentOf(e, shopRules);
   const gear = sh?.on(s.ship) ?? [];
   const guns = contentOf(e, gunRules)?.guns(c as never) ?? 0;
   return {
     hull: { left: Math.max(0, of - (h?.hits ?? 0)), of },
     guns,
-    speed: CRAFT[s.kind].top * paceWith(lv),
+    speed: CRAFT[s.kind].top * paceWith(lv) * paceShare(sh?.bag, shipKey(s.ship)),
     lamp: LAMP[s.kind] * lampShare(sh?.bag, shipKey(s.ship)),
     gear,
     slots: SLOTS[s.kind as GearKind] ?? 0,
   };
+}
+
+/**
+ * (Fighting 23 §5) What her fittings do to a bar, said beside it ("+15%"), with the fittings' names as its title:
+ * Speed (copper, topsails, plating; and turning: rudder, topsails), Hull (plating), Guns (swivel guns' reload), Lamp
+ * (the spyglass's chart). Null: nothing fitted changes it.
+ */
+export function gearNotes(gear: readonly GearId[], what: 'sails' | 'hull' | 'guns' | 'lamp'): { text: string; title: string } | null {
+  const bag = { on: { x: [...gear] } };
+  const pct = (k: number): string => `${k >= 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`;
+  const names = (ids: readonly GearId[]): string => ids.filter((id) => gear.includes(id)).map(gearName).join(', ');
+  if (what === 'sails') {
+    const p = paceShare(bag, 'x'), t = turnShare(bag, 'x');
+    const parts = [...(Math.abs(p - 1) > 1e-6 ? [pct(p)] : []), ...(Math.abs(t - 1) > 1e-6 ? [`↻ ${pct(t)}`] : [])];
+    return parts.length ? { text: parts.join(' '), title: names(['copper', 'topsails', 'plating', 'rudder']) } : null;
+  }
+  if (what === 'hull') return gear.includes('plating') ? { text: pct(GEAR_FX.plating.hull), title: names(['plating']) } : null;
+  if (what === 'guns') return gear.includes('swivel') ? { text: `↺ ${pct(2 - reloadShare(bag, 'x'))}`, title: names(['swivel']) } : null;
+  const parts = [...(gear.includes('lamp') ? ['+50%'] : []), ...(gear.includes('spyglass') ? [`◎ ×${chartShare(bag, 'x')}`] : [])];
+  return parts.length ? { text: parts.join(' '), title: names(['lamp', 'spyglass']) } : null;
 }
 
 /** Three pips, `n` of them filled (the town card's pips). */
@@ -330,7 +352,8 @@ export function createDockUi(o: {
     let v: number, nv: number | undefined, words: string, most: number;
     if (what === 'hull') {
       [v, most] = [st.hull.of, MOST.hull];
-      nv = next ? st.hull.of + UPGRADE.hull : undefined;
+      // (Fighting 23 §5: with iron plating the next level's hits are plated too.)
+      nv = next ? (st.gear.includes('plating') ? Math.round((Math.round(st.hull.of / GEAR_FX.plating.hull) + UPGRADE.hull) * GEAR_FX.plating.hull) : st.hull.of + UPGRADE.hull) : undefined;
       words = lines.line('dock.hits', { n: st.hull.of });
     } else if (what === 'guns') {
       [v, most] = [st.guns, MOST.guns];
@@ -338,13 +361,15 @@ export function createDockUi(o: {
       words = st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
     } else {
       [v, most] = [st.speed, MOST.speed];
-      nv = next ? CRAFT[s.kind].top * paceWith(next) : undefined;
+      nv = next ? (st.speed * paceWith(next)) / paceWith(l) : undefined;
       words = `${Math.round(paceWith(l) * 100)}%`;
     }
+    const fit = gearNotes(st.gear, what);
     const then = nv !== undefined ? (what === 'sails' ? `${Math.round(paceWith(next!) * 100)}%` : String(nv)) : null;
     return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: lines.line(UP_WHAT[what]) } }, [
       bar(v, most, nv),
       el('span', { class: 'lc-dock-num', text: words }),
+      ...(fit ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on lc-dock-fit', attrs: { title: fit.title, 'data-ui': `fit-${what}` }, text: fit.text })] : []),
       ...(then ? [el('span', { class: 'lc-dock-then', text: lines.line('dock.then', { n: then }) })] : []),
     ]);
   };
@@ -373,7 +398,7 @@ export function createDockUi(o: {
   const lampRow = (st: ShipStats): HTMLElement =>
     el('div', { class: 'lc-deal lc-dock-up lc-dock-lamp', attrs: { 'data-up': 'lamp' } }, [
       el('div', { class: 'lc-deal-words' }, [
-        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...(st.gear.includes('lamp') ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: gearName('lamp') }, text: '+50%' })] : [])]),
+        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...((n) => (n ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: n.title }, text: n.text })] : []))(gearNotes(st.gear, 'lamp'))]),
       ]),
     ]);
 

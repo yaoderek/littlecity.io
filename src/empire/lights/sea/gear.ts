@@ -18,6 +18,17 @@
 //   chain   a hit tears the struck ship's sails: she sails at GEAR_FX.chain.pace of her pace for GEAR_FX.chain.seconds
 //   fire    a hit sets the struck ship burning: one more hit every GEAR_FX.fire.every seconds for GEAR_FX.fire.seconds
 //   mortar  a frigate or a galleon: one long-recharge arcing shell that lands a small blast (the mortar's own rules)
+//   (Fighting 23 §5) fittings for how she sails and lasts, one number each, read where speed, turning, hull, reload,
+//   the chart and gold are already read:
+//   copper    copper sheathing: her pace × GEAR_FX.copper (the duel's `craftPace`: at the helm and following)
+//   topsails  her pace × GEAR_FX.topsails.pace, her turn × GEAR_FX.topsails.turn (at her helm)
+//   rudder    a big rudder: her turn × GEAR_FX.rudder (at her helm)
+//   plating   iron plating: her hull's hits × GEAR_FX.plating.hull (rounded), her pace × GEAR_FX.plating.pace
+//   pumps     at sea and out of a fight (no hit on her for GEAR_FX.pumps seconds, no foe laying a gun on her) she
+//             mends a hit every GEAR_FX.pumps seconds (the duel's rules)
+//   swivel    swivel guns: her guns' reload × GEAR_FX.swivel (her hand's gun and her fleet's)
+//   spyglass  the helm's chart reaches GEAR_FX.spyglass × as far: foes, towns and lights from twice as far
+//   hold      a big hold: the fish she nets and her trade route's gold × GEAR_FX.hold
 //   spear   (Fighting 23) the kraken spear: not fitted in a slot but carried aboard as a count (SPEAR.most a ship),
 //           each thrown once at the helm drives a kraken off at once (the kraken's rules, `takeSpear`)
 //
@@ -26,9 +37,9 @@
 // ./upgrades.ts `shipKey`), and (Fighting 23) `spears` the kraken spears aboard each ship, by her key. Anything broken
 // reads as nothing; a save from before the spear has none aboard.
 
-export type GearId = 'net' | 'lamp' | 'long' | 'heavy' | 'chain' | 'fire' | 'spear' | 'mortar';
+export type GearId = 'net' | 'copper' | 'rudder' | 'pumps' | 'lamp' | 'spyglass' | 'plating' | 'hold' | 'topsails' | 'long' | 'heavy' | 'chain' | 'swivel' | 'fire' | 'spear' | 'mortar';
 /** The Shop's order: cheap and early first, the mortar last. */
-export const GEAR_IDS: readonly GearId[] = ['net', 'lamp', 'long', 'heavy', 'chain', 'fire', 'spear', 'mortar'];
+export const GEAR_IDS: readonly GearId[] = ['net', 'copper', 'rudder', 'pumps', 'lamp', 'spyglass', 'plating', 'hold', 'topsails', 'long', 'heavy', 'chain', 'swivel', 'fire', 'spear', 'mortar'];
 /** (Fighting 23) The items carried aboard as a count, not fitted in a slot. */
 export const COUNTED: readonly GearId[] = ['spear'];
 /** The items fitted in a slot. */
@@ -54,10 +65,19 @@ export interface GearDef {
  */
 export const GEAR: Readonly<Record<GearId, GearDef>> = {
   net: { unlock: 40, price: 25 },
+  // (Fighting 23 §5) Cheap and early: copper, the rudder and the pumps can all be had before the first fight.
+  copper: { unlock: 60, price: 35 },
+  rudder: { unlock: 90, price: 50 },
+  pumps: { unlock: 120, price: 60 },
   lamp: { unlock: 150, price: 80 },
+  spyglass: { unlock: 180, price: 90 },
+  plating: { unlock: 220, price: 110 },
+  hold: { unlock: 240, price: 120 },
+  topsails: { unlock: 260, price: 130 },
   long: { unlock: 300, price: 150 },
   heavy: { unlock: 400, price: 180 },
   chain: { unlock: 450, price: 200 },
+  swivel: { unlock: 500, price: 220 },
   fire: { unlock: 600, price: 250 },
   spear: { unlock: 300, price: 50 },
   mortar: { unlock: 2500, price: 1000, kinds: ['frigate', 'galleon'] },
@@ -70,6 +90,14 @@ export const GEAR_FX = {
   heavy: 1.5,
   chain: { pace: 0.5, seconds: 8 },
   fire: { every: 3, seconds: 9 },
+  copper: 1.15,
+  topsails: { pace: 1.25, turn: 0.9 },
+  rudder: 1.35,
+  plating: { hull: 1.4, pace: 0.9 },
+  pumps: 20,
+  swivel: 0.7,
+  spyglass: 2,
+  hold: 1.5,
 } as const;
 
 /** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4 (the first boat 1, the pathfinder 2). */
@@ -148,6 +176,35 @@ export const shotFxOf = (bag: unknown, key: string | null): { chain: boolean; fi
   const g = gearOn(bag, key);
   return { chain: g.includes('chain'), fire: g.includes('fire') };
 };
+
+// ── (Fighting 23 §5) how she sails and lasts ──
+
+/** Her pace as a share of her kind's: copper sheathing, topsails, iron plating (1 with none). */
+export function paceShare(bag: unknown, key: string | null): number {
+  const g = gearOn(bag, key);
+  return (g.includes('copper') ? GEAR_FX.copper : 1) * (g.includes('topsails') ? GEAR_FX.topsails.pace : 1) * (g.includes('plating') ? GEAR_FX.plating.pace : 1);
+}
+
+/** Her turn as a share of her kind's: a big rudder, topsails (1 with none). */
+export function turnShare(bag: unknown, key: string | null): number {
+  const g = gearOn(bag, key);
+  return (g.includes('rudder') ? GEAR_FX.rudder : 1) * (g.includes('topsails') ? GEAR_FX.topsails.turn : 1);
+}
+
+/** Her hull's hits with iron plating: `of` × GEAR_FX.plating.hull, rounded (else `of`). */
+export const hullShare = (bag: unknown, key: string | null, of: number): number => (fitted(bag, key, 'plating') ? Math.round(of * GEAR_FX.plating.hull) : of);
+
+/** Her guns' reload as a share: GEAR_FX.swivel with swivel guns. */
+export const reloadShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'swivel') ? GEAR_FX.swivel : 1);
+
+/** How far the helm's chart reaches as a share: GEAR_FX.spyglass with a spyglass. */
+export const chartShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'spyglass') ? GEAR_FX.spyglass : 1);
+
+/** Gold she brings in (her nets' fish, her trade route) as a share: GEAR_FX.hold with a big hold. */
+export const holdShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'hold') ? GEAR_FX.hold : 1);
+
+/** Seconds between hits her pumps mend at sea out of a fight (null: no pumps). */
+export const pumpsEvery = (bag: unknown, key: string | null): number | null => (fitted(bag, key, 'pumps') ? GEAR_FX.pumps : null);
 
 /** She may be fitted with this item (her kind). */
 export const fitsKind = (id: GearId, kind: GearKind): boolean => !GEAR[id].kinds || GEAR[id].kinds!.includes(kind);

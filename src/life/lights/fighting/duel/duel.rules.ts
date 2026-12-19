@@ -56,7 +56,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
-import { dropGear } from '@/empire/lights/sea/gear';
+import { dropGear, hullShare, paceShare, pumpsEvery } from '@/empire/lights/sea/gear';
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
@@ -432,7 +432,7 @@ export default defineRules<DuelBag, Duel>({
     /** (Slice 05) Her upgrades (the dock card's): level 0 for a craft with none. */
     const upOf = (c: FoeCraft) => levelsOf(s.sea?.up, craftUpKey(c));
     /** Hits this craft takes before she sinks: her kind's, and her hull's upgrades. */
-    const ofHull = (c: FoeCraft): number => hullWith(hullOf(c.kind), upOf(c));
+    const ofHull = (c: FoeCraft): number => hullShare(s.content.shop, craftUpKey(c), hullWith(hullOf(c.kind), upOf(c)));
     /** (Fighting 12) Going down, or gone: no foe sees it, it fires no more, it keeps no way. */
     const gone = (c: FoeCraft): boolean => bag.sinking?.key === craftKey(c) || (c.ship === null && c.kind === 'first' && bag.firstLost) || sunkKeys.has(craftKey(c));
     /** Ships of her fleet sunk (not saved: they have left her ships), and (Fighting 17) going down (saved, `going`). */
@@ -510,6 +510,8 @@ export default defineRules<DuelBag, Duel>({
     /** (Fighting 15) Balls of a broadside not yet fired (its guns go one after another), and her mending ashore. */
     let queued: DuelBall[] = [];
     let mending = 0;
+    /** (Fighting 23 §5) Her pumps at sea: each ship's quiet seconds (no hit, no foe laying on her), and her hits as last seen. */
+    const pumping = new Map<string, { quiet: number; hits: number }>();
     /** Her ship has gone down: she is carried home; a shipyard ship leaves her ships. */
     const ashore = (): void => {
       const k = bag.sinking!;
@@ -832,7 +834,8 @@ export default defineRules<DuelBag, Duel>({
     }
     function craftPace(c: FoeCraft): number {
       // (Slice 05) Her sails' upgrades: a share more of her kind's pace, at the helm and following.
-      return gone(c) ? 0 : paceWith(upOf(c));
+      // (Fighting 23 §5) And her fittings: copper sheathing, topsails, iron plating.
+      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c));
     }
     keepHull(ctx, gone);
     Object.assign(ctx, { craftPace });
@@ -1005,6 +1008,32 @@ export default defineRules<DuelBag, Duel>({
             changed = true;
           }
         } else mending = 0;
+        // (Fighting 23 §5) At sea, a ship of hers with pumps mends a hit every GEAR_FX.pumps seconds out of a fight:
+        // no new hit on her, and no foe laying its gun on her, for that long.
+        if (her && !bag.sinking) {
+          for (const k of Object.keys(bag.hits)) {
+            const every = pumpsEvery(s.content.shop, k === 'first' ? 'first' : k.slice(k.lastIndexOf('-') + 1));
+            const n = bag.hits[k]!;
+            const p = pumping.get(k);
+            if (every === null || sunkKeys.has(k)) {
+              pumping.delete(k);
+              continue;
+            }
+            let laid = false;
+            for (const a of aims.values()) if (a.on === k) laid = true;
+            if (!p || n > p.hits || laid) {
+              pumping.set(k, { quiet: 0, hits: n });
+              continue;
+            }
+            p.hits = n;
+            if ((p.quiet += dt) >= every) {
+              p.quiet -= every;
+              if ((bag.hits[k] = n - 1) <= 0) delete bag.hits[k];
+              p.hits = n - 1;
+              changed = true;
+            }
+          }
+        }
         // The balls come down.
         const flying: DuelBall[] = [];
         for (const b of balls) {

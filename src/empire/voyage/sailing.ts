@@ -280,6 +280,8 @@ export interface Boat {
    * frame (1, or a third for a ship the duel has crippled, "No gun"). Left out: 1. Never saved.
    */
   pace?: number;
+  /** (Fighting 23 §5) Her craft's share of its turn now (a big rudder, topsails), as the shell reads it. Left out: 1. Never saved. */
+  turn?: number;
   /** (2026-12-15) Her run built up on a straight course in open water, 0 to 1 (MOMENTUM). Left out: none. Never saved. */
   run?: number;
 }
@@ -454,7 +456,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const base = (opts.top ?? HELM.top) * (boat.pace ?? 1);
   // (2026-12-15) A run built on a straight course carries her past her top speed.
   const top = base * (1 + MOMENTUM.gain * (opts.momentum ? (boat.run ?? 0) : 0));
-  const full = opts.turn ?? HELM.turn;
+  const full = (opts.turn ?? HELM.turn) * (boat.turn ?? 1);
   const limit = opts.limit?.(boat.x, boat.z) ?? 0;
   const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, base));
   const least = (full * HELM.minTurn) / HELM.turn;

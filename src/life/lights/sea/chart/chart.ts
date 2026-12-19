@@ -79,6 +79,8 @@ export interface ChartSource {
   her(): { x: number; z: number; heading: number };
   /** The view's way (a heading). */
   yaw(): number;
+  /** (Fighting 23 §5) Columns from her to the rim now (a spyglass doubles it). Left out: CHART.reach. */
+  reach?(): number;
   /** Ships of hers out with her and the foes she has seen: dots. Read every frame (they move). */
   dots(): readonly ChartDot[];
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. */
@@ -160,11 +162,14 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   let lightsIn = 0;
   let still: ReturnType<ChartSource['still']> = { lights: [], places: [] };
   let shownNow = false;
+  /** (Fighting 23 §5) Columns to the rim, and CSS pixels a column, as last asked (a spyglass doubles the reach). */
+  let reach: number = CHART.reach;
+  let k = PX_A_COLUMN;
 
   const ask = (): void => {
     const her = src.her();
-    const span = (CHART.reach * 2 * P) / S;
-    src.view.chart?.({ x: her.x, z: her.z, span, px: P * dpr, css: PX_A_COLUMN }, (p) => {
+    const span = (reach * 2 * P) / S;
+    src.view.chart?.({ x: her.x, z: her.z, span, px: P * dpr, css: k }, (p) => {
       if (!mg) return p.bitmap.close();
       if (map.width !== p.px) map.width = map.height = p.px;
       mg.transferFromImageBitmap(p.bitmap);
@@ -195,15 +200,15 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     // The painting slides and turns under the rim (a transform: nothing is painted again for it).
     if (painted) {
       // (Platform 31) Written only when it moved (at anchor, or the view held still, it does not).
-      const tf = pictureTransform(painted.x, painted.z, her.x, her.z, yaw) + (flipped ? ' scaleY(-1)' : '');
+      const tf = pictureTransform(painted.x, painted.z, her.x, her.z, yaw, k) + (flipped ? ' scaleY(-1)' : '');
       if (tf !== mapTransform) map.style.transform = mapTransform = tf;
     }
     const at = (x: number, z: number): [number, number] => {
-      const [sx, sy] = onChart(x - her.x, z - her.z, yaw);
+      const [sx, sy] = onChart(x - her.x, z - her.z, yaw, k);
       return [R + sx, R + sy];
     };
     const inside = (sx: number, sy: number, pad: number): boolean => Math.hypot(sx - R, sy - R) <= R - pad;
-    for (const m of chartMarks(src.view.chartMarks?.() ?? [], still.lights, her.x, her.z)) {
+    for (const m of chartMarks(src.view.chartMarks?.() ?? [], still.lights, her.x, her.z, reach)) {
       const [sx, sy] = at(m.x, m.z);
       if (!inside(sx, sy, 6)) continue;
       const [ax, ay] = anchorOf(m.art);
@@ -247,6 +252,13 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       if ((lightsIn -= dt) <= 0) {
         lightsIn = 0.3;
         still = src.still();
+      }
+      const r = src.reach?.() ?? CHART.reach;
+      if (r !== reach) {
+        // (A spyglass fitted or taken off: painted again at once at the new reach.)
+        [reach, k, paintIn] = [r, S / 2 / r, 0];
+        painted = null;
+        map.classList.remove('lc-helm-chart-on');
       }
       if ((paintIn -= dt) <= 0) {
         paintIn = CHART.every;
