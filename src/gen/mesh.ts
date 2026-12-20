@@ -193,6 +193,19 @@ export class MeshBuilder {
     this.state = { r: 255, g: 255, b: 255, pattern: 0, ink: this.inkOf(0), edge: EDGE_FAR, sway: 0 };
   }
 
+  /**
+   * (Tiles 5) Empties the builder for another mesh, as a new one with the same `ink`, its buffers kept: a builder
+   * reused for every tile or silhouette grows its arrays once instead of each build. `build()` copies out, so a mesh
+   * built before is untouched.
+   */
+  reset(): this {
+    this.n = 0;
+    this.state = { r: 255, g: 255, b: 255, pattern: 0, ink: this.inkOf(0), edge: EDGE_FAR, sway: 0 };
+    this.stack.length = 0;
+    this.setMatrix(identity());
+    return this;
+  }
+
   // ── state ──────────────────────────────────────────────────────────────
 
   setColor(c: ColorInput): this {

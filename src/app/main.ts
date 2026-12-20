@@ -267,9 +267,6 @@ const view = createTownView(canvas, {
 startMark('view');
 // (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
 if (lightsBoot) setTinyCull(true);
-// (Platform 31, Derek's notes M2) An Empire under its mist shows the home island first: the far chart's silhouettes,
-// under cloud, follow after the first frame (the survey, with no mist, draws them all at once as before).
-if (lightsBoot && !survey) view.farFirst?.(160);
 let signals: TownSignals = createSignals(start.world.seed);
 applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
 // ── Shore (Round A, Derek 2026-12-09): in Empire the sky is never moved by anything the player does. The

@@ -117,7 +117,10 @@ export function createChartWindow(): ChartWindow {
     step(renderer, pass, screen = false) {
       if (!want || reading || taking) return;
       const u = pass.uniforms;
-      if (!u.tMap?.value) return;
+      // (Tiles T4) Its tiles wanted (at the picture's own pixels a column), whether or not there is anything to show yet.
+      const half0 = want.a.span / 2;
+      pass.look({ x0: want.a.x - half0, z0: want.a.z - half0, x1: want.a.x + half0, z1: want.a.z + half0, css: Math.max(want.a.css, want.a.px / Math.max(1, want.a.span)) });
+      if (!pass.shows()) return;
       const { a, done } = want;
       want = null;
       gl ??= renderer.getContext() as WebGL2RenderingContext;

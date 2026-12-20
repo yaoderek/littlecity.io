@@ -16,6 +16,7 @@ import { emitSlab } from '@/gen/terrain/terrain.gen';
 import type { Structure } from '@/resolve/plan';
 import { PALETTE, rampColor } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
+import { sortIndicesBy } from './tiles/sort';
 
 /** A chunk this close to her (columns, to its nearest edge) is built in full. */
 export const NEAR = 72;
@@ -54,7 +55,7 @@ export function streamBetween(a: readonly [number, number, number], b: readonly 
  */
 export const ROW_STRIPS = 16;
 /** Milliseconds a frame may spend building a chunk that is coming in. */
-export const STREAM_MS = 5;
+export const STREAM_MS = 4;
 /** (Platform 25) Milliseconds a frame the stream may build while the map gives way over a place not built (index.ts). */
 export const LAND_MS = 10;
 /** (Platform 25) Where the map's change (0 the 3D view, 1 the map) waits for them: still straight overhead, the map mostly showing. */
@@ -80,36 +81,70 @@ export function drawsFromTiles(o: { eye: boolean; streaming: boolean; zoom: numb
   return !o.eye && o.streaming && o.zoom < TILE_ZOOM && o.sinceMoved < STILL_MS;
 }
 
-/** Distance (columns) from the point (x, z) to the nearest point of the chunk's square. */
+/**
+ * Distance (columns) from the point (x, z) to the nearest point of the chunk's square. (Tiles 5) A square root, not
+ * Math.hypot: the builtin hands back a fresh heap number each call, and streamPlan called it twice for each of the
+ * 4096 chunks every frame (36 MB of garbage in a 15 s flight here).
+ */
 export function chunkDistance(c: Chunk, x: number, z: number): number {
   const dx = Math.max(c.x0 - x, 0, x - (c.x1 + 1));
   const dz = Math.max(c.z0 - z, 0, z - (c.z1 + 1));
-  return Math.hypot(dx, dz);
+  return Math.sqrt(dx * dx + dz * dz);
 }
 
 const keysOf = new WeakMap<readonly Chunk[], string[]>();
 
+/** What streamPlan hands back; pass the same one every frame and it is filled again (nothing made a frame). */
+export interface StreamPlan {
+  enter: Chunk[];
+  leave: string[];
+  /** Scratch: each chunk's distance, and the entering chunks' indices (and a second array for the merge sort). */
+  dist?: Float64Array;
+  order?: Int32Array;
+  spare?: Int32Array;
+}
+
 /**
  * What to change for a focus at (x, z): the chunks to bring in (not full, within NEAR), nearest first; and
  * the full ones to send back (beyond FAR). `lift`: the eye's height over LIFT_FROM (liftOf), counted in.
+ * `out` (Tiles 5): filled again in place, its arrays reused (a flight high over the chart had thousands of chunks to
+ * bring in, an object each and a sort, every frame); without it a new plan is made.
  */
-export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0): { enter: Chunk[]; leave: string[] } {
-  const enter: { c: Chunk; d: number }[] = [];
-  const leave: string[] = [];
+export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity, out?: StreamPlan): StreamPlan {
+  // Perspective: a one-column feature projects to roughly focalPixels / distance.
+  // Keep the landing radius even on small displays. Preserve a wider exit band.
+  const near = Math.max(SNAP, Math.min(NEAR, focalPixels / 6));
+  const far = near * (FAR / NEAR);
+  const plan: StreamPlan = out ?? { enter: [], leave: [] };
+  const n = chunks.length;
+  if (!plan.dist || plan.dist.length < n) {
+    plan.dist = new Float64Array(n);
+    plan.order = new Int32Array(n);
+    plan.spare = new Int32Array(n);
+  }
+  const dist = plan.dist, order = plan.order!;
+  const leave = plan.leave;
+  leave.length = 0;
   // (Platform 16) The keys written once per list, not a few thousand strings a frame.
   let keys = keysOf.get(chunks);
   if (!keys) keysOf.set(chunks, (keys = chunks.map(chunkKey)));
-  for (let i = 0; i < chunks.length; i++) {
-    const c = chunks[i]!;
-    const g = chunkDistance(c, x, z);
-    const d = lift > 0 ? Math.hypot(g, lift) : g;
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const g = chunkDistance(chunks[i]!, x, z);
+    const d = lift > 0 ? Math.sqrt(g * g + lift * lift) : g;
     const k = keys[i]!;
     if (full.has(k)) {
-      if (d > FAR) leave.push(k);
-    } else if (d <= NEAR) enter.push({ c, d });
+      if (d > far) leave.push(k);
+    } else if (d <= near) {
+      dist[i] = d;
+      order[m++] = i;
+    }
   }
-  enter.sort((a, b) => a.d - b.d);
-  return { enter: enter.map((e) => e.c), leave };
+  const sorted = sortIndicesBy(order, m, dist, plan.spare!);
+  const enter = plan.enter;
+  enter.length = m;
+  for (let i = 0; i < m; i++) enter[i] = chunks[sorted[i]!]!;
+  return plan;
 }
 
 /** Box inset per kind (as the stand-in generator draws them), so a fence or a tree is not a block. */
@@ -131,12 +166,18 @@ const FULL = 0.15;
 const cellOf = (x: number, y: number, z: number): number => x + z * 4096 + y * 16777216;
 
 /**
+ * (Tiles 5) One builder each for the silhouettes and the far land, reset for every chunk (`MeshBuilder.reset`): its
+ * arrays grow once, not once a chunk (4096 of each at the start, and every build in a worker).
+ */
+const SIL_BUILDER = new MeshBuilder({ ink: 'far' }), LAND_BUILDER = new MeshBuilder({ ink: 'terrain' });
+
+/**
  * The structures of one chunk as a silhouette: each column of cells of one structure a single box (faces
  * against a full neighbour left out), floors as thin slabs, walls and fences as thin boxes, every structure
  * in its own colour and outline. Some thirty times fewer vertices than the full blocks.
  */
 export function silhouetteOf(structures: readonly Structure[], terrain: Terrain): MeshData {
-  const b = new MeshBuilder({ ink: 'far' });
+  const b = SIL_BUILDER.reset();
   const full = new Set<number>();
   for (const s of structures) {
     if (isFloorKind(s.kind) || insetOf(s.kind) > FULL) continue;
@@ -215,7 +256,7 @@ const FOOT = SEA_Y - 0.3;
  * where it was, as it was (stream.test.ts holds it against the old drawing, column by column).
  */
 export function farTerrain(chunk: Chunk, terrain: Terrain): MeshData {
-  const b = new MeshBuilder({ ink: 'terrain' });
+  const b = LAND_BUILDER.reset();
   const h = (x: number, z: number): number => (x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z ? terrain.height[columnIndex(x, z)]! : 0);
   const X0 = chunk.x0, Z0 = chunk.z0, W = chunk.x1 - chunk.x0 + 1, D = chunk.z1 - chunk.z0 + 1;
   // Each column's top as one number: level × 4 + its ground (1 sand, 2 rock, 3 grass), 0 for none.

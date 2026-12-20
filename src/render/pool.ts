@@ -512,7 +512,7 @@ function pack(pool: VertexPool, offset: number, mesh: MeshData, slot: number): n
 }
 
 /** Vertices [from, to) of a mesh packed into normal, colour and ink arrays at `offset` + their index. Their mist and beams. */
-function packRange(into: { normal: Int8Array; color: Uint8Array; ink: Uint16Array }, offset: number, mesh: MeshData, from: number, to: number): number {
+export function packRange(into: { normal: Int8Array; color: Uint8Array; ink: Uint16Array }, offset: number, mesh: MeshData, from: number, to: number): number {
   const { normal, color, ink } = into;
   const mn = mesh.normal, mc = mesh.color, mp = mesh.pattern, mi = mesh.inkId, me = mesh.edge, ms = mesh.sway;
   let mist = 0;

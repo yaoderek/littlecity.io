@@ -359,16 +359,20 @@ export function dirtyRect(a: WorldMapInput, b: WorldMapInput, margin = 3): [numb
  * north-west corner; alpha the smoothed land for the coast's ink), within `rect` (columns) or all of it; with
  * `local`, `out` is the rect alone.
  * `step` returns true once done; `rows()` the pixel rows painted so far (for the texture's update ranges).
+ * (Tiles T4) `scale`: pixels a column other than the map's own (a coarse tile of the chart's pyramid painted at its own
+ * size, ./tiles/image-tiles.ts), with at most `maxSS` samples a side a pixel.
  */
 export function chartPainter(
   world: ChartWorld,
   out?: Uint8ClampedArray,
   rect?: [number, number, number, number],
   local = false,
+  scale?: number,
+  maxSS = Infinity,
 ): { readonly out: Uint8ClampedArray; readonly rect: [number, number, number, number]; step(rows: number): boolean } {
   const { input, near, deep } = world;
   const { size, height } = input;
-  const S = mapScale(size), W = size * S;
+  const S = scale ?? mapScale(size), W = size * S;
   const r = rect ?? [0, 0, size, size];
   // (Platform 17b) `local`: `out` is the rect's pixels alone ((rect's width × S) a row), not the whole map's.
   const ox = local ? r[0] * S : 0, oy = local ? r[1] * S : 0, OW = local ? (r[2] - r[0]) * S : W;
@@ -405,7 +409,7 @@ export function chartPainter(
   // (Platform 17b) On a chart painted at fewer pixels a column than MAP_SCALE (the 1024 chart: 4), a pixel near a
   // terrace's lip, a tree or a roof is the mean of the MAP_SCALE picture's pixels it covers (2 × 2), so the crowns stay
   // round and the inked lines as thin as they were: the old map seen a step further back. Elsewhere one sample.
-  const ss = S < MAP_SCALE ? MAP_SCALE / S : 1;
+  const ss = Math.max(1, Math.min(maxSS, S < MAP_SCALE ? MAP_SCALE / S : 1));
   /** Pixels a column of the picture the look is drawn for (line widths are in these). */
   const P = S * ss;
   /** What near a column asks for more than one sample: a terrace's lip, a roof, a tree. */

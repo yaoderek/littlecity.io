@@ -4,8 +4,12 @@
 
 import { keepGeography, type Geography } from './geography';
 
-/** Longest the page waits for the worker (ms) before making the geography itself. */
-const WAIT_MS = 4000;
+/**
+ * Longest the page waits for the worker (ms) before making the geography itself: a guard against a stalled worker only.
+ * A worker that is merely slow is waited for, because the page making it again from the start is slower still: at 4 s,
+ * a slow machine gave up on a worker a second from done and spent six seconds of its own on the same geography.
+ */
+const WAIT_MS = 20000;
 
 let asked: Promise<void> | null = null;
 

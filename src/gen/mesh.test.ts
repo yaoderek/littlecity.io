@@ -231,3 +231,25 @@ describe('mesh utilities', () => {
     expect(validateMesh(m).length).toBe(2);
   });
 });
+
+describe('MeshBuilder.reset (Tiles 5)', () => {
+  const draw = (b: MeshBuilder, big: boolean): void => {
+    b.setColor('#336699').setPattern(PATTERN.none).setInk('walls').setEdge(0.5);
+    b.push(translation(3, 1, 2));
+    if (big) b.push(rotationY(0.7)).push(scaling(-1, 1, 1));
+    for (let i = 0; i < (big ? 40 : 3); i++) b.box([i, 0, 0], [i + 1, 1, 1]);
+  };
+  test('a reset builder builds byte for byte what a new one does, and the meshes built before are untouched', () => {
+    const want = new MeshBuilder({ ink: 7 });
+    draw(want, false);
+    const fresh = want.build();
+    const b = new MeshBuilder({ ink: 7 });
+    draw(b, true); // left mid-way: a transform pushed, a mirror, other state
+    const before = b.build();
+    const copy = before.position.slice();
+    draw(b.reset(), false);
+    const again = b.build();
+    for (const k of Object.keys(fresh) as (keyof typeof fresh)[]) expect(Array.from(again[k] as ArrayLike<number>)).toEqual(Array.from(fresh[k] as ArrayLike<number>));
+    expect(before.position).toEqual(copy);
+  });
+});
