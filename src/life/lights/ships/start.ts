@@ -44,7 +44,7 @@ import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
 import { useShips, type ShipsShow } from './show';
 import wayLines from './way.lines';
-import { rdp } from '@/render/tiles';
+import { rdp } from '@/render/tiles/rdp';
 
 /** Below this zoom (or once the flat map takes over) the view is a map. */
 const MAP_ZOOM = 0.5;

@@ -3,7 +3,7 @@ import { columnIndex, setMapSize, SIZE_X, SIZE_Z } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { MAT, type Terrain } from '@/core/world';
 import { traceSquare } from './contours';
-import { crossings, segDistance, segmentsMeet, simplifyLevel, simplifyRing } from './rdp';
+import { crossings, rdp, segDistance, segmentsMeet, simplifyLevel, simplifyRing, type Pt } from './rdp';
 
 /** Blobs of land at a few levels. */
 function blobs(seed: number): Terrain {
@@ -105,5 +105,15 @@ describe('RDP on closed outlines', () => {
     setMapSize(128);
     const t = blobs(9);
     for (const lv of traceSquare(t, 0, 0, 128, 128)) expect(crossings(lv.rings).size).toBe(0);
+  });
+});
+
+describe('(Platform 31) an open run simplified', () => {
+  test('Ramer-Douglas-Peucker turns a staircase into its diagonal, and keeps a real corner', () => {
+    const stairs: Pt[] = [];
+    for (let i = 0; i < 10; i++) stairs.push([i, i], [i + 1, i]);
+    stairs.push([10, 10]);
+    expect(rdp(stairs, 0.8)).toEqual([[0, 0], [10, 10]]);
+    expect(rdp([[0, 0], [5, 0], [5, 5]], 0.5)).toEqual([[0, 0], [5, 0], [5, 5]]);
   });
 });

@@ -1,5 +1,7 @@
 # Little City · Local startup and streaming report
 
+> **Rebased onto `empire` (19 Dec 2026).** Empire's Platform 31 already did much of Milestone 1 its own way, so on this branch the startup code is empire's: content in three files (`content-all.ts`), its `startMark` timings, its near-sea worker (`src/app/near-soon.ts`) and its `tools/startup.mjs`. This branch's batching, startup marks, near-sea worker, startup tool and `tools/overnight.sh` were dropped; the records below describe that earlier code and its numbers. Kept from Milestone 1–2: the stream's small-screen detail limit and the 20 s wait for the geography worker. The build's chunk grouping (vite.config.ts) was dropped too: with empire's content-all.ts it ran modules out of order and the Empire failed to start. The far tiles are this branch's quadtree (Tiles 1–5, `src/render/tiles/`), which replaces Platform 31's `src/render/tiles.ts` and its home-first silhouettes (`view.farFirst`); Platform 31's builder view drawn from silhouettes when zoomed out (`drawsFromTiles`) stays.
+
 18 December 2026 · `perf/littlew-startup` · headless Chrome
 
 **The first action was faster, but both cold starts still missed the two-second target.** The request budget passed. The compressed-size budget and cross-device targets remain open.

@@ -186,3 +186,33 @@ export function simplifyLevel(rings: readonly number[][], tol: number, fixed: (x
   for (const s of out) dev = Math.max(dev, s.dev);
   return { rings: out.map((s) => s.pts), dev, retried };
 }
+
+/** A point (x, z). */
+export type Pt = [number, number];
+
+/**
+ * (Platform 31) Ramer-Douglas-Peucker on an open run of points (a ship's route drawn on the screen, life/lights/ships/start.ts).
+ * The ends kept, a point kept when the run strays more than eps.
+ */
+export function rdp(pts: readonly Pt[], eps: number): Pt[] {
+  if (pts.length <= 2) return pts.slice();
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    const [ax, az] = pts[a]!, [bx, bz] = pts[b]!;
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    let far = -1, fd = eps;
+    for (let i = a + 1; i < b; i++) {
+      const [px, pz] = pts[i]!;
+      const d = len > 0 ? Math.abs(dx * (az - pz) - dz * (ax - px)) / len : Math.hypot(px - ax, pz - az);
+      if (d > fd) [far, fd] = [i, d];
+    }
+    if (far >= 0) {
+      keep[far] = 1;
+      stack.push([a, far], [far, b]);
+    }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
