@@ -108,6 +108,10 @@ export interface Facts {
    * her to join for `gold`, or relight `light` and she joins). Absent or null: none.
    */
   town?: { name: string; act: 'hail' | 'join' | 'mole'; gold?: number; light?: string } | null;
+  /** (Neighbours 09) Her Cannons standing. Absent: not counted. */
+  cannons?: number;
+  /** (Neighbours 09) A raid's ruin still stands by the landing (only looked at once a raid has burnt something). Absent: not known. */
+  burnt?: boolean;
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
@@ -225,7 +229,9 @@ export const STEPS: readonly Step[] = [
     chapter: 4,
     kind: 'read',
     goal: true,
-    when: (f) => f.chapter >= 4 && f.seen.has('raidBurnt') && !f.raid,
+    when: (f) => f.chapter >= 4 && f.seen.has('raidBurnt') && !f.raid && f.burnt !== false,
+    // (Neighbours 09) Done once every ruin the raid left is mended: it was the first line of the Missions for good.
+    done: (f) => f.seen.has('raidBurnt') && f.burnt === false,
     text: () => t('What they burnt stays burnt. Mend, in Tools, repairs it for Blocks or gold.'),
     look: { ui: '[data-drawer="tools"]' },
   },
@@ -243,6 +249,8 @@ export const STEPS: readonly Step[] = [
     kind: 'read',
     goal: true,
     when: (f) => f.chapter === 4 && f.goalDone >= 1 && !f.raid,
+    // (Neighbours 09) Done once a Cannon stands: it stayed the first line of the Missions till the chapter ended.
+    done: (f) => (f.cannons ?? 0) > 0,
     text: () => t('Raiders will come out of the mist. Set a Cannon by the shore.'),
     look: { ui: '.lc-item[data-item="cannon"]' },
   },
