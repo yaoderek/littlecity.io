@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T22:39:56.585Z",
+  "updated": "2026-12-21T06:24:20.944Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -947,6 +947,33 @@
       "title": "Krakens fair: safe harbour, rarer for small fleets, kraken spear",
       "what": "No kraken in home waters (one chasing you gives up at the harbour mouth). The rate follows fleet strength: none for one or two small ships, about every 15 min at strength 3, down to about 5 min for a big fleet; storms and the deep shorten it gently, never under 2 min. Kraken spear in the Shop: one use, press F at the helm and the kraken is driven off at once, hoard included.",
       "updated": "2026-12-19T22:39:56.585Z"
+    },
+    {
+      "id": "s35",
+      "area": "Ships & fleet",
+      "ref": "Sea 35",
+      "state": "building",
+      "title": "Esc far from home leaves her put; E to moor; fleet joins by range",
+      "what": "Escape at the helm far from home no longer hops her home or drags the fleet. E at any dock of yours moors a ship and she stays. Unmoored ships within range come and join your fleet; out of range they wait where they are.",
+      "updated": "2026-12-21T06:24:20.944Z"
+    },
+    {
+      "id": "n09",
+      "area": "Start & economy",
+      "ref": "Neighbours 09",
+      "state": "building",
+      "title": "Every Mission step works (Hail Haverstock first)",
+      "what": "Hail <town> and Ask to join fixed from a real game; every Missions step checked in order: only shown when doable, Show me points right, doing it ticks it.",
+      "updated": "2026-12-21T06:24:20.944Z"
+    },
+    {
+      "id": "w16",
+      "area": "World & sea",
+      "ref": "World 16",
+      "state": "building",
+      "title": "Map shows only what you found, with every place named; same on the mini-map",
+      "what": "No Red Sails or other marks before you discover them. Every found place (towns like Haverstock, foes, wonders, lighthouses, home) gets its name on the zoomed-out map and on the helm chart, never overlapping.",
+      "updated": "2026-12-21T06:24:20.944Z"
     }
   ],
   "quick": [
