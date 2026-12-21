@@ -1,5 +1,5 @@
 // (Neighbours 09b) The Missions' line for the next lighthouse (./next-light.ts), in all nine languages: its line ("Relight
-// Wreckers' Rock: 1,200 gold"; "Find The Great Lighthouse" while it is only marked; "Find the next lighthouse" while it is
+// Wreckers' Rock: 1,200 gold" at the helm; ashore "Relight Wreckers' Rock", its price in the line's own coin); "Find The Great Lighthouse" while it is only marked; "Find the next lighthouse" while it is
 // unknown under the mist), the hint under it at the helm saying what stands in the way, and the guide's note when its line
 // is tapped ashore. A lighthouse's name is the chain's (../../../life/lights/lighthouses/chain.lines.ts).
 import { defineLines } from '@/i18n/content';
@@ -7,6 +7,7 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('next-light', {
   en: {
     'next-light.relight': 'Relight {name}: {gold} gold',
+    'next-light.log': 'Relight {name}',
     'next-light.take': 'Take {name}',
     'next-light.find': 'Find {name}',
     'next-light.seek': 'Find the next lighthouse',
@@ -25,6 +26,7 @@ export default defineLines('next-light', {
   },
   zh: {
     'next-light.relight': '点亮{name}：{gold} 金币',
+    'next-light.log': '点亮{name}',
     'next-light.take': '夺下{name}',
     'next-light.find': '找到{name}',
     'next-light.seek': '找到下一座灯塔',
@@ -43,6 +45,7 @@ export default defineLines('next-light', {
   },
   es: {
     'next-light.relight': 'Reencender {name}: {gold} de oro',
+    'next-light.log': 'Reencender {name}',
     'next-light.take': 'Tomar {name}',
     'next-light.find': 'Encontrar {name}',
     'next-light.seek': 'Encontrar el próximo faro',
@@ -61,6 +64,7 @@ export default defineLines('next-light', {
   },
   fr: {
     'next-light.relight': 'Rallumer {name} : {gold} or',
+    'next-light.log': 'Rallumer {name}',
     'next-light.take': 'Prendre {name}',
     'next-light.find': 'Trouver {name}',
     'next-light.seek': 'Trouver le prochain phare',
@@ -79,6 +83,7 @@ export default defineLines('next-light', {
   },
   pt: {
     'next-light.relight': 'Reacender {name}: {gold} de ouro',
+    'next-light.log': 'Reacender {name}',
     'next-light.take': 'Tomar {name}',
     'next-light.find': 'Encontrar {name}',
     'next-light.seek': 'Encontrar o próximo farol',
@@ -97,6 +102,7 @@ export default defineLines('next-light', {
   },
   ja: {
     'next-light.relight': '{name}を灯す：{gold}ゴールド',
+    'next-light.log': '{name}を灯す',
     'next-light.take': '{name}を奪う',
     'next-light.find': '{name}を見つける',
     'next-light.seek': '次の灯台を見つける',
@@ -115,6 +121,7 @@ export default defineLines('next-light', {
   },
   ko: {
     'next-light.relight': '{name} 다시 밝히기: {gold} 골드',
+    'next-light.log': '{name} 다시 밝히기',
     'next-light.take': '{name} 차지하기',
     'next-light.find': '{name} 찾기',
     'next-light.seek': '다음 등대 찾기',
@@ -133,6 +140,7 @@ export default defineLines('next-light', {
   },
   de: {
     'next-light.relight': '{name} wieder entzünden: {gold} Gold',
+    'next-light.log': '{name} wieder entzünden',
     'next-light.take': '{name} einnehmen',
     'next-light.find': '{name} finden',
     'next-light.seek': 'Den nächsten Leuchtturm finden',
@@ -151,6 +159,7 @@ export default defineLines('next-light', {
   },
   tr: {
     'next-light.relight': '{name} yeniden yak: {gold} altın',
+    'next-light.log': '{name} yeniden yak',
     'next-light.take': '{name} ele geçir',
     'next-light.find': '{name} bul',
     'next-light.seek': 'Sıradaki feneri bul',

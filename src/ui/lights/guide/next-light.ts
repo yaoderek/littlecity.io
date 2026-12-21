@@ -49,8 +49,10 @@ export interface NextLight {
   block: RelightBlock | null;
   /** Where it stands (columns); null while it is not to be pointed at (`seek`). */
   at: { x: number; z: number } | null;
-  /** The Missions' line. */
+  /** The Missions' line (at the helm: with its price). */
   text: string;
+  /** Ashore: the same without its price, which the line's own coin shows beside it ("Relight Wreckers' Rock"). */
+  log: string;
   /** Under it at the helm: what stands in the way, or how it is done. */
   hint: string;
   /** The guide's note when it is tapped ashore. */
@@ -97,7 +99,8 @@ export function nextLight(e: Reads): NextLight | null {
       act === 'seek' ? lines.line('next-light.how-seek')
       : act === 'find' ? lines.line('next-light.how-find', { name: name! })
       : stands ?? lines.line('next-light.how', { name: name! });
-    return { id: idOf(l.n), n: l.n, act, gold, block, at, text, hint, how };
+    const log = act === 'relight' ? lines.line('next-light.log', { name: name! }) : text;
+    return { id: idOf(l.n), n: l.n, act, gold, block, at, text, log, hint, how };
   } catch {
     return null;
   }

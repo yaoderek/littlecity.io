@@ -278,8 +278,8 @@ export function townStops(): TodoStop[] {
 }
 
 /**
- * (Neighbours 09b) The next lighthouse's one stop, from chapter 4 (./next-light.ts): "Relight Wreckers' Rock: 1,200 gold"
- * with its price, "Take The Red Fort", "Find The Great Lighthouse", or "Find the next lighthouse" while it is unknown under
+ * (Neighbours 09b) The next lighthouse's one stop, from chapter 4 (./next-light.ts): "Relight Wreckers' Rock" with its price
+ * beside it, "Take The Red Fort", "Find The Great Lighthouse", or "Find the next lighthouse" while it is unknown under
  * the mist. Done the moment that light is lit (its id names its number), so it is ticked as it leaves and the next comes.
  * A tap on it is the guide's `light` step: what stands in the way or how, the hand on the lighthouse, else on her boat.
  */
@@ -292,7 +292,7 @@ export function lightStops(f: Facts): TodoStop[] {
       steps: ['light'],
       want: (q) => q.chapter >= 4,
       done: (q) => lightDone(l.id, q.lit) === true,
-      text: () => l.text,
+      text: () => l.log,
       picture: () => ({ icon: 'lighthouse' }),
       ...(l.act === 'relight' && l.gold > 0 ? { cost: () => ({ gold: l.gold }) } : {}),
       ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}),

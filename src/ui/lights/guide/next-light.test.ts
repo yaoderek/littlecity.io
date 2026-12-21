@@ -61,7 +61,8 @@ describe('the next lighthouse in the Missions', () => {
     expect(stop.picture(f)).toEqual({ icon: 'lighthouse' });
     const rows = todoRows(f);
     expect(rows.length).toBeLessThanOrEqual(3);
-    expect(rows.at(-1)!.text).toBe('Relight Firstlight: 400 gold');
+    // Ashore its price is the line's own coin beside it.
+    expect(rows.at(-1)).toMatchObject({ id: 'next-light-1', text: 'Relight Firstlight', cost: { gold: 400 } });
     // A tap on it: how, and the hand on the lighthouse, else her boat.
     const step = STEPS.find((s) => s.id === 'light')!;
     expect(step.text(f)).toBe('Take the helm, sail to Firstlight and press E to relight it.');
