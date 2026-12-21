@@ -22,7 +22,7 @@
 // Nothing on it is clicked: it is a picture (pointer-events none). The pure parts (where a point stands on the turned
 // chart; the picture's slide and turn) are tested in Node; the rest needs a document.
 
-import { anchorOf, drawArt, homeNameNow, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
+import { anchorOf, artBox, drawArt, homeNameNow, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import type { ChartAsk, ChartPicture } from '@/render/chart-window';
 import lines from './chart.lines';
@@ -272,7 +272,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       if (!inside(sx, sy, 6)) continue;
       const [ax, ay] = anchorOf(m.art);
       g.drawImage(atlas, artAt(m.art), 0, cell, cell, sx - ax * SIZE.art, sy - ay * SIZE.art, SIZE.art, SIZE.art);
-      const box: Box = { x: sx - ax * SIZE.art + 2, y: sy - ay * SIZE.art + 2, w: SIZE.art - 4, h: SIZE.art - 4 };
+      const box = artBox(m.art, sx, sy, SIZE.art);
       boxes.push(box);
       const name = m.name ?? (m.art === 'home' ? homeNameNow() : '');
       if (name) names.push({ id: m.id ?? `${m.art}@${m.x},${m.z}`, name, box, rank: rankOf({ art: m.art, id: m.id ?? '' }) });

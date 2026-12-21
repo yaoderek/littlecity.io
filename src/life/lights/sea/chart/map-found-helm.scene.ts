@@ -6,7 +6,7 @@ import { defineScene } from '@/app/ready/scene';
 import { boatAt, foundSoFar } from './found';
 
 /** Columns off the town's berth she lies, out toward home. */
-const OFF = 14;
+const OFF = 6;
 
 export default defineScene({
   id: 'map-found-helm',

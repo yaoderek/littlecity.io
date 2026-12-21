@@ -123,12 +123,19 @@ export function markAt(laid: readonly LaidMark[], x: number, y: number, reach = 
 /** The size a kind is drawn at (CSS pixels). */
 export const sizeOf = (art: MarkArt): number => (art === 'goal' ? 20 : art === 'boat' ? 28 : art === 'sails' ? 24 : art === 'smudge' ? SMUDGE_PX : MARK_PX);
 
+/** Where a kind's ink lies in its box (fractions): the box's empty edge left out; a banner's or a flag's reaches its right. */
+const inkOf = (art: MarkArt): { l: number; r: number; t: number; b: number } =>
+  art === 'town' || art === 'fort' || art === 'fort-taken' ? { l: 0.14, r: 0.02, t: 0.08, b: 0.14 } : { l: 0.14, r: 0.14, t: 0.14, b: 0.14 };
+
+/** A kind's drawing drawn `size` across with its point at (x, y), as a box (its ink only). (The helm's chart lays its names with it.) */
+export function artBox(art: MarkArt, x: number, y: number, size: number = sizeOf(art)): Box {
+  const [fx, fy] = anchorOf(art), k = inkOf(art);
+  return { x: x - size * fx + size * k.l, y: y - size * fy + size * k.t, w: size * (1 - k.l - k.r), h: size * (1 - k.t - k.b) };
+}
+
 /** A laid mark's drawing as a box on the screen (its ink: the 32 box's empty edge left out). None for a wash. */
 export function markBox(m: Pick<LaidMark, 'art' | 'x' | 'y'>): Box | null {
-  if (m.art === 'smudge') return null;
-  const size = sizeOf(m.art), [fx, fy] = anchorOf(m.art);
-  const inset = size * 0.14;
-  return { x: m.x - size * fx + inset, y: m.y - size * fy + inset, w: size - inset * 2, h: size - inset * 2 };
+  return m.art === 'smudge' ? null : artBox(m.art, m.x, m.y);
 }
 
 /** A name's rank on the map, by its mark's kind and id (a lighthouse or a wonder's is a find's id `beacon…`/`wonder-…`). */
