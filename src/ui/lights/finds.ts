@@ -26,6 +26,8 @@ import { findBubbles, findDrawn, findTop, tapBubble } from '@/life/lights/finds/
 import { lighthouseName } from '@/life/lights/lighthouses/chain';
 import { CHART, chainMarks, greatSvg, ringSvg, SWORDS, type ChainMark } from '@/life/lights/lighthouses/chart';
 import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFinds, type Find, type FindMark, type FindsHost, type MarkKind } from '@/life/lights/finds/finds';
+import { seaOf } from '@/life/lights/sea/show';
+import { besideMark, labelChoice, publishLabels, RANK, seenNear, type Box, type LabelAsk } from '@/render/maplabels';
 import { holdAudio } from '@/life/sound/context';
 import { strike } from '@/life/sound/synth';
 import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
@@ -421,15 +423,23 @@ export function createFindsUi(o: {
   let named = new Set<string>();
   let chainIn = 0;
   const chainNodes = new Map<string, HTMLElement>();
+  /** (World 16) Columns round a lighthouse a fort holds within which explored ground finds it. */
+  const FORT_FOUND = 10;
+  /** Each ringed lighthouse's label: its size once measured, its place as last laid. */
+  const chainLabels = new Map<string, { el: HTMLElement; w: number; h: number; shown: string }>();
   const readChain = (): void => {
     const marked = new Set(marksOf(host).map((m) => m.id));
-    chainList = chainMarks(e, (id) => marked.has(id));
+    // (World 16) A lighthouse a fort holds is no find: ringed only once she has explored round it (the beam pointing at
+    // it out in the mist is no finding: the Red Sails' Star Fortress was ringed from the start).
+    const seen = seaOf(o.stage)?.seen;
+    chainList = chainMarks(e, (id) => marked.has(id)).filter((m) => !m.fort || (!!seen && seenNear((x, z) => seen(x, z), m.x, m.z, FORT_FOUND)));
     named = new Set(chainList.filter((m) => m.role && !m.fort).map((m) => m.id));
     const key = chainList.map((m) => `${m.id}:${m.role}:${m.lit ? 1 : 0}:${m.gold}:${m.name}`).join('|');
     if (key === chainKey) return;
     chainKey = key;
     for (const n of chainNodes.values()) n.remove();
     chainNodes.clear();
+    chainLabels.clear();
     for (const m of chainList) {
       const n = el('div', { class: `lc-chain-mark${m.role ? ` lc-chain-${m.role}` : ''}${m.great ? ' lc-chain-is-great' : ''}`, attrs: { 'data-ui': 'chain-mark', 'data-find': m.id, 'data-role': m.role ?? 'great' } });
       const g = CHART.great;
@@ -447,13 +457,44 @@ export function createFindsUi(o: {
       if (name) name.textContent = m.name;
       chain.append(n);
       chainNodes.set(m.id, n);
+      const lab = n.querySelector<HTMLElement>('.lc-chain-label');
+      if (lab) chainLabels.set(m.id, { el: lab, w: 0, h: 0, shown: '' });
     }
   };
   const drawChain = (): void => {
+    // (World 16) Its name and gold laid with the map's other names (src/render/maplabels.ts): beside the ring, never
+    // over another name or a mark; the ring itself is a mark no name covers.
+    const asks: LabelAsk[] = [], boxes: Box[] = [];
     for (const m of chainList) {
       const [x, y] = o.worldToScreen([m.x + 0.5, 0, m.z + 0.5]);
       chainNodes.get(m.id)!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      const g = CHART.great;
+      const up = m.great ? g.up : CHART.ring.up, r = m.great ? g.r : CHART.ring.r;
+      const ring: Box = { x: x - r, y: y - up - r, w: r * 2, h: r * 2 };
+      if (m.role) boxes.push(ring);
+      if (m.great) boxes.push({ x: x - g.footX, y: y - g.footY, w: g.w, h: g.h });
+      const lab = chainLabels.get(m.id);
+      if (!lab) continue;
+      if (lab.w === 0) {
+        lab.w = lab.el.offsetWidth;
+        lab.h = lab.el.offsetHeight;
+        if (lab.w === 0) continue;
+      }
+      const at = besideMark(ring, lab.w, lab.h, CHART.gap - 2);
+      asks.push({ id: `chain:${m.id}`, rank: RANK.wonder, at });
+      const k = labelChoice(`chain:${m.id}`);
+      const b = k === undefined ? null : at[k];
+      const shown = b ? `${(b.x - x).toFixed(0)},${(b.y - y).toFixed(0)}` : '';
+      if (shown === lab.shown) continue;
+      lab.shown = shown;
+      lab.el.style.visibility = b ? '' : 'hidden';
+      if (b) {
+        lab.el.style.transform = 'none';
+        lab.el.style.left = `${(b.x - x).toFixed(0)}px`;
+        lab.el.style.top = `${(b.y - y).toFixed(0)}px`;
+      }
     }
+    publishLabels('chain', asks, boxes);
   };
 
   const api: FindsUi = {
@@ -467,6 +508,7 @@ export function createFindsUi(o: {
         chainIn = 0.3;
         readChain();
       }
+      if (!map && !chain.hidden) publishLabels('chain', [], []);
       hide(chain, !map);
       if (map) drawChain();
       // Names, beside their finds, for three seconds, one at a time.

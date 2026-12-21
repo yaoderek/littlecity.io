@@ -10,8 +10,16 @@
 //
 // Finds closer than MERGE pixels on the screen are one mark with a count (no name). The layout is pure
 // (layMarks, markAt: tested in Node); the drawing needs a document and is made on first use.
+//
+// (World 16; Derek, 2026-12-20: "The red sails indicators show even when you haven't even discovered them yet.") The
+// map marks only what she has found (`marksOfMask`): home and her own lights; a find once the rules say it was found;
+// a town, a fort, a raid's longship, an assault's sail and the far goal only once the ground under them was explored
+// (the mist's own record, the mask's bytes; ./maplabels.ts `seenNear`). A nation heard of and not met has no smudge:
+// heard of is not found. Every mark with a name has it written beside it, home's too ("Home", handed by the
+// interface: `nameHome`), laid with the other writers' names so that none covers another or a mark (./maplabels.ts).
 
 import * as THREE from 'three';
+import { besideMark, RANK, resolveLabels, seenNear, type Box, type LabelAsk } from './maplabels';
 import { stillScene } from './still-scene';
 
 /** What a mark is drawn as. */
@@ -110,6 +118,52 @@ export function markAt(laid: readonly LaidMark[], x: number, y: number, reach = 
     }
   }
   return best ? best.ids[0]! : null;
+}
+
+/** The size a kind is drawn at (CSS pixels). */
+export const sizeOf = (art: MarkArt): number => (art === 'goal' ? 20 : art === 'boat' ? 28 : art === 'sails' ? 24 : art === 'smudge' ? SMUDGE_PX : MARK_PX);
+
+/** Where a kind's ink lies in its box (fractions): the box's empty edge left out; a banner's or a flag's reaches its right. */
+const inkOf = (art: MarkArt): { l: number; r: number; t: number; b: number } =>
+  art === 'town' || art === 'fort' || art === 'fort-taken' ? { l: 0.14, r: 0.02, t: 0.08, b: 0.14 } : { l: 0.14, r: 0.14, t: 0.14, b: 0.14 };
+
+/** A kind's drawing drawn `size` across with its point at (x, y), as a box (its ink only). (The helm's chart lays its names with it.) */
+export function artBox(art: MarkArt, x: number, y: number, size: number = sizeOf(art)): Box {
+  const [fx, fy] = anchorOf(art), k = inkOf(art);
+  return { x: x - size * fx + size * k.l, y: y - size * fy + size * k.t, w: size * (1 - k.l - k.r), h: size * (1 - k.t - k.b) };
+}
+
+/** A laid mark's drawing as a box on the screen (its ink: the 32 box's empty edge left out). None for a wash. */
+export function markBox(m: Pick<LaidMark, 'art' | 'x' | 'y'>): Box | null {
+  return m.art === 'smudge' ? null : artBox(m.art, m.x, m.y);
+}
+
+/** A name's rank on the map, by its mark's kind and id (a lighthouse or a wonder's is a find's id `beacon…`/`wonder-…`). */
+export function rankOf(m: Pick<LaidMark, 'art' | 'id'>): number {
+  if (m.art === 'home') return RANK.home;
+  if (m.art === 'beacon' || m.art === 'beacon-lit' || m.art === 'light') return RANK.wonder;
+  if (m.art === 'town') return RANK.town;
+  if (m.art === 'fort' || m.art === 'fort-taken') return RANK.foe;
+  return RANK.find;
+}
+
+/** Pixels: a name's box on the map (the lettering's own height, without its paper edge). */
+export const NAME_H = 14;
+
+/**
+ * The names of the laid marks to lay (./maplabels.ts): each mark alone with a name; `width` the name's width in
+ * pixels. And every mark's box, which no name may cover.
+ */
+export function labelAsks(laid: readonly LaidMark[], width: (name: string) => number): { asks: LabelAsk[]; boxes: Box[] } {
+  const asks: LabelAsk[] = [], boxes: Box[] = [];
+  for (const m of laid) {
+    const b = markBox(m);
+    if (!b) continue;
+    boxes.push(b);
+    if (m.count > 1 || !m.name) continue;
+    asks.push({ id: `mark:${m.id}`, rank: rankOf(m), at: besideMark(b, width(m.name), NAME_H) });
+  }
+  return { asks, boxes };
 }
 
 // ── the drawing ─────────────────────────────────────────────────────────────
@@ -392,6 +446,15 @@ export interface MapMarksDraw {
 
 const MAX_QUADS = 160;
 
+/** Home's name on the map, in the player's language (handed by the interface; none: home unnamed). */
+let homeName = '';
+/** (World 16) Home's name, written beside its house on the map and the helm's chart. */
+export function nameHome(name: string): void {
+  homeName = name;
+}
+/** Home's name as last handed. */
+export const homeNameNow = (): string => homeName;
+
 export function createMapMarks(): MapMarksDraw {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = ATLAS;
@@ -526,12 +589,20 @@ export function createMapMarks(): MapMarksDraw {
     camera,
     update(marks, toScreen, width, height, alpha) {
       laidNow = layMarks(marks, toScreen, width, height);
+      for (const m of laidNow) if (m.art === 'home' && !m.name && homeName) m.name = homeName;
       shownAlpha = alpha;
       n = 0;
       (material.uniforms.uView!.value as THREE.Vector2).set(width, height);
+      // (World 16) The names laid with the other writers' (./maplabels.ts): none over another or over a mark.
+      const { asks, boxes } = labelAsks(laidNow, (name) => {
+        const l = label(name);
+        return l ? l.w / AS - 8 : name.length * 7;
+      });
+      const placed = resolveLabels(asks, boxes, { w: width, h: height });
+      const askOf = new Map(asks.map((a) => [a.id, a]));
       for (const m of laidNow) {
         const i = ARTS.indexOf(m.art);
-        const size = m.art === 'goal' ? 20 : m.art === 'boat' ? 28 : m.art === 'sails' ? 24 : m.art === 'smudge' ? SMUDGE_PX : MARK_PX;
+        const size = sizeOf(m.art);
         const [fx, fy] = anchorOf(m.art);
         const a = alpha * (m.faint ? 0.5 : 1);
         const ax = (i % 16) * CELL, ay = Math.floor(i / 16) * CELL;
@@ -543,8 +614,10 @@ export function createMapMarks(): MapMarksDraw {
         } else quad(rect(m.x - size * fx, m.y - size * fy, size, size), ax, ay, CELL, CELL, a);
         if (m.count > 1) quad(rect(m.x + 4, m.y - size * fy - 6, 16, 16), badge(m.count), CELL, CELL, CELL, a);
         else if (m.name) {
-          const l = label(m.name);
-          if (l) quad(rect(m.x + size * 0.42, m.y - size * fy + size * 0.5 - LABEL_H / AS / 2, l.w / AS, LABEL_H / AS), 0, l.y, l.w, LABEL_H, a);
+          const l = label(m.name), ask = askOf.get(`mark:${m.id}`), k = placed.get(`mark:${m.id}`);
+          const at = ask && k !== undefined ? ask.at[k] : null;
+          // (The strip has 4 pixels of paper before the lettering, and stands LABEL_H tall about its middle.)
+          if (l && at) quad(rect(at.x - 4, at.y + at.h / 2 - LABEL_H / AS / 2, l.w / AS, LABEL_H / AS), 0, l.y, l.w, LABEL_H, a);
         }
       }
       for (let k = n * 4; k < MAX_QUADS * 4; k++) alp[k] = 0;
@@ -572,11 +645,25 @@ export interface Lamp {
   heading?: number;
 }
 
+/** Columns round a mark's point within which explored ground finds it: a town's island, a fort's walls, a raid's beach. */
+export const FOUND_NEAR = { town: 10, fort: 8, raid: 6, sail: 2, goal: 6 } as const;
+
+/** The mask's explored ground: a column seen (1) or lit (2). Without bytes nothing is. */
+export function exploredOf(mask: { size?: number; bytes?: Uint8Array }): (x: number, z: number) => boolean {
+  const { size, bytes } = mask;
+  if (!bytes || !size) return () => false;
+  return (x, z) => x >= 0 && z >= 0 && x < size && z < size && bytes[z * size + x]! > 0;
+}
+
 /**
- * The marks the mask asks for: home (the landing's fire), each other great light not standing on a find
- * (a relit beacon is its find's mark), each find found (its name beside it), the far goal.
+ * The marks the mask asks for, only what she has found (World 16): home (the landing's fire) and each other great
+ * light of hers not standing on a find (a relit beacon is its find's mark); each find the rules say was found (its
+ * name beside it); a town (met, or its island explored: its banner and its name), a fort, a raid's longship, an
+ * assault's sail and the far goal only where the ground under them was explored. A nation heard of has no smudge.
  */
 export function marksOfMask(mask: {
+  size?: number;
+  bytes?: Uint8Array;
   lights?: readonly { x: number; z: number; great?: boolean; id?: string }[];
   goal?: { x: number; z: number };
   marks?: readonly { id: string; x: number; z: number; kind: string; name?: string; done?: boolean }[];
@@ -588,8 +675,8 @@ export function marksOfMask(mask: {
 }): MapMark[] {
   const out: MapMark[] = [];
   const finds = mask.marks ?? [];
-  // Neighbours 06: a nation heard of (a town warned of her), not yet met: her smudge on the mist, under everything.
-  for (const m of mask.smudges ?? []) out.push({ id: `smudge:${m.id}`, x: m.x + 0.5, z: m.z + 0.5, art: 'smudge' });
+  const explored = exploredOf(mask);
+  const found = (x: number, z: number, r: number): boolean => seenNear(explored, x, z, r);
   for (const l of mask.lights ?? []) {
     if (l.id === 'boat') continue;
     // (Towns, Stage 3: a survivor town's own light is theirs, not a lamp of the player's: its banner is its mark.)
@@ -602,12 +689,19 @@ export function marksOfMask(mask: {
     if (!art || !TAPPABLE.has(art)) continue;
     out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, art, ...(f.name ? { name: f.name } : {}), faint: f.kind === 'wreck' && !!f.done });
   }
-  // Stage 3: a met town as its banner, its name beside it; one not yet met as its smoke (no name: not known yet).
-  for (const t of mask.towns ?? []) out.push(t.met ? { id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, art: 'town', name: t.name } : { id: `smoke:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, art: 'smoke' });
-  if (mask.raid) out.push({ id: 'raiders', x: mask.raid.x + 0.5, z: mask.raid.z + 0.5, art: 'raiders' });
-  // Stage 5a (Nations): a fort once explored, its name beside it (tapped: `fort:<id>`); an assault's sail under way.
-  for (const f of mask.forts ?? []) out.push({ id: `fort:${f.id}`, x: f.x + 0.5, z: f.z + 0.5, art: f.beaten ? 'fort-taken' : 'fort', name: f.name });
-  (mask.sails ?? []).forEach((s, i) => out.push({ id: `sails:${i}`, x: s.x + 0.5, z: s.z + 0.5, art: 'sails', heading: s.heading }));
-  if (mask.goal) out.push({ id: 'goal', x: mask.goal.x + 0.5, z: mask.goal.z + 0.5, art: 'goal' });
+  // Stage 3: a town as its banner, its name beside it, once met or its island explored (tapped: `town:<id>` opens a met
+  // one's card, `smoke:<id>` says an unmet one's line). Smoke seen over the mist from afar is not a find on the map.
+  for (const t of mask.towns ?? []) {
+    if (!t.met && !found(t.x, t.z, FOUND_NEAR.town)) continue;
+    out.push({ id: `${t.met ? 'town' : 'smoke'}:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, art: 'town', name: t.name });
+  }
+  if (mask.raid && found(mask.raid.x, mask.raid.z, FOUND_NEAR.raid)) out.push({ id: 'raiders', x: mask.raid.x + 0.5, z: mask.raid.z + 0.5, art: 'raiders' });
+  // Stage 5a (Nations): a fort once its ground is explored, its name beside it (tapped: `fort:<id>`); an assault's sail
+  // under way where she has explored (out in the mist it is not seen).
+  for (const f of mask.forts ?? []) if (f.beaten || found(f.x, f.z, FOUND_NEAR.fort)) out.push({ id: `fort:${f.id}`, x: f.x + 0.5, z: f.z + 0.5, art: f.beaten ? 'fort-taken' : 'fort', name: f.name });
+  (mask.sails ?? []).forEach((s, i) => {
+    if (found(s.x, s.z, FOUND_NEAR.sail)) out.push({ id: `sails:${i}`, x: s.x + 0.5, z: s.z + 0.5, art: 'sails', heading: s.heading });
+  });
+  if (mask.goal && found(mask.goal.x, mask.goal.z, FOUND_NEAR.goal)) out.push({ id: 'goal', x: mask.goal.x + 0.5, z: mask.goal.z + 0.5, art: 'goal' });
   return out;
 }

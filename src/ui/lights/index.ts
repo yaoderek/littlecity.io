@@ -608,14 +608,9 @@ export function createLightsUi(o: {
     },
     mapTowns() {
       const states = empire().towns();
-      const smoke = o.host.towns?.smoke?.();
-      const list = (o.host.towns?.list ?? []).flatMap((tw) => {
-        const met = !!states.find((s) => s.id === tw.id)?.met;
-        // (An unmet town shows only where its smoke is told of: the Towns owner's `smoke()`, chapter 4 on.)
-        if (!met && smoke && !smoke.some((p) => Math.hypot(p.x - tw.x, p.z - tw.z) < 3)) return [];
-        if (!met && !smoke && empire().chapter < 4) return [];
-        return [{ id: tw.id, x: tw.x, z: tw.z, name: tw.name, met }];
-      });
+      // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
+      // explored (src/render/mapmarks.ts `marksOfMask`). Smoke told of over the mist is no finding of it.
+      const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: tw.name, met: !!states.find((s) => s.id === tw.id)?.met }));
       return { towns: list, raid: raid?.from() ?? null };
     },
     hover(x, y, pick) {
