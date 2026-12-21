@@ -30,8 +30,9 @@
 //   the craft   (Lighthouses 08b) any ship of hers lying whole, the galleon too: the one the target names (her first
 //               boat lost, the ship the duel's `next()` names), else the one she was last at the helm of, else her
 //               first boat (`takeHerHelm`); (08c) a ship asked for by her tag at the pier first (`askHelm`)
-//   Leave       Escape or the frame's button (a phone): she is left where she is (beside a find she lies there; near
-//               a shore she comes in), and the builder's view comes back over her
+//   Leave       Escape or the frame's button (a phone): she is left where she is (Sea 35: anywhere, any distance from
+//               home; she glides to a stop and lies there, nothing brings her in), and the builder's view comes back
+//               over her (`follow` keeps it over her every frame at the helm; the frame's glide out ends there)
 //
 // The chase eye follows her heading a moment late (a turn is felt), rides the swell a little, pulls back
 // as she gathers way, rises over land that would stand between it and her, and near a beacon draws back

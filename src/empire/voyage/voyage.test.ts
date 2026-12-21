@@ -527,29 +527,41 @@ describe('the boat', () => {
     expect(v.offersRelight()).toBe(true);
   });
 
-  test('leaving the helm near a shore she comes in to lie there; far out she stays where she is', () => {
+  test('(Sea 35) leaving the helm anywhere, by her berth too, she glides to a stop where she is and lies there; E Moor by her berth brings her in', () => {
     const { v, w } = boatIn(3);
-    // A little way out from her berth, then left: she comes back in to lie at it.
+    // A little way out from her berth, then left: she glides on a little, stops and lies there, still.
     v.takeHelm(true);
     v.throttle = 1;
     for (let i = 0; i < 30; i++) v.step(0.1, WIND);
+    const left = { x: v.boat.x, z: v.boat.z };
     v.takeHelm(false);
-    expect(v.mooring).not.toBeNull();
+    expect(v.mooring).toBeNull();
+    expect(v.coming).toBe(false);
     let moored = false;
     v.on('moored', () => (moored = true));
-    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    for (let i = 0; i < 100; i++) v.step(0.1, WIND);
+    expect(moored).toBe(false);
+    const still = { x: v.boat.x, z: v.boat.z, heading: v.boat.heading };
+    expect(Math.hypot(still.x - left.x, still.z - left.z)).toBeLessThan(4);
+    for (let i = 0; i < 600; i++) v.step(0.1, WIND);
+    expect([v.boat.x, v.boat.z, v.boat.heading]).toEqual([still.x, still.z, still.heading]);
+    // E Moor within reach of her berth: she lets go of the helm and comes in to lie at it.
+    v.takeHelm(true);
+    expect(v.dock()?.how).toBe('berth');
+    expect(v.moor()).not.toBeNull();
+    expect(v.helm).toBe(false);
+    for (let i = 0; i < 400 && (v.mooring || v.coming); i++) v.step(0.1, WIND);
     expect(moored).toBe(true);
     expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
-    // Far out on the seaway, mid-way: left where she is.
+    // Far out on the seaway, mid-way: left where she is, and nothing to moor at.
     const { v: v2, w: w2 } = boatIn(3);
     void w;
     sailTheWay(v2, { ...w2, plan: { ...w2.plan, seaway: w2.plan.seaway.slice(0, Math.floor(w2.plan.seaway.length / 2)) } });
     const at = { x: v2.boat.x, z: v2.boat.z };
     v2.takeHelm(false);
-    if (!v2.mooring) {
-      for (let i = 0; i < 40; i++) v2.step(0.1, WIND);
-      expect(Math.hypot(v2.boat.x - at.x, v2.boat.z - at.z)).toBeLessThan(4);
-    }
+    expect(v2.mooring).toBeNull();
+    for (let i = 0; i < 40; i++) v2.step(0.1, WIND);
+    expect(Math.hypot(v2.boat.x - at.x, v2.boat.z - at.z)).toBeLessThan(4);
   });
 
   test('saved with the empire: she lies where she was left', () => {
@@ -622,18 +634,18 @@ describe('she moors at her own berth (Sea 12)', () => {
     }
     return out.sort((a, b) => a.d - b.d);
   }
-  /** She is left at this pose: whether she comes in, and whether she lies at home's berth when she has. */
-  function leaveAt(seed: number, p: Pose, rules = fakeRules()): { reached: string | null; mooring: boolean; atBerth: boolean } {
+  /** (Sea 35) She is moored from this pose (E Moor; `leave`: Escape instead): whether she comes in, and whether she lies at home's berth when she has. */
+  function leaveAt(seed: number, p: Pose, rules = fakeRules(), leave = false): { reached: string | null; mooring: boolean; atBerth: boolean } {
     const { v } = boatIn(seed, rules, p, undefined, wreckOf(seed));
     v.takeHelm(true);
     const reached = v.reached?.id ?? null;
-    v.takeHelm(false);
+    if (leave || !v.moor()) v.takeHelm(false);
     const mooring = v.mooring !== null;
     for (let i = 0; i < 40; i++) v.step(0.1, WIND);
     return { reached, mooring, atBerth: Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z) < 0.05 };
   }
 
-  test('seed 7: the bottle lies within reach of home’s berth; left there, she moors at her berth, the bottle unread or read', () => {
+  test('seed 7: the bottle lies within reach of home’s berth; moored there (E Moor), she comes in to her berth, the bottle unread or read; left (Escape), she lies where she is', () => {
     // Left right by her berth (the nearest pose to it with the bottle in reach), and a little further out.
     const near = posesBy(7, 'fragment', (p, v) => Math.hypot(p.x - v.berth.x, p.z - v.berth.z) < BERTH_REACH, true);
     expect(near.length).toBeGreaterThan(0);
@@ -645,13 +657,15 @@ describe('she moors at her own berth (Sea 12)', () => {
         const r = leaveAt(7, at, rules);
         expect(r.reached).toBe('fragment');
         expect(r.mooring).toBe(true);
-        // Right by it she lies at her berth; further out, at her berth or the shore nearer her.
+        // Right by it she lies at her berth; further out, at her berth or the dock nearer her.
         if (k === 0) expect(r.atBerth).toBe(true);
+        // (Sea 35) Escape: she lies where she is.
+        expect(leaveAt(7, at, rules, true).mooring).toBe(false);
       }
     }
   });
 
-  test('away from home: beside a find still to be taken she lies where she is; once it is taken she comes in to the shore', () => {
+  test('(Sea 35) away from home, beside a find taken or not, left or asked to moor, she lies where she is: a beach is no mooring', () => {
     // A find of seed 7 or 3 out of reach of home's berth, with a shore she could come in to.
     let done = false;
     for (const seed of [7, 3]) {
@@ -669,8 +683,8 @@ describe('she moors at her own berth (Sea 12)', () => {
         expect(untaken.mooring).toBe(false);
         const taken = leaveAt(seed, p, taking([f.id]));
         expect(taken.reached).toBe(f.id);
-        expect(taken.mooring).toBe(true);
-        expect(taken.atBerth).toBe(false);
+        expect(taken.mooring).toBe(false);
+        expect(leaveAt(seed, p, taking([f.id]), true).mooring).toBe(false);
         done = true;
         break;
       }
@@ -679,14 +693,14 @@ describe('she moors at her own berth (Sea 12)', () => {
     expect(done).toBe(true);
   });
 
-  test('an old save (her pose alone, rules that know only seen and relit) loads beside the bottle and moors at her berth', () => {
+  test('an old save (her pose alone, rules that know only seen and relit) loads beside the bottle where it was; E Moor brings her in to her berth', () => {
     const { v: probe } = boatIn(7, fakeRules(), undefined, undefined, WRECK7);
     const at = posesBy(7, 'fragment', (p) => Math.hypot(p.x - probe.berth.x, p.z - probe.berth.z) < BERTH_REACH, true)[0]!;
     const old = JSON.parse(JSON.stringify({ x: at.x, z: at.z, heading: at.heading }));
     const { v } = boatIn(7, fakeRules(), old, undefined, WRECK7);
     expect(v.boat.x).toBeCloseTo(at.x, 5);
     v.takeHelm(true);
-    v.takeHelm(false);
+    expect(v.moor()).not.toBeNull();
     let moored = false;
     v.on('moored', () => (moored = true));
     for (let i = 0; i < 40; i++) v.step(0.1, WIND);
@@ -696,8 +710,8 @@ describe('she moors at her own berth (Sea 12)', () => {
   });
 });
 
-describe('after Leave she lies at her berth (Sea 16h)', () => {
-  test('seeds 3, 7 and 11: left anywhere in home water, she comes to lie within half a column of her berth, never into a pier', () => {
+describe('moored, she lies at her berth (Sea 16h; Sea 35: E Moor, not Leave)', () => {
+  test('seeds 3, 7 and 11: moored from anywhere in home water, she comes to lie within half a column of her berth, never into a pier', () => {
     const HEADINGS = [0, 90, 180, 270];
     for (const seed of [3, 7, 11]) {
       const { v: probe } = boatIn(seed);
@@ -712,11 +726,10 @@ describe('after Leave she lies at her berth (Sea 16h)', () => {
             if (!hullFits(probe.solid, x, z, heading)) continue;
             const { v } = boatIn(seed, fakeRules(), { x, z, heading });
             v.takeHelm(true);
-            v.takeHelm(false);
-            if (!v.mooring && !v.coming) continue;
-            // (Only where Leave brings her in to her berth: a beach nearer than it is its own way in.)
-            const to = v.landing();
-            if (to?.how !== 'berth' && !v.coming) continue;
+            // (Only where her berth is the nearest place to lie, beach or dock, as Leave once took her: Moor passes a
+            // nearer beach by for her berth, and from there her way round is the next test's ask, not this one's.)
+            if (v.landing()?.how !== 'berth') continue;
+            if (!v.moor() || (!v.mooring && !v.coming)) continue;
             tried++;
             const deep = (): number => depthIn(v.solid, { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long: HULL[0], beam: HULL[1] });
             let most = deep();

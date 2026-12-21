@@ -35,7 +35,7 @@ import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
-import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
+import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { builtOnWater } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
@@ -250,7 +250,24 @@ export function startSea(host: SeaHost): Sea {
     wreck: laidFor,
     // (Sea 33) The bright lamp widens the lane she clears as she sails ("she sees further through the mist").
     sightShare: (c) => lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)),
+    // (Sea 35) Her helm is taken where her fleet has her now (she may have sailed in a line, or been moored, since the
+    // voyage last had her). Her first boat at home is where the voyage keeps her.
+    lies: (c) => {
+      const f = contentOf(empire, fleetRules);
+      const ship = c === true ? 'first' : c;
+      if (!f || (c === true && !f.ships().some((s) => s.ship === 'first' && s.out))) return null;
+      return f.where(ship);
+    },
   });
+  // (Sea 35) An older save whose first boat was left lying far from home (the voyage's craft, never at her berth): her
+  // fleet has her there too, unmoored, so she is drawn there whichever ship is at the helm. Never lost, never moved.
+  {
+    const f = contentOf(empire, fleetRules), b = voyage.first;
+    if (f && voyage.repaired && voyage.craft.kind === 'first' && !f.ships().some((s) => s.ship === 'first' && s.out) && Math.hypot(b.x - voyage.berth.x, b.z - voyage.berth.z) > BERTH_REACH) f.lay('first', b.x, b.z, b.heading);
+  }
+  /** (Sea 35) The ship she asked to moor (E "Moor"), until she lies alongside: then her fleet ties her there. */
+  let moorAsk: 'first' | number | null = null;
+  const craftShip = (): 'first' | number | null => (voyage.craft.kind === 'dinghy' ? null : (voyage.craft.ship ?? 'first'));
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   useSea(view.stage, show);
@@ -531,6 +548,15 @@ export function startSea(host: SeaHost): Sea {
     tell: (line) => {
       told = true;
       sayLack(line);
+    },
+    // (Sea 35) Mooring: E at a dock of hers lets go of the helm, and she comes alongside it and is tied there.
+    dock: () => (voyage.helm && craftShip() !== null ? voyage.dock() : null),
+    moor: () => {
+      const ship = craftShip();
+      if (ship === null || !voyage.moor()) return false;
+      moorAsk = ship;
+      if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+      return true;
     },
   };
   /** (Platform 13) What is lacking, said as it is tried: a passing line (at the helm above the keys line, else the toast). */
@@ -1425,6 +1451,19 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft));
       voyage.step(dt, wind);
+      // (Sea 35) Let go of the helm, she glides to a stop (or comes alongside to moor): her fleet's record follows her,
+      // so she is drawn where she lies and is taken there again. Alongside, the ship she asked to moor is tied there.
+      const fl = contentOf(empire, fleetRules), ship = craftShip();
+      if (fl && ship !== null && !voyage.helm && (Math.abs(b.speed) > 1e-3 || voyage.coming || voyage.mooring)) fl.lies(ship, b.x, b.z, b.heading);
+      if (fl && moorAsk !== null) {
+        if (ship === moorAsk && voyage.helm) moorAsk = null;
+        else if (ship !== moorAsk || (!voyage.coming && !voyage.mooring)) {
+          const p = ship === moorAsk ? b : fl.where(moorAsk);
+          if (p) fl.tie(moorAsk, p.x, p.z, p.heading);
+          moorAsk = null;
+          keepNow();
+        }
+      }
       const set = met?.effect.set;
       if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
         const nx = b.x + set.x * dt, nz = b.z + set.z * dt;

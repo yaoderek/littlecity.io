@@ -1,5 +1,5 @@
 // The fleet that follows her (order 11): her ships cast off with her and keep a loose line round her, hulls never
-// overlapping; they fire by themselves at what is in reach, at hers first; let go near home they go home; the E
+// overlapping; they fire by themselves at what is in reach, at hers first (Sea 35: unmoored ships near her: `cast`); the E
 // beaten ships sink and are lost (order 12); old saves and broken bags. (Slice 03: the E landing is gone; an old
 // save's squads ashore and its landing orders are read and dropped.)
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -60,10 +60,9 @@ describe('her ships follow her (order 11)', () => {
 
   test('cast off: every ship of hers goes with her, a loose line FLEET.apart apart, never hull in hull, never over land', () => {
     const islet = (x: number, z: number): boolean => x >= 70 && x < 76 && z >= 112 && z < 120;
-    const w = fleetSea({ land: islet });
+    const w = fleetSea({ cast: true, land: islet });
     // She leaves the pier eastward (heading 270).
     const her = helm(w, HOME.x + 1, HOME.z - 4, 270, 1.8);
-    expect(w.f.leading()).toBe(false);
     w.run(3, her.tell);
     expect(w.f.leading()).toBe(true);
     let worst = 0, far = 0;
@@ -89,75 +88,10 @@ describe('her ships follow her (order 11)', () => {
     expect(Math.max(...at.filter((s) => !s.helm).map((s) => s.x))).toBeGreaterThan(her.x - 14);
   });
 
-  test('she lets go far out: they lie round her; back near home and let go, they go home', () => {
-    const w = fleetSea();
-    const her = helm(w, HOME.x + 1, HOME.z - 4, 270, 1.8);
-    w.run(40, her.tell);
-    // She stops and leaves the helm (told no more): far from home they lie where they are.
-    her.set(270, 0);
-    w.run(1, her.tell);
-    w.run(10);
-    const lying = w.f.ships().filter((s) => s.ship !== 'first');
-    expect(w.f.leading()).toBe(false);
-    expect(lying.every((s) => s.out && s.order === null)).toBe(true);
-    w.run(10);
-    for (const s of w.f.ships().filter((x) => x.ship !== 'first')) {
-      const b = lying.find((x) => x.key === s.key)!;
-      expect(Math.hypot(s.x - b.x, s.z - b.z), s.key).toBeLessThan(1.5);
-    }
-    // She takes the helm again: they follow her home, and let go there, they go to their berths.
-    const back = helm(w, her.x, her.z, 90, 1.8);
-    w.run(Math.max(1, (her.x - HOME.x - 4) / 1.8), back.tell);
-    w.run(1);
-    expect(w.f.ships().filter((s) => s.ship !== 'first' && s.out).every((s) => s.order?.kind === 'home')).toBe(true);
-    w.run(80);
-    expect(w.f.ships().filter((s) => s.ship !== 'first').every((s) => !s.out)).toBe(true);
-  });
-
-  test("(Lighthouses 08b) a won fort's jetty is a pier of hers: let go there, they moor round it and stay; she casts off from it and they come", () => {
-    const w = fleetSea();
-    const JETTY = { x: HOME.x + 60.5, z: HOME.z + 0.5 };
-    w.f.pier(JETTY.x, JETTY.z);
-    w.f.pier(JETTY.x + 1, JETTY.z);
-    expect(w.f.piers).toEqual([JETTY]);
-    const her = helm(w, HOME.x + 1, HOME.z - 4, 270, 1.8);
-    w.run((JETTY.x - HOME.x - 1) / 1.8, her.tell);
-    her.set(270, 0);
-    w.run(1, her.tell);
-    w.run(1);
-    const cogs = () => w.f.ships().filter((s) => s.ship !== 'first');
-    expect(cogs().every((s) => s.order?.kind === 'home')).toBe(true);
-    w.run(60);
-    for (const s of cogs()) {
-      expect(s.out && s.order === null, s.key).toBe(true);
-      expect(Math.hypot(s.x - JETTY.x, s.z - JETTY.z), s.key).toBeLessThan(FLEET.mooring);
-      expect(Math.hypot(s.x - HOME.x, s.z - HOME.z), s.key).toBeGreaterThan(40);
-    }
-    const lie = cogs();
-    for (const a of lie) for (const b of lie) if (a !== b) expect(overlapOf(box(a), box(b))).toBe(0);
-    const moored = cogs().map((s) => [s.x, s.z]);
-    w.run(20);
-    expect(cogs().map((s) => [s.x, s.z])).toEqual(moored);
-    expect(w.f.leading()).toBe(false);
-    // Saved and loaded, they lie there still.
-    const saved = w.e.snapshot() as { content: Record<string, unknown> };
-    const again = fleetSea({ saved: { content: JSON.parse(JSON.stringify(saved.content)) } });
-    expect(again.f.piers).toEqual([JETTY]);
-    again.run(5);
-    expect(again.f.ships().filter((s) => s.ship !== 'first').map((s) => [s.x, s.z])).toEqual(moored);
-    // At the helm by the jetty she has not cast off; out past it, they come with her.
-    const off = helm(w, JETTY.x, JETTY.z - 1, 0, 1.8);
-    w.run(0.5, off.tell);
-    expect(w.f.leading()).toBe(false);
-    w.run(8, off.tell);
-    expect(w.f.leading()).toBe(true);
-    w.run(10, off.tell);
-    expect(cogs().every((s) => s.out && s.order?.kind !== 'home')).toBe(true);
-    expect(cogs().some((s) => Math.hypot(s.x - moored[0]![0]!, s.z - moored[0]![1]!) > 3)).toBe(true);
-  });
+  // (Sea 35) Letting go far out and near home, a won fort's jetty, moored and unmoored ships: ./fleet-moor.test.ts.
 
   test('a ship in her hand is not one of the line: she steers it, and the others follow', () => {
-    const w = fleetSea();
+    const w = fleetSea({ cast: true });
     const ctx = w.ctx();
     let x = HOME.x + 1;
     const tell = (t: number): void => tellHer(ctx, { x: (x = HOME.x + 1 + t * 1.5), z: HOME.z - 4, heading: 270, craft: { kind: 'cog', ship: 2 } });
@@ -204,7 +138,7 @@ describe('they fire by themselves, hers first (order 11)', () => {
   test('a foe in reach of her line: they leave the line, close inside their reach and fire until it is beaten, then come back', () => {
     // (Armed, as a foe they go out to is: a short reach and a slow gun.)
     const m = mark({ x: 90.5, z: 98.5, hits: 6, armed: { reach: 3, lay: 3, wait: 6, reload: 60 } });
-    const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }, { id: 2, kind: 'cog' }], more: [m] });
+    const w = fleetSea({ cast: true, ships: [{ id: 1, kind: 'cog' }, { id: 2, kind: 'cog' }], more: [m] });
     const foe = contentOf(w.e, m)!;
     const her = helm(w, HOME.x + 1, HOME.z - 4, 270, 1.2);
     let nearest = Infinity, inReach = 0, done = false;
@@ -229,7 +163,7 @@ describe('they fire by themselves, hers first (order 11)', () => {
   test("the foe she fires at is theirs first; one she hits becomes hers", () => {
     const a = mark({ id: 'a', x: 84.5, z: 92.5, hits: 40, armed: null });
     const b = mark({ id: 'b', x: 84.5, z: 106.5, hits: 40, armed: null });
-    const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }, { id: 2, kind: 'cog' }], more: [a, b] });
+    const w = fleetSea({ cast: true, ships: [{ id: 1, kind: 'cog' }, { id: 2, kind: 'cog' }], more: [a, b] });
     const her = helm(w, 80.5, 99.5, 270, 0);
     w.f.mark('b-1');
     expect(w.f.target).toBe('b-1');
@@ -261,7 +195,8 @@ describe('they fire by themselves, hers first (order 11)', () => {
     const m = mark({ x: 100.5, z: 100.5, hits: 50, armed: { reach: 8, lay: 3, wait: 6, reload: 5 } });
     const w = fleetSea({ ships: [{ id: 1, kind: 'skiff' }], more: [m] });
     w.f.lay(1, 100.5, 106.5, 0);
-    w.run(20);
+    // (Sea 35) With her: she lies at the helm of her first boat near.
+    w.run(20, () => tellHer(w.ctx(), { x: 100.5, z: 114.5, heading: 0, craft: { kind: 'first', ship: null } }));
     const s = w.f.ships().find((x) => x.ship === 1)!;
     expect(Math.hypot(s.x - 100.5, s.z - 100.5)).toBeGreaterThan(8);
     expect(s.guns).toBe(0);
@@ -269,7 +204,7 @@ describe('they fire by themselves, hers first (order 11)', () => {
 
   test('foes fire back at the nearest of her ships; beaten, she sinks and is lost for good; then the foe holds', () => {
     const m = mark({ x: 82.5, z: 96.5, hits: 99, armed: { reach: 16, lay: 0.5, wait: 1, reload: 1.5 } });
-    const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }], more: [m] });
+    const w = fleetSea({ cast: true, ships: [{ id: 1, kind: 'cog' }], more: [m] });
     const her = helm(w, 70.5, 96.5, 270, 0);
     const d = contentOf(w.e, duel)!;
     let sunkAt = 0, down: { x: number; z: number } | null = null;
@@ -308,12 +243,13 @@ describe('saved, old saves, broken bags, lines (order 11)', () => {
   });
 
   test('the bag survives a save while following: where each ship is, the one line said', () => {
-    const w = fleetSea();
+    const w = fleetSea({ cast: true });
     const her = helm(w, HOME.x + 1, HOME.z - 4, 270, 1.8);
     w.run(20, her.tell);
     w.f.say();
     const mid = w.f.ships().filter((s) => s.out);
-    expect(mid.length).toBe(3);
+    // (Sea 35: her first boat in hand has her record too.)
+    expect(mid.length).toBe(4);
     const saved = w.e.snapshot() as { content: Record<string, unknown> };
     const again = fleetSea({ saved: { content: JSON.parse(JSON.stringify(saved.content)) } });
     expect(again.f.said).toBe(true);

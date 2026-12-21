@@ -23,8 +23,11 @@
 //               has come to be seen (by her, or by the land's light) is told to the rules (`found`)
 //   reached     the nearest find within FIND_REACH of her (bow, middle or stern): its action is offered (the beacon's
 //               Relight here; a wreck's or the timber's card is the Finds owner's)
-//   landing     lying off a beach or alongside a dock: on leaving the helm within LAND_REACH of one she
-//               comes in to lie there
+//   leaving     (Sea 35, Derek 2026-12-20) the helm left (Escape), she glides to a stop exactly where she is, on any water,
+//               any distance from home, and lies there: nothing brings her in, nothing sails her home
+//   mooring     (Sea 35) at the helm within LAND_REACH of a dock of hers or her berth at home, `moor()` lets go of the
+//               helm and she comes alongside it (her berth: round and in, ./alongside.ts; a dock: eased straight in,
+//               never into its planks) and lies there; `moored` is said where she lies. Never a beach
 //   launched    the moment she is repaired she floats off the beach where the wreck lay (LAUNCH_WAIT s for
 //               the town to draw her going down the sand) and makes her own way out of the cove to her
 //               berth, where she has room to swing
@@ -273,6 +276,10 @@ export interface Voyage {
   takeHelm(on: boolean | number, at?: { x: number; z: number; heading: number }): boolean;
   /** The beach or dock she would lie at if the helm were left now. */
   landing(): Mooring | null;
+  /** (Sea 35) The dock of hers, or her berth at home, she may moor at from here (within LAND_REACH), or null. */
+  dock(): Mooring | null;
+  /** (Sea 35) Lets go of the helm and comes alongside `dock()` to lie there: the mooring, or null (none in reach: nothing done). */
+  moor(): Mooring | null;
   /** Relight the dead beacon she has reached: why not, or null when it has begun. */
   relight(): 'far' | 'moving' | 'gold' | 'done' | 'busy' | null;
   /** May this beacon be relit from here now (the bubble shows)? */
@@ -320,6 +327,12 @@ export interface VoyageHost {
   sightShare?(craft: Readonly<Craft>): number;
   /** Where a ship of the player's lies (her berth), for taking her helm; else she puts out from the home berth. */
   shipAt?(id: number): { x: number; z: number; heading: number } | null;
+  /**
+   * (Sea 35) Where a craft of hers lies now as the world has her (her fleet's record: she may have sailed in a line, or
+   * been moored, since the voyage last had her): her helm is taken there. True: the first boat. Null or left out: where
+   * the voyage last left her.
+   */
+  lies?(craft: true | number): { x: number; z: number; heading: number } | null;
   /**
    * (Sea 14) The other craft on the water now that the voyage does not keep (foes afloat, prizes, her ships as drawn,
    * a trader's cog, a raft), each its rectangle and `what` it is: `ship:<id>` for a ship of hers. Left out: none.
@@ -767,14 +780,11 @@ export function createVoyage(host: VoyageHost): Voyage {
     return best;
   };
 
-  /** A find that has something left to offer: not salvaged, relit or mended (a shoal's net is always offered). */
-  const stillOffers = (f: Find): boolean => {
-    const now = rules.finds();
-    return !now.relit.includes(f.id) && !(now.salvaged ?? []).includes(f.id) && !(now.mended ?? []).includes(f.id);
-  };
 
   /** The nearest beach or dock she may lie at, within LAND_REACH. */
-  const landing = (): Mooring | null => {
+  const landing = (): Mooring | null => landingOf(() => true);
+  /** The nearest place she may lie at within LAND_REACH, of the kinds `ok` takes. */
+  const landingOf = (ok: (how: Mooring['how']) => boolean): Mooring | null => {
     if (!rules.boat.repaired) return null;
     // (Sea 19) Her own hull, the whole rectangle: a galleon does not lie where the first boat would.
     const [L, B] = hullOf(craft.kind);
@@ -782,6 +792,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     const bx = Math.floor(boat.x), bz = Math.floor(boat.z);
     const R = LAND_REACH + 2;
     const consider = (x: number, z: number, heading: number, how: Mooring['how'], bonus: number): void => {
+      if (!ok(how)) return;
       const d = Math.hypot(x - boat.x, z - boat.z) - bonus;
       if (d >= bd || !hullFits(solid, x, z, heading) || depthIn(solid, { x, z, heading, long: L, beam: B }) > SOLID_TOL) return;
       bd = d;
@@ -813,6 +824,14 @@ export function createVoyage(host: VoyageHost): Voyage {
       }
     }
     return best;
+  };
+
+  /** (Sea 35) The nearest dock of hers or her berth at home within LAND_REACH (never a beach): where she may moor. */
+  const dockNow = (): Mooring | null => {
+    const l = landing();
+    if (l && l.how !== 'beach') return l;
+    // (A beach nearer than any dock: the docks alone.)
+    return l ? landingOf((how) => how !== 'beach') : null;
   };
 
   /** Seeing: look round her when she has moved; tell the rules of every find that has come to be seen. */
@@ -1000,17 +1019,20 @@ export function createVoyage(host: VoyageHost): Voyage {
     takeHelm(on, at) {
       if (on !== false) {
         if (v.castOff(on)) return false;
-        const there = at && [at.x, at.z, at.heading].every(Number.isFinite) ? at : null;
+        // (Sea 35) Where she lies now as her fleet has her, unless told (command passing): her helm is taken there.
+        const told = at ?? (on === true ? (firstSunk() ? null : host.lies?.(true)) : host.lies?.(on)) ?? null;
+        const there = told && [told.x, told.z, told.heading].every(Number.isFinite) && hullFits(solid, told.x, told.z, told.heading) ? told : null;
         if (on === true) {
           // (Her way kept: the ship taking command sails on as the one she left was sailing.)
-          if (there && !firstSunk()) [first.x, first.z, first.heading, first.speed] = [there.x, there.z, there.heading, Math.max(0, boat.speed)];
+          if (there && !firstSunk() && Math.hypot(there.x - first.x, there.z - first.z) > 1e-6) [first.x, first.z, first.heading, first.speed] = [there.x, there.z, there.heading, at ? Math.max(0, boat.speed) : 0];
           if (firstSunk()) {
             dinghy ??= { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 };
             [craft, boat] = [{ kind: 'dinghy', ship: null }, dinghy];
           } else [craft, boat] = [{ kind: 'first', ship: null }, first];
         } else {
           const sh = rules.ships!().find((x) => x.id === on)!;
-          if (there) shipPose.set(on, { x: there.x, z: there.z, heading: there.heading, speed: Math.max(0, boat.speed), throttle: boat.throttle });
+          const had = shipPose.get(on);
+          if (there && (!had || Math.hypot(there.x - had.x, there.z - had.z) > 1e-6)) shipPose.set(on, { x: there.x, z: there.z, heading: there.heading, speed: at ? Math.max(0, boat.speed) : 0, throttle: at ? boat.throttle : 0 });
           let p = shipPose.get(on);
           if (!p) {
             const at = host.shipAt?.(on);
@@ -1031,19 +1053,24 @@ export function createVoyage(host: VoyageHost): Voyage {
       }
       helm = false;
       course = null;
-      // Leaving her: she glides to a stop; near a shore she comes in to lie there.
+      // (Sea 35, Derek 2026-12-20) Leaving her: she glides to a stop where she is, and lies there. Before, within
+      // BERTH_REACH of home or LAND_REACH of a beach or dock she was brought in to lie there (Sea order 12): mooring is
+      // the player's now, E at a dock (`moor`).
       v.throttle = 0;
       v.steer = 0;
-      // (Sea order 12.) Within reach of home's berth she always comes in to lie at it, whatever find lies near.
-      // Elsewhere, beside a find that still offers something (not salvaged, relit or mended: its chest, its
-      // bottle or its lamp) she lies where she is; near a shore she comes in.
-      const home = Math.hypot(berth.x - boat.x, berth.z - boat.z) < BERTH_REACH;
-      const l = home || !reachedNow(stillOffers) ? landing() : null;
-      // (Sea 21: coming alongside a pier, she goes on in to it.)
-      if (l && !coming && !(l.how === 'berth' && intoBerth(l))) mooring = { ...l, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
       return true;
     },
     landing,
+    dock: () => dockNow(),
+    moor() {
+      const d = helm && !launching && !relighting ? dockNow() : null;
+      if (!d) return null;
+      v.takeHelm(false);
+      // Her berth: round and in as she comes alongside a pier (./alongside.ts) where straight in is not clear; a dock,
+      // eased straight in (never deeper into its planks: else she lies short of it).
+      if (!coming && !(d.how === 'berth' && intoBerth(d))) mooring = { ...d, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
+      return d;
+    },
     isLit(id) {
       return rules.finds().relit.includes(id);
     },
