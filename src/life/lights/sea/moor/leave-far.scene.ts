@@ -53,6 +53,8 @@ export default defineScene({
     const [me, ...two] = cogs;
     const spots = astern(st, at.x, at.z, at.heading, 2, 4, 6);
     two.slice(0, 2).forEach((id, i) => spots[i] && f.lay(id, spots[i]!.x, spots[i]!.z, at.heading));
+    // Her cog where she lies, in her fleet's record too (where her helm is taken, and where she is drawn).
+    f.lay(me!, at.x, at.z, at.heading);
     // Her first boat at home; her cog's helm taken where she lies (the voyage's craft, as a save left at her helm has it).
     state.voyage = { x: berth.x, z: berth.z, heading: berth.heading, craft: me, ships: { [String(me)]: { x: at.x, z: at.z, heading: at.heading } } };
     const [dx, dz] = directionOf(at.heading);

@@ -49,7 +49,7 @@ import { DINGHY, type CraftKind } from '@/empire/lights/sea/tuning';
 import { depthIn, nearestClear, SOLID_TOL, withShapes } from './solid';
 import { wreckBox } from './wreck';
 import { comingOf, stepAlongside, wayInTo, type Coming } from './alongside';
-import { clearAhead, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
+import { clearAhead, deepestIn, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
@@ -784,7 +784,7 @@ export function createVoyage(host: VoyageHost): Voyage {
   /** The nearest beach or dock she may lie at, within LAND_REACH. */
   const landing = (): Mooring | null => landingOf(() => true);
   /** The nearest place she may lie at within LAND_REACH, of the kinds `ok` takes. */
-  const landingOf = (ok: (how: Mooring['how']) => boolean): Mooring | null => {
+  const landingOf = (ok: (how: Mooring['how']) => boolean, clearOf: readonly Afloat[] = []): Mooring | null => {
     if (!rules.boat.repaired) return null;
     // (Sea 19) Her own hull, the whole rectangle: a galleon does not lie where the first boat would.
     const [L, B] = hullOf(craft.kind);
@@ -795,6 +795,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (!ok(how)) return;
       const d = Math.hypot(x - boat.x, z - boat.z) - bonus;
       if (d >= bd || !hullFits(solid, x, z, heading) || depthIn(solid, { x, z, heading, long: L, beam: B }) > SOLID_TOL) return;
+      if (clearOf.length && deepestIn({ x, z, heading, long: L + 0.4, beam: B + 0.4 }, clearOf) > 0) return;
       bd = d;
       best = { x, z, heading, how };
     };
@@ -828,10 +829,10 @@ export function createVoyage(host: VoyageHost): Voyage {
 
   /** (Sea 35) The nearest dock of hers or her berth at home within LAND_REACH (never a beach): where she may moor. */
   const dockNow = (): Mooring | null => {
-    const l = landing();
-    if (l && l.how !== 'beach') return l;
-    // (A beach nearer than any dock: the docks alone.)
-    return l ? landingOf((how) => how !== 'beach') : null;
+    // Her berth at home is the first boat's own (another ship would lie over her there); a dock, where no other hull
+    // lies (a ship of hers moored at it, a trader alongside).
+    const others = v.hulls().filter((h) => Math.hypot(h.x - boat.x, h.z - boat.z) < LAND_REACH + 8);
+    return landingOf((how) => how === 'dock' || (how === 'berth' && craft.kind === 'first'), others);
   };
 
   /** Seeing: look round her when she has moved; tell the rules of every find that has come to be seen. */
