@@ -181,7 +181,9 @@ export const TILT = { up: 5, down: 8, per: 0.5 } as const;
  * sea ahead and its horizon above her. The view's middle (the crosshair, where the gun aims) is then the water some way
  * past her bow, never nearer to it than `clear` columns.
  */
-export const FRAME = { elev: 27, rise: 4, low: 0.33, clear: 2 } as const;
+// (Fighting 23, Derek 2026-12-19: the ship sat too high on his screen, near its middle; the eye a little higher, not
+// lower. So the eye 30 degrees up, not 27, and her middle half way down the lower half, not a third.)
+export const FRAME = { elev: 30, rise: 4, low: 0.5, clear: 2 } as const;
 
 /** (Sea 27) Seconds the view takes to carry across to another ship of hers when the helm passes to her (more for a turn). */
 export const CARRY_SECONDS = 1.0;

@@ -42,7 +42,7 @@
 
 import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
-import { GEAR_FX, hitShare, reachMore, shotFxOf } from '@/empire/lights/sea/gear';
+import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -540,7 +540,7 @@ export default defineRules<GunBag, Gun>({
             balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight, ...(fx ? { fx } : {}) }));
           }
           bag.shots++;
-          loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload));
+          loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
           gunFiredAt(ctx, h.x, h.z); // (a town in reach of her gun cools: Neighbours 02b)
           return true;
         },
@@ -561,7 +561,8 @@ export default defineRules<GunBag, Gun>({
             balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(fx ? { fx } : {}) }, a.y));
           }
           bag.shots++;
-          loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload));
+          // (Fighting 23 §5) Swivel guns: her reload shorter.
+          loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
           gunFiredAt(ctx, h.x, h.z);
           return true;
         },

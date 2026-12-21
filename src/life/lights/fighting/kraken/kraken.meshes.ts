@@ -294,3 +294,42 @@ export function strokeMesh(): MeshData {
     return b.build();
   });
 }
+
+// ── (Fighting 23) the kraken spear ──
+
+/** Its colours: a pale ash shaft, a dark iron head, a tarred hemp lashing. */
+const ASH = '#9c6a3c';
+const SPEAR_IRON = '#3b3632';
+const LASHING = '#b39563';
+
+/**
+ * A harpoon laid along +Z from its butt at the origin, `long` long: a round ash shaft, a lashing at its neck, a long
+ * iron head with two barbs swept back, and an eye at its butt for the rope. Drawn into `b` (the ship's rack, the throw).
+ */
+export function harpoon(b: MeshBuilder, long: number, r: number): void {
+  const neck = long * 0.76;
+  b.with({ color: ASH, pattern: PATTERN.planks, ink: 'spear-shaft' }, () => tube(b, [[0, 0, 0], [0, 0, neck * 0.5], [0, 0, neck]], [r * 0.9, r, r * 0.95], { seg: 6 }));
+  b.with({ color: LASHING, pattern: PATTERN.none, ink: 'spear-lash' }, () => {
+    tube(b, [[0, 0, neck - r * 3], [0, 0, neck + r * 0.5]], r * 1.35, { seg: 6 });
+    tube(b, [[0, 0, -r * 0.4], [0, 0, r * 2.2]], r * 1.25, { seg: 6 });
+  });
+  b.with({ color: SPEAR_IRON, pattern: PATTERN.metal, ink: 'spear-head' }, () => {
+    // Its socket and long point.
+    tube(b, [[0, 0, neck], [0, 0, neck + (long - neck) * 0.45], [0, 0, long]], [r * 1.1, r * 0.75, r * 0.08], { seg: 6 });
+    // Two barbs swept back from the point.
+    for (const side of [1, -1]) {
+      const at = neck + (long - neck) * 0.55;
+      tube(b, [[0, 0, at + r * 2], [side * r * 2.4, 0, at - r * 1.5], [side * r * 3.2, 0, at - r * 3.4]], [r * 0.6, r * 0.45, r * 0.08], { seg: 4 });
+    }
+  });
+}
+
+/** The thrown spear: a harpoon 1 long, its butt at the origin, its point toward +Z. */
+export function spearMesh(): MeshData {
+  return cached('kraken-spear', () => {
+    const b = new MeshBuilder({ ink: 'kraken-spear' });
+    harpoon(b, 1, 0.03);
+    return b.build();
+  });
+}
+

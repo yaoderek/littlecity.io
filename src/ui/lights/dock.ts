@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { GEAR, GEAR_IDS, lampShare, SLOTS, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, fitsKind, GEAR, GEAR_FX, GEAR_IDS, hullShare, lampShare, paceShare, reloadShare, SLOTS, SLOTTED, turnShare, type GearId, type GearKind } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, tierFor, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -142,8 +142,9 @@ const UP_WHAT: Record<Upgrade, 'dock.hull-what' | 'dock.guns-what' | 'dock.sails
 const KINDS = ['first', 'skiff', 'cog', 'pathfinder', 'frigate', 'galleon'] as const;
 /** (Sea 29) The bars' full lengths: the best of any kind, fully upgraded and fitted. */
 const MOST = {
-  hull: Math.max(...KINDS.map((k) => hullOf(k))) + UPGRADE.hull * UPGRADE_TOP,
-  speed: Math.max(...KINDS.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }),
+  hull: Math.round((Math.max(...KINDS.map((k) => hullOf(k))) + UPGRADE.hull * UPGRADE_TOP) * GEAR_FX.plating.hull),
+  // (Fighting 23 §5: with copper and topsails.)
+  speed: Math.max(...KINDS.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }) * GEAR_FX.copper * GEAR_FX.topsails.pace,
   guns: 6 + UPGRADE.guns * UPGRADE_TOP,
   lamp: Math.max(...KINDS.map((k) => LAMP[k])) * 1.5,
 } as const;
@@ -168,18 +169,39 @@ export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Lev
   const lv = l ?? (e.upgrades?.(s.ship) as Levels | undefined) ?? levelsOf(null, null);
   const c = craftOf(s);
   const h = contentOf(e, duelRules)?.hull(c as never);
-  const of = h?.of ?? hullOf(s.kind) + UPGRADE.hull * lv.hull;
+  const sh0 = contentOf(e, shopRules)?.bag;
+  const of = h?.of ?? hullShare(sh0, shipKey(s.ship), hullOf(s.kind) + UPGRADE.hull * lv.hull);
   const sh = contentOf(e, shopRules);
   const gear = sh?.on(s.ship) ?? [];
   const guns = contentOf(e, gunRules)?.guns(c as never) ?? 0;
   return {
     hull: { left: Math.max(0, of - (h?.hits ?? 0)), of },
     guns,
-    speed: CRAFT[s.kind].top * paceWith(lv),
+    speed: CRAFT[s.kind].top * paceWith(lv) * paceShare(sh?.bag, shipKey(s.ship)),
     lamp: LAMP[s.kind] * lampShare(sh?.bag, shipKey(s.ship)),
     gear,
     slots: SLOTS[s.kind as GearKind] ?? 0,
   };
+}
+
+/**
+ * (Fighting 23 §5) What her fittings do to a bar, said beside it ("+15%"), with the fittings' names as its title:
+ * Speed (copper, topsails, plating; and turning: rudder, topsails), Hull (plating), Guns (swivel guns' reload), Lamp
+ * (the spyglass's chart). Null: nothing fitted changes it.
+ */
+export function gearNotes(gear: readonly GearId[], what: 'sails' | 'hull' | 'guns' | 'lamp'): { text: string; title: string } | null {
+  const bag = { on: { x: [...gear] } };
+  const pct = (k: number): string => `${k >= 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`;
+  const names = (ids: readonly GearId[]): string => ids.filter((id) => gear.includes(id)).map(gearName).join(', ');
+  if (what === 'sails') {
+    const p = paceShare(bag, 'x'), t = turnShare(bag, 'x');
+    const parts = [...(Math.abs(p - 1) > 1e-6 ? [pct(p)] : []), ...(Math.abs(t - 1) > 1e-6 ? [`↻ ${pct(t)}`] : [])];
+    return parts.length ? { text: parts.join(' '), title: names(['copper', 'topsails', 'plating', 'rudder']) } : null;
+  }
+  if (what === 'hull') return gear.includes('plating') ? { text: pct(GEAR_FX.plating.hull), title: names(['plating']) } : null;
+  if (what === 'guns') return gear.includes('swivel') ? { text: `↺ ${pct(2 - reloadShare(bag, 'x'))}`, title: names(['swivel']) } : null;
+  const parts = [...(gear.includes('lamp') ? ['+50%'] : []), ...(gear.includes('spyglass') ? [`◎ ×${chartShare(bag, 'x')}`] : [])];
+  return parts.length ? { text: parts.join(' '), title: names(['lamp', 'spyglass']) } : null;
 }
 
 /** Three pips, `n` of them filled (the town card's pips). */
@@ -235,6 +257,8 @@ export function createDockUi(o: {
   /** Where the card stands: the point it was opened from, or null (beside her, or under the count). */
   let at: { x: number; y: number; z: number } | null = null;
   let key = '';
+  /** (Fighting 23) The slot whose choices are open under her slots: its ship, its index, what is in it (null: empty). */
+  let picking: { ship: ShipRef; i: number; slot: GearId | null } | null = null;
 
   const shake = (b: HTMLElement): void => {
     b.classList.remove('lc-shake');
@@ -330,7 +354,8 @@ export function createDockUi(o: {
     let v: number, nv: number | undefined, words: string, most: number;
     if (what === 'hull') {
       [v, most] = [st.hull.of, MOST.hull];
-      nv = next ? st.hull.of + UPGRADE.hull : undefined;
+      // (Fighting 23 §5: with iron plating the next level's hits are plated too.)
+      nv = next ? (st.gear.includes('plating') ? Math.round((Math.round(st.hull.of / GEAR_FX.plating.hull) + UPGRADE.hull) * GEAR_FX.plating.hull) : st.hull.of + UPGRADE.hull) : undefined;
       words = lines.line('dock.hits', { n: st.hull.of });
     } else if (what === 'guns') {
       [v, most] = [st.guns, MOST.guns];
@@ -338,13 +363,15 @@ export function createDockUi(o: {
       words = st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
     } else {
       [v, most] = [st.speed, MOST.speed];
-      nv = next ? CRAFT[s.kind].top * paceWith(next) : undefined;
+      nv = next ? (st.speed * paceWith(next)) / paceWith(l) : undefined;
       words = `${Math.round(paceWith(l) * 100)}%`;
     }
+    const fit = gearNotes(st.gear, what);
     const then = nv !== undefined ? (what === 'sails' ? `${Math.round(paceWith(next!) * 100)}%` : String(nv)) : null;
     return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: lines.line(UP_WHAT[what]) } }, [
       bar(v, most, nv),
       el('span', { class: 'lc-dock-num', text: words }),
+      ...(fit ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on lc-dock-fit', attrs: { title: fit.title, 'data-ui': `fit-${what}` }, text: fit.text })] : []),
       ...(then ? [el('span', { class: 'lc-dock-then', text: lines.line('dock.then', { n: then }) })] : []),
     ]);
   };
@@ -373,7 +400,7 @@ export function createDockUi(o: {
   const lampRow = (st: ShipStats): HTMLElement =>
     el('div', { class: 'lc-deal lc-dock-up lc-dock-lamp', attrs: { 'data-up': 'lamp' } }, [
       el('div', { class: 'lc-deal-words' }, [
-        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...(st.gear.includes('lamp') ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: gearName('lamp') }, text: '+50%' })] : [])]),
+        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...((n) => (n ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: n.title }, text: n.text })] : []))(gearNotes(st.gear, 'lamp'))]),
       ]),
     ]);
 
@@ -382,7 +409,7 @@ export function createDockUi(o: {
     const why = shop()?.fit(id, ship);
     if (why) {
       shake(btn);
-      return o.say(why === 'full' ? lines.line('dock.slots-full') : why === 'kind' ? shopLines.line('shop.big-ships') : t('Not now'), ev.clientX, ev.clientY);
+      return o.say(why === 'full' ? (id === 'spear' ? shopLines.line('shop.spears-full') : lines.line('dock.slots-full')) : why === 'kind' ? shopLines.line('shop.big-ships') : t('Not now'), ev.clientX, ev.clientY);
     }
     fitted(ship, id);
   };
@@ -392,28 +419,48 @@ export function createDockUi(o: {
     key = '';
     fill();
     pop(body.querySelector(`[data-slot="${id}"]`));
-    sayOver(ship, shopLines.line('shop.fitted', { name: dockName(ship) }), gearName(id));
+    sayOver(ship, shopLines.line(id === 'spear' ? 'shop.aboard-said' : 'shop.fitted', { name: dockName(ship) }), gearName(id));
   };
   const gearRows = (s: DockShip, st: ShipStats): HTMLElement[] => {
     const sh = shop();
     if (!sh || st.slots <= 0) return [];
     const out: HTMLElement[] = [el('p', { class: 'lc-ship-row lc-dock-gear-row', text: lines.line('dock.equipment', { n: st.gear.length, of: st.slots }) })];
+    // (Fighting 23) How to fit: plainly, under the heading. Every slot is a button: its choices open under the slots.
+    out.push(el('p', { class: 'lc-deal-line lc-dock-rule lc-dock-how', text: shopLines.line('shop.choose') }));
     const slots = el('div', { class: 'lc-dock-slots', attrs: { 'data-ui': 'dock-slots' } });
+    const mine = picking && picking.ship === s.ship ? picking : null;
     for (let i = 0; i < st.slots; i++) {
-      const id = st.gear[i];
-      if (!id) {
-        slots.append(el('div', { class: 'lc-dock-slot lc-dock-slot-empty' }, [el('span', { class: 'lc-dock-slot-pic' }), el('span', { class: 'lc-dock-slot-name', text: lines.line('dock.empty') })]));
-        continue;
-      }
-      const off = el('button', { class: 'lc-dock-slot-off', text: lines.line('dock.off'), attrs: { type: 'button', 'data-act': `off-${id}` } });
-      off.addEventListener('click', () => {
-        if (!sh.unfit(id, s.ship)) return;
+      const id = st.gear[i] ?? null;
+      const chosen = mine?.i === i;
+      const open = (): void => {
+        picking = chosen ? null : { ship: s.ship, i, slot: id };
         key = '';
         fill();
-      });
-      slots.append(el('div', { class: 'lc-dock-slot', attrs: { 'data-slot': id } }, [el('span', { class: 'lc-dock-slot-pic', html: gearIcon(id) }), el('span', { class: 'lc-dock-slot-name', text: gearName(id) }), off]));
+        // (The card scrolls: its choices brought into view under the slot.)
+        body.querySelector('[data-ui="dock-picker"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      };
+      const kids: HTMLElement[] = [el('span', { class: 'lc-dock-slot-pic', html: id ? gearIcon(id) : '' }), el('span', { class: 'lc-dock-slot-name', text: id ? gearName(id) : lines.line('dock.empty') }), el('span', { class: 'lc-dock-slot-change', attrs: { title: shopLines.line(id ? 'shop.change' : 'shop.add') }, text: id ? (chosen ? '▴' : '▾') : shopLines.line('shop.add') })];
+      if (id) {
+        const off = el('button', { class: 'lc-dock-slot-off', text: lines.line('dock.off'), attrs: { type: 'button', 'data-act': `off-${id}` } });
+        off.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (!sh.unfit(id, s.ship)) return;
+          picking = null;
+          key = '';
+          fill();
+        });
+        kids.push(off);
+      }
+      const slot = el('div', { class: `lc-dock-slot lc-dock-slot-pick${id ? '' : ' lc-dock-slot-empty'}${chosen ? ' lc-dock-slot-chosen' : ''}`, attrs: { role: 'button', tabindex: '0', 'data-act': `pick-${i}`, ...(id ? { 'data-slot': id } : {}) } }, kids);
+      slot.addEventListener('click', open);
+      slots.append(slot);
     }
     out.push(slots);
+    if (mine) out.push(picker(s, st, mine));
+    // (Fighting 23) Kraken spears aboard her: a count, no slot.
+    const spears = sh.spears(s.ship);
+    if (spears > 0)
+      out.push(el('div', { class: 'lc-dock-slots', attrs: { 'data-ui': 'dock-spears' } }, [el('div', { class: 'lc-dock-slot', attrs: { 'data-slot': 'spear' } }, [el('span', { class: 'lc-dock-slot-pic', html: gearIcon('spear') }), el('span', { class: 'lc-dock-slot-name', text: `${gearName('spear')} ×${spears}` })])]));
     // Her store: the pieces bought and not fitted that she may take.
     const store = GEAR_IDS.filter((id) => sh.stock(id) > 0);
     if (store.length) {
@@ -436,6 +483,51 @@ export function createDockUi(o: {
     }
     return out;
   };
+  /**
+   * (Fighting 23) A slot's choices: every unlocked item that fits her and is not on her already, with what it does and
+   * how it comes: "Fit" from her store, else its price (bought and fitted at once). In place of what was there, which
+   * goes back to the store. Locked ones are in the Shop (a link at the foot).
+   */
+  const picker = (s: DockShip, st: ShipStats, p: { i: number; slot: GearId | null }): HTMLElement => {
+    const sh = shop()!;
+    const e = o.empire();
+    const box = el('div', { class: 'lc-dock-picker', attrs: { 'data-ui': 'dock-picker' } });
+    const ids = SLOTTED.filter((id) => sh.open(id) && fitsKind(id, s.kind as GearKind) && !st.gear.includes(id));
+    for (const id of ids) {
+      const stock = sh.stock(id);
+      const act = stock > 0 ? el('span', { class: 'lc-dock-store-act', text: lines.line('dock.fit') }) : el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: GEAR[id].price.toLocaleString() })]);
+      const short = stock <= 0 && e.gold < GEAR[id].price;
+      const b = el('button', { class: 'lc-dock-pick', attrs: { type: 'button', 'data-act': `put-${id}`, ...(short ? { 'aria-disabled': 'true' } : {}) } }, [
+        el('span', { class: 'lc-dock-slot-pic', html: gearIcon(id) }),
+        el('span', { class: 'lc-dock-pick-words' }, [el('span', { class: 'lc-dock-pick-name', text: gearName(id) }), el('span', { class: 'lc-dock-pick-what', text: gearWhat(id) })]),
+        act,
+      ]);
+      b.addEventListener('click', (ev) => {
+        const r = sh.put(id, s.ship, p.slot);
+        if (r.why === 'gold') {
+          shake(b);
+          o.shortGold?.();
+          return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+        }
+        if (r.why) {
+          shake(b);
+          return o.say(r.why === 'kind' ? shopLines.line('shop.big-ships') : t('Not now'), ev.clientX, ev.clientY);
+        }
+        o.track?.('empire_gear_put', { what: id, bought: r.bought ? 1 : 0, kind: s.kind });
+        picking = null;
+        fitted(s.ship, id);
+      });
+      box.append(b);
+    }
+    if (!ids.length) box.append(el('p', { class: 'lc-deal-line lc-dock-rule', text: shopLines.line('shop.none-unlocked') }));
+    const go = el('button', { class: 'lc-yard-fleet-link lc-dock-to-shop', text: lines.line('dock.to-shop'), attrs: { type: 'button', 'data-act': 'to-shop' } });
+    go.addEventListener('click', () => {
+      picking = null;
+      showShop();
+    });
+    box.append(el('p', { class: 'lc-yard-fleet lc-dock-shop-link' }, [go]));
+    return box;
+  };
   const fillShip = (ship: ShipRef): void => {
     const s = find(ship);
     if (!s) return void showFleet();
@@ -444,7 +536,7 @@ export function createDockUi(o: {
     const st = shipStats(e, s, l);
     const sh = shop();
     const tier = yardTier();
-    const k = `u|${ship}|${s.kind}|${l.hull}${l.guns}${l.sails}|${tier}|${st.hull.left}/${st.hull.of}|${st.guns}|${st.gear.join(',')}|${GEAR_IDS.map((id) => sh?.stock(id) ?? 0).join('')}|${UPGRADES.map((w) => {
+    const k = `u|${ship}|${s.kind}|${l.hull}${l.guns}${l.sails}|${tier}|${st.hull.left}/${st.hull.of}|${st.guns}|${st.gear.join(',')}|${sh?.spears(ship) ?? 0}|${picking && picking.ship === ship ? `${picking.i}:${Math.floor(e.gold / 10)}` : '-'}|${GEAR_IDS.map((id) => sh?.stock(id) ?? 0).join('')}|${UPGRADES.map((w) => {
       const p = upgradePrice(l[w]);
       return p ? `${e.gold >= p.gold ? 1 : 0}${e.blocks >= p.blocks ? 1 : 0}` : '-';
     }).join('')}`;
@@ -504,22 +596,41 @@ export function createDockUi(o: {
       key = '';
       fill();
       pop(body.querySelector(`[data-gear="${id}"] .lc-dock-gear-pic`));
-      if (got.fitted && ship !== null) sayOver(ship, shopLines.line('shop.fitted', { name: dockName(ship) }), gearName(id));
+      if (got.fitted && ship !== null) sayOver(ship, shopLines.line(id === 'spear' ? 'shop.aboard-said' : 'shop.fitted', { name: dockName(ship) }), gearName(id));
       else o.say(shopLines.line('shop.stored'), ev.clientX, ev.clientY);
     });
     const kinds = def.kinds ? shopLines.line('shop.big-ships') : null;
     const n = sh.stock(id);
     const fittedHere = forShip ? sh.on(forShip.ship).includes(id) : false;
-    const sub = [gearWhat(id), ...(kinds ? [kinds] : []), ...(n > 0 ? [shopLines.line('shop.in-store', { n })] : [])].join(' · ');
+    // (Fighting 23) The spear: how many she carries.
+    const aboard = id === 'spear' && forShip ? sh.spears(forShip.ship) : 0;
+    const sub = [gearWhat(id), ...(kinds ? [kinds] : []), ...(aboard > 0 ? [shopLines.line('shop.aboard', { n: aboard })] : []), ...(n > 0 ? [shopLines.line('shop.in-store', { n })] : [])].join(' · ');
+    // (Fighting 23) On her: said plainly, with Take off; in the store and free to go on her: Fit.
+    const here: HTMLElement[] = [];
+    if (forShip && isOpen && id !== 'spear') {
+      if (fittedHere) {
+        const off = el('button', { class: 'lc-dock-slot-off', text: lines.line('dock.off'), attrs: { type: 'button', 'data-act': `off-${id}` } });
+        off.addEventListener('click', () => {
+          if (!sh.unfit(id, forShip.ship)) return;
+          key = '';
+          fill();
+        });
+        here.push(el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [el('span', { class: 'lc-dock-here-on', text: shopLines.line('shop.fitted-mark', { name: dockName(forShip.ship) }) }), off]));
+      } else if (n > 0 && !sh.fitWhy(id, forShip.ship)) {
+        const fit = el('button', { class: 'lc-dock-slot-off', text: lines.line('dock.fit'), attrs: { type: 'button', 'data-act': `fit-${id}` } });
+        fit.addEventListener('click', (ev) => fitNow(forShip.ship, id, fit, ev));
+        here.push(el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [fit]));
+      }
+    }
     return el('div', { class: `lc-deal lc-dock-up lc-dock-gear${isOpen ? '' : ' lc-dock-gear-locked'}${fittedHere ? ' lc-dock-gear-on' : ''}`, attrs: { 'data-gear': id } }, [
-      el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-ship-name lc-dock-gear-name', text: gearName(id) }), btn]), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: sub })]),
+      el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-ship-name lc-dock-gear-name', text: gearName(id) }), btn]), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: sub }), ...here]),
     ]);
   };
   const fillShop = (): void => {
     const sh = shop();
     const e = o.empire();
     const forShip = on !== null ? find(on) : null;
-    const k = `s|${forShip?.ship ?? '-'}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? sh.on(forShip.ship).join(',') : ''}`;
+    const k = `s|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? sh.on(forShip.ship).join(',') : ''}`;
     if (k === key) return;
     key = k;
     if (!sh) return void body.replaceChildren();

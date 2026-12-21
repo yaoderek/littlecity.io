@@ -73,6 +73,9 @@
    stretch pale on it, and what it makes it; her lamp's bar; her equipment's slots and her store. */
 .lc-welcome.lc-dock-card strong.lc-dock-tabs { gap: 12px; }
 .lc-dock-card .lc-deal-words p.lc-dock-stat { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; padding-left: 58px; font-size: 11.5px; }
+/* (Fighting 23 §5) What her fittings do, beside the bar ("+15%"); a long line wraps under the bar, never cut. */
+.lc-dock-card .lc-deal-words p.lc-dock-stat { flex-wrap: wrap; row-gap: 0; }
+.lc-dock-fit { white-space: nowrap; }
 .lc-dock-bar { position: relative; flex: 0 0 74px; height: 5px; }
 .lc-dock-bar-next { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: rgba(192, 138, 72, 0.35); }
 .lc-dock-bar.lc-dock-pop .lc-ship-bar-fill { animation: lc-dock-bar 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
@@ -161,3 +164,21 @@
 .lc-ship-hover-hint { font-size: 10.5px; opacity: 0.7; }
 .lc-ship-hover-gear + .lc-ship-hover-hint, .lc-ship-hover-row + .lc-ship-hover-hint { margin-top: 4px !important; }
 .lc-ship-hover-foot { text-align: right; }
+
+/* (Fighting 23) Fitting made plain: every slot is a button ("Change" / "Add"); its choices open under the slots. */
+.lc-dock-slot-pick { cursor: pointer; }
+.lc-dock-slot-pick:hover { background: color-mix(in srgb, var(--lc-ink) 6%, transparent); }
+.lc-dock-slot-pick.lc-dock-slot-empty:hover { opacity: 0.85; }
+.lc-dock-slot-chosen { border-color: var(--lc-ink); background: color-mix(in srgb, #e8c56a 22%, transparent); opacity: 1; }
+.lc-dock-slot-change { flex: none; font-size: 11px; font-weight: 700; opacity: 0.6; }
+.lc-dock-how { margin: -2px 0 4px; font-size: 11.5px; }
+.lc-dock-picker { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; padding: 6px; border: 1.4px solid var(--lc-ink); border-radius: 10px 9px 11px 9px; background: color-mix(in srgb, #e8c56a 10%, var(--lc-card)); }
+.lc-dock-pick { appearance: none; -webkit-appearance: none; display: flex; align-items: center; gap: 7px; font: inherit; font-size: 12.5px; color: inherit; text-align: left; background: var(--lc-card); border: 1.2px solid color-mix(in srgb, var(--lc-ink) 45%, transparent); border-radius: 8px; padding: 3px 7px 3px 4px; cursor: pointer; }
+.lc-dock-pick:hover { border-color: var(--lc-ink); }
+.lc-dock-pick[aria-disabled='true'] { opacity: 0.55; }
+.lc-dock-pick.lc-shake { animation: lc-shake 0.34s ease-in-out; }
+.lc-dock-pick-words { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.15; }
+.lc-dock-pick-name { font-weight: 800; }
+.lc-dock-pick-what { font-size: 11px; opacity: 0.7; white-space: normal; }
+.lc-dock-here { display: flex; align-items: center; gap: 8px; }
+.lc-dock-here-on { font-weight: 800; }

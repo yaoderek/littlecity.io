@@ -22,6 +22,7 @@ import { FIRST_DUSK, IN_BLOCKS } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
+import { holdShare } from '../sea/gear';
 import { TAKEN } from '../places/tuning';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
@@ -97,8 +98,10 @@ export function installHome(ctx: Ctx): void {
     // A ship of the player's on a route to a friendly town (Stage 4): its plain rate (Platform 29: not by standing).
     for (const sh of s.ships) {
       if (sh.state !== 'route' || sh.route === null || shore === null) continue;
-      ctx.rate += SHIP_ROUTE.rate;
-      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: SHIP_ROUTE.rate, staffed: true });
+      // (Fighting 23 §5) A big hold: her route's gold × GEAR_FX.hold.
+      const rate = SHIP_ROUTE.rate * holdShare(s.content.shop, String(sh.id));
+      ctx.rate += rate;
+      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate, staffed: true });
     }
     // (World 08) A guarded place she has taken pays a steady rate, shown in her gold a second (no coin: ../places).
     for (const p of shore === null ? [] : takenOf(ctx)) {

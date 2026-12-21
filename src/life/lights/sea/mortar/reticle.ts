@@ -4,8 +4,9 @@
 // own size (MORTAR.radius), in the boat's warm red, not the guns' ink, so the two never read as one. While it loads,
 // its ring fills in clockwise from the far side (one smooth line, not the guns' ticks); loaded, eight short rays
 // point in at a lit centre, the shell's high arc is pencilled from her to it, and a few words under it say how to fire
-// ("Mortar · right-click"). A right click or R fires it (./mortar.rules.ts `fire`): the ring swells once. Past the
-// reach it is held at the reach; too near, it greys. On a phone nothing is drawn (no right click).
+// ("Mortar · click"). (Fighting 23) Drawn while the mortar is her chosen weapon (C at the helm); a click fires it
+// (./mortar.rules.ts `fire`): the ring swells once. Past the reach it is held at the reach; too near, it greys. On a
+// phone nothing is drawn.
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -25,7 +26,7 @@ const NS = 'http://www.w3.org/2000/svg';
 export interface MortarReticle {
   /** Each frame at the helm: `on` her view is the helm's; `at` where the view's middle meets the water. */
   draw(eye: EyePose | null, on: boolean, at: { x: number; z: number } | null, dt: number): void;
-  /** A right click or R: fires at the circle. False: nothing fired (and the circle says why). */
+  /** A click with the mortar chosen: fires at the circle. False: nothing fired (and the circle says why). */
   fire(): boolean;
   /** (For tests and pictures) What was drawn last: where, how far loaded, whether held at the reach. */
   drawn(): { x: number; z: number; loaded: number; held: boolean; near: boolean } | null;

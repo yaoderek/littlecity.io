@@ -65,6 +65,7 @@ import { setWheelAct } from '@/life/lights/fighting/fleet/pier-helm';
 import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
 import { pickAt } from '@/life/lights/fighting/target/pick';
 import { fleshOnRay } from '@/life/lights/fighting/kraken/flesh';
+import krakenRules from '@/life/lights/fighting/kraken/kraken.rules';
 import targetLines from '@/life/lights/fighting/target/target.lines';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
@@ -79,8 +80,8 @@ import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import shopRules from './shop/shop.rules';
-import { lampShare } from '@/empire/lights/sea/gear';
-import { shipKey } from '@/empire/lights/sea/upgrades';
+import { lampShare, turnShare } from '@/empire/lights/sea/gear';
+import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
 import { useSea, type SeaShow, type WreckPose } from './show';
@@ -607,6 +608,36 @@ export function startSea(host: SeaHost): Sea {
    * block that is not rubble, or the land) within her reach and a few cells over the water: the point a little inside
    * it, at its height. Past that, or with nothing in the way, where the ray meets the water (`waterAt`).
    */
+  /**
+   * (Fighting 23) The first ship's hull a ray from the eye meets before `far` (its parameter): every foe afloat (a town's
+   * ship too), as a box on the water her hull's rectangle and about its freeboard high. Where it meets it, drawn in a
+   * little toward her middle so the ball falls inside her; null: none.
+   */
+  const hullOnRay = (o: readonly number[], d: readonly number[], far: number): { x: number; z: number; y: number; t: number } | null => {
+    let best: { x: number; z: number; y: number; t: number } | null = null;
+    for (const f of empire.foes()) {
+      if (!f.afloat || f.taken >= f.hits) continue;
+      const h = boxOfFoe(f);
+      const [fx, fz] = directionOf(h.heading);
+      const top = SEA_Y + 0.35 + h.beam * 0.45;
+      // The ray in her own frame: along her keel (u), across her (v), up (y).
+      const ox = o[0]! - h.x, oz = o[2]! - h.z;
+      const ou = ox * fx + oz * fz, ov = -ox * fz + oz * fx, du = d[0]! * fx + d[2]! * fz, dv = -d[0]! * fz + d[2]! * fx;
+      let t0 = 0, t1 = Math.min(far, best ? best.t : Infinity);
+      const slab = (p: number, q: number, lo: number, hi: number): boolean => {
+        if (Math.abs(q) < 1e-9) return p >= lo && p <= hi;
+        let a = (lo - p) / q, c = (hi - p) / q;
+        if (a > c) [a, c] = [c, a];
+        t0 = Math.max(t0, a);
+        t1 = Math.min(t1, c);
+        return t0 <= t1;
+      };
+      if (!slab(ou, du, -h.long / 2, h.long / 2) || !slab(ov, dv, -h.beam / 2, h.beam / 2) || !slab(o[1]!, d[1]!, SEA_Y - 0.2, top)) continue;
+      const x = o[0]! + d[0]! * t0, z = o[2]! + d[2]! * t0;
+      best = { x: x + (h.x - x) * 0.3, z: z + (h.z - z) * 0.3, y: SEA_Y, t: t0 };
+    }
+    return best;
+  };
   const aimTarget = (ray: Ray): { x: number; z: number; y?: number } | null => {
     const sea = waterAt(ray);
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
@@ -618,8 +649,12 @@ export function startSea(host: SeaHost): Sea {
     const k = (0.5 * CELL_H - o[1]!) / d[1]!;
     const step = 0.15 / len;
     // (Fighting 18) The kraken as drawn: the aim stops on an arm or its head where the ray meets it, within her reach.
+    // (Fighting 23) And so on a ship's hull (a foe's, a town's trader): aimed at her side, the ball falls on her, not
+    // on the water past her.
     const fl = fleshOnRay(view.stage, o, d, k);
-    const flesh = fl && Math.hypot(fl.x - b.x, fl.z - b.z) <= reach && Math.hypot(fl.x - b.x, fl.z - b.z) >= 2 ? { x: fl.x, z: fl.z, y: fl.y, t: fl.t } : null;
+    const hl = hullOnRay(o, d, k);
+    const near = fl && hl ? (fl.t <= hl.t ? fl : hl) : (fl ?? hl);
+    const flesh = near && Math.hypot(near.x - b.x, near.z - b.z) <= reach && Math.hypot(near.x - b.x, near.z - b.z) >= 2 ? { x: near.x, z: near.z, y: near.y, t: near.t } : null;
     for (let t = 0; t < k; t += step) {
       if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
@@ -660,12 +695,19 @@ export function startSea(host: SeaHost): Sea {
   };
   /** (Fighting 10b) Fired at the circle: the circle swells once (read by the frame). */
   let aimFired = false;
+  /** (Fighting 23) Her weapon at the helm, chosen with C: her guns (with whatever shot is fitted), or the mortar. */
+  let weapon: 'guns' | 'mortar' = 'guns';
   /**
    * A click on the open water at the helm (nothing tapped there): with a gun aboard it fires there (Fighting 10b,
    * the gun's `fireAt`: held inside her reach, as the circle shows). Unloaded, it does nothing: the
    * circle, still open, says why.
    */
   const onHelmClick = (point: { x: number; z: number; y?: number } | null): void => {
+    // (Fighting 23) With the mortar chosen (C), a click fires it at its big circle.
+    if (weapon === 'mortar' && mortarHere()) {
+      mortarAim.fire();
+      return;
+    }
     const g = contentOf(empire, gun);
     if (!point || !g || !g.aim(point)?.gun) return;
     if (g.fireAt(point)) aimFired = true;
@@ -1238,23 +1280,24 @@ export function startSea(host: SeaHost): Sea {
     },
   ];
   window.addEventListener('keydown', onKey);
-  // (Sea 29) At the helm with a mortar fitted: a right click or R fires it at the big circle. Taken before the job's own
-  // keys and clicks (capture), and only then: otherwise a right click turns the view as before.
+  // (Sea 29) At the helm with a mortar fitted. (Fighting 23: C chooses guns or the mortar, and a click fires the one
+  // chosen; the right click and R no longer fire it.)
   const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && !touch && (contentOf(empire, mortarRules)?.armed() ?? false);
   const onMortarKey = (e: KeyboardEvent): boolean => {
-    if (e.code !== 'KeyR' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
+    // (Fighting 23) F at the helm throws a kraken spear while a kraken is up and she carries one.
+    if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm) {
+      if (!contentOf(empire, krakenRules)?.throwSpear()) return false;
+      e.preventDefault();
+      return true;
+    }
+    if (e.code !== 'KeyC' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
     e.preventDefault();
-    mortarAim.fire();
+    weapon = weapon === 'mortar' ? 'guns' : 'mortar';
+    passing.say({ key: 'weapon', text: mortarLines.line(weapon === 'mortar' ? 'mortar.chosen' : 'mortar.guns'), life: 2 });
     return true;
   };
-  // (The job's frame takes every key at a helm: R is handed to the mortar first.)
+  // (The job's frame takes every key at a helm: C is handed to the weapons first, F to the kraken spear.)
   host.jobs.frame.keyFirst = onMortarKey;
-  const onMortarDown = (e: PointerEvent): void => {
-    if (e.button !== 2 || e.pointerType !== 'mouse' || !mortarHere()) return;
-    e.preventDefault();
-    mortarAim.fire();
-  };
-  window.addEventListener('pointerdown', onMortarDown, true);
   let sight = empire.farSight();
   let heavyShown = 0;
   const offRelit = empire.on('relit', (r) => {
@@ -1371,7 +1414,7 @@ export function startSea(host: SeaHost): Sea {
       const met = contentOf(empire, deck);
       if (met) {
         const berth = voyage.berth;
-        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, docked: !voyage.helm && voyage.repaired && !voyage.mooring && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
+        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && !voyage.mooring && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
         // (In place: the voyage reads its own array.)
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
@@ -1379,6 +1422,8 @@ export function startSea(host: SeaHost): Sea {
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
       // (Sea 30) Rough water takes a share of it too.
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
+      // (Fighting 23 §5) Her turn: a big rudder, topsails.
+      (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft));
       voyage.step(dt, wind);
       const set = met?.effect.set;
       if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
@@ -1639,8 +1684,10 @@ export function startSea(host: SeaHost): Sea {
         hide(wordB.el, true);
       }
       ringWas = cur && pts ? cur.target.id : null;
-      drawAim(eye, helming && !!voyage.helm, dt);
-      mortarAim.draw(eye, helming && !!voyage.helm && !touch, eye && helming ? mortarTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
+      // (Fighting 23) One weapon's circle at a time: her guns', or the mortar's when chosen (and still fitted).
+      if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
+      drawAim(eye, helming && !!voyage.helm && weapon === 'guns', dt);
+      mortarAim.draw(eye, helming && !!voyage.helm && !touch && weapon === 'mortar', eye && helming ? mortarTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
       hide(cross, !cc);
@@ -1739,7 +1786,6 @@ export function startSea(host: SeaHost): Sea {
       setBringingIn(false);
       window.removeEventListener('keydown', onKey);
       if (host.jobs.frame.keyFirst === onMortarKey) host.jobs.frame.keyFirst = null;
-      window.removeEventListener('pointerdown', onMortarDown, true);
       horizon.dispose();
       setSeaLook(null);
       setLampReach(null);

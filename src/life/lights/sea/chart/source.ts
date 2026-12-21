@@ -13,7 +13,10 @@ import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
 import towers from '@/life/lights/fighting/towers/towers.rules';
 import { isArmedTower } from '@/life/lights/places/guarded.rules';
 import { fleetOf } from '../../ships/fleet.system';
-import type { ChartDot, ChartSource } from './chart';
+import { CHART, type ChartDot, type ChartSource } from './chart';
+import { chartShare } from '@/empire/lights/sea/gear';
+import { craftUpKey } from '@/empire/lights/sea/upgrades';
+import shopRules from '../shop/shop.rules';
 
 export interface ChartHost {
   view: TownView;
@@ -32,6 +35,8 @@ export function chartSource(h: ChartHost): ChartSource {
     view,
     her: () => ({ x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading }),
     yaw: () => view.getEyeCamera()?.yaw ?? voyage.boat.heading,
+    // (Fighting 23 §5) A spyglass: the chart reaches twice as far.
+    reach: () => CHART.reach * chartShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)),
     dots() {
       const out: ChartDot[] = [];
       const mine = voyage.craft.ship;

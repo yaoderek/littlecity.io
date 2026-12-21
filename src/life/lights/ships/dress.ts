@@ -36,6 +36,7 @@ import { compose, rotationX, rotationZ, translation } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { GEAR_IDS, type GearId } from '@/empire/lights/sea/gear';
+import { harpoon } from '../fighting/kraken/kraken.meshes';
 import { airborne } from '@/gen/airborne';
 import { contentOf } from '@/empire/lights/shared/content';
 import shopRules from '../sea/shop/shop.rules';
@@ -122,9 +123,12 @@ export function levelsOn(stage: LifeStage, ship: 'first' | number): Dressed {
   const gear = e ? gearOf(e, ship) : [];
   return l ? { hull: l.hull, guns: l.guns, sails: l.sails, gear } : gear.length ? { ...NONE, gear } : NONE;
 }
-/** (Sea 29) What is fitted to her (the Shop's rules: ../sea/shop/shop.rules.ts). */
+/** (Sea 29) What is fitted to her (the Shop's rules: ../sea/shop/shop.rules.ts); (Fighting 23) a kraken spear on her deck while she carries one. */
 function gearOf(e: object, ship: 'first' | number): readonly GearId[] {
-  return contentOf(e, shopRules)?.on(ship) ?? [];
+  const sh = contentOf(e, shopRules);
+  if (!sh) return [];
+  const on = sh.on(ship);
+  return sh.spears(ship) > 0 ? [...on, 'spear'] : on;
 }
 
 /** A big ship's hull (src/parts/actors/ships: her rig's), as the dress needs it. */
@@ -270,13 +274,23 @@ export interface GearSpot {
 }
 
 /** Each piece's station along her (0 stern, 1 bow), its side (+1 starboard, 0 the centre line), and its size. */
-const GEAR_AT: Record<GearId, { t: number; side: number; size: number; deck?: boolean }> = {
+const GEAR_AT: Record<GearId, { t: number; side: number; size: number; deck?: boolean; dx?: number }> = {
   net: { t: 0.34, side: 0, size: 1 },
+  // (Fighting 23 §5) Copper and plating lie along her whole hull (`HULL_GEAR`: their spot is her hull's own frame).
+  copper: { t: 0.5, side: 0, size: 1 },
+  plating: { t: 0.5, side: 0, size: 1 },
+  topsails: { t: 0.5, side: 0, size: 1 },
+  rudder: { t: 0, side: 0, size: 1 },
+  pumps: { t: 0.42, side: 0, size: 0.9, deck: true, dx: -0.42 },
+  spyglass: { t: 0.14, side: 0, size: 0.9, deck: true },
+  hold: { t: 0.7, side: 0, size: 0.9, deck: true, dx: 0.5 },
+  swivel: { t: 0.88, side: 1, size: 0.8 },
   lamp: { t: 0.5, side: 0, size: 1.25 },
   long: { t: 0.96, side: 0, size: 0.5 },
   heavy: { t: 0.66, side: 0, size: 1, deck: true },
   chain: { t: 0.76, side: 0, size: 1, deck: true },
   fire: { t: 0.28, side: 0, size: 1, deck: true },
+  spear: { t: 0.8, side: 0, size: 1, deck: true },
   mortar: { t: 0.58, side: 0, size: 1.15, deck: true },
 };
 
@@ -287,7 +301,18 @@ export function gearSpot(h: DressHull, id: GearId): GearSpot {
   const fz = Math.sign(h.z(1, top) - h.z(0, top)) || 1;
   // (On her deck: a little under her rail; on her rail; over the side, just outside it.)
   const y = a.deck ? top - h.halfBeam * 0.22 : top;
-  const x = a.side ? a.side * (h.outer(a.t, top) + h.halfBeam * 0.02) : 0;
+  const x = a.side ? a.side * (h.outer(a.t, top) + h.halfBeam * 0.02) : (a.dx ?? 0) * h.halfBeam;
+  // (Fighting 23 §5) Copper and plating are drawn in her hull's own frame; the topsail stands over her yard; the big
+  // rudder hangs on her sternpost, its head at her rail.
+  if (HULL_GEAR.has(id)) return { x: 0, y: 0, z: 0, fz: 1, size: 1 / h.halfBeam };
+  if (id === 'topsails') {
+    const yd = h.yard ?? ([0, h.top(0.5) + h.halfBeam * 3, h.z(0.5, top)] as Vec3);
+    return { x: yd[0], y: yd[1] + h.halfBeam * 0.9, z: yd[2], fz, size: h.small ? 0.9 : 1.1 };
+  }
+  if (id === 'rudder') {
+    const t0 = 0.01, st = h.top(t0);
+    return { x: 0, y: st, z: h.z(t0, st * 0.5), fz, size: (st + h.keel(t0) * 0.5) / h.halfBeam / 2 };
+  }
   // (The bright lamp hangs on her mast, under her yard: seen from any side, and from far off.)
   if (id === 'lamp' && h.yard) return { x: h.yard[0], y: Math.max(top, h.yard[1] - h.halfBeam * 1.9), z: h.yard[2] + fz * h.halfBeam * 0.14, fz, size: a.size * (h.small ? 0.85 : 1) };
   // (The net is hung over both her rails to dry, half beam out from her middle each side.)
@@ -307,11 +332,125 @@ const ballAt = (b: MeshBuilder, x: number, y: number, z: number, r: number): voi
   b.at(translation(x, y, z), () => b.lathe([[0, -r], [r * 0.72, -r * 0.7], [r, 0], [r * 0.72, r * 0.7], [0, r]], { segments: 9 }));
 };
 
+/** (Fighting 23 §5) The fittings drawn along her whole hull, in her hull's own frame (made for each hull shape). */
+const HULL_GEAR: ReadonlySet<GearId> = new Set<GearId>(['copper', 'plating']);
+const COPPER = '#c47a48', VERDIGRIS = '#7fb39c', PLATE = '#5d5a63';
+/** (Fighting 23 §5) Her canvas this much larger with topsails (about a sails level and a half). */
+const TOPSAILS = 0.16;
+
+/** Copper sheathing (a bright band at her waterline down her length, a pale green line of weathering along its top), or iron plating (dark plates riveted along her sides), on hull `h`. */
+function hullGearMesh(h: DressHull, id: GearId): MeshData {
+  return cached(`dress-hull-gear:3:${h.name}:${id}`, () => {
+    const b = new MeshBuilder({ ink: `dress-${id}` });
+    const n = 14, hb = h.halfBeam;
+    const at = (side: number, t: number, y: number, out: number): Vec3 => [side * (h.outer(t, Math.min(y, h.top(t))) + out), y, h.z(t, y)];
+    const strip = (side: number, t0: number, t1: number, ya: (t: number) => number, yb: (t: number) => number, out: number): void => {
+      for (let i = 0; i < n; i++) {
+        const ta = t0 + ((t1 - t0) * i) / n, tb = t0 + ((t1 - t0) * (i + 1)) / n;
+        const p = [at(side, ta, ya(ta), out), at(side, ta, yb(ta), out), at(side, tb, yb(tb), out), at(side, tb, ya(tb), out)] as const;
+        b.quad(p[0], p[1], p[2], p[3]);
+        b.quad(p[3], p[2], p[1], p[0]);
+      }
+    };
+    for (const side of [1, -1]) {
+      if (id === 'copper') {
+        b.with({ color: COPPER, pattern: PATTERN.none }, () => strip(side, 0.03, 0.97, () => hb * 0.02, () => hb * 0.32, hb * 0.09));
+        b.with({ color: VERDIGRIS, pattern: PATTERN.none, ink: 'weathered' }, () => strip(side, 0.05, 0.95, () => hb * 0.3, () => hb * 0.37, hb * 0.095));
+      } else {
+        // Plates: five a side, each its own sheet with a gap between, a rivet line along its top and bottom.
+        const lo = (t: number): number => h.top(t) * 0.22, hi = (t: number): number => h.top(t) * 0.78;
+        for (let k = 0; k < 5; k++) {
+          const t0 = 0.16 + k * 0.14, t1 = t0 + 0.125;
+          b.with({ color: PLATE, pattern: PATTERN.metal }, () => strip(side, t0, t1, lo, hi, hb * 0.1));
+          b.with({ color: RIVET, pattern: PATTERN.none, ink: 'rivets' }, () => {
+            strip(side, t0 + 0.01, t1 - 0.01, (t) => hi(t) - hb * 0.08, (t) => hi(t) - hb * 0.04, hb * 0.11);
+            strip(side, t0 + 0.01, t1 - 0.01, (t) => lo(t) + hb * 0.04, (t) => lo(t) + hb * 0.08, hb * 0.11);
+          });
+        }
+      }
+    }
+    return b.build();
+  });
+}
+
 /** (Sea 29) A piece's drawing, in half beams: +Z toward her bow, +Y up, its foot at the origin (the net hangs from it). */
 function gearMesh(id: GearId): MeshData {
-  return cached(`dress-gear:2:${id}`, () => {
+  return cached(`dress-gear:3:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-gear-${id}` });
-    if (id === 'net') {
+    if (id === 'topsails') {
+      // (Fighting 23 §5) Topsails show on her own canvas (set larger: `Dress.sail`); here only their sign, a long red
+      // swallowtail pennant streaming aft from her masthead.
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'truck' }, () => b.box([-0.03, 0, -0.03], [0.03, 0.35, 0.03]));
+      b.with({ color: '#c8362f', pattern: PATTERN.none, ink: 'pennant' }, () => {
+        // Along −Z (aft) from the truck, drooping a little and tapering, its end cut in a swallowtail.
+        const at: [number, number, number][] = [[0, 0.32, 0.1], [-0.55, 0.28, 0.08], [-1.1, 0.22, 0.065], [-1.6, 0.15, 0.055]];
+        for (let k = 0; k < at.length - 1; k++) {
+          const [z0, y0, r0] = at[k]!, [z1, y1, r1] = at[k + 1]!;
+          const p: Vec3[] = [[0, y0 + r0, z0], [0, y1 + r1, z1], [0, y1 - r1, z1], [0, y0 - r0, z0]];
+          b.quad(p[0]!, p[1]!, p[2]!, p[3]!);
+          b.quad(p[3]!, p[2]!, p[1]!, p[0]!);
+        }
+        // The swallowtail: two points past the end.
+        const [ze, ye, re] = at[at.length - 1]!;
+        for (const sd of [1, -1]) {
+          const p: Vec3[] = [[0, ye + sd * re, ze], [0, ye + sd * re * 0.6, ze - 0.35], [0, ye, ze]];
+          b.tri(p[0]!, p[1]!, p[2]!);
+          b.tri(p[2]!, p[1]!, p[0]!);
+        }
+      });
+    } else if (id === 'rudder') {
+      // (Fighting 23 §5) A big rudder: a broad dark blade hung on her sternpost down into the water, iron straps
+      // across it, its tiller over her taffrail.
+      b.with({ color: '#7a4a30', pattern: PATTERN.planks, ink: 'blade' }, () => {
+        // (Narrow at its head, broad below the water: a rudder's shape, not a box.)
+        b.box([-0.06, -0.7, -0.32], [0.06, 0.1, -0.04]);
+        b.box([-0.07, -1.5, -0.62], [0.07, -0.7, -0.04]);
+        b.box([-0.06, -1.62, -0.5], [0.06, -1.5, -0.04]);
+      });
+      b.with({ color: IRON, pattern: PATTERN.metal, ink: 'straps' }, () => {
+        for (const [y, z] of [[-0.2, -0.34], [-0.85, -0.64], [-1.3, -0.64]] as const) b.box([-0.09, y - 0.05, z], [0.09, y + 0.05, -0.02]);
+      });
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'tiller' }, () => b.box([-0.04, 0.08, -0.1], [0.04, 0.16, 0.7]));
+    } else if (id === 'pumps') {
+      // (Fighting 23 §5) The pumps: a square wooden well with a brass-bound barrel, a long iron handle across it, and
+      // its spout out toward her side.
+      b.with({ color: CARRIAGE, pattern: PATTERN.planks, ink: 'well' }, () => b.box([-0.2, 0, -0.2], [0.2, 0.3, 0.2]));
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'barrel' }, () => b.at(translation(0, 0.3, 0), () => b.lathe([[0.14, 0], [0.16, 0.2], [0.14, 0.42], [0, 0.43]], { segments: 10 })));
+      b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'handle' }, () => {
+        b.box([-0.03, 0.68, -0.03], [0.03, 0.82, 0.03]);
+        b.box([-0.03, 0.8, -0.5], [0.03, 0.86, 0.35]);
+        b.box([-0.42, 0.34, -0.04], [-0.14, 0.42, 0.04]);
+      });
+    } else if (id === 'spyglass') {
+      // (Fighting 23 §5) A spyglass: a long brass glass on a little wooden stand, looking out over her bow.
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'stand' }, () => {
+        for (const a of [0, 2.1, 4.2]) b.box([Math.cos(a) * 0.16 - 0.02, 0, Math.sin(a) * 0.16 - 0.02], [Math.cos(a) * 0.16 + 0.02, 0.55, Math.sin(a) * 0.16 + 0.02]);
+        b.box([-0.08, 0.52, -0.08], [0.08, 0.6, 0.08]);
+      });
+      b.with({ color: '#d8a640', pattern: PATTERN.metal, ink: 'glass' }, () =>
+        b.at(compose(translation(0, 0.66, -0.45), rotationX(Math.PI / 2 - 0.25)), () => b.lathe([[0.07, 0], [0.07, 0.35], [0.09, 0.36], [0.09, 0.7], [0.11, 0.72], [0.11, 1.05], [0.06, 1.06]], { segments: 10 })),
+      );
+    } else if (id === 'hold') {
+      // (Fighting 23 §5) A big hold: her deck stacked with cargo, crates roped down and a barrel, more than she held.
+      b.with({ color: '#c99a5e', pattern: PATTERN.planks, ink: 'crates' }, () => {
+        b.box([-0.32, 0, -0.34], [0.02, 0.3, 0.0]);
+        b.box([0.04, 0, -0.3], [0.3, 0.26, 0.02]);
+        b.box([-0.26, 0.3, -0.28], [0.02, 0.52, -0.04]);
+        b.box([-0.3, 0, 0.06], [0.0, 0.28, 0.34]);
+      });
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'barrel' }, () => b.at(translation(0.17, 0, 0.2), () => b.lathe([[0.13, 0], [0.16, 0.17], [0.13, 0.34], [0, 0.35]], { segments: 10 })));
+      b.with({ color: '#b39563', pattern: PATTERN.none, ink: 'rope' }, () => {
+        b.box([-0.34, 0.3, -0.19], [0.04, 0.33, -0.15]);
+        b.box([-0.16, 0.3, -0.36], [-0.12, 0.33, 0.02]);
+      });
+    } else if (id === 'swivel') {
+      // (Fighting 23 §5) Swivel guns: a little gun on a yoke atop a post at her rail, turned outboard.
+      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'post' }, () => b.box([-0.05, -0.2, -0.05], [0.05, 0.35, 0.05]));
+      b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'swivel' }, () => {
+        b.box([-0.12, 0.33, -0.03], [0.12, 0.38, 0.03]);
+        b.at(compose(translation(-0.25, 0.46, 0), rotationZ(-Math.PI / 2)), () => b.lathe([[0, 0], [0.09, 0.02], [0.08, 0.12], [0.06, 0.65], [0.08, 0.67], [0.08, 0.72], [0.04, 0.72]], { segments: 8 }));
+      });
+    } else if (id === 'net') {
       // Hung over both her rails to dry (x = ±1 is her side): over the rail's top, then down her side toward the water,
       // bellying out a little at its foot; a few dark lines of its mesh, its cork floats along the rail.
       for (const sd of [1, -1]) {
@@ -366,6 +505,14 @@ function gearMesh(id: GearId): MeshData {
           for (const [x, z] of [[-0.1, -0.06], [0.1, -0.05], [0, 0.1]] as const) ballAt(b, x, 0.33, z, 0.1);
         });
       }
+    } else if (id === 'spear') {
+      // (Fighting 23) The kraken spear on her foredeck: laid fore and aft on two chocks, its point toward her bow, its
+      // line coiled beside it.
+      b.with({ color: CARRIAGE, pattern: PATTERN.planks, ink: 'chocks' }, () => {
+        for (const z of [-0.5, 0.35]) b.box([-0.2, 0, z - 0.06], [0.2, 0.12, z + 0.06]);
+      });
+      b.at(translation(-0.05, 0.17, -0.9), () => harpoon(b, 1.9, 0.045));
+      b.with({ color: '#b39563', pattern: PATTERN.none, ink: 'coil' }, () => b.at(translation(0.2, 0.02, -0.55), () => b.lathe([[0.2, 0], [0.22, 0.04], [0.2, 0.08], [0.1, 0.08], [0.08, 0.04], [0.1, 0]], { segments: 10 })));
     } else {
       // The mortar: a round bed of timbers, two cheeks, and its squat barrel cocked high toward her bow.
       b.with({ color: BED, pattern: PATTERN.planks, ink: 'bed' }, () => b.lathe([[0.52, 0], [0.52, 0.16], [0, 0.17]], { segments: 14 }));
@@ -523,7 +670,7 @@ export class Dress {
       }
     for (const id of list) {
       if (this.gear.has(id) || !GEAR_IDS.includes(id)) continue;
-      this.gear.set(id, this.stage.spawnMesh(gearMesh(id), HIDDEN));
+      this.gear.set(id, this.stage.spawnMesh(HULL_GEAR.has(id) ? hullGearMesh(this.hull, id) : gearMesh(id), HIDDEN));
       if (!first) {
         this.endMoment();
         this.moment = { what: 'gear', gear: id, level: 1, t: 0, at: MOMENT.build, top: id === 'mortar', knocks: 0, popped: false, sailFrom: 1, n: momentsMade++ };
@@ -540,7 +687,8 @@ export class Dress {
   /** Her canvas's scale for her sails level, growing in through a sails moment. */
   sail(sails: number): number {
     const m = this.moment;
-    const to = sailScale(sails);
+    // (Fighting 23 §5) Topsails: her own canvas set larger (TOPSAILS more), never a second sail stacked on hers.
+    const to = sailScale(sails) * (this.gear.has('topsails') ? 1 + TOPSAILS : 1);
     if (!m || m.what !== 'sails') return to;
     return m.sailFrom + (to - m.sailFrom) * growAt(m.t, m.at);
   }
@@ -710,6 +858,17 @@ export class Dress {
       const k2 = born ? g : 1;
       if (k2 <= 0) {
         gh.setMatrix(HIDDEN);
+        continue;
+      }
+      // (Fighting 23 §5) Copper and plating lie on her hull itself (squeezed on from a little wide, as a band).
+      if (HULL_GEAR.has(id)) {
+        if (k2 >= 1) gh.setMatrix(hull);
+        else {
+          const sx = 1 + 0.25 * (1 - k2), m = this.m;
+          m.fill(0);
+          m[0] = sx; m[5] = 1; m[10] = 1; m[15] = 1;
+          gh.setMatrix(mulInto(this.w, hull, m));
+        }
         continue;
       }
       const sc = this.hull.halfBeam * sp.size * k2;

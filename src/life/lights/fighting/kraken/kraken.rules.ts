@@ -8,10 +8,16 @@
 // When. A thing met at sea, dealt by the deck (../../sea/met/deck/deck.rules.ts) like the squall, but only when:
 //   - she sails a ship with a gun aboard (the first boat's fitted long gun, any shipyard ship's built-in guns);
 //   - it is not her first sail out (her helm taken KRAKEN.sails times at least, counted here);
-//   - she is KRAKEN.away columns or more from her home berth;
-//   - the last kraken ended KRAKEN.rest seconds of play ago or more;
+//   - (Fighting 23) she is out of home waters (./fair.ts: the home harbour and past its mouth, her shipyards' water):
+//     no kraken rises there, and none follows her in: a kraken chasing her gives up at the line, its arms sinking
+//     and its head turning away ("It won't follow you into the harbour");
+//   - (Fighting 23) her fleet is strong enough to draw one (./fair.ts `fleetStrength`: 3 or more), and the rest that
+//     strength gives has passed since the last kraken ended (or since her fleet first grew so strong): about 15
+//     minutes of play at 3, down to about 5 at 12 and more; the deep and wild water shorten it gently;
 //   - (Sea 33: her lamp's reach no longer limits where it rises: far water is where it is met)
 //   - there is open water round her for it.
+// At the helm she is told "Open sea" as she first leaves home waters on a sail and "Safe waters" as she first comes
+// back; once her fleet is strong enough, "Bigger fleets draw krakens in open water" the first time she is out.
 // It rises round her: the water churns (KRAKEN.churn seconds), then four to six arms rise in a ring KRAKEN.ring
 // columns round her (one more for each ship of her fleet seen, to six), and its head surfaces KRAKEN.headOff off her
 // bow, swimming after her.
@@ -40,6 +46,12 @@
 // never farther than KRAKEN.tether from its head; its head swims after her at KRAKEN.swim columns a second and now and
 // then dives and surfaces on another side (KRAKEN.roam). She cannot stand off and shoot, but she can outsail it.
 //
+// (Fighting 23) The kraken spear: bought in the Shop (src/empire/lights/sea/gear.ts) and carried on a ship as a count.
+// At the helm while a kraken is up she may throw one (F): it flies from her bow on its rope to its head (or where its
+// head lies under) and strikes, and the kraken is driven off at once: every arm lets go and sinks, its head sinks
+// (sooner than when it is shot down), its hoard floats and the first time the hide is given. With none aboard, the
+// first kraken that rises tells her of it.
+//
 // Rewards: its hoard floating where its head went down (the pickup: ../wreckage), and the first time it is driven off
 // every ship of hers that fought takes KRAKEN.hull more level of Hull, free (the kraken's hide; Sea's `s.sea.up`).
 // Fleeing ends it too: the head KRAKEN.flee columns behind her gives up and every arm goes under (no hoard). Her ship
@@ -59,15 +71,15 @@ import { hurtShip } from '../duel/duel.rules';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
 import { gripShip, letGoAll } from './held';
+import { fleetStrength, restFor, safeWater, shipsOwned, type Wild } from './fair';
+import { spearsOn, takeSpear } from '@/empire/lights/sea/gear';
+import { keyX, keyZ } from '@/core/grid';
 import { seaWildAt } from '../../sea/hostile/rough-sea/rough-sea.rules';
 
 export const KRAKEN = {
   /** Never on her first sail out: her helm taken this many times at least. */
   sails: 2,
-  /** Seconds of play between one kraken's end and the next, at least. */
-  rest: 300,
-  /** Columns from her home berth, at least. */
-  away: 45,
+  /** (Fighting 23: when, and where it may rise, are ./fair.ts's.) */
   /** Arms: this many with her ship alone, one more for each ship of her fleet seen, this many at most. */
   arms: 4,
   most: 6,
@@ -179,16 +191,20 @@ export const KRAKEN = {
   kept: 8,
   /**
    * (Sea 30) The deep: this many columns or more from her home berth. There, and more so in rough water or a storm
-   * (../../sea/hostile/rough-sea), it comes back sooner (its rest times `rest`) and is tougher (its health times `tough`).
+   * (../../sea/hostile/rough-sea), it comes back sooner (./fair.ts FAIR.wild) and is tougher (its health times `tough`).
    */
   deep: 220,
-  wild: { deep: { rest: 0.5, tough: 1.25 }, rough: { rest: 0.3, tough: 1.4 }, storm: { rest: 0.15, tough: 1.6 } },
+  wild: { deep: { tough: 1.25 }, rough: { tough: 1.4 }, storm: { tough: 1.6 } },
+  /** (Fighting 23) Seconds its head turns away at the line of home waters before it goes under. */
+  turn: 1.3,
+  /** (Fighting 23) The spear: seconds in the air (and a little more for each column), the kraken's end sooner by this share. */
+  spear: { fly: 0.6, per: 0.045, end: 0.6 },
   /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
   size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45 } as Record<string, number>,
 } as const;
 
 export type ArmPhase = 'wait' | 'rise' | 'up' | 'rear' | 'slam' | 'lie' | 'lift' | 'coil' | 'sweep' | 'reach' | 'lash' | 'hold' | 'dive' | 'under' | 'beaten' | 'gone';
-export type HeadPhase = 'lurk' | 'dive' | 'under' | 'surface' | 'duck' | 'spit' | 'gather' | 'lunge' | 'after' | 'rise' | 'up' | 'sink' | 'gone';
+export type HeadPhase = 'lurk' | 'dive' | 'under' | 'surface' | 'duck' | 'spit' | 'gather' | 'lunge' | 'after' | 'rise' | 'up' | 'sink' | 'away' | 'gone';
 export type Attack = 'slam' | 'sweep' | 'grab' | 'ink' | 'lunge';
 
 export interface Arm {
@@ -257,11 +273,16 @@ export interface KrakenNow {
   last: Attack | null;
   /** Her aim is hidden under its ink until (seconds of the fight), and where the ink fell. */
   ink: { x: number; z: number; at: number; until: number } | null;
+  /** (Fighting 23) It gave up at the line of home waters (its ending is 'fled'). */
+  shore: boolean;
+  /** (Fighting 23) A spear in the air: thrown when (seconds of the fight), from her bow to where, landing when; struck: driven off by it. */
+  spear: { at: number; x0: number; z0: number; x1: number; z1: number; lands: number; head: boolean } | null;
+  speared: boolean;
 }
 
 /** What the drawing says. */
 export interface KrakenTold {
-  what: 'up' | 'blow' | 'miss' | 'hit' | 'sever' | 'head' | 'won' | 'fled' | 'hide' | 'swept' | 'grab' | 'loose' | 'squeeze' | 'ink' | 'bite' | 'duck';
+  what: 'up' | 'blow' | 'miss' | 'hit' | 'sever' | 'head' | 'won' | 'fled' | 'hide' | 'swept' | 'grab' | 'loose' | 'squeeze' | 'ink' | 'bite' | 'duck' | 'shore' | 'open' | 'safe' | 'fleet' | 'spear' | 'speared' | 'nospear';
   /** Seconds of play. */
   at: number;
   x: number;
@@ -282,7 +303,12 @@ interface KrakenBag {
   /** When the last ended (seconds of play), or null: never met. */
   last: number | null;
   /** A prepared scene's: the next dealt is at its last moment ('won'), with its arms severed and its head up ('head'), or holding a ship of her fleet ('grab'). */
-  prep?: 'won' | 'head' | 'grab';
+  prep?: 'won' | 'head' | 'grab' | 'shore';
+  /** (Fighting 23) Seconds of play her fleet first grew strong enough to draw a kraken (null: not yet). */
+  since: number | null;
+  /** (Fighting 23) She was told bigger fleets draw krakens; she was told of the spear (a kraken rose with none aboard). */
+  warned: boolean;
+  spearTold: boolean;
 }
 
 export interface Kraken {
@@ -305,6 +331,20 @@ export interface Kraken {
   prepareHead(): void;
   /** A prepared scene: the next kraken dealt has its arms up, one holding a ship of her fleet (else hers). */
   prepareGrab(): void;
+  /** (Fighting 23) A prepared scene: the next kraken dealt rises ahead of her bow just past the line of home waters (she lies inside it), and gives up. */
+  prepareShore(): void;
+  /** (Fighting 23) Her fleet's strength now (./fair.ts). */
+  readonly strength: number;
+  /** (Fighting 23) Seconds of play between krakens for her fleet as it is, in calm water (Infinity: none come). */
+  readonly rest: number;
+  /** (Fighting 23) (x, z) lies in home waters for her as the deck last told her (none told: false). */
+  safe(x: number, z: number): boolean;
+  /** (Fighting 23) Kraken spears aboard the ship she has at the helm. */
+  readonly spears: number;
+  /** (Fighting 23) She may throw a spear now: a kraken is up and fighting, none in the air, one aboard, at the helm. */
+  readonly canSpear: boolean;
+  /** (Fighting 23) Throws one: false if she may not (`canSpear`). */
+  throwSpear(): boolean;
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -386,7 +426,10 @@ export default defineRules<KrakenBag, Kraken>({
       met: whole(o.met),
       won: whole(o.won),
       last: typeof o.last === 'number' && Number.isFinite(o.last) ? o.last : null,
-      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' ? { prep: o.prep } : {}),
+      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' || o.prep === 'shore' ? { prep: o.prep } : {}),
+      since: typeof o.since === 'number' && Number.isFinite(o.since) ? o.since : null,
+      warned: o.warned === true,
+      spearTold: o.spearTold === true,
     };
   },
   install({ ctx, bag, seed }) {
@@ -405,14 +448,30 @@ export default defineRules<KrakenBag, Kraken>({
     /** The ships of hers that fought it (their crafts, by key). */
     const fought = new Map<string, { craft: FoeCraft; key: string }>();
     const foot = { dir: 0, long: 0 };
+    /** Her as the deck last told her (the hide is given to the ships round her then; home waters are hers). */
+    let herNow: Readonly<Her> | null = null;
+    /** (Fighting 23) This sail: she was out of home waters last step (null: not at the helm), and told "Open sea" and "Safe waters". */
+    let wasSafe: boolean | null = null;
+    const sail = { open: false, safe: false };
+    const yards: { x: number; z: number }[] = [];
+    /** (Fighting 23) Home waters for her as she is told (./fair.ts): her home harbour, her shipyards' water. */
+    const safe = (x: number, z: number, her: Readonly<Her> | null = herNow): boolean => {
+      if (!her) return false;
+      yards.length = 0;
+      for (const y of ctx.yardList) yards.push({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 });
+      return safeWater(x, z, her.home, her.bay, yards);
+    };
+    /** (Fighting 23) Her fleet's strength now. */
+    const strengthNow = (): number => fleetStrength(shipsOwned(s));
 
     const tell = (what: KrakenTold['what'], x: number, z: number, more: Partial<KrakenTold> = {}): void => {
       told.push({ what, at: s.played, x, z, ...more });
       if (told.length && told[0]!.at < s.played - KRAKEN.kept) told = told.filter((t) => t.at >= s.played - KRAKEN.kept);
     };
     const sea = (): ((x: number, z: number) => boolean) | null => craftSea(ctx.isWater, ctx.world);
-    /** Open water at (x, z) and `r` columns round (sampled). */
+    /** Open water at (x, z) and `r` columns round (sampled), out of home waters (it never comes in). */
     const wet = (x: number, z: number, r = 1): boolean => {
+      if (safe(x, z)) return false;
       const w = sea();
       if (!w) return !ctx.isWater; // (no sea told: tests' open water)
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (!w(Math.floor(x) + dx, Math.floor(z) + dz)) return false;
@@ -476,6 +535,18 @@ export default defineRules<KrakenBag, Kraken>({
       }
       return arms.length >= 3 ? { head, arms } : null;
     };
+    /** (A prepared scene, 'shore') Its arms and head laid round the first open water ahead of her bow past home waters. */
+    const shoreLay = (her: Readonly<Her>): ReturnType<typeof layOut> => {
+      const [fx, fz] = directionOf(her.heading);
+      for (let d = 4; d < 40; d++) {
+        const x = her.x + fx * d, z = her.z + fz * d;
+        if (safe(x, z, her)) continue;
+        const at = { ...her, x: x + fx * KRAKEN.ring[1] * sizeFor(her), z: z + fz * KRAKEN.ring[1] * sizeFor(her) };
+        const l = layOut(at, armsFor(her), bag.met + 1);
+        if (l) return l;
+      }
+      return null;
+    };
     /** Its size against the ship she sails. */
     const sizeFor = (her: Readonly<Her>): number => KRAKEN.size[her.kind] ?? 1;
     const armsFor = (her: Readonly<Her>): number => Math.min(KRAKEN.most, KRAKEN.arms + Math.max(0, ships(her).length - 1));
@@ -489,17 +560,23 @@ export default defineRules<KrakenBag, Kraken>({
     /** Seconds between its attacks against this many ships. */
     const everyFor = (n: number): number => Math.max(KRAKEN.fastest, KRAKEN.every / (1 + KRAKEN.quicker * Math.max(0, n - 1)));
 
-    /** (Sea 30) How wild the sea is where she is: the deep, rough water, a storm (or none: home waters). */
-    const wildOf = (her: Readonly<Her>): { rest: number; tough: number } | null => {
+    /** (Sea 30) How wild the sea is where she is: the deep, rough water, a storm (or none). */
+    const wildOf = (her: Readonly<Her>): Wild => {
       const w = seaWildAt(ctx, her.x, her.z);
-      if (w.storm > 0.5) return KRAKEN.wild.storm;
-      if (w.rough > 0.4) return KRAKEN.wild.rough;
-      return Math.hypot(her.x - her.home.x, her.z - her.home.z) >= KRAKEN.deep ? KRAKEN.wild.deep : null;
+      if (w.storm > 0.5) return 'storm';
+      if (w.rough > 0.4) return 'rough';
+      return Math.hypot(her.x - her.home.x, her.z - her.home.z) >= KRAKEN.deep ? 'deep' : null;
     };
-    const may = (her: Readonly<Her>): boolean => {
+    const may = (her: Readonly<Her>, prepared = false): boolean => {
       if (bag.sails < KRAKEN.sails || her.kind === 'dinghy') return false;
-      if (bag.last !== null && s.played - bag.last < KRAKEN.rest * (wildOf(her)?.rest ?? 1)) return false;
-      if (Math.hypot(her.x - her.home.x, her.z - her.home.z) < KRAKEN.away) return false;
+      // (Fighting 23) Never in home waters; only against a fleet strong enough, its rest passed since the last one
+      // (or since her fleet first grew so strong). (A prepared scene's is asked only where, not when.)
+      if (safe(her.x, her.z, her)) return false;
+      if (prepared) return armed(her) && layOut(her, armsFor(her), bag.met + 1) !== null;
+      const rest = restFor(strengthNow(), wildOf(her));
+      if (!Number.isFinite(rest)) return false;
+      const from = bag.last ?? bag.since;
+      if (from !== null && s.played - from < rest) return false;
       if (!armed(her)) return false;
       return layOut(her, armsFor(her), bag.met + 1) !== null;
     };
@@ -741,20 +818,55 @@ export default defineRules<KrakenBag, Kraken>({
       // ── the end: given up, or driven off ──
       if (k.ending === 'fled') {
         for (const a of k.arms) if (a.phase === 'dive' && a.pt >= KRAKEN.dive) setArm(a, 'gone');
+        if (h.phase === 'away') {
+          // (Fighting 23) At the line of home waters its head turns away from her, then goes under.
+          const want = Math.atan2(h.x - her.x, h.z - her.z), d = wrap(want - h.yaw), most = dt * 2.6;
+          h.yaw = wrap(h.yaw + Math.max(-most, Math.min(most, d)));
+          if (h.pt >= KRAKEN.turn) setHead(h, 'dive');
+        }
         if (h.phase === 'dive' && h.pt >= KRAKEN.dive) setHead(h, 'gone');
-        if (k.t - k.endAt >= KRAKEN.fled && k.arms.every((a) => a.phase === 'gone')) {
+        if (k.t - k.endAt >= KRAKEN.fled && k.arms.every((a) => a.phase === 'gone') && (h.phase === 'gone' || h.phase === 'under')) {
           end();
           return false;
         }
         return true;
       }
       if (k.ending === 'won') {
-        for (const a of k.arms) if ((a.phase === 'dive' && a.pt >= KRAKEN.dive) || (a.phase === 'beaten' && a.pt >= KRAKEN.beaten)) setArm(a, 'gone');
-        if (h.phase === 'sink' && h.pt >= KRAKEN.headSink) setHead(h, 'gone');
+        // (A spear's end is sooner: KRAKEN.spear.end of the time.)
+        const e = k.speared ? KRAKEN.spear.end : 1;
+        for (const a of k.arms) if ((a.phase === 'dive' && a.pt >= KRAKEN.dive * e) || (a.phase === 'beaten' && a.pt >= KRAKEN.beaten * e)) setArm(a, 'gone');
+        if (h.phase === 'sink' && h.pt >= KRAKEN.headSink * e) setHead(h, 'gone');
         if (h.phase === 'gone' && k.arms.every((a) => a.phase === 'gone')) {
           end();
           return false;
         }
+        return true;
+      }
+      // (Fighting 23) A spear strikes: it is driven off at once.
+      if (k.spear && k.t >= k.spear.lands) {
+        const sp = k.spear;
+        k.spear = null;
+        k.speared = true;
+        tell('speared', sp.x1, sp.z1, { part: -1 });
+        h.taken = h.of;
+        h.hitAt = k.t;
+        setHead(h, 'sink');
+        won(her);
+        return true;
+      }
+      // (Fighting 23) She is in home waters: it gives up at the line, its arms sinking, its head turning away (once it
+      // has risen: it never rises there, but she may slip in while the water still churns).
+      if (safe(her.x, her.z, her) && !k.arms.some((a) => a.phase === 'wait' || a.phase === 'rise')) {
+        k.ending = 'fled';
+        k.endAt = k.t;
+        k.attack = null;
+        k.shore = true;
+        k.spear = null;
+        for (const a of k.arms) if (a.phase !== 'gone' && a.phase !== 'under') setArm(a, a.phase === 'beaten' ? 'gone' : 'dive');
+        for (const a of k.arms) if (a.phase === 'under' || a.phase === 'wait') setArm(a, 'gone');
+        const up = h.phase !== 'under' && h.phase !== 'dive' && h.phase !== 'duck' && h.phase !== 'gone';
+        setHead(h, up ? 'away' : 'gone');
+        tell('shore', h.x, h.z);
         return true;
       }
       if (Math.hypot(her.x - h.x, her.z - h.z) > KRAKEN.flee * k.size) {
@@ -1071,8 +1183,29 @@ export default defineRules<KrakenBag, Kraken>({
       }
       ctx.emit('changed', null);
     };
-    /** Her as the deck last told her (the hide is given to the ships round her then). */
-    let herNow: Readonly<Her> | null = null;
+    /** (Fighting 23) Spears aboard the ship she sails (her craft at the helm). */
+    const spearsNow = (her: Readonly<Her> | null = herNow): number => (her ? spearsOn(s.content.shop, craftUpKey(herCraft(her))) : 0);
+    const canSpear = (): boolean => {
+      const k = now, her = herNow;
+      if (!k || k.ending || k.spear || !her || !her.helm) return false;
+      if (!headUp(k.head) && !k.arms.some(armStands)) return false;
+      return spearsNow(her) > 0;
+    };
+    /** She throws a spear: from her bow to its head (where its head lies, if under). */
+    const throwSpear = (): boolean => {
+      if (!canSpear()) return false;
+      const k = now!, her = herNow!, h = k.head;
+      if (!takeSpear(s.content.shop, craftUpKey(herCraft(her)))) return false;
+      const [fx, fz] = directionOf(her.heading);
+      const x0 = her.x + fx * 0.9, z0 = her.z + fz * 0.9;
+      const d = Math.hypot(h.x - x0, h.z - z0);
+      k.spear = { at: k.t, x0, z0, x1: h.x, z1: h.z, lands: k.t + KRAKEN.spear.fly + KRAKEN.spear.per * d, head: headUp(h) };
+      // (Nothing more lands on her while it flies: its next blow waits.)
+      nextBlow = Math.max(nextBlow, k.spear.lands + 1);
+      tell('spear', h.x, h.z, { part: -1 });
+      ctx.emit('changed', null);
+      return true;
+    };
 
     ctx.claimFoes(
       'kraken',
@@ -1096,15 +1229,18 @@ export default defineRules<KrakenBag, Kraken>({
 
     joinDeck(ctx, {
       name: 'kraken',
-      may: (_at, her) => may(her),
+      may: (_at, her, prepared) => may(her, prepared === true),
       begin(_at, her) {
         herNow = her;
         bag.met++;
         const all = ships(her);
-        const lay = layOut(her, armsFor(her), bag.met) ?? { head: { x: her.x, z: her.z - KRAKEN.headOff }, arms: [] };
+        // (A prepared scene, 'shore': she lies just inside home waters, bow out; it rises ahead of her past the line.)
+        let lay = bag.prep === 'shore' ? shoreLay(her) : null;
+        lay ??= layOut(her, armsFor(her), bag.met) ?? { head: { x: her.x, z: her.z - KRAKEN.headOff }, arms: [] };
         const health = healthOf(all);
         // (Sea 30) Tougher in the deep and in wild water.
-        const tough = wildOf(her)?.tough ?? 1;
+        const wild = wildOf(her);
+        const tough = wild ? KRAKEN.wild[wild].tough : 1;
         health.head = Math.round(health.head * tough);
         health.arm = Math.round(health.arm * tough);
         const k: KrakenNow = {
@@ -1120,6 +1256,9 @@ export default defineRules<KrakenBag, Kraken>({
           attack: null,
           last: null,
           ink: null,
+          shore: false,
+          spear: null,
+          speared: false,
         };
         now = k;
         [was.x, was.z, was.seen] = [her.x, her.z, true];
@@ -1130,6 +1269,11 @@ export default defineRules<KrakenBag, Kraken>({
         letGoAll(ctx);
         for (const o of all) fought.set(o.key, o);
         tell('up', her.x, her.z);
+        // (Fighting 23) The first time one rises with no spear aboard, she is told of the spear.
+        if (!bag.spearTold && spearsNow(her) === 0) {
+          bag.spearTold = true;
+          tell('nospear', her.x, her.z);
+        }
         const prep = bag.prep;
         delete bag.prep;
         if (prep === 'won' || prep === 'head') {
@@ -1190,8 +1334,38 @@ export default defineRules<KrakenBag, Kraken>({
       },
       effect: () => (now && (set.x !== 0 || set.z !== 0) ? { set } : { set: NO_SET }),
       always(_dt, her) {
-        if (her.helm && !helm) bag.sails++;
+        herNow = her;
+        if (her.helm && !helm) {
+          bag.sails++;
+          sail.open = sail.safe = false;
+          wasSafe = null;
+        }
         helm = her.helm;
+        // (Fighting 23) Her fleet first strong enough to draw one: the first one's rest counts from now.
+        const strong = Number.isFinite(restFor(strengthNow()));
+        if (strong && bag.since === null) bag.since = s.played;
+        if (!her.helm || her.kind === 'dinghy') {
+          wasSafe = null;
+          return;
+        }
+        // At the helm: "Open sea" as she first leaves home waters on a sail, "Safe waters" as she first comes back
+        // (not as a kraken gives up at the line: that says itself); out, once ever, "Bigger fleets draw krakens".
+        const inside = safe(her.x, her.z, her);
+        if (wasSafe !== null && inside !== wasSafe) {
+          if (!inside && !sail.open) {
+            sail.open = true;
+            tell('open', her.x, her.z);
+          } else if (inside && !sail.safe) {
+            sail.safe = true;
+            // (A kraken up now gives up at the line this very step: its own line says it.)
+            if (!now || now.ending) tell('safe', her.x, her.z);
+          }
+        }
+        wasSafe = inside;
+        if (!inside && strong && !bag.warned) {
+          bag.warned = true;
+          tell('fleet', her.x, her.z);
+        }
       },
     });
 
@@ -1229,6 +1403,23 @@ export default defineRules<KrakenBag, Kraken>({
         prepareGrab() {
           bag.prep = 'grab';
         },
+        prepareShore() {
+          bag.prep = 'shore';
+        },
+        get strength() {
+          return strengthNow();
+        },
+        get rest() {
+          return restFor(strengthNow());
+        },
+        safe: (x, z) => safe(x, z),
+        get spears() {
+          return spearsNow();
+        },
+        get canSpear() {
+          return canSpear();
+        },
+        throwSpear,
       },
     };
   },

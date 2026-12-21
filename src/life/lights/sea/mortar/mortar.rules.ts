@@ -23,8 +23,8 @@ import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 
 export const MORTAR = {
-  /** Seconds of play to load it again. */
-  reload: 75,
+  /** Seconds of play to load it again. (Fighting 23: Derek, 2026-12-19, "the mortar reload is too long": 75 to 30.) */
+  reload: 30,
   /** Columns from her middle it reaches, at most and at least. */
   reach: 30,
   min: 6,

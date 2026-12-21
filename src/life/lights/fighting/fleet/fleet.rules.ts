@@ -34,7 +34,7 @@
 
 import { rand } from '@/core/rand';
 import { atHelmOf, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
-import { GEAR_FX, hitShare, reachMore, shotFxOf } from '@/empire/lights/sea/gear';
+import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -958,7 +958,7 @@ export default defineRules<FleetBag, Fleet>({
       const kind = key.slice(0, key.lastIndexOf('-'));
       const slot = `${key}:${twoSided(kind) ? side : 'all'}`;
       if ((loaded.get(slot) ?? 0) > t + 1e-6) return;
-      loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload));
+      loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload) * reloadShare(s.content.shop, gearKey(key)));
       const w = foeWas.get(foe.id);
       const cx = foe.x + (w?.vx ?? 0) * FLEET_GUN.flight, cz = foe.z + (w?.vz ?? 0) * FLEET_GUN.flight;
       for (let i = 0; i < guns; i++) {

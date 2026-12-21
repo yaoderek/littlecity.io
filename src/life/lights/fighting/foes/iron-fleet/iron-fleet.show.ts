@@ -34,6 +34,7 @@ import { joltOf } from '@/life/lights/fighting/blast/hit';
 import lines from './iron-fleet.lines';
 import fleetRules, { FLEET, hullOfIron, type IronFleet, type IronKind, type IronTold, type IronView } from './iron-fleet.rules';
 import '../grey-navy/grey-navy.css';
+import { foeCards } from '../grey-navy/cards';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const DOWN = 4;
@@ -204,7 +205,7 @@ function drawCard(st: State, ships: readonly IronView[], show: boolean): void {
     const el = document.createElement('div');
     el.className = 'lc-card lc-grey-card';
     el.dataset.ui = 'iron-fleet-card';
-    layer.appendChild(el);
+    foeCards(layer).appendChild(el);
     st.card = el;
   }
   const card = st.card;
