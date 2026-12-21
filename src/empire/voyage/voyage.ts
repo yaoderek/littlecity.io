@@ -828,11 +828,17 @@ export function createVoyage(host: VoyageHost): Voyage {
   };
 
   /** (Sea 35) The nearest dock of hers or her berth at home within LAND_REACH (never a beach): where she may moor. */
+  let dockWas: { x: number; z: number; heading: number; kind: CraftKind; solid: Solid; at: Mooring | null } | null = null;
   const dockNow = (): Mooring | null => {
+    // (Asked a few times a frame at the helm, by the acts: worked out again only when she has moved.)
+    const w = dockWas;
+    if (w && w.x === boat.x && w.z === boat.z && w.heading === boat.heading && w.kind === craft.kind && w.solid === solid) return w.at;
     // Her berth at home is the first boat's own (another ship would lie over her there); a dock, where no other hull
     // lies (a ship of hers moored at it, a trader alongside).
     const others = v.hulls().filter((h) => Math.hypot(h.x - boat.x, h.z - boat.z) < LAND_REACH + 8);
-    return landingOf((how) => how === 'dock' || (how === 'berth' && craft.kind === 'first'), others);
+    const at = landingOf((how) => how === 'dock' || (how === 'berth' && craft.kind === 'first'), others);
+    dockWas = { x: boat.x, z: boat.z, heading: boat.heading, kind: craft.kind, solid, at };
+    return at;
   };
 
   /** Seeing: look round her when she has moved; tell the rules of every find that has come to be seen. */
