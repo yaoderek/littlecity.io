@@ -274,7 +274,7 @@ describe('saved, old saves, broken bags, lines (order 11)', () => {
   });
 
   test('her lines', () => {
-    expect(lines.line('fleet.follow')).toBe('Your ships follow you and fire on their own at any enemy in reach, first at the one you fire at');
+    expect(lines.line('fleet.follow')).toBe('Unmoored ships near you join you and fire on their own at any enemy in reach, first at the one you fire at');
     for (const l of Object.values(lines.byLang)) expect(Object.keys(l).sort()).toEqual(['fleet.follow']);
   });
 });
