@@ -14,11 +14,16 @@
 //   foes        the duel's red, a dot each, those on water she has seen; her fleet's target ringed in her gold
 //   the marks   home, her lights and the dead ones, met towns and forts, as the map draws them (its own drawings,
 //               small), and the places the map marks (a guarded one red, then gold once it is hers)
+//   the names   (World 16) every found place's name beside its mark in the map's lettering, small and upright as the
+//               chart turns: only those wholly inside the rim, never over another name or a mark (src/render/maplabels.ts:
+//               home and the wonders first, then the towns and the foes' homes, then the rest). Only what she has found
+//               is on the chart: the map's marks are its own (src/render/mapmarks.ts `marksOfMask`), the places ./source.ts
 //
 // Nothing on it is clicked: it is a picture (pointer-events none). The pure parts (where a point stands on the turned
 // chart; the picture's slide and turn) are tested in Node; the rest needs a document.
 
-import { anchorOf, drawArt, type MapMark, type MarkArt } from '@/render/mapmarks';
+import { anchorOf, drawArt, homeNameNow, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
+import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import type { ChartAsk, ChartPicture } from '@/render/chart-window';
 import lines from './chart.lines';
 import './chart.css';
@@ -27,6 +32,8 @@ import './chart.css';
 export const CHART = { size: 168, reach: 44, every: 0.25, margin: 1.2 } as const;
 /** Mark sizes on the chart (CSS pixels): a drawing's box, her boat's, a dot's radius, the target's ring. */
 const SIZE = { art: 17, boat: 21, dot: 3.2, ring: 6.4 } as const;
+/** (World 16) A name on the chart: its lettering's size and box height (CSS pixels), the paper edge round it. */
+const NAME = { px: 10, h: 11, edge: 2.6 } as const;
 /** The rim: the paper band's width round the disc (./chart.css padding), and how far past the disc's edge the north tag's middle stands. */
 const RIM = { pad: 4, on: 4 } as const;
 const RED = '#c8412f';
@@ -69,6 +76,9 @@ export interface ChartDot {
   tone: 'gold' | 'red' | 'ink';
   /** Her fleet's target: her gold ring round it. */
   ringed?: boolean;
+  /** (World 16) A place's name, written beside it, and its rank among the names (src/render/maplabels.ts RANK). */
+  name?: string;
+  rank?: number;
 }
 
 /** What the chart is drawn from, read by the sea's layer (../start.ts). */
@@ -95,15 +105,41 @@ export interface HelmChart {
 }
 
 /** The marks to draw, near enough to be on the chart: the map's own (the kinds SHOWN) and the lights not among them. */
-export function chartMarks(map: readonly MapMark[], lights: readonly { x: number; z: number; lit: boolean }[], x: number, z: number, reach: number = CHART.reach): { x: number; z: number; art: MarkArt }[] {
-  const out: { x: number; z: number; art: MarkArt }[] = [];
+export function chartMarks(map: readonly MapMark[], lights: readonly { x: number; z: number; lit: boolean }[], x: number, z: number, reach: number = CHART.reach): { x: number; z: number; art: MarkArt; id?: string; name?: string }[] {
+  const out: { x: number; z: number; art: MarkArt; id?: string; name?: string }[] = [];
   const near = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= reach;
-  for (const m of map) if (SHOWN.has(m.art) && near(m.x, m.z)) out.push({ x: m.x, z: m.z, art: m.art });
+  for (const m of map) if (SHOWN.has(m.art) && near(m.x, m.z)) out.push({ x: m.x, z: m.z, art: m.art, id: m.id, ...(m.name ? { name: m.name } : {}) });
   for (const l of lights) {
     const lx = l.x + 0.5, lz = l.z + 0.5;
     if (!near(lx, lz) || out.some((o) => Math.hypot(o.x - lx, o.z - lz) < 3)) continue;
     out.push({ x: lx, z: lz, art: l.lit ? 'light' : 'beacon' });
   }
+  return out;
+}
+
+/** A name to write on the chart: where its mark stands (CSS pixels on the chart), its mark's box, its rank. */
+export interface ChartName {
+  id: string;
+  name: string;
+  box: Box;
+  rank: number;
+}
+
+/**
+ * (World 16) The names laid on the chart (S across, its rim R from the middle less `pad`): each beside its mark, wholly
+ * inside the rim, never over another name or a mark (`marks`: every mark's box, her boat's too). `width`: a name's
+ * width in pixels. Returns each name laid with its box.
+ */
+export function layChartNames(names: readonly ChartName[], marks: readonly Box[], S: number, width: (name: string) => number, pad = 3): { name: string; at: Box }[] {
+  const R = S / 2 - pad;
+  const inside = (b: Box): boolean => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].every(([px, py]) => Math.hypot(px! - S / 2, py! - S / 2) <= R);
+  const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: besideMark(n.box, width(n.name), NAME.h, 2).filter(inside) }));
+  const got = placeLabels(asks, marks);
+  const out: { name: string; at: Box }[] = [];
+  names.forEach((n, i) => {
+    const k = got.get(n.id);
+    if (k !== undefined) out.push({ name: n.name, at: asks[i]!.at[k]! });
+  });
   return out;
 }
 
@@ -155,6 +191,20 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     });
   }
   const artAt = (art: MarkArt): number => ARTS.indexOf(art) * cell;
+
+  // (World 16) The names' lettering: the map's own face, small; each name's width measured once.
+  const lettering = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--lc-font').trim() : '';
+  const font = `600 ${NAME.px}px ${lettering || 'ui-rounded, system-ui, sans-serif'}`;
+  const widths = new Map<string, number>();
+  const width = (name: string): number => {
+    let w = widths.get(name);
+    if (w === undefined && g) {
+      g.font = font;
+      w = Math.ceil(g.measureText(name).width);
+      widths.set(name, w);
+    }
+    return w ?? name.length * 6;
+  };
 
   /** Where the painting shown was painted round, or null: none yet. */
   let painted: { x: number; z: number } | null = null;
@@ -208,15 +258,30 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       return [R + sx, R + sy];
     };
     const inside = (sx: number, sy: number, pad: number): boolean => Math.hypot(sx - R, sy - R) <= R - pad;
+    // (World 16) The names, and every mark's box no name may cover (her boat's in the middle first).
+    const names: ChartName[] = [];
+    const boxes: Box[] = [{ x: R - SIZE.boat * 0.35, y: R - SIZE.boat * 0.35, w: SIZE.boat * 0.7, h: SIZE.boat * 0.7 }];
     for (const m of chartMarks(src.view.chartMarks?.() ?? [], still.lights, her.x, her.z, reach)) {
       const [sx, sy] = at(m.x, m.z);
       if (!inside(sx, sy, 6)) continue;
       const [ax, ay] = anchorOf(m.art);
       g.drawImage(atlas, artAt(m.art), 0, cell, cell, sx - ax * SIZE.art, sy - ay * SIZE.art, SIZE.art, SIZE.art);
+      const box: Box = { x: sx - ax * SIZE.art + 2, y: sy - ay * SIZE.art + 2, w: SIZE.art - 4, h: SIZE.art - 4 };
+      boxes.push(box);
+      const name = m.name ?? (m.art === 'home' ? homeNameNow() : '');
+      if (name) names.push({ id: m.id ?? `${m.art}@${m.x},${m.z}`, name, box, rank: rankOf({ art: m.art, id: m.id ?? '' }) });
+    }
+    for (const d of still.places) {
+      const [sx, sy] = at(d.x, d.z);
+      if (!inside(sx, sy, 5)) continue;
+      const box: Box = { x: sx - SIZE.dot - 1, y: sy - SIZE.dot - 1, w: SIZE.dot * 2 + 2, h: SIZE.dot * 2 + 2 };
+      boxes.push(box);
+      if (d.name) names.push({ id: `place@${d.x},${d.z}`, name: d.name, box, rank: d.rank ?? 9 });
     }
     for (const d of [...still.places, ...src.dots()]) {
       const [sx, sy] = at(d.x, d.z);
       if (!inside(sx, sy, 5)) continue;
+      if (!d.name) boxes.push({ x: sx - SIZE.dot - 1, y: sy - SIZE.dot - 1, w: SIZE.dot * 2 + 2, h: SIZE.dot * 2 + 2 });
       if (d.ringed) {
         g.beginPath();
         g.arc(sx, sy, SIZE.ring, 0, Math.PI * 2);
@@ -228,6 +293,19 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         g.stroke();
       }
       dot(sx, sy, d.tone === 'gold' ? GOLD : d.tone === 'red' ? RED : INK);
+    }
+    // The names, upright, in the map's lettering (ink over a paper edge), small.
+    if (names.length > 0) {
+      g.font = font;
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      for (const l of layChartNames(names, boxes, S, width)) {
+        g.lineWidth = NAME.edge;
+        g.strokeStyle = PAPER;
+        g.strokeText(l.name, l.at.x, l.at.y + l.at.h / 2);
+        g.fillStyle = INK;
+        g.fillText(l.name, l.at.x, l.at.y + l.at.h / 2);
+      }
     }
     // Her boat in the middle, pointing her way.
     g.save();

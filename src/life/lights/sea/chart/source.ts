@@ -1,6 +1,8 @@
 // What the helm's small chart (./chart.ts) is drawn from (Sea 26): her ship and the view's way, her fleet, the foes
 // she has seen, her lighthouses and the dead ones seen, and the places the map marks (as the map's own place marks,
 // ../../places/marks.show.ts: a guarded place or a lookout that has seen her red, gold once hers; a place marked ink).
+// (World 16) As on the map, only what she has found: a place once she explored round it, or marked, or hers; never a
+// guarded one before (its red dot showed the Red Sails' outposts from the start). Each with its name.
 
 import type { Empire } from '@/empire/lights-api';
 import type { Voyage } from '@/empire/voyage/voyage';
@@ -14,6 +16,10 @@ import towers from '@/life/lights/fighting/towers/towers.rules';
 import { isArmedTower } from '@/life/lights/places/guarded.rules';
 import { fleetOf } from '../../ships/fleet.system';
 import { CHART, type ChartDot, type ChartSource } from './chart';
+import { placeFound, RANK } from '@/render/maplabels';
+import { placeName } from '../acts/place.act';
+import towerLines from '../../fighting/towers/towers.lines';
+import { towerSite } from '@/world/big/towers';
 import { chartShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import shopRules from '../shop/shop.rules';
@@ -56,10 +62,12 @@ export function chartSource(h: ChartHost): ChartSource {
       const dots: ChartDot[] = [];
       for (const p of api?.all() ?? []) {
         const lookout = p.kind === LOOKOUT;
-        const shown = lookout ? !!watch && (watch.seen(p.id) || watch.taken(p.id)) : api!.marked(p.id) || guarded(p);
-        if (!shown) continue;
         const over = api!.done(p.id) || api!.taken(p.id) || (lookout && !!watch?.taken(p.id));
-        dots.push({ x: p.x + 0.5, z: p.z + 0.5, tone: lookout || guarded(p) ? (over ? 'gold' : 'red') : 'ink' });
+        // (Only near her: the rest is off the chart.)
+        if (Math.abs(p.x - voyage.boat.x) > 200 || Math.abs(p.z - voyage.boat.z) > 200) continue;
+        if (!api!.marked(p.id) && !over && !placeFound(p, seen)) continue;
+        const name = lookout ? towerLines.line(`towers.${towerSite(p.id)?.people ?? 'red-sails'}`) : placeName(p);
+        dots.push({ x: p.x + 0.5, z: p.z + 0.5, tone: lookout || guarded(p) ? (over ? 'gold' : 'red') : 'ink', name: name.charAt(0).toLocaleUpperCase() + name.slice(1), rank: p.signature ? RANK.town : RANK.place });
       }
       return { lights, places: dots };
     },
