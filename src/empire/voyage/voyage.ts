@@ -1067,9 +1067,9 @@ export function createVoyage(host: VoyageHost): Voyage {
       const d = helm && !launching && !relighting ? dockNow() : null;
       if (!d) return null;
       v.takeHelm(false);
-      // Her berth: round and in as she comes alongside a pier (./alongside.ts) where straight in is not clear; a dock,
-      // eased straight in (never deeper into its planks: else she lies short of it).
-      if (!coming && !(d.how === 'berth' && intoBerth(d))) mooring = { ...d, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
+      // Eased straight in where that is clear; else round and in as she comes alongside a pier (./alongside.ts); no way
+      // in, eased as far as she can come (never deeper into the planks: she lies short of it).
+      if (!coming && !intoBerth(d)) mooring = { ...d, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
       return d;
     },
     isLit(id) {
@@ -1166,7 +1166,8 @@ export function createVoyage(host: VoyageHost): Voyage {
             // (Sea 16h) Into her berth, she goes round and in instead of lying short of it.
             const m: Mooring = { x: mooring.x, z: mooring.z, heading: mooring.heading, how: mooring.how };
             mooring = null;
-            if (m.how === 'berth') intoBerth(m);
+            // (Sea 35: alongside a dock of hers too.)
+            if (m.how !== 'beach') intoBerth(m);
           }
           else [boat.x, boat.z, boat.heading] = [to.x, to.z, to.heading];
           if (mooring && mooring.t >= 1) {

@@ -267,6 +267,8 @@ export function startSea(host: SeaHost): Sea {
   }
   /** (Sea 35) The ship she asked to moor (E "Moor"), until she lies alongside: then her fleet ties her there. */
   let moorAsk: 'first' | number | null = null;
+  /** (Sea 35) Moored at the helm: the helm is left on the next frame. */
+  let leaveSoon = false;
   const craftShip = (): 'first' | number | null => (voyage.craft.kind === 'dinghy' ? null : (voyage.craft.ship ?? 'first'));
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
@@ -555,7 +557,8 @@ export function startSea(host: SeaHost): Sea {
       const ship = craftShip();
       if (ship === null || !voyage.moor()) return false;
       moorAsk = ship;
-      if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+      // (Left on the sea's next frame: E is done inside the helm's own step, which must finish first.)
+      leaveSoon = true;
       return true;
     },
   };
@@ -1450,6 +1453,10 @@ export function startSea(host: SeaHost): Sea {
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft));
+      if (leaveSoon) {
+        leaveSoon = false;
+        if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+      }
       voyage.step(dt, wind);
       // (Sea 35) Let go of the helm, she glides to a stop (or comes alongside to moor): her fleet's record follows her,
       // so she is drawn where she lies and is taken there again. Alongside, the ship she asked to moor is tied there.
