@@ -105,7 +105,8 @@ export default defineSystem<State>({
     // (Neighbours 09) A town's line that has left because it is done (she was hailed, she joined): struck through a moment.
     const now = performance.now();
     for (const r of st.last) if (!rows.some((q) => q.id === r.id) && !st.ticked.some((k) => k.row.id === r.id) && townStepDone(r.id) === true) st.ticked.push({ row: r, at: now });
-    st.last = rows;
+    // (Not forgotten while the card is put away a moment: the map, a glide.)
+    if (rows.length) st.last = rows;
     st.ticked = st.ticked.filter((k) => now - k.at < TICKED_MS && !rows.some((q) => q.id === k.row.id));
     if ((!rows.length && !st.ticked.length) || !layer) {
       if (st.el) st.el.hidden = true;
