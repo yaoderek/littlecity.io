@@ -94,7 +94,7 @@ export interface ChartSource {
   /** Ships of hers out with her and the foes she has seen: dots. Read every frame (they move). */
   dots(): readonly ChartDot[];
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. */
-  still(): { lights: readonly { x: number; z: number; lit: boolean }[]; places: readonly ChartDot[] };
+  still(): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[] };
 }
 
 export interface HelmChart {
@@ -105,14 +105,20 @@ export interface HelmChart {
 }
 
 /** The marks to draw, near enough to be on the chart: the map's own (the kinds SHOWN) and the lights not among them. */
-export function chartMarks(map: readonly MapMark[], lights: readonly { x: number; z: number; lit: boolean }[], x: number, z: number, reach: number = CHART.reach): { x: number; z: number; art: MarkArt; id?: string; name?: string }[] {
+export function chartMarks(map: readonly MapMark[], lights: readonly { x: number; z: number; lit: boolean; name?: string }[], x: number, z: number, reach: number = CHART.reach): { x: number; z: number; art: MarkArt; id?: string; name?: string }[] {
   const out: { x: number; z: number; art: MarkArt; id?: string; name?: string }[] = [];
   const near = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= reach;
   for (const m of map) if (SHOWN.has(m.art) && near(m.x, m.z)) out.push({ x: m.x, z: m.z, art: m.art, id: m.id, ...(m.name ? { name: m.name } : {}) });
   for (const l of lights) {
     const lx = l.x + 0.5, lz = l.z + 0.5;
-    if (!near(lx, lz) || out.some((o) => Math.hypot(o.x - lx, o.z - lz) < 3)) continue;
-    out.push({ x: lx, z: lz, art: l.lit ? 'light' : 'beacon' });
+    if (!near(lx, lz)) continue;
+    // (World 16) The map's own mark of it stands for it; a ringed one's name is the chain's (the map's mark has none).
+    const own = out.find((o) => Math.hypot(o.x - lx, o.z - lz) < 3);
+    if (own) {
+      if (!own.name && l.name) own.name = l.name;
+      continue;
+    }
+    out.push({ x: lx, z: lz, art: l.lit ? 'light' : 'beacon', ...(l.name ? { name: l.name } : {}) });
   }
   return out;
 }

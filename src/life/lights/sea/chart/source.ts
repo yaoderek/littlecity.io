@@ -20,6 +20,7 @@ import { placeFound, RANK } from '@/render/maplabels';
 import { placeName } from '../acts/place.act';
 import towerLines from '../../fighting/towers/towers.lines';
 import { towerSite } from '@/world/big/towers';
+import { nameOf } from '../../lighthouses/chain';
 import { chartShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import shopRules from '../shop/shop.rules';
@@ -55,8 +56,8 @@ export function chartSource(h: ChartHost): ChartSource {
       return out;
     },
     still() {
-      const lights: { x: number; z: number; lit: boolean }[] = [];
-      for (const l of empire.lighthouses()) if (l.state === 'lit' || seen(l.x, l.z)) lights.push({ x: l.x, z: l.z, lit: l.state === 'lit' });
+      const lights: { x: number; z: number; lit: boolean; name?: string }[] = [];
+      for (const l of empire.lighthouses()) if (l.state === 'lit' || seen(l.x, l.z)) lights.push({ x: l.x, z: l.z, lit: l.state === 'lit', name: nameOf(l.n) });
       const api = contentOf(empire, places);
       const watch = contentOf(empire, towers);
       const dots: ChartDot[] = [];
