@@ -48,6 +48,9 @@ import { PART_PIECE } from './half-hour';
 import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
 import breadRules from '@/life/lights/home/bread/bread.rules';
+import { townStep } from '@/life/lights/towns/town-step';
+import { nameOf } from '@/life/lights/lighthouses/chain';
+import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -521,6 +524,12 @@ export function createGuide(o: {
     for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'house' && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 30) housesN++;
     return housesN;
   };
+  /** (Neighbours 09) The town in sight's step, for the guide's `town` note (./steps.ts). */
+  const townFact = (): Facts['town'] => {
+    const st = townStep();
+    if (!st) return null;
+    return { name: st.town.name, act: st.act, ...(st.gold !== undefined ? { gold: st.gold } : {}), ...(st.act === 'mole' ? { light: nameOf(MOLE_N) } : {}) };
+  };
   /** (Slice 04d) Where her hull was when she took the helm (null: not at a helm). */
   let sailFrom: { x: number; z: number } | null = null;
   const facts = (): Facts => {
@@ -593,6 +602,7 @@ export function createGuide(o: {
       houses: housesNow(),
       discoveries: shapes(e) + made,
       cogToSend: ships.some((s) => s.kind === 'cog' && s.state === 'idle') && e.towns().some((tw) => tw.stance === 'friendly' && !tw.route),
+      town: townFact(),
       seen,
       taught: progress.taught,
     };
@@ -803,6 +813,11 @@ export function createGuide(o: {
         // not while she is at a helm or out of the town's view.
         const h = hullOf(o.stage);
         return h ? [h.x, h.y + 2.6, h.z] : null;
+      }
+      case 'town': {
+        // (Neighbours 09) The town in sight's banner, a little over its foot (her roofs round it).
+        const tw = townStep()?.town;
+        return tw ? [tw.banner.x, tw.banner.y + 1.6, tw.banner.z] : null;
       }
       case 'sand': {
         const q = onSand();

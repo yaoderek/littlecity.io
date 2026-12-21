@@ -13,7 +13,8 @@ import type { WorldTown } from '@/world/big/towns';
 import mole from '@/life/lights/lighthouses/mole/mole.rules';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
 import type { Find, Town } from '@/empire/lights-api';
-import { townStops } from './todo';
+import { todoDone, townStops } from './todo';
+import { factsAt } from './steps';
 
 addLines(lines.byLang);
 addLines(chainLines.byLang);
@@ -35,15 +36,34 @@ const texts = (): string[] => townStops().map((s) => s.text(null as never));
 afterEach(() => useTownsAtSea(null));
 
 describe("the logbook's stop for a town", () => {
-  it('Hail her while unmet, with her picture; none out of sight; hailed and not friendly, nothing', () => {
+  it('Hail her while unmet, with her picture; none out of sight; hailed (neutral), Ask her to join, and the hail is done (Neighbours 09)', () => {
     const e = empire();
     useTownsAtSea({ empire: e, towns: [hale], piers: new Map(), stand: () => 0, bell: () => {} });
     expect(townStops()).toEqual([]);
     noteSighted('hale');
     expect(texts()).toEqual(['Hail Hale']);
     expect(townStops()[0]!.picture(null as never)).toEqual({ icon: 'town-harbour' });
+    const hail = townStops()[0]!.id;
+    expect(hail).toBe('town-hale:hail');
+    // (The Missions want it from chapter 4; a tap on it is the guide's `town` step.)
+    expect(townStops()[0]!.steps).toEqual(['town']);
+    expect(todoDone(factsAt({ chapter: 4 }), hail)).toBe(false);
     neighboursOf(e).hail('hale');
-    expect(texts()).toEqual([]);
+    expect(e.towns()[0]!.stance).toBe('neutral');
+    expect(texts()).toEqual(['Ask Hale to join: 800 gold']);
+    expect(townStops()[0]!.cost?.(null as never)).toEqual({ gold: 800 });
+    // Gone from the list, the hail's line is read as done (the Missions tick it as it leaves).
+    expect(todoDone(factsAt({ chapter: 4 }), hail)).toBe(true);
+  });
+
+  it('wary of her (a gun fired by her pier): nothing for her, and the next town in sight is asked instead', () => {
+    const FAR = { ...TOWNS[1]!, character: 'harbour' as const };
+    const far = { ...FAR, berth: { x: 150, z: 60 }, banner: { x: 152, y: 2, z: 60 }, cells: 0 } as WorldTown;
+    const e = empire({ towns: { hale: { met: true, standing: 10 } }, content: { '@neighbours': { towns: { hale: { hailed: true, quiet: 0 } }, joins: 0 } } });
+    e.setTowns([HALE, FAR]);
+    useTownsAtSea({ empire: e, towns: [hale, far], piers: new Map(), stand: () => 0, bell: () => {} });
+    noteSighted(['hale', far.id]);
+    expect(texts()).toEqual([`Hail ${far.name}`]);
   });
 
   it('Ask her to join for her price once she is friendly', () => {

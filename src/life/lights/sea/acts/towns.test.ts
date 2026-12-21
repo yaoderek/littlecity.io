@@ -101,10 +101,12 @@ describe("the towns' acts at sea", () => {
     expect(said).toEqual([expect.objectContaining({ ui: 'town-name', text: 'Hale', name: true })]);
     // Her lines: greeting, make; each held a few seconds before the next.
     for (let i = 0; i < 40; i++) tickHail(0.5);
-    expect(said.slice(1).map((l) => l.text)).toEqual(['Hale here. Well met, neighbour.', 'We make wool.']);
+    // (Neighbours 09) And her terms: hailed and not wary of her, she may be asked to join.
+    expect(said.slice(1).map((l) => l.text)).toEqual(['Hale here. Well met, neighbour.', 'We make wool.', 'Your banner over Hale? For 800 gold, we are yours.']);
     expect(said.slice(1).every((l) => l.ui === 'town-says' && !l.name)).toBe(true);
-    // Hailed, not friendly: nothing more is offered at her pier.
+    // Hailed: no second hail at her pier; the join is offered there now.
     expect(inReach(allActs(), w).some((q) => q.act.name === 'hail')).toBe(false);
+    expect(inReach(allActs(), w).some((q) => q.act.name === 'join')).toBe(true);
   });
 
   it('a town’s ring lies on the water by her pier, never over land or the pier (Sea 21)', () => {

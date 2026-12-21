@@ -16,11 +16,10 @@ import type { Good } from '../api';
 import { HANDS, IN_BLOCKS } from '@/empire/lights/home/tuning';
 import breadLines from '@/life/lights/home/bread/bread.lines';
 import { DOCK_FREE } from '@/empire/lights/sea/tuning';
-import { neighboursOf } from '@/empire/lights/neighbours/rules';
-import { townInSight } from '@/life/lights/towns/hail';
-import { contentOf } from '@/empire/lights/shared/content';
+import { townsAtSea } from '@/life/lights/towns/hail';
+import { townStep, townStepDone } from '@/life/lights/towns/town-step';
 import { nameOf } from '@/life/lights/lighthouses/chain';
-import mole, { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
+import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
 import { goldText } from '../words';
@@ -245,30 +244,36 @@ export function boatStops(f: Facts): TodoStop[] {
 }
 
 /**
- * (Neighbours 03) The nearest town in sight, one stop: "Hail Haverstock" while she is not hailed, "Ask
- * Haverstock to join: 800 gold" once she is friendly (its act is Neighbours 05's); with her picture. None while
- * there is nothing to do for her. (05) The Mole town: "Relight The Mole Light: Penmarsh joins you".
- * Joined, the stop is done: the nearest town in sight not joined is the next (./start.ts skips joined towns).
+ * (Neighbours 03) The town in sight's one stop: "Hail Haverstock" while she is not hailed, "Ask Haverstock to join:
+ * 800 gold" once hailed (Neighbours 09: not wary of her; short of gold too, the gold is the way on); with her picture.
+ * (05) The Mole town: "Relight The Mole Light: Penmarsh joins you", while that light may be relit. (09) Of the towns
+ * in sight, the nearest to Home with something to do (src/life/lights/towns/town-step.ts); none while none has. Its id
+ * names her and the act (`town-town-1:hail`): done is the rules' word, so the line is ticked as she is hailed or joins.
+ * A tap on it says how (the guide's `town` step) and points at her, or at the boat.
  */
 export function townStops(): TodoStop[] {
-  const sight = townInSight();
-  if (!sight) return [];
-  const { town: tw, empire } = sight;
-  const n = neighboursOf(empire);
-  const st = empire.towns().find((q) => q.id === tw.id);
-  const price = n.joinPrice(tw.id);
-  // (Neighbours 05) The Mole town is the Mole Light's: its relight, and she joins.
-  const held = contentOf(empire, mole)?.town();
-  const light = nameOf(MOLE_N);
-  const text = !n.hailed(tw.id)
-    ? townLines.line('towns.hail', { town: tw.name })
-    : held && held.id === tw.id && n.joinWhy(tw.id) === 'lighthouse'
-      ? townLines.line('towns.mole-relight', { town: tw.name, light })
-      : st?.stance === 'friendly' && !st.joined && price !== null
-        ? townLines.line('towns.join', { town: tw.name, gold: goldText(price) })
-        : null;
-  if (text === null) return [];
-  return [{ id: `town-${tw.id}`, steps: [], want: (f) => f.chapter >= 4, done: () => false, text: () => text, picture: () => ({ icon: `town-${tw.character}` }) }];
+  const step = townStep();
+  const empire = townsAtSea()?.empire;
+  if (!step || !empire) return [];
+  const tw = step.town;
+  const text =
+    step.act === 'hail'
+      ? townLines.line('towns.hail', { town: tw.name })
+      : step.act === 'mole'
+        ? townLines.line('towns.mole-relight', { town: tw.name, light: nameOf(MOLE_N) })
+        : townLines.line('towns.join', { town: tw.name, gold: goldText(step.gold ?? 0) });
+  return [
+    {
+      id: step.id,
+      steps: ['town'],
+      want: (f) => f.chapter >= 4,
+      done: () => townStepDone(step.id) === true,
+      text: () => text,
+      picture: () => ({ icon: `town-${tw.character}` }),
+      ...(step.act === 'join' ? { cost: () => ({ gold: step.gold ?? 0 }) } : {}),
+      at: step.at,
+    },
+  ];
 }
 
 /**
@@ -346,6 +351,9 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
 export function todoDone(f: Facts, id: string, o: { steps?: readonly Step[]; story?: readonly TodoStop[] } = {}): boolean {
   const stop = (o.story ?? storyOf(f)).find((s) => s.id === id);
   if (stop) return stop.done(f);
+  // (Neighbours 09) A town's stop gone from the list (she was hailed, or joined, and the next is asked): the rules' word.
+  const town = townStepDone(id);
+  if (town !== null) return town;
   const step = (o.steps ?? STEPS).find((s) => s.id === id);
   return !!step?.done?.(f);
 }
