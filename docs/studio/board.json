@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T06:24:20.944Z",
+  "updated": "2026-12-21T07:11:44.554Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -952,28 +952,58 @@
       "id": "s35",
       "area": "Ships & fleet",
       "ref": "Sea 35",
-      "state": "building",
+      "state": "review",
       "title": "Esc far from home leaves her put; E to moor; fleet joins by range",
       "what": "Escape at the helm far from home no longer hops her home or drags the fleet. E at any dock of yours moors a ship and she stays. Unmoored ships within range come and join your fleet; out of range they wait where they are.",
-      "updated": "2026-12-21T06:24:20.944Z"
+      "updated": "2026-12-21T07:11:44.554Z",
+      "links": [
+        {
+          "label": "leave-far",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=leave-far"
+        },
+        {
+          "label": "moor-fleet",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=moor-fleet"
+        }
+      ]
     },
     {
       "id": "n09",
       "area": "Start & economy",
       "ref": "Neighbours 09",
-      "state": "building",
+      "state": "review",
       "title": "Every Mission step works (Hail Haverstock first)",
       "what": "Hail <town> and Ask to join fixed from a real game; every Missions step checked in order: only shown when doable, Show me points right, doing it ticks it.",
-      "updated": "2026-12-21T06:24:20.944Z"
+      "updated": "2026-12-21T07:11:44.554Z",
+      "links": [
+        {
+          "label": "hail-from-missions",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=hail-from-missions"
+        }
+      ]
     },
     {
       "id": "w16",
       "area": "World & sea",
       "ref": "World 16",
-      "state": "building",
+      "state": "review",
       "title": "Map shows only what you found, with every place named; same on the mini-map",
       "what": "No Red Sails or other marks before you discover them. Every found place (towns like Haverstock, foes, wonders, lighthouses, home) gets its name on the zoomed-out map and on the helm chart, never overlapping.",
-      "updated": "2026-12-21T06:24:20.944Z"
+      "updated": "2026-12-21T07:11:44.554Z",
+      "links": [
+        {
+          "label": "map-fresh",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=map-fresh"
+        },
+        {
+          "label": "map-found",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=map-found"
+        },
+        {
+          "label": "map-found-helm",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=map-found-helm"
+        }
+      ]
     }
   ],
   "quick": [
