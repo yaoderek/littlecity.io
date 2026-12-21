@@ -49,6 +49,8 @@ import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { townStep } from '@/life/lights/towns/town-step';
+import { addTodos } from '@/life/lights/todo';
+import { litLights, lightTodo, nextLight } from './next-light';
 import { ruinUninhabitable } from '@/world/damage';
 import { nameOf } from '@/life/lights/lighthouses/chain';
 import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
@@ -274,6 +276,12 @@ export function createGuide(o: {
   offs.push(() => window.removeEventListener('click', onClick, true));
   // Taken or left a helm: the steps are looked at again on the next frame (a card owed shows within a second).
   offs.push(onAtHelm(() => (frames = 0)));
+  // (Neighbours 09b) The next lighthouse's line, given to the logbook's hook: the helm's Missions read it there (ashore
+  // it is the story's own stop, ./todo.ts `lightStops`).
+  offs.push(addTodos(o.stage, () => {
+    const l = lightTodo(empire());
+    return l ? [l] : [];
+  }));
 
   const parent = (): HTMLElement | null => root.parentElement;
   const visible = (sel: string): HTMLElement | null => {
@@ -629,6 +637,8 @@ export function createGuide(o: {
       discoveries: shapes(e) + made,
       cogToSend: ships.some((s) => s.kind === 'cog' && s.state === 'idle') && e.towns().some((tw) => tw.stance === 'friendly' && !tw.route),
       town: townFact(),
+      light: nextLight(e),
+      lit: litLights(e),
       cannons: cannonsNow(),
       burnt: burntNow(),
       seen,
@@ -846,6 +856,11 @@ export function createGuide(o: {
         // (Neighbours 09) The town in sight's banner, a little over its foot (her roofs round it).
         const tw = townStep()?.town;
         return tw ? [tw.banner.x, tw.banner.y + 1.6, tw.banner.z] : null;
+      }
+      case 'light': {
+        // (Neighbours 09b) The next lighthouse's tower, a little over its foot.
+        const l = now?.light?.at;
+        return l ? [l.x + 0.5, level(Math.floor(l.x), Math.floor(l.z)) * CELL_H + 3, l.z + 0.5] : null;
       }
       case 'sand': {
         const q = onSand();

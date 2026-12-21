@@ -3,7 +3,8 @@
 // kraken's "Drive off the kraken", the Grey Court's patrol) was never seen there. Here those rows are, at the helm
 // only, in the Missions card's own paper and lines (src/ui/lights/logbook.css), top right where it stands ashore:
 // the fight nearest her first, in full ink, its hint under it. (Neighbours 09) And the town in sight's step (Hail her, ask
-// her to join), placed among them by how far it is from her. Its title's small button tucks it away to the title alone (as a hint
+// her to join), placed among them by how far it is from her (at her pier, first). (09b) A row that says when it is done
+// (`isDone`: the next lighthouse's line, lit) is struck through as it leaves, as a town's is. Its title's small button tucks it away to the title alone (as a hint
 // tucks into the Missions); a tap brings it back. With no such row, nothing shows. Nothing here is saved.
 
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -26,6 +27,8 @@ interface State {
   ticked: { row: TodoLine; at: number }[];
 }
 
+/** (Neighbours 09b) Columns from a town's ring within which she lies at her pier: her line sorts first. */
+const AT_PIER = 12;
 /** A done line stays struck through this long (ms), as the Missions' ashore (src/ui/lights/logbook.ts). */
 const TICKED_MS = 1800;
 
@@ -101,10 +104,15 @@ export default defineSystem<State>({
     // (Neighbours 09) The town in sight's step too ("Hail Haverstock", "Ask Haverstock to join: 800 gold"): it is done
     // at the helm, and ashore its line was the only one that said so.
     const town = voyage?.helm ? townTodo() : null;
-    const rows = voyage?.helm && layer && mapK() <= 0.05 ? [...todosOf(st.stage), ...(town ? [town] : [])].sort((p, q) => far(p) - far(q)).slice(0, 3) : [];
+    // (Neighbours 09b) At her pier her line leads: a shoal nearer than her ring ("Fish here") no longer sorts above it.
+    const rank = (r: TodoLine): number => (r === town && far(r) <= AT_PIER ? -1 : far(r));
+    const sorted = voyage?.helm && layer && mapK() <= 0.05 ? [...todosOf(st.stage), ...(town ? [town] : [])].sort((p, q) => rank(p) - rank(q)) : [];
+    // (Neighbours 09b) A row that is always kept (the next lighthouse's) holds the last of the three when nearer ones fill them.
+    const kept = sorted.find((r) => r.keep);
+    const rows = kept && !sorted.slice(0, 3).includes(kept) ? [...sorted.filter((r) => r !== kept).slice(0, 2), kept] : sorted.slice(0, 3);
     // (Neighbours 09) A town's line that has left because it is done (she was hailed, she joined): struck through a moment.
     const now = performance.now();
-    for (const r of st.last) if (!rows.some((q) => q.id === r.id) && !st.ticked.some((k) => k.row.id === r.id) && townStepDone(r.id) === true) st.ticked.push({ row: r, at: now });
+    for (const r of st.last) if (!rows.some((q) => q.id === r.id) && !st.ticked.some((k) => k.row.id === r.id) && (townStepDone(r.id) === true || r.isDone?.() === true)) st.ticked.push({ row: r, at: now });
     // (Not forgotten while the card is put away a moment: the map, a glide.)
     if (rows.length) st.last = rows;
     st.ticked = st.ticked.filter((k) => now - k.at < TICKED_MS && !rows.some((q) => q.id === k.row.id));

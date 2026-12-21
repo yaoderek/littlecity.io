@@ -24,6 +24,7 @@ import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
 import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
+import { LIGHT_ID, lightDone } from './next-light';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
@@ -277,16 +278,40 @@ export function townStops(): TodoStop[] {
 }
 
 /**
+ * (Neighbours 09b) The next lighthouse's one stop, from chapter 4 (./next-light.ts): "Relight Wreckers' Rock: 1,200 gold"
+ * with its price, "Take The Red Fort", "Find The Great Lighthouse", or "Find the next lighthouse" while it is unknown under
+ * the mist. Done the moment that light is lit (its id names its number), so it is ticked as it leaves and the next comes.
+ * A tap on it is the guide's `light` step: what stands in the way or how, the hand on the lighthouse, else on her boat.
+ */
+export function lightStops(f: Facts): TodoStop[] {
+  const l = f.light;
+  if (!l) return [];
+  return [
+    {
+      id: l.id,
+      steps: ['light'],
+      want: (q) => q.chapter >= 4,
+      done: (q) => lightDone(l.id, q.lit) === true,
+      text: () => l.text,
+      picture: () => ({ icon: 'lighthouse' }),
+      ...(l.act === 'relight' && l.gold > 0 ? { cost: () => ({ gold: l.gold }) } : {}),
+      ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}),
+    },
+  ];
+}
+
+/**
  * (Platform 13) The shows' own to-dos (src/life/lights/todo.ts `todosOf`): a fort held, a ship crippled, a tale told.
  * Each a row while its show gives it, never done (it goes when its show stops giving it).
  */
 export function showStops(): TodoStop[] {
-  return todosOf().map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
+  // (Neighbours 09b) The next lighthouse's line is given to the hook for the helm; ashore it is its own stop (`lightStops`).
+  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
 }
 
-/** The whole story now: the stops in order, `more` after them, the town in sight's after, then the shows' own. */
-export function storyOf(_f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
-  return [...STOPS, ...more, ...townStops(), ...showStops()];
+/** The whole story now: the stops in order, `more` after them, the next lighthouse's, the town in sight's, then the shows' own. */
+export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
+  return [...STOPS, ...more, ...lightStops(f), ...townStops(), ...showStops()];
 }
 
 const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
@@ -332,7 +357,15 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   const after = at >= 0 ? story.slice(at + 1).filter((s) => !s.done(f)) : open;
   const before = at >= 0 ? story.slice(0, at).filter((s) => !s.done(f)) : [];
   // (Slice 04b) A mission still open before the one now comes next (the mend under the stall that earns it), then those after.
-  const rest = [...before, ...after].filter((s) => s.id !== first.id);
+  const all = [...before, ...after].filter((s) => s.id !== first.id);
+  // (Neighbours 09b) The next lighthouse's line is always in the first fold, its last line: the rest are folded above it.
+  const light = n > 1 ? all.find((s) => s.id.startsWith(LIGHT_ID)) : undefined;
+  const rows = foldRows(f, story, first, light ? all.filter((s) => s !== light) : all, light ? n - 1 : n);
+  return light ? [...rows, rowOf(light, f)] : rows;
+}
+
+/** The first line and the `n - 1` after it (the town in sight's and a show's own kept in the fold; a fight in sight first). */
+function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: readonly TodoStop[], n: number): TodoRow[] {
   let shown = rest.slice(0, n - 1);
   // (Neighbours 03b) The town in sight's stop keeps the last line of the first fold, not behind the story's.
   const town = rest.find((s) => s.id.startsWith('town-'));
@@ -351,6 +384,9 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
 export function todoDone(f: Facts, id: string, o: { steps?: readonly Step[]; story?: readonly TodoStop[] } = {}): boolean {
   const stop = (o.story ?? storyOf(f)).find((s) => s.id === id);
   if (stop) return stop.done(f);
+  // (Neighbours 09b) The next lighthouse's line gone from the list (lit, and the next one comes): its light's word.
+  const light = lightDone(id, f.lit);
+  if (light !== null) return light;
   // (Neighbours 09) A town's stop gone from the list (she was hailed, or joined, and the next is asked): the rules' word.
   const town = townStepDone(id);
   if (town !== null) return town;

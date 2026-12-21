@@ -77,6 +77,7 @@ const FULL_ONLY = [
   'src/life/lights/sea/her-pier.test.ts',
   'src/life/lights/towns/join.scene.test.ts',
   'src/life/lights/towns/hail.test.ts',
+  'src/life/lights/towns/hail-join-chain.test.ts',
   'src/life/lights/towns/hail-light/hail-lights.scene.test.ts',
   'src/life/lights/lighthouses/red-fort/red-fort.scene.test.ts',
   'src/life/lights/lighthouses/sealed-light/sealed-light.scene.test.ts',
