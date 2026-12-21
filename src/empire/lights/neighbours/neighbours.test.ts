@@ -47,10 +47,10 @@ describe('the hail', () => {
     expect(standing('hale')).toBe(STANDING.start + STANDING.hailed);
   });
 
-  test('what she says: greeting by stance, her make; her terms when friendly; red sails when placed and not met (friendly or neutral towns)', () => {
+  test('what she says: greeting by stance, her make; her terms when not wary (Neighbours 09); red sails when placed and not met (friendly or neutral towns)', () => {
     const { e, n } = start();
     const keys = () => n.hailWords('hale').map((w) => w.key);
-    expect(keys()).toEqual(['harbour.greetNeutral', 'harbour.makes']);
+    expect(keys()).toEqual(['harbour.greetNeutral', 'harbour.makes', 'harbour.terms']);
     expect(n.hailWords('hale')[1]).toMatchObject({ town: 'Hale', good: 'wool' });
 
     const snap = e.snapshot() as { towns: Record<string, { standing: number }> };
@@ -63,7 +63,7 @@ describe('the hail', () => {
     snap.towns.hale!.standing = STANDING.start;
     const nu = start(snap);
     nu.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
-    expect(nu.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetNeutral', 'harbour.makes', 'harbour.redSails']);
+    expect(nu.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetNeutral', 'harbour.makes', 'harbour.terms', 'harbour.redSails']);
     snap.towns.hale!.standing = 10;
     const w = start(snap);
     w.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
@@ -158,7 +158,7 @@ describe('joining for a price', () => {
     return start({ ...snap, gold });
   }
 
-  test('800 for the first town asked, 1,200 for the next; refused unfriendly or short of gold', () => {
+  test('800 for the first town asked, 1,200 for the next; refused wary or short of gold', () => {
     const { e, n } = friendly(JOIN.prices[0]! + JOIN.prices[1]!);
     expect(n.joinPrice('hale')).toBe(800);
     expect(e.askToJoin('hale')).toBe(true);
@@ -174,10 +174,18 @@ describe('joining for a price', () => {
     expect(poor.e.askToJoin('hale')).toBe(false);
     expect(poor.e.gold).toBe(799);
 
+    // (Neighbours 09) Hailed (35, neutral) she may be asked; wary of her, not.
     const cool = start({ gold: 5000 });
     cool.n.hail('hale');
-    expect(cool.n.joinWhy('hale')).toBe('unfriendly');
-    expect(cool.e.askToJoin('hale')).toBe(false);
+    expect(cool.e.towns().find((t) => t.id === 'hale')!.stance).toBe('neutral');
+    expect(cool.n.joinWhy('hale')).toBeNull();
+    const snap = cool.e.snapshot() as { towns: Record<string, Record<string, unknown>> };
+    snap.towns.hale = { ...snap.towns.hale, standing: STANDING.neutral - 1 };
+    const wary = start(snap as Record<string, unknown>);
+    expect(wary.n.hailed('hale')).toBe(true);
+    expect(wary.n.joinWhy('hale')).toBe('unfriendly');
+    expect(wary.e.askToJoin('hale')).toBe(false);
+    expect(cool.e.askToJoin('hale')).toBe(true);
   });
 
   test('the count of towns asked is saved: the next price stays 1,200', () => {

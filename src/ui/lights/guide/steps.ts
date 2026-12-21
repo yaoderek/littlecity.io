@@ -10,7 +10,8 @@
 // Steps marked `goal` move the chapter's goal on: The town asks leads with the first of them that is wanted
 // (`firstThing`), taught or not, so that card always answers "what now?".
 
-import { t } from '@/i18n';
+import { num, t } from '@/i18n';
+import townStep from '@/life/lights/towns/town-step.lines';
 import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
 import { HALF_HOUR } from './half-hour';
 import type { YardPart } from './yard-plan';
@@ -102,6 +103,15 @@ export interface Facts {
    * stall, or nowhere it fits).
    */
   bread?: { part: BreadPart | null; short: number; sold: boolean } | null;
+  /**
+   * (Neighbours 09) The town in sight's step (src/life/lights/towns/town-step.ts): her name, what to do (hail her, ask
+   * her to join for `gold`, or relight `light` and she joins). Absent or null: none.
+   */
+  town?: { name: string; act: 'hail' | 'join' | 'mole'; gold?: number; light?: string } | null;
+  /** (Neighbours 09) Her Cannons standing. Absent: not counted. */
+  cannons?: number;
+  /** (Neighbours 09) A raid's ruin still stands by the landing (only looked at once a raid has burnt something). Absent: not known. */
+  burnt?: boolean;
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
@@ -117,7 +127,8 @@ export type Target =
   /** (Slice 04) `dock`: her dock's head; `part`: the shipyard's next part's squares, pale on the ground. */
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
   /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' };
+  /** (Neighbours 09) `town`: the town in sight's banner, over her roofs. */
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' | 'town' };
 
 export interface Step {
   id: string;
@@ -218,7 +229,9 @@ export const STEPS: readonly Step[] = [
     chapter: 4,
     kind: 'read',
     goal: true,
-    when: (f) => f.chapter >= 4 && f.seen.has('raidBurnt') && !f.raid,
+    when: (f) => f.chapter >= 4 && f.seen.has('raidBurnt') && !f.raid && f.burnt !== false,
+    // (Neighbours 09) Done once every ruin the raid left is mended: it was the first line of the Missions for good.
+    done: (f) => f.seen.has('raidBurnt') && f.burnt === false,
     text: () => t('What they burnt stays burnt. Mend, in Tools, repairs it for Blocks or gold.'),
     look: { ui: '[data-drawer="tools"]' },
   },
@@ -236,8 +249,28 @@ export const STEPS: readonly Step[] = [
     kind: 'read',
     goal: true,
     when: (f) => f.chapter === 4 && f.goalDone >= 1 && !f.raid,
+    // (Neighbours 09) Done once a Cannon stands: it stayed the first line of the Missions till the chapter ended.
+    done: (f) => (f.cannons ?? 0) > 0,
     text: () => t('Raiders will come out of the mist. Set a Cannon by the shore.'),
     look: { ui: '.lc-item[data-item="cannon"]' },
+  },
+
+  {
+    // (Neighbours 09) The town in sight's line in the Missions (./todo.ts `townStops`), tapped: how it is done, said
+    // here, the hand on her banner (else on the boat that takes her there). Never said by itself: only when tapped.
+    id: 'town',
+    chapter: 4,
+    kind: 'do',
+    when: () => false,
+    done: (f) => !f.town,
+    text: (f) => {
+      const tw = f.town;
+      if (!tw) return '';
+      if (tw.act === 'hail') return townStep.line('town-step.hail', { town: tw.name });
+      if (tw.act === 'mole') return townStep.line('town-step.mole', { town: tw.name, light: tw.light ?? '' });
+      return townStep.line('town-step.join', { town: tw.name, gold: num(tw.gold ?? 0) });
+    },
+    point: (f) => (f.town ? [{ world: 'town' }, { world: 'boat' }] : []),
   },
 
   // ── 5. The town works ──

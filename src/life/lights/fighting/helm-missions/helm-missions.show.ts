@@ -2,12 +2,14 @@
 // town's cards are put away, so a fight's mission (a show's row through the logbook's hook, ../../todo.ts: the
 // kraken's "Drive off the kraken", the Grey Court's patrol) was never seen there. Here those rows are, at the helm
 // only, in the Missions card's own paper and lines (src/ui/lights/logbook.css), top right where it stands ashore:
-// the fight nearest her first, in full ink, its hint under it. Its title's small button tucks it away to the title alone (as a hint
+// the fight nearest her first, in full ink, its hint under it. (Neighbours 09) And the town in sight's step (Hail her, ask
+// her to join), placed among them by how far it is from her. Its title's small button tucks it away to the title alone (as a hint
 // tucks into the Missions); a tap brings it back. With no such row, nothing shows. Nothing here is saved.
 
 import { defineSystem, type LifeStage } from '@/life/api';
 import { seaOf } from '@/life/lights/sea/show';
 import { todosOf, type TodoLine } from '@/life/lights/todo';
+import { townStepDone, townTodo } from '@/life/lights/towns/town-step';
 import { appView } from '@/life/lights/view';
 import lines from './helm-missions.lines';
 import './helm-missions.css';
@@ -19,7 +21,13 @@ interface State {
   tuck: HTMLButtonElement | null;
   tucked: boolean;
   drawn: string;
+  /** (Neighbours 09) The rows drawn last, and those since done: struck through as they leave (as ashore), then gone. */
+  last: TodoLine[];
+  ticked: { row: TodoLine; at: number }[];
 }
+
+/** A done line stays struck through this long (ms), as the Missions' ashore (src/ui/lights/logbook.ts). */
+const TICKED_MS = 1800;
 
 const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
 const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
@@ -60,9 +68,9 @@ function paintTuck(st: State): void {
   st.tuck.setAttribute('aria-expanded', String(!st.tucked));
 }
 
-function rowEl(r: TodoLine, rank: number): HTMLElement {
+function rowEl(r: TodoLine, rank: number, done = false): HTMLElement {
   const row = document.createElement('div');
-  row.className = 'lc-logbook-row';
+  row.className = done ? 'lc-logbook-row lc-logbook-done' : 'lc-logbook-row';
   row.dataset.todo = r.id;
   row.dataset.rank = String(rank);
   const words = document.createElement('span');
@@ -83,24 +91,33 @@ function rowEl(r: TodoLine, rank: number): HTMLElement {
 export default defineSystem<State>({
   id: 'lights.fighting.helm-missions',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, el: null, list: null, tuck: null, tucked: false, drawn: '' }),
+  create: (ctx) => ({ stage: ctx.stage, el: null, list: null, tuck: null, tucked: false, drawn: '', last: [], ticked: [] }),
   update(st) {
     const voyage = seaOf(st.stage)?.voyage;
     const layer = layerOf();
     // The fight nearest her leads (a row's `at`, from her boat); rows with no place after.
     const b = voyage?.boat;
     const far = (r: TodoLine): number => (r.at && b ? Math.hypot(r.at.x - b.x, r.at.z - b.z) : Infinity);
-    const rows = voyage?.helm && layer && mapK() <= 0.05 ? todosOf(st.stage).sort((p, q) => far(p) - far(q)).slice(0, 3) : [];
-    if (!rows.length || !layer) {
+    // (Neighbours 09) The town in sight's step too ("Hail Haverstock", "Ask Haverstock to join: 800 gold"): it is done
+    // at the helm, and ashore its line was the only one that said so.
+    const town = voyage?.helm ? townTodo() : null;
+    const rows = voyage?.helm && layer && mapK() <= 0.05 ? [...todosOf(st.stage), ...(town ? [town] : [])].sort((p, q) => far(p) - far(q)).slice(0, 3) : [];
+    // (Neighbours 09) A town's line that has left because it is done (she was hailed, she joined): struck through a moment.
+    const now = performance.now();
+    for (const r of st.last) if (!rows.some((q) => q.id === r.id) && !st.ticked.some((k) => k.row.id === r.id) && townStepDone(r.id) === true) st.ticked.push({ row: r, at: now });
+    // (Not forgotten while the card is put away a moment: the map, a glide.)
+    if (rows.length) st.last = rows;
+    st.ticked = st.ticked.filter((k) => now - k.at < TICKED_MS && !rows.some((q) => q.id === k.row.id));
+    if ((!rows.length && !st.ticked.length) || !layer) {
       if (st.el) st.el.hidden = true;
       return;
     }
     if (!st.el || !st.el.isConnected) make(st, layer);
     st.el!.hidden = false;
-    const key = rows.map((r) => `${r.id}:${r.text}:${r.hint ?? ''}`).join('|');
+    const key = [...st.ticked.map((k) => `done:${k.row.id}`), ...rows.map((r) => `${r.id}:${r.text}:${r.hint ?? ''}`)].join('|');
     if (key === st.drawn) return;
     st.drawn = key;
-    st.list!.replaceChildren(...rows.map((r, i) => rowEl(r, i)));
+    st.list!.replaceChildren(...st.ticked.map((k) => rowEl(k.row, -1, true)), ...rows.map((r, i) => rowEl(r, i)));
   },
   dispose(st) {
     st.el?.remove();

@@ -100,8 +100,11 @@ describe('asking a town to join', () => {
     expect(e.towns().find((q) => q.id === 'hale')!.joined).toBe(false);
   });
 
-  it('not friendly: no join word, and no second hail (she is hailed already)', () => {
-    const e = empire(1000, STANDING.start);
+  it('neutral (hailed: 35) she is asked too (Neighbours 09); wary of her: no join word, and no second hail (she is hailed already)', () => {
+    const n = empire(1000, STANDING.start + STANDING.hailed);
+    atSea(n);
+    expect(ringed(inReach(allActs(), world(n)), null)?.act.name).toBe('join');
+    const e = empire(1000, STANDING.neutral - 1);
     atSea(e);
     const w = world(e);
     expect(inReach(allActs(), w).some((q) => q.act.name === 'join')).toBe(false);

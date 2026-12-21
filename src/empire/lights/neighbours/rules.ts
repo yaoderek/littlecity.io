@@ -36,13 +36,13 @@ export interface Neighbours {
   hail(id: string): boolean;
   /** Whether she has been hailed. */
   hailed(id: string): boolean;
-  /** What she says when hailed, in order: a greeting by stance, her make, her terms (friendly, not joined), a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
+  /** What she says when hailed, in order: a greeting by stance, her make, her terms (not wary, not joined), a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
   hailWords(id: string): readonly HailWord[];
   /** Her kind (a kind folder's), or null (none installed). */
   kindOf(id: string): KindDef | null;
   /** What asking her to join costs now (800 for the first town asked, 1,200 after), or null (joined, or unknown). */
   joinPrice(id: string): number | null;
-  /** Why she cannot be asked to join now, or null (she can): not friendly, the gold short, joined already, held by a lighthouse (she joins when it is relit). */
+  /** Why she cannot be asked to join now, or null (she can): wary of her ('unfriendly'), the gold short, joined already, held by a lighthouse (she joins when it is relit). */
   joinWhy(id: string): 'unknown' | 'joined' | 'unfriendly' | 'gold' | 'lighthouse' | null;
   /** A gun of hers was fired from (x, z): every town within her reach of it -10 (her guns call it: ./guns.ts). Answers the towns so cooled. */
   gunFired(x: number, z: number): readonly string[];
@@ -191,10 +191,14 @@ export function installNeighbours(ctx: Ctx): void {
     const t = townOf(id);
     if (t.joined) return 'joined';
     if (heldTown(ctx)?.town === id) return 'lighthouse';
-    if (stanceOf(t.standing) !== 'friendly') return 'unfriendly';
+    // (Neighbours 09) Not wary of her: she may be asked (the act offers it once she is hailed: src/life/lights/towns/join.ts).
+    // Friendly only (50) left the Missions' "Ask her to join" out of reach for good: a hail gives 35, a town day drifts
+    // her back toward 25, and only the first town has a trader whose deals warm her. Derek: "Your first few are friendly
+    // … willing to join your empire for X amount of money".
+    if (stanceOf(t.standing) === 'wary') return 'unfriendly';
     return s.gold < joinPrice(id)! ? 'gold' : null;
   }
-  /** A town may be asked to join: friendly, and her price in hand. */
+  /** A town may be asked to join: not wary of her, and her price in hand. */
   function canJoin(id: string): boolean {
     return joinWhy(id) === null;
   }
@@ -250,7 +254,7 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       const stance = stanceOf(st.standing);
       const out: HailWord[] = [];
       if (kind) out.push({ key: kind.lines.greet[stance], town: town.name }, { key: kind.lines.makes, town: town.name, good: town.makes });
-      if (kind && stance === 'friendly' && !st.joined && my.joinPrice(id) !== null) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
+      if (kind && stance !== 'wary' && !st.joined && my.joinPrice(id) !== null) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
       // (Neighbours 06) Each nation installed, placed and not yet noticed: a friendly or neutral town warns of her.
       if (kind && warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: kind.lines[n.warns], town: town.name });
       return out;

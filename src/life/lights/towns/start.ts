@@ -348,16 +348,16 @@ export function startTowns(host: TownsHost): Towns {
         states = empire.towns();
         // (Neighbours 04) A change of a met town's stance, told once.
         for (const line of watch.step(states, (id) => towns.find((tw) => tw.id === id)?.name ?? '')) host.tell(line);
-        // The nearest town to Home in sight (the logbook's stop is hers).
+        // The towns in sight, not joined, nearest to Home first (the logbook's stop is the first with something to
+        // do: ./town-step.ts; Neighbours 09: a town with nothing to do no longer hides the next one's).
         const home = plan.landing.fire;
-        let near: { id: string; d: number } | null = null;
+        const near: { id: string; d: number }[] = [];
         for (const tw of towns) {
           if (stateOf(tw.id)?.joined) continue;
           if (!host.seen(Math.round(tw.x), Math.round(tw.z)) && !host.seen(tw.berth.x, tw.berth.z)) continue;
-          const d = Math.hypot(tw.x - home.x, tw.z - home.z);
-          if (!near || d < near.d) near = { id: tw.id, d };
+          near.push({ id: tw.id, d: Math.hypot(tw.x - home.x, tw.z - home.z) });
         }
-        noteSighted(near?.id ?? null);
+        noteSighted(near.sort((a, b) => a.d - b.d).map((q) => q.id));
       }
       // Her lines, said one at a time over her pier.
       tickHail(dt);

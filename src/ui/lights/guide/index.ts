@@ -48,6 +48,10 @@ import { PART_PIECE } from './half-hour';
 import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
 import breadRules from '@/life/lights/home/bread/bread.rules';
+import { townStep } from '@/life/lights/towns/town-step';
+import { ruinUninhabitable } from '@/world/damage';
+import { nameOf } from '@/life/lights/lighthouses/chain';
+import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -126,6 +130,8 @@ export interface Guide {
 const SAILED = 14;
 /** (Home 06a) A settler this near where she stepped ashore is still on the sand (columns). */
 const SAND = 5;
+/** (Neighbours 09) A raid burns her buildings within 14 columns of the beach (RAID.reach): a ruin this near the fire is a raid's. */
+const BURNT_NEAR = 30;
 /** The steps are looked at again every this many frames. */
 const EVERY = 12;
 /** A note leaves, and the next comes, over this long (ms): never a jump. */
@@ -511,15 +517,44 @@ export function createGuide(o: {
     return best;
   };
   /** (Slice 04b) Her House Blocks by the landing (within 30 columns of the fire), counted when the town changes. */
-  let housesKey = -1, housesN = 0;
+  let housesKey = -1, housesN = 0, cannonsN = 0;
   const housesNow = (): number => {
     const fire = o.source.fire;
     if (!fire) return 0;
     if (housesKey === o.game.world.blocks.size) return housesN;
     housesKey = o.game.world.blocks.size;
     housesN = 0;
-    for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'house' && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 30) housesN++;
+    cannonsN = 0;
+    for (const [k, b] of o.game.world.blocks) {
+      const kind = (b as { kind?: string }).kind;
+      if (kind === 'house' && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 30) housesN++;
+      else if (kind === 'cannon') cannonsN++;
+    }
     return housesN;
+  };
+  /** (Neighbours 09) Her Cannons standing (counted with her houses, when the town changes). */
+  const cannonsNow = (): number => (housesNow(), cannonsN);
+  /** (Neighbours 09) A raid's ruin still stands by the landing (looked at once a second while a raid's burning is told). */
+  let burntAt = -Infinity, burntWas = false;
+  const burntNow = (): boolean | undefined => {
+    const fire = o.source.fire;
+    if (!fire || !seen.has('raidBurnt')) return undefined;
+    const t0 = performance.now();
+    if (t0 - burntAt < 1000) return burntWas;
+    burntAt = t0;
+    burntWas = false;
+    for (const [k, b] of o.game.world.blocks)
+      if (ruinUninhabitable((b as { ruin?: number }).ruin) && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < BURNT_NEAR) {
+        burntWas = true;
+        break;
+      }
+    return burntWas;
+  };
+  /** (Neighbours 09) The town in sight's step, for the guide's `town` note (./steps.ts). */
+  const townFact = (): Facts['town'] => {
+    const st = townStep();
+    if (!st) return null;
+    return { name: st.town.name, act: st.act, ...(st.gold !== undefined ? { gold: st.gold } : {}), ...(st.act === 'mole' ? { light: nameOf(MOLE_N) } : {}) };
   };
   /** (Slice 04d) Where her hull was when she took the helm (null: not at a helm). */
   let sailFrom: { x: number; z: number } | null = null;
@@ -593,6 +628,9 @@ export function createGuide(o: {
       houses: housesNow(),
       discoveries: shapes(e) + made,
       cogToSend: ships.some((s) => s.kind === 'cog' && s.state === 'idle') && e.towns().some((tw) => tw.stance === 'friendly' && !tw.route),
+      town: townFact(),
+      cannons: cannonsNow(),
+      burnt: burntNow(),
       seen,
       taught: progress.taught,
     };
@@ -803,6 +841,11 @@ export function createGuide(o: {
         // not while she is at a helm or out of the town's view.
         const h = hullOf(o.stage);
         return h ? [h.x, h.y + 2.6, h.z] : null;
+      }
+      case 'town': {
+        // (Neighbours 09) The town in sight's banner, a little over its foot (her roofs round it).
+        const tw = townStep()?.town;
+        return tw ? [tw.banner.x, tw.banner.y + 1.6, tw.banner.z] : null;
       }
       case 'sand': {
         const q = onSand();
