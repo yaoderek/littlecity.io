@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T07:11:44.554Z",
+  "updated": "2026-12-21T07:17:23.108Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -1004,6 +1004,21 @@
           "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=map-found-helm"
         }
       ]
+    },
+    {
+      "id": "n09b",
+      "area": "Start & economy",
+      "ref": "Neighbours 09b",
+      "state": "review",
+      "title": "Missions always name the next lighthouse",
+      "what": "From chapter 4 on, one Missions line for the next lighthouse (Relight <name>: price; Take the Red Fort; Find the Great Lighthouse), with what guards it at the helm; tap points at it; ticks and moves on when lit.",
+      "links": [
+        {
+          "label": "next-light-mission",
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=next-light-mission"
+        }
+      ],
+      "updated": "2026-12-21T07:17:23.108Z"
     }
   ],
   "quick": [
