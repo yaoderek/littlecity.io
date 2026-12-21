@@ -54,7 +54,7 @@ view comes back over her, not over home.
 
 ## Result   (fill in, then stop)
 
-**Done.** Branch `w/sea35`. Commits fdda116b, 9b9d5176, the Moor fix after them, f20876a2, and this Result.
+**Done.** Branch `w/sea35`. Commits fdda116b, 9b9d5176, a6756989, f20876a2, and this Result.
 
 **1. The cause** (shown by a fleet-rules probe, now `fleet-moor.test.ts`; code paths read in `fleet.rules.ts` and Ships' `ships/fleet.system.ts`)
 - The fleet kept **no record of the ship in her hand**. If she took a ship's helm at home (no `out` record), the record
