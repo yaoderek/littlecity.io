@@ -82,6 +82,7 @@ const FULL_ONLY = [
   'src/life/lights/lighthouses/red-fort/red-fort.scene.test.ts',
   'src/life/lights/lighthouses/sealed-light/sealed-light.scene.test.ts',
   'src/life/lights/lighthouses/chain.scene.test.ts',
+  'src/life/lights/lighthouses/next-light-mission.scene.test.ts',
   'src/life/lights/lighthouses/light-it/light-it.test.ts',
   'src/life/lights/lands/lands.test.ts',
   'src/life/lights/lands/harbour-full.test.ts',
