@@ -1,25 +1,38 @@
-// Her fleet (Fighting, order 06a; order 11: it follows her). Pure. Drawn by 06b and 11.
+// Her fleet (Fighting, order 06a; order 11: it follows her; Sea 35: fleet command by mooring). Pure. Drawn by 06b and 11.
 //
-// Nothing is picked and no order is clicked. She sails her own ship at the helm (`atHelmOf`); when she casts off
-// from home (FLEET.castOff columns off the home pier) every ship of hers afloat and whole sails with her: a
-// loose line abreast and astern of her (`stations`), FLEET.apart columns of water between hulls, at the slower of her
-// pace and theirs. Where a station lies over land a ship takes her wake instead. When she lets go of the helm they
-// lie where they are round her, or near home go home to their moorings. A ship is `'first'` (the first boat) or a
-// shipyard ship's id.
+// Nothing is picked and no order is clicked. She sails her own ship at the helm (`atHelmOf`).
+//
+// (Sea 35, Derek 2026-12-20: "When you moor a boat, it's stuck. If it's an unmoored boat, then if it's within some
+// distance of your boat, it will come to your boat's aid and join your fleet. That's how fleet command should work.")
+//   moored     a ship lying at home (no record: drawn at her berth by Ships) or moored at a pier of hers (`moored`,
+//              its `pier`: the sea's Moor, `tie`). She never moves by herself: not when the flagship sails off, not in a
+//              fight, not on a reload. Taking her helm, or Cast off (`loose`), unmoors her where she lies.
+//   with her   an unmoored ship within FLEET.join columns of the ship at the helm comes to her and sails in her line (a
+//              loose line abreast and astern of her, `stations`, FLEET.apart columns of water between hulls, at the
+//              slower of her pace and theirs; where a station lies over land she takes her wake), and fights with her;
+//              she keeps with her until she falls FLEET.leave behind. Not saved: on a reload, the next helm gathers again.
+//   lying      an unmoored ship out of that range, or any ship when nobody is at a helm, lies where she is, still.
+//              Nothing sails anyone home and no ship sails across the world to find her.
+//   left       the ship she leaves the helm of lies where the helm let her go (her record is kept where she is at the
+//              helm; the sea tells where she glides to a stop, `lies`). Before Sea 35 the fleet kept no record of the
+//              ship in her hand: let go far out, the fleet put her back at her home mooring and Ships glided her there
+//              across the world (held by every shore on the way: the jittery hops home), and every ship of hers at home
+//              cast off and sailed out to wherever she was.
+// A ship is `'first'` (the first boat) or a shipyard ship's id.
 //
 // Firing: every ship of hers fires by herself each reload, her ring at 02a's `own` (one ball in two hits): at the
 // foe she last hit or fired at (`target`: her hits are seen as a foe's hits that were not the fleet's; what she fires
 // at the shell tells with `mark`) if it bears in reach, else at the nearest foe that does. In a fight (her target,
-// or an armed foe, within FLEET_FIGHT.engage of her) each gunned ship leaves the line for her own station round that foe,
-// FLEET_FIGHT.inside columns inside her gun's reach, side on, and comes back to her line once it is beaten or left
-// FLEET_FIGHT.leash behind. A ship with no gun keeps out of the nearest armed foe's reach. Foes fire back by the duel's
-// rule (src/life/lights/fighting/duel/): every ship out is claimed for the foes to see (`claimShips`), and so is a
-// ship moored where a foe's home holds her.
+// or an armed foe, within FLEET_FIGHT.engage of her) each gunned ship with her leaves the line for her own station round
+// that foe, FLEET_FIGHT.inside columns inside her gun's reach, side on, and comes back to her line once it is beaten or
+// left FLEET_FIGHT.leash behind. A ship with no gun keeps out of the nearest armed foe's reach. Foes fire back by the
+// duel's rule (src/life/lights/fighting/duel/): every ship out is claimed for the foes to see (`claimShips`), and so is
+// a ship moored where a foe's home holds her.
 //
 // Her target, picked (Fighting 17): T at the helm names an enemy ship (`focus`, not saved; the shell picks the one
-// nearest her crosshair). Every gunned ship of hers within FOCUS.reach of her leaves her line for her station round
-// it, side on, and fires at it first, until it is beaten, gone, or she picks another or none. Her hand's own target
-// (the foe she last hit) waits under it. Whether the way to pick was taught is saved (`taught`).
+// nearest her crosshair). Every gunned ship of hers with her within FOCUS.reach of her leaves her line for her station
+// round it, side on, and fires at it first, until it is beaten, gone, or she picks another or none. Her hand's own
+// target (the foe she last hit) waits under it. Whether the way to pick was taught is saved (`taught`).
 //
 // Beaten (Fighting 12): at her last hit a ship of hers goes down where she is and is lost for good (the duel's:
 // ../duel/duel.rules.ts `sink`, which takes her out of her ships); a sinking ship is seen by no foe and fires no more.
@@ -27,10 +40,11 @@
 // Where ships lie at home: the home pier (`moor(x, z)`, told by the shell: the first boat's berth) and the open water
 // round it, FLEET.moor columns apart, the first boat first, then by id.
 //
-// Its bag (`state.content.fleet`): the home pier, each ship out (where, her bow, what she is about: home; a picked
-// list, the old clicked orders of a save from before order 11 and a landing of one before Slice 03 are let go, and
-// those ships join her or go home; the squads set ashore of such a save are read and dropped), the shots fired, and whether the one line was said. Balls in the
-// air, reloads and her target are not saved.
+// Its bag (`state.content.fleet`): the home pier, each ship out (where, her bow, moored or not and at which pier), the
+// shots fired, and whether the one line was said. An older save's orders are let go: a ship going home lies at home, one
+// on her way to another pier of hers lies where she was, moored there; one with her or lying lies where she was,
+// unmoored (the squads set ashore of such a save are read and dropped). Balls in the air, reloads and her target are
+// not saved.
 
 import { rand } from '@/core/rand';
 import { atHelmOf, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
@@ -84,6 +98,13 @@ export const FLEET = {
    */
   clear: 0.6,
   ease: 4,
+  /**
+   * (Sea 35) Columns from the ship at the helm within which an unmoored ship of hers comes to her and joins her line:
+   * the helm chart's reach (src/life/lights/sea/chart/chart.ts CHART.reach), so a ship that joins is one she can see
+   * on her chart. Once with her she keeps with her until she is `leave` columns behind.
+   */
+  join: 44,
+  leave: 60,
 } as const;
 
 /**
@@ -132,8 +153,10 @@ interface Out {
   z: number;
   heading: number;
   order: FleetOrder | null;
-  /** (Lighthouses 08b) Lying moored at a pier of hers that is not home (`home` with `at` done): she leaves her there till she casts off. */
+  /** (Lighthouses 08b; Sea 35) Moored at a pier of hers: she never moves by herself till her helm is taken or she is cast off. */
   moored?: boolean;
+  /** (Sea 35) The pier she is moored at (home's, or another of hers), when it is known. */
+  pier?: { x: number; z: number };
 }
 
 
@@ -191,6 +214,11 @@ export interface FleetShipView {
   order: FleetOrder | null;
   /** (Order 11) Out with her, in her line or in a fight. */
   following: boolean;
+  /**
+   * (Sea 35) Where she lies: in her hand (`helm`), at home (`home`: no record, at her berth, or moored at the home
+   * pier), moored at another pier of hers (`moored`), with her (`with`), or lying at sea unmoored (`sea`).
+   */
+  lies: 'helm' | 'home' | 'moored' | 'with' | 'sea';
   helm: boolean;
   guns: number;
 }
@@ -233,8 +261,22 @@ export interface Fleet {
   /** (Lighthouses 08b) A pier of hers besides home (a won fort's jetty): let go of the helm near it, her ships moor round it. */
   pier(x: number, z: number): void;
   readonly piers: readonly { x: number; z: number }[];
-  /** Lays a ship out at (x, z) now (a prepared scene, or the shell). */
+  /** Lays a ship out at (x, z) now, unmoored (a prepared scene, or the shell). */
   lay(ship: FleetShip, x: number, z: number, heading: number): boolean;
+  /**
+   * (Sea 35) Moors a ship where she lies at (x, z, heading), at `pier` (home's or another of hers; left out: the
+   * nearest of hers, else none named). She never moves by herself till her helm is taken or she is cast off.
+   */
+  tie(ship: FleetShip, x: number, z: number, heading: number, pier?: { x: number; z: number }): boolean;
+  /** (Sea 35) Casts a moored ship off (at home: from where she is drawn): unmoored, she joins the ship at the helm within FLEET.join. */
+  loose(ship: FleetShip): boolean;
+  /**
+   * (Sea 35) The ship the sea last had in hand lies at (x, z, heading) now (gliding to a stop after the helm is left,
+   * or coming alongside to moor): her record follows. Nothing if she has no record (at home) or is at a helm.
+   */
+  lies(ship: FleetShip, x: number, z: number, heading: number): void;
+  /** (Sea 35) Where a ship lies now (her record; at home, where she is drawn, else her mooring), or null. */
+  where(ship: FleetShip): { x: number; z: number; heading: number } | null;
   /** The shell tells where each ship lies drawn (her berth): a ship casting off with her starts from there. */
   drawn(fn: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null): void;
   /** (Before order 11 these picked ships; nothing is picked now. Kept for the Red Fort's scenes, which call them: they do nothing.) */
@@ -330,7 +372,9 @@ export default defineRules<FleetBag, Fleet>({
       if (order?.kind === 'home' && !order.at) continue;
       // (Lighthouses 08b) One on her way to moor at another pier of hers lies where she was, moored.
       const moored = v.moored === true || order?.kind === 'home';
-      out[k] = { x: v.x as number, z: v.z as number, heading: num(v.heading, 0), order: order?.kind === 'home' ? null : order, ...(moored ? { moored: true } : {}) };
+      const p = rec(v.pier), at = order?.kind === 'home' ? order.at : undefined;
+      const pier = fin(p.x, p.z) ? { x: p.x as number, z: p.z as number } : at;
+      out[k] = { x: v.x as number, z: v.z as number, heading: num(v.heading, 0), order: order?.kind === 'home' ? null : order, ...(moored ? { moored: true } : {}), ...(moored && pier ? { pier } : {}) };
     }
     const piers: { x: number; z: number }[] = [];
     if (Array.isArray(o.piers))
@@ -591,14 +635,10 @@ export default defineRules<FleetBag, Fleet>({
     /** Her wake: where she has been at the helm, a column apart, the newest first (a station over land takes it). */
     let wake: { x: number; z: number }[] = [];
     let drawnAt: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null = null;
-    /** She is at the helm and cast off: off the home pier, or with ships of hers already out with her. */
-    const leading = (): boolean => {
-      const her = atHelmOf(ctx);
-      if (!her) return false;
-      const hk = helmKey();
-      if (!pierNear(her.x, her.z, FLEET.castOff)) return true;
-      return Object.entries(bag.out).some(([k, o]) => k !== hk && !o.moored && o.order?.kind !== 'home' && o.order?.kind !== 'sail');
-    };
+    /** (Sea 35) The unmoored ships with her (keys): joined within FLEET.join of her, kept till FLEET.leave behind. Not saved. */
+    const joined = new Set<string>();
+    /** She is at a helm: the unmoored ships near her are hers to lead (Sea 35: wherever she is, home too). */
+    const leading = (): boolean => !!atHelmOf(ctx);
     /** Gives each of these ships her order from where she lies: how many. */
     function give(keys: string[], make: (keys: string[]) => Map<string, FleetOrder>): number {
       const hk = helmKey();
@@ -612,10 +652,10 @@ export default defineRules<FleetBag, Fleet>({
       if (orders.size) ctx.emit('changed', null);
       return orders.size;
     }
-    /** The ships with her (out, not going down, not going home), her own aside, in her list's order. */
+    /** The ships with her (out, unmoored and joined, not going down), her own aside, in her list's order. */
     const withHer = (): string[] => {
       const hk = helmKey();
-      return afloat().filter((k) => k !== hk && bag.out[k] && !gone(k) && bag.out[k]!.order?.kind !== 'home');
+      return afloat().filter((k) => k !== hk && bag.out[k] && !bag.out[k]!.moored && joined.has(k) && !gone(k));
     };
     /**
      * Her line: a station for each ship with her, abreast of her first (starboard, then port), then astern, rows of
@@ -997,6 +1037,7 @@ export default defineRules<FleetBag, Fleet>({
         return afloat().map((key) => {
           const at = whereOf(key) ?? { x: NaN, z: NaN, heading: 0 };
           const o = bag.out[key];
+          const following = lead && key !== hk && !!o && !o.moored && joined.has(key) && !gone(key) && o.order?.kind !== 'sail';
           return {
             ship: shipOf(key),
             key,
@@ -1006,7 +1047,8 @@ export default defineRules<FleetBag, Fleet>({
             heading: at.heading,
             out: !!o,
             order: o?.order ?? null,
-            following: lead && key !== hk && !!o && !gone(key) && o.order?.kind !== 'home' && o.order?.kind !== 'sail',
+            following,
+            lies: key === hk ? 'helm' : !o ? 'home' : o.moored ? (o.pier && bag.home && Math.hypot(o.pier.x - bag.home.x, o.pier.z - bag.home.z) < FLEET.moor ? 'home' : 'moored') : following ? 'with' : 'sea',
             helm: key === hk,
             guns: gunsOf(key),
           };
@@ -1064,6 +1106,49 @@ export default defineRules<FleetBag, Fleet>({
         if (!key || !fin(x, z, heading)) return false;
         bag.out[key] = { x, z, heading, order: null };
         return true;
+      },
+      tie(ship, x, z, heading, pier) {
+        const key = keyOf(ship);
+        if (!key || !fin(x, z, heading)) return false;
+        const p = pier && fin(pier.x, pier.z) ? { x: pier.x, z: pier.z } : pierNear(x, z, FLEET.mooring);
+        bag.out[key] = { x, z, heading, order: null, moored: true, ...(p ? { pier: { x: p.x, z: p.z } } : {}) };
+        joined.delete(key);
+        ways.delete(key);
+        ctx.emit('changed', null);
+        return true;
+      },
+      loose(ship) {
+        const key = keyOf(ship);
+        if (!key || gone(key) || !afloat().includes(key)) return false;
+        const o = bag.out[key];
+        if (o && !o.moored) return false;
+        if (o) {
+          delete o.moored;
+          delete o.pier;
+        } else castOff(key);
+        ctx.emit('changed', null);
+        return !!bag.out[key];
+      },
+      lies(ship, x, z, heading) {
+        const key = keyOf(ship);
+        const o = key ? bag.out[key] : undefined;
+        if (!key || !o || key === helmKey() || !fin(x, z, heading)) return;
+        [o.x, o.z, o.heading] = [x, z, heading];
+      },
+      where(ship) {
+        const key = keyOf(ship);
+        if (!key || !afloat().includes(key)) return null;
+        if (!bag.out[key] && key !== helmKey()) {
+          let at: { x: number; z: number; heading: number } | null;
+          try {
+            at = drawnAt?.(ship) ?? null;
+          } catch {
+            at = null;
+          }
+          if (at && fin(at.x, at.z, at.heading)) return { x: at.x, z: at.z, heading: at.heading };
+        }
+        const w = whereOf(key);
+        return w ? { x: w.x, z: w.z, heading: w.heading } : null;
       },
       drawn(fn) {
         drawnAt = typeof fn === 'function' ? fn : null;
@@ -1135,24 +1220,32 @@ export default defineRules<FleetBag, Fleet>({
         // Ships gone (sold, sunk, sent on a route) are out no more.
         for (const k of Object.keys(bag.out)) if (!ships.includes(k)) delete bag.out[k];
         const lead = leading();
-        // Cast off with her: every ship of hers afloat and whole; coming home, back to her.
-        if (lead)
-          for (const key of ships) {
-            if (key === hk || gone(key)) continue;
-            const o = bag.out[key];
-            if (!o) {
-              castOff(key);
-              changed = true;
-            } else if (o.order?.kind === 'home' || o.moored) {
-              o.order = o.order?.kind === 'home' ? null : o.order;
-              delete o.moored;
-              changed = true;
-            }
+        // (Sea 35) The ship in her hand: unmoored, a record where she is (taken at home: from where she is drawn), so
+        // that let go she lies where the helm left her, never back at her mooring.
+        if (hk && her && !gone(hk)) {
+          const o = bag.out[hk];
+          if (!o) {
+            bag.out[hk] = { x: her.x, z: her.z, heading: her.heading, order: null };
+            changed = true;
+          } else if (o.moored) {
+            delete o.moored;
+            delete o.pier;
+            changed = true;
           }
+        }
+        // (Sea 35) Who is with her: an unmoored ship within FLEET.join of her joins; one with her keeps with her till
+        // FLEET.leave behind. Moored ships, ships at home, and every ship while nobody is at a helm: nobody.
+        for (const key of ships) {
+          const o = bag.out[key];
+          if (!her || key === hk || !o || o.moored || gone(key)) {
+            joined.delete(key);
+            continue;
+          }
+          const d = Math.hypot(o.x - her.x, o.z - her.z);
+          if (d <= FLEET.join) joined.add(key);
+          else if (d > FLEET.leave) joined.delete(key);
+        }
         const line = lead && her ? stations(withHer().filter((k) => bag.out[k]!.order?.kind !== 'sail'), her) : new Map<string, { x: number; z: number; heading: number }>();
-        // Let go of the helm near home, her ships go home; near another pier of hers, they moor round it; further
-        // off they lie where they are.
-        const nearPier = herWas ? pierNear(herWas.x, herWas.z, FLEET.mooring) : null;
         for (const key of ships) {
           const o = bag.out[key];
           // In her hand: where she is, and nothing else.
@@ -1173,11 +1266,16 @@ export default defineRules<FleetBag, Fleet>({
             changed = true;
             continue;
           }
-          if (o && !lead && !gone(key) && nearPier && !o.moored && (o.order === null || o.order.kind === 'fire')) {
-            o.order = nearPier.home ? { kind: 'home' } : { kind: 'home', at: { x: nearPier.x, z: nearPier.z } };
-            changed = true;
-          }
-          if (o) {
+          // (Sea 35) Moored, or not with her (she is far, or nobody is at a helm): she lies where she is. Only the sea's
+          // solid check's `sail` still sails her.
+          if (o && (o.moored || !joined.has(key)) && o.order?.kind !== 'sail') {
+            if (o.order) {
+              o.order = null;
+              changed = true;
+            }
+            ways.delete(key);
+            under.delete(key);
+          } else if (o) {
             // In a fight near her: to her station round the foe; out of it, back to her line.
             if (lead && her && !gone(key) && (o.order === null || o.order.kind === 'fire')) {
               const f = fightFor(key, her, foes);
@@ -1189,17 +1287,7 @@ export default defineRules<FleetBag, Fleet>({
               }
             } else if (!lead && o.order?.kind === 'fire') o.order = null;
             const order = o.order;
-            if (order?.kind === 'home') {
-              const m = mooringOf(key, order.at);
-              if (m && sail(key, o, m.x, m.z, dt)) {
-                if (order.at) {
-                  o.order = null;
-                  o.moored = true;
-                } else delete bag.out[key];
-                changed = true;
-                continue;
-              }
-            } else if (order?.kind === 'sail') {
+            if (order?.kind === 'sail') {
               if (sail(key, o, order.x, order.z, dt)) {
                 o.order = null;
                 tell('done', key);

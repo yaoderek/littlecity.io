@@ -53,6 +53,10 @@ export interface ActWorld {
   town(id: string): boolean;
   /** One short line to the player. */
   tell(line: string): void;
+  /** (Sea 35) The dock of hers, or her berth at home, she may moor at from here (the voyage's `dock`), or null. Left out: none. */
+  dock?(): { x: number; z: number; heading: number } | null;
+  /** (Sea 35) Moors her there: the helm is let go and she comes alongside (the voyage's `moor`). False: no dock in reach. */
+  moor?(): boolean;
 }
 
 export interface ActDef {

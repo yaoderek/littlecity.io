@@ -8,7 +8,7 @@ import { boatParts, inside, outline, PIER_HELM, pierHelmShips, pointedAt, shipPa
 
 const ship = (ship: number | 'first', o: Partial<FleetShipView> = {}): FleetShipView => ({
   ship, key: ship === 'first' ? 'first' : `cog-${ship}`, kind: ship === 'first' ? 'first' : 'cog', x: 0, z: 0, heading: 0,
-  out: false, order: null, following: false, helm: false, guns: 0, ...o,
+  out: false, order: null, following: false, lies: 'home', helm: false, guns: 0, ...o,
 });
 
 describe('her ships, each hers to sail', () => {

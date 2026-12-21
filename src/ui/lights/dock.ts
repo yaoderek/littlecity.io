@@ -58,6 +58,8 @@ import { blockIcon } from './block-icon';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
 import lines from './dock.lines';
+import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
+import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { gearIcon, LOCK } from './gear-icons';
 import yardLines from './yard.lines';
 import { herName, shipName, shipPicture } from './shipyard';
@@ -127,8 +129,12 @@ export function dockKindWord(kind: DockKind): string {
   return kind === 'first' ? lines.line('dock.first') : shipName(kind);
 }
 
-/** Where she is, in words. */
-export function whereWords(w: DockWhere): string {
+/**
+ * Where she is, in words. (Sea 35) With her fleet's word for where she lies: "Moored at home", "Moored at a pier",
+ * "With the fleet", "Lying at sea" (at the helm and on a route as before).
+ */
+export function whereWords(w: DockWhere, lies?: FleetShipView['lies']): string {
+  if (w !== 'helm' && w !== 'route' && lies && lies !== 'helm') return moorLines.line(lies === 'home' ? 'moor.home' : lies === 'moored' ? 'moor.pier' : lies === 'with' ? 'moor.with' : 'moor.sea');
   return lines.line(w === 'helm' ? 'dock.at-helm' : w === 'following' ? 'dock.following' : w === 'route' ? 'dock.route' : w === 'dock' ? 'dock.at-dock' : 'dock.at-sea');
 }
 
@@ -640,12 +646,15 @@ export function createDockUi(o: {
   };
 
   // ── Fleet ────────────────────────────────────────────────────────────
+  /** (Sea 35) Where her fleet has each ship lie (moored, with her, lying at sea). */
+  const liesOf = (ship: ShipRef): FleetShipView['lies'] | undefined => contentOf(o.empire(), fleetRules)?.ships().find((x) => x.ship === ship)?.lies;
   const fleetRow = (s: DockShip): HTMLElement => {
     const l = levels(s.ship);
+    const lies = liesOf(s.ship);
     const head = el('p', { class: 'lc-deal-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
       el('span', { class: 'lc-ship-name', text: dockName(s.ship) }),
-      el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: whereWords(s.where) }),
+      el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: whereWords(s.where, lies) }),
     ]);
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
     const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: lines.line(UP_WORD[w]) }), pips(l[w], w)])));
@@ -658,7 +667,7 @@ export function createDockUi(o: {
           return void api.close();
         }
         shake(h);
-        o.say(whereWords(s.where), ev.clientX, ev.clientY);
+        o.say(whereWords(s.where, lies), ev.clientX, ev.clientY);
       });
       acts.append(h);
     }
@@ -669,7 +678,7 @@ export function createDockUi(o: {
   };
   const fillFleet = (): void => {
     const list = shipsNow();
-    const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
+    const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${liesOf(s.ship) ?? ''}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
     if (k === key) return;
     key = k;
     delete card.dataset.ship;

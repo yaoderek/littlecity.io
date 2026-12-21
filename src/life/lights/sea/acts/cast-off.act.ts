@@ -1,0 +1,37 @@
+// (Sea 35) At the helm beside a moored ship of hers (at home, or at another pier of hers), the word over her is "Cast
+// off": E unmoors her where she lies (her fleet's `loose`, src/life/lights/fighting/fleet/fleet.rules.ts), and, within
+// FLEET.join of the ship at the helm, she comes to her and sails with her fleet. (Taking her helm unmoors her too.)
+
+import { contentOf } from '@/empire/lights/shared/content';
+import { hullOf } from '@/empire/voyage/sailing';
+import fleet from '@/life/lights/fighting/fleet/fleet.rules';
+import lines from '../moor/moor.lines';
+import { defineAct, type ActTarget } from './act';
+import type { CraftKind } from '@/empire/lights/sea/tuning';
+
+/** Columns from her (bow, middle or stern) to a moored ship's middle within which "Cast off" is offered. */
+export const CAST_REACH = 9;
+
+export default defineAct({
+  name: 'cast-off',
+  targets(w) {
+    const f = contentOf(w.empire, fleet);
+    if (!f) return [];
+    const b = w.voyage.boat;
+    const out: ActTarget[] = [];
+    for (const s of f.ships()) {
+      if (s.helm || (s.lies !== 'home' && s.lies !== 'moored')) continue;
+      const at = f.where(s.ship);
+      if (!at || Math.hypot(at.x - b.x, at.z - b.z) > CAST_REACH + 4) continue;
+      out.push({ id: `cast-off:${s.ship}`, x: at.x, z: at.z, reach: CAST_REACH, long: hullOf(s.kind as CraftKind)[0], heading: at.heading });
+    }
+    return out;
+  },
+  word: () => lines.line('moor.cast-off'),
+  can: () => true,
+  do(w, target) {
+    const f = contentOf(w.empire, fleet);
+    const id = target.id.slice('cast-off:'.length);
+    return !!f && f.loose(id === 'first' ? 'first' : Number(id));
+  },
+});

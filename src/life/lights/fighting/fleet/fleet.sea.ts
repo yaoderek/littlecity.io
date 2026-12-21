@@ -18,7 +18,8 @@ export interface FleetSea {
 }
 
 /** Her ships at sea: `ships` shipyard ships idle (cogs 1..n unless given), the home pier at HOME, `land` not water. */
-export function fleetSea(o: { ships?: { id: number; kind: string }[]; land?: (x: number, z: number) => boolean; saved?: Record<string, unknown>; seed?: number; more?: ContentRules[]; dt?: number } = {}): FleetSea {
+/** (Sea 35) `cast`: every ship of hers is cast off where she lies at home (unmoored), as E "Cast off" does: near her helm they join her. */
+export function fleetSea(o: { ships?: { id: number; kind: string }[]; land?: (x: number, z: number) => boolean; saved?: Record<string, unknown>; seed?: number; more?: ContentRules[]; dt?: number; cast?: boolean } = {}): FleetSea {
   let kept: Ctx | null = null;
   const probe = defineRules<Record<string, never>, null>({ name: 'probe', read: () => ({}), install: ({ ctx }) => ((kept = ctx), { api: null }) });
   const content = [duel, fleet, gun, probe, ...(o.more ?? [])];
@@ -33,6 +34,7 @@ export function fleetSea(o: { ships?: { id: number; kind: string }[]; land?: (x:
   if (!o.saved) f.moor(HOME.x, HOME.z);
   let play = 0;
   e.tick(0, 0);
+  if (o.cast) for (const s of f.ships()) f.loose(s.ship);
   const dt = o.dt ?? 0.1;
   return {
     e,
