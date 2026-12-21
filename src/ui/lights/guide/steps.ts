@@ -12,6 +12,7 @@
 
 import { num, t } from '@/i18n';
 import townStep from '@/life/lights/towns/town-step.lines';
+import type { NextLight } from './next-light';
 import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
 import { HALF_HOUR } from './half-hour';
 import type { YardPart } from './yard-plan';
@@ -108,6 +109,13 @@ export interface Facts {
    * her to join for `gold`, or relight `light` and she joins). Absent or null: none.
    */
   town?: { name: string; act: 'hail' | 'join' | 'mole'; gold?: number; light?: string } | null;
+  /**
+   * (Neighbours 09b) The next lighthouse's line in the Missions (./next-light.ts): its words, what stands in the way, where
+   * it is. Absent or null: none (before chapter 4, or every light lit).
+   */
+  light?: NextLight | null;
+  /** (Neighbours 09b) The chain's numbers lit now (a next-light line that has left is ticked if its light is lit). */
+  lit?: ReadonlySet<number>;
   /** (Neighbours 09) Her Cannons standing. Absent: not counted. */
   cannons?: number;
   /** (Neighbours 09) A raid's ruin still stands by the landing (only looked at once a raid has burnt something). Absent: not known. */
@@ -127,8 +135,8 @@ export type Target =
   /** (Slice 04) `dock`: her dock's head; `part`: the shipyard's next part's squares, pale on the ground. */
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
   /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
-  /** (Neighbours 09) `town`: the town in sight's banner, over her roofs. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' | 'town' };
+  /** (Neighbours 09) `town`: the town in sight's banner, over her roofs. (09b) `light`: the next lighthouse's tower. */
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' | 'town' | 'light' };
 
 export interface Step {
   id: string;
@@ -271,6 +279,18 @@ export const STEPS: readonly Step[] = [
       return townStep.line('town-step.join', { town: tw.name, gold: num(tw.gold ?? 0) });
     },
     point: (f) => (f.town ? [{ world: 'town' }, { world: 'boat' }] : []),
+  },
+  {
+    // (Neighbours 09b) The next lighthouse's line in the Missions (./todo.ts `lightStops`), tapped: what stands in the way
+    // (its guard, its fort, the gold still wanted) or how it is done, said here; the hand on its tower, else on the boat
+    // that takes her there. Never said by itself: only when tapped.
+    id: 'light',
+    chapter: 4,
+    kind: 'do',
+    when: () => false,
+    done: (f) => !f.light,
+    text: (f) => f.light?.how ?? '',
+    point: (f) => (!f.light ? [] : f.light.at ? [{ world: 'light' }, { world: 'boat' }] : [{ world: 'boat' }]),
   },
 
   // ── 5. The town works ──
