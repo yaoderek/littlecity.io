@@ -25,7 +25,7 @@ import type { Resident } from '@/life/lights/sea/life/residents';
 import { HIDDEN } from '@/life/lights/sea/life/settled';
 import { watersOf, type Waters } from '@/life/lights/sea/life/waters';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import { addTodos } from '@/life/lights/todo';
+import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { appView, capFor, rough } from '@/life/lights/view';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
@@ -40,6 +40,14 @@ import lines from './fishing.lines';
 import fishing, { CATCHES, type Catch } from './fishing.rules';
 import { hasNet } from './net';
 import { catchOf, SPOTS, spotsOf } from './spots';
+
+/**
+ * The first shoal's Missions row ("Fish here: sail slowly through the shoal") till the first catch. (Neighbours 09) Only
+ * with a net aboard: without one the Missions say "Buy a fishing net" (../shop), never a step she cannot do yet.
+ */
+export function fishingTodos(first: { x: number; z: number } | null, caught: number, net: boolean): TodoLine[] {
+  return first && caught === 0 && net ? [{ id: 'fishing-first', text: lines.line('fishing.row'), picture: 'town-harbour', at: { x: Math.floor(first.x), z: Math.floor(first.z) }, hint: lines.line('fishing.hint') }] : [];
+}
 
 /** Seconds in a shoal, slow, for the net to fill; her speed (columns a second) at most for it to fill. */
 export const HAUL = { fill: 2.6, slow: 1.45, up: 1.6, pill: 2.8 } as const;
@@ -288,9 +296,7 @@ export default defineSystem<State>({
       }
       if (st.first && !st.drawn.has(st.first.id)) st.first = st.near.find((r) => !rules.thin(r.id)) ?? null;
     }
-    st.untodo ??= addTodos(st.stage, () =>
-      st.first && rules.caught === 0 ? [{ id: 'fishing-first', text: lines.line('fishing.row'), picture: 'town-harbour', at: { x: Math.floor(st.first.x), z: Math.floor(st.first.z) }, hint: lines.line('fishing.hint') }] : [],
-    );
+    st.untodo ??= addTodos(st.stage, () => fishingTodos(st.first, rules.caught, hasNet(seaOf(st.stage)?.voyage?.craft.ship ?? null)));
     for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id), v.boat);
     // Is she in one?
     let inside: Drawn | null = null;
