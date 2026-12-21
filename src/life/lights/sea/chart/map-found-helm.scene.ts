@@ -14,12 +14,12 @@ export default defineScene({
   sees: 'At the helm of her boat off Haverstock by day, after her voyages: bottom left the round chart shows Haverstock’s banner with its name, home toward the rim with “Home”, upright as it turns.',
   from: 'voyage',
   make(kit) {
-    const f = foundSoFar(kit);
+    const f = foundSoFar(kit.st);
     if (!f) return kit.look;
     const home = { x: kit.st.fire.x + 0.5, z: kit.st.fire.z + 0.5 };
     const b = f.town.berth, d = Math.max(1, Math.hypot(home.x - b.x, home.z - b.z));
     const at = { x: b.x + ((home.x - b.x) * OFF) / d, z: b.z + ((home.z - b.z) * OFF) / d };
-    const her = boatAt(kit, at, home);
+    const her = boatAt(kit.st, at, home);
     if (!her) return kit.look;
     kit.state.voyage = her;
     return { x: her.x, z: her.z, zoom: 2.6, on: 'boat' };

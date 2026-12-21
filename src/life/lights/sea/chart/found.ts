@@ -6,9 +6,10 @@
 //                    until the World Tree stood before her (the rules' `found`: "Seeing a wonder reveals it on the map")
 //   map-found-helm   the same, at her helm off Haverstock: the helm's small chart
 //
-// Shell code by its use (the scenes'): it may import what src/app may.
+// The scenes' helper, as src/life/lights/fighting/fleet/scenes.ts is: it reads the throwaway empire's Stage (a type).
 
-import type { SceneKit } from '@/app/ready/scene';
+// eslint-disable-next-line no-restricted-imports
+import type { Stage } from '@/app/lights-ready';
 import { headingOf, hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
@@ -16,7 +17,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 /** Columns between her looks along a way; how far off a place she sailed round it; how near the wonder she came. */
 export const FOUND_SCENE = { step: 4, round: 12, wonderOff: 36 } as const;
 
-type St = SceneKit['st'];
+type St = Stage;
 
 /** Her way from a to b, what she saw from her boat along it (the field's own look, the boat's sight). */
 export function sailed(st: St, a: { x: number; z: number }, b: { x: number; z: number }): void {
@@ -44,8 +45,7 @@ export interface Found {
  * fort and round it, then north from home until the nearest wonder stood before her: found by the rules, as a wonder
  * seen is. Nobody is met, nothing is fought.
  */
-export function foundSoFar(kit: SceneKit): Found | null {
-  const { st } = kit;
+export function foundSoFar(st: St): Found | null {
   const home = { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
   const tw = st.g.plan.towns?.[0];
   if (!tw) return null;
@@ -73,8 +73,8 @@ export function foundSoFar(kit: SceneKit): Found | null {
 }
 
 /** Her boat in open water as near `at` as her hull fits, her bow toward `toward`; null: none within 24 columns. */
-export function boatAt(kit: SceneKit, at: { x: number; z: number }, toward: { x: number; z: number }): { x: number; z: number; heading: number } | null {
-  const { solid } = solidOf(EMPIRE_SIZE, kit.st.g.terrain.height, []);
+export function boatAt(st: St, at: { x: number; z: number }, toward: { x: number; z: number }): { x: number; z: number; heading: number } | null {
+  const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
   for (let r = 0; r <= 24; r += 2)
     for (let k = 0; k < Math.max(1, r * 3); k++) {
       const a = (k / Math.max(1, r * 3)) * Math.PI * 2;

@@ -11,7 +11,7 @@ export default defineScene({
   sees: 'The world map open after her voyages: home, Haverstock, the Red Sails’ fort and the World Tree marked, each with its name, the water she sailed clear of mist; nothing else marked.',
   from: 'voyage',
   make(kit) {
-    const f = foundSoFar(kit);
+    const f = foundSoFar(kit.st);
     if (!f) return kit.look;
     const home = kit.st.fire;
     const pts = [home, f.town, ...(f.fort ? [f.fort] : []), ...(f.wonder ? [f.wonder] : [])];
