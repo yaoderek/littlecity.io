@@ -47,6 +47,8 @@ import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
 import { setBuildGate } from '@/world/world';
+import { warmAudioAside } from '@/life/sound/context';
+import { soundOn } from '@/life/sound/volume';
 
 const DB = 'little-city-lights';
 const STORE = 'empires';
@@ -157,6 +159,8 @@ export function startLights(params: URLSearchParams, now: number): void {
   if (asked === null || begun) return;
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
   void geographySoon();
+  // (Platform 33) The page's sound too: made later it froze one frame of play (src/life/sound/context.ts).
+  if (soundOn()) void warmAudioAside();
   const keep = ready ? null : nearKeep();
   const seed = newSeedOf(params, now);
   begun = { params: params.toString(), now, keep, seed, near: seed !== null ? nearUnlessKept(keep, seed, LANDING) : null };

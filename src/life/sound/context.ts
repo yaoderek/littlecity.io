@@ -33,6 +33,30 @@ export function warmAudio(): void {
   }
 }
 
+/**
+ * (Platform 33) The shared context made under the loader, its cost paid off the page's thread (the Empire's start asks it).
+ * What is dear in the first context of a page is the wait for the browser's sound service and the device, inside the
+ * constructor (120 to 570 ms in one frame, 2.5 s after the page opened). A context with no output needs neither and is
+ * made at once; asked for the usual output, it has the browser fetch both without the page waiting. Then the shared one
+ * is made in about a millisecond, and the silent one let go. Where a context cannot be given an output (Safari, Firefox,
+ * Chromium before 110) the shared one is made here and now, still under the loader.
+ */
+export async function warmAudioAside(): Promise<void> {
+  if ((ac && ac.state !== 'closed') || typeof AudioContext !== 'function') return;
+  if (!('setSinkId' in AudioContext.prototype)) return warmAudio();
+  let silent: Sinkable | null = null;
+  try {
+    silent = new (AudioContext as unknown as new (o: { sinkId: { type: 'none' } }) => Sinkable)({ sinkId: { type: 'none' } });
+    await silent.setSinkId('');
+    // (A tap meanwhile has made it itself: then nothing is made here.)
+    warmAudio();
+  } catch {
+    // No output, or none allowed: it is made when it is first wanted (warmAudioSoon, holdAudio).
+  }
+  void silent?.close().catch(() => undefined);
+}
+type Sinkable = AudioContext & { setSinkId(id: string): Promise<void> };
+
 /** (Platform 17) How long after the page's start the shared context is made (ms), then at the next idle moment. */
 const WARM_AFTER_MS = 2500;
 let warmDue = false;
