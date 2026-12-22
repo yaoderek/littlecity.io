@@ -61,6 +61,7 @@ import lines from './dock.lines';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { gearIcon, LOCK } from './gear-icons';
+import { touchLook } from './phone/look';
 import yardLines from './yard.lines';
 import { herName, shipName, shipPicture } from './shipyard';
 import './shipyard.css';
@@ -70,6 +71,11 @@ import './dock.css';
 function setHidden(el: HTMLElement, hidden: boolean): void {
   if (el.hidden !== hidden) el.hidden = hidden;
 }
+
+/** (Look 04) Her wheel. */
+const HELM_WHEEL =
+  '<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="12.4" fill="#e2b27a"/><circle cx="24" cy="24" r="7.6" fill="#fffaf0"/>' +
+  '<path d="M24 4.6 L24 43.4 M4.6 24.2 L43.4 23.8 M10.2 10.4 L37.8 37.6 M37.6 10.2 L10.4 37.8"/><circle cx="24" cy="24" r="3.4" fill="#d2573e"/></svg>';
 
 export type ShipRef = 'first' | number;
 
@@ -244,9 +250,23 @@ export function createDockUi(o: {
   const tabFleet = tab('fleet', lines.line('dock.fleet'));
   const title = el('strong', { class: 'lc-town-title lc-dock-tabs', attrs: { role: 'tablist' } }, [tabShip, tabShop, tabFleet]);
   const body = el('div', { class: 'lc-lights-card-body' });
+  // (Look 04) On a phone her card's one act for a thumb, at its foot: her helm (a mouse clicks the ship for it).
+  const helmFoot = el('button', { class: 'lc-text-btn lc-primary lc-sheet-foot', html: `${HELM_WHEEL}<span></span>`, attrs: { type: 'button', 'data-ui': 'dock-helm', hidden: '' } });
+  helmFoot.querySelector('span')!.textContent = t('Take the helm');
+  helmFoot.addEventListener('click', (ev) => {
+    const s = on !== null ? find(on) : null;
+    if (!s) return;
+    if (o.source.helm(s.ship)) {
+      o.track?.('empire_dock_helm', { kind: s.kind });
+      return void api.close();
+    }
+    shake(helmFoot);
+    o.say(whereWords(s.where, liesOf(s.ship)), ev.clientX, ev.clientY);
+  });
   const card = el('div', { class: 'lc-card lc-welcome lc-lights-card lc-trade-card lc-yard-card lc-dock-card', attrs: { 'data-ui': 'dock-card', role: 'dialog', hidden: '' } }, [
     title,
     body,
+    helmFoot,
     iconButton('close', t('Close'), { class: 'lc-welcome-close', on: { click: () => api.close() } }),
   ]);
   // (Sea 29) The hover card: her stats beside her as the pointer rests on her.
@@ -692,6 +712,8 @@ export function createDockUi(o: {
     if (tb === 'fleet') fillFleet();
     else if (tb === 'shop') fillShop();
     else if (on !== null) fillShip(on);
+    const s = tb === 'ship' && on !== null && touchLook() ? find(on) : null;
+    setHidden(helmFoot, !s || s.where === 'helm' || s.where === 'route');
   };
   const tabs = (): void => {
     const tb = tabNow() ?? 'ship';
@@ -807,7 +829,7 @@ export function createDockUi(o: {
     );
   };
   const hoverFrame = (dt: number, off: boolean): void => {
-    const who = off ? null : (o.source.hovered?.() ?? null);
+    const who = off || touchLook() ? null : (o.source.hovered?.() ?? null);
     // (Kept a moment as the pointer leaves her, and while it is on the hover card itself, so its button can be reached.)
     if (who === null && hovering !== null && (overHover || (hoverOff += dt) < 0.45) && !off) {
       placeHover(hovering);

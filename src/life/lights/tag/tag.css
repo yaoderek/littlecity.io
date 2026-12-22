@@ -61,3 +61,21 @@
     animation: none;
   }
 }
+
+/* (Look 04) Under a finger: its picture, large, and its price; its words for a moment once tapped. */
+.lc-sea-bubble.lc-act-tag.lc-act-picture,
+.lc-sea-bubble.lc-act-tag.lc-act-picture.lc-sea-tag {
+  gap: 6px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 5px 7px;
+  justify-content: center;
+  border-radius: 20px 18px 21px 19px / 19px 21px 18px 20px;
+}
+.lc-act-picture > svg { width: 25px; height: 25px; }
+.lc-act-picture > svg + .lc-act-sum { padding-right: 4px; }
+.lc-act-sum { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; }
+.lc-sea-bubble .lc-act-sum svg { width: 15px; height: 15px; }
+.lc-act-picture:not(.lc-act-told) > .lc-act-words,
+.lc-act-picture.lc-act-told > .lc-act-sum { display: none; }
+.lc-act-words { padding-right: 5px; white-space: nowrap; }

@@ -55,6 +55,8 @@ import { ruinUninhabitable } from '@/world/damage';
 import { nameOf } from '@/life/lights/lighthouses/chain';
 import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
+import { phoneHint } from '../phone/hint';
+import { touchLook } from '../phone/look';
 import './guide.css';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
@@ -999,6 +1001,8 @@ export function createGuide(o: {
   tuck.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (!written) return;
+    // (Look 04) On a phone a note only to be read has no Next: its cross is read as one.
+    if (touchLook() && written.kind === 'read') return void next.click();
     tucked = written.id;
     pinned = null;
     flyAway();
@@ -1210,7 +1214,8 @@ export function createGuide(o: {
   };
 
   const write = (s: Step, f: Facts): void => {
-    const words = s.text(f);
+    // (Look 04) On a phone the step is one line of five words at most (../phone/hint.ts).
+    const words = (touchLook() ? phoneHint(s, f) : null) ?? s.text(f);
     if (text.textContent !== words) text.textContent = words;
     next.hidden = s.kind !== 'read';
     note.dataset.step = s.id;

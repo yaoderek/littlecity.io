@@ -1,0 +1,96 @@
+/* (Look 04) The Empire's town on a phone (./phone.ts, which sets .lc-touch on the interface's root for a coarse pointer
+   or a window as narrow as a phone; without it nothing here is drawn). The paper cards, ink lines and type are the
+   game's; what is here is where they stand. Every target is 44 px at least. Owner: Look. */
+
+.lc-phone-fold, .lc-missions-card, .lc-tab-pic, .lc-phone-name { display: none; }
+
+/* A finger never selects, zooms, or drags the page behind. */
+.lc-touch, .lc-touch * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.lc-touch :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+
+/* ── the corners ── */
+.lc-touch .lc-phone-fold { display: block; z-index: 6; }
+.lc-phone-fold-list { display: grid; gap: 3px; margin-top: 3px; padding-top: 3px; border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 35%, transparent); }
+.lc-phone-fold-list[hidden] { display: none; }
+.lc-touch .lc-phone-fold .lc-btn-icon { width: 28px; height: 28px; }
+/* (What the fold holds: the menu's own button, the compass and home, the wings.) */
+.lc-touch .lc-corner-left:not(.lc-phone-fold) { display: none; }
+.lc-touch .lc-corner-right > :not([data-ui='undo'], [data-ui='redo']) { display: none; }
+/* Undo beside it, only while there is something to undo; redo likewise. */
+.lc-touch .lc-corner-right { right: auto; left: calc(10px + 44px + 9.2px + 7px + env(safe-area-inset-left)); }
+.lc-touch .lc-corner-right > :disabled { display: none; }
+.lc-touch .lc-corner-right:not(:has(> :is([data-ui='undo'], [data-ui='redo']):not(:disabled))) { display: none; }
+.lc-touch.lc-hud-hidden .lc-phone-fold { display: none; }
+.lc-touch.lc-lights-map .lc-corner-right { display: none; }
+.lc-touch .lc-menu { top: calc(10px + env(safe-area-inset-top)); z-index: 7; max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+
+/* The gold and the people: one slim pill in the corner; the round buttons under it. */
+.lc-touch .lc-lights-hud { top: calc(10px + env(safe-area-inset-top)); }
+.lc-touch .lc-lights-count { min-height: 38px; box-sizing: border-box; border-radius: 19px 17px 20px 18px / 18px 20px 17px 19px; }
+.lc-touch .lc-lights-count :is(.lc-gold, .lc-town) { position: relative; }
+.lc-touch .lc-lights-count :is(.lc-gold, .lc-town)::after { content: ''; position: absolute; inset: -14px -6px; }
+.lc-touch .lc-lights-goal.lc-card { display: none; }
+.lc-touch .lc-missions-card:not([hidden]) { display: flex; padding: 3px; }
+.lc-missions-card .lc-btn { position: relative; }
+.lc-touch .lc-missions-card .lc-btn-icon { width: 30px; height: 30px; }
+.lc-phone-dot { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; box-sizing: border-box; border: 1.6px solid var(--lc-ink); border-radius: 50%; background: var(--lc-dot); animation: lc-phone-dot 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.lc-phone-dot[hidden] { display: none; }
+@keyframes lc-phone-dot { 0% { scale: 0; } 60% { scale: 1.4; } 100% { scale: 1; } }
+.lc-touch .lc-lights-line { max-width: calc(100vw - 24px); font-size: 13.5px; }
+.lc-ui.lc-lights.lc-touch .lc-toasts { top: calc(66px + env(safe-area-inset-top)); }
+.lc-touch :is(.lc-keys, .lc-step-hint) { display: none; }
+
+/* ── the tray: small picture tabs, one row, no names ── */
+.lc-touch .lc-tray { max-width: 640px; margin: 0 auto; }
+.lc-touch .lc-tabs { padding: 0 10px; gap: 4px; }
+.lc-touch .lc-tab, .lc-touch .lc-tab[aria-selected='true'] { flex: 0 0 54px; min-height: 0; height: 44px; padding: 0; font-size: 0; }
+.lc-touch .lc-tab:not([aria-selected='true']) { height: 40px; }
+.lc-touch .lc-tab:not([aria-selected='true'])::before { content: ''; position: absolute; inset: -6px 0 0; }
+.lc-touch .lc-tab-pic { display: grid; place-items: center; }
+.lc-tab-pic .lc-icon { width: 27px; height: 27px; display: block; }
+.lc-touch .lc-tab:not([aria-selected='true']) .lc-tab-pic { opacity: 0.6; }
+.lc-touch .lc-tray-card { padding: 4px 6px; }
+.lc-touch .lc-tray :is(.lc-item, .lc-swatch-btn, .lc-blocks) { height: 54px; }
+.lc-touch .lc-tray :is(.lc-item, .lc-swatch-btn, .lc-blocks) > .lc-btn-label { display: none; }
+.lc-touch .lc-tray .lc-item .lc-btn-icon { width: 36px; height: 36px; }
+.lc-touch .lc-tray .lc-item.lc-priced .lc-btn-icon { width: 33px; height: 33px; }
+.lc-touch .lc-swatch-btn .lc-btn-icon { width: 32px; height: 32px; }
+.lc-touch .lc-tray-card { box-shadow: 1.5px 2.5px 0 var(--lc-shadow); }
+/* The size stepper on the tabs' line, at the other end. */
+.lc-touch .lc-stepper { right: 8px; bottom: calc(100% - 42px); }
+/* A piece's name, over it, for a moment. */
+.lc-touch .lc-phone-name:not([hidden]) {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  padding: 3px 10px;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 10px 8px 11px 8px / 8px 11px 8px 10px;
+  background: var(--lc-card);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: lc-lights-peek 0.16s ease-out;
+}
+
+/* ── the guide's step: one line over the tray ── */
+.lc-touch .lc-tutor-note.lc-card { align-items: center; gap: 4px; min-height: 36px; padding: 2px 2px 2px 14px; box-sizing: border-box; max-width: calc(100vw - 20px); font-size: 14px; white-space: nowrap; border-radius: 18px 16px 19px 17px / 17px 19px 16px 18px; }
+.lc-touch .lc-tutor-next { display: none; }
+.lc-touch .lc-tutor-note .lc-tutor-tuck { position: relative; width: 32px; height: 32px; flex: none; margin: 0; }
+.lc-touch .lc-tutor-note .lc-tutor-tuck::after { content: ''; position: absolute; inset: -6px; }
+
+/* A plot's name on the ground is its picture. */
+.lc-touch .lc-pencil-pic .lc-pencil-name { display: none; }
+
+/* On its side the tray is one line: the tabs stand at the row's end, the stepper over it. */
+@media (max-height: 500px) {
+  .lc-touch .lc-tray { flex-direction: row; align-items: flex-end; justify-content: center; gap: 6px; max-width: min(720px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+  .lc-touch .lc-tabs { padding: 0; margin: 0 0 5px; }
+  .lc-touch .lc-tab, .lc-touch .lc-tab[aria-selected='true'], .lc-touch .lc-tab:not([aria-selected='true']) { flex: 0 0 46px; height: 46px; border-bottom-color: var(--lc-ink); border-radius: 12px 10px 13px 11px / 11px 13px 10px 12px; }
+  .lc-touch .lc-tray-card { min-width: 0; }
+  .lc-touch .lc-row { width: auto; }
+  .lc-touch .lc-stepper { right: 0; bottom: calc(100% + 5px); }
+}

@@ -1,0 +1,79 @@
+/* (Look 04) The Empire's cards on a phone: sheets from the bottom, full width, over the tray, closed by a swipe down
+   (./sheets.ts) or a tap on the world. The same paper; the type a step larger for a hand's distance, every button a
+   thumb's size. Owner: Look. */
+
+.lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up) {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  max-width: none;
+  max-height: min(66dvh, 620px);
+  margin: 0 auto;
+  padding: 24px 16px calc(14px + env(safe-area-inset-bottom));
+  transform: none !important;
+  rotate: none;
+  border-width: 1.8px;
+  border-bottom: none;
+  border-radius: 20px 17px 0 0 / 18px 20px 0 0;
+  box-shadow: 0 -4px 22px rgba(58, 47, 42, 0.2);
+  animation: lc-sheet-up 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card)[hidden] { display: none; }
+/* (More than lights.css's own `display: block`.) */
+.lc-ui.lc-lights.lc-touch .lc-welcome.lc-lights-card:not([hidden]) { display: flex; }
+.lc-touch .lc-missions:not(.lc-missions-up) { display: none; }
+@keyframes lc-sheet-up { from { translate: 0 60%; } to { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up) { animation: none; } }
+/* The grip: this comes down. */
+.lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up)::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 42px;
+  height: 5px;
+  margin-left: -21px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--lc-ink) 32%, transparent);
+}
+/* What stood on the world steps back under a sheet. */
+.lc-touch.lc-sheeted :is(.lc-tray, .lc-tutor, .lc-lights-side > .lc-card:not(.lc-missions), .lc-phone-fold, .lc-corner-right) { visibility: hidden; pointer-events: none; }
+.lc-touch .lc-lights-side.lc-lights-side-away { visibility: visible; opacity: 1; }
+
+/* The words: a title of one line, the list scrolling under it. */
+.lc-touch .lc-lights-card > strong { flex: none; font-size: 17px; line-height: 1.25; margin: 0 44px 8px 0; }
+.lc-touch .lc-lights-card .lc-lights-card-body { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; font-size: 14.5px; }
+.lc-touch .lc-lights-card .lc-welcome-close { top: 10px; right: 8px; width: 44px; height: 44px; }
+.lc-touch .lc-lights-card .lc-text-btn { min-height: 44px; font-size: 15px; }
+
+/* The Missions. */
+.lc-touch .lc-missions h3 { flex: none; margin: 0 2px 8px; font-size: 17px; font-style: normal; color: var(--lc-ink); }
+.lc-touch .lc-missions-season { font-size: 13px; }
+.lc-touch .lc-logbook-list { gap: 6px; overflow-y: auto; }
+.lc-touch .lc-logbook-row { min-height: 54px; font-size: 15px; }
+
+/* The Almanac. */
+.lc-touch .lc-recipe.lc-almanac { padding: 0; z-index: 60; }
+.lc-touch .lc-recipe-sheet.lc-card { padding: 24px 0 env(safe-area-inset-bottom); overflow: hidden; }
+/* (More than the late rules of recipes.css and almanac.css.) */
+.lc-ui.lc-touch .lc-recipe.lc-almanac .lc-recipe-sheet.lc-card { width: min(100%, 560px); max-width: none; rotate: none; }
+.lc-touch .lc-recipe-page { padding: 4px 14px 10px; }
+.lc-touch .lc-recipe-page h3 { font-size: 15px; }
+.lc-touch .lc-almanac-found { flex: 1 1 auto; }
+
+/* A thumb's one act at the foot of a card. */
+.lc-sheet-foot { display: none; }
+.lc-touch .lc-lights-card .lc-sheet-foot:not([hidden]) { flex: none; display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 52px; margin-top: 10px; font-size: 17px; font-weight: 700; }
+.lc-sheet-foot .lc-icon { width: 27px; height: 27px; }
+
+/* Sideways there is little height: a sheet may take most of it. */
+@media (max-height: 480px) {
+  .lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up) { max-height: 86dvh; padding-top: 20px; }
+}

@@ -1,5 +1,7 @@
 // What a finger does before a phone picture is taken (tools/phone-look.mjs): by name.
 
+import { wordsOn } from './finger.mjs';
+
 const middle = (page, sel) =>
   page.evaluate((s) => {
     const r = document.querySelector(s)?.getBoundingClientRect();
@@ -11,6 +13,44 @@ const helmed = async (page) => {
 };
 
 export const SCRIPTS = {
+  /** A card open as a sheet: as it stands, scrolled, and drawn down by a finger. */
+  async sheet({ page, touch, shot, size }) {
+    await shot('1-open');
+    await touch.drag(size.width / 2, size.height * 0.85, size.width / 2, size.height * 0.45, 260);
+    await page.waitForTimeout(500);
+    await shot('2-scrolled');
+  },
+  /** The town: as it stands, the fold open, a piece tapped (its name), the Missions, the Almanac, a sheet swiped away. */
+  async town({ page, touch, shot, size }) {
+    const wait = (ms) => page.waitForTimeout(ms);
+    await shot('1-at-rest');
+    const words = async (what) => console.log(`  ${what}: ${JSON.stringify(await page.evaluate(wordsOn))}`);
+    await words('at rest');
+    await touch.on('[data-ui="phone-more"]');
+    await wait(300);
+    await shot('2-fold');
+    await touch.on('[data-ui="phone-more"]');
+    await wait(150);
+    await touch.on('.lc-item[data-item="house"]');
+    await wait(250);
+    await shot('3-piece');
+    await words('a piece tapped');
+    await touch.on('[data-ui="missions-open"]');
+    await wait(500);
+    await shot('4-missions');
+    await touch.drag(size.width / 2, size.height * 0.75, size.width / 2, size.height * 0.97, 160);
+    await wait(500);
+    const left = await page.evaluate(() => !!document.querySelector('.lc-missions-up'));
+    if (left) throw new Error('the Missions did not go with a swipe');
+    if (await page.evaluate(() => !!document.querySelector('[data-ui="almanac-open"]:not([hidden])'))) {
+      await touch.on('[data-ui="almanac-open"]');
+      await wait(500);
+      await shot('5-almanac');
+      await touch.tap(size.width / 2, 24);
+      await wait(400);
+      if (await page.evaluate(() => !document.querySelector('.lc-almanac').hidden)) throw new Error('the Almanac did not go with a tap on the town');
+    }
+  },
   /** At the helm as it stands, then Fire held (the circle), the circle carried off, let go; both thumbs at once. */
   async fight({ page, touch, shot, size }) {
     await helmed(page);
