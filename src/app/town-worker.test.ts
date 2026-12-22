@@ -52,7 +52,7 @@ test('pieces drawn by the town worker are the page’s, and what it cannot draw 
   const r = createDistrictResolver(w.terrain);
   const shape = r.update(w.world);
   const port = hostPort();
-  const town = createTownWorker((id) => r.districtOf!(id), port)!;
+  const town = createTownWorker((id) => r.districtOf!(id), () => port)!;
   // One of each kind there is in each of a few districts.
   const want: Structure[] = [];
   const seen = new Map<string, number>();
@@ -107,7 +107,7 @@ test('a worker that fails is not asked again', () => {
   const port: TownPort = { post: () => {}, onAnswer: (fn) => void (answer = fn), onError: () => {}, close: () => {} };
   const s = { id: 7, hash: 1, cells: [1], edges: [], kind: 'house', color: 0, seed: 1 } as unknown as Structure;
   const none = { blocks: new Map(), floors: new Map(), edges: new Map() } as never;
-  const town = createTownWorker(() => ({ no: 1, spec: { box: [0, 0, 8, 8], own: new Int32Array(0) }, world: none, terrain: new OwnLand(1, 65536, new Int32Array(0), new Uint8Array(0), new Uint8Array(0)) }), port)!;
+  const town = createTownWorker(() => ({ no: 1, spec: { box: [0, 0, 8, 8], own: new Int32Array(0) }, world: none, terrain: new OwnLand(1, 65536, new Int32Array(0), new Uint8Array(0), new Uint8Array(0)) }), () => port)!;
   expect(town.pieces.ask(s)).toBe('waits');
   town.pieces.step();
   expect(town.pieces.ask(s)).toBe('waits');
@@ -115,4 +115,53 @@ test('a worker that fails is not asked again', () => {
   town.pieces.step();
   expect(town.pieces.ask(s)).toBe('no');
   expect(town.districts.free()).toBe(0);
+});
+
+test('a worker that has worked and rests is changed for a fresh one, and draws on as before', () => {
+  const w = generateEmpireWorld(1, { landing: 1 });
+  setDressFocus(null);
+  const r = createDistrictResolver(w.terrain);
+  const shape = r.update(w.world);
+  const ports: (ReturnType<typeof hostPort> & { closed?: boolean })[] = [];
+  const town = createTownWorker((id) => r.districtOf!(id), () => {
+    const p: (typeof ports)[number] = hostPort();
+    p.close = () => void (p.closed = true);
+    ports.push(p);
+    return p;
+  })!;
+  const houses = [...shape.structures.values()].filter((s) => s.kind === 'house');
+  /** Draws these, one at a time; the frames it took are not frames of rest. */
+  const draw = (ss: readonly Structure[]): void => {
+    for (const s of ss)
+      for (let frame = 0; ; frame++) {
+        expect(frame).toBeLessThan(20);
+        const said = town.pieces.ask(s);
+        expect(said).not.toBe('no');
+        if (said === 'here') {
+          const mine = allGenerators().build(s, shape, allParts());
+          expect(town.pieces.take(s)!.packed.position).toEqual(Float32Array.from(mine.mesh.position));
+          break;
+        }
+        town.pieces.step();
+        ports.at(-1)!.run();
+      }
+  };
+  const rest = (frames: number): void => {
+    for (let i = 0; i < frames; i++) town.pieces.step();
+  };
+  // Little done: it stays, however long it rests.
+  draw(houses.slice(0, 2));
+  rest(400);
+  expect(ports.length).toBe(1);
+  // A batch done, but no rest yet: it stays.
+  draw(houses.slice(2, 16));
+  rest(60);
+  expect(ports.length).toBe(1);
+  rest(100);
+  expect(ports.map((p) => !!p.closed)).toEqual([true, false]);
+  // The fresh one is sent its district whole, and draws the same; at rest from the start it is not changed again.
+  rest(400);
+  expect(ports.length).toBe(2);
+  draw(houses.slice(16, 19));
+  expect(ports[1]!.posts).toBeGreaterThan(0);
 });
