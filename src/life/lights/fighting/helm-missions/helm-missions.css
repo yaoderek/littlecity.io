@@ -57,3 +57,5 @@
 .lc-helm-missions-touch.lc-helm-tucked .lc-helm-hint { display: none; }
 .lc-helm-missions-touch.lc-helm-tucked .lc-logbook-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--lc-ink); }
 .lc-helm-missions-touch .lc-helm-tuck { display: none; }
+/* (The helm's caption has the same place, while it is up.) */
+body:has(.lc-job-show:not([hidden])) .lc-helm-missions-touch { visibility: hidden; }

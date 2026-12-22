@@ -316,7 +316,8 @@ export class PierHelms {
           },
           act: x.take,
           // (With a piece in hand the click is the piece's: Slice 04f.)
-          card: true,
+          // (Look 04: a finger tapping her means her, whatever was left in hand; nothing is built on a ship.)
+          card: !finger(),
           near: { at: { x: x.s.mid[0], y: x.s.mid[1], z: x.s.mid[2] } },
         })),
       );

@@ -100,6 +100,20 @@ export const SCRIPTS = {
     await page.waitForTimeout(500);
     await shot('2-scrolled');
   },
+  /** Her card: one upgrade bought by a tap on its price. */
+  async upgrade({ page, touch, shot }) {
+    const level = () => page.evaluate(() => document.querySelectorAll('.lc-dock-card .lc-dock-pips .lc-pip-on').length);
+    const was = await level();
+    await shot('1-before');
+    await touch.on('.lc-dock-card .lc-dock-buy:not([aria-disabled="true"])');
+    await page.waitForTimeout(900);
+    await shot('2-bought');
+    if ((await level()) !== was + 1) throw new Error(`the upgrade was not bought: ${was} pips, then ${await level()}`);
+    await touch.on('[data-ui="dock-helm"]');
+    await page.waitForTimeout(4000);
+    await shot('3-helm');
+    if (!(await page.evaluate(() => window.__lc.jobs?.frame?.active === 'helm'))) throw new Error('not at the helm');
+  },
   /** The cards of others: the trader's, the first town she has met, the gold's; each as it opens. */
   async cards({ page, touch, shot }) {
     const up = () => page.evaluate(() => [...document.querySelectorAll('.lc-lights-card')].some((c) => c.offsetHeight > 0));
@@ -107,7 +121,8 @@ export const SCRIPTS = {
       if (await up()) await touch.on('.lc-lights-card:not([hidden]) .lc-welcome-close');
       await page.waitForTimeout(400);
     };
-    await page.evaluate(() => window.__lc.ui.lights.openTrader());
+    // (Her cog is still coming in when the scene opens.)
+    await page.waitForFunction(() => (window.__lc.ui.lights.openTrader(), [...document.querySelectorAll('.lc-lights-card')].some((c) => c.offsetHeight > 0)), null, { timeout: 60000, polling: 1000 }).catch(() => {});
     await page.waitForTimeout(500);
     if (await up()) await shot('trader');
     await shutIt();

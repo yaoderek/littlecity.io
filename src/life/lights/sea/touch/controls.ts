@@ -77,6 +77,8 @@ export function mountHelmTouch(parent: HTMLElement, hooks: TouchHooks): HelmTouc
   fire.innerHTML = `<svg class="lc-ht-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="lc-ht-ring-under" cx="50" cy="50" r="46"/><circle class="lc-ht-ring-load" cx="50" cy="50" r="46" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="0"/></svg>`;
   fire.appendChild(face);
   const load = fire.querySelector<SVGCircleElement>('.lc-ht-ring-load')!;
+  // (Nothing aboard that fires: no button, from the first.)
+  fire.hidden = true;
   const other = make('button', 'lc-ht-btn lc-ht-weapon', 'helm-weapon');
   other.setAttribute('aria-label', lines.line('helm-touch.weapon'));
   const act = make('button', 'lc-ht-btn lc-ht-act', 'helm-act');

@@ -8,6 +8,12 @@
 .lc-ui.lc-touch .lc-lights-card .lc-lights-card-body { margin-right: 0; max-height: none; }
 .lc-touch .lc-lights-card-body p { font-size: 14px; }
 
+/* A town's card and her trader's: the flag clear of the name, the one act the whole foot. */
+.lc-ui.lc-touch .lc-trade-card > strong { display: flex; align-items: center; gap: 8px; }
+.lc-touch .lc-trade-card .lc-town-flag { margin-right: 0; }
+.lc-touch .lc-trade-card .lc-find-acts { margin-top: 10px; }
+.lc-touch .lc-trade-card .lc-find-acts .lc-text-btn { flex: 1 1 100%; min-height: 52px; background: var(--lc-pick); font-size: 17px; font-weight: 700; }
+
 /* The tabs: each a thumb's height. */
 .lc-ui.lc-touch .lc-welcome.lc-dock-card strong.lc-dock-tabs { gap: 6px; margin: -8px 44px 4px -8px; }
 .lc-touch .lc-dock-tab { min-width: 44px; min-height: 44px; padding: 0 8px; border-bottom: none; font-size: 17px; text-decoration: none; }

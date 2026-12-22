@@ -160,6 +160,19 @@
   .lc-job-hint {
     bottom: calc(188px + env(safe-area-inset-bottom));
   }
+  /* The caption stands between the way out (left) and the chart (right), on two lines if it must. */
+  .lc-job-touch .lc-job-show {
+    left: calc(66px + env(safe-area-inset-left));
+    right: calc(106px + env(safe-area-inset-right));
+    translate: none;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 5px 12px 6px;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .lc-job-touch .lc-job-show b { font-size: 15.5px; line-height: 1.2; }
 }
 
 /* The Fish page at the end of the almanac (src/ui/guide.ts, Empire only). */
