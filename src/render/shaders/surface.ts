@@ -659,7 +659,12 @@ ${STORM_UNDER}
 #ifdef PAGE_GROUND
   // (Platform 33) Open grass and open water are only marked here; the page shades them (./page-ground.ts says why).
   if (n.y > 0.999 && vParams.w == 0.0) {
-    bool openSea = pat == 11 && !stormOn() && vW.y <= uSeaY + 0.05 && vEdge > 3.5;
+#if defined(SEA_DEPTH) || defined(SEA_FLOAT)
+    bool calm = !stormOn();
+#else
+    bool calm = true;   // a ground with no sea depth has no storm code either (./storm.ts STORM_SHARED)
+#endif
+    bool openSea = pat == 11 && calm && vW.y <= uSeaY + 0.05 && vEdge > 3.5;
     bool openGrass = pat == 1 && vEdge >= 0.98 && vW.y < 6.0 && (uSeasonOn < 0.5 || uSnow.x <= 0.0);
     if (openSea || openGrass) {
       oColor = openSea ? vec4(0.0, 0.0, 0.0, ${PAGE_SEA}.0 / 255.0) : vec4(toSrgb(shade(base, s)), (vEdge < 1.5 ? ${PAGE_GRASS}.0 : ${PAGE_LAWN}.0) / 255.0);
