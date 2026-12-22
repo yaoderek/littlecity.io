@@ -30,8 +30,6 @@ export interface PowerDef {
   foe: PowerEffect;
   /** On her own (her boat, her ships); `ruins`: where its line ends on her shore, her Docks and Stalls within so many columns are ruins (0: none). */
   own: PowerEffect & { ruins: number };
-  /** Claimed stone (`ctx.claimStone`) within so many columns of where it falls is broken (0: it breaks none). */
-  breaks: number;
   /** Its blast and fire are the raid's as before (src/life/lights/raid/): today's three. */
   raid?: boolean;
 }
@@ -47,7 +45,7 @@ export function definePower(d: PowerDef): PowerKind {
   if (!/^[a-z][a-z0-9-]*$/.test(d.name)) throw new Error(`definePower: '${d.name}' is not a power's name (a-z, 0-9, -)`);
   const size = d.mark.kind === 'circle' ? d.mark.r : d.mark.most;
   if (![d.price, size].every((v) => Number.isFinite(v) && v > 0)) throw new Error(`definePower('${d.name}'): its price and mark must be above 0`);
-  if (![d.lasts, d.breaks, d.foe.hits, d.foe.carry, d.foe.late, d.own.hits, d.own.carry, d.own.late, d.own.ruins].every((v) => Number.isFinite(v) && v >= 0)) {
+  if (![d.lasts, d.foe.hits, d.foe.carry, d.foe.late, d.own.hits, d.own.carry, d.own.late, d.own.ruins].every((v) => Number.isFinite(v) && v >= 0)) {
     throw new Error(`definePower('${d.name}'): its numbers must be 0 or more`);
   }
   return Object.freeze({ ...d, $type: 'power' as const });

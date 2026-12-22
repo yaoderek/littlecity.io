@@ -18,8 +18,6 @@ import breadLines from '@/life/lights/home/bread/bread.lines';
 import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { townsAtSea } from '@/life/lights/towns/hail';
 import { townStep, townStepDone } from '@/life/lights/towns/town-step';
-import { nameOf } from '@/life/lights/lighthouses/chain';
-import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
 import { goldText } from '../words';
@@ -247,8 +245,7 @@ export function boatStops(f: Facts): TodoStop[] {
 /**
  * (Neighbours 03) The town in sight's one stop: "Hail Haverstock" while she is not hailed, "Ask Haverstock to join:
  * 800 gold" once hailed (Neighbours 09: not wary of her; short of gold too, the gold is the way on); with her picture.
- * (05) The Mole town: "Relight The Mole Light: Penmarsh joins you", while that light may be relit. (09) Of the towns
- * in sight, the nearest to Home with something to do (src/life/lights/towns/town-step.ts); none while none has. Its id
+ * Of the towns in sight, the nearest to Home with something to do (src/life/lights/towns/town-step.ts); none while none has. Its id
  * names her and the act (`town-town-1:hail`): done is the rules' word, so the line is ticked as she is hailed or joins.
  * A tap on it says how (the guide's `town` step) and points at her, or at the boat.
  */
@@ -260,8 +257,6 @@ export function townStops(): TodoStop[] {
   const text =
     step.act === 'hail'
       ? townLines.line('towns.hail', { town: tw.name })
-      : step.act === 'mole'
-        ? townLines.line('towns.mole-relight', { town: tw.name, light: nameOf(MOLE_N) })
         : townLines.line('towns.join', { town: tw.name, gold: goldText(step.gold ?? 0) });
   return [
     {
@@ -278,10 +273,9 @@ export function townStops(): TodoStop[] {
 }
 
 /**
- * (Neighbours 09b) The next lighthouse's one stop, from chapter 4 (./next-light.ts): "Relight Wreckers' Rock" with its price
- * beside it, "Take The Red Fort", "Find The Great Lighthouse", or "Find the next lighthouse" while it is unknown under
- * the mist. Done the moment that light is lit (its id names its number), so it is ticked as it leaves and the next comes.
- * A tap on it is the guide's `light` step: what stands in the way or how, the hand on the lighthouse, else on her boat.
+ * The goal's one stop (./next-light.ts): "Light Wreckers' Rock". Done the moment that light is lit (its id
+ * names its number), so it is ticked as it leaves and the next comes. A tap on it is the guide's `light` step: what holds
+ * it or how, the hand on its tower.
  */
 export function lightStops(f: Facts): TodoStop[] {
   const l = f.light;
@@ -290,12 +284,10 @@ export function lightStops(f: Facts): TodoStop[] {
     {
       id: l.id,
       steps: ['light'],
-      want: (q) => q.chapter >= 4,
       done: (q) => lightDone(l.id, q.lit) === true,
-      text: () => l.log,
+      text: () => l.text,
       picture: () => ({ icon: 'lighthouse' }),
-      ...(l.act === 'relight' && l.gold > 0 ? { cost: () => ({ gold: l.gold }) } : {}),
-      ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}),
+      at: { ...l.at },
     },
   ];
 }

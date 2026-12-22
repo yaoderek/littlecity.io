@@ -192,7 +192,7 @@ export interface BeaconLay {
   fire: { x: number; y: number; z: number } | null;
 }
 
-export function beaconLay(shape: ShapePlan, f: Find): BeaconLay {
+export function beaconLay(shape: ShapePlan, f: Pick<Find, 'x' | 'z'>): BeaconLay {
   const h = Math.max(1, heightAt(shape, f.x, f.z));
   // The door turned toward the land's middle: the way with the most land within 6.
   let best = 0, bestYaw = 0;

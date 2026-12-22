@@ -2,7 +2,6 @@
 // Prices re-set by Platform 05 against Home 03's gold; "g/s" is the model player's active income (its town, its
 // fishing and its taps) where the price is first offered, as the simulator measured it on seed 1.
 
-import { CHAIN } from '../lighthouses/tuning';
 
 /** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
 export const BOAT_REPAIR = 150;
@@ -37,13 +36,6 @@ export const DINGHY = { sight: 10, run: 2.0, cone: 45, home: 4 } as const;
 /** Far shapes over the mist: this many columns, for every craft (Slice 03 cut the spyglass). */
 export const FAR_SIGHT = 90;
 
-
-/**
- * The first dead beacon relit: gold, the chain's number 1 (lighthouses/tuning.ts, CHAIN: one number). 400 is about
- * five minutes of the flagged town's gold (1.28 g/s): with the wreck's chest, the beacon is relit at 18 minutes of
- * play, 13.5 to 15.6 with sittings away (sim, Platform 05; 900 was 31 minutes on Home 03's gold).
- */
-export const BEACON = { price: CHAIN.gold[0] };
 
 /** What salvage pays, once (design 8): a wreck's chest (half the boat's repair again: a minute of the flagged town's gold, 1.28 g/s), the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold, half a minute's: its worth is the shape it shows). Kept by Platform 05. */
 export const SALVAGE = {

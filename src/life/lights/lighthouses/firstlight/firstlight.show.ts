@@ -1,13 +1,11 @@
-// Firstlight as it is seen (Lighthouses 06): the plain tower on its wild headland, and beside it the keeper's
-// hut and the keeper's store, a stack of pale blocks on a pallet. Dead, the hut is shuttered and still and the
-// stack waits by it. Lit, the shutters stand open and the window is warm, the keeper stands at the door, and the
-// stack is gone home (it is the gift: 24 blocks into the store, said once by the gift's pill).
+// Firstlight as it is seen (Lighthouses 06, 10): its tower on the wild headland (../towers.show.ts draws it), and beside
+// it the keeper's hut and the keeper's store, a stack of pale blocks on a pallet. Dark, the hut is shuttered and still
+// and the stack waits by it. Lit, the shutters stand open and the window is warm, the keeper stands at the door, and
+// the stack is gone home (24 blocks into the store).
 //
-// It speaks for number 1 through the slot (../slot.ts) without `tower`: the finds draw their plain tower and its
-// fire, beam and pennant, and this draws only what stands beside it. It has nothing to carry, so it is never
-// contested and no plain foot is ever drawn here. The hut and the stack stand on the land to either hand of the
-// tower, each square on a column of its own, never on its landing side and liked on the side the town is seen
-// from, the hut's door turned (a quarter turn at a time) out from the tower and toward the usual view.
+// The hut and the stack stand on the land to either hand of the tower, each square on a column of its own, never on its
+// landing side and liked on the side the town is seen from, the hut's door turned (a quarter turn at a time) out from
+// the tower and toward the usual view.
 // Caps: one hut, one stack, one keeper.
 
 import { CELL_H } from '@/core/grid';
@@ -17,7 +15,7 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { groundY } from '@/life/lights/paths';
 import { place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
-import { FINDS_LOOK, PRICE_LOOK } from '@/parts/lights/finds';
+import { FINDS_LOOK, FOOT_LOOK } from '@/parts/lights/finds';
 import type { ShapePlan } from '@/resolve/plan';
 import { drawLighthouse, type LighthouseSeen } from '../slot';
 import { Walker } from '@/life/lights/walker';
@@ -42,7 +40,7 @@ const SPOT = { near: 1.3, far: 3.3, landing: 1.0, apart: 1.2, seaward: 1.2, view
 const BLOCK = 0.19;
 const STACK: readonly (readonly [number, number])[] = [[3, 2], [3, 2], [2, 2], [1, 1]];
 /** Weathered, sea-silvered timber under a lighter faded shingle, so the hut reads as a little house on the pale cliff. */
-const LOOK = { wall: '#b6a084', wallLit: '#c09a70', roof: '#a8735d', shutter: '#7a6350', door: '#5b4535', footing: '#a49c8e', pane: '#ffc66e', pallet: PRICE_LOOK.post } as const;
+const LOOK = { wall: '#b6a084', wallLit: '#c09a70', roof: '#a8735d', shutter: '#7a6350', door: '#5b4535', footing: '#a49c8e', pane: '#ffc66e', pallet: FOOT_LOOK.post } as const;
 
 /**
  * The keeper's hut, door on +Z: a low pale stone footing inside its own column (it stands on a flat column top, so
@@ -96,7 +94,7 @@ function stackMesh(): MeshData {
     STACK.forEach(([across, deep], up) => {
       for (let i = 0; i < across; i++) for (let j = 0; j < deep; j++) {
         const at: Vec3 = [(i - (across - 1) / 2) * BLOCK, 0.06 + up * BLOCK, (j - (deep - 1) / 2) * BLOCK];
-        b.setColor((i + j + up) % 2 ? PRICE_LOOK.blockShade : PRICE_LOOK.block).setPattern(PATTERN.stone).setInk('blocks');
+        b.setColor((i + j + up) % 2 ? FOOT_LOOK.blockShade : FOOT_LOOK.block).setPattern(PATTERN.stone).setInk('blocks');
         b.at(place(at[0], at[1], at[2], ((i * 7 + j * 3 + up * 5) % 5 - 2) * 0.03), () => b.boxAt([0, 0, 0], [BLOCK - 0.01, BLOCK - 0.005, BLOCK - 0.01]));
       }
     });
@@ -226,7 +224,7 @@ export default defineSystem<State>({
       n: N,
       show(seen, stage) {
         if (stage !== st.stage) return;
-        // Only a change of state draws again (the gift and the price change nothing here); null takes it all away.
+        // Only a change of state draws again; null takes it all away.
         if (seen && st.seen && st.seen.state === seen.state && st.seen.foot.x === seen.foot.x && st.seen.foot.z === seen.foot.z) return;
         st.seen = seen;
         st.stale = true;

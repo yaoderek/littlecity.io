@@ -65,7 +65,6 @@ export interface Facts {
   /** The sky's dusk is on (the first evening, before the first night falls). */
   dusk: boolean;
   boat: { repaired: boolean; cost: number; pier?: boolean };
-  beaconPrice: number;
   atHelm: boolean;
   /** A trader is at the shore; a raid is under way; a gun's bubble is up. */
   trader: boolean;
@@ -106,9 +105,9 @@ export interface Facts {
   bread?: { part: BreadPart | null; short: number; sold: boolean } | null;
   /**
    * (Neighbours 09) The town in sight's step (src/life/lights/towns/town-step.ts): her name, what to do (hail her, ask
-   * her to join for `gold`, or relight `light` and she joins). Absent or null: none.
+   * her to join for `gold`). Absent or null: none.
    */
-  town?: { name: string; act: 'hail' | 'join' | 'mole'; gold?: number; light?: string } | null;
+  town?: { name: string; act: 'hail' | 'join'; gold?: number } | null;
   /**
    * (Neighbours 09b) The next lighthouse's line in the Missions (./next-light.ts): its words, what stands in the way, where
    * it is. Absent or null: none (before chapter 4, or every light lit).
@@ -275,14 +274,12 @@ export const STEPS: readonly Step[] = [
       const tw = f.town;
       if (!tw) return '';
       if (tw.act === 'hail') return townStep.line('town-step.hail', { town: tw.name });
-      if (tw.act === 'mole') return townStep.line('town-step.mole', { town: tw.name, light: tw.light ?? '' });
       return townStep.line('town-step.join', { town: tw.name, gold: num(tw.gold ?? 0) });
     },
     point: (f) => (f.town ? [{ world: 'town' }, { world: 'boat' }] : []),
   },
   {
-    // (Neighbours 09b) The next lighthouse's line in the Missions (./todo.ts `lightStops`), tapped: what stands in the way
-    // (its guard, its fort, the gold still wanted) or how it is done, said here; the hand on its tower, else on the boat
+    // (Lighthouses 10) The goal's line in the Missions (./todo.ts `lightStops`), tapped: what holds it or how it is done, said here; the hand on its tower, else on the boat
     // that takes her there. Never said by itself: only when tapped.
     id: 'light',
     chapter: 4,
@@ -290,7 +287,7 @@ export const STEPS: readonly Step[] = [
     when: () => false,
     done: (f) => !f.light,
     text: (f) => f.light?.how ?? '',
-    point: (f) => (!f.light ? [] : f.light.at ? [{ world: 'light' }, { world: 'boat' }] : [{ world: 'boat' }]),
+    point: (f) => (f.light ? [{ world: 'light' }, { world: 'boat' }] : []),
   },
 
   // ── 5. The town works ──
@@ -458,7 +455,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     blockPrice: 10,
     dusk: false,
     boat: { repaired: false, cost: 20 },
-    beaconPrice: 400,
     atHelm: false,
     trader: false,
     raid: false,

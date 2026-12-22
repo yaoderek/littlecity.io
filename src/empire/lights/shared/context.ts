@@ -117,7 +117,6 @@ export interface Ctx {
   fellable(): CellKey[];
 
   // ── Sea (sea/) ──
-  beaconPrice(): number;
   afterFind(): void;
   colOf(c: CellKey): number;
   bridgeGold(sq: ReadonlySet<number>): number;
@@ -133,8 +132,6 @@ export interface Ctx {
   closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
   mendPrice(squares: number): { blocks: number; gold: number };
   powerPrice(p: Power): number;
-  /** A rules claims stone at a place (a sealed lighthouse's cap) that only the Big One breaks; `broken(ctx, id)` in fighting/rules.ts answers (src/life/lights/fighting/powers/powers.ts). */
-  claimStone(id: string, where: { x: number; z: number }): void;
   warTick(): boolean;
   closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
   endExpedition(): void;
@@ -159,13 +156,15 @@ export interface Ctx {
   setLighthouseList(list: readonly LighthousePlace[]): void;
   lighthouseLit(id: string): boolean;
   lighthouseNext(): LighthousePlace | null;
-  lighthouseGold(id: string): number | null;
-  lighthouseRefuses(id: string): 'fort' | 'great' | null;
   lighthouseReach(id: string): { light: number; water: number } | null;
-  /** A lighthouse's folder claims its number (in its rules' install): its price, guard and gift (lighthouses/claim.ts). */
+  /** A lighthouse's folder claims its number (in its rules' install): is it won, and its gift (lighthouses/claim.ts). */
   claimLighthouse(claim: LighthouseClaim): LighthouseHandle;
-  /** Why it cannot be relit now, or null (Sea's relight asks). */
+  /** Is this place won (its light may be lit)? By a light's id, or a wonder's own. */
+  placeWon(id: string): boolean;
+  /** Why it cannot be lit now, or null. */
   relightBlock(id: string): RelightBlock | null;
-  /** Sea's relight has just lit it: the chain gives its gift, once. */
-  lighthouseRelit(id: string): void;
+  /** How far the Great Lighthouse's waking has come. */
+  lightsLit(): { lit: number; need: number; awake: boolean };
+  /** Lights it: its great light, its power, its gift, once. Null: no such light, or lit already. */
+  lightUp(id: string): Light | null;
 }

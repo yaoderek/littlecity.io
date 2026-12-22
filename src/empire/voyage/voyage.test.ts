@@ -10,7 +10,7 @@ import { FIND_REACH } from '@/world/big/finds';
 import { CRAFT, LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { directionOf, HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
-import { BERTH_REACH, CATCH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, SAIL_SIGHT, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
+import { BERTH_REACH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, SAIL_SIGHT, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 import { sized } from '../../../tests/helpers/tier';
 
 // (Platform 32) Seed 7 in the gate; 3, 7 and 11 in the full run.
@@ -24,13 +24,12 @@ const worldOf = (seed: number): EmpireWorld => {
   return worlds.get(seed)!;
 };
 
-/** A stand-in for the Rules owner's Empire: the boat, the finds, the beacon's price. */
+/** A stand-in for the Rules owner's Empire: the boat, the finds, the lights. */
 function fakeRules(repaired = true, gold = 2000): VoyageRules & { told: string[]; relit: string[]; gold: number } {
   const r = {
     chapter: 3,
     gold,
     boat: { repaired, cost: 20 },
-    beaconPrice: 900,
     told: [] as string[],
     relit: [] as string[],
     found(id: string) {
@@ -39,8 +38,7 @@ function fakeRules(repaired = true, gold = 2000): VoyageRules & { told: string[]
       return true;
     },
     relight(id: string): Light | null {
-      if (r.gold < 900 || r.relit.includes(id)) return null;
-      r.gold -= 900;
+      if (r.relit.includes(id)) return null;
       r.relit.push(id);
       return { id: `beacon:${id}`, x: 0, z: 0, great: true, reach: BEACON_REACH };
     },
@@ -49,11 +47,11 @@ function fakeRules(repaired = true, gold = 2000): VoyageRules & { told: string[]
   return r;
 }
 
-function boatIn(seed: number, rules = fakeRules(), saved?: unknown, landing?: VoyageHost['landing'], wreck?: VoyageHost['wreck']): { v: Voyage; w: EmpireWorld; field: ReturnType<typeof maskOf>; rules: typeof rules } {
+function boatIn(seed: number, rules = fakeRules(), saved?: unknown, wreck?: VoyageHost['wreck']): { v: Voyage; w: EmpireWorld; field: ReturnType<typeof maskOf>; rules: typeof rules } {
   const w = worldOf(seed);
   const fire = w.plan.landing.fire;
   const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
-  const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved, ...(landing ? { landing } : {}), ...(wreck ? { wreck } : {}) });
+  const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved, ...(wreck ? { wreck } : {}) });
   return { v, w, field, rules };
 }
 
@@ -449,7 +447,7 @@ describe('the boat', () => {
     expect(turned).toBeLessThan(1e-6);
   });
 
-  test.each(SEEDS)('seed %i: lying off the dead beacon E lights it at once (Slice 01): the gold taken, the lamp catches; and home', (seed) => {
+  test.each(SEEDS)('seed %i: lying off the dead beacon E lights it at once, free; and home', (seed) => {
     const { v, w, rules } = boatIn(seed);
     sailTheWay(v, w);
     v.takeHelm(false);
@@ -459,19 +457,9 @@ describe('the boat', () => {
     let lit: { id: string; light: Light } | null = null;
     v.on('lit', (p) => (lit = p));
     expect(v.relight()).toBeNull();
-    expect(rules.gold).toBe(1100);
-    expect(v.relighting?.phase).toBe('catch');
-    expect(v.relight()).toBe('busy');
-    let t = 0;
-    while (!lit && t < 20) {
-      v.step(0.1, WIND);
-      t += 0.1;
-    }
-    expect(t).toBeGreaterThanOrEqual(CATCH - 0.2);
-    expect(t).toBeLessThan(CATCH + 0.5);
     expect(lit!.id).toBe('beacon');
-    expect(rules.gold).toBe(1100);
     expect(lit!.light.reach).toBe(BEACON_REACH);
+    expect(rules.gold).toBe(2000);
     expect(v.offersRelight()).toBe(false);
     expect(v.relight()).toBe('done');
     // And home again: off the beach she lay at, back along the way, in to her berth.
@@ -482,49 +470,34 @@ describe('the boat', () => {
     expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(12);
   });
 
-  test('the rowing boat lands at the steps where there are steps, else on the nearest shore (Lighthouses 04)', () => {
-    const lieOff = (landing?: VoyageHost['landing']): Voyage => {
-      const { v, w } = boatIn(7, fakeRules(), undefined, landing);
-      sailTheWay(v, w);
-      v.takeHelm(false);
-      for (let i = 0; i < 60; i++) v.step(0.1, WIND);
-      expect(v.relight()).toBeNull();
-      return v;
-    };
-    const asked: string[] = [];
-    const steps = lieOff((id) => (asked.push(id), { x: 31.5, z: 42.5 }));
-    expect(asked).toEqual(['beacon']);
-    expect(steps.relighting?.shore).toEqual({ x: 31.5, z: 42.5 });
-    // No steps there (null), or a broken answer: the nearest shore, as before.
-    const plain = lieOff().relighting!.shore;
-    expect(lieOff(() => null).relighting?.shore).toEqual(plain);
-    expect(lieOff(() => ({ x: NaN, z: 1 })).relighting?.shore).toEqual(plain);
-    expect(plain).not.toEqual({ x: 31.5, z: 42.5 });
-  });
-
-  test('too little gold: nothing begins', () => {
-    const { v, w, rules } = boatIn(3, fakeRules(true, 100));
-    sailTheWay(v, w);
-    v.takeHelm(false);
-    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
-    expect(v.relight()).toBe('gold');
-    expect(v.relighting).toBeNull();
-    expect(rules.relit).toEqual([]);
-  });
-
-  test('the offer asks the chain: not offered asleep, a fort or guarded; offered short of gold (the price shows)', () => {
+  test('the offer asks the lights: not offered while it is held or asleep, and E then says it is held', () => {
     let block: ReturnType<NonNullable<VoyageRules['relightBlock']>> = null;
-    const { v, w } = boatIn(3, { ...fakeRules(true, 100), relightBlock: () => block });
+    const fake = fakeRules();
+    const { v, w } = boatIn(3, { ...fake, relightBlock: () => block, relight: (id) => (block ? null : fake.relight(id)) } as typeof fake);
     sailTheWay(v, w);
     v.takeHelm(false);
     for (let i = 0; i < 60; i++) v.step(0.1, WIND);
     expect(v.offersRelight()).toBe(true);
-    for (const b of ['asleep', 'fort', 'guarded'] as const) {
+    for (const b of ['asleep', 'held'] as const) {
       block = b;
       expect(v.offersRelight(), b).toBe(false);
+      expect(v.relight(), b).toBe('held');
     }
-    block = 'gold';
-    expect(v.offersRelight()).toBe(true);
+    block = null;
+    expect(v.relight()).toBeNull();
+  });
+
+  test('(Lighthouses 10) travel: at once to where she is sent, stopped, her hull clear; refused where no water is, or the boat unmended', () => {
+    const { v, w } = boatIn(7);
+    const b = w.plan.finds.find((f) => f.id === 'beacon')!;
+    expect(v.travel({ x: b.x + 0.5, z: b.z + 0.5, heading: 90 })).toBe(true); // on the rock: laid in the nearest clear water
+    expect(Math.hypot(v.boat.x - b.x, v.boat.z - b.z)).toBeLessThan(20);
+    expect(v.boat.speed).toBe(0);
+    expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
+    const was = { x: v.boat.x, z: v.boat.z };
+    expect(v.travel({ x: Number.NaN, z: 1, heading: 0 })).toBe(false);
+    expect({ x: v.boat.x, z: v.boat.z }).toEqual(was);
+    expect(boatIn(7, fakeRules(false)).v.travel({ x: b.x, z: b.z, heading: 0 })).toBe(false);
   });
 
   test('(Sea 35) leaving the helm anywhere, by her berth too, she glides to a stop where she is and lies there; E Moor by her berth brings her in', () => {
@@ -621,7 +594,7 @@ describe('she moors at her own berth (Sea 12)', () => {
   };
   /** Poses afloat whose middle lies within reach of this find, nearest it first (or nearest home's berth), kept by `keep`. */
   function posesBy(seed: number, id: string, keep: (p: Pose, v: Voyage) => boolean, byBerth = false): Pose[] {
-    const { v, w } = boatIn(seed, fakeRules(), undefined, undefined, wreckOf(seed));
+    const { v, w } = boatIn(seed, fakeRules(), undefined, wreckOf(seed));
     const f = w.plan.finds.find((x) => x.id === id)!;
     const out: (Pose & { d: number })[] = [];
     for (let dz = -FIND_REACH; dz <= FIND_REACH; dz += 0.5) {
@@ -636,7 +609,7 @@ describe('she moors at her own berth (Sea 12)', () => {
   }
   /** (Sea 35) She is moored from this pose (E Moor; `leave`: Escape instead): whether she comes in, and whether she lies at home's berth when she has. */
   function leaveAt(seed: number, p: Pose, rules = fakeRules(), leave = false): { reached: string | null; mooring: boolean; atBerth: boolean } {
-    const { v } = boatIn(seed, rules, p, undefined, wreckOf(seed));
+    const { v } = boatIn(seed, rules, p, wreckOf(seed));
     v.takeHelm(true);
     const reached = v.reached?.id ?? null;
     if (leave || !v.moor()) v.takeHelm(false);
@@ -673,7 +646,7 @@ describe('she moors at her own berth (Sea 12)', () => {
       for (const f of w.plan.finds.filter((x) => x.kind === 'wreck' || x.kind === 'fragment')) {
         const ps = posesBy(seed, f.id, (p, v) => Math.hypot(p.x - v.berth.x, p.z - v.berth.z) > BERTH_REACH + 2);
         const p = ps.find((q) => {
-          const { v } = boatIn(seed, fakeRules(), q, undefined, wreckOf(seed));
+          const { v } = boatIn(seed, fakeRules(), q, wreckOf(seed));
           v.takeHelm(true);
           return v.reached?.id === f.id && v.landing() !== null;
         });
@@ -694,10 +667,10 @@ describe('she moors at her own berth (Sea 12)', () => {
   });
 
   test('an old save (her pose alone, rules that know only seen and relit) loads beside the bottle where it was; E Moor brings her in to her berth', () => {
-    const { v: probe } = boatIn(7, fakeRules(), undefined, undefined, WRECK7);
+    const { v: probe } = boatIn(7, fakeRules(), undefined, WRECK7);
     const at = posesBy(7, 'fragment', (p) => Math.hypot(p.x - probe.berth.x, p.z - probe.berth.z) < BERTH_REACH, true)[0]!;
     const old = JSON.parse(JSON.stringify({ x: at.x, z: at.z, heading: at.heading }));
-    const { v } = boatIn(7, fakeRules(), old, undefined, WRECK7);
+    const { v } = boatIn(7, fakeRules(), old, WRECK7);
     expect(v.boat.x).toBeCloseTo(at.x, 5);
     v.takeHelm(true);
     expect(v.moor()).not.toBeNull();

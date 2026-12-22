@@ -9,7 +9,7 @@ const all = Object.fromEntries(LANGS.map((l) => [l, Object.assign({}, ...found.m
 const said = (e: Entry | undefined): string => (typeof e === 'string' ? e : Object.values(e ?? {}).join(' '));
 const details = (e: Entry | undefined): string => [...new Set([...said(e).matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join();
 
-/** Never drawn on a coarse pointer: the helm's line of keys (../../ui/lights/phone, sea/touch) and the hover card. */
+/** Never drawn on a coarse pointer: the helm's line of keys (../../ui/lights/phone, sea/touch) and the hover card; the sound room is a workbench page (Look 05). */
 const MOUSE_ONLY = new Set(['gun.keys', 'gun.keys-unarmed', 'target.keys', 'mortar.keys', 'dock.hover']);
 
 /** A key, a click or a mouse, in each language. */
@@ -38,7 +38,7 @@ test('each line said for a finger stands for a line there is, with its details',
 
 test.each(LANGS)('no line said on a phone names a key, a click or a mouse (%s)', (l) => {
   const left = Object.keys(all[l]!)
-    .filter((k) => !MOUSE_ONLY.has(k) && !k.startsWith('tap.'))
+    .filter((k) => !MOUSE_ONLY.has(k) && !k.startsWith('tap.') && !k.startsWith('sound-room.'))
     .filter((k) => KEY[l]!.test(said(finger[l][k] ?? all[l]![k])))
     .map((k) => `${k}: ${said(finger[l][k] ?? all[l]![k])}`);
   expect(left).toEqual([]);

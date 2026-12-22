@@ -42,7 +42,7 @@ export interface ActTarget {
 /** What an act is handed: the rules, the boat, the finds, and the town's hands. */
 export interface ActWorld {
   empire: Empire;
-  voyage: Pick<Voyage, 'boat' | 'craft' | 'reached' | 'offersRelight' | 'relight' | 'relighting'>;
+  voyage: Pick<Voyage, 'boat' | 'craft' | 'reached' | 'offersRelight' | 'relight'>;
   /** The world's finds. */
   finds: readonly Find[];
   /** What has become of a find. */

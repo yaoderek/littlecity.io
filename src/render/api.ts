@@ -208,6 +208,13 @@ export interface TownView {
    */
   prepareEye?(): Promise<void>;
   /**
+   * Added by the lights (Lighthouses 10). The eye is about to be shown a far place: its silhouettes, `reach` columns
+   * round (x, z), are built now by the workers, and kept a while, so it stands whole as it is seen.
+   */
+  expectAt?(x: number, z: number, reach: number): void;
+  /** The place `expectAt` was told of, for that while; null: none (its shapes are worked out first: src/app/main.ts). */
+  expecting?(): { x: number; z: number } | null;
+  /**
    * Gets the held piece's ghost ready ahead of time (its two shaders compiled), so the first hover
    * does not stall a frame. Call when the page is idle; harmless twice.
    */

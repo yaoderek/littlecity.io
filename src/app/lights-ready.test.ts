@@ -129,13 +129,12 @@ describe('prepared scenes', () => {
     expect(f.seen.some((id) => boot.plan.finds.find((x) => x.id === id)?.kind === 'wreck' && !f.salvaged.includes(id))).toBe(true);
   });
 
-  test('beacon: the boat lies off the dead beacon, Relight offered, the gold to pay', () => {
+  test('beacon: the boat lies off the dead beacon, "Light it" offered', () => {
     const boot = scene('beacon');
     const { run, e } = open(boot);
     expect(e.chapter).toBe(3);
     const beacon = boot.plan.finds.find((x) => x.kind === 'beacon')!;
     expect(e.finds().seen).toContain(beacon.id);
-    expect(e.gold).toBeGreaterThanOrEqual(e.beaconPrice);
     const v = boot.state.voyage as { x: number; z: number };
     expect(Math.hypot(v.x - beacon.x - 0.5, v.z - beacon.z - 0.5)).toBeLessThan(FIND_REACH);
     const voyage = createVoyage({ plan: boot.plan, height: boot.terrain.height, material: boot.terrain.material, atSea: [], field: run.field, rules: e, saved: v });

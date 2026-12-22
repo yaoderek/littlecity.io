@@ -30,7 +30,7 @@ export function homeBerth(st: Stage, seed: number): Mooring {
   return berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
 }
 
-/** The lighthouse the chain points to next (the lowest number still dead), where the scenes turn her bow. */
+/** The light that is the goal now, where the scenes turn her bow. */
 export function nearestBeacon(st: Stage): { id: string; x: number; z: number } | null {
   return st.e.nextLighthouse();
 }

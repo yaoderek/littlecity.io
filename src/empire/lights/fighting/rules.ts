@@ -13,11 +13,9 @@ import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
 import { isWorlds } from '../shared/own';
 import { dropUpgrades } from '../sea/upgrades';
+import { powerOf } from '../lighthouses/powers';
 import { dropGear } from '../sea/gear';
 import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
-
-/** A claimed stone is broken (only the Big One breaks one): Lighthouse 9 asks it of its sealed cap. */
-export { broken } from '@/life/lights/fighting/powers/powers';
 
 /** Fighting's own bag of the save (`s.content['@fighting']`, raids.ts): whether a raid has burnt anything yet (the end line's Mend hint), the raids' kinds. */
 export { FIGHTING_BAG };
@@ -126,7 +124,7 @@ export function installFighting(ctx: Ctx): void {
     if (seenOff) r.answered = true;
     else r.owed = true;
     r.under = null;
-    r.nextAt = s.played + RAID.every;
+    r.nextAt = s.played + RAID.every * (powerOf(s, 'guard') ?? 1); // (Lighthouses 10: the Colossus keeps them off)
     emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
     ctx.checkChapter();
     emit('changed', null);

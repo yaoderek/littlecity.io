@@ -1,22 +1,14 @@
-// Relight: any dead lighthouse of the chain she lies off (a fort's is won by beating its nation, not bought:
-// it is no target here). The word is the act, that lighthouse's name and its own price ("Relight Wreckers' Rock
-// · 1,200 gold": the chain's lines, src/life/lights/lighthouses/chain.ts). E with the gold lights it at once
-// (Slice 01: the rules take the gold at the press and the lamp catches); without it, "Need N gold".
+// Light it: any dark light she lies off whose place is won (a fort's is won by beating its nation: no target here).
+// "Light it", E does it, free: the lamp catches at once (../../lighthouses/lighting.show.ts is the moment). A place
+// still held is no target: its guard is what she sees there; nor is the Fallen Tower while its lantern is still in the air.
 
-import { t } from '@/i18n';
-import { relightTakes, relightWord } from '@/life/lights/lighthouses/chain';
+import { contentOf } from '@/empire/lights/shared/content';
+import lines from '@/life/lights/lighthouses/chain.lines';
+import fallenTower from '@/life/lights/lighthouses/fallen-tower/fallen-tower.rules';
 import { FIND_REACH } from '@/world/big/finds';
-import { defineAct, type ActWorld } from './act';
+import { defineAct } from './act';
 
-/** What relighting this one costs: its own price in the chain, else the next one's. */
-export const priceOf = (w: Pick<ActWorld, 'empire'>, id: string): number => w.empire.lighthousePrice(id)?.gold ?? w.empire.beaconPrice;
-
-const blocksNot = (w: Pick<ActWorld, 'empire'>, id: string): boolean => {
-  const block = w.empire.relightBlock(id);
-  return block === null || block === 'gold';
-};
-
-/** The forts' lighthouses of each world (they never change). */
+/** The forts' lights of each world (they never change). */
 const fortsOf = new WeakMap<object, Set<string>>();
 
 export default defineAct({
@@ -24,18 +16,12 @@ export default defineAct({
   targets(w) {
     let forts = fortsOf.get(w.empire);
     if (!forts) fortsOf.set(w.empire, (forts = new Set(w.empire.lighthouses().filter((l) => l.kind === 'fort').map((l) => l.id))));
+    const fallen = contentOf(w.empire, fallenTower), rising = fallen?.flying() ? fallen.place?.id : null;
     return w.finds
-      // What the chain will not do now is no target (as the voyage's `offersRelight`): a guarded light whose guards
-      // still stand. Short of gold it is one (the price shows, and E says what it needs).
-      .filter((f) => f.kind === 'beacon' && !forts.has(f.id) && w.status(f.id).found && !w.status(f.id).done && blocksNot(w, f.id))
+      .filter((f) => f.kind === 'beacon' && f.id !== rising && !forts.has(f.id) && w.status(f.id).found && !w.status(f.id).done && !w.empire.relightBlock(f.id))
       .map((f) => ({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, reach: FIND_REACH, r: 1.7 }));
   },
-  word: (w, target) => relightWord(w.empire, target.id, priceOf(w, target.id)) ?? t('Relight · {gold} gold', { gold: priceOf(w, target.id) }),
-  can: (w, target) => w.voyage.reached?.id === target.id && w.voyage.offersRelight() && w.empire.gold >= priceOf(w, target.id),
-  do(w, target) {
-    if (w.voyage.reached?.id !== target.id) return false;
-    const why = w.voyage.relight();
-    if (why === 'gold') w.tell(relightTakes(w.empire, target.id, priceOf(w, target.id)) ?? t('Relighting the beacon takes {gold} gold', { gold: priceOf(w, target.id) }));
-    return why === null;
-  },
+  word: () => lines.line('chain.light'),
+  can: (w, target) => w.voyage.reached?.id === target.id && w.voyage.offersRelight(),
+  do: (w, target) => w.voyage.reached?.id === target.id && w.voyage.relight() === null,
 });

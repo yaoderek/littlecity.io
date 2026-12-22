@@ -14,6 +14,7 @@
 // left exactly as it was.
 
 import type { CellKey } from '@/core/grid';
+import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import powers from '@/life/lights/fighting/powers/powers.rules';
@@ -105,6 +106,9 @@ export default defineSystem<State>({
     if (!st.empire) return;
     // Paid mending goes on whatever the Free build's Rebuild switch says (Empire has no such switch).
     mischiefOf(ctx.stage).rebuild = true;
+    // (Lighthouses 10) The Sea Wall's light: her town's cannons load in a share of the time.
+    const share = (st.empire as Partial<Pick<Empire, 'lightPower'>>).lightPower?.('walls') ?? 1;
+    if (share < 1) for (const g of st.battery?.guns.values() ?? []) g.reload = Math.max(0, g.reload - dt * (1 / share - 1));
     st.battery?.step(dt, raidsOf(ctx.stage).board);
   },
   dispose(st) {

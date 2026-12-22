@@ -37,6 +37,11 @@ const ART: Record<string, string> = {
     `<path d="M13.4 36 L34.8 35.8 L35.6 40.8 L12.6 41 Z" fill="${IRON}"/>` +
     `<path d="M24 32.6 Q19.4 29.6 24.2 23 Q28.8 29.4 24 32.6 Z" fill="#f4803c" ${thin}/>` +
     `<path d="M9.4 25.4 L4.8 24 M9.6 30.8 L5.4 32.6 M38.8 25.2 L43.4 23.8 M38.6 30.6 L42.8 32.4"/>`,
+  // A tower's drum swung up onto its stump (the Fallen Tower).
+  raise:
+    `<path d="M12.6 41.6 L14 29.4 L33.8 29.2 L35.4 41.4 Z" fill="${WHITE}"/><path ${thin} d="M13.4 35.4 L34.6 35.2 M20.6 35.4 L20.4 41.4 M27.8 29.4 L28 35.2"/>` +
+    `<path d="M12.4 19.8 L15.8 6.6 L33.6 11.2 L30.6 24.4 Z" fill="${RED}"/><path d="M14 13.6 L32.2 18.2" stroke="${WHITE}" stroke-width="3.4"/>` +
+    `<path d="M40.6 32.6 L40.8 17.6 M36.8 21.8 L40.8 17 L44.6 21.6"/>`,
   // An anchor.
   moor:
     `<circle cx="24.2" cy="9.6" r="3.9" fill="${WHITE}"/><path stroke-width="3" d="M24.2 13.8 L24 39.6 M16.4 19.6 L32 19.4"/>` +

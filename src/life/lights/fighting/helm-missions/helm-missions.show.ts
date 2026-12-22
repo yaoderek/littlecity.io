@@ -12,7 +12,7 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { seaOf } from '@/life/lights/sea/show';
 import { todosOf, type TodoLine } from '@/life/lights/todo';
 import { townStepDone, townTodo } from '@/life/lights/towns/town-step';
-import { appView } from '@/life/lights/view';
+import { mapK } from '@/life/lights/view';
 import lines from './helm-missions.lines';
 import './helm-missions.css';
 
@@ -36,7 +36,6 @@ const TICKED_MS = 1800;
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
-const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
 
 function make(st: State, layer: HTMLElement): void {
   const el = document.createElement('div');

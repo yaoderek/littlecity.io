@@ -1,127 +1,99 @@
-// (Neighbours 09b) The Missions always name the next lighthouse: from chapter 4 one line for the chain's next ("Relight
-// Firstlight: 400 gold"), ticked when it is lit and the next comes; what guards it under it; never a name for one unknown
-// under the mist; the Great Lighthouse's line after the ten; and an old save reads its chain and lists it.
+// (Lighthouses 10) The Missions' one goal line: the nearest light still dark ("Light Firstlight") and what holds it,
+// ticked when it is lit and the next comes; the Great one once it is awake; and an old save lists it.
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type Empire, type Find } from '@/empire/lights-api';
-import { defineRules, type ContentRules } from '@/empire/lights/shared/content';
-import { CHAIN } from '@/empire/lights/lighthouses/tuning';
+import { defineRules } from '@/empire/lights/shared/content';
 import { addLines } from '@/i18n';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
+import rockLines from '@/life/lights/lighthouses/wreckers-rock/wreckers-rock.lines';
 import lightLines from './next-light.lines';
 import { lightDone, lightTodo, litLights, nextLight } from './next-light';
 import { factsAt, STEPS, type Facts } from './steps';
 import { lightStops, todoDone, todoRows } from './todo';
 
-addLines(chainLines.byLang);
-addLines(lightLines.byLang);
+for (const l of [chainLines, rockLines, lightLines]) addLines(l.byLang);
 
-/** The ten and the Great one, as beacon finds (the chain with no world: `beacon` is 1, `beacon-<n>` is n). */
+/** The near sea's three and the Great one, as beacon finds (`beacon` is 1, `beacon-<n>` is n). */
 const FINDS: Find[] = [
   { id: 'beacon', kind: 'beacon', x: 100, z: 100, landmass: 1 },
-  ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n): Find => ({ id: `beacon-${n}`, kind: 'beacon', x: 100 + n * 30, z: 100, landmass: 1 })),
+  { id: 'beacon-3', kind: 'beacon', x: 130, z: 100, landmass: 1 },
+  { id: 'beacon-4', kind: 'beacon', x: 200, z: 100, landmass: 1 },
   { id: 'great', kind: 'beacon', x: 500, z: 300, landmass: 1 },
 ];
-
-/** Number 4 guarded by a ship of its own (Wreckers' Rock's number): its guard is `spy.guarded`. */
-function guarded() {
-  const spy = { guarded: true };
-  const rules = defineRules<object>({
-    name: 'test-guard',
-    read: () => ({}),
-    install({ ctx }) {
-      ctx.claimLighthouse({ n: 4, name: 'test-guard', ready: () => !spy.guarded, gift: () => {} });
-      return {};
-    },
-  });
-  return { rules, spy };
-}
+const held = { rock: true };
+const guard = defineRules<object>({
+  name: 'test-guard',
+  read: () => ({}),
+  install({ ctx }) {
+    ctx.claimLighthouse({ n: 4, name: 'test-guard', won: () => !held.rock });
+    return {};
+  },
+});
 
 const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-/** Chapter `chapter`, the boat mended, the finds `seen` seen, `gold`. */
-function game(o: { chapter?: number; gold?: number; seen?: readonly string[]; relit?: readonly string[]; content?: readonly ContentRules[]; snap?: Record<string, unknown> } = {}): Empire {
-  const relit = (o.relit ?? []).map((id) => FINDS.find((f) => f.id === id)!).map((f) => ({ id: f.id, x: f.x, z: f.z }));
-  const e = createEmpire(1, { ...(o.snap ?? base), chapter: o.chapter ?? 4, gold: o.gold ?? 50_000, boatRepaired: true, seen: [...(o.seen ?? FINDS.map((f) => f.id))], relit }, 0, o.content ?? []);
+/** Chapter `chapter`, the boat mended, no gold, `relit` lit. */
+function game(o: { chapter?: number; relit?: readonly string[]; snap?: Record<string, unknown> } = {}): Empire {
+  const relit = FINDS.filter((f) => o.relit?.includes(f.id)).map((f) => ({ id: f.id, x: f.x, z: f.z }));
+  const e = createEmpire(1, { ...(o.snap ?? base), chapter: o.chapter ?? 4, gold: 0, boatRepaired: true, seen: FINDS.map((f) => f.id), relit }, 0, [guard]);
+  e.setFire(90, 100);
   e.setFinds(FINDS);
   return e;
 }
 /** The guide's facts for this game (as ./index.ts reads them). */
 const facts = (e: Empire, o: Partial<Facts> = {}): Facts => factsAt({ chapter: e.chapter, boat: { repaired: true, cost: 20, pier: true }, yards: 1, ships: 1, seen: new Set(['helm', 'sailed']), light: nextLight(e), lit: litLights(e), ...o });
 
-describe('the next lighthouse in the Missions', () => {
-  test('from chapter 4: "Relight Firstlight: 400 gold", its price, in the first fold; none before', () => {
+describe('the goal line', () => {
+  test('from chapter 4, or once she has lit one: "Light Firstlight", no price, in the first fold', () => {
     expect(nextLight(game({ chapter: 3 }))).toBeNull();
+    expect(nextLight(game({ chapter: 3, relit: ['beacon'] }))?.text).toBe('Light The Fallen Tower');
     const e = game();
-    const l = nextLight(e)!;
-    expect(l).toMatchObject({ id: 'next-light-1', n: 1, act: 'relight', gold: CHAIN.gold[0], block: null, at: { x: 100, z: 100 } });
-    expect(l.text).toBe('Relight Firstlight: 400 gold');
-    expect(l.hint).toBe('Sail to it and press E.');
+    expect(nextLight(e)).toMatchObject({ id: 'next-light-1', n: 1, at: { x: 100, z: 100 }, text: 'Light Firstlight', hint: lightLines.byLang.en['next-light.sail'] });
     const f = facts(e);
-    const stop = lightStops(f)[0]!;
-    expect(stop.cost?.(f)).toEqual({ gold: 400 });
-    expect(stop.picture(f)).toEqual({ icon: 'lighthouse' });
     const rows = todoRows(f);
     expect(rows.length).toBeLessThanOrEqual(3);
-    // Ashore its price is the line's own coin beside it.
-    expect(rows.at(-1)).toMatchObject({ id: 'next-light-1', text: 'Relight Firstlight', cost: { gold: 400 } });
-    // A tap on it: how, and the hand on the lighthouse, else her boat.
+    expect(rows.at(-1)).toMatchObject({ id: 'next-light-1', text: 'Light Firstlight', cost: null, picture: { icon: 'lighthouse' } });
+    // A tap on it: how, and the hand on the light, else her boat.
     const step = STEPS.find((s) => s.id === 'light')!;
-    expect(step.text(f)).toBe('Take the helm, sail to Firstlight and press E to relight it.');
+    expect(step.text(f)).toContain('Firstlight');
     expect(step.point!(f)).toEqual([{ world: 'light' }, { world: 'boat' }]);
     // At the helm the same line, its hint under it, kept among the three.
-    expect(lightTodo(e)).toMatchObject({ id: 'next-light-1', text: 'Relight Firstlight: 400 gold', hint: 'Sail to it and press E.', keep: true, at: { x: 100, z: 100 } });
+    expect(lightTodo(e)).toMatchObject({ id: 'next-light-1', text: 'Light Firstlight', keep: true, at: { x: 100, z: 100 } });
   });
 
   test('lit: the line is done (ticked as it leaves) and the next one comes', () => {
     const e = game();
     const helm = lightTodo(e)!;
     expect(helm.isDone!()).toBe(false);
-    expect(todoDone(facts(e), 'next-light-1')).toBe(false);
     expect(e.relight('beacon')).not.toBeNull();
     const f = facts(e);
-    expect(f.light).toMatchObject({ id: 'next-light-2', text: 'Relight The Dry Lamp: 600 gold' });
+    expect(f.light).toMatchObject({ id: 'next-light-3', text: 'Light The Fallen Tower' });
     expect(todoRows(f).some((r) => r.id === 'next-light-1')).toBe(false);
-    expect(todoDone(f, 'next-light-1')).toBe(true);
-    expect(todoDone(f, 'next-light-2')).toBe(false);
-    expect(helm.isDone!()).toBe(true);
+    expect([todoDone(f, 'next-light-1'), todoDone(f, 'next-light-3'), helm.isDone!()]).toEqual([true, false, true]);
     expect(lightDone('town-hale:hail', f.lit)).toBeNull();
   });
 
-  test('what stands in the way, in plain words: its guard, then the gold still wanted', () => {
-    const { rules, spy } = guarded();
-    const e = game({ relit: ['beacon', 'beacon-2', 'beacon-3'], content: [rules], gold: 1000 });
-    expect(nextLight(e)).toMatchObject({ n: 4, act: 'relight', block: 'guarded', hint: 'Their ship guards it: beat it first.' });
-    expect(STEPS.find((s) => s.id === 'light')!.text(facts(e))).toBe('Their ship guards it: beat it first.');
-    spy.guarded = false;
-    expect(nextLight(e)).toMatchObject({ block: 'gold', hint: 'Needs 200 more gold.' });
-    expect(nextLight(game({ relit: ['beacon', 'beacon-2', 'beacon-3'], content: [guarded().rules], gold: 0 }))?.block).toBe('guarded');
+  test('what holds it, in plain words, till its place is won', () => {
+    held.rock = true;
+    const e = game({ relit: ['beacon', 'beacon-3'] });
+    expect(nextLight(e)).toMatchObject({ n: 4, hint: 'Their ship guards it', how: 'Their ship guards it' });
+    held.rock = false;
+    expect(nextLight(e)!.hint).toBe(lightLines.byLang.en['next-light.sail']);
+    held.rock = true;
   });
 
-  test('never names one unknown under the mist: "Find the next lighthouse", the tap on her boat', () => {
-    const e = game({ seen: [] });
-    const l = nextLight(e)!;
-    expect(l).toMatchObject({ id: 'next-light-1', act: 'seek', at: null, text: 'Find the next lighthouse' });
-    expect(l.text).not.toContain('Firstlight');
-    expect(l.hint).not.toContain('Firstlight');
-    expect(STEPS.find((s) => s.id === 'light')!.point!(facts(e))).toEqual([{ world: 'boat' }]);
-    expect(lightStops(facts(e))[0]!.cost).toBeUndefined();
+  test('all it asks lit: the Great one; that lit too, no line', () => {
+    const near = ['beacon', 'beacon-3', 'beacon-4'];
+    expect(nextLight(game({ relit: near }))).toMatchObject({ id: 'next-light-11', n: 11, text: 'Light The Great Lighthouse', at: { x: 500, z: 300 } });
+    const all = game({ relit: [...near, 'great'] });
+    expect(nextLight(all)).toBeNull();
+    expect(todoDone(facts(all), 'next-light-11')).toBe(true);
   });
 
-  test('all ten lit: the Great Lighthouse\'s line (asleep while another light of the chart is dark, "Find" while unseen); all lit, none', () => {
-    const ten = FINDS.filter((f) => f.id !== 'great').map((f) => f.id);
-    const e = game({ relit: ten });
-    expect(nextLight(e)).toMatchObject({ id: 'next-light-11', n: 11, act: 'relight', text: 'Relight The Great Lighthouse: 8,000 gold' });
-    // Unseen, the Great one is still named (its ten beams meet on it): "Find" it.
-    expect(nextLight(game({ relit: ten, seen: ten }))).toMatchObject({ act: 'find', text: 'Find The Great Lighthouse', hint: 'Marked on the map: sail toward it.', at: { x: 500, z: 300 } });
-    expect(nextLight(game({ relit: [...ten, 'great'] }))).toBeNull();
-    expect(todoDone(facts(game({ relit: [...ten, 'great'] })), 'next-light-11')).toBe(true);
-  });
-
-  test('an old save (no chain bag, no guide facts for it) loads and lists the line; a broken empire gives none', () => {
-    const snap = { ...base } as Record<string, unknown>;
+  test('an old save (no chain bag) loads and lists the line; a broken empire gives none', () => {
+    const snap = { ...base };
     delete snap.chain;
-    const e = game({ snap });
-    expect(nextLight(e)?.text).toBe('Relight Firstlight: 400 gold');
-    expect(nextLight({ chapter: 4, gold: 0, nextLighthouse: () => { throw new Error('x'); } } as never)).toBeNull();
+    expect(nextLight(game({ snap }))?.text).toBe('Light Firstlight');
+    expect(nextLight({ chapter: 4, nextLighthouse: () => { throw new Error('x'); } } as never)).toBeNull();
     expect(lightStops(factsAt({ chapter: 4 }))).toEqual([]);
     expect(todoDone(factsAt({ chapter: 4 }), 'next-light-3')).toBe(false);
   });

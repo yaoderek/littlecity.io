@@ -39,7 +39,6 @@ function rulesOf(e: Empire, ships: { id: number; kind: 'cog' | 'galleon' | 'skif
     get boat() {
       return e.boat;
     },
-    beaconPrice: 900,
     found: () => false,
     relight: (): Light | null => null,
     finds: () => ({ seen: [], relit: [] }),

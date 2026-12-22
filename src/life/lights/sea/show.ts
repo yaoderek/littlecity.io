@@ -4,6 +4,7 @@
 // and every scenario never have one, so nothing of the sea is drawn there.
 
 import type { LifeStage } from '@/life/api';
+import type { HelmLight } from '@/empire/jobs/helm';
 import type { Voyage } from '@/empire/voyage/voyage';
 
 export interface WreckPose {
@@ -17,6 +18,9 @@ export interface WreckPose {
   afloat?: boolean;
 }
 
+/** A light as the helm's eye is drawn back to it (../lighthouses/lighting.show.ts; src/empire/jobs/helm.ts `showLight`). */
+export type LightShown = HelmLight;
+
 export interface SeaShow {
   voyage: Voyage;
   /** Where the wreck lay on the beach (src/life/lights/beach.ts): the mended boat is launched from there. */
@@ -29,8 +33,13 @@ export interface SeaShow {
   seen?: (x: number, z: number) => boolean;
   /** Her masthead lamp lit (she is mended). Left out: lit. */
   lit?: boolean;
-  /** The landings of the relit lighthouses and the pennant planted at each (`pennant`: 0 not yet, rising to 1 planted; ./landfall.show.ts). */
-  landings?: { id: string; x: number; y: number; z: number; yaw: number; pennant: number }[];
+  /** (Lighthouses 10) The helm's eye drawn back once to a lighthouse as it is lit, and back to her (null: back now). False: no helm now. */
+  showLight?(light: LightShown | null): boolean;
+  /**
+   * (Lighthouses 10, the Fallen Tower's power) At once to a lit light: may she (`go` false), or she does. 'ok'; 'fight':
+   * not in a fight; null: not to that one, or not her power yet.
+   */
+  travel?(id: string, go: boolean): 'ok' | 'fight' | null;
   /** Each lighthouse's landing in sight (order 04): steps down into the water and a ring bolt, where to lie. `yaw`: the way the steps go down. */
   steps?: { x: number; y: number; z: number; yaw: number }[];
   /**

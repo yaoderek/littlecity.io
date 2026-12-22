@@ -1,31 +1,30 @@
 // Wreckers' Rock's prepared scenes. WRITTEN into the save the scene starts from, never fought or paid for.
 //
-// `?empire=new&ready=wreckers-rock` (open it with `&at=dusk`): chapter 4 (from the trader's scene), 1 to 3 lit,
-// 2,000 gold, the first boat fitted with her gun and lying FAR columns off number 4 on the side of home's fire,
+// `?empire=new&ready=light-duel` (and `&at=dusk`): chapter 4 (from the trader's scene), Firstlight and the Fallen
+// Tower lit, the first boat fitted with her gun and lying FAR columns off number 4 on the side of home's fire,
 // her bow to it, the helm taken. Their ship holds off the rock on her side of it (07b), out of its reach of her; the false light
 // swings on the rocks. Sail in: within its reach it comes out and the duel is on.
 //
-// `?empire=new&ready=wreckers-rock-won`: the same, their ship beaten (struck, lying in the lee to be taken), the
-// false light out and the huts empty, and the boat lying off the tower (`lieOff`): "Relight Wreckers' Rock · 1,200
-// gold". Relit, their hoard comes down to her deck.
+// `?empire=new&ready=light-duel-won`: the same, their ship beaten (struck, lying in the lee to be taken), the
+// false light out and the huts empty, and the boat lying off the tower (`lieOff`): "Light it". Lit, their
+// hoard comes down to her deck.
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { headingOf, hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { SLOOP } from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import { lieOff } from '../firstlight/firstlight.scene';
+import { lieOff } from '../scenes';
 import { HOLDS, HOME, leeOf, N, SHIP } from './wreckers-rock.rules';
 
-/** Columns off the tower she lies in the first scene (out of their ship's reach), and her gold. */
+/** Columns off the tower she lies in the first scene (out of their ship's reach). */
 export const FAR = 20;
-export const GOLD = 2000;
 
 type Look = SceneKit['look'];
 
 /** The save set up (lying off, her gun fitted), their ship laid in the lee: struck if `beaten`. Returned: the look, the tower and the lee. */
 export function setUp(kit: SceneKit, beaten: boolean): { look: Look; tower: { x: number; z: number }; lee: { x: number; z: number } } | null {
-  const look = lieOff(kit, { n: N, gold: GOLD, lit: [1, 2, 3] });
+  const look = lieOff(kit, { n: N, lit: [1, 3] });
   const { st } = kit;
   const me = st.e.lighthouses().find((l) => l.n === N);
   if (!me) return null;
@@ -68,9 +67,9 @@ export function farOff(solid: Parameters<typeof hullFits>[0], tower: { x: number
 }
 
 export default defineScene({
-  id: 'wreckers-rock',
-  name: "Wreckers' Rock",
-  sees: "The first boat with her gun fitted, 20 columns off Wreckers' Rock (number 4) at dusk with 2,000 gold, 1 to 3 lit, the helm taken. The wreckers' false light swings red on the rocks over two broken hulls, their huts lit behind; their sloop holds in the rock's lee. Sail in: within its reach it comes out to fight. Beat it, and the lighthouse is yours for 1,200 gold.",
+  id: 'light-duel',
+  name: "Light 3: Wreckers' Rock",
+  sees: "The first boat with her gun fitted, 20 columns off Wreckers' Rock, the helm taken. The wreckers' false light swings red on the rocks over two broken hulls, their huts lit behind; their sloop holds in the rock's lee. Sail in: within its reach it comes out to fight. Beat it, and the light is hers to light.",
   from: 'trader',
   make(kit) {
     const set = setUp(kit, false);

@@ -20,7 +20,7 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { lighthouseName, nameOf } from '@/life/lights/lighthouses/chain';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import { appView } from '@/life/lights/view';
+import { appView, mapK } from '@/life/lights/view';
 import { momentOf } from '@/life/lights/sound/hooks';
 import { t } from '@/i18n';
 import places from '@/empire/lights/places/places.rules';
@@ -233,7 +233,7 @@ export default defineSystem<State>({
       if (title) say(st.stage, title);
       momentOf(st.stage, 'won');
     }
-    const k = (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
+    const k = mapK();
     if (k > 0.02 && c.won().length) drawWash(st, e, c.won(), Math.min(1, k));
     else clearWash(st);
   },

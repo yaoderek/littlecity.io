@@ -648,6 +648,15 @@ ${STORM_UNDER}
   // as before, and never stops another from drawing. Puffs and beams keep their depth.
   gl_FragDepth = pat == 28 && vParams.w > 0.0 ? 1.0 : gl_FragCoord.z;
 #endif
+#if defined(LIGHT_MIST) && defined(PERSP)
+  // (Lighthouses 10) A lit lighthouse's beam and its lamp's glow leave no depth either: the glow's round would cut the
+  // beam off behind it, and the shaft's near wall hide its far one in patches.
+#if defined(REVZ)
+  gl_FragDepth = pat != 28 && vParams.z < -0.5 ? 0.0 : gl_FragCoord.z;
+#else
+  gl_FragDepth = pat != 28 && vParams.z < -0.5 ? 1.0 : gl_FragCoord.z;
+#endif
+#endif
   vec3 vn = normalize(vVN);
   if (pat == 28) {
     // Mist (smoke, cloud): a watercolour wash, thick where the puff faces you and thinning to
@@ -761,6 +770,28 @@ ${STORM_UNDER}
     oColor = vec4(uStar * a, 0.0);
   }
 #ifdef LIGHT_MIST
+  // (Lighthouses 10) An empire's lit lighthouse is seen from very far, by day too, over the mist: param c < -0.5 its
+  // beam, a warm wash of light by day (light alone cannot show on a bright page) and light by night; c < -1.5 the
+  // lamp's round glow, turned to the eye.
+  if (pat != 28 && vParams.z < -0.5) {
+    float k = max(vParams.x, 0.0), e = clamp(1.0 - vEdge, 0.0, 1.0);
+    vec3 warm = mix(vec3(1.0, 0.83, 0.47), vec3(1.0, 0.95, 0.78), e * e);
+    if (vParams.z < -1.5) {
+      float halo = e * e * 0.55, core = smoothstep(0.62, 0.95, e);
+      float a = min(0.95, (halo + core) * k);
+      oColor = vec4(warm * a, a * mix(1.0, 0.45, uGlow));
+    } else {
+      // Soft at its sides (its walls thin where they turn away), long, dying toward its tip.
+      float a = pow(e, mix(0.6, 1.15, uGlow)) * smoothstep(0.0, mix(0.32, 0.7, uGlow), abs(vn.z)) * k;
+      a *= smoothstep(0.3, 2.4, length(vW.xz - vOrigin.xz));
+      // (Both its walls are drawn: each is half of it.)
+      // By day it is painted, a pale bright yellow the page and the sea are both darker than; by night it is light.
+      a = min(a, 1.4);
+      vec3 day = mix(vec3(1.0, 0.94, 0.6), vec3(1.0, 0.98, 0.78), e);
+      oColor = vec4(mix(day * 0.66, warm * 0.2, uGlow) * a, a * mix(0.66, 0.035, uGlow));
+    }
+  }
+  else
   // The Lights: what is drawn over the finished page (smoke, beams, spray) is gone into the mist with the rest,
   // but for a survivor town's smoke told of over the mist (Towns, Stage 3: a mist wash with param c < -0.5).
   if (pat == 28 && vParams.z < -1.5) {

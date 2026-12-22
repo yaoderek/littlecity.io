@@ -10,6 +10,5 @@ export default definePower({
   lasts: 0,
   foe: UNTOUCHED,
   own: { ...UNTOUCHED, ruins: 0 },
-  breaks: 0,
   raid: true,
 });

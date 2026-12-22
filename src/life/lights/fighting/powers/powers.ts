@@ -3,9 +3,7 @@
 //
 // Saved: the raid's powers (`raid: true`, today's lightning, bomb and Big One) are held and counted where they always
 // were (`s.powers`, `s.powersBought`), so an old save means the same; every other power in Fighting's bag
-// `s.content['@powers']`, with the fogs on the water, the stones broken and the longships made late.
-// Claimed stone (`ctx.claimStone(id, where)`, put on the context by installPowers) is broken only by a power whose
-// `breaks` reaches it (the Big One); `broken(ctx, id)` answers. A fog is a veil (foes.ts): no gun laid at a ship
+// `s.content['@powers']`, with the fogs on the water and the longships made late. A fog is a veil (foes.ts): no gun laid at a ship
 // inside draws tighter than wide. A wave strikes and carries the foes along its line (never onto land) and says what
 // it did to hers, for the shell: her vessels to carry and hit, her Docks and Stalls to ruin.
 import { keyX, keyZ, type CellKey } from '@/core/grid';
@@ -39,8 +37,6 @@ export interface PowerUse {
   own: { key: string; hits: number; to: At }[];
   /** Her Docks and Stalls to ruin (the shell sets them ruins). */
   ruins: CellKey[];
-  /** Claimed stone broken. */
-  broke: string[];
 }
 
 interface Fog extends Veil {
@@ -52,7 +48,6 @@ interface PowersBag {
   held: Record<string, number>;
   bought: Record<string, number>;
   fogs: Fog[];
-  broken: string[];
   /** Longships a wave caught: seconds later they beach. */
   late: Record<string, number>;
 }
@@ -81,7 +76,6 @@ export function powersBag(ctx: Ctx, keep = false): PowersBag {
     held: counts(o.held),
     bought: counts(o.bought),
     fogs,
-    broken: (Array.isArray(o.broken) ? o.broken : []).filter((b): b is string => typeof b === 'string'),
     late: counts(o.late),
   };
   read.add(bag);
@@ -166,19 +160,6 @@ function lineOf(p: PowerKind, at: PowerAt): { a: At; b: At; ux: number; uz: numb
   return { a: { x: at.x, z: at.z }, b: { x: at.x + ux * most, z: at.z + uz * most }, ux, uz };
 }
 
-/** Stones claimed this session, by id (`ctx.claimStone`); whether one is broken is saved. */
-const stonesOf = new WeakMap<Ctx, Map<string, At>>();
-const stones = (ctx: Ctx): Map<string, At> => {
-  let m = stonesOf.get(ctx);
-  if (!m) stonesOf.set(ctx, (m = new Map()));
-  return m;
-};
-
-/** A claimed stone is broken (by the Big One). False for a stone nobody claimed. */
-export function broken(ctx: Ctx, id: string): boolean {
-  return powersBag(ctx).broken.includes(id);
-}
-
 /** Seconds later a longship beaches: caught by a wave, or lying inside a fog now (the raid asks it at the bell). */
 export function lateOf(ctx: Ctx, id: string, at?: At): number {
   const bag = powersBag(ctx);
@@ -207,17 +188,10 @@ export function usePowerOf(ctx: Ctx, name: string, at?: PowerAt): PowerUse | nul
   if (put && p.mark.on === 'water' && !water(ctx, put.x, put.z)) return null;
   const line = put && p.mark.kind === 'line' ? lineOf(p, put) : null;
   if (put && p.mark.kind === 'line' && !line) return null;
-  const use: PowerUse = { power: name, foes: [], own: [], ruins: [], broke: [] };
-  const bag = powersBag(ctx, !p.raid || (put !== null && p.breaks > 0));
+  const use: PowerUse = { power: name, foes: [], own: [], ruins: [] };
+  const bag = powersBag(ctx, !p.raid);
   if (p.raid) ctx.s.powers[raidPower(p)]! -= 1;
   else bag.held[name]! -= 1;
-  if (put && p.breaks > 0) {
-    for (const [id, s] of [...stones(ctx)].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      if (Math.hypot(s.x - put.x, s.z - put.z) > p.breaks || bag.broken.includes(id)) continue;
-      bag.broken.push(id);
-      use.broke.push(id);
-    }
-  }
   if (put && p.lasts > 0 && p.mark.kind === 'circle') bag.fogs.push({ x: put.x, z: put.z, r: p.mark.r, until: ctx.s.played + p.lasts, late: p.foe.late });
   if (line && p.mark.kind === 'line') {
     const width = p.mark.width;
@@ -248,11 +222,7 @@ export function usePowerOf(ctx: Ctx, name: string, at?: PowerAt): PowerUse | nul
   return use;
 }
 
-/** Puts `claimStone` on the context and the fogs among the veils (installFighting). */
+/** The fogs among the veils (installFighting). */
 export function installPowers(ctx: Ctx): void {
-  const m = stones(ctx);
-  ctx.claimStone = (id, where) => {
-    if (typeof id === 'string' && where && [where.x, where.z].every(Number.isFinite)) m.set(id, { x: where.x, z: where.z });
-  };
   claimVeils(ctx, 'fog', () => liveFogs(ctx));
 }

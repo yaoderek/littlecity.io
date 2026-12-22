@@ -1,4 +1,4 @@
-// Wreckers' Rock as it is seen (Lighthouses 07): the plain dead tower (the slot draws it, `tower: false`) and,
+// Wreckers' Rock as it is seen (Lighthouses 07): its dark tower (../towers.show.ts draws it) and,
 // beside it on the rocks by the water, the wreckers' false light: a red-orange lantern swinging from a gallows
 // pole, lit at dusk (brightest) and at night, out by day: a red glow round it, a red wash on the water under it
 // and a faint shaft thrown out to sea, the way a ship would be led onto the rocks. Under it, two broken hulls lie on the rocks, ribs up,
@@ -10,8 +10,7 @@
 // Their ship beaten, the light is out and hangs still, the huts are empty (windows dark, doors open, no smoke).
 // While it floats the tower bears a tag as she nears it: "Their ship guards it". Relit, their hoard comes down:
 // three chests carried from the huts in an arc to her deck, each raising the gold's coin as it lands (the gold
-// counted at the tower raises none: `coinTaken`); they stand on her deck a while and are stowed. The gift's line
-// is price.show's.
+// counted at the tower raises none: `coinTaken`); they stand on her deck a while and are stowed.
 //
 // Caps: one pole, one lantern, its glow, halo, wash and shaft, two wrecks, three huts, one wisp, three chests, one tag.
 
@@ -33,8 +32,9 @@ import { fly, mulInto, place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
 import { FINDS_LOOK } from '@/parts/lights/finds';
 import type { ShapePlan } from '@/resolve/plan';
-import { driftWisp, spawnWisp, type Wisp } from '../plain.show';
 import { drawLighthouse, type LighthouseSeen } from '../slot';
+import { LIGHTING } from '../towers';
+import { driftWisp, spawnWisp, type Wisp } from '../wisp';
 import lines from './wreckers-rock.lines';
 import wreckers, { N } from './wreckers-rock.rules';
 
@@ -60,7 +60,7 @@ const HUTS = 3;
 const WRECKS = 2;
 /** A wreck's size (its mesh is 2.4 long). */
 const WRECK = 1.25;
-const TAG = { near: 24, y: 5.9 } as const;
+const TAG = { near: 24, y: 8 } as const;
 /**
  * The hoard coming down: chests, seconds between them and in flight, how high they arc, how long they stand on her
  * deck, their size there and how far apart (along her), and how brightly their gold glints (it twinkles about that).
@@ -424,12 +424,12 @@ function listen(st: State, e: Empire | null): void {
   st.empire = e;
   if (!e) return;
   st.offs.push(
-    e.on('lighthouseGift', (p) => {
-      if (p.name !== 'wreckers-rock') return;
-      // The gold counted at the tower raises no coin there: each chest raises its own as it lands.
+    e.on('relit', (p) => {
       const at = contentOf(e, wreckers)?.place;
-      if (at) coinTaken(st.stage, key(at.x, 0, at.z));
-      st.hoard = HOARD.wait;
+      if (!at || p.id !== at.id) return;
+      // The gold counted at the tower raises no coin there: each chest raises its own as it lands, once the lighting is over.
+      coinTaken(st.stage, key(at.x, 0, at.z));
+      st.hoard = LIGHTING.over + HOARD.wait;
     }),
   );
 }
@@ -492,7 +492,6 @@ export default defineSystem<State>({
     };
     st.off = drawLighthouse({
       n: N,
-      tower: false,
       show(seen, stage) {
         if (stage !== st.stage) return;
         st.seen = seen;

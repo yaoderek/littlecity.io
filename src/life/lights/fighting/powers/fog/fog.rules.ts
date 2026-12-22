@@ -10,5 +10,4 @@ export default definePower({
   lasts: 30,
   foe: { hits: 0, carry: 0, wide: true, late: 20 },
   own: { hits: 0, carry: 0, wide: true, late: 0, ruins: 0 },
-  breaks: 0,
 });

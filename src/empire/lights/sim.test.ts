@@ -49,14 +49,15 @@ describe('pacing, chapter 3', () => {
     ch3 = simulateAll(20, 3);
   }, 300_000);
 
-  test('the boat repaired, a wreck salvaged and the beacon relit by 14 to 24 minutes of play (sooner with a sitting away)', () => {
+  // (Lighthouses 10) Lighting is free: the earliest is 12 minutes, where it waited for its gold till 14.
+  test('the boat repaired, a wreck salvaged and the first light lit by 10 to 24 minutes of play (sooner with a sitting away)', () => {
     for (const r of ch3) {
       const who = `${r.kind} seed ${r.seed}`;
       expect(r.boatAt, who).not.toBeNull();
       expect(r.wreckAt, who).not.toBeNull();
       expect(r.relitAt, who).not.toBeNull();
       expect(r.relitAt!, who).toBeLessThanOrEqual(24);
-      if (r.kind !== 'sittings') expect(r.relitAt!, who).toBeGreaterThanOrEqual(14);
+      if (r.kind !== 'sittings') expect(r.relitAt!, who).toBeGreaterThanOrEqual(10);
     }
   });
 

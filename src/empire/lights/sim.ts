@@ -693,8 +693,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         continue;
       }
       if (relitAt === null && (trip as string) === 'salvaged') {
-        // On to the beacon when the gold will be there on arrival; else home to fish meanwhile.
-        if (e.gold + e.rate * SAIL.toBeacon >= e.beaconPrice) {
+        // On to the beacon.
+        if (!e.relightBlock('beacon')) {
           say('sailing to the beacon');
           busy = SAIL.toBeacon + SAIL.land;
           waiting = false;

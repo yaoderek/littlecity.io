@@ -12,7 +12,7 @@ export interface Boat {
   taken: number;
 }
 
-export function powersTown(o: { gold?: number; saved?: Record<string, unknown>; shore?: number; boats?: { id: string; x: number; z: number }[]; stone?: { x: number; z: number }; more?: readonly ContentRules[] } = {}) {
+export function powersTown(o: { gold?: number; saved?: Record<string, unknown>; shore?: number; boats?: { id: string; x: number; z: number }[]; more?: readonly ContentRules[] } = {}) {
   const boats: Boat[] = (o.boats ?? []).map((b) => ({ ...b, taken: 0 }));
   const box: { ctx: Ctx | null } = { ctx: null };
   const probe = defineRules({
@@ -30,7 +30,6 @@ export function powersTown(o: { gold?: number; saved?: Record<string, unknown>; 
         (id) => void (boats.find((b) => b.id === id)!.taken += 1),
         { moved: (id, x, z) => void Object.assign(boats.find((b) => b.id === id)!, { x, z }) },
       );
-      if (o.stone) ctx.claimStone('sealed', o.stone);
       return {};
     },
   });

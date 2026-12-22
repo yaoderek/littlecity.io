@@ -48,6 +48,7 @@
 
 import { rand } from '@/core/rand';
 import { atHelmOf, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
@@ -979,7 +980,7 @@ export default defineRules<FleetBag, Fleet>({
       const guns = gunsOf(key);
       if (guns <= 0) return;
       // (Sea 29) Her long guns reach further.
-      const reach = FLEET_GUN.reach + reachMore(s.content.shop, gearKey(key));
+      const reach = FLEET_GUN.reach + reachMore(s.content.shop, gearKey(key)) + (powerOf(s, 'range') ?? 0);
       const ok = (f: Foe): 'port' | 'starboard' | null => (reachOf(at, f) <= reach ? sideOn(at, f.x, f.z) : null);
       let foe: Foe | null = null;
       if (order?.kind === 'fire') {
@@ -1373,7 +1374,7 @@ export default defineRules<FleetBag, Fleet>({
           if (hit) {
             // (Sea 29) Her equipment: heavy shot counts more (parts add up), chain shot tears sails, fire shot burns.
             const gk = gearKey(b.ship), fx = shotFxOf(s.content.shop, gk);
-            let now = (parts.get(b.foe) ?? 0) + hitShare(s.content.shop, gk);
+            let now = (parts.get(b.foe) ?? 0) + hitShare(s.content.shop, gk) * (powerOf(s, 'shot') ?? 1);
             while (now >= 1 - 1e-9 && strikeFoe(ctx, b.foe)) now -= 1;
             if (now > 1e-9) parts.set(b.foe, Math.min(1, now));
             else parts.delete(b.foe);

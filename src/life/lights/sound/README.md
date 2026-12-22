@@ -40,7 +40,7 @@ A foe claimed by `ctx.claimFoes('serpent', …)` has the boss's music by its own
 
 - **The serpent's sounds**: `serpent-up` (it surfaces), `serpent-call` (low, far heard), `serpent-warn` (just before a
   strike: 1.3 s long), `serpent-strike`, `serpent-dive`.
-- **A new lighthouse**: relighting it plays the `light` moment and then its `horn` by itself (the Empire's `relit` event).
+- **A new lighthouse**: relighting it plays the `light` moment and then its `horn` by itself, once (`relit.ts`, the Empire's `relit` event; lit while the win's own notes still sound, it waits its turn).
   A sound of its own as it gives its gift: `soundAt` with any name of `bank.ts`.
 
 ## Adding a sound or a piece

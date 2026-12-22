@@ -1,10 +1,10 @@
 // Wreckers' Rock's rules (number 4: guarded by the wreckers' ship in its lee, holding till she is within its reach,
-// then hunting; beaten, never back, and the lighthouse hers for its gold; their hoard home once) through createEmpire
+// then hunting; beaten, never back, and the light hers to light, free; their hoard home once) through createEmpire
 // with the sloop, the duel and her gun; an old save loads.
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type Empire, type EmpireEvents, type Find } from '@/empire/lights-api';
 import { strikeFoe } from '@/empire/lights/fighting/foes';
-import { CHAIN } from '@/empire/lights/lighthouses/tuning';
+import { LIGHTS } from '@/empire/lights/lighthouses/tuning';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import duel from '@/life/lights/fighting/duel/duel.rules';
@@ -12,15 +12,15 @@ import sloop from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { readyScene } from '@/app/lights-ready';
 import { addLines } from '@/i18n';
-import { guardedWords } from '@/ui/lights/finds';
 import { hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import { OFF } from '../firstlight/firstlight.scene';
+import { heldWords } from '../chain';
+import { OFF } from '../scenes';
 import lines from './wreckers-rock.lines';
-import scene, { FAR, GOLD as SCENE_GOLD } from './wreckers-rock.scene';
-import wonScene from './wreckers-rock-won.scene';
-import wreckers, { HOLDS, HOME, LEE, leeOf, N, SHIP } from './wreckers-rock.rules';
+import scene, { FAR } from './light-duel.scene';
+import wonScene from './light-duel-won.scene';
+import wreckers, { HOLDS, HOME, LEE, leeOf, SHIP } from './wreckers-rock.rules';
 import { layOut } from './wreckers-rock.show';
 import { FULL } from '../../../../../tests/helpers/tier';
 
@@ -31,7 +31,6 @@ const SEA = 220;
 /** The rock: a 6 × 6 islet under number 4 (160, 100); home's fire far to the west. */
 const rock = (x: number, z: number): boolean => x >= 158 && x < 164 && z >= 97 && z < 103;
 const water = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SEA && z < SEA && !rock(x, z);
-const GOLD = CHAIN.gold[N - 1]!;
 const LIT = FINDS.slice(0, 3).map((f) => ({ id: f.id, x: f.x, z: f.z }));
 /** A content that hands out its context (to strike their ship as her balls would). */
 let kept: Ctx | null = null;
@@ -94,7 +93,7 @@ describe("Wreckers' Rock", () => {
     expect(leeOf({ x: 160, z: 100 }, null, () => false)).toBeNull();
   });
 
-  test('guarded: their ship lies in the lee, holding, armed; the lighthouse cannot be bought while it floats', () => {
+  test('guarded: their ship lies in the lee, holding, armed; the light cannot be lit while it floats', () => {
     const e = opened();
     tick(e, 2);
     const me = contentOf(e, wreckers)!;
@@ -105,7 +104,8 @@ describe("Wreckers' Rock", () => {
     expect(Math.hypot(f.x - 160.5, f.z - 100.5)).toBeLessThan(HOME);
     expect(me.state()).toBe('dead');
     expect(me.beaten()).toBe(false);
-    expect(e.relightBlock('beacon-4')).toBe('guarded');
+    expect(e.placeWon('beacon-4')).toBe(false);
+    expect(e.relightBlock('beacon-4')).toBe('held');
     expect(e.relight('beacon-4')).toBeNull();
     expect(e.gold).toBe(5000);
   });
@@ -130,7 +130,7 @@ describe("Wreckers' Rock", () => {
     expect(contentOf(again, wreckers)!.state()).toBe('contested');
   });
 
-  test('beaten: struck, the lighthouse may be bought, the gold last and whole; relit, their hoard once; it never comes back', () => {
+  test('beaten: struck, its light may be lit, free; lit, their hoard once and its power; it never comes back', () => {
     const e = opened();
     tick(e, 2);
     for (let i = 0; i < 6; i++) strikeFoe(kept!, `sloop-${SHIP}`);
@@ -139,25 +139,24 @@ describe("Wreckers' Rock", () => {
     expect(me.beaten()).toBe(true);
     expect(theirs(e)).toBeNull();
     expect(e.relightBlock('beacon-4')).toBeNull();
-    const gifts = heard(e, 'lighthouseGift');
     const earned = heard(e, 'earned');
     expect(e.relight('beacon-4')).not.toBeNull();
     expect(me.state()).toBe('lit');
-    expect(e.gold).toBe(5000 - GOLD + CHAIN.hoard);
-    expect(gifts).toEqual([{ id: 'beacon-4', name: 'wreckers-rock' }]);
-    expect(earned.filter((p) => p.gold === CHAIN.hoard)).toHaveLength(1);
+    expect(e.gold).toBe(5000 + LIGHTS.hoard);
+    expect(earned.filter((p) => p.gold === LIGHTS.hoard)).toHaveLength(1);
+    expect(e.lightPower('watch')).toBeGreaterThan(44);
     // Loaded again, even with the sloop's bag lost: beaten, lit, no ship laid, nothing given twice.
     const snap = JSON.parse(JSON.stringify(e.snapshot())) as { content: Record<string, unknown> };
     expect(snap.content['wreckers-rock']).toEqual({ beaten: true });
     delete snap.content.sloop;
     const back = opened(snap as unknown as Record<string, unknown>);
-    const g2 = heard(back, 'lighthouseGift');
+    const g2 = heard(back, 'earned');
     tick(back, 4);
     expect(contentOf(back, wreckers)!.beaten()).toBe(true);
     expect(contentOf(back, wreckers)!.state()).toBe('lit');
     expect(theirs(back)).toBeNull();
     expect(back.relight('beacon-4')).toBeNull();
-    expect(g2).toEqual([]);
+    expect(g2.filter((p) => p.gold === LIGHTS.hoard)).toEqual([]);
   });
 
   test('beaten and loaded again before it is relit: still beaten without the sloop, never laid again', () => {
@@ -208,27 +207,25 @@ describe("Wreckers' Rock", () => {
     expect(layOut(() => false, foot, front, null)).toEqual({ light: null, wrecks: [], huts: [] });
   });
 
-  test("its card (07b): while their ship floats it says it is guarded and offers no price; beaten, the price is back", () => {
+  test("what holds it, in words: while their ship floats, that; beaten, nothing", () => {
     addLines(lines.byLang);
     const e = opened();
     tick(e, 2);
-    expect(guardedWords(e, 'beacon-4')).toBe('Their ship guards it');
-    // Another lighthouse, and an unknown id: no guard words.
-    expect(guardedWords(e, 'beacon-3')).toBeNull();
-    expect(guardedWords(e, 'nowhere')).toBeNull();
-    expect(guardedWords(null, 'beacon-4')).toBeNull();
+    expect(heldWords(e, 'beacon-4')).toBe('Their ship guards it');
+    // Another light, and an unknown id: nothing holds it.
+    expect(heldWords(e, 'beacon-3')).toBeNull();
+    expect(heldWords(e, 'nowhere')).toBeNull();
     for (let i = 0; i < 6; i++) strikeFoe(kept!, `sloop-${SHIP}`);
     tick(e, 2);
     expect(contentOf(e, wreckers)!.beaten()).toBe(true);
-    expect(guardedWords(e, 'beacon-4')).toBeNull();
+    expect(heldWords(e, 'beacon-4')).toBeNull();
   });
 
   test('its lines', () => {
-    expect(lines.byLang.en['wreckers-rock.gift']).toBe(`Their hoard: ${CHAIN.hoard.toLocaleString('en')} gold`);
     expect(lines.byLang.en['wreckers-rock.guarded']).toBe('Their ship guards it');
   });
 
-  test.runIf(FULL)('its scenes open as the shell opens them (seed 7): far off it with her gun, their ship holding in the lee out of reach; won: struck, lying off it, the relight ready', () => {
+  test.runIf(FULL)('its scenes open as the shell opens them (seed 7): far off it with her gun, their ship holding in the lee out of reach; won: struck, lying off it, its light ready', () => {
     for (const sc of [scene, wonScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       const { plan, terrain, state } = r.boot;
@@ -240,7 +237,6 @@ describe("Wreckers' Rock", () => {
       const at = me.place!;
       expect(at.n).toBe(4);
       expect(contentOf(e, gun)!.fitted).toBe(true);
-      expect(e.gold).toBe(SCENE_GOLD);
       const lying = state.voyage as { x: number; z: number; heading: number };
       expect(hullFits(solidOf(EMPIRE_SIZE, terrain.height, []).solid, lying.x, lying.z, lying.heading)).toBe(true);
       expect(r.look).toMatchObject({ on: 'boat' });
@@ -252,7 +248,7 @@ describe("Wreckers' Rock", () => {
         expect(Math.abs(Math.hypot(lying.x - (at.x + 0.5), lying.z - (at.z + 0.5)) - FAR)).toBeLessThanOrEqual(6.01);
         expect(Math.hypot(lying.x - ship.x, lying.z - ship.z)).toBeGreaterThan(HOLDS);
         expect(ship.struck).toBe(false);
-        expect(e.relightBlock(at.id)).toBe('guarded');
+        expect(e.relightBlock(at.id)).toBe('held');
       } else {
         expect(Math.hypot(lying.x - (at.x + 0.5), lying.z - (at.z + 0.5))).toBeLessThanOrEqual(OFF);
         expect(ship.struck).toBe(true);
