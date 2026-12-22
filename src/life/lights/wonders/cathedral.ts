@@ -8,12 +8,15 @@
 //   the nave         walls of piers with tall windows down to the water (each window's head an arch from pier
 //                    to pier) the sea runs through, open to the sky, the sea for its floor; buttresses of arches to spired pinnacles all down it
 //   the crossing     the tallest spire, on a shaft with a pinnacle at each corner, and in its top the light
-//   the transepts    and the apse: lower, broken, a ring of pillars standing in the water
+//   the transepts    and the apse: lower, broken, a ring of pillars standing in the water. Toward the open sea three of them
+//                    have fallen outward (Fighting 25): their stumps and drums lie in two rows either side of the
+//                    way they left, wide enough to sail in by, past the light's spire and into the nave
 //
 // Nothing hangs more than a square from what carries it, and no arch spans more than three, so nothing grows a
 // pier to the seabed it was not built with.
 
 import type { Wonder } from '@/world/big/wonders';
+import { packRuin } from '@/world/damage';
 import { attempt, builder, dice, each, handOver, land, onOwnMap } from './kit';
 
 /** Its map (the chart's slot, @/world/big/chart). */
@@ -25,9 +28,16 @@ const W = 15, E = 44, N = 25, S = 38;
 /** The crossing: four square, its spire's foot. */
 const X0 = 37, X1 = 40, Z0 = 30, Z1 = 33;
 
+/** The apse's pillars within this many degrees of due east have fallen (three), and what lies of them: a row to each side of the way in. */
+const FELL = 30;
+const FALLEN: readonly (readonly [x: number, z: number, high: number])[] = [
+  [51, 26, 3], [53, 25, 2], [55, 25, 1], [58, 23, 1],
+  [51, 37, 2], [53, 38, 3], [56, 38, 1], [58, 40, 1],
+];
+
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 1;
+export const version = 2;
 
 export function makeCathedral(): Wonder {
   return onOwnMap(ACROSS, build);
@@ -49,12 +59,15 @@ function build(): Wonder {
     mark(x, N - 3, x, N - 3); // the pinnacles
     mark(x, S + 3, x, S + 3);
   }
-  const apse: [number, number][] = [];
-  for (let a = -90; a <= 90; a += 22.5) {
+  // (Each keeps its place in the ring, so those that stand are as they were when all nine stood.)
+  const apse: [number, number, number][] = [];
+  for (let a = -90, i = 0; a <= 90; a += 22.5, i++) {
+    if (Math.abs(a) < FELL) continue;
     const x = Math.round(E + 1 + 6 * Math.cos((a * Math.PI) / 180)), z = Math.round(C + 6.5 * Math.sin((a * Math.PI) / 180));
-    apse.push([x, z]);
+    apse.push([x, z, i]);
     mark(x, z, x, z);
   }
+  for (const [x, z] of FALLEN) mark(x, z, x, z);
   // A few reefs round it, the drowned town's last roofs.
   const reefs = [[10, 12, 2.6], [52, 14, 2.2], [8, 50, 2.4], [54, 50, 3], [28, 54, 1.8], [46, 8, 1.6]] as const;
   const terrain = land(
@@ -140,10 +153,15 @@ function build(): Wonder {
     }
   }
   // The apse: a ring of pillars in the water, standing to all heights.
-  apse.forEach(([x, z], i) => {
+  apse.forEach(([x, z, i]) => {
     const top = 4 + ((i * 5) % 7);
     for (let y = 1; y <= top; y++) attempt(() => b.block('pillar', x, y, z));
   });
+  // Where three fell: what is left of them, lying outward from the ring, shorter the farther out.
+  for (const [x, z, high] of FALLEN) {
+    for (let y = 1; y <= high; y++) attempt(() => b.block('pillar', x, y, z));
+    attempt(() => b.edit({ type: 'setRuin', cell: b.cell(x, high, z), ruin: packRuin({ stage: 2, cause: 'blast' }) }));
+  }
   // The reefs: a tree or two.
   for (const [rx, rz] of reefs) attempt(() => b.put('tree', Math.round(rx), Math.round(rz)));
 

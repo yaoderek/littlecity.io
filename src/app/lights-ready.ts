@@ -955,6 +955,9 @@ export const CUT_SCENES: Readonly<Record<string, string>> = {
   'squads-fort': 'red-fort',
   'red-fort-landing': 'red-fort',
   landing: 'red-fort',
+  // (Fighting 25) The Colossus's gun towers are quiet: it has a fight of its own.
+  'colossus-guns': 'colossus-fight',
+  'colossus-last-gun': 'colossus-fight',
   // (Lighthouses 10) The chain of ten and its prices.
   firstlight: 'light-first',
   chain: 'light-map',
