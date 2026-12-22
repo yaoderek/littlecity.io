@@ -11,7 +11,6 @@ import type { Empire } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import type { LightsState } from '../shared/state';
 import { powerOf } from '../lighthouses/powers';
-import { stanceOf } from '../neighbours/towns';
 import { BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';

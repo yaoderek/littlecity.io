@@ -13,7 +13,7 @@ import type { LightMask } from '../../light';
 import { type Empire, type Gathering, type Idea, type Producer, type ProducerKind, type Ripe, type SpecialPiece } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
-import { BARN_REACH, BLOCK_EASE, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, FIRE_LEVELS, FIRST_BOAT, FIRST_SETTLERS, HANDS, JOB, PENCIL, RATE, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STALL_BREAD, STALL_SELLS, SWELL, TOWN_DAY } from '../tuning';
+import { BARN_REACH, BLOCK_EASE, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, FIRE_LEVELS, FIRST_BOAT, FIRST_SETTLERS, HANDS, JOB, PENCIL, RATE, RIPE_MIN, RIPE_SECONDS, RIPEN, SPECIAL, STALL_BREAD, STALL_SELLS, SWELL, TOWN_DAY } from '../tuning';
 import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import { offered, type OfferFacts } from './offer';
 import { ideasOf, type Ideas } from './ideas';
