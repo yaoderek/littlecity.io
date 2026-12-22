@@ -24,7 +24,7 @@ import { createSignals, type TownSignals } from '@/life/signals';
 import { applyCalendar } from '@/life/season';
 import { raidsOf } from '@/life/raid/raids';
 import { mischiefOf } from '@/life/mischief/director';
-import { key } from '@/core/grid';
+import { key, MAP_DEFAULT, setMapSize, SIZE_X } from '@/core/grid';
 import type { CameraPose, TownView } from '@/render/api';
 import { frameOf, panPose, project, zoomPose } from '@/render/camera';
 import { createTownView } from '@/render/index';
@@ -494,6 +494,12 @@ const api = {
   async render(id: string, opts: { quality?: number; type?: string; margin?: number; settle?: number } = {}): Promise<string> {
     const entry = ENTRIES.find((e) => e.id === id);
     if (!entry) throw new Error(`no guide entry '${id}'`);
+    // (Home 18) Empire's entries are read on an Empire's map (wider than the island), as guide.test.ts proves them.
+    const size = EMPIRE_ENTRIES.includes(entry) ? 64 : MAP_DEFAULT;
+    if (size !== SIZE_X) {
+      freshView();
+      setMapSize(size);
+    }
     const scn = guideScenario(entry);
     const built = buildScenario(scn);
     const shape = resolveShape(built.world, built.terrain);

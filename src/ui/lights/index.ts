@@ -57,6 +57,8 @@ import { seasonNow } from './season';
 import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
 import { createNewBlocks } from './new-block';
+import { createMarketUi, type MarketUi } from './works/market-ui';
+import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
 import { celebrate } from '@/life/feedback/celebrate';
@@ -73,6 +75,7 @@ import { discoveryName } from './names';
 const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import type { Edit } from '@/core/world';
 
 export interface LightsHost {
   /** The Empire being played. */
@@ -134,6 +137,8 @@ export interface LightsUi {
   readonly almanac: Almanac;
   /** (Look 04) The town laid out for a finger: the folded corner, the Missions' round button, the sheets. */
   readonly phone: Phone;
+  /** (Home 18) What a building will make, and a block works' card (null without a view). */
+  readonly works: WorksUi | null;
   /** The game the player's hand edits through (the game's rules, then the Empire). */
   readonly handGame: Game;
   /** Chapter 3's finds: their names, map pins and cards (null without a view or a list). */
@@ -182,6 +187,8 @@ export interface LightsUi {
    * pointer moves on.
    */
   noPreview(x: number, y: number): boolean;
+  /** (Home 18) The Blocks for all of these edits are there; if not, the next `showRefusal` says so. */
+  canLay(edits: readonly Edit[]): boolean;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
   startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
@@ -486,6 +493,8 @@ export function createLightsUi(o: {
     finds?.close();
     towns?.close();
     fire?.close();
+    works?.close();
+    market?.close();
     phone.close();
     lightsTray.close();
     tray?.closePopups();
@@ -509,6 +518,43 @@ export function createLightsUi(o: {
     const k = (CELL_H - r.origin[1]) / dy;
     return k > 0 && metTownNear(list, empire().towns(), r.origin[0] + r.dir[0] * k, r.origin[2] + r.dir[2] * k) !== null;
   };
+  // (Home 18) What a building will make by the pointer and over the bar; a standing works' card (./works/works-ui.ts).
+  const works: WorksUi | null = view
+    ? createWorksUi({
+        empire,
+        shape: () => o.game.shape,
+        stage: view.stage,
+        worldToScreen: (p) => view.worldToScreen(p),
+        ...(view.screenToRay ? { screenToRay: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
+        only: () => {
+          only(almanac);
+          if (phone.on) almanac.close();
+        },
+        shortGold: () => count.bump(false),
+        shortBlocks: () => lightsTray.shake(),
+        track,
+      })
+    : null;
+  // (Home 18) The market post: its tag by the pier, its card (./works/market-ui.ts).
+  const market: MarketUi | null = view
+    ? createMarketUi({
+        empire,
+        stage: view.stage,
+        worldToScreen: (p) => view.worldToScreen(p),
+        ...(view.screenToRay ? { screenToRay: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
+        only: () => {
+          only(almanac);
+          if (phone.on) almanac.close();
+        },
+        shortGold: () => count.bump(false),
+        shortBlocks: () => lightsTray.shake(),
+        swapped: () => {
+          shownBlocks.catchUp(empire().blocks);
+          dirty = true;
+        },
+        track,
+      })
+    : null;
   const toggle = (c: Card): void => {
     if (c.isOpen) return void c.close();
     only(c);
@@ -615,6 +661,7 @@ export function createLightsUi(o: {
     logbook,
     almanac,
     phone,
+    works,
     handGame,
     finds,
     towns,
@@ -636,6 +683,8 @@ export function createLightsUi(o: {
     },
     hover(x, y, pick) {
       mend?.at(x, y);
+      works?.at(x, y);
+      market?.at(x, y);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -651,8 +700,18 @@ export function createLightsUi(o: {
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
       if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && pointerTakes(x, y) ? 'pointer' : '';
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y)))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
+    },
+    canLay(edits) {
+      const r = empire().allows(edits);
+      if (r.ok && r.edits.length === edits.length) {
+        // (Nothing hangs over what was just laid until the pointer moves on.)
+        hush = pointer;
+        return true;
+      }
+      refusal = { why: 'blocks' };
+      return false;
     },
     startLength: (item) => START_LENGTH[item] ?? null,
     noPreview(x, y) {
@@ -683,6 +742,8 @@ export function createLightsUi(o: {
       if (finds) r.append(finds.el);
       if (towns) r.append(towns.el);
       if (mend) r.append(mend.el);
+      if (works) r.append(works.el);
+      if (market) r.append(market.el);
       if (fire) r.append(fire.el);
       if (felling) r.append(felling.el);
       if (pencil) r.append(pencil.el);
@@ -690,6 +751,7 @@ export function createLightsUi(o: {
       if (guide) r.append(guide.el);
       phone.attach(r);
       lightsTray.attach(t0.el);
+      works?.attach(t0.el);
       fitTray();
       t0.refresh();
       // (Slice 04c) Nothing in hand that is not on the bar (Auto, held from the start, waits for the Almanac).
@@ -795,9 +857,10 @@ export function createLightsUi(o: {
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
+      const k = [works?.close(), market?.close()].some(Boolean);
       const y = awayTag.close();
       const p = phone.close();
-      return lightsTray.close() || p || a || b || c || f || w || y;
+      return lightsTray.close() || k || p || a || b || c || f || w || y;
     },
     changed() {
       dirty = true;
@@ -834,6 +897,8 @@ export function createLightsUi(o: {
       }
       almanac.away(almanacAway);
       towns?.frame(map);
+      works?.frame({ map, free: !pieceHeld() });
+      market?.frame({ map, free: !pieceHeld() });
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
       // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).
@@ -911,6 +976,8 @@ export function createLightsUi(o: {
       towns?.dispose();
       raid?.dispose();
       mend?.el.remove();
+      works?.dispose();
+      market?.dispose();
       fire?.dispose();
       pencil?.dispose();
       felling?.dispose();

@@ -4,17 +4,24 @@
 //   a sawpit   the saw shed over its pit, two squares long, from the yard's first square along it
 //   a quarry   the cut face on the square under the rock (+Z toward it), with the shear-legs; the stone cart
 //              on its rail on the square beside it, running toward the face
+//   a brickworks  the kiln's fire mouth, the moulding bench and the drying bricks, two squares long, toward the kiln
 //
 // Claims every floor slot of the yard's squares, so nothing else (a lamp, a bench, a bike) stands in a
 // working yard. Priority 995: first of the decoration.
 
 import { columnIndex, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
 import { defineRule, slot, type Candidate } from '@/resolve/engine/api';
-import { CELL_POSITIONS, type Slot } from '@/resolve/plan';
+import { CELL_POSITIONS, type ShapePlan, type Slot } from '@/resolve/plan';
 
-type Data = { variant: 'saw-shed' | 'cut-face' | 'stone-cart'; cell: CellKey; dir: Dir4; rise?: number; cells: CellKey[] };
+type Data = { variant: 'saw-shed' | 'cut-face' | 'stone-cart' | 'brick-yard'; cell: CellKey; dir: Dir4; rise?: number; cells: CellKey[] };
 
 const allSlots = (cells: readonly CellKey[]): Slot[] => cells.flatMap((c) => CELL_POSITIONS.map((p) => slot.floor(c, p)));
+
+/** How many storeys the kiln at this cell has (its bottle is drawn round them). */
+const kilnStoreys = (plan: ShapePlan, cell: CellKey): number => {
+  const id = plan.structureAt.get(cell);
+  return Math.max(1, (id !== undefined ? plan.structures.get(id)?.cells.length : undefined) ?? 1);
+};
 
 export default defineRule<Data>({
   id: 'K10.work-yards',
@@ -33,6 +40,9 @@ export default defineRule<Data>({
         out.push({ anchor: s.cell, structure: s.structure, key: 'shed', data: { variant: 'saw-shed', cell: s.cell, dir: s.dir, cells } });
       } else if (s.type === 'work-yard' && role === 'quarry') {
         out.push({ anchor: s.cell, structure: s.structure, key: 'cart', data: { variant: 'stone-cart', cell: s.cell, dir: s.dir, cells: [s.cell] } });
+      } else if (s.type === 'work-yard' && role === 'brickworks') {
+        const cells = [s.cell, neighbor(s.cell, s.dir)];
+        out.push({ anchor: s.cell, structure: s.structure, key: 'bricks', data: { variant: 'brick-yard', cell: s.cell, dir: s.dir, rise: kilnStoreys(plan, neighbor(cells[1]!, s.dir)), cells } });
       } else if (s.type === 'quarry-face' && role === 'quarry') {
         const n = neighbor(s.cell, s.dir);
         const rock = facts.terrain.height[columnIndex(keyX(n), keyZ(n))]!;

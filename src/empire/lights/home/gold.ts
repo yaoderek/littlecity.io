@@ -18,7 +18,7 @@
 //   Herb garden    role 'herb-garden'
 //   Hives          a beehive (D18, U18), one producer each
 //   Quay           each berth a big ship calls at (L38, L39, L40's 'ship-call' actors), three at most
-//   Sawpit, quarry roles 'sawpit', 'quarry' (Stage 4, the Pieces owner's recognised buildings, Empire only)
+//   Sawpit, quarry, brickworks  the roles of those names (Stage 4, Home 18: recognised in an Empire only)
 //   Smithy …       roles 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port'
 //
 // A producer stands on clear land and is sound, or it is not a producer now (a ruin earns nothing; land
@@ -32,6 +32,8 @@ import { landUse } from '@/rules/urban/land-use.fact';
 import { orchards } from '@/rules/urban/orchards.fact';
 import type { LightMask } from '../../light';
 import type { ProducerKind } from '../../lights-api';
+import { groundAt, yardCells } from './ground';
+import { isWork } from './works';
 import { RATE } from '../tuning';
 
 /** A producer as the town's plans show it. */
@@ -46,6 +48,8 @@ export interface Found {
   age: number;
   cells: readonly CellKey[];
   structure: StructureId | null;
+  /** (Home 18) A block works on its best ground (./ground.ts). */
+  good?: boolean;
 }
 
 const BY_ROLE: Partial<Record<string, ProducerKind>> = {
@@ -63,6 +67,7 @@ const BY_ROLE: Partial<Record<string, ProducerKind>> = {
   // Stage 4: recognised by the Pieces owner (Empire only): blocks, not gold.
   sawpit: 'sawpit',
   quarry: 'quarry',
+  brickworks: 'brickworks',
 };
 
 /** The big ships' call rules (not L38-F, the freighter: that is the container port's). */
@@ -194,7 +199,10 @@ export function findProducers(shape: ShapePlan, dressing: DressingPlan | null, m
     else {
       const role = shape.roles.get(s.id)?.role as string | undefined;
       const kind = role ? BY_ROLE[role] : undefined;
-      if (kind) add(kind, s.cells, door.get(s.id), s.id);
+      if (!kind) continue;
+      const n = out.length;
+      add(kind, s.cells, door.get(s.id), s.id);
+      if (isWork(kind) && out.length > n) out[n]!.good = groundAt(kind, shape.facts, yardCells(shape, s)).good;
     }
   }
   for (const o of orchards(shape.facts).list) {
