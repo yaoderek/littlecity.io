@@ -5,7 +5,7 @@ import { key, keyX, keyZ, setMapSize, SIZE_X } from '@/core/grid';
 import { applyEdit, canApply } from '@/world/world';
 import { generateOneWorld } from '@/townmaker/oneworld';
 import { districtJob, runDistrict, type DistrictResult, type DistrictWorker } from './district-work';
-import { createDistrictResolver, setDressFocus, type DressFocus } from './districts';
+import { createDistrictResolver, districtsOf, setDressFocus, SHAPE_NEAR, type DressFocus } from './districts';
 import { joinables } from './joined';
 import type { DressingPlan, ShapePlan } from './plan';
 
@@ -99,6 +99,28 @@ describe('districts worked out by a worker', () => {
     }
     // What the page asks of the whole world is the same too.
     for (const f of joinables()) expect(off.edited.shape.facts.get(f), f.factName).toEqual(page.edited.shape.facts.get(f));
+  }, 120_000);
+
+  test('a place about to be shown is asked of the worker first, and handed on at once, far off as it is', () => {
+    setMapSize(512);
+    const ow = generateOneWorld(3, 512);
+    const at = { x: 40, z: 40 };
+    const gap = (box: readonly number[], p: { x: number; z: number }) => Math.hypot(Math.max(box[0]! - p.x, 0, p.x - box[2]!), Math.max(box[1]! - p.z, 0, p.z - box[3]!));
+    const box = districtsOf(ow.world, ow.terrain).list.map((d) => d.box).reduce((a, b) => (gap(b, at) > gap(a, at) ? b : a));
+    expect(gap(box, at)).toBeGreaterThan(SHAPE_NEAR);
+    const there = { x: (box[0] + box[2]) / 2, z: (box[1] + box[3]) / 2 };
+    const inBox = (s: { cells: readonly number[] }): boolean => s.cells.some((c) => keyX(c) >= box[0] && keyX(c) < box[2] && keyZ(c) >= box[1] && keyZ(c) < box[3]);
+    /** How many jobs the worker had when that place was in the shape. */
+    const asked = (soon: boolean): number => {
+      const helper = standIn();
+      let clock = 0;
+      setDressFocus({ at: () => at, soon: () => (soon ? there : null), lazyShapes: true, slice: { ms: 40, now: () => clock }, worker: () => helper });
+      const r = createDistrictResolver(ow.terrain);
+      expect([...r.update(ow.world).structures.values()].some(inBox)).toBe(false);
+      for (let i = 0; i < 20000; i++, clock += 17) if ([...(r.poll()?.shape.structures.values() ?? [])].some(inBox)) return helper.ran;
+      return Infinity;
+    };
+    expect(asked(true)).toBeLessThan(asked(false));
   }, 120_000);
 
   test('a worker that gives another shape, or none, is not asked again: the page does it', () => {

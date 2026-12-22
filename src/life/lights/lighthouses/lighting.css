@@ -1,0 +1,33 @@
+/* What a light gives, as it is lit (./lighting.show.ts): its picture, its name, its few words, over the sea. */
+.lc-light-won {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% 0;
+  pointer-events: none;
+  text-align: center;
+  color: var(--lc-ink, #3a2f2a);
+  font-family: var(--lc-font);
+}
+.lc-light-won-art { position: relative; display: grid; place-items: center; line-height: 0; animation: lc-light-won 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both; filter: drop-shadow(0 0 18px rgba(255, 208, 110, 0.75)); }
+.lc-light-won-rays .lc-light-won-art { width: 184px; height: 184px; }
+.lc-light-rays { position: absolute; inset: 0; overflow: visible; }
+.lc-light-rays path { stroke: #3a2f2a; stroke-width: 2.4; stroke-linejoin: round; }
+.lc-ray-on { fill: #ffcf5a; }
+.lc-ray-off { fill: #fbf7ee; opacity: 0.55; }
+.lc-ray-new { animation: lc-ray-new 0.9s ease-out 0.5s both; }
+.lc-light-won-name, .lc-light-won-words { -webkit-text-stroke: 5px #fbf7ee; paint-order: stroke fill; animation: lc-light-won-line 0.5s ease-out 0.25s both; }
+.lc-light-won-name { margin-top: 8px; font: 600 15px/1.25 var(--lc-font); opacity: 0.85; }
+.lc-light-won-words { font: 700 24px/1.25 var(--lc-font); }
+.lc-light-won-out { opacity: 0; transition: opacity 0.4s ease-in; }
+/* While the view is drawn out to the light, the rest of the interface steps back. */
+.lc-lights > *, .lc-sea > * { transition: opacity 0.35s; }
+body.lc-lighting .lc-lights > :not([data-ui='sea']), body.lc-lighting .lc-sea > :not(.lc-light-won) { opacity: 0 !important; }
+@keyframes lc-light-won { 0% { transform: scale(0.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes lc-light-won-line { 0% { opacity: 0; transform: translateY(8px); } }
+@keyframes lc-ray-new { 0% { fill: #fbf7ee; opacity: 0.55; } 45% { fill: #fff6d0; opacity: 1; } 100% { fill: #ffcf5a; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lc-light-won-art, .lc-light-won-name, .lc-light-won-words, .lc-ray-new { animation: none; } }

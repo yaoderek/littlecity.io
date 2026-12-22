@@ -43,7 +43,7 @@ export const WRECK = {
 
 /** Owners whose foes leave no wreckage here (they have their own, or are not ships: the kraken's arms leave its hoard, ../kraken; the Grey Court's
  * warships their own, more: ../foes/grey-navy). */
-const NOT = new Set(['hulk', 'wonder-guns', 'kraken', 'serpent', 'grey-navy', 'red-pair', 'iron-fleet']);
+const NOT = new Set(['hulk', 'wonder-guns', 'kraken', 'serpent', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles']);
 
 export type WreckFrom = 'foe' | 'ship' | 'gun';
 
@@ -142,7 +142,8 @@ export default defineRules<WreckageBag, Wreckage>({
       let changed = false;
       const now = new Map<string, { x: number; z: number; owner: string; hits: number; taken: number; hitAt: number }>();
       for (const f of foesOf(c)) {
-        if (NOT.has(f.owner) || !f.afloat) continue;
+        // (Sea 36) Nor does what swims (a fish, a shark: a ship sails over it) leave timber.
+        if (NOT.has(f.owner) || !f.afloat || f.passes) continue;
         const was = seen.get(f.id);
         now.set(f.id, { x: f.x, z: f.z, owner: f.owner, hits: f.hits, taken: f.taken, hitAt: was && f.taken > was.taken ? s.played : (was?.hitAt ?? -Infinity) });
       }

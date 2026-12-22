@@ -23,12 +23,12 @@ Every call from one area to another goes through `ctx.<rule>()`, declared in `sh
 - The look calls home's `discover` and `restaff`, sea's `colOf` and `bridgeGold`, and neighbours' `townOf`.
 - The ledger's `allows` calls sea's `bridgeExtra`.
 - Home calls neighbours' `dealDone`, `landingAt` and `townOf`.
-- Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseGold`, `lighthouseRefuses`, `lighthouseReach`, `lighthouseList`, `relightBlock` and `lighthouseRelit`.
+- Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseReach`, `lighthouseList`, `relightBlock` and `lightUp`.
 - The lights call lighthouses' `lighthouseReach`. A lighthouse's own folder calls `claimLighthouse` from its `<name>.rules.ts`. Any content rule may give a one-time piece with the ledger's `ctx.givePiece(p, n)` (it does not raise the next one's price).
 - Any rules may put foes in the world with fighting's `claimFoes(name, list, struck)` (`fighting/foes.ts`) and are told when one is hit; `Empire.foes()` lists them all. The ship's gun (`src/life/lights/sea/acts/gun.rules.ts`) knows where she is only while something tells it each tick: the act does at the helm; a fleet order or a test must.
 - Any rules may show her ships to foes with fighting's `claimShips(ctx, name, list)` (`fighting/foes.ts`); the duel and the fleet both ask `shipsSeen(ctx)` for who a foe sees: her ship at the helm first, then each claimed ship once.
 - Any rules may ask fighting's `atHelmOf(ctx)` (`fighting/foes.ts`) where her ship at the helm is; null when nobody is at a helm (told within half a second).
-- A lighthouse's rules place a band of longships with `placeLongships(ctx, band, n, at, radius)` (`src/life/lights/fighting/foes/longship/longship.rules.ts`) and ask `beaten(ctx, band)` in their claim's `ready()`.
+- A lighthouse's rules place a band of longships with `placeLongships(ctx, band, n, at, radius)` (`src/life/lights/fighting/foes/longship/longship.rules.ts`) and ask `beaten(ctx, band)` in their claim's `won()`.
 - The gun's `fit` and the duel's `mendHull` answer only at her own pier: the shell says where she lies (`Lying`), and fighting's `offPier` (`fighting/pier.ts`) is the one rule for it.
 - Fighting calls home's `awake` and `restaff`, and neighbours' `townOf`, `nation` and `fortOf`.
 - `defend(plan, defences, seed)` (fighting/defence.ts) answers a raid plan with the town's own defence.

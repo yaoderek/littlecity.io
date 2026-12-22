@@ -7,6 +7,7 @@ import type { Stage } from '@/app/lights-ready';
 import { columnIndex, keyX, keyY, keyZ } from '@/core/grid';
 import type { PlacedKind } from '@/core/kinds';
 import { SKY_DAY, SKY_LOOP, SKY_START_BEFORE_DUSK } from '@/empire/lights/sky';
+import { FIGHTING_BAG } from '@/empire/lights/fighting/raids';
 import { RAID } from '@/empire/lights/tuning';
 
 type At = { x: number; z: number };
@@ -37,15 +38,45 @@ export function raidAtMidday(st: Stage, ask: () => void, due = 8): void {
   st.look();
 }
 
-/** Where the `raid` scene's Cannon stands (its one placed Cannon), or null. */
+/** Seconds from the page's opening to the sails, and from the sails to the first keel on the sand (`raidInSight`). */
+const SAILS_IN = 1;
+const KEEL_IN = 18;
+
+/**
+ * (Fighting 26b) `raidAtMidday`, the sails in sight as the page opens and ashore in under 20 seconds. WRITTEN: the
+ * raid's lead is the scene's (`soon` in Fighting's bag); a raid of the game takes its whole minute.
+ */
+export function raidInSight(st: Stage, ask: () => void): void {
+  raidAtMidday(st, ask, SAILS_IN);
+  const snap = st.e.snapshot() as { content: Record<string, unknown> };
+  snap.content[FIGHTING_BAG] = { ...(snap.content[FIGHTING_BAG] as object | undefined), soon: KEEL_IN };
+  st.e = st.fresh(snap);
+  st.e.touched(st.play);
+  st.look();
+}
+
+/** Columns from the fire her own Cannons are looked for in: past it the world's Cannons are the forts' and wonders'. */
+const OWN = 40;
+const own = (st: Stage, x: number, z: number): boolean => Math.hypot(x - st.fire.x, z - st.fire.z) <= OWN;
+
+/**
+ * Where the `raid` scene's Cannon stands (the one nearest the fire), or null. (Fighting 26: the world has over a
+ * hundred Cannons of its own since World 12; the first of them all was a fort's, 600 columns off, so the scene was
+ * laid and looked at there, and no raid sets out while she looks away from home.)
+ */
 export function cannonOf(st: Stage): At | null {
-  for (const [c, b] of st.b.world.blocks) if (b.kind === 'cannon') return { x: keyX(c), z: keyZ(c) };
-  return null;
+  let best: At | null = null, near = Infinity;
+  for (const [c, b] of st.b.world.blocks) {
+    if (b.kind !== 'cannon') continue;
+    const x = keyX(c), z = keyZ(c), d = Math.hypot(x - st.fire.x, z - st.fire.z);
+    if (d < near && own(st, x, z)) [best, near] = [{ x, z }, d];
+  }
+  return best;
 }
 
 /** Takes the `raid` scene's Cannon off the shore (WRITTEN: a real piece removed, as her hand would). */
 export function noCannon(st: Stage): void {
-  for (const [c, b] of [...st.b.world.blocks]) if (b.kind === 'cannon') st.b.erase(keyX(c), keyY(c), keyZ(c));
+  for (const [c, b] of [...st.b.world.blocks]) if (b.kind === 'cannon' && own(st, keyX(c), keyZ(c))) st.b.erase(keyX(c), keyY(c), keyZ(c));
   st.look();
 }
 

@@ -18,8 +18,6 @@
 //               strokes off the bow and a short trail astern, each gone in 2 s (sinking, never popping)
 //   her lantern at the masthead, drawn lit
 //   helmsman    a settler at the tiller while she is sailed, comes in or waits for a rower
-//   relighting  nothing of hers: E lights the lamp at once (Slice 01), so no rower goes ashore any more;
-//               `torchAt` and `rowerOut` stay for the shell and say none
 //
 // Caps: one boat; wake strokes 24 (12 on a phone, none at the rough levels); wind streaks 6 (3, 0).
 
@@ -34,8 +32,8 @@ const STEADY: number[] = new Array<number>(16).fill(0);
 import { wreckMesh } from '@/parts/lights/landfall';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { nodeCentre } from '../../people/walk';
-import { HELM } from '@/empire/voyage/sailing';
-import { LAUNCH_WAIT, type Relighting } from '@/empire/voyage/voyage';
+import { drawnHullOf, HELM } from '@/empire/voyage/sailing';
+import { LAUNCH_WAIT } from '@/empire/voyage/voyage';
 import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
@@ -53,7 +51,11 @@ import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { waveSwellOf } from '../fighting/wonder-fights/swell';
 import { roughHere } from './hostile/rough-sea/swell';
+import dolphins from './met/dolphins/dolphins.rules';
+import { Fx } from './acts/gun.show';
+import { crownMesh } from './life/splash';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The repair, seconds from the moment she is mended: walking down, mending, the mast, the push, the settle. */
@@ -133,6 +135,9 @@ interface State {
   low: number;
   glintSeq: number;
   capSeq: number;
+  /** (Sea 36) Since the last spray of the dolphins' rush. */
+  rush: number;
+  foam: Fx | null;
   plunged: boolean;
   /** The sail as drawn: 0 furled … 1 full. */
   set: number;
@@ -150,9 +155,7 @@ interface State {
   lastHeading: number;
   turnRate: number;
   speedWas: number;
-  errand: { r: Relighting; back: number | null; inside: boolean; turned?: boolean } | null;
   drawn: { x: number; y: number; z: number } | null;
-  torch: { x: number; y: number; z: number } | null;
   m: number[];
   m2: number[];
   m3: number[];
@@ -211,14 +214,6 @@ export function hullOf(stage: LifeStage): { m: readonly number[]; x: number; y: 
   return st?.pose ? { m: st.m, ...st.pose } : null;
 }
 
-/** Where the relighting settler's lantern is (world units), or null. */
-export function torchAt(stage: LifeStage): { x: number; y: number; z: number } | null {
-  return states.get(stage)?.torch ?? null;
-}
-/** The relighting settler is still out (rowing back, or ashore): the wheel waits for him. */
-export function rowerOut(stage: LifeStage): boolean {
-  return (states.get(stage)?.errand ?? null) !== null;
-}
 /** The repair as drawn (for tests and the shell's camera): seconds into it, or null. */
 export function repairing(stage: LifeStage): number | null {
   const r = states.get(stage)?.repair ?? null;
@@ -257,8 +252,7 @@ function release(st: State): void {
   st.strokes = [];
   st.hands = [];
   st.helmsman = st.rower = null;
-  st.errand = null;
-  st.drawn = st.torch = null;
+  st.drawn = null;
 }
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -485,6 +479,24 @@ function stroke(st: State, s: Omit<Stroke, 'h' | 't' | 'kind'>): void {
   Object.assign(slot, { mark: undefined, wide: undefined }, s, { t: 0 });
 }
 
+/**
+ * (Sea 36) The rush: her bow wave breaking white. Small crowns of foam (the sea life's own, ./life/splash.ts) curl up
+ * either side of her bow by turns, thrown out and falling back alongside as she runs on through them.
+ */
+function rushing(st: State, x: number, z: number, yaw: number, speed: number, rush: number, dt: number): void {
+  st.rush += dt * rush;
+  if (st.rush < 0.11) return;
+  st.rush = 0;
+  const [long, beam] = drawnHullOf(st.show!.voyage.craft.kind), sx = Math.sin(yaw), sz = Math.cos(yaw), n = st.capSeq++, side = n % 2 ? 1 : -1;
+  const wx = sz * side, wz = -sx * side, size = (0.5 + 0.28 * rand(n, 'rush', 'size')) * (0.6 + 0.4 * rush), out = 1.1 + 0.7 * rand(n, 'rush', 'out');
+  const bow = long * 0.3, x0 = x + sx * bow + wx * beam * 0.5, z0 = z + sz * bow + wz * beam * 0.5, life = 0.62, on = speed * 0.45;
+  (st.foam ??= new Fx(st.stage)).play('life-crown', () => crownMesh(6), life, (t, m) => {
+    // Up as her bow meets it, over and outward, then flat on the water: it never pops.
+    const up = Math.sin(Math.PI * Math.min(1, t * 1.02) ** 0.7), wide = size * (0.5 + 0.8 * t) * Math.min(1, (1 - t) * 4);
+    place(x0 + (wx * out + sx * on) * t * life, SEA_Y - 0.03, z0 + (wz * out + sz * on) * t * life, n * 1.9, wide, Math.max(0.01, size * 1.25 * up), wide, m);
+  });
+}
+
 function stepStrokes(st: State, dt: number): void {
   for (const s of st.strokes) {
     if (s.t >= s.life) continue;
@@ -608,6 +620,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const v = show.voyage;
   const b = v.boat;
   stepStrokes(st, dt);
+  st.foam?.step(dt);
   if (!v.repaired) {
     st.drawn = null;
     st.pose = null;
@@ -663,8 +676,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const sink = rigOf(st.stage).sink ?? 0, under = sink * sink;
   // (Slice 05b) An upgrade's moment kicks her hull (../ships/dress.ts).
   const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
-  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
-  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) - 0.3 * Math.min(1, sink * 1.6) + kick.pitch, toss(swell.roll + heel + hRoll) + 0.55 * Math.min(1, sink * 2) + kick.roll, 1, st.m));
+  // (Fighting 25) A wonder's great wave: she climbs it end on, or it rolls her.
+  const crest = waveSwellOf(st.stage, b.x, b.z, yaw);
+  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave + crest.heave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
+  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) + crest.pitch - 0.3 * Math.min(1, sink * 1.6) + kick.pitch, toss(swell.roll + heel + hRoll) + crest.roll + 0.55 * Math.min(1, sink * 2) + kick.roll, 1, st.m));
   st.pose = { x, y, z, yaw };
   // Spray breaks at her bow as it comes down into a swell.
   const down = hv > 0.3 && Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03 > 0.05;
@@ -718,8 +733,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (The wheel and relight bubbles over her masthead, without the swell: they follow her, never her bob or heel.)
   const still = mulInto(st.m3, fly(x, SEA_Y - 0.03, z, yaw, 0, 0, 1, STEADY), place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   st.drawn = { x: still[12]!, y: still[13]! + 0.5, z: still[14]! };
-  // The helmsman at the tiller while she is sailed, comes in, is launched or waits for a rower.
-  const aboard = v.helm || v.launching || v.mooring !== null || v.relighting !== null || st.errand !== null;
+  // The helmsman at the tiller while she is sailed, comes in, or is launched.
+  const aboard = v.helm || v.launching || v.mooring !== null;
   if (aboard && st.helmsman) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     st.helmsman.at({ x: x + s * RIG.seat.z, y: y + RIG.seat.y + swell.heave * 0.2, z: z + c * RIG.seat.z }, yaw);
@@ -744,8 +759,11 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   st.lastX = b.x;
   st.lastZ = b.z;
   if (b.speed > 0.3) {
-    st.wake += moved;
-    st.trail += moved;
+    // (Sea 36) Carried along by dolphins: her wake brighter (longer strokes and more of them), and spray flying off her bow.
+    const e = empireOf(st.stage), rush = (e && contentOf(e, dolphins)?.rush) || 0;
+    st.wake += moved * (1 + 0.5 * rush);
+    st.trail += moved * (1 + 0.5 * rush);
+    if (rush > 0.05 && !rough()) rushing(st, x, z, yaw, b.speed, rush, dt);
     if (st.wake >= WAKE) {
       st.wake = 0;
       const out = 0.25 + way * 0.25;
@@ -753,12 +771,12 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
         // Off the bow, angled back and out, moving out a little.
         const ox = x + sx * (RIG.bow - 0.3) + sz * side * 0.35, oz = z + sz * (RIG.bow - 0.3) - sx * side * 0.35;
         const ay = yaw + Math.PI + side * 0.6;
-        stroke(st, { life: 2, x: ox, z: oz, yaw: ay, len: 0.5 + way * 0.5, vx: sz * side * out, vz: -sx * side * out, wind: false });
+        stroke(st, { life: 2, x: ox, z: oz, yaw: ay, len: 0.5 + way * 0.5 + rush * 0.4, vx: sz * side * out, vz: -sx * side * out, wind: false });
       }
     }
     if (st.trail >= WAKE * 1.4) {
       st.trail = 0;
-      stroke(st, { life: 2, x: x + sx * RIG.stern, z: z + sz * RIG.stern, yaw: yaw + Math.PI, len: 0.6 + way * 0.6, vx: 0, vz: 0, wind: false });
+      stroke(st, { life: 2, x: x + sx * RIG.stern, z: z + sz * RIG.stern, yaw: yaw + Math.PI, len: 0.6 + way * 0.6 + rush * 0.5, vx: 0, vz: 0, wind: false });
     }
   }
   // (Lighthouses 08b) A ship of hers at the helm (her galleon, a cog): the Ships owner draws that ship where she is
@@ -836,8 +854,8 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
-      set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null, torch: null,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
+      set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, drawn: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
     states.set(ctx.stage, st);
@@ -868,6 +886,7 @@ export default defineSystem<State>({
     draw(st, dt, signals.time.seconds, signals.wind(b.x, b.z));
   },
   dispose(st) {
+    st.foam?.release();
     release(st);
     states.delete(st.stage);
   },

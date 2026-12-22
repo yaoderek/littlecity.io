@@ -187,7 +187,9 @@ describe('steady income raises no coin (Derek, 2026-12-09)', () => {
     expect(firstSale({ gold: 1, chapter: 2, knows: () => false }, 1)).toBe(true);
     expect(firstSale({ gold: 40, chapter: 2, knows: () => false }, 1)).toBe(false);
     expect(firstSale({ gold: 1, chapter: 2, knows: () => true }, 1)).toBe(false);
-    expect(firstSale({ gold: 1, chapter: 3, knows: () => false }, 1)).toBe(false);
+    // (Fighting 26) A Stall that earns has ended chapter 2, so her first sale is in chapter 3; from chapter 4 a town has sold.
+    expect(firstSale({ gold: 1, chapter: 3, knows: () => false }, 1)).toBe(true);
+    expect(firstSale({ gold: 1, chapter: 4, knows: () => false }, 1)).toBe(false);
     expect(firstSale({ gold: 1 }, 1)).toBe(false);
     bought = true;
   });

@@ -33,6 +33,7 @@ import type { Terrain, World } from '@/core/world';
 import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
 import { loadContentLines } from '@/i18n/content';
+import { standingLights } from '@/empire/lights/lighthouses/goals';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { loadContentShows } from '@/life/discover';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -167,6 +168,19 @@ async function nearUnlessKept(keep: NearKeep | null, seed: number, landing: Shap
 }
 
 export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
+  const boot = await bootOf(params, now, open, save);
+  // (Lighthouses 10) The old chain's lights that are no goal and that she never lit do not stand.
+  if (boot) boot.plan = standingLights(boot.plan, relitIn(boot.state.empire));
+  return boot;
+}
+
+/** The ids of the lights a saved Empire has lit (its `relit`, each `{ id, x, z }`). */
+export const relitIn = (empire: unknown): string[] => {
+  const r = (empire as { relit?: unknown } | null | undefined)?.relit;
+  return Array.isArray(r) ? r.flatMap((l) => (typeof (l as { id?: unknown } | null)?.id === 'string' ? [(l as { id: string }).id] : [])) : [];
+};
+
+async function bootOf(params: URLSearchParams, now: number, open: () => Promise<Shelf | null>, save: string): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
   // (Platform 17) The chart's geography, the same on every seed, is made in a worker while the near sea is made here.
@@ -307,7 +321,7 @@ export interface LightsRun {
   readonly townsLit: ReadonlySet<string>;
 }
 
-/** Voyage (Stage 2): ms from a beacon's relighting to its light going out over the shore (the lamp burning first). */
+/** ms from a light's lighting to the mist rolling back from it (its lamp caught and its beam out first: src/life/lights/lighthouses/towers.ts LIGHTING). */
 export const RELIT_SPREAD_MS = 1300;
 /** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
 export const BOAT_LAMP = 4.5;

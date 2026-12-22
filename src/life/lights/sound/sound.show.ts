@@ -30,6 +30,7 @@ import { hearStage, type Asked, type At } from './hooks';
 import { lengthOf, notesOf, type MomentId } from './moments';
 import { createScore, type Score } from './score';
 import { FIGHTS, fightFile } from './pieces';
+import { hearRelit } from './relit';
 import { keepFight, keepPlace, type FightKeeper, type PlaceKeeper } from './which';
 
 /** The rules are read this often for the music and the loops (seconds): well inside the second a fight has to start in. */
@@ -65,6 +66,8 @@ interface State {
   /** Nothing is "bought" for a moment after a block is set (its own sound said it). */
   setAt: number;
   momentTill: number;
+  /** The lights as they are lit (./relit.ts). */
+  relit: ReturnType<typeof hearRelit> | null;
   /** The moment now sounding is a mission's. */
   small: boolean;
   /** The kraken's attacks heard so far. */
@@ -307,12 +310,9 @@ function bed(st: State): void {
 /** The Empire's events: once each. */
 function listen(st: State, e: Empire): void {
   const raid = (repelled: boolean): void => void (repelled && st.facts.won());
+  st.relit = hearRelit(e, { notes: () => moment(st, 'light'), horn: (at, wait) => play(st, 'horn', at, { wait, gain: 0.8 }) });
   st.offEmpire = [
-    e.on('relit', ({ light }) => {
-      moment(st, 'light');
-      const at = light as unknown as { x: number; z: number };
-      play(st, 'horn', { x: at.x, z: at.z, y: 3 }, { wait: 3.2, gain: 0.8 });
-    }),
+    st.relit.off,
     e.on('beaten', () => moment(st, 'won')),
     e.on('joined', () => moment(st, 'won')),
     e.on('chapter', () => moment(st, 'won')),
@@ -350,7 +350,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage, desk: null, score: null, facts: readFacts(ctx.stage), now: null, place: null, fight: keepFight(), off: [], empire: null, offEmpire: [],
       seen: new WeakSet(), readIn: 0, creakIn: 5, gullIn: 8, workIn: 3, n: 1 + (Math.abs(ctx.seed) % 99991), throttle: 0, steer: 0, loading: false, gold: null, setAt: -9,
-      momentTill: 0, small: false, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, hidden: false, room: false,
+      momentTill: 0, relit: null, small: false, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, hidden: false, room: false,
     };
     states.set(ctx.stage, st);
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return st;
@@ -416,6 +416,7 @@ export default defineSystem<State>({
     }
     earNow(desk.ear);
     fighting(st, empire);
+    st.relit?.step(dt);
     // Bought: her gold went down, and no block was just set for it.
     const gold = empire.gold;
     if (st.gold !== null && gold < st.gold - 0.5 && signals.time.seconds - st.setAt > 0.4 && empire.raiding === null) play(st, 'buy', null);

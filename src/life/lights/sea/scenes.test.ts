@@ -7,14 +7,17 @@ import { darkAt } from '@/empire/lights/sea/water';
 import { LAMP, TAKING } from '@/empire/lights/sea/tuning';
 import { clearAhead, directionOf, hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
+import { DUEL_SCENE } from '@/life/lights/fighting/foes/sloop/duel.scene';
+import sloop from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import { layBeach } from '@/life/lights/beach';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import boatMend from './boat-mend.scene';
 import boatPier from './boat-pier.scene';
 import dark from './dark.scene';
+import twoFoes, { TWO_FOES } from './two-foes.scene';
 import farSail, { FAR_SAIL } from './far-sail.scene';
 
-import { loadContentRules } from '@/empire/lights/shared/content';
+import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 
 const NOW = 1_700_000_000_000;
 type Lying = { x: number; z: number; heading: number };
@@ -111,5 +114,25 @@ describe("Sea's prepared scenes", () => {
     expect(e.gold).toBe(250);
     expect(docksOf(r)).toHaveLength(3);
   });
-  // (Platform 32) cut, its scene no longer sets it up: 'duel-two: the duel, and a second sloop on her port quarter on open water'
+
+  // (Fighting 26) Back: home's harbour has no ten clear columns inside its light, and `seaSpot` answered null there, so the
+  // duel opened with no sloop at all.
+  it('duel-two: the duel, and a second sloop on her port quarter on open water', () => {
+    const r = readyScene(twoFoes.from, 7, NOW, [], twoFoes);
+    const lying = r.boot.state.voyage as Lying;
+    expect(lying).toBeTruthy();
+    const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
+    const ships = contentOf(e, sloop)!.ships;
+    const a = ships[DUEL_SCENE.id]!, b = ships[TWO_FOES.id]!;
+    expect(a).toBeTruthy();
+    expect(b).toBeTruthy();
+    expect(Math.hypot(a.x - lying.x, a.z - lying.z)).toBeCloseTo(DUEL_SCENE.ahead, 5);
+    expect(Math.hypot(b.x - lying.x, b.z - lying.z)).toBeCloseTo(TWO_FOES.far, 5);
+    // (Abaft her beam, to port: behind her and on her left hand.)
+    const [fx, fz] = directionOf(lying.heading);
+    const to = [b.x - lying.x, b.z - lying.z];
+    expect(fx * to[0]! + fz * to[1]!).toBeLessThan(0);
+    expect(-fz * to[0]! + fx * to[1]!).not.toBe(0);
+    expect(r.boot.terrain.height[Math.floor(b.x) + Math.floor(b.z) * EMPIRE_SIZE]).toBe(0);
+  });
 });

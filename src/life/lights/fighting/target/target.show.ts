@@ -18,7 +18,7 @@ import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { eyeToScreen } from '@/life/lights/sea/eye';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import { appView } from '@/life/lights/view';
+import { appView, mapK } from '@/life/lights/view';
 import fleet from '../fleet/fleet.rules';
 import lines from './target.lines';
 import './target.css';
@@ -40,7 +40,6 @@ interface State {
 }
 
 const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
-const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
 
 function make(st: State, layer: HTMLElement): void {
   if (st.ring?.isConnected && st.flag?.isConnected) return;

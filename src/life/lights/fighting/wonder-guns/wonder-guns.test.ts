@@ -60,7 +60,7 @@ describe("a wonder's guns of blocks", () => {
     expect(gunsStanding(ctx!, 'colossus')).toBe(1);
     // Its light waits for its guns (number 19: the Colossus's in the chart's order, src/world/big/lighthouses.ts).
     ctx!.setLighthouseList([{ n: 19, id: 'wonder-colossus', x: AT.x, z: AT.z - 10, kind: 'wonder', off: { x: AT.x, z: AT.z - 10 } }]);
-    expect(ctx!.relightBlock('wonder-colossus')).toBe('guarded');
+    expect(ctx!.relightBlock('wonder-colossus')).toBe('held');
     const foe = foesOf(ctx!).find((f) => f.id === g.all[0]!.id)!;
     expect(foe.armed?.reach).toBe(WGUN.reach);
     expect(foe.afloat).toBe(true);
@@ -71,7 +71,7 @@ describe("a wonder's guns of blocks", () => {
     ctx!.world = ruined(ctx!.world!, 4, 3);
     sea.run(0.2);
     expect(gunsStanding(ctx!, 'colossus')).toBe(0);
-    expect(ctx!.relightBlock('wonder-colossus')).not.toBe('guarded');
+    expect(ctx!.relightBlock('wonder-colossus')).not.toBe('held');
     expect(g.standing('colossus')).toEqual([]);
     expect(g.lost.map((l) => [l.id, l.up])).toEqual([[g.all[0]!.id, key(AT.x, 5, AT.z)]]);
     expect(foesOf(ctx!).some((f) => f.id === g.all[0]!.id)).toBe(false);

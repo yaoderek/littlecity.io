@@ -1,6 +1,6 @@
 # Lighthouses
 
-The chain of lesser lighthouses and the Great Lighthouse: the campaign's unit and its standing objective.
+The lights to win and the Great Lighthouse: the campaign's unit and its standing objective.
 The director's own slot (STUDIO.md section 9). This top section is what every agent working on a lighthouse
 reads; keep it under 60 lines.
 
@@ -21,47 +21,34 @@ reads; keep it under 60 lines.
   conquered the whole map, and from there you just free build and continue."
 - 2026-12-13: "Any new territory you discover, you can build in this."
 - Third person everywhere. A campaign of several days, not ten minutes.
+- 2026-12-22: "The current lighthouse system LOOKS ass and is ass to play, I hate it. … it's confusing to play and
+  doesn't really make sense progression wise."
 
-## The chain (decided by the Survey 2026-12-13; prices and gifts may move a third once played)
+## The lights (Lighthouses 10, 2026-12-22; it replaced the chain of ten with prices)
 
-- **Ten lesser lighthouses and the Great one**, placed by one rule on every seed (order 02). 1 to 3 stand within 70
-  columns of home's fire or one before (the first boat), 4 to 10 within 105 (a cog), the Great one within 105 of one of
-  the ten; 25 apart at least, 45 where the map allows. Seed 7 as built (order 02), columns from the fire: 59, 58, 68, 70,
-  79, 116, 133, 154, 149, 166, the Great one 179 on the capital's far shore. The trial's count, not re-measured: about 36% of the sea lit with all ten.
-- **Today** there is one dead beacon and no Great Lighthouse (a name on the world's plan, nothing more). The beacon stays
-  where it is as number 1, a beaten Red Sails fort is number 6, and a save of today's Empire loads with them as it left them.
-- **Order of chase.** Nothing is locked: any dead one she can reach may be won. `nextLighthouse()` answers the lowest
-  number still dead and the beam rests there. From the fourth on a second is pointed out with a thinner mark: the next
-  number within 105 of a light, harder and richer. The map shows both with their prices. The Great one waits for all ten.
-- **The ten** (place · price · guard · trick · gift · from the fourth on, what it waits for):
-  1. **Firstlight** · a wild headland · 400 gold · none · only reach it; it teaches the four gifts · the keeper's store, 24 blocks
-  2. **The Dry Lamp** · a rock in open water · 600 gold, 4 casks of oil carried out, 2 a trip · the open sea · fills cask by cask · a Lighthouse piece
-  3. **The Fallen Tower** · a ruined island's headland · 900 gold, 40 blocks carried, 10 a trip · none · rebuilt a course a trip · a Flag: a second town there
-  4. **Wreckers' Rock** · an islet · 1,200 gold · wreckers and their false light · a duel, ship against ship · their hoard, 1,500 gold · Fighting: the ship's gun. Built (Lighthouses 07, `src/life/lights/lighthouses/wreckers-rock/`): their armed sloop holds in the rock's lee (home circle 24) till she is within its reach, then hunts; while it floats the light is guarded ("Their ship guards it"); beaten (sunk or struck) is kept in the folder's bag and it never comes back. A red false light swings from a gallows on the rocks at dusk and night over two broken hulls, the huts lit behind; beaten, the light is out and the huts empty. Relit, three chests of the hoard come down to her deck. `ready=wreckers-rock` (`&at=dusk`), `ready=wreckers-rock-won`.
-  5. **The Mole Light** · a town's harbour mole · 1,500 gold · the town holds it · won by peace: carry it what it wants · the town joins · Neighbours: wants, joining. Built (Neighbours 05, `src/life/lights/lighthouses/mole/`): the nearest town after Home's to its place is held to her bread (`towns/wants/loaves/`; apples if she bakes) and never asked to join for gold; given it, the light is contested and its relight is the word at her berth; relit, she joins with the joining's moment ("Her harbour joins you"). `ready=mole`.
-  6. **The Red Fort** · the Red Sails' fort · no gold, a war · 5 longships, 20 men · the sea fight, then squads landed · fort, harbour, raids end · Fighting: fleet, squads. Built (Lighthouses 08, `src/life/lights/lighthouses/red-fort/`): number 6 is the nation's own fort and beacon (no tower of its own, never bought, no Relight); five longships lie at their berths by its jetty (home water round the harbour, its mouth and the landing; they come out to her ships in it), sunk ones stay sunk in the folder's bag, and all five down "Their harbour is open: land your squads" is said once; the `red-fort` garrison of 20 holds the gate behind a timber wall. Both beaten, the Red Sails are beaten: no raid again, the fort and harbour hers, relit free and at once with the gift line. Old saves where the old fight beat them load lit. `ready=red-fort`, `red-fort-landing`, `red-fort-won`. Played through once the fleet follows her helm (Fighting 11).
-  7. **The Iron Wall** · Iron Fleet · 2,500 gold · heavily walled off, guns do nothing · go round: a bridge from the islet behind · 2 Cannon pieces · Fighting: squads
-  8. **The Anchorage** · Iron Fleet · 3,000 gold · simply a great many enemies · a fleet and a galleon · their flagship comes home · Fighting: fleet command
-  9. **The Sealed Light** · Grey Court · 4,000 gold · capped in stone, no way in · a power from above breaks it open · a Monument piece · Fighting: bought powers. Built (Lighthouses 09, `src/life/lights/lighthouses/sealed-light/`): a tower of the Grey Court's pale dressed stone with a smooth dome over its lantern, its door walled up and a grey pennant; while sealed the tag within 24 columns says "Capped in stone: only a power from above breaks it" with the Big One's price, and there is no Relight. The Big One dropped within 6 of it breaks it (the power's own `broken`), kept in the folder's bag for good: once the fireball lifts the cap cracks, its seaward half falls in view and rubble lies at the foot, the lantern open to the sky; then the Relight is offered at 4,000. She leaves the helm, opens Tools, taps the Big One (bought on the tap) and clicks by the tower. Relit, the Monument comes to her tray ("From the Grey Court: a Monument"). `ready=sealed-light`, `sealed-light-broken`, `sealed-light-won`.
-  10. **The Gate** · Grey Court, nearest the capital · 5,000 gold · the Court itself · tribute or war, her choice · a pilot for the Great one's waters · Neighbours: standing
-- **The four gifts**, the same every time, given by the chain and never by a lighthouse's own code: the sea within 30
-  columns is lit for good; the land within 16 comes out of the mist and can be built on at once, and building spreads it
-  to 45 (a nation's fort clears 60); its one named gift comes home, once; the next is pointed out.
-- **The Great Lighthouse** wakes when the tenth is lit: ten beams meet on it. Its boss fight is its own order, after
-  Fighting's fleet command. Relit, all the sea is lit, land within 154 columns clears, and play goes on as free building.
-- **The slot.** One lighthouse is one folder, `src/life/lights/lighthouses/<name>/`, of `<name>.rules.ts`, `.show.ts`,
-  `.lines.ts`, `.scene.ts`, `.test.ts`, found by name; adding one edits no shared file. The chain gives it its place
-  (number, column, where to lie off), its state (dead, contested, lit), the tally of the price being paid, and the
-  relight with the four gifts. It tells the chain its number, its price in gold and carried things, whether the price
-  may be paid now (its guard and trick) and its gift. It must make true: never lost for good; dead, contested and lit
-  told apart from 20 columns; guard and trick read without words; an old save reads it dead and untouched. A number
-  no folder claims is a plain lighthouse at its price, so the campaign can always be finished.
+**Win a place, light its light, get its power; enough lights wake the Great Lighthouse.** Lighting is free, everywhere.
 
-- **Garrisons (Fighting 09a, merged 2026-12-13).** A lighthouse held by men claims them with
-  `ctx.claimGarrison(id, {x, z}, men, 'none'|'timber'|'iron', gate)` (gate `{x, z}` shut, `{x, z, open:
-  true}` an open side, or null) and is ready when `garrisonBeaten(ctx, id)` (from
-  `@/empire/lights/fighting/rules`). 6: `'red-fort'`, 20 men, timber, a shut gate. 7: `'iron-wall'`, 20
-  men, iron, open at the bridge's end; 7 lays the bridge. Stone: `claimStone` and `broken` (08a) for 9.
+| step | lights | how the place is won |
+| --- | --- | --- |
+| the near sea | **Firstlight** (1), **the Fallen Tower** (3), **Wreckers' Rock** (4) | reach it; put its four pieces back up from her ship (E each); sink or strike the wreckers' sloop |
+| the wide sea | the ten wonders, one great light each | its guns, till Fighting 25 gives each its own way |
+| the end | **the Great Lighthouse** | wakes at six wonders lit, any six; its crown has a ray for each; then lit from its foot |
+
+- **Is this place won?** One question, public: `empire.placeWon(id)` (a light's id, or a wonder's own: `colossus`). Whoever
+  holds a place answers it with `won` in its claim (`src/empire/lights/lighthouses/claim.ts`); unclaimed, reaching it wins it.
+- **Its power.** One table, `POWERS` in `src/empire/lights/lighthouses/powers.ts`: a light's id, its power's name, its one
+  number. Any rule asks `powerOf(state, 'mend')`: that number once lit, else null. Picture and words: `powers.art.ts`,
+  `powers.lines.ts` in `src/life/lights/lighthouses/`.
+- **The goal.** `nextLighthouse()`: Firstlight, then the nearest dark light of the near sea, then the nearest dark wonder; the
+  Great one as soon as it is awake. One line in Missions, with what holds it.
+- **The map.** Dark lamps for lights she knows, glowing ones for lit, a line of light joining the lit, "3 of 6" by the Great
+  one. A click on a lit one offers "Travel here" once the Fallen Tower is lit (not in a fight).
+- **No goals:** the Red Fort (6) is a fight for its loot; the Mole Light (5) is lit by its own town as it joins. The Dry
+  Lamp (2), the Iron Wall (7), the Anchorage (8), the Gate (10) and the Sealed Light (9) are gone, but one an old save lit
+  still stands and burns. The world's own plan still places them (a world once made must be made the same).
+- **The lighting** (`lighting.show.ts`, `towers.show.ts`, `src/life/lights/sound/relit.ts`): spark, lamp, beam, mist rolling
+  back, birds, the power's picture; one pull back and return; any key skips. Its notes and horn sound once a light.
+- **Scenes:** `ready=light-first`, `light-tower`, `light-duel`, `light-duel-won`, `light-wonder`, `light-map`, `great-wakes`.
 
 ## Log
 
@@ -82,3 +69,4 @@ reads; keep it under 60 lines.
   player sets down becomes a "beacon" in what the player reads (order 04 renames it in nine languages; the
   code's names stay). (6) Accepted: nine finds appended, nothing earlier moves. The gold (43,900 and
   20,000) is re-read against Home 03's income table when that lands. Order 02 runs on Opus: it is rules.
+- 2026-12-22, Lighthouses 10: the chain of ten lights with gold prices, gifts and a fixed order is replaced by the above. The orders 02 to 09 are history.

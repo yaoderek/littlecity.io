@@ -1,8 +1,7 @@
 // The finds (finds.ts, finds.system.ts) on a recording stage against the rules standing in (memoryRules):
 // a find is told to the rules when first seen and drawn from then on; a wreck shows its salvage bubble
 // only with the boat by her, and a tap takes the crates at once and pays once, leaving her picked clean; a
-// ruin is left unmended by the town until the player mends it, its bubble only once lit; a relit beacon's
-// fire catches; the good timber's firs stand over its trees and the first felled pays. Nothing in Free build.
+// ruin is left unmended by the town until the player mends it, its bubble only once lit; the good timber's firs stand over its trees and the first felled pays. Nothing in Free build.
 
 import { describe, expect, test } from 'vitest';
 import { key, keyX, keyZ } from '@/core/grid';
@@ -17,7 +16,7 @@ import { recordingStage } from '../../testing/stage';
 import gold, { goldOn } from '../gold.system';
 import { tapAt } from '../taps';
 import { actionsOf, findsFromPlan, marksOf, memoryRules, onFinds, useFinds, type Find, type FindsHost } from './finds';
-import finds, { CATCH, findsOn, goodTimber, lampSize, tapBubble } from './finds.system';
+import finds, { findsOn, goodTimber, tapBubble } from './finds.system';
 
 const WRECK: Find = { id: 'wreck@2,20', kind: 'wreck', x: 2, z: 20, landmass: 1 };
 const RUIN: Find = { id: 'ruin@20,20', kind: 'ruin', x: 20, z: 20, landmass: 1 };
@@ -135,32 +134,6 @@ describe('the finds', () => {
     expect(view().bubbles).toEqual([]);
   });
 
-  test('a relit beacon: nothing, a spark, the fire growing to a flare and settling; at the flare the gulls go up and the bell is asked for', () => {
-    const { step, rules, view, rec } = run();
-    step(0.6);
-    expect(view().lit).toEqual([{ id: BEACON.id, t: -1, warm: false }]);
-    const gulls = view().sitters;
-    const told: string[] = [];
-    onFinds(rec.stage, (e) => told.push(e.type));
-    rules.relight(BEACON.id);
-    step(1);
-    expect(view().lit[0]!.warm).toBe(false);
-    expect(told).toEqual([]);
-    step(CATCH.peak);
-    expect(view().lit[0]!.warm).toBe(true);
-    expect(told).toEqual(['lit']);
-    expect(view().sitters).toBeLessThan(gulls);
-  });
-
-  test("the lamp's size: nothing at first, a spark, a flare half again its size, then settled", () => {
-    expect(lampSize(-1).fire).toBe(0);
-    expect(lampSize(0.2)).toEqual({ fire: 0, spark: 0 });
-    expect(lampSize(0.6).spark).toBeGreaterThan(0);
-    expect(lampSize(CATCH.peak).fire).toBeCloseTo(CATCH.flare);
-    expect(lampSize(1.2).fire).toBeLessThan(lampSize(2).fire);
-    expect(lampSize(5).fire).toBe(1);
-  });
-
   test("a wreck's crates are lifted down one by one, never all at once", () => {
     const { step, state, view, rec } = run();
     step(0.6);
@@ -222,14 +195,17 @@ describe('the finds', () => {
 describe('what a find offers', () => {
   const found = { found: true, done: false };
   test('a wreck: salvage with the boat by her, else sail there', () => {
-    expect(actionsOf(WRECK, found, 1, { x: 3, z: 21 }, 0, true)).toEqual([{ kind: 'salvage' }]);
-    expect(actionsOf(WRECK, found, 1, { x: 30, z: 21 }, 0, true)).toEqual([{ kind: 'sail' }]);
-    expect(actionsOf(WRECK, { found: true, done: true }, 1, { x: 3, z: 21 }, 0, true)).toEqual([]);
+    expect(actionsOf(WRECK, found, 1, { x: 3, z: 21 }, false, true)).toEqual([{ kind: 'salvage' }]);
+    expect(actionsOf(WRECK, found, 1, { x: 30, z: 21 }, false, true)).toEqual([{ kind: 'sail' }]);
+    expect(actionsOf(WRECK, { found: true, done: true }, 1, { x: 3, z: 21 }, false, true)).toEqual([]);
   });
-  test('a beacon: relight with its price; a ruin: mend once lit', () => {
-    expect(actionsOf(BEACON, found, 1, null, 900, true)).toEqual([{ kind: 'relight', price: 900 }]);
-    expect(actionsOf(RUIN, found, 1, null, 0, true)).toEqual([]);
-    expect(actionsOf(RUIN, found, 2, null, 0, true)).toEqual([{ kind: 'mend' }]);
+  test('a light: relight by it once its place is won; a ruin: mend once lit', () => {
+    expect(actionsOf(BEACON, found, 1, null, true, true)).toEqual([]);
+    expect(actionsOf(BEACON, found, 1, { x: 30, z: 12 }, true, true)).toEqual([{ kind: 'relight' }]);
+    expect(actionsOf(BEACON, found, 1, { x: 30, z: 12 }, false, true)).toEqual([]);
+    expect(actionsOf(BEACON, found, 1, { x: 2, z: 40 }, true, true)).toEqual([{ kind: 'sail' }]);
+    expect(actionsOf(RUIN, found, 1, null, false, true)).toEqual([]);
+    expect(actionsOf(RUIN, found, 2, null, false, true)).toEqual([{ kind: 'mend' }]);
   });
   test('marks: one per found find, a lit beacon its own', () => {
     const list = [WRECK, BEACON, TIMBER];

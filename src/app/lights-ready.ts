@@ -22,6 +22,7 @@ import type { World } from '@/core/world';
 import { shoreRock } from '@/life/lights/shore/rock';
 import { lightsOf, maskOf, mayBuild, TETHER, type Light, type LightField } from '@/empire/light';
 import { createEmpire, type Empire, type ProducerKind } from '@/empire/lights-api';
+import { standingLights } from '@/empire/lights/lighthouses/goals';
 import { FIRST_DARK, skyAt } from '@/empire/lights/sky';
 import { FIND_REACH } from '@/world/big/finds';
 import { hullFits } from '@/empire/voyage/sailing';
@@ -36,7 +37,7 @@ import { TownBuilder } from '@/scenario/builder';
 import { TIME } from '@/style/time';
 import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/world/big/empire-world';
 import { setBuildGate } from '@/world/world';
-import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
+import { FIRST_EVENING, FIRST_YEAR, relitIn, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
 import { chainsScene, CHAINS_SCENE } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
@@ -334,8 +335,10 @@ export class Stage {
   fresh(snapshot: unknown): Empire {
     const e = createEmpire(this.seed, snapshot, this.clock);
     e.setFire(this.fire.x, this.fire.z);
-    e.setFinds(this.g.plan.finds);
-    e.setLighthouses(this.g.plan.lighthouses ?? []);
+    // (Lighthouses 10) The lights that stand: src/app/lights.ts takes the others out as it boots.
+    const plan = standingLights(this.g.plan, relitIn(snapshot));
+    e.setFinds(plan.finds);
+    e.setLighthouses(plan.lighthouses ?? []);
     // (Stage 3: the world's survivor towns, as the shell gives them at boot.)
     e.setTowns(this.g.plan.towns ?? []);
     // (Nations, Stage 5a: the forts, as the shell gives them at boot.)
@@ -676,7 +679,7 @@ function offBeacon(st: Stage): { x: number; z: number; heading: number } | null 
 /**
  * Chapter 4 from chapter 3 (Stage 3): the dead beacon seen and relit (the rules' own relight, its light in
  * the field), so chapter 3's goal is met; the first survivor town seen and met; played on until her trader is
- * due within `due` seconds. WRITTEN: the beacon's price (what the wreck's salvage and the town earn meanwhile).
+ * due within `due` seconds.
  */
 function chapter4(st: Stage, due = 9): void {
   chapter3(st);
@@ -684,7 +687,6 @@ function chapter4(st: Stage, due = 9): void {
   if (beacon) {
     st.field.look(beacon.x, beacon.z);
     st.e.found(beacon.id);
-    st.grant({ gold: st.e.beaconPrice });
     const light = st.e.relight(beacon.id);
     if (light) st.great.push(light);
   }
@@ -953,6 +955,28 @@ export const CUT_SCENES: Readonly<Record<string, string>> = {
   'squads-fort': 'red-fort',
   'red-fort-landing': 'red-fort',
   landing: 'red-fort',
+  // (Fighting 25) The Colossus's gun towers are quiet: it has a fight of its own.
+  'colossus-guns': 'colossus-fight',
+  'colossus-last-gun': 'colossus-fight',
+  'floating-isles-guns': 'floating-isles-fight',
+  // (Lighthouses 10) The chain of ten and its prices.
+  firstlight: 'light-first',
+  chain: 'light-map',
+  'chain-off': 'light-map',
+  'chain-great': 'great-wakes',
+  'dry-lamp': 'light-first',
+  'light-it': 'light-first',
+  price: 'light-first',
+  'price-blocks': 'light-first',
+  'next-light-mission': 'light-first',
+  mole: 'light-map',
+  'sealed-light': 'light-map',
+  'sealed-light-won': 'light-map',
+  'sealed-light-broken': 'light-map',
+  'fallen-tower': 'light-tower',
+  'wreckers-rock': 'light-duel',
+  'wreckers-rock-won': 'light-duel-won',
+  'tree-light': 'light-wonder',
   // The wishes, Home's first chain, the Flag and the almanac (Slice 03b).
   flag: 'town',
   wish: 'town',

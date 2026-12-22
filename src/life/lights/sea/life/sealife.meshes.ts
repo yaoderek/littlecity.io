@@ -48,13 +48,13 @@ export const LIFE_LOOK = {
 
 const UP: Vec3 = [0, 1, 0];
 
-function mix(a: string | Rgb, b: string | Rgb, t: number): Rgb {
+export function mix(a: string | Rgb, b: string | Rgb, t: number): Rgb {
   const [ar, ag, ab] = typeof a === 'string' ? parseColor(a) : a;
   const [br, bg, bb] = typeof b === 'string' ? parseColor(b) : b;
   const k = Math.max(0, Math.min(1, t));
   return [Math.round(ar + (br - ar) * k), Math.round(ag + (bg - ag) * k), Math.round(ab + (bb - ab) * k)];
 }
-const smooth = (a: number, b: number, x: number): number => {
+export const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
@@ -149,7 +149,7 @@ export function lying(b: MeshBuilder, pts: readonly (readonly [number, number])[
 }
 
 /** An outline given for one side (x ≥ 0, nose to tail) made whole: down the right side and back up the left. */
-function bothSides(half: readonly (readonly [number, number])[]): [number, number][] {
+export function bothSides(half: readonly (readonly [number, number])[]): [number, number][] {
   const out: [number, number][] = half.map(([x, z]) => [x, z]);
   for (let i = half.length - 1; i >= 0; i--) if (half[i]![0] > 1e-6) out.push([-half[i]![0], half[i]![1]]);
   return out;

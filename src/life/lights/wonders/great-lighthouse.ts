@@ -6,8 +6,8 @@
 // walk round its top behind battlements, and on the last the lantern: the lighthouse itself, its light at the very top of the sky (level 63), above everything else in the world. A harbour on the side
 // toward home, where she comes up to it.
 //
-// Its light is the chain's Great one (World 04: @/world/big/lighthouses `wonderLights`), and it lights last of
-// all: not before every other light of the chain, the wonders' too, burns (the rules' `lighthouseRefuses`).
+// Its light is the chain's Great one (World 04: @/world/big/lighthouses `wonderLights`), and it wakes once
+// six wonders are lit (src/empire/lights/lighthouses, `lightsLit`).
 //
 // How it stands: the drums are solid (stone through, an arcade round the outside), each standing on the one
 // under it; the city stands on the land.

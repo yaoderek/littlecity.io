@@ -45,8 +45,8 @@ const RED = '#c8412f';
 const GOLD = 'rgb(214, 146, 28)';
 const INK = '#3a2f2a';
 const PAPER = '#fbf7ee';
-/** The map's drawings the chart shows (the rest, finds and smoke and raids, would crowd a small round). */
-const SHOWN = new Set<MarkArt>(['home', 'light', 'beacon', 'beacon-lit', 'town', 'fort', 'fort-taken', 'goal']);
+/** The map's drawings the chart shows (the rest, finds and smoke, would crowd a small round; Fighting 26b: a raid's sails are shown while it is on). */
+const SHOWN = new Set<MarkArt>(['home', 'light', 'beacon', 'beacon-lit', 'town', 'fort', 'fort-taken', 'goal', 'raiders']);
 
 /** CSS pixels a column on the chart. */
 export const PX_A_COLUMN = CHART.size / 2 / CHART.reach;
@@ -81,6 +81,8 @@ export interface ChartDot {
   tone: 'gold' | 'red' | 'ink';
   /** Her fleet's target: her gold ring round it. */
   ringed?: boolean;
+  /** (Lighthouses 10) Past the rim it still shows, small, on the rim the way it lies (Wreckers' Rock's power). */
+  rim?: boolean;
   /** (World 16) A place's name, written beside it, and its rank among the names (src/render/maplabels.ts RANK). */
   name?: string;
   rank?: number;
@@ -332,7 +334,13 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     }
     for (const d of [...still.places, ...src.dots()]) {
       const [sx, sy] = at(d.x, d.z);
-      if (!inside(sx, sy, 5)) continue;
+      if (!inside(sx, sy, 5)) {
+        if (d.rim) {
+          const far = Math.hypot(sx - R, sy - R), k1 = (R - 6) / far;
+          dot(R + (sx - R) * k1, R + (sy - R) * k1, RED, DOT * 0.7);
+        }
+        continue;
+      }
       if (!d.name) boxes.push({ x: sx - DOT - 1, y: sy - DOT - 1, w: DOT * 2 + 2, h: DOT * 2 + 2 });
       if (d.ringed) {
         g.beginPath();

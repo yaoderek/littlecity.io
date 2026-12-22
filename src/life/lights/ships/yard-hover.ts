@@ -137,7 +137,7 @@ export class YardHover {
   constructor(private readonly parent: HTMLElement) {}
 
   /** Each frame: the yard under the pointer and its outline on the screen, or null. */
-  paint(key: string | null, shape: { shapes: Pt[][]; tag: Pt } | null): void {
+  paint(key: string | null, shape: { shapes: Pt[][]; tag: Pt } | null, word = t('Shipyard')): void {
     if (!this.svg) {
       const NS = 'http://www.w3.org/2000/svg';
       this.svg = document.createElementNS(NS, 'svg');
@@ -164,8 +164,8 @@ export class YardHover {
       this.drawn = d;
       this.g!.innerHTML = `<path class="lc-ship-glow-hull" d="${d}"/>`;
     }
-    const word = t('Shipyard');
     if (this.tag!.textContent !== word) this.tag!.textContent = word;
+    if (this.tag!.hidden !== !word) this.tag!.hidden = !word;
     const at = `translate(${shape!.tag[0].toFixed(0)}px, ${shape!.tag[1].toFixed(0)}px)`;
     if (this.tag!.style.transform !== at) this.tag!.style.transform = at;
   }

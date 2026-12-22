@@ -18,16 +18,25 @@
 // (the top-sawyer steps up onto the log); when it loses them, they walk back in. Nothing appears or vanishes
 // where it can be seen.
 //
+// (Home 18) A brickworks: a moulder at the bench, a stoker at the kiln's mouth, bricks stacked by the bench. And every
+// yard shows its level (src/parts/lights/brick-yard.ts): at 2 a crane, a gantry or a drying shed; at 3 as well its
+// landmark, moving while it works: the wind engine over the saw shed, the quarry's treadwheel crane, the kiln's tall
+// stack and its thicker smoke. A level just bought drops into place with a puff of dust.
+//
 // Caps: crews drawn 6 (3 on a phone, none at the rough levels, where only the stock and the saw show).
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
-import { compose, rotationX, rotationY, translation } from '@/core/mat4';
-import { defineSystem, type LifeStage } from '@/life/api';
+import { compose, rotationX, rotationY, rotationZ, scaling, translation } from '@/core/mat4';
+import type { MeshData } from '@/gen/mesh';
+import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { toolMesh } from '@/parts/people/extras';
 import { poseOf, type Pose } from '@/parts/people/pose';
 import { LOG, LOGS, logsMesh, pickMesh, pitSawMesh, planksMesh, RACK, SAW, STACK, stonesMesh } from '@/parts/lights/work-yard';
+import { bricksMesh, dryingShedMesh, ENGINE_TOP, gantryMesh, greatCraneMesh, kilnTop, sawCraneMesh, STACK_TALL, tallStackMesh, TREAD, treadWheelMesh, windEngineMesh, windWheelMesh } from '@/parts/lights/brick-yard';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { WINDY } from '@/style/animation';
 import { place } from '../../motion/pose';
+import { puffOpacity } from '../../wind/smoke.behaviour';
 import { empireOf, type TownEmpire } from '../empire';
 import { Paths } from '../paths';
 import { capFor, MeshPool, rough } from '../view';
@@ -42,7 +51,7 @@ const LOG_TOP = SAW.logY + SAW.logR;
 /** Seconds the step up onto the log (or down off it) takes. */
 const STEP = 0.5;
 
-type Role = 'top' | 'pit' | 'pick' | 'split';
+type Role = 'top' | 'pit' | 'pick' | 'split' | 'mould' | 'stoke';
 interface Hand {
   role: Role;
   fig: Figure;
@@ -78,15 +87,22 @@ interface State {
   places: YardPlace[];
   crews: Map<string, Crew>;
   stock: Stock;
+  /** (Home 18) Each yard's level and Blocks a minute as last read, and when its level was last raised (clock; for the drop). */
+  works: Map<string, { level: number; blocks: number; raised: number }>;
   blocks: number | null;
   clock: number;
   again: number;
   seen: boolean;
   pool: MeshPool;
+  /** (Home 18) The kilns' smoke. */
+  smoke: InstanceHandle[];
 }
 
 const M = new Array<number>(16).fill(0);
 const centre = (c: CellKey): { x: number; y: number; z: number } => ({ x: keyX(c) + 0.5, y: keyY(c) * CELL_H, z: keyZ(c) + 0.5 });
+
+/** (Home 18) The seconds one Block takes at this yard: a minute over its Blocks a minute (never quicker to the eye than 8). */
+const cutSeconds = (st: State, key: string): number => Math.max(8, 60 / Math.max(0.05, st.works.get(key)?.blocks ?? 1));
 
 /** Where the cut is along the log now (z in the shed's frame). */
 const cutZ = (progress: number): number => LOG.cut0 + (LOG.cut1 - LOG.cut0) * progress;
@@ -104,13 +120,17 @@ function spotOf(c: Crew, role: Role, progress: number): { at: { x: number; y: nu
       const f = p.face ?? p.at;
       return { at: onMap(f, -0.12, 0, -0.06), heading: f.yaw };
     }
+    case 'mould':
+      return { at: onMap(p.at, 0.02, 0, -0.12), heading: p.at.yaw + Math.PI / 2 };
+    case 'stoke':
+      return { at: onMap(p.at, 0.02, 0, 1.22), heading: p.at.yaw };
     case 'split':
       return { at: onMap(p.at, STACK.x + 0.02, 0, STACK.z + 0.25), heading: p.at.yaw + Math.PI };
   }
 }
 
 function crewOf(st: State, place: YardPlace, i: number): Crew {
-  const roles: Role[] = place.kind === 'sawpit' ? ['top', 'pit'] : ['pick', 'split'];
+  const roles: Role[] = place.kind === 'sawpit' ? ['top', 'pit'] : place.kind === 'quarry' ? ['pick', 'split'] : ['mould', 'stoke'];
   const hands = roles.map((role, k): Hand => {
     const seed = st.seed + 104729 * (i + 1);
     const tool = role === 'pick' ? pickMesh() : role === 'split' ? toolMesh('hammer') : null;
@@ -201,6 +221,7 @@ function read(st: State): void {
   const byKey = new Map(e.producers().map((p) => [p.key, p] as const));
   const keys = new Set(st.places.map((p) => p.key));
   st.stock.keep(keys);
+  for (const k of st.works.keys()) if (!keys.has(k)) st.works.delete(k);
   for (const [k, c] of st.crews) {
     if (keys.has(k)) continue;
     release(c);
@@ -214,6 +235,8 @@ function read(st: State): void {
     st.stock.seen(place.key, st.clock);
     const p = byKey.get(place.key);
     const staffed = !!p && p.staffed;
+    const w = st.works.get(place.key), level = p?.work?.level ?? w?.level ?? 1;
+    st.works.set(place.key, { level, blocks: p?.work?.blocks ?? 1, raised: w && level > w.level ? st.clock : (w?.raised ?? -99) });
     let c = st.crews.get(place.key);
     if (!c) {
       if (crews >= most) return;
@@ -235,7 +258,7 @@ function read(st: State): void {
 }
 
 function goOut(st: State, c: Crew, h: Hand): void {
-  const spot = spotOf(c, h.role, st.stock.progress(c.place.key, st.clock));
+  const spot = spotOf(c, h.role, st.stock.progress(c.place.key, st.clock, cutSeconds(st, c.place.key)));
   if (!c.door) {
     h.phase = 'work';
     return;
@@ -257,7 +280,7 @@ function goHome(st: State, c: Crew, h: Hand): void {
     h.t = 0;
     return;
   }
-  const spot = spotOf(c, h.role, st.stock.progress(c.place.key, st.clock));
+  const spot = spotOf(c, h.role, st.stock.progress(c.place.key, st.clock, cutSeconds(st, c.place.key)));
   const from = h.phase === 'out' ? { x: h.walker.x, y: h.walker.y, z: h.walker.z } : (spot.foot ?? spot.at);
   h.fig.hide();
   h.walker.at(from, spot.heading);
@@ -296,6 +319,18 @@ function workPose(h: Hand, t: number, saw: number): Pose {
       p.lean = up ? -0.06 : 0.34;
       break;
     }
+    case 'mould': {
+      // Both hands on the mould, pressing the clay down and lifting off.
+      const down = Math.floor(t * 1.6) % 2 === 0;
+      p.lean = down ? 0.26 : 0.12;
+      p.armL = p.armR = down ? 0.95 : 1.25;
+      p.outL = p.outR = 0.1;
+      break;
+    }
+    case 'stoke': {
+      Object.assign(p, poseOf('dig', t));
+      break;
+    }
     case 'split': {
       const q = poseOf('dig', t);
       Object.assign(p, q);
@@ -312,7 +347,7 @@ function workPose(h: Hand, t: number, saw: number): Pose {
 const strokeOf = (t: number): number => [0, 0.06, 0, -0.06][Math.floor(t * 4) % 4]!;
 
 function stepCrew(st: State, c: Crew, dt: number): void {
-  const progress = st.stock.progress(c.place.key, st.clock);
+  const progress = st.stock.progress(c.place.key, st.clock, cutSeconds(st, c.place.key));
   const t = st.clock;
   const saw = strokeOf(t + c.place.at.x * 0.37);
   for (const h of c.hands) {
@@ -380,7 +415,7 @@ function draw(st: State): void {
       if (logs > 0) st.pool.draw(`logs:${logs}`, () => logsMesh(logs), place3(onMap(f, LOGS.x, 0, 0), f.yaw));
       const sawing = !!c && c.hands.some((h) => h.phase === 'work' && h.role === 'top') && c.hands.some((h) => h.phase === 'work' && h.role === 'pit');
       if (sawing) {
-        const z = cutZ(st.stock.progress(place.key, st.clock));
+        const z = cutZ(st.stock.progress(place.key, st.clock, cutSeconds(st, place.key)));
         const s = onMap(f, 0, 0.2 + strokeOf(st.clock + f.x * 0.37), z);
         st.pool.draw('pit-saw', pitSawMesh, place3(s, f.yaw));
       } else {
@@ -388,12 +423,80 @@ function draw(st: State): void {
         const s = onMap(f, 0.2, 0, -0.3);
         st.pool.draw('pit-saw', pitSawMesh, compose(translation(s.x, s.y, s.z), rotationY(f.yaw), rotationX(-0.22)));
       }
+    } else if (place.kind === 'brickworks') {
+      st.pool.draw(`bricks:${n}`, () => bricksMesh(n), place3(onMap(f, -0.3, 0, 0.3), f.yaw));
     } else {
       const s = onMap(f, STACK.x, 0, STACK.z);
       st.pool.draw(`stones:${n}`, () => stonesMesh(n), place3(s, f.yaw));
     }
   }
+  for (const y of st.places) drawLevel(st, y);
   st.pool.end();
+  drawSmoke(st);
+}
+
+/** Seconds a level's new things take to drop into place. */
+const DROP = 0.55;
+/** How a thing raised `t` seconds ago stands: lifted, then down with one soft squash. */
+function settle(t: number): { up: number; sy: number } {
+  if (t >= DROP * 1.6 || t < 0) return { up: 0, sy: 1 };
+  if (t < DROP) return { up: 1.1 * (1 - (t / DROP) ** 2), sy: 1.06 };
+  const k = (t - DROP) / (DROP * 0.6);
+  return { up: 0, sy: 1 - 0.12 * Math.sin(k * Math.PI) };
+}
+
+/** (Home 18) What the yard has grown: level 2's gear, level 3's landmark, turning while it is worked. */
+function drawLevel(st: State, place: YardPlace): void {
+  const w = st.works.get(place.key);
+  if (!w || w.level < 2) return;
+  const f = place.at;
+  const fresh = settle(st.clock - w.raised);
+  const put = (key: string, mesh: () => MeshData, x: number, y: number, z: number, of: number, turn = 0, axis: 'x' | 'z' | null = null, yaw = 0): void => {
+    const s = of === w.level ? fresh : { up: 0, sy: 1 };
+    const p = onMap(f, x, y * s.sy + s.up, z);
+    const spin = axis === 'x' ? rotationX(turn) : axis === 'z' ? rotationZ(turn) : null;
+    st.pool.draw(key, mesh, spin ? compose(translation(p.x, p.y, p.z), rotationY(f.yaw + yaw), spin) : compose(translation(p.x, p.y, p.z), rotationY(f.yaw + yaw), scaling(1, s.sy, 1)));
+  };
+  // Held drawings, eight a second, as everything here.
+  const t = Math.floor(st.clock * 8) / 8;
+  if (place.kind === 'sawpit') {
+    put('saw-crane', sawCraneMesh, -0.42, 0, 0.42, 2);
+    if (w.level < 3) return;
+    put('wind-engine', windEngineMesh, 0, 0, 0.99, 3);
+    put('wind-wheel', windWheelMesh, 0, ENGINE_TOP, 0.8, 3, t * 1.1, 'z');
+  } else if (place.kind === 'quarry') {
+    put('gantry', gantryMesh, 0, 0, 0.42, 2);
+    if (w.level < 3) return;
+    put('great-crane', greatCraneMesh, 0, 0, 0, 3);
+    put('tread-wheel', treadWheelMesh, 0, TREAD.y, TREAD.z, 3, t * 0.7, 'x');
+  } else {
+    put('drying-shed', dryingShedMesh, 0, 0, 0, 2);
+    if (w.level < 3) return;
+    put('tall-stack', tallStackMesh, 0, kilnTop(place.storeys ?? 1), 2, 3);
+  }
+}
+
+/** (Home 18) Puffs of the kilns' smoke, a slow plume each: fuller at each level. */
+function drawSmoke(st: State): void {
+  const t = Math.floor(st.clock * 8) / 8;
+  let i = 0;
+  for (const y of st.places) {
+    if (y.kind !== 'brickworks') continue;
+    const level = st.works.get(y.key)?.level ?? 1;
+    const top = kilnTop(y.storeys ?? 1) + (level === 3 ? STACK_TALL : 0);
+    const n = rough() ? 0 : 2 + level;
+    for (let k = 0; k < n; k++) {
+      const a = (t * 0.16 + k / n + y.at.x * 0.13) % 1;
+      const p = onMap(y.at, 0, top + 0.05 + a * 1.3, 2);
+      const h = (st.smoke[i] ??= st.stage.spawn({ actor: 'puff', variant: 'mist', params: { look: i % 4 } }, translation(p.x, p.y, p.z)));
+      const s = WINDY.smokeSize * (1 + a * 1.6) * (0.9 + level * 0.25);
+      h.setMatrix(place(p.x + a * a * 0.7, p.y, p.z - a * a * 0.25, i * 1.7, s, s, s, M));
+      h.setParams(0.8 * puffOpacity(a), i);
+      h.setVisible(true);
+      i++;
+    }
+  }
+  for (; i < st.smoke.length; i++) st.smoke[i]!.setVisible(false);
 }
 
 const place3 = (p: { x: number; y: number; z: number }, yaw: number) => place(p.x, p.y, p.z, yaw, 1, 1, 1, M);
@@ -409,7 +512,7 @@ function attach(st: State, e: TownEmpire | null): void {
   if (!e) return;
   st.offs.push(
     e.on('blocks', (b) => {
-      if (b.why !== 'sawpit' && b.why !== 'quarry') return;
+      if (b.why !== 'sawpit' && b.why !== 'quarry' && b.why !== 'brickworks') return;
       // The yard whose producer is at that door (its gold's place), or the nearest of its kind.
       const p = e.producers().find((x) => x.kind === b.why && x.at === b.at);
       const key = p?.key ?? st.places.find((y) => y.kind === b.why)?.key;
@@ -444,8 +547,8 @@ export default defineSystem<State>({
   order: 45,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, seed: ctx.seed, empire: null, offs: [], shape: null, paths: new Paths(), places: [], crews: new Map(), stock: new Stock(),
-      blocks: null, clock: 0, again: 0, seen: false, pool: new MeshPool(ctx.stage),
+      stage: ctx.stage, seed: ctx.seed, empire: null, offs: [], shape: null, paths: new Paths(), places: [], crews: new Map(), stock: new Stock(), works: new Map(),
+      blocks: null, clock: 0, again: 0, seen: false, pool: new MeshPool(ctx.stage), smoke: [],
     };
     states.set(ctx.stage, st);
     return st;
@@ -464,6 +567,7 @@ export default defineSystem<State>({
         st.pool.begin();
         st.pool.end();
       }
+      for (const h of st.smoke) h.setVisible(false);
       return;
     }
     st.clock += dt;
@@ -485,6 +589,8 @@ export default defineSystem<State>({
   dispose(st) {
     attach(st, null);
     st.pool.release();
+    for (const h of st.smoke) h.release();
+    st.smoke = [];
     states.delete(st.stage);
   },
 });

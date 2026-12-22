@@ -113,6 +113,8 @@ export interface DressFocus {
   wantedVersion?(): number;
   /** (Platform 33) Works districts out off the page's thread (./district-work.ts), or null: poll() does it itself. */
   worker?(): DistrictWorker | null;
+  /** (Lighthouses 10) With lazyShapes: a place about to be shown, far off as it is: its shapes come as if she were there. */
+  soon?(): { x: number; z: number } | null;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -528,6 +530,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     shapesSettled = false;
     const df = focusOf();
     const wv = df?.wantedVersion?.() ?? 0;
+    const soon = df?.soon?.() ?? null;
     /** (Platform 31) A district that can be seen (see DressFocus.wanted), or within SHAPE_NEAR, or begun. */
     const seeable = (x: Waiting, d: number): boolean => {
       if (!df?.wanted || d <= SHAPE_NEAR || x.steps || x.done) return true;
@@ -538,13 +541,18 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       }
       return x.wanted === true;
     };
+    /** How near a district is to her, or to the place about to be shown (DressFocus.soon). */
+    const nearness = (box: DistrictSpec['box']): number => {
+      const here = focus ? boxDistance(box, focus.x, focus.z) : 0;
+      return soon ? Math.min(here, boxDistance(box, soon.x, soon.z)) : here;
+    };
     // (Platform 33) With a worker: those it has done are taken, and it is given the nearest it has not been given.
     if (helper) {
       let next: Waiting | null = null;
       let nextD = Infinity;
       let left = 0;
       for (const x of waiting.values()) {
-        const d = focus ? boxDistance(x.spec.box, focus.x, focus.z) : 0;
+        const d = nearness(x.spec.box);
         if (x.done && grown.length < SHAPE_BATCH) {
           waiting.delete(x.key);
           grown.push(x.done);
@@ -557,13 +565,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       seenAll = left === 0;
       shapesSettled = seenAll && grown.length === 0;
       // (One held back for HAND_ON_EVERY is as near as when it was done.)
-      near = grown.some((p) => !focus || boxDistance(p.spec.box, focus.x, focus.z) <= SHAPE_NEAR);
+      near = grown.some((p) => nearness(p.spec.box) <= SHAPE_NEAR);
     }
     while (!helper) {
       let w: Waiting | null = null;
       let wd = Infinity;
       for (const x of waiting.values()) {
-        const d = focus ? boxDistance(x.spec.box, focus.x, focus.z) : 0;
+        const d = nearness(x.spec.box);
         if (d < wd && seeable(x, d)) [w, wd] = [x, d];
       }
       if (!w) {

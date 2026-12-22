@@ -8,7 +8,7 @@ import { houseStyle, RANDOM_STYLE } from '@/style/houses';
 import { el, iconButton, setIcon } from './dom';
 import { icon, styleIcon } from './icons';
 import { t } from '@/i18n';
-import { DRAWER_IDS, drawerItems, drawerLabels, drawerOf, isFloorPiece, isLandTool, isToolId, type DrawerId, type ItemId } from './pieces';
+import { DRAWER_IDS, drawerItems, drawerLabels, drawerOf, isFloorPiece, isLandTool, isToolId, isWorkItem, type DrawerId, type ItemId } from './pieces';
 import { createStyleFlyout, styleName, type StyleFlyout } from './styles';
 
 export interface TrayState {
@@ -70,7 +70,7 @@ export interface TrayOptions {
 
 /** The colours the swatch offers for the selected piece: each kind maps the index onto its own ramp. */
 export function swatchColors(item: ItemId): readonly string[] {
-  const ramp = isToolId(item) || isFloorPiece(item) || isLandTool(item) ? 'wall' : placedInfo(item as PlacedKind).ramp;
+  const ramp = isToolId(item) || isFloorPiece(item) || isLandTool(item) || isWorkItem(item) ? 'wall' : placedInfo(item as PlacedKind).ramp;
   return RAMPS[ramp === 'none' ? 'wall' : ramp];
 }
 

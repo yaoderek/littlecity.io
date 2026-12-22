@@ -79,13 +79,13 @@ describe('the Red Fort', () => {
     expect(Math.hypot(FORT.mouth.x + 0.5 - site.home.x, FORT.mouth.z + 0.5 - site.home.z)).toBeLessThan(site.home.r);
   });
 
-  test('the claim: number 6 is the fort, never bought, no Relight while it stands', () => {
+  test('the claim: number 6 is the fort, never lit by hand', () => {
     const e = fresh();
     tick(e, 2);
     const me = contentOf(e, redFort)!;
     expect(me.place).toMatchObject({ n: N, id: ID, kind: 'fort' });
     expect(me.state()).toBe('dead');
-    expect(e.relightBlock(ID)).toBe('fort');
+    expect(e.relightBlock(ID)).toBe('held');
     expect(e.relight(ID)).toBeNull();
     expect(e.gold).toBe(5000);
   });
@@ -142,14 +142,12 @@ describe('the Red Fort', () => {
     tick(e, 2);
     expect(contentOf(e, redFort)!.beaten()).toBe(false);
     for (let i = 0; i < SHIPS; i++) sink(i);
-    const gifts = heard(e, 'lighthouseGift');
     const beaten = heard(e, 'beaten');
     tick(e, 2);
     const me = contentOf(e, redFort)!;
     expect(me.beaten()).toBe(true);
     expect(stateOfSix(e)).toBe('lit');
     expect(e.gold).toBe(5000);
-    expect(gifts).toEqual([{ id: ID, name: 'red-fort' }]);
     expect(beaten).toHaveLength(1);
     expect(beaten[0]!.light).toMatchObject({ id: ID, great: true, reach: FORT_REACH });
     expect(e.lights().some((l) => l.id === ID && l.reach === FORT_REACH)).toBe(true);
@@ -161,14 +159,11 @@ describe('the Red Fort', () => {
     const assaults = heard(e, 'assault');
     tick(e, 400);
     expect(assaults).toHaveLength(0);
-    expect(gifts).toHaveLength(1);
     const back = opened(snap(e));
-    const g2 = heard(back, 'lighthouseGift');
     tick(back, 4);
     expect(contentOf(back, redFort)!.beaten()).toBe(true);
     expect(stateOfSix(back)).toBe('lit');
     expect(theirs(back)).toHaveLength(0);
-    expect(g2).toHaveLength(0);
   });
 
   test('old saves: the Red Sails beaten by the old fight loads lit, lays nothing and asks no fight; a save with no bag never throws', () => {
@@ -204,7 +199,7 @@ describe('the Red Fort', () => {
 
   test('its lines, in all nine languages', () => {
     for (const lang of ['en', 'zh', 'es', 'fr', 'pt', 'ja', 'ko', 'de', 'tr'] as const) {
-      expect(Object.keys(lines.byLang[lang]).sort(), lang).toEqual(['red-fort.gift', 'red-fort.ships']);
+      expect(Object.keys(lines.byLang[lang]).sort(), lang).toEqual(['red-fort.ships']);
       for (const k of ['red-fort.ships']) {
         const v = (lines.byLang[lang] as Record<string, string | { other: string }>)[k]!;
         expect(typeof v === 'string' ? v : v.other, `${lang} ${k}`).toContain('{n}');

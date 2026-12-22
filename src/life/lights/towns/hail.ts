@@ -15,7 +15,6 @@ import type { World } from '@/core/world';
 import type { Empire, Good } from '@/empire/lights-api';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { contentOf } from '@/empire/lights/shared/content';
-import mole from '../lighthouses/mole/mole.rules';
 import hailLight from './hail-light/hail-light.rules';
 import hailLightLines from './hail-light/hail-light.lines';
 import { num, t } from '@/i18n';
@@ -204,11 +203,8 @@ export function hailTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
   // (05) A friendly town that may be asked to join wears the join instead (../sea/acts/join.act.ts).
   const asked = (id: string): boolean => n.hailed(id) && (n.joinWhy(id) === null || n.joinWhy(id) === 'gold');
-  // The Mole town waits only for her light: its relight is the word there.
-  const held = contentOf(w.empire, mole)?.town();
-  const waits = (id: string): boolean => n.hailed(id) && n.joinWhy(id) === 'lighthouse' && held?.id === id;
   // A town joined is yours, and a town hailed has said her piece: nothing more is asked of her at her pier.
-  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !n.hailed(tw.id) && !asked(tw.id) && !waits(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
+  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !n.hailed(tw.id) && !asked(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
 }
 
 /** A town's act is in reach of her now (the net is not offered then). */

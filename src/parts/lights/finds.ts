@@ -558,7 +558,7 @@ export function reefFootMesh(look: number): MeshData {
  * The relit beacon's beam: a warm shaft along +Z from the lamp, `BEAM_REACH` long, a little flattened and
  * dipping toward the sea, fading along its length (PATTERN.beam), and a short one out of its back.
  */
-export const BEAM_REACH = 12;
+const BEAM_REACH = 12;
 export function beaconBeamMesh(): MeshData {
   return cached('finds-beam', () => {
     const b = new MeshBuilder({ ink: 'finds-beam' });
@@ -639,18 +639,6 @@ export function bottleMesh(): MeshData {
   });
 }
 
-// ───────────────────────────────────────────── the landing's pennant (Sea, order 04) ──
-
-/** The pole of a pennant planted at a landing (Sea, order 04): a peeled spar 1.5 tall with a small ball at its head, its foot at the origin. */
-export function pennantPoleMesh(): MeshData {
-  return cached('landing-pennant-pole', () => {
-    const b = new MeshBuilder({ ink: 'pennant-pole' });
-    b.with({ color: RAMPS.wood[5]!, ink: 'pole' }, () => tube(b, [[0, -0.3, 0], [0, 0.7, 0], [0, 1.5, 0]], [0.035, 0.03, 0.022], { seg: 6 }));
-    b.with({ color: '#e2b23c', ink: 'pole-ball' }, () => b.boxAt([0, 1.49, 0], [0.07, 0.07, 0.07]));
-    return b.build();
-  });
-}
-
 /**
  * A lighthouse's landing (Sea, order 04): three worn stone steps going down into the water from a beach-high
  * column's edge, and a ring bolt on a stone block beside them to lie to. Its origin is the column's middle at
@@ -673,87 +661,10 @@ export function landingMesh(): MeshData {
   });
 }
 
-// ───────────────────────────────────── the price carried (Lighthouses 05) ──
+// ───────────────────────────────────── at a light's foot ──
 
-/** The foot's own colours: cut stone light and in shade, a lantern's brass, a post. */
-export const PRICE_LOOK = { block: '#e6d3ae', blockShade: '#cdb78f', brass: '#c9a13e', post: '#7a5a3e' } as const;
-
-/**
- * A lantern on a post stuck in the ground, 1.1 tall: someone is at work here. The post, a little bracket, and
- * the lantern's brass frame; its light is `lanternGlowMesh` (drawn apart, so it can waver).
- */
-export function footLanternMesh(): MeshData {
-  return cached('price-lantern', () => {
-    const b = new MeshBuilder({ ink: 'price-lantern' });
-    b.with({ color: PRICE_LOOK.post, ink: 'lantern-post', pattern: PATTERN.none }, () => {
-      tube(b, [[0, -0.2, 0], [0.01, 0.5, 0], [0, 1.02, 0]], [0.04, 0.035, 0.03], { seg: 6 });
-      tube(b, [[0, 1, 0], [0.12, 1.06, 0], [0.2, 1.02, 0]], 0.02, { seg: 5 });
-    });
-    b.with({ color: PRICE_LOOK.brass, ink: 'lantern-frame', pattern: PATTERN.none }, () => {
-      b.boxAt([0.2, 0.98, 0], [0.13, 0.03, 0.13]);
-      b.boxAt([0.2, 0.7, 0], [0.13, 0.03, 0.13]);
-    });
-    return b.build();
-  });
-}
-
-/**
- * A foot lantern's light: a small self-lit warm heart, 0.24 tall from its origin (placed in the lantern's frame):
- * amber below and above, a pale band where the flame is, so it reads as lit by day against the amber cloud.
- */
-export function lanternGlowMesh(): MeshData {
-  return cached('price-lantern-glow', () => {
-    const b = new MeshBuilder({ ink: 'price-lantern-glow' });
-    b.setPattern(PATTERN.glow).setColor('#ff9f38').setInk('lantern-glow-low');
-    b.lathe([[0, 0], [0.085, 0.04], [0.1, 0.085]], { segments: 8 });
-    b.setColor('#fff0b8').setInk('lantern-glow-heart');
-    b.lathe([[0.1, 0.085], [0.102, 0.12], [0.09, 0.165]], { segments: 8 });
-    b.setColor('#ff9f38').setInk('lantern-glow-top');
-    b.lathe([[0.09, 0.165], [0.06, 0.21], [0, 0.24]], { segments: 8 });
-    return b.build();
-  });
-}
-
-/**
- * A boatload of blocks as it stands on the pier and on her deck: three big pale cut blocks, two down and one laid
- * across them a quarter turn, 0.5 by 0.34 by 0.32 (Lighthouses 06: big pale blocks, never a heap of grey slabs).
- */
-export function blockPileMesh(): MeshData {
-  return cached('price-pile', () => {
-    const b = new MeshBuilder({ ink: 'price-pile' });
-    b.setPattern(PATTERN.stone);
-    b.with({ color: PRICE_LOOK.block, ink: 'pile-a-0' }, () => b.boxAt([-0.125, 0, 0], [0.235, 0.17, 0.3]));
-    b.with({ color: PRICE_LOOK.blockShade, ink: 'pile-a-1' }, () => b.boxAt([0.125, 0, 0.01], [0.235, 0.17, 0.3]));
-    b.with({ color: PRICE_LOOK.block, ink: 'pile-b-0' }, () => b.boxAt([0.01, 0.17, 0], [0.4, 0.16, 0.2]));
-    return b.build();
-  });
-}
-
-/**
- * The working stage's deck at a lighthouse's foot while its price is paid: planks one column square (scaled to
- * its run and depth), their top at the origin, a kerb along the seaward edge (+Z).
- */
-export function stageDeckMesh(): MeshData {
-  return cached('price-stage', () => {
-    const b = new MeshBuilder({ ink: 'price-stage' });
-    b.setColor('#d6ab72').setPattern(PATTERN.planks).setInk('stage-deck');
-    b.boxAt([0, -0.12, 0], [1, 0.12, 1]);
-    b.setColor(PRICE_LOOK.post).setPattern(PATTERN.none).setInk('stage-beam');
-    b.boxAt([0, -0.26, 0.46], [1.02, 0.14, 0.08]);
-    b.boxAt([0, -0.26, -0.46], [1.02, 0.14, 0.08]);
-    return b.build();
-  });
-}
-
-/** One of the stage's legs: a post one column long hanging from the origin (scaled down to the rock or the water). */
-export function stagePostMesh(): MeshData {
-  return cached('price-stage-post', () => {
-    const b = new MeshBuilder({ ink: 'price-stage-post' });
-    b.setColor(PRICE_LOOK.post).setPattern(PATTERN.none).setInk('stage-post');
-    b.boxAt([0, -1, 0], [0.11, 1, 0.11]);
-    return b.build();
-  });
-}
+/** The keeper's own colours: cut stone light and in shade, brass, a post. */
+export const FOOT_LOOK = { block: '#e6d3ae', blockShade: '#cdb78f', brass: '#c9a13e', post: '#7a5a3e' } as const;
 
 /**
  * A puff of the watch fire's smoke at a contested lighthouse's foot: one soft round wash a column across, warm
@@ -761,8 +672,8 @@ export function stagePostMesh(): MeshData {
  * param a is its thickness, and param c = -2 tells it over the mist (src/render/shaders/surface.ts).
  */
 export function stageSmokeMesh(): MeshData {
-  return cached('price-smoke', () => {
-    const b = new MeshBuilder({ ink: 'price-smoke' });
+  return cached('foot-smoke', () => {
+    const b = new MeshBuilder({ ink: 'foot-smoke' });
     b.setColor('#ffd6a0').setPattern(MIST).setInk('smoke');
     ball(b, 0, 0, 0, 0.5, 0.5, 0.5, 28, 16);
     return b.build();

@@ -39,7 +39,8 @@
 // to hold her and its lamp together. It never draws back for a wonder by itself (Derek, 2026-12-15: the view stays
 // his, above all in a fight). A wonder's look round: the first time she comes into a wonder's waters, and whenever
 // its name is asked for (`showWonder`, the name's tag at the sea), the eye swings out and slowly round the whole of
-// it, its name held up, then back to her; a fresh steering key, a click, E or the name again ends it early.
+// it, its name held up, then back to her; a fresh steering key, a click, E or the name again ends it early. A light
+// she lights is shown the same way (`showLight`): drawn back once to take in its tower and the sea round it, then back.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { t } from '@/i18n';
@@ -86,6 +87,8 @@ export interface HelmTarget {
   screen?(): { w: number; h: number };
   /** (Fighting 17) T at the helm: the enemy ship nearest the crosshair (CSS pixels on the canvas) is her fleet's target. */
   pick?(x: number, y: number): void;
+  /** (Sea 36) 0 to 1: how far she is carried along by dolphins: the view widens a touch. */
+  rush?(): number;
   /** What is in reach to do now (for the hint), or null. */
   inReach?(): string | null;
   /**
@@ -142,7 +145,20 @@ export interface HelmWonder {
   across: number;
 }
 
+/** A light as it is lit, for the eye to be drawn back to: its foot, how wide a sea round it to take in, the lamp's height, and how long. */
+export interface HelmLight {
+  x: number;
+  z: number;
+  /** The lamp's height over the sea (world units). */
+  top: number;
+  /** How wide a view (columns). */
+  across: number;
+  seconds: number;
+}
+
 export interface HelmJob extends Job<HelmTarget> {
+  /** Draws the eye back to a light being lit for its seconds, and back to her; null: back now. False: no helm. */
+  showLight(light: HelmLight | null): boolean;
   /** The look round the wonder in reach (its name's tag): true if one began; asked again while it shows, it ends. */
   showWonder(): boolean;
   /** The wonder whose look round shows now (also while the eye swings back), or null. */
@@ -158,6 +174,8 @@ export interface HelmJob extends Job<HelmTarget> {
 /** The chase eye: back along her line, up over the water, to port (world units); it looks this far ahead of her bow. High
  * enough that the open water she has explored shows round her, not the bank of mist ahead. */
 export const CHASE = { back: 9, up: 5, port: 1.4, ahead: 3, fov: 56 } as const;
+/** (Sea 36) Degrees the view widens as dolphins carry her along. */
+const RUSH_FOV = 6;
 /** The player's look: the eye's height over her (degrees) at most and at least, how long a look holds, its ease back. */
 export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
 /**
@@ -246,6 +264,19 @@ export function aroundEye(w: Pick<HelmWonder, 'x' | 'z' | 'top' | 'across'>, aro
   return { eye: [w.x - Math.sin(r) * off, SEA_Y + w.top * WONDER.rise, w.z - Math.cos(r) * off], at: [w.x, w.top * WONDER.aim, w.z] };
 }
 
+/**
+ * The eye at a light being lit: `aside` degrees round from her side of it, turning `spin` degrees a second, drawn back
+ * so its `across` fits the picture, `up` of that high over the water (the mist rolling back is seen from above), the
+ * lamp in the upper part of the picture.
+ */
+export const LIGHT_EYE = { ease: 1.7, aside: 24, spin: 2.2, room: 0.72, up: 0.34, aim: 0.62 } as const;
+export function lightEye(l: HelmLight, around: number, aspect: number): { eye: [number, number, number]; at: [number, number, number] } {
+  const tanV = Math.tan((CHASE.fov * Math.PI) / 360);
+  const off = Math.max((l.across / 2 / (tanV * Math.max(0.6, aspect))) * LIGHT_EYE.room, (l.top * 0.9) / tanV) + 2;
+  const r = (around * Math.PI) / 180;
+  return { eye: [l.x - Math.sin(r) * off, l.top * 0.55 + off * LIGHT_EYE.up, l.z - Math.cos(r) * off], at: [l.x, l.top * LIGHT_EYE.aim, l.z] };
+}
+
 export function helmJob(): HelmJob {
   let ctx: JobContext | null = null;
   let target: HelmTarget | null = null;
@@ -258,9 +289,11 @@ export function helmJob(): HelmJob {
   /** How far the eye is out at a wonder's look round (0: her own view; 1: round the wonder). */
   let wonderK = 0;
   /** The look round showing now (`around`: degrees round it from its middle; `armed`: the keys were let go since). */
-  let look: { w: HelmWonder; t: number; around: number; armed: boolean } | null = null;
+  let look: { w: HelmWonder; t: number; around: number; armed: boolean; light?: HelmLight } | null = null;
   /** The wonder the eye is out at or swinging back from. */
   let lastWonder: HelmWonder | null = null;
+  /** ... was a light being lit (its own framing), not a wonder's look round. */
+  let lastLight: HelmLight | null = null;
   /** The wonder she was last in the waters of (a first visit is asked once, on coming in). */
   let inWaters: string | null = null;
   let dragged = 0;
@@ -319,7 +352,7 @@ export function helmJob(): HelmJob {
     keyLeaves: true,
     start(c, tg) {
       const v = tg.voyage;
-      if (!v.repaired || v.relighting || v.launching) return false;
+      if (!v.repaired || v.launching) return false;
       ctx = c;
       target = tg;
       shown = null;
@@ -331,7 +364,7 @@ export function helmJob(): HelmJob {
       near = 0;
       wonderK = 0;
       look = null;
-      lastWonder = null;
+      lastWonder = lastLight = null;
       inWaters = null;
       dragged = 0;
       tookBack = 0;
@@ -407,7 +440,7 @@ export function helmJob(): HelmJob {
         const keys = Math.abs(input.moveX) > 0.1 || Math.abs(input.moveY) > 0.1;
         look.t += dt;
         if (!keys) look.armed = true;
-        if ((keys && look.armed) || input.click || input.act || look.t >= WONDER.hold || !found || found.id !== look.w.id) look = null;
+        if ((keys && look.armed) || input.click || input.act || look.t >= (look.light?.seconds ?? WONDER.hold) || (!look.light && found?.id !== look.w.id)) look = null;
       } else {
         if (input.click && lastEye) target.click?.(input.click.x, input.click.y, lastEye, input.click as HelmClick);
         if (input.act) target.act?.();
@@ -436,7 +469,7 @@ export function helmJob(): HelmJob {
       // A beacon near (reached, or her course's end within 16): draw back to hold her and its lamp.
       const id = v.reached?.kind === 'beacon' ? v.reached.id : v.course?.id ?? null;
       const f = id ? target.find?.(id) ?? null : null;
-      const lamp = f && f.kind === 'beacon' && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) < 16 ? { x: f.x + 0.5, z: f.z + 0.5, y: (target.ground?.(f.x, f.z) ?? 1) * CELL_H + 4.6 } : null;
+      const lamp = f && f.kind === 'beacon' && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) < 16 ? { x: f.x + 0.5, z: f.z + 0.5, y: (target.ground?.(f.x, f.z) ?? 1) * CELL_H + 6.4 } : null;
       near += ((lamp ? 1 : 0) - near) * Math.min(1, dt * 1.5);
       const nearA = near * auto;
       // (Sea 22c) Her size: eased, so a change of craft (her dinghy after a foundering) never snaps the view.
@@ -470,7 +503,7 @@ export function helmJob(): HelmJob {
       const ax = ml ? lx : fx, az = ml ? lz : fz;
       // (Sea 22c: past her own bow, the chase eye's scaled with her.) (Sea 27) With a mouse: as far out as puts her middle
       // FRAME.low under the picture's middle, never nearer her bow than FRAME.clear.
-      const fov = CHASE.fov + pull * 4;
+      const fov = CHASE.fov + pull * 4 + RUSH_FOV * (target.rush?.() ?? 0);
       const high = base + lift - SEA_Y;
       const below = Math.atan2(high, hd) - Math.atan(FRAME.low * Math.tan((fov * Math.PI) / 360));
       const ahead = ml ? Math.max(half + FRAME.clear, below > 0.02 ? high / Math.tan(below) - hd : 0) : half + CHASE.ahead * size;
@@ -485,13 +518,13 @@ export function helmJob(): HelmJob {
       // (Over her masthead, not at her hull: the horizon and what stands above the mist stay in the picture.)
       ty += (SEA_Y + 2.6 * size - ty) * (1 - auto);
       // A wonder's look round: the eye out at it, eased from her own view and back (the same eye, so never a snap).
-      wonderK += ((look ? 1 : 0) - wonderK) * Math.min(1, dt * WONDER.ease);
-      if (look) lastWonder = look.w;
-      else if (wonderK < 0.002) lastWonder = null;
+      wonderK += ((look ? 1 : 0) - wonderK) * Math.min(1, dt * (lastLight ? LIGHT_EYE.ease : WONDER.ease));
+      if (look) [lastWonder, lastLight] = [look.w, look.light ?? null];
+      else if (wonderK < 0.002) lastWonder = lastLight = null;
       const wk = lastWonder ? smooth(wonderK) : 0;
       let px = ex, py = ey, pz = ez;
       if (lastWonder && wk > 0) {
-        const o = aroundEye(lastWonder, look?.around ?? lastAround, target.aspect());
+        const o = lastLight ? lightEye(lastLight, look?.around ?? lastAround, target.aspect()) : aroundEye(lastWonder, look?.around ?? lastAround, target.aspect());
         lastAround = look?.around ?? lastAround;
         px += (o.eye[0] - px) * wk;
         py += (o.eye[1] - py) * wk;
@@ -500,7 +533,7 @@ export function helmJob(): HelmJob {
         ty += (o.at[1] - ty) * wk;
         tz += (o.at[2] - tz) * wk;
       }
-      if (look) look.around = (look.around + WONDER.spin * dt) % 360;
+      if (look) look.around = (look.around + (look.light ? LIGHT_EYE.spin : WONDER.spin) * dt) % 360;
       const yaw = headingOf(tx - px, tz - pz);
       const pitch = (Math.atan2(ty - py, Math.hypot(tx - px, tz - pz)) * 180) / Math.PI;
       // (Fighting 10d) The mouse's tilt, about the eye: up sends the view's middle out over the water, down brings it in.
@@ -552,7 +585,20 @@ export function helmJob(): HelmJob {
       begin(w, target.voyage.boat.x, target.voyage.boat.z);
       return true;
     },
-    showing: () => lastWonder?.id ?? null,
+    showLight(light) {
+      if (!target) return false;
+      if (!light) {
+        if (look?.light) look = null;
+        return true;
+      }
+      const { x, z } = target.voyage.boat;
+      // From her side of it, a little round to one hand, so she and the tower both stand in the picture.
+      const around = (headingOf(x - light.x, z - light.z) + LIGHT_EYE.aside + 360) % 360;
+      look = { w: { id: '', name: '', x: light.x, z: light.z, top: light.top, across: light.across }, t: 0, around, armed: false, light };
+      lastAround = around;
+      return true;
+    },
+    showing: () => lastWonder?.id || null,
     cursor() {
       const sc = target?.screen?.();
       if (!target || target.touch || !target.mouseLook || !sc || !(sc.w > 0)) return null;

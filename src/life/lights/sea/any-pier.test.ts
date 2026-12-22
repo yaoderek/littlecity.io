@@ -94,9 +94,8 @@ function anyPier(seed: number): { pier: string; lanes: Lanes }[] {
   return out;
 }
 
-// (Platform 32) The full run's (minutes of sailing). KNOWN RED for the Sea owner on lights/main a552a7bf: on seed 7 a ship
-// or the trader is held partway along a lane to the first town (about (350,407) and (310,356)); cause not found, World 12
-// suspected. A player may see a cog or the trader stop on its way: look with a picture.
+// (Platform 32) The full run's (minutes of sailing). (Fighting 26) Red on seed 7 until a lane was looked at between its
+// half-column looks too (keepoff.ts LAY_BETWEEN; ../ships/way.test.ts holds the very stretch).
 describe.runIf(FULL)('Sea 19f: lanes from any pier', () => {
   beforeAll(async () => void (await loadContentRules()));
   afterAll(() => setMapSize(48));

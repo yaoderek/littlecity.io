@@ -32,12 +32,15 @@ import { ruinUninhabitable } from '@/world/damage';
 import { defenceOf, type DefenceEmpire } from './empire';
 import { RaidLedger, reportOf, type Outcome, type RaidReport } from './ledger';
 export type { RaidReport } from './ledger';
+import { mooredColumns } from './moored';
 import { outOfTheMist } from './voyage';
 import { clearLandOf } from '../shore/clear';
+import { atHelm } from '../at-helm/at-helm';
+import { hushPassing } from '../tag/passing';
 import { appView } from '../view';
 import { raiderOf } from '../fighting/raiders';
 import { RAID as PLAN } from '@/empire/lights/fighting/tuning';
-import { buildingsNear, dropKept, keepFrame, keepRaid, keptState, outcomeFor, sayWarning, scriptFor, stopRaider, stopShip, type Kept, type KeptState, type KeptTimes } from './kept';
+import { buildingsNear, dropKept, keepFrame, keepRaid, keptState, outcomeFor, raidPlaceOf, sayWarning, scriptFor, stopRaider, stopShip, type Kept, type KeptState, type KeptTimes } from './kept';
 
 export type RaidEvent = EmpireEvents['raid'];
 
@@ -63,6 +66,22 @@ const OWN_SHORE = 3;
 const WAY_SEEN = 34;
 /** (03b) The view is on the home town while its middle is within this many columns of her own land. */
 const HOME_NEAR = 14;
+
+/** (Fighting 26b) How much of her way in is seen when she lands in `landsIn` seconds: all of it from the bell, less when a scene brings her sooner. */
+export const seenWay = (landsIn: number): number => WAY_SEEN * Math.min(1, landsIn / PLAN.unwarnedLead);
+
+/** A landing on her own shore: within OWN_SHORE columns of land `clear` says is hers. */
+export function ownShore(clear: (x: number, z: number) => boolean): (x: number, z: number) => boolean {
+  return (x, z) => {
+    for (let dz = -OWN_SHORE; dz <= OWN_SHORE; dz++) for (let dx = -OWN_SHORE; dx <= OWN_SHORE; dx++) if (clear(Math.floor(x) + dx, Math.floor(z) + dz)) return true;
+    return false;
+  };
+}
+
+/** Runs `fn` with the box a raid on a town about `c` is planned in as the scan box. */
+export function inPlanBox<T>(c: { x: number; z: number }, fn: () => T): T {
+  return withScanBox(Math.floor(c.x) - PLAN_REACH, Math.floor(c.z) - PLAN_REACH, Math.floor(c.x) + PLAN_REACH, Math.floor(c.z) + PLAN_REACH, fn);
+}
 
 /** What the defence of a stage holds, for the shell's dev handle and the tests. */
 export interface LightsRaids {
@@ -201,7 +220,8 @@ interface Fleet {
   made: Raid[];
   treasury: CellKey | null;
   centre: { x: number; z: number };
-  field: ReturnType<typeof raidField> | null;
+  /** (Fighting 26b) The columns under the ships lying by the town as it began (./moored.ts). */
+  lying: readonly number[];
   /** (03b) The stage's clock when the rules sent it; its plan, once made at the first longship (null: played as before). */
   at: number;
   kept: Kept | null;
@@ -226,6 +246,7 @@ function sendNext(st: State, f: Fleet): boolean {
     const at = f.treasury === null ? null : { x: keyX(f.treasury) + 0.5, z: keyZ(f.treasury) + 0.5 };
     f.centre = at ?? townHeart(shape) ?? e.from;
     st.before.set(e.id, ruinedNow(st.stage, shape));
+    f.lying = mooredColumns(st.stage);
   }
   const k = f.k++;
   const treasury = f.treasury;
@@ -237,21 +258,17 @@ function sendNext(st: State, f: Fleet): boolean {
   // (Stage 3 join: they land only on the player's own shore, within a few columns of land the player's light
   // clears; never a survivor town's, which once drew them when the player's town had no beach to walk up from.)
   const own = clearLandOf(st.stage);
-  const landOk = own
-    ? (x: number, z: number): boolean => {
-        for (let dz = -OWN_SHORE; dz <= OWN_SHORE; dz++) for (let dx = -OWN_SHORE; dx <= OWN_SHORE; dx++) if (own(Math.floor(x) + dx, Math.floor(z) + dz)) return true;
-        return false;
-      }
-    : undefined;
+  const landOk = own ? ownShore(own) : undefined;
   const ask = (near: { x: number; z: number } | null): Summon => ({
     at: near,
     kind: 'landing',
     reachable: true,
     ...(landOk ? { landOk } : {}),
     band: bandOf(e.raiders, f.ships, k),
-    route: (site) => {
-      f.field ??= raidField(shape);
-      const way = outOfTheMist(site, f.field, from, e.landsIn, f.keep ? WAY_SEEN : undefined);
+    keepOff: f.lying,
+    route: (site, extra) => {
+      // (Fighting 26b: her way in keeps clear of what the site was planned clear of: the ships lying there, the longships before her.)
+      const way = outOfTheMist(site, raidField(shape, extra), from, e.landsIn, f.keep ? seenWay(e.landsIn) : undefined);
       hold = way.hold;
       tail = way.tail;
       return way.site;
@@ -279,7 +296,7 @@ function sendNext(st: State, f: Fleet): boolean {
   });
   // Planned in a box round the town; near the treasury, else wherever a longship can land at all.
   const c = f.centre;
-  withScanBox(Math.floor(c.x) - PLAN_REACH, Math.floor(c.z) - PLAN_REACH, Math.floor(c.x) + PLAN_REACH, Math.floor(c.z) + PLAN_REACH, () => {
+  inPlanBox(c, () => {
     if (raids.summon(ask(at)) !== null && at !== null) raids.summon(ask(null));
   });
   const ship = made[0];
@@ -322,7 +339,8 @@ function keepTo(st: State, f: Fleet, raid: Raid, k: number, tail: number): void 
       treasury: f.treasury === null ? null : { x: keyX(f.treasury) + 0.5, z: keyZ(f.treasury) + 0.5 },
       warned: f.e.warned,
       ...(kind ? { kind } : {}),
-      bellAt: f.at + Math.max(0, f.e.landsIn - PLAN.unwarnedLead),
+      // (Fighting 26b: under the bell's lead, as a scene asks, the bell was that long ago.)
+      bellAt: f.at + f.e.landsIn - PLAN.unwarnedLead,
     });
     st.planned.add(f.e.id);
   }
@@ -415,7 +433,7 @@ function knockedOut(st: State): void {
   }
 }
 
-const fleet = (st: State, e: RaidEvent, dev: boolean, most = 3, keep = true): Fleet => ({ e, dev, waited: 0, ships: Math.max(1, Math.min(most, Math.floor(e.ships))), k: 0, made: [], treasury: null, centre: e.from, field: null, at: st.kept.clock, kept: null, keep });
+const fleet = (st: State, e: RaidEvent, dev: boolean, most = 3, keep = true): Fleet => ({ e, dev, waited: 0, ships: Math.max(1, Math.min(most, Math.floor(e.ships))), k: 0, made: [], treasury: null, centre: e.from, lying: [], at: st.kept.clock, kept: null, keep });
 
 /** (03b) A rules raid heard: a friendly town's warning is said at once. */
 function heard(st: State, ev: RaidEvent, dev: boolean): void {
@@ -458,6 +476,8 @@ export default defineSystem<State>({
   // After the raid (26) and its guns (27): its ships have moved this frame.
   order: 28,
   create(ctx) {
+    // (Fighting 26b) While a raid is on, in the town's view, only the raid speaks: no whale is told of over it.
+    hushPassing(ctx.stage, () => !atHelm() && raidPlaceOf(ctx.stage) !== null);
     return { stage: ctx.stage, empire: null, off: () => {}, ledger: new RaidLedger(), waiting: [], ours: new WeakMap(), before: new Map(), dev: new Set(), assaults: new Map(), knocked: new WeakSet(), reports: [], kept: keptState(ctx.stage), planned: new Set(), away: false, lookIn: 0 };
   },
   update(st, dt, _signals, ctx) {
@@ -485,6 +505,7 @@ export default defineSystem<State>({
     st.off();
     if (st.away && st.empire) holding(st.empire)?.('away', false);
     dropKept(st.stage);
+    hushPassing(st.stage, null);
     handles.delete(st.stage);
   },
 });

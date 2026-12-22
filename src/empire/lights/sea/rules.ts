@@ -8,10 +8,10 @@ import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import type { Empire } from '../../lights-api';
 import type { Ctx } from '../shared/context';
-import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
+import { powerOf } from '../lighthouses/powers';
 import { stanceOf } from '../neighbours/towns';
-import { BEACON, BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
+import { BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';
 import { levelsOf, shipKey, upgradePrice, upgradeWhy, UPGRADES } from './upgrades';
@@ -22,12 +22,6 @@ const DOCK_BAG = 'dock-gold';
 export function installSea(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
-  /** The next lighthouse's gold (Lighthouses' chain); the first beacon's with none known, 0 with all lit. */
-  function beaconPrice(): number {
-    const next = ctx.lighthouseNext();
-    if (next) return ctx.lighthouseGold(next.id) ?? BEACON.price;
-    return ctx.lighthouseList().length ? 0 : BEACON.price;
-  }
   function afterFind(): void {
     ctx.checkChapter();
     emit('changed', null);
@@ -109,7 +103,7 @@ export function installSea(ctx: Ctx): void {
     if (changed) ctx.checkChapter();
     return changed;
   }
-  Object.assign(ctx, { beaconPrice, afterFind, colOf, bridgeGold, bridgeExtra, dockCharge, shipProgress, shipTick });
+  Object.assign(ctx, { afterFind, colOf, bridgeGold, bridgeExtra, dockCharge, shipProgress, shipTick });
 }
 
 export function seaApi(ctx: Ctx): Partial<Empire> {
@@ -145,9 +139,6 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         mendGold: BOAT_REPAIR,
       });
     },
-    get beaconPrice() {
-      return ctx.beaconPrice();
-    },
     finds() {
       return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
     },
@@ -171,7 +162,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return null;
     },
     farSight() {
-      return FAR_SIGHT;
+      return FAR_SIGHT * (powerOf(s, 'scout') ?? 1);
     },
     salvageWhy(id) {
       const f = ctx.findsById.get(id);
@@ -196,10 +187,6 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       s.sea.seaLights = s.sea.seaLights.filter((x) => x.id !== l.id);
       s.sea.seaLights.push({ id: l.id, x: l.x, z: l.z, reach: l.reach });
       emit('changed', null);
-    },
-    nextLighthouse() {
-      const n = ctx.lighthouseNext();
-      return n ? { id: n.id, x: n.x, z: n.z } : null;
     },
     sunk() {
       return s.sea.sunk.map((h) => ({ ...h, hold: { ...h.hold }, ship: h.ship && { ...h.ship } }));
@@ -242,19 +229,9 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     relight(id) {
       const f = ctx.findsById.get(id);
-      // The chain says whether it may be relit now (asleep, a fort, guarded, carried things owed, gold); the gold
-      // is taken last and whole, and the chain gives its gift once it is lit.
-      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || s.relit.some((r) => r.id === id) || ctx.relightBlock(id)) return null;
-      const price = ctx.lighthouseGold(id) ?? ctx.beaconPrice();
-      if (s.gold < price) return null;
-      s.gold -= price;
-      s.relit.push({ id, x: f.x, z: f.z });
-      const ground = ctx.lighthouseReach(id)?.light;
-      const light = ground !== undefined ? { ...beaconLight(id, f.x, f.z), reach: ground } : beaconLight(id, f.x, f.z);
-      emit('relit', { id, light });
-      ctx.lighthouseRelit(id);
-      ctx.afterFind();
-      return light;
+      // The lights say whether it may be lit now (held, or the Great one asleep). Lighting is free.
+      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || ctx.relightBlock(id)) return null;
+      return ctx.lightUp(id);
     },
     mend(id) {
       const f = ctx.findsById.get(id);

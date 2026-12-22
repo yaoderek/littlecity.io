@@ -20,7 +20,7 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { lighthouseName, nameOf } from '@/life/lights/lighthouses/chain';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import { appView } from '@/life/lights/view';
+import { appView, mapK } from '@/life/lights/view';
 import { momentOf } from '@/life/lights/sound/hooks';
 import { t } from '@/i18n';
 import places from '@/empire/lights/places/places.rules';
@@ -29,6 +29,7 @@ import { REGIONS } from '@/world/big/regions';
 import { WONDER_N } from '@/world/big/lighthouses';
 import redFort from '../../lighthouses/red-fort/red-fort.rules';
 import lines from './conquest.lines';
+import wonderFights from '../wonder-fights/wonder-fights.rules';
 import conquest, { isFort, isPlace, isRegion } from './conquest.rules';
 
 export const WASH = {
@@ -229,11 +230,12 @@ export default defineSystem<State>({
       const k = `${f.id}@${f.at}`;
       if (st.said.has(k)) continue;
       st.said.add(k);
-      const title = titleOf(e, f.id);
+      // (Fighting 25: a wonder with a fight of its own says its own end.)
+      const title = contentOf(e, wonderFights)?.has(f.id) ? null : titleOf(e, f.id);
       if (title) say(st.stage, title);
       momentOf(st.stage, 'won');
     }
-    const k = (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
+    const k = mapK();
     if (k > 0.02 && c.won().length) drawWash(st, e, c.won(), Math.min(1, k));
     else clearWash(st);
   },

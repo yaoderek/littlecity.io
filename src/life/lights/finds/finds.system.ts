@@ -14,12 +14,7 @@
 //               reaches them, a mend bubble at its foot; a tap (`mend`) and the town's builders come with
 //               scaffolding (the game's own mending), the crows fly off, and the mended building is the
 //               player's (the rules pay its discovery)
-//   a beacon    a tall dark stone lamp tower on its headland, cold, two gulls on its gallery. Relit: a
-//               moment's nothing, a spark in the bowl, the fire growing to a flare half again its size and
-//               settling (the gulls go up, the interface rings the bell: `tellFinds` 'lit'); then a flame
-//               standing over the cage, flickering, a thin smoke, the stone under the gallery warmed, a red
-//               pennant, the keeper's fire at its foot; at night a warm pool round its foot and a warm beam
-//               turning slowly over the water (faded while it points at the eye)
+//   a beacon    a lighthouse: drawn by ../lighthouses/towers.show.ts; here only where it is tapped and named
 //   a shoal     a patch of darker water with a bar of foam, fish shadows circling under it, a fish leaping now
 //               and then, two gulls wheeling over it
 //   a bottle    a green corked bottle with a chart in it, bobbing, glinting now and then; picked up (`salvage`)
@@ -29,41 +24,36 @@
 //
 // Tapping a find (not its bubble) tells the interface to open its card (`tellFinds`). A ruin is tapped on its
 // own stones, the beacon on its tower, so the one behind the other is never opened by mistake.
-// Caps: gulls 3/2/0 a wreck and 2/1/0 a beacon (sitting), 1/1/0 a shoal (wheeling: Sea 31, it was 2/1/0), crows 3/2/0 a ruin, ivy 3/2/1 a building, fish
-// shadows 6/4/2 a shoal; at the rough levels no firelight, no smoke, no leaping fish, the lamp does not flicker.
+// Caps: gulls 3/2/0 a wreck (sitting), 1/1/0 a shoal (wheeling: Sea 31, it was 2/1/0), crows 3/2/0 a ruin, ivy 3/2/1 a building, fish
+// shadows 6/4/2 a shoal; at the rough levels no firelight, no smoke, no leaping fish.
 
 import { CELL_H, key as keyOf, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
-import type { Empire } from '@/empire/lights-api';
-import { GREAT, GREAT_TALL, GREAT_WIDE, greatOnWonder } from '@/life/lights/lighthouses/chain';
-import { lampOf, ownTower } from '@/life/lights/lighthouses/slot';
+import { GREAT, greatOnWonder } from '@/life/lights/lighthouses/chain';
+import { towerLook } from '@/life/lights/lighthouses/towers';
+import { towerSize } from '@/parts/lights/lighthouse';
 import { glintMesh } from '@/parts/lights/art';
-import { hearthMesh, smokePuffMesh } from '@/parts/lights/landfall';
 import {
-  BEACON, BEACON_WIDTH, beaconBeamMesh, beaconMesh, bottleMesh, carvedStoneMesh, crateMesh, crowMesh, fallenColumnMesh, firMesh, fishShadowMesh,
-  ivyMesh, lampMesh, mossMesh, oldArchMesh, pennantMesh, reefCapMesh, reefFootMesh, reefMesh, reefWreckMesh, shoalMesh, templeStepsMesh, wreckCargo,
+  bottleMesh, carvedStoneMesh, crateMesh, crowMesh, fallenColumnMesh, firMesh, fishShadowMesh,
+  ivyMesh, mossMesh, oldArchMesh, reefCapMesh, reefFootMesh, reefMesh, reefWreckMesh, shoalMesh, templeStepsMesh, wreckCargo,
 } from '@/parts/lights/finds';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
-import { beamLevel, beamYaw } from '../../dusk/beam.behaviour';
 import { fxOf } from '../../fx/fx';
-import { firelightMesh, flameMesh } from '../../mischief/meshes';
 import { mischiefOf } from '../../mischief/director';
 import { arc, easeInOut, easeOut } from '../../motion/ease';
 import { fly, place } from '../../motion/pose';
-import { onTwos, Twos } from '../../motion/twos';
-import { puffOpacity } from '../../wind/smoke.behaviour';
 import { coinFrom, riseTo } from '../gold.system';
 import { empireOf } from '../empire';
 import { SeaGull } from '../sea/life/seabirds';
 import { fishMesh as leapingFishMesh } from '../sea/life/sealife.meshes';
 import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
-import { appView, capFor, rough } from '../view';
+import { capFor, rough } from '../view';
 import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from './finds';
-import { beaconLay, ruinLay, timberTrees, wreckLay, type BeaconLay, type RuinLay, type WreckLay } from './layout';
+import { beaconLay, ruinLay, timberTrees, wreckLay, type RuinLay, type WreckLay } from './layout';
 import { reefPlaces, rocksOf, type Rock } from './rocks';
 
 /** A shoal's leaping fish: silver, pale beneath. */
@@ -71,11 +61,6 @@ const F_FISH = ['#9fb6c8', '#eef2f2'] as const;
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 const M2 = new Array<number>(16).fill(0);
-
-/** The relit beacon's catching: seconds of nothing, the spark, the flare's peak, settled. */
-export const CATCH = { spark: 0.4, peak: 2.2, settled: 2.5, flare: 1.5 } as const;
-/** The beam fades while it points within this of the eye (radians), gone at the inner edge. */
-const BEAM_AWAY = { gone: (30 * Math.PI) / 180, full: (45 * Math.PI) / 180 } as const;
 
 /** A bird sitting on a find, now and then turning its head (smoothly) to look about. */
 interface Sitter {
@@ -90,33 +75,6 @@ interface Sitter {
   off: number;
   /** Drawn this much bigger than the part (to read from the whole view). */
   size: number;
-}
-
-interface Beacon {
-  lay: BeaconLay;
-  tower: InstanceHandle;
-  /** (Lighthouses 05) Its number in the chain (0: none), and whether its own drawing draws its tower now (../lighthouses/slot: this one steps aside). */
-  n: number;
-  aside: boolean;
-  /** How many times a lesser tower's height and width it stands (1; the Great one: GREAT_TALL and GREAT_WIDE). */
-  tall: number;
-  wide: number;
-  /** The tower drawn lit (warmed stone, the pennant). */
-  warm: boolean;
-  lamp: InstanceHandle;
-  /** (Lighthouses 06) The pennant flown from the top of its own drawing's lamp (the plain tower's is on its mesh). */
-  flag: InstanceHandle | null;
-  spark: InstanceHandle | null;
-  flames: InstanceHandle[];
-  beam: InstanceHandle | null;
-  pool: InstanceHandle | null;
-  keeper: InstanceHandle[];
-  glow: InstanceHandle | null;
-  puffs: { h: InstanceHandle; age: number; turn: number }[];
-  twos: Twos;
-  /** Seconds since it was seen to be relit (-1: dead; Infinity: lit before it was drawn). */
-  t: number;
-  seed: number;
 }
 
 interface Shoal {
@@ -135,7 +93,6 @@ interface Drawn {
   /** (Sea 17b) `rocks`: every stone of her reef as drawn, as discs the salvage boat keeps off. */
   wreck?: { lay: WreckLay; hull: InstanceHandle; matrix: number[]; cargo: InstanceHandle[]; rocks: Rock[] };
   ruin?: { lay: RuinLay; ivy: InstanceHandle[]; mended: boolean };
-  beacon?: Beacon;
   timber?: { firs: Map<CellKey, InstanceHandle> };
   shoal?: Shoal;
   bottle?: { h: InstanceHandle; glint: InstanceHandle | null; up: number };
@@ -234,26 +191,10 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     d.top = { x: f.x + 0.5, y: SEA_Y + 2.4, z: f.z + 0.5 };
     d.taps = [{ x: f.x + 0.5, y: SEA_Y + 0.2, z: f.z + 0.5, r: 1.6 }];
   } else if (f.kind === 'beacon') {
-    const lay = beaconLay(shape, f);
-    const p = lay.foot;
-    const lit = status.done;
-    // (Lighthouses 04: the one place a beacon's height is chosen. The Great one stands twice a lesser one's, and broader.)
-    const tall = f.id === GREAT.id ? GREAT_TALL : 1, wide = f.id === GREAT.id ? GREAT_WIDE : 1;
-    const tower = stage.spawnMesh(beaconMesh(lit), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * wide, tall, BEACON_WIDTH * wide, M));
-    if (lay.fire) add(hearthMesh(), place(lay.fire.x, lay.fire.y, lay.fire.z, 0.3, 1.4, 1.4, 1.4, M));
-    const lamp = stage.spawnMesh(lampMesh(), HIDDEN);
-    const n = (empireOf(stage) as unknown as Pick<Empire, 'lighthouses'> | null)?.lighthouses?.().find((l) => l.id === f.id)?.n ?? 0;
-    d.beacon = { lay, tower, n, aside: false, tall, wide, warm: lit, lamp, flag: null, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
-    if (!lit) {
-      // Two gulls on its gallery (they go up when it is lit).
-      const r = 0.62 * BEACON_WIDTH * wide;
-      for (let i = 0; i < capFor(2, 1, 0); i++) {
-        const a = p.yaw + 0.9 + i * 2.4;
-        d.sitters.push(sitter(stage.spawn({ actor: 'gull' }, HIDDEN), { x: p.x + Math.sin(a) * r, y: p.y + 3.84 * tall, z: p.z + Math.cos(a) * r, yaw: a }, hash(st.seed, f.id, 'gull', i), 1.4));
-      }
-    }
-    d.top = { x: p.x, y: p.y + BEACON.top * tall + 0.3, z: p.z };
-    for (const y of [0.8, 1.8, 2.8, 3.9]) d.taps.push({ x: p.x, y: p.y + y * tall, z: p.z, r: 0.6 * wide });
+    const p = beaconLay(shape, f).foot;
+    const size = towerSize(towerLook({ id: f.id, kind: 'headland' }) ?? 'stripes');
+    d.top = { x: p.x, y: p.y + size.top + 0.3, z: p.z };
+    for (let y = 0.8; y < size.top; y += 1.1) d.taps.push({ x: p.x, y: p.y + y, z: p.z, r: size.r });
   } else if (f.kind === 'timber') {
     d.timber = { firs: new Map() };
     d.top = { x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 2.9, z: f.z + 0.5 };
@@ -294,10 +235,6 @@ function release(d: Drawn): void {
     d.wreck.hull.release();
     for (const h of d.wreck.cargo) h.release();
   }
-  const b = d.beacon;
-  if (b) {
-    for (const h of [b.tower, b.lamp, b.flag, b.spark, b.beam, b.pool, b.glow, ...b.flames, ...b.keeper, ...b.puffs.map((p) => p.h)]) h?.release();
-  }
   if (d.timber) for (const h of d.timber.firs.values()) h.release();
   if (d.shoal) {
     for (const h of [...d.shoal.shadows.map((s) => s.h), d.shoal.jumper]) h?.release();
@@ -332,132 +269,6 @@ function sit(d: Drawn, dt: number, seconds: number): void {
       s.yaw = s.from + (s.to - s.from) * easeInOut(s.turn);
       s.h.setMatrix(place(s.at.x, s.at.y, s.at.z, s.yaw, s.size, s.size, s.size, M));
     }
-  }
-}
-
-/** How big the beacon's fire is at `t` seconds since it was relit: 0, a spark, the flare, settled at 1. */
-export function lampSize(t: number): { fire: number; spark: number } {
-  if (t < 0) return { fire: 0, spark: 0 };
-  if (t < CATCH.spark) return { fire: 0, spark: 0 };
-  const spark = t < CATCH.peak ? Math.min(1, (t - CATCH.spark) / 0.25) * (1 - Math.max(0, (t - CATCH.spark - 0.6) / 0.5)) : 0;
-  if (t < CATCH.peak) return { fire: CATCH.flare * easeInOut((t - CATCH.spark) / (CATCH.peak - CATCH.spark)) ** 1.6, spark: Math.max(0, spark) };
-  if (t < CATCH.settled) return { fire: CATCH.flare + (1 - CATCH.flare) * easeOut((t - CATCH.peak) / (CATCH.settled - CATCH.peak)), spark: 0 };
-  return { fire: 1, spark: 0 };
-}
-
-function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
-  const b = d.beacon!;
-  const p = b.lay.foot;
-  const seconds = st.signals.time.seconds;
-  if (lit && b.t < 0) b.t = 0;
-  else if (b.t >= 0 && b.t !== Infinity) b.t += dt;
-  const was = b.t - dt;
-  // The flare's peak: the stone warms, the gulls go up, the bell (the interface's).
-  if (b.t >= CATCH.peak && (was < CATCH.peak || !b.warm)) {
-    if (!b.warm) {
-      b.warm = true;
-      b.tower.release();
-      b.tower = st.stage.spawnMesh(beaconMesh(true), b.aside ? HIDDEN : place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * b.wide, b.tall, BEACON_WIDTH * b.wide, M));
-    }
-    for (const s of d.sitters) if (s.off < 0) s.off = 0;
-    if (b.t !== Infinity) tellFinds(st.stage, { type: 'lit', find: d.find });
-  }
-  // (Lighthouses 05) A lighthouse whose own show draws its tower: the plain tower steps aside for that number, and comes back if the show goes.
-  const aside = b.n > 0 && ownTower(b.n);
-  if (aside !== b.aside) {
-    b.aside = aside;
-    b.tower.setMatrix(aside ? HIDDEN : place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * b.wide, b.tall, BEACON_WIDTH * b.wide, M));
-  }
-  // (Lighthouses 06) Its own drawing's lamp, if it says one (../lighthouses/slot `lampOf`): the fire burns, the
-  // smoke rises and the pennant flies at that lamp's height, not the plain tower's.
-  const own = b.aside ? lampOf(b.n) : null;
-  if (own && b.warm) {
-    b.flag ??= st.stage.spawnMesh(pennantMesh(), HIDDEN);
-    b.flag.setMatrix(place(p.x, p.y + own.top, p.z, p.yaw, BEACON_WIDTH, 1, BEACON_WIDTH, M));
-  } else b.flag?.setMatrix(HIDDEN);
-  const { fire, spark } = lampSize(b.t === Infinity ? 99 : b.t);
-  const bowl = p.y + (own ? own.bowl : BEACON.bowl * b.tall);
-  const smoke = p.y + (own ? own.top + 0.3 : BEACON.top * b.tall + 0.9);
-  // Flames are flat drawings: turned to the eye.
-  const cam = appView()?.getCamera?.();
-  const eye = cam ? (cam.yaw * Math.PI) / 180 : Math.PI / 4;
-  if (spark > 0.01) {
-    b.spark ??= st.stage.spawnMesh(glintMesh(), HIDDEN);
-    b.spark.setMatrix(place(p.x, bowl + 0.12, p.z, seconds * 2, 2.4 * spark, 2.4 * spark, 2.4 * spark, M));
-  } else b.spark?.setMatrix(HIDDEN);
-  // The glowing core in the bowl and, over it, the flame standing above the cage's rim (drawn anew 8 times a
-  // second at the sharp levels: a fire; steady at the rough ones).
-  if (fire <= 0.01) b.lamp.setMatrix(HIDDEN);
-  else {
-    b.lamp.setMatrix(place(p.x, bowl - 0.02, p.z, seconds * 0.2, 0.75 * fire, 0.7 * fire, 0.75 * fire, M));
-    b.lamp.setParams(1);
-  }
-  while (b.flames.length < 3) b.flames.push(st.stage.spawnMesh(flameMesh(b.flames.length), HIDDEN));
-  const drawing = rough() ? 0 : Math.floor(onTwos(seconds) * 8);
-  for (let k = 0; k < 3; k++) {
-    const h = b.flames[k]!;
-    if (fire < 0.05 || drawing % 3 !== k) {
-      h.setMatrix(HIDDEN);
-      continue;
-    }
-    // About 1.6 tall from the bowl: its tongues stand well over the cage's cap.
-    const tall = 1.6 * fire * (0.9 + 0.2 * rand(drawing, 'beacon-flame'));
-    h.setMatrix(place(p.x, bowl - 0.03, p.z, eye, 0.7 * fire, tall, 0.7 * fire, M));
-    h.setParams(1);
-  }
-  const burning = Math.min(1, fire);
-  // A thin smoke from the top.
-  if (!rough() && burning > 0.05) {
-    if (b.puffs.length === 0) for (let i = 0; i < 3; i++) b.puffs.push({ h: st.stage.spawnMesh(smokePuffMesh(i), HIDDEN), age: i / 3, turn: rand(b.seed, 'smoke', i) * 6.28 });
-    const step = b.twos.tick(dt);
-    if (step > 0) {
-      for (const q of b.puffs) {
-        q.age = (q.age + step / 5) % 1;
-        const w = st.signals.wind(p.x, p.z);
-        const a = q.age;
-        const sz = 0.18 * (1 + 2 * easeOut(a));
-        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, smoke + 1.8 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
-        q.h.setParams(0.55 * burning * puffOpacity(a), q.turn);
-      }
-    }
-  } else for (const q of b.puffs) q.h.setMatrix(HIDDEN);
-  // At night: a warm pool round its foot, and a warm beam turning slowly, faded while it points at the eye.
-  const night = beamLevel(st.signals.time) * burning;
-  if (night > 0.01) {
-    const yaw = beamYaw(seconds * 0.6, b.seed);
-    const off = Math.abs(Math.atan2(Math.sin(yaw - eye), Math.cos(yaw - eye)));
-    const away = Math.max(0, Math.min(1, (off - BEAM_AWAY.gone) / (BEAM_AWAY.full - BEAM_AWAY.gone)));
-    b.beam ??= st.stage.spawnMesh(beaconBeamMesh(), HIDDEN);
-    b.beam.setMatrix(away > 0.01 ? place(p.x, bowl + 0.25, p.z, yaw, 1, 1, 1, M) : HIDDEN);
-    b.beam.setParams(0.35 * night * away);
-    if (!rough()) {
-      b.pool ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
-      b.pool.setMatrix(place(p.x, p.y - 0.1, p.z, 0, 3.2, 1.2, 3.2, M));
-      b.pool.setParams(0.1 * night);
-    }
-  } else {
-    b.beam?.setMatrix(HIDDEN);
-    b.pool?.setMatrix(HIDDEN);
-  }
-  // The keeper's fire at its foot.
-  const f = b.lay.fire;
-  if (!f) return;
-  while (b.keeper.length < 3) b.keeper.push(st.stage.spawnMesh(flameMesh(b.keeper.length), HIDDEN));
-  const six = Math.floor(onTwos(seconds) * 6);
-  for (let k = 0; k < 3; k++) {
-    const h = b.keeper[k]!;
-    if (burning < 0.05 || six % 3 !== k) {
-      h.setMatrix(HIDDEN);
-      continue;
-    }
-    h.setMatrix(place(f.x, f.y + 0.06, f.z, eye, 0.55 * burning, 0.75 * burning * (0.9 + 0.2 * rand(six, 'keeper')), 0.55 * burning, M));
-    h.setParams(1);
-  }
-  if (!rough()) {
-    b.glow ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
-    const dark = 1 - st.signals.time.light;
-    b.glow.setMatrix(burning > 0.05 ? place(f.x, f.y - 0.1, f.z, 0, 1.4, 1.1, 1.4, M) : HIDDEN);
-    b.glow.setParams((0.01 + 0.14 * dark * dark) * burning);
   }
 }
 
@@ -631,7 +442,6 @@ function frame(st: State, dt: number): void {
     const f = d.find;
     sit(d, dt, seconds);
     const s = host.rules.status(f.id);
-    if (d.beacon) drawBeacon(st, d, dt, s.done);
     if (d.wreck && s.done && d.wreck.cargo.length > 0) {
       // Salvaged: her crates are gone from her deck.
       for (const h of d.wreck.cargo) h.release();
@@ -721,7 +531,7 @@ export function findBubbles(stage: LifeStage): { id: string; kind: 'salvage' | '
 }
 
 /** The finds as the town draws them (tests, the pictures). */
-export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: string; kind: string }[]; keep: number[]; clean: string[]; lit: { id: string; t: number; warm: boolean }[]; firs: number; sitters: number; cargo: number } | null {
+export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: string; kind: string }[]; keep: number[]; clean: string[]; firs: number; sitters: number; cargo: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   const ds = [...st.drawn.values()];
@@ -730,7 +540,6 @@ export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: str
     bubbles: [...st.bubbles].map(([id, b]) => ({ id, kind: b.kind })),
     keep: [...st.keep],
     clean: ds.filter((d) => d.wreck && d.wreck.cargo.length === 0).map((d) => d.find.id),
-    lit: ds.filter((d) => d.beacon).map((d) => ({ id: d.find.id, t: d.beacon!.t, warm: d.beacon!.warm })),
     firs: ds.reduce((n, d) => n + (d.timber?.firs.size ?? 0), 0),
     sitters: ds.reduce((n, d) => n + d.sitters.filter((s) => s.off < 0).length, 0),
     cargo: ds.reduce((n, d) => n + (d.wreck?.cargo.length ?? 0), 0),

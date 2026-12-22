@@ -6,25 +6,19 @@
 //   hail   not hailed yet                          "Hail Haverstock"; done the moment she is hailed
 //   join   hailed, not wary of her, not joined      "Ask Haverstock to join: 800 gold" (short of gold too: the gold is
 //                                                  the way forward); done the moment she joins
-//   mole   hailed, the Mole Light's town            "Relight The Mole Light: Penmarsh joins you", only while that light
-//                                                  may be relit now (short of gold too); done the moment she joins
-//
-// A town with nothing to do (joined; wary of her; the Mole Light asleep or guarded) is passed over, never listed: the
+// A town with nothing to do (joined; wary of her) is passed over, never listed: the
 // next town in sight is asked instead. A step's id says its town and its act (`town-<id>:hail`), so whether it is done
 // is read from the rules even once the step has gone from the list (`townStepDone`: the Missions tick it).
 
-import { contentOf } from '@/empire/lights/shared/content';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { num } from '@/i18n';
 import type { WorldTown } from '@/world/big/towns';
-import { nameOf } from '../lighthouses/chain';
-import mole, { N as MOLE_N } from '../lighthouses/mole/mole.rules';
 import townsLines from '../sea/acts/towns.lines';
 import type { TodoLine } from '../todo';
 import { ringOf, townsAtSea, townsSighted } from './hail';
 import lines from './town-step.lines';
 
-export type TownAct = 'hail' | 'join' | 'mole';
+export type TownAct = 'hail' | 'join';
 
 export interface TownStep {
   /** `town-<her id>:<act>`. */
@@ -49,11 +43,6 @@ export function stepFor(tw: WorldTown): TownStep | null {
   const ring = ringOf(tw);
   const at = { x: ring.x, z: ring.z };
   if (!n.hailed(tw.id)) return { id: idOf(tw.id, 'hail'), town: tw, act: 'hail', at };
-  if (why === 'lighthouse') {
-    const place = contentOf(s.empire, mole)?.place;
-    const block = place ? s.empire.relightBlock(place.id) : 'asleep';
-    return block === null || block === 'gold' ? { id: idOf(tw.id, 'mole'), town: tw, act: 'mole', at } : null;
-  }
   if (why === null || why === 'gold') return { id: idOf(tw.id, 'join'), town: tw, act: 'join', gold: n.joinPrice(tw.id) ?? 0, at };
   return null;
 }
@@ -69,7 +58,7 @@ export function townStep(): TownStep | null {
 
 /** Whether a town step (by its id) is done now; null: not a town step's id, or no towns at sea. */
 export function townStepDone(id: string): boolean | null {
-  const m = /^town-(.+):(hail|join|mole)$/.exec(id);
+  const m = /^town-(.+):(hail|join)$/.exec(id);
   const s = townsAtSea();
   if (!m || !s || !s.towns.some((q) => q.id === m[1])) return null;
   const n = neighboursOf(s.empire);
@@ -88,10 +77,7 @@ export function townTodo(): TodoLine | null {
   const text =
     step.act === 'hail'
       ? townsLines.line('towns.hail', { town: tw.name })
-      : step.act === 'mole'
-        ? townsLines.line('towns.mole-relight', { town: tw.name, light: nameOf(MOLE_N) })
         : townsLines.line('towns.join', { town: tw.name, gold: num(step.gold ?? 0) });
-  const hint = lines.line(step.act === 'mole' ? 'town-step.helm-light' : 'town-step.helm-pier');
-  const at = step.act === 'mole' ? (contentOf(s.empire, mole)?.place ?? step.at) : step.at;
-  return { id: step.id, text, picture: `town-${tw.character}`, at: { x: at.x, z: at.z }, hint };
+  const hint = lines.line('town-step.helm-pier');
+  return { id: step.id, text, picture: `town-${tw.character}`, at: { ...step.at }, hint };
 }

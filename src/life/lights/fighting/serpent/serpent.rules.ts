@@ -1042,6 +1042,7 @@ export default defineRules<SerpentBag, Serpent>({
 
     joinDeck(ctx, {
       name: 'serpent',
+      fight: true,
       may: (at, her, prepared) => mayHere(at, her, prepared === true),
       begin(at, her) {
         bag.met++;

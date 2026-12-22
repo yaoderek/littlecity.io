@@ -22,7 +22,7 @@ import { poseOf, rigMatrices } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
 import { hullSize } from '@/rules/life/berths.fact';
 import { BARGE_CLEAR, bargeWater, lowObstacles } from '@/rules/life/L41.river-barge.rule';
-import { beyond, edgePoints, graphFrom, hullClear, mapEdge, pathAt, pathOf, routeTo, seaField, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
+import { beyond, costAt, edgePoints, graphFrom, hullClear, mapEdge, pathAt, pathOf, routeTo, seaField, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
 import { SHIPS } from '@/style/ships';
 import { PALETTE, RAMPS } from '@/style/palette';
 import type { InstanceHandle, LifeStage, Signals } from '../api';
@@ -127,8 +127,8 @@ export class Barge {
   private toEdge(from: Pt, reverse: boolean): Path | null {
     const field = this.field!;
     const g = graphFrom(field, from, BARGE_CLEAR);
-    const ends = edgePoints(field, SHIPS.edgeIn, BARGE_CLEAR).filter((e) => g.cost[columnIndex(Math.floor(e.x), Math.floor(e.z))]! < Infinity);
-    ends.sort((p, q) => g.cost[columnIndex(Math.floor(p.x), Math.floor(p.z))]! - g.cost[columnIndex(Math.floor(q.x), Math.floor(q.z))]!);
+    const ends = edgePoints(field, SHIPS.edgeIn, BARGE_CLEAR).filter((e) => costAt(g, Math.floor(e.x), Math.floor(e.z)) < Infinity);
+    ends.sort((p, q) => costAt(g, Math.floor(p.x), Math.floor(p.z)) - costAt(g, Math.floor(q.x), Math.floor(q.z)));
     const e = ends[0];
     if (!e) return null;
     const route = routeTo(g, from, [e.x, e.z]);

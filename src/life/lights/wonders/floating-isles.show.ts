@@ -16,7 +16,8 @@ import { empireOf } from '@/life/lights/empire';
 import { place } from '@/life/motion/pose';
 import { PALETTE } from '@/style/palette';
 import { slotBox, slotOf } from '@/world/big/chart';
-import { islesBridges, islesFalls, type Fall, type RopeBridge } from './floating-isles';
+import { islesBridges, islesFalls, SPANS, type Fall, type RopeBridge } from './floating-isles';
+import { isleMoved } from './isles-moved';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const STILL: Mat4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -154,8 +155,8 @@ export default defineSystem<State>({
       st.spans = laid?.spans ?? [];
     }
     const t = signals.time.seconds;
-    for (const d of st.drops ?? []) {
-      const show = on && stands(st.world, d.cells);
+    for (const [i, d] of (st.drops ?? []).entries()) {
+      const show = on && stands(st.world, d.cells) && !isleMoved(st.stage, i);
       const h = d.top - SEA_Y;
       if (show && !d.sheet) {
         d.sheet = st.stage.spawnMesh(sheetMesh(h), place(d.x, d.top, d.z, d.yaw, 1, 1, 1, new Array<number>(16)));
@@ -179,8 +180,8 @@ export default defineSystem<State>({
         s.setMatrix(place(cx, d.top - 0.3 - k, cz, d.yaw, 1, 1, 1, M));
       });
     }
-    for (const s of st.spans ?? []) {
-      const show = on && stands(st.world, s.cells);
+    for (const [i, s] of (st.spans ?? []).entries()) {
+      const show = on && stands(st.world, s.cells) && !SPANS[i]!.some((isle) => isleMoved(st.stage, isle));
       if (show && !s.shown) s.shown = st.stage.spawnMesh(s.mesh, STILL);
       if (!show && s.shown) {
         s.shown.release();

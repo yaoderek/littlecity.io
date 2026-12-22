@@ -1,20 +1,15 @@
-// The join's scene `ready=join` (./join.scene.ts) and the Mole Light's `ready=mole`
-// (../lighthouses/mole/mole.scene.ts), opened as the shell opens a prepared scene.
+// The join's scene `ready=join` (./join.scene.ts), opened as the shell opens a prepared scene.
 import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { loadContentRules, contentOf } from '@/empire/lights/shared/content';
+import { loadContentRules } from '@/empire/lights/shared/content';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { setMapSize } from '@/core/grid';
 import { readyBoot } from '@/app/lights-ready';
 import { runLights } from '@/app/lights';
 import { createDistrictResolver } from '@/resolve/districts';
 import { setBuildGate } from '@/world/world';
-import mole, { N } from '../lighthouses/mole/mole.rules';
-import { OFF } from '../lighthouses/firstlight/firstlight.scene';
 import { HAIL_OFF } from './hail.scene';
 import { GOLD } from './join.scene';
-import relightAct from '../sea/acts/relight.act';
-import type { ActWorld } from '../sea/acts/act';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -61,24 +56,5 @@ describe.each([7, 1])('ready=join, seed %i', (seed) => {
     expect(joins).toEqual([town.id]);
     expect(e.gold).toBe(before - 800 + prizes);
     expect(e.towns().find((t) => t.id === town.id)!.joined).toBe(true);
-  });
-});
-
-describe.each([7, 1])('ready=mole, seed %i', (seed) => {
-  test('1 to 4 lit, lying off the Mole Light, its relight offered; relit, the Mole town joins', () => {
-    const { boot, e } = open('mole', seed);
-    const me = contentOf(e, mole)!;
-    const at = me.place!;
-    expect(at.n).toBe(N);
-    const v = boot.state.voyage as { x: number; z: number };
-    expect(Math.hypot(v.x - (at.x + 0.5), v.z - (at.z + 0.5))).toBeLessThanOrEqual(OFF);
-    const t = me.town()!;
-    const n = neighboursOf(e);
-    expect(n.hailed(t.id)).toBe(true);
-    const w = { empire: e, finds: [{ kind: 'beacon', id: at.id, x: at.x, z: at.z }], status: () => ({ found: true, done: false }) } as unknown as ActWorld;
-    expect(e.relightBlock(at.id)).toBeNull();
-    expect(relightAct.targets(w).length).toBe(1);
-    expect(e.relight(at.id)).not.toBeNull();
-    expect(e.towns().find((q) => q.id === t.id)!.joined).toBe(true);
   });
 });

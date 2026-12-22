@@ -20,9 +20,8 @@
 //     set toward it; she steers herself until the player steers);
 //   - (Sea, order 03) tells the mist's shaders of the sea (render/cloud.ts `setSeaLook`: where the water is lit,
 //     how heavy the sea is) and of her lamp (render/mist.ts `setLampReach`), and at the helm draws what stands
-//     above the mist (./horizon.ts): dead and lit towers within far sight (90 columns; Slice 03 cut the
-//     spyglass), home's glow, and the answering light when a beacon is relit, which also marks the
-//     next lighthouse on the map (the rules' `found`).
+//     above the mist (./horizon.ts): the glow of home's fire and of every lit light within far sight. (The
+//     lighthouses themselves stand over it as they are: ../lighthouses/towers.show.ts, render/mist.ts.)
 
 import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
@@ -37,7 +36,7 @@ import { momentOf } from '@/life/lights/sound/hooks';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
-import { builtOnWater } from '@/empire/voyage/solid';
+import { builtOnWater, nearestClear } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -49,15 +48,15 @@ import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/finds';
-import { drawnBoat, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
+import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
-import { GREAT, GREAT_TALL, greatOnWonder, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
+import { heldWords, lighthouseName } from '../lighthouses/chain';
+import chainLines from '../lighthouses/chain.lines';
 import { addTapTargets, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
-import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import gun, { flightOf, type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
@@ -74,10 +73,14 @@ import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rule
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
+import ghostShip from './met/ghost-ship/ghost-ship.rules';
+import jellies from './met/jellies/jellies.rules';
+import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
-import { mountPassing, passLine, setPassing } from '../tag/passing';
+import { hushed, mountPassing, passLine, setPassing } from '../tag/passing';
+import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
@@ -145,12 +148,9 @@ export interface Sea {
   /** "Sail there": the helm, her course set toward the find. */
   sail(find: Find): boolean;
   /** For tests and pictures: what stands above the mist as last drawn, far sight now, the sea's marks. */
-  /** For pictures only: the answering light played from home's fire to the nearest dead beacon. */
-  rehearse(): void;
   debug(): {
     standing: ReturnType<Horizon['drawn']>;
     sight: number;
-    answering: ReturnType<Horizon['answering']>;
     marks: ReturnType<typeof seaMarks>;
     /** At the helm: the act that wears the ring (its word as written), and everything in reach. */
     act: { id: string; name: string; word: string; can: boolean } | null;
@@ -173,6 +173,8 @@ export interface Sea {
 
 /** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
 const KEYS = { seconds: 10, way: 0.3 } as const;
+/** (Lighthouses 10) Travel between lit lights: not to one within `near` columns; an armed foe within `fight` is a fight; her ships lie `astern` apart behind her. */
+const TRAVEL = { near: 14, fight: 26, astern: 6 } as const;
 /** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
 const TOUCH_WORDS = 5;
 /** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
@@ -212,8 +214,6 @@ export function startSea(host: SeaHost): Sea {
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
   const atSeaOf = (w: World): number[] => builtOnWater(w.blocks.keys(), host.height, plan.size, w.blocks);
   let world = host.world();
-  // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
-  let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
   // (Sea 14) Every other craft on the water as it is drawn now, each its rectangle (the duel's for a foe): what her
   // helm meets as a shore. A prize is the size it says (its foe's last size, then the duel's hull if it says none);
   // the trader's cog lies the way the towns draw it (Sea 18).
@@ -250,7 +250,6 @@ export function startSea(host: SeaHost): Sea {
   const voyage = createVoyage({
     hulls: hullsAfloat,
     plan,
-    landing: (id) => stepsFor(id),
     height: host.height,
     material: host.material,
     atSea: atSeaOf(world),
@@ -259,7 +258,8 @@ export function startSea(host: SeaHost): Sea {
     saved: host.state.voyage ?? null,
     wreck: laidFor,
     // (Sea 33) The bright lamp widens the lane she clears as she sails ("she sees further through the mist").
-    sightShare: (c) => lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)),
+    // (Lighthouses 10) So does Firstlight (her chart fills in wider), and the Drowned Cathedral's lamp.
+    sightShare: (c) => (empire.lightPower('chart') ?? 1) * (1 + ((empire.lightPower('lamp') ?? 1) - 1) / 2) * lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)),
     // (Sea 35) Her helm is taken where her fleet has her now (she may have sailed in a line, or been moored, since the
     // voyage last had her). Her first boat at home is where the voyage keeps her.
     lies: (c) => {
@@ -500,6 +500,7 @@ export function startSea(host: SeaHost): Sea {
   const helm = helmJob();
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   host.jobs.frame.register(helm as Job<never>);
+  show.showLight = (light) => (host.jobs.frame.active === 'helm' ? helm.showLight(light) : false);
   const helmTarget = {
     voyage,
     aspect: () => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight),
@@ -534,6 +535,7 @@ export function startSea(host: SeaHost): Sea {
     },
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
+    rush: () => contentOf(empire, dolphins)?.rush ?? 0,
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,
     // (Lighthouses 08b) Her first boat lost: the ship the duel names next (an idle ship of hers); else the helm job's own
@@ -654,15 +656,6 @@ export function startSea(host: SeaHost): Sea {
     }
     return done;
   };
-  /** What relighting the lighthouse she lies off costs: its own price in the chain. */
-  const hereId = (): string | null => voyage.relighting?.id ?? voyage.reached?.id ?? null;
-  const priceHere = (): number => {
-    const id = hereId();
-    return id ? priceOf({ empire }, id) : empire.beaconPrice;
-  };
-  /** The relight's word and its too-poor line for the one she lies off: its name and its own price (the chain's lines). */
-  const relightHere = (): string => relightWord(empire, hereId() ?? '', priceHere()) ?? t('Relight · {gold} gold', { gold: priceHere() });
-  const takesHere = (): string => relightTakes(empire, hereId() ?? '', priceHere()) ?? t('Relighting the beacon takes {gold} gold', { gold: priceHere() });
   /** Where a ray from the eye meets the water; one that never does (over the horizon) points far off along its way. */
   const waterAt = (ray: Ray): { x: number; z: number } | null => {
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
@@ -884,6 +877,29 @@ export function startSea(host: SeaHost): Sea {
     return ok;
   };
 
+  /** (Lighthouses 10) At once to a lit light, her ships with her: the view glides down from the map to her helm there. */
+  show.travel = (id, go) => {
+    const l = empire.lightPower('travel') === null ? undefined : empire.lighthouses().find((q) => q.id === id && q.state === 'lit');
+    const b = voyage.boat;
+    if (!l || !voyage.repaired || voyage.launching || voyage.craft.kind === 'dinghy' || Math.hypot(l.off.x - b.x, l.off.z - b.z) < TRAVEL.near) return null;
+    const near = (f: { x: number; z: number }): boolean => Math.hypot(f.x - b.x, f.z - b.z) <= TRAVEL.fight;
+    if ((contentOf(empire, duel)?.rings().length ?? 0) > 0 || empire.foes().some((f) => f.afloat && f.armed && f.taken < f.hits && f.town === undefined && near(f) && host.field.seen(Math.floor(f.x), Math.floor(f.z)))) return 'fight';
+    if (!go) return 'ok';
+    const fleet = contentOf(empire, fleetRules);
+    const mates = (fleet?.ships() ?? []).filter((q) => q.following && !q.helm);
+    if (host.jobs.frame.active !== 'helm' && !takeHelm()) return null;
+    if (!voyage.travel({ x: l.off.x + 0.5, z: l.off.z + 0.5, heading: headingOf(l.x - l.off.x, l.z - l.off.z) })) return null;
+    // Her ships in her line, each on open water astern of the one before.
+    const [ax, az] = directionOf(b.heading);
+    mates.forEach((m, i) => {
+      const [long, beam] = craftHull(m.kind as Parameters<typeof craftHull>[0]);
+      const at = nearestClear(voyage.solid, { x: b.x - ax * TRAVEL.astern * (i + 1), z: b.z - az * TRAVEL.astern * (i + 1), heading: b.heading, long, beam });
+      if (at) fleet!.lay(m.ship, at.x, at.z, at.heading);
+    });
+    keepNow();
+    return 'ok';
+  };
+
   // ── the layer: bubbles and names ──
   const layer = document.createElement('div');
   layer.className = 'lc-sea';
@@ -965,34 +981,30 @@ export function startSea(host: SeaHost): Sea {
   // A click on her as she lies (or E while she glows under the pointer): the helm. (Sea 27: she glows and is picked
   // by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
   setWheelAct(view.stage, () => {
-    if (!voyage.repaired || voyage.launching || voyage.relighting || host.jobs.frame.active !== null) return;
+    if (!voyage.repaired || voyage.launching || host.jobs.frame.active !== null) return;
     void takeHelm();
   });
   // (Sea 16i) Each pier tag's spot (tag-spots.ts): the one it keeps, and the one it is drawn at now, eased toward it.
   const keptSpot = new Map<HTMLElement, Spot>();
   const drawnSpot = new Map<HTMLElement, Spot>();
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
+    const at = voyage.reached;
     const why = voyage.relight();
     if (why === null) {
       // Boat and lamp held in view together, about 500 pixels apart.
-      const r = voyage.relighting;
-      if (r) {
-        const d = Math.max(4, Math.hypot(r.lamp.x - voyage.boat.x, r.lamp.z - voyage.boat.z));
+      if (at) {
+        const lamp = { x: at.x + 0.5, z: at.z + 0.5 };
+        const d = Math.max(8, Math.hypot(lamp.x - voyage.boat.x, lamp.z - voyage.boat.z));
         // Looking a little up the tower, so its lamp is in the picture with her.
-        const lampLevel = (host.height[Math.floor(r.lamp.x) + Math.floor(r.lamp.z) * plan.size] ?? 1) + 2.5;
-        easeView((r.lamp.x + voyage.boat.x) / 2, (r.lamp.z + voyage.boat.z) / 2, Math.max(1, Math.min(2, 500 / d / (view.canvas.clientHeight / 48))), 0.8, lampLevel / 2);
+        easeView((lamp.x + voyage.boat.x) / 2, (lamp.z + voyage.boat.z) / 2, Math.max(1, Math.min(1.7, 500 / d / (view.canvas.clientHeight / 48))), 0.8, groundAt(at.x, at.z) / 2 + 3);
       }
       return;
     }
     no(b);
-    if (why === 'gold') sayLack(takesHere());
-    else if (why === 'moving') sayLack(t('Let her lie still first'));
+    const id = voyage.reached?.id;
+    const held = why === 'held' && id ? heldWords(empire, id) : null;
+    if (held) sayLack(held);
   });
-  // The relighting settler's lantern: a warm point that never shrinks under 10 pixels, so he is followed.
-  const torch = document.createElement('div');
-  torch.className = 'lc-sea-torch';
-  hide(torch, true);
-  layer.appendChild(torch);
   // At the helm, the one thing in reach: a ring drawn on the water round it (through the helm's eye) and one
   // word above it, in the sea's paper; the ring swells once as it comes to a thing.
   const NS = 'http://www.w3.org/2000/svg';
@@ -1080,6 +1092,8 @@ export function startSea(host: SeaHost): Sea {
     const g = on && eye && (!touch || thumbs?.aiming) ? contentOf(empire, gun) : null;
     const want = g && eye ? (touch ? touchAim(eye, false) : aimTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null;
     const a = g && want ? g.aim(want) : null;
+    // (Sea 36) The ghost ship knows when it is stared at.
+    contentOf(empire, ghostShip)?.aimed(a?.gun ? want : null);
     const hide = (): void => {
       aimSvg.style.display = 'none';
       aimDrawn = null;
@@ -1287,31 +1301,16 @@ export function startSea(host: SeaHost): Sea {
   const horizon = createHorizon(layer);
   const beacons = plan.finds.filter((f) => f.kind === 'beacon');
   const groundAt = (x: number, z: number): number => (host.height[Math.floor(x) + Math.floor(z) * plan.size] ?? 0) * CELL_H;
-  /** The cloud's top, where a far shape's foot stands (world height). */
+  /** The cloud's top, where a far glow's foot stands (world height). */
   const CLOUD_TOP = 1.1;
-  /** (Lighthouses 05b) A contested lighthouse's far shape has thinned away this many columns farther off: it is never painted over the work at its foot. */
-  const AT_WORK = 9;
-  /** (World 13b) A wonder's light is the wonder itself: its far shape has thinned away before she is among its walls (it stood, a dark tower, painted over the Iron City's wall). */
-  const AT_WONDER = 78;
+  /** What glows over the mist: home's fire (the rules' own light once it burns, else where it is laid) and the lit lands' lights. A lighthouse is drawn as itself. */
   const standing = (): Standing[] => {
-    const lit = empire.litWater();
-    const out: Standing[] = [];
-    const atWork = new Set(empire.lighthouses().filter((l) => l.state === 'contested').map((l) => l.id));
-    for (const f of beacons) {
-      // (World 05) No far shape for the Great one at the Great Lighthouse's foot: the wonder is its tower, seen itself.
-      if (f.id === GREAT.id && greatOnWonder(f.x, f.z)) continue;
-      // (Lighthouses 04: the Great one stands twice a lesser one's height above the mist, as it does in the world.)
-      const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2 * (f.id === GREAT.id ? GREAT_TALL : 1);
-      out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead', ...(atWork.has(f.id) ? { near: AT_WORK } : f.id.startsWith('wonder-') ? { near: AT_WONDER } : {}) });
-    }
-    // (Home's fire: the rules' own light once it burns, else where it is laid.)
+    const lit = empire.litWater().filter((l) => !l.id.startsWith('beacon:'));
     const home = lit.some((l) => l.id === 'fire') ? [] : [{ id: 'fire', x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
-    for (const l of [...lit, ...home]) {
-      if (l.id.startsWith('beacon:')) continue;
+    return [...lit, ...home].map((l) => {
       const y = Math.max(groundAt(l.x, l.z), CLOUD_TOP);
-      out.push({ id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, kind: 'glow' });
-    }
-    return out;
+      return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6 };
+    });
   };
   const onKey = (e: KeyboardEvent): void => {
     // After a landfall's lifted view, W gives the helm back (as a click on her does).
@@ -1319,25 +1318,13 @@ export function startSea(host: SeaHost): Sea {
     if (e.type === 'keydown' && e.code === 'KeyW' && helmBack && host.jobs.frame.active === null && !e.repeat && !(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) void takeHelm();
   };
   // ── landfall (order 04): the pennant at the landing, the lifted view, "Light it first" ──
-  type Landing = NonNullable<SeaShow['landings']>[number];
-  const landings: Landing[] = [];
-  show.landings = landings;
-  // (Kept in the record's state, `seaLandings`: where each relit lighthouse's pennant stands. An older save has none.)
-  const keptLandings = (): Record<string, { x: number; z: number }> => {
-    const o = host.state.seaLandings;
-    return o && typeof o === 'object' ? (o as Record<string, { x: number; z: number }>) : (host.state.seaLandings = {}) as Record<string, { x: number; z: number }>;
-  };
-  for (const [id, p] of Object.entries(keptLandings())) if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) landings.push({ id, x: p.x, y: groundAt(p.x, p.z), z: p.z, yaw: 0, pennant: 1 });
   // Each lighthouse's landing (its steps and ring bolt), drawn once her sight has taken the cloud off its rock:
   // near enough its lamp that, lying beside the steps, she is in reach of it.
   const stepsOf = beacons.map((f) => ({ f, at: landingFor({ x: f.x + 0.5, z: f.z + 0.5 }, voyage.berth, { size: plan.size, height: host.height }, FIND_REACH, plan.finds.filter((q) => q !== f).map((q) => ({ x: q.x + 0.5, z: q.z + 0.5 }))) }));
-  stepsFor = (id) => stepsOf.find((q) => q.f.id === id)?.at ?? null;
   const steps: NonNullable<SeaShow['steps']> = [];
   show.steps = steps;
   let stepsSeen = -1;
-  /** The relight under way (where its settler landed), the view still to lift, and whether W gives the helm back. */
-  let relightAt: { id: string; shore: { x: number; z: number }; lamp: { x: number; z: number } } | null = null;
-  let lifting: { x: number; z: number } | null = null;
+  /** W gives the helm back. */
   let helmBack = false;
   // A click on ground still under the mist: a small tag in the world, "Light it first".
   const said: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
@@ -1387,8 +1374,7 @@ export function startSea(host: SeaHost): Sea {
       act: () => void (contentOf(empire, krakenRules)?.canSpear ? contentOf(empire, krakenRules)?.throwSpear() : doOffer(ringedNow())),
     });
   /** (Look 04) What an act costs, for the context button. */
-  const priceOfOffer = (o: Offer): number | null =>
-    o.act.name === 'relight' ? priceOf({ empire }, o.target.id) : o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : null;
+  const priceOfOffer = (o: Offer): number | null => (o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : null);
   const touchAct = (cur: Offer | null): TouchAct | null => {
     const k = contentOf(empire, krakenRules);
     if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };
@@ -1413,22 +1399,17 @@ export function startSea(host: SeaHost): Sea {
   host.jobs.frame.keyFirst = onMortarKey;
   let sight = empire.farSight();
   let heavyShown = 0;
-  const offRelit = empire.on('relit', (r) => {
-    // The answering light: the beam from the lamp that caught, the next lighthouse pencilled in and marked.
-    const f = beacons.find((b) => b.id === r.id);
-    if (!f) return;
-    const next = empire.nextLighthouse();
-    horizon.answer({ x: f.x + 0.5, z: f.z + 0.5, head: Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 4.6 }, next ? { id: next.id, x: next.x + 0.5, z: next.z + 0.5 } : null);
-    if (next) empire.found(next.id);
-  });
   // A wonder's name over it while she is in its waters at the helm: Q (the helm's own key), or a click with the cursor
   // free, shows its look round (src/empire/jobs/helm.ts).
   const wonderTag = actTag({ ui: 'sea-wonder-name', how: 'q', act: () => void helm.showWonder() });
   layer.appendChild(wonderTag);
   let wonderTagFor = '';
+  let captionEl: HTMLElement | null = null;
   const placeWonderTag = (): void => {
     const at = host.jobs.frame.active === 'helm' ? helmTarget.wonder(voyage.boat.x, voyage.boat.z) : null;
-    if (!at || helm.showing()) {
+    // (Fighting 25: in a great fight only the fight speaks; and a name never stands on the helm's caption.)
+    captionEl ??= document.querySelector<HTMLElement>('[data-ui="job-show"]');
+    if (!at || helm.showing() || inGreatFight(view.stage) || (captionEl && !captionEl.hidden)) {
       hide(wonderTag, true);
       return;
     }
@@ -1456,22 +1437,8 @@ export function startSea(host: SeaHost): Sea {
     layer.appendChild(el);
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
-  const offLit = voyage.on('lit', (e) => {
-    // Landfall: the pennant goes in where the settler landed, and the view lifts to the whole shore (a wonder's: no lift).
-    if (relightAt && relightAt.id === e.id && !landings.some((l) => l.id === e.id)) {
-      const p = relightAt.shore;
-      landings.push({ id: e.id, x: p.x, y: groundAt(p.x, p.z), z: p.z, yaw: 0, pennant: 0.001 });
-      keptLandings()[e.id] = { x: p.x, z: p.z };
-      // (World 13b) A wonder's light is no landfall: there is no shore of hers to build on, the wonder is the sight. She
-      // stays at her helm, and its light's catching (and what the wonder gives: the Iron City's treasury) is the moment.
-      const f = beacons.find((b) => b.id === e.id);
-      const wonder = e.id.startsWith('wonder-') || (!!f && e.id === GREAT.id && greatOnWonder(f.x, f.z));
-      if (!wonder) lifting = { x: relightAt.lamp.x, z: relightAt.lamp.z };
-    }
-    relightAt = null;
-    keepNow();
-  });
-  const offRefused = voyage.on('refused', () => sayLack(takesHere()));
+  // Lit: kept at once (the moment itself is ../lighthouses/lighting.show.ts).
+  const offLit = voyage.on('lit', () => keepNow());
 
   // ── saving ──
   let savedAt = { x: voyage.boat.x, z: voyage.boat.z, h: voyage.boat.heading };
@@ -1539,8 +1506,8 @@ export function startSea(host: SeaHost): Sea {
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
-      // (Sea 30) Rough water takes a share of it too.
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
+      // (Sea 30) Rough water takes a share of it too. (Sea 36) Dolphins at her bow carry her along quicker.
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
       if (leaveSoon) {
@@ -1562,7 +1529,7 @@ export function startSea(host: SeaHost): Sea {
         }
       }
       const set = met?.effect.set;
-      if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
+      if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.mooring) {
         const nx = b.x + set.x * dt, nz = b.z + set.z * dt;
         // (Sea 14: the set carries her no deeper into another hull than she lies.)
         const [hl, hb] = craftHull(voyage.craft.kind);
@@ -1573,16 +1540,11 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 30) A hostile sea: a whirlpool's current carries her round and in, rough water yaws her about (./hostile).
       wildClock += dt;
       seaAtHer = carryHer(empire, voyage, dt, wildClock);
-      // Landfall: the relight's shore is remembered while it plays; once the lamp has caught the pennant rises
-      // and the view lifts from the helm to the whole shore, where the build bar is (W or a click on her: the helm).
-      const rl = voyage.relighting;
-      if (rl) relightAt = { id: rl.id, shore: rl.shore, lamp: rl.lamp };
       if (stepsSeen !== host.field.version) {
         stepsSeen = host.field.version;
         steps.length = 0;
         for (const q of stepsOf) if (q.at && host.field.seen(q.f.x, q.f.z)) steps.push(q.at);
       }
-      for (const l of landings) if (l.pennant < 1) l.pennant = Math.min(1, l.pennant + dt / 0.9);
       if (atHelm) helmBack = false;
       // (Fighting 12) Sunk: once the view is dark she leaves the helm and is at her own pier, on foot; what went
       // down with her is said once; with no ship to sail, the shipyard is named.
@@ -1597,15 +1559,6 @@ export function startSea(host: SeaHost): Sea {
           dl.layHome();
           if (dl.firstLost && dl.next() === null) host.tell(duelLines.line('duel.to-yard'));
           helmBack = !dl.firstLost;
-          lifting = null;
-        }
-      }
-      if (lifting) {
-        if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
-        else if (host.jobs.frame.active === null && !view.getEyeCamera()) {
-          easeView(lifting.x, lifting.z, 1.9, 1.4);
-          lifting = null;
-          helmBack = true;
         }
       }
       for (let i = said.length - 1; i >= 0; i--) {
@@ -1653,7 +1606,7 @@ export function startSea(host: SeaHost): Sea {
       place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked === 'mend', 100, 16);
       show.lit = empire.boat.repaired;
       const top = drawnBoat(view.stage);
-      const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
+      const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.launching && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
       // (Sea 16i) The pier's tags each stand just over their own column on a short stalk, stepped aside along the
       // pier when a ship, another bubble or another tag is there (tag-spots.ts).
@@ -1725,11 +1678,11 @@ export function startSea(host: SeaHost): Sea {
           s.tag.el.style.setProperty('--lean', `${Math.round(now.lean)}px`);
         });
       }
-      fill(relightB, relightHere());
+      fill(relightB, chainLines.line('chain.light'));
       // (Sea 16h) Over the light it relights, at its lamp: it stays there as the view moves (as the battle's own).
       // With the light off the screen it stands over her, as before (never lost).
       const lit = relight ? voyage.reached : null;
-      const lamp = lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 4.8, z: lit.z + 0.5 } : null;
+      const lamp = lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 7.6, z: lit.z + 0.5 } : null;
       const lampOn = lamp ? view.worldToScreen([lamp.x, lamp.y, lamp.z]) : null;
       const cv = view.canvas.getBoundingClientRect();
       const shown = lampOn && lampOn[0] > 0 && lampOn[0] < cv.width && lampOn[1] > 0 && lampOn[1] < cv.height;
@@ -1738,7 +1691,7 @@ export function startSea(host: SeaHost): Sea {
       const helmEye = view.getEyeCamera();
       // At the helm: the one ring and the one word, as the helm's eye sees them. (Fighting 10b: never on a foe for
       // the gun; it is aimed by the circle at the view's middle and fired by a click, and E fires no gun.)
-      const helming = host.jobs.frame.active === 'helm' && !!helmEye && !voyage.relighting;
+      const helming = host.jobs.frame.active === 'helm' && !!helmEye;
       const got = helming ? offered(acts, actWorld) : null;
       offers = (got?.offers ?? []).filter((o) => o.act.name !== 'gun');
       if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
@@ -1853,6 +1806,7 @@ export function startSea(host: SeaHost): Sea {
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
+      if (passing.shown().length) passing.clear((key) => hushed(view.stage, key));
       passing.step(dt, passBottom() + (keysUp ? keysLine.offsetHeight + 8 : 0) + (frameHint && !frameHint.hidden ? frameHint.offsetHeight + 8 : 0));
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
@@ -1870,32 +1824,23 @@ export function startSea(host: SeaHost): Sea {
           n.el.style.transform = `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)`;
         } else if (!n.el.hidden) n.el.style.transform = sp ? `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)` : n.el.style.transform;
       }
-      const tp = torchAt(view.stage);
-      if (tp && host.jobs.frame.active === null && !view.getEyeCamera()) {
-        const [x, y] = view.worldToScreen([tp.x, tp.y, tp.z]);
-        hide(torch, false);
-        torch.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-      } else hide(torch, true);
       // The boat's lamp at a helm: its pool as wide as her lamp is long. (Sea 25: only at a helm, where the dark water
       // round her is her lamp's warning; left, what she explored is the light lane of explored sea, render/mist.ts
       // SEEN_SEA, and a boat lying out of the helm is not drawn.)
-      setLampReach(voyage.repaired && voyage.helm ? voyage.lamp : null);
+      setLampReach(voyage.repaired && voyage.helm ? voyage.lamp * (empire.lightPower('lamp') ?? 1) : null);
       host.setBoat(voyage.repaired ? { x: b.x, z: b.z } : null);
       // The sea as the mist is told it: the lit lights nearest her, and how heavy the sea is (eased).
       heavyShown += ((voyage.helm ? voyage.heavy : 0) - heavyShown) * Math.min(1, dt * 0.7);
       const lights = [{ x: voyage.berth.x, z: voyage.berth.z, reach: 30 }, ...empire.litWater().map((l) => ({ x: l.x, z: l.z, reach: l.reach ?? 30 }))];
       lights.sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - p.reach - (Math.hypot(q.x - b.x, q.z - b.z) - q.reach));
       setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: heavyShown });
-      // What stands above the mist: through the helm's eye; out of it, only the answering light.
+      // What glows above the mist, through the helm's eye.
       const sw = W(), sh = H();
       const far = empire.farSight();
       const closed = met?.effect.sight ?? Infinity;
       sight += (Math.min(closed, far) - sight) * Math.min(1, dt * 2.5);
       if (eye && host.jobs.frame.active === 'helm') horizon.draw({ w: sw, h: sh, dt, project: (p) => projectEye(eye, p, sw, sh), from: b, sight, things: standing() });
-      else if (horizon.answering() && host.jobs.frame.active === null && !eye) {
-        const to = horizon.answering()!.id;
-        horizon.draw({ w: sw, h: sh, dt, project: (p) => view.worldToScreen([p[0], p[1], p[2]]) as [number, number], from: b, sight: 0, things: standing().filter((s) => s.id === to) });
-      } else horizon.clear();
+      else horizon.clear();
     },
     boat: () => (voyage.repaired ? { x: voyage.boat.x, z: voyage.boat.z } : null),
     sail(find) {
@@ -1904,17 +1849,11 @@ export function startSea(host: SeaHost): Sea {
       voyage.setCourse({ id: find.id, x: find.x, z: find.z });
       return true;
     },
-    rehearse() {
-      const fire = host.plan.landing.fire;
-      const to = beacons.filter((f) => !voyage.isLit(f.id)).sort((a, c) => Math.hypot(a.x - fire.x, a.z - fire.z) - Math.hypot(c.x - fire.x, c.z - fire.z))[0];
-      horizon.answer({ x: fire.x + 0.5, z: fire.z + 0.5, head: Math.max(groundAt(fire.x, fire.z), CLOUD_TOP) + 2.4 }, to ? { id: to.id, x: to.x + 0.5, z: to.z + 0.5 } : null);
-    },
     debug: () => {
       const cur = ringedNow();
       return {
         standing: horizon.drawn(),
         sight,
-        answering: horizon.answering(),
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
         look: { yaw: helm.debug().look.yaw, tilt: helm.debug().look.tilt, mouse: host.jobs.frame.mouse },
@@ -1930,14 +1869,12 @@ export function startSea(host: SeaHost): Sea {
         fight: { ...fight.debug(), mark: fightMark, firing: fightFiring, her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
         lit: show.lit,
-        landings: landings.map((l) => ({ ...l })),
         steps: steps.map((p) => ({ ...p })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };
     },
     dispose() {
       offFound();
-      offRelit();
       chart.dispose();
       thumbs?.dispose();
       wonderTag.remove();
@@ -1951,7 +1888,6 @@ export function startSea(host: SeaHost): Sea {
       setSeaLook(null);
       setLampReach(null);
       offLit();
-      offRefused();
       offMoored();
       offJob();
       if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();

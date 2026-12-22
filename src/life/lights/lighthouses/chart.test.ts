@@ -1,58 +1,66 @@
-// The chain on the map (./chart.ts): which lighthouses are ringed and with what beside them, and the ink.
-
+// The lights on the map (./chart.ts): which are shown and how, the line of light that joins the lit ones, and the ink.
 import { describe, expect, test } from 'vitest';
-import type { Empire, Lighthouse } from '@/empire/lights-api';
+import type { Lighthouse } from '@/empire/lights-api';
 import { addLines } from '@/i18n';
+import { stepOf } from '@/empire/lights/lighthouses/goals';
 import lines from './chain.lines';
-import { CHART, chainMarks, greatSvg, ringPath, ringSvg, SWORDS } from './chart';
+import { CHART, lampSvg, lightLines, lightMarks, linePath, ringPath, ringSvg } from './chart';
 
 addLines(lines.byLang);
 
-const tower = (n: number, id: string, state: Lighthouse['state'] = 'dead', kind: Lighthouse['kind'] = 'rock'): Lighthouse => ({ n, id, x: n * 10, z: n * 7, kind, off: null, state, gold: n * 100 }) as unknown as Lighthouse;
-const chain = (lit: number, list: Lighthouse[] = [tower(1, 'beacon'), tower(2, 'beacon-2'), tower(3, 'beacon-3'), tower(4, 'beacon-4'), tower(5, 'beacon-5'), tower(6, 'fort:red-sails', 'dead', 'fort'), tower(11, 'great', 'dead', 'great')]) => {
-  const ls = list.map((l) => (l.n <= lit ? { ...l, state: 'lit' as const } : l));
-  const dead = ls.filter((l) => l.state !== 'lit' && l.n !== 11);
-  return {
-    lighthouses: () => ls,
-    nextLighthouse: () => dead[0] ?? null,
-    farLighthouse: () => (lit >= 3 ? (dead[1] ?? null) : null),
-    lighthousePrice: (id: string) => ({ gold: ls.find((l) => l.id === id)!.gold }) as ReturnType<Empire['lighthousePrice']>,
-  };
+const light = (n: number, id: string, state: Lighthouse['state'] = 'dead', kind: Lighthouse['kind'] = 'rock'): Lighthouse => ({ n, id, x: n * 10, z: n * 7, kind, off: { x: 0, z: 0 }, state, step: stepOf({ n, kind }) });
+/** A chart: the near three, an old light, the mole, the fort, two wonders, the Great one; those of `lit` lit. */
+const sea = (lit: readonly number[], goal: string | null) => {
+  const ls = [light(1, 'beacon'), light(2, 'beacon-2'), light(3, 'beacon-3'), light(4, 'beacon-4'), light(5, 'beacon-5'), light(6, 'fort:red-sails', 'dead', 'fort'), light(11, 'great', 'dead', 'great'), light(12, 'wonder-world-tree', 'dead', 'wonder'), light(14, 'wonder-cathedral', 'dead', 'wonder')].map((l) => (lit.includes(l.n) ? { ...l, state: 'lit' as const } : l));
+  return { lighthouses: () => ls, nextLighthouse: () => ls.find((l) => l.id === goal) ?? null, lightsLit: () => ({ lit: lit.filter((n) => n > 11).length, need: 2, awake: false }) };
 };
 
-describe("the chain's marks on the map", () => {
-  test('three lit: the next is ringed with its gold, the far one thinly with its own, and nothing else', () => {
-    const marks = chainMarks(chain(3), () => true);
-    expect(marks.map((m) => [m.id, m.role, m.gold, m.name])).toEqual([
-      ['beacon-4', 'next', 400, "Wreckers' Rock"],
-      ['beacon-5', 'far', 500, 'The Mole Light'],
-      ['great', null, null, 'The Great Lighthouse'],
+describe('the lights on the map', () => {
+  test('the goal is ringed, known or not; the lit ones and the known dark ones are shown; the lights that are no goal are not', () => {
+    const marks = lightMarks(sea([1], 'beacon-4'), (id) => id === 'beacon-3' || id === 'beacon-2' || id === 'beacon-5');
+    expect(marks.map((m) => [m.id, m.lit, m.goal, m.name])).toEqual([
+      ['beacon', true, false, 'Firstlight'],
+      ['beacon-3', false, false, 'The Fallen Tower'],
+      ['beacon-4', false, true, "Wreckers' Rock"],
     ]);
-    expect(marks[2]).toMatchObject({ great: true, lit: false, fort: false });
   });
-  test('only what the map already marks: a lighthouse not yet seen has no ring, the Great one no larger tower', () => {
-    expect(chainMarks(chain(3), (id) => id === 'beacon-4').map((m) => m.id)).toEqual(['beacon-4']);
-    expect(chainMarks(chain(3), () => false)).toEqual([]);
+  test('an old save\'s lit light is still shown; the Great one from the first wonder lit', () => {
+    const ids = (lit: readonly number[]) => lightMarks(sea(lit, null), () => false).map((m) => m.id);
+    expect(ids([1, 2])).toEqual(['beacon', 'beacon-2']);
+    expect(ids([1, 12])).toEqual(['beacon', 'great', 'wonder-world-tree']);
   });
-  test('before three are lit there is no far one; a fort the beam points out has crossed swords and no gold, seen or not', () => {
-    expect(chainMarks(chain(1), () => true).map((m) => [m.id, m.role])).toEqual([['beacon-2', 'next'], ['great', null]]);
-    const far = chainMarks(chain(4), () => false);
-    expect(far).toHaveLength(1);
-    expect(far[0]).toMatchObject({ id: 'fort:red-sails', role: 'far', fort: true, gold: null, name: 'The Red Fort' });
+  test('a broken empire gives none and never throws', () => {
+    expect(lightMarks({ nextLighthouse: () => null, lightsLit: () => ({ lit: 0, need: 0, awake: false }), lighthouses: () => { throw new Error('none'); } }, () => true)).toEqual([]);
   });
-  test('an old world without the chain, or a broken one, has none and never throws', () => {
-    expect(chainMarks({ lighthouses: () => [], nextLighthouse: () => null, farLighthouse: () => null, lighthousePrice: () => ({ gold: 0 }) as ReturnType<Empire['lighthousePrice']> }, () => true)).toEqual([]);
-    const broken = { lighthouses: () => { throw new Error('no chain'); }, nextLighthouse: () => null, farLighthouse: () => null, lighthousePrice: () => ({ gold: 0 }) as ReturnType<Empire['lighthousePrice']> };
-    expect(chainMarks(broken as never, () => true)).toEqual([]);
+});
+
+describe('the line of light', () => {
+  const at = (x: number, z: number, lit = true) => ({ x, z, lit });
+  test('joins every lit light to the nearest already joined, from home out; dark ones never', () => {
+    expect(lightLines({ x: 0, z: 0 }, [at(30, 0), at(10, 0), at(12, 0, false), at(30, 5)])).toEqual([
+      { from: { x: 0, z: 0 }, to: at(10, 0) },
+      { from: at(10, 0), to: at(30, 0) },
+      { from: at(30, 0), to: at(30, 5) },
+    ]);
+    expect(lightLines({ x: 0, z: 0 }, [at(5, 5, false)])).toEqual([]);
+    expect(lightLines(null, [at(5, 5)])).toEqual([]);
+    expect(lightLines(null, [at(5, 5), at(9, 5)])).toHaveLength(1);
   });
-  test("the ink: the far one's ring is half as heavy as the next one's and has no wash; the Great one's tower is larger than the map's 30", () => {
-    expect(CHART.line.far).toBeLessThanOrEqual(CHART.line.next / 2);
-    expect(ringSvg('next')).toContain('lc-chain-wash');
-    expect(ringSvg('far')).not.toContain('lc-chain-wash');
+  test('is drawn lamp to lamp', () => {
+    expect(linePath([0, 100], [100, 100], 20)).toBe('M0.0 80.0Q50.0 70.0 100.0 80.0');
+  });
+});
+
+describe('the ink', () => {
+  test('a lit lamp glows, a dark one does not; the Great one wears a ray for each wonder it needs, larger', () => {
+    const none = { lit: 0, need: 6 };
+    expect(lampSvg({ lit: true, great: false }, none)).toContain('fill="url(#lc-chain-glow)"');
+    expect(lampSvg({ lit: false, great: false }, none)).not.toContain('fill="url(#lc-chain-glow)"');
+    const great = lampSvg({ lit: false, great: true }, { lit: 2, need: 6 });
+    expect(great.match(/rotate\(/g)).toHaveLength(6);
+    expect(great.match(/fill="#ffcf4a"/g)).toHaveLength(2);
+    expect(CHART.great).toBeGreaterThan(1.4);
     expect(ringPath(19)).toMatch(/^M-?\d/);
-    expect(CHART.great.h).toBeGreaterThan(30 * 1.5);
-    expect(greatSvg(false)).not.toContain('lc-chain-halo');
-    expect(greatSvg(true)).toContain('lc-chain-halo');
-    expect(SWORDS).toContain('<svg');
+    expect(ringSvg()).toContain('lc-chain-ring');
   });
 });

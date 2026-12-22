@@ -1,0 +1,28 @@
+/* A small foe's bar (Sea 36): its pips over it, once it is hurt. */
+.lc-small-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1.5px solid var(--lc-ink, #3a2f2a);
+  border-radius: 6px;
+  background: #fffdf6;
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity 0.25s;
+}
+.lc-small-bar[hidden] {
+  display: none;
+}
+.lc-small-bar i {
+  display: block;
+  width: 11px;
+  height: 5px;
+  border-radius: 2px;
+  background: #e0d6c2;
+}
+.lc-small-bar i.on {
+  background: #d8553f;
+}

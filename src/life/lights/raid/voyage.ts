@@ -8,9 +8,9 @@
 // are the warning: the sail lies on the horizon that long first (`Raid.holdFor`). It leaves the way it came,
 // back into the mist. Pure: the same site, field and column always give the same way.
 
-import { columnIndex, SIZE_X, SIZE_Z } from '@/core/grid';
+import { SIZE_X, SIZE_Z } from '@/core/grid';
 import type { RaidSite } from '@/life/raid/site';
-import { chaikin, graphFrom, pathAt, pathClear, pathOf, routeTo, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
+import { chaikin, costAt, graphFrom, pathAt, pathClear, pathOf, routeTo, type Graph, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
 import { RAID } from '@/style/raid';
 
 /** The shortest way in, cells: the sail is always seen coming. */
@@ -46,15 +46,17 @@ export function tailOf(p: Path, most: number): Path {
 }
 
 /** The open-water column nearest (x, z) that a hull can sail from to the graph's source; null if none. */
-function nearestReachable(cost: Float64Array, x: number, z: number): Pt | null {
+function nearestReachable(g: Graph, x: number, z: number): Pt | null {
   let best = -1, bd = Infinity;
-  for (let i = 0; i < cost.length; i++) {
-    if (cost[i] === Infinity) continue;
-    const cx = (i % SIZE_X) + 0.5, cz = Math.floor(i / SIZE_X) + 0.5;
+  // (The graph holds the box it was searched in, not the map: ship-routes.ts `Graph`.)
+  const at = (i: number): Pt => [g.x0 + (i % g.w) + 0.5, g.z0 + Math.floor(i / g.w) + 0.5];
+  for (let i = 0; i < g.cost.length; i++) {
+    if (g.cost[i] === Infinity) continue;
+    const [cx, cz] = at(i);
     const d = (cx - x) ** 2 + (cz - z) ** 2;
     if (d < bd) [bd, best] = [d, i];
   }
-  return best < 0 ? null : [(best % SIZE_X) + 0.5, Math.floor(best / SIZE_X) + 0.5];
+  return best < 0 ? null : at(best);
 }
 
 /**
@@ -69,7 +71,7 @@ export function outOfTheMist(site: RaidSite, field: SeaField, from: { x: number;
   const r = site.hull.halfBeam + 0.22;
   const g = graphFrom(field, [turn.x, turn.z], r);
   const fx = Math.max(0, Math.min(SIZE_X - 1, from.x)), fz = Math.max(0, Math.min(SIZE_Z - 1, from.z));
-  const start = g.cost[columnIndex(Math.floor(fx), Math.floor(fz))]! < Infinity ? ([Math.floor(fx) + 0.5, Math.floor(fz) + 0.5] as Pt) : nearestReachable(g.cost, fx, fz);
+  const start = costAt(g, Math.floor(fx), Math.floor(fz)) < Infinity ? ([Math.floor(fx) + 0.5, Math.floor(fz) + 0.5] as Pt) : nearestReachable(g, fx, fz);
   if (!start) return { site, hold: 0, tail: 0 };
   const route = routeTo(g, [turn.x, turn.z], start);
   if (!route || route.length < 2) return { site, hold: 0, tail: 0 };

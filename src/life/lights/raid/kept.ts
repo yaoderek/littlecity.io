@@ -131,6 +131,23 @@ export function raidSayingOf(stage: LifeStage): RaidSaying | null {
   return null;
 }
 
+/**
+ * (Fighting 26b) The raid on this stage now, from its bell until its end, the newest first: `at` where its raiders are
+ * (its first longship afloat; ashore, their beach) and `off` the water off their beach (one place the whole raid: the
+ * map's mark). Null: none.
+ */
+export function raidPlaceOf(stage: LifeStage): { at: { x: number; z: number }; off: { x: number; z: number } } | null {
+  const s = states.get(stage);
+  for (const k of [...(s?.raids ?? [])].reverse()) {
+    if (k.over || !k.rung) continue;
+    const beach = k.plan.input.beach;
+    const turn = k.ships[0]?.site.voyage.turn;
+    const lead = k.ships.find((r) => r?.ship && r.shipState !== 'sunk' && r.shipState !== 'gone')?.ship;
+    return { at: lead ? { x: lead.x, z: lead.z } : beach, off: turn ? { x: Math.round(turn.x), z: Math.round(turn.z) } : beach };
+  }
+  return null;
+}
+
 function standing(s: KeptState, x: Said): boolean {
   if (x.until !== 'keel') return s.clock < x.until;
   const k = x.kept;

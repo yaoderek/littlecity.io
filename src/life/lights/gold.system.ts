@@ -320,11 +320,14 @@ function attach(st: State, e: TownEmpire | null): void {
 
 /**
  * (Home 06a) Whether a steady pay of `gold` just counted is the town's first sale: it had no gold before it,
- * has bought no Blocks with gold and is still in the chapter where the first Stall is set down.
+ * has bought no Blocks with gold and is not past the chapters a town may still be without a sale in.
+ *
+ * (Fighting 26) Chapter 3 counts: a Stall that earns ends chapter 2 (049026db), so by its first sale it is chapter 3
+ * already; asking for chapter 2, no town ever saw its first sale. From chapter 4 a save has sold (home/ideas.ts).
  */
 export function firstSale(e: { gold: number; chapter?: number; knows?(idea: 'buying'): boolean }, gold: number): boolean {
   // (An Empire that keeps no ideas, an older one or a test's, has no first sale to mark.)
-  return e.knows !== undefined && e.gold <= gold + 1e-9 && (e.chapter ?? 2) <= 2 && !e.knows('buying');
+  return e.knows !== undefined && e.gold <= gold + 1e-9 && (e.chapter ?? 2) <= 3 && !e.knows('buying');
 }
 
 const states = new WeakMap<LifeStage, State>();

@@ -1,234 +1,198 @@
-// The Fallen Tower as it is seen (Lighthouses 06): a broken stump of the old dark stone among the stones that
-// fell from it, under a timber scaffold. Lit (E with its gold, Slice 01: nothing is carried up any more), the
-// scaffold is gone: a dark foot and four pale courses, its small lamp burning on top (the finds' own fire burns in the glass, their
-// beam, smoke and pennant go from the height it tells the slot). Pale courses on a dark stump, and a scaffold,
-// tell it from the plain tower and Firstlight from far off.
+// The Fallen Tower as it is seen (Lighthouses 10): a broken stump on its headland, and lying in the grass and the
+// shallows round it the rest of it, in four great pieces: three drums of its wall and its lantern room, over on its side.
 //
-// It speaks for number 3 through the slot (../slot.ts, `tower: true`), so the plain tower and the plain foot
-// step aside and this draws both. Contested, its foot is the plain one's stage (../plain.show.ts); its one stage
-// lantern stands at the corner by the tower.
-// Caps: 4 courses, 6 fallen stones, 2 lanterns, one wisp.
+// Each piece she raises (./raise.act.ts, E from her ship) heaves out of the grass, swings up and over and comes down on
+// the walls with a thud and a ring of dust, and the whole tower shivers. The fourth is the lantern: it stands whole,
+// weathered and dark, and may be lit; lit, ./../towers.show.ts draws it as any other.
+// Caps: 4 pieces, 6 puffs a landing (3 on a phone, 0 at the rough levels).
 
-import { CELL_H } from '@/core/grid';
+import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
-import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { rand } from '@/core/rand';
+import type { Empire } from '@/empire/lights-api';
+import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { fxOf } from '@/life/fx/fx';
+import { empireOf } from '@/life/lights/empire';
 import { groundY } from '@/life/lights/paths';
+import { capFor } from '@/life/lights/view';
+import { arc, easeIn, easeInOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
-import { cached } from '@/parts/lights/art';
-import { FINDS_LOOK, footLanternMesh, lanternGlowMesh, PRICE_LOOK, stageDeckMesh, stagePostMesh } from '@/parts/lights/finds';
+import { pieceMesh, PIECES, pieceSize, stumpMesh } from '@/parts/lights/lighthouse';
 import type { ShapePlan } from '@/resolve/plan';
-import { driftWisp, spawnWisp, type Wisp } from '../plain.show';
-import { FOOT, footLay } from '../price';
 import { drawLighthouse, type LighthouseSeen } from '../slot';
-import { N } from './fallen-tower.rules';
+import fallenTower, { N } from './fallen-tower.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
-/** Courses: how many, the stump's broken top, a course's height and the shaft's radius at its foot and top. */
-const COURSES = 4;
-const TOWER = { stump: 1.15, course: 0.72, r0: 0.46, r1: 0.36 } as const;
-const TOP = TOWER.stump + COURSES * TOWER.course;
-/** The lamp on the fourth course: its gallery, glass and cap. */
-const LAMP = { deck: 0.1, glass: 0.46, r: 0.27, cap: 0.36 } as const;
-/** Told to the slot: the finds' fire burns low in the glass, their smoke and pennant go from the cap's top. */
-const HEIGHT = { bowl: TOP + LAMP.deck + 0.1, top: TOP + LAMP.deck + LAMP.glass + LAMP.cap + 0.04 } as const;
-/** The scaffold's square half-width round the shaft, and how far it stands over the work. */
-const SCAFFOLD = { half: 0.56, over: 0.55 } as const;
-const LOOK = { glass: '#3a3f4a', lit: '#ffb84a', heart: '#fff0b8', mortar: '#a8957a' } as const;
+/** A piece going up: seconds it heaves in the grass, swings up, and comes down the last of the way; how high over its place it swings; the shiver after. */
+export const RAISE = { heave: 0.35, swing: 1.15, drop: 0.22, over: 1.1, shiver: 0.5 } as const;
+const UP = RAISE.heave + RAISE.swing + RAISE.drop;
+/** Where the pieces lie: this far from the stump, this far apart. */
+const LIE = { from: 1.9, to: 5.2, apart: 1.9 } as const;
 
-const radius = (y: number): number => TOWER.r0 + (TOWER.r1 - TOWER.r0) * Math.min(1, y / TOP);
-
-/** The old dark stump with its door, broken off jagged, and the stones fallen from it lying round its foot. */
-function stumpMesh(lit: boolean): MeshData {
-  return cached(`fallen-tower-stump-${lit ? 'lit' : 'dead'}`, () => {
-    const b = new MeshBuilder({ ink: 'fallen-tower-stump' });
-    b.setColor(FINDS_LOOK.towerDark).setPattern(PATTERN.stone).setInk('plinth');
-    b.lathe([[0.56, 0], [0.56, 0.16], [0.5, 0.16], [0.5, 0.3], [0, 0.3]], { segments: 8, smooth: false });
-    b.setColor(lit ? FINDS_LOOK.towerWarm : FINDS_LOOK.tower).setInk('stump');
-    b.lathe([[TOWER.r0, 0.3], [radius(TOWER.stump), TOWER.stump], [0, TOWER.stump]], { segments: 8, smooth: false });
-    b.setColor('#2b2826').setPattern(PATTERN.planks).setInk('door');
-    b.boxAt([0, 0.3, TOWER.r0 - 0.03], [0.22, 0.48, 0.06]);
-    // The broken top: teeth of the old wall standing round the rim (lit, the new courses stand on them).
-    b.setColor(lit ? FINDS_LOOK.towerWarm : FINDS_LOOK.tower).setPattern(PATTERN.stone).setInk('teeth');
-    const r = radius(TOWER.stump) - 0.06;
-    [0.34, 0.16, 0.26, 0.1, 0.3].forEach((h, i) => {
-      const a = (i / 5) * Math.PI * 2 + 0.4;
-      b.at(fly(Math.sin(a) * r, TOWER.stump, Math.cos(a) * r, a), () => b.boxAt([0, 0, 0], [0.26, h, 0.13]));
-    });
-    // The fallen stones round its foot, tipped as they lay (never on the stage's side, +X).
-    b.setColor(FINDS_LOOK.tower).setInk('fallen');
-    const fallen: [number, number, number, number, number][] = [
-      [-0.9, 0.35, 0.3, 0.4, 0.2],
-      [-0.75, -0.55, 1.1, -0.3, 0.15],
-      [-0.2, 0.92, 2.0, 0.25, -0.35],
-      [0.35, -0.95, 0.6, -0.2, 0.3],
-      [-1.15, -0.1, 1.6, 0.1, -0.2],
-      [0.15, 1.05, 2.6, -0.45, 0.1],
-    ];
-    fallen.forEach(([x, z, yaw, pitch, roll], i) => b.at(fly(x, 0.02, z, yaw, pitch, roll), () => b.boxAt([0, -0.04, 0], i % 2 === 0 ? [0.36, 0.2, 0.24] : [0.26, 0.17, 0.2])));
-    return b.build();
-  });
+export interface Lying {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
 }
 
-/** The courses of new pale stone standing on the stump, `n` of the four, a darker joint under each. */
-function coursesMesh(n: number): MeshData {
-  return cached(`fallen-tower-courses-${n}`, () => {
-    const b = new MeshBuilder({ ink: 'fallen-tower-courses' });
-    b.setPattern(PATTERN.stone);
-    for (let i = 0; i < n; i++) {
-      const y0 = TOWER.stump + i * TOWER.course, y1 = y0 + TOWER.course;
-      const r0 = radius(y0), r1 = radius(y1);
-      b.setColor(LOOK.mortar).setInk('joint');
-      b.lathe([[r0 + 0.02, y0], [r0 + 0.02, y0 + 0.06], [0, y0 + 0.06]], { segments: 8, smooth: false });
-      b.setColor(i % 2 === 0 ? PRICE_LOOK.block : PRICE_LOOK.blockShade).setInk(`course-${i}`);
-      b.lathe([[r0, y0 + 0.06], [r1, y1], [0, y1]], { segments: 8, smooth: false });
+/**
+ * Where the pieces lie round the stump at `foot`: fallen away from the side she comes from last (`front`: they lie to
+ * both hands of it, in her sight), on land first, else in the shallows, clear of each other. Pure, the same each time.
+ */
+export function lieRound(ground: (x: number, z: number) => number, foot: { x: number; y: number; z: number }, front: number): Lying[] {
+  const spots: { x: number; y: number; z: number; a: number; score: number }[] = [];
+  const bx = Math.floor(foot.x), bz = Math.floor(foot.z);
+  for (let dz = -6; dz <= 6; dz++)
+    for (let dx = -6; dx <= 6; dx++) {
+      const x = bx + dx + 0.5, z = bz + dz + 0.5, d = Math.hypot(x - foot.x, z - foot.z);
+      if (d < LIE.from || d > LIE.to) continue;
+      const g = ground(x, z), a = Math.atan2(x - foot.x, z - foot.z);
+      if (g > foot.y + 0.1) continue;
+      const turn = Math.abs(Math.atan2(Math.sin(a - front), Math.cos(a - front)));
+      // Not in the landing's way, and best a little to either hand of it.
+      if (turn < 0.45) continue;
+      spots.push({ x, y: g, z, a, score: Math.abs(turn - 1.1) * 1.4 + Math.abs(d - 2.6) * 0.7 + (g < 0.3 ? 2.2 : 0) + (foot.y - g) * 0.25 + rand(3, 'lie', dx, dz) * 0.3 });
     }
-    return b.build();
-  });
-}
-
-/** The lamp set on the fourth course: a stone gallery, a squat glass (dark, or burning) and an iron cap. From y 0. */
-function lampMesh(lit: boolean): MeshData {
-  return cached(`fallen-tower-lamp-${lit ? 'lit' : 'dead'}`, () => {
-    const b = new MeshBuilder({ ink: 'fallen-tower-lamp' });
-    b.setColor(PRICE_LOOK.block).setPattern(PATTERN.stone).setInk('gallery');
-    b.lathe([[TOWER.r1, 0], [TOWER.r1 + 0.16, LAMP.deck * 0.4], [TOWER.r1 + 0.16, LAMP.deck], [0, LAMP.deck]], { segments: 8, smooth: false });
-    if (lit) b.setColor(LOOK.lit).setPattern(PATTERN.glow).setInk('glass-lit');
-    else b.setColor(LOOK.glass).setPattern(PATTERN.none).setInk('glass');
-    b.lathe([[LAMP.r, LAMP.deck], [LAMP.r, LAMP.deck + LAMP.glass], [0, LAMP.deck + LAMP.glass]], { segments: 8 });
-    if (lit) b.with({ color: LOOK.heart, ink: 'glass-heart' }, () => b.lathe([[LAMP.r + 0.005, LAMP.deck + LAMP.glass * 0.3], [LAMP.r + 0.005, LAMP.deck + LAMP.glass * 0.7]], { segments: 8 }));
-    b.setColor(FINDS_LOOK.iron).setPattern(PATTERN.metal).setInk('cap');
-    const y = LAMP.deck + LAMP.glass;
-    b.lathe([[LAMP.r + 0.06, y], [LAMP.r + 0.06, y + 0.05], [0.05, y + LAMP.cap - 0.04], [0.03, y + LAMP.cap], [0, y + LAMP.cap]], { segments: 8 });
-    return b.build();
-  });
-}
-
-/** The timber scaffold round the shaft up to a little over `high`: four poles, ledgers and a working deck at the top. */
-function scaffoldMesh(courses: number): MeshData {
-  return cached(`fallen-tower-scaffold-${courses}`, () => {
-    const b = new MeshBuilder({ ink: 'fallen-tower-scaffold' });
-    const h = TOWER.stump + courses * TOWER.course + SCAFFOLD.over, s = SCAFFOLD.half;
-    b.setColor(PRICE_LOOK.post).setPattern(PATTERN.planks).setInk('pole');
-    for (const x of [-s, s]) for (const z of [-s, s]) b.boxAt([x, 0, z], [0.07, h, 0.07]);
-    b.setInk('ledger');
-    for (let y = 0.75; y < h - 0.2; y += 0.75) {
-      for (const z of [-s, s]) b.boxAt([0, y, z], [2 * s + 0.08, 0.05, 0.05]);
-      for (const x of [-s, s]) b.boxAt([x, y, 0], [0.05, 0.05, 2 * s + 0.08]);
-    }
-    // The working deck at the top, on the landward half (the seaward side stays open to the eye).
-    b.setColor('#d6ab72').setInk('deck');
-    b.boxAt([0, h - 0.32, -s + 0.2], [2 * s + 0.1, 0.06, 0.42]);
-    // A brace across the back face, so it reads as built and not as four sticks.
-    b.setColor(PRICE_LOOK.post).setInk('brace');
-    b.at(fly(0, h / 2 - 0.2, -s, 0, 0, Math.atan2(h - 0.6, 2 * s)), () => b.boxAt([0, -0.025, 0], [Math.hypot(h - 0.6, 2 * s), 0.05, 0.04]));
-    return b.build();
-  });
+  spots.sort((a, b) => a.score - b.score);
+  const out: Lying[] = [];
+  for (const s of spots) {
+    if (out.length >= PIECES) break;
+    if (out.some((q) => Math.hypot(q.x - s.x, q.z - s.z) < LIE.apart)) continue;
+    // Rolled where it fell: lying across the way from the tower.
+    out.push({ x: s.x, y: s.y, z: s.z, yaw: s.a + 1.1 + rand(3, 'yaw', out.length) * 0.9 });
+  }
+  // (No room at all: heaped at its foot.)
+  while (out.length < PIECES) out.push({ x: foot.x + Math.sin(front + 1 + out.length) * 1.6, y: foot.y, z: foot.z + Math.cos(front + 1 + out.length) * 1.6, yaw: out.length });
+  return out;
 }
 
 interface State {
   stage: LifeStage;
   shape: ShapePlan | null;
   seen: LighthouseSeen | null;
-  /** Something of it changed: draw it again. */
   stale: boolean;
-  things: InstanceHandle[];
-  glows: { h: InstanceHandle; x: number; y: number; z: number; size: number; phase: number }[];
-  wisp: Wisp;
-  fire: { x: number; y: number; z: number };
-  away: { x: number; z: number };
+  stump: InstanceHandle | null;
+  jagged: boolean;
+  pieces: InstanceHandle[];
+  lying: Lying[];
+  /** Pieces standing as drawn, the one going up (seconds since), and the shiver's seconds since the last came down. */
+  up: number;
+  going: number;
+  shiver: number;
   off: () => void;
 }
 
 function clear(st: State): void {
-  for (const h of [...st.things, ...st.glows.map((g) => g.h), ...st.wisp.map((p) => p.h)]) h.release();
-  st.things = [];
-  st.glows = [];
-  st.wisp = [];
+  st.stump?.release();
+  st.stump = null;
+  for (const h of st.pieces) h.release();
+  st.pieces = [];
 }
+
+const raised = (st: State): number => {
+  const e = empireOf(st.stage) as unknown as Empire | null;
+  return (e && contentOf(e, fallenTower)?.up()) ?? 0;
+};
 
 function draw(st: State): void {
   clear(st);
-  const seen = st.seen, shape = st.shape;
-  if (!seen || !shape) return;
-  const { foot, front } = seen;
-  const lit = seen.state === 'lit';
-  const up = lit ? COURSES : 0;
-  const at = place(foot.x, foot.y, foot.z, front, 1, 1, 1, M);
-  st.things.push(st.stage.spawnMesh(stumpMesh(lit), at));
-  if (up > 0) st.things.push(st.stage.spawnMesh(coursesMesh(up), at));
-  if (up === COURSES) {
-    const lamp = st.stage.spawnMesh(lampMesh(lit), place(foot.x, foot.y + TOP, foot.z, front, 1, 1, 1, M));
-    if (lit) lamp.setParams(1);
-    st.things.push(lamp);
+  const { seen, shape } = st;
+  if (!seen || !shape || seen.state === 'lit') return;
+  st.lying = lieRound((x, z) => Math.max(SEA_Y - 0.25, groundY(shape, x, z)), seen.foot, seen.front);
+  st.up = raised(st);
+  st.going = -1;
+  st.shiver = Infinity;
+  st.pieces = Array.from({ length: PIECES }, (_, i) => st.stage.spawnMesh(pieceMesh(i), HIDDEN));
+  st.lying.forEach((_, i) => pose(st, i, 0));
+}
+
+/** Piece `i` as it lies, stands, or is `t` seconds on its way up. */
+function pose(st: State, i: number, t: number): void {
+  const { foot, front } = st.seen!, h = st.pieces[i]!, l = st.lying[i]!, size = pieceSize(i);
+  if (i < st.up) {
+    h.setMatrix(place(foot.x, foot.y + size.y, foot.z, front, 1, 1, 1, M));
+    return;
   }
-  if (!lit) st.things.push(st.stage.spawnMesh(scaffoldMesh(up), place(foot.x, foot.y, foot.z, front, 1, 1, 1, M)));
-  if (seen.state !== 'contested') return;
-  // Its foot while contested: the plain one's stage and legs.
-  const lay = footLay(foot.x, foot.z, front);
-  const g = lay.stage, y = Math.max(foot.y, groundY(shape, g.x, g.z)) + 0.1;
-  const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw);
-  const on = (out: number, side: number): { x: number; z: number } => ({ x: g.x + fx * out + fz * side, z: g.z + fz * out - fx * side });
-  st.things.push(st.stage.spawnMesh(stageDeckMesh(), place(g.x, y, g.z, g.yaw, g.wide, 1, g.deep, M)));
-  for (const side of [-1, 1]) for (const out of [-1, 1]) {
-    const p = on(out * (g.deep / 2 - 0.08), side * (g.wide / 2 - 0.08));
-    const drop = y - 0.12 - groundY(shape, p.x, p.z);
-    if (drop > 0.05) st.things.push(st.stage.spawnMesh(stagePostMesh(), place(p.x, y - 0.12, p.z, g.yaw, 1, drop + 0.15, 1, M)));
+  // Lying: over on its side, sunk a little in the grass (its own axis along the ground, its middle on its spot).
+  const tip = i >= 3 ? 1.95 : Math.PI / 2, sunk = size.r * 0.82;
+  const lx = l.x - Math.sin(l.yaw) * (size.tall / 2), lz = l.z - Math.cos(l.yaw) * (size.tall / 2), ly = l.y + sunk;
+  if (i > st.up || st.going < 0) {
+    // (Pitch down: its top toward its yaw.)
+    h.setMatrix(fly(lx, ly, lz, l.yaw, -tip, 0, 1, M));
+    return;
   }
-  // One lantern on the planks, at the corner by the tower (the watch fire lights the other end), and the plain
-  // one's on the ground behind the tower.
-  const k = FOOT.lantern;
-  const posts = [{ ...on(-(g.deep / 2 - 0.1), -(g.wide / 2 - 0.1)), y, yaw: front + Math.PI / 2 }];
-  const behind = lay.lanterns[2];
-  if (behind) {
-    const gy = groundY(shape, behind.x, behind.z);
-    if (gy >= CELL_H * 0.99) posts.push({ x: behind.x, z: behind.z, y: gy, yaw: behind.yaw });
+  const heave = Math.min(1, t / RAISE.heave), k = Math.max(0, Math.min(1, (t - RAISE.heave) / RAISE.swing)), down = Math.max(0, (t - RAISE.heave - RAISE.swing) / RAISE.drop);
+  const e = easeInOut(k), top = foot.y + size.y + RAISE.over;
+  const x = lx + (foot.x - lx) * e, z = lz + (foot.z - lz) * e;
+  const y = ly + (top - ly) * easeInOut(Math.min(1, k * 1.25)) + arc(k) * 0.5 + 0.12 * Math.sin(heave * Math.PI * 3) * (1 - k) - RAISE.over * easeIn(Math.min(1, down));
+  const turn = Math.atan2(Math.sin(front - l.yaw), Math.cos(front - l.yaw));
+  h.setMatrix(fly(x, y, z, l.yaw + turn * e, -tip * (1 - e) + 0.05 * Math.sin(heave * Math.PI * 4) * (1 - k), 0.12 * Math.sin(k * Math.PI), 1, M));
+}
+
+function step(st: State, dt: number): void {
+  if (!st.pieces.length || !st.seen) return;
+  const { foot, front } = st.seen;
+  if (st.going < 0 && raised(st) > st.up) st.going = 0;
+  if (st.going >= 0) {
+    st.going += dt;
+    pose(st, st.up, st.going);
+    if (st.going >= UP) {
+      const size = pieceSize(st.up);
+      st.up++;
+      st.going = -1;
+      st.shiver = 0;
+      const n = capFor(6, 3, 0);
+      for (let j = 0; j < n; j++) {
+        const a = (j / Math.max(1, n)) * Math.PI * 2 + 0.4, r = size.r;
+        fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.7, (q, out) => place(foot.x + Math.sin(a) * (r + q * 0.7), foot.y + size.y + 0.05 + q * 0.15, foot.z + Math.cos(a) * (r + q * 0.7), a, 0.22 + q * 0.5, 0.16 + q * 0.25, 0.22 + q * 0.5, out));
+      }
+    }
   }
-  posts.forEach((p, i) => {
-    st.things.push(st.stage.spawnMesh(footLanternMesh(), place(p.x, p.y, p.z, p.yaw, k, k, k, M)));
-    st.glows.push({ h: st.stage.spawnMesh(lanternGlowMesh(), HIDDEN), x: p.x + Math.cos(p.yaw) * 0.2 * k, y: p.y + 0.73 * k, z: p.z - Math.sin(p.yaw) * 0.2 * k, size: k * 1.8, phase: i * 2.1 });
-  });
-  st.fire = { x: lay.fire.x, y, z: lay.fire.z };
-  st.away = { x: Math.cos(front), z: -Math.sin(front) };
-  st.glows.push({ h: st.stage.spawnMesh(lanternGlowMesh(), HIDDEN), ...st.fire, size: 2.4, phase: 0.7 });
-  st.wisp = spawnWisp(st.stage);
+  // The stump: jagged till the first drum stands on it.
+  if (!st.stump || st.jagged !== (st.up === 0)) {
+    st.jagged = st.up === 0;
+    st.stump?.release();
+    st.stump = st.stage.spawnMesh(stumpMesh(st.jagged), place(foot.x, foot.y, foot.z, front, 1, 1, 1, M));
+  }
+  // The thud: what stands shivers, dying away.
+  if (st.shiver < RAISE.shiver) {
+    st.shiver += dt;
+    const k = Math.max(0, 1 - st.shiver / RAISE.shiver), s = Math.sin(st.shiver * 42) * 0.012 * k * k;
+    for (let i = 0; i < st.up; i++) st.pieces[i]!.setMatrix(fly(foot.x + s * (i + 1), foot.y + pieceSize(i).y - 0.04 * arc(Math.min(1, st.shiver / 0.16)), foot.z, front, 0, k > 0 ? s * 0.8 : 0, 1, M));
+  }
 }
 
 export default defineSystem<State>({
   id: 'lights.lighthouses.fallen-tower',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, seen: null, stale: false, things: [], glows: [], wisp: [], fire: { x: 0, y: 0, z: 0 }, away: { x: 0, z: 0 }, off: () => {} };
+    const st: State = { stage: ctx.stage, shape: null, seen: null, stale: false, stump: null, jagged: false, pieces: [], lying: [], up: 0, going: -1, shiver: Infinity, off: () => {} };
     st.off = drawLighthouse({
       n: N,
-      tower: true,
-      lamp: HEIGHT,
+      dark: true,
       show(seen, stage) {
         if (stage !== st.stage) return;
+        // (Its first stone raised makes it `contested`: nothing to lay out again.)
+        const same = !!seen && !!st.seen && (seen.state === 'lit') === (st.seen.state === 'lit') && seen.front === st.seen.front;
         st.seen = seen;
-        st.stale = true;
+        if (!same) st.stale = true;
       },
     });
     return st;
   },
   sync(st, next) {
+    if (!st.shape) st.stale = true;
     st.shape = next.shape;
-    st.stale = true;
   },
-  update(st, dt, signals) {
+  update(st, dt) {
     if (st.stale) {
       st.stale = false;
       draw(st);
     }
-    const seconds = signals.time.seconds;
-    // The lanterns' lights waver a little, the watch fire's more (as at a plain foot).
-    for (const g of st.glows) {
-      const k = g.size * (1 + 0.07 * Math.sin(seconds * 7 + g.phase) + 0.04 * Math.sin(seconds * 13.1 + g.phase * 2));
-      g.h.setMatrix(place(g.x, g.y, g.z, seconds * 0.3 + g.phase, k, k, k, M));
-      g.h.setParams(1);
-    }
-    if (st.wisp.length > 0) driftWisp(st.wisp, st.fire, st.away, signals.wind(st.fire.x, st.fire.z), dt);
+    step(st, dt);
   },
   dispose(st) {
     st.off();
