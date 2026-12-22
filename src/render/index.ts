@@ -68,6 +68,7 @@ import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, ste
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
+import { sidesOf } from './cull';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { stillScene } from './still-scene';
@@ -133,6 +134,8 @@ const FIT_AFTER_MS = 500;
 const FIT_MS = 1;
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
+/** (Platform 33) Columns the opening's storm lifts the sea and what floats on it, at the most (./shaders/storm.ts). */
+const STORM_REACH = 8;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
 const FIRST_BUILD_MS = 8;
 /**
@@ -953,6 +956,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Platform 31) Geometry changed since the grounding picture was last drawn (drawn at once, or soon at an eye). */
   let groundDue = false;
   let groundAge = 0;
+  /** (Platform 33) A big world's pools draw only what the eye sees of them (./cull.ts). The Free island is drawn whole, as ever. */
+  const culling = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const viewProjection = new THREE.Matrix4(), sides = new Float64Array(16);
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAMERA_NEAR, CAMERA_FAR);
   camera.matrixAutoUpdate = false;
@@ -978,7 +984,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const haze = addPool(false, moverMaterial);
   const moverPools = [movers, haze];
   const moverCaps = moverPools.map((p) => {
-    const caps = p.addView(capMaterial);
+    const caps = p.addView(capMaterial, 'cut');
     caps.renderOrder = 1;
     scene.add(caps);
     return caps;
@@ -3726,9 +3732,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         renderer.render(shadeScene, postCamera);
         mark('ground');
       }
-      moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0));
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
+      // (Platform 33) From here the pools draw only what this eye sees (./cull.ts); the grounding picture above is of everything.
+      if (culling) {
+        sidesOf(viewProjection.multiplyMatrices(eyeCamera.projectionMatrix, eyeCamera.matrixWorldInverse).elements, sides);
+        const lifted = seaStorm() ? STORM_REACH : 0;
+        for (const p of allPools) p.see(sides, slots.data, lifted);
+      }
+      moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0 && (!culling || moverPools[i]!.cutSeen > 0)));
       const depthBuffer = renderer.state.buffers.depth;
       const reversed = lens !== null && revz;
       const target = lens ? eyeTarget() : town;
@@ -3770,6 +3782,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (reversed) depthBuffer.setReversed(false);
         mark('overlay');
       }
+      if (culling) for (const p of allPools) p.whole();
       if (ghostKeys.length > 0 && !lens) {
         renderer.setRenderTarget(ghostTarget());
         renderer.clear(true, true, false);
@@ -4236,6 +4249,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!on) gpuQuery = null;
     return got;
   };
+  /** (Platform 33, tools) The pools of the scene by kind, to see what is drawn and what it weighs. */
+  (view as TownView & { debugPools(): [string, PoolMesh][] }).debugPools = () => [['dynamic', dynamic], ['movers', movers], ['haze', haze], ...[...chunkPools].map(([k, p]): [string, PoolMesh] => [`chunk ${k}`, p])];
   (view as TownView & { profilePasses(frames: number, signals: Signals): Record<string, number> }).profilePasses = (frames, signals) => {
     profile = {};
     for (let i = 0; i < frames; i++) view.render(signals);

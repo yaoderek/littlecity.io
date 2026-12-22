@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { SIZE_X, SIZE_Z } from '@/core/grid';
+import { CULL_MARGIN, cullPool, seenRuns, wholly, type Runs, type Sides } from './cull';
 import { VertexPool, type Span } from './pool';
 
 /**
@@ -81,6 +82,14 @@ function dropCardZeros(gl: WebGL2RenderingContext, g: THREE.BufferGeometry, zero
   if (zero !== z.now) gl.deleteBuffer(zero.buffer);
 }
 
+/** (Platform 33) The context's way to draw many runs in one call, or null where it has none. */
+const multiDraws = new WeakMap<WebGL2RenderingContext, WEBGL_multi_draw | null>();
+function multiDraw(gl: WebGL2RenderingContext): WEBGL_multi_draw | null {
+  let m = multiDraws.get(gl);
+  if (m === undefined) multiDraws.set(gl, (m = gl.getExtension('WEBGL_multi_draw')));
+  return m;
+}
+
 export class PoolMesh {
   readonly pool = new VertexPool();
   readonly mesh: THREE.Mesh;
@@ -88,6 +97,9 @@ export class PoolMesh {
   readonly overlay: THREE.Mesh;
   private geometry = new THREE.BufferGeometry();
   private generation = -1;
+  /** (Platform 33) What the view's eye sees of the pool (`see`), and whether the passes now draw only that. */
+  private readonly seen = seenRuns();
+  private culled = false;
   private readonly views: THREE.Mesh[] = [];
   /** Kept out of sight while true (a big world's chunk still coming in, render/stream.ts). */
   held = false;
@@ -117,13 +129,61 @@ export class PoolMesh {
       m.frustumCulled = cull;
       m.visible = false;
     }
+    this.only(this.mesh, this.seen.solid);
+    this.only(this.overlay, this.seen.beams);
   }
 
-  /** Another mesh on the same geometry, for a pass with its own material. The caller shows and hides it. */
-  addView(material: THREE.Material): THREE.Mesh {
+  /**
+   * (Platform 33) Has a mesh draw only its runs while the pool is culled: three draws the first (its geometry's range,
+   * set just before), and the others follow in one call with the same program, buffers and uniforms still bound.
+   */
+  private only(m: THREE.Mesh, runs: Runs): void {
+    m.onBeforeRender = () => {
+      if (this.culled) this.geometry.setDrawRange(runs.starts[0]!, runs.n > 0 ? runs.counts[0]! : 0);
+    };
+    m.onAfterRender = (renderer) => {
+      if (!this.culled) return;
+      this.geometry.setDrawRange(0, this.pool.count);
+      if (runs.n < 2) return;
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const many = multiDraw(gl);
+      if (many) many.multiDrawArraysWEBGL(gl.TRIANGLES, runs.starts, 1, runs.counts, 1, runs.n - 1);
+      else for (let i = 1; i < runs.n; i++) gl.drawArrays(gl.TRIANGLES, runs.starts[i]!, runs.counts[i]!);
+      renderer.info.update(runs.total - runs.counts[0]!, gl.TRIANGLES, 1);
+    };
+  }
+
+  /**
+   * (Platform 33) The passes from here to `whole` draw only what the view with these sides sees of the pool (after `sync`).
+   * `slots`: the slot table's numbers; `margin`: columns more than the usual every entry is let out by.
+   */
+  see(sides: Sides, slots: Float32Array, margin = 0): void {
+    if (!this.mesh.visible && !this.overlay.visible) return;
+    const s = this.geometry.boundingSphere;
+    // (All of a chunk in view, as most of those three draws are: drawn whole, its entries not looked at.)
+    if (this.cull && s && this.pool.beamEntries === 0 && this.pool.garbage === 0 && wholly(sides, s.center.x, s.center.y, s.center.z, s.radius)) return;
+    cullPool(this.pool, sides, slots, CULL_MARGIN + margin, this.seen);
+    this.culled = true;
+    this.mesh.visible &&= this.seen.solid.n > 0;
+    this.overlay.visible &&= this.seen.beams.n > 0;
+  }
+
+  /** (Platform 33) How many of its vertices are cut at the map's edge in view (after `see`). */
+  get cutSeen(): number {
+    return this.seen.cut.total;
+  }
+
+  /** (Platform 33) Every pass draws all of the pool again. */
+  whole(): void {
+    this.culled = false;
+  }
+
+  /** Another mesh on the same geometry, for a pass with its own material. The caller shows and hides it. `cut`: only what is cut at the map's edge (./cull.ts). */
+  addView(material: THREE.Material, runs: 'whole' | 'cut' = 'whole'): THREE.Mesh {
     const m = new THREE.Mesh(this.geometry, material);
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;
+    if (runs === 'cut') this.only(m, this.seen.cut);
     this.views.push(m);
     return m;
   }

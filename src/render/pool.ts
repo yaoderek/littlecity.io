@@ -37,6 +37,11 @@ export interface PoolEntry {
   beams: boolean;
   /** Holds other vertices, which the page's own pass draws. */
   solid: boolean;
+  /** (Platform 33) A ball round its vertices as they were made (its slot moves it: ./cull.ts): the middle and the radius. */
+  x: number;
+  y: number;
+  z: number;
+  r: number;
 }
 
 /** A dirty span of vertices: [start, end). */
@@ -75,6 +80,9 @@ export class VertexPool {
    */
   slotted = 0;
 
+  /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
+  private order: PoolEntry[] | null = null;
+
   private dirty: Span[] = [];
   private slotDirty: Span[] = [];
   /**
@@ -108,15 +116,17 @@ export class VertexPool {
     const mist = pack(this, offset, mesh, keepSlot);
     const beams = mist > 0, solid = mist < n;
     this.count += n;
-    const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid };
+    const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid, x: 0, y: 0, z: 0, r: 0 };
     this.entries.set(key, entry);
+    this.order = null;
     if (keepSlot !== 0) this.slotted++;
     if (beams) this.beamEntries++;
     if (solid) this.solidEntries++;
     if (n > 0) {
       this.mark(this.dirty, offset, offset + n);
       this.mark(this.slotDirty, offset, offset + n);
-      growBounds(this, mesh.position);
+      const { min, max } = boundsOf(mesh.position);
+      this.growTo(entry, min, max);
     }
     return entry;
   }
@@ -144,20 +154,37 @@ export class VertexPool {
     this.slot.fill(keepSlot, offset, offset + n);
     const beams = packed.mist > 0, solid = packed.mist < n;
     this.count += n;
-    const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid };
+    const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid, x: 0, y: 0, z: 0, r: 0 };
     this.entries.set(key, entry);
+    this.order = null;
     if (keepSlot !== 0) this.slotted++;
     if (beams) this.beamEntries++;
     if (solid) this.solidEntries++;
     if (n > 0) {
       this.mark(this.dirty, offset, offset + n);
       this.mark(this.slotDirty, offset, offset + n);
-      for (let a = 0; a < 3; a++) {
-        if (packed.min[a]! < this.min[a]!) this.min[a] = packed.min[a]!;
-        if (packed.max[a]! > this.max[a]!) this.max[a] = packed.max[a]!;
-      }
+      this.growTo(entry, packed.min, packed.max);
     }
     return entry;
+  }
+
+  /** The pool's bounds grown to hold an entry's, and the entry's ball from them. */
+  private growTo(e: PoolEntry, lo: Triple, hi: Triple): void {
+    const { min, max } = this;
+    for (let a = 0; a < 3; a++) {
+      if (lo[a]! < min[a]!) min[a] = lo[a]!;
+      if (hi[a]! > max[a]!) max[a] = hi[a]!;
+    }
+    e.x = (lo[0] + hi[0]) / 2;
+    e.y = (lo[1] + hi[1]) / 2;
+    e.z = (lo[2] + hi[2]) / 2;
+    e.r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
+  }
+
+  /** (Platform 33) The entries in the order their vertices lie in the arrays (the same list until one comes, goes or is made again). */
+  inOrder(): readonly PoolEntry[] {
+    // (Compacting and fitting move entries but never past one another.)
+    return (this.order ??= [...this.entries.values()].sort((a, b) => a.offset - b.offset));
   }
 
   remove(key: string): boolean {
@@ -167,6 +194,7 @@ export class VertexPool {
     this.retire(old);
     if (old.slot !== 0) this.slotted--;
     this.entries.delete(key);
+    this.order = null;
     this.maybeCompact();
     return true;
   }
@@ -282,6 +310,7 @@ export class VertexPool {
 
   clear(): void {
     this.entries.clear();
+    this.order = null;
     this.slotted = 0;
     this.count = 0;
     this.garbage = 0;
@@ -482,17 +511,21 @@ export class VertexPool {
   }
 }
 
-function growBounds(pool: VertexPool, p: Float32Array): void {
-  const { min, max } = pool;
+type Triple = readonly [number, number, number];
+
+/** The bounds of a mesh's vertices. */
+function boundsOf(p: Float32Array): { min: Triple; max: Triple } {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   for (let i = 0; i < p.length; i += 3) {
     const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!;
-    if (x < min[0]) min[0] = x;
-    if (x > max[0]) max[0] = x;
-    if (y < min[1]) min[1] = y;
-    if (y > max[1]) max[1] = y;
-    if (z < min[2]) min[2] = z;
-    if (z > max[2]) max[2] = z;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
   }
+  return { min: [x0, y0, z0], max: [x1, y1, z1] };
 }
 
 /** True if a mesh holds beam or mist vertices, which the overlay pass draws. */
