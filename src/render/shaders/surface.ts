@@ -25,11 +25,16 @@ import { SEA_FRAGMENT, SEA_VERTEX, SEA_VERTEX_MAIN } from './sea';
 import { STORM_FRAGMENT, STORM_SHARED, STORM_UNDER, STORM_VERTEX_MAIN } from './storm';
 import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
 import { MIST_GLSL } from '../mist';
+import { bakedNoise, HASH_CELLS } from './baked-noise';
 
 export const NOISE = /* glsl */ `
 float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+#ifdef BAKED_NOISE
+${bakedNoise('n2', 'tHash', HASH_CELLS)}
+#else
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }
+#endif
 `;
 
 export const COLOR = /* glsl */ `

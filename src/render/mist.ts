@@ -19,6 +19,7 @@
 // as it spreads (revealOf, below; the view blends the field before and after it on the card).
 
 import { SLOTS, slotBox } from '@/world/big/chart';
+import { bakedNoise, MIST_CELLS } from './shaders/baked-noise';
 
 /** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
 export const SEEN_SOFT = 2;
@@ -611,8 +612,12 @@ uniform float uSeaLamp;
 // Columns from the border of the clear land at the last point mistAt read (negative inside, the drift in it).
 float gMistEdge;
 float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
+#ifdef BAKED_NOISE
+${bakedNoise('mistN', 'tMistHash', MIST_CELLS)}
+#else
 float mistN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mistH(i), mistH(i + vec2(1.0, 0.0)), f.x), mix(mistH(i + vec2(0.0, 1.0)), mistH(i + vec2(1.0, 1.0)), f.x), f.y); }
+#endif
 // The edge's distance read between column middles (signed columns, inside negative).
 // 1 while a sea is told. Nothing told: no dark, the picture as it always was.
 float seaOn(){ return step(0.5, uSeaHeavy.y); }

@@ -76,6 +76,8 @@ import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
+import { withBakedNoise } from './shaders/baked-noise';
+import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
@@ -344,7 +346,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const idTex = sceneRT.textures[1]!;
   /** The town's shaders, writing whichever the town's target takes. */
   const townPass = (fragment: string): string => (packed ? packOutputs(fragment) : fragment);
-  const townFragment = townPass(surfaceFragment);
+  /** (Platform 33) The Empire's shaders read their noise from pictures worked out once (./lattice.ts). */
+  const bakedNoise = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const noisy = (fragment: string): string => (bakedNoise ? withBakedNoise(fragment) : fragment);
+  const overlayFragment = noisy(surfaceFragment);
+  const pageFragment = noisy(compositeFragment);
+  const townFragment = townPass(overlayFragment);
   /** The half-resolution ink mask: made the first time a level uses it. */
   let inkRT: THREE.WebGLRenderTarget | null = null;
   const inkTarget = (): THREE.WebGLRenderTarget => {
@@ -400,7 +407,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // ── materials ────────────────────────────────────────────────────────────
   const v3 = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
   /** The Lights: the mist's field, shared by the composite and the over-the-page pass (setMist). */
+  const latticeUniforms = { tHash: { value: null as THREE.Texture | null }, tMistHash: { value: null as THREE.Texture | null } };
   const mistUniforms = {
+    ...latticeUniforms,
     tMist: { value: null as THREE.Texture | null },
     tMistOld: { value: null as THREE.Texture | null },
     uMistSize: { value: new THREE.Vector2(1, 1) },
@@ -560,7 +569,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { OVERLAY: 1 },
     vertexShader: surfaceVertex,
-    fragmentShader: surfaceFragment,
+    fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
     transparent: true,
     blending: THREE.CustomBlending,
@@ -599,7 +608,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { GHOST: 1 },
     vertexShader: surfaceVertex,
-    fragmentShader: surfaceFragment,
+    fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
     blending: THREE.NoBlending,
   });
@@ -689,7 +698,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       glslVersion: THREE.GLSL3,
       defines,
       vertexShader: screenVertex,
-      fragmentShader: compositeFragment,
+      fragmentShader: pageFragment,
       uniforms: compositeUniforms,
       depthTest: false,
       depthWrite: false,
@@ -778,7 +787,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { INK_ONLY: 1 },
     vertexShader: screenVertex,
-    fragmentShader: compositeFragment,
+    fragmentShader: pageFragment,
     uniforms: inkUniforms,
     depthTest: false,
     depthWrite: false,
@@ -797,7 +806,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { GHOST: 1 },
     vertexShader: screenVertex,
-    fragmentShader: compositeFragment,
+    fragmentShader: pageFragment,
     uniforms: ghostUniforms,
     depthTest: false,
     depthWrite: false,
@@ -827,6 +836,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // Made the first time someone flies; the builder never compiles them. Each is its builder twin with
   // PERSP defined, so the builder's own shaders are not changed by a single token.
   const skyUniforms = {
+    ...latticeUniforms,
     uPaper: paperUniforms.uPaper,
     uInk: paperUniforms.uInk,
     uSeaWash: v3(),
@@ -878,7 +888,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       movers: twin(moverMaterial, undefined, { NEAR_FADE: 1 }),
       cap: twin(capMaterial, undefined, { NEAR_FADE: 1 }),
       overlay: twin(overlayMaterial),
-      sky: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader: townPass(skyFragment), uniforms: skyUniforms, depthTest: false, depthWrite: false }),
+      sky: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader: townPass(noisy(skyFragment)), uniforms: skyUniforms, depthTest: false, depthWrite: false }),
       composite: twin(compositeMaterial),
       ink: twin(inkMaterial, inkUniforms),
     };
@@ -896,6 +906,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // ── scenes ───────────────────────────────────────────────────────────────
   const screenGeometry = new THREE.BufferGeometry();
   screenGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const lattice = bakedNoise ? createLattice(renderer, screenVertex, screenGeometry) : null;
+  if (lattice) {
+    latticeUniforms.tHash.value = lattice.hash;
+    latticeUniforms.tMistHash.value = lattice.mist;
+  }
   const screenMesh = (material: THREE.Material): THREE.Mesh => {
     const m = new THREE.Mesh(screenGeometry, material);
     m.frustumCulled = false;
@@ -976,6 +991,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
   canvas.addEventListener('webglcontextrestored', () => {
     for (const p of allPools) p.restored();
+    lattice?.bake();
   });
   // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
   // drawn as a silhouette in pools of their own, made when first needed. The Free island is never streamed.
@@ -3883,6 +3899,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       slotTex.dispose();
       windTex.dispose();
       noiseTex.dispose();
+      lattice?.dispose();
       screenGeometry.dispose();
       seaDepthTex?.dispose();
       for (const m of [surfaceMaterial, bareMaterial, moverMaterial, capMaterial, overlayMaterial, paperMaterial, compositeMaterial, inkMaterial, heightMaterial, shadeMaterial, ghostMaterial, ghostComposite]) m.dispose();

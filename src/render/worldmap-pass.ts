@@ -17,6 +17,7 @@ import { stillScene } from './still-scene';
 import { SEA_Y } from '@/core/grid';
 import { MIST_GLSL, SEEN_SEA } from './mist';
 import { screenVertex } from './shaders/composite';
+import { withBakedNoise } from './shaders/baked-noise';
 import { NOISE } from './shaders/surface';
 import { createImageHost, mipOffset, pyramidOf, resolveIndirection, TILE, TILE_MIPS, TileLayers, tileKey, wantedTiles, type HostCounts, type ImageHost, type MapView, type Pyramid, type TileOut } from './tiles/image-tiles';
 import { COAST_AT, type WorldMapInput } from './worldmap';
@@ -200,7 +201,8 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     vertexShader: screenVertex,
-    fragmentShader: fragment,
+    // (Its uniforms are the page's, the noise's pictures with them: only the Empire has a map.)
+    fragmentShader: withBakedNoise(fragment),
     uniforms,
     transparent: true,
     depthTest: false,
