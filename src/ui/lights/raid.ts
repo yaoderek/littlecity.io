@@ -37,6 +37,8 @@ export function createRaidUi(o: {
   empire: () => Empire;
   /** The world's survivor towns (for who warned), or none. */
   towns: () => readonly Town[];
+  /** (Fighting 26b) The water off the beach a raid under way makes for (kept.ts `raidPlaceOf`): the map's mark once its bell has rung. */
+  place?(): { x: number; z: number } | null;
   /** One plain line at the top (the count's passing line). */
   line(text: string): void;
 }): RaidUi {
@@ -59,7 +61,7 @@ export function createRaidUi(o: {
     from() {
       // The raid closed without a word (a page left mid-raid, closed by the rules): the mark goes quietly.
       if (id !== null && id >= 0 && o.empire().raiding !== id) from = null;
-      return from;
+      return from && (o.place?.() ?? from);
     },
     debug: () => ({ from }),
     dispose() {

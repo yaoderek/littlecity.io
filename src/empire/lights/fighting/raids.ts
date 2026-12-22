@@ -89,6 +89,8 @@ export interface FightingBag {
   burnt?: boolean;
   /** The next raid's kind (a prepared scene asked for it). */
   next?: string;
+  /** (26b) Written by a prepared scene only: the next raid's first keel touches this many seconds after its sails are seen. */
+  soon?: number;
   /** The kinds of the raids and assaults under way, by id. */
   kinds?: Record<string, string>;
 }
@@ -154,6 +156,14 @@ export function chooseRaider(ctx: Ctx, id: number, count: number, first: boolean
   }
   remember(ctx, id, kind);
   return kind;
+}
+
+/** (26b) Seconds to the first keel for the raid setting out now: `usual`, or what a scene asked for (used once). */
+export function leadOf(ctx: Ctx, usual: number): number {
+  const soon = readFightingBag(ctx.s).soon;
+  if (soon === undefined) return usual;
+  delete fightingBag(ctx.s).soon;
+  return typeof soon === 'number' && soon > 0 ? Math.min(usual, soon) : usual;
 }
 
 /** The kind of nation `nation`'s assault `id` (null: none installed). */

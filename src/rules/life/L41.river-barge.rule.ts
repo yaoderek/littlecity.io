@@ -17,7 +17,7 @@ import { hash } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { MAT_RIVER } from '@/terrain/terrain2';
-import { graphFrom, landMask, routeTo, seaField, type Pt } from './ship-routes';
+import { costAt, graphFrom, landMask, routeTo, seaField, type Pt } from './ship-routes';
 
 /** A barge's half-beam for keeping off the banks. */
 export const BARGE_CLEAR = 0.45;
@@ -146,9 +146,11 @@ export function riverRun(f: Facts): RiverRun | null {
     for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
       for (let x = SCAN_X0; x < SCAN_X1; x++) {
         const i = columnIndex(x, z);
-        if (low[i] || river(x, z) || g.cost[i]! === Infinity || g.cost[i]! >= best) continue;
+        // (Fighting 26b: read by the graph's own box, not the map's columns: on the Empire's wide map a barge never found its mouth.)
+        const cost = costAt(g, x, z);
+        if (low[i] || river(x, z) || cost === Infinity || cost >= best) continue;
         if (!DIR4.some(([dx, dz]) => river(x + dx, z + dz))) continue;
-        best = g.cost[i]!;
+        best = cost;
         mouth = i;
       }
     }
@@ -159,7 +161,7 @@ export function riverRun(f: Facts): RiverRun | null {
     let b: Pt | null = null, near = Infinity;
     for (let z = Math.floor(mz) - 3; z <= Math.floor(mz) + 3; z++) {
       for (let x = Math.floor(mx) - 3; x <= Math.floor(mx) + 3; x++) {
-        if (!inColumnBounds(x, z) || gr.cost[columnIndex(x, z)]! === Infinity) continue;
+        if (costAt(gr, x, z) === Infinity) continue;
         const d = Math.hypot(x + 0.5 - mx, z + 0.5 - mz);
         if (d < near) {
           near = d;

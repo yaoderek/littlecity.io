@@ -13,6 +13,9 @@ import { createTurmoil, type Turmoil } from '../../../../tests/helpers/turmoil';
 import { raidsOf } from '../../raid/raids';
 import { throwerOf } from '../../mischief/thrown.system';
 import { useEmpire } from '../empire';
+import { hullGap, type HullBox } from '@/empire/voyage/sailing';
+import { passLine, setPassing } from '../tag/passing';
+import { useSea, type SeaShow } from '../sea/show';
 import { fakeEmpire } from '../testing/fake';
 import type { DefenceEmpire, Power } from './empire';
 import { lightsRaidsOf } from './raid.system';
@@ -180,3 +183,42 @@ describe('raiders out of the mist', () => {
     expect(e.calls.filter((c) => c[0] === 'raidOver').length).toBe(1);
   }, 400_000);
 });
+
+// (Fighting 26b) Longships lay beached through the trader and her first boat: a raid was never told of the ships there.
+describe('a raid keeps off the ships lying at her shore', () => {
+  /** Where a raid of two longships beaches with these ships lying there. */
+  const beachedWith = (lying: HullBox[]): HullBox[] => {
+    const e = defenceFake();
+    const t = town(e);
+    useSea(t.stage, { voyage: { afloat: () => lying.map((h, i) => ({ what: `ship:${i}`, ...h })), repaired: false, helm: false }, wreck: null, brailed: false } as unknown as SeaShow);
+    e.emit('raid', { id: 3, ships: 2, raiders: 5, from: { x: 2, z: 2 }, warned: false, landsIn: 60 });
+    t.run(1);
+    return raidsOf(t.stage).list.map((r) => {
+      const b = r.site.beached!, { stern, bow, halfBeam } = r.site.hull, mid = (stern + bow) / 2;
+      return { x: b.x + Math.sin(b.yaw) * mid, z: b.z + Math.cos(b.yaw) * mid, heading: (b.yaw * 180) / Math.PI, long: bow - stern, beam: halfBeam * 2 };
+    });
+  };
+
+  test('a cog lying just where they would beach: they beach clear of her, and of each other', () => {
+    const free = beachedWith([]);
+    expect(free.length).toBe(2);
+    const cog: HullBox = { ...free[0]!, long: 5, beam: 1.8 };
+    const ships = beachedWith([cog]);
+    expect(ships.length).toBe(2);
+    for (const s of ships) expect(hullGap(s, cog)).toBeGreaterThan(0.2);
+    expect(hullGap(ships[0]!, ships[1]!)).toBeGreaterThan(0);
+  }, 120_000);
+});
+
+// (Fighting 26b) "A whale, blowing off her side" passed over the town while the sails came in.
+test('while a raid is on no passing line is said over the town; before it, it is', () => {
+  const e = defenceFake();
+  const t = town(e);
+  const said: string[] = [];
+  setPassing(t.stage, (l) => void said.push(l.key));
+  passLine(t.stage, { key: 'before', text: 'A whale' });
+  e.emit('raid', { id: 3, ships: 1, raiders: 3, from: { x: 2, z: 2 }, warned: false, landsIn: 60 });
+  t.run(2);
+  passLine(t.stage, { key: 'during', text: 'A whale' });
+  expect(said).toEqual(['before']);
+}, 120_000);

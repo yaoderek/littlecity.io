@@ -35,6 +35,12 @@ export function inJob(): boolean {
   return !!(globalThis as { __lc?: { jobs?: { frame?: { active?: unknown } } } }).__lc?.jobs?.frame?.active;
 }
 
+/** (Fighting 26b) Leaves the job the player is in (the helm, a cannon), if any: the view is the town's again. */
+export function leaveJob(): void {
+  const f = (globalThis as { __lc?: { jobs?: { frame?: { active?: unknown; leave?(): void } } } }).__lc?.jobs?.frame;
+  if (f?.active) f.leave?.();
+}
+
 /** 0 close in (zoom 6 and more, a job's eye) to 1 from the whole-island view; fly mode's eye between. */
 export function farness(): number {
   const view = appView();
