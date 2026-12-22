@@ -11,6 +11,10 @@
 //   - where: DECK.near to DECK.far columns ahead of her bow (within DECK.cone degrees), on open water, never
 //     within DECK.keep columns of a pier (home's, a shipyard's) or a lighthouse (its tower or where a boat lies
 //     off it); the entry may refuse the spot (a squall: only in dark water).
+// Two paces (Sea 36: "something to see within about 40 s of open sailing, something to fight about every 2-3 minutes,
+// never two fights at once, with quiet between"). An entry that is a fight says so (`fight`): it is dealt only once
+// DECK.calm seconds of sailing have passed since the last one ended (a range, by the seed), and never with an armed foe
+// near her already; then the fights are tried first. The rest (sights, weather) fill the time between.
 // Leaving the helm cuts the thing short, and so does closing the game: only what a thing leaves is saved, in
 // the entry's own bag. What the dealt thing does to her (rough patches, a sideways set, her sight) is read
 // back by the sea and handed to the voyage.
@@ -25,6 +29,7 @@ import type { RoughPatch } from '@/empire/lights/sea/water';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf } from '@/empire/voyage/sailing';
+import { fightNear } from '../kit/beast';
 
 export const DECK = {
   /** Seconds of sailing between one thing ending and the next appearing, at least. */
@@ -41,6 +46,9 @@ export const DECK = {
   /** Open water this many columns all round where it appears. */
   clear: 2,
   tries: 24,
+  /** (Sea 36) Seconds of sailing without a fight before the next one (between, by the seed); this many are counted already as the helm is taken. */
+  calm: [64, 88] as readonly [number, number],
+  begun: 45,
 } as const;
 
 /** Where she is and what she sails, as the sea tells the deck once a frame. */
@@ -77,6 +85,8 @@ export interface MetEffect {
 export interface MetEntry {
   /** Its content's name. */
   name: string;
+  /** (Sea 36) It is a fight: dealt at a fight's pace, never beside another. Left out: a sight, or weather. */
+  fight?: boolean;
   /** May it first appear at `at` (columns) with her as she is? Left out: anywhere the deck allows. `prepared`: a prepared scene's deal (only where it may be asked, not when). */
   may?(at: { x: number; z: number }, her: Readonly<Her>, prepared?: boolean): boolean;
   /** It appears at `at`; `n` is the deck's count dealt (for its rand). */
@@ -113,6 +123,8 @@ export interface Deck {
   prepare(name: string, at?: { x: number; z: number } | null): boolean;
   /** Voyages counted (the helm taken). */
   readonly voyages: number;
+  /** (Sea 36) The thing dealt now is a fight. */
+  readonly fighting: boolean;
 }
 
 /** One deck an empire: its entries join it in their install, whichever installs first. */
@@ -163,6 +175,8 @@ export default defineRules<DeckBag, Deck>({
     let quiet = 0;
     let tryIn = 0;
     let tries = 0;
+    /** Seconds of sailing since the last fight. */
+    let calm = 0;
     let helm = false;
     let effect: MetEffect = NONE;
     const sorted = (): MetEntry[] => [...table.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -201,9 +215,9 @@ export default defineRules<DeckBag, Deck>({
       bag.dealt++;
       bag.last = e.name;
     };
-    /** Try to deal one now: which entry (never the last), and where. */
-    const deal = (her: Readonly<Her>): boolean => {
-      const pool = sorted().filter((e) => e.name !== bag.last);
+    /** Try to deal one now, a fight or not: which entry (never the last), and where. */
+    const deal = (her: Readonly<Her>, fight: boolean): boolean => {
+      const pool = sorted().filter((e) => e.name !== bag.last && !!e.fight === fight);
       if (pool.length === 0) return false;
       const k = Math.floor(rand(seed, 'deck', bag.voyages, bag.dealt, 'which') * pool.length);
       // The one chosen first; if it has nowhere to be here, the others in turn.
@@ -216,7 +230,9 @@ export default defineRules<DeckBag, Deck>({
       }
       return false;
     };
-    const end = (): void => {
+    /** It is over; `fought`: it was a fight to its last step (a manta is one only once she has shot it). */
+    const end = (fought: boolean): void => {
+      if (fought) calm = 0;
       current = null;
       quiet = 0;
       tryIn = 0;
@@ -233,18 +249,22 @@ export default defineRules<DeckBag, Deck>({
             quiet = 0;
             tryIn = 0;
             tries = 0;
+            calm = DECK.begun;
           }
           helm = her.helm;
           for (const e of sorted()) e.always?.(dt, her);
           if (!her.helm || !s.boatRepaired) {
             if (current) {
+              const fought = current.fight === true;
               current.cut();
-              end();
+              end(fought);
             }
             return;
           }
+          calm += dt;
           if (current) {
-            if (!current.step(dt, her)) end();
+            const fought = current.fight === true;
+            if (!current.step(dt, her)) end(fought);
             else {
               const f = current.effect?.(her) ?? {};
               effect = { patches: f.patches ?? [], set: f.set ?? { x: 0, z: 0 }, sight: f.sight ?? null };
@@ -269,7 +289,15 @@ export default defineRules<DeckBag, Deck>({
           if (tryIn > 0) return;
           tryIn = DECK.every;
           tries++;
-          if (rand(seed, 'deck', bag.voyages, bag.dealt, tries, 'try') < DECK.chance) deal(her);
+          if (rand(seed, 'deck', bag.voyages, bag.dealt, tries, 'try') < DECK.chance) {
+            const due = DECK.calm[0] + rand(seed, 'deck', bag.dealt, 'calm') * (DECK.calm[1] - DECK.calm[0]);
+            // (A fight she is in already, a patrol's or a raider's, is the one: nothing more is dealt till it is over.)
+            if (fightNear(ctx, her)) {
+              calm = 0;
+              return;
+            }
+            if (calm < due || !deal(her, true)) deal(her, false);
+          }
         },
         get now() {
           return current?.name ?? null;
@@ -287,6 +315,9 @@ export default defineRules<DeckBag, Deck>({
         },
         get voyages() {
           return bag.voyages;
+        },
+        get fighting() {
+          return current?.fight === true;
         },
       },
     };

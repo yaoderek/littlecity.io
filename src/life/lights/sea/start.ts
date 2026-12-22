@@ -73,6 +73,9 @@ import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rule
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
+import ghostShip from './met/ghost-ship/ghost-ship.rules';
+import jellies from './met/jellies/jellies.rules';
+import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
@@ -531,6 +534,7 @@ export function startSea(host: SeaHost): Sea {
     },
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
+    rush: () => contentOf(empire, dolphins)?.rush ?? 0,
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,
     // (Lighthouses 08b) Her first boat lost: the ship the duel names next (an idle ship of hers); else the helm job's own
@@ -1087,6 +1091,8 @@ export function startSea(host: SeaHost): Sea {
     const g = on && eye && (!touch || thumbs?.aiming) ? contentOf(empire, gun) : null;
     const want = g && eye ? (touch ? touchAim(eye, false) : aimTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null;
     const a = g && want ? g.aim(want) : null;
+    // (Sea 36) The ghost ship knows when it is stared at.
+    contentOf(empire, ghostShip)?.aimed(a?.gun ? want : null);
     const hide = (): void => {
       aimSvg.style.display = 'none';
       aimDrawn = null;
@@ -1496,8 +1502,8 @@ export function startSea(host: SeaHost): Sea {
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
-      // (Sea 30) Rough water takes a share of it too.
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
+      // (Sea 30) Rough water takes a share of it too. (Sea 36) Dolphins at her bow carry her along quicker.
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
       if (leaveSoon) {

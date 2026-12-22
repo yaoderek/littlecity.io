@@ -31,7 +31,7 @@ import { KINDS } from '@/core/kinds';
 import { rand } from '@/core/rand';
 import { BOAT, LONGSHIP } from '@/parts/raid/longship';
 import type { NavGraph, ShapePlan } from '@/resolve/plan';
-import { chaikin, edgePoints, graphFrom, mapEdge, obstacleColumns, pathClear, pathOf, routeTo, seaField, type HullSize, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
+import { chaikin, costAt, edgePoints, graphFrom, mapEdge, obstacleColumns, pathClear, pathOf, routeTo, seaField, type HullSize, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
 
 export type RaidKind = 'landing' | 'boats';
 
@@ -225,9 +225,9 @@ function smooth(field: SeaField, pts: Pt[], r: number): Pt[] {
 export function voyageTo(field: SeaField, h: HullSize, turn: Pose, pick: number, from?: Pt): Voyage | null {
   const r = h.halfBeam + 0.22;
   const g = graphFrom(field, [turn.x, turn.z], r);
-  const ends = edgePoints(field, 1.5, r).filter((e) => g.cost[columnIndex(Math.floor(e.x), Math.floor(e.z))]! < Infinity);
+  const ends = edgePoints(field, 1.5, r).filter((e) => costAt(g, Math.floor(e.x), Math.floor(e.z)) < Infinity);
   if (ends.length === 0) return null;
-  ends.sort((a, b) => g.cost[columnIndex(Math.floor(a.x), Math.floor(a.z))]! - g.cost[columnIndex(Math.floor(b.x), Math.floor(b.z))]! || a.side - b.side || a.x + a.z - b.x - b.z);
+  ends.sort((a, b) => costAt(g, Math.floor(a.x), Math.floor(a.z)) - costAt(g, Math.floor(b.x), Math.floor(b.z)) || a.side - b.side || a.x + a.z - b.x - b.z);
   const len = h.bow - h.stern;
   const out = len + 2.5;
   const way = (i: number, inbound: boolean): Path | null => {
