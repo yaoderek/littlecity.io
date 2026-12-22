@@ -86,6 +86,8 @@ export interface HelmTarget {
   screen?(): { w: number; h: number };
   /** (Fighting 17) T at the helm: the enemy ship nearest the crosshair (CSS pixels on the canvas) is her fleet's target. */
   pick?(x: number, y: number): void;
+  /** (Sea 36) 0 to 1: how far she is carried along by dolphins: the view widens a touch. */
+  rush?(): number;
   /** What is in reach to do now (for the hint), or null. */
   inReach?(): string | null;
   /**
@@ -158,6 +160,8 @@ export interface HelmJob extends Job<HelmTarget> {
 /** The chase eye: back along her line, up over the water, to port (world units); it looks this far ahead of her bow. High
  * enough that the open water she has explored shows round her, not the bank of mist ahead. */
 export const CHASE = { back: 9, up: 5, port: 1.4, ahead: 3, fov: 56 } as const;
+/** (Sea 36) Degrees the view widens as dolphins carry her along. */
+const RUSH_FOV = 6;
 /** The player's look: the eye's height over her (degrees) at most and at least, how long a look holds, its ease back. */
 export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
 /**
@@ -470,7 +474,7 @@ export function helmJob(): HelmJob {
       const ax = ml ? lx : fx, az = ml ? lz : fz;
       // (Sea 22c: past her own bow, the chase eye's scaled with her.) (Sea 27) With a mouse: as far out as puts her middle
       // FRAME.low under the picture's middle, never nearer her bow than FRAME.clear.
-      const fov = CHASE.fov + pull * 4;
+      const fov = CHASE.fov + pull * 4 + RUSH_FOV * (target.rush?.() ?? 0);
       const high = base + lift - SEA_Y;
       const below = Math.atan2(high, hd) - Math.atan(FRAME.low * Math.tan((fov * Math.PI) / 360));
       const ahead = ml ? Math.max(half + FRAME.clear, below > 0.02 ? high / Math.tan(below) - hd : 0) : half + CHASE.ahead * size;
