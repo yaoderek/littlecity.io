@@ -116,6 +116,11 @@ export interface LifeStage {
    * bounce, wobble). release() bakes it back. Null if the structure is not drawn.
    */
   liftStructure(id: StructureId): InstanceHandle | null;
+  /**
+   * (Fighting 25) The same for one chunk's mesh of a layer ('supports': the brackets and piers under what stands out), so that
+   * what they carry can be moved whole. Null: not drawn. It lies still again if the chunk is drawn anew.
+   */
+  liftLayer?(layer: string, cx: number, cz: number): InstanceHandle | null;
   /** World frame of a socket of the current plans. */
   socket(id: string): Mat4Like | null;
   /**

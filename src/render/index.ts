@@ -2601,6 +2601,27 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         },
       );
     },
+    // (Fighting 25) A chunk's layer lifted as a structure is: one holder at a time.
+    liftLayer(layer, cx, cz) {
+      const k = chunkKey({ cx, cz }), id = `l:${layer}:${k}`;
+      const pool = chunkPools.get(k)?.pool, e = pool?.entries.get(id);
+      if (!pool || !e || e.slot !== 0) return null;
+      let slot = slots.alloc();
+      slots.setKind(slot, SLOT_LIFTED);
+      pool.setSlot(e, slot);
+      const base = identity();
+      return makeHandle(
+        () => slot,
+        () => base,
+        () => {
+          if (slot === 0) return;
+          const now = pool.entries.get(id);
+          if (now && now.slot === slot) pool.setSlot(now, 0);
+          slots.release(slot);
+          slot = 0;
+        },
+      );
+    },
     socket(id) {
       return getLayout()?.socket(id) ?? null;
     },
