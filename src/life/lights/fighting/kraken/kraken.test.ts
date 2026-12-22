@@ -9,7 +9,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
-import { claimShips, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
+import { claimShips, foesOf, strikeFoe, tellHer } from '@/empire/lights/fighting/foes';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf } from '@/empire/voyage/sailing';
@@ -720,6 +720,17 @@ describe('krakens fair (Fighting 23)', () => {
     expect(s.k.now).toBeNull();
     expect(s.k.spears).toBe(1);
     expect(s.k.canSpear).toBe(false); // (no kraken)
+  });
+
+  test('carrying spears she is never told to buy one, though on the helm’s first frame her ship is not known yet', () => {
+    const s = sea({ ships: [{ ...A_COG, id: 9 }], saved: { content: { gun: { fitted: true, shots: 0 }, kraken: { sails: 3, since: -10000 }, shop: { open: ['spear'], store: {}, on: {}, spears: { 9: 2 } } } } });
+    s.her.kind = 'cog';
+    s.d.prepare('kraken');
+    s.run(0.1); // (dealt: nobody has said which cog)
+    expect(s.k.now).not.toBeNull();
+    s.run(5, () => tellHer(s.ctx(), { x: s.her.x, z: s.her.z, heading: s.her.heading, craft: { kind: 'cog', ship: 9 } }));
+    expect(s.k.spears).toBe(2);
+    expect(s.k.told.some((x) => x.what === 'nospear')).toBe(false);
   });
 
   test('with no spear aboard she cannot throw; the first kraken tells her of the spear, once', () => {

@@ -1115,7 +1115,7 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
         st.later.push({ in: 3.2, text: lines.line('kraken.fleet'), ui: 'kraken-fleet', life: 6 });
         break;
       case 'nospear':
-        st.later.push({ in: 2.6, text: lines.line('kraken.nospear'), ui: 'kraken-nospear', life: 6 });
+        sayAtSea({ ui: 'kraken-nospear', text: lines.line('kraken.nospear'), x: 0, y: 0, z: 0, life: 6 }, st.stage);
         break;
       case 'speared': {
         // The spear strikes: a burst of spray and its ink, the sea heaving round it; it goes down at once.

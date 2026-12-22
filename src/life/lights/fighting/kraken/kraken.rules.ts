@@ -197,6 +197,8 @@ export const KRAKEN = {
   wild: { deep: { tough: 1.25 }, rough: { tough: 1.4 }, storm: { tough: 1.6 } },
   /** (Fighting 23) Seconds its head turns away at the line of home waters before it goes under. */
   turn: 1.3,
+  /** (Fighting 23) Seconds after it is dealt that she is told of the spear, with none aboard. */
+  tellSpear: 2.6,
   /** (Fighting 23) The spear: seconds in the air (and a little more for each column), the kraken's end sooner by this share. */
   spear: { fly: 0.6, per: 0.045, end: 0.6 },
   /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
@@ -816,6 +818,12 @@ export default defineRules<KrakenBag, Kraken>({
       h.pt += dt;
       for (const a of k.arms) a.pt += dt;
       set.x = set.z = 0;
+      // (Fighting 23) The first time one is up and she has no spear aboard, she is told of the spear. (Asked as it is
+      // said, not as it rises: on the helm's first frame which ship she steers is not told yet, and counted none.)
+      if (!bag.spearTold && !k.ending && k.t >= KRAKEN.tellSpear && spearsNow(her) === 0) {
+        bag.spearTold = true;
+        tell('nospear', her.x, her.z);
+      }
 
       // ── the end: given up, or driven off ──
       if (k.ending === 'fled') {
@@ -1271,11 +1279,6 @@ export default defineRules<KrakenBag, Kraken>({
         letGoAll(ctx);
         for (const o of all) fought.set(o.key, o);
         tell('up', her.x, her.z);
-        // (Fighting 23) The first time one rises with no spear aboard, she is told of the spear.
-        if (!bag.spearTold && spearsNow(her) === 0) {
-          bag.spearTold = true;
-          tell('nospear', her.x, her.z);
-        }
         const prep = bag.prep;
         delete bag.prep;
         if (prep === 'won' || prep === 'head') {
