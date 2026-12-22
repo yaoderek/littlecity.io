@@ -2,7 +2,7 @@
 // of the Red Sails' set out.
 
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { setMapSize } from '@/core/grid';
+import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { setBuildGate } from '@/world/world';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { openRaid } from '../scene-testing';
@@ -20,9 +20,12 @@ test('raid-red: midday, a keep and a Cannon; three red longships within ten seco
   const o = openRaid('raid-red');
   expect(o.sky.part).toBe('day');
   expect(Math.abs(o.sky.progress - 0.5)).toBeLessThan(0.05);
-  const blocks = [...o.boot.world.blocks.values()];
-  expect(blocks.some((b) => b.kind === 'cannon')).toBe(true);
-  expect(blocks.filter((b) => b.kind === 'marble').length).toBeGreaterThanOrEqual(12);
+  // (Fighting 26) Both by her own fire: a fort's Cannon far off was taken for hers, the keep and the view laid there, and
+  // no raid sets out while she looks away from home.
+  const fire = o.boot.plan.landing.fire;
+  const home = [...o.boot.world.blocks].filter(([c]) => Math.hypot(keyX(c) - fire.x, keyZ(c) - fire.z) < 40).map(([, b]) => b);
+  expect(home.some((b) => b.kind === 'cannon')).toBe(true);
+  expect(home.filter((b) => b.kind === 'marble').length).toBeGreaterThanOrEqual(12);
   expect(o.after).not.toBeNull();
   expect(o.after!).toBeLessThanOrEqual(10);
   expect(o.raid).toMatchObject({ ships: 3, raiders: 12 });

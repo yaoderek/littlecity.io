@@ -21,7 +21,9 @@ test('raid-buckets: midday, a Fountain 5 columns from the Mill, no Cannon; a rai
   expect(o.sky.part).toBe('day');
   expect(Math.abs(o.sky.progress - 0.5)).toBeLessThan(0.05);
   const blocks = [...o.boot.world.blocks.entries()];
-  expect(blocks.some(([, b]) => b.kind === 'cannon')).toBe(false);
+  // (Fighting 26) None of hers: the forts' and wonders' far off keep theirs.
+  const fire = o.boot.plan.landing.fire;
+  expect(blocks.some(([c, b]) => b.kind === 'cannon' && Math.hypot(keyX(c) - fire.x, keyZ(c) - fire.z) < 40)).toBe(false);
   const fountain = blocks.find(([, b]) => b.kind === 'fountain');
   const mills = blocks.filter(([, b]) => b.kind === 'windmill');
   expect(fountain && mills.length > 0).toBeTruthy();
