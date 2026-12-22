@@ -9,6 +9,9 @@ declare module '@/core/vocab' {
     'quarry': 'house';
     // R-K02: a small house with a yard of path at the edge of the woods: it saws timber.
     'sawpit': 'house';
+    // R-K05 (Home 18): a small house with a yard of path and a tower beside the yard: it bakes bricks, and its kiln.
+    'brickworks': 'house';
+    'brick-kiln': 'tower';
     // R-K03: every Monument (the Empire's special piece) is a monument.
     'monument': 'monument';
   }
@@ -18,6 +21,8 @@ declare module '@/core/vocab' {
     'work-yard': true;
     // R-K01: the yard cell under the rock face, `dir` toward the rock.
     'quarry-face': true;
+    // R-K05: the yard cell beside the kiln, `dir` toward it.
+    'kiln-mouth': true;
   }
   interface PropVocab {
     // K10: the yards' fixed things. Frames: on the yard's first cell (the saw shed, the stone cart), or on the
@@ -26,6 +31,7 @@ declare module '@/core/vocab' {
     'work-yard/saw-shed': true; //    an open timber shed two squares long over the saw-pit, a log on trestles
     'work-yard/cut-face': true; //    the rock cut back in squared steps, chips at its foot, shear-legs over it
     'work-yard/stone-cart': true; //  a short wooden rail with a stone sledge on it, chips and dust
+    'work-yard/brick-yard': true; //  a kiln's fire mouth, the moulding bench, bricks drying in rows; +Z toward the kiln
     'work-yard.rise': number; //       cut-face: how many levels the rock stands over the yard (2–4)
   }
 }

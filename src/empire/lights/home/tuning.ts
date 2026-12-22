@@ -34,17 +34,19 @@ export const RATE: Record<ProducerKind, number> = {
   paddock: 0.06,
   'herb-garden': 0.05,
   hives: 0.05,
-  barn: 0.025,
-  smithy: 0.05,
-  watermill: 0.075,
-  greenhouse: 0.05,
-  bandstand: 0.025,
-  theatre: 0.05,
+  // (Home 18) The big buildings pay for their size now: they were 0.025 to 0.3, and a second Shop beat them all.
+  barn: 0.12,
+  smithy: 0.12,
+  watermill: 0.2,
+  greenhouse: 0.08,
+  bandstand: 0.2,
+  theatre: 0.4,
   quay: 0.15,
-  port: 0.3,
+  port: 0.4,
   route: 0.21, // a friendly town's trade route, paid while her trader sails (set in towns)
   sawpit: 0, // blocks, not gold (BLOCK_WORKS)
   quarry: 0, // blocks, not gold (BLOCK_WORKS)
+  brickworks: 0, // blocks, not gold (Home 18)
 };
 
 /**
@@ -135,8 +137,38 @@ export const FIRE_START_REACH = 20;
 /** Pencil on the ground (Round A, proposal 8): the pencilled building made within 300 s of play, within 3 columns of the pencil: its prize ×1.5 (rounded up). */
 export const PENCIL = { within: 300, reach: 3, bonus: 1.5 } as const;
 
-/** A staffed sawpit or quarry cuts a block every 60 s of play: they matter, but never replace discovery and trade. */
+/** The works' Blocks are counted over this many seconds of play: `WORKS.level` Blocks in each. */
 export const BLOCK_WORKS = { every: 60 } as const;
+
+/**
+ * (Home 18) The block works, chosen with the middle game's model (./middle.test.ts). `level`: Blocks a minute at levels 1
+ * to 3; `size`: a brickworks is half as big again, in what it makes and what its levels cost; `ground`: more a minute on
+ * the best ground; `up`: what levels 2 and 3 cost; `fall`: each further yard of a kind in a town makes this share of the
+ * one before (the woods and the rock are shared), so a level is worth more than a third yard.
+ */
+export const WORKS = {
+  level: [1, 2, 4],
+  size: { sawpit: 1, quarry: 1, brickworks: 1.5 },
+  ground: 1,
+  up: [
+    { gold: 200, blocks: 8 },
+    { gold: 800, blocks: 30 },
+  ],
+  fall: 0.5,
+} as const;
+
+/**
+ * (Home 18) Of each kind of building the first `full` in a town pay in full; each one after pays `fall` of the one
+ * before, never under `least`. Without it a Stall for one Block paid more than a Theatre for thirty, for ever.
+ */
+export const FURTHER = { full: 2, fall: 0.65, least: 0.05 } as const;
+
+/**
+ * (Home 18) The market post: a Block's home price and what each one bought adds to it (gentler than BLOCK_PRICE, never
+ * dearer); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
+ * trading makes no gold. A step home each BLOCK_EASE. `price`: what the post costs; `swing`: how many steps lay the arrow right over.
+ */
+export const MARKET = { home: 36, growth: 1.04, sell: 12, fall: 0.96, swing: 20, price: { gold: 150, blocks: 4 } } as const;
 
 /** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
 export const FLAG_TOWN = { apart: 40 } as const;

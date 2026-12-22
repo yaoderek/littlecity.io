@@ -3,7 +3,7 @@
 // plank or a stone each time the rules say a block was cut there and goes down as the player spends blocks.
 // Drawn by ./yards.system.ts.
 
-import { CELL_H, DIR4, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, DIR4, keyX, keyY, keyZ, neighbor, type CellKey } from '@/core/grid';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 
 /** A yard's frame on the map: its origin on the floor and the yaw that turns +Z along it. */
@@ -17,12 +17,14 @@ export interface YardFrame {
 export interface YardPlace {
   /** The producer's key, as the rules make it: `kind@anchor` (the anchor the house's smallest cell). */
   key: string;
-  kind: 'sawpit' | 'quarry';
+  kind: 'sawpit' | 'quarry' | 'brickworks';
   structure: StructureId;
   /** The saw shed's square (a sawpit) or the rail's (a quarry), +Z along the yard (to the face, for a quarry). */
   at: YardFrame;
   /** A quarry: the square under the rock, +Z toward it. */
   face?: YardFrame;
+  /** A brickworks: how many storeys its kiln has. */
+  storeys?: number;
   /** A sawpit: the trees of its wood (within WOOD_REACH + 1 of the shed), nearest first, where logs are fetched. */
   wood: { x: number; y: number; z: number }[];
 }
@@ -55,14 +57,19 @@ export function yardsOf(shape: ShapePlan): YardPlace[] {
   for (const s of shape.sockets) {
     if (s.structure === undefined || s.dir === undefined) continue;
     const role = shape.roles.get(s.structure)?.role;
-    if (role !== 'sawpit' && role !== 'quarry') continue;
+    if (role !== 'sawpit' && role !== 'quarry' && role !== 'brickworks') continue;
     if (s.type === 'quarry-face') faces.set(s.structure, frameOf(s.cell, s.dir));
     else if (s.type === 'work-yard') {
       const st = shape.structures.get(s.structure);
       if (!st || st.cells.length === 0) continue;
       let anchor = Infinity;
       for (const c of st.cells) if (c < anchor) anchor = c;
-      out.set(s.structure, { key: `${role}@${anchor}`, kind: role, structure: s.structure, at: frameOf(s.cell, s.dir), wood: [] });
+      const y: YardPlace = { key: `${role}@${anchor}`, kind: role, structure: s.structure, at: frameOf(s.cell, s.dir), wood: [] };
+      if (role === 'brickworks') {
+        const kiln = shape.structureAt.get(neighbor(neighbor(s.cell, s.dir), s.dir));
+        y.storeys = Math.max(1, (kiln !== undefined ? shape.structures.get(kiln)?.cells.length : undefined) ?? 1);
+      }
+      out.set(s.structure, y);
     }
   }
   for (const [id, f] of faces) {
@@ -113,10 +120,10 @@ export class Stock {
     }
   }
 
-  /** How far through its cut a yard is (0–1): the time since its last cut over a minute, wrapping. */
-  progress(key: string, now: number): number {
+  /** How far through its cut a yard is (0–1): the time since its last cut over the `seconds` one takes, wrapping. */
+  progress(key: string, now: number, seconds = CUT_SECONDS): number {
     const t = now - (this.lastCut.get(key) ?? 0);
-    return ((t % CUT_SECONDS) + CUT_SECONDS) % CUT_SECONDS / CUT_SECONDS;
+    return ((t % seconds) + seconds) % seconds / seconds;
   }
 
   /** Forgets yards that are gone. */

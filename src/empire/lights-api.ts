@@ -65,7 +65,9 @@ export type ProducerKind =
   | 'route'
   /** Stage 4: blocks, slowly, not gold (a `blocks` event with why `sawpit` / `quarry` at the building). */
   | 'sawpit'
-  | 'quarry';
+  | 'quarry'
+  /** (Home 18) Blocks too: a small house, two squares of Path and a Tower for its kiln. */
+  | 'brickworks';
 
 export interface Producer {
   /** Stable while the building stands: `kind@anchor` (the anchor is its smallest cell). */
@@ -77,6 +79,19 @@ export interface Producer {
   rate: number;
   /** (Home 12) Always true for the rules' producers: every place works from the moment it stands. */
   staffed: boolean;
+  /** (Home 18) What share of its kind's full pay it earns here: 1, less for each further one of a kind in a town. */
+  share?: number;
+  /** (Home 18) A block works: Blocks a minute, its level, whether it stands on its best ground, its next level's price (null: the top). */
+  work?: { blocks: number; level: 1 | 2 | 3; good: boolean; next: { gold: number; blocks: number; makes: number } | null };
+}
+
+/** (Home 18) The market post: whether it stands, what it costs, where the arrow points (−1 she sold many … 1 she bought many). */
+export interface MarketState {
+  stands: boolean;
+  /** Offered: she has a dock and knows gold. */
+  offered: boolean;
+  price: { gold: number; blocks: number };
+  lean: number;
 }
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
@@ -313,7 +328,7 @@ export interface EmpireEvents {
    */
   earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'sawpit' | 'quarry' | 'lighthouse' };
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'sawpit' | 'quarry' | 'brickworks' | 'lighthouse' };
   /** Stage 4: a ship slides down the slip. */
   launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
   /** Stage 5a: a survivor town joined the empire: its light is the player's now (drop the `Light.town` flag). */
@@ -500,6 +515,16 @@ export interface Empire {
   specials(): readonly { piece: SpecialPiece; price: number; held: number }[];
   /** The gold price of `n` more blocks now. */
   blockPrice(n: number): number;
+  /** (Home 18) What one more of this kind would earn in the town nearest (x, z): gold a second, or a works' Blocks a minute (`good`: on its best ground). */
+  paysNext(kind: ProducerKind, at?: { x: number; z: number } | null, good?: boolean): { gold: number; blocks: number; share: number };
+  /** (Home 18) Buys a block works' next level (its producer's key): false: at the top, no such yard, or not enough. */
+  growWork(key: string): boolean;
+  /** (Home 18) The market post at her harbour. */
+  market(): MarketState;
+  buildMarket(): boolean;
+  /** What `n` Blocks sell for now; sells them. */
+  sellPrice(n: number): number;
+  sellBlocks(n: number): boolean;
   on<E extends keyof EmpireEvents>(e: E, fn: (p: EmpireEvents[E]) => void): () => void;
 
   // ── done by the player, through the interface or the town ──

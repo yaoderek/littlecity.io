@@ -40,7 +40,7 @@ const ROLES = [
   // Empire's two pieces (src/vocab/empire-pieces.vocab.ts)
   'cannon', 'flagstaff',
   // Empire's working yards, Stage 4 (src/vocab/empire-work.vocab.ts)
-  'quarry', 'sawpit', 'monument',
+  'quarry', 'sawpit', 'brickworks', 'brick-kiln', 'monument',
   // Empire's barracks, Stage 5a (src/vocab/empire-war.vocab.ts)
   'barracks',
 ] as const satisfies readonly Role[];
@@ -248,6 +248,8 @@ const NOT_PLACED: Record<string, string> = {
   flagstaff: 'Empire only (an empireOnly kind): Grow a town never places a Flag',
   quarry: 'Empire only (needs a Flag on the land): Grow a town never places a Flag',
   sawpit: 'Empire only (needs a Flag on the land): Grow a town never places a Flag',
+  brickworks: 'Empire only (a map wider than the island)',
+  'brick-kiln': 'Empire only (a map wider than the island)',
   monument: 'Empire only (an empireOnly kind): Grow a town never places a Monument',
   barracks: 'Empire only (needs a Flag on the land): Grow a town never places a Flag',
 };

@@ -25,6 +25,8 @@ const BY_ROLE: Partial<Record<Role, { body: Tag; cap: FeatureVariant<'cap'> }>> 
   watchtower: { body: 'body:round', cap: 'cone' },
   // R-H19: a smithy's broad chimney, flat-topped, smoking (a chimney-top socket on its cap).
   'forge-chimney': { body: 'body:square', cap: 'flat' },
+  // R-K05 (Empire only): a brickworks' round kiln; its neck is drawn over it (src/life/lights/pieces/yards.system.ts).
+  'brick-kiln': { body: 'body:round', cap: 'flat' },
 };
 
 export default defineRule({
@@ -66,7 +68,7 @@ export default defineRule({
         out.socket({ type: 'flag-mount', owner: cap, cell: top, structure: s.id });
         if (look.cap === 'dome') out.socket({ type: 'telescope', owner: cap, cell: top, structure: s.id });
         if (look.cap === 'battlements' || look.cap === 'dovecote') out.socket({ type: 'perch', owner: cap, cell: top, structure: s.id });
-        if (plan.roles.get(s.id)?.role === 'forge-chimney') out.socket({ type: 'chimney-top', owner: cap, cell: top, structure: s.id });
+        if (plan.roles.get(s.id)?.role === 'forge-chimney' || plan.roles.get(s.id)?.role === 'brick-kiln') out.socket({ type: 'chimney-top', owner: cap, cell: top, structure: s.id });
       }
     }
 
@@ -93,7 +95,7 @@ export default defineRule({
     const underKind = under === NO_CELL ? undefined : plan.kinds.get(under);
     const onFlat = firm(under) && underKind !== 'house' && underKind !== 'tower' && underKind !== 'lighthouse';
     // A smithy's forge chimney (R-H19) is entered from the forge, not from outside.
-    const chimney = plan.roles.get(s.id)?.role === 'forge-chimney';
+    const chimney = plan.roles.get(s.id)?.role === 'forge-chimney' || plan.roles.get(s.id)?.role === 'brick-kiln';
     if (!have.some((f) => f.type === 'door') && onFlat && !chimney) {
       let best = -Infinity;
       for (let k = 0; k < 4; k++) {
@@ -121,7 +123,7 @@ export default defineRule({
     }
 
     // Windows: one per storey, a quarter turn on from the one below.
-    if (!have.some((f) => f.type === 'window' || f.type === 'arrow-slit')) {
+    if (!have.some((f) => f.type === 'window' || f.type === 'arrow-slit') && plan.roles.get(s.id)?.role !== 'brick-kiln') {
       const skip = new Set<CellKey>();
       for (const f of have) if ((f.type === 'belfry' || f.type === 'clock-face' || f.type === 'dove-holes') && f.cell !== undefined) skip.add(f.cell);
       const slits = plan.roles.get(s.id)?.role === 'castle-turret';
