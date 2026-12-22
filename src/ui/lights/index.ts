@@ -38,6 +38,10 @@ import { aboardOn } from '@/life/lights/settlers.system';
 import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, metTownNear, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
+import { createRaidMark, type RaidMark } from './raid-mark';
+import { raidPlaceOf } from '@/life/lights/raid/kept';
+import { edgeOf } from '@/life/lights/sea/fight-view';
+import { leaveJob } from '@/life/lights/view';
 import { createMendCursor } from './mend';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
@@ -209,6 +213,9 @@ export interface LightsUi {
   dispose(): void;
 }
 
+/** What the raid's marker keeps off (Fighting 26b): the bar, the cards and buttons round the screen, the guide's note. */
+const RAID_MARK_CLEAR = '.lc-card, .lc-btn, .lc-tray, .lc-tutor-note, .lc-lights-side, [data-ui="helm-missions"], [data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="chart"]';
+
 /** (Home 06b7) A pointer this many canvas pixels from where the town took a tap has moved on: its preview shows again. */
 const HUSH_PX = 3;
 
@@ -295,7 +302,32 @@ export function createLightsUi(o: {
           track,
         })
       : null;
-  const raid: RaidUi | null = createRaidUi({ empire, towns: () => o.host.towns?.list ?? [], line: (text) => count.line(text) });
+  const raid: RaidUi | null = createRaidUi({ empire, towns: () => o.host.towns?.list ?? [], place: () => (view ? (raidPlaceOf(view.stage)?.off ?? null) : null), line: (text) => count.line(text) });
+  // (Fighting 26b) A raid out of the view: the red marker at the screen's edge; a click takes the view there.
+  const raidMark: RaidMark | null = view
+    ? createRaidMark(
+        () => {
+          const at = raidPlaceOf(view.stage)?.at;
+          const cam = guideCamera?.pose();
+          if (!at || !cam) return;
+          leaveJob();
+          guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [at.x, 1, at.z] });
+        },
+        () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(showing).map((n) => n.getBoundingClientRect()),
+      )
+    : null;
+  const raidFrame = (map: boolean): void => {
+    if (!raidMark || !view) return;
+    const place = map ? null : (raidPlaceOf(view.stage)?.at ?? null);
+    const w = view.canvas?.clientWidth ?? window.innerWidth, h = view.canvas?.clientHeight ?? window.innerHeight;
+    if (!place) return raidMark.frame(null, w, h);
+    const p: [number, number, number] = [place.x, 1, place.z];
+    const eye = (view.getEyeCamera?.() ?? null) as Parameters<typeof edgeOf>[0] | null;
+    // (Behind a helm's eye there is no place on the screen: the way to it, from the eye.)
+    const e = eye ? edgeOf(eye, p, w, h) : null;
+    const [x, y] = eye ? (e ? [w / 2 + Math.cos((e.turn * Math.PI) / 180) * 1e4, h / 2 + Math.sin((e.turn * Math.PI) / 180) * 1e4] : [w / 2, h / 2]) : view.worldToScreen(p);
+    raidMark.frame({ x, y }, w, h);
+  };
   // A town's mark (or its smoke) tapped on the map: its card, or its line.
   const onMark = (ev: Event): void => {
     const id = (ev as CustomEvent<{ id?: string }>).detail?.id;
@@ -740,6 +772,7 @@ export function createLightsUi(o: {
       r.append(newBlocks.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
+      if (raidMark) r.append(raidMark.el);
       if (towns) r.append(towns.el);
       if (mend) r.append(mend.el);
       if (works) r.append(works.el);
@@ -931,6 +964,7 @@ export function createLightsUi(o: {
       // The goal pill steps aside while a card is open under the count (the card says its line).
       count.el.classList.toggle('lc-lights-carded', gold.isOpen);
       finds?.frame(map);
+      raidFrame(map);
       if (lightsTray.specialsChanged()) {
         fitTray();
         tray?.refresh();

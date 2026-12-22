@@ -37,8 +37,17 @@ export function setPassing(stage: LifeStage, sink: PassSink | null): void {
   else sinks.delete(stage);
 }
 
+const hushes = new WeakMap<LifeStage, () => boolean>();
+
+/** (Fighting 26b) While `on()` nothing passes on this stage: a line then is not said, nor kept for later (a raid at home: ../raid/raid.system.ts). Null: no hush. */
+export function hushPassing(stage: LifeStage, on: (() => boolean) | null): void {
+  if (on) hushes.set(stage, on);
+  else hushes.delete(stage);
+}
+
 /** Says a passing line. Returned: takes it back at once (if it still shows, and its sink can). No sink: nothing. */
 export function passLine(stage: LifeStage, l: PassLine): () => void {
+  if (hushes.get(stage)?.()) return () => {};
   return sinks.get(stage)?.(l) ?? (() => {});
 }
 

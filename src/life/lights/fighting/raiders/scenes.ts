@@ -7,6 +7,7 @@ import type { Stage } from '@/app/lights-ready';
 import { columnIndex, keyX, keyY, keyZ } from '@/core/grid';
 import type { PlacedKind } from '@/core/kinds';
 import { SKY_DAY, SKY_LOOP, SKY_START_BEFORE_DUSK } from '@/empire/lights/sky';
+import { FIGHTING_BAG } from '@/empire/lights/fighting/raids';
 import { RAID } from '@/empire/lights/tuning';
 
 type At = { x: number; z: number };
@@ -33,6 +34,23 @@ export function raidAtMidday(st: Stage, ask: () => void, due = 8): void {
     if (i % 40 === 0) st.e.touched(st.play);
     st.tick(0.25);
   }
+  st.e.touched(st.play);
+  st.look();
+}
+
+/** Seconds from the page's opening to the sails, and from the sails to the first keel on the sand (`raidInSight`). */
+const SAILS_IN = 1;
+const KEEL_IN = 18;
+
+/**
+ * (Fighting 26b) `raidAtMidday`, the sails in sight as the page opens and ashore in under 20 seconds. WRITTEN: the
+ * raid's lead is the scene's (`soon` in Fighting's bag); a raid of the game takes its whole minute.
+ */
+export function raidInSight(st: Stage, ask: () => void): void {
+  raidAtMidday(st, ask, SAILS_IN);
+  const snap = st.e.snapshot() as { content: Record<string, unknown> };
+  snap.content[FIGHTING_BAG] = { ...(snap.content[FIGHTING_BAG] as object | undefined), soon: KEEL_IN };
+  st.e = st.fresh(snap);
   st.e.touched(st.play);
   st.look();
 }

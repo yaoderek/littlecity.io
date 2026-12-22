@@ -33,7 +33,9 @@ export interface Summon {
    */
   band?: number;
   reachable?: boolean;
-  route?: (site: RaidSite) => RaidSite;
+  route?: (site: RaidSite, extra: readonly number[]) => RaidSite;
+  /** Empire only (Fighting 26b): columns under the ships lying there, that its longship keeps clear of. */
+  keepOff?: readonly number[];
   made?: (raid: Raid) => void;
   /** Empire only (Stage 3 join): a landing may be made only where this says (the player's own shore, never a survivor town's). */
   landOk?: (x: number, z: number) => boolean;

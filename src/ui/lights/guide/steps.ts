@@ -349,6 +349,11 @@ export function advance(
   for (const s of steps) if (!p.taught.has(s.id) && s.done?.(f)) teach(s.id);
   // Out of sight, nothing is being read: the note on screen keeps its place and its time.
   if (o.paused) return { step: null, changed };
+  // (Fighting 26b) While a raid is on only the raid speaks: between its own lines the note is put away.
+  if (f.raid && f.raidSaid === null) {
+    p.showing = null;
+    return { step: null, changed };
+  }
   const wanted = (s: Step): boolean => !p.taught.has(s.id) && s.when(f);
   const current = p.showing ? (steps.find((s) => s.id === p.showing) ?? null) : null;
   if (current) {

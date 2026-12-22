@@ -442,6 +442,9 @@ function check(p: Place): Tally[] {
 // (keepoff.ts LAY_BETWEEN and LAY_ON; ../ships/way.test.ts holds both stretches). KNOWN RED still, for the fleet's owner:
 // the fleet orders further down, hidden behind those until now: 172 runs on World 12, not the 200 counted before it,
 // and 106 of them there in time (most of the rest lie 3 to 6 columns off among these piers, their order standing).
+// (Fighting 26b) No player meets it: `sailTo` is given by this check alone (since order 11 no order is clicked). As it is
+// played, her first boat at the helm sailed to the same marks through the same piers with three cogs following, on goods,
+// voyage and seeds 7 and 12: no cog went through a pier, 68 of 72 ended within 16 columns of her, the other four within 19.
 describe.runIf(FULL)('Sea 19: nothing passes through a pier (the headless check)', () => {
   beforeAll(async () => void (await loadContentRules()));
   afterAll(() => setMapSize(48));
