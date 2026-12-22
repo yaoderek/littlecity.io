@@ -18,7 +18,7 @@ import { empireOf } from '@/life/lights/empire';
 import { eyeToScreen } from '@/life/lights/sea/eye';
 import { edgeOf, FIGHT } from '@/life/lights/sea/fight-view';
 import { seaOf } from '@/life/lights/sea/show';
-import { appView } from '@/life/lights/view';
+import { appView, mapK } from '@/life/lights/view';
 import duel from '../duel/duel.rules';
 import { isWonderGun, WGUN } from '../wonder-guns/wonder-guns.rules';
 import { isNavy, NAVY } from '../foes/grey-navy/grey-navy.rules';
@@ -48,7 +48,6 @@ interface State {
 const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
 /** The loading drawing (index.html, ../../../../app/loader.ts) still over the world: a "!" there would never be seen. */
 const curtained = (): boolean => !!document.querySelector('.lc-loading');
-const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
 
 function svg(view: string, draw: (s: SVGSVGElement) => void): SVGSVGElement {
   const s = document.createElementNS(NS, 'svg');

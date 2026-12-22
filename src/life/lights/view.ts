@@ -16,8 +16,18 @@ export interface AppView {
   worldToScreen?(p: [number, number, number]): [number, number];
   screenToRay?(x: number, y: number): { origin: readonly number[]; dir: readonly number[] };
   canvas?: { clientWidth: number; clientHeight: number };
+  nav?: { map(): { k: number } };
 }
 export const appView = (): AppView | undefined => (globalThis as { __lc?: { view?: AppView } }).__lc?.view;
+
+/**
+ * How far the view is the flat map: 0 the world, 1 the map. (Lighthouses 10) 0 at the helm and in any other eye: a voyage
+ * begun from the map ("Sail there", "Travel here") keeps the map's zoom behind the helm's view.
+ */
+export const mapK = (): number => {
+  const view = appView();
+  return view?.getEyeCamera?.() ? 0 : (view?.nav?.map().k ?? 0);
+};
 
 /** A job has the eye (fishing, the harvest, a cannon, the helm): the player is in the town, close to everything. */
 export function inJob(): boolean {

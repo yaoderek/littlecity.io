@@ -20,7 +20,7 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { lighthouseName, nameOf } from '@/life/lights/lighthouses/chain';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import { appView } from '@/life/lights/view';
+import { appView, mapK } from '@/life/lights/view';
 import { holdAudio } from '@/life/sound/context';
 import { strike } from '@/life/sound/synth';
 import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
@@ -252,9 +252,7 @@ export default defineSystem<State>({
       if (title) say(st.stage, title);
       ringBell();
     }
-    const view = appView() as { nav?: { map(): { k: number } }; getEyeCamera?(): unknown } | undefined;
-    // (Lighthouses 10) Never at the helm: a voyage begun from the map keeps the map's zoom behind it.
-    const k = view?.getEyeCamera?.() ? 0 : (view?.nav?.map().k ?? 0);
+    const k = mapK();
     if (k > 0.02 && c.won().length) drawWash(st, e, c.won(), Math.min(1, k));
     else clearWash(st);
   },
