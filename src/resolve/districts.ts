@@ -105,6 +105,8 @@ export interface DressFocus {
    */
   wanted?(box: readonly [number, number, number, number]): boolean;
   wantedVersion?(): number;
+  /** (Lighthouses 10) With lazyShapes: a place about to be shown, far off as it is: its shapes come as if she were there. */
+  soon?(): { x: number; z: number } | null;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -459,6 +461,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     shapesSettled = false;
     const df = focusOf();
     const wv = df?.wantedVersion?.() ?? 0;
+    const soon = df?.soon?.() ?? null;
     /** (Platform 31) A district that can be seen (see DressFocus.wanted), or within SHAPE_NEAR, or begun. */
     const seeable = (x: Waiting, d: number): boolean => {
       if (!df?.wanted || d <= SHAPE_NEAR || x.steps || x.done) return true;
@@ -473,7 +476,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       let w: Waiting | null = null;
       let wd = Infinity;
       for (const x of waiting.values()) {
-        const d = focus ? boxDistance(x.spec.box, focus.x, focus.z) : 0;
+        const here = focus ? boxDistance(x.spec.box, focus.x, focus.z) : 0;
+        const d = soon ? Math.min(here, boxDistance(x.spec.box, soon.x, soon.z)) : here;
         if (d < wd && seeable(x, d)) [w, wd] = [x, d];
       }
       if (!w) {

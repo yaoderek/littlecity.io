@@ -41,3 +41,59 @@ the weakest thing on screen. The Great one waits for every other light, which no
 ## Scenes and tests
 `ready=light-first`, `light-tower`, `light-duel`, `light-wonder`, `light-map` (four lit), `great-wakes` (the sixth lit). A test
 walks a new game to the Great one waking with six wonders, and an old save with all kinds of lit and dead lights loads.
+
+
+## Result
+
+**The rule.** Win a place, light its light, get its power; six wonders lit wake the Great Lighthouse. Lighting is free
+everywhere. The area's page, `docs/studio/areas/lighthouses.md`, now says it in one screen.
+
+| step | lights | how the place is won |
+| --- | --- | --- |
+| the near sea | Firstlight; the Fallen Tower; Wreckers' Rock | reach it; raise its four pieces from her ship (E each); beat the wreckers' sloop |
+| the wide sea | the ten wonders | their guns, as today, till Fighting 25 |
+| the end | the Great Lighthouse | awake at any six wonders, then lit from its foot |
+
+The Dry Lamp, the Iron Wall, the Anchorage, the Gate and the Sealed Light are gone with their code (one an old save lit
+still burns). The Red Fort is a fight for its loot. The Mole Light is lit by its town as it joins.
+
+**For the two orders that build on this**
+- *Is this place won?* `empire.placeWon('colossus')`, or a light's id. A place answers with `won` in its claim
+  (`src/empire/lights/lighthouses/claim.ts`).
+- *Its power.* One table, `POWERS` in `src/empire/lights/lighthouses/powers.ts`; a rule asks `powerOf(state, 'mend')`: its number,
+  or null while the light is dark. Each of the ten wonders has a plain first version that works: `mend`, `calm`, `lamp`, `wind`,
+  `range`, `walls`, `shot`, `guard`, `scout`, `iron` (the eleventh is the Great Lighthouse's own, `dawn`).
+- How to add either: `src/life/lights/lighthouses/README.md`.
+
+**What she sees.** Proper towers from the Free game's own Lighthouse, 1.6 times the old, dead (weathered, ivy, gulls) and lit
+(a warm turning beam, by day too). The lighting: spark, lamp, beam, the mist rolling back, birds, the power's picture; one
+pull back and return, any key skips. The sixth wonder's goes on to the Great Lighthouse. On the map: dark lamps, glowing
+ones, the line of light, "2 of 6"; a click on a lit one offers "Travel here". One goal line in Missions, with what holds it.
+
+**With the music and sound (merged in).** A lighting sets off its notes and its horn exactly once, tested
+(`src/life/lights/sound/relit.test.ts`): a near light, a wonder, the sixth wonder with the waking after it, and the Great one.
+Two things were wrong and are fixed: my own chord doubled the notes (removed), and a light lit within a few seconds of the
+win lost its notes, because the win's were still sounding (it now waits its turn, up to 6 s; `sound/relit.ts`). In a fight
+that goes on longer than that, only the horn sounds.
+
+**Also changed, outside the lights**
+- A far place about to be shown is made ready first (`view.expectAt`, `DressFocus.soon`): the Great Lighthouse came up to
+  two seconds after its own rays when the sixth wonder was lit soon after loading.
+- The helm no longer keeps the map's zoom after a voyage begun from the map (Missions and pins were hidden).
+- Fighting's "Big One breaks a stone seal" is removed: only the Sealed Light used it.
+
+**Scenes:** `?empire=new&ready=light-first`, `light-tower`, `light-duel`, `light-duel-won`, `light-wonder`, `light-map`, `great-wakes`.
+
+**Pictures** (1440 × 900, 1x, opened), in `.context/lighthouses-10/`: `first-dark`, `first-lit`, `tower-down`, `tower-flying`,
+`tower-whole`, `tower-lit`, `duel`, `wonder-dark`, `wonder-lit`, `map`, `great-wakes`.
+
+**Tests.** `chain.test.ts` walks a new game to the Great one waking with six wonders and loads old saves with all kinds of lit
+and dead lights. Typecheck and lint are clean; the Free digest is `78d81893…` as before and `tools/free-graph.test.ts` passes.
+TESTLINE
+
+**Not done, or worth knowing**
+- The wonders are still won by today's guns, and their powers are the plain first versions (Fighting 25).
+- With lighting free, the first light comes 10 to 24 minutes into the simulated games. Gold has lost its biggest sink: the
+  middle game's economy order should know.
+- The whole suite and the frame-rate bench were not run (the wave's rules: targeted tests only).
+- Not heard by ear: the sound was checked by its events and tests.

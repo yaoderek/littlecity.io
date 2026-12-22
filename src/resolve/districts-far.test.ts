@@ -58,6 +58,25 @@ describe('far districts worked out after the start', () => {
     expect(r.poll()).toBeNull();
   }, 120_000);
 
+  test('(Lighthouses 10) a place about to be shown comes first, and is handed on at once, far off as it is', () => {
+    setMapSize(512);
+    const ow = generateOneWorld(3, 512);
+    const at = { x: 40, z: 40 };
+    const far = districtsOf(ow.world, ow.terrain).list.filter((d) => gap(d.box, at) > SHAPE_NEAR).sort((a, b) => gap(b.box, at) - gap(a.box, at));
+    const last = far[0]!, soon = { x: (last.box[0] + last.box[2]) / 2, z: (last.box[1] + last.box[3]) / 2 };
+    const inBox = (s: { cells: readonly number[] }): boolean => s.cells.some((c) => keyX(c) >= last.box[0] && keyX(c) < last.box[2] && keyZ(c) >= last.box[1] && keyZ(c) < last.box[3]);
+    let clock = 0, shown = false;
+    setDressFocus({ at: () => at, soon: () => (shown ? soon : null), lazyShapes: true, slice: { ms: 40, now: () => clock++ } });
+    const r = createDistrictResolver(ow.terrain);
+    const start = r.update(ow.world);
+    r.poll();
+    expect([...start.structures.values()].some(inBox)).toBe(false);
+    shown = true;
+    let got = null;
+    for (let i = 0; i < 5000 && !got; i++) got = r.poll();
+    expect([...got!.shape.structures.values()].some(inBox)).toBe(true);
+  }, 120_000);
+
   test('a change near her mid-way keeps the far work going, and the end is the whole shape of the new world', () => {
     setMapSize(512);
     const ow = generateOneWorld(3, 512);

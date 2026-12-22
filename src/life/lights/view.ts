@@ -13,6 +13,7 @@ import { lifeLow, phoneSized } from '../quality';
 export interface AppView {
   getCamera?(): { zoom: number; yaw: number; pitch: number };
   getEyeCamera?(): unknown;
+  expectAt?(x: number, z: number, reach: number): void;
   worldToScreen?(p: [number, number, number]): [number, number];
   screenToRay?(x: number, y: number): { origin: readonly number[]; dir: readonly number[] };
   canvas?: { clientWidth: number; clientHeight: number };

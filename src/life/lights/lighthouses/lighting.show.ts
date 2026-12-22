@@ -2,19 +2,18 @@
 //
 // The town does the lighting itself (./towers.show.ts: the spark, the lamp catching, the sweep, the birds; the mist
 // rolls back by src/app/lights.ts RELIT_SPREAD_MS). This is what the player is shown of it: at a helm the view draws
-// back once to hold the tower and the sea it clears, then returns to her; a rising chord as the beam goes out; and at
+// back once to hold the tower and the sea it clears, then returns to her; and at
 // LIGHTING.card what the light gives, its picture and its few words. A wonder's picture wears the Great Lighthouse's
 // rays, those lit burning: how far she is. The one that wakes it sends the view on, once, to the Great Lighthouse
-// itself. Any key or click ends all of it. Nothing here is saved.
+// itself. Any key or click ends all of it. Its notes and the horn are the Empire's sound's (../sound/relit.ts), played
+// once for each light lit. Nothing here is saved.
 
 import { powerOfLight } from '@/empire/lights/lighthouses/powers';
 import type { Empire, Lighthouse } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { seaOf } from '@/life/lights/sea/show';
-import { holdAudio } from '@/life/sound/context';
-import { strike } from '@/life/sound/synth';
-import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
+import { appView } from '@/life/lights/view';
 import chainLines from './chain.lines';
 import { nameOf } from './chain';
 import './lighting.css';
@@ -25,8 +24,6 @@ import { lampOf } from './towers.show';
 
 /** The view held: columns across the picture it keeps round a tower, a wonder, the Great one; seconds the picture stays; how long the look at the waking Great one lasts, and its picture into it. */
 const FILM = { tower: 30, wonder: 46, great: 84, card: 3.4, wake: 6, wakeCard: 1.4 } as const;
-/** The chord as the beam goes out: each note's pitch, `gap` seconds apart. */
-const CHORD = { notes: [261.6, 392, 523.3, 659.3, 784], gap: 0.17, gain: 0.07 } as const;
 
 interface Film {
   /** Seconds in. */
@@ -36,7 +33,6 @@ interface Film {
   wakes: boolean;
   viewed: boolean;
   carded: boolean;
-  rang: boolean;
 }
 
 interface State {
@@ -103,16 +99,6 @@ function showCard(st: State, f: Film): void {
   st.fade = setTimeout(() => dropCard(st), FILM.card * 1000);
 }
 
-function chord(): void {
-  if (!soundOn() || typeof AudioContext === 'undefined') return;
-  const ac = holdAudio();
-  const out = ac.createGain();
-  out.gain.value = 0.7 * readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT);
-  out.connect(ac.destination);
-  if (ac.state === 'suspended') void ac.resume();
-  CHORD.notes.forEach((n, i) => strike(ac, out, n, 'soft', CHORD.gain, ac.currentTime + i * CHORD.gap));
-}
-
 /** The view and the picture ended by the player: back to her at once (eased by the helm itself). */
 function end(st: State): void {
   if (!st.film) return;
@@ -134,10 +120,6 @@ function step(st: State, dt: number): void {
     f.viewed = true;
     const across = f.l.step === 'great' ? FILM.great : f.l.step === 'wonder' ? FILM.wonder : FILM.tower;
     if (lamp && seaOf(st.stage)?.showLight?.({ x: lamp.x, z: lamp.z, top: lamp.y + 1, across, seconds })) clear(true);
-  }
-  if (!f.rang && f.t >= (f.wakes ? FILM.wakeCard : LIGHTING.beam)) {
-    f.rang = true;
-    chord();
   }
   if (!f.carded && f.t >= (f.wakes ? FILM.wakeCard : LIGHTING.card)) {
     f.carded = true;
@@ -167,9 +149,11 @@ function listen(st: State, e: Empire | null): void {
       awake = now;
       if (!l || !powerOfLight(id)) return;
       const great = woke ? all.find((q) => q.step === 'great') : undefined;
-      const film = (q: Lighthouse, wakes: boolean): Film => ({ t: 0, l: q, wakes, viewed: false, carded: false, rang: false });
+      const film = (q: Lighthouse, wakes: boolean): Film => ({ t: 0, l: q, wakes, viewed: false, carded: false });
       st.film = film(l, false);
       st.next = great ? film(great, true) : null;
+      // (Far off, and shown in a few seconds: made ready meanwhile.)
+      if (great) appView()?.expectAt?.(great.x, great.z, FILM.great);
     }),
   );
   if (typeof window === 'undefined') return;

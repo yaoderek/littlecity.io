@@ -122,6 +122,8 @@ const TILE_BUDGET = 48 * 1024 * 1024;
 const INK_MIN_PX = 0.8;
 /** (Tiles 2) A frame's uploads of tiles built by the workers: at most this many milliseconds and bytes (at least one tile). */
 const UPLOAD_MS = 1.5, UPLOAD_BYTES = 512 * 1024;
+/** (Lighthouses 10) Silhouettes built ahead of the eye (`expectAt`) are kept this long (ms). */
+const EXPECT_MS = 12_000;
 /** (Tiles 2) Silhouettes built ahead for chunks about to go back, kept at most this many. */
 const PARKED_MAX = 64;
 /** (Tiles 2) The page pools are packed tight this long after the last result came in. */
@@ -1733,6 +1735,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     fitFar();
     tileCount.buildMax = Math.max(tileCount.buildMax, performance.now() - t0);
     // (The rest wait for a later frame: the cut asks again whenever what it reads changed, a build included.)
+    if (expected) {
+      for (const k of expected.keys) tiles.touch(k, tileFrame);
+      if (t0 > expected.till) expected = null;
+    }
     tiles.evict(TILE_BUDGET, tileFrame, evictTile, keepBlock);
   };
   /** (Tiles 5) The blocks, the root, are never let go (one function, not one made a frame). */
@@ -1796,6 +1802,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     jobAt[idx] = id;
     return true;
   };
+  /** (Lighthouses 10) A far place the eye is about to be shown (`expectAt`): its tiles, the first wanted first, kept from the budget's evictions until `till` (ms). */
+  let expected: { x: number; z: number; keys: readonly number[]; till: number } | null = null;
   /** (Tiles 2) A chunk's silhouette put into its page's pool from a worker's result (the parts it has). */
   const putFine = (chunk: Chunk, r: Arrived, sil: number, land: number): void => {
     const k = chunkKey(chunk), i = ci(chunk);
@@ -1952,6 +1960,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (b.free() === 0 || !postTile(b, k, next)) blocksMissing = true;
         }
     }
+    // (Lighthouses 10) What the eye is about to be shown, before the cut's own wishes (a few dozen, once).
+    // (One ready is passed over; one gone stale, its place's shapes come in since, is built again.)
+    if (expected && b.free() > 0) {
+      syncBuilders(b, next);
+      for (const k of expected.keys) if (b.free() === 0 || (!postTile(b, k, next) && tileLevel(k) < VEC)) break;
+    }
     if (tree.wantedCount > 0 && b.free() > 0) {
       syncBuilders(b, next);
       for (let k = tree.takeBest(); k >= 0; k = b.free() > 0 ? tree.takeBest() : -1) {
@@ -1961,6 +1975,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     tileCount.postMax = Math.max(tileCount.postMax, performance.now() - p0);
     tileCount.buildMax = Math.max(tileCount.buildMax, performance.now() - t0);
+    if (expected) {
+      for (const k of expected.keys) tiles.touch(k, tileFrame);
+      if (t0 > expected.till) expected = null;
+    }
     tiles.evict(TILE_BUDGET, tileFrame, evictTile, keepBlock);
   };
   /**
@@ -3170,6 +3188,27 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     getEyeCamera() {
       return eyePose ? { ...eyePose, eye: [eyePose.eye[0], eyePose.eye[1], eyePose.eye[2]] } : null;
     },
+
+    expectAt(x, z, reach) {
+      if (!streaming) return;
+      // Its chunks that show, and every coarser tile the cut must have to come down to them (a tile gives way only when
+      // all its children can show: ./tiles/quadtree.ts): the coarse ones first.
+      const near = chunkList.map((c) => ({ c, d: chunkDistance(c, x, z) })).filter((q) => q.d <= reach).sort((p, q) => p.d - q.d);
+      const pages = new Set<number>(), vecs = new Set<number>(), chunks = new Set<number>();
+      const up = BLOCK - VEC, down = VEC - PAGE;
+      for (const { c } of near) {
+        const bx = (c.cx >> BLOCK) << up, bz = (c.cz >> BLOCK) << up, vx = (c.cx >> VEC) << down, vz = (c.cz >> VEC) << down, px = (c.cx >> PAGE) << PAGE, pz = (c.cz >> PAGE) << PAGE;
+        for (let j = 0; j < 1 << up; j++) for (let i = 0; i < 1 << up; i++) if (bx + i < vecsX && bz + j < vecsZ) vecs.add(tileKey(VEC, bx + i, bz + j));
+        for (let j = 0; j < 1 << down; j++) for (let i = 0; i < 1 << down; i++) if (vx + i < pagesX && vz + j < pagesZ) pages.add(tileKey(PAGE, vx + i, vz + j));
+        for (let j = 0; j < 1 << PAGE; j++)
+          for (let i = 0; i < 1 << PAGE; i++) {
+            const cx = px + i, cz = pz + j;
+            if (cx < CHUNKS_X && cz < CHUNKS_Z && (!veilOn || veilShown[cz * CHUNKS_X + cx])) chunks.add(tileKey(0, cx, cz));
+          }
+      }
+      expected = { x, z, keys: [...vecs, ...pages, ...chunks], till: performance.now() + EXPECT_MS };
+    },
+    expecting: () => (expected ? { x: expected.x, z: expected.z } : null),
 
     buildsAhead() {
       return buildsAhead;

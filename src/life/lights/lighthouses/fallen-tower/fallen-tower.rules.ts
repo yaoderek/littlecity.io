@@ -16,6 +16,9 @@ export const COURSES = 4;
 /** Under the fallen stones: a Monument into her tray, once, when it is lit. */
 export const UNDER_THE_STONES = 1;
 
+/** Seconds a course is on its way up (./fallen-tower.show.ts RAISE): the last must stand before "Light it" is offered. */
+export const FLIGHT = 1.9;
+
 export interface FallenBag {
   up: number;
 }
@@ -25,6 +28,8 @@ export interface FallenTower extends LighthouseHandle {
   up(): number;
   /** One more course put back. False: whole already, or no such light in this world. */
   raise(): boolean;
+  /** A course is still on its way up. */
+  flying(): boolean;
 }
 
 export default defineRules<FallenBag, FallenTower>({
@@ -34,6 +39,8 @@ export default defineRules<FallenBag, FallenTower>({
     return { up: typeof up === 'number' && Number.isFinite(up) ? Math.max(0, Math.min(COURSES, Math.floor(up))) : 0 };
   },
   install({ ctx, bag }) {
+    /** When (seconds of play) the last course was put back, this session. */
+    let at = -Infinity;
     const me = ctx.claimLighthouse({
       n: N,
       name: 'fallen-tower',
@@ -51,10 +58,12 @@ export default defineRules<FallenBag, FallenTower>({
         raise() {
           if (!me.place || me.state() === 'lit' || bag.up >= COURSES) return false;
           bag.up++;
+          at = ctx.s.played;
           me.begin();
           ctx.emit('changed', null);
           return true;
         },
+        flying: () => ctx.s.played - at < FLIGHT,
       },
     };
   },

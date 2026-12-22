@@ -34,7 +34,7 @@ import { powerSvg } from '@/life/lights/lighthouses/powers.art';
 import powerLines from '@/life/lights/lighthouses/powers.lines';
 import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFinds, type Find, type FindMark, type FindsHost, type MarkKind } from '@/life/lights/finds/finds';
 import { seaOf } from '@/life/lights/sea/show';
-import { besideMark, labelChoice, publishLabels, RANK, seenNear, type Box, type LabelAsk } from '@/render/maplabels';
+import { besideMark, labelChoice, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { el, iconButton } from '../dom';
 import { MAP_MARK_EVENT } from '../nav';

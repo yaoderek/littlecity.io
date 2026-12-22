@@ -54,8 +54,6 @@ export interface FindsHost {
   boat(): { x: number; z: number } | null;
   /** The player asked to sail to a find (the Voyage owner's helm). Absent: the card does not offer it. */
   sail?(find: Find): void;
-  /** The player asked to relight a dead beacon (Voyage: the boat must lie by it; adds the light to the field). */
-  relight?(find: Find): boolean;
 }
 
 const hosts = new WeakMap<LifeStage, FindsHost>();

@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { createEmpire, type Empire, type Find } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
+import { play } from '@/empire/lights/testing';
 import { hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
@@ -41,6 +42,10 @@ describe('The Fallen Tower', () => {
     }
     expect(me.raise()).toBe(false);
     expect(e.placeWon('beacon-3')).toBe(true);
+    // (Its lantern is in the air a moment: "Light it" waits for it.)
+    expect(me.flying()).toBe(true);
+    play(e, 2);
+    expect(me.flying()).toBe(false);
     expect(tray(e)).toBe(0);
     expect(e.relight('beacon-3')).not.toBeNull();
     expect([e.gold, me.state(), tray(e)]).toEqual([0, 'lit', UNDER_THE_STONES]);

@@ -14,6 +14,6 @@ export default defineScene({
     writeLit(kit, [], [4]);
     const lights = kit.st.e.lighthouses().filter((l) => l.state === 'lit' || l.n === 4 || l.step === 'great');
     const mid = (of: (l: (typeof lights)[number]) => number): number => (Math.min(...lights.map(of)) + Math.max(...lights.map(of))) / 2;
-    return lights.length ? { x: mid((l) => l.x), z: mid((l) => l.z), zoom: 0.056 } : look;
+    return lights.length ? { x: mid((l) => l.x), z: mid((l) => l.z), zoom: 0.047 } : look;
   },
 });
