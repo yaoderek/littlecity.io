@@ -19,3 +19,50 @@ reaches her is the same bug.
 
 Other sessions are at work on the serpent and the health bar (`fighting/bar`, `foes/serpent`), the lighthouses, the phone
 layout and performance. Keep your changes small in files they share, and do not retune difficulty: Derek has just set it.
+
+## Result
+
+2026-12-22, branch `yaoderek/fights-that-never-happen`. All four were real bugs, and three of them are met in ordinary
+games. The duel had two: one in the scene, and a worse one in play. No fight number was changed.
+
+| Report | Met in an ordinary game? | Cause | Now |
+|---|---|---|---|
+| 1. Raids over as they begin | **Yes, every Empire game since 2026-12-15** | The sea search holds only its own box since Platform 14c, but the raid's planner still read it as the whole map. No way in was ever found, so no longship was made and the raid was `repelled` at once | `ready=raid`: bell, 60 s sailing in, three raiders ashore, off at 82 s, one building burnt |
+| 1b. `raid-red` shows no raid | Scene only | It took the first Cannon in the world for hers. Since World 12 that is a fort's at (924,128), so the view opened there, and raids wait while she looks away from home | Three red longships, up to 12 raiders, land about 87 s after the raid is called; four buildings burnt |
+| 2. The sloop 93 columns off | Scene only | The home bay had no spot with the room the scene asked for, so it laid no sloop. The one 93 off is the Wreckers' Rock sloop, asleep as it should be | Nearest spot with room; both scenes fight |
+| 2b. **A foe fires once, then lies still for good** | **Yes** | Nothing broke a tie: a sloop with a shore on its short way round turned one step the long way and one step back for ever; a boarder lay with its bow on her hull; two camp longships blocked each other at their pier | It keeps turning the way it began, and after 4 s with no way made it backs off for a second |
+| 3. A trader stops partway | **Yes, from some piers**, her own ships too | Lanes were checked every half column and grazed a corner of the shore between two looks (0.05 deep). A second place, with piers built in the way: a way round that met the lane again through the shore (0.75) was kept | Both laid clear |
+| 4. First sale never fires | **Yes, every game** | A Stall that earns ends chapter 2, and the moment was allowed only up to chapter 2 | Allowed in chapter 3 |
+
+**How common 2b was.** With her lying still on open water, 28 of 576 approaches ended with the sloop stuck for good; now
+none. At Wreckers' Rock the sloop fired 1 ball, then froze; now 34 in about 500 s. Scorch Bay's two longships: from one
+of three approaches neither fired; now both do from all five tried.
+
+**Difficulty.** The 60-fight tuning record (`hand.test.ts`, full run) has the same wins as before: 1, 16 and 20 of 20. Hits
+she took in the three sets went from 3, 28 and 19 to 3, 30 and 20. But raids, and foes that used to freeze, now
+really fight, so an ordinary game is harder than the one Derek has been playing.
+
+**The sail** (seed 7, by script, nearest place first; she never fires, and her hits are cleared):
+- The first five minutes meet castaways and a squall but **no fight**; the first is the lookout at `strait-west`, about 5
+  minutes in. Nothing was dealt and failed to come: the nearest foe on that way is 48 columns off.
+- Over 15 minutes, 16 foes fired in a chapter 3 game and 20 in a fleet game: outpost sloops, lookout, tower and fort guns,
+  the red pair. Every armed foe she came within 15 columns of fired.
+- No raid in either: raids wait while she is at a helm, by the rules.
+
+**Tests that fail without the fixes:** `raid/voyage.test.ts`, `red-sails.scene.test.ts`, `sea/scenes.test.ts` (`duel-two`),
+`duel/duel.test.ts` (two), `longship.test.ts`, `ships/way.test.ts` (two), `gold.test.ts`. Typecheck clean, lint clean on the
+changed files, 1,144 targeted tests pass, Free digest `78d81893…`, `free-graph` passes. In the full run `any-pier` is green.
+
+**Pictures** (1440×900, opened): `.context/pictures-26/` in this workspace. Scenes: `raid`, `raid-red`, `duel`, `duel-two`.
+
+**Not done**
+- `solid-check` (full run) is still red. Its twelve held lanes are mended, which uncovered a later count: 106 of 172 fleet
+  orders arrive among the check's own piers, most of the rest 3 to 6 columns off. Not looked into; its comment says so.
+- Raids were watched, not fought by hand, and only on seed 7 in the browser.
+- A save in chapter 3 with almost no gold and no Block bought could show the first-sale coin once more after a reload.
+
+**Asks**
+- Longships beach through the moored trader and her boat (see `raid-red-17.png`). Raids have not landed since the map grew,
+  so nobody has seen it. A card for whoever has raids next?
+- `life/ships/barge.ts` and `L41.river-barge.rule.ts` read the sea search the same wrong way as 1, so river barges are probably
+  missing in Empire. Left alone: the Free game uses both.

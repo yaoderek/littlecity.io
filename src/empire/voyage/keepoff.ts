@@ -40,6 +40,9 @@ export interface DrawnWay {
 
 /** Looked along a way in steps of this when laying it round (columns). */
 const LAY_STEP = 0.5;
+/** (Fighting 26) And, for a lane a craft is kept on (`Keeper`), between two looks that lie clear, this many times: she
+ *  sails every pose of it, and a corner of the shore grazed between two looks held her there for good. */
+const LAY_BETWEEN = 5;
 /** The near search takes a way round something at most this far past the box its two ends make (columns); where
  *  that finds nothing, the whole sea is searched (Sea 19c). */
 const LAY_PAD = 18;
@@ -63,6 +66,9 @@ const HAIRPIN = 100;
 /** (Sea 19e) A way round whose pieces her hull does not fit along is looked for again from further back, at most this
  *  many times (LAY_BACK columns each). */
 const LAY_AGAIN = 4;
+/** (Fighting 26) And where none from further back fits, it is brought onto the kept way further on: past at most this
+ *  many of its clear looks (LAY_STEP apart). */
+const LAY_ON = 12;
 
 /**
  * (Sea 19c) The whole sea's grid for a hull's beam: 1 where a cell has her beam's width of water round it, 2 where
@@ -100,11 +106,20 @@ export interface LaidWay {
 export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, lane = true): LaidWay | null {
   const n = Math.max(1, Math.ceil(way.length / LAY_STEP));
   const pts: { x: number; z: number; heading: number; bad: boolean }[] = [];
-  for (let i = 0; i <= n; i++) {
+  const lookAt = (i: number): { x: number; z: number; heading: number; bad: boolean } => {
     const p = way.at((way.length * i) / n);
     const heading = (((p.yaw * 180) / Math.PI) % 360 + 360) % 360;
-    pts.push({ x: p.x, z: p.z, heading, bad: depthIn(solid, { x: p.x, z: p.z, heading, long, beam }) > SOLID_TOL });
-  }
+    return { x: p.x, z: p.z, heading, bad: depthIn(solid, { x: p.x, z: p.z, heading, long, beam }) > SOLID_TOL };
+  };
+  for (let i = 0; i <= n; i++) pts.push(lookAt(i));
+  // (The look after the graze is taken as not clear, so the stretch is taken round; never an end: her berths stand.)
+  if (lane)
+    for (let i = 0; i < n; i++) {
+      if (pts[i]!.bad || pts[i + 1]!.bad) continue;
+      const mark = pts[i + 1 < n ? i + 1 : i]!;
+      if (mark === pts[0]) continue;
+      for (let k = 1; k < LAY_BETWEEN && !mark.bad; k++) mark.bad = lookAt(i + k / LAY_BETWEEN).bad;
+    }
   if (!pts.some((p) => p.bad)) return null;
   // (What is laid anew keeps her LAY_ROOM off everything, so the water between two looks is clear too.)
   const [L, B] = [long + LAY_ROOM * 2, beam + LAY_ROOM * 2];
@@ -309,7 +324,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     for (let k = 0; k < LAY_BACK / LAY_STEP && j < n && !pts[j + 1]!.bad; k++) j++;
     const end = j <= n ? null : berth(pts[n]!);
     // (Sea 19c) Any clear point of the way from there on is a goal, the nearest first.
-    const at: number[] = [];
+    let at: number[] = [];
     if (j <= n) for (let k = j; k <= n; k++) if (!pts[k]!.bad) at.push(k);
     const search = (from: { x: number; z: number }) => {
       const near = end ? approach(end, from) : null;
@@ -320,7 +335,8 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     // (Sea 19e) Where her hull does not fit along every piece of the way round (its first piece turned off the kept way
     // hard by a shore swings her hull into it, as from a sample of the lane that happened to fall there), it is taken
     // round again from further back along the kept way, LAY_BACK at a time, and the first that fits all along is laid.
-    // None does: the first is kept, as before.
+    // None does: it is brought onto the kept way further on (Fighting 26: it met the way hard by a point of the shore,
+    // her bow swung into it, and the Keeper held her there for good). None does that either: the first is kept, as before.
     if (by && by.k >= 0 && !piecesFit(out[out.length - 1]!, by.by)) {
       const kept = out.slice();
       let found = false;
@@ -330,6 +346,15 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
         if (t.by && t.by.k >= 0 && piecesFit(out[out.length - 1]!, t.by.by)) [near, by, found] = [t.near, t.by, true];
       }
       if (!found) out.splice(0, out.length, ...kept);
+      if (!found && lane && j <= n) {
+        const all = at, from = by.k;
+        for (let on = 1; on <= LAY_ON && from + on < all.length && !found; on++) {
+          at = all.slice(from + on);
+          const t = search(out[out.length - 1]!);
+          if (t.by && t.by.k >= 0 && piecesFit(out[out.length - 1]!, t.by.by)) [near, by, found] = [t.near, t.by, true];
+        }
+        if (!found) at = all;
+      }
     }
     if (by && by.k < 0) {
       // (Sea 19d) Walled off: the way ends as near her mark as her hull comes.

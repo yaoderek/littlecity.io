@@ -62,6 +62,23 @@ describe('the longship', () => {
     expect(t('longship.name')).toBe('Longship');
   });
 
+  // (Fighting 26) Scorch Bay's camp puts its two out side by side, bows to the beach. Each needed the other's water to turn,
+  // neither gave way, and both lay at their pier for good with her 14 columns off.
+  test('two laid side by side at a beach part, close on her and both fire', () => {
+    const shore = ['......############################', '.....############################.', '.....############################.', '.....###########################..', '......#########################...', '...........#############..........', '...........#############..........', '...........#############..........', '............###########...........', '.............#########............', '.................#................'];
+    const w = sea({ ships: [] });
+    // (The bay's column 283, row 736 is 83, 86 here.)
+    w.e.setWater((x, z) => x >= 0 && z >= 0 && x < SEA && z < SEA && shore[z - 86]?.[x - 83] !== '#');
+    w.l.lay('camp', [{ x: 99.5, z: 98.5, heading: 0 }, { x: 104.5, z: 97.5, heading: 0 }], { x: 100.5, z: 97.5, r: 40 });
+    const fired = new Set<string>();
+    for (let i = 0; i < 450; i++) {
+      contentOf(w.e, gun)!.her({ x: 91.5, z: 110.5, heading: 0, craft: { kind: 'first', ship: null } });
+      w.run(0.1);
+      for (const b of contentOf(w.e, duel)!.balls) fired.add(b.foe);
+    }
+    expect([...fired].sort()).toEqual([longshipId('camp', 0), longshipId('camp', 1)]);
+  });
+
   test('three hits sink one; beaten when every one is sunk; saved and loaded', () => {
     const w = sea();
     w.l.lay('two', [{ x: 150.5, z: 150.5, heading: 0 }, { x: 160.5, z: 150.5, heading: 0 }], { x: 155, z: 150, r: 20 });
