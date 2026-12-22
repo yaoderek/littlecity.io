@@ -288,6 +288,8 @@ export function applyStyles(sent: readonly [string, Record<string, StyleValue>][
 
 /** Buffers a worker keeps for reuse (the smallest few; the largest are let go). */
 const SPARE_KEEP = 8;
+/** (Platform 33) And bytes of them at most: eight of a big world's chunks were 16 MB a worker, at rest. */
+const SPARE_BYTES = 4 << 20;
 
 /** A worker's state and its answer to each message: a result (with the buffer to transfer) or nothing. */
 export function createTileHost(): { handle(msg: ToWorker): TileResult | null; terrain(): Terrain | null } {
@@ -324,6 +326,7 @@ export function createTileHost(): { handle(msg: ToWorker): TileResult | null; te
           spares.push(msg.buffer);
           spares.sort((a, b) => a.byteLength - b.byteLength);
           spares.length = Math.min(spares.length, SPARE_KEEP);
+          for (let i = 0, sum = 0; i < spares.length; i++) if ((sum += spares[i]!.byteLength) > SPARE_BYTES) spares.length = i;
           return null;
         case 'job': {
           if (!terrain) throw new Error('tile job before the terrain');
