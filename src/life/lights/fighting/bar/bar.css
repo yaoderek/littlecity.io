@@ -177,9 +177,16 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--lc-paper) 80%, transparent);
 }
+/* (Look 04) A touch screen: between the stick and the buttons sideways; upright in the strip under Fire and the button
+   beside it, as wide as the two (../../sea/touch/touch.css: 76, a gap, 88 px), so it is never under the left thumb. Her
+   fleet's pips stand over it, not beside it, where the buttons are. */
 @media (pointer: coarse) {
-  .lc-own-act { min-height: 38px; padding: 3px 14px; }
-  .lc-own-act kbd { display: none; }
+  .lc-own-bar { bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .lc-own-row .lc-bar-pips { left: 0; right: 0; bottom: calc(100% + 3px); }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .lc-own-bar { left: auto; right: calc(18px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); translate: none; }
+  .lc-own-row .lc-bar-track { width: 180px; }
 }
 
 /* While they stand, the helm's own lines there step aside (their places are ../../../../empire/jobs/jobs.css and
