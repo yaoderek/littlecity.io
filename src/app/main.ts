@@ -49,7 +49,6 @@ import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/qua
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
-import { createDistrictWorker } from '@/resolve/district-worker';
 import { liftOf } from '@/render/stream';
 import { isFilming } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
@@ -84,6 +83,7 @@ import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './anal
 import { setLifeLow } from '@/life/quality';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
+import { createTownWorker } from './town-worker';
 import { createMusic } from './music';
 import { browserLibrary } from './library';
 import { createKeeper, ID_KEY } from './towns';
@@ -911,8 +911,6 @@ function render(): void {
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = L!.runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
-/** (Platform 33) The worker that resolves far and near districts (null: none, undefined: not asked for yet). */
-let districtHelper: ReturnType<typeof createDistrictWorker> | undefined;
 /** (Platform 14b) Milliseconds a frame Empire spends dressing a district she is coming near. */
 const DRESS_SLICE_MS = 4;
 /**
@@ -926,6 +924,9 @@ const START_DRESS_NEAR = 24;
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
 if (lightsBoot && mineNow) {
   const mine = mineNow;
+  // (Platform 33) What may wait is worked out, and drawn, off this thread (./town-work.ts).
+  const helper = createTownWorker((id) => game.districtOf(id));
+  view.setPieces?.(helper?.pieces ?? null);
   // (Platform 31) The far districts worked out after the start are only those that can be seen (src/app/seeable.ts).
   const seeable = L!.seeableDistricts(survey || !lightsRun ? null : lightsRun.field, () => performance.now());
   setDressFocus({
@@ -933,8 +934,7 @@ if (lightsBoot && mineNow) {
     wantedVersion: () => seeable.version(),
     // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
     lazyShapes: true,
-    // (Platform 33) What may wait is worked out off this thread (src/resolve/district-work.ts).
-    worker: () => (districtHelper === undefined ? (districtHelper = createDistrictWorker()) : districtHelper),
+    worker: () => helper?.districts ?? null,
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
     at: () => {

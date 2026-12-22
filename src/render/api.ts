@@ -14,6 +14,7 @@ import type { LifeStage, Signals } from '@/life/api';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
 import type { ChartAsk, ChartPicture } from './chart-window';
 import type { MapMark } from './mapmarks';
+import type { PieceMaker } from './pieces';
 
 /** Orthographic orbit camera. Scenario cameras use the same shape. */
 /** The Lights: what the view is given of the mist (setMist). */
@@ -173,6 +174,8 @@ export interface TownView {
    */
   drawSeen?(): void;
   setGhost(ghost: Ghost | null): void;
+  /** (Platform 33) Who draws a big world's pieces off the page's thread (./pieces.ts); null: the view does. */
+  setPieces?(maker: PieceMaker | null): void;
 
   getCamera(): CameraPose;
   /** Sets any part of the pose (values are clamped). */

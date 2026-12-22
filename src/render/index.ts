@@ -74,6 +74,7 @@ import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { stillScene } from './still-scene';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
+import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
@@ -88,7 +89,7 @@ import { coarseTile } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
-import { packStructures, partViews, type PackedPart, type PackedStructures } from './tiles/tile-build';
+import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
 import { TileWorkers, type Arrived } from './tiles/workers';
 import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
@@ -1539,6 +1540,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   const stepStructure = (s: Structure, next: ShapePlan, until: number): boolean | null => {
     if (!streaming) return buildStructure(s, next);
+    // (Platform 33) Drawn off this thread already: only put in place.
+    const got = pieces?.take(s);
+    if (got) {
+      drawing.delete(s.id);
+      if (got.ms > HEAVY_MS) kept.add(s.id);
+      return putStructure(s, got, got.packed);
+    }
     const { generators, parts } = registries!;
     let job = drawing.get(s.id);
     if (!job || job.hash !== s.hash) drawing.set(s.id, (job = { hash: s.hash, it: generators.steps(s, next, parts), ms: 0 }));
@@ -1570,16 +1578,33 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (job.ms > HEAVY_MS) kept.add(s.id);
     return putStructure(s, job.out, p.value);
   };
+  /** (Platform 33) Who draws pieces off this thread, if anybody. */
+  let pieces: PieceMaker | null = null;
+  /** Whether a piece is to be waited for: somebody else is at it (one begun here is finished here). */
+  const waitsFor = (s: Structure): boolean => pieces !== null && !(drawing.get(s.id)?.hash === s.hash) && pieces.ask(s) === 'waits';
+  /**
+   * stepWithin over structures (`of`: the one an id stands for now, or undefined: nothing to draw), those being drawn off
+   * this thread left for a later frame while the rest go on.
+   */
+  const stepPieces = (ids: readonly StructureId[], of: (id: StructureId) => Structure | undefined, step: (id: StructureId, until: number) => boolean, ms: number): StructureId[] => {
+    if (!pieces || ms === Infinity) return stepWithin(ids, step, ms);
+    const now: StructureId[] = [], later: StructureId[] = [];
+    for (const id of ids) {
+      const s = of(id);
+      (s && waitsFor(s) ? later : now).push(id);
+    }
+    return now.length > 0 ? [...stepWithin(now, step, ms), ...later] : later;
+  };
   /** Puts a structure's new drawing in its chunk's pool; true if any of its anchor frames moved (or it is new). */
-  const putStructure = (s: Structure, out: GenOutput, packed?: Packed): boolean => {
+  const putStructure = (s: Structure, out: Pick<GenOutput, 'anchors'> & Partial<GenOutput>, packed?: Packed): boolean => {
     const old = structures.get(s.id);
     spent.structures++;
-    spent.vertices += out.mesh.position.length / 3;
+    spent.vertices += packed ? packed.count : out.mesh!.position.length / 3;
     const chunk = structureChunk(s);
     if (old && old.chunk !== chunk) chunkPools.get(old.chunk)!.pool.remove(`s:${s.id}`);
     const pool = chunkPools.get(chunk)!.pool;
     if (packed) pool.putPacked(`s:${s.id}`, s.hash, packed, old?.slot ?? 0);
-    else pool.put(`s:${s.id}`, s.hash, out.mesh, old?.slot ?? 0);
+    else pool.put(`s:${s.id}`, s.hash, out.mesh!, old?.slot ?? 0);
     const moved = !old || !sameAnchors(old.anchors, out.anchors);
     setAnchors(old?.anchors, out.anchors);
     if (old) {
@@ -1651,7 +1676,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const queue = oldestFirst(pending, [...changed.keys()]);
     // (Platform 23) On a big world, in what is left of the frame (./frame-work.ts): none, render() gets to it.
     const spreadMs = spread === true && budget ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
-    pending = new Set(spreadMs > 0 ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
+    pending = new Set(spreadMs > 0 ? stepPieces(queue, (id) => changed.get(id), (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     // (Tiles 1) The start and an edit draw the chunks' silhouettes now, as before; a spread sync (a far district worked
     // out while she sails, Platform 23) and the coarse tiles mark what changed stale: each keeps drawing until its
@@ -2029,6 +2054,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const r = b.done.shift()!;
       const job = jobs.get(r.id);
       jobs.delete(r.id);
+      // (Platform 33) A coming chunk's land: kept until the chunk is put in place (stepArrival).
+      if (!job) {
+        const l = [...lands.values()].find((x) => x.id === r.id);
+        if (l) {
+          l.r = r;
+          continue;
+        }
+      }
       if (job?.park) {
         const i = job.idx;
         if (parkAt[i] === r.id && !r.failed) {
@@ -2180,9 +2213,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     let strips: number | null = null;
     if (terrain && !layers.has(wholeId)) {
       strips = terrain.hash(chunk, next);
-      const rows = Math.ceil((chunk.z1 - chunk.z0 + 1) / ROW_STRIPS);
       for (let n = 0; n < ROW_STRIPS; n++) {
-        const z0 = chunk.z0 + n * rows, z1 = Math.min(chunk.z1, z0 + rows - 1);
+        const [z0, z1] = stripRows(chunk, n);
         tasks.push(() => {
           if (layers.has(wholeId) || z0 > z1) return;
           const id = `l:terrain#${n}:${k}`;
@@ -2199,11 +2231,75 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     tasks.push(() => syncLayers(chunk, shape ?? next));
     arriving = { chunk, tasks, queue: toBuild(k), terrain: strips };
   };
+  /**
+   * (Platform 33) The land of chunks about to come in, built ahead by the tile workers (tiles/tile-build.ts 'ground'), by
+   * chunk index: the job out for it or its result, and the terrain layer's hash it is of.
+   */
+  const lands = new Map<number, { id: number; hash: number; r: Arrived | null }>();
+  /** Asked for ahead of the chunk being brought in: as many as the workers build while one is put in place. */
+  const LANDS_AHEAD = 4;
+  const dropLand = (i: number): void => {
+    const l = lands.get(i);
+    if (l?.r) builders?.recycle(l.r);
+    lands.delete(i);
+  };
+  /** Asks for a chunk's land (`hash`: the terrain layer's, now). False if no worker takes it. */
+  const askLand = (chunk: Chunk, hash: number, next: ShapePlan): boolean => {
+    const i = ci(chunk), l = lands.get(i), b = builders;
+    if (l && l.hash === hash) return true;
+    if (!b || b.free() === 0) return false;
+    dropLand(i);
+    syncBuilders(b, next);
+    const id = nextJob++;
+    if (!b.post({ kind: 'ground', id, cx: chunk.cx, cz: chunk.cz, ...builtAt(chunk, next.terrain, next.world), structures: NO_STRUCTURES })) return false;
+    lands.set(i, { id, hash, r: null });
+    return true;
+  };
+  /** A chunk's land as `hash` has it: its result, 'waits' while a worker is at it (or none is free yet), or null: build it here. */
+  const landFor = (chunk: Chunk, hash: number): Arrived | 'waits' | null => {
+    if (!builders || !shape) return null;
+    const l = lands.get(ci(chunk));
+    if (l?.r && l.hash === hash) return l.r.failed ? null : l.r;
+    if (!l || l.hash !== hash) askLand(chunk, hash, shape);
+    return 'waits';
+  };
+  /** Asks for the land of the chunks next to come in, nearest first, and lets go what is no longer coming. */
+  const askLands = (enter: readonly Chunk[], next: ShapePlan): void => {
+    if (!builders || !registries!.generators.layers().includes(terrainLayer)) return;
+    for (const i of lands.keys()) {
+      if ((arriving && ci(arriving.chunk) === i) || enter.some((c, n) => n < LANDS_AHEAD * 2 && ci(c) === i)) continue;
+      dropLand(i);
+    }
+    for (let n = 0, asked = 0; n < enter.length && asked < LANDS_AHEAD; n++) {
+      const c = enter[n]!, k = chunkKey(c);
+      if (full.has(k) || layers.has(`l:terrain:${k}`)) continue;
+      asked++;
+      // (Its pieces too, all of them: they are drawn a district at a time.)
+      if (pieces) for (const s of byChunk.get(k) ?? []) if (structures.get(s.id)?.hash !== s.hash) waitsFor(s);
+      if (!askLand(c, terrainLayer.hash(c, next), next)) return;
+    }
+  };
   /** Builds the arriving chunk within the budget; true when it is whole (shown, its anchors in, its silhouette freed). */
   const stepArrival = (next: ShapePlan, budgetMs: number): boolean => {
     const a = arriving!;
     const k = chunkKey(a.chunk);
     const t0 = performance.now();
+    // (Platform 33) Its land from a worker, all its strips at once; waited for unless the chunk must be there now.
+    if (a.terrain !== null && a.tasks.length > ROW_STRIPS) {
+      const land = landFor(a.chunk, a.terrain);
+      if (land === 'waits' && budgetMs !== Infinity) return false;
+      if (land !== 'waits' && land !== null) {
+        const pool = chunkPools.get(k)!.pool;
+        land.parts.forEach((part, n) => {
+          if (!part || layers.has(`l:terrain:${k}`)) return;
+          const id = `l:terrain#${n}:${k}`;
+          pool.putPacked(id, 0, packedOf(land.buffer, part), 0);
+          layers.set(id, { hash: 0, anchors: {} });
+        });
+        dropLand(ci(a.chunk));
+        a.tasks = a.tasks.slice(ROW_STRIPS);
+      }
+    }
     if (a.tasks.length > 0) {
       a.tasks = buildWithin(a.tasks, (task) => task(), budgetMs);
       if (a.tasks.length > 0 || performance.now() - t0 >= budgetMs) return false;
@@ -2214,7 +2310,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Platform 16) A big one may take a few frames (stepStructure keeps a heavy one built, as this did).
       return stepStructure(s, next, until) !== null;
     };
-    a.queue = stepWithin(a.queue, build, budgetMs - (performance.now() - t0));
+    const toDraw = (id: StructureId): Structure | undefined => {
+      const s = next.structures.get(id);
+      return s && structureChunk(s) === k && structures.get(id)?.hash !== s.hash ? s : undefined;
+    };
+    a.queue = stepPieces(a.queue, toDraw, build, budgetMs - (performance.now() - t0));
     if (a.queue.length > 0) return false;
     a.queue = toBuild(k);
     if (a.queue.length > 0) return false;
@@ -2458,6 +2558,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame. (Platform 25)
     // While the map gives way over a place not built, LAND_MS.
     const landing = charting && nearMissing;
+    askLands(plan.enter, next);
     const streamMs = landing ? landShare.budget(t0) : streamShare.budget(t0);
     let i = 0;
     while (performance.now() - t0 < streamMs) {
@@ -2979,6 +3080,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       rebuildMs += performance.now() - t0;
       lastSpent = { ...spent };
     },
+    setPieces(maker) {
+      pieces = maker;
+    },
     setGhost(ghost: Ghost | null) {
       clearGhost();
       if (!ghost) return;
@@ -3364,16 +3468,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const plan = shape;
         let moved = false;
         const movedIn = new Set<string>();
+        const toDraw = (id: StructureId): Structure | undefined => {
+          const s = plan.structures.get(id), d = structures.get(id);
+          return s && (d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s)))) ? s : undefined;
+        };
         pending = new Set(
-          stepWithin(
+          stepPieces(
             [...pending],
+            toDraw,
             (id, until) => {
-              const s = plan.structures.get(id);
-              const d = structures.get(id);
+              const s = toDraw(id);
               // Gone, or already drawn as it is now: dropped. (Platform 14d: a big world's new big piece is built.)
               // (14e: a near district's new piece is built while its chunk is shown whole.)
               // (Platform 16: a big one over a few frames, kept first in the queue until whole.)
-              if (!s || !(d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s))))) return true;
+              if (!s) return true;
               const m = stepStructure(s, plan, until);
               if (m === null) return false;
               moved = m || moved;
@@ -3396,6 +3504,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (streaming && shape) {
         const t = performance.now();
         streamStep(shape);
+        pieces?.step();
         spreadMs += performance.now() - t;
       }
       busy = false;

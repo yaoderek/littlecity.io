@@ -1,10 +1,10 @@
 // Platform 33: districts worked out off the page's thread come out as the page would make them. A stand-in for the
 // worker runs the same jobs here, everything copied on the way in and out as a message is.
 import { afterEach, describe, expect, test } from 'vitest';
-import { key, keyX, keyZ, setMapSize } from '@/core/grid';
+import { key, keyX, keyZ, setMapSize, SIZE_X } from '@/core/grid';
 import { applyEdit, canApply } from '@/world/world';
 import { generateOneWorld } from '@/townmaker/oneworld';
-import { runDistrict, type DistrictResult, type DistrictWorker } from './district-work';
+import { districtJob, runDistrict, type DistrictResult, type DistrictWorker } from './district-work';
 import { createDistrictResolver, setDressFocus, type DressFocus } from './districts';
 import { joinables } from './joined';
 import type { DressingPlan, ShapePlan } from './plan';
@@ -24,9 +24,9 @@ function standIn(late = 0, spoil?: (r: DistrictResult) => DistrictResult): Distr
       return w.why !== '';
     },
     free: () => 2 - jobs.length,
-    post(job: Parameters<DistrictWorker['post']>[0]) {
+    post(...[id, dress, d, opts]: Parameters<DistrictWorker['post']>) {
       w.ran++;
-      const r = structuredClone(runDistrict(structuredClone(job)));
+      const r = structuredClone(runDistrict(structuredClone(districtJob(id, dress, SIZE_X, d, opts))));
       jobs.push({ r: spoil ? spoil(r) : r, wait: late });
     },
     take: () => (jobs[0] && jobs[0].wait-- <= 0 ? jobs.shift()!.r : null),

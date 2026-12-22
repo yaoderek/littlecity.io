@@ -47,7 +47,7 @@ import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf } from './joined';
 import { setDressingDelta } from './dressing-delta';
-import { districtJob, giveFacts, shapeFrom, type DistrictWorker } from './district-work';
+import { giveFacts, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
@@ -271,6 +271,8 @@ function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array
 /** A district resolved: its world and terrain, and its plans once made. */
 /** (Platform 14d) A district whose shape waits: its pieces and land, its shape's steps once begun, or its shape when done. */
 interface Waiting {
+  /** (Platform 33) The district's number (./district-work.ts). */
+  no: number;
   key: string;
   spec: DistrictSpec;
   world: World;
@@ -286,6 +288,7 @@ interface Waiting {
 }
 
 interface Part {
+  no: number;
   key: string;
   /** (Platform 14d) Its place in the world's list of districts when last worked out (see Waiting). */
   rank?: number;
@@ -388,7 +391,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   };
   const send = (w: DistrictWorker, x: Part | Waiting): void => {
     sent.set(++lastJob, x);
-    w.post(districtJob(lastJob, isPart(x), SIZE_X, x.spec, x.world, x.terrain, opts));
+    w.post(lastJob, isPart(x), x, opts);
   };
   const isSent = (x: Part | Waiting): boolean => {
     for (const y of sent.values()) if (y === x) return true;
@@ -410,7 +413,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     } else if (waiting.get(x.key) === x && !x.done && r.shape) {
       shapeCalls++;
       x.steps = null;
-      x.done = { key: x.key, spec: x.spec, world: x.world, terrain: x.terrain, from: x.from, shape: shapeFrom(r.shape, x.world, x.terrain, r.facts), dressing: null, rank: x.rank };
+      x.done = { no: x.no, key: x.key, spec: x.spec, world: x.world, terrain: x.terrain, from: x.from, shape: shapeFrom(r.shape, x.world, x.terrain, r.facts), dressing: null, rank: x.rank };
     }
   };
   const keptWorld = (w: World, box: readonly [number, number, number, number]): boolean => focusOf()?.keep?.(w, box) ?? false;
@@ -448,7 +451,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         unchanged.from = island;
         // One worked out already elsewhere (lent by the ready scenes' Stage) waits worked out: it comes in with
         // the first polls, so the first frame does not draw the whole world's far pieces.
-        if (far && unchanged !== prior) wait!.into.set(key, { key, spec, world: unchanged.world, terrain: unchanged.terrain, from: island, steps: null, done: unchanged, rank: p });
+        if (far && unchanged !== prior) wait!.into.set(key, { no: unchanged.no, key, spec, world: unchanged.world, terrain: unchanged.terrain, from: island, steps: null, done: unchanged, rank: p });
         else out.push(unchanged);
         return;
       }
@@ -457,7 +460,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (had && same(had)) {
           had.rank = p;
           wait!.into.set(key, had);
-        } else wait!.into.set(key, { key, spec, world: sub, terrain: clip(island, spec.own), from: island, steps: null, done: null, rank: p });
+        } else wait!.into.set(key, { no: nextDistrict(), key, spec, world: sub, terrain: clip(island, spec.own), from: island, steps: null, done: null, rank: p });
         return;
       }
       if (had?.done && same(had)) {
@@ -469,7 +472,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       const [x0, z0, x1, z1] = spec.box;
       const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
       shapeCalls++;
-      out.push({ key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p, edited: true });
+      out.push({ no: nextDistrict(), key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p, edited: true });
     });
     return out;
   };
@@ -558,7 +561,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           const r = withScanBox(x0, z0, x1, z1, () => steps.next());
           if (r.done) {
             shapeCalls++;
-            w.done = { key: w.key, spec: w.spec, world: w.world, terrain: w.terrain, from: w.from, shape: r.value, dressing: null, rank: w.rank };
+            w.done = { no: w.no, key: w.key, spec: w.spec, world: w.world, terrain: w.terrain, from: w.from, shape: r.value, dressing: null, rank: w.rank };
             break;
           }
           if (slice && slice.now() >= until) break;
@@ -745,6 +748,10 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     },
     get shape() {
       return shape;
+    },
+    districtOf(id) {
+      for (const p of order) if (p.shape.structures.has(id)) return p;
+      return null;
     },
   };
 }
