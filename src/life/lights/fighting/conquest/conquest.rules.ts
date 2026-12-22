@@ -25,6 +25,7 @@ import { takenOf } from '@/empire/lights/places/taken';
 import { regionHers } from '@/empire/lights/places/territory';
 import { placesOn, type WorldPlace } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
+import { fightOf } from '../wonder-fights/fights';
 import { gunsFound, gunsStanding } from '../wonder-guns/wonder-guns.rules';
 
 export const CONQUEST = {
@@ -97,6 +98,16 @@ export default defineRules<ConquestBag, Conquest>({
         let changed = false;
         for (const slot of GUARDED) {
           if (isWon(slot.id)) continue;
+          // (Fighting 25) A wonder with a fight of its own is conquered as that is won.
+          const fight = fightOf(ctx, slot.id);
+          if (fight) {
+            if (!fight.won()) fought.add(slot.id);
+            else {
+              win(slot.id, fought.has(slot.id));
+              changed = true;
+            }
+            continue;
+          }
           const found = gunsFound(ctx, slot.id);
           const standing = found ? gunsStanding(ctx, slot.id) : 0;
           if (standing > 0) fought.add(slot.id);

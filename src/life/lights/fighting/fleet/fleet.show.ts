@@ -227,7 +227,7 @@ function drawReach(st: State, empire: Town, f: Fleet): void {
   let ri = 0, hers = false;
   for (const r of near) {
     // (Fighting 18) Not under the kraken's arms and head: it has its own look and its own card.
-    if (r.foe.startsWith('kraken-') || r.foe.startsWith('serpent-')) continue;
+    if (r.foe.startsWith('kraken-') || r.foe.startsWith('serpent-') || r.foe.startsWith('fight-')) continue;
     const half = Math.max(r.r, (longOf.get(r.foe) ?? 3) / 2) + 0.8;
     if (r.hers) {
       hers = true;

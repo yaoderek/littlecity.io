@@ -17,6 +17,7 @@ import redFort, { BAND } from '../../lighthouses/red-fort/red-fort.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import navy, { NAVY, NAVY_PREFIX } from '../foes/grey-navy/grey-navy.rules';
 import redPairs, { PAIR_PREFIX, PAIRS } from '../foes/red-pair/red-pair.rules';
+import wonderFights from '../wonder-fights/wonder-fights.rules';
 import ironFleet, { FLEET, IRON_PREFIX } from '../foes/iron-fleet/iron-fleet.rules';
 
 export const PIN = {
@@ -92,6 +93,8 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
       out.push({ id: IRON_PREFIX + sh.id, x: sh.x, y: SEA_Y + PIN.overBrig, z: sh.z, sight: FLEET.sight });
     }
   }
+  // (Fighting 25) What to shoot of a wonder fighting her: the Colossus's chains.
+  for (const t of contentOf(e, wonderFights)?.targets ?? []) out.push({ ...t });
   return out;
 }
 
