@@ -80,7 +80,10 @@ function drum(hits, at, seconds) {
   }
   const [l, r] = room(out, { rt60: 1.1 });
   let e = 0, w = 0;
-  for (let k = 0; k < out.length; k++) (e += out[k] ** 2), (w += l[k] ** 2);
+  for (let k = 0; k < out.length; k++) {
+    e += out[k] ** 2;
+    w += l[k] ** 2;
+  }
   const wet = w > 0 ? Math.sqrt(e / w) * 0.22 : 0;
   return [out.map((x, k) => x + l[k] * wet), out.map((x, k) => x + r[k] * wet)];
 }

@@ -3,7 +3,7 @@
 // Sources. Every composition is in the public domain (its composer dead over a hundred years); every score file in
 // ./scores is Mutopia's MIDI of a typesetting its maker gave to the public domain ("Public Domain" on its page and in
 // its .ly file), read bar by bar against the music. The piano is the game's own (../piano.mjs, CC0); the low drum is a
-// bass tom recorded by Joseph Sardin (BigSoundBank 2338, 2339, CC0). `deep`, every closing phrase and the drum and low
+// bass tom recorded by Joseph Sardin (BigSoundBank 2341, CC0). `deep`, every closing phrase and the drum and low
 // octaves of the second layers are the game's own.
 //
 //   night       R. Schumann, Träumerei, Kinderszenen op. 15 no. 7 (1838)          mutopia SchumannOp15No07

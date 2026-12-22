@@ -31,10 +31,14 @@ for (const p of FIGHTS) {
   for (const layer of ['a', 'b']) {
     const x = pcm(`${p.id}-${layer}`);
     const from = Math.round((LEAD - 0.1) * SR), n = Math.round(0.4 * SR), shift = Math.round(L * SR);
-    let xy = 0, xx = 0, yy = 0, step = 0;
-    for (let k = from; k < from + n; k++) (xy += x[k] * x[k + shift]), (xx += x[k] ** 2), (yy += x[k + shift] ** 2);
+    let xy = 0, xx = 0, yy = 0;
+    for (let k = from; k < from + n; k++) {
+      xy += x[k] * x[k + shift];
+      xx += x[k] ** 2;
+      yy += x[k + shift] ** 2;
+    }
     const at = Math.round(LEAD * SR);
-    step = Math.abs(x[at] - x[at + shift]);
+    const step = Math.abs(x[at] - x[at + shift]);
     const like = xy / Math.sqrt(xx * yy);
     say(like > 0.93 && step < 0.03, `${p.id}-${layer} seam: alike ${like.toFixed(4)}, step ${step.toFixed(4)}, loop ${L.toFixed(3)} s`);
   }

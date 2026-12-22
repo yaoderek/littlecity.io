@@ -65,9 +65,12 @@ interface State {
   /** Nothing is "bought" for a moment after a block is set (its own sound said it). */
   setAt: number;
   momentTill: number;
+  /** The moment now sounding is a mission's. */
+  small: boolean;
   /** The kraken's attacks heard so far. */
   attacks: number;
   helmFor: number;
+  homeFor: number;
   fetched: boolean;
   hidden: boolean;
   room: boolean;
@@ -146,9 +149,11 @@ function moment(st: State, id: MomentId, always = false): boolean {
   // (In a fight the music itself says how it goes: only her loss is said over it, and that ends it.)
   if (!always && (st.room || (id !== 'lost' && st.fight.now.phase === 'fight'))) return false;
   const t = desk.ac.currentTime;
-  if (t < st.momentTill && !always) return false;
+  // (One at a time; but a mission's small notes never keep a greater thing's back.)
+  if (t < st.momentTill && !always && (id === 'mission' || !st.small)) return false;
   if (!desk.notes(notesOf(id, score.key))) return false;
   st.momentTill = t + lengthOf(id);
+  st.small = id === 'mission';
   desk.dip(9, lengthOf(id));
   return true;
 }
@@ -176,9 +181,10 @@ function fighting(st: State, e: Empire): void {
   const d = contentOf(e, duel), g = contentOf(e, gun), f = contentOf(e, fleet), k = contentOf(e, kraken), r = contentOf(e, roughSea);
   const her = seaOf(st.stage)?.voyage.boat ?? null;
   const here = her ? { x: her.x, z: her.z } : null;
-  const fall = (b: { x: number; z: number; hit: boolean; foe?: string; y?: number; sank?: boolean }): void => {
+  // (`atHer`: a foe's ball. What it strikes is a ship of hers, whoever fired it.)
+  const fall = (b: { x: number; z: number; hit: boolean; foe?: string; y?: number; sank?: boolean }, atHer = false): void => {
     const at = { x: b.x, z: b.z, ...(b.y === undefined ? {} : { y: b.y }) };
-    const stone = b.y !== undefined || !!b.foe?.startsWith('wgun-') || (!b.hit && !!seaOf(st.stage)?.voyage.solid(b.x, b.z));
+    const stone = b.hit ? !atHer && (b.y !== undefined || !!b.foe?.startsWith('wgun-') || !!b.foe?.startsWith('tower')) : (b.y !== undefined || !!seaOf(st.stage)?.voyage.solid(b.x, b.z));
     play(st, stone ? 'hit-stone' : b.hit ? 'hit-wood' : 'splash-big', at, stone && !b.hit ? { gain: 0.5 } : {});
     if (b.sank) play(st, b.foe?.startsWith('wgun-') ? 'crumble' : 'sinking', at, { wait: 0.35 });
   };
@@ -188,7 +194,7 @@ function fighting(st: State, e: Empire): void {
       // (A broadside: a few of its guns are heard, one after another.)
       if (i++ < 4) shot(st, { x: b.fromX, z: b.fromZ, y: 0.6 }, { wait: 0.07 * (i - 1), gain: i > 1 ? 0.7 : 1, rate: b.gun === 'swivel' ? 1.35 : b.gun === 'mortar' ? 0.78 : 1 });
     });
-    fresh(st, g.falls, fall);
+    fresh(st, g.falls, (b) => fall(b));
     // The crew has loaded: a small click under her hand.
     const aim = seaOf(st.stage)?.aim;
     if (aim && st.readIn <= 0) {
@@ -202,7 +208,7 @@ function fighting(st: State, e: Empire): void {
     fresh(st, d.balls, (b) => {
       if (i++ < 3) shot(st, { x: b.fromX, z: b.fromZ, y: 0.6 }, { wait: 0.08 * (i - 1), gain: i > 1 ? 0.7 : 1 });
     });
-    fresh(st, d.falls, fall);
+    fresh(st, d.falls, (b) => fall(b, true));
     fresh(st, d.told, (o) => {
       if (o.what === 'sunk' || o.what === 'fleet-sunk') {
         play(st, 'sinking', o.sunk ?? here);
@@ -217,7 +223,7 @@ function fighting(st: State, e: Empire): void {
     fresh(st, f.balls, (b) => {
       if (i++ < 3) shot(st, { x: b.fromX, z: b.fromZ, y: 0.6 }, { wait: 0.09 * i, gain: 0.7 });
     });
-    fresh(st, f.falls, fall);
+    fresh(st, f.falls, (b) => fall(b));
   }
   if (k) {
     fresh(st, k.told, (o) => {
@@ -344,7 +350,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage, desk: null, score: null, facts: readFacts(ctx.stage), now: null, place: null, fight: keepFight(), off: [], empire: null, offEmpire: [],
       seen: new WeakSet(), readIn: 0, creakIn: 5, gullIn: 8, workIn: 3, n: 1 + (Math.abs(ctx.seed) % 99991), throttle: 0, steer: 0, loading: false, gold: null, setAt: -9,
-      momentTill: 0, attacks: 0, helmFor: 0, fetched: false, hidden: false, room: false,
+      momentTill: 0, small: false, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, hidden: false, room: false,
     };
     states.set(ctx.stage, st);
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return st;
@@ -426,11 +432,12 @@ export default defineSystem<State>({
         bed(st);
         // At a helm a while: the sounds of the sea and the first fight's files are brought near, before a foe is.
         st.helmFor = st.now.scene.helm ? st.helmFor + READ : 0;
+        st.homeFor = st.now.scene.helm ? 0 : st.homeFor + READ;
+        if (st.homeFor > 4 || st.now.weather.storm > 0) desk.want('sky'); // (gulls)
         if (st.now.scene.helm) {
           desk.want('ship');
           desk.want('guns');
-          if (st.now.near === 'boss') desk.want('beasts');
-          if (st.now.weather.storm > 0) desk.want('sky');
+          if (st.now.near === 'boss' || st.helmFor > 5) desk.want('beasts');
           if (st.helmFor > 10 && !st.fetched) {
             st.fetched = true;
             for (const id of [st.fight.next, 'boss'] as const) for (const p of ['a', 'b', 'end'] as const) if (FIGHTS[id]) void fetch(`${import.meta.env.BASE_URL}${fightFile(id, p)}`, { priority: 'low' } as RequestInit).then((q) => q.arrayBuffer()).catch(() => undefined);
