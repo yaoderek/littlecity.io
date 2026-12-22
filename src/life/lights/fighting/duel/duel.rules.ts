@@ -348,6 +348,12 @@ interface Aim {
   taken: number;
   chased: number;
   away: boolean;
+  /** (Fighting 26) Its bow is being brought round the long way, a shore on the short one: which way (0: it is not). */
+  swing: number;
+  /** (Fighting 26) A shore on both ways round, or no way made: it backs off till then. */
+  astern: number;
+  /** (Fighting 26) Making for her: where it last made way from, and when. */
+  stood: { x: number; z: number; t: number } | null;
 }
 
 /**
@@ -777,22 +783,38 @@ export default defineRules<DuelBag, Duel>({
           if (!wearing) pace = Math.min(pace, Math.max(pace * 0.3, wayOf(her.key)));
         }
       } else want = side(f, her);
-      const turn = turnFrom(h0, want);
-      let h = (h0 + Math.sign(turn) * Math.min(Math.abs(turn), DUEL.turn * dt) + 360) % 360;
+      // (Fighting 26) Coming alongside, or making for her with no gun bearing, and no way made for DUEL.chase seconds (her
+      // hull, a shore or its own mate in the way): it backs off a second, and stands off to its gun again. Two longships
+      // laid side by side at their pier, or a sloop with its bow against her, lay there for good and never fired.
+      if (f.moves === 'hunt' && !beaten && t >= a.off && bag.grapnels?.foe !== f.id && (a.closing || (go && pace > 0.3 && a.bore === null))) {
+        if (!a.stood || Math.hypot(f.x - a.stood.x, f.z - a.stood.z) > 0.5) a.stood = { x: f.x, z: f.z, t };
+        else if (t - a.stood.t >= DUEL.chase) [a.closing, a.stood, a.astern] = [false, null, t + 1];
+      } else a.stood = null;
+      const short = turnFrom(h0, want), most = DUEL.turn * dt;
+      // (Fighting 26) Once brought round the long way it goes on that way till its bow is where it wants it: it took one
+      // step the long way and the next one back, for ever, and never made way.
+      if (Math.abs(short) <= most) a.swing = 0;
+      const turn = a.swing && Math.sign(short) !== a.swing ? a.swing * (360 - Math.abs(short)) : short;
+      let h = (h0 + Math.sign(turn) * Math.min(Math.abs(turn), most) + 360) % 360;
       // Never swings its hull toward hers once within DUEL.gap (05e: the old guard let any turn through when its own
       // heading was not open either, and a turn on seed 18 swung it 0.13 into her).
       if (h !== h0 && !open(f, f.x, f.z, h)) {
         // (Sea 19d) A turn refused by a pier (not by her): its bow brought round the long way, or at once, where that
         // fits (keepoff.ts `bowTurns`, the Keeper's turn before it stops), rather than held on a heading it cannot sail.
-        const byPier = !!solid && !hullOk(boxOfFoe(f, f.x, f.z, h), boxOfFoe(f));
-        h = (byPier ? bowTurns(h0, want, Math.min(1, (DUEL.turn * dt) / Math.max(1e-3, Math.abs(turn)))).slice(1).find((c) => open(f, f.x, f.z, c)) : undefined) ?? h0;
+        // (Fighting 26) Refused on the long way too, it keeps its bow and backs off a second, to where it can turn.
+        if (a.swing) a.astern = t + 1;
+        const byPier = !a.swing && !!solid && !hullOk(boxOfFoe(f, f.x, f.z, h), boxOfFoe(f));
+        h = (byPier ? bowTurns(h0, want, Math.min(1, most / Math.max(1e-3, Math.abs(turn)))).slice(1).find((c) => open(f, f.x, f.z, c)) : undefined) ?? h0;
+        const took = turnFrom(h0, h);
+        a.swing = h !== h0 && Math.sign(took) !== Math.sign(turn) && Math.abs(took) <= most + 1e-6 ? Math.sign(took) : 0;
       }
       let x = f.x, z = f.z;
+      if (t < a.astern) h = h0;
       if (go && pace > 0) {
         const [dx, dz] = directionOf(h);
         const nx = f.x + dx * pace * dt, nz = f.z + dz * pace * dt;
-        if (open(f, nx, nz, h)) [x, z] = [nx, nz];
-        else if (h === h0 && solid && !hullOk(boxOfFoe(f, nx, nz, h), boxOfFoe(f))) {
+        if (t >= a.astern && open(f, nx, nz, h)) [x, z] = [nx, nz];
+        else if (t < a.astern || (h === h0 && solid && !hullOk(boxOfFoe(f, nx, nz, h), boxOfFoe(f)))) {
           // (Sea 19d) Held by a pier with no turn that fits: it backs astern, or edges across, at a third of its pace,
           // until a turn fits again.
           for (const [ux, uz] of [[-dx, -dz], [-dz, dx], [dz, -dx]] as const) {
@@ -915,7 +937,7 @@ export default defineRules<DuelBag, Duel>({
         for (const id of Object.keys(bag.broke)) if (!ids.has(id)) delete bag.broke[id];
         for (const f of foes) {
           let a = aims.get(f.id);
-          if (!a) aims.set(f.id, (a = { on: null, held: 0, bore: null, due: null, fired: null, loaded: 0, closing: false, off: 0, taken: f.taken, chased: 0, away: false }));
+          if (!a) aims.set(f.id, (a = { on: null, held: 0, bore: null, due: null, fired: null, loaded: 0, closing: false, off: 0, taken: f.taken, chased: 0, away: false, swing: 0, astern: 0, stood: null }));
           const hitNow = f.taken > a.taken;
           a.taken = f.taken;
           // A hit while it lays its gun throws its aim: it lays again from wide (its shot `lay` later).

@@ -489,3 +489,46 @@ describe('her hull by craft (order 05f)', () => {
     expect(hullGap(foe, box('galleon'))).toBeCloseTo(1 - (hullOf('galleon')[1] - HULL[1]) / 2, 6);
   });
 });
+
+// (Fighting 26) A sloop in a fight with a ship lying still: it fired once and then lay where it was for good. Two ways:
+// a shore on its short way round (one step the long way, the next step back, for ever), and her own hull, met at a slant
+// too wide for grapnels as it came alongside.
+describe('a foe in a fight never lies idle', () => {
+  /** The longest it lay still with no ring, no ball and no grapnels on her (seconds), and whether it beat her in 90 s. */
+  const idle = (o: { from: { x: number; z: number; heading: number }; her: number; land?: (x: number, z: number) => boolean }): { idle: number; beat: boolean } => {
+    const m = mark({ at: o.from, boards: true, moves: 'hunt', speed: 3.12, home: { x: HOME.x, z: HOME.z, r: 24 } });
+    const g = sea(m, { land: o.land });
+    g.her.heading = o.her;
+    let at = { x: o.from.x, z: o.from.z }, since = 0, worst = 0, fought = false, beat = false;
+    g.run(90, true, (t) => {
+      const f = g.foe;
+      if (g.d.rings().length > 0) fought = true;
+      if (g.d.told.some((x) => x.what === 'boarded' || x.what === 'sunk')) beat = true;
+      if (beat) return;
+      if (Math.hypot(f.x - at.x, f.z - at.z) > 0.5 || g.d.rings().length > 0 || g.d.balls.length > 0 || g.d.grapnels || !fought) [at, since] = [{ x: f.x, z: f.z }, t];
+      worst = Math.max(worst, t - since);
+    });
+    return { idle: worst, beat };
+  };
+
+  test('with a shore on its short way round (seed 7, off her home bay)', () => {
+    // (Its water from column 320 at row 354 to 324 at row 361, laid here with her at HOME.)
+    const edge = [320, 320, 321, 321, 322, 322, 323, 324];
+    const dx = 327.5 - HOME.x, dz = 348.5 - HOME.z;
+    const land = (x: number, z: number): boolean => z + dz >= 354 && x + dx < (edge[z + dz - 354] ?? 325);
+    const r = idle({ from: { x: 314.03 - dx, z: 352.32 - dz, heading: 270 }, her: 270, land });
+    expect(r.idle).toBeLessThan(8);
+    expect(r.beat).toBe(true);
+  });
+
+  test('from any side of her, however she lies: it never ends wedged against her hull', () => {
+    // (Its bearing from her, her heading, how far off it began: twelve of the 28 in 576 that froze on open water.)
+    const bad: string[] = [];
+    for (const [b, her, off] of [[0, 90, 11], [30, 0, 16], [30, 60, 13], [45, 150, 16], [90, 0, 11], [105, 30, 11], [120, 90, 16], [150, 60, 8], [165, 60, 11], [195, 120, 11], [240, 150, 8], [330, 60, 13]] as const) {
+      const a = (b * Math.PI) / 180;
+      const r = idle({ from: { x: HOME.x + Math.sin(a) * off, z: HOME.z + Math.cos(a) * off, heading: (b + 90) % 360 }, her });
+      if (r.idle >= 8 || !r.beat) bad.push(`from ${b}, she at ${her}, ${off} off: idle ${r.idle.toFixed(1)} s, beat her ${r.beat}`);
+    }
+    expect(bad).toEqual([]);
+  });
+});
