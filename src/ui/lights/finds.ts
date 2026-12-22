@@ -7,7 +7,7 @@
 //                screen's edge on its bearing. Several at once come one at a time, 0.6 s apart
 //   its bubble   a wreck's or a bottle's salvage, a ruin's mend: the sea's own paper pill (30 px, its picture in
 //                ink, dimmed with the scene at night), over the wreck or at the ruin's foot
-//   lit          a beacon's fire flaring up (the town's `lit`): the bell
+//   lit          a beacon's fire flaring up: a few notes of the piano (src/life/lights/sound, on `relit`)
 //   its mark     a pin on the map per kind (a wreck, ruins, a dead beacon, a burning one, the timber),
 //                sized in screen pixels, shown while the view is the map; tapping one opens its card.
 //                The same marks are handed to the view (`marks()`, src/app/main.ts gives them to
@@ -28,9 +28,7 @@ import { CHART, chainMarks, greatSvg, ringSvg, SWORDS, type ChainMark } from '@/
 import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFinds, type Find, type FindMark, type FindsHost, type MarkKind } from '@/life/lights/finds/finds';
 import { seaOf } from '@/life/lights/sea/show';
 import { besideMark, labelChoice, publishLabels, RANK, seenNear, type Box, type LabelAsk } from '@/render/maplabels';
-import { holdAudio } from '@/life/sound/context';
-import { strike } from '@/life/sound/synth';
-import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
+import { soundAt } from '@/life/lights/sound/hooks';
 import { el, iconButton } from '../dom';
 import { MAP_MARK_EVENT } from '../nav';
 import type { Empire } from './api';
@@ -173,23 +171,6 @@ export function openFind(id: string): void {
   opener?.(id);
 }
 
-/** The ship's bell: two strokes, as a ship's bell is struck. Off when the player turned sound off. */
-let bellAc: AudioContext | null = null;
-let bellOut: GainNode | null = null;
-function ringBell(): void {
-  if (!soundOn() || typeof AudioContext === 'undefined') return;
-  if (!bellAc) {
-    bellAc = holdAudio();
-    bellOut = bellAc.createGain();
-    bellOut.connect(bellAc.destination);
-  }
-  bellOut!.gain.value = 0.7 * readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT);
-  if (bellAc.state === 'suspended') void bellAc.resume();
-  const now = bellAc.currentTime;
-  strike(bellAc, bellOut!, 784, 'bell', 0.09, now);
-  strike(bellAc, bellOut!, 784, 'bell', 0.08, now + 0.45);
-}
-
 export function createFindsUi(o: {
   stage: LifeStage;
   empire: () => Empire;
@@ -240,7 +221,6 @@ export function createFindsUi(o: {
     }),
     onFinds(o.stage, (ev) => {
       if (ev.type === 'tapped') api.open(ev.find.id);
-      else if (ev.type === 'lit') ringBell();
     }),
   );
   /** The next name, once its find is drawn (named only when there is something to see; given up after 4 s). */
@@ -254,7 +234,7 @@ export function createFindsUi(o: {
     const f = byId(waiting.splice(i, 1)[0]!.id)!;
     const name = findName(f, rules.status(f.id).done, e);
     if (!name) return;
-    ringBell();
+    soundAt(o.stage, 'bell');
     gap = NAME_GAP;
     const node = el('div', { class: 'lc-unlock lc-find-name', attrs: { 'data-ui': 'find-name', 'data-find': f.id } }, [el('strong', { text: t('Found!') }), el('span', { text: name })]);
     const leader = el('div', { class: 'lc-find-leader' });

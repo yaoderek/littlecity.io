@@ -886,7 +886,7 @@ export class CannonBattery implements Battery {
   }
 }
 
-/** What the guns sound like (cannon-sound.system.ts listens): a shot, a ball into the sea, a ball on a hull or on land. */
+/** What the guns sound like (src/life/lights/sound listens): a shot, a ball into the sea, a ball on a hull or on land. */
 export interface CannonSound {
   type: 'fire' | 'splash' | 'hit' | 'thud';
   x: number;

@@ -53,6 +53,8 @@ export interface LogbookOptions {
   show?(steps: readonly string[], id: string): boolean;
   /** Whether a mission is done now (the guide's `isDone`): a line that leaves the list is ticked only if it is. */
   done?(id: string): boolean;
+  /** (Look 05) A mission was just done: its few notes. */
+  finished?(id: string): void;
   /** The card is wanted now (default: whenever there is a mission). */
   shown?(): boolean;
   /** (Slice 04d) The season and the year, small at the title's end ("Autumn, Year 1"); null: none. */
@@ -129,7 +131,10 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
         return false;
       }
     };
-    if (rows.length > 0) for (const r of last) if (!rows.some((x) => x.id === r.id) && !ticked.some((x) => x.row.id === r.id) && doneNow(r.id)) ticked.push({ row: { ...r, done: true }, at: t0, seen: null });
+    if (rows.length > 0) for (const r of last) if (!rows.some((x) => x.id === r.id) && !ticked.some((x) => x.row.id === r.id) && doneNow(r.id)) {
+      ticked.push({ row: { ...r, done: true }, at: t0, seen: null });
+      o.finished?.(r.id);
+    }
     if (rows.length > 0) last = rows;
     for (let i = ticked.length - 1; i >= 0; i--) {
       const k = ticked[i]!;
