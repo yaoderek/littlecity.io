@@ -5,8 +5,7 @@
 //                  the swell, its sails filling and breathing as hers do (Look 01's billow), a wake as it makes way.
 //                  Its mainmast shot away is drawn as a stump; mended, it stands again. At its last hit it settles by
 //                  the stern, lists and goes under in DOWN seconds. Drawn only within NEAR columns of her.
-//   its card       at the helm, while a pair is in sight: the Grey Court patrol's card (../grey-navy/grey-navy.css),
-//                  its two brigs one to a line, each with its hull's bar; running, limping home or mending said under it.
+//   its bar        at the helm, while it is in sight: the one health bar, a pip a ship under it (../../bar).
 //   the words      the first sight of the Red Sails (the helm's caption; its hint is the helm's Missions'), a pair seen
 //                  again, a brig running and coming back, limping home, sunk, the pair beaten, the canvas learnt, a
 //                  lookout's call.
@@ -31,10 +30,9 @@ import { lookingFrom } from '../../sight';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import lines from './red-pair.lines';
-import pairs, { BRIG, hullOfBrig, type BrigView, type PairTold, type RedPairs } from './red-pair.rules';
-import '../grey-navy/grey-navy.css';
+import pairs, { BRIG, hullOfBrig, PAIR_PREFIX, type BrigView, type PairTold, type RedPairs } from './red-pair.rules';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
-import { foeCards } from '../grey-navy/cards';
+import { addFoeBar, type BarFoe } from '../../bar/bar';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds a brig takes to go under; columns from her within which brigs are drawn; at most this many drawn. */
@@ -64,8 +62,8 @@ interface State {
   brigs: Map<string, Drawn>;
   seenTold: WeakSet<PairTold>;
   later: { in: number; text: string; ui: string; life: number }[];
-  card: HTMLElement | null;
-  cardKey: string;
+  /** The one health bar's source, taken back. */
+  unbar: (() => void) | null;
   untodo: (() => void) | null;
 }
 
@@ -182,69 +180,22 @@ function sayTold(st: State, rp: RedPairs): void {
   }
 }
 
-/** The pair's card at the helm: its brigs, each with its hull's bar (the Grey Court patrol card's look). */
-function drawCard(st: State, brigs: readonly BrigView[], show: boolean): void {
-  const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
-  // (A Grey Court patrol's card in the same corner wins: only one fight's card at a time.)
-  const grey = layer?.querySelector<HTMLElement>('[data-ui="grey-navy-card"]');
-  if (!layer || !show || !brigs.length || (grey && !grey.hidden)) {
-    if (st.card) st.card.hidden = true;
-    return;
-  }
-  if (!st.card || !st.card.isConnected) {
-    st.card?.remove();
-    const el = document.createElement('div');
-    el.className = 'lc-card lc-grey-card';
-    el.dataset.ui = 'red-pair-card';
-    foeCards(layer).appendChild(el);
-    st.card = el;
-  }
-  const card = st.card;
-  card.hidden = false;
-  const key = brigs.map((b) => `${b.id}:${b.taken}:${b.sunk}:${b.mode}`).join('|');
-  if (key === st.cardKey) return;
-  st.cardKey = key;
-  const title = document.createElement('h3');
-  title.textContent = lines.line('red-pair.card');
-  const rows = brigs.map((b) => {
-    const row = document.createElement('div');
-    row.className = 'lc-grey-row';
-    if (b.sunk) row.dataset.sunk = '';
-    else if (b.mode !== 'hunt') row.dataset.away = '';
-    const name = document.createElement('span');
-    name.className = 'lc-grey-name';
-    name.textContent = lines.line('red-pair.brig');
-    const bar = document.createElement('span');
-    bar.className = 'lc-grey-bar';
-    const fill = document.createElement('i');
-    fill.style.width = `${Math.round((100 * (b.of - b.taken)) / b.of)}%`;
-    bar.appendChild(fill);
-    row.append(name, bar);
-    if (!b.sunk && b.mode !== 'hunt') {
-      const note = document.createElement('span');
-      note.className = 'lc-grey-note';
-      note.textContent = lines.line(b.mode === 'run' ? 'red-pair.running' : b.mode === 'mend' ? 'red-pair.mending' : 'red-pair.limping');
-      row.appendChild(note);
-    }
-    return row;
-  });
-  card.replaceChildren(title, ...rows);
-}
+/** The pair as the one health bar has it (Fighting 24, ../../bar): each brig its name and hull. */
+/** Its ships for the health bar, by the names the guns and the fleet's target know them by. */
+export const barOf = (brigs: readonly BrigView[]): BarFoe | null =>
+  brigs.length ? { id: 'red-pair', ships: brigs.map((b) => ({ id: PAIR_PREFIX + b.id, name: lines.line('red-pair.brig'), x: b.x, z: b.z, left: b.of - b.taken, of: b.of, sunk: b.sunk, away: b.mode !== 'hunt' })) } : null;
 
 export default defineSystem<State>({
   id: 'lights.fighting.red-pair',
   order: 44,
-  create: (ctx) => ({ stage: ctx.stage, brigs: new Map(), seenTold: new WeakSet(), later: [], card: null, cardKey: '', untodo: null }),
+  create: (ctx) => ({ stage: ctx.stage, brigs: new Map(), seenTold: new WeakSet(), later: [], unbar: null, untodo: null }),
   update(st, dt, signals) {
     const empire = empireOf(st.stage);
     const rp = empire ? contentOf(empire, pairs) : null;
     for (const l of st.later) l.in -= dt;
     for (const l of st.later.filter((x) => x.in <= 0)) sayAtSea({ ui: l.ui, text: l.text, x: 0, y: 0, z: 0, life: l.life }, st.stage);
     st.later = st.later.filter((x) => x.in > 0);
-    if (!rp) {
-      drawCard(st, [], false);
-      return;
-    }
+    if (!rp) return;
     // (The page handle, for scripts and tests: `window.__lc.redPairs`, its rules' api, and where each brig lies on screen.)
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.redPairs !== rp) {
@@ -272,12 +223,15 @@ export default defineSystem<State>({
     });
     sayTold(st, rp);
     drawBrigs(st, rp.brigs(), her, dt, signals);
-    drawCard(st, her ? rp.inSight(her.x, her.z) : [], !!voyage?.helm);
+    st.unbar ??= addFoeBar(st.stage, () => {
+      const b = seaOf(st.stage)?.voyage?.boat;
+      return b ? barOf(rp.inSight(b.x, b.z)) : null;
+    });
   },
   dispose(st) {
     for (const d of st.brigs.values()) d.body.release();
     st.brigs.clear();
-    st.card?.remove();
+    st.unbar?.();
     st.untodo?.();
   },
 });

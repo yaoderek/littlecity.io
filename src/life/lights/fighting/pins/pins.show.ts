@@ -88,6 +88,9 @@ function makePointer(layer: HTMLElement): HTMLElement {
   return el;
 }
 
+/** CSS pixels a pin stands up from its point, and with its "!" over it. */
+const TALL = { pin: 26, spot: 52 } as const;
+
 /** A pulse, once: the class taken off and put back so its animation runs again. */
 function pulse(el: HTMLElement): void {
   el.classList.remove('lc-pin-fire');
@@ -147,13 +150,14 @@ export default defineSystem<State>({
     }
     st.balls = balls;
 
-    // (2026-12-16) A pin or edge pointer never stands over the helm's corner cards (the patrol's hull bars, the
-    // Missions at the helm): it would cover their words.
+    // (2026-12-16) A pin or edge pointer never stands over the helm's bars and cards (the foe's health bar, hers, the
+    // Missions): it would cover their words.
     const lr = layer.getBoundingClientRect();
-    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="grey-navy-card"], [data-ui="red-pair-card"], [data-ui="iron-fleet-card"], [data-ui="helm-missions"]')]
+    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]')]
       .filter((c) => !c.hidden && c.offsetParent !== null)
       .map((c) => c.getBoundingClientRect());
-    const covered = (x: number, y: number): boolean => cards.some((r) => x >= r.left - lr.left - 14 && x <= r.right - lr.left + 14 && y >= r.top - lr.top - 24 && y <= r.bottom - lr.top + 14);
+    // (It stands up from its point: `tall` the pixels under a card that it needs.)
+    const covered = (x: number, y: number, tall = 14): boolean => cards.some((r) => x >= r.left - lr.left - 14 && x <= r.right - lr.left + 14 && y >= r.top - lr.top - 24 && y <= r.bottom - lr.top + tall);
     const off: Pointer[] = [];
     for (const p of pinned) {
       let pin = st.pins.get(p.id);
@@ -163,14 +167,14 @@ export default defineSystem<State>({
         st.pins.set(p.id, pin);
       }
       const at = eyeToScreen(eye, [p.x, p.y, p.z], w, h);
-      const on = !!at && at[0] >= FIGHT.seen && at[0] <= w - FIGHT.seen && at[1] >= FIGHT.seen && at[1] <= h - FIGHT.seen && !covered(at[0], at[1]);
+      const on = !!at && at[0] >= FIGHT.seen && at[0] <= w - FIGHT.seen && at[1] >= FIGHT.seen && at[1] <= h - FIGHT.seen && !covered(at[0], at[1], TALL.pin);
       pin.el.hidden = !on;
       if (on && !pin.el.classList.contains('lc-pin-in')) pin.el.classList.add('lc-pin-in');
       if (on) pin.el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
       const sight = p.sight ?? (isWonderGun(p.id) ? WGUN.sight : isNavy(p.id) ? NAVY.sight : -1);
       if (on && !st.spotted.has(p.id) && !curtained() && Math.hypot(p.x - voyage.boat.x, p.z - voyage.boat.z) <= sight) {
         st.spotted.add(p.id);
-        spot(pin.el);
+        if (!covered(at![0], at![1], TALL.spot)) spot(pin.el);
       }
       else {
         const edge = edgeOf(eye, [p.x, p.y, p.z], w, h);

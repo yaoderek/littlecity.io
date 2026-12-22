@@ -12,6 +12,7 @@ import duel, { DUEL } from '../../duel/duel.rules';
 import { fleetSea } from '../../fleet/fleet.sea';
 import wreckage from '../../wreckage/wreckage.rules';
 import navy, { callPatrol, isNavy, mastsLost, NAVY, type Navy } from './grey-navy.rules';
+import { barOf } from './grey-navy.show';
 import patrolScene from './grey-patrol.scene';
 import loneScene from './grey-patrol-lone.scene';
 import limpingScene from './grey-limping.scene';
@@ -60,6 +61,8 @@ describe('the Grey Court navy', () => {
     const s = sea();
     const foes = foesOf(s.ctx).filter((f) => isNavy(f.id));
     expect(foes.map((f) => f.id).sort()).toEqual(['grey-navy-p-0', 'grey-navy-p-1', 'grey-navy-p-2']);
+    // (The health bar knows them by the same names: her target and her last hit pick the right ship.)
+    expect(barOf(s.n.inSight(140, 100))!.ships!.map((x) => x.id).sort()).toEqual(foes.map((f) => f.id).sort());
     for (const f of foes) {
       expect(f.moves).toBe('drift');
       expect(f.armed!.volley).toBeGreaterThanOrEqual(4);
