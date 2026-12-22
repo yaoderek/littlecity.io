@@ -94,8 +94,8 @@ const LOOPS = {
   sea: { src: '0915', from: 40, len: 16, lp: 3600, hp: 60, db: -27 },
   rough: { src: '2570', from: 60, len: 16, lp: 2600, hp: 45, db: -24 },
   wind: { src: '0146', from: 20, len: 15, lp: 1500, hp: 70, db: -26, level: true },
-  bow: { src: '1447', from: 30, len: 11, lp: 2600, hp: 180, db: -26, level: true },
-  rain: { src: '0740', from: 70.5, len: 11, lp: 5200, hp: 320, db: -27, level: true },
+  bow: { src: '1447', from: 30, len: 11, lp: 2600, hp: 180, db: -26, level: true, thick: true },
+  rain: { src: '0740', from: 70.5, len: 11, lp: 5200, hp: 320, db: -27, level: true, thick: true },
   harbour: { src: '2573', from: 86, len: 18, lp: 3200, hp: 90, db: -30 },
 };
 const FADE = 1.5;
@@ -201,7 +201,10 @@ function variant(layers, wet, db) {
   if (wet) {
     const [l, r] = room(out, { rt60: 2 });
     let a = 0, b = 0;
-    for (let k = 0; k < out.length; k++) (a += out[k] ** 2), (b += (l[k] + r[k]) ** 2);
+    for (let k = 0; k < out.length; k++) {
+      a += out[k] ** 2;
+      b += (l[k] + r[k]) ** 2;
+    }
     const g = Math.sqrt(a / b) * wet;
     out = fades(out.map((x, k) => x + (l[k] + r[k]) * g), 0.002, 0.5);
   }
@@ -234,7 +237,10 @@ const pack = (name, list, kbps) => {
 const bank = {};
 for (const [group, sounds] of Object.entries(SHOTS)) {
   const list = [], names = [];
-  for (const [id, s] of Object.entries(sounds)) for (const v of s.of) (list.push(variant(v, s.wet, s.db)), names.push(id));
+  for (const [id, s] of Object.entries(sounds)) for (const v of s.of) {
+    list.push(variant(v, s.wet, s.db));
+    names.push(id);
+  }
   const where = pack(group, list, 72);
   names.forEach((id, i) => (bank[id] ??= { group, at: [] }).at.push(where[i]));
 }
@@ -251,11 +257,13 @@ for (const [id, l] of Object.entries(LOOPS)) {
   biquad(biquad(x, 'hp', l.hp), 'hp', l.hp);
   biquad(x, 'lp', l.lp);
   const n = Math.round(l.len * SR), f = Math.round(FADE * SR);
-  const y = x.slice(0, n);
+  let y = x.slice(0, n);
   for (let k = 0; k < f; k++) {
     const u = (Math.PI / 2) * (k / f);
     y[k] = x[k] * Math.sin(u) + x[n + k] * Math.cos(u);
   }
+  // Laid over itself twice, further along: its lulls and its sharpest drops fall in with the rest.
+  if (l.thick) y = y.map((v, k) => (v + y[(k + Math.round(n * 0.38)) % n] + y[(k + Math.round(n * 0.71)) % n]) / Math.sqrt(3));
   let s = 0;
   for (const v of y) s += v * v;
   const g = Math.min(10 ** ((l.db - 10 * Math.log10(s / n)) / 20), 0.7 / top(y));

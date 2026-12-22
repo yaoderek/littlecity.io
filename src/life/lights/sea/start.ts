@@ -33,6 +33,7 @@ import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
+import { momentOf } from '@/life/lights/sound/hooks';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -511,6 +512,7 @@ export function startSea(host: SeaHost): Sea {
       const w = plan.wonders?.find((v) => v.id === id);
       if (w) seeWonder(host.field, w);
       host.state.seaWondersSeen = [...seen, id];
+      momentOf(view.stage, 'wonder');
       return true;
     },
     touch,

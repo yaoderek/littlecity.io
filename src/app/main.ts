@@ -631,7 +631,8 @@ function closeCards(): boolean {
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
 // The background piano: the page's, not a town's (it plays on through a new island).
-const music = createMusic();
+// (Look 05) The Empire has its own, by where she is and whom she fights (src/life/lights/sound): this one has nothing to play there.
+const music = createMusic(new URLSearchParams(location.search).get('empire') !== null ? [] : undefined);
 
 const mischief = mischiefOf(view.stage);
 /** What writing one of mischief's edits into the town costs here, ms (smoothed): the town worked out again, redrawn, life told. */

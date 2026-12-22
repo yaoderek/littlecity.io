@@ -3,8 +3,7 @@
 //   the plate   as she splashes in (./yard.system.ts `launchesOf`), her name on a cream plate over her: (Sea 34) the
 //               name her card gives her, by her id (./names.ts; was four a kind, ./launch.lines.ts). It follows her down the ways and as she comes to
 //               rest, PLATE.keep seconds, then fades
-//   the bell    a short rising chime as she goes in (the game has no coin or cheer sound; the conquest's bell is
-//               the model, src/life/lights/fighting/conquest/conquest.show.ts)
+//   the notes   a few of the piano's as she goes in (../sound/moments.ts `launch`)
 //   the line    one said-line at the bottom (the helm's keys line, `lc-card lc-job-hint`): "<name> · Take her
 //               helm?", LINE.keep seconds. E or a click on it takes her helm (`Launches.helm`, ./start.ts); a job
 //               on the view or the interface put away hides it
@@ -15,9 +14,7 @@ import { herName } from './names';
 import { SEA_Y } from '@/core/grid';
 import type { TownView } from '@/render/api';
 import type { LifeStage } from '@/life/api';
-import { holdAudio } from '@/life/sound/context';
-import { strike } from '@/life/sound/synth';
-import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
+import { momentOf } from '@/life/lights/sound/hooks';
 import type { ShipKind } from '@/empire/lights-api';
 import { fleetOf } from './fleet.system';
 import lines from './launch.lines';
@@ -27,8 +24,6 @@ import './launch-plate.css';
 /** Seconds the plate and the line stay; how high over the water the plate stands while she is down the ways. */
 export const PLATE = { keep: 6, up: 3.6 } as const;
 export const LINE = { keep: 14 } as const;
-/** The chime: a rising third and fifth. */
-const CHIME = { notes: [784, 988, 1175], apart: 0.11, gain: 0.07 } as const;
 
 /**
  * Her name, by her id. (Sea 34) The name her card, her hover card and the Fleet tab give her (a sea bird's:
@@ -36,21 +31,6 @@ const CHIME = { notes: [784, 988, 1175], apart: 0.11, gain: 0.07 } as const;
  */
 export function nameOf(_kind: ShipKind, id: number): string {
   return herName(id);
-}
-
-let ac: AudioContext | null = null;
-let out: GainNode | null = null;
-function chime(): void {
-  if (!soundOn() || typeof AudioContext === 'undefined') return;
-  if (!ac) {
-    ac = holdAudio();
-    out = ac.createGain();
-    out.connect(ac.destination);
-  }
-  out!.gain.value = 0.6 * readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT);
-  if (ac.state === 'suspended') void ac.resume();
-  const now = ac.currentTime;
-  CHIME.notes.forEach((f, i) => strike(ac!, out!, f, 'bell', CHIME.gain - i * 0.01, now + i * CHIME.apart));
 }
 
 export interface LaunchHost {
@@ -109,7 +89,7 @@ export function startLaunches(host: LaunchHost): Launches {
         const kind = host.kindOf(l.ship);
         if (!kind) continue;
         const name = nameOf(kind, l.ship);
-        chime();
+        momentOf(host.stage, 'launch');
         const el = document.createElement('div');
         el.className = 'lc-ship-plate';
         el.dataset.ui = 'ship-plate';

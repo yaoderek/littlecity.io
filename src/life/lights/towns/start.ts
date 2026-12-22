@@ -23,9 +23,7 @@ import type { Deal, Empire, TownState } from '@/empire/lights-api';
 import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
-import { holdAudio } from '@/life/sound/context';
-import { strike } from '@/life/sound/synth';
-import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
+import { soundAt } from '@/life/lights/sound/hooks';
 import { TOWN_COLOURS, type BannerBand } from '@/parts/lights/towns';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { traderWay, type WorldTown } from '@/world/big/towns';
@@ -92,23 +90,6 @@ export interface Towns {
 
 const SCALES_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M7 20h10M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/><circle cx="12" cy="4" r="1"/></svg>';
-
-/** The ship's bell, two strokes (as the finds' found bell). Off when the player turned sound off. */
-let bellAc: AudioContext | null = null;
-let bellOut: GainNode | null = null;
-function ringBell(): void {
-  if (!soundOn() || typeof AudioContext === 'undefined') return;
-  if (!bellAc) {
-    bellAc = holdAudio();
-    bellOut = bellAc.createGain();
-    bellOut.connect(bellAc.destination);
-  }
-  bellOut!.gain.value = 0.7 * readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT);
-  if (bellAc.state === 'suspended') void bellAc.resume();
-  const now = bellAc.currentTime;
-  strike(bellAc, bellOut!, 659, 'bell', 0.09, now);
-  strike(bellAc, bellOut!, 784, 'bell', 0.08, now + 0.4);
-}
 
 const BAND: Record<TownState['stance'], BannerBand> = { wary: 'wary', neutral: 'neutral', friendly: 'friendly' };
 
@@ -259,7 +240,7 @@ export function startTowns(host: TownsHost): Towns {
     if (p) piers.set(tw.id, p);
   }
   const stand = groundAt(world, host.height, size);
-  useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: ringBell });
+  useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: () => soundAt(view.stage, 'bell') });
   const offMet = empire.on('met', () => (readIn = 0));
   const offTraded = empire.on('traded', () => (readIn = 0));
   // (Neighbours 05) A town joins (asked, or a lighthouse relit): her banner changes at the next read, her people
@@ -268,7 +249,6 @@ export function startTowns(host: TownsHost): Towns {
   const offJoined = empire.on('joined', (p) => {
     readIn = 0;
     joined(p.town);
-    ringBell();
   });
 
   // Her blocks for sale on deck when she comes in.
