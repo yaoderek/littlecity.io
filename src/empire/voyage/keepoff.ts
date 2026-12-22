@@ -69,15 +69,21 @@ const LAY_AGAIN = 4;
  * not, 0 not looked at yet. Filled in as searches come to its cells, kept while the solid is the same (a new solid
  * when anything is built), so a second way laid on the same water looks at nothing twice.
  */
-const grids = new WeakMap<Solid, Map<number, Int8Array>>();
-function gridOf(solid: Solid, cells: number, B: number): Int8Array {
+const grids = new WeakMap<Solid, Map<number, Grid>>();
+function gridOf(solid: Solid, cells: number, B: number): Grid {
   let byB = grids.get(solid);
   if (!byB) grids.set(solid, (byB = new Map()));
   const k = Math.round(B * 1000) * 100_000 + cells;
   let g = byB.get(k);
-  if (!g) byB.set(k, (g = new Int8Array(cells * cells)));
+  if (!g) byB.set(k, (g = []));
   return g;
 }
+/**
+ * (Platform 33) The grid in pages of 64 × 64 cells, each made when a search first comes to it: whole, it was 4 MB for the
+ * big world's sea, made again for every ship at every new solid, and a search looks at a few thousand cells.
+ */
+type Grid = (Int8Array | undefined)[];
+const PAGE_BITS = 6, PAGE_MASK = (1 << PAGE_BITS) - 1;
 
 /** A way laid again round what is solid. */
 export interface LaidWay {
@@ -133,12 +139,16 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     return cx < 0 || cz < 0 || cx >= W || cz >= W ? -1 : cx + cz * W;
   };
   const mid = (i: number): { x: number; z: number } => ({ x: ((i % W) + 0.5) * G, z: (Math.floor(i / W) + 0.5) * G });
+  const across = (W >> PAGE_BITS) + 1;
   const wet = (i: number): boolean => {
-    if (!grid[i]) {
+    const cx = i % W, cz = Math.floor(i / W);
+    const page = (grid[(cx >> PAGE_BITS) + (cz >> PAGE_BITS) * across] ??= new Int8Array(1 << (2 * PAGE_BITS)));
+    const at = (cx & PAGE_MASK) + ((cz & PAGE_MASK) << PAGE_BITS);
+    if (!page[at]) {
       const m = mid(i);
-      grid[i] = open(m.x, m.z) ? 1 : 2;
+      page[at] = open(m.x, m.z) ? 1 : 2;
     }
-    return grid[i] === 1;
+    return page[at] === 1;
   };
   /**
    * By open water from `a` to the first of `goals` the search meets, pulled straight: its points (ending on that goal)

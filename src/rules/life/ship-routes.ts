@@ -48,8 +48,8 @@ const REACH = 6;
 export interface SeaField {
   /** Obstacle columns, one byte each (1 = blocked). */
   blocked: Uint8Array;
-  /** Distance from each half-column sample to the nearest obstacle column, capped at REACH. */
-  dist: Float32Array;
+  /** Distance from each half-column sample to the nearest obstacle column, capped at REACH (a big map's: put together when asked, for the tests). */
+  readonly dist: Float32Array;
   /** Distance at any point (bilinear between samples; off the map: from the nearest sample). */
   at(x: number, z: number): number;
   /**
@@ -217,6 +217,10 @@ export function eagerSeaField(blocked: Uint8Array): SeaField {
 
 /** Columns a side of the tiles a big map's sea field is worked out in, as ships first ask about them. */
 const TILE = 16;
+/** (Platform 33) Samples a side of a tile, and of the page it is kept in (the map's last tiles own one sample more). */
+const TILE_SAMPLES = TILE * FINE, PAGE_SIDE = TILE_SAMPLES + 1;
+/** (Platform 33) Columns a side of the pages of what each column is (a power of two), as bits. */
+const KIND_BITS = 6;
 
 /**
  * One world: the same field on a big map, worked out a tile at a time when something first reads it
@@ -226,13 +230,15 @@ const TILE = 16;
 export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
   fine();
   const nx = NX, nz = NZ;
-  // (Platform 18) Not filled here: a tile fills its own samples when first worked out, and nothing reads a sample
-  // before its tile is (`need`). On the big world's 1024 chart the fill wrote all 16 MB of every field.
-  const dist = new Float32Array(nx * nz);
   const tilesX = Math.ceil(SIZE_X / TILE), tilesZ = Math.ceil(SIZE_Z / TILE);
   const done = new Uint8Array(tilesX * tilesZ);
-  /** Each column: 0 not looked at yet, 1 open, 2 blocked all round, 3 blocked at the water's edge. */
-  const kinds = new Uint8Array(SIZE_X * SIZE_Z);
+  // (Platform 33) A tile's samples in a page of their own, made when it is worked out and never written again: on the big
+  // world's 1024 chart a field was one array of 16.8 MB, a few of them kept and one more for every ship moved alongside
+  // (a gigabyte made in half a minute of a fight), of which ships read a few hundred tiles of 4 KB.
+  const pages: (Float32Array | undefined)[] = new Array<Float32Array | undefined>(tilesX * tilesZ).fill(undefined);
+  /** Each column: 0 not looked at yet, 1 open, 2 blocked all round, 3 blocked at the water's edge. By pages, as looked at. */
+  const kindPages: (Uint8Array | undefined)[] = [];
+  const kindsAcross = (SIZE_X >> KIND_BITS) + 1, kindMask = (1 << KIND_BITS) - 1;
   const x0s = SCAN_X0, z0s = SCAN_Z0, x1s = SCAN_X1, z1s = SCAN_Z1;
   const box = `${SIZE_X},${SIZE_Z},${x0s},${z0s},${x1s},${z1s}`;
   // (Platform 09) A tile's samples are a function of the columns within REACH + 1 of it (and theirs within 1:
@@ -287,23 +293,25 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
   };
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && blocked[columnIndex(x, z)] === 1;
   const tile = (tx: number, tz: number): void => {
-    if (tx < 0 || tz < 0 || tx >= tilesX || tz >= tilesZ || done[tx + tz * tilesX]) return;
-    done[tx + tz * tilesX] = 1;
+    const t = tx + tz * tilesX;
+    if (tx < 0 || tz < 0 || tx >= tilesX || tz >= tilesZ || done[t]) return;
+    done[t] = 1;
     // The samples this tile owns, and the obstacle columns that can reach them.
     const si0 = tx * TILE * FINE, si1 = Math.min(nx - 1, (tx + 1) * TILE * FINE - 1 + (tx === tilesX - 1 ? 1 : 0));
     const sj0 = tz * TILE * FINE, sj1 = Math.min(nz - 1, (tz + 1) * TILE * FINE - 1 + (tz === tilesZ - 1 ? 1 : 0));
-    const from = lent(tx + tz * tilesX);
+    const from = lent(t);
     if (from) {
-      for (let j = sj0; j <= sj1; j++) dist.set(from.dist.subarray(si0 + j * nx, si1 + 1 + j * nx), si0 + j * nx);
+      pages[t] = from.pages[t];
       return;
     }
-    for (let j = sj0; j <= sj1; j++) dist.fill(REACH, si0 + j * nx, si1 + 1 + j * nx);
+    const page = (pages[t] = new Float32Array(PAGE_SIDE * PAGE_SIDE).fill(REACH));
     const cx0 = Math.max(x0s, tx * TILE - REACH - 1), cx1 = Math.min(x1s, (tx + 1) * TILE + REACH + 1);
     const cz0 = Math.max(z0s, tz * TILE - REACH - 1), cz1 = Math.min(z1s, (tz + 1) * TILE + REACH + 1);
     for (let z = cz0; z < cz1; z++) {
       for (let x = cx0; x < cx1; x++) {
         // (Platform 09) What a column is, worked out once for the field, not once for each tile it reaches.
-        const c = columnIndex(x, z);
+        const kp = (x >> KIND_BITS) + (z >> KIND_BITS) * kindsAcross, c = (x & kindMask) + ((z & kindMask) << KIND_BITS);
+        const kinds = (kindPages[kp] ??= new Uint8Array(1 << (2 * KIND_BITS)));
         let k = kinds[c]!;
         if (k === 0) {
           if (!is(x, z)) k = 1;
@@ -322,42 +330,43 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
         for (let j = j0; j <= j1; j++) {
           const pz = j / FINE;
           const ez = pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0;
-          const ez2 = ez * ez;
+          const ez2 = ez * ez, row = (j - sj0) * PAGE_SIDE - si0;
           for (let i = i0; i <= i1; i++) {
             const px = i / FINE;
             const ex = px < x ? x - px : px > x + 1 ? px - x - 1 : 0;
-            const cur = dist[i + j * nx]!;
+            const cur = page[row + i]!;
             // (Platform 09) A sample already nearer to another column than this one is skipped without its
             // hypot: only where the square of this distance is certainly the larger (a margin far above any
             // rounding), so every sample takes the very same least as before. A 256 world's sea: 28 ms → less.
             if (edge && ex * ex + ez2 > cur * cur * (1 + 1e-9)) continue;
             const d = edge ? Math.hypot(ex, ez) : 0;
-            if (d < cur) dist[i + j * nx] = d;
+            if (d < cur) page[row + i] = d;
           }
         }
       }
     }
   };
-  const need = (i: number, j: number): void => tile(Math.min(tilesX - 1, Math.floor(i / FINE / TILE)), Math.min(tilesZ - 1, Math.floor(j / FINE / TILE)));
+  /** The sample (i, j), its tile worked out if it is not. */
+  const sample = (i: number, j: number): number => {
+    const tx = Math.min(tilesX - 1, Math.floor(i / TILE_SAMPLES)), tz = Math.min(tilesZ - 1, Math.floor(j / TILE_SAMPLES)), t = tx + tz * tilesX;
+    if (!done[t]) tile(tx, tz);
+    return pages[t]![i - tx * TILE_SAMPLES + (j - tz * TILE_SAMPLES) * PAGE_SIDE]!;
+  };
   const field: SeaField = {
     blocked,
-    dist,
+    get dist() {
+      const all = new Float32Array(nx * nz);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) all[i + j * nx] = sample(i, j);
+      return all;
+    },
     at(x, z) {
       const fx = Math.min(nx - 1.001, Math.max(0, x * FINE)), fz = Math.min(nz - 1.001, Math.max(0, z * FINE));
       const i = Math.floor(fx), j = Math.floor(fz);
-      need(i, j);
-      need(i + 1, j);
-      need(i, j + 1);
-      need(i + 1, j + 1);
       const tx = fx - i, tz = fz - j;
-      const a = dist[i + j * nx]!, b = dist[i + 1 + j * nx]!, c = dist[i + (j + 1) * nx]!, d = dist[i + 1 + (j + 1) * nx]!;
+      const a = sample(i, j), b = sample(i + 1, j), c = sample(i, j + 1), d = sample(i + 1, j + 1);
       return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz - 0.04;
     },
-    col(x, z) {
-      const i = x * FINE + MID, j = z * FINE + MID;
-      need(i, j);
-      return dist[i + j * nx]! - 0.04;
-    },
+    col: (x, z) => sample(x * FINE + MID, z * FINE + MID) - 0.04,
   };
   let next = 0;
   const ahead = (): boolean => {
@@ -366,7 +375,7 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
     tile(next % tilesX, Math.floor(next / tilesX));
     return true;
   };
-  self = { blocked, dist, done, box, ahead };
+  self = { blocked, pages, done, box, ahead };
   lazyParts.set(field, self);
   return field;
 }
@@ -374,7 +383,8 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
 /** (Platform 09) What a big map's field keeps for a later one to borrow from: its columns, samples, tiles done. */
 interface LazyParts {
   blocked: Uint8Array;
-  dist: Float32Array;
+  /** Each tile's samples, once worked out (a field that borrows a tile has the very same page). */
+  pages: readonly (Float32Array | undefined)[];
   done: Uint8Array;
   box: string;
   /** Works out one more tile not asked for yet; false once all are. */
