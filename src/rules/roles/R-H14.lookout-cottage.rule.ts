@@ -3,7 +3,7 @@
 // on its ridge ('weathervane'; J04 emits the finial). The telescope on its
 // tripod outside is a prop for the dressing rules. Town-wide: it depends on
 // the island's highest ground.
-import { columnIndex, keyX, keyY, keyZ, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, keyX, keyY, keyZ, SIZE_X, SIZE_Z, SCAN_X0, SCAN_X1, SCAN_Z0, SCAN_Z1 } from '@/core/grid';
 import { defineRule } from '@/resolve/engine/api';
 import { houseStructures } from '../joinery/houses.lib';
 
@@ -20,13 +20,15 @@ export default defineRule({
     const houses = houseStructures(ctx);
     if (houses.length === 0) return [];
     let top = 0;
-    for (let i = 0; i < terrain.height.length; i++) if (terrain.height[i]! > top) top = terrain.height[i]!;
+    // (Platform 33: a district's land all lies in its scan box, and so does every block of it.)
+    const height = terrain.height;
+    for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (height[columnIndex(x, z)]! > top) top = height[columnIndex(x, z)]!;
     if (top < 2) return []; // a flat island has no lookout
     // Columns holding a block, by structure.
-    const owner = new Int32Array(SIZE_X * SIZE_Z).fill(-1);
+    const owner = new Map<number, number>();
     for (const c of ctx.facts.kinds.keys()) {
       const id = ctx.facts.structureAt.get(c);
-      if (id !== undefined) owner[columnIndex(keyX(c), keyZ(c))] = id;
+      if (id !== undefined) owner.set(columnIndex(keyX(c), keyZ(c)), id);
     }
     return houses
       .filter((s) => {
@@ -37,8 +39,8 @@ export default defineRule({
             for (let dx = -3 + Math.abs(dz); dx <= 3 - Math.abs(dz); dx++) {
               const x = keyX(c) + dx, z = keyZ(c) + dz;
               if (x < 0 || z < 0 || x >= SIZE_X || z >= SIZE_Z) continue;
-              const o = owner[columnIndex(x, z)]!;
-              if (o !== -1 && o !== s.id) return false;
+              const o = owner.get(columnIndex(x, z));
+              if (o !== undefined && o !== s.id) return false;
             }
           }
         }

@@ -115,6 +115,8 @@ const ONE_THING: readonly { wants: string; hide: string }[] = [
   { wants: '[data-ui="tutor-note"].lc-tutor-in', hide: '[data-ui="tutor"]' },
   { wants: '[data-ui="goal-line"]', hide: '[data-ui="goal-line"]' },
 ];
+/** (Platform 33) All of them in one search of the page (ten a frame, one after another, before). */
+const ONE_THING_ALL = [...new Set(ONE_THING.flatMap((g) => [g.wants, g.hide]))].join(',');
 /**
  * (Slice 04d) Derek, 2026-12-16: "your default size is a batch of four [squares] for the field": Garden, which grows
  * wheat by a Mill, is picked up two by two (four squares); scrolling sizes it as before.
@@ -370,10 +372,12 @@ export function createLightsUi(o: {
   const showing = (n: HTMLElement): boolean => !n.closest('[hidden]') && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0.05;
   const oneThing = (): void => {
     if (!root) return;
+    const all = root.querySelectorAll<HTMLElement>(ONE_THING_ALL);
     let taken = false;
     for (const g of ONE_THING) {
-      const wants = [...root.querySelectorAll<HTMLElement>(g.wants)].some(showing);
-      for (const n of root.querySelectorAll<HTMLElement>(g.hide)) n.classList.toggle('lc-waits', taken);
+      let wants = false;
+      for (const n of all) if (!wants && n.matches(g.wants) && showing(n)) wants = true;
+      for (const n of all) if (n.classList.contains('lc-waits') !== taken && n.matches(g.hide)) n.classList.toggle('lc-waits', taken);
       if (wants) taken = true;
     }
   };

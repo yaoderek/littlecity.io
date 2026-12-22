@@ -29,10 +29,14 @@
 // the page's: the ready scenes' Stage works out and dresses only what is round the fire and what the scene holds,
 // and lends its waiting districts (their steps unrun) with the ones it worked out: the game takes them as its own
 // waiting ones, so nobody works the far world out before the first frame.
+//
+// (Platform 33.) With a worker (`DressFocus.worker`), all of that after the first dressing is worked out off the page's
+// thread (./district-work.ts): poll() posts the edited districts' dressings first, then the dressings she comes near,
+// then the far shapes, and takes a result a poll. An edit's own shape is still worked out at once: it is drawn now.
 
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
 import { hashCombine } from '@/core/rand';
-import { MAT, type Block, type Terrain, type World } from '@/core/world';
+import type { Block, Terrain, World } from '@/core/world';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { islandOf, warmIslandSteps } from '@/terrain/land';
 import type { ResolveOptions } from './engine/api';
@@ -43,6 +47,8 @@ import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf } from './joined';
 import { setDressingDelta } from './dressing-delta';
+import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
+import { ownLand, type OwnLand } from './own-land';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
@@ -105,6 +111,8 @@ export interface DressFocus {
    */
   wanted?(box: readonly [number, number, number, number]): boolean;
   wantedVersion?(): number;
+  /** (Platform 33) Works districts out off the page's thread (./district-work.ts), or null: poll() does it itself. */
+  worker?(): DistrictWorker | null;
   /** (Lighthouses 10) With lazyShapes: a place about to be shown, far off as it is: its shapes come as if she were there. */
   soon?(): { x: number; z: number } | null;
 }
@@ -120,6 +128,12 @@ export function setDressFocus(f: DressFocus | null): void {
 export const SHAPE_NEAR = 240;
 /** (Platform 14d) Districts worked out after the start are handed on together, this many at most a time. */
 export const SHAPE_BATCH = 6;
+/**
+ * (Platform 33) With a worker, what she comes near is handed on at most this often (ms by the slice's clock): every
+ * hand-over joins the world's plans and has the rules and the view read them again, some 20 ms whether it brings one
+ * district or six, and the worker finishes ten a second. The first after a rest goes at once; an edit never waits.
+ */
+export const HAND_ON_EVERY = 400;
 let shapeCalls = 0;
 /** Districts whose shape was worked out so far, in all (districts-far.test.ts). */
 export const districtsShaped = (): number => shapeCalls;
@@ -266,10 +280,12 @@ function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array
 /** A district resolved: its world and terrain, and its plans once made. */
 /** (Platform 14d) A district whose shape waits: its pieces and land, its shape's steps once begun, or its shape when done. */
 interface Waiting {
+  /** (Platform 33) The district's number (./district-work.ts). */
+  no: number;
   key: string;
   spec: DistrictSpec;
   world: World;
-  terrain: Terrain;
+  terrain: OwnLand;
   from: Terrain;
   steps: Generator<void, ShapePlan> | null;
   done: Part | null;
@@ -281,20 +297,29 @@ interface Waiting {
 }
 
 interface Part {
+  no: number;
   key: string;
   /** (Platform 14d) Its place in the world's list of districts when last worked out (see Waiting). */
   rank?: number;
   spec: DistrictSpec;
   world: World;
-  terrain: Terrain;
-  /** The island terrain it was clipped from. */
+  terrain: OwnLand;
+  /** The island terrain its own land was taken from. */
   from: Terrain;
   shape: ShapePlan;
   dressing: DressingPlan | null;
   /** Dressed wherever she is (DressFocus.keep), and the keepVersion it was asked at. */
   kept?: boolean;
   keptAt?: number;
+  /** (Platform 33) Worked out for an edit and not dressed since: the edit's dressing is handed on once these are in. */
+  edited?: boolean;
+  /** (Platform 33) Its dressing, come from the worker and not handed on yet. */
+  came?: DressingPlan;
+  /** (Platform 33) The page itself worked it out: its facts are held until there is nothing else to do (letFactsGo). */
+  full?: boolean;
 }
+/** (Platform 33) The last job given to a worker, whoever's (a result of another resolver's is nobody's). */
+let lastJob = 0;
 
 /**
  * (Platform 14c) The districts a lending resolver (`lends`) over an island last worked out (and dressed), taken
@@ -319,7 +344,7 @@ const sameCols = (a: Int32Array, b: Int32Array): boolean => {
   return true;
 };
 
-/** (Platform 19) Two islands the same on these columns (height and material: what `clip` keeps). */
+/** (Platform 19) Two islands the same on these columns (height and material: what a district's own land keeps). */
 function sameLand(a: Terrain, b: Terrain, own: Int32Array): boolean {
   if (a === b) return true;
   const ah = a.height, bh = b.height, am = a.material, bm = b.material;
@@ -367,6 +392,41 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     const f = focusOf();
     return f?.lazyShapes && (own || !lends) ? (f.at() ?? null) : null;
   };
+  /** (Platform 33) Jobs with the worker, by id: the district each is for (dropped if it is gone when the result comes). */
+  const sent = new Map<number, Part | Waiting>();
+  const isPart = (x: Part | Waiting): x is Part => 'shape' in x;
+  const workerNow = (): DistrictWorker | null => {
+    const w = own || opts.rules || opts.clock ? null : (focusOf()?.worker?.() ?? null);
+    if (!w || w.broken) sent.clear();
+    return w && !w.broken ? w : null;
+  };
+  const send = (w: DistrictWorker, x: Part | Waiting): void => {
+    sent.set(++lastJob, x);
+    w.post(lastJob, isPart(x), x, opts);
+  };
+  const isSent = (x: Part | Waiting): boolean => {
+    for (const y of sent.values()) if (y === x) return true;
+    return false;
+  };
+  /** (Platform 33) The oldest result of the worker's, put where it belongs (one a poll: reading it copies it into the page). */
+  const takeOne = (w: DistrictWorker): void => {
+    const r = w.take();
+    const x = r ? sent.get(r.id) : undefined;
+    if (!r || !x) return;
+    sent.delete(r.id);
+    if (isPart(x)) {
+      if (parts.get(x.key) !== x || x.dressing || !r.dressing) return;
+      // (The plan is the same wherever it is made; were it ever not, the page's own is the one to go by.)
+      if (r.hash !== x.shape.hash) return w.giveUp(`another shape for ${x.key}`);
+      giveFacts(x.shape.facts, r.facts);
+      x.came = r.dressing;
+      dressCalls++;
+    } else if (waiting.get(x.key) === x && !x.done && r.shape) {
+      shapeCalls++;
+      x.steps = null;
+      x.done = { no: x.no, key: x.key, spec: x.spec, world: x.world, terrain: x.terrain, from: x.from, shape: shapeFrom(r.shape, x.world, x.terrain, r.facts), dressing: null, rank: x.rank };
+    }
+  };
   const keptWorld = (w: World, box: readonly [number, number, number, number]): boolean => focusOf()?.keep?.(w, box) ?? false;
 
   /**
@@ -389,7 +449,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     list.forEach((spec, p) => {
       const key = `${spec.box.join(',')}:${spec.own.length}`;
       const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: blocks[p]!, floors: floors[p]!, edges: edges[p]!, ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
-      // (Platform 19) The same land: its own columns as they were (a district sees only those, `clip`), so a dab of Dig
+      // (Platform 19) The same land: its own columns as they were (a district sees only those, ./own-land.ts), so a dab of Dig
       // works out again only the district it falls in, not every district of the world (each island new on a land edit).
       const same = (old: { from: Terrain; spec: DistrictSpec; world: World } | undefined | null): boolean => !!old && sameCols(old.spec.own, spec.own) && sameLand(old.from, island, spec.own) && samePieces(old.world, sub);
       const unchanged = [keep.get(key), ...extra.filter((x) => x.key === key)].find(same);
@@ -402,7 +462,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         unchanged.from = island;
         // One worked out already elsewhere (lent by the ready scenes' Stage) waits worked out: it comes in with
         // the first polls, so the first frame does not draw the whole world's far pieces.
-        if (far && unchanged !== prior) wait!.into.set(key, { key, spec, world: unchanged.world, terrain: unchanged.terrain, from: island, steps: null, done: unchanged, rank: p });
+        if (far && unchanged !== prior) wait!.into.set(key, { no: unchanged.no, key, spec, world: unchanged.world, terrain: unchanged.terrain, from: island, steps: null, done: unchanged, rank: p });
         else out.push(unchanged);
         return;
       }
@@ -411,7 +471,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (had && same(had)) {
           had.rank = p;
           wait!.into.set(key, had);
-        } else wait!.into.set(key, { key, spec, world: sub, terrain: clip(island, spec.own), from: island, steps: null, done: null, rank: p });
+        } else wait!.into.set(key, { no: nextDistrict(), key, spec, world: sub, terrain: ownLand(island, spec.own), from: island, steps: null, done: null, rank: p });
         return;
       }
       if (had?.done && same(had)) {
@@ -419,11 +479,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         out.push(had.done);
         return;
       }
-      const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : clip(island, spec.own);
+      const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : ownLand(island, spec.own);
       const [x0, z0, x1, z1] = spec.box;
       const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
       shapeCalls++;
-      out.push({ key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p });
+      out.push({ no: nextDistrict(), key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p, edited: true, full: true });
     });
     return out;
   };
@@ -450,9 +510,18 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    * nearest to the focus first. Hands them on, as a new shape of the same world with the same dressing, once
    * SHAPE_BATCH are done, the last is done, or one done is within SHAPE_NEAR of where she is now.
    */
+  /** (Platform 33) When the last shapes or dressings came in by distance (HAND_ON_EVERY). */
+  let handedAt = -Infinity;
+  const tooSoon = (helper: DistrictWorker | null): boolean => {
+    const now = helper && focusOf()?.slice?.now();
+    return now != null && now - handedAt < HAND_ON_EVERY;
+  };
+  const handedOn = (helper: DistrictWorker | null): void => {
+    if (helper) handedAt = focusOf()?.slice?.now() ?? -Infinity;
+  };
   /** (Platform 31) The last growShapes found no district waiting that can be seen (DressFocus.wanted). */
   let shapesSettled = false;
-  const growShapes = (focus: { x: number; z: number } | null): { shape: ShapePlan; dressing: DressingPlan } | null => {
+  const growShapes = (focus: { x: number; z: number } | null, helper: DistrictWorker | null): { shape: ShapePlan; dressing: DressingPlan } | null => {
     if (!shape) return null;
     const slice = focusOf()?.slice;
     const until = slice ? slice.now() + slice.ms : 0;
@@ -472,12 +541,37 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       }
       return x.wanted === true;
     };
-    for (;;) {
+    /** How near a district is to her, or to the place about to be shown (DressFocus.soon). */
+    const nearness = (box: DistrictSpec['box']): number => {
+      const here = focus ? boxDistance(box, focus.x, focus.z) : 0;
+      return soon ? Math.min(here, boxDistance(box, soon.x, soon.z)) : here;
+    };
+    // (Platform 33) With a worker: those it has done are taken, and it is given the nearest it has not been given.
+    if (helper) {
+      let next: Waiting | null = null;
+      let nextD = Infinity;
+      let left = 0;
+      for (const x of waiting.values()) {
+        const d = nearness(x.spec.box);
+        if (x.done && grown.length < SHAPE_BATCH) {
+          waiting.delete(x.key);
+          grown.push(x.done);
+        } else if (seeable(x, d)) {
+          left++;
+          if (!x.done && d < nextD && !isSent(x)) [next, nextD] = [x, d];
+        }
+      }
+      if (next && helper.free() > 0) send(helper, next);
+      seenAll = left === 0;
+      shapesSettled = seenAll && grown.length === 0;
+      // (One held back for HAND_ON_EVERY is as near as when it was done.)
+      near = grown.some((p) => nearness(p.spec.box) <= SHAPE_NEAR);
+    }
+    while (!helper) {
       let w: Waiting | null = null;
       let wd = Infinity;
       for (const x of waiting.values()) {
-        const here = focus ? boxDistance(x.spec.box, focus.x, focus.z) : 0;
-        const d = soon ? Math.min(here, boxDistance(x.spec.box, soon.x, soon.z)) : here;
+        const d = nearness(x.spec.box);
         if (d < wd && seeable(x, d)) [w, wd] = [x, d];
       }
       if (!w) {
@@ -494,7 +588,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           const r = withScanBox(x0, z0, x1, z1, () => steps.next());
           if (r.done) {
             shapeCalls++;
-            w.done = { key: w.key, spec: w.spec, world: w.world, terrain: w.terrain, from: w.from, shape: r.value, dressing: null, rank: w.rank };
+            w.done = { no: w.no, key: w.key, spec: w.spec, world: w.world, terrain: w.terrain, from: w.from, shape: r.value, dressing: null, rank: w.rank, full: true };
             break;
           }
           if (slice && slice.now() >= until) break;
@@ -506,7 +600,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (wd <= SHAPE_NEAR) near = true;
       if (grown.length >= SHAPE_BATCH || !slice || slice.now() >= until) break;
     }
-    if (grown.length === 0 || (!near && !seenAll && waiting.size > 0 && grown.length < SHAPE_BATCH)) return null;
+    if (grown.length === 0 || ((!near || tooSoon(helper)) && !seenAll && waiting.size > 0 && grown.length < SHAPE_BATCH)) return null;
+    handedOn(helper);
     const world = shape.world;
     const next = [...order, ...grown].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
     // (One lent dressed brings its dressing; the next polls let it go if it is far.)
@@ -569,19 +664,40 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       // a slice of one a call (DressFocus.slice), the nearest first.
       const fresh = dressed !== version;
       const holding = df?.hold?.() ?? false;
+      // (Platform 33) The first dressing of all is worked out here and now, as the start waits for it.
+      const helper = joined ? workerNow() : null;
+      if (helper) takeOne(helper);
+      let next: Part | null = null;
+      let nextD = Infinity;
+      let awaited = false;
       let changed = false;
       let near: Part | null = null;
       let nearD = Infinity;
+      const hold = !fresh && tooSoon(helper);
       for (const p of order) {
         const d = focus ? boxDistance(p.spec.box, focus.x, focus.z) : 0;
         if (p.dressing) {
-          if (d > DRESS_DROP && !holding && !kept(p)) {
+          if (!hold && d > DRESS_DROP && !holding && !kept(p)) {
             p.dressing = null;
             changed = true;
           }
           continue;
         }
         if (d > (df?.dressNear ?? DRESS_NEAR) && !kept(p)) continue;
+        if (p.came) {
+          if (hold && !p.edited) continue;
+          p.dressing = p.came;
+          p.came = p.edited = undefined;
+          changed = true;
+          continue;
+        }
+        if (helper) {
+          // (An edit's own district before those she only comes near.)
+          const far = p.edited ? d - 1e6 : d;
+          if (p.edited) awaited = true;
+          if (far < nextD && !isSent(p)) [next, nextD] = [p, far];
+          continue;
+        }
         if (!fresh) {
           if (d < nearD) {
             near = p;
@@ -592,8 +708,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         const [x0, z0, x1, z1] = p.spec.box;
         p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
         dressCalls++;
+        p.edited = undefined;
+        p.full = true;
         changed = true;
       }
+      if (helper && next && helper.free() > 0) send(helper, next);
+      // (Platform 33) The edit's dressing is still with the worker: what stands stays dressed as it was until it is here.
+      if (fresh && awaited) return null;
       // (A district being dressed that is gone, dressed already or no longer wanted is dropped.)
       if (working && (fresh || working.p.dressing || parts.get(working.p.key) !== working.p || (working.p !== near && !near))) working = null;
       if (!fresh && near) {
@@ -603,7 +724,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (!slice) {
           p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
           dressCalls++;
-          changed = true;
+          p.full = changed = true;
         } else {
           working ??= { p, steps: dressingRuleSteps(p.shape, opts) };
           const until = slice.now() + slice.ms;
@@ -613,7 +734,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
             if (r.done) {
               p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, r.value));
               dressCalls++;
-              changed = true;
+              p.full = changed = true;
               working = null;
               break;
             }
@@ -621,12 +742,18 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           }
         }
       }
-      if (!fresh && !changed && !near && !working && (waiting.size > 0 || grown.length > 0)) {
+      if (!fresh && !changed && !near && !next && !working && (waiting.size > 0 || grown.length > 0)) {
         // (Platform 14d) Nothing to dress: the far districts' shapes, the nearest first, a rule at a time.
-        const grew = growShapes(focus);
+        const grew = growShapes(focus, helper);
         if (grew) return grew;
       }
       if (!fresh && !changed) {
+        // (Platform 33) What a district's rules worked out is let go once they have run, a district a poll.
+        const spent = near || next || working ? undefined : order.find((p) => p.full);
+        if (spent) {
+          letFactsGo(spent.shape);
+          spent.full = undefined;
+        }
         if (!warmed && focus && !near && !working && (waiting.size === 0 || shapesSettled) && grown.length === 0) {
           warming ??= warmIslandSteps(shape.world, base);
           if (warming.next().done) {
@@ -641,6 +768,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       for (const p of order) if (p.dressing) ds.push(p.dressing);
       const dressing = joinDressings(ds);
       if (!fresh) {
+        handedOn(helper);
         byDistance.add(dressing);
         if (joined && dressing !== joined.dressing) {
           const now = new Set(ds), before = new Set(joined.from);
@@ -659,21 +787,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     get shape() {
       return shape;
     },
+    districtOf(id) {
+      for (const p of order) if (p.shape.structures.has(id)) return p;
+      return null;
+    },
   };
-}
-
-/** The island with only these columns' land: everything else open sea. */
-function clip(t: Terrain, own: Int32Array): Terrain {
-  const height = new Uint8Array(t.height.length);
-  // (Platform 18) Water is 0, so a new table is already all water: filling it wrote (and so kept resident) the whole
-  // map's megabyte for each of the big world's districts.
-  const material = new Uint8Array(t.material.length);
-  if (MAT.water !== 0) material.fill(MAT.water);
-  for (const i of own) {
-    height[i] = t.height[i]!;
-    material[i] = t.material[i]!;
-  }
-  return { seed: t.seed, height, material };
 }
 
 function unionInto<K, V>(into: Map<K, V>, from: ReadonlyMap<K, V>): void {
@@ -717,7 +835,7 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
     facts.get = <T>(fact: Fact<T>): T => {
       const join = joinOf(fact as Fact<unknown>);
       if (!join) return whole(fact);
-      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => s.facts.get(fact)))));
+      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => joinedValue(s, fact)))));
       return joined.get(fact as Fact<unknown>) as T;
     };
   }

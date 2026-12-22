@@ -15,6 +15,7 @@ import type { Terrain, World } from '@/core/world';
 import type { ResolveOptions } from './engine/api';
 import { dressingRules, resolveShape } from './index';
 import { reshapeRuins, withoutRuinedDressing } from './ruins';
+import type { District } from './district-work';
 import type { DressingPlan, ShapePlan, Structure, StructureId } from './plan';
 
 export interface StagedResolver {
@@ -29,6 +30,8 @@ export interface StagedResolver {
   preview(world: World): ShapePlan;
   /** The latest shape passed back from update(), or null before the first. */
   readonly shape: ShapePlan | null;
+  /** (Platform 33) A big world's: the district a structure of that shape stands in (./districts.ts). */
+  districtOf?(id: StructureId): District | null;
 }
 
 /**

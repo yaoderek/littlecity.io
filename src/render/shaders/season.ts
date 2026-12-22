@@ -30,36 +30,78 @@ out vec3 vRest;
 #endif
 `;
 
-export const SEASON_FRAGMENT = /* glsl */ `
-#ifdef BARE
-in vec3 vRest;
-#endif
+/** The season's numbers that open ground and water are shaded by (SEASON_OPEN). */
+export const SEASON_UNIFORMS = /* glsl */ `
 uniform float uSeasonOn;
 uniform vec4 uSeason;       // weights: spring, summer, autumn, winter
-uniform vec4 uTrees;        // turn, bare, blossom, cold
-uniform vec4 uSnow;         // cover, thaw, falling, ice
 uniform vec4 uWet;          // wet, rain, cloud, frost (grass where no snow lies)
-uniform vec3 uLeafRef;      // the greens the pieces were built in (linear)
 uniform vec3 uGrassRef;
 uniform vec3 uSpringGreen;
 uniform float uSpringMix;
 uniform vec3 uAutumnGrass;
 uniform float uAutumnGrassMix;
+uniform vec3 uFrost;
+uniform vec3 uSnowCol;
+uniform vec3 uWetTint;`;
+
+/**
+ * The season on open grass and open water: the surface shader's, and the page's (./page-ground.ts). DOT_AA and RING_AA are
+ * the caller's (a round mark's edge, a ring's: ./page-ground.ts).
+ */
+export const SEASON_OPEN = /* glsl */ `
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 ratio(vec3 a, vec3 b){ return a / max(b, vec3(1e-3)); }
+vec3 seasonGrass(vec3 g){
+  float spots = smoothstep(0.35, 0.65, n2(vW.xz * 0.37 + 21.0));
+  g = mix(g, g * ratio(uSpringGreen, uGrassRef), uSeason.x * uSpringMix);
+  g = mix(g, g * ratio(uAutumnGrass, uGrassRef), uSeason.z * uAutumnGrassMix * (0.5 + 0.5 * spots));
+  g = mix(g, g * ratio(uFrost, uGrassRef), uWet.w * (0.75 + 0.25 * spots));
+  if (uSeason.x > 0.0) {
+    // Spring meadows: many more flowers, in drifts.
+    vec2 fp = vW.xz * 3.1 + 5.7; vec2 fc = floor(fp); vec2 ff = fract(fp) - 0.5;
+    float r = h1(fc + 31.0);
+    ff -= (vec2(h1(fc + 6.4), h1(fc + 2.2)) - 0.5) * 0.7;
+    float drift = smoothstep(0.4, 0.7, n2(vW.xz * 0.27 + 61.0));
+    float bloom = DOT_AA(ff, vec2(3.1), max(0.075, 1.0 / PX)) * step(1.0 - uSeason.x * (0.08 + 0.3 * drift), r);
+    g = mix(g, r > 0.97 ? uFlowerB : (r > 0.93 ? uFlowerA : uFlowerC), bloom);
+  }
+  return g;
+}
+/** Winter and a grey sky take the summer out of the sea. */
+vec3 greySea(vec3 c){
+  c = mix(c, vec3(lumOf(c)) * vec3(0.9, 0.96, 1.04), uSeason.w * 0.32 + uWet.z * 0.22);
+  return c * (1.0 - 0.08 * uSeason.w);
+}
+vec3 rainOnWater(vec3 c){
+  // Rain on the water: little rings that open and fade, each at its own place and moment.
+  vec2 p = vW.xz * 2.2; vec2 ci = floor(p); vec2 f = fract(p) - 0.5;
+  float r = h1(ci + 7.3);
+  f -= (vec2(h1(ci + 1.1), h1(ci + 2.9)) - 0.5) * 0.5;
+  float age = fract(uTime * (0.9 + 0.5 * r) + r * 13.0);
+  float ring = RING_AA(f * vec2(1.0, 1.3), vec2(2.2, 2.86), age * 0.32, 0.022) * (1.0 - age) * step(1.0 - uWet.y * 0.85, h1(ci + floor(uTime * (0.9 + 0.5 * r) + r * 13.0)));
+  c = mix(c, uSnowCol, ring * 0.75 * fade(0.3));
+  return c;
+}`;
+
+export const SEASON_FRAGMENT = /* glsl */ `
+#ifdef BARE
+in vec3 vRest;
+#endif
+${SEASON_UNIFORMS}
+uniform vec4 uTrees;        // turn, bare, blossom, cold
+uniform vec4 uSnow;         // cover, thaw, falling, ice
+uniform vec3 uLeafRef;      // the greens the pieces were built in (linear)
 uniform vec3 uLeafA;
 uniform vec3 uLeafB;
 uniform vec3 uLeafC;
 uniform vec3 uLeafD;
-uniform vec3 uFrost;
-uniform vec3 uSnowCol;
 uniform vec3 uSnowShade;
 uniform float uSnowEdge;
-uniform vec3 uWetTint;
 uniform vec3 uIce;
 uniform vec3 uTwig;
 uniform vec3 uBlossomA;
 uniform vec3 uBlossomB;
 
-float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 // The foliage code (0 for anything else).
 float foliageOf(){ return (vEdge > 200.5 && vEdge < 206.5) ? floor(vEdge - 199.5) : 0.0; }
 // A tree's own numbers, from its crown's ink id.
@@ -67,7 +109,6 @@ float treeSeed(float k){ return h1(vId * 255.0 + k); }
 // Each tree turns, and drops its leaves, at its own time: the early ones first on both counts.
 float treeTurn(){ float o = treeSeed(0.71) * 0.45; return smoothstep(o, o + 0.45, uTrees.x); }
 float treeBare(){ float o = treeSeed(0.71) * 0.38; return smoothstep(o, o + 0.6, uTrees.y); }
-vec3 ratio(vec3 a, vec3 b){ return a / max(b, vec3(1e-3)); }
 
 #ifdef BARE
 // A falling leaf: the crown dissolves in blobs (fixed to the tree at rest, so they do not crawl as it
@@ -81,6 +122,8 @@ bool bareCut(){
   return nz < tb * 1.2 - 0.08;
 }
 #endif
+
+${SEASON_OPEN}
 
 vec3 seasonLeaves(vec3 col, float fol){
   float L = lumOf(col) / max(lumOf(uLeafRef), 1e-3);
@@ -126,27 +169,8 @@ vec3 seasonLeaves(vec3 col, float fol){
   return mix(col, vec3(lumOf(col)) * vec3(0.95, 1.0, 0.95), uSeason.w * 0.25);
 }
 
-vec3 seasonGrass(vec3 g){
-  float spots = smoothstep(0.35, 0.65, n2(vW.xz * 0.37 + 21.0));
-  g = mix(g, g * ratio(uSpringGreen, uGrassRef), uSeason.x * uSpringMix);
-  g = mix(g, g * ratio(uAutumnGrass, uGrassRef), uSeason.z * uAutumnGrassMix * (0.5 + 0.5 * spots));
-  g = mix(g, g * ratio(uFrost, uGrassRef), uWet.w * (0.75 + 0.25 * spots));
-  if (uSeason.x > 0.0) {
-    // Spring meadows: many more flowers, in drifts.
-    vec2 fp = vW.xz * 3.1 + 5.7; vec2 fc = floor(fp); vec2 ff = fract(fp) - 0.5;
-    float r = h1(fc + 31.0);
-    ff -= (vec2(h1(fc + 6.4), h1(fc + 2.2)) - 0.5) * 0.7;
-    float drift = smoothstep(0.4, 0.7, n2(vW.xz * 0.27 + 61.0));
-    float bloom = lineAA(length(ff), max(0.075, 1.0 / PX)) * step(1.0 - uSeason.x * (0.08 + 0.3 * drift), r);
-    g = mix(g, r > 0.97 ? uFlowerB : (r > 0.93 ? uFlowerA : uFlowerC), bloom);
-  }
-  return g;
-}
-
 vec3 seasonWater(vec3 c, float sd, float riv, bool inland, inout float pen){
-  // Winter and a grey sky take the summer out of the sea.
-  c = mix(c, vec3(lumOf(c)) * vec3(0.9, 0.96, 1.04), uSeason.w * 0.32 + uWet.z * 0.22);
-  c *= 1.0 - 0.08 * uSeason.w;
+  c = greySea(c);
   if (uSnow.w > 0.0) {
     // Ice: ponds and basins freeze over; the sea and the rivers freeze only along a sheltered rim.
     float e = inland ? uSnow.w * 1.6 - 0.6 : uSnow.w * (riv > 0.5 ? 0.32 : 0.36) - sd;
@@ -161,15 +185,7 @@ vec3 seasonWater(vec3 c, float sd, float riv, bool inland, inout float pen){
     c = mix(c, ice, frozen);
     pen += frozen * crack * 0.25 + (1.0 - smoothstep(0.7, 1.7, abs(e) / fw)) * 0.4;
   }
-  if (uWet.y > 0.0) {
-    // Rain on the water: little rings that open and fade, each at its own place and moment.
-    vec2 p = vW.xz * 2.2; vec2 ci = floor(p); vec2 f = fract(p) - 0.5;
-    float r = h1(ci + 7.3);
-    f -= (vec2(h1(ci + 1.1), h1(ci + 2.9)) - 0.5) * 0.5;
-    float age = fract(uTime * (0.9 + 0.5 * r) + r * 13.0);
-    float ring = lineAA(abs(length(f * vec2(1.0, 1.3)) - age * 0.32), 0.022) * (1.0 - age) * step(1.0 - uWet.y * 0.85, h1(ci + floor(uTime * (0.9 + 0.5 * r) + r * 13.0)));
-    c = mix(c, uSnowCol, ring * 0.75 * fade(0.3));
-  }
+  if (uWet.y > 0.0) c = rainOnWater(c);
   return c;
 }
 

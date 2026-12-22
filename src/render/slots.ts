@@ -53,6 +53,8 @@ export class SlotTable {
   moved = true;
   /** Set when a lifted structure moved (a landing bounce): its grounding must follow at once. */
   urgent = true;
+  /** (Platform 33) The slots that set `moved` since the view last looked (./ground-patch.ts), for one that asks; null: nobody asks. */
+  touched: Set<number> | null = null;
   private free: number[] = [];
   private next = 1;
   /** The true matrix of each slot (12 floats), kept while a slot is hidden. */
@@ -174,6 +176,7 @@ export class SlotTable {
     const k = this.kind[slot];
     if (k === SLOT_AIR) return;
     this.moved = true;
+    this.touched?.add(slot);
     if (k === SLOT_LIFTED) this.urgent = true;
   }
 

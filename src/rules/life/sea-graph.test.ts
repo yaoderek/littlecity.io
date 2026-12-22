@@ -179,7 +179,8 @@ describe('the sea field (Platform 09)', () => {
     // Every tile now worked out: every sample the same.
     tiled.at(SIZE_X, SIZE_Z);
     let differ = 0;
-    for (let i = 0; i < whole.dist.length; i++) if (whole.dist[i] !== tiled.dist[i]) differ++;
+    const got = tiled.dist;
+    for (let i = 0; i < whole.dist.length; i++) if (whole.dist[i] !== got[i]) differ++;
     expect(differ).toBe(0);
   });
 
@@ -198,7 +199,8 @@ describe('the sea field (Platform 09)', () => {
         borrowed.at(SIZE_X, SIZE_Z);
         for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) borrowed.col(x, z);
         let differ = 0;
-        for (let i = 0; i < whole.dist.length; i++) if (whole.dist[i] !== borrowed.dist[i]) differ++;
+        const got = borrowed.dist;
+        for (let i = 0; i < whole.dist.length; i++) if (whole.dist[i] !== got[i]) differ++;
         expect(differ).toBe(0);
       }
     });

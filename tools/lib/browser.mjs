@@ -11,8 +11,8 @@ import { ROOT } from './vite.mjs';
 const ANGLE = process.platform === 'darwin' ? 'metal' : 'swiftshader';
 const ARGS = ['--ignore-gpu-blocklist', '--enable-gpu', `--use-angle=${ANGLE}`, '--enable-unsafe-swiftshader'];
 
-export async function launchBrowser() {
-  const launch = () => chromium.launch({ headless: true, args: ARGS });
+export async function launchBrowser(more = []) {
+  const launch = () => chromium.launch({ headless: true, args: [...ARGS, ...more] });
   try {
     return await launch();
   } catch (err) {

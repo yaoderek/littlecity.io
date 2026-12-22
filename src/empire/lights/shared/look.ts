@@ -122,15 +122,15 @@ export function installLook(ctx: Ctx): void {
     for (const ft of shape.features) if (ft.type === 'slipway' && ft.variant === 'way') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
     ctx.yardList = [];
     const oldYard = new Set<CellKey>();
-    for (const [id, r] of shape.roles) {
-      if (r.role !== 'shipyard' || ruined.has(id)) continue;
+    shape.roles.forEach((r, id) => {
+      if (r.role !== 'shipyard' || ruined.has(id)) return;
       const st = shape.structures.get(id);
-      if (!st || st.cells.length === 0 || !own.mine(st.cells)) continue;
+      if (!st || st.cells.length === 0 || !own.mine(st.cells)) return;
       const anchor = Math.min(...st.cells);
       // (Sea 24) The base game's yard: a slip and its warehouse, a yard of two tiers (the skiff and the cog).
       ctx.yardList.push({ key: `yard@${anchor}`, at: anchor, slip: (slips.get(id) ?? 0) > 0 ? 2 : 0 });
       for (const c of st.cells) oldYard.add(c);
-    }
+    });
     // Sea 06: the shipyards of pieces (slip, timber shed, long slip, quay, sail loft set touching), ../sea/yard.ts.
     // Sea 24: grown tier by tier, each with where its next tier goes. Sea 28: kept, once seen, until its slip is taken up.
     if (ctx.isWater) {
@@ -187,11 +187,11 @@ export function installLook(ctx: Ctx): void {
     ctx.lastMask = mask;
     ctx.halls = 0;
     ctx.warehouses = 0;
-    for (const [id, r] of shape.roles) {
-      if (ruined.has(id) || !own.mine(shape.structures.get(id)?.cells ?? [])) continue;
+    shape.roles.forEach((r, id) => {
+      if ((r.role !== 'town-hall' && r.role !== 'warehouse') || ruined.has(id) || !own.mine(shape.structures.get(id)?.cells ?? [])) return;
       if (r.role === 'town-hall') ctx.halls++;
-      else if (r.role === 'warehouse') ctx.warehouses++;
-    }
+      else ctx.warehouses++;
+    });
     ctx.seen = true;
     // A raid's ruins all mended answer it.
     ctx.firstHome = awakeHouses[0]?.cells[0] ?? null;

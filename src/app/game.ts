@@ -10,7 +10,8 @@
 // made between begin() and end(): a Shift-drag run undoes as one.
 
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
-import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import type { District } from '@/resolve/district-work';
+import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
 import { createStagedResolver, type ReadyPlans, type StagedResolver } from '@/resolve/staged';
 import { createDistrictResolver } from '@/resolve/districts';
 import { MAP_DEFAULT, SIZE_X } from '@/core/grid';
@@ -102,6 +103,8 @@ export interface Game {
   preview(world: World): ShapePlan;
   /** Once per frame: the dressing for the newest world when it is ready, else null. */
   poll(): { shape: ShapePlan; dressing: DressingPlan } | null;
+  /** (Platform 33) A big world's: the district a structure of the present shape stands in. */
+  districtOf(id: StructureId): District | null;
   /** A different town altogether (new island, a loaded town): history starts over. */
   restart(start: GameStart): void;
   /** Resolves and shows the same world again (style values changed). */
@@ -233,6 +236,7 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     redo: () => batch === null && canRedo(history) && step(redo(history)),
     peek: (way) => (batch !== null ? null : way === 'undo' ? (history.past[history.past.length - 1] ?? null) : (history.future[0] ?? null)),
     preview: (w) => resolver.preview(w),
+    districtOf: (id) => resolver.districtOf?.(id) ?? null,
     poll() {
       const r = resolver.poll();
       if (r && r.shape !== shape && r.shape.world === world) {

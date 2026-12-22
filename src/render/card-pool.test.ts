@@ -1,0 +1,163 @@
+// Platform 33: a pool kept on the card alone holds on the card just what a pool that keeps its vertices in the page
+// would, entry by entry, after any puts, removes, slots, compactions, growing, fitting and giving back, however many
+// between two syncs; and it keeps no vertex in the page once it is sent. The card is a stand-in that keeps bytes.
+import { describe, expect, test } from 'vitest';
+import * as THREE from 'three';
+import { hash } from '@/core/rand';
+import { MeshBuilder, PATTERN } from '@/gen/mesh';
+import type { CardPool } from './card-pool';
+import { packSteps, VertexPool } from './pool';
+import { PoolMesh } from './poolmesh';
+
+class FakeBuffer {
+  bytes = new Uint8Array(0);
+  deleted = false;
+}
+function fakeGl() {
+  const bound = new Map<number, FakeBuffer | null>();
+  const live = (t: number): FakeBuffer => {
+    const b = bound.get(t);
+    if (!b || b.deleted) throw new Error(`no live buffer bound to ${t}`);
+    return b;
+  };
+  const gl = {
+    COPY_READ_BUFFER: 0x8f36, COPY_WRITE_BUFFER: 0x8f37, STATIC_DRAW: 0x88e4, DYNAMIC_DRAW: 0x88e8,
+    sent: 0,
+    calls: 0,
+    made: [] as FakeBuffer[],
+    createBuffer(): FakeBuffer {
+      const b = new FakeBuffer();
+      gl.made.push(b);
+      return b;
+    },
+    deleteBuffer: (b: FakeBuffer | null): void => void (b && (b.deleted = true)),
+    bindBuffer: (t: number, b: FakeBuffer | null): void => void bound.set(t, b),
+    bufferData: (t: number, size: number): void => void (live(t).bytes = new Uint8Array(size)),
+    bufferSubData(t: number, dst: number, src: ArrayBufferView & { BYTES_PER_ELEMENT: number }, srcOffset: number, length: number): void {
+      if (!(length > 0)) throw new Error('a length of 0 sends the rest of the array');
+      const per = src.BYTES_PER_ELEMENT, from = new Uint8Array(src.buffer, src.byteOffset + srcOffset * per, length * per), b = live(t);
+      if (dst + from.length > b.bytes.length) throw new Error('past the end of the buffer');
+      b.bytes.set(from, dst);
+      gl.sent += from.length;
+      gl.calls++;
+    },
+    copyBufferSubData(r: number, w: number, ro: number, wo: number, size: number): void {
+      const a = live(r), b = live(w);
+      if (a === b || ro + size > a.bytes.length || wo + size > b.bytes.length) throw new Error('a copy the card refuses');
+      b.bytes.set(a.bytes.subarray(ro, ro + size), wo);
+    },
+  };
+  return gl;
+}
+
+const tri = (x: number, n: number, haze = false) => {
+  const m = new MeshBuilder({ ink: 'a' }).setColor([(x * 7) & 255, 40, 90]).setPattern(haze ? PATTERN.beam : PATTERN.brick);
+  for (let i = 0; i < n; i++) m.tri([x + i, 0, 0], [x + i, 1, 0], [x + i + 1, 0, 1]);
+  return m.build();
+};
+const NAMES = { position: 12, normal: 4, color: 4, ink: 4, slot: 2 } as const;
+
+/** Every live entry's bytes on the card are the page pool's, and everything else before the end is collapsed. */
+function same(p: PoolMesh, page: VertexPool): void {
+  const pool = p.pool as CardPool;
+  expect([...pool.entries.keys()].sort()).toEqual([...page.entries.keys()].sort());
+  expect(pool.slotted).toBe(page.slotted);
+  expect([pool.beamEntries, pool.solidEntries, pool.count - pool.garbage]).toEqual([page.beamEntries, page.solidEntries, page.count - page.garbage]);
+  const on = (name: keyof typeof NAMES): Uint8Array => {
+    const b = (p.mesh.geometry.getAttribute(name) as unknown as THREE.GLBufferAttribute).buffer as unknown as FakeBuffer;
+    if (b.deleted) throw new Error(`${name} deleted`);
+    return b.bytes;
+  };
+  const covered = new Uint8Array(pool.count);
+  for (const [key, e] of pool.entries) {
+    const q = page.entries.get(key)!;
+    expect([e.hash, e.count, e.slot, e.beams, e.solid, e.x, e.y, e.z, e.r]).toEqual([q.hash, q.count, q.slot, q.beams, q.solid, q.x, q.y, q.z, q.r]);
+    covered.fill(1, e.offset, e.offset + e.count);
+    for (const [name, per] of Object.entries(NAMES) as [keyof typeof NAMES, number][]) {
+      const arr = page[name], want = new Uint8Array(arr.buffer, arr.byteOffset + q.offset * per, q.count * per), have = on(name);
+      for (let i = 0; i < want.length; i++) if (have[e.offset * per + i] !== want[i]) throw new Error(`${key} ${name} byte ${i}`);
+    }
+  }
+  const position = on('position');
+  for (let v = 0; v < pool.count; v++) if (!covered[v]) for (let i = v * 12; i < v * 12 + 12; i++) if (position[i] !== 0) throw new Error(`vertex ${v} not collapsed`);
+}
+
+describe('a pool kept on the card alone', () => {
+  test('after every kind of change, synced now and then, the card holds what a pool in the page would', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    for (let seed = 1; seed <= 8; seed++) {
+      const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true), page = new VertexPool();
+      const both = (fn: (q: VertexPool) => void): void => [p.pool, page].forEach(fn);
+      let keys: string[] = [];
+      for (let i = 0; i < 1500; i++) {
+        const r = hash(seed, 'op', i) % 100;
+        if (r < 45 || keys.length < 5) {
+          const old = hash(seed, 'again', i) % 4 === 0 && keys.length > 0, k = old ? keys[i % keys.length]! : `k${i}`;
+          const mesh = tri(i % 50, 1 + (hash(seed, 'n', i) % 40), i % 11 === 0), slot = hash(seed, 's', i) % 4 === 0 ? 1 + (i % 9) : undefined;
+          const steps = packSteps(mesh);
+          if (i % 3 === 0) {
+            let s = steps.next();
+            while (!s.done) s = steps.next();
+            const packed = s.value;
+            both((q) => q.putPacked(k, i, packed, slot));
+          } else both((q) => q.put(k, i, mesh, slot));
+          if (!old) keys.push(k);
+        } else if (r < 75) {
+          const k = keys.splice(hash(seed, 'rm', i) % keys.length, 1)[0]!;
+          both((q) => q.remove(k));
+        } else if (r < 85) {
+          const k = keys[hash(seed, 'sl', i) % keys.length]!;
+          both((q) => q.setSlot(q.entries.get(k)!, hash(seed, 'v', i) % 3));
+        } else if (r < 87) both((q) => q.compact());
+        else if (r < 88) both((q) => q.fit());
+        else if (r < 89) for (const s = p.pool.fitSteps(0.05); !s.next().done; );
+        else if (r < 89.5 && i % 7 === 0) {
+          both((q) => q.release());
+          keys = [];
+        }
+        if (hash(seed, 'sync', i) % 5 === 0) {
+          p.sync();
+          expect(p.pool.hasDirty()).toBe(false);
+          expect(p.sync()).toBe(false);
+          if (i % 3 === 0) same(p, page);
+        }
+      }
+      p.sync();
+      same(p, page);
+      // Nothing of it is left in the page.
+      expect(p.pool.position.length + p.pool.normal.length + p.pool.color.length + p.pool.ink.length + p.pool.slot.length).toBe(0);
+      expect((p.pool as CardPool).waiting.size).toBe(0);
+      p.dispose();
+    }
+    expect(gl.made.filter((b) => !b.deleted).length).toBeLessThanOrEqual(1); // (the shared zero slots)
+  });
+
+  test('growing many times in a frame sends each vertex once, side by side ones together', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true);
+    for (let i = 0; i < 400; i++) p.pool.put(`k${i}`, i, tri(i % 50, 20));
+    p.sync();
+    expect(gl.sent).toBe(400 * 60 * 24);
+    expect(gl.calls).toBe(4);
+    gl.sent = 0;
+    p.pool.remove('k7');
+    p.pool.put('k8', 1, tri(3, 5));
+    p.sync();
+    expect(gl.sent).toBe(120 * 12 + 15 * 24);
+  });
+
+  test('a context given back finds it empty, to be filled again', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true), page = new VertexPool();
+    p.pool.put('a', 1, tri(1, 9), 4);
+    p.sync();
+    p.restored();
+    expect(p.pool.count).toBe(0);
+    for (const q of [p.pool, page]) {
+      q.put('b', 2, tri(2, 700), 0);
+      q.put('c', 3, tri(4, 3), 2);
+    }
+    p.sync();
+    same(p, page);
+  });
+});

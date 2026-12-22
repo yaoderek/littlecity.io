@@ -82,16 +82,18 @@ export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, 
   // Only the player's own (own.ts): without an owner given, the player's pieces on the player's land.
   const own = owner ?? ownerOf(shape.world, mask, mine, []);
   const roles = new Set<string>();
-  for (const [id, r] of shape.roles) {
+  // (Platform 33) forEach: a for-of made a pair for every piece of the whole world, every look.
+  shape.roles.forEach((r, id) => {
+    if (roles.has(r.role)) return;
     const s = shape.structures.get(id);
     if (s && own.mine(s.cells)) roles.add(r.role);
-  }
+  });
   const autoKinds = new Set<string>();
-  for (const [cell, b] of shape.world.blocks) {
-    if (b.kind !== 'auto' || !own.mine([cell])) continue;
+  shape.world.blocks.forEach((b, cell) => {
+    if (b.kind !== 'auto' || !own.mine([cell])) return;
     const k = shape.kinds.get(cell);
     if (k) autoKinds.add(k);
-  }
+  });
   let props: Set<string> | null = null;
   if (dressing) {
     // A thing of the dressing counts only where it can be placed, on the player's land, beside the player's own.

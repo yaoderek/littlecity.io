@@ -7,14 +7,15 @@
 // calls the very functions the view used to call itself (silhouetteOf, farTerrain, coarseTile), so a tile built in
 // a worker is the tile built on the main thread, byte for byte (tile-build.test.ts).
 
-import { chunkAt, setMapSize, SIZE_X, type Chunk } from '@/core/grid';
+import { chunkAt, inColumnBounds, key, setMapSize, SIZE_X, type CellKey, type Chunk } from '@/core/grid';
 import type { StructureKind } from '@/core/kinds';
 import { allStyles, setStyle, type StyleValue } from '@/core/style';
-import type { Terrain } from '@/core/world';
+import type { Terrain, World } from '@/core/world';
 import type { MeshData } from '@/gen/mesh';
-import type { Structure } from '@/resolve/plan';
+import { terrainRows } from '@/gen/terrain/terrain.gen';
+import type { ShapePlan, Structure } from '@/resolve/plan';
 import { packRange } from '../pool';
-import { farTerrain, silhouetteOf } from '../stream';
+import { farTerrain, ROW_STRIPS, silhouetteOf } from '../stream';
 import { coarseTile } from './coarse';
 import { vectorLand, vectorPieces, type VectorLand } from './vector';
 
@@ -79,7 +80,45 @@ export type TileJob =
    * `key` and `land` (the hash of its land as the view has it) let a worker keep the land it traced: a tile whose
    * land is the same (only its pieces changed) is not traced again.
    */
-  | { kind: 'vector'; id: number; key: number; land: number; x0: number; z0: number; side: number; tol: number; step: number; structures: PackedStructures };
+  | { kind: 'vector'; id: number; key: number; land: number; x0: number; z0: number; side: number; tol: number; step: number; structures: PackedStructures }
+  /**
+   * (Platform 33) A full chunk's land as it comes in, in its strips (terrainRows). `blocks`, `floors`: the cells built on
+   * at the steps in its ground (builtAt), all it reads of the town.
+   */
+  | { kind: 'ground'; id: number; cx: number; cz: number; blocks: Int32Array; floors: Int32Array; structures: PackedStructures };
+
+/** (Platform 33) The rows of each of a chunk's strips: [z0, z1], z1 below z0 for one past its end. */
+export function stripRows(c: Chunk, n: number): [number, number] {
+  const rows = Math.ceil((c.z1 - c.z0 + 1) / ROW_STRIPS), z0 = c.z0 + n * rows;
+  return [z0, Math.min(c.z1, z0 + rows - 1)];
+}
+
+/**
+ * (Platform 33) The cells with a block, and those with a floor, that a chunk's land may ask about: in its columns and
+ * three round, where the ground steps, from it up to the highest ground beside it (what stands higher, or on the flat,
+ * touches no bank: the terrain layer's hash reads the same).
+ */
+export function builtAt(c: Chunk, terrain: Terrain, world: Pick<World, 'blocks' | 'floors'>): { blocks: Int32Array; floors: Int32Array } {
+  const blocks: CellKey[] = [], floors: CellKey[] = [];
+  const h = (x: number, z: number): number => (inColumnBounds(x, z) ? terrain.height[x + z * SIZE_X]! : 0);
+  for (let z = c.z0 - 3; z <= c.z1 + 3; z++) for (let x = c.x0 - 3; x <= c.x1 + 3; x++) {
+    if (!inColumnBounds(x, z)) continue;
+    const here = h(x, z);
+    let top = here, low = here;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const o = h(x + dx, z + dz);
+      if (o > top) top = o;
+      if (o < low) low = o;
+    }
+    if (top === low) continue;
+    for (let y = here; y <= top; y++) {
+      const k = key(x, y, z);
+      if (world.blocks.has(k)) blocks.push(k);
+      if (world.floors.has(k)) floors.push(k);
+    }
+  }
+  return { blocks: Int32Array.from(blocks), floors: Int32Array.from(floors) };
+}
 
 /** One mesh of a result, packed at `at` bytes into the result's buffer (BYTES_PER_VERTEX a vertex). */
 export interface PackedPart {
@@ -119,6 +158,17 @@ export function buildJob(job: TileJob, terrain: Terrain, keep?: LandKeep, style 
     const sil = job.sil ? silhouetteOf(unpackStructures(job.structures), terrain) : null;
     const land = job.land ? farTerrain(chunk, terrain) : null;
     return { meshes: [sil, land], error: 0 };
+  }
+  if (job.kind === 'ground') {
+    const chunk = chunkAt(job.cx, job.cz);
+    // (The land reads the terrain, and of the town only whether a cell is built on.)
+    const plan = { terrain, world: { blocks: new Set(job.blocks), floors: new Set(job.floors) } } as unknown as ShapePlan;
+    const meshes: (MeshData | null)[] = [];
+    for (let n = 0; n < ROW_STRIPS; n++) {
+      const [z0, z1] = stripRows(chunk, n);
+      meshes.push(z0 > z1 ? null : terrainRows(chunk, plan, z0, z1));
+    }
+    return { meshes, error: 0 };
   }
   if (job.kind === 'vector') {
     const kept = keep?.get(job.key);
@@ -220,8 +270,26 @@ export function styleSnapshot(): [string, Record<string, StyleValue>][] {
   return allStyles().map((m) => [m.name, { ...m.values }]);
 }
 
+/** A worker's style values made those sent (styleSnapshot). True if any was another. */
+export function applyStyles(sent: readonly [string, Record<string, StyleValue>][]): boolean {
+  const live = new Map(allStyles().map((m) => [m.name, m.values] as const));
+  let changed = false;
+  for (const [name, values] of sent) {
+    const mine = live.get(name);
+    if (!mine) continue;
+    for (const k in values)
+      if (k in mine && mine[k] !== values[k]) {
+        setStyle(name, k, values[k]!);
+        changed = true;
+      }
+  }
+  return changed;
+}
+
 /** Buffers a worker keeps for reuse (the smallest few; the largest are let go). */
 const SPARE_KEEP = 8;
+/** (Platform 33) And bytes of them at most: eight of a big world's chunks were 16 MB a worker, at rest. */
+const SPARE_BYTES = 4 << 20;
 
 /** A worker's state and its answer to each message: a result (with the buffer to transfer) or nothing. */
 export function createTileHost(): { handle(msg: ToWorker): TileResult | null; terrain(): Terrain | null } {
@@ -246,28 +314,19 @@ export function createTileHost(): { handle(msg: ToWorker): TileResult | null; te
             terrain.height.set(msg.height.subarray(z * msg.w, (z + 1) * msg.w), at);
             terrain.material.set(msg.material.subarray(z * msg.w, (z + 1) * msg.w), at);
           }
+          // (Platform 33) Another terrain to what is kept by it (the river field).
+          terrain = { ...terrain };
           return null;
         }
-        case 'style': {
-          const live = new Map(allStyles().map((m) => [m.name, m.values] as const));
-          let changed = false;
-          for (const [name, values] of msg.values) {
-            const mine = live.get(name);
-            if (!mine) continue;
-            for (const k in values)
-              if (k in mine && mine[k] !== values[k]) {
-                setStyle(name, k, values[k]!);
-                changed = true;
-              }
-          }
-          if (changed) style++;
+        case 'style':
+          if (applyStyles(msg.values)) style++;
           return null;
-        }
         case 'recycle':
           // Smallest first; the largest let go when there are too many.
           spares.push(msg.buffer);
           spares.sort((a, b) => a.byteLength - b.byteLength);
           spares.length = Math.min(spares.length, SPARE_KEEP);
+          for (let i = 0, sum = 0; i < spares.length; i++) if ((sum += spares[i]!.byteLength) > SPARE_BYTES) spares.length = i;
           return null;
         case 'job': {
           if (!terrain) throw new Error('tile job before the terrain');

@@ -68,14 +68,20 @@ import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, ste
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
+import { ballAt, sidesOf } from './cull';
+import { GroundPatch, texelsOf } from './ground-patch';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { stillScene } from './still-scene';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
+import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
+import { withBakedNoise } from './shaders/baked-noise';
+import { PAGE_GROUND_UNIFORMS, withPageGround } from './shaders/page-ground';
+import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
@@ -83,7 +89,7 @@ import { coarseTile } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
-import { packStructures, partViews, type PackedPart, type PackedStructures } from './tiles/tile-build';
+import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
 import { TileWorkers, type Arrived } from './tiles/workers';
 import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
@@ -132,6 +138,10 @@ const FIT_AFTER_MS = 500;
 const FIT_MS = 1;
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
+/** (Platform 33) Columns round a changed height that its shade is looked for in (shaders/ground.ts: 2.45 toward the light). */
+const SHADE_REACH = 2.75;
+/** (Platform 33) Columns the opening's storm lifts the sea and what floats on it, at the most (./shaders/storm.ts). */
+const STORM_REACH = 8;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
 const FIRST_BUILD_MS = 8;
 /**
@@ -346,7 +356,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const idTex = sceneRT.textures[1]!;
   /** The town's shaders, writing whichever the town's target takes. */
   const townPass = (fragment: string): string => (packed ? packOutputs(fragment) : fragment);
-  const townFragment = townPass(surfaceFragment);
+  /** (Platform 33) The Empire's shaders read their noise from pictures worked out once (./lattice.ts). */
+  const bakedNoise = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const noisy = (fragment: string): string => (bakedNoise ? withBakedNoise(fragment) : fragment);
+  const overlayFragment = noisy(surfaceFragment);
+  /** (Platform 33) … and leave open grass and water to the page, which shades them once a pixel (shaders/page-ground.ts). */
+  const pageGround = bakedNoise;
+  const grounded = (fragment: string): string => (pageGround ? withPageGround(fragment) : fragment);
+  const pageFragment = grounded(noisy(compositeFragment));
+  const townFragment = townPass(grounded(overlayFragment));
   /** The half-resolution ink mask: made the first time a level uses it. */
   let inkRT: THREE.WebGLRenderTarget | null = null;
   const inkTarget = (): THREE.WebGLRenderTarget => {
@@ -368,7 +386,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // stays as it was.
   heightRT.depthTexture = new THREE.DepthTexture(groundSize, groundSize, Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT ? THREE.UnsignedShortType : THREE.UnsignedIntType);
   // The shade is soft, so it is baked at half the size: a quarter of the work each time it is redrawn.
-  const shadeRT = new THREE.WebGLRenderTarget(groundSize / 2, groundSize / 2, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
+  // (Platform 33) Two channels are written and read (contact, horizon): on the big chart it keeps no more, 8 MB of 16.
+  const wideMap = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const shadeRT = new THREE.WebGLRenderTarget(groundSize / 2, groundSize / 2, { type: THREE.UnsignedByteType, format: wideMap ? THREE.RGFormat : THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
 
   // ── data textures ────────────────────────────────────────────────────────
   const slots = new SlotTable();
@@ -402,7 +422,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // ── materials ────────────────────────────────────────────────────────────
   const v3 = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
   /** The Lights: the mist's field, shared by the composite and the over-the-page pass (setMist). */
+  const latticeUniforms = { tHash: { value: null as THREE.Texture | null }, tMistHash: { value: null as THREE.Texture | null } };
   const mistUniforms = {
+    ...latticeUniforms,
     tMist: { value: null as THREE.Texture | null },
     tMistOld: { value: null as THREE.Texture | null },
     uMistSize: { value: new THREE.Vector2(1, 1) },
@@ -562,7 +584,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { OVERLAY: 1 },
     vertexShader: surfaceVertex,
-    fragmentShader: surfaceFragment,
+    fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
     transparent: true,
     blending: THREE.CustomBlending,
@@ -601,7 +623,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { GHOST: 1 },
     vertexShader: surfaceVertex,
-    fragmentShader: surfaceFragment,
+    fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
     blending: THREE.NoBlending,
   });
@@ -686,12 +708,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uHaze: { value: new THREE.Vector4() },
     uHazeAt: { value: new THREE.Vector2(500, 1500) },
   };
+  if (pageGround) {
+    const page = compositeUniforms as Record<string, THREE.IUniform>, town = surfaceUniforms as Record<string, THREE.IUniform>;
+    for (const name of PAGE_GROUND_UNIFORMS) page[name] = town[name]!;
+    page.uInkFlat = town.uInk!;   // (The page's own uInk is the graded one.)
+  }
   const post = (defines: Record<string, number>): THREE.RawShaderMaterial =>
     new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       defines,
       vertexShader: screenVertex,
-      fragmentShader: compositeFragment,
+      fragmentShader: pageFragment,
       uniforms: compositeUniforms,
       depthTest: false,
       depthWrite: false,
@@ -710,6 +737,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const ch = maskChange(mask.size, mistNow.bytes, mask.bytes);
     return ch !== null && !ch.clear;
   };
+  /** (Platform 33) The mist's texture must go whole at its next upload: the card lost it (three sends only the rows marked). */
+  let mistWhole = false;
+  const mistSent = (): void => {
+    mistWhole = false;
+  };
   /** One frame of newly explored ground coming out of the mist: the shown g steps toward the field's. */
   const stepMistEase = (dt: number): void => {
     if (!mistEase || !mistTex || !mistNow) return;
@@ -718,6 +750,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const [x0, z0, x1, z1] = mistEase;
     let left = false;
     mistTex.clearUpdateRanges();
+    mistTex.onUpdate = mistSent;
     for (let z = z0; z < z1; z++) {
       let moved = false;
       for (let x = x0; x < x1; x++) {
@@ -727,7 +760,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         moved = true;
         if (shown[o] !== want[o]) left = true;
       }
-      if (moved) mistTex.addUpdateRange((z * n + x0) * 4, (x1 - x0) * 4);
+      if (moved && !mistWhole) mistTex.addUpdateRange((z * n + x0) * 4, (x1 - x0) * 4);
     }
     mistTex.needsUpdate = true;
     if (!left) mistEase = null;
@@ -780,7 +813,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { INK_ONLY: 1 },
     vertexShader: screenVertex,
-    fragmentShader: compositeFragment,
+    fragmentShader: pageFragment,
     uniforms: inkUniforms,
     depthTest: false,
     depthWrite: false,
@@ -799,7 +832,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     glslVersion: THREE.GLSL3,
     defines: { GHOST: 1 },
     vertexShader: screenVertex,
-    fragmentShader: compositeFragment,
+    fragmentShader: pageFragment,
     uniforms: ghostUniforms,
     depthTest: false,
     depthWrite: false,
@@ -829,6 +862,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // Made the first time someone flies; the builder never compiles them. Each is its builder twin with
   // PERSP defined, so the builder's own shaders are not changed by a single token.
   const skyUniforms = {
+    ...latticeUniforms,
     uPaper: paperUniforms.uPaper,
     uInk: paperUniforms.uInk,
     uSeaWash: v3(),
@@ -880,7 +914,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       movers: twin(moverMaterial, undefined, { NEAR_FADE: 1 }),
       cap: twin(capMaterial, undefined, { NEAR_FADE: 1 }),
       overlay: twin(overlayMaterial),
-      sky: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader: townPass(skyFragment), uniforms: skyUniforms, depthTest: false, depthWrite: false }),
+      sky: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader: townPass(noisy(skyFragment)), uniforms: skyUniforms, depthTest: false, depthWrite: false }),
       composite: twin(compositeMaterial),
       ink: twin(inkMaterial, inkUniforms),
     };
@@ -898,6 +932,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // ── scenes ───────────────────────────────────────────────────────────────
   const screenGeometry = new THREE.BufferGeometry();
   screenGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const lattice = bakedNoise ? createLattice(renderer, screenVertex, screenGeometry) : null;
+  if (lattice) {
+    latticeUniforms.tHash.value = lattice.hash;
+    latticeUniforms.tMistHash.value = lattice.mist;
+  }
   const screenMesh = (material: THREE.Material): THREE.Mesh => {
     const m = new THREE.Mesh(screenGeometry, material);
     m.frustumCulled = false;
@@ -928,9 +967,136 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   mapCamera.lookAt(SIZE_X / 2, 0, SIZE_Z / 2);
   mapCamera.updateMatrixWorld(true);
   let groundStale = true;
+  /** (Platform 33) Where the grounding picture is out of date (./ground-patch.ts); null on the Free island: always drawn whole. */
+  const patch = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT ? new GroundPatch(groundMap().x0, groundMap().z0, groundMap().size) : null;
+  /** The boxes (x0, z0, x1, z1) each grounded slot's things filled in the picture last. */
+  const slotGrounds = new Map<number, [number, number, number, number]>();
+  if (patch) slots.touched = new Set();
   /** (Platform 31) Geometry changed since the grounding picture was last drawn (drawn at once, or soon at an eye). */
   let groundDue = false;
   let groundAge = 0;
+  /** (Platform 33) A big world's pools draw only what the eye sees of them (./cull.ts). The Free island is drawn whole, as ever. */
+  const culling = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const viewProjection = new THREE.Matrix4(), sides = new Float64Array(16);
+  /** (Platform 33) Points the camera the height pass is culled by at a rectangle of the world (null: all of it). */
+  const aimMap = (r: readonly [number, number, number, number] | null): void => {
+    mapCamera.left = r ? r[0] - SIZE_X / 2 : -mapReach;
+    mapCamera.right = r ? r[2] - SIZE_X / 2 : mapReach;
+    mapCamera.top = r ? SIZE_Z / 2 - r[1] : mapReach;
+    mapCamera.bottom = r ? SIZE_Z / 2 - r[3] : -mapReach;
+    mapCamera.updateProjectionMatrix();
+  };
+  /**
+   * (Platform 33) Marks where the grounding picture is out of date: the pools shown or hidden since it was drawn, what came
+   * and went in the others, and what a grounded slot moved, where it stood and where it stands.
+   */
+  const findGrounds = (patch: GroundPatch): void => {
+    const touched = slots.touched!;
+    for (const p of allPools) {
+      const pool = p.pool, changes = pool.changes;
+      if (!changes) continue;
+      const now = p.mesh.visible, was = p.grounds;
+      if (!now && !was) {
+        if (changes.length > 0) pool.changes = [];
+        continue;
+      }
+      if (was && !now) patch.mark(...was);
+      if (now && !was) patch.mark(pool.min[0], pool.min[2], pool.max[0], pool.max[2]);
+      if (changes.length > 0) {
+        for (const c of changes) {
+          if (c.slot > 0) touched.add(c.slot);
+          else patch.markBall(c.x, c.z, c.r);
+        }
+        pool.changes = [];
+      }
+      if (!now) p.grounds = null;
+      else if (!was) p.grounds = [pool.min[0], pool.min[2], pool.max[0], pool.max[2]];
+      else {
+        was[0] = Math.min(was[0], pool.min[0]);
+        was[1] = Math.min(was[1], pool.min[2]);
+        was[2] = Math.max(was[2], pool.max[0]);
+        was[3] = Math.max(was[3], pool.max[2]);
+      }
+    }
+    if (touched.size === 0) return;
+    for (const s of touched) {
+      const b = slotGrounds.get(s);
+      if (!b) continue;
+      patch.mark(...b);
+      slotGrounds.delete(s);
+    }
+    for (const p of allPools) {
+      if (!p.pool.changes || p.pool.slotted === 0 || !p.mesh.visible) continue;
+      for (const e of p.pool.inOrder()) {
+        if (e.slot === 0 || !touched.has(e.slot) || !ballAt(e, slots.data, ball)) continue;
+        const b = slotGrounds.get(e.slot), x0 = ball[0]! - ball[3]!, z0 = ball[2]! - ball[3]!, x1 = ball[0]! + ball[3]!, z1 = ball[2]! + ball[3]!;
+        patch.mark(x0, z0, x1, z1);
+        slotGrounds.set(e.slot, b ? [Math.min(b[0], x0), Math.min(b[1], z0), Math.max(b[2], x1), Math.max(b[3], z1)] : [x0, z0, x1, z1]);
+      }
+    }
+    touched.clear();
+  };
+  const ball = new Float64Array(4);
+  /**
+   * (Platform 33) The heights' target without its colour, on the big chart: it was written as nothing and read by nobody,
+   * and took 16 MB of the card. Its framebuffer keeps the depth alone (three always makes a colour). Once made, and
+   * again when the page's context comes back.
+   */
+  let heightsBare = false;
+  const toHeights = (): void => {
+    renderer.setRenderTarget(heightRT);
+    if (heightsBare || !wideMap) return;
+    heightsBare = true;
+    const gl = renderer.getContext();
+    const colour = (renderer.properties.get(heightRT.texture) as { __webglTexture?: WebGLTexture }).__webglTexture;
+    if (!colour) return;
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.deleteTexture(colour);
+    else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colour, 0);
+  };
+  /** Draws the grounding pictures (the heights, then the shade baked from them): whole, or (Platform 33) only where they are out of date. */
+  const drawGround = (): void => {
+    const shown = moverPools.map((p) => p.mesh.visible);
+    paperMesh.visible = false;
+    for (const p of moverPools) p.mesh.visible = false;
+    for (const c of moverCaps) c.visible = false;
+    if (patch) findGrounds(patch);
+    const parts = patch ? patch.take() : null;
+    scene.overrideMaterial = heightMaterial;
+    if (parts) {
+      // (Platform 33) Only where something changed: those texels of the heights cleared and drawn again with the pools
+      // that reach them, and the shade again there and as far round as a height is looked for (shaders/ground.ts).
+      const { x0, z0, size } = groundMap();
+      heightRT.scissorTest = shadeRT.scissorTest = true;
+      for (const r of parts) {
+        heightRT.scissor.set(...texelsOf(r, x0, z0, size, groundSize, 0));
+        aimMap(r);
+        sidesOf(viewProjection.multiplyMatrices(mapCamera.projectionMatrix, mapCamera.matrixWorldInverse).elements, sides);
+        for (const p of allPools) p.see(sides, slots.data);
+        toHeights();
+        renderer.clear(true, true, false);
+        renderer.render(scene, mapCamera);
+        for (const p of allPools) p.whole();
+      }
+      scene.overrideMaterial = null;
+      for (const r of parts) {
+        shadeRT.scissor.set(...texelsOf(r, x0, z0, size, groundSize / 2, SHADE_REACH));
+        renderer.setRenderTarget(shadeRT);
+        renderer.render(shadeScene, postCamera);
+      }
+      heightRT.scissorTest = shadeRT.scissorTest = false;
+    } else {
+      if (patch) aimMap(null);
+      toHeights();
+      renderer.clear(true, true, false);
+      renderer.render(scene, mapCamera);
+      scene.overrideMaterial = null;
+      renderer.setRenderTarget(shadeRT);
+      renderer.render(shadeScene, postCamera);
+    }
+    paperMesh.visible = true;
+    moverPools.forEach((p, i) => (p.mesh.visible = shown[i]!));
+  };
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAMERA_NEAR, CAMERA_FAR);
   camera.matrixAutoUpdate = false;
@@ -940,8 +1106,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // (Platform 25) The pools keep their own buffers on the card (./poolmesh.ts): a pool grown is copied there on the card,
   // not sent whole again. Given back if the context is lost and restored: each pool sends what it holds once more.
   const poolGl = renderer.getContext() as WebGL2RenderingContext;
+  // (Platform 33) A big world's chunks and tiles are kept on the card alone (./card-pool.ts), and made again from the town
+  // if the context is lost (`fillAgain`). What moves (life's own meshes) cannot be: those pools keep theirs in the page.
+  const alone = SIZE_X > MAP_DEFAULT || SIZE_Z > MAP_DEFAULT;
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
-    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null);
+    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone && cull);
+    if (patch && material !== moverMaterial) p.pool.changes = [];
     scene.add(p.mesh);
     overlayScene.add(p.overlay);
     return p;
@@ -956,7 +1126,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const haze = addPool(false, moverMaterial);
   const moverPools = [movers, haze];
   const moverCaps = moverPools.map((p) => {
-    const caps = p.addView(capMaterial);
+    const caps = p.addView(capMaterial, 'cut');
     caps.renderOrder = 1;
     scene.add(caps);
     return caps;
@@ -978,6 +1148,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
   canvas.addEventListener('webglcontextrestored', () => {
     for (const p of allPools) p.restored();
+    if (patch) patch.all = true;
+    heightsBare = false;
+    lattice?.bake();
+    // (Platform 33) What goes up in parts goes whole once more: the slots, the mist, the chart's tiles.
+    slotWhole = slots.dirty = true;
+    if (mistTex) {
+      mistWhole = true;
+      mistTex.onUpdate = mistSent;
+      mistTex.clearUpdateRanges();
+      mistTex.needsUpdate = true;
+    }
+    worldMap?.pass.restored();
+    if (alone) fillAgain();
   });
   // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
   // drawn as a silhouette in pools of their own, made when first needed. The Free island is never streamed.
@@ -1366,6 +1549,30 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     partOutputs.clear();
     spawnOutputs.clear();
   };
+  /**
+   * (Platform 33) The card lost the chunks' and tiles' vertices, which only it held (./card-pool.ts): all of them made
+   * again from the town as it is. Structures keep their lifts, as in a style change.
+   */
+  const fillAgain = (): void => {
+    for (const list of [finePools, coarsePools, vecPools, blockPools]) for (const p of list) p?.pool.release();
+    for (const k of tree.keys) tiles.drop(k);
+    jobAt.fill(0);
+    silDrawn.fill(NaN);
+    landDrawn.fill(NaN);
+    if (arriving) {
+      const k = chunkKey(arriving.chunk);
+      arriving = null;
+      if (full.delete(k)) countFull(k, -1);
+    }
+    for (const l of layers.values()) setAnchors(l.anchors, {});
+    layers.clear();
+    for (const d of structures.values()) d.hash = NaN;
+    drawing.clear();
+    tileStates++;
+    if (!shape) return;
+    syncShape(shape);
+    rebuildLayout();
+  };
   /** True if a style value that geometry depends on changed since the meshes were built. */
   const styleChanged = (): boolean => {
     if (styleVersion() === seenStyle) return false;
@@ -1398,6 +1605,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   const stepStructure = (s: Structure, next: ShapePlan, until: number): boolean | null => {
     if (!streaming) return buildStructure(s, next);
+    // (Platform 33) Drawn off this thread already: only put in place.
+    const got = pieces?.take(s);
+    if (got) {
+      drawing.delete(s.id);
+      if (got.ms > HEAVY_MS) kept.add(s.id);
+      return putStructure(s, got, got.packed);
+    }
     const { generators, parts } = registries!;
     let job = drawing.get(s.id);
     if (!job || job.hash !== s.hash) drawing.set(s.id, (job = { hash: s.hash, it: generators.steps(s, next, parts), ms: 0 }));
@@ -1429,16 +1643,33 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (job.ms > HEAVY_MS) kept.add(s.id);
     return putStructure(s, job.out, p.value);
   };
+  /** (Platform 33) Who draws pieces off this thread, if anybody. */
+  let pieces: PieceMaker | null = null;
+  /** Whether a piece is to be waited for: somebody else is at it (one begun here is finished here). */
+  const waitsFor = (s: Structure): boolean => pieces !== null && !(drawing.get(s.id)?.hash === s.hash) && pieces.ask(s) === 'waits';
+  /**
+   * stepWithin over structures (`of`: the one an id stands for now, or undefined: nothing to draw), those being drawn off
+   * this thread left for a later frame while the rest go on.
+   */
+  const stepPieces = (ids: readonly StructureId[], of: (id: StructureId) => Structure | undefined, step: (id: StructureId, until: number) => boolean, ms: number): StructureId[] => {
+    if (!pieces || ms === Infinity) return stepWithin(ids, step, ms);
+    const now: StructureId[] = [], later: StructureId[] = [];
+    for (const id of ids) {
+      const s = of(id);
+      (s && waitsFor(s) ? later : now).push(id);
+    }
+    return now.length > 0 ? [...stepWithin(now, step, ms), ...later] : later;
+  };
   /** Puts a structure's new drawing in its chunk's pool; true if any of its anchor frames moved (or it is new). */
-  const putStructure = (s: Structure, out: GenOutput, packed?: Packed): boolean => {
+  const putStructure = (s: Structure, out: Pick<GenOutput, 'anchors'> & Partial<GenOutput>, packed?: Packed): boolean => {
     const old = structures.get(s.id);
     spent.structures++;
-    spent.vertices += out.mesh.position.length / 3;
+    spent.vertices += packed ? packed.count : out.mesh!.position.length / 3;
     const chunk = structureChunk(s);
     if (old && old.chunk !== chunk) chunkPools.get(old.chunk)!.pool.remove(`s:${s.id}`);
     const pool = chunkPools.get(chunk)!.pool;
     if (packed) pool.putPacked(`s:${s.id}`, s.hash, packed, old?.slot ?? 0);
-    else pool.put(`s:${s.id}`, s.hash, out.mesh, old?.slot ?? 0);
+    else pool.put(`s:${s.id}`, s.hash, out.mesh!, old?.slot ?? 0);
     const moved = !old || !sameAnchors(old.anchors, out.anchors);
     setAnchors(old?.anchors, out.anchors);
     if (old) {
@@ -1510,7 +1741,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const queue = oldestFirst(pending, [...changed.keys()]);
     // (Platform 23) On a big world, in what is left of the frame (./frame-work.ts): none, render() gets to it.
     const spreadMs = spread === true && budget ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
-    pending = new Set(spreadMs > 0 ? stepWithin(queue, (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
+    pending = new Set(spreadMs > 0 ? stepPieces(queue, (id) => changed.get(id), (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
     for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     // (Tiles 1) The start and an edit draw the chunks' silhouettes now, as before; a spread sync (a far district worked
     // out while she sails, Platform 23) and the coarse tiles mark what changed stale: each keeps drawing until its
@@ -1869,12 +2100,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (L === 0) return finePools[pageOf(x, y)] === null;
     return poolsOf(L)[placeOf(L, x, y)] === null;
   };
+  /** (Platform 33) Results whose buffers go back to their workers once the pools that took from them have synced (./card-pool.ts). */
+  const spentResults: Arrived[] = [];
+  const giveBack = (r: Arrived): void => {
+    if (alone) spentResults.push(r);
+    else builders?.recycle(r);
+  };
   /** (Tiles 2) Lets a parked silhouette go (its buffer back to its worker). */
   const unpark = (i: number): void => {
     const pk = parked.get(i);
     if (!pk) return;
     parked.delete(i);
-    builders?.recycle(pk.r);
+    giveBack(pk.r);
   };
   /**
    * (Tiles 2) A frame of the workers' side: what came back put in place within the frame's upload share (UPLOAD_MS,
@@ -1894,6 +2131,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const r = b.done.shift()!;
       const job = jobs.get(r.id);
       jobs.delete(r.id);
+      // (Platform 33) A coming chunk's land: kept until the chunk is put in place (stepArrival).
+      if (!job) {
+        const l = [...lands.values()].find((x) => x.id === r.id);
+        if (l) {
+          l.r = r;
+          continue;
+        }
+      }
       if (job?.park) {
         const i = job.idx;
         if (parkAt[i] === r.id && !r.failed) {
@@ -1904,13 +2149,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           continue;
         }
         if (parkAt[i] === r.id) parkAt[i] = 0;
-        b.recycle(r);
+        giveBack(r);
         continue;
       }
       if (!job || jobAt[job.idx] !== r.id) {
         // Cancelled (built here meanwhile, taken down, let go): the cut asks again if it still wants it.
         tileCount.dropped++;
-        b.recycle(r);
+        giveBack(r);
         continue;
       }
       jobAt[job.idx] = 0;
@@ -1923,7 +2168,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       bytes += applyResult(job, r);
       any = true;
-      b.recycle(r);
+      giveBack(r);
     }
     // The page pools a result went into are packed tight only once the results have stopped coming for a while (each
     // fit makes the pool's arrays again: done after every result, a page's pool was made again twice an upload).
@@ -2055,9 +2300,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     let strips: number | null = null;
     if (terrain && !layers.has(wholeId)) {
       strips = terrain.hash(chunk, next);
-      const rows = Math.ceil((chunk.z1 - chunk.z0 + 1) / ROW_STRIPS);
       for (let n = 0; n < ROW_STRIPS; n++) {
-        const z0 = chunk.z0 + n * rows, z1 = Math.min(chunk.z1, z0 + rows - 1);
+        const [z0, z1] = stripRows(chunk, n);
         tasks.push(() => {
           if (layers.has(wholeId) || z0 > z1) return;
           const id = `l:terrain#${n}:${k}`;
@@ -2074,11 +2318,75 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     tasks.push(() => syncLayers(chunk, shape ?? next));
     arriving = { chunk, tasks, queue: toBuild(k), terrain: strips };
   };
+  /**
+   * (Platform 33) The land of chunks about to come in, built ahead by the tile workers (tiles/tile-build.ts 'ground'), by
+   * chunk index: the job out for it or its result, and the terrain layer's hash it is of.
+   */
+  const lands = new Map<number, { id: number; hash: number; r: Arrived | null }>();
+  /** Asked for ahead of the chunk being brought in: as many as the workers build while one is put in place. */
+  const LANDS_AHEAD = 4;
+  const dropLand = (i: number): void => {
+    const l = lands.get(i);
+    if (l?.r) giveBack(l.r);
+    lands.delete(i);
+  };
+  /** Asks for a chunk's land (`hash`: the terrain layer's, now). False if no worker takes it. */
+  const askLand = (chunk: Chunk, hash: number, next: ShapePlan): boolean => {
+    const i = ci(chunk), l = lands.get(i), b = builders;
+    if (l && l.hash === hash) return true;
+    if (!b || b.free() === 0) return false;
+    dropLand(i);
+    syncBuilders(b, next);
+    const id = nextJob++;
+    if (!b.post({ kind: 'ground', id, cx: chunk.cx, cz: chunk.cz, ...builtAt(chunk, next.terrain, next.world), structures: NO_STRUCTURES })) return false;
+    lands.set(i, { id, hash, r: null });
+    return true;
+  };
+  /** A chunk's land as `hash` has it: its result, 'waits' while a worker is at it (or none is free yet), or null: build it here. */
+  const landFor = (chunk: Chunk, hash: number): Arrived | 'waits' | null => {
+    if (!builders || !shape) return null;
+    const l = lands.get(ci(chunk));
+    if (l?.r && l.hash === hash) return l.r.failed ? null : l.r;
+    if (!l || l.hash !== hash) askLand(chunk, hash, shape);
+    return 'waits';
+  };
+  /** Asks for the land of the chunks next to come in, nearest first, and lets go what is no longer coming. */
+  const askLands = (enter: readonly Chunk[], next: ShapePlan): void => {
+    if (!builders || !registries!.generators.layers().includes(terrainLayer)) return;
+    for (const i of lands.keys()) {
+      if ((arriving && ci(arriving.chunk) === i) || enter.some((c, n) => n < LANDS_AHEAD * 2 && ci(c) === i)) continue;
+      dropLand(i);
+    }
+    for (let n = 0, asked = 0; n < enter.length && asked < LANDS_AHEAD; n++) {
+      const c = enter[n]!, k = chunkKey(c);
+      if (full.has(k) || layers.has(`l:terrain:${k}`)) continue;
+      asked++;
+      // (Its pieces too, all of them: they are drawn a district at a time.)
+      if (pieces) for (const s of byChunk.get(k) ?? []) if (structures.get(s.id)?.hash !== s.hash) waitsFor(s);
+      if (!askLand(c, terrainLayer.hash(c, next), next)) return;
+    }
+  };
   /** Builds the arriving chunk within the budget; true when it is whole (shown, its anchors in, its silhouette freed). */
   const stepArrival = (next: ShapePlan, budgetMs: number): boolean => {
     const a = arriving!;
     const k = chunkKey(a.chunk);
     const t0 = performance.now();
+    // (Platform 33) Its land from a worker, all its strips at once; waited for unless the chunk must be there now.
+    if (a.terrain !== null && a.tasks.length > ROW_STRIPS) {
+      const land = landFor(a.chunk, a.terrain);
+      if (land === 'waits' && budgetMs !== Infinity) return false;
+      if (land !== 'waits' && land !== null) {
+        const pool = chunkPools.get(k)!.pool;
+        land.parts.forEach((part, n) => {
+          if (!part || layers.has(`l:terrain:${k}`)) return;
+          const id = `l:terrain#${n}:${k}`;
+          pool.putPacked(id, 0, packedOf(land.buffer, part), 0);
+          layers.set(id, { hash: 0, anchors: {} });
+        });
+        dropLand(ci(a.chunk));
+        a.tasks = a.tasks.slice(ROW_STRIPS);
+      }
+    }
     if (a.tasks.length > 0) {
       a.tasks = buildWithin(a.tasks, (task) => task(), budgetMs);
       if (a.tasks.length > 0 || performance.now() - t0 >= budgetMs) return false;
@@ -2089,7 +2397,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Platform 16) A big one may take a few frames (stepStructure keeps a heavy one built, as this did).
       return stepStructure(s, next, until) !== null;
     };
-    a.queue = stepWithin(a.queue, build, budgetMs - (performance.now() - t0));
+    const toDraw = (id: StructureId): Structure | undefined => {
+      const s = next.structures.get(id);
+      return s && structureChunk(s) === k && structures.get(id)?.hash !== s.hash ? s : undefined;
+    };
+    a.queue = stepPieces(a.queue, toDraw, build, budgetMs - (performance.now() - t0));
     if (a.queue.length > 0) return false;
     a.queue = toBuild(k);
     if (a.queue.length > 0) return false;
@@ -2142,6 +2454,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   const chunkOfAnchor = (ix: ItemIndex, at: Anchor | null): string | null =>
     !at ? null : 'socket' in at ? chunkOfSocket(ix, at.socket) : 'cell' in at ? chunkKeyOf(keyX(at.cell), keyZ(at.cell)) : chunkOfSocket(ix, at.from);
+  /** (Platform 33) The chunk a line's other end stands in, if another: a line follows whichever of its ends moved. */
+  const otherChunk = (ix: ItemIndex, at: Anchor | null): string | null => {
+    if (!at || !('to' in at)) return null;
+    const c = chunkOfSocket(ix, at.to);
+    return c === chunkOfSocket(ix, at.from) ? null : c;
+  };
   const inChunk = (ix: ItemIndex, c: string): InChunk => {
     let e = ix.by.get(c);
     if (!e) ix.by.set(c, (e = { props: [], actors: [], sockets: [] }));
@@ -2154,12 +2472,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (c) inChunk(ix, c).sockets.push(so.id);
     }
     for (const p of d.props) {
-      const c = chunkOfAnchor(ix, p.at);
+      const c = chunkOfAnchor(ix, p.at), o = otherChunk(ix, p.at);
       if (c) inChunk(ix, c).props.push(p);
+      if (o) inChunk(ix, o).props.push(p);
     }
     for (const ac of d.actors) {
-      const c = chunkOfAnchor(ix, ac.at);
+      const c = chunkOfAnchor(ix, ac.at), o = otherChunk(ix, ac.at);
       if (c) inChunk(ix, c).actors.push(ac);
+      if (o) inChunk(ix, o).actors.push(ac);
     }
   };
   const itemsIn = (k: string): InChunk | undefined => {
@@ -2187,8 +2507,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         goneSockets.add(so.id);
       }
       for (const it of [...d.props, ...d.actors]) {
-        const c = chunkOfAnchor(ix, it.at);
+        const c = chunkOfAnchor(ix, it.at), o = otherChunk(ix, it.at);
         if (c) touched.add(c);
+        if (o) touched.add(o);
         goneItems.add(it);
       }
     }
@@ -2324,6 +2645,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame. (Platform 25)
     // While the map gives way over a place not built, LAND_MS.
     const landing = charting && nearMissing;
+    askLands(plan.enter, next);
     const streamMs = landing ? landShare.budget(t0) : streamShare.budget(t0);
     let i = 0;
     while (performance.now() - t0 < streamMs) {
@@ -2464,6 +2786,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         entry.handle = itemHandle(item.id, entry);
         items.set(item.id, (it = entry));
       }
+      if (only && it.out !== out) partOutputs.delete(it.out);
       it.out = out;
       const hash = item.hash * 31 + Math.round(span * 1000);
       const same = it.hash === hash && sameKeys(it.base, base);
@@ -2864,6 +3187,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       drawSeen();
       rebuildMs += performance.now() - t0;
       lastSpent = { ...spent };
+    },
+    setPieces(maker) {
+      pieces = maker;
     },
     setGhost(ghost: Ghost | null) {
       clearGhost();
@@ -3270,32 +3596,44 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const spreadFrom = performance.now();
         const plan = shape;
         let moved = false;
+        const movedIn = new Set<string>();
+        const toDraw = (id: StructureId): Structure | undefined => {
+          const s = plan.structures.get(id), d = structures.get(id);
+          return s && (d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s)))) ? s : undefined;
+        };
         pending = new Set(
-          stepWithin(
+          stepPieces(
             [...pending],
+            toDraw,
             (id, until) => {
-              const s = plan.structures.get(id);
-              const d = structures.get(id);
+              const s = toDraw(id);
               // Gone, or already drawn as it is now: dropped. (Platform 14d: a big world's new big piece is built.)
               // (14e: a near district's new piece is built while its chunk is shown whole.)
               // (Platform 16: a big one over a few frames, kept first in the queue until whole.)
-              if (!s || !(d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s))))) return true;
+              if (!s) return true;
               const m = stepStructure(s, plan, until);
               if (m === null) return false;
               moved = m || moved;
+              if (m) movedIn.add(structureChunk(s));
               return true;
             },
             rebuildMs,
           ),
         );
-        rebuildLayout();
         // Output that leans on its neighbours can move an anchor with the cells unchanged: the props follow.
-        if (moved && dressing) syncDressing(dressing, true);
+        // (Platform 33) On a big world, those in the pieces' own chunks: every socket and prop of the world was gone
+        // through again each frame a piece came up (10 to 40 ms, most frames of sailing).
+        if (streaming) followChunks([...movedIn]);
+        else {
+          rebuildLayout();
+          if (moved && dressing) syncDressing(dressing, true);
+        }
         spreadMs = performance.now() - spreadFrom;
       }
       if (streaming && shape) {
         const t = performance.now();
         streamStep(shape);
+        pieces?.step();
         spreadMs += performance.now() - t;
       }
       busy = false;
@@ -3394,6 +3732,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         groundBare = bare;
         heightMaterial.uniforms.uBare!.value = bare;
         groundStale = true;
+        if (patch) patch.all = true;
       }
 
       const pu = paperUniforms;
@@ -3610,6 +3949,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (p !== movers && p !== haze) rebuilt ||= changed;
         overlay ||= p.overlay.visible;
       }
+      if (spentResults.length > 0) for (const r of spentResults.splice(0)) builders?.recycle(r);
       su.uGround.value = LOOK.ground;
       // A warm tint (dusk) multiplies blue water toward grey. The sea is drawn with less red and green
       // by the same measure, so after the tint it is still blue: deeper, a little violet, not grey.
@@ -3713,6 +4053,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // (Sea 26) The helm's small chart, from the same painting, when it was asked for. (Platform 28: drawn in a
         // corner of the page's own buffer when this frame's picture will cover it all after: the 3D view, no map.)
         chartWin?.step(renderer, wm.pass, flatPass === null && (lens !== null || flatFade(mapSw.k) <= 0));
+        mark('chart');
       }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(mapSw.k);
@@ -3740,6 +4081,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (mapStill) {
         drawCalls = 0;
         triangles = 0;
+        mark('end');
         return;
       }
       if (!flatOnly) {
@@ -3749,24 +4091,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         slots.moved = false;
         slots.urgent = false;
         groundAge = 0;
-        const shown = moverPools.map((p) => p.mesh.visible);
-        paperMesh.visible = false;
-        for (const p of moverPools) p.mesh.visible = false;
-        for (const c of moverCaps) c.visible = false;
-        scene.overrideMaterial = heightMaterial;
-        renderer.setRenderTarget(heightRT);
-        renderer.clear(true, true, false);
-        renderer.render(scene, mapCamera);
-        scene.overrideMaterial = null;
-        paperMesh.visible = true;
-        moverPools.forEach((p, i) => (p.mesh.visible = shown[i]!));
-        renderer.setRenderTarget(shadeRT);
-        renderer.render(shadeScene, postCamera);
+        drawGround();
         mark('ground');
       }
-      moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0));
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
+      // (Platform 33) From here the pools draw only what this eye sees (./cull.ts); the grounding picture above is of everything.
+      if (culling) {
+        sidesOf(viewProjection.multiplyMatrices(eyeCamera.projectionMatrix, eyeCamera.matrixWorldInverse).elements, sides);
+        const lifted = seaStorm() ? STORM_REACH : 0;
+        for (const p of allPools) p.see(sides, slots.data, lifted);
+      }
+      moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0 && (!culling || moverPools[i]!.cutSeen > 0)));
       const depthBuffer = renderer.state.buffers.depth;
       const reversed = lens !== null && revz;
       const target = lens ? eyeTarget() : town;
@@ -3808,12 +4144,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (reversed) depthBuffer.setReversed(false);
         mark('overlay');
       }
+      if (culling) for (const p of allPools) p.whole();
       if (ghostKeys.length > 0 && !lens) {
         renderer.setRenderTarget(ghostTarget());
         renderer.clear(true, true, false);
         renderer.render(ghostScene, camera);
         renderer.setRenderTarget(null);
         renderer.render(ghostPostScene, postCamera);
+        mark('ghost');
       }
       }
       if (flatPass) {
@@ -3822,6 +4160,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (mapMarks) renderer.render(mapMarks.scene, mapMarks.camera);
         mark('flat');
       }
+      mark('end');
       drawCalls = renderer.info.render.calls;
       triangles = renderer.info.render.triangles;
     },
@@ -3944,6 +4283,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       slotTex.dispose();
       windTex.dispose();
       noiseTex.dispose();
+      lattice?.dispose();
       screenGeometry.dispose();
       seaDepthTex?.dispose();
       for (const m of [surfaceMaterial, bareMaterial, moverMaterial, capMaterial, overlayMaterial, paperMaterial, compositeMaterial, inkMaterial, heightMaterial, shadeMaterial, ghostMaterial, ghostComposite]) m.dispose();
@@ -4205,8 +4545,39 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return false;
   }
 
+  /**
+   * (Platform 33) The card's own time by pass, over the game's own frames (tools/frame-stutter.mjs --gpu): a timer query
+   * from each mark to the next, nothing waited for. `gpuTimes` holds the finished frames' passes (ms); null while off.
+   */
+  let gpuTimes: Record<string, number>[] | null = null;
+  let gpuFrame: Record<string, number> | null = null;
+  let gpuQuery: WebGLQuery | null = null;
+  const gpuWaiting: { q: WebGLQuery; name: string; into: Record<string, number>; last: boolean }[] = [];
+  function markGpu(name: string | null): void {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number } | null;
+    if (!ext || !gpuTimes) return;
+    if (name === null) {
+      while (gpuWaiting.length && gl.getQueryParameter(gpuWaiting[0]!.q, gl.QUERY_RESULT_AVAILABLE)) {
+        const w = gpuWaiting.shift()!;
+        w.into[w.name] = (w.into[w.name] ?? 0) + (gl.getQueryParameter(w.q, gl.QUERY_RESULT) as number) / 1e6;
+        gl.deleteQuery(w.q);
+        if (w.last) gpuTimes.push(w.into);
+      }
+      gpuFrame = {};
+    } else if (gpuQuery && gpuFrame) {
+      gl.endQuery(ext.TIME_ELAPSED_EXT);
+      gpuWaiting.push({ q: gpuQuery, name, into: gpuFrame, last: name === 'end' });
+      gpuQuery = null;
+    }
+    if (name !== 'end' && gpuWaiting.length < 200) {
+      gpuQuery = gl.createQuery();
+      if (gpuQuery) gl.beginQuery(ext.TIME_ELAPSED_EXT, gpuQuery);
+    }
+  }
   function mark(name: string | null): void {
-    if (!profile) return;
+    if (gpuTimes) markGpu(name);
+    if (!profile || name === 'end') return;
     const gl = renderer.getContext();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const now = performance.now();
@@ -4234,6 +4605,23 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const got = profile;
     profile = on ? {} : null;
     return got;
+  };
+  (view as TownView & { profileGpu(on: boolean): Record<string, number>[] | null }).profileGpu = (on) => {
+    const got = gpuTimes;
+    gpuTimes = on ? [] : null;
+    if (!on) gpuQuery = null;
+    return got;
+  };
+  /** (Platform 33, tools) The pools of the scene by kind, to see what is drawn and what it weighs. */
+  (view as TownView & { debugPools(): [string, PoolMesh][] }).debugPools = () => [['dynamic', dynamic], ['movers', movers], ['haze', haze], ...[...chunkPools].map(([k, p]): [string, PoolMesh] => [`chunk ${k}`, p])];
+  /** (Platform 33, tools) The grounding picture drawn again now, whole or where it is out of date; its shade's texels. */
+  (view as TownView & { debugGround(whole: boolean, read?: boolean): Uint8Array | null }).debugGround = (whole, read = true) => {
+    if (whole && patch) patch.all = true;
+    drawGround();
+    if (!read) return null;
+    const out = new Uint8Array(shadeRT.width * shadeRT.height * (wideMap ? 2 : 4));
+    renderer.readRenderTargetPixels(shadeRT, 0, 0, shadeRT.width, shadeRT.height, out);
+    return out;
   };
   (view as TownView & { profilePasses(frames: number, signals: Signals): Record<string, number> }).profilePasses = (frames, signals) => {
     profile = {};

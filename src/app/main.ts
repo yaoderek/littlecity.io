@@ -83,6 +83,7 @@ import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './anal
 import { phoneSized, setLifeLow } from '@/life/quality';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
+import { createTownWorker } from './town-worker';
 import { createMusic } from './music';
 import { hearGesturesEarly } from '@/life/sound/gesture';
 import { browserLibrary } from './library';
@@ -931,6 +932,9 @@ const PHONE_DRESS_NEAR = 80, PHONE_SHAPE_NEAR = 120;
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
 if (lightsBoot && mineNow) {
   const mine = mineNow;
+  // (Platform 33) What may wait is worked out, and drawn, off this thread (./town-work.ts).
+  const helper = createTownWorker((id) => game.districtOf(id));
+  view.setPieces?.(helper?.pieces ?? null);
   // (Platform 31) The far districts worked out after the start are only those that can be seen (src/app/seeable.ts).
   const seeable = L!.seeableDistricts(survey || !lightsRun ? null : lightsRun.field, () => performance.now());
   setDressFocus({
@@ -938,6 +942,7 @@ if (lightsBoot && mineNow) {
     wantedVersion: () => seeable.version(),
     // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
     lazyShapes: true,
+    worker: () => helper?.districts ?? null,
     soon: () => view.expecting?.() ?? null,
     ...(phoneEmpire ? { shapeNear: PHONE_SHAPE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.

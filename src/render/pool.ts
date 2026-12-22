@@ -37,12 +37,26 @@ export interface PoolEntry {
   beams: boolean;
   /** Holds other vertices, which the page's own pass draws. */
   solid: boolean;
+  /** (Platform 33) A ball round its vertices as they were made (its slot moves it: ./cull.ts): the middle and the radius. */
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
+/** (Platform 33) A ball something fills or filled, in the space of its slot (0: the world's). */
+export interface Change {
+  slot: number;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
 }
 
 /** A dirty span of vertices: [start, end). */
 export type Span = [start: number, end: number];
 
-const MIN_CAPACITY = 1536;
+export const MIN_CAPACITY = 1536;
 /** (Platform 25) The most spans of changes a pool keeps for the card (a span is one upload call). */
 const MAX_SPANS = 32;
 
@@ -75,8 +89,16 @@ export class VertexPool {
    */
   slotted = 0;
 
-  private dirty: Span[] = [];
-  private slotDirty: Span[] = [];
+  /**
+   * (Platform 33) What came, went or changed slot since the view last looked (./ground-patch.ts), each as the ball it is or
+   * was in its slot's own space, for a view that asks (`changes` set to a list); null: nobody asks.
+   */
+  changes: Change[] | null = null;
+  /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
+  protected order: PoolEntry[] | null = null;
+
+  protected dirty: Span[] = [];
+  protected slotDirty: Span[] = [];
   /**
    * (Platform 25) Set by a view that keeps its own buffers on the card (./poolmesh.ts given a context): moving vertices
    * then says how they moved (`plan`) instead of marking them to be sent again.
@@ -94,31 +116,11 @@ export class VertexPool {
 
   /** Adds or replaces an entry. The entry keeps its slot unless one is given. */
   put(key: string, hash: number, mesh: MeshData, slot?: number): PoolEntry {
-    const old = this.entries.get(key);
-    const keepSlot = slot ?? old?.slot ?? 0;
-    this.edits++;
-    if (old) {
-      this.retire(old);
-      if (old.slot !== 0) this.slotted--;
-      this.entries.delete(key); // before reserve(), so a compaction reclaims its range
-    }
     const n = mesh.position.length / 3;
-    this.reserve(n);
-    const offset = this.count;
+    const [offset, keepSlot] = this.admit(key, n, slot);
     const mist = pack(this, offset, mesh, keepSlot);
-    const beams = mist > 0, solid = mist < n;
-    this.count += n;
-    const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid };
-    this.entries.set(key, entry);
-    if (keepSlot !== 0) this.slotted++;
-    if (beams) this.beamEntries++;
-    if (solid) this.solidEntries++;
-    if (n > 0) {
-      this.mark(this.dirty, offset, offset + n);
-      this.mark(this.slotDirty, offset, offset + n);
-      growBounds(this, mesh.position);
-    }
-    return entry;
+    const { min, max } = boundsOf(mesh.position);
+    return this.enter(key, hash, offset, n, keepSlot, mist, min, max);
   }
 
   /**
@@ -126,38 +128,70 @@ export class VertexPool {
    * world's wonder of a million vertices goes in without the one long frame of packing it.
    */
   putPacked(key: string, hash: number, packed: Packed, slot?: number): PoolEntry {
+    const n = packed.count;
+    const [offset, keepSlot] = this.admit(key, n, slot);
+    this.position.set(packed.position, offset * 3);
+    this.normal.set(packed.normal, offset * 4);
+    this.color.set(packed.color, offset * 4);
+    this.ink.set(packed.ink, offset * 2);
+    this.slot.fill(keepSlot, offset, offset + n);
+    return this.enter(key, hash, offset, n, keepSlot, packed.mist, packed.min, packed.max);
+  }
+
+  /** Makes way for `n` vertices of an entry (the version it replaces retired): where they go, and its slot. */
+  protected admit(key: string, n: number, slot?: number): [offset: number, slot: number] {
     const old = this.entries.get(key);
     const keepSlot = slot ?? old?.slot ?? 0;
     this.edits++;
     if (old) {
       this.retire(old);
       if (old.slot !== 0) this.slotted--;
-      this.entries.delete(key);
+      this.entries.delete(key); // before reserve(), so a compaction reclaims its range
+      this.order = null;
     }
-    const n = packed.count;
     this.reserve(n);
-    const offset = this.count;
-    this.position.set(packed.position, offset * 3);
-    this.normal.set(packed.normal, offset * 4);
-    this.color.set(packed.color, offset * 4);
-    this.ink.set(packed.ink, offset * 2);
-    this.slot.fill(keepSlot, offset, offset + n);
-    const beams = packed.mist > 0, solid = packed.mist < n;
+    return [this.count, keepSlot];
+  }
+
+  /** Notes an entry whose `n` vertices are in place at `offset` (the end), `mist` of them the overlay pass's. */
+  protected enter(key: string, hash: number, offset: number, n: number, slot: number, mist: number, min: Triple, max: Triple): PoolEntry {
+    const beams = mist > 0, solid = mist < n;
     this.count += n;
-    const entry: PoolEntry = { key, hash, offset, count: n, slot: keepSlot, beams, solid };
+    const entry: PoolEntry = { key, hash, offset, count: n, slot, beams, solid, x: 0, y: 0, z: 0, r: 0 };
     this.entries.set(key, entry);
-    if (keepSlot !== 0) this.slotted++;
+    this.order = null;
+    if (slot !== 0) this.slotted++;
     if (beams) this.beamEntries++;
     if (solid) this.solidEntries++;
     if (n > 0) {
       this.mark(this.dirty, offset, offset + n);
       this.mark(this.slotDirty, offset, offset + n);
-      for (let a = 0; a < 3; a++) {
-        if (packed.min[a]! < this.min[a]!) this.min[a] = packed.min[a]!;
-        if (packed.max[a]! > this.max[a]!) this.max[a] = packed.max[a]!;
-      }
+      this.growTo(entry, min, max);
     }
     return entry;
+  }
+
+  /** The pool's bounds grown to hold an entry's, and the entry's ball from them. */
+  protected growTo(e: PoolEntry, lo: Triple, hi: Triple): void {
+    const { min, max } = this;
+    for (let a = 0; a < 3; a++) {
+      if (lo[a]! < min[a]!) min[a] = lo[a]!;
+      if (hi[a]! > max[a]!) max[a] = hi[a]!;
+    }
+    e.x = (lo[0] + hi[0]) / 2;
+    e.y = (lo[1] + hi[1]) / 2;
+    e.z = (lo[2] + hi[2]) / 2;
+    e.r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
+    this.note(e);
+  }
+  protected note(e: PoolEntry): void {
+    if (e.count > 0) this.changes?.push({ slot: e.slot, x: e.x, y: e.y, z: e.z, r: e.r });
+  }
+
+  /** (Platform 33) The entries in the order their vertices lie in the arrays (the same list until one comes, goes or is made again). */
+  inOrder(): readonly PoolEntry[] {
+    // (Compacting and fitting move entries but never past one another.)
+    return (this.order ??= [...this.entries.values()].sort((a, b) => a.offset - b.offset));
   }
 
   remove(key: string): boolean {
@@ -167,6 +201,7 @@ export class VertexPool {
     this.retire(old);
     if (old.slot !== 0) this.slotted--;
     this.entries.delete(key);
+    this.order = null;
     this.maybeCompact();
     return true;
   }
@@ -176,7 +211,9 @@ export class VertexPool {
     if (entry.slot === slot) return;
     this.edits++;
     if (this.entries.get(entry.key) === entry) this.slotted += (slot !== 0 ? 1 : 0) - (entry.slot !== 0 ? 1 : 0);
+    this.note(entry);
     entry.slot = slot;
+    this.note(entry);
     this.slot.fill(slot, entry.offset, entry.offset + entry.count);
     this.mark(this.slotDirty, entry.offset, entry.offset + entry.count);
   }
@@ -281,7 +318,9 @@ export class VertexPool {
   }
 
   clear(): void {
+    if (this.changes) for (const e of this.entries.values()) this.note(e);
     this.entries.clear();
+    this.order = null;
     this.slotted = 0;
     this.count = 0;
     this.garbage = 0;
@@ -415,7 +454,8 @@ export class VertexPool {
     this.planned = true;
   }
 
-  private retire(e: PoolEntry): void {
+  protected retire(e: PoolEntry): void {
+    this.note(e);
     if (e.count > 0) {
       this.position.fill(0, e.offset * 3, (e.offset + e.count) * 3);
       this.mark(this.dirty, e.offset, e.offset + e.count);
@@ -425,12 +465,12 @@ export class VertexPool {
     if (e.solid) this.solidEntries--;
   }
 
-  private maybeCompact(): void {
+  protected maybeCompact(): void {
     if (this.garbage > 4096 && this.garbage > this.count * 0.4) this.compact();
   }
 
   /** Makes room for `n` more vertices, reclaiming retired ranges before growing. */
-  private reserve(n: number): void {
+  protected reserve(n: number): void {
     if (this.count + n <= this.capacity) {
       this.maybeCompact();
       return;
@@ -455,7 +495,7 @@ export class VertexPool {
     this.keepPlace();
   }
 
-  private mark(list: Span[], start: number, end: number): void {
+  protected mark(list: Span[], start: number, end: number): void {
     for (const s of list) {
       if (start <= s[1] && end >= s[0]) {
         s[0] = Math.min(s[0], start);
@@ -482,17 +522,21 @@ export class VertexPool {
   }
 }
 
-function growBounds(pool: VertexPool, p: Float32Array): void {
-  const { min, max } = pool;
+export type Triple = readonly [number, number, number];
+
+/** The bounds of a mesh's vertices. */
+export function boundsOf(p: Float32Array): { min: Triple; max: Triple } {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   for (let i = 0; i < p.length; i += 3) {
     const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!;
-    if (x < min[0]) min[0] = x;
-    if (x > max[0]) max[0] = x;
-    if (y < min[1]) min[1] = y;
-    if (y > max[1]) max[1] = y;
-    if (z < min[2]) min[2] = z;
-    if (z > max[2]) max[2] = z;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
   }
+  return { min: [x0, y0, z0], max: [x1, y1, z1] };
 }
 
 /** True if a mesh holds beam or mist vertices, which the overlay pass draws. */

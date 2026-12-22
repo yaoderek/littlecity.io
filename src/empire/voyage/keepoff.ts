@@ -29,7 +29,7 @@
 // Headings are the helm's degrees (0 toward −z); `s` is columns along her lane.
 
 import { directionOf, headingOf, HULL_GAP, overlapOf, turnFrom, type HullBox, type Solid } from './sailing';
-import { depthIn, nearestClear, SOLID_TOL } from './solid';
+import { depthIn, lasting, nearestClear, SOLID_TOL, squaresWith, type Shaped } from './solid';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
 /** A way as drawn: where along it (its yaw, radians, bow +Z), and its length. */
@@ -75,15 +75,21 @@ const LAY_ON = 12;
  * not, 0 not looked at yet. Filled in as searches come to its cells, kept while the solid is the same (a new solid
  * when anything is built), so a second way laid on the same water looks at nothing twice.
  */
-const grids = new WeakMap<Solid, Map<number, Int8Array>>();
-function gridOf(solid: Solid, cells: number, B: number): Int8Array {
+const grids = new WeakMap<Solid, Map<number, Grid>>();
+function gridOf(solid: Solid, cells: number, B: number): Grid {
   let byB = grids.get(solid);
   if (!byB) grids.set(solid, (byB = new Map()));
   const k = Math.round(B * 1000) * 100_000 + cells;
   let g = byB.get(k);
-  if (!g) byB.set(k, (g = new Int8Array(cells * cells)));
+  if (!g) byB.set(k, (g = []));
   return g;
 }
+/**
+ * (Platform 33) The grid in pages of 64 × 64 cells, each made when a search first comes to it: whole, it was 4 MB for the
+ * big world's sea, made again for every ship at every new solid, and a search looks at a few thousand cells.
+ */
+type Grid = (Int8Array | undefined)[];
+const PAGE_BITS = 6, PAGE_MASK = (1 << PAGE_BITS) - 1;
 
 /** A way laid again round what is solid. */
 export interface LaidWay {
@@ -142,18 +148,30 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
   // The search's grid: half a column, each cell open where her beam's width (and a little) lies clear any way round.
   const W = Math.ceil(size / G);
   const grid = gridOf(solid, W, B);
+  const over = overs.get(solid);
+  const gridUnder = over ? gridOf(over.under, W, B) : grid;
+  /** The cell's water reaches into no hull laid over the sea: it is as the sea under them is (a column is within one of a hull's rectangle's reach). */
+  const apart = (x: number, z: number): boolean => {
+    for (const h of over!.hulls) {
+      const r = (Math.hypot(h.long, h.beam) + Math.SQRT2 * B) / 2 + 2;
+      if (Math.abs(h.x - x) <= r && Math.abs(h.z - z) <= r) return false;
+    }
+    return true;
+  };
   const open = (x: number, z: number): boolean => depthIn(solid, { x, z, heading: 0, long: B, beam: B }) <= SOLID_TOL && depthIn(solid, { x, z, heading: 45, long: B, beam: B }) <= SOLID_TOL;
   const cellOf = (x: number, z: number): number => {
     const cx = Math.floor(x / G), cz = Math.floor(z / G);
     return cx < 0 || cz < 0 || cx >= W || cz >= W ? -1 : cx + cz * W;
   };
   const mid = (i: number): { x: number; z: number } => ({ x: ((i % W) + 0.5) * G, z: (Math.floor(i / W) + 0.5) * G });
+  const across = (W >> PAGE_BITS) + 1;
   const wet = (i: number): boolean => {
-    if (!grid[i]) {
-      const m = mid(i);
-      grid[i] = open(m.x, m.z) ? 1 : 2;
-    }
-    return grid[i] === 1;
+    const cx = i % W, cz = Math.floor(i / W);
+    const mx = (cx + 0.5) * G, mz = (cz + 0.5) * G;
+    const page = ((over && apart(mx, mz) ? gridUnder : grid)[(cx >> PAGE_BITS) + (cz >> PAGE_BITS) * across] ??= new Int8Array(1 << (2 * PAGE_BITS)));
+    const at = (cx & PAGE_MASK) + ((cz & PAGE_MASK) << PAGE_BITS);
+    if (!page[at]) page[at] = open(mx, mz) ? 1 : 2;
+    return page[at] === 1;
   };
   /**
    * By open water from `a` to the first of `goals` the search meets, pulled straight: its points (ending on that goal)
@@ -193,7 +211,8 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
       }
       const ci = cost.get(i)!;
       const cx = i % W, cz = Math.floor(i / W);
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+      for (let d = 0; d < 8; d++) {
+        const dx = STEP_X[d]!, dz = STEP_Z[d]!;
         const nx = cx + dx, nz = cz + dz;
         if (nx < cx0 || nz < cz0 || nx > cx1 || nz > cz1) continue;
         const j = nx + nz * W;
@@ -403,6 +422,9 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
   return { points: way1, walled };
 }
 
+/** A step to each cell beside one: straight, then corner to corner. */
+const STEP_X = [1, -1, 0, 0, 1, 1, -1, -1], STEP_Z = [0, 0, 1, -1, 1, -1, 1, -1];
+
 /** A queue of cells, the cheapest first (a binary heap). */
 class Heap {
   private ids: number[] = [];
@@ -411,20 +433,22 @@ class Heap {
     return this.ids.length;
   }
   push(id: number, key: number): void {
-    const [ids, keys] = [this.ids, this.keys];
+    const ids = this.ids, keys = this.keys;
     let i = ids.length;
     ids.push(id);
     keys.push(key);
     while (i > 0) {
       const p = (i - 1) >> 1;
       if (keys[p]! <= key) break;
-      [ids[i], keys[i]] = [ids[p]!, keys[p]!];
+      ids[i] = ids[p]!;
+      keys[i] = keys[p]!;
       i = p;
     }
-    [ids[i], keys[i]] = [id, key];
+    ids[i] = id;
+    keys[i] = key;
   }
   pop(): number {
-    const [ids, keys] = [this.ids, this.keys];
+    const ids = this.ids, keys = this.keys;
     const top = ids[0]!;
     const id = ids.pop()!, key = keys.pop()!;
     if (ids.length > 0) {
@@ -432,13 +456,18 @@ class Heap {
       for (;;) {
         const l = 2 * i + 1, r = l + 1;
         let m = i, mk = key;
-        if (l < ids.length && keys[l]! < mk) [m, mk] = [l, keys[l]!];
+        if (l < ids.length && keys[l]! < mk) {
+          m = l;
+          mk = keys[l]!;
+        }
         if (r < ids.length && keys[r]! < mk) m = r;
         if (m === i) break;
-        [ids[i], keys[i]] = [ids[m]!, keys[m]!];
+        ids[i] = ids[m]!;
+        keys[i] = keys[m]!;
         i = m;
       }
-      [ids[i], keys[i]] = [id, key];
+      ids[i] = id;
+      keys[i] = key;
     }
     return top;
   }
@@ -615,14 +644,26 @@ function comeClear(from: { x: number; z: number; heading: number }, pts: readonl
 export function withHulls(solid: Solid, hulls: readonly HullBox[]): Solid {
   if (!hulls.length) return solid;
   const cols = new Set<number>();
+  const at: [number, number][] = [];
   for (const h of hulls) {
     const r = Math.hypot(h.long, h.beam) / 2;
     for (let cz = Math.floor(h.z - r); cz <= Math.floor(h.z + r); cz++)
       for (let cx = Math.floor(h.x - r); cx <= Math.floor(h.x + r); cx++)
-        if (overlapOf(h, { x: cx + 0.5, z: cz + 0.5, heading: 0, long: 1, beam: 1 }) > SOLID_TOL) cols.add(cx * 65536 + cz);
+        if (overlapOf(h, { x: cx + 0.5, z: cz + 0.5, heading: 0, long: 1, beam: 1 }) > SOLID_TOL) {
+          cols.add(cx * 65536 + cz);
+          at.push([cx, cz]);
+        }
   }
-  return (x, z) => solid(x, z) || cols.has(Math.floor(x) * 65536 + Math.floor(z));
+  const out: Solid = (x, z) => solid(x, z) || cols.has(Math.floor(x) * 65536 + Math.floor(z));
+  // (Platform 33) Away from the hulls it is `solid`, whose looks are kept: a new Solid each time looked at the same sea
+  // again for every way laid.
+  const squares = squaresWith(solid, at);
+  if (!squares) return out;
+  if (!(solid as Solid & Partial<Shaped>).cells) overs.set(out, { under: solid, hulls });
+  return lasting(out, squares);
 }
+/** What a solid of `withHulls` lies over, and the hulls in it. */
+const overs = new WeakMap<Solid, { under: Solid; hulls: readonly HullBox[] }>();
 
 /**
  * (Sea 19d) Which point of a laid way she steers for, from `i` (the one she made for last): past each she has come

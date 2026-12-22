@@ -10,7 +10,9 @@ import { VertexPool } from '../pool';
 import { farTerrain, silhouetteOf } from '../stream';
 import { coarseTile } from './coarse';
 import { vectorTile } from './vector';
-import { createTileHost, packStructures, partViews, styleSnapshot, unpackStructures, type TileJob, type TileResult } from './tile-build';
+import { terrainRows } from '@/gen/terrain/terrain.gen';
+import type { ShapePlan } from '@/resolve/plan';
+import { builtAt, createTileHost, packStructures, partViews, stripRows, styleSnapshot, unpackStructures, type TileJob, type TileResult } from './tile-build';
 import { changedRect, poolSize } from './workers';
 
 /** A rough land of terraces, rock, sand and sea (as stream.test.ts's far land test). */
@@ -91,6 +93,29 @@ describe('a tile built by a worker', () => {
       expectSame(r, 0, silhouetteOf(mine, t));
       expectSame(r, 1, farTerrain(c, t));
     }
+  });
+
+  test("a chunk's land in its strips is byte for byte what the main thread packs, with what is built on it", () => {
+    setMapSize(64);
+    const t = rough(3);
+    const host = hostWith(t);
+    // A town scattered over the steps of the ground: pieces on it, against its banks and hanging above, and floors.
+    const blocks = new Map<number, unknown>(), floors = new Map<number, unknown>();
+    for (let i = 0; i < 900; i++) {
+      const x = Math.floor(rand(5, i, 'x') * 64), z = Math.floor(rand(5, i, 'z') * 64), h = t.height[columnIndex(x, z)]!;
+      (rand(5, i, 'f') < 0.2 ? floors : blocks).set(key(x, h + Math.floor(rand(5, i, 'y') * 3), z), {});
+    }
+    const world = { blocks, floors } as unknown as ShapePlan['world'];
+    const plan = { terrain: t, world } as unknown as ShapePlan;
+    let squared = 0;
+    for (const c of allChunks().filter((c) => (c.cx + 2 * c.cz) % 5 === 0)) {
+      const r = host.handle({ t: 'job', job: { kind: 'ground', id: 1, cx: c.cx, cz: c.cz, ...builtAt(c, t, world), structures: packStructures([]) } })!;
+      const bare = host.handle({ t: 'job', job: { kind: 'ground', id: 2, cx: c.cx, cz: c.cz, blocks: new Int32Array(0), floors: new Int32Array(0), structures: packStructures([]) } })!;
+      r.parts.forEach((_, n) => expectSame(r, n, terrainRows(c, plan, ...stripRows(c, n))));
+      if (r.parts.some((p, n) => p!.count !== bare.parts[n]!.count)) squared++;
+    }
+    // (The town does change the land it stands on: what is sent of it matters.)
+    expect(squared).toBeGreaterThan(2);
   });
 
   test('a coarse page and a block are what coarseTile packs, with its error', () => {

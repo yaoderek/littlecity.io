@@ -19,6 +19,7 @@
 // as it spreads (revealOf, below; the view blends the field before and after it on the card).
 
 import { SLOTS, slotBox } from '@/world/big/chart';
+import { bakedNoise, MIST_CELLS } from './shaders/baked-noise';
 
 /** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
 export const SEEN_SOFT = 2;
@@ -61,6 +62,8 @@ export const EDGE_IN = -0.75;
 export const EDGE_OUT = 0.95;
 export const EDGE_WOBBLE = 0.22;
 export const EDGE_ROUND = 1.1;
+/** (Platform 33) Columns outside the light's edge from which the bank is all one: nothing in the shaders tells further from it. */
+export const MIST_WHOLE = 5.5;
 /** Columns over which the old field softened the light's edge (kept for the spread's reach). */
 const CLEAR_SOFT = 3;
 /** Columns the lamplight spills out into the mist. */
@@ -620,8 +623,12 @@ uniform float uSeaLamp;
 // Columns from the border of the clear land at the last point mistAt read (negative inside, the drift in it).
 float gMistEdge;
 float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
+#ifdef BAKED_NOISE
+${bakedNoise('mistN', 'tMistHash', MIST_CELLS)}
+#else
 float mistN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mistH(i), mistH(i + vec2(1.0, 0.0)), f.x), mix(mistH(i + vec2(0.0, 1.0)), mistH(i + vec2(1.0, 1.0)), f.x), f.y); }
+#endif
 // The edge's distance read between column middles (signed columns, inside negative).
 // 1 while a sea is told. Nothing told: no dark, the picture as it always was.
 float seaOn(){ return step(0.5, uSeaHeavy.y); }
@@ -729,12 +736,20 @@ float mistWonder(vec3 wp, vec2 eye, float fogY){
   return inside * mix(${WONDER_SIGHT.near.toFixed(2)}, ${WONDER_SIGHT.far.toFixed(2)}, smoothstep(40.0, ${WONDER_SIGHT.reach.toFixed(1)}, d))
     * (1.0 - smoothstep(${(WONDER_SIGHT.reach - WONDER_SIGHT.fade).toFixed(1)}, ${WONDER_SIGHT.reach.toFixed(1)}, d));
 }
+// (Platform 33) How far a point is from the nearest ship's clearing (columns; negative inside it, before its billows).
+float mistLampAway(vec2 xz){
+  float d = 99.0;
+  for (int i = 0; i < ${MAX_LAMPS}; i++) if (uMistLamps[i].w > 0.5) d = min(d, length(xz - uMistLamps[i].xy) - uMistLamps[i].z);
+  return d;
+}
 float mistLampSeen(vec2 xz){
   float s = 0.0;
+  if (mistLampAway(xz) > 1.4) return s;
+  float b = mistBillow(xz * 1.3 + 4.0) * 1.3;
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
     vec4 L = uMistLamps[i];
     if (L.w < 0.5) continue;
-    float d = length(xz - L.xy) + mistBillow(xz * 1.3 + 4.0) * 1.3;
+    float d = length(xz - L.xy) + b;
     s = max(s, 1.0 - smoothstep(L.z - 3.0, L.z, d));
   }
   return s;
@@ -746,7 +761,7 @@ float gMistGlint;
 // the first column outside the build border so the border reads at a glance. \`lamps\`: the ships' clearings
 // (mistLampSeen, or 0). The light's own clearing is the caller's (1 - lit).
 float mistCover(vec2 xz, float seen, float night, float water, float lamps){
-  float s = smoothstep(0.1, 0.9, seen + mistBillow(xz * 0.8 + 11.0) * 0.15 * min(1.0, seen * 5.0));
+  float s = seen > 0.0 ? smoothstep(0.1, 0.9, seen + mistBillow(xz * 0.8 + 11.0) * 0.15 * min(1.0, seen * 5.0)) : 0.0;
   s = max(s, lamps);
   // (Fog thickens the veil, over land and water.)
   float veil = mix(mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), ${VEIL_WATER.toFixed(2)}, water) + 0.22 * uMistSky.z;
@@ -861,11 +876,25 @@ vec3 mistToneBehind(vec2 xz, float mott){
   gMistEdge = e; gSeaEdge = se; gSeaPool = sp; gSeaSeen = ss; gMistGlint = gl; gSeaAt = sa;
   return c;
 }
+// (Platform 33) The cloud lies whole over a point: nothing near it is lit, seen or passed by a ship, so nothing of what
+// stands there shows but a breath of its light and dark. (Told before mistAt, so that what it hides need not be drawn.)
+bool mistWhole(vec2 xz){
+  vec2 mu = xz * uMistSize.y;
+  vec2 outside = max(-mu, mu - 1.0);
+  if (max(outside.x, outside.y) > 0.0) return true;
+  vec4 m = texture(tMist, mu);
+  if (m.r < ${((128 + MIST_WHOLE * EDGE_SCALE) / 255).toFixed(4)} || m.g > 0.02) return false;
+  if (uMistReveal.w != 0.0 && texture(tMistOld, mu).r < ${((128 + MIST_WHOLE * EDGE_SCALE) / 255).toFixed(4)}) return false;
+  return mistLampAway(xz) > 1.4;
+}
 vec4 mistAt(vec2 xz){
   vec2 mu = xz * uMistSize.y;
   vec2 cuv = clamp(mu, 0.0, 1.0);
   vec4 m = texture(tMist, cuv);
-  float d = mistRound(tMist, xz);
+  // (Platform 33: far from the light's edge nothing reads how far, only which side: one look at the field, not eight.)
+  float d = mistFar(tMist, xz);
+  bool far = uMistReveal.w == 0.0 && (d > ${MIST_WHOLE.toFixed(1)} || d < -3.5);
+  if (!far) d = mistRound(tMist, xz);
   gMistGlint = 0.0;
   if (uMistReveal.w != 0.0) {
     float r = length(xz - uMistReveal.xy);
@@ -883,7 +912,7 @@ vec4 mistAt(vec2 xz){
   }
   vec2 outside = max(-mu, mu - 1.0);
   if (max(outside.x, outside.y) > 0.0) { m = vec4(0.0); d = 8.0; }
-  gMistEdge = d + mistBillow(xz) * ${EDGE_WOBBLE.toFixed(3)};
+  gMistEdge = far ? d : d + mistBillow(xz) * ${EDGE_WOBBLE.toFixed(3)};
   gSeaEdge = seaEdge(xz);
   gSeaPool = seaPool(xz);
   gSeaAt = xz;
