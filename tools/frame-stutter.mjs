@@ -35,10 +35,11 @@
 // (Platform 33) --suite: the game's scenes on the real card (it draws), at 2560 × 1440 and ×1 as Derek plays, one line a
 // scene: frame median, p95, p99, worst, frames late (over one refresh) and over 25 ms, JS a frame by part of the frame
 // (src/app/main.ts census) and by life system, the card's ms by pass (the view's profileGpu, timer queries), draw calls,
-// triangles, uploads and garbage a frame. --quality 0 (the sharpest) unless given; a frame counts as late over 20 ms (the
+// triangles, uploads and garbage a frame. `own` is the frames' JS in the main thread's own time (a Chrome trace), without
+// the time other programs had the processor: the number to compare on a Mac that others share. --quality 0 (the sharpest) unless given; a frame counts as late over 20 ms (the
 // headless clock jitters round 16.7).
 //   tools/turn.sh gpu node tools/frame-stutter.mjs --suite --dist <dir> [--scenes still,pan,build,sail,turn,fight,kraken,
-//        iron,storm,survey,map] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8]
+//        iron,storm,survey,map] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8] [--profile dir] [--alloc 30]
 //   (--more: the parts, systems and passes in full.)
 
 import { spawn } from 'node:child_process';
@@ -617,6 +618,7 @@ async function runSuite(browser, name, dpr) {
     await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
     await cdp.send('Profiler.start');
   }
+  if (flags.alloc) await cdp.send('HeapProfiler.startSampling', { samplingInterval: 32768, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   const ms = Number(flags.seconds ?? 8) * 1000;
   await page.evaluate((gpu) => {
     const f = window.__fs;
@@ -626,7 +628,10 @@ async function runSuite(browser, name, dpr) {
     f.on = true;
     if (gpu) window.__lc.view.profileGpu?.(true);
   }, flags.gpu !== '0');
+  // (The frames' JS in the thread's own time: what it ran, not what it waited while other programs had the processor.)
+  const trace = await startTrace(cdp);
   const note = await scene.run(page, ms);
+  const own = (await trace.stop()).raf.map((g) => g.cpu);
   const got = await page.evaluate(() => {
     const f = window.__fs;
     f.on = false;
@@ -637,6 +642,11 @@ async function runSuite(browser, name, dpr) {
     const { profile } = await cdp.send('Profiler.stop');
     fs.mkdirSync(path.resolve(String(flags.profile)), { recursive: true });
     fs.writeFileSync(path.join(path.resolve(String(flags.profile)), `${flags.label ?? 'now'}-${name}.cpuprofile`), JSON.stringify(profile));
+  }
+  if (flags.alloc) {
+    const a = allocTop((await cdp.send('HeapProfiler.stopSampling')).profile, got.frames.length);
+    const line = (list) => list.slice(0, Number(flags.alloc) || 30).map(([k, kb]) => `${(kb / Math.max(1, got.frames.length)).toFixed(0)} ${k}`).join(', ');
+    console.log(`[${flags.label ?? 'now'}] ${name} garbage and all, ${a.kbPerFrame} KB a frame\n    by itself: ${line(a.self)}\n    with callees: ${line(a.incl)}`);
   }
   await ctx.close();
   const fr = got.frames, gaps = fr.map((f) => f.gap), js = fr.map((f) => f.js), n = Math.max(1, fr.length);
@@ -669,6 +679,7 @@ async function runSuite(browser, name, dpr) {
     scene: name, dpr, cpu: Number(flags.cpu ?? 1), quality: got.quality, frames: fr.length,
     frame: { p50: pct(gaps, 0.5), p95: pct(gaps, 0.95), p99: pct(gaps, 0.99), max: Math.max(0, ...gaps), late: gaps.filter((x) => x > 20).length, over25: gaps.filter((x) => x > OVER).length },
     js: { p50: pct(js, 0.5), p95: pct(js, 0.95), p99: pct(js, 0.99), max: Math.max(0, ...js) },
+    own: { p50: pct(own, 0.5), p95: pct(own, 0.95), p99: pct(own, 0.99), max: Math.max(0, ...own), over12: own.filter((x) => x > 12).length },
     gpu: { p50: pct(total, 0.5), p95: pct(total, 0.95), max: Math.max(0, ...total), n: total.length, passes },
     draws: pct(fr.map((f) => f.draws), 0.5), trisK: Math.round((pct(fr.map((f) => f.tris), 0.5) ?? 0) / 1000),
     upKB: fr.reduce((a, f) => a + f.upBytes + f.texBytes, 0) / n / 1024,
@@ -677,7 +688,7 @@ async function runSuite(browser, name, dpr) {
   };
   console.log(
     `[${flags.label ?? 'now'}] ${name.padEnd(7)}${dpr !== 1 ? ` ×${dpr}` : ''}${flags.cpu ? ` cpu/${flags.cpu}` : ''} ${String(fr.length).padStart(4)} fr | frame ${f1(r.frame.p50)} p95 ${f1(r.frame.p95)} p99 ${f1(r.frame.p99)} max ${f1(r.frame.max)} late ${r.frame.late} >25 ${r.frame.over25}` +
-      ` | js ${f1(r.js.p50)} p95 ${f1(r.js.p95)} p99 ${f1(r.js.p99)} max ${f1(r.js.max)} | card ${f1(r.gpu.p50)} p95 ${f1(r.gpu.p95)} (${passes.map(([k, v]) => `${k} ${f1(v)}`).join(', ')})` +
+      ` | js ${f1(r.js.p50)} p95 ${f1(r.js.p95)} p99 ${f1(r.js.p99)} max ${f1(r.js.max)} | own ${f1(r.own.p50)} p95 ${f1(r.own.p95)} p99 ${f1(r.own.p99)} max ${f1(r.own.max)} >12 ${r.own.over12} | card ${f1(r.gpu.p50)} p95 ${f1(r.gpu.p95)} (${passes.map(([k, v]) => `${k} ${f1(v)}`).join(', ')})` +
       ` | ${r.draws} draws ${r.trisK}k tris | up ${r.upKB.toFixed(0)} KB, garbage ${r.allocKB === null ? '-' : r.allocKB.toFixed(0)} KB${note ? ` | ${note}` : ''}${errors.length ? ` | ERRORS ${errors.length}: ${errors[0]}` : ''}`,
   );
   if (flags.more) {
