@@ -5,12 +5,14 @@
 //                it; the rules take her at its eye.
 //   rough water  (./rough-sea/rough-sea.rules.ts `roughAt`) her way slower (ROUGH.slow at the worst), and the seas yaw
 //                her bow about (CARRY.yaw degrees a second at the worst, two uneven beats), so her helm is heavier.
+//   a wonder's fight  (Fighting 25: ../../fighting/wonder-fights) its wave or its current carries her (`push`).
 // Moved only where her hull fits and lies no deeper in another hull than she does now (Sea 14), as the deck's set is.
 
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { deepestIn, HULL_GAP, hullFits, hullOf as craftHull, type Boat, type HullBox } from '@/empire/voyage/sailing';
 import type { Voyage } from '@/empire/voyage/voyage';
+import wonderFights from '../../fighting/wonder-fights/wonder-fights.rules';
 import roughSea, { ROUGH } from './rough-sea/rough-sea.rules';
 import whirlpool from './whirlpool/whirlpool.rules';
 
@@ -47,7 +49,8 @@ export function carryHer(empire: Empire, voyage: Voyage, dt: number, clock: numb
   if (rough > 0.01) heading += (Math.sin(clock * 0.71) * 0.7 + Math.sin(clock * 1.37 + 1.3) * 0.3) * CARRY.yaw * rough * dt;
   if (flow) heading += flow.turn * dt;
   heading = ((heading % 360) + 360) % 360;
-  const nx = flow ? b.x + flow.vx * dt : b.x, nz = flow ? b.z + flow.vz * dt : b.z;
+  const push = contentOf(empire, wonderFights)?.push;
+  const nx = b.x + ((flow?.vx ?? 0) + (push?.x ?? 0)) * dt, nz = b.z + ((flow?.vz ?? 0) + (push?.z ?? 0)) * dt;
   if (nx === b.x && nz === b.z && heading === b.heading) return out;
   const [hl, hb] = craftHull(voyage.craft.kind);
   const at = (x: number, z: number, h: number): HullBox => ({ x, z, heading: h, long: hl + 2 * HULL_GAP, beam: hb + 2 * HULL_GAP });

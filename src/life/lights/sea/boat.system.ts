@@ -51,6 +51,7 @@ import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { waveSwellOf } from '../fighting/wonder-fights/swell';
 import { roughHere } from './hostile/rough-sea/swell';
 import dolphins from './met/dolphins/dolphins.rules';
 import { Fx } from './acts/gun.show';
@@ -675,8 +676,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const sink = rigOf(st.stage).sink ?? 0, under = sink * sink;
   // (Slice 05b) An upgrade's moment kicks her hull (../ships/dress.ts).
   const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
-  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
-  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) - 0.3 * Math.min(1, sink * 1.6) + kick.pitch, toss(swell.roll + heel + hRoll) + 0.55 * Math.min(1, sink * 2) + kick.roll, 1, st.m));
+  // (Fighting 25) A wonder's great wave: she climbs it end on, or it rolls her.
+  const crest = waveSwellOf(st.stage, b.x, b.z, yaw);
+  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave + crest.heave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
+  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) + crest.pitch - 0.3 * Math.min(1, sink * 1.6) + kick.pitch, toss(swell.roll + heel + hRoll) + crest.roll + 0.55 * Math.min(1, sink * 2) + kick.roll, 1, st.m));
   st.pose = { x, y, z, yaw };
   // Spray breaks at her bow as it comes down into a swell.
   const down = hv > 0.3 && Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03 > 0.05;

@@ -43,7 +43,7 @@ export const WRECK = {
 
 /** Owners whose foes leave no wreckage here (they have their own, or are not ships: the kraken's arms leave its hoard, ../kraken; the Grey Court's
  * warships their own, more: ../foes/grey-navy). */
-const NOT = new Set(['hulk', 'wonder-guns', 'kraken', 'serpent', 'grey-navy', 'red-pair', 'iron-fleet']);
+const NOT = new Set(['hulk', 'wonder-guns', 'kraken', 'serpent', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus']);
 
 export type WreckFrom = 'foe' | 'ship' | 'gun';
 

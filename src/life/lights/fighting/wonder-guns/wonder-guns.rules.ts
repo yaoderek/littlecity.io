@@ -41,6 +41,9 @@
 // guns' pins stand by each gun (`pinBy`), not by the whole box. Other rules may shield blocks of theirs from her balls
 // (`shieldWith`: the city's boom while its gate towers stand).
 //
+// (Fighting 25) A wonder with a fight of its own (../wonder-fights: the Colossus's chains) has quiet guns: found, but never
+// standing, so they are no foes, fire at nothing and wear no pin; its light waits for the fight (`fightOf`).
+//
 // Its bag (`state.content['wonder-guns']`): the strikes each armoured gun has taken (`struck`, by id), so a tower half
 // broken stays so; everything else is read from the world. A broken bag reads as none taken.
 
@@ -59,6 +62,7 @@ import { TOWER_WATCH, towerSite, towersOn } from '@/world/big/towers';
 import { ruinStage } from '@/world/damage';
 import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { ironBoxes, IRON_GUNS } from '../iron-city/iron-guns';
+import { fightOf } from '../wonder-fights/fights';
 
 export const WGUN = {
   /** Its reach (columns, the tower to her middle), seconds to lay it, seconds after which it fires whatever its ring, its reload. */
@@ -305,7 +309,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
       const w = ctx.world;
       if (!w) return [];
       if (w !== upIn) {
-        up = all.filter((g) => gunStands(w, g.cell));
+        up = all.filter((g) => !fightOf(ctx, g.wonder) && gunStands(w, g.cell));
         upIn = w;
       }
       return up;
@@ -314,7 +318,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
     allBy.set(ctx, all);
     // Each guarded wonder's light (numbered as src/world/big/lighthouses.ts `wonderLights`) waits for its guns.
     SLOTS.filter((sl) => sl.id !== 'great-lighthouse').forEach((slot, i) => {
-      if (slot.guarded) ctx.claimLighthouse({ n: WONDER_N + i, name: `wonder-${slot.id}`, won: () => gunsStanding(ctx, slot.id) === 0 });
+      if (slot.guarded) ctx.claimLighthouse({ n: WONDER_N + i, name: `wonder-${slot.id}`, won: () => fightOf(ctx, slot.id)?.won() ?? gunsStanding(ctx, slot.id) === 0 });
     });
     lostBy.set(ctx, () => lost);
     /**

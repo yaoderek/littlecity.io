@@ -29,6 +29,7 @@ import { REGIONS } from '@/world/big/regions';
 import { WONDER_N } from '@/world/big/lighthouses';
 import redFort from '../../lighthouses/red-fort/red-fort.rules';
 import lines from './conquest.lines';
+import wonderFights from '../wonder-fights/wonder-fights.rules';
 import conquest, { isFort, isPlace, isRegion } from './conquest.rules';
 
 export const WASH = {
@@ -229,7 +230,8 @@ export default defineSystem<State>({
       const k = `${f.id}@${f.at}`;
       if (st.said.has(k)) continue;
       st.said.add(k);
-      const title = titleOf(e, f.id);
+      // (Fighting 25: a wonder with a fight of its own says its own end.)
+      const title = contentOf(e, wonderFights)?.has(f.id) ? null : titleOf(e, f.id);
       if (title) say(st.stage, title);
       momentOf(st.stage, 'won');
     }

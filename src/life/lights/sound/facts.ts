@@ -22,7 +22,7 @@ import { bossesOf } from './hooks';
 import type { Scene, Threat } from './which';
 
 /** Whose foes have the boss's music: a kraken's arms, a serpent, the Iron Fleet; and the guns of these wonders. */
-export const GREAT_FOES: readonly string[] = ['kraken', 'serpent', 'iron-fleet'];
+export const GREAT_FOES: readonly string[] = ['kraken', 'serpent', 'iron-fleet', 'fight-colossus'];
 export const GREAT_GUNS: readonly string[] = ['wgun-iron-city-', 'wgun-great-lighthouse-'];
 export const isGreat = (f: Pick<Foe, 'id' | 'owner'>): boolean => GREAT_FOES.includes(f.owner) || GREAT_GUNS.some((g) => f.id.startsWith(g));
 
