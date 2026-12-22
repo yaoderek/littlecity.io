@@ -67,12 +67,149 @@ function fight(o: Partial<FightSeaOptions>, seconds = 600) {
   }, () => s.api.won || s.du.hull(s.craft).sunk);
   return { s, won: s.api.won, time: s.played(), count, stuck };
 }
+
 describe('the Floating Isles', () => {
-  test('sim', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const r = fight({ seed, consorts: ['cog', 'cog'] });
-      console.log(seed, r.won, Math.round(r.time), 'stuck', r.stuck.toFixed(1), JSON.stringify(r.count), r.s.api.now.phase, JSON.stringify(r.s.api.now.chains));
+  test.each([1, 2, 3, 4, 5])('a cog and two consorts bring down three in a few minutes (seed %i)', (seed) => {
+    const r = fight({ seed, consorts: ['cog', 'cog'] });
+    expect(r.won).toBe(true);
+    expect(r.time).toBeGreaterThan(150);
+    expect(r.time).toBeLessThan(480);
+    // (Answered half a second late, hardly a bomb finds her; she is never held fast.)
+    expect(r.count.bite ?? 0).toBeLessThanOrEqual(3);
+    expect(r.stuck).toBeLessThan(3);
+    expect(r.count.crash).toBe(ISLE_FIGHT.need);
+    expect(r.count.shot ?? 0).toBeGreaterThan(0);
+  });
+
+  test.each(['frigate', 'galleon'] as const)('a %s with a cog wins too', (kind) => {
+    const r = fight({ seed: 2, kind, consorts: ['cog'] }, 700);
+    expect(r.won).toBe(true);
+    expect(r.stuck).toBeLessThan(3);
+  });
+
+  test('every bomb is drawn on the water 1.6 seconds and more before it falls, to a ship lying still as well; both raids come', () => {
+    const s = sea({ seed: 7, consorts: ['cog', 'cog'], at: { x: MIDDLE.x - 12, z: MIDDLE.z - 30, heading: 180 } });
+    const came = new Set<string>(), first = new Map<object, number>(), fell = new Set<object>();
+    let bites = 0;
+    s.run(110, () => {
+      const k = s.api.now;
+      bites = Math.max(bites, s.api.told.filter((t) => t.what === 'bite' && t.helm).length);
+      if (k.phase !== 'raid') return;
+      came.add(k.raid!);
+      for (const d of k.drops) {
+        if (!first.has(d)) first.set(d, k.pt);
+        if (!d.fell || fell.has(d)) continue;
+        fell.add(d);
+        expect(k.pt - first.get(d)!).toBeGreaterThan(1.6);
+        expect(Math.abs(k.pt - d.at)).toBeLessThan(0.11);
+      }
+    }, () => s.du.hull(s.craft).sunk);
+    expect([...came].sort()).toEqual(['ring', 'row']);
+    expect(fell.size).toBeGreaterThan(20);
+    // (Lying still is no answer.)
+    expect(bites).toBeGreaterThan(0);
+  });
+
+  test('the wave of a fallen isle met bow on harms nobody; broadside it strikes her and carries her off', () => {
+    const h = RING[0]!;
+    const lie = (heading: number): Sea => {
+      const s = sea({ at: { x: h.x, z: h.z - 13, heading } });
+      s.api.lay({ 0: 0.999 });
+      s.run(0.5);
+      strikeFoe(s.ctx(), s.api.foe(0));
+      expect(s.api.now.falling).toBe(0);
+      s.run(14, undefined, () => s.api.told.some((t) => t.what === 'rode' || t.what === 'bite'));
+      s.run(1);
+      return s;
+    };
+    const bow = lie(180), side = lie(90);
+    expect(bow.api.now.down).toEqual([0]);
+    expect(bow.hits()).toBe(0);
+    expect(side.hits()).toBeGreaterThan(0);
+    expect(side.boat.z).toBeLessThan(h.z - 14);
+  });
+
+  test('a glider is a foe only while it flies low, one ball brings it down, and the next raid is longer in coming', () => {
+    const s = sea();
+    const low = (): string[] => foesOf(s.ctx()).map((f) => f.id).filter((id) => id.includes('glider'));
+    s.run(30, () => {
+      if (s.api.now.phase !== 'low') expect(low()).toEqual([]);
+    }, () => low().length > 0);
+    expect(s.api.now.phase).toBe('low');
+    const n = low().length;
+    strikeFoe(s.ctx(), low()[0]!);
+    expect(low().length).toBe(n - 1);
+    expect(s.api.told.at(-1)!.what).toBe('shot');
+    s.run(20, undefined, () => s.api.now.phase === 'watch');
+    s.run(ISLE_FIGHT.watch[0] + ISLE_FIGHT.calm - 0.3);
+    expect(s.api.now.phase).toBe('watch');
+  });
+
+  test('no ship is held in a fallen isle: its rock turns her aside', () => {
+    const h = RING[0]!;
+    for (const [dx, dz] of [[0, 3.4], [3.2, 1.5], [-4, 0]] as const) {
+      const s = sea({ at: { x: h.x + dx, z: h.z + dz, heading: 90 } });
+      s.api.lay({ 0: 1 });
+      s.run(6);
+      expect(Math.hypot(s.boat.x - h.x, s.boat.z - h.z)).toBeGreaterThan(5);
+    }
+  });
+
+  test('sailed away from, they sleep, and what she brought down stays down', () => {
+    const s = sea({ consorts: ['cog'] });
+    s.run(2);
+    expect(s.api.now.phase).not.toBe('asleep');
+    s.api.lay({ 1: 1, 3: 0.5 });
+    s.boat.z = MIDDLE.z - 75;
+    s.run(5);
+    expect(s.api.now.phase).toBe('asleep');
+    expect(foesOf(s.ctx()).filter((f) => f.id.startsWith('fight-'))).toEqual([]);
+    const content = (JSON.parse(JSON.stringify(s.e.snapshot())) as { content: Record<string, unknown> }).content;
+    const again = sea({ content });
+    expect(again.api.now.chains).toEqual([0, 1, 0, 0.5, 0]);
+    expect(again.api.now.down).toEqual([1]);
+    again.run(2);
+    expect(again.api.now.phase).not.toBe('asleep');
+  });
+
+  test('left in the middle of a fall, the isle is down when she comes back', () => {
+    const s = sea();
+    s.api.lay({ 0: 0.999 });
+    s.run(1);
+    strikeFoe(s.ctx(), s.api.foe(0));
+    s.boat.z = MIDDLE.z - 75;
+    s.run(12);
+    expect(s.api.now.phase).toBe('asleep');
+    expect(s.api.now.down).toEqual([0]);
+    expect(s.api.now.falling).toBe(null);
+  });
+
+  test('won, they are conquered and rise again; before, their guns of blocks are quiet', () => {
+    const s = sea({ consorts: ['cog'] });
+    s.run(3);
+    expect(foesOf(s.ctx()).every((f) => f.id.startsWith('fight-'))).toBe(true);
+    expect(s.e.placeWon('floating-isles')).toBe(false);
+    s.api.lay({ 1: 1, 2: 1, 0: 0.999 });
+    strikeFoe(s.ctx(), s.api.foe(0));
+    s.run(30, undefined, () => s.api.won);
+    expect(s.api.won).toBe(true);
+    expect(s.e.placeWon('floating-isles')).toBe(true);
+    s.run(9);
+    expect(s.api.now.phase).toBe('won');
+    expect(s.api.now.down).toEqual([]);
+    expect((s.ctx().s.content.conquest as { won: string[] }).won).toContain('floating-isles');
+    expect(foesOf(s.ctx())).toEqual([]);
+  });
+
+  test('an old save that had conquered them has them free; a broken bag never throws', () => {
+    const old = sea({ content: { conquest: { won: ['floating-isles'] } } });
+    old.run(1);
+    expect(old.api.won).toBe(true);
+    for (const bag of [null, 7, [], { won: 'yes', chains: ['x', -4, NaN], known: 3 }, { chains: { 0: 1 } }]) {
+      const s = sea({ content: { 'floating-isles-fight': bag } });
+      s.run(1);
+      expect(s.api.won).toBe(false);
+      expect(s.api.now.chains).toEqual([0, 0, 0, 0, 0]);
     }
   });
 });
-void expect; void strikeFoe; void ISLE_FIGHT;

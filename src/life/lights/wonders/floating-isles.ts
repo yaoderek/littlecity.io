@@ -124,7 +124,7 @@ export interface RopeBridge {
   b: { x: number; y: number; z: number };
 }
 /** Round the ring from the lowest isle up, each to the next, and from the last across to the middle. */
-const SPANS: readonly (readonly [number, number])[] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]];
+export const SPANS: readonly (readonly [number, number])[] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]];
 export function islesBridges(): RopeBridge[] {
   return SPANS.map(([i, j]) => {
     const p = ISLES[i]!, q = ISLES[j]!;

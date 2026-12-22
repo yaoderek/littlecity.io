@@ -1,11 +1,14 @@
 // Where the Floating Isles hang, for their fight (Fighting 25). Pure: from the recipe's own isles (../../../wonders/floating-isles.ts).
 
-import { CELL_H } from '@/core/grid';
+import { CELL_H, SEA_Y } from '@/core/grid';
 import { slotBox, slotOf } from '@/world/big/chart';
 import { depthOf, ISLES } from '../../../wonders/floating-isles';
 
 export const [X0, Z0, X1, Z1] = slotBox(slotOf('floating-isles')!);
 export const MIDDLE = { x: (X0 + X1) / 2, z: (Z0 + Z1) / 2 } as const;
+
+/** What of a fallen isle stands out of the sea, under its green (world units). */
+const DRY = 1.5;
 
 export interface Hung {
   i: number;
@@ -23,7 +26,7 @@ export interface Hung {
 }
 export const HUNG: readonly Hung[] = ISLES.map((s, i) => {
   const from = s.top - 1 - depthOf(s), point = from * CELL_H;
-  return { i, x: X0 + s.x + 0.5, z: Z0 + s.z + 0.5, r: s.r, green: s.top * CELL_H, point, from, falls: point + 2.2 };
+  return { i, x: X0 + s.x + 0.5, z: Z0 + s.z + 0.5, r: s.r, green: s.top * CELL_H, point, from, falls: s.top * CELL_H - SEA_Y - DRY };
 });
 /** The highest, in the middle, carries the light: its chain is never shot. */
 export const LIT = HUNG.length - 1;

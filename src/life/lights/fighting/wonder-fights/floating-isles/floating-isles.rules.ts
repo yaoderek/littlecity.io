@@ -52,11 +52,12 @@ export const ISLE_FIGHT = {
   creaks: 2.2,
   drops: 1.1,
   settles: 2.4,
-  wave: { pace: 6, from: 2.5, to: 30, thick: 0.75, high: 2.1 },
+  /** (`from`: out from under its own rim.) */
+  wave: { pace: 6, from: 6.6, to: 30, thick: 0.75, high: 2.1 },
   endOn: 42,
   carries: { broad: 3.4, ride: 0.7, seconds: 0.9 },
   /** Its rock at the water turns ships aside: within this many columns of its middle, this fast at most. */
-  shoal: { r: 6.4, pace: 3.2 },
+  shoal: { r: 8.4, pace: 5 },
   rises: 7,
   hoard: { pieces: 6, gold: 70, blocks: 6 },
   prize: 40,
@@ -343,7 +344,7 @@ export default defineRules<IslesBag, Isles>({
     };
     ctx.claimFoes(OWNER, () => list, hurt);
     shieldWith(ctx, (x, z) => (onFoot(x, z) ? { x, y: 2, z, power: 0.05 } : null));
-    const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.includes('glider') ? 5 : 5.4, z: f.z }));
+    const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.includes('glider') ? 5 : 3.4, z: f.z }));
     claimFight(ctx, { slot: 'floating-isles', won: () => bag.won, awake, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: v.x, z: v.z, r: v.r, high: crestOf(v.r) })) });
 
     /** She can lay herself end on before the wave of an isle that comes down `signs` from now is on her. */

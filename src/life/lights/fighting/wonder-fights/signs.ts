@@ -73,9 +73,9 @@ export class Signs {
   private readonly m = new Array<number>(16).fill(0);
 
   constructor(private readonly stage: LifeStage) {
-    this.strokes = new Pool(stage, strokeMesh, 130);
+    this.strokes = new Pool(stage, strokeMesh, 340);
     this.washes = new Pool(stage, washMesh, 60);
-    this.discs = new Pool(stage, discMesh, 6);
+    this.discs = new Pool(stage, discMesh, 18);
     this.shades = new Pool(stage, shadowMesh, 6);
     this.chevrons = new Pool(stage, chevronMesh, 14);
   }
@@ -149,6 +149,14 @@ export class Signs {
       const on = clamp01(e * 2 - j);
       if (on > 0 && on < 1) this.arc(x, z, r * 2.1 + (r - r * 2.1) * on, e, e + TAU, 26, 0.55);
     }
+  }
+  /** One of many small rounds: its edge, its wash filling, a dashed ring growing in it, out to its edge as its time runs out (so neighbours stay clear). */
+  mark(x: number, z: number, r: number, e: number): void {
+    const big = r * easeOut(clamp01(e * 5)), d = this.discs.next();
+    d?.setMatrix(place(x, SEA_Y + LIFT.wash, z, 0, big, 1, big, this.m));
+    d?.setParams(0.35 + 0.6 * e);
+    this.arc(x, z, r, 0, TAU * easeOut(clamp01(e * 4)), r > 2.4 ? 22 : 14);
+    if (e > 0.25 && e < 1) this.arc(x, z, r * (0.2 + (0.7 * (e - 0.25)) / 0.75), e, e + TAU, r > 2.4 ? 9 : 6, 0.55);
   }
   /** A soft dark round on the water. */
   shade(x: number, z: number, r: number, a: number): void {
