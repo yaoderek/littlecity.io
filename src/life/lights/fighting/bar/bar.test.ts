@@ -87,6 +87,11 @@ describe('where it stands', () => {
     }
   });
   test('a phone held up: beside Leave, the Missions under it', () => {
+    // (An upright phone's chart is in the top corner: the bar ends short of it.)
+    const beside = placeTop(390, box(10, 10, 44, 44), null, box(286, 12, 90, 90));
+    expect(beside.left).toBeGreaterThanOrEqual(54);
+    expect(beside.left + beside.width).toBeLessThanOrEqual(286);
+    expect(beside.width).toBeGreaterThan(180);
     const at = placeTop(390, box(10, 10, 72, 40), box(112, 14, 264, 74));
     expect(at.push).toBe(true);
     expect(at.left).toBeGreaterThan(82);

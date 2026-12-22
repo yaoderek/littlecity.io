@@ -4,7 +4,7 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('sound-room', {
   en: {
     'sound-room.title': 'Sound room',
-    'sound-room.hint': 'Click to hear. ✕ what should go, then copy the list.',
+    'sound-room.hint': 'Listen. ✕ what should go, then copy the list.',
     'sound-room.music': 'Music',
     'sound-room.fights': 'Fights',
     'sound-room.moments': 'Moments',
@@ -74,7 +74,7 @@ export default defineLines('sound-room', {
   },
   zh: {
     'sound-room.title': '音效室',
-    'sound-room.hint': '点击试听。不要的点 ✕，然后复制清单。',
+    'sound-room.hint': '试听。不要的选 ✕，然后复制清单。',
     'sound-room.music': '音乐',
     'sound-room.fights': '战斗',
     'sound-room.moments': '时刻',
@@ -144,7 +144,7 @@ export default defineLines('sound-room', {
   },
   es: {
     'sound-room.title': 'Sala de sonidos',
-    'sound-room.hint': 'Haz clic para oír. Marca ✕ lo que sobre y copia la lista.',
+    'sound-room.hint': 'Escucha. Marca ✕ lo que sobre y copia la lista.',
     'sound-room.music': 'Música',
     'sound-room.fights': 'Combates',
     'sound-room.moments': 'Momentos',
@@ -214,7 +214,7 @@ export default defineLines('sound-room', {
   },
   fr: {
     'sound-room.title': 'Salle des sons',
-    'sound-room.hint': 'Cliquez pour écouter. ✕ ce qui doit partir, puis copiez la liste.',
+    'sound-room.hint': 'Écoutez. ✕ ce qui doit partir, puis copiez la liste.',
     'sound-room.music': 'Musique',
     'sound-room.fights': 'Combats',
     'sound-room.moments': 'Moments',
@@ -284,7 +284,7 @@ export default defineLines('sound-room', {
   },
   pt: {
     'sound-room.title': 'Sala de sons',
-    'sound-room.hint': 'Clique para ouvir. Marque ✕ o que deve sair e copie a lista.',
+    'sound-room.hint': 'Ouça. Marque ✕ o que deve sair e copie a lista.',
     'sound-room.music': 'Música',
     'sound-room.fights': 'Combates',
     'sound-room.moments': 'Momentos',
@@ -354,7 +354,7 @@ export default defineLines('sound-room', {
   },
   ja: {
     'sound-room.title': 'サウンドルーム',
-    'sound-room.hint': 'クリックで再生。いらない音は ✕、最後にリストをコピー。',
+    'sound-room.hint': '聴いてみて。いらない音は ✕、最後にリストをコピー。',
     'sound-room.music': '音楽',
     'sound-room.fights': '戦い',
     'sound-room.moments': 'ひととき',
@@ -494,7 +494,7 @@ export default defineLines('sound-room', {
   },
   de: {
     'sound-room.title': 'Klangzimmer',
-    'sound-room.hint': 'Klicken zum Hören. ✕ für alles, was wegsoll, dann Liste kopieren.',
+    'sound-room.hint': 'Anhören. ✕ für alles, was wegsoll, dann Liste kopieren.',
     'sound-room.music': 'Musik',
     'sound-room.fights': 'Kämpfe',
     'sound-room.moments': 'Momente',
@@ -564,7 +564,7 @@ export default defineLines('sound-room', {
   },
   tr: {
     'sound-room.title': 'Ses odası',
-    'sound-room.hint': 'Dinlemek için tıkla. Gidecekleri ✕ ile işaretle, sonra listeyi kopyala.',
+    'sound-room.hint': 'Dinle. Gidecekleri ✕ ile işaretle, sonra listeyi kopyala.',
     'sound-room.music': 'Müzik',
     'sound-room.fights': 'Savaşlar',
     'sound-room.moments': 'Anlar',

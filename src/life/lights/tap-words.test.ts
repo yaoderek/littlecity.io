@@ -22,7 +22,7 @@ const KEY: Record<string, RegExp> = {
   ja: /クリック|カーソル|マウス|[A-Z] ?(を押|で)/,
   ko: /클릭|마우스|포인터|(^|[^A-Z])[A-Z](를|로|에서) /,
   de: /\b(klick\w*|rechtsklick|maus|zeiger|drück [A-Z])\b|\([A-Z]\)/i,
-  tr: /tıkla|fare|imleç|imleci|(^| )[A-Z]’[a-z]+ bas|\([A-Z]\)/i,
+  tr: /(^|[^\p{L}])tıkla|fare|imleç|imleci|(^| )[A-Z]’[a-z]+ bas|\([A-Z]\)/iu,
 };
 
 const finger = tapped(tap);

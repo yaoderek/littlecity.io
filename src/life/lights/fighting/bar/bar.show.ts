@@ -235,7 +235,9 @@ function place(st: State, layer: HTMLElement): void {
   const root = document.documentElement;
   const [leave, missions, chart, stick] = st.watched;
   if (st.el && !st.el.hidden) {
-    const at = placeTop(lr.width, boxOf(leave), boxOf(missions));
+    const c = boxOf(chart);
+    const high = c && c.top - lr.top < 60 ? c : null;
+    const at = placeTop(lr.width, boxOf(leave), boxOf(missions), high);
     st.el.style.left = `${at.left}px`;
     st.el.style.width = `${at.width}px`;
     root.classList.toggle('lc-foe-bar-push', at.push);
@@ -243,7 +245,8 @@ function place(st: State, layer: HTMLElement): void {
     root.style.setProperty('--lc-foe-bar-h', `${under}px`);
     // (On a phone what to dodge is said in the caption: it stands clear of the Missions, under them, or no wider than the bar.)
     const m = at.push ? boxOf(missions) : null;
-    root.style.setProperty('--lc-foe-say-h', `${under + (m ? Math.round(m.bottom - m.top + 8) : 0)}px`);
+    const clear = at.push && high ? Math.round(high.bottom - st.el.getBoundingClientRect().top + 8) : 0;
+    root.style.setProperty('--lc-foe-say-h', `${Math.max(clear, under + (m ? Math.round(m.bottom - m.top + 8) : 0))}px`);
     root.style.setProperty('--lc-foe-say-w', `${Math.round(at.push ? lr.width - 28 : at.width)}px`);
   }
   const own = st.own?.el;

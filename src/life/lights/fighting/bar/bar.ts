@@ -151,16 +151,18 @@ export const PLACE = { edge: 14, gap: 12, wide: [300, 540] as readonly [number, 
  * The bar at the top middle of a screen `w` wide: its left and width, clear of the Leave button and the Missions. Too
  * narrow between them (a phone held up): it takes the top row beside Leave and the Missions go under it (`push`).
  */
-export function placeTop(w: number, leave: Box | null, missions: Box | null): { left: number; width: number; push: boolean } {
+export function placeTop(w: number, leave: Box | null, missions: Box | null, chart: Box | null = null): { left: number; width: number; push: boolean } {
   const l = leave ? leave.right + PLACE.gap : PLACE.edge;
-  const r = missions ? missions.left - PLACE.gap : w - PLACE.edge;
+  // (A phone's chart stands in the top corner, round: nothing goes under it, pushed or not.)
+  const end = chart ? chart.left - PLACE.gap : w - PLACE.edge;
+  const r = Math.min(end, missions ? missions.left - PLACE.gap : w - PLACE.edge);
   const want = Math.max(PLACE.wide[0], Math.min(PLACE.wide[1], w * PLACE.share));
   const room = 2 * Math.min(w / 2 - l, r - w / 2);
   if (room >= PLACE.least) {
     const width = Math.round(Math.min(want, room));
     return { left: Math.round((w - width) / 2), width, push: false };
   }
-  return { left: Math.round(l), width: Math.round(Math.min(want, w - PLACE.edge - l)), push: true };
+  return { left: Math.round(l), width: Math.round(Math.min(want, end - l)), push: true };
 }
 
 /**
