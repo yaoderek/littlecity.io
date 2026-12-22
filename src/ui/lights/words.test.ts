@@ -11,7 +11,7 @@ describe('the count writes gold the way the language does', () => {
     expect(goldText(1240, 'en-GB')).toBe('1,240');
     expect(goldText(12480, 'en-GB')).toBe('12,480');
     expect(goldText(248_300, 'en-GB')).toMatch(/^248\.3[kK]$/); // ICU builds differ on the case (Linux: k)
-    expect(goldText(3_140_000, 'en-GB')).toBe('3.1M');
+    expect(goldText(3_140_000, 'en-GB')).toMatch(/^3\.1[mM]$/);
   });
   test('in other languages, their own short forms', () => {
     expect(goldText(12480, 'de-DE')).toBe('12.480');
