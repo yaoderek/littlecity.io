@@ -26,6 +26,7 @@
 
 import { COLOR, NOISE } from './surface';
 import { MIST_GLSL } from '../mist';
+import { PAGE_GROUND_LOOK } from './page-ground';
 
 /** A triangle that covers the screen. */
 export const screenVertex = /* glsl */ `
@@ -236,6 +237,12 @@ float linZ(float d){
 
 ${NOISE}
 ${COLOR}
+#if defined(PAGE_GROUND) && !defined(INK_ONLY) && !defined(GHOST)
+#define PAGE_LOOK
+${PAGE_GROUND_LOOK}
+#undef PX
+#undef CSS
+#endif
 
 // Value noise in 3D, four channels at once: a 32-cube of random values (index.ts) read with the
 // hardware's filtering at smoothed coordinates, so it is as smooth as computed value noise for one
@@ -369,7 +376,33 @@ void main(){
   float t = uBoil * floor(uTime * 2.0) * 17.31;
   float steady = min(uWobble, 1.0);
 
-  vec4 pen = penAt(vUv, t);
+  // (Platform 33) Whole cloud over this pixel: no line of what is under it is looked for, none of its ground shaded.
+  bool whole = false;
+#ifdef PAGE_LOOK
+#ifdef LIGHT_MIST
+  {
+    vec2 ndcQ = vUv * 2.0 - 1.0;
+    float dQ = texture(tDepth, vUv).x;
+    vec4 idQ = texture(tId, vUv);
+    bool bare = idQ.z + idQ.w < 0.5 / 255.0;
+#ifdef PERSP
+    vec3 rayQ = uForward + uRight * ndcQ.x + uUp * ndcQ.y;
+    vec3 pQ = uEye + rayQ * linZ(dQ);
+    whole = !bare && mistWhole(pQ.xz) && mistWonder(pQ, uEye.xz, uFogY) <= 0.0;
+#else
+    vec3 pQ = uEye + uRight * ndcQ.x + uUp * ndcQ.y + uForward * (uNear + dQ * uDepthRange);
+    whole = bare || mistWhole(pQ.xz);
+#endif
+  }
+#endif
+  vec4 town = pageGround(vUv, whole);
+  whole = whole && town.a < 0.996;   // (what is wholly its own light is drawn over the cloud, its lines with it)
+#endif
+
+  vec4 pen = vec4(0.5);
+  float e = 0.0;
+  if (!whole) {
+  pen = penAt(vUv, t);
   float thick = uThick;
 #ifdef PERSP
   // Line weight by distance, as the orbit camera's is by zoom (index.ts): the scale of the page is
@@ -412,13 +445,14 @@ void main(){
 #endif
 #ifndef INK_TEX
   float weight = mix(1.0, 0.72 + 0.56 * pen.z, steady);
-  float e = edge(vUv + pen.xy * uWobble * uPR / uOut, thick * weight);
+  e = edge(vUv + pen.xy * uWobble * uPR / uOut, thick * weight);
 #else
-  float e = texture(tInk, vUv).r;
+  e = texture(tInk, vUv).r;
 #endif
 #ifndef INK_ONLY
   e *= 1.0 - 0.7 * gInkAway;   // (the ink pass leaves it to the page that reads it)
 #endif
+  }
 
 #if defined(INK_ONLY)
   oColor = vec4(e, e, e, 1.0);
@@ -441,7 +475,12 @@ void main(){
   }
 #endif
 #else
+#ifdef PAGE_LOOK
+  // (Platform 33) The town with its open grass and water shaded here, once a pixel (page-ground.ts).
+  vec4 c0 = town;
+#else
   vec4 c0 = texture(tColor, vUv);
+#endif
   vec4 sid = texture(tId, vUv);
   float bg = 1.0 - step(0.5 / 255.0, sid.z + sid.w);     // bare paper
   vec3 col = c0.rgb;
@@ -677,6 +716,13 @@ void main(){
     // (Past the world's edge, mist as deep as it gets: mistAt gives nothing there, and within a few
     // columns of the edge no light clears it, along a bank that wanders: the edge is never seen.)
     vec4 m = mistAt(wp.xz);
+    float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
+    // (Home 14) A swell of the opening's storm stands above the sea's level and is the sea still: known by its ink.
+    if (uStormSea.z > 0.5 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002) water = 1.0;
+    float night = clamp(uGlow, 0.0, 1.0);
+    // (Platform 33) Well inside the light there is no cloud, no bank and no rim: only the moon on the water.
+    if (gMistEdge < -2.0 && bg < 0.5) g += night * water * (g * 0.35 + vec3(0.02, 0.04, 0.09));
+    else {
 #ifdef PERSP
     // (Sea 03e: from the water the far cloud is sunlit where the look passes over lit water.)
     gSeaCalm = seaAcross(uEye.xz, rayM.xz);
@@ -690,7 +736,6 @@ void main(){
     // Warm cloud (Derek, 2026-12-09: cosy, never grey; Sky's clouds), its colours following the day
     // (render/cloud.ts), billows laid on the world (still when the camera is still); the bank at the light's
     // edge lit from above.
-    float night = clamp(uGlow, 0.0, 1.0);
     vec3 mc0 = uMistCol * uTint + uLift;
     float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
 #ifdef PERSP
@@ -749,9 +794,6 @@ void main(){
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
-    float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
-    // (Home 14) A swell of the opening's storm stands above the sea's level and is the sea still: known by its ink.
-    if (uStormSea.z > 0.5 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002) water = 1.0;
     fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, lampSeen) * low * (1.0 - step(0.996, glow));
     fogged *= 1.0 - wonder;
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and
@@ -803,6 +845,7 @@ void main(){
     e *= mix(1.0, 0.75 * seen, pow(fogged, 0.6));
     e *= 1.0 - silK;
     mistGrain = fogged;
+    }
   }
 #endif
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);

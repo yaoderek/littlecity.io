@@ -77,6 +77,7 @@ import { compositeFragment, paperFragment, screenVertex, skyFragment } from './s
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { withBakedNoise } from './shaders/baked-noise';
+import { PAGE_GROUND_UNIFORMS, withPageGround } from './shaders/page-ground';
 import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
@@ -350,8 +351,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const bakedNoise = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
   const noisy = (fragment: string): string => (bakedNoise ? withBakedNoise(fragment) : fragment);
   const overlayFragment = noisy(surfaceFragment);
-  const pageFragment = noisy(compositeFragment);
-  const townFragment = townPass(overlayFragment);
+  /** (Platform 33) … and leave open grass and water to the page, which shades them once a pixel (shaders/page-ground.ts). */
+  const pageGround = bakedNoise;
+  const grounded = (fragment: string): string => (pageGround ? withPageGround(fragment) : fragment);
+  const pageFragment = grounded(noisy(compositeFragment));
+  const townFragment = townPass(grounded(overlayFragment));
   /** The half-resolution ink mask: made the first time a level uses it. */
   let inkRT: THREE.WebGLRenderTarget | null = null;
   const inkTarget = (): THREE.WebGLRenderTarget => {
@@ -693,6 +697,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uHaze: { value: new THREE.Vector4() },
     uHazeAt: { value: new THREE.Vector2(500, 1500) },
   };
+  if (pageGround) {
+    const page = compositeUniforms as Record<string, THREE.IUniform>, town = surfaceUniforms as Record<string, THREE.IUniform>;
+    for (const name of PAGE_GROUND_UNIFORMS) page[name] = town[name]!;
+    page.uInkFlat = town.uInk!;   // (The page's own uInk is the graded one.)
+  }
   const post = (defines: Record<string, number>): THREE.RawShaderMaterial =>
     new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
