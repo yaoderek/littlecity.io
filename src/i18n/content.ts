@@ -90,6 +90,12 @@ export function collectLines(modules: Record<string, unknown>): ContentLines[] {
   return out;
 }
 
+/** (Look 04) The lines said for a finger (src/life/lights/tap-words.lines.ts), each under the key of the line it stands for. */
+export function tapped(c: ContentLines): LinesByLang<string> {
+  const own = (tb: Readonly<Record<string, Entry>>): Record<string, Entry> => Object.fromEntries(Object.entries(tb).map(([k, v]) => [k.slice(c.name.length + 1), v]));
+  return Object.fromEntries(LANGS.map((l) => [l, own(c.byLang[l])])) as unknown as LinesByLang<string>;
+}
+
 let loaded: Promise<ContentLines[]> | null = null;
 
 /** Finds every `*.lines.ts` and adds its lines to what `t()` reads (once; later calls wait on the first). */
@@ -98,6 +104,8 @@ export function loadContentLines(): Promise<ContentLines[]> {
     // (Platform 31) All of them in one module, one fetch (./content-all.ts), not a file each.
     const found = collectLines((await import('./content-all')).default);
     for (const c of found) addLines(c.byLang);
+    const tap = found.find((c) => c.name === 'tap');
+    if (tap && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) addLines(tapped(tap));
     return found;
   })());
 }

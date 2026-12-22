@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
 import { startServer } from './lib/vite.mjs';
-import { finger, wordsOn } from './phone/finger.mjs';
+import { finger, smallTaps, wordsOn } from './phone/finger.mjs';
 import { SCRIPTS } from './phone/scripts.mjs';
 
 const [out, ...jobs] = process.argv.slice(2);
@@ -34,7 +34,8 @@ try {
       if (script) await SCRIPTS[script]({ page, touch: await finger(page), shot, size: { width, height } });
       await shot();
       const w = await page.evaluate(wordsOn);
-      console.log(`${name}: ${w.count} words: ${w.lines.join(' | ')}${errors.length ? `\n  ERRORS ${errors.slice(0, 3).join('\n  ')}` : ''}`);
+      const small = await page.evaluate(smallTaps);
+      console.log(`${name}: ${w.count} words: ${w.lines.join(' | ')}${small.length ? `\n  UNDER 44 px: ${small.join(' · ')}` : ''}${errors.length ? `\n  ERRORS ${errors.slice(0, 3).join('\n  ')}` : ''}`);
     } catch (e) {
       console.log(`${name}: FAILED ${String(e).split('\n')[0]} ${errors.slice(0, 2).join(' / ')}`);
       await page.screenshot({ path: path.join(out, `${name}-failed.png`) }).catch(() => {});

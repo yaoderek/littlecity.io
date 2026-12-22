@@ -86,3 +86,29 @@ export function wordsOn() {
   const words = lines.join(' ').split(/\s+/).filter((w) => /\p{L}/u.test(w));
   return { count: words.length, lines };
 }
+
+/**
+ * (Run in the page.) What can be tapped and is under 44 px either way: a button's own box, or the box it takes with its
+ * ::after (a small picture may have a wide edge). Only what is on the screen and takes a finger where it stands.
+ */
+export function smallTaps() {
+  const out = [];
+  for (const n of document.querySelectorAll('button, a[href], [role=button], [role=tab], input, select')) {
+    const r = n.getBoundingClientRect();
+    const s = getComputedStyle(n);
+    if (r.width < 2 || r.height < 2 || s.visibility === 'hidden' || s.pointerEvents === 'none') continue;
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || !n.contains(document.elementFromPoint(x, y))) continue;
+    // (What it takes round its middle: the first point each way that is no longer its.)
+    const reach = (dx, dy) => {
+      let d = 0;
+      while (d < 40 && n.contains(document.elementFromPoint(x + dx * (d + 1), y + dy * (d + 1)))) d++;
+      return d;
+    };
+    const w = reach(-1, 0) + reach(1, 0) + 1;
+    const h = reach(0, -1) + reach(0, 1) + 1;
+    if (w < 43 || h < 43) out.push(`${n.dataset.ui ?? n.getAttribute('aria-label') ?? n.className} ${w}x${h}`);
+  }
+  return out;
+}
