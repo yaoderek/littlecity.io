@@ -40,7 +40,7 @@ function smf(events) {
 }
 
 /** Reads fluidsynth's float WAV: [left, right]. */
-function readFloatWav(file) {
+export function readFloatWav(file) {
   const b = fs.readFileSync(file);
   let off = 12;
   let channels = 2;
@@ -90,7 +90,7 @@ export function writeWav(file, [l, r]) {
 }
 
 /** A biquad (RBJ), in place. */
-function biquad(x, type, f0, q = 0.707, gainDb = 0) {
+export function biquad(x, type, f0, q = 0.707, gainDb = 0) {
   const w = (TAU * f0) / SR;
   const cw = Math.cos(w);
   const sw = Math.sin(w);
@@ -120,7 +120,7 @@ function biquad(x, type, f0, q = 0.707, gainDb = 0) {
  * The room: a pre-delay, four all-passes to smear the attack, then eight delay lines fed back through
  * a Householder matrix, each losing its top faster than its bottom. Returns [left, right], decorrelated.
  */
-function room(input, { rt60 = 1.7, damp = 0.32, pre = 0.02 } = {}) {
+export function room(input, { rt60 = 1.7, damp = 0.32, pre = 0.02 } = {}) {
   const n = input.length;
   const x = new Float32Array(n);
   const p = Math.round(pre * SR);

@@ -29,6 +29,7 @@ import { SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume,
 import { pealAt } from '../mechanisms/peal';
 import { gullCall, noiseBuffer, noteFor, pop, scuffleSound, strike, timbreFor } from './synth';
 import { holdAudio, releaseAudio, warmAudioSoon } from './context';
+import { onGesture } from './gesture';
 
 /** Master level: everything is a background to building. */
 const MASTER = 0.5;
@@ -45,9 +46,19 @@ export function gullGap(seed: number, n: number): number {
   return 9 + 16 * rand(seed, 'gull-call', n);
 }
 
+/** (Look 05) The Empire has its own sea, wind and gulls (src/life/lights/sound): these are silent under it. Free never asks. */
+let bedQuiet = false;
+const bedsNow = new Set<GainNode>();
+export function quietBed(on: boolean): void {
+  bedQuiet = on;
+  for (const b of bedsNow) b.gain.value = on ? 0 : 1;
+}
+
 interface Audio {
   ac: AudioContext;
   master: GainNode;
+  /** The sea and the wind go through this. */
+  bed: GainNode;
   noise: AudioBuffer;
   wind: GainNode;
   sea: GainNode;
@@ -94,6 +105,10 @@ function start(state: State, seed: number): void {
   master.gain.value = 0;
   master.gain.setTargetAtTime(level(), ac.currentTime, 0.4);
   master.connect(ac.destination);
+  const bed = ac.createGain();
+  bed.gain.value = bedQuiet ? 0 : 1;
+  bed.connect(master);
+  bedsNow.add(bed);
   const noise = noiseBuffer(ac, seed);
   // The sea: low, slow noise whose level breathes like waves on a beach.
   const seaSrc = ac.createBufferSource();
@@ -109,7 +124,7 @@ function start(state: State, seed: number): void {
   const swellDepth = ac.createGain();
   swellDepth.gain.value = 0.025;
   swell.connect(swellDepth).connect(sea.gain);
-  seaSrc.connect(seaLow).connect(sea).connect(master);
+  seaSrc.connect(seaLow).connect(sea).connect(bed);
   seaSrc.start();
   swell.start();
   // The wind: a band of the same noise, higher, its level set by the wind every few frames.
@@ -123,9 +138,9 @@ function start(state: State, seed: number): void {
   windBand.Q.value = 0.7;
   const wind = ac.createGain();
   wind.gain.value = 0;
-  windSrc.connect(windBand).connect(wind).connect(master);
+  windSrc.connect(windBand).connect(wind).connect(bed);
   windSrc.start(0, 0.9);
-  state.audio = { ac, master, noise, wind, sea };
+  state.audio = { ac, master, bed, noise, wind, sea };
 }
 
 function stop(state: State): void {
@@ -156,8 +171,7 @@ export default defineSystem<State>({
       if (state.wanted) start(state, ctx.seed);
       else stop(state);
     };
-    window.addEventListener('pointerdown', gesture);
-    window.addEventListener('keydown', gesture);
+    const deaf = onGesture(gesture);
     const volume = (e: Event): void => {
       const a = state.audio;
       if (a && state.wanted) a.master.gain.setTargetAtTime(MASTER * (e as CustomEvent<number>).detail, a.ac.currentTime, 0.08);
@@ -166,8 +180,7 @@ export default defineSystem<State>({
     window.addEventListener(SOUND_VOLUME_EVENT, volume);
     state.off.push(
       () => window.removeEventListener(SOUND_VOLUME_EVENT, volume),
-      () => window.removeEventListener('pointerdown', gesture),
-      () => window.removeEventListener('keydown', gesture),
+      deaf,
       () => window.removeEventListener('lc:sound', toggle),
       ctx.signals.on('blockLanded', (cell) => {
         const a = state.audio;
@@ -231,12 +244,15 @@ export default defineSystem<State>({
     if (state.gullIn <= 0) {
       const n = Math.floor(time.seconds);
       state.gullIn = gullGap(ctx.seed, n);
-      if (state.gulls > 0 && (time.isDay || time.isDawn)) gullCall(a.ac, a.master, 0.018, 2 + Math.floor(rand(ctx.seed, 'cries', n) * 2));
+      if (state.gulls > 0 && !bedQuiet && (time.isDay || time.isDawn)) gullCall(a.ac, a.master, 0.018, 2 + Math.floor(rand(ctx.seed, 'cries', n) * 2));
     }
   },
   dispose(state) {
     for (const off of state.off) off();
-    if (state.audio) releaseAudio();
+    if (state.audio) {
+      bedsNow.delete(state.audio.bed);
+      releaseAudio();
+    }
     state.audio = null;
   },
 });
