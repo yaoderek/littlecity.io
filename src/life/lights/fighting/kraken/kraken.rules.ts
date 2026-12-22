@@ -303,7 +303,7 @@ interface KrakenBag {
   /** When the last ended (seconds of play), or null: never met. */
   last: number | null;
   /** A prepared scene's: the next dealt is at its last moment ('won'), with its arms severed and its head up ('head'), or holding a ship of her fleet ('grab'). */
-  prep?: 'won' | 'head' | 'grab' | 'shore';
+  prep?: 'won' | 'head' | 'grab' | 'shore' | 'half';
   /** (Fighting 23) Seconds of play her fleet first grew strong enough to draw a kraken (null: not yet). */
   since: number | null;
   /** (Fighting 23) She was told bigger fleets draw krakens; she was told of the spear (a kraken rose with none aboard). */
@@ -331,6 +331,8 @@ export interface Kraken {
   prepareHead(): void;
   /** A prepared scene: the next kraken dealt has its arms up, one holding a ship of her fleet (else hers). */
   prepareGrab(): void;
+  /** (Fighting 24) A prepared scene: the next kraken dealt is half fought (two arms severed, a third hurt). */
+  prepareHalf(): void;
   /** (Fighting 23) A prepared scene: the next kraken dealt rises ahead of her bow just past the line of home waters (she lies inside it), and gives up. */
   prepareShore(): void;
   /** (Fighting 23) Her fleet's strength now (./fair.ts). */
@@ -426,7 +428,7 @@ export default defineRules<KrakenBag, Kraken>({
       met: whole(o.met),
       won: whole(o.won),
       last: typeof o.last === 'number' && Number.isFinite(o.last) ? o.last : null,
-      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' || o.prep === 'shore' ? { prep: o.prep } : {}),
+      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' || o.prep === 'shore' || o.prep === 'half' ? { prep: o.prep } : {}),
       since: typeof o.since === 'number' && Number.isFinite(o.since) ? o.since : null,
       warned: o.warned === true,
       spearTold: o.spearTold === true,
@@ -1293,6 +1295,14 @@ export default defineRules<KrakenBag, Kraken>({
             setHead(k.head, 'rise');
             tell('head', k.head.x, k.head.z);
           }
+        } else if (prep === 'half') {
+          // (A prepared scene, Fighting 24: two arms severed, a third one hit from it.)
+          k.arms.forEach((a, i) => {
+            if (i < 2) [a.taken, a.phase, a.pt] = [k.armOf, 'gone', 0];
+            else if (i === 2) a.taken = k.armOf - 1;
+          });
+          k.head.taken = 2 * KRAKEN.sever;
+          hurtShip(ctx, herCraft(her), 1);
         } else if (prep === 'grab') {
           // (A prepared scene: its arms up, the one nearest a ship of her fleet holding it already: the one lying
           // furthest ahead of her bow, where she looks; else hers.)
@@ -1402,6 +1412,9 @@ export default defineRules<KrakenBag, Kraken>({
         },
         prepareGrab() {
           bag.prep = 'grab';
+        },
+        prepareHalf() {
+          bag.prep = 'half';
         },
         prepareShore() {
           bag.prep = 'shore';

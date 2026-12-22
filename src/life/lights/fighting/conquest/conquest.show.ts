@@ -2,7 +2,7 @@
 //
 // The moment a place is conquered in play, its title is said at the top: "<its name> conquered" (its name the
 // chain's own, ../../lighthouses/chain.ts), as the helm's own caption (the helm job's `announce`, where the wonder's
-// name and "A hit!" are said), with three rising strokes of the ship's bell (the towns' bell, a step higher). Off the
+// name and "A hit!" are said), with a few notes of the piano (../../sound/moments.ts `won`). Off the
 // helm it is the sea's passing line. Its guns' pins are gone with its guns (../pins).
 //
 // On the world map (M) every place she has conquered is hers to see: a pale wash hatched in gold (her colour, the ally band's),
@@ -21,9 +21,7 @@ import { empireOf } from '@/life/lights/empire';
 import { lighthouseName, nameOf } from '@/life/lights/lighthouses/chain';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { appView, mapK } from '@/life/lights/view';
-import { holdAudio } from '@/life/sound/context';
-import { strike } from '@/life/sound/synth';
-import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
+import { momentOf } from '@/life/lights/sound/hooks';
 import { t } from '@/i18n';
 import places from '@/empire/lights/places/places.rules';
 import { BLOCK, SLOTS, slotOf } from '@/world/big/chart';
@@ -53,8 +51,6 @@ export const WASH = {
   square: 6,
 } as const;
 
-/** The bell: three rising strokes (Hz, seconds apart), a little louder than the towns' welcome. */
-const BELL = { notes: [659, 784, 988], apart: 0.32, gain: 0.09 } as const;
 
 interface Region {
   id: string;
@@ -71,21 +67,6 @@ interface State {
   said: Set<string>;
   wash: HTMLCanvasElement | null;
   drew: boolean;
-}
-
-let bellAc: AudioContext | null = null;
-let bellOut: GainNode | null = null;
-function ringBell(): void {
-  if (!soundOn() || typeof AudioContext === 'undefined') return;
-  if (!bellAc) {
-    bellAc = holdAudio();
-    bellOut = bellAc.createGain();
-    bellOut.connect(bellAc.destination);
-  }
-  bellOut!.gain.value = 0.7 * readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT);
-  if (bellAc.state === 'suspended') void bellAc.resume();
-  const now = bellAc.currentTime;
-  BELL.notes.forEach((f, i) => strike(bellAc!, bellOut!, f, 'bell', BELL.gain - i * 0.01, now + i * BELL.apart));
 }
 
 const CHAIN = SLOTS.filter((s) => s.id !== 'great-lighthouse');
@@ -250,7 +231,7 @@ export default defineSystem<State>({
       st.said.add(k);
       const title = titleOf(e, f.id);
       if (title) say(st.stage, title);
-      ringBell();
+      momentOf(st.stage, 'won');
     }
     const k = mapK();
     if (k > 0.02 && c.won().length) drawWash(st, e, c.won(), Math.min(1, k));

@@ -47,6 +47,7 @@ import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/li
 import { createGuide, type Guide, type GuideSource } from './guide';
 // Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
 import { createLogbook, type Logbook } from './logbook';
+import { momentOf } from '@/life/lights/sound/hooks';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
 import { seasonNow } from './season';
@@ -407,6 +408,7 @@ export function createLightsUi(o: {
     todo: () => guide?.todo() ?? [],
     show: (steps, id) => guide?.show(steps, id) ?? false,
     done: (id) => guide?.isDone(id) ?? false,
+    finished: () => view && momentOf(view.stage, 'mission'),
     shown: () => empire().chapter > 1 || empire().homes > 0,
     season: () => seasonNow(empire().played),
   });

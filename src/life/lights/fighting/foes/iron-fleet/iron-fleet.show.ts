@@ -6,8 +6,7 @@
 //                  puff each funnel every SMOKE seconds, left astern and drifting downwind: the game's drawn cloud, `funnelSmoke`).
 //                  A mast shot away is a stump; at its last hit a ship settles by the stern, lists and goes under in
 //                  DOWN seconds. Drawn only within NEAR columns of her.
-//   its card       at the helm while a squadron is in sight: the Grey Court patrol's card (../grey-navy/grey-navy.css),
-//                  its ships one to a line with its hull's bar; steaming home or mending said under; sunk, struck out.
+//   its bar        at the helm, while it is in sight: the one health bar, a pip a ship under it (../../bar).
 //   the words      the first sight of the Iron Fleet (the helm's caption), a squadron seen again, a ship steaming
 //                  home, a ship sunk.
 //
@@ -32,9 +31,8 @@ import { place } from '@/life/motion/pose';
 import { ironFunnels } from '@/parts/actors/ships/rig';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
 import lines from './iron-fleet.lines';
-import fleetRules, { FLEET, hullOfIron, type IronFleet, type IronKind, type IronTold, type IronView } from './iron-fleet.rules';
-import '../grey-navy/grey-navy.css';
-import { foeCards } from '../grey-navy/cards';
+import fleetRules, { FLEET, hullOfIron, IRON_PREFIX, type IronFleet, type IronKind, type IronTold, type IronView } from './iron-fleet.rules';
+import { addFoeBar, type BarFoe } from '../../bar/bar';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const DOWN = 4;
@@ -70,8 +68,8 @@ interface State {
   stage: LifeStage;
   ships: Map<string, Drawn>;
   seenTold: WeakSet<IronTold>;
-  card: HTMLElement | null;
-  cardKey: string;
+  /** The one health bar's source, taken back. */
+  unbar: (() => void) | null;
 }
 
 /**
@@ -194,64 +192,19 @@ function sayTold(st: State, f: IronFleet): void {
   }
 }
 
-function drawCard(st: State, ships: readonly IronView[], show: boolean): void {
-  const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
-  if (!layer || !show || !ships.length) {
-    if (st.card) st.card.hidden = true;
-    return;
-  }
-  if (!st.card || !st.card.isConnected) {
-    st.card?.remove();
-    const el = document.createElement('div');
-    el.className = 'lc-card lc-grey-card';
-    el.dataset.ui = 'iron-fleet-card';
-    foeCards(layer).appendChild(el);
-    st.card = el;
-  }
-  const card = st.card;
-  card.hidden = false;
-  const key = ships.map((s) => `${s.id}:${s.taken}:${s.sunk}:${s.mode}`).join('|');
-  if (key === st.cardKey) return;
-  st.cardKey = key;
-  const title = document.createElement('h3');
-  title.textContent = lines.line('iron-fleet.card');
-  const rows = ships.map((s) => {
-    const row = document.createElement('div');
-    row.className = 'lc-grey-row';
-    row.dataset.kind = s.kind;
-    if (s.sunk) row.dataset.sunk = '';
-    else if (s.mode !== 'line') row.dataset.away = '';
-    const name = document.createElement('span');
-    name.className = 'lc-grey-name';
-    name.textContent = lines.line(s.kind === 'turret' ? 'iron-fleet.turret' : 'iron-fleet.ironclad');
-    const bar = document.createElement('span');
-    bar.className = 'lc-grey-bar';
-    const fill = document.createElement('i');
-    fill.style.width = `${Math.round((100 * (s.of - s.taken)) / s.of)}%`;
-    bar.appendChild(fill);
-    row.append(name, bar);
-    if (!s.sunk && s.mode !== 'line') {
-      const note = document.createElement('span');
-      note.className = 'lc-grey-note';
-      note.textContent = lines.line(s.mode === 'mend' ? 'iron-fleet.mending' : 'iron-fleet.limping');
-      row.appendChild(note);
-    }
-    return row;
-  });
-  card.replaceChildren(title, ...rows);
-}
+/** The squadron as the one health bar has it (Fighting 24, ../../bar): each ship its name and hull. */
+/** Its ships for the health bar, by the names the guns and the fleet's target know them by. */
+export const barOf = (ships: readonly IronView[]): BarFoe | null =>
+  ships.length ? { id: 'iron-fleet', ships: ships.map((s) => ({ id: IRON_PREFIX + s.id, name: lines.line(s.kind === 'turret' ? 'iron-fleet.turret' : 'iron-fleet.ironclad'), x: s.x, z: s.z, left: s.of - s.taken, of: s.of, sunk: s.sunk, away: s.mode !== 'line' })) } : null;
 
 export default defineSystem<State>({
   id: 'lights.fighting.iron-fleet',
   order: 44,
-  create: (ctx) => ({ stage: ctx.stage, ships: new Map(), seenTold: new WeakSet(), card: null, cardKey: '' }),
+  create: (ctx) => ({ stage: ctx.stage, ships: new Map(), seenTold: new WeakSet(), unbar: null }),
   update(st, dt, signals) {
     const empire = empireOf(st.stage);
     const f = empire ? contentOf(empire, fleetRules) : null;
-    if (!f) {
-      drawCard(st, [], false);
-      return;
-    }
+    if (!f) return;
     // (The page handle, for scripts: `window.__lc.ironFleet`, its rules' api, and where each ship lies on the screen.)
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.ironFleet !== f) {
@@ -265,11 +218,14 @@ export default defineSystem<State>({
     const voyage = seaOf(st.stage)?.voyage;
     const her = voyage ? { x: voyage.boat.x, z: voyage.boat.z } : null;
     drawShips(st, f.ships(), her, dt, signals);
-    drawCard(st, her ? f.inSight(her.x, her.z) : [], !!voyage?.helm);
+    st.unbar ??= addFoeBar(st.stage, () => {
+      const b = seaOf(st.stage)?.voyage?.boat;
+      return b ? barOf(f.inSight(b.x, b.z)) : null;
+    });
   },
   dispose(st) {
     for (const d of st.ships.values()) d.body.release();
     st.ships.clear();
-    st.card?.remove();
+    st.unbar?.();
   },
 });

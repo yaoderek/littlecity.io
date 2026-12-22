@@ -84,6 +84,7 @@ import { setLifeLow } from '@/life/quality';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
 import { createMusic } from './music';
+import { hearGesturesEarly } from '@/life/sound/gesture';
 import { browserLibrary } from './library';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
@@ -99,6 +100,8 @@ import type { EmpireJobs, JobsEmpire } from '@/empire/jobs';
  */
 const startMark = (name: string): void => void performance.mark(`lc:${name}`);
 startMark('main');
+// (Look 05) In Empire the player's gestures are heard, for the music and the sounds, before the helm and the film stop them.
+if (new URLSearchParams(location.search).get('empire') !== null) hearGesturesEarly();
 let firstFrameMarked = false;
 
 function storage(): Storage | null {
@@ -628,7 +631,8 @@ function closeCards(): boolean {
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
 // The background piano: the page's, not a town's (it plays on through a new island).
-const music = createMusic();
+// (Look 05) The Empire has its own, by where she is and whom she fights (src/life/lights/sound): this one has nothing to play there.
+const music = createMusic(new URLSearchParams(location.search).get('empire') !== null ? [] : undefined);
 
 const mischief = mischiefOf(view.stage);
 /** What writing one of mischief's edits into the town costs here, ms (smoothed): the town worked out again, redrawn, life told. */

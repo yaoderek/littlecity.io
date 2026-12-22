@@ -19,11 +19,11 @@
 //                spread and fade.
 //   words        the helm's caption "Kraken!" as it rises; the first time, Free build's tutorial hand over the arm
 //                nearest her until her first hit; a ship held; its ink; its head up; driven off; "New: Kraken hide";
-//                given up. Its card at the helm (./kraken.card.ts), and a Missions row while it is up.
+//                given up. Its health bar at the helm (./kraken.bar.ts), and a Missions row while it is up.
 //
 //   (F 23)       home waters: "It won't follow you into the harbour" as it gives up at the line, its arms sinking and its
 //                head turning away from her before it goes under; "Open sea", "Safe waters" and, once, "Bigger fleets draw
-//                krakens in open water" at the helm. The kraken spear: its card's foot ("F Kraken spear (2)"); thrown, a
+//                krakens in open water" at the helm. The kraken spear: said by her own bar ("F Kraken spear (2)"); thrown, a
 //                harpoon flies from her bow on its line in a low arc to its head (or where its head lies under), strikes
 //                with a burst of spray and ink, and the kraken goes down at once, the line taut after it, then let go.
 //                The first kraken with none aboard: "A kraken spear from the Shop drives one off at once".
@@ -48,7 +48,8 @@ import { appView } from '@/life/lights/view';
 import { clamp01, easeIn, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { ARM, blend, copyWrithe, floor, mixWrithe, rayOnSpine, spine, wrap, writhe, writheOf, type Spine, type Writhe } from './arm';
-import { cardState, drawCard, dropCard, type CardState } from './kraken.card';
+import { addFoeBar } from '../bar/bar';
+import { barOfKraken, krakenBar } from './kraken.bar';
 import { claimFlesh, type FleshHit } from './flesh';
 import lines from './kraken.lines';
 import { bubbleMesh, dropMesh, EYES, eyeMesh, headMesh, inkMesh, JAW, jawMesh, lidMesh, MANTLE, mantleMesh, pieceMesh, spearMesh, strokeMesh, TAPER, woundMesh } from './kraken.meshes';
@@ -57,6 +58,8 @@ import kraken, { armStands, footOf, headUp, KRAKEN, type Arm, type Head, type Kr
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const N = ARM.joints;
+/** (Fighting 23) The key a spear is thrown with at the helm. */
+const SPEAR_KEY = 'F';
 /** Seconds: a flinch; the caption; strokes of warning at most; puffs of ink at most; wounds an arm or its head shows at most. */
 const FLINCH = 0.55;
 const SAY = 4;
@@ -155,7 +158,8 @@ interface State {
   later: { in: number; text: string; ui: string; life: number }[];
   inks: { h: InstanceHandle; x: number; z: number; r: number; life: number; age: number; drift: number }[];
   idleInks: InstanceHandle[];
-  card: CardState;
+  /** The one health bar's source, taken back. */
+  unbar: (() => void) | null;
   /** The helm's aim circle (hidden under its ink). */
   aimEl: HTMLElement | null;
   inked: boolean;
@@ -1069,7 +1073,9 @@ function drawHand(st: State, k: KrakenNow, kr: Kraken, her: { x: number; z: numb
   const x = sx - (host.left || 0), y = sy - (host.top || 0);
   st.hand.hand.style.transform = `translate(${Math.round(x - size * 0.475)}px, ${Math.round(y - size * 0.95)}px)`;
   const w = st.hand.say.offsetWidth || 120;
-  st.hand.say.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - size - 34)}px)`;
+  // (Never off the side of a narrow screen.)
+  const left = Math.max(8, Math.min((host.width || Infinity) - w - 8, x - w / 2));
+  st.hand.say.style.transform = `translate(${Math.round(left)}px, ${Math.round(y - size - 34)}px)`;
 }
 
 /** The helm's caption (the top line), else the sea's said line. */
@@ -1318,7 +1324,7 @@ export default defineSystem<State>({
       later: [],
       inks: [],
       idleInks: [],
-      card: cardState(),
+      unbar: null,
       aimEl: null,
       inked: false,
       kr: null,
@@ -1328,8 +1334,12 @@ export default defineSystem<State>({
       ray: { x: 0, y: 0, z: 0, t: 0 },
       spear: null,
     };
-    // (Fighting 23) The card's foot, tapped: a spear thrown.
-    st.card.throw = () => void st.kr?.throwSpear();
+    // (Fighting 24) The one health bar; by her own, the kraken spear while she may throw one (F, or a tap: Fighting 23).
+    const bar = krakenBar();
+    st.unbar = addFoeBar(ctx.stage, () => {
+      const kr = st.kr;
+      return barOfKraken(bar, kr?.now ?? null, lines.line('kraken.card'), lines.line('kraken.head-bar'), kr?.canSpear ? { key: SPEAR_KEY, word: lines.line('kraken.spear', { n: kr.spears }), run: () => void st.kr?.throwSpear() } : null);
+    });
     return st;
   },
   update(st, dt, signals) {
@@ -1370,7 +1380,6 @@ export default defineSystem<State>({
       hideAll(st);
       hideSpear(st);
       claimFlesh(st.stage, null);
-      drawCard(st.card, null, false);
       drawInked(st, false);
       if (st.hand) st.hand.root.hidden = true;
       st.hit = false;
@@ -1387,7 +1396,6 @@ export default defineSystem<State>({
     drawChurn(st, k, her, dt);
     drawHand(st, k, kr, her);
     drawSpear(st, k, her, dt);
-    drawCard(st.card, k, !!voyage.helm, kr.spears, kr.canSpear);
     drawInked(st, kr.inked);
     claimFlesh(st.stage, fleshAt(st), fleshRay(st));
   },
@@ -1400,7 +1408,7 @@ export default defineSystem<State>({
     if (st.spear) for (const h of [st.spear.h, ...st.spear.rope]) h.release();
     st.spear = null;
     st.hand?.root.remove();
-    dropCard(st.card);
+    st.unbar?.();
     drawInked(st, false);
     st.untodo?.();
     claimFlesh(st.stage, null);

@@ -1,6 +1,6 @@
 // The kraken spear, its prepared scene (Fighting 23): `?empire=new&ready=kraken-spear`. At the helm of her frigate out
-// in the open sea by day, two kraken spears aboard, the kraken dealt at once round her: as its arms rise, its card at
-// the helm says "F Kraken spear (2)". F throws one: it flies from her bow on its line to its head, strikes, and the
+// in the open sea by day, two kraken spears aboard, the kraken dealt at once round her: as its arms rise, by her own
+// hull's bar it says "F Kraken spear (2)". F throws one: it flies from her bow on its line to its head, strikes, and the
 // kraken goes down at once, its hoard afloat.
 
 import { defineScene } from '@/app/ready/scene';
@@ -15,7 +15,7 @@ export const SPEAR_SCENE = { spears: 2 } as const;
 export default defineScene({
   id: 'kraken-spear',
   name: 'The kraken spear',
-  sees: 'At the helm of her frigate out at sea by day, two kraken spears on her foredeck: "Kraken!", its arms rise round her, its head off her bow, and its card says "F Kraken spear (2)". Press F: the spear flies from her bow on its line to its head, strikes in a burst of spray and ink, and the kraken goes down at once ("Speared! The kraken is driven off"), its hoard afloat.',
+  sees: 'At the helm of her frigate out at sea by day, two kraken spears on her foredeck: "Kraken!", its arms rise round her, its head off her bow, and by her own bar "F Kraken spear (2)". Press F: the spear flies from her bow on its line to its head, strikes in a burst of spray and ink, and the kraken goes down at once ("Speared! The kraken is driven off"), its hoard afloat.',
   from: 'launch',
   make(kit) {
     const r = fleetAtSea(kit, ['frigate'], { hull: 1, guns: 1, sails: 0 });
