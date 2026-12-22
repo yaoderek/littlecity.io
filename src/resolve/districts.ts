@@ -29,6 +29,10 @@
 // the page's: the ready scenes' Stage works out and dresses only what is round the fire and what the scene holds,
 // and lends its waiting districts (their steps unrun) with the ones it worked out: the game takes them as its own
 // waiting ones, so nobody works the far world out before the first frame.
+//
+// (Platform 33.) With a worker (`DressFocus.worker`), all of that after the first dressing is worked out off the page's
+// thread (./district-work.ts): poll() posts the edited districts' dressings first, then the dressings she comes near,
+// then the far shapes, and takes a result a poll. An edit's own shape is still worked out at once: it is drawn now.
 
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
 import { hashCombine } from '@/core/rand';
@@ -43,6 +47,7 @@ import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf } from './joined';
 import { setDressingDelta } from './dressing-delta';
+import { districtJob, giveFacts, shapeFrom, type DistrictWorker } from './district-work';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
@@ -105,6 +110,8 @@ export interface DressFocus {
    */
   wanted?(box: readonly [number, number, number, number]): boolean;
   wantedVersion?(): number;
+  /** (Platform 33) Works districts out off the page's thread (./district-work.ts), or null: poll() does it itself. */
+  worker?(): DistrictWorker | null;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -292,7 +299,13 @@ interface Part {
   /** Dressed wherever she is (DressFocus.keep), and the keepVersion it was asked at. */
   kept?: boolean;
   keptAt?: number;
+  /** (Platform 33) Worked out for an edit and not dressed since: the edit's dressing is handed on once these are in. */
+  edited?: boolean;
+  /** (Platform 33) Its dressing, come from the worker and not handed on yet. */
+  came?: DressingPlan;
 }
+/** (Platform 33) The last job given to a worker, whoever's (a result of another resolver's is nobody's). */
+let lastJob = 0;
 
 /**
  * (Platform 14c) The districts a lending resolver (`lends`) over an island last worked out (and dressed), taken
@@ -365,6 +378,41 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     const f = focusOf();
     return f?.lazyShapes && (own || !lends) ? (f.at() ?? null) : null;
   };
+  /** (Platform 33) Jobs with the worker, by id: the district each is for (dropped if it is gone when the result comes). */
+  const sent = new Map<number, Part | Waiting>();
+  const isPart = (x: Part | Waiting): x is Part => 'shape' in x;
+  const workerNow = (): DistrictWorker | null => {
+    const w = own || opts.rules || opts.clock ? null : (focusOf()?.worker?.() ?? null);
+    if (!w || w.broken) sent.clear();
+    return w && !w.broken ? w : null;
+  };
+  const send = (w: DistrictWorker, x: Part | Waiting): void => {
+    sent.set(++lastJob, x);
+    w.post(districtJob(lastJob, isPart(x), SIZE_X, x.spec, x.world, x.terrain, opts));
+  };
+  const isSent = (x: Part | Waiting): boolean => {
+    for (const y of sent.values()) if (y === x) return true;
+    return false;
+  };
+  /** (Platform 33) The oldest result of the worker's, put where it belongs (one a poll: reading it copies it into the page). */
+  const takeOne = (w: DistrictWorker): void => {
+    const r = w.take();
+    const x = r ? sent.get(r.id) : undefined;
+    if (!r || !x) return;
+    sent.delete(r.id);
+    if (isPart(x)) {
+      if (parts.get(x.key) !== x || x.dressing || !r.dressing) return;
+      // (The plan is the same wherever it is made; were it ever not, the page's own is the one to go by.)
+      if (r.hash !== x.shape.hash) return w.giveUp(`another shape for ${x.key}`);
+      giveFacts(x.shape.facts, r.facts);
+      x.came = r.dressing;
+      dressCalls++;
+    } else if (waiting.get(x.key) === x && !x.done && r.shape) {
+      shapeCalls++;
+      x.steps = null;
+      x.done = { key: x.key, spec: x.spec, world: x.world, terrain: x.terrain, from: x.from, shape: shapeFrom(r.shape, x.world, x.terrain, r.facts), dressing: null, rank: x.rank };
+    }
+  };
   const keptWorld = (w: World, box: readonly [number, number, number, number]): boolean => focusOf()?.keep?.(w, box) ?? false;
 
   /**
@@ -421,7 +469,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       const [x0, z0, x1, z1] = spec.box;
       const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
       shapeCalls++;
-      out.push({ key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p });
+      out.push({ key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p, edited: true });
     });
     return out;
   };
@@ -450,7 +498,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    */
   /** (Platform 31) The last growShapes found no district waiting that can be seen (DressFocus.wanted). */
   let shapesSettled = false;
-  const growShapes = (focus: { x: number; z: number } | null): { shape: ShapePlan; dressing: DressingPlan } | null => {
+  const growShapes = (focus: { x: number; z: number } | null, helper: DistrictWorker | null): { shape: ShapePlan; dressing: DressingPlan } | null => {
     if (!shape) return null;
     const slice = focusOf()?.slice;
     const until = slice ? slice.now() + slice.ms : 0;
@@ -469,7 +517,27 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       }
       return x.wanted === true;
     };
-    for (;;) {
+    // (Platform 33) With a worker: those it has done are taken, and it is given the nearest it has not been given.
+    if (helper) {
+      let next: Waiting | null = null;
+      let nextD = Infinity;
+      let left = 0;
+      for (const x of waiting.values()) {
+        const d = focus ? boxDistance(x.spec.box, focus.x, focus.z) : 0;
+        if (x.done && grown.length < SHAPE_BATCH) {
+          waiting.delete(x.key);
+          grown.push(x.done);
+          if (d <= SHAPE_NEAR) near = true;
+        } else if (seeable(x, d)) {
+          left++;
+          if (!x.done && d < nextD && !isSent(x)) [next, nextD] = [x, d];
+        }
+      }
+      if (next && helper.free() > 0) send(helper, next);
+      seenAll = left === 0;
+      shapesSettled = seenAll && grown.length === 0;
+    }
+    while (!helper) {
       let w: Waiting | null = null;
       let wd = Infinity;
       for (const x of waiting.values()) {
@@ -565,6 +633,12 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       // a slice of one a call (DressFocus.slice), the nearest first.
       const fresh = dressed !== version;
       const holding = df?.hold?.() ?? false;
+      // (Platform 33) The first dressing of all is worked out here and now, as the start waits for it.
+      const helper = joined ? workerNow() : null;
+      if (helper) takeOne(helper);
+      let next: Part | null = null;
+      let nextD = Infinity;
+      let awaited = false;
       let changed = false;
       let near: Part | null = null;
       let nearD = Infinity;
@@ -578,6 +652,19 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           continue;
         }
         if (d > (df?.dressNear ?? DRESS_NEAR) && !kept(p)) continue;
+        if (p.came) {
+          p.dressing = p.came;
+          p.came = p.edited = undefined;
+          changed = true;
+          continue;
+        }
+        if (helper) {
+          // (An edit's own district before those she only comes near.)
+          const far = p.edited ? d - 1e6 : d;
+          if (p.edited) awaited = true;
+          if (far < nextD && !isSent(p)) [next, nextD] = [p, far];
+          continue;
+        }
         if (!fresh) {
           if (d < nearD) {
             near = p;
@@ -588,8 +675,12 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         const [x0, z0, x1, z1] = p.spec.box;
         p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
         dressCalls++;
+        p.edited = undefined;
         changed = true;
       }
+      if (helper && next && helper.free() > 0) send(helper, next);
+      // (Platform 33) The edit's dressing is still with the worker: what stands stays dressed as it was until it is here.
+      if (fresh && awaited) return null;
       // (A district being dressed that is gone, dressed already or no longer wanted is dropped.)
       if (working && (fresh || working.p.dressing || parts.get(working.p.key) !== working.p || (working.p !== near && !near))) working = null;
       if (!fresh && near) {
@@ -617,9 +708,9 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           }
         }
       }
-      if (!fresh && !changed && !near && !working && (waiting.size > 0 || grown.length > 0)) {
+      if (!fresh && !changed && !near && !next && !working && (waiting.size > 0 || grown.length > 0)) {
         // (Platform 14d) Nothing to dress: the far districts' shapes, the nearest first, a rule at a time.
-        const grew = growShapes(focus);
+        const grew = growShapes(focus, helper);
         if (grew) return grew;
       }
       if (!fresh && !changed) {

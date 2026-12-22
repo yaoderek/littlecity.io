@@ -32,3 +32,6 @@ export function mergeMaps<K, V>(maps: readonly ReadonlyMap<K, V>[]): Map<K, V> {
   for (const m of maps) for (const [k, v] of m) out.set(k, v);
   return out;
 }
+
+/** (Platform 33) Every fact that joins, in the order they were registered. */
+export const joinables = (): Fact<unknown>[] => [...joins.keys()];

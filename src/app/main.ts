@@ -49,6 +49,7 @@ import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/qua
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
+import { createDistrictWorker } from '@/resolve/district-worker';
 import { liftOf } from '@/render/stream';
 import { isFilming } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
@@ -910,6 +911,8 @@ function render(): void {
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = L!.runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
+/** (Platform 33) The worker that resolves far and near districts (null: none, undefined: not asked for yet). */
+let districtHelper: ReturnType<typeof createDistrictWorker> | undefined;
 /** (Platform 14b) Milliseconds a frame Empire spends dressing a district she is coming near. */
 const DRESS_SLICE_MS = 4;
 /**
@@ -930,6 +933,8 @@ if (lightsBoot && mineNow) {
     wantedVersion: () => seeable.version(),
     // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
     lazyShapes: true,
+    // (Platform 33) What may wait is worked out off this thread (src/resolve/district-work.ts).
+    worker: () => (districtHelper === undefined ? (districtHelper = createDistrictWorker()) : districtHelper),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
     at: () => {

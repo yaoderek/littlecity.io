@@ -1,0 +1,121 @@
+// Platform 33: districts worked out off the page's thread come out as the page would make them. A stand-in for the
+// worker runs the same jobs here, everything copied on the way in and out as a message is.
+import { afterEach, describe, expect, test } from 'vitest';
+import { key, keyX, keyZ, setMapSize } from '@/core/grid';
+import { applyEdit, canApply } from '@/world/world';
+import { generateOneWorld } from '@/townmaker/oneworld';
+import { runDistrict, type DistrictResult, type DistrictWorker } from './district-work';
+import { createDistrictResolver, setDressFocus, type DressFocus } from './districts';
+import { joinables } from './joined';
+import type { DressingPlan, ShapePlan } from './plan';
+
+afterEach(() => {
+  setDressFocus(null);
+  setMapSize(48);
+});
+
+/** Answers a job `late` takes after it was posted, or spoils its answers. */
+function standIn(late = 0, spoil?: (r: DistrictResult) => DistrictResult): DistrictWorker & { ran: number; why: string } {
+  const jobs: { r: DistrictResult; wait: number }[] = [];
+  const w = {
+    ran: 0,
+    why: '',
+    get broken() {
+      return w.why !== '';
+    },
+    free: () => 2 - jobs.length,
+    post(job: Parameters<DistrictWorker['post']>[0]) {
+      w.ran++;
+      const r = structuredClone(runDistrict(structuredClone(job)));
+      jobs.push({ r: spoil ? spoil(r) : r, wait: late });
+    },
+    take: () => (jobs[0] && jobs[0].wait-- <= 0 ? jobs.shift()!.r : null),
+    giveUp(why: string) {
+      w.why = why;
+    },
+  };
+  return w;
+}
+
+const things = (d: DressingPlan) => ({ props: d.props, actors: d.actors, sockets: d.sockets, claims: d.claims, nav: d.nav, hash: d.hash });
+const pieces = (s: ShapePlan) => ({ hash: s.hash, structures: [...s.structures.values()], features: s.features, sockets: s.sockets, supports: s.supports, roles: s.roles, tags: s.tags, kinds: s.kinds });
+
+/** Plays a world until its polls go quiet: what is shown at the end, and what each poll gave. */
+function settle(r: ReturnType<typeof createDistrictResolver>): { shape: ShapePlan; dressing: DressingPlan } {
+  let last: { shape: ShapePlan; dressing: DressingPlan } | null = null;
+  for (let i = 0, quiet = 0; quiet < 60 && i < 20000; i++) {
+    const got = r.poll();
+    if (got) last = got;
+    quiet = got ? 0 : quiet + 1;
+  }
+  return last!;
+}
+
+describe('districts worked out by a worker', () => {
+  test('far shapes, near dressings and an edit come out as the page makes them', () => {
+    setMapSize(512);
+    const ow = generateOneWorld(3, 512);
+    const from = { x: 40, z: 40 };
+    // She goes from there to the piece furthest off.
+    const gap = (c: number, p: { x: number; z: number }) => Math.hypot(keyX(c) - p.x, keyZ(c) - p.z);
+    const far = [...ow.world.blocks.keys()].reduce((a, c) => (gap(c, from) > gap(a, from) ? c : a));
+    const to = { x: keyX(far), z: keyZ(far) };
+    let clock = 0;
+    const run = (worker: DistrictWorker | null) => {
+      let at = from;
+      const focus: DressFocus = { at: () => at, lazyShapes: true, slice: { ms: 40, now: () => clock++ }, ...(worker ? { worker: () => worker } : {}) };
+      setDressFocus(focus);
+      const r = createDistrictResolver(ow.terrain);
+      r.update(ow.world);
+      const first = settle(r);
+      at = to;
+      const near = settle(r);
+      // A house on open land there: its district's shape at once, its dressing when it comes.
+      let world = ow.world;
+      for (let i = 0; world === ow.world && i < ow.terrain.height.length; i++) {
+        const h = ow.terrain.height[i]!, e = { type: 'placeBlock', cell: key(i % 512, h, Math.floor(i / 512)), kind: 'house', color: 'auto', from: null } as const;
+        if (h > 0 && gap(e.cell, to) < 40 && canApply(world, ow.terrain, e).ok) world = applyEdit(world, ow.terrain, e);
+      }
+      expect(world).not.toBe(ow.world);
+      const shape = r.update(world);
+      expect(shape.world).toBe(world);
+      const at0 = r.poll();
+      const edited = settle(r) ?? at0;
+      return { first, near, edited: edited ?? at0!, waited: at0 === null };
+    };
+    const page = run(null);
+    const helper = standIn(3);
+    const off = run(helper);
+    expect(helper.why).toBe('');
+    expect(helper.ran).toBeGreaterThan(3);
+    expect(page.waited).toBe(false);
+    expect(off.waited).toBe(true);
+    for (const k of ['first', 'near', 'edited'] as const) {
+      expect(pieces(off[k].shape), `${k}: shape`).toEqual(pieces(page[k].shape));
+      expect(things(off[k].dressing), `${k}: dressing`).toEqual(things(page[k].dressing));
+    }
+    // What the page asks of the whole world is the same too.
+    for (const f of joinables()) expect(off.edited.shape.facts.get(f), f.factName).toEqual(page.edited.shape.facts.get(f));
+  }, 120_000);
+
+  test('a worker that gives another shape, or none, is not asked again: the page does it', () => {
+    setMapSize(256);
+    const ow = generateOneWorld(3, 256);
+    setDressFocus(null);
+    const whole = createDistrictResolver(ow.terrain);
+    whole.update(ow.world);
+    const want = settle(whole);
+    let at = { x: 0, z: 0 };
+    const wrong = standIn(0, (r) => ({ ...r, hash: r.hash + 1 }));
+    let clock = 0;
+    setDressFocus({ at: () => at, slice: { ms: 40, now: () => clock++ }, dressNear: 60, worker: () => wrong });
+    const r = createDistrictResolver(ow.terrain);
+    r.update(ow.world);
+    settle(r);
+    at = { x: 128, z: 128 };
+    setDressFocus({ at: () => at, slice: { ms: 40, now: () => clock++ }, dressNear: 1000, worker: () => wrong });
+    const got = settle(r);
+    expect(wrong.why).toContain('another shape');
+    expect(things(got.dressing)).toEqual(things(want.dressing));
+  }, 60_000);
+});
