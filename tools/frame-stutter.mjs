@@ -39,7 +39,7 @@
 // the time other programs had the processor: the number to compare on a Mac that others share. --quality 0 (the sharpest) unless given; a frame counts as late over 20 ms (the
 // headless clock jitters round 16.7).
 //   tools/turn.sh gpu node tools/frame-stutter.mjs --suite --dist <dir> [--scenes still,pan,build,sail,turn,fight,kraken,serpent,
-//        iron,storm,isles,colossus,cathedral,raid,works,survey,map] [--settle 0] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8] [--profile dir] [--alloc 30]
+//        iron,storm,isles,colossus,cathedral,nave,raid,works,survey,map,lights] [--settle 0] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8] [--profile dir] [--alloc 30]
 //   (--more: the parts, systems and passes in full. --settle: seconds from the loader's end to the window, 3 unless given; 0: how it opens.)
 
 import { spawn } from 'node:child_process';
@@ -546,6 +546,17 @@ const SUITE = {
   isles: { q: 'ready=floating-isles-won', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   colossus: { q: 'ready=colossus-ankles', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   cathedral: { q: 'ready=cathedral', before: helm, run: (page, ms) => sweep(page, ms, 250) },
+  // (Into the drowned nave under her own sail, W held.)
+  nave: {
+    q: 'ready=cathedral-fight',
+    before: helm,
+    async run(page, ms) {
+      await page.keyboard.down('w');
+      await sweep(page, ms, 120);
+      await page.keyboard.up('w');
+    },
+  },
+  lights: { q: 'ready=light-map', run: (page, ms) => page.waitForTimeout(ms) },
   raid: { q: 'ready=raid-red', run: (page, ms) => page.waitForTimeout(ms) },
   works: { q: 'ready=block-works', run: (page, ms) => page.waitForTimeout(ms) },
   survey: {
@@ -607,6 +618,8 @@ async function runSuite(browser, name, dpr) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+  // (A shader that does not compile says so here and nowhere else: its part of the picture is only gone.)
+  page.on('console', (m) => m.type() === 'error' && /shader|webgl/i.test(m.text()) && errors.push(m.text().slice(0, 200)));
   await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&quality=${flags.quality ?? 0}&${scene.q}${flags.query ? `&${flags.query}` : ''}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__fs.done > 0 && window.__lc?.view, null, { timeout: 60000, polling: 100 });
   if (name === 'survey') await page.waitForFunction(() => window.__lc.ui?.fly?.debug().phase === 'flying', null, { timeout: 30000, polling: 100 });

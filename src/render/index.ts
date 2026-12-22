@@ -83,6 +83,7 @@ import { withBakedNoise } from './shaders/baked-noise';
 import { PAGE_GROUND_UNIFORMS, withPageGround } from './shaders/page-ground';
 import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
+import { atEye, ghostPage, INK_PASS, OVER_PASSES, pageDefines, TOWN_PASSES, withStorm, type Defines } from './shaders/variants';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
 import { coarseTile } from './tiles/coarse';
@@ -547,7 +548,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // programs of before at the start. Once the storm is not told they wear their twins without it (`stormCode`).
   const surfaceMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    ...(seaDepthOn ? { defines: { SEA_DEPTH: 1, SEA_STORM: 1 } } : {}),
+    defines: TOWN_PASSES.surface(seaDepthOn),
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -557,7 +558,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // so the rest of the year pays nothing for it.
   const bareMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { BARE: 1, ...(seaDepthOn ? { SEA_DEPTH: 1, SEA_STORM: 1 } : {}) },
+    defines: TOWN_PASSES.bare(seaDepthOn),
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -568,14 +569,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // (Home 14: the Empire's also lift what floats on the sea with the opening's storm, SEA_FLOAT: shaders/storm.ts.)
   const moverMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { EDGECUT: 1, ...(seaDepthOn ? { SEA_FLOAT: 1, SEA_STORM: 1 } : {}) },
+    defines: TOWN_PASSES.movers(seaDepthOn),
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
   });
   const capMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { EDGECUT: 1, CAP: 1 },
+    defines: TOWN_PASSES.cap(seaDepthOn),
     vertexShader: surfaceVertex,
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
@@ -585,7 +586,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let groundBare = 0;
   const overlayMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { OVERLAY: 1 },
+    defines: { ...OVER_PASSES.overlay },
     vertexShader: surfaceVertex,
     fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
@@ -624,7 +625,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // The ghost preview is drawn into a buffer of its own, then outlined in pencil over the page.
   const ghostMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { GHOST: 1 },
+    defines: { ...OVER_PASSES.ghost },
     vertexShader: surfaceVertex,
     fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
@@ -808,13 +809,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let lamp: Lamp | null = null;
   /** (2026-12-15) An Empire-sized world: far ink fades by distance at an eye even with no mist over it (the survey). */
   const bigWorld = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
-  const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : bigWorld ? { INK_AWAY: 1 } : {}) });
+  const compositeDefines = (): Defines => pageDefines({ halfInk, fine: superSample > 1, mist: mistTex !== null, big: bigWorld });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
   const inkUniforms = { ...compositeUniforms, uOut: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 } };
   const inkMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { INK_ONLY: 1 },
+    defines: { ...INK_PASS },
     vertexShader: screenVertex,
     fragmentShader: pageFragment,
     uniforms: inkUniforms,
@@ -833,7 +834,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const ghostUniforms = { ...compositeUniforms, tColor: { value: null as THREE.Texture | null }, tId: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null } };
   const ghostComposite = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { GHOST: 1 },
+    defines: ghostPage(false),
     vertexShader: screenVertex,
     fragmentShader: pageFragment,
     uniforms: ghostUniforms,
@@ -902,10 +903,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const eyeTarget = (): TownTarget => (eye ??= townTarget(sceneRT.width, sceneRT.height, revz ? THREE.FloatType : THREE.UnsignedIntType));
   const perspMaterials = (): Persp => {
     if (persp) return persp;
-    const twin = (m: THREE.RawShaderMaterial, uniforms?: Record<string, THREE.IUniform>, more: Record<string, number> = {}): THREE.RawShaderMaterial => {
+    const twin = (m: THREE.RawShaderMaterial, uniforms?: Record<string, THREE.IUniform>, near = false): THREE.RawShaderMaterial => {
       const c = m.clone();
       c.uniforms = uniforms ?? m.uniforms;
-      c.defines = { ...m.defines, PERSP: 1, ...(revz ? { REVZ: 1 } : {}), ...more };
+      c.defines = atEye(m.defines as Defines, revz, near);
       return c;
     };
     // Every material that draws into the scene's depth buffer has a twin here (the movers' and the
@@ -914,8 +915,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     persp = {
       surface: twin(surfaceMaterial),
       bare: twin(bareMaterial),
-      movers: twin(moverMaterial, undefined, { NEAR_FADE: 1 }),
-      cap: twin(capMaterial, undefined, { NEAR_FADE: 1 }),
+      movers: twin(moverMaterial, undefined, true),
+      cap: twin(capMaterial, undefined, true),
       overlay: twin(overlayMaterial),
       sky: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader: townPass(noisy(skyFragment)), uniforms: skyUniforms, depthTest: false, depthWrite: false }),
       composite: twin(compositeMaterial),
@@ -1497,7 +1498,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       compositeMaterial.defines = compositeDefines();
       compositeMaterial.needsUpdate = true;
       if (persp) {
-        persp.composite.defines = { ...compositeMaterial.defines, PERSP: 1, ...(revz ? { REVZ: 1 } : {}) };
+        persp.composite.defines = atEye(compositeMaterial.defines as Defines, revz);
         persp.composite.needsUpdate = true;
       }
     }
@@ -3115,19 +3116,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let stormCode = seaDepthOn;
   const stormKept = new Map<THREE.RawShaderMaterial, { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial }>();
   const stormMaterials = (): THREE.RawShaderMaterial[] => [surfaceMaterial, bareMaterial, moverMaterial, ...(persp ? [persp.surface, persp.bare, persp.movers] : [])];
-  const withStorm = (defines: Record<string, unknown>, on: boolean): Record<string, unknown> => {
-    const d = { ...defines };
-    if (on) d.SEA_STORM = 1;
-    else delete d.SEA_STORM;
-    return d;
-  };
   const keepStorm = (m: THREE.RawShaderMaterial): { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial } => {
     let k = stormKept.get(m);
     if (!k) {
       const twin = (on: boolean): THREE.RawShaderMaterial => {
         const c = m.clone();
         c.uniforms = m.uniforms;
-        c.defines = withStorm(m.defines, on);
+        c.defines = withStorm(m.defines as Defines, on);
         return c;
       };
       k = { calm: twin(false), stormy: twin(true) };
@@ -3150,7 +3145,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!told && !twins.every((k) => built(k.calm))) return;
     stormCode = told;
     for (const m of mats) {
-      m.defines = withStorm(m.defines, told);
+      m.defines = withStorm(m.defines as Defines, told);
       m.needsUpdate = true;
     }
   }
@@ -3523,14 +3518,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         else delete od.LIGHT_MIST;
         overlayMaterial.defines = od;
         overlayMaterial.needsUpdate = true;
-        ghostComposite.defines = mistTex ? { GHOST: 1, LIGHT_MIST: 1 } : { GHOST: 1 };
+        ghostComposite.defines = ghostPage(mistTex !== null);
         ghostComposite.needsUpdate = true;
         if (persp) {
-          persp.overlay.defines = { ...od, PERSP: 1, ...(revz ? { REVZ: 1 } : {}) };
+          persp.overlay.defines = atEye(od as Defines, revz);
           persp.overlay.needsUpdate = true;
         }
         if (persp) {
-          persp.composite.defines = { ...compositeMaterial.defines, PERSP: 1, ...(revz ? { REVZ: 1 } : {}) };
+          persp.composite.defines = atEye(compositeMaterial.defines as Defines, revz);
           persp.composite.needsUpdate = true;
         }
       }
