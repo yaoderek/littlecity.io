@@ -460,6 +460,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Sea 30) A hostile sea: whirlpools and rough water (SEA_DEPTH only; ./sea-wild.ts)
     uSeaSwirl: { value: Array.from({ length: SEA_SWIRLS }, () => new THREE.Vector4()) },
     uSeaRough: { value: Array.from({ length: SEA_ROUGHS }, () => new THREE.Vector4()) },
+    // (Fighting 25) Seeing into a walled water from the helm (SEA_DEPTH's and SEA_FLOAT's PERSP only)
+    uInto: { value: new THREE.Vector4() },
+    uIntoBy: { value: new THREE.Vector4() },
     // (Home 14) The opening's storm sea (SEA_DEPTH only; ./sea-storm.ts, shaders/storm.ts)
     uStorm: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
     uSlab: { value: TERRAIN.slabRadius },
@@ -2600,6 +2603,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           d.slot = 0;
         },
       );
+    },
+    // (Fighting 25) Seeing into a walled water from the helm.
+    seeInto(v) {
+      if (!v) return void surfaceUniforms.uIntoBy.value.setZ(0);
+      surfaceUniforms.uInto.value.set(v.x0, v.z0, v.x1, v.z1);
+      surfaceUniforms.uIntoBy.value.set(v.around, v.stub, v.much, v.moving);
     },
     // (Fighting 25) A chunk's layer lifted as a structure is: one holder at a time.
     liftLayer(layer, cx, cz) {

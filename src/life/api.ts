@@ -117,6 +117,12 @@ export interface LifeStage {
    */
   liftStructure(id: StructureId): InstanceHandle | null;
   /**
+   * (Fighting 25) From the helm, sees into a walled water as into a doll's house: what stands between the eye and the box (columns)
+   * is not drawn, within `around` columns of it, above `stub` (world units; what moves, above `moving`). `much`: 0 to 1,
+   * stippled between. Null: off. One at a time.
+   */
+  seeInto?(v: { x0: number; z0: number; x1: number; z1: number; around: number; stub: number; moving: number; much: number } | null): void;
+  /**
    * (Fighting 25) The same for one chunk's mesh of a layer ('supports': the brackets and piers under what stands out), so that
    * what they carry can be moved whole. Null: not drawn. It lies still again if the chunk is drawn anew.
    */

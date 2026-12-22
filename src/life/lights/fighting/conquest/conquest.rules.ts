@@ -54,6 +54,8 @@ export interface Conquest {
 
 /** The guarded wonders a conquest is made of: every guarded slot but the Great Lighthouse's (the last, its own fight). */
 export const GUARDED: readonly WonderSlot[] = SLOTS.filter((s) => s.guarded && s.id !== 'great-lighthouse');
+/** (Fighting 25) A wonder with no guns of blocks but a fight of its own is conquered as that is won. */
+const FOUGHT: readonly WonderSlot[] = SLOTS.filter((s) => s.id !== 'great-lighthouse');
 export const fortId = (nation: NationId | string): string => `fort:${nation}`;
 export const isFort = (id: string): boolean => id.startsWith('fort:');
 export const placeConquest = (place: string): string => `place:${place}`;
@@ -96,7 +98,7 @@ export default defineRules<ConquestBag, Conquest>({
     return {
       tick() {
         let changed = false;
-        for (const slot of GUARDED) {
+        for (const slot of FOUGHT) {
           if (isWon(slot.id)) continue;
           // (Fighting 25) A wonder with a fight of its own is conquered as that is won.
           const fight = fightOf(ctx, slot.id);
@@ -108,6 +110,7 @@ export default defineRules<ConquestBag, Conquest>({
             }
             continue;
           }
+          if (!slot.guarded) continue;
           const found = gunsFound(ctx, slot.id);
           const standing = found ? gunsStanding(ctx, slot.id) : 0;
           if (standing > 0) fought.add(slot.id);

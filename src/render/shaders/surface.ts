@@ -558,8 +558,42 @@ float mapEdge(vec2 p) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uSlab;
 }
 ${SEA_FRAGMENT}
+#if defined(PERSP) && (defined(SEA_DEPTH) || defined(SEA_FLOAT))
+// (Fighting 25) Seeing into a walled water from the helm (the Drowned Cathedral's nave), as into a doll's house: what
+// stands between the eye and the water's box is not drawn above a low stub. uInto: the box (x0, z0, x1, z1); uIntoBy: how
+// far round it that holds, the stub's height, how much (0: off), the height things that move are cut from.
+uniform vec4 uInto;
+uniform vec4 uIntoBy;
+bool between(vec3 p, float least){
+  if (p.y < least) return false;
+  vec2 c = clamp(p.xz, uInto.xy, uInto.zw), off = abs(p.xz - c);
+  float far = max(off.x, off.y);
+  if (far <= 0.0 || far > uIntoBy.x) return false;
+  // On from the eye through this point: does the way cross the box?
+  vec2 d = p.xz - uZOrigin.xz;
+  d = mix(d, vec2(1e-4), vec2(lessThan(abs(d), vec2(1e-4))));
+  vec2 a = (uInto.xy - p.xz) / d, b = (uInto.zw - p.xz) / d, lo = min(a, b), hi = max(a, b);
+  float from = max(max(lo.x, lo.y), 0.0), to = min(hi.x, hi.y);
+  if (to <= from) return false;
+  return uIntoBy.z >= 1.0 || fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403))) < uIntoBy.z;
+}
+#endif
 
 void main(){
+#if defined(PERSP) && (defined(SEA_DEPTH) || defined(SEA_FLOAT))
+  if (uIntoBy.z > 0.0) {
+#ifdef SEA
+    vec3 at = vW + uOffset.xyz;
+#else
+    vec3 at = vW;
+#endif
+#ifdef EDGECUT
+    if (between(at, uIntoBy.w)) discard;
+#else
+    if (between(at, uIntoBy.y)) discard;
+#endif
+  }
+#endif
 #ifdef PERSP
   cssNow = uFocal / max(vLin, 1e-3);
   pxNow = cssNow * uPx;   // uPx is the target's device pixels per CSS pixel here
