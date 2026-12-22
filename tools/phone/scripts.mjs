@@ -30,6 +30,11 @@ function asked() {
     const r = g.getBoundingClientRect();
     if (getComputedStyle(g).display !== 'none' && r.width > 2) return { text, how: 'square', x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
+  const way = q('phone-away');
+  if (seen(way)) {
+    const r = way.getBoundingClientRect();
+    return { text, how: 'way', x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
   const arrow = q('tutor-point');
   if (seen(arrow)) {
     const r = arrow.getBoundingClientRect();
@@ -45,8 +50,9 @@ export const SCRIPTS = {
    * line asks for more gold, the rules hand it over.)
    */
   async follow({ page, touch, shot, size }) {
-    const until = Date.now() + 75000;
-    let last = '', n = 0, most = 0;
+    const until = Date.now() + 100000;
+    let last = '', n = 0, most = 0, tries = 0;
+    const acted = new Set();
     while (Date.now() < until) {
       const a = await page.evaluate(asked);
       if (a.text !== last) {
@@ -62,18 +68,29 @@ export const SCRIPTS = {
       const job = await page.evaluate(() => window.__lc.jobs?.frame?.active ?? null);
       if (job === 'helm') break;
       if (/more gold|more Blocks/.test(a.text)) await page.evaluate(() => window.__lc.lights.debug.topUp(400, 12));
+      if (a.how === 'way') await shot(`way-${String(n).padStart(2, '0')}`);
       if (a.how) await touch.tap(Math.min(size.width - 4, Math.max(4, a.x)), Math.min(size.height - 4, Math.max(4, a.y)));
-      else {
+      else if (/anywhere/.test(a.text)) {
+        // (Her choice: open ground, somewhere else each time.)
+        await touch.tap(size.width * (0.6 + 0.05 * (tries % 5)), size.height * (0.46 + 0.05 * (tries % 4)));
+        tries++;
+      } else {
         // (A sheet is up and the hand is not in it: read, and drawn down.)
         const top = await page.evaluate(() => [...document.querySelectorAll('.lc-sheeted :is(.lc-lights-card, .lc-recipe-sheet, .lc-missions-up)')].find((c) => c.offsetHeight > 0)?.getBoundingClientRect().top ?? null);
         if (top !== null) {
           await shot(`sheet-${String(n).padStart(2, '0')}`);
-          await touch.drag(size.width / 2, top + 14, size.width / 2, size.height - 6, 180);
+          // (Its one big act, or the first ship she can pay for; else it is drawn down.)
+          const act = await page.evaluate(() => ['.lc-sheet-foot', '.lc-yard-tile-buy:not([aria-disabled="true"])'].find((q) => document.querySelector(q)?.offsetHeight > 0) ?? null);
+          if (act && !acted.has(act + n)) {
+            acted.add(act + n);
+            await touch.on(act);
+          } else await touch.drag(size.width / 2, top + 14, size.width / 2, size.height - 6, 180);
         }
       }
       
-      await page.waitForTimeout(650);
+      await page.waitForTimeout(a.how === 'way' ? 1500 : 650);
     }
+    await page.waitForTimeout(3500);
     console.log(`  the most words at any step: ${most}; at the helm: ${await page.evaluate(() => window.__lc.jobs?.frame?.active === 'helm')}`);
   },
   /** A card open as a sheet: as it stands, scrolled, and drawn down by a finger. */
@@ -82,6 +99,26 @@ export const SCRIPTS = {
     await touch.drag(size.width / 2, size.height * 0.85, size.width / 2, size.height * 0.45, 260);
     await page.waitForTimeout(500);
     await shot('2-scrolled');
+  },
+  /** The cards of others: the trader's, the first town she has met, the gold's; each as it opens. */
+  async cards({ page, touch, shot }) {
+    const up = () => page.evaluate(() => [...document.querySelectorAll('.lc-lights-card')].some((c) => c.offsetHeight > 0));
+    const shutIt = async () => {
+      if (await up()) await touch.on('.lc-lights-card:not([hidden]) .lc-welcome-close');
+      await page.waitForTimeout(400);
+    };
+    await page.evaluate(() => window.__lc.ui.lights.openTrader());
+    await page.waitForTimeout(500);
+    if (await up()) await shot('trader');
+    await shutIt();
+    const met = await page.evaluate(() => window.__lc.towns?.state().find((t) => t.met)?.id ?? null);
+    if (met) await page.evaluate((id) => window.dispatchEvent(new window.CustomEvent('lc-map-mark', { detail: { id: `town:${id}` } })), met);
+    await page.waitForTimeout(500);
+    if (await up()) await shot('town');
+    await shutIt();
+    await touch.on('[data-ui="gold-open"]');
+    await page.waitForTimeout(500);
+    await shot('gold');
   },
   /** The town: as it stands, the fold open, a piece tapped (its name), the Missions, the Almanac, a sheet swiped away. */
   async town({ page, touch, shot, size }) {
