@@ -41,9 +41,10 @@ const things = (d: DressingPlan) => ({ props: d.props, actors: d.actors, sockets
 const pieces = (s: ShapePlan) => ({ hash: s.hash, structures: [...s.structures.values()], features: s.features, sockets: s.sockets, supports: s.supports, roles: s.roles, tags: s.tags, kinds: s.kinds });
 
 /** Plays a world until its polls go quiet: what is shown at the end, and what each poll gave. */
-function settle(r: ReturnType<typeof createDistrictResolver>): { shape: ShapePlan; dressing: DressingPlan } {
+function settle(r: ReturnType<typeof createDistrictResolver>, frame: () => void = () => {}): { shape: ShapePlan; dressing: DressingPlan } {
   let last: { shape: ShapePlan; dressing: DressingPlan } | null = null;
   for (let i = 0, quiet = 0; quiet < 60 && i < 20000; i++) {
+    frame();
     const got = r.poll();
     if (got) last = got;
     quiet = got ? 0 : quiet + 1;
@@ -61,15 +62,17 @@ describe('districts worked out by a worker', () => {
     const far = [...ow.world.blocks.keys()].reduce((a, c) => (gap(c, from) > gap(a, from) ? c : a));
     const to = { x: keyX(far), z: keyZ(far) };
     let clock = 0;
+    // (A poll is a frame: what the worker did is handed on by the clock, HAND_ON_EVERY.)
+    const frame = (): void => void (clock += 17);
     const run = (worker: DistrictWorker | null) => {
       let at = from;
       const focus: DressFocus = { at: () => at, lazyShapes: true, slice: { ms: 40, now: () => clock++ }, ...(worker ? { worker: () => worker } : {}) };
       setDressFocus(focus);
       const r = createDistrictResolver(ow.terrain);
       r.update(ow.world);
-      const first = settle(r);
+      const first = settle(r, frame);
       at = to;
-      const near = settle(r);
+      const near = settle(r, frame);
       // A house on open land there: its district's shape at once, its dressing when it comes.
       let world = ow.world;
       for (let i = 0; world === ow.world && i < ow.terrain.height.length; i++) {
@@ -80,7 +83,7 @@ describe('districts worked out by a worker', () => {
       const shape = r.update(world);
       expect(shape.world).toBe(world);
       const at0 = r.poll();
-      const edited = settle(r) ?? at0;
+      const edited = settle(r, frame) ?? at0;
       return { first, near, edited: edited ?? at0!, waited: at0 === null };
     };
     const page = run(null);

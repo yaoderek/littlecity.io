@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { generateOneWorld } from '@/townmaker/oneworld';
-import { createDistrictResolver, districtsDressed, setDressFocus } from './districts';
+import { createDistrictResolver, districtsDressed, districtsShaped, setDressFocus } from './districts';
 
 afterEach(() => {
   setDressFocus(null);
@@ -25,10 +25,10 @@ describe('a ready scene lends its districts to the game (Platform 14c)', () => {
     const other = phone.update(ow.world);
     expect([...other.structures.values()].some((s) => shape.structures.get(s.id) === s)).toBe(false);
 
-    const t0 = performance.now();
+    const shaped = districtsShaped();
     const game = createDistrictResolver(ow.terrain);
     const mine = game.update(ow.world);
-    const took = performance.now() - t0;
+    expect(districtsShaped()).toBe(shaped);
     // The very same structures, and nothing dressed again.
     expect(mine.structures.size).toBe(shape.structures.size);
     for (const [id, s] of mine.structures) expect(s).toBe(shape.structures.get(id));
@@ -38,11 +38,8 @@ describe('a ready scene lends its districts to the game (Platform 14c)', () => {
     expect(got.props.map((p) => p.id).sort()).toEqual(dressing.props.map((p) => p.id).sort());
 
     // Taken once: a third resolver works it all out again.
-    const t1 = performance.now();
     const again = createDistrictResolver(ow.terrain).update(ow.world);
-    const whole = performance.now() - t1;
+    expect(districtsShaped()).toBeGreaterThan(shaped);
     expect([...again.structures.values()].some((s) => shape.structures.get(s.id) === s)).toBe(false);
-    expect(took).toBeLessThan(whole / 2);
-    process.stderr.write(`game's first resolve: ${took.toFixed(0)} ms with the scene's districts, ${whole.toFixed(0)} ms without\n`);
   }, 60_000);
 });

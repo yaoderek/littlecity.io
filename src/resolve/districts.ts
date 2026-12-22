@@ -126,6 +126,12 @@ export function setDressFocus(f: DressFocus | null): void {
 export const SHAPE_NEAR = 240;
 /** (Platform 14d) Districts worked out after the start are handed on together, this many at most a time. */
 export const SHAPE_BATCH = 6;
+/**
+ * (Platform 33) With a worker, what she comes near is handed on at most this often (ms by the slice's clock): every
+ * hand-over joins the world's plans and has the rules and the view read them again, some 20 ms whether it brings one
+ * district or six, and the worker finishes ten a second. The first after a rest goes at once; an edit never waits.
+ */
+export const HAND_ON_EVERY = 400;
 let shapeCalls = 0;
 /** Districts whose shape was worked out so far, in all (districts-far.test.ts). */
 export const districtsShaped = (): number => shapeCalls;
@@ -502,6 +508,15 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    * nearest to the focus first. Hands them on, as a new shape of the same world with the same dressing, once
    * SHAPE_BATCH are done, the last is done, or one done is within SHAPE_NEAR of where she is now.
    */
+  /** (Platform 33) When the last shapes or dressings came in by distance (HAND_ON_EVERY). */
+  let handedAt = -Infinity;
+  const tooSoon = (helper: DistrictWorker | null): boolean => {
+    const now = helper && focusOf()?.slice?.now();
+    return now != null && now - handedAt < HAND_ON_EVERY;
+  };
+  const handedOn = (helper: DistrictWorker | null): void => {
+    if (helper) handedAt = focusOf()?.slice?.now() ?? -Infinity;
+  };
   /** (Platform 31) The last growShapes found no district waiting that can be seen (DressFocus.wanted). */
   let shapesSettled = false;
   const growShapes = (focus: { x: number; z: number } | null, helper: DistrictWorker | null): { shape: ShapePlan; dressing: DressingPlan } | null => {
@@ -533,7 +548,6 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (x.done && grown.length < SHAPE_BATCH) {
           waiting.delete(x.key);
           grown.push(x.done);
-          if (d <= SHAPE_NEAR) near = true;
         } else if (seeable(x, d)) {
           left++;
           if (!x.done && d < nextD && !isSent(x)) [next, nextD] = [x, d];
@@ -542,6 +556,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (next && helper.free() > 0) send(helper, next);
       seenAll = left === 0;
       shapesSettled = seenAll && grown.length === 0;
+      // (One held back for HAND_ON_EVERY is as near as when it was done.)
+      near = grown.some((p) => !focus || boxDistance(p.spec.box, focus.x, focus.z) <= SHAPE_NEAR);
     }
     while (!helper) {
       let w: Waiting | null = null;
@@ -576,7 +592,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (wd <= SHAPE_NEAR) near = true;
       if (grown.length >= SHAPE_BATCH || !slice || slice.now() >= until) break;
     }
-    if (grown.length === 0 || (!near && !seenAll && waiting.size > 0 && grown.length < SHAPE_BATCH)) return null;
+    if (grown.length === 0 || ((!near || tooSoon(helper)) && !seenAll && waiting.size > 0 && grown.length < SHAPE_BATCH)) return null;
+    handedOn(helper);
     const world = shape.world;
     const next = [...order, ...grown].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
     // (One lent dressed brings its dressing; the next polls let it go if it is far.)
@@ -648,10 +665,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       let changed = false;
       let near: Part | null = null;
       let nearD = Infinity;
+      const hold = !fresh && tooSoon(helper);
       for (const p of order) {
         const d = focus ? boxDistance(p.spec.box, focus.x, focus.z) : 0;
         if (p.dressing) {
-          if (d > DRESS_DROP && !holding && !kept(p)) {
+          if (!hold && d > DRESS_DROP && !holding && !kept(p)) {
             p.dressing = null;
             changed = true;
           }
@@ -659,6 +677,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         }
         if (d > (df?.dressNear ?? DRESS_NEAR) && !kept(p)) continue;
         if (p.came) {
+          if (hold && !p.edited) continue;
           p.dressing = p.came;
           p.came = p.edited = undefined;
           changed = true;
@@ -741,6 +760,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       for (const p of order) if (p.dressing) ds.push(p.dressing);
       const dressing = joinDressings(ds);
       if (!fresh) {
+        handedOn(helper);
         byDistance.add(dressing);
         if (joined && dressing !== joined.dressing) {
           const now = new Set(ds), before = new Set(joined.from);
