@@ -34,6 +34,8 @@ export const BODY = {
   neck: 3.2,
   /** How deep it lies once all under. */
   deep: 3.4,
+  /** Coming up through one hole in the sea, or going down through one: the columns of it between out and deep. */
+  hole: 3.4,
   /** The part of it a tail sweep lifts (columns from its end). */
   tail: 8.4,
   /** Under a keel it lies this deep, all of it within the first of these of her side, none beyond the second. */
@@ -200,6 +202,12 @@ export interface Lie {
   rise: number;
   /** How far under all of it lies (0: swimming, 1: gone). */
   sunk: number;
+  /**
+   * What of it has come up out of the hole it broke in the sea, and what has gone down after its head again (columns back
+   * from its head, size 1): the stretch between `gone` and `out` swims, the rest is deep.
+   */
+  out: number;
+  gone: number;
   /** Its loops' height (0 flat, 1 full). */
   arch: number;
   coil: Coil | null;
@@ -239,7 +247,10 @@ function heightAt(l: Readonly<Lie>, s: number): number {
     const e = clamp01(1 - u / BODY.neck);
     y += l.rise * e * e * (3 - 2 * e);
   }
-  return (y - BODY.deep * l.sunk) * z;
+  let deep = l.sunk;
+  if (l.out < BODY.long) deep = Math.max(deep, smooth(l.out - BODY.hole, l.out, u));
+  if (l.gone > 0) deep = Math.max(deep, 1 - smooth(l.gone - BODY.hole, l.gone, u));
+  return (y - BODY.deep * deep) * z;
 }
 
 /** How far down under the keels a point of its body at (x, z) is pressed (0 to 1). */

@@ -34,7 +34,7 @@ export const HUE = {
   tongue: '#f08c86',
   gold: '#ffd257',
   /** Its sign on the water: warm, over the sea's blue. */
-  glow: '#ffeeb0',
+  glow: '#ffd67a',
   shade: '#2c5f78',
 } as const;
 

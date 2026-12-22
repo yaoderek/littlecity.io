@@ -30,7 +30,7 @@ function up(o: Parameters<typeof serpentSea>[0] = {}): SerpentSea {
   expect(s.k.now).toBeTruthy();
   return s;
 }
-const lie = (o: Partial<Lie> = {}): Lie => ({ size: 1, trail: new Trail(BODY.long * 1.05), rise: 0.55, sunk: 0, arch: 1, coil: null, tail: null, keels: [], over: 0, give: 1, ...o });
+const lie = (o: Partial<Lie> = {}): Lie => ({ size: 1, trail: new Trail(BODY.long * 1.05), rise: 0.55, sunk: 0, out: 99, gone: 0, arch: 1, coil: null, tail: null, keels: [], over: 0, give: 1, ...o });
 
 describe('its body', () => {
   test('follows the way its head came, joint after joint, none stretched', () => {

@@ -49,6 +49,9 @@ const LIFT = { under: 0.02, wash: 0.035, stroke: 0.06, chevron: 0.07, foam: 0.03
 /** Its head is drawn this much bigger than its body's measure (its face is what is read). */
 const HEAD_SIZE = 1.12;
 
+/** Most its back turns round from one joint to the next (radians). */
+const TWIST = 0.6;
+
 const wrap = (a: number): number => a - TAU * Math.round(a / TAU);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const toward = (a: number, b: number, rate: number, dt: number): number => a + (b - a) * (1 - Math.exp(-rate * dt));
@@ -183,22 +186,19 @@ function layJoints(st: State, k: Readonly<SerpentNow>): void {
     p[a + 1] = SEA_Y + q[a + 1]!;
     p[a + 2] = q[a + 2]!;
   }
-  // Its side: level, square to the way it lies there (where it stands upright, the last one's kept).
-  let sx = Math.cos(k.yaw), sz = -Math.sin(k.yaw);
+  // Its side: level, square to the way it lies there, its back always up (where it stands upright, the last one's kept;
+  // where it doubles back on itself, it turns over a few lengths, never all in one).
+  let was = k.yaw;
   for (let i = 0; i < JOINTS; i++) {
     const a = Math.max(0, i - 1) * 3, b = Math.min(JOINTS - 1, i + 1) * 3;
     const dx = p[a]! - p[b]!, dz = p[a + 2]! - p[b + 2]!, d = Math.hypot(dx, dz);
     if (d > 0.12) {
-      const nx = dz / d, nz = -dx / d, flip = nx * sx + nz * sz < -0.35 ? -1 : 1, e = Math.min(1, d * 1.4);
-      sx += (nx * flip - sx) * e;
-      sz += (nz * flip - sz) * e;
-      const l = Math.hypot(sx, sz) || 1;
-      sx /= l;
-      sz /= l;
+      const off = wrap(Math.atan2(dx, dz) - was) * Math.min(1, d * 1.4);
+      was += Math.max(-TWIST, Math.min(TWIST, off));
     }
-    side[i * 3] = sx;
+    side[i * 3] = Math.cos(was);
     side[i * 3 + 1] = 0;
-    side[i * 3 + 2] = sz;
+    side[i * 3 + 2] = -Math.sin(was);
   }
   if (since >= 0 && since < 0.9) {
     for (let i = 0; i < JOINTS; i++) {
@@ -276,7 +276,7 @@ function mood(st: State, k: Readonly<SerpentNow>, t: number): Face {
       const e = clamp01(p / k.signs);
       f.jaw = 0.1 + 0.4 * e;
       f.frill = easeOut(clamp01(e * 2));
-      f.lids = 0.66;
+      f.lids = 0.8;
       f.nod = -0.12;
       f.tilt = 0.02 * Math.sin(t * 27) * e;
       break;
@@ -290,20 +290,20 @@ function mood(st: State, k: Readonly<SerpentNow>, t: number): Face {
     case 'ring':
     case 'round':
       f.frill = 0.1;
-      f.lids = 0.65;
+      f.lids = 0.8;
       f.turn = 0.5;
       break;
     case 'draw':
     case 'shut':
       f.jaw = 0.25;
       f.frill = 0.7;
-      f.lids = 0.6;
+      f.lids = 0.8;
       break;
     case 'hold': {
       const till = (k.coiling?.next ?? 99) - p;
       f.jaw = till < 1 ? 0.6 : 0.2;
       f.frill = till < 1 ? 1 : 0.6;
-      f.lids = till < 1 ? 0.4 : 0.7;
+      f.lids = till < 1 ? 0.55 : 0.85;
       f.tilt = 0.12 * Math.sin(t * 0.9);
       break;
     }
@@ -316,7 +316,7 @@ function mood(st: State, k: Readonly<SerpentNow>, t: number): Face {
     case 'sweep':
       f.jaw = 0.12;
       f.frill = 0.8;
-      f.lids = 0.55;
+      f.lids = 0.75;
       f.tilt = 0.14;
       break;
     case 'up':
@@ -330,7 +330,7 @@ function mood(st: State, k: Readonly<SerpentNow>, t: number): Face {
         // Spent: panting, its lids heavy, its head swaying.
         f.jaw = 0.5 + 0.13 * Math.sin(t * 6.4);
         f.frill = 0.06;
-        f.lids = 0.42;
+        f.lids = 0.5;
         f.nod = -0.1 + 0.07 * Math.sin(t * 6.4 + 0.6);
         f.tilt = 0.2 * Math.sin(t * 1.7);
       }
@@ -441,7 +441,7 @@ function wash(st: State, i: number, x0: number, z0: number, x1: number, z1: numb
   return i + 1;
 }
 /** How strong the wash is at `u` (0 to 1) of what it covers, `e` (0 to 1) of the sign gone: it fills as the time runs out. */
-const fill = (u: number, e: number): number => 0.26 * clamp01(e * 6) + 0.44 * clamp01((e - u) * 7 + 0.5);
+const fill = (u: number, e: number): number => 0.4 * clamp01(e * 6) + 0.45 * clamp01((e - u) * 7 + 0.5);
 
 function drawSigns(st: State, k: Readonly<SerpentNow>, her: { x: number; z: number }, t: number): void {
   let i = 0, w = 0, s = 0, c = 0, disc = false, shade = false;
@@ -471,7 +471,7 @@ function drawSigns(st: State, k: Readonly<SerpentNow>, her: { x: number; z: numb
       if (u > e || u < laid) continue;
       const a0 = from + all * u, a1 = from + (all * (j + 1)) / n;
       const x0 = q.x + Math.sin(a0) * r, z0 = q.z + Math.cos(a0) * r, x1 = q.x + Math.sin(a1) * r, z1 = q.z + Math.cos(a1) * r;
-      w = wash(st, w, x0, z0, x1, z1, 1.3 * z, 0.42);
+      w = wash(st, w, x0, z0, x1, z1, 1.3 * z, 0.62);
       for (const o of [-0.65, 0.65]) i = arc(st, i, q.x, q.z, r + o * z, a0, lerp(a0, a1, 0.62), 1, 1);
     }
     // The way out: foam chevrons through the gap, setting out one after another.
@@ -490,16 +490,22 @@ function drawSigns(st: State, k: Readonly<SerpentNow>, her: { x: number; z: numb
     const sh = k.shade, e = k.phase === 'mark' ? clamp01(p / k.signs) : 0;
     const come = k.phase === 'dive' ? clamp01((p - 0.6) / 0.5) * 0.4 : k.phase === 'shadow' ? 0.4 + 0.6 * clamp01(p / 0.8) : 1;
     // Its shadow, coiled, growing as it comes up.
-    const big = (k.phase === 'mark' ? 1.75 - 0.35 * e : 1.75) * z * (0.75 + 0.25 * come);
+    const big = (k.phase === 'mark' ? 2.3 - 0.4 * e : 2.3) * z * (0.75 + 0.25 * come);
     st.shadow!.setMatrix(place(sh.x, SEA_Y + LIFT.under + 0.004, sh.z, -t * (1.1 + 2.2 * e), big, 1, big, st.m));
-    st.shadow!.setParams(0.5 * come + 0.22 * e);
+    st.shadow!.setParams(0.62 * come + 0.22 * e);
     shade = true;
     if (k.phase === 'mark') {
       const r = SERPENT.burstR * z;
       st.disc!.setMatrix(place(sh.x, SEA_Y + LIFT.wash, sh.z, 0, r * easeOut(clamp01(e * 4)), 1, r * easeOut(clamp01(e * 4)), st.m));
-      st.disc!.setParams(0.16 + 0.34 * e);
+      st.disc!.setParams(0.3 + 0.45 * e);
       disc = true;
-      i = arc(st, i, sh.x, sh.z, r, 0, TAU * easeOut(clamp01(e * 3)), 30);
+      i = arc(st, i, sh.x, sh.z, r, 0, TAU * easeOut(clamp01(e * 3)), 24);
+      // Two rings draw in on it from wide of her hull, the second as the first arrives: when the last one closes, up it comes.
+      for (let j = 0; j < 2; j++) {
+        const on = clamp01(e * 2 - j);
+        if (on <= 0 || on >= 1) continue;
+        i = arc(st, i, sh.x, sh.z, lerp(4.6 * z, r, on), t * 0.25, t * 0.25 + TAU, 24, 0.55);
+      }
     }
   } else if ((k.phase === 'tail' || k.phase === 'sweep') && k.sweeping) {
     const q = k.sweeping, reach = SERPENT.tailReach * z, e = k.phase === 'sweep' ? 1 : clamp01(p / k.signs);

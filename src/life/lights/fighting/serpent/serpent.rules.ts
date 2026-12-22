@@ -120,6 +120,9 @@ export const SERPENT = {
   loose: 3,
   // ── the dive ──
   sinks: 1.1,
+  /** Through a hole in the sea: its first columns (its neck) come with its head, the rest at so many columns a second. */
+  holds: 5.5,
+  pours: 13,
   shadow: 1.7,
   bursts: 0.85,
   burstR: 1.75,
@@ -132,6 +135,8 @@ export const SERPENT = {
   // ── its end ──
   /** She is this far from it, this many seconds: it lets her go. */
   flees: 30,
+  /** It never follows her within this many columns of land. */
+  shore: 6,
   lost: 2.5,
   water: 64,
   dies: 4.2,
@@ -444,7 +449,7 @@ export default defineRules<SerpentBag, Serpent>({
         const lies = (her.x - k.x) * -uz + (her.z - k.z) * ux + (fx * -uz + fz * ux) * 3, side = lies < 0 ? -1 : 1;
         const over = signs + long / speed + 0.1;
         // (And where her bow tells no side, either will do.)
-        if (Math.abs(lies) < 2.4 && !clears(from, kind, uz * side, -ux * side, over, hits)) continue;
+        if (Math.abs(lies) < 1 && !clears(from, kind, uz * side, -ux * side, over, hits)) continue;
         if (clears(from, kind, -uz * side, ux * side, over, hits) && waysOut(from, kind, over, hits) >= 2) return lane;
       }
       return null;
@@ -685,6 +690,7 @@ export default defineRules<SerpentBag, Serpent>({
       if (k.ending) {
         k.rise = toward(k.rise, k.ending === 'won' && p < 1.2 ? SERPENT.high * 1.25 : -0.4, 3, dt);
         k.arch = toward(k.arch, 0.5, 1.5, dt);
+        if (k.ending !== 'won') k.gone += SERPENT.pours * dt;
         const over = k.ending === 'won' ? SERPENT.dies : SERPENT.leaves;
         k.sunk = ease((p - (k.ending === 'won' ? 1.4 : 0.1)) / (over - (k.ending === 'won' ? 1.6 : 0.4)));
         const a = k.yaw, v = k.ending === 'won' ? 0.7 : SERPENT.swim;
@@ -698,7 +704,8 @@ export default defineRules<SerpentBag, Serpent>({
         return true;
       }
       // Left behind: she sailed out of its water, or into a harbour's.
-      lost = Math.hypot(her.x - k.x, her.z - k.z) > SERPENT.flees * z ? lost + dt : 0;
+      // (Or close in by a shore: it is a beast of the deep, and never comes up to a town's quay.)
+      lost = Math.hypot(her.x - k.x, her.z - k.z) > SERPENT.flees * z || !wet(her.x, her.z, SERPENT.shore) ? lost + dt : 0;
       if (k.phase !== 'hold' && (Math.hypot(her.x - k.home.x, her.z - k.home.z) > SERPENT.water || lost > SERPENT.lost || safe(her.x, her.z, her))) {
         leave(k);
         reclaim(k);
@@ -883,7 +890,9 @@ export default defineRules<SerpentBag, Serpent>({
         }
         case 'dive': {
           rise = p < 0.35 ? SERPENT.high * 0.6 : -0.6;
-          sunk = p < 0.35 ? 0 : 1;
+          // Head first, the rest of it after it through the same hole.
+          k.gone += SERPENT.pours * 1.7 * dt;
+          sunk = p < SERPENT.sinks * 0.75 ? 0 : 1;
           arch = 0.8;
           swim(k, k.x + Math.sin(k.yaw) * 6, k.z + Math.cos(k.yaw) * 6, SERPENT.swim, dt);
           if (k.shade) [k.shade.x, k.shade.z] = [k.x, k.z];
@@ -895,6 +904,7 @@ export default defineRules<SerpentBag, Serpent>({
           const sh = k.shade!;
           sunk = 1;
           rise = 0;
+          if (k.sunk > 0.99) [k.out, k.gone] = [SERPENT.holds, 0];
           const e = clamp01(p / SERPENT.shadow);
           sh.x = toward(sh.x, her.x, 1.5 + 9 * e * e, dt);
           sh.z = toward(sh.z, her.z, 1.5 + 9 * e * e, dt);
@@ -930,6 +940,8 @@ export default defineRules<SerpentBag, Serpent>({
             [k.x, k.z, k.yaw, k.v] = [sh.x, sh.z, yaw, 0];
             k.sunk = 0.55;
             k.rise = 0;
+            k.out = SERPENT.holds;
+            k.gone = 0;
             for (const o of all) if (hullFrom(o.craft.kind, o.x, o.z, o.heading, sh.x, sh.z) < SERPENT.burstR * z) {
               blow(o);
               tell('bite', o.x, o.z, { attack: 'dive' });
@@ -1011,6 +1023,8 @@ export default defineRules<SerpentBag, Serpent>({
         k.tail.up = toward(k.tail.up, 0, 3, dt);
         if (k.tail.k <= 0) k.tail = null;
       }
+      // (Out of the one hole it broke in the sea, length after length.)
+      if (k.sunk < 0.5) k.out = Math.min(BODY.long + BODY.hole, k.out + SERPENT.pours * dt);
       k.rise = toward(k.rise, rise, turnUp, dt);
       k.arch = toward(k.arch, arch, arch < k.arch ? 3.2 : 1.1, dt);
       k.sunk = k.sunk + Math.max(-dt * 2.4, Math.min(dt * 1.7, sunk - k.sunk));
@@ -1056,7 +1070,7 @@ export default defineRules<SerpentBag, Serpent>({
         trail.reset(x, z, yaw);
         const k: SerpentNow = {
           n: bag.met, t: 0, phase: 'rise', pt: 0, x, z, yaw, v: 0, taken: 0, of: healthFor(her),
-          hitAt: -Infinity, hitOn: -1, size, trail, rise: 0, sunk: 1, arch: 1, coil: null, tail: null, keels: [], over: 0, give: 1, joints: pose(), loops: [], outs: 0,
+          hitAt: -Infinity, hitOn: -1, size, trail, rise: 0, sunk: 1, out: SERPENT.holds, gone: 0, arch: 1, coil: null, tail: null, keels: [], over: 0, give: 1, joints: pose(), loops: [], outs: 0,
           home: { x: her.x, z: her.z }, dir, attacks: 0, attack: null, last: null, signs: SERPENT.sign, lane: null, coiling: null, shade: null, sweeping: null,
           upFor: SERPENT.up, struck: false, ending: null, endAt: 0,
         };
@@ -1072,12 +1086,14 @@ export default defineRules<SerpentBag, Serpent>({
           // (A prepared scene: up already and coming round, its coil the next thing it does.)
           asked = 'coil';
           k.sunk = 0;
+          k.out = BODY.long + BODY.hole;
           k.rise = SERPENT.low;
           k.pt = SERPENT.circle[0] - 1;
           k.phase = 'circle';
         } else if (prep === 'won') {
           k.taken = k.of - 1;
           k.sunk = 0;
+          k.out = BODY.long + BODY.hole;
           k.rise = SERPENT.high;
           k.upFor = 60;
           k.phase = 'up';
@@ -1085,6 +1101,7 @@ export default defineRules<SerpentBag, Serpent>({
           k.taken = Math.ceil(k.of / 2);
           k.attacks = 3;
           k.sunk = 0;
+          k.out = BODY.long + BODY.hole;
           k.phase = 'circle';
         }
         reclaim(k);

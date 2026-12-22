@@ -14,6 +14,11 @@ export const SERPENT_SCENE = { at: { x: 508, z: 566 }, toward: { x: 460, z: 570 
 
 /** Her cog at the helm there, a serpent dealt to her at once (`prep`: as ./serpent.rules.ts's `prepare`). */
 export function atSea(kit: SceneKit, prep?: Parameters<Serpent['prepare']>[0]): SceneKit['look'] {
+  // (The kraken's once-ever line is behind her: nothing talks over the serpent.)
+  const s = kit.st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown> };
+  s.content = { ...s.content, kraken: { ...(s.content?.kraken as object | undefined), warned: true } };
+  kit.st.e = kit.st.fresh(s);
+  kit.st.look();
   const r = helmScene(kit, 'serpent', ['cog'], SERPENT_SCENE.at, SERPENT_SCENE.toward, { hull: 0, guns: 0, sails: 0 });
   if (!r) return kit.look;
   if (prep) contentOf(kit.st.e, serpent)?.prepare(prep);
