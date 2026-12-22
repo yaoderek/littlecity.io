@@ -478,7 +478,7 @@ function drawSigns(st: State, k: Readonly<SerpentNow>, her: { x: number; z: numb
       if (u > e || u < laid) continue;
       const a0 = from + all * u, a1 = from + (all * (j + 1)) / n;
       const x0 = q.x + Math.sin(a0) * r, z0 = q.z + Math.cos(a0) * r, x1 = q.x + Math.sin(a1) * r, z1 = q.z + Math.cos(a1) * r;
-      w = wash(st, w, x0, z0, x1, z1, 1.3 * z, 0.62);
+      w = wash(st, w, x0, z0, x1, z1, 1.3 * z, 0.78);
       for (const o of [-0.65, 0.65]) i = arc(st, i, q.x, q.z, r + o * z, a0, lerp(a0, a1, 0.62), 1, 1);
     }
     // The way out: foam chevrons through the gap, setting out one after another.

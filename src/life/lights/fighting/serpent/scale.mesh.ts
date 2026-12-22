@@ -37,12 +37,13 @@ export function figureheadMesh(): MeshData {
       const pts: Vec3[] = [[0, y + 0.2, z - r * 0.8], [0, y + 0.1, z - r - 0.2], [0, y - 0.16, z - r - 0.3], [0, y - 0.1, z - r * 0.8]];
       fin(b, pts, i % 2 ? GILT : mixColor(GILT, HUE.crestEdge, 0.4));
     }
-    // A gilt collar where it stands on her stem, and a scroll each side running back along her bow.
+    // A gilt collar where it stands on her stem, and a sweep each side running back along her bow to a knob.
     b.setInk('collar').setColor(GILT);
     b.at(translation(0, -0.16, 0.13), () => b.lathe([[0.3, -0.09], [0.41, -0.05], [0.43, 0.02], [0.38, 0.08], [0.3, 0.1]], { segments: 14 }));
     for (const s of [1, -1]) {
       b.setColor(GILT_DEEP);
-      tube(b, [[s * 0.3, -0.2, 0.1], [s * 0.42, -0.3, -0.25], [s * 0.58, -0.28, -0.6], [s * 0.66, -0.12, -0.84], [s * 0.66, 0.1, -0.84], [s * 0.6, 0.2, -0.64], [s * 0.56, 0.1, -0.5]], [0.1, 0.09, 0.08, 0.065, 0.055, 0.045, 0.02], { seg: 8 });
+      tube(b, [[s * 0.3, -0.2, 0.1], [s * 0.42, -0.3, -0.25], [s * 0.58, -0.28, -0.6], [s * 0.7, -0.14, -0.92]], [0.1, 0.09, 0.075, 0.05], { seg: 8 });
+      lump(b, s * 0.71, -0.12, -0.95, 0.1, 0.1, 0.1, { seg: 10, rings: 6 });
     }
     // Its head: the serpent's own, looking a little up and ahead, its jaw just open.
     const S = 0.46;
