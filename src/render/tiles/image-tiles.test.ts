@@ -249,4 +249,49 @@ describe('the image host (the worker\'s painting)', () => {
     expect(run(h).map((o) => o.key)).toEqual([k]);
     expect(spanAt(p, 2)).toBe(32);
   });
+
+  test('(Platform 33) finest tiles are let go once used, and whatever is edited, dropped or asked for again, every tile is the map’s', () => {
+    const p = pyramidOf(size), h = createImageHost();
+    let seed = 5;
+    const rnd = (n: number): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+    const page = new Map<number, Uint8Array>();
+    const all = wantedTiles(p, [{ x0: 0, z0: 0, x1: size, z1: size, css: 9 }], 64);
+    for (let round = 0; round < 12; round++) {
+      const bump = rnd(5);
+      h.setWorld(chart(size, bump));
+      const views = round === 11 ? all : wantedTiles(p, [{ x0: rnd(90), z0: rnd(90), x1: 100, z1: 100, css: 1 + rnd(9) }], 64);
+      if (round === 11) for (const k of [...page.keys()]) if (rnd(2)) {
+        h.drop(k);
+        page.delete(k);
+      }
+      h.want(views);
+      // (Now and then the world changes again before it is done.)
+      for (const o of run(h, true, round % 3 === 1 ? 4 : 1000)) page.set(o.key, new Uint8Array(o.buf).slice(0, TILE * TILE * 4));
+      if (round !== 11) continue;
+      const map = whole(chart(size, bump)), W = size * 8;
+      for (const k of all) {
+        const got = page.get(k)!;
+        const want = new Uint8ClampedArray(TILE * TILE * 4);
+        if (keyDepth(k) === p.depth) for (let y = 0; y < TILE; y++) {
+          const row = ((keyZ(k) * TILE + y) * W + keyX(k) * TILE) * 4;
+          want.set(map.subarray(row, row + TILE * 4), y * TILE * 4);
+        } else childrenOf(k).forEach((c, i) => halveInto(new Uint8ClampedArray(page.get(c)!), want, i & 1, i >> 1));
+        expect(Buffer.compare(Buffer.from(got), Buffer.from(want.buffer)), `tile ${keyDepth(k)}:${keyX(k)},${keyZ(k)}`).toBe(0);
+      }
+    }
+    // Only the coarser tiles are held at rest (1 + 4 of 21).
+    run(h);
+    expect(h.counts.kept).toBe(5);
+  });
+
+  test('(Platform 33) the big chart painted ahead holds a few finest tiles at a time, not all 256', () => {
+    const h = createImageHost();
+    h.setWorld(chart(1024));
+    h.want([tileKey(0, 0, 0)]);
+    run(h, true, 5000);
+    expect(h.counts.painted).toBe(256);
+    expect(h.counts.kept).toBe(1 + 4 + 16 + 64);
+    expect(h.counts.keptMost).toBeLessThan(150);
+    process.stderr.write(`a finest tile painted: ${(h.counts.paintMs / h.counts.painted).toFixed(1)} ms; most tiles held at once ${h.counts.keptMost}\n`);
+  }, 60_000);
 });

@@ -265,7 +265,12 @@ export interface TileOut {
 }
 
 interface Held {
-  px: Uint8ClampedArray;
+  /**
+   * Its pixels; null once let go. (Platform 33) A finest tile is let go when its parent is made from it and the page has
+   * it, if it wants it: all 256 of the big chart's were kept for good, 67 MB, and nearly none is ever asked for again.
+   * One wanted later, or changed, is painted again.
+   */
+  px: Uint8ClampedArray | null;
   epoch: number;
   /** Painted from the land (finest) or made from its four children: not a quick stand-in. */
   exact: boolean;
@@ -278,6 +283,9 @@ export interface HostCounts {
   halved: number;
   sent: number;
   paintMs: number;
+  /** Tiles whose pixels are held now, and the most there were at once. */
+  kept: number;
+  keptMost: number;
 }
 
 export interface ImageHost {
@@ -308,7 +316,7 @@ export function createImageHost(): ImageHost {
   const spare: ArrayBuffer[] = [];
   let order: number[] = [];
   let coarse: number[] = [];
-  const counts: HostCounts = { painted: 0, quick: 0, halved: 0, sent: 0, paintMs: 0 };
+  const counts: HostCounts = { painted: 0, quick: 0, halved: 0, sent: 0, paintMs: 0, kept: 0, keptMost: 0 };
 
   const ep = (k: number): number => epoch.get(k) ?? 0;
   const complete = (k: number): boolean => {
@@ -317,7 +325,6 @@ export function createImageHost(): ImageHost {
   };
   const real = (k: number): boolean => p !== null && tileRect(p, k) !== null;
   const kids = (k: number): number[] => childrenOf(k).filter(real);
-  const pxOf = (k: number): Uint8ClampedArray => held.get(k)?.px ?? new Uint8ClampedArray(TILE * TILE * 4);
   /** Every finest tile, nearest the wanted's middle first; every coarser tile, deepest first. */
   const reorder = (): void => {
     if (!p) return;
@@ -343,7 +350,7 @@ export function createImageHost(): ImageHost {
     const t0 = performance.now();
     const P = p!, r = tileRect(P, k)!;
     const h = held.get(k);
-    const px = h ? h.px : new Uint8ClampedArray(TILE * TILE * 4);
+    const px = h?.px ?? new Uint8ClampedArray(TILE * TILE * 4);
     // A tile at the chart's edge covers columns past it: they stay as they are (never seen: the view is clipped there).
     const s = scaleAt(P, keyDepth(k));
     const tmp = r[2] - r[0] === spanAt(P, keyDepth(k)) && r[3] - r[1] === spanAt(P, keyDepth(k)) ? px : undefined;
@@ -362,13 +369,29 @@ export function createImageHost(): ImageHost {
     const h = held.get(k);
     const px = h?.px ?? new Uint8ClampedArray(TILE * TILE * 4);
     const cs = childrenOf(k);
-    for (let i = 0; i < 4; i++) if (real(cs[i]!)) halveInto(pxOf(cs[i]!), px, i & 1, i >> 1);
+    // (One let go has not changed since this tile was last made: its quarter is here.)
+    for (let i = 0; i < 4; i++) {
+      const c = held.get(cs[i]!)?.px;
+      if (c) halveInto(c, px, i & 1, i >> 1);
+    }
     held.set(k, { px, epoch: ep(k), exact: true });
     counts.halved++;
   };
+  /** Let go, and the page is to have it. */
+  const lacking = (k: number): boolean => held.get(k)?.px === null && (wantedSet.has(k) || sent.has(k)) && sent.get(k) !== sig(k);
+  /** Lets go the pixels of every finest tile that has done its part. */
+  const letGo = (): void => {
+    let n = 0;
+    for (const [k, h] of held) {
+      if (h.px && keyDepth(k) === p!.depth && complete(k) && complete(parentOf(k)) && !sendable(k)) h.px = null;
+      if (h.px) n++;
+    }
+    counts.kept = n;
+    counts.keptMost = Math.max(counts.keptMost, n);
+  };
   /** Works on `k`: true if anything was done. */
   const produce = (k: number, isWanted: boolean): boolean => {
-    if (complete(k)) return false;
+    if (complete(k) && !lacking(k)) return false;
     if (keyDepth(k) === p!.depth) {
       paint(k, false);
       return true;
@@ -388,13 +411,13 @@ export function createImageHost(): ImageHost {
     const h = held.get(k)!;
     return h.epoch * 2 + (h.exact ? 1 : 0);
   };
-  const sendable = (k: number): boolean => held.has(k) && (wantedSet.has(k) || sent.has(k)) && sent.get(k) !== sig(k);
+  const sendable = (k: number): boolean => !!held.get(k)?.px && (wantedSet.has(k) || sent.has(k)) && sent.get(k) !== sig(k);
   const ship = (k: number): TileOut => {
     const h = held.get(k)!;
     let buf = spare.pop();
     if (!buf || buf.byteLength !== TILE_BYTES) buf = new ArrayBuffer(TILE_BYTES);
     const u = new Uint8Array(buf);
-    u.set(h.px);
+    u.set(h.px!);
     fillMips(u);
     sent.set(k, sig(k));
     inFlight++;
@@ -462,9 +485,11 @@ export function createImageHost(): ImageHost {
       ready();
       let did = false;
       for (const k of wanted) if (!did && produce(k, true)) did = true;
-      if (!did) for (const k of order) if (!did && produce(k, false)) did = true;
+      // (A parent as soon as its four are painted, so they can be let go: few are ever held at once.)
       if (!did) for (const k of coarse) if (!did && produce(k, false)) did = true;
+      if (!did) for (const k of order) if (!did && produce(k, false)) did = true;
       ready();
+      if (p.depth > 0) letGo();
       const wantedDone = wanted.every((k) => held.has(k) && sent.get(k) === sig(k) && (complete(k) || (keyDepth(k) < p!.depth && !kids(k).every(complete))));
       const waiting = [...wanted, ...sent.keys()].some((k) => held.has(k) && sendable(k));
       return { out, more: did || (waiting && inFlight < IN_FLIGHT), wantedDone };
