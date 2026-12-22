@@ -46,6 +46,24 @@ export const FIGHT = {
   round: 0.5,
 } as const;
 
+/** The space the fight view keeps clear at the screen's sides, top and bottom, and where the edge mark stands (CSS pixels). */
+export interface Margins {
+  side: number;
+  top: number;
+  bottom: number;
+  mark: { side: number; top: number; bottom: number };
+}
+
+/**
+ * (Look 04) A phone's margins: FIGHT's own would leave a sideways phone's fight a hundred pixels high. Sideways the
+ * foe's bar is at the top and the thumbs at the sides; upright the buttons are at the bottom.
+ */
+export function touchMargins(w: number, h: number): Margins {
+  return w > h
+    ? { side: Math.min(FIGHT.side, w * 0.14), top: Math.min(FIGHT.top, h * 0.2), bottom: Math.min(FIGHT.bottom, h * 0.1), mark: { side: 34, top: 34, bottom: 34 } }
+    : { side: Math.min(FIGHT.side, w * 0.08), top: Math.min(FIGHT.top, h * 0.16), bottom: Math.min(FIGHT.bottom + 60, h * 0.24), mark: { side: 24, top: 110, bottom: 190 } };
+}
+
 /** A thing the view holds: a box on the water (a foe with no heading: round, as wide as it is long). */
 export interface Held {
   id: string;
@@ -147,7 +165,7 @@ export function secondOf(dt: number, her: { x: number; z: number }, foes: readon
  * the mark's margins, along the way from the screen's middle to the point (a point behind the eye: the way it
  * lies), and the way it points (degrees clockwise from the screen's right). Null: the point is on the screen.
  */
-export function edgeOf(eye: EyePose, p: readonly number[], w: number, h: number): { x: number; y: number; turn: number } | null {
+export function edgeOf(eye: EyePose, p: readonly number[], w: number, h: number, m: Margins['mark'] = FIGHT.mark): { x: number; y: number; turn: number } | null {
   const { f, r, u, th, tv } = basis(eye, w / Math.max(1, h));
   const d = [p[0]! - eye.eye[0], p[1]! - eye.eye[1], p[2]! - eye.eye[2]];
   const dot = (q: readonly number[]): number => d[0]! * q[0]! + d[1]! * q[1]! + d[2]! * q[2]!;
@@ -157,7 +175,6 @@ export function edgeOf(eye: EyePose, p: readonly number[], w: number, h: number)
     if (sx >= FIGHT.seen && sx <= w - FIGHT.seen && sy >= FIGHT.seen && sy <= h - FIGHT.seen) return null;
   }
   const vx = (pr / th) * (w / 2), vy = (-pu / tv) * (h / 2);
-  const m = FIGHT.mark;
   const cx = w / 2, cy = (m.top + h - m.bottom) / 2;
   const hw = Math.max(1, w / 2 - m.side), hh = Math.max(1, (h - m.top - m.bottom) / 2);
   const n = Math.hypot(vx, vy);
@@ -170,9 +187,9 @@ export interface FightView {
   /**
    * A frame at the helm. `helm`: the eye as the helm (or the frame's glide) set it; `her`: her ship; `held`: what
    * the view is to take in now (the ringed foe first), none: nothing; `yielding`: she drags to look round (or did
-   * within two seconds). The eye to show: `helm` itself, the very object, when there is nothing to add to it.
+   * within two seconds); `margins`: a phone's (FIGHT's own where left out). The eye to show: `helm` itself, the very object, when there is nothing to add to it.
    */
-  step(dt: number, helm: EyePose, w: number, h: number, her: Held, held: readonly Held[], yielding: boolean): EyePose;
+  step(dt: number, helm: EyePose, w: number, h: number, her: Held, held: readonly Held[], yielding: boolean, margins?: Margins): EyePose;
   /** The helm is left: the next helm begins from its own eye. */
   reset(): void;
   /** What is held now (for tests and pictures): the ids, '' for none; and whether the view is still easing. */
@@ -193,7 +210,7 @@ export function createFightView(): FightView {
     return { r: [Math.cos(y), 0, -Math.sin(y)], f: [-Math.sin(y), 0, -Math.cos(y)] };
   };
   return {
-    step(dt, helm, w, h, her, held, yielding) {
+    step(dt, helm, w, h, her, held, yielding, margins = FIGHT) {
       if (held.length > 0) {
         last = held.map((q) => ({ ...q }));
         linger = FIGHT.linger;
@@ -209,7 +226,7 @@ export function createFightView(): FightView {
         const pts = cornersOf(her);
         for (const q of hold) pts.push(...cornersOf(q, FIGHT.round));
         const mid: V3 = [her.x, SEA_Y, her.z];
-        const eye = fit(look, w, h, pts, FIGHT, { at: mid, depth: Math.hypot(helm.eye[0] - her.x, helm.eye[1] - SEA_Y, helm.eye[2] - her.z) * 0.9 });
+        const eye = fit(look, w, h, pts, margins, { at: mid, depth: Math.hypot(helm.eye[0] - her.x, helm.eye[1] - SEA_Y, helm.eye[2] - her.z) * 0.9 });
         to = { eye, ...look };
       }
       if (k !== key) {

@@ -1,7 +1,7 @@
 // The quality levels and the governor that steps through them (src/render/quality.ts).
 
 import { describe, expect, test } from 'vitest';
-import { createGovernor, deviceLevel, GOVERNOR, qualityLevels, softLevel, startLevel } from './quality';
+import { createGovernor, deviceLevel, GOVERNOR, qualityLevels, softLevel, startLevel, phoneLevel } from './quality';
 
 describe('levels', () => {
   test('sharpest first: super-sampling goes first, then the pixel ratio toward 2, the half-resolution ink last', () => {
@@ -379,5 +379,26 @@ describe('Empire: the soft levels (Platform 14d)', () => {
   test('a fast machine at the usual level stays there', () => {
     expect(drive(() => 16.7, 120, true, 0).path).toEqual([]);
     expect(halfInk).toBe(3);
+  });
+});
+
+describe('a phone in the Empire (Look 04)', () => {
+  test('starts at a pixel ratio of 2 with its ink whole, whatever its screen', () => {
+    for (const dpr of [2, 2.625, 3, 3.5]) {
+      const q = qualityLevels(dpr)[phoneLevel(qualityLevels(dpr))]!;
+      expect(q.pixelRatio).toBe(2);
+      expect(q.halfInk).toBe(false);
+    }
+    // (No level is that low without being half-inked or rough: a 1x window in a small size keeps its own.)
+    expect(phoneLevel(qualityLevels(1))).toBe(2);
+  });
+
+  test('however fast its frames, it never climbs above that', () => {
+    const levels = qualityLevels(3);
+    const top = phoneLevel(levels);
+    const g = createGovernor(levels.length, 0, (i) => levels[i]?.rough === true, { sharpest: top });
+    expect(g.level).toBe(top);
+    for (let i = 0; i < 60 * 120; i++) g.frame(16.6, true);
+    expect(g.level).toBe(top);
   });
 });
