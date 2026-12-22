@@ -6,11 +6,22 @@ import { SEA_Y } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
 import { claimFlesh, type FleshHit } from '@/life/lights/fighting/kraken/flesh';
 
+/** Frames a round is flesh after it is gone. */
+const LATE = 24;
+
 export class Rounds {
   private at: { x: number; y: number; z: number; r: number }[] = [];
   private n = 0;
+  /** Rounds just gone: a beast the ball killed is gone from the rules before its hit is drawn, and is flesh still. */
+  private was: { x: number; z: number; r: number; left: number }[] = [];
+  private last = 0;
+  private before: { x: number; z: number; r: number; left: number }[] = [];
   constructor(private stage: LifeStage, private who: string) {}
   begin(): void {
+    for (const w of this.was) w.left--;
+    if (this.was.length && this.was[0]!.left <= 0) this.was = this.was.filter((w) => w.left > 0);
+    this.before = this.at.slice(0, this.n).map((o) => ({ x: o.x, z: o.z, r: o.r, left: LATE }));
+    this.last = this.n;
     this.n = 0;
   }
   add(x: number, y: number, z: number, r: number): void {
@@ -18,7 +29,8 @@ export class Rounds {
     Object.assign(o, { x, y, z, r });
   }
   end(): void {
-    if (this.n) claimFlesh(this.stage, this.on, this.ray, this.who);
+    if (this.n < this.last) this.was.push(...this.before);
+    if (this.n || this.was.length) claimFlesh(this.stage, this.on, this.ray, this.who);
     else claimFlesh(this.stage, null, null, this.who);
   }
   release(): void {
@@ -26,6 +38,7 @@ export class Rounds {
   }
   private on = (x: number, z: number): boolean => {
     for (let i = 0; i < this.n; i++) if (Math.hypot(x - this.at[i]!.x, z - this.at[i]!.z) < this.at[i]!.r + 1) return true;
+    for (const w of this.was) if (Math.hypot(x - w.x, z - w.z) < w.r + 1) return true;
     return false;
   };
   private ray = (ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number, out: FleshHit): boolean => {

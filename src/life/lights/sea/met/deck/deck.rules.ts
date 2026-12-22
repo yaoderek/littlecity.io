@@ -47,7 +47,7 @@ export const DECK = {
   clear: 2,
   tries: 24,
   /** (Sea 36) Seconds of sailing without a fight before the next one (between, by the seed); this many are counted already as the helm is taken. */
-  calm: [95, 140] as readonly [number, number],
+  calm: [64, 88] as readonly [number, number],
   begun: 45,
 } as const;
 
@@ -230,8 +230,9 @@ export default defineRules<DeckBag, Deck>({
       }
       return false;
     };
-    const end = (): void => {
-      if (current?.fight) calm = 0;
+    /** It is over; `fought`: it was a fight to its last step (a manta is one only once she has shot it). */
+    const end = (fought: boolean): void => {
+      if (fought) calm = 0;
       current = null;
       quiet = 0;
       tryIn = 0;
@@ -254,14 +255,16 @@ export default defineRules<DeckBag, Deck>({
           for (const e of sorted()) e.always?.(dt, her);
           if (!her.helm || !s.boatRepaired) {
             if (current) {
+              const fought = current.fight === true;
               current.cut();
-              end();
+              end(fought);
             }
             return;
           }
           calm += dt;
           if (current) {
-            if (!current.step(dt, her)) end();
+            const fought = current.fight === true;
+            if (!current.step(dt, her)) end(fought);
             else {
               const f = current.effect?.(her) ?? {};
               effect = { patches: f.patches ?? [], set: f.set ?? { x: 0, z: 0 }, sight: f.sight ?? null };

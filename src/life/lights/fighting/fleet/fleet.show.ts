@@ -49,7 +49,7 @@ const UNDER = '#fff1d6', RED = '#c2412f', BRIGHT = '#ff6a3d';
 const BALL = 0.8;
 const CAP = { rings: 8 } as const;
 /** Foes that are living things, by their ids: their own signs on the water tell of them, never a red ring. */
-const BEASTS = /^(kraken|serpent|swordfish|jellies|sharks|crab|manta)-/;
+const BEASTS = /^(kraken|serpent|swordfish|jellies|sharks|crab|manta|ghost-ship)-/;
 /** Her aimed ball is about the foe nearest where it falls, within so many columns past its circle and the foe's hull. */
 const AIMED = 3;
 /** Seconds the one line stands; seconds a hit's flash lasts. */
