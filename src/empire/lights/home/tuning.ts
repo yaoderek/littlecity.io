@@ -231,10 +231,12 @@ export const ROUTE_RAID = { robbed: 240 } as const;
  * The great works, one building at a time, each in four stages bought one by one with both gold and Blocks
  * (mostly gold: after a fleet of six it is gold that has nowhere to go, ./middle.test.ts). `dock`: ships
  * take `minutes` of their time; `market`: `slots` more routes a harbour; `fort`: no raider comes within `guards` columns.
+ * Each is offered once there is a use for it: the dock by a yard of tier `yard`, the fort to a fleet of `ships`, the great
+ * market once the market post stands.
  */
 export const GREAT = {
-  dock: { stage: { gold: 900, blocks: 20 }, minutes: 0.5 },
+  dock: { stage: { gold: 900, blocks: 20 }, minutes: 0.5, yard: 3 },
   market: { stage: { gold: 1300, blocks: 25 }, slots: 1 },
-  fort: { stage: { gold: 1800, blocks: 30 }, guards: 90 },
+  fort: { stage: { gold: 1800, blocks: 30 }, guards: 90, ships: 3 },
 } as const;
 export const GREAT_STAGES = 4;

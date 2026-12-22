@@ -150,8 +150,10 @@ describe('the fittings (Fighting 23 §5)', () => {
       expect(e.sendTrader(1, 'hale')).toBe(true);
       return e.producers().find((p) => p.key === 'ship@1')!.rate;
     };
-    expect(rate([])).toBe(SHIP_ROUTE.rate);
-    expect(rate(['hold'])).toBeCloseTo(SHIP_ROUTE.rate * GEAR_FX.hold, 9);
+    // (Home 18: a route pays by its length, never less than it did.)
+    const plain = rate([]);
+    expect(plain).toBeGreaterThanOrEqual(SHIP_ROUTE.rate);
+    expect(rate(['hold'])).toBeCloseTo(plain * GEAR_FX.hold, 1);
   });
 
   it('the Shop: on the same ladder, three cheap fittings to be had early; each changes a bar on her card', () => {

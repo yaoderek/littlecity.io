@@ -242,7 +242,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     setWater(fn, ground) {
-      ctx.isWater = fn;
+      // (Home 18) A great work standing in the harbour is no water: nothing sails, moors or is laid through it.
+      ctx.isWater = (x, z) => fn(x, z) && !ctx.realm.stands(x, z);
       ctx.ground = ground ?? null;
     },
     bridgePrice: (edits) => ctx.bridgeExtra(edits),

@@ -26,14 +26,31 @@ export function waterMask(f: DockBase): Uint8Array {
   // One mask per town plan (its facts): every boat of a big world asks for it when the town changes.
   const kept = masks.get(f);
   if (kept && kept.m.length === SIZE_X * SIZE_Z && kept.kinds === f.kinds.size && kept.terrain === f.terrain) return kept.m;
+  const shutHere = shut.get(f.terrain);
   // (Perf, Lights: the sea of the terrain in the scan box, kept per terrain, less every column with something
   // at sea level or one storey up: the same bytes as asking freeWater of every column, without a look-up in the
   // kinds for each of a 256 world's 65,536.)
   const m = seaOf(f.terrain).slice();
   for (const c of f.kinds.keys()) if (keyY(c) <= 1) m[columnIndex(keyX(c), keyZ(c))] = 0;
+  if (shutHere) for (const c of shutHere) m[c] = 0;
   masks.set(f, { m, kinds: f.kinds.size, terrain: f.terrain });
   return m;
 }
+/**
+ * (Home 18) Columns of this terrain closed to boats by something that is not a block: an Empire's great works on the
+ * water. Later masks of the terrain have them closed, and the mask of `f` is closed in place, so boats already out go round.
+ * The Free game closes none.
+ */
+export function shutWater(f: DockBase, columns: Iterable<number>): void {
+  let set = shut.get(f.terrain);
+  if (!set) shut.set(f.terrain, (set = new Set()));
+  const m = masks.get(f)?.m;
+  for (const c of columns) {
+    set.add(c);
+    if (m) m[c] = 0;
+  }
+}
+const shut = new WeakMap<DockBase['terrain'], Set<number>>();
 /** Columns of terrain height 0 in the scan box (1), by terrain and box. */
 const seas = new WeakMap<DockBase['terrain'], { box: string; m: Uint8Array }>();
 function seaOf(t: DockBase['terrain']): Uint8Array {
@@ -45,7 +62,7 @@ function seaOf(t: DockBase['terrain']): Uint8Array {
   seas.set(t, { box, m });
   return m;
 }
-/** The masks made, by the facts they were made from (read only: nobody writes into a water mask). */
+/** The masks made, by the facts they were made from (read only, but for shutWater above). */
 const masks = new WeakMap<DockBase, { m: Uint8Array; kinds: number; terrain: DockBase['terrain'] }>();
 
 const wet = (m: Uint8Array, x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && m[columnIndex(x, z)] === 1;

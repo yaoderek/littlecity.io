@@ -58,6 +58,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
 import { createNewBlocks } from './new-block';
 import { createMarketUi, type MarketUi } from './works/market-ui';
+import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
@@ -495,6 +496,7 @@ export function createLightsUi(o: {
     fire?.close();
     works?.close();
     market?.close();
+    great?.close();
     phone.close();
     lightsTray.close();
     tray?.closePopups();
@@ -549,6 +551,26 @@ export function createLightsUi(o: {
         shortGold: () => count.bump(false),
         shortBlocks: () => lightsTray.shake(),
         swapped: () => {
+          shownBlocks.catchUp(empire().blocks);
+          dirty = true;
+        },
+        track,
+      })
+    : null;
+  // (Home 18) The great works: their tags over the stakes on the water, their card (./works/great-ui.ts).
+  const great: GreatUi | null = view
+    ? createGreatUi({
+        empire,
+        stage: view.stage,
+        worldToScreen: (p) => view.worldToScreen(p),
+        ...(view.screenToRay ? { screenToRay: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
+        only: () => {
+          only(almanac);
+          if (phone.on) almanac.close();
+        },
+        shortGold: () => count.bump(false),
+        shortBlocks: () => lightsTray.shake(),
+        paid: () => {
           shownBlocks.catchUp(empire().blocks);
           dirty = true;
         },
@@ -685,6 +707,7 @@ export function createLightsUi(o: {
       mend?.at(x, y);
       works?.at(x, y);
       market?.at(x, y);
+      great?.at(x, y);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -700,7 +723,7 @@ export function createLightsUi(o: {
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
       if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y)))) ? 'pointer' : '';
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y)))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
     canLay(edits) {
@@ -744,6 +767,7 @@ export function createLightsUi(o: {
       if (mend) r.append(mend.el);
       if (works) r.append(works.el);
       if (market) r.append(market.el);
+      if (great) r.append(great.el);
       if (fire) r.append(fire.el);
       if (felling) r.append(felling.el);
       if (pencil) r.append(pencil.el);
@@ -857,7 +881,7 @@ export function createLightsUi(o: {
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
-      const k = [works?.close(), market?.close()].some(Boolean);
+      const k = [works?.close(), market?.close(), great?.close()].some(Boolean);
       const y = awayTag.close();
       const p = phone.close();
       return lightsTray.close() || k || p || a || b || c || f || w || y;
@@ -899,6 +923,7 @@ export function createLightsUi(o: {
       towns?.frame(map);
       works?.frame({ map, free: !pieceHeld() });
       market?.frame({ map, free: !pieceHeld() });
+      great?.frame({ map, free: !pieceHeld() });
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
       // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).
@@ -978,6 +1003,7 @@ export function createLightsUi(o: {
       mend?.el.remove();
       works?.dispose();
       market?.dispose();
+      great?.dispose();
       fire?.dispose();
       pencil?.dispose();
       felling?.dispose();

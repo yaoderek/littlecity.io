@@ -143,14 +143,17 @@ export function startShips(host: ShipsHost): Ships {
   // ── the sea: what stands at the water's level, the quay ──
   let world = host.world();
   let atSea: Set<number> | null = null;
+  let laid = empire.realm?.laid;
   let quayAt: { world: World; q: Landing | null } | null = null;
   const seaBlocks = (): Set<number> => {
     const w = host.world();
-    if (atSea && w === world) return atSea;
+    if (atSea && w === world && empire.realm?.laid === laid) return atSea;
     world = w;
+    laid = empire.realm?.laid;
     quayAt = null;
     // (Sea 19) Everything built on the water, at any height: solid to the skiff, and kept off by the ways.
-    atSea = new Set(builtOnWater(w.blocks.keys(), host.height, size));
+    // (Home 18) Her great works with it.
+    atSea = new Set([...builtOnWater(w.blocks.keys(), host.height, size), ...(empire.realm?.stood(size) ?? [])]);
     return atSea;
   };
   const towns = plan.towns ?? [];

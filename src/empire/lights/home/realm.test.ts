@@ -17,6 +17,7 @@ function make(content: Record<string, unknown> = {}) {
     isWater: (x: number, z: number) => !land(x, z),
     townList: [{ id: 'ally', x: 20, z: 220 }, { id: 'cold', x: 200, z: 220 }],
     townOf: (id: string) => ({ standing: standing[id], joined: false }),
+    yardList: [{ slip: 3 }],
     blocksLeft: () => 1000 - s.lost.blocks,
     restaff: () => undefined,
     emit: () => undefined,
@@ -129,6 +130,17 @@ describe('routes', () => {
 });
 
 describe('great works', () => {
+  test('one that has begun stands on its water, and comes back from a save in its place', () => {
+    const t = make();
+    const site = { x: 40, z: 22, dx: 1 as const, dz: 0 as const };
+    expect(t.realm.stands(42, 22)).toBe(false);
+    expect(t.realm.buildGreat('market', site)).toBeNull();
+    expect(t.realm.stands(42, 22)).toBe(true);
+    expect(t.realm.stands(50, 22)).toBe(false);
+    const back = make(JSON.parse(JSON.stringify(t.s.content)) as Record<string, unknown>);
+    expect(back.realm.stands(42, 22)).toBe(true);
+    expect(back.realm.greats().find((g) => g.kind === 'market')).toMatchObject({ stage: 1, site });
+  });
   test('one at a time, four stages, each for gold and Blocks; then it works', () => {
     const t = make();
     expect(t.realm.buildGreat('dock')).toBeNull();
@@ -147,7 +159,7 @@ describe('great works', () => {
     expect([t.realm.open(30, 20), t.realm.open(20 + GREAT.fort.guards + 1, 20)]).toEqual([false, true]);
   });
   test('a broken bag reads as nothing', () => {
-    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, robbed: {}, great: { fort: GREAT_STAGES } });
+    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, robbed: {}, great: { fort: GREAT_STAGES }, sites: {} });
     expect(GREATS).toHaveLength(3);
   });
 });

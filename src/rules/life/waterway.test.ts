@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { columnIndex, key, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
-import { alongRoute, clearRun, routeLength, waterMask, waterRoute, type Pt } from './waterway';
+import { alongRoute, clearRun, routeLength, shutWater, waterMask, waterRoute, type Pt } from './waterway';
 
 /** All sea, with land where `land(x, z)` says so. */
 function sea(land: (x: number, z: number) => boolean, kinds = new Map<number, Kind>()): { terrain: Terrain; kinds: Map<number, Kind> } {
@@ -56,5 +56,15 @@ describe('waterRoute', () => {
     // An end on land is no route.
     const land = waterMask(sea((x) => x < 5));
     expect(waterRoute(land, [2.5, 2.5], [20.5, 20.5])).toBeNull();
+  });
+
+  test('columns shut on the water (an Empire’s great works) are gone round, in a mask already handed out and in the next', () => {
+    const facts = sea(() => false);
+    const m = waterMask(facts);
+    expect(waterRoute(m, [10.5, 10.5], [34.5, 10.5])).toHaveLength(2);
+    shutWater(facts, [columnIndex(20, 10), columnIndex(20, 11)]);
+    expect(waterRoute(m, [10.5, 10.5], [34.5, 10.5])!.length).toBeGreaterThan(2);
+    expect(waterMask({ ...facts })[columnIndex(20, 10)]).toBe(0);
+    expect(waterMask(sea(() => false))[columnIndex(20, 10)]).toBe(1);
   });
 });

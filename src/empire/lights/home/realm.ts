@@ -18,6 +18,8 @@ import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
 import { SHIP_WAR } from '../fighting/tuning';
 import { SHIPS } from '../sea/tuning';
+import { WORKS_BAG } from './works';
+import { readSite, siteColumns, type Site } from './great-sites';
 import { CHARTER, FLAG_TOWN, GREAT, GREAT_STAGES, ISLAND_MOST, ROUTE, ROUTE_RAID, SETTLERS } from './tuning';
 
 export type CharterKind = 'timber' | 'trade' | 'harbour';
@@ -62,6 +64,10 @@ export interface GreatState {
   price: { gold: number; blocks: number };
   /** Another is being built: this one waits. */
   waits: boolean;
+  /** Its time has come: the market post stands, a yard is grown, she has ships to guard. Begun, always. */
+  offered: boolean;
+  /** Where it stands, once begun (./great-sites.ts). */
+  site: Site | null;
 }
 
 interface Bag {
@@ -71,6 +77,7 @@ interface Bag {
   /** Until when (seconds of play) each robbed ship earns nothing. */
   robbed: Record<string, number>;
   great: Partial<Record<GreatKind, number>>;
+  sites: Partial<Record<GreatKind, Site>>;
 }
 
 export const REALM_BAG = '@realm';
@@ -85,14 +92,16 @@ export function readRealm(saved: unknown): Bag {
     const t = obj(v);
     if (typeof t.id === 'string' && fin(t.x) && fin(t.z) && !settled.some((q) => q.id === t.id)) settled.push({ id: t.id, x: t.x, z: t.z, charter: CHARTERS.includes(t.charter as CharterKind) ? (t.charter as CharterKind) : null });
   }
-  const from: Bag['from'] = {}, robbed: Bag['robbed'] = {}, great: Bag['great'] = {};
+  const from: Bag['from'] = {}, robbed: Bag['robbed'] = {}, great: Bag['great'] = {}, sites: Bag['sites'] = {};
   for (const [k, v] of Object.entries(obj(o.from))) if (typeof v === 'string') from[k] = v;
   for (const [k, v] of Object.entries(obj(o.robbed))) if (fin(v)) robbed[k] = v;
   for (const k of GREATS) {
     const v = obj(o.great)[k];
     if (fin(v)) great[k] = Math.max(0, Math.min(GREAT_STAGES, Math.floor(v)));
+    const at = readSite(obj(o.sites)[k]);
+    if (at) sites[k] = at;
   }
-  return { settled, from, robbed, great };
+  return { settled, from, robbed, great, sites };
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
@@ -138,7 +147,16 @@ export interface Realm {
   /** Whether a raider may come at (x, z): not where the sea fort guards. */
   open(x: number, z: number): boolean;
   greats(): GreatState[];
-  buildGreat(kind: GreatKind): null | 'gold' | 'blocks' | 'busy' | 'done';
+  /** Buys its next stage; the first is laid at `site` (the drawing's own finding), kept from then on. */
+  buildGreat(kind: GreatKind, site?: Site | null): null | 'gold' | 'blocks' | 'busy' | 'done';
+  /** A great work whose place was lost (an old save's, a world laid anew) is put there. */
+  siteGreat(kind: GreatKind, site: Site): void;
+  /** Whether a great work stands on this column of the water. */
+  stands(x: number, z: number): boolean;
+  /** Every column the great works stand on (x + z × size). */
+  stood(size: number): number[];
+  /** Goes up by one with every site laid (what is solid at sea is asked again). */
+  readonly laid: number;
   setCharter(town: string, kind: CharterKind): null | 'gold' | 'same' | 'none';
   shipPrice(kind: ShipKind, yard: CellKey): number;
   shipMinutes(kind: ShipKind, yard: CellKey | null): number;
@@ -153,6 +171,16 @@ export function installRealm(ctx: Ctx): Realm {
   /** Buildings looked at already and found to stand on her own island (by their anchor), while the land is the same. */
   let looked = new Set<CellKey>(), ofGround: unknown = null;
 
+  /** The columns the great works stand on, and how many times they were laid out. */
+  const under = new Set<number>();
+  let laid = 0;
+  const laidOut = (): void => {
+    under.clear();
+    for (const k of GREATS) if ((bag.great[k] ?? 0) > 0 && bag.sites[k]) for (const [x, z] of siteColumns(k, bag.sites[k]!)) under.add(x * 65536 + z);
+    laid++;
+  };
+  laidOut();
+
   const nearest = (x: number, z: number): Ctx['homeTownsAt'][number] | null => {
     let best: Ctx['homeTownsAt'][number] | null = null, bd = Infinity;
     for (const t of ctx.homeTownsAt) {
@@ -166,6 +194,10 @@ export function installRealm(ctx: Ctx): Realm {
   const landing = (): { x: number; z: number } => {
     const t = ctx.homeTownsAt[0];
     return { x: s.fire.x ?? t?.x ?? 0, z: s.fire.z ?? t?.z ?? 0 };
+  };
+  const due = (k: GreatKind): boolean => {
+    if (k === 'market') return (s.content[WORKS_BAG] as { post?: unknown } | undefined)?.post === true;
+    return k === 'dock' ? ctx.yardList.some((y) => y.slip >= (y.pieces ? GREAT.dock.yard : 1)) : s.ships.length >= GREAT.fort.ships;
   };
   const onRoute = () => s.ships.filter((sh) => sh.state === 'route' && sh.route !== null && guardedBy(sh.route) === null);
   const fromOf = (ship: number): string => bag.from[ship] ?? HOME;
@@ -278,9 +310,19 @@ export function installRealm(ctx: Ctx): Realm {
     },
     greats() {
       const on = GREATS.find((k) => (bag.great[k] ?? 0) > 0 && !has(k));
-      return GREATS.map((kind) => ({ kind, stage: bag.great[kind] ?? 0, price: GREAT[kind].stage, waits: on !== undefined && on !== kind && !has(kind) }));
+      return GREATS.map((kind) => ({ kind, stage: bag.great[kind] ?? 0, price: GREAT[kind].stage, waits: on !== undefined && on !== kind && !has(kind), offered: (bag.great[kind] ?? 0) > 0 || due(kind), site: (bag.great[kind] ?? 0) > 0 ? (bag.sites[kind] ?? null) : null }));
     },
-    buildGreat(kind) {
+    siteGreat(kind, site) {
+      bag.sites[kind] = site;
+      laidOut();
+      keep();
+    },
+    stands: (x, z) => under.has(x * 65536 + z),
+    stood: (size) => [...under].map((c) => Math.floor(c / 65536) + (c % 65536) * size),
+    get laid() {
+      return laid;
+    },
+    buildGreat(kind, site) {
       const g = realm.greats().find((x) => x.kind === kind)!;
       if (g.stage >= GREAT_STAGES) return 'done';
       if (g.waits) return 'busy';
@@ -289,6 +331,8 @@ export function installRealm(ctx: Ctx): Realm {
       s.gold -= g.price.gold;
       s.lost.blocks += g.price.blocks;
       bag.great[kind] = g.stage + 1;
+      if (site && !bag.sites[kind]) bag.sites[kind] = site;
+      laidOut();
       keep();
       ctx.restaff();
       ctx.emit('changed', null);

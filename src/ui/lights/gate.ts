@@ -57,6 +57,8 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
   const onFire = (e: Edit): boolean => {
     if (e.type !== 'placeBlock' && e.type !== 'placeFloor' && e.type !== 'setKind') return false;
+    // (Home 18) Nor on a great work's own square of the harbour.
+    if (empire().realm?.stands(keyX(e.cell), keyZ(e.cell))) return true;
     const f = fire();
     return !!f && keyX(e.cell) === Math.floor(f.x) && keyZ(e.cell) === Math.floor(f.z);
   };

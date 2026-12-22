@@ -58,3 +58,8 @@
 .lc-market-swap .lc-buy-cost.lc-shake { animation: lc-shake 0.34s ease-in-out; color: var(--lc-refuse); }
 .lc-touch .lc-market-row { grid-template-columns: 1fr 1fr; }
 .lc-touch .lc-market-row > span { grid-column: 1 / -1; }
+
+/* The great works: their tags over the stakes, their card (./great-ui.ts). */
+.lc-great-card { width: 288px; }
+.lc-great-what { font-size: 14px; line-height: 1.35; }
+.lc-great-card .lc-works-price { margin-top: 1px; }
