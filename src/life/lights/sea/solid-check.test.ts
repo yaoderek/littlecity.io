@@ -439,9 +439,10 @@ function check(p: Place): Tally[] {
   return tallies;
 }
 
-// (Platform 32) The full run's (minutes of sailing). KNOWN RED for the Sea owner on lights/main a552a7bf: twelve runs held
-// at one spot both ways, on the same lanes as any-pier.test.ts (a ship or the trader held partway to the first town, about
-// (350,407) and (310,356)). Cause not found, World 12 suspected. A player may see a cog or the trader stop: look with a picture.
+// (Platform 32) The full run's (minutes of sailing). (Fighting 26) The twelve lane runs held at one spot are mended
+// (keepoff.ts LAY_BETWEEN and LAY_ON; ../ships/way.test.ts holds both stretches). KNOWN RED still, for the fleet's owner:
+// the fleet orders further down, hidden behind those until now: 172 runs on World 12, not the 200 counted before it,
+// and 106 of them there in time (most of the rest lie 3 to 6 columns off among these piers, their order standing).
 describe.runIf(FULL)('Sea 19: nothing passes through a pier (the headless check)', () => {
   beforeAll(async () => void (await loadContentRules()));
   afterAll(() => setMapSize(48));
