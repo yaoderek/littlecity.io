@@ -71,7 +71,9 @@ export function ownerOf(
   };
   // Columns of the player's own pieces, for the dressing's things.
   const cols = new Set<number>();
-  for (const [c, b] of world.blocks) if (!isWorlds(b.seq, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
+  world.blocks.forEach((b, c) => {
+    if (!isWorlds(b.seq, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
+  });
   for (const c of world.floors.keys()) if (clear(c) && !worlds(c)) cols.add(keyX(c) | (keyZ(c) << 10));
   const near = (c: CellKey) => {
     if (!clear(c)) return false;

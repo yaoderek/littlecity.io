@@ -19,11 +19,12 @@ import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, StructureId 
 /** Structures with a half-destroyed or destroyed block: they house nobody and carry no dressing. */
 export function ruinedStructures(shape: ShapePlan): ReadonlySet<StructureId> {
   const out = new Set<StructureId>();
-  for (const [cell, b] of shape.world.blocks) {
-    if (!ruinUninhabitable(b.ruin)) continue;
+  // (Platform 33) forEach: a for-of made a pair for every piece of the whole world.
+  shape.world.blocks.forEach((b, cell) => {
+    if (!b.ruin || !ruinUninhabitable(b.ruin)) return;
     const s = shape.structureAt.get(cell);
     if (s !== undefined) out.add(s);
-  }
+  });
   return out;
 }
 
