@@ -15,7 +15,6 @@ const rules: VoyageRules = {
   chapter: 3,
   gold: 0,
   boat: { repaired: true, cost: 20 },
-  beaconPrice: 900,
   found: () => false,
   relight: () => null,
   finds: () => ({ seen: [], relit: [] }),

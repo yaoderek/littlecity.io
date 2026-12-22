@@ -1,29 +1,43 @@
-// The Fallen Tower, number 3 of the chain (docs/studio/areas/lighthouses.md, "The ten"): a ruined tower on an
-// island's headland. Its gift: a Monument found under the fallen stones, in her tray once (a Flag until the Flag was cut, Slice 03b).
-// (Slice 01: lit the plain way, E at it with its gold; nothing is carried out to it any more.)
+// The Fallen Tower (docs/studio/areas/lighthouses.md, "The near sea"): a tower down in the grass of its headland, only
+// its stump standing. She puts it up again from her ship: off it, each E swings a course of its own stones up from the
+// grass onto the walls (`raise`; COURSES of them, free, no wait but the stones' own flight). Whole again, it is won:
+// E once more lights it. Under the fallen stones lay a Monument, hers with its light.
 //
-// The chain does the rest (src/empire/lights/lighthouses/claim.ts): its place, dead, lit; the gold taken whole;
-// the gift called once. Its gold is the chain's (CHAIN.gold), so the director re-prices it in one file.
-//
-// Its bag (`state.content.fallen-tower`) holds nothing: the chain keeps everything that is saved.
+// Its bag (`state.content.fallen-tower`): `up`, the courses standing. An old save has none: its stump, as before.
+// Lit already (an old save), it stands whole.
 
-import { CHAIN } from '@/empire/lights/lighthouses/tuning';
 import type { LighthouseHandle } from '@/empire/lights/lighthouses/claim';
 import { defineRules } from '@/empire/lights/shared/content';
 
-/** Its number in the chain. */
+/** Its number. */
 export const N = 3;
-/** Under the fallen stones: a Monument into her tray, once, when it is relit. */
+/** Courses of stone to put back (each one E). */
+export const COURSES = 4;
+/** Under the fallen stones: a Monument into her tray, once, when it is lit. */
 export const UNDER_THE_STONES = 1;
 
-export default defineRules<object, LighthouseHandle>({
+export interface FallenBag {
+  up: number;
+}
+
+export interface FallenTower extends LighthouseHandle {
+  /** Courses standing, 0 to COURSES. */
+  up(): number;
+  /** One more course put back. False: whole already, or no such light in this world. */
+  raise(): boolean;
+}
+
+export default defineRules<FallenBag, FallenTower>({
   name: 'fallen-tower',
-  read: () => ({}),
-  install({ ctx }) {
+  read: (saved) => {
+    const up = saved && typeof saved === 'object' ? (saved as { up?: unknown }).up : 0;
+    return { up: typeof up === 'number' && Number.isFinite(up) ? Math.max(0, Math.min(COURSES, Math.floor(up))) : 0 };
+  },
+  install({ ctx, bag }) {
     const me = ctx.claimLighthouse({
       n: N,
       name: 'fallen-tower',
-      gold: CHAIN.gold[N - 1]!,
+      won: () => bag.up >= COURSES,
       gift: () => ctx.givePiece('monument', UNDER_THE_STONES),
     });
     return {
@@ -33,6 +47,14 @@ export default defineRules<object, LighthouseHandle>({
         },
         state: () => me.state(),
         begin: () => me.begin(),
+        up: () => (me.state() === 'lit' ? COURSES : bag.up),
+        raise() {
+          if (!me.place || me.state() === 'lit' || bag.up >= COURSES) return false;
+          bag.up++;
+          me.begin();
+          ctx.emit('changed', null);
+          return true;
+        },
       },
     };
   },

@@ -2,14 +2,14 @@
 // Owner: Platform.
 
 import { BEACON_REACH, greatLighthouseReach, type Light } from '../../light';
-import { CHAIN, GREAT } from '../lighthouses/tuning';
+import { GREAT, LIGHTS } from '../lighthouses/tuning';
 import { takenLight, takenOf } from '../places/taken';
 import type { Empire, NationId } from '../../lights-api';
 import { FIRE_LEVELS, FIRE_START_REACH, FORT_REACH } from '../tuning';
 import type { Ctx } from './context';
 
 /** A relit beacon's great light (design 6: reach 16; the Great one's clears greatLighthouseReach of the map). */
-export const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: id === GREAT.id ? greatLighthouseReach(CHAIN.map) : BEACON_REACH });
+export const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: id === GREAT.id ? greatLighthouseReach(LIGHTS.map) : BEACON_REACH });
 
 /** (Sea 33) A content's own great lights (a hailed town's), asked whenever `lights()` is: `addLights(ctx, list)` at its install. */
 const extra = new WeakMap<object, (() => readonly Light[])[]>();
@@ -42,11 +42,11 @@ export function lightApi(ctx: Ctx): Partial<Empire> {
       const fire = s.fire.level > 0 ? ctx.fireLight() : null;
       return [
         ...(fire ? [fire] : []),
-        // (A claim's `ground` is its light's reach, asked again on every reopening: a save keeps only where it stands.)
+        // (A light's reach is asked again on every reopening: a save keeps only where it stands.)
         ...s.relit.map((r) => {
           const light = beaconLight(r.id, r.x, r.z);
-          const ground = ctx.lighthouseReach(r.id)?.light;
-          return ground === undefined ? light : { ...light, reach: ground };
+          const reach = ctx.lighthouseReach(r.id)?.light;
+          return reach === undefined ? light : { ...light, reach };
         }),
         ...s.forts.filter((f) => s.nations[f.id]?.beaten).map(ctx.fortLight),
         // (World 08) The guarded places she has taken.

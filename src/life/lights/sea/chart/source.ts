@@ -21,6 +21,7 @@ import { placeName } from '../acts/place.act';
 import towerLines from '../../fighting/towers/towers.lines';
 import { towerSite } from '@/world/big/towers';
 import { nameOf } from '../../lighthouses/chain';
+import { watchedFoes } from '../../lighthouses/chart';
 import { chartShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import shopRules from '../shop/shop.rules';
@@ -49,9 +50,10 @@ export function chartSource(h: ChartHost): ChartSource {
       const mine = voyage.craft.ship;
       for (const s of fleetOf(view.stage)) if (s.id !== mine) out.push({ x: s.x, z: s.z, tone: 'gold' });
       const target = contentOf(empire, fleetRules)?.focused ?? null;
+      const watched = new Set(watchedFoes(empire, voyage.boat).map((f) => f.id));
       for (const f of empire.foes()) {
-        if (f.taken >= f.hits || !seen(f.x, f.z) || f.town !== undefined) continue; // (Fighting 19: a town's ship is no foe's red dot)
-        out.push({ x: f.x, z: f.z, tone: 'red', ...(f.id === target ? { ringed: true } : {}) });
+        if (f.taken >= f.hits || (!seen(f.x, f.z) && !watched.has(f.id)) || f.town !== undefined) continue; // (Fighting 19: a town's ship is no foe's red dot)
+        out.push({ x: f.x, z: f.z, tone: 'red', ...(f.id === target ? { ringed: true } : {}), ...(watched.has(f.id) ? { rim: true } : {}) });
       }
       return out;
     },

@@ -76,6 +76,8 @@ export interface ChartDot {
   tone: 'gold' | 'red' | 'ink';
   /** Her fleet's target: her gold ring round it. */
   ringed?: boolean;
+  /** (Lighthouses 10) Past the rim it still shows, small, on the rim the way it lies (Wreckers' Rock's power). */
+  rim?: boolean;
   /** (World 16) A place's name, written beside it, and its rank among the names (src/render/maplabels.ts RANK). */
   name?: string;
   rank?: number;
@@ -286,7 +288,13 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     }
     for (const d of [...still.places, ...src.dots()]) {
       const [sx, sy] = at(d.x, d.z);
-      if (!inside(sx, sy, 5)) continue;
+      if (!inside(sx, sy, 5)) {
+        if (d.rim) {
+          const far = Math.hypot(sx - R, sy - R), k1 = (R - 6) / far;
+          dot(R + (sx - R) * k1, R + (sy - R) * k1, RED, SIZE.dot * 0.7);
+        }
+        continue;
+      }
       if (!d.name) boxes.push({ x: sx - SIZE.dot - 1, y: sy - SIZE.dot - 1, w: SIZE.dot * 2 + 2, h: SIZE.dot * 2 + 2 });
       if (d.ringed) {
         g.beginPath();

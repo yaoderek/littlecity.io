@@ -56,6 +56,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
+import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { dropGear, hullShare, paceShare, pumpsEvery } from '@/empire/lights/sea/gear';
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
@@ -432,7 +433,7 @@ export default defineRules<DuelBag, Duel>({
     /** (Slice 05) Her upgrades (the dock card's): level 0 for a craft with none. */
     const upOf = (c: FoeCraft) => levelsOf(s.sea?.up, craftUpKey(c));
     /** Hits this craft takes before she sinks: her kind's, and her hull's upgrades. */
-    const ofHull = (c: FoeCraft): number => hullShare(s.content.shop, craftUpKey(c), hullWith(hullOf(c.kind), upOf(c)));
+    const ofHull = (c: FoeCraft): number => Math.round(hullShare(s.content.shop, craftUpKey(c), hullWith(hullOf(c.kind), upOf(c))) * (powerOf(s, 'iron') ?? 1)); // (Lighthouses 10: the Iron City's light)
     /** (Fighting 12) Going down, or gone: no foe sees it, it fires no more, it keeps no way. */
     const gone = (c: FoeCraft): boolean => bag.sinking?.key === craftKey(c) || (c.ship === null && c.kind === 'first' && bag.firstLost) || sunkKeys.has(craftKey(c));
     /** Ships of her fleet sunk (not saved: they have left her ships), and (Fighting 17) going down (saved, `going`). */
@@ -835,7 +836,7 @@ export default defineRules<DuelBag, Duel>({
     function craftPace(c: FoeCraft): number {
       // (Slice 05) Her sails' upgrades: a share more of her kind's pace, at the helm and following.
       // (Fighting 23 §5) And her fittings: copper sheathing, topsails, iron plating.
-      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c));
+      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c)) * (powerOf(s, 'wind') ?? 1); // (Lighthouses 10: the Sky Village's following wind)
     }
     keepHull(ctx, gone);
     Object.assign(ctx, { craftPace });
@@ -1012,7 +1013,9 @@ export default defineRules<DuelBag, Duel>({
         // no new hit on her, and no foe laying its gun on her, for that long.
         if (her && !bag.sinking) {
           for (const k of Object.keys(bag.hits)) {
-            const every = pumpsEvery(s.content.shop, k === 'first' ? 'first' : k.slice(k.lastIndexOf('-') + 1));
+            // (Lighthouses 10) The World Tree's light mends every ship of hers so, pumps or none; the quicker of the two.
+            const pumps = pumpsEvery(s.content.shop, k === 'first' ? 'first' : k.slice(k.lastIndexOf('-') + 1)), tree = powerOf(s, 'mend');
+            const every = pumps === null ? tree : tree === null ? pumps : Math.min(pumps, tree);
             const n = bag.hits[k]!;
             const p = pumping.get(k);
             if (every === null || sunkKeys.has(k)) {

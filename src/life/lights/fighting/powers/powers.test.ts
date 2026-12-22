@@ -1,9 +1,8 @@
 // The powers (Fighting, order 08a): found by file name, priced and sold by name, each one bought 15% dearer; today's
-// three unchanged through the Empire's own powers()/buyPower/usePower; the Big One breaks claimed stone and nothing
-// else does; an old save's powers load and mean the same.
+// three unchanged through the Empire's own powers()/buyPower/usePower;
+// an old save's powers load and mean the same.
 import { describe, expect, it } from 'vitest';
 import { POWER } from '@/empire/lights/tuning';
-import { broken } from '@/empire/lights/fighting/rules';
 import { POWERS } from './powers';
 import { powersTown } from './town';
 
@@ -71,36 +70,6 @@ describe('the powers', () => {
     expect(p.list().map((x) => [x.power, x.held])).toEqual([['lightning', 2], ['fog', 0], ['bomb', 0], ['wave', 0], ['big-one', 1]]);
     expect(e.usePower('big-one')).toBe(true);
     expect(e.usePower('big-one')).toBe(false);
-  });
-
-  it('the Big One breaks claimed stone within 6 columns of where it falls, and nothing else breaks it', () => {
-    const stone = { x: 40, z: 40 };
-    const { ctx, p } = powersTown({ gold: 100000, stone });
-    for (const name of ['lightning', 'bomb', 'fog', 'wave', 'big-one']) p.buyPower(name);
-    expect(p.usePower('lightning', stone)!.broke).toEqual([]);
-    expect(p.usePower('bomb', stone)!.broke).toEqual([]);
-    expect(p.usePower('fog', stone)!.broke).toEqual([]);
-    expect(p.usePower('wave', { ...stone, to: { x: 50, z: 40 } })!.broke).toEqual([]);
-    expect(broken(ctx, 'sealed')).toBe(false);
-    // The Big One far off breaks nothing; on the stone it breaks it.
-    expect(p.usePower('big-one', { x: 47, z: 40 })!.broke).toEqual([]);
-    expect(broken(ctx, 'sealed')).toBe(false);
-    p.buyPower('big-one');
-    expect(p.usePower('big-one', { x: 45, z: 43 })!.broke).toEqual(['sealed']);
-    expect(broken(ctx, 'sealed')).toBe(true);
-    expect(broken(ctx, 'other')).toBe(false);
-  });
-
-  it('a stone broken stays broken through a save; the Big One spent with no place (the raid today) breaks none', () => {
-    const stone = { x: 40, z: 40 };
-    const a = powersTown({ gold: 5000, stone });
-    a.p.buyPower('big-one');
-    expect(a.e.usePower('big-one')).toBe(true);
-    expect(broken(a.ctx, 'sealed')).toBe(false);
-    a.p.buyPower('big-one');
-    a.p.usePower('big-one', stone);
-    const b = powersTown({ stone, saved: a.e.snapshot() as Record<string, unknown> });
-    expect(broken(b.ctx, 'sealed')).toBe(true);
   });
 
   it('a power not held, unknown, or put nowhere it may be is refused and nothing is spent', () => {

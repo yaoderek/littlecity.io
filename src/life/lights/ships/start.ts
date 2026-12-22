@@ -177,10 +177,7 @@ export function startShips(host: ShipsHost): Ships {
       return empire.gold;
     },
     boat: { repaired: true, cost: 0 },
-    get beaconPrice() {
-      return empire.beaconPrice;
-    },
-    lighthousePrice: (id: string) => empire.lighthousePrice(id),
+    relightBlock: (id: string) => empire.relightBlock(id),
     found: (id: string) => empire.found(id),
     relight: (id: string) => empire.relight(id),
     finds: () => empire.finds(),
@@ -454,7 +451,7 @@ export function startShips(host: ShipsHost): Ships {
       }
       const cam = view.getCamera();
       const r = view.canvas.getBoundingClientRect();
-      onMap = cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
+      onMap = !view.getEyeCamera() && cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       drawMap(!host.busy() && onMap);
       partCloud(dt);
       launches.frame(dt);

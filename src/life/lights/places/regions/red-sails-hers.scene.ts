@@ -28,7 +28,7 @@ export default defineScene({
       if (!relit.some((r) => r.id === id)) relit.push({ id, x: foot.x, z: foot.z });
       s.relit = relit;
     });
-    // Its light in the field, as the shell gives it back at boot (as ../../lighthouses/firstlight/firstlight.scene.ts).
+    // Its light in the field, as the shell gives it back at boot (as ../../lighthouses/scenes.ts).
     const light = kit.st.e.lights().find((x) => x.id === `beacon:${id}`);
     if (light && !kit.st.great.some((g) => g.id === light.id)) kit.st.great.push(light);
     kit.st.look();

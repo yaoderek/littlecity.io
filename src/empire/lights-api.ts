@@ -25,6 +25,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { Sunk } from './lights/sea/state';
+import type { PowerId } from './lights/lighthouses/powers';
 import type { BoatStep } from './lights/sea/steps';
 import type { CraftKind } from './lights/sea/tuning';
 import type { Foe } from './lights/fighting/foes';
@@ -190,9 +191,10 @@ export interface Find {
 }
 
 /**
- * The chain of lighthouses (Lighthouses, src/empire/lights/lighthouses/): ten dead ones and the Great one, placed by
- * the world (`WorldPlan.lighthouses`) and handed over with `setLighthouses` at boot (not saved). Number 1 is the
- * find `beacon`, 6 the Red Sails' fort (`fort:red-sails`), the Great one is number 11 (`great`).
+ * The lights (Lighthouses, src/empire/lights/lighthouses/): win a place, light its light, get its power; enough
+ * lights wake the Great Lighthouse. Placed by the world (`WorldPlan.lighthouses`) and handed over with
+ * `setLighthouses` at boot (not saved). Number 1 is the find `beacon`, 3 and 4 the near sea's other two, 5 the Mole
+ * Light, 6 the Red Sails' fort (`fort:red-sails`), 11 the Great one (`great`), 12 on the wonders' (`wonder-<slot>`).
  */
 export type LighthouseKind = 'headland' | 'rock' | 'mole' | 'fort' | 'great' | 'wonder';
 export interface LighthousePlace {
@@ -204,13 +206,13 @@ export interface LighthousePlace {
   /** Open sea where a boat lies off it. */
   off: { x: number; z: number };
 }
-/** A lighthouse and where it stands: lit (relit, or its fort's nation beaten), contested (its taking begun) or dead; its price in gold. */
+/** A light and where it stands: lit (relit, or its fort's nation beaten), contested (its taking begun) or dead; its step (null: no goal). */
 export interface Lighthouse extends LighthousePlace {
   state: 'lit' | 'contested' | 'dead';
-  gold: number;
+  step: 'near' | 'wonder' | 'great' | null;
 }
-/** Why a lighthouse cannot be lit now: the Great one before the rest, a fort, its guard, gold. (Slice 01: nothing is carried out to one any more.) */
-export type RelightBlock = 'asleep' | 'fort' | 'guarded' | 'gold';
+/** Why a light cannot be lit now: the Great one still asleep, or its place still held (not won). */
+export type RelightBlock = 'asleep' | 'held';
 
 /** A good a survivor town makes or wants (any carried good but ship goods). */
 /** The goods a town makes (a survivor town's, a trader's deal). */
@@ -301,8 +303,6 @@ export interface EmpireEvents {
   found: { id: string; kind: FindKind; x: number; z: number };
   /** A dead beacon was relit: the shell adds `light` to the light field. */
   relit: { id: string; light: Light };
-  /** A relit lighthouse's gift came home, once: `name` its folder's (a plain one's: its id). */
-  lighthouseGift: { id: string; name: string };
   /**
    * Gold came in (already counted in `gold`). `why`: `'rate'` is a producer's steady income (round sums as it
    * accrues; the town draws nothing for it: passive income), and `'auto'` what the town gathers by itself
@@ -386,8 +386,6 @@ export interface Empire {
    * rules are not told where the sea is.
    */
   pierBerth(): { x: number; z: number; heading: number } | null;
-  /** The gold a dead beacon's relighting costs now. */
-  readonly beaconPrice: number;
   /** The great lights the empire has made (relit beacons): the shell adds them to the light field at boot. */
   lights(): readonly Light[];
 
@@ -529,7 +527,7 @@ export interface Empire {
   /** Salvage a wreck, the good timber or a chart fragment, once it has been seen: blocks and gold, once. Null: not salvageable now. */
   salvage(id: string): { blocks: number; gold: number } | null;
   /**
-   * Relight a dead beacon the boat has reached (the boat repaired, the beacon seen): costs `beaconPrice` gold.
+   * Relight a dead beacon the boat has reached (the boat repaired, the beacon seen, its place won): free.
    * Returns its great light (reach 16) for the shell to add to the light field, and kept in `lights()`; null if not.
    */
   relight(id: string): Light | null;
@@ -551,19 +549,21 @@ export interface Empire {
   /** Sea lights (the lightship, bell buoys), saved: lit water of their own reach. */
   seaLights(): readonly SeaLight[];
   addSeaLight(l: SeaLight): void;
-  /** The next lighthouse to chase: the lowest number of 1 to 10 not lit; with all ten lit the Great one; then null. */
+  // ── Lighthouses: the lights (src/empire/lights/lighthouses/) ──
+  /** The goal now: the nearest light still dark (the near sea's three first, Firstlight the first of all), the Great one once it is awake; null: none. */
   nextLighthouse(): { id: string; x: number; z: number } | null;
-  // ── Lighthouses: the chain (src/empire/lights/lighthouses/) ──
-  /** The world's chain of lighthouses (`WorldPlan.lighthouses`), once at boot. With none set, the beacon finds are the chain. */
+  /** The world's lights that stand (`standingLights`), once at boot. With none set, the beacon finds are the lights. */
   setLighthouses(list: readonly LighthousePlace[]): void;
-  /** The chain, by number, each with its state and its price. */
+  /** The lights, by number, each with its state. */
   lighthouses(): readonly Lighthouse[];
-  /** Once three of the ten are lit: the lowest dead one past the next that lies within 105 of the fire or a lit one (never the Great one), or null. */
-  farLighthouse(): { id: string; x: number; z: number } | null;
-  /** What relighting one costs (a fort: 0, it is won by beating its nation); null if it is none of the chain. */
-  lighthousePrice(id: string): { gold: number } | null;
-  /** Why this lighthouse cannot be relit now, or null (the voyage's own checks aside: seen, mended, already lit). */
+  /** How far the Great Lighthouse's waking has come: wonders lit, of how many it needs, and whether it is awake. */
+  lightsLit(): { lit: number; need: number; awake: boolean };
+  /** Is this place won, so its light may be lit? By a light's id, or a wonder's own (`colossus`). */
+  placeWon(id: string): boolean;
+  /** Why this light cannot be lit now, or null (the voyage's own checks aside: seen, mended, already lit). */
   relightBlock(id: string): RelightBlock | null;
+  /** A light's power, hers once that light is lit: its number (src/empire/lights/lighthouses/powers.ts), or null. */
+  lightPower(p: PowerId): number | null;
   /** The hulls lying where they sank. */
   sunk(): readonly Sunk[];
   /** A craft founders at a point (the voyage, with wrecks on): she becomes a sunk record; answers its id. */

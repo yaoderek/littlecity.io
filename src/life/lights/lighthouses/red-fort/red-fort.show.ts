@@ -1,7 +1,6 @@
 // The Red Fort as it is seen (Lighthouses 08). It has no tower of its own and draws none: the nation's drawing is
 // the fort (src/life/lights/nations/: the palisade, the longhouse, the great beacon dark at its heart, warm once they
-// are beaten, its gate open and her banner up). This show only speaks for number 6 of the chain (the slot, so the
-// plain drawing puts nothing at its foot) and does the fort's few things that are the chain's:
+// are beaten, its gate open and her banner up). This show does the fight's few things:
 //
 //   - hands the rules where things are (the world's fort: its gate, its berths, its mouth), once, at boot;
 //   - while it stands, the nation's own drawn ships at their berths step aside (the nations' seam
@@ -12,8 +11,7 @@
 //     takes the helm). All five down, the fort is taken (Slice 03: no landing, no garrison);
 //   - (08b) beaten, its jetty is a pier of hers (the fleet's `pier`): her ships moor round it.
 //
-// Beaten, the nation's ships are its own again (two kept as hers, its drawing's own), and the gift's line is
-// price.show's. Caps: one tag, one line.
+// Beaten, the nation's ships are its own again (two kept as hers, its drawing's own). Caps: one line.
 
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -24,9 +22,8 @@ import { hullOf } from '@/life/lights/sea/boat.system';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import type { WorldNation } from '@/world/big/nations';
 import fleet from '../../fighting/fleet/fleet.rules';
-import { drawLighthouse } from '../slot';
 import lines from './red-fort.lines';
-import redFort, { N, NATION, SHIPS } from './red-fort.rules';
+import redFort, { NATION, SHIPS } from './red-fort.rules';
 
 /** How near she comes before the tag is put up; its height over the beacon's foot. */
 const TAG = { near: 40, y: 7.5 } as const;
@@ -41,7 +38,6 @@ interface State {
   said: string;
   /** She had the helm last frame (taking it, the fort's words are said again). */
   helm: boolean;
-  off: () => void;
 }
 
 /** The world's fort of theirs, once the nations' drawing has it. */
@@ -55,9 +51,7 @@ export default defineSystem<State>({
   id: 'lights.lighthouses.red-fort',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, fort: null, out: 0, unsay: null, said: '', helm: false, off: () => {} };
-    // Number 6 is spoken for: the plain drawing puts nothing there (the fort is the nation's to draw).
-    st.off = drawLighthouse({ n: N, tower: false, show() {} });
+    const st: State = { stage: ctx.stage, empire: null, fort: null, out: 0, unsay: null, said: '', helm: false };
     return st;
   },
   sync() {},
@@ -104,7 +98,6 @@ export default defineSystem<State>({
     }
   },
   dispose(st) {
-    st.off();
     st.unsay?.();
     if (st.out) setBattleShips(st.stage, NATION, 0);
   },

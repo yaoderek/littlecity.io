@@ -1,13 +1,12 @@
 // A town asked to join (Neighbours 05). Owner: Neighbours.
 //
-// At a friendly town's berth, not joined and not held by a lighthouse (the Mole town joins only when the Mole Light
-// is relit), her berth wears "Ask <name> to join: 800 gold" (the neighbours' rules' `joinPrice`: 800 the first, 1,200
+// At a friendly town's berth, not joined, her berth wears "Ask <name> to join: 800 gold" (the neighbours' rules' `joinPrice`: 800 the first, 1,200
 // after). E pays and calls `askToJoin`; short of gold the word stays and E says "Not enough gold yet", with no coin.
 //
 // The moment (./join.show.ts draws it, ./towns.system.ts runs the banners): her banner hauled down and the player's
 // Flag's colours run up her pole; her people come out onto her pier and cheer; her light becomes the player's (the
-// shell's `joined`); and once, over her pier, "Haverstock is yours". A town that joins by a lighthouse relit has the
-// same moment: it is played for every `joined` the rules raise (./start.ts listens).
+// shell's `joined`); and once, over her pier, "Haverstock is yours". It is played for every `joined` the rules raise
+// (./start.ts listens).
 
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { num } from '@/i18n';
@@ -29,7 +28,7 @@ let waiting: { town: string; t: number }[] = [];
 
 const seenAt = (w: ActWorld, tw: WorldTown): boolean => w.mist(tw.berth.x, tw.berth.z) > 0 || w.mist(Math.round(tw.x), Math.round(tw.z)) > 0;
 
-/** She may be asked: met, friendly, not joined, not a lighthouse's (her price may still be short). */
+/** She may be asked: met, friendly, not joined (her price may still be short). */
 export function askable(w: Pick<ActWorld, 'empire'>, id: string): boolean {
   const why = neighboursOf(w.empire).joinWhy(id);
   return why === null || why === 'gold';

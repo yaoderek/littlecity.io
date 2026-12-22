@@ -100,7 +100,7 @@ import { isFilming, seaStorm, stormRows } from './sea-storm';
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
-import { LAMP_REACH, MAX_LAMPS, NEAR_CLEAR, WONDER_BOXES } from './mist';
+import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, WONDER_BOXES } from './mist';
 
 /**
  * (Tiles 1) The far world's quadtree (./tiles/quadtree.ts, docs/performance/05-quadtree-tiles.md): the levels with
@@ -408,7 +408,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistTime: { value: 0 },
     uMistLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
     // (Slice 01c) The wonders' boxes: their pieces stand over the mist (mist.ts WONDER_SIGHT).
-    uMistWonders: { value: WONDER_BOXES.map(([x0, z0, x1, z1]) => new THREE.Vector4(x0, z0, x1, z1)) },
+    uMistWonders: { value: [...WONDER_BOXES.map(([x0, z0, x1, z1]) => new THREE.Vector4(x0, z0, x1, z1)), ...Array.from({ length: MAX_TOWERS }, () => new THREE.Vector4())] },
     // The weather on the cloud: how far the wind has carried its banks (x, z), the fog, the rain.
     uMistSky: { value: new THREE.Vector4() },
     // The cloud's colours through the day (render/cloud.ts), set each frame while a mist is drawn.
@@ -3438,6 +3438,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistUniforms.uCloudLit.value.set(...c.lit);
         mistUniforms.uCloudShade.value.set(...c.shade);
         mistUniforms.uCloudRim.value.set(...c.rim);
+        for (let i = 0; i < MAX_TOWERS; i++) {
+          const b = TOWER_BOXES[i], v = mistUniforms.uMistWonders.value[WONDER_BOXES.length + i]!;
+          if (b) v.set(b[0], b[1], b[2], b[3]);
+          else v.set(0, 0, 0, 0);
+        }
         const sea = seaLook();
         mistUniforms.uSeaLights.value.forEach((v, i) => {
           const l = sea?.lights[i];
@@ -3964,6 +3969,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     veilShown.set(base);
     // Every ship's clearing (hers and the others'), as the shader parts the cloud round them.
     const r = Math.max(LAMP_REACH, NEAR_CLEAR) + VEIL_EDGE;
+    for (const [x0, z0, x1, z1] of TOWER_BOXES) markChunks(veilShown, x0, z0, x1, z1);
     if (lamp) markChunks(veilShown, lamp.x - r, lamp.z - r, lamp.x + r, lamp.z + r);
     for (const o of others) markChunks(veilShown, o.x - o.reach - VEIL_EDGE, o.z - o.reach - VEIL_EDGE, o.x + o.reach + VEIL_EDGE, o.z + o.reach + VEIL_EDGE);
     for (let i = 0; i < chunkPoolAt.length; i++) chunkPoolAt[i]!.veiled = veilShown[i] === 0;

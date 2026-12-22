@@ -1,30 +1,32 @@
-// The chain of lighthouses' rules (docs/studio/areas/lighthouses.md, "The chain"; order 02). Owner: Lighthouses.
+// The lights' rules (docs/studio/areas/lighthouses.md, "Lights worth winning"; order 10). Owner: Lighthouses.
 //
-// The world places ten dead lighthouses and the Great one (src/world/big/lighthouses.ts); the shell hands them over
-// with `setLighthouses` at boot (not saved: the world gives them back). Each is lit (relit, or a fort whose nation
-// is beaten), contested (its taking begun, `s.chain.begun`) or dead. The chase runs by number: the next is the
-// lowest of 1 to 10 not lit, then the Great one once all ten are; each has its own price in gold (CHAIN.gold).
-// Sea's relight asks here what one costs and whether it may be bought at all (a fort never; the Great one last).
+//   win a place, light its light, get its power; enough lights wake the Great Lighthouse
 //
-// With no lighthouses handed over (a test's finds), every find of kind beacon is one: 'beacon' is 1, 'beacon-<n>'
-// is n, 'great' the Great one, and any other takes the next free number in the order given.
+// The world places the lights (src/world/big/lighthouses.ts); the shell hands over those that stand
+// (`setLighthouses`, ./goals.ts `standingLights`; not saved: the world gives them back). Each is lit (relit, or a fort
+// whose nation is beaten), contested (its taking begun, `s.chain.begun`) or dead. Lighting is free. A light may be lit
+// once its place is won (`placeWon`: its claim's `won`, ./claim.ts; nobody's claim, reaching it is enough); the Great
+// one once it is awake (`lightsLit`: LIGHTS.wake wonders lit, any of them). Lit, its power is hers (./powers.ts).
 //
-// The price (Slice 01: the plain one). A lighthouse's own folder claims its number (`ctx.claimLighthouse`,
-// claim.ts): its gold, its guard (`ready`) and its gift. A number nobody claims is plain (CHAIN's gold,
-// CHAIN.plainGift blocks). E at it with the gold lights it: Sea's relight asks `relightBlock` first, takes the gold
-// whole and calls `lighthouseRelit` after: the gift comes home there, once. Nothing is carried out to one (the
-// casks, the blocks and the boatloads are gone; an old save's half-carried price is simply unlit).
+// The goal (`lighthouseNext`): Firstlight, then the nearest of the near sea's still dark, then the nearest wonder's
+// dark, then, once it is awake, the Great one. Awake, it is the goal at once, whatever wonders are dark.
+//
+// With no lights handed over (a test's finds), every find of kind beacon is one: 'beacon' is 1, 'beacon-<n>' is n,
+// 'great' the Great one, and any other takes the next free number in the order given.
 
-import { key } from '@/core/grid';
 import { greatLighthouseReach } from '../../light';
+import type { Light } from '../../light';
 import type { Empire, LighthousePlace, NationId, RelightBlock } from '../../lights-api';
+import { atHelmOf } from '../fighting/foes';
 import type { Ctx } from '../shared/context';
+import { beaconLight } from '../shared/light';
 import { LIT_WATER } from '../sea/tuning';
 import type { LighthouseClaim, LighthouseHandle } from './claim';
-import { CHAIN, GREAT } from './tuning';
-import { wonderGold, wonderReach } from './wonders';
+import { stepOf, wonderSlotOf } from './goals';
+import { powerOf } from './powers';
+import { GREAT, LIGHTS, NEAR } from './tuning';
 
-/** The claims made in this empire, by number (made by content in install, read by the chain's calls). */
+/** The claims made in this empire, by number (made by content in install, read by the lights' calls). */
 const claimsOf = new WeakMap<Ctx, Map<number, LighthouseClaim>>();
 const claims = (ctx: Ctx): Map<number, LighthouseClaim> => {
   let m = claimsOf.get(ctx);
@@ -32,19 +34,29 @@ const claims = (ctx: Ctx): Map<number, LighthouseClaim> => {
   return m;
 };
 
+/** The number an id says by itself (`beacon` 1, `beacon-4` 4, `great` 11), or null. */
+const numberIn = (id: string): number | null => (id === 'beacon' ? 1 : id === GREAT.id ? GREAT.n : /^beacon-\d+$/.test(id) ? Number(id.slice(7)) : null);
+
+/** A wonder's light's reach (columns), from its foot: the whole wonder. */
+export function wonderReach(id: string): number | null {
+  const slot = wonderSlotOf(id);
+  return slot ? Math.ceil(slot.across * LIGHTS.wonder) : null;
+}
+
 export function installLighthouses(ctx: Ctx): void {
   const s = ctx.s;
   let placed: LighthousePlace[] | null = null;
+  /** The goal shown last, kept until another is clearly nearer. */
+  let goal: string | null = null;
 
-  /** The lighthouses, by number: those handed over, else the beacon finds. */
+  /** The lights, by number: those handed over, else the beacon finds. */
   function lighthouseList(): readonly LighthousePlace[] {
     if (placed) return placed;
     const beacons = [...ctx.findsById.values()].filter((f) => f.kind === 'beacon');
-    const own = (id: string): number | null => (id === 'beacon' ? 1 : id === GREAT.id ? GREAT.n : /^beacon-\d+$/.test(id) ? Number(id.slice(7)) : null);
-    const taken = new Set(beacons.map((f) => own(f.id)).filter((n): n is number => n !== null));
+    const taken = new Set(beacons.map((f) => numberIn(f.id)).filter((n): n is number => n !== null));
     let next = 1;
     const out = beacons.map((f): LighthousePlace => {
-      let n = own(f.id);
+      let n = numberIn(f.id);
       if (n === null) {
         while (taken.has(next) || next === GREAT.n) next++;
         taken.add(next);
@@ -54,7 +66,7 @@ export function installLighthouses(ctx: Ctx): void {
     });
     return out.sort((a, b) => a.n - b.n);
   }
-  /** The world's chain; an empty list (an older plan) leaves the beacon finds as the chain. */
+  /** The world's lights; an empty list (an older plan) leaves the beacon finds. */
   function setLighthouseList(list: readonly LighthousePlace[]): void {
     placed = !list.length ? null : list.map((l) => ({ n: l.n, id: l.id, x: l.x, z: l.z, kind: l.kind, off: { x: l.off.x, z: l.off.z } })).sort((a, b) => a.n - b.n);
   }
@@ -66,46 +78,55 @@ export function installLighthouses(ctx: Ctx): void {
     const l = placeOf(id);
     return !!l && l.kind === 'fort' && !!s.nations[l.id.replace(/^fort:/, '') as NationId]?.beaten;
   }
-  /** The next to chase: the lowest of 1 to 10 not lit; with all of them lit the Great one; with that lit, none. (Slice 01c: a wonder's light is never chased.) */
+  /** How far the Great Lighthouse's waking has come. A chart with no wonders (an old world's): the near sea's lights wake it. */
+  function lightsLit(): { lit: number; need: number; awake: boolean } {
+    const all = lighthouseList();
+    const wonders = all.filter((l) => stepOf(l) === 'wonder');
+    const of = wonders.length ? wonders : all.filter((l) => stepOf(l) === 'near');
+    const need = Math.min(LIGHTS.wake, of.length);
+    const lit = of.filter((l) => lighthouseLit(l.id)).length;
+    return { lit, need, awake: lighthouseLit(GREAT.id) || lit >= need };
+  }
   function lighthouseNext(): LighthousePlace | null {
-    const all = lighthouseList().filter((l) => l.kind !== 'wonder');
-    return all.find((l) => l.n !== GREAT.n && !lighthouseLit(l.id)) ?? all.find((l) => l.n === GREAT.n && !lighthouseLit(l.id)) ?? null;
+    const dark = lighthouseList().filter((l) => stepOf(l) !== null && !lighthouseLit(l.id));
+    const great = dark.find((l) => stepOf(l) === 'great');
+    if (great && lightsLit().awake) return great;
+    const near = dark.filter((l) => stepOf(l) === 'near');
+    const first = near.find((l) => l.n === 1);
+    if (first) return first;
+    const of = near.length ? near : dark.filter((l) => stepOf(l) === 'wonder');
+    const from = atHelmOf(ctx) ?? (s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : null);
+    if (!from || !of.length) return of[0] ?? null;
+    const far = (l: LighthousePlace): number => Math.hypot(l.x - from.x, l.z - from.z);
+    const best = of.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const kept = of.find((l) => l.id === goal);
+    const now = kept && far(best) > far(kept) * LIGHTS.keep ? kept : best;
+    goal = now.id;
+    return now;
   }
   const claimed = claims(ctx);
-  const claimOf = (id: string): LighthouseClaim | null => {
-    const l = placeOf(id);
-    return l ? claimed.get(l.n) ?? null : null;
-  };
-  /** What relighting one costs (0 for a fort, won by beating them); null if it is none of the chain. */
-  function lighthouseGold(id: string): number | null {
-    const l = placeOf(id);
-    if (!l) return null;
-    if (l.kind === 'fort') return 0;
-    const c = claimed.get(l.n);
-    if (c && typeof c.gold === 'number') return Math.max(0, c.gold);
-    // (Slice 01c) A wonder's light: dearer the farther out on the chart.
-    if (l.kind === 'wonder') return wonderGold(l, s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : (lighthouseList()[0] ?? l));
-    if (l.n === GREAT.n) return CHAIN.great;
-    if (l.n === 6) return CHAIN.six;
-    return CHAIN.gold[Math.min(CHAIN.gold.length, Math.max(1, l.n)) - 1]!;
+  /** Is this place won? By a light's id, or a wonder's own (`colossus`). A light nobody claims is won by reaching it. */
+  function placeWon(id: string): boolean {
+    const l = placeOf(id) ?? placeOf(`wonder-${id}`);
+    if (!l) return false;
+    if (lighthouseLit(l.id)) return true;
+    if (l.kind === 'fort') return false;
+    if (stepOf(l) === 'great') return lightsLit().awake;
+    return claimed.get(l.n)?.won?.() ?? true;
   }
-  /** Why one cannot be bought whatever the gold: a fort (beat its nation), or the Great one before every other is lit. */
-  function lighthouseRefuses(id: string): 'fort' | 'great' | null {
+  /** Why a light cannot be lit now, or null: the Great one asleep, or its place still held. */
+  function relightBlock(id: string): RelightBlock | null {
     const l = placeOf(id);
-    if (!l) return null;
-    if (l.kind === 'fort') return 'fort';
-    // (World 04) The Great one lights last of all: after every other light of the chain, the wonders' too.
-    if (l.n === GREAT.n && lighthouseList().some((o) => o.n !== GREAT.n && !lighthouseLit(o.id))) return 'great';
-    return null;
+    if (!l || placeWon(l.id)) return null;
+    return stepOf(l) === 'great' ? 'asleep' : 'held';
   }
-  /** A lit lighthouse's great light and lit water: the Great one's clear the whole map. */
+  /** A lit light's great light and lit water: the Great one's clear the whole map, a wonder's the whole wonder. Asked at boot, before the lights are handed over: the id says enough. */
   function lighthouseReach(id: string): { light: number; water: number } | null {
-    if (placeOf(id)?.n === GREAT.n || id === GREAT.id) return { light: greatLighthouseReach(CHAIN.map), water: Math.ceil(Math.hypot(CHAIN.map, CHAIN.map)) };
-    const ground = claimOf(id)?.ground;
-    if (typeof ground === 'number' && ground > 0) return { light: ground, water: LIT_WATER };
-    // (Slice 01c) A wonder's light clears the whole wonder, land and water.
-    const wonder = placeOf(id)?.kind === 'wonder' ? wonderReach(id) : null;
-    return wonder ? { light: wonder, water: wonder } : null;
+    if (id === GREAT.id || placeOf(id)?.n === GREAT.n) return { light: greatLighthouseReach(LIGHTS.map), water: Math.ceil(Math.hypot(LIGHTS.map, LIGHTS.map)) };
+    const wonder = wonderReach(id);
+    if (wonder) return { light: wonder, water: wonder };
+    const n = placeOf(id)?.n ?? numberIn(id);
+    return n !== null && NEAR.includes(n) ? { light: LIGHTS.near, water: LIT_WATER } : null;
   }
 
   function begin(id: string): void {
@@ -113,48 +134,40 @@ export function installLighthouses(ctx: Ctx): void {
     s.chain.begun.push(id);
     ctx.emit('changed', null);
   }
-  function relightBlock(id: string): RelightBlock | null {
+  /** Lights it (whoever asks has asked `relightBlock` first): its great light, its power, its claim's gift, once. */
+  function lightUp(id: string): Light | null {
     const l = placeOf(id);
-    if (!l) return null;
-    const refused = lighthouseRefuses(id);
-    if (refused === 'great') return 'asleep';
-    if (refused === 'fort') return 'fort';
-    const c = claimed.get(l.n);
-    if (c?.ready && !c.ready()) return 'guarded';
-    if (s.gold < (lighthouseGold(id) ?? 0)) return 'gold';
-    return null;
-  }
-  /** Just relit by Sea's relight: its gift, once (a claim's own; a plain one's blocks). */
-  function lighthouseRelit(id: string): void {
-    const l = placeOf(id);
-    if (!l) return;
-    const c = claimed.get(l.n);
-    if (c) c.gift();
-    else ctx.addBlocks(CHAIN.plainGift, key(l.x, 0, l.z), 'lighthouse');
-    ctx.emit('lighthouseGift', { id, name: c?.name ?? id });
+    const at = l ?? ctx.findsById.get(id);
+    if (!at || s.relit.some((r) => r.id === id)) return null;
+    s.relit.push({ id, x: at.x, z: at.z });
+    const reach = lighthouseReach(id)?.light;
+    const light = reach === undefined ? beaconLight(id, at.x, at.z) : { ...beaconLight(id, at.x, at.z), reach };
+    ctx.emit('relit', { id, light });
+    if (l) claimed.get(l.n)?.gift?.();
+    ctx.afterFind();
+    return light;
   }
   function claimLighthouse(claim: LighthouseClaim): LighthouseHandle {
     const other = claimed.get(claim.n);
     if (other) throw new Error(`two lighthouses claim number ${claim.n}: '${other.name}' and '${claim.name}'`);
     claimed.set(claim.n, claim);
-    const idOf = (): string | null => lighthouseList().find((l) => l.n === claim.n)?.id ?? null;
+    const mine = (): LighthousePlace | undefined => lighthouseList().find((l) => l.n === claim.n);
     return {
       get place() {
-        const l = lighthouseList().find((p) => p.n === claim.n);
+        const l = mine();
         return l ? { ...l, off: { ...l.off } } : null;
       },
       state() {
-        const id = idOf();
-        return id === null ? 'dead' : lighthouseLit(id) ? 'lit' : s.chain.begun.includes(id) ? 'contested' : 'dead';
+        const l = mine();
+        return !l ? 'dead' : lighthouseLit(l.id) ? 'lit' : s.chain.begun.includes(l.id) ? 'contested' : 'dead';
       },
       begin() {
-        const id = idOf();
-        if (id !== null) begin(id);
+        const l = mine();
+        if (l) begin(l.id);
       },
     };
   }
-  Object.assign(ctx, { lighthouseList, setLighthouseList, lighthouseLit, lighthouseNext, lighthouseGold, lighthouseRefuses, lighthouseReach, claimLighthouse, relightBlock, lighthouseRelit });
-
+  Object.assign(ctx, { lighthouseList, setLighthouseList, lighthouseLit, lighthouseNext, lighthouseReach, claimLighthouse, relightBlock, placeWon, lightsLit, lightUp });
 }
 
 export function lighthousesApi(ctx: Ctx): Partial<Empire> {
@@ -165,25 +178,23 @@ export function lighthousesApi(ctx: Ctx): Partial<Empire> {
       ctx.setLighthouseList(list);
     },
     lighthouses() {
-      return ctx.lighthouseList().map((l) => ({ ...l, off: { ...l.off }, state: stateOf(l.id), gold: ctx.lighthouseGold(l.id) ?? 0 }));
+      return ctx.lighthouseList().map((l) => ({ ...l, off: { ...l.off }, state: stateOf(l.id), step: stepOf(l) }));
     },
-    farLighthouse() {
-      const all = ctx.lighthouseList();
-      const ten = all.filter((l) => l.n !== GREAT.n && l.kind !== 'wonder');
-      const lit = ten.filter((l) => ctx.lighthouseLit(l.id));
-      const next = ctx.lighthouseNext();
-      if (lit.length < CHAIN.farAfter || !next || next.n === GREAT.n) return null;
-      const fire = s.fire.x !== null && s.fire.z !== null ? [{ x: s.fire.x, z: s.fire.z }] : [];
-      const from = [...fire, ...lit];
-      const far = ten.find((l) => l.n > next.n && !ctx.lighthouseLit(l.id) && from.some((p) => Math.hypot(p.x - l.x, p.z - l.z) <= CHAIN.far));
-      return far ? { id: far.id, x: far.x, z: far.z } : null;
+    nextLighthouse() {
+      const n = ctx.lighthouseNext();
+      return n ? { id: n.id, x: n.x, z: n.z } : null;
     },
-    lighthousePrice(id) {
-      const gold = ctx.lighthouseGold(id);
-      return gold === null ? null : { gold };
+    lightsLit() {
+      return ctx.lightsLit();
+    },
+    placeWon(id) {
+      return ctx.placeWon(id);
     },
     relightBlock(id) {
       return ctx.relightBlock(id);
+    },
+    lightPower(p) {
+      return powerOf(s, p);
     },
   };
 }

@@ -314,7 +314,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
     allBy.set(ctx, all);
     // Each guarded wonder's light (numbered as src/world/big/lighthouses.ts `wonderLights`) waits for its guns.
     SLOTS.filter((sl) => sl.id !== 'great-lighthouse').forEach((slot, i) => {
-      if (slot.guarded) ctx.claimLighthouse({ n: WONDER_N + i, name: `wonder-${slot.id}`, ready: () => gunsStanding(ctx, slot.id) === 0, gift: () => {} });
+      if (slot.guarded) ctx.claimLighthouse({ n: WONDER_N + i, name: `wonder-${slot.id}`, won: () => gunsStanding(ctx, slot.id) === 0 });
     });
     lostBy.set(ctx, () => lost);
     /**

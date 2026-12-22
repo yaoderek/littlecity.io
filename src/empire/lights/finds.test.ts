@@ -4,17 +4,17 @@
 import { describe, expect, test } from 'vitest';
 import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type Empire, type EmpireEvents, type Find } from '../lights-api';
-import { BEACON_REACH } from '../light';
+import { LIGHTS } from './lighthouses/tuning';
 import { goalOf } from './shared/chapters';
 import { town } from './testing';
-import { BEACON, BOAT_REPAIR, SALVAGE, SPECIAL } from './tuning';
+import { BOAT_REPAIR, SALVAGE, SPECIAL } from './tuning';
 
 const FINDS: Find[] = [
   { id: 'w1', kind: 'wreck', x: 90, z: 90, landmass: 0 },
   { id: 't1', kind: 'timber', x: 60, z: 70, landmass: 1 },
   { id: 'f1', kind: 'fragment', x: 95, z: 80, landmass: 0 },
-  { id: 'b1', kind: 'beacon', x: 120, z: 100, landmass: 2 },
-  { id: 'b2', kind: 'beacon', x: 160, z: 140, landmass: 3 },
+  { id: 'beacon', kind: 'beacon', x: 120, z: 100, landmass: 2 },
+  { id: 'beacon-3', kind: 'beacon', x: 160, z: 140, landmass: 3 },
   { id: 'r1', kind: 'ruin', x: 70, z: 75, landmass: 1 },
   { id: 's1', kind: 'shoal', x: 85, z: 95, landmass: 0 },
 ];
@@ -65,44 +65,33 @@ describe('finds', () => {
     expect(e.salvage('w1')).toBeNull();
     expect(e.salvage('t1')).toEqual(SALVAGE.timber);
     expect(e.salvage('f1')).toEqual(SALVAGE.fragment);
-    expect(e.salvage('b1')).toBeNull();
+    expect(e.salvage('beacon')).toBeNull();
     expect(e.salvage('s1')).toBeNull();
     expect(e.gold).toBe(SALVAGE.wreck.gold + SALVAGE.fragment.gold);
     expect(e.blocks).toBe(SALVAGE.wreck.blocks + SALVAGE.timber.blocks);
   });
 
-  test('a dead beacon is relit for gold once the boat is repaired and it is seen: its great light of reach 16', () => {
-    const e = inChapter3(5000 + BOAT_REPAIR);
+  test('a dead light is lit, for nothing, once the boat is repaired and it is seen', () => {
+    const e = inChapter3(BOAT_REPAIR);
     const relit: EmpireEvents['relit'][] = [];
     e.on('relit', (p) => relit.push(p));
-    e.found('b1');
-    expect(e.relight('b1')).toBeNull(); // the boat is still wrecked
+    e.found('beacon');
+    expect(e.relight('beacon')).toBeNull(); // the boat is still wrecked
     e.repairBoat();
-    expect(e.relight('b2')).toBeNull(); // not seen
-    expect(e.beaconPrice).toBe(BEACON.price);
-    const light = e.relight('b1')!;
-    expect(light).toMatchObject({ x: 120, z: 100, great: true, reach: BEACON_REACH });
-    expect(BEACON_REACH).toBe(16);
-    expect(e.gold).toBe(5000 - BEACON.price);
-    expect(relit).toEqual([{ id: 'b1', light }]);
+    expect(e.relight('beacon-3')).toBeNull(); // not seen
+    const light = e.relight('beacon')!;
+    expect(light).toMatchObject({ x: 120, z: 100, great: true, reach: LIGHTS.near });
+    expect(e.gold).toBe(0);
+    expect(relit).toEqual([{ id: 'beacon', light }]);
     expect(e.lights()).toEqual([light]);
-    expect(e.relight('b1')).toBeNull();
-    expect(e.beaconPrice).toBeGreaterThan(BEACON.price);
-  });
-
-  test('not enough gold: nothing relit, nothing spent', () => {
-    const e = inChapter3(BEACON.price - 1 + BOAT_REPAIR);
-    e.repairBoat();
-    e.found('b1');
-    expect(e.relight('b1')).toBeNull();
-    expect(e.gold).toBe(BEACON.price - 1);
+    expect(e.relight('beacon')).toBeNull();
   });
 
   test('a ruin is mended once (its land lit); a beacon is not a ruin', () => {
     const e = inChapter3();
     expect(e.mend('r1')).toBe(true);
     expect(e.mend('r1')).toBe(false);
-    expect(e.mend('b1')).toBe(false);
+    expect(e.mend('beacon')).toBe(false);
     expect(e.finds().mended).toEqual(['r1']);
   });
 });
@@ -132,8 +121,8 @@ describe('chapter 3', () => {
     e.on('chapter', (p) => chapters.push(p.n));
     e.repairBoat();
     expect(e.goal.done).toBe(1);
-    e.found('b1');
-    e.relight('b1');
+    e.found('beacon');
+    e.relight('beacon');
     expect(chapters).toEqual([]);
     expect(e.chapter).toBe(3);
   });
@@ -145,7 +134,7 @@ describe('saved', () => {
     e.repairBoat();
     for (const f of FINDS) e.found(f.id);
     e.salvage('w1');
-    e.relight('b1');
+    e.relight('beacon');
     e.mend('r1');
     const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0);
     expect(back.boat.repaired).toBe(true);

@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type Find } from '../lights-api';
 import { craftOf, darkAt, lampOf, seaAt } from './sea/water';
-import { BOAT_REPAIR, BEACON, CRAFT, HEAVY, LAMP, LIT_WATER, TAKING } from './tuning';
+import { BOAT_REPAIR, CRAFT, HEAVY, LAMP, LIT_WATER, TAKING } from './tuning';
 
 describe('lit water', () => {
   test('within 30 columns of a light is lit; beyond, the dark is the columns past it; a sea light has its own reach', () => {
@@ -19,7 +19,7 @@ describe('lit water', () => {
   test('the Empire lights the sea at its fire, at each relit beacon and at its sea lights', () => {
     const finds: Find[] = [{ id: 'b1', kind: 'beacon', x: 300, z: 100, landmass: 0 }];
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, chapter: 3, gold: BOAT_REPAIR + BEACON.price }, 0);
+    const e = createEmpire(1, { ...base, chapter: 3, gold: BOAT_REPAIR }, 0);
     e.setFinds(finds);
     const before = e.litWater().length;
     e.repairBoat();

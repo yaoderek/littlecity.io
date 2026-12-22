@@ -31,9 +31,8 @@
 //   launched    the moment she is repaired she floats off the beach where the wreck lay (LAUNCH_WAIT s for
 //               the town to draw her going down the sand) and makes her own way out of the cove to her
 //               berth, where she has room to swing
-//   relighting  (Slice 01, the plain way) lying off a dead lighthouse she has reached, with the gold: E lights it at
-//               once. The rules take the price there and then (`relight(id)`, whose `relit` event the shell adds
-//               to the light field) and the lamp catches (CATCH s, `lit`). Nobody rows ashore or climbs
+//   relight     lying off a dark lighthouse whose place is won: E lights it at once, free (the rules' `relight(id)`,
+//               whose `relit` event the shell adds to the light field), and `lit` is said
 //   (Slice 03: an act asking her alongside a pier, Sea 21's `comeAlongside`, is cut. Into her berth after Leave
 //   she still comes round at a walking pace, `coming`, by ./alongside.ts.)
 //
@@ -88,10 +87,6 @@ export function sweep(field: Pick<VoyageField, 'look'>, from: { x: number; z: nu
 }
 /** Columns from a beach or a dock within which she comes in to lie there when the helm is left. */
 export const LAND_REACH = 8;
-/** The relight, seconds: rowing ashore, climbing to the lamp, the lamp catching. */
-export const ROW = 3.5;
-export const CLIMB = 3;
-export const CATCH = 1.6;
 /** Columns from home's berth within which, the helm left, she comes in to lie at it (whatever find lies near). */
 export const BERTH_REACH = LAND_REACH + 4;
 /** Coming in to lie at a beach or dock, seconds. */
@@ -133,11 +128,8 @@ export interface VoyageRules {
   readonly chapter: number;
   readonly gold: number;
   readonly boat: { repaired: boolean; cost: number };
-  readonly beaconPrice: number;
-  /** What relighting this one costs (the chain's own price); a test's rules may leave it out: then `beaconPrice`. */
-  lighthousePrice?(id: string): { gold: number } | null;
-  /** Why the chain will not relight this one now (a test's rules may leave it out: then nothing but gold stops it). */
-  relightBlock?(id: string): 'asleep' | 'fort' | 'guarded' | 'gold' | null;
+  /** Why this light cannot be lit now (a test's rules may leave it out: then nothing stops it). */
+  relightBlock?(id: string): 'asleep' | 'held' | null;
   found(id: string): boolean;
   relight(id: string): Light | null;
   /** What has become of the finds (a test's rules may leave out salvaged and mended: then only relit is done). */
@@ -167,28 +159,13 @@ export interface Mooring {
   how: 'beach' | 'dock' | 'berth';
 }
 
-export interface Relighting {
-  id: string;
-  phase: 'row' | 'climb' | 'catch';
-  /** Seconds into this phase. */
-  t: number;
-  /** Where the settler puts off from (her side), lands (the shore) and climbs to (the beacon). */
-  from: { x: number; z: number };
-  shore: { x: number; z: number };
-  lamp: { x: number; z: number };
-  /** The beacon's light, once the lamp has caught (the rules' `relight`). */
-  light: Light | null;
-}
-
 export interface VoyageEvents {
-  /** The lamp caught: the shell adds the light to the field (and it spreads from the beacon). */
+  /** She lit it: the shell adds the light to the field (and it spreads from the lamp). */
   lit: { id: string; light: Light };
   /** "Sail there" arrived: her sail is down beside the find. */
   arrived: { id: string };
   /** The player took the helm back from "Sail there" (a steering key, a drag, the stick). */
   helm: null;
-  /** The rules would not relight it when the settler reached the lamp (too little gold by then). */
-  refused: { id: string };
   /** She came to rest at a mooring (the helm left near a shore). */
   moored: Mooring;
   /** She went past her lamp's end and foundered (wrecks on): her hull lies here; the helm is her dinghy's. */
@@ -248,8 +225,6 @@ export interface Voyage {
   castOff(craft?: boolean | number): 'unmended' | 'launching' | 'no-ship' | null;
   /** The nearest find within reach of her, if any. */
   readonly reached: Find | null;
-  /** A relight under way. */
-  readonly relighting: Relighting | null;
   /** Coming in to a mooring. */
   readonly mooring: Mooring | null;
   /** Just mended: afloat off the beach where the wreck lay, and making her way out to her berth. */
@@ -280,10 +255,12 @@ export interface Voyage {
   dock(): Mooring | null;
   /** (Sea 35) Lets go of the helm and comes alongside `dock()` to lie there: the mooring, or null (none in reach: nothing done). */
   moor(): Mooring | null;
-  /** Relight the dead beacon she has reached: why not, or null when it has begun. */
-  relight(): 'far' | 'moving' | 'gold' | 'done' | 'busy' | null;
+  /** Light the dark lighthouse she has reached: why not, or null: it is lit. */
+  relight(): 'far' | 'held' | 'done' | null;
   /** May this beacon be relit from here now (the bubble shows)? */
   offersRelight(): boolean;
+  /** (Lighthouses 10) She is at a place at once (the nearest open water her hull fits), lying still, whatever she was about. False: no water there, or she cannot now. */
+  travel(at: { x: number; z: number; heading: number }): boolean;
   /** A beacon already burning. */
   isLit(id: string): boolean;
   /** The world changed (a dock built): what is solid is worked out again. */
@@ -323,7 +300,7 @@ export interface VoyageHost {
   wreck?: { x: number; z: number; yaw?: number } | null;
   /** A craft past her lamp's end founders (on from Sea order 05); off, she is held there. */
   wrecks?: boolean;
-  /** (Sea 33) Her lane's width as a share of her kind's (`sightOf`): the bright lamp's 1.5. Left out: 1. */
+  /** (Sea 33) Her lane's width as a share of her kind's (`sightOf`): the bright lamp's 1.5, Firstlight's and the Cathedral's powers. Left out: 1. */
   sightShare?(craft: Readonly<Craft>): number;
   /** Where a ship of the player's lies (her berth), for taking her helm; else she puts out from the home berth. */
   shipAt?(id: number): { x: number; z: number; heading: number } | null;
@@ -338,8 +315,6 @@ export interface VoyageHost {
    * a trader's cog, a raft), each its rectangle and `what` it is: `ship:<id>` for a ship of hers. Left out: none.
    */
   hulls?(): readonly Afloat[];
-  /** Where the steps of the lighthouse of this id are cut (Sea's landfall.ts `landingFor`): the rowing boat lands there. Absent or null: the nearest shore. */
-  landing?(id: string): { x: number; z: number } | null;
 }
 
 /** The share of the way across at a point, as the world's generator measures it. */
@@ -593,7 +568,6 @@ export function createVoyage(host: VoyageHost): Voyage {
   let edge = edgeAt(boat.x, boat.z);
   let lookedAt: { x: number; z: number } | null = null;
   let fieldSeen = -1;
-  let relighting: Relighting | null = null;
   let mooring: (Mooring & { from: { x: number; z: number; heading: number }; t: number }) | null = null;
   const told = new Set<string>(rules.finds().seen);
   let wasRepaired = rules.boat.repaired;
@@ -846,7 +820,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     if (rules.boat.repaired && (!lookedAt || Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) >= LOOK_STEP)) {
       // A jump (a save opened, her berth after the launch's cut): looked at afresh, not swept across.
       const from = lookedAt && Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) < 12 ? lookedAt : null;
-      sweep(field, from, { x: boat.x, z: boat.z }, sightOf(craft.kind) * (craft.kind === 'dinghy' ? 1 : Math.max(1, Math.min(2, host.sightShare?.(craft) ?? 1))));
+      sweep(field, from, { x: boat.x, z: boat.z }, sightOf(craft.kind) * (craft.kind === 'dinghy' ? 1 : Math.max(1, Math.min(2.6, host.sightShare?.(craft) ?? 1))));
       lookedAt = { x: boat.x, z: boat.z };
     }
     if (field.version === fieldSeen) return;
@@ -856,23 +830,6 @@ export function createVoyage(host: VoyageHost): Voyage {
       told.add(f.id);
       rules.found(f.id);
     }
-  };
-
-  const shoreFor = (lamp: { id?: string; x: number; z: number }): { x: number; z: number } => {
-    // At its steps, where there are steps (Lighthouses 04): the rower lands where the lamp carrier climbs.
-    const steps = lamp.id !== undefined ? host.landing?.(lamp.id) : null;
-    if (steps && Number.isFinite(steps.x) && Number.isFinite(steps.z)) return { x: steps.x, z: steps.z };
-    // Else the land column nearest her on the way to the lamp: where the rowing boat runs up.
-    let best = { x: lamp.x + 0.5, z: lamp.z + 0.5 }, bd = Infinity;
-    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
-      const x = lamp.x + dx, z = lamp.z + dz;
-      if (host.height[x + z * size]! === 0) continue;
-      const wet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => host.height[x + a! + (z + b!) * size] === 0);
-      if (!wet) continue;
-      const d = Math.hypot(x + 0.5 - boat.x, z + 0.5 - boat.z);
-      if (d < bd) [bd, best] = [d, { x: x + 0.5, z: z + 0.5 }];
-    }
-    return best;
   };
 
   /** The nearest light's middle (the dinghy runs quicker toward it). */
@@ -985,9 +942,6 @@ export function createVoyage(host: VoyageHost): Voyage {
     get reached() {
       return rules.boat.repaired ? reachedNow() : null;
     },
-    get relighting() {
-      return relighting;
-    },
     get mooring() {
       return mooring;
     },
@@ -1070,7 +1024,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     landing,
     dock: () => dockNow(),
     moor() {
-      const d = helm && !launching && !relighting ? dockNow() : null;
+      const d = helm && !launching ? dockNow() : null;
       if (!d) return null;
       v.takeHelm(false);
       // Eased straight in where that is clear; else round and in as she comes alongside a pier (./alongside.ts); no way
@@ -1078,27 +1032,37 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (!coming && !intoBerth(d)) mooring = { ...d, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
       return d;
     },
+    travel(at) {
+      if (!rules.boat.repaired || launching || craft.kind === 'dinghy' || ![at.x, at.z, at.heading].every(Number.isFinite)) return false;
+      const [long, beam] = hullOf(craft.kind);
+      const to = nearestClear(solid, { x: at.x, z: at.z, heading: at.heading, long, beam }, 20);
+      if (!to) return false;
+      course = null;
+      way = [];
+      mooring = null;
+      coming = null;
+      [boat.x, boat.z, boat.heading, boat.speed, boat.throttle] = [to.x, to.z, to.heading, 0, 0];
+      lookedAt = null;
+      felt = feelAt(boat.x, boat.z, craft.kind);
+      edge = edgeAt(boat.x, boat.z);
+      see();
+      return true;
+    },
     isLit(id) {
       return rules.finds().relit.includes(id);
     },
     offersRelight() {
       const f = reachedNow();
-      if (!f || f.kind !== 'beacon' || !rules.boat.repaired || relighting || launching || rules.finds().relit.includes(f.id) || !field.seen(f.x, f.z)) return false;
-      // What the chain will not do now is not offered; short of gold it is (the price shows, and `relight` answers 'gold').
-      const block = rules.relightBlock?.(f.id) ?? null;
-      return block === null || block === 'gold';
+      if (!f || f.kind !== 'beacon' || !rules.boat.repaired || launching || rules.finds().relit.includes(f.id) || !field.seen(f.x, f.z)) return false;
+      return !rules.relightBlock?.(f.id);
     },
     relight() {
       const f = reachedNow();
-      if (relighting) return 'busy';
       if (!f || f.kind !== 'beacon') return 'far';
       if (rules.finds().relit.includes(f.id)) return 'done';
-      if (rules.gold < (rules.lighthousePrice?.(f.id)?.gold ?? rules.beaconPrice)) return 'gold';
-      // (Slice 01) Lit at once: the rules take the gold now and the lamp catches; nobody rows ashore.
       const light = rules.relight(f.id);
-      if (!light) return 'gold';
-      const [fx, fz] = directionOf(boat.heading);
-      relighting = { id: f.id, phase: 'catch', t: 0, from: { x: boat.x + fz * 0.9, z: boat.z - fx * 0.9 }, shore: shoreFor(f), lamp: { x: f.x + 0.5, z: f.z + 0.5 }, light };
+      if (!light) return 'held';
+      emit('lit', { id: f.id, light });
       return null;
     },
     world(atSea) {
@@ -1208,28 +1172,6 @@ export function createVoyage(host: VoyageHost): Voyage {
             }
           }
           sail(steer, wind, t);
-        }
-      }
-      if (relighting) {
-        const r = relighting;
-        r.t += t;
-        const len = r.phase === 'row' ? ROW : r.phase === 'climb' ? CLIMB : CATCH;
-        if (r.t >= len) {
-          r.t -= len;
-          if (r.phase === 'row') r.phase = 'climb';
-          else if (r.phase === 'climb') {
-            // At the lamp: the rules take the price now and the lamp catches (their `relit` event: the
-            // light joins the field and spreads from it). Refused (the gold spent meanwhile): back aboard.
-            r.light = rules.relight(r.id);
-            if (r.light) r.phase = 'catch';
-            else {
-              relighting = null;
-              emit('refused', { id: r.id });
-            }
-          } else {
-            relighting = null;
-            emit('lit', { id: r.id, light: r.light! });
-          }
         }
       }
       see();

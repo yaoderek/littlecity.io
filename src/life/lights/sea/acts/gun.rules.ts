@@ -42,6 +42,7 @@
 
 import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
@@ -272,11 +273,11 @@ export default defineRules<GunBag, Gun>({
     const foe = (id: string): Foe | undefined => foeById(ctx, id, true);
     const kindOf = (name: string): GunKind | undefined => GUNS.find((g) => g.name === name);
     const asCraft = (c?: GunHer['craft'] | null): GunHer['craft'] => ({ kind: c?.kind ?? 'first', ship: c?.ship ?? null });
-    /** (Sea 29) Columns her equipment adds to every weapon's reach (long guns), and what her shot does on a hit. */
-    const moreOf = (craft: GunHer['craft']): number => reachMore(s.content.shop, craftUpKey(craft));
+    /** (Sea 29) Columns her equipment adds to every weapon's reach (long guns) and the Babel Spire's light, and what her shot does on a hit. */
+    const moreOf = (craft: GunHer['craft']): number => reachMore(s.content.shop, craftUpKey(craft)) + (powerOf(s, 'range') ?? 0);
     const fxOf = (craft: GunHer['craft']): ShotFx | null => {
       const key = craftUpKey(craft);
-      const share = hitShare(s.content.shop, key), shot = shotFxOf(s.content.shop, key);
+      const share = hitShare(s.content.shop, key) * (powerOf(s, 'shot') ?? 1), shot = shotFxOf(s.content.shop, key);
       return share === 1 && !shot.chain && !shot.fire ? null : { share, ...shot };
     };
 

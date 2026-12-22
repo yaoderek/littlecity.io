@@ -52,8 +52,6 @@ import { townStep } from '@/life/lights/towns/town-step';
 import { addTodos } from '@/life/lights/todo';
 import { litLights, lightTodo, nextLight } from './next-light';
 import { ruinUninhabitable } from '@/world/damage';
-import { nameOf } from '@/life/lights/lighthouses/chain';
-import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -562,7 +560,7 @@ export function createGuide(o: {
   const townFact = (): Facts['town'] => {
     const st = townStep();
     if (!st) return null;
-    return { name: st.town.name, act: st.act, ...(st.gold !== undefined ? { gold: st.gold } : {}), ...(st.act === 'mole' ? { light: nameOf(MOLE_N) } : {}) };
+    return { name: st.town.name, act: st.act, ...(st.gold !== undefined ? { gold: st.gold } : {}) };
   };
   /** (Slice 04d) Where her hull was when she took the helm (null: not at a helm). */
   let sailFrom: { x: number; z: number } | null = null;
@@ -624,7 +622,6 @@ export function createGuide(o: {
       yardGone: performance.now() - goneAt < GONE_MS,
       bread: breadNow(e),
       sailTo: sailNow(e),
-      beaconPrice: e.beaconPrice,
       atHelm: helm,
       trader: e.traderHere() !== null,
       raid: e.raiding !== null,

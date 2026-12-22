@@ -63,7 +63,7 @@ describe('fog', () => {
   it('a longship inside it at the bell beaches 20 s later; outside, on time; it wrecks nothing', () => {
     const { p, boats } = powersTown({ boats: [{ id: 'raider-1', x: 20, z: 20 }] });
     p.buyPower('fog');
-    expect(p.usePower('fog', { x: 25, z: 20 })).toEqual({ power: 'fog', foes: [], own: [], ruins: [], broke: [] });
+    expect(p.usePower('fog', { x: 25, z: 20 })).toEqual({ power: 'fog', foes: [], own: [], ruins: [] });
     expect(p.late('raider-1', boats[0])).toBe(20);
     expect(p.late('raider-1', { x: 34, z: 20 })).toBe(0);
     expect(boats[0]!.taken).toBe(0);

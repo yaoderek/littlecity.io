@@ -15,7 +15,7 @@ import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
 import { isWorlds, ownerOf } from './own';
 import { takenOf } from '../places/taken';
-import { wonderSlotOf } from '../lighthouses/wonders';
+import { wonderSlotOf } from '../lighthouses/goals';
 import { CHART_SIZE, slotBox, slotOf } from '@/world/big/chart';
 
 const GREAT_SLOT = slotOf('great-lighthouse') ?? null;

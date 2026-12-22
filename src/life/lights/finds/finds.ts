@@ -36,12 +36,12 @@ export interface FindsRules {
   found(id: string): boolean;
   /** A wreck or the timber: pays blocks and gold once; null if already taken. */
   salvage(id: string): { gold: number; blocks: number } | null;
-  /** A dead beacon reached by the boat: costs gold; the great light the shell adds to the field, or null (short of gold, or lit). */
+  /** A dark lighthouse whose place is won: lit, free; the great light the shell adds to the field, or null (held, or lit already). */
   relight(id: string): Light | null;
   /** A lit ruin: free; it becomes the player's. False if it cannot be mended now. */
   mend(id: string): boolean;
-  /** What relighting this beacon costs now, in gold. */
-  relightPrice(id: string): number;
+  /** Is this light's place won (nothing holds it: it may be lit)? */
+  mayLight(id: string): boolean;
 }
 
 /** What the town of the finds is given by the shell. */
@@ -134,16 +134,16 @@ export function bubbleOf(f: Find, s: FindStatus, mist: number, boat: { x: number
 export type Action =
   | { kind: 'sail' }
   | { kind: 'salvage' }
-  | { kind: 'relight'; price: number }
+  | { kind: 'relight' }
   | { kind: 'mend' };
 
 /** What a find's card offers now (nothing for a find that is done; "Sail there" only if the boat can). */
-export function actionsOf(f: Find, s: FindStatus, mist: number, boat: { x: number; z: number } | null, price: number, canSail: boolean): Action[] {
+export function actionsOf(f: Find, s: FindStatus, mist: number, boat: { x: number; z: number } | null, mayLight: boolean, canSail: boolean): Action[] {
   if (s.done || f.kind === 'timber' || f.kind === 'shoal') return [];
   const by = !!boat && near(boat, f, BY_BOAT);
   const sail: Action[] = canSail && boat && !by && f.kind !== 'ruin' ? [{ kind: 'sail' }] : [];
   if (f.kind === 'wreck' || f.kind === 'fragment') return by ? [{ kind: 'salvage' }] : sail;
-  if (f.kind === 'beacon') return by ? [{ kind: 'relight', price }] : [...sail, { kind: 'relight', price }];
+  if (f.kind === 'beacon') return by && mayLight ? [{ kind: 'relight' }] : sail;
   // A ruin: mended once a light reaches it.
   return mist >= 2 ? [{ kind: 'mend' }] : [];
 }
@@ -179,20 +179,14 @@ export function marksOf(host: Pick<FindsHost, 'finds' | 'rules'>): FindMark[] {
 
 /**
  * The rules' finds kept in memory (until the Rules owner's `found / salvage / relight / mend` land): what
- * each find pays and costs comes from `o`, gold is asked of and paid to `purse`.
+ * each find pays comes from `o`.
  */
 export function memoryRules(o: {
   pay?: (f: Find) => { gold: number; blocks: number };
-  price?: (f: Find) => number;
   finds: () => readonly Find[];
-  purse?: { gold(): number; spend(n: number): boolean };
 }): FindsRules {
   const found = new Set<string>(), done = new Set<string>();
   const byId = (id: string): Find | undefined => o.finds().find((f) => f.id === id);
-  const price = (id: string): number => {
-    const f = byId(id);
-    return f && o.price ? o.price(f) : 200;
-  };
   return {
     status: (id) => ({ found: found.has(id), done: done.has(id) }),
     found(id) {
@@ -210,7 +204,6 @@ export function memoryRules(o: {
     relight(id) {
       const f = byId(id);
       if (!f || f.kind !== 'beacon' || done.has(id)) return null;
-      if (o.purse && !o.purse.spend(price(id))) return null;
       done.add(id);
       found.add(id);
       return { id: `beacon:${id}`, x: f.x, z: f.z, great: true, reach: 16 };
@@ -222,12 +215,12 @@ export function memoryRules(o: {
       found.add(id);
       return true;
     },
-    relightPrice: price,
+    mayLight: () => true,
   };
 }
 
 /** The rules' finds as the real `Empire` keeps them (src/empire/lights-api.ts, Stage 2). */
-export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'relight' | 'mend' | 'beaconPrice'> & Partial<Pick<Empire, 'lighthousePrice'>>): FindsRules {
+export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'relight' | 'mend'> & Partial<Pick<Empire, 'relightBlock'>>): FindsRules {
   // (Only ever added to: the lists' lengths say when to read them again.)
   let last = '';
   let seen = new Set<string>(), done = new Set<string>();
@@ -248,14 +241,13 @@ export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'r
     salvage: (id) => e.salvage(id),
     relight: (id) => e.relight(id),
     mend: (id) => e.mend(id),
-    // (Each lighthouse of the chain has its own price; one outside it costs what the next one does.)
-    relightPrice: (id) => e.lighthousePrice?.(id)?.gold ?? e.beaconPrice,
+    mayLight: (id) => !e.relightBlock?.(id),
   };
 }
 
 // ─────────────────────────────────────────────────── what the town says ──
 
-/** Something the finds did, for the interface (a card to open; a beacon's fire flaring up: the bell). */
+/** Something the finds did, for the interface (a card to open; a lighthouse's lamp catching: the bell). */
 export type FindsEvent = { type: 'found'; find: Find } | { type: 'tapped'; find: Find } | { type: 'lit'; find: Find };
 
 const listeners = new WeakMap<LifeStage, Set<(e: FindsEvent) => void>>();

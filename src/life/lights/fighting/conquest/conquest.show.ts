@@ -252,7 +252,9 @@ export default defineSystem<State>({
       if (title) say(st.stage, title);
       ringBell();
     }
-    const k = (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
+    const view = appView() as { nav?: { map(): { k: number } }; getEyeCamera?(): unknown } | undefined;
+    // (Lighthouses 10) Never at the helm: a voyage begun from the map keeps the map's zoom behind it.
+    const k = view?.getEyeCamera?.() ? 0 : (view?.nav?.map().k ?? 0);
     if (k > 0.02 && c.won().length) drawWash(st, e, c.won(), Math.min(1, k));
     else clearWash(st);
   },

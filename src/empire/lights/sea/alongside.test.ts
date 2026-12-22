@@ -21,7 +21,6 @@ function rules(pier: () => { x: number; z: number; heading: number } | null): Vo
     chapter: 3,
     gold: 0,
     boat: { repaired: true, cost: 0 },
-    beaconPrice: 0,
     found: () => false,
     relight: () => null,
     finds: () => ({ seen: [], relit: [] }),

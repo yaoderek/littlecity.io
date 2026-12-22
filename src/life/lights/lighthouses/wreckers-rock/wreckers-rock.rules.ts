@@ -1,10 +1,10 @@
-// Wreckers' Rock, number 4 of the chain (docs/studio/areas/lighthouses.md, "The ten"): a dead lighthouse on a rock
+// Wreckers' Rock, number 4 (docs/studio/areas/lighthouses.md, "The near sea": her first duel): a dead lighthouse on a rock
 // out past the first three, and beside it the wreckers' false light. Their ship (the wreckers' sloop, Fighting's
 // armed foe: ../../fighting/foes/sloop/sloop.rules.ts) lies off the rock on her side of it, holding its place until a ship of
 // hers comes within its gun's reach, and then hunts her inside its home water round the rock (the duel fights it:
-// ../../fighting/duel/duel.rules.ts). While it floats unbeaten the lighthouse cannot be bought (its guard, `ready`).
-// Beaten (struck, whether or not she takes it as her prize) it never comes back; the lighthouse is hers for its gold.
-// Its gift: their hoard, CHAIN.hoard gold home once (`ctx.pay`, at the tower).
+// ../../fighting/duel/duel.rules.ts). While it floats unbeaten the place is not won (`won`).
+// Beaten (struck, whether or not she takes it as her prize) it never comes back; its light is hers to light.
+// Its gift: their hoard, LIGHTS.hoard gold home once (`ctx.pay`, at the tower).
 //
 // Its taking begins (contested) when their ship wakes to her. Crippled, she is turned away from as the duel does;
 // mended at her pier she comes back and it is fought again. Nothing here is ever lost.
@@ -20,7 +20,7 @@
 import { key } from '@/core/grid';
 import { foesOf } from '@/empire/lights/fighting/foes';
 import type { LighthouseHandle } from '@/empire/lights/lighthouses/claim';
-import { CHAIN } from '@/empire/lights/lighthouses/tuning';
+import { LIGHTS } from '@/empire/lights/lighthouses/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { beaten as struck, placeSloop, SLOOP } from '../../fighting/foes/sloop/sloop.rules';
 
@@ -46,7 +46,7 @@ export interface WreckersBag {
 }
 
 export interface WreckersRock extends LighthouseHandle {
-  /** Their ship has struck: the false light is out, the huts empty, the lighthouse may be bought. */
+  /** Their ship has struck: the false light is out, the huts empty, its light may be lit. */
   beaten(): boolean;
   /** Their ship is awake to her (the fight has begun). */
   woke(): boolean;
@@ -107,11 +107,10 @@ export default defineRules<WreckersBag, WreckersRock>({
     const me: LighthouseHandle = ctx.claimLighthouse({
       n: N,
       name: 'wreckers-rock',
-      gold: CHAIN.gold[N - 1]!,
-      ready: beaten,
+      won: beaten,
       gift: () => {
         const at = me.place;
-        ctx.pay(CHAIN.hoard, at ? key(at.x, 0, at.z) : key(0, 0, 0), 'salvage');
+        ctx.pay(LIGHTS.hoard, at ? key(at.x, 0, at.z) : key(0, 0, 0), 'salvage');
       },
     });
     return {

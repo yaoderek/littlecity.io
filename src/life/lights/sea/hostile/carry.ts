@@ -27,7 +27,7 @@ export interface SeaAtHer {
 
 /** The share of her pace rough water leaves her at a point (1 on calm water). */
 export function roughPace(empire: Empire, x: number, z: number): number {
-  const r = contentOf(empire, roughSea)?.roughAt(x, z) ?? 0;
+  const r = (contentOf(empire, roughSea)?.roughAt(x, z) ?? 0) * (empire.lightPower('calm') ?? 1);
   return 1 - (1 - ROUGH.slow) * r;
 }
 
@@ -35,9 +35,12 @@ export function roughPace(empire: Empire, x: number, z: number): number {
 export function carryHer(empire: Empire, voyage: Voyage, dt: number, clock: number): SeaAtHer {
   const b = voyage.boat as Boat;
   const out: SeaAtHer = { rough: 0, pull: 0 };
-  if (!voyage.helm || voyage.course || voyage.relighting || voyage.mooring || !(dt > 0)) return out;
-  const rough = contentOf(empire, roughSea)?.roughAt(b.x, b.z) ?? 0;
-  const flow = contentOf(empire, whirlpool)?.flowAt(b.x, b.z) ?? null;
+  if (!voyage.helm || voyage.course || voyage.mooring || !(dt > 0)) return out;
+  // (Lighthouses 10) With the Upside-Down City's light lit, both take her with a share of their strength.
+  const calm = empire.lightPower('calm') ?? 1;
+  const rough = (contentOf(empire, roughSea)?.roughAt(b.x, b.z) ?? 0) * calm;
+  const swirl = contentOf(empire, whirlpool)?.flowAt(b.x, b.z) ?? null;
+  const flow = swirl && calm < 1 ? { ...swirl, u: swirl.u * calm, vx: swirl.vx * calm, vz: swirl.vz * calm, turn: swirl.turn * calm } : swirl;
   out.rough = rough;
   out.pull = flow?.u ?? 0;
   let heading = b.heading;

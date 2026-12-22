@@ -11,7 +11,6 @@ export { findsFromPlan } from '@/life/lights/finds/finds';
 export { atHelm } from '@/life/lights/at-helm/at-helm';
 export { layBeach, openingFocus } from '@/life/lights/beach';
 export { roofSpot } from '@/ui/lights/guide/spot';
-export { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 export { setClearLand } from '@/life/lights/shore/clear';
 export { runOnOf } from '@/life/lights/shore/runon';
 export { shoreRock } from '@/life/lights/shore/rock';

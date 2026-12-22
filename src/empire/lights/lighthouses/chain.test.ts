@@ -1,152 +1,217 @@
-// The chain of lighthouses' rules (order Lighthouses 02) on seed 7's world: which is lit, contested or dead, the
-// next and the far one, each one's price, the Great one last; and saves from before the chain load as they were.
+// The lights' rules (Lighthouses 10) on seed 7's world: win a place, light its light, get its power; six wonders lit
+// wake the Great Lighthouse. A new game walked from Firstlight to the Great one with every rule of the game loaded, and
+// saves from before this load with what they lit still lit.
 import '@/life/lights/towns/grow';
 import { readFileSync } from 'node:fs';
-import { afterAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { greatLighthouseReach } from '@/empire/light';
 import { CHART_SIZE } from '@/world/big/chart';
 import { EMPIRE_SIZE, generateEmpireWorld } from '@/world/big/empire-world';
 import { createEmpire, type Empire } from '../../lights-api';
-import { BEACON } from '../tuning';
+import { defineRules, foundRules, loadContentRules, type ContentRules } from '../shared/content';
+import { standingLights, stepOf, wonderSlotOf } from './goals';
+import { lightOfPower, POWERS, powerOf, type PowerId } from './powers';
 import { newChain } from './state';
-import { CHAIN, GREAT } from './tuning';
+import { GREAT, LIGHTS, NEAR } from './tuning';
 
 afterAll(() => setMapSize(48));
+beforeAll(async () => {
+  await loadContentRules();
+});
 
-const { plan } = generateEmpireWorld(7);
+const { plan } = generateEmpireWorld(7, { landing: 7 });
+const lights = plan.lighthouses;
+const wonders = lights.filter((l) => l.kind === 'wonder');
+const old = lights.filter((l) => stepOf(l) === null && l.kind !== 'fort' && l.n !== 5);
 const fixture = (name: string): Record<string, unknown> => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8')) as Record<string, unknown>;
-/** An empire on seed 7's world, opened from `saved`, handed the world as the shell does. */
-function opened(saved: unknown): Empire {
-  const e = createEmpire(7, saved, 1000);
-  e.setFire(plan.landing.fire.x, plan.landing.fire.z);
-  e.setFinds(plan.finds);
-  e.setLighthouses(plan.lighthouses);
-  e.setNations(plan.nations.map((n) => ({ id: n.id, x: n.x, z: n.z })));
+/** An empire on seed 7's world, opened from `saved`, handed the world as the shell does (src/app/lights.ts). */
+function opened(saved: unknown, content: readonly ContentRules[] = []): Empire {
+  const relit = ((saved as { relit?: { id: string }[] } | null)?.relit ?? []).map((r) => r.id);
+  const p = standingLights(plan, relit);
+  const e = createEmpire(7, saved, 1000, content);
+  e.setFire(p.landing.fire.x, p.landing.fire.z);
+  e.setFinds(p.finds);
+  e.setLighthouses(p.lighthouses);
+  e.setNations(p.nations.map((n) => ({ id: n.id, x: n.x, z: n.z })));
   return e;
 }
 const stateOf = (e: Empire, id: string) => e.lighthouses().find((l) => l.id === id)?.state;
-const ten = plan.lighthouses.filter((l) => l.n <= 10);
-const at = (id: string) => plan.lighthouses.find((l) => l.id === id)!;
+const at = (id: string) => lights.find((l) => l.id === id)!;
+const lit = (ids: readonly string[]) => ids.map((id) => ({ id, x: at(id).x, z: at(id).z }));
+const saved = (ids: readonly string[], over: Record<string, unknown> = {}) => ({ ...fixture('save-neither'), relit: lit(ids), seen: lights.map((l) => l.id), ...over });
 
-describe('the chain on seed 7', () => {
-  test('the tuning: the map, the first price', () => {
-    // (World 06.) The Great one's reach follows the whole chart.
-    expect(CHAIN.map).toBe(EMPIRE_SIZE);
+describe('which lights are goals', () => {
+  test('the near three, the wonders, the Great one; the rest stand only where an old save lit them', () => {
+    expect(LIGHTS.map).toBe(EMPIRE_SIZE);
     expect(EMPIRE_SIZE).toBe(CHART_SIZE);
-    expect(BEACON.price).toBe(CHAIN.gold[0]);
-    expect(plan.lighthouses.map((l) => l.id)).toEqual(['beacon', 'beacon-2', 'beacon-3', 'beacon-4', 'beacon-5', 'fort:red-sails', 'beacon-7', 'beacon-8', 'beacon-9', 'beacon-10', GREAT.id]);
+    expect(lights.filter((l) => stepOf(l) === 'near').map((l) => l.n)).toEqual([...NEAR]);
+    expect(wonders.length).toBeGreaterThanOrEqual(LIGHTS.wake);
+    expect(old.map((l) => l.n)).toEqual([2, 7, 8, 9, 10]);
+    const fresh = standingLights(plan, []);
+    expect(fresh.lighthouses.some((l) => old.some((o) => o.id === l.id))).toBe(false);
+    expect(fresh.finds.some((f) => old.some((o) => o.id === f.id))).toBe(false);
+    expect(fresh.lighthouses.length).toBe(lights.length - old.length);
+    // The world's own plan is left as it was made.
+    expect(plan.lighthouses).toHaveLength(lights.length);
+    expect(standingLights(plan, ['beacon-2']).lighthouses.map((l) => l.id)).toContain('beacon-2');
+    const e = opened(saved([]));
+    expect(e.lighthouses().find((l) => l.kind === 'fort')!.step).toBeNull();
+  });
+});
+
+describe('the powers', () => {
+  test('one table: every goal gives one, each its own; none is hers till its light is lit', () => {
+    for (const l of lights.filter((q) => stepOf(q) !== null)) expect(POWERS[l.id], l.id).toBeDefined();
+    const ids = Object.values(POWERS).map((p) => p.power);
+    expect(new Set(ids).size).toBe(ids.length);
+    const e = opened(saved([]));
+    for (const p of ids) expect(e.lightPower(p)).toBeNull();
+    for (const [id, p] of Object.entries(POWERS)) {
+      expect(lightOfPower(p.power)).toBe(id);
+      expect(powerOf({ relit: [{ id }] }, p.power)).toBe(p.n);
+    }
+  });
+});
+
+describe('a new game to the Great Lighthouse', () => {
+  test('Firstlight, the near sea, six wonders each won and lit for nothing; the Great one wakes and lights the map', () => {
+    const won = new Set<string>();
+    // The near sea's own places and the wonders' as one switch each: is it won?
+    const claims = defineRules<object>({
+      name: 'test-places',
+      read: () => ({}),
+      install({ ctx }) {
+        for (const l of lights.filter((q) => stepOf(q) === 'near' || q.kind === 'wonder')) if (l.n !== 1) ctx.claimLighthouse({ n: l.n, name: l.id, won: () => won.has(l.id) });
+        return {};
+      },
+    });
+    const e = opened({ ...saved([]), gold: 0 }, [claims]);
+    const order: string[] = [];
+    const light = (): void => {
+      const next = e.nextLighthouse()!;
+      if (next.id !== 'beacon') {
+        expect(e.relightBlock(next.id)).toBe('held');
+        expect(e.relight(next.id)).toBeNull();
+        won.add(next.id);
+      }
+      expect(e.placeWon(next.id)).toBe(true);
+      expect(e.relight(next.id), next.id).not.toBeNull();
+      expect(e.lightPower(POWERS[next.id]!.power)).toBe(POWERS[next.id]!.n);
+      order.push(next.id);
+    };
+    for (let i = 0; i < NEAR.length; i++) light();
+    expect(order[0]).toBe('beacon');
+    expect([...order].sort()).toEqual(['beacon', 'beacon-3', 'beacon-4']);
+    expect(e.lightsLit()).toEqual({ lit: 0, need: LIGHTS.wake, awake: false });
+    expect(e.relightBlock(GREAT.id)).toBe('asleep');
+    for (let i = 0; i < LIGHTS.wake; i++) {
+      expect(e.nextLighthouse()!.id).toMatch(/^wonder-/);
+      expect(e.lightsLit()).toMatchObject({ lit: i, awake: false });
+      light();
+    }
+    // The sixth: awake, and the goal at once, whatever wonders are dark.
+    expect(e.lightsLit()).toEqual({ lit: LIGHTS.wake, need: LIGHTS.wake, awake: true });
+    expect(e.nextLighthouse()!.id).toBe(GREAT.id);
+    expect(e.relightBlock(GREAT.id)).toBeNull();
+    const great = e.relight(GREAT.id)!;
+    expect(great.reach).toBe(greatLighthouseReach(EMPIRE_SIZE));
+    expect(e.gold).toBe(0);
+    expect(e.litWater().find((w) => w.id === `beacon:${GREAT.id}`)!.reach).toBeGreaterThanOrEqual(Math.hypot(EMPIRE_SIZE, EMPIRE_SIZE));
+    // The wonders still dark are goals again.
+    expect(e.nextLighthouse()!.id).toMatch(/^wonder-/);
+    const again = opened(JSON.parse(JSON.stringify(e.snapshot())), [claims]);
+    expect(stateOf(again, GREAT.id)).toBe('lit');
+    expect(again.lights().find((l) => l.id === `beacon:${GREAT.id}`)?.reach).toBe(greatLighthouseReach(EMPIRE_SIZE));
+    expect(again.lightsLit()).toMatchObject({ lit: LIGHTS.wake, awake: true });
   });
 
-  test("today's save with the beacon relit: number 1 is lit, the next is number 2 at 1,400", () => {
-    const e = opened(fixture('save-beacon-lit'));
-    expect(stateOf(e, 'beacon')).toBe('lit');
-    expect(e.lighthouses().filter((l) => l.state === 'lit').map((l) => l.n)).toEqual([1]);
-    expect(e.nextLighthouse()).toEqual({ id: 'beacon-2', x: at('beacon-2').x, z: at('beacon-2').z });
-    expect(e.beaconPrice).toBe(600);
-    expect(e.lighthousePrice('beacon-2')).toEqual({ gold: 600 });
-    expect(e.lights().some((l) => l.id === 'beacon:beacon')).toBe(true);
-    expect(e.finds().relit).toEqual(['beacon']);
+  test('any six wonders wake it, in any order, with the near sea dark', () => {
+    const e = opened(saved(wonders.slice(-LIGHTS.wake).map((l) => l.id)));
+    expect(e.lightsLit().awake).toBe(true);
+    expect(e.nextLighthouse()!.id).toBe(GREAT.id);
+    expect(opened(saved(wonders.slice(-LIGHTS.wake + 1).map((l) => l.id))).lightsLit().awake).toBe(false);
   });
 
-  test('a save with the Red Sails beaten: number 6 is lit', () => {
-    const e = opened(fixture('save-red-sails-beaten'));
-    expect(stateOf(e, 'fort:red-sails')).toBe('lit');
-    expect(stateOf(e, 'beacon')).toBe('lit');
-    expect(e.nextLighthouse()?.id).toBe('beacon-2');
-    expect(e.litWater().some((w) => w.id === 'fort:red-sails')).toBe(true);
+  test("a wonder's light clears the whole wonder, from its foot", () => {
+    const e = opened(saved(wonders.map((l) => l.id)));
+    for (const l of wonders) expect(e.lights().find((q) => q.id === `beacon:${l.id}`)!.reach, l.id).toBeGreaterThanOrEqual(wonderSlotOf(l.id)!.across);
   });
 
-  test('a save with neither and no chain: all dark, the next is the beacon at 400', () => {
-    const e = opened(fixture('save-neither'));
-    expect(e.lighthouses().every((l) => l.state === 'dead')).toBe(true);
-    expect(e.nextLighthouse()?.id).toBe('beacon');
-    expect(e.beaconPrice).toBe(400);
-    expect((e.snapshot() as { chain: unknown }).chain).toEqual(newChain());
+  test("with every rule of the game loaded, each goal says whether its place is won", () => {
+    const e = opened(saved([]), foundRules());
+    expect(e.placeWon('beacon')).toBe(true);
+    for (const id of ['beacon-3', 'beacon-4', GREAT.id]) expect(e.placeWon(id), id).toBe(false);
+    // A wonder answers by its light's id and by its own.
+    for (const l of wonders) expect(e.placeWon(l.id.slice(7)), l.id).toBe(e.placeWon(l.id));
+    expect(e.placeWon('nowhere')).toBe(false);
+  });
+});
+
+describe('the goal', () => {
+  test('the nearest to her, and it does not flicker between two', () => {
+    const e = opened(saved(['beacon', 'beacon-3', 'beacon-4']));
+    const f = plan.landing.fire;
+    const near = [...wonders].sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]!;
+    expect(e.nextLighthouse()).toEqual({ id: near.id, x: near.x, z: near.z });
+    expect(e.nextLighthouse()!.id).toBe(near.id);
+  });
+});
+
+describe('saves from before', () => {
+  test('all kinds of lit and dead lights: what was lit stays lit, and gives its power; the dead ones that are no goal are gone', () => {
+    const e = opened(saved(['beacon', 'beacon-2', 'beacon-5', 'beacon-9', 'wonder-world-tree'], { chain: { begun: ['beacon-4', 'beacon-7', 'beacon'], given: { 'beacon-3': { blocks: 40 } } } }), foundRules());
+    expect(e.lighthouses().filter((l) => l.state === 'lit').map((l) => l.id)).toEqual(['beacon', 'beacon-2', 'beacon-5', 'beacon-9', 'wonder-world-tree']);
+    expect(e.lighthouses().map((l) => l.n).filter((n) => n < 11)).toEqual([1, 2, 3, 4, 5, 6, 9]);
+    expect(stateOf(e, 'beacon-4')).toBe('contested');
+    expect(e.lights().some((l) => l.id === 'beacon:beacon-9')).toBe(true);
+    expect([e.lightPower('chart'), e.lightPower('mend')]).toEqual([POWERS.beacon!.n, POWERS['wonder-world-tree']!.n]);
+    expect(e.lightsLit().lit).toBe(1);
+    expect(['beacon-3', 'beacon-4']).toContain(e.nextLighthouse()!.id);
+    const again = opened(JSON.parse(JSON.stringify(e.snapshot())), foundRules());
+    expect(again.lighthouses().map((l) => [l.id, l.state])).toEqual(e.lighthouses().map((l) => [l.id, l.state]));
+  });
+
+  test('the Great one lit in an old save (all ten, no wonder): lit, awake, and the wonders are the goals', () => {
+    const e = opened(saved([...lights.filter((l) => l.n <= 11 && l.kind !== 'fort').map((l) => l.id)]));
+    expect(stateOf(e, GREAT.id)).toBe('lit');
+    expect(e.lightsLit().awake).toBe(true);
+    expect(e.nextLighthouse()!.id).toMatch(/^wonder-/);
+  });
+
+  test("today's fixtures: the beacon lit; the Red Sails beaten; neither", () => {
+    expect(stateOf(opened(fixture('save-beacon-lit')), 'beacon')).toBe('lit');
+    expect(opened(fixture('save-beacon-lit')).finds().relit).toEqual(['beacon']);
+    const sails = opened(fixture('save-red-sails-beaten'));
+    expect(stateOf(sails, 'fort:red-sails')).toBe('lit');
+    expect(sails.litWater().some((w) => w.id === 'fort:red-sails')).toBe(true);
+    const neither = opened(fixture('save-neither'));
+    expect(neither.lighthouses().every((l) => l.state === 'dead')).toBe(true);
+    expect(neither.nextLighthouse()?.id).toBe('beacon');
+    expect((neither.snapshot() as { chain: unknown }).chain).toEqual(newChain());
   });
 
   test('a save whose chain is broken loads with what was lit still lit', () => {
-    const saved = fixture('save-chain-broken');
-    expect(typeof saved.chain).toBe('string');
-    const e = opened(saved);
-    expect(stateOf(e, 'beacon')).toBe('lit');
-    expect(e.lighthouses().filter((l) => l.state === 'contested')).toEqual([]);
+    const bad = fixture('save-chain-broken');
+    expect(stateOf(opened(bad), 'beacon')).toBe('lit');
     for (const chain of [null, 5, [], { begun: 'x' }, { begun: [1, 'beacon-3', 'beacon-3'] }]) {
-      const o = opened({ ...saved, chain });
+      const o = opened({ ...bad, chain });
       expect(o.lighthouses().filter((l) => l.state === 'contested').map((l) => l.id)).toEqual(Array.isArray((chain as { begun?: unknown })?.begun) ? ['beacon-3'] : []);
     }
   });
 
-  test('contested: dark with its taking begun, kept in the save', () => {
-    const e = opened({ ...fixture('save-beacon-lit'), chain: { begun: ['beacon-4', 'beacon'] } });
-    expect(stateOf(e, 'beacon-4')).toBe('contested');
-    expect(stateOf(e, 'beacon')).toBe('lit');
-    expect((e.snapshot() as { chain: unknown }).chain).toMatchObject({ begun: ['beacon-4', 'beacon'] });
-  });
-
-  test('each one is bought at its own price, out of order too; a fort never; the Great one last', () => {
-    const e = opened({ ...fixture('save-beacon-lit'), gold: 100_000 });
-    for (const l of plan.lighthouses) e.found(l.id);
-    // Number 4 before 2 and 3: its own 1,200.
-    expect(e.relight('beacon-4')).not.toBeNull();
-    expect(e.gold).toBe(100_000 - 1200);
-    expect(e.nextLighthouse()?.id).toBe('beacon-2');
-    // The fort is not bought; nor the Great one while any of the ten is dark.
-    expect(e.relight('fort:red-sails')).toBeNull();
-    expect(e.relight(GREAT.id)).toBeNull();
-    expect(e.gold).toBe(98_800);
-    expect(e.lighthouses().map((l) => l.gold)).toEqual([...CHAIN.gold, CHAIN.great]);
-  });
-
-  test('all ten lit: the Great one next at 8,000; lit, its light and water cover the map; then none', () => {
-    const relit = ten.filter((l) => l.kind !== 'fort').map((l) => ({ id: l.id, x: l.x, z: l.z }));
-    const beaten = fixture('save-red-sails-beaten');
-    const e = opened({ ...beaten, relit, seen: plan.lighthouses.map((l) => l.id), gold: 25_000 });
-    expect(e.nextLighthouse()?.id).toBe(GREAT.id);
-    expect(e.beaconPrice).toBe(CHAIN.great);
-    expect(e.farLighthouse()).toBeNull();
-    const light = e.relight(GREAT.id)!;
-    expect(light.reach).toBe(greatLighthouseReach(EMPIRE_SIZE));
-    expect(e.gold).toBe(17_000);
-    expect(e.nextLighthouse()).toBeNull();
-    expect(e.beaconPrice).toBe(0);
-    const water = e.litWater().find((w) => w.id === `beacon:${GREAT.id}`)!;
-    expect(water.reach).toBeGreaterThanOrEqual(Math.hypot(EMPIRE_SIZE, EMPIRE_SIZE));
-    // Reopened: still the Great one's reach.
-    const again = opened(e.snapshot());
-    expect(again.lights().find((l) => l.id === `beacon:${GREAT.id}`)?.reach).toBe(greatLighthouseReach(EMPIRE_SIZE));
-    expect(stateOf(again, GREAT.id)).toBe('lit');
-  });
-
-  test('the far lighthouse: none until three are lit, then the lowest dark past the next within 105 of the fire or a lit one', () => {
-    const lit = (ids: string[]) => opened({ ...fixture('save-neither'), relit: ids.map((id) => ({ id, x: at(id).x, z: at(id).z })) });
-    expect(lit(['beacon', 'beacon-2']).farLighthouse()).toBeNull();
-    const e = lit(['beacon', 'beacon-2', 'beacon-3']);
-    expect(e.nextLighthouse()?.id).toBe('beacon-4');
-    const fire = plan.landing.fire;
-    const from = [fire, at('beacon'), at('beacon-2'), at('beacon-3')];
-    const want = ten.find((l) => l.n > 4 && from.some((p) => Math.hypot(p.x - l.x, p.z - l.z) <= CHAIN.far))!;
-    expect(e.farLighthouse()).toEqual({ id: want.id, x: want.x, z: want.z });
-    expect(want.n).toBe(5);
-  });
-});
-
-describe('with no chain handed over', () => {
-  test('every beacon find is one: the chain ids keep their numbers, the others take the next free in the order given', () => {
+  test('an old world with no wonders: its near lights wake its Great one', () => {
     const e = createEmpire(1, null, 0);
     e.setFinds([
       { id: 'b1', kind: 'beacon', x: 120, z: 100, landmass: 1 },
       { id: 'beacon-3', kind: 'beacon', x: 150, z: 100, landmass: 1 },
       { id: 'w', kind: 'wreck', x: 1, z: 1, landmass: 0 },
-      { id: 'b2', kind: 'beacon', x: 160, z: 140, landmass: 1 },
+      { id: 'great', kind: 'beacon', x: 160, z: 140, landmass: 1 },
     ]);
-    expect(e.lighthouses().map((l) => [l.id, l.n, l.gold])).toEqual([
-      ['b1', 1, 400],
-      ['b2', 2, 600],
-      ['beacon-3', 3, 900],
-    ]);
+    expect(e.lighthouses().map((l) => [l.id, l.n])).toEqual([['b1', 1], ['beacon-3', 3], ['great', 11]]);
     expect(e.nextLighthouse()?.id).toBe('b1');
-    e.setLighthouses([]);
-    expect(e.lighthouses().length).toBe(3);
+    expect(e.lightsLit()).toEqual({ lit: 0, need: 2, awake: false });
+    const p: PowerId = 'chart';
+    expect(e.lightPower(p)).toBeNull();
   });
 });

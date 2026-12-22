@@ -206,7 +206,7 @@ export function createLightsUi(o: {
   /** A short line by the pointer (the interface's refusal words). */
   say(line: string, x: number, y: number): void;
   /** The town on screen: where a discovery's name is written (./names.ts). */
-  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; screenToRay?(x: number, y: number): { origin: Vec3; dir: Vec3 }; getCamera?(): CameraPose; setCamera?(pose: Partial<CameraPose>): void; readonly canvas?: HTMLCanvasElement };
+  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; screenToRay?(x: number, y: number): { origin: Vec3; dir: Vec3 }; getCamera?(): CameraPose; setCamera?(pose: Partial<CameraPose>): void; getEyeCamera?(): unknown; readonly canvas?: HTMLCanvasElement };
   /** Stage 3: the building's cell under canvas pixels (x, y), or null: Mend's price at the cursor. */
   cellAt?(x: number, y: number): number | null;
 }): LightsUi {
@@ -287,7 +287,8 @@ export function createLightsUi(o: {
   // A town's mark (or its smoke) tapped on the map: its card, or its line.
   const onMark = (ev: Event): void => {
     const id = (ev as CustomEvent<{ id?: string }>).detail?.id;
-    if (!id || !towns) return;
+    // (Lighthouses 10) A find's or a light's mark opens its own card (./finds.ts): not closed again here.
+    if (!id || !towns || o.host.finds?.list.some((f) => f.id === id)) return;
     only(almanac);
     almanac.close();
     towns.markTapped(id);
@@ -567,7 +568,8 @@ export function createLightsUi(o: {
   let almanacAway = false;
   const isMap = (): boolean => {
     const cam = view?.getCamera?.();
-    if (!cam) return false;
+    // (Lighthouses 10) At a helm taken from the map ("Sail there", "Travel here") the eye is hers, whatever the zoom behind it.
+    if (!cam || view?.getEyeCamera?.()) return false;
     const r = view?.canvas?.getBoundingClientRect();
     const aspect = r && r.height > 0 ? r.width / r.height : window.innerWidth / Math.max(1, window.innerHeight);
     return cam.zoom < Math.max(MAP_ZOOM, flatStart(aspect));

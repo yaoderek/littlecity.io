@@ -1,5 +1,5 @@
-// The Red Fort, number 6 of the chain (docs/studio/areas/lighthouses.md, "The ten"): the Red Sails' fort, its
-// great beacon kept dark at its heart, won by war and never bought. One guard:
+// The Red Fort, number 6 (docs/studio/areas/lighthouses.md): the Red Sails' fort, its great beacon kept dark at its
+// heart. No goal of hers: a fight worth its loot. One guard:
 //
 //   their ships   five longships (Fighting's armed foe, ../../fighting/foes/longship/longship.rules.ts) lying at
 //                 their berths by the fort's jetty; their home water a circle round the harbour, so they come out
@@ -7,9 +7,8 @@
 //                 sunk (kept here as well as in the longships' bag). All five down, the harbour is open.
 //
 // (Slice 03: its garrison, stormed by squads landed on its beach, was cut with the squads.) Its ships beaten, the
-// Red Sails are beaten at once (`state.nations['red-sails'].beaten`, as the old fight's `fortTaken` set it): the chain reads a fort whose nation is beaten as lit, so the relight is free and at once,
-// with the four gifts (its great light, the fort's 60, comes by the `beaten` event; the lit water by the sea's
-// rules); a raid of theirs under way is closed, and no assault ever comes again (Fighting's war reads `beaten`).
+// Red Sails are beaten at once (`state.nations['red-sails'].beaten`, as the old fight's `fortTaken` set it): the lights' rules read a fort whose nation is beaten as lit
+// (its great light, the fort's 60, comes by the `beaten` event; the lit water by the sea's rules); a raid of theirs under way is closed, and no assault ever comes again (Fighting's war reads `beaten`).
 //
 // Where things are is the world's (src/world/big/nations.ts `WorldNation`): its gate, its berths, the harbour's
 // mouth. The rules never see the world's plan, so whoever has it hands it over once with `site(...)` (the show at
@@ -20,12 +19,8 @@
 // nation beaten). An old save taken with the harbour open and the garrison standing is won on its first tick. One
 // with none: dead and untouched, and laid afresh once the site is handed over. A save in which the old fight already
 // beat them reads `beaten` at once and lays nothing.
-//
-// On a world with no Red Sails fort (number 6 a plain headland), it is a plain lighthouse at CHAIN.six.
 
-import { key } from '@/core/grid';
-import type { LighthouseClaim, LighthouseHandle } from '@/empire/lights/lighthouses/claim';
-import { CHAIN } from '@/empire/lights/lighthouses/tuning';
+import type { LighthouseHandle } from '@/empire/lights/lighthouses/claim';
 import { defineRules } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { beaten as allSunk, layLongships } from '../../fighting/foes/longship/longship.rules';
@@ -132,27 +127,10 @@ export default defineRules<RedFortBag, RedFort>({
   },
   install({ ctx, bag }) {
     const s = ctx.s;
-    let me: LighthouseHandle | null = null;
-    const fortHere = (): boolean => me?.place?.kind === 'fort';
+    const fortHere = (): boolean => handle.place?.kind === 'fort';
     const nationBeaten = (): boolean => !!s.nations[NATION]?.beaten;
     const beaten = (): boolean => bag.beaten || nationBeaten();
-    const claim: LighthouseClaim = {
-      n: N,
-      // (A world with no fort of theirs: number 6 is a plain headland, at the plain price and gift.)
-      get name() {
-        return fortHere() || !me ? 'red-fort' : 'red-fort-headland';
-      },
-      get gold() {
-        return !me || fortHere() ? CHAIN.gold[N - 1]! : CHAIN.six;
-      },
-      ready: () => !fortHere() || beaten(),
-      gift: () => {
-        const p = me?.place;
-        if (p && !fortHere()) ctx.addBlocks(CHAIN.plainGift, key(p.x, 0, p.z), 'lighthouse');
-      },
-    };
-    const handle: LighthouseHandle = ctx.claimLighthouse(claim);
-    me = handle;
+    const handle = ctx.claimLighthouse({ n: N, name: 'red-fort', won: beaten });
 
     const bandShips = (): { sunk: boolean; taken: number }[] =>
       ((s.content.longship as { bands?: Record<string, { ships?: { sunk: boolean; taken: number }[] }> } | undefined)?.bands?.[BAND]?.ships ?? []);
@@ -183,8 +161,6 @@ export default defineRules<RedFortBag, RedFort>({
       if (fort) ctx.emit('beaten', { nation: NATION, light: ctx.fortLight(fort) });
       ctx.owner = null;
       ctx.checkChapter();
-      const id = handle.place?.id;
-      if (id) ctx.lighthouseRelit(id);
       ctx.emit('changed', null);
     }
 

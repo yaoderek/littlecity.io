@@ -18,8 +18,6 @@
 //               strokes off the bow and a short trail astern, each gone in 2 s (sinking, never popping)
 //   her lantern at the masthead, drawn lit
 //   helmsman    a settler at the tiller while she is sailed, comes in or waits for a rower
-//   relighting  nothing of hers: E lights the lamp at once (Slice 01), so no rower goes ashore any more;
-//               `torchAt` and `rowerOut` stay for the shell and say none
 //
 // Caps: one boat; wake strokes 24 (12 on a phone, none at the rough levels); wind streaks 6 (3, 0).
 
@@ -35,7 +33,7 @@ import { wreckMesh } from '@/parts/lights/landfall';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { nodeCentre } from '../../people/walk';
 import { HELM } from '@/empire/voyage/sailing';
-import { LAUNCH_WAIT, type Relighting } from '@/empire/voyage/voyage';
+import { LAUNCH_WAIT } from '@/empire/voyage/voyage';
 import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
@@ -150,9 +148,7 @@ interface State {
   lastHeading: number;
   turnRate: number;
   speedWas: number;
-  errand: { r: Relighting; back: number | null; inside: boolean; turned?: boolean } | null;
   drawn: { x: number; y: number; z: number } | null;
-  torch: { x: number; y: number; z: number } | null;
   m: number[];
   m2: number[];
   m3: number[];
@@ -211,14 +207,6 @@ export function hullOf(stage: LifeStage): { m: readonly number[]; x: number; y: 
   return st?.pose ? { m: st.m, ...st.pose } : null;
 }
 
-/** Where the relighting settler's lantern is (world units), or null. */
-export function torchAt(stage: LifeStage): { x: number; y: number; z: number } | null {
-  return states.get(stage)?.torch ?? null;
-}
-/** The relighting settler is still out (rowing back, or ashore): the wheel waits for him. */
-export function rowerOut(stage: LifeStage): boolean {
-  return (states.get(stage)?.errand ?? null) !== null;
-}
 /** The repair as drawn (for tests and the shell's camera): seconds into it, or null. */
 export function repairing(stage: LifeStage): number | null {
   const r = states.get(stage)?.repair ?? null;
@@ -257,8 +245,7 @@ function release(st: State): void {
   st.strokes = [];
   st.hands = [];
   st.helmsman = st.rower = null;
-  st.errand = null;
-  st.drawn = st.torch = null;
+  st.drawn = null;
 }
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -718,8 +705,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (The wheel and relight bubbles over her masthead, without the swell: they follow her, never her bob or heel.)
   const still = mulInto(st.m3, fly(x, SEA_Y - 0.03, z, yaw, 0, 0, 1, STEADY), place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   st.drawn = { x: still[12]!, y: still[13]! + 0.5, z: still[14]! };
-  // The helmsman at the tiller while she is sailed, comes in, is launched or waits for a rower.
-  const aboard = v.helm || v.launching || v.mooring !== null || v.relighting !== null || st.errand !== null;
+  // The helmsman at the tiller while she is sailed, comes in, or is launched.
+  const aboard = v.helm || v.launching || v.mooring !== null;
   if (aboard && st.helmsman) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     st.helmsman.at({ x: x + s * RIG.seat.z, y: y + RIG.seat.y + swell.heave * 0.2, z: z + c * RIG.seat.z }, yaw);
@@ -837,7 +824,7 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = {
       stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
-      set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null, torch: null,
+      set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, drawn: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
     states.set(ctx.stage, st);

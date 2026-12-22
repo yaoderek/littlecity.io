@@ -13,8 +13,11 @@
 //                The same marks are handed to the view (`marks()`, src/app/main.ts gives them to
 //                `view.setMist({ …, marks })`) for the map's own renderer to draw when it does
 //   its card     tapping a find in the town or its mark: one small card, the welcome card's style, beside
-//                it: its name, one line, and what can be done ("Sail there", "Salvage", "Relight: 900
-//                gold", "Mend"); nothing else
+//                it: its name, one line, and what can be done ("Sail there", "Salvage", "Light it", "Mend");
+//                nothing else. A light's says what holds it, or, lit, shows the power it gives; with the Fallen
+//                Tower lit, a lit light's button is "Travel here"
+//   the lights   on the map (Lighthouses 10): over the renderer's small towers each lit one glows, a line of
+//                light joins the lit ones, the goal is ringed, and by the Great one stands "3 of 6"
 //
 // The town's side (drawing, bubbles, the builders) is src/life/lights/finds; this file
 // gives it the `FindsHost` (`useFinds`) built from what the shell hands the interface.
@@ -23,19 +26,21 @@ import type { Vec3 } from '@/core/mat4';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
 import { findBubbles, findDrawn, findTop, tapBubble } from '@/life/lights/finds/finds.system';
-import { lighthouseName } from '@/life/lights/lighthouses/chain';
-import { CHART, chainMarks, greatSvg, ringSvg, SWORDS, type ChainMark } from '@/life/lights/lighthouses/chart';
+import { heldWords, lighthouseName } from '@/life/lights/lighthouses/chain';
+import chainLines from '@/life/lights/lighthouses/chain.lines';
+import { CHART, lampSvg, lightLines, lightMarks, linePath, ringSvg, type LightMark, watchedFoes } from '@/life/lights/lighthouses/chart';
+import { powerOfLight } from '@/empire/lights/lighthouses/powers';
+import { powerSvg } from '@/life/lights/lighthouses/powers.art';
+import powerLines from '@/life/lights/lighthouses/powers.lines';
 import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFinds, type Find, type FindMark, type FindsHost, type MarkKind } from '@/life/lights/finds/finds';
 import { seaOf } from '@/life/lights/sea/show';
-import { besideMark, labelChoice, publishLabels, RANK, seenNear, type Box, type LabelAsk } from '@/render/maplabels';
+import { besideMark, labelChoice, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { holdAudio } from '@/life/sound/context';
 import { strike } from '@/life/sound/synth';
 import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
 import { el, iconButton } from '../dom';
 import { MAP_MARK_EVENT } from '../nav';
 import type { Empire } from './api';
-import { COIN } from './count';
-import { goldText } from './words';
 import '@/life/lights/sea/sea.css';
 import './finds.css';
 
@@ -75,7 +80,7 @@ export interface FindsUi {
   /** Opens a find's card (a tap in the town or on its mark). */
   open(id: string): void;
   close(): boolean;
-  debug(): { card: string | null; names: string[]; pins: number; chain?: { id: string; role: 'next' | 'far' | null; great: boolean; gold: number | null }[] };
+  debug(): { card: string | null; names: string[]; pins: number; lights: LightMark[] };
   dispose(): void;
 }
 
@@ -102,32 +107,7 @@ export function findName(f: Find, done: boolean, chain?: Pick<Empire, 'lighthous
   }
 }
 
-/**
- * (Lighthouses 07b) A lighthouse whose guard has its own words (its folder's `<name>.guarded` line, said by its tag at
- * sea too), by its number in the chain. While that guard holds, its card says them in place of its price.
- */
-// (Lighthouses 09) The Sealed Light's words name the Big One's price now (`{gold}`: the powers' own, dearer for each bought).
-const GUARD_WORDS: Readonly<Record<number, string>> = { 4: 'wreckers-rock.guarded', 9: 'sealed-light.guarded' };
-
-/** The guard's words while this lighthouse is guarded and its guard has words, else null (the card offers its price). */
-export function guardedWords(empire: (Pick<Empire, 'lighthouses' | 'relightBlock'> & Partial<Pick<Empire, 'powers'>>) | null | undefined, id: string): string | null {
-  let n: number | undefined, block: string | null, gold: number;
-  try {
-    n = empire?.lighthouses?.().find((l) => l.id === id)?.n;
-    block = n === undefined ? null : (empire?.relightBlock?.(id) ?? null);
-    gold = empire?.powers?.().find((p) => p.power === 'big-one')?.price ?? 0;
-  } catch {
-    return null;
-  }
-  // (World 04) The Great one sleeps till every other light burns: its one line says so.
-  if (n === 11 && block === 'asleep') return t('chain.great-locked');
-  const key = n === undefined ? undefined : GUARD_WORDS[n];
-  if (block !== 'guarded' || !key) return null;
-  const said = t(key, { gold: goldText(gold) });
-  return said === key ? null : said;
-}
-
-/** The one line under a find's name. */
+/** The one line under a find's name. *//** The one line under a find's name. */
 export function findLine(f: Find, done: boolean): string {
   switch (f.kind) {
     case 'wreck':
@@ -218,7 +198,7 @@ export function createFindsUi(o: {
   const names = el('div', { class: 'lc-unlocks lc-find-names' });
   const pins = el('div', { class: 'lc-find-pins', attrs: { 'data-ui': 'find-pins' } });
   const pills = el('div', { class: 'lc-find-pills' });
-  // (Lighthouses 04: the chain's own ink over the map's towers: the rings, their gold, the Great one.)
+  // (Lighthouses 10: the lights' own ink over the map's towers: the line of light, the glows, the goal's ring, the count.)
   const chain = el('div', { class: 'lc-chain-marks', attrs: { 'data-ui': 'chain-marks' } });
   hide(chain, true);
   root.append(chain, pins, pills, names);
@@ -346,46 +326,50 @@ export function createFindsUi(o: {
     const s = rules.status(f.id);
     const boat = host.boat();
     const mist = host.mist(f.x, f.z);
-    const price = rules.relightPrice(f.id);
     const by = !!boat && near(boat, f, BY_BOAT);
-    const guard = f.kind === 'beacon' && !s.done ? guardedWords(e, f.id) : null;
-    const key = `${f.id}|${s.done}|${mist >= 2}|${by}|${!!boat}|${price}|${Math.floor(e.gold >= price ? 1 : 0)}|${guard ?? ''}`;
+    const beacon = f.kind === 'beacon';
+    const held = beacon && !s.done ? heldWords(e, f.id) : null;
+    const power = beacon ? powerOfLight(f.id) : null;
+    const travel = beacon && s.done && !by && e.lightPower('travel') !== null ? (seaOf(o.stage)?.travel?.(f.id, false) ?? null) : null;
+    const key = `${f.id}|${s.done}|${mist >= 2}|${by}|${!!boat}|${held ?? ''}|${travel ?? ''}`;
     if (key === cardKey) return;
     cardKey = key;
     title.textContent = findName(f, s.done, e);
     card.setAttribute('data-find', f.id);
-    const rows: HTMLElement[] = [el('p', { text: findLine(f, s.done) })];
-    // (Guarded: no price and no Relight while the guard holds; its words instead.)
-    const acts = actionsOf(f, s, mist, boat, price, !!host.sail).filter((a) => !guard || a.kind !== 'relight');
-    if (guard) rows.push(el('p', { class: 'lc-find-hint', attrs: { 'data-ui': 'find-guarded' }, text: guard }));
+    const rows: HTMLElement[] = [];
+    if (power && (s.done || power.power !== 'dawn')) {
+      // What it gives: its picture and its few words (dim until it is lit).
+      const art = el('span', { class: 'lc-light-power-art' });
+      art.innerHTML = powerSvg(power.power, 44);
+      rows.push(el('div', { class: `lc-light-power${s.done ? '' : ' lc-light-power-dark'}`, attrs: { 'data-ui': 'light-power', 'data-power': power.power } }, [art, el('span', { text: powerLines.line(`power.${power.power}`) })]));
+    } else rows.push(el('p', { text: findLine(f, s.done) }));
+    if (held) rows.push(el('p', { class: 'lc-find-hint', attrs: { 'data-ui': 'find-guarded' }, text: held }));
     if (f.kind === 'ruin' && !s.done && mist < 2) rows.push(el('p', { class: 'lc-find-hint', text: t('Bring a light near to mend it.') }));
-    if (acts.length) {
-      const row = el('div', { class: 'lc-find-acts' });
-      for (const a of acts) {
-        const label = a.kind === 'sail' ? t('Sail there') : a.kind === 'salvage' ? (f.kind === 'fragment' ? t('Pick it up') : t('Salvage')) : a.kind === 'mend' ? t('Mend') : t('Relight: {gold} gold', { gold: goldText(a.price) });
-        const ready = a.kind !== 'relight' || by;
-        const b = el('button', { class: `lc-text-btn${a.kind === 'sail' && acts.length > 1 ? '' : ' lc-primary'}`, text: label, attrs: { type: 'button', 'data-act': a.kind, ...(ready ? {} : { 'aria-disabled': 'true' }) } });
-        b.addEventListener('click', (ev) => act(f, a.kind, ev));
-        row.append(b);
-      }
-      rows.push(row);
-      if (acts.some((a) => a.kind === 'relight') && !by) rows.push(el('p', { class: 'lc-find-hint', text: t('Sail the boat beside it to relight it.') }));
+    const acts = actionsOf(f, s, mist, boat, held === null, !!host.sail);
+    const row = el('div', { class: 'lc-find-acts' });
+    for (const a of acts) {
+      const label = a.kind === 'sail' ? t('Sail there') : a.kind === 'salvage' ? (f.kind === 'fragment' ? t('Pick it up') : t('Salvage')) : a.kind === 'mend' ? t('Mend') : chainLines.line('chain.light');
+      const b = el('button', { class: `lc-text-btn${a.kind === 'sail' && acts.length > 1 ? '' : ' lc-primary'}`, text: label, attrs: { type: 'button', 'data-act': a.kind } });
+      b.addEventListener('click', () => act(f, a.kind));
+      row.append(b);
     }
+    if (travel) {
+      const b = el('button', { class: 'lc-text-btn lc-primary', text: chainLines.line(travel === 'fight' ? 'chain.travel-fight' : 'chain.travel'), attrs: { type: 'button', 'data-act': 'travel', ...(travel === 'fight' ? { disabled: '' } : {}) } });
+      b.addEventListener('click', () => {
+        if (seaOf(o.stage)?.travel?.(f.id, true) === 'ok') api.close();
+      });
+      row.append(b);
+    }
+    if (row.childElementCount) rows.push(row);
     body.replaceChildren(...rows);
   };
-  const act = (f: Find, kind: string, ev: MouseEvent): void => {
-    if (kind === 'sail') {
-      host.sail?.(f);
-      api.close();
-    } else if (kind === 'salvage' || kind === 'mend') {
-      if (tapBubble(o.stage, f.id)) api.close();
-    } else if (kind === 'relight') {
-      const boat = host.boat();
-      if (!boat || !near(boat, f, BY_BOAT)) return o.say(t('Sail the boat beside it to relight it.'), ev.clientX, ev.clientY);
-      if (e.gold < rules.relightPrice(f.id)) return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
-      // The rules light it and say so (`relit`): the shell adds its light, the town lights its fire.
-      if (rules.relight(f.id)) api.close();
-    }
+  const act = (f: Find, kind: string): void => {
+    if (kind === 'sail') host.sail?.(f);
+    else if (kind === 'relight') {
+      // The rules light it and say so (`relit`): the town lights its lamp.
+      if (!e.relight(f.id)) return;
+    } else if (!tapBubble(o.stage, f.id)) return;
+    api.close();
   };
   /** The card stands beside the find on the screen, kept on the screen. */
   const placeCard = (f: Find): void => {
@@ -416,80 +400,95 @@ export function createFindsUi(o: {
     }
   };
 
-  // ── the chain on the map: the next one ringed with its gold, the far one thinly, the Great one larger ──
-  let chainKey = '';
-  let chainList: ChainMark[] = [];
-  /** The lighthouses whose name is written here beside their ring (the map's renderer leaves theirs out). */
-  let named = new Set<string>();
-  let chainIn = 0;
-  const chainNodes = new Map<string, HTMLElement>();
-  /** (World 16) Columns round a lighthouse a fort holds within which explored ground finds it. */
-  const FORT_FOUND = 10;
-  /** Each ringed lighthouse's label: its size once measured, its place as last laid. */
-  const chainLabels = new Map<string, { el: HTMLElement; w: number; h: number; shown: string }>();
-  const readChain = (): void => {
+  // ── the lights on the map: the line of light, the lit ones' glow, the goal's ring, the Great one's count ──
+  let lightsKey = '';
+  let lights: LightMark[] = [];
+  let lightsIn = 0;
+  const NS = 'http://www.w3.org/2000/svg';
+  const lineSvg = document.createElementNS(NS, 'svg');
+  lineSvg.setAttribute('class', 'lc-chain-line');
+  const lineWide = document.createElementNS(NS, 'path');
+  lineWide.setAttribute('class', 'lc-chain-line-wide');
+  const lineCore = document.createElementNS(NS, 'path');
+  lineCore.setAttribute('class', 'lc-chain-line-core');
+  lineSvg.append(lineWide, lineCore);
+  chain.append(lineSvg);
+  let lineWas = '';
+  const lightNodes = new Map<string, HTMLElement>();
+  /** The enemy ships Wreckers' Rock's light shows: a red dot each. */
+  const foeDots: HTMLElement[] = [];
+  const drawFoes = (): void => {
+    const her = seaOf(o.stage)?.voyage.boat;
+    const list = her ? watchedFoes(e, her) : [];
+    while (foeDots.length < list.length) foeDots.push(chain.appendChild(el('i', { class: 'lc-chain-foe', attrs: { 'data-ui': 'chain-foe' } })));
+    foeDots.forEach((dot, i) => {
+      const f = list[i];
+      dot.hidden = !f;
+      if (!f) return;
+      const [x, y] = o.worldToScreen([f.x, 0, f.z]);
+      dot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    });
+  };
+  /** Each one's name (and by the Great one "3 of 6"): its size once measured, its place as last laid. */
+  const lightNames = new Map<string, { el: HTMLElement; w: number; h: number; shown: string }>();
+  const boxOf = (svg: string, up: number, r: number): string => svg.replace('<svg ', `<svg style="left:${-r}px;top:${-(up + r)}px" `);
+  const readLights = (): void => {
     const marked = new Set(marksOf(host).map((m) => m.id));
-    // (World 16) A lighthouse a fort holds is no find: ringed only once she has explored round it (the beam pointing at
-    // it out in the mist is no finding: the Red Sails' Star Fortress was ringed from the start).
-    const seen = seaOf(o.stage)?.seen;
-    chainList = chainMarks(e, (id) => marked.has(id)).filter((m) => !m.fort || (!!seen && seenNear((x, z) => seen(x, z), m.x, m.z, FORT_FOUND)));
-    named = new Set(chainList.filter((m) => m.role && !m.fort).map((m) => m.id));
-    const key = chainList.map((m) => `${m.id}:${m.role}:${m.lit ? 1 : 0}:${m.gold}:${m.name}`).join('|');
-    if (key === chainKey) return;
-    chainKey = key;
-    for (const n of chainNodes.values()) n.remove();
-    chainNodes.clear();
-    chainLabels.clear();
-    for (const m of chainList) {
-      const n = el('div', { class: `lc-chain-mark${m.role ? ` lc-chain-${m.role}` : ''}${m.great ? ' lc-chain-is-great' : ''}`, attrs: { 'data-ui': 'chain-mark', 'data-find': m.id, 'data-role': m.role ?? 'great' } });
-      const g = CHART.great;
-      const up = m.great ? g.up : CHART.ring.up, r = m.great ? g.r : CHART.ring.r;
-      let html = '';
-      if (m.role) html += ringSvg(m.role, r).replace('<svg ', `<svg style="left:${-(r + 5)}px;top:${-(up + r + 5)}px" `);
-      if (m.great) html += greatSvg(m.lit).replace('<svg ', `<svg style="left:${-g.footX}px;top:${-g.footY}px" `);
-      // Its name and, under it, what it takes: its own gold, or crossed swords for one a fort holds (whose name is the fort's own mark's).
-      if (m.role) {
-        const what = m.fort ? SWORDS : `${COIN}<span>${goldText(m.gold ?? 0)}</span>`;
-        html += `<span class="lc-chain-label" style="left:${r + CHART.gap}px;top:${-up}px">${m.fort ? '' : `<span class="lc-chain-name"></span>`}<span class="lc-chain-gold">${what}</span></span>`;
-      }
-      n.innerHTML = html;
-      const name = n.querySelector('.lc-chain-name');
-      if (name) name.textContent = m.name;
-      chain.append(n);
-      chainNodes.set(m.id, n);
-      const lab = n.querySelector<HTMLElement>('.lc-chain-label');
-      if (lab) chainLabels.set(m.id, { el: lab, w: 0, h: 0, shown: '' });
+    lights = lightMarks(e, (id) => marked.has(id));
+    const n = e.lightsLit();
+    const key = `${lights.map((m) => `${m.id}:${m.lit ? 1 : 0}${m.goal ? 'g' : ''}`).join('|')}|${n.lit}`;
+    if (key === lightsKey) return;
+    lightsKey = key;
+    for (const node of lightNodes.values()) node.remove();
+    lightNodes.clear();
+    lightNames.clear();
+    for (const m of lights) {
+      const node = el('div', { class: 'lc-chain-mark', attrs: { 'data-ui': 'chain-mark', 'data-find': m.id, 'data-lit': m.lit ? '1' : '0', ...(m.goal ? { 'data-goal': '1' } : {}) } });
+      const k = m.great ? CHART.great : 1;
+      node.innerHTML = `${m.goal ? boxOf(ringSvg(), CHART.ring.up, CHART.ring.r + 5) : ''}${boxOf(lampSvg(m, n), CHART.foot * (k - 1) + CHART.glow.up * k, CHART.glow.r * k)}`;
+      const lab = el('span', { class: 'lc-chain-label' }, [
+        el('span', { text: m.name }),
+        ...(m.great && !m.lit ? [el('span', { class: 'lc-chain-count', attrs: { 'data-ui': 'chain-count' }, text: chainLines.line('chain.count', { lit: Math.min(n.lit, n.need), need: n.need }) })] : []),
+      ]);
+      node.append(lab);
+      lightNames.set(m.id, { el: lab, w: 0, h: 0, shown: '' });
+      chain.append(node);
+      lightNodes.set(m.id, node);
     }
   };
-  const drawChain = (): void => {
-    // (World 16) Its name and gold laid with the map's other names (src/render/maplabels.ts): beside the ring, never
-    // over another name or a mark; the ring itself is a mark no name covers.
+  const drawLights = (): void => {
     const asks: LabelAsk[] = [], boxes: Box[] = [];
-    for (const m of chainList) {
-      const [x, y] = o.worldToScreen([m.x + 0.5, 0, m.z + 0.5]);
-      chainNodes.get(m.id)!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      const g = CHART.great;
-      const up = m.great ? g.up : CHART.ring.up, r = m.great ? g.r : CHART.ring.r;
-      const ring: Box = { x: x - r, y: y - up - r, w: r * 2, h: r * 2 };
-      if (m.role) boxes.push(ring);
-      if (m.great) boxes.push({ x: x - g.footX, y: y - g.footY, w: g.w, h: g.h });
-      const lab = chainLabels.get(m.id);
-      if (!lab) continue;
+    const at = (m: { x: number; z: number }): readonly [number, number] => o.worldToScreen([m.x + 0.5, 0, m.z + 0.5]);
+    const home = seaOf(o.stage)?.voyage.berth ?? null;
+    const d = lightLines(home, lights).map((l) => linePath(at(l.from), at(l.to), CHART.glow.up)).join('');
+    if (d !== lineWas) {
+      lineWas = d;
+      lineWide.setAttribute('d', d);
+      lineCore.setAttribute('d', d);
+    }
+    for (const m of lights) {
+      const [x, y] = at(m);
+      lightNodes.get(m.id)!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      const { up, r } = CHART.ring, k = m.great ? CHART.great : 1;
+      const tall = (CHART.glow.up + 9) * k + CHART.foot, wide = m.great ? 36 : 8;
+      const box: Box = m.goal && !m.great ? { x: x - r, y: y - up - r, w: r * 2, h: r * 2 } : { x: x - wide, y: y + CHART.foot - tall, w: wide * 2, h: tall };
+      boxes.push(box);
+      const lab = lightNames.get(m.id)!;
       if (lab.w === 0) {
         lab.w = lab.el.offsetWidth;
         lab.h = lab.el.offsetHeight;
         if (lab.w === 0) continue;
       }
-      const at = besideMark(ring, lab.w, lab.h, CHART.gap - 2);
-      asks.push({ id: `chain:${m.id}`, rank: RANK.wonder, at });
-      const k = labelChoice(`chain:${m.id}`);
-      const b = k === undefined ? null : at[k];
+      // (World 16) Laid with the map's other names (src/render/maplabels.ts): beside it, never over another.
+      const spots = besideMark(box, lab.w, lab.h, 2);
+      asks.push({ id: `chain:${m.id}`, rank: RANK.wonder, at: spots });
+      const choice = labelChoice(`chain:${m.id}`);
+      const b = choice === undefined ? null : spots[choice];
       const shown = b ? `${(b.x - x).toFixed(0)},${(b.y - y).toFixed(0)}` : '';
       if (shown === lab.shown) continue;
       lab.shown = shown;
       lab.el.style.visibility = b ? '' : 'hidden';
       if (b) {
-        lab.el.style.transform = 'none';
         lab.el.style.left = `${(b.x - x).toFixed(0)}px`;
         lab.el.style.top = `${(b.y - y).toFixed(0)}px`;
       }
@@ -503,14 +502,17 @@ export function createFindsUi(o: {
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      // The chain's marks: read a few times a second (and as the map opens), placed every frame on the map.
-      if ((chainIn -= dt) <= 0 || (map && chain.hidden)) {
-        chainIn = 0.3;
-        readChain();
+      // The lights' marks: read a few times a second while the map shows (and as it opens), placed every frame.
+      if (map && ((lightsIn -= dt) <= 0 || chain.hidden)) {
+        lightsIn = 0.3;
+        readLights();
       }
       if (!map && !chain.hidden) publishLabels('chain', [], []);
       hide(chain, !map);
-      if (map) drawChain();
+      if (map) {
+        drawLights();
+        drawFoes();
+      }
       // Names, beside their finds, for three seconds, one at a time.
       nextName(dt);
       for (let i = writing.length - 1; i >= 0; i--) {
@@ -550,8 +552,15 @@ export function createFindsUi(o: {
     },
     marks() {
       // (Look, art-2 fix 1: with its name, written beside its mark, and whether it is done.)
-      // (Lighthouses 04: a ringed lighthouse's name is written beside its ring, not under it by the map's renderer.)
-      const list2 = marksOf(host).map((m) => ({ ...m, name: named.has(m.id) ? '' : findName(byId(m.id)!, m.kind === 'beacon-lit', e), done: rules.status(m.id).done }));
+      // (Lighthouses 10: with the goal's light, and the Great one once a wonder is lit, found or not.)
+      // Never one that is no goal and dark: a town's mole lights itself as it joins.
+      const idle = new Set(e.lighthouses().filter((l) => l.step === null && l.state !== 'lit').map((l) => l.id));
+      const found = marksOf(host).filter((m) => !idle.has(m.id));
+      // Their names are written with their towers (`drawLights`), not by the map's renderer.
+      const all = lightMarks(e, (id) => found.some((f) => f.id === id));
+      const marked = new Set(all.map((m) => m.id));
+      const more = all.filter((m) => byId(m.id) && !found.some((f) => f.id === m.id));
+      const list2 = [...found, ...more.map((m) => ({ id: m.id, x: m.x, z: m.z, kind: m.lit ? ('beacon-lit' as const) : ('beacon' as const) }))].map((m) => ({ ...m, name: marked.has(m.id) ? '' : findName(byId(m.id)!, m.kind === 'beacon-lit', e), done: rules.status(m.id).done }));
       return { key: list2.map((m) => `${m.id}:${m.kind}:${m.done ? 1 : 0}:${m.name ? 1 : 0}`).join('|'), list: list2 };
     },
     open(id) {
@@ -569,7 +578,7 @@ export function createFindsUi(o: {
       hide(card, true);
       return true;
     },
-    debug: () => ({ card: open, names: writing.map((w) => w.id), pins: pinNodes.size, chain: chainList.map((m) => ({ id: m.id, role: m.role, great: m.great, gold: m.gold })) }),
+    debug: () => ({ card: open, names: writing.map((w) => w.id), pins: pinNodes.size, lights }),
     dispose() {
       for (const off of offs) off();
       if (opener === api.open) opener = null;

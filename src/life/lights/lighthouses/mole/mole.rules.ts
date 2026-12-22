@@ -1,22 +1,14 @@
-// The Mole Light, number 5 of the chain (docs/studio/areas/lighthouses.md, "The ten"): a light on a survivor town's
-// harbour mole (src/world/big/lighthouses.ts puts it there: the farther of the second and third towns). The town
-// holds it: relit for its gold, the town joins the empire, for no gold (the neighbours' rules' `joinTown`): her
-// banner comes down, your Flag's colours go up, her light is yours. (Slice 03: her want, carried to her first, is cut.)
+// The Mole Light (docs/studio/areas/lighthouses.md): a light on a survivor town's harbour mole
+// (src/world/big/lighthouses.ts puts it there: the farther of the second and third towns). No goal of hers and nothing
+// to do at it: the town keeps it dark, and lights it by itself as she joins the empire.
 //
-// Its hold on her (the neighbours' rules' `holdTown`): she is never asked to join for gold. No guard.
-// The chain does the rest (src/empire/lights/lighthouses/claim.ts): its place, its state, its gold (CHAIN.gold),
-// the gift called once. Nothing is carried out to it.
-//
-// Its bag (`state.content.mole`) holds nothing: the chain and the neighbours' bag keep everything that is saved.
+// Its bag (`state.content.mole`) holds nothing: the lights and the neighbours' bag keep everything that is saved.
 
 import type { LighthousePlace, Town } from '@/empire/lights-api';
-import { CHAIN } from '@/empire/lights/lighthouses/tuning';
 import type { LighthouseHandle } from '@/empire/lights/lighthouses/claim';
-import { holdTown, joinTown } from '@/empire/lights/neighbours/rules';
+import { MOLE } from '@/empire/lights/lighthouses/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 
-/** Its number in the chain. */
-export const N = 5;
 /** The town whose mole it stands on: of the towns after the first, the one nearest it (null: no place, or none). */
 export function moleTownOf(place: Pick<LighthousePlace, 'x' | 'z'> | null, towns: readonly Town[]): Town | null {
   if (!place) return null;
@@ -31,40 +23,19 @@ export function moleTownOf(place: Pick<LighthousePlace, 'x' | 'z'> | null, towns
   return best;
 }
 
-export interface Mole extends LighthouseHandle {
-  /** The town it holds (null: none placed). */
-  town(): { id: string; name: string } | null;
-}
-
-export default defineRules<object, Mole>({
+export default defineRules<object, LighthouseHandle>({
   name: 'mole',
   read: () => ({}),
   install({ ctx }) {
-    const town = (): ReturnType<Mole['town']> => {
-      const t = moleTownOf(me.place, ctx.townList);
-      return t ? { id: t.id, name: t.name } : null;
-    };
-    const me = ctx.claimLighthouse({
-      n: N,
-      name: 'mole',
-      gold: CHAIN.gold[N - 1]!,
-      gift: () => {
-        const t = town();
-        if (t) joinTown(ctx, t.id);
-      },
-    });
-    holdTown(ctx, () => {
-      const t = town();
-      return t && !ctx.townOf(t.id).joined && me.state() !== 'lit' ? { town: t.id } : null;
-    });
+    // (Never won by hand: E is never offered at it.)
+    const me = ctx.claimLighthouse({ n: MOLE, name: 'mole', won: () => false });
     return {
-      api: {
-        get place() {
-          return me.place;
-        },
-        state: () => me.state(),
-        begin: () => me.begin(),
-        town,
+      api: me,
+      tick() {
+        if (me.state() === 'lit') return false;
+        const place = me.place;
+        const town = moleTownOf(place, ctx.townList);
+        return !!place && !!town && ctx.townOf(town.id).joined === true && ctx.lightUp(place.id) !== null;
       },
     };
   },
