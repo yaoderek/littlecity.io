@@ -15,7 +15,8 @@
 //   distToPlaza steps (4-way) from each column to the nearest plaza cell:
 //               the shop rule's sense of the town centre.
 
-import { columnIndex, keyX, keyZ, neighbor, NO_CELL, SIZE_X, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
+import { columnIndex, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { BoxTable } from '@/resolve/facts/box-table';
 import { defineFact } from '@/resolve/facts/api';
 import { columnDistance, type ColumnDistance } from '@/resolve/facts/lib';
 import { plazas } from '@/resolve/facts/plazas.fact';
@@ -81,9 +82,9 @@ export const arrivals = defineFact<readonly Arrival[]>('arrivals', (f) => {
 
 /** Steps from each column to the nearest plaza cell (any level). */
 export const distToPlaza = defineFact<ColumnDistance>('distToPlaza', (f) => {
-  const has = new Uint8Array(SIZE_X * SIZE_Z);
-  for (const p of plazas(f).list) for (const c of p.cells) has[columnIndex(keyX(c), keyZ(c))] = 1;
-  return columnDistance((x, z) => has[columnIndex(x, z)] === 1);
+  const has = new BoxTable();
+  for (const p of plazas(f).list) for (const c of p.cells) has.set(keyX(c), keyZ(c), 1);
+  return columnDistance((x, z) => has.get(x, z) === 1);
 });
 
 /** Whether a column of the cells is within `r` (Chebyshev) of (x, z). */

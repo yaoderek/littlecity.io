@@ -10,7 +10,8 @@
 // on that square, the rings centre on the fountain if a 5 × 5 or more of
 // plaza fits round it, and the square has no motif if none does (FX-08).
 
-import { columnIndex, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import { key, keyX, keyY, keyZ, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import { BoxTable } from '@/resolve/facts/box-table';
 import { defineRule, type Candidate } from '@/resolve/engine/api';
 import { FLOOR } from '@/style/ground';
 
@@ -19,15 +20,14 @@ export function largestSquareAt(cells: readonly CellKey[]): { x: number; y: numb
   let best = { x: 0, y: 0, z: 0, size: 0 };
   const levels = [...new Set(cells.map(keyY))].sort((a, b) => a - b);
   for (const y of levels) {
-    const has = new Uint8Array(SIZE_X * SIZE_Z);
-    for (const c of cells) if (keyY(c) === y) has[columnIndex(keyX(c), keyZ(c))] = 1;
-    const dp = new Uint8Array(SIZE_X * SIZE_Z);
+    const has = new BoxTable();
+    for (const c of cells) if (keyY(c) === y) has.set(keyX(c), keyZ(c), 1);
+    const dp = new BoxTable();
     for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
       for (let x = SCAN_X0; x < SCAN_X1; x++) {
-        const i = columnIndex(x, z);
-        if (!has[i]) continue;
-        const v = x > 0 && z > 0 ? 1 + Math.min(dp[i - 1]!, dp[i - SIZE_X]!, dp[i - 1 - SIZE_X]!) : 1;
-        dp[i] = v;
+        if (!has.get(x, z)) continue;
+        const v = 1 + Math.min(dp.get(x - 1, z), dp.get(x, z - 1), dp.get(x - 1, z - 1));
+        dp.set(x, z, v);
         if (v > best.size) best = { x: x - v + 1, y, z: z - v + 1, size: v };
       }
     }

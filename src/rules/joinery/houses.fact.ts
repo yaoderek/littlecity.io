@@ -1,15 +1,16 @@
 // Facts the house rules share (Houses owner). Read-only views of the shape
 // base, so roles and joinery rules may use them.
 
-import { above, below, columnIndex, keyX, keyY, keyZ, neighbor, NO_CELL, SIZE_X, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
+import { above, below, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { BoxTable } from '@/resolve/facts/box-table';
 import { defineFact } from '@/resolve/facts/api';
 import { columnDistance, inTerrain, solid, type ColumnDistance } from '@/resolve/facts/lib';
 
 /** Steps to the nearest column holding a dock block (R-H07: a fish shop needs one within 6). */
 export const distToDock = defineFact<ColumnDistance>('distToDock', (f) => {
-  const has = new Uint8Array(SIZE_X * SIZE_Z);
-  for (const [c, k] of f.kinds) if (k === 'dock') has[columnIndex(keyX(c), keyZ(c))] = 1;
-  return columnDistance((x, z) => has[columnIndex(x, z)] === 1);
+  const has = new BoxTable();
+  for (const [c, k] of f.kinds) if (k === 'dock') has.set(keyX(c), keyZ(c), 1);
+  return columnDistance((x, z) => has.get(x, z) === 1);
 });
 
 /** What a storey's floor level meets right outside one side of a cell. */

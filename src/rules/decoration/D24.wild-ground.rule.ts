@@ -26,6 +26,7 @@ import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey,
 import { rand } from '@/core/rand';
 import { MAT } from '@/core/world';
 import { defineRule, slot, type Candidate } from '@/resolve/engine/api';
+import { BoxTable } from '@/resolve/facts/box-table';
 import { distToFloor, distToStructure } from '@/resolve/facts/distance.fact';
 import { wildGrass } from '@/resolve/facts/grass.fact';
 import { leftovers } from '@/resolve/facts/leftovers.fact';
@@ -115,13 +116,13 @@ export default defineRule<Wild>({
     const claimed = facts.shape.claims;
     const water = shelteredWater(facts);
     // The sea: water joined to the map's edge (a district's, in one world: the scan box). Everything else is a pond.
-    const sea = new Uint8Array(SIZE_X * SIZE_Z);
+    const sea = new BoxTable();
     const stack: number[] = [];
     const wet = (x: number, z: number): boolean => t.height[columnIndex(x, z)] === 0;
     for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
       for (let x = SCAN_X0; x < SCAN_X1; x++) {
         if ((x === SCAN_X0 || z === SCAN_Z0 || x === SCAN_X1 - 1 || z === SCAN_Z1 - 1) && wet(x, z)) {
-          sea[columnIndex(x, z)] = 1;
+          sea.set(x, z, 1);
           stack.push(columnIndex(x, z));
         }
       }
@@ -131,13 +132,13 @@ export default defineRule<Wild>({
       const x = i % SIZE_X, z = (i / SIZE_X) | 0;
       for (const [dx, dz] of DIR4) {
         const nx = x + dx!, nz = z + dz!;
-        if (!inScan(nx, nz) || !wet(nx, nz) || sea[columnIndex(nx, nz)]) continue;
-        sea[columnIndex(nx, nz)] = 1;
+        if (!inScan(nx, nz) || !wet(nx, nz) || sea.get(nx, nz)) continue;
+        sea.set(nx, nz, 1);
         stack.push(columnIndex(nx, nz));
       }
     }
     const wetCells: CellKey[] = [];
-    for (let z = Math.max(1, SCAN_Z0); z < Math.min(SIZE_Z - 1, SCAN_Z1); z++) for (let x = Math.max(1, SCAN_X0); x < Math.min(SIZE_X - 1, SCAN_X1); x++) if (wet(x, z) && (!sea[columnIndex(x, z)] || water.has(key(x, 0, z)))) wetCells.push(key(x, 0, z));
+    for (let z = Math.max(1, SCAN_Z0); z < Math.min(SIZE_Z - 1, SCAN_Z1); z++) for (let x = Math.max(1, SCAN_X0); x < Math.min(SIZE_X - 1, SCAN_X1); x++) if (wet(x, z) && (!sea.get(x, z) || water.has(key(x, 0, z)))) wetCells.push(key(x, 0, z));
     for (const c of wetCells) {
       const x = keyX(c), z = keyZ(c);
       if (keyY(c) !== 0) continue;
@@ -146,7 +147,7 @@ export default defineRule<Wild>({
       if (x < 1 || z < 1 || x > SIZE_X - 2 || z > SIZE_Z - 2) continue;
       const banks = DIRS.filter((d) => heightAt(facts, x + DIR4[d]![0], z + DIR4[d]![1]) > 0);
       const sides = banks.length;
-      const pond = !sea[columnIndex(x, z)];
+      const pond = !sea.get(x, z);
       if (!pond && sides < 3) continue;
       let reedPos: CellPos | null = null;
       if (banks.length && lucky(seed, RULE, c, 'reeds', DRESSING.reeds * (sides >= 2 ? 1 : 0.7))) {

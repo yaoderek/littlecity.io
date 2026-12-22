@@ -18,8 +18,9 @@
 // Stability: a cell's answer depends on what stands within FRONTAGE of it
 // and on the out-of-town cells connected to it along its street.
 
-import { keyX, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import { keyX, keyZ, type CellKey } from '@/core/grid';
 import { KINDS } from '@/core/kinds';
+import { BoxTable } from '@/resolve/facts/box-table';
 import { defineFact } from '@/resolve/facts/api';
 import { columnDistance, NONE } from '@/resolve/facts/lib';
 import { streets, type Street } from '@/resolve/facts/streets.fact';
@@ -49,21 +50,20 @@ export interface Countryside {
 }
 
 export const countryside = defineFact<Countryside>('countryside', (f) => {
-  const built = new Uint8Array(SIZE_X * SIZE_Z);
-  const approach = new Uint8Array(SIZE_X * SIZE_Z);
+  const built = new BoxTable();
+  const approach = new BoxTable();
   for (const [cell, kind] of f.kinds) {
-    const i = keyX(cell) + keyZ(cell) * SIZE_X;
-    if ((KINDS[kind]?.building && kind !== 'windmill') || kind === 'stall' || kind === 'fountain') built[i] = 1;
-    else if (kind === 'dock' || kind === 'arch') approach[i] = 1;
+    if ((KINDS[kind]?.building && kind !== 'windmill') || kind === 'stall' || kind === 'fountain') built.set(keyX(cell), keyZ(cell), 1);
+    else if (kind === 'dock' || kind === 'arch') approach.set(keyX(cell), keyZ(cell), 1);
   }
-  for (const [cell, floor] of f.world.floors) if (floor === 'plaza') built[keyX(cell) + keyZ(cell) * SIZE_X] = 1;
+  for (const [cell, floor] of f.world.floors) if (floor === 'plaza') built.set(keyX(cell), keyZ(cell), 1);
   // A village green is the village's square.
-  for (const g of landUse(f).greens) for (const c of g.cells) built[keyX(c) + keyZ(c) * SIZE_X] = 1;
+  for (const g of landUse(f).greens) for (const c of g.cells) built.set(keyX(c), keyZ(c), 1);
   const country = new Set<CellKey>();
   const runs: CountryRun[] = [];
-  if (!built.includes(1)) return { isCountry: () => false, runs, frontage: () => NONE };
-  const near = columnDistance((x, z) => built[x + z * SIZE_X] === 1);
-  const toDock = columnDistance((x, z) => approach[x + z * SIZE_X] === 1);
+  if (!built.any) return { isCountry: () => false, runs, frontage: () => NONE };
+  const near = columnDistance((x, z) => built.get(x, z) === 1);
+  const toDock = columnDistance((x, z) => approach.get(x, z) === 1);
 
   for (const street of streets(f).list) {
     const out = new Set<CellKey>();
