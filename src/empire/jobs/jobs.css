@@ -135,10 +135,30 @@
   .lc-job-hand, .lc-job-pop { animation: none; }
 }
 
-/* A touch screen: the hint stands clear of the stick (bottom left) and the thumb on the right. */
-@media (pointer: coarse) {
+/* (Look 04) A touch screen: the stick is drawn only under the thumb that holds it, and the way out is a round ×. */
+.lc-job-touch, .lc-job-touch * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.lc-job-touch .lc-fly-stick:not(.lc-fly-held) { opacity: 0; }
+.lc-job-touch .lc-fly-stick { transition: opacity 0.12s ease-out; }
+.lc-job-leave.lc-job-leave-touch {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  color: inherit;
+}
+.lc-job-leave-touch svg { width: 26px; height: 26px; display: block; }
+/* A line over the thumbs' buttons: sideways between them, upright above them. */
+@media (pointer: coarse) and (orientation: portrait) {
   .lc-job-hint {
-    bottom: calc(150px + env(safe-area-inset-bottom));
+    bottom: calc(188px + env(safe-area-inset-bottom));
   }
 }
 

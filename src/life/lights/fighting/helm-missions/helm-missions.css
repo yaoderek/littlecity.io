@@ -39,3 +39,21 @@
 .lc-helm-tuck:focus-visible { outline: 2px dashed var(--lc-ink); }
 .lc-helm-missions .lc-logbook-row { grid-template-columns: minmax(0, 1fr); cursor: default; }
 .lc-helm-hint { font-size: 12px; font-weight: 700; line-height: 1.25; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
+
+/* (Look 04) A phone: one line beside the way out (the first mission's name), 44 px to a finger; a tap opens the card. */
+.lc-helm-missions.lc-helm-missions-touch {
+  left: calc(66px + env(safe-area-inset-left));
+  right: auto;
+  top: calc(12px + env(safe-area-inset-top));
+  width: max-content;
+  max-width: calc(100vw - 184px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  box-sizing: border-box;
+}
+.lc-helm-missions-touch.lc-helm-tucked { padding: 0 14px; min-height: 42px; display: flex; align-items: center; border-radius: 21px; }
+.lc-helm-missions-touch.lc-helm-tucked h3 { display: none; }
+.lc-helm-missions-touch.lc-helm-tucked .lc-logbook-list { display: block; min-width: 0; }
+.lc-helm-missions-touch.lc-helm-tucked .lc-logbook-row { display: none; padding: 0; background: none; opacity: 1; }
+.lc-helm-missions-touch.lc-helm-tucked .lc-logbook-row:first-child { display: block; }
+.lc-helm-missions-touch.lc-helm-tucked .lc-helm-hint { display: none; }
+.lc-helm-missions-touch.lc-helm-tucked .lc-logbook-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--lc-ink); }
+.lc-helm-missions-touch .lc-helm-tuck { display: none; }

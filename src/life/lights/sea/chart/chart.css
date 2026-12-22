@@ -22,11 +22,6 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* (A phone: the stick is low on the left; the chart stands low on the right.) */
-.lc-helm-chart.lc-helm-chart-touch {
-  left: auto;
-  right: calc(16px + env(safe-area-inset-right));
-}
 .lc-helm-chart-disc {
   position: relative;
   width: 168px;
@@ -79,4 +74,26 @@
   font-weight: 800;
   line-height: 1;
   z-index: 3;
+}
+
+/* (Look 04) A phone: half the size, top right (the thumbs have the bottom corners), and a tap opens it as the map in the
+   middle of the screen, over everything; the next tap puts it back. */
+.lc-helm-chart.lc-helm-chart-touch {
+  left: auto;
+  bottom: auto;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(10px + env(safe-area-inset-top));
+  padding: 3px;
+  z-index: 3;
+  pointer-events: auto;
+  touch-action: none;
+}
+.lc-helm-chart-touch, .lc-helm-chart-touch .lc-helm-chart-disc, .lc-helm-chart-touch .lc-helm-chart-marks { width: var(--chart, 84px); height: var(--chart, 84px); }
+.lc-helm-chart-touch:not(.lc-helm-chart-open) .lc-helm-chart-n { display: none; }
+.lc-helm-chart.lc-helm-chart-open {
+  right: 50%;
+  top: 50%;
+  translate: 50% -50%;
+  z-index: 9;
+  box-shadow: 0 0 0 100vmax rgba(58, 47, 42, 0.28);
 }

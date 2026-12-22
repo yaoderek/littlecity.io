@@ -5,7 +5,8 @@
 // the fight nearest her first, in full ink, its hint under it. (Neighbours 09) And the town in sight's step (Hail her, ask
 // her to join), placed among them by how far it is from her (at her pier, first). (09b) A row that says when it is done
 // (`isDone`: the next lighthouse's line, lit) is struck through as it leaves, as a town's is. Its title's small button tucks it away to the title alone (as a hint
-// tucks into the Missions); a tap brings it back. With no such row, nothing shows. Nothing here is saved.
+// tucks into the Missions); a tap brings it back. (Look 04) On a phone it is one line beside the way out, the first
+// mission's name alone; a tap opens the card with its hints, the next puts it back; in a fight it is not there. With no such row, nothing shows. Nothing here is saved.
 
 import { defineSystem, type LifeStage } from '@/life/api';
 import { seaOf } from '@/life/lights/sea/show';
@@ -31,13 +32,15 @@ interface State {
 const AT_PIER = 12;
 /** A done line stays struck through this long (ms), as the Missions' ashore (src/ui/lights/logbook.ts). */
 const TICKED_MS = 1800;
+/** (Look 04) A phone: one line, and nothing in a fight. */
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
 const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
 
 function make(st: State, layer: HTMLElement): void {
   const el = document.createElement('div');
-  el.className = 'lc-card lc-missions lc-helm-missions';
+  el.className = `lc-card lc-missions lc-helm-missions${TOUCH ? ' lc-helm-missions-touch' : ''}`;
   el.dataset.ui = 'helm-missions';
   el.setAttribute('role', 'region');
   el.setAttribute('aria-label', lines.line('helm-missions.title'));
@@ -94,7 +97,7 @@ function rowEl(r: TodoLine, rank: number, done = false): HTMLElement {
 export default defineSystem<State>({
   id: 'lights.fighting.helm-missions',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, el: null, list: null, tuck: null, tucked: false, drawn: '', last: [], ticked: [] }),
+  create: (ctx) => ({ stage: ctx.stage, el: null, list: null, tuck: null, tucked: TOUCH, drawn: '', last: [], ticked: [] }),
   update(st) {
     const voyage = seaOf(st.stage)?.voyage;
     const layer = layerOf();
@@ -116,7 +119,11 @@ export default defineSystem<State>({
     // (Not forgotten while the card is put away a moment: the map, a glide.)
     if (rows.length) st.last = rows;
     st.ticked = st.ticked.filter((k) => now - k.at < TICKED_MS && !rows.some((q) => q.id === k.row.id));
-    if ((!rows.length && !st.ticked.length) || !layer) {
+    if ((!rows.length && !st.ticked.length) || !layer || (TOUCH && seaOf(st.stage)?.fighting)) {
+      if (TOUCH && st.el && !st.tucked) {
+        st.tucked = true;
+        paintTuck(st);
+      }
       if (st.el) st.el.hidden = true;
       return;
     }

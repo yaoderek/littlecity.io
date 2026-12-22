@@ -2,6 +2,8 @@
 // input (CDP), so a tap, a held button and a dragged stick arrive as they do from a hand; and the count of the words a
 // player can see.
 
+/* global getComputedStyle, NodeFilter, innerWidth, innerHeight */
+
 /** Touches by finger number: down, move, up, tap, drag (points in CSS pixels). */
 export async function finger(page) {
   const cdp = await page.context().newCDPSession(page);

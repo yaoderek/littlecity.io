@@ -4,9 +4,9 @@
 // own size (MORTAR.radius), in the boat's warm red, not the guns' ink, so the two never read as one. While it loads,
 // its ring fills in clockwise from the far side (one smooth line, not the guns' ticks); loaded, eight short rays
 // point in at a lit centre, the shell's high arc is pencilled from her to it, and a few words under it say how to fire
-// ("Mortar · click"). (Fighting 23) Drawn while the mortar is her chosen weapon (C at the helm); a click fires it
+// ("Mortar · click"; Look 04: none on a phone, whose button says it). (Fighting 23) Drawn while the mortar is her chosen weapon (C at the helm); a click fires it
 // (./mortar.rules.ts `fire`): the ring swells once. Past the reach it is held at the reach; too near, it greys. On a
-// phone nothing is drawn.
+// phone it is drawn while Fire is held.
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
