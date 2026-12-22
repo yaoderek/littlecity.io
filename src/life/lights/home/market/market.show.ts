@@ -1,5 +1,5 @@
-// The market post at her harbour (Home 18): the stall and its scales, drawn once she has bought it, a keeper behind the
-// counter. The beam tips as the price leans (the pan of Blocks goes down as they grow dear), easing as she trades. Put up
+// The market post at her harbour (Home 18): the stall and its scales, drawn once she has bought it, a keeper by it,
+// between counter and scales. The beam tips as the price leans (the pan of Blocks goes down as they grow dear), easing as she trades. Put up
 // with a drop and a soft squash. The card and the tag that offers it: src/ui/lights/works/market-ui.ts. Owner: Home.
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
@@ -75,7 +75,7 @@ export default defineSystem<State>({
       st.pool.draw('beam', beamMesh, compose(translation(cx, cy, cz), rotationZ(tip)));
       for (const s of [-1, 1] as const) st.pool.draw(s < 0 ? 'blocks' : 'gold', () => panMesh(s < 0 ? 'blocks' : 'gold'), translation(cx + s * SCALES.arm * Math.cos(tip), cy + s * SCALES.arm * Math.sin(tip), cz));
       st.keeper ??= new Figure(st.stage, st.seed + 1818, 3);
-      if (t > 1.4) st.keeper.draw(poseOf('stand', st.clock), x - 0.12, y, z - 0.2, 0);
+      if (t > 1.4) st.keeper.draw(poseOf('stand', st.clock), x + 0.36, y, z + 0.52, 0.5);
       else st.keeper.hide();
     } else st.keeper?.hide();
     st.pool.end();

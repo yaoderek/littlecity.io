@@ -7,7 +7,7 @@ import { translation, type Vec3 } from '@/core/mat4';
 import { drawStall } from '@/gen/stall/draw';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
-import { PALETTE, RAMPS } from '@/style/palette';
+import { PALETTE } from '@/style/palette';
 import { cached } from './art';
 import { YARD } from './work-yard';
 
@@ -18,6 +18,8 @@ export const TIP = 0.3;
 
 const ROPE = '#d9c7a0';
 const BRASS = '#d9a63a';
+/** The Blocks in the pan: the brown of the interface's own picture of them, so they are not taken for the gold. */
+const BLOCKS = '#a8713f';
 
 /** What stands still: the stall, the scales' post on its step, a crate of Blocks and a money chest before the counter. */
 export function marketPostMesh(): MeshData {
@@ -63,7 +65,7 @@ export function panMesh(of: 'blocks' | 'gold'): MeshData {
     pan(b);
     const y = -SCALES.drop - 0.005;
     if (of === 'blocks') {
-      b.with({ color: RAMPS.wall[0]!, pattern: PATTERN.none, ink: 'blocks' }, () => {
+      b.with({ color: BLOCKS, pattern: PATTERN.none, ink: 'blocks' }, () => {
         b.box([-0.105, y, -0.05], [-0.005, y + 0.09, 0.05]);
         b.box([0.005, y, -0.05], [0.105, y + 0.09, 0.05]);
         b.box([-0.05, y + 0.093, -0.05], [0.05, y + 0.18, 0.05]);

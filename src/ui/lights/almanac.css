@@ -54,6 +54,9 @@
 .lc-almanac-makes { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 700; font-style: normal; line-height: 1.1; white-space: nowrap; color: color-mix(in srgb, var(--lc-ink) 82%, transparent); }
 .lc-almanac-makes .lc-works-block { width: 13px; height: 13px; flex: none; }
 .lc-almanac-makes .lc-coin { width: 10px; height: 10px; flex: none; }
+/* (Under the small tiles two rates stand side by side: a little smaller, so they never touch.) */
+.lc-almanac-small .lc-almanac-makes { font-size: 10px; gap: 2px; letter-spacing: -0.1px; }
+.lc-almanac-small .lc-almanac-makes .lc-coin { width: 8px; height: 8px; }
 /* Offered and not yet found: the same drawing in pencil alone, its name in pencil too. */
 .lc-almanac-unfound .lc-recipe-drawing { filter: url(#lc-almanac-pencil); }
 .lc-almanac-unfound { color: color-mix(in srgb, var(--lc-ink) 62%, transparent); font-style: italic; }

@@ -210,7 +210,10 @@ export function createWorksUi(o: {
     if (a.right < b.left + 8 || a.left > b.right - 8) return hide(tip);
     const w = tip.offsetWidth;
     const x = Math.min(Math.max(4, a.left - b.left + a.width / 2 - w / 2), Math.max(4, b.width - w - 4));
-    const to = `translate(${x.toFixed(0)}px, ${(a.top - b.top - tip.offsetHeight - 6).toFixed(0)}px)`;
+    // (A picked tile's name stands over it: what it makes goes over the name.)
+    const name = n.querySelector('.lc-btn-label')?.getBoundingClientRect();
+    const top = name && name.height > 0 ? Math.min(a.top, name.top) : a.top;
+    const to = `translate(${x.toFixed(0)}px, ${(top - b.top - tip.offsetHeight - 6).toFixed(0)}px)`;
     if (tip.style.transform !== to) tip.style.transform = to;
   };
   let saidAt: { p: Vec3; until: number } | null = null;

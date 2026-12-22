@@ -4,7 +4,6 @@ import { setMapSize } from '@/core/grid';
 import { Stage } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { setBuildGate } from '@/world/world';
-import { RATE, WORKS } from './tuning';
 import { blocksAt, buyPrice, levelPrice, paidAt, readWorks, sellPrice, shareOf } from './works';
 
 beforeAll(async () => {
@@ -88,7 +87,7 @@ describe('in a town', () => {
   /** The scene's town with its works laid as the build bar lays them. */
   const make = async (): Promise<{ st: Stage; keys: Record<string, string> }> => {
     const { town } = await import('@/app/lights-ready');
-    const { lotFor, layWorks } = await import('@/life/lights/home/scenes/works-lots');
+    const { lotFor, layWorks } = await import('@/app/ready/works-lots');
     const st = new Stage(7);
     town(st);
     st.grant({ gold: 9000, blocks: 300 });

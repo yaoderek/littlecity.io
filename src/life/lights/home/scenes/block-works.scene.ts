@@ -6,7 +6,7 @@ import { defineScene } from '@/app/ready/scene';
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import { applyEdit, canApply } from '@/world/world';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import { layWorks, lotFor } from './works-lots';
+import { layWorks, lotFor } from '@/app/ready/works-lots';
 
 export default defineScene({
   id: 'block-works',
