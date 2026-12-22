@@ -24,6 +24,7 @@
 .lc-works-price { display: inline-flex; align-items: center; gap: 5px; }
 .lc-works-price b + .lc-works-block { margin-left: 7px; }
 .lc-works-price .lc-works-block { width: 17px; height: 17px; flex: none; }
+.lc-works-price .lc-coin { width: 13px; height: 13px; flex: none; }
 .lc-works-price .lc-short { color: var(--lc-refuse); }
 .lc-works-price.lc-shake { animation: lc-shake 0.34s ease-in-out; }
 .lc-works-lack { min-height: 0; font-size: 13px; font-weight: 600; color: var(--lc-refuse); text-align: center; }

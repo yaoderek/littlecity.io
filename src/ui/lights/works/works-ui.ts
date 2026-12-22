@@ -11,7 +11,7 @@
 // Nothing here decides anything: what a building makes and what a level costs are the rules'
 // (src/empire/lights/home/works.ts), where a works goes is ./stamp.ts.
 
-import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { yardCells } from '@/empire/lights/home/ground';
 import { isWork, type WorkKind } from '@/empire/lights/home/works';
@@ -128,6 +128,14 @@ export function createWorksUi(o: {
       const top = Math.max(...s.cells.map((c) => keyY(c)));
       for (const c of s.cells) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: (keyY(c) + 1) * CELL_H + (keyY(c) === top ? 0.6 : 0), z1: keyZ(c) + 1 });
       for (const c of yardCells(shape, s)) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + 0.85, z1: keyZ(c) + 1 });
+      // (A brickworks' kiln: the tower beside its yard.)
+      const by = new Set(yardCells(shape, s).flatMap((c) => ([0, 1, 2, 3] as Dir4[]).map((d) => neighbor(c, d))));
+      for (const [id, r] of shape.roles) {
+        const kiln = r.role === 'brick-kiln' ? shape.structures.get(id) : undefined;
+        if (!kiln?.cells.some((c) => by.has(c))) continue;
+        const up = Math.max(...kiln.cells.map(keyY));
+        for (const c of kiln.cells) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: (keyY(c) + 1) * CELL_H + (keyY(c) === up ? 0.9 : 0), z1: keyZ(c) + 1 });
+      }
       boxes.set(y.key, list);
     }
     return boxes;
@@ -210,8 +218,8 @@ export function createWorksUi(o: {
     if (a.right < b.left + 8 || a.left > b.right - 8) return hide(tip);
     const w = tip.offsetWidth;
     const x = Math.min(Math.max(4, a.left - b.left + a.width / 2 - w / 2), Math.max(4, b.width - w - 4));
-    // (A picked tile's name stands over it: what it makes goes over the name.)
-    const name = n.querySelector('.lc-btn-label')?.getBoundingClientRect();
+    // (On a phone a picked tile's name stands over it, phone/phone.ts: what it makes goes over the name.)
+    const name = root.closest('.lc-ui')?.querySelector('.lc-phone-name:not([hidden])')?.getBoundingClientRect();
     const top = name && name.height > 0 ? Math.min(a.top, name.top) : a.top;
     const to = `translate(${x.toFixed(0)}px, ${(top - b.top - tip.offsetHeight - 6).toFixed(0)}px)`;
     if (tip.style.transform !== to) tip.style.transform = to;
