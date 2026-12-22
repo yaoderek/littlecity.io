@@ -133,9 +133,11 @@ const FOLLOW_AT = ['seed 7', 'seed 12', 'goods', 'voyage'];
 const FOLLOW_PACE = 1.8;
 const FOLLOW_SETTLE = 45;
 const FOLLOW_NEAR = 20;
-/** (Sea 19d) The rules' craft: runs that must get there, of all the runs on seeds 7 and 12 and the five scenes (Sea 19f:
- * the hulk raised to the 36 it reaches; the sloop reaches 31 from 16c's berth, before and after 19f: the director set its floor at 31, 2026-12-14; its 32nd run, 10.4 columns off at boat-mend, is a later order). */
-const RULES_CRAFT: Record<string, [number, number]> = { [FOLLOW]: [72, 72], 'foe (hulk adrift)': [36, 37], 'duel (sloop)': [31, 35] };
+/** (Sea 19d) The rules' craft: runs that must get there, of all the runs on seeds 7 and 12 and the five scenes.
+ * (Fighting 26b: the hulk's and the sloop's counted again, 36 of 37 and 31 of 35 before. Home's coast was redrawn on
+ * 2026-12-16 and 12-18, and the starts that fell away are aimed at its land; one hulk and two sloops fall short, no
+ * more than before: the hulk at seed 7 drifts 0.8 columns, the sloops at seed 12 stop 10.7 and 11.2 from her, not 10.) */
+const RULES_CRAFT: Record<string, [number, number]> = { [FOLLOW]: [72, 72], 'foe (hulk adrift)': [33, 34], 'duel (sloop)': [27, 29] };
 
 interface Tally {
   place: string;
