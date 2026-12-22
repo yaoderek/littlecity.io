@@ -39,8 +39,8 @@
 // the time other programs had the processor: the number to compare on a Mac that others share. --quality 0 (the sharpest) unless given; a frame counts as late over 20 ms (the
 // headless clock jitters round 16.7).
 //   tools/turn.sh gpu node tools/frame-stutter.mjs --suite --dist <dir> [--scenes still,pan,build,sail,turn,fight,kraken,serpent,
-//        iron,storm,survey,map] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8] [--profile dir] [--alloc 30]
-//   (--more: the parts, systems and passes in full.)
+//        iron,storm,isles,colossus,cathedral,raid,works,survey,map] [--settle 0] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8] [--profile dir] [--alloc 30]
+//   (--more: the parts, systems and passes in full. --settle: seconds from the loader's end to the window, 3 unless given; 0: how it opens.)
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -543,6 +543,11 @@ const SUITE = {
   serpent: { q: 'ready=serpent', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   iron: { q: 'ready=iron-city', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   storm: { q: 'ready=storm', before: helm, run: (page, ms) => sweep(page, ms, 250) },
+  isles: { q: 'ready=floating-isles-won', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
+  colossus: { q: 'ready=colossus-ankles', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
+  cathedral: { q: 'ready=cathedral', before: helm, run: (page, ms) => sweep(page, ms, 250) },
+  raid: { q: 'ready=raid-red', run: (page, ms) => page.waitForTimeout(ms) },
+  works: { q: 'ready=block-works', run: (page, ms) => page.waitForTimeout(ms) },
   survey: {
     q: 'survey=1',
     async run(page, ms) {
