@@ -150,6 +150,8 @@ export interface MapTileStats {
 }
 
 export interface WorldMapPass {
+  /** (Platform 33) The context was lost and is back: every tile painted is gone with it, and asked for again. */
+  restored(): void;
   readonly scene: THREE.Scene;
   readonly camera: THREE.Camera;
   readonly uniforms: Record<string, THREE.IUniform>;
@@ -402,6 +404,19 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     scene,
     camera,
     uniforms,
+    restored() {
+      glTex = null;
+      arrayTex = null;
+      uniforms.tTiles!.value = null;
+      const held = [...layers.keys()];
+      layers.clear();
+      if (indir) indir.needsUpdate = true;
+      changed = true;
+      if (!worker && !host) return;
+      send({ kind: 'drop', keys: held });
+      workerDone = false;
+      send({ kind: 'want', keys: wanted });
+    },
     begin(input) {
       start();
       setPyramid(input.size);

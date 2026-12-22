@@ -733,6 +733,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const ch = maskChange(mask.size, mistNow.bytes, mask.bytes);
     return ch !== null && !ch.clear;
   };
+  /** (Platform 33) The mist's texture must go whole at its next upload: the card lost it (three sends only the rows marked). */
+  let mistWhole = false;
+  const mistSent = (): void => {
+    mistWhole = false;
+  };
   /** One frame of newly explored ground coming out of the mist: the shown g steps toward the field's. */
   const stepMistEase = (dt: number): void => {
     if (!mistEase || !mistTex || !mistNow) return;
@@ -741,6 +746,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const [x0, z0, x1, z1] = mistEase;
     let left = false;
     mistTex.clearUpdateRanges();
+    mistTex.onUpdate = mistSent;
     for (let z = z0; z < z1; z++) {
       let moved = false;
       for (let x = x0; x < x1; x++) {
@@ -750,7 +756,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         moved = true;
         if (shown[o] !== want[o]) left = true;
       }
-      if (moved) mistTex.addUpdateRange((z * n + x0) * 4, (x1 - x0) * 4);
+      if (moved && !mistWhole) mistTex.addUpdateRange((z * n + x0) * 4, (x1 - x0) * 4);
     }
     mistTex.needsUpdate = true;
     if (!left) mistEase = null;
@@ -1079,8 +1085,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // (Platform 25) The pools keep their own buffers on the card (./poolmesh.ts): a pool grown is copied there on the card,
   // not sent whole again. Given back if the context is lost and restored: each pool sends what it holds once more.
   const poolGl = renderer.getContext() as WebGL2RenderingContext;
+  // (Platform 33) A big world's chunks and tiles are kept on the card alone (./card-pool.ts), and made again from the town
+  // if the context is lost (`fillAgain`). What moves (life's own meshes) cannot be: those pools keep theirs in the page.
+  const alone = SIZE_X > MAP_DEFAULT || SIZE_Z > MAP_DEFAULT;
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
-    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null);
+    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone && cull);
     if (patch && material !== moverMaterial) p.pool.changes = [];
     scene.add(p.mesh);
     overlayScene.add(p.overlay);
@@ -1120,6 +1129,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const p of allPools) p.restored();
     if (patch) patch.all = true;
     lattice?.bake();
+    // (Platform 33) What goes up in parts goes whole once more: the slots, the mist, the chart's tiles.
+    slotWhole = slots.dirty = true;
+    if (mistTex) {
+      mistWhole = true;
+      mistTex.onUpdate = mistSent;
+      mistTex.clearUpdateRanges();
+      mistTex.needsUpdate = true;
+    }
+    worldMap?.pass.restored();
+    if (alone) fillAgain();
   });
   // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
   // drawn as a silhouette in pools of their own, made when first needed. The Free island is never streamed.
@@ -1507,6 +1526,30 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     drawing.clear();
     partOutputs.clear();
     spawnOutputs.clear();
+  };
+  /**
+   * (Platform 33) The card lost the chunks' and tiles' vertices, which only it held (./card-pool.ts): all of them made
+   * again from the town as it is. Structures keep their lifts, as in a style change.
+   */
+  const fillAgain = (): void => {
+    for (const list of [finePools, coarsePools, vecPools, blockPools]) for (const p of list) p?.pool.release();
+    for (const k of tree.keys) tiles.drop(k);
+    jobAt.fill(0);
+    silDrawn.fill(NaN);
+    landDrawn.fill(NaN);
+    if (arriving) {
+      const k = chunkKey(arriving.chunk);
+      arriving = null;
+      if (full.delete(k)) countFull(k, -1);
+    }
+    for (const l of layers.values()) setAnchors(l.anchors, {});
+    layers.clear();
+    for (const d of structures.values()) d.hash = NaN;
+    drawing.clear();
+    tileStates++;
+    if (!shape) return;
+    syncShape(shape);
+    rebuildLayout();
   };
   /** True if a style value that geometry depends on changed since the meshes were built. */
   const styleChanged = (): boolean => {
@@ -2029,12 +2072,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (L === 0) return finePools[pageOf(x, y)] === null;
     return poolsOf(L)[placeOf(L, x, y)] === null;
   };
+  /** (Platform 33) Results whose buffers go back to their workers once the pools that took from them have synced (./card-pool.ts). */
+  const spentResults: Arrived[] = [];
+  const giveBack = (r: Arrived): void => {
+    if (alone) spentResults.push(r);
+    else builders?.recycle(r);
+  };
   /** (Tiles 2) Lets a parked silhouette go (its buffer back to its worker). */
   const unpark = (i: number): void => {
     const pk = parked.get(i);
     if (!pk) return;
     parked.delete(i);
-    builders?.recycle(pk.r);
+    giveBack(pk.r);
   };
   /**
    * (Tiles 2) A frame of the workers' side: what came back put in place within the frame's upload share (UPLOAD_MS,
@@ -2072,13 +2121,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           continue;
         }
         if (parkAt[i] === r.id) parkAt[i] = 0;
-        b.recycle(r);
+        giveBack(r);
         continue;
       }
       if (!job || jobAt[job.idx] !== r.id) {
         // Cancelled (built here meanwhile, taken down, let go): the cut asks again if it still wants it.
         tileCount.dropped++;
-        b.recycle(r);
+        giveBack(r);
         continue;
       }
       jobAt[job.idx] = 0;
@@ -2091,7 +2140,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       bytes += applyResult(job, r);
       any = true;
-      b.recycle(r);
+      giveBack(r);
     }
     // The page pools a result went into are packed tight only once the results have stopped coming for a while (each
     // fit makes the pool's arrays again: done after every result, a page's pool was made again twice an upload).
@@ -2240,7 +2289,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const LANDS_AHEAD = 4;
   const dropLand = (i: number): void => {
     const l = lands.get(i);
-    if (l?.r) builders?.recycle(l.r);
+    if (l?.r) giveBack(l.r);
     lands.delete(i);
   };
   /** Asks for a chunk's land (`hash`: the terrain layer's, now). False if no worker takes it. */
@@ -3815,6 +3864,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (p !== movers && p !== haze) rebuilt ||= changed;
         overlay ||= p.overlay.visible;
       }
+      if (spentResults.length > 0) for (const r of spentResults.splice(0)) builders?.recycle(r);
       su.uGround.value = LOOK.ground;
       // A warm tint (dusk) multiplies blue water toward grey. The sea is drawn with less red and green
       // by the same measure, so after the tint it is still blue: deeper, a little violet, not grey.

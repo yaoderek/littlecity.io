@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { SIZE_X, SIZE_Z } from '@/core/grid';
 import { CULL_MARGIN, cullPool, seenRuns, wholly, type Runs, type Sides } from './cull';
-import { VertexPool, type Span } from './pool';
+import { CardPool } from './card-pool';
+import { VertexPool, type Packed, type PoolEntry, type Span } from './pool';
 
 /**
  * (Platform 22) One slot array of zeros on the card, shared by every pool where nothing has a slot (./pool.ts
@@ -90,8 +91,14 @@ function multiDraw(gl: WebGL2RenderingContext): WEBGL_multi_draw | null {
   return m;
 }
 
+/** (Platform 33) Zeros to collapse retired vertices with, and room to lay vertices side by side in before they go up. */
+let zeros = new Float32Array(3 * 4096);
+let side = new ArrayBuffer(1 << 18);
+/** (Platform 33) Entries side by side go up together, up to this many vertices (one alone goes as it is, however big). */
+const TOGETHER = 32768;
+
 export class PoolMesh {
-  readonly pool = new VertexPool();
+  readonly pool: VertexPool;
   readonly mesh: THREE.Mesh;
   /** The same geometry, drawn by the overlay pass (light beams). */
   readonly overlay: THREE.Mesh;
@@ -126,7 +133,10 @@ export class PoolMesh {
     private readonly cull: boolean,
     /** (Platform 25) The page's context: the pool keeps its own buffers on the card. Left out: three's (tests). */
     private readonly gl: WebGL2RenderingContext | null = null,
+    /** (Platform 33) Its vertices are kept on the card alone (./card-pool.ts); only with a context. */
+    alone = false,
   ) {
+    this.pool = alone && gl ? new CardPool() : new VertexPool();
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.overlay = new THREE.Mesh(this.geometry, overlayMaterial);
     for (const m of [this.mesh, this.overlay]) {
@@ -202,7 +212,7 @@ export class PoolMesh {
   sync(): boolean {
     const pool = this.pool;
     let changed = true;
-    if (this.gl) changed = this.syncCard(this.gl);
+    if (this.gl) changed = pool instanceof CardPool ? this.syncAlone(this.gl, pool) : this.syncCard(this.gl);
     else if (pool.generation !== this.generation) {
       this.generation = pool.generation;
       if (this.zero) dropZeroSlots(this.geometry, this.zero);
@@ -305,14 +315,19 @@ export class PoolMesh {
 
   /**
    * (Platform 25) The context was lost and is back: every buffer of ours is gone with it. The next sync makes them
-   * again and sends what the pool holds (three makes its own again by itself).
+   * again and sends what the pool holds (three makes its own again by itself). (Platform 33) What a pool kept on the
+   * card alone is gone: it is empty, and its owner fills it again.
    */
   restored(): void {
+    if (this.pool instanceof CardPool) this.pool.clear();
     this.cardBufs.fill(null);
     this.cardSlot = null;
     this.cardRoom = 0;
     this.cardZero = null;
-    if (this.gl) cardZeros.delete(this.gl);
+    if (this.gl) {
+      cardZeros.delete(this.gl);
+      multiDraws.delete(this.gl); // (an extension asked for before the loss draws nothing after it)
+    }
     this.generation = -1;
   }
 
@@ -384,6 +399,108 @@ export class PoolMesh {
     }
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     return changed;
+  }
+
+  /** (Platform 33) sync for a pool kept on the card alone: what lies there moved there, what waits sent. Returns whether anything changed. */
+  private syncAlone(gl: WebGL2RenderingContext, pool: CardPool): boolean {
+    const fresh = this.cardBufs[0] === null;
+    if (!fresh && !pool.hasDirty() && !(this.cardZero && pool.slotted > 0)) return false;
+    // Where the card's vertices go, as runs of [from, to, count].
+    const plan: number[] = [];
+    let still = !fresh && pool.capacity === this.cardRoom;
+    if (pool.moved || fresh) {
+      for (const e of pool.inOrder()) {
+        const from = pool.lies.get(e);
+        if (from === undefined || fresh) continue;
+        if (from !== e.offset) still = false;
+        const n = plan.length;
+        if (n > 0 && plan[n - 3]! + plan[n - 1]! === from && plan[n - 2]! + plan[n - 1]! === e.offset) plan[n - 1]! += e.count;
+        else plan.push(from, e.offset, e.count);
+        pool.lies.set(e, e.offset);
+      }
+    }
+    const slotted = pool.slotted > 0;
+    let slotsWhole = false;
+    if (!still) {
+      const g = new THREE.BufferGeometry();
+      const old = this.cardBufs.slice(), oldSlot = this.cardSlot;
+      const put = (name: Name, from: WebGLBuffer | null): WebGLBuffer => {
+        const l = LAYOUT[name], buf = this.cardBuffer(gl, l.bytes, from, plan);
+        g.setAttribute(name, onGeometry(new THREE.GLBufferAttribute(buf, l.type, l.size, (l.bytes / l.size) as 1 | 2 | 4, pool.capacity, l.normalized)));
+        return buf;
+      };
+      for (let i = 0; i < DATA.length; i++) this.cardBufs[i] = put(DATA[i]!, old[i]!);
+      slotsWhole = slotted && !oldSlot;
+      this.cardSlot = slotted ? put('slot', oldSlot) : null;
+      if (!slotted) g.setAttribute('slot', onGeometry(takeCardZeros(gl, pool.capacity)));
+      if (this.cardZero) dropCardZeros(gl, this.geometry, this.cardZero);
+      this.cardZero = slotted ? null : (g.getAttribute('slot') as unknown as THREE.GLBufferAttribute);
+      this.geometry.dispose();
+      this.dropCard(old, oldSlot);
+      this.cardRoom = pool.capacity;
+      if (!this.cull) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(SIZE_X / 2, 0, SIZE_Z / 2), SIZE_X);
+      this.geometry = g;
+      this.mesh.geometry = g;
+      this.overlay.geometry = g;
+      for (const v of this.views) v.geometry = g;
+    } else {
+      // (New buffers are zeros where nothing was put.)
+      for (const [start, end] of pool.gone) {
+        if (zeros.length < (end - start) * 3) zeros = new Float32Array((end - start) * 3);
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardBufs[0]!);
+        gl.bufferSubData(gl.COPY_WRITE_BUFFER, start * LAYOUT.position.bytes, zeros, 0, (end - start) * 3);
+      }
+      if (this.cardZero && slotted) {
+        // Something took a slot: the pool's own slots from now on.
+        dropCardZeros(gl, this.geometry, this.cardZero);
+        this.cardZero = null;
+        this.cardSlot = this.cardBuffer(gl, LAYOUT.slot.bytes, null, null);
+        this.geometry.setAttribute('slot', onGeometry(new THREE.GLBufferAttribute(this.cardSlot, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, pool.capacity, false)));
+        slotsWhole = true;
+      }
+    }
+    this.sendWaiting(gl, pool);
+    if (this.cardSlot) {
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardSlot);
+      const fill = (e: PoolEntry): void => {
+        if (side.byteLength < e.count * 2) side = new ArrayBuffer(e.count * 2);
+        if (e.count > 0) gl.bufferSubData(gl.COPY_WRITE_BUFFER, e.offset * 2, new Uint16Array(side, 0, e.count).fill(e.slot), 0, e.count);
+      };
+      if (slotsWhole) {
+        const all = new Uint16Array(pool.count);
+        for (const e of pool.entries.values()) all.fill(e.slot, e.offset, e.offset + e.count);
+        this.sendWhole(gl, all, 1, pool.count);
+      } else {
+        for (const e of pool.waiting.keys()) fill(e);
+        for (const e of pool.turned) fill(e);
+      }
+    }
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    pool.settled();
+    return true;
+  }
+
+  /** The vertices of the entries that wait, each to its place: several small ones side by side as one. */
+  private sendWaiting(gl: WebGL2RenderingContext, pool: CardPool): void {
+    const list = [...pool.waiting];
+    for (let i = 0; i < list.length; ) {
+      const [first, alone] = list[i]!;
+      let to = i + 1, n = first.count;
+      while (to < list.length && list[to]![0].offset === first.offset + n && n + list[to]![0].count <= TOGETHER) n += list[to++]![0].count;
+      for (let a = 0; a < DATA.length; a++) {
+        const name = DATA[a]!, l = LAYOUT[name];
+        let from: Packed[typeof name] = alone[name];
+        if (to > i + 1) {
+          if (side.byteLength < n * l.bytes) side = new ArrayBuffer(n * l.bytes);
+          from = new (from.constructor as new (b: ArrayBuffer, at: number, n: number) => Packed[typeof name])(side, 0, n * l.size);
+          for (let k = i, at = 0; k < to; at += list[k++]![0].count) from.set(list[k]![1][name], at * l.size);
+        }
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardBufs[a]!);
+        gl.bufferSubData(gl.COPY_WRITE_BUFFER, first.offset * l.bytes, from, 0, n * l.size);
+      }
+      i = to;
+    }
   }
 
   /** A new buffer of the pool's room, left bound to COPY_WRITE; the plan's runs of `from` copied into it on the card. */
