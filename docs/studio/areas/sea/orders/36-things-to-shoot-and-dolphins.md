@@ -32,3 +32,44 @@ Cheap: instanced, asleep when far, at most about 20 bodies awake.
 
 Scenes: `ready=dolphin-run`, `swordfish`, `jellies`, `sharks`, `crab`, `manta`, `ghost-ship`, `old-turtle`. Tests: the pace over an
 hour's sailing on three seeds, each foe beatable by a skiff with one gun where it first appears, the boost's limits.
+
+## Result (2026-12-22)
+**First unit** (merged): dolphins that carry her along 30% faster, and the swordfish.
+
+**Second unit**
+- **Dolphins:** they leap about 2.5 columns out from her sides, by turns and further ahead, and as one comes down the next goes
+  up. Behind a cog, at least one was in plain view in each of the six pictures looked at.
+- **Jellyfish** (evening and night): 8 to 13, drifting in knots. Touching them slows her to 45% and stings. One ball each; those
+  within 2.8 columns pop after it, so a ball into a knot takes several (three in the pictures).
+- **Sharks:** round a wreck. They circle, and rush down a marked lane once she stops. Two shots each.
+- **Giant crab:** needs a shore. Throws rocks at a marked round; a ball rings off its shell unless its claws are up. 3 to 5 hits.
+- **Manta ray:** glides under her, leaps if sailed over at speed. Shot, it falls on a marked round, then lies winded.
+- **Ghost ship:** fleet strength 5 or more. Thins away when aimed at for 1.6 s, solid when it fires, in banks of fog of its own.
+- **Old turtle:** nobody's foe. Lie alongside slowly and it gives its chest.
+- **Hurt small foes** show little pips over them, no boss bar. Whales keep away while the turtle or the manta is up.
+
+**How often** (an hour's sailing, three seeds, a made-up sea with an islet every 90 columns):
+
+| | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| things met | 52 | 55 | 50 |
+| seconds between them, mean / longest | 27 / 35 | 27 / 35 | 27 / 32 |
+| seconds from fight to fight, mean | 151 | 160 | 155 |
+| shortest / longest | 105 / 274 | 108 / 236 | 98 / 234 |
+| foes awake at once, most | 13 | 12 | 4 |
+
+Never two of the deck's fights at once. A fight can still be over four minutes off when nothing fits the place she is in.
+
+**Checks:** types and lint clean; sea 243 passed, 16 skipped; i18n, scenes, helm and free-graph 167 passed, 8 skipped; kraken,
+serpent, wreckage and fleet 101 passed, 10 skipped (run before the jellies were put in knots). The skipped ones are mostly kept
+for the full gate, which has not been run. `met/ladder.test.ts` beats each foe with a skiff and one gun on five seeds. The Free
+game's digest is unchanged (`78d81893…`).
+
+**Pictures:** every foe at 1440×900. Ghost ship, turtle and crab also at 844×390; jellies at dusk, ghost ship by night. The ends of the
+ghost ship, the manta and the turtle's gift were staged by `testing/sea36.mjs --each`, not played through by hand. 41 to 58 frames
+a second with one or two test browsers open, 29 to 36 in the slowest runs; not measured on its own.
+
+**Not done**
+- Not pictured: the death of a crab or a shark, and the sharks, manta and jellies at phone size.
+- The pace was not measured on the real chart, nor beside patrols and raiders.
+- lights/main has moved on (Fighting 26) and is not merged in here; no file is changed on both sides.

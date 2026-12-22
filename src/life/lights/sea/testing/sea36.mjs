@@ -7,6 +7,9 @@
 //
 //   --at    seconds after the helm is up at which a picture is taken; --keys held down all the while
 //   --fire  her hand turns the view onto the nearest foe of this owner and clicks
+//   --hour  day, dusk, night or dawn
+//   --each  an expression run ten times a second till the last picture, with `c('manta')` for what a content offers and
+//           `shoot(foe)` for her gun fired where a foe will be: a fight brought to its end in time for its picture
 //   --js    an expression whose value is written beside each picture
 
 import { spawn } from 'node:child_process';
@@ -37,9 +40,22 @@ try {
         // no storage
       }
     });
+    // (The contents' offers, by name, as they are kept: src/empire/lights/shared/content.ts.)
+    await ctx.addInitScript(() => {
+      const set = WeakMap.prototype.set;
+      WeakMap.prototype.set = function (k, v) {
+        if (v instanceof Map && v.has('gun') && v.has('deck')) window.__contents = v;
+        return set.call(this, k, v);
+      };
+      window.c = (name) => window.__contents?.get(name);
+      window.shoot = (f) => {
+        const b = window.__lc.sea.voyage.boat, T = 0.5 + 0.12 * Math.hypot(f.x - b.x, f.z - b.z), v = f.v ?? 0;
+        return window.c('gun').fireAt({ x: f.x + Math.sin(f.yaw ?? 0) * v * T, z: f.z + Math.cos(f.yaw ?? 0) * v * T });
+      };
+    });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => console.log(`ERROR ${scene}: ${String(e?.stack ?? e).slice(0, 600)}`));
-    await page.goto(`http://127.0.0.1:${port}/?empire=new&ready=${scene}&seed=7`, { waitUntil: 'load' });
+    await page.goto(`http://127.0.0.1:${port}/?empire=new&ready=${scene}&seed=7${flags.hour ? `&at=${flags.hour}` : ''}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__lc?.sea?.voyage?.helm && !window.document.querySelector('.lc-loading'), null, { timeout: 90_000 });
     // (Seconds of the game's own play, not of the wall: a slow machine takes the same pictures.)
     await page.evaluate(() => {
@@ -51,6 +67,7 @@ try {
       tick();
     });
     for (const k of String(flags.keys ?? 'KeyW').split('+').filter(Boolean)) await page.keyboard.down(k);
+    if (flags.each) await page.evaluate((js) => void window.setInterval(() => (0, window.eval)(js), 100), String(flags.each));
     const start = Date.now(), mouse = [width / 2, height / 2];
     for (const s of at) {
       // (Her hand: the mouse laid on the nearest foe of this owner that holds still, and a click.)
