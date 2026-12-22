@@ -26,6 +26,8 @@ export interface ShipsShow {
   quay(): Landing | null;
   /** A way over open water from one column to another (x + z × size), or null. */
   way(from: number, to: number): number[] | null;
+  /** Open water at this column. */
+  open(x: number, z: number): boolean;
   /** The map's size in columns. */
   size: number;
   /** In the player's light (a ship lies where she is seen, never out in the mist). */

@@ -60,6 +60,9 @@ export class Director {
     this.refresh();
   }
 
+  /** (Home 18) The ship whose frames stand in the great dry dock now, not on the slip (../home/great/great.show.ts). */
+  inDock: number | null = null;
+
   /** Once a frame. A launch whose yard has gone is dropped (she lies at the quay). */
   refresh(): void {
     this.ships = this.empire.ships();
@@ -77,7 +80,7 @@ export class Director {
     if (!y) return null;
     const p = this.pending.get(y.key);
     if (p) return { ship: p.ship, ...drawingOf(p.kind), look: lookOf(p.ship), progress: 1, launch: true };
-    const on = this.ships.find((s) => s.yard === y.key && s.state === 'building');
+    const on = this.ships.find((s) => s.yard === y.key && s.state === 'building' && s.id !== this.inDock);
     if (!on) return null;
     return { ship: on.id, ...drawingOf(on.kind), look: lookOf(on.id), progress: on.progress, launch: false };
   }

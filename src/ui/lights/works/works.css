@@ -58,3 +58,50 @@
 .lc-market-swap .lc-buy-cost.lc-shake { animation: lc-shake 0.34s ease-in-out; color: var(--lc-refuse); }
 .lc-touch .lc-market-row { grid-template-columns: 1fr 1fr; }
 .lc-touch .lc-market-row > span { grid-column: 1 / -1; }
+
+/* The great works: their tags over the stakes, their card (./great-ui.ts). */
+.lc-great-card { width: 288px; }
+.lc-great-what { font-size: 14px; line-height: 1.35; }
+.lc-great-card .lc-works-price { margin-top: 1px; }
+
+/* A settlement's charter: the tag over its undyed standard, its card of three (./charter-ui.ts). */
+.lc-charter-card { width: 316px; }
+.lc-charter-card .lc-lights-card-body { max-height: min(460px, calc(100dvh - 200px)); margin-right: -20px; padding-right: 0; }
+.lc-charter-picks { display: flex; flex-direction: column; gap: 7px; }
+.lc-charter-card .lc-charter-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; white-space: normal; }
+.lc-charter-pick[aria-pressed='true'] { background: color-mix(in srgb, #f2c14e 28%, var(--lc-paper, #fffaf0)); cursor: default; }
+.lc-charter-pick[aria-disabled='true'] .lc-charter-what { opacity: 0.6; }
+.lc-charter-cloth { flex: none; width: 32px; height: 40px; display: grid; place-items: center; border: 1.4px solid var(--lc-ink); clip-path: none; border-radius: 3px 3px 8px 8px; color: #fff6dc; }
+.lc-charter-cloth svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.lc-charter-timber { background: #5f9d58; }
+.lc-charter-trade { background: #e56b58; }
+.lc-charter-harbour { background: #4f7fc4; }
+.lc-charter-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lc-charter-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
+.lc-charter-what { font-size: 13px; line-height: 1.3; font-weight: 400; opacity: 0.85; }
+.lc-charter-flies { font-size: 12px; font-weight: 600; opacity: 0.75; }
+.lc-charter-sub { margin-left: 8px; font-size: 12px; font-weight: 400; opacity: 0.7; }
+
+/* Trade routes: the ship's card's Trade tab (./routes-tab.ts), and the word of a raider at the top (./route-alert.ts). */
+.lc-route-pair { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; font-weight: 600; }
+.lc-route-pair svg { flex: none; width: 16px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
+.lc-route-pays { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-weight: 700; white-space: nowrap; }
+.lc-route-pays .lc-coin { width: 13px; height: 13px; }
+.lc-route-pays.lc-route-none { opacity: 0.45; text-decoration: line-through; }
+.lc-dock-card .lc-route-list { display: flex; flex-direction: column; gap: 6px; }
+.lc-dock-card .lc-route-list > p { margin: 2px 0 0; }
+.lc-dock-card .lc-route-go { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; width: 100%; text-align: left; padding: 6px 10px; }
+.lc-route-robbed { color: var(--lc-refuse); font-weight: 600; }
+.lc-dock-card .lc-route-on .lc-find-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.lc-route-guard { font-size: 12.5px; }
+.lc-route-alert { position: absolute; z-index: 5; left: 50%; top: calc(14px + env(safe-area-inset-top)); translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; font-size: 14px; font-weight: 600; pointer-events: auto; animation: lc-yard-tag-in 0.2s ease-out; }
+.lc-route-alert[hidden] { display: none; }
+.lc-route-alert svg.lc-route-sail { flex: none; width: 22px; height: 22px; }
+.lc-route-alert .lc-text-btn { min-height: 28px; padding: 3px 11px; }
+.lc-touch .lc-route-alert { top: calc(64px + env(safe-area-inset-top)); max-width: calc(100vw - 24px); }
+/* (While the raider's line stands, the passing lines come up under it.) */
+.lc-ui.lc-lights:has(.lc-route-alert:not([hidden])) .lc-toasts { top: calc(62px + env(safe-area-inset-top)); }
+.lc-ui.lc-lights.lc-touch:has(.lc-route-alert:not([hidden])) .lc-toasts { top: calc(118px + env(safe-area-inset-top)); }
+/* (On a phone a route's own buttons are side by side and quiet; only sending an escort is the bright one.) */
+.lc-touch .lc-trade-card .lc-route-on .lc-find-acts .lc-text-btn { flex: 1 1 40%; min-height: 44px; font-size: 15px; background: none; }
+.lc-touch .lc-trade-card .lc-route-on .lc-find-acts .lc-text-btn[data-act='escort'] { background: var(--lc-pick); }

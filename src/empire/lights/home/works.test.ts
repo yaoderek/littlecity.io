@@ -20,7 +20,7 @@ describe('the sums', () => {
     expect(blocksAt('quarry', 3, true)).toBe(5);
     expect(blocksAt('brickworks', 1, false)).toBe(1.5);
     expect(levelPrice('sawpit', 3)).toBeNull();
-    expect(levelPrice('brickworks', 1)).toEqual({ gold: 300, blocks: 12 });
+    expect(levelPrice('brickworks', 1)).toEqual({ gold: 180, blocks: 6 });
   });
   test('of a kind in a town the first two pay in full, each further one less; a further yard half', () => {
     expect([0, 1, 2, 3].map((n) => shareOf('stall', n))).toEqual([1, 1, 0.65, 0.65 ** 2]);

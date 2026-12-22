@@ -17,5 +17,8 @@ Three to eight minutes for a cog and two consorts; she may sail off at any time,
 6. Scenes `<slot>-fight` and `<slot>-won`; tests by `fightSea` (`fight.sea.ts`): won by a cog and two consorts, each sign
    before its blow, a ship lying still, left and come back, an old save, a broken bag.
 
-A wonder with no guns of blocks (`guarded` unset on the chart) has its light claimed by `claimFight` itself.
+A wonder with no guns of blocks (`guarded` unset on the chart) has its light claimed by `claimFight` itself, and is conquered
+as its fight is won.
 Never change a wonder's recipe for its fight: that would lay every save's sea again. Move its parts with `Cut`.
+Water behind walls: `stage.seeInto(box)` leaves undrawn what stands between the eye and it (`cathedral/cathedral-fight.show.ts`); `null` ends it.
+The voice of a fight: its caption keys begin with a word that `quiet.show.ts` knows (`OWN`).

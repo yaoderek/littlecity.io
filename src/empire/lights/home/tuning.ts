@@ -151,8 +151,8 @@ export const WORKS = {
   size: { sawpit: 1, quarry: 1, brickworks: 1.5 },
   ground: 1,
   up: [
-    { gold: 200, blocks: 8 },
-    { gold: 800, blocks: 30 },
+    { gold: 120, blocks: 4 },
+    { gold: 500, blocks: 16 },
   ],
   fall: 0.5,
 } as const;
@@ -203,3 +203,54 @@ export const FIRST_DUSK = 315;
 
 /** Offered in turn (Slice 03b): the LATER producers are offered from this many people (was the Flag's offer). */
 export const LATER_FROM = { people: 12 } as const;
+
+// ── (Home 18, part 2) Settlements and their charters, trade routes, great works (./realm.ts) ──
+
+/** A settlement: one of these of hers on another island than her landing's, more than FLAG_TOWN.apart columns from every town of hers, founds one. */
+export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks'] as const;
+/** Columns of land looked over, at the most, to tell whether a building stands on her landing's own island. */
+export const ISLAND_MOST = 9000;
+
+/**
+ * A settlement's charter, one of three. `timber`: its block works make this many times the Blocks; `trade`: its buildings
+ * this many times the gold; `harbour`: ships from a yard there cost this share and take this share of the time, and a
+ * route with an end there pays `route` times. The first is free; `change`: gold to take another.
+ */
+export const CHARTER = { timber: 1.5, trade: 1.25, harbour: { price: 0.75, minutes: 0.5, route: 1.25 }, change: 400 } as const;
+
+/**
+ * A trade route: gold a second by the columns between its two harbours, `base + columns × per`, `least` (what every route
+ * paid before) to `most`. `slots`: routes a harbour takes; the great market makes it one more.
+ */
+export const ROUTE = { base: 0.3, per: 1 / 320, least: 0.5, most: 1.8, slots: 2 } as const;
+
+/** Raiders on a route: robbed, she earns nothing for `robbed` seconds of play (she limps home and mends). */
+export const ROUTE_RAID = {
+  robbed: 240,
+  /** Seconds of play from her first route to the first raider, and between one raider and the next (least, most). */
+  first: 240,
+  every: [420, 780],
+  /** Columns off the trader it is first seen, its pace (a trader sails 1.8 a second), the balls it takes, the seconds it lies alongside. */
+  from: 22,
+  speed: 2.5,
+  hits: 4,
+  alongside: 8,
+  /** An escort fires on it within `reach` columns, a ball each `each` seconds, and `off` hits drive it away. */
+  guard: { reach: 11, each: 2.4, off: 3 },
+  /** Sunk by her own guns: what floats up. */
+  prize: { gold: 80, blocks: 4 },
+} as const;
+
+/**
+ * The great works, one building at a time, each in four stages bought one by one with both gold and Blocks
+ * (mostly gold: after a fleet of six it is gold that has nowhere to go, ./middle.test.ts). `dock`: ships
+ * take `minutes` of their time; `market`: `slots` more routes a harbour; `fort`: no raider comes within `guards` columns.
+ * Each is offered once there is a use for it: the dock by a yard of tier `yard`, the fort to a fleet of `ships`, the great
+ * market once the market post stands.
+ */
+export const GREAT = {
+  dock: { stage: { gold: 900, blocks: 20 }, minutes: 0.5, yard: 3 },
+  market: { stage: { gold: 1300, blocks: 25 }, slots: 1 },
+  fort: { stage: { gold: 1800, blocks: 30 }, guards: 90, ships: 3 },
+} as const;
+export const GREAT_STAGES = 4;

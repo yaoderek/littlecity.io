@@ -10,9 +10,10 @@
 import { GEAR_IDS, GEAR } from '../sea/gear';
 import { SHIP_ROUTE, SHIPS } from '../sea/tuning';
 import { UPGRADE_PRICE } from '../sea/upgrades';
+import { GREATS, routePay } from './realm';
 import { buyOne, blocksAt, levelPrice, paidAt, sellOne, shareOf, WORK_KINDS, type WorkKind } from './works';
 import { BLOCK_PRICE } from '../shared/tuning';
-import { RATE, STALL_BREAD } from './tuning';
+import { GREAT, GREAT_STAGES, RATE, ROUTE, STALL_BREAD } from './tuning';
 import type { ProducerKind, ShipKind } from '../../lights-api';
 
 /** The kinds she lays: [Blocks, seconds to lay, from which minute, the most she has room for]. Blocks: the recipes' (guide/entries.ts). */
@@ -84,7 +85,7 @@ export function playMiddle(e: Economy, minutes = 80, patience = 14): Played {
   const has: Partial<Record<ProducerKind, number>> = { stall: 1, orchard: 1 };
   const works: { kind: WorkKind; level: 1 | 2 | 3; good: boolean; nth: number }[] = [];
   const makes = (w: (typeof works)[number], level = w.level): number => (old ? 1 : blocksAt(w.kind, level, w.good, shareOf(w.kind, w.nth)));
-  let gold = 60, blocks = 8, tier = 0, ships = 0, ups = 0, gear = 0, bought = 0, sold = 0, busy = 0, last = 0;
+  let gold = 60, blocks = 8, tier = 0, ships = 0, ups = 0, gear = 0, bought = 0, sold = 0, busy = 0, last = 0, great = 0;
   let yard: number | null = null, fleet: number | null = null;
   const rows: TenMinutes[] = [];
   let row!: TenMinutes, looks = 0;
@@ -95,7 +96,8 @@ export function playMiddle(e: Economy, minutes = 80, patience = 14): Played {
       rows.push((row = { from: t / 60, rate: 0, blocks: 0, goldIn: {}, goldOut: {}, blocksIn: {}, blocksOut: {}, waited: 0, longest: 0, buys: 0, heldGold: 0, heldBlocks: 0 }));
       looks = 0;
     }
-    let rate = SHIP_ROUTE.rate * Math.min(2, Math.max(0, ships - 2));
+    // (Two trading ships out at the most, three with the great market; a middling route of 200 columns.)
+    let rate = old ? SHIP_ROUTE.rate * Math.min(2, Math.max(0, ships - 2)) : routePay({ x: 0, z: 0 }, { x: 200, z: 0 }) * Math.min(ROUTE.slots + (great >= 2 * GREAT_STAGES ? 1 : 0), Math.max(0, ships - 2));
     for (const [k, n] of Object.entries(has) as [ProducerKind, number][]) for (let i = 0; i < n; i++) rate += pays(k, i);
     const made = works.reduce((a, w) => a + makes(w), 0);
     gold += rate * 5 + 0.75;
@@ -148,6 +150,10 @@ export function playMiddle(e: Economy, minutes = 80, patience = 14): Played {
       const now = t;
       if (tier < (kind ? SHIPS[kind].slip : 5)) goals.push({ id: 'shipyard', gold: 0, blocks: YARD[tier]!, seconds: 20, g: 0, b: 0, done: () => void (tier++ === 0 && (yard = now / 60)) });
       else if (kind) goals.push({ id: 'ships', gold: SHIPS[kind].price, blocks: 0, seconds: 8, g: 0, b: 0, done: () => void (++ships === FLEET.length && (fleet = now / 60)) });
+      if (!old && ships >= 3 && great < GREATS.length * GREAT_STAGES) {
+        const g = GREAT[GREATS[Math.floor(great / GREAT_STAGES)]!].stage;
+        goals.push({ id: 'great works', gold: g.gold, blocks: g.blocks, seconds: 5, g: 0, b: 0, done: () => void great++ });
+      }
       const open = tier >= 3 ? 3 : tier >= 2 ? 2 : 1;
       if (ships > 0 && ups < ships * open * 3) {
         const u = UPGRADE_PRICE[Math.min(open - 1, Math.floor(ups / 3 / ships))]!;

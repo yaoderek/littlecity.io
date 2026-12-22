@@ -4,13 +4,13 @@
 // The voyage's rules (lit water, the lamp, the kit, foundering and the tow) are pure in ./water.ts; what is
 // saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
+import { HOME } from '../home/realm';
 import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import type { Empire } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import type { LightsState } from '../shared/state';
 import { powerOf } from '../lighthouses/powers';
-import { stanceOf } from '../neighbours/towns';
 import { BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, homePier } from './steps';
@@ -88,7 +88,7 @@ export function installSea(ctx: Ctx): void {
   }
   function shipProgress(sh: LightsState['ships'][number]): number {
     if (sh.state !== 'building') return 1;
-    return Math.max(0, Math.min(1, (s.now - sh.startedAt) / (SHIPS[sh.kind].minutes * 60_000)));
+    return Math.max(0, Math.min(1, (s.now - sh.startedAt) / (ctx.realm.shipMinutes(sh.kind, ctx.yardList.find((y) => y.key === sh.yard)?.at ?? null) * 60_000)));
   }
   /** Ships on the slip build on clock time, also while away: launched when done. */
   function shipTick(): boolean {
@@ -242,7 +242,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     setWater(fn, ground) {
-      ctx.isWater = fn;
+      // (Home 18) A great work standing in the harbour is no water: nothing sails, moors or is laid through it.
+      ctx.isWater = (x, z) => fn(x, z) && !ctx.realm.stands(x, z);
       ctx.ground = ground ?? null;
     },
     bridgePrice: (edits) => ctx.bridgeExtra(edits),
@@ -274,29 +275,22 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
           grow: y.grow ?? null,
           ...(y.pieces ? { pieces: y.pieces } : {}),
           building: on ? on.id : null,
-          offers: SHIP_KINDS.map((kind) => ({ kind, price: SHIPS[kind].price, minutes: SHIPS[kind].minutes, can: !on && y.slip >= SHIPS[kind].slip && s.gold >= SHIPS[kind].price })),
+          offers: SHIP_KINDS.map((kind) => ({ kind, price: ctx.realm.shipPrice(kind, y.at), minutes: ctx.realm.shipMinutes(kind, y.at), can: !on && y.slip >= SHIPS[kind].slip && s.gold >= ctx.realm.shipPrice(kind, y.at) })),
         };
       });
     },
     buildShip(yard, kind) {
       const y = ctx.yardList.find((x) => x.key === yard);
       const spec = SHIPS[kind];
-      if (!y || !spec || y.slip < spec.slip || s.gold < spec.price || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
-      s.gold -= spec.price;
+      if (!y || !spec || y.slip < spec.slip || s.gold < ctx.realm.shipPrice(kind, y.at) || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
+      s.gold -= ctx.realm.shipPrice(kind, y.at);
       s.ships.push({ id: s.nextShip++, kind, state: 'building', startedAt: s.now, yard, route: null });
       emit('changed', null);
       return true;
     },
     sendTrader(ship, town) {
-      const sh = s.ships.find((x) => x.id === ship);
-      if (!sh || sh.state !== 'idle' || !SHIPS[sh.kind].trades) return false;
-      if (!ctx.townList.some((t) => t.id === town) || stanceOf(ctx.townOf(town).standing) !== 'friendly') return false;
-      if (s.ships.some((x) => x.route === town && x.state === 'route')) return false; // one route per town
-      sh.state = 'route';
-      sh.route = town;
-      ctx.restaff();
-      emit('changed', null);
-      return true;
+      // (Home 18) A route from her landing, by the realm's rule (../home/realm.ts).
+      return ctx.realm.send(ship, HOME, town);
     },
     upgrades(ship) {
       return levelsOf(s.sea.up, shipKey(ship));
@@ -322,6 +316,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       if (!sh || sh.state !== 'route') return false;
       sh.state = 'idle';
       sh.route = null;
+      ctx.realm.tick(); // (her escort is idle too)
       ctx.restaff();
       emit('changed', null);
       return true;

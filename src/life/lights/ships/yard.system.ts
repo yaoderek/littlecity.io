@@ -278,7 +278,7 @@ function stepYard(st: State, d: Drawn, dt: number): void {
     return;
   }
   // ── the hull on the slip, at the stage the rules have reached ──
-  const on = director.ships.find((s) => s.yard === d.y.key && s.state === 'building');
+  const on = director.ships.find((s) => s.yard === d.y.key && s.state === 'building' && s.id !== director.inDock);
   if (!on) {
     d.hull?.h.release();
     d.hull = null;
