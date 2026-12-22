@@ -71,9 +71,7 @@ describe.each([7, 1, 12])('ready=first-sale, seed %i', (seed) => {
     const t = play(12, () => pays.length > 0);
     expect(pays.length, why).toBe(1);
     expect(t).toBeGreaterThanOrEqual(2);
-    // (Platform 32, KNOWN RED for the Home owner) Fails on lights/main a552a7bf: gold.system.ts `firstSale` asks for chapter 2
-    // or less, and since 049026db a working Stall has ended chapter 2 before its first sale, so the first sale is never
-    // marked as one.
+    // (Fighting 26) In chapter 3 by now: a Stall that earns has ended chapter 2 before its first sale.
     expect(pays[0]!.first).toBe(true);
     expect(e.gold).toBeGreaterThan(0);
     // The next pay is steady income: never a first sale again.
