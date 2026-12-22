@@ -39,8 +39,23 @@ export function nearestBeacon(st: Stage): { id: string; x: number; z: number } |
  * Open water `dark` columns past lit water (negative: inside it), her hull fitting and `ahead` columns of clear
  * water before her bow. `bow`: 'beacon' her bow to the next dead lighthouse (the spot nearest it is taken), 'out'
  * her bow straight away from the light she left (the spot with most water ahead).
+ *
+ * (Fighting 26) Where no water that far out has the room (home's harbour since World 12 is ringed by land, so no ten
+ * clear columns lie inside its light), the nearest distance that has it is taken, further out first. It answered null
+ * there, and a scene asking for a foe opened with none.
  */
 export function seaSpot(st: Stage, seed: number, dark: number, bow: 'beacon' | 'out', ahead = 14): SeaSpot | null {
+  const at = spotAt(st, seed, dark, bow, ahead);
+  if (at) return at;
+  for (let off = 2; off <= 30; off += 2)
+    for (const d of [dark + off, dark - off]) {
+      const near = spotAt(st, seed, d, bow, ahead);
+      if (near) return near;
+    }
+  return null;
+}
+
+function spotAt(st: Stage, seed: number, dark: number, bow: 'beacon' | 'out', ahead: number): SeaSpot | null {
   const height = st.g.terrain.height;
   const { solid } = solidOf(EMPIRE_SIZE, height, []);
   const berth = homeBerth(st, seed);
