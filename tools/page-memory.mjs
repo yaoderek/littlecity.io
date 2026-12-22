@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, clearTimeout, performance, HTMLCanvasElement, Buffer */
+/* global setTimeout, clearTimeout, performance, HTMLCanvasElement, Buffer, navigator */
 // (Platform 17b) A page's memory over its first minutes, in the BUILT game: the JS heap (and the array buffers'
 // backing stores), the graphics memory the page has asked for (every texture, render buffer and vertex buffer it
 // made and has not deleted, counted from the WebGL calls themselves, and the canvas), and the processes' resident
@@ -315,6 +315,8 @@ try {
       }
     }, Number(flags['big-buffers']) * 1048576);
   }
+  // (An iPhone tells a page of 4 cores: one tile builder, not this Mac's four.)
+  if (flags.phone) await ctx.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 4 }));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
@@ -423,6 +425,19 @@ try {
       atPeak = g;
     }
   }
+  // (Look 04) The page's footprint as macOS counts it (what iOS ends a page by), its peak and now.
+  const footprint = async () => {
+    try {
+      const { processInfo } = await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo');
+      return processInfo.filter((p) => p.type === 'renderer').map((p) => {
+        const said = execFileSync('footprint', ['-p', String(p.id)], { encoding: 'utf8' });
+        if (flags.kinds) console.log(said.split('\n').slice(0, 26).join('\n'));
+        return `${/phys_footprint: (.*)/.exec(said)?.[1] ?? '?'} (peak ${/phys_footprint_peak: (.*)/.exec(said)?.[1] ?? '?'})`;
+      }).join(', ');
+    } catch (e) {
+      return `not told (${String(e).split('\n')[0]})`;
+    }
+  };
   // The live heap at the end: what is left once the garbage is collected (the peak above is mostly garbage).
   await cdp.send('HeapProfiler.enable');
   await cdp.send('HeapProfiler.collectGarbage');
@@ -430,6 +445,7 @@ try {
   console.log(`[${label}] ${query} at ${width}×${height} ×${scale}, ${seconds} s:`);
   console.log(rows.join('\n'));
   console.log(`  LIVE at the end (after a collection): js heap ${MB(live.usedSize)}`);
+  console.log(`  FOOTPRINT of the page at the end: ${await footprint()}`);
   console.log(`  PEAK: js heap ${MB(peak.heap)}, graphics ${MB(peak.gpu)}, renderer resident ${MB(peak.renderer)}, gpu process resident ${MB(peak.gpuProc)}`);
   if (atPeak) console.log('  biggest on the card at the peak:\n' + atPeak.big.map(([b, k]) => `    ${MB(b).padStart(7)}  ${k}`).join('\n'));
   if (flags.pools) {

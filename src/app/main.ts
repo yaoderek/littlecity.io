@@ -918,6 +918,10 @@ const DRESS_SLICE_MS = 4;
  * The rest within DRESS_NEAR follow after the first frame, the nearest first, a slice a frame.
  */
 const START_DRESS_NEAR = 24;
+/** (Look 04) The Empire on a phone: a small screen and a finger. Drawn at a pixel ratio of 2 at most, and dressed nearer. */
+const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/** (Look 04) How near a phone dresses a district and works out its shape (columns): 150 MB less of the page at sea. */
+const PHONE_DRESS_NEAR = 80, PHONE_SHAPE_NEAR = 120;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
@@ -930,6 +934,7 @@ if (lightsBoot && mineNow) {
     wantedVersion: () => seeable.version(),
     // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
     lazyShapes: true,
+    ...(phoneEmpire ? { shapeNear: PHONE_SHAPE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
     at: () => {
@@ -940,7 +945,7 @@ if (lightsBoot && mineNow) {
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
       // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
-      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : DRESS_NEAR;
+      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : (phoneEmpire ? PHONE_DRESS_NEAR : DRESS_NEAR);
     },
     // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
     // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.
@@ -1234,7 +1239,7 @@ const GOVERNOR_GRACE_MS = 5000;
 /** When the loader went (performance.now()), or 0 while it is up. */
 let loaderGoneAt = 0;
 /** (Look 04) The sharpest this visit may draw: on a phone the Empire keeps to a pixel ratio of 2 (Free: as ever). */
-const sharpest = lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches ? phoneLevel(qualities) : 0;
+const sharpest = phoneEmpire ? phoneLevel(qualities) : 0;
 const firstLevel = governed
   ? Math.max(
       sharpest,

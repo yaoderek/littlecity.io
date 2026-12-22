@@ -47,7 +47,7 @@ const MB = (b) => `${(b / 1048576).toFixed(0)} MB`;
 let crashed = false;
 const errors = [];
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale, ...(flags.phone ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addInitScript(() => {
     try {
       window.localStorage.setItem('lc:welcomed', '1');
