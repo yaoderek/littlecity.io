@@ -36,7 +36,7 @@
 
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
 import { hashCombine } from '@/core/rand';
-import { MAT, type Block, type Terrain, type World } from '@/core/world';
+import type { Block, Terrain, World } from '@/core/world';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { islandOf, warmIslandSteps } from '@/terrain/land';
 import type { ResolveOptions } from './engine/api';
@@ -47,7 +47,8 @@ import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf } from './joined';
 import { setDressingDelta } from './dressing-delta';
-import { giveFacts, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
+import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
+import { ownLand, type OwnLand } from './own-land';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
@@ -276,7 +277,7 @@ interface Waiting {
   key: string;
   spec: DistrictSpec;
   world: World;
-  terrain: Terrain;
+  terrain: OwnLand;
   from: Terrain;
   steps: Generator<void, ShapePlan> | null;
   done: Part | null;
@@ -294,8 +295,8 @@ interface Part {
   rank?: number;
   spec: DistrictSpec;
   world: World;
-  terrain: Terrain;
-  /** The island terrain it was clipped from. */
+  terrain: OwnLand;
+  /** The island terrain its own land was taken from. */
   from: Terrain;
   shape: ShapePlan;
   dressing: DressingPlan | null;
@@ -306,6 +307,8 @@ interface Part {
   edited?: boolean;
   /** (Platform 33) Its dressing, come from the worker and not handed on yet. */
   came?: DressingPlan;
+  /** (Platform 33) The page itself worked it out: its facts are held until there is nothing else to do (letFactsGo). */
+  full?: boolean;
 }
 /** (Platform 33) The last job given to a worker, whoever's (a result of another resolver's is nobody's). */
 let lastJob = 0;
@@ -333,7 +336,7 @@ const sameCols = (a: Int32Array, b: Int32Array): boolean => {
   return true;
 };
 
-/** (Platform 19) Two islands the same on these columns (height and material: what `clip` keeps). */
+/** (Platform 19) Two islands the same on these columns (height and material: what a district's own land keeps). */
 function sameLand(a: Terrain, b: Terrain, own: Int32Array): boolean {
   if (a === b) return true;
   const ah = a.height, bh = b.height, am = a.material, bm = b.material;
@@ -438,7 +441,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     list.forEach((spec, p) => {
       const key = `${spec.box.join(',')}:${spec.own.length}`;
       const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: blocks[p]!, floors: floors[p]!, edges: edges[p]!, ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
-      // (Platform 19) The same land: its own columns as they were (a district sees only those, `clip`), so a dab of Dig
+      // (Platform 19) The same land: its own columns as they were (a district sees only those, ./own-land.ts), so a dab of Dig
       // works out again only the district it falls in, not every district of the world (each island new on a land edit).
       const same = (old: { from: Terrain; spec: DistrictSpec; world: World } | undefined | null): boolean => !!old && sameCols(old.spec.own, spec.own) && sameLand(old.from, island, spec.own) && samePieces(old.world, sub);
       const unchanged = [keep.get(key), ...extra.filter((x) => x.key === key)].find(same);
@@ -460,7 +463,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (had && same(had)) {
           had.rank = p;
           wait!.into.set(key, had);
-        } else wait!.into.set(key, { no: nextDistrict(), key, spec, world: sub, terrain: clip(island, spec.own), from: island, steps: null, done: null, rank: p });
+        } else wait!.into.set(key, { no: nextDistrict(), key, spec, world: sub, terrain: ownLand(island, spec.own), from: island, steps: null, done: null, rank: p });
         return;
       }
       if (had?.done && same(had)) {
@@ -468,11 +471,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         out.push(had.done);
         return;
       }
-      const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : clip(island, spec.own);
+      const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : ownLand(island, spec.own);
       const [x0, z0, x1, z1] = spec.box;
       const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
       shapeCalls++;
-      out.push({ no: nextDistrict(), key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p, edited: true });
+      out.push({ no: nextDistrict(), key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p, edited: true, full: true });
     });
     return out;
   };
@@ -561,7 +564,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           const r = withScanBox(x0, z0, x1, z1, () => steps.next());
           if (r.done) {
             shapeCalls++;
-            w.done = { no: w.no, key: w.key, spec: w.spec, world: w.world, terrain: w.terrain, from: w.from, shape: r.value, dressing: null, rank: w.rank };
+            w.done = { no: w.no, key: w.key, spec: w.spec, world: w.world, terrain: w.terrain, from: w.from, shape: r.value, dressing: null, rank: w.rank, full: true };
             break;
           }
           if (slice && slice.now() >= until) break;
@@ -679,6 +682,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
         dressCalls++;
         p.edited = undefined;
+        p.full = true;
         changed = true;
       }
       if (helper && next && helper.free() > 0) send(helper, next);
@@ -693,7 +697,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (!slice) {
           p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
           dressCalls++;
-          changed = true;
+          p.full = changed = true;
         } else {
           working ??= { p, steps: dressingRuleSteps(p.shape, opts) };
           const until = slice.now() + slice.ms;
@@ -703,7 +707,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
             if (r.done) {
               p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, r.value));
               dressCalls++;
-              changed = true;
+              p.full = changed = true;
               working = null;
               break;
             }
@@ -717,6 +721,12 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         if (grew) return grew;
       }
       if (!fresh && !changed) {
+        // (Platform 33) What a district's rules worked out is let go once they have run, a district a poll.
+        const spent = near || next || working ? undefined : order.find((p) => p.full);
+        if (spent) {
+          letFactsGo(spent.shape);
+          spent.full = undefined;
+        }
         if (!warmed && focus && !near && !working && (waiting.size === 0 || shapesSettled) && grown.length === 0) {
           warming ??= warmIslandSteps(shape.world, base);
           if (warming.next().done) {
@@ -754,20 +764,6 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       return null;
     },
   };
-}
-
-/** The island with only these columns' land: everything else open sea. */
-function clip(t: Terrain, own: Int32Array): Terrain {
-  const height = new Uint8Array(t.height.length);
-  // (Platform 18) Water is 0, so a new table is already all water: filling it wrote (and so kept resident) the whole
-  // map's megabyte for each of the big world's districts.
-  const material = new Uint8Array(t.material.length);
-  if (MAT.water !== 0) material.fill(MAT.water);
-  for (const i of own) {
-    height[i] = t.height[i]!;
-    material[i] = t.material[i]!;
-  }
-  return { seed: t.seed, height, material };
 }
 
 function unionInto<K, V>(into: Map<K, V>, from: ReadonlyMap<K, V>): void {
@@ -811,7 +807,7 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
     facts.get = <T>(fact: Fact<T>): T => {
       const join = joinOf(fact as Fact<unknown>);
       if (!join) return whole(fact);
-      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => s.facts.get(fact)))));
+      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => joinedValue(s, fact)))));
       return joined.get(fact as Fact<unknown>) as T;
     };
   }

@@ -9,10 +9,11 @@
 // (the facts that join, ./joined.ts) comes with the plan, already worked out.
 
 import { setMapSize, withScanBox } from '@/core/grid';
-import { MAT, type Terrain, type World } from '@/core/world';
-import { createFacts, type Facts } from './facts/api';
+import type { World } from '@/core/world';
+import { createFacts, type Fact, type Facts } from './facts/api';
 import { dressingRules, resolveShape, type ResolveOptions } from './index';
 import { joinables } from './joined';
+import { OwnLand } from './own-land';
 import type { DressingPlan, ShapePlan } from './plan';
 import { withoutRuinedDressing } from './ruins';
 
@@ -21,7 +22,7 @@ export interface District {
   no: number;
   spec: { box: DistrictJob['box']; own: Int32Array };
   world: World;
-  terrain: Terrain;
+  terrain: OwnLand;
 }
 let numbers = 0;
 /** The next district's number. */
@@ -73,28 +74,17 @@ export interface DistrictWorker {
   giveUp(why: string): void;
 }
 
-/** A district as a job: its pieces, and only its own columns of the land (its terrain is the whole map's size). */
+/** A district as a job: its pieces, and its own columns of the land. */
 export function districtJob(id: number, dress: boolean, size: number, { no, spec, world, terrain: t }: District, opts: ResolveOptions): DistrictJob {
-  const n = spec.own.length, height = new Uint8Array(n), material = new Uint8Array(n);
-  for (let k = 0; k < n; k++) {
-    height[k] = t.height[spec.own[k]!]!;
-    material[k] = t.material[spec.own[k]!]!;
-  }
   const { skipTownWide, maxTier } = opts;
-  return { id, no, dress, size, box: spec.box, world, own: spec.own, land: { seed: t.seed, height, material }, opts: { ...(skipTownWide === undefined ? {} : { skipTownWide }), ...(maxTier === undefined ? {} : { maxTier }) } };
+  return { id, no, dress, size, box: spec.box, world, own: t.own, land: { seed: t.seed, height: t.heights, material: t.grounds }, opts: { ...(skipTownWide === undefined ? {} : { skipTownWide }), ...(maxTier === undefined ? {} : { maxTier }) } };
 }
 
 /** The worker's side: a district's shape, as the page would work it out. */
 export function planOf(job: DistrictJob): ShapePlan {
   setMapSize(job.size);
   const [x0, z0, x1, z1] = job.box;
-  const height = new Uint8Array(job.size * job.size), material = new Uint8Array(job.size * job.size);
-  if (MAT.water !== 0) material.fill(MAT.water);
-  job.own.forEach((i, k) => {
-    height[i] = job.land.height[k]!;
-    material[i] = job.land.material[k]!;
-  });
-  const terrain: Terrain = { seed: job.land.seed, height, material };
+  const terrain = new OwnLand(job.land.seed, job.size * job.size, job.own, job.land.height, job.land.material);
   return withScanBox(x0, z0, x1, z1, () => resolveShape(job.world, terrain, job.opts));
 }
 /** The worker's side: runs a job, with the plan it has kept for the district, if it has. */
@@ -102,23 +92,54 @@ export function runDistrict(job: DistrictJob, plan: ShapePlan = planOf(job)): Di
   const [x0, z0, x1, z1] = job.box;
   return withScanBox(x0, z0, x1, z1, () => {
     const dressing = job.dress ? withoutRuinedDressing(plan, dressingRules(plan, job.opts)) : null;
-    const facts = joinables().map((f) => [f.factName, plan.facts.get(f)] as const);
+    const facts = joinables().map((f) => [f.factName, joinedValue(plan, f)] as const);
+    if (job.dress) letFactsGo(plan);
     const { world: _w, terrain: _t, facts: _f, ...shape } = plan;
     return { id: job.id, hash: plan.hash, shape: job.dress ? null : shape, dressing, facts };
   });
 }
 
-const given = new WeakSet<Facts>();
+/** The values of a district's facts that are known without its own working out: they came with a plan, or were kept (`letFactsGo`). */
+const given = new WeakMap<Facts, Map<string, unknown>>();
 /** Facts whose values came with a plan: they are not worked out again. */
-export function giveFacts(facts: Facts, values: DistrictResult['facts']): void {
-  if (given.has(facts)) return;
-  given.add(facts);
+export function giveFacts(facts: Facts, values: Iterable<readonly [string, unknown]>): void {
+  const had = given.get(facts);
+  if (had) {
+    for (const [name, v] of values) if (!had.has(name)) had.set(name, v);
+    return;
+  }
   const known = new Map(values), get = facts.get.bind(facts);
+  given.set(facts, known);
   facts.get = (fact) => (known.has(fact.factName) ? (known.get(fact.factName) as ReturnType<typeof fact.compute>) : get(fact));
 }
 
+/** The joining facts asked of a district's plan by the world's (districts.ts joinShapes), by name. */
+const asked = new WeakMap<ShapePlan, Map<string, unknown>>();
+/** A joining fact of a district's, for the world's joined plan. */
+export function joinedValue<T>(plan: ShapePlan, fact: Fact<T>): T {
+  const v = plan.facts.get(fact);
+  let m = asked.get(plan);
+  if (!m) asked.set(plan, (m = new Map()));
+  m.set(fact.factName, v);
+  return v;
+}
+
+/**
+ * What was worked out of a plan let go, but the facts that join (the world's plan asks each district for those at every
+ * edit). A district's facts hold tables of the whole map, a megabyte or four each, for rules that have long run: a big
+ * world's kept a quarter of a gigabyte. One asked again is worked out again, and is the same.
+ */
+export function letFactsGo(plan: ShapePlan): void {
+  const known = new Map([...(given.get(plan.facts) ?? []), ...(asked.get(plan) ?? [])]);
+  const { world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports } = plan;
+  const facts = createFacts({ world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports });
+  facts.attachShape(plan);
+  giveFacts(facts, known);
+  plan.facts = facts;
+}
+
 /** A shape that travelled, whole again: over the page's own world and terrain, with facts of its own. */
-export function shapeFrom(plain: PlainShape, world: World, terrain: Terrain, values: DistrictResult['facts']): ShapePlan {
+export function shapeFrom(plain: PlainShape, world: World, terrain: OwnLand, values: DistrictResult['facts']): ShapePlan {
   const { kinds, structures, structureAt, floorAt, edgeAt, supports } = plain;
   const facts = createFacts({ world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports });
   const plan: ShapePlan = { world, terrain, facts, ...plain };

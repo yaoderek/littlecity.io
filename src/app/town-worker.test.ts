@@ -8,6 +8,7 @@ import { VertexPool } from '@/render/pool';
 import { createDistrictResolver, setDressFocus } from '@/resolve/districts';
 import type { Structure } from '@/resolve/plan';
 import { generateEmpireWorld } from '@/world/big/empire-world';
+import { OwnLand } from '@/resolve/own-land';
 import { createTownHost, type FromTown } from './town-work';
 import { createTownWorker, type TownPort } from './town-worker';
 
@@ -106,7 +107,7 @@ test('a worker that fails is not asked again', () => {
   const port: TownPort = { post: () => {}, onAnswer: (fn) => void (answer = fn), onError: () => {}, close: () => {} };
   const s = { id: 7, hash: 1, cells: [1], edges: [], kind: 'house', color: 0, seed: 1 } as unknown as Structure;
   const none = { blocks: new Map(), floors: new Map(), edges: new Map() } as never;
-  const town = createTownWorker(() => ({ no: 1, spec: { box: [0, 0, 8, 8], own: new Int32Array(0) }, world: none, terrain: { seed: 1, height: new Uint8Array(65536), material: new Uint8Array(65536) } }), port)!;
+  const town = createTownWorker(() => ({ no: 1, spec: { box: [0, 0, 8, 8], own: new Int32Array(0) }, world: none, terrain: new OwnLand(1, 65536, new Int32Array(0), new Uint8Array(0), new Uint8Array(0)) }), port)!;
   expect(town.pieces.ask(s)).toBe('waits');
   town.pieces.step();
   expect(town.pieces.ask(s)).toBe('waits');
