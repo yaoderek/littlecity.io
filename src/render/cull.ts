@@ -88,28 +88,31 @@ export interface Ball {
   r: number;
 }
 
-/** Where an entry's ball stands in the world now, by its slot, into `out`. False if the slot is hidden (a matrix of zeros). */
-export function ballAt(e: Ball & { slot: number }, slots: Float32Array, out: Ball): boolean {
+/**
+ * Where an entry's ball stands in the world now, by its slot, into `out` (x, y, z, r: a typed array, so that nothing is
+ * made for the thousands asked about each frame). False if the slot is hidden (a matrix of zeros).
+ */
+export function ballAt(e: Ball & { slot: number }, slots: Float32Array, out: Float64Array): boolean {
   if (e.slot === 0) {
-    out.x = e.x;
-    out.y = e.y;
-    out.z = e.z;
-    out.r = e.r;
+    out[0] = e.x;
+    out[1] = e.y;
+    out[2] = e.z;
+    out[3] = e.r;
     return true;
   }
   const o = e.slot * SLOT_FLOATS, { x, y, z } = e;
   const a = slots[o]!, b = slots[o + 1]!, c = slots[o + 2]!, d = slots[o + 4]!, f = slots[o + 5]!, g = slots[o + 6]!, h = slots[o + 8]!, i = slots[o + 9]!, j = slots[o + 10]!;
   const p = a * a + d * d + h * h, q = b * b + f * f + i * i, r = c * c + g * g + j * j, s = p + q + r;
   if (s === 0) return false;
-  out.x = a * x + b * y + c * z + slots[o + 3]!;
-  out.y = d * x + f * y + g * z + slots[o + 7]!;
-  out.z = h * x + i * y + j * z + slots[o + 11]!;
+  out[0] = a * x + b * y + c * z + slots[o + 3]!;
+  out[1] = d * x + f * y + g * z + slots[o + 7]!;
+  out[2] = h * x + i * y + j * z + slots[o + 11]!;
   // (Turned and sized evenly, as nearly everything is, the ball grows by its size; else by no more than the whole matrix's.)
   const most = Math.max(p, q, r);
-  out.r = e.r * (3 * most - s < 1e-3 * s ? Math.sqrt(most) * 1.001 : Math.sqrt(s));
+  out[3] = e.r * (3 * most - s < 1e-3 * s ? Math.sqrt(most) * 1.001 : Math.sqrt(s));
   return true;
 }
-const at: Ball = { x: 0, y: 0, z: 0, r: 0 };
+const at = new Float64Array(4);
 
 /**
  * The entries of a pool a view sees, as runs. `slots`: the slot table's numbers, as the shaders read them; `margin`:
@@ -122,7 +125,7 @@ export function cullPool(pool: VertexPool, sides: Sides, slots: Float32Array, ma
   cut.clear();
   for (const e of pool.inOrder()) {
     if (e.count === 0) continue;
-    if (!ballAt(e, slots, at) || inside(sides, at.x, at.y, at.z) < -at.r - margin) continue;
+    if (!ballAt(e, slots, at) || inside(sides, at[0]!, at[1]!, at[2]!) < -at[3]! - margin) continue;
     if (e.solid) solid.add(e.offset, e.count);
     if (e.beams) beams.add(e.offset, e.count);
     if (e.slot > 0 && slots[e.slot * SLOT_FLOATS + 15]! < -1.5) cut.add(e.offset, e.count);

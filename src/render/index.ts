@@ -68,7 +68,7 @@ import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, ste
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
-import { ballAt, sidesOf, type Ball } from './cull';
+import { ballAt, sidesOf } from './cull';
 import { GroundPatch, texelsOf } from './ground-patch';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
@@ -1018,14 +1018,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!p.pool.changes || p.pool.slotted === 0 || !p.mesh.visible) continue;
       for (const e of p.pool.inOrder()) {
         if (e.slot === 0 || !touched.has(e.slot) || !ballAt(e, slots.data, ball)) continue;
-        const b = slotGrounds.get(e.slot), x0 = ball.x - ball.r, z0 = ball.z - ball.r, x1 = ball.x + ball.r, z1 = ball.z + ball.r;
+        const b = slotGrounds.get(e.slot), x0 = ball[0]! - ball[3]!, z0 = ball[2]! - ball[3]!, x1 = ball[0]! + ball[3]!, z1 = ball[2]! + ball[3]!;
         patch.mark(x0, z0, x1, z1);
         slotGrounds.set(e.slot, b ? [Math.min(b[0], x0), Math.min(b[1], z0), Math.max(b[2], x1), Math.max(b[3], z1)] : [x0, z0, x1, z1]);
       }
     }
     touched.clear();
   };
-  const ball: Ball = { x: 0, y: 0, z: 0, r: 0 };
+  const ball = new Float64Array(4);
   /** Draws the grounding pictures (the heights, then the shade baked from them): whole, or (Platform 33) only where they are out of date. */
   const drawGround = (): void => {
     const shown = moverPools.map((p) => p.mesh.visible);
@@ -2267,6 +2267,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   const chunkOfAnchor = (ix: ItemIndex, at: Anchor | null): string | null =>
     !at ? null : 'socket' in at ? chunkOfSocket(ix, at.socket) : 'cell' in at ? chunkKeyOf(keyX(at.cell), keyZ(at.cell)) : chunkOfSocket(ix, at.from);
+  /** (Platform 33) The chunk a line's other end stands in, if another: a line follows whichever of its ends moved. */
+  const otherChunk = (ix: ItemIndex, at: Anchor | null): string | null => {
+    if (!at || !('to' in at)) return null;
+    const c = chunkOfSocket(ix, at.to);
+    return c === chunkOfSocket(ix, at.from) ? null : c;
+  };
   const inChunk = (ix: ItemIndex, c: string): InChunk => {
     let e = ix.by.get(c);
     if (!e) ix.by.set(c, (e = { props: [], actors: [], sockets: [] }));
@@ -2279,12 +2285,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (c) inChunk(ix, c).sockets.push(so.id);
     }
     for (const p of d.props) {
-      const c = chunkOfAnchor(ix, p.at);
+      const c = chunkOfAnchor(ix, p.at), o = otherChunk(ix, p.at);
       if (c) inChunk(ix, c).props.push(p);
+      if (o) inChunk(ix, o).props.push(p);
     }
     for (const ac of d.actors) {
-      const c = chunkOfAnchor(ix, ac.at);
+      const c = chunkOfAnchor(ix, ac.at), o = otherChunk(ix, ac.at);
       if (c) inChunk(ix, c).actors.push(ac);
+      if (o) inChunk(ix, o).actors.push(ac);
     }
   };
   const itemsIn = (k: string): InChunk | undefined => {
@@ -2312,8 +2320,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         goneSockets.add(so.id);
       }
       for (const it of [...d.props, ...d.actors]) {
-        const c = chunkOfAnchor(ix, it.at);
+        const c = chunkOfAnchor(ix, it.at), o = otherChunk(ix, it.at);
         if (c) touched.add(c);
+        if (o) touched.add(o);
         goneItems.add(it);
       }
     }
@@ -2589,6 +2598,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         entry.handle = itemHandle(item.id, entry);
         items.set(item.id, (it = entry));
       }
+      if (only && it.out !== out) partOutputs.delete(it.out);
       it.out = out;
       const hash = item.hash * 31 + Math.round(span * 1000);
       const same = it.hash === hash && sameKeys(it.base, base);
@@ -3353,6 +3363,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const spreadFrom = performance.now();
         const plan = shape;
         let moved = false;
+        const movedIn = new Set<string>();
         pending = new Set(
           stepWithin(
             [...pending],
@@ -3366,14 +3377,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
               const m = stepStructure(s, plan, until);
               if (m === null) return false;
               moved = m || moved;
+              if (m) movedIn.add(structureChunk(s));
               return true;
             },
             rebuildMs,
           ),
         );
-        rebuildLayout();
         // Output that leans on its neighbours can move an anchor with the cells unchanged: the props follow.
-        if (moved && dressing) syncDressing(dressing, true);
+        // (Platform 33) On a big world, those in the pieces' own chunks: every socket and prop of the world was gone
+        // through again each frame a piece came up (10 to 40 ms, most frames of sailing).
+        if (streaming) followChunks([...movedIn]);
+        else {
+          rebuildLayout();
+          if (moved && dressing) syncDressing(dressing, true);
+        }
         spreadMs = performance.now() - spreadFrom;
       }
       if (streaming && shape) {
