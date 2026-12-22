@@ -487,6 +487,19 @@ describe('the boat', () => {
     expect(v.relight()).toBeNull();
   });
 
+  test('(Lighthouses 10) travel: at once to where she is sent, stopped, her hull clear; refused where no water is, or the boat unmended', () => {
+    const { v, w } = boatIn(7);
+    const b = w.plan.finds.find((f) => f.id === 'beacon')!;
+    expect(v.travel({ x: b.x + 0.5, z: b.z + 0.5, heading: 90 })).toBe(true); // on the rock: laid in the nearest clear water
+    expect(Math.hypot(v.boat.x - b.x, v.boat.z - b.z)).toBeLessThan(20);
+    expect(v.boat.speed).toBe(0);
+    expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
+    const was = { x: v.boat.x, z: v.boat.z };
+    expect(v.travel({ x: Number.NaN, z: 1, heading: 0 })).toBe(false);
+    expect({ x: v.boat.x, z: v.boat.z }).toEqual(was);
+    expect(boatIn(7, fakeRules(false)).v.travel({ x: b.x, z: b.z, heading: 0 })).toBe(false);
+  });
+
   test('(Sea 35) leaving the helm anywhere, by her berth too, she glides to a stop where she is and lies there; E Moor by her berth brings her in', () => {
     const { v, w } = boatIn(3);
     // A little way out from her berth, then left: she glides on a little, stops and lies there, still.
