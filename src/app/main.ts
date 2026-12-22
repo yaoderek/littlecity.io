@@ -45,7 +45,7 @@ import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
-import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/quality';
+import { createGovernor, deviceLevel, phoneLevel, softLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
@@ -80,7 +80,7 @@ import { createInterface, type Interface } from '@/ui/interface';
 import { decodeTown, encodeTown, isTall, loadTown } from '@/world/save';
 import type { PostTown } from '@/ui/forum-button';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
-import { setLifeLow } from '@/life/quality';
+import { phoneSized, setLifeLow } from '@/life/quality';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
 import { createMusic } from './music';
@@ -1233,8 +1233,11 @@ const EMPIRE_GOVERNOR = { roughWindows: 4, climbFromRough: true, climbWindows: 3
 const GOVERNOR_GRACE_MS = 5000;
 /** When the loader went (performance.now()), or 0 while it is up. */
 let loaderGoneAt = 0;
+/** (Look 04) The sharpest this visit may draw: on a phone the Empire keeps to a pixel ratio of 2 (Free: as ever). */
+const sharpest = lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches ? phoneLevel(qualities) : 0;
 const firstLevel = governed
   ? Math.max(
+      sharpest,
       startLevel(qualities, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight),
       deviceLevel(qualities, { gpu, memory: (navigator as { deviceMemory?: number }).deviceMemory }),
       rememberedLevel(),
@@ -1245,7 +1248,7 @@ if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
 const governor = governed
   ? lightsBoot
-    ? createGovernor(levelCount, firstLevel, (i) => softLevel(qualities[i]), EMPIRE_GOVERNOR)
+    ? createGovernor(levelCount, firstLevel, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest })
     : createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true)
   : null;
 let lastPose = '';

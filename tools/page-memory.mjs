@@ -6,7 +6,7 @@
 // memory. Through tools/turn.sh gpu only, after a `npx vite build` into the folder named:
 //
 //   tools/turn.sh gpu node tools/page-memory.mjs --dist dir [--port 5393] [--url '?empire=new&seed=7'] [--seconds 120]
-//        [--scale 1|2] [--every 10] [--width 1440 --height 900] [--label now] [--chunks] [--pools]
+//        [--scale 1|2] [--every 10] [--width 1440 --height 900] [--phone] [--label now] [--chunks] [--pools]
 //
 // Samples every `every` seconds; prints the peak of each and, at the peak of the graphics memory, the ten biggest
 // things on the card. --chunks: every script the page fetched, and which of them carry Empire code (in a build
@@ -280,7 +280,7 @@ function hookGl() {
 const MB = (b) => `${(b / 1048576).toFixed(0)} MB`;
 const browser = await launchBrowser();
 try {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, ...(flags.phone ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addInitScript(() => {
     try {
       window.localStorage.setItem('lc:welcomed', '1');
