@@ -384,7 +384,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // stays as it was.
   heightRT.depthTexture = new THREE.DepthTexture(groundSize, groundSize, Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT ? THREE.UnsignedShortType : THREE.UnsignedIntType);
   // The shade is soft, so it is baked at half the size: a quarter of the work each time it is redrawn.
-  const shadeRT = new THREE.WebGLRenderTarget(groundSize / 2, groundSize / 2, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
+  // (Platform 33) Two channels are written and read (contact, horizon): on the big chart it keeps no more, 8 MB of 16.
+  const wideMap = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const shadeRT = new THREE.WebGLRenderTarget(groundSize / 2, groundSize / 2, { type: THREE.UnsignedByteType, format: wideMap ? THREE.RGFormat : THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
 
   // ── data textures ────────────────────────────────────────────────────────
   const slots = new SlotTable();
@@ -1033,6 +1035,23 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     touched.clear();
   };
   const ball = new Float64Array(4);
+  /**
+   * (Platform 33) The heights' target without its colour, on the big chart: it was written as nothing and read by nobody,
+   * and took 16 MB of the card. Its framebuffer keeps the depth alone (three always makes a colour). Once made, and
+   * again when the page's context comes back.
+   */
+  let heightsBare = false;
+  const toHeights = (): void => {
+    renderer.setRenderTarget(heightRT);
+    if (heightsBare || !wideMap) return;
+    heightsBare = true;
+    const gl = renderer.getContext();
+    const colour = (renderer.properties.get(heightRT.texture) as { __webglTexture?: WebGLTexture }).__webglTexture;
+    if (!colour) return;
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.deleteTexture(colour);
+    else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colour, 0);
+  };
   /** Draws the grounding pictures (the heights, then the shade baked from them): whole, or (Platform 33) only where they are out of date. */
   const drawGround = (): void => {
     const shown = moverPools.map((p) => p.mesh.visible);
@@ -1052,7 +1071,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         aimMap(r);
         sidesOf(viewProjection.multiplyMatrices(mapCamera.projectionMatrix, mapCamera.matrixWorldInverse).elements, sides);
         for (const p of allPools) p.see(sides, slots.data);
-        renderer.setRenderTarget(heightRT);
+        toHeights();
         renderer.clear(true, true, false);
         renderer.render(scene, mapCamera);
         for (const p of allPools) p.whole();
@@ -1066,7 +1085,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       heightRT.scissorTest = shadeRT.scissorTest = false;
     } else {
       if (patch) aimMap(null);
-      renderer.setRenderTarget(heightRT);
+      toHeights();
       renderer.clear(true, true, false);
       renderer.render(scene, mapCamera);
       scene.overrideMaterial = null;
@@ -1128,6 +1147,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   canvas.addEventListener('webglcontextrestored', () => {
     for (const p of allPools) p.restored();
     if (patch) patch.all = true;
+    heightsBare = false;
     lattice?.bake();
     // (Platform 33) What goes up in parts goes whole once more: the slots, the mist, the chart's tiles.
     slotWhole = slots.dirty = true;
@@ -4533,7 +4553,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (whole && patch) patch.all = true;
     drawGround();
     if (!read) return null;
-    const out = new Uint8Array(shadeRT.width * shadeRT.height * 4);
+    const out = new Uint8Array(shadeRT.width * shadeRT.height * (wideMap ? 2 : 4));
     renderer.readRenderTargetPixels(shadeRT, 0, 0, shadeRT.width, shadeRT.height, out);
     return out;
   };
