@@ -83,7 +83,8 @@ describe('his real town is safe', () => {
     br.dispose();
     dr.dispose();
     r.dispose();
-  });
+    // (Four worlds booted: 18 s here, 55 to 60 on GitHub's machines.)
+  }, 180_000);
 
   test('a debug session on a throwaway or a prepared scene writes nothing at all', async () => {
     const shelf = memoryShelf();
