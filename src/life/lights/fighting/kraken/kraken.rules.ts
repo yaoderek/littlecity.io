@@ -1239,6 +1239,7 @@ export default defineRules<KrakenBag, Kraken>({
 
     joinDeck(ctx, {
       name: 'kraken',
+      fight: true,
       may: (_at, her, prepared) => may(her, prepared === true),
       begin(_at, her) {
         herNow = her;

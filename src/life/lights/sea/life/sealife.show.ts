@@ -2,10 +2,11 @@
 // Derek: "maybe if you have a shallow water reef, in the shallower waters there are dolphins that swim alongside your
 // ship. They jump out of the water; it's just kind of nice."
 //
-//   dolphins       on warm and mild shelves and shoals, while she is under way: a pod of two or three (Sea 31; it was
-//                  three to five) comes in from her side under the water, takes station at her bow and rides its wave,
-//                  each surfacing in its own rhythm in low leaps (now and then one high), and after half a minute or so peels off and is gone.
-//                  The first pod ever: a said line and a Missions row while they are with her (a delight, no task).
+//   dolphins       on warm and mild water, while she is under way: a pod of two or three (Sea 31; it was three to five)
+//                  comes in from her side under the water, shoots ahead and rides at her bow, each surfacing in its own
+//                  rhythm in low leaps (now and then one high). (Sea 36) While it does she sails quicker; when it comes,
+//                  how long it stays and what it does to her are its rules' (../met/dolphins), drawn here. Then it races
+//                  off ahead and is gone. The first pod ever: a said line and a Missions row while it is with her.
 //   whale          in the deep, now and then, well off her side: the blow first, then the long back rolling up and
 //                  over, then the flukes raised as it sounds. Sometimes, instead, a breach: it rises clear and falls
 //                  back on its side in a great ring. The first whale is named.
@@ -26,9 +27,9 @@ import { drawnHullOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
-import kraken from '@/life/lights/fighting/kraken/kraken.rules';
-import serpent from '@/life/lights/fighting/serpent/serpent.rules';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
+import deck from '@/life/lights/sea/met/deck/deck.rules';
+import dolphinRules, { DOLPHINS, type PodNow } from '@/life/lights/sea/met/dolphins/dolphins.rules';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { capFor, rough } from '@/life/lights/view';
@@ -70,19 +71,16 @@ export function hinged(out: Mat4, body: Mat4Like, h: readonly [number, number, n
 export const POD = {
   /** Under way at least this (columns a second) for them to come, and to stay. */
   way: 0.9,
-  /** In good water and under way this long before the first pod ever comes; after a pod, this long (×0.6 in warm water). */
-  first: 4,
-  again: [100, 200],
-  /** Seconds coming in, riding (a range), going. */
-  come: 4.5,
-  ride: [30, 50],
-  go: 5,
-  /** Becalmed this long, they go. */
-  idle: 14,
+  /** (Sea 36: how often, how long: the rules'.) Seconds from one pod to the next; coming in; going. */
+  again: DOLPHINS.again,
+  come: DOLPHINS.come,
+  go: DOLPHINS.go,
   /** Columns off her side they come from. */
   from: 13,
   /** How deep a dolphin swims between breaths (its middle under the water: the tip of its fin just cuts the surface). */
   deep: 0.2,
+  /** (Sea 36) Drawn this much bigger than the mesh: she follows them, so they read from her helm. */
+  size: 2.1,
   /** Round a ship lying still they swim a ring this wide (and each a little wider), at this pace (columns a second). */
   ring: 2.7,
   pace: 2.3,
@@ -104,7 +102,7 @@ export const WHALE = { first: 3, again: [90, 180], near: 8, far: 13, show: 10.5,
 /** Flying fish: how often under way, how many. */
 export const FLYERS = { first: 6, again: [28, 64], n: [2, 3], way: 1.2 } as const;
 /** (Sea 31) A pod is this many dolphins (Life 01: three to five), its pool of drawings the most of them. */
-export const POD_N = [2, 3] as const;
+export const POD_N = DOLPHINS.n;
 
 // ── the pod ──
 
@@ -143,14 +141,12 @@ interface Pod {
   n: number;
   /** +1 from starboard, -1 from port. */
   side: number;
-  ride: number;
+  /** The rules' count of it. */
+  met: number;
   /** Seconds from when it began to go (null: not yet). */
   going: number | null;
-  idle: number;
   /** The first pod ever: greeted, and a Missions row while it stays. */
   greet: boolean;
-  /** Brought by a prepared scene: it stays with her lying still a while too. */
-  forced: boolean;
   /** 0 riding her bow to 1 ringing a ship that lies still. */
   still: number;
 }
@@ -210,10 +206,6 @@ interface State {
   from: object | null;
   dolphins: Dolphin[];
   pod: Pod | null;
-  /** Seconds in good water under way since the last pod (it comes when this passes `podDue`). */
-  podWait: number;
-  podDue: number;
-  pods: number;
   whale: Whale | null;
   whaleH: { body: InstanceHandle; tail: InstanceHandle; under: InstanceHandle } | null;
   whaleWait: number;
@@ -244,10 +236,10 @@ export function sealifeNow(stage: LifeStage): { pod: number; riding: boolean; wh
 }
 
 /** Asked for by a prepared scene: the next pod, whale or flight comes at once where the water suits it. */
-const soon = new Set<'pod' | 'whale' | 'breach' | 'flyers'>();
+const soon = new Set<'whale' | 'breach' | 'flyers'>();
 
-/** (Prepared scenes) The next pod, whale or flight comes at once, if the water suits it (a pod even with her lying still). */
-export function sealifeSoon(what: 'pod' | 'whale' | 'breach' | 'flyers'): void {
+/** (Prepared scenes) The next whale or flight comes at once, if the water suits it (a pod: the deck's `prepare`). */
+export function sealifeSoon(what: 'whale' | 'breach' | 'flyers'): void {
   soon.add(what);
 }
 
@@ -267,37 +259,20 @@ function hullSize(kind: string): [bow: number, beam: number] {
   }
 }
 
-function podWater(w: Waters, x: number, z: number): boolean {
-  return w.water(x, z) && w.climate(x, z) !== 'cold' && w.band(x, z) !== 'deep';
-}
-
 function hideDolphin(d: Dolphin): void {
   d.body.setMatrix(HIDDEN);
   d.tail.setMatrix(HIDDEN);
   d.under.setMatrix(HIDDEN);
 }
 
-function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; speed: number; bow: number; beam: number }, t: number, dt: number): void {
+function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; speed: number; bow: number; beam: number }, t: number, dt: number, rush: number): void {
   const pod = st.pod;
   if (!pod) {
     for (const d of st.dolphins) hideDolphin(d);
     return;
   }
-  pod.t += dt;
   const [fx, fz] = forward(b.yaw);
   const rx = fz, rz = -fx;
-  if (pod.going === null) {
-    const slow = Math.abs(b.speed) < POD.way * 0.6;
-    pod.idle = slow ? pod.idle + dt : 0;
-    if (pod.t > POD.come + pod.ride || pod.idle > (pod.forced ? POD.idle * 5 : POD.idle) || !podWater(w, b.x, b.z)) pod.going = 0;
-  } else pod.going += dt;
-  if (pod.going !== null && pod.going > POD.go) {
-    st.pod = null;
-    st.podWait = 0;
-    st.podDue = between(st.seed, POD.again, 'again', st.pods) * (w.climate(b.x, b.z) === 'warm' ? 0.6 : 1);
-    drawPod(st, w, b, t, 0);
-    return;
-  }
   // Under way they ride her bow; round a ship lying still they swim a ring (never hanging in the water beside her).
   pod.still += ((Math.abs(b.speed) < POD.way * 0.6 ? 1 : 0) - pod.still) * glide(0.9, dt);
   const come = easeInOut(clamp01(pod.t / POD.come));
@@ -318,7 +293,7 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
       kk = d.t / A.time;
       if (kk >= 1) {
         d.arc = null;
-        d.wait = (with_ ? 0.5 : 1.1) + 1.1 * rand(st.seed, 'sealife', 'gap', i, d.n);
+        d.wait = (with_ ? 0.5 - 0.3 * rush : 1.1) + 1.1 * rand(st.seed, 'sealife', 'gap', i, d.n);
         kk = 0;
       } else {
         // A thrown thing's path: up and over, as fast down as it went up.
@@ -333,22 +308,24 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
       d.surge += (0 - d.surge) * glide(1.3, dt);
       if (d.wait <= 0) {
         const r = rand(st.seed, 'sealife', 'arc', i, d.n++);
-        d.arc = !with_ || !calm ? 'roll' : d.n % 5 === 2 ? 'high' : r < 0.5 ? 'leap' : 'roll';
+        d.arc = !with_ || !calm ? 'roll' : d.n % 5 === 2 ? 'high' : r < 0.5 + 0.3 * rush ? 'leap' : 'roll';
         d.t = 0;
       }
     }
     // ── its place: at her bow, wandering a little; or on its ring round her; coming in from her side, going off astern ──
-    const ahead0 = b.bow + d.ahead + Math.sin(t * 0.45 + i * 1.7) * 0.35 + d.surge;
+    // (Carrying her along, they run on ahead and weave across her bow: she follows them.)
+    const ahead0 = b.bow + d.ahead + rush * (1.1 + i * 0.5) + Math.sin(t * 0.45 + i * 1.7) * 0.35 + d.surge;
     // (Alongside her, clear of her side however broad she is.)
     const clear = d.ahead < 0.1 ? b.beam / 2 + 0.5 : 0;
-    let lat0 = Math.sign(d.lat) * Math.max(Math.abs(d.lat), clear) + Math.sin(t * 0.6 + i * 2.3) * 0.22;
+    let lat0 = Math.sign(d.lat) * Math.max(Math.abs(d.lat), clear) + Math.sin(t * 0.6 + i * 2.3) * (0.22 + 0.55 * rush) + Math.sign(d.lat) * 0.9 * rush;
     if (!w.water(b.x + fx * ahead0 + rx * lat0, b.z + fz * ahead0 + rz * lat0)) lat0 *= 0.3;
     // (The ring: each a little wider than the last and spread round it, quicker while it is out of the water.)
     const R = POD.ring + b.beam / 2 + i * 0.55;
     d.round += ((pod.side * POD.pace * (d.arc && d.arc !== 'roll' ? 1.35 : 1)) / R) * dt * pod.still;
     const ringA = Math.cos(d.round) * R, ringL = Math.sin(d.round) * R;
     const fromA = -4 - i * 1.2, fromL = pod.side * (POD.from + i * 1.5);
-    const awayA = -6 - i * 2, awayL = pod.side * (POD.from + 2 + i);
+    // (Going, they race off ahead of her and away to one side.)
+    const awayA = 15 + i * 2, awayL = -pod.side * (5 + i * 1.5);
     const k = pod.going === null ? come : 1;
     let ah = lerp(ahead0, ringA, pod.still), la = lerp(lat0, ringL, pod.still);
     ah = fromA + (ah - fromA) * k;
@@ -384,22 +361,22 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
       // Under the water the tail drives it; in the air it trails, curled down as it comes over the top.
       d.wag = d.arc && d.arc !== 'roll' ? -0.3 * Math.sin(kk * Math.PI) + 0.12 * Math.sin(q * 19 + i) : 0.24 * Math.sin(q * 13 + i * 2.1);
     }
-    const body = fly(d.x, SEA_Y + d.y, d.z, d.yaw, d.pitch, twist, 1, M);
+    const body = fly(d.x, SEA_Y + d.y * POD.size, d.z, d.yaw, d.pitch, twist, POD.size, M);
     d.body.setMatrix(body);
     d.tail.setMatrix(hinged(M2, body, DOLPHIN_HINGE, d.wag));
     // (Its shape on the water: strong while it is under, faint as a shadow while it is in the air.)
     const under = clamp01((0.02 - d.y) / 0.14);
-    d.under.setMatrix(place(d.x, SEA_Y + 0.03, d.z, d.yaw, 1, 1, 1, M));
+    d.under.setMatrix(place(d.x, SEA_Y + 0.03, d.z, d.yaw, POD.size, 1, POD.size, M));
     d.under.setParams((0.12 + 0.3 * under) * (1 - go) * Math.min(1, pod.t / 1.2));
     // ── the water: a ring as its back rolls over; white water thrown up as it leaps out, more as it comes down ──
     const out = d.y > -0.02;
     if (out !== d.out) {
       d.out = out;
       const nx = d.x + Math.sin(d.yaw) * 0.35, nz = d.z + Math.cos(d.yaw) * 0.35;
-      if (d.arc === 'roll' || !d.arc) wakeRing(st.stage, nx, nz, 0.16, 1.9, 0.9);
-      else if (out) splash(st.fx, st.stage, d.x, d.z, d.arc === 'high' ? 0.4 : 0.3, 0, d.yaw);
+      if (d.arc === 'roll' || !d.arc) wakeRing(st.stage, nx, nz, 0.3, 1.9, 0.9);
+      else if (out) splash(st.fx, st.stage, d.x, d.z, d.arc === 'high' ? 0.62 : 0.5, 0, d.yaw);
       else {
-        splash(st.fx, st.stage, nx, nz, d.arc === 'high' ? 0.62 : 0.46, 0, d.yaw);
+        splash(st.fx, st.stage, nx, nz, d.arc === 'high' ? 0.9 : 0.72, 0, d.yaw);
         soundAt(st.stage, 'splash', { x: nx, z: nz }, { gain: 0.35, rate: 1.25 });
         if (d.arc === 'high') soundAt(st.stage, 'dolphin', { x: nx, z: nz }, { wait: 0.3 });
         wakeRing(st.stage, nx, nz, 0.28, 2.4, 1.3);
@@ -408,10 +385,9 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
   }
 }
 
-function startPod(st: State, b: { x: number; z: number }, forced = false): void {
-  const n = Math.min(st.dolphins.length, POD_N[0] + Math.floor(rand(st.seed, 'sealife', 'pod-n', st.pods) * (POD_N[1] - POD_N[0] + 1)));
-  const side = rand(st.seed, 'sealife', 'pod-side', st.pods) < 0.5 ? -1 : 1;
-  st.pod = { t: 0, n, side, ride: between(st.seed, POD.ride, 'ride', st.pods), going: null, idle: 0, greet: false, forced, still: 0 };
+function startPod(st: State, p: Readonly<PodNow>, b: { x: number; z: number }): void {
+  const n = Math.min(st.dolphins.length, p.count);
+  st.pod = { t: 0, n, side: p.side, met: p.n, going: null, greet: false, still: 0 };
   for (let i = 0; i < st.dolphins.length; i++) {
     const d = st.dolphins[i]!;
     d.arc = null;
@@ -420,7 +396,6 @@ function startPod(st: State, b: { x: number; z: number }, forced = false): void 
     d.round = (i / Math.max(1, n)) * TAU;
     d.out = false;
   }
-  st.pods++;
   const empire = empireOf(st.stage);
   const rules = empire ? contentOf(empire, sealife) : null;
   if (rules?.meet('dolphins')) {
@@ -669,9 +644,6 @@ export default defineSystem<State>({
       from: null,
       dolphins: [],
       pod: null,
-      podWait: 0,
-      podDue: POD.first,
-      pods: 0,
       whale: null,
       whaleH: null,
       whaleWait: 0,
@@ -724,19 +696,17 @@ export default defineSystem<State>({
       for (let i = 0; i < capFor(FLYERS.n[1], 4, 0); i++) st.flyers.push({ h: st.stage.spawnMesh(flyingFishMesh(), HIDDEN), x: 0, z: 0, vx: 0, vz: 0, t: 0, life: 0, high: 0, delay: 0, y: 0, ph: 0 });
       st.untodo = addTodos(st.stage, () => (st.pod?.greet && st.pod.going === null ? [{ id: 'sealife-dolphins', text: lines.line('sealife.dolphins-row'), picture: 'heart', hint: lines.line('sealife.dolphins-hint') }] : []));
     }
-    // (Nothing comes up to play beside a kraken, or the sea serpent.)
-    const quiet = !contentOf(empire, kraken)?.now && !contentOf(empire, serpent)?.now;
-    const under = boat.speed >= POD.way;
-    // The pod.
-    if (!st.pod) {
-      if (under && podWater(w, b.x, b.z)) st.podWait += dt;
-      if (!quiet) st.podWait = 0;
-      if (soon.has('pod') && podWater(w, b.x, b.z)) {
-        soon.delete('pod');
-        startPod(st, b, true);
-      } else if (st.podWait >= st.podDue && under) startPod(st, b);
+    // (Nothing comes up to play beside a kraken, the sea serpent or any fight the deck dealt.)
+    const quiet = !contentOf(empire, deck)?.fighting;
+    // The pod: its rules', followed as it comes, rides and goes.
+    const pods = contentOf(empire, dolphinRules), p = pods?.now ?? null;
+    if (!p) st.pod = null;
+    else {
+      if (st.pod?.met !== p.n) startPod(st, p, b);
+      st.pod!.t = p.t;
+      st.pod!.going = p.going;
     }
-    drawPod(st, w, b, t, dt);
+    drawPod(st, w, b, t, dt, pods?.rush ?? 0);
     // The whale.
     if (!st.whale) {
       if (w.band(b.x, b.z) === 'deep') st.whaleWait += dt;

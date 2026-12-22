@@ -48,6 +48,8 @@ const UNDER = '#fff1d6', RED = '#c2412f', BRIGHT = '#ff6a3d';
 /** The ball's arc and size (the duel's). */
 const BALL = 0.8;
 const CAP = { rings: 8 } as const;
+/** Foes that are living things, by their ids: their own signs on the water tell of them, never a red ring. */
+const BEASTS = /^(kraken|serpent|swordfish|jellies|sharks|crab|manta)-/;
 /** Her aimed ball is about the foe nearest where it falls, within so many columns past its circle and the foe's hull. */
 const AIMED = 3;
 /** Seconds the one line stands; seconds a hit's flash lasts. */
@@ -226,8 +228,8 @@ function drawReach(st: State, empire: Town, f: Fleet): void {
   const longOf = new Map((contentOf(empire, gun)?.foes() ?? []).map((x) => [x.id, x.long ?? 3]));
   let ri = 0, hers = false;
   for (const r of near) {
-    // (Fighting 18) Not under the kraken's arms and head: it has its own look and its own card.
-    if (r.foe.startsWith('kraken-') || r.foe.startsWith('serpent-')) continue;
+    // (Fighting 18) Not under the kraken's arms and head: it has its own look and its own card. (Sea 36) Nor any beast of the sea.
+    if (BEASTS.test(r.foe)) continue;
     const half = Math.max(r.r, (longOf.get(r.foe) ?? 3) / 2) + 0.8;
     if (r.hers) {
       hers = true;
