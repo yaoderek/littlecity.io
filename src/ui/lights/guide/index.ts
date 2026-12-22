@@ -268,6 +268,8 @@ export function createGuide(o: {
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
     // (Slice 04b) The hammer over her clicked: the mend is asked for (short of gold, the stall's hint comes).
     if (ev.target.closest('[data-ui="sea-repair"]')) seen.add('mend');
+    // (Look 04: on a phone the step is to open the Missions, a sheet: opened, they are seen, the mend first in them.)
+    if (ev.target.closest('[data-ui="missions-open"]') && progress.showing === 'missions') seen.add('mend');
     // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
     // picture (which takes no click: the ground under it does) or the ground inside its outline.
     if (progress.showing === 'afternoon' && ev instanceof MouseEvent && onPlot(ev.clientX, ev.clientY)) seen.add('plot');

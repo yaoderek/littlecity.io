@@ -823,8 +823,10 @@ export function createLightsUi(o: {
       // (Home 17) Zoomed out, the Almanac's button steps back (an open sheet stays open, with its button).
       const zoom = view?.getCamera?.()?.zoom;
       if (zoom !== undefined) {
-        if (!almanacAway && (map || zoom < ALMANAC_AWAY)) almanacAway = true;
-        else if (almanacAway && !map && zoom > ALMANAC_BACK) almanacAway = false;
+        // (Look 04: an upright phone opens zoomed out past that already; there only the map puts it away.)
+        const far = phone.on ? 0 : 1;
+        if (!almanacAway && (map || zoom < ALMANAC_AWAY * far)) almanacAway = true;
+        else if (almanacAway && !map && zoom > ALMANAC_BACK * far) almanacAway = false;
       }
       almanac.away(almanacAway);
       towns?.frame(map);

@@ -2,6 +2,8 @@
 
 import { wordsOn } from './finger.mjs';
 
+/* global getComputedStyle */
+
 const middle = (page, sel) =>
   page.evaluate((s) => {
     const r = document.querySelector(s)?.getBoundingClientRect();
@@ -12,7 +14,68 @@ const helmed = async (page) => {
   await page.waitForFunction(() => !!document.querySelector('.lc-helm-touch:not([hidden])'), null, { timeout: 12000 });
 };
 
+/** (Run in the page.) What the guide asks for now: its line, and where its hand, pale squares or arrow say to tap. */
+function asked() {
+  const seen = (n) => n && !n.hidden && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden' && Number(getComputedStyle(n).opacity) > 0.3;
+  const q = (ui) => document.querySelector(`[data-ui="${ui}"]`);
+  const text = seen(q('tutor-note')) ? document.querySelector('.lc-tutor-text')?.textContent : '';
+  const hand = q('tutor-hand');
+  if (seen(hand)) {
+    const r = hand.getBoundingClientRect();
+    const up = hand.classList.contains('lc-guide-hand-up');
+    return { text, how: 'hand', x: r.left + r.width * 0.475, y: up ? r.top - 12 : r.bottom + 14 };
+  }
+  const ghost = q('tutor-ghost');
+  if (seen(ghost)) for (const g of ghost.querySelectorAll('polygon')) {
+    const r = g.getBoundingClientRect();
+    if (getComputedStyle(g).display !== 'none' && r.width > 2) return { text, how: 'square', x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  const arrow = q('tutor-point');
+  if (seen(arrow)) {
+    const r = arrow.getBoundingClientRect();
+    return { text, how: 'arrow', x: r.left + r.width / 2, y: r.bottom + 14 };
+  }
+  return { text, how: '', x: 0, y: 0 };
+}
+
 export const SCRIPTS = {
+  /**
+   * A new game from its first frame, by a finger that knows nothing but the guide: it taps where the hand, the pale
+   * squares or the arrow say, and a picture and the words are taken at every new line. (Only the waiting is cut: when the
+   * line asks for more gold, the rules hand it over.)
+   */
+  async follow({ page, touch, shot, size }) {
+    const until = Date.now() + 75000;
+    let last = '', n = 0, most = 0;
+    while (Date.now() < until) {
+      const a = await page.evaluate(asked);
+      if (a.text !== last) {
+        last = a.text;
+        if (a.text) {
+          await page.waitForTimeout(350);
+          await shot(`step-${String(++n).padStart(2, '0')}`);
+          const w = await page.evaluate(wordsOn);
+          most = Math.max(most, w.count);
+          console.log(`  ${n}. "${a.text}" (${a.how}) ${w.count} words`);
+        }
+      }
+      const job = await page.evaluate(() => window.__lc.jobs?.frame?.active ?? null);
+      if (job === 'helm') break;
+      if (/more gold|more Blocks/.test(a.text)) await page.evaluate(() => window.__lc.lights.debug.topUp(400, 12));
+      if (a.how) await touch.tap(Math.min(size.width - 4, Math.max(4, a.x)), Math.min(size.height - 4, Math.max(4, a.y)));
+      else {
+        // (A sheet is up and the hand is not in it: read, and drawn down.)
+        const top = await page.evaluate(() => [...document.querySelectorAll('.lc-sheeted :is(.lc-lights-card, .lc-recipe-sheet, .lc-missions-up)')].find((c) => c.offsetHeight > 0)?.getBoundingClientRect().top ?? null);
+        if (top !== null) {
+          await shot(`sheet-${String(n).padStart(2, '0')}`);
+          await touch.drag(size.width / 2, top + 14, size.width / 2, size.height - 6, 180);
+        }
+      }
+      
+      await page.waitForTimeout(650);
+    }
+    console.log(`  the most words at any step: ${most}; at the helm: ${await page.evaluate(() => window.__lc.jobs?.frame?.active === 'helm')}`);
+  },
   /** A card open as a sheet: as it stands, scrolled, and drawn down by a finger. */
   async sheet({ page, touch, shot, size }) {
     await shot('1-open');
