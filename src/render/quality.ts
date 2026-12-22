@@ -111,6 +111,17 @@ export function deviceLevel(levels: readonly Quality[], device: Device): number 
   return Math.max(0, at);
 }
 
+/** (Look 04) A phone's sharpest in the Empire: a picture this many device pixels per CSS pixel. */
+export const PHONE_RATIO = 2;
+/**
+ * (Look 04) The sharpest level a phone draws the Empire at: at a pixel ratio of 3 its picture and the buffers behind it
+ * are 2.25 times those at 2, for lines nobody sees sharper at arm's length, and a phone's browser ends a page that
+ * takes too much. The governor goes down from here as ever, and never above.
+ */
+export function phoneLevel(levels: readonly Quality[]): number {
+  return Math.max(0, levels.findIndex((q) => q.superSample === 1 && q.pixelRatio <= PHONE_RATIO));
+}
+
 export const GOVERNOR = {
   /** Milliseconds of frames judged together. */
   window: 2000,
@@ -192,10 +203,13 @@ export interface GovernorOptions {
   climbFromRough?: boolean;
   /** Windows in a row to try a level up from a rough one (with `climbFromRough`). */
   climbWindows?: number;
+  /** (Look 04) The sharpest level it may climb to (0 when not given). */
+  sharpest?: number;
 }
 
 export function createGovernor(levels: number, start = 0, rough: (level: number) => boolean = () => false, opts: GovernorOptions = {}): Governor {
-  let level = Math.max(0, Math.min(levels - 1, start));
+  const top = opts.sharpest ?? 0;
+  let level = Math.max(top, Math.min(levels - 1, start));
   let clock = 0;
   let quietUntil = GOVERNOR.settle;
   let gaps: number[] = [];
@@ -360,7 +374,7 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
       if (verdict === 'fast' || climb) {
         fastRun++;
         const want = rough(level) && opts.climbWindows !== undefined ? opts.climbWindows : GOVERNOR.fastWindows;
-        if (fastRun >= want && level > 0 && clock >= noUpUntil) {
+        if (fastRun >= want && level > top && clock >= noUpUntil) {
           // After a stall: back to where it was, in one step. (Too much after all: the trial says so.)
           pending = { to: before !== null && before < level ? before : level - 1, since: clock, up: true };
           before = null;

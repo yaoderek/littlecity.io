@@ -1039,10 +1039,10 @@
       "id": "f24",
       "area": "Enemies & fights",
       "ref": "Fighting 24",
-      "state": "building",
+      "state": "review",
       "title": "The sea serpent",
-      "what": "Every attack shown first, each dodged by sailing.",
-      "updated": "2026-12-22T20:04:46.000Z"
+      "what": "It circles your ship and shows every attack first, on the water and by sound: turn out of the lunge, keep moving over the dive, sail out of the coil's gap, clear its tail. Then its head is up: fire. Beat it for its figurehead.",
+      "updated": "2026-12-22T21:00:00.000Z"
     },
     {
       "id": "l10",

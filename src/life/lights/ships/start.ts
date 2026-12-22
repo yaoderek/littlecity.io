@@ -38,7 +38,7 @@ import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
 import { dockShips, dockSquares, type DockShip } from './dock';
-import { hoveredShip } from '../fighting/fleet/pier-helm';
+import { hoveredShip, setShipTap } from '../fighting/fleet/pier-helm';
 import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
@@ -71,7 +71,7 @@ export interface ShipsHost {
   openYard?(key: string): void;
   openShip?(id: number): void;
   /** (Slice 05) A click on a dock where a ship of hers lies: the dock card on her, beside the dock square. */
-  openDock?(ship: 'first' | number, at: { x: number; y: number; z: number }): void;
+  openDock?(ship: 'first' | number, at: { x: number; y: number; z: number } | null): void;
   /** The interface is put away, or a job has the view. */
   busy(): boolean;
   /** The visiting trader's cog while she is under way (the Towns owner's), or null. */
@@ -291,7 +291,9 @@ export function startShips(host: ShipsHost): Ships {
   // (Sea 34) The yard under the pointer in the builder's view glows, with its tag (a ship of hers under it glows instead).
   const yardHover = new YardHover(host.parent);
   let pointer: { x: number; y: number } | null = null;
-  const onMove = (e: PointerEvent): void => void (pointer = { x: e.clientX, y: e.clientY });
+  const onMove = (e: PointerEvent): void => void (e.pointerType !== 'touch' && (pointer = { x: e.clientX, y: e.clientY }));
+  // (Look 04) A finger's tap on a ship of hers: her card.
+  if (host.openDock) setShipTap(view.stage, (ship) => host.openDock!(ship, null));
   window.addEventListener('pointermove', onMove, { passive: true });
   const hoverFrame = (): void => {
     const canvas = view.canvas as HTMLCanvasElement;
@@ -498,6 +500,7 @@ export function startShips(host: ShipsHost): Ships {
     dispose() {
       offTaps();
       window.removeEventListener('pointermove', onMove);
+      setShipTap(view.stage, null);
       yardHover.dispose();
       offJob();
       launches.dispose();

@@ -58,6 +58,8 @@ export interface SeaShow {
   pier?: SeaPier | null;
   /** (Fighting 10b) Where her hand aims at a helm: the middle of the cursor's circle on the water (the deck gun turns to it), or null: no circle now. */
   aim?: { x: number; z: number } | null;
+  /** (Look 04) She is in a fight: a foe holds the view, or is near and firing. A phone puts everything else away. */
+  fighting?: boolean;
 }
 
 /** A line a show says (./show.ts `say`). */

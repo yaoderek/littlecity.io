@@ -48,6 +48,8 @@ import { createGuide, type Guide, type GuideSource } from './guide';
 // Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
 import { createLogbook, type Logbook } from './logbook';
 import { momentOf } from '@/life/lights/sound/hooks';
+// Look 04: the town on a phone (./phone/phone.ts).
+import { createPhone, type Phone } from './phone/phone';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
 import { seasonNow } from './season';
@@ -130,6 +132,8 @@ export interface LightsUi {
   readonly logbook: Logbook;
   /** (Slice 04b) The Almanac, back on the right. */
   readonly almanac: Almanac;
+  /** (Look 04) The town laid out for a finger: the folded corner, the Missions' round button, the sheets. */
+  readonly phone: Phone;
   /** The game the player's hand edits through (the game's rules, then the Empire). */
   readonly handGame: Game;
   /** Chapter 3's finds: their names, map pins and cards (null without a view or a list). */
@@ -398,8 +402,8 @@ export function createLightsUi(o: {
           tray: () => (tray ? { el: tray.el, inHand: tray.state.idle ? null : tray.state.item } : null),
           asksOpen: () => almanac.isOpen,
           traderTop: () => (empire().traderHere() ? (o.host.towns?.traderTop?.() ?? null) : null),
-          openLog: () => logbook.open(),
-          tuckTo: () => logbook.rowOf(''),
+          openLog: () => openLog(),
+          tuckTo: () => (phone.on ? phone.missions : logbook.rowOf('')),
           camera: guideCamera,
         })
       : null;
@@ -412,9 +416,20 @@ export function createLightsUi(o: {
     shown: () => empire().chapter > 1 || empire().homes > 0,
     season: () => seasonNow(empire().played),
   });
+  const phone: Phone = createPhone({ logbook });
+  /** The Missions looked at: the card comes in afresh; on a phone its sheet comes up. */
+  const openLog = (): void => {
+    if (phone.on) only(almanac);
+    if (phone.on) phone.openMissions();
+    logbook.open();
+  };
   // (Slice 04b) The Almanac: its button from the step that asks for it (or once anything is found).
   const almanac: Almanac = createAlmanac(empire, {
-    pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false),
+    pencil: (entry) => {
+      // (Look 04) On a phone the sheet lies over the ground it pencils on: it goes.
+      if (phone.on) almanac.close();
+      return view ? pencilEntry(view.stage, entry) : false;
+    },
     due: () => empire().chapter >= 3 || (guide?.almanacDue() ?? true),
     opened: () => {
       only(almanac);
@@ -438,7 +453,7 @@ export function createLightsUi(o: {
   });
   const newBlocks = createNewBlocks({ root: () => root, tray: () => tray?.el ?? null });
   // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
-  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
+  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [phone.missions, el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
   // stars), with what it paid under the name. The coin for its gold rises to the count by itself
   // (src/life/lights/discovery.system.ts, `coinFrom`); a tap on the words opens the Almanac.
@@ -471,6 +486,7 @@ export function createLightsUi(o: {
     finds?.close();
     towns?.close();
     fire?.close();
+    phone.close();
     lightsTray.close();
     tray?.closePopups();
   };
@@ -498,7 +514,7 @@ export function createLightsUi(o: {
     only(c);
     c.open();
   };
-  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => logbook.open(), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
   // (Home 06c) "While you were away": a paper tag under the count, in its column.
   const awayTag = createAwayTag();
   count.el.append(awayTag.el);
@@ -598,6 +614,7 @@ export function createLightsUi(o: {
     gold,
     logbook,
     almanac,
+    phone,
     handGame,
     finds,
     towns,
@@ -671,6 +688,7 @@ export function createLightsUi(o: {
       if (pencil) r.append(pencil.el);
       if (view && !firelight) firelight = createFirelight(view.stage, canvas, (p) => view.worldToScreen(p));
       if (guide) r.append(guide.el);
+      phone.attach(r);
       lightsTray.attach(t0.el);
       fitTray();
       t0.refresh();
@@ -772,12 +790,14 @@ export function createLightsUi(o: {
       const a = gold.close();
       // (Slice 04c) A press on the town leaves the Almanac open (it is the reference she builds from); Esc and the
       // rest put it away.
-      const b = o2?.press ? false : almanac.close();
+      // (Look 04) On a phone it is a sheet over the town: a press on the town puts it away as any other.
+      const b = o2?.press && !phone.on ? false : almanac.close();
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
       const y = awayTag.close();
-      return lightsTray.close() || a || b || c || f || w || y;
+      const p = phone.close();
+      return lightsTray.close() || p || a || b || c || f || w || y;
     },
     changed() {
       dirty = true;
@@ -807,8 +827,10 @@ export function createLightsUi(o: {
       // (Home 17) Zoomed out, the Almanac's button steps back (an open sheet stays open, with its button).
       const zoom = view?.getCamera?.()?.zoom;
       if (zoom !== undefined) {
-        if (!almanacAway && (map || zoom < ALMANAC_AWAY)) almanacAway = true;
-        else if (almanacAway && !map && zoom > ALMANAC_BACK) almanacAway = false;
+        // (Look 04: an upright phone opens zoomed out past that already; there only the map puts it away.)
+        const far = phone.on ? 0 : 1;
+        if (!almanacAway && (map || zoom < ALMANAC_AWAY * far)) almanacAway = true;
+        else if (almanacAway && !map && zoom > ALMANAC_BACK * far) almanacAway = false;
       }
       almanac.away(almanacAway);
       towns?.frame(map);
@@ -824,6 +846,7 @@ export function createLightsUi(o: {
       pencil?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
+      phone.frame(map);
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       if (guide?.calling() === 'bread-field') {
         const fresh = contentOf(empire(), blockKinds)?.unlock(['garden']) ?? [];
@@ -899,6 +922,7 @@ export function createLightsUi(o: {
       for (const n of [count.el, gold.el, lightsTray.side, lightsTray.tag]) n.remove();
       logbook.dispose();
       almanac.dispose();
+      phone.dispose();
       newBlocks.dispose();
       side.remove();
       unlocks?.el.remove();

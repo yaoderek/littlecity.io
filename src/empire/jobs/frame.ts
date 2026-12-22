@@ -16,6 +16,9 @@
 // open at the helm closes the card first (`escapeFirst`). Where the page is given no hold of the cursor, the free
 // cursor's movement still looks.
 //
+// (Look 04) On a touch screen the stick is not drawn until a thumb is down on it, and Leave is a round × with no word
+// (./jobs.css, `.lc-job-touch`).
+//
 // The shell calls `step(dt, real)` once a frame (the town's step and real time). Jobs are registered by
 // ./index.ts (fishing, felling); nothing here knows any of them.
 
@@ -107,11 +110,16 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
 
   // ── the DOM ────────────────────────────────────────────────────────────
   const leaveButton = el('button', { class: 'lc-card lc-text-btn lc-job-leave', text: t('Leave'), attrs: { type: 'button', 'data-ui': 'job-leave' } });
+  if (touch) {
+    leaveButton.className = 'lc-card lc-job-leave lc-job-leave-touch';
+    leaveButton.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round"><path stroke-width="3.4" d="M13 13.4 L35 34.8 M35 13.2 L13.2 35"/></svg>';
+    leaveButton.setAttribute('aria-label', t('Leave'));
+  }
   const knob = el('div', { class: 'lc-fly-knob' });
   const stick = el('div', { class: 'lc-fly-stick', attrs: { 'data-ui': 'job-stick', 'aria-hidden': 'true' } }, [knob]);
   const hintLine = el('div', { class: 'lc-card lc-job-hint', attrs: { 'data-ui': 'job-hint', hidden: '' } });
   const caption = el('div', { class: 'lc-card lc-job-show', attrs: { 'data-ui': 'job-show', hidden: '' } });
-  const layer = el('div', { class: 'lc-fly lc-job', attrs: { 'data-ui': 'job-layer', 'data-ui-keep': '', hidden: '' } }, touch ? [stick, hintLine, caption, leaveButton] : [hintLine, caption, leaveButton]);
+  const layer = el('div', { class: `lc-fly lc-job${touch ? ' lc-job-touch' : ''}`, attrs: { 'data-ui': 'job-layer', 'data-ui-keep': '', hidden: '' } }, touch ? [stick, hintLine, caption, leaveButton] : [hintLine, caption, leaveButton]);
   host.parent.appendChild(layer);
   let captionLeft = 0;
 

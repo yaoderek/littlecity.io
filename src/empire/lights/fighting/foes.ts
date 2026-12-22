@@ -76,6 +76,8 @@ export interface FoeClaim {
    * pin or card is drawn for it. Left out: an enemy.
    */
   town?: string;
+  /** (Fighting 24) No hull to run against: a ship sails over it (the serpent's body, which slips down under her keel). Left out: it stops a ship. */
+  passes?: boolean;
 }
 
 /** An armed foe's gun: its reach (columns, its middle to hers), seconds to lay it, seconds after which it fires whatever its ring, and its reload. */
@@ -103,7 +105,7 @@ export interface FoeHome {
   r: number;
 }
 
-type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle' | 'prefer' | 'town'>;
+type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle' | 'prefer' | 'town' | 'passes'>;
 
 /** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in; an armed foe's arms, moves, home and speed too. */
 export interface Foe extends Required<Plain> {
@@ -120,6 +122,8 @@ export interface Foe extends Required<Plain> {
   prefer?: string;
   /** (Fighting 19) A town's ship, not an enemy (see FoeClaim.town). */
   town?: string;
+  /** (Fighting 24) A ship sails over it (see FoeClaim.passes). */
+  passes?: boolean;
 }
 
 /** A beaten foe lying still, flag down, to be taken alongside. */
@@ -285,6 +289,7 @@ function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => 
   if (told(f.muzzle)) foe.muzzle = f.muzzle;
   if (typeof f.prefer === 'string') foe.prefer = f.prefer;
   if (typeof f.town === 'string') foe.town = f.town;
+  if (f.passes === true) foe.passes = true;
   const arms = armsOf(f);
   if (arms) {
     foe.armed = arms.armed;
@@ -315,7 +320,7 @@ interface Made {
   foe: Foe;
   owner: string;
   id: unknown; x: unknown; z: unknown; r: unknown; hits: unknown; taken: unknown; afloat: unknown; heading: unknown;
-  long: unknown; beam: unknown; muzzle: unknown; prefer: unknown; boards: unknown; moves: unknown; speed: unknown;
+  long: unknown; beam: unknown; passes: unknown; muzzle: unknown; prefer: unknown; boards: unknown; moves: unknown; speed: unknown;
   armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown;
   home: unknown; hx: unknown; hz: unknown; hr: unknown;
 }
@@ -327,7 +332,7 @@ function said(f: FoeClaim, foe: Foe, owner: string): Made {
   return {
     foe, owner,
     id: f.id, x: f.x, z: f.z, r: f.r, hits: f.hits, taken: f.taken, afloat: f.afloat, heading: f.heading,
-    long: f.long, beam: f.beam, muzzle: f.muzzle, prefer: f.prefer, boards: f.boards, moves: f.moves, speed: f.speed,
+    long: f.long, beam: f.beam, passes: f.passes, muzzle: f.muzzle, prefer: f.prefer, boards: f.boards, moves: f.moves, speed: f.speed,
     armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley, power: a?.power,
     home: f.home, hx: h?.x, hz: h?.z, hr: h?.r,
   };
@@ -336,7 +341,7 @@ function said(f: FoeClaim, foe: Foe, owner: string): Made {
 /** The claim says just what it said when `m` was made (no object made to ask). */
 function same(m: Made, f: FoeClaim, owner: string): boolean {
   if (m.owner !== owner || m.id !== f.id || m.x !== f.x || m.z !== f.z || m.r !== f.r || m.hits !== f.hits || m.taken !== f.taken) return false;
-  if (m.afloat !== f.afloat || m.heading !== f.heading || m.long !== f.long || m.beam !== f.beam || m.muzzle !== f.muzzle) return false;
+  if (m.afloat !== f.afloat || m.heading !== f.heading || m.long !== f.long || m.beam !== f.beam || m.passes !== f.passes || m.muzzle !== f.muzzle) return false;
   if (m.prefer !== f.prefer || m.boards !== f.boards || m.moves !== f.moves || m.speed !== f.speed || m.armed !== f.armed || m.home !== f.home) return false;
   const a = f.armed && typeof f.armed === 'object' ? f.armed : null;
   if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley || m.power !== a.power)) return false;

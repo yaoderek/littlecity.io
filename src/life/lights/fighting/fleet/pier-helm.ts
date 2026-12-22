@@ -179,6 +179,17 @@ export function setWheelAct(stage: LifeStage, act: (() => void) | null): void {
   else wheelActs.delete(stage);
 }
 
+/**
+ * (Look 04) Under a finger there is no pointer to rest on her and no right click: a tap on a ship of hers opens her card,
+ * with "Take the helm" at its foot (../../ships/start.ts gives the card). Null: a tap takes her helm, as a click does.
+ */
+const shipTaps = new WeakMap<LifeStage, (ship: 'first' | number) => void>();
+export function setShipTap(stage: LifeStage, tap: ((ship: 'first' | number) => void) | null): void {
+  if (tap) shipTaps.set(stage, tap);
+  else shipTaps.delete(stage);
+}
+const finger = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 /** (Sea 29) The ship of hers glowing under the pointer now, by stage (the ship's card's hover card and right click). */
 const hoveredBy = new WeakMap<LifeStage, 'first' | number>();
 /** (Sea 29) The ship of hers glowing under the pointer in the builder's view (null: none). */
@@ -278,7 +289,8 @@ export class PierHelms {
     const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
     const off = !voyage || hidden || inJob() || !view?.worldToScreen || !!view.getEyeCamera?.() || !w || !h || voyage.helm;
     if (!this.onMove && typeof window !== 'undefined') {
-      this.onMove = (e) => void (this.pointer = { x: e.clientX, y: e.clientY });
+      // (Look 04: a finger rests on nothing: no glow is left where it last was.)
+      this.onMove = (e) => void (e.pointerType !== 'touch' && (this.pointer = { x: e.clientX, y: e.clientY }));
       window.addEventListener('pointermove', this.onMove, { passive: true });
       this.onKey = (e) => {
         if (!this.hovered || e.repeat || e.metaKey || e.ctrlKey || e.altKey || (e.key !== 'e' && e.key !== 'E')) return;
@@ -304,7 +316,8 @@ export class PierHelms {
           },
           act: x.take,
           // (With a piece in hand the click is the piece's: Slice 04f.)
-          card: true,
+          // (Look 04: a finger tapping her means her, whatever was left in hand; nothing is built on a ship.)
+          card: !finger(),
           near: { at: { x: x.s.mid[0], y: x.s.mid[1], z: x.s.mid[2] } },
         })),
       );
@@ -336,6 +349,8 @@ export class PierHelms {
     }
     const on = (p: P3): P2 => view!.worldToScreen!([p[0], p[1], p[2]]) as unknown as P2;
     const take = (who: Looked['who']): (() => void) => {
+      const tap = finger() ? shipTaps.get(stage) : undefined;
+      if (tap) return () => tap(who === 'wheel' ? wheel : who);
       if (who === 'wheel') return () => (wheelActs.get(stage) ?? takeTheHelm)();
       // (The first boat, when another craft is the voyage's: asked for as the helm job's `true`, src/empire/jobs/helm.ts.)
       return () => void (askHelm(voyage, who === 'first' ? (true as unknown as number) : who) && takeTheHelm());

@@ -1,0 +1,92 @@
+// (Look 04) The thumb's buttons at the helm on a phone, drawn: the interface's own hand (src/ui/icons.ts: an ink line,
+// flat warm fills, 48 × 48, nothing quite straight). One picture an act (../acts, by its name), the guns, the mortar,
+// the spear, the way out. Owner: Look.
+
+const IRON = '#5b5862';
+const WOOD = '#e2b27a';
+const DARKWOOD = '#a86f45';
+const RED = '#d2573e';
+const GOLD = '#ffd96e';
+const WHITE = '#fffaf0';
+const SEA = '#8fc7e8';
+const thin = 'stroke-width="1.4"';
+const wave = (y: number): string => `<path stroke="#5f8fc4" d="M6 ${y} q3 -2.8 6 0 t6 0 t6 0 t6 0 t6 0 t6 0"/>`;
+
+const ART: Record<string, string> = {
+  // A ship's gun on its red carriage, a ball leaving it.
+  guns:
+    `<path d="M11.6 31 L27.6 30 L29.4 36.4 L9.8 37 Z" fill="${RED}"/>` +
+    `<path d="M8.4 25.4 Q6.6 21.4 9.8 18.8 L33.4 13.2 Q37 12.8 37.8 16.2 Q38.4 19.4 35.4 20.6 L13 29.4 Q9.8 29.2 8.4 25.4 Z" fill="${IRON}"/>` +
+    `<path stroke-width="2.6" d="M34.4 11.8 L38.4 21.4"/>` +
+    `<circle cx="14.2" cy="38" r="4" fill="${WOOD}"/><circle cx="26" cy="37.6" r="4" fill="${WOOD}"/>` +
+    `<circle cx="43" cy="9.4" r="2.7" fill="currentColor" stroke="none"/>`,
+  // The mortar: a squat barrel cocked high on its bed of timbers.
+  mortar:
+    `<path d="M15.6 25.4 L13.4 14.4 L31.8 8.2 L35.4 21.6 Z" fill="${IRON}"/>` +
+    `<ellipse cx="22.6" cy="11.4" rx="9.8" ry="3.6" transform="rotate(-18 22.6 11.4)" fill="#2f2c33"/>` +
+    `<path d="M13.4 30 Q13 21 24.8 20.4 Q36.4 20.8 36.2 30 Z" fill="${IRON}"/>` +
+    `<path d="M7 29.8 L41.4 29.4 L39 40.6 L9.4 40.8 Z" fill="${WOOD}"/><path ${thin} d="M17.6 30 L18 40.4 M29.8 30 L29.6 40.4"/>`,
+  // A long spear, its iron head up, its line trailing.
+  spear:
+    `<path stroke-width="3.4" stroke="${DARKWOOD}" d="M10.4 38 L31.6 16.4"/><path ${thin} d="M9 36.8 L30.4 15.2 M11.6 39.4 L32.8 17.6"/>` +
+    `<path d="M29 13 L42.4 5.6 L35.2 19.2 L32.8 15.4 Z" fill="${WHITE}"/>` +
+    `<path stroke="${DARKWOOD}" d="M12 37 Q20 43.6 26.4 38 T39.6 38.6"/>`,
+  // A lamp lit, its rays.
+  relight:
+    `<path d="M16 19.4 L16.4 36 L31.8 35.8 L32 19.2 Z" fill="${GOLD}"/><path d="M12.6 19.6 L24 9.4 L35.6 19.2 Z" fill="${RED}"/>` +
+    `<path d="M13.4 36 L34.8 35.8 L35.6 40.8 L12.6 41 Z" fill="${IRON}"/>` +
+    `<path d="M24 32.6 Q19.4 29.6 24.2 23 Q28.8 29.4 24 32.6 Z" fill="#f4803c" ${thin}/>` +
+    `<path d="M9.4 25.4 L4.8 24 M9.6 30.8 L5.4 32.6 M38.8 25.2 L43.4 23.8 M38.6 30.6 L42.8 32.4"/>`,
+  // A tower's drum swung up onto its stump (the Fallen Tower).
+  raise:
+    `<path d="M12.6 41.6 L14 29.4 L33.8 29.2 L35.4 41.4 Z" fill="${WHITE}"/><path ${thin} d="M13.4 35.4 L34.6 35.2 M20.6 35.4 L20.4 41.4 M27.8 29.4 L28 35.2"/>` +
+    `<path d="M12.4 19.8 L15.8 6.6 L33.6 11.2 L30.6 24.4 Z" fill="${RED}"/><path d="M14 13.6 L32.2 18.2" stroke="${WHITE}" stroke-width="3.4"/>` +
+    `<path d="M40.6 32.6 L40.8 17.6 M36.8 21.8 L40.8 17 L44.6 21.6"/>`,
+  // An anchor.
+  moor:
+    `<circle cx="24.2" cy="9.6" r="3.9" fill="${WHITE}"/><path stroke-width="3" d="M24.2 13.8 L24 39.6 M16.4 19.6 L32 19.4"/>` +
+    `<path d="M8.6 28.4 L15.6 28 L13.2 31 Q17 37.2 24 38.2 Q31.2 37.2 34.8 30.8 L32.4 28 L39.6 28 Q37.6 41.6 24 43 Q10.4 41.8 8.6 28.4 Z" fill="${IRON}"/>`,
+  // A mooring post, its rope thrown off.
+  'cast-off':
+    `<path d="M10.8 41 L11.4 18.4 L21.8 18.2 L22.6 40.8 Z" fill="${WOOD}"/><path d="M8.8 18.8 L9.2 13.4 L24.2 13 L24.4 18.2 Z" fill="${DARKWOOD}"/>` +
+    `<path stroke="#b98d4f" stroke-width="3.2" d="M26 26.4 Q31 19 36.6 22.8 T39 32.4 T30.4 35 T31.6 27.8"/>` + wave(43.4),
+  // A hand hailing: a horn and its call.
+  hail:
+    `<path d="M8.4 21.4 L16.4 20.6 L33.4 10.8 L35.4 35.4 L17 28.6 L9.2 28.6 Z" fill="${GOLD}"/><path d="M13.4 28.8 L16 38 L21.4 37.4 L19.8 30" fill="${RED}"/>` +
+    `<path d="M39.4 16.4 L43.6 13.6 M40.4 23 L45 23 M39.6 29.4 L43.8 32.2"/>`,
+  // Two hands of bunting: a town's flag up her pole.
+  join:
+    `<path stroke-width="2.8" d="M12.4 42 L12.8 6.4"/><path d="M13 8 L39.4 11.2 L32.6 18.2 L39.8 25.6 L13 26.2 Z" fill="${GOLD}"/>` +
+    `<path d="M24 21.6 Q17.2 17 20.2 14.2 Q22.6 12.6 24 15.4 Q25.6 12.6 28 14.4 Q30.6 17.2 24 21.6 Z" fill="${RED}" ${thin}/>`,
+  // A chest out of the water.
+  salvage:
+    `<path d="M9.4 21.6 Q9.8 11.6 18.6 11.4 L30.8 11.2 Q38.8 11.8 39 21.4 Z" fill="${DARKWOOD}"/><path d="M9.2 21.6 L39.2 21.4 L38.4 35.4 L10.2 35.6 Z" fill="${WOOD}"/>` +
+    `<path d="M20.8 18.8 L27.6 18.6 L27.8 26.4 L20.6 26.6 Z" fill="${GOLD}"/><path ${thin} d="M24.2 21.4 L24.2 24"/>` + wave(41),
+  // A flag struck: a crossed grapnel on a hull.
+  take:
+    `<path d="M6.6 28.6 L41.8 28 L36.4 38.4 L12 38.8 Z" fill="${WOOD}"/><path stroke-width="2.6" d="M23.8 28 L23.6 7"/>` +
+    `<path d="M24 8.4 L40 13.6 L24 19.8 Z" fill="${GOLD}"/><path d="M12.4 18.4 L20.4 24.4 M20.8 18.2 L12.2 24.8" stroke="${RED}" stroke-width="2.8"/>` + wave(43),
+  // A life ring.
+  castaways:
+    `<circle cx="24" cy="24" r="15.8" fill="${WHITE}"/><path d="M19.4 9 L28.6 9 L27 17.4 L21 17.4 Z M39 19.4 L39 28.6 L30.6 27 L30.6 21 Z M28.6 39 L19.4 39 L21 30.6 L27 30.6 Z M9 28.6 L9 19.4 L17.4 21 L17.4 27 Z" fill="${RED}"/><circle cx="24" cy="24" r="6.8" fill="${SEA}"/>`,
+  // A rolled letter.
+  read:
+    `<path d="M12 11.6 L34.6 10.8 L35.6 36.6 L13 37.4 Z" fill="${WHITE}"/><path d="M9 11.8 Q9 7.6 13 7.8 L36.6 7.2 Q39.6 8.6 37.6 11.2 L12 12 Z" fill="${WOOD}"/><path d="M12.4 37.2 Q9.6 40.6 13.4 41.6 L37 40.8 Q40 38.4 36.8 36.4 Z" fill="${WOOD}"/>` +
+    `<path ${thin} d="M17 18 L30.4 17.6 M17.2 23.6 L30.6 23.2 M17.4 29.4 L26 29.2"/>`,
+  mend:
+    `<path stroke-width="3.6" stroke="${DARKWOOD}" d="M13 40 L26.6 19.4"/><path ${thin} d="M11.4 39 L25 18.4 M14.6 41 L28.2 20.4"/>` +
+    `<path d="M17.6 11 L22.4 6 L38.6 16.6 L41.6 25 L34.4 23.6 L31.4 26.2 Z" fill="${IRON}"/>`,
+  // A spyglass: a place looked into, a wonder looked round.
+  place:
+    `<path d="M6.8 31.4 L10.4 37.8 L21 32.4 L17 25.2 Z" fill="${DARKWOOD}"/><path d="M16.4 25 L21.4 33.6 L32.4 27 L27.6 18.4 Z" fill="${WOOD}"/><path d="M26.6 17.4 L33 28.8 L43 22.4 L36.2 9.8 Z" fill="${GOLD}"/><path ${thin} d="M36.8 10.6 Q42.8 14.6 43 22"/>`,
+  leave: `<path stroke-width="3" d="M14 14.4 L34.2 34 M34 14.2 L14.2 34"/>`,
+};
+
+/** A picture by its name (an act with none of its own: the spyglass). */
+export function touchPicture(name: string): string {
+  return `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ART[name] ?? ART.place!}</svg>`;
+}
+
+/** The count's coin (src/ui/lights/count.ts), for a price on the context button. */
+export const COIN_PICTURE =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="#f2c14e" stroke="currentColor" stroke-width="1.8"/><path d="M9.2 9.6c0-1.3 1.2-2 2.8-2s2.8.7 2.8 1.9M14.8 14.4c0 1.3-1.2 2-2.8 2s-2.8-.7-2.8-1.9M12 6v12" fill="none" stroke="#9a6a12" stroke-width="1.4" stroke-linecap="round"/></svg>';

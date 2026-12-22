@@ -9,6 +9,11 @@
 //
 // Placing is the caller's (a tag is put in place by its `transform`): nothing here moves it.
 
+//
+// (Look 04) Under a finger a tag is a picture: its price beside a coin if it has one, and its words only for a moment
+// once it is tapped (`lc-act-told`).
+
+import { COIN_PICTURE } from '../sea/touch/pictures';
 import './tag.css';
 
 export type How = 'e' | 'q' | 'click';
@@ -25,6 +30,20 @@ const howOf = new WeakMap<HTMLElement, { el: HTMLSpanElement; k: string }>();
 /** A finger is a click: on a screen with no hover the E key cap is never shown. */
 const noHover = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
 
+/** (Look 04) A finger's screen: tags are pictures there. */
+const finger = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+/** (Look 04) How long a tapped tag says its words (ms). */
+export const TOLD_MS = 1900;
+const told = new WeakMap<HTMLElement, number>();
+const tell = (b: HTMLElement): void => {
+  if (!b.classList.contains('lc-act-picture')) return;
+  b.classList.add('lc-act-told');
+  window.clearTimeout(told.get(b));
+  told.set(b, window.setTimeout(() => b.classList.remove('lc-act-told'), TOLD_MS));
+};
+/** (Look 04) The first sum in a tag's words ("Mend 150 · 40 short": 150), or ''. */
+export const sumIn = (words: string): string => /\d+(?:[.,\u00a0\u202f ]\d{3})*/.exec(words)?.[0] ?? '';
+
 /** A clickable tag in the world: E, Enter (it is a button) or a click does `act`. Hidden until placed. */
 export function actTag(o: { ui: string; words?: string; picture?: string; how: How; act: () => void }): HTMLButtonElement {
   const b = document.createElement('button');
@@ -37,6 +56,7 @@ export function actTag(o: { ui: string; words?: string; picture?: string; how: H
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     o.act();
+    tell(b);
   });
   const how = document.createElement('span');
   how.className = 'lc-act-how';
@@ -51,8 +71,17 @@ export function actTag(o: { ui: string; words?: string; picture?: string; how: H
  * words wears no how (a wordless picture tag).
  */
 export function tagWords(b: HTMLElement, picture: string, words: string): void {
+  const sum = sumIn(words);
+  // (Look 04) A tag with neither a picture nor a sum keeps its words under a finger too.
+  const pictured = !!words && finger() && (picture.includes('<svg') || sum !== '');
+  b.classList.toggle('lc-act-picture', pictured);
   b.innerHTML = picture;
-  if (words) {
+  if (pictured) {
+    b.setAttribute('aria-label', words);
+    if (sum) b.insertAdjacentHTML('beforeend', `<span class="lc-act-sum">${COIN_PICTURE}<b>${sum}</b></span>`);
+    b.insertAdjacentHTML('beforeend', '<b class="lc-act-words"></b>');
+    b.lastElementChild!.textContent = words;
+  } else if (words) {
     const s = document.createElement('b');
     s.textContent = words;
     b.appendChild(s);

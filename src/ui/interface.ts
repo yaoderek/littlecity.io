@@ -991,6 +991,8 @@ export function createInterface(host: InterfaceHost): Interface {
   tray.el.style.setProperty('--lc-slots', String(slots));
   (host.parent ?? document.body).append(root);
   lightsUi?.attach(tray, root, canvas);
+  // (Look 04) A phone's one corner button: the map, home, the wings and the menu behind it.
+  lightsUi?.phone.does({ menu: () => menu.open(), map: () => nav?.map(), home: () => nav?.home(), fly: () => fly.button.click() });
 
   // ── time, undo, redo ───────────────────────────────────────────────────
   const showTime = (): void => {

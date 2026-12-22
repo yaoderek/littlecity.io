@@ -135,10 +135,52 @@
   .lc-job-hand, .lc-job-pop { animation: none; }
 }
 
-/* A touch screen: the hint stands clear of the stick (bottom left) and the thumb on the right. */
-@media (pointer: coarse) {
+/* (Look 04) A touch screen: the stick is drawn only under the thumb that holds it, and the way out is a round ×. */
+.lc-job-touch, .lc-job-touch * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.lc-job-touch .lc-fly-stick:not(.lc-fly-held) { opacity: 0; }
+.lc-job-touch .lc-fly-stick { transition: opacity 0.12s ease-out; }
+.lc-job-leave.lc-job-leave-touch {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  color: inherit;
+}
+.lc-job-leave-touch svg { width: 26px; height: 26px; display: block; }
+/* A line over the thumbs' buttons: sideways between them, upright above them. */
+@media (pointer: coarse) and (orientation: portrait) {
   .lc-job-hint {
-    bottom: calc(150px + env(safe-area-inset-bottom));
+    bottom: calc(188px + env(safe-area-inset-bottom));
+  }
+  /* The caption stands between the way out (left) and the chart (right), on two lines if it must. */
+  .lc-job-touch .lc-job-show {
+    left: calc(66px + env(safe-area-inset-left));
+    right: calc(106px + env(safe-area-inset-right));
+    translate: none;
+    width: fit-content;
+    margin: 0 auto;
+    top: calc(10px + env(safe-area-inset-top));
+    padding: 4px 12px 5px;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .lc-job-touch .lc-job-show b { font-size: 15px; line-height: 1.15; }
+}
+/* (On its side there is no room over them: it stands between them, off the middle of the picture.) */
+@media (pointer: coarse) and (max-height: 480px) {
+  .lc-job-hint {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: calc(100% - 420px);
+    font-size: 12.5px;
   }
 }
 

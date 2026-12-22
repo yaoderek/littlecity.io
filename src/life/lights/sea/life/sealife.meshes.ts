@@ -23,7 +23,7 @@ import { ball } from '@/parts/actors/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
 /** The sea's life's own colours, from the game's palette: soft and warm, never saturated past its sea. */
 export const LIFE_LOOK = {
@@ -60,14 +60,14 @@ const smooth = (a: number, b: number, x: number): number => {
 };
 
 /** One slice across a body: where along it (z), its half-width, how far its top and its belly are from its middle, the middle's height. */
-type Slice = readonly [z: number, wide: number, up: number, down: number, y?: number];
+export type Slice = readonly [z: number, wide: number, up: number, down: number, y?: number];
 
 /**
  * A body turned through its slices, nose to tail: smooth all over (normals from the skin itself), closed to a point
  * at each end. `colour(v, u)` paints it: v is 1 along the back, 0 on the flank, -1 under the belly; u runs 0 at the
  * first slice to 1 at the last. `square` above 1 flattens the sides and top (a whale's head).
  */
-function loft(b: MeshBuilder, slices: readonly Slice[], colour: (v: number, u: number) => Rgb | string, seg = 12, square = 1): void {
+export function loft(b: MeshBuilder, slices: readonly Slice[], colour: (v: number, u: number) => Rgb | string, seg = 12, square = 1): void {
   const n = slices.length;
   const pow = (c: number): number => Math.sign(c) * Math.abs(c) ** (1 / square);
   const P: Vec3[][] = [], V: number[] = [];
@@ -122,7 +122,7 @@ function loft(b: MeshBuilder, slices: readonly Slice[], colour: (v: number, u: n
  * A thin sheet through an outline, seen from both sides (a fin, a fluke): the side that faces up (or, upright, +X) is
  * painted `top`, the other `under`, whichever way round the outline was given.
  */
-function fin(b: MeshBuilder, pts: readonly Vec3[], top: Rgb | string, under: Rgb | string = top): void {
+export function fin(b: MeshBuilder, pts: readonly Vec3[], top: Rgb | string, under: Rgb | string = top): void {
   let nx = 0, ny = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i]!, q = pts[(i + 1) % pts.length]!;
@@ -138,7 +138,7 @@ function fin(b: MeshBuilder, pts: readonly Vec3[], top: Rgb | string, under: Rgb
 }
 
 /** A flat shape lying on the water, facing up: from the first point as a fan (the outline must be seen whole from it). */
-function lying(b: MeshBuilder, pts: readonly (readonly [number, number])[], y = 0): void {
+export function lying(b: MeshBuilder, pts: readonly (readonly [number, number])[], y = 0): void {
   for (let i = 1; i + 1 < pts.length; i++) {
     const a: Vec3 = [pts[0]![0], y, pts[0]![1]], c: Vec3 = [pts[i]![0], y, pts[i]![1]], d: Vec3 = [pts[i + 1]![0], y, pts[i + 1]![1]];
     // Counter-clockwise seen from above.

@@ -1,0 +1,71 @@
+/* (Look 04) What is on the sheets (./sheets.css), for a thumb: each row's one act 44 px tall and easy to hit, the prose
+   that explains a mouse's ways gone. Owner: Look. */
+
+.lc-touch .lc-lights-card .lc-text-btn { display: inline-flex; align-items: center; justify-content: center; }
+.lc-touch .lc-lights-card .lc-text-btn[hidden] { display: none; }
+.lc-touch .lc-lights-card .lc-deal-btn { display: flex; }
+/* (The body takes the whole width under the title.) */
+.lc-ui.lc-touch .lc-lights-card .lc-lights-card-body { margin-right: 0; max-height: none; }
+.lc-touch .lc-lights-card-body p { font-size: 14px; }
+
+/* A town's card and her trader's: the flag clear of the name, the one act the whole foot. */
+.lc-ui.lc-touch .lc-trade-card > strong { display: flex; align-items: center; gap: 8px; }
+.lc-touch .lc-trade-card .lc-town-flag { margin-right: 0; }
+.lc-touch .lc-trade-card .lc-find-acts { margin-top: 10px; }
+.lc-touch .lc-trade-card .lc-find-acts .lc-text-btn { flex: 1 1 100%; min-height: 52px; background: var(--lc-pick); font-size: 17px; font-weight: 700; }
+
+/* The tabs: each a thumb's height. */
+.lc-ui.lc-touch .lc-welcome.lc-dock-card strong.lc-dock-tabs { gap: 6px; margin: -8px 44px 4px -8px; }
+.lc-touch .lc-dock-tab { min-width: 44px; min-height: 44px; padding: 0 8px; border-bottom: none; font-size: 17px; text-decoration: none; }
+.lc-touch .lc-dock-tab[aria-selected='true'] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+/* Prose for a mouse, or that the pictures and buttons already say. */
+.lc-touch .lc-dock-card :is(.lc-dock-how, .lc-dock-rule, .lc-dock-for),
+.lc-touch .lc-dock-slot-change,
+.lc-touch .lc-yard-card .lc-yard-slip-free { display: none; }
+
+/* A ship's upgrades: her word, her pips and bar at the left, the price a button over both lines at the right. */
+.lc-touch .lc-dock-up { position: relative; min-height: 48px; }
+.lc-touch .lc-dock-card .lc-dock-buy { min-width: 92px; min-height: 44px; }
+/* (Over the line of numbers, whose box runs under it and would take the lower third of the taps.) */
+.lc-touch .lc-dock-up .lc-dock-buy { position: absolute; z-index: 1; right: 0; top: 50%; translate: 0 -50%; }
+.lc-touch .lc-lights-card-body > .lc-dock-up + .lc-dock-up .lc-dock-buy { top: calc(50% + 3px); }
+.lc-touch .lc-dock-word { width: 56px; font-size: 15px; }
+.lc-touch .lc-dock-card .lc-deal-words p.lc-dock-stat { padding-left: 0; font-size: 12.5px; }
+.lc-touch .lc-dock-cost, .lc-touch .lc-dock-buy-word { font-size: 14px; }
+.lc-touch .lc-dock-ico svg { width: 16px; height: 16px; }
+
+/* Her slots and what is in store. */
+.lc-touch .lc-dock-slots { gap: 7px; }
+.lc-touch .lc-dock-slot { min-height: 48px; padding: 0 0 0 8px; font-size: 14.5px; }
+.lc-touch .lc-dock-slot-pic, .lc-touch .lc-dock-slot-pic svg { width: 28px; height: 28px; }
+.lc-touch .lc-dock-slot-off { align-self: stretch; min-width: 64px; min-height: 44px; padding: 0 12px; font-size: 13.5px; }
+.lc-touch .lc-dock-store-fit { min-height: 44px; padding: 0 12px 0 7px; font-size: 14px; }
+.lc-touch .lc-dock-pick { min-height: 48px; padding: 4px 10px 4px 7px; font-size: 14.5px; }
+.lc-touch .lc-dock-pick-what { font-size: 12.5px; }
+
+/* The Shop. */
+.lc-touch .lc-dock-gear-name { font-size: 15px; font-weight: 700; }
+.lc-touch .lc-dock-card .lc-deal-words p.lc-dock-gear-what { margin-top: -6px; padding-right: 122px; font-size: 12.5px; }
+/* (Its word over its price: as narrow in German as in English.) */
+.lc-touch .lc-dock-gear .lc-dock-buy { flex-direction: column; gap: 0; max-width: 112px; line-height: 1.2; }
+.lc-touch .lc-dock-lamp { min-height: 0; }
+.lc-touch .lc-dock-lamp .lc-dock-bar { margin-left: 0; }
+.lc-touch :is(.lc-yard-fleet-link, .lc-yard-tile-show) { min-height: 44px; padding: 0 6px; font-size: 14px; }
+
+/* The yard: a tile a ship, its whole foot the button. */
+.lc-touch .lc-yard-tiles { gap: 9px; }
+.lc-touch .lc-yard-tile { padding: 8px 8px 9px; }
+.lc-touch .lc-yard-tile-name { font-size: 15px; font-weight: 700; }
+.lc-touch .lc-yard-tile-role { font-size: 12.5px; }
+.lc-touch .lc-yard-tile .lc-ship-bar-word { font-size: 10.5px; }
+.lc-touch .lc-yard-card .lc-yard-tile .lc-yard-tile-buy { align-self: stretch; align-items: center; margin: auto 0 0; }
+.lc-touch .lc-yard-tile-buy .lc-dock-cost { font-size: 15px; }
+.lc-touch .lc-yard-card .lc-yard-tile-need { font-size: 12.5px; }
+.lc-touch .lc-yard-card .lc-yard-acts .lc-text-btn, .lc-touch .lc-yard-slip-acts .lc-text-btn, .lc-touch .lc-dock-acts .lc-text-btn { min-height: 44px; font-size: 14px; }
+
+/* Sideways: the sheet is low, so the ships stand in a row and the foot is slimmer. */
+@media (max-height: 480px) {
+  .lc-touch .lc-yard-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lc-touch .lc-lights-card .lc-sheet-foot:not([hidden]) { min-height: 44px; margin-top: 6px; font-size: 16px; }
+}

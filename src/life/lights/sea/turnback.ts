@@ -36,13 +36,13 @@ export function noteOf(f: Felt, was: Note | null = null): Note | null {
   return f.heavy > 0 ? 'rough' : null;
 }
 
-/** The words for a note. */
-export function wordsOf(n: Note): string {
-  return lines.line(`turnback.${n}`);
+/** The words for a note (`short`: a phone's few). */
+export function wordsOf(n: Note, short = false): string {
+  return lines.line(short ? `turnback.${n}-short` : `turnback.${n}`);
 }
 
 /** The note, on the sea's layer (./start.ts mounts it and steps it once a frame with what she feels, or null off a helm). */
-export function mountTurnback(layer: HTMLElement): { step(felt: Felt | null): void; readonly note: Note | null } {
+export function mountTurnback(layer: HTMLElement, short = false): { step(felt: Felt | null): void; readonly note: Note | null } {
   const el = document.createElement('div');
   el.className = 'lc-card lc-job-hint lc-sea-turnback';
   el.dataset.ui = 'sea-turnback';
@@ -56,7 +56,7 @@ export function mountTurnback(layer: HTMLElement): { step(felt: Felt | null): vo
       const now = felt ? noteOf(felt, note) : null;
       if (now === note) return;
       // (Its words change in place; going, it fades with its last words still on it.)
-      if (now) el.textContent = wordsOf(now);
+      if (now) el.textContent = wordsOf(now, short);
       el.classList.toggle('lc-sea-turnback-on', now !== null);
       note = now;
     },

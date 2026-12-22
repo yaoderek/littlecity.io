@@ -39,7 +39,7 @@ describe('the words', () => {
     expect(wordsOf('edge')).toMatch(/chart ends/);
     expect(wordsOf('rough')).toMatch(/rough/);
     for (const [lang, table] of Object.entries(lines.byLang)) {
-      expect(Object.keys(table).sort(), lang).toEqual(['turnback.edge', 'turnback.rough']);
+      expect(Object.keys(table).sort(), lang).toEqual(['turnback.edge', 'turnback.edge-short', 'turnback.rough', 'turnback.rough-short']);
       if (lang === 'en') for (const w of Object.values(table)) expect(w).not.toMatch(/turn back/i);
     }
   });

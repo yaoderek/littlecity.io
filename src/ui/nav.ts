@@ -105,7 +105,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 
 const COMPASS_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17.5" fill="none" stroke="currentColor" stroke-width="2.2"/><g class="lc-nav-needle"><path d="M24 7.5 L29.2 24 L18.8 24 Z" fill="#d2573e" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 40.5 L29.2 24 L18.8 24 Z" fill="#fffaf0" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><text x="24" y="6.4" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" stroke="none">N</text></g></svg>`;
-const HOME_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9.6 23.4 L24.2 10.6 L38.6 23.2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 21 L13.8 37.6 L34.4 37.4 L34.2 20.8" fill="#f6dcae" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M21 37.4 L21.2 29.2 L27 29.2 L27.2 37.4" fill="#c4704a" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+export const HOME_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9.6 23.4 L24.2 10.6 L38.6 23.2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 21 L13.8 37.6 L34.4 37.4 L34.2 20.8" fill="#f6dcae" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M21 37.4 L21.2 29.2 L27 29.2 L27.2 37.4" fill="#c4704a" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 
 /** The window event a click or tap on a find's mark on the map sends: `detail: { id }`. */
 export const MAP_MARK_EVENT = 'lc-map-mark';
