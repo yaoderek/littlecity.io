@@ -47,6 +47,7 @@
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { TOP_TIER, YARD_PARTS, type YardPart } from '@/empire/lights/sea/yard';
+import { guardedBy } from '@/empire/lights/home/realm';
 import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
 import { herName } from '@/life/lights/ships/names';
 import { t } from '@/i18n';
@@ -291,7 +292,7 @@ export function yardCardOf(y: Pick<Yard, 'slip' | 'tier' | 'offers' | 'grow' | '
 export type ShipOffer = { kind: 'helm' } | { kind: 'trading'; town: string } | { kind: 'towns'; towns: string[] } | { kind: 'none' };
 export function shipOffer(s: Pick<Ship, 'kind' | 'state' | 'route'>, towns: readonly Pick<TownState, 'id' | 'met' | 'stance'>[], ships: readonly Pick<Ship, 'state' | 'route'>[]): ShipOffer {
   // (Sea 22) A ship that does not trade (the skiff, the pathfinder, the frigate): her helm.
-  if (!SHIPS[s.kind].trades) return { kind: 'helm' };
+  if (!SHIPS[s.kind].trades || (s.route && guardedBy(s.route) !== null)) return { kind: 'helm' };
   if (s.state === 'route' && s.route) return { kind: 'trading', town: s.route };
   const taken = new Set(ships.filter((x) => x.state === 'route' && x.route).map((x) => x.route!));
   const free = towns.filter((x) => x.stance === 'friendly' && x.met && !taken.has(x.id)).map((x) => x.id);

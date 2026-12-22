@@ -62,6 +62,8 @@ import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fle
 import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { gearIcon, LOCK } from './gear-icons';
 import { touchLook } from './phone/look';
+import { routeRow, routeRows, routesKey, trades, type RoutesFrom } from './works/routes-tab';
+import routeLines from './works/route.lines';
 import yardLines from './yard.lines';
 import { herName, shipName, shipPicture } from './shipyard';
 import './shipyard.css';
@@ -89,9 +91,11 @@ export interface DockSource {
   helm(ship: ShipRef): boolean;
   /** (Sea 29) The ship of hers glowing under the pointer in the builder's view, or null. */
   hovered?(): ShipRef | null;
+  /** (Home 18) The world's towns, by name (the Trade tab's). */
+  towns?: readonly { id: string; name: string }[];
 }
 
-export type DockTab = 'ship' | 'shop' | 'fleet';
+export type DockTab = 'ship' | 'shop' | 'fleet' | 'trade';
 
 export interface DockUi {
   readonly el: HTMLElement;
@@ -248,7 +252,8 @@ export function createDockUi(o: {
   const tabShip = tab('ship', lines.line('dock.ship'));
   const tabShop = tab('shop', shopLines.line('shop.tab'));
   const tabFleet = tab('fleet', lines.line('dock.fleet'));
-  const title = el('strong', { class: 'lc-town-title lc-dock-tabs', attrs: { role: 'tablist' } }, [tabShip, tabShop, tabFleet]);
+  const tabTrade = tab('trade', routeLines.line('route.tab'));
+  const title = el('strong', { class: 'lc-town-title lc-dock-tabs', attrs: { role: 'tablist' } }, [tabShip, tabShop, tabFleet, tabTrade]);
   const body = el('div', { class: 'lc-lights-card-body' });
   // (Look 04) On a phone her card's one act for a thumb, at its foot: her helm (a mouse clicks the ship for it).
   const helmFoot = el('button', { class: 'lc-text-btn lc-primary lc-sheet-foot', html: `${HELM_WHEEL}<span></span>`, attrs: { type: 'button', 'data-ui': 'dock-helm', hidden: '' } });
@@ -566,15 +571,17 @@ export function createDockUi(o: {
       const p = upgradePrice(l[w]);
       return p ? `${e.gold >= p.gold ? 1 : 0}${e.blocks >= p.blocks ? 1 : 0}` : '-';
     }).join('')}`;
-    if (k === key) return;
-    key = k;
+    const goes = typeof ship === 'number' && e.realm && trades(s.kind) ? `|w${JSON.stringify(e.realm.routes().filter((x) => x.ship === ship).map((x) => [x.from, x.to, x.pays, x.robbed > 0]))}` : '';
+    if (k + goes === key) return;
+    key = k + goes;
+    const way = goes && typeof ship === 'number' ? routeRow(routesFrom(e, ship), ship, () => showTrade()) : null;
     card.dataset.ship = String(ship);
     const head = el('p', { class: 'lc-deal-head lc-dock-ship-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks, tier)), lampRow(st), ...gearRows(s, st));
+    body.replaceChildren(head, ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks, tier)), lampRow(st), ...gearRows(s, st));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────
@@ -665,6 +672,28 @@ export function createDockUi(o: {
     body.replaceChildren(...head, ...GEAR_IDS.map((id) => shopRow(id, e.gold, forShip)));
   };
 
+  // ── Trade (Home 18): her routes, and every pair of harbours a ship may be sent between (./works/routes-tab.ts) ──
+  const routesFrom = (e: Empire, ship: number | null): RoutesFrom => ({
+    empire: e,
+    towns: o.source.towns ?? [],
+    on: ship,
+    name: (id) => dockName(id),
+    picture: (kind) => dockPicture(kind as DockKind),
+    changed: () => {
+      key = '';
+      fill();
+    },
+    track: (event, props) => o.track?.(event, props),
+  });
+  const fillTrade = (): void => {
+    const e = o.empire(), ship = typeof on === 'number' ? on : null;
+    if (!e.realm) return void body.replaceChildren();
+    const k = routesKey(e, ship);
+    if (k === key) return;
+    key = k;
+    body.replaceChildren(...routeRows(routesFrom(e, ship)));
+  };
+
   // ── Fleet ────────────────────────────────────────────────────────────
   /** (Sea 35) Where her fleet has each ship lie (moored, with her, lying at sea). */
   const liesOf = (ship: ShipRef): FleetShipView['lies'] | undefined => contentOf(o.empire(), fleetRules)?.ships().find((x) => x.ship === ship)?.lies;
@@ -679,6 +708,15 @@ export function createDockUi(o: {
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
     const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: lines.line(UP_WORD[w]) }), pips(l[w], w)])));
     const acts = el('div', { class: 'lc-find-acts lc-dock-acts' });
+    // (Home 18) A cog or a galleon lying idle: a route for her.
+    if (typeof s.ship === 'number' && o.empire().realm && trades(s.kind)) {
+      const b = el('button', { class: 'lc-text-btn', text: routeLines.line('route.tab'), attrs: { type: 'button', 'data-act': 'trade' } });
+      b.addEventListener('click', () => {
+        on = s.ship;
+        showTrade();
+      });
+      acts.append(b);
+    }
     if (s.where !== 'helm' && s.where !== 'route') {
       const h = el('button', { class: 'lc-text-btn lc-primary', text: t('Take the helm'), attrs: { type: 'button', 'data-act': 'helm' } });
       h.addEventListener('click', (ev) => {
@@ -706,18 +744,19 @@ export function createDockUi(o: {
     body.replaceChildren(el('p', { class: 'lc-deal-line lc-dock-rule', text: lines.line('dock.follow') }), ...list.map(fleetRow));
   };
 
-  const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : 'ship');
+  const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : open === 'trade' ? 'trade' : 'ship');
   const fill = (): void => {
     const tb = tabNow();
     if (tb === 'fleet') fillFleet();
     else if (tb === 'shop') fillShop();
+    else if (tb === 'trade') fillTrade();
     else if (on !== null) fillShip(on);
     const s = tb === 'ship' && on !== null && touchLook() ? find(on) : null;
     setHidden(helmFoot, !s || s.where === 'helm' || s.where === 'route');
   };
   const tabs = (): void => {
     const tb = tabNow() ?? 'ship';
-    for (const [b, id] of [[tabShip, 'ship'], [tabShop, 'shop'], [tabFleet, 'fleet']] as const) b.setAttribute('aria-selected', String(tb === id));
+    for (const [b, id] of [[tabShip, 'ship'], [tabShop, 'shop'], [tabFleet, 'fleet'], [tabTrade, 'trade']] as const) b.setAttribute('aria-selected', String(tb === id));
     // (Ship needs a ship: from Fleet or Shop with none picked, the first one.)
     tabShip.disabled = on === null && !shipsNow().length;
     card.dataset.tab = tb;
@@ -735,6 +774,10 @@ export function createDockUi(o: {
   };
   const showShop = (): void => show('shop');
   const showFleet = (): void => show('fleet');
+  const showTrade = (): void => show('trade');
+  tabTrade.addEventListener('click', () => {
+    if (tabNow() !== 'trade') showTrade();
+  });
   tabShip.addEventListener('click', () => {
     if (tabNow() === 'ship') return;
     const pick = on !== null && find(on) ? on : (shipsNow()[0]?.ship ?? null);

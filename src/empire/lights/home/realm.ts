@@ -32,6 +32,13 @@ export const HOME = 'home';
 const GUARD = 'guard@';
 export const guardedBy = (route: string | null): number | null => (route?.startsWith(GUARD) ? Number(route.slice(GUARD.length)) : null);
 
+/** Her settlements' names, in the order they are founded (none is a world town's: src/world/big/towns.ts). */
+const NAMES = ['Sandwick', 'Larkmouth', 'Thornby', 'Eastmere', 'Gullhaven', 'Windlow', 'Ferncove', 'Ashwater', 'Merriport', 'Coldbay'] as const;
+export const settlementName = (list: readonly { id: string }[], id: string): string => {
+  const i = Math.max(0, list.findIndex((t) => t.id === id)), n = Math.floor(i / NAMES.length);
+  return NAMES[i % NAMES.length]! + (n ? ` ${n + 1}` : '');
+};
+
 export interface Settlement {
   id: string;
   x: number;

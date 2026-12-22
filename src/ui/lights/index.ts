@@ -58,7 +58,9 @@ import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
 import { createNewBlocks } from './new-block';
 import { createMarketUi, type MarketUi } from './works/market-ui';
+import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
+import { createRouteAlert, type RouteAlert } from './works/route-alert';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
@@ -497,6 +499,7 @@ export function createLightsUi(o: {
     works?.close();
     market?.close();
     great?.close();
+    charter?.close();
     phone.close();
     lightsTray.close();
     tray?.closePopups();
@@ -577,6 +580,23 @@ export function createLightsUi(o: {
         track,
       })
     : null;
+  // (Home 18) A settlement's charter: the tag over its undyed standard, its card (./works/charter-ui.ts).
+  const charter: CharterUi | null = view
+    ? createCharterUi({
+        empire,
+        stage: view.stage,
+        worldToScreen: (p) => view.worldToScreen(p),
+        ...(view.screenToRay ? { screenToRay: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
+        only: () => {
+          only(almanac);
+          if (phone.on) almanac.close();
+        },
+        shortGold: () => count.bump(false),
+        track,
+      })
+    : null;
+  // (Home 18) Word of a raider on her routes (./works/route-alert.ts).
+  const alert: RouteAlert | null = view?.setCamera ? createRouteAlert({ empire, look: (x, z) => view.setCamera!({ target: [x, 0.5, z], zoom: 3 }) }) : null;
   const toggle = (c: Card): void => {
     if (c.isOpen) return void c.close();
     only(c);
@@ -708,6 +728,7 @@ export function createLightsUi(o: {
       works?.at(x, y);
       market?.at(x, y);
       great?.at(x, y);
+      charter?.at(x, y);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -723,7 +744,7 @@ export function createLightsUi(o: {
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
       if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y)))) ? 'pointer' : '';
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y)))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
     canLay(edits) {
@@ -768,6 +789,8 @@ export function createLightsUi(o: {
       if (works) r.append(works.el);
       if (market) r.append(market.el);
       if (great) r.append(great.el);
+      if (charter) r.append(charter.el);
+      if (alert) r.append(alert.el);
       if (fire) r.append(fire.el);
       if (felling) r.append(felling.el);
       if (pencil) r.append(pencil.el);
@@ -881,7 +904,7 @@ export function createLightsUi(o: {
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
-      const k = [works?.close(), market?.close(), great?.close()].some(Boolean);
+      const k = [works?.close(), market?.close(), great?.close(), charter?.close()].some(Boolean);
       const y = awayTag.close();
       const p = phone.close();
       return lightsTray.close() || k || p || a || b || c || f || w || y;
@@ -924,6 +947,8 @@ export function createLightsUi(o: {
       works?.frame({ map, free: !pieceHeld() });
       market?.frame({ map, free: !pieceHeld() });
       great?.frame({ map, free: !pieceHeld() });
+      charter?.frame({ map, free: !pieceHeld() });
+      alert?.frame({ hidden: false });
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
       // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).
@@ -1004,6 +1029,7 @@ export function createLightsUi(o: {
       works?.dispose();
       market?.dispose();
       great?.dispose();
+      charter?.dispose();
       fire?.dispose();
       pencil?.dispose();
       felling?.dispose();

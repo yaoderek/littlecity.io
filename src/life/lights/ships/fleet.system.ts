@@ -30,6 +30,8 @@ import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
+import type { Empire } from '@/empire/lights-api';
+import { guardedBy, HOME } from '@/empire/lights/home/realm';
 import { HULL, hullGap, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
@@ -44,8 +46,9 @@ import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
 import { contentOf } from '@/empire/lights/shared/content';
 import { empireOf } from '@/life/lights/empire';
+import routeRaid from '@/life/lights/home/routes/route-raid.rules';
 import fleet from '../fighting/fleet/fleet.rules';
-import { Ply } from './ply';
+import { CRUISE, EASE, Ply } from './ply';
 import { billowSails } from './billow';
 import { Dress, levelsOn, rigHull } from './dress';
 import { shipsOf, type ShipsShow } from './show';
@@ -121,6 +124,10 @@ interface Drawn {
   route: SeaRoute | null;
   join: SeaRoute | null;
   town: string | null;
+  /** (Home 18) The near end of her route (HOME: her landing's quay), the ship she guards, and whether raiders have her cargo. */
+  from: string;
+  guards: number | null;
+  robbed: boolean;
   quay: Landing | null;
   /** No route found for her: seconds to the next try. */
   retry: number;
@@ -197,8 +204,9 @@ export function fleetOf(stage: LifeStage): FleetShip[] {
       top: d.top,
       // (Battle, Stage 5a, marked: at sea with the fleet she is under way: she parts the cloud as a plying ship does.)
       doing: d.battled ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
-      town: d.town,
-      line: d.route?.points ?? null,
+      // (A guard sails her trader's route: one line on the map for the two.)
+      town: d.guards === null ? d.town : null,
+      line: d.guards === null ? (d.route?.points ?? null) : null,
       walled: !!d.route?.walled,
     });
   }
@@ -298,27 +306,76 @@ function quayApart(shape: ShapePlan, q: Landing, kind: ShipKind, k: number, at: 
 
 // ─────────────────────────────────────────────────────────────── her route ──
 
-/** Her route from the quay (s = OFF) to their pier (OFF short of its end), and a join leg from where she lies. */
-function makeRoute(show: ShipsShow, town: string, from: Pose | null): { route: SeaRoute; join: SeaRoute | null; quay: Landing } | null {
-  const q = show.quay();
-  const berth = show.berthOf(town);
-  if (!q || !berth) return null;
+/**
+ * Her route from its near end (s = OFF) to its far end (OFF short of it), and a join leg from where she lies. The near end is
+ * her landing's quay, or (Home 18) any harbour: a settlement's pier, a friendly town's. `beside`: a guard's, laid that many
+ * columns to one side of her trader's.
+ */
+function makeRoute(show: ShipsShow, near: string, town: string, from: Pose | null, beside = 0): { route: SeaRoute; join: SeaRoute | null; quay: Landing | null } | null {
   const size = show.size;
-  const bcol = Math.floor(berth.x) + Math.floor(berth.z) * size;
-  const way = show.way(q.open, bcol);
+  const col = (p: { x: number; z: number } | null): number | null => (p ? Math.floor(p.x) + Math.floor(p.z) * size : null);
+  const q = near === HOME ? show.quay() : null;
+  const start = q ? q.open : near === HOME ? null : col(show.berthOf(near));
+  const end = col(show.berthOf(town));
+  if (start === null || end === null) return null;
+  const way = show.way(start, end);
   if (!way) return null;
-  const route = SeaRoute.fromColumns([q.water, ...way], size);
+  let route = SeaRoute.fromColumns(q ? [q.water, ...way] : way, size);
+  if (beside) route = besideRoute(route, beside, (x, z) => show.open(x, z));
   let join: SeaRoute | null = null;
   if (from) {
-    const start = route.at(OFF);
+    const at = route.at(OFF);
     const fcol = Math.floor(from.x) + Math.floor(from.z) * size;
-    const jw = show.way(fcol, q.open);
+    const jw = show.way(fcol, start);
     if (jw && jw.length) {
       const pts = jw.map((c) => ({ x: (c % size) + 0.5, z: Math.floor(c / size) + 0.5 }));
-      join = new SeaRoute([{ x: from.x, z: from.z }, ...pts, { x: start.x, z: start.z }]);
-    } else join = new SeaRoute([{ x: from.x, z: from.z }, { x: start.x, z: start.z }]);
+      join = new SeaRoute([{ x: from.x, z: from.z }, ...pts, { x: at.x, z: at.z }]);
+    } else join = new SeaRoute([{ x: from.x, z: from.z }, { x: at.x, z: at.z }]);
   }
   return { route, join, quay: q };
+}
+
+/**
+ * A route's line moved up to `by` columns to its right hand, by less where the shore is near: eased in and out, so she draws
+ * in astern of her trader through a narrow place and comes up beside her again after it.
+ */
+export function besideRoute(r: SeaRoute, by: number, open: (x: number, z: number) => boolean): SeaRoute {
+  const n = Math.max(2, Math.ceil(r.length)), at = Array.from({ length: n + 1 }, (_v, i) => r.at((i / n) * r.length));
+  const room = (x: number, z: number): boolean => {
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (!open(Math.floor(x) + dx, Math.floor(z) + dz)) return false;
+    return true;
+  };
+  const wide = at.map((p) => {
+    let k = 0;
+    while (k < by && room(p.x + Math.cos(p.yaw) * Math.min(by, k + 0.5), p.z - Math.sin(p.yaw) * Math.min(by, k + 0.5))) k = Math.min(by, k + 0.5);
+    return k;
+  });
+  const REACH = 6;
+  const near = (list: readonly number[], i: number): number[] => list.slice(Math.max(0, i - REACH), i + REACH + 1);
+  const least = wide.map((_v, i) => Math.min(...near(wide, i)));
+  return new SeaRoute(
+    at.flatMap((p, i) => {
+      if (i % 2 && i !== n) return [];
+      const all = near(least, i), k = all.reduce((a, v) => a + v, 0) / all.length;
+      return [{ x: p.x + Math.cos(p.yaw) * k, z: p.z - Math.sin(p.yaw) * k }];
+    }),
+  );
+}
+
+/**
+ * (Home 18) A guard beside her trader: she makes for the trader's own place along the way, half as fast again when she has
+ * to catch her up, and lies when the trader lies.
+ */
+export function escortStep(ply: Ply, lead: { p: number; speed: number }, dt: number): void {
+  const L = Math.max(1, ply.routeLength), gap = (lead.p - ply.p) * L;
+  const near = Math.abs(gap) < 0.25 && Math.abs(lead.speed) < 0.05;
+  const want = near ? 0 : Math.max(-CRUISE * 1.6, Math.min(CRUISE * 1.6, lead.speed + gap * 0.4));
+  const most = ((CRUISE * 1.6) / EASE) * dt;
+  ply.speed += Math.max(-most, Math.min(most, want - ply.speed));
+  if (near && Math.abs(ply.speed) < 0.06) ply.speed = 0;
+  ply.p = Math.max(0, Math.min(1, ply.p + (ply.speed * dt) / L));
+  ply.deck = 0;
+  ply.state = ply.speed === 0 ? (ply.p < 0.5 ? 'home' : 'there') : ply.speed > 0 ? 'out' : 'back';
 }
 
 /** Where on her leg she is now, and which way she faces along it. */
@@ -346,7 +403,7 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
     x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, speed: 0,
     swell: { heave: 0, roll: 0, pitch: 0 },
     moor: null, at: 'yard', slot: 0, glide: a ? { from: { x: a.x, z: a.z, yaw: a.yaw }, t: 0 } : null, berth: null, way: null, out: null, inLane: false,
-    ply: null, route: null, join: null, town: null, quay: null, retry: 0,
+    ply: null, route: null, join: null, town: null, from: HOME, guards: null, robbed: false, quay: null, retry: 0,
     deck: [], crew: [], plank: 0, plankH: null, top: { x: a?.x ?? 0, y: 3, z: a?.z ?? 0 },
     m: new Array<number>(16).fill(0), keep: null, leg: null,
   };
@@ -564,10 +621,20 @@ interface Sea {
   resting: HullBox[];
 }
 
-function stepShip(st: State, d: Drawn, rules: { state: string; route: string | null; yard: string }, dt: number, signals: Signals, sea: Sea): void {
+/** Her route's near end and whether she was robbed, from the realm (Home 18); a guard's are her trader's. */
+interface Sent {
+  from: string;
+  robbed: boolean;
+  /** Raiders lie alongside: she is held where she is. */
+  held: boolean;
+}
+
+function stepShip(st: State, d: Drawn, rules: { state: string; route: string | null; yard: string }, sent: Sent, dt: number, signals: Signals, sea: Sea): void {
   const show = st.show!;
   // ── the model: her route, or where she lies ──
-  if (rules.state === 'route' && rules.route && (!d.ply || d.town !== rules.route)) {
+  const guards = rules.state === 'route' ? guardedBy(rules.route) : null;
+  const lead = guards === null ? null : (st.ships.get(guards) ?? null);
+  if (rules.state === 'route' && rules.route && (!d.ply || d.town !== rules.route || d.from !== sent.from)) {
     // Opened already on her route (never drawn yet): she starts from the quay.
     // (Sea 06b) Lying at her berth, drawn there: she casts off by her side's lane, once nobody is under way in it,
     // and joins her route from the lane's end.
@@ -578,18 +645,23 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     if (berthed && laneBusy(st, d)) d.retry = Math.max(d.retry, 0.25);
     if (d.retry <= 0) {
       const end = cast ? cast.lane(cast.length) : null;
-      const r = makeRoute(show, rules.route, d.ply ? null : end ? { x: end.x, z: end.z, yaw: yawOf(end.heading) } : { x: d.x, z: d.z, yaw: d.yaw });
+      // (Home 18: sent anew while under way, from where she is; a guard waits till her trader's way is known.)
+      const far = guards === null ? rules.route : lead?.guards === null && lead.ply ? lead.town : null;
+      const side = guards === null ? 0 : lengthOf(d.kind).beam + lengthOf(lead?.kind ?? 'cog').beam + APART;
+      const r = far === null ? null : makeRoute(show, sent.from, far, end ? { x: end.x, z: end.z, yaw: yawOf(end.heading) } : { x: d.x, z: d.z, yaw: d.yaw }, side);
       if (r) {
         d.route = r.route;
-        d.join = d.at === 'quay' && !d.glide && !cast ? null : r.join;
+        d.join = d.at === 'quay' && !d.glide && !cast && !d.ply && sent.from === HOME && guards === null ? null : r.join;
         if (cast) d.out = { lane: cast.lane, length: cast.length, s: 0 };
-        d.quay = r.quay;
+        d.quay = guards === null ? r.quay : null;
         d.town = rules.route;
+        d.from = sent.from;
+        d.guards = guards;
         d.ply = new Ply(r.route.length, d.join?.length ?? 0);
         if (!d.join) d.ply.state = 'idle';
         d.moor = null;
         d.glide = null;
-      } else d.retry = 10;
+      } else d.retry = guards === null ? 10 : 0.5;
     }
   }
   // (Sea 19b) Her route and her join leg laid again round anything built across them, her berths where her whole
@@ -604,12 +676,31 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   }
   if (d.ply && !d.out) {
     const unloading = d.crew.some((c) => c.task !== 'aboard');
-    d.ply.step(dt, rules.state === 'route', unloading, !!d.route?.walled);
-    if (d.ply.state === 'idle' && rules.state !== 'route') {
+    // (Home 18) Robbed: her deck bare, she makes for home and lies there till she is mended.
+    if (sent.robbed && !d.robbed) d.ply.deck = 0;
+    d.robbed = sent.robbed;
+    if (sent.held) d.ply.speed *= Math.max(0, 1 - dt * 1.5);
+    else if (guards !== null && d.ply.state !== 'joining' && lead?.ply) escortStep(d.ply, { p: lead.ply.state === 'joining' ? 0 : lead.ply.p, speed: lead.ply.state === 'joining' || lead.ply.lying ? 0 : lead.ply.speed }, dt);
+    else {
+      if (d.guards !== null && rules.state !== 'route' && d.ply.p > 0.02 && (d.ply.state === 'home' || d.ply.state === 'there')) d.ply.state = 'back';
+      d.ply.step(dt, rules.state === 'route' && !sent.robbed, unloading, !!d.route?.walled);
+    }
+    const homeward = d.ply.state === 'idle' && rules.state !== 'route' && d.from !== HOME ? makeRoute(show, HOME, d.from, null) : null;
+    if (homeward) {
+      // (Home 18) Called home from a route between two other harbours: from its near end she sails on to her own quay.
+      d.route = homeward.route;
+      d.quay = null;
+      d.town = null;
+      d.from = HOME;
+      d.ply = new Ply(homeward.route.length);
+      [d.ply.state, d.ply.p, d.ply.lie] = ['back', 1, 0];
+    } else if (d.ply.state === 'idle' && rules.state !== 'route') {
       // Home and idle: she makes her way from where she came in to lie at the quay, clear of the route's berth.
       d.ply = null;
       d.route = null;
       d.town = null;
+      d.from = HOME;
+      d.guards = null;
       d.moor = null;
       settle(st, d, rules.yard, 'quay', sea);
       if (d.moor) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
@@ -1029,6 +1120,9 @@ export default defineSystem<State>({
     }
     if (!show || !st.shape) return;
     const director = show.director;
+    const sent = new Map((director.ships.some((s) => s.state === 'route') ? ((empireOf(ctx.stage) as Partial<Empire> | null)?.realm?.routes() ?? []) : []).map((r) => [r.ship, r]));
+    const e = empireOf(ctx.stage), raid = e ? contentOf(e, routeRaid)?.raider : null;
+    const held = raid?.phase === 'alongside' ? raid.ship : null;
     const seen = new Set<number>();
     // (Sea 18) Every craft afloat this frame, as the voyage has them (hers as drawn), and land: what her ships keep off.
     const v = seaOf(ctx.stage)?.voyage;
@@ -1054,7 +1148,8 @@ export default defineSystem<State>({
       seen.add(s.id);
       let d = st.ships.get(s.id);
       if (!d) st.ships.set(s.id, (d = newDrawn(st, s.id, s.kind)));
-      stepShip(st, d, s, dt, signals, sea);
+      const guarded = guardedBy(s.route), way = sent.get(guarded ?? s.id);
+      stepShip(st, d, s, { from: way?.from ?? HOME, robbed: guarded === null && (way?.robbed ?? 0) > 0, held: held !== null && held === (guarded ?? s.id) }, dt, signals, sea);
     }
     for (const [id, d] of st.ships) {
       if (seen.has(id)) continue;

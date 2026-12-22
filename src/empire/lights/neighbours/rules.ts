@@ -7,7 +7,7 @@
 // with nothing -3, a gun fired within her reach -10; a town day with none of these drifts her 1 toward 25. Her
 // trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
 
-import type { CellKey } from '@/core/grid';
+import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { Empire, Good, NationId, Town, TownState } from '../../lights-api';
 import { fortNow } from '../fighting/war';
 import type { Ctx } from '../shared/context';
@@ -111,7 +111,10 @@ export function installNeighbours(ctx: Ctx): void {
   }
   /** Where trade lands on the player's shore: a pier's head, else the first producer's spot, else the first home's. */
   function landingAt(): CellKey | null {
-    const pier = ctx.found.find((p) => p.kind === 'pier');
+    // (Home 18: not the pier of a settlement over the water, which stands nearer it than the landing's fire.)
+    const off = (c: CellKey, x: number, z: number): number => Math.hypot(keyX(c) - x, keyZ(c) - z);
+    const theirs = (c: CellKey): boolean => ctx.s.fire.x !== null && ctx.s.fire.z !== null && ctx.realm.settlements().some((t) => off(c, t.x, t.z) < off(c, ctx.s.fire.x!, ctx.s.fire.z!));
+    const pier = ctx.found.find((p) => p.kind === 'pier' && !theirs(p.at));
     return pier?.at ?? ctx.found[0]?.at ?? ctx.firstHome;
   }
   /** The deals of her trader's `call`-th call: her cargo's, else today's two. */

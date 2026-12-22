@@ -53,7 +53,7 @@ export default defineSystem<State>({
       st.again = 0.5;
       const landing = m.stands || m.offered ? landingOf(st.stage) : null;
       if (landing) st.off ??= beachKeepOff(st.shape.facts.terrain, landing, st.seed);
-      spots.set(st.stage, m.stands || m.offered ? postSpot(st.shape.world, st.shape.facts.terrain, e.producers(), marketAt(st.stage), st.off ?? []) : null);
+      spots.set(st.stage, m.stands || m.offered ? postSpot(st.shape.world, st.shape.facts.terrain, e.producers(), marketAt(st.stage), st.off ?? [], landing?.fire ?? null) : null);
     }
     const at = marketAt(st.stage);
     st.pool.begin();

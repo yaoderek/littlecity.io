@@ -225,7 +225,21 @@ export const CHARTER = { timber: 1.5, trade: 1.25, harbour: { price: 0.75, minut
 export const ROUTE = { base: 0.3, per: 1 / 320, least: 0.5, most: 1.8, slots: 2 } as const;
 
 /** Raiders on a route: robbed, she earns nothing for `robbed` seconds of play (she limps home and mends). */
-export const ROUTE_RAID = { robbed: 240 } as const;
+export const ROUTE_RAID = {
+  robbed: 240,
+  /** Seconds of play from her first route to the first raider, and between one raider and the next (least, most). */
+  first: 240,
+  every: [420, 780],
+  /** Columns off the trader it is first seen, its pace (a trader sails 1.8 a second), the balls it takes, the seconds it lies alongside. */
+  from: 22,
+  speed: 2.5,
+  hits: 4,
+  alongside: 8,
+  /** An escort fires on it within `reach` columns, a ball each `each` seconds, and `off` hits drive it away. */
+  guard: { reach: 11, each: 2.4, off: 3 },
+  /** Sunk by her own guns: what floats up. */
+  prize: { gold: 80, blocks: 4 },
+} as const;
 
 /**
  * The great works, one building at a time, each in four stages bought one by one with both gold and Blocks
