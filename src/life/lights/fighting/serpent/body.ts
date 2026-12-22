@@ -60,6 +60,8 @@ export function girth(u: number): number {
 
 /** Columns between two points kept of its head's way. */
 const STEP = 0.25;
+/** How far a kept point may lie off the line between its neighbours (columns): a turn about 1.7 across its middle. */
+const BEND = (STEP * STEP) / (2 * 1.7);
 
 /** The way its head has come, newest first. */
 export class Trail {
@@ -104,6 +106,28 @@ export class Trail {
       this.i = (this.i + 1) % this.n;
       this.xs[this.i] = px + ((x - px) * STEP) / d;
       this.zs[this.i] = pz + ((z - pz) * STEP) / d;
+    }
+  }
+
+  /**
+   * Its way eased: a corner sharper than its body bends is drawn round, a little each time, over its first `back` columns
+   * (it swims through a turn; it never folds). What is round enough already is left as it lay, so its loops stand still.
+   */
+  ease(back: number, k: number): void {
+    const n = this.n, m = Math.min(n - 2, Math.ceil(back / STEP));
+    let ax = this.hx, az = this.hz;
+    for (let q = 0; q < m; q++) {
+      const i = (this.i - q + 2 * n) % n, j = (i - 1 + n) % n;
+      const bx = this.xs[i]!, bz = this.zs[i]!, cx = this.xs[j]!, cz = this.zs[j]!;
+      const off = Math.hypot((ax + cx) / 2 - bx, (az + cz) / 2 - bz);
+      ax = bx;
+      az = bz;
+      if (off < BEND) continue;
+      const e = k * (1 - BEND / off), px = q === 0 ? this.hx : this.xs[(i + 1) % n]!, pz = q === 0 ? this.hz : this.zs[(i + 1) % n]!;
+      this.xs[i] = bx + ((px + cx) / 2 - bx) * e;
+      this.zs[i] = bz + ((pz + cz) / 2 - bz) * e;
+      ax = this.xs[i]!;
+      az = this.zs[i]!;
     }
   }
 
@@ -205,11 +229,11 @@ function heightAt(l: Readonly<Lie>, s: number): number {
   if (l.coil) {
     const turns = long / (TAU * l.coil.r), at = s / (TAU * l.coil.r);
     // A low wall in the water; in more than one turn, the head's end lies on top.
-    y = 0.16 + 0.1 * Math.sin(u * 1.1) + BODY.turn * Math.max(0, turns - 1) * Math.max(0, 1 - at / Math.max(1e-6, turns)) * 1.25;
+    y = 0.02 + 0.09 * Math.sin(u * 1.1) + BODY.turn * Math.max(0, turns - 1) * Math.max(0, 1 - at / Math.max(1e-6, turns)) * 1.25;
   } else {
     const env = smooth(BODY.first[0], BODY.first[1], u) * (1 - 0.62 * smooth(BODY.long * 0.45, BODY.long * 0.8, u));
     const loop = Math.cos((TAU * (l.trail.far - s)) / (BODY.wave * z));
-    y = (BODY.arch * (loop - BODY.under) * env - 0.12 * (1 - env)) * l.arch + (0.16 + 0.1 * Math.sin(u * 1.1)) * (1 - l.arch);
+    y = (BODY.arch * (loop - BODY.under) * env - 0.12 * (1 - env)) * l.arch + (0.02 + 0.09 * Math.sin(u * 1.1)) * (1 - l.arch);
   }
   if (l.rise !== 0) {
     const e = clamp01(1 - u / BODY.neck);

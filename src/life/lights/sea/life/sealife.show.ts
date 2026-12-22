@@ -27,6 +27,7 @@ import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from 
 import { wakeRing } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import kraken from '@/life/lights/fighting/kraken/kraken.rules';
+import serpent from '@/life/lights/fighting/serpent/serpent.rules';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
@@ -716,8 +717,8 @@ export default defineSystem<State>({
       for (let i = 0; i < capFor(FLYERS.n[1], 4, 0); i++) st.flyers.push({ h: st.stage.spawnMesh(flyingFishMesh(), HIDDEN), x: 0, z: 0, vx: 0, vz: 0, t: 0, life: 0, high: 0, delay: 0, y: 0, ph: 0 });
       st.untodo = addTodos(st.stage, () => (st.pod?.greet && st.pod.going === null ? [{ id: 'sealife-dolphins', text: lines.line('sealife.dolphins-row'), picture: 'heart', hint: lines.line('sealife.dolphins-hint') }] : []));
     }
-    // (Nothing comes up to play beside a kraken.)
-    const quiet = !contentOf(empire, kraken)?.now;
+    // (Nothing comes up to play beside a kraken, or the sea serpent.)
+    const quiet = !contentOf(empire, kraken)?.now && !contentOf(empire, serpent)?.now;
     const under = boat.speed >= POD.way;
     // The pod.
     if (!st.pod) {

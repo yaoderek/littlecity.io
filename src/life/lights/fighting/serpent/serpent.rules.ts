@@ -130,7 +130,9 @@ export const SERPENT = {
   /** Its root lies this far from her. */
   tailFrom: [5.4, 7.5] as readonly [number, number],
   // ── its end ──
+  /** She is this far from it, this many seconds: it lets her go. */
   flees: 30,
+  lost: 2.5,
   water: 64,
   dies: 4.2,
   leaves: 2.4,
@@ -270,6 +272,8 @@ export default defineRules<SerpentBag, Serpent>({
     let now: SerpentNow | null = null;
     let told: SerpentTold[] = [];
     let inView = true, unseen = 0;
+    /** Seconds she has been too far from it. */
+    let lost = 0;
     let asked: SerpentAttack | null = null;
     const was = { x: 0, z: 0, seen: false };
     /** Her way as seen (columns a second, smoothed), and along her bow. */
@@ -433,7 +437,7 @@ export default defineRules<SerpentBag, Serpent>({
         const wide = SERPENT.width * k.size;
         const hits = (t: number, h: Readonly<Sailing>): boolean => {
           const q = (t - signs) * speed;
-          return q >= 0 && q <= long + 1 && hullFrom(kind, h.x, h.z, h.heading, k.x + ux * q, k.z + uz * q) < wide + 0.25;
+          return q >= 0 && q <= long + 1 && hullFrom(kind, h.x, h.z, h.heading, k.x + ux * q, k.z + uz * q) < wide + 0.85;
         };
         // (The plain answer must do: out of the lane on the side her bow is on already. And another besides, so it is no puzzle.)
         const [fx, fz] = directionOf(from.heading);
@@ -694,7 +698,8 @@ export default defineRules<SerpentBag, Serpent>({
         return true;
       }
       // Left behind: she sailed out of its water, or into a harbour's.
-      if (k.phase !== 'hold' && (Math.hypot(her.x - k.home.x, her.z - k.home.z) > SERPENT.water || Math.hypot(her.x - k.x, her.z - k.z) > SERPENT.flees * z || safe(her.x, her.z, her))) {
+      lost = Math.hypot(her.x - k.x, her.z - k.z) > SERPENT.flees * z ? lost + dt : 0;
+      if (k.phase !== 'hold' && (Math.hypot(her.x - k.home.x, her.z - k.home.z) > SERPENT.water || lost > SERPENT.lost || safe(her.x, her.z, her))) {
         leave(k);
         reclaim(k);
         return true;
@@ -999,6 +1004,8 @@ export default defineRules<SerpentBag, Serpent>({
           break;
       }
       if (now !== k) return false;
+      // (Its way drawn round where it turned sharply. Laid in a ring, it lies as the ring does.)
+      if (!k.coil) for (let i = 0; i < 6; i++) k.trail.ease(k.phase === 'round' ? 0.5 : 16, 0.5);
       if (k.tail && k.phase !== 'tail' && k.phase !== 'sweep') {
         k.tail.k = Math.max(0, k.tail.k - dt / 0.9);
         k.tail.up = toward(k.tail.up, 0, 3, dt);
@@ -1027,15 +1034,23 @@ export default defineRules<SerpentBag, Serpent>({
         const size = sizeFor(her.kind);
         // (It rises ahead of her and a little to one side, looking across her bow.)
         const [fx, fz] = directionOf(her.heading);
-        const dir: 1 | -1 = rand(seed, 'serpent', bag.met, 'dir') < 0.5 ? 1 : -1;
+        const side0: 1 | -1 = rand(seed, 'serpent', bag.met, 'dir') < 0.5 ? 1 : -1;
         let x = at.x, z = at.z;
         for (const [d, side] of [[13, 3.5], [13, -3.5], [11, 0], [13, 8], [13, -8]] as const) {
-          const px = her.x + fx * d - fz * side * dir, pz = her.z + fz * d + fx * side * dir;
+          const px = her.x + fx * d - fz * side * side0, pz = her.z + fz * d + fx * side * side0;
           if (!wet(px, pz, 4)) continue;
           [x, z] = [px, pz];
           break;
         }
+        // (Along the clearer water of the two ways across her bow.)
         const out = Math.atan2(x - her.x, z - her.z);
+        const clear = (d: 1 | -1): number => {
+          const a = out + (Math.PI / 2) * d;
+          let q = 0;
+          while (q < 24 && wet(x + Math.sin(a) * (q + 2), z + Math.cos(a) * (q + 2), 2)) q += 2;
+          return q;
+        };
+        const dir: 1 | -1 = clear(side0) >= clear(side0 === 1 ? -1 : 1) ? side0 : side0 === 1 ? -1 : 1;
         const yaw = wrap(out + (Math.PI / 2) * dir);
         const trail = new Trail(BODY.long * size * 1.05);
         trail.reset(x, z, yaw);
@@ -1049,7 +1064,7 @@ export default defineRules<SerpentBag, Serpent>({
         [was.x, was.z, was.seen] = [her.x, her.z, true];
         way.x = way.z = set.x = set.z = 0;
         inView = true;
-        unseen = 0;
+        unseen = lost = 0;
         asked = null;
         const prep = bag.prep;
         delete bag.prep;
