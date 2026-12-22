@@ -69,6 +69,7 @@ export function ownStage(real: LifeStage): Owned {
       const h = real.liftLayer?.(layer, cx, cz);
       return h ? track(h) : null;
     },
+    seeInto: (v) => real.seeInto?.(v),
     socket: (id) => real.socket(id),
   };
   return {

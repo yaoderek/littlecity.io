@@ -92,4 +92,37 @@ fingerprint re-taken. A save from before keeps its town, pieces, gold, ships, li
   The place's own name stands down, and never stands on a caption. A red pin never crosses a caption.
 - `floating-isles-guns` is gone; its name opens `floating-isles-fight`.
 
-**Not done.** Nobody has played it by hand yet. Next: the Drowned Cathedral.
+**Not done.** Nobody has played it by hand yet.
+
+## Result: the Drowned Cathedral (2026-12-22)
+**The fight.** She sails in over the fallen pillars and three verses are sung in the nave.
+- The light comes down from the spire on one bell after another, and each tolls its own note: that is the order (3 bells, then 4, then 5).
+- She rings them by sailing up close; a broken ring of foam on the water shows where. A wrong one clanks and the light shows the
+  rest again. Only sailing across a wrong one's edge does not count. Left waiting, the light rests on the next bell.
+- Ghost boats row in at the windows (one, two, then three): a ball sinks one, touched they strike her, unshot they fade.
+- Then the drowned choir rises before the west front. Their reach is washed on the water first; then they sing, and the song draws
+  her in. She sails against it and fires back. In their reach she is struck once and thrown clear. Each one hushed, it draws less.
+- Three verses sung, every bell peals, the fog lifts, and its light may be lit. It is conquered too, though it has no guns of blocks.
+- Sail out and the verse waits; what is sung stays sung, in a save as well. An old save that had lit it has it at peace.
+
+**Seeing in.** From the helm the nave's own walls hid her. Now what stands between the eye and the nave's water is not drawn above
+a low stub while she is inside, as in a doll's house.
+
+**Numbers.** The simulated player, cog and two consorts, five seeds: all won, 235 to 307 seconds, one or two hits taken of the four
+she stands. With one cog beside her: frigate 182 s, galleon 402 s. In the nave, choir up: 17 ms a frame, 95th percentile 17.
+As the scene opens the world still comes in piece by piece, with long frames as in the other wonders' scenes; the fight is a few per cent of those.
+
+**Scenes:** `cathedral-fight`, `cathedral-won` (one hit from won; alone). Seen at 1440 x 900: coming in, the light, the bells, a wrong bell,
+boats, the choir risen, its sign, its song, hushed, won; and on a phone the way in and the choir: no pin crosses a caption.
+
+**Tests:** 18 for the fight and its scenes (full), its neighbours', the lights', sound, wonders, render, words, free-graph; typecheck,
+lint. The Free digest is `78d81893`. `perf:edit` is over its budget on this Mac now, on the base commit as well (town 314 ms, chains 197; this
+branch 211 to 366 and 359 to 365, other work running): too noisy to tell the two apart. Please run it once on a quiet machine.
+
+**Touched outside Fighting.**
+- Platform: `seeInto` (`src/life/api.ts`, `src/life/mischief/owned.ts`, `src/render/index.ts`, `src/render/shaders/surface.ts`): the cut
+  above, in the Empire's shaders only. Platform 33 works in the same shader: please look at the merge there.
+- Lighthouses: what holds its light, in words (`lighthouses/chain.ts`). Sound: it is a great foe (`sound/facts.ts`).
+
+**Not done.** Nobody has played it by hand yet: whether five bells are too many to remember, and how hard the song pulls, are
+Derek's to feel (`verses`, `draws` in `cathedral.rules.ts`). With a very far eye a sliver of the crossing's spire is left by the cut.
