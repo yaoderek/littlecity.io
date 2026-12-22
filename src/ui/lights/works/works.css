@@ -99,3 +99,9 @@
 .lc-route-alert svg.lc-route-sail { flex: none; width: 22px; height: 22px; }
 .lc-route-alert .lc-text-btn { min-height: 28px; padding: 3px 11px; }
 .lc-touch .lc-route-alert { top: calc(64px + env(safe-area-inset-top)); max-width: calc(100vw - 24px); }
+/* (While the raider's line stands, the passing lines come up under it.) */
+.lc-ui.lc-lights:has(.lc-route-alert:not([hidden])) .lc-toasts { top: calc(62px + env(safe-area-inset-top)); }
+.lc-ui.lc-lights.lc-touch:has(.lc-route-alert:not([hidden])) .lc-toasts { top: calc(118px + env(safe-area-inset-top)); }
+/* (On a phone a route's own buttons are side by side and quiet; only sending an escort is the bright one.) */
+.lc-touch .lc-trade-card .lc-route-on .lc-find-acts .lc-text-btn { flex: 1 1 40%; min-height: 44px; font-size: 15px; background: none; }
+.lc-touch .lc-trade-card .lc-route-on .lc-find-acts .lc-text-btn[data-act='escort'] { background: var(--lc-pick); }

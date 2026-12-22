@@ -114,6 +114,64 @@ squares; the post's place; both scenes; an older save's income. Types and lint c
 (`78d81893`) and `free-graph` passes. The whole suite was not run here (the rule); it wants the gate before a merge goes live.
 
 **Not done**
-- Part 2: charters, trade routes, great works, and their three scenes.
+- Part 2: charters, trade routes, great works, and their three scenes. (Done since: below.)
 - The eight languages beside English are my own translations, not read by a native speaker.
 - On a phone the scene opens with the works partly off the screen.
+
+### Part 2: charters, trade routes, great works (2026-12-22)
+
+**What changed for the player**
+- *A second town and its charter.* Her first big building on another island founds a settlement with a name and an undyed
+  standard. Click it and choose one of three: Timber (+50% Blocks from the works there), Trade (+25% gold from its buildings),
+  Harbour (ships cost 25% less there and take half the time; its routes pay 25% more). The first choice is free, changing it
+  costs 400 gold. The standard's cloth drops in its colour and a pennant goes up on the roofs.
+- *Trade routes.* A ship's card has a Trade tab: any two of home, a settlement with a pier, or a friendly town, the best paid
+  first; one press sends her. 0.5 to 1.8 gold a second by distance, never less than a route paid before. Two routes a harbour.
+- *Raiders.* The first comes four minutes or more after her first route, then 7 to 13 minutes apart, only while the game is open. A line
+  at the top says whom it is after, and "See" takes the view to her. Alone, she loses her cargo and earns nothing for four
+  minutes. An armed ship sent as escort sails beside her and drives the raider off in three hits. The player's own guns can
+  sink it for 80 gold and 4 Blocks.
+- *Great works*, one at a time, four stages each, staked out on her harbour's water: dry dock (ships build in half the time;
+  900 gold + 20 Blocks a stage), great market (one more route at every harbour; 1,300 + 25), sea fort (no raider within 90
+  columns; 1,800 + 30).
+- *Works' levels cost less than in Part 1:* 120 gold + 4 Blocks, then 500 + 16 (were 200 + 8 and 800 + 30).
+
+**The curves with Part 2** (the same model; it counts routes and great works, not charters or raids)
+
+| | before | Part 1 | Part 2 |
+|---|---|---|---|
+| first shipyard | 12.2 min | 8.4 min | 8.4 min |
+| fleet of six | 43.6 min | 37.2 min | 37.2 min |
+| longest gap between things bought, to 80 min | 300 s | 200 s | 170 s |
+| most gold held after minute 40, in minutes of income | 19.7 | 10.4 | 4.8 |
+| Blocks a minute at the fleet | 2 | 9.1 | 11.1 |
+
+First shipyard 8.4 min, fleet of six 37.2 min. Stalls 8, Shops 7; works' levels 2 1 2 1 1 1 2 1 1
+
+| from min | gold/s | Blocks/min | holds (min of income) gold · Blocks | buys | longest gap | waits | gold in | gold out | Blocks in | Blocks out |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 3.2 | 5.3 | 2.4 · 1.0 | 30 | 120 s | 110 s | town 1240, bubbles 90 | Blocks 683, ships 550, gear 25 | works 16, bought 24 | buildings 27, works 12, shipyard 8 |
+| 10 | 5.8 | 10.8 | 2.5 · 1.4 | 23 | 140 s | 10 s | town 2718, bubbles 90, sea 238 | ships 400, levels 240, gear 725 | works 75, sea 15 | shipyard 8, buildings 48, levels 8, works 11 |
+| 20 | 8.2 | 10.8 | 4.7 · 3.4 | 13 | 160 s | 0 s | town 4280, bubbles 90, sea 292 | ships 4200 | works 107, sea 18 | shipyard 16, buildings 83 |
+| 30 | 9.6 | 11.1 | 6.3 · 5.9 | 16 | 145 s | 0 s | town 5310, bubbles 90, sea 345 | ships 5000, great works 2700 | works 109, sea 22 | buildings 80, works 4, great works 60 |
+| 40 | 11.1 | 12.6 | 1.4 · 2.3 | 10 | 135 s | 240 s | town 6081, bubbles 90, sea 398 | great works 6100, fittings 200, levels 180, gear 150 | works 112, sea 25 | great works 120, buildings 24, fittings 12, levels 6 |
+| 50 | 11.1 | 12.6 | 1.2 · 1.2 | 18 | 150 s | 260 s | town 6636, bubbles 90, sea 452 | gear 850, great works 5400, fittings 1100 | works 126, sea 28 | great works 90, fittings 66 |
+| 60 | 11.1 | 12.6 | 1.4 · 1.2 | 14 | 170 s | 235 s | town 6636, bubbles 90, sea 480 | great works 1800, fittings 2500, Blocks 1418 | works 126, sea 30, bought 35 | great works 30, fittings 150 |
+| 70 | 11.1 | 12.6 | 4.8 · 1.3 | 11 | 170 s | 265 s | town 6636, bubbles 90, sea 480 | fittings 3100, Blocks 1507 | works 126, sea 30, bought 15 | fittings 180 |
+
+**Scenes** (`?empire=new&ready=…`): `charter`, `route-raided`, `great-work`.
+
+**Pictures**: `.context/home-18/` on this Mac, not in the commit: each work's stages and its rise, the hull in the dry dock,
+the three charters, the raid as frames (hunt, alongside, robbed, making off), the escort's fight, the Trade tab; the charter,
+Trade and great market cards on a phone; the standard, a raid and the three works at night.
+
+**Tests**: settlements, charters, routes, escorts and great works in the rules; the raider (robs, is driven off from either
+side, goes round a headland, keeps off where the fort guards, is sunk for its prize, is saved mid-raid); the escort's line by
+a shore; the route-raided scene. Types and lint clean, Free's digest unchanged (`78d81893`), `free-graph` passes. The whole
+suite was not run here (the rule): it wants the gate before anything goes live.
+
+**Not done**
+- Nobody has played it. The raid's pace and the prices come from the model and from watching the scenes.
+- The Almanac and Missions do not mention charters, routes or great works yet; they are found by their tags and the Trade tab.
+- The eight languages beside English are my own translations, not read by a native speaker.
+- `block-works` still opens partly off the screen on a phone.
