@@ -29,6 +29,7 @@ import { SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume,
 import { pealAt } from '../mechanisms/peal';
 import { gullCall, noiseBuffer, noteFor, pop, scuffleSound, strike, timbreFor } from './synth';
 import { holdAudio, releaseAudio, warmAudioSoon } from './context';
+import { onGesture } from './gesture';
 
 /** Master level: everything is a background to building. */
 const MASTER = 0.5;
@@ -156,8 +157,7 @@ export default defineSystem<State>({
       if (state.wanted) start(state, ctx.seed);
       else stop(state);
     };
-    window.addEventListener('pointerdown', gesture);
-    window.addEventListener('keydown', gesture);
+    const deaf = onGesture(gesture);
     const volume = (e: Event): void => {
       const a = state.audio;
       if (a && state.wanted) a.master.gain.setTargetAtTime(MASTER * (e as CustomEvent<number>).detail, a.ac.currentTime, 0.08);
@@ -166,8 +166,7 @@ export default defineSystem<State>({
     window.addEventListener(SOUND_VOLUME_EVENT, volume);
     state.off.push(
       () => window.removeEventListener(SOUND_VOLUME_EVENT, volume),
-      () => window.removeEventListener('pointerdown', gesture),
-      () => window.removeEventListener('keydown', gesture),
+      deaf,
       () => window.removeEventListener('lc:sound', toggle),
       ctx.signals.on('blockLanded', (cell) => {
         const a = state.audio;

@@ -84,6 +84,7 @@ import { setLifeLow } from '@/life/quality';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
 import { createMusic } from './music';
+import { hearGesturesEarly } from '@/life/sound/gesture';
 import { browserLibrary } from './library';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
@@ -99,6 +100,8 @@ import type { EmpireJobs, JobsEmpire } from '@/empire/jobs';
  */
 const startMark = (name: string): void => void performance.mark(`lc:${name}`);
 startMark('main');
+// (Look 05) In Empire the player's gestures are heard, for the music and the sounds, before the helm and the film stop them.
+if (new URLSearchParams(location.search).get('empire') !== null) hearGesturesEarly();
 let firstFrameMarked = false;
 
 function storage(): Storage | null {
