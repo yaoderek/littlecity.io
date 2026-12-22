@@ -19,7 +19,7 @@ import { offered, type OfferFacts } from './offer';
 import { ideasOf, type Ideas } from './ideas';
 import { type Reach, reachOf } from './reach';
 import { FIRST_DUSK, IN_BLOCKS, MARKET } from './tuning';
-import { blocksAt, buyPrice, isWork, leanOf, levelPrice, paidAt, readWorks, sellPrice, shareOf, WORK_KINDS, type WorkKind, type WorksBag } from './works';
+import { blocksAt, buyPrice, isWork, leanOf, levelPrice, paidAt, readWorks, sellPrice, shareOf, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
@@ -63,8 +63,9 @@ export function installHome(ctx: Ctx): void {
     if (goldKnown()) payAll(gold, at, why);
   };
   // (Home 18) The works' levels, what an older save keeps, and the market post's count (./works.ts).
-  const works = readWorks(s.content.works, s.played > 0, -1);
-  s.content.works = works;
+  const works = readWorks(s.content[WORKS_BAG], s.played > 0, -1);
+  // (Kept from the first moment played: a save without it is an older empire's.)
+  if (s.played > 0) s.content[WORKS_BAG] = works;
   const plainPrice = ctx.blockPrice;
   ctx.blockPrice = (n) => (works.post ? buyPrice(n, s.bought.blocks, works.sold) : plainPrice(n));
   /** An older empire's first look: every piece placed until now keeps its full pay (and its fields and quays, which have no placing order). */
@@ -352,6 +353,7 @@ export function installHome(ctx: Ctx): void {
   function cutTick(dt: number): boolean {
     let changed = false;
     // (Home 18) The post's sold count eases home a step a minute, as the bought one does (clock.ts).
+    if (s.content[WORKS_BAG] !== works) s.content[WORKS_BAG] = works;
     while (works.sold > 0 && s.played - works.eased >= BLOCK_EASE) {
       works.sold--;
       works.eased += BLOCK_EASE;

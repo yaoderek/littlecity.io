@@ -79,6 +79,8 @@ describe('the sums', () => {
   test('a broken bag takes new values; an older empire is told apart', () => {
     expect(readWorks({ level: { 'sawpit@5': 9, 'stall@2': 2, 'quarry@7': 3 }, kept: 'x', sold: -4 }, true, 77)).toEqual({ level: { 'quarry@7': 3 }, kept: null, post: false, sold: 0, eased: 0 });
     expect(readWorks(undefined, true, 77).kept).toBe(77);
+    // Saved again before its town was read: still an older empire.
+    expect(readWorks(readWorks(undefined, true, -1), true, -1).kept).toBe(-1);
     expect(readWorks(undefined, false, 77).kept).toBeNull();
   });
 });
@@ -170,7 +172,7 @@ describe('in a town', () => {
     expect(said.gold).toBeLessThanOrEqual(Math.min(...rates));
     // The same town saved before Home 18 (no bag): each Stall in full.
     const old = JSON.parse(JSON.stringify(st.e.snapshot())) as { content?: Record<string, unknown> };
-    delete old.content?.works;
+    delete old.content?.['@works'];
     st.e = st.fresh(old);
     st.look();
     expect(new Set(stalls().map((p) => p.rate)).size).toBe(1);

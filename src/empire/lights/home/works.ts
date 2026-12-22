@@ -19,7 +19,7 @@ export type WorkKind = 'sawpit' | 'quarry' | 'brickworks';
 export const WORK_KINDS: readonly WorkKind[] = ['sawpit', 'quarry', 'brickworks'];
 export const isWork = (k: string): k is WorkKind => (WORK_KINDS as readonly string[]).includes(k);
 
-/** What the save keeps (`state.content.works`). */
+/** What the save keeps (`state.content[WORKS_BAG]`). */
 export interface WorksBag {
   /** Each yard's level where it is above 1, by its producer's key. */
   level: Record<string, 2 | 3>;
@@ -33,14 +33,19 @@ export interface WorksBag {
   eased: number;
 }
 
+/** Its place in the save (`@`: never a piece of content's name, as ideas.ts's). */
+export const WORKS_BAG = '@works';
+
 const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
 
-/** The bag from a save (anything broken takes its new value). `old`: the empire was played before this existed. */
+/**
+ * The bag from a save (anything broken takes its new value). `old`: the empire was played before this
+ * existed; `nextSeq` −1: not known until its town is read, and said again by a save made before then. */
 export function readWorks(saved: unknown, old: boolean, nextSeq: number): WorksBag {
   const o = saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : null;
   const level: WorksBag['level'] = {};
   if (o?.level && typeof o.level === 'object') for (const [k, v] of Object.entries(o.level)) if ((v === 2 || v === 3) && isWork(k.slice(0, k.indexOf('@')))) level[k] = v;
-  return { level, kept: o ? num(o.kept) : old ? nextSeq : null, post: o?.post === true, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
+  return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null, post: o?.post === true, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
