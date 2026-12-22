@@ -222,6 +222,45 @@ export function overlapOf(a: HullBox, b: HullBox): number {
   return depthOf(a, b, CA, CB);
 }
 
+// (Platform 33) One rectangle against many columns' squares (solid.ts `depthIn`, a pose beside a pier): her corners, the
+// four axes and where she lies along each are worked out once, by the sums of `overlapOf`, so every number is the same.
+const UX = new Float64Array(4), UZ = new Float64Array(4), A0 = new Float64Array(4), A1 = new Float64Array(4);
+const AT = new Float64Array(3);
+/** The rectangle `columnIn` is asked about from now on. */
+export function askAbout(a: HullBox): void {
+  AT[0] = a.x;
+  AT[1] = a.z;
+  AT[2] = (Math.hypot(a.long, a.beam) + Math.SQRT2) / 2;
+  cornersInto(a, CA);
+  for (let k = 0; k < 4; k++) {
+    const r = ((k === 0 ? a.heading : k === 1 ? a.heading + 90 : k === 2 ? 0 : 90) * Math.PI) / 180;
+    const ux = (UX[k] = -Math.sin(r)), uz = (UZ[k] = -Math.cos(r));
+    let a0 = Infinity, a1 = -Infinity;
+    for (let i = 0; i < 8; i += 2) {
+      const p = CA[i]! * ux + CA[i + 1]! * uz;
+      a0 = Math.min(a0, p);
+      a1 = Math.max(a1, p);
+    }
+    A0[k] = a0;
+    A1[k] = a1;
+  }
+}
+/** `overlapOf` that rectangle and the square of the column (`cx`, `cz`). */
+export function columnIn(cx: number, cz: number): number {
+  const x = cx + 0.5, z = cz + 0.5;
+  if (Math.abs(AT[0]! - x) > AT[2]! || Math.abs(AT[1]! - z) > AT[2]!) return 0;
+  let depth = Infinity;
+  for (let k = 0; k < 4; k++) {
+    const ux = UX[k]!, uz = UZ[k]!;
+    const w0 = (x - 0.5) * ux, w1 = (x + 0.5) * ux, d0 = (z - 0.5) * uz, d1 = (z + 0.5) * uz;
+    const b0 = Math.min(w0 + d0, w0 + d1, w1 + d0, w1 + d1), b1 = Math.max(w0 + d0, w0 + d1, w1 + d0, w1 + d1);
+    const over = Math.min(A1[k]!, b1) - Math.max(A0[k]!, b0);
+    if (over <= 0) return 0;
+    if (over < depth) depth = over;
+  }
+  return depth;
+}
+
 /**
  * Each corner of `p` to each side of `q` (corners in order round), the least: the corner's distance to the nearest point
  * of the side (all in one function, so no number is boxed to pass it on).

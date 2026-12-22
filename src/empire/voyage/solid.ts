@@ -18,7 +18,7 @@
 import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
-import { overlapOf, type HullBox, type Solid } from './sailing';
+import { askAbout, columnIn, overlapOf, type HullBox, type Solid } from './sailing';
 
 /** Depth a rectangle may lie in a solid column and still count as clear (columns): rounding, never a hull's width. */
 export const SOLID_TOL = 0.02;
@@ -86,7 +86,41 @@ export function withShapes(solid: Solid, cells: Solid, boxes: readonly HullBox[]
   return Object.assign(solid, { cells, boxes } satisfies Shaped);
 }
 
-const CELL: HullBox = { x: 0, z: 0, heading: 0, long: 1, beam: 1 };
+/**
+ * (Platform 33) The broad phase of `depthIn`: for a solid that never changes, which squares of 8 × 8 columns hold nothing
+ * solid (0 not looked at, 1 nothing, 2 something), each looked at once. A hull's test asked every column of a square
+ * round her, some 150 a pose and thousands of poses a way; in open water it now asks one to four of these.
+ */
+const SQUARE = 3, ACROSS = 1024 >> SQUARE;
+const squares = new WeakMap<Solid, Uint8Array>();
+/** Says that `solid` answers the same for as long as it is held (a new one is made when anything is built). */
+export function lasting(solid: Solid, squaresOf?: Uint8Array): Solid {
+  squares.set(solid, squaresOf ?? new Uint8Array(ACROSS * ACROSS));
+  return solid;
+}
+/** `solid` (lasting) with these columns solid besides: what is known of its squares, and theirs marked. */
+export function squaresWith(solid: Solid, cols: Iterable<readonly [number, number]>): Uint8Array | null {
+  const known = squares.get(solid);
+  if (!known) return null;
+  const out = known.slice();
+  for (const [x, z] of cols) if (x >= 0 && z >= 0 && x < 1024 && z < 1024) out[(x >> SQUARE) + (z >> SQUARE) * ACROSS] = 2;
+  return out;
+}
+function nothingIn(solid: Solid, known: Uint8Array, bx: number, bz: number): boolean {
+  if (bx < 0 || bz < 0 || bx >= ACROSS || bz >= ACROSS) return false;
+  const at = bx + bz * ACROSS;
+  if (known[at] === 0) {
+    let some = 1;
+    const x0 = bx << SQUARE, z0 = bz << SQUARE;
+    for (let z = z0; z < z0 + 8 && some === 1; z++) for (let x = x0; x < x0 + 8; x++) if (solid(x + 0.5, z + 0.5)) {
+      some = 2;
+      break;
+    }
+    known[at] = some;
+  }
+  return known[at] === 1;
+}
+
 /** How deep the rectangle lies in the deepest solid column it touches (columns; 0 when it touches none). */
 export function depthIn(solidIn: Solid, box: HullBox): number {
   const shaped = solidIn as Solid & Partial<Shaped>;
@@ -95,16 +129,32 @@ export function depthIn(solidIn: Solid, box: HullBox): number {
   const x0 = Math.floor(box.x - r), x1 = Math.floor(box.x + r);
   const z0 = Math.floor(box.z - r), z1 = Math.floor(box.z + r);
   let deep = 0;
+  let asked = false;
+  const known = squares.get(solid);
+  // (Platform 33: square by square where it is known which are empty; the deepest is the same in any order.)
+  for (let az = z0; az <= z1; az = known ? ((az >> SQUARE) + 1) << SQUARE : z1 + 1)
+    for (let ax = x0; ax <= x1; ax = known ? ((ax >> SQUARE) + 1) << SQUARE : x1 + 1) {
+      if (known && nothingIn(solid, known, ax >> SQUARE, az >> SQUARE)) continue;
+      if (!asked) {
+        askAbout(box);
+        asked = true;
+      }
+      const d = deepestOf(solid, ax, known ? Math.min(x1, ax | 7) : x1, az, known ? Math.min(z1, az | 7) : z1);
+      if (d > deep) deep = d;
+    }
+  for (const b of shaped.boxes ?? NONE) deep = Math.max(deep, overlapOf(box, b));
+  return deep;
+}
+const NONE: readonly HullBox[] = [];
+/** How deep the rectangle (`askAbout`) lies in the deepest solid column of these. */
+function deepestOf(solid: Solid, x0: number, x1: number, z0: number, z1: number): number {
+  let deep = 0;
   for (let cz = z0; cz <= z1; cz++)
     for (let cx = x0; cx <= x1; cx++) {
       if (!solid(cx + 0.5, cz + 0.5)) continue;
-      // (Platform 25) One column's square, the same object each time (overlapOf keeps nothing).
-      CELL.x = cx + 0.5;
-      CELL.z = cz + 0.5;
-      const d = overlapOf(box, CELL);
+      const d = columnIn(cx, cz);
       if (d > deep) deep = d;
     }
-  for (const b of shaped.boxes ?? []) deep = Math.max(deep, overlapOf(box, b));
   return deep;
 }
 
@@ -125,11 +175,11 @@ export function craftSea(water: Sea | null, world: World | null): Sea | null {
   const had = byWater.get(water);
   if (had) return had;
   const built = new Set<number>();
-  if (world) for (const [c, b] of world.blocks) {
+  world?.blocks.forEach((b, c) => {
     const x = keyX(c), z = keyZ(c);
-    if (keyY(c) >= OVERHEAD || fallen(b)) continue;
+    if (keyY(c) >= OVERHEAD || fallen(b)) return;
     if (water(x, z)) built.add(x * 65536 + z);
-  }
+  });
   const sea: Sea = built.size === 0 ? (x, z) => water(x, z) : (x, z) => water(x, z) && !built.has(x * 65536 + z);
   byWater.set(water, sea);
   return sea;
@@ -137,7 +187,8 @@ export function craftSea(water: Sea | null, world: World | null): Sea | null {
 
 /** The solid of a craft sea, for `depthIn`: any point whose column is not open water. */
 export function solidOfSea(sea: Sea): Solid {
-  return (x, z) => !sea(Math.floor(x), Math.floor(z));
+  // (A craft sea is one function while the water and the world are the same: `craftSea`.)
+  return lasting((x, z) => !sea(Math.floor(x), Math.floor(z)));
 }
 
 /** A craft's move by the rules: her rectangle at `next` lies no deeper in the solid than at `now` (clear, or coming out). */

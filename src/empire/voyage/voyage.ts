@@ -46,7 +46,7 @@ import type { ShipKind } from '@/empire/lights-api';
 import { craftOf, darkAt, lampOf, seaAt, type RoughPatch, type SeaFelt, type SeaLight } from '@/empire/lights/sea/water';
 import type { Sunk } from '@/empire/lights/sea/state';
 import { DINGHY, type CraftKind } from '@/empire/lights/sea/tuning';
-import { depthIn, nearestClear, SOLID_TOL, withShapes } from './solid';
+import { depthIn, lasting, nearestClear, SOLID_TOL, withShapes } from './solid';
 import { wreckBox } from './wreck';
 import { comingOf, stepAlongside, wayInTo, type Coming } from './alongside';
 import { clearAhead, deepestIn, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
@@ -385,6 +385,7 @@ export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number
     if (cx < EDGE || cz < EDGE || cx >= size - EDGE || cz >= size - EDGE) return true;
     return base[cx + cz * size] === 1;
   };
+  lasting(cells);
   if (!boxes.length) return { solid: cells, mask };
   const axes = boxes.map((b) => directionOf(b.heading));
   const solid: Solid = (x, z) => {
