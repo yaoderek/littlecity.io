@@ -48,7 +48,8 @@ const MAKERS: Record<string, () => Wonder> = {
 /** Printed on lights/main at 071d9b0a, every edit a copy of the world. */
 const BEFORE: Record<string, string> = {
   'world-tree': '4940/1232/0 b980a1f4',
-  cathedral: '1867/0/0 c7308d75',
+  // (Fighting 25: its apse opened, version 2; the director's word, 2026-12-22.)
+  cathedral: '1858/0/0 ff19d4f6',
   'upside-down': '6346/624/0 a2888bdd',
   'sky-village': '2749/0/0 c1974a7e',
   colossus: '4886/0/0 90d8fa93',

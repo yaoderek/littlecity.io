@@ -17,6 +17,7 @@
 //      without its cannons, and its sea light (`place:<id>`) moves with it.
 //   6. Outer `seen` and outer land edits go (those under her pieces are in her ground already).
 //   7. Ships whose saved pose lies beyond the near sea open at her home berth (their pose is forgotten).
+//   (Fighting 25) 6's `seen` and 7 are spared a save whose outer sea differs only in a wonder's recipe (`BEFORE`).
 //
 // Nothing of the world's is stamped on a column where a piece of hers stands. Floors and edges beyond the near sea
 // carry no number: those on a column of hers are kept, the rest are the world's and go.
@@ -39,10 +40,23 @@ import type { EmpireWorld } from './empire-world';
 /** [column index, height, material] under a piece of hers beyond the near sea. */
 export type Ground = [number, number, number];
 
-/** Today's outer sea, as a number: a kept Empire's saved one differing means its outer sea is laid anew. */
-export function outerHash(): number {
+/**
+ * (Fighting 25) Recipe versions as they were on today's very chart and land: a save on one of these had only what is
+ * named here built otherwise. It is laid anew as any other, but no land moved, so what she had seen stays seen and
+ * her ships lie where they lay, but for those in the changed wonder's own water.
+ */
+const BEFORE: readonly Readonly<Record<string, number>>[] = [{ cathedral: 1 }];
+
+/** The wonders built otherwise in a save of this outer sea, all else being as today; null: more has changed than that. */
+export function onlyRecipes(outer: unknown): readonly string[] | null {
+  const was = BEFORE.find((b) => outerHash(b) === outer);
+  return was ? Object.keys(was) : null;
+}
+
+/** Today's outer sea, as a number: a kept Empire's saved one differing means its outer sea is laid anew. `was`: with these recipe versions. */
+export function outerHash(was: Readonly<Record<string, number>> = {}): number {
   let h = hash(CHART_SIZE, 'outer', SLOTS.length);
-  for (const s of SLOTS) h = hash(h, s.id, s.x, s.z, s.across, s.guarded ? 1 : 0, wonderVersion(s.id));
+  for (const s of SLOTS) h = hash(h, s.id, s.x, s.z, s.across, s.guarded ? 1 : 0, was[s.id] ?? wonderVersion(s.id));
   // (World 07) The regions' tables and every place recipe's version: a new or moved place lays the outer sea anew.
   // (With no region and no recipe the number is World 06's: a save of then was laid on what that number said.)
   const kinds = placeVersions();
@@ -129,6 +143,7 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const { baseSeq, laid } = mineOf(empire);
   const isHers = (seq: number): boolean => baseSeq !== null && !worldsSeq(seq, baseSeq, laid);
   const w = read.world;
+  const recipes = onlyRecipes(state.outer);
 
   // 1, 2. The near sea as saved; beyond it, her pieces only.
   const blocks = new Map<CellKey, Block>();
@@ -235,16 +250,20 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   }
 
   // 6. What she had seen beyond the near sea is under the mist again.
-  const seen = new Uint8Array(size * size);
+  // (Not when only a wonder's recipe changed: the land is as she saw it.)
+  const seen = recipes ? read.seen.slice() : new Uint8Array(size * size);
   for (let z = NEAR_AT.z; z < NEAR_AT.z + NEAR_SIZE; z++) seen.set(read.seen.subarray(z * size + NEAR_AT.x, z * size + NEAR_AT.x + NEAR_SIZE), z * size + NEAR_AT.x);
 
   // 7. Ships beyond the near sea open at her home berth.
   const voyage = rec(state.voyage);
   if (voyage) {
     const v: Record<string, unknown> = { ...voyage };
+    const boxes = recipes?.map((id) => slotBox(SLOTS.find((q) => q.id === id)!));
     const away = (p: unknown): boolean => {
       const o = rec(p);
-      return !!o && isNum(o.x) && isNum(o.z) && !near(Math.floor(o.x), Math.floor(o.z));
+      if (!o || !isNum(o.x) || !isNum(o.z) || near(Math.floor(o.x), Math.floor(o.z))) return false;
+      const { x, z } = o;
+      return !boxes || boxes.some(([x0, z0, x1, z1]) => x >= x0 && z >= z0 && x < x1 && z < z1);
     };
     if (away(v)) {
       delete v.x;

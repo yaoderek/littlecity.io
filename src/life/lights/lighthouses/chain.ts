@@ -4,6 +4,7 @@
 import type { Empire } from '@/empire/lights-api';
 import { slotBox, slotOf } from '@/world/big/chart';
 import colossusLines from '../fighting/wonder-fights/colossus/colossus.lines';
+import islesLines from '../fighting/wonder-fights/floating-isles/floating-isles.lines';
 import lines from './chain.lines';
 import towerLines from './fallen-tower/fallen-tower.lines';
 import rockLines from './wreckers-rock/wreckers-rock.lines';
@@ -49,5 +50,5 @@ export function heldWords(empire: Pick<Empire, 'lighthouses' | 'relightBlock' | 
   if (block === null) return null;
   if (block === 'asleep') return lines.line('chain.asleep', { need: empire.lightsLit().need });
   const n = empire.lighthouses().find((l) => l.id === id)?.n;
-  return n === 3 ? towerLines.line('fallen-tower.held') : n === 4 ? rockLines.line('wreckers-rock.guarded') : n === 19 ? colossusLines.line('colossus.held') : n !== undefined && n > GREAT.n ? lines.line('chain.guns') : null;
+  return n === 3 ? towerLines.line('fallen-tower.held') : n === 4 ? rockLines.line('wreckers-rock.guarded') : n === 19 ? colossusLines.line('colossus.held') : n === 20 ? islesLines.line('isles.held') : n !== undefined && n > GREAT.n ? lines.line('chain.guns') : null;
 }

@@ -23,7 +23,7 @@ import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from
 export const ACROSS = 56;
 
 /** An isle: the middle of its top, the level of its green, its radius there, the turn of its raggedness. */
-interface Isle {
+export interface Isle {
   x: number;
   z: number;
   top: number;
@@ -31,7 +31,7 @@ interface Isle {
   phase: number;
 }
 /** Climbing round the slot, the highest in the middle (it carries the light). */
-const ISLES: readonly Isle[] = [
+export const ISLES: readonly Isle[] = [
   { x: 13, z: 14, top: 22, r: 6.4, phase: 0.3 },
   { x: 11, z: 39, top: 28, r: 6.2, phase: 1.9 },
   { x: 30, z: 45, top: 34, r: 7.2, phase: 3.1 },
@@ -59,7 +59,7 @@ function inIsle(isle: Isle, x: number, z: number, down: number): boolean {
   return Math.hypot(dx, dz) <= reach(isle, Math.atan2(dz, dx), down) || (dx === 0 && dz === 0);
 }
 /** How many levels the isle goes down from its green to its point. */
-const depthOf = (isle: Isle): number => Math.ceil(isle.r / TAPER);
+export const depthOf = (isle: Isle): number => Math.ceil(isle.r / TAPER);
 
 /**
  * The isle's rock, level by level from its point (the chain's top) up to its green: the columns of each. A
@@ -124,7 +124,7 @@ export interface RopeBridge {
   b: { x: number; y: number; z: number };
 }
 /** Round the ring from the lowest isle up, each to the next, and from the last across to the middle. */
-const SPANS: readonly (readonly [number, number])[] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]];
+export const SPANS: readonly (readonly [number, number])[] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]];
 export function islesBridges(): RopeBridge[] {
   return SPANS.map(([i, j]) => {
     const p = ISLES[i]!, q = ISLES[j]!;

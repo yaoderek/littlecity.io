@@ -13,19 +13,24 @@ import colossus, { type Colossus } from './colossus.rules';
 import { PLACE } from './place';
 
 export function atColossus(kit: SceneKit, off: { x: number; z: number }, to: { x: number; z: number } = { x: 0, z: 0 }, chains: Parameters<Colossus['lay']>[0] = {}, kinds: readonly string[] = ['cog', 'cog', 'cog']): SceneKit['look'] {
-  const { st, seed } = kit, M = PLACE.middle;
+  return atWonder(kit, 'colossus', PLACE.middle, off, to, kinds, () => contentOf(kit.st.e, colossus)?.lay(chains));
+}
+
+/** Her ships off a wonder with a fight, `off` from its middle `M`, her bow on `to`; `then` lays its fight as it is wanted. */
+export function atWonder(kit: SceneKit, id: string, M: Readonly<{ x: number; z: number }>, off: { x: number; z: number }, to: { x: number; z: number }, kinds: readonly string[], then: () => void): SceneKit['look'] {
+  const { st, seed } = kit;
   const s = st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown> };
   s.content = { ...s.content, kraken: { ...(s.content?.kraken as object | undefined), warned: true } };
   st.e = st.fresh(s);
   st.look();
   homePier(st, seed);
-  const r = helmScene(kit, 'colossus', kinds, { x: M.x + off.x, z: M.z + off.z }, { x: M.x + to.x, z: M.z + to.z }, { hull: 0, guns: 0, sails: 0 });
+  const r = helmScene(kit, id, kinds, { x: M.x + off.x, z: M.z + off.z }, { x: M.x + to.x, z: M.z + to.z }, { hull: 0, guns: 0, sails: 0 });
   // The mist cleared round the wonder, its water lit; what she saw on her way.
   st.field.look(Math.floor(M.x), Math.floor(M.z), CLEARED);
-  st.e.addSeaLight({ id: 'wonder:colossus', x: M.x, z: M.z, reach: CLEARED });
+  st.e.addSeaLight({ id: `wonder:${id}`, x: M.x, z: M.z, reach: CLEARED });
   st.look();
   kit.state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);
-  contentOf(st.e, colossus)?.lay(chains);
+  then();
   return r?.look ?? kit.look;
 }
 

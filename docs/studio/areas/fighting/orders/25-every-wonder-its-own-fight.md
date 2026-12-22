@@ -52,3 +52,34 @@ branch cannot be told apart.
 **Not done / asks.** Nobody has played it by hand yet: its difficulty is a simulated player's. From the helm close in she sees legs, ball and chain; the
 whole giant shows in the look round and from its name. The old scenes `colossus-guns` and `colossus-last-gun` show guns that
 are quiet now: may I remove them? Next: the Drowned Cathedral, then the Floating Isles.
+
+## Result: the Floating Isles (2026-12-22)
+**The fight.** What holds an isle up is its chain, and the chain stands in the sea where she can shoot it.
+- Their gliders bomb her: a row across her way, or a ring with one gap. Every bomb's round is drawn on the water first.
+- After a raid the gliders come round her low: one ball brings one down, its flyer parachutes, and the next raid is longer in coming.
+- A chain broken, the isle shudders and comes down with its village and lies in the sea. A tall wave runs out: bow on she rides it.
+- Three isles down, the rest give in, and the three rise again: the wonder stands as before. Then its light may be lit.
+- The highest isle, with the light, is never shot. Sail off and they sleep; what is down stays down. Its guns of blocks are quiet.
+- A fallen isle is no bridge: ships are turned aside by it.
+
+**Numbers.** The simulated player, cog and two consorts, five seeds: all won, 191 to 242 seconds, at most one hit taken by her,
+three isles down each time. Frigate 133 s, galleon 203 s. A bomb's sign stands 1.6 s or more, for a ship lying still too.
+
+**Scenes:** `floating-isles-fight`, `floating-isles-won` (one hit from won; alone, as consorts would fire it first).
+Seen at 1440 x 900: look round, gliders, row, ring, low, one shot and its parachute, fall, wave, rise, won; and on a phone.
+
+**Tests:** 17 for the fight and its scenes (full), its neighbours', the wonders', the sea's meetings, sound, words, free-graph;
+typecheck, lint. The Free digest is `78d81893`. 18 ms a frame (mean) in the scene with an isle coming down, other work running on the
+Mac; `perf:edit` was not run again for this part.
+
+**Touched outside Fighting.**
+- Platform: `liftLayer` (`src/life/api.ts`, `src/render/index.ts`, `src/life/mischief/owned.ts`): a chunk's layer lifted as a structure is.
+- Sea: `fightNear` (`sea/met/kit/beast.ts`) counts a wonder's fight, so the ghost ship, the sharks and the dolphins stay away from one.
+- Wonders: the isles' falls and bridges hide while an isle is moved (`wonders/isles-moved.ts`).
+
+**The Cathedral's opening** (done before this, once): three middle pillars of its east end lie fallen, recipe version 2, its one
+fingerprint re-taken. A save from before keeps its town, pieces, gold, ships, lit lights, won places and its explored map
+(`src/world/big/save-before-cathedral.test.ts`). The other wonders of the table were gone through: none needs a change of shape.
+
+**Not done / asks.** Nobody has played it by hand yet. On a phone a pin may still pass over a caption at the top. `floating-isles-guns` shows guns that are quiet
+now: may I remove it and point its old name at `floating-isles-fight`? Next: the Drowned Cathedral.

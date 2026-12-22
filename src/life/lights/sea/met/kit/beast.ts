@@ -15,6 +15,7 @@ import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { craftSea } from '@/empire/voyage/solid';
 import { hurtShip } from '../../../fighting/duel/duel.rules';
+import { fightsOf } from '../../../fighting/wonder-fights/fights';
 import { FAIR, fleetStrength, safeWater, shipsOwned } from '../../../fighting/kraken/fair';
 import type { Her } from '../deck/deck.rules';
 
@@ -83,8 +84,8 @@ export function grow(ctx: Ctx, her: Readonly<Her>): number {
   return (fleet + far) / 2;
 }
 
-/** A fight is on already: an armed foe near her (a patrol, a raider, a fort's gun). */
-export const fightNear = (ctx: Ctx, her: Readonly<{ x: number; z: number }>, r: number = BEAST.fight): boolean => foesOf(ctx).some((f) => !!f.armed && enemy(f) && Math.hypot(f.x - her.x, f.z - her.z) < Math.max(r, f.armed.reach + 4));
+/** A fight is on already: an armed foe near her (a patrol, a raider, a fort's gun), or a wonder's own fight. */
+export const fightNear = (ctx: Ctx, her: Readonly<{ x: number; z: number }>, r: number = BEAST.fight): boolean => fightsOf(ctx).some((f) => f.awake()) || foesOf(ctx).some((f) => !!f.armed && enemy(f) && Math.hypot(f.x - her.x, f.z - her.z) < Math.max(r, f.armed.reach + 4));
 
 const bitten = new WeakMap<Ctx, Map<string, number>>();
 /** A small bite: `part` of a hit on her ship, added up; its whole ones are her hull's. True: her hull took one. */

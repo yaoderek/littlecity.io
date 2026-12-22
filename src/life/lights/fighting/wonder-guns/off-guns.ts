@@ -1,9 +1,9 @@
 // A guarded wonder's guns scene, laid the same way for each (World 05): by day, at the helm of her galleon off the
 // wonder, her bow on one of its guns and within its reach (WGUN.reach), every other ship of hers astern. The mist is
 // cleared round the wonder and its water lit, as every wonder's scene (../../wonders/world-tree.scene.ts). The
-// Colossus's own (./colossus-guns.scene.ts) lies off its harbour mouth; the rest are laid here, off the gun nearest
+// Colossus has a fight of its own (../wonder-fights/colossus); the rest are laid here, off the gun nearest
 // the open sea on the side toward home.
-// WRITTEN: the galleon and at least two cogs (as the Colossus's guns scene writes them), no burnt hulk by her.
+// WRITTEN: the galleon and at least two cogs no burnt hulk by her.
 
 // eslint-disable-next-line no-restricted-imports -- a type only, as ../fleet/scenes.ts takes the Stage
 import type { SceneKit } from '@/app/ready/scene';
