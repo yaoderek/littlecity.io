@@ -80,6 +80,37 @@ export interface Seen {
 }
 export const seenRuns = (): Seen => ({ solid: new Runs(), beams: new Runs(), cut: new Runs() });
 
+/** A ball in the world. */
+export interface Ball {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
+/** Where an entry's ball stands in the world now, by its slot, into `out`. False if the slot is hidden (a matrix of zeros). */
+export function ballAt(e: Ball & { slot: number }, slots: Float32Array, out: Ball): boolean {
+  if (e.slot === 0) {
+    out.x = e.x;
+    out.y = e.y;
+    out.z = e.z;
+    out.r = e.r;
+    return true;
+  }
+  const o = e.slot * SLOT_FLOATS, { x, y, z } = e;
+  const a = slots[o]!, b = slots[o + 1]!, c = slots[o + 2]!, d = slots[o + 4]!, f = slots[o + 5]!, g = slots[o + 6]!, h = slots[o + 8]!, i = slots[o + 9]!, j = slots[o + 10]!;
+  const p = a * a + d * d + h * h, q = b * b + f * f + i * i, r = c * c + g * g + j * j, s = p + q + r;
+  if (s === 0) return false;
+  out.x = a * x + b * y + c * z + slots[o + 3]!;
+  out.y = d * x + f * y + g * z + slots[o + 7]!;
+  out.z = h * x + i * y + j * z + slots[o + 11]!;
+  // (Turned and sized evenly, as nearly everything is, the ball grows by its size; else by no more than the whole matrix's.)
+  const most = Math.max(p, q, r);
+  out.r = e.r * (3 * most - s < 1e-3 * s ? Math.sqrt(most) * 1.001 : Math.sqrt(s));
+  return true;
+}
+const at: Ball = { x: 0, y: 0, z: 0, r: 0 };
+
 /**
  * The entries of a pool a view sees, as runs. `slots`: the slot table's numbers, as the shaders read them; `margin`:
  * columns every ball is let out by. A slot that is hidden (a matrix of zeros) draws nothing and is left out.
@@ -91,27 +122,10 @@ export function cullPool(pool: VertexPool, sides: Sides, slots: Float32Array, ma
   cut.clear();
   for (const e of pool.inOrder()) {
     if (e.count === 0) continue;
-    let x = e.x, y = e.y, z = e.z, r = e.r;
-    let edge = false;
-    if (e.slot > 0) {
-      const o = e.slot * SLOT_FLOATS;
-      const a = slots[o]!, b = slots[o + 1]!, c = slots[o + 2]!, d = slots[o + 4]!, f = slots[o + 5]!, g = slots[o + 6]!, h = slots[o + 8]!, i = slots[o + 9]!, j = slots[o + 10]!;
-      // (The longest a step along one of its own axes can come out, by the columns' lengths together: never too short.)
-      const s = a * a + d * d + h * h + b * b + f * f + i * i + c * c + g * g + j * j;
-      if (s === 0) continue;
-      const most = Math.max(a * a + d * d + h * h, b * b + f * f + i * i, c * c + g * g + j * j);
-      const px = a * x + b * y + c * z + slots[o + 3]!, py = d * x + f * y + g * z + slots[o + 7]!, pz = h * x + i * y + j * z + slots[o + 11]!;
-      x = px;
-      y = py;
-      z = pz;
-      // (Turned and sized evenly, as nearly everything is, the ball grows by its size; else by the whole matrix's.)
-      r *= s - 3 * most > -1e-3 * s ? Math.sqrt(most) : Math.sqrt(s);
-      edge = slots[o + 15]! < -1.5;
-    }
-    if (inside(sides, x, y, z) < -r - margin) continue;
+    if (!ballAt(e, slots, at) || inside(sides, at.x, at.y, at.z) < -at.r - margin) continue;
     if (e.solid) solid.add(e.offset, e.count);
     if (e.beams) beams.add(e.offset, e.count);
-    if (edge) cut.add(e.offset, e.count);
+    if (e.slot > 0 && slots[e.slot * SLOT_FLOATS + 15]! < -1.5) cut.add(e.offset, e.count);
   }
 }
 

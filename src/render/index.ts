@@ -68,7 +68,8 @@ import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, ste
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
-import { sidesOf } from './cull';
+import { ballAt, sidesOf, type Ball } from './cull';
+import { GroundPatch, texelsOf } from './ground-patch';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
 import { stillScene } from './still-scene';
@@ -134,6 +135,8 @@ const FIT_AFTER_MS = 500;
 const FIT_MS = 1;
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
+/** (Platform 33) Columns round a changed height that its shade is looked for in (shaders/ground.ts: 2.45 toward the light). */
+const SHADE_REACH = 2.75;
 /** (Platform 33) Columns the opening's storm lifts the sea and what floats on it, at the most (./shaders/storm.ts). */
 const STORM_REACH = 8;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
@@ -953,12 +956,119 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   mapCamera.lookAt(SIZE_X / 2, 0, SIZE_Z / 2);
   mapCamera.updateMatrixWorld(true);
   let groundStale = true;
+  /** (Platform 33) Where the grounding picture is out of date (./ground-patch.ts); null on the Free island: always drawn whole. */
+  const patch = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT ? new GroundPatch(groundMap().x0, groundMap().z0, groundMap().size) : null;
+  /** The boxes (x0, z0, x1, z1) each grounded slot's things filled in the picture last. */
+  const slotGrounds = new Map<number, [number, number, number, number]>();
+  if (patch) slots.touched = new Set();
   /** (Platform 31) Geometry changed since the grounding picture was last drawn (drawn at once, or soon at an eye). */
   let groundDue = false;
   let groundAge = 0;
   /** (Platform 33) A big world's pools draw only what the eye sees of them (./cull.ts). The Free island is drawn whole, as ever. */
   const culling = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
   const viewProjection = new THREE.Matrix4(), sides = new Float64Array(16);
+  /** (Platform 33) Points the camera the height pass is culled by at a rectangle of the world (null: all of it). */
+  const aimMap = (r: readonly [number, number, number, number] | null): void => {
+    mapCamera.left = r ? r[0] - SIZE_X / 2 : -mapReach;
+    mapCamera.right = r ? r[2] - SIZE_X / 2 : mapReach;
+    mapCamera.top = r ? SIZE_Z / 2 - r[1] : mapReach;
+    mapCamera.bottom = r ? SIZE_Z / 2 - r[3] : -mapReach;
+    mapCamera.updateProjectionMatrix();
+  };
+  /**
+   * (Platform 33) Marks where the grounding picture is out of date: the pools shown or hidden since it was drawn, what came
+   * and went in the others, and what a grounded slot moved, where it stood and where it stands.
+   */
+  const findGrounds = (patch: GroundPatch): void => {
+    const touched = slots.touched!;
+    for (const p of allPools) {
+      const pool = p.pool, changes = pool.changes;
+      if (!changes) continue;
+      const now = p.mesh.visible, was = p.grounds;
+      if (!now && !was) {
+        if (changes.length > 0) pool.changes = [];
+        continue;
+      }
+      if (was && !now) patch.mark(...was);
+      if (now && !was) patch.mark(pool.min[0], pool.min[2], pool.max[0], pool.max[2]);
+      if (changes.length > 0) {
+        for (const c of changes) {
+          if (c.slot > 0) touched.add(c.slot);
+          else patch.markBall(c.x, c.z, c.r);
+        }
+        pool.changes = [];
+      }
+      if (!now) p.grounds = null;
+      else if (!was) p.grounds = [pool.min[0], pool.min[2], pool.max[0], pool.max[2]];
+      else {
+        was[0] = Math.min(was[0], pool.min[0]);
+        was[1] = Math.min(was[1], pool.min[2]);
+        was[2] = Math.max(was[2], pool.max[0]);
+        was[3] = Math.max(was[3], pool.max[2]);
+      }
+    }
+    if (touched.size === 0) return;
+    for (const s of touched) {
+      const b = slotGrounds.get(s);
+      if (!b) continue;
+      patch.mark(...b);
+      slotGrounds.delete(s);
+    }
+    for (const p of allPools) {
+      if (!p.pool.changes || p.pool.slotted === 0 || !p.mesh.visible) continue;
+      for (const e of p.pool.inOrder()) {
+        if (e.slot === 0 || !touched.has(e.slot) || !ballAt(e, slots.data, ball)) continue;
+        const b = slotGrounds.get(e.slot), x0 = ball.x - ball.r, z0 = ball.z - ball.r, x1 = ball.x + ball.r, z1 = ball.z + ball.r;
+        patch.mark(x0, z0, x1, z1);
+        slotGrounds.set(e.slot, b ? [Math.min(b[0], x0), Math.min(b[1], z0), Math.max(b[2], x1), Math.max(b[3], z1)] : [x0, z0, x1, z1]);
+      }
+    }
+    touched.clear();
+  };
+  const ball: Ball = { x: 0, y: 0, z: 0, r: 0 };
+  /** Draws the grounding pictures (the heights, then the shade baked from them): whole, or (Platform 33) only where they are out of date. */
+  const drawGround = (): void => {
+    const shown = moverPools.map((p) => p.mesh.visible);
+    paperMesh.visible = false;
+    for (const p of moverPools) p.mesh.visible = false;
+    for (const c of moverCaps) c.visible = false;
+    if (patch) findGrounds(patch);
+    const parts = patch ? patch.take() : null;
+    scene.overrideMaterial = heightMaterial;
+    if (parts) {
+      // (Platform 33) Only where something changed: those texels of the heights cleared and drawn again with the pools
+      // that reach them, and the shade again there and as far round as a height is looked for (shaders/ground.ts).
+      const { x0, z0, size } = groundMap();
+      heightRT.scissorTest = shadeRT.scissorTest = true;
+      for (const r of parts) {
+        heightRT.scissor.set(...texelsOf(r, x0, z0, size, groundSize, 0));
+        aimMap(r);
+        sidesOf(viewProjection.multiplyMatrices(mapCamera.projectionMatrix, mapCamera.matrixWorldInverse).elements, sides);
+        for (const p of allPools) p.see(sides, slots.data);
+        renderer.setRenderTarget(heightRT);
+        renderer.clear(true, true, false);
+        renderer.render(scene, mapCamera);
+        for (const p of allPools) p.whole();
+      }
+      scene.overrideMaterial = null;
+      for (const r of parts) {
+        shadeRT.scissor.set(...texelsOf(r, x0, z0, size, groundSize / 2, SHADE_REACH));
+        renderer.setRenderTarget(shadeRT);
+        renderer.render(shadeScene, postCamera);
+      }
+      heightRT.scissorTest = shadeRT.scissorTest = false;
+    } else {
+      if (patch) aimMap(null);
+      renderer.setRenderTarget(heightRT);
+      renderer.clear(true, true, false);
+      renderer.render(scene, mapCamera);
+      scene.overrideMaterial = null;
+      renderer.setRenderTarget(shadeRT);
+      renderer.render(shadeScene, postCamera);
+    }
+    paperMesh.visible = true;
+    moverPools.forEach((p, i) => (p.mesh.visible = shown[i]!));
+  };
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAMERA_NEAR, CAMERA_FAR);
   camera.matrixAutoUpdate = false;
@@ -970,6 +1080,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const poolGl = renderer.getContext() as WebGL2RenderingContext;
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
     const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null);
+    if (patch && material !== moverMaterial) p.pool.changes = [];
     scene.add(p.mesh);
     overlayScene.add(p.overlay);
     return p;
@@ -1006,6 +1117,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
   canvas.addEventListener('webglcontextrestored', () => {
     for (const p of allPools) p.restored();
+    if (patch) patch.all = true;
     lattice?.bake();
   });
   // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
@@ -3365,6 +3477,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         groundBare = bare;
         heightMaterial.uniforms.uBare!.value = bare;
         groundStale = true;
+        if (patch) patch.all = true;
       }
 
       const pu = paperUniforms;
@@ -3717,19 +3830,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         slots.moved = false;
         slots.urgent = false;
         groundAge = 0;
-        const shown = moverPools.map((p) => p.mesh.visible);
-        paperMesh.visible = false;
-        for (const p of moverPools) p.mesh.visible = false;
-        for (const c of moverCaps) c.visible = false;
-        scene.overrideMaterial = heightMaterial;
-        renderer.setRenderTarget(heightRT);
-        renderer.clear(true, true, false);
-        renderer.render(scene, mapCamera);
-        scene.overrideMaterial = null;
-        paperMesh.visible = true;
-        moverPools.forEach((p, i) => (p.mesh.visible = shown[i]!));
-        renderer.setRenderTarget(shadeRT);
-        renderer.render(shadeScene, postCamera);
+        drawGround();
         mark('ground');
       }
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
@@ -4251,6 +4352,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** (Platform 33, tools) The pools of the scene by kind, to see what is drawn and what it weighs. */
   (view as TownView & { debugPools(): [string, PoolMesh][] }).debugPools = () => [['dynamic', dynamic], ['movers', movers], ['haze', haze], ...[...chunkPools].map(([k, p]): [string, PoolMesh] => [`chunk ${k}`, p])];
+  /** (Platform 33, tools) The grounding picture drawn again now, whole or where it is out of date; its shade's texels. */
+  (view as TownView & { debugGround(whole: boolean, read?: boolean): Uint8Array | null }).debugGround = (whole, read = true) => {
+    if (whole && patch) patch.all = true;
+    drawGround();
+    if (!read) return null;
+    const out = new Uint8Array(shadeRT.width * shadeRT.height * 4);
+    renderer.readRenderTargetPixels(shadeRT, 0, 0, shadeRT.width, shadeRT.height, out);
+    return out;
+  };
   (view as TownView & { profilePasses(frames: number, signals: Signals): Record<string, number> }).profilePasses = (frames, signals) => {
     profile = {};
     for (let i = 0; i < frames; i++) view.render(signals);

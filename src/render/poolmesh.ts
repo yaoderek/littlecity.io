@@ -100,6 +100,11 @@ export class PoolMesh {
   /** (Platform 33) What the view's eye sees of the pool (`see`), and whether the passes now draw only that. */
   private readonly seen = seenRuns();
   private culled = false;
+  /** (Platform 33) Whether the page's pass and the overlay's drew it before `see` looked (`whole` puts them back). */
+  private shown = false;
+  private shownOver = false;
+  /** (Platform 33) The box of the world it filled when the grounding picture last had it (x0, z0, x1, z1); null: not in it. */
+  grounds: [number, number, number, number] | null = null;
   private readonly views: THREE.Mesh[] = [];
   /** Kept out of sight while true (a big world's chunk still coming in, render/stream.ts). */
   held = false;
@@ -164,6 +169,8 @@ export class PoolMesh {
     if (this.cull && s && this.pool.beamEntries === 0 && this.pool.garbage === 0 && wholly(sides, s.center.x, s.center.y, s.center.z, s.radius)) return;
     cullPool(this.pool, sides, slots, CULL_MARGIN + margin, this.seen);
     this.culled = true;
+    this.shown = this.mesh.visible;
+    this.shownOver = this.overlay.visible;
     this.mesh.visible &&= this.seen.solid.n > 0;
     this.overlay.visible &&= this.seen.beams.n > 0;
   }
@@ -175,7 +182,10 @@ export class PoolMesh {
 
   /** (Platform 33) Every pass draws all of the pool again. */
   whole(): void {
+    if (!this.culled) return;
     this.culled = false;
+    this.mesh.visible = this.shown;
+    this.overlay.visible = this.shownOver;
   }
 
   /** Another mesh on the same geometry, for a pass with its own material. The caller shows and hides it. `cut`: only what is cut at the map's edge (./cull.ts). */

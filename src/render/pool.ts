@@ -44,6 +44,15 @@ export interface PoolEntry {
   r: number;
 }
 
+/** (Platform 33) A ball something fills or filled, in the space of its slot (0: the world's). */
+export interface Change {
+  slot: number;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
 /** A dirty span of vertices: [start, end). */
 export type Span = [start: number, end: number];
 
@@ -80,6 +89,11 @@ export class VertexPool {
    */
   slotted = 0;
 
+  /**
+   * (Platform 33) What came, went or changed slot since the view last looked (./ground-patch.ts), each as the ball it is or
+   * was in its slot's own space, for a view that asks (`changes` set to a list); null: nobody asks.
+   */
+  changes: Change[] | null = null;
   /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
   private order: PoolEntry[] | null = null;
 
@@ -179,6 +193,10 @@ export class VertexPool {
     e.y = (lo[1] + hi[1]) / 2;
     e.z = (lo[2] + hi[2]) / 2;
     e.r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
+    this.note(e);
+  }
+  private note(e: PoolEntry): void {
+    if (e.count > 0) this.changes?.push({ slot: e.slot, x: e.x, y: e.y, z: e.z, r: e.r });
   }
 
   /** (Platform 33) The entries in the order their vertices lie in the arrays (the same list until one comes, goes or is made again). */
@@ -204,7 +222,9 @@ export class VertexPool {
     if (entry.slot === slot) return;
     this.edits++;
     if (this.entries.get(entry.key) === entry) this.slotted += (slot !== 0 ? 1 : 0) - (entry.slot !== 0 ? 1 : 0);
+    this.note(entry);
     entry.slot = slot;
+    this.note(entry);
     this.slot.fill(slot, entry.offset, entry.offset + entry.count);
     this.mark(this.slotDirty, entry.offset, entry.offset + entry.count);
   }
@@ -309,6 +329,7 @@ export class VertexPool {
   }
 
   clear(): void {
+    if (this.changes) for (const e of this.entries.values()) this.note(e);
     this.entries.clear();
     this.order = null;
     this.slotted = 0;
@@ -445,6 +466,7 @@ export class VertexPool {
   }
 
   private retire(e: PoolEntry): void {
+    this.note(e);
     if (e.count > 0) {
       this.position.fill(0, e.offset * 3, (e.offset + e.count) * 3);
       this.mark(this.dirty, e.offset, e.offset + e.count);
