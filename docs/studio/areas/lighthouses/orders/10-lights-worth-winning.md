@@ -85,11 +85,13 @@ that goes on longer than that, only the horn sounds.
 **Scenes:** `?empire=new&ready=light-first`, `light-tower`, `light-duel`, `light-duel-won`, `light-wonder`, `light-map`, `great-wakes`.
 
 **Pictures** (1440 × 900, 1x, opened), in `.context/lighthouses-10/`: `first-dark`, `first-lit`, `tower-down`, `tower-flying`,
-`tower-whole`, `tower-lit`, `duel`, `wonder-dark`, `wonder-lit`, `map`, `great-wakes`.
+`tower-whole`, `tower-lit`, `duel`, `wonder-dark`, `wonder-lit`, `map`, `great-wakes`, `phone` (the thumb's "Raise" and "Light").
 
 **Tests.** `chain.test.ts` walks a new game to the Great one waking with six wonders and loads old saves with all kinds of lit
 and dead lights. Typecheck and lint are clean; the Free digest is `78d81893…` as before and `tools/free-graph.test.ts` passes.
-TESTLINE
+After the last merge of `lights/main` (music, phone, serpent): 847 tests pass over fighting, the sea, the lights, sound, tags and the
+interface. Just before it, 799 of 800 over the Empire's rules, the app and the renderer; the one, `debug-save`, ran out of
+time on the loaded Mac and passes alone.
 
 **Not done, or worth knowing**
 - The wonders are still won by today's guns, and their powers are the plain first versions (Fighting 25).
