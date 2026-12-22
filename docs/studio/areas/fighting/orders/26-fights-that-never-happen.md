@@ -104,8 +104,8 @@ sting and be mendable within about two minutes, never undo a town. Say the numbe
 5. **`solid-check`.** No player meets it. The failing orders are `fleet.sailTo`, which only this check gives (no order has
    been clicked since order 11). Played instead: her first boat sailed to the same marks through the same piers, three cogs
    following, on `goods`, `voyage`, seeds 7 and 12: none went through a pier, 68 of 72 ended within 16 columns of her and
-   the other four within 19, still following. The check is left red with that written in it. Suggested: replace its fleet
-   orders by this following.
+   the other four within 19, still following. Replaced since (the director's yes): the check now
+   sails this following on those four places, each cog within 20 columns of her and following still, 72 of 72.
 
 **The first raid of an ordinary game** (the scenes' town of 28 people, about 310 gold and 12 Blocks, seeds 1, 3, 7, 12):
 
