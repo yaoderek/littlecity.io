@@ -6,6 +6,7 @@
 //                                            thing for her stall to sell (src/life/lights/home/bread/)
 //   Sawpit, Wheat field, Windmill, Bakery,
 //   Fisher's pier, Inn                       once `buying`
+//   Brickworks                               (Home 18) once a Sawpit or a quarry stands
 //   then three at a time (LATER), from LATER_FROM people: the next three once two of the last three are built.
 //
 // Anything already built (or bought, or held) stays offered: an old save never loses what it had. (Slice 03b:
@@ -47,6 +48,7 @@ export const LATER: readonly (readonly string[])[] = [
 export function offered(thing: string, f: OfferFacts): boolean | undefined {
   if (thing === 'stall') return true;
   if (thing === 'orchard' && f.built.has('stall')) return true;
+  if (thing === 'brickworks') return f.built.has(thing) || f.built.has('sawpit') || f.built.has('quarry');
   if (BREAD.has(thing) && f.built.has('orchard')) return true;
   const first = FIRST[thing];
   const group = LATER.findIndex((g) => g.includes(thing));

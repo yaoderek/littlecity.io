@@ -5,7 +5,7 @@ import { Stage } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { setBuildGate } from '@/world/world';
 import { RATE, WORKS } from './tuning';
-import { blocksAt, buyOne, buyPrice, levelPrice, paidAt, readWorks, sellOne, sellPrice, shareOf } from './works';
+import { blocksAt, buyPrice, levelPrice, paidAt, readWorks, sellPrice, shareOf } from './works';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -30,20 +30,46 @@ describe('the sums', () => {
     expect(paidAt(0.38, 0.65)).toBe(0.25);
     expect(paidAt(0.04, 0.05)).toBe(0.01);
   });
-  test('the market makes no gold: a Block never sells for what one costs, whatever she traded before', () => {
-    let dearest = 0, cheapest = Infinity;
-    for (let i = 0; i < 400; i++) {
-      dearest = Math.max(dearest, sellOne(i));
-      cheapest = Math.min(cheapest, buyOne(i));
+  test('the market makes no gold, whatever is traded, in what order, with whatever waiting between', () => {
+    // Every trade up to 14 long of: buy 1, buy 7, sell 1, sell 7, wait three minutes; by a fixed row of chances.
+    let seed = 5;
+    const roll = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    let best = -Infinity;
+    for (let run = 0; run < 3000; run++) {
+      let [bought, sold, blocks, gold] = [0, 0, 0, 0];
+      const buy = (n: number): void => {
+        gold -= buyPrice(n, bought, sold);
+        blocks += n;
+        const back = Math.min(sold, n);
+        [bought, sold] = [bought + n - back, sold - back];
+      };
+      const sell = (n: number): void => {
+        gold += sellPrice(n, bought, sold);
+        blocks -= n;
+        const back = Math.min(bought, n);
+        [bought, sold] = [bought - back, sold + n - back];
+      };
+      for (let k = 0; k < 14; k++) {
+        const r = roll();
+        if (r < 0.25) buy(1);
+        else if (r < 0.45) buy(7);
+        else if (r < 0.65) sell(1);
+        else if (r < 0.85) sell(7);
+        else [bought, sold] = [Math.max(0, bought - 3), Math.max(0, sold - 3)];
+      }
+      // Even again: as many Blocks as she began with.
+      if (blocks < 0) buy(-blocks);
+      else if (blocks > 0) sell(blocks);
+      best = Math.max(best, gold);
     }
-    expect(dearest).toBeLessThan(cheapest);
-    for (const bought of [0, 3, 25, 80])
-      for (const sold of [0, 4, 30])
-        for (const n of [1, 7, 10, 60]) {
-          expect(sellPrice(n, bought, sold), `${n} after ${bought}/${sold}`).toBeLessThan(buyPrice(n, bought, sold));
-          // Bought and sold straight back, and the other way round.
-          expect(sellPrice(n, bought + n, sold)).toBeLessThan(buyPrice(n, bought, sold));
-        }
+    expect(best).toBeLessThanOrEqual(0);
+  });
+  test('one price: dearer to buy and better to sell once she has bought, cheaper both ways once she has sold', () => {
+    expect(buyPrice(1, 20, 0)).toBeGreaterThan(3 * buyPrice(1, 0, 0));
+    expect(sellPrice(1, 20, 0)).toBeGreaterThan(sellPrice(1, 0, 0));
+    expect(buyPrice(1, 0, 20)).toBeLessThan(buyPrice(1, 0, 0));
+    expect(sellPrice(1, 0, 20)).toBeLessThan(sellPrice(1, 0, 0));
+    for (const [b, s] of [[0, 0], [20, 0], [0, 20], [3, 0]] as const) for (const n of [1, 10]) expect(sellPrice(n, b, s)).toBeLessThan(buyPrice(n, b, s));
   });
   test('ten at once cost what ten one by one do, near enough (whole gold)', () => {
     let one = 0;
@@ -56,4 +82,99 @@ describe('the sums', () => {
     expect(readWorks(undefined, true, 77).kept).toBe(77);
     expect(readWorks(undefined, false, 77).kept).toBeNull();
   });
+});
+
+describe('in a town', () => {
+  /** The scene's town with its works laid as the build bar lays them. */
+  const make = async (): Promise<{ st: Stage; keys: Record<string, string> }> => {
+    const { town } = await import('@/app/lights-ready');
+    const { lotFor, layWorks } = await import('@/life/lights/home/scenes/works-lots');
+    const st = new Stage(7);
+    town(st);
+    st.grant({ gold: 9000, blocks: 300 });
+    while (st.feedFire());
+    st.look();
+    const keys: Record<string, string> = {};
+    const off: number[] = [];
+    for (const kind of ['sawpit', 'brickworks'] as const) {
+      const lot = lotFor(st, kind, st.fire.x, st.fire.z, { off });
+      expect(lot, kind).not.toBeNull();
+      keys[kind] = layWorks(st, lot!);
+      off.push(lot!.house, ...lot!.yard);
+    }
+    return { st, keys };
+  };
+
+  test('laid by the bar they work at once; a level is bought and makes what its card said; the market swaps at its own price', async () => {
+    const { st, keys } = await make();
+    const saw = () => st.e.producers().find((p) => p.key === keys.sawpit)!.work!;
+    const kiln = st.e.producers().find((p) => p.key === keys.brickworks)!;
+    expect(kiln.kind).toBe('brickworks');
+    expect(kiln.work!.blocks).toBeGreaterThanOrEqual(1.5);
+    const next = saw().next!, gold = st.e.gold, blocks = st.e.blocks;
+    expect(st.e.growWork(keys.sawpit!)).toBe(true);
+    expect(saw().level).toBe(2);
+    expect(saw().blocks).toBe(next.makes);
+    expect(gold - st.e.gold).toBe(next.gold);
+    expect(blocks - st.e.blocks).toBe(next.blocks);
+    // It makes them, by the clock.
+    const had = st.e.blocks, rate = st.e.producers().reduce((a, p) => a + (p.work?.blocks ?? 0), 0);
+    st.tick(300);
+    expect(st.e.blocks - had).toBeGreaterThanOrEqual(Math.floor(rate * 5) - 2);
+    // Its level is kept by the save.
+    st.e = st.fresh(JSON.parse(JSON.stringify(st.e.snapshot())));
+    st.look();
+    expect(saw().level).toBe(2);
+    // The market post: bought once, then Blocks go both ways and never at a gain.
+    const { pier } = await import('@/life/lights/home/scenes/market-post.scene');
+    pier(st);
+    const e = st.e;
+    expect(e.sellBlocks(1)).toBe(false);
+    expect(e.market().offered).toBe(true);
+    {
+      expect(e.buildMarket()).toBe(true);
+      expect(e.buildMarket()).toBe(false);
+      const g0 = e.gold, b0 = e.blocks;
+      expect(e.sellBlocks(10)).toBe(true);
+      expect(e.market().lean).toBeLessThan(0);
+      expect(e.buyBlocks(10)).toBe(true);
+      expect(e.blocks).toBe(b0);
+      expect(e.gold).toBeLessThan(g0);
+    }
+  }, 60_000);
+
+  test('a further Stall says it will make less, and does; an older save keeps what it earned', async () => {
+    const { town } = await import('@/app/lights-ready');
+    const st = new Stage(7);
+    town(st);
+    st.grant({ gold: 9000, blocks: 300 });
+    const stalls = () => st.e.producers().filter((p) => p.kind === 'stall');
+    const spots: [number, number][] = [];
+    for (let r = 2; r < 16 && spots.length < 3; r++)
+      for (let dx = -r; dx <= r && spots.length < 3; dx++) {
+        const x = st.fire.x + dx, z = st.fire.z + r;
+        const h = st.b.onTerrain(x, z);
+        if (h > 0) {
+          try {
+            st.b.block('stall', x, h, z);
+            spots.push([x, z]);
+          } catch {
+            // taken
+          }
+        }
+      }
+    st.look();
+    const rates = stalls().map((p) => p.rate);
+    expect(rates.length).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...rates)).toBeLessThan(Math.max(...rates));
+    const said = st.e.paysNext('stall', { x: st.fire.x, z: st.fire.z });
+    expect(said.gold).toBeLessThanOrEqual(Math.min(...rates));
+    // The same town saved before Home 18 (no bag): each Stall in full.
+    const old = JSON.parse(JSON.stringify(st.e.snapshot())) as { content?: Record<string, unknown> };
+    delete old.content?.works;
+    st.e = st.fresh(old);
+    st.look();
+    expect(new Set(stalls().map((p) => p.rate)).size).toBe(1);
+    expect(stalls()[0]!.rate).toBe(Math.max(...rates));
+  }, 60_000);
 });

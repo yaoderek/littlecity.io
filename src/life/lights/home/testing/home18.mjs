@@ -6,7 +6,7 @@
 //        --plan plan.json [--port 5418] [--phone]
 //
 // plan.json: [{ "scene": "works", "seed": 7, "name": "works", "wait": 5000, "cam": {"zoom": 5}, "do": [["click", x, y], ["shot", "a"], …] }]
-//   do: ["click", x, y] ["move", x, y] ["key", "Escape"] ["wait", ms] ["tap", selector] ["eval", js] ["shot", name] ["cam", pose]
+//   do: ["click", x, y] ["move", x, y] ["key", "Escape"] ["wait", ms] ["tap", selector] ["eval", js] ["shot", name] ["cam", pose] ["look", x, y, zoom]
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -50,7 +50,7 @@ try {
     page.on('pageerror', (e) => errors.push(`${s.scene}: ${String(e?.stack ?? e)}`));
     page.on('console', (m) => m.type() === 'error' && errors.push(`${s.scene}: ${m.text()}`));
     await page.goto(`http://127.0.0.1:${port}/?empire=new&ready=${s.scene}&seed=${s.seed ?? 7}${s.lang ? `&lang=${s.lang}` : ''}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__lc?.view && !document.querySelector('.lc-loading'), null, { timeout: 120_000 }).catch(() => errors.push(`${s.scene}: not ready`));
+    await page.waitForFunction(() => window.__lc?.view && !document.querySelector('.lc-loading'), null, { timeout: 45_000 }).catch(() => errors.push(`${s.scene}: not ready`));
     await page.waitForTimeout(s.wait ?? 5000);
     const cam = (pose) => page.evaluate((p) => window.__lc.view.setCamera(p), pose);
     if (s.cam) {
@@ -68,9 +68,15 @@ try {
       else if (what === 'move') await page.mouse.move(a[0], a[1], { steps: 4 });
       else if (what === 'key') await page.keyboard.press(a[0]);
       else if (what === 'wait') await page.waitForTimeout(a[0]);
-      else if (what === 'tap') await page.locator(a[0]).first()[phone ? 'tap' : 'click']({ timeout: 5000 }).catch((e) => errors.push(`${s.scene}: tap ${a[0]}: ${String(e).slice(0, 200)}`));
+      else if (what === 'tap') await page.locator(a[0]).first()[phone ? 'tap' : 'click']({ timeout: 1200 }).catch((e) => errors.push(`${s.scene}: tap ${a[0]}: ${String(e).slice(0, 200)}`));
       else if (what === 'eval') console.log(JSON.stringify(await page.evaluate(a[0]).catch((e) => `eval failed ${e}`)));
       else if (what === 'cam') await cam(a[0]);
+      // The ground under a pixel comes to the middle, at a zoom.
+      else if (what === 'look')
+        await page.evaluate(([x, y, zoom]) => {
+          const v = window.__lc.view, r = v.screenToRay(x, y), k = (0.6 - r.origin[1]) / r.dir[1];
+          v.setCamera({ zoom, target: [r.origin[0] + r.dir[0] * k, 0.6, r.origin[2] + r.dir[2] * k] });
+        }, a);
       else if (what === 'shot') await shot(a[0]);
     }
     await ctx.close();

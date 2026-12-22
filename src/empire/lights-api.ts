@@ -517,6 +517,10 @@ export interface Empire {
   blockPrice(n: number): number;
   /** (Home 18) What one more of this kind would earn in the town nearest (x, z): gold a second, or a works' Blocks a minute (`good`: on its best ground). */
   paysNext(kind: ProducerKind, at?: { x: number; z: number } | null, good?: boolean): { gold: number; blocks: number; share: number };
+  /** (Home 18) How many of this kind stand in the town nearest (x, z). */
+  standing?(kind: ProducerKind, at: { x: number; z: number }): number;
+  /** (Home 18) The block works on her build bar now, in the order they come. */
+  worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks')[];
   /** (Home 18) Buys a block works' next level (its producer's key): false: at the top, no such yard, or not enough. */
   growWork(key: string): boolean;
   /** (Home 18) The market post at her harbour. */

@@ -6,9 +6,8 @@
 //                level bought with gold and Blocks (WORKS.up). On its best ground one more a minute (../home/ground.ts).
 //   one more     of the same kind in the same town pays less than the one before (FURTHER; a yard halves): said before it
 //                is placed (`nextShare`). So no one building is the only right answer, and a new town is worth having.
-//   the market   buys and sells Blocks. One number, `lean`: up as she buys, down as she sells, a step home a minute. She
-//                never pays less for a Block than HOME_LEAST and never gets more than SELL_MOST for one: no gold is made
-//                of trading (works.test.ts).
+//   the market   buys and sells Blocks. One number, `lean`: up as she buys, down as she sells, a step home a minute.
+//                Selling pays a little under what buying costs at every step, so no gold is made of trading (works.test.ts).
 //
 // An empire saved before this keeps its income: what stood then pays in full for good (`kept`).
 
@@ -78,16 +77,22 @@ export const buyOne = (i: number): number => Math.min(plainPrice(i), MARKET.home
 /** What one Block sells for at the post, `i` sold and not eased back. */
 export const sellOne = (i: number): number => MARKET.sell * MARKET.fall ** i;
 
-/** Gold for `n` Blocks bought there. (She sold lately: those steps are walked back first, at the home price.) */
+/** What selling back gives of what buying costs. */
+const BACK = MARKET.sell / MARKET.home;
+
+/**
+ * Gold for `n` Blocks bought there. One price, one line: each one bought is a step up it, each one sold a step down, and at
+ * every step she is paid `BACK` of what she would pay. So whatever is traded, and in what order, no gold comes of it.
+ */
 export function buyPrice(n: number, bought: number, sold: number): number {
   let sum = 0;
-  for (let i = 0; i < n; i++) sum += buyOne(i < sold ? bought : bought + i - sold);
+  for (let i = 0; i < n; i++) sum += i < sold ? Math.min(plainPrice(0), sellOne(sold - 1 - i) / BACK) : buyOne(bought + i - sold);
   return Math.ceil(sum - 1e-9);
 }
-/** Gold for `n` Blocks sold there. (She bought lately: those steps are walked back first, at the home price.) */
+/** Gold for `n` Blocks sold there. */
 export function sellPrice(n: number, bought: number, sold: number): number {
   let sum = 0;
-  for (let i = 0; i < n; i++) sum += sellOne(i < bought ? sold : sold + i - bought);
+  for (let i = 0; i < n; i++) sum += i < bought ? MARKET.sell * MARKET.growth ** (bought - 1 - i) : sellOne(sold + i - bought);
   return Math.floor(sum + 1e-9);
 }
 /** Where the arrow points, −1 (Blocks cheap to sell: she sold many) to 1 (dear to buy: she bought many). 0: home. */

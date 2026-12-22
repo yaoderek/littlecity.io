@@ -165,10 +165,10 @@ export const FURTHER = { full: 2, fall: 0.65, least: 0.05 } as const;
 
 /**
  * (Home 18) The market post: a Block's home price and what each one bought adds to it (gentler than BLOCK_PRICE, never
- * dearer); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
+ * dearer: ten cost 194, the next ten 381); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
  * trading makes no gold. A step home each BLOCK_EASE. `price`: what the post costs; `swing`: how many steps lay the arrow right over.
  */
-export const MARKET = { home: 36, growth: 1.04, sell: 12, fall: 0.96, swing: 20, price: { gold: 150, blocks: 4 } } as const;
+export const MARKET = { home: 14, growth: 1.07, sell: 12, fall: 0.96, swing: 20, price: { gold: 150, blocks: 4 } } as const;
 
 /** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
 export const FLAG_TOWN = { apart: 40 } as const;

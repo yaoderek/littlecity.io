@@ -37,6 +37,8 @@ import { findIslandForTown, kindWeights, MAY_FALL_BACK, planKind } from '@/townm
 import { findIsland } from '@/terrain/kinds';
 import { hash } from '@/core/rand';
 import { bareGroundColor } from '@/world/world';
+import type { Stamp, stampWorks } from './lights/works/stamp';
+import type { noWorksLine } from './lights/works/works-ui';
 import { copyText, download, downloadTown, makePostcard, readTownFile, shareLink } from './files';
 import type { GestureSink } from './gestures';
 import { createGhostPace, ghostFor, ghostForLand, ghostForRun } from './ghost';
@@ -47,7 +49,7 @@ import { COFFEE_URL, GITHUB_URL, createMenu, type MenuActions } from './menu';
 import { createTownsSheet, type TownsHost } from './towns';
 import { createForumButton, FORUM_URL, forumGuideSection, type ForumAppHost, type ForumButton } from './forum-button';
 import { faceZone, pickCell, type Pick } from './pick';
-import { allPieceIds, DRAWER_IDS, drawerItems, isLandTool, isMischiefTool, isToolId, paintsRuns, trayItem, type DrawerId, type ItemId } from './pieces';
+import { allPieceIds, DRAWER_IDS, drawerItems, isLandTool, isMischiefTool, isToolId, isWorkItem, paintsRuns, trayItem, type DrawerId, type ItemId, type WorkItemId } from './pieces';
 import { createMischiefTools, HINTS_KEY as MISCHIEF_HINTS_KEY } from './mischief';
 import { createHand } from './hand';
 import { BUILT_KEY, createCollector, createUnlockNotes, topOf, type Unlocked } from './unlock';
@@ -123,7 +125,7 @@ export interface InterfaceHost {
    * (Platform 18) The Empire's interface makers, handed in with `lights` by the shell, which fetches the Empire's
    * code only on an Empire address (src/app/lights-main.ts): Free build never loads ./lights.
    */
-  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(): boolean };
+  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(): boolean; stampWorks: typeof stampWorks; noWorksLine: typeof noWorksLine };
 }
 
 export interface Interface {
@@ -1179,11 +1181,31 @@ export function createInterface(host: InterfaceHost): Interface {
     count.style.transform = `translate(${Math.round(hoverAt.x + r.left + 16)}px, ${Math.round(hoverAt.y + r.top + 14)}px)`;
   };
 
+  // (Home 18) Empire's block works, laid whole (./lights/works/stamp.ts): worked out again only for another square or world.
+  let stampKey = '';
+  let stampWas: Stamp | null = null;
+  /** The works the last click laid. */
+  let laidWorks: Stamp | null = null;
+  const stampAt = (item: WorkItemId, seen: { pick: Pick; ctx: ActionContext }): Stamp | null => {
+    if (!kit) return null;
+    const key = `${worldVersion}|${item}|${seen.pick.target}`;
+    if (key !== stampKey) {
+      stampKey = key;
+      stampWas = kit.stampWorks(item, seen.pick.target, game.world, game.terrain, game.shape.facts, (after, house) => {
+        const plan = handGame.preview(after), id = plan.structureAt.get(house);
+        return id !== undefined && plan.roles.get(id)?.role === item;
+      });
+    }
+    return stampWas;
+  };
+
   const ghostPace = createGhostPace();
   /** The last square planned for the preview, and what it was planned for. */
   let areaRunKey = '';
   let areaRun: Run | null = null;
   let dressedThisFrame = false;
+  /** (Home 18) What the piece in hand would make was said by the pointer this time. */
+  let placingSaid = false;
   const updateGhost = (): void => {
     if (placingRun) return;
     if (growth.active) return setGhost(null, '');
@@ -1194,6 +1216,15 @@ export function createInterface(host: InterfaceHost): Interface {
       if (lightsUi?.noPreview(hoverAt.x, hoverAt.y)) return setGhost(null, '');
       const seen = look(hoverAt.x, hoverAt.y);
       if (!seen) return setGhost(null, '');
+      if (isWorkItem(tray.state.item)) {
+        const s = stampAt(tray.state.item, seen);
+        if (!s) return setGhost(null, '');
+        placingSaid = true;
+        lightsUi?.works?.placing({ item: s.kind, cell: s.at, stamp: s });
+        const key = `${stampKey}|works`;
+        if (key === ghostKey) return;
+        return ghostNow(() => ghostForRun(s, handGame), key);
+      }
       if (isLandTool(tray.state.item)) {
         // Raise, Dig, Level: the ground as it would be, and what it carries.
         const plan = planUse(tool(), seen.pick, seen.ctx);
@@ -1219,13 +1250,19 @@ export function createInterface(host: InterfaceHost): Interface {
         return ghostNow(() => ghostForRun(run, handGame), key);
       }
       const plan = planUse(tool(), seen.pick, seen.ctx);
+      if (lightsUi && !plan.refusal) {
+        placingSaid = true;
+        lightsUi.works?.placing({ item: tray.state.item, cell: plan.at });
+      }
       // The same piece on the same target in the same world: nothing to work out again.
       const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${plan.at}|${JSON.stringify(plan.tries[0] ?? plan.refusal ?? null)}`;
       if (key === ghostKey) return;
       ghostNow(() => ghostFor(plan, handGame), key);
     };
     shownRun = null;
+    placingSaid = false;
     ghostOf();
+    if (!placingSaid) lightsUi?.works?.placing(null);
     showCount();
   };
 
@@ -1575,6 +1612,21 @@ export function createInterface(host: InterfaceHost): Interface {
       // Empire (Sea 28): a click on a pale square of the shipyard's next part lays the whole part, as one undo step.
       const part = lightsUi?.partRun?.(x, y) ?? null;
       const done = collector.hand(() => {
+        if (isWorkItem(item)) {
+          const s = stampAt(item, seen);
+          if (!s) return false;
+          if (s.no) {
+            refuse(kit?.noWorksLine(s.no) ?? s.refusal ?? '', x, y);
+            return false;
+          }
+          // The whole of it or nothing (never a house without its kiln).
+          if (!lightsUi?.canLay(s.edits) || handGame.editAll(s.edits) === 0) {
+            lightsUi?.showRefusal(x, y);
+            return false;
+          }
+          laidWorks = s;
+          return true;
+        }
         const first = part && part.length > 1 ? planUse(tool(), seen.pick, seen.ctx).tries[0] : undefined;
         if (part && first?.type === 'placeBlock') {
           // (One colour for the whole part, the clicked square's, so its Houses stand as one house.)
@@ -1590,6 +1642,8 @@ export function createInterface(host: InterfaceHost): Interface {
         return perform(planUse(tool(), seen.pick, seen.ctx), x, y);
       });
       if (!done) return;
+      lightsUi?.works?.laid(item, laidWorks?.house ?? seen.pick.target, laidWorks?.good);
+      laidWorks = null;
       tally('uses');
       tally(`use_${item}`);
       if (!isToolId(item)) builtByHand(item);

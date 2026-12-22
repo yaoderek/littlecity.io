@@ -179,6 +179,29 @@ const DRAWINGS: Record<string, string> = {
     `<g stroke-width="1.3" fill="${C.red}"><path d="M9.6 8.8 L14.4 8.8 L11.6 20 Q8.5 23.4 5.4 20 Z"/>` +
     `<path d="M19.3 8.7 L24.1 8.7 L24 20 Q20.9 23.4 17.8 20 Z"/><path d="M28.9 8.7 L33.8 8.6 L36.4 19.9 Q33.3 23.4 30.2 19.9 Z"/></g>`,
 
+  // (Home 18) Empire's block works: a log on trestles with the pit saw through it and planks under; cut stones by a rock
+  // face with a pick; a bottle kiln smoking beside its bricks.
+  sawpit:
+    `<path d="M11 24.6 L6.8 41 M15.4 24.6 L19 41 M32.6 24 L29 40.8 M37 24 L41.2 40.6" stroke="${C.woodDark}" stroke-width="3.4"/>` +
+    `<path d="M8.4 13.2 L39.8 12.6 Q43.6 12.8 43.6 18.6 Q43.4 24.2 39.6 24.4 L8.2 24.9 Q4.4 24.4 4.4 19 Q4.6 13.6 8.4 13.2 Z" fill="${C.trunk}"/>` +
+    `<ellipse cx="8.6" cy="19" rx="4.2" ry="5.8" fill="${C.wood}"/><path ${thin} d="M8.8 15.8 Q11 19 8.6 22 Q6.4 19 8.8 15.8 Z M17 16.6 L34 16.2 M19.6 20.8 L38.4 20.4"/>` +
+    `<path d="M22.4 4.6 L28 4.4 L27 38 L23.6 38 Z" fill="${C.metal}"/><path d="M19.6 4.8 L30.8 4.4 M20.6 38.4 L30 38.2" stroke-width="3"/>` +
+    `<path ${thin} d="M27.8 9 L26 10.4 L27.6 12 M27.2 27 L25.6 28.4 L27 30 L25.4 31.4 L26.8 33"/>`,
+
+  quarry:
+    `<path d="M4.6 40.8 L5.2 17 L12.6 10.6 L20.8 12.8 L25.4 8.2 L31.4 14.6 L31 40.4 Z" fill="${C.stoneShade}"/>` +
+    `<path d="M12.6 10.6 L14.8 20.4 L20.8 12.8 M14.8 20.4 L13.2 30 L20.6 26.4 L25.4 8.2 M20.6 26.4 L21.8 40.4" ${thin} stroke="${C.stoneLine}"/>` +
+    `<path d="M19.4 31 L31.6 30.8 L31.8 41.4 L19.6 41.6 Z" fill="${C.stone}"/><path d="M31.6 32.4 L43 32.2 L43.2 41.2 L31.8 41.4 Z" fill="${C.white}"/><path d="M25.4 21.4 L36.4 21.2 L36.6 31 L25.6 31.2 Z" fill="${C.white}"/>` +
+    `<path d="M29.4 24.4 L43 8.6" stroke-width="4.6"/><path d="M29.4 24.4 L43 8.6" stroke="${C.wood}" stroke-width="2"/>` +
+    `<path d="M33.2 4.4 Q42.4 5.4 45.4 15.4 Q40.2 11.6 38.4 10.4 Q36.4 8.4 33.2 4.4 Z" fill="${C.metal}"/>`,
+
+  brickworks:
+    `<path d="M20.6 6.2 Q18.4 2.6 22.4 1.8 Q24.6 -0.4 27.4 2 Q31.4 2.2 29.6 5.4 Q26.6 7.6 24 6.2 Z" fill="${C.white}" stroke-width="1.5"/>` +
+    `<path d="M20.2 9.4 L27.8 9.2 Q28 17.4 32.4 23.2 Q36 28.6 35.8 41 L12 41.2 Q11.8 28.8 15.6 23.4 Q20 17.6 20.2 9.4 Z" fill="${C.brick}"/>` +
+    `<path d="M19 8.2 L29 8 L29 11.2 L19 11.4 Z" fill="${C.redDark}"/><path ${thin} d="M18.8 19.2 L29.6 19 M15.4 25 L33 24.8 M13.2 31 L18.4 30.9 M29.4 30.8 L35 30.7"/>` +
+    `<path d="M18.8 41 L18.8 35 Q19.2 30.2 24 30.2 Q28.8 30.2 29 35 L29.2 41 Z" fill="${C.ink}"/><path d="M21.4 41 Q20.8 37.4 23.6 34 Q24.4 36 25.6 36 Q27.6 38.4 26.6 41 Z" fill="${C.orange}" stroke-width="1.2"/>` +
+    `<g stroke-width="1.5" fill="${C.orange}"><path d="M33 36.8 L39.6 36.7 L39.6 41 L33 41.1 Z"/><path d="M39.6 36.7 L46 36.6 L46 40.9 L39.6 41 Z"/><path d="M36.2 32.4 L42.8 32.3 L42.8 36.6 L36.2 36.7 Z"/></g>`,
+
   // Empire's two pieces (pieces owner): a bronze gun on a red carriage, and the flagstaff.
   cannon:
     `<path d="M9 33.6 L26.4 27.4 L30 31.8 L13.2 38.4 Z" fill="${C.redDark}"/>` +

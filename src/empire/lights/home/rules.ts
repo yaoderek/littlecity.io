@@ -19,7 +19,7 @@ import { offered, type OfferFacts } from './offer';
 import { ideasOf, type Ideas } from './ideas';
 import { type Reach, reachOf } from './reach';
 import { FIRST_DUSK, IN_BLOCKS, MARKET } from './tuning';
-import { blocksAt, buyPrice, isWork, leanOf, levelPrice, paidAt, readWorks, sellPrice, shareOf, type WorksBag } from './works';
+import { blocksAt, buyPrice, isWork, leanOf, levelPrice, paidAt, readWorks, sellPrice, shareOf, WORK_KINDS, type WorkKind, type WorksBag } from './works';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
@@ -105,18 +105,32 @@ export function installHome(ctx: Ctx): void {
     ctx.rate = 0;
     if (works.kept === -1 && ctx.ownerWorld) works.kept = ctx.ownerWorld.nextSeq;
     carryLevels();
-    // (Home 18) The oldest of a kind in a town pay in full, each further one less (./works.ts shareOf).
+    // (Home 18) The oldest of a kind in a town pay in full, each further one less (./works.ts shareOf); of its block works
+    // the best is first, so a yard built bigger is never the one that makes half.
     const before = new Map<string, number>();
+    /** How many of its kind in its town make more than a works would at `level` (of two alike, the older). */
+    const placeOf = (p: Ctx['found'][number], level: 1 | 2 | 3): number => {
+      const kind = p.kind as WorkKind, town = ctx.producerTown.get(p.key) ?? 0, mine = blocksAt(kind, level, p.good === true);
+      let n = 0, past = false;
+      for (const q of ctx.found) {
+        if (q === p) past = true;
+        else if (q.kind === kind && (ctx.producerTown.get(q.key) ?? 0) === town) {
+          const its = blocksAt(kind, works.level[q.key] ?? 1, q.good === true);
+          if (its > mine || (its === mine && !past)) n++;
+        }
+      }
+      return n;
+    };
     ctx.list = ctx.found.map((p): Producer => {
       const k = `${ctx.producerTown.get(p.key) ?? 0}|${p.kind}`, nth = before.get(k) ?? 0;
       before.set(k, nth + 1);
-      const share = keeps(p.age) ? 1 : shareOf(p.kind, nth);
+      const share = keeps(p.age) ? 1 : shareOf(p.kind, isWork(p.kind) ? placeOf(p, works.level[p.key] ?? 1) : nth);
       const r = paidAt(rateOf(p.kind), share);
       ctx.rate += r;
       const out: Producer = { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: true, share };
       if (isWork(p.kind)) {
         const level = works.level[p.key] ?? 1, good = p.good === true, price = levelPrice(p.kind, level);
-        out.work = { blocks: blocksAt(p.kind, level, good, share), level, good, next: price && { ...price, makes: blocksAt(p.kind, (level + 1) as 2 | 3, good, share) } };
+        out.work = { blocks: blocksAt(p.kind, level, good, share), level, good, next: price && { ...price, makes: blocksAt(p.kind, (level + 1) as 2 | 3, good, keeps(p.age) ? 1 : shareOf(p.kind, placeOf(p, (level + 1) as 2 | 3))) } };
       }
       return out;
     });
@@ -392,6 +406,16 @@ export function discoveryPays(e: Pick<Empire, 'knows'>, cost: number, plot = fal
 }
 
 export function homeApi(ctx: Ctx): Partial<Empire> {
+  /** (Home 18) How many of a kind stand in the town nearest a place (her landing's when none is given). */
+  const inTown = (kind: ProducerKind, at: { x: number; z: number } | null): number => {
+    let town = 0, bd = Infinity;
+    if (at)
+      ctx.homeTownsAt.forEach((t, i) => {
+        const d = (t.x - at.x) ** 2 + (t.z - at.z) ** 2;
+        if (d < bd) [bd, town] = [d, i];
+      });
+    return ctx.found.filter((p) => p.kind === kind && (ctx.producerTown.get(p.key) ?? 0) === town).length;
+  };
   const s = ctx.s;
   const emit = ctx.emit;
   const home = homeOf.get(ctx)!;
@@ -428,16 +452,17 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     // (Home 18) The works, the falling pay, the market post (./works.ts).
     paysNext(kind, at, good = false) {
-      let town = 0, bd = Infinity;
-      if (at) ctx.homeTownsAt.forEach((t, i) => {
-        const d = (t.x - at.x) ** 2 + (t.z - at.z) ** 2;
-        if (d < bd) [bd, town] = [d, i];
-      });
-      const n = ctx.found.filter((p) => p.kind === kind && (ctx.producerTown.get(p.key) ?? 0) === town).length;
+      const n = inTown(kind, at ?? null);
       const share = shareOf(kind, n);
       if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, share), share };
       const kinds = ctx.found.map((p) => p.kind);
       return { gold: paidAt(plainRates([...kinds, kind])(kind), share), blocks: 0, share };
+    },
+    standing: (kind, at) => inTown(kind, at),
+    worksOffered() {
+      const stands = (k: ProducerKind): boolean => ctx.found.some((p) => p.kind === k) || s.discovered.includes(k);
+      const first = home.offered('sawpit') !== false;
+      return WORK_KINDS.filter((k) => stands(k) || (k === 'brickworks' ? stands('sawpit') || stands('quarry') : first));
     },
     growWork(key) {
       const p = ctx.byKey.get(key);
