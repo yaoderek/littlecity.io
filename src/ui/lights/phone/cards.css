@@ -27,7 +27,8 @@
 /* A ship's upgrades: her word, her pips and bar at the left, the price a button over both lines at the right. */
 .lc-touch .lc-dock-up { position: relative; min-height: 48px; }
 .lc-touch .lc-dock-card .lc-dock-buy { min-width: 92px; min-height: 44px; }
-.lc-touch .lc-dock-up .lc-dock-buy { position: absolute; right: 0; top: 50%; translate: 0 -50%; }
+/* (Over the line of numbers, whose box runs under it and would take the lower third of the taps.) */
+.lc-touch .lc-dock-up .lc-dock-buy { position: absolute; z-index: 1; right: 0; top: 50%; translate: 0 -50%; }
 .lc-touch .lc-lights-card-body > .lc-dock-up + .lc-dock-up .lc-dock-buy { top: calc(50% + 3px); }
 .lc-touch .lc-dock-word { width: 56px; font-size: 15px; }
 .lc-touch .lc-dock-card .lc-deal-words p.lc-dock-stat { padding-left: 0; font-size: 12.5px; }

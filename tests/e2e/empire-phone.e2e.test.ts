@@ -79,3 +79,17 @@ describe.each([['upright', UPRIGHT], ['sideways', SIDEWAYS]] as const)('a phone 
     await page.context().close();
   });
 });
+
+test('a card: every act a thumb\'s, and a price bought at the very foot of its button', async () => {
+  const { page, errors } = await open('ship-card', UPRIGHT);
+  await page.waitForSelector('[data-ui="up-hull"]');
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(smallTaps)).toEqual([]);
+  const pips = (): Promise<number> => page.locator('.lc-dock-card .lc-dock-pips .lc-pip-on').count();
+  const was = await pips();
+  const box = (await page.locator('[data-ui="up-hull"]').boundingBox())!;
+  await (await finger(page)).tap(box.x + box.width / 2, box.y + box.height - 4);
+  await expect.poll(pips, { timeout: 5000 }).toBe(was + 1);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});

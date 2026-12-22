@@ -167,12 +167,13 @@
     translate: none;
     width: fit-content;
     margin: 0 auto;
-    padding: 5px 12px 6px;
+    top: calc(10px + env(safe-area-inset-top));
+    padding: 4px 12px 5px;
     text-align: center;
     text-wrap: balance;
     white-space: normal;
   }
-  .lc-job-touch .lc-job-show b { font-size: 15.5px; line-height: 1.2; }
+  .lc-job-touch .lc-job-show b { font-size: 15px; line-height: 1.15; }
 }
 
 /* The Fish page at the end of the almanac (src/ui/guide.ts, Empire only). */
