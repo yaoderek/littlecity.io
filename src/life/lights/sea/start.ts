@@ -81,6 +81,8 @@ import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import shopRules from './shop/shop.rules';
 import { lampShare, turnShare } from '@/empire/lights/sea/gear';
+import serpent from '../fighting/serpent/serpent.rules';
+import { scaleTurn } from '../fighting/serpent/scale';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
@@ -214,7 +216,8 @@ export function startSea(host: SeaHost): Sea {
     const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
     for (const f of empire.foes()) {
       // (Fighting 19) A town's ship (her trader) is listed as its own hull below, not again as a foe.
-      if (!f.afloat || f.town !== undefined) continue;
+      // (Fighting 24) Nor is what a ship sails over.
+      if (!f.afloat || f.town !== undefined || f.passes) continue;
       foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
       box(`foe:${f.id}`, boxOfFoe(f));
     }
@@ -1452,7 +1455,7 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 30) Rough water takes a share of it too.
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
-      (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft));
+      (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
       if (leaveSoon) {
         leaveSoon = false;
         if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
