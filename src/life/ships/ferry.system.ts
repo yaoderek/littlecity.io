@@ -279,6 +279,9 @@ export function asSettled<T>(fn: () => T): T {
   }
 }
 
+/** (Platform 33) Whether what changes now is only her coming near or going far (`asSettled`): what is new was always there, what has gone is out of her sight. */
+export const settlingNow = (): boolean => settling > 0;
+
 /** The way in for a new small boat: from beyond the nearest straight side of the map's edge to (x, z); null if none. */
 export function entryRoute(water: Uint8Array, x: number, z: number): Pt[] | null {
   const r = wayOut(water, x, z);

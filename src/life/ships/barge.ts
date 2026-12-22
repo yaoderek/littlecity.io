@@ -14,15 +14,15 @@
 // afloat; only with no water left at all does it go, in the removal puff.
 
 import type { Mat4 } from '@/core/mat4';
-import { columnIndex, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { toolMesh, TOOL_PIECE } from '@/parts/people/extras';
 import { buildPerson, lookOf, PIECES, type Look } from '@/parts/people/person';
 import { poseOf, rigMatrices } from '@/parts/people/pose';
-import type { ShapePlan } from '@/resolve/plan';
+import type { Actor, ShapePlan } from '@/resolve/plan';
 import { hullSize } from '@/rules/life/berths.fact';
 import { BARGE_CLEAR, bargeWater, lowObstacles } from '@/rules/life/L41.river-barge.rule';
-import { beyond, costAt, edgePoints, graphFrom, hullClear, mapEdge, pathAt, pathOf, routeTo, seaField, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
+import { beyond, costAt, edgePoints, graphFrom, graphSteps, hullClear, mapEdge, pathAt, pathOf, routeTo, runToEnd, seaField, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
 import { SHIPS } from '@/style/ships';
 import { PALETTE, RAMPS } from '@/style/palette';
 import type { InstanceHandle, LifeStage, Signals } from '../api';
@@ -39,6 +39,8 @@ const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 /** Seconds lying at each end. */
 const LIE = 18;
 const HULL = hullSize('barge');
+/** (Platform 33) On a big map a barge's run is looked for this far round its two ends (columns), then over the whole map. */
+const RUN_ROUND = 48;
 
 type Mode = 'run' | 'coming' | 'leaving' | 'nudging' | 'resident' | 'sinking';
 
@@ -74,6 +76,10 @@ export class Barge {
   private field: SeaField | null = null;
   /** True once it has gone (out through the edge, or in a puff): the harbour releases it. */
   gone = false;
+  /** (Platform 33) The town's call for it, as the harbour last had it. */
+  call: Actor | null = null;
+  /** (Platform 33) A way through the map's edge being looked for, and what is done with it: a part a frame on a big map. */
+  private seeking: { steps: Generator<void, Path | null>; then: (leg: Path | null) => void } | null = null;
   private look: Look;
   private man: InstanceHandle[];
   private pole: InstanceHandle;
@@ -110,11 +116,8 @@ export class Barge {
       this.t = 0;
       for (const h of [...this.man, this.pole]) h.setVisible(false);
     } else if (stage === 2 && this.mode === 'run') {
-      this.mode = 'leaving';
-      this.leg = this.field ? this.toEdge([this.x, this.z], false) : null;
-      this.s = 0;
       this.t = 0;
-      if (!this.leg) this.mode = 'resident';
+      this.away();
     }
   }
 
@@ -124,9 +127,8 @@ export class Barge {
   }
 
   /** The way between a point and the edge of the map through water a barge fits, out to beyond it (or in, reversed). */
-  private toEdge(from: Pt, reverse: boolean): Path | null {
-    const field = this.field!;
-    const g = graphFrom(field, from, BARGE_CLEAR);
+  private *toEdge(field: SeaField, from: Pt, reverse: boolean): Generator<void, Path | null> {
+    const g = yield* graphSteps(field, from, BARGE_CLEAR);
     const ends = edgePoints(field, SHIPS.edgeIn, BARGE_CLEAR).filter((e) => costAt(g, Math.floor(e.x), Math.floor(e.z)) < Infinity);
     ends.sort((p, q) => costAt(g, Math.floor(p.x), Math.floor(p.z)) - costAt(g, Math.floor(q.x), Math.floor(q.z)));
     const e = ends[0];
@@ -136,6 +138,29 @@ export class Barge {
     const out = beyond(HULL);
     const pts: Pt[] = [...route, [e.x - Math.sin(e.yaw) * out, e.z - Math.cos(e.yaw) * out]];
     return pathOf(reverse ? pts.reverse() : pts);
+  }
+
+  /**
+   * Looks for the way between a point and the map's edge and gives it to `then`: at once on the island, and (Platform 33)
+   * a part a frame on a big map, where the whole sea is searched (380 ms in one frame of the Empire).
+   */
+  private seek(from: Pt, reverse: boolean, then: (leg: Path | null) => void): void {
+    this.seeking = null;
+    if (!this.field) return then(null);
+    const steps = this.toEdge(this.field, from, reverse);
+    if (SIZE_X > MAP_DEFAULT) this.seeking = { steps, then };
+    else then(runToEnd(steps));
+  }
+
+  /** Away out through the edge from where it is, or a resident if there is no way out (lying still while it is looked for). */
+  private away(): void {
+    this.mode = 'leaving';
+    this.leg = null;
+    this.s = 0;
+    this.seek([this.x, this.z], false, (leg) => {
+      this.leg = leg;
+      if (!leg) this.mode = 'resident';
+    });
   }
 
   /** The town changed: the way between the ends, the bridges, and what to do if its water has gone. */
@@ -152,31 +177,33 @@ export class Barge {
       return;
     }
     if (this.mode === 'leaving' || this.mode === 'resident') {
-      this.leg = this.toEdge([this.x, this.z], false);
-      if (this.leg) {
-        this.mode = 'leaving';
-        this.s = 0;
-      } else this.mode = 'resident';
+      this.away();
       return;
     }
     // Up and down its river only (L41.river-barge.rule.ts).
-    const g = graphFrom(seaField(bargeWater(shape.facts)), this.a, BARGE_CLEAR);
-    const route = routeTo(g, this.a, this.b);
+    const route = this.run(shape);
     const was = this.path;
     this.path = route ? pathOf(route) : null;
     if (this.arrive && !was) {
       // Coming to a town already open: in through the edge of the map to its first end.
       this.arrive = false;
-      this.leg = this.toEdge(this.a, true);
-      if (this.leg) {
-        this.mode = 'coming';
+      this.mode = 'coming';
+      this.leg = null;
+      this.seek(this.a, true, (leg) => {
+        this.leg = leg;
+        // (No way in: it is there.)
+        if (!leg) {
+          this.mode = 'run';
+          return;
+        }
         this.s = 0;
-        const p = pathAt(this.leg, 0);
+        const p = pathAt(leg, 0);
         this.x = p.x;
         this.z = p.z;
         this.yaw = p.yaw;
-        return;
-      }
+      });
+      // (`seek` may have found none already.)
+      if ((this.mode as Mode) === 'coming') return;
     }
     if (this.path && was && this.mode === 'run') {
       // Pick up from where it is on the new way.
@@ -192,6 +219,14 @@ export class Barge {
       this.s = best;
     }
     if (!this.path && this.mode === 'run') this.leave(shape);
+  }
+
+  /** The way between its two ends, on its river: (Platform 33) on a big map in the columns round them, if there is one there. */
+  private run(shape: ShapePlan): Pt[] | null {
+    const find = (): Pt[] | null => routeTo(graphFrom(seaField(bargeWater(shape.facts)), this.a, BARGE_CLEAR), this.a, this.b);
+    const { a, b } = this;
+    if (SIZE_X <= MAP_DEFAULT) return find();
+    return withScanBox(Math.floor(Math.min(a[0], b[0])) - RUN_ROUND, Math.floor(Math.min(a[1], b[1])) - RUN_ROUND, Math.ceil(Math.max(a[0], b[0])) + RUN_ROUND, Math.ceil(Math.max(a[1], b[1])) + RUN_ROUND, find) ?? find();
   }
 
   /** Its run has gone: it poles away out through the edge (or stays, if there is no way out). */
@@ -224,6 +259,15 @@ export class Barge {
       if (k >= 1) this.gone = true;
       return null;
     }
+    if (this.seeking) {
+      const { steps, then } = this.seeking, step = steps.next();
+      if (step.done) {
+        this.seeking = null;
+        then(step.value);
+      }
+    }
+    // (On its way in, and the way not found yet: it is not there to be seen.)
+    if (this.mode === 'coming' && !this.leg) return null;
     let moving = false;
     const pole = (path: Path, target: number): boolean => {
       const left = Math.abs(target - this.s);
@@ -284,12 +328,7 @@ export class Barge {
       this.x = this.from.x + (this.to.x - this.from.x) * k;
       this.z = this.from.z + (this.to.z - this.from.z) * k;
       this.yaw = this.from.yaw + angleDelta(this.from.yaw, this.to.yaw) * k;
-      if (this.t >= 2) {
-        this.mode = 'leaving';
-        this.leg = this.field ? this.toEdge([this.x, this.z], false) : null;
-        this.s = 0;
-        if (!this.leg) this.mode = 'resident';
-      }
+      if (this.t >= 2) this.away();
     }
     // A bridge just ahead (or overhead): the mast comes down.
     const hx = Math.sin(this.yaw) * this.hullWay, hz = Math.cos(this.yaw) * this.hullWay;

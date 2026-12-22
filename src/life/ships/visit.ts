@@ -41,7 +41,7 @@
 // Pure of the clock: everything comes from `dt`, signals and seeded rand, so
 // the same town and clock give the same visits.
 
-import { CELL_H, columnIndex, key, keyY, SEA_Y, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
+import { CELL_H, columnIndex, key, keyY, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import type { Mat4, Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
@@ -58,6 +58,7 @@ import { hullRing, swellAt, wakeRing, type Swell } from '../boats/afloat';
 import { angleDelta, clamp01, easeInOut, glide } from '../motion/ease';
 import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
+import { settlingNow } from './ferry.system';
 import { Barge } from './barge';
 import { ShipBody, type ShipWind } from './body';
 import { Crew, type Gangway, type Pile, type Spot } from './crew';
@@ -1285,10 +1286,14 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
             bg = undefined;
           }
           if (!bg) {
-            bg = new Barge(stage, seed, c.id, Math.abs(Math.round(p.look ?? 0)), a, b, opened);
+            // (Platform 33) Of a town she only came near: it was always there, and does not come in over the world's edge.
+            bg = new Barge(stage, seed, c.id, Math.abs(Math.round(p.look ?? 0)), a, b, opened && !settlingNow());
             barges.push(bg);
             bg.sync(nextShape);
-          } else if (changed) bg.sync(nextShape);
+          } else if (changed && !(SIZE_X > MAP_DEFAULT && bg.call === c.call)) bg.sync(nextShape);
+          // (On a big map a town's calls are the same objects until that town changes: another that comes near is no
+          // change to this one's river, which was worked out anew over the whole chart each time.)
+          bg.call = c.call;
           continue;
         }
         seen.add(c.id);
@@ -1321,7 +1326,12 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       }
       for (const s of ships) if (!seen.has(s.id)) s.orphan = true;
       for (const p of passers) if (!seen.has(p.id)) p.orphan = true;
-      for (const bg of barges) if (!seen.has(bg.id) && !bg.leaving) bg.leave(nextShape);
+      // (Platform 33) One whose town she has sailed far from goes with it, unseen, as the small boats do.
+      for (const bg of barges)
+        if (!seen.has(bg.id) && !bg.leaving) {
+          if (settlingNow()) bg.gone = true;
+          else bg.leave(nextShape);
+        }
       // The berths with ships, longest first; each has its turn.
       const live = [...new Set(ships.filter((s) => !s.orphan).sort((a, b) => b.berth.cells - a.berth.cells || (a.berth.key < b.berth.key ? -1 : 1)).map((s) => s.berth.key))];
       // New berths come in turn, staggered: the first within SHIPS.firstCall, the rest every SHIPS.callEvery or so.
