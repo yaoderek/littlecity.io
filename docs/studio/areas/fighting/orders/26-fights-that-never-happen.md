@@ -66,3 +66,18 @@ changed files, 1,144 targeted tests pass, Free digest `78d81893…`, `free-graph
   so nobody has seen it. A card for whoever has raids next?
 - `life/ships/barge.ts` and `L41.river-barge.rule.ts` read the sea search the same wrong way as 1, so river barges are probably
   missing in Empire. Left alone: the Free game uses both.
+
+## Follow-up, 26b (the director, 2026-12-22): a raid worth meeting
+Merged as `1505281e`. Raids look good on seed 7; these remain, in this order.
+1. **Longships beach through moored ships** (`raid-red-17.png`). They pick beach clear of her boats, the trader and each
+   other; with no room, they come in beside, never through.
+2. **A raid out of view.** `ready=raid` without a seed opens on another island: a building burnt and two people were lost
+   between 74 and 88 s with not one raider seen. (a) The scene looks at the beach they land on, on any seed, and opens with
+   the sails already in sight: landing within about 20 s. The same for `raid-red`. (b) In play: from the bell until it ends, a
+   red marker at the screen's edge points to the raid; a click takes the view there, and the sails' pin is on the chart. The
+   camera never moves by itself (Derek's rule). On a phone, a tap.
+3. **While a raid is on, only the raid speaks:** "A trader is at your shore" came up in the middle of it.
+4. **River barges in Empire:** same misread as the raids. Fix it for Empire only; the Free digest stays as it is.
+5. **`solid-check`:** 106 of 172 fleet orders arrive among the test's own piers. Say whether a player meets it; fix it if so.
+Then one honest look at the first raid of an ordinary game: with nothing but one gun or none, what does it cost her? It should
+sting and be mendable within about two minutes, never undo a town. Say the numbers; do not retune beyond that first raid.
