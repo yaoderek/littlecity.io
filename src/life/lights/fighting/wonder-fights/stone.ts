@@ -51,6 +51,9 @@ function inTheAir(m: MeshData): MeshData {
 export class Cut {
   private mesh: InstanceHandle | null = null;
   private lifted: InstanceHandle[] = [];
+  /** What was last built, and of which structures: a new town that left them as they were is not built again (the world
+   *  comes in piece by piece as she sails: each piece is a new town). */
+  private built: { of: readonly unknown[]; mesh: MeshData } | null = null;
 
   constructor(private readonly stage: LifeStage, private readonly cells: readonly CellKey[], private readonly extra: (() => MeshData) | null = null) {}
 
@@ -77,12 +80,16 @@ export class Cut {
       for (const h of lifted) h.release();
       return false;
     }
-    const gen = allGenerators(), parts = allParts();
-    const out = [...ids].map((id) => gen.build(shape.structures.get(id)!, shape, parts).mesh);
-    if (this.extra) out.push(this.extra());
+    const of = [...ids].map((id) => shape.structures.get(id)!), was = this.built;
+    if (!was || was.of.length !== of.length || of.some((s, i) => s !== was.of[i])) {
+      const gen = allGenerators(), parts = allParts();
+      const out = of.map((s) => gen.build(s, shape, parts).mesh);
+      if (this.extra) out.push(this.extra());
+      this.built = { of, mesh: inTheAir(mergeMeshes(out)) };
+    }
     for (const h of lifted) h.setVisible(false);
     this.lifted = lifted;
-    this.mesh = this.stage.spawnMesh(inTheAir(mergeMeshes(out)), identity());
+    this.mesh = this.stage.spawnMesh(this.built!.mesh, identity());
     return true;
   }
 

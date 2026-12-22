@@ -958,6 +958,7 @@ export const CUT_SCENES: Readonly<Record<string, string>> = {
   // (Fighting 25) The Colossus's gun towers are quiet: it has a fight of its own.
   'colossus-guns': 'colossus-fight',
   'colossus-last-gun': 'colossus-fight',
+  'floating-isles-guns': 'floating-isles-fight',
   // (Lighthouses 10) The chain of ten and its prices.
   firstlight: 'light-first',
   chain: 'light-map',
