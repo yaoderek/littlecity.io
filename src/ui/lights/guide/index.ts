@@ -55,6 +55,10 @@ import { ruinUninhabitable } from '@/world/damage';
 import { nameOf } from '@/life/lights/lighthouses/chain';
 import { N as MOLE_N } from '@/life/lights/lighthouses/mole/mole.rules';
 import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
+import { phoneHint } from '../phone/hint';
+import { touchLook } from '../phone/look';
+import { createAway } from '../phone/away';
+import { shownInRow } from '../phone/tray-row';
 import './guide.css';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
@@ -209,7 +213,13 @@ export function createGuide(o: {
   let marks: { x: number; z: number; top: number; cell: CellKey; piece: string; yard?: true }[] = [];
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
-  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, finger, note]);
+  // (Look 04) On a small screen what the note asks for may lie past its edge: the way there, a tap from it.
+  let awayTo: Vec3 | null = null;
+  const away = createAway(() => {
+    const cam = o.camera?.pose();
+    if (cam && awayTo) o.camera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: awayTo });
+  });
+  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, finger, away.el, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
   tuck.addEventListener('pointerdown', (e) => e.stopPropagation());
   // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
@@ -266,6 +276,8 @@ export function createGuide(o: {
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
     // (Slice 04b) The hammer over her clicked: the mend is asked for (short of gold, the stall's hint comes).
     if (ev.target.closest('[data-ui="sea-repair"]')) seen.add('mend');
+    // (Look 04: on a phone the step is to open the Missions, a sheet: opened, they are seen, the mend first in them.)
+    if (ev.target.closest('[data-ui="missions-open"]') && progress.showing === 'missions') seen.add('mend');
     // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
     // picture (which takes no click: the ground under it does) or the ground inside its outline.
     if (progress.showing === 'afternoon' && ev instanceof MouseEvent && onPlot(ev.clientX, ev.clientY)) seen.add('plot');
@@ -999,6 +1011,8 @@ export function createGuide(o: {
   tuck.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (!written) return;
+    // (Look 04) On a phone a note only to be read has no Next: its cross is read as one.
+    if (touchLook() && written.kind === 'read') return void next.click();
     tucked = written.id;
     pinned = null;
     flyAway();
@@ -1061,16 +1075,21 @@ export function createGuide(o: {
       hide(ring);
       hide(finger);
       ghost.style.display = 'none';
+      away.show(null, 0, 0);
+      host?.classList.remove('lc-guide-marks');
       return;
     }
     const r0 = host.getBoundingClientRect();
     lift = 0;
     marks = [];
     let ringOn = false, arrowOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
+    awayTo = null;
+    let past: { x: number; y: number } | null = null;
     for (const target of targets) {
       if ('ui' in target) {
         const n = visible(target.ui);
         if (!n) continue;
+        if (touchLook() && !shownInRow(n)) break;
         ringAt(n, r0);
         ringOn = true;
         handAt(n, r0);
@@ -1087,7 +1106,13 @@ export function createGuide(o: {
       const p = worldPoint(target.world);
       if (!p) continue;
       const [x, y] = o.worldToScreen(p);
-      if (!(x > 20 && y > 60 && x < r0.width - 20 && y < r0.height - 20)) continue;
+      if (!(x > 20 && y > 60 && x < r0.width - 20 && y < r0.height - 20)) {
+        if (!past && touchLook()) {
+          past = { x, y };
+          awayTo = p;
+        }
+        continue;
+      }
       const sq =
         target.world === 'spot' ? spot
         : target.world === 'beside' ? beside
@@ -1182,7 +1207,7 @@ export function createGuide(o: {
     }
     // Nothing of the interface pointed at: the thing the note is about is ringed.
     const look = ringOn || !looking ? null : visible(looking.ui);
-    if (look) {
+    if (look && (!touchLook() || shownInRow(look))) {
       ringAt(look, r0);
       ringOn = true;
       // (The piece to pick, or the button to press, while the ground is marked: the hand at it too.)
@@ -1191,6 +1216,9 @@ export function createGuide(o: {
         handOn = true;
       }
     }
+    away.show(arrowOn || handOn ? null : past, r0.width, r0.height);
+    // (Look 04: a tag over the squares she is to fill takes no tap from them: ../phone/phone.css.)
+    host.classList.toggle('lc-guide-marks', ghostOn || partOn > 0);
     ring.dataset.kind = look ? 'look' : 'tap';
     if (!ringOn) hide(ring);
     if (!arrowOn) hide(arrow);
@@ -1210,7 +1238,8 @@ export function createGuide(o: {
   };
 
   const write = (s: Step, f: Facts): void => {
-    const words = s.text(f);
+    // (Look 04) On a phone the step is one line of five words at most (../phone/hint.ts).
+    const words = (touchLook() ? phoneHint(s, f) : null) ?? s.text(f);
     if (text.textContent !== words) text.textContent = words;
     next.hidden = s.kind !== 'read';
     note.dataset.step = s.id;

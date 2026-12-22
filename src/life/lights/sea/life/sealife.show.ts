@@ -27,6 +27,7 @@ import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from 
 import { wakeRing } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import kraken from '@/life/lights/fighting/kraken/kraken.rules';
+import serpent from '@/life/lights/fighting/serpent/serpent.rules';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
@@ -39,6 +40,7 @@ import { DOLPHIN_HINGE, dolphinMesh, dolphinTailMesh, flyingFishMesh, underMesh,
 import sealife from './sealife.rules';
 import { dropSettled, drawSettled, HIDDEN, hideSettled, makeSettled, settledCounts, settledWhere, type Settled } from './settled';
 import { blow, splash } from './splash';
+import { soundAt } from '@/life/lights/sound/hooks';
 import { watersOf, type Waters } from './waters';
 import { TINY_SIZE, tinyAt } from '@/life/tiny';
 
@@ -398,6 +400,8 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
       else if (out) splash(st.fx, st.stage, d.x, d.z, d.arc === 'high' ? 0.4 : 0.3, 0, d.yaw);
       else {
         splash(st.fx, st.stage, nx, nz, d.arc === 'high' ? 0.62 : 0.46, 0, d.yaw);
+        soundAt(st.stage, 'splash', { x: nx, z: nz }, { gain: 0.35, rate: 1.25 });
+        if (d.arc === 'high') soundAt(st.stage, 'dolphin', { x: nx, z: nz }, { wait: 0.3 });
         wakeRing(st.stage, nx, nz, 0.28, 2.4, 1.3);
       }
     }
@@ -511,6 +515,7 @@ function drawWhale(st: State, signals: Signals, dt: number): void {
     if (t > 0.15 && once(1)) wakeRing(st.stage, wh.x - fx * 1.5 * S * Math.cos(UP), wh.z - fz * 1.5 * S * Math.cos(UP), 0.9, 2.4, 1.6);
     if (t > 0.62 && once(2)) splash(st.fx, st.stage, wh.x + fx * (-0.6 * S), wh.z + fz * (-0.6 * S), 1.5);
     if (fall > 0.82 && once(3)) {
+      soundAt(st.stage, 'splash-big', { x, z }, { gain: 1.3, rate: 0.7 });
       splash(st.fx, st.stage, x, z, 2.7);
       splash(st.fx, st.stage, x + fx * 1.5 * S, z + fz * 1.5 * S, 1.9, 0.06);
       splash(st.fx, st.stage, x - fx * 1.4 * S, z - fz * 1.4 * S, 1.6, 0.12);
@@ -558,11 +563,14 @@ function drawWhale(st: State, signals: Signals, dt: number): void {
   const puff = (): void => blow(st.stage, head.x, SEA_Y + wh.y + 0.32 * S, head.z, wh.yaw, 2.1, wind.dirX * 0.25 * wind.strength, wind.dirZ * 0.25 * wind.strength);
   if (t > 1.25 && once(1)) {
     puff();
+    soundAt(st.stage, 'spout', head);
+    soundAt(st.stage, 'whale', head, { wait: 1.6 });
     wakeRing(st.stage, wh.x + fx * 0.6 * S, wh.z + fz * 0.6 * S, 1.3, 2.0, 2.2);
   }
   if (t > 2.7 && once(2)) wakeRing(st.stage, head.x, head.z, 0.9, 2.2, 2.0);
   if (t > 4.2 && once(3)) {
     puff();
+    soundAt(st.stage, 'spout', head);
     wakeRing(st.stage, wh.x, wh.z, 1.2, 2.0, 2.2);
   }
   if (t > 6.2 && once(4)) wakeRing(st.stage, wh.x + fx * 0.4 * S, wh.z + fz * 0.4 * S, 1.0, 2.4, 2.2);
@@ -716,8 +724,8 @@ export default defineSystem<State>({
       for (let i = 0; i < capFor(FLYERS.n[1], 4, 0); i++) st.flyers.push({ h: st.stage.spawnMesh(flyingFishMesh(), HIDDEN), x: 0, z: 0, vx: 0, vz: 0, t: 0, life: 0, high: 0, delay: 0, y: 0, ph: 0 });
       st.untodo = addTodos(st.stage, () => (st.pod?.greet && st.pod.going === null ? [{ id: 'sealife-dolphins', text: lines.line('sealife.dolphins-row'), picture: 'heart', hint: lines.line('sealife.dolphins-hint') }] : []));
     }
-    // (Nothing comes up to play beside a kraken.)
-    const quiet = !contentOf(empire, kraken)?.now;
+    // (Nothing comes up to play beside a kraken, or the sea serpent.)
+    const quiet = !contentOf(empire, kraken)?.now && !contentOf(empire, serpent)?.now;
     const under = boat.speed >= POD.way;
     // The pod.
     if (!st.pod) {

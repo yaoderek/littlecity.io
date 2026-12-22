@@ -16,6 +16,7 @@ import { fleetSea } from '../../fleet/fleet.sea';
 import wreckage from '../../wreckage/wreckage.rules';
 import { NAVY } from '../grey-navy/grey-navy.rules';
 import pairs, { BRIG, callPair, isRedPair, mastLost, PAIRS } from './red-pair.rules';
+import { barOf } from './red-pair.show';
 import pairScene from './red-pair.scene';
 import loneScene from './red-pair-lone.scene';
 import { FULL } from '../../../../../../tests/helpers/tier';
@@ -61,6 +62,8 @@ describe('the Red Sails’ raiders', () => {
     const s = sea();
     const foes = foesOf(s.ctx).filter((f) => isRedPair(f.id));
     expect(foes.map((f) => f.id).sort()).toEqual(['red-pair-p-0', 'red-pair-p-1']);
+    // (The health bar knows them by the same names: her target and her last hit pick the right ship.)
+    expect(barOf(s.rp.inSight(140, 100))!.ships!.map((x) => x.id).sort()).toEqual(foes.map((f) => f.id).sort());
     for (const f of foes) {
       expect(f.moves).toBe('drift');
       expect(f.armed!.volley).toBeGreaterThanOrEqual(2);

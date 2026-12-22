@@ -1,6 +1,6 @@
 // The Grey Court navy's lines (./grey-navy.show.ts), in all nine languages: the cry the first time a patrol is seen
 // and its hint (the helm's Missions keep it), the caption at later sightings, a ship limping home, a ship sunk, the
-// Court's gunnery ("New: …", the dock card's Guns word), the Missions rows, and the fleet's card at the helm.
+// Court's gunnery ("New: …", the dock card's Guns word), the Missions rows, and its ships' names on the health bar.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('grey-navy', {
@@ -15,11 +15,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': 'Grey Court frigate sunk',
     'grey-navy.sunk-line': 'Their ship of the line is sunk!',
     'grey-navy.gunnery': 'New: Grey Court gunnery. +1 Guns for every ship that fought',
-    'grey-navy.card': 'Grey Court patrol',
-    'grey-navy.frigate': 'Frigate',
-    'grey-navy.line': 'Ship of the line',
-    'grey-navy.limping': 'limping home',
-    'grey-navy.mending': 'mending',
+    'grey-navy.frigate': 'Grey Court frigate',
+    'grey-navy.line': 'Grey Court ship of the line',
   },
   zh: {
     'grey-navy.first': '灰廷海军！',
@@ -32,11 +29,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': '灰廷护卫舰被击沉',
     'grey-navy.sunk-line': '敌方战列舰被击沉了！',
     'grey-navy.gunnery': '新：灰廷炮术。参战的每艘船火炮 +1',
-    'grey-navy.card': '灰廷巡逻舰队',
-    'grey-navy.frigate': '护卫舰',
-    'grey-navy.line': '战列舰',
-    'grey-navy.limping': '回港中',
-    'grey-navy.mending': '修理中',
+    'grey-navy.frigate': '灰廷护卫舰',
+    'grey-navy.line': '灰廷战列舰',
   },
   es: {
     'grey-navy.first': '¡La armada de la Corte Gris!',
@@ -49,11 +43,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': 'Fragata de la Corte Gris hundida',
     'grey-navy.sunk-line': '¡Su navío de línea se hunde!',
     'grey-navy.gunnery': 'Nuevo: artillería de la Corte Gris. +1 de Cañones para cada barco que luchó',
-    'grey-navy.card': 'Patrulla de la Corte Gris',
-    'grey-navy.frigate': 'Fragata',
-    'grey-navy.line': 'Navío de línea',
-    'grey-navy.limping': 'vuelve a puerto',
-    'grey-navy.mending': 'en reparación',
+    'grey-navy.frigate': 'Fragata de la Corte Gris',
+    'grey-navy.line': 'Navío de línea de la Corte Gris',
   },
   fr: {
     'grey-navy.first': 'La flotte de la Cour Grise !',
@@ -66,11 +57,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': 'Frégate de la Cour Grise coulée',
     'grey-navy.sunk-line': 'Leur vaisseau de ligne est coulé !',
     'grey-navy.gunnery': 'Nouveau : l’artillerie de la Cour Grise. +1 de Canons pour chaque navire qui a combattu',
-    'grey-navy.card': 'Patrouille de la Cour Grise',
-    'grey-navy.frigate': 'Frégate',
-    'grey-navy.line': 'Vaisseau de ligne',
-    'grey-navy.limping': 'rentre au port',
-    'grey-navy.mending': 'en réparation',
+    'grey-navy.frigate': 'Frégate de la Cour Grise',
+    'grey-navy.line': 'Vaisseau de ligne de la Cour Grise',
   },
   pt: {
     'grey-navy.first': 'A armada da Corte Cinzenta!',
@@ -83,11 +71,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': 'Fragata da Corte Cinzenta afundada',
     'grey-navy.sunk-line': 'A nau de linha deles afundou!',
     'grey-navy.gunnery': 'Novo: artilharia da Corte Cinzenta. +1 de Canhões para cada navio que lutou',
-    'grey-navy.card': 'Patrulha da Corte Cinzenta',
-    'grey-navy.frigate': 'Fragata',
-    'grey-navy.line': 'Nau de linha',
-    'grey-navy.limping': 'a voltar ao porto',
-    'grey-navy.mending': 'em reparação',
+    'grey-navy.frigate': 'Fragata da Corte Cinzenta',
+    'grey-navy.line': 'Nau de linha da Corte Cinzenta',
   },
   ja: {
     'grey-navy.first': '灰の宮廷の艦隊だ！',
@@ -100,11 +85,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': '灰の宮廷のフリゲートを撃沈',
     'grey-navy.sunk-line': '敵の戦列艦を撃沈した！',
     'grey-navy.gunnery': '新：灰の宮廷の砲術。戦った船すべての大砲 +1',
-    'grey-navy.card': '灰の宮廷の哨戒艦隊',
-    'grey-navy.frigate': 'フリゲート',
-    'grey-navy.line': '戦列艦',
-    'grey-navy.limping': '帰港中',
-    'grey-navy.mending': '修理中',
+    'grey-navy.frigate': '灰の宮廷のフリゲート',
+    'grey-navy.line': '灰の宮廷の戦列艦',
   },
   ko: {
     'grey-navy.first': '회색 궁정의 함대다!',
@@ -117,11 +99,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': '회색 궁정의 프리깃 격침',
     'grey-navy.sunk-line': '적 전열함을 격침했습니다!',
     'grey-navy.gunnery': '새로운 기술: 회색 궁정의 포술. 싸운 모든 배의 대포 +1',
-    'grey-navy.card': '회색 궁정의 순찰 함대',
-    'grey-navy.frigate': '프리깃',
-    'grey-navy.line': '전열함',
-    'grey-navy.limping': '귀항 중',
-    'grey-navy.mending': '수리 중',
+    'grey-navy.frigate': '회색 궁정의 프리깃',
+    'grey-navy.line': '회색 궁정의 전열함',
   },
   de: {
     'grey-navy.first': 'Die Flotte des Grauen Hofes!',
@@ -134,11 +113,8 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': 'Fregatte des Grauen Hofes versenkt',
     'grey-navy.sunk-line': 'Ihr Linienschiff ist versenkt!',
     'grey-navy.gunnery': 'Neu: Geschützkunst des Grauen Hofes. +1 Kanonen für jedes Schiff, das mitgekämpft hat',
-    'grey-navy.card': 'Patrouille des Grauen Hofes',
-    'grey-navy.frigate': 'Fregatte',
-    'grey-navy.line': 'Linienschiff',
-    'grey-navy.limping': 'auf dem Heimweg',
-    'grey-navy.mending': 'wird ausgebessert',
+    'grey-navy.frigate': 'Fregatte des Grauen Hofes',
+    'grey-navy.line': 'Linienschiff des Grauen Hofes',
   },
   tr: {
     'grey-navy.first': 'Gri Saray’ın donanması!',
@@ -151,10 +127,7 @@ export default defineLines('grey-navy', {
     'grey-navy.sunk-frigate': 'Gri Saray firkateyni batırıldı',
     'grey-navy.sunk-line': 'Hat gemileri battı!',
     'grey-navy.gunnery': 'Yeni: Gri Saray topçuluğu. Savaşan her gemiye +1 Toplar',
-    'grey-navy.card': 'Gri Saray devriyesi',
-    'grey-navy.frigate': 'Firkateyn',
-    'grey-navy.line': 'Hat gemisi',
-    'grey-navy.limping': 'limana dönüyor',
-    'grey-navy.mending': 'onarılıyor',
+    'grey-navy.frigate': 'Gri Saray firkateyni',
+    'grey-navy.line': 'Gri Saray hat gemisi',
   },
 });

@@ -167,7 +167,7 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => almanacSeen(f) && beforeStall(f) && !mendAsked(f),
     done: (f) => mendAsked(f) || f.boat.repaired || stallUp(f),
     text: () => start.line('start.missions'),
-    point: () => [{ ui: '[data-ui="missions"] [data-todo="mend"]' }, { ui: '[data-ui="missions"]' }],
+    point: () => [{ ui: '[data-ui="missions"] [data-todo="mend"]' }, { ui: '[data-ui="missions"]' }, { ui: '[data-ui="missions-open"]' }],
   },
   {
     // "To earn gold, place down a market stall somewhere. It doesn't have to be next to the house." Anywhere.

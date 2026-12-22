@@ -11,7 +11,7 @@ import { layPatrol, PATROL_SCENE, patrolScene } from './grey-patrol.scene';
 export default defineScene({
   id: 'grey-limping',
   name: 'A Grey Court frigate limping home',
-  sees: 'At the helm of her frigate by day, her galleon and a frigate astern; 14 columns off her bow a Grey Court frigate with two masts shot away, its hull bar low on the patrol card ("limping home"), crawling for its harbour on the Court’s coast. Close and sink it before it gets there.',
+  sees: 'At the helm of her frigate by day, her galleon and a frigate astern; 14 columns off her bow a Grey Court frigate with two masts shot away, its health bar low, crawling for its harbour on the Court’s coast. Close and sink it before it gets there.',
   from: 'launch',
   make(kit) {
     const r = patrolScene(kit, ['frigate', 'galleon', 'frigate']);

@@ -11,6 +11,7 @@ import { fleetSea } from '../../fleet/fleet.sea';
 import wreckage from '../../wreckage/wreckage.rules';
 import { NAVY } from '../grey-navy/grey-navy.rules';
 import iron, { FLEET, ironMastsLost, isIronShip } from './iron-fleet.rules';
+import { barOf } from './iron-fleet.show';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -53,6 +54,8 @@ describe('the Iron Fleet', () => {
     const s = sea();
     const foes = foesOf(s.ctx).filter((f) => isIronShip(f.id));
     expect(foes.map((f) => f.id).sort()).toEqual(['iron-fleet-q-0', 'iron-fleet-q-1', 'iron-fleet-q-2']);
+    // (The health bar knows them by the same names: her target and her last hit pick the right ship.)
+    expect(barOf(s.f.inSight(140, 100))!.ships!.map((x) => x.id).sort()).toEqual(foes.map((f) => f.id).sort());
     const greyReach = Math.max(NAVY.kinds.frigate.arms.reach, NAVY.kinds.line.arms.reach);
     for (const f of foes) {
       expect(f.moves).toBe('drift');

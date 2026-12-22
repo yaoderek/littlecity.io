@@ -1,0 +1,117 @@
+/* The sound room (./sound-room.ts): one paper page over the game, a button for every piece and sound. */
+.lc-sound-room {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 26px 34px 30px;
+  pointer-events: auto;
+  user-select: none;
+  font: 600 13px/1.25 var(--lc-font, system-ui);
+  color: var(--lc-ink);
+  background: var(--lc-paper);
+}
+.lc-sound-room header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.lc-sound-room h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+}
+.lc-sound-room header p {
+  flex: 1;
+  margin: 0;
+  opacity: 0.72;
+}
+.lc-sound-room section {
+  margin-bottom: 15px;
+}
+.lc-sound-room h3 {
+  margin: 0 0 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.lc-sound-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 7px 9px;
+}
+.lc-sound-room .lc-sound-wide {
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+}
+.lc-sound-room .lc-sound-widest {
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+}
+.lc-sound-item {
+  display: flex;
+  align-items: stretch;
+  min-height: 34px;
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 11px 9px 12px 9px / 9px 12px 9px 11px;
+  overflow: hidden;
+}
+.lc-sound-room button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.lc-sound-room button:hover {
+  background: var(--lc-soft);
+}
+.lc-sound-item .lc-sound-play {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.lc-sound-play small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.7;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lc-sound-item button + button {
+  border-left: 1.2px solid rgba(58, 47, 42, 0.22);
+}
+.lc-sound-item .lc-sound-on,
+.lc-sound-item .lc-sound-on:hover {
+  background: var(--lc-pick);
+}
+.lc-sound-item .lc-sound-out {
+  width: 34px;
+  padding: 0;
+  opacity: 0.55;
+}
+.lc-sound-item .lc-sound-out:hover,
+.lc-sound-item[data-out] .lc-sound-out {
+  opacity: 1;
+}
+.lc-sound-item[data-out] {
+  border-color: var(--lc-refuse);
+}
+.lc-sound-item[data-out] .lc-sound-play {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+.lc-sound-room header button {
+  min-height: 34px;
+  padding: 0 14px;
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 11px 9px 12px 9px / 9px 12px 9px 11px;
+}
+.lc-sound-room button:focus-visible {
+  outline: 2.5px solid var(--lc-ink);
+  outline-offset: -3px;
+}

@@ -55,7 +55,7 @@ export function pairScene(kit: SceneKit, kinds: readonly string[], up: Ups): Sce
 export default defineScene({
   id: 'red-pair',
   name: 'A Red Sails pair against her early fleet',
-  sees: 'At the helm of her frigate in the West Shallows’ channel by day, a cog of hers astern (Hull and Guns upgraded once); a pair of Red Sails brigs, red sails striped cream, coming up the channel at her. "Red Sails raiders!", pins with a "!", the pair’s card and a Missions line at the helm; they close fast and rake her stern: turn her side to them.',
+  sees: 'At the helm of her frigate in the West Shallows’ channel by day, a cog of hers astern (Hull and Guns upgraded once); a pair of Red Sails brigs, red sails striped cream, coming up the channel at her. "Red Sails raiders!", pins with a "!", the pair’s health bar and a Missions line at the helm; they close fast and rake her stern: turn her side to them.',
   from: 'launch',
   make: (kit) => pairScene(kit, ['frigate', 'cog'], { hull: 1, guns: 1, sails: 0 }),
   up: (lc) => void lc.sea?.takeHelm(),

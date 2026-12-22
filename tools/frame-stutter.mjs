@@ -38,7 +38,7 @@
 // triangles, uploads and garbage a frame. `own` is the frames' JS in the main thread's own time (a Chrome trace), without
 // the time other programs had the processor: the number to compare on a Mac that others share. --quality 0 (the sharpest) unless given; a frame counts as late over 20 ms (the
 // headless clock jitters round 16.7).
-//   tools/turn.sh gpu node tools/frame-stutter.mjs --suite --dist <dir> [--scenes still,pan,build,sail,turn,fight,kraken,
+//   tools/turn.sh gpu node tools/frame-stutter.mjs --suite --dist <dir> [--scenes still,pan,build,sail,turn,fight,kraken,serpent,
 //        iron,storm,survey,map] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8] [--profile dir] [--alloc 30]
 //   (--more: the parts, systems and passes in full.)
 
@@ -540,6 +540,7 @@ const SUITE = {
   turn: { q: 'ready=open-sea', before: helm, run: (page, ms) => sweep(page, ms, 700) },
   fight: { q: 'ready=grey-patrol', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   kraken: { q: 'ready=kraken', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
+  serpent: { q: 'ready=serpent', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   iron: { q: 'ready=iron-city', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   storm: { q: 'ready=storm', before: helm, run: (page, ms) => sweep(page, ms, 250) },
   survey: {

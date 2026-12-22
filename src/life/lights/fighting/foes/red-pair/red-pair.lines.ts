@@ -1,7 +1,7 @@
 // The Red Sails' raiders' lines (./red-pair.show.ts), in all nine languages: the cry the first time a pair is seen and
 // its hint (the helm's Missions keep it), the caption at later sightings, a brig running and coming back, limping home,
 // sunk, the pair beaten and its prize, the Red Sails' canvas ("New: …", the dock card's Sails word), a lookout's call,
-// the Missions row, and the pair's card at the helm.
+// the Missions row, and the brigs' name on the health bar.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('red-pair', {
@@ -17,11 +17,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': 'The pair is beaten! Their prize chest floats out',
     'red-pair.canvas': 'New: Red Sails canvas. +1 Sails for every ship that fought',
     'red-pair.called': 'A lookout has called the Red Sails!',
-    'red-pair.card': 'Red Sails raiders',
-    'red-pair.brig': 'Brig',
-    'red-pair.running': 'running',
-    'red-pair.limping': 'limping home',
-    'red-pair.mending': 'mending',
+    'red-pair.brig': 'Red Sails brig',
   },
   zh: {
     'red-pair.first': '红帆海盗！',
@@ -35,11 +31,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': '这对海盗船被打败了！他们的赏金箱漂了出来',
     'red-pair.canvas': '新：红帆船帆。参战的每艘船船帆 +1',
     'red-pair.called': '瞭望塔召来了红帆海盗！',
-    'red-pair.card': '红帆海盗',
-    'red-pair.brig': '双桅船',
-    'red-pair.running': '逃跑中',
-    'red-pair.limping': '回港中',
-    'red-pair.mending': '修理中',
+    'red-pair.brig': '红帆双桅船',
   },
   es: {
     'red-pair.first': '¡Saqueadores de las Velas Rojas!',
@@ -53,11 +45,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': '¡La pareja está vencida! Su cofre del botín sale a flote',
     'red-pair.canvas': 'Nuevo: lona de las Velas Rojas. +1 de Velas para cada barco que luchó',
     'red-pair.called': '¡Una atalaya ha llamado a las Velas Rojas!',
-    'red-pair.card': 'Saqueadores de las Velas Rojas',
-    'red-pair.brig': 'Bergantín',
-    'red-pair.running': 'huyendo',
-    'red-pair.limping': 'vuelve a casa',
-    'red-pair.mending': 'reparándose',
+    'red-pair.brig': 'Bergantín de las Velas Rojas',
   },
   fr: {
     'red-pair.first': 'Des pillards des Voiles Rouges !',
@@ -71,11 +59,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': 'La paire est vaincue ! Leur coffre de butin remonte à la surface',
     'red-pair.canvas': 'Nouveau : la toile des Voiles Rouges. +1 de Voiles pour chaque navire qui a combattu',
     'red-pair.called': 'Une tour de guet a appelé les Voiles Rouges !',
-    'red-pair.card': 'Pillards des Voiles Rouges',
-    'red-pair.brig': 'Brick',
-    'red-pair.running': 'en fuite',
-    'red-pair.limping': 'rentre au port',
-    'red-pair.mending': 'en réparation',
+    'red-pair.brig': 'Brick des Voiles Rouges',
   },
   pt: {
     'red-pair.first': 'Saqueadores das Velas Vermelhas!',
@@ -89,11 +73,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': 'O par foi vencido! O baú do saque deles vem à tona',
     'red-pair.canvas': 'Novo: lona das Velas Vermelhas. +1 de Velas para cada navio que lutou',
     'red-pair.called': 'Uma torre de vigia chamou as Velas Vermelhas!',
-    'red-pair.card': 'Saqueadores das Velas Vermelhas',
-    'red-pair.brig': 'Bergantim',
-    'red-pair.running': 'em fuga',
-    'red-pair.limping': 'a voltar a casa',
-    'red-pair.mending': 'a reparar',
+    'red-pair.brig': 'Bergantim das Velas Vermelhas',
   },
   ja: {
     'red-pair.first': '赤帆の襲撃者だ！',
@@ -107,11 +87,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': '二隻組を倒した！戦利品の箱が浮かんできた',
     'red-pair.canvas': '新：赤帆の帆布。戦った船すべての帆 +1',
     'red-pair.called': '見張り塔が赤帆を呼んだ！',
-    'red-pair.card': '赤帆の襲撃者',
-    'red-pair.brig': 'ブリッグ',
-    'red-pair.running': '逃走中',
-    'red-pair.limping': '帰港中',
-    'red-pair.mending': '修理中',
+    'red-pair.brig': '赤帆のブリッグ',
   },
   ko: {
     'red-pair.first': '붉은 돛 약탈자다!',
@@ -125,11 +101,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': '두 척을 물리쳤습니다! 전리품 상자가 떠올랐어요',
     'red-pair.canvas': '새로운 기술: 붉은 돛의 돛천. 싸운 모든 배의 돛 +1',
     'red-pair.called': '망루가 붉은 돛을 불렀습니다!',
-    'red-pair.card': '붉은 돛 약탈자',
-    'red-pair.brig': '브리그',
-    'red-pair.running': '도주 중',
-    'red-pair.limping': '귀항 중',
-    'red-pair.mending': '수리 중',
+    'red-pair.brig': '붉은 돛 브리그',
   },
   de: {
     'red-pair.first': 'Plünderer der Roten Segel!',
@@ -143,11 +115,7 @@ export default defineLines('red-pair', {
     'red-pair.beaten': 'Das Paar ist besiegt! Ihre Beutetruhe treibt auf',
     'red-pair.canvas': 'Neu: Segeltuch der Roten Segel. +1 Segel für jedes Schiff, das mitgekämpft hat',
     'red-pair.called': 'Ein Wachturm hat die Roten Segel gerufen!',
-    'red-pair.card': 'Plünderer der Roten Segel',
-    'red-pair.brig': 'Brigg',
-    'red-pair.running': 'auf der Flucht',
-    'red-pair.limping': 'humpelt heim',
-    'red-pair.mending': 'wird geflickt',
+    'red-pair.brig': 'Brigg der Roten Segel',
   },
   tr: {
     'red-pair.first': 'Kızıl Yelken yağmacıları!',
@@ -161,10 +129,6 @@ export default defineLines('red-pair', {
     'red-pair.beaten': 'Çift yenildi! Ganimet sandıkları yüzeye çıkıyor',
     'red-pair.canvas': 'Yeni: Kızıl Yelken yelken bezi. Savaşan her gemiye +1 Yelkenler',
     'red-pair.called': 'Bir gözcü kulesi Kızıl Yelkenleri çağırdı!',
-    'red-pair.card': 'Kızıl Yelken yağmacıları',
-    'red-pair.brig': 'Brik',
-    'red-pair.running': 'kaçıyor',
-    'red-pair.limping': 'eve dönüyor',
-    'red-pair.mending': 'onarılıyor',
+    'red-pair.brig': 'Kızıl Yelken briki',
   },
 });

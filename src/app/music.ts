@@ -16,6 +16,7 @@
 // (the one the first gesture allowed to sound), so the gain node is made once.
 
 import { holdAudio, releaseAudio } from '@/life/sound/context';
+import { onGesture } from '@/life/sound/gesture';
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_EVENT, readVolume, soundOn } from '@/life/sound/volume';
 
 /** The pieces' files in public/music, the first the one the game began with. */
@@ -164,8 +165,7 @@ export function createMusic(urls: readonly string[] = PIECES.map((name) => `${im
     if (document.hidden) element?.pause();
     else play();
   };
-  window.addEventListener('pointerdown', gesture);
-  window.addEventListener('keydown', gesture);
+  const deaf = onGesture(gesture);
   window.addEventListener(MUSIC_VOLUME_EVENT, changed);
   window.addEventListener(SOUND_EVENT, switched);
   document.addEventListener('visibilitychange', visibility);
@@ -181,8 +181,7 @@ export function createMusic(urls: readonly string[] = PIECES.map((name) => `${im
       return track;
     },
     dispose() {
-      window.removeEventListener('pointerdown', gesture);
-      window.removeEventListener('keydown', gesture);
+      deaf();
       window.removeEventListener(MUSIC_VOLUME_EVENT, changed);
       window.removeEventListener(SOUND_EVENT, switched);
       document.removeEventListener('visibilitychange', visibility);

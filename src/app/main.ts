@@ -45,7 +45,7 @@ import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
-import { createGovernor, deviceLevel, softLevel, startLevel } from '@/render/quality';
+import { createGovernor, deviceLevel, phoneLevel, softLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
@@ -80,11 +80,12 @@ import { createInterface, type Interface } from '@/ui/interface';
 import { decodeTown, encodeTown, isTall, loadTown } from '@/world/save';
 import type { PostTown } from '@/ui/forum-button';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
-import { setLifeLow } from '@/life/quality';
+import { phoneSized, setLifeLow } from '@/life/quality';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
 import { createTownWorker } from './town-worker';
 import { createMusic } from './music';
+import { hearGesturesEarly } from '@/life/sound/gesture';
 import { browserLibrary } from './library';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
@@ -100,6 +101,8 @@ import type { EmpireJobs, JobsEmpire } from '@/empire/jobs';
  */
 const startMark = (name: string): void => void performance.mark(`lc:${name}`);
 startMark('main');
+// (Look 05) In Empire the player's gestures are heard, for the music and the sounds, before the helm and the film stop them.
+if (new URLSearchParams(location.search).get('empire') !== null) hearGesturesEarly();
 let firstFrameMarked = false;
 
 function storage(): Storage | null {
@@ -629,7 +632,8 @@ function closeCards(): boolean {
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
 // The background piano: the page's, not a town's (it plays on through a new island).
-const music = createMusic();
+// (Look 05) The Empire has its own, by where she is and whom she fights (src/life/lights/sound): this one has nothing to play there.
+const music = createMusic(new URLSearchParams(location.search).get('empire') !== null ? [] : undefined);
 
 const mischief = mischiefOf(view.stage);
 /** What writing one of mischief's edits into the town costs here, ms (smoothed): the town worked out again, redrawn, life told. */
@@ -919,6 +923,10 @@ const DRESS_SLICE_MS = 4;
  * The rest within DRESS_NEAR follow after the first frame, the nearest first, a slice a frame.
  */
 const START_DRESS_NEAR = 24;
+/** (Look 04) The Empire on a phone: a small screen and a finger. Drawn at a pixel ratio of 2 at most, and dressed nearer. */
+const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/** (Look 04) How near a phone dresses a district and works out its shape (columns): 150 MB less of the page at sea. */
+const PHONE_DRESS_NEAR = 80, PHONE_SHAPE_NEAR = 120;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
@@ -935,6 +943,7 @@ if (lightsBoot && mineNow) {
     // (Platform 14d) A far district's shape is worked out after the start, nearest first (src/resolve/districts.ts).
     lazyShapes: true,
     worker: () => helper?.districts ?? null,
+    ...(phoneEmpire ? { shapeNear: PHONE_SHAPE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
     at: () => {
@@ -945,7 +954,7 @@ if (lightsBoot && mineNow) {
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
       // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
-      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : DRESS_NEAR;
+      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : (phoneEmpire ? PHONE_DRESS_NEAR : DRESS_NEAR);
     },
     // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
     // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.
@@ -1238,8 +1247,11 @@ const EMPIRE_GOVERNOR = { roughWindows: 4, climbFromRough: true, climbWindows: 3
 const GOVERNOR_GRACE_MS = 5000;
 /** When the loader went (performance.now()), or 0 while it is up. */
 let loaderGoneAt = 0;
+/** (Look 04) The sharpest this visit may draw: on a phone the Empire keeps to a pixel ratio of 2 (Free: as ever). */
+const sharpest = phoneEmpire ? phoneLevel(qualities) : 0;
 const firstLevel = governed
   ? Math.max(
+      sharpest,
       startLevel(qualities, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight),
       deviceLevel(qualities, { gpu, memory: (navigator as { deviceMemory?: number }).deviceMemory }),
       rememberedLevel(),
@@ -1250,7 +1262,7 @@ if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
 const governor = governed
   ? lightsBoot
-    ? createGovernor(levelCount, firstLevel, (i) => softLevel(qualities[i]), EMPIRE_GOVERNOR)
+    ? createGovernor(levelCount, firstLevel, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest })
     : createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true)
   : null;
 let lastPose = '';

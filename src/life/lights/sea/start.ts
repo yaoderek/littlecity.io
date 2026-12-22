@@ -33,6 +33,7 @@ import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
+import { momentOf } from '@/life/lights/sound/hooks';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -40,7 +41,8 @@ import { builtOnWater } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
-import { t } from '@/i18n';
+import { num, t } from '@/i18n';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import type { TownView } from '@/render/api';
 import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
@@ -57,9 +59,9 @@ import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
 import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
-import gun, { type Gun } from './acts/gun.rules';
+import gun, { flightOf, type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
-import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
+import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, touchMargins, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import { setWheelAct } from '@/life/lights/fighting/fleet/pier-helm';
 import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
@@ -81,6 +83,8 @@ import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import shopRules from './shop/shop.rules';
 import { lampShare, turnShare } from '@/empire/lights/sea/gear';
+import serpent from '../fighting/serpent/serpent.rules';
+import { scaleTurn } from '../fighting/serpent/scale';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
@@ -91,6 +95,9 @@ import { mountTurnback } from './turnback';
 import { mountHelmChart } from './chart/chart';
 import { chartSource } from './chart/source';
 import './sea.css';
+import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
+import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
+import { touchPicture } from './touch/pictures';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
@@ -166,6 +173,8 @@ export interface Sea {
 
 /** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
 const KEYS = { seconds: 10, way: 0.3 } as const;
+/** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
+const TOUCH_WORDS = 5;
 /** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
 const keysSaid = { seen: false, under: 0, done: false };
 /** (Tests) A new session. */
@@ -214,7 +223,8 @@ export function startSea(host: SeaHost): Sea {
     const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
     for (const f of empire.foes()) {
       // (Fighting 19) A town's ship (her trader) is listed as its own hull below, not again as a foe.
-      if (!f.afloat || f.town !== undefined) continue;
+      // (Fighting 24) Nor is what a ship sails over.
+      if (!f.afloat || f.town !== undefined || f.passes) continue;
       foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
       box(`foe:${f.id}`, boxOfFoe(f));
     }
@@ -511,6 +521,7 @@ export function startSea(host: SeaHost): Sea {
       const w = plan.wonders?.find((v) => v.id === id);
       if (w) seeWonder(host.field, w);
       host.state.seaWondersSeen = [...seen, id];
+      momentOf(view.stage, 'wonder');
       return true;
     },
     touch,
@@ -575,6 +586,34 @@ export function startSea(host: SeaHost): Sea {
   let fightFiring: string[] = [];
   /** (Fighting 10b) The foe the fight view holds: one in the gun's reach that lies in the look's way (kept till it is well off it). */
   let fightOn: string | null = null;
+  // (Look 04) A phone's aim (./touch): the foe the Fire button's circle rides with, the one the player tapped, and the
+  // foes' ways (the lead). The thumb's buttons themselves are made with the layer, below.
+  let thumbs: HelmTouch | null = null;
+  let helpOn: string | null = null;
+  let helpAsked: string | null = null;
+  const lead = createLead();
+  /**
+   * (Look 04) Where a phone's shot goes now: a little ahead of the foe the help is on, and as far off her on the screen
+   * as the thumb has carried it; with no foe in reach, the view's middle carried so. (The mortar: where a shell comes
+   * down there.)
+   */
+  const touchAim = (eye: EyePose, mortar: boolean): { x: number; z: number; y?: number } | null => {
+    const at = (ray: Ray): { x: number; z: number; y?: number } | null => (mortar ? mortarTarget(ray) : aimTarget(ray));
+    const by = thumbs?.carried ?? { x: 0, y: 0 };
+    const k = seaAtHer.rough;
+    const dx = by.x + (k > 0.01 ? Math.sin(wildClock * 1.13) * 12 * k : 0), dy = by.y + (k > 0.01 ? Math.sin(wildClock * 0.87 + 1) * 8 * k : 0);
+    const f = helpOn === null ? undefined : helpFoes.find((q) => q.id === helpOn);
+    let from: readonly [number, number] | null = [W() / 2, H() / 2];
+    if (f) {
+      const b = voyage.boat, d = Math.hypot(f.x - b.x, f.z - b.z);
+      const p = lead.at(f, mortar ? MORTAR.flight + MORTAR.flightPer * d : flightOf(d));
+      if (Math.abs(dx) + Math.abs(dy) < 1) return p;
+      from = projectEye(eye, [p.x, SEA_Y, p.z], W(), H());
+      if (!from) return p;
+    }
+    return at(eyeRay(eye, Math.max(0, Math.min(W(), from[0] + dx)), Math.max(0, Math.min(H(), from[1] + dy)), W(), H()));
+  };
+  let helpFoes: ActTarget[] = [];
   // (Fighting 10d) With a mouse the helm's own eye is the view: the mouse turns it (src/empire/jobs/helm.ts), and the
   // gun aims where the view's middle meets the water (`aimPoint`), so a still mouse is a still aim. The fight view
   // (./fight-view.ts) opens round her and the foe on a phone only.
@@ -776,6 +815,22 @@ export function startSea(host: SeaHost): Sea {
       else picked = o.target.id;
       return;
     }
+    // (Look 04) A finger's tap fires nothing (the Fire button does): on a foe it says which one, for the button's
+    // circle and her fleet; on a town it is the town's tap.
+    if (touch) {
+      const by = (f: ActTarget): number => {
+        const p = eyeToScreen({ x: f.x, y: SEA_Y + 0.6, z: f.z }, eye);
+        return p ? Math.hypot(p[0] - x, p[1] - y) : Infinity;
+      };
+      const f = [...helpFoes].sort((p, q) => by(p) - by(q))[0];
+      if (f && by(f) < 56) {
+        helpAsked = f.id;
+        pickAt(empire, voyage.boat, eye, x, y, W(), H());
+        return;
+      }
+      townTap(view.stage, eyeRay(eye, x, y, W(), H()));
+      return;
+    }
     // (Fighting 10d) With a mouse a thing under the view's middle answers the click too, as under a free cursor.
     if (mouse) {
       const [ax, ay] = aimPoint();
@@ -844,7 +899,6 @@ export function startSea(host: SeaHost): Sea {
   // (Fighting 10d) With a mouse its movement turns the view and a click fires at the circle: the line says so, and
   // says the click only with a gun aboard (set as it comes up).
   const keysText = (): string => {
-    if (touch) return t('The stick: up forward, down back, sideways to steer. Drag to look round.');
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
     // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
     const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? targetLines.line('target.keys') : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
@@ -866,12 +920,14 @@ export function startSea(host: SeaHost): Sea {
     return d;
   });
   // (At the helm or at a job: at the bottom, above the keys line when it is up. Else the toast.)
-  setPassing(view.stage, (l) => (steerNow || host.jobs.frame.active !== null ? passing.say(l) : void host.tell(l.text)));
+  // (Look 04) On a phone at the helm only what a tap asked for, or a line of a few words, is said: the rest is a picture's.
+  const tooLong = (l: { key: string; text: string }): boolean => touch && l.key !== 'sea-told' && l.key !== 'sea-lacking' && wordsIn(l.text) > TOUCH_WORDS;
+  setPassing(view.stage, (l) => (steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
-  const passBottom = touch ? 150 : 16;
+  const passBottom = (): number => (touch && H() > W() ? 188 : 16);
   let frameHint: HTMLElement | null = null;
   // (Sea 20, Sea 33) One note at the top: the chart's edge, or a rough patch (./turnback.ts). Nothing turns her back.
-  const turnback = mountTurnback(layer);
+  const turnback = mountTurnback(layer, touch);
   let keysUp = false;
   /** She is steered now (the helm's view): the passing line is at the bottom. */
   let steerNow = false;
@@ -1018,11 +1074,11 @@ export function startSea(host: SeaHost): Sea {
   /** Points round a middle from angle a0 through `sweep` radians, `n` steps. */
   const arcOf = (x: number, z: number, r: number, a0: number, sweep: number, n: number): [number, number][] =>
     Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(a0 + (sweep * i) / n) * r, z + Math.sin(a0 + (sweep * i) / n) * r] as [number, number]);
-  /** The reticle where her aim lands, drawn through the eye in use; hidden with no gun, or on a phone (a tap fires where it taps). */
+  /** The reticle where her aim lands, drawn through the eye in use; hidden with no gun, or on a phone while Fire is not held (Look 04). */
   const drawAim = (eye: EyePose | null, on: boolean, dt = 0): void => {
     reticle.t += dt;
-    const g = on && eye && !touch ? contentOf(empire, gun) : null;
-    const want = g && eye ? aimTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null;
+    const g = on && eye && (!touch || thumbs?.aiming) ? contentOf(empire, gun) : null;
+    const want = g && eye ? (touch ? touchAim(eye, false) : aimTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null;
     const a = g && want ? g.aim(want) : null;
     const hide = (): void => {
       aimSvg.style.display = 'none';
@@ -1311,7 +1367,35 @@ export function startSea(host: SeaHost): Sea {
   window.addEventListener('keydown', onKey);
   // (Sea 29) At the helm with a mortar fitted. (Fighting 23: C chooses guns or the mortar, and a click fires the one
   // chosen; the right click and R no longer fire it.)
-  const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && !touch && (contentOf(empire, mortarRules)?.armed() ?? false);
+  const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && (contentOf(empire, mortarRules)?.armed() ?? false);
+  const changeWeapon = (): void => void (weapon = weapon === 'mortar' ? 'guns' : 'mortar');
+  // (Look 04) A phone's thumbs: Fire, the other weapon, and what is in reach (./touch).
+  if (touch)
+    thumbs = mountHelmTouch(host.parent, {
+      fire() {
+        const eye = view.getEyeCamera();
+        if (!eye) return false;
+        const mortar = weapon === 'mortar' && mortarHere();
+        const at = touchAim(eye, mortar);
+        if (!at) return false;
+        if (mortar) return contentOf(empire, mortarRules)?.fire(at) ?? false;
+        const fired = contentOf(empire, gun)?.fireAt(at) ?? false;
+        if (fired) aimFired = true;
+        return fired;
+      },
+      weapon: () => void (mortarHere() && changeWeapon()),
+      act: () => void (contentOf(empire, krakenRules)?.canSpear ? contentOf(empire, krakenRules)?.throwSpear() : doOffer(ringedNow())),
+    });
+  /** (Look 04) What an act costs, for the context button. */
+  const priceOfOffer = (o: Offer): number | null =>
+    o.act.name === 'relight' ? priceOf({ empire }, o.target.id) : o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : null;
+  const touchAct = (cur: Offer | null): TouchAct | null => {
+    const k = contentOf(empire, krakenRules);
+    if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };
+    if (!cur) return null;
+    const price = priceOfOffer(cur);
+    return { name: cur.act.name, can: cur.act.can(actWorld, cur.target) && (price === null || empire.gold >= price), ...(price ? { price: num(price) } : {}) };
+  };
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Fighting 23) F at the helm throws a kraken spear while a kraken is up and she carries one.
     if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm) {
@@ -1321,7 +1405,7 @@ export function startSea(host: SeaHost): Sea {
     }
     if (e.code !== 'KeyC' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
     e.preventDefault();
-    weapon = weapon === 'mortar' ? 'guns' : 'mortar';
+    changeWeapon();
     passing.say({ key: 'weapon', text: mortarLines.line(weapon === 'mortar' ? 'mortar.chosen' : 'mortar.guns'), life: 2 });
     return true;
   };
@@ -1348,7 +1432,12 @@ export function startSea(host: SeaHost): Sea {
       hide(wonderTag, true);
       return;
     }
-    if (wonderTagFor !== at.name) tagWords(wonderTag, '', (wonderTagFor = at.name));
+    // (Look 04) On a phone the spyglass alone: a tap shows the wonder, its name held up over it.
+    if (wonderTagFor !== at.name) {
+      wonderTagFor = at.name;
+      tagWords(wonderTag, touch ? touchPicture('place') : '', touch ? '' : at.name);
+      wonderTag.setAttribute('aria-label', at.name);
+    }
     const [sx, sy] = view.worldToScreen([at.x, at.top + 2, at.z]);
     const W0 = view.canvas.clientWidth, H0 = view.canvas.clientHeight;
     hide(wonderTag, false);
@@ -1428,7 +1517,8 @@ export function startSea(host: SeaHost): Sea {
           if (keysSaid.under >= KEYS.seconds) keysSaid.done = true;
         } else if (keysSaid.seen) keysSaid.done = true;
       }
-      const keys = steering && !keysSaid.done && !host.jobs.frame.gliding;
+      // (Look 04: on a phone no line: her first helm shows the stick as a picture, ./touch/controls.ts.)
+      const keys = !touch && steering && !keysSaid.done && !host.jobs.frame.gliding;
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
@@ -1452,7 +1542,7 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 30) Rough water takes a share of it too.
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
-      (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft));
+      (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
       if (leaveSoon) {
         leaveSoon = false;
         if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
@@ -1664,14 +1754,25 @@ export function startSea(host: SeaHost): Sea {
         // kept till it is 90° off it or out of reach; the nearest such.
         const off = (f: ActTarget): number => Math.abs(((((headingOf(f.x - b.x, f.z - b.z) - helmEye.yaw) % 360) + 540) % 360) - 180);
         const inReachOf = (f: ActTarget): boolean => Math.hypot(f.x - b.x, f.z - b.z) <= f.reach;
-        const kept = foes.find((f) => f.id === fightOn && inReachOf(f) && off(f) < 90);
-        const on = kept ?? foes.filter((f) => inReachOf(f) && off(f) < 60).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0] ?? null;
+        // (Look 04) A phone: the help's foe (tapped, or the nearest as Fire is held) leads.
+        if (touch) {
+          helpFoes = foes;
+          lead.step(dt, foes);
+          if (helpAsked !== null && !foes.some((f) => f.id === helpAsked && Math.hypot(f.x - b.x, f.z - b.z) <= f.reach + HELP.slack)) helpAsked = null;
+          helpOn = helpFoe(foes, b, helpAsked, thumbs?.aiming ? helpOn : null);
+          if (thumbs?.aiming && helpOn !== null) fightOn = helpOn;
+        }
+        const kept = foes.find((f) => f.id === fightOn && inReachOf(f) && (off(f) < 90 || !!thumbs?.aiming));
+        const on = kept ?? foes.filter((f) => inReachOf(f) && off(f) < (thumbs?.aiming ? 181 : 60)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0] ?? null;
         fightOn = on?.id ?? null;
         fightSecond = on ? secondOf(dt, b, foes, on.id, fightSecond) : { id: null, quiet: 0 };
         const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
         fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
+        show.fighting = on !== null || foes.some((f) => Math.hypot(f.x - b.x, f.z - b.z) < (f.firing || f.long !== undefined ? f.reach * 2.5 : f.reach));
         // (Fighting 10d) With a mouse the view is the mouse's alone: the fight view opens round her and the foe on a phone.
-        eye = touch ? fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1) : helmEye;
+        // (Look 04) Fire held, the view never gives way to a look round: she aims.
+        const margins = touch ? touchMargins(W(), H()) : undefined;
+        eye = touch ? fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1 && !thumbs?.aiming, margins) : helmEye;
         if (eye !== helmEye) view.setEyeCamera(eye);
         // A foe firing at her that the view does not show: a mark at the screen's edge points to the nearest.
         let mark: { id: string; d: number; at: { x: number; y: number; turn: number } } | null = null;
@@ -1679,7 +1780,7 @@ export function startSea(host: SeaHost): Sea {
           if (!f.firing) continue;
           const d = Math.hypot(f.x - b.x, f.z - b.z);
           if (mark && d >= mark.d) continue;
-          const at = edgeOf(eye, [f.x, SEA_Y + 0.6, f.z], W(), H());
+          const at = edgeOf(eye, [f.x, SEA_Y + 0.6, f.z], W(), H(), margins?.mark);
           if (at) mark = { id: f.id, d, at };
         }
         fightFiring = foes.filter((f) => f.firing).map((f) => f.id);
@@ -1688,6 +1789,7 @@ export function startSea(host: SeaHost): Sea {
         hide(edgeMark, !fightMark);
       } else {
         fight.reset();
+        show.fighting = false;
         fightOn = null;
         fightHer = null;
         fightHeld = [];
@@ -1711,11 +1813,11 @@ export function startSea(host: SeaHost): Sea {
           void ringSvg.getBoundingClientRect();
           ringSvg.classList.add('lc-sea-ring-on');
         }
-        setWord(cur.act.word(actWorld, cur.target), can);
+        if (!touch) setWord(cur.act.word(actWorld, cur.target), can);
         const top = findTop(view.stage, cur.target.id) ?? { x: cur.target.x, y: Math.max(groundAt(cur.target.x, cur.target.z), SEA_Y) + 1.4, z: cur.target.z };
         const sp = eyeToScreen(top, eye);
-        // (Kept on the screen: under the top's bar, inside the sides.)
-        if (sp) {
+        // (Kept on the screen: under the top's bar, inside the sides. Look 04: a phone's word is its button's.)
+        if (sp && !touch) {
           if (wordB.el.hidden) {
             hide(wordB.el, false);
             wordB.el.classList.remove('lc-act-in');
@@ -1733,14 +1835,25 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 23) One weapon's circle at a time: her guns', or the mortar's when chosen (and still fitted).
       if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
       drawAim(eye, helming && !!voyage.helm && weapon === 'guns', dt);
-      mortarAim.draw(eye, helming && !!voyage.helm && !touch && weapon === 'mortar', eye && helming ? mortarTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null, dt);
+      mortarAim.draw(eye, helming && !!voyage.helm && (!touch || !!thumbs?.aiming) && weapon === 'mortar', eye && helming ? (touch ? touchAim(eye, true) : mortarTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null, dt);
+      // (Look 04) A phone's thumbs: what they hold now.
+      if (thumbs) {
+        const on = helming && !!voyage.helm && !host.jobs.frame.gliding && helm.showing() === null;
+        const both = on && mortarHere();
+        const p = on && eye ? touchAim(eye, weapon === 'mortar') : null;
+        const g = p && weapon === 'guns' ? contentOf(empire, gun) : null, a = g && p ? g.aim(p) : null;
+        const kind = a?.gun ? g?.kinds.find((q) => q.name === a.gun) : undefined;
+        const armed = weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
+        const loaded = weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
+        thumbs.step({ on, weapon: armed ? weapon : both ? 'mortar' : null, loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1 });
+      }
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
       hide(cross, !cc);
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
-      passing.step(dt, passBottom + (keysUp ? keysLine.offsetHeight + 8 : 0) + (frameHint && !frameHint.hidden ? frameHint.offsetHeight + 8 : 0));
+      passing.step(dt, passBottom() + (keysUp ? keysLine.offsetHeight + 8 : 0) + (frameHint && !frameHint.hidden ? frameHint.offsetHeight + 8 : 0));
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;
@@ -1806,6 +1919,7 @@ export function startSea(host: SeaHost): Sea {
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
         look: { yaw: helm.debug().look.yaw, tilt: helm.debug().look.tilt, mouse: host.jobs.frame.mouse },
         aim: aimDrawn ? { ...aimDrawn } : null,
+        touch: thumbs ? { aiming: thumbs.aiming, foe: helpOn, weapon } : null,
         foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading })),
         falls: {
           hers: (contentOf(empire, gun)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),
@@ -1825,6 +1939,7 @@ export function startSea(host: SeaHost): Sea {
       offFound();
       offRelit();
       chart.dispose();
+      thumbs?.dispose();
       wonderTag.remove();
       setWheelAct(view.stage, null);
       offMistTap();

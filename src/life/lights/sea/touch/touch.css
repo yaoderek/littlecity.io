@@ -1,0 +1,191 @@
+/* (Look 04) The helm under two thumbs (./controls.ts): paper discs with the cards' ink line and shadow, the Fire button
+   the biggest, everything on the right within a thumb's reach of the corner. Made on a coarse pointer only. */
+.lc-helm-touch {
+  --ht-right: calc(18px + env(safe-area-inset-right));
+  --ht-bottom: calc(18px + env(safe-area-inset-bottom));
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  font-family: var(--lc-font);
+  color: var(--lc-ink);
+}
+.lc-helm-touch[hidden], .lc-helm-touch [hidden] { display: none; }
+.lc-ht-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1.8px solid var(--lc-ink);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lc-card) 92%, transparent);
+  box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 120ms ease-out, background-color 120ms ease-out;
+}
+.lc-ht-btn svg { display: block; overflow: visible; pointer-events: none; }
+.lc-ht-btn.lc-ht-held { background: var(--lc-pick); }
+
+/* Fire: 88 px, its ring the loading. */
+.lc-ht-fire {
+  right: var(--ht-right);
+  bottom: var(--ht-bottom);
+  width: 88px;
+  height: 88px;
+}
+.lc-ht-face { display: block; width: 52px; height: 52px; }
+.lc-ht-face svg { width: 100%; height: 100%; }
+.lc-ht-ring {
+  position: absolute;
+  inset: -1.8px;
+  width: calc(100% + 3.6px);
+  height: calc(100% + 3.6px);
+  rotate: -90deg;
+}
+.lc-ht-ring circle { fill: none; }
+.lc-ht-ring-under { stroke: color-mix(in srgb, var(--lc-ink) 16%, transparent); stroke-width: 6; }
+.lc-ht-ring-load { stroke: #e0963a; stroke-width: 6; }
+.lc-ht-fire.lc-ht-loading { scale: 0.86; }
+.lc-ht-fire.lc-ht-loading .lc-ht-face { opacity: 0.45; }
+.lc-ht-fire.lc-ht-held { scale: 1.08; }
+.lc-ht-fire.lc-ht-ready { animation: lc-ht-swell 0.5s cubic-bezier(0.34, 1.7, 0.5, 1); }
+@keyframes lc-ht-swell {
+  0% { scale: 0.86; }
+  45% { scale: 1.16; background: var(--lc-pick); }
+  100% { scale: 1; }
+}
+.lc-ht-fire.lc-ht-shot { animation: lc-ht-shot 0.22s ease-out; }
+@keyframes lc-ht-shot {
+  0% { scale: 1.08; }
+  40% { scale: 0.78; }
+  100% { scale: 0.86; }
+}
+.lc-ht-no { animation: lc-ht-no 0.36s ease-in-out; }
+@keyframes lc-ht-no {
+  0%, 100% { translate: 0; }
+  25% { translate: -5px; }
+  75% { translate: 5px; }
+}
+
+/* Her other weapon, over Fire. */
+.lc-ht-weapon {
+  right: calc(var(--ht-right) + 18px);
+  bottom: calc(var(--ht-bottom) + 100px);
+  width: 52px;
+  height: 52px;
+}
+.lc-ht-weapon svg { width: 32px; height: 32px; }
+
+/* What is in reach: beside Fire, its one word (and its price) under the picture. */
+.lc-ht-act {
+  right: calc(var(--ht-right) + 104px);
+  bottom: calc(var(--ht-bottom) + 6px);
+  width: 76px;
+  height: 76px;
+  background: var(--lc-pick);
+}
+/* (No gun aboard: it stands where the thumb is.) */
+.lc-ht-act:has(~ .lc-ht-fire[hidden]) { right: calc(var(--ht-right) + 4px); }
+.lc-ht-act svg { width: 40px; height: 40px; margin-top: -12px; }
+.lc-ht-word {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  translate: -50% 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.lc-ht-price {
+  position: absolute;
+  left: 50%;
+  top: -13px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px 2px 4px;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 11px;
+  background: var(--lc-card);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.lc-ht-price i { font-style: normal; }
+.lc-ht-act .lc-ht-price svg { width: 16px; height: 16px; margin: 0; }
+.lc-ht-count {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  min-width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 12px;
+  background: var(--lc-card);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 21px;
+  text-align: center;
+}
+.lc-ht-act.lc-ht-lacking { background: var(--lc-card); border-style: dashed; }
+.lc-ht-act.lc-ht-lacking > svg, .lc-ht-act.lc-ht-lacking .lc-ht-word { opacity: 0.5; }
+.lc-ht-act.lc-ht-lacking .lc-ht-price { color: #b8402c; }
+.lc-ht-in { animation: lc-ht-in 0.24s ease-out; }
+@keyframes lc-ht-in { from { opacity: 0; scale: 0.7; } }
+
+/* Her first helm: a pale stick where the left thumb rests, a thumb pushing it up. Gone as a thumb takes the stick. */
+.lc-ht-ghost {
+  position: absolute;
+  left: calc(34px + env(safe-area-inset-left));
+  bottom: calc(34px + env(safe-area-inset-bottom));
+  width: 104px;
+  height: 104px;
+  box-sizing: border-box;
+  border: 1.8px dashed var(--lc-ink);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lc-card) 45%, transparent);
+  opacity: 0.8;
+}
+.lc-ht-ghost i {
+  position: absolute;
+  inset: 25px;
+  border: 1.8px solid var(--lc-ink);
+  border-radius: 50%;
+  background: var(--lc-card);
+  box-shadow: 1px 2px 0 var(--lc-shadow);
+  animation: lc-ht-push 1.9s ease-in-out infinite;
+}
+@keyframes lc-ht-push {
+  0%, 18% { translate: 0; }
+  52%, 78% { translate: 0 -30px; }
+  100% { translate: 0; }
+}
+
+/* Upright: the thumb's line is higher, clear of the home bar. */
+@media (orientation: portrait) {
+  .lc-helm-touch { --ht-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .lc-ht-ghost { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-ht-btn, .lc-ht-ghost i { animation: none !important; }
+}
+
+/* The mortar's "click" under its circle is a mouse's, and the hand on the kraken's arm points without its line. */
+@media (pointer: coarse) {
+  .lc-mortar-word, [data-ui='kraken-hand'] .lc-tutor-say { display: none; }
+}
