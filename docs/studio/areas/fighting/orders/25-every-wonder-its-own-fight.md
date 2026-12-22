@@ -81,5 +81,15 @@ Mac; `perf:edit` was not run again for this part.
 fingerprint re-taken. A save from before keeps its town, pieces, gold, ships, lit lights, won places and its explored map
 (`src/world/big/save-before-cathedral.test.ts`). The other wonders of the table were gone through: none needs a change of shape.
 
-**Not done / asks.** Nobody has played it by hand yet. On a phone a pin may still pass over a caption at the top. `floating-isles-guns` shows guns that are quiet
-now: may I remove it and point its old name at `floating-isles-fight`? Next: the Drowned Cathedral.
+**After the director's look (2026-12-22).**
+- Frames. As the scene opens the world comes in piece by piece, and at each piece the fight built every isle's brackets and rock
+  again: 1.9 s of the first 13. Now each is built once, a few milliseconds a frame, before an isle falls: about 0.4 s. The
+  Colossus's legs and head the same. What is left over 25 ms is districts dressed and handed on, meshing and drawing, as in the
+  plain `cathedral` scene; in such frames the fight is about 4 to 5% of the time.
+- `colossus-ankles`: its one frame of 250 ms is the browser making its `AudioContext` 2.5 s after the page opens
+  (`src/life/sound/context.ts`), in every scene; in frames over 25 ms the fight is about 1%.
+- In a great fight (a wonder's, the kraken's, the serpent's) only the fight speaks: `wonder-fights/quiet.show.ts`, over `tag/passing.ts`.
+  The place's own name stands down, and never stands on a caption. A red pin never crosses a caption.
+- `floating-isles-guns` is gone; its name opens `floating-isles-fight`.
+
+**Not done.** Nobody has played it by hand yet. Next: the Drowned Cathedral.

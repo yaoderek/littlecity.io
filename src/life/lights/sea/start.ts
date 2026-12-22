@@ -79,7 +79,8 @@ import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
-import { mountPassing, passLine, setPassing } from '../tag/passing';
+import { hushed, mountPassing, passLine, setPassing } from '../tag/passing';
+import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
@@ -1403,9 +1404,12 @@ export function startSea(host: SeaHost): Sea {
   const wonderTag = actTag({ ui: 'sea-wonder-name', how: 'q', act: () => void helm.showWonder() });
   layer.appendChild(wonderTag);
   let wonderTagFor = '';
+  let captionEl: HTMLElement | null = null;
   const placeWonderTag = (): void => {
     const at = host.jobs.frame.active === 'helm' ? helmTarget.wonder(voyage.boat.x, voyage.boat.z) : null;
-    if (!at || helm.showing()) {
+    // (Fighting 25: in a great fight only the fight speaks; and a name never stands on the helm's caption.)
+    captionEl ??= document.querySelector<HTMLElement>('[data-ui="job-show"]');
+    if (!at || helm.showing() || inGreatFight(view.stage) || (captionEl && !captionEl.hidden)) {
       hide(wonderTag, true);
       return;
     }
@@ -1802,6 +1806,7 @@ export function startSea(host: SeaHost): Sea {
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
+      if (passing.shown().length) passing.clear((key) => hushed(view.stage, key));
       passing.step(dt, passBottom() + (keysUp ? keysLine.offsetHeight + 8 : 0) + (frameHint && !frameHint.hidden ? frameHint.offsetHeight + 8 : 0));
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;

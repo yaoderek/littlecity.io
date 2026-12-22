@@ -150,9 +150,10 @@ export default defineSystem<State>({
     st.balls = balls;
 
     // (2026-12-16) A pin or edge pointer never stands over the helm's bars and cards (the foe's health bar, hers, the
-    // Missions): it would cover their words.
+    // Missions), nor the helm's caption (Fighting 25: "Bombs! Sail out from under them"): it would cover their words.
     const lr = layer.getBoundingClientRect();
-    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]')]
+    const caption = document.querySelector<HTMLElement>('[data-ui="job-show"]');
+    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]'), ...(caption ? [caption] : [])]
       .filter((c) => !c.hidden && c.offsetParent !== null)
       .map((c) => c.getBoundingClientRect());
     // (It stands up from its point: `tall` the pixels under a card that it needs.)

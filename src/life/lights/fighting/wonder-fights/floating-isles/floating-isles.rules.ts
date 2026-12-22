@@ -344,7 +344,7 @@ export default defineRules<IslesBag, Isles>({
     };
     ctx.claimFoes(OWNER, () => list, hurt);
     shieldWith(ctx, (x, z) => (onFoot(x, z) ? { x, y: 2, z, power: 0.05 } : null));
-    const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.includes('glider') ? 5 : 3.4, z: f.z }));
+    const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.includes('glider') ? 5 : 2.2, z: f.z }));
     claimFight(ctx, { slot: 'floating-isles', won: () => bag.won, awake, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: v.x, z: v.z, r: v.r, high: crestOf(v.r) })) });
 
     /** She can lay herself end on before the wave of an isle that comes down `signs` from now is on her. */

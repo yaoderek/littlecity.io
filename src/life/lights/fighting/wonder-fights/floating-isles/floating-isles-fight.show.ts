@@ -353,10 +353,13 @@ export default defineSystem<State>({
     const near = her && api.there && Math.hypot(her.x - MIDDLE.x, her.z - MIDDLE.z) < NEAR;
     if (!near || (k.phase === 'won' && !st.jumped.length) || (k.phase === 'asleep' && !k.down.length)) {
       claimFlesh(st.stage, null, null, 'floating-isles');
+      // (Before she is there: what an isle's fall takes is built as she comes, one thing a frame.)
+      if (near && k.phase === 'asleep') st.moved.ready();
       return hideAll(st);
     }
     const t = signals.time.seconds;
     st.shown = true;
+    if (k.phase !== 'won') st.moved.ready();
     drawIsles(st, k, t);
     drawGliders(st, k, dt);
     drawBombs(st, k);

@@ -37,17 +37,28 @@ export function setPassing(stage: LifeStage, sink: PassSink | null): void {
   else sinks.delete(stage);
 }
 
-const hushes = new WeakMap<LifeStage, () => boolean>();
+const hushes = new WeakMap<LifeStage, Map<string, (key: string) => boolean>>();
 
-/** (Fighting 26b) While `on()` nothing passes on this stage: a line then is not said, nor kept for later (a raid at home: ../raid/raid.system.ts). Null: no hush. */
-export function hushPassing(stage: LifeStage, on: (() => boolean) | null): void {
-  if (on) hushes.set(stage, on);
-  else hushes.delete(stage);
+/**
+ * (Fighting 26b) While `on()` nothing passes on this stage: a line then is not said, nor kept for later (a raid at home:
+ * ../raid/raid.system.ts; a great fight: ../fighting/wonder-fights/quiet.show.ts, which asks by the line's key and lets
+ * the fight's own through). `who`: whose hush it is, one each. Null: no hush of theirs.
+ */
+export function hushPassing(stage: LifeStage, on: ((key: string) => boolean) | null, who = 'raid'): void {
+  let m = hushes.get(stage);
+  if (!m) hushes.set(stage, (m = new Map()));
+  if (on) m.set(who, on);
+  else m.delete(who);
+}
+/** Whether a line of this key would pass unsaid now. */
+export function hushed(stage: LifeStage, key: string): boolean {
+  for (const on of hushes.get(stage)?.values() ?? []) if (on(key)) return true;
+  return false;
 }
 
 /** Says a passing line. Returned: takes it back at once (if it still shows, and its sink can). No sink: nothing. */
 export function passLine(stage: LifeStage, l: PassLine): () => void {
-  if (hushes.get(stage)?.()) return () => {};
+  if (hushed(stage, l.key)) return () => {};
   return sinks.get(stage)?.(l) ?? (() => {});
 }
 
@@ -58,7 +69,8 @@ export interface Passing {
   step(dt: number, bottom: number): void;
   /** The lines showing now, the older first. */
   shown(): readonly { key: string; text: string }[];
-  clear(): void;
+  /** All of them gone, or (`which`) those of some keys. */
+  clear(which?: (key: string) => boolean): void;
 }
 
 export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap = 6): Passing {
@@ -122,9 +134,9 @@ export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap =
       if (waiting.length && (lines.length < PASS_MOST || lines[0]!.age >= PASS_SEEN)) api.say(waiting.shift()!);
     },
     shown: () => lines.map((q) => ({ key: q.key, text: q.text })),
-    clear() {
-      waiting.length = 0;
-      for (const q of lines.splice(0)) q.el.remove();
+    clear(which = () => true) {
+      for (let i = waiting.length - 1; i >= 0; i--) if (which(waiting[i]!.key)) waiting.splice(i, 1);
+      for (const q of lines.filter((l) => which(l.key))) drop(q);
     },
   };
   return api;

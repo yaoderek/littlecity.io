@@ -464,9 +464,8 @@ export default defineSystem<State>({
     return st;
   },
   sync(st, next) {
-    // (The town changed: what was cut from it is let go, and cut again from what it is now.)
     st.shape = next.shape;
-    bake(st);
+    for (const c of [st.head, st.legs.west, st.legs.east, st.cannons]) c?.sync(next.shape);
   },
   update(st, dt, signals) {
     const empire = empireOf(st.stage);

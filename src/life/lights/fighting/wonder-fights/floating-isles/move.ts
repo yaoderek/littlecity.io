@@ -4,15 +4,15 @@
 // the baked world and drawn isle by isle instead. What the dressing put on a moved isle goes with it (a lamp, a barrel); what
 // has a life of its own up there (sails, smoke) waits out of sight until it hangs again.
 
-import { allChunks, CHUNK, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CHUNK, chunkAt, key, keyX, keyY, keyZ, type CellKey, type Chunk } from '@/core/grid';
 import { identity, type Mat4Like } from '@/core/mat4';
 import { allGenerators, allParts } from '@/gen/discover';
 import { mergeMeshes, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage, Town } from '@/life/api';
-import type { ShapePlan } from '@/resolve/plan';
+import type { ShapePlan, Support } from '@/resolve/plan';
 import { wonderOf } from '@/world/big/wonders';
 import { setIslesMoved } from '../../../wonders/isles-moved';
-import { Cut } from '../stone';
+import { Cut, STEP } from '../stone';
 import { HUNG, isleOf, X0, X1, Z0, Z1 } from './place';
 
 /** Every cell of an isle and of its chain. */
@@ -25,17 +25,29 @@ function cellsOf(): { rock: CellKey[][]; chain: CellKey[][] } {
   return { rock, chain };
 }
 
-/** The brackets under one isle, as the town draws them. */
-function bracketsOf(shape: ShapePlan, isle: number): MeshData {
-  const supports = shape.supports.filter((s) => {
+/** The brackets under each isle, by the town. */
+function supportsOf(shape: ShapePlan): Support[][] {
+  const out: Support[][] = HUNG.map(() => []);
+  for (const s of shape.supports) {
     const x = keyX(s.carries), z = keyZ(s.carries);
-    return x >= X0 && x < X1 && z >= Z0 && z < Z1 && isleOf(x + 0.5, z + 0.5) === isle;
-  });
+    if (x >= X0 && x < X1 && z >= Z0 && z < Z1) out[isleOf(x + 0.5, z + 0.5)]!.push(s);
+  }
+  return out;
+}
+/** Drawn as the town draws them. */
+function bracketsOf(shape: ShapePlan, supports: readonly Support[]): MeshData {
   const plan = { ...shape, supports } as ShapePlan, parts = allParts(), out: MeshData[] = [];
-  for (const l of allGenerators().layers()) if (l.layer === 'supports') for (const c of allChunks()) if (overSlot(c.cx, c.cz)) out.push(l.build(c, plan, parts).mesh);
+  const over = new Set(supports.map((s) => `${Math.floor(keyX(s.carries) / CHUNK)},${Math.floor(keyZ(s.carries) / CHUNK)}`));
+  for (const l of allGenerators().layers()) if (l.layer === 'supports') for (const c of slotChunks()) if (over.has(`${c.cx},${c.cz}`)) out.push(l.build(c, plan, parts).mesh);
   return mergeMeshes(out);
 }
-const overSlot = (cx: number, cz: number): boolean => (cx + 1) * CHUNK > X0 && cx * CHUNK < X1 && (cz + 1) * CHUNK > Z0 && cz * CHUNK < Z1;
+
+/** The chunks over the slot. */
+function slotChunks(): Chunk[] {
+  const out: Chunk[] = [];
+  for (let cz = Math.floor(Z0 / CHUNK); cz * CHUNK < Z1; cz++) for (let cx = Math.floor(X0 / CHUNK); cx * CHUNK < X1; cx++) out.push(chunkAt(cx, cz));
+  return out;
+}
 
 interface Riding {
   h: InstanceHandle;
@@ -53,14 +65,30 @@ export class Isles {
   private riding: (Riding[] | null)[] = HUNG.map(() => null);
   private readonly by = HUNG.map(() => 0);
   private open = false;
+  /** What is under each isle in this town, and the mesh last built of it: a new town that left it as it was builds nothing
+   *  (the world comes in piece by piece, each piece a new town). */
+  private hung: { of: ShapePlan; by: Support[][] } | null = null;
+  private readonly brackets: ({ of: string; mesh: MeshData } | null)[] = HUNG.map(() => null);
   private readonly m = new Array<number>(16).fill(0);
 
   constructor(private readonly stage: LifeStage) {}
 
-  /** The town changed: all is let go, and cut again at the next `pose`. */
+  /** The town changed: what it left as it was stands on where it is, the rest is cut again at the next `pose`. */
   sync(town: Town): void {
-    this.release();
     this.town = town;
+    if (!this.rock.length) return;
+    const shape = town.shape;
+    // (The props are new ones: found again as the isle is next posed.)
+    for (const h of HUNG) this.alight(h.i);
+    for (const c of [...this.rock, ...this.chain]) c.sync(shape);
+    if (!this.open) return;
+    this.hung = { of: shape, by: supportsOf(shape) };
+    this.liftLayers();
+    for (const h of HUNG) {
+      if (!this.bracketsAt(shape, h.i)) continue;
+      this.under[h.i]!.release();
+      this.under[h.i] = this.stage.spawnMesh(this.brackets[h.i]!.mesh, identity());
+    }
   }
 
   /**
@@ -71,6 +99,7 @@ export class Isles {
     this.by[i] = down;
     const off = Math.abs(down) > 1e-3 || Math.abs(tilt) > 1e-4;
     if (off) this.leaning = true;
+    if (off && !this.open && !this.ready()) return;
     if (off && !this.open) this.lay();
     if (!this.open && Math.abs(shake) < 1e-3) {
       this.chain[i]?.release();
@@ -112,6 +141,28 @@ export class Isles {
   /** One is off its place this frame, if only leaning. */
   private leaning = false;
 
+  /**
+   * Builds one thing more of what moving them takes; true: all is built. Asked once a frame as the fight begins, so that no
+   * isle's fall waits for it.
+   */
+  ready(): boolean {
+    const shape = this.town?.shape;
+    if (!shape) return false;
+    if (!this.rock.length) this.cut();
+    if (this.hung?.of !== shape) this.hung = { of: shape, by: supportsOf(shape) };
+    for (const h of HUNG) if (this.bracketsAt(shape, h.i)) return false;
+    for (const c of this.rock) if (c.build(shape, STEP)) return false;
+    for (const c of this.chain) if (c.build(shape, STEP)) return false;
+    return true;
+  }
+  /** One isle's brackets built, if they are not as they were. */
+  private bracketsAt(shape: ShapePlan, i: number): boolean {
+    const under = this.hung!.by[i]!, of = JSON.stringify(under);
+    if (this.brackets[i]?.of === of) return false;
+    this.brackets[i] = { of, mesh: bracketsOf(shape, under) };
+    return true;
+  }
+
   private cut(): void {
     const { rock, chain } = cellsOf();
     this.rock = rock.map((c) => new Cut(this.stage, c));
@@ -121,14 +172,23 @@ export class Isles {
     const shape = this.town?.shape;
     if (!shape || !this.stage.liftLayer) return;
     this.open = true;
-    for (const c of allChunks()) {
-      if (!overSlot(c.cx, c.cz)) continue;
-      const h = this.stage.liftLayer('supports', c.cx, c.cz);
+    if (this.hung?.of !== shape) this.hung = { of: shape, by: supportsOf(shape) };
+    this.liftLayers();
+    this.under = HUNG.map((h) => {
+      this.bracketsAt(shape, h.i);
+      return this.stage.spawnMesh(this.brackets[h.i]!.mesh, identity());
+    });
+  }
+  /** The world's own brackets over the slot, out of sight. */
+  private liftLayers(): void {
+    for (const h of this.layers) h.release();
+    this.layers = [];
+    for (const c of slotChunks()) {
+      const h = this.stage.liftLayer?.('supports', c.cx, c.cz);
       if (!h) continue;
       h.setVisible(false);
       this.layers.push(h);
     }
-    this.under = HUNG.map((h) => this.stage.spawnMesh(bracketsOf(shape, h.i), identity()));
   }
   private shut(): void {
     this.open = false;
