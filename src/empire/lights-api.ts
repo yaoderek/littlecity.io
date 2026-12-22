@@ -19,6 +19,7 @@
 //     `mend()`, `lights()`; the events `found` and `relit`.
 //   - `setRaided()` added (later stages): safety counts from the first raid.
 
+import type { Realm } from './lights/home/realm';
 import type { CellKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -523,6 +524,8 @@ export interface Empire {
   worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks')[];
   /** (Home 18) Buys a block works' next level (its producer's key): false: at the top, no such yard, or not enough. */
   growWork(key: string): boolean;
+  /** (Home 18) Her settlements and their charters, her trade routes, the great works (src/empire/lights/home/realm.ts). */
+  readonly realm: Realm;
   /** (Home 18) The market post at her harbour. */
   market(): MarketState;
   buildMarket(): boolean;

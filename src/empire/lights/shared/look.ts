@@ -100,6 +100,9 @@ export function installLook(ctx: Ctx): void {
     const firstHouse = awakeHouses[0]?.cells[0];
     const anchor0 = landing ?? (firstHouse !== undefined ? { x: keyX(firstHouse), z: keyZ(firstHouse) } : { x: 0, z: 0 });
     ctx.homeTownsAt = [{ id: 'landing', x: anchor0.x, z: anchor0.z, flag: key(anchor0.x, 0, anchor0.z) }];
+    // (Home 18) Then her settlements: each founded by her first big building on another island (home/realm.ts).
+    ctx.realm.found(anchor0);
+    for (const t of ctx.realm.settlements()) ctx.homeTownsAt.push({ id: t.id, x: t.x, z: t.z, flag: key(t.x, 0, t.z) });
     for (const t of ctx.townList)
       if (ctx.townOf(t.id).joined && ctx.homeTownsAt.every((h) => (h.x - t.x) ** 2 + (h.z - t.z) ** 2 > FLAG_TOWN.apart ** 2))
         ctx.homeTownsAt.push({ id: `ally@${t.id}`, x: t.x, z: t.z, flag: key(t.x, 0, t.z) });
