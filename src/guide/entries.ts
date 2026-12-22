@@ -1897,6 +1897,24 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     view: FRONT,
     frame: [16, 14, 21, 18, 4],
   },
+  // (Home 18) R-K05: the Tower at the yard's end is its kiln.
+  {
+    id: 'brickworks',
+    group: 'empire',
+    name: 'Brickworks',
+    how: 'Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.',
+    proof: { role: 'brickworks' },
+    seed: 7306,
+    ground: seaSouth,
+    build(b) {
+      b.house(16, 17, { floors: 1, w: 2, d: 1, color: 1 });
+      b.path(18, 17, 19, 17);
+      b.put('tower', 20, 17);
+      b.put('tree', 15, 14);
+    },
+    view: FRONT,
+    frame: [16, 15, 21, 19, 4],
+  },
   {
     id: 'monument',
     group: 'empire',
@@ -1954,6 +1972,7 @@ export const NOT_SPECIAL: Readonly<Partial<Record<Role, string>>> = {
   'garden-wall': 'a wall variant (around a garden)',
   'curtain-wall': 'a wall variant (touching marble or a tower): shown in the castle turret and gatehouse pictures',
   'forge-chimney': 'the smithy’s tower: shown in the smithy picture',
+  'brick-kiln': 'the brickworks’ tower (Empire): shown in the brickworks picture',
 };
 
 /** The recipe as a scenario (`also` picks one of the other ways): what the proof test and the picture tool use. */

@@ -1,0 +1,32 @@
+/* The raid out of the view (Fighting 26b, ./raid-mark.ts): the helm's red pins' red and ink, a finger's size. */
+.lc-raid-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.8px solid var(--lc-ink, #3a2f2a);
+  border-radius: 50%;
+  background: #c8362f;
+  box-shadow: 1.5px 2.5px 0 var(--lc-shadow, rgba(58, 47, 42, 0.17));
+  cursor: pointer;
+  pointer-events: auto;
+}
+.lc-raid-mark[hidden] {
+  display: none;
+}
+.lc-raid-mark svg {
+  width: 24px;
+  height: 24px;
+}
+.lc-raid-mark path {
+  fill: #fff6dc;
+  stroke: #3a2e26;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}

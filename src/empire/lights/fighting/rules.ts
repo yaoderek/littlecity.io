@@ -7,7 +7,7 @@ import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR } from '../tuning';
-import { assaultRaider, chooseRaider, FIGHTING_BAG, raiderOfRaid, raidSize, readFightingBag, stolenBy, stolenFrom } from './raids';
+import { assaultRaider, chooseRaider, FIGHTING_BAG, leadOf, raiderOfRaid, raidSize, readFightingBag, stolenBy, stolenFrom } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
@@ -108,7 +108,7 @@ export function installFighting(ctx: Ctx): void {
       s.raided = true;
       ctx.restaff();
     }
-    emit('raid', { id, ...size, from: raidFrom(id), warned, landsIn: warned ? RAID.warnedLead : RAID.unwarnedLead, first, ...(friend ? { warnedBy: friend.name } : {}) });
+    emit('raid', { id, ...size, from: raidFrom(id), warned, landsIn: leadOf(ctx, warned ? RAID.warnedLead : RAID.unwarnedLead), first, ...(friend ? { warnedBy: friend.name } : {}) });
     return true;
   }
   function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }) {

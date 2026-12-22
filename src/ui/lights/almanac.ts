@@ -13,7 +13,7 @@
 //
 //   To try next  three combinations not yet found (`recipePages`), each drawn as the game draws the finished
 //                building, its name, how to make it (its Blocks where they go, the tray's picture of each kind
-//                with how many) and what it pays: Blocks, and gold once the town knows gold.
+//                with how many), what it makes from then on (Home 18: "0.24 a second"), and what finding it pays: Blocks, and gold once the town knows gold.
 //   Found        everything found, small and in colour; what is offered and not yet found in pencil.
 //
 // A tap on a drawing pencils that building's plot on the ground where it fits (the sheet stays open). A Discovery
@@ -21,6 +21,9 @@
 
 import { recipeOf } from '@/empire/lights/home/discover';
 import { discoveryPays } from '@/empire/lights/home/rules';
+import { RATE } from '@/empire/lights/home/tuning';
+import { isWork } from '@/empire/lights/home/works';
+import type { ProducerKind } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { COLLECTION } from '@/guide/collection';
 import firstShape, { shapeOfEntry, type Shape } from '@/life/lights/home/first-shape/first-shape.rules';
@@ -35,6 +38,7 @@ import { COIN } from './count';
 import logLines from './logbook.lines';
 import { discoveryName } from './names';
 import { drawBlocks, drawingUrl, kindsOf, paysOf, recipePages } from './recipes';
+import { makesHtml, makesText } from './works/works-ui';
 import { goldText } from './words';
 import './almanac.css';
 
@@ -70,6 +74,19 @@ export interface AlmanacOptions {
 }
 
 type AlmanacEmpire = Pick<Empire, 'suggestions' | 'knows' | 'teach' | 'snapshot'>;
+
+/** (Home 18) The producer an entry's building is (the bread chain's bakery is found as the mill house); null: it makes nothing. */
+export const producerOf = (entry: string): ProducerKind | null => {
+  const k = entry === 'mill-house' ? 'bakery' : entry;
+  return isWork(k) || (RATE as Readonly<Record<string, number>>)[k]! > 0 ? (k as ProducerKind) : null;
+};
+/** (Home 18) What one more of it would make in her town, as it stands now; null: nothing, or she does not know gold yet. */
+export function makesOf(e: Pick<Empire, 'knows' | 'paysNext'>, entry: string): { gold: number; blocks: number } | null {
+  const kind = shapeOfEntry(entry) ? null : producerOf(entry);
+  if (!kind || (!isWork(kind) && !e.knows('gold')) || !e.paysNext) return null;
+  const m = e.paysNext(kind);
+  return m.gold > 0 || m.blocks > 0 ? m : null;
+}
 
 /** The first shapes' own recipes: two House Blocks. */
 const SHAPES: Readonly<Record<Shape, readonly RecipePiece[]>> = {
@@ -126,11 +143,11 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   const drawing = (entry: string, w: number, h: number): HTMLElement =>
     el('img', { class: 'lc-recipe-drawing', attrs: { src: drawingUrl(entry), alt: '', width: String(w), height: String(h), decoding: 'async', draggable: 'false' } });
   const small = (entry: string, isFound: boolean): HTMLElement => {
-    const name = discoveryName(entry);
+    const name = discoveryName(entry), makes = makesOf(empire(), entry);
     return el(
       'button',
       { class: `lc-almanac-small${isFound ? '' : ' lc-almanac-unfound'}`, attrs: { type: 'button', 'data-entry': entry, 'data-found': String(isFound), title: name, 'aria-label': name }, on: { click: () => choose(entry) } },
-      [drawing(entry, 56, 42), el('span', { text: name })],
+      [drawing(entry, 56, 42), el('span', { text: name }), ...(makes ? [el('span', { class: 'lc-almanac-makes', html: makesHtml(makes), attrs: { 'aria-label': makesText(makes) } })] : [])],
     );
   };
   const fill = (): void => {
@@ -139,7 +156,7 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     const p = recipePages(e, have);
     const tries = p.next.filter((x) => !p.found.includes(x)).slice(0, 3);
     const not = p.offered.filter((x) => !p.found.includes(x) && !tries.includes(x));
-    const key = `${tries.join(',')}|${p.found.join(',')}|${not.join(',')}|${e.knows('gold')}`;
+    const key = `${tries.join(',')}|${p.found.join(',')}|${not.join(',')}|${e.knows('gold')}|${[...tries, ...p.found, ...not].map((x) => makesOf(e, x)).map((m) => (m ? makesText(m) : '')).join()}`;
     o.tries?.(tries);
     if (key === drawn) return;
     drawn = key;
@@ -152,9 +169,11 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
         tries.map((entry) => {
           const pieces = piecesOf(entry);
           const pay = triesPay(e, entry, have, p.made);
+          const makes = makesOf(e, entry);
           return el('button', { class: 'lc-recipe-try', attrs: { type: 'button', 'data-entry': entry }, on: { click: () => choose(entry) } }, [
             drawing(entry, 112, 84),
             el('b', { text: discoveryName(entry) }),
+            ...(makes ? [el('span', { class: 'lc-almanac-makes', html: makesHtml(makes) })] : []),
             el('span', { class: 'lc-recipe-make', html: drawBlocks(pieces, true) }),
             el(
               'span',

@@ -81,3 +81,42 @@ Merged as `1505281e`. Raids look good on seed 7; these remain, in this order.
 5. **`solid-check`:** 106 of 172 fleet orders arrive among the test's own piers. Say whether a player meets it; fix it if so.
 Then one honest look at the first raid of an ordinary game: with nothing but one gun or none, what does it cost her? It should
 sting and be mendable within about two minutes, never undo a town. Say the numbers; do not retune beyond that first raid.
+
+## Result, 26b (2026-12-22)
+
+1. **Longships and moored ships.** The raid was planned without being told of any ship but the other longships. It now
+   keeps clear of every hull at her shore (her fleet, her first boat, the trader, her town's two fishing boats) with 0.8 of
+   a column for the oars, where it beaches and on its way in (`raid/moored.ts`). In `raid-red` the three longships beach
+   either side of the trader, touching nobody. Not covered: a ship that comes in after the bell.
+2. **A raid out of view.** (a) The scene looked for the beach on the whole map, found another island in her light 70
+   columns off, and opened there; seed 7 is also what no seed means. It now asks as the raid asks. `raid` and `raid-red`
+   open on the beach, the sails 1 s in and the first keel at 19 s (a lead only a scene can ask for: a raid of the game
+   keeps its 60 s). `raid-big` looks at the right beach too; its lead is as it was.
+   (b) From the bell to the end a red round marker stands at the screen's edge with an arrow to the raiders, clear of the
+   cards; a click or a tap takes the view there, and at the helm it leaves the helm first. The view never moves by itself.
+   The sails are marked off their beach on the map and on the helm's chart. The marker has no new words (its label is "Go
+   there", already in nine languages).
+3. **Only the raid speaks.** Between the raid's own lines the guide's note is put away, and passing lines are not said in
+   the town's view (a whale was told of over the sails). At the helm they still are. The trader's Trade bubble stays: it
+   can be clicked.
+4. **River barges.** The rule and the barge read the sea search by the map's columns. Now by its own box: a dock on a river
+   has its barge on the wide map. Free's map is that box, so nothing there changes.
+5. **`solid-check`.** No player meets it. The failing orders are `fleet.sailTo`, which only this check gives (no order has
+   been clicked since order 11). Played instead: her first boat sailed to the same marks through the same piers, three cogs
+   following, on `goods`, `voyage`, seeds 7 and 12: none went through a pier, 68 of 72 ended within 16 columns of her and
+   the other four within 19, still following. Replaced since (the director's yes): the check now
+   sails this following on those four places, each cog within 20 columns of her and following still, 72 of 72.
+
+**The first raid of an ordinary game** (the scenes' town of 28 people, about 310 gold and 12 Blocks, seeds 1, 3, 7, 12):
+
+| | no gun | one Cannon, nobody at it |
+|---|---|---|
+| Burnt | 1 house (4 squares) | nothing in 34% to 47% of raids, else the same house |
+| Gold taken | 0 (the first raid never goes for it) | 0 |
+| People out until mended | 2 of 28 | 2, when it burns |
+| Income lost | none (a house earns nothing itself) | none |
+| Mend | 2 Blocks, or 26 gold: 12 to 23 s of income | the same |
+
+It never undoes a town, and she can pay for it at once from what she holds. The sting is the sight of it and two people by
+a fire, not the price; it is on the light side. Not retuned. These are from the rules' plan and price; the time the builders
+then take was not measured.

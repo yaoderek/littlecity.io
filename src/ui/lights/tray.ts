@@ -22,7 +22,7 @@
 
 import { t } from '@/i18n';
 import { el } from '../dom';
-import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
+import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, isWorkItem, WORK_IDS, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
 import { blockIcon } from './block-icon';
@@ -60,6 +60,9 @@ export interface LightsTray extends TrayOptions {
   /** What is on it (tests, the console). */
   debug(): { blocks: string; prices: Record<string, string>; tag: boolean };
 }
+
+/** (Home 18) The Blocks a works takes, laid whole: its house, and a brickworks' kiln. */
+export const WORK_BLOCKS = { sawpit: 1, quarry: 1, brickworks: 2 } as const;
 
 /** (Slice 04c) The block kinds' rules (none in a fake's empire: every kind shows, as before). */
 const kindsOf = (e: Empire): BlockKinds | null => {
@@ -191,6 +194,17 @@ export function createLightsTray(
       button.classList.toggle('lc-price-short', empire().gold < dockGold);
       return;
     }
+    // (Home 18) A works' tile: what its Blocks cost, laid whole (./works/stamp.ts).
+    if (isWorkItem(id)) {
+      const n = WORK_BLOCKS[id];
+      if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
+      const html = `${BLOCK}<span>${n}</span>`;
+      if (pill.innerHTML !== html) pill.innerHTML = html;
+      pill.dataset.in = 'blocks';
+      button.classList.add('lc-priced');
+      button.classList.toggle('lc-price-short', empire().blocks < n);
+      return;
+    }
     if (offer === null) {
       button.classList.remove('lc-priced');
       // (Fighting 03b) Mend is greyed while raiders are here, as a tool she cannot afford is.
@@ -214,6 +228,7 @@ export function createLightsTray(
    */
   const listed = (id: ItemId): boolean => {
     const e = empire();
+    if (isWorkItem(id)) return e.worksOffered?.().includes(id) ?? false;
     if (!onTray(id, e.specials(), e.chapter)) return false;
     // (Slice 04c) A block kind waits for the Almanac (block-kinds.rules.ts): House and Dock from the start.
     if (!kindShown(e, id)) return false;
@@ -224,11 +239,11 @@ export function createLightsTray(
     const offer = e.specials().find((s) => s.piece === id);
     return e.knows('buying') || e.chapter >= 3 || (!!offer && (offer.held > 0 || e.gold >= offer.price));
   };
-  const firstSpecial = (): ItemId | null => EMPIRE_SPECIALS.find((id) => listed(id)) ?? null;
+  const firstSpecial = (): ItemId | null => [...WORK_IDS, ...EMPIRE_SPECIALS].find((id) => listed(id)) ?? null;
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
-  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${EMPIRE_SPECIALS.filter((id) => listed(id)).join(',')}|${kindsNow(empire()).join(',')}`;
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${[...WORK_IDS, ...EMPIRE_SPECIALS].filter((id) => listed(id)).join(',')}|${kindsNow(empire()).join(',')}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;

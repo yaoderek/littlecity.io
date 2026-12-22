@@ -19,6 +19,9 @@
 // that goes nowhere is not made by accident, and the woods or the rock face beside it says what work it is.
 // The same grammar for both, so learning one teaches the other.
 //
+// (Home 18) With a TOWER of one or two storeys beside the yard, not touching the house (that is a smithy), it is a
+// BRICKWORKS wherever it stands: the tower is its kiln. The Tower is the deliberate act, so it wins over the other two.
+//
 // EMPIRE ONLY: a yard is a work yard only in an Empire's world, known by its map (inEmpire below): wider than
 // the island every Free build town stands on. No piece need stand for it (Slice 03e: the Flag that once gated
 // it is gone). Free build only ever opens the 48 island, so no Free build town ever has a sawpit or a quarry,
@@ -41,7 +44,7 @@ export const YARD_MIN = 2, YARD_MAX = 4;
 export const HOUSE_FOOTPRINT = 4, HOUSE_STOREYS = 2;
 
 export interface WorkYard {
-  kind: 'sawpit' | 'quarry';
+  kind: 'sawpit' | 'quarry' | 'brickworks';
   house: StructureId;
   yard: StructureId;
   cells: readonly CellKey[];
@@ -50,6 +53,8 @@ export interface WorkYard {
   dir: Dir4;
   /** A quarry: the yard cell under the rock, the way to the rock, how many levels it stands over the yard. */
   face?: { cell: CellKey; dir: Dir4; rise: number };
+  /** A brickworks: its kiln (a tower), the yard cell beside it and the way to it. */
+  kiln?: { tower: StructureId; cell: CellKey; dir: Dir4 };
 }
 
 /**
@@ -118,6 +123,25 @@ function smallHouse(ctx: RuleContext, s: Structure): boolean {
   return true;
 }
 
+/** The tower at the end of the yard's line that is its kiln: one or two storeys, on the ground, no role yet, not touching the house. */
+function kilnOf(ctx: RuleContext, yard: readonly CellKey[], house: Structure): WorkYard['kiln'] | null {
+  const f = ctx.facts;
+  const inYard = new Set(yard);
+  for (const c of yard)
+    for (const d of [0, 1, 2, 3] as Dir4[]) {
+      // Two squares of yard in a line with it: the drying rows and the bench lie on them.
+      if (!inYard.has(neighbor(c, ((d + 2) & 3) as Dir4))) continue;
+      const n = neighbor(c, d);
+      const id = n === NO_CELL ? undefined : f.structureAt.get(n);
+      const t = id === undefined ? undefined : f.structures.get(id);
+      if (!t || t.kind !== 'tower' || !onGround(f, n) || ctx.plan.roles.has(t.id)) continue;
+      const i = structureInfo(f).get(t.id);
+      if (!i || i.storeys > 2 || i.footprint > 1 || i.touches.some((x) => x.id === house.id && x.sides.length > 0)) continue;
+      return { tower: t.id, cell: c, dir: d };
+    }
+  return null;
+}
+
 /** Is a path region a yard: 2–4 bare squares on the ground, no plaza beside it? */
 function yardShape(f: Facts, s: Structure): boolean {
   if (s.kind !== 'path' || s.cells.length < YARD_MIN || s.cells.length > YARD_MAX) return false;
@@ -138,7 +162,7 @@ function yardShape(f: Facts, s: Structure): boolean {
  * a quarry's, is passed over). Empty outside an Empire's world. Each yard serves one house (the
  * lowest id touching it) and each house one yard.
  */
-export function workYards(ctx: RuleContext, kind: 'sawpit' | 'quarry'): WorkYard[] {
+export function workYards(ctx: RuleContext, kind: 'sawpit' | 'quarry' | 'brickworks'): WorkYard[] {
   const f = ctx.facts;
   if (!inEmpire()) return [];
   const out: WorkYard[] = [];
@@ -159,6 +183,14 @@ export function workYards(ctx: RuleContext, kind: 'sawpit' | 'quarry'): WorkYard
     if (!house || !smallHouse(ctx, house)) continue;
     const length = lengthOf(s.cells);
     if (!length) continue;
+    if (kind === 'brickworks') {
+      const kiln = kilnOf(ctx, s.cells, house);
+      if (!kiln) continue;
+      used.add(house.id);
+      // The yard's work runs straight to the kiln.
+      out.push({ kind, house: house.id, yard: s.id, cells: s.cells, at: neighbor(kiln.cell, ((kiln.dir + 2) & 3) as Dir4), dir: kiln.dir, kiln });
+      continue;
+    }
     const face = faceOf(f, s.cells);
     if (kind === 'quarry') {
       if (!face) continue;

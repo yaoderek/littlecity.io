@@ -16,12 +16,15 @@ export type MischiefToolId = 'torch' | 'bomb' | 'nuke' | 'raid' | 'mallet' | 'ha
 export type ToolId = 'change' | 'paint' | 'erase' | MischiefToolId;
 /** Shaping the land (design section 6): the Land group at the start of the Nature drawer. */
 export type LandId = 'raise' | 'dig' | 'level';
-export type ItemId = PieceId | ToolId | LandId;
+/** (Home 18) Empire's block works, each laid whole by one click (./lights/works/stamp.ts). */
+export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks';
+export type ItemId = PieceId | ToolId | LandId | WorkItemId;
 export type DrawerId = 'build' | 'ground' | 'nature' | 'tools' | 'mischief';
 
 export const TOOL_IDS: readonly ToolId[] = ['change', 'paint', 'erase'];
 export const MISCHIEF_TOOL_IDS: readonly MischiefToolId[] = ['torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'];
 export const LAND_IDS: readonly LandId[] = ['raise', 'dig', 'level'];
+export const WORK_IDS: readonly WorkItemId[] = ['sawpit', 'quarry', 'brickworks'];
 
 export interface TrayItem {
   id: ItemId;
@@ -107,6 +110,12 @@ const toolInfo = (): Record<ToolId, { label: string; hint: string }> => ({
   hand: { label: t('Hand'), hint: t('Pick up a person, an animal or a boat and throw it: press on it, drag, let go') },
 });
 
+const workInfo = (): Record<WorkItemId, { label: string; hint: string }> => ({
+  sawpit: { label: t('Sawpit'), hint: t('Sawpit') },
+  quarry: { label: t('Quarry'), hint: t('Quarry') },
+  brickworks: { label: t('Brickworks'), hint: t('Brickworks') },
+});
+
 export const drawerLabels = (): Record<DrawerId, string> => ({ build: t('Build'), ground: t('Ground'), nature: t('Nature'), tools: t('Tools'), mischief: t('Mischief') });
 export const DRAWER_IDS: readonly DrawerId[] = ['build', 'ground', 'nature', 'tools', 'mischief'];
 
@@ -127,6 +136,9 @@ export function isMischiefTool(id: ItemId): id is MischiefToolId {
 export function isLandTool(id: ItemId): id is LandId {
   return id === 'raise' || id === 'dig' || id === 'level';
 }
+export function isWorkItem(id: ItemId): id is WorkItemId {
+  return (WORK_IDS as readonly string[]).includes(id);
+}
 export function isFloorPiece(id: ItemId): id is FloorKind {
   return (FLOOR_KINDS as readonly string[]).includes(id);
 }
@@ -143,6 +155,7 @@ export function trayItem(id: ItemId, empire = false): TrayItem {
   if (empire && (EMPIRE_TOOL_IDS as readonly string[]).includes(id)) return { id, drawer: 'tools', ...toolInfo()[id as ToolId], ...(id === 'nuke' ? { label: t('Big One'), hint: t('The Big One: a mushroom cloud and a crater') } : {}) };
   if (isToolId(id)) return { id, drawer: isMischiefTool(id) ? 'mischief' : 'tools', ...toolInfo()[id] };
   if (isLandTool(id)) return { id, drawer: 'nature', ...landInfo()[id], ...(id === 'raise' ? { group: 'land' as const } : {}) };
+  if (isWorkItem(id)) return { id, drawer: 'build', ...workInfo()[id] };
   const info = pieceInfo(empire)[id];
   return { id, label: info?.label ?? titleCase(id), hint: info?.hint ?? titleCase(id), drawer: info?.drawer ?? 'build' };
 }
@@ -158,12 +171,16 @@ export function drawerItems(drawer: DrawerId, empire = false): TrayItem[] {
 
 function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
   const info = pieceInfo(empire);
-  return allPieceIds(empire)
+  const works = empire && drawer === 'build' ? WORK_IDS.map((id) => trayItem(id, true)) : [];
+  const list = allPieceIds(empire)
     .filter((id) => !empire || !NOT_ON_EMPIRE_TRAY.has(id))
     .map((id, index) => ({ item: trayItem(id, empire), order: info[id]?.order ?? 100 + index }))
     .filter(({ item }) => item.drawer === drawer)
     .sort((a, b) => a.order - b.order)
     .map(({ item }) => item);
+  // (Home 18) The works at the head of what is bought, before the special pieces.
+  const at = list.findIndex((i) => (EMPIRE_SPECIALS as readonly string[]).includes(i.id));
+  return works.length ? [...list.slice(0, at), ...works, ...list.slice(at)] : list;
 }
 
 /** The drawer an item is in (`empire`: as Empire's tray has it: the Hand, Mallet, Mend and powers in Tools). */

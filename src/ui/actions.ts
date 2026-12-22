@@ -16,7 +16,7 @@ import { houseStyle } from '@/style/houses';
 import { islandOf, LAND_MAX } from '@/terrain/land';
 import { applyEdit, canApply } from '@/world/world';
 import { faceZone, type Pick } from './pick';
-import { isEdgePiece, isFloorPiece, isLandTool, isToolId, type ItemId, type LandId } from './pieces';
+import { isEdgePiece, isFloorPiece, isLandTool, isToolId, isWorkItem, type ItemId, type LandId } from './pieces';
 
 export interface ToolState {
   /** The selected tray item: a piece or a tool. */
@@ -135,6 +135,8 @@ function offGrid(pick: Pick): Plan {
 export function planUse(tool: ToolState, pick: Pick, ctx: ActionContext): Plan {
   const item = tool.item;
   if (item === 'erase') return planErase(pick, ctx);
+  // (Home 18: a works is laid whole, ./lights/works/stamp.ts, never as one piece.)
+  if (isWorkItem(item)) return nothing(pick.target);
 
   if (item === 'change' || item === 'paint') {
     if (pick.hit !== 'block') return nothing();
