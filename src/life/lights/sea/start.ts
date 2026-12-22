@@ -212,7 +212,9 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
 export function startSea(host: SeaHost): Sea {
   const { view, empire, plan } = host;
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
-  const atSeaOf = (w: World): number[] => builtOnWater(w.blocks.keys(), host.height, plan.size, w.blocks);
+  // (Home 18) And her great works (the sea fort, the dry dock, the great market), which are drawn, not blocks.
+  const atSeaOf = (w: World): number[] => [...builtOnWater(w.blocks.keys(), host.height, plan.size, w.blocks), ...(empire.realm?.stood(plan.size) ?? [])];
+  let laid = empire.realm?.laid;
   let world = host.world();
   // (Sea 14) Every other craft on the water as it is drawn now, each its rectangle (the duel's for a foe): what her
   // helm meets as a shore. A prize is the size it says (its foe's last size, then the duel's hull if it says none);
@@ -1465,8 +1467,9 @@ export function startSea(host: SeaHost): Sea {
     takeHelm,
     frame(dt) {
       const w = host.world();
-      if (w !== world) {
+      if (w !== world || empire.realm?.laid !== laid) {
         world = w;
+        laid = empire.realm?.laid;
         voyage.world(atSeaOf(w));
         layPier(w);
       }

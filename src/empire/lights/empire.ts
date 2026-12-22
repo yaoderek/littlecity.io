@@ -12,6 +12,7 @@ import { COLLECTION } from '@/guide/collection';
 import { type Empire, type EmpireDebug, type EmpireEvents, type Find, IDEAS, type Producer } from '../lights-api';
 import { HOME_BAG } from './home/ideas';
 import { fightingApi, installFighting } from './fighting/rules';
+import { installRealm } from './home/realm';
 import { homeApi, installHome } from './home/rules';
 import { installLighthouses, lighthousesApi } from './lighthouses/rules';
 import { installNeighbours, neighboursApi } from './neighbours/rules';
@@ -83,6 +84,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
   installLight(ctx);
   installLook(ctx);
   installClock(ctx);
+  ctx.realm = installRealm(ctx);
   installHome(ctx);
   installSea(ctx);
   installFighting(ctx);

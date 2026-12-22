@@ -6,7 +6,7 @@
 //        --plan plan.json [--port 5418] [--phone]
 //
 // plan.json: [{ "scene": "works", "seed": 7, "name": "works", "wait": 5000, "cam": {"zoom": 5}, "do": [["click", x, y], ["shot", "a"], …] }]
-//   do: ["click", x, y] ["move", x, y] ["key", "Escape"] ["wait", ms] ["tap", selector] ["eval", js] ["shot", name] ["cam", pose] ["look", x, y, zoom]
+//   do: ["click", x, y] ["move", x, y] ["key", "Escape"] ["wait", ms] ["tap", selector] ["eval", js] ["shot", name] ["cam", pose] ["look", x, y, zoom] ["until", js, ms]
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -70,6 +70,7 @@ try {
       else if (what === 'wait') await page.waitForTimeout(a[0]);
       else if (what === 'tap') await page.locator(a[0]).first()[phone ? 'tap' : 'click']({ timeout: 1200 }).catch((e) => errors.push(`${s.scene}: tap ${a[0]}: ${String(e).slice(0, 200)}`));
       else if (what === 'eval') console.log(JSON.stringify(await page.evaluate(a[0]).catch((e) => `eval failed ${e}`)));
+      else if (what === 'until') await page.waitForFunction(a[0], null, { timeout: a[1] ?? 60_000, polling: 100 }).catch(() => errors.push(`${s.scene}: never ${a[0]}`));
       else if (what === 'cam') await cam(a[0]);
       // The ground under a pixel comes to the middle, at a zoom.
       else if (what === 'look')

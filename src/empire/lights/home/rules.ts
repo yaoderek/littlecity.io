@@ -13,7 +13,7 @@ import type { LightMask } from '../../light';
 import { type Empire, type Gathering, type Idea, type Producer, type ProducerKind, type Ripe, type SpecialPiece } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
-import { BARN_REACH, BLOCK_EASE, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, FIRE_LEVELS, FIRST_BOAT, FIRST_SETTLERS, HANDS, JOB, PENCIL, RATE, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STALL_BREAD, STALL_SELLS, SWELL, TOWN_DAY } from '../tuning';
+import { BARN_REACH, BLOCK_EASE, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, FIRE_LEVELS, FIRST_BOAT, FIRST_SETTLERS, HANDS, JOB, PENCIL, RATE, RIPE_MIN, RIPE_SECONDS, RIPEN, SPECIAL, STALL_BREAD, STALL_SELLS, SWELL, TOWN_DAY } from '../tuning';
 import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import { offered, type OfferFacts } from './offer';
 import { ideasOf, type Ideas } from './ideas';
@@ -126,12 +126,14 @@ export function installHome(ctx: Ctx): void {
       const k = `${ctx.producerTown.get(p.key) ?? 0}|${p.kind}`, nth = before.get(k) ?? 0;
       before.set(k, nth + 1);
       const share = keeps(p.age) ? 1 : shareOf(p.kind, isWork(p.kind) ? placeOf(p, works.level[p.key] ?? 1) : nth);
-      const r = paidAt(rateOf(p.kind), share);
+      // (Home 18) Her settlement's charter: its buildings' gold, or its works' Blocks.
+      const more = ctx.realm.share(p.kind, ctx.homeTownsAt[ctx.producerTown.get(p.key) ?? 0]?.id ?? '');
+      const r = isWork(p.kind) ? 0 : paidAt(rateOf(p.kind), share * more);
       ctx.rate += r;
       const out: Producer = { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: true, share };
       if (isWork(p.kind)) {
         const level = works.level[p.key] ?? 1, good = p.good === true, price = levelPrice(p.kind, level);
-        out.work = { blocks: blocksAt(p.kind, level, good, share), level, good, next: price && { ...price, makes: blocksAt(p.kind, (level + 1) as 2 | 3, good, keeps(p.age) ? 1 : shareOf(p.kind, placeOf(p, (level + 1) as 2 | 3))) } };
+        out.work = { blocks: blocksAt(p.kind, level, good, share * more), level, good, next: price && { ...price, makes: blocksAt(p.kind, (level + 1) as 2 | 3, good, more * (keeps(p.age) ? 1 : shareOf(p.kind, placeOf(p, (level + 1) as 2 | 3)))) } };
       }
       return out;
     });
@@ -143,12 +145,12 @@ export function installHome(ctx: Ctx): void {
       ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: RATE.route, staffed: true });
     }
     // A ship of the player's on a route to a friendly town (Stage 4): its plain rate (Platform 29: not by standing).
-    for (const sh of s.ships) {
-      if (sh.state !== 'route' || sh.route === null || shore === null) continue;
+    // (Home 18) By how far she sails, nothing while she mends after a robbery (./realm.ts).
+    for (const { ship, pays, robbed } of shore === null ? [] : ctx.realm.routes()) {
       // (Fighting 23 §5) A big hold: her route's gold × GEAR_FX.hold.
-      const rate = SHIP_ROUTE.rate * holdShare(s.content.shop, String(sh.id));
+      const rate = robbed > 0 ? 0 : pays * holdShare(s.content.shop, String(ship));
       ctx.rate += rate;
-      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate, staffed: true });
+      ctx.list.push({ key: `ship@${ship}`, kind: 'route', at: shore!, rate, staffed: true });
     }
     // (World 08) A guarded place she has taken pays a steady rate, shown in her gold a second (no coin: ../places).
     for (const p of shore === null ? [] : takenOf(ctx)) {
@@ -351,7 +353,7 @@ export function installHome(ctx: Ctx): void {
   }
   /** Each block works makes its Blocks (`work.blocks` in each BLOCK_WORKS.every seconds of play), one at a time. */
   function cutTick(dt: number): boolean {
-    let changed = false;
+    let changed = ctx.realm.tick();
     // (Home 18) The post's sold count eases home a step a minute, as the bought one does (clock.ts).
     if (s.content[WORKS_BAG] !== works) s.content[WORKS_BAG] = works;
     while (works.sold > 0 && s.played - works.eased >= BLOCK_EASE) {
@@ -418,6 +420,12 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       });
     return ctx.found.filter((p) => p.kind === kind && (ctx.producerTown.get(p.key) ?? 0) === town).length;
   };
+  /** The town nearest a place (her landing's when none is given). */
+  const townAt = (at: { x: number; z: number } | null): string => {
+    let best = ctx.homeTownsAt[0]?.id ?? '', bd = Infinity;
+    if (at) for (const t of ctx.homeTownsAt) if ((t.x - at.x) ** 2 + (t.z - at.z) ** 2 < bd) [bd, best] = [(t.x - at.x) ** 2 + (t.z - at.z) ** 2, t.id];
+    return best;
+  };
   const s = ctx.s;
   const emit = ctx.emit;
   const home = homeOf.get(ctx)!;
@@ -455,10 +463,10 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     // (Home 18) The works, the falling pay, the market post (./works.ts).
     paysNext(kind, at, good = false) {
       const n = inTown(kind, at ?? null);
-      const share = shareOf(kind, n);
-      if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, share), share };
+      const share = shareOf(kind, n), more = ctx.realm.share(kind, townAt(at ?? null));
+      if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, share * more), share };
       const kinds = ctx.found.map((p) => p.kind);
-      return { gold: paidAt(plainRates([...kinds, kind])(kind), share), blocks: 0, share };
+      return { gold: paidAt(plainRates([...kinds, kind])(kind), share * more), blocks: 0, share };
     },
     standing: (kind, at) => inTown(kind, at),
     worksOffered() {
@@ -492,6 +500,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       emit('changed', null);
       return true;
     },
+    realm: ctx.realm,
     sellPrice: (n) => sellPrice(Math.max(0, Math.floor(n)), s.bought.blocks, home.works.sold),
     sellBlocks(n) {
       n = Math.floor(n);

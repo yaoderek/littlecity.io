@@ -5,6 +5,7 @@
 // An area installs its rules onto the context (`Object.assign(ctx, { restaff })`); another area calls `ctx.restaff()`.
 // Those calls between areas are the contracts the director keeps (src/empire/lights/README.md).
 
+import type { Realm } from '../home/realm';
 import type { CellKey, EdgeKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -97,6 +98,8 @@ export interface Ctx {
   contentTick(dt: number): boolean;
 
   // ── Home (home/) ──
+  /** (Home 18) Settlements and charters, routes, the great works (home/realm.ts). */
+  realm: Realm;
   awake(): number;
   restaff(): void;
   waited(key: string): number;

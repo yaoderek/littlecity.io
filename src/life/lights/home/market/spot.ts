@@ -10,6 +10,8 @@ import { islandOf } from '@/terrain/land';
 
 /** How far from the pier's head it is looked for (columns). */
 const REACH = 12;
+/** A pier farther than this from the landing's fire is another town's. */
+const HOME_REACH = 40;
 
 /** What it stands clear of: a place and how far round it. */
 export interface KeepOff {
@@ -37,10 +39,13 @@ const free = (w: World, height: ArrayLike<number>, x: number, z: number): CellKe
 };
 
 /** Its square now: `was` for as long as that is bare; null: no pier, or no bare ground by it. */
-export function postSpot(world: World, terrain: Terrain, producers: readonly Pick<Producer, 'kind' | 'at'>[], was: CellKey | null = null, off: readonly KeepOff[] = []): CellKey | null {
+export function postSpot(world: World, terrain: Terrain, producers: readonly Pick<Producer, 'kind' | 'at'>[], was: CellKey | null = null, off: readonly KeepOff[] = [], home: { x: number; z: number } | null = null): CellKey | null {
   const height = islandOf(world, terrain).height;
   if (was !== null && free(world, height, keyX(was), keyZ(was)) === was) return was;
-  const pier = producers.find((p) => p.kind === 'pier') ?? producers.find((p) => p.kind === 'quay');
+  // (Her landing's own: not the pier of a settlement over the water.)
+  const far = (p: Pick<Producer, 'at'>): number => (home ? Math.hypot(keyX(p.at) - home.x, keyZ(p.at) - home.z) : 0);
+  const own = producers.filter((p) => (p.kind === 'pier' || p.kind === 'quay') && far(p) <= HOME_REACH);
+  const pier = own.sort((a, b) => far(a) - far(b)).find((p) => p.kind === 'pier') ?? own[0];
   if (!pier) return null;
   const px = keyX(pier.at), pz = keyZ(pier.at);
   let best: CellKey | null = null, bd = Infinity;

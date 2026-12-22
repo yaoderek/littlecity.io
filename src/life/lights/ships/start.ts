@@ -143,14 +143,17 @@ export function startShips(host: ShipsHost): Ships {
   // ── the sea: what stands at the water's level, the quay ──
   let world = host.world();
   let atSea: Set<number> | null = null;
+  let laid = empire.realm?.laid;
   let quayAt: { world: World; q: Landing | null } | null = null;
   const seaBlocks = (): Set<number> => {
     const w = host.world();
-    if (atSea && w === world) return atSea;
+    if (atSea && w === world && empire.realm?.laid === laid) return atSea;
     world = w;
+    laid = empire.realm?.laid;
     quayAt = null;
     // (Sea 19) Everything built on the water, at any height: solid to the skiff, and kept off by the ways.
-    atSea = new Set(builtOnWater(w.blocks.keys(), host.height, size));
+    // (Home 18) Her great works with it.
+    atSea = new Set([...builtOnWater(w.blocks.keys(), host.height, size), ...(empire.realm?.stood(size) ?? [])]);
     return atSea;
   };
   const towns = plan.towns ?? [];
@@ -165,6 +168,31 @@ export function startShips(host: ShipsHost): Ships {
     if (quayAt && quayAt.world === world) return quayAt.q;
     quayAt = { world, q: landingFor(plan, host.height, sea, host.landClear, docks()) };
     return quayAt.q;
+  };
+
+  /** (Home 18) Off the end of a settlement's pier: the water beside its Docks with the most open water round it. */
+  const pierEnd = (id: string): { x: number; z: number } | null => {
+    const h = empire.realm?.harbours().find((x) => x.id === id);
+    if (!h) return null;
+    const sea = seaBlocks(), all = docks();
+    const open = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && host.height[x + z * size] === 0 && !sea.has(x + z * size);
+    const from = [...all].map((c) => ({ x: c % size, z: Math.floor(c / size) })).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+    if (!from) return null;
+    const seen = new Set([from.x + from.z * size]), q = [from];
+    let best: { x: number; z: number } | null = null, most = 0;
+    for (let i = 0; i < q.length && i < 80; i++)
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const x = q[i]!.x + dx, z = q[i]!.z + dz, c = x + z * size;
+        if (seen.has(c)) continue;
+        seen.add(c);
+        if (all.has(c)) q.push({ x, z });
+        else if (open(x, z)) {
+          let n = 0;
+          for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (open(x + a, z + b)) n++;
+          if (n > most) [most, best] = [n, { x: x + 0.5, z: z + 0.5 }];
+        }
+      }
+    return best;
   };
 
   // ── the skiff at the helm: her own voyage ──
@@ -240,9 +268,10 @@ export function startShips(host: ShipsHost): Ships {
   const pieceYards = pieceYardsOf();
   const show: ShipsShow = {
     director,
-    berthOf: (id) => towns.find((t) => t.id === id)?.berth ?? null,
+    berthOf: (id) => towns.find((t) => t.id === id)?.berth ?? pierEnd(id),
     quay,
     way: (from, to) => traderWay(host.height, size, seaBlocks(), from, to),
+    open: (x, z) => x >= 0 && z >= 0 && x < size && z < size && host.height[x + z * size]! <= 0,
     size,
     lit: (x, z) => host.landClear(Math.floor(x), Math.floor(z)),
     helmed: (id) => (skiff && skiff.id === id ? skiff.voyage.boat : null),
