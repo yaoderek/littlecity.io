@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { holdAudio, releaseAudio, warmAudio } from './context';
+import { holdAudio, releaseAudio, warmAudio, warmAudioAside } from './context';
 
 let made = 0;
 let closed = 0;
@@ -75,5 +75,68 @@ describe('shared audio context', () => {
     expect(a.state).toBe('running');
     releaseAudio();
     expect(closed).toBe(1);
+  });
+
+  describe('warmed aside, under the loader', () => {
+    /** Contexts made, by what they were asked for; the silent one takes the usual output when `go` is called. */
+    const withSinks = () => {
+      const log: string[] = [];
+      let go = (_ok: boolean): void => {};
+      class Sinks extends Fake {
+        constructor(private readonly o?: { sinkId: { type: string } }) {
+          super();
+          log.push(o ? 'silent' : 'real');
+        }
+        setSinkId(id: string) {
+          log.push(`output ${JSON.stringify(id)}`);
+          return new Promise<void>((yes, no) => (go = (ok) => (ok ? yes() : no(new Error('no output')))));
+        }
+        override close() {
+          log.push(this.o ? 'silent closed' : 'real closed');
+          return super.close();
+        }
+      }
+      vi.stubGlobal('AudioContext', Sinks);
+      return { log, go: (ok = true) => go(ok) };
+    };
+
+    it('the real one is made only once the silent one has the output, and is what the first holder gets', async () => {
+      const { log, go } = withSinks();
+      const done = warmAudioAside();
+      expect(log).toEqual(['silent', 'output ""']);
+      go();
+      await done;
+      expect(log).toEqual(['silent', 'output ""', 'real', 'silent closed']);
+      holdAudio();
+      expect(log.filter((x) => x === 'real')).toHaveLength(1);
+    });
+
+    it('a tap while it is warming makes the one context, and no other is made after', async () => {
+      const { log, go } = withSinks();
+      const done = warmAudioAside();
+      const a = holdAudio();
+      go();
+      await done;
+      expect(holdAudio()).toBe(a);
+      expect(log.filter((x) => x === 'real')).toHaveLength(1);
+    });
+
+    it('with no output to be had, the first holder makes it as before', async () => {
+      const { log, go } = withSinks();
+      const done = warmAudioAside();
+      go(false);
+      await done;
+      expect(log).toEqual(['silent', 'output ""', 'silent closed']);
+      holdAudio();
+      expect(log.filter((x) => x === 'real')).toHaveLength(1);
+    });
+
+    it('where a context cannot be given an output, the shared one is made at once', async () => {
+      vi.stubGlobal('AudioContext', Fake);
+      await warmAudioAside();
+      expect(made).toBe(1);
+      holdAudio();
+      expect(made).toBe(1);
+    });
   });
 });
