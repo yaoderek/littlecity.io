@@ -32,6 +32,15 @@
 // much of each worst frame and of each animation frame's task was a pause. --alloc (Tiles 5): a sampled allocation
 // profile over the window (bytes allocated by function, objects since collected included; unminified build for names).
 
+// (Platform 33) --suite: the game's scenes on the real card (it draws), at 2560 × 1440 and ×1 as Derek plays, one line a
+// scene: frame median, p95, p99, worst, frames late (over one refresh) and over 25 ms, JS a frame by part of the frame
+// (src/app/main.ts census) and by life system, the card's ms by pass (the view's profileGpu, timer queries), draw calls,
+// triangles, uploads and garbage a frame. --quality 0 (the sharpest) unless given; a frame counts as late over 20 ms (the
+// headless clock jitters round 16.7).
+//   tools/turn.sh gpu node tools/frame-stutter.mjs --suite --dist <dir> [--scenes still,pan,build,sail,turn,fight,kraken,
+//        iron,storm,survey,map] [--label base] [--cpu 4] [--dpr 2] [--shots dir] [--out file.json] [--more] [--seconds 8]
+//   (--more: the parts, systems and passes in full.)
+
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,16 +49,17 @@ import { GC_CATEGORIES, gcSummary, isGcPause, mainThreadPauses } from './lib/gc-
 import { parseArgs, ROOT } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
+const suite = Boolean(flags.suite);
 const dist = path.resolve(ROOT, String(flags.dist ?? 'dist'));
 const port = Number(flags.port ?? 5401);
-const dprs = String(flags.dpr ?? '1,2').split(',').map(Number);
+const dprs = String(flags.dpr ?? (suite ? '1' : '1,2')).split(',').map(Number);
 const scenarios = String(flags.scenarios ?? 'fly,builder,map,zoom').split(',');
-const settle = Number(flags.settle ?? 8);
+const settle = Number(flags.settle ?? (suite ? 3 : 8));
 const worstN = Number(flags.worst ?? 8);
-const W = Number(flags.width ?? 1280), H = Number(flags.height ?? 793);
+const W = Number(flags.width ?? (suite ? 2560 : 1280)), H = Number(flags.height ?? (suite ? 1440 : 793));
 const OVER = 25;
 /** No GPU here (SwiftShader): skip the rasterising so frames run at the CPU's pace (on by default; --draw to draw). */
-const noDraw = !flags.draw;
+const noDraw = !flags.draw && !suite;
 if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`no build at ${dist} (npx vite build --outDir ${dist})`);
 
 const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -232,6 +242,11 @@ function install(noDraw) {
     if (!c) return;
     c.draws = g.draws; c.tris = g.tris; c.up = g.up; c.upBytes = g.upBytes; c.tex = g.tex; c.texBytes = g.texBytes; c.read = g.read; c.sync = g.sync;
     for (const k in g) g[k] = 0;
+    if (fs.heap) {
+      const h = fs.heap();
+      c.grew = h - (fs.heapWas ?? h);
+      fs.heapWas = h;
+    }
     if (fs.on) fs.frames.push(c);
     fs.cur = null;
   };
@@ -314,7 +329,7 @@ function install(noDraw) {
     });
     fs.samples[fs.samples.length - 1].cost = performance.now() - a;
   };
-  setInterval(sample, 500);
+  if (!fs.heap) setInterval(() => fs.heap ?? sample(), 500);
   fs.sample = sample;
 }
 
@@ -406,8 +421,288 @@ const DRIVE = {
   },
 };
 
+/** (Platform 33) The suite's scenes: the address, what is done in the window (each about `seconds` long). */
+const helm = (page) =>
+  page.evaluate(() => {
+    const lc = window.__lc;
+    lc.sea?.takeHelm();
+  });
+/** The mouse swept left and right over the middle of the screen at `v` CSS pixels a second, for `ms`; a click every `click` ms. */
+async function sweep(page, ms, v, click = 0) {
+  const x0 = (W - 1200) / 2, y = H / 2, t0 = Date.now();
+  let shot = 0;
+  while (Date.now() - t0 < ms) {
+    const d = (((Date.now() - t0) / 1000) * v) % 2400;
+    await page.mouse.move(x0 + (d < 1200 ? d : 2400 - d), y + Math.sin((Date.now() - t0) / 900) * 60);
+    if (click && Date.now() - t0 > shot * click) {
+      shot++;
+      await page.mouse.down();
+      await page.mouse.up();
+    }
+    await new Promise((r) => setTimeout(r, 6));
+  }
+}
+const SUITE = {
+  still: { q: 'ready=harbour-full', run: (page, ms) => page.waitForTimeout(ms) },
+  pan: {
+    q: 'ready=harbour-full',
+    async run(page, ms) {
+      // Across and back at 700 px a second (half the window), then the wheel from close in to the widest and back.
+      await page.evaluate((ms) => {
+        const view = window.__lc.view, t0 = performance.now();
+        let last = t0;
+        const push = (t) => {
+          const dt = Math.min(0.1, (t - last) / 1000), at = t - t0;
+          last = t;
+          if (at > ms / 2) return;
+          const dir = at < ms / 4 ? -1 : 1;
+          view.pan(dir * 700 * dt, dir * 250 * dt);
+          window.requestAnimationFrame(push);
+        };
+        window.requestAnimationFrame(push);
+      }, ms);
+      await page.waitForTimeout(ms / 2 + 100);
+      await page.mouse.move(W / 2, H / 2);
+      const t0 = Date.now();
+      let i = 0;
+      while (Date.now() - t0 < ms / 2) {
+        await page.mouse.wheel(0, i < 8 ? -240 : i < 22 ? 240 : -240);
+        i++;
+        await page.waitForTimeout(ms / 2 / 30);
+      }
+    },
+  },
+  build: {
+    q: 'ready=harbour-full',
+    async run(page, ms) {
+      let built = 0;
+      for (let n = 0; n < 20; n++) {
+        const ok = await page.evaluate((n) => {
+          const lc = window.__lc;
+          const home = lc.nations?.home;
+          if (!home) return false;
+          const t = lc.terrain(), size = Math.round(Math.sqrt(t.height.length));
+          const key = (x, y, z) => (x & 63) | ((z & 63) << 6) | (y << 12) | ((x & 0xc0) << 12) | ((z & 0xc0) << 14) | ((x & 0x100) << 14) | ((z & 0x100) << 15) | ((x & 0x200) << 15) | ((z & 0x200) << 16);
+          let k = 0;
+          for (let r = 2; r < 20; r++)
+            for (let dz = -r; dz <= r; dz++)
+              for (let dx = -r; dx <= r; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+                const x = Math.round(home.x) + dx, z = Math.round(home.z) + dz, h = t.height[x + z * size];
+                if (!h || lc.world().blocks.has(key(x, h, z))) continue;
+                if (k++ < n) continue;
+                if (lc.edit({ type: 'placeBlock', cell: key(x, h, z), kind: 'house', color: 'auto', from: null })) return true;
+              }
+          return false;
+        }, n);
+        if (ok) built++;
+        await page.waitForTimeout(ms / 20);
+      }
+      return `${built} houses built`;
+    },
+  },
+  sail: {
+    q: 'ready=open-sea',
+    async run(page, ms) {
+      // At her own full speed for a third of the window, then glided on at 8 columns a second (districts coming near).
+      await page.evaluate((ms) => {
+        const lc = window.__lc;
+        lc.sea?.takeHelm();
+        const v = lc.sea.voyage, b = v.boat, a = (b.heading * Math.PI) / 180;
+        const x = b.x - Math.sin(a) * 400, z = b.z - Math.cos(a) * 400;
+        lc.sea?.sail({ id: 'suite', kind: 'shoal', x, z });
+        const t0 = performance.now();
+        let last = t0;
+        const push = (t) => {
+          const dt = Math.min(0.1, (t - last) / 1000);
+          last = t;
+          if (t - t0 > ms / 3) {
+            const tx = x - b.x, tz = z - b.z, tl = Math.hypot(tx, tz) || 1;
+            const open = (dx, dz) => [1, 2, 3, 4].every((k) => !v.solid?.(b.x + dx * k, b.z + dz * k));
+            for (const deg of [0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 130, -130]) {
+              const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+              const dx = (tx / tl) * c - (tz / tl) * s, dz = (tx / tl) * s + (tz / tl) * c;
+              if (!open(dx, dz)) continue;
+              b.x += dx * 8 * dt;
+              b.z += dz * 8 * dt;
+              b.heading = (((Math.atan2(-dx, -dz) * 180) / Math.PI) % 360 + 360) % 360;
+              break;
+            }
+          }
+          window.requestAnimationFrame(push);
+        };
+        window.requestAnimationFrame(push);
+      }, ms);
+      await page.waitForTimeout(ms);
+    },
+  },
+  turn: { q: 'ready=open-sea', before: helm, run: (page, ms) => sweep(page, ms, 700) },
+  fight: { q: 'ready=grey-patrol', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
+  kraken: { q: 'ready=kraken', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
+  iron: { q: 'ready=iron-city', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
+  storm: { q: 'ready=storm', before: helm, run: (page, ms) => sweep(page, ms, 250) },
+  survey: {
+    q: 'survey=1',
+    async run(page, ms) {
+      await page.evaluate(() => {
+        const f = window.__lc.ui.fly;
+        f.testKey('KeyW', true);
+        window.__turning = 0;
+        const turn = () => {
+          if (window.__turning < 0) return;
+          f.testLook(3, 0);
+          f.testKey('Space', (window.__turning++ >> 5) % 2 === 0);
+          window.requestAnimationFrame(turn);
+        };
+        window.requestAnimationFrame(turn);
+      });
+      await page.waitForTimeout(ms);
+      await page.evaluate(() => {
+        window.__turning = -1;
+        window.__lc.ui.fly.testKey('KeyW', false);
+        window.__lc.ui.fly.testKey('Space', false);
+      });
+    },
+  },
+  map: {
+    q: 'ready=harbour-full',
+    async run(page, ms) {
+      await page.mouse.move(W / 2, H / 2);
+      await page.keyboard.press('m');
+      await page.waitForTimeout(ms * 0.3);
+      for (const dir of [1, -1])
+        for (let i = 0; i < 8; i++) {
+          await page.mouse.wheel(0, 240 * dir);
+          await page.waitForTimeout(ms * 0.02);
+        }
+      await page.waitForTimeout(ms * 0.15);
+      await page.keyboard.press('m');
+      await page.waitForTimeout(ms * 0.2);
+    },
+  },
+};
+
+/** (Platform 33) One scene of the suite, on a fresh page: its frames, their JS by part and system, the card by pass. */
+async function runSuite(browser, name, dpr) {
+  const scene = SUITE[name];
+  if (!scene) throw new Error(`no scene ${name} (${Object.keys(SUITE).join(', ')})`);
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr });
+  await ctx.addInitScript(install, false);
+  await ctx.addInitScript(() => {
+    const f = window.__fs;
+    window.__lcCensus = {
+      part: (k, ms) => f.cur && (((f.cur.parts ??= {})[k] = (f.cur.parts[k] ?? 0) + ms)),
+      sys: (k, ms) => f.cur && (((f.cur.sys ??= {})[k] = (f.cur.sys[k] ?? 0) + ms)),
+    };
+    // The heap at each frame's end: what each frame added (a frame with a collection in it counts nothing).
+    f.heap = () => window.performance.memory?.usedJSHeapSize ?? 0;
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+  await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&quality=${flags.quality ?? 0}&${scene.q}${flags.query ? `&${flags.query}` : ''}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__fs.done > 0 && window.__lc?.view, null, { timeout: 60000, polling: 100 });
+  if (name === 'survey') await page.waitForFunction(() => window.__lc.ui?.fly?.debug().phase === 'flying', null, { timeout: 30000, polling: 100 });
+  if (scene.before) await scene.before(page);
+  await page.waitForTimeout(settle * 1000);
+  const cdp = await ctx.newCDPSession(page);
+  if (flags.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flags.cpu) });
+  if (flags.shots) {
+    fs.mkdirSync(path.resolve(String(flags.shots)), { recursive: true });
+    await page.screenshot({ path: path.join(path.resolve(String(flags.shots)), `${flags.label ?? 'now'}-${name}.png`) });
+    await page.waitForTimeout(300);
+  }
+  if (flags.profile) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+    await cdp.send('Profiler.start');
+  }
+  const ms = Number(flags.seconds ?? 8) * 1000;
+  await page.evaluate((gpu) => {
+    const f = window.__fs;
+    f.close();
+    f.frames.length = 0;
+    f.long.length = 0;
+    f.on = true;
+    if (gpu) window.__lc.view.profileGpu?.(true);
+  }, flags.gpu !== '0');
+  const note = await scene.run(page, ms);
+  const got = await page.evaluate(() => {
+    const f = window.__fs;
+    f.on = false;
+    f.close();
+    return { frames: f.frames.slice(1), long: f.long, gpu: window.__lc.view.profileGpu?.(false) ?? null, quality: window.__lc.quality?.()?.level ?? null };
+  });
+  if (flags.profile) {
+    const { profile } = await cdp.send('Profiler.stop');
+    fs.mkdirSync(path.resolve(String(flags.profile)), { recursive: true });
+    fs.writeFileSync(path.join(path.resolve(String(flags.profile)), `${flags.label ?? 'now'}-${name}.cpuprofile`), JSON.stringify(profile));
+  }
+  await ctx.close();
+  const fr = got.frames, gaps = fr.map((f) => f.gap), js = fr.map((f) => f.js), n = Math.max(1, fr.length);
+  const by = (key) => {
+    const m = new Map();
+    for (const f of fr) for (const [k, v] of Object.entries(f[key] ?? {})) {
+      const e = m.get(k) ?? { sum: 0, max: 0 };
+      e.sum += v;
+      e.max = Math.max(e.max, v);
+      m.set(k, e);
+    }
+    return [...m].map(([k, e]) => [k, e.sum / n, e.max]).sort((a, b) => b[1] - a[1]);
+  };
+  // (Each query's time counts from the frame's first work on this card, so a pass is what it adds to those before it.)
+  const gpu = (got.gpu ?? []).map((g) => {
+    let was = 0;
+    const o = {};
+    for (const [k, v] of Object.entries(g)) {
+      if (k === 'end') continue;
+      o[k] = Math.max(0, v - was);
+      was = Math.max(was, v);
+    }
+    return o;
+  });
+  const total = gpu.map((g) => Object.values(g).reduce((a, b) => a + b, 0));
+  const passes = [...new Set(gpu.flatMap((g) => Object.keys(g)))].map((k) => [k, gpu.reduce((a, g) => a + (g[k] ?? 0), 0) / Math.max(1, gpu.length), gpu.filter((g) => k in g).length]).filter((p) => p[1] > 0.005).sort((a, b) => b[1] - a[1]);
+  const grown = fr.map((f) => f.grew ?? 0).filter((x) => x > 0);
+  const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '-'), f2 = (x) => (Number.isFinite(x) ? x.toFixed(2) : '-');
+  const r = {
+    scene: name, dpr, cpu: Number(flags.cpu ?? 1), quality: got.quality, frames: fr.length,
+    frame: { p50: pct(gaps, 0.5), p95: pct(gaps, 0.95), p99: pct(gaps, 0.99), max: Math.max(0, ...gaps), late: gaps.filter((x) => x > 20).length, over25: gaps.filter((x) => x > OVER).length },
+    js: { p50: pct(js, 0.5), p95: pct(js, 0.95), p99: pct(js, 0.99), max: Math.max(0, ...js) },
+    gpu: { p50: pct(total, 0.5), p95: pct(total, 0.95), max: Math.max(0, ...total), n: total.length, passes },
+    draws: pct(fr.map((f) => f.draws), 0.5), trisK: Math.round((pct(fr.map((f) => f.tris), 0.5) ?? 0) / 1000),
+    upKB: fr.reduce((a, f) => a + f.upBytes + f.texBytes, 0) / n / 1024,
+    allocKB: grown.length ? grown.reduce((a, b) => a + b, 0) / grown.length / 1024 : null,
+    parts: by('parts'), sys: by('sys'), long: got.long.map((l) => Math.round(l[1])), errors, note,
+  };
+  console.log(
+    `[${flags.label ?? 'now'}] ${name.padEnd(7)}${dpr !== 1 ? ` ×${dpr}` : ''}${flags.cpu ? ` cpu/${flags.cpu}` : ''} ${String(fr.length).padStart(4)} fr | frame ${f1(r.frame.p50)} p95 ${f1(r.frame.p95)} p99 ${f1(r.frame.p99)} max ${f1(r.frame.max)} late ${r.frame.late} >25 ${r.frame.over25}` +
+      ` | js ${f1(r.js.p50)} p95 ${f1(r.js.p95)} p99 ${f1(r.js.p99)} max ${f1(r.js.max)} | card ${f1(r.gpu.p50)} p95 ${f1(r.gpu.p95)} (${passes.map(([k, v]) => `${k} ${f1(v)}`).join(', ')})` +
+      ` | ${r.draws} draws ${r.trisK}k tris | up ${r.upKB.toFixed(0)} KB, garbage ${r.allocKB === null ? '-' : r.allocKB.toFixed(0)} KB${note ? ` | ${note}` : ''}${errors.length ? ` | ERRORS ${errors.length}: ${errors[0]}` : ''}`,
+  );
+  if (flags.more) {
+    console.log(`    parts: ${r.parts.filter((p) => p[1] > 0.02 || p[2] > 3).map(([k, v, m]) => `${k} ${f2(v)}/${f1(m)}`).join(', ')}`);
+    console.log(`    systems: ${r.sys.filter((p) => p[1] > 0.02 || p[2] > 2).slice(0, 24).map(([k, v, m]) => `${k} ${f2(v)}/${f1(m)}`).join(', ')}`);
+    console.log(`    long tasks: ${r.long.join(', ') || 'none'}`);
+  }
+  return { ...r, raw: { gaps: gaps.map((x) => +x.toFixed(1)), js: js.map((x) => +x.toFixed(2)) } };
+}
+
 const results = [];
-const browser = await launchBrowser();
+const browser = await launchBrowser(suite ? ['--enable-precise-memory-info'] : []);
+if (suite) {
+  try {
+    for (const dpr of dprs) for (const name of String(flags.scenes ?? Object.keys(SUITE).join(',')).split(',')) results.push(await runSuite(browser, name, dpr));
+  } finally {
+    await browser.close();
+    server.kill();
+  }
+  if (flags.out) {
+    fs.mkdirSync(path.dirname(path.resolve(String(flags.out))), { recursive: true });
+    fs.writeFileSync(path.resolve(String(flags.out)), JSON.stringify(results));
+  }
+  process.exit(0);
+}
 try {
   for (const dpr of dprs) {
     for (const name of scenarios) {

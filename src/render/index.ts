@@ -3648,6 +3648,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // (Sea 26) The helm's small chart, from the same painting, when it was asked for. (Platform 28: drawn in a
         // corner of the page's own buffer when this frame's picture will cover it all after: the 3D view, no map.)
         chartWin?.step(renderer, wm.pass, flatPass === null && (lens !== null || flatFade(mapSw.k) <= 0));
+        mark('chart');
       }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(mapSw.k);
@@ -3675,6 +3676,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (mapStill) {
         drawCalls = 0;
         triangles = 0;
+        mark('end');
         return;
       }
       if (!flatOnly) {
@@ -3749,6 +3751,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         renderer.render(ghostScene, camera);
         renderer.setRenderTarget(null);
         renderer.render(ghostPostScene, postCamera);
+        mark('ghost');
       }
       }
       if (flatPass) {
@@ -3757,6 +3760,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (mapMarks) renderer.render(mapMarks.scene, mapMarks.camera);
         mark('flat');
       }
+      mark('end');
       drawCalls = renderer.info.render.calls;
       triangles = renderer.info.render.triangles;
     },
@@ -4139,8 +4143,39 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return false;
   }
 
+  /**
+   * (Platform 33) The card's own time by pass, over the game's own frames (tools/frame-stutter.mjs --gpu): a timer query
+   * from each mark to the next, nothing waited for. `gpuTimes` holds the finished frames' passes (ms); null while off.
+   */
+  let gpuTimes: Record<string, number>[] | null = null;
+  let gpuFrame: Record<string, number> | null = null;
+  let gpuQuery: WebGLQuery | null = null;
+  const gpuWaiting: { q: WebGLQuery; name: string; into: Record<string, number>; last: boolean }[] = [];
+  function markGpu(name: string | null): void {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number } | null;
+    if (!ext || !gpuTimes) return;
+    if (name === null) {
+      while (gpuWaiting.length && gl.getQueryParameter(gpuWaiting[0]!.q, gl.QUERY_RESULT_AVAILABLE)) {
+        const w = gpuWaiting.shift()!;
+        w.into[w.name] = (w.into[w.name] ?? 0) + (gl.getQueryParameter(w.q, gl.QUERY_RESULT) as number) / 1e6;
+        gl.deleteQuery(w.q);
+        if (w.last) gpuTimes.push(w.into);
+      }
+      gpuFrame = {};
+    } else if (gpuQuery && gpuFrame) {
+      gl.endQuery(ext.TIME_ELAPSED_EXT);
+      gpuWaiting.push({ q: gpuQuery, name, into: gpuFrame, last: name === 'end' });
+      gpuQuery = null;
+    }
+    if (name !== 'end' && gpuWaiting.length < 200) {
+      gpuQuery = gl.createQuery();
+      if (gpuQuery) gl.beginQuery(ext.TIME_ELAPSED_EXT, gpuQuery);
+    }
+  }
   function mark(name: string | null): void {
-    if (!profile) return;
+    if (gpuTimes) markGpu(name);
+    if (!profile || name === 'end') return;
     const gl = renderer.getContext();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const now = performance.now();
@@ -4167,6 +4202,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   (view as TownView & { profileLive(on: boolean): Record<string, number> | null }).profileLive = (on) => {
     const got = profile;
     profile = on ? {} : null;
+    return got;
+  };
+  (view as TownView & { profileGpu(on: boolean): Record<string, number>[] | null }).profileGpu = (on) => {
+    const got = gpuTimes;
+    gpuTimes = on ? [] : null;
+    if (!on) gpuQuery = null;
     return got;
   };
   (view as TownView & { profilePasses(frames: number, signals: Signals): Record<string, number> }).profilePasses = (frames, signals) => {
