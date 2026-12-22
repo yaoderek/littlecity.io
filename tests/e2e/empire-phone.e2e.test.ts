@@ -93,3 +93,22 @@ test('a card: every act a thumb\'s, and a price bought at the very foot of its b
   expect(errors).toEqual([]);
   await page.context().close();
 });
+
+test.each([['upright', UPRIGHT], ['sideways', SIDEWAYS]] as const)('her own bar, %s: clear of the stick and the buttons, and the spear said once', async (_how, size) => {
+  const { page, errors } = await open('two-bars', size);
+  await page.waitForSelector('[data-ui="own-bar"]:not([hidden])');
+  await page.waitForSelector('[data-ui="helm-act"]:not([hidden])');
+  await page.waitForTimeout(600);
+  expect(await page.locator('[data-ui="foe-act"]').count()).toBe(0);
+  const over = await page.evaluate(() => {
+    const boxes = (q: string): DOMRect[] => [...document.querySelectorAll(q)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0);
+    const stands = boxes('.lc-ht-btn, .lc-ht-ghost, .lc-helm-chart');
+    const own = boxes('[data-ui="own-bar"] .lc-bar-track, [data-ui="own-bar"] .lc-bar-pip');
+    return { own: own.length, stands: stands.length, over: own.filter((o) => stands.some((s) => o.left < s.right && o.right > s.left && o.top < s.bottom && o.bottom > s.top)).length };
+  });
+  expect(over.own).toBeGreaterThan(1);
+  expect(over.stands).toBeGreaterThan(2);
+  expect(over.over).toBe(0);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});

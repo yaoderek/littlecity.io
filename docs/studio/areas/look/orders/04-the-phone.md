@@ -93,3 +93,13 @@ has run it yet.
 or tested together here.
 Files outside the phone's own folders that others may be in: `main.ts`, `sea/start.ts`, `jobs/frame.ts`, `pier-helm.ts`,
 `helm-missions`, `tag`, `quality.ts`, `i18n/content.ts`, `guide/index.ts`, `dock.ts`.
+
+## Follow-up: `ready=two-bars` on a phone (after `lights/main` at `30a29791`)
+- "Kraken spear (2)" is no longer a line on a touch screen: the Spear button says it. A mouse keeps "F Kraken spear (2)".
+- Her own bar stands still. Upright: in the strip under Fire and the button beside it, as wide as the two (180 px).
+  Sideways: bottom middle, between the stick and the buttons. Her fleet's pips stand over it, not beside it, where they
+  would meet the buttons on a small phone.
+- Measured at 390×844, 844×390, 360×740, 667×375 and an iPad sideways (1180×820): nothing overlaps, and a tap on Spear
+  throws it (390×844). With a thumb held low on the stick (the first two sizes): still clear. Upright, a thumb put down
+  right of the usual place and at the very bottom could still reach the bar's left end.
+- Two browser tests hold it, upright and sideways. Pictures: `.context/look04/after/bars-upright.png`, `bars-sideways.png`.

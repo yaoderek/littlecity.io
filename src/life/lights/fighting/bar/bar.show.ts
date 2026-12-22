@@ -27,7 +27,7 @@ import fleet from '../fleet/fleet.rules';
 import hulkLines from '../foes/hulk/hulk.lines';
 import longshipLines from '../foes/longship/longship.lines';
 import sloopLines from '../foes/sloop/sloop.lines';
-import { chooseFoes, chooseShip, foeBarsOf, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
+import { chooseFoes, chooseShip, foeBarsOf, PLACE, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
 import lines from './bar.lines';
 import './bar.css';
 
@@ -213,7 +213,6 @@ function look(st: State, layer: HTMLElement): void {
     document.querySelector<HTMLElement>('[data-ui="job-leave"]'),
     layer.querySelector<HTMLElement>('[data-ui="helm-missions"]'),
     layer.querySelector<HTMLElement>('[data-ui="helm-chart"]'),
-    document.querySelector<HTMLElement>('[data-ui="job-stick"]'),
     st.el,
     st.own?.el ?? null,
   ];
@@ -228,12 +227,15 @@ function look(st: State, layer: HTMLElement): void {
   });
 }
 
+/** (Look 04) A finger's screen: ./bar.css places her own bar there, and the thumbs' buttons say what she may throw. */
+const onTouch = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 function place(st: State, layer: HTMLElement): void {
   if (!st.dirty) return;
   st.dirty = false;
   const lr = layer.getBoundingClientRect();
   const root = document.documentElement;
-  const [leave, missions, chart, stick] = st.watched;
+  const [leave, missions, chart] = st.watched;
   if (st.el && !st.el.hidden) {
     const c = boxOf(chart);
     const high = c && c.top - lr.top < 60 ? c : null;
@@ -251,11 +253,13 @@ function place(st: State, layer: HTMLElement): void {
   }
   const own = st.own?.el;
   if (own && !own.hidden) {
-    const bottom = placeOwn(lr.width, lr.height, 210, Math.max(12, own.offsetHeight), [boxOf(chart), boxOf(stick)].filter((b): b is Box => !!b));
-    own.style.bottom = `calc(${bottom}px + env(safe-area-inset-bottom))`;
-    // (The lines there stand from 16 px up, on a phone from 150: over her bar only as far as they must.)
-    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const lift = Math.max(0, bottom + own.offsetHeight + 8 - (coarse && lr.height > 480 ? 150 : 16));
+    const touch = onTouch();
+    const c = boxOf(chart);
+    const bottom = touch ? PLACE.edge : placeOwn(lr.width, lr.height, 210, Math.max(12, own.offsetHeight), c ? [c] : []);
+    own.style.bottom = touch ? '' : `calc(${bottom}px + env(safe-area-inset-bottom))`;
+    // (The lines there stand from 16 px up: over her bar, and on a phone her fleet's pips over that. Upright on a phone
+    // they stand over the thumbs' buttons, far above it.)
+    const lift = touch && lr.height > lr.width ? 0 : bottom + own.offsetHeight + (touch ? 23 : 8) - 16;
     root.style.setProperty('--lc-own-bar-h', `${Math.round(lift)}px`);
   }
 }
@@ -322,7 +326,8 @@ function drawOwn(st: State, e: Empire, layer: HTMLElement, craft: { kind: string
     pips: [...st.mates].map(([id, m]) => ({ id, share: m.sunk ? 0 : m.share, sunk: m.sunk, on: false })),
     refill: false,
   });
-  const act = main?.act ?? null;
+  // (Look 04: on a touch screen the thumbs' own button is it.)
+  const act = onTouch() ? null : (main?.act ?? null);
   st.run = act?.run ?? null;
   const sig = act ? `${act.key}:${act.word}` : '';
   if (sig === own.actSig) return;

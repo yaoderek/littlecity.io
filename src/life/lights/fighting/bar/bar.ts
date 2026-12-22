@@ -167,7 +167,7 @@ export function placeTop(w: number, leave: Box | null, missions: Box | null, cha
 
 /**
  * Her own bar at the bottom middle of a screen (`w` × `h`), `width` × `height`: its distance from the bottom, raised over
- * whatever stands in its way there (the chart, a phone's stick).
+ * whatever stands in its way there (the chart). A touch screen's is placed by ./bar.css.
  */
 export function placeOwn(w: number, h: number, width: number, height: number, stands: readonly Box[]): number {
   const l = (w - width) / 2 - 8, r = (w + width) / 2 + 8;
