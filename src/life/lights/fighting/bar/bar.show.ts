@@ -239,7 +239,12 @@ function place(st: State, layer: HTMLElement): void {
     st.el.style.left = `${at.left}px`;
     st.el.style.width = `${at.width}px`;
     root.classList.toggle('lc-foe-bar-push', at.push);
-    root.style.setProperty('--lc-foe-bar-h', `${Math.round(st.el.offsetHeight + 8)}px`);
+    const under = Math.round(st.el.offsetHeight + 8);
+    root.style.setProperty('--lc-foe-bar-h', `${under}px`);
+    // (On a phone what to dodge is said in the caption: it stands clear of the Missions, under them, or no wider than the bar.)
+    const m = at.push ? boxOf(missions) : null;
+    root.style.setProperty('--lc-foe-say-h', `${under + (m ? Math.round(m.bottom - m.top + 8) : 0)}px`);
+    root.style.setProperty('--lc-foe-say-w', `${Math.round(at.push ? lr.width - 28 : at.width)}px`);
   }
   const own = st.own?.el;
   if (own && !own.hidden) {
@@ -247,7 +252,7 @@ function place(st: State, layer: HTMLElement): void {
     own.style.bottom = `calc(${bottom}px + env(safe-area-inset-bottom))`;
     // (The lines there stand from 16 px up, on a phone from 150: over her bar only as far as they must.)
     const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const lift = Math.max(0, bottom + own.offsetHeight + 8 - (coarse ? 150 : 16));
+    const lift = Math.max(0, bottom + own.offsetHeight + 8 - (coarse && lr.height > 480 ? 150 : 16));
     root.style.setProperty('--lc-own-bar-h', `${Math.round(lift)}px`);
   }
 }

@@ -13,6 +13,9 @@
 //                chevrons pointing out through its gap.
 //   words        few: its cry as it rises; one line the first time it makes each attack, and the first time its head is up;
 //                its hoard; "New: Serpent figurehead". Its health bar (./serpent.bar.ts), and a Missions row.
+//   sounds       the bank's (../../sound/hooks.ts): it surfaces, it dives; it warns as every sign begins (what to dodge is heard
+//                as well as seen), and strikes; its low call as it first circles, at half its health and at its end. The boss's
+//                music while it is up, fuller as it is hurt, its close when it is beaten.
 //
 // Cheap: per-instance matrices, nothing made a frame but on a hit or a told thing.
 
@@ -25,6 +28,7 @@ import { empireOf } from '@/life/lights/empire';
 import { Fx, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { bossAt, soundAt } from '@/life/lights/sound/hooks';
 import { addTodos } from '@/life/lights/todo';
 import { appView } from '@/life/lights/view';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
@@ -36,6 +40,7 @@ import { BODY, girth, halfGap, JOINTS } from './body';
 import { barOfSerpent } from './serpent.bar';
 import lines from './serpent.lines';
 import { chevronMesh, chipMesh, collarMesh, crestAt, discMesh, dropMesh, eyeMesh, frillMesh, HEAD, headMesh, jawMesh, lengthMesh, lidMesh, shadowMesh, SLICE, sliceMesh, steps, tailMesh, underMesh, washMesh } from './serpent.meshes';
+import { music, phaseSounds } from './serpent.sounds';
 import serpent, { SERPENT, type Serpent, type SerpentNow, type SerpentTold } from './serpent.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -109,6 +114,8 @@ interface State {
   count: number;
   /** Which of its lengths were out of the water a frame ago (a splash where one goes in or comes out). */
   phase: string;
+  /** What the boss's music was last told (its hits taken), −1: that it is gone. */
+  boss: number;
   untodo: (() => void) | null;
   unbar: (() => void) | null;
   api: Serpent | null;
@@ -593,6 +600,7 @@ function sayTold(st: State, api: Serpent, k: Readonly<SerpentNow> | null): void 
     const big = k?.size ?? 1;
     switch (tl.what) {
       case 'up':
+        soundAt(st.stage, 'serpent-up', tl);
         caption(st, lines.line('serpent.up'));
         splashAt(st.fx, st.stage, tl.x, tl.z, 2);
         spray(st, tl.x, tl.z, 14, 6, 1.7);
@@ -616,7 +624,11 @@ function sayTold(st: State, api: Serpent, k: Readonly<SerpentNow> | null): void 
       case 'caught':
         caption(st, lines.line('serpent.caught'));
         break;
+      case 'half':
+        soundAt(st.stage, 'serpent-call', tl);
+        break;
       case 'squeeze':
+        soundAt(st.stage, 'serpent-strike', tl, { gain: 0.7 });
         splintersAt(st.fx, tl.x, tl.z, 7, SEA_Y + 0.7);
         break;
       case 'loose':
@@ -637,6 +649,9 @@ function sayTold(st: State, api: Serpent, k: Readonly<SerpentNow> | null): void 
         break;
       }
       case 'won':
+        // (Its last call, low; then the sea closes over it.)
+        soundAt(st.stage, 'serpent-call', tl, { rate: 0.78 });
+        soundAt(st.stage, 'serpent-dive', tl, { wait: 1.7 });
         caption(st, lines.line('serpent.won'));
         spray(st, tl.x, tl.z, 10, 4.2, 2, 8, SEA_Y + 2);
         break;
@@ -657,6 +672,7 @@ function onPhase(st: State, k: Readonly<SerpentNow>): void {
   if (k.phase === st.phase) return;
   const was = st.phase;
   st.phase = k.phase;
+  phaseSounds(st.stage, k, was);
   if (k.phase === 'dive' || k.phase === 'leaving') spray(st, k.x, k.z, 8, 3.4, 1.4);
   if (was === 'aim' && k.phase === 'lunge') spray(st, k.x, k.z, 10, 4, 1.8);
   if (k.phase === 'tail' && k.sweeping) {
@@ -675,7 +691,7 @@ export default defineSystem<State>({
       face: { jaw: 0, frill: 0, lids: 1, turn: 0, nod: 0, tilt: 0, eyeX: 0, eyeY: 0 },
       p: new Float64Array(JOINTS * 3), side: new Float64Array(JOINTS * 3),
       headM: new Array<number>(16).fill(0), m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
-      shown: false, seenTold: new WeakSet(), headSaid: false, blink: 2, wake: 0, bubble: 0, count: 0, phase: '',
+      shown: false, seenTold: new WeakSet(), headSaid: false, blink: 2, wake: 0, bubble: 0, count: 0, phase: '', boss: -1,
       untodo: null, unbar: null, api: null, later: [],
     };
     st.unbar = addFoeBar(ctx.stage, () => barOfSerpent(st.api?.now ?? null, lines.line('serpent.name')));
@@ -698,6 +714,7 @@ export default defineSystem<State>({
     st.untodo ??= addTodos(st.stage, () => (st.api?.now && st.api.now.ending === null ? [{ id: 'serpent', text: lines.line('serpent.mission'), picture: 'cannon', at: { x: st.api.now.x, z: st.api.now.z }, hint: lines.line('serpent.hint') }] : []));
     const k = api.now;
     sayTold(st, api, k);
+    st.boss = music(st.stage, k, st.boss);
     const voyage = seaOf(st.stage)?.voyage;
     if (!k || !voyage) {
       hideAll(st);
@@ -730,6 +747,7 @@ export default defineSystem<State>({
   dispose(st) {
     for (const h of every(st)) h.release();
     st.fx.release();
+    if (st.boss >= 0) bossAt(st.stage, 'serpent', null);
     st.unbar?.();
     st.untodo?.();
     claimFlesh(st.stage, null, null, 'serpent');

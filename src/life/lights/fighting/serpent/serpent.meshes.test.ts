@@ -1,8 +1,9 @@
 // The serpent's drawings (Fighting 24): every face turned out (a face turned in is a hole in it), none over-heavy.
 import { expect, test } from 'vitest';
 import type { MeshData } from '@/gen/mesh';
-import { chevronMesh, chipMesh, collarMesh, crestAt, discMesh, dropMesh, frillMesh, headMesh, jawMesh, lengthMesh, lidMesh, shadowMesh, sliceMesh, steps, tailMesh, underMesh, washMesh } from './serpent.meshes';
+import { chevronMesh, chipMesh, collarMesh, crestAt, discMesh, dropMesh, eyeMesh, frillMesh, headMesh, jawMesh, lengthMesh, lidMesh, shadowMesh, sliceMesh, steps, tailMesh, underMesh, washMesh } from './serpent.meshes';
 import { BODY, girth } from './body';
+import { figureheadMesh } from './scale.mesh';
 
 const turnedIn = (m: MeshData): number => {
   const p = m.position, n = m.normal;
@@ -23,6 +24,8 @@ test('no face of it is turned in', () => {
     // (A leaf of its crest is a little twisted at its root: both its sides are drawn, so nothing shows through.)
     expect(turnedIn(m), name).toBeLessThanOrEqual(name === 'length' ? 2 : 0);
   }
+  // (Its eyes alone are lit flat, as if they faced her.)
+  expect(turnedIn(figureheadMesh())).toBe(2 * turnedIn(eyeMesh()));
 });
 test('its body is light to draw, and few drawings make it', () => {
   let tris = 0;
@@ -33,5 +36,6 @@ test('its body is light to draw, and few drawings make it', () => {
     tris += lengthMesh(t, c, i % 2).position.length / 9;
   }
   expect(tris).toBeLessThan(32000);
+  expect(figureheadMesh().position.length / 9).toBeLessThan(9000);
   expect(kinds.size).toBeLessThan(48);
 });

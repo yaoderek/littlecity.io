@@ -141,6 +141,14 @@
     bottom: calc(150px + env(safe-area-inset-bottom));
   }
 }
+/* (On its side there is no room over them: it stands between them, off the middle of the picture.) */
+@media (pointer: coarse) and (max-height: 480px) {
+  .lc-job-hint {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: calc(100% - 420px);
+    font-size: 12.5px;
+  }
+}
 
 /* The Fish page at the end of the almanac (src/ui/guide.ts, Empire only). */
 .lc-guide-extra:not(:empty) {

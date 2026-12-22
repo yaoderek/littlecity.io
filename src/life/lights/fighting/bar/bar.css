@@ -185,10 +185,14 @@
 /* While they stand, the helm's own lines there step aside (their places are ../../../../empire/jobs/jobs.css and
    ../../sea/turnback.css): the caption and the sea's note under the foe's bar, the keys line and the passing line over
    hers; on a narrow screen the Missions under it. */
-.lc-foe-bar-up .lc-job-show, .lc-foe-bar-up .lc-job-hint.lc-sea-turnback { margin-top: var(--lc-foe-bar-h); }
+.lc-foe-bar-up .lc-job-show { margin-top: var(--lc-foe-say-h, var(--lc-foe-bar-h)); }
+.lc-foe-bar-up .lc-job-hint.lc-sea-turnback { margin-top: var(--lc-foe-bar-h); }
 .lc-foe-bar-push .lc-helm-missions { margin-top: var(--lc-foe-bar-h); }
 .lc-own-bar-up .lc-job-hint:not(.lc-sea-turnback) { margin-bottom: var(--lc-own-bar-h); }
 
+@media (max-width: 560px), (max-height: 480px) {
+  .lc-foe-bar-up .lc-job-show { box-sizing: border-box; width: max-content; max-width: var(--lc-foe-say-w); white-space: normal; text-align: center; text-wrap: balance; }
+}
 @media (max-height: 480px) {
   .lc-foe-bars { top: calc(8px + env(safe-area-inset-top)); }
   .lc-bar-name { font-size: 13px; line-height: 17px; }
