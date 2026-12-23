@@ -95,6 +95,7 @@ import { createTownWorker } from './town-worker';
 import { createMusic } from './music';
 import { hearGesturesEarly } from '@/life/sound/gesture';
 import { browserLibrary } from './library';
+import { followsAnother, makeRoom } from './room';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
 import { FrameShare, frameBegins, frameEnds, frameLeft, frameStage } from '@/render/frame-work';
@@ -146,6 +147,8 @@ const newSeed = (): number => hash(Date.now() | 0, 'island', Math.floor(Math.ran
 // (Platform 31, Derek's notes M2) On an Empire address its code is fetched now, beside the language, and the moment it is
 // here the workers begin the chart and a new Empire's near sea (src/app/lights.ts startLights). The Free game loads none.
 const bootNow = Date.now();
+/** (Platform 33) What a page before this one left is let go before the Empire's world is made (./room.ts), while its code comes. */
+const roomMade = new URLSearchParams(location.search).get('empire') !== null && followsAnother() ? makeRoom() : null;
 const lightsMainSoon: Promise<typeof LightsMain> | null =
   new URLSearchParams(location.search).get('empire') !== null
     ? import('./lights-main').then((m) => {
@@ -231,6 +234,7 @@ const debugOn = debug ? { neverShort: true } : null;
 // (Platform 18) The Empire's code, fetched only on an Empire address (./lights-main.ts): the Free game loads none of it.
 const L: typeof LightsMain | null = lightsMainSoon ? await lightsMainSoon : null;
 if (L) startMark('empire-code');
+await roomMade;
 if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${L!.stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
 const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, bootNow, undefined, saveKeyOf(debug)) : null;
