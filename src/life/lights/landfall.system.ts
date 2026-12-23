@@ -27,7 +27,8 @@ import { debrisMesh, dragMesh, smokePuffMesh, wreckMesh } from '@/parts/lights/l
 import { fireMesh, fireStage } from '@/parts/lights/fire';
 import { layBeach as lay, type Beach } from './beach';
 import { holdLit, setOccupied } from '../dusk/occupancy';
-import type { DressingPlan, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
+import { walksOf, type Walks } from '@/resolve/walks';
 import { fxOf } from '../fx/fx';
 import { firelightMesh, flameMesh } from '../mischief/meshes';
 import { firePoolOn } from './shore/firepool.system';
@@ -176,19 +177,18 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 
 /** The first house near the fire, its door's outside and the threshold, or null. */
-export function firstHouse(shape: ShapePlan, nav: NavGraph | null, fire: P2): { id: StructureId; outside: Pt; door: Pt } | null {
+export function firstHouse(shape: ShapePlan, nav: Walks | null, fire: P2): { id: StructureId; outside: Pt; door: Pt } | null {
   if (!nav) return null;
   let best: { id: StructureId; outside: Pt; door: Pt } | null = null, bd = 30;
   for (const s of structuresOf(shape, 'house')) {
-    for (const di of nav.doorsOf.get(s.id) ?? []) {
-      const door = nav.doors[di]!;
+    for (const door of nav.doorsOf(s.id)) {
       if (door.node < 0 || door.hatch) continue;
       const o = nodeCentre(nav, door.node);
       const d = Math.hypot(o.x - fire.x, o.z - fire.z);
       if (d >= bd) continue;
       bd = d;
       const c = door.cell;
-      const y = keyY(nav.nodes[door.node]!.cell) * CELL_H + 0.02;
+      const y = keyY(nav.node(door.node).cell) * CELL_H + 0.02;
       // The threshold: halfway from the step outside to the door cell's middle.
       best = { id: s.id, outside: { x: o.x, y, z: o.z }, door: { x: (o.x + keyX(c) + 0.5) / 2, y: keyY(c) * CELL_H + 0.02, z: (o.z + keyZ(c) + 0.5) / 2 } };
     }
@@ -201,7 +201,7 @@ function setUp(st: State, e: TownEmpire): void {
   const landing = landingOf(st.stage) ?? guessLanding(shape);
   if (!landing) return;
   st.beach = layBeach(shape, landing, st.seed);
-  st.house = firstHouse(shape, st.dressing?.nav ?? null, st.beach.fire);
+  st.house = firstHouse(shape, st.dressing ? walksOf(st.dressing) : null, st.beach.fire);
   st.opened = e.chapter;
   st.rock = landing.rock ?? null;
   st.wreck = st.stage.spawnMesh(wreckMesh(), HIDDEN);
@@ -822,7 +822,7 @@ export default defineSystem<State>({
     st.shape = next.shape;
     if (next.dressing) st.dressing = next.dressing;
     st.paths.sync(next.shape, next.dressing);
-    st.house = st.beach ? firstHouse(next.shape, st.dressing?.nav ?? null, st.beach.fire) : null;
+    st.house = st.beach ? firstHouse(next.shape, st.dressing ? walksOf(st.dressing) : null, st.beach.fire) : null;
   },
   update(st, dt, _signals, ctx) {
     const empire = empireOf(ctx.stage);

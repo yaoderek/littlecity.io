@@ -19,8 +19,8 @@
 
 import { DIR4, keyX, keyY, keyZ, CELL_H, type CellKey, type Dir4 } from '@/core/grid';
 import type { InstanceHandle, LifeStage, TimeSignal } from '@/life/api';
-import { usableDoors } from '@/resolve/nav';
-import type { DressingPlan, NavGraph, ShapePlan, Socket, StructureId } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan, Socket, StructureId } from '@/resolve/plan';
+import { walksOf, type Walks } from '@/resolve/walks';
 import { place } from '../motion/pose';
 import { fxOf } from '../fx/fx';
 import { CLEAR, SUMMER, type SeasonSignal, type WeatherSignal } from '../season';
@@ -98,7 +98,7 @@ export interface Board {
   readonly crowd: Crowd;
   readonly shape: ShapePlan | null;
   readonly dressing: DressingPlan | null;
-  readonly nav: NavGraph | null;
+  readonly nav: Walks | null;
   readonly chains: readonly Chain[];
   /** Where to draw (null in tests). */
   readonly stage: GoodsStage;
@@ -245,7 +245,7 @@ export function createBoard(opts: BoardOptions): Board {
       return dressing;
     },
     get nav() {
-      return dressing?.nav ?? null;
+      return dressing ? walksOf(dressing) : null;
     },
     chains: opts.chains,
     stage: opts.stage,
@@ -338,10 +338,10 @@ export function createBoard(opts: BoardOptions): Board {
     stepIn(structure, o) {
       const nav = board.nav;
       if (!nav) return null;
-      const doors = usableDoors(nav, structure);
-      const door = (o.cell !== undefined ? doors.find((d) => nav.nodes[d.node]!.cell === o.cell) : undefined) ?? doors[0];
+      const doors = nav.usable(structure);
+      const door = (o.cell !== undefined ? doors.find((d) => nav.node(d.node).cell === o.cell) : undefined) ?? doors[0];
       if (!door) return null;
-      return board.stepAt(nav.nodes[door.node]!.cell, { ...o, door: { feature: door.feature, structure } });
+      return board.stepAt(nav.node(door.node).cell, { ...o, door: { feature: door.feature, structure } });
     },
     homeStep(p, o) {
       const s = board.stepIn(p.home, { pose: 'stand', linger: 0, ...o });

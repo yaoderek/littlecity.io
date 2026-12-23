@@ -137,10 +137,7 @@ function loopSeconds(): number {
 function linked(board: Board, a: number, b: number): boolean {
   if (a === b) return true;
   const nav = board.nav!;
-  for (let k = nav.linkStart[a]!; k < nav.linkStart[a + 1]!; k++) {
-    const l = nav.links[nav.linkOf[k]!]!;
-    if (l.a === b || l.b === b) return true;
-  }
+  for (let k = nav.linkCount(a); k-- > 0; ) if (nav.far(nav.linkAt(a, k), a) === b) return true;
   return false;
 }
 
@@ -319,28 +316,28 @@ export function weddingChain(): WeddingChain {
     if (a === undefined || b === undefined) return null;
     const direct = router.find(a, b);
     if (!direct) return null;
-    const clutter = (r: Route): number => r.nodes.filter((n) => nav.nodes[n]!.clutter).length;
+    const clutter = (r: Route): number => r.nodes.filter((n) => nav.node(n).clutter).length;
     let best: { routes: Route[]; score: number } = { routes: [direct], score: direct.nodes.length - clutter(direct) * 6 + (outdoors(nav, direct) ? 0 : -50) };
     // Somewhere to go by: the fountains and squares people like, and every few cells of street.
     const by = new Set<number>();
     for (const h of board.crowd.haunts) if (h.type === 'haunt-fountain' || h.type === 'haunt-square' || h.type === 'haunt-shop' || h.type === 'haunt-cafe' || h.type === 'haunt-bench') by.add(h.node);
-    nav.nodes.forEach((n, i) => {
+    nav.eachOf(nav.part(a), (n, i) => {
       if (i % 5 === 0 && (n.surface === 'path' || n.surface === 'plaza') && !n.clutter) by.add(i);
     });
     const da = keyX(door.cell), dz = keyZ(door.cell), sa = keyX(square.cell), sz = keyZ(square.cell);
     // Ranked first by a guess (as the crow walks, door to it to the square, nearest the longest way allowed;
     // fountains and squares first), and only the best few are routed: a search each is not free.
     const guess = (x: number): number => {
-      const c = nav.nodes[x]!.cell;
+      const c = nav.node(x).cell;
       const len = Math.abs(keyX(c) - da) + Math.abs(keyZ(c) - dz) + Math.abs(keyX(c) - sa) + Math.abs(keyZ(c) - sz);
       const fountain = board.crowd.haunts.some((h) => h.node === x && (h.type === 'haunt-fountain' || h.type === 'haunt-square'));
       return Math.abs(len - WEDDING.route * 0.75) - (fountain ? 6 : 0);
     };
     const ranked = [...by]
       .filter((x) => {
-        const c = nav.nodes[x]!.cell;
+        const c = nav.node(x).cell;
         const far = Math.abs(keyX(c) - da) + Math.abs(keyZ(c) - dz);
-        return far >= 3 && far <= WEDDING.route * 0.6 && nav.part[x] === nav.part[a];
+        return far >= 3 && far <= WEDDING.route * 0.6 && nav.part(x) === nav.part(a);
       })
       .sort((p, q) => guess(p) - guess(q) || p - q)
       .slice(0, 24);
@@ -366,7 +363,7 @@ export function weddingChain(): WeddingChain {
   const beside = (board: Board, s: number, side: number, out: TrackPoint): { x: number; y: number; z: number; node: number } => {
     trackAt(track!, s, out);
     const rx = -out.dz, rz = out.dx;
-    const cell = board.nav!.nodes[out.node]!.cell;
+    const cell = board.nav!.node(out.node).cell;
     const cx = keyX(cell), cz = keyZ(cell);
     const x = Math.max(cx + 0.03, Math.min(cx + 0.97, out.x - rx * side));
     const z = Math.max(cz + 0.03, Math.min(cz + 0.97, out.z - rz * side));
@@ -500,7 +497,7 @@ export function weddingChain(): WeddingChain {
   const guardStep = (board: Board, m: Member): PlanStep => {
     const at = beside(board, m.guardS, m.guardSide * 0.34, pt);
     const face = Math.atan2(pt.x - at.x, pt.z - at.z);
-    return board.stepAt(board.nav!.nodes[at.node]!.cell, { spot: { x: at.x, z: at.z }, face, pose: 'look', linger: 1e6, load: m.role === 'maid' ? 'bouquet' : m.role === 'flower' ? 'petals' : null, tag: 'wedding:wait' });
+    return board.stepAt(board.nav!.node(at.node).cell, { spot: { x: at.x, z: at.z }, face, pose: 'look', linger: 1e6, load: m.role === 'maid' ? 'bouquet' : m.role === 'flower' ? 'petals' : null, tag: 'wedding:wait' });
   };
 
   const memberPlan = (board: Board, m: Member): Plan | null => {
@@ -578,17 +575,17 @@ export function weddingChain(): WeddingChain {
     // Only ever from a cell into one joined to it by a link of the graph (never across a corner or a fence);
     // until then, kept inside the cell they are in.
     const inside = (n: number): boolean => {
-      const c = nav.nodes[n]!.cell;
+      const c = nav.node(n).cell;
       return x >= keyX(c) && x <= keyX(c) + 1 && z >= keyZ(c) && z <= keyZ(c) + 1;
     };
     let to = p.node;
     if (p.node < 0) to = node;
     else if (!inside(p.node)) {
-      const k = nav.nodeAt.get(key(Math.floor(x), keyY(nav.nodes[node]!.cell), Math.floor(z)));
+      const k = nav.nodeAt.get(key(Math.floor(x), keyY(nav.node(node).cell), Math.floor(z)));
       if (k !== undefined && linked(board, p.node, k)) to = k;
       else if (node !== p.node && linked(board, p.node, node) && inside(node)) to = node;
     }
-    const c = nav.nodes[to]!.cell;
+    const c = nav.node(to).cell;
     x = Math.max(keyX(c) + 0.005, Math.min(keyX(c) + 0.995, x));
     z = Math.max(keyZ(c) + 0.005, Math.min(keyZ(c) + 0.995, z));
     if (to !== p.node) {
@@ -596,7 +593,7 @@ export function weddingChain(): WeddingChain {
       p.cell = c;
     }
     // On the floor of that cell (the track's height, unless they are held in a neighbouring cell).
-    if (to !== node) y = keyY(c) * CELL_H + (nav.nodes[to]!.rot !== undefined ? CELL_H / 2 : 0) + (nav.nodes[to]!.lift ?? 0);
+    if (to !== node) y = keyY(c) * CELL_H + (nav.node(to).rot !== undefined ? CELL_H / 2 : 0) + (nav.node(to).lift ?? 0);
     p.x = x;
     p.y = y;
     p.z = z;
@@ -819,7 +816,7 @@ export function weddingChain(): WeddingChain {
         if (x < 0 || z < 0) continue;
         const k = key(Math.floor(x), keyY(cell), Math.floor(z));
         const node = nav.nodeAt.get(k);
-        if (node !== undefined && !nav.nodes[node]!.clutter && nav.part[node] === nav.part[nav.nodeAt.get(cell) ?? node]) {
+        if (node !== undefined && !nav.node(node).clutter && nav.part(node) === nav.part(nav.nodeAt.get(cell) ?? node)) {
           spot = { x, z, cell: k };
           break;
         }
@@ -928,7 +925,7 @@ export function weddingChain(): WeddingChain {
       board.claim(who, chain);
     }
     // In order along the way: from the doorstep, each next the nearest.
-    const walkable = cells.filter((c) => nav.nodeAt.has(c) && !nav.nodes[nav.nodeAt.get(c)!]!.clutter);
+    const walkable = cells.filter((c) => nav.nodeAt.has(c) && !nav.node(nav.nodeAt.get(c)!).clutter);
     pe.blow(cells.filter((c) => !walkable.includes(c)));
     const order: CellKey[] = [];
     let at = door.cell;

@@ -9,6 +9,7 @@
 import { CELL_H, keyY } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
+import { walksOf } from '@/resolve/walks';
 import { houseGlowOf } from '../dusk/occupancy';
 import { firelightMesh } from '../mischief/meshes';
 import { place } from '../motion/pose';
@@ -38,15 +39,14 @@ const M = new Array<number>(16).fill(0);
 
 /** Each home's door: the ground just outside its first door (pure). */
 export function homeDoors(shape: ShapePlan, dressing: DressingPlan | null): Door[] {
-  const nav = dressing?.nav;
+  const nav = dressing ? walksOf(dressing) : null;
   if (!nav) return [];
   const out: Door[] = [];
   for (const s of structuresOf(shape, 'house')) {
-    for (const di of nav.doorsOf.get(s.id) ?? []) {
-      const door = nav.doors[di]!;
+    for (const door of nav.doorsOf(s.id)) {
       if (door.node < 0 || door.hatch) continue;
       const o = nodeCentre(nav, door.node);
-      out.push({ house: s.id, x: o.x, y: keyY(nav.nodes[door.node]!.cell) * CELL_H + 0.02, z: o.z });
+      out.push({ house: s.id, x: o.x, y: keyY(nav.node(door.node).cell) * CELL_H + 0.02, z: o.z });
       break;
     }
   }

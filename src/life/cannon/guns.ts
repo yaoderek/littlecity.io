@@ -34,7 +34,6 @@ import type { Raid } from '../raid/raid';
 import { raidsOf } from '../raid/raids';
 import type { Vessel } from '../raid/vessel';
 import type { Board, Chain } from '../town/board';
-import { usableDoors } from '@/resolve/nav';
 import { TopGunner, CLIMB_SECONDS } from './crew';
 import { canWork } from '../town/hands';
 import { hitSphere, type TapTarget } from '../lights/taps';
@@ -428,8 +427,8 @@ export class CannonBattery implements Battery {
   private station(g: GunState, board: Board): { post: { cell: CellKey; spot: { x: number; z: number } } | null; below: StructureId | undefined; door: CellKey | null } {
     const post = this.post(g, board);
     const below = this.shape?.structureAt.get(g.gun.cell - 4096);
-    const doors = below !== undefined && board.nav ? usableDoors(board.nav, below) : [];
-    const door = doors[0] ? board.nav!.nodes[doors[0].node]!.cell : null;
+    const doors = below !== undefined && board.nav ? board.nav.usable(below) : [];
+    const door = doors[0] ? board.nav!.node(doors[0].node).cell : null;
     return { post, below, door };
   }
 
@@ -511,7 +510,7 @@ export class CannonBattery implements Battery {
     const tx = keyX(to) + 0.5, tz = keyZ(to) + 0.5;
     const doors = nav.doors
       .filter((d) => d.node >= 0)
-      .map((d) => ({ d, c: nav.nodes[d.node]!.cell }))
+      .map((d) => ({ d, c: nav.node(d.node).cell }))
       .sort((a, b) => Math.hypot(keyX(a.c) + 0.5 - tx, keyZ(a.c) + 0.5 - tz) - Math.hypot(keyX(b.c) + 0.5 - tx, keyZ(b.c) + 0.5 - tz))
       .slice(0, 6);
     const at = doors.find((x) => board.walk(x.c, to) < 60);
@@ -585,7 +584,7 @@ export class CannonBattery implements Battery {
     let best: CellKey | null = null, bd = Infinity;
     for (const d of nav.doors) {
       if (d.node < 0) continue;
-      const c = nav.nodes[d.node]!.cell;
+      const c = nav.node(d.node).cell;
       const dd = Math.hypot(keyX(c) + 0.5 - x, keyZ(c) + 0.5 - z);
       if (dd < bd) [best, bd] = [c, dd];
     }

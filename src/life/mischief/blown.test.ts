@@ -86,7 +86,7 @@ describe('people blown about', () => {
     for (const p of w.thrown) {
       expect(p.tumble ?? null).toBeNull();
       if (p.visible && p.mode !== 'gone' && p.mode !== 'home' && p.mode !== 'visit' && p.node >= 0) {
-        const c = crowd.nav!.nodes[p.node]!.cell;
+        const c = crowd.nav!.node(p.node).cell;
         expect(crowd.nav!.nodeAt.get(c)).toBe(p.node);
       }
     }

@@ -63,19 +63,19 @@ describe('the walking graph', () => {
     const { nav } = town;
     const at = (x: number, y: number, z: number): number => nav.nodeAt.get(key(x, y, z))!;
     const low = at(15, 1, 13), terrace = at(25, 2, 16), plateau = at(25, 4, 34);
-    expect(nav.part[low]).toBe(nav.part[terrace]);
-    expect(nav.part[low]).toBe(nav.part[plateau]);
+    expect(nav.part(low)).toBe(nav.part(terrace));
+    expect(nav.part(low)).toBe(nav.part(plateau));
     const router = createRouter(nav);
     for (const [a, b] of [[low, terrace], [terrace, low], [low, plateau], [plateau, low]] as const) {
       const r = router.find(a, b)!;
       expect(r).not.toBeNull();
-      const vias = r.links.map((l) => nav.links[l]!.via);
+      const vias = r.links.map((l) => nav.link(l).via);
       expect(vias).toContain(b === plateau || a === plateau ? 'ladder' : 'hop');
     }
     // A hop is one level; a ladder more. The lower end is `a`.
-    for (const l of nav.links) {
+    for (const l of nav.graphs[0]!.links) {
       if (l.via !== 'hop' && l.via !== 'ladder') continue;
-      const dy = keyY(nav.nodes[l.b]!.cell) - keyY(nav.nodes[l.a]!.cell);
+      const dy = keyY(nav.node(l.b).cell) - keyY(nav.node(l.a).cell);
       expect(l.via === 'hop' ? dy === 1 : dy >= 2).toBe(true);
     }
   });
@@ -87,7 +87,7 @@ describe('the walking graph', () => {
     const town = townOf((b) => b.block('stairs', 22, 1, 19, { rot: 0 }), t.build());
     const { nav } = town;
     const r = createRouter(nav).find(nav.nodeAt.get(key(24, 1, 20))!, nav.nodeAt.get(key(24, 2, 17))!)!;
-    const vias = r.links.map((l) => nav.links[l]!.via);
+    const vias = r.links.map((l) => nav.link(l).via);
     expect(vias).toContain('stairs');
     expect(vias).not.toContain('hop');
   });

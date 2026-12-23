@@ -13,7 +13,7 @@ import { clock, scenarioTown } from './testing';
 import { createTroop, patrolOf } from './troop';
 
 const town = scenarioTown(everything);
-const castle = findCastles(town.shape, town.nav)[0]!;
+const castle = findCastles(town.shape, town.dressing.nav)[0]!;
 
 describe('the garrison (L36)', () => {
   test('the everything town has a castle with a keep, walls and a gate; its patrol keeps outside the walls', () => {
@@ -43,7 +43,7 @@ describe('the garrison (L36)', () => {
       was = troop.mode;
       const strides = new Set<number>();
       for (const s of troop.soldiers) {
-        const cell = town.nav.nodes[s.node]?.cell;
+        const cell = (town.nav.has(s.node) ? town.nav.node(s.node).cell : undefined);
         if (cell === undefined || Math.floor(s.x) !== keyX(cell) || Math.floor(s.z) !== keyZ(cell)) {
           if (problems.length < 10) problems.push(`soldier ${s.index} at ${s.x.toFixed(2)},${s.z.toFixed(2)} is off its cell`);
           continue;
@@ -79,7 +79,7 @@ describe('the garrison (L36)', () => {
     for (let i = 0; i < 30 * 200 && troop.mode !== 'night'; i++) troop.step(c.tick(1 / 30), c.time);
     expect(troop.mode).toBe('night');
     expect(troop.soldiers.filter((s) => s.torch).length).toBe(2);
-    const gate = town.nav.nodes[castle.gate!.node]!.cell;
+    const gate = town.nav.node(castle.gate!.node).cell;
     for (const s of troop.soldiers.slice(0, 2)) expect(Math.hypot(s.x - keyX(gate) - 0.5, s.z - keyZ(gate) - 0.5)).toBeLessThan(1.2);
     c.hold('day');
     for (let i = 0; i < 30 * 60 && troop.mode !== 'march'; i++) troop.step(c.tick(1 / 30), c.time);
@@ -89,7 +89,7 @@ describe('the garrison (L36)', () => {
 
   test('round a castle on open ground the patrol is a loop, and the column halts at the gate each lap', () => {
     const open = scenarioTown(garrisonTown);
-    const big = findCastles(open.shape, open.nav).find((c) => c.keep !== null)!;
+    const big = findCastles(open.shape, open.dressing.nav).find((c) => c.keep !== null)!;
     const track = patrolOf(open.nav, big)!;
     expect(track.loop).toBe(true);
     const c = clock(open.world.seed, 'day');
@@ -110,11 +110,11 @@ describe('the garrison (L36)', () => {
 
   test('a keep on its own: the troop marches round its foot and halts at the side facing the town', () => {
     const t = scenarioTown(riderTown);
-    const keep = findCastles(t.shape, t.nav).find((c) => c.columns.has(columnIndex(37, 35)))!;
+    const keep = findCastles(t.shape, t.dressing.nav).find((c) => c.columns.has(columnIndex(37, 35)))!;
     expect(keep.keep).not.toBeNull();
     expect(keep.wallCells).toBe(0);
     // Its gate is right at its foot.
-    const g = t.nav.nodes[keep.gate!.node]!.cell;
+    const g = t.nav.node(keep.gate!.node).cell;
     expect(keep.columns.has(columnIndex(keyX(g) - keep.gate!.dx, keyZ(g) - keep.gate!.dz))).toBe(true);
     const track = patrolOf(t.nav, keep)!;
     expect(track.loop).toBe(true);

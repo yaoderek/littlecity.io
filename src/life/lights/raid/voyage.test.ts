@@ -6,11 +6,12 @@ import { resolveDressing, resolveShape } from '@/resolve/index';
 import { longshipHull, planRaid, raidField, voyageTo, type RaidSite } from '@/life/raid/site';
 import { pathAt, pathClear, seaField } from '@/rules/life/ship-routes';
 import { landingSeconds, MIN_WAY, outOfTheMist } from './voyage';
+import { walksOf } from '@/resolve/walks';
 
 test('out of the mist: the way in ends at the turning point, and its sailing and the warning add up to the landing time', () => {
   const built = buildScenario(findScenario('grown-harbour')!);
   const shape = resolveShape(built.world, built.terrain);
-  const nav = resolveDressing(shape).nav;
+  const nav = walksOf(resolveDressing(shape));
   const site = planRaid(shape, nav, 5, { kind: 'landing' })!;
   expect(site).not.toBeNull();
   const field = raidField(shape);

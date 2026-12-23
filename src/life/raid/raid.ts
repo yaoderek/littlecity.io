@@ -1460,18 +1460,15 @@ export class Raid {
       }
       // Away: the nearest cell of their part well clear of every raider.
       let best: CellKey | null = null, bestD = Infinity;
-      const part = p.node >= 0 ? nav.part[p.node]! : -1;
-      for (let n = 0; n < nav.nodes.length; n += 2) {
-        if (nav.part[n] !== part) continue;
-        const c = nav.nodes[n]!.cell;
-        const cx = keyX(c) + 0.5, cz = keyZ(c) + 0.5;
-        if (near(cx, cz) < RAID.flee + 3) continue;
+      const part = p.node >= 0 ? nav.part(p.node) : -1;
+      nav.eachOf(part, ({ cell }, n) => {
+        if (n & 1) return;
+        const cx = keyX(cell) + 0.5, cz = keyZ(cell) + 0.5;
         const dd = Math.abs(cx - p.x) + Math.abs(cz - p.z);
-        if (dd < bestD) {
-          bestD = dd;
-          best = c;
-        }
-      }
+        if (dd >= bestD || near(cx, cz) < RAID.flee + 3) return;
+        bestD = dd;
+        best = cell;
+      });
       if (best === null) continue;
       const c = board.centre(best);
       const spot = { x: c.x + (rand(p.seed, 'flee', this.n) - 0.5) * 0.4, z: c.z + (rand(p.seed, 'flee-z', this.n) - 0.5) * 0.4 };
@@ -1494,7 +1491,7 @@ export class Raid {
     if (!shape || !nav) return;
     const d = this.host.director;
     const landings = this.site.landings;
-    const part = nav.part[landings[0]!.node]!;
+    const part = nav.part(landings[0]!.node);
     const dist = (c: CellKey): number => Math.min(...landings.map((l) => Math.hypot(keyX(c) + 0.5 - l.x, keyZ(c) + 0.5 - l.z)));
     const all: (Target & { d: number; heat: number; burns: boolean; loots: boolean; x: number; z: number })[] = [];
     for (const [sid, st] of shape.structures) {
@@ -1507,10 +1504,9 @@ export class Raid {
       if (dd > 26) continue;
       const site = st.cells.some((c) => shape.world.blocks.get(c)?.ruin);
       const stands = standsOf(board, sid);
-      if (!stands.some((s2) => nav.part[nav.nodeAt.get(s2.cell) ?? -1] === part)) continue;
+      if (!stands.some((s2) => nav.part(nav.nodeAt.get(s2.cell) ?? -1) === part)) continue;
       const role = shape.roles.get(sid)?.role ?? kind;
-      const doors = nav.doorsOf.get(sid) ?? [];
-      const loots = site || doors.some((i) => nav.doors[i]!.node >= 0 && !nav.doors[i]!.hatch) || kind === 'stall';
+      const loots = site || nav.doorsOf(sid).some((dr) => dr.node >= 0 && !dr.hatch) || kind === 'stall';
       const burns = d.engine.canLight(low) && role !== 'chapel';
       const heat = kind === 'stall' ? 3 : kind === 'windmill' ? 2.2 : role === 'barn' || role === 'cottage' || role === 'mill-house' ? 1.8 : 1;
       all.push({ structure: sid, cell: low, role, by: null, done: false, quarter: 0, d: dd, heat, burns, loots, x: keyX(low) + 0.5, z: keyZ(low) + 0.5, ...(site ? { site: true } : {}) });
@@ -1862,7 +1858,7 @@ export class Raid {
           t.done = true;
         }
         const loot = this.lootFor(t, r);
-        const door = (nav.doorsOf.get(t.structure) ?? []).map((i) => nav.doors[i]!).find((dr) => dr.node >= 0 && !dr.hatch && reaches(board, p, nav.nodes[dr.node]!.cell));
+        const door = nav.doorsOf(t.structure).find((dr) => dr.node >= 0 && !dr.hatch && reaches(board, p, nav.node(dr.node).cell));
         this.host.looted?.add(t.structure);
         const toPile = this.pileStep(board, r, loot, () => {
           t.done = true;
@@ -1872,7 +1868,7 @@ export class Raid {
           r.there = false;
         });
         if (door && door.dir !== undefined) {
-          const cell = nav.nodes[door.node]!.cell;
+          const cell = nav.node(door.node).cell;
           const c = board.centre(cell);
           const [dx, dz] = DIR4[door.dir]!;
           // In front of the door, facing it: a kick, in, and out with the goods.

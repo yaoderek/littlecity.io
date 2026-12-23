@@ -4,7 +4,6 @@
 
 import { describe, expect, test } from 'vitest';
 import { above, key, type CellKey } from '@/core/grid';
-import { connected } from '@/resolve/nav';
 import { portCell } from '@/rules/roles/port-shape';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { resolveScenario } from '@/scenario';
@@ -14,11 +13,12 @@ import { createLife } from '../runtime';
 import { createSignals } from '../signals';
 import { recordingStage } from '../testing/stage';
 import portSystem, { portsOf } from './port.system';
+import { walksOf } from '@/resolve/walks';
 
 describe('the yard', () => {
   test('aisles stay walkable: every deck cell beside a stack can be reached from the land', () => {
     const town = resolveScenario(scn);
-    const nav = town.dressing.nav;
+    const nav = walksOf(town.dressing);
     const land = nav.nodeAt.get(key(18, 1, 21))!;
     expect(land).toBeGreaterThanOrEqual(0);
     for (const [, pp] of portsOf(town.shape)) {
@@ -36,7 +36,7 @@ describe('the yard', () => {
           if (pp.yard.office && pp.yard.office.i === i && pp.yard.office.r === r) continue;
           expect(n, `deck cell (${i}, ${r}) is a node`).toBeDefined();
           if (pp.port.x0 > 30) continue; // the small port on the east shore: its own beach
-          expect(connected(nav, land, n!), `deck cell (${i}, ${r}) of the port reaches the land`).toBe(true);
+          expect(nav.part(land) === nav.part(n!), `deck cell (${i}, ${r}) of the port reaches the land`).toBe(true);
           checked++;
         }
       }

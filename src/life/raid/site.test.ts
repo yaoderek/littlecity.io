@@ -10,6 +10,7 @@ import { resolveTown } from '@/resolve';
 import { mapEdge } from '@/rules/life/ship-routes';
 import { pathAt } from '@/rules/life/ship-routes';
 import { landingsOf, planRaid, raidField, townHeart } from './site';
+import { walksOf } from '@/resolve/walks';
 
 const TOWNS = ['grown-harbour', 'grown-market', 'grown-town-1', 'grown-farming'];
 
@@ -19,7 +20,7 @@ describe('raid sites', () => {
       const built = buildScenario(findScenario(name)!);
       const { shape, dressing } = resolveTown(built.world, built.terrain);
       for (const kind of ['landing', 'boats'] as const) {
-        const s = planRaid(shape, dressing.nav, 7, { kind });
+        const s = planRaid(shape, walksOf(dressing), 7, { kind });
         expect(s, kind).not.toBeNull();
         expect(s!.kind).toBe(kind);
         // In from beyond the edge of the map and out beyond it again.
@@ -27,7 +28,7 @@ describe('raid sites', () => {
         const leave = s!.voyage.leave;
         expect(mapEdge(pathAt(leave, leave.length).x, pathAt(leave, leave.length).z)).toBeGreaterThan(0);
         for (const l of s!.landings) {
-          expect(dressing.nav.nodeAt.get(l.cell)).toBe(l.node);
+          expect(walksOf(dressing).nodeAt.get(l.cell)).toBe(l.node);
           expect(Math.hypot(l.x - s!.heart.x, l.z - s!.heart.z)).toBeLessThan(18);
         }
         if (kind === 'boats') {
@@ -48,7 +49,7 @@ describe('raid sites', () => {
           expect(Math.hypot(a!.x - b!.x, a!.z - b!.z)).toBeGreaterThanOrEqual(4);
         }
         // The same town and seed plan the same raid.
-        expect(JSON.stringify(planRaid(shape, dressing.nav, 7, { kind })?.landings.map((l) => l.cell))).toBe(JSON.stringify(s!.landings.map((l) => l.cell)));
+        expect(JSON.stringify(planRaid(shape, walksOf(dressing), 7, { kind })?.landings.map((l) => l.cell))).toBe(JSON.stringify(s!.landings.map((l) => l.cell)));
       }
     }, 120_000);
   }
@@ -61,7 +62,7 @@ describe('raid sites from a click', () => {
     test(`${name}: clicks round the town, inland and out at sea land on the nearest shore, coming in from that side`, () => {
       const built = buildScenario(findScenario(name)!);
       const { shape, dressing } = resolveTown(built.world, built.terrain);
-      const nav = dressing.nav;
+      const nav = walksOf(dressing);
       const heart = townHeart(shape)!;
       const shore = landingsOf(shape, nav, raidField(shape));
       const nearestShore = (p: { x: number; z: number }): number => Math.min(...shore.map((o) => Math.hypot(o.x - p.x, o.z - p.z)));

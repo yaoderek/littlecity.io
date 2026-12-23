@@ -30,9 +30,9 @@ import { hash, rand } from '@/core/rand';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
-import { usableDoors } from '@/resolve/nav';
 import { keptBy, shapeParts } from '@/resolve/parts';
-import type { Actor, DressingPlan, NavDoor, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
+import type { Actor, DressingPlan, NavDoor, ShapePlan, StructureId } from '@/resolve/plan';
+import { walksOf, type Walks } from '@/resolve/walks';
 import { asleepAt, lifeFocus } from '../focus';
 import { AVOID, PEOPLE, PERSON } from '@/style/people';
 import { DOORS } from '@/style/animation';
@@ -50,7 +50,7 @@ import { HEAVY } from '@/parts/people/loads';
 import type { Finery } from '@/parts/people/finery';
 import type { BeachWear } from '@/parts/people/beachwear';
 import type { Barbarian } from '@/parts/people/barbarian';
-import { buildWalk, doorDirs, nodeCentre, nodeHeight, pieceAt, type DoorPlace, type Piece, type Point } from './walk';
+import { buildWalk, doorDirs, nearestNode, nodeCentre, nodeHeight, pieceAt, type DoorPlace, type Piece, type Point } from './walk';
 import { shutHooksOf } from '../lights/work/hooks'; // Lights, Round A: Hands wanted (Free build never sets it)
 
 export type Mode = 'home' | 'walk' | 'linger' | 'visit' | 'hop' | 'wait' | 'gone' | 'thrown';
@@ -316,7 +316,7 @@ export interface CrowdOptions {
 
 export interface Crowd {
   readonly people: readonly Person[];
-  readonly nav: NavGraph | null;
+  readonly nav: Walks | null;
   readonly router: Router | null;
   readonly haunts: readonly Haunt[];
   readonly jobs: readonly Work[];
@@ -445,22 +445,21 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   // Lights (Town owner): the town's mood, 1 and 1 unless an empire's mood system sets it (Crowd.mood).
   const mood = { pace: 1, linger: 1 };
   /** The walking graph of the crowd people were adopted from (Crowd.adopt), for the first sync. */
-  let adoptedNav: NavGraph | null = null;
+  let adoptedNav: Walks | null = null;
   /** Adopted people not in view (waiting unseen): they stay unseen through the first sync. */
   let adoptedHidden: Person[] = [];
   const people: Person[] = [];
   const byId = new Map<string, Person>();
   const atHome = new Map<StructureId, number>();
   const events = opts.events ?? {};
-  let nav: NavGraph | null = null;
+  let nav: Walks | null = null;
   let router: Router | null = null;
   let haunts: Haunt[] = [];
   let hauntById = new Map<string, Haunt>();
   let stranded = new Set<StructureId>();
   let jobs: Work[] = [];
   let seed = 0;
-  let runCount = new Int16Array(0);
-  let runSense = new Int8Array(0);
+  const runs = new Map<number, { count: number; sense: number }>();
   /** Seconds since dusk began (0 by day): everyone has set off for home by PEOPLE.duskSpread. */
   let duskClock = 0;
   let planCursor = 0;
@@ -476,9 +475,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const updateSeated = (): void => {
     if (!nav || !router) return;
     const now = new Set<number>();
-    for (const p of people) if (p.mode === 'linger' && p.seat >= 0 && p.node >= 0 && nav.nodes[p.node]!.clutter) now.add(p.node);
-    for (const n of now) if (!seated.has(n)) router.setExtra(n, Math.max(PEOPLE.seatedExtra, crowdedCells.get(nav.nodes[n]!.cell) ?? 0));
-    for (const n of seated) if (!now.has(n)) router.setExtra(n, crowdedCells.get(nav.nodes[n]!.cell) ?? 0);
+    for (const p of people) if (p.mode === 'linger' && p.seat >= 0 && p.node >= 0 && nav.node(p.node).clutter) now.add(p.node);
+    for (const n of now) if (!seated.has(n)) router.setExtra(n, Math.max(PEOPLE.seatedExtra, crowdedCells.get(nav.node(n).cell) ?? 0));
+    for (const n of seated) if (!now.has(n)) router.setExtra(n, crowdedCells.get(nav.node(n).cell) ?? 0);
     seated = now;
   };
   /** Shop doors (they stand open by day). */
@@ -491,9 +490,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     atHome.set(home, count);
     events.home?.(home, count);
   };
-  const homeDoor = (p: Person): NavDoor | null => (nav ? (usableDoors(nav, p.home)[0] ?? null) : null);
+  const homeDoor = (p: Person): NavDoor | null => (nav ? (nav.usable(p.home)[0] ?? null) : null);
   const release = (p: Person): void => {
-    if (p.held >= 0 && p.held < runCount.length && runCount[p.held]! > 0) runCount[p.held]!--;
+    const held = runs.get(p.held);
+    if (held && held.count > 0) held.count--;
     p.held = -1;
     p.queued = false;
   };
@@ -508,7 +508,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const place = (p: Person, node: number): void => {
     p.node = node;
-    p.cell = nav!.nodes[node]!.cell;
+    p.cell = nav!.node(node).cell;
   };
   const standAt = (p: Person, node: number): void => {
     const c = nodeCentre(nav!, node);
@@ -571,7 +571,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         break;
       case 'haunt-shop': {
         // Half go in (a shop with a door); the rest stand at the window or the counter.
-        const door = h.structure !== undefined ? usableDoors(nav!, h.structure).find((d) => d.node === h.node) : undefined;
+        const door = h.structure !== undefined ? nav!.usable(h.structure).find((d) => d.node === h.node) : undefined;
         if (door && r(p, 'go-in') < 0.5) g.door = door;
         else {
           // At the window, close to the wall and off to one side of the doorway: the middle of the street is
@@ -587,7 +587,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         break;
       }
       case 'haunt-visit': {
-        const door = h.structure !== undefined ? usableDoors(nav!, h.structure).find((d) => d.node === h.node) : undefined;
+        const door = h.structure !== undefined ? nav!.usable(h.structure).find((d) => d.node === h.node) : undefined;
         if (door) g.door = door;
         else facing(0.2);
         break;
@@ -755,17 +755,17 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const pickHaunt = (p: Person, time: TimeSignal): Haunt | null => {
     if (!nav || p.node < 0) return null;
-    const part = nav.part[p.node]!;
+    const part = nav.part(p.node);
     const night = !time.isDay && !time.isDawn;
     const lastId = p.goal?.haunt?.id;
     const open: Haunt[] = [];
     const weights: number[] = [];
-    const here = nav.nodes[p.node]!.cell;
+    const here = nav.node(p.node).cell;
     const strandedHome = stranded.has(p.home);
     // When it is windy, a kite is the thing (L28).
     const windy = p.child && opts.wind !== undefined && opts.wind(p.x, p.z).strength > PEOPLE.kiteWind;
     for (const h of haunts) {
-      if (h.user !== null || h.id === lastId || nav.part[h.node] !== part) continue;
+      if (h.user !== null || h.id === lastId || nav.part(h.node) !== part) continue;
       let w: number;
       if (strandedHome) w = h.type === 'haunt-stoop' && h.structure === p.home ? 1 : 0;
       else if (night) w = h.type === 'haunt-night' && p.owl ? 1 : 0;
@@ -794,7 +794,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if (shutHooksOf(crowd)?.job(w.structure, w.stations[0]!.cell)) return null;
     const to = (i: number): Goal | null => {
       const h = w.stations[i]!;
-      if (nav!.part[h.node] !== nav!.part[p.node]) return null;
+      if (nav!.part(h.node) !== nav!.part(p.node)) return null;
       p.station = i;
       return hauntGoal(p, h);
     };
@@ -849,7 +849,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const errandGoal = (p: Person, e: ErrandStep): Goal | null => {
     if (!nav) return null;
     const node = nav.nodeAt.get(e.cell);
-    if (node === undefined || (p.node >= 0 && nav.part[node] !== nav.part[p.node])) return null;
+    if (node === undefined || (p.node >= 0 && nav.part(node) !== nav.part(p.node))) return null;
     let door: NavDoor | null = null;
     if (e.door) {
       door = nav.doors.find((d) => d.feature === e.door!.feature && d.structure === e.door!.structure && d.node === node) ?? null;
@@ -864,19 +864,19 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const leaveGoal = (p: Person): Goal | null => {
     if (!nav || p.node < 0) return null;
-    const part = nav.part[p.node]!;
-    const here = nav.nodes[p.node]!.cell;
+    const part = nav.part(p.node);
+    const here = nav.node(p.node).cell;
     if (p.retiring) {
       // (Empire) Home and in at their own door, if it can be walked to from here.
       const own = homeDoor(p);
-      if (own && nav.part[own.node] === part) return { kind: 'leave', node: own.node, haunt: null, door: own, spot: null, face: NaN, pose: 'stand', linger: 0, seat: -1 };
+      if (own && nav.part(own.node) === part) return { kind: 'leave', node: own.node, haunt: null, door: own, spot: null, face: NaN, pose: 'stand', linger: 0, seat: -1 };
     }
     // Out of the water already: they go in, not back out to sea.
     const inland = p.ashore === true;
     let best: Haunt | null = null;
     let bestD = Infinity;
     for (const h of haunts) {
-      if (h.type !== 'way-out' || nav.part[h.node] !== part) continue;
+      if (h.type !== 'way-out' || nav.part(h.node) !== part) continue;
       // Out over the water or off the map's edge, where they can step out of view, before a dead end.
       const d = Math.abs(keyX(h.cell) - keyX(here)) + Math.abs(keyZ(h.cell) - keyZ(here)) + (edgeOf(h.node) ? 0 : 1000);
       if (d < bestD) {
@@ -890,8 +890,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     let door: NavDoor | null = null;
     let doorD = Infinity;
     for (const d of nav.doors) {
-      if (d.node < 0 || nav.part[d.node] !== part) continue;
-      const c = nav.nodes[d.node]!.cell;
+      if (d.node < 0 || nav.part(d.node) !== part) continue;
+      const c = nav.node(d.node).cell;
       const dd = Math.abs(keyX(c) - keyX(here)) + Math.abs(keyZ(c) - keyZ(here));
       if (dd < doorD) {
         doorD = dd;
@@ -908,7 +908,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   let blocks: ShapePlan['structureAt'] | null = null;
   const edgeOf = (node: number): [number, number] | null => {
     if (!nav || !terrain || node < 0) return null;
-    const c = nav.nodes[node]!.cell;
+    const c = nav.node(node).cell;
     const x = keyX(c), y = keyY(c), z = keyZ(c);
     let best: [number, number] | null = null;
     for (const [dx, dz] of DIR4) {
@@ -925,7 +925,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     if (!best) return null;
     // How far out of view: off a dock's end it is a step down into a boat; down a beach, a wade.
-    const out = nav.nodes[node]!.surface === 'deck' ? 0.45 : terrain.height[columnIndex(x, z)] !== 0 && nav.nodes[node]!.surface === 'sand' ? 1.6 : 0.7;
+    const out = nav.node(node).surface === 'deck' ? 0.45 : terrain.height[columnIndex(x, z)] !== 0 && nav.node(node).surface === 'sand' ? 1.6 : 0.7;
     return [best[0] * out, best[1] * out];
   };
 
@@ -994,23 +994,25 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     p.z = scratch.z;
   };
   const senseOf = (link: number, from: number): number => {
-    const l = nav!.links[link]!;
-    const to = l.a === from ? l.b : l.a;
+    const to = nav!.far(link, from);
     const dh = nodeHeight(nav!, to) - nodeHeight(nav!, from);
-    return dh > 0 ? 1 : dh < 0 ? -1 : nav!.nodes[to]!.cell > nav!.nodes[from]!.cell ? 1 : -1;
+    return dh > 0 ? 1 : dh < 0 ? -1 : nav!.node(to).cell > nav!.node(from).cell ? 1 : -1;
   };
   /** May this walker go on into the single-file stretch at the end of their piece? Takes it if so. */
   const mayEnter = (p: Person, piece: Piece): boolean => {
     // Raiders shove through a narrow way, never waiting their turn at it (and never holding it from others).
     if (p.raider) return true;
     if (piece.link < 0) return true;
-    const run = nav!.runOf[piece.link]!;
+    const run = nav!.run(piece.link);
     if (run < 0 || p.held === run) return true;
     const sense = senseOf(piece.link, piece.node);
-    if (runCount[run]! > 0 && runSense[run] !== sense) return false;
+    const held = runs.get(run);
+    if (held && held.count > 0 && held.sense !== sense) return false;
     release(p);
-    runCount[run]!++;
-    runSense[run] = sense;
+    if (held) {
+      held.count++;
+      held.sense = sense;
+    } else runs.set(run, { count: 1, sense });
     p.held = run;
     return true;
   };
@@ -1077,7 +1079,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   /** The doors this walker needs open now: the one they are in, about to reach, or just came out of. */
   /** The doors opening onto each node (for whoever stands on a doorstep). */
   let doorsAt = new Map<number, NavDoor[]>();
-  let doorsFor: NavGraph | null = null;
+  let doorsFor: Walks | null = null;
   const claimDoors = (p: Person): void => {
     // Nobody is shut in a door's swing: somebody standing on its doorstep holds it open.
     if (nav && p.visible && p.node >= 0 && p.mode !== 'home' && p.mode !== 'visit' && p.mode !== 'gone') {
@@ -1123,8 +1125,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const asideRoom = (p: Person, piece: Piece): number => {
     // Over a step (a hop, a ladder): on the line.
     if (piece.kind !== 'move' || !nav || piece.act !== undefined) return 0;
-    const node = nav.nodes[piece.node]!;
-    const inRun = (link: number): boolean => link >= 0 && nav!.runOf[link]! >= 0;
+    const node = nav.node(piece.node);
+    const inRun = (link: number): boolean => link >= 0 && nav!.run(link) >= 0;
     const prev = p.walk![p.at - 1];
     // Inside a single-file stretch (both ends of the piece in it): no room at all.
     if (prev && inRun(prev.link) && inRun(piece.link)) return 0;
@@ -1212,7 +1214,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     p.z += nz;
     // Never out of its cell across the way it goes (a wall, a fence, water or a building may be there);
     // the line itself may run nearer the side, and stays where it is.
-    const c = nav!.nodes[piece.node]!.cell;
+    const c = nav!.node(piece.node).cell;
     const x0 = keyX(c), z0 = keyZ(c);
     if (Math.abs(scratch.dx) < Math.abs(scratch.dz)) p.x = Math.max(Math.min(bx, x0 + AVOID.margin), Math.min(Math.max(bx, x0 + 1 - AVOID.margin), p.x));
     else p.z = Math.max(Math.min(bz, z0 + AVOID.margin), Math.min(Math.max(bz, z0 + 1 - AVOID.margin), p.z));
@@ -1310,7 +1312,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       p.at++;
       p.t = 0;
       const next = walk[p.at]!;
-      if (crossed >= 0 && p.held >= 0 && (next.link < 0 || nav!.runOf[next.link] !== p.held)) release(p);
+      if (crossed >= 0 && p.held >= 0 && (next.link < 0 || nav!.run(next.link) !== p.held)) release(p);
       enterPiece(p);
     }
     const piece = walk[p.at]!;
@@ -1380,10 +1382,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     seed: () => seed,
     innGoal(p) {
       if (!nav || p.node < 0) return null;
-      const part = nav.part[p.node];
+      const part = nav.part(p.node);
       let best: Haunt | null = null, bestD = Infinity;
       for (const h of haunts) {
-        if (h.structure === undefined || !inns.has(h.structure) || (h.type !== 'haunt-visit' && h.type !== 'haunt-shop') || nav.part[h.node] !== part) continue;
+        if (h.structure === undefined || !inns.has(h.structure) || (h.type !== 'haunt-visit' && h.type !== 'haunt-shop') || nav.part(h.node) !== part) continue;
         const d = Math.abs(keyX(h.cell) - keyX(p.cell)) + Math.abs(keyZ(h.cell) - keyZ(p.cell));
         if (d < bestD || (d === bestD && best !== null && h.id < best.id)) {
           bestD = d;
@@ -1392,7 +1394,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       }
       if (!best) return null;
       const g = hauntGoal(p, best);
-      const door = best.structure !== undefined ? usableDoors(nav, best.structure).find((d) => d.node === best.node) : undefined;
+      const door = best.structure !== undefined ? nav.usable(best.structure).find((d) => d.node === best.node) : undefined;
       if (door) {
         g.door = door;
         g.spot = null;
@@ -1573,20 +1575,6 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   // ── hopping, leaving, arriving (L27) ───────────────────────────────────
-  const nearestNode = (x: number, y: number, z: number): number => {
-    let best = -1, bestD = Infinity;
-    for (let i = 0; i < nav!.nodes.length; i++) {
-      const n = nav!.nodes[i]!;
-      if (n.rot !== undefined || n.passage !== undefined) continue;
-      const dx = keyX(n.cell) + 0.5 - x, dz = keyZ(n.cell) + 0.5 - z, dy = (keyY(n.cell) * 0.8 - y) * 1.5;
-      const d = dx * dx + dz * dz + dy * dy;
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    }
-    return best;
-  };
   /**
    * Shaping the land: a resident on a column that rose or sank rides it, to the same spot a level up or
    * down, if that is still somewhere to stand (else the caller sends them to the nearest place that is).
@@ -1692,7 +1680,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         for (const p of people) {
           if (!free(p) || p.work || (liveIn && p.home !== j.structure)) continue;
           const door = homeDoor(p);
-          if (!door || nav!.part[door.node] !== nav!.part[at.node]) continue;
+          if (!door || nav!.part(door.node) !== nav!.part(at.node)) continue;
           const d = Math.abs(keyX(door.cell) - keyX(at.cell)) + Math.abs(keyZ(door.cell) - keyZ(at.cell));
           if (d < bestD || (d === bestD && best !== null && p.id < best.id)) {
             bestD = d;
@@ -1740,30 +1728,30 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return true;
   };
   /** Keeps a walk going across a change of graph if every piece of the rest of it is still there. */
-  const carryWalk = (p: Person, old: NavGraph): boolean => {
+  const carryWalk = (p: Person, old: Walks): boolean => {
     const walk = p.walk!;
     const moved: Piece[] = [];
     for (let i = p.at; i < walk.length; i++) {
       const piece = walk[i]!;
-      const node = nav!.nodeAt.get(old.nodes[piece.node]!.cell);
+      const node = nav!.nodeAt.get(old.node(piece.node).cell);
       if (node === undefined) return false;
-      const was = old.nodes[piece.node]!, now = nav!.nodes[node]!;
+      const was = old.node(piece.node), now = nav!.node(node);
       if (was.rot !== now.rot || was.passage !== now.passage) return false;
       let link = -1;
       if (piece.link >= 0) {
-        const ol = old.links[piece.link]!;
-        const other = nav!.nodeAt.get(old.nodes[ol.a === piece.node ? ol.b : ol.a]!.cell);
+        const ol = old.link(piece.link);
+        const other = nav!.nodeAt.get(old.node(old.far(piece.link, piece.node)).cell);
         if (other === undefined) return false;
-        for (let k = nav!.linkStart[node]!; k < nav!.linkStart[node + 1]!; k++) {
-          const nl = nav!.links[nav!.linkOf[k]!]!;
-          if ((nl.a === other || nl.b === other) && nl.via === ol.via && nl.structure === ol.structure) link = nav!.linkOf[k]!;
+        for (let k = 0; k < nav!.linkCount(node); k++) {
+          const li = nav!.linkAt(node, k), nl = nav!.link(li);
+          if (nav!.far(li, node) === other && nl.via === ol.via && nl.structure === ol.structure) link = li;
         }
         if (link < 0) return false;
       }
       let door: NavDoor | null = null;
       if (piece.door) {
         door = nav!.doors.find((d) => d.feature === piece.door!.feature && d.structure === piece.door!.structure && d.node >= 0) ?? null;
-        if (!door || nav!.nodes[door.node]!.cell !== old.nodes[piece.door.node]!.cell) return false;
+        if (!door || nav!.node(door.node).cell !== old.node(piece.door.node).cell) return false;
       }
       moved.push({ ...piece, node, link, door });
     }
@@ -1828,8 +1816,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     for (let i = Math.min(walk.length - 1, want); i >= 0; i--) {
       const piece = walk[i]!;
       if (piece.kind !== 'move') continue;
-      if (piece.link >= 0 && nav!.runOf[piece.link]! >= 0) continue;
-      if (i > 0 && walk[i - 1]!.link >= 0 && nav!.runOf[walk[i - 1]!.link]! >= 0) continue;
+      if (piece.link >= 0 && nav!.run(piece.link) >= 0) continue;
+      if (i > 0 && walk[i - 1]!.link >= 0 && nav!.run(walk[i - 1]!.link) >= 0) continue;
       at = i;
       break;
     }
@@ -2005,7 +1993,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const crowd: Crowd = {
     ashore(x, y, z, heading, look) {
       if (!nav) return null;
-      const node = nearestNode(x, y, z);
+      const node = nearestNode(nav!, x, y, z);
       if (node < 0) return null;
       const c = nodeCentre(nav, node);
       if (Math.hypot(c.x - x, c.z - z) > 1.3 || Math.abs(nodeHeight(nav, node) - y) > 0.9) return null;
@@ -2079,15 +2067,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       // L29: doors new to the town start as they should already be; shops stand open by day.
       doors.settle();
       shopDoors = shapeParts(shape).flatMap(shopDoorsOf);
-      nav = dressing.nav;
+      nav = walksOf(dressing);
       router = createRouter(nav);
       seated = new Set();
       for (const [cell, extra] of crowdedCells) {
         const node = nav.nodeAt.get(cell);
         if (node !== undefined) router.setExtra(node, extra);
       }
-      runCount = new Int16Array(nav.runs.length);
-      runSense = new Int8Array(nav.runs.length);
+      runs.clear();
       readHaunts(dressing);
 
       // Who lives here now (L21): the plan's residents in order, up to the cap.
@@ -2132,7 +2119,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         if (p.mode === 'thrown') {
           // In the air or dizzy on the ground (mischief): left alone; their place is kept in the new graph.
           const at = p.cell >= 0 ? nav.nodeAt.get(p.cell) : undefined;
-          const n = at ?? nearestNode(p.x, p.y, p.z);
+          const n = at ?? nearestNode(nav!, p.x, p.y, p.z);
           if (n >= 0) place(p, n);
           continue;
         }
@@ -2151,7 +2138,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           // it stood them still and planned again, so one who had begun to fade away at a way-out with no
           // water to step into grew back to full size, set off again and faded again: "shrink and grow,
           // over and over". They carry on: still walking there, or still going.
-          const target = old.nodes[p.goal.node]?.cell;
+          const target = old.has(p.goal.node) ? old.node(p.goal.node).cell : undefined;
           const to = target === undefined ? undefined : nav.nodeAt.get(target);
           const g = p.goal;
           const door = g.door ? nav.doors.find((d) => d.feature === g.door!.feature && d.structure === g.door!.structure && d.node === to) : null;
@@ -2174,7 +2161,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         clearWalk(p);
         p.goal = null;
         const rode = node === undefined ? rideOf(p, oldTerrain) : -1;
-        if (node === undefined || p.mode === 'visit') hopTo(p, rode >= 0 ? rode : nearestNode(p.x, p.y, p.z));
+        if (node === undefined || p.mode === 'visit') hopTo(p, rode >= 0 ? rode : nearestNode(nav!, p.x, p.y, p.z));
         else {
           place(p, node);
           p.mode = 'wait';
@@ -2488,12 +2475,12 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       return true;
     },
     nearestNode(x, y, z) {
-      return nav ? nearestNode(x, y, z) : -1;
+      return nav ? nearestNode(nav!, x, y, z) : -1;
     },
     settle(p, node) {
       if (p.mode !== 'thrown') return;
       p.tumble = null;
-      if (!nav || node < 0 || node >= nav.nodes.length) {
+      if (!nav?.has(node)) {
         p.mode = 'wait';
         p.timer = 0.5;
         return;

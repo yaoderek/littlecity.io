@@ -4,6 +4,7 @@
 import { type CellKey, key, keyX, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
+import { walksOf } from '@/resolve/walks';
 import { keptBy, partBox, shapeParts } from '@/resolve/parts';
 import { ruinedStructures } from '@/resolve/ruins';
 import { householdOf } from '@/rules/life/people.lib';
@@ -140,7 +141,7 @@ export function installLook(ctx: Ctx): void {
     }
     // The homes on clear land, with their doors.
     const awakeHouses = houses.filter((st) => !ruined.has(st.id) && own.clear(st.cells[0]!));
-    ctx.homeList = homesFor(awakeHouses, dressing?.nav ?? null);
+    ctx.homeList = homesFor(awakeHouses, dressing ? walksOf(dressing) : null);
     // Stage 4: the player's own towns: the landing, and each town that joined more than FLAG_TOWN.apart columns
     // from every town before it (the Flag that once founded one is cut, Slice 03b). A building belongs to the
     // town whose anchor is nearest.

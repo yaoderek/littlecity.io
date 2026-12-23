@@ -96,6 +96,8 @@ const NONE: readonly number[] = [];
 export class Places {
   private readonly w = ((SIZE_X - 1) >> TILE) + 1;
   private readonly at: (readonly number[])[];
+  /** The map's size when they were laid. */
+  readonly size = SIZE_X;
   constructor(readonly boxes: readonly Box[]) {
     const h = ((SIZE_Z - 1) >> TILE) + 1;
     const at: number[][] = [];

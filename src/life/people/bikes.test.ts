@@ -153,7 +153,7 @@ describe('the bike is in one place at a time', () => {
         else held.set(b.owner, (held.get(b.owner) ?? 0) + 1);
         if (b.rest) say('in hand and at rest');
       } else {
-        if (!b.rest || b.node < 0 || !crowd.nav || b.node >= crowd.nav.nodes.length) say('at rest nowhere');
+        if (!b.rest || !crowd.nav?.has(b.node)) say('at rest nowhere');
         else if (crowd.nav.nodeAt.get(b.cell) !== b.node) say('at rest on a node that is not its cell');
         else if (Math.abs(b.y - nodeHeight(crowd.nav, b.node)) > 1e-6) say(`floating at ${b.y.toFixed(2)}`);
       }
@@ -178,7 +178,7 @@ describe('the bike is in one place at a time', () => {
           const b = crowd.bikes.inHand(p);
           if (!b || p.mode !== 'walk' || !p.walk) continue;
           const piece = p.walk[p.at]!;
-          const node = crowd.nav!.nodes[piece.node]!;
+          const node = crowd.nav!.node(piece.node);
           const climbing = node.rot !== undefined || piece.ramp !== null;
           // No route crosses stairs, steps or a stoop mounted: they get off and wheel it.
           if (b.mounted && climbing) problems.push(`${p.id} rides up or down at ${keyX(node.cell)},${keyZ(node.cell)}`);

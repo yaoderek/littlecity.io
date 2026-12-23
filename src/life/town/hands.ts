@@ -2,7 +2,6 @@
 // chains in src/life/town/chains.
 
 import { DIR4, type CellKey, type Dir4 } from '@/core/grid';
-import { usableDoors } from '@/resolve/nav';
 import type { Person } from '../people/crowd';
 import { DIR_HEADING, type Board, type Chain, type Post } from './board';
 
@@ -14,8 +13,8 @@ export function canWork(p: Person): boolean {
 /** The cell outside a person's front door, or null. */
 export function homeCell(board: Board, p: Person): CellKey | null {
   const nav = board.nav;
-  const d = nav ? usableDoors(nav, p.home)[0] : undefined;
-  return d && nav ? nav.nodes[d.node]!.cell : null;
+  const d = nav ? nav.usable(p.home)[0] : undefined;
+  return d && nav ? nav.node(d.node).cell : null;
 }
 
 /** Whether a person can walk to a cell from where they are now. */
@@ -25,7 +24,7 @@ export function reaches(board: Board, p: Person, cell: CellKey): boolean {
   const to = nav.nodeAt.get(cell);
   if (to === undefined) return false;
   const from = p.node >= 0 ? p.node : -1;
-  return from < 0 || nav.part[from] === nav.part[to];
+  return from < 0 || nav.part(from) === nav.part(to);
 }
 
 /**

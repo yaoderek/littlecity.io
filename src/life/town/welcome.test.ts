@@ -9,9 +9,10 @@ import type { BigShipNews } from '../ships/news';
 import { clock, scenarioTown, watch } from '../people/testing';
 import { welcomeChain, type WelcomeChain } from './chains/welcome';
 import { allChains, createLivingTown } from './index';
+import { surfaceAt } from '@/resolve/walks';
 
 const town = scenarioTown(findScenario('ships-harbour')!);
-const decks = town.dressing.sockets.filter((s) => s.type === 'way-out' && town.nav.nodes[town.nav.nodeAt.get(s.cell) ?? -1]?.surface === 'deck');
+const decks = town.dressing.sockets.filter((s) => s.type === 'way-out' && surfaceAt(town.nav, s.cell) === 'deck');
 /** Out to sea: from the middle of the pier ends away through the first. */
 const OUT = (() => {
   const e = decks[0]!;
@@ -28,7 +29,7 @@ function run(path: (t: number) => { x: number; z: number; speed: number }) {
   t.sync(town.shape, town.dressing, c.time);
   const w = watch(t.crowd, { maxStuck: 12 });
   // Aim the ship at the first pier end the chain knows.
-  const end = town.dressing.sockets.find((s) => s.type === 'way-out' && town.nav.nodes[town.nav.nodeAt.get(s.cell) ?? -1]?.surface === 'deck')!;
+  const end = town.dressing.sockets.find((s) => s.type === 'way-out' && surfaceAt(town.nav, s.cell) === 'deck')!;
   const ex = (end.cell & 63) + 0.5, ez = ((end.cell >> 6) & 63) + 0.5;
   let most = 0, waves = 0;
   const wavers = new Set<unknown>();

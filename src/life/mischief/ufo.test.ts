@@ -60,7 +60,7 @@ describe('the UFO', () => {
     expect(taken!.mode).not.toBe('thrown');
     expect(taken!.visible).toBe(true);
     expect(taken!.tumble ?? null).toBeNull();
-    expect(crowd.nav!.nodes[taken!.node]).toBeDefined();
+    expect(crowd.nav!.node(taken!.node)).toBeDefined();
     // Nobody lost or made twice (bar anybody whose home went: there was no blast).
     const after = ids(t);
     expect(new Set(after).size).toBe(after.length);

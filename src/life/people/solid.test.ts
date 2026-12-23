@@ -62,7 +62,7 @@ function meet(town: TestTown, walks: [from: [number, number], to: [number, numbe
     const p = people[i]!;
     const n = node(from[0], from[1]);
     const ctr = nodeCentre(nav, n);
-    Object.assign(p, { mode: 'wait', timer: 0, visible: true, node: n, cell: nav.nodes[n]!.cell, x: ctr.x, z: ctr.z, y: nodeHeight(nav, n), want: goal(node(to[0], to[1])) });
+    Object.assign(p, { mode: 'wait', timer: 0, visible: true, node: n, cell: nav.node(n).cell, x: ctr.x, z: ctr.z, y: nodeHeight(nav, n), want: goal(node(to[0], to[1])) });
     if (speed !== undefined) (p as { speed: number }).speed = speed;
     return p;
   });
@@ -212,9 +212,9 @@ describe('people are solid', () => {
       if (!p.visible || p.mode !== 'walk') continue;
       // Stepping through a doorway is crossing the wall between two cells: not a cell of the graph.
       if (p.walk![p.at]!.kind !== 'move') continue;
-      expect(crowd.nav!.nodeAt.has(key(Math.floor(p.x), Math.round(p.y / 0.8), Math.floor(p.z))) || crowd.nav!.nodes[p.node] !== undefined).toBe(true);
-      expect(Math.floor(p.x)).toBe(keyX(crowd.nav!.nodes[p.node]!.cell));
-      expect(Math.floor(p.z)).toBe(keyZ(crowd.nav!.nodes[p.node]!.cell));
+      expect(crowd.nav!.nodeAt.has(key(Math.floor(p.x), Math.round(p.y / 0.8), Math.floor(p.z))) || crowd.nav!.node(p.node) !== undefined).toBe(true);
+      expect(Math.floor(p.x)).toBe(keyX(crowd.nav!.node(p.node).cell));
+      expect(Math.floor(p.z)).toBe(keyZ(crowd.nav!.node(p.node).cell));
     }
   });
 });

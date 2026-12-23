@@ -7,10 +7,10 @@
 // of the graph; a soldier a hand's breadth to either side of it stays in the
 // same cells.
 
-import type { NavGraph } from '@/resolve/plan';
 import type { Router, Route } from './route';
 import { buildWalk, nodeCentre, pieceAt } from './walk';
 import type { StepKind } from './footing';
+import type { Walks } from '@/resolve/walks';
 
 export interface Track {
   /** Samples: position and floor height, every STEP or so along the line. */
@@ -35,15 +35,15 @@ const scratch = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
  * True if a route never goes through a building (people may; a column of soldiers or a horse may not), nor
  * (unless `climbs`: one walker alone) over a hop or up a ladder.
  */
-export function outdoors(nav: NavGraph, route: Route, climbs = false): boolean {
+export function outdoors(nav: Walks, route: Route, climbs = false): boolean {
   return route.links.every((l) => {
-    const via = nav.links[l]!.via;
+    const via = nav.link(l).via;
     return via !== 'interior' && (climbs || (via !== 'hop' && via !== 'ladder'));
   });
 }
 
 /** The track along routes joined end to end (each starting where the last ended). Null if any is missing. */
-export function trackOf(nav: NavGraph, routes: readonly (Route | null)[], loop: boolean): Track | null {
+export function trackOf(nav: Walks, routes: readonly (Route | null)[], loop: boolean): Track | null {
   const t: Track = { x: [], y: [], z: [], s: [], length: 0, loop, node: [], act: [] };
   for (const route of routes) {
     if (!route || route.nodes.length === 0) return null;
@@ -133,7 +133,7 @@ export function nearestOnTrack(t: Track, x: number, z: number): number {
 }
 
 /** A route that stays out of doors (and off hops and ladders, unless `climbs`), or null. */
-export function outdoorRoute(nav: NavGraph, router: Router, from: number, to: number, climbs = false): Route | null {
+export function outdoorRoute(nav: Walks, router: Router, from: number, to: number, climbs = false): Route | null {
   const r = router.find(from, to);
   return r && outdoors(nav, r, climbs) ? r : null;
 }

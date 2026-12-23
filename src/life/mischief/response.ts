@@ -126,7 +126,9 @@ function middle(board: Board, cell: CellKey): { x: number; y: number; z: number 
 function standable(board: Board): CellKey[] {
   const nav = board.nav;
   if (!nav) return [];
-  return nav.nodes.map((n) => n.cell);
+  const out: CellKey[] = [];
+  nav.each((n) => out.push(n.cell));
+  return out;
 }
 
 /** Cells next to water a person can stand in (a quay, a beach), and the posts of wells and fountains. */
@@ -708,12 +710,12 @@ export function standsOf(board: Board, sid: StructureId): { cell: CellKey; face:
   const cx = st.cells.reduce((s, c) => s + keyX(c), 0) / st.cells.length + 0.5;
   const cz = st.cells.reduce((s, c) => s + keyZ(c), 0) / st.cells.length + 0.5;
   const near: { cell: CellKey; d: number; face: number }[] = [];
-  for (const n of nav.nodeAt.keys()) {
+  nav.each(({ cell: n }) => {
     const dx = cx - (keyX(n) + 0.5), dz = cz - (keyZ(n) + 0.5);
     const d = Math.min(...st.cells.map((c) => Math.max(Math.abs(keyX(c) - keyX(n)), Math.abs(keyZ(c) - keyZ(n)))));
-    if (d > SHORE_REACH || Math.abs(keyY(n) - low) > 2) continue;
+    if (d > SHORE_REACH || Math.abs(keyY(n) - low) > 2) return;
     near.push({ cell: n, d: d * 100 + Math.hypot(dx, dz), face: Math.atan2(dx, dz) });
-  }
+  });
   near.sort((a, b) => a.d - b.d || a.cell - b.cell);
   return near.slice(0, 4).map(({ cell, face }) => ({ cell, face }));
 }

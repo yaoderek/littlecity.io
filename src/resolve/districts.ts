@@ -1118,21 +1118,32 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
   return plan;
 }
 
-/** One dressing for the whole world: the districts' props, actors and walking graphs side by side. */
+/**
+ * One dressing for the whole world: the districts' props, actors and walking graphs side by side. (Platform 33) Each is
+ * put together the first time it is read, and the walking graph by nobody in play: life reads the districts' own
+ * (./walks.ts), and whoever can read a dressing by its districts (./parts.ts) makes no list of the whole world's.
+ */
 export function joinDressings(ds: readonly DressingPlan[]): DressingPlan {
   if (ds.length === 1) return ds[0]!;
-  const props = [], actors = [], sockets = [], trace = [];
-  const claims = new Map();
+  const props = once(() => ds.flatMap((d) => d.props)), actors = once(() => ds.flatMap((d) => d.actors));
+  const sockets = once(() => ds.flatMap((d) => d.sockets)), trace = once(() => ds.flatMap((d) => d.trace));
+  const claims = once(() => {
+    const all: Map<Slot, string> = new Map();
+    for (const d of ds) unionInto(all, d.claims);
+    return all;
+  });
+  const nav = once(() => joinNavs(ds.map((d) => d.nav)));
   let hash = 0x3c6ef372;
-  for (const d of ds) {
-    props.push(...d.props);
-    actors.push(...d.actors);
-    sockets.push(...d.sockets);
-    trace.push(...d.trace);
-    unionInto(claims, d.claims);
-    hash = hashCombine(hash, d.hash);
-  }
-  return { props, actors, sockets, trace, claims, hash, nav: joinNavs(ds.map((d) => d.nav)) };
+  for (const d of ds) hash = hashCombine(hash, d.hash);
+  return {
+    hash,
+    get props() { return props(); },
+    get actors() { return actors(); },
+    get sockets() { return sockets(); },
+    get trace() { return trace(); },
+    get claims() { return claims(); },
+    get nav() { return nav(); },
+  };
 }
 
 /**

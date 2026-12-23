@@ -13,7 +13,6 @@
 // loads what is left.
 
 import { CELL_H, DIR4, key, keyX, keyZ, opposite, type CellKey } from '@/core/grid';
-import { usableDoors } from '@/resolve/nav';
 import { CHAINS } from '@/style/town-life';
 import type { Person } from '../../people/crowd';
 import type { Load } from '../../people/errand';
@@ -72,9 +71,9 @@ export function tradeChain(piles: PileSource = (board) => (board.stage ? (harbou
   /** The carter's cart, parked by their front door. */
   const cartStore = (board: Board, p: Person): Store | null => {
     const nav = board.nav;
-    const door = nav ? usableDoors(nav, p.home).find((d) => d.dir !== undefined) : undefined;
+    const door = nav ? nav.usable(p.home).find((d) => d.dir !== undefined) : undefined;
     if (!nav || !door) return null;
-    const cell = nav.nodes[door.node]!.cell;
+    const cell = nav.node(door.node).cell;
     return board.store(`trade:cart:${p.id}`, heapSpots(cell, door.dir!, board.centre(cell).y, -1, 0.3).slice(1, 2));
   };
 

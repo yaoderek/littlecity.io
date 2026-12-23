@@ -12,12 +12,12 @@
 import { CELL_H, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { TimeSignal } from '@/life/api';
-import type { NavGraph } from '@/resolve/plan';
 import type { Castle } from '@/rules/life/castle.lib';
 import { RIDER } from '@/style/people';
 import type { Router } from './route';
 import { outdoorRoute, trackAt, trackOf, type Track, type TrackPoint } from './track';
 import type { Gait } from '@/parts/people/horse';
+import type { Walks } from '@/resolve/walks';
 
 export interface Ride {
   readonly track: Track | null;
@@ -45,20 +45,17 @@ const TURN = 2.6; // radians a second
  * (haunt-square sockets): the ride goes to the nearest it can reach out of doors, crosses to the far side of
  * that square, and comes home.
  */
-export function rideOf(nav: NavGraph, router: Router, castle: Castle, squares: readonly number[]): Track | null {
+export function rideOf(nav: Walks, router: Router, castle: Castle, squares: readonly number[]): Track | null {
   const gate = castle.gate?.node;
   if (gate === undefined) return null;
-  const gc = nav.nodes[gate]!.cell;
+  const gc = nav.node(gate).cell;
   // Only where a street leads from the gate (its own cell or one beside it); else the horse stays tethered.
-  const onStreet = (n: number): boolean => nav.nodes[n]!.surface === 'path' || nav.nodes[n]!.surface === 'plaza';
+  const onStreet = (n: number): boolean => nav.node(n).surface === 'path' || nav.node(n).surface === 'plaza';
   let street = onStreet(gate);
-  for (let k = nav.linkStart[gate]!; k < nav.linkStart[gate + 1]! && !street; k++) {
-    const l = nav.links[nav.linkOf[k]!]!;
-    street = onStreet(l.a === gate ? l.b : l.a);
-  }
+  for (let k = nav.linkCount(gate); k-- > 0 && !street; ) street = onStreet(nav.far(nav.linkAt(gate, k), gate));
   if (!street) return null;
-  const dist = (n: number): number => Math.abs(keyX(nav.nodes[n]!.cell) - keyX(gc)) + Math.abs(keyZ(nav.nodes[n]!.cell) - keyZ(gc));
-  const order = [...squares].filter((n) => nav.part[n] === nav.part[gate]).sort((a, b) => dist(a) - dist(b) || a - b);
+  const dist = (n: number): number => Math.abs(keyX(nav.node(n).cell) - keyX(gc)) + Math.abs(keyZ(nav.node(n).cell) - keyZ(gc));
+  const order = [...squares].filter((n) => nav.part(n) === nav.part(gate)).sort((a, b) => dist(a) - dist(b) || a - b);
   for (const a of order.slice(0, 6)) {
     const way = outdoorRoute(nav, router, gate, a);
     if (!way || way.nodes.length < 4) continue;
@@ -68,9 +65,9 @@ export function rideOf(nav: NavGraph, router: Router, castle: Castle, squares: r
     const there = outdoorRoute(nav, router, tether, a);
     if (!there) continue;
     // Across the square: the square cell farthest from where it came in that it can ride to.
-    const ca = nav.nodes[a]!.cell;
+    const ca = nav.node(a).cell;
     const across = order
-      .filter((b) => b !== a && Math.abs(keyX(nav.nodes[b]!.cell) - keyX(ca)) + Math.abs(keyZ(nav.nodes[b]!.cell) - keyZ(ca)) <= 6)
+      .filter((b) => b !== a && Math.abs(keyX(nav.node(b).cell) - keyX(ca)) + Math.abs(keyZ(nav.node(b).cell) - keyZ(ca)) <= 6)
       .sort((p, q) => dist(q) - dist(p) || p - q)[0];
     const cross = across !== undefined ? outdoorRoute(nav, router, a, across) : null;
     const end = cross ? across! : a;
@@ -83,14 +80,14 @@ export function rideOf(nav: NavGraph, router: Router, castle: Castle, squares: r
 }
 
 /** No square to ride to: along the street from the gate to its far end, or the first crossing a few cells on, and back. */
-function streetRide(nav: NavGraph, router: Router, gate: number): Track | null {
-  const street = (n: number): boolean => nav.nodes[n]!.surface === 'path' || nav.nodes[n]!.surface === 'plaza';
+function streetRide(nav: Walks, router: Router, gate: number): Track | null {
+  const street = (n: number): boolean => nav.node(n).surface === 'path' || nav.node(n).surface === 'plaza';
   const next = (n: number): number[] => {
     const out: number[] = [];
-    for (let k = nav.linkStart[n]!; k < nav.linkStart[n + 1]!; k++) {
-      const l = nav.links[nav.linkOf[k]!]!;
-      if (l.via === 'interior' || l.via === 'hop' || l.via === 'ladder') continue; // a horse neither hops a step nor climbs
-      const m = l.a === n ? l.b : l.a;
+    for (let k = 0; k < nav.linkCount(n); k++) {
+      const li = nav.linkAt(n, k), { via } = nav.link(li);
+      if (via === 'interior' || via === 'hop' || via === 'ladder') continue; // a horse neither hops a step nor climbs
+      const m = nav.far(li, n);
       if (street(m)) out.push(m);
     }
     return out.sort((a, b) => a - b);
@@ -127,14 +124,14 @@ function streetRide(nav: NavGraph, router: Router, gate: number): Track | null {
 }
 
 /** Where the horse stands when it has nowhere to ride: a cell out from the gate. */
-export function tetherOf(nav: NavGraph, castle: Castle): { x: number; y: number; z: number; node: number } | null {
+export function tetherOf(nav: Walks, castle: Castle): { x: number; y: number; z: number; node: number } | null {
   const gate = castle.gate;
   if (!gate) return null;
-  const c = nav.nodes[gate.node]!.cell;
+  const c = nav.node(gate.node).cell;
   const x = keyX(c) + gate.dx, z = keyZ(c) + gate.dz;
   const out = x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z ? nav.nodeAt.get(key(x, keyY(c), z)) : undefined;
   const node = out ?? gate.node;
-  const cell = nav.nodes[node]!.cell;
+  const cell = nav.node(node).cell;
   return { x: keyX(cell) + 0.5, y: keyY(cell) * CELL_H, z: keyZ(cell) + 0.5, node };
 }
 

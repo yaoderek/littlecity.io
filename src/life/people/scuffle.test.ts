@@ -62,7 +62,7 @@ describe('L50 the street scuffle', () => {
         expect(p.brisk).toBe(false);
       }
       const node = town.nav.nodeAt.get(s.cell)!;
-      const n = town.nav.nodes[node]!;
+      const n = town.nav.node(node);
       expect(['path', 'plaza', 'grass', 'trail', 'sand', 'garden']).toContain(n.surface);
       expect(n.rot).toBeUndefined();
       expect(town.shape.structureAt.has(key(keyX(s.cell), keyY(s.cell) - 1, keyZ(s.cell)))).toBe(false);
@@ -103,7 +103,7 @@ describe('L50 the street scuffle', () => {
     expect(s).not.toBeNull();
     crowd.step(c.tick(1 / 30), c.time);
     // The same town with the scuffle's cell gone from the walking graph.
-    const nav = { ...town.nav, nodeAt: new Map([...town.nav.nodeAt].filter(([cell]) => cell !== s.cell)) };
+    const was = town.dressing.nav, nav = { ...was, nodeAt: new Map([...was.nodeAt].filter(([cell]) => cell !== s.cell)) };
     crowd.sync(town.shape, { ...town.dressing, nav }, c.time);
     expect(crowd.scuffles.now).toBeNull();
     for (const p of crowd.people as Person[]) {

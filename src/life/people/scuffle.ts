@@ -29,7 +29,8 @@
 import { key, keyX, keyY, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { TimeSignal } from '@/life/api';
-import type { NavGraph, ShapePlan } from '@/resolve/plan';
+import type { ShapePlan } from '@/resolve/plan';
+import type { Walks } from '@/resolve/walks';
 import { SCUFFLE } from '@/style/town-life';
 import type { Goal, Person } from './crowd';
 import type { Load } from './errand';
@@ -75,7 +76,7 @@ export interface Scuffle {
 
 export interface ScuffleHost {
   readonly people: readonly Person[];
-  nav(): NavGraph | null;
+  nav(): Walks | null;
   shape(): ShapePlan | null;
   /** On a round or a job that will not wait (lamplighter, called home, …). */
   busy(p: Person): boolean;
@@ -141,14 +142,14 @@ export function createScuffles(host: ScuffleHost): Scuffles {
   const groundOk = (node: number): boolean => {
     const nav = host.nav(), shape = host.shape();
     if (!nav || !shape || node < 0) return false;
-    const n = nav.nodes[node]!;
+    const n = nav.node(node);
     if (!GROUND.has(n.surface) || n.rot !== undefined || n.passage !== undefined || n.clutter) return false;
     const c = n.cell;
     if (keyY(c) > 0 && shape.structureAt.has(key(keyX(c), keyY(c) - 1, keyZ(c)))) return false;
-    for (let k = nav.linkStart[node]!; k < nav.linkStart[node + 1]!; k++) {
-      const link = nav.linkOf[k]!;
-      if (nav.runOf[link]! >= 0) return false;
-      const l = nav.links[link]!;
+    for (let k = nav.linkCount(node); k-- > 0; ) {
+      const link = nav.linkAt(node, k);
+      if (nav.run(link) >= 0) return false;
+      const l = nav.link(link);
       if (l.via === 'stairs' || l.via === 'gate') return false;
     }
     return true;

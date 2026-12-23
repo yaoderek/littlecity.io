@@ -31,6 +31,9 @@ export function newParts(prev: ShapePlan, next: ShapePlan): readonly ShapePlan[]
 /** The districts' dressings a dressing was joined from, in its order; one not joined is one part, read with `shape`. */
 export const dressingParts = (dressing: DressingPlan, shape: ShapePlan): readonly DressedPart[] => dressings.get(dressing) ?? [dressedPart(dressing, shape)];
 
+/** The districts' dressings alone, in the dressing's order. */
+export const dressingsOf = (dressing: DressingPlan): readonly DressingPlan[] => dressings.get(dressing)?.map((p) => p.dressing) ?? [dressing];
+
 const pairs = new WeakMap<DressingPlan, DressedPart>();
 /** A dressing with the shape it dressed: the same object every time, so what is made of it can be kept by it. */
 export function dressedPart(dressing: DressingPlan, shape: ShapePlan): DressedPart {

@@ -21,7 +21,8 @@ import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
 import type { TimeSignal } from '@/life/api';
 import { createSignals } from '@/life/signals';
 import { resolveTown } from '@/resolve/index';
-import type { DressingPlan, NavGraph, ShapePlan } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { walksOf, type Walks } from '@/resolve/walks';
 import { flatTerrain, resolveScenario, TownBuilder, type Scenario } from '@/scenario';
 import type { Terrain, World } from '@/core/world';
 import { emptyWorld } from '@/world/world';
@@ -34,12 +35,12 @@ export interface TestTown {
   terrain: Terrain;
   shape: ShapePlan;
   dressing: DressingPlan;
-  nav: NavGraph;
+  nav: Walks;
 }
 
 export function resolved(world: World, terrain: Terrain): TestTown {
   const { shape, dressing } = resolveTown(world, terrain);
-  return { world, terrain, shape, dressing, nav: dressing.nav };
+  return { world, terrain, shape, dressing, nav: walksOf(dressing) };
 }
 export function townOf(build: (b: TownBuilder) => void, terrain: Terrain = flatTerrain(7), seed = 7): TestTown {
   const b = new TownBuilder(emptyWorld(seed), terrain);
@@ -49,7 +50,7 @@ export function townOf(build: (b: TownBuilder) => void, terrain: Terrain = flatT
 /** A scenario's town, resolved with the discovered rules and the scenario's own. */
 export function scenarioTown(s: Scenario): TestTown {
   const r = resolveScenario(s);
-  return { world: r.world, terrain: r.terrain, shape: r.shape, dressing: r.dressing, nav: r.dressing.nav };
+  return { world: r.world, terrain: r.terrain, shape: r.shape, dressing: r.dressing, nav: walksOf(r.dressing) };
 }
 
 export interface Clock {
@@ -88,7 +89,7 @@ export interface Watch {
 /** Steps a crowd and checks it. Call `check()` after every crowd.step(). */
 export function watch(crowd: Crowd, opts: { maxStuck?: number; ground?: ArrayLike<number> } = {}): Watch {
   const foot: Foot = { x: 0, y: 0, z: 0 };
-  const last = new Map<Person, { x: number; z: number; node: number; mode: string; visible: boolean; nav: NavGraph | null; goal: unknown }>();
+  const last = new Map<Person, { x: number; z: number; node: number; mode: string; visible: boolean; nav: Walks | null; goal: unknown }>();
   const w: Watch = {
     problems: [],
     arrivals: 0,
@@ -115,7 +116,7 @@ export function watch(crowd: Crowd, opts: { maxStuck?: number; ground?: ArrayLik
           w.byHaunt.set(type, (w.byHaunt.get(type) ?? 0) + 1);
         }
         if (p.visible && p.mode !== 'hop' && p.mode !== 'thrown' && p.node >= 0) {
-          const node = nav.nodes[p.node]!;
+          const node = nav.node(p.node);
           const cx = keyX(node.cell), cz = keyZ(node.cell), cy = keyY(node.cell);
           const piece = p.mode === 'walk' && p.walk ? p.walk[p.at]! : null;
           // Through a doorway they are up to a quarter of a cell inside the building; otherwise in their cell.
@@ -128,10 +129,7 @@ export function watch(crowd: Crowd, opts: { maxStuck?: number; ground?: ArrayLik
           if (before && before.nav === nav && before.node !== p.node && before.node >= 0 && before.mode !== 'hop' && before.mode !== 'thrown' && before.mode !== 'home' && before.mode !== 'visit') {
             // A change of node is a link of the graph.
             let linked = false;
-            for (let k = nav.linkStart[p.node]!; k < nav.linkStart[p.node + 1]!; k++) {
-              const l = nav.links[nav.linkOf[k]!]!;
-              if (l.a === before.node || l.b === before.node) linked = true;
-            }
+            for (let k = nav.linkCount(p.node); k-- > 0; ) if (nav.far(nav.linkAt(p.node, k), p.node) === before.node) linked = true;
             if (!linked) say(p, `went from node ${before.node} to node ${p.node}, which no link joins`);
           }
           if (before && before.visible && before.nav === nav && p.mode === 'walk' && before.mode === 'walk' && piece?.kind === 'move') {

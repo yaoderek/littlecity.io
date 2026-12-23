@@ -7,12 +7,15 @@
 // not where they are going) costs NAV.through more, so people use a house as
 // a way up only when the town gives them no other, and never as a shortcut.
 //
-// A router belongs to one graph. It keeps its working arrays between
+// A router belongs to one town's Walks. It keeps its working arrays between
 // searches and remembers the routes it found, so sixty people asking for the
-// same few routes cost almost nothing.
+// same few routes cost almost nothing. (Platform 33) A way never leaves the
+// district it starts in, so each district has a router of its own, made the
+// first time somebody walks there: a big world has 250 of them and people in a few.
 
 import { keyX, keyZ } from '@/core/grid';
 import type { NavGraph, StructureId } from '@/resolve/plan';
+import { PLACE_BITS, type Walks } from '@/resolve/walks';
 import { NAV } from '@/style/people';
 
 export interface Route {
@@ -24,7 +27,7 @@ export interface Route {
 }
 
 export interface Router {
-  readonly nav: NavGraph;
+  readonly nav: Walks;
   /**
    * The cheapest route, or null if there is none. `free` names buildings the
    * walker may pass through at no extra cost (home, destination).
@@ -36,7 +39,14 @@ export interface Router {
   setExtra(node: number, extra: number): void;
 }
 
+/** One district's: its places and links as its own graph numbers them. */
+interface Leg {
+  find(from: number, to: number, free: readonly StructureId[]): Route | null;
+  setExtra(node: number, extra: number): void;
+}
+
 const CACHE_MAX = 600;
+const OWN = (1 << PLACE_BITS) - 1;
 
 /** (Platform 33) A graph's nodes' columns and own costs, worked out once for all its routers. */
 const grounds = new WeakMap<NavGraph, { xs: Int16Array; zs: Int16Array; own: Float32Array }>();
@@ -56,7 +66,27 @@ function groundOf(nav: NavGraph): { xs: Int16Array; zs: Int16Array; own: Float32
   return out;
 }
 
-export function createRouter(nav: NavGraph): Router {
+export function createRouter(nav: Walks): Router {
+  const stats = { searches: 0, hits: 0, expanded: 0 };
+  const legs: Leg[] = [];
+  const legOf = (node: number): Leg => (legs[node >> PLACE_BITS] ??= createLeg(nav.graphs[node >> PLACE_BITS]!, node & ~OWN, stats));
+  return {
+    nav,
+    stats,
+    setExtra(node, extra) {
+      if (nav.has(node)) legOf(node).setExtra(node & OWN, extra);
+    },
+    find(from, to, free = []) {
+      if (!nav.has(from) || !nav.has(to)) return null;
+      if (from === to) return { nodes: [from], links: [], cost: 0 };
+      if (nav.part(from) !== nav.part(to)) return null;
+      return legOf(from).find(from & OWN, to & OWN, free);
+    },
+  };
+}
+
+/** `base` is what the district's number adds to each of its places and links in the routes given back. */
+function createLeg(nav: NavGraph, base: number, stats: Router['stats']): Leg {
   const n = nav.nodes.length;
   const g = new Float64Array(n);
   const via = new Int32Array(n);
@@ -68,7 +98,6 @@ export function createRouter(nav: NavGraph): Router {
   let stamp = 0;
   const heap: number[] = [];
   const cache = new Map<string, Route | null>();
-  const stats = { searches: 0, hits: 0, expanded: 0 };
 
   // A binary heap of (key, node) pairs. A node may be in it more than once (it is pushed again when a
   // cheaper way to it is found); the stale entries are skipped when they surface.
@@ -148,14 +177,14 @@ export function createRouter(nav: NavGraph): Router {
       }
     }
     if (closed[to] !== stamp) return null;
-    const nodes: number[] = [to];
+    const nodes: number[] = [base | to];
     const links: number[] = [];
     for (let cur = to; via[cur] !== -1; ) {
       const li = via[cur]!;
       const link = nav.links[li]!;
       cur = link.a === cur ? link.b : link.a;
-      links.push(li);
-      nodes.push(cur);
+      links.push(base | li);
+      nodes.push(base | cur);
     }
     nodes.reverse();
     links.reverse();
@@ -163,19 +192,13 @@ export function createRouter(nav: NavGraph): Router {
   };
 
   return {
-    nav,
-    stats,
     setExtra(node, extra) {
-      if (node < 0 || node >= n) return;
       const want = nav.nodes[node]!.cost + extra;
       if (cost[node] === want) return;
       cost[node] = want;
       cache.clear();
     },
-    find(from, to, free = []) {
-      if (from < 0 || to < 0 || from >= n || to >= n) return null;
-      if (from === to) return { nodes: [from], links: [], cost: 0 };
-      if (nav.part[from] !== nav.part[to]) return null;
+    find(from, to, free) {
       const id = `${from}>${to}>${free.length === 0 ? '' : [...free].sort((a, b) => a - b).join(',')}`;
       const hit = cache.get(id);
       if (hit !== undefined) {

@@ -28,7 +28,9 @@ import { applyHold, aimArm, handReach } from '@/parts/people/hands';
 import { poseOf, rigMatrices, sitDrop, type Pose } from '@/parts/people/pose';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
 import { findCastles, type Castle } from '@/rules/life/castle.lib';
-import type { ShapePlan, DressingPlan } from '@/resolve/plan';
+import type { ShapePlan, DressingPlan, NavGraph } from '@/resolve/plan';
+import { dressingParts } from '@/resolve/parts';
+import { PLACE_BITS, walksOf } from '@/resolve/walks';
 import { PERSON } from '@/style/people';
 import type { Mat4Like } from '@/core/mat4';
 import { critterPose, crittersOf } from '../mischief/critters';
@@ -205,11 +207,22 @@ function newFigure(stage: LifeStage, look: Look, ink: string): Figure {
   return { handles: PIECES.map((p) => stage.spawnMesh(meshes[p], IDENTITY)), tool: null, last: new Float32Array(80) };
 }
 
+/** (Platform 33) A district's castles, their gates as its own graph numbers them. */
+const castlesOf = new WeakMap<NavGraph, Castle[]>();
+/** The town's castles, each district's found once for as long as it stays as it is. */
+function castlesIn(shape: ShapePlan, dressing: DressingPlan): Castle[] {
+  return dressingParts(dressing, shape).flatMap((p, d) => {
+    let own = castlesOf.get(p.dressing.nav);
+    if (!own) castlesOf.set(p.dressing.nav, (own = findCastles(p.shape, p.dressing.nav)));
+    return own.map((c) => (c.gate && d > 0 ? { ...c, gate: { ...c.gate, node: (d << PLACE_BITS) | c.gate.node } } : c));
+  });
+}
+
 function build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Parameters<typeof createTroop>[3]): Garrison[] {
-  const nav = dressing.nav;
+  const nav = walksOf(dressing);
   // (Platform 23) No garrison and no rider: no castles to find (the whole plan's castles, each dressing).
   if (!dressing.actors.some((a) => a.type === 'garrison' || a.type === 'rider')) return [];
-  const castles = findCastles(shape, nav);
+  const castles = castlesIn(shape, dressing);
   // (Platform 14b) The router and the squares only when a rider rides (each costs the whole world's graph).
   let router: ReturnType<typeof createRouter> | null = null;
   let squares: number[] | null = null;
@@ -312,7 +325,7 @@ export default defineSystem<State>({
   sync(state, next, prev, ctx) {
     if (!next.dressing) return;
     // Keep a troop that is still there (same castle and same actors) going across unrelated edits.
-    const keep = prev?.dressing && next.dressing.nav === prev.dressing.nav;
+    const keep = prev?.dressing && walksOf(next.dressing) === walksOf(prev.dressing);
     if (keep && state.list.length > 0) return;
     // The town changed: each castle whose beat is the same keeps its troop and rider where they are.
     const made = build(next.shape, next.dressing, ctx.seed, ctx.signals.time);

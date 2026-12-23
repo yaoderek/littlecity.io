@@ -27,6 +27,7 @@ import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage } from '../api';
 import type { ShapePlan } from '@/resolve/plan';
+import { PLACE_BITS } from '@/resolve/walks';
 import { crowdOf } from '../doors/table';
 import type { Crowd, Person } from '../people/crowd';
 import { nodeCentre, nodeHeight } from '../people/walk';
@@ -755,11 +756,14 @@ function giveBack(s: Saucer, t: Thrower | null): void {
 /** Where it brings them back: a walkable spot (a street, a square, the beach) away from where it took them. */
 function dropSpot(crowd: Crowd, s: Saucer): { x: number; y: number; z: number } | null {
   const nav = crowd.nav;
-  if (!nav || nav.nodes.length === 0) return null;
+  const count = nav?.size ?? 0;
+  if (!nav || count === 0) return null;
   const took = s.from;
   for (let k = 0; k < 40; k++) {
-    const i = Math.floor(rand(s.n, 'drop', k) * nav.nodes.length);
-    const node = nav.nodes[i]!;
+    let pick = Math.floor(rand(s.n, 'drop', k) * count), d = 0;
+    while (pick >= nav.graphs[d]!.nodes.length) pick -= nav.graphs[d++]!.nodes.length;
+    const i = (d << PLACE_BITS) | pick;
+    const node = nav.node(i);
     if (node.rot !== undefined || node.passage !== undefined) continue;
     const c = nodeCentre(nav, i);
     if (k < 30 && Math.hypot(c.x - took.x, c.z - took.z) < UFO.elsewhere) continue;

@@ -28,7 +28,8 @@ import { createThrower, farScale, flightGrow, airOf, type Thrown, type Thrower }
 import { PALETTE } from '@/style/palette';
 import { quatToMat3 } from './thrown';
 import { crittersOf, type Critter } from './critters';
-import type { NavGraph, ShapePlan } from '@/resolve/plan';
+import type { ShapePlan } from '@/resolve/plan';
+import { walksOf, type Walks } from '@/resolve/walks';
 
 const HIDE: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 1];
 const DUST = { actor: 'puff', variant: 'dust' } as const;
@@ -139,7 +140,7 @@ interface State {
   crowd: Crowd | null;
   thrower: Thrower | null;
   shape: ShapePlan | null;
-  nav: NavGraph | null;
+  nav: Walks | null;
   art: Map<Thrown, Art>;
   critterArt: Map<Critter, InstanceHandle[]>;
   critterLines: Map<Critter, { lines?: InstanceHandle | null }>;
@@ -374,7 +375,7 @@ export default defineSystem<State>({
       }
     }
     st.shape = next.shape;
-    if (next.dressing) st.nav = next.dressing.nav;
+    if (next.dressing) st.nav = walksOf(next.dressing);
     st.thrower?.sync(next.shape, st.nav);
   },
   update(st, dt, _signals, ctx) {

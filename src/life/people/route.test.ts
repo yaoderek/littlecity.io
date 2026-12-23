@@ -5,13 +5,13 @@ import { describe, expect, test } from 'vitest';
 import { E, key, keyX, keyY, keyZ } from '@/core/grid';
 import { defineRule } from '@/resolve/engine/api';
 import { resolveTown } from '@/resolve/index';
-import { usableDoors } from '@/resolve/nav';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
 import bench from '../../../scenarios/bench/bench-2000.scenario';
 import { createRouter } from './route';
 import { scenarioTown, townOf } from './testing';
 import { buildWalk, pieceAt } from './walk';
+import { walksOf } from '@/resolve/walks';
 
 describe('routes', () => {
   test('people keep to the path where there is one: three times the distance on a path beats grass', () => {
@@ -26,7 +26,7 @@ describe('routes', () => {
     expect(route.nodes[0]).toBe(from);
     expect(route.nodes.at(-1)).toBe(to);
     // 20 path steps (cost 20) rather than 8 across the grass (cost 22).
-    expect(route.nodes.every((n) => nav.nodes[n]!.surface === 'path')).toBe(true);
+    expect(route.nodes.every((n) => nav.node(n).surface === 'path')).toBe(true);
     expect(route.cost).toBe(20);
     // Take a side of the path away and the grass is the way.
     const short = createRouter(townOf((b) => b.path(10, 10, 10, 16).path(18, 10, 18, 16)).nav);
@@ -54,15 +54,15 @@ describe('routes', () => {
       b.path(6, 11, 10, 11);
     });
     const { nav } = town;
-    const door = usableDoors(nav, town.shape.structureAt.get(key(14, 2, 10))!)[0]!;
+    const door = nav.usable(town.shape.structureAt.get(key(14, 2, 10))!)[0]!;
     const route = createRouter(nav).find(nav.nodeAt.get(key(6, 1, 11))!, door.node)!;
     expect(route.links).toHaveLength(route.nodes.length - 1);
     route.links.forEach((l, i) => {
-      const link = nav.links[l]!;
-      expect([link.a, link.b].sort()).toEqual([route.nodes[i]!, route.nodes[i + 1]!].sort());
+      expect(nav.far(l, route.nodes[i]!)).toBe(route.nodes[i + 1]!);
+      expect(nav.far(l, route.nodes[i + 1]!)).toBe(route.nodes[i]!);
     });
-    expect(route.links.map((l) => nav.links[l]!.via)).toContain('stairs');
-    expect(keyY(nav.nodes[route.nodes.at(-1)!]!.cell)).toBe(2);
+    expect(route.links.map((l) => nav.link(l).via)).toContain('stairs');
+    expect(keyY(nav.node(route.nodes.at(-1)!).cell)).toBe(2);
   });
 
   test('nobody cuts through a stranger’s house, but a house is a way up when it is the only one', () => {
@@ -74,12 +74,12 @@ describe('routes', () => {
     });
     const { nav } = town;
     const house = town.shape.structureAt.get(key(11, 1, 10))!;
-    const [main, deck] = usableDoors(nav, house);
+    const [main, deck] = nav.usable(house);
     const router = createRouter(nav);
     // The marble top is reached only through the house: a stranger still gets there, at a price.
     const stranger = router.find(nav.nodeAt.get(key(8, 1, 11))!, deck!.node)!;
     const resident = router.find(nav.nodeAt.get(key(8, 1, 11))!, deck!.node, [house])!;
-    expect(stranger.links.some((l) => nav.links[l]!.via === 'interior')).toBe(true);
+    expect(stranger.links.some((l) => nav.link(l).via === 'interior')).toBe(true);
     expect(stranger.cost - resident.cost).toBe(12);
     expect(main!.main).toBe(true);
   });
@@ -130,7 +130,7 @@ describe('round things that stand in the way', () => {
     const b = new TownBuilder(emptyWorld(7), terrain);
     b.path(8, 10, 16, 10);
     b.fenceAround(8, 10, 16, 10); // a corridor: the only way is through the cell with the lamp
-    const nav = resolveTown(b.world, terrain, { rules: [crate] }).dressing.nav;
+    const nav = walksOf(resolveTown(b.world, terrain, { rules: [crate] }).dressing);
     const route = createRouter(nav).find(nav.nodeAt.get(key(8, 1, 10))!, nav.nodeAt.get(key(16, 1, 10))!)!;
     expect(route.nodes).toHaveLength(9);
     expect(route.cost).toBe(8 + 20);
@@ -162,7 +162,7 @@ describe('the line walked', () => {
     const at = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
     let px = NaN, py = NaN, pz = NaN;
     for (const piece of walk) {
-      const cell = nav.nodes[piece.node]!.cell;
+      const cell = nav.node(piece.node).cell;
       for (let i = 0; i <= 10; i++) {
         pieceAt(piece, i / 10, at);
         expect(at.x).toBeGreaterThanOrEqual(keyX(cell) - 1e-9);
@@ -183,7 +183,7 @@ describe('the line walked', () => {
     expect(at.y).toBeCloseTo(0.8 + 0.015, 5);
     pieceAt(walk.at(-1)!, 1, at);
     expect(at.y).toBeCloseTo(1.6, 5);
-    const flight = walk.find((p) => nav.nodes[p.node]!.rot !== undefined)!;
+    const flight = walk.find((p) => nav.node(p.node).rot !== undefined)!;
     pieceAt(flight, 0.5, at);
     expect(at.y).toBeCloseTo(1.2, 1);
   });
