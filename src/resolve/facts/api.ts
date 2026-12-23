@@ -89,11 +89,22 @@ export function createFacts(base: FactsBase): FactsInternal {
     world: base.world,
     terrain: base.terrain,
     seed: base.world.seed,
-    kinds: base.kinds,
-    structures: base.structures,
-    structureAt: base.structureAt,
-    floorAt: base.floorAt,
-    edgeAt: base.edgeAt,
+    // (Platform 33) Read through: a joined world's maps are made when first asked for (../districts.ts joinShapes).
+    get kinds() {
+      return base.kinds;
+    },
+    get structures() {
+      return base.structures;
+    },
+    get structureAt() {
+      return base.structureAt;
+    },
+    get floorAt() {
+      return base.floorAt;
+    },
+    get edgeAt() {
+      return base.edgeAt;
+    },
     supports: base.supports,
     get shape(): ShapePlan {
       if (!shape) {

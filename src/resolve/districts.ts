@@ -815,28 +815,42 @@ function unionInto<K, V>(into: Map<K, V>, from: ReadonlyMap<K, V>): void {
  */
 export function joinShapes(world: World, terrain: Terrain, shapes: readonly ShapePlan[], boxes?: readonly (readonly [number, number, number, number])[]): ShapePlan {
   if (shapes.length === 1 && shapes[0]!.world === world) return shapes[0]!;
-  const kinds = new Map(), structures = new Map(), structureAt = new Map(), floorAt = new Map(), edgeAt = new Map();
-  const roles = new Map(), tags = new Map(), featuresByStructure = new Map(), socketsByOwner = new Map(), claims = new Map();
-  const supports = [], features = [], sockets = [], trace = [];
+  // (Platform 33) Each map made the first time something reads it: at the Iron City they were 75,000 squares, ten
+  // milliseconds in the one frame a district came in, and most are first read frames later, some never.
+  const all = <K, V>(of: (s: ShapePlan) => ReadonlyMap<K, V>): (() => ReadonlyMap<K, V>) => {
+    let made: Map<K, V> | null = null;
+    return () => {
+      if (made) return made;
+      made = new Map();
+      for (const s of shapes) unionInto(made, of(s));
+      return made;
+    };
+  };
+  const kinds = all((s) => s.kinds), structures = all((s) => s.structures), structureAt = all((s) => s.structureAt), floorAt = all((s) => s.floorAt), edgeAt = all((s) => s.edgeAt);
+  const roles = all((s) => s.roles), tags = all((s) => s.tags), featuresByStructure = all((s) => s.featuresByStructure), socketsByOwner = all((s) => s.socketsByOwner), claims = all((s) => s.claims);
+  const supports: ShapePlan['supports'][number][] = [], features: ShapePlan['features'][number][] = [], sockets: ShapePlan['sockets'][number][] = [], trace: ShapePlan['trace'][number][] = [];
   let hash = 0x6a09e667;
   for (const s of shapes) {
-    unionInto(kinds, s.kinds);
-    unionInto(structures, s.structures);
-    unionInto(structureAt, s.structureAt);
-    unionInto(floorAt, s.floorAt);
-    unionInto(edgeAt, s.edgeAt);
-    unionInto(roles, s.roles);
-    unionInto(tags, s.tags);
-    unionInto(featuresByStructure, s.featuresByStructure);
-    unionInto(socketsByOwner, s.socketsByOwner);
-    unionInto(claims, s.claims);
     supports.push(...s.supports);
     features.push(...s.features);
     sockets.push(...s.sockets);
     trace.push(...s.trace);
     hash = hashCombine(hash, s.hash);
   }
-  const facts = createFacts({ world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports });
+  const maps = {
+    world, terrain, supports, features, sockets, trace, hash,
+    get kinds() { return kinds(); },
+    get structures() { return structures(); },
+    get structureAt() { return structureAt(); },
+    get floorAt() { return floorAt(); },
+    get edgeAt() { return edgeAt(); },
+    get roles() { return roles(); },
+    get tags() { return tags(); },
+    get featuresByStructure() { return featuresByStructure(); },
+    get socketsByOwner() { return socketsByOwner(); },
+    get claims() { return claims(); },
+  };
+  const facts = createFacts(maps);
   if (boxes && boxes.length === shapes.length) {
     const whole = facts.get.bind(facts);
     const joined = new Map<Fact<unknown>, unknown>();
@@ -847,7 +861,7 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
       return joined.get(fact as Fact<unknown>) as T;
     };
   }
-  const plan: ShapePlan = { world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports, facts, roles, tags, features, featuresByStructure, sockets, socketsByOwner, claims, trace, hash };
+  const plan: ShapePlan = Object.assign(maps, { facts });
   facts.attachShape(plan);
   setShapeParts(plan, [...shapes]);
   return plan;
