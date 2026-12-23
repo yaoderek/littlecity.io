@@ -1008,7 +1008,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   const findGrounds = (patch: GroundPatch): void => {
     const touched = slots.touched!;
-    for (const p of allPools) {
+    for (const p of inUse) {
       const pool = p.pool, changes = pool.changes;
       if (!changes) continue;
       const now = p.mesh.visible, was = p.grounds;
@@ -1041,7 +1041,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       patch.mark(...b);
       slotGrounds.delete(s);
     }
-    for (const p of allPools) {
+    for (const p of inUse) {
       if (!p.pool.changes || p.pool.slotted === 0 || !p.mesh.visible) continue;
       for (const e of p.pool.inOrder()) {
         if (e.slot === 0 || !touched.has(e.slot) || !ballAt(e, slots.data, ball)) continue;
@@ -1088,11 +1088,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         heightRT.scissor.set(...texelsOf(r, x0, z0, size, groundSize, 0));
         aimMap(r);
         sidesOf(viewProjection.multiplyMatrices(mapCamera.projectionMatrix, mapCamera.matrixWorldInverse).elements, sides);
-        for (const p of allPools) p.see(sides, slots.data);
+        for (const p of inUse) p.see(sides, slots.data);
         toHeights();
         renderer.clear(true, true, false);
         renderer.render(scene, mapCamera);
-        for (const p of allPools) p.whole();
+        for (const p of inUse) p.whole();
       }
       scene.overrideMaterial = null;
       for (const r of parts) {
@@ -1119,6 +1119,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // ── pools ────────────────────────────────────────────────────────────────
   const chunkPools = new Map<string, PoolMesh>();
+  // (Platform 33) The pools that hold something (or did until this frame's sync): what every frame looks at. The big chart
+  // has 4,400 chunks and tiles, and all but a few hundred of them are empty.
+  const inUse: PoolMesh[] = [];
   // (Platform 25) The pools keep their own buffers on the card (./poolmesh.ts): a pool grown is copied there on the card,
   // not sent whole again. Given back if the context is lost and restored: each pool sends what it holds once more.
   const poolGl = renderer.getContext() as WebGL2RenderingContext;
@@ -1128,8 +1131,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
     const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone && cull);
     if (patch && material !== moverMaterial) p.pool.changes = [];
-    scene.add(p.mesh);
-    overlayScene.add(p.overlay);
+    let drawn = false;
+    p.pool.woke = (): void => {
+      if (p.inUse) return;
+      p.inUse = true;
+      inUse.push(p);
+      // (In the scenes from the first thing put there: three walks all of a scene's meshes in every pass.)
+      if (drawn) return;
+      drawn = true;
+      scene.add(p.mesh);
+      overlayScene.add(p.overlay);
+    };
+    if (!cull) p.pool.woke();
     return p;
   };
   for (const c of allChunks()) chunkPools.set(`${c.cx}:${c.cz}`, addPool(true));
@@ -3969,11 +3982,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       let overlay = false;
       let rebuilt = tilesSwapped;
       tilesSwapped = false;
-      for (const p of allPools) {
+      let still = 0;
+      for (const p of inUse) {
         const changed = p.sync();
         if (p !== movers && p !== haze) rebuilt ||= changed;
         overlay ||= p.overlay.visible;
+        p.inUse = !p.idle;
+        if (p.inUse) inUse[still++] = p;
       }
+      inUse.length = still;
       if (spentResults.length > 0) for (const r of spentResults.splice(0)) builders?.recycle(r);
       su.uGround.value = LOOK.ground;
       // A warm tint (dusk) multiplies blue water toward grey. The sea is drawn with less red and green
@@ -4125,7 +4142,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (culling) {
         sidesOf(viewProjection.multiplyMatrices(eyeCamera.projectionMatrix, eyeCamera.matrixWorldInverse).elements, sides);
         const lifted = seaStorm() ? STORM_REACH : 0;
-        for (const p of allPools) p.see(sides, slots.data, lifted);
+        for (const p of inUse) p.see(sides, slots.data, lifted);
       }
       moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0 && (!culling || moverPools[i]!.cutSeen > 0)));
       const depthBuffer = renderer.state.buffers.depth;
@@ -4173,7 +4190,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (reversed) depthBuffer.setReversed(false);
         mark('overlay');
       }
-      if (culling) for (const p of allPools) p.whole();
+      if (culling) for (const p of inUse) p.whole();
       if (ghostKeys.length > 0 && !lens) {
         renderer.setRenderTarget(ghostTarget());
         renderer.clear(true, true, false);
@@ -4391,7 +4408,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // cloud's bank, not the chart under it; the whole chart drawn behind it was 400 draw calls and 1.5 million triangles a frame.
     const base = streaming && ((!lens && !eyePose) || isFilming()) ? seenChunks() : null;
     if (!base) {
-      for (const p of allPools) p.veiled = false;
+      for (const p of inUse) p.veiled = false;
       veilOn = false;
       return;
     }

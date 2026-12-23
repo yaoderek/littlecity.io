@@ -113,6 +113,8 @@ export class PoolMesh {
   /** (Platform 33) The box of the world it filled when the grounding picture last had it (x0, z0, x1, z1); null: not in it. */
   grounds: [number, number, number, number] | null = null;
   private readonly views: THREE.Mesh[] = [];
+  /** (Platform 33) Among the pools looked at each frame (render/index.ts `inUse`): it holds something, or did until just now. */
+  inUse = false;
   /** Kept out of sight while true (a big world's chunk still coming in, render/stream.ts). */
   held = false;
   /** (Platform 25) Out of sight while true: all of it lies under the mist nobody has seen through (render/index.ts). */
@@ -183,6 +185,11 @@ export class PoolMesh {
     this.shownOver = this.overlay.visible;
     this.mesh.visible &&= this.seen.solid.n > 0;
     this.overlay.visible &&= this.seen.beams.n > 0;
+  }
+
+  /** (Platform 33) It holds nothing, everything it did hold is let go on the card and in the grounding picture, and it is a chunk's or tile's: nothing to look at until something is put there. */
+  get idle(): boolean {
+    return this.cull && this.pool.count === 0 && !this.pool.hasDirty() && this.grounds === null && !this.pool.changes?.length;
   }
 
   /** (Platform 33) How many of its vertices are cut at the map's edge in view (after `see`). */

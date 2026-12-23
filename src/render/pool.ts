@@ -94,6 +94,8 @@ export class VertexPool {
    * was in its slot's own space, for a view that asks (`changes` set to a list); null: nobody asks.
    */
   changes: Change[] | null = null;
+  /** (Platform 33) Told when something is put here: a pool that held nothing is looked at again (render/index.ts). */
+  woke: (() => void) | null = null;
   /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
   protected order: PoolEntry[] | null = null;
 
@@ -143,6 +145,7 @@ export class VertexPool {
     const old = this.entries.get(key);
     const keepSlot = slot ?? old?.slot ?? 0;
     this.edits++;
+    this.woke?.();
     if (old) {
       this.retire(old);
       if (old.slot !== 0) this.slotted--;
