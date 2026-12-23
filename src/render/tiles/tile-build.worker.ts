@@ -3,11 +3,24 @@
 // builds the tiles it is sent (./tile-build.ts runJob, the same functions as the main thread) and sends each back
 // packed in a transferred buffer. Buffers given back after their upload are reused.
 
+import { Rest } from '@/core/rest';
 import { createTileHost, type ToWorker } from './tile-build';
 
 const host = createTileHost();
 const post = (self as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage.bind(self);
+// (Platform 33) Each builder sat on some 30 MB of what its last tiles were made from (src/core/rest.ts).
+const rest = new Rest(3000);
+let watching = false;
+const watch = (): void => {
+  watching = rest.rest(performance.now());
+  if (watching) setTimeout(watch, 1000);
+};
 self.onmessage = (e: MessageEvent<ToWorker>) => {
+  rest.worked(performance.now());
+  if (!watching) {
+    watching = true;
+    setTimeout(watch, 1000);
+  }
   try {
     const r = host.handle(e.data);
     if (r) post(r, [r.buffer]);

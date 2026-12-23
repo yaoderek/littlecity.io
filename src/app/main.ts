@@ -34,6 +34,7 @@ import { NOTED_IN_EMPIRE, sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash, hashCombine } from '@/core/rand';
+import { Rest } from '@/core/rest';
 import { framesOf, slice } from '@/core/slices';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
@@ -1412,6 +1413,8 @@ const LIFE_SLICE_MS = 5;
 /** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
 // (The look waits up to 20 frames for one with room: the rules read the town a third of a second later at most.)
 const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20), ghostShare = new FrameShare(3, 2, Infinity);
+/** (Platform 33) Empire: bursts of work, and what they leave behind (src/core/rest.ts). */
+const leftover = lightsBoot ? new Rest(3000) : null;
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
 /**
@@ -1704,11 +1707,19 @@ function frame(now: number): void {
   if (loaderDue && view.started?.() !== false) {
     loaderDue = false;
     dismissLoader();
-    if (!loaderGoneAt) startMark('loader');
+    if (!loaderGoneAt) {
+      startMark('loader');
+      leftover?.worked(now);
+    }
     loaderGoneAt ||= performance.now();
   }
   ui?.frame();
   census('ui');
+  // (Platform 33) What the opening (and a long way sailed) made and dropped is looked for once the town has stopped coming in.
+  if (leftover && loaderGoneAt) {
+    if (ready || held || afterHand || editLife || spreadWork > 1 || isFilming()) leftover.worked(now);
+    else leftover.rest(now);
+  }
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).
   // (Interface, Stage 3, marked: in Empire the raid is the interface's one line at the top, not a note.)
   if (ui) (note ??= sceneNote(ui, undefined, lightsBoot ? NOTED_IN_EMPIRE : undefined)).update(view.stage);
