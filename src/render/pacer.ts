@@ -42,6 +42,8 @@ export const PACER = {
   fits: 0.86,
   /** Ground is taken back after this many windows with hardly a frame late (this share), when by the card's clock the drawing would take at most this share of a frame. */
   better: 5,
+  /** A faster pace only after this many: a lull between two clicks is not a quiet town, and going there and back is two seconds of uneven frames. */
+  lull: 12,
   even: 0.015,
   room: 0.86,
   /**
@@ -262,7 +264,8 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         return null;
       }
       if (++better < PACER.better || clock < holdTill) return null;
-      // (A pace faster at once; a level sharper one at a time.)
+      // (A pace faster in one step, once it has been quiet for long; a level sharper one at a time.)
+      if (to.every < every && better < PACER.lull) return null;
       const next = to.every < every ? to : { level: level - 1, every };
       if (next.level !== level && !calm && better < PACER.patience) return null;
       return change(next, took);

@@ -228,6 +228,21 @@ describe('an even beat on a fast screen', () => {
     expect(qualityLevels(1, true)[p.level]!.halfInk).toBe(false);
   });
 
+  it('a lull between two busy stretches: the pace stays; a long quiet: every refresh', () => {
+    const { p } = at(1, 2560, 1440, 1);
+    told(p, { seconds: 4, from: 0, off: () => 0, card: 12, late: (n) => p.every === 1 && n % 2 === 0 });
+    expect(p.every).toBe(2);
+    let from = 1e6;
+    for (let k = 0; k < 6; k++) {
+      told(p, { seconds: 8, from, off: () => 0, card: 5 });
+      told(p, { seconds: 4, from: from + 8000, off: () => 0, card: 12 });
+      from += 12_000;
+      expect(p.every).toBe(2);
+    }
+    told(p, { seconds: 40, from, off: () => 0, card: 5 });
+    expect(p.every).toBe(1);
+  });
+
   it('from a 144 Hz screen to a 120 Hz one', () => {
     const { p, card } = at(1, 2560, 1440, 1);
     play(p, { seconds: 6, refresh: 6.94, card: card(12), work: () => 4 });
