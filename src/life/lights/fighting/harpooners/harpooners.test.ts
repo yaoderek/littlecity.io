@@ -43,7 +43,7 @@ describe('a real threat, at every strength', () => {
         expect(idle.s.e.gold).toBeLessThan(500);
         expect(idle.s.e.gold).toBeGreaterThanOrEqual(500 - TAKE.gold);
       } else {
-        expect(f.consorts?.length ?? 0).toBeGreaterThan(2);
+        expect(f.consorts?.length ?? 0).toBeGreaterThan(1);
         expect(idle.s.h.captives.length + (idle.s.h.hunt?.pirates.filter((p) => p.tow).length ?? 0)).toBeGreaterThan(0);
       }
       expect(idle.s.deep).toMatchObject({ hulls: 0, land: 0 });

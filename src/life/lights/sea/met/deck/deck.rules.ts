@@ -28,7 +28,7 @@ import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { RoughPatch } from '@/empire/lights/sea/water';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
-import { directionOf, type HullBox } from '@/empire/voyage/sailing';
+import { directionOf } from '@/empire/voyage/sailing';
 import { fightNear } from '../kit/beast';
 
 export const DECK = {
@@ -69,8 +69,6 @@ export interface Her {
   wind: { x: number; z: number };
   /** Columns from the nearest lit water at a point (0 inside it). */
   dark(x: number, z: number): number;
-  /** (Fighting 27) Every hull on the water now, hers too (`Voyage.afloat()`): what a foe it deals keeps off. Left out: not told (tests). */
-  hulls?(): readonly (HullBox & { what: string })[];
 }
 
 /** What the dealt thing does to her now. */

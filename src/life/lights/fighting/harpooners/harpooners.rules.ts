@@ -24,7 +24,7 @@
 // With its winch broken a pirate has no lance: it makes for her side to hook her by hand.
 //
 // Solid from the first day: every step any of them takes, or takes another ship, is refused when it would lay a hull
-// deeper into land, a pier or any other hull on the water (`Her.hulls`, Voyage.afloat()) than it lies now.
+// deeper into land, a pier or any other hull on the water (`hullsOf`, src/empire/lights/fighting/hulls.ts) than it lies now.
 //
 // Fair: one lance at a time is laid on her; none on a ship held already, none that she could not still sail out of as
 // she lies (../serpent/dodge.ts), none from a ship off her screen (`seen`). Never in home waters or a friendly harbour
@@ -39,7 +39,8 @@
 // ships of hers they hold (kind, id, upgrades, gear, lair). A hunt itself is not saved: closing the game ends it.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, foesOf, goneOf, paceOf, type FoeClaim, type FoeCraft, type Prize } from '@/empire/lights/fighting/foes';
+import { atHelmOf, goneOf, paceOf, type FoeClaim, type FoeCraft, type Prize } from '@/empire/lights/fighting/foes';
+import { hullsOf } from '@/empire/lights/fighting/hulls';
 import { SHIP_KINDS } from '@/empire/lights/tuning';
 import { reloadOf } from '@/empire/lights/fighting/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -48,7 +49,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { aimAlong, wayRound } from '@/empire/voyage/keepoff';
 import { directionOf, drawnHullOf, headingOf, hullGap, HULL_GAP, overlapOf, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
-import { boxOfFoe, boxOfShip, hullLeft, hurtShip } from '../duel/duel.rules';
+import { boxOfShip, hullLeft, hurtShip } from '../duel/duel.rules';
 import { helmsman, type Steered } from '../foes/helmsman';
 import { fleetStrength, shipsOwned } from '../kraken/fair';
 import { gripShip, letGoAll } from '../kraken/held';
@@ -94,7 +95,7 @@ export const HUNT = {
   /** Running or giving up, it is gone past this from her. */
   gone: 64,
   /** Water kept between hulls as they sail (edge to edge). */
-  room: 1,
+  room: 0.35,
   kept: 8,
 } as const;
 
@@ -413,7 +414,7 @@ export default defineRules<Bag, Harpooners>({
       return { x: t.x, z: t.z, heading: t.heading, long, beam };
     };
     const others = (id: string): HullBox[] => [...around, ...ours(id)];
-    const helm = helmsman<Kind>(ctx, DIMS, HUNT.room, () => [], (id) => id, others);
+    const helm = helmsman<Kind>(ctx, DIMS, HUNT.room);
     const solid = () => {
       const w = craftSea(ctx.isWater, ctx.world);
       return w ? solidOfSea(w) : null;
@@ -427,26 +428,18 @@ export default defineRules<Bag, Harpooners>({
       const a = wide(next), b = wide(was);
       return near.every((o) => overlapOf(a, o) <= overlapOf(b, o) + 1e-9);
     };
-    /** Its helm put over for a heading: the helmsman's way, every part of it kept only where its hull may lie. */
+    /** Its helm put over for a heading, the way every raider sails: round land and every hull (../foes/helmsman). */
     const steer = (id: string, sh: Steered<Kind>, want: number, pace: number, turn: number, dt: number): number => {
       const { x, z, heading } = sh;
-      helm.steer(id, sh, want, pace, turn, dt, []);
-      const was = helm.boxOf(sh, x, z, heading);
-      let made = helm.ways.get(id) ?? 0;
-      if (!may(id, helm.boxOf(sh), was)) {
-        const h = sh.heading, nx = sh.x, nz = sh.z;
-        Object.assign(sh, { x, z, heading: h });
+      helm.steer(id, sh, want, pace, turn, dt);
+      // (The whole hull, not only its points: a mole a column wide is land too.)
+      const land = solid(), was = helm.boxOf(sh, x, z, heading);
+      let made = Math.max(0, helm.ways.get(id) ?? 0);
+      if (land && !hullMay(land, helm.boxOf(sh), was)) {
+        Object.assign(sh, hullMay(land, helm.boxOf(sh, x, z), was) ? { x, z } : { x, z, heading });
         made = 0;
-        if (!may(id, helm.boxOf(sh), was)) {
-          Object.assign(sh, { x: nx, z: nz, heading });
-          made = helm.ways.get(id) ?? 0;
-          if (!may(id, helm.boxOf(sh), was)) {
-            Object.assign(sh, { x, z, heading });
-            made = 0;
-          }
-        }
       }
-      // Fended off: lying hard by a hull, it is worked clear of it, away from the nearest, as a crew pushes off.
+      // Fended off: lying hard by a hull (it was hooked to it, or hauled it in), it is worked clear, as a crew pushes off.
       if (made === 0 && pace > 0.4) {
         const box = helm.boxOf(sh);
         let near: HullBox | null = null, gap: number = HUNT.room + 0.4;
@@ -518,11 +511,7 @@ export default defineRules<Bag, Harpooners>({
         const [fx, fz] = directionOf(m.heading);
         marks.push({ x: m.x, z: m.z, heading: m.heading, key: MERCHANT_KEY, craft: null, helm: false, box: helm.boxOf(m), vx: fx * m.way, vz: fz * m.way, top: CRAFT.cog.top });
       }
-      const told = her.hulls?.();
-      if (told) around = told.filter((o) => !o.what.startsWith(`foe:${HARPOONER_PREFIX}`) || o.what.includes('-captive-')).filter((o) => Math.hypot(o.x - her.x, o.z - her.z) < 110).map((o) => ({ ...o }));
-      else {
-        around = foesOf(ctx).filter((f) => f.afloat && !f.passes && f.owner !== 'harpooners').map((f) => boxOfFoe(f));
-      }
+      around = hullsOf(ctx).filter((o) => (!o.what.startsWith(`foe:${HARPOONER_PREFIX}`) || o.what.includes('-captive-')) && Math.hypot(o.x - her.x, o.z - her.z) < 110).map((o) => ({ ...o }));
       // (Her own ships as they lie now, by their hulls as drawn: the voyage's list may have them a frame old.)
       around = around.filter((b) => !marks.some((o) => o.craft && Math.hypot(b.x - o.x, b.z - o.z) < 0.6));
       for (const o of marks) if (o.craft) around.push(o.box);
@@ -1241,8 +1230,13 @@ export default defineRules<Bag, Harpooners>({
         h.cold = near <= LANCE.reach + 3 || fast ? 0 : h.cold + dt;
         if (harbour(ctx, her.x, her.z, her) || her.docked || near > HUNT.lost || h.cold > HUNT.tires) giveUp();
       }
-      for (const p of h.pirates) stepPirate(p, dt, her);
+      // (Claimed afresh as each has moved: the next keeps off where it lies now.)
+      for (const p of h.pirates) {
+        stepPirate(p, dt, her);
+        reclaim();
+      }
       stepMerchant(dt, her);
+      reclaim();
       applyPulls(dt);
       if (!h.ending && h.pirates.length && afloat().length && afloat().every((p) => p.phase === 'run')) {
         h.ending = 'fled';

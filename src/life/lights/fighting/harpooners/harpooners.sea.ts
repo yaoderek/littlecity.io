@@ -3,6 +3,7 @@
 // or a hull and the land, lie in each other (`deepest`).
 import { createEmpire } from '@/empire/lights/empire';
 import { foesOf, shipsSeen, tellHer } from '@/empire/lights/fighting/foes';
+import { hullWhat, tellHulls } from '@/empire/lights/fighting/hulls';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -52,7 +53,7 @@ export function harpoonSea(o: SeaOptions = {}) {
   const d = contentOf(e, deck)!, h = contentOf(e, spy)!, g = contentOf(e, gun)!, du = contentOf(e, duel)!, fl = contentOf(e, fleet)!, mine2 = contentOf(e, herHarpoon)!;
   const craft = { kind, ship: kind === 'first' ? null : 9 } as { kind: CraftKind; ship: number | null };
   const boat = { x: SEA.x, z: SEA.z, heading: 0, speed: 0, steer: 0, throttle: 0 } as unknown as Boat;
-  const her: Her = { x: boat.x, z: boat.z, heading: 0, kind, helm: true, home: HOME, docked: false, wind: { x: 1, z: 0 }, dark: () => 10, hulls: () => hulls() };
+  const her: Her = { x: boat.x, z: boat.z, heading: 0, kind, helm: true, home: HOME, docked: false, wind: { x: 1, z: 0 }, dark: () => 10 };
   let play = o.played ?? 5000;
   const tell = (): void => tellHer(ctx!, { x: her.x, z: her.z, heading: her.heading, craft });
   tell();
@@ -64,11 +65,13 @@ export function harpoonSea(o: SeaOptions = {}) {
     const out: (HullBox & { what: string; sails?: { long: number; beam: number } })[] = foesOf(ctx!).filter((f) => f.afloat && !f.passes).map((f) => ({ what: `foe:${f.id}`, ...boxOfFoe(f) }));
     for (const s of shipsSeen(ctx!)) {
       const [long, beam] = hullOf(s.craft.kind as CraftKind);
-      out.push({ what: s.helm ? 'helm' : `ship:${s.craft.ship ?? 'first'}`, ...boxOfShip(s), sails: { long, beam } });
+      out.push({ what: hullWhat(s.craft), ...boxOfShip(s), sails: { long, beam } });
     }
     for (const b of o.others?.() ?? []) out.push({ what: 'other', ...b });
     return out;
   };
+  // (As the shell tells of every hull it sees drawn: ../../sea/start.ts.)
+  tellHulls(ctx!, () => hulls());
   const solid: Solid = (x, z) => !wet(Math.floor(x), Math.floor(z));
   const helm = { steer: 0, throttle: 0 };
   const levels = levelsOf(up as never, kind === 'first' ? 'first' : '9');
@@ -79,7 +82,7 @@ export function harpoonSea(o: SeaOptions = {}) {
     for (let i = 0; i < all.length; i++) {
       for (let j = i + 1; j < all.length; j++) {
         // (Her fleet's own sailing is not told of others' boats lying about.)
-        if (all[j]!.what === 'other' && all[i]!.what.startsWith('ship:')) continue;
+        if (all[j]!.what === 'other' && !all[i]!.what.startsWith('foe:') && all[i]!.what !== hullWhat(craft)) continue;
         const v = overlapOf(all[i]!, all[j]!);
         if (v > deep.hulls) Object.assign(deep, { hulls: v, what: `${all[i]!.what} in ${all[j]!.what} at ${play.toFixed(2)} ${after}` });
       }
@@ -96,7 +99,7 @@ export function harpoonSea(o: SeaOptions = {}) {
   const run = (seconds: number, each?: (dt: number) => void, stop?: () => boolean): boolean => {
     for (let i = 0; i < Math.round(seconds / DT); i++) {
       each?.(DT);
-      const not = hulls().filter((x) => x.what !== 'helm');
+      const not = hulls().filter((x) => x.what !== hullWhat(craft));
       // (As src/life/lights/sea/start.ts: the deck first, then her sailing, then what the deck's thing does to her.)
       const t1 = performance.now();
       d.step(DT, her);

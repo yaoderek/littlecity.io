@@ -4,7 +4,9 @@
 // every scenario never have one, so nothing of theirs is drawn there.
 
 import type { Nation, NationId } from '@/empire/lights-api';
+import type { Afloat } from '@/empire/voyage/sailing';
 import type { LifeStage } from '@/life/api';
+import { LONGSHIP } from '@/parts/raid/longship';
 import type { WorldNation } from '@/world/big/nations';
 import type { Voyage } from './plan';
 
@@ -49,6 +51,21 @@ export function useNations(stage: LifeStage, show: NationsShow | null): void {
 
 export function nationsOf(stage: LifeStage): NationsShow | null {
   return shows.get(stage) ?? null;
+}
+
+/** (Sea 37) The name of fleet `f`'s ship `k` among the hulls on the water. */
+export const fleetHull = (f: FleetShow, k: number): string => `fleet:${f.id}:${k}`;
+
+/** (Sea 37) The longships under way from a harbour (an assault's till the raid has them, a watcher), as hulls every craft keeps off. */
+export function fleetHulls(stage: LifeStage): Afloat[] {
+  const out: Afloat[] = [];
+  for (const f of shows.get(stage)?.fleets ?? [])
+    for (let k = 0; k < f.voyage.ships; k++) {
+      if (f.handed.has(k) || f.voyage.d[k]! <= 0) continue;
+      const p = f.voyage.ship(k), mid = (LONGSHIP.bow + LONGSHIP.stern) / 2;
+      out.push({ what: fleetHull(f, k), x: p.x + Math.sin(p.yaw) * mid, z: p.z + Math.cos(p.yaw) * mid, heading: ((((p.yaw * 180) / Math.PI + 180) % 360) + 360) % 360, long: LONGSHIP.bow - LONGSHIP.stern, beam: 2 * LONGSHIP.halfBeam });
+    }
+  return out;
 }
 
 /**

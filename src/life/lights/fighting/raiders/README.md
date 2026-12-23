@@ -15,3 +15,7 @@ One kind of raider is one folder here, `<name>/`, found by its file names (`inde
 4. `<name>.test.ts` through `createEmpire(seed, saved, now, [rules])`; `<name>.scene.ts` from the `raid` scene,
    `raidAtMidday(st, () => contentOf(st.e, rules)?.next())` (`scenes.ts`), and its `<name>.scene.test.ts`.
 5. Life asks `raiderOf(empire, raidId)` (here) for a raid's kind and hands `kind.shape` to `planRaid`.
+
+## Never through another ship (Sea 37)
+
+A raider that sails by rules calls `sailClear(ctx, { what: 'foe:<id>', me, want, pace, turn, dt, fits })` each tick and lies where it says (`src/empire/lights/fighting/hulls.ts`): it rounds land and every hull, bumps, and never sticks. A foe the duel moves (`moves: 'hunt'`) and a raid's own boats already do. Then add it to `KINDS` in `src/life/lights/sea/raid-traffic.test.ts`.

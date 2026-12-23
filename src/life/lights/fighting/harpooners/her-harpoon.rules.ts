@@ -14,6 +14,7 @@
 // Whether it is hers is the Harpooners' bag (./harpooners.rules.ts `harpoon`); nothing else is saved.
 
 import { enemy, foeById, foesOf, goneOf, atHelmOf, moveFoe, slowFoe, strikeFoe, type Foe } from '@/empire/lights/fighting/foes';
+import { hullsOf } from '@/empire/lights/fighting/hulls';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, hullGap, HULL_GAP, overlapOf, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
@@ -195,7 +196,7 @@ export default defineRules<Record<string, never>, HerHarpoon>({
       const heading = ((((f.heading ?? 0) + Math.sign(t) * Math.min(Math.abs(t), 40 * dt)) % 360) + 360) % 360;
       const wide = (b: HullBox): HullBox => ({ ...b, long: b.long + 2 * HULL_GAP, beam: b.beam + 2 * HULL_GAP });
       const sea = craftSea(ctx.isWater, ctx.world), land = sea ? solidOfSea(sea) : null;
-      const rest = (h.hulls?.() ?? [mine, ...foesOf(ctx).filter((q) => q.afloat && !q.passes).map((q) => ({ ...boxOfFoe(q), what: `foe:${q.id}` }))]).filter((q) => !('what' in q && q.what === `foe:${f.id}`) && Math.hypot(q.x - f.x, q.z - f.z) < 16);
+      const rest = hullsOf(ctx).filter((q) => q.what !== `foe:${f.id}` && Math.hypot(q.x - f.x, q.z - f.z) < 16);
       const may = (b: HullBox): boolean => (!land || hullMay(land, b, now)) && rest.every((q) => overlapOf(wide(b), q) <= overlapOf(wide(now), q) + 1e-9);
       let next = { ...now, x: f.x + (dx / D) * v, z: f.z + (dz / D) * v };
       if (near) {
