@@ -13,6 +13,7 @@
 //
 // Nothing here is a clock: `stepSailIn(…, dt)` moves her on.
 
+import { hyp } from '@/core/hyp';
 import { deepestIn, directionOf, headingOf, turnFrom, type HullBox, type Solid } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
 import type { Pose } from './alongside';
@@ -72,34 +73,33 @@ export interface Hand {
 
 const N = 48;
 
-interface Line {
-  x: Float64Array;
-  z: Float64Array;
-  /** Columns along to each point. */
-  s: Float64Array;
-  /** The most way she may have on at each point, for the bends from there on. */
-  v: Float64Array;
-}
+// (Platform 33) The line and the way tried now, written over by the next: a look for a way in tries hundreds, every few
+// frames while she is by a pier, and each made its own lists and some hundred poses (3.5 MB a frame at sea).
+/** The line: its points, columns along to each, the most way she may have on there for the bends from there on, and the heading of the stretch up to it (NaN: not asked yet). */
+const LX = new Float64Array(N + 1), LZ = new Float64Array(N + 1), LS = new Float64Array(N + 1), LV = new Float64Array(N + 1), LH = new Float64Array(N + 1);
+/** The way: her pose at each step, and how many. */
+const STEPS = Math.ceil(SAIL_IN.most / SAIL_IN.dt) + 4;
+const PX = new Float64Array(STEPS), PZ = new Float64Array(STEPS), PH = new Float64Array(STEPS);
+let steps = 0;
 
-function lineOf(a: Pose, da: readonly [number, number], la: number, b: Pose, db: readonly [number, number], lb: number): Line {
-  const x = new Float64Array(N + 1), z = new Float64Array(N + 1), s = new Float64Array(N + 1), v = new Float64Array(N + 1);
-  const x1 = a.x + da[0] * la, z1 = a.z + da[1] * la, x2 = b.x - db[0] * lb, z2 = b.z - db[1] * lb;
+function lineOf(a: Pose, dax: number, daz: number, la: number, b: Pose, dbx: number, dbz: number, lb: number): void {
+  const x1 = a.x + dax * la, z1 = a.z + daz * la, x2 = b.x - dbx * lb, z2 = b.z - dbz * lb;
   for (let k = 0; k <= N; k++) {
     const u = k / N, w = 1 - u;
     const c0 = w * w * w, c1 = 3 * w * w * u, c2 = 3 * w * u * u, c3 = u * u * u;
-    x[k] = c0 * a.x + c1 * x1 + c2 * x2 + c3 * b.x;
-    z[k] = c0 * a.z + c1 * z1 + c2 * z2 + c3 * b.z;
-    if (k) s[k] = s[k - 1]! + Math.hypot(x[k]! - x[k - 1]!, z[k]! - z[k - 1]!);
+    LX[k] = c0 * a.x + c1 * x1 + c2 * x2 + c3 * b.x;
+    LZ[k] = c0 * a.z + c1 * z1 + c2 * z2 + c3 * b.z;
+    LS[k] = k ? LS[k - 1]! + hyp(LX[k]! - LX[k - 1]!, LZ[k]! - LZ[k - 1]!) : 0;
   }
-  v[N] = v[0] = Infinity;
+  LV[N] = Infinity;
   for (let k = N - 1; k > 0; k--) {
-    const ax = x[k]! - x[k - 1]!, az = z[k]! - z[k - 1]!, bx = x[k + 1]! - x[k]!, bz = z[k + 1]! - z[k]!;
-    const by = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)), on = (s[k + 1]! - s[k - 1]!) / 2;
+    const ax = LX[k]! - LX[k - 1]!, az = LZ[k]! - LZ[k - 1]!, bx = LX[k + 1]! - LX[k]!, bz = LZ[k + 1]! - LZ[k]!;
+    const by = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)), on = (LS[k + 1]! - LS[k - 1]!) / 2;
     const here = Math.sqrt((SAIL_IN.bend * on) / Math.max(1e-6, by));
-    v[k] = Math.min(here, Math.sqrt(v[k + 1]! ** 2 + 2 * SAIL_IN.lose * (s[k + 1]! - s[k]!)));
+    LV[k] = Math.min(here, Math.sqrt(LV[k + 1]! ** 2 + 2 * SAIL_IN.lose * (LS[k + 1]! - LS[k]!)));
   }
-  v[0] = v[1]!;
-  return { x, z, s, v };
+  LV[0] = LV[1]!;
+  LH.fill(NaN);
 }
 
 const smooth = (a: number, b: number, v: number): number => {
@@ -108,22 +108,25 @@ const smooth = (a: number, b: number, v: number): number => {
 };
 const turned = (h: number, d: number): number => (((h + d) % 360) + 360) % 360;
 
-/** Her poses along a line, step by step; null: she never comes to lie there as she should. */
-function sailed(her: Pose & { speed: number }, l: Line, place: Pose, hand: Hand, follow: number): { poses: Pose[]; drift: number } | null {
-  const dt = SAIL_IN.dt, len = l.s[N]!;
+/**
+ * Her poses along the line, step by step (PX, PZ, PH, `steps`), and what the way costs: its seconds, and its drifting.
+ * NaN: she never comes to lie there as she should, or it costs as much as `under` before she does.
+ */
+function sailed(her: Pose & { speed: number }, place: Pose, hand: Hand, follow: number, under: number): number {
+  const dt = SAIL_IN.dt, len = LS[N]!;
   const pace = Math.min(SAIL_IN.pace, hand.top);
-  const poses: Pose[] = [];
+  steps = 0;
   let s = 0, k = 1, v = Math.max(0, Math.abs(her.speed)), h = her.heading, w = 0, drift = 0;
   const most = Math.max(30, hand.turn * 1.25);
-  const [ox, oz] = directionOf(her.heading);
-  let vx = ox * her.speed, vz = oz * her.speed, px = her.x, pz = her.z;
+  const r = (her.heading * Math.PI) / 180;
+  let vx = -Math.sin(r) * her.speed, vz = -Math.cos(r) * her.speed, px = her.x, pz = her.z;
   for (let t = 0; t < SAIL_IN.most; t += dt) {
     const left = len - s;
-    while (k < N && l.s[k]! < s) k++;
-    const tx = l.x[k]! - l.x[k - 1]!, tz = l.z[k]! - l.z[k - 1]!;
+    while (k < N && LS[k]! < s) k++;
     // Her bow along the line, and round to the pier's as she closes.
     const near = 1 - smooth(1.2, 1.2 + follow, left);
-    const along = headingOf(tx, tz);
+    let along = LH[k]!;
+    if (along !== along) along = LH[k] = headingOf(LX[k]! - LX[k - 1]!, LZ[k]! - LZ[k - 1]!);
     const want = follow <= 0 ? place.heading : turned(place.heading, turnFrom(place.heading, along) * (1 - near));
     const err = turnFrom(h, want), off = Math.abs(turnFrom(h, place.heading));
     const wTo = Math.max(-most, Math.min(most, err * 3));
@@ -132,27 +135,35 @@ function sailed(her: Pose & { speed: number }, l: Line, place: Pose, hand: Hand,
     // Her way: eased off so she comes to the pier at a touch, and never alongside with her bow still wide of it.
     let vTo = Math.min(pace, SAIL_IN.touch + Math.sqrt(2 * SAIL_IN.lose * 0.55 * Math.max(0, left)) * 0.95);
     if (left < 2.2) vTo *= Math.max(left < 0.5 && off > 8 ? 0 : 0.12, 1 - Math.max(0, off - 6) / 55);
-    vTo = Math.min(vTo, l.v[k]!);
-    drift += Math.max(0, v - l.v[k]! - 0.15) * dt * 12;
+    vTo = Math.min(vTo, LV[k]!);
+    drift += Math.max(0, v - LV[k]! - 0.15) * dt * 12;
     if (follow > 0) vTo *= Math.max(0.3, 1 - Math.max(0, Math.abs(err) - 20) / 90);
-    const lose = v > pace || v > l.v[k]! ? SAIL_IN.loseFast : Math.max(SAIL_IN.lose, left < 1 ? 2.4 : 0);
+    const lose = v > pace || v > LV[k]! ? SAIL_IN.loseFast : Math.max(SAIL_IN.lose, left < 1 ? 2.4 : 0);
     v += Math.max(-lose * dt, Math.min(SAIL_IN.gather * dt, vTo - v));
     const step = Math.min(left, Math.max(0, v) * dt);
     s += step;
-    while (k < N && l.s[k]! < s) k++;
-    const u = Math.min(1, (s - l.s[k - 1]!) / (l.s[k]! - l.s[k - 1]! || 1));
-    const x = l.x[k - 1]! + (l.x[k]! - l.x[k - 1]!) * u, z = l.z[k - 1]! + (l.z[k]! - l.z[k - 1]!) * u;
+    while (k < N && LS[k]! < s) k++;
+    const u = Math.min(1, (s - LS[k - 1]!) / (LS[k]! - LS[k - 1]! || 1));
+    const x = LX[k - 1]! + (LX[k]! - LX[k - 1]!) * u, z = LZ[k - 1]! + (LZ[k]! - LZ[k - 1]!) * u;
     if (left > 2.5) drift += step * Math.abs(Math.sin((turnFrom(h, along) * Math.PI) / 180));
     const nx = (x - px) / dt, nz = (z - pz) / dt;
-    if (Math.hypot(nx - vx, nz - vz) > SAIL_IN.leap) return null;
-    [vx, vz, px, pz] = [nx, nz, x, z];
-    poses.push({ x, z, heading: h });
+    if (hyp(nx - vx, nz - vz) > SAIL_IN.leap) return NaN;
+    vx = nx;
+    vz = nz;
+    px = x;
+    pz = z;
+    PX[steps] = x;
+    PZ[steps] = z;
+    PH[steps++] = h;
+    if (steps * dt + drift * 0.8 >= under) return NaN;
     if (len - s < 0.004 && Math.abs(turnFrom(h, place.heading)) < 0.4 && Math.abs(w) < 12) {
-      poses.push({ x: place.x, z: place.z, heading: place.heading });
-      return { poses, drift };
+      PX[steps] = place.x;
+      PZ[steps] = place.z;
+      PH[steps++] = place.heading;
+      return steps * dt + drift * 0.8;
     }
   }
-  return null;
+  return NaN;
 }
 
 /** The deepest her hull lies in what is solid or in another hull. */
@@ -161,14 +172,21 @@ const deep = (q: Pose, hull: readonly [number, number], solid: Solid, others: re
   return Math.max(depthIn(solid, box), deepestIn(box, others));
 };
 
-/** Clear all the way (lying in something as she begins, she may only come out of it). */
-function clearAlong(poses: readonly Pose[], hull: readonly [number, number], solid: Solid, others: readonly HullBox[], now: number): boolean {
+/** The way tried now is clear all along (lying in something as she begins, she may only come out of it). */
+function clearAlong(hull: readonly [number, number], solid: Solid, others: readonly HullBox[], now: number): boolean {
+  const box = { x: 0, z: 0, heading: 0, long: hull[0], beam: hull[1] };
+  const deepAt = (k: number): number => {
+    box.x = PX[k]!;
+    box.z = PZ[k]!;
+    box.heading = PH[k]!;
+    return Math.max(depthIn(solid, box), deepestIn(box, others));
+  };
   // (A hair tighter than she is held to on the way: between two steps she is where neither was looked at.)
   let was = Math.max(SOLID_TOL / 2, now);
   // (From the pier's end first: that is where most ways fail.)
-  for (let k = poses.length - 1; k >= 0; k -= 12) if (deep(poses[k]!, hull, solid, others) > was + 1e-9) return false;
-  for (let k = 0; k < poses.length; k++) {
-    const d = deep(poses[k]!, hull, solid, others);
+  for (let k = steps - 1; k >= 0; k -= 12) if (deepAt(k) > was + 1e-9) return false;
+  for (let k = 0; k < steps; k++) {
+    const d = deepAt(k);
     if (d > was + 1e-9) return false;
     was = Math.max(SOLID_TOL / 2, Math.min(was, d));
   }
@@ -180,6 +198,18 @@ function clearAlong(poses: readonly Pose[], hull: readonly [number, number], sol
  * `quick`: the first way that is clear is answer enough (is there one at all?).
  */
 export function planSailIn(her: Pose & { speed: number }, lies: readonly Lie[], hand: Hand, solid: Solid, others: readonly HullBox[], quick = false): SailIn | null {
+  const looking = seekSailIn(her, lies, hand, solid, others, quick);
+  for (;;) {
+    const r = looking.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * (Platform 33) The same, a part at a time: it stops after every sixteen lines tried (a fraction of a millisecond), to be
+ * gone on with. Where there is no way in at all, up to 480 are tried. `her` must not change meanwhile.
+ */
+export function* seekSailIn(her: Pose & { speed: number }, lies: readonly Lie[], hand: Hand, solid: Solid, others: readonly HullBox[], quick: boolean): Generator<void, SailIn | null, void> {
   const now = Math.max(SOLID_TOL, deep(her, hand.hull, solid, others));
   // As she goes; or first losing way straight ahead, to a walk or nearly still, and round from there.
   let best: { way: SailIn; cost: number } | null = null;
@@ -187,7 +217,7 @@ export function planSailIn(her: Pose & { speed: number }, lies: readonly Lie[], 
     const run = to === null ? [] : slowing(her, to);
     const last = run[run.length - 1];
     if (last && !run.every((q, k) => (k % 3 && q !== last) || deep(q, hand.hull, solid, others) <= now + 1e-9)) break;
-    const p = planFrom(last ? { ...last, speed: Math.sign(her.speed) * to! } : her, lies, hand, solid, others, quick);
+    const p = yield* planFrom(last ? { ...last, speed: Math.sign(her.speed) * to! } : her, lies, hand, solid, others, quick);
     if (!p) continue;
     const cost = p.cost + run.length * SAIL_IN.dt;
     if (!best || cost < best.cost) best = { cost, way: { poses: [...run, ...p.poses], from: { x: her.x, z: her.z, heading: her.heading }, place: p.place, t: 0, run: 1, held: 0 } };
@@ -210,12 +240,12 @@ function slowing(her: Pose & { speed: number }, to: number): Pose[] {
   return out;
 }
 
-function planFrom(her: Pose & { speed: number }, lies: readonly Lie[], hand: Hand, solid: Solid, others: readonly HullBox[], quick: boolean): { poses: Pose[]; place: Pose; cost: number } | null {
+function* planFrom(her: Pose & { speed: number }, lies: readonly Lie[], hand: Hand, solid: Solid, others: readonly HullBox[], quick: boolean): Generator<void, { poses: Pose[]; place: Pose; cost: number } | null, void> {
   const [fx, fz] = directionOf(her.heading);
   const now = deep(her, hand.hull, solid, others);
   const back = her.speed < -0.05;
   for (const { place, out } of lies) {
-    const dx = place.x - her.x, dz = place.z - her.z, d = Math.hypot(dx, dz);
+    const dx = place.x - her.x, dz = place.z - her.z, d = hyp(dx, dz);
     // Lying either way round along it: the way her bow is nearer to first.
     const turns = [place.heading, turned(place.heading, 180)].sort((a, b) => Math.abs(turnFrom(her.heading, a)) - Math.abs(turnFrom(her.heading, b)));
     let best: { poses: Pose[]; cost: number; place: Pose } | null = null;
@@ -228,25 +258,22 @@ function planFrom(her: Pose & { speed: number }, lies: readonly Lie[], hand: Han
         const go = back ? -1 : 1, way = Math.min(1, Math.abs(her.speed) / 0.6);
         const free = Math.max(0, 0.75 - ahead) * (1 - way);
         let ax = fx * go * (1 - free) + (dx / (d || 1)) * free, az = fz * go * (1 - free) + (dz / (d || 1)) * free;
-        const an = Math.hypot(ax, az);
+        const an = hyp(ax, az);
         if (an < 0.05) [ax, az] = [dx / (d || 1), dz / (d || 1)];
         else [ax, az] = [ax / an, az / an];
         const la = Math.max(d * hold * (0.35 + 0.65 * way), Math.abs(her.speed) * 0.7), lb = Math.max(0.5, d * slide);
-        const n = Math.hypot(flat, 1 - flat) || 1;
-        const db: [number, number] = [(px * flat - out[0] * (1 - flat)) / n, (pz * flat - out[1] * (1 - flat)) / n];
-        const line = lineOf(her, [ax, az], la, at, db, lb);
+        const n = hyp(flat, 1 - flat) || 1;
+        lineOf(her, ax, az, la, at, (px * flat - out[0] * (1 - flat)) / n, (pz * flat - out[1] * (1 - flat)) / n, lb);
         for (const follow of back || d < 2.5 ? [0] : [3, 0]) {
-          const r = sailed(her, line, at, hand, follow);
-          if (!r) continue;
-          const cost = r.poses.length * SAIL_IN.dt + r.drift * 0.8;
-          if (best && cost >= best.cost) continue;
-          if (!clearAlong(r.poses, hand.hull, solid, others, now)) continue;
-          best = { poses: r.poses, cost, place: at };
+          const under = best?.cost ?? Infinity, cost = sailed(her, at, hand, follow, under);
+          if (!(cost < under) || !clearAlong(hand.hull, solid, others, now)) continue;
+          best = { poses: Array.from({ length: steps }, (_, k) => ({ x: PX[k]!, z: PZ[k]!, heading: PH[k]! })), cost, place: at };
           if (quick) break;
         }
         if (best && quick) break;
       }
       if (best && quick) break;
+      yield;
     }
     if (best) return best;
   }

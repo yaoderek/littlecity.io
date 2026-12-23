@@ -159,6 +159,35 @@ describe('sailing in to moor (Sea 37)', () => {
     expect(moored).toBe(true);
   });
 
+  test('(Platform 33) looked for a part each frame as she sails by, the word comes and goes within half a second of the truth', () => {
+    for (const kind of ['cog', 'galleon'] as const) {
+      // Down the coast past the pier's head, from out of reach on one side to out of reach on the other.
+      const { v, ship } = harbour(PIERS.pier!, kind, { x: 41.5, z: 12, heading: 180 });
+      v.takeHelm(ship);
+      v.throttle = 1;
+      let apart = 0, worst = 0, seen = 0, changes = 0, was = false;
+      for (let i = 0; i < 60 * 40 && v.boat.z < 84; i++) {
+        v.step(DT, WIND);
+        const said = !!v.dock(), b = v.boat;
+        if (said !== was) changes++;
+        was = said;
+        // (What one asking there for the first time is told, everything gone through at once.)
+        const fresh = harbour(PIERS.pier!, kind, { x: b.x, z: b.z, heading: b.heading });
+        fresh.v.takeHelm(fresh.ship);
+        (fresh.v.boat as { speed: number }).speed = b.speed;
+        const truth = !!fresh.v.dock();
+        if (truth) seen++;
+        apart = truth === said ? 0 : apart + DT;
+        worst = Math.max(worst, apart);
+      }
+      expect(v.boat.z, kind).toBeGreaterThan(80);
+      expect(seen, kind).toBeGreaterThan(60);
+      expect(worst, kind).toBeLessThan(0.5);
+      expect(was, kind).toBe(false);
+      process.stderr.write(`${kind} sailing by: offered ${(seen * DT).toFixed(1)} s, the word at most ${worst.toFixed(2)} s behind, ${changes} changes\n`);
+    }
+  }, 60_000);
+
   test('W, S or steering gives her straight back where she is, as she is going; a key held since before E does not', () => {
     for (const key of ['throttle', 'steer'] as const) {
       const { v, ship } = harbour(PIERS.pier!, 'cog', { x: 42, z: 52, heading: 60 });

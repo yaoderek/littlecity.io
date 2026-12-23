@@ -50,7 +50,7 @@ import { DINGHY, type CraftKind } from '@/empire/lights/sea/tuning';
 import { depthIn, lasting, nearestClear, SOLID_TOL, withShapes } from './solid';
 import { wreckBox } from './wreck';
 import { comingOf, stepAlongside, wayInTo, type Coming } from './alongside';
-import { planSailIn, stepSailIn, type Lie, type SailIn } from './sail-in';
+import { seekSailIn, stepSailIn, type Lie, type SailIn } from './sail-in';
 import { seaWay, underHulls } from './sea-way';
 import { clearAhead, deepestIn, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
@@ -97,6 +97,8 @@ export const BERTH_REACH = LAND_REACH + 4;
 export const ROPES = 0.7;
 /** Water between her side and the dock she lies along (columns). */
 const DOCK_GAP = 0.15;
+/** (Platform 33) Seconds "no pier here takes her" stands, and the parts of a look for one gone through in a frame (./sail-in.ts `seekSailIn`). */
+const NO_DOCK = 0.25, DOCK_PARTS = 4;
 /** Seconds afloat beside the beach before she makes her way out, and her pace out (columns a second). */
 export const LAUNCH_WAIT = 5.4;
 /** (Sea 16d) Water a course keeps between her and another hull she steers round (columns, each side of it). */
@@ -873,6 +875,14 @@ export function createVoyage(host: VoyageHost): Voyage {
 
   /** (Sea 37) Where she may moor from here, the nearest she can sail in to, and her way there (`quick`: that there is one). */
   const wayToMoor = (quick: boolean): { at: Mooring; way: SailIn } | null => {
+    const looking = seekMoor(quick);
+    for (;;) {
+      const r = looking.next();
+      if (r.done) return r.value;
+    }
+  };
+  /** The same, a part at a time (./sail-in.ts `seekSailIn`), from where she is as it begins. */
+  function* seekMoor(quick: boolean): Generator<void, { at: Mooring; way: SailIn } | null, void> {
     const others = v.hulls().filter((h) => Math.hypot(h.x - boat.x, h.z - boat.z) < LAND_REACH + 12);
     const c = craftOf(craft.kind);
     // (The nearest few, a column and more apart: neighbours along one pier fail together.)
@@ -881,21 +891,48 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (lies.length >= 5) break;
       if (lies.every((o) => Math.hypot(o.place.x - l.place.x, o.place.z - l.place.z) > 1.1)) lies.push(l);
     }
-    const way = planSailIn(boat, lies, { hull: hullOf(craft.kind), top: c.top, turn: c.turn }, solid, others, quick);
+    const way = yield* seekSailIn({ x: boat.x, z: boat.z, heading: boat.heading, speed: boat.speed }, lies, { hull: hullOf(craft.kind), top: c.top, turn: c.turn }, solid, others, quick);
     if (!way) return null;
     const how = lies.find((l) => l.place.x === way.place.x && l.place.z === way.place.z)!.how;
     return { at: { ...way.place, how }, way };
-  };
+  }
 
   /** (Sea 35) The nearest dock of hers or her berth at home within LAND_REACH (never a beach) she can sail in to. */
-  let dockWas: { x: number; z: number; heading: number; t: number; kind: CraftKind; solid: Solid; at: Mooring | null } | null = null;
+  interface DockSeen {
+    x: number;
+    z: number;
+    heading: number;
+    t: number;
+    kind: CraftKind;
+    solid: Solid;
+    at: Mooring | null;
+  }
+  let dockWas: DockSeen | null = null;
+  /** (Platform 33) The look going on, from where she was as it began, and the moment it was last gone on with. */
+  let dockLook: { from: DockSeen; seek: ReturnType<typeof seekMoor>; t: number } | null = null;
+  const still = (w: DockSeen): boolean => w.kind === craft.kind && w.solid === solid;
+  const moved = (w: DockSeen, by: number, turn: number): boolean => Math.hypot(w.x - boat.x, w.z - boat.z) >= by || Math.abs(turnFrom(w.heading, boat.heading)) >= turn;
   const dockNow = (): Mooring | null => {
     // (Asked a few times a frame at the helm, by the acts: looked at again once she has moved on a little.)
-    const w = dockWas;
-    if (w && Math.hypot(w.x - boat.x, w.z - boat.z) < 0.4 && Math.abs(turnFrom(w.heading, boat.heading)) < 12 && age - w.t < 1 && w.kind === craft.kind && w.solid === solid) return w.at;
-    const at = wayToMoor(true)?.at ?? null;
-    dockWas = { x: boat.x, z: boat.z, heading: boat.heading, t: age, kind: craft.kind, solid, at };
-    return at;
+    const w = dockWas && still(dockWas) ? dockWas : null;
+    if (!dockLook && w && !moved(w, 0.4, 12) && age - w.t < 1) return w.at;
+    // (Platform 33) That no pier takes her is the dearest answer there is, every way tried: it stands a little while, and
+    // the next look at it is a part each frame. What was said before stands till then.
+    if (!dockLook && w && !w.at && age - w.t < NO_DOCK) return null;
+    if (dockLook && (!still(dockLook.from) || moved(dockLook.from, 1.2, 30))) dockLook = null;
+    dockLook ??= { from: { x: boat.x, z: boat.z, heading: boat.heading, t: age, kind: craft.kind, solid, at: null }, seek: seekMoor(true), t: -1 };
+    const look = dockLook;
+    if (look.t === age) return w?.at ?? null;
+    look.t = age;
+    for (let k = 0; !w || k < DOCK_PARTS; k++) {
+      const r = look.seek.next();
+      if (!r.done) continue;
+      look.from.at = r.value?.at ?? null;
+      dockWas = look.from;
+      dockLook = null;
+      return dockWas.at;
+    }
+    return w?.at ?? null;
   };
 
   /** (Sea 37) The helm taken in hand while she sails in: a key pressed afresh, or over to the other side (one held since before is not). */
