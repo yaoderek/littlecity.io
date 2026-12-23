@@ -7,6 +7,7 @@ import { keyX, keyZ } from '@/core/grid';
 import { planRaid } from '@/life/raid/site';
 import { resolveDressing } from '@/resolve/index';
 import { inPlanBox, ownShore, treasuryOf } from './raid.system';
+import { walksOf } from '@/resolve/walks';
 
 type At = { x: number; z: number };
 
@@ -39,7 +40,7 @@ export function dealsDone(st: Stage): void {
  */
 export function beachOf(st: Stage): At | null {
   const { shape } = st.look();
-  const nav = resolveDressing(shape).nav;
+  const nav = walksOf(resolveDressing(shape));
   const t = treasuryOf(st.e, shape);
   const at = t === null ? null : { x: keyX(t) + 0.5, z: keyZ(t) + 0.5 };
   const landOk = ownShore((x, z) => st.field.clear(x, z));

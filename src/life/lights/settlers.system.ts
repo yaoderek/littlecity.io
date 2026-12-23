@@ -34,6 +34,7 @@ import { SeaRoute } from './towns/trader';
 import { seaOf } from './sea/show';
 import { rough } from './view';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
+import { walksOf } from '@/resolve/walks';
 import { easeOut } from '../motion/ease';
 import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
@@ -204,13 +205,12 @@ function poseAt(lf: Landfall, s: number): { x: number; z: number } {
 
 /** The homes' doors (outside step and threshold), nearest the shore first, the least sent-to first. */
 function homeDoor(st: State, from: P2): Pt | null {
-  const nav = st.dressing?.nav, shape = st.shape;
+  const nav = st.dressing ? walksOf(st.dressing) : null, shape = st.shape;
   if (!nav || !shape) return null;
   let best: { sid: StructureId; door: Pt; score: number } | null = null;
   for (const s of shape.structures.values()) {
     if (s.kind !== 'house') continue;
-    for (const di of nav.doorsOf.get(s.id) ?? []) {
-      const d = nav.doors[di]!;
+    for (const d of nav.doorsOf(s.id)) {
       if (d.node < 0 || d.hatch) continue;
       const o = nodeCentre(nav, d.node);
       const score = Math.hypot(o.x - from.x, o.z - from.z) + (st.sent.get(s.id) ?? 0) * 12;
@@ -227,16 +227,16 @@ function homeDoor(st: State, from: P2): Pt | null {
 
 /** The newest house of the town (its newest block), where the newest settlers are bound: its door's outside, or null. */
 function newestHome(st: State): P2 | null {
-  const nav = st.dressing?.nav, shape = st.shape;
+  const nav = st.dressing ? walksOf(st.dressing) : null, shape = st.shape;
   if (!nav || !shape) return null;
   let best: { at: P2; seq: number } | null = null;
   for (const s of shape.structures.values()) {
     if (s.kind !== 'house') continue;
     let seq = -1;
     for (const c of s.cells) seq = Math.max(seq, shape.world.blocks.get(c)?.seq ?? -1);
-    const di = (nav.doorsOf.get(s.id) ?? []).find((i) => nav.doors[i]!.node >= 0 && !nav.doors[i]!.hatch);
-    if (di === undefined) continue;
-    if (!best || seq > best.seq) best = { at: nodeCentre(nav, nav.doors[di]!.node), seq };
+    const door = nav.doorsOf(s.id).find((d) => d.node >= 0 && !d.hatch);
+    if (!door) continue;
+    if (!best || seq > best.seq) best = { at: nodeCentre(nav, door.node), seq };
   }
   return best?.at ?? null;
 }

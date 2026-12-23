@@ -4,7 +4,6 @@
 
 import { describe, expect, test } from 'vitest';
 import { E, key, keyX, keyY, keyZ, N } from '@/core/grid';
-import { usableDoors } from '@/resolve/nav';
 import { flatTerrain, TerrainBuilder, TownBuilder } from '@/scenario';
 import { NAV, PEOPLE } from '@/style/people';
 import { emptyWorld } from '@/world/world';
@@ -298,11 +297,11 @@ describe('routes people take', () => {
     b.house(9, 13, { floors: 2 });
     const town = resolved(b.world, b.terrain);
     const mesa = town.shape.structureAt.get(key(22, 3 + NAV.ladderMax, 22))!;
-    const door = usableDoors(town.nav, mesa)[0]!;
+    const door = town.nav.usable(mesa)[0]!;
     expect(town.dressing.sockets.filter((s) => s.type === 'haunt-stoop' && s.structure === mesa).length).toBeGreaterThan(1);
     const { crowd, watch: w } = run(town, 300);
     expect(w.problems).toEqual([]);
-    const cell = town.nav.nodes[door.node]!.cell;
+    const cell = town.nav.node(door.node).cell;
     const stranded = crowd.people.filter((p) => p.home === mesa);
     expect(stranded.length).toBeGreaterThan(0);
     expect(w.byHaunt.get('haunt-stoop') ?? 0).toBeGreaterThan(0);
@@ -587,7 +586,7 @@ describe('the town changes (L27)', () => {
     const home = next.shape.structureAt.get(key(6, 1, 11))!;
     const landing = next.dressing.sockets.find((s) => s.type === 'arrival' && s.structure === home)!;
     expect(landing).toBeDefined();
-    expect(next.nav.nodes[next.nav.nodeAt.get(landing.cell)!]!.surface).toBe('deck');
+    expect(next.nav.node(next.nav.nodeAt.get(landing.cell)!).surface).toBe('deck');
     const newcomers = crowd.people.filter((p) => p.home === home);
     expect(crowd.people.length).toBe(before + newcomers.length);
     expect(newcomers.length).toBe(2);
@@ -661,8 +660,8 @@ describe('mischief: somebody climbs out of the water', () => {
     crowd.sync(town.shape, town.dressing, c.time);
     // A walkable place on the ground.
     const nav = crowd.nav!;
-    const n = nav.nodes.findIndex((_, i) => nav.part[i] === nav.part[usableDoors(nav, crowd.people[0]!.home)[0]!.node]);
-    const cell = nav.nodes[n]!.cell;
+    const n = nav.graphs[0]!.nodes.findIndex((_, i) => nav.part(i) === nav.part(nav.usable(crowd.people[0]!.home)[0]!.node));
+    const cell = nav.node(n).cell;
     const p = crowd.ashore(keyX(cell) + 0.5, keyY(cell) * 0.8, keyZ(cell) + 0.5, 0, 7)!;
     expect(p).not.toBeNull();
     let shrank = 0, jump = 0;

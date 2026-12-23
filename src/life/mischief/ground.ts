@@ -11,7 +11,8 @@
 
 import { CELL_H, key, SEA_Y, SIZE_X, SIZE_Y, SIZE_Z } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
-import type { NavGraph, ShapePlan } from '@/resolve/plan';
+import type { ShapePlan } from '@/resolve/plan';
+import type { Walks } from '@/resolve/walks';
 import { ruinStage } from '@/world/damage';
 
 const SOLID: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'wall', 'arch', 'stairs', 'stall', 'fountain', 'brickworks', 'factory', 'sawpit', 'quarry']);
@@ -42,7 +43,7 @@ export interface Ground {
 type Span = [number, number, number];
 const NONE: readonly Span[] = [];
 
-export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
+export function createGround(shape: ShapePlan, nav: Walks | null): Ground {
   // (Platform 18) The land's height is read from the terrain when asked (rounded as the Float32Array table it was
   // held in rounded it), and only the columns with something solid in them are kept: on the big world's 1024 chart
   // the two whole-map tables were 12 MB, made again whenever the town changed.

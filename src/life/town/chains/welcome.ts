@@ -18,6 +18,7 @@ import type { Person } from '../../people/crowd';
 import { type Board, type Chain } from '../board';
 import { canWork, homeCell, reaches, unbusy } from '../hands';
 import { scenesOf, type Scene } from '../scenes';
+import { surfaceAt } from '@/resolve/walks';
 
 export interface WelcomeChain extends Chain {
   /** Ships waved in so far, and the people waving now. */
@@ -97,7 +98,7 @@ export function welcomeChain(shipsOf: (stage: LifeStage | null) => readonly BigS
     },
     sync(board) {
       const nav = board.nav;
-      ends = nav ? (board.dressing?.sockets ?? []).filter((s) => s.type === 'way-out' && nav.nodes[nav.nodeAt.get(s.cell) ?? -1]?.surface === 'deck').map((s) => s.cell) : [];
+      ends = nav ? (board.dressing?.sockets ?? []).filter((s) => s.type === 'way-out' && surfaceAt(nav, s.cell) === 'deck').map((s) => s.cell) : [];
       if (ship && (at === null || !ends.includes(at))) finish(board);
     },
     step(_dt, time, board) {

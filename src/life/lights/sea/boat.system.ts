@@ -31,6 +31,7 @@ const STEADY: number[] = new Array<number>(16).fill(0);
 
 import { wreckMesh } from '@/parts/lights/landfall';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { walksOf } from '@/resolve/walks';
 import { nodeCentre } from '../../people/walk';
 import { drawnHullOf, HELM } from '@/empire/voyage/sailing';
 import { LAUNCH_WAIT } from '@/empire/voyage/voyage';
@@ -270,14 +271,14 @@ const HOME_MOST = 16;
  * each, then again from the nearest), else the fire's side (they were sitting by it). Never a spot in the open.
  */
 function townDoors(st: State, near: { x: number; z: number }, n: number): Pt[] {
-  const nav = st.dressing?.nav, shape = st.shape;
+  const nav = st.dressing ? walksOf(st.dressing) : null, shape = st.shape;
   const doors: { p: Pt; d: number }[] = [];
   if (nav && shape)
     for (const s of shape.structures.values()) {
       if (s.kind !== 'house') continue;
-      const di = (nav.doorsOf.get(s.id) ?? []).find((i) => nav.doors[i]!.node >= 0 && !nav.doors[i]!.hatch);
-      if (di === undefined) continue;
-      const o = nodeCentre(nav, nav.doors[di]!.node);
+      const door = nav.doorsOf(s.id).find((d) => d.node >= 0 && !d.hatch);
+      if (!door) continue;
+      const o = nodeCentre(nav, door.node);
       doors.push({ p: { x: o.x, y: groundY(shape, o.x, o.z) + 0.02, z: o.z }, d: Math.hypot(o.x - near.x, o.z - near.z) });
     }
   doors.sort((a, b) => a.d - b.d);

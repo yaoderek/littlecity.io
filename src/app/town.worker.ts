@@ -5,8 +5,7 @@ const host = createTownHost();
 const post = (self as unknown as { postMessage(m: FromTown, t?: Transferable[]): void }).postMessage.bind(self);
 self.onmessage = (e: MessageEvent<ToTown>) => {
   try {
-    const r = host.handle(e.data);
-    if (r) post(r, r.t === 'pieces' ? [r.r.buffer] : []);
+    for (const r of host.handle(e.data)) post(r, r.t === 'pieces' ? [r.r.buffer] : []);
   } catch (err) {
     post({ t: 'failed', why: String((err as Error)?.stack ?? err).slice(0, 2000) });
   }

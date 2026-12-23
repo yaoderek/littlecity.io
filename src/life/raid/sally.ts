@@ -318,7 +318,7 @@ export function createSallies(stage: LifeStage, own: Owned, raids: Raids, sound:
       urgent: true,
     });
     // The alarm from the castle.
-    const gc = board.centre(nav.nodes[gate.node]!.cell);
+    const gc = board.centre(nav.node(gate.node).cell);
     sound({ type: 'bell', x: gc.x, z: gc.z });
     return true;
   };
@@ -404,7 +404,7 @@ export function createSallies(stage: LifeStage, own: Owned, raids: Raids, sound:
         m.state = 'back';
         m.t = 0;
         const gate = s.g.castle.gate!;
-        const gc = board.centre(board.nav!.nodes[gate.node]!.cell);
+        const gc = board.centre(board.nav!.node(gate.node).cell);
         m.leg = legTo(board, m, gate.node, { x: gc.x + gate.dx * 0.4, y: f.y, z: gc.z + gate.dz * 0.4 });
       }
       return;

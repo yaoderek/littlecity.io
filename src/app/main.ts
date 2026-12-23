@@ -33,12 +33,13 @@
 import { NOTED_IN_EMPIRE, sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
-import { hash } from '@/core/rand';
+import { hash, hashCombine } from '@/core/rand';
 import { framesOf, slice } from '@/core/slices';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { setTinyCull } from '@/life/tiny';
+import { columnTops as roofTops } from '@/life/birds/town';
 import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { crowdOf } from '@/life/doors/table';
@@ -58,7 +59,7 @@ import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario }
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
 import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { layerEdits } from '@/world/over';
-import { cellsOfKind } from '@/world/standing';
+import { cellsOfKind, readAhead } from '@/world/standing';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { createDebugClock, debugAsked, keepTopped, saveKeyOf, sceneLink, surveyAsked } from './debug';
@@ -177,6 +178,26 @@ let oneWorld: OneWorld | null = null;
 /** Empire on one world: its light and saving, the world it was last lit for, the mist's version the view has. */
 let lightsRun: LightsRun | null = null;
 let litWorld: World | null = null;
+/** (Platform 33) The last edit was mischief's; and since when the rules have a look at such a one still to come (0: none). */
+let mischiefs = false, lookOwed = 0;
+/** The longest that look waits for the town's dressing (ms): blow upon blow, none may come for a while. */
+const LOOK_LATE = 1500;
+/**
+ * The Empire is shown the town if it changed since it looked last. (Platform 33) A blast, a fire, a step of the mending
+ * spend nothing: their light is put right as the next frame begins, and the rules look once, with the dressing, for which
+ * the worker has made what they ask of the district. They looked twice, and worked it out here: 5 to 20 ms of the blast's frame.
+ */
+function lookAtEdit(): void {
+  if (!lightsRun) return;
+  if (litWorld !== game.world) {
+    litWorld = game.world;
+    lightsRun.update(game.world, game.shape, mischiefs);
+    lookOwed = mischiefs ? lookOwed || performance.now() : 0;
+  } else if (lookOwed && performance.now() - lookOwed > LOOK_LATE) {
+    lookOwed = 0;
+    lightsRun.look();
+  }
+}
 let mistVersion = -1;
 /** The finds' marks last handed to the view with the mist (Finds). */
 let marksKey = '';
@@ -452,10 +473,8 @@ const game = createGame(tiered(start), {
   changed() {
     // Empire on the one world: the Empire is shown every edit at once (it reads what was spent from the
     // world, so the next click's `allows` must know of this one), and the light follows it.
-    if (lightsRun && litWorld !== game.world) {
-      litWorld = game.world;
-      lightsRun.update(game.world, game.shape);
-    }
+    mischiefs = fromMischief && lightsBoot !== null;
+    if (!mischiefs) lookAtEdit();
     ui?.sync();
     keepVisitedTown();
     autosave.schedule();
@@ -524,6 +543,7 @@ function syncJobs(): void {
     jobs,
     wreck: L!.layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
     world: () => game.world,
+    looked: () => !run.owed,
     wind: (x, z) => signals.wind(x, z),
     // (Look, art-2 fix 4: the boat's lamp is the view's own soft pool round her, moving with her every frame,
     // and her mark on the map; it is no longer a light in the field, so it draws no border and owns nothing.)
@@ -689,6 +709,41 @@ const music = createMusic(new URLSearchParams(location.search).get('empire') !==
 const mischief = mischiefOf(view.stage);
 /** What writing one of mischief's edits into the town costs here, ms (smoothed): the town worked out again, redrawn, life told. */
 let mischiefCost = 0;
+/**
+ * (Platform 33) The town with mischief's next edits, being worked out a slice a frame (Empire): a blast was the longest
+ * frame of a fight, its resolve, its pieces and the rules' look at it all in one. Its flash and its bang do not wait, and
+ * the building breaks a few frames later, or at AHEAD_MOST whatever is left to do.
+ */
+let ahead: { key: number; world: World; steps: Generator<void, unknown> } | null = null;
+let aheadSince = -Infinity, aheadMs = 0;
+const AHEAD_MOST = 80;
+/** The town as those edits leave it, and what flies off it. */
+function* townAhead(edits: readonly Edit[]): Generator<void, void> {
+  const shape = yield* game.aheadSteps!(edits);
+  if (mischief.piecesAhead) yield* mischief.piecesAhead(shape);
+}
+function workedAhead(edits: readonly Edit[]): boolean {
+  if (!game.aheadSteps) return true;
+  const from = performance.now();
+  // (Land that moves is worked out whole, as it is written.)
+  let key = edits.length;
+  for (const e of edits) {
+    if (e.type !== 'setRuin' && e.type !== 'repair') return true;
+    key = hashCombine(key, e.cell, e.type === 'setRuin' ? e.ruin : -1);
+  }
+  // (What waited and was called off since is no start.)
+  if (from - aheadSince > 10 * AHEAD_MOST) aheadSince = from;
+  if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
+  const until = from + slice(DRESS_SLICE_MS);
+  let done = from - aheadSince > AHEAD_MOST;
+  while (!done && performance.now() < until) done = ahead.steps.next().done === true;
+  aheadMs += performance.now() - from;
+  if (done) {
+    ahead = null;
+    aheadSince = -Infinity;
+  }
+  return done;
+}
 /** Runs one of mischief's edits with its rebuilds spread over frames. */
 const spreading = (run: () => void): void => {
   fromMischief = true;
@@ -697,7 +752,8 @@ const spreading = (run: () => void): void => {
     run();
   } finally {
     fromMischief = false;
-    mischiefCost = mischiefCost * 0.7 + (performance.now() - t) * 0.3;
+    mischiefCost = mischiefCost * 0.7 + (performance.now() - t + aheadMs) * 0.3;
+    aheadMs = 0;
     mischief.editGap = mischiefGap(mischiefCost);
   }
 };
@@ -708,6 +764,7 @@ mischief.connect({
   abort: () => void game.abort(),
   edit: (edits) => spreading(() => game.editAll(edits)),
   amend: (edits) => spreading(() => game.amend(edits)),
+  ...(lightsBoot ? { ready: workedAhead } : {}),
 });
 
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */
@@ -1460,6 +1517,7 @@ function frame(now: number): void {
     } else {
       if (byDistance) asSettled(() => life.sync(ready!));
       else life.sync(ready);
+      lookOwed = 0;
       lightsRun?.dressed(game.world, ready.shape, ready.dressing);
       view.drawSeen?.();
       ui?.dressed(ready.dressing, ready.shape);
@@ -1502,6 +1560,7 @@ function frame(now: number): void {
       afterHand = null;
       // (An edit since: its own dressing follows, and tells them all.)
       if (h.tell && h.ready.shape === game.shape) {
+        lookOwed = 0;
         lightsRun?.dressed(game.world, h.ready.shape, h.ready.dressing);
         ui?.dressed(h.ready.dressing, h.ready.shape);
       }
@@ -1523,6 +1582,7 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null || held !== null;
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
+  lookAtEdit();
   census('cameras');
   lightsRun?.frame(real * speed);
   census('rules');
@@ -1554,10 +1614,7 @@ function frame(now: number): void {
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
   // Empire: the light follows every change of the town, and the view is handed the mist when it changed.
-  if (lightsRun && litWorld !== game.world) {
-    litWorld = game.world;
-    lightsRun.update(game.world, game.shape);
-  }
+  lookAtEdit();
   // (Finds: the finds' marks go to the map with the mist, and the mist is handed again when they change.)
   const findMarks = ui?.lights?.finds?.marks() ?? null;
   // (Interface, Stage 3, marked: the survivor towns and a raid's longship on the map, handed when they change.)
@@ -1656,6 +1713,10 @@ function frame(now: number): void {
 }
 // (Platform 33) The world is made: from here on an edit is laid over it, not written into a copy of it.
 layerEdits(true);
+if (lightsBoot) {
+  readAhead(game.world);
+  roofTops(game.shape);
+}
 // (Platform 33) Empire: the helm, the piece in hand, the map, the rain are drawn once behind the loader.
 if (lightsBoot) view.drawAhead?.({ hover: matchMedia('(hover: hover)').matches });
 requestAnimationFrame(frame);

@@ -24,7 +24,8 @@ import { key, keyX, keyZ, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { lookOf } from '@/parts/people/person';
 import { poseOf, type Pose } from '@/parts/people/pose';
-import type { NavGraph, ShapePlan } from '@/resolve/plan';
+import type { ShapePlan } from '@/resolve/plan';
+import type { Walks } from '@/resolve/walks';
 import type { Crowd, Person, Tumble } from '../people/crowd';
 import { nodeCentre, nodeHeight } from '../people/walk';
 import { createGround, type Ground } from './ground';
@@ -107,7 +108,7 @@ export interface Thrown {
 export interface Thrower {
   readonly thrown: ReadonlyMap<Person, Thrown>;
   /** The town changed: the solid map is made again when next wanted. */
-  sync(shape: ShapePlan, nav: NavGraph | null): void;
+  sync(shape: ShapePlan, nav: Walks | null): void;
   /** A blast at (x, y, z): a nuke's ring travels out over `NUKE_TIME.waveTime`; a bomb or a bolt is at once. */
   blast(x: number, y: number, z: number, kind: 'nuke' | 'bomb' | 'bolt'): void;
   /** Throws one person with this velocity (the Hand letting go, a body hitting them). False if they cannot be. */
@@ -208,7 +209,7 @@ function hatInReach(b: Body, hat: Body, g: Ground): boolean {
 export function createThrower(crowd: Crowd, critters: Map<string, Critter> = new Map()): Thrower {
   const thrown = new Map<Person, Thrown>();
   let shape: ShapePlan | null = null;
-  let nav: NavGraph | null = null;
+  let nav: Walks | null = null;
   let ground: Ground | null = null;
   const groundNow = (): Ground | null => {
     if (!ground && shape) ground = createGround(shape, nav);
@@ -529,7 +530,7 @@ export function createThrower(crowd: Crowd, critters: Map<string, Critter> = new
     if (!nv || !g) return false;
     const inset = 0.18;
     const spotIn = (node: number): { x: number; y: number; z: number } => {
-      const c = nv.nodes[node]!.cell;
+      const c = nv.node(node).cell;
       const x0 = keyX(c), z0 = keyZ(c);
       return { x: Math.max(x0 + inset, Math.min(x0 + 1 - inset, b.x)), y: nodeHeight(nv, node), z: Math.max(z0 + inset, Math.min(z0 + 1 - inset, b.z)) };
     };
@@ -552,7 +553,7 @@ export function createThrower(crowd: Crowd, critters: Map<string, Critter> = new
         for (let dy = -2; dy <= 2; dy++) {
           if (cx + dx < 0 || cz + dz < 0 || cx + dx > SIZE_X - 1 || cz + dz > SIZE_Z - 1 || cy + dy < 0) continue;
           const node = nv.nodeAt.get(key(cx + dx, cy + dy, cz + dz));
-          if (node === undefined || nv.nodes[node]!.rot !== undefined || nv.nodes[node]!.passage !== undefined) continue;
+          if (node === undefined || nv.node(node).rot !== undefined || nv.node(node).passage !== undefined) continue;
           const s = spotIn(node);
           const d = Math.hypot(s.x - b.x, s.z - b.z) + Math.abs(s.y - b.y) * 1.5;
           if (d >= bestD || !clear(s)) continue;
@@ -586,11 +587,11 @@ export function createThrower(crowd: Crowd, critters: Map<string, Critter> = new
     const p = t.person;
     let node = t.node;
     const nv = crowd.nav;
-    if (nv && (node < 0 || node >= nv.nodes.length || keyX(nv.nodes[node]!.cell) !== Math.floor(p.x) || keyZ(nv.nodes[node]!.cell) !== Math.floor(p.z))) {
+    if (nv && (!nv.has(node) || keyX(nv.node(node).cell) !== Math.floor(p.x) || keyZ(nv.node(node).cell) !== Math.floor(p.z))) {
       node = crowd.nearestNode(p.x, p.y, p.z);
       if (node >= 0) {
         // Snapped into the cell (it has moved under them: a mend, an undo).
-        const c = nv.nodes[node]!.cell;
+        const c = nv.node(node).cell;
         p.x = Math.max(keyX(c) + 0.05, Math.min(keyX(c) + 0.95, p.x));
         p.z = Math.max(keyZ(c) + 0.05, Math.min(keyZ(c) + 0.95, p.z));
       }

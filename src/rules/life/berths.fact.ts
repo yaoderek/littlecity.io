@@ -28,6 +28,9 @@ import { defineFact, type Facts } from '@/resolve/facts/api';
 import { socketsOfType } from '@/resolve/facts/plan-index.fact';
 import { SHIPS } from '@/style/ships';
 import { joinable } from '@/resolve/joined';
+import { markColumns, partsOfMap } from '@/resolve/layers';
+import { keptBy, shapeParts } from '@/resolve/parts';
+import type { ShapePlan, Socket } from '@/resolve/plan';
 import { portColumn, portPlanOfStructure } from '../roles/port-shape';
 import { hullClear as hullClearAt, mooringAt, obstacleColumns, planArrival, planDeparture, seaField, type HullSize, type Mooring, type Pt, type SeaField } from './ship-routes';
 
@@ -299,8 +302,36 @@ function shoreOf(f: Facts): Uint8Array {
   let byKinds = SHORES.get(f.terrain);
   if (!byKinds) SHORES.set(f.terrain, (byKinds = new WeakMap()));
   let m = byKinds.get(f.kinds);
-  if (!m || m.length !== SIZE_X * SIZE_Z) byKinds.set(f.kinds, (m = obstacleColumns(f.terrain, f.kinds)));
+  if (!m || m.length !== SIZE_X * SIZE_Z) byKinds.set(f.kinds, (m = joinedShore(f) ?? obstacleColumns(f.terrain, f.kinds)));
   return m;
+}
+/**
+ * (Platform 33) A world of districts: from the one last asked about, the columns of the districts that changed (no two
+ * share a column). All of the world's pieces were gone through for one house.
+ */
+const LAST = new WeakMap<object, { mask: Uint8Array; parts: ReadonlySet<Facts['kinds']> }>();
+function joinedShore(f: Facts): Uint8Array | null {
+  const parts = partsOfMap(f.kinds);
+  if (parts.length < 2) return null;
+  const now = new Set(parts), had = LAST.get(f.terrain), { height } = f.terrain;
+  let mask: Uint8Array;
+  if (had && had.mask.length === SIZE_X * SIZE_Z) {
+    mask = had.mask.slice();
+    for (const p of had.parts)
+      if (!now.has(p)) for (const c of p.keys()) {
+        const i = columnIndex(keyX(c), keyZ(c));
+        mask[i] = height[i]! > 0 ? 1 : 0;
+      }
+    for (const p of now) if (!had.parts.has(p)) markColumns(p, mask, 1);
+  } else mask = obstacleColumns(f.terrain, f.kinds);
+  LAST.set(f.terrain, { mask, parts: now });
+  return mask;
+}
+/** (Platform 33) A district's moorings: of the whole world's every socket was sorted by its type, for these. */
+const mooringsOf = keptBy((part: ShapePlan) => part.sockets.filter((s) => s.type === 'mooring'));
+function moorings(f: Facts): readonly Socket[] {
+  const parts = shapeParts(f.shape);
+  return parts.length > 1 ? parts.flatMap(mooringsOf) : socketsOfType(f, 'mooring');
 }
 
 /** The obstacle columns of planningField (1 = blocked), without the field worked out from them. */
@@ -308,7 +339,7 @@ export function planningMask(f: Facts, berth: Berth | null, extra: Iterable<numb
   const blocked = shoreOf(f).slice();
   const own = new Set(berth?.water ?? []);
   if (f.shapeReady) {
-    for (const s of socketsOfType(f, 'mooring')) {
+    for (const s of moorings(f)) {
       if (s.dir === undefined) continue;
       const [dx, dz] = DIR4[s.dir]!;
       const x = keyX(s.cell) + dx, z = keyZ(s.cell) + dz;

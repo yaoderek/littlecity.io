@@ -465,6 +465,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   let dressed = 0;
   /** Districts resolved for the ghost, kept so placing the previewed piece costs nothing more. */
   let previewParts: Part[] = [];
+  /** (Platform 33) And those of a world about to be handed over (a blast's), which a preview made meanwhile leaves alone. */
+  let comingParts: Part[] = [];
   /** (Platform 33) Those of the preview being worked out: a click that comes first takes them up where they are. */
   let begun: Part[] = [];
   /** (Platform 14b) The district being dressed a slice a poll, and its steps. */
@@ -496,20 +498,29 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     for (const y of sent.values()) if (y === x) return true;
     return false;
   };
-  /** (Platform 33) The oldest result of the worker's, put where it belongs (one a poll: reading it copies it into the page). */
+  /** (Platform 33) Still wanted: not a district gone or built on since, nor one dressed or worked out meanwhile. */
+  const wants = (id: number): boolean => {
+    const x = sent.get(id);
+    if (!x) return false;
+    if (isPart(x) ? parts.get(x.key) === x && !x.dressing : waiting.get(x.key) === x && !x.done) return true;
+    sent.delete(id);
+    return false;
+  };
+  /** (Platform 33) The worker's oldest result read on in, for a slice of the frame (reading copies it into the page), and once whole put where it belongs. */
   const takeOne = (w: DistrictWorker): void => {
-    const r = w.take();
+    const slice = focusOf()?.slice, until = slice ? slice.now() + slice.ms : 0;
+    const r = w.take(wants, () => !slice || slice.now() < until);
     const x = r ? sent.get(r.id) : undefined;
     if (!r || !x) return;
     sent.delete(r.id);
     if (isPart(x)) {
-      if (parts.get(x.key) !== x || x.dressing || !r.dressing) return;
+      if (!r.dressing) return;
       // (The plan is the same wherever it is made; were it ever not, the page's own is the one to go by.)
       if (r.hash !== x.shape.hash) return w.giveUp(`another shape for ${x.key}`);
       giveFacts(x.shape.facts, r.facts);
       x.came = r.dressing;
       dressCalls++;
-    } else if (waiting.get(x.key) === x && !x.done && r.shape) {
+    } else if (r.shape) {
       shapeCalls++;
       x.steps = null;
       x.done = { no: x.no, key: x.key, spec: x.spec, world: x.world, terrain: x.terrain, from: x.from, shape: shapeFrom(r.shape, x.world, x.terrain, r.facts), dressing: null, rank: x.rank };
@@ -710,14 +721,15 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   };
 
   /** (Platform 33) A what-if shape a rule at a time: the pointer crosses a square every few frames, and none pays for a whole one. */
-  function* previewSteps(world: World): Generator<void, ShapePlan> {
+  function* previewSteps(world: World, coming = false): Generator<void, ShapePlan> {
     const at = lazyAt(), later: Part[] = [];
     // (Platform 14d) The far districts still waiting are left out of the ghost's shape too (nothing is placed there).
     const next = partsFor(world, parts, grown, at ? { into: new Map(), had: waiting, at } : undefined, later);
     begun = later;
     yield;
     for (const p of later) while (!stepOn(p)) yield;
-    previewParts = next;
+    if (coming) comingParts = later;
+    else previewParts = next;
     return joinShapes(world, islandOf(world, base), next.map((p) => p.shape), next.map((p) => p.spec.box));
   }
 
@@ -882,10 +894,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       // (Platform 14d) Those worked out but not yet handed on are as good as the shape's own.
       const had = new Map([...(took?.waiting ?? []).map((w): [string, Waiting] => [w.key, w]), ...waiting, ...grown.map((p): [string, Waiting] => [p.key, { ...p, steps: null, done: p, rank: p.rank ?? 0 }])]);
       const into = new Map<string, Waiting>();
-      const next = partsFor(world, parts, took ? [...previewParts, ...took.parts] : previewParts, at ? { into, had, at } : undefined);
+      const next = partsFor(world, parts, [...previewParts, ...comingParts, ...(took?.parts ?? [])], at ? { into, had, at } : undefined);
       waiting = into;
       grown = [];
       previewParts = [];
+      comingParts = [];
       if (lends) lent.set(base, { opts, parts: next, waiting: [...waiting.values()] });
       // (Platform 14e) Asked again only for the keep: nothing new was taken in.
       if (shape && shape.world === world && next.length === order.length && next.every((p, i) => p === order[i])) return shape;
@@ -1118,21 +1131,32 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
   return plan;
 }
 
-/** One dressing for the whole world: the districts' props, actors and walking graphs side by side. */
+/**
+ * One dressing for the whole world: the districts' props, actors and walking graphs side by side. (Platform 33) Each is
+ * put together the first time it is read, and the walking graph by nobody in play: life reads the districts' own
+ * (./walks.ts), and whoever can read a dressing by its districts (./parts.ts) makes no list of the whole world's.
+ */
 export function joinDressings(ds: readonly DressingPlan[]): DressingPlan {
   if (ds.length === 1) return ds[0]!;
-  const props = [], actors = [], sockets = [], trace = [];
-  const claims = new Map();
+  const props = once(() => ds.flatMap((d) => d.props)), actors = once(() => ds.flatMap((d) => d.actors));
+  const sockets = once(() => ds.flatMap((d) => d.sockets)), trace = once(() => ds.flatMap((d) => d.trace));
+  const claims = once(() => {
+    const all: Map<Slot, string> = new Map();
+    for (const d of ds) unionInto(all, d.claims);
+    return all;
+  });
+  const nav = once(() => joinNavs(ds.map((d) => d.nav)));
   let hash = 0x3c6ef372;
-  for (const d of ds) {
-    props.push(...d.props);
-    actors.push(...d.actors);
-    sockets.push(...d.sockets);
-    trace.push(...d.trace);
-    unionInto(claims, d.claims);
-    hash = hashCombine(hash, d.hash);
-  }
-  return { props, actors, sockets, trace, claims, hash, nav: joinNavs(ds.map((d) => d.nav)) };
+  for (const d of ds) hash = hashCombine(hash, d.hash);
+  return {
+    hash,
+    get props() { return props(); },
+    get actors() { return actors(); },
+    get sockets() { return sockets(); },
+    get trace() { return trace(); },
+    get claims() { return claims(); },
+    get nav() { return nav(); },
+  };
 }
 
 /**

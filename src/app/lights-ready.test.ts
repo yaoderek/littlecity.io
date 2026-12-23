@@ -12,6 +12,7 @@ import { setBuildGate } from '@/world/world';
 import { landingsOf, planRaid, raidField } from '@/life/raid/site';
 import { CUT_SCENES, FOUND, readyBoot, readyScene, SCENES, type SceneId } from './lights-ready';
 import { runLights, skyNow, type LightsBoot, type LightsRun } from './lights';
+import { walksOf } from '@/resolve/walks';
 
 afterAll(() => {
   setBuildGate(null);
@@ -201,7 +202,7 @@ describe('prepared scenes', () => {
     const { run, e, frames } = open(r.boot);
     // They land on the player's own shore (never a survivor town's, whose doors outnumber the player's).
     const shape = resolveShape(r.boot.world, r.boot.terrain);
-    const nav = resolveDressing(shape).nav;
+    const nav = walksOf(resolveDressing(shape));
     const own = (x: number, z: number): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dz) => [-3, -2, -1, 0, 1, 2, 3].some((dx) => run.landClear(Math.floor(x) + dx, Math.floor(z) + dz)));
     expect(landingsOf(shape, nav, raidField(shape), true).some((l) => !own(l.x, l.z))).toBe(true);
     expect(landingsOf(shape, nav, raidField(shape), true, own).length).toBeGreaterThan(0);

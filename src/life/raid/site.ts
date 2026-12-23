@@ -30,7 +30,8 @@ import { columnIndex, DIR4, inScan, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type 
 import { KINDS } from '@/core/kinds';
 import { rand } from '@/core/rand';
 import { BOAT, LONGSHIP } from '@/parts/raid/longship';
-import type { NavGraph, ShapePlan } from '@/resolve/plan';
+import type { NavNode, ShapePlan } from '@/resolve/plan';
+import type { Walks } from '@/resolve/walks';
 import { chaikin, costAt, edgePoints, graphFrom, mapEdge, obstacleColumns, pathClear, pathOf, routeTo, seaField, type HullSize, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
 
 export type RaidKind = 'landing' | 'boats';
@@ -128,9 +129,9 @@ export function townHeart(shape: ShapePlan): { x: number; z: number } | null {
 }
 
 /** The walking graph's main part: the one with the most building doors on it. */
-export function mainPart(nav: NavGraph): number {
+export function mainPart(nav: Walks): number {
   const count = new Map<number, number>();
-  for (const d of nav.doors) if (d.node >= 0) count.set(nav.part[d.node]!, (count.get(nav.part[d.node]!) ?? 0) + 1);
+  for (const d of nav.doors) if (d.node >= 0) count.set(nav.part(d.node), (count.get(nav.part(d.node)) ?? 0) + 1);
   let best = -1, n = -1;
   for (const [p, c] of count) if (c > n || (c === n && p < best)) {
     best = p;
@@ -143,17 +144,17 @@ export function mainPart(nav: NavGraph): number {
  * Every landing on the shore of the main part of the town. `reachable` (Empire, whose towns stand on terraces
  * a beach may not walk up to): the main part is the one with the most doors of those a landing is on.
  */
-export function landingsOf(shape: ShapePlan, nav: NavGraph, field: SeaField, reachable = false, landOk?: (x: number, z: number) => boolean): Landing[] {
+export function landingsOf(shape: ShapePlan, nav: Walks, field: SeaField, reachable = false, landOk?: (x: number, z: number) => boolean): Landing[] {
   // (Empire, Stage 3 join: only landings `landOk` allows, the part chosen among them.)
   const ok = (ls: Landing[]): Landing[] => (landOk ? ls.filter((l) => landOk(l.x, l.z)) : ls);
   if (reachable) {
     // (Every part's shore in the scan box first, without their neighbours: then the chosen part's, with them.)
     const all = ok(landingsIn(shape, nav, field, -1, false));
     const doors = new Map<number, number>();
-    for (const d of nav.doors) if (d.node >= 0) doors.set(nav.part[d.node]!, (doors.get(nav.part[d.node]!) ?? 0) + 1);
+    for (const d of nav.doors) if (d.node >= 0) doors.set(nav.part(d.node), (doors.get(nav.part(d.node)) ?? 0) + 1);
     let best = -1, n = 0;
     for (const l of all) {
-      const p = nav.part[l.node]!, c = doors.get(p) ?? 0;
+      const p = nav.part(l.node), c = doors.get(p) ?? 0;
       if (c > n || (c === n && c > 0 && p < best)) [best, n] = [p, c];
     }
     return best < 0 ? [] : ok(landingsIn(shape, nav, field, best));
@@ -161,11 +162,10 @@ export function landingsOf(shape: ShapePlan, nav: NavGraph, field: SeaField, rea
   return ok(landingsIn(shape, nav, field, mainPart(nav)));
 }
 
-function landingsIn(shape: ShapePlan, nav: NavGraph, field: SeaField, part: number, near = true): Landing[] {
+function landingsIn(shape: ShapePlan, nav: Walks, field: SeaField, part: number, near = true): Landing[] {
   const blocked = obstacleColumns(shape.terrain, shape.kinds);
   const out: Landing[] = [];
-  nav.nodes.forEach((node, n) => {
-    if (part >= 0 && nav.part[n] !== part) return;
+  const look = (node: NavNode, n: number): void => {
     const c = node.cell;
     const x = keyX(c), y = keyY(c), z = keyZ(c);
     if (part < 0 && !inScan(x, z)) return;
@@ -181,12 +181,14 @@ function landingsIn(shape: ShapePlan, nav: NavGraph, field: SeaField, part: numb
       out.push({ cell: c, node: n, x: x + 0.5, y: y * 0.8, z: z + 0.5, ox: dx, oz: dz, sand: node.surface === 'sand', open: openAround(nav, x, y, z), near: [] });
       break;
     }
-  });
+  };
+  if (part < 0) nav.each(look);
+  else nav.eachOf(part, look);
   if (near) for (const l of out) l.near = [l, ...out.filter((o) => o !== l && Math.hypot(o.x - l.x, o.z - l.z) < 2.6 && Math.abs(o.y - l.y) < 0.5)];
   return out;
 }
 
-function openAround(nav: NavGraph, x: number, y: number, z: number): number {
+function openAround(nav: Walks, x: number, y: number, z: number): number {
   let n = 0;
   for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) for (const dy of [0, 1, -1]) if (y + dy >= 0 && nav.nodeAt.has(key(x + dx, y + dy, z + dz))) {
     n++;
@@ -290,7 +292,7 @@ export interface PlanOptions {
 }
 
 /** Plans a raid on this town, or null if no ship can reach a shore near it. */
-export function planRaid(shape: ShapePlan, nav: NavGraph, seed: number, opts: PlanOptions = {}): RaidSite | null {
+export function planRaid(shape: ShapePlan, nav: Walks, seed: number, opts: PlanOptions = {}): RaidSite | null {
   const heart = townHeart(shape);
   if (!heart) return null;
   const field = raidField(shape, opts.extra ?? []);

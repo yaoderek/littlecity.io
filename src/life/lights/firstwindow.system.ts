@@ -13,6 +13,7 @@ import { multiply } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { archPts, circlePts, rectPts, shrink, type P2 } from '@/parts/openings/lib';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
+import { walksOf } from '@/resolve/walks';
 import { GRADE } from '@/style/look';
 import { defineSystem, type InstanceHandle, type LifeStage } from '../api';
 import { glowOf } from '../dusk/glow';
@@ -126,7 +127,7 @@ export default defineSystem<State>({
     if (st.next && lf?.beach) {
       const { shape, dressing } = st.next;
       st.next = null;
-      const house = firstHouse(shape, dressing.nav ?? null, lf.beach.fire)?.id ?? null;
+      const house = firstHouse(shape, walksOf(dressing), lf.beach.fire)?.id ?? null;
       if (house !== st.house) {
         st.home = false;
         st.up = 0;

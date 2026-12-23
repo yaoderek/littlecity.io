@@ -30,6 +30,7 @@ import { raidsOf, type Raids, type Summon } from './raids';
 import { planRaid, raidField } from './site';
 import { raiderScale } from './far';
 import { setBeamTarget } from '../dusk/beam-target';
+import { walksOf } from '@/resolve/walks';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
@@ -235,7 +236,7 @@ function start(st: State, s: Summon): string | null {
   // Clear of the harbour's ships and of the other raids' (where they are, and where they lie on the beach).
   const extra = [...harbourColumns(st.own.stage), ...raidColumns(raids.list), ...(s.keepOff ?? [])];
   const avoid = raids.list.flatMap((r) => r.site.landings.map((l) => ({ x: l.x, z: l.z })));
-  const planned = planRaid(shape, dressing.nav, seed, { ...(s.kind ? { kind: s.kind } : {}), ...(s.reachable ? { reachable: true } : {}), ...(s.landOk ? { landOk: s.landOk } : {}), near: s.at, extra, avoid });
+  const planned = planRaid(shape, walksOf(dressing), seed, { ...(s.kind ? { kind: s.kind } : {}), ...(s.reachable ? { reachable: true } : {}), ...(s.landOk ? { landOk: s.landOk } : {}), near: s.at, extra, avoid });
   if (!planned) return 'no ship can reach a shore near the town';
   const site = s.route ? s.route(planned, extra) : planned;
   // A ceiling on raiders alive at once (every click brings another party): past it, a token crew.

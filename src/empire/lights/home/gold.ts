@@ -26,6 +26,7 @@
 
 import { above, columnIndex, DIR4_NAMES, inColumnBounds, key, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
+import { walksOf } from '@/resolve/walks';
 import { dressingParts, keptBy, shapeParts, structuresOf } from '@/resolve/parts';
 import { ruinedStructures } from '@/resolve/ruins';
 import { housedPeople } from '@/rules/life/people.lib';
@@ -136,15 +137,8 @@ function minCell(cells: readonly CellKey[]): CellKey {
 
 /** Where a building's gold is drawn: outside its main door (the first door socket's node). */
 function doorAt(dressing: DressingPlan | null, s: StructureId): CellKey | undefined {
-  const nav = dressing?.nav;
-  let best: number | undefined;
-  for (const i of nav?.doorsOf.get(s) ?? []) {
-    const d = nav!.doors[i]!;
-    if (d.node < 0) continue;
-    if (best === undefined || d.main) best = i;
-    if (d.main) break;
-  }
-  return best === undefined ? undefined : nav!.nodes[nav!.doors[best]!.node]!.cell;
+  const nav = dressing ? walksOf(dressing) : null, door = nav?.usable(s)[0];
+  return door && nav!.node(door.node).cell;
 }
 
 /**

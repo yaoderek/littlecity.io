@@ -23,6 +23,7 @@ import { columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z } fr
 import type { TimeSignal } from '@/life/api';
 import { castleCentre, type Castle } from '@/rules/life/castle.lib';
 import type { NavGraph } from '@/resolve/plan';
+import { PLACE_BITS, type Walks } from '@/resolve/walks';
 import { GARRISON, PERSON } from '@/style/people';
 import type { Route } from './route';
 import { nearestOnTrack, trackAt, trackOf, type Track, type TrackPoint } from './track';
@@ -67,30 +68,39 @@ const RING = 3;
 /** (Platform 14b) A graph's nodes by area (16 columns square), each list lowest first: made once a graph. */
 const AREA = 16;
 const areas = new WeakMap<NavGraph, Map<number, number[]>>();
-/** The nodes standing in columns x0..x1, z0..z1 (inclusive), lowest first. */
-function nodesIn(nav: NavGraph, x0: number, z0: number, x1: number, z1: number): number[] {
-  let by = areas.get(nav);
+/** A district's places by area, as its own graph numbers them. */
+function areasOf(g: NavGraph): Map<number, number[]> {
+  let by = areas.get(g);
   if (!by) {
     by = new Map();
-    for (let i = 0; i < nav.nodes.length; i++) {
-      const c = nav.nodes[i]!.cell;
+    for (let i = 0; i < g.nodes.length; i++) {
+      const c = g.nodes[i]!.cell;
       const a = Math.floor(keyX(c) / AREA) + Math.floor(keyZ(c) / AREA) * 4096;
-      let l = by.get(a);
-      if (!l) by.set(a, (l = []));
-      l.push(i);
+      const l = by.get(a);
+      if (l) l.push(i);
+      else by.set(a, [i]);
     }
-    areas.set(nav, by);
+    areas.set(g, by);
   }
+  return by;
+}
+/** The nodes standing in columns x0..x1, z0..z1 (inclusive), lowest first. */
+function nodesIn(nav: Walks, x0: number, z0: number, x1: number, z1: number): number[] {
   const got: number[] = [];
-  for (let az = Math.floor(z0 / AREA); az <= Math.floor(z1 / AREA); az++) {
-    for (let ax = Math.floor(x0 / AREA); ax <= Math.floor(x1 / AREA); ax++) {
-      for (const i of by.get(ax + az * 4096) ?? []) {
-        const c = nav.nodes[i]!.cell;
-        const x = keyX(c), z = keyZ(c);
-        if (x >= x0 && x <= x1 && z >= z0 && z <= z1) got.push(i);
+  nav.graphs.forEach((g, d) => {
+    const [bx0, bz0, bx1, bz1] = nav.box(d);
+    if (bx0 > x1 || bx1 <= x0 || bz0 > z1 || bz1 <= z0) return;
+    const by = areasOf(g);
+    for (let az = Math.floor(z0 / AREA); az <= Math.floor(z1 / AREA); az++) {
+      for (let ax = Math.floor(x0 / AREA); ax <= Math.floor(x1 / AREA); ax++) {
+        for (const i of by.get(ax + az * 4096) ?? []) {
+          const c = g.nodes[i]!.cell;
+          const x = keyX(c), z = keyZ(c);
+          if (x >= x0 && x <= x1 && z >= z0 && z <= z1) got.push((d << PLACE_BITS) | i);
+        }
       }
     }
-  }
+  });
   return got.sort((a, b) => a - b);
 }
 
@@ -98,7 +108,7 @@ function nodesIn(nav: NavGraph, x0: number, z0: number, x1: number, z1: number):
  * The patrol: round the outside of the castle's footprint, keeping within RING cells of it; or, where no
  * loop can be walked, there and back along the longest stretch of that ring through the gate.
  */
-export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
+export function patrolOf(nav: Walks, castle: Castle): Track | null {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const k of castle.columns) {
     x0 = Math.min(x0, k % SIZE_X);
@@ -125,7 +135,7 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (inColumnBounds(x + dx, z + dz) && x + dx >= bx0 && x + dx <= bx1 && z + dz >= bz0 && z + dz <= bz1) stack.push(columnIndex(x + dx, z + dz));
   }
   const inRing = (node: number): boolean => {
-    const c = nav.nodes[node]!.cell;
+    const c = nav.node(node).cell;
     const x = keyX(c), z = keyZ(c);
     if (x < x0 - RING || x > x1 + RING || z < z0 - RING || z > z1 + RING) return false;
     return out[x - bx0 + (z - bz0) * bw] === 1;
@@ -141,10 +151,10 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
     for (let h = 0; h < queue.length; h++) {
       const u = queue[h]!;
       if (u === b) break;
-      for (let k = nav.linkStart[u]!; k < nav.linkStart[u + 1]!; k++) {
-        const li = nav.linkOf[k]!, l = nav.links[li]!;
-        if (l.via === 'interior' || l.via === 'hop' || l.via === 'ladder') continue; // a column marches; it neither hops nor climbs
-        const v = l.a === u ? l.b : l.a;
+      for (let k = 0; k < nav.linkCount(u); k++) {
+        const li = nav.linkAt(u, k), { via: how } = nav.link(li);
+        if (how === 'interior' || how === 'hop' || how === 'ladder') continue; // a column marches; it neither hops nor climbs
+        const v = nav.far(li, u);
         if (from.has(v) || !inRing(v)) continue;
         from.set(v, u);
         via.set(v, li);
@@ -164,9 +174,9 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
   const corners = [[x0 - 1, z0 - 1], [x1 + 1, z0 - 1], [x1 + 1, z1 + 1], [x0 - 1, z1 + 1]].map(([cx, cz]) => {
     let best = -1, bestD = Infinity;
     for (const i of ring) {
-      const n = nav.nodes[i]!;
+      const n = nav.node(i);
       if (n.rot !== undefined || n.passage !== undefined) continue;
-      if (gate >= 0 && nav.part[i] !== nav.part[gate]) continue;
+      if (gate >= 0 && nav.part(i) !== nav.part(gate)) continue;
       const d = Math.hypot(keyX(n.cell) - cx!, keyZ(n.cell) - cz!) + (n.clutter ? 1 : 0);
       if (d < bestD) {
         bestD = d;
@@ -206,10 +216,10 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
     const queue = [a];
     for (let h = 0; h < queue.length; h++) {
       const u = queue[h]!;
-      for (let k = nav.linkStart[u]!; k < nav.linkStart[u + 1]!; k++) {
-        const l = nav.links[nav.linkOf[k]!]!;
-        if (l.via === 'interior' || l.via === 'hop' || l.via === 'ladder') continue;
-        const v = l.a === u ? l.b : l.a;
+      for (let k = 0; k < nav.linkCount(u); k++) {
+        const li = nav.linkAt(u, k), { via } = nav.link(li);
+        if (via === 'interior' || via === 'hop' || via === 'ladder') continue;
+        const v = nav.far(li, u);
         if (len.has(v) || !inRing(v)) continue;
         len.set(v, len.get(u)! + 1);
         queue.push(v);
@@ -223,7 +233,7 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
     const len = reach(from);
     let best = from, bestLen = 0;
     for (const i of ring) {
-      if (nav.part[i] !== nav.part[from]) continue;
+      if (nav.part(i) !== nav.part(from)) continue;
       const n = len.get(i);
       if (n !== undefined && n > bestLen) {
         bestLen = n;
@@ -238,12 +248,12 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
   return trackOf(nav, [search(a, b)], false);
 }
 
-export function createTroop(nav: NavGraph, castle: Castle, track: Track, time: TimeSignal): Troop {
+export function createTroop(nav: Walks, castle: Castle, track: Track, time: TimeSignal): Troop {
   const n = castle.troop;
   const rows = Math.ceil(n / 2);
   const centre = castleCentre(castle);
   const gate = castle.gate;
-  const gx = gate ? keyX(nav.nodes[gate.node]!.cell) + 0.5 : centre.x, gz = gate ? keyZ(nav.nodes[gate.node]!.cell) + 0.5 : centre.z;
+  const gx = gate ? keyX(nav.node(gate.node).cell) + 0.5 : centre.x, gz = gate ? keyZ(nav.node(gate.node).cell) + 0.5 : centre.z;
   const gateAt = nearestOnTrack(track, gx, gz);
   // The gate faces out of the castle.
   const outX = gate?.dx ?? 0, outZ = gate?.dz ?? 1;
@@ -254,14 +264,14 @@ export function createTroop(nav: NavGraph, castle: Castle, track: Track, time: T
     const links: number[] = [];
     for (let k = 0; k < 3; k++) {
       const a = nodes[nodes.length - 1]!;
-      const c = nav.nodes[a]!.cell;
+      const c = nav.node(a).cell;
       if (!inColumnBounds(keyX(c) - outX, keyZ(c) - outZ)) break;
       const b = nav.nodeAt.get(c - outX - outZ * 64);
       if (b === undefined) break;
       let link = -1;
-      for (let i = nav.linkStart[a]!; i < nav.linkStart[a + 1]!; i++) {
-        const l = nav.links[nav.linkOf[i]!]!;
-        if (l.via !== 'interior' && l.via !== 'hop' && l.via !== 'ladder' && ((l.a === a && l.b === b) || (l.b === a && l.a === b))) link = nav.linkOf[i]!;
+      for (let i = 0; i < nav.linkCount(a); i++) {
+        const li = nav.linkAt(a, i), { via } = nav.link(li);
+        if (via !== 'interior' && via !== 'hop' && via !== 'ladder' && nav.far(li, a) === b) link = li;
       }
       if (link < 0) break;
       nodes.push(b);
@@ -310,7 +320,7 @@ export function createTroop(nav: NavGraph, castle: Castle, track: Track, time: T
       sd.x = pt.x + rx * GARRISON.file * file;
       sd.y = pt.y;
       sd.z = pt.z + rz * GARRISON.file * file;
-      sd.node = nav.nodeAt.get(key(Math.floor(sd.x), keyY(nav.nodes[pt.node]!.cell), Math.floor(sd.z))) ?? pt.node;
+      sd.node = nav.nodeAt.get(key(Math.floor(sd.x), keyY(nav.node(pt.node).cell), Math.floor(sd.z))) ?? pt.node;
       if (mode === 'march' || mode === 'out') sd.heading = Math.atan2(pt.dx * sense, pt.dz * sense);
     }
   };

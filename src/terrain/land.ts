@@ -25,7 +25,7 @@
 import { columnIndex, inColumnBounds, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT, type Terrain, type World } from '@/core/world';
 import { ISLAND2 } from '@/style/island2';
-import { components, D4, fbm, N } from './noise';
+import { componentsSteps, D4, fbm, N } from './noise';
 import { MAT_RIVER } from './terrain2';
 
 /** Material of water shut in by land (not joined to the sea): a pond. Not in the frozen MAT table. */
@@ -542,38 +542,47 @@ function landRules(base: Terrain, h: Uint8Array, m: Uint8Array): { mat(i: number
   };
 }
 
+/** (Platform 33) Columns looked at in one step of what is worked out over the whole map: about a millisecond. */
+const STEP = 1 << 15;
+/** Whether a step ends after column `i`. */
+const stepEnds = (i: number): boolean => (i & (STEP - 1)) === STEP - 1;
+/** Steps gone through to the end, at once. */
+function allOf<T>(steps: Generator<void, T>): T {
+  for (let r = steps.next(); ; r = steps.next()) if (r.done) return r.value;
+}
+
 const shutOf = new WeakMap<Terrain, Uint8Array>();
 /** 1 for the base's water shut in by its own land (a lake, an inland river): it keeps its own material while shut in. */
-function baseShut(base: Terrain): Uint8Array {
+const baseShut = (base: Terrain): Uint8Array => allOf(baseShutSteps(base));
+function* baseShutSteps(base: Terrain): Generator<void, Uint8Array> {
   let s = shutOf.get(base);
   if (s) return s;
   const bh = base.height;
-  const water = components((i) => bh[i] === 0);
+  const water = yield* componentsSteps((i) => bh[i] === 0, STEP);
   const sea = new Set<number>();
   for (let x = 0; x < SIZE_X; x++) for (const z of [0, SIZE_Z - 1]) if (water.label[columnIndex(x, z)]! >= 0) sea.add(water.label[columnIndex(x, z)]!);
   for (let z = 0; z < SIZE_Z; z++) for (const x of [0, SIZE_X - 1]) if (water.label[columnIndex(x, z)]! >= 0) sea.add(water.label[columnIndex(x, z)]!);
   s = new Uint8Array(N);
-  for (let i = 0; i < N; i++) if (bh[i] === 0 && !sea.has(water.label[i]!)) s[i] = 1;
+  for (let i = 0; i < N; i++) {
+    if (bh[i] === 0 && !sea.has(water.label[i]!)) s[i] = 1;
+    if (stepEnds(i)) yield;
+  }
   shutOf.set(base, s);
   return s;
 }
 
 function deriveMaterials(base: Terrain, h: Uint8Array, changed: Uint8Array): { material: Uint8Array; sea: Uint8Array } {
-  const steps = deriveMaterialsSteps(base, h, changed);
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-  }
+  return allOf(deriveMaterialsSteps(base, h, changed));
 }
 
-/** (Platform 22) deriveMaterials a part at a time (each under 20 ms on the 1024 chart): warmIsland's, spread over polls. */
+/** (Platform 22) deriveMaterials a part at a time: warmIsland's, spread over polls. (Platform 33) A part is a millisecond or so (STEP). */
 function* deriveMaterialsSteps(base: Terrain, h: Uint8Array, changed: Uint8Array): Generator<void, { material: Uint8Array; sea: Uint8Array }> {
   const bh = base.height;
   const bm = base.material;
   const m = bm.slice();
 
   // ── water: sea, river or pond ──
-  const water = components((i) => h[i] === 0);
+  const water = yield* componentsSteps((i) => h[i] === 0, STEP);
   yield;
   const seaLabels = new Set<number>();
   for (let x = 0; x < SIZE_X; x++) {
@@ -592,19 +601,24 @@ function* deriveMaterialsSteps(base: Terrain, h: Uint8Array, changed: Uint8Array
   const narrow = (i: number): boolean => narrowAt(h, i);
   const baseRiver = (i: number): boolean => h[i] === 0 && bh[i] === 0 && bm[i] === MAT_RIVER;
   const channel = new Uint8Array(N);
-  for (let i = 0; i < N; i++) if ((dug(i) && narrow(i)) || baseRiver(i)) channel[i] = 1;
-  const runs = components((i) => channel[i] === 1);
+  for (let i = 0; i < N; i++) {
+    if ((dug(i) && narrow(i)) || baseRiver(i)) channel[i] = 1;
+    if (stepEnds(i)) yield;
+  }
+  const runs = yield* componentsSteps((i) => channel[i] === 1, STEP);
   const runRiver = new Uint8Array(runs.sizes.length);
   for (let i = 0; i < N; i++) {
+    if (stepEnds(i)) yield;
     const l = runs.label[i]!;
     if (l < 0) continue;
     if (baseRiver(i) || runs.sizes[l]! >= 3) runRiver[l] = 1;
   }
   yield;
-  const shut = baseShut(base);
+  const shut = yield* baseShutSteps(base);
   yield;
   const sea = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
+    if (stepEnds(i)) yield;
     if (h[i] !== 0) continue;
     if (seaLabels.has(water.label[i]!)) sea[i] = 1;
     // (Platform 19b) Water the generator shut in (a lake, an inland river: the big chart has them) keeps its own.
@@ -616,6 +630,7 @@ function* deriveMaterialsSteps(base: Terrain, h: Uint8Array, changed: Uint8Array
   // ── which land columns to work out again ──
   const dirty = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
+    if (stepEnds(i)) yield;
     const reclassed = h[i] === 0 && m[i] !== bm[i];
     if (!changed[i] && !reclassed) continue;
     const x = xOf(i), z = zOf(i);
@@ -630,12 +645,14 @@ function* deriveMaterialsSteps(base: Terrain, h: Uint8Array, changed: Uint8Array
   yield;
   const rules = landRules(base, h, m);
   for (let i = 0; i < N; i++) {
+    if (stepEnds(i)) yield;
     if (!dirty[i] || h[i] === 0) continue;
     m[i] = rules.mat(i);
   }
   const before = (j: number): number => m[j]!;
   const next = m.slice();
   for (let i = 0; i < N; i++) {
+    if (stepEnds(i)) yield;
     if (!dirty[i] || h[i]! < 3) continue;
     next[i] = rules.soft(i, before);
   }

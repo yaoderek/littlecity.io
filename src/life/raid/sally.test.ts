@@ -99,7 +99,7 @@ describe('the garrison against a raid', () => {
       if (g.out && outAt < 0) outAt = raid.age;
       // How far from the gate the troop got (it leaves the castle).
       const nav = raidsOf(t.stage).board!.nav!;
-      const gc = nav.nodes[gate.node]!.cell;
+      const gc = nav.node(gate.node).cell;
       for (const f of g.out?.soldiers ?? []) farthest = Math.max(farthest, Math.hypot(f.x - (keyX(gc) + 0.5), f.z - (keyZ(gc) + 0.5)));
     });
     console.log('alone', alone.burnt, alone.carried, Math.round(alone.age), 'met', met.burnt, met.carried, Math.round(met.age), met.phases.join(','), 'won', salliesOf(t.stage).count);

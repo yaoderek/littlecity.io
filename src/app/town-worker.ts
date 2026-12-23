@@ -6,6 +6,7 @@ import { SIZE_X } from '@/core/grid';
 import { styleVersion } from '@/core/style';
 import type { BuiltPiece, PieceMaker } from '@/render/pieces';
 import { partViews, styleSnapshot } from '@/render/tiles/tile-build';
+import { ResultInPieces, type DistrictHead } from '@/resolve/district-pieces';
 import { districtJob, type District, type DistrictJob, type DistrictResult, type DistrictWorker } from '@/resolve/district-work';
 import type { StructureId } from '@/resolve/plan';
 import { Kept, type DrawnPieces, type FromTown, type ToTown } from './town-work';
@@ -22,6 +23,13 @@ const HERE_MOST = 384;
  * fight had streamed in it sat on 430 MB with 40 of it in use. It keeps nothing the page does not send again.
  */
 const REST_JOBS = 12, REST_FRAMES = 120;
+
+/** A district's plan come from the worker: its pieces not read yet, and the plan so far. */
+interface PlanCame {
+  head: DistrictHead;
+  unread: (() => FromTown)[];
+  plan: ResultInPieces;
+}
 
 export interface TownWorker {
   districts: DistrictWorker;
@@ -71,7 +79,9 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
   let kept = new Kept<true>();
   /** The jobs out, in the order they were posted (they are answered in that order), and the answers not opened yet. */
   const out: ('district' | 'pieces')[] = [];
-  const came = { district: [] as (() => FromTown)[], pieces: [] as (() => FromTown)[] };
+  const came = { district: [] as PlanCame[], pieces: [] as (() => FromTown)[] };
+  /** Pieces still to come of the last district's plan. */
+  let toCome = 0;
   let lastId = 0;
   /** Pieces asked for this frame, being drawn, and here. */
   const asked = new Map<StructureId, { hash: number; cells: number; d: District }>();
@@ -85,7 +95,7 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
     if (broken) return;
     broken = true;
     port.close();
-    out.length = came.district.length = came.pieces.length = 0;
+    out.length = came.district.length = came.pieces.length = toCome = 0;
     asked.clear();
     drawing.clear();
     here.clear();
@@ -95,8 +105,20 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
   const listen = (p: TownPort): void => {
     p.onAnswer((read) => {
       if (p !== port) return;
+      if (toCome > 0) {
+        toCome--;
+        came.district.at(-1)!.unread.push(read);
+        return;
+      }
       const what = out.shift();
-      if (what) came[what].push(read);
+      if (what === 'pieces') came.pieces.push(read);
+      if (what !== 'district') return;
+      // (Its head is a few numbers: read as it comes.)
+      const m = read();
+      if (m.t === 'failed') return giveUp(m.why);
+      if (m.t !== 'district') return giveUp(`an answer out of turn: ${m.t}`);
+      came.district.push({ head: m.r, unread: [], plan: new ResultInPieces(m.r) });
+      toCome = m.r.pieces;
     });
     p.onError((why) => {
       if (p === port) giveUp(why);
@@ -105,7 +127,7 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
   listen(port);
   /** A frame gone by: a worker that has worked and rests is changed for a fresh one, open before it is wanted. */
   const rest = (): void => {
-    if (out.length > 0 || came.district.length > 0 || came.pieces.length > 0 || asked.size > 0) idle = 0;
+    if (out.length > 0 || toCome > 0 || came.district.length > 0 || came.pieces.length > 0 || asked.size > 0) idle = 0;
     else if (++idle >= REST_FRAMES && jobs >= REST_JOBS) {
       const next = openPort();
       if (!next) return;
@@ -135,13 +157,10 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
     for (const o of out) if (o === what) n++;
     return n;
   };
-  const open = (what: 'district' | 'pieces'): FromTown | null => {
-    const read = came[what].shift();
-    if (!read) return null;
-    const m = read();
-    if (m.t !== 'failed') return m;
-    giveUp(m.why);
-    return null;
+  const open = (): DrawnPieces | null => {
+    const m = came.pieces.shift()?.();
+    if (m?.t === 'failed') giveUp(m.why);
+    return m?.t === 'pieces' ? m.r : null;
   };
   let lastOpts: Parameters<DistrictWorker['post']>[3] = {};
 
@@ -175,9 +194,25 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
         out.push('district');
         port.post({ t: 'district', id, no: d.no, dress, of: inputs(d, opts) });
       },
-      take(): DistrictResult | null {
-        const m = open('district');
-        return m?.t === 'district' ? m.r : null;
+      take(wanted, go): DistrictResult | null {
+        for (let d = came.district[0]; d; d = came.district[0]) {
+          const want = wanted(d.head.id);
+          // (Not wanted any more, and here whole: gone, unread.)
+          if (!want && (toCome === 0 || came.district.length > 1)) {
+            came.district.shift();
+            continue;
+          }
+          while (want && d.unread.length > 0) {
+            const m = d.unread.shift()!();
+            if (m.t !== 'plan') return giveUp(m.t === 'failed' ? m.why : `an answer out of turn: ${m.t}`), null;
+            d.plan.add(m.p);
+            if (!go()) break;
+          }
+          if (!d.plan.whole) return null;
+          came.district.shift();
+          return d.plan.result();
+        }
+        return null;
       },
       giveUp,
     },
@@ -203,8 +238,8 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
       step() {
         if (broken) return;
         rest();
-        const m = open('pieces');
-        if (m?.t === 'pieces') takePieces(m.r);
+        const m = open();
+        if (m) takePieces(m);
         // The first asked for, and with it others of its district.
         while (!broken && asked.size > 0 && busy('pieces') < DEPTH) {
           syncStyle();

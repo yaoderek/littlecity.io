@@ -13,7 +13,7 @@ import { createRouter } from './route';
 import { clock, scenarioTown } from './testing';
 
 const town = scenarioTown(everything);
-const castle = findCastles(town.shape, town.nav)[0]!;
+const castle = findCastles(town.shape, town.dressing.nav)[0]!;
 const squares = town.dressing.sockets.filter((s) => s.type === 'haunt-square').map((s) => town.nav.nodeAt.get(s.cell)!).filter((n) => n !== undefined);
 
 describe('the rider (L37)', () => {
@@ -28,7 +28,7 @@ describe('the rider (L37)', () => {
     const sq = new Set(squares);
     expect(track.node.some((n) => sq.has(n))).toBe(true);
     // The tether is a cell out from the gate.
-    const gate = town.nav.nodes[castle.gate!.node]!.cell;
+    const gate = town.nav.node(castle.gate!.node).cell;
     expect(Math.abs(Math.floor(track.x[0]!) - keyX(gate)) + Math.abs(Math.floor(track.z[0]!) - keyZ(gate))).toBe(1);
   });
 
@@ -58,7 +58,7 @@ describe('the rider (L37)', () => {
       lastX = ride.x;
       lastZ = ride.z;
       if (ride.node >= 0) {
-        const cell = town.nav.nodes[ride.node]!.cell;
+        const cell = town.nav.node(ride.node).cell;
         if ((Math.abs(ride.x - keyX(cell) - 0.5) > 0.55 || Math.abs(ride.z - keyZ(cell) - 0.5) > 0.55) && problems.length < 5) problems.push(`off its cell at ${ride.x},${ride.z}`);
       }
     }
@@ -75,7 +75,7 @@ describe('a rider for every castle (L37 fixture)', () => {
   const t = scenarioTown(riderTown);
   const router = createRouter(t.nav);
   const sq = t.dressing.sockets.filter((s) => s.type === 'haunt-square').map((s) => t.nav.nodeAt.get(s.cell)!).filter((n) => n !== undefined);
-  const castles = findCastles(t.shape, t.nav);
+  const castles = findCastles(t.shape, t.dressing.nav);
   const at = (x: number, z: number) => castles.find((c) => c.columns.has(columnIndex(x, z)))!;
 
   test('with a square: to the square and back', () => {
@@ -88,7 +88,7 @@ describe('a rider for every castle (L37 fixture)', () => {
     const track = rideOf(t.nav, router, at(30, 6), sq)!;
     expect(track).not.toBeNull();
     expect(track.length).toBeGreaterThan(5);
-    expect(track.node.every((n) => t.nav.nodes[n]!.surface === 'path' || t.nav.nodes[n]!.surface === 'plaza' || keyZ(t.nav.nodes[n]!.cell) >= 12)).toBe(true);
+    expect(track.node.every((n) => t.nav.node(n).surface === 'path' || t.nav.node(n).surface === 'plaza' || keyZ(t.nav.node(n).cell) >= 12)).toBe(true);
     expect(track.x[0]).toBeCloseTo(track.x[track.x.length - 1]!, 6);
     expect(track.z[0]).toBeCloseTo(track.z[track.z.length - 1]!, 6);
   });

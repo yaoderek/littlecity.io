@@ -291,8 +291,15 @@ export interface LightsRun {
   readonly empire: Empire;
   /** Every light that is on now (the fire, lighthouses, houses…), for the view's mist and map. Look. */
   readonly lights: readonly Light[];
-  /** The world or its plans changed: light it again, show the Empire, and save soon. */
-  update(world: World, shape: ShapePlan): void;
+  /**
+   * The world or its plans changed: light it again, show the Empire, and save soon. (Platform 33) `later`: the rules look
+   * once, with the dressing that follows (`dressed`), or when `look` is called.
+   */
+  update(world: World, shape: ShapePlan, later?: boolean): void;
+  /** (Platform 33) The look `update` left for later, if no dressing has come since. */
+  look(): void;
+  /** (Platform 33) That look is still to come: what the rules say of the town is of the town before. */
+  readonly owed: boolean;
   /** Shore (Round A): the landing's fire was built up: its new great light takes the old one's place. */
   fireFed(light: Light): void;
   /** The town's dressing arrived: the Empire sees it (what has been made, the almanac's buildings). */
@@ -468,6 +475,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     ),
   );
   guarded('first look', () => empire.see(world, shape, null, landMask));
+  /** (Platform 33) The rules have not looked at the town since its last change (`update`, later). */
+  let owed = false;
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
   let lastWrite = now();
@@ -513,12 +522,13 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     field,
     great,
     empire,
-    update(w, s) {
+    update(w, s, later) {
       current = w;
       shapeNow = s;
       lights = lightsNow(w, s);
       field.setLights(lights);
-      guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
+      owed = later ?? false;
+      if (!later) guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
     fireFed(light) {
@@ -533,9 +543,17 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
       // ── end Shore ──
     },
+    get owed() {
+      return owed;
+    },
+    look() {
+      if (owed) guarded('look after an edit', () => empire.see(current, shapeNow, dressing, landMask));
+      owed = false;
+    },
     dressed(w, s, d) {
       dressing = d;
       shapeNow = s;
+      owed = false;
       guarded('look at the dressing', () => empire.see(w, s, d, landMask));
     },
     frame(real) {

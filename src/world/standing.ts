@@ -70,6 +70,9 @@ export function keptCells(test: (b: Block, c: CellKey, w: World) => boolean): (w
     const since = sinceKnown(w, known);
     if (!since) return null;
     const { was, v: { list } } = since;
+    // (Once told, the order goes with the world from edit to edit, for the list that first asks for it ten edits on.)
+    const told = orders.get(was);
+    if (told && !orders.has(w)) orders.set(w, told);
     let order = since.v.order;
     let gone: Set<CellKey> | null = null;
     const come: { c: CellKey; seq: number }[] = [], among: { c: CellKey; seq: number }[] = [];
@@ -178,6 +181,14 @@ export function builtColumns(w: World): { has(column: number): boolean; count(co
 export const groundCells = keptCells((_b, c) => keyY(c) === 0);
 /** The blocks in ruins, any stage of it. */
 export const ruinedCells = keptCells((b) => Boolean(b.ruin));
+
+/** The world just made: what the first blast or fire will ask of it, asked behind the loader and not in that frame. */
+export function readAhead(w: World): void {
+  orderOf(w);
+  groundCells(w);
+  ruinedCells(w);
+  laidCells(w);
+}
 
 const kinds = new Map<PlacedKind, (w: World) => readonly CellKey[]>();
 /** The blocks of one kind, ruins and all. */

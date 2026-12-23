@@ -37,12 +37,13 @@
 import { DIR4, edgeOf, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { TimeSignal } from '@/life/api';
-import type { DressingPlan, NavDoor, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
+import type { DressingPlan, NavDoor, ShapePlan, StructureId } from '@/resolve/plan';
+import type { Walks } from '@/resolve/walks';
 import { BIKE } from '@/style/people';
 import type { Goal, Person } from './crowd';
 import type { Load } from './errand';
 import type { Route } from './route';
-import { doorDirs, nodeCentre, nodeHeight, type Piece, type Point } from './walk';
+import { doorDirs, nearestNode, nodeCentre, nodeHeight, type Piece, type Point } from './walk';
 
 export type BikeAt = 'home' | 'ridden' | 'parked' | 'lying';
 
@@ -111,7 +112,7 @@ export interface Bikes {
   inHand(p: Person): Bike | null;
   /** Bikes in hand now (the cap counts these). */
   riders(): number;
-  sync(shape: ShapePlan, dressing: DressingPlan, nav: NavGraph): void;
+  sync(shape: ShapePlan, dressing: DressingPlan, nav: Walks): void;
   /**
    * Somebody is choosing what to do. 'home': they have their bike in hand (they took it just now), so home
    * they go with it. A place: their bike is away from home, so they go for it first. Null: nothing to do
@@ -160,7 +161,7 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
   let bikes: Bike[] = [];
   const byId = new Map<string, Bike>();
   const ownerOf = new Map<Person, Bike>();
-  let nav: NavGraph | null = null;
+  let nav: Walks | null = null;
   let shape: ShapePlan | null = null;
   const cap = (): number => opts.cap?.() ?? BIKE.cap;
   const riders = (): number => {
@@ -197,7 +198,7 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
     b.at = at;
     b.rest = r;
     b.node = node;
-    b.cell = node >= 0 && nav ? nav.nodes[node]!.cell : -1;
+    b.cell = node >= 0 && nav ? nav.node(node).cell : -1;
     b.ride = b.mounted = false;
     b.pause = 0;
     b.tries = 0;
@@ -252,7 +253,7 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
       }
     }
     // Against a wall or a fence of this cell, on the side nearest them and not where a door opens.
-    const cell = nav.nodes[node]!.cell;
+    const cell = nav.node(node).cell;
     const x = keyX(cell), y = keyY(cell), z = keyZ(cell);
     const c = nodeCentre(nav, node);
     const doors = doorDirs(nav, node);
@@ -282,7 +283,7 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
     rest(b, 'parked', { kind: 'stand', x: sx, z: sz, heading: p.heading }, node);
   };
   /** True if every link of the route is out of doors (and no bike is taken over a hop or up a ladder). */
-  const outdoors = (route: Route): boolean => route.links.every((l) => nav!.links[l]!.via !== 'interior' && nav!.links[l]!.via !== 'hop' && nav!.links[l]!.via !== 'ladder');
+  const outdoors = (route: Route): boolean => route.links.every((l) => nav!.link(l).via !== 'interior' && nav!.link(l).via !== 'hop' && nav!.link(l).via !== 'ladder');
   const mayRide = (p: Person, route: Route, goal: Goal, time: TimeSignal, b: Bike): boolean => {
     if (!nav || p.child || p.raider || p.leaving || p.costume !== null) return false;
     if (!(time.isDay || time.isDusk) || !weatherOK() || trouble(goal)) return false;
@@ -296,16 +297,16 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
   const rideable = (p: Person, b: Bike, walk: readonly Piece[], i: number): boolean => {
     const piece = walk[i]!;
     if (piece.kind !== 'move' || piece.ramp !== null || piece.sink0 !== 0 || piece.sink1 !== 0) return false;
-    const n = nav!.nodes[piece.node]!;
+    const n = nav!.node(piece.node);
     if (!RIDE_ON.has(n.surface) || n.rot !== undefined || n.lift !== undefined || n.pavilion !== undefined) return false;
     // Coming off a flight or steps (their foot is in this cell): wheeled.
     const prev = walk[i - 1];
     if (prev && prev.link >= 0) {
-      const via = nav!.links[prev.link]!.via;
+      const via = nav!.link(prev.link).via;
       if (via === 'stairs' || via === 'steps' || via === 'hop' || via === 'ladder') return false;
     }
     if (piece.link >= 0) {
-      const via = nav!.links[piece.link]!.via;
+      const via = nav!.link(piece.link).via;
       if (via === 'stairs' || via === 'steps' || via === 'hop' || via === 'ladder') return false;
     }
     // Crowded: judged once, as they come to the cell.
@@ -416,7 +417,7 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
         }
         const c = nodeCentre(graph, near);
         b.node = near;
-        b.cell = graph.nodes[near]!.cell;
+        b.cell = graph.node(near).cell;
         b.at = 'lying';
         b.rest = { kind: 'lying', x: c.x, z: c.z, heading: b.rest && 'heading' in b.rest ? b.rest.heading : 0 };
         b.x = c.x;
@@ -455,7 +456,7 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
         }
         return 'home';
       }
-      if (!nav || b.node < 0 || p.node < 0 || nav.part[b.node] !== nav.part[p.node]) return null;
+      if (!nav || b.node < 0 || p.node < 0 || nav.part(b.node) !== nav.part(p.node)) return null;
       // Beside it now (out of the shop they leaned it by, back at the bench): they take it.
       if (p.mode !== 'home' && (p.node === b.node || (Math.hypot(p.x - b.x, p.z - b.z) < 0.9 && Math.abs(p.y - b.y) < 0.3))) {
         take(b);
@@ -555,7 +556,7 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
       judge(p, b, walk);
       if (!goal || goal.door || p.at !== index(p, b.toEnd) + 1) return;
       const piece = walk[p.at]!, before = walk[p.at - 1];
-      if (!before || piece.kind !== 'move' || (goal.seat < 0 && nav.nodes[piece.node]!.clutter !== true)) return;
+      if (!before || piece.kind !== 'move' || (goal.seat < 0 && nav.node(piece.node).clutter !== true)) return;
       // Where they crossed into the cell, back a little into the one they left, and off to the side of the way.
       const dx = piece.cx - piece.x0, dz = piece.cz - piece.z0, len = Math.hypot(dx, dz) || 1;
       const fx = dx / len, fz = dz / len;
@@ -596,20 +597,4 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
       setOwner(b, null);
     },
   };
-}
-
-/** The node nearest a world point (as the crowd's nearestNode), or −1. */
-function nearestNode(nav: NavGraph, x: number, y: number, z: number): number {
-  let best = -1, bestD = Infinity;
-  for (let i = 0; i < nav.nodes.length; i++) {
-    const n = nav.nodes[i]!;
-    if (n.rot !== undefined || n.passage !== undefined) continue;
-    const dx = keyX(n.cell) + 0.5 - x, dz = keyZ(n.cell) + 0.5 - z, dy = (keyY(n.cell) * 0.8 - y) * 1.5;
-    const d = dx * dx + dz * dz + dy * dy;
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  }
-  return best;
 }

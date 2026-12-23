@@ -5,7 +5,8 @@
 // router's memory.
 
 import { CELL_H, columnIndex, inColumnBounds, key } from '@/core/grid';
-import type { DressingPlan, NavGraph, ShapePlan } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { walksOf, type Walks } from '@/resolve/walks';
 import { createRouter, type Router } from '../people/route';
 import { outdoorRoute, trackOf } from '../people/track';
 import type { Pt } from './walker';
@@ -29,7 +30,7 @@ export function isLand(shape: ShapePlan, x: number, z: number): boolean {
 }
 
 /** The walking graph's node nearest a point on the ground (within `r` columns), or -1. */
-export function nodeNear(nav: NavGraph, shape: ShapePlan, p: P2, r = 4): number {
+export function nodeNear(nav: Walks, shape: ShapePlan, p: P2, r = 4): number {
   const x0 = Math.floor(p.x), z0 = Math.floor(p.z);
   let best = -1, bd = Infinity;
   for (let dz = -r; dz <= r; dz++) {
@@ -67,15 +68,16 @@ export function straight(shape: ShapePlan | null, a: P2, b: P2): Pt[] {
 /** Ways over one town's walking graph. */
 export class Paths {
   private router: Router | null = null;
-  private nav: NavGraph | null = null;
+  private nav: Walks | null = null;
   shape: ShapePlan | null = null;
 
   /** The town changed. */
   sync(shape: ShapePlan, dressing: DressingPlan | null): void {
     this.shape = shape;
-    if (dressing && dressing.nav !== this.nav) {
-      this.nav = dressing.nav;
-      this.router = this.nav.nodes.length ? createRouter(this.nav) : null;
+    const nav = dressing ? walksOf(dressing) : null;
+    if (nav && nav !== this.nav) {
+      this.nav = nav;
+      this.router = nav.size > 0 ? createRouter(nav) : null;
     }
   }
 
@@ -85,7 +87,7 @@ export class Paths {
     const nav = this.nav, router = this.router;
     if (shape && nav && router && Math.hypot(b.x - a.x, b.z - a.z) > 2.5) {
       const from = nodeNear(nav, shape, a), to = nodeNear(nav, shape, b);
-      if (from >= 0 && to >= 0 && from !== to && nav.part[from] === nav.part[to]) {
+      if (from >= 0 && to >= 0 && from !== to && nav.part(from) === nav.part(to)) {
         const t = trackOf(nav, [outdoorRoute(nav, router, from, to, true)], false);
         if (t) {
           const out: Pt[] = [];

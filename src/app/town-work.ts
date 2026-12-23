@@ -4,7 +4,8 @@
 // district's own plan is all it needs. The last few districts' plans are kept: a district's pieces follow its shape.
 
 import type { StructureId } from '@/resolve/plan';
-import { planOf, runDistrict, type DistrictJob, type DistrictResult } from '@/resolve/district-work';
+import { cutResult, type DistrictHead, type DistrictPiece } from '@/resolve/district-pieces';
+import { planOf, runDistrict, type DistrictJob } from '@/resolve/district-work';
 import type { Mat4Like } from '@/core/mat4';
 import type { StyleValue } from '@/core/style';
 import { finishSteps } from '@/gen/api';
@@ -48,9 +49,14 @@ export interface DrawnPieces {
   /** Each piece asked for, in order: null where the district has no such structure. */
   pieces: ({ id: StructureId; hash: number; part: PackedPart; anchors: Record<string, Mat4Like>; ms: number } | null)[];
 }
-export type FromTown = { t: 'district'; r: DistrictResult } | { t: 'pieces'; r: DrawnPieces } | { t: 'failed'; why: string };
+export type FromTown =
+  /** A district worked out: how much there is of it, and then that many pieces of the plan. */
+  | { t: 'district'; r: DistrictHead }
+  | { t: 'plan'; p: DistrictPiece }
+  | { t: 'pieces'; r: DrawnPieces }
+  | { t: 'failed'; why: string };
 
-export function createTownHost(): { handle(msg: ToTown): FromTown | null } {
+export function createTownHost(): { handle(msg: ToTown): FromTown[] } {
   const plans = new Kept<{ job: DistrictJob; plan: ShapePlan }>();
   const kept = (no: number, of: DistrictJob | null): { job: DistrictJob; plan: ShapePlan } => {
     const had = plans.get(no);
@@ -64,10 +70,13 @@ export function createTownHost(): { handle(msg: ToTown): FromTown | null } {
     handle(msg) {
       if (msg.t === 'style') {
         applyStyles(msg.values);
-        return null;
+        return [];
       }
       const { job, plan } = kept(msg.no, msg.of);
-      if (msg.t === 'district') return { t: 'district', r: runDistrict({ ...job, id: msg.id, dress: msg.dress }, plan) };
+      if (msg.t === 'district') {
+        const { head, pieces } = cutResult(runDistrict({ ...job, id: msg.id, dress: msg.dress }, plan));
+        return [{ t: 'district', r: head }, ...pieces.map((p) => ({ t: 'plan', p }) as const)];
+      }
       const gens = allGenerators(), parts = allParts();
       const meshes: (MeshData | null)[] = [];
       const drawn = msg.ids.map((id) => {
@@ -81,7 +90,7 @@ export function createTownHost(): { handle(msg: ToTown): FromTown | null } {
         return { id, hash: s.hash, anchors: out.anchors, ms: performance.now() - t0 };
       });
       const { buffer, parts: packed } = packMeshes(meshes);
-      return { t: 'pieces', r: { id: msg.id, buffer, pieces: drawn.map((d, i) => d && { ...d, part: packed[i]! }) } };
+      return [{ t: 'pieces', r: { id: msg.id, buffer, pieces: drawn.map((d, i) => d && { ...d, part: packed[i]! }) } }];
     },
   };
 }

@@ -59,6 +59,8 @@ export interface MischiefHost {
   edit(edits: readonly Edit[]): void;
   /** Applies edits without an undo step of their own (the town mending itself: undo goes back past the damage). */
   amend(edits: readonly Edit[]): void;
+  /** (Platform 33) Whether these may be written now, or their town is still being worked out (a slice a frame): then they are asked again. */
+  ready?(edits: readonly Edit[]): boolean;
 }
 
 /**
@@ -121,6 +123,8 @@ export class Director {
   /** The stage it was made for (by mischiefOf). */
   stage: LifeStage | null = null;
   private host: MischiefHost | null = null;
+  /** (Platform 33) What will fly off a town about to be shown, worked out a step at a time (the mischief system's; the app runs it). */
+  piecesAhead: ((next: ShapePlan) => Generator<void, void>) | null = null;
   private shape: ShapePlan | null = null;
   private act = false;
   readonly bombs: Bomb[] = [];
@@ -524,6 +528,11 @@ export class Director {
     if (!any) return;
     const edits = this.engine.takeEdits();
     if (edits.length === 0) return;
+    // (Platform 33) Written by `flush`, once their town is worked out.
+    if (this.host?.ready) {
+      this.mending = true;
+      return;
+    }
     // (The engine's edits are all of them: a fire's waiting ones go with the mending, and the gap starts again.)
     this.lastWrite = this.now();
     if (this.act) this.host?.apply(edits);
@@ -547,20 +556,26 @@ export class Director {
   /** The clock `editGap` is measured by, in milliseconds. */
   now: () => number = () => performance.now();
   private lastWrite = -Infinity;
+  /** The mending has edits to write. */
+  private mending = false;
   private writeDue(): boolean {
     return this.editGap <= 0 || this.extra.length > 0 || this.waves.length > 0 || this.now() - this.lastWrite >= this.editGap;
   }
 
   /** The app, once a frame: hands the engine's edits to the game, and closes the act when all is quiet. */
   flush(): void {
-    if (this.holdEdits || !this.writeDue()) return;
+    if (this.holdEdits || !(this.mending || this.writeDue())) return;
     const edits = [...this.engine.takeEdits(), ...this.extra];
+    // (The engine's stay its own until the town holds them: asked for again, they are the same, and what was hit since.)
+    if (edits.length > 0 && this.host?.ready?.(edits) === false) return;
     this.extra = [];
     if (edits.length > 0) {
       this.lastWrite = this.now();
       if (this.act) this.host?.apply(edits);
+      else if (this.mending) this.host?.amend(edits);
       else this.host?.edit(edits);
     }
+    this.mending = false;
     if (this.act && !this.busy && edits.length === 0) {
       // Wait a couple of frames so the last edits have come back through sync.
       if (++this.quietFrames > 2) {
@@ -597,6 +612,7 @@ export class Director {
     this.threats = [];
     this.extra = [];
     this.waves = [];
+    this.mending = false;
     this.engine.cancel();
     this.mendOwed.clear();
     this.mendFrom = -1;

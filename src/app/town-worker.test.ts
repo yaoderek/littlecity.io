@@ -2,9 +2,10 @@
 // here, every message copied on its way in and out as a worker's is.
 import { afterEach, expect, test } from 'vitest';
 import '@/life/lights/towns/grow';
-import { setMapSize } from '@/core/grid';
+import { setMapSize, SIZE_X } from '@/core/grid';
 import { allGenerators, allParts } from '@/gen/discover';
 import { VertexPool } from '@/render/pool';
+import { districtJob, runDistrict } from '@/resolve/district-work';
 import { createDistrictResolver, setDressFocus } from '@/resolve/districts';
 import type { Structure } from '@/resolve/plan';
 import { generateEmpireWorld } from '@/world/big/empire-world';
@@ -18,20 +19,20 @@ afterEach(() => {
 });
 
 /** A worker here: a message in is answered at the next `run`. */
-function hostPort(): TownPort & { run(): void; posts: number; kept: number } {
+function hostPort(): TownPort & { run(): void; posts: number; kept: number; read: number } {
   const host = createTownHost();
   const queue: (() => void)[] = [];
   let answer: (read: () => FromTown) => void = () => {};
   const p = {
     posts: 0,
     kept: 0,
+    read: 0,
     post(m: Parameters<TownPort['post']>[0]) {
       p.posts++;
       if (m.t !== 'style' && m.of === null) p.kept++;
       const copy = structuredClone(m);
       queue.push(() => {
-        const r = host.handle(copy);
-        if (r) answer(() => structuredClone(r));
+        for (const r of host.handle(copy)) answer(() => (p.read++, structuredClone(r)));
       });
     },
     onAnswer(fn: typeof answer) {
@@ -164,4 +165,33 @@ test('a worker that has worked and rests is changed for a fresh one, and draws o
   expect(ports.length).toBe(2);
   draw(houses.slice(16, 19));
   expect(ports[1]!.posts).toBeGreaterThan(0);
+});
+
+test('a district’s plan is read a piece at a time, and one nobody wants any more is not read at all', () => {
+  const w = generateEmpireWorld(1, { landing: 1 });
+  setDressFocus(null);
+  const r = createDistrictResolver(w.terrain);
+  const shape = r.update(w.world);
+  const port = hostPort();
+  const town = createTownWorker((id) => r.districtOf!(id), () => port)!;
+  const big = [...shape.structures.values()].map((s) => r.districtOf!(s.id)!).reduce((a, b) => (b.world.blocks.size > a.world.blocks.size ? b : a));
+  const all = (): boolean => true, one = (): boolean => false;
+  town.districts.post(1, true, big, {});
+  town.districts.post(2, false, big, {});
+  expect(town.districts.free()).toBe(0);
+  expect(town.districts.take(all, all)).toBe(null);
+  port.run();
+  // One piece a call, for the first, which is the page's own dressing.
+  let calls = 1, got = town.districts.take(all, one);
+  for (; !got; calls++) got = town.districts.take(all, one);
+  expect(calls).toBeGreaterThan(1);
+  expect(port.read).toBe(calls + 2);
+  const mine = runDistrict(districtJob(1, true, SIZE_X, big, {}));
+  expect([got.id, got.hash, got.dressing!.hash]).toEqual([1, mine.hash, mine.dressing!.hash]);
+  expect(town.districts.free()).toBe(1);
+  // The second is not wanted: gone at once.
+  const read = port.read;
+  expect(town.districts.take(() => false, all)).toBe(null);
+  expect(port.read).toBe(read);
+  expect(town.districts.free()).toBe(2);
 });

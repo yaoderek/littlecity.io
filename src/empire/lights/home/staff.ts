@@ -6,7 +6,8 @@
 // no walks are found.)
 
 import type { CellKey } from '@/core/grid';
-import type { NavGraph, Structure } from '@/resolve/plan';
+import type { Structure } from '@/resolve/plan';
+import type { Walks } from '@/resolve/walks';
 import { householdOf } from '@/rules/life/people.lib';
 
 /** A home of the town on clear land: its door, and how many it holds. */
@@ -17,15 +18,14 @@ export interface Home {
 }
 
 /** The homes, in the order they were built, with their doors (the main door's node, else the first cell). */
-export function homesFor(houses: readonly Structure[], nav: NavGraph | null): Home[] {
+export function homesFor(houses: readonly Structure[], nav: Walks | null): Home[] {
   return [...houses]
     .sort((a, b) => a.id - b.id)
     .map((h) => {
       let door: CellKey = h.cells[0]!;
       if (nav) {
-        const doors = nav.doorsOf.get(h.id) ?? [];
-        const main = doors.map((i) => nav.doors[i]!).find((d) => d.node >= 0 && d.main) ?? doors.map((i) => nav.doors[i]!).find((d) => d.node >= 0);
-        if (main) door = nav.nodes[main.node]!.cell;
+        const main = nav.usable(h.id)[0];
+        if (main) door = nav.node(main.node).cell;
       }
       return { id: h.id, door, cap: householdOf(h) };
     });

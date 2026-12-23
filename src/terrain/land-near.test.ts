@@ -11,7 +11,7 @@ import { MAT } from '@/core/world';
 import { deriveTerrain, deriveWays, LAND_MAX, MAT_POND } from './land';
 import { MAT_RIVER } from './terrain2';
 import { generateTerrain } from './terrain';
-import { distanceFrom } from './noise';
+import { components, componentsSteps, distanceFrom } from './noise';
 
 afterAll(() => setMapSize(48));
 
@@ -224,4 +224,17 @@ describe('the quick island after a dab is the whole one', () => {
       expect(differ).toEqual([]);
     }
   });
+});
+
+test('(Platform 33) the map’s parts found a few columns at a time are those found at once', () => {
+  setMapSize(48);
+  const t = generateTerrain(5);
+  for (const wet of [true, false]) {
+    const inSet = (i: number): boolean => (t.height[i] === 0) === wet;
+    const steps = componentsSteps(inSet, 7);
+    let r = steps.next(), n = 0;
+    for (; !r.done; r = steps.next()) n++;
+    expect(r.value).toEqual(components(inSet));
+    expect(n).toBeGreaterThan(300);
+  }
 });

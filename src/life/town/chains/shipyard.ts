@@ -464,9 +464,9 @@ export function shipyardChain(): ShipyardChain {
     const nav = board.nav!;
     // The node of the cell they are in (the track's sample may still name the last one at a cell's edge).
     let node = pt.node;
-    const there = nav.nodeAt.get(key(Math.floor(pt.x), keyY(nav.nodes[node]!.cell), Math.floor(pt.z)));
+    const there = nav.nodeAt.get(key(Math.floor(pt.x), keyY(nav.node(node).cell), Math.floor(pt.z)));
     if (there !== undefined) node = there;
-    const cell = nav.nodes[node]!.cell;
+    const cell = nav.node(node).cell;
     p.node = node;
     p.cell = cell;
     p.x = Math.max(keyX(cell) + 0.005, Math.min(keyX(cell) + 0.995, pt.x));
@@ -535,7 +535,7 @@ export function shipyardChain(): ShipyardChain {
       bm.s = -1;
       trackAt(bm.track, gap, pt2);
       const plan = board.plans.get(a)!;
-      const end = board.stepAt(board.nav!.nodes[pt2.node]!.cell, { spot: { x: pt2.x, z: pt2.z }, face: Math.atan2(pt2.dx, pt2.dz), pose: 'stand', linger: 1e6, load: 'beam', tag: 'shipyard:beam-end' });
+      const end = board.stepAt(board.nav!.node(pt2.node).cell, { spot: { x: pt2.x, z: pt2.z }, face: Math.atan2(pt2.dx, pt2.dz), pose: 'stand', linger: 1e6, load: 'beam', tag: 'shipyard:beam-end' });
       plan.steps.splice(plan.at, 0, end);
       a.timer = Math.min(a.timer, 0.2);
       if (board.stage) bm.h = board.stage.spawnMesh(beamMesh(beamLen(y)), HIDDEN);
@@ -580,7 +580,7 @@ export function shipyardChain(): ShipyardChain {
     if (!nav) return [];
     const out: { cell: CellKey; spot: { x: number; z: number }; face: number; rank: number }[] = [];
     const g = y.geo;
-    const usable = (c: CellKey): boolean => nav.nodeAt.has(c) && !nav.nodes[nav.nodeAt.get(c)!]!.clutter;
+    const usable = (c: CellKey): boolean => nav.nodeAt.has(c) && !nav.node(nav.nodeAt.get(c)!).clutter;
     for (let i = 0; i < g.n; i++) {
       for (const [col, side] of [[g.left, 1], [g.right, -1]] as const) {
         if (!usable(col[i]!)) continue;

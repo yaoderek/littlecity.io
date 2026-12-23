@@ -148,9 +148,9 @@ export class RaidGold {
       }
     }
     if (hall === null) return null;
-    const door = (nav.doorsOf.get(hall) ?? []).map((i) => nav.doors[i]!).find((d) => d.node >= 0 && !d.hatch);
+    const door = nav.doorsOf(hall).find((d) => d.node >= 0 && !d.hatch);
     if (!door) return null;
-    const cell = nav.nodes[door.node]!.cell;
+    const cell = nav.node(door.node).cell;
     const kick = board.stepAt(cell, { pose: 'kick', linger: 0.7, brisk: true, tag: 'raid:kick' });
     const inside = board.stepIn(hall, { cell, pose: 'stand', linger: 2.2, tag: 'raid:treasury', done: (q) => {
       const n = e.raid.take(null);

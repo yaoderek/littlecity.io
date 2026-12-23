@@ -103,6 +103,14 @@ export class VertexPool {
    * was in its slot's own space, for a view that asks (`changes` set to a list); null: nobody asks.
    */
   changes: Change[] | null = null;
+  /**
+   * (Platform 33) Retired ranges are given to the next entry that fits (the view asks it of a big world's movers): what is
+   * thrown up by every shot and gone a second later no longer runs the arrays full, to be squeezed or grown (3 to 14 ms of
+   * the frame it fell in). An entry's place among the others is then no longer the order they came in.
+   */
+  reuse = false;
+  /** With `reuse`: the retired ranges in order, none touching another. */
+  private holes: Span[] = [];
   /** (Platform 33) Told when something is put here: a pool that held nothing is looked at again (render/index.ts). */
   woke: (() => void) | null = null;
   /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
@@ -165,14 +173,51 @@ export class VertexPool {
       this.order = null;
       this.flatIs = false;
     }
+    const hole = this.takeHole(n);
+    if (hole >= 0) return [hole, keepSlot];
     this.reserve(n);
     return [this.count, keepSlot];
   }
 
-  /** Notes an entry whose `n` vertices are in place at `offset` (the end), `mist` of them the overlay pass's. */
+  /** A retired range for `n` vertices: the smallest that holds them, or −1. */
+  private takeHole(n: number): number {
+    let best = -1, room = Infinity;
+    for (let i = 0; n > 0 && i < this.holes.length; i++) {
+      const size = this.holes[i]![1] - this.holes[i]![0];
+      if (size < n || size >= room) continue;
+      best = i;
+      room = size;
+    }
+    if (best < 0) return -1;
+    const h = this.holes[best]!, at = h[0];
+    h[0] += n;
+    if (h[0] === h[1]) this.holes.splice(best, 1);
+    return at;
+  }
+  private addHole(start: number, end: number): void {
+    const holes = this.holes;
+    let i = holes.length;
+    while (i > 0 && holes[i - 1]![0] > start) i--;
+    const left = i > 0 && holes[i - 1]![1] === start ? holes[i - 1]! : null, right = i < holes.length && holes[i]![0] === end ? holes[i]! : null;
+    if (left && right) {
+      left[1] = right[1];
+      holes.splice(i, 1);
+    } else if (left) left[1] = end;
+    else if (right) right[0] = start;
+    else holes.splice(i, 0, [start, end]);
+    // (At the arrays' end: the end moves back.)
+    const last = holes.at(-1)!;
+    if (last[1] !== this.count) return;
+    holes.pop();
+    this.count = last[0];
+    this.garbage -= last[1] - last[0];
+  }
+
+  /** Notes an entry whose `n` vertices are in place at `offset` (the end, or a retired range), `mist` of them the overlay pass's. */
   protected enter(key: string, hash: number, offset: number, n: number, slot: number, mist: number, min: Triple, max: Triple): PoolEntry {
     const beams = mist > 0, solid = mist < n;
-    this.count += n;
+    if (offset === this.count) this.count += n;
+    else this.garbage -= n;
     const entry: PoolEntry = { key, hash, offset, count: n, slot, beams, solid, x: 0, y: 0, z: 0, r: 0 };
     this.entries.set(key, entry);
     this.order = null;
@@ -284,6 +329,7 @@ export class VertexPool {
   compact(): void {
     if (this.garbage === 0) return;
     this.flatIs = false;
+    this.holes = [];
     const live = [...this.entries.values()].sort((a, b) => a.offset - b.offset);
     let at = 0;
     /** (Platform 23) The first vertex that moved: what lies before it is as it was, on the card too. */
@@ -371,6 +417,7 @@ export class VertexPool {
     this.order = null;
     this.flatIs = false;
     this.slotted = 0;
+    this.holes = [];
     this.count = 0;
     this.garbage = 0;
     this.beamEntries = 0;
@@ -477,6 +524,7 @@ export class VertexPool {
     this.slot = slot;
     this.count = at;
     this.garbage = 0;
+    this.holes = [];
     this.capacity = at;
     this.generation++;
     // (Platform 25) Moved on the card as compaction is (nothing moved: cut there); else sent whole, as before.
@@ -510,6 +558,7 @@ export class VertexPool {
       this.position.fill(0, e.offset * 3, (e.offset + e.count) * 3);
       this.mark(this.dirty, e.offset, e.offset + e.count);
       this.garbage += e.count;
+      if (this.reuse) this.addHole(e.offset, e.offset + e.count);
     }
     if (e.beams) this.beamEntries--;
     if (e.solid) this.solidEntries--;
@@ -525,7 +574,8 @@ export class VertexPool {
       this.maybeCompact();
       return;
     }
-    this.compact();
+    // (Little to be had by squeezing: grown at once.)
+    if (!this.reuse || this.garbage > this.count * 0.25) this.compact();
     if (this.count + n <= this.capacity) return;
     const capacity = Math.max(MIN_CAPACITY, Math.ceil((this.count + n) * 1.5));
     const grow = <T extends Float32Array | Int8Array | Uint8Array | Uint16Array>(old: T, size: number): T => {

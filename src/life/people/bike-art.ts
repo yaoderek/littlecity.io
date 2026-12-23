@@ -24,9 +24,9 @@ import { BIKE } from '@/style/people';
 import type { Bike, Bikes } from './bikes';
 import type { Person } from './crowd';
 import { nodeCentre, nodeHeight } from './walk';
-import type { NavGraph } from '@/resolve/plan';
 import { restingMesh, type Load } from '@/parts/people/loads';
 import { inBasket } from './bikes';
+import type { Walks } from '@/resolve/walks';
 
 /** Seconds a bike takes to slide to a new place. */
 const BLEND = 0.4;
@@ -117,7 +117,7 @@ const lerpAngle = (a: number, b: number, k: number): number => {
 
 export interface BikeArt {
   /** Draws every bike (call each drawing, before the people: it sets the riders' crank and lean). */
-  draw(bikes: Bikes, nav: NavGraph | null, seconds: number, low: boolean, fresh: boolean): void;
+  draw(bikes: Bikes, nav: Walks | null, seconds: number, low: boolean, fresh: boolean): void;
   dispose(): void;
 }
 
@@ -144,9 +144,9 @@ export function createBikeArt(stage: LifeStage): BikeArt {
     return { x: f[0]! * x + f[8]! * at.z + f[12]!, y: f[13]!, z: f[2]! * x + f[10]! * at.z + f[14]!, yaw: yaw + Math.PI / 2, roll: -LEAN };
   };
   /** Where a bike at rest is drawn. */
-  const restPose = (b: Bike, nav: NavGraph | null): BikePose | null => {
+  const restPose = (b: Bike, nav: Walks | null): BikePose | null => {
     const r = b.rest;
-    if (!r || !nav || b.node < 0 || b.node >= nav.nodes.length) return r && (r.kind === 'stand' || r.kind === 'lying') ? { x: r.x, y: b.y, z: r.z, yaw: r.heading, roll: 0 } : null;
+    if (!r || !nav || !nav.has(b.node)) return r && (r.kind === 'stand' || r.kind === 'lying') ? { x: r.x, y: b.y, z: r.z, yaw: r.heading, roll: 0 } : null;
     const y = nodeHeight(nav, b.node);
     if (r.kind === 'door') return byDoor(r.door.socket, r.side, r.steps) ?? { x: b.x, y, z: b.z, yaw: 0, roll: -LEAN };
     if (r.kind === 'stand') return { x: r.x, y, z: r.z, yaw: r.heading, roll: 0.05 };

@@ -28,8 +28,12 @@ export interface StagedResolver {
   poll(): { shape: ShapePlan; dressing: DressingPlan } | null;
   /** A what-if shape for the ghost preview. Does not disturb update/poll. */
   preview(world: World): ShapePlan;
-  /** (Platform 33) The same, a step at a time (a big world's: ./districts.ts). Left unfinished, it has changed nothing. */
-  previewSteps?(world: World): Generator<void, ShapePlan>;
+  /**
+   * (Platform 33) The same, a step at a time (a big world's: ./districts.ts). Left unfinished, it has changed nothing.
+   * `coming`: not the pointer's what-if but a world about to be handed to `update` (or one with the same pieces): what is
+   * worked out is kept for it, whatever the pointer looks at meanwhile.
+   */
+  previewSteps?(world: World, coming?: boolean): Generator<void, ShapePlan>;
   /** The latest shape passed back from update(), or null before the first. */
   readonly shape: ShapePlan | null;
   /** (Platform 33) A big world's: the district a structure of that shape stands in (./districts.ts). */
