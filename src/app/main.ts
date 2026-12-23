@@ -373,6 +373,19 @@ if (lightsBoot && mineNow) {
 /** (Platform 31) Life's sync after an edit, a few systems a frame (Empire). */
 let editLife: Generator<number, void> | null = null;
 /**
+ * (Platform 14b) Empire: a dressing that only came of her sailing near (districts dressed or let go), handed on
+ * a part a frame: the view first, then life a few systems a frame (`life`, null once done), then the rules
+ * and the interface. No other dressing is worked out meanwhile, unless an edit has been made since.
+ */
+let afterHand: {
+  ready: { shape: ShapePlan; dressing: DressingPlan };
+  life: Generator<number, void> | null;
+  /** Her boats were always there (Platform 14): a dressing that came of her sailing near. */
+  settled: boolean;
+  /** The rules and the interface are told too (not for life following the view). */
+  tell: boolean;
+} | null = null;
+/**
  * (Platform 33) A newer town to follow: what was still following the last one is left where it is. Life's systems each
  * know the town they were last told of (src/life/runtime.ts), so nobody misses what came between. Only districts she
  * came near (settled: they were always there) are told of to the end first, as such: nothing in them has just been built.
@@ -1295,19 +1308,6 @@ let syncedAt: readonly number[] = [0, 0, 0];
 const costs: [number, number][] = [];
 /** Empire: a dressing worked out in the last frame, handed on in this one, and what working it out took (ms). */
 let held: { ready: { shape: ShapePlan; dressing: DressingPlan }; ms: number } | null = null;
-/**
- * (Platform 14b) Empire: a dressing that only came of her sailing near (districts dressed or let go), handed on
- * a part a frame: the view first, then life a few systems a frame (`life`, null once done), then the rules
- * and the interface. No other dressing is worked out meanwhile, unless an edit has been made since.
- */
-let afterHand: {
-  ready: { shape: ShapePlan; dressing: DressingPlan };
-  life: Generator<number, void> | null;
-  /** Her boats were always there (Platform 14): a dressing that came of her sailing near. */
-  settled: boolean;
-  /** The rules and the interface are told too (not for life following the view). */
-  tell: boolean;
-} | null = null;
 /** (Platform 14b) Milliseconds a frame for life's share of a dressing handed on a part a frame. */
 const LIFE_SLICE_MS = 5;
 /** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
