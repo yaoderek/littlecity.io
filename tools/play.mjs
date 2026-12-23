@@ -21,7 +21,9 @@
 //        [--quality n] [--profile dir] [--shots dir] [--out file.json]
 //   (--native: the window as it is on this screen, at its own pixel ratio. --headless: the same Chrome with no
 //   window: a clock of 60 a second whatever the screen. --rounds: the sessions again and again on the same page.
-//   --quality: pins the level, the governor off.)
+//   --quality: pins the level, the governor off. --cold: every shader new to this Mac, as after a publish that changed
+//   them, and when each is first drawn. --keep dir: the browser's
+//   own folder, kept from run to run, as a player who was here before has it. --start: how the page opened too: its marks, its slow frames, what it drew first.)
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -55,7 +57,7 @@ await new Promise((resolve, reject) => {
 
 /** In the page, before the game: every animation frame's start, JS and parts; long inputs; the governor's level. */
 function install() {
-  const rec = (window.__play = { on: false, done: 0, frames: [], events: [], cur: null, lags: [], drag: null, marks: [], built: [] });
+  const rec = (window.__play = { on: false, done: 0, frames: [], events: [], cur: null, lags: [], slow: [], drag: null, marks: [], built: [] });
   const raf = window.requestAnimationFrame.bind(window), now = () => performance.now();
   let queue = [], asked = false, last = 0;
   const run = (t) => {
@@ -68,6 +70,7 @@ function install() {
     for (const [id, cb] of mine) if (id) cb(t);
     f.js = now() - t0;
     rec.done++;
+    if (!rec.on && f.gap > 34) rec.slow.push([t, f.gap, f.js]);
     if (rec.on) {
       f.level = window.__lc?.quality?.()?.level ?? 0;
       rec.frames.push(f);
@@ -98,6 +101,64 @@ function install() {
   new PerformanceObserver((l) => {
     if (rec.on) for (const e of l.getEntries()) rec.events.push({ name: e.name, at: e.startTime, wait: e.processingStart - e.startTime, work: e.processingEnd - e.processingStart, shown: e.duration });
   }).observe({ type: 'event', durationThreshold: 16, buffered: false });
+}
+
+/**
+ * --cold: every shader as this Mac has never seen it (a number of this run's own in each), so neither Chrome's cache nor
+ * the system's has it: the first visit after a publish that changed the shaders. And which program is first linked and
+ * first drawn when.
+ */
+function coldShaders(salt) {
+  const P = window.WebGL2RenderingContext.prototype, rec = window.__play, names = new WeakMap(), of = new WeakMap(), first = (rec.programs = []);
+  const source = P.shaderSource, attach = P.attachShader, use = P.useProgram, bind = P.bindFramebuffer, on = P.enable, off = P.disable;
+  P.shaderSource = function (sh, src) {
+    // (Its name, or what tells it from the others: its length, its defines and its own uniforms' last names.)
+    const defs = [...src.matchAll(/#define (\w+)/g)].map((m) => m[1]).filter((d) => !/^(varying|attribute|texture|SHADER_|gl_|in$|out$)/.test(d));
+    names.set(sh, `${src.length} [${defs.slice(0, 6).join(' ')}] ${[...src.matchAll(/uniform \w+ (\w+)/g)].map((m) => m[1]).slice(-4).join(' ')}`);
+    const frag = /gl_FragCoord|pc_fragColor|layout\s*\(\s*location\s*=\s*0\s*\)\s*out|out (highp |mediump )?vec4/.test(src) && !/gl_Position/.test(src);
+    const at = src.search(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/);
+    if (at < 0) return source.call(this, sh, src);
+    const open = src.indexOf('{', at) + 1;
+    const line = frag ? `\nif (gl_FragCoord.x < -${salt.toFixed(3)}) discard;\n` : `\ngl_Position = vec4(${salt.toFixed(3)});\n`;
+    return source.call(this, sh, src.slice(0, open) + line + src.slice(open));
+  };
+  P.attachShader = function (p, sh) {
+    of.set(p, `${of.get(p) ?? ''} / ${names.get(sh)}`);
+    return attach.call(this, p, sh);
+  };
+  let program = null, target = null, blend = false;
+  const seen = new WeakMap();
+  P.useProgram = function (p) {
+    program = p;
+    return use.call(this, p);
+  };
+  P.bindFramebuffer = function (t, f) {
+    target = f;
+    return bind.call(this, t, f);
+  };
+  P.enable = function (c) {
+    if (c === this.BLEND) blend = true;
+    return on.call(this, c);
+  };
+  P.disable = function (c) {
+    if (c === this.BLEND) blend = false;
+    return off.call(this, c);
+  };
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) {
+    const draw = P[k];
+    P[k] = function (...a) {
+      if (program) {
+        let m = seen.get(program);
+        if (!m) seen.set(program, (m = new Set()));
+        const key = `${blend ? 'blend' : 'solid'} ${a[0]}`;
+        if (!m.has(key)) {
+          m.add(key);
+          first.push([performance.now(), of.get(program) ?? '?', key, target ? 'target' : 'page']);
+        }
+      }
+      return draw.apply(this, a);
+    };
+  }
 }
 
 /** In the page, after it: what the hands need to know (where there is room, where a cell is on the screen). */
@@ -497,9 +558,10 @@ const top = (o, n) => Object.entries(o ?? {}).sort((a, b) => b[1] - a[1]).slice(
 
 // (Chrome's Energy Saver holds every page to 30 frames a second once the battery is at 20 percent: off here, unless
 // --saver asks for it as a player on a low battery has it. 0 off, 1 below the threshold, 2 on battery.)
-const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-play-'));
+const profileDir = flags.keep ? path.resolve(String(flags.keep)) : fs.mkdtempSync(path.join(os.tmpdir(), 'lc-play-'));
+fs.mkdirSync(profileDir, { recursive: true });
 fs.writeFileSync(path.join(profileDir, 'Local State'), JSON.stringify({ performance_tuning: { battery_saver_mode: { state: flags.saver ? 2 : 0 } } }));
-process.on('exit', () => fs.rmSync(profileDir, { recursive: true, force: true }));
+if (!flags.keep) process.on('exit', () => fs.rmSync(profileDir, { recursive: true, force: true }));
 const launch = (view) => chromium.launchPersistentContext(profileDir, {
   ...view,
   channel: 'chrome',
@@ -512,12 +574,23 @@ for (const name of wanted) {
   if (!s) throw new Error(`no session ${name} (${Object.keys(SESSIONS).join(', ')})`);
   const ctx = await launch(native ? { viewport: null } : { viewport: { width: W, height: H }, deviceScaleFactor: dpr });
   await ctx.addInitScript(install);
+  if (flags.cold) await ctx.addInitScript(coldShaders, 1000 + Math.random() * 9000);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log(`  page error: ${String(e).slice(0, 200)}`));
   await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&${s.q}${flags.quality !== undefined ? `&quality=${flags.quality}` : ''}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__play.done > 0 && window.__lc?.view, null, { timeout: 60000, polling: 100 });
+  if (flags.start) await wait(8000);
   if (native) [W, H] = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
   await page.evaluate(hands);
+  const started = await page.evaluate(() => {
+    const p = window.__play;
+    return { programs: [...(p.programs ?? [])], marks: performance.getEntriesByType('mark').map((m) => [m.name, m.startTime]), slow: [...p.slow] };
+  });
+  if (flags.start) {
+    console.log(`\n[${label}] ${name}, from the page's opening: ${started.marks.map(([n, t]) => `${n} ${(t / 1000).toFixed(2)}`).join(', ')}`);
+    console.log(`    frames over 34 ms (at, gap, js): ${started.slow.map(([t, g, j]) => `${(t / 1000).toFixed(2)} s ${g.toFixed(0)}/${j.toFixed(0)}`).join(', ')}`);
+    for (const [at, prog, how, where] of started.programs) console.log(`    first drawn at ${(at / 1000).toFixed(2)} s: ${prog}, ${how}, ${where}`);
+  }
   const note = await s.before(page);
   const cdp = await ctx.newCDPSession(page);
   const m = driver(page, cdp);
@@ -539,7 +612,7 @@ for (const name of wanted) {
       const p = window.__play;
       p.on = false;
       const g = window.__lc.view.stats?.();
-      return { frames: p.frames, events: p.events, lags: p.lags, marks: p.marks, built: p.built, heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
+      return { frames: p.frames, events: p.events, lags: p.lags, marks: p.marks, built: p.built, programs: p.programs ?? [], heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
     });
     const trace = await stop();
     if (flags.profile) {
@@ -581,5 +654,6 @@ function report(name, r, note, got, trace) {
   for (const f of fr) if (levels.at(-1)?.[1] !== f.level) levels.push([((f.at - fr[0].at) / 1000).toFixed(1), f.level]);
   console.log(`  sharpness level: ${levels.map(([t, l]) => `${l} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
   for (const f of [...fr].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.worst ?? 8))) console.log(`    ${f1(f.gap)} ms at ${((f.at - fr[0].at) / 1000).toFixed(1)} s (${phase(f.at)}), js ${f1(f.js)}: ${top(f.parts, 4)} | ${top(f.sys, 4)}`);
+  for (const [at, prog, how, where] of got.programs) if (at > got.marks[0][0]) console.log(`    first drawn at ${((at - fr[0].at) / 1000).toFixed(2)} s (${phase(at)}): ${prog}, ${how}, ${where}`);
   out.push({ label, name, round: r, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events });
 }

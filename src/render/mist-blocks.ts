@@ -12,6 +12,8 @@ export interface MistBlocks {
   draw(eye: boolean): void;
   /** Its shaders for one of the two views, built ahead. */
   compile(eye: boolean): Promise<unknown>;
+  /** (Platform 33) Its passes for one of the two views, to be drawn once ahead of their time (./first-draws.ts). */
+  passes(eye: boolean): { scene: THREE.Scene; target: THREE.WebGLRenderTarget }[];
   dispose(): void;
 }
 
@@ -52,6 +54,10 @@ export function createMistBlocks(renderer: THREE.WebGLRenderer, o: { vertex: str
       renderer.setRenderTarget(easy);
       renderer.render(scenes.cells, camera);
     },
+    passes: (eye) => [
+      { scene: eye ? scenes.eyed : scenes.above, target: cloud },
+      { scene: scenes.cells, target: easy },
+    ],
     compile(eye) {
       return Promise.all([renderer.compileAsync(eye ? scenes.eyed : scenes.above, camera), renderer.compileAsync(scenes.cells, camera)]);
     },
