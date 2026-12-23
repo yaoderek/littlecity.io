@@ -1031,6 +1031,33 @@
       ]
     },
     {
+      "id": "h19",
+      "area": "Start & economy",
+      "ref": "Home 19",
+      "state": "building",
+      "title": "The furnace, and a Factory",
+      "what": "The brickworks becomes one 1×2 furnace that costs gold. A big Factory to buy as well.",
+      "updated": "2026-12-23T02:33:36.000Z"
+    },
+    {
+      "id": "lk06",
+      "area": "Look",
+      "ref": "Look 06",
+      "state": "building",
+      "title": "Towers break like real towers",
+      "what": "Heavy blocks and falling tops, not sharp shards.",
+      "updated": "2026-12-23T02:33:36.000Z"
+    },
+    {
+      "id": "f27",
+      "area": "Enemies & fights",
+      "ref": "Fighting 27",
+      "state": "building",
+      "title": "Pirates to be afraid of",
+      "what": "They hunt you, lance your ship and haul it in. As strong as your fleet, and a bit more. Beat them for a harpoon of your own.",
+      "updated": "2026-12-23T02:33:36.000Z"
+    },
+    {
       "id": "p33",
       "area": "Performance",
       "ref": "Platform 33",
