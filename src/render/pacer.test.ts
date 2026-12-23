@@ -172,4 +172,67 @@ describe('an even beat on a fast screen', () => {
     play(p, { seconds: 6, refresh: 6.94, card: card(12), work: () => 4, from: 2e6 });
     expect(p.on).toBe(true);
   });
+
+  /** Refreshes of a 120 Hz screen as a browser tells them, `off(i)` ms from when they were; a frame drawn at `p`'s pace is `late(n)` or not. */
+  const told = (p: Pacer, o: { seconds: number; from: number; off: (i: number) => number; card: number; late?: (n: number) => boolean }): { gaps: number[]; changes: number[] } => {
+    const gaps: number[] = [], changes: number[] = [];
+    let last = NaN, skip = 0, n = 0;
+    for (let i = 1; (i * 1000) / 120 < o.seconds * 1000; i++) {
+      if (skip-- > 0) continue;
+      const now = o.from + (i * 1000) / 120 + o.off(i);
+      if (!p.beat(now)) continue;
+      const to = p.drawn(5, false, true);
+      if (to !== null) changes.push(to);
+      if (last === last) gaps.push(now - last);
+      last = now;
+      p.card(o.card);
+      skip = o.late?.(n++) ? 2 : 0;
+    }
+    return { gaps, changes };
+  };
+  /** A number from -1 to 1 that looks like chance and is the same every run. */
+  const chance = (i: number): number => ((Math.sin(i * 12.9898) * 43758.5453) % 1);
+
+  it('reads the screen by many refreshes, however unevenly the browser tells them', () => {
+    const { p } = at(1, 2560, 1440, 1);
+    told(p, { seconds: 4, from: 0, off: (i) => 1.6 * chance(i), card: 12, late: (n) => p.every === 1 && n % 2 === 0 });
+    expect(p.every).toBe(2);
+    told(p, { seconds: 10, from: 5e5, off: (i) => 1.6 * chance(i), card: 12 });
+    expect(p.refresh).toBeCloseTo(8.33, 1);
+    expect(p.every).toBe(2);
+    // One early and one late by turns (5 and 11.6 ms), for as long as it likes: the same screen, the same pace.
+    const { gaps } = told(p, { seconds: 20, from: 1e6, off: (i) => (i % 2 ? 1.65 : -1.65), card: 12 });
+    expect(p.refresh).toBeCloseTo(8.33, 1);
+    expect(p.every).toBe(2);
+    expect(gaps.filter((g) => g > 20)).toEqual([]);
+  });
+
+  it('a first reading that was wrong is soon put right', () => {
+    const { p } = at(1, 2560, 1440, 1);
+    let now = 0;
+    for (let i = 0; i < 62; i++) p.beat((now += i % 2 ? 5 : 11.6));
+    told(p, { seconds: 3, from: now, off: (i) => 1.6 * chance(i), card: 12 });
+    expect(p.refresh).toBeCloseTo(8.33, 1);
+  });
+
+  it('a few late frames while the card has time to spare: the sharpness stays', () => {
+    const { p } = at(1, 2560, 1440, 1);
+    told(p, { seconds: 4, from: 0, off: () => 0, card: 12, late: (n) => p.every === 1 && n % 2 === 0 });
+    expect([p.every, p.level]).toEqual([2, 1]);
+    const few = told(p, { seconds: 12, from: 1e6, off: () => 0, card: 11.5, late: (n) => n % 20 === 0 });
+    expect(few.gaps.filter((g) => g > 20).length).toBeGreaterThan(20);
+    expect(few.changes).toEqual([]);
+    // The same few, and the card's clock full: it is the card's, one sharp step down.
+    const full = told(p, { seconds: 6, from: 2e6, off: () => 0, card: 17, late: (n) => n % 20 === 0 });
+    expect(full.changes.length).toBeGreaterThan(0);
+    expect(qualityLevels(1, true)[p.level]!.halfInk).toBe(false);
+  });
+
+  it('from a 144 Hz screen to a 120 Hz one', () => {
+    const { p, card } = at(1, 2560, 1440, 1);
+    play(p, { seconds: 6, refresh: 6.94, card: card(12), work: () => 4 });
+    expect(p.refresh).toBeCloseTo(6.94, 1);
+    play(p, { seconds: 12, refresh: 8.33, card: card(12), work: () => 4, from: 1e6 });
+    expect(p.refresh).toBeCloseTo(8.33, 1);
+  });
 });

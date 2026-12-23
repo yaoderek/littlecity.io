@@ -414,3 +414,29 @@ describe('a phone in the Empire (Look 04)', () => {
     expect(g.level).toBe(top);
   });
 });
+
+describe('where the card tells its time (Platform 33)', () => {
+  /** Two minutes of frames of `gap(level)` ms, the card's time `card(level)`: the levels gone to. */
+  const levelsGone = (gap: (level: number, n: number) => number, card: (level: number) => number): number[] => {
+    const levels = qualityLevels(1, true), gone: number[] = [];
+    const g = createGovernor(levels.length, 1, (i) => softLevel(levels[i]));
+    for (let t = 0, n = 0; t < 120_000; n++) {
+      const ms = gap(g.level, n), to = g.frame(ms, true, false, 0, false, card(g.level));
+      t += ms;
+      if (to !== null) gone.push(to);
+    }
+    return gone;
+  };
+
+  test("a page too busy for 60 a second, or late one frame in six: not the card's, and the picture is left alone", () => {
+    expect(levelsGone(() => 28, () => 9)).toEqual([]);
+    expect(levelsGone((_, n) => (n % 6 ? 16.7 : 33.4), () => 9)).toEqual([]);
+    // (Not told: as ever.)
+    expect(levelsGone(() => 28, () => 0).length).toBeGreaterThan(0);
+  });
+
+  test('a card that takes most of the frame: down, as ever', () => {
+    expect(levelsGone((l) => 32 - 5 * l, (l) => 31 - 5 * l)[0]).toBe(2);
+    expect(levelsGone((l, n) => (l > 2 || n % 6 ? 16.7 : 33.4), () => 15)[0]).toBe(2);
+  });
+});

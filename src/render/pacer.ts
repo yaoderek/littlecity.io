@@ -29,6 +29,12 @@ export const PACER = {
   /** This share of frames late for the card: too much is drawn. A second window of it is waited for, unless it is over the second share. */
   late: 0.03,
   plain: 0.2,
+  /**
+   * The card's clock only ever says too much (the header). When it says a frame is drawn in this share of its time, a few
+   * late ones are not the card's: the browser's, another program's. Then it is asked for `plain` of them. (Two late frames
+   * in sixty, twice, took a 2560 x 1440 town from its sharp picture to half-resolution ink for forty seconds.)
+   */
+  clear: 0.8,
   /** This share of frames late for the page's own work (a frame's work over `work` of its time): a slower pace. */
   busy: 0.12,
   work: 0.8,
@@ -73,6 +79,8 @@ export interface Pacer {
   drawn(work: number, busy: boolean, judge: boolean, calm?: boolean): number | null;
   /** The card's time for a frame drawn at the level now (ms). */
   card(ms: number): void;
+  /** What nine frames in ten of the last twenty took it at most (ms; 0: not told, or too few yet). */
+  readonly cardTime: number;
   /** Another's word: the view is drawn at this level now (the governor's, while this is off). */
   placed(level: number): void;
   /** The page's size (CSS pixels) as it is now. */
@@ -95,8 +103,8 @@ export interface PacerOptions {
 
 export function createPacer({ levels, level: first, sharpest = 0, width, height }: PacerOptions): Pacer {
   let level = first, every = 1, refresh = 0;
-  /** Gaps between refreshes, until there are sixty to go by; how often in a row they said the screen is slower. */
-  let beats: number[] = [], slower = 0;
+  /** Gaps between refreshes, until there are sixty to go by; another refresh they told of, and how often in a row; whether a second sixty agreed with the one now. */
+  let beats: number[] = [], other = 0, times = 0, sure = false;
   let clock = 0, beatAt = NaN, drawnAt = NaN, gap = 0;
   /** The card's last times. This window: the page's own work, frames, their time, and how many were late for whom. */
   let card: number[] = [], work: number[] = [], frames = 0, sum = 0, forCard = 0, forPage = 0;
@@ -139,14 +147,36 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     fresh();
     return moved ? level : null;
   };
-  /** What the last sixty refreshes say of the screen: a quarter of them came on time at the worst. A slower beat is believed only when it stays. */
+  /**
+   * The refresh that sixty gaps are whole numbers of, near `r`: their time by how many went by in them. A browser tells a
+   * refresh a millisecond or two early or late (7, 9.6, 8.4 on a 120 Hz screen), so no gap by itself says it.
+   */
+  const folded = (r: number): number => {
+    const all = beats.reduce((a, g) => a + g, 0);
+    for (let i = 0; i < 6; i++) r = all / beats.reduce((n, g) => n + Math.max(1, Math.round(g / r)), 0);
+    return r;
+  };
+  /**
+   * What the last sixty refreshes say of the screen. (By the quickest quarter of them alone it was read as 7.4 to 8.2 ms
+   * where it was 8.33, and once as under 5.9: three refreshes to a frame, 40 a second for twenty seconds.)
+   */
   const learn = (): void => {
-    const seen = at(beats, 0.25);
+    const quick = at(beats, 0.25), same = refresh > 0 && quick <= refresh * 1.4 ? folded(refresh) : 0;
+    const agrees = same > 0 && Math.abs(same / refresh - 1) < 0.04, seen = agrees ? same : folded(quick);
     beats = [];
-    slower = refresh > 0 && seen > refresh * 1.4 ? slower + 1 : 0;
-    if (refresh > 0 && seen > refresh * 1.1 && slower < 8) return;
-    refresh = refresh === 0 || slower >= 8 || seen < refresh * 0.7 ? seen : refresh * 0.8 + seen * 0.2;
-    slower = 0;
+    if (agrees) {
+      refresh = refresh * 0.8 + seen * 0.2;
+      sure = true;
+      times = 0;
+      return;
+    }
+    // Another screen is believed only when it stays: a quicker one soon, a slower one (or a page that misses most of them) later.
+    times = Math.abs(seen / other - 1) < 0.04 ? times + 1 : 1;
+    other = seen;
+    if (sure && times < (seen < refresh ? 3 : 8)) return;
+    refresh = seen;
+    sure = false;
+    times = 0;
     every = refresh < PACER.fast ? Math.min(every, most(PACER.crawl)) : 1;
   };
 
@@ -164,12 +194,15 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     get level() {
       return level;
     },
+    get cardTime() {
+      return card.length < 4 ? 0 : at(card, 0.9);
+    },
     beat(now) {
       clock = now;
       const g = now - beatAt;
       beatAt = now;
       if (g > 2 && g < 100 && beats.push(g) >= 60) learn();
-      if (every > 1 && now - drawnAt < (every - 0.4) * refresh) return false;
+      if (every > 1 && now - drawnAt < (every - 0.5) * refresh) return false;
       gap = now - drawnAt;
       drawnAt = now;
       return true;
@@ -202,14 +235,15 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         eased = Math.max(1, Math.min(3, by / expected));
         expected = 0;
       }
-      if (late > PACER.late || held > PACER.busy) {
+      const tooMuch = late > (at(card, 0.9) <= PACER.clear * beat ? PACER.plain : PACER.late);
+      if (tooMuch || held > PACER.busy) {
         better = 0;
         if (++worse < 2 && late < PACER.plain) return null;
         // As fast as they came is as fast as it can (if it was the card that was late).
-        const took = late > PACER.late ? Math.min(by, mean) : by / eased;
+        const took = tooMuch ? Math.min(by, mean) : by / eased;
         let to = best(took, PACER.fits, held > PACER.busy ? every + 1 : 1);
         // (A pace this level should have kept, and did not.)
-        if (late > PACER.late) for (let share: number = PACER.fits; !less(to) && share > 0.2; share *= 0.92) to = best(took, share, 1);
+        if (tooMuch) for (let share: number = PACER.fits; !less(to) && share > 0.2; share *= 0.92) to = best(took, share, 1);
         if (!less(to)) return null;
         // (The slower pace at once. The sharper level it has time for is taken as any other, below: not now, with frames late already.)
         if (to.level < level) to = { level, every: to.every };

@@ -1486,7 +1486,7 @@ function frame(now: number): void {
     // A frame that built some of what mischief left waiting is judged without that work (a few ms, held to a
     // budget): it was left out altogether, and a fire lasts minutes, every frame of it with rebuilds waiting,
     // so a view too sharp to draw all those flames and ruins stayed too sharp until the fire was out.
-    const next = governor.frame(now - last - spreadWork, moving, busyFrames > 0, townWork, calm);
+    const next = governor.frame(now - last - spreadWork, moving, busyFrames > 0, townWork, calm, pacer?.cardTime);
     if (next !== null) {
       drawAt(next);
       pacer?.placed(next);

@@ -158,6 +158,11 @@ export const GOVERNOR = {
   /** Slower than this, two levels at once; slower than that, straight to the last one, without waiting for motion. */
   crawl: 50,
   stall: 100,
+  /**
+   * (Platform 33) Where the card tells its time (`frame`'s `card`): drawn in at most this share of the median frame, it is
+   * not the drawing that is slow, and the picture is left as it is. Its clock only ever says too much (./pacer.ts).
+   */
+  clear: 0.6,
   /** Rough levels are gone down to only for a median frame longer than this (30 a second and sharp beats 60 and soft; and 30 is what a battery saver allows). */
   roughAt: 36,
   /** Going down was worth it if the median frame is at most this much of what it was, or the long frames this much of theirs. */
@@ -192,9 +197,10 @@ export interface Governor {
    * the page was working in that gap (an edit resolved, the town rebuilt), so a long gap says nothing
    * of how fast the page is drawn and is left out (while there are other frames to go by; otherwise
    * it counts less `work`, the milliseconds of it the page's own work is known to have taken). `calm`: for
-   * GovernorOptions.calmUp. Returns the level to change to, when it changes, or null.
+   * GovernorOptions.calmUp. `card`: what the graphics card takes for a frame, where it is told (ms; 0: not told).
+   * Returns the level to change to, when it changes, or null.
    */
-  frame(gapMs: number, moving: boolean, busy?: boolean, work?: number, calm?: boolean): number | null;
+  frame(gapMs: number, moving: boolean, busy?: boolean, work?: number, calm?: boolean, card?: number): number | null;
 }
 
 /**
@@ -257,7 +263,7 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
   const medianOf = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0;
   type Verdict = { verdict: 'slow' | 'fast' | 'ok'; median: number; long: number };
   /** What the window says, its median frame and its share of long ones. */
-  const judge = (): Verdict => {
+  const judge = (card: number): Verdict => {
     const ok: Verdict = { verdict: 'ok', median: 0, long: 0 };
     if (gaps.length < GOVERNOR.fewest) {
       // Not one quiet frame to go by: a device so slow that the last edit's work is always in the last
@@ -278,6 +284,7 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
     }
     const longAt = Math.min(GOVERNOR.longFrame, median * GOVERNOR.longRatio);
     const long = s.filter((g) => g > longAt).length / s.length;
+    if (card > 0 && card <= GOVERNOR.clear * median && (median > GOVERNOR.slowMedian || long >= GOVERNOR.slowShare)) return { ...ok, median, long };
     if (median > GOVERNOR.slowMedian || long >= GOVERNOR.slowShare) return { verdict: 'slow', median, long };
     return { verdict: median <= GOVERNOR.fastMedian && p90 <= GOVERNOR.fastP90 && long <= GOVERNOR.fastShare ? 'fast' : 'ok', median, long };
   };
@@ -298,7 +305,7 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
     get level() {
       return level;
     },
-    frame(gapMs, moving, busy = false, work = 0, calm = false) {
+    frame(gapMs, moving, busy = false, work = 0, calm = false, card = 0) {
       clock += Math.min(gapMs, GOVERNOR.window / 2);
       if (pending) {
         const quiet = pending.up && opts.calmUp !== undefined;
@@ -323,7 +330,7 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
       if (busy) busyGaps.push(Math.max(0, gapMs - work));
       else gaps.push(gapMs);
       if (clock - windowStart < GOVERNOR.window || gaps.length + busyGaps.length < GOVERNOR.fewest) return null;
-      const v = judge();
+      const v = judge(card);
       const { verdict, median } = v;
       const verySlow = verdict === 'slow' && median > GOVERNOR.verySlow;
       gaps = [];
