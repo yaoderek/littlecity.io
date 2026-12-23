@@ -58,8 +58,11 @@ export function keptSquare(empire: Empire, fire: { x: number; z: number } | null
  * (Home 06b5) `fire`: the landing's fire (columns). Nothing is ever laid on its square: a tap there is the fire's
  * (guide/index.ts), and a run or a drag over it leaves that square out. Before, a House in hand laid on the fire
  * at every tap the guide asked of the fire.
+ *
+ * (Platform 33) `looked`: has the Empire look at the town as it is now, if it has yet to (it does a frame after an edit):
+ * asked before anything is paid for or put back. The ghost's question does without: a frame late, it asks again.
  */
-export function lightsGame(game: Game, empire: () => Empire, refused: (r: LightsRefusal) => void, fire: () => { x: number; z: number } | null = () => null): Game {
+export function lightsGame(game: Game, empire: () => Empire, refused: (r: LightsRefusal) => void, fire: () => { x: number; z: number } | null = () => null, looked: () => void = () => {}): Game {
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
   const onFire = (e: Edit): boolean => {
     if (e.type !== 'placeBlock' && e.type !== 'placeFloor' && e.type !== 'setKind') return false;
@@ -77,6 +80,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
   const clear = (edits: readonly Edit[]): readonly Edit[] => (edits.some(onFire) ? edits.filter((e) => !onFire(e)) : edits);
   /** Asks the Empire about edits the game would take (buying a special piece in them if need be); null if refused. */
   const ask = (edits: readonly Edit[]): readonly Edit[] | null => {
+    looked();
     const e = empire();
     let answer = e.allows(edits);
     if (!answer.ok && answer.why === 'special') {
@@ -96,6 +100,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
   };
   /** Undo and redo put back what the Blocks (and the held pieces) still pay for, or nothing at all. */
   const travel = (way: 'undo' | 'redo'): boolean => {
+    looked();
     const to = game.peek?.(way);
     if (to) {
       const edits = editsToReach(game.world, to);

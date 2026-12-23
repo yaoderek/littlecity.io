@@ -477,6 +477,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   guarded('first look', () => empire.see(world, shape, null, landMask));
   /** (Platform 33) The rules have not looked at the town since its last change (`update`, later). */
   let owed = false;
+  const lookNow = (): void => {
+    if (owed) guarded('look after an edit', () => empire.see(current, shapeNow, dressing, landMask));
+    owed = false;
+  };
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
   let lastWrite = now();
@@ -546,10 +550,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     get owed() {
       return owed;
     },
-    look() {
-      if (owed) guarded('look after an edit', () => empire.see(current, shapeNow, dressing, landMask));
-      owed = false;
-    },
+    look: lookNow,
     dressed(w, s, d) {
       dressing = d;
       shapeNow = s;
@@ -569,6 +570,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     },
     flush() {
       if (timer) clearTimeout(timer);
+      // (What is written is of the town as it is.)
+      lookNow();
       write();
     },
     get takenOver() {

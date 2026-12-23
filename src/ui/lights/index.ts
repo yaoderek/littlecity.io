@@ -100,6 +100,10 @@ export interface LightsHost {
   fireFed?(light: Light): void;
   /** Mend 13: the last chapter this build can play (chapter 3 also whenever `finds` is given). Default 2. */
   readonly chaptersReady?: number;
+  /** (Platform 33) Has the Empire look at the town as it is now, if it has yet to since the last edit (./gate.ts). */
+  looked?(): void;
+  /** (Platform 33) It has yet to look at the town since the last edit: it does in the next frame. */
+  owing?(): boolean;
   /** Stage 3: the world's survivor towns (./towns.ts): the trader's card, a town's card. Absent: none shown. */
   readonly towns?: TownsSource;
   /** The guide (./guide): what the save keeps of it, the fire and the wreck. Absent: no guide. */
@@ -604,6 +608,7 @@ export function createLightsUi(o: {
   const works: WorksUi | null = view
     ? createWorksUi({
         empire,
+        looked: () => o.host.looked?.(),
         shape: () => o.game.shape,
         stage: view.stage,
         worldToScreen: (p) => view.worldToScreen(p),
@@ -685,6 +690,16 @@ export function createLightsUi(o: {
   count.el.append(awayTag.el);
   // The Blocks tile rises as the cards land (Derek): ./blocks-shown.ts, told by the town's flights.
   const shownBlocks = createShownBlocks(empire().blocks, performance.now());
+  /** The Blocks there were before an undo, a redo or an erase, until the Empire has looked at what it gave back; null: none waits. */
+  let backFrom: number | null = null;
+  const settleBack = (): void => {
+    if (backFrom === null || o.host.owing?.()) return;
+    const from = backFrom, now = empire().blocks;
+    backFrom = null;
+    if (now <= from) return;
+    shownBlocks.back(now - from, now);
+    dirty = true;
+  };
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
   if (view)
     offs.push(
@@ -713,7 +728,7 @@ export function createLightsUi(o: {
       tray?.closePopups();
     },
   });
-  const handGame = lightsGame(o.game, empire, (r) => (refusal = r), () => o.host.guide?.fire ?? null);
+  const handGame = lightsGame(o.game, empire, (r) => (refusal = r), () => o.host.guide?.fire ?? null, () => o.host.looked?.());
 
   // ── what the Empire says ───────────────────────────────────────────────
   let dirty = true;
@@ -833,6 +848,7 @@ export function createLightsUi(o: {
     },
     kept: (c) => keptSquare(empire(), o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
     canLay(edits) {
+      o.host.looked?.();
       const r = empire().allows(edits);
       if (r.ok && r.edits.length === edits.length) {
         // (Nothing hangs over what was just laid until the pointer moves on.)
@@ -985,13 +1001,11 @@ export function createLightsUi(o: {
       return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
     },
     givingBack(act) {
-      const before = empire().blocks;
+      // (Platform 33) What the last edit spent is counted first; what this one gives back, once the Empire has looked at it.
+      o.host.looked?.();
+      backFrom ??= empire().blocks;
       const done = act();
-      const now = empire().blocks;
-      if (now > before) {
-        shownBlocks.back(now - before, now);
-        dirty = true;
-      }
+      settleBack();
       return done;
     },
     chop(x, y, pick) {
@@ -1096,6 +1110,7 @@ export function createLightsUi(o: {
         tray?.refresh();
         showSpecials();
       }
+      settleBack();
       if (shownBlocks.update(empire().blocks, performance.now(), cardsNow())) dirty = true;
       if (dirty) {
         dirty = false;

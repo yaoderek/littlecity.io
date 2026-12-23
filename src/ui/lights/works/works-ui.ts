@@ -93,6 +93,8 @@ export interface WorksUi {
 
 export function createWorksUi(o: {
   empire(): Empire;
+  /** (Platform 33) Has it look at the town since the last edit (../gate.ts). */
+  looked?(): void;
   shape(): ShapePlan;
   stage: LifeStage;
   worldToScreen(p: Vec3): readonly [number, number];
@@ -344,6 +346,7 @@ export function createWorksUi(o: {
     laid(item, cell, good = false) {
       const e = o.empire();
       if (!earns(item) || !finger()) return;
+      o.looked?.();
       // (Read once it stands: what it makes, not what a further one would.)
       const p = [...e.producers()].reverse().find((q) => q.kind === item && Math.abs(keyX(q.at) - keyX(cell)) <= 2 && Math.abs(keyZ(q.at) - keyZ(cell)) <= 2);
       const html = makesHtml(p?.work ? { gold: 0, blocks: p.work.blocks } : p ? { gold: p.rate, blocks: 0 } : { gold: 0, blocks: 0 }) || '';

@@ -178,21 +178,24 @@ let oneWorld: OneWorld | null = null;
 /** Empire on one world: its light and saving, the world it was last lit for, the mist's version the view has. */
 let lightsRun: LightsRun | null = null;
 let litWorld: World | null = null;
-/** (Platform 33) The last edit was mischief's; and since when the rules have a look at such a one still to come (0: none). */
-let mischiefs = false, lookOwed = 0;
+/** (Platform 33) The last edit was mischief's; since when the rules have a look still to come (0: none), and in how many frames (0: with the dressing). */
+let mischiefs = false, lookOwed = 0, lookIn = 0;
 /** The longest that look waits for the town's dressing (ms): blow upon blow, none may come for a while. */
 const LOOK_LATE = 1500;
 /**
  * The Empire is shown the town if it changed since it looked last. (Platform 33) A blast, a fire, a step of the mending
  * spend nothing: their light is put right as the next frame begins, and the rules look once, with the dressing, for which
  * the worker has made what they ask of the district. They looked twice, and worked it out here: 5 to 20 ms of the blast's frame.
+ * An edit of the player's: the frame after the one that shows it, 5 to 9 ms the click's own no longer waits for; before the
+ * next edit is asked about, whatever has gone by (what is spent is read from the world they look at: src/ui/lights/gate.ts).
  */
 function lookAtEdit(): void {
   if (!lightsRun) return;
   if (litWorld !== game.world) {
     litWorld = game.world;
-    lightsRun.update(game.world, game.shape, mischiefs);
-    lookOwed = mischiefs ? lookOwed || performance.now() : 0;
+    lightsRun.update(game.world, game.shape, true);
+    lookOwed ||= performance.now();
+    if (!mischiefs) lookIn = 2;
   } else if (lookOwed && performance.now() - lookOwed > LOOK_LATE) {
     lookOwed = 0;
     lightsRun.look();
@@ -1092,7 +1095,7 @@ ui = createInterface({
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
   // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows. Ships, Stage 4: chapter 5 too.)
-  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
+  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, looked: () => lightsRun?.look(), owing: () => lookIn > 0, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   ...(survey && lightsBoot ? { survey: true } : {}),
@@ -1408,7 +1411,7 @@ let held: { ready: { shape: ShapePlan; dressing: DressingPlan }; ms: number } | 
 const LIFE_SLICE_MS = 5;
 /** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
 // (The look waits up to 20 frames for one with room: the rules read the town a third of a second later at most.)
-const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20);
+const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20), ghostShare = new FrameShare(3, 2, Infinity);
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
 /**
@@ -1479,7 +1482,8 @@ function frame(now: number): void {
     ready = held.ready.shape === game.shape ? held.ready : null;
     pollMs = held.ms;
     held = null;
-  } else if ((!afterHand || afterHand.ready.shape !== game.shape) && !isFilming() && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
+    // (Platform 33) Nor in the frame the rules look at her own edit in: a slice of this and that look were one late frame.
+  } else if (lookIn !== 1 && (!afterHand || afterHand.ready.shape !== game.shape) && !isFilming() && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
     // (Home 16) Not while the opening's film plays: the far world's shapes and the dressing of what lies under the mist
     // round her were a quarter of the film's every frame (and most of its garbage); they follow from the hand-over.
     ready = game.poll();
@@ -1517,7 +1521,7 @@ function frame(now: number): void {
     } else {
       if (byDistance) asSettled(() => life.sync(ready!));
       else life.sync(ready);
-      lookOwed = 0;
+      lookOwed = lookIn = 0;
       lightsRun?.dressed(game.world, ready.shape, ready.dressing);
       view.drawSeen?.();
       ui?.dressed(ready.dressing, ready.shape);
@@ -1560,7 +1564,7 @@ function frame(now: number): void {
       afterHand = null;
       // (An edit since: its own dressing follows, and tells them all.)
       if (h.tell && h.ready.shape === game.shape) {
-        lookOwed = 0;
+        lookOwed = lookIn = 0;
         lightsRun?.dressed(game.world, h.ready.shape, h.ready.dressing);
         ui?.dressed(h.ready.dressing, h.ready.shape);
       }
@@ -1583,6 +1587,11 @@ function frame(now: number): void {
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
   lookAtEdit();
+  const looks = lookIn > 0 && --lookIn === 0;
+  if (looks) {
+    lookOwed = 0;
+    lightsRun?.look();
+  }
   census('cameras');
   lightsRun?.frame(real * speed);
   census('rules');
@@ -1674,7 +1683,9 @@ function frame(now: number): void {
   census('life');
   mischief.flush();
   mischief.holdEdits = false;
-  ui?.beforeRender();
+  // (Platform 33) The preview asks what is left to spend: not before the rules have looked at her last edit; and not on
+  // top of that look, if it took the frame's time.
+  if (lookIn === 0 && !(looks && ghostShare.budget() <= 0)) ui?.beforeRender();
   census('ui-before');
   render();
   if (!firstFrameMarked) {
