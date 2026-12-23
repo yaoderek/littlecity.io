@@ -12,6 +12,7 @@
 import { CELL_H, columnIndex, keyX, keyY, keyZ } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { slotFrame } from '@/gen/frames';
+import { socketOf } from '@/resolve/parts';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
 import { BIRDS } from '@/style/birds';
 import { defineBehaviour, type LifeContext, type Signals } from '../api';
@@ -165,7 +166,7 @@ function survey(s: PigeonState, ctx: Ctx): void {
   w.up = wheel.up;
   w.r = wheel.scale;
   // Its perch, unless that is on a wreck (or under scaffolding).
-  const perch = params.perch ? shape.sockets.find((k) => k.id === params.perch) : undefined;
+  const perch = params.perch ? socketOf(shape, params.perch) : undefined;
   const standing = !perch || perch.structure === undefined || !wrecked(shape).has(perch.structure);
   const frame = params.perch && standing ? ctx.stage.socket(params.perch) : null;
   s.hasPerch = frame !== null;

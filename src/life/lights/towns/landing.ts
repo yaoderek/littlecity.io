@@ -19,19 +19,22 @@ export interface Landing {
 }
 
 /**
- * Where her route ends at the player's shore. A pier of the player's (a dock at the sea's level on lit water)
- * with water beside its head she can reach from the open sea: she lies there, her plank on its deck. Else the landing
- * beach: water touching the player's lit land nearest the fire, with room round it, her bow to the sand.
+ * (Platform 33) How far each column is from land, and the open sea a cog may reach (TRADER_CLEAR off land), from the
+ * seaway's start. The whole chart is read for them, so they are kept: the first while the heights are the same, the
+ * second while the same columns are built on (`atSea`, the same set for as long as nothing on the water changed).
  */
-export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean, docks: ReadonlySet<number> = new Set()): Landing | null {
-  const size = plan.size;
-  const dl = distanceToLand(height, size);
-  const start = plan.seaway[0];
-  if (!start) return null;
-  // The open sea a cog may reach (TRADER_CLEAR off land), from the seaway's start.
+let far: { height: Uint8Array; size: number; dl: Uint8Array } | null = null;
+let sea: { height: Uint8Array; atSea: ReadonlySet<number>; blocks: number; from: number; reach: Uint8Array } | null = null;
+function openSea(height: Uint8Array, size: number, from: number, atSea: ReadonlySet<number>): { dl: Uint8Array; reach: Uint8Array } {
+  if (far?.height !== height || far.size !== size) {
+    far = { height, size, dl: distanceToLand(height, size) };
+    sea = null;
+  }
+  const { dl } = far;
+  if (sea?.height === height && sea.atSea === atSea && sea.blocks === atSea.size && sea.from === from) return { dl, reach: sea.reach };
   const reach = new Uint8Array(size * size);
-  const q = [start.x + start.z * size];
-  reach[q[0]!] = 1;
+  const q = [from];
+  reach[from] = 1;
   for (let h = 0; h < q.length; h++) {
     const c = q[h]!;
     const x = c % size;
@@ -41,6 +44,20 @@ export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>,
       q.push(m);
     }
   }
+  sea = { height, atSea, blocks: atSea.size, from, reach };
+  return { dl, reach };
+}
+
+/**
+ * Where her route ends at the player's shore. A pier of the player's (a dock at the sea's level on lit water)
+ * with water beside its head she can reach from the open sea: she lies there, her plank on its deck. Else the landing
+ * beach: water touching the player's lit land nearest the fire, with room round it, her bow to the sand.
+ */
+export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean, docks: ReadonlySet<number> = new Set()): Landing | null {
+  const size = plan.size;
+  const start = plan.seaway[0];
+  if (!start) return null;
+  const { dl, reach } = openSea(height, size, start.x + start.z * size, atSea);
   const fire = plan.landing.fire;
   const free = (c: number): boolean => c >= 0 && c < size * size && height[c] === 0 && !atSea.has(c);
   // A pier: a dock of the player's at the sea's level, lit, with water beside its head she can reach.

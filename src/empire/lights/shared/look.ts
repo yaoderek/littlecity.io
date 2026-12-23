@@ -19,6 +19,7 @@ import { piecesOf } from './pieces';
 import { takenOf } from '../places/taken';
 import { wonderSlotOf } from '../lighthouses/goals';
 import { CHART_SIZE, slotBox, slotOf } from '@/world/big/chart';
+import { builtColumns } from '@/world/standing';
 
 const GREAT_SLOT = slotOf('great-lighthouse') ?? null;
 
@@ -186,7 +187,7 @@ export function installLook(ctx: Ctx): void {
       const of = [own, water, ground, [...oldYard].join()];
       if (!yardsSeen || yardsSeen.kept !== s.sea.yards || of.some((x, i) => x !== yardsSeen!.of[i])) {
         const was = s.sea.yards;
-        const seen = seeYards(was, { blocks: w.blocks, docks: pieces.docks, bases: pieces.bases }, {
+        const seen = seeYards(was, { blocks: w.blocks, docks: pieces.docks, bases: pieces.bases, built: builtColumns(w) }, {
           water,
           level: (x, z) => ground?.(x, z) ?? (water(x, z) ? 0 : 1),
           mine: own.mine,

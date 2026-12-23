@@ -2,10 +2,11 @@
 // worked out whole: islands and scattered docks, on the island's map and in scan boxes of a bigger one.
 
 import { afterAll, describe, expect, test } from 'vitest';
-import { columnIndex, setMapSize, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
+import { columnIndex, key, setMapSize, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
+import type { Kind } from '@/core/kinds';
 import { rand } from '@/core/rand';
 import { generateTerrain } from '@/terrain/terrain';
-import { distanceFieldWhole, lazyField } from './sea-lanes.fact';
+import { computeLane, distanceFieldWhole, lazyField, type SeaLane } from './sea-lanes.fact';
 
 afterAll(() => setMapSize(48));
 
@@ -52,5 +53,38 @@ describe("the lane's field, lazily", () => {
     for (let z = 0; z < 20; z++) o[columnIndex(0, z)] = o[columnIndex(1, z)] = 1;
     same(o, 'whole map');
     for (const [x0, z0, x1, z1] of [[10, 50, 60, 100], [0, 0, 40, 40], [100, 80, 160, 160], [55, 60, 57, 63]] as const) withScanBox(x0, z0, x1, z1, () => same(o, `box ${x0},${z0}`));
+  });
+});
+
+describe('the lane read with what was kept of the land', () => {
+  test('things built on the water one after another, on one land: each lane is the lane worked out from nothing', () => {
+    setMapSize(160);
+    const height = new Uint8Array(SIZE_X * SIZE_Z);
+    setMapSize(48);
+    const isl = generateTerrain(41, 2);
+    setMapSize(160);
+    for (let z = 0; z < 48; z++) for (let x = 0; x < 48; x++) height[columnIndex(56 + x, 56 + z)] = isl.height[x + z * 48]!;
+    const shore: number[] = [];
+    for (let z = 40; z < 120; z++)
+      for (let x = 40; x < 120; x++) {
+        const at = (r: number): boolean => [-r, 0, r].some((dz) => [-r, 0, r].some((dx) => height[columnIndex(x + dx, z + dz)]! > 0));
+        if (height[columnIndex(x, z)] === 0 && (at(1) || at(3) || at(6))) shore.push(columnIndex(x, z));
+      }
+    const terrain = { seed: 3, height, material: new Uint8Array(height.length) };
+    const plain = (l: SeaLane): unknown => ({ kind: l.kind, points: l.points, length: l.length, width: l.width });
+    const kinds = new Map<number, Kind>();
+    const seen = new Set<string>();
+    for (let k = 0; k < 120; k++) {
+      // On the water by the shore, where the lane goes round it; some are taken away again.
+      const i = shore[Math.floor(rand(5, 'at', k) * shore.length)]!, x = i % SIZE_X, z = (i - x) / SIZE_X;
+      if (rand(5, 'gone', k) < 0.45 && kinds.size) kinds.delete([...kinds.keys()][Math.floor(rand(5, 'which', k) * kinds.size)]!);
+      else kinds.set(key(x, 0, z), 'dock');
+      // (Now and then in a smaller scan box: what was kept is that box's.)
+      const ask = (): [unknown, unknown] => [plain(computeLane(terrain, kinds)), plain(computeLane({ ...terrain }, kinds, false))];
+      const [kept, worked] = k % 7 === 6 ? withScanBox(50, 50, 100, 104, ask) : ask();
+      expect(kept, `step ${k}`).toEqual(worked);
+      seen.add(JSON.stringify(kept));
+    }
+    expect(seen.size).toBeGreaterThan(20);
   });
 });

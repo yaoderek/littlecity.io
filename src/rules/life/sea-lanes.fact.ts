@@ -26,6 +26,7 @@ import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0
 import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
 import { defineFact } from '@/resolve/facts/api';
+import { eachColumn } from '@/resolve/layers';
 import { BOATS } from '@/style/boats';
 import { maskHash, sameBytes } from './ship-routes';
 
@@ -99,7 +100,7 @@ const BLOCK = 8;
  * obstacle columns whose stamp or square can cover it. A point with no obstacle in its square of BLOCK columns nor in
  * the squares beside it is passed over at once.
  */
-export function lazyField(obstacle: Uint8Array, reach: number): Field {
+export function lazyField(obstacle: Uint8Array, reach: number, shore?: Shore): Field {
   fine();
   const fi0 = Math.max(0, Math.floor((SCAN_X0 - reach) * FINE)), fi1 = Math.min(NX - 1, Math.ceil((SCAN_X1 + reach) * FINE));
   const fj0 = Math.max(0, Math.floor((SCAN_Z0 - reach) * FINE)), fj1 = Math.min(NZ - 1, Math.ceil((SCAN_Z1 + reach) * FINE));
@@ -107,11 +108,24 @@ export function lazyField(obstacle: Uint8Array, reach: number): Field {
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && obstacle[columnIndex(x, z)] === 1;
   // Which squares of the scan box hold an obstacle column.
   const bw = Math.max(0, Math.ceil((SCAN_X1 - SCAN_X0) / BLOCK)), bh = Math.max(0, Math.ceil((SCAN_Z1 - SCAN_Z0) / BLOCK));
-  const blocks = new Uint8Array(bw * bh);
-  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
-    const row = Math.floor((z - SCAN_Z0) / BLOCK) * bw;
-    for (let x = SCAN_X0; x < SCAN_X1; x++) if (obstacle[columnIndex(x, z)] === 1) blocks[row + Math.floor((x - SCAN_X0) / BLOCK)] = 1;
-  }
+  const blocks = shore ? shore.blocks.slice() : new Uint8Array(bw * bh);
+  // (Platform 33) What was worked out for the land alone holds wherever nothing stands on the water near by: `wet` rows
+  // of columns have such a thing in them or beside them, `damp` squares in or beside them.
+  const wet = new Uint8Array(shore ? SCAN_Z1 - SCAN_Z0 : 0), damp = new Uint8Array(shore ? bw * bh : 0);
+  if (shore)
+    for (const i of shore.over) {
+      const x = i % SIZE_X, z = (i - x) / SIZE_X;
+      if (x < SCAN_X0 - 1 || z < SCAN_Z0 - 1 || x > SCAN_X1 || z > SCAN_Z1) continue;
+      for (let r = Math.max(SCAN_Z0, z - 1); r <= Math.min(SCAN_Z1 - 1, z + 1); r++) wet[r - SCAN_Z0] = 1;
+      const bx = Math.floor((x - SCAN_X0) / BLOCK), bz = Math.floor((z - SCAN_Z0) / BLOCK);
+      if (x >= SCAN_X0 && z >= SCAN_Z0 && x < SCAN_X1 && z < SCAN_Z1) blocks[bx + bz * bw] = 1;
+      for (let r = Math.max(0, bz - 1); r <= Math.min(bh - 1, bz + 1); r++) for (let q = Math.max(0, bx - 1); q <= Math.min(bw - 1, bx + 1); q++) damp[q + r * bw] = 1;
+    }
+  else
+    for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+      const row = Math.floor((z - SCAN_Z0) / BLOCK) * bw;
+      for (let x = SCAN_X0; x < SCAN_X1; x++) if (obstacle[columnIndex(x, z)] === 1) blocks[row + Math.floor((x - SCAN_X0) / BLOCK)] = 1;
+    }
   // ... and which have one in themselves or a square beside them (no point reads further off: reach is under a square).
   const near = new Uint8Array(bw * bh);
   for (let bz = 0; bz < bh; bz++)
@@ -126,8 +140,9 @@ export function lazyField(obstacle: Uint8Array, reach: number): Field {
   const sx0 = SCAN_X0, sz0 = SCAN_Z0, sx1 = SCAN_X1, sz1 = SCAN_Z1, wide = SIZE_X;
   // A row of columns, once asked: from each grid point across it, how many half columns to its nearest edge column (NONE:
   // further than any point reads).
-  const NONE = 255, rows: (Uint8Array | undefined)[] = [];
+  const NONE = 255, own: (Uint8Array | undefined)[] = [];
   const rowOf = (z: number): Uint8Array => {
+    const rows = shore && wet[z - sz0] === 0 ? shore.rows : own;
     const had = rows[z - sz0];
     if (had) return had;
     const row = new Uint8Array(fw).fill(NONE);
@@ -138,42 +153,96 @@ export function lazyField(obstacle: Uint8Array, reach: number): Field {
     return row;
   };
   const far = Math.fround(reach);
-  const known = new Float32Array(fw * fh).fill(-1);
+  // The points read, a square of columns at a time (those past the scan box's edge are not kept: few are read twice).
+  const side = BLOCK * FINE, squares: (Float32Array | undefined)[] = [];
   const at = (a: number, b: number): number => {
-    const key = a + b * fw;
-    const had = known[key]!;
-    if (had >= 0) return had;
     const px = (a + fi0) / FINE, pz = (b + fj0) / FINE;
     const cx = Math.min(sx1 - 1, Math.max(sx0, Math.floor(px))), cz = Math.min(sz1 - 1, Math.max(sz0, Math.floor(pz)));
+    if (bw * bh === 0) return far;
+    const bx = Math.floor((cx - sx0) / BLOCK), bz = Math.floor((cz - sz0) / BLOCK), square = bx + bz * bw;
+    if (near[square] !== 1) return far;
+    const kept = shore && damp[square] === 0 ? shore.squares : squares;
+    const known = (kept[square] ??= new Float32Array(side * side).fill(-1));
+    const u = a + fi0 - (sx0 + bx * BLOCK) * FINE, w = b + fj0 - (sz0 + bz * BLOCK) * FINE;
+    const slot = u >= 0 && w >= 0 && u < side && w < side ? u + w * side : -1;
+    if (slot >= 0 && known[slot]! >= 0) return known[slot]!;
     let v = far;
-    if (bw * bh > 0 && near[Math.floor((cx - sx0) / BLOCK) + Math.floor((cz - sz0) / BLOCK) * bw] === 1) {
-      // On an obstacle column's own square, edge or not: nothing sails here.
-      for (let z = Math.max(sz0, Math.ceil(pz) - 1); z <= Math.min(sz1 - 1, Math.floor(pz)); z++) for (let x = Math.max(sx0, Math.ceil(px) - 1); x <= Math.min(sx1 - 1, Math.floor(px)); x++) if (obstacle[x + z * wide] === 1) v = 0;
-      if (v > 0) {
-        // The nearest edge column, by the square of its distance in half columns (whole numbers, so told apart exactly).
-        let best = Infinity, ex = 0, ez = 0;
-        for (let z = Math.max(sz0, Math.ceil(pz - reach) - 1); z <= Math.min(sz1 - 1, Math.floor(pz + reach)); z++) {
-          const e = rowOf(z)[a]!;
-          if (e === NONE) continue;
-          const dz = FINE * (pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0);
-          const d = e * e + dz * dz;
-          if (d < best) {
-            best = d;
-            ex = e;
-            ez = dz;
-          }
-        }
-        if (best < Infinity) {
-          const d = Math.hypot(ex / FINE, ez / FINE);
-          if (d < v) v = Math.fround(d);
+    // On an obstacle column's own square, edge or not: nothing sails here.
+    for (let z = Math.max(sz0, Math.ceil(pz) - 1); z <= Math.min(sz1 - 1, Math.floor(pz)); z++) for (let x = Math.max(sx0, Math.ceil(px) - 1); x <= Math.min(sx1 - 1, Math.floor(px)); x++) if (obstacle[x + z * wide] === 1) v = 0;
+    if (v > 0) {
+      // The nearest edge column, by the square of its distance in half columns (whole numbers, so told apart exactly).
+      let best = Infinity, ex = 0, ez = 0;
+      for (let z = Math.max(sz0, Math.ceil(pz - reach) - 1); z <= Math.min(sz1 - 1, Math.floor(pz + reach)); z++) {
+        const e = rowOf(z)[a]!;
+        if (e === NONE) continue;
+        const dz = FINE * (pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0);
+        const d = e * e + dz * dz;
+        if (d < best) {
+          best = d;
+          ex = e;
+          ez = dz;
         }
       }
+      if (best < Infinity) {
+        const d = Math.hypot(ex / FINE, ez / FINE);
+        if (d < v) v = Math.fround(d);
+      }
     }
-    known[key] = v;
+    if (slot >= 0) known[slot] = v;
     return v;
   };
   return { i0: fi0, j0: fj0, w: fw, h: fh, reach, at };
 }
+
+/**
+ * (Platform 33) What the lane reads of a map's land in a scan box, kept while the map is the same: on the big chart the
+ * land is a million columns, and what stands on the water, all that an edit can change of the lane, a few hundred.
+ */
+interface Shore {
+  readonly box: string;
+  readonly cx: number;
+  readonly cz: number;
+  readonly land: number;
+  /** The land in the lane's window (the scan box and the columns round it). */
+  readonly window: Uint8Array;
+  /** The land in the scan box, on the whole map. */
+  readonly obstacle: Uint8Array;
+  /** Its squares of BLOCK columns with land in them. */
+  readonly blocks: Uint8Array;
+  /** The field's rows and points of the land alone (lazyField), as they are asked for. */
+  readonly rows: (Uint8Array | undefined)[];
+  readonly squares: (Float32Array | undefined)[];
+  /** The columns of this ask that hold a block and are not land of the box. */
+  over: readonly number[];
+}
+const shores = new WeakMap<Terrain, Shore>();
+function shoreOf(terrain: Terrain, keep: boolean): Shore {
+  const box = `${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
+  const had = keep ? shores.get(terrain) : undefined;
+  if (had?.box === box) return had;
+  const { height } = terrain, obstacle = new Uint8Array(SIZE_X * SIZE_Z);
+  const bw = Math.max(0, Math.ceil((SCAN_X1 - SCAN_X0) / BLOCK)), blocks = new Uint8Array(bw * Math.max(0, Math.ceil((SCAN_Z1 - SCAN_Z0) / BLOCK)));
+  let cx = 0, cz = 0, land = 0;
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    const row = Math.floor((z - SCAN_Z0) / BLOCK) * bw;
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
+      if (!(height[columnIndex(x, z)]! > 0)) continue;
+      cx += x + 0.5;
+      cz += z + 0.5;
+      land++;
+      obstacle[columnIndex(x, z)] = 1;
+      blocks[row + Math.floor((x - SCAN_X0) / BLOCK)] = 1;
+    }
+  }
+  const [wx0, wz0, wx1, wz1] = windowBox(), ww = Math.max(0, wx1 - wx0);
+  const window = new Uint8Array(ww * Math.max(0, wz1 - wz0));
+  for (let z = wz0; z < wz1; z++) for (let x = wx0; x < wx1; x++) if (height[columnIndex(x, z)]! > 0) window[x - wx0 + (z - wz0) * ww] = 1;
+  const made: Shore = { box, cx, cz, land, window, obstacle, blocks, rows: [], squares: [], over: [] };
+  if (keep) shores.set(terrain, made);
+  return made;
+}
+/** The scan box and the columns round it: whether an obstacle in the box is at the water's edge reads those. */
+const windowBox = (): readonly [number, number, number, number] => [Math.max(0, SCAN_X0 - 1), Math.max(0, SCAN_Z0 - 1), Math.min(SIZE_X, SCAN_X1 + 1), Math.min(SIZE_Z, SCAN_Z1 + 1)];
 
 /** How far every half-column grid point is from the nearest obstacle column (capped a little beyond what a lane needs). */
 export function distanceFieldWhole(obstacle: Uint8Array, reach: number): Field {
@@ -299,22 +368,14 @@ function laneFrom(kind: 'loop' | 'shuttle', points: [number, number][], width: n
  * The lane for a terrain and the blocks standing on it. Pure.
  */
 export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>, keep = true): SeaLane {
-  let cx = 0, cz = 0, land = 0;
-  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
-    for (let x = SCAN_X0; x < SCAN_X1; x++) {
-      if (terrain.height[columnIndex(x, z)]! > 0) {
-        cx += x + 0.5;
-        cz += z + 0.5;
-        land++;
-      }
-    }
-  }
-  if (land === 0) {
+  const shore = shoreOf(terrain, keep);
+  let { cx, cz } = shore;
+  if (shore.land === 0) {
     cx = (SCAN_X0 + SCAN_X1) / 2;
     cz = (SCAN_Z0 + SCAN_Z1) / 2;
   } else {
-    cx /= land;
-    cz /= land;
+    cx /= shore.land;
+    cz /= shore.land;
   }
   // Which way round the boats go is the island's own: half of all islands are sailed each way.
   const reverse = (terrain.seed & 1) === 1;
@@ -323,14 +384,13 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>,
   // (Platform 19b) Of the obstacles, the lane reads those in the scan box and the columns round it (whether one in the
   // box is at the water's edge): the key is that window, not the whole map's million columns, and a lane is kept for
   // each of the big chart's districts (each asks in a box of its own).
-  const wx0 = Math.max(0, SCAN_X0 - 1), wz0 = Math.max(0, SCAN_Z0 - 1), wx1 = Math.min(SIZE_X, SCAN_X1 + 1), wz1 = Math.min(SIZE_Z, SCAN_Z1 + 1);
-  const ww = Math.max(0, wx1 - wx0);
-  const window = new Uint8Array(ww * Math.max(0, wz1 - wz0));
-  for (let z = wz0; z < wz1; z++) for (let x = wx0; x < wx1; x++) if (terrain.height[columnIndex(x, z)]! > 0) window[x - wx0 + (z - wz0) * ww] = 1;
-  for (const cell of kinds.keys()) {
-    const x = keyX(cell), z = keyZ(cell);
+  const [wx0, wz0, wx1, wz1] = windowBox(), ww = Math.max(0, wx1 - wx0);
+  const window = shore.window.slice(), over: number[] = [];
+  eachColumn(kinds, (i) => {
+    const x = i % SIZE_X, z = (i - x) / SIZE_X;
+    if (shore.obstacle[i] !== 1) over.push(i);
     if (x >= wx0 && x < wx1 && z >= wz0 && z < wz1) window[x - wx0 + (z - wz0) * ww] = 1;
-  }
+  });
   const salt = `${reverse}|${cx}|${cz}|${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}|${BOATS.laneClear}|${BOATS.laneEdge}|${BOATS.laneMin}`;
   const hash = maskHash(window);
   const hit = keep ? lanes.findIndex((l) => l.hash === hash && l.salt === salt && sameBytes(l.obstacle, window)) : -1;
@@ -340,10 +400,10 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>,
     lanes.unshift(l!);
     return l!.lane;
   }
-  const obstacle = new Uint8Array(SIZE_X * SIZE_Z);
-  for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (terrain.height[columnIndex(x, z)]! > 0) obstacle[columnIndex(x, z)] = 1;
-  for (const cell of kinds.keys()) obstacle[columnIndex(keyX(cell), keyZ(cell))] = 1;
-  const lane = laneOf(obstacle, cx, cz, reverse);
+  const obstacle = shore.obstacle.slice();
+  for (const i of over) obstacle[i] = 1;
+  shore.over = over;
+  const lane = laneOf(obstacle, cx, cz, reverse, shore);
   if (!keep) return lane;
   lanes.unshift({ hash, salt, obstacle: window, lane });
   if (lanes.length > LANES_KEPT) lanes.pop();
@@ -357,9 +417,9 @@ const LANES_KEPT = 64;
 /** (Platform 19b) Lanes kept (sea-lanes-kept.test.ts). */
 export const laneWays = { kept: 0 };
 
-function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean): SeaLane {
+function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean, shore: Shore): SeaLane {
   const need = BOATS.laneClear + MARGIN;
-  const field = lazyField(obstacle, need + 1);
+  const field = lazyField(obstacle, need + 1, shore);
   const edge = BOATS.laneEdge;
   // (Platform 33: outside the field's box it reads `reach`, which is clear: most of a ray in from the big chart's edge.)
   const bx0 = (field.i0 - 1) / FINE, bz0 = (field.j0 - 1) / FINE, bx1 = (field.i0 + field.w) / FINE, bz1 = (field.j0 + field.h) / FINE;

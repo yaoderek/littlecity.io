@@ -12,6 +12,7 @@
 
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import { positionOf, type Mat4 } from '@/core/mat4';
+import { socketOf } from '@/resolve/parts';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
 import { BIRDS } from '@/style/birds';
 import { defineBehaviour, type LifeContext, type Signals } from '../api';
@@ -123,7 +124,7 @@ function survey(s: GullState, ctx: Ctx): void {
   const over = tallestNear(shape, s.wantX, s.wantZ, s.radius * 1.3 + 1);
   s.wantH = Math.max(SEA_Y + BIRDS.gullHeight + BIRDS.gullHeightMore * ctx.rand('height'), over + BIRDS.gullClear + 0.5 * ctx.rand('height'));
   // The perch the rule gave it, if it still stands (not on a wreck); else a spot on the water near home.
-  const found = params.perch ? shape.sockets.find((k) => k.id === params.perch) : undefined;
+  const found = params.perch ? socketOf(shape, params.perch) : undefined;
   const socket = found && (found.structure === undefined || !wrecked(shape).has(found.structure)) ? found : undefined;
   const frame = socket ? ctx.stage.socket(socket.id) : null;
   if (socket && frame) {

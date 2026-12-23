@@ -18,6 +18,7 @@ import { boatPose } from '../mischief/boatwreck';
 import { CELL_H, DIR4, keyX, keyZ, SEA_Y, type Dir4 } from '@/core/grid';
 import { positionOf, transformPoint, type Mat4, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { rowboatBow } from '@/parts/actors/boats/rowboat.part';
+import { socketOf } from '@/resolve/parts';
 import type { ActorOf, DressingPlan } from '@/resolve/plan';
 import { freeWater } from '@/rules/roles/dock-shape';
 import { BOATS } from '@/style/boats';
@@ -127,7 +128,7 @@ function moor(state: RowboatState, ctx: LifeContext<ActorOf<'rowboat'>>): void {
   state.alongX = state.outZ;
   state.alongZ = -state.outX;
   state.line = ctx.item.params?.line ?? BOATS.line;
-  const socket = ctx.shape.sockets.find((s) => s.id === at.socket);
+  const socket = socketOf(ctx.shape, at.socket);
   const onDock = socket?.structure !== undefined && ctx.shape.structures.get(socket.structure)?.kind === 'dock';
   if (onDock) {
     // The socket floats on the water 0.2 off the deck's face; the bollard stands on the deck behind it.

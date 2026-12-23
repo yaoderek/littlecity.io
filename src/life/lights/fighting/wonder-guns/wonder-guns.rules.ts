@@ -60,6 +60,7 @@ import { isGuarded, placesOn } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
 import { TOWER_WATCH, towerSite, towersOn } from '@/world/big/towers';
 import { ruinStage } from '@/world/damage';
+import { cellsOfKind } from '@/world/standing';
 import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { ironBoxes, IRON_GUNS } from '../iron-city/iron-guns';
 import { fightOf } from '../wonder-fights/fights';
@@ -209,15 +210,16 @@ export interface WonderGuns {
 
 /** The cannons inside a box of columns (x0 ≤ x < x1, z0 ≤ z < z1) in the world: each gun's cell, sorted. */
 export function gunsIn(w: World, box: readonly [number, number, number, number]): CellKey[] {
-  const out: CellKey[] = [];
-  for (let z = box[1]; z < box[3]; z++)
-    for (let x = box[0]; x < box[2]; x++)
-      for (let y = 1; y < WGUN.levels; y++) {
-        const c = key(x, y, z);
-        if (w.blocks.get(c)?.kind === 'cannon') out.push(c);
-      }
-  return out.sort((a, b) => a - b);
+  return gunsAmong(cellsOfKind(w, 'cannon'), box);
 }
+/** (Platform 33) The same of the world's cannons already listed: a hundred boxes were read cell by cell after every edit. */
+const gunsAmong = (cannons: readonly CellKey[], box: readonly [number, number, number, number]): CellKey[] =>
+  cannons
+    .filter((c) => {
+      const x = keyX(c), z = keyZ(c), y = keyY(c);
+      return x >= box[0] && x < box[2] && z >= box[1] && z < box[3] && y >= 1 && y < WGUN.levels;
+    })
+    .sort((a, b) => a - b);
 
 /** A gun stands: its cannon is whole (under stage 2) and the storey under it stands (not rubble). */
 export function gunStands(w: World, cell: CellKey): boolean {
@@ -286,14 +288,19 @@ export default defineRules<WonderGunsBag, WonderGuns>({
     let awake = new Set<string>();
     const sleeps = (g: WonderGun): boolean => g.sight !== WGUN.sight && !awake.has(g.id);
 
+    let lookedOver: readonly CellKey[] | null = null;
     const look = (): void => {
       const w = ctx.world;
       if (!w || w === lookedIn || s.played - lookedAt < WGUN.look) return;
       lookedAt = s.played;
       lookedIn = w;
+      // (Platform 33) The world's cannons, the same list while none comes or goes: then no box holds one it did not.
+      const guns = cellsOfKind(w, 'cannon');
+      if (guns === lookedOver) return;
+      lookedOver = guns;
       for (const g of (boxes ??= guardedBoxes(seed))) {
         if (found.has(g.id)) continue;
-        const cells = gunsIn(w, g.box).filter((c) => !g.pick || g.pick(keyX(c), keyZ(c)));
+        const cells = gunsAmong(guns, g.box).filter((c) => !g.pick || g.pick(keyX(c), keyZ(c)));
         if (!cells.length) continue;
         found.add(g.id);
         const near = { x: g.x, z: g.z, r: g.r };

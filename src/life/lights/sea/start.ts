@@ -111,7 +111,7 @@ import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls'
 import { touchPicture } from './touch/pictures';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 import { onPage } from '@/life/page';
-import { keptCells } from '@/world/standing';
+import { builtColumns, keptCells } from '@/world/standing';
 import { piecesOf } from '@/empire/lights/shared/pieces';
 
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
@@ -339,7 +339,7 @@ export function startSea(host: SeaHost): Sea {
   let slipsOf: { w: World; cols: number[] } | null = null;
   const slipCols = (w: World): readonly number[] => {
     if (slipsOf?.w !== w) {
-      const yards = findPieceYards({ blocks: w.blocks, docks: piecesOf(w).docks }, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0);
+      const yards = findPieceYards({ blocks: w.blocks, docks: piecesOf(w).docks, built: builtColumns(w) }, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0);
       slipsOf = { w, cols: yards.flatMap((y) => y.pieces.flatMap((pc) => pc.cols.map((c) => c.x + c.z * plan.size))) };
     }
     return slipsOf.cols;

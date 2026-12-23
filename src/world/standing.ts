@@ -109,12 +109,15 @@ function countsOf(w: World): Uint8Array {
   return n;
 }
 
-/** The columns (`columnIndex`) of a world with a block in them, at any height. */
-export function builtColumns(w: World): { has(column: number): boolean } {
-  if (layered()) return { has: (i) => countsOf(w)[i]! > 0 };
-  const out = new Set<number>();
-  for (const c of w.blocks.keys()) out.add(columnIndex(keyX(c), keyZ(c)));
-  return out;
+/** The columns (`columnIndex`) of a world with a block in them, at any height, and how many blocks each holds. */
+export function builtColumns(w: World): { has(column: number): boolean; count(column: number): number } {
+  if (layered()) return { has: (i) => countsOf(w)[i]! > 0, count: (i) => countsOf(w)[i]! };
+  const out = new Map<number, number>();
+  for (const c of w.blocks.keys()) {
+    const i = columnIndex(keyX(c), keyZ(c));
+    out.set(i, (out.get(i) ?? 0) + 1);
+  }
+  return { has: (i) => out.has(i), count: (i) => out.get(i) ?? 0 };
 }
 
 /** The blocks at the sea's level. */

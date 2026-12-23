@@ -5,7 +5,7 @@
 // Kept apart so the rules read it without the resolver.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
-import type { DressingPlan, ShapePlan, Structure } from './plan';
+import type { DressingPlan, ShapePlan, Socket, Structure } from './plan';
 
 export interface DressedPart {
   dressing: DressingPlan;
@@ -77,3 +77,17 @@ const byKind = keptBy((part: ShapePlan): ReadonlyMap<Structure['kind'], readonly
 });
 /** A plan's structures of one kind, in its order: read of a district once, not of every structure of the world after every edit. */
 export const structuresOf = (shape: ShapePlan, kind: Structure['kind']): readonly Structure[] => shapeParts(shape).flatMap((p) => byKind(p).get(kind) ?? []);
+
+const socketsById = keptBy((part: ShapePlan): ReadonlyMap<string, Socket> => {
+  const out = new Map<string, Socket>();
+  for (const s of part.sockets) if (!out.has(s.id)) out.set(s.id, s);
+  return out;
+});
+/** The first socket of a plan with this id: looked up in each district, whose sockets are read once, not one after another through every socket of the world. */
+export function socketOf(shape: ShapePlan, id: string): Socket | undefined {
+  for (const p of shapeParts(shape)) {
+    const s = socketsById(p).get(id);
+    if (s) return s;
+  }
+  return undefined;
+}

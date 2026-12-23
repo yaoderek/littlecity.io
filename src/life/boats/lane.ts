@@ -3,11 +3,12 @@
 // in them over water; a house on land leaves both alone, and on Empire's one world working the lane out
 // again cost 12 ms in the frame after every house. Pure but for its one-entry memory.
 
-import { columnIndex, keyX, keyZ, SIZE_X } from '@/core/grid';
+import { SIZE_X } from '@/core/grid';
 import type { Facts } from '@/resolve/facts/api';
+import { eachColumn } from '@/resolve/layers';
 import { seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
 
-let last: { terrain: object; water: string; lane: SeaLane; at: number } | null = null;
+let last: { terrain: object; water: readonly number[]; lane: SeaLane; at: number } | null = null;
 
 /**
  * (2026-12-15) On a big world (Empire's 1024 chart) the lane is worked out over the whole chart, about 170 ms;
@@ -17,23 +18,23 @@ let last: { terrain: object; water: string; lane: SeaLane; at: number } | null =
 export const BIG_LANE_STALE_MS = 10_000;
 const BIG = 512;
 
-/** The columns over water that hold a block, as one string (empty for most towns). */
-function waterBlocks(f: Facts): string {
+/** The columns over water that hold a block, ascending (none in most towns). */
+function waterBlocks(f: Facts): readonly number[] {
   const h = f.terrain.height;
   const out: number[] = [];
-  for (const cell of f.kinds.keys()) {
-    const i = columnIndex(keyX(cell), keyZ(cell));
+  eachColumn(f.kinds, (i) => {
     if (!(h[i]! > 0)) out.push(i);
-  }
-  return out.sort((a, b) => a - b).join(',');
+  });
+  return out.sort((a, b) => a - b);
 }
+const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** The town's sea lane: the last one again when neither the land nor the blocks over water changed. */
 export function laneOf(f: Facts): SeaLane {
   const now = performance.now();
   if (last && SIZE_X >= BIG && last.terrain === f.terrain && now - last.at < BIG_LANE_STALE_MS) return last.lane;
   const water = waterBlocks(f);
-  if (last && last.terrain === f.terrain && last.water === water) return last.lane;
+  if (last && last.terrain === f.terrain && same(last.water, water)) return last.lane;
   const lane = seaLane(f);
   last = { terrain: f.terrain, water, lane, at: now };
   return lane;

@@ -74,6 +74,20 @@ export function markColumns(kinds: ReadonlyMap<CellKey, unknown>, out: Uint8Arra
   else for (const c of kinds.keys()) if (keyY(c) <= top) out[columnIndex(keyX(c), keyZ(c))] = v;
 }
 
+/** Every column (`columnIndex`) the map has something in: of a joined map, each district's once, worked out once and kept with it. */
+export function eachColumn(kinds: ReadonlyMap<CellKey, unknown>, fn: (column: number) => void): void {
+  if (kinds instanceof Layers) for (const m of kinds.parts() as readonly ReadonlyMap<CellKey, unknown>[]) lowOf(m, SIZE_Y).forEach(fn);
+  else {
+    const told = new Set<number>();
+    for (const c of kinds.keys()) {
+      const i = columnIndex(keyX(c), keyZ(c));
+      if (told.has(i)) continue;
+      told.add(i);
+      fn(i);
+    }
+  }
+}
+
 /** Tiles of 2⁴ columns a side. */
 const TILE = 4;
 const NONE: readonly number[] = [];

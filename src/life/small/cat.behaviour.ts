@@ -13,6 +13,7 @@
 
 import { keyX, keyZ } from '@/core/grid';
 import { compose, multiply, rotationY, scaling, translation, type Mat4Like } from '@/core/mat4';
+import { socketOf } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { defineBehaviour, type LifeStage, type TimeSignal } from '../api';
 import { scaresOf } from '../birds/scare';
@@ -130,7 +131,7 @@ export default defineBehaviour({
     const base = ctx.instance.base;
     const from = multiply(base, translation(state.side * 0.24, 0, 0.12));
     const at = ctx.item.at;
-    const sock = at && 'socket' in at ? ctx.shape.sockets.find((k) => k.id === at.socket) : undefined;
+    const sock = at && 'socket' in at ? socketOf(ctx.shape, at.socket) : undefined;
     let to = refuge(ctx.stage, ctx.shape, sock?.structure, from[12]!, from[14]!);
     if (!to) {
       // Nowhere near to go in: off along the street, away from the trouble, round the corner.

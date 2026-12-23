@@ -27,7 +27,7 @@
 // (a three-wide dock and a warehouse, recognised in ../shared/look.ts) is keyed by its dock's. Cells already in an
 // old yard are left to it.
 
-import { below, type CellKey, inColumnBounds, key, keyX, keyY, keyZ, SIZE_Y } from '@/core/grid';
+import { below, type CellKey, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SIZE_Y } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 
 export type PieceKind = 'slip' | 'quay' | 'shed' | 'loft';
@@ -88,6 +88,8 @@ export interface YardWorld {
   /** (Platform 33) Its sound Docks at the water, and its sound house blocks with nothing under them, when they are known already (../shared/pieces.ts). */
   docks?: readonly CellKey[];
   bases?: readonly CellKey[];
+  /** (Platform 33) How many blocks stand in a column (`columnIndex`), when it is known already (@/world/standing). */
+  built?: { count(column: number): number };
 }
 
 /** A world's sound house blocks with nothing under them, as given or found. */
@@ -104,7 +106,7 @@ function basesIn(w: YardWorld): Iterable<CellKey> {
  * dozen, where every house of the world was looked at after every edit. False: a column with two houses in it, one over
  * the other (which is meant goes by the world's order): then all are to be told.
  */
-function housesBy(blocks: World['blocks'], docks: ReadonlySet<number>, seen: (b: Block, c: CellKey) => void): boolean {
+function housesBy({ blocks, built }: YardWorld, docks: ReadonlySet<number>, seen: (b: Block, c: CellKey) => void): boolean {
   const col = (x: number, z: number): number => x + z * 4096;
   const told = new Set<number>(), next: number[] = [...docks], found: CellKey[] = [];
   while (next.length) {
@@ -114,8 +116,11 @@ function housesBy(blocks: World['blocks'], docks: ReadonlySet<number>, seen: (b:
       if (told.has(col(x, z)) || !inColumnBounds(x, z)) continue;
       told.add(col(x, z));
       let at: CellKey | null = null;
-      for (let y = 0; y < SIZE_Y; y++) {
+      // (As far up as the column has blocks.)
+      let left = built ? built.count(columnIndex(x, z)) : SIZE_Y;
+      for (let y = 0; y < SIZE_Y && left > 0; y++) {
         const k = key(x, y, z), b = blocks.get(k);
+        if (b || !built) left--;
         if (b?.kind !== 'house' || b.ruin || (y > 0 && blocks.has(key(x, y - 1, z)))) continue;
         if (at !== null) return false;
         at = k;
@@ -151,7 +156,7 @@ export function findPieceYards(w: YardWorld, water: (x: number, z: number) => bo
   // (Platform 18) forEach: a for-of made a pair for every piece of the whole world, on every look.
   if (w.docks) {
     for (const c of w.docks) seen(w.blocks.get(c)!, c);
-    if (!housesBy(w.blocks, docks, seen)) for (const c of basesIn(w)) seen(w.blocks.get(c)!, c);
+    if (!housesBy(w, docks, seen)) for (const c of basesIn(w)) seen(w.blocks.get(c)!, c);
   } else w.blocks.forEach(seen);
   const dock = (x: number, z: number): boolean => docks.has(col(x, z));
   const land = (x: number, z: number): boolean => !water(x, z) && !dock(x, z);

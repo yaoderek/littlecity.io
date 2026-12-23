@@ -21,15 +21,19 @@ export function openWater(shape: ShapePlan, x: number, z: number): boolean {
  */
 export function waterCentre(shape: ShapePlan, hx: number, hz: number, reach: number): { x: number; z: number } | null {
   const r = Math.ceil(reach);
+  // (Platform 33: each column asked once, not once for each of the 25 round it.)
+  const w = 2 * (r + 2) + 1, open = new Uint8Array(w * w);
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) if (openWater(shape, hx + i - r - 2, hz + j - r - 2)) open[i + j * w] = 1;
   let best: { x: number; z: number } | null = null;
   let bestScore = 0;
   for (let dz = -r; dz <= r; dz++) {
     for (let dx = -r; dx <= r; dx++) {
       const x = hx + dx, z = hz + dz;
       const dist = Math.hypot(dx, dz);
-      if (dist > reach || !openWater(shape, x, z)) continue;
+      const at = dx + r + 2 + (dz + r + 2) * w;
+      if (dist > reach || open[at] === 0) continue;
       let wet = 0;
-      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (openWater(shape, x + i, z + j)) wet++;
+      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) wet += open[at + i + j * w]!;
       // Open water all round is best; about three columns from home is nicest. Ties fall to the first met (lowest z, then x).
       const score = wet - Math.abs(dist - 3) * 0.6;
       if (!best || score > bestScore + 1e-9) {
