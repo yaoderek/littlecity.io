@@ -962,6 +962,14 @@ function report(name, r, note, got, trace, cpu) {
   };
   const parts = mean('parts'), sys = mean('sys');
   console.log(`  mean a frame by the clock: ${listed(parts, 8)} | ${listed(sys, Number(flags.sys ?? 8))}`);
+  // (What makes a frame long: each part's time in the slowest tenth of them, over what it is in the middle of them all.)
+  const slow = fr.filter((f) => f.js >= pct(js, 0.9)), middle = [...fr].sort((x, y) => x.js - y.js).slice(Math.floor(fr.length * 0.3), Math.ceil(fr.length * 0.7));
+  const over = (k) => {
+    const sum = {};
+    for (const [list, sign] of [[slow, 1], [middle, -1]]) for (const f of list) for (const [n, ms] of Object.entries(f[k] ?? {})) sum[n] = (sum[n] ?? 0) + (sign * ms) / list.length;
+    return sum;
+  };
+  console.log(`  the slowest tenth, ${f1(slow.reduce((n, f) => n + f.js, 0) / slow.length)} ms each, over the middle's ${f1(middle.reduce((n, f) => n + f.js, 0) / middle.length)}: ${listed(over('parts'), 12)} | ${listed(over('sys'), 8)}`);
   const by = new Map();
   for (const f of fr) (by.get(phase(f.at)) ?? by.set(phase(f.at), []).get(phase(f.at))).push(f);
   for (const [k, list] of by) console.log(`    ${k.padEnd(14)} ${String(list.length).padStart(5)} frames, ${spread(list.map((f) => f.gap))}, over 20 ms ${list.filter((f) => f.gap > 20).length}; js ${spread(list.map((f) => f.js))}`);

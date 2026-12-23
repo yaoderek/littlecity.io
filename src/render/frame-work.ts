@@ -7,6 +7,12 @@
 //
 // Until a frame has begun (the tests, a view drawn without main.ts's loop) every share is its own whole budget, as
 // before.
+//
+// (Platform 33) What is left of a frame depends on what its ordinary work takes, and that on the machine: a Mac on its
+// battery runs at half its speed, and there every edit's work on top made the frame late, while on the mains more would
+// have fitted. So main.ts says when each stage of the frame begins (`frameStage`) and when its work is done (`frameEnds`),
+// and the time from each stage to the end, in the quicker of the last frames (those with nothing extra in them), is kept
+// back for what is still to come.
 
 import { slice } from '@/core/slices';
 
@@ -19,11 +25,60 @@ export const FRAME_WORK_MS = 8;
 /** Frames a worker may be made to wait in a row: on the next it takes its own budget whatever the frame has spent. */
 export const WAIT_MAX = 2;
 
+/** What a frame at 60 a second has for the page's own work, ms: the rest goes to Chrome's (laying it out, handing it to the card). */
+const FRAME_MS = 1000 / 60, KEPT_MS = 2.4;
+/** The stages of a frame: its start, life, what comes after life (the preview), the drawing. */
+export type Stage = 0 | 1 | 2 | 3;
+const STAGES = 4;
+/** Frames remembered, and which of them, the quickest first, tells what the ordinary work takes; how often it is looked up. */
+const PAST = 60, ORDINARY = 0.3, LOOKED_UP = 10;
+
 let began = NaN;
+let stage: Stage = 0;
+const from = new Float64Array(STAGES), past = Array.from({ length: STAGES }, () => new Float64Array(PAST)), toCome = new Float64Array(STAGES).fill(NaN);
+const sorted = new Float64Array(PAST);
+let frames = 0;
 
 /** The frame has begun (main.ts, first thing in each animation frame). */
 export function frameBegins(now: number = performance.now()): void {
   began = now;
+  stage = 0;
+  from.fill(NaN);
+  from[0] = now;
+}
+
+/** The frame's next stage begins. */
+export function frameStage(next: Stage, now: number = performance.now()): void {
+  stage = next;
+  from[next] = now;
+}
+
+/** The frame's work is done. */
+export function frameEnds(now: number = performance.now()): void {
+  for (let s = 0; s < STAGES; s++) past[s]![frames % PAST] = now - from[s]!;
+  frames++;
+  if (frames < PAST || frames % LOOKED_UP !== 0) return;
+  for (let s = 0; s < STAGES; s++) {
+    sorted.set(past[s]!);
+    toCome[s] = sorted.sort()[Math.floor(PAST * ORDINARY)]!;
+  }
+}
+
+/** Forgets what frames took (the tests; a page whose frames are another length now). */
+export function forgetFrames(): void {
+  frames = 0;
+  toCome.fill(NaN);
+  began = NaN;
+}
+
+/** Milliseconds of this frame that its ordinary work leaves for what may wait, from `now` (Infinity: no frame has begun). */
+export function frameLeft(now: number = performance.now()): number {
+  if (Number.isNaN(began)) return Infinity;
+  const rest = toCome[stage]!;
+  if (Number.isNaN(rest)) return slice(FRAME_WORK_MS) - (now - began);
+  // (A machine whose ordinary frame is longer than a refresh shows one at every second or third: up to that one, then.)
+  const beat = slice(FRAME_MS), beats = Math.max(1, Math.ceil((toCome[0]! + KEPT_MS / 2) / beat));
+  return beat * beats - KEPT_MS - (now - began) - rest;
 }
 
 /** One worker's share of each frame's spare time. */
@@ -47,7 +102,7 @@ export class FrameShare {
   budget(now: number = performance.now()): number {
     const own = slice(this.ms);
     if (Number.isNaN(began)) return own;
-    const left = slice(FRAME_WORK_MS) - (now - began);
+    const left = frameLeft(now);
     if (left >= this.need) {
       this.waited = 0;
       return Math.min(own, left);

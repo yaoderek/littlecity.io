@@ -7,6 +7,7 @@
  * game) all of it is made at once, as before.
  */
 import { slice } from '@/core/slices';
+import { frameLeft } from '@/render/frame-work';
 
 let turns = false;
 
@@ -24,7 +25,9 @@ export class Turn {
 
   /** A new frame. */
   begin(): void {
-    this.till = turns ? performance.now() + slice(this.ms) : Infinity;
+    const now = performance.now();
+    // (Nor longer than the frame has left: several makers, each with its own few milliseconds, were one late frame.)
+    this.till = turns ? now + Math.min(slice(this.ms), frameLeft(now)) : Infinity;
     this.some = false;
   }
 

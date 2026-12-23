@@ -23,7 +23,7 @@ import type { TimeHold } from '@/life/api';
 import { holdYear, type SeasonHold, type WeatherHold } from '@/life/season';
 import { partPhases } from '@/life/signals';
 import { createSlider, type SliderStop } from './slider';
-import { slice } from '@/core/slices';
+import { FrameShare } from '@/render/frame-work';
 import type { CameraPose, Ghost, TownView } from '@/render/api';
 import { builtByHand, playMode, refused, tally, track, watchGrowth } from '@/app/analytics';
 import type { Game } from '@/app/game';
@@ -1125,19 +1125,20 @@ export function createInterface(host: InterfaceHost): Interface {
   const GHOST_CHEAP = 12;
   const GHOST_REST = 2;
   /**
-   * (Platform 33) A big world's preview is worked out over a few frames, GHOST_SLICE ms of each: whole in one, it was
+   * (Platform 33) A big world's preview is worked out over a few frames, 3 ms of each or what the frame has left: whole in one, it was
    * most of what made a frame late while building. One under way is finished before the next is begun, so that something
    * is always shown while the pointer runs on; the one after it is of the square the pointer is at then.
    */
   let making: { steps: GhostSteps; key: string; world: number } | null = null;
-  const GHOST_SLICE = 3;
+  const ghostShare = new FrameShare(3, 1, 3);
   /** Goes on with it; false: there was none. */
   const makeOn = (): boolean => {
     if (!making) return false;
     // (Something was built meanwhile: it would show the world as it was.)
     if (making.world !== worldVersion) making = null;
     else {
-      const { steps, key } = making, until = performance.now() + slice(GHOST_SLICE);
+      const { steps, key } = making, from = performance.now(), ms = ghostShare.budget(from), until = from + ms;
+      if (ms <= 0) return true;
       do {
         const r = steps.next();
         if (r.done) {

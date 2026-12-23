@@ -97,7 +97,7 @@ import { hearGesturesEarly } from '@/life/sound/gesture';
 import { browserLibrary } from './library';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
-import { FrameShare, frameBegins } from '@/render/frame-work';
+import { FrameShare, frameBegins, frameEnds, frameLeft, frameStage } from '@/render/frame-work';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 // The jobs over the empire being played (see syncJobs below).
@@ -186,7 +186,7 @@ let mischiefs = false, lookOwed = 0, lookIn = 0;
 /** What the look will ask for is made in the frames before it, in what is left of each: so many so far (−1: all of it is there). */
 let lookMade = 0;
 /** Of those frames, the most: then she is looked at whatever is still to make. */
-const LOOK_AHEAD = 4;
+const LOOK_AHEAD = 8;
 /** The longest that look waits for the town's dressing (ms): blow upon blow, none may come for a while. */
 const LOOK_LATE = 1500;
 /**
@@ -1043,6 +1043,9 @@ const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = L!.runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
 /** (Platform 14b) Milliseconds a frame Empire spends dressing a district she is coming near. */
 const DRESS_SLICE_MS = 4;
+/** (Platform 33) And in this frame: what it has left of that. */
+let dressMs = DRESS_SLICE_MS;
+const dressShare = new FrameShare(DRESS_SLICE_MS);
 /**
  * (Platform 17) Until the loader has gone, only districts this near the focus (columns) are dressed (and those
  * kept): the start's first dressing was some thirty islets round the home island, 0.6 s before anything showed.
@@ -1071,7 +1074,7 @@ if (lightsBoot && mineNow) {
     soon: () => view.expecting?.() ?? null,
     ...(phoneEmpire ? { shapeNear: PHONE_SHAPE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
-    slice: { get ms() { return slice(DRESS_SLICE_MS); }, now: () => performance.now() },
+    slice: { get ms() { return dressMs; }, now: () => performance.now() },
     at: () => {
       const f = view.streamFocus?.();
       return f ? { x: f[0], z: f[1] } : null;
@@ -1444,11 +1447,13 @@ let held: { ready: { shape: ShapePlan; dressing: DressingPlan }; ms: number } | 
 const LIFE_SLICE_MS = 5;
 /** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
 // (The look waits up to 20 frames for one with room: the rules read the town a third of a second later at most.)
-const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20), ghostShare = new FrameShare(3, 2, Infinity), aheadShare = new FrameShare(4, 1, 0);
+const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20), aheadShare = new FrameShare(4);
 /** (Platform 33) Empire: bursts of work, and what they leave behind (src/core/rest.ts). */
 const leftover = lightsBoot ? new Rest(3000) : null;
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
+/** (Platform 33) Or one that finds less than this left of the frame: what the view takes to take it in. */
+const VIEW_MS = 4;
 /**
  * (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, the time since the
  * last mark goes to the part named. Nothing is done otherwise.
@@ -1523,12 +1528,13 @@ function frame(now: number): void {
   } else if (lookIn !== 1 && (!afterHand || afterHand.ready.shape !== game.shape) && !isFilming() && pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
     // (Home 16) Not while the opening's film plays: the far world's shapes and the dressing of what lies under the mist
     // round her were a quarter of the film's every frame (and most of its garbage); they follow from the hand-over.
-    ready = game.poll();
+    dressMs = lightsBoot && loaderGoneAt > 0 ? dressShare.budget(dressFrom) : slice(DRESS_SLICE_MS);
+    ready = dressMs > 0 ? game.poll() : null;
     census('dress-poll');
     const took = performance.now() - dressFrom;
     // Empire (Perf owner): a dressing that took long to work out is handed to the view, life and the rules
     // in the next frame, so the two halves are never one long frame (a house's dressing frame was 45 ms).
-    if (ready && lightsBoot && took > slice(HAND_ON_MS)) {
+    if (ready && lightsBoot && (took > slice(HAND_ON_MS) || frameLeft() < VIEW_MS)) {
       held = { ready, ms: took };
       ready = null;
       busyFrames = BUSY_FRAMES;
@@ -1630,7 +1636,7 @@ function frame(now: number): void {
     if (lookMade < 0) looks = true;
     else {
       const from = performance.now(), ms = aheadShare.budget(from);
-      lookMade = lightsRun.ahead(ms) ? -1 : lookMade + 1;
+      lookMade = ms > 0 && lightsRun.ahead(ms) ? -1 : lookMade + 1;
       // (With what it asks for there, the look itself is 2 or 3 ms: in this frame if so much is left of its share, else the next.)
       looks = lookMade >= LOOK_AHEAD || (lookMade < 0 && performance.now() - from < ms - 2);
     }
@@ -1709,6 +1715,7 @@ function frame(now: number): void {
     }
   }
   // (Platform 31) Life following the last edit, in what is left of the frame (all of it after a few frames at most).
+  frameStage(1);
   if (editLife) {
     // (Platform 33) And with what the systems told of it will take in this frame's update to read the town again: they
     // were told in no time, all in one frame, and then read it all in that one (20 to 25 ms after a house).
@@ -1728,12 +1735,14 @@ function frame(now: number): void {
   life.update(dt);
   const renderAt = performance.now();
   census('life');
+  frameStage(2, renderAt);
   mischief.flush();
   mischief.holdEdits = false;
   // (Platform 33) The preview asks what is left to spend: not before the rules have looked at her last edit; and not on
   // top of that look, if it took the frame's time.
-  if (lookIn === 0 && !(looks && ghostShare.budget() <= 0)) ui?.beforeRender();
+  if (lookIn === 0 && !(looks && frameLeft() < 2)) ui?.beforeRender();
   census('ui-before');
+  frameStage(3);
   render();
   if (!firstFrameMarked) {
     firstFrameMarked = true;
@@ -1775,6 +1784,7 @@ function frame(now: number): void {
   }
   census('notes');
   inFrame = false;
+  frameEnds();
   frameWork = performance.now() - frameFrom;
   requestAnimationFrame(frame);
 }

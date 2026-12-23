@@ -1426,7 +1426,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Platform 16) Big pieces part drawn: their generators' steps, kept between frames (stepStructure). */
   /** (Platform 23) The big world's shares of each frame's spare time (./frame-work.ts). */
   // (Platform 25) Coming down from the map onto a place not built: the stream's share while the map gives way.
-  const landShare = new FrameShare(LAND_MS);
+  const landShare = new FrameShare(LAND_MS), seenShare = new FrameShare(SEEN_MS);
   const streamShare = new FrameShare(STREAM_MS), rebuildShare = new FrameShare(REBUILD_BUDGET_MS), fitShare = new FrameShare(1), farShare = new FrameShare(3);
   const drawing = new Map<StructureId, { hash: number; it: Iterator<unknown, GenOutput>; ms: number; out?: GenOutput; packing?: Generator<void, Packed, void> }>();
   /** Milliseconds the last frame spent building what waited (ViewApi.spreadMs). */
@@ -2926,7 +2926,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** Draws what has come to be seen since it was planned (a big map's first dressing: some of it, see firstBuild). */
   const drawSeen = (): void => {
-    const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : SIZE_X > MAP_DEFAULT ? performance.now() + slice(SEEN_MS) : Infinity;
+    if (unseen.size === 0 && firstBuild !== 'building') return;
+    const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : SIZE_X > MAP_DEFAULT ? performance.now() + seenShare.budget() : Infinity;
     for (const [id, { item, span }] of unseen) {
       const it = items.get(id);
       if (it && !slots.isVisible(it.slot)) continue;

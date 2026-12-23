@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { FRAME_WORK_MS, FrameShare, frameBegins, WAIT_MAX } from './frame-work';
+import { FRAME_WORK_MS, FrameShare, forgetFrames, frameBegins, frameEnds, frameLeft, frameStage, WAIT_MAX } from './frame-work';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -33,4 +33,41 @@ test('(Platform 23) a share may be let wait longer', () => {
     got.push(share.budget(f * 17 + FRAME_WORK_MS));
   }
   expect(got).toEqual([0, 0, 0, 0, 0, 5, 0]);
+});
+
+test('(Platform 33) once the frames are known, what may wait has what their ordinary work leaves of a refresh, from any stage of the frame', () => {
+  /** Frames whose work before life takes `a` ms, life `b`, the rest `c`. */
+  const play = (a: number, b: number, c: number, n = 60): void => {
+    for (let f = 0; f < n; f++) {
+      const t = 100_000 + f * 17;
+      frameBegins(t);
+      frameStage(1, t + a);
+      frameStage(2, t + a + b);
+      frameStage(3, t + a + b + 1);
+      // (One in three with something extra in it: not what a frame ordinarily takes.)
+      frameEnds(t + a + b + c + (f % 3 === 0 ? 20 : 0));
+    }
+  };
+  forgetFrames();
+  play(1, 2, 3);
+  frameBegins(0);
+  const free = 1000 / 60 - 2.4;
+  expect(frameLeft(0)).toBeCloseTo(free - 6);
+  // Before life with 3 ms of extra work done by then; before the drawing with none.
+  frameStage(1, 4);
+  expect(frameLeft(4)).toBeCloseTo(free - 6 - 3);
+  frameStage(3, 4);
+  expect(frameLeft(4)).toBeCloseTo(free - 6);
+  // A slow machine keeps more back; one that shows a frame at every second refresh has up to that one.
+  play(3, 5, 5);
+  frameBegins(0);
+  expect(frameLeft(0)).toBeCloseTo(free - 13);
+  play(4, 8, 8);
+  frameBegins(0);
+  expect(frameLeft(0)).toBeCloseTo(free + 1000 / 60 - 20);
+  // (And a share still never waits for ever.)
+  const share = new FrameShare(5);
+  expect([0, 1, 2].map(() => share.budget(30))).toEqual([0, 0, 5]);
+  forgetFrames();
+  expect(frameLeft(0)).toBe(Infinity);
 });
