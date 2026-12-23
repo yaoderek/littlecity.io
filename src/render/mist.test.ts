@@ -96,7 +96,8 @@ describe('the light spreads', () => {
   test('part-way, the field is the new one inside the front and the old one outside it', () => {
     const r = revealOf(size, before, after, [], [{ x: 52, z: 48, great: true }])!;
     const fa = mistField(size, before), fb = mistField(size, after);
-    const mid = blendField(size, fa, fb, r, 10);
+    const mid = fa.slice();
+    blendField(size, mid, fb, r, 10);
     const i = (x: number, z: number): number => (z * size + x) * 4;
     expect(mid[i(53, 48)]).toBe(fb[i(53, 48)]);
     expect(mid[i(70, 48)]).toBe(fa[i(70, 48)]);
@@ -329,7 +330,7 @@ describe('what a ship explored shows at once, even while a light spreads (the ma
     const old = mistField(size, a), now = mistField(size, sailed);
     const i = (x: number, z: number): number => (z * size + x) * 4;
     expect(old[i(45, 32) + 1]).toBe(0);
-    exploredInto(old, now);
+    exploredInto(size, old, now, [0, 0, size, size]);
     // Out on her swath the old field (shown outside the front) now holds it explored, at once.
     expect(old[i(45, 32) + 1]).toBe(now[i(45, 32) + 1]);
     expect(old[i(45, 32) + 1]).toBeGreaterThan(200);

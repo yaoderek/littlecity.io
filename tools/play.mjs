@@ -216,6 +216,23 @@ function hands() {
     const from = seen.slice(n);
     return from.find((p) => bare(p.x, p.y)) ?? null;
   };
+  /** The free lit square farthest from the fire in the `turn`th of eight ways round it, and where it is on the screen: a house there spreads the light. */
+  rec.edge = (turn) => {
+    const hx = Math.round(home().x), hz = Math.round(home().z), field = lc.field, at = ((turn % 8) * Math.PI) / 4;
+    let best = null, far = 0;
+    for (let dz = -60; dz <= 60; dz++)
+      for (let dx = -60; dx <= 60; dx++) {
+        const d = Math.hypot(dx, dz), off = Math.abs(Math.atan2(Math.sin(Math.atan2(dz, dx) - at), Math.cos(Math.atan2(dz, dx) - at)));
+        if (d <= far || off > Math.PI / 8 || field.bytes[hx + dx + (hz + dz) * field.size] !== 2) continue;
+        const h = open(hx + dx, hz + dz), cell = key(hx + dx, h, hz + dz);
+        if (!h || !lc.game.can({ type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null }).ok) continue;
+        const [x, y] = lc.view.worldToScreen([hx + dx + 0.5, h * 0.8, hz + dz + 0.5]);
+        if (x < 60 || x > window.innerWidth - 60 || y < 60 || y > window.innerHeight - 140 || !bare(x, y)) continue;
+        far = d;
+        best = { x, y, cell, d: +d.toFixed(1) };
+      }
+    return best;
+  };
   // A drag: the ground under the hand as it went down, and at every frame how far from the hand it is drawn.
   window.addEventListener('pointermove', (e) => (rec.hand = { x: e.clientX, y: e.clientY, at: e.timeStamp }), true);
   let world = lc.world(), press = 0;
@@ -513,6 +530,26 @@ const SESSIONS = {
         await m.click();
         await m.steady(-200, 0, 400);
         await wait(200);
+      }
+    },
+  },
+  // A young town, houses put at the light's edge one after another: the light spreads from each, and the mist with it.
+  edge: {
+    q: 'ready=first-block&debug=1',
+    async before(page) {
+      await page.evaluate(() => document.querySelector('[data-item="house"], .lc-house')?.click());
+      await wait(3000);
+      return `${await page.evaluate(() => window.__lc.lights?.blocks)} Blocks`;
+    },
+    async run(page, m, ms) {
+      const till = performance.now() + ms;
+      for (let k = 0; performance.now() < till; k++) {
+        const p = await page.evaluate((k) => window.__play.edge(k * 3), k);
+        if (!p) continue;
+        await mark(page, 'edge');
+        await m.to(p.x, p.y, 200);
+        await m.click();
+        await wait(120);
       }
     },
   },
