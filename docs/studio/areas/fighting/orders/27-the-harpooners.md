@@ -92,11 +92,20 @@ away.
 **The boarding.** Hooks fly, planks drop, men swing over, a fight by torchlight on her deck, her gold carried back; then they cast
 off. Cut loose, her boarders leap for their own ship. Her crew do the same with her own harpoon.
 
-**Strength.** One against one at the first is as it was. The hits grow a little slower with her guns, since the longer hauls had made
-the fights drag: the flagship's 4 a gun, from 4.6 (150 at most still); the hunter's 3.2, from 3.6 (56 at most, from 62). New: a pirate towing one of her ships off, shot for a seventh of its hits, casts her
-loose and turns on her. One with her gold runs. Standing still loses at each of the six fleets tested. A careful scripted captain
-won all but one of the last runs (a galleon and two frigates: five of six, the sixth got away); that fight is the longest, 77 to
-203 seconds.
+**Strength.** One against one at the first is as it was. Each gun of hers adds a little less (the flagship's hits 4 a gun, from 4.6;
+the hunter's 3.2, from 3.6), and the most they can take is higher (200, from 150; 72, from 62), since the biggest fleet was winning
+by itself about half the time while she stood still. New: a pirate towing one of her ships off, shot for a seventh of its hits,
+casts her loose and turns on her. One with her gold runs. Eight seeds each, a scripted captain: a galleon and two frigates, standing
+still won 0, careful won 6, mostly in about 85 seconds; a galleon and four, standing still won 1, careful won 8.
 
 **Solid.** The tests found her own fleet's ships could be eased into each other, or into hers, after a fight: fixed in
 `fleet.rules.ts` (`clearOfOurs`). Ships of hers cast loose are hulls to the pirates too.
+
+**Frames.** Her fleet laid a whole new way every tick for each ship that was eased a hair off another: up to 20 ms a frame in a
+crowded fight, and there before this order. A nudge now shifts the way with her (207 layings to 62 in one fight).
+The rules' worst frame there fell from 22 to 33 ms to 8 to 10. `frame-stutter`, 2560 × 1440, the Mac shared, two runs: 4 and 9 of
+about 560 frames over 25 ms, against 16 and 14 before; the plain fight beside it had 5 in the second run. The Harpooners' own
+drawing: 1 ms at worst.
+
+**Not known.** Nobody has played it by hand or listened to the new sounds. "No frame over 25 ms added" cannot be shown strictly on a
+shared Mac: the counts lie near the plain fight's. The lair is still not pictured.
