@@ -107,3 +107,6 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 - **The card's timer as the measure of the pace:** with frames on each other's heels it reads twice the drawing (it counts
   the wait for the one before), and a card with little to do slows down until it reads twice again. Step 54 went by it at
   first and sailed at 40 a second.
+- **The canvas's buffer once, not four times, when the sharpness changes:** the page writes `width` and `height` twice over,
+  but Chrome does nothing for a size it already has (0.0 ms). The first write waits until the card has done what it was
+  given, 6 to 33 ms in a real window, and one is needed. Same with and without.
