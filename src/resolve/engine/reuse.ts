@@ -309,7 +309,7 @@ interface Scope {
  * structures, and scopes per structure and reach.
  */
 export class ShapeReuse {
-  private byColumn: (StructureId[] | undefined)[] | null = null;
+  private byColumn: Map<number, StructureId[]> | null = null;
   private scopes = new Map<number, Scope>();
   private boxes = new Map<StructureId, Box>();
   private readonly k: RegionKey = regionKey();
@@ -328,13 +328,14 @@ export class ShapeReuse {
     this.recording?.push(call);
   }
 
-  private columns(): (StructureId[] | undefined)[] {
+  /** (Platform 33: only the columns built on. An array of every column of the chart, a million, was made for each click and each square hovered.) */
+  private columns(): ReadonlyMap<number, StructureId[]> {
     if (this.byColumn) return this.byColumn;
-    const cols: (StructureId[] | undefined)[] = new Array(SIZE_X * SIZE_Z);
+    const cols = new Map<number, StructureId[]>();
     for (const [c, id] of this.facts.structureAt) {
       const i = columnIndex(keyX(c), keyZ(c));
-      const list = cols[i];
-      if (!list) cols[i] = [id];
+      const list = cols.get(i);
+      if (!list) cols.set(i, [id]);
       else if (!list.includes(id)) list.push(id);
     }
     return (this.byColumn = cols);
@@ -366,7 +367,7 @@ export class ShapeReuse {
     const near: StructureId[] = [];
     for (let z = Math.max(0, own.z0 - reach); z <= Math.min(SIZE_Z - 1, own.z1 + reach); z++) {
       for (let x = Math.max(0, own.x0 - reach); x <= Math.min(SIZE_X - 1, own.x1 + reach); x++) {
-        const list = cols[columnIndex(x, z)];
+        const list = cols.get(columnIndex(x, z));
         if (!list) continue;
         for (const id of list) {
           if (id === s || near.includes(id)) continue;

@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { hash } from '@/core/rand';
 import { depthIn } from './solid';
-import { directionOf, hullGap, overlapOf, type HullBox } from './sailing';
+import { directionOf, hullGap, hullsWithin, overlapOf, type HullBox } from './sailing';
 
 const oldCorners = (b: HullBox): [number, number][] => {
   const [fx, fz] = directionOf(b.heading);
@@ -77,6 +77,7 @@ describe('hull rectangles without lists (Platform 25)', () => {
       expect(Object.is(overlapOf(a, b), oldOverlap(a, b)), `overlap ${i}`).toBe(true);
       // Asked the other way round as well, and the same box with itself.
       expect(Object.is(hullGap(b, a), oldGap(b, a)), `gap back ${i}`).toBe(true);
+      for (const gap of [0, 0.4, 1.5, 6]) if (hullsWithin(a, b, gap) !== oldGap(a, b) < gap) expect.fail(`within ${gap}: ${i}`);
       expect(Object.is(overlapOf(a, a), oldOverlap(a, a)), `self ${i}`).toBe(true);
     }
   });

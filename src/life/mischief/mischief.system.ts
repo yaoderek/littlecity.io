@@ -31,6 +31,7 @@ import { fxOf } from '../fx/fx';
 import { ownStage, type Owned } from './owned';
 import { mischiefOf, type Director, type MischiefEvent } from './director';
 import { bombMesh, dustMesh, emberMesh, fallenSailsMesh, firelightMesh, flameMesh, FUSE_TIP, smokeMesh, sparkMesh, spoutMesh, windowGlowMesh } from './meshes';
+import { structuresOf } from '@/resolve/parts';
 
 /** Instances of one mesh, reused: a finished flame is hidden and handed to the next. */
 class Pool {
@@ -700,8 +701,8 @@ export default defineSystem<State>({
       sl.h.release();
       st.sails.delete(id);
     }
-    for (const s of next.shape.structures.values()) {
-      if (s.kind !== 'windmill' || st.sails.has(s.id)) continue;
+    for (const s of structuresOf(next.shape, 'windmill')) {
+      if (st.sails.has(s.id)) continue;
       const ruins = s.cells.map((c) => next.shape.world.blocks.get(c)?.ruin);
       if (!ruins.some((r) => ruinUninhabitable(r))) continue;
       const burnt = ruins.some((r) => ruinCause(r) === 'fire' && ruinStage(r) >= 2);

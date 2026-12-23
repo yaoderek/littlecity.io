@@ -41,6 +41,7 @@ import { mischiefDrawn } from './owned';
 import { harbourOf } from '../ships/visit';
 import { boatNear } from './boatwreck';
 import { SIZE_X } from '@/core/grid';
+import { damagedCells } from '@/resolve/ruins';
 
 /** Seconds between the batches of hits a shockwave does on its way out. */
 const WAVE_BATCH = 0.2;
@@ -455,16 +456,13 @@ export class Director {
     if (!this.rebuild || !shape) return;
     const burning = new Set<StructureId | undefined>(this.engine.burning().map((b) => b.structure));
     const bySid = new Map<StructureId, CellKey[]>();
-    // (Home 16: forEach, not for-of: an entry array for every block of the world twice a second was most of the
-    // Empire's garbage while its opening plays.)
-    shape.world.blocks.forEach((b, cell) => {
-      if (!b.ruin) return;
+    for (const cell of damagedCells(shape.world)) {
       const sid = shape.structureAt.get(cell);
-      if (sid === undefined || burning.has(sid)) return;
+      if (sid === undefined || burning.has(sid)) continue;
       let l = bySid.get(sid);
       if (!l) bySid.set(sid, (l = []));
       l.push(cell);
-    });
+    }
     for (const sid of [...this.mendOwed.keys()]) if (!bySid.has(sid)) this.mendOwed.delete(sid);
     // Every building due a repair this tick, in structure order; the cap serves them in turn from the cursor.
     const due: { sid: StructureId; cells: CellKey[]; steps: number; rate: number }[] = [];

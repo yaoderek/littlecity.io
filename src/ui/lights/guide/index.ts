@@ -14,6 +14,7 @@
 
 import { CELL_H, colKey, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
+import type { World } from '@/core/world';
 import type { Game } from '@/app/game';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
@@ -59,6 +60,7 @@ import { touchLook } from '../phone/look';
 import { createAway } from '../phone/away';
 import { shownInRow } from '../phone/tray-row';
 import './guide.css';
+import { builtColumns, cellsOfKind, keptCells, ruinedCells } from '@/world/standing';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
 export interface GuideSource {
@@ -330,7 +332,7 @@ export function createGuide(o: {
     const fire = o.source.fire;
     const out: P2[] = [];
     if (!fire) return out;
-    for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'dock' && keyY(k) === 0 && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 40) out.push({ x: keyX(k), z: keyZ(k) });
+    for (const k of cellsOfKind(o.game.world, 'dock')) if (keyY(k) === 0 && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 40) out.push({ x: keyX(k), z: keyZ(k) });
     return out;
   };
   /** (Slice 04) A point of the screen is on one of her Docks (its deck's square, a little round it). */
@@ -422,15 +424,14 @@ export function createGuide(o: {
           }),
         );
       if (!yardPlan || !fits(yardPlan)) {
-        const taken = new Set<number>();
-        for (const c of o.game.world.blocks.keys()) taken.add(colKey(keyX(c), keyZ(c)));
+        const taken = builtColumns(o.game.world);
         const may = new Map<number, boolean>();
         const dockAtXZ = (x: number, z: number): boolean => (o.game.world.blocks.get(key(x, 0, z)) as { kind?: string } | undefined)?.kind === 'dock';
         yardPlan = planYard(
           {
             water: (x, z) => inColumnBounds(x, z) && level(x, z) === 0,
             level,
-            free: (x, z) => !taken.has(colKey(x, z)),
+            free: (x, z) => !(inColumnBounds(x, z) && taken.has(columnIndex(x, z))),
             may: (x, z, kind) => {
               const mk = colKey(x, z) * 2 + (kind === 'dock' ? 1 : 0);
               let v = may.get(mk);
@@ -537,18 +538,19 @@ export function createGuide(o: {
   };
   /** (Slice 04b) Her House Blocks by the landing (within 30 columns of the fire), counted when the town changes. */
   let housesKey = -1, housesN = 0, cannonsN = 0;
+  let homeHouses: { x: number; z: number; cells: (w: World) => readonly CellKey[] } | null = null;
   const housesNow = (): number => {
     const fire = o.source.fire;
     if (!fire) return 0;
     if (housesKey === o.game.world.blocks.size) return housesN;
     housesKey = o.game.world.blocks.size;
-    housesN = 0;
-    cannonsN = 0;
-    for (const [k, b] of o.game.world.blocks) {
-      const kind = (b as { kind?: string }).kind;
-      if (kind === 'house' && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 30) housesN++;
-      else if (kind === 'cannon') cannonsN++;
+    // (Platform 33: kept along the edits, @/world/standing.)
+    if (homeHouses?.x !== fire.x || homeHouses.z !== fire.z) {
+      const { x, z } = fire;
+      homeHouses = { x, z, cells: keptCells((b, k) => b.kind === 'house' && Math.hypot(keyX(k) - x, keyZ(k) - z) < 30) };
     }
+    housesN = homeHouses.cells(o.game.world).length;
+    cannonsN = cellsOfKind(o.game.world, 'cannon').length;
     return housesN;
   };
   /** (Neighbours 09) Her Cannons standing (counted with her houses, when the town changes). */
@@ -562,8 +564,8 @@ export function createGuide(o: {
     if (t0 - burntAt < 1000) return burntWas;
     burntAt = t0;
     burntWas = false;
-    for (const [k, b] of o.game.world.blocks)
-      if (ruinUninhabitable((b as { ruin?: number }).ruin) && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < BURNT_NEAR) {
+    for (const k of ruinedCells(o.game.world))
+      if (ruinUninhabitable(o.game.world.blocks.get(k)!.ruin) && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < BURNT_NEAR) {
         burntWas = true;
         break;
       }
@@ -724,9 +726,8 @@ export function createGuide(o: {
   const findSpot = (): (P2 & { y: number }) | null => {
     const fire = o.source.fire;
     if (!fire) return null;
-    const taken = new Set<number>();
-    for (const k of o.game.world.blocks.keys()) taken.add(colKey(keyX(k), keyZ(k)));
-    const clear = (x: number, z: number): boolean => !taken.has(colKey(x, z));
+    const taken = builtColumns(o.game.world);
+    const clear = (x: number, z: number): boolean => !(inColumnBounds(x, z) && taken.has(columnIndex(x, z)));
     const legal = (x: number, z: number): boolean => clear(x, z) && !hidesFire(x, z) && o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: 'house', color: 'auto', from: null }).ok;
     const wreck = o.source.wreck?.() ?? null;
     const at = roofSpot({ fire, wreck, level, free: legal }) ?? roofSpot({ fire, wreck, level, free: clear });
@@ -738,19 +739,18 @@ export function createGuide(o: {
     const fire = o.source.fire;
     const piece = o.tray()?.inHand ?? 'house';
     if (!fire) return null;
-    const taken = new Set<number>();
+    const taken = builtColumns(o.game.world);
     const houses: P2[] = [];
-    for (const [k, b] of o.game.world.blocks) {
+    for (const k of cellsOfKind(o.game.world, 'house')) {
       const x = keyX(k), z = keyZ(k);
-      taken.add(colKey(x, z));
-      if ((b as { kind?: string }).kind === 'house' && Math.hypot(x - fire.x, z - fire.z) < 14) houses.push({ x, z });
+      if (Math.hypot(x - fire.x, z - fire.z) < 14) houses.push({ x, z });
     }
     // The one nearest the eye: nothing of the town stands in front of it.
     let best: P2 | null = null, bestD = -Infinity;
     for (const h of houses)
       for (const [ax, az] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
         const x = h.x + ax, z = h.z + az;
-        if (taken.has(colKey(x, z)) || level(x, z) <= 0 || level(x, z) !== level(h.x, h.z)) continue;
+        if (!inColumnBounds(x, z) || taken.has(columnIndex(x, z)) || level(x, z) <= 0 || level(x, z) !== level(h.x, h.z)) continue;
         if (!o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: piece as never, color: 'auto', from: null }).ok) continue;
         // (Not on the fire itself, nor hard against it, nor in front of it.)
         if (Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) < 1.6 || hidesFire(x, z)) continue;
@@ -767,8 +767,7 @@ export function createGuide(o: {
     const fire = o.source.fire;
     if (!fire) return null;
     let best: (P2 & { y: number }) | null = null, bestD = Infinity;
-    for (const [k, b] of o.game.world.blocks) {
-      if ((b as { kind?: string }).kind !== 'house') continue;
+    for (const k of cellsOfKind(o.game.world, 'house')) {
       const x = keyX(k), y = keyY(k), z = keyZ(k);
       const d = Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z);
       if (d >= 14 || d >= bestD || o.game.world.blocks.has(key(x, y + 1, z))) continue;
@@ -804,13 +803,12 @@ export function createGuide(o: {
     if (!pen || pen.entry !== 'orchard') return null;
     // (Home 06a2) The six trees an orchard needs, on the plot's own squares (./pencil.ts plotTrees).
     const trees = plotTrees(pen);
-    const taken = new Set<number>();
-    for (const k of o.game.world.blocks.keys()) taken.add(colKey(keyX(k), keyZ(k)));
+    const taken = builtColumns(o.game.world);
     // The free square highest on the screen first: a tree planted in front would stand over the next tap.
     let best: (P2 & { y: number }) | null = null, top = Infinity;
     for (const q of trees) {
       const { x, z } = q;
-      if (taken.has(colKey(x, z))) continue;
+      if (inColumnBounds(x, z) && taken.has(columnIndex(x, z))) continue;
       const y = level(x, z) * CELL_H, sy = o.worldToScreen([x + 0.5, y, z + 0.5])[1];
       plotLeft.push({ x, z, y });
       if (sy < top) {

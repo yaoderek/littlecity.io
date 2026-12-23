@@ -21,6 +21,8 @@ import type { Edit, EditResult, World } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 import { SLOTS, slotBox } from '@/world/big/chart';
+import { cellsOfKind, ruinedCells } from '@/world/standing';
+import { keptBy, shapeParts } from '@/resolve/parts';
 
 /** How far a small light reaches. */
 export const SMALL_REACH = 5;
@@ -389,44 +391,49 @@ function inWonder(x: number, z: number): boolean {
   return WONDER_BOXES.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
 }
 
-export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[], towns: readonly { x: number; z: number }[] = []): Light[] {
-  const out: Light[] = [...great];
-  // Towns (Stage 3): a survivor town's buildings are theirs: they light nothing of the player's (its own light
-  // is the town's, given in `great`).
-  const theirs = (x: number, z: number): boolean => towns.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 <= (TOWN_REACH + 0.5) ** 2);
-  const ruined = new Set<StructureId>();
-  for (const [cell, b] of world.blocks) {
-    if (!b.ruin || ruinStage(b.ruin) < 2) continue;
-    const s = shape.structureAt.get(cell);
-    if (s !== undefined) ruined.add(s);
-  }
-  for (const s of shape.structures.values()) {
+/** (Platform 33) A district's buildings that would light, and where: found once for as long as the district is the same. */
+const buildingsOf = keptBy((part: ShapePlan) => {
+  const out: { id: StructureId; x: number; z: number; lighthouse: boolean }[] = [];
+  for (const s of part.structures.values()) {
     if (isFloorKind(s.kind) || !KINDS[s.kind].building) continue;
-    const role = shape.roles.get(s.id)?.role;
+    const role = part.roles.get(s.id)?.role;
     const lighthouse = s.kind === 'lighthouse' || role === 'lighthouse';
     if (s.kind === 'marble' && role !== undefined && NOT_A_BUILDING.has(role)) continue;
     // The footprint: its distinct columns; the light stands at their middle.
     const cols = new Set<number>();
-    let sx = 0;
-    let sz = 0;
+    let sx = 0, sz = 0;
     for (const c of s.cells) {
-      const x = keyX(c);
-      const z = keyZ(c);
-      const k = x | (z << 11); // (World 06: the chart is 1024 a side)
+      const x = keyX(c), z = keyZ(c), k = x | (z << 11); // (World 06: the chart is 1024 a side)
       if (cols.has(k)) continue;
       cols.add(k);
       sx += x;
       sz += z;
     }
     if (cols.size === 0) continue;
-    const x = sx / cols.size;
-    const z = sz / cols.size;
-    if (towns.length && theirs(x, z)) continue;
+    const x = sx / cols.size, z = sz / cols.size;
     // (Slice 01c) A wonder's pieces light nothing: it stands dark until its own light is lit (with E, for gold).
-    if (inWonder(x, z)) continue;
-    if (lighthouse) out.push({ id: `lh:${s.id}`, x, z, great: true, reach: LIGHTHOUSE_REACH, ...(ruined.has(s.id) ? { asleep: true } : {}) });
-    else if (!ruined.has(s.id)) out.push({ id: `s:${s.id}`, x, z, great: false, reach: SMALL_REACH });
+    if (!inWonder(x, z)) out.push({ id: s.id, x, z, lighthouse });
   }
+  return out;
+});
+
+export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[], towns: readonly { x: number; z: number }[] = []): Light[] {
+  const out: Light[] = [...great];
+  // Towns (Stage 3): a survivor town's buildings are theirs: they light nothing of the player's (its own light
+  // is the town's, given in `great`).
+  const theirs = (x: number, z: number): boolean => towns.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 <= (TOWN_REACH + 0.5) ** 2);
+  const ruined = new Set<StructureId>();
+  for (const cell of ruinedCells(world)) {
+    if (ruinStage(world.blocks.get(cell)!.ruin) < 2) continue;
+    const s = shape.structureAt.get(cell);
+    if (s !== undefined) ruined.add(s);
+  }
+  for (const part of shapeParts(shape))
+    for (const { id, x, z, lighthouse } of buildingsOf(part)) {
+      if (towns.length && theirs(x, z)) continue;
+      if (lighthouse) out.push({ id: `lh:${id}`, x, z, great: true, reach: LIGHTHOUSE_REACH, ...(ruined.has(id) ? { asleep: true } : {}) });
+      else if (!ruined.has(id)) out.push({ id: `s:${id}`, x, z, great: false, reach: SMALL_REACH });
+    }
   for (const [x, z] of bridgeColumns(world, shape)) if (!(towns.length && theirs(x, z))) out.push({ id: `br:${x},${z}`, x, z, great: false, reach: BRIDGE_REACH });
   return out;
 }
@@ -442,8 +449,9 @@ export function bridgeColumns(world: World, shape: ShapePlan): [number, number][
   if (!t) return [];
   const water = (x: number, z: number): boolean => inColumnBounds(x, z) && t.height[columnIndex(x, z)] === 0;
   const cols = new Map<number, [number, number]>();
-  for (const [c, b] of world.blocks) {
-    if (b.kind !== 'arch' || (b.ruin && ruinStage(b.ruin) >= 2)) continue;
+  for (const c of cellsOfKind(world, 'arch')) {
+    const b = world.blocks.get(c)!;
+    if (b.ruin && ruinStage(b.ruin) >= 2) continue;
     const x = keyX(c), z = keyZ(c);
     if (water(x, z)) cols.set(x | (z << 10), [x, z]);
   }

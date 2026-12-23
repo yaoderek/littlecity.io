@@ -34,7 +34,7 @@
 // thread (./district-work.ts): poll() posts the edited districts' dressings first, then the dressings she comes near,
 // then the far shapes, and takes a result a poll. An edit's own shape is still worked out at once: it is drawn now.
 
-import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
+import { columnIndex, key, keyX, keyZ, SIZE_X, SIZE_Y, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
 import { hashCombine } from '@/core/rand';
 import type { Block, Terrain, World } from '@/core/world';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
@@ -42,7 +42,7 @@ import { islandOf, warmIslandSteps } from '@/terrain/land';
 import type { ResolveOptions } from './engine/api';
 import { createFacts, type Fact } from './facts/api';
 import { dressingRules, dressingRuleSteps, resolveShape, resolveShapeSteps } from './index';
-import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Structure, StructureId } from './plan';
+import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Slot, Socket, Structure, StructureId } from './plan';
 import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf } from './joined';
@@ -50,6 +50,9 @@ import { setDressingDelta } from './dressing-delta';
 import { dressedPart, setDressingParts, setShapeParts } from './parts';
 import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
 import { ownLand, type OwnLand } from './own-land';
+import { CellLayers, NameLayers, OwnedLayers, placesOf, type Found } from './layers';
+import { shiftDistricts } from './districts-shift';
+import { deltaBetween, type WorldDelta } from '@/world/delta';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
@@ -235,7 +238,7 @@ export function solidParts(solid: Uint8Array, owner: Int32Array): number {
   return parts;
 }
 
-function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array } {
+export function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array } {
   const n = SIZE_X * SIZE_Z;
   const owner = new Int32Array(n).fill(-1);
   const queue = new Int32Array(n);
@@ -308,6 +311,8 @@ interface Part {
   /** The island terrain its own land was taken from. */
   from: Terrain;
   shape: ShapePlan;
+  /** (Platform 33) Its structures as the world's plan has them: one the same as before is the object it was. */
+  stand?: ReadonlyMap<StructureId, Structure>;
   dressing: DressingPlan | null;
   /** Dressed wherever she is (DressFocus.keep), and the keepVersion it was asked at. */
   kept?: boolean;
@@ -356,13 +361,88 @@ function sameLand(a: Terrain, b: Terrain, own: Int32Array): boolean {
   return true;
 }
 
+/** (Platform 33) The same block, whichever object holds it (the ghost's and the one then placed are two). */
+const sameBlock = (a: Block, b: Block | undefined): boolean =>
+  a === b || (!!b && a.kind === b.kind && a.color === b.color && a.rot === b.rot && a.seq === b.seq && (a.style ?? 0) === (b.style ?? 0) && (a.ruin ?? 0) === (b.ruin ?? 0));
+
 /** Same pieces (the seq counter aside: it moves with every edit anywhere). */
 function samePieces(a: World, b: World): boolean {
   if (a.blocks.size !== b.blocks.size || a.floors.size !== b.floors.size || a.edges.size !== b.edges.size) return false;
-  for (const [c, x] of a.blocks) if (b.blocks.get(c) !== x) return false;
+  for (const [c, x] of a.blocks) if (!sameBlock(x, b.blocks.get(c))) return false;
   for (const [c, k] of a.floors) if (b.floors.get(c) !== k) return false;
   for (const [e, k] of a.edges) if (b.edges.get(e) !== k) return false;
   return true;
+}
+
+/** (Platform 33) What tells a district from the others: its box and how many columns it owns. */
+const keys = new WeakMap<DistrictSpec, string>();
+function keyOf(spec: DistrictSpec): string {
+  let k = keys.get(spec);
+  if (k === undefined) keys.set(spec, (k = `${spec.box.join(',')}:${spec.own.length}`));
+  return k;
+}
+
+/** Any piece stands in (or on the edge of) a column. */
+function builtOn(w: World, x: number, z: number): boolean {
+  for (let y = 0; y < SIZE_Y; y++) {
+    const c = key(x, y, z);
+    if (w.blocks.has(c) || w.floors.has(c) || w.edges.has(c * 2) || w.edges.has(c * 2 + 1)) return true;
+  }
+  return false;
+}
+
+/** The pieces that are not the same in two worlds. */
+interface PiecesMoved {
+  blocks: CellKey[];
+  floors: CellKey[];
+  edges: EdgeKey[];
+}
+
+/**
+ * (Platform 33) Of what an edit may have touched, what it did, in the order the world after holds what is new to it: a
+ * map keeps its keys in the order they were first set, and so must a district's copy. Null: that order is not known (an
+ * undo that puts something back in the middle; floors or edges put down by more than one edit).
+ */
+function piecesMoved(was: World, now: World, d: WorldDelta): PiecesMoved | null {
+  const one = d.edits >= 0 && d.edits <= 1;
+  const blocks: CellKey[] = [], fresh: CellKey[] = [];
+  for (const c of d.cells) {
+    const a = was.blocks.get(c), b = now.blocks.get(c);
+    if (a === b) continue;
+    if (b && (!a || a.seq !== b.seq)) {
+      if (d.edits < 0 || (a && one)) return null;
+      fresh.push(c);
+    } else blocks.push(c);
+  }
+  fresh.sort((a, b) => now.blocks.get(a)!.seq - now.blocks.get(b)!.seq);
+  const floors = d.cells.filter((c) => was.floors.get(c) !== now.floors.get(c));
+  const edges = d.edges.filter((e) => was.edges.get(e) !== now.edges.get(e));
+  if (!one && (floors.some((c) => now.floors.has(c)) || edges.some((e) => now.edges.has(e)))) return null;
+  return { blocks: [...blocks, ...fresh], floors, edges };
+}
+
+/** `from` with these keys as they are in `now`: taken out, changed where they are, or (a block laid anew) put last. */
+function moved<K, V>(from: ReadonlyMap<K, V>, now: ReadonlyMap<K, V>, keys: readonly K[]): ReadonlyMap<K, V> {
+  if (keys.length === 0) return from;
+  const out = new Map(from);
+  for (const k of keys) {
+    const v = now.get(k), had = out.get(k) as { seq?: number } | undefined;
+    if (v === undefined || (had && had.seq !== (v as { seq?: number }).seq)) out.delete(k);
+    if (v !== undefined) out.set(k, v);
+  }
+  return out;
+}
+
+/** A district whose bounds moved and nothing in it. */
+const NOTHING_MOVED: PiecesMoved = { blocks: [], floors: [], edges: [] };
+/** So many columns turned from land to water or back by one step, and the chart is divided anew. */
+const MOST_TURNED = 8;
+
+/** (Platform 14d) partsFor's far districts: where those that wait go, those that waited, and where she is. */
+interface Wait {
+  into: Map<string, Waiting>;
+  had: Map<string, Waiting>;
+  at: { x: number; z: number };
 }
 
 /**
@@ -430,14 +510,105 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   };
   const keptWorld = (w: World, box: readonly [number, number, number, number]): boolean => focusOf()?.keep?.(w, box) ?? false;
 
+  /** (Platform 33) How the world of `shape` divides into districts, and the island it stands on. */
+  let divided: { world: World; island: Terrain; list: DistrictSpec[]; owner: Int32Array } | null = null;
+  /**
+   * (Platform 33) `partsFor` when the world is the shape's own but for the few pieces an edit touched (@/world/delta),
+   * and the districts are the same ones (a column newly built on, or no more, may move their bounds: ./districts-shift.ts):
+   * only those the pieces are in, or whose bounds moved, are looked at, their pieces copied with the few put in or taken
+   * out (in the order the world holds them). Null: not known, or a district that waited is wanted now; the whole world
+   * is gone through then.
+   */
+  const fewParts = (world: World, island: Terrain, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait): { parts: Part[]; list: DistrictSpec[]; owner: () => Int32Array } | null => {
+    if (!divided || divided.island !== island) return null;
+    const { world: was, list, owner } = divided;
+    const d = deltaBetween(was, world);
+    const pieces = d && piecesMoved(was, world, d);
+    if (!pieces) return null;
+    /** The districts touched, each with the pieces it is given or loses. */
+    const touched = new Map<number, PiecesMoved>();
+    const solid = (w: World, col: number): boolean => island.height[col]! > 0 || builtOn(w, col % SIZE_X, Math.floor(col / SIZE_X));
+    const touchedCols = new Set([...pieces.blocks, ...pieces.floors, ...pieces.edges.map((e) => e >> 1)].map((c) => columnIndex(keyX(c), keyZ(c))));
+    const turned = [...touchedCols].filter((col) => solid(was, col) !== solid(world, col));
+    if (turned.length > MOST_TURNED) return null;
+    const shift = turned.length ? shiftDistricts(list, owner, turned, (col) => solid(world, col), DISTRICT_JOIN, DISTRICT_REACH) : null;
+    if (turned.length && !shift) return null;
+    /** The district a piece is given to, or taken from (`there`: it stands in the world now). */
+    const of = (c: CellKey, there: boolean): PiecesMoved | null => {
+      const col = columnIndex(keyX(c), keyZ(c)), p = (there ? shift?.owner.get(col) : undefined) ?? owner[col]!;
+      if (p < 0) return null;
+      let t = touched.get(p);
+      if (!t) touched.set(p, (t = { blocks: [], floors: [], edges: [] }));
+      return t;
+    };
+    for (const c of pieces.blocks) {
+      const t = of(c, world.blocks.has(c));
+      if (!t) return null;
+      t.blocks.push(c);
+    }
+    for (const c of pieces.floors) {
+      const t = of(c, world.floors.has(c));
+      if (!t) return null;
+      t.floors.push(c);
+    }
+    for (const e of pieces.edges) {
+      const t = of(e >> 1, world.edges.has(e));
+      if (!t) return null;
+      t.edges.push(e);
+    }
+    const out: Part[] = [], held: [string, Waiting, number][] = [];
+    for (let p = 0; p < list.length; p++) {
+      const old = list[p]!, spec = shift ? shift.list[p]! : old, key = keyOf(spec), prior = keep.get(keyOf(old)), t = touched.get(p) ?? (spec === old ? undefined : NOTHING_MOVED);
+      if (prior) {
+        if (!t) {
+          prior.rank = p;
+          prior.from = island;
+          out.push(prior);
+          continue;
+        }
+        const sub: World = { ...prior.world, nextSeq: world.nextSeq, blocks: moved(prior.world.blocks, world.blocks, t.blocks), floors: moved(prior.world.floors, world.floors, t.floors), edges: moved(prior.world.edges, world.edges, t.edges) };
+        // (What the ghost showed, now placed: worked out already.)
+        const shown = extra.find((x) => x.key === key && samePieces(x.world, sub) && sameCols(x.spec.own, spec.own) && sameLand(x.from, island, spec.own));
+        if (shown) {
+          shown.rank = p;
+          shown.from = island;
+          out.push(shown);
+        } else out.push(workedOut(key, spec, sub, spec === old ? prior.terrain : ownLand(island, spec.own), island, p));
+        continue;
+      }
+      const had = wait?.had.get(key);
+      if (!had || t || extra.some((x) => x.key === key)) return null;
+      const far = boxDistance(spec.box, wait!.at.x, wait!.at.z) > (focusOf()?.shapeNear ?? SHAPE_NEAR) && !keptWorld(had.world, spec.box);
+      if (far) held.push([key, had, p]);
+      else if (had.done) out.push(Object.assign(had.done, { rank: p }));
+      else return null;
+    }
+    for (const [key, had, p] of held) {
+      had.rank = p;
+      wait!.into.set(key, had);
+    }
+    const all = (): Int32Array => {
+      if (!shift) return owner;
+      const next = owner.slice();
+      shift.owner.forEach((p, col) => (next[col] = p));
+      return next;
+    };
+    return { parts: out, list: shift ? shift.list : list, owner: all };
+  };
   /**
    * The districts of a world, each with its shape (resolved now when it changed). (Platform 14d) With `wait`, a
    * district far from the focus that is not kept and not worked out already goes there instead (its steps kept
    * from the waiting list it had, `had`, when its pieces are the same).
    */
-  const partsFor = (world: World, keep: Map<string, Part>, extra: readonly Part[], wait?: { into: Map<string, Waiting>; had: Map<string, Waiting>; at: { x: number; z: number } }): Part[] => {
+  const partsFor = (world: World, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait, ghost = false): Part[] => {
     const island = islandOf(world, base);
+    const few = fewParts(world, island, keep, extra, wait);
+    if (few) {
+      if (!ghost) divided = { world, island, list: few.list, owner: few.owner() };
+      return few.parts;
+    }
     const { list, owner } = districtsOf(world, island);
+    if (!ghost) divided = { world, island, list, owner };
     const blocks = list.map(() => new Map<CellKey, Block>());
     const floors = list.map(() => new Map<CellKey, FloorKind>());
     const edges = list.map(() => new Map<EdgeKey, EdgeKind>());
@@ -448,7 +619,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     world.edges.forEach((k, e) => edges[ownerOf(e >> 1)]?.set(e, k));
     const out: Part[] = [];
     list.forEach((spec, p) => {
-      const key = `${spec.box.join(',')}:${spec.own.length}`;
+      const key = keyOf(spec);
       const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: blocks[p]!, floors: floors[p]!, edges: edges[p]!, ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
       // (Platform 19) The same land: its own columns as they were (a district sees only those, ./own-land.ts), so a dab of Dig
       // works out again only the district it falls in, not every district of the world (each island new on a land edit).
@@ -481,12 +652,16 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         return;
       }
       const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : ownLand(island, spec.own);
-      const [x0, z0, x1, z1] = spec.box;
-      const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
-      shapeCalls++;
-      out.push({ no: nextDistrict(), key, spec, world: sub, terrain, from: island, shape: s, dressing: null, rank: p, edited: true, full: true });
+      out.push(workedOut(key, spec, sub, terrain, island, p));
     });
     return out;
+  };
+  /** A district edited: its shape, worked out now. */
+  const workedOut = (key: string, spec: DistrictSpec, world: World, terrain: OwnLand, from: Terrain, rank: number): Part => {
+    const [x0, z0, x1, z1] = spec.box;
+    const s = withScanBox(x0, z0, x1, z1, () => resolveShape(world, terrain, opts));
+    shapeCalls++;
+    return { no: nextDistrict(), key, spec, world, terrain, from, shape: s, dressing: null, rank, edited: true, full: true };
   };
 
   const commit = (world: World, next: Part[]): ShapePlan => {
@@ -494,14 +669,19 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     const prev = shape;
     order = next;
     parts = new Map(next.map((p) => [p.key, p]));
-    shape = joinShapes(world, islandOf(world, base), next.map((p) => p.shape), next.map((p) => p.spec.box));
-    if (prev) {
-      const map = shape.structures as Map<StructureId, Structure>;
-      for (const [id, s] of map) {
-        const old = prev.structures.get(id);
-        if (old && old !== s && old.hash === s.hash) map.set(id, old);
+    for (const p of next) {
+      if (p.stand) continue;
+      const own = p.shape.structures;
+      let stand: Map<StructureId, Structure> | null = null;
+      if (prev) {
+        own.forEach((s, id) => {
+          const old = prev.structures.get(id);
+          if (old && old !== s && old.hash === s.hash) (stand ??= new Map(own)).set(id, old);
+        });
       }
+      p.stand = stand ?? own;
     }
+    shape = joinShapes(world, islandOf(world, base), next.map((p) => p.shape), next.map((p) => p.spec.box), next.map((p) => p.stand!));
     version++;
     return shape;
   };
@@ -778,10 +958,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (!fresh) {
         handedOn(helper);
         byDistance.add(dressing);
-        if (joined && dressing !== joined.dressing) {
-          const now = new Set(ds), before = new Set(joined.from);
-          setDressingDelta(dressing, { from: joined.dressing, added: ds.filter((d) => !before.has(d)), dropped: joined.from.filter((d) => !now.has(d)) });
-        }
+      }
+      // (Platform 33) An edit's too: the districts it did not touch keep their dressings, and what stands there stands on.
+      if (joined && dressing !== joined.dressing) {
+        const now = new Set(ds), before = new Set(joined.from);
+        setDressingDelta(dressing, { from: joined.dressing, added: ds.filter((d) => !before.has(d)), dropped: joined.from.filter((d) => !now.has(d)) });
       }
       joined = { dressing, from: ds };
       return { shape, dressing };
@@ -789,7 +970,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     preview(world) {
       const at = lazyAt();
       // (Platform 14d) The far districts still waiting are left out of the ghost's shape too (nothing is placed there).
-      previewParts = partsFor(world, parts, grown, at ? { into: new Map(), had: waiting, at } : undefined);
+      previewParts = partsFor(world, parts, grown, at ? { into: new Map(), had: waiting, at } : undefined, true);
       return joinShapes(world, islandOf(world, base), previewParts.map((p) => p.shape), previewParts.map((p) => p.spec.box));
     },
     get shape() {
@@ -808,46 +989,56 @@ function unionInto<K, V>(into: Map<K, V>, from: ReadonlyMap<K, V>): void {
   from.forEach((v, k) => into.set(k, v));
 }
 
+/** (Platform 33) Where a structure, and a feature with sockets, was found last (./layers.ts NameLayers). */
+const homeOf: Found<StructureId> = new Map(), socketHome: Found<string> = new Map();
+/** Past this many names the guesses begin again. */
+const MOST_FOUND = 200_000;
+
+/** What is worked out the first time it is read. */
+const once = <T>(make: () => T): (() => T) => {
+  let made: { v: T } | null = null;
+  return () => (made ??= { v: make() }).v;
+};
+
 /**
  * One plan for the whole world from its districts' plans. With the districts' scan boxes, a fact that joins
  * (./joined.ts) is the join of the districts' own values, each asked in its box, not worked out again over
- * the whole world.
+ * the whole world. (Platform 33) Its maps are the districts' own, read as one (./layers.ts): nothing is copied, and
+ * its lists are put together the first time they are read. `stand`: each district's structures, where some are the
+ * objects they were in the plan before (createDistrictResolver's commit).
  */
-export function joinShapes(world: World, terrain: Terrain, shapes: readonly ShapePlan[], boxes?: readonly (readonly [number, number, number, number])[]): ShapePlan {
+export function joinShapes(world: World, terrain: Terrain, shapes: readonly ShapePlan[], boxes?: readonly (readonly [number, number, number, number])[], stand?: readonly ReadonlyMap<StructureId, Structure>[]): ShapePlan {
   if (shapes.length === 1 && shapes[0]!.world === world) return shapes[0]!;
-  // (Platform 33) Each map made the first time something reads it: at the Iron City they were 75,000 squares, ten
-  // milliseconds in the one frame a district came in, and most are first read frames later, some never.
-  const all = <K, V>(of: (s: ShapePlan) => ReadonlyMap<K, V>): (() => ReadonlyMap<K, V>) => {
-    let made: Map<K, V> | null = null;
-    return () => {
-      if (made) return made;
-      made = new Map();
-      for (const s of shapes) unionInto(made, of(s));
-      return made;
-    };
-  };
-  const kinds = all((s) => s.kinds), structures = all((s) => s.structures), structureAt = all((s) => s.structureAt), floorAt = all((s) => s.floorAt), edgeAt = all((s) => s.edgeAt);
-  const roles = all((s) => s.roles), tags = all((s) => s.tags), featuresByStructure = all((s) => s.featuresByStructure), socketsByOwner = all((s) => s.socketsByOwner), claims = all((s) => s.claims);
-  const supports: ShapePlan['supports'][number][] = [], features: ShapePlan['features'][number][] = [], sockets: ShapePlan['sockets'][number][] = [], trace: ShapePlan['trace'][number][] = [];
+  if (homeOf.size > MOST_FOUND) homeOf.clear();
+  if (socketHome.size > MOST_FOUND) socketHome.clear();
+  const places = placesOf(boxes && boxes.length === shapes.length ? boxes : shapes.map(() => [0, 0, SIZE_X, SIZE_Z] as const));
+  const byCell = <V>(of: (s: ShapePlan) => ReadonlyMap<CellKey, V>, edges = false): ReadonlyMap<CellKey, V> => new CellLayers(shapes.map(of), places, edges);
+  const homes = stand ?? shapes.map((s) => s.structures);
+  const byOwner = <V>(of: (s: ShapePlan) => ReadonlyMap<StructureId, V>): ReadonlyMap<StructureId, V> => new OwnedLayers(shapes.map(of), homes, homeOf);
+  const supports = once(() => shapes.flatMap((s) => s.supports)), features = once(() => shapes.flatMap((s) => s.features));
+  const sockets = once(() => shapes.flatMap((s) => s.sockets)), trace = once(() => shapes.flatMap((s) => s.trace));
+  const claims = once(() => {
+    const all: Map<Slot, string> = new Map();
+    for (const s of shapes) unionInto(all, s.claims);
+    return all;
+  });
   let hash = 0x6a09e667;
-  for (const s of shapes) {
-    supports.push(...s.supports);
-    features.push(...s.features);
-    sockets.push(...s.sockets);
-    trace.push(...s.trace);
-    hash = hashCombine(hash, s.hash);
-  }
+  for (const s of shapes) hash = hashCombine(hash, s.hash);
   const maps = {
-    world, terrain, supports, features, sockets, trace, hash,
-    get kinds() { return kinds(); },
-    get structures() { return structures(); },
-    get structureAt() { return structureAt(); },
-    get floorAt() { return floorAt(); },
-    get edgeAt() { return edgeAt(); },
-    get roles() { return roles(); },
-    get tags() { return tags(); },
-    get featuresByStructure() { return featuresByStructure(); },
-    get socketsByOwner() { return socketsByOwner(); },
+    world, terrain, hash,
+    kinds: byCell((s) => s.kinds),
+    structures: new NameLayers(homes, homeOf) as ReadonlyMap<StructureId, Structure>,
+    structureAt: byCell((s) => s.structureAt),
+    floorAt: byCell((s) => s.floorAt),
+    edgeAt: byCell((s) => s.edgeAt, true),
+    roles: byOwner((s) => s.roles),
+    tags: byOwner((s) => s.tags),
+    featuresByStructure: byOwner((s) => s.featuresByStructure),
+    socketsByOwner: new NameLayers(shapes.map((s) => s.socketsByOwner), socketHome) as ReadonlyMap<string, readonly Socket[]>,
+    get supports() { return supports(); },
+    get features() { return features(); },
+    get sockets() { return sockets(); },
+    get trace() { return trace(); },
     get claims() { return claims(); },
   };
   const facts = createFacts(maps);

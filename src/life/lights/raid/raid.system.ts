@@ -41,6 +41,8 @@ import { appView } from '../view';
 import { raiderOf } from '../fighting/raiders';
 import { RAID as PLAN } from '@/empire/lights/fighting/tuning';
 import { buildingsNear, dropKept, keepFrame, keepRaid, keptState, outcomeFor, raidPlaceOf, sayWarning, scriptFor, stopRaider, stopShip, type Kept, type KeptState, type KeptTimes } from './kept';
+import { cellsOfKind } from '@/world/standing';
+import { damagedCells } from '@/resolve/ruins';
 
 export type RaidEvent = EmpireEvents['raid'];
 
@@ -147,8 +149,8 @@ function ruinedNow(stage: LifeStage, shape: ShapePlan): Set<StructureId> {
     const kind = sid === undefined ? undefined : shape.structures.get(sid)?.kind;
     return kind !== undefined && Boolean(KINDS[kind as keyof typeof KINDS]?.building);
   };
-  for (const [cell, b] of shape.world.blocks) {
-    if (!ruinUninhabitable(b.ruin)) continue;
+  for (const cell of damagedCells(shape.world)) {
+    if (!ruinUninhabitable(shape.world.blocks.get(cell)!.ruin)) continue;
     const sid = shape.structureAt.get(cell);
     if (building(sid)) out.add(sid);
   }
@@ -161,8 +163,7 @@ export function treasuryOf(e: Pick<DefenceEmpire, 'producers'>, shape: ShapePlan
   let best: { at: CellKey; rate: number } | null = null;
   for (const p of e.producers()) if (p.kind !== 'route' && (!best || p.rate > best.rate)) best = { at: p.at, rate: p.rate };
   if (best) return best.at;
-  for (const [cell, b] of shape.world.blocks) if (b.kind === 'flag' && !b.ruin) return cell;
-  return null;
+  return cellsOfKind(shape.world, 'flag').find((c) => !shape.world.blocks.get(c)!.ruin) ?? null;
 }
 
 /** The band of ship `k` of `ships` when `raiders` come in all (the first ships take one more each when it does not divide). */

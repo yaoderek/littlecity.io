@@ -1,0 +1,95 @@
+// (Platform 33) An edit's own district looked at and no other (@/world/delta), and the joined plan's maps read through
+// the districts' (./layers.ts): the same districts, pieces (in the same order) and maps as when the whole world is
+// gone through and every map poured into one.
+import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
+import { setMapSize } from '@/core/grid';
+import type { World } from '@/core/world';
+import { obstacleColumns } from '@/rules/life/ship-routes';
+import { waterMask } from '@/rules/life/waterway';
+import { randomEdit } from '@/scenario/edits';
+import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
+import { packRuin } from '@/world/damage';
+import { deltaBetween } from '@/world/delta';
+import { layerEdits } from '@/world/over';
+import { applyEdit, applyEdits } from '@/world/world';
+import { createDistrictResolver } from './districts';
+import { shapeParts } from './parts';
+import type { ShapePlan } from './plan';
+
+let ow: OneWorld;
+beforeAll(() => {
+  setMapSize(128);
+  ow = generateOneWorld(3, 128, 2);
+}, 120_000);
+afterEach(() => layerEdits(false));
+afterAll(() => setMapSize(48));
+
+const MAPS = ['kinds', 'structures', 'structureAt', 'floorAt', 'edgeAt', 'roles', 'tags', 'featuresByStructure', 'socketsByOwner', 'claims'] as const;
+
+function poured(shape: ShapePlan): void {
+  for (const name of MAPS) {
+    const all = new Map<unknown, unknown>();
+    for (const s of shapeParts(shape)) for (const [k, v] of s[name] as ReadonlyMap<unknown, unknown>) all.set(k, v);
+    const read = shape[name] as ReadonlyMap<unknown, unknown>;
+    expect(read.size, name).toBe(all.size);
+    expect([...read.keys()], name).toEqual([...all.keys()]);
+    let wrong = 0;
+    for (const [k, v] of all) {
+      const got = read.get(k);
+      if (name === 'structures' ? (got as { hash: number }).hash !== (v as { hash: number }).hash : got !== v) wrong++;
+    }
+    expect(wrong, name).toBe(0);
+  }
+  expect(Buffer.compare(obstacleColumns(shape.terrain, shape.kinds), obstacleColumns(shape.terrain, new Map(shape.kinds)))).toBe(0);
+  expect(Buffer.compare(waterMask({ terrain: shape.terrain, kinds: shape.kinds }), waterMask({ terrain: shape.terrain, kinds: new Map(shape.kinds) }))).toBe(0);
+  for (const k of [-1, 5, 2 ** 25]) expect(shape.structureAt.get(k)).toBe(undefined);
+}
+
+test.each([false, true])('edit by edit, undone, in runs and damaged: as when the whole world is gone through (edits laid over: %s)', (over) => {
+  layerEdits(over);
+  const quick = createDistrictResolver(ow.terrain), slow = createDistrictResolver(ow.terrain);
+  let w: World = ow.world, known = 0;
+  const past: World[] = [];
+  const check = (next: World, at: string): void => {
+    if (deltaBetween(w, next)) known++;
+    past.push(w);
+    w = next;
+    // (A copy of the world was made by no edit: nothing is known of it.)
+    const a = quick.update(w), b = slow.update({ ...w });
+    expect(a.hash, at).toBe(b.hash);
+    const pa = shapeParts(a), pb = shapeParts(b);
+    expect(pa.length).toBe(pb.length);
+    pa.forEach((s, i) => {
+      for (const m of ['blocks', 'floors', 'edges'] as const) expect(JSON.stringify([...s.world[m]]) === JSON.stringify([...pb[i]!.world[m]]), `${at}: district ${i}'s ${m}`).toBe(true);
+    });
+    for (const [id, s] of b.structures) expect(a.structures.get(id)?.hash, at).toBe(s.hash);
+  };
+  quick.update(w);
+  slow.update({ ...w });
+  for (let i = 0; i < 90; i++) {
+    const step = i % 9;
+    if (step === 4 && past.length) check(past[past.length - 1]!, `undo ${i}`);
+    else if (step === 7) {
+      let next = w;
+      for (let k = 0; k < 4; k++) {
+        const e = randomEdit(next, ow.terrain, 77, i * 10 + k);
+        if (e) next = applyEdit(next, ow.terrain, e);
+      }
+      check(next, `run ${i}`);
+    } else if (step === 8) {
+      const cells = [...w.blocks.keys()].filter((_, k) => k % 97 === i);
+      check(applyEdits(w, ow.terrain, cells.map((cell) => ({ type: 'setRuin' as const, cell, ruin: packRuin({ stage: 1 }) }))).world, `damage ${i}`);
+    } else {
+      const e = randomEdit(w, ow.terrain, 5, i);
+      if (!e) continue;
+      const next = applyEdit(w, ow.terrain, e);
+      if (step === 2) quick.preview(applyEdit(w, ow.terrain, e));
+      check(next, `${e.type} ${i}`);
+    }
+    if (i % 15 === 0) poured(quick.shape!);
+  }
+  poured(quick.shape!);
+  // (Nothing is noted while edits are not laid over: src/world/delta.ts.)
+  if (over) expect(known).toBeGreaterThan(60);
+  else expect(known).toBe(0);
+});

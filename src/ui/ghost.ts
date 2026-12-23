@@ -12,6 +12,7 @@
 import { columnIndex, keyX, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
 import type { Ghost } from '@/render/api';
+import { newParts } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { applyEdit, applyEdits } from '@/world/world';
 import type { Plan } from './actions';
@@ -31,10 +32,14 @@ const isPlacement = (e: Edit): boolean => e.type === 'placeBlock' || e.type === 
 /** The Auto blocks that would resolve to a different kind in `next` than they do in `now`. */
 export function changedAutos(world: World, now: ShapePlan, next: ShapePlan): CellKey[] {
   const out: CellKey[] = [];
-  for (const [cell, block] of world.blocks) {
-    if (block.kind !== 'auto') continue;
-    const after = next.kinds.get(cell);
-    if (after !== undefined && after !== now.kinds.get(cell)) out.push(cell);
+  // (Platform 33) Only a district resolved anew can have changed one: the rest of the world is not walked for every
+  // square the pointer crosses.
+  for (const part of newParts(now, next)) {
+    for (const [cell, block] of part.world.blocks) {
+      if (block.kind !== 'auto' || !world.blocks.has(cell)) continue;
+      const after = next.kinds.get(cell);
+      if (after !== undefined && after !== now.kinds.get(cell)) out.push(cell);
+    }
   }
   return out;
 }

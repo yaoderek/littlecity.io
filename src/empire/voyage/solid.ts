@@ -19,6 +19,7 @@ import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 import { askAbout, columnIn, overlapOf, type HullBox, type Solid } from './sailing';
+import { keptWhile } from '@/world/standing';
 
 /** Depth a rectangle may lie in a solid column and still count as clear (columns): rounding, never a hull's width. */
 export const SOLID_TOL = 0.02;
@@ -49,6 +50,17 @@ export function builtOnWater(blocks: Iterable<CellKey>, height: ArrayLike<number
     if (keyY(c) === 0 || height[col] === 0) out.add(col);
   }
   return [...out];
+}
+
+/**
+ * (Platform 33) `builtOnWater` of a world, kept along its edits: the very same list for as long as nothing on the
+ * water comes, goes or falls. `sound`: rubble left out.
+ */
+export function seaBuilt(height: ArrayLike<number>, size: number, sound: boolean): (w: World) => readonly number[] {
+  return keptWhile(
+    (w) => builtOnWater(w.blocks.keys(), height, size, sound ? w.blocks : undefined),
+    (w, c) => w.blocks.has(c) && (keyY(c) === 0 || height[keyX(c) + keyZ(c) * size] === 0),
+  );
 }
 
 /**
@@ -174,15 +186,23 @@ export function craftSea(water: Sea | null, world: World | null): Sea | null {
   if (!byWater) seas.set(at, (byWater = new WeakMap()));
   const had = byWater.get(water);
   if (had) return had;
+  // (Platform 33) And the same function while nothing standing in that water changes: a house on land is no new sea.
+  let ask = asks.get(water);
+  if (!ask) asks.set(water, (ask = keptWhile((w) => seaOver(water, w), (w, c) => keyY(c) < OVERHEAD && w.blocks.has(c) && !fallen(w.blocks.get(c)) && water(keyX(c), keyZ(c)))));
+  const sea = world ? ask(world) : seaOver(water, null);
+  byWater.set(water, sea);
+  return sea;
+}
+const asks = new WeakMap<Sea, (w: World) => Sea>();
+/** The water with nothing of the world's standing in it. */
+function seaOver(water: Sea, world: World | null): Sea {
   const built = new Set<number>();
   world?.blocks.forEach((b, c) => {
     const x = keyX(c), z = keyZ(c);
     if (keyY(c) >= OVERHEAD || fallen(b)) return;
     if (water(x, z)) built.add(x * 65536 + z);
   });
-  const sea: Sea = built.size === 0 ? (x, z) => water(x, z) : (x, z) => water(x, z) && !built.has(x * 65536 + z);
-  byWater.set(water, sea);
-  return sea;
+  return built.size === 0 ? (x, z) => water(x, z) : (x, z) => water(x, z) && !built.has(x * 65536 + z);
 }
 
 /** The solid of a craft sea, for `depthIn`: any point whose column is not open water. */

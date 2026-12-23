@@ -19,7 +19,7 @@
 // Its bag (`state.content['block-kinds']`): the kinds unlocked, in the order they came. An empire saved before
 // this existed (play time on the clock and no bag) keeps its whole bar: nothing is taken from an old town.
 
-import { isWorlds } from '@/empire/lights/shared/own';
+import { hersIn } from '@/empire/lights/shared/own';
 import { defineRules } from '@/empire/lights/shared/content';
 
 /** The kinds that wait for the Almanac, in the order they are told when several come at once (the Build drawer's first). Anything else on the bar (House, Dock, Tree, the tools) is there from the start. */
@@ -71,7 +71,10 @@ export default defineRules<KindsBag, BlockKinds>({
       seenSeq = w.nextSeq;
       let changed = false;
       // Only Blocks she set down (never the towns in the mist, a ruin).
-      for (const b of w.blocks.values()) if (!b.ruin && !isWorlds(b.seq, s) && add(b.kind)) changed = true;
+      for (const c of hersIn(w, s)) {
+        const b = w.blocks.get(c)!;
+        if (!b.ruin && add(b.kind)) changed = true;
+      }
       return changed;
     };
     return {

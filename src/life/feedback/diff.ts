@@ -7,7 +7,9 @@
 
 import { CELL_H, keyX, keyY, keyZ, unedge, type CellKey, type EdgeKey, SIZE_X } from '@/core/grid';
 import type { World } from '@/core/world';
+import { newParts } from '@/resolve/parts';
 import { FLOOR_ID_BASE, type ShapePlan, type Structure, type StructureId } from '@/resolve/plan';
+import { deltaBetween } from '@/world/delta';
 
 export interface EditDiff {
   /** Cells that gained a block. */
@@ -35,8 +37,18 @@ export interface EditDiff {
   centre: [number, number, number] | null;
 }
 
-function diffMaps<K, V>(a: ReadonlyMap<K, V>, b: ReadonlyMap<K, V>, added: K[], removed: K[], changed: K[] | null, same: (x: V, y: V) => boolean): void {
+function diffMaps<K, V>(a: ReadonlyMap<K, V>, b: ReadonlyMap<K, V>, added: K[], removed: K[], changed: K[] | null, same: (x: V, y: V) => boolean, touched?: readonly K[]): void {
   if (a === b) return;
+  if (touched) {
+    for (const k of touched) {
+      const old = a.get(k), v = b.get(k);
+      if (v === undefined) {
+        if (old !== undefined) removed.push(k);
+      } else if (old === undefined) added.push(k);
+      else if (changed && !same(old, v)) changed.push(k);
+    }
+    return;
+  }
   for (const [k, v] of b) {
     const old = a.get(k);
     if (old === undefined) added.push(k);
@@ -56,15 +68,18 @@ export function edgeCentre(e: EdgeKey): [number, number, number] {
 export function diffTowns(prev: ShapePlan, next: ShapePlan): EditDiff {
   const a: World = prev.world, b: World = next.world;
   const d: EditDiff = { placed: [], erased: [], altered: [], floorsLaid: [], floorsLifted: [], edgesPlaced: [], edgesErased: [], morphed: [], ground: new Map(), carried: [], count: 0, centre: null };
-  diffMaps(a.blocks, b.blocks, d.placed, d.erased, d.altered, (x, y) => x.kind === y.kind && x.color === y.color && x.rot === y.rot);
+  // (Platform 33) What the edits between them touched, when it is known: a big world is not gone through for a house.
+  const t = deltaBetween(a, b) ?? undefined;
+  diffMaps(a.blocks, b.blocks, d.placed, d.erased, d.altered, (x, y) => x.kind === y.kind && x.color === y.color && x.rot === y.rot, t?.cells);
   // A floor or an edge piece that changes kind in place is a fresh one.
-  diffMaps(a.floors, b.floors, d.floorsLaid, d.floorsLifted, d.floorsLaid, (x, y) => x === y);
-  diffMaps(a.edges, b.edges, d.edgesPlaced, d.edgesErased, d.edgesPlaced, (x, y) => x === y);
+  diffMaps(a.floors, b.floors, d.floorsLaid, d.floorsLifted, d.floorsLaid, (x, y) => x === y, t?.cells);
+  diffMaps(a.edges, b.edges, d.edgesPlaced, d.edgesErased, d.edgesPlaced, (x, y) => x === y, t?.edges);
   if (prev.terrain !== next.terrain) carriedByGround(prev, next, d);
   d.count = d.placed.length + d.erased.length + d.altered.length + d.floorsLaid.length + d.floorsLifted.length + d.edgesPlaced.length + d.edgesErased.length + d.ground.size + d.carried.length;
   if (d.count === 0) return d;
   if (prev.kinds !== next.kinds) {
-    for (const [c, block] of b.blocks) {
+    // (A district that is the same plan has the same kinds.)
+    for (const p of newParts(prev, next)) for (const [c, block] of p.world.blocks) {
       if (block.kind !== 'auto' || a.blocks.get(c)?.kind !== 'auto') continue;
       const was = prev.kinds.get(c);
       if (was !== undefined && was !== next.kinds.get(c)) d.morphed.push(c);
@@ -165,9 +180,11 @@ export function footOf(s: Structure): [number, number, number] {
 /** Structures of `next` that are new or drawn differently from `prev` (their hash changed). */
 export function changedStructures(prev: ShapePlan, next: ShapePlan): Structure[] {
   const out: Structure[] = [];
-  for (const s of next.structures.values()) {
-    if (prev.structures.get(s.id)?.hash !== s.hash) out.push(s);
-  }
+  for (const p of newParts(prev, next)) p.structures.forEach((_s, id) => {
+    // (As the world's plan has it: the object it was, if it is the same.)
+    const s = next.structures.get(id)!;
+    if (prev.structures.get(id)?.hash !== s.hash) out.push(s);
+  });
   return out;
 }
 

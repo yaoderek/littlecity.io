@@ -17,13 +17,13 @@
 //
 // The behaviours tell this system where each boat is drawn (notePose). And the
 // other way round: a small boat that comes to a town already shown (a dock
-// was just built) rows or sails in from the edge (townLive, entryRoute).
+// was just built) rows or sails in from the edge (townLive, entryRoute; on a big world it comes with its dock).
 
-import { columnIndex, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Mat4, Mat4Like } from '@/core/mat4';
 import type { Actor } from '@/resolve/plan';
 import { mapEdge } from '@/rules/life/ship-routes';
-import { routeLength, alongRoute, waterMask, waterRoute, type Pt } from '@/rules/life/waterway';
+import { routeLength, alongRoute, clearRun, waterMask, waterRoute, type Pt } from '@/rules/life/waterway';
 import { TERRAIN } from '@/style/terrain';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '../api';
 import { Sails } from '../boats/sails';
@@ -154,6 +154,24 @@ function plan(l: Leaver, water: Uint8Array): void {
   l.s = 0;
 }
 
+/**
+ * (Platform 33) On a big world, whether the rest of its way out is as open as it was: then it rows on as it goes.
+ * (A small island's boats think again at every change, as they always did: the way may have grown shorter.)
+ */
+function stillOpen(l: Leaver, water: Uint8Array): boolean {
+  if (SIZE_X <= MAP_DEFAULT) return false;
+  let from: Pt = [l.x, l.z], gone = 0;
+  // (The last point lies out past the edge.)
+  for (let i = 1; i < l.route.length - 1; i++) {
+    const a = l.route[i - 1]!, b = l.route[i]!;
+    gone += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (gone <= l.s) continue;
+    if (!clearRun(water, from, b, 0.1)) return false;
+    from = b;
+  }
+  return true;
+}
+
 function step(l: Leaver, dt: number, signals: Signals, stage: LifeStage, water: Uint8Array | null): void {
   l.t += dt;
   const fast = l.type === 'sailboat' || l.type === 'fishing-boat' ? 0.9 : 0.5;
@@ -235,7 +253,7 @@ export default defineSystem<State>({
         l.from = [l.x, l.z];
         l.to = to;
         l.t = 0;
-      } else if (l.mode === 'away') plan(l, state.water);
+      } else if (l.mode === 'away' && !stillOpen(l, state.water)) plan(l, state.water);
     }
   },
   update(state, dt, signals, ctx) {
@@ -284,6 +302,9 @@ export const settlingNow = (): boolean => settling > 0;
 
 /** The way in for a new small boat: from beyond the nearest straight side of the map's edge to (x, z); null if none. */
 export function entryRoute(water: Uint8Array, x: number, z: number): Pt[] | null {
+  // (Platform 33) A big world's edge is hundreds of columns off, ten minutes and more at the oars, and a new dock lay
+  // bare all that time: there the boats come with their dock.
+  if (SIZE_X > MAP_DEFAULT) return null;
   const r = wayOut(water, x, z);
   return r ? r.reverse() : null;
 }

@@ -25,6 +25,7 @@
 //      departure glides on ahead and turns away to another edge.
 
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan, MAP_DEFAULT, withScanBox } from '@/core/grid';
+import { markColumns } from '@/resolve/layers';
 import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
 import { TERRAIN } from '@/style/terrain';
@@ -62,8 +63,9 @@ export interface SeaField {
 /** The obstacle columns of a town: land, and every column with anything built in it. */
 export function obstacleColumns(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind> | Iterable<CellKey>): Uint8Array {
   const m = landMask(terrain.height, SIZE_X * SIZE_Z);
-  const keys = kinds instanceof Map ? kinds.keys() : (kinds as Iterable<CellKey>);
-  for (const k of keys) m[columnIndex(keyX(k), keyZ(k))] = 1;
+  // (A joined plan's kinds are a map, and no `Map`: src/resolve/layers.ts.)
+  if ('get' in kinds) markColumns(kinds, m, 1);
+  else for (const k of kinds) m[columnIndex(keyX(k), keyZ(k))] = 1;
   return m;
 }
 

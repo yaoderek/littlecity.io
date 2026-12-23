@@ -32,7 +32,7 @@ import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import type { Empire } from '@/empire/lights-api';
 import { guardedBy, HOME } from '@/empire/lights/home/realm';
-import { HULL, hullGap, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { HULL, hullsWithin, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -443,7 +443,7 @@ function apart(st: State, d: Drawn, p: Pose, sea: Sea): Pose {
   const heading = headingOf(p.yaw);
   const free = (x: number, z: number): boolean => {
     const me: HullBox = { x, z, heading, long, beam };
-    return others.every((o) => hullGap(me, o) >= APART);
+    return !others.some((o) => hullsWithin(me, o, APART));
   };
   if (free(p.x, p.z)) return p;
   const lit = st.show!.lit;
@@ -723,7 +723,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     // finds her berth again, clear of it, and makes her way there.
     const [long, beam] = hullOf(d.kind);
     const me: HullBox = { x: d.moor.x, z: d.moor.z, heading: headingOf(d.moor.yaw), long, beam };
-    if (sea.resting.some((h) => hullGap(me, h) < LIE_GAP / 2)) {
+    if (sea.resting.some((h) => hullsWithin(me, h, LIE_GAP / 2))) {
       d.moor = null;
       settle(st, d, rules.yard, d.at === 'yard' ? 'yard' : 'quay', sea);
       if (d.moor) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };

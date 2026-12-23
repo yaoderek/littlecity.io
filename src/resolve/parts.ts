@@ -5,7 +5,7 @@
 // Kept apart so the rules read it without the resolver.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
-import type { DressingPlan, ShapePlan } from './plan';
+import type { DressingPlan, ShapePlan, Structure } from './plan';
 
 export interface DressedPart {
   dressing: DressingPlan;
@@ -21,6 +21,12 @@ export const setDressingParts = (joined: DressingPlan, parts: readonly DressedPa
 
 /** The districts' shapes a plan was joined from, in its order; a plan not joined is its own one part. */
 export const shapeParts = (shape: ShapePlan): readonly ShapePlan[] => shapes.get(shape) ?? [shape];
+
+/** The districts of `next` that are not in `prev` as they are: where the two plans may differ (none taken away is said). */
+export function newParts(prev: ShapePlan, next: ShapePlan): readonly ShapePlan[] {
+  const had = new Set(shapeParts(prev));
+  return shapeParts(next).filter((p) => !had.has(p));
+}
 
 /** The districts' dressings a dressing was joined from, in its order; one not joined is one part, read with `shape`. */
 export const dressingParts = (dressing: DressingPlan, shape: ShapePlan): readonly DressedPart[] => dressings.get(dressing) ?? [dressedPart(dressing, shape)];
@@ -59,3 +65,15 @@ export function keptBy<P extends object, T>(read: (plan: P) => T): (plan: P) => 
     return k.v;
   };
 }
+
+const byKind = keptBy((part: ShapePlan): ReadonlyMap<Structure['kind'], readonly Structure[]> => {
+  const out = new Map<Structure['kind'], Structure[]>();
+  part.structures.forEach((s) => {
+    const l = out.get(s.kind);
+    if (l) l.push(s);
+    else out.set(s.kind, [s]);
+  });
+  return out;
+});
+/** A plan's structures of one kind, in its order: read of a district once, not of every structure of the world after every edit. */
+export const structuresOf = (shape: ShapePlan, kind: Structure['kind']): readonly Structure[] => shapeParts(shape).flatMap((p) => byKind(p).get(kind) ?? []);

@@ -24,3 +24,67 @@ The table gives `action` medians in ms. Seed 7, 1280 × 793, `opening=0`.
 | Home, cold, `CPU=4` | 306,171 | 264,666 |
 | Loader gap, worst median | 120,071 | 108,877 |
 | Startup JS requests | 46 | 46 |
+
+# Crystal smooth · frame iterations (Platform 33, from 22 December 2026)
+
+The loop of [order 33](../studio/areas/platform/orders/33-crystal-smooth.md), on the studio's own Mac (M5, its real graphics
+card), 2560 × 1440 at 1x. One line a kept round, in the order they were kept, each a commit of its own; what was tried and
+dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene of the order, six seconds of one thing) and
+`tools/play.mjs` (the built game played for a minute in real Chrome with a real mouse's events).
+
+## Kept
+
+1. `85635c0f4` The frame's tool: every scene of order 33 in one suite, the card's time by pass.
+2. `c33aaa0f1` The Empire's noise read from pictures the card works out once: a frame's 21 to 19 ms at home, 18 to 15 at the helm.
+3. `64a944efe` Open grass and water shaded once a pixel of the page, after the cloud is known: 19 to 11 ms at home, 15 to 12 at the helm.
+4. `aaf2c004e` Only what the eye sees of a pool is drawn, piece by piece: at the helm 0.8 of 3.8 million vertices, a frame's 12.2 to 11.2 ms.
+5. `0a518675c` The grounding picture drawn again only where something changed, by dirty rectangles: 3.1 ms on the card each time to nothing to speak of, texel for texel the same.
+6. `9fa6509b7` The frame's tool: the JS in the thread's own time, and what each function throws away.
+7. `811db7f82` A piece come up moves only what stands on it, not every prop of the world: sailing's garbage 18.7 to 14.7 MB a frame, 269 to 345 frames in 6 s.
+8. `0b925a6c2` Districts worked out in a worker: frames over 25 ms from 102 to 72 sailing, 53 to 34 building, 46 to 40 turning.
+9. `c160f5877` Pieces and a chunk's land drawn in workers, byte for byte the page's: the page's own JS sailing 14.4 to 6.4 ms a frame, frames over 25 ms 60 to 17; turning 9.3 to 5.8 ms, 30 to 11.
+10. `84d917638` A district keeps only its own columns, and lets its rules' tables go once they have run: 899 to 225 MB of whole-map tables alive in a fight.
+11. `3c616a8a0` Chunks and tiles kept on the card alone: the page after a collection 1.3 GB to 0.9, no vertex copied twice; a lost context fills them again, with the mist, the chart and what is drawn in runs.
+12. `82e34a4a1` Sea fields and the fleet's route grid kept in small pages, only where the sea was read: 225 to 87 MB of whole-map tables alive in a fight.
+13. `f3c8a16a4` A district's yes/no tables made the size of its own box, not of the whole map.
+14. `805807e1e` Districts she comes near handed on together, at most every 0.4 s: 76 joins of the world to 17 as a fight opens, all in by 5.5 s instead of 8.
+15. `09cea066e` The rules read the whole town without making a pair for every piece.
+16. `56634080c` Hull tests by squares of the sea known to be empty, a ship measured once a pose, and ways round lying ships laid over the sea already looked at: the same ways to the last bit.
+17. `c0574bb2f` What waits on screen found by one search of the page a frame, not ten; the loader not looked for once it is gone.
+18. `d80000a6e` The town worker changed for a fresh one once it has worked and rests: 430 MB held at rest in a fight, 40 of it in use.
+19. `7cb029e02` The chart's finest tiles let go once their parent is made and the page has them: 94 tiles held at most, not 341, 60 MB less.
+20. `0aa287da7` A tile worker's spare buffers held to 4 MB.
+21. `bc21c4161` The heights' picture without the colour nobody read, the shade in its two channels: 24 MB less on the card, the shade the same to the texel.
+22. `23a97966b` The frame's tool: the wonder fights, the Cathedral, a raid and the block works among its scenes.
+23. `431779f7a` The page's sound made under the loader, off the page's thread: the frame of 50 to 570 ms about 2.5 s in is gone, sound still starts at the first tap.
+24. `6d716c248` A barge near her was always there and works only its own river; one that comes or goes over the map's edge finds its way a part a frame: a frame of 380 to 600 ms gone.
+25. `b6f15d5d7` Every way the town's and the page's shaders are compiled stands in one table, and a test reads each through: a function or uniform a variant uses and does not have fails it; the frame's tool opens the nave and the map of lights and reports a shader that fails.
+26. `70ccd844c` The rules' look keeps what has not changed: what is hers of each district is kept with the district, what the world holds with the world; under sail it took 370 ms in eight seconds, now 110, its worst frame 27 ms, now 9.
+27. `010a1f3fe` The mist finds what was newly explored four columns at a time and once, and no longer copies the whole chart's mask: 140 ms in eight seconds of sailing gone.
+28. `46ef78ac8` What the birds, crowds, yards and silhouettes read of the town they read by district, once; the windows of the night wait for the night, the fire's water for a fire: settling 350 ms in eight seconds of sailing, now 175; frames over 25 ms 13, now 4.
+29. `3bd144d86` The work that may wait stops at 8 ms of a frame, not 12; a district grown far off is no new dressing; the solid ground is read a column at a time, when somebody is thrown: the Iron City 78 late frames in twelve seconds, now 59, sailing 9, now 6.
+30. `a2cdb974f` Flat inputs read off a triangle's first corner, as Metal and Direct3D have it: the browser no longer writes a list of corners for every draw. The same picture to the last bit; the card's frame at the Iron City 12.6 to 10.9 ms, held still 15.7 to 12.4, the harbour 9.9 to 8.1, open sea 11.5 to 10.6.
+31. `fdddbbf6f` The mist worked out once a block of four pixels, not at each: a small pass writes its tones, and the page lays what lies between them wherever four neighbours agree (91% of it at the helm); only the wonders in reach are looked for, once a pixel. The card sailing 10.8 to 8.0 ms, the Iron City 10.9 to 9.5.
+32. `d463d98be` The sailing boats' lane worked out by rows, on flat tables, and open sea passed at once: the same lanes, 23 ms each, now 3 (a 30 ms frame while sailing).
+33. `fc5a8e05a` The page is no longer searched every frame: things there is one of are kept once found, classes asked of the browser's own lists, and a class is written only when it changes. 0.34 ms of lookups a frame at the helm, now 0.02.
+34. `b8af694f3` Each frame looks only at the pools that hold something: of the big chart's 4,400 chunks and tiles all but a few hundred are empty, and they were asked, culled and walked by three in every pass. One render's work in the page at sea 0.8 to 0.4 ms, the Iron City 1.4 to 0.65.
+35. `4500b5a5d` A click no longer reads the whole world for the works' yards: the first click after a district came took 36 ms at the Iron City, now 2.
+36. `65756cdaa` The world's maps, joined from its districts', are each made when first read, not all ten in the frame a district comes in: the worst frame's work at the Iron City 53 to 34 ms.
+37. `eafba32ef` Big pieces are built within 160 columns of her and let go beyond 208: every wonder of the chart was built, sent and kept in every scene, five to six million hidden vertices, 140 to 160 MB on the card. The one frame that sent 47 MB is gone; sent a frame 1.4 to 0.5 MB; the nave's late frames 9 to 3, sailing's p99 33 to 17 ms.
+38. `ea17b71dc` "Sail there", the launch and coming alongside look for their way toward where she is going, not over the whole sea: 200 ms and 25 MB on the big chart, now 1 to 3 ms, and none at all where there is no way; held on her way by a hulk across a strait she lays it again round the other side. Sailing's one frame of 167 ms is gone.
+39. `99eec51ff` tools/play.mjs: the built game played for a minute in real Chrome, with a real mouse's events: frames, the delay from an input to its picture, the governor's levels.
+40. `e3b03462c` Everything the Empire first shows in the middle of play is drawn once behind the loader (the helm's eye, the piece in hand, the map, rain, the next step of sharpness): a shader's last half is built by the driver when it is first drawn, and all waited for it. Taking the helm stood still for 1.1 to 2 s with new shaders, now 0.17 s; the freezes of 0.8 to 1.4 s in the first five seconds are gone; the storm's code is left out where no opening is told. The play tool: --cold, --start, --keep.
+41. `75c73204d` The pier's price tag looks for its place nine times quicker, the same place: each ship's outline measured once, not once for each of hundreds of spots tried, every frame.
+42. `30b5b9e57` tools/play.mjs: nothing of a played page leaves the machine (it is taken for a player's, so the game's analytics ran).
+43. `bea937b57` Building: an edit is laid over the world and only the district it touched is worked out, told and drawn. 20 houses made 1,055 walks over 26.0 million entries; now none over the whole world. A click shows its house in 39 and 49 ms, before 106 and 152; frames over 20 ms in the town session 38 and 65, before 125 and 124; the worst 67 and 83 ms, before 217 and 217 (`play.mjs`, before and after in turn, twice).
+44. `53f1cf710` Every frame's repeats: a pool's boxes are gone over as flat numbers, a pier's tags look for their place ten times a second, hulls far apart are known to be. A fight and blowing up after it: p99 50 to 17 ms, frames over 20 ms 26 and 28 to 10 and 11.
+45. The tools measure what is played: `edit-cost` lays its edits over the world as the page does (an edit worked out 22.7 to 4.7 ms, the look after it 24 to 12), and `play.mjs` holds the button down through a drag (Chrome had let go of the page's hold on the pointer, so tags under the hand ate the drag).
+
+## Tried and dropped
+
+- **Lean vertex inputs:** 24 numbers a vertex down to 12 (pattern, cut and ink in one tag; the slot's numbers, the normal and
+  the distance worked out in the fragment stage). The card, held still: 10.55 to 10.69 ms at sea, 12.35 to 12.55 at the Iron
+  City. Nothing left to win once flat inputs are read off the first corner.
+- **Fewer questions that lay the page out** (`getBoundingClientRect`, `offsetWidth`): 43 a frame, but 0.64 ms a frame in all
+  on a Mac under heavy load. Nothing to win.
+

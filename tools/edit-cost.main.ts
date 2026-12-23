@@ -20,6 +20,7 @@ import { createGame } from '@/app/game';
 import { readyBoot } from '@/app/lights-ready';
 import { runLights, skyNow } from '@/app/lights';
 import { mistField, mistFieldPatch, revealOf } from '@/render/mist';
+import { layerEdits } from '@/world/over';
 import { setBuildGate } from '@/world/world';
 import { districtsDressed, districtsShaped } from '@/resolve/districts';
 
@@ -66,6 +67,8 @@ export interface Hooks {
 export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}, land = false): SceneCost {
   const boot = readyBoot(new URLSearchParams(`empire=new&ready=${scene}`), NOW, []);
   let clock = NOW + 300;
+  // (Platform 33) As the page does once its world is made (src/app/main.ts): edits are laid over, not copied.
+  layerEdits(true);
   const game = createGame({ world: boot.world, terrain: boot.terrain }, { show: () => {} });
   const run = runLights(boot, game.world, game.shape, () => {}, () => clock);
   const first = game.poll();

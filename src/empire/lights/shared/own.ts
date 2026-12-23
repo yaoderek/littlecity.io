@@ -13,6 +13,7 @@
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { DressingPlan } from '@/resolve/plan';
+import { keptCells } from '@/world/standing';
 import type { LightMask } from '../../light';
 import { ALLY_REACH, MEND_NEAR } from '../tuning';
 import { worldsSeq } from '@/world/big/save';
@@ -26,6 +27,18 @@ export type Mine = number | { baseSeq: number | null; laid?: readonly (readonly 
 /** (World 06) The piece numbered `seq` is the world's own, never hers: below `baseSeq`, or in a range the world laid. */
 export function isWorlds(seq: number, m: Mine): boolean {
   return typeof m === 'number' ? seq < m : worldsSeq(seq, m.baseSeq ?? 0, m.laid);
+}
+
+/** Whose is asked for, and the pieces that are not the world's by it. */
+let asked: { of: string; cells: (w: World) => readonly CellKey[] } | null = null;
+/** (Platform 33) Her own pieces (not `isWorlds`), in the world's order: hundreds among tens of thousands, and kept along the edits (@/world/standing). */
+export function hersIn(world: World, mine: Mine): readonly CellKey[] {
+  const of = typeof mine === 'number' ? `${mine}` : `${mine.baseSeq ?? 0}|${mine.laid?.join('|') ?? ''}`;
+  if (asked?.of !== of) {
+    const as: Mine = typeof mine === 'number' ? mine : { baseSeq: mine.baseSeq, laid: mine.laid ? [...mine.laid] : undefined };
+    asked = { of, cells: keptCells((b) => !isWorlds(b.seq, as)) };
+  }
+  return asked.cells(world);
 }
 
 export interface Owner {
@@ -73,9 +86,7 @@ export function ownerOf(
   };
   // Columns of the player's own pieces, for the dressing's things.
   const cols = new Set<number>();
-  world.blocks.forEach((b, c) => {
-    if (!isWorlds(b.seq, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
-  });
+  for (const c of hersIn(world, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
   for (const c of world.floors.keys()) if (clear(c) && !worlds(c)) cols.add(keyX(c) | (keyZ(c) << 10));
   /** Hers in squares of 16 columns, for `about`. */
   const coarse = new Set<number>();

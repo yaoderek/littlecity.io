@@ -12,7 +12,7 @@
 
 import type { ShipKind } from '@/empire/lights-api';
 import { berths, castOff, comeIn, type BerthKind, type Lie, type Pier } from '@/empire/lights/sea/berths';
-import { hullGap, hullOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { hullsWithin, hullOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import type { Lane } from '@/empire/voyage/keepoff';
 import type { YardGeo } from '@/life/town/chains/shipyard';
@@ -76,7 +76,7 @@ export function harbourLies<Id>(p: Pier, ships: readonly { id: Id; kind: ShipKin
     const box = boxOf(kinds.get(l.id)!, l.x, l.z, l.yaw);
     if (solid && depthIn(solid, box) > SOLID_TOL) return false;
     if (!lit(l.x, l.z)) return false;
-    for (const o of [...others, ...laid]) if (hullGap(box, o) < gap) return false;
+    for (const o of [...others, ...laid]) if (hullsWithin(box, o, gap)) return false;
     // (A place that fits is taken: `berths` lays them in order, so the next keeps off her.)
     laid.push(box);
     return true;

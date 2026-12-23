@@ -15,6 +15,7 @@ import { place } from '../motion/pose';
 import { nodeCentre } from '../people/walk';
 import { empireOf } from './empire';
 import { capFor, MeshPool, rough } from './view';
+import { structuresOf } from '@/resolve/parts';
 
 interface Door {
   house: StructureId;
@@ -40,8 +41,7 @@ export function homeDoors(shape: ShapePlan, dressing: DressingPlan | null): Door
   const nav = dressing?.nav;
   if (!nav) return [];
   const out: Door[] = [];
-  for (const s of shape.structures.values()) {
-    if (s.kind !== 'house') continue;
+  for (const s of structuresOf(shape, 'house')) {
     for (const di of nav.doorsOf.get(s.id) ?? []) {
       const door = nav.doors[di]!;
       if (door.node < 0 || door.hatch) continue;

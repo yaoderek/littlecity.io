@@ -13,7 +13,7 @@ import type { LightsState } from '../shared/state';
 import { powerOf } from '../lighthouses/powers';
 import { BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
-import { boatSteps, homeBerth, homePier } from './steps';
+import { boatSteps, homeBerth, type HomeBerth } from './steps';
 import { levelsOf, shipKey, upgradePrice, upgradeWhy, UPGRADES } from './upgrades';
 
 /** (Slice 04) The content bag that keeps what her Docks have been charged. */
@@ -114,19 +114,25 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
    * (Sea 15) A pier of hers stands at home with water at its end for her to lie afloat (./steps.ts `homePier`).
    * Judged only when the rules know where the sea is (`setWater`); a rules-only Empire has nothing to judge: true.
    */
-  const pierStands = (): boolean => {
-    if (!ctx.isWater) return true;
-    const blocks = ctx.world?.blocks;
-    return homePier(ctx.found, ctx.producerTown, ctx.isWater, (c) => !!blocks?.has(c)) !== null;
+  const pierStands = (): boolean => !ctx.isWater || berthNow() !== null;
+  /**
+   * (Platform 33) Her home pier and where she lies at it, kept while what it is read from is the same (the look's
+   * producers and towns, the water, the great works in it, the blocks): asked for several times a frame.
+   */
+  let berth: { found: unknown; towns: unknown; water: unknown; laid: number; blocks: unknown; is: HomeBerth | null } | null = null;
+  const berthNow = (): HomeBerth | null => {
+    if (!ctx.isWater) return null;
+    const blocks = ctx.world?.blocks, laid = ctx.realm.laid;
+    if (!berth || berth.found !== ctx.found || berth.towns !== ctx.producerTown || berth.water !== ctx.isWater || berth.laid !== laid || berth.blocks !== blocks)
+      berth = { found: ctx.found, towns: ctx.producerTown, water: ctx.isWater, laid, blocks, is: homeBerth(ctx.found, ctx.producerTown, ctx.isWater, (c) => !!blocks?.has(c)) };
+    return berth.is;
   };
   return {
     get boat() {
       return { repaired: s.boatRepaired, cost: BOAT_REPAIR, pier: pierStands() };
     },
     pierBerth() {
-      if (!ctx.isWater) return null;
-      const blocks = ctx.world?.blocks;
-      const b = homeBerth(ctx.found, ctx.producerTown, ctx.isWater, (c) => !!blocks?.has(c));
+      const b = berthNow();
       return b ? { x: b.lie.x, z: b.lie.z, heading: b.heading } : null;
     },
     boatSteps() {

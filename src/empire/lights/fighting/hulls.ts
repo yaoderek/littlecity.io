@@ -15,7 +15,7 @@
 // off astern and goes round the other side: it never lies there for good.
 
 import type { Ctx } from '../shared/context';
-import { directionOf, drawnHullOf, hullGap, turnFrom, type Afloat, type HullBox } from '@/empire/voyage/sailing';
+import { directionOf, drawnHullOf, hullGap, hullsWithin, turnFrom, type Afloat, type HullBox } from '@/empire/voyage/sailing';
 import { foesOf, FOE_HULL, prizesOf, shipsSeen, type Foe } from './foes';
 
 /** Water kept between hulls (edge to edge, columns); seconds held before backing off, and backing. */
@@ -132,8 +132,7 @@ export function mayLie(now: HullBox, next: HullBox, near: readonly HullBox[], ro
   for (const o of near) {
     const far = (next.long + o.long + next.beam + o.beam) / 2 + room;
     if (Math.abs(o.x - next.x) > far || Math.abs(o.z - next.z) > far) continue;
-    const g = hullGap(next, o);
-    if (g < room && g < hullGap(now, o) - 1e-9) return false;
+    if (hullsWithin(next, o, room) && hullGap(next, o) < hullGap(now, o) - 1e-9) return false;
   }
   return true;
 }
@@ -225,7 +224,7 @@ export function clearHeading(me: HullBox, want: number, near: readonly HullBox[]
       const x = me.x + dx * f, z = me.z + dz * f;
       if (!fits(x, z, h)) break;
       const b: HullBox = { x, z, heading: h, long: me.long, beam: me.beam };
-      if (!near.every((o) => hullGap(b, o) >= room)) break;
+      if (near.some((o) => hullsWithin(b, o, room))) break;
       k++;
     }
     return k;

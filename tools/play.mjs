@@ -22,7 +22,8 @@
 //   (--native: the window as it is on this screen, at its own pixel ratio. --headless: the same Chrome with no
 //   window: a clock of 60 a second whatever the screen. --rounds: the sessions again and again on the same page.
 //   --quality: pins the level, the governor off. --cold: every shader new to this Mac, as after a publish that changed
-//   them, and when each is first drawn. --keep dir: the browser's
+//   them, and when each is first drawn. --inject file: a script put into the page before the game, to count what a
+//   question needs counted; what its `__inject()` returns is in --out. --keep dir: the browser's
 //   own folder, kept from run to run, as a player who was here before has it. --start: how the page opened too: its marks, its slow frames, what it drew first.)
 
 import { spawn } from 'node:child_process';
@@ -57,7 +58,7 @@ await new Promise((resolve, reject) => {
 
 /** In the page, before the game: every animation frame's start, JS and parts; long inputs; the governor's level. */
 function install() {
-  const rec = (window.__play = { on: false, done: 0, frames: [], events: [], cur: null, lags: [], slow: [], drag: null, marks: [], built: [] });
+  const rec = (window.__play = { on: false, done: 0, frames: [], events: [], cur: null, lags: [], drags: [], slow: [], drag: null, marks: [], built: [] });
   const raf = window.requestAnimationFrame.bind(window), now = () => performance.now();
   let queue = [], asked = false, last = 0;
   const run = (t) => {
@@ -221,6 +222,7 @@ function hands() {
     if (rec.drag?.ground && rec.hand) {
       const [x, y] = lc.view.worldToScreen(rec.drag.ground);
       rec.lags.push(Math.hypot(x - rec.hand.x, y - rec.hand.y));
+      rec.drag.lag.push(Math.round(rec.lags.at(-1)));
     }
   };
   /** A mortar's blast on the nearest thing still standing within 70 columns of her (an outpost's walls and houses). */
@@ -238,6 +240,12 @@ function hands() {
     if (best) lc.mischief.blastNow([best[0] + 0.5, (best[1] + 0.5) * 0.8, best[2] + 0.5], 1.4);
     return !!best;
   };
+  /** A drag begins: what is under the hand, and the ground there. */
+  rec.grab = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    rec.drag = { ground: rec.ground(x, y), on: el ? `${el.tagName}.${String(el.className?.baseVal ?? el.className).slice(0, 40)}` : 'nothing', x, y, lag: [] };
+    rec.drags.push(rec.drag);
+  };
   /** The ground at a place on the screen (the water's height or the land's, near enough: the view's own ray at y). */
   rec.ground = (x, y) => {
     const { origin: o, dir: d } = lc.view.screenToRay(x, y), t = (0.8 - o[1]) / d[1];
@@ -252,6 +260,9 @@ function driver(page, cdp) {
   let x = W / 2, y = H / 2, buttons = 0;
   const send = (type, more = {}) => cdp.send('Input.dispatchMouseEvent', { type, x, y, buttons, ...more }).catch(() => {});
   const names = { left: 1, right: 2 };
+  // (A move says which button is held, as the machine's do: without it Chrome lets go of the page's hold on the pointer,
+  // and whatever tag lies under the hand swallows the drag.)
+  const held = () => (buttons & 1 ? 'left' : buttons & 2 ? 'right' : 'none');
   const d = {
     get at() {
       return { x, y };
@@ -262,7 +273,7 @@ function driver(page, cdp) {
         const k = Math.min(1, (performance.now() - t0) / Math.max(1, ms)), e = k * k * (3 - 2 * k);
         x = sx + (tx - sx) * e;
         y = sy + (ty - sy) * e;
-        void send('mouseMoved', { button: 'none' });
+        void send('mouseMoved', { button: held() });
         if (k >= 1) return;
         await wait(8);
       }
@@ -274,7 +285,7 @@ function driver(page, cdp) {
         const t = Math.min(ms, performance.now() - t0);
         x = sx + (vx * t) / 1000;
         y = sy + (vy * t) / 1000;
-        void send('mouseMoved', { button: 'none' });
+        void send('mouseMoved', { button: held() });
         if (t >= ms) return;
         await wait(8);
       }
@@ -354,7 +365,7 @@ const SESSIONS = {
         for (const [vx, vy] of k % 2 ? [[1100, 200], [-1100, -200]] : [[-900, -350], [900, 350]]) {
           await m.to(W / 2 - vx * 0.35, H / 2 - vy * 0.35, 200);
           await m.down();
-          await page.evaluate(({ x, y }) => (window.__play.drag = { ground: window.__play.ground(x, y) }), m.at);
+          await page.evaluate(({ x, y }) => window.__play.grab(x, y), m.at);
           await m.steady(vx, vy, 700);
           await page.evaluate(() => (window.__play.drag = null));
           await m.up();
@@ -574,6 +585,7 @@ for (const name of wanted) {
   if (!s) throw new Error(`no session ${name} (${Object.keys(SESSIONS).join(', ')})`);
   const ctx = await launch(native ? { viewport: null } : { viewport: { width: W, height: H }, deviceScaleFactor: dpr });
   await ctx.addInitScript(install);
+  if (flags.inject) await ctx.addInitScript({ path: path.resolve(String(flags.inject)) });
   if (flags.cold) await ctx.addInitScript(coldShaders, 1000 + Math.random() * 9000);
   // (The page takes this browser for a player's: nothing of it may leave the machine. Its analytics never hear of it.)
   await ctx.route((url) => url.hostname !== '127.0.0.1', (r) => r.abort());
@@ -606,7 +618,7 @@ for (const name of wanted) {
     const stop = await startTrace(cdp);
     await page.evaluate(() => {
       const p = window.__play;
-      for (const k of ['frames', 'events', 'lags', 'marks', 'built']) p[k].length = 0;
+      for (const k of ['frames', 'events', 'lags', 'drags', 'marks', 'built']) p[k].length = 0;
       p.on = true;
     });
     await s.run(page, m, seconds * 1000);
@@ -614,7 +626,7 @@ for (const name of wanted) {
       const p = window.__play;
       p.on = false;
       const g = window.__lc.view.stats?.();
-      return { frames: p.frames, events: p.events, lags: p.lags, marks: p.marks, built: p.built, programs: p.programs ?? [], heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
+      return { frames: p.frames, events: p.events, lags: p.lags, drags: p.drags, marks: p.marks, built: p.built, programs: p.programs ?? [], injected: window.__inject?.() ?? null, heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
     });
     const trace = await stop();
     if (flags.profile) {
@@ -651,11 +663,12 @@ function report(name, r, note, got, trace) {
   for (const [k, a] of kindsE) console.log(`    ${k.padEnd(14)} waited ${spread(a.map((e) => e.wait))}; its work ${spread(a.map((e) => e.work))}; shown ${spread(a.map((e) => e.shown))}`);
   if (got.built.length) console.log(`    a click to the end of the frame that draws the changed town: ${got.built.length}, ${spread(got.built)}`);
   if (got.lags.length) console.log(`    the ground trails the hand in a drag: ${spread(got.lags)} px`);
+  for (const d of got.drags) if (Math.max(...d.lag) > 20) console.log(`      from ${Math.round(d.x)}, ${Math.round(d.y)} on ${d.on}: ${d.lag.filter((_, i) => i % 5 === 0).join(' ')}`);
   console.log(`  frames by Chrome: ${JSON.stringify(trace.frames)}`);
   const levels = [];
   for (const f of fr) if (levels.at(-1)?.[1] !== f.level) levels.push([((f.at - fr[0].at) / 1000).toFixed(1), f.level]);
   console.log(`  sharpness level: ${levels.map(([t, l]) => `${l} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
   for (const f of [...fr].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.worst ?? 8))) console.log(`    ${f1(f.gap)} ms at ${((f.at - fr[0].at) / 1000).toFixed(1)} s (${phase(f.at)}), js ${f1(f.js)}: ${top(f.parts, 4)} | ${top(f.sys, 4)}`);
   for (const [at, prog, how, where] of got.programs) if (at > got.marks[0][0]) console.log(`    first drawn at ${((at - fr[0].at) / 1000).toFixed(2)} s (${phase(at)}): ${prog}, ${how}, ${where}`);
-  out.push({ label, name, round: r, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events });
+  out.push({ label, name, round: r, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events, injected: got.injected });
 }

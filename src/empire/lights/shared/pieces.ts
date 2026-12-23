@@ -4,6 +4,7 @@
 
 import { below, keyY, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
+import { cellsOfKind, keptCells } from '@/world/standing';
 
 export interface Pieces {
   /** Docks at the water, sound. */
@@ -17,31 +18,15 @@ export interface Pieces {
 }
 
 const kept = new WeakMap<World, Pieces>();
+// (Kept along the edits, @/world/standing: one house more is one cell more.)
+const docksOf = keptCells((b, c) => b.kind === 'dock' && !b.ruin && keyY(c) === 0);
+const basesOf = keptCells((b, c, w) => b.kind === 'house' && !b.ruin && !w.blocks.has(below(c)));
+const treesOf = keptCells((b) => b.kind === 'tree' && !b.ruin);
 
 export function piecesOf(world: World): Pieces {
   const had = kept.get(world);
   if (had) return had;
-  const docks: CellKey[] = [], bases: CellKey[] = [], trees: CellKey[] = [], arches: CellKey[] = [], autos: CellKey[] = [];
-  world.blocks.forEach((b, c) => {
-    switch (b.kind) {
-      case 'dock':
-        if (!b.ruin && keyY(c) === 0) docks.push(c);
-        break;
-      case 'house':
-        if (!b.ruin && !world.blocks.has(below(c))) bases.push(c);
-        break;
-      case 'tree':
-        if (!b.ruin) trees.push(c);
-        break;
-      case 'arch':
-        arches.push(c);
-        break;
-      case 'auto':
-        autos.push(c);
-        break;
-    }
-  });
-  const out: Pieces = { docks, bases, trees, arches, autos };
+  const out: Pieces = { docks: docksOf(world), bases: basesOf(world), trees: treesOf(world), arches: cellsOfKind(world, 'arch'), autos: cellsOfKind(world, 'auto') };
   kept.set(world, out);
   return out;
 }
