@@ -18,7 +18,7 @@ import roughSea from '../sea/hostile/rough-sea/rough-sea.rules';
 import whirlpool from '../sea/hostile/whirlpool/whirlpool.rules';
 import { watersOf, type Waters } from '../sea/life/waters';
 import { seaOf } from '../sea/show';
-import { bossesOf } from './hooks';
+import { bossesOf, hushedOf } from './hooks';
 import type { Scene, Threat } from './which';
 
 /** Whose foes have the boss's music: a kraken's arms, a serpent, the Iron Fleet; and the guns of these wonders. */
@@ -51,6 +51,8 @@ export interface Facts {
   /** A fight may be coming: a lesser one, a great one, none. */
   near: 'fight' | 'boss' | null;
   weather: Weather;
+  /** Something dreadful draws near: no calm music (./hooks.ts `hushAt`). */
+  hush: boolean;
 }
 
 export interface FactReader {
@@ -163,7 +165,8 @@ export function readFacts(stage: LifeStage): FactReader {
       return {
         scene: { helm, night: signals.time.isNight, deep: helm && (rough > 0.35 || storm > 0.2 || pull > 0.5 || (waters?.band(x, z) === 'deep' && (v?.darkAt(x, z) ?? 0) > DARK)) },
         threat,
-        near: beast || claimed.up ? 'boss' : near,
+        near: beast || claimed.up || hushedOf(stage) ? 'boss' : near,
+        hush: hushedOf(stage),
         weather: {
           speed: helm && v ? Math.min(1.3, Math.abs(v.boat.speed) / 2.6) : 0,
           rough: Math.max(rough, pull * 0.8),

@@ -2,6 +2,7 @@
 //
 //   soundAt(stage, 'serpent-call', { x, z })      a sound of the bank (./bank.ts), from a place on the map
 //   momentOf(stage, 'light')                      a few notes of the piano, in the key that is playing
+//   hushAt(stage, 'harpooners', true)          something dreadful is coming: the calm music falls silent
 //   bossAt(stage, 'serpent', { … } | null)        a great foe is up (the boss's music), how it stands, or gone
 //
 // Nothing here makes a sound: ./sound.show.ts listens. With sound off, in Free build or in a test nobody does, and
@@ -39,6 +40,7 @@ export interface Ears {
 
 const ears = new WeakMap<LifeStage, Ears>();
 const bosses = new WeakMap<LifeStage, Map<string, Boss>>();
+const hushes = new WeakMap<LifeStage, Set<string>>();
 const beaten = new WeakMap<LifeStage, number>();
 
 /** The Empire's sound listens on this stage (or no more). */
@@ -67,6 +69,15 @@ export function bossAt(stage: LifeStage, name: string, how: Boss | null, won = f
   if (how) m.set(name, how);
   else if (m.delete(name) && won) beaten.set(stage, (beaten.get(stage) ?? 0) + 1);
 }
+
+/** (Fighting 27b) Something dreadful draws near: the calm music goes down and stays down, till it is said to be over. */
+export function hushAt(stage: LifeStage, name: string, on: boolean): void {
+  let s = hushes.get(stage);
+  if (!s) hushes.set(stage, (s = new Set()));
+  if (on) s.add(name);
+  else s.delete(name);
+}
+export const hushedOf = (stage: LifeStage): boolean => (hushes.get(stage)?.size ?? 0) > 0;
 
 /** The great foes claimed now, the nearest beaten first counted (null: none), and those beaten so far. */
 export function bossesOf(stage: LifeStage): { up: boolean; nearly: number; beaten: number } {

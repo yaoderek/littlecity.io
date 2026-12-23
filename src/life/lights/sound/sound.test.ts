@@ -31,7 +31,7 @@ function mp3(file: string): { seconds: number; kbps: number; bytes: number } {
 
 describe('the files', () => {
   test('every sound lies inside its file, and every loop has all of its loop', () => {
-    const long = Object.fromEntries(['ship', 'guns', 'beasts', 'sky', 'town', 'piano'].map((g) => [g, mp3(`sound/empire/${g}.mp3`).seconds]));
+    const long = Object.fromEntries(['ship', 'guns', 'beasts', 'sky', 'town', 'dread', 'piano'].map((g) => [g, mp3(`sound/empire/${g}.mp3`).seconds]));
     for (const [id, s] of Object.entries(BANK)) for (const [from, len] of s.at) expect(from + len, id).toBeLessThanOrEqual(long[s.group]! + 0.05);
     for (const [, from, len] of PIANO) expect(from + len).toBeLessThanOrEqual(long.piano! + 0.05);
     for (const [id, len] of Object.entries(LOOPS)) expect(mp3(`sound/empire/loop-${id}.mp3`).seconds, id).toBeGreaterThan(LOOP_LEAD + len + 0.05);

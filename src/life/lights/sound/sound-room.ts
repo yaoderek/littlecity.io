@@ -13,7 +13,7 @@ import './sound-room.css';
 
 type Sound = NonNullable<ReturnType<typeof soundOf>>;
 const KEPT = 'little-city.sound-room';
-const GROUPS: readonly Group[] = ['ship', 'guns', 'beasts', 'sky', 'town'];
+const GROUPS: readonly Group[] = ['ship', 'guns', 'beasts', 'sky', 'town', 'dread'];
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
