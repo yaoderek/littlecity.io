@@ -12,6 +12,7 @@
 //   merchant   a town's trader: oiled wood, an ochre sheer strake, cream canvas with a brown band
 //   war        the man-o'-war: tar black, oxblood upper works, a gilt wale and gilt bands, dun canvas, an oxblood cross
 //   iron       the Iron Fleet: iron and rust with brass (ready for World 13's ironclads)
+//   harpooner  the Harpooners: tar black with a bone rail, black canvas with a bone harpoon sewn on it
 
 import { PALETTE, RAMPS } from '@/style/palette';
 import type { ShipPaint } from '../paint';
@@ -25,6 +26,8 @@ export const ROPE = '#6b5a48';
 /** The Red Sails' own red and cream (the raiders' longships'). */
 const RED = '#c8362f', CREAM = '#f3ead6';
 const TAR = '#2f2421';
+/** The Harpooners' bone: their rail, their skull, the harpoon on their black canvas. */
+export const BONE = '#e3d8bf';
 
 export interface Livery extends ShipPaint {
   /** The seams' pencil on its canvas (a step darker than the cloth). */
@@ -70,6 +73,13 @@ export function livery(style: number): Livery {
         bottom: '#a8503f', boot: '#a8503f', hull: '#45434d', upper: '#6d6a76', wale: '#c9a24c', rail: '#b9933f', deck: RAMPS.wood[6]!, bulkhead: '#6d6a76',
         port: PALETTE.ink, trim: '#c9a24c', spar: RAMPS.wood[7]!, rope: '#2f2d33', flag: ['#3d3c44', '#c9a24c'], cloth: '#ddd5c6', emblem: '#9a5a3c', mark: 3, figurehead: 0,
         seam: '#b4aa9a', lid: '#9a5a3c', band: null, strake: '#9a5a3c',
+      };
+    case EMPIRE_STYLE.harpooner:
+      // (Fighting 27) Tar all over, a bone rail, a dull red bottom; black canvas patched in charcoal, a bone harpoon sewn on it.
+      return {
+        bottom: '#8a332c', boot: '#8a332c', hull: '#2b2629', upper: '#3a3337', wale: '#4a4043', rail: BONE, deck: '#7a6656', bulkhead: '#4d4042',
+        port: PALETTE.ink, trim: BONE, spar: '#4b3d38', rope: '#3b3233', flag: ['#2b272c', BONE], cloth: '#38343b', emblem: BONE, mark: 4, figurehead: 0,
+        seam: '#5a535c', lid: '#8a332c', band: null, strake: null,
       };
     default:
       // Hers: the Hope's own paint.

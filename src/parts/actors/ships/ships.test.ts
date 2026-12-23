@@ -10,7 +10,9 @@ import type { Actor } from '@/resolve/plan';
 import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
-import { GREY_LOOK, IRON_LOOK, ironFunnels, RED_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
+import { MeshBuilder } from '@/gen/mesh';
+import { boardingIronMesh, harpoonGunMesh, harpoonMesh, skull, winchMesh } from './harpooner';
+import { GREY_LOOK, HARPOONER_LOOK, IRON_LOOK, ironFunnels, RED_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
 
 const terrain = flatTerrain(5);
 const plan = resolveTown(new TownBuilder(emptyWorld(5), terrain).world, terrain).shape;
@@ -84,6 +86,29 @@ describe('big ship drawings', () => {
     expect(clad.bow - clad.stern).toBeCloseTo(6.9 - 0.06 * 0.7 - 0.22 * 0.66 + 0.5, 6);
     expect(turret.bow - turret.stern).toBeCloseTo(5.7 - 0.06 * 0.6 - 0.22 * 0.56 + 0.45, 6);
     expect([clad.halfBeam, turret.halfBeam]).toEqual([1.95 / 2, 1.72 / 2]);
+  });
+
+  test('(Fighting 27) the Harpooners’ hunter draws, whole and with masts shot away, its sails, its gun, its winch and its irons too: low, and clear where the winch stands', () => {
+    const look = HARPOONER_LOOK;
+    for (const lost of [0, 1, 2]) {
+      const mesh = draw('frigate', undefined, { look, lost });
+      expect(validateMesh(mesh)).toEqual([]);
+      expect(findDuplicateFaces(mesh)).toBe(0);
+      expect(triangleCount(mesh)).toBeLessThan(9000);
+    }
+    const rig = rigOf('frigate', look);
+    rig.sails.forEach((s, i) => {
+      for (const side of s.kind === 'lateen' ? [1, -1] : [1]) expect(validateMesh(draw('ship-sail', 'cloth', { ship: shipIndex('frigate'), sail: i, look, side }))).toEqual([]);
+      expect(validateMesh(draw('ship-sail', 'yard', { ship: shipIndex('frigate'), sail: i, look }))).toEqual([]);
+    });
+    const head = new MeshBuilder({ ink: 'skull' });
+    skull(head, 0.5);
+    for (const m of [head.build(), harpoonGunMesh(true), harpoonGunMesh(false), harpoonMesh(1.35), winchMesh(false), winchMesh(true), boardingIronMesh()]) {
+      expect(validateMesh(m)).toEqual([]);
+      expect(findDuplicateFaces(m)).toBe(0);
+    }
+    expect(rig.spec.rail(0.5)).toBeLessThan(rigOf('frigate', 0).spec.rail(0.5));
+    expect(rig.masts.every((m) => Math.abs(m.z - rig.hull.z(0.47, 0.4)) > 0.7)).toBe(true);
   });
 
   test('every sail of every ship draws, furled and set; flags, oars, plank and goods draw', () => {
