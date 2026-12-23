@@ -1145,7 +1145,15 @@ export default defineRules<DuelBag, Duel>({
         prizes: () => prizesOf(ctx).map(({ id, x, z, heading, long, beam }) => ({ id, x, z, heading, ...(long && beam ? { long, beam } : {}) })),
         canTake,
         take(id) {
+          const own = prizesOf(ctx).find((p) => p.id === id)?.own;
           if (!canTake(id) || !takePrize(ctx, id)) return null;
+          // (Fighting 27) A ship of hers won back: her owner's hands gave her back as she was.
+          if (own !== undefined) {
+            prizesSeen?.delete(id);
+            tell('taken', id, own);
+            ctx.emit('changed', null);
+            return own;
+          }
           // Sea's own way of adding a hull afloat (a raised one: seaApi's `afloat`): an idle ship of her first yard.
           const ship = s.nextShip++;
           s.ships.push({ id: ship, kind: 'cog', state: 'idle', startedAt: 0, yard: ctx.yardList[0]?.key ?? '', route: null });

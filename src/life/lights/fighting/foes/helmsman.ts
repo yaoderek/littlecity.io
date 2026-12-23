@@ -9,6 +9,9 @@
 //                own fleet's hulls and hers kept `room` apart, or no nearer than now)
 //   sailTo       toward a point: full pace till near, then easing in
 //
+//   others       (Fighting 27) every other hull on the water, when its rules tell them (`others`: Voyage.afloat()):
+//                veered round as land is, and kept off as its own fleet's are
+//
 // Its way each tick (`ways`, columns a second: the drawing's wake and sails) and the side each last veered to are
 // kept here, not saved.
 
@@ -44,7 +47,7 @@ export interface Helmsman<K extends string> {
  * `fleet()` the other hulls of its own fleet afloat (by id), which it keeps clear of as it keeps clear of hers.
  */
 /** `foeId`: (Sea 29) a ship's id as it is claimed among the foes (torn sails are kept by that). */
-export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: number; beam: number }>, room: number, fleet: () => Iterable<readonly [string, Steered<K>]>, foeId: (id: string) => string = (id) => id): Helmsman<K> {
+export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: number; beam: number }>, room: number, fleet: () => Iterable<readonly [string, Steered<K>]>, foeId: (id: string) => string = (id) => id, others: (id: string) => readonly HullBox[] = () => []): Helmsman<K> {
   const ways = new Map<string, number>();
   const veers = new Map<string, number>();
   const sea = (): ((x: number, z: number) => boolean) | null => craftSea(ctx.isWater, ctx.world);
@@ -88,7 +91,13 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
     };
     for (const [oid, o] of fleet()) if (oid !== id && !ok(boxOf(o))) return false;
     for (const o of seen) if (!ok(boxOfShip(o))) return false;
+    for (const b of others(id)) if (!ok(b)) return false;
     return true;
+  };
+  /** Its hull laid there clear of every hull its rules told of (`others`). */
+  const past = (id: string, sh: Steered<K>, x: number, z: number, h: number): boolean => {
+    const b = boxOf(sh, x, z, h);
+    return others(id).every((o) => Math.abs(o.x - x) > 14 || Math.abs(o.z - z) > 14 || hullGap(b, o) >= room);
   };
   const steer = (id: string, sh: Steered<K>, want: number, pace0: number, turn: number, dt: number, seen: readonly SeenShip[]): void => {
     // (Sea 29) Her chain shot tore its sails: it sails slower for a while.
@@ -99,7 +108,7 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
       const hs = off === 0 ? [want] : [want + off * v, want - off * v];
       const h = hs.find((c) => {
         const [dx, dz] = directionOf(c);
-        return fits(sh.kind, sh.x + dx * 3, sh.z + dz * 3, c) && fits(sh.kind, sh.x + dx * 6, sh.z + dz * 6, c);
+        return fits(sh.kind, sh.x + dx * 3, sh.z + dz * 3, c) && fits(sh.kind, sh.x + dx * 6, sh.z + dz * 6, c) && past(id, sh, sh.x + dx * 3, sh.z + dz * 3, c) && past(id, sh, sh.x + dx * 6, sh.z + dz * 6, c);
       });
       if (h !== undefined) {
         go = (h + 360) % 360;

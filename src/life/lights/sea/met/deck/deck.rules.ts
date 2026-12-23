@@ -28,7 +28,7 @@ import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { RoughPatch } from '@/empire/lights/sea/water';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
-import { directionOf } from '@/empire/voyage/sailing';
+import { directionOf, type HullBox } from '@/empire/voyage/sailing';
 import { fightNear } from '../kit/beast';
 
 export const DECK = {
@@ -69,6 +69,8 @@ export interface Her {
   wind: { x: number; z: number };
   /** Columns from the nearest lit water at a point (0 inside it). */
   dark(x: number, z: number): number;
+  /** (Fighting 27) Every hull on the water now, hers too (`Voyage.afloat()`): what a foe it deals keeps off. Left out: not told (tests). */
+  hulls?(): readonly (HullBox & { what: string })[];
 }
 
 /** What the dealt thing does to her now. */
@@ -77,6 +79,8 @@ export interface MetEffect {
   patches: RoughPatch[];
   /** A sideways set (columns a second). */
   set: { x: number; z: number };
+  /** (Fighting 27) Her bow drawn round by it (degrees a second, + to port). Left out: not. */
+  turn?: number;
   /** Her sight closed to this many columns, or null. */
   sight: number | null;
 }
@@ -87,6 +91,8 @@ export interface MetEntry {
   name: string;
   /** (Sea 36) It is a fight: dealt at a fight's pace, never beside another. Left out: a sight, or weather. */
   fight?: boolean;
+  /** (Fighting 27) It says itself when (`dealNow`): never among the chance deals. */
+  own?: boolean;
   /** May it first appear at `at` (columns) with her as she is? Left out: anywhere the deck allows. `prepared`: a prepared scene's deal (only where it may be asked, not when). */
   may?(at: { x: number; z: number }, her: Readonly<Her>, prepared?: boolean): boolean;
   /** It appears at `at`; `n` is the deck's count dealt (for its rand). */
@@ -131,11 +137,13 @@ export interface Deck {
 interface Table {
   entries: Map<string, MetEntry>;
   bound: ((e: MetEntry) => void) | null;
+  /** Set by the deck's install: begins this entry now, if nothing is dealt. */
+  deal: ((name: string, at: { x: number; z: number }, her: Readonly<Her>, quiet: number) => boolean) | null;
 }
 const tables = new WeakMap<object, Table>();
 const tableOf = (ctx: Ctx): Table => {
   let t = tables.get(ctx);
-  if (!t) tables.set(ctx, (t = { entries: new Map(), bound: null }));
+  if (!t) tables.set(ctx, (t = { entries: new Map(), bound: null, deal: null }));
   return t;
 };
 
@@ -145,6 +153,12 @@ export function joinDeck(ctx: Ctx, entry: MetEntry): void {
   t.entries.set(entry.name, entry);
   t.bound?.(entry);
 }
+
+/**
+ * (Fighting 27) An entry with a clock or a place of its own (a pirate's hunt, its lair) is begun now at `at`, asked from its
+ * `always`: false while anything is dealt, or within `quiet` seconds of the last thing.
+ */
+export const dealNow = (ctx: Ctx, name: string, at: { x: number; z: number }, her: Readonly<Her>, quiet = 0): boolean => tableOf(ctx).deal?.(name, at, her, quiet) ?? false;
 
 const NONE: MetEffect = Object.freeze({ patches: [], set: { x: 0, z: 0 }, sight: null }) as MetEffect;
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -215,9 +229,15 @@ export default defineRules<DeckBag, Deck>({
       bag.dealt++;
       bag.last = e.name;
     };
+    table.deal = (name, at, her, least) => {
+      const e = table.entries.get(name);
+      if (!e || current || bag.prepared || !her.helm || !s.boatRepaired || quiet < least) return false;
+      begin(e, at, her);
+      return true;
+    };
     /** Try to deal one now, a fight or not: which entry (never the last), and where. */
     const deal = (her: Readonly<Her>, fight: boolean): boolean => {
-      const pool = sorted().filter((e) => e.name !== bag.last && !!e.fight === fight);
+      const pool = sorted().filter((e) => !e.own && e.name !== bag.last && !!e.fight === fight);
       if (pool.length === 0) return false;
       const k = Math.floor(rand(seed, 'deck', bag.voyages, bag.dealt, 'which') * pool.length);
       // The one chosen first; if it has nowhere to be here, the others in turn.
@@ -267,7 +287,7 @@ export default defineRules<DeckBag, Deck>({
             if (!current.step(dt, her)) end(fought);
             else {
               const f = current.effect?.(her) ?? {};
-              effect = { patches: f.patches ?? [], set: f.set ?? { x: 0, z: 0 }, sight: f.sight ?? null };
+              effect = { patches: f.patches ?? [], set: f.set ?? { x: 0, z: 0 }, sight: f.sight ?? null, ...(f.turn ? { turn: f.turn } : {}) };
             }
             return;
           }
