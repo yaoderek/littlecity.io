@@ -4,6 +4,7 @@
 // Drawn by ./yards.system.ts.
 
 import { CELL_H, DIR4, keyX, keyY, keyZ, neighbor, type CellKey } from '@/core/grid';
+import { keptBy, shapeParts } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 
 /** A yard's frame on the map: its origin on the floor and the yaw that turns +Z along it. */
@@ -50,8 +51,9 @@ export function onMap(f: YardFrame, lx: number, ly: number, lz: number): { x: nu
   return { x: f.x + c * lx + s * lz, y: f.y + ly, z: f.z - s * lx + c * lz };
 }
 
-/** Every working yard of the town, from the role rules' sockets. */
-export function yardsOf(shape: ShapePlan): YardPlace[] {
+/** Every working yard of the town, from the role rules' sockets. (Platform 33: a district's, read once and kept with it; a yard cuts no other district's trees, which stand further off than WOOD.) */
+export const yardsOf = (shape: ShapePlan): YardPlace[] => shapeParts(shape).flatMap(yardsIn);
+const yardsIn = keptBy((shape: ShapePlan): readonly YardPlace[] => {
   const out = new Map<StructureId, YardPlace>();
   const faces = new Map<StructureId, YardFrame>();
   for (const s of shape.sockets) {
@@ -87,7 +89,7 @@ export function yardsOf(shape: ShapePlan): YardPlace[] {
     for (const y of saws) y.wood.sort((a, b) => Math.hypot(a.x - y.at.x, a.z - y.at.z) - Math.hypot(b.x - y.at.x, b.z - y.at.z) || a.x - b.x || a.z - b.z);
   }
   return [...out.values()];
-}
+});
 
 /**
  * The stock in each yard. `cut(key)` when the rules say a block was cut there (a plank or a stone onto its

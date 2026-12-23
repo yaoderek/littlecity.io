@@ -5,6 +5,7 @@ import { type CellKey, key, keyX, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
 import { keptBy, partBox, shapeParts } from '@/resolve/parts';
+import { ruinedStructures } from '@/resolve/ruins';
 import { householdOf } from '@/rules/life/people.lib';
 import type { LightMask } from '../../light';
 import { findProducers } from '../home/gold';
@@ -86,11 +87,7 @@ export function installLook(ctx: Ctx): void {
     ctx.world = w;
     const pieces = piecesOf(w);
     const parts = shapeParts(shape);
-    const ruined = new Set<StructureId>();
-    for (const c of pieces.ruins) {
-      const id = shape.structureAt.get(c);
-      if (id !== undefined) ruined.add(id);
-    }
+    const ruined = ruinedStructures(shape);
     // Only the player's own things count (own.ts): the player's pieces, a mended ruin, an ally's town.
     // The same world, light and mends: the same owner (its readings of the dressing are kept).
     const joinedAt = [

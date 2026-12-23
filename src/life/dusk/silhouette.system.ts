@@ -24,7 +24,8 @@ import { multiply, type Mat4Like } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
 import type { MeshData } from '@/gen/mesh';
 import { curtainMesh, silhouetteMesh } from '@/parts/people/extras';
-import type { StructureId } from '@/resolve/plan';
+import { keptBy, shapeParts } from '@/resolve/parts';
+import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
 import { defineSystem, type InstanceHandle } from '../api';
 import { easeInOut } from '../motion/ease';
 import { glowOf } from './glow';
@@ -90,6 +91,8 @@ interface Slot {
 }
 
 interface State {
+  /** The town as it changed, its windows not read yet (null: `windows` and `houses` are this town's). */
+  next: { shape: ShapePlan; dressing: DressingPlan | null } | null;
   windows: Window[];
   /** Each house's light plan, as its window-light behaviour has it (the same pure function decides). */
   houses: Map<StructureId, HouseLight>;
@@ -98,45 +101,62 @@ interface State {
 }
 
 const scratch = new Array<number>(16).fill(0);
+/** The light of the evening at which acts begin. */
+const LIT = 0.95;
+
+/** A district's house windows a figure fits inside, read once and kept with it. */
+const windowsOf = keptBy((shape: ShapePlan): readonly Window[] => {
+  const base = new Map<StructureId, number>();
+  shape.structures.forEach((s) => {
+    if (s.kind !== 'house') return;
+    let lo = Infinity;
+    for (const c of s.cells) lo = Math.min(lo, keyY(c));
+    base.set(s.id, lo);
+  });
+  const out: Window[] = [];
+  for (const f of shape.features) {
+    if (f.type !== 'window' || f.cell === undefined || !VARIANTS.has(f.variant)) continue;
+    const lo = base.get(f.structure);
+    if (lo === undefined) continue;
+    out.push({ socket: `${f.id}/window`, house: f.structure, storey: keyY(f.cell) - lo });
+  }
+  return out;
+});
+
+function readWindows(state: State, next: { shape: ShapePlan; dressing: DressingPlan | null }): void {
+  const windows = shapeParts(next.shape).flatMap(windowsOf);
+  windows.sort((a, b) => (a.socket < b.socket ? -1 : a.socket > b.socket ? 1 : 0));
+  // Only houses with a window light (the plan's), so a silhouette is never in a house nobody lights.
+  state.houses = new Map();
+  for (const a of next.dressing?.actors ?? []) {
+    if (a.type !== 'window-light' || a.home === undefined) continue;
+    state.houses.set(a.home, houseOf((a.params ?? {}) as Record<string, unknown>, hash(next.shape.world.seed, a.id)));
+  }
+  state.windows = windows.filter((w) => state.houses.has(w.house));
+  // A window that is gone ends its act.
+  const live = new Set(windows.map((w) => w.socket));
+  for (const s of state.slots) if (s.window && !live.has(s.window.socket)) s.window = null;
+}
 
 export default defineSystem<State>({
   id: 'dusk.silhouettes',
   order: 30,
   create: () => {
-    const state: State = { windows: [], houses: new Map(), slots: [], meshes: null };
+    const state: State = { next: null, windows: [], houses: new Map(), slots: [], meshes: null };
     // The debug handle for watching (like window.__lcPeople).
     (globalThis as { __lcSilhouettes?: State }).__lcSilhouettes = state;
     return state;
   },
   sync(state, next) {
-    const base = new Map<StructureId, number>();
-    for (const s of next.shape.structures.values()) {
-      if (s.kind !== 'house') continue;
-      let lo = Infinity;
-      for (const c of s.cells) lo = Math.min(lo, keyY(c));
-      base.set(s.id, lo);
-    }
-    const windows: Window[] = [];
-    for (const f of next.shape.features) {
-      if (f.type !== 'window' || f.cell === undefined || !VARIANTS.has(f.variant)) continue;
-      const lo = base.get(f.structure);
-      if (lo === undefined) continue;
-      windows.push({ socket: `${f.id}/window`, house: f.structure, storey: keyY(f.cell) - lo });
-    }
-    windows.sort((a, b) => (a.socket < b.socket ? -1 : a.socket > b.socket ? 1 : 0));
-    // Only houses with a window light (the plan's), so a silhouette is never in a house nobody lights.
-    state.houses = new Map();
-    for (const a of next.dressing?.actors ?? []) {
-      if (a.type !== 'window-light' || a.home === undefined) continue;
-      state.houses.set(a.home, houseOf((a.params ?? {}) as Record<string, unknown>, hash(next.shape.world.seed, a.id)));
-    }
-    state.windows = windows.filter((w) => state.houses.has(w.house));
-    // A window that is gone ends its act.
-    const live = new Set(windows.map((w) => w.socket));
-    for (const s of state.slots) if (s.window && !live.has(s.window.socket)) s.window = null;
+    state.next = { shape: next.shape, dressing: next.dressing ?? null };
   },
   update(state, _dt, signals, ctx) {
     const glow = glowOf(signals.time);
+    // (Platform 33) By day no window is asked for: the town's are read the first evening after it changed.
+    if (state.next && (glow >= LIT || state.slots.some((s) => s.window))) {
+      readWindows(state, state.next);
+      state.next = null;
+    }
     const now = signals.time.seconds;
     while (state.slots.length < SILHOUETTES.slots) state.slots.push({ figure: null, curtain: null, act: -1, window: null, kind: 'cross', side: 1, shown: false });
     // Lit as drawn last frame, and still to be lit this frame (the window behaviours run after systems).
@@ -155,7 +175,7 @@ export default defineSystem<State>({
         slot.act = n;
         slot.window = null;
         const ws = state.windows;
-        if (ws.length > 0 && glow >= 0.95 && rand(ctx.seed, 'sil', k, n) < 0.8) {
+        if (ws.length > 0 && glow >= LIT && rand(ctx.seed, 'sil', k, n) < 0.8) {
           const start = Math.floor(rand(ctx.seed, 'sil-at', k, n) * ws.length);
           const taken = new Set(state.slots.map((s) => s.window?.socket));
           for (let i = 0; i < ws.length; i++) {

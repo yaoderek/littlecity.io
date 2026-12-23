@@ -38,6 +38,24 @@ export interface Router {
 
 const CACHE_MAX = 600;
 
+/** (Platform 33) A graph's nodes' columns and own costs, worked out once for all its routers. */
+const grounds = new WeakMap<NavGraph, { xs: Int16Array; zs: Int16Array; own: Float32Array }>();
+function groundOf(nav: NavGraph): { xs: Int16Array; zs: Int16Array; own: Float32Array } {
+  let out = grounds.get(nav);
+  if (!out) {
+    const n = nav.nodes.length;
+    out = { xs: new Int16Array(n), zs: new Int16Array(n), own: new Float32Array(n) };
+    for (let i = 0; i < n; i++) {
+      const { cell, cost } = nav.nodes[i]!;
+      out.xs[i] = keyX(cell);
+      out.zs[i] = keyZ(cell);
+      out.own[i] = cost;
+    }
+    grounds.set(nav, out);
+  }
+  return out;
+}
+
 export function createRouter(nav: NavGraph): Router {
   const n = nav.nodes.length;
   const g = new Float64Array(n);
@@ -45,13 +63,8 @@ export function createRouter(nav: NavGraph): Router {
   /** Search stamp per node: opened in this search / closed in this search. */
   const opened = new Uint32Array(n);
   const closed = new Uint32Array(n);
-  const xs = new Int16Array(n), zs = new Int16Array(n);
-  const cost = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    xs[i] = keyX(nav.nodes[i]!.cell);
-    zs[i] = keyZ(nav.nodes[i]!.cell);
-    cost[i] = nav.nodes[i]!.cost;
-  }
+  const { xs, zs, own } = groundOf(nav);
+  const cost = own.slice();
   let stamp = 0;
   const heap: number[] = [];
   const cache = new Map<string, Route | null>();

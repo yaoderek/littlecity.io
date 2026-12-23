@@ -31,6 +31,7 @@ import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
 import { usableDoors } from '@/resolve/nav';
+import { keptBy, shapeParts } from '@/resolve/parts';
 import type { Actor, DressingPlan, NavDoor, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
 import { asleepAt, lifeFocus } from '../focus';
 import { AVOID, PEOPLE, PERSON } from '@/style/people';
@@ -433,6 +434,10 @@ const runs = (p: Person): boolean => p.child || p.raider === true || p.homeRun =
 const HOME_RUN = 3.4;
 /** The gait now: a walk, a run, or (half of those running from raiders) a panic, arms up. */
 const gait = (p: Person): 'walk' | 'run' | 'panic' => (!runs(p) ? 'walk' : !p.raider && !p.child && (p.goal?.errand?.tag ?? '').startsWith('flee:') && p.rank < 0.6 ? 'panic' : 'run');
+
+/** (Platform 33) A district's shop doors and its inns, read once and kept with it. */
+const shopDoorsOf = keptBy((shape: ShapePlan): readonly string[] => shape.features.filter((f) => f.type === 'door' && f.variant === 'shop').map((f) => f.id));
+const innsOf = keptBy((shape: ShapePlan): readonly StructureId[] => [...shape.roles].filter(([, r]) => r.role === 'inn').map(([id]) => id));
 
 export function createCrowd(opts: CrowdOptions = {}): Crowd {
   /** Everybody goes home (Crowd.homeward): Empire, before a region sleeps. */
@@ -2073,7 +2078,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       blocks = shape.structureAt;
       // L29: doors new to the town start as they should already be; shops stand open by day.
       doors.settle();
-      shopDoors = shape.features.filter((f) => f.type === 'door' && f.variant === 'shop').map((f) => f.id);
+      shopDoors = shapeParts(shape).flatMap(shopDoorsOf);
       nav = dressing.nav;
       router = createRouter(nav);
       seated = new Set();
@@ -2194,7 +2199,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       adoptedHidden = [];
 
       const fresh = settle(wanted, walkers, cap);
-      inns = new Set([...shape.roles].filter(([, r]) => r.role === 'inn').map(([id]) => id));
+      inns = new Set(shapeParts(shape).flatMap(innsOf));
       scuffles.sync();
       if (opts.bikes !== false) bikes.sync(shape, dressing, nav);
       started(fresh, living, first, time);

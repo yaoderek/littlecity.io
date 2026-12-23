@@ -4,8 +4,10 @@
 import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import { hash } from '@/core/rand';
+import type { Terrain } from '@/core/world';
+import { partBox, shapeParts } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
-import { ruinUninhabitable } from '@/world/damage';
+import { ruinedStructures } from '@/resolve/ruins';
 import { glide } from '../motion/ease';
 
 /** The column is open sea: no land and nothing built at sea level. */
@@ -75,26 +77,66 @@ export function tallestNear(shape: ShapePlan, cx: number, cz: number, radius: nu
   }
   // (Platform 25) forEach, not for…of: no [cell, kind] pair made for each of the town's cells (a big world's town has
   // tens of thousands, and every bird's survey walks them all). The same cells in the same order.
-  shape.kinds.forEach((kind, cell) => {
-    const x = keyX(cell), z = keyZ(cell);
-    if (x < x0 || x > x1 || z < z0 || z > z1) return;
-    if (except !== undefined && shape.structureAt.get(cell) === except) return;
-    top = Math.max(top, (keyY(cell) + 1) * CELL_H + (ABOVE[kind] ?? 0.1));
-  });
+  // (Platform 33) On a world of districts, only those the disc reaches.
+  const parts = shapeParts(shape);
+  for (const part of parts) {
+    if (parts.length > 1) {
+      const b = partBox(part);
+      if (b[0] > x1 || b[2] < x0 || b[1] > z1 || b[3] < z0) continue;
+    }
+    part.kinds.forEach((kind, cell) => {
+      const x = keyX(cell), z = keyZ(cell);
+      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+      if (except !== undefined && part.structureAt.get(cell) === except) return;
+      top = Math.max(top, (keyY(cell) + 1) * CELL_H + (ABOVE[kind] ?? 0.1));
+    });
+  }
   return top;
 }
 
 const TOPS = new WeakMap<ShapePlan, Float32Array>();
-/** The height of the tallest thing in each column (land, sea or building, roofs included), worked out once per town. */
-export function columnTops(shape: ShapePlan): Float32Array {
-  const kept = TOPS.get(shape);
-  if (kept) return kept;
-  const tops = new Float32Array(SIZE_X * SIZE_Z);
-  for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) tops[columnIndex(x, z)] = Math.max(SEA_Y, shape.terrain.height[columnIndex(x, z)]! * CELL_H);
+/** (Platform 33) A world of districts: one table for its land, brought from the districts it last stood for to those of the shape asked about. */
+const JOINED = new WeakMap<Terrain, { tops: Float32Array; parts: ReadonlySet<ShapePlan> }>();
+const landTop = (terrain: Terrain, i: number): number => Math.max(SEA_Y, terrain.height[i]! * CELL_H);
+function raise(tops: Float32Array, shape: ShapePlan): void {
   shape.kinds.forEach((kind, cell) => {
     const i = columnIndex(keyX(cell), keyZ(cell));
     tops[i] = Math.max(tops[i]!, (keyY(cell) + 1) * CELL_H + (ABOVE[kind] ?? 0.1));
   });
+}
+function joinedTops(shape: ShapePlan, parts: readonly ShapePlan[]): Float32Array {
+  const { terrain } = shape, now = new Set(parts);
+  const kept = JOINED.get(terrain);
+  if (!kept) {
+    const tops = new Float32Array(SIZE_X * SIZE_Z);
+    for (let i = 0; i < tops.length; i++) tops[i] = landTop(terrain, i);
+    for (const p of parts) raise(tops, p);
+    JOINED.set(terrain, { tops, parts: now });
+    return tops;
+  }
+  // (Districts share no column: one let go gives its columns back to the land.)
+  for (const p of kept.parts)
+    if (!now.has(p))
+      p.kinds.forEach((_k, cell) => {
+        const i = columnIndex(keyX(cell), keyZ(cell));
+        kept.tops[i] = landTop(terrain, i);
+      });
+  for (const p of parts) if (!kept.parts.has(p)) raise(kept.tops, p);
+  kept.parts = now;
+  return kept.tops;
+}
+/**
+ * The height of the tallest thing in each column (land, sea or building, roofs included), worked out once per town.
+ * (Of a world of districts it stands for the shape last asked about: read it there and then.)
+ */
+export function columnTops(shape: ShapePlan): Float32Array {
+  const parts = shapeParts(shape);
+  if (parts.length > 1) return joinedTops(shape, parts);
+  const kept = TOPS.get(shape);
+  if (kept) return kept;
+  const tops = new Float32Array(SIZE_X * SIZE_Z);
+  for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) tops[columnIndex(x, z)] = Math.max(SEA_Y, shape.terrain.height[columnIndex(x, z)]! * CELL_H);
+  raise(tops, shape);
   TOPS.set(shape, tops);
   return tops;
 }
@@ -116,13 +158,7 @@ const RUINED = new WeakMap<ShapePlan, ReadonlySet<StructureId>>();
 export function wrecked(shape: ShapePlan): ReadonlySet<StructureId> {
   let out = RUINED.get(shape);
   if (out) return out;
-  const set = new Set<StructureId>();
-  shape.world.blocks.forEach((b, cell) => {
-    if (!ruinUninhabitable(b.ruin)) return;
-    const sid = shape.structureAt.get(cell);
-    if (sid !== undefined) set.add(sid);
-  });
-  RUINED.set(shape, (out = set));
+  RUINED.set(shape, (out = ruinedStructures(shape)));
   return out;
 }
 

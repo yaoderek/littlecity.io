@@ -16,15 +16,31 @@ import { hashDressing, hashItem, hashShape, hashStructure } from './engine/hash'
 import { createFacts, type FactsBase } from './facts/api';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, StructureId } from './plan';
 
+const damaged = new WeakMap<World, readonly CellKey[]>();
+/**
+ * (Platform 33) The world's damaged pieces, in its own order, found once: a world never changes once made, and every
+ * reader of its ruins walked every piece of it again each time a district was dressed or let go.
+ */
+export function damagedCells(world: World): readonly CellKey[] {
+  let out = damaged.get(world);
+  if (!out) {
+    const list: CellKey[] = [];
+    world.blocks.forEach((b, cell) => {
+      if (b.ruin) list.push(cell);
+    });
+    damaged.set(world, (out = list));
+  }
+  return out;
+}
+
 /** Structures with a half-destroyed or destroyed block: they house nobody and carry no dressing. */
 export function ruinedStructures(shape: ShapePlan): ReadonlySet<StructureId> {
   const out = new Set<StructureId>();
-  // (Platform 33) forEach: a for-of made a pair for every piece of the whole world.
-  shape.world.blocks.forEach((b, cell) => {
-    if (!b.ruin || !ruinUninhabitable(b.ruin)) return;
+  for (const cell of damagedCells(shape.world)) {
+    if (!ruinUninhabitable(shape.world.blocks.get(cell)!.ruin)) continue;
     const s = shape.structureAt.get(cell);
     if (s !== undefined) out.add(s);
-  });
+  }
   return out;
 }
 

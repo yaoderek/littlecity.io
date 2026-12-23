@@ -4,7 +4,7 @@
 // after every edit and every district that comes near, and nearly all of them are the same as the time before.
 // Kept apart so the rules read it without the resolver.
 
-import { keyX, keyZ } from '@/core/grid';
+import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { DressingPlan, ShapePlan } from './plan';
 
 export interface DressedPart {
@@ -38,15 +38,15 @@ export function dressedPart(dressing: DressingPlan, shape: ShapePlan): DressedPa
 /** The columns a district's buildings and grounds stand in, ends in (none: an empty box). */
 export const partBox = keptBy((shape: ShapePlan): readonly [number, number, number, number] => {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  shape.structures.forEach((s) => {
-    for (const c of s.cells) {
-      const x = keyX(c), z = keyZ(c);
-      if (x < x0) x0 = x;
-      if (z < z0) z0 = z;
-      if (x > x1) x1 = x;
-      if (z > z1) z1 = z;
-    }
-  });
+  const take = (c: CellKey): void => {
+    const x = keyX(c), z = keyZ(c);
+    if (x < x0) x0 = x;
+    if (z < z0) z0 = z;
+    if (x > x1) x1 = x;
+    if (z > z1) z1 = z;
+  };
+  shape.kinds.forEach((_kind, c) => take(c));
+  shape.structures.forEach((s) => s.cells.forEach(take));
   return [x0, z0, x1, z1];
 });
 

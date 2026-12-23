@@ -4,7 +4,6 @@
 
 import { below, keyY, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
-import { ruinUninhabitable } from '@/world/damage';
 
 export interface Pieces {
   /** Docks at the water, sound. */
@@ -15,8 +14,6 @@ export interface Pieces {
   trees: readonly CellKey[];
   arches: readonly CellKey[];
   autos: readonly CellKey[];
-  /** Pieces so broken that their building is a ruin nobody lives in. */
-  ruins: readonly CellKey[];
 }
 
 const kept = new WeakMap<World, Pieces>();
@@ -24,9 +21,8 @@ const kept = new WeakMap<World, Pieces>();
 export function piecesOf(world: World): Pieces {
   const had = kept.get(world);
   if (had) return had;
-  const docks: CellKey[] = [], bases: CellKey[] = [], trees: CellKey[] = [], arches: CellKey[] = [], autos: CellKey[] = [], ruins: CellKey[] = [];
+  const docks: CellKey[] = [], bases: CellKey[] = [], trees: CellKey[] = [], arches: CellKey[] = [], autos: CellKey[] = [];
   world.blocks.forEach((b, c) => {
-    if (b.ruin && ruinUninhabitable(b.ruin)) ruins.push(c);
     switch (b.kind) {
       case 'dock':
         if (!b.ruin && keyY(c) === 0) docks.push(c);
@@ -45,7 +41,7 @@ export function piecesOf(world: World): Pieces {
         break;
     }
   });
-  const out: Pieces = { docks, bases, trees, arches, autos, ruins };
+  const out: Pieces = { docks, bases, trees, arches, autos };
   kept.set(world, out);
   return out;
 }

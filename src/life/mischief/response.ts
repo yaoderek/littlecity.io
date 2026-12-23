@@ -184,7 +184,9 @@ export function fireChain(given?: Director): FireChain {
   const dir = directorOf(given);
   const incidents = new Map<StructureId, Incident>();
   const brigades = new Map<StructureId, Brigade>();
-  let water: CellKey[] = [];
+  /** The town's water, looked for when a fire first asks (null: not since the town last changed). */
+  let water: CellKey[] | null = null;
+  const waterNow = (board: Board): CellKey[] => (water ??= waterCells(board));
   let since = 0;
   let off: (() => void) | null = null;
   let offOn: Director | null = null;
@@ -251,7 +253,7 @@ export function fireChain(given?: Director): FireChain {
     const hot = inc.cells;
     const fire = hot[0]!;
     const fireAt = middle(board, fire);
-    const src = water
+    const src = waterNow(board)
       .filter((w) => !tooHot(w, hot))
       .map((w) => ({ w, d: board.dist(w, fire) }))
       .filter((o) => o.d <= RESPONSE.waterReach)
@@ -354,7 +356,7 @@ export function fireChain(given?: Director): FireChain {
         if (hot.length === 0 || lost(board, cart.pumper) || lost(board, cart.nozzle)) return backHome(board);
         if (!lingering(cart.pumper, 'fire:muster') || !lingering(cart.nozzle, 'fire:muster')) return;
         // Where to set it down: near the fire, on the side nearest water.
-        const src = water.filter((w) => !tooHot(w, hot)).sort((a, b) => board.dist(a, hot[0]!) - board.dist(b, hot[0]!) || a - b)[0];
+        const src = waterNow(board).filter((w) => !tooHot(w, hot)).sort((a, b) => board.dist(a, hot[0]!) - board.dist(b, hot[0]!) || a - b)[0];
         const ring = ringAround(board, hot, RESPONSE.near + 0.6, RESPONSE.far + 1).filter((c) => reaches(board, cart.pumper!, c));
         // As close to the fire as is safe, so long as the suction hose reaches the water from there.
         const dest = src === undefined
@@ -573,7 +575,8 @@ export function fireChain(given?: Director): FireChain {
       return pump;
     },
     sync(board) {
-      water = waterCells(board);
+      // (Platform 33) Not looked for until something burns: every place to stand of the whole town, each time it changed.
+      water = null;
       const home = cartHome(board);
       if (!home) pump = null;
       else if (!pump) pump = { home, at: { x: home.x, y: home.y, z: home.z, face: home.face }, state: 'home', structure: null, pumper: null, nozzle: null, dest: null, water: null, suction: 0, hose: [], flowing: false, aim: null };

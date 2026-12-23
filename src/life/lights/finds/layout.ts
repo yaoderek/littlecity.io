@@ -13,6 +13,7 @@
 import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
+import { damagedCells } from '@/resolve/ruins';
 import type { Find } from './finds';
 
 export interface Spot {
@@ -98,15 +99,14 @@ function freeGround(shape: ShapePlan, x: number, z: number): boolean {
 export function ruinLay(shape: ShapePlan, f: Find, seed: number, hut: boolean): RuinLay {
   const near = (c: CellKey): boolean => Math.hypot(keyX(c) - f.x, keyZ(c) - f.z) <= RUIN_NEAR;
   const bySid = new Map<StructureId, CellKey[]>();
-  // (Platform 17b: every piece of the world walked each look, as forEach: no pair made a piece.)
-  shape.world.blocks.forEach((b, cell) => {
-    if (!b.ruin || !near(cell)) return;
+  for (const cell of damagedCells(shape.world)) {
+    if (!near(cell)) continue;
     const sid = shape.structureAt.get(cell);
-    if (sid === undefined) return;
+    if (sid === undefined) continue;
     let l = bySid.get(sid);
     if (!l) bySid.set(sid, (l = []));
     l.push(cell);
-  });
+  }
   const buildings = [...bySid].sort((a, b) => b[1].length - a[1].length || a[0] - b[0]).map(([sid, cells]) => {
     const all = shape.structures.get(sid)?.cells ?? cells;
     let top = all[0]!;

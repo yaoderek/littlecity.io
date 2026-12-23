@@ -10,6 +10,7 @@
 import { compose, multiply, scaling, translation, type Mat4, type Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { PropType } from '@/core/vocab';
+import { dressingParts, keptBy, type DressedPart } from '@/resolve/parts';
 import type { DressingPlan, Prop } from '@/resolve/plan';
 import { MOTION } from '@/style/animation';
 import { festivalStyle } from '@/style/festival-style';
@@ -20,6 +21,15 @@ import { seasonOf, weatherOf } from '../season';
 import { burst, nextBurst } from './firecrackers';
 
 export const FESTIVAL_TYPES: ReadonlySet<PropType> = new Set<PropType>(['festival-lights', 'wreath', 'festival-tree', 'snowman']);
+
+/** A district's festive things, each with the house it hangs on (eave strings and wreaths hang from sockets of their house). */
+const festiveOf = keptBy(({ dressing, shape }: DressedPart): readonly { p: Prop; house: string | undefined }[] => {
+  const festive = dressing.props.filter((p) => FESTIVAL_TYPES.has(p.type));
+  const hung = new Set(festive.flatMap((p) => ('socket' in p.at ? [p.at.socket] : [])));
+  const owner = new Map<string, string>();
+  for (const list of [shape.sockets, dressing.sockets]) for (const sk of list) if (sk.structure !== undefined && hung.has(sk.id)) owner.set(sk.id, String(sk.structure));
+  return festive.map((p) => ({ p, house: 'socket' in p.at ? owner.get(p.at.socket) : undefined }));
+});
 /** Seconds a thing takes to go up or come down. */
 const RISE = 0.6;
 /** The eave strings hang at this height in their frame; they grow out from there. */
@@ -77,18 +87,14 @@ export default defineSystem<State>({
     state.stage = ctx.stage;
     state.seed = ctx.seed;
     const was = new Map(state.items.map((i) => [i.id, i]));
-    // Which house each thing hangs on (eave strings and wreaths hang from sockets of their house).
-    const owner = new Map<string, string>();
-    for (const sk of [...next.shape.sockets, ...dressing.sockets]) if (sk.structure !== undefined) owner.set(sk.id, String(sk.structure));
     state.items = [];
-    for (const p of dressing.props) {
-      if (!FESTIVAL_TYPES.has(p.type)) continue;
+    for (const { p, house } of dressingParts(dressing, next.shape).flatMap(festiveOf)) {
       const old = was.get(p.id);
       const how = p.type === 'festival-lights' ? (p.variant === 'eave' ? 'eave' : 'line') : 'point';
       const item: Item = {
         id: p.id,
         handle: ctx.stage.instance(p.id),
-        at: festivalOrder(ctx.seed, p, 'socket' in p.at ? owner.get(p.at.socket) : undefined),
+        at: festivalOrder(ctx.seed, p, house),
         how,
         snow: p.type === 'snowman',
         shown: old?.shown ?? NaN,
