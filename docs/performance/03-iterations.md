@@ -117,7 +117,8 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 80. `161c360fd` A ship setting out had every column's distance from land measured over the whole chart, twice, and 12 MB of tables filled, for a way of a hundred columns: 17 to 24 ms a way → 0 to 5, the trader's turn 24 → 8 ms (one frame of 44 ms in the ten minutes below). The same ways, column for column, on 240 random charts.
 
 **Ten minutes on one page** (eight voyages of a minute and a bit, one after the other): it gets no worse. The page 977 to 1,084 MB, its graphics 1,132 to 1,364 with no climb, the heap 549 → 481 MB, script 4.4 → 4.1 ms, 0 to 4 frames over 20 ms a round.
-**All sessions on `bb7ceaae0`, the Mac quiet, 2560 × 1440 at 1x, 60 Hz:** town 0 and 1 frames over 20 ms in 40 s, voyage 0, fight 1, cards 1 in 45 s each; p99 16.8 ms in all; script p50 4.0 to 5.0 ms.
+**All sessions on `bb7ceaae0` (the town on step 79), the Mac quiet, 2560 × 1440 at 1x, 60 Hz:** town 0 and 1 frames over 20 ms in 40 s, voyage 0, fight 1, cards 1 in 45 s each; p99 16.8 ms in all; script p50 4.0 to 5.0 ms.
+**The same build at a laptop's 1512 × 860 at 2x, 60 Hz:** town, voyage, fight and cards, 33 to 35 s each: no frame over 20 ms in any; script p50 6.8, 4.7, 4.0, 3.9 ms.
 
 ## Tried and dropped
 
