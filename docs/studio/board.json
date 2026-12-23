@@ -21,7 +21,7 @@
       "links": [
         {
           "label": "Sail and turn",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=helm-chart&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=helm-chart&seed=7&v=110"
         }
       ],
       "ref": "Platform 28",
@@ -36,11 +36,11 @@
       "links": [
         {
           "label": "Bread selling",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=bread-sold&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=bread-sold&seed=7&v=110"
         },
         {
           "label": "Right-click a tree",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=110"
         }
       ],
       "ref": "Platform 29",
@@ -55,7 +55,7 @@
       "links": [
         {
           "label": "Play the opening",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110"
         }
       ],
       "ref": "Home 14/15",
@@ -70,15 +70,15 @@
       "links": [
         {
           "label": "Kraken",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=110"
         },
         {
           "label": "With a fleet",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken-fleet&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken-fleet&seed=7&v=110"
         },
         {
           "label": "Mid-grab",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken-grab&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken-grab&seed=7&v=110"
         }
       ],
       "ref": "Fighting 18 / Look 03",
@@ -93,19 +93,19 @@
       "links": [
         {
           "label": "Before the gate",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=110"
         },
         {
           "label": "The ironclads",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-fleet&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-fleet&seed=7&v=110"
         },
         {
           "label": "At night",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=109&at=night"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=110&at=night"
         },
         {
           "label": "Ships side by side",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=lineup-iron&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=lineup-iron&seed=7&v=110"
         }
       ],
       "ref": "World 13/13b"
@@ -119,11 +119,11 @@
       "links": [
         {
           "label": "Iron City first sight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=first-sight-iron&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=first-sight-iron&seed=7&v=110"
         },
         {
           "label": "Great Lighthouse first sight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=first-sight-great&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=first-sight-great&seed=7&v=110"
         }
       ],
       "ref": "Sea 31",
@@ -138,7 +138,7 @@
       "links": [
         {
           "label": "Full harbour",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=110"
         }
       ],
       "ref": "Platform 27",
@@ -159,15 +159,15 @@
       "links": [
         {
           "label": "Dolphins",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=dolphins&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=dolphins&seed=7&v=110"
         },
         {
           "label": "Whale breach",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=whale-breach&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=whale-breach&seed=7&v=110"
         },
         {
           "label": "Fishing spot",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fishing-spot&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fishing-spot&seed=7&v=110"
         }
       ],
       "ref": "Life 01 / Look 03 / Sea 31"
@@ -181,15 +181,15 @@
       "links": [
         {
           "label": "Whirlpool",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=whirlpool&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=whirlpool&seed=7&v=110"
         },
         {
           "label": "Storm",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=110"
         },
         {
           "label": "Rough sea",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=rough-sea&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=rough-sea&seed=7&v=110"
         }
       ],
       "ref": "Sea 30"
@@ -203,15 +203,15 @@
       "links": [
         {
           "label": "Ship card",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-card&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-card&seed=7&v=110"
         },
         {
           "label": "The shop",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=110"
         },
         {
           "label": "Mortar",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=mortar&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=mortar&seed=7&v=110"
         }
       ],
       "ref": "Sea 29"
@@ -225,11 +225,11 @@
       "links": [
         {
           "label": "New game",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110"
         },
         {
           "label": "Full harbour",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=110"
         }
       ],
       "ref": "World 12"
@@ -243,11 +243,11 @@
       "links": [
         {
           "label": "Yard ladder",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=yard-ladder&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=yard-ladder&seed=7&v=110"
         },
         {
           "label": "Grow it",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=yard-grow&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=yard-grow&seed=7&v=110"
         }
       ],
       "ref": "Sea 28"
@@ -261,7 +261,7 @@
       "links": [
         {
           "label": "Hover and click the boat",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=helm-entry&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=helm-entry&seed=7&v=110"
         }
       ],
       "ref": "Sea 27"
@@ -275,15 +275,15 @@
       "links": [
         {
           "label": "Reticle",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=reticle&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=reticle&seed=7&v=110"
         },
         {
           "label": "Shoot a trader",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=shoot-trader&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=shoot-trader&seed=7&v=110"
         },
         {
           "label": "Command passes",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=command-passes&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=command-passes&seed=7&v=110"
         }
       ],
       "ref": "Fighting 19"
@@ -297,11 +297,11 @@
       "links": [
         {
           "label": "Targeting",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fleet-target&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fleet-target&seed=7&v=110"
         },
         {
           "label": "A follower sinking",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fleet-sinking&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fleet-sinking&seed=7&v=110"
         }
       ],
       "ref": "Fighting 17"
@@ -315,15 +315,15 @@
       "links": [
         {
           "label": "Red Sails pair",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=110"
         },
         {
           "label": "Grey Court patrol",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=110"
         },
         {
           "label": "A strong tower",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=tower-strong&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=tower-strong&seed=7&v=110"
         }
       ],
       "ref": "Fighting 15/16, World 11"
@@ -337,15 +337,15 @@
       "links": [
         {
           "label": "Survey from above",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110"
         },
         {
           "label": "Highlands",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=highlands&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=highlands&seed=7&v=110"
         },
         {
           "label": "The Stacks",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stacks&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stacks&seed=7&v=110"
         }
       ],
       "ref": "World 10/10b"
@@ -359,15 +359,15 @@
       "links": [
         {
           "label": "From the start",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110"
         },
         {
           "label": "Bread",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=bread-field&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=bread-field&seed=7&v=110"
         },
         {
           "label": "Orchard step",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stall-empty&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=stall-empty&seed=7&v=110"
         }
       ],
       "ref": "Slices 04–04f",
@@ -829,7 +829,7 @@
       "links": [
         {
           "label": "Play the intro",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110"
         }
       ],
       "note": "Merged. ×1 44→60 fps; ×2 39→48.5 fps; memory 1019→728 MB; no crash at 256 MB. Cost $8.87 on the promo key."
@@ -844,11 +844,11 @@
       "links": [
         {
           "label": "Chop a tree",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=fell-tree&seed=7&v=110"
         },
         {
           "label": "From the start",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110"
         }
       ],
       "note": "Merged."
@@ -863,11 +863,11 @@
       "links": [
         {
           "label": "Far out at sea",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=far-sail&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=far-sail&seed=7&v=110"
         },
         {
           "label": "Hail lights a town",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=hail-lights&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=hail-lights&seed=7&v=110"
         }
       ],
       "note": "Merged. Bug being fixed: held at the chart edge, she can't turn away."
@@ -882,11 +882,11 @@
       "links": [
         {
           "label": "New game (home near the middle)",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110"
         },
         {
           "label": "Full map",
-          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=109"
+          "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=110"
         }
       ],
       "note": "Merged."
@@ -899,7 +899,7 @@
       "title": "Start view closer; shipyard and buying ships made plain",
       "what": "The opening view is about 1.4× closer, with the first house square clear of the hint card. One click anywhere on the yard opens it, even with a piece chosen. Its card shows the slip first (progress, then launched), then ships as picture tiles (locked ones say the one thing they need, with Show me), then one Grow strip, Fleet and Shop.",
       "updated": "2026-12-19T22:39:56.585Z",
-      "note": "On dev (v=109) with Upgrade everywhere and an Upgrade ships button. Try ready=shipyard-built."
+      "note": "On dev (v=110) with Upgrade everywhere and an Upgrade ships button. Try ready=shipyard-built."
     },
     {
       "id": "free-dc",
@@ -1014,23 +1014,23 @@
       "links": [
         {
           "label": "Build in a big town",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=harbour-full"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=harbour-full"
         },
         {
           "label": "Storm",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=storm"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=storm"
         },
         {
           "label": "Sailing",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=jellies"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=jellies"
         },
         {
           "label": "Cathedral",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=cathedral-fight"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=cathedral-fight"
         },
         {
           "label": "Iron City",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=iron-city"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=iron-city"
         }
       ]
     },
@@ -1045,7 +1045,7 @@
       "links": [
         {
           "label": "The bar in a big town",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=harbour-full"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=harbour-full"
         }
       ]
     },
@@ -1060,23 +1060,23 @@
       "links": [
         {
           "label": "Brickworks",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=brickworks"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=brickworks"
         },
         {
           "label": "Factory",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=factory"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=factory"
         },
         {
           "label": "Factory at night",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=factory&at=night"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=factory&at=night"
         },
         {
           "label": "Sawpit",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=sawpit"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=sawpit"
         },
         {
           "label": "Quarry",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=quarry"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=quarry"
         }
       ]
     },
@@ -1091,7 +1091,7 @@
       "links": [
         {
           "label": "Five towers to shoot",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=tower-falls"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=tower-falls"
         }
       ]
     },
@@ -1100,40 +1100,27 @@
       "area": "Enemies & fights",
       "ref": "Fighting 27",
       "state": "review",
-      "title": "The Harpooners: pirates that hunt you",
-      "what": "They lance your ship, winch it in, board and take gold. As strong as your fleet and a bit more. Win once and their harpoon is yours: press F.",
-      "updated": "2026-12-23T05:16:31.000Z",
+      "title": "The Harpooners: pirates that hunt you, now scarier",
+      "what": "Night falls as they close in, with black cloud, red lanterns and a drum. They lance your ship, haul it in and swing aboard for your gold. Beat them and their harpoon is yours: press F.",
+      "updated": "2026-12-23T06:25:56.000Z",
       "links": [
         {
-          "label": "One hunting you",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=harpooner"
+          "label": "They come for you",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=harpooner"
         },
         {
-          "label": "Just lanced",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=harpooner-drag"
+          "label": "Get boarded",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=harpooner-drag"
         },
         {
-          "label": "Three against your fleet",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=harpooner-pack"
+          "label": "A pack against a big fleet",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=harpooner-pack"
         },
         {
-          "label": "One hit from winning",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=harpooner-won"
-        },
-        {
-          "label": "Your own harpoon",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=harpoon-hers"
+          "label": "Use their harpoon (F)",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=harpoon-hers"
         }
       ]
-    },
-    {
-      "id": "f27",
-      "area": "Enemies & fights",
-      "ref": "Fighting 27b",
-      "state": "building",
-      "title": "The Harpooners, scarier",
-      "what": "The scarier look: dark fog and a drum as they close in, bigger ships, a jolt when the lance bites, men swinging aboard.",
-      "updated": "2026-12-23T05:16:31.000Z"
     },
     {
       "id": "s38a",
@@ -1146,7 +1133,7 @@
       "links": [
         {
           "label": "Open the Shop, then click Fleet",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=ship-shop"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=ship-shop"
         }
       ]
     },
@@ -1161,11 +1148,11 @@
       "links": [
         {
           "label": "Moor",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=moor-in"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=moor-in"
         },
         {
           "label": "A crowded pier",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=moor-crowded"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=moor-crowded"
         }
       ]
     },
@@ -1180,7 +1167,7 @@
       "links": [
         {
           "label": "Raiders in a busy harbour",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=raid-traffic"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=raid-traffic"
         }
       ]
     },
@@ -1204,15 +1191,15 @@
       "links": [
         {
           "label": "Kraken",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=kraken-bar"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=kraken-bar"
         },
         {
           "label": "Patrol",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=patrol-bar"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=patrol-bar"
         },
         {
           "label": "Two at once",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=two-bars"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=two-bars"
         }
       ]
     },
@@ -1227,15 +1214,15 @@
       "links": [
         {
           "label": "The fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=serpent"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=serpent"
         },
         {
           "label": "Caught in its coil",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=serpent-coil"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=serpent-coil"
         },
         {
           "label": "Nearly beaten",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=serpent-won"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=serpent-won"
         }
       ]
     },
@@ -1250,27 +1237,27 @@
       "links": [
         {
           "label": "Firstlight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=light-first"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=light-first"
         },
         {
           "label": "Raise the Fallen Tower",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=light-tower"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=light-tower"
         },
         {
           "label": "Wreckers' duel",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=light-duel"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=light-duel"
         },
         {
           "label": "Light a wonder",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=light-wonder"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=light-wonder"
         },
         {
           "label": "The map",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=light-map"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=light-map"
         },
         {
           "label": "The Great one wakes",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=great-wakes"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=great-wakes"
         }
       ]
     },
@@ -1285,19 +1272,19 @@
       "links": [
         {
           "label": "New game",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new"
         },
         {
           "label": "Town",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=goods"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=goods"
         },
         {
           "label": "Serpent",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=serpent"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=serpent"
         },
         {
           "label": "Two raiders",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=red-pair-lone"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=red-pair-lone"
         }
       ]
     },
@@ -1312,15 +1299,15 @@
       "links": [
         {
           "label": "Sound room",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=sound-room"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=sound-room"
         },
         {
           "label": "Kraken fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=kraken-bar"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=kraken-bar"
         },
         {
           "label": "Patrol fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=patrol-bar"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=patrol-bar"
         }
       ]
     },
@@ -1335,11 +1322,11 @@
       "links": [
         {
           "label": "Dolphins (hold W)",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=dolphin-run"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=dolphin-run"
         },
         {
           "label": "Swordfish",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=swordfish"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=swordfish"
         }
       ]
     },
@@ -1354,27 +1341,27 @@
       "links": [
         {
           "label": "Jellyfish at dusk",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=jellies&at=dusk"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=jellies&at=dusk"
         },
         {
           "label": "Sharks",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=sharks"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=sharks"
         },
         {
           "label": "Crab",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=crab"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=crab"
         },
         {
           "label": "Manta",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=manta"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=manta"
         },
         {
           "label": "Ghost ship",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=ghost-ship"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=ghost-ship"
         },
         {
           "label": "Old turtle",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=old-turtle"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=old-turtle"
         }
       ]
     },
@@ -1389,7 +1376,7 @@
       "links": [
         {
           "label": "Two sloops",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&seed=7&ready=duel-two"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&seed=7&ready=duel-two"
         }
       ]
     },
@@ -1404,11 +1391,11 @@
       "links": [
         {
           "label": "First raid",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&seed=7&ready=raid"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&seed=7&ready=raid"
         },
         {
           "label": "Red Sails raid",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&seed=7&ready=raid-red"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&seed=7&ready=raid-red"
         }
       ]
     },
@@ -1423,15 +1410,15 @@
       "links": [
         {
           "label": "The whole fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=colossus-fight"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=colossus-fight"
         },
         {
           "label": "Between its feet",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=colossus-ankles"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=colossus-ankles"
         },
         {
           "label": "One hit from winning",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=colossus-won"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=colossus-won"
         }
       ]
     },
@@ -1446,11 +1433,11 @@
       "links": [
         {
           "label": "The whole fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=floating-isles-fight"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=floating-isles-fight"
         },
         {
           "label": "One hit from winning",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=floating-isles-won"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=floating-isles-won"
         }
       ]
     },
@@ -1465,11 +1452,11 @@
       "links": [
         {
           "label": "The fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=cathedral-fight"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=cathedral-fight"
         },
         {
           "label": "Its last hit",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=cathedral-won"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=cathedral-won"
         }
       ]
     },
@@ -1493,11 +1480,11 @@
       "links": [
         {
           "label": "Block works",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&seed=7&ready=block-works"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&seed=7&ready=block-works"
         },
         {
           "label": "Market post",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&seed=7&ready=market-post"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&seed=7&ready=market-post"
         }
       ]
     },
@@ -1512,15 +1499,15 @@
       "links": [
         {
           "label": "Charter",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=charter"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=charter"
         },
         {
           "label": "A raided route",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=route-raided"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=route-raided"
         },
         {
           "label": "Great works",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=109&empire=new&ready=great-work"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=110&empire=new&ready=great-work"
         }
       ]
     }
@@ -1528,50 +1515,50 @@
   "quick": [
     {
       "label": "The intro (new game, from the start)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=109",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&seed=7&v=110",
       "main": true
     },
     {
       "label": "The full map (survey, fly over everything)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=109",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&survey=1&seed=7&v=110",
       "main": true
     },
     {
       "label": "The battle (your fleet vs a Grey Court patrol)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=109",
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=grey-patrol&seed=7&v=110",
       "main": true
     },
     {
       "label": "Shipyard (grown, two ships)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=shipyard-built&seed=7&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=shipyard-built&seed=7&v=110"
     },
     {
       "label": "Harbour, fully built",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=harbour-full&seed=7&v=110"
     },
     {
       "label": "Iron City",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=iron-city&seed=7&v=110"
     },
     {
       "label": "Kraken",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=kraken&seed=7&v=110"
     },
     {
       "label": "Red Sails pair",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=red-pair&seed=7&v=110"
     },
     {
       "label": "Storm",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=storm&seed=7&v=110"
     },
     {
       "label": "Ship shop",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=new&ready=ship-shop&seed=7&v=110"
     },
     {
       "label": "All scenes (list)",
-      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=109"
+      "url": "https://yaoderek.github.io/littlecity-dev/?empire=scenes&v=110"
     }
   ]
 }
