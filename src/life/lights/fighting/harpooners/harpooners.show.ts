@@ -5,7 +5,10 @@
 //   the line       the lance's own line on the water while they lay it, filling as its time runs out (../wonder-fights/signs)
 //   the harpoon    in the air, its rope running out behind; stuck where it bit, the rope from its winch to her side: slack
 //                  it hangs in the sea, straining it is drawn thin and shivers
-//   alongside      irons and short ropes over both rails, the gang at theirs, powder smoke as they fire into her
+//   the dark       ./dread.ts: the light goes down as they close, a black bank of weather and fog round each, a drum
+//   her ship       a bite throws her over, the view jolts once; hauled, she lies over to the rope and drags white water
+//   alongside      irons and short ropes over both rails, powder smoke as they fire into her, and their men over planks and
+//                  ropes onto her deck, fighting, and back with the gold (./boarders.draw.ts)
 //   what they hold a ship of hers in tow, or lying at a lair with one of them by it, till she comes for it
 //   a merchant     run down by them, sometimes
 //   its bar        the one health bar (../bar): the ship's hull and, beside it, its winch; a pip a ship
@@ -24,6 +27,7 @@ import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { seenOnScreen } from '@/life/lights/sea/eye';
+import { splash } from '@/life/lights/sea/life/splash';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { billowSails } from '@/life/lights/ships/billow';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
@@ -35,10 +39,14 @@ import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { boardingIronMesh, harpoonMesh } from '@/parts/actors/ships/harpooner';
 import type { ShipKind } from '@/parts/actors/ships/rig';
 import { dustPuffMesh, powderSmokeMesh } from '@/parts/lights/battle';
+import { gloom } from '@/render/gloom';
 import { bossAt, soundAt } from '../../sound/hooks';
 import { addFoeBar } from '../bar/bar';
-import { hitAt, splashAt, warmHits } from '../blast/hit';
+import { hitAt, leanShips, splashAt, warmHits } from '../blast/hit';
+import { shakeView } from '../blast/shake';
 import { Pool, Signs } from '../wonder-fights/signs';
+import { Boarding, deckOfBox, deckOfHers, type Timing } from './boarders.draw';
+import { Dread, leanTo, type Dreaded } from './dread';
 import lines from './harpooners.lines';
 import harpooners, { HOOK, LANCE, MERCHANT_KEY, type Harpooners, type HarpoonersTold, type Hunt, type Pirate } from './harpooners.rules';
 import { HIDDEN, PirateDrawing, wrap, type PirateLook } from './pirate.draw';
@@ -47,7 +55,7 @@ import { Ropes, type Point } from './ropes.draw';
 /** Columns from where she looks within which any of it is drawn. */
 const NEAR = 150;
 /** The harpoon's length as drawn (columns), and how high it strikes over the water. */
-const SHAFT = 1.35;
+const SHAFT = 1.35, SHAFT_K = 1.4;
 const STRUCK_Y = SEA_Y + 0.42;
 /** Seconds a said line stays. */
 const SAY = 4;
@@ -90,8 +98,21 @@ interface State {
   seenTold: WeakSet<HarpoonersTold>;
   /** Said in a moment: `top`, as the helm's own caption. */
   later: { in: number; text: string; ui: string; life: number; top?: boolean }[];
-  creak: number;
+  clank: number;
+  clanks: number;
   music: number;
+  /** The hunt whose music has begun: from the first bite, or the first shot that tells. */
+  joined: string;
+  dread: Dread;
+  boardings: Map<string, Boarding>;
+  /** How far the rope holds her over now, and how fast that changes: a spring, so a bite throws her. */
+  lean: { roll: number; pitch: number; vr: number; vp: number };
+  foam: number;
+  drags: number;
+  /** Each pirate's boarding: whom, seconds since its hooks went over, seconds since it had the gold. */
+  boarded: Map<string, string>;
+  hookFor: Map<string, number>;
+  robbedFor: Map<string, number>;
   unbar: (() => void) | null;
   untodo: (() => void) | null;
   m: Mat4;
@@ -139,9 +160,9 @@ const inShip = (s: Afloat, along: number, across: number): { x: number; z: numbe
 function lookOf(p: Readonly<Pirate>, st: State, hunt: Readonly<Hunt>, far: number): PirateLook {
   const hooked = p.hook ? shipBy(st, p.hook.on, hunt) : null;
   return {
-    id: p.id, i: p.i, kind: p.kind, x: p.x, z: p.z, heading: p.heading, way: p.way, sunk: p.phase === 'sunk', moored: p.phase === 'lair',
+    id: p.id, i: p.i, kind: p.kind, size: p.size, x: p.x, z: p.z, heading: p.heading, way: p.way, sunk: p.phase === 'sunk', moored: p.phase === 'lair',
     winchBroken: p.winch.broken, winds: p.winds, far,
-    hook: p.hook && hooked ? { x: hooked.x, z: hooked.z, gone: Math.min(1, p.pt / HOOK.board) } : null,
+    hook: p.hook && hooked ? { x: hooked.x, z: hooked.z } : null,
     guns: p.lances.map((l) => {
       let yaw: number | null = null;
       if (l.line && (l.phase === 'aim' || l.phase === 'fly')) yaw = Math.atan2(l.line.x1 - l.line.x0, l.line.z1 - l.line.z0);
@@ -163,10 +184,10 @@ function lookOf(p: Readonly<Pirate>, st: State, hunt: Readonly<Hunt>, far: numbe
 /** Its harpoon at `p`, pointing `yaw`, `pitch` up. */
 function shaft(st: State, p: Point, yaw: number, pitch: number, roll = 0): void {
   // (The mesh stands from its butt: laid so its point is at `p`.)
-  const c = Math.cos(pitch);
-  st.shafts.next()?.setMatrix(fly(p.x - Math.sin(yaw) * c * SHAFT, p.y - Math.sin(pitch) * SHAFT, p.z - Math.cos(yaw) * c * SHAFT, yaw, pitch, roll, 1, st.m));
+  const b = butt(p, yaw, pitch);
+  st.shafts.next()?.setMatrix(fly(b.x, b.y, b.z, yaw, pitch, roll, SHAFT_K, st.m));
 }
-const butt = (p: Point, yaw: number, pitch: number): Point => ({ x: p.x - Math.sin(yaw) * Math.cos(pitch) * SHAFT, y: p.y - Math.sin(pitch) * SHAFT, z: p.z - Math.cos(yaw) * Math.cos(pitch) * SHAFT });
+const butt = (p: Point, yaw: number, pitch: number): Point => ({ x: p.x - Math.sin(yaw) * Math.cos(pitch) * SHAFT * SHAFT_K, y: p.y - Math.sin(pitch) * SHAFT * SHAFT_K, z: p.z - Math.cos(yaw) * Math.cos(pitch) * SHAFT * SHAFT_K });
 
 /** The line its gun lays on the water: its edges, its wash filling from the gun out, chevrons running down it, a barbed head at its end. */
 function drawLine(st: State, q: { x0: number; z0: number; x1: number; z1: number }, e: number, gone: number): void {
@@ -228,8 +249,10 @@ function drawRopes(st: State, p: Readonly<Pirate>, d: PirateDrawing, hunt: Reado
       shaft(st, tip, yaw, pitch);
       const strain = l.rope.strain, D = Math.hypot(at.x - muzzle.x, at.z - muzzle.z);
       // Slack it hangs in the sea; straining it is all but straight, and shivers.
-      const sag = (0.05 + 0.4 * (1 - strain) ** 2) * Math.min(1, D / 5);
-      st.ropes.lay(muzzle, butt(tip, yaw, pitch), sag, { n: 16, hum: Math.max(0, strain * 1.4 - 0.4), t, wide: 1 + 0.4 * Math.max(0, 1 - (t - k.t) * 3) });
+      // (Just bitten: it lashes up out of the sea, cracks taut and rings.)
+      const since = t - k.t, ring = Math.max(0, 1 - since / 0.9);
+      const sag = (0.05 + 0.4 * (1 - strain) ** 2) * Math.min(1, D / 5) * (1 - ring) + Math.max(0, 1 - since / 0.14) * 0.9;
+      st.ropes.lay(muzzle, butt(tip, yaw, pitch), sag, { n: 16, hum: Math.max(strain * 1.4 - 0.4, ring * 2.4, 0), t, wide: 1.15 + 0.6 * ring });
       st.ropes.lay(d.drum(), d.lead(i), 0, { n: 1 });
       return;
     }
@@ -249,6 +272,65 @@ function drawRopes(st: State, p: Readonly<Pirate>, d: PirateDrawing, hunt: Reado
       st.irons.next()?.setMatrix(fly(c.x, c.y - 0.12, c.z, Math.atan2(to.x - a.x, to.z - a.z), 0, go < 1 ? t * 14 : 0.25, 1, st.m));
     }
   }
+}
+
+/** When their men come, seconds from the hooks going over. */
+const THEIRS: Timing = { plank: 1.5, first: 2.2, each: 0.42 };
+
+/** Their men aboard the ship they have hooked. */
+function boards(st: State, p: Readonly<Pirate>, d: PirateDrawing, hunt: Readonly<Hunt>, dt: number, t: number): void {
+  let b = st.boardings.get(p.id);
+  const on = p.hook?.on ?? null, key = on ?? st.boarded.get(p.id) ?? null, s = shipBy(st, key, hunt);
+  if (!b) {
+    if (!p.hook || p.hook.robbed || !s) return;
+    b = new Boarding(st.stage, st.fx, 'raiders', THEIRS, hashOf(p.id));
+    st.boardings.set(p.id, b);
+    st.boarded.set(p.id, p.hook.on);
+  }
+  if (!s) return void b.flee();
+  const v = seaOf(st.stage)?.voyage, id = Number(key!.slice(key!.lastIndexOf('-') + 1));
+  const to = (key === MERCHANT_KEY ? null : key === 'first' || v ? deckOfHers(st.stage, key === 'first' ? null : id) : null) ?? deckOfBox(s);
+  if (p.hook) st.hookFor.set(p.id, p.pt);
+  else if (!b.fleeing && !(st.robbedFor.get(p.id) ?? 0)) b.flee();
+  if (p.hook?.robbed || st.robbedFor.has(p.id)) st.robbedFor.set(p.id, (st.robbedFor.get(p.id) ?? 0) + dt);
+  b.draw({ t: st.hookFor.get(p.id) ?? 0, home: st.robbedFor.get(p.id) ?? null, from: d.deck(), to, clock: t, dt, ropes: st.ropes, dark: gloom() });
+  if (b.done) for (const m of [st.hookFor, st.robbedFor, st.boarded]) m.delete(p.id);
+}
+
+/** Her own ship on the rope: held over toward it, thrown further at the bite, white water dragged along her side. */
+function held(st: State, hunt: Readonly<Hunt> | null, dt: number): void {
+  const v = seaOf(st.stage)?.voyage, l = st.lean;
+  const key = v ? (v.craft.kind === 'first' ? 'first' : `${v.craft.kind}-${v.craft.ship}`) : '';
+  let roll = 0, pitch = 0, by: Readonly<Pirate> | null = null, strain = 0;
+  for (const p of v?.helm ? (hunt?.pirates ?? []) : [])
+    for (const q of p.lances) {
+      if (q.phase !== 'held' || q.on !== key || !q.rope) continue;
+      const to = leanTo(v!.boat, p, 0.17 + 0.13 * q.rope.strain);
+      roll += to.roll;
+      pitch += to.pitch;
+      if (q.rope.strain >= strain) [by, strain] = [p, q.rope.strain];
+    }
+  // (A spring a little under its damping: she goes past and comes back once.)
+  const go = Math.min(dt, 0.05);
+  l.vr += ((roll - l.roll) * 46 - l.vr * 6.5) * go;
+  l.vp += ((pitch - l.pitch) * 46 - l.vp * 6.5) * go;
+  l.roll = Math.max(-0.5, Math.min(0.5, l.roll + l.vr * go));
+  l.pitch = Math.max(-0.2, Math.min(0.2, l.pitch + l.vp * go));
+  // (A ship of the yard's rides her swell at six tenths: ../../ships/fleet.system.ts.)
+  const k = key === 'first' ? 1 : 1 / 0.6;
+  leanShips(st.stage, v?.helm && Math.abs(l.roll) + Math.abs(l.pitch) > 0.002 ? [{ x: v.boat.x, z: v.boat.z, roll: l.roll * k, pitch: l.pitch * k, heave: -Math.abs(l.roll) * 0.25 }] : []);
+  st.foam -= dt;
+  if (!by || !v || by.winds <= 0.05 || st.foam > 0) return;
+  st.foam = 0.2;
+  const me = shipBy(st, key, hunt);
+  if (!me) return;
+  // Along the side she is dragged toward, and boiling away behind it.
+  const [fx, fz] = directionOf(me.heading), dx = by.x - me.x, dz = by.z - me.z, side = Math.sign(dx * -fz + dz * fx) || 1;
+  st.drags = (st.drags + 1) % 5;
+  const a = (st.drags * 2) % 5, along = (a / 4 - 0.5) * me.long * 0.8, across = side * me.beam * 0.56, at = inShip(me, along, across);
+  splash(st.fx, st.stage, at.x, at.z, 0.75 + 0.4 * strain, 0, Math.atan2(dx, dz));
+  splash(st.fx, st.stage, at.x - fx * me.long * 0.2, at.z - fz * me.long * 0.2, 0.5, 0.08, Math.atan2(dx, dz));
+  if (st.drags % 2) wakeRing(st.stage, me.x - (dx / Math.hypot(dx, dz)) * me.beam * 0.5 + fx * along, me.z - (dz / Math.hypot(dx, dz)) * me.beam * 0.5 + fz * along, 0.45, 2.8, 1.6);
 }
 
 /** A hull that is none of their own: what they tow, what lies at a lair, a merchant running. */
@@ -339,8 +421,17 @@ function sayTold(st: State, h: Harpooners, t: number): void {
       }
       case 'bite':
         soundAt(st.stage, 'hit-wood', at, { gain: 1.3, rate: 0.8 });
-        soundAt(st.stage, 'rope', at, { gain: 1.4, rate: 0.8, wait: 0.12 });
-        hitAt(st.fx, st.stage, at.x, SEA_Y + 0.55, at.z);
+        soundAt(st.stage, 'snap', at, { gain: 1.3, wait: 0.12 });
+        hitAt(st.fx, st.stage, at.x, SEA_Y + 0.55, at.z, { kill: tl.her });
+        if (tl.her) {
+          shakeView(st.stage);
+          const boat = seaOf(st.stage)?.voyage.boat, p = hunt?.pirates.find((q) => q.id === tl.id);
+          if (boat && p) {
+            const l = leanTo(boat, p, 1.5);
+            st.lean.vr += l.roll;
+            st.lean.vp += l.pitch;
+          }
+        }
         if (tl.her && (tl.first || t - lastBite > 40)) caption(st, lines.line('harpooners.bite'));
         if (tl.her) lastBite = t;
         break;
@@ -384,7 +475,8 @@ function sayTold(st: State, h: Harpooners, t: number): void {
         soundAt(st.stage, 'coin', null, { gain: 1, rate: 0.7 });
         soundAt(st.stage, 'hit-wood', at, { rate: 0.7 });
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.7, at.z);
-        caption(st, lines.line('harpooners.boarded', { n: tl.n ?? 0 }));
+        // (Said as they cast off with it: till then they are seen carrying it over.)
+        st.later.push({ in: HOOK.back - 0.5, text: lines.line('harpooners.boarded', { n: tl.n ?? 0 }), ui: 'harpooners', life: SAY, top: true });
         break;
       case 'towed':
         soundAt(st.stage, 'horn', at, { gain: 1, rate: 0.7 });
@@ -446,7 +538,7 @@ export default defineSystem<State>({
   create: (ctx) => ({
     stage: ctx.stage, fx: new Fx(ctx.stage), signs: new Signs(ctx.stage), ropes: new Ropes(ctx.stage, 170), pirates: new Map(), others: new Map(),
     shafts: new Pool(ctx.stage, () => harpoonMesh(SHAFT), 6), irons: new Pool(ctx.stage, boardingIronMesh, 12),
-    stuck: new Map(), seenTold: new WeakSet(), later: [], creak: 0, music: -1, unbar: null, untodo: null, m: new Array<number>(16).fill(0),
+    stuck: new Map(), seenTold: new WeakSet(), later: [], clank: 0, clanks: 0, music: -1, joined: '', dread: new Dread(ctx.stage), boardings: new Map(), lean: { roll: 0, pitch: 0, vr: 0, vp: 0 }, foam: 0, drags: 0, boarded: new Map(), hookFor: new Map(), robbedFor: new Map(), unbar: null, untodo: null, m: new Array<number>(16).fill(0),
   }),
   update(st, dt, signals) {
     const empire = empireOf(st.stage);
@@ -479,13 +571,16 @@ export default defineSystem<State>({
       d.draw(look, dt, signals);
       return d;
     };
-    let winds = 0, hauled: { x: number; z: number } | null = null;
+    let winds = 0, wound = 0, hauled: { x: number; z: number } | null = null;
+    const dreaded: Dreaded[] = [];
     if (hunt) {
       for (const p of hunt.pirates) {
         if (far(p.x, p.z) > NEAR) continue;
         const d = pirate(lookOf(p, st, hunt, far(p.x, p.z)));
         if (d && p.phase !== 'sunk') drawRopes(st, p, d, hunt, t);
-        if (p.winds > winds) [winds, hauled] = [p.winds, p];
+        if (d) dreaded.push({ id: p.id, x: p.x, z: p.z, long: d.dims.long, reds: d.lamps() });
+        if (p.winds > winds) [winds, wound, hauled] = [p.winds, Math.max(0, ...p.lances.map((l) => l.rope?.wound ?? 0)), p];
+        if (d) boards(st, p, d, hunt, dt, t);
         if (p.tow) {
           drawOther(st, `ship-${p.tow.ship}`, p.tow.kind, EMPIRE_STYLE.hers, p.tow, p.phase === 'lair' ? 0 : p.way, 0, dt, signals, 0.09);
           if (d && p.phase !== 'lair') {
@@ -505,7 +600,7 @@ export default defineSystem<State>({
     }
     for (const g of h.guards()) {
       if (far(g.x, g.z) > NEAR) continue;
-      pirate({ id: `guard-${g.ship}`, i: g.ship % 3, kind: g.kind, x: g.x, z: g.z, heading: g.heading, way: 0, sunk: false, moored: true, winchBroken: false, winds: 0, guns: [], hook: null, far: far(g.x, g.z) });
+      pirate({ id: `guard-${g.ship}`, i: g.ship % 3, kind: g.kind, size: g.size, x: g.x, z: g.z, heading: g.heading, way: 0, sunk: false, moored: true, winchBroken: false, winds: 0, guns: [], hook: null, far: far(g.x, g.z) });
     }
     for (const [id, d] of st.pirates) {
       if (live.has(id)) continue;
@@ -517,6 +612,14 @@ export default defineSystem<State>({
       o.body.release();
       st.others.delete(id);
     }
+    for (const [id, b] of st.boardings) {
+      if (hunt?.pirates.some((p) => p.id === id) && !b.done) continue;
+      b.release();
+      st.boardings.delete(id);
+      for (const m of [st.hookFor, st.robbedFor, st.boarded]) m.delete(id);
+    }
+    st.dread.step(hunt, dreaded, v?.helm ? v.boat : null, dt, signals);
+    held(st, hunt, dt);
     st.signs.end();
     st.ropes.end();
     st.shafts.end();
@@ -524,16 +627,20 @@ export default defineSystem<State>({
     sayTold(st, h, t);
     st.fx.step(dt);
 
-    // The winch heard as it hauls: the faster, the oftener.
-    st.creak -= dt * (0.5 + winds);
-    if (hauled && winds > 0.05 && st.creak <= 0) {
-      soundAt(st.stage, 'creak', hauled, { gain: 1.1, rate: 0.85 + winds * 0.2 });
-      st.creak = 1.7;
+    // The winch heard as it hauls: its pawl clanks quicker the nearer she is.
+    st.clank -= dt;
+    if (hauled && winds > 0.05 && st.clank <= 0) {
+      soundAt(st.stage, 'clank', hauled, { gain: 0.9 + 0.5 * wound, rate: 0.85 + wound * 0.35 });
+      if (st.clanks++ % 4 === 0) soundAt(st.stage, 'creak', hauled, { gain: 0.9, rate: 0.85 + winds * 0.2 });
+      st.clank = 1.05 - 0.77 * Math.min(1, wound);
     }
-    const bar = h.bar, up = hunt && bar && !hunt.ending ? bar.taken : -1;
+    // (27b: silence and the drum till it is truly a fight; then the music breaks in on them.)
+    const lead = hunt?.pirates[0]?.id ?? '';
+    if (hunt?.pirates.some((p) => p.taken > 0 || p.hook || p.lances.some((l) => l.phase === 'held'))) st.joined = lead;
+    const bar = h.bar, up = hunt && bar && !hunt.ending && st.joined === lead ? bar.taken : -1;
     if (up !== st.music) {
       if (up >= 0) bossAt(st.stage, 'harpooners', { nearly: bar!.taken / Math.max(1, bar!.of) });
-      else bossAt(st.stage, 'harpooners', null, hunt?.ending === 'won');
+      else if (st.music >= 0) bossAt(st.stage, 'harpooners', null, hunt?.ending === 'won');
       st.music = up;
     }
 
@@ -568,6 +675,10 @@ export default defineSystem<State>({
     st.ropes.release();
     st.shafts.release();
     st.irons.release();
+    st.dread.release();
+    for (const b of st.boardings.values()) b.release();
+    st.boardings.clear();
+    leanShips(st.stage, []);
     st.fx.release();
     bossAt(st.stage, 'harpooners', null);
     st.unbar?.();

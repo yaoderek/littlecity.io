@@ -23,7 +23,7 @@ it('hauls an enemy in and boards it: a great blow and gold, never hull in hull',
   s.run(1);
   expect(s.own.rope?.foe).toBe('dummy-1');
   s.run(12, undefined, () => !s.own.rope);
-  expect(s.own.told.map((t) => t.what)).toEqual(['throw', 'bite', 'aboard']);
+  expect(s.own.told.map((t) => t.what)).toEqual(['throw', 'bite', 'over', 'aboard']);
   expect(list[0]!.taken).toBeGreaterThanOrEqual(1 + HERS.blow * 20);
   expect(s.e.gold).toBeGreaterThan(gold);
   expect(hullGap(boxOfFoe(list[0] as never), { x: s.boat.x, z: s.boat.z, heading: s.boat.heading, long: 4, beam: 1.4 })).toBeGreaterThan(0);

@@ -24,10 +24,14 @@ import { drawShipHull, type ShipHull } from './hull';
 import { drawMast, line, prism, shrouds } from './kit';
 import { HARPOONER_PLAN, onMast, type ShipRig } from './rig';
 
+/** Where the skull stands on its stem (its middle's height over the water) and how big. */
+export const HARPOONER_SKULL = { y: 0.8, size: 0.78 } as const;
+
 export const HARPOONER_BANDS = { boot: 0.08, wale: [0.36, 0.41] } as const;
 
 const IRON = '#4b464c', IRON_LIGHT = '#77707a', ROPE = '#b89a6c', TIMBER = '#5f4a40';
-const EMBER = '#ffb347';
+/** Their lanterns burn red: the only light they bring. */
+const EMBER = '#ff5a2e', RED = '#ff3a24';
 
 /** Teeth along each bow: a row of bone triangles pointing down from the rail, longest forward. */
 function teeth(b: MeshBuilder, hull: ShipHull): void {
@@ -44,6 +48,72 @@ function teeth(b: MeshBuilder, hull: ShipHull): void {
         flat(b, [p(a, 0), p(c, 0), p((a + c) / 2, -deep)], [side, 0, 0]);
       }
     }
+  });
+}
+
+/** A tapering spike through the points given, thick at its root. */
+function spike(b: MeshBuilder, at: readonly Vec3[], thick: number): void {
+  for (let i = 0; i + 1 < at.length; i++) stick(b, at[i]!, at[i + 1]!, thick * (1 - (0.72 * i) / (at.length - 1)));
+}
+
+/**
+ * Its jagged bow (27b): saw-toothed iron blades one over another down its stem, long iron thorns raked forward along each
+ * bow, and great tusks standing over its rails fore and aft, so that its very outline is teeth.
+ */
+function jags(b: MeshBuilder, hull: ShipHull): void {
+  // The blades: each a broad iron tooth in the plane of the keel, its point forward, the lowest the longest.
+  [0.0, 0.15, 0.31].forEach((y, i) => {
+    const z = hull.z(1, Math.max(0, y)) - 0.1, long = [0.8, 0.68, 0.5][i]!;
+    b.with({ color: i % 2 ? IRON : IRON_LIGHT, ink: `blade${i}` }, () => prism(b, [[z, y - 0.1], [z + long, y + 0.1], [z + long * 0.42, y + 0.12], [z, y + 0.17]], () => 0.045));
+  });
+  for (const side of [1, -1]) {
+    // Thorns along the bow, out of the wale.
+    [0.79, 0.845, 0.9, 0.95].forEach((t, i) => {
+      const y = hull.rail(t) * 0.52, x = hull.outer(t, y), z = hull.z(t, y);
+      b.with({ color: IRON_LIGHT, ink: `thorn${side}${i}` }, () => spike(b, [[side * (x - 0.04), y, z - 0.03], [side * (x + 0.1), y + 0.03, z + 0.14], [side * (x + 0.13), y + 0.12, z + 0.36]], 0.085));
+    });
+    // Tusks over the rails: at the bow leaning out ahead, at the stern rearing up and in like a rib cage.
+    [0.82, 0.88].forEach((t, i) => {
+      const y = hull.rail(t), x = hull.outer(t, y), z = hull.z(t, y);
+      b.with({ color: BONE, ink: `tusk${side}${i}` }, () => spike(b, [[side * (x - 0.03), y - 0.05, z], [side * (x + 0.1), y + 0.16, z + 0.08], [side * (x + 0.08), y + 0.36, z + 0.26]], 0.1));
+    });
+    [0.02, 0.075, 0.13].forEach((t, i) => {
+      const y = hull.rail(t), x = hull.outer(t, y), z = hull.z(t, y), h = 0.92 - i * 0.2;
+      b.with({ color: BONE, ink: `rib${side}${i}` }, () => spike(b, [[side * (x - 0.03), y - 0.05, z], [side * (x + 0.13), y + h * 0.4, z - 0.05], [side * (x + 0.05), y + h * 0.8, z - 0.1], [side * (x - 0.16), y + h, z - 0.06]], 0.12));
+    });
+  }
+}
+
+/** A great iron lantern burning red on its post, `up` over (x, y, z). */
+function lantern(b: MeshBuilder, x: number, y: number, z: number, up: number, size: number, ink: string): void {
+  const h = y + up, r = 0.15 * size;
+  b.with({ color: IRON, ink: `${ink}-post` }, () => {
+    stick(b, [x, y - 0.1, z], [x, h, z], 0.055 * size);
+    b.at(translation(x, h, z), () => {
+      b.lathe([[r * 1.05, 0], [r * 1.05, 0.04 * size], [0, 0.04 * size]], { segments: 6 });
+      b.lathe([[r * 1.25, 0.34 * size], [r * 0.5, 0.45 * size], [0, 0.56 * size]], { segments: 6 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        stick(b, [Math.cos(a) * r, 0.03 * size, Math.sin(a) * r], [Math.cos(a) * r, 0.35 * size, Math.sin(a) * r], 0.028 * size);
+      }
+    });
+  });
+  b.with({ color: RED, pattern: PATTERN.glow, ink: `${ink}-light` }, () => ball(b, x, h + 0.19 * size, z, r * 0.86, 0.155 * size, r * 0.86, 8, 6));
+}
+
+/** The flagship's own, over the rest: two more lanterns at its quarters, and a row of tusks down each rail. In the hull's frame. */
+export function flagshipMesh(hull: ShipHull): MeshData {
+  return cached('harpooners:flagship', () => {
+    const b = new MeshBuilder({ ink: 'flagship' });
+    for (const side of [1, -1]) {
+      const y = hull.rail(0.06);
+      lantern(b, side * (hull.outer(0.06, y) + 0.02), y, hull.z(0.06, y), 1.0, 0.9, `quarter${side}`);
+      [0.2, 0.3, 0.4, 0.5, 0.6, 0.7].forEach((t, i) => {
+        const yy = hull.rail(t), x = hull.outer(t, yy), z = hull.z(t, yy);
+        b.with({ color: BONE, ink: `row${side}${i}` }, () => spike(b, [[side * (x - 0.02), yy - 0.04, z], [side * (x + 0.12), yy + 0.18, z], [side * (x + 0.1), yy + 0.42, z + 0.07]], 0.09));
+      });
+    }
+    return b.build();
   });
 }
 
@@ -106,8 +176,10 @@ export function drawHarpooner(b: MeshBuilder, rig: ShipRig, liv: Livery, lostMas
   const lost = (i: number): boolean => (lostMask & (1 << i)) !== 0;
   const spec = rig.spec;
   const hull = drawShipHull(b, spec, liv, { ...HARPOONER_BANDS, waleOut: 0.028 });
-  ports(b, hull, [0.27, 0.36, 0.58, 0.67], 0.26, liv, 'ports', 0.13, 0.11);
+  ports(b, hull, [0.27, 0.36, 0.58, 0.67], 0.5, liv, 'ports', 0.13, 0.11);
   teeth(b, hull);
+  jags(b, hull);
+  lantern(b, 0, spec.rail(0), hull.z(0, spec.rail(0)) - 0.02, 0.62, 1, 'stern');
 
   // The rudder.
   b.with({ color: liv.wale, ink: 'rudder' }, () => {
@@ -116,9 +188,9 @@ export function drawHarpooner(b: MeshBuilder, rig: ShipRig, liv: Livery, lostMas
   });
 
   // The skull at her stem, on a stout knee.
-  const zy = 0.52, zb = hull.z(1, zy);
-  b.with({ color: liv.wale, ink: 'knee' }, () => prism(b, [[zb - 0.16, 0.16], [zb + 0.16, 0.42], [zb + 0.16, 0.56], [zb - 0.12, 0.66]], () => 0.055));
-  b.at(translation(0, zy + 0.09, zb + 0.13), () => skull(b, 0.6));
+  const { y: zy, size } = HARPOONER_SKULL, zb = hull.z(1, zy);
+  b.with({ color: liv.wale, ink: 'knee' }, () => prism(b, [[zb - 0.2, zy - 0.4], [zb + 0.18, zy - 0.1], [zb + 0.18, zy + 0.04], [zb - 0.12, zy + 0.16]], () => 0.055));
+  b.at(translation(0, zy + 0.09, zb + 0.13), () => skull(b, size));
 
   // Irons hung along her sides, five a side, each on its two links of chain from the rail.
   for (const side of [1, -1]) {
@@ -188,7 +260,7 @@ export function harpoonGunMesh(loaded: boolean): MeshData {
     along('#38343b', 'gun-barrel', [[0, -0.4], [0.06, -0.38], [0.1, -0.3], [0.105, 0.0], [0.08, 0.42], [0.1, 0.46], [0.1, 0.52], [0.055, 0.52], [0.055, 0.44], [0, 0.44]]);
     along(BONE, 'gun-ring1', [[0.106, -0.16], [0.125, -0.14], [0.125, -0.09], [0.106, -0.07]]);
     along(BONE, 'gun-ring2', [[0.09, 0.22], [0.108, 0.23], [0.108, 0.27], [0.088, 0.28]]);
-    b.with({ color: TIMBER, ink: 'gun-bar' }, () => stick(b, [0, 0.0, -0.38], [0, 0.1, -0.74], 0.045));
+    b.with({ color: TIMBER, ink: 'gun-bar' }, () => stick(b, [0, 0.0, -0.38], [0, 0.07, -0.6], 0.045));
     if (loaded) b.at(translation(0, 0, 0.36), () => drawHarpoon(b, 0.62));
     return b.build();
   });

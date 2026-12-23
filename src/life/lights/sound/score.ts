@@ -60,8 +60,8 @@ interface Loaded {
 }
 
 export interface Score {
-  /** Once a frame: the place, the fight as it is now, and whether one may be coming (`near`: which piece). */
-  frame(dt: number, place: Place, fight: FightNow, near: FightId | null): void;
+  /** Once a frame: the place, the fight as it is now, and whether one may be coming (`near`: which piece). `hush`: no calm music now. */
+  frame(dt: number, place: Place, fight: FightNow, near: FightId | null, hush?: boolean): void;
   /** The player's gesture, and where she is: the element may sound from now on (its first piece begins inside the gesture, as Safari asks). */
   gesture(where: Place): void;
   hide(hidden: boolean): void;
@@ -232,7 +232,7 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
   const isFight = (id: CalmId | FightId): id is FightId => id in FIGHTS;
 
   return {
-    frame(dt, where, fight, near) {
+    frame(dt, where, fight, near, hush = false) {
       const now = ac.currentTime;
       if (held) {
         if (endDue && playEnd(endDue, now + SOON)) endDue = null;
@@ -291,8 +291,9 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
         stopCalm();
         rest = 1.2;
       }
-      if (fighting) {
+      if (fighting || hush) {
         hushed = true;
+        if (hush && !fighting) putDown(3);
         // (A fight whose files are still on their way does not play over a calm that has stopped for it.)
         if (playing) putDown(0.7);
         return;

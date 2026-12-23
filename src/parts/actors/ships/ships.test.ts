@@ -11,7 +11,7 @@ import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
 import { MeshBuilder } from '@/gen/mesh';
-import { boardingIronMesh, harpoonGunMesh, harpoonMesh, skull, winchMesh } from './harpooner';
+import { boardingIronMesh, flagshipMesh, harpoonGunMesh, harpoonMesh, skull, winchMesh } from './harpooner';
 import { GREY_LOOK, HARPOONER_LOOK, IRON_LOOK, ironFunnels, RED_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
 
 const terrain = flatTerrain(5);
@@ -88,7 +88,7 @@ describe('big ship drawings', () => {
     expect([clad.halfBeam, turret.halfBeam]).toEqual([1.95 / 2, 1.72 / 2]);
   });
 
-  test('(Fighting 27) the Harpooners’ hunter draws, whole and with masts shot away, its sails, its gun, its winch and its irons too: low, and clear where the winch stands', () => {
+  test('(Fighting 27) the Harpooners’ hunter draws, whole and with masts shot away, its sails, its gun, its winch and its irons too: tall, and clear where the winch stands', () => {
     const look = HARPOONER_LOOK;
     for (const lost of [0, 1, 2]) {
       const mesh = draw('frigate', undefined, { look, lost });
@@ -107,7 +107,10 @@ describe('big ship drawings', () => {
       expect(validateMesh(m)).toEqual([]);
       expect(findDuplicateFaces(m)).toBe(0);
     }
-    expect(rig.spec.rail(0.5)).toBeLessThan(rigOf('frigate', 0).spec.rail(0.5));
+    // (27b) It stands over the ships it hunts: its rail higher than a frigate's fore and aft, its masts as tall.
+    const hers = rigOf('frigate', 0);
+    for (const t of [0.02, 0.5, 0.98]) expect(rig.spec.rail(t)).toBeGreaterThan(hers.spec.rail(t) * 0.95);
+    expect(validateMesh(flagshipMesh(rig.hull))).toEqual([]);
     expect(rig.masts.every((m) => Math.abs(m.z - rig.hull.z(0.47, 0.4)) > 0.7)).toBe(true);
   });
 

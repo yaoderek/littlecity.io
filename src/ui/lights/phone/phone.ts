@@ -64,7 +64,7 @@ const SCROLL =
   '<path d="M9.6 36.4 Q24 34.2 39.4 35.8 Q42 38.8 39.2 41 Q24 39.6 9.8 41.6 Q7 39 9.6 36.4 Z" fill="#e2b27a"/>' +
   '<path stroke="#5e9c4b" stroke-width="3" d="M15.6 18.6 L18 21 L22.2 16"/><path stroke-width="1.8" d="M25.4 19 L32.6 18.8 M16 26.4 L21 26.2 M25.4 26.4 L32.6 26.2 M16 31.4 L20.4 31.3 M25.4 31.4 L30.6 31.3"/></g></svg>';
 /** The drawers' pictures, for their tabs. */
-const TAB: Readonly<Record<string, string>> = { build: 'house', nature: 'tree', tools: 'mend', mischief: 'bomb' };
+const TAB: Readonly<Record<string, string>> = { build: 'marble', buildings: 'windmill', nature: 'tree', tools: 'mend', mischief: 'bomb' };
 /** A piece's name stays over it this long after the tap (ms). */
 const NAME_MS = 1300;
 /** Frames between looks at what is open. */

@@ -37,6 +37,7 @@ import { LAUNCH_WAIT } from '@/empire/voyage/voyage';
 import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
+import { gloom } from '@/render/gloom';
 import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh, yardMesh } from './meshes';
 import { rigOf } from './rig';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -579,7 +580,7 @@ function glitter(st: State, v: SeaShow['voyage'], x: number, z: number, dt: numb
     const cx = Math.floor(px / SUN_PATCH), cz = Math.floor(pz / SUN_PATCH);
     const mid = Math.hypot(px / SUN_PATCH - cx - 0.5, pz / SUN_PATCH - cz - 0.5) * 2;
     const sunny = rand(cx, 'sun', cz) < 0.45 ? 1 - Math.min(1, mid * mid * 1.2) : 0;
-    if (rand(n, 'glint-sun') >= Math.max(sunny, r < 3.5 ? 0.12 : 0)) continue;
+    if (rand(n, 'glint-sun') >= Math.max(sunny, r < 3.5 ? 0.12 : 0) * (1 - gloom())) continue; // (No sun on it in the Harpooners' dark.)
     if (isLand(st.shape, px, pz) || v.darkAt(px, pz) > 0) continue;
     // Toward the edge fewer and fewer: how many of four points a little way off are lit too.
     let lit = 0;

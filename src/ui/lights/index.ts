@@ -756,19 +756,26 @@ export function createLightsUi(o: {
     return cam.zoom < Math.max(MAP_ZOOM, flatStart(aspect));
   };
 
-  /** The tray is as wide as the fullest drawer shows now (a chapter's specials widen Build). */
-  // (Platform 08: and by the gap before the specials, which the row's width left out, so the last price was cut.)
+  /** (Home 20) The buildings on the bar when it was last looked at. */
+  let hadBuildings: ReadonlySet<string> | null = null;
+  /** The tray is as wide as the fullest drawer shows now (a chapter's specials widen Buildings). */
   const fitTray = (): void => {
     tray?.el.style.setProperty('--lc-slots', String(lightsTray.slots()));
-    tray?.el.style.setProperty('--lc-specials-gap', `${lightsTray.specialsGap()}px`);
+    hadBuildings ??= new Set(lightsTray.buildings());
   };
-  /** New special pieces arrived: the Build drawer's row scrolls to them if they are out of sight (a phone). */
+  /** A new building arrived: its button is scrolled to if out of sight (a phone), or, on another tab, the Buildings tab bumps. */
   const showSpecials = (): void => {
-    const first = tray?.el.querySelector<HTMLElement>('.lc-specials-start');
-    const row = first?.parentElement;
-    if (!first || !row || row.scrollWidth <= row.clientWidth) return;
-    const left = first.offsetLeft - row.offsetLeft - 12;
-    if (left > row.scrollLeft + row.clientWidth - first.offsetWidth || left < row.scrollLeft) row.scrollTo({ left, behavior: 'smooth' });
+    const now = lightsTray.buildings(), had = hadBuildings;
+    hadBuildings = new Set(now);
+    const came = had ? now.filter((id) => !had.has(id)) : [];
+    if (!tray || !came.length) return;
+    const button = tray.el.querySelector<HTMLElement>(`.lc-item[data-item="${came[0]}"]`);
+    if (button) return void button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    const tab = tray.el.querySelector<HTMLElement>('[role="tab"][data-drawer="buildings"]');
+    if (!tab) return;
+    tab.classList.remove('lc-bump');
+    void tab.offsetWidth;
+    tab.classList.add('lc-bump');
   };
 
   const api: LightsUi = {

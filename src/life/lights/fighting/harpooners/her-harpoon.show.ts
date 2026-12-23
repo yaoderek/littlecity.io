@@ -16,19 +16,24 @@ import { drawnHull } from '@/life/lights/ships/fleet.system';
 import { fly, mulInto } from '@/life/motion/pose';
 import { harpoonGunMesh, harpoonMesh } from '@/parts/actors/ships/harpooner';
 import { powderSmokeMesh } from '@/parts/lights/battle';
+import { gloom } from '@/render/gloom';
 import { soundAt } from '../../sound/hooks';
 import { addOwnAct } from '../bar/bar';
 import { hitAt, splashAt } from '../blast/hit';
 import { boxOfFoe } from '../duel/duel.rules';
+import { Boarding, deckOfBox, deckOfHers, type Deck, type Timing } from './boarders.draw';
 import lines from './harpooners.lines';
 import herHarpoon, { HERS, type HersTold } from './her-harpoon.rules';
+import { isHarpooner } from './harpooners.rules';
 import { wrap } from './pirate.draw';
 import { Ropes, type Point } from './ropes.draw';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The gun's size on her deck; the harpoon's length. */
-const SIZE = 0.8;
+const SIZE = 1.05;
 const SHAFT = 1.35;
+/** When her men go, seconds from its lying alongside: quick, for they have waited for it. */
+const OURS: Timing = { plank: 0.1, first: 0.45, each: 0.16 };
 
 interface State {
   stage: LifeStage;
@@ -42,6 +47,8 @@ interface State {
   creak: number;
   /** Where it stuck in the hull it holds, in that hull's frame. */
   stuck: { foe: string; along: number; across: number } | null;
+  /** Her men aboard what she hauled in: seconds at it, seconds since it was theirs, and its deck as last seen. */
+  over: { b: Boarding; foe: string; t: number; home: number | null; deck: Deck | null } | null;
   seen: WeakSet<HersTold>;
   unact: (() => void) | null;
   m: Mat4;
@@ -78,7 +85,7 @@ function told(st: State, list: readonly HersTold[]): void {
       case 'bite':
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.55, at.z);
         soundAt(st.stage, 'hit-wood', at, { gain: 1.3, rate: 0.8 });
-        soundAt(st.stage, 'rope', at, { gain: 1.3, rate: 0.8, wait: 0.12 });
+        soundAt(st.stage, 'snap', at, { gain: 1.1, wait: 0.12 });
         break;
       case 'miss':
         splashAt(st.fx, st.stage, at.x, at.z, 0.7);
@@ -93,7 +100,14 @@ function told(st: State, list: readonly HersTold[]): void {
         soundAt(st.stage, 'hit-wood', at, { gain: 1.5, rate: 0.6 });
         soundAt(st.stage, 'crumble', at, { gain: 0.5, rate: 1.4 });
         break;
+      case 'over':
+        st.over?.b.release();
+        st.over = { b: new Boarding(st.stage, st.fx, 'hers', OURS, Math.round(at.x + at.z), 5, 3, t.foe && isHarpooner(t.foe) ? 'raiders' : 'hers'), foe: t.foe ?? '', t: 0, home: null, deck: null };
+        soundAt(st.stage, 'rope', at, { gain: 1.3 });
+        soundAt(st.stage, 'hit-wood', at, { gain: 0.7, wait: 0.2 });
+        break;
       case 'aboard':
+        if (st.over) st.over.home = 0;
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.7, at.z);
         for (let i = 0; i < 4; i++) st.fx.play(`smoke${i}`, () => powderSmokeMesh(i), 1.4, (u, m) => void fly(at.x + Math.sin(i * 1.9) * (0.5 + u * 0.5), SEA_Y + 0.6 + u * 0.8, at.z + Math.cos(i * 1.9) * (0.5 + u * 0.5), i * 1.7, 0, 0, Math.max(0.01, (0.35 + u * 0.8) * (1 - Math.max(0, u - 0.6) * 2.4)), m), i * 0.08);
         soundAt(st.stage, 'cannon', at, { gain: 0.8 });
@@ -118,7 +132,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.her-harpoon',
   order: 47,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), ropes: new Ropes(ctx.stage, 26), full: null, bare: null, shaft: null, yaw: 0, kick: 0, creak: 0, stuck: null, seen: new WeakSet(), unact: null,
+    stage: ctx.stage, fx: new Fx(ctx.stage), ropes: new Ropes(ctx.stage, 40), full: null, bare: null, shaft: null, yaw: 0, kick: 0, creak: 0, stuck: null, over: null, seen: new WeakSet(), unact: null,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0),
   }),
   update(st, dt, signals) {
@@ -172,17 +186,32 @@ export default defineSystem<State>({
       const s = st.stuck, x = box.x + fx * s.along - fz * s.across, z = box.z + fz * s.along + fx * s.across;
       lay({ x, y: SEA_Y + 0.42, z }, Math.atan2(x - muzzle.x, z - muzzle.z), -0.12, 0, 0.06 + 0.6 * (1 - h.rope.strain) ** 2, Math.max(0, h.rope.strain - 0.3));
       if ((st.creak -= dt) <= 0) {
-        soundAt(st.stage, 'creak', { x: pivot.x, z: pivot.z }, { gain: 0.9 });
-        st.creak = 1.5;
+        soundAt(st.stage, 'clank', { x: pivot.x, z: pivot.z }, { gain: 0.8 });
+        st.creak = 0.55;
       }
     } else {
       st.stuck = null;
       hide(shaft);
     }
+    if (st.over) {
+      const o = st.over, mine = deckOfHers(st.stage, show.voyage.craft.ship);
+      const lies = (contentOf(empire, gunRules)?.foes() ?? []).find((f) => f.id === o.foe);
+      if (lies) o.deck = deckOfBox(boxOfFoe(lies));
+      o.t += dt;
+      if (o.home !== null) o.home += dt;
+      // (The rope gone before it was theirs, or it goes down under them: they leap for it.)
+      else if (h.rope?.foe !== o.foe) o.b.flee();
+      if (mine && o.deck) o.b.draw({ t: o.t, home: o.home, from: mine, to: o.deck, clock: t, dt, ropes: st.ropes, dark: Math.max(gloom(), 1 - signals.time.light) });
+      if (!mine || !o.deck || o.b.done) {
+        o.b.release();
+        st.over = null;
+      }
+    }
     st.ropes.end();
   },
   dispose(st) {
     for (const x of [st.full, st.bare, st.shaft]) x?.release();
+    st.over?.b.release();
     st.ropes.release();
     st.fx.release();
     st.unact?.();

@@ -63,6 +63,7 @@ import {
   type SeaBounds,
 } from './camera';
 import { gradeAt } from './grade';
+import { gloom, gloomGrade } from './gloom';
 import { WARM_LIGHTS, warmLights } from './warmlight';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
@@ -3825,7 +3826,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       // Seasons and weather: a few numbers for the shaders, and the grade and paper they shift.
       const sf = seasonFrame(seasonOf(signals), weatherOf(signals));
-      const grade = seasonGrade(gradeAt(signals.time), sf);
+      // (Fighting 27b: and the light gone down round something dreadful, ./gloom.ts; never in Free build.)
+      const grade = gloomGrade(seasonGrade(gradeAt(signals.time), sf), gloom());
       wear(lens ? 'fly' : 'orbit');
       const css = pixelsPerUnit(shown, height);
       const targetPR = pixelRatio * superSample;
@@ -3960,7 +3962,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const c = cloudPlain(signals.time, {
           snow: sf.snow[0] ?? 0,
           // (A storm is a downpour under a full sky; plain rain is not one: it keeps the cloud warm, art-3 fix 7.)
-          storm: Math.min(1, Math.max(0, (w.rain * w.cloud - 0.72) / 0.25)),
+          storm: Math.max(gloom(), Math.min(1, Math.max(0, (w.rain * w.cloud - 0.72) / 0.25))),
           rain: w.rain,
           flash: sf.flash,
           spring,
@@ -3968,9 +3970,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           winter,
           festival: seasonOf(signals).festival,
         });
-        mistUniforms.uCloudLit.value.set(...c.lit);
-        mistUniforms.uCloudShade.value.set(...c.shade);
-        mistUniforms.uCloudRim.value.set(...c.rim);
+        // (Fighting 27b: the sky shuts over with the light.)
+        const shut = 1 - 0.68 * gloom();
+        mistUniforms.uCloudLit.value.set(...c.lit).multiplyScalar(shut);
+        mistUniforms.uCloudShade.value.set(...c.shade).multiplyScalar(shut);
+        mistUniforms.uCloudRim.value.set(...c.rim).multiplyScalar(shut);
         // (Only an eye sees through the cloud to them.)
         mistUniforms.uMistWonderN.value = lens ? wondersNear(lens.eye[0], lens.eye[2], mistUniforms.uMistWonders.value) : 0;
         const sea = seaLook();

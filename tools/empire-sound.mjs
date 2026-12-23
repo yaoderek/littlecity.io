@@ -8,7 +8,10 @@
 //   <4 digits>   Joseph Sardin, BigSoundBank (https://bigsoundbank.com/licenses.html: CC0 1.0), by the sound's number
 //   whale        NOAA's humpback recording, a work of the United States government: public domain
 //                (Wikimedia Commons, File:Akhumphi1x.ogg)
-//   thump, breath, whistle   made here
+//   thump, breath, whistle, ring   made here
+//
+// `node tools/empire-sound.mjs --only <group>` makes that one group and leaves every other file, and its lines in the
+// bank, as they are (a group made here from nothing needs no --fetch).
 // The piano's notes are the game's piano (tools/music/piano.mjs).
 //
 // A sound is one or more variants, each a mix of layers cut from a recording, slowed or quickened (`rate`), filtered
@@ -87,6 +90,12 @@ const SHOTS = {
     buy: { db: -24, of: [[7.33], [12.08]].map(([a], i) => [cut('0193', a, 1.0, { rate: 0.85, lp: 5500, in: 0.003, out: 0.4 }), cut('0466', [9.8, 14.85][i], 0.28, { rate: 0.6, lp: 2000, in: 0.002, out: 0.15, gain: 0.8 })]) },
     horn: { db: -20, wet: 0.3, of: [[cut('1048', 0.03, 0.85, { rate: 0.16, lp: 420, in: 0.4, out: 1.8 })]] },
   },
+  // (Fighting 27b) The Harpooners: a great low skin drum far down in the dark, a tarred rope cracking taut, a pawl on an iron wheel.
+  dread: {
+    drum: { db: -15, wet: 0.45, of: [[88, 41], [84, 39], [92, 43]].map(([a, b]) => [{ thump: [a, b, 1.5] }, { thump: [a * 1.6, b * 1.7, 0.7], gain: 0.75 }, { breath: [500, 160, 0.09], gain: 0.16 }]) },
+    snap: { db: -13, wet: 0.2, of: [[0, 1], [1, 1.12]].map(([, k]) => [{ breath: [5200 * k, 1700, 0.05], gain: 1 }, { thump: [420 * k, 95, 0.22], gain: 0.9 }, { breath: [1500, 420 * k, 0.24], gain: 0.4, at: 0.02 }]) },
+    clank: { db: -21, wet: 0.12, of: [[205, 0.42], [221, 0.38], [193, 0.45]].map(([f, d]) => [{ ring: [f, d] }, { thump: [150, 62, 0.13], gain: 1 }, { breath: [2600, 900, 0.03], gain: 0.3 }]) },
+  },
 };
 
 // ── what goes on and on ───────────────────────────────────────────────────────────────────────────
@@ -158,6 +167,16 @@ function layer(l) {
     return lo.map((v, k) => {
       const u = k / x.length;
       return (v * (1 - u) + hi[k] * u) * Math.sin(Math.PI * u ** 0.75) ** 2;
+    });
+  }
+  if (l.ring) {
+    // Struck iron: partials out of tune with each other, the high ones gone first.
+    const [f, len] = l.ring;
+    return Float32Array.from({ length: Math.round(len * SR) }, (_, k) => {
+      const t = k / SR;
+      let v = 0;
+      [[1, 1], [2.32, 0.7], [3.91, 0.5], [5.43, 0.32], [7.86, 0.16]].forEach(([m, g], i) => (v += g * Math.sin(TAU * f * m * t + i) * Math.exp(-t * (9 + i * 9))));
+      return v * Math.min(1, k / 60) * (1 - t / len);
     });
   }
   if (l.whistle) {
@@ -235,7 +254,12 @@ const pack = (name, list, kbps) => {
 };
 
 const bank = {};
+const BANK_TS = path.join(ROOT, 'src/life/lights/sound/bank.ts');
+const rowOf = (id, b) => `  ${/^[a-z]+$/.test(id) ? id : `'${id}'`}: { group: '${b.group}', at: [${b.at.map((x) => `[${x.join(', ')}]`).join(', ')}] },`;
+const onlyGroup = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
+if (onlyGroup && !SHOTS[onlyGroup]) throw new Error(`no such group: ${onlyGroup}`);
 for (const [group, sounds] of Object.entries(SHOTS)) {
+  if (onlyGroup && group !== onlyGroup) continue;
   const list = [], names = [];
   for (const [id, s] of Object.entries(sounds)) for (const v of s.of) {
     list.push(variant(v, s.wet, s.db));
@@ -243,6 +267,14 @@ for (const [group, sounds] of Object.entries(SHOTS)) {
   }
   const where = pack(group, list, 72);
   names.forEach((id, i) => (bank[id] ??= { group, at: [] }).at.push(where[i]));
+}
+if (onlyGroup) {
+  const kept = fs.readFileSync(BANK_TS, 'utf8').split('\n').filter((l) => !l.includes(`{ group: '${onlyGroup}'`));
+  const end = kept.findIndex((l) => l.startsWith('} as const satisfies'));
+  kept.splice(end, 0, ...Object.entries(bank).map(([id, b]) => rowOf(id, b)));
+  fs.writeFileSync(BANK_TS, kept.join('\n').replace(/^export type Group = .*$/m, `export type Group = ${Object.keys(SHOTS).map((g) => `'${g}'`).join(' | ')};`));
+  fs.rmSync(temp, { force: true });
+  process.exit(0);
 }
 const loops = {};
 for (const [id, l] of Object.entries(LOOPS)) {
@@ -282,8 +314,8 @@ const piano = pack('piano', NOTES.map((_, i) => {
   return level(fades(pl.slice(a, a + Math.round(EACH * SR)).map((x, k) => (x + pr[a + k]) / 2), 0.004, 1.2), -20);
 }), 64);
 
-const lines = Object.entries(bank).map(([id, b]) => `  ${/^[a-z]+$/.test(id) ? id : `'${id}'`}: { group: '${b.group}', at: [${b.at.map((x) => `[${x.join(', ')}]`).join(', ')}] },`);
-fs.writeFileSync(path.join(ROOT, 'src/life/lights/sound/bank.ts'), `// Made by tools/empire-sound.mjs (the recipes and every source are there): do not edit. Owner: Look.
+const lines = Object.entries(bank).map(([id, b]) => rowOf(id, b));
+fs.writeFileSync(BANK_TS, `// Made by tools/empire-sound.mjs (the recipes and every source are there): do not edit. Owner: Look.
 //
 // Where each sound's variants lie in its group's file (public/sound/empire/<group>.mp3): [begins, lasts], seconds.
 

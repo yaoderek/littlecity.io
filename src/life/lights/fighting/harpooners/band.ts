@@ -18,7 +18,7 @@ export type PirateKind = 'hunter' | 'big' | 'flagship';
 export { HARPOONER_LOOK };
 
 export const KINDS: Readonly<Record<PirateKind, {
-  /** Its size against the frigate drawn at 1. */
+  /** Its size against the frigate drawn at 1, at the least (`sizeFor`). */
   scale: number;
   /** Harpoon guns on its bow, and whether they are laid together. */
   lances: number;
@@ -30,15 +30,15 @@ export const KINDS: Readonly<Record<PirateKind, {
   /** Its winch and its rope: hits, for each ball her click fires. */
   winch: number;
   rope: number;
-  /** Degrees a second it turns; columns a second its winch hauls. */
+  /** Degrees a second it turns; how quick its winch is (1: ROPE's seconds). */
   turn: number;
   haul: number;
   /** Gold it sinks with. */
   gold: number;
 }>> = {
-  hunter: { scale: 0.74, lances: 1, both: false, one: 6, more: 2.4, most: 60, winch: 3, rope: 1, turn: 44, haul: 0.95, gold: 60 },
-  big: { scale: 0.95, lances: 2, both: false, one: 8, more: 5, most: 110, winch: 3.4, rope: 1.4, turn: 36, haul: 1.05, gold: 140 },
-  flagship: { scale: 1.16, lances: 2, both: true, one: 12, more: 4.6, most: 150, winch: 4, rope: 2, turn: 30, haul: 1.1, gold: 260 },
+  hunter: { scale: 0.74, lances: 1, both: false, one: 8, more: 3.2, most: 72, winch: 4, rope: 1, turn: 44, haul: 1, gold: 60 },
+  big: { scale: 0.95, lances: 2, both: false, one: 9, more: 7.5, most: 110, winch: 3.6, rope: 1.5, turn: 36, haul: 1.05, gold: 140 },
+  flagship: { scale: 1.16, lances: 2, both: true, one: 12, more: 4, most: 200, winch: 4, rope: 2, turn: 30, haul: 1.1, gold: 260 },
 };
 
 /** The band that hunts a fleet of this strength. */
@@ -54,9 +54,17 @@ export const hitsOf = (kind: PirateKind, guns: number): number => {
   return Math.round(Math.min(k.most, k.one + k.more * Math.max(0, guns - 1)));
 };
 
-/** A kind's hull as drawn (columns): length, beam, how far ahead of its drawing's origin its middle lies, and its bow gun ahead of that middle. */
-export function hullOfKind(kind: PirateKind): { long: number; beam: number; mid: number; gun: number } {
-  const k = KINDS[kind].scale, rig = rigOf('frigate', HARPOONER_LOOK);
+/** (27b, Derek: "a ship no bigger than hers") How long each is, at the least, against the longest ship it hunts. */
+const OVER: Readonly<Record<PirateKind, number>> = { hunter: 1.45, big: 1.6, flagship: 1.9 };
+
+/** A kind's size (against the frigate drawn at 1) when it hunts ships of which the longest is `long` columns. */
+export function sizeFor(kind: PirateKind, long: number): number {
+  return Math.max(KINDS[kind].scale, (long * OVER[kind]) / hullOfKind(kind, 1).long);
+}
+
+/** A kind's hull as drawn (columns) at a size: length, beam, how far ahead of its drawing's origin its middle lies, and its bow gun ahead of that middle. */
+export function hullOfKind(kind: PirateKind, size = KINDS[kind].scale): { long: number; beam: number; mid: number; gun: number } {
+  const k = size, rig = rigOf('frigate', HARPOONER_LOOK);
   const bow = (rig.bow + 0.1) * k, stern = (rig.stern - 0.17) * k;
   const long = bow - stern;
   const mid = (bow + stern) / 2;

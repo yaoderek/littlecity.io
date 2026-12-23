@@ -21,6 +21,15 @@ function setup(build: (b: TownBuilder) => void = () => {}): ActionContext {
 const pickAt = (ctx: ActionContext, ray: Parameters<typeof pickCell>[0]): Pick => pickCell(ray, ctx.world, ctx.terrain)!;
 
 describe('the tray catalogue', () => {
+  test("Empire's bar: Blocks (the ground's pieces with them), Buildings, Nature and Tools; Free has no Buildings (Home 20)", () => {
+    const ids = (d: (typeof DRAWER_IDS)[number]): string[] => drawerItems(d, true).map((i) => i.id);
+    expect(ids('build')).toEqual(['auto', 'house', 'tower', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'path', 'plaza', 'field', 'fence', 'wall']);
+    expect(ids('buildings')).toEqual(['stall', 'sawpit', 'quarry', 'brickworks', 'factory', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument']);
+    expect(ids('ground')).toEqual([]);
+    expect(ids('nature')).toEqual(['raise', 'dig', 'level', 'tree', 'garden']);
+    expect(drawerItems('buildings')).toEqual([]);
+  });
+
   test('every piece of the kind table is in exactly one drawer, and the tools are in Tools', () => {
     const inDrawers = DRAWER_IDS.flatMap((d) => drawerItems(d).map((i) => i.id));
     expect([...inDrawers].sort()).toEqual([...allPieceIds(), 'change', 'paint', 'erase', 'raise', 'dig', 'level', 'torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'].sort());

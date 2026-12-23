@@ -132,6 +132,7 @@ export function createTray(start: Partial<TrayState> = {}, opts: TrayOptions = {
   const tabButtons = new Map<DrawerId, HTMLButtonElement>();
   const labels = drawerLabels();
   for (const id of DRAWER_IDS) {
+    if (id === 'buildings' && opts.empirePieces !== true) continue;
     const tab = el('button', {
       class: 'lc-tab',
       text: opts.drawerLabel?.(id) ?? labels[id],

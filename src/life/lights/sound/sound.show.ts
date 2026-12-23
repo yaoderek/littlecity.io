@@ -439,6 +439,7 @@ export default defineSystem<State>({
           desk.want('ship');
           desk.want('guns');
           if (st.now.near === 'boss' || st.helmFor > 5) desk.want('beasts');
+          if (st.now.hush) desk.want('dread');
           if (st.helmFor > 10 && !st.fetched) {
             st.fetched = true;
             for (const id of [st.fight.next, 'boss'] as const) for (const p of ['a', 'b', 'end'] as const) if (FIGHTS[id]) void fetch(`${import.meta.env.BASE_URL}${fightFile(id, p)}`, { priority: 'low' } as RequestInit).then((q) => q.arrayBuffer()).catch(() => undefined);
@@ -450,7 +451,7 @@ export default defineSystem<State>({
     if (!st.now || !st.place) return;
     // (One fight's files at a time: the next one's are not fetched while this one plays.)
     const near = st.now.near === 'boss' ? 'boss' : st.now.near === 'fight' && st.fight.now.phase === 'calm' ? st.fight.next : null;
-    score.frame(dt, st.place.place, st.fight.now, near);
+    score.frame(dt, st.place.place, st.fight.now, near, st.now.hush);
     // (Told once.)
     st.fight.now.did = null;
     nowAndThen(st, dt, empire, signals);
