@@ -29,21 +29,37 @@
 // Nothing changes in the renderer and nothing is added per frame: it is a different normal on the
 // same vertices. `smoothBall` and `smoothLathe` are the one-piece cases.
 
+import { hyp3 } from '@/core/hyp';
 import { compose, invertAffine, multiply, scaling, translation, type Mat4, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, type MeshData } from './mesh';
 
+/** (Platform 33) The points of a ball of radius 1, by sides and rings (each also its own normal): a few kinds, used over and over. */
+const balls = new Map<number, readonly Vec3[]>();
+function ballPoints(segments: number, rings: number): readonly Vec3[] {
+  const k = segments * 256 + rings;
+  let pts = balls.get(k);
+  if (pts) return pts;
+  const out: Vec3[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const th = Math.PI * (1 - i / rings);
+    const r = i === 0 || i === rings ? 0 : Math.sin(th), y = -Math.cos(Math.PI * (i / rings));
+    for (let j = 0; j <= segments; j++) {
+      const t = (Math.PI * 2 * j) / segments;
+      out.push([r * Math.cos(t), y, r * Math.sin(t)]);
+    }
+  }
+  pts = out;
+  if (Number.isInteger(k) && rings < 256) balls.set(k, pts);
+  return pts;
+}
+
 /** Emits a ball of radius 1 about the origin with exact (smooth) normals: `rings` from pole to pole. */
 function unitBall(b: MeshBuilder, segments: number, rings: number): void {
-  const at = (i: number, j: number): Vec3 => {
-    const th = Math.PI * (1 - i / rings);
-    const r = i === 0 || i === rings ? 0 : Math.sin(th);
-    const t = (Math.PI * 2 * j) / segments;
-    return [r * Math.cos(t), -Math.cos(Math.PI * (i / rings)), r * Math.sin(t)];
-  };
+  const pts = ballPoints(segments, rings), row = pts.length / (rings + 1);
   for (let i = 0; i < rings; i++) {
     for (let j = 0; j < segments; j++) {
       // As MeshBuilder.lathe orders them (counter-clockwise from outside).
-      const a = at(i, j + 1), bb = at(i, j), c = at(i + 1, j), d = at(i + 1, j + 1);
+      const a = pts[i * row + j + 1]!, bb = pts[i * row + j]!, c = pts[(i + 1) * row + j]!, d = pts[(i + 1) * row + j + 1]!;
       if (i === 0) b.tri(a, c, d, { normals: [a, c, d] });
       else if (i === rings - 1) b.tri(a, bb, c, { normals: [a, bb, c] });
       else b.quad(a, bb, c, d, { normals: [a, bb, c, d] });
@@ -89,18 +105,24 @@ export function smoothLathe(b: MeshBuilder, profile: readonly (readonly [number,
     if (profile[i + 1]![0] === 0) hi = [0, 1];
     return [lo, hi];
   };
-  const ring = (r: number, y: number, t: number): Vec3 => [r * Math.cos(t), y, r * Math.sin(t)];
-  const nrm = (n: [number, number], t: number): Vec3 => [n[0] * Math.cos(t), n[1], n[0] * Math.sin(t)];
+  // (Platform 33) Each side's angle once, not at every ring's four corners; each ring's points and normals once a row.
+  const cos: number[] = [], sin: number[] = [];
+  for (let j = 0; j <= segs; j++) {
+    const t = start + (sweep * j) / segs;
+    cos.push(Math.cos(t));
+    sin.push(Math.sin(t));
+  }
+  const ring = (r: number, y: number): Vec3[] => cos.map((c, j) => [r * c, y, r * sin[j]!]);
   for (let i = 0; i + 1 < profile.length; i++) {
     const [r0, y0] = profile[i]!, [r1, y1] = profile[i + 1]!;
     if (r0 === 0 && r1 === 0) continue;
     const [lo, hi] = ends(i);
+    const p0 = ring(r0, y0), p1 = ring(r1, y1), n0 = ring(lo[0], lo[1]), n1 = ring(hi[0], hi[1]);
     for (let j = 0; j < segs; j++) {
-      const t0 = start + (sweep * j) / segs, t1 = start + (sweep * (j + 1)) / segs;
-      const a = ring(r0, y0, t1), bb = ring(r0, y0, t0), c = ring(r1, y1, t0), d = ring(r1, y1, t1);
-      if (r0 === 0) b.tri(a, c, d, { normals: [nrm(lo, t1), nrm(hi, t0), nrm(hi, t1)] });
-      else if (r1 === 0) b.tri(a, bb, c, { normals: [nrm(lo, t1), nrm(lo, t0), nrm(hi, t0)] });
-      else b.quad(a, bb, c, d, { normals: [nrm(lo, t1), nrm(lo, t0), nrm(hi, t0), nrm(hi, t1)] });
+      const a = p0[j + 1]!, bb = p0[j]!, c = p1[j]!, d = p1[j + 1]!;
+      if (r0 === 0) b.tri(a, c, d, { normals: [n0[j + 1]!, n1[j]!, n1[j + 1]!] });
+      else if (r1 === 0) b.tri(a, bb, c, { normals: [n0[j + 1]!, n0[j]!, n1[j]!] });
+      else b.quad(a, bb, c, d, { normals: [n0[j + 1]!, n0[j]!, n1[j]!, n1[j + 1]!] });
     }
   }
 }
@@ -171,40 +193,43 @@ export interface SoftOptions {
  * near p is to that lump's surface (exp(-k (d - 1)), the nearest surface winning but handing over
  * smoothly), summed. With no lumps, one ellipsoid round the whole body's bounds.
  */
-function fieldNormal(lumps: readonly Lump[], p: Vec3, k: number, out: number[]): void {
+function fieldNormal(lumps: readonly Lump[], px: number, py: number, pz: number, k: number, out: Float64Array): void {
+  const count = lumps.length;
+  // (Platform 33) Scratch numbers, four a lump (its distance and gradient), not three new lists for every vertex.
+  if (field.length < count * 4) field = new Float64Array(count * 8);
+  const f = field;
   let best = Infinity;
-  const ds: number[] = [];
-  const gs: number[] = [];
-  for (const L of lumps) {
-    const m = L.inv;
-    const qx = m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!;
-    const qy = m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!;
-    const qz = m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!;
-    const d = Math.hypot(qx, qy, qz) || 1e-6;
+  for (let i = 0; i < count; i++) {
+    const m = lumps[i]!.inv, t = lumps[i]!.invT;
+    const qx = m[0]! * px + m[4]! * py + m[8]! * pz + m[12]!;
+    const qy = m[1]! * px + m[5]! * py + m[9]! * pz + m[13]!;
+    const qz = m[2]! * px + m[6]! * py + m[10]! * pz + m[14]!;
+    const d = hyp3(qx, qy, qz) || 1e-6;
     // grad d = inv^T q / d: inv^T applied as the rows of inv's columns.
-    const t = L.invT;
-    let gx = t[0]! * qx + t[1]! * qy + t[2]! * qz;
-    let gy = t[3]! * qx + t[4]! * qy + t[5]! * qz;
-    let gz = t[6]! * qx + t[7]! * qy + t[8]! * qz;
-    const gl = Math.hypot(gx, gy, gz) || 1;
-    gx /= gl;
-    gy /= gl;
-    gz /= gl;
-    ds.push(d);
-    gs.push(gx, gy, gz);
+    const gx = t[0]! * qx + t[1]! * qy + t[2]! * qz;
+    const gy = t[3]! * qx + t[4]! * qy + t[5]! * qz;
+    const gz = t[6]! * qx + t[7]! * qy + t[8]! * qz;
+    const gl = hyp3(gx, gy, gz) || 1;
+    f[i * 4] = d;
+    f[i * 4 + 1] = gx / gl;
+    f[i * 4 + 2] = gy / gl;
+    f[i * 4 + 3] = gz / gl;
     best = Math.min(best, d);
   }
   let x = 0, y = 0, z = 0;
-  for (let i = 0; i < ds.length; i++) {
-    const w = Math.exp(-k * (ds[i]! - best));
-    x += w * gs[i * 3]!;
-    y += w * gs[i * 3 + 1]!;
-    z += w * gs[i * 3 + 2]!;
+  for (let i = 0; i < count; i++) {
+    const w = Math.exp(-k * (f[i * 4]! - best));
+    x += w * f[i * 4 + 1]!;
+    y += w * f[i * 4 + 2]!;
+    z += w * f[i * 4 + 3]!;
   }
   out[0] = x;
   out[1] = y;
   out[2] = z;
 }
+let field = new Float64Array(64);
+/** Where in a mesh a corner was last seen, by a hash of its place (softenMesh). */
+const seen = new Int32Array(1024);
 
 /** Gives a mesh the soft field's normals (in place) and returns it. */
 export function softenMesh(m: MeshData, lumps: readonly Lump[], opts: Pick<SoftOptions, 'round' | 'sharpness'> = {}): MeshData {
@@ -223,17 +248,29 @@ export function softenMesh(m: MeshData, lumps: readonly Lump[], opts: Pick<SoftO
     const inv = invertAffine(place);
     use = [{ inv, invT: [inv[0]!, inv[1]!, inv[2]!, inv[4]!, inv[5]!, inv[6]!, inv[8]!, inv[9]!, inv[10]!] }];
   }
-  const n = [0, 0, 0];
+  const n = new Float64Array(3);
+  // (Platform 33) A corner is written once for each triangle that has it, up to six times: the normal of a place just seen is its.
+  const bits = new Uint32Array(pos.buffer, pos.byteOffset, pos.length);
+  seen.fill(-1);
   for (let i = 0; i < pos.length; i += 3) {
-    fieldNormal(use, [pos[i]!, pos[i + 1]!, pos[i + 2]!], k, n);
-    let l = Math.hypot(n[0]!, n[1]!, n[2]!) || 1;
+    const a = bits[i]!, b = bits[i + 1]!, c = bits[i + 2]!;
+    const h = (Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b) ^ Math.imul(c, 0xc2b2ae35)) >>> 22, was = seen[h]!;
+    if (was >= 0 && bits[was] === a && bits[was + 1] === b && bits[was + 2] === c) {
+      nor[i] = nor[was]!;
+      nor[i + 1] = nor[was + 1]!;
+      nor[i + 2] = nor[was + 2]!;
+      continue;
+    }
+    seen[h] = i;
+    fieldNormal(use, pos[i]!, pos[i + 1]!, pos[i + 2]!, k, n);
+    let l = hyp3(n[0]!, n[1]!, n[2]!) || 1;
     let x = n[0]! / l, y = n[1]! / l, z = n[2]! / l;
     if (round < 1) {
       // Lean toward straight up: a heap of puffs read as one pale mass.
       x *= round;
       z *= round;
       y = y * round + (1 - round);
-      l = Math.hypot(x, y, z) || 1;
+      l = hyp3(x, y, z) || 1;
       x /= l;
       y /= l;
       z /= l;

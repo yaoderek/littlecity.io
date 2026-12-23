@@ -11,3 +11,12 @@ export function hyp(a: number, b: number): number {
   const p = x / m, q = z / m;
   return Math.sqrt(p * p + q * q) * m;
 }
+
+/** `Math.hypot(a, b, c)`: the sums it does for three, in this order, with what each loses to rounding given to the next. */
+export function hyp3(a: number, b: number, c: number): number {
+  const x = Math.abs(a), y = Math.abs(b), z = Math.abs(c), m = Math.max(x, y, z);
+  if (m === 0) return 0;
+  if (!(m < Infinity)) return Math.hypot(a, b, c);
+  const p = x / m, q = y / m, r = z / m, s = p * p, t = q * q, u = s + t, lost = u - s - t;
+  return Math.sqrt(u + (r * r - lost)) * m;
+}

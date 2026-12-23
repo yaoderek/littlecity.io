@@ -18,6 +18,7 @@
 //    neighbouring pixels. Surfaces that should read as one (a merged wall, a
 //    roof across several cells) share an ink group; equal groups draw no seam.
 
+import { hyp3 } from '@/core/hyp';
 import { hash } from '@/core/rand';
 import { identity, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4, type Mat4Like, type Vec3 } from '@/core/mat4';
 
@@ -622,7 +623,7 @@ export class MeshBuilder {
         const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
         const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
         const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-        const len = Math.hypot(cx, cy, cz);
+        const len = hyp3(cx, cy, cz);
         if (len !== 0) {
           fx = cx / len;
           fy = cy / len;
@@ -646,7 +647,7 @@ export class MeshBuilder {
     if (smooth) {
       // norm3(o.normals[oi]), the same sums.
       const q = o!.normals![oi]!;
-      const len = Math.hypot(q[0], q[1], q[2]);
+      const len = hyp3(q[0], q[1], q[2]);
       if (len === 0) this.pushVertex(p[0], p[1], p[2], 0, 0, 0);
       else this.pushVertex(p[0], p[1], p[2], q[0] / len, q[1] / len, q[2] / len);
     } else {
