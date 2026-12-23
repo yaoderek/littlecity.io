@@ -541,6 +541,7 @@ const SUITE = {
   fight: { q: 'ready=grey-patrol', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   kraken: { q: 'ready=kraken', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   serpent: { q: 'ready=serpent', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
+  harpooners: { q: 'ready=harpooner-pack', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   iron: { q: 'ready=iron-city', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },
   storm: { q: 'ready=storm', before: helm, run: (page, ms) => sweep(page, ms, 250) },
   isles: { q: 'ready=floating-isles-won', before: helm, run: (page, ms) => sweep(page, ms, 250, 1500) },

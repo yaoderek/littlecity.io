@@ -329,6 +329,8 @@ export interface VoyageHost {
    * a trader's cog, a raft), each its rectangle and `what` it is: `ship:<id>` for a ship of hers. Left out: none.
    */
   hulls?(): readonly Afloat[];
+  /** (Fighting 27) Something has hold of her at the helm (a harpoon's rope, hooks over her rail): no mooring is offered, and one under way is broken off, the helm the player's again. Left out: never. */
+  gripped?(): boolean;
 }
 
 /** The share of the way across at a point, as the world's generator measures it. */
@@ -1108,9 +1110,9 @@ export function createVoyage(host: VoyageHost): Voyage {
       return true;
     },
     landing,
-    dock: () => (sailIn ? null : dockNow()),
+    dock: () => (sailIn || host.gripped?.() ? null : dockNow()),
     moor() {
-      const m = helm && !launching && !sailIn ? wayToMoor(false) : null;
+      const m = helm && !launching && !sailIn && !host.gripped?.() ? wayToMoor(false) : null;
       if (!m) {
         dockWas = null;
         return null;
@@ -1201,7 +1203,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       wasRepaired = rules.boat.repaired;
       if (launching) stepLaunch(t);
       else if (rules.boat.repaired) {
-        if (sailIn && takenBack()) {
+        if (sailIn && (takenBack() || host.gripped?.())) {
           sailIn = null;
           emit('helm', null);
         }

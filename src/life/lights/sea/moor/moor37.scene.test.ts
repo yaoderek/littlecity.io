@@ -21,7 +21,7 @@ const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
 beforeAll(async () => void (await loadContentRules()));
 afterAll(() => setMapSize(48));
 
-function open(scene: typeof moorIn) {
+function open(scene: typeof moorIn, gripped = () => false) {
   const r = readyScene(scene.from, 7, NOW, [], scene);
   const { plan, terrain, world, state } = r.boot;
   const e = createEmpire(7, JSON.parse(JSON.stringify(state.empire)), NOW);
@@ -30,7 +30,7 @@ function open(scene: typeof moorIn) {
   const hulls = (): Afloat[] => f.ships().filter((s) => s.ship !== v.craft.ship && Number.isFinite(s.x) && s.out).map((s) => ({ what: `ship:${s.ship}`, x: s.x, z: s.z, heading: s.heading, long: hullOf('cog')[0], beam: hullOf('cog')[1] }));
   const v = createVoyage({
     plan, height: terrain.height, material: terrain.material, atSea: builtOnWater(world.blocks.keys(), terrain.height, plan.size, world.blocks),
-    field: { look: () => false, seen: () => true, version: 0 }, rules: e, saved: JSON.parse(JSON.stringify(state.voyage)), lies: (c) => (c === true ? null : f.where(c)), hulls: () => hulls(),
+    field: { look: () => false, seen: () => true, version: 0 }, rules: e, saved: JSON.parse(JSON.stringify(state.voyage)), lies: (c) => (c === true ? null : f.where(c)), hulls: () => hulls(), gripped,
   });
   f.moor(v.berth.x, v.berth.z);
   return { f, v, hulls };
@@ -66,6 +66,32 @@ describe('Sea 37 scenes', () => {
         expect(Math.hypot(r.to.x - r.from.x, r.to.z - r.from.z)).toBeLessThan(4);
       }
     });
+});
+
+test('on a harpoon\'s rope she is offered no mooring, and one that bites as she sails in gives the helm back (Fighting 27)', { timeout: 120_000 }, () => {
+  let on = false;
+  const { v } = open(moorIn, () => on);
+  expect(v.takeHelm(v.craft.ship!)).toBe(true);
+  v.step(0.05, WIND);
+  expect(v.dock()).not.toBeNull();
+  on = true;
+  expect([v.dock(), v.moor()]).toEqual([null, null]);
+  on = false;
+  expect(v.moor()).not.toBeNull();
+  let back = 0, moored = false;
+  v.on('helm', () => back++);
+  v.on('moored', () => (moored = true));
+  for (let i = 0; i < 20; i++) v.step(0.05, WIND);
+  expect(v.sailingIn).toBe(true);
+  on = true;
+  v.step(0.05, WIND);
+  expect([v.sailingIn, v.helm, back, v.dock()]).toEqual([false, true, 1, null]);
+  for (let i = 0; i < 200; i++) v.step(0.05, WIND);
+  expect(moored).toBe(false);
+  // The rope gone, she may moor.
+  on = false;
+  v.step(0.05, WIND);
+  expect(v.dock()).not.toBeNull();
 });
 
 test('tied, she stays tied: the act that takes prizes tells her nowhere once her helm is let go', () => {

@@ -37,7 +37,7 @@ function markOf(mark: number, nu: number, nv: number): (i: number, j: number) =>
  * Lofts a sheet: `flatAt(u, v)` the cloth laid flat, bellied along `out` by `depth(u, v)`, both faces with soft
  * steepened normals; `colorOf` its cloths; pencil seams down each line of constant u (`seamsAcross` also across).
  */
-function sheet(b: MeshBuilder, nu: number, nv: number, flatAt: (u: number, v: number) => Vec3, out: Vec3, depth: (u: number, v: number) => number, colorOf: (i: number, j: number) => ColorInput, seam: ColorInput, ink: string, sway: (y: number) => number): void {
+function sheet(b: MeshBuilder, nu: number, nv: number, flatAt: (u: number, v: number) => Vec3, out: Vec3, depth: (u: number, v: number) => number, colorOf: (i: number, j: number) => ColorInput, seam: ColorInput, ink: string, sway: (y: number) => number, sewn?: { color: ColorInput; draw: (quad: (pts: readonly (readonly [number, number])[]) => void) => void }): void {
   const at = (u: number, v: number, s: number, lift = 0): Vec3 => {
     const q = flatAt(u, v), d = depth(u, v) + s * (GAP + lift);
     return [q[0] + out[0] * d, q[1] + out[1] * d, q[2] + out[2] * d];
@@ -81,6 +81,39 @@ function sheet(b: MeshBuilder, nu: number, nv: number, flatAt: (u: number, v: nu
       }
     }
   });
+  if (sewn) {
+    b.with({ color: sewn.color, ink: `${ink}-sewn`, pattern: PATTERN.none, sway: (_x, y) => sway(y) }, () => {
+      sewn.draw((pts) => {
+        quad(pts, 1, 0.012);
+        quad([...pts].reverse(), -1, 0.012);
+      });
+    });
+  }
+}
+
+/**
+ * (Fighting 27) A harpoon sewn on a square sail, point up: its shaft, its broad barbed head, a turn of rope at its foot.
+ * In the cloth's own (u across, v down), each piece short enough to lie on the belly.
+ */
+function sewnHarpoon(quad: (pts: readonly (readonly [number, number])[]) => void): void {
+  const bar = (a: readonly [number, number], c: readonly [number, number], w0: number, w1: number, n: number): void => {
+    // (Laid out a little wide of square: a sail is wider than it is deep.)
+    const k = 0.72, dx = (c[0] - a[0]) / k, dy = c[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const px = (-dy / len) * k, py = dx / len;
+    const at = (t: number, side: number): readonly [number, number] => {
+      const w = (w0 + (w1 - w0) * t) * side;
+      return [a[0] + (c[0] - a[0]) * t + px * w, a[1] + (c[1] - a[1]) * t + py * w];
+    };
+    for (let i = 0; i < n; i++) quad([at(i / n, 1), at((i + 1) / n, 1), at((i + 1) / n, -1), at(i / n, -1)]);
+  };
+  bar([0.5, 0.88], [0.5, 0.34], 0.022, 0.022, 6);
+  // The head: a leaf of two halves over the shaft, and the two barbs swept down and out from it.
+  bar([0.5, 0.36], [0.5, 0.25], 0.03, 0.085, 2);
+  bar([0.5, 0.25], [0.5, 0.08], 0.085, 0.004, 3);
+  bar([0.47, 0.27], [0.33, 0.47], 0.032, 0.006, 3);
+  bar([0.53, 0.27], [0.67, 0.47], 0.032, 0.006, 3);
+  bar([0.42, 0.74], [0.58, 0.7], 0.018, 0.018, 2);
+  bar([0.42, 0.8], [0.58, 0.76], 0.018, 0.018, 2);
 }
 
 /** A square sail's cloth (+Z its belly), cut as it fills. */
@@ -106,6 +139,7 @@ export function squareCloth(b: MeshBuilder, sail: SailDef, liv: Livery): void {
     (i, j) => (isMark(i, j) ? liv.emblem : liv.cloth),
     liv.seam, 'cloth',
     (y) => 0.1 + 0.3 * Math.min(1, Math.max(0, -y / drop)) ** 2,
+    liv.mark === 4 ? { color: liv.emblem, draw: sewnHarpoon } : undefined,
   );
 }
 

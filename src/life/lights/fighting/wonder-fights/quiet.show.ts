@@ -6,12 +6,13 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { hushPassing } from '../../tag/passing';
+import harpooners from '../harpooners/harpooners.rules';
 import kraken from '../kraken/kraken.rules';
 import serpent from '../serpent/serpent.rules';
 import wonderFights from './wonder-fights.rules';
 
 /** Whose lines are the fight's: the foes' own, and what becomes of her ships. */
-const OWN = /^(kraken|serpent|colossus|isles|cathedral|sea-duel)/;
+const OWN = /^(kraken|serpent|colossus|isles|cathedral|sea-duel|harpooners)/;
 export const ofTheFight = (key: string): boolean => OWN.test(key);
 
 /** A great foe is up and fighting her now. */
@@ -20,6 +21,9 @@ export function inGreatFight(stage: LifeStage): boolean {
   if (!e) return false;
   if (contentOf(e, wonderFights)?.awake) return true;
   const s = contentOf(e, serpent)?.now, k = contentOf(e, kraken)?.now;
+  // (Fighting 27) The Harpooners, once they have seen her.
+  const h = contentOf(e, harpooners)?.hunt;
+  if (h?.roused && !h.ending) return true;
   return (!!s && !s.ending) || (!!k && !k.ending);
 }
 

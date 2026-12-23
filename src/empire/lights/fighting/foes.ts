@@ -135,6 +135,8 @@ export interface Prize {
   /** (Sea 18) Its hull as drawn (columns), the foe's it was: what every craft keeps off. Left out: nobody is told one. */
   long?: number;
   beam?: number;
+  /** (Fighting 27) It is a ship of hers, taken from her: this id. Taking it, its owner (`taken`) has given her back herself. */
+  own?: number;
 }
 
 /** What else an owner may be told, or offer (all optional). */
@@ -440,7 +442,7 @@ export function prizesOf(ctx: Ctx): (Prize & { owner: string })[] {
       list = [];
     }
     for (const p of Array.isArray(list) ? list : [])
-      if (p && typeof p.id === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push({ id: p.id, owner, x: p.x, z: p.z, heading: finite(p.heading, 0), ...sizeOf(p) });
+      if (p && typeof p.id === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push({ id: p.id, owner, x: p.x, z: p.z, heading: finite(p.heading, 0), ...sizeOf(p), ...(typeof p.own === 'number' ? { own: p.own } : {}) });
   }
   return out;
 }

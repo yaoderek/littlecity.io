@@ -24,6 +24,8 @@ export interface BarShip {
   sunk: boolean;
   /** Limping home, mending: never picked for being near. */
   away?: boolean;
+  /** (Fighting 27) A part of it worth breaking (a Harpooner's winch): a small segment beside its hull. */
+  part?: BarPart;
 }
 
 /** One segment of a foe in parts. */
@@ -74,6 +76,22 @@ export function addFoeBar(stage: LifeStage, source: () => BarFoe | null): () => 
   if (!set) sources.set(stage, (set = new Set()));
   set.add(source);
   return () => void set.delete(source);
+}
+
+const acts = new WeakMap<LifeStage, Set<() => BarFoe['act']>>();
+/** (Fighting 27) Something of her own she may throw at whatever foe has the bar (her harpoon), when that foe asks for nothing itself. */
+export function addOwnAct(stage: LifeStage, source: () => BarFoe['act']): () => void {
+  let set = acts.get(stage);
+  if (!set) acts.set(stage, (set = new Set()));
+  set.add(source);
+  return () => void set.delete(source);
+}
+export function ownActOf(stage: LifeStage): NonNullable<BarFoe['act']> | null {
+  for (const s of acts.get(stage) ?? []) {
+    const a = s();
+    if (a) return a;
+  }
+  return null;
 }
 
 /** Every foe in sight now, one just beaten among them. */
@@ -130,7 +148,7 @@ export function viewOf(f: BarFoe, ship: string | null): BarView | null {
   return {
     key: `${f.id}:${s.id}`,
     name: s.name,
-    segs: [{ id: s.id, share: s.sunk ? 0 : share(s.left, s.of), gone: false }],
+    segs: [{ id: s.id, share: s.sunk ? 0 : share(s.left, s.of), gone: false }, ...(s.part ? [{ id: s.part.id, share: s.part.gone ? 0 : share(s.part.left, s.part.of), gone: s.part.gone }] : [])],
     pips: all.length > 1 ? all.map((x) => ({ id: x.id, share: x.sunk ? 0 : share(x.left, x.of), sunk: x.sunk, on: x.id === s.id })) : [],
     refill: false,
   };

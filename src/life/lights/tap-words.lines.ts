@@ -26,6 +26,7 @@ export default defineLines('tap', {
     'tap.start.missions': 'First, mend your boat. Tap it.',
     'tap.start.fell': 'Tap a tree to fell it.',
     'tap.yard.put': 'Tap a pale square.',
+    'tap.harpooners.gift': 'New: Harpoon. Tap Harpoon to hook a ship and haul it in',
   },
   zh: {
     'tap.fishing.hint': '慢慢驶过：渔网满载而归',
@@ -48,6 +49,7 @@ export default defineLines('tap', {
     'tap.start.missions': '先修好你的船。点一下它。',
     'tap.start.fell': '点一棵树，把它砍倒。',
     'tap.yard.put': '点一个淡色方格。',
+    'tap.harpooners.gift': '新：鱼叉。点“鱼叉”叉住一艘船，把它拖过来',
   },
   es: {
     'tap.fishing.hint': 'Crúzalo despacio: la red sube llena',
@@ -70,6 +72,7 @@ export default defineLines('tap', {
     'tap.start.missions': 'Primero, repara tu barco. Tócalo.',
     'tap.start.fell': 'Toca un árbol para talarlo.',
     'tap.yard.put': 'Toca un cuadro pálido.',
+    'tap.harpooners.gift': 'Nuevo: arpón. Toca Arpón para enganchar un barco y traerlo',
   },
   fr: {
     'tap.fishing.hint': 'Traverse-le lentement : le filet remonte plein',
@@ -92,6 +95,7 @@ export default defineLines('tap', {
     'tap.start.missions': 'D’abord, répare ton bateau. Touche-le.',
     'tap.start.fell': 'Touche un arbre pour l’abattre.',
     'tap.yard.put': 'Touche une case pâle.',
+    'tap.harpooners.gift': 'Nouveau : harpon. Touche Harpon pour accrocher un navire et le tirer à toi',
   },
   pt: {
     'tap.fishing.hint': 'Atravesse devagar: a rede sobe cheia',
@@ -114,6 +118,7 @@ export default defineLines('tap', {
     'tap.start.missions': 'Primeiro, conserte seu barco. Toque nele.',
     'tap.start.fell': 'Toque numa árvore para cortá-la.',
     'tap.yard.put': 'Toque num quadrado claro.',
+    'tap.harpooners.gift': 'Novo: arpão. Toque em Arpão para fisgar um navio e puxá-lo',
   },
   ja: {
     'tap.fishing.hint': 'ゆっくり通ろう：網がいっぱいで上がる',
@@ -136,6 +141,7 @@ export default defineLines('tap', {
     'tap.start.missions': 'まず船を直そう。タップしてね。',
     'tap.start.fell': '木をタップして切ろう。',
     'tap.yard.put': 'うすい四角をタップ。',
+    'tap.harpooners.gift': '新しい装備：銛。「銛」をタップして船に打ち込み、引き寄せる',
   },
   ko: {
     'tap.fishing.hint': '천천히 지나가세요: 그물이 가득 차요',
@@ -158,6 +164,7 @@ export default defineLines('tap', {
     'tap.start.missions': '먼저 배를 고치세요. 눌러 보세요.',
     'tap.start.fell': '나무를 눌러 베세요.',
     'tap.yard.put': '옅은 칸을 누르세요.',
+    'tap.harpooners.gift': '새 장비: 작살. 작살을 눌러 배를 걸고 끌어오세요',
   },
   de: {
     'tap.fishing.hint': 'Fahr langsam hinüber: Das Netz kommt voll herauf',
@@ -180,6 +187,7 @@ export default defineLines('tap', {
     'tap.start.missions': 'Zuerst: Repariere dein Boot. Tippe darauf.',
     'tap.start.fell': 'Tippe auf einen Baum, um ihn zu fällen.',
     'tap.yard.put': 'Tippe auf ein helles Feld.',
+    'tap.harpooners.gift': 'Neu: Harpune. Tippe auf Harpune, um ein Schiff festzuhaken und heranzuziehen',
   },
   tr: {
     'tap.fishing.hint': 'Yavaşça geç: ağ dolu çıkar',
@@ -202,5 +210,6 @@ export default defineLines('tap', {
     'tap.start.missions': 'Önce tekneni onar. Üstüne dokun.',
     'tap.start.fell': 'Kesmek için bir ağaca dokun.',
     'tap.yard.put': 'Soluk bir kareye dokun.',
+    'tap.harpooners.gift': 'Yeni: Zıpkın. Zıpkın düğmesine dokun, bir gemiyi yakala ve çek',
   },
 });

@@ -31,6 +31,11 @@ const ART: Record<string, string> = {
     `<path stroke-width="3.4" stroke="${DARKWOOD}" d="M10.4 38 L31.6 16.4"/><path ${thin} d="M9 36.8 L30.4 15.2 M11.6 39.4 L32.8 17.6"/>` +
     `<path d="M29 13 L42.4 5.6 L35.2 19.2 L32.8 15.4 Z" fill="${WHITE}"/>` +
     `<path stroke="${DARKWOOD}" d="M12 37 Q20 43.6 26.4 38 T39.6 38.6"/>`,
+  // Her harpoon: a broad barbed head, its rope looped behind.
+  harpoon:
+    `<path stroke-width="3.6" stroke="${DARKWOOD}" d="M11 37 L27.4 20.6"/><path ${thin} d="M9.6 35.6 L26 19.2 M12.4 38.4 L28.8 22"/>` +
+    `<path d="M42.6 5.4 L38.4 20.8 L32.2 19.4 L33.6 30.6 L27.2 21.4 L18 15.2 L28.8 16 L27.4 9.8 Z" fill="${IRON}"/>` +
+    `<path stroke="#c79a5b" stroke-width="3" d="M11.4 37 Q14 44.4 21.6 41 Q28.6 36.6 33 40.6 Q37 43.6 41.6 39.4"/>`,
   // A lamp lit, its rays.
   relight:
     `<path d="M16 19.4 L16.4 36 L31.8 35.8 L32 19.2 Z" fill="${GOLD}"/><path d="M12.6 19.6 L24 9.4 L35.6 19.2 Z" fill="${RED}"/>` +

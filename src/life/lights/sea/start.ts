@@ -90,6 +90,8 @@ import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
+import harpooners from '../fighting/harpooners/harpooners.rules';
+import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
 import shopRules from './shop/shop.rules';
 import { lampShare, turnShare } from '@/empire/lights/sea/gear';
 import serpent from '../fighting/serpent/serpent.rules';
@@ -243,7 +245,7 @@ export function startSea(host: SeaHost): Sea {
     for (const f of empire.foes()) {
       // (Fighting 19) A town's ship (her trader) is listed as its own hull below, not again as a foe.
       // (Fighting 24) Nor is what a ship sails over.
-      if (!f.afloat || f.town !== undefined || f.passes) continue;
+      if (!f.afloat || f.owner === 'town-ships' || f.passes) continue;
       foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
       box(`foe:${f.id}`, boxOfFoe(f));
     }
@@ -317,6 +319,8 @@ export function startSea(host: SeaHost): Sea {
       if (!f || (c === true && !f.ships().some((s) => s.ship === 'first' && s.out))) return null;
       return f.where(ship);
     },
+    // (Fighting 27) On the Harpooners' rope, or their hooks in her, she cannot moor.
+    gripped: () => contentOf(empire, harpooners)?.holdsHer ?? false,
   });
   afloatNow = voyage;
   // (Sea 35) An older save whose first boat was left lying far from home (the voyage's craft, never at her berth): her
@@ -1435,14 +1439,22 @@ export function startSea(host: SeaHost): Sea {
   const touchAct = (cur: Offer | null): TouchAct | null => {
     const k = contentOf(empire, krakenRules);
     if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };
-    if (!cur) return null;
+    // (Fighting 27) Her harpoon, while a foe lies in its reach and nothing else is offered.
+    if (!cur) return contentOf(empire, herHarpoonRules)?.near ? { name: 'harpoon', can: true } : null;
     const price = priceOfOffer(cur);
     return { name: cur.act.name, can: cur.act.can(actWorld, cur.target) && (price === null || empire.gold >= price), ...(price ? { price: num(price) } : {}) };
+  };
+  /** (Fighting 27) Her own harpoon toward where she points (a thumb: at the nearest foe it reaches). */
+  const throwHarpoon = (): boolean => {
+    const h = contentOf(empire, herHarpoonRules), eye = view.getEyeCamera();
+    const p = eye && !touch ? aimTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null;
+    return h ? (p ? h.throwAt(p) : h.throwNear()) : false;
   };
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Fighting 23) F at the helm throws a kraken spear while a kraken is up and she carries one.
     if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm) {
-      if (!contentOf(empire, krakenRules)?.throwSpear()) return false;
+      // (Fighting 27) Else her harpoon, thrown where her circle lies.
+      if (!contentOf(empire, krakenRules)?.throwSpear() && !throwHarpoon()) return false;
       e.preventDefault();
       return true;
     }
@@ -1591,14 +1603,19 @@ export function startSea(host: SeaHost): Sea {
       const fl = contentOf(empire, fleetRules), ship = craftShip();
       if (fl && ship !== null && !voyage.helm && (wasHelm || Math.abs(b.speed) > 1e-3 || voyage.coming)) fl.lies(ship, b.x, b.z, b.heading);
       wasHelm = voyage.helm;
-      const set = met?.effect.set;
-      if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.sailingIn) {
+      const set = met?.effect.set, swing = met?.effect.turn ?? 0;
+      if (set && (set.x !== 0 || set.z !== 0 || swing !== 0) && voyage.helm && !voyage.course && !voyage.sailingIn) {
         const nx = b.x + set.x * dt, nz = b.z + set.z * dt;
         // (Sea 14: the set carries her no deeper into another hull than she lies.)
         const [hl, hb] = craftHull(voyage.craft.kind);
         const at = (x: number, z: number): HullBox => ({ x, z, heading: b.heading, long: hl + 2 * HULL_GAP, beam: hb + 2 * HULL_GAP });
         const others = voyage.hulls();
         if (hullFits(voyage.solid, nx, nz, b.heading) && deepestIn(at(nx, nz), others) <= deepestIn(at(b.x, b.z), others) + 1e-9) Object.assign(voyage.boat as Boat, { x: nx, z: nz });
+        // (Fighting 27: and turns her bow, as guarded.)
+        if (swing) {
+          const h = (((b.heading + swing * dt) % 360) + 360) % 360, round = { ...at(b.x, b.z), heading: h };
+          if (hullFits(voyage.solid, b.x, b.z, h) && deepestIn(round, others) <= deepestIn(at(b.x, b.z), others) + 1e-9) (voyage.boat as Boat).heading = h;
+        }
       }
       // (Sea 30) A hostile sea: a whirlpool's current carries her round and in, rough water yaws her about (./hostile).
       wildClock += dt;

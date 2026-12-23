@@ -99,8 +99,9 @@ export function hullsOf(ctx: Ctx): readonly Afloat[] {
   const had = new Set<string>();
   for (const f of foesOf(ctx)) {
     if (!f.afloat || f.passes) continue;
-    const what = f.town === undefined ? `foe:${f.id}` : 'trader';
-    if (f.town !== undefined && s.toldList.some((o) => o.what === 'trader')) continue;
+    // (A town's own trader is told of by the shell; a merchant the Harpooners run down is a hull like any foe's.)
+    const trades = f.owner === 'town-ships', what = trades ? 'trader' : `foe:${f.id}`;
+    if (trades && s.toldList.some((o) => o.what === 'trader')) continue;
     had.add(what);
     out.push({ what, ...foeBox(f) });
   }

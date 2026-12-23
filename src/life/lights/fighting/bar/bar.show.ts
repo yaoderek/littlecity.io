@@ -27,7 +27,7 @@ import fleet from '../fleet/fleet.rules';
 import hulkLines from '../foes/hulk/hulk.lines';
 import longshipLines from '../foes/longship/longship.lines';
 import sloopLines from '../foes/sloop/sloop.lines';
-import { chooseFoes, chooseShip, foeBarsOf, PLACE, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
+import { chooseFoes, chooseShip, foeBarsOf, ownActOf, PLACE, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
 import lines from './bar.lines';
 import './bar.css';
 import { seaLayer, theOne } from '@/life/page';
@@ -328,7 +328,7 @@ function drawOwn(st: State, e: Empire, layer: HTMLElement, craft: { kind: string
     refill: false,
   });
   // (Look 04: on a touch screen the thumbs' own button is it.)
-  const act = onTouch() ? null : (main?.act ?? null);
+  const act = onTouch() ? null : (main?.act ?? (main ? ownActOf(st.stage) : null));
   st.run = act?.run ?? null;
   const sig = act ? `${act.key}:${act.word}` : '';
   if (sig === own.actSig) return;

@@ -56,8 +56,9 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
-import { directionOf, headingOf, drawnHullOf as craftHull, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { directionOf, headingOf, drawnHullOf as craftHull, HULL_GAP, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
+import { boxOfFoe } from '../duel/duel.rules';
 import { heldOf } from '../kraken/held';
 
 export const FLEET = {
@@ -467,7 +468,28 @@ export default defineRules<FleetBag, Fleet>({
         const p2 = k2 === key ? null : whereOf(k2);
         if (p2 && Math.hypot(p2.x - o.x, p2.z - o.z) <= near) rooms.push(roomIf(key, k2, boxOf(k2, p2.x, p2.z, p2.heading)));
       }
-      return rooms.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
+      // (Fighting 27) Nor her hull itself deeper into a foe's: how deep two rooms lie says less than it seems of the hulls in them.
+      return rooms.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9) && clearOfFoes(key, o, { x, z, heading: h });
+    };
+    /** (Fighting 27) Her hull at `to` no deeper in any foe's hull than at `o` (no room kept). */
+    const clearOfFoes = (key: string, o: { x: number; z: number; heading: number }, to: { x: number; z: number; heading: number }): boolean => {
+      const near = foesOf(ctx).filter((f) => f.afloat && !f.passes && Math.hypot(f.x - to.x, f.z - to.z) < 14);
+      if (!near.length) return true;
+      const now = drawn(key, o), next = drawn(key, to);
+      return near.map((f) => boxOfFoe(f)).every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
+    };
+    /** (Fighting 27) As she is dragged: her hull no deeper in any hull, or in anything built or ashore, than it lies now (no room kept). */
+    const draggedOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean => {
+      const wide = (b: HullBox): HullBox => ({ ...b, long: b.long + 2 * HULL_GAP, beam: b.beam + 2 * HULL_GAP });
+      const now = wide(drawn(key, o)), next = wide(drawn(key, { x, z, heading: h }));
+      const hulls: HullBox[] = [];
+      // (A kraken's arm holds her where it lies.)
+      for (const f of foesOf(ctx)) if (f.afloat && !f.passes && f.owner !== 'kraken' && Math.hypot(f.x - x, f.z - z) < 14) hulls.push(boxOfFoe(f));
+      for (const k2 of afloat()) {
+        const p = k2 === key ? null : whereOf(k2);
+        if (p && Math.hypot(p.x - x, p.z - z) < 14) hulls.push(drawn(k2, p));
+      }
+      return hullOk(key, o, x, z, h) && (!solid || hullMay(solid, drawn(key, { x, z, heading: h }), drawn(key, o))) && hulls.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
     };
     /** Her whole hull no deeper in anything built or ashore than it lies now (Sea 19b). */
     const hullOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean =>
@@ -890,6 +912,12 @@ export default defineRules<FleetBag, Fleet>({
         Object.assign(k, was);
         at = k.step(w.lane, length, want, dt, all, solid, turnOf(key) / Math.max(1e-3, swing));
       }
+      // (Fighting 27) Whatever room she has lost already (a foe hard alongside), her hull itself goes no deeper into any: the
+      // room's measure is the deepest of them all, and one hull close by let her sail into another.
+      if (!clearOfFoes(key, o, at)) {
+        Object.assign(k, was, { waited: was.waited + dt });
+        at = { ...at, x: o.x, z: o.z, heading: o.heading, s: was.s };
+      }
       o.x = at.x;
       o.z = at.z;
       o.heading = at.heading;
@@ -1269,8 +1297,10 @@ export default defineRules<FleetBag, Fleet>({
           if (o && grip) {
             const f = Math.min(1, dt * 3);
             const x = o.x + (grip.x - o.x) * f, z = o.z + (grip.z - o.z) * f;
-            if (water(x, z)) [o.x, o.z] = [x, z];
-            o.heading = (((o.heading + grip.spin * dt) % 360) + 360) % 360;
+            // (Fighting 27) Dragged by a pirate's rope she is stopped by hulls and land in her way, as she is sailing.
+            const h = (((o.heading + grip.spin * dt) % 360) + 360) % 360;
+            if (water(x, z) && draggedOk(key, o, x, z, o.heading)) [o.x, o.z] = [x, z];
+            if (draggedOk(key, o, o.x, o.z, h)) o.heading = h;
             changed = true;
             continue;
           }
@@ -1346,7 +1376,7 @@ export default defineRules<FleetBag, Fleet>({
               let eased = false;
               for (const [vx, vz] of [[ux, uz], [-uz, ux], [uz, -ux]] as const) {
                 const x = o.x + vx * step, z = o.z + vz * step;
-                if (water(x, z) && hullOk(k, o, x, z, o.heading) && hullGap(drawn(k, { x, z, heading: o.heading }), drawn(m, p)) > gap) {
+                if (water(x, z) && hullOk(k, o, x, z, o.heading) && clearOfFoes(k, o, { x, z, heading: o.heading }) && hullGap(drawn(k, { x, z, heading: o.heading }), drawn(m, p)) > gap) {
                   [o.x, o.z] = [x, z];
                   changed = true;
                   eased = true;
@@ -1359,7 +1389,7 @@ export default defineRules<FleetBag, Fleet>({
               if (q && (!eased || hullGap(drawn(k, o), drawn(m, q)) < FLEET.clear / 2))
                 for (const [vx, vz] of [[-ux, -uz], [uz, -ux], [-uz, ux]] as const) {
                   const x = q.x + vx * step, z = q.z + vz * step;
-                  if (water(x, z) && hullOk(m, q, x, z, q.heading) && hullGap(drawn(m, { x, z, heading: q.heading }), drawn(k, o)) > gap) {
+                  if (water(x, z) && hullOk(m, q, x, z, q.heading) && clearOfFoes(m, q, { x, z, heading: q.heading }) && hullGap(drawn(m, { x, z, heading: q.heading }), drawn(k, o)) > gap) {
                     [q.x, q.z] = [x, z];
                     changed = true;
                     break;

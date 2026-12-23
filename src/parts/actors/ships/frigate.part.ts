@@ -10,6 +10,7 @@
 // (Fighting 16) The Red Sails' brig too (rig.ts RED_LOOK): two masts, dark wood with red upper works over a cream band
 // and its one row of black ports; `lost` 2 its mainmast shot away.
 // (World 13) The Iron Fleet's ironclad and turret ship too (rig.ts IRON_LOOK, drawn by ./ironclad.ts).
+// (Fighting 27) The Harpooners' hunter too (rig.ts HARPOONER_LOOK, drawn by ./harpooner.ts).
 //
 // Frame: afloat, +Z the bow.
 
@@ -22,8 +23,9 @@ import { EMPIRE_STYLE, empireStyleOf } from './empire/style';
 import { drawShipHull, shipShape, sidePanel, wale } from './hull';
 import { drawMast, line, lantern, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
+import { drawHarpooner, HARPOONER_BANDS } from './harpooner';
 import { drawIronclad, IRON_BANDS } from './ironclad';
-import { GREY_LOOK, isGreyLook, isIronLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
+import { GREY_LOOK, isGreyLook, isHarpoonerLook, isIronLook, isRedLook, onMast, rigOf, type ShipRig } from './rig';
 
 /** Her gun ports' stations along her and the two decks' heights (hull frame). */
 export const FRIGATE_PORTS = { t: [0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76], decks: [0.24, 0.5] } as const;
@@ -139,7 +141,12 @@ export default definePart({
     const lost = Math.round(item.params?.lost ?? 0);
     const style = empireStyleOf(item.params, look);
     // (World 13) The Iron Fleet's ironclads and turret ships (./ironclad.ts), in their own paint.
-    if (isIronLook(look)) {
+    if (isHarpoonerLook(look)) {
+      // (Fighting 27) The Harpooners' hunter (./harpooner.ts): tar and bone, and only an anchor of the one style's finish.
+      const rig = rigOf('frigate', look), liv = livery(style || EMPIRE_STYLE.harpooner);
+      drawHarpooner(b, rig, liv, lost);
+      finishShip(b, shipShape(rig.spec), liv, HARPOONER_BANDS, { stern: [rig.spec.rail(0) - 0.2, 3, 0.09] });
+    } else if (isIronLook(look)) {
       // The iron livery's paint, and the one style's finish: its plates' seams, the rust strake under the rail, anchors.
       const rig = rigOf('frigate', look), liv = livery(style || EMPIRE_STYLE.iron);
       drawIronclad(b, rig, liv, look, lost);
