@@ -37,8 +37,8 @@ export default defineScene({
     if (!rock) {
       const flat = lotFor(st, 'factory', at.x, at.z, { off, apart: 6 });
       if (flat) {
-        // (A factory's room is a quarry's: its middle pair's square and its bay's, the rock beyond.)
-        const [first, end] = [2, 4].map((part) => flat.edits.flatMap((e) => (e.type === 'placeBlock' && e.color === part ? [e.cell] : []))[0]!) as [CellKey, CellKey];
+        // (A factory's room is a quarry's: from its bay back to its middle, the rock where its back would be: the usual view sees the quarry before it.)
+        const [first, end] = [4, 2].map((part) => flat.edits.flatMap((e) => (e.type === 'placeBlock' && e.color === part ? [e.cell] : []))[0]!) as [CellKey, CellKey];
         const dx = keyX(end) - keyX(first), dz = keyZ(end) - keyZ(first);
         const up = [0, 1, -1].flatMap((side) => [1, 2].map((deep) => keyX(end) + dx * deep + dz * side + (keyZ(end) + dz * deep + dx * side) * EMPIRE_SIZE));
         for (let i = 0; i < 3; i++) {

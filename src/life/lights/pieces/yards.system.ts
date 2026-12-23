@@ -341,7 +341,14 @@ function workPose(h: Hand, t: number, saw: number): Pose {
       break;
     }
     case 'stoke': {
-      Object.assign(p, poseOf('dig', t));
+      // On his feet: the spade down into the coal, up, and in at the fire.
+      const k = Math.floor(t * 2.4) % 4;
+      p.legL = 0.24;
+      p.legR = -0.16;
+      p.lean = [0.42, 0.34, 0.12, 0.2][k]!;
+      p.armR = [0.55, 0.75, 1.3, 1.05][k]!;
+      p.armL = [0.75, 0.9, 1.4, 1.2][k]!;
+      p.outL = p.outR = 0.08;
       break;
     }
     case 'split': {

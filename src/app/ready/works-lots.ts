@@ -7,13 +7,14 @@ import { mayBuild } from '@/empire/light';
 import { SPECIAL } from '@/empire/lights/shared/tuning';
 import type { WorkKind } from '@/empire/lights/home/works';
 import { isWhole } from '@/core/whole';
+import { beachKeepOff } from '@/life/lights/home/market/spot';
 import { islandOf } from '@/terrain/land';
 import { stampWorks, type Stamp } from '@/ui/lights/works/stamp';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { applyEdit, setBuildGate } from '@/world/world';
 
 /** The nearest square to (x, z) where this works fits (on its best ground when `good`), `apart` columns or more from `off`. */
-export function lotFor(st: Stage, kind: WorkKind, x: number, z: number, o: { good?: boolean; reach?: number; off?: readonly CellKey[]; apart?: number } = {}): Stamp | null {
+export function lotFor(st: Stage, kind: WorkKind, x: number, z: number, o: { good?: boolean; reach?: number; off?: readonly CellKey[]; apart?: number; bar?: (x: number, z: number) => boolean } = {}): Stamp | null {
   const { shape } = st.look();
   const height = islandOf(st.b.world, st.g.terrain).height;
   const r = o.reach ?? 24, apart = o.apart ?? 5;
@@ -32,7 +33,7 @@ export function lotFor(st: Stage, kind: WorkKind, x: number, z: number, o: { goo
       const cx = Math.floor(x) + dx, cz = Math.floor(z) + dz;
       if (cx < 1 || cz < 1 || cx >= EMPIRE_SIZE - 1 || cz >= EMPIRE_SIZE - 1) continue;
       if (o.off?.some((c) => Math.max(Math.abs(keyX(c) - cx), Math.abs(keyZ(c) - cz)) < apart)) continue;
-      if (at(cx, cz) <= 0 || !st.field.clear(cx, cz) || (kind === 'quarry' && !rock(cx, cz))) continue;
+      if (at(cx, cz) <= 0 || o.bar?.(cx, cz) || !st.field.clear(cx, cz) || (kind === 'quarry' && !rock(cx, cz))) continue;
       const s = stampWorks(kind, key(cx, height[cx + cz * EMPIRE_SIZE]!, cz), st.b.world, st.g.terrain, shape.facts, undefined, null, (c) => keyX(c) === Math.floor(st.fire.x) && keyZ(c) === Math.floor(st.fire.z));
       if (s.no === null && (!o.good || s.good)) return s;
     }
@@ -62,9 +63,17 @@ export function row(st: Stage, kind: WorkKind, levels: readonly number[], apart:
   const cells: CellKey[] = [];
   // (Clear of the landing's fire, so neither stands before the other.)
   const fire = key(Math.floor(st.fire.x), 0, Math.floor(st.fire.z));
+  // (And of the beach's wreck and cargo.)
+  const beach = beachKeepOff(st.g.terrain, st.g.plan.landing, st.seed);
+  // (And with open ground round it, so no house hides it.)
+  const crowded = (x: number, z: number): boolean => {
+    for (let dz = -4; dz <= 5; dz++) for (let dx = -4; dx <= 5; dx++) if (!cells.some((c) => keyX(c) === x + dx && keyZ(c) === z + dz) && st.b.onTerrain(x + dx, z + dz) > st.b.ground(x + dx, z + dz) + 1) return true;
+    return false;
+  };
+  const bar = (x: number, z: number): boolean => crowded(x, z) || beach.some((o) => Math.hypot(x + 0.5 - o.x, z + 0.5 - o.z) < o.r + 3);
   let near = { x: st.fire.x, z: st.fire.z };
   for (const level of levels) {
-    const lot = lotFor(st, kind, near.x, near.z, { off: [...off, ...cells, fire], apart });
+    const lot = lotFor(st, kind, near.x, near.z, { off: [...off, ...cells, fire], apart, bar });
     if (!lot) throw new Error(`row: no room for a ${kind}`);
     const at = layWorks(st, lot);
     for (let l = 1; l < level; l++) if (!st.e.growWork(at)) throw new Error(`row: the ${kind} was not built up to ${level}`);
