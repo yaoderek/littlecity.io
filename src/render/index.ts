@@ -69,6 +69,7 @@ import { paperOf, seasonFrame, seasonGrade } from './season';
 import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { ballAt, sidesOf } from './cull';
+import { firstCorner } from './first-corner';
 import { GroundPatch, texelsOf } from './ground-patch';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
@@ -363,6 +364,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const overlayFragment = noisy(surfaceFragment);
   /** (Platform 33) … and leave open grass and water to the page, which shades them once a pixel (shaders/page-ground.ts). */
   const pageGround = bakedNoise;
+  if (bakedNoise) firstCorner(renderer.getContext() as WebGL2RenderingContext);
   const grounded = (fragment: string): string => (pageGround ? withPageGround(fragment) : fragment);
   const pageFragment = grounded(noisy(compositeFragment));
   const townFragment = townPass(grounded(overlayFragment));
@@ -1151,6 +1153,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const ghostPostScene = stillScene().add(screenMesh(ghostComposite));
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
   canvas.addEventListener('webglcontextrestored', () => {
+    if (bakedNoise) firstCorner(renderer.getContext() as WebGL2RenderingContext);
     for (const p of allPools) p.restored();
     if (patch) patch.all = true;
     heightsBare = false;

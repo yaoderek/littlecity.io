@@ -126,6 +126,21 @@ describe('MeshBuilder primitives', () => {
 });
 
 describe('MeshBuilder state', () => {
+  // (The Empire's page reads both off a triangle's first corner: src/render/first-corner.ts.)
+  test('the three corners of a triangle have one pattern and one ink id, whatever else they differ in', () => {
+    const b = new MeshBuilder({ ink: 5 });
+    b.setPattern(3).setInk('a').quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], { colors: ['#ff0000', '#00ff00', '#0000ff', '#ffffff'], edge: [0, 1, 2, 3] });
+    b.setPattern(9).setInk('b').box([0, 0, 0], [1, 2, 1], { bevelTop: true });
+    b.with({ pattern: 17, ink: 'c' }, () => void b.lathe([[1, 0], [0.4, 1], [0, 2]], { segments: 7 })).tri([0, 0, 0], [1, 0, 0], [0, 0, 1]);
+    b.setInk('d').polygon([[0, 1, 0], [0, 1, 2], [2, 1, 2], [1, 1, 1], [2, 1, 0]]).extrude([[0, 0], [2, 0], [1, 2]], 0, 1);
+    const m = b.build(), kinds = new Set<string>();
+    for (let v = 0; v < m.inkId.length; v += 3) {
+      const said = [0, 1, 2].map((i) => `${m.pattern[v + i]} ${m.inkId[v + i]}`);
+      expect(new Set(said).size).toBe(1);
+      kinds.add(said[0]!);
+    }
+    expect(kinds.size).toBe(4);
+  });
   test('equal ink groups share an id; different groups and different builders do not', () => {
     const a = new MeshBuilder({ ink: 12 });
     const b = new MeshBuilder({ ink: 13 });
