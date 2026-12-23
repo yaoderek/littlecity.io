@@ -255,6 +255,7 @@ function start(st: State, s: Summon): string | null {
       sound: (e) => raids.emit(e),
       others: () => raids.list.filter((r) => r !== raid).flatMap((r) => r.vessels.map((v) => ({ n: r.n, v }))),
       claimed: raids.claimed,
+      keep: raids.keep ?? null,
       looted: raids.looted,
       most: s.band ? Math.max(1, Math.min(most, s.band)) : most,
     },

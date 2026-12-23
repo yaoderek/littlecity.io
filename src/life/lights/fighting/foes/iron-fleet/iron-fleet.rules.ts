@@ -237,7 +237,7 @@ export default defineRules<IronBag, IronFleet>({
     const ofHits = (sh: IronShip): number => FLEET.kinds[sh.kind].hits;
     const afloat = (): [string, IronShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
 
-    const helm = helmsman<IronKind>(ctx, dims, FLEET.room, () => afloat());
+    const helm = helmsman<IronKind>(ctx, dims, FLEET.room, (id) => IRON_PREFIX + id);
     const { wet, fits, openNear, ways } = helm;
 
     const layOne = (id: string, route: { x: number; z: number }[], berth: { x: number; z: number }, water: { x: number; z: number; r: number } | null, ships: { kind: IronKind; x: number; z: number; heading: number; taken?: number; mode?: IronMode }[]): void => {
@@ -278,8 +278,8 @@ export default defineRules<IronBag, IronFleet>({
     };
 
     const paceOf = (sh: IronShip): number => FLEET.kinds[sh.kind].speed * (1 - FLEET.mastPace * ironMastsLost(sh.taken, ofHits(sh)));
-    const steer = (id: string, sh: IronShip, want: number, pace: number, dt: number, seen: readonly SeenShip[]): void => helm.steer(id, sh, want, pace, FLEET.kinds[sh.kind].turn, dt, seen);
-    const sailTo = (id: string, sh: IronShip, to: { x: number; z: number }, pace: number, dt: number, seen: readonly SeenShip[]): number => helm.sailTo(id, sh, to, pace, FLEET.kinds[sh.kind].turn, dt, seen);
+    const steer = (id: string, sh: IronShip, want: number, pace: number, dt: number): void => helm.steer(id, sh, want, pace, FLEET.kinds[sh.kind].turn, dt);
+    const sailTo = (id: string, sh: IronShip, to: { x: number; z: number }, pace: number, dt: number): number => helm.sailTo(id, sh, to, pace, FLEET.kinds[sh.kind].turn, dt);
 
     const weakest = (ships: readonly SeenShip[], x: number, z: number): SeenShip | null => {
       let best: SeenShip | null = null, left = Infinity, d = Infinity;
@@ -293,7 +293,7 @@ export default defineRules<IronBag, IronFleet>({
     };
     const inWater = (p: Squadron, x: number, z: number): boolean => Math.hypot(x - p.water.x, z - p.water.z) <= p.water.r;
 
-    const fightStation = (id: string, sh: IronShip, target: SeenShip, centre: { x: number; z: number }, n: number, dt: number, seen: readonly SeenShip[]): void => {
+    const fightStation = (id: string, sh: IronShip, target: SeenShip, centre: { x: number; z: number }, n: number, dt: number): void => {
       const k = FLEET.kinds[sh.kind];
       const stand = k.arms.reach - k.stand;
       const base = headingOf(centre.x - target.x, centre.z - target.z);
@@ -303,7 +303,7 @@ export default defineRules<IronBag, IronFleet>({
       const d = Math.hypot(at.x - sh.x, at.z - sh.z);
       const pace = paceOf(sh);
       if (d > FLEET.station) {
-        steer(id, sh, headingOf(at.x - sh.x, at.z - sh.z), pace, dt, seen);
+        steer(id, sh, headingOf(at.x - sh.x, at.z - sh.z), pace, dt);
         return;
       }
       const b = headingOf(target.x - sh.x, target.z - sh.z);
@@ -311,7 +311,7 @@ export default defineRules<IronBag, IronFleet>({
       const side = Math.abs(turnFrom(sh.heading, a)) <= Math.abs(turnFrom(sh.heading, c)) ? a : c;
       const off = Math.hypot(target.x - sh.x, target.z - sh.z) - stand;
       const bend = Math.max(-30, Math.min(30, off * 15));
-      steer(id, sh, (side + Math.sign(turnFrom(side, b)) * bend + 360) % 360, pace * 0.4, dt, seen);
+      steer(id, sh, (side + Math.sign(turnFrom(side, b)) * bend + 360) % 360, pace * 0.4, dt);
     };
 
     const struck = (fid: string): void => {
@@ -519,29 +519,29 @@ export default defineRules<IronBag, IronFleet>({
             if (sh.mode === 'home') {
               const [hx, hz] = directionOf(sh.slot * 90);
               const berth = { x: p.berth.x + hx * sh.slot * 4, z: p.berth.z + hz * sh.slot * 4 };
-              sailTo(id, sh, wet(berth.x, berth.z) ? berth : p.berth, paceOf(sh), dt, seen);
+              sailTo(id, sh, wet(berth.x, berth.z) ? berth : p.berth, paceOf(sh), dt);
               continue;
             }
             if (sh.mode === 'rejoin') {
               const l = lead && lead[0] !== id ? lead[1] : null;
-              sailTo(id, sh, l ?? p.route[p.leg]!, paceOf(sh), dt, seen);
+              sailTo(id, sh, l ?? p.route[p.leg]!, paceOf(sh), dt);
               continue;
             }
             if (target) {
-              fightStation(id, sh, target, centre, escort++, dt, seen);
+              fightStation(id, sh, target, centre, escort++, dt);
               continue;
             }
             if (lead && lead[0] !== id) {
               escort++;
               const at = stationOf(lead[1], lead[1].heading, escort);
               const d = Math.hypot(at.x - sh.x, at.z - sh.z);
-              if (d > FLEET.station) sailTo(id, sh, at, Math.min(paceOf(sh), cruise + d * 0.25), dt, seen);
-              else steer(id, sh, lead[1].heading, Math.min(paceOf(sh), cruise + d * 0.25), dt, seen);
+              if (d > FLEET.station) sailTo(id, sh, at, Math.min(paceOf(sh), cruise + d * 0.25), dt);
+              else steer(id, sh, lead[1].heading, Math.min(paceOf(sh), cruise + d * 0.25), dt);
               continue;
             }
             if (p.called && (t - p.called.at > FLEET.called || Math.hypot(p.called.x - sh.x, p.called.z - sh.z) <= FLEET.arrive)) p.called = null;
             const goal = p.called ?? p.route[p.leg]!;
-            const d = sailTo(id, sh, goal, p.called ? paceOf(sh) : cruise, dt, seen);
+            const d = sailTo(id, sh, goal, p.called ? paceOf(sh) : cruise, dt);
             if (!p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }

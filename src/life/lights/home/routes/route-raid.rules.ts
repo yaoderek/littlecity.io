@@ -13,6 +13,8 @@
 import { rand } from '@/core/rand';
 import { ROUTE_RAID } from '@/empire/lights/home/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
+import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
+import { hullsNear, hullsOf, mayLie, sailClear } from '@/empire/lights/fighting/hulls';
 import { craftSea } from '@/empire/voyage/solid';
 import { leaveWreck } from '../../fighting/wreckage/wreckage.rules';
 
@@ -78,8 +80,8 @@ export interface RouteRaid {
 
 export const RAIDER_ID = 'route-raider';
 const LONG = 4, BEAM = 1.2;
-/** Columns abeam of her it lies, and how close to a harbour none comes. */
-const ABEAM = 2.5, HARBOUR = 14;
+/** Water between its side and hers as it robs her; columns abeam of her it makes for, and how close to a harbour none comes. */
+const TOUCH = 0.06, ABEAM = 2.5, HARBOUR = 14;
 /** Abeam of an escorted ship it keeps this far off: within her escort's reach on either side. */
 const KEPT_OFF = 5;
 const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -141,28 +143,35 @@ export default defineRules<RouteRaidBag, RouteRaid>({
       }
       return false;
     }
-    /** Turns toward (x, z) and sails, round any land ahead. */
+    const headingOfYaw = (yaw: number): number => ((((yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
+    const boxAt = (x: number, z: number, yaw: number): HullBox => ({ x, z, heading: headingOfYaw(yaw), long: LONG, beam: BEAM });
+    const WHAT = `foe:${RAIDER_ID}`;
+    /** Turns toward (x, z) and sails, round any land and any hull ahead (Sea 37: the way every raider sails). */
     function sail(r: Raider, x: number, z: number, pace: number, dt: number): void {
-      const w = sea(), want = Math.atan2(x - r.x, z - r.z);
-      let to = want;
-      for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.8, -1.8, 2.5, -2.5]) {
-        const a = want + off;
-        if ([1.2, 2.6, 4].every((k) => roomy(w, r.x + Math.sin(a) * k, r.z + Math.cos(a) * k, 0))) {
-          to = a;
-          break;
-        }
-      }
-      const turn = angle(to - r.yaw), most = 1.3 * dt;
-      r.yaw += Math.max(-most, Math.min(most, turn));
-      const v = pace * (Math.abs(turn) > 1 ? 0.55 : 1);
-      const nx = r.x + Math.sin(r.yaw) * v * dt, nz = r.z + Math.cos(r.yaw) * v * dt;
-      if (w(Math.floor(nx), Math.floor(nz))) [r.x, r.z] = [nx, nz];
-      else r.yaw += 1.6 * dt;
+      const w = sea();
+      const fits = (px: number, pz: number, h: number): boolean => {
+        const [dx, dz] = directionOf(h);
+        return [0, 0.5, -0.5].every((k) => w(Math.floor(px + dx * k * LONG), Math.floor(pz + dz * k * LONG)));
+      };
+      const at = sailClear(ctx, { what: WHAT, me: boxAt(r.x, r.z, r.yaw), want: headingOf(x - r.x, z - r.z), pace, turn: 75, dt, fits });
+      [r.x, r.z, r.yaw] = [at.x, at.z, angle((at.heading * Math.PI) / 180 + Math.PI)];
+    }
+    /** Laid along her side, hulls touching, and held there as she goes: never into her, nor into any hull by her. */
+    function holdTo(r: Raider, t: Trader, dt: number): void {
+      const her = hullsOf(ctx).find((o) => o.what === `ship:${t.ship}`);
+      const off = ((her?.beam ?? 1.6) + BEAM) / 2 + TOUCH;
+      const x = t.x + Math.cos(t.yaw) * r.side * off, z = t.z - Math.sin(t.yaw) * r.side * off;
+      const near = hullsNear(hullsOf(ctx), WHAT, boxAt(r.x, r.z, r.yaw), 3);
+      const turn = angle(t.yaw - r.yaw), yaw = r.yaw + Math.sign(turn) * Math.min(Math.abs(turn), 1.3 * dt);
+      if (mayLie(boxAt(r.x, r.z, r.yaw), boxAt(r.x, r.z, yaw), near, TOUCH * 0.9)) r.yaw = yaw;
+      const d = Math.hypot(x - r.x, z - r.z), go = Math.min(d, ROUTE_RAID.speed * 0.6 * dt), k = d > 1e-6 ? go / d : 0;
+      const nx = r.x + (x - r.x) * k, nz = r.z + (z - r.z) * k;
+      if (mayLie(boxAt(r.x, r.z, r.yaw), boxAt(nx, nz, r.yaw), near, TOUCH * 0.9)) [r.x, r.z] = [nx, nz];
     }
 
     ctx.claimFoes(
       'route-raid',
-      () => (bag.raider ? [{ id: RAIDER_ID, x: bag.raider.x, z: bag.raider.z, heading: ((((bag.raider.yaw * 180) / Math.PI + 180) % 360) + 360) % 360, r: 1.2, long: LONG, beam: BEAM, hits: ROUTE_RAID.hits, taken: bag.raider.taken, afloat: true }] : []),
+      () => (bag.raider ? [{ id: RAIDER_ID, x: bag.raider.x, z: bag.raider.z, heading: headingOfYaw(bag.raider.yaw), r: 1.2, long: LONG, beam: BEAM, hits: ROUTE_RAID.hits, taken: bag.raider.taken, afloat: true }] : []),
       () => {
         const r = bag.raider;
         if (!r) return;
@@ -268,10 +277,7 @@ export default defineRules<RouteRaidBag, RouteRaid>({
             ctx.emit('changed', null);
           }
         } else if (r.phase === 'alongside' && t) {
-          const x = t.x + Math.cos(t.yaw) * r.side * 1.95, z = t.z - Math.sin(t.yaw) * r.side * 1.95, k = Math.min(1, dt * 1.4);
-          r.x += (x - r.x) * k;
-          r.z += (z - r.z) * k;
-          r.yaw += angle(t.yaw - r.yaw) * k;
+          holdTo(r, t, dt);
           if (r.t >= ROUTE_RAID.alongside) {
             r.laden = true;
             ctx.realm.rob(r.ship);

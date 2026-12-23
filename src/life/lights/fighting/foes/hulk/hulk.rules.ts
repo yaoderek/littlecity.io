@@ -14,6 +14,7 @@
 import { key } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { atHelmOf, herOf } from '@/empire/lights/fighting/foes';
+import { hullsNear, hullsOf, mayLie, shoved } from '@/empire/lights/fighting/hulls';
 import { defineRules } from '@/empire/lights/shared/content';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 
@@ -220,10 +221,19 @@ export default defineRules<HulkBag, Hulk>({
           const solid = solidOfSea(sea);
           const box = (x: number, z: number) => ({ x, z, heading: bag.heading, long: HULK_LONG, beam: HULK_BEAM });
           const at = bag.at;
+          // (Sea 37) And off every hull on the water: she turns along one as along a shore.
+          const near = hullsNear(hullsOf(ctx), `foe:${id()}`, box(at.x, at.z), 2);
+          // (Run against by her: shoved off, slowly dying away.)
+          const push = shoved(ctx, `foe:${id()}`, dt);
+          if (push) {
+            const [x, z] = [at.x + push.x, at.z + push.z];
+            if (hullMay(solid, box(x, z), box(at.x, at.z)) && mayLie(box(at.x, at.z), box(x, z), near)) bag.at = { x, z };
+            return true;
+          }
           for (const off of HULK.along) {
             const way = bag.way + off;
             const x = at.x + Math.cos(way) * HULK.drift * dt, z = at.z + Math.sin(way) * HULK.drift * dt;
-            if (!sea(Math.floor(x + Math.cos(way) * ahead), Math.floor(z + Math.sin(way) * ahead)) || !hullMay(solid, box(x, z), box(at.x, at.z))) continue;
+            if (!sea(Math.floor(x + Math.cos(way) * ahead), Math.floor(z + Math.sin(way) * ahead)) || !hullMay(solid, box(x, z), box(at.x, at.z)) || !mayLie(box(at.x, at.z), box(x, z), near)) continue;
             [bag.at, bag.way] = [{ x, z }, way];
             break;
           }

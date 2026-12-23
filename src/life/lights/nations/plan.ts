@@ -9,6 +9,9 @@
 //             abreast as the raid's fleet comes out of the mist, so the hand-over does not show
 
 import type { Nation } from '@/empire/lights-api';
+import { Keeper, type Lane } from '@/empire/voyage/keepoff';
+import type { HullBox } from '@/empire/voyage/sailing';
+import { LONGSHIP } from '@/parts/raid/longship';
 
 /** What the fort and harbour show now. */
 export interface HarbourShow {
@@ -106,6 +109,10 @@ export function smooth(pts: readonly Pt[], times = 2): Pt[] {
   return p;
 }
 
+/** (Sea 37) Held this near her way's end (columns) for this long (seconds), she lies to where she is. */
+const LIE_TO = 10, LIE_FOR = 6;
+const headingOfYaw = (yaw: number): number => ((((yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
+
 /** How far apart the raid's fleet comes out of the mist (src/life/lights/raid/raid.system.ts FLEET_GAP). */
 export const ABREAST = 5;
 
@@ -121,7 +128,8 @@ export function abreast(k: number): number {
  * the mouth to the hand-over), drawing abreast of the others once well out (`opening` says how far they may
  * spread at a point: 0 in the narrows, 1 in open sea). The lead lies to at the way's end and the others come up
  * level with her, as the raid's fleet comes out of the mist. Turned back (`goHome`), they sail home the same way
- * to their berths.
+ * to their berths. (Sea 37) Given `hulls`, each keeps off every other hull on the water by the Keeper every ship on a
+ * lane has, round it or waiting for it, and comes up to the others later.
  */
 export class Voyage {
   /** Seconds since she was told to sail. */
@@ -131,6 +139,9 @@ export class Voyage {
   /** Sailing home to their berths. */
   home = false;
   private readonly full: Way[];
+  /** (Sea 37) Every hull on the water but ship `k`'s own (null: she keeps off none). */
+  hulls: ((k: number) => readonly HullBox[]) | null = null;
+  private readonly kept: (Keeper | undefined)[] = [];
   constructor(
     readonly way: Way,
     readonly exits: readonly Way[],
@@ -147,7 +158,7 @@ export class Voyage {
 
   /** Every one lies at the way's end. */
   get arrived(): boolean {
-    return !this.home && this.full.every((f, k) => this.d[k]! >= f.length - 1e-6);
+    return !this.home && this.full.every((f, k) => this.d[k]! >= f.length - 1e-6 || (this.d[k]! > f.length - LIE_TO && (this.kept[k]?.waited ?? 0) > LIE_FOR));
   }
 
   /** Every one is back at her berth. */
@@ -163,6 +174,7 @@ export class Voyage {
 
   goHome(): void {
     this.home = true;
+    this.kept.length = 0;
   }
 
   step(dt: number): void {
@@ -172,12 +184,23 @@ export class Voyage {
       const e = this.exits[k]!.length, L = this.full[k]!.length;
       if (this.home) {
         const v = this.d[k]! > e ? this.speed : row;
-        this.d[k] = Math.max(0, this.d[k]! - v * dt);
+        this.d[k] = this.sail(k, Math.max(0, this.d[k]! - v * dt), dt);
       } else if (this.t >= k * delay) {
         const v = this.d[k]! < e ? row : this.speed;
-        this.d[k] = Math.min(L, this.d[k]! + v * dt);
+        this.d[k] = this.sail(k, Math.min(L, this.d[k]! + v * dt), dt);
       }
     }
+  }
+
+  /** (Sea 37) How far along ship `k` comes toward `want`, round whatever hull is in her way. */
+  private sail(k: number, want: number, dt: number): number {
+    if (!this.hulls) return want;
+    const lane: Lane = (s) => {
+      const p = this.lies(k, s);
+      return { x: p.x, z: p.z, heading: headingOfYaw(p.yaw) };
+    };
+    const at = (this.kept[k] ??= new Keeper(LONGSHIP.bow - LONGSHIP.stern, 2 * LONGSHIP.halfBeam, lane, this.d[k]!));
+    return at.step(lane, this.full[k]!.length, want, dt, this.hulls(k), null, 2).s;
   }
 
   /**
@@ -185,7 +208,13 @@ export class Voyage {
    * her exit, not yet lying to at the end) or rowing; at her berth before she casts off and once she is back.
    */
   ship(k: number): { x: number; z: number; yaw: number; under: boolean; rowing: boolean } {
-    const d = this.d[k]!;
+    const at = this.lies(k, this.d[k]!), kept = this.kept[k];
+    // (Where the Keeper has her: off her way, round a hull.)
+    return kept ? { ...at, x: kept.x, z: kept.z, yaw: ((kept.heading - 180) * Math.PI) / 180 } : at;
+  }
+
+  /** Ship `k`'s place and heading `d` along her own way. */
+  private lies(k: number, d: number): { x: number; z: number; yaw: number; under: boolean; rowing: boolean } {
     const e = this.exits[k]!.length, full = this.full[k]!;
     const p0 = full.at(d);
     // The heading over a few columns either side (a way's corners would swing a ship abreast across it).

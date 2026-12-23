@@ -41,15 +41,17 @@ export interface Swimmer {
   yaw: number;
   v: number;
 }
-/** Swum toward a point at `v` columns a second, turning at most `turns` radians a second, never on land. */
-export function swim(ctx: Ctx, f: Swimmer, tx: number, tz: number, v: number, turns: number, dt: number): void {
+/** Swum toward a point at `v` columns a second, turning at most `turns` radians a second, never on land; `may`: nor where this says no. */
+export function swim(ctx: Ctx, f: Swimmer, tx: number, tz: number, v: number, turns: number, dt: number, may?: (x: number, z: number, yaw: number) => boolean): void {
   const most = turns * dt;
   f.yaw = wrap(f.yaw + Math.max(-most, Math.min(most, wrap(Math.atan2(tx - f.x, tz - f.z) - f.yaw))));
   f.v = toward(f.v, v, 3.5, dt);
   for (const off of [0, 0.6, -0.6, 1.4, -1.4, 2.4, -2.4]) {
     const a = f.yaw + off, nx = f.x + Math.sin(a) * f.v * dt, nz = f.z + Math.cos(a) * f.v * dt;
     if (!wet(ctx, nx + Math.sin(a), nz + Math.cos(a), 0)) continue;
-    if (off) f.yaw = wrap(f.yaw + Math.sign(off) * Math.min(Math.abs(off), most * 2));
+    const yaw = off ? wrap(f.yaw + Math.sign(off) * Math.min(Math.abs(off), most * 2)) : f.yaw;
+    if (may && !may(nx, nz, yaw)) continue;
+    f.yaw = yaw;
     [f.x, f.z] = [nx, nz];
     return;
   }

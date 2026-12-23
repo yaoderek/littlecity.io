@@ -23,7 +23,7 @@
 //     above the mist (./horizon.ts): the glow of home's fire and of every lit light within far sight. (The
 //     lighthouses themselves stand over it as they are: ../lighthouses/towers.show.ts, render/mist.ts.)
 
-import { bigShipsOf, tellHers } from '@/life/ships/news';
+import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
 import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
@@ -34,6 +34,9 @@ import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
+import { fleetHulls } from '@/life/lights/nations/show';
+import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
+import { raidsOf } from '@/life/raid/raids';
 import { joltShip } from '@/life/lights/fighting/blast/hit';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
@@ -259,8 +262,21 @@ export function startSea(host: SeaHost): Sea {
       const mid = (s.stern + s.bow) / 2;
       out.push({ what: `caller:${i}`, x: s.x + Math.sin(s.yaw) * mid, z: s.z + Math.cos(s.yaw) * mid, heading: (s.yaw * 180) / Math.PI - 180, long: s.bow - s.stern, beam: 2 * s.halfBeam });
     });
+    // (Sea 37) The raiders' own boats: a raid's on its way in or out, an assault's from its harbour.
+    out.push(...raidHulls(raidsOf(view.stage).list), ...fleetHulls(view.stage));
     return out;
   };
+  /** (Sea 37) Every hull on the water and the small boats too: what a raider keeps off. */
+  const crowd = (): Afloat[] => {
+    const out = [...(afloatNow?.afloat() ?? hullsAfloat())];
+    for (const [id, f] of floatsOf(view.stage)) {
+      const mid = (f.stern + f.bow) / 2;
+      out.push({ what: `float:${id}`, x: f.x + Math.sin(f.yaw) * mid, z: f.z + Math.cos(f.yaw) * mid, heading: (f.yaw * 180) / Math.PI - 180, long: f.bow - f.stern, beam: 2 * f.halfBeam });
+    }
+    return out;
+  };
+  contentOf(empire, duel)?.hulls(crowd);
+  raidsOf(view.stage).keep = seaKeep(crowd);
   // (Sea 37) And they keep off hers: small boats stand aside, callers slow, and none comes in to a berth she lies at.
   tellHers(view.stage, () =>
     (afloatNow?.afloat() ?? hullsAfloat())
@@ -1916,6 +1932,8 @@ export function startSea(host: SeaHost): Sea {
       offMoored();
       offTouch();
       tellHers(view.stage, null);
+      contentOf(empire, duel)?.hulls(null);
+      raidsOf(view.stage).keep = null;
       offJob();
       if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       useSea(view.stage, null);
