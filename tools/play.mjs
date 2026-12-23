@@ -910,6 +910,10 @@ function report(name, r, note, got, trace, cpu) {
   const levels = [];
   for (const f of fr) if (levels.at(-1)?.[1] !== f.level || levels.at(-1)?.[2] !== f.every) levels.push([((f.at - fr[0].at) / 1000).toFixed(1), f.level, f.every]);
   console.log(`  sharpness level: ${levels.map(([t, l, e]) => `${l}${e ? ` every ${e}` : ''} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
+  // (The longest single turn each part and each of life's systems took, over 5 ms, and how many of its turns were.)
+  const most = {};
+  for (const f of fr) for (const o of [f.parts, f.sys]) for (const [k, v] of Object.entries(o ?? {})) if (v > 5) most[k] = [Math.max(most[k]?.[0] ?? 0, v), (most[k]?.[1] ?? 0) + 1];
+  console.log(`  longest turns: ${Object.entries(most).sort((x, y) => y[1][0] - x[1][0]).slice(0, 16).map(([k, [v, n]]) => `${k} ${v.toFixed(0)} (${n})`).join(', ')}`);
   // (A frame is late for the one before it, whose work held it up: that one's work first, then its own.)
   const held = (f) => (f ? `js ${f1(f.js)}: ${top(f.parts, 5)} | ${top(f.sys, 4)}` : '');
   for (const [i, f] of [...fr.entries()].sort((a, b) => b[1].gap - a[1].gap).slice(0, Number(flags.worst ?? 8))) console.log(`    ${f1(f.gap)} ms at ${((f.at - fr[0].at) / 1000).toFixed(1)} s (${phase(f.at)}), after ${held(fr[i - 1])}; itself ${held(f)}`);
