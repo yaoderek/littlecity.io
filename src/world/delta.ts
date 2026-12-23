@@ -6,10 +6,12 @@
 //
 // The notes name every piece that may differ, never fewer; some named may be as they were (a reader compares). No note
 // (a dab of land, a world loaded or grown) means nobody knows, and the reader goes through it all as before. The world
-// before is held weakly: a note keeps no old world alive.
+// before is held weakly: a note keeps no old world alive past the job that made it. While a world is being made, a job
+// may be thousands of edits, each a copy of all its maps: nothing is noted then (./over.ts `layered`), and nobody asks.
 
 import type { CellKey, EdgeKey } from '@/core/grid';
 import type { World } from '@/core/world';
+import { layered } from './over';
 
 /** What may differ between two worlds: cells whose block or floor, and edges whose piece, may not be the same. */
 export interface WorldDelta {
@@ -24,7 +26,7 @@ const notes = new WeakMap<World, { cells: readonly CellKey[]; edges: readonly Ed
 const MOST = 32;
 
 export function noteEdit(was: World, next: World, cells: readonly CellKey[], edges: readonly EdgeKey[]): void {
-  if (was !== next) notes.set(next, { cells, edges, was: new WeakRef(was) });
+  if (was !== next && layered()) notes.set(next, { cells, edges, was: new WeakRef(was) });
 }
 
 /** From `later` back to `earlier`, edit by edit. */

@@ -89,5 +89,7 @@ test.each([false, true])('edit by edit, undone, in runs and damaged: as when the
     if (i % 15 === 0) poured(quick.shape!);
   }
   poured(quick.shape!);
-  expect(known).toBeGreaterThan(60);
+  // (Nothing is noted while edits are not laid over: src/world/delta.ts.)
+  if (over) expect(known).toBeGreaterThan(60);
+  else expect(known).toBe(0);
 });
