@@ -39,10 +39,8 @@ import bread from '@/life/lights/home/bread/bread.lines';
 import type { BreadPart } from './bread-plan';
 import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
+import { item } from './item';
 
-const item = (id: string): { ui: string } => ({ ui: `.lc-item[data-item="${id}"]` });
-const BUILD: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' };
-const NATURE: { ui: string } = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"][data-drawer="nature"]' };
 const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
@@ -88,7 +86,7 @@ export const breadPast = (f: Facts, part: BreadPart): boolean => {
   return now === null || ['field', 'mill', 'bakery'].indexOf(now!) > ['field', 'mill', 'bakery'].indexOf(part);
 };
 /** (Slice 04e) One part's step: its note till the piece is in hand, then where it goes (or the Blocks it is short). */
-function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | 'house', ask: 'bread.field' | 'bread.mill' | 'bread.bakery', put: 'bread.field-put' | 'bread.mill-put' | 'bread.bakery-put', drawer: { ui: string }): Step {
+function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | 'house', ask: 'bread.field' | 'bread.mill' | 'bread.bakery', put: 'bread.field-put' | 'bread.mill-put' | 'bread.bakery-put'): Step {
   return {
     id,
     chapter: 3,
@@ -99,7 +97,7 @@ function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | '
     text: (f) => (f.inHand !== piece ? bread.line(ask) : (f.bread?.short ?? 0) > 0 ? halfLines.line('half.blocks', { n: f.bread!.short }) : bread.line(put)),
     // (The part's squares pale on the ground at once; its piece, or its drawer's tab, ringed with the hand till in hand.)
     point: (f) => (f.inHand === piece && (f.bread?.short ?? 0) > 0 ? BLOCKS : [{ world: 'bread' }]),
-    look: (f) => (f.inHand === piece ? null : { ui: `${item(piece).ui}, ${drawer.ui}` }),
+    look: (f) => (f.inHand === piece ? null : item(piece)),
   };
 }
 
@@ -145,7 +143,7 @@ export const HALF_HOUR: readonly Step[] = [
     done: twoHouses,
     text: (f) => start.line(f.inHand === 'house' ? 'start.house-2' : 'start.house-2-pick'),
     // (Both squares: beside the first, and its top.)
-    point: (f) => (f.inHand === 'house' ? [{ world: 'second' }] : [item('house'), BUILD]),
+    point: (f) => (f.inHand === 'house' ? [{ world: 'second' }] : [item('house')]),
   },
   {
     id: 'almanac',
@@ -178,7 +176,7 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => f.chapter >= 2 && !!f.stall && f.stall.built === 0 && mendAsked(f) && !f.boat.repaired,
     done: stallUp,
     text: (f) => start.line(f.inHand === 'stall' ? 'start.stall-put' : 'start.stall'),
-    point: (f) => (f.inHand === 'stall' ? [] : [item('stall'), BUILD]),
+    point: (f) => (f.inHand === 'stall' ? [] : [item('stall')]),
   },
   {
     // An orchard: its plot pencilled on the ground beside her houses (./index.ts pencils it as this note comes up),
@@ -195,7 +193,7 @@ export const HALF_HOUR: readonly Step[] = [
     text: (f) => orchardLines.line(f.inHand === 'tree' && f.plot === 'orchard' ? 'orchard.plant' : 'orchard.how'),
     // (The plot's next square pale on the ground and pointed at; the Tree, or the Nature drawer's tab, ringed till in hand.)
     point: () => [{ world: 'plot' }],
-    look: (f) => (f.inHand === 'tree' ? null : { ui: `${item('tree').ui}, ${NATURE.ui}` }),
+    look: (f) => (f.inHand === 'tree' ? null : item('tree')),
   },
   {
     // (Slice 04c) Derek, 2026-12-15: "After building the orchard, the next note should be: build the [buildings] in
@@ -213,9 +211,9 @@ export const HALF_HOUR: readonly Step[] = [
   },
   // (Slice 04e) Derek, 2026-12-16: "Add the windmill and farm mechanics … the same progression mechanics as the early game
   // everywhere", one plain step at a time: the field, the Windmill, the bakery; then, once, that bread sells.
-  breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put', NATURE),
-  breadStep('bread-mill', 'mill', 'windmill', 'bread.mill', 'bread.mill-put', BUILD),
-  breadStep('bread-bakery', 'bakery', 'house', 'bread.bakery', 'bread.bakery-put', BUILD),
+  breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put'),
+  breadStep('bread-mill', 'mill', 'windmill', 'bread.mill', 'bread.mill-put'),
+  breadStep('bread-bakery', 'bakery', 'house', 'bread.bakery', 'bread.bakery-put'),
   {
     id: 'bread-sold',
     chapter: 3,

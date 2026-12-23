@@ -20,7 +20,8 @@ export type LandId = 'raise' | 'dig' | 'level';
 /** (Home 18) Empire's block works, each laid whole by one click (./lights/works/stamp.ts). */
 export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
 export type ItemId = PieceId | ToolId | LandId | WorkItemId;
-export type DrawerId = 'build' | 'ground' | 'nature' | 'tools' | 'mischief';
+/** `buildings`: Empire only (Home 20): whole things bought with gold. There `build` is named Blocks and holds the Ground pieces too. */
+export type DrawerId = 'build' | 'buildings' | 'ground' | 'nature' | 'tools' | 'mischief';
 
 export const TOOL_IDS: readonly ToolId[] = ['change', 'paint', 'erase'];
 export const MISCHIEF_TOOL_IDS: readonly MischiefToolId[] = ['torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'];
@@ -44,7 +45,7 @@ export interface TrayItem {
  */
 export const EMPIRE_TOOL_IDS: readonly MischiefToolId[] = ['hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke'];
 
-/** Empire: the special pieces bought with gold, in one group at the end of the Build drawer, in the order they arrive (art-1 fix 8). */
+/** Empire: the special pieces bought with gold, in the Buildings drawer (Home 20), in the order they arrive (the block works after the Stall). */
 export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument'] as PieceId[];
 /** (Slice 03b) Empire's tray has no Flag: it is deleted from the game. The kind stays for towns' scenery. */
 const NOT_ON_EMPIRE_TRAY: ReadonlySet<string> = new Set(['flag']);
@@ -52,9 +53,12 @@ const NOT_ON_EMPIRE_TRAY: ReadonlySet<string> = new Set(['flag']);
 const pieceInfo = (empire = false): Partial<Record<PieceId, { label: string; hint: string; drawer: DrawerId; order: number }>> => {
   const info = freeInfo(empire);
   if (!empire) return info;
+  // (Home 20) Derek: "the layout of the menus in the bottom to be like blocks, buildings and nature". What is laid square
+  // by square is a Block, the ground's pieces after the walls'; what is bought whole is a Building.
+  for (const was of Object.values(info)) if (was.drawer === 'ground') Object.assign(was, { drawer: 'build', order: 50 + was.order });
   EMPIRE_SPECIALS.forEach((id, i) => {
     const was = info[id];
-    if (was) info[id] = { ...was, drawer: 'build', order: 100 + i };
+    if (was) info[id] = { ...was, drawer: 'buildings', order: 100 + i };
   });
   return info;
 };
@@ -118,8 +122,8 @@ const workInfo = (): Record<WorkItemId, { label: string; hint: string }> => ({
   factory: { label: t('Factory'), hint: t('Factory') },
 });
 
-export const drawerLabels = (): Record<DrawerId, string> => ({ build: t('Build'), ground: t('Ground'), nature: t('Nature'), tools: t('Tools'), mischief: t('Mischief') });
-export const DRAWER_IDS: readonly DrawerId[] = ['build', 'ground', 'nature', 'tools', 'mischief'];
+export const drawerLabels = (): Record<DrawerId, string> => ({ build: t('Build'), buildings: t('Buildings'), ground: t('Ground'), nature: t('Nature'), tools: t('Tools'), mischief: t('Mischief') });
+export const DRAWER_IDS: readonly DrawerId[] = ['build', 'buildings', 'ground', 'nature', 'tools', 'mischief'];
 
 const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -157,7 +161,7 @@ export function trayItem(id: ItemId, empire = false): TrayItem {
   if (empire && (EMPIRE_TOOL_IDS as readonly string[]).includes(id)) return { id, drawer: 'tools', ...toolInfo()[id as ToolId], ...(id === 'nuke' ? { label: t('Big One'), hint: t('The Big One: a mushroom cloud and a crater') } : {}) };
   if (isToolId(id)) return { id, drawer: isMischiefTool(id) ? 'mischief' : 'tools', ...toolInfo()[id] };
   if (isLandTool(id)) return { id, drawer: 'nature', ...landInfo()[id], ...(id === 'raise' ? { group: 'land' as const } : {}) };
-  if (isWorkItem(id)) return { id, drawer: 'build', ...workInfo()[id] };
+  if (isWorkItem(id)) return { id, drawer: 'buildings', ...workInfo()[id] };
   const info = pieceInfo(empire)[id];
   return { id, label: info?.label ?? titleCase(id), hint: info?.hint ?? titleCase(id), drawer: info?.drawer ?? 'build' };
 }
@@ -173,15 +177,15 @@ export function drawerItems(drawer: DrawerId, empire = false): TrayItem[] {
 
 function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
   const info = pieceInfo(empire);
-  const works = empire && drawer === 'build' ? WORK_IDS.map((id) => trayItem(id, true)) : [];
+  const works = empire && drawer === 'buildings' ? WORK_IDS.map((id) => trayItem(id, true)) : [];
   const list = allPieceIds(empire)
     .filter((id) => !empire || !NOT_ON_EMPIRE_TRAY.has(id))
     .map((id, index) => ({ item: trayItem(id, empire), order: info[id]?.order ?? 100 + index }))
     .filter(({ item }) => item.drawer === drawer)
     .sort((a, b) => a.order - b.order)
     .map(({ item }) => item);
-  // (Home 18) The works at the head of what is bought, before the special pieces.
-  const at = list.findIndex((i) => (EMPIRE_SPECIALS as readonly string[]).includes(i.id));
+  // (Home 18) The works after the Stall, the first building there is, and before the other special pieces.
+  const at = list.findIndex((i) => i.id === 'stall') + 1;
   return works.length ? [...list.slice(0, at), ...works, ...list.slice(at)] : list;
 }
 

@@ -10,6 +10,7 @@
 // Steps marked `goal` move the chapter's goal on: The town asks leads with the first of them that is wanted
 // (`firstThing`), taught or not, so that card always answers "what now?".
 
+import { item } from './item';
 import { num, t } from '@/i18n';
 import townStep from '@/life/lights/towns/town-step.lines';
 import type { NextLight } from './next-light';
@@ -168,7 +169,6 @@ export interface Step {
   card?(f: Facts): string;
 }
 
-const item = (id: string): Target => ({ ui: `.lc-item[data-item="${id}"]` });
 /** Chapter 2 still wants people (its goal's twelve: no longer asked, Slice 04; kept for the logbook's old callers). */
 export const peopleShort = (f: Facts): boolean => f.people < PEOPLE_2;
 /**
@@ -261,7 +261,7 @@ export const STEPS: readonly Step[] = [
     // (Neighbours 09) Done once a Cannon stands: it stayed the first line of the Missions till the chapter ended.
     done: (f) => (f.cannons ?? 0) > 0,
     text: () => t('Raiders will come out of the mist. Set a Cannon by the shore.'),
-    look: { ui: '.lc-item[data-item="cannon"]' },
+    look: item('cannon'),
   },
 
   {

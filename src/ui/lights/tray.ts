@@ -1,5 +1,5 @@
 // The tray in Empire (design 7.1, 13): one Blocks count, shown once at the tray's start; ground and greenery
-// free; the special pieces of this chapter together at the end of the Build drawer after a pencilled divider,
+// free; the tabs Blocks, Buildings, Nature and Tools (Home 20); the special pieces of this chapter in Buildings,
 // in the order they arrive, each with its price in gold under its picture where the name would be (in ink,
 // or dimmed with the price in the refusal colour when it cannot be bought; art-1 fix 8); the Mischief drawer
 // gone. Tapping the Blocks count opens a small tag to buy more with gold. Owner: Interface.
@@ -53,8 +53,8 @@ export interface LightsTray extends TrayOptions {
   attach(trayEl: HTMLElement): void;
   /** The most buttons any drawer shows now (the tray is as wide as its fullest drawer). */
   slots(): number;
-  /** The pencilled gap before the first special piece, px (ui.css `.lc-group-after`): the row is that much wider. */
-  specialsGap(): number;
+  /** (Home 20) What the Buildings drawer holds now. */
+  buildings(): readonly ItemId[];
   /** True once after the chapter's specials changed (the caller draws the tray again). */
   specialsChanged(): boolean;
   /** What is on it (tests, the console). */
@@ -208,7 +208,6 @@ export function createLightsTray(
     button.classList.add('lc-priced');
     button.classList.toggle('lc-price-short', short);
   };
-  /** The first special piece on the tray now: the divider goes before it. */
   /**
    * (Home 04.) On the tray now: before gold is known (the rules' idea), no piece that costs gold is there
    * (the first Stall, which costs Blocks then, is).
@@ -226,11 +225,11 @@ export function createLightsTray(
     const offer = e.specials().find((s) => s.piece === id);
     return e.knows('buying') || e.chapter >= 3 || (!!offer && (offer.held > 0 || e.gold >= offer.price));
   };
-  const firstSpecial = (): ItemId | null => [...WORK_IDS, ...EMPIRE_SPECIALS].find((id) => listed(id)) ?? null;
+  const buildings = (): ItemId[] => [...WORK_IDS, ...EMPIRE_SPECIALS].filter((id) => listed(id));
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
-  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${[...WORK_IDS, ...EMPIRE_SPECIALS].filter((id) => listed(id)).join(',')}|${kindsNow(empire()).join(',')}`;
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${buildings().join(',')}|${kindsNow(empire()).join(',')}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;
@@ -270,9 +269,8 @@ export function createLightsTray(
           },
           { capture: true },
         );
-      if (id === firstSpecial()) button.classList.add('lc-group-after', 'lc-specials-start');
     },
-    drawerLabel: (_id: DrawerId) => null,
+    drawerLabel: (id: DrawerId) => (id === 'build' ? t('Blocks') : null),
     attach(t0) {
       trayEl = t0;
       t0.querySelector('.lc-tray-card')?.prepend(side);
@@ -331,7 +329,7 @@ export function createLightsTray(
       const shows = (id: ItemId): boolean => listed(id);
       return Math.max(1, ...DRAWER_IDS.map((d) => drawerItems(d, true).filter((i) => shows(i.id)).length));
     },
-    specialsGap: () => (firstSpecial() ? 9 : 0),
+    buildings,
     specialsChanged() {
       const k = keyNow();
       if (k === specialsKey) return false;
