@@ -14,7 +14,7 @@
 //
 // Supports are never blocks and own no sockets.
 
-import { CELL_H, chunkOf, columnIndex, DIR4, E, inColumnBounds, key, keyX, keyY, keyZ, S, SEA_Y, type Chunk } from '@/core/grid';
+import { CELL_H, chunkOf, columnIndex, columnKey, DIR4, E, inColumnBounds, key, keyX, keyY, keyZ, S, SEA_Y, type Chunk } from '@/core/grid';
 import { KINDS, type Kind } from '@/core/kinds';
 import { compose, rotationY, translation } from '@/core/mat4';
 import { hashCombine, hashString, rand } from '@/core/rand';
@@ -38,14 +38,14 @@ function supportsIn(chunk: Chunk, plan: ShapePlan): Support[] {
     index = new Map();
     for (const s of plan.supports) {
       const c = chunkOf(keyX(s.carries), keyZ(s.carries));
-      const k = c.cx * 64 + c.cz;
+      const k = columnKey(c.cx, c.cz);
       const list = index.get(k);
       if (list) list.push(s);
       else index.set(k, [s]);
     }
     byChunk.set(plan, index);
   }
-  return index.get(chunk.cx * 64 + chunk.cz) ?? [];
+  return index.get(columnKey(chunk.cx, chunk.cz)) ?? [];
 }
 
 /** Timber for what is built of timber, stone for the rest. */

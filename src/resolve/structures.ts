@@ -29,6 +29,7 @@
 import {
   above,
   columnIndex,
+  columnKey,
   E,
   edgeCells,
   keyX,
@@ -206,7 +207,7 @@ export function buildStructures(w: World, t: Terrain, kinds: ReadonlyMap<CellKey
   }
   // Edge pieces: with each other at shared corners, and with cell pieces of their kind on either side.
   const corners = new Map<number, number[]>();
-  const cornerKey = (x: number, z: number, y: number, kind: string): number => ((y * 64 + z) * 64 + x) * 2 + (kind === 'wall' ? 1 : 0);
+  const cornerKey = (x: number, z: number, y: number, kind: string): number => (y * 2 ** 24 + columnKey(x, z)) * 2 + (kind === 'wall' ? 1 : 0);
   for (let j = 0; j < edges.length; j++) {
     const e = edges[j]!;
     const kind = w.edges.get(e)!;

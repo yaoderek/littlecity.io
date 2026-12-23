@@ -21,7 +21,7 @@
 // Reads only what the structure hash covers: its cells, their side and upper
 // neighbours, the terrain round them, and its features.
 
-import { above, CELL_H, columnIndex, inColumnBounds, key, keyX, keyZ, neighbor, SEA_Y, type CellKey, type Dir4 } from '@/core/grid';
+import { above, CELL_H, columnIndex, columnKey, columnKeyX, columnKeyZ, inColumnBounds, key, keyX, keyZ, neighbor, SEA_Y, type CellKey, type Dir4 } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { defineGenerator, placeFeatures } from '@/gen/api';
@@ -227,10 +227,10 @@ interface Stilt {
   proud: boolean;
 }
 
-/** Stilts by grid vertex (vx + vz × 64): corners of the deck and every second vertex along its open edges. */
+/** Stilts by grid vertex (columnKey): corners of the deck and every second vertex along its open edges. */
 function stiltsOf(s: Structure, plan: ShapePlan, cells: Map<CellKey, DockCell>): Map<number, Stilt> {
   const out = new Map<number, Stilt>();
-  let bx = 99, bz = 99;
+  let bx = Infinity, bz = Infinity;
   for (const c of cells.values()) {
     bx = Math.min(bx, c.x);
     bz = Math.min(bz, c.z);
@@ -240,7 +240,7 @@ function stiltsOf(s: Structure, plan: ShapePlan, cells: Map<CellKey, DockCell>):
   const seen = new Set<number>();
   for (const c of cells.values()) {
     for (const [vx, vz] of [[c.x, c.z], [c.x + 1, c.z], [c.x, c.z + 1], [c.x + 1, c.z + 1]] as const) {
-      const k = vx + vz * 64;
+      const k = columnKey(vx, vz);
       if (seen.has(k)) continue;
       seen.add(k);
       // The four cells round the vertex: NW, NE, SW, SE.
@@ -356,7 +356,9 @@ export function drawDock(b: MeshBuilder, s: Structure, plan: ShapePlan): void {
   const foot = SEA_Y - 0.3;
   b.with({ color: colors.pile, pattern: PATTERN.bark, ink: 'piles' }, () => {
     for (const [k, st] of stilts) {
-      const r = (...p: (number | string)[]): number => rand(s.seed, 'stilt', k, ...p);
+      // (Its dice as they always were, cast on the number it had: x + z * 64.)
+      const dice = columnKeyX(k) + columnKeyZ(k) * 64;
+      const r = (...p: (number | string)[]): number => rand(s.seed, 'stilt', dice, ...p);
       const lean = st.proud ? 0.3 : 1;
       const fx = st.x + (r('lx') - 0.5) * 2 * DOCK.stiltLean * lean, fz = st.z + (r('lz') - 0.5) * 2 * DOCK.stiltLean * lean;
       const radius = DOCK.stiltRadius * (0.92 + r('r') * 0.16);
@@ -379,12 +381,12 @@ export function drawDock(b: MeshBuilder, s: Structure, plan: ShapePlan): void {
         tube(b, [[from.x, yHigh, from.z], [from.x + (dx / dist) * run, yLow, from.z + (dz / dist) * run]], DOCK.brace, { seg: 4 });
       };
       for (const [k, st] of stilts) {
-        const vx = k % 64, vz = (k / 64) | 0;
+        const vx = columnKeyX(k), vz = columnKeyZ(k);
         for (const alongX of [true, false]) {
           const side = openEdge(cells, vx, vz, alongX);
           if (side === null) continue;
           for (let step = 1; step <= 2; step++) {
-            const far = stilts.get(alongX ? k + step : k + step * 64);
+            const far = stilts.get(alongX ? columnKey(vx + step, vz) : columnKey(vx, vz + step));
             if (far) {
               strut(st, far);
               strut(far, st);

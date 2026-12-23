@@ -14,7 +14,7 @@
 // (Foam at the shore and the drifting stroke lines are drawn by the sea's
 // own pattern.)
 
-import { columnIndex, DIR4_NAMES, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
+import { columnIndex, columnKey, DIR4_NAMES, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineRule, type Candidate } from '@/resolve/engine/api';
 import type { Facts } from '@/resolve/facts/api';
@@ -41,7 +41,7 @@ function dockPosts(f: Facts): [CellKey, CellPos][] {
   const seen = new Set<number>();
   for (const s of f.structures.values()) {
     if (s.kind !== 'dock') continue;
-    let bx = 99, bz = 99;
+    let bx = Infinity, bz = Infinity;
     for (const c of s.cells) {
       bx = Math.min(bx, keyX(c));
       bz = Math.min(bz, keyZ(c));
@@ -50,7 +50,7 @@ function dockPosts(f: Facts): [CellKey, CellPos][] {
       if (keyY(c) !== 0) continue;
       const x = keyX(c), z = keyZ(c);
       for (const [vx, vz] of [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]] as const) {
-        const k = vx + vz * 64;
+        const k = columnKey(vx, vz);
         if (seen.has(k)) continue;
         seen.add(k);
         // The four columns round the vertex: NW, NE, SW, SE.

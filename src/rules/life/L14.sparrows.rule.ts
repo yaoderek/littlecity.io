@@ -9,7 +9,7 @@
 // sparrows near it; spaced by their place in the street's list, every
 // sparrow past the change moved over a cell at once.
 
-import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { columnKey, keyX, keyZ, type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import { streets } from '@/resolve/facts/streets.fact';
@@ -31,7 +31,7 @@ export default defineRule<undefined>({
       // Each tile's best-drawn cell, then the street's best-drawn tiles; any cell at all if it runs short.
       const best = new Map<number, CellKey>();
       for (const c of st.cells) {
-        const t = Math.floor(keyX(c) / TILE) * 64 + Math.floor(keyZ(c) / TILE);
+        const t = columnKey(Math.floor(keyX(c) / TILE), Math.floor(keyZ(c) / TILE));
         const had = best.get(t);
         if (had === undefined || draw(c) < draw(had)) best.set(t, c);
       }

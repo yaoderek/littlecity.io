@@ -126,6 +126,16 @@ export function inColumnBounds(x: number, z: number): boolean {
 export function columnIndex(x: number, z: number): number {
   return x + z * SIZE_X;
 }
+/**
+ * A column's (or a grid corner's) own number for a set or a map, on every map and a step beyond its edges: what
+ * numbered them x + z * 64 ran columns together on the Empire's chart, and read them back somewhere else.
+ */
+export function columnKey(x: number, z: number): number {
+  return x + z * COLUMN_KEYS;
+}
+export const columnKeyX = (k: number): number => k % COLUMN_KEYS;
+export const columnKeyZ = (k: number): number => Math.floor(k / COLUMN_KEYS);
+const COLUMN_KEYS = 4096;
 
 /** 0 N (−z), 1 E (+x), 2 S (+z), 3 W (−x). Quarter turns clockwise seen from above. */
 export type Dir4 = 0 | 1 | 2 | 3;

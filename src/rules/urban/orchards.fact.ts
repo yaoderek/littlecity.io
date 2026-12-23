@@ -17,7 +17,7 @@
 // `cells`: the ground cells of the orchard's bounding box (its trees' span),
 // for dressing: the grass between the rows.
 
-import { columnIndex, keyX, keyY, keyZ, type CellKey, key, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey, key, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { defineFact } from '@/resolve/facts/api';
 import { joinable } from '@/resolve/joined';
@@ -47,7 +47,10 @@ export const orchards = defineFact<Orchards>('orchards', (f) => {
   };
   const trees = new Set<CellKey>();
   for (const [c, kind] of f.kinds) if (kind === 'tree' && keyY(c) === ground(keyX(c), keyZ(c)) && grassy(c)) trees.add(c);
-  const at = (c: CellKey, dx: number, dz: number): CellKey => c + dx + dz * 64;
+  const at = (c: CellKey, dx: number, dz: number): CellKey => {
+    const x = keyX(c) + dx, z = keyZ(c) + dz;
+    return inColumnBounds(x, z) ? key(x, keyY(c), z) : NO_CELL;
+  };
   const lattice = new Set<CellKey>();
   for (const t of trees) {
     const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => f.kinds.get(at(t, dx!, dz!)) === 'tree');
