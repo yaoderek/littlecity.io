@@ -53,6 +53,7 @@ import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
+import { canvasBox } from '@/life/lights/boxes';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
@@ -840,7 +841,7 @@ export function startSea(host: SeaHost): Sea {
     // (Fighting 10d) With a mouse the click is at the view's middle, the circle; a free cursor (not held by the page)
     // may still click a pill or a button where it stands. A click that took a freed mouse back does nothing else.
     const mouse = !touch && at.free !== undefined;
-    const r = view.canvas.getBoundingClientRect();
+    const r = canvasBox(view.canvas);
     if (mouse && !at.free) [at.x, at.y] = [-1e4, -1e4];
     const { x, y } = at;
     // A pill or a button of the interface's under the point (the finds' salvage and mend pills, a card's
@@ -1347,7 +1348,7 @@ export function startSea(host: SeaHost): Sea {
     const [x, y0] = screen ?? view.worldToScreen([at.x, at.y, at.z]);
     // (`top`: kept under the top's bar while the thing itself is on the screen. `lift`: raised on its stalk.)
     const y = Math.max(y0, top) - lift;
-    const r = view.canvas.getBoundingClientRect();
+    const r = canvasBox(view.canvas);
     if (x < -40 || y0 < -40 || x > r.width + 40 || y > r.height + 40) {
       hide(b.el, true);
       return;
@@ -1663,7 +1664,7 @@ export function startSea(host: SeaHost): Sea {
       }
       // The bubbles: none at map zoom, while a job runs (or its glide), while flying or the interface is away.
       const cam = view.getCamera();
-      const r = view.canvas.getBoundingClientRect();
+      const r = canvasBox(view.canvas);
       const away = host.jobs.frame.active !== null || view.getEyeCamera() !== null || host.hidden() || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       pillsAway = away;
       // (Sea 16) One boat step at a time: the pier asked for on the beach; the hammer's tag once she lies at her pier.
@@ -1774,7 +1775,7 @@ export function startSea(host: SeaHost): Sea {
       const lit = relight ? voyage.reached : null;
       const lamp = lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 7.6, z: lit.z + 0.5 } : null;
       const lampOn = lamp ? view.worldToScreen([lamp.x, lamp.y, lamp.z]) : null;
-      const cv = view.canvas.getBoundingClientRect();
+      const cv = canvasBox(view.canvas);
       const shown = lampOn && lampOn[0] > 0 && lampOn[0] < cv.width && lampOn[1] > 0 && lampOn[1] < cv.height;
       place(relightB, shown ? lamp : top, !away && lying && relight);
       // (Fighting 10d) The helm's own eye, which the mouse turns (helm.ts), is the view.

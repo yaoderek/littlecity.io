@@ -85,6 +85,7 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 49. `e31f95e42` The preview of the piece in hand is worked out over a few frames, at most 3 ms in each; a click takes it up where it is and finishes it, and a preview over open water no longer divides the chart into districts anew. Roofs, land uses and orchards of the districts are read as one, not poured into new maps. The town session: frames over 20 ms 25, 39 to 16, 15; JS p95 16.5, 19.4 to 14.0, 15.7 ms; panning and turning, no late frame.
 50. `487f589cf` After an edit six readers went through the whole chart again: the trader's landing (how far every column is from land, 72 ms at worst), the wonders' guns (every guarded box cell by cell, 11 ms), the boats' lane (43 ms when something was built on the water), the moorings (every socket of the world for each rowboat, 4 ms), a yard's houses (64 levels of each column, 4 ms) and the water each gull flies over. They read what is kept. The town session: frames over 20 ms 8, 12 to 5, 3; JS p99 25.6 to 18.6 ms.
     Not worth doing: a cap on the sharpness governor's climb. At the sharpest level (5120 x 2880 drawn) the town, the voyage and the fight, twice each, had 27 late frames in six runs, a level down 19: 60 a second either way.
+51. Where a thing of the page lies is asked when it can have changed: the canvas's own place is kept until the window changes, the guide's hand and rings ask about what they point at ten times a second while it lies still, the hull under the pointer is looked for when the pointer moves. A profile of the town: `getBoundingClientRect` 0.19 to 0.03 ms a frame, at the helm along the docks 0.054 to 0.008.
 
 ## Tried and dropped
 
@@ -92,5 +93,5 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
   the distance worked out in the fragment stage). The card, held still: 10.55 to 10.69 ms at sea, 12.35 to 12.55 at the Iron
   City. Nothing left to win once flat inputs are read off the first corner.
 - **Fewer questions that lay the page out** (`getBoundingClientRect`, `offsetWidth`): 43 a frame, but 0.64 ms a frame in all
-  on a Mac under heavy load. Nothing to win.
+  on a Mac under heavy load. Nothing to win. (Measured again in play on a quiet Mac: 0.19 ms a frame in town; done as step 51.)
 

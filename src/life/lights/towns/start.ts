@@ -14,6 +14,7 @@
 //     the town's people (the rules told at each stop), a lot of blocks carried ashore by her crew;
 //   - gives the map every unmet town's smoke (`smoke()`).
 
+import { canvasBox } from '@/life/lights/boxes';
 import { CELL_H, key, keyX, keyY, keyZ } from '@/core/grid';
 import { onPier, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { hullOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
@@ -372,7 +373,7 @@ export function startTowns(host: TownsHost): Towns {
       smokeKey = towns.filter((tw) => show.smoke(tw.id)).map((tw) => tw.id).join(',');
       // The bubble over her while she lies at the player's shore and the rules have her here.
       const cam = view.getCamera();
-      const r = view.canvas.getBoundingClientRect();
+      const r = canvasBox(view.canvas);
       const away = host.busy() || view.getEyeCamera() !== null || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       const here = empire.traderHere();
       const on = !away && boat.state === 'moored' && here !== null && here.deals.some((d) => !d.done);

@@ -17,6 +17,7 @@
 //
 // Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and (an old save) the skiff's place.
 
+import { canvasBox } from '@/life/lights/boxes';
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
@@ -310,13 +311,19 @@ export function startShips(host: ShipsHost): Ships {
   // (Look 04) A finger's tap on a ship of hers: her card.
   if (host.openDock) setShipTap(view.stage, (ship) => host.openDock!(ship, null));
   window.addEventListener('pointermove', onMove, { passive: true });
+  /** What of the page is under the pointer, and the pointer (a new one with every move) and frames it stands for. */
+  let over: Element | null = null, overAt: { x: number; y: number } | null = null, overIn = 0;
   const hoverFrame = (): void => {
     const canvas = view.canvas as HTMLCanvasElement;
     let key: string | null = null;
     let shape: ReturnType<typeof yardOnScreen> = null;
-    const over = pointer && typeof document !== 'undefined' ? document.elementFromPoint(pointer.x, pointer.y) : null;
+    // (Platform 33: asked when the pointer moves, else ten times a second. It lays the page out.)
+    if (pointer !== overAt || --overIn <= 0) {
+      over = pointer && typeof document !== 'undefined' ? document.elementFromPoint(pointer.x, pointer.y) : null;
+      [overAt, overIn] = [pointer, 6];
+    }
     if (pointer && over === canvas && !host.busy() && !onMap && hoveredShip(view.stage) === null) {
-      const r = canvas.getBoundingClientRect();
+      const r = canvasBox(canvas);
       const ray = view.screenToRay?.(pointer.x - r.left, pointer.y - r.top);
       if (ray) {
         const o = { x: ray.origin[0], y: ray.origin[1], z: ray.origin[2] };
@@ -436,7 +443,7 @@ export function startShips(host: ShipsHost): Ships {
     frame(dt) {
       director.refresh();
       const cam = view.getCamera();
-      const r = view.canvas.getBoundingClientRect();
+      const r = canvasBox(view.canvas);
       onMap = !view.getEyeCamera() && cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       drawMap(!host.busy() && onMap);
       partCloud(dt);
@@ -456,7 +463,7 @@ export function startShips(host: ShipsHost): Ships {
       }
       const ok = pts.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
       if (!ok.length) return null;
-      const r = view.canvas.getBoundingClientRect();
+      const r = canvasBox(view.canvas);
       const host0 = host.parent.getBoundingClientRect();
       const dx = r.left - host0.left, dy = r.top - host0.top;
       return { x0: Math.min(...ok.map((p) => p[0])) + dx, y0: Math.min(...ok.map((p) => p[1])) + dy, x1: Math.max(...ok.map((p) => p[0])) + dx, y1: Math.max(...ok.map((p) => p[1])) + dy };

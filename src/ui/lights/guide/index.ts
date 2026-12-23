@@ -21,6 +21,7 @@ import type { LifeStage } from '@/life/api';
 import { contentOf } from '@/empire/lights/shared/content';
 import firstShape from '@/life/lights/home/first-shape/first-shape.rules';
 import { settlersOn } from '@/life/lights/settlers.system';
+import { canvasBox, stillBox } from '@/life/lights/boxes';
 import { firePoint, fireTapped } from '@/life/lights/shore/fire';
 import { addTapTargets, NEAR_PX, type TapTarget } from '@/life/lights/taps';
 import { hitBox } from '@/life/lights/shore/ground';
@@ -1034,8 +1035,25 @@ export function createGuide(o: {
     n.hidden = false;
     n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
+  /** The hand's size on the page: asked once a second (it changes with the screen, not from frame to frame). */
+  let fingerWide = 0, fingerAt = -Infinity;
+  const fingerSize = (): number => {
+    const t0 = performance.now();
+    if (t0 - fingerAt > 1000 || fingerWide === 0) [fingerWide, fingerAt] = [finger.offsetWidth, t0];
+    return fingerWide || 56;
+  };
+  /** (Platform 33) What shows of what is pointed at, looked for ten times a second, not every frame (and again as soon as it is off the page). */
+  const found = new Map<string, { n: HTMLElement | null; until: number }>();
+  const shown = (sel: string): HTMLElement | null => {
+    const t0 = performance.now(), had = found.get(sel);
+    if (had && t0 < had.until && had.n?.isConnected !== false && !had.n?.hidden) return had.n;
+    if (found.size > 40) found.clear();
+    const n = visible(sel);
+    found.set(sel, { n, until: t0 + 100 });
+    return n;
+  };
   const ringAt = (n: HTMLElement, r0: DOMRect, on = ring): void => {
-    const r = n.getBoundingClientRect();
+    const r = stillBox(n);
     place(on, r.left - r0.left - 4, r.top - r0.top - 4);
     on.style.width = `${Math.round(r.width + 8)}px`;
     on.style.height = `${Math.round(r.height + 8)}px`;
@@ -1050,14 +1068,14 @@ export function createGuide(o: {
   /** How far the note steps up out of the hand's way (px). */
   let lift = 0;
   const handAt = (n: HTMLElement, r0: DOMRect): void => {
-    const r = n.getBoundingClientRect();
-    const size = finger.offsetWidth || 56;
+    const r = stillBox(n);
+    const size = fingerSize();
     const x = r.left - r0.left + r.width / 2;
     const up = r.top + r.height / 2 < r0.top + r0.height * 0.5;
     const y = up ? r.bottom - r0.top - 2 : r.top - r0.top + 2;
     finger.classList.toggle('lc-guide-hand-up', up);
     // (Pointing down at the bar below the note: the note steps up out of the hand's way.)
-    const nr = note.getBoundingClientRect();
+    const nr = stillBox(note);
     lift = !up && r.top >= nr.top - 4 && x + r0.left > nr.left - size && x + r0.left < nr.right + size ? size + 4 : 0;
     // (The fingertip is at (0.475, 0.95) of the drawing; drawn upside down when pointing up: ../../tutorial.ts.)
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
@@ -1078,7 +1096,7 @@ export function createGuide(o: {
       if (host?.classList.contains('lc-guide-marks')) host.classList.remove('lc-guide-marks');
       return;
     }
-    const r0 = host.getBoundingClientRect();
+    const r0 = canvasBox(host);
     lift = 0;
     marks = [];
     let ringOn = false, arrowOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
@@ -1086,7 +1104,7 @@ export function createGuide(o: {
     let past: { x: number; y: number } | null = null;
     for (const target of targets) {
       if ('ui' in target) {
-        const n = visible(target.ui);
+        const n = shown(target.ui);
         if (!n) continue;
         if (touchLook() && !shownInRow(n)) break;
         ringAt(n, r0);
@@ -1096,7 +1114,7 @@ export function createGuide(o: {
         break;
       }
       if ('over' in target) {
-        const n = visible(target.over);
+        const n = shown(target.over);
         if (!n) continue;
         handAt(n, r0);
         handOn = true;
@@ -1205,7 +1223,7 @@ export function createGuide(o: {
       break;
     }
     // Nothing of the interface pointed at: the thing the note is about is ringed.
-    const look = ringOn || !looking ? null : visible(looking.ui);
+    const look = ringOn || !looking ? null : shown(looking.ui);
     if (look && (!touchLook() || shownInRow(look))) {
       ringAt(look, r0);
       ringOn = true;
