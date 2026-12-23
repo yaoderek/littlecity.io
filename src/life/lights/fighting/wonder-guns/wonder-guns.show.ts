@@ -10,6 +10,7 @@
 // ../../../cannon/guns.ts lifts a town's gun; once she is gone it swings back to its rest and is baked in again.
 // (World 11) A lookout's guns turn at their own sight, farther (`sight`).
 
+import { hyp } from '@/core/hyp';
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationY, translation, type Mat4 } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -115,7 +116,7 @@ export default defineSystem<State>({
       lc.wonderGunsOnScreen = () => {
         const view = appView() as Parameters<typeof seenOnScreen>[0] | undefined;
         const b = seaOf(st.stage)?.voyage.boat;
-        return view && b ? g.standing().filter((x) => Math.hypot(x.x - b.x, x.z - b.z) < 40).map((x) => ({ id: x.id, ...g.struck(x.id), p: seenOnScreen(view, [x.x, x.muzzle, x.z]) })) : [];
+        return view && b ? g.standing().filter((x) => hyp(x.x - b.x, x.z - b.z) < 40).map((x) => ({ id: x.id, ...g.struck(x.id), p: seenOnScreen(view, [x.x, x.muzzle, x.z]) })) : [];
       };
     }
     for (const l of g.lost) {
@@ -141,7 +142,7 @@ function turn(st: State, standing: readonly { cell: CellKey; x: number; z: numbe
   const seen = new Set<CellKey>();
   if (her)
     for (const w of standing) {
-      if (Math.hypot(w.x - her.x, w.z - her.z) > (w.sight ?? WGUN.sight)) continue;
+      if (hyp(w.x - her.x, w.z - her.z) > (w.sight ?? WGUN.sight)) continue;
       const gun = st.cannons.get(w.cell);
       if (!gun) continue;
       seen.add(w.cell);

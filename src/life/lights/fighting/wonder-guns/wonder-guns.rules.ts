@@ -47,6 +47,7 @@
 // Its bag (`state.content['wonder-guns']`): the strikes each armoured gun has taken (`struck`, by id), so a tower half
 // broken stays so; everything else is read from the world. A broken bag reads as none taken.
 
+import { hyp } from '@/core/hyp';
 import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { FoeClaim } from '@/empire/lights/fighting/foes';
@@ -106,7 +107,7 @@ export const ARMOUR = {
 /** A lookout's guns' armour (strikes): see ARMOUR. */
 export function armourOf(t: { x: number; z: number; guns: number }): number {
   if (t.guns <= 1) return ARMOUR.near;
-  const d = Math.hypot(t.x - ARMOUR.home.x, t.z - ARMOUR.home.z);
+  const d = hyp(t.x - ARMOUR.home.x, t.z - ARMOUR.home.z);
   return Math.max(ARMOUR.far.from, Math.min(ARMOUR.far.most, ARMOUR.far.from + ARMOUR.far.step * Math.floor((d - ARMOUR.far.at) / ARMOUR.far.per)));
 }
 
@@ -337,11 +338,11 @@ export default defineRules<WonderGunsBag, WonderGuns>({
       if (!to) {
         let d = Infinity;
         for (const o of shipsSeen(ctx)) {
-          const dd = Math.hypot(o.x - g.x, o.z - g.z);
+          const dd = hyp(o.x - g.x, o.z - g.z);
           if (dd < d) [to, d] = [o, dd];
         }
       }
-      const dx = to ? to.x - g.x : 0, dz = to ? to.z - g.z : 0, len = Math.hypot(dx, dz);
+      const dx = to ? to.x - g.x : 0, dz = to ? to.z - g.z : 0, len = hyp(dx, dz);
       const k = len > 1e-6 ? ARMOUR.before / len : 0;
       return { x: g.x + dx * k, y: g.muzzle - ARMOUR.under * CELL_H, z: g.z + dz * k };
     };
@@ -410,7 +411,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
         for (const g of now) {
           let best: { x: number; z: number } | null = null, d = Infinity;
           for (const o of ships) {
-            const dd = Math.hypot(o.x - g.x, o.z - g.z);
+            const dd = hyp(o.x - g.x, o.z - g.z);
             if (dd < d) {
               best = o;
               d = dd;
@@ -455,7 +456,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
           let best: WonderGun | null = null, d: number = ARMOUR.r;
           for (const g of standingNow()) {
             if (!g.armour || (bag.struck[g.id] ?? 0) >= g.armour) continue;
-            const dd = Math.hypot(g.x - x, g.z - z);
+            const dd = hyp(g.x - x, g.z - z);
             if (dd <= d) [best, d] = [g, dd];
           }
           return best ? { ...chipOf(best, { x, z }), power: ARMOUR.chip } : null;

@@ -11,6 +11,7 @@
 // is the chain's Great one (`great`), not `wonder-great-lighthouse`, so before this its card fell back on the chart's
 // English name. Pure but for t().
 
+import { hyp } from '@/core/hyp';
 import { CELL_H } from '@/core/grid';
 import { WONDER, type HelmWonder } from '@/empire/jobs/helm';
 import type { WorldWonder } from '@/world/big/empire-world';
@@ -38,7 +39,7 @@ export function wonderInSight(wonders: readonly Pick<WorldWonder, 'id' | 'name' 
   let bestNew = false;
   for (const w of wonders) {
     if (!w.built || w.top === undefined) continue;
-    const d = Math.hypot(w.x - x, w.z - z);
+    const d = hyp(w.x - x, w.z - z);
     if (d > sightOf(acrossOf(w.box))) continue;
     const isNew = !!seen && !seen(w.id);
     if (bestNew && !isNew) continue;

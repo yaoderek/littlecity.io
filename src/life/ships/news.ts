@@ -10,6 +10,7 @@
 //                        creak of timber and rope as it casts off) for the
 //                        sound system to play and empty.
 
+import { hyp } from '@/core/hyp';
 import { SIZE_X as SIZE } from '@/core/grid';
 import type { LifeStage } from '../api';
 
@@ -126,7 +127,7 @@ export function fromHull(s: BigShipNews, x: number, z: number): { gap: number; a
   const along = dx * hx + dz * hz;
   const across = Math.abs(-dx * hz + dz * hx);
   const a = Math.max(s.stern, Math.min(s.bow, along));
-  return { gap: Math.hypot(along - a, across) - s.halfBeam, ahead: along - s.bow };
+  return { gap: hyp(along - a, across) - s.halfBeam, ahead: along - s.bow };
 }
 
 /** A small boat says where it is (every frame it is drawn). */
@@ -186,7 +187,7 @@ export function giveWay(stage: LifeStage, x: number, z: number, yaw: number, rea
     const sx = Math.sin(f.yaw), cz = Math.cos(f.yaw);
     const along = Math.max(f.stern, Math.min(f.bow, (x - f.x) * sx + (z - f.z) * cz));
     const nx = f.x + sx * along - x, nz = f.z + cz * along - z;
-    const d = Math.hypot(nx, nz) || 1e-6;
+    const d = hyp(nx, nz) || 1e-6;
     if ((nx * hx + nz * hz) / d > 0.2) out.slow = Math.min(out.slow, Math.max(0, Math.min(1, (near.gap - 0.45) / 0.9)));
     if (near.gap < 1.2) {
       const k = (1 - Math.max(0, near.gap) / 1.2) * 0.5;
@@ -203,7 +204,7 @@ export function giveWay(stage: LifeStage, x: number, z: number, yaw: number, rea
     const sx = Math.sin(s.yaw), sz = Math.cos(s.yaw);
     const along = Math.max(s.stern, Math.min(s.bow, (x - s.x) * sx + (z - s.z) * sz));
     const nx = s.x + sx * along - x, nz = s.z + sz * along - z;
-    const d = Math.hypot(nx, nz) || 1e-6;
+    const d = hyp(nx, nz) || 1e-6;
     const ahead = (nx * hx + nz * hz) / d;
     // Closing on it (it lies ahead): slow to a stop half a column off.
     if (ahead > -0.2) out.slow = Math.min(out.slow, Math.max(0, Math.min(1, (near.gap - 0.55 - own) / reach)));

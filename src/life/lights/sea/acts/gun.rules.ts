@@ -40,6 +40,7 @@
 // down there (`shotOf`, ../../fighting/blast/arc.ts): its fall has the height it came down at (`y`), the drawing
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
+import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
@@ -302,7 +303,7 @@ export default defineRules<GunBag, Gun>({
     const ballsOf = (g: GunKind, craft: GunHer['craft']): number => (g === LONG ? longOf(craft) : 1);
     const reachOf = (h: GunHer, f: Foe): number => {
       const [fx, fz] = directionOf(h.heading);
-      return Math.min(...[-HALF, 0, HALF].map((a) => Math.hypot(f.x - h.x - fx * a, f.z - h.z - fz * a)));
+      return Math.min(...[-HALF, 0, HALF].map((a) => hyp(f.x - h.x - fx * a, f.z - h.z - fz * a)));
     };
     /** Degrees the foe lies off her bow (0 dead ahead, 180 dead astern), and on which side. */
     const offBow = (h: GunHer, f: { x: number; z: number }): { deg: number; side: 'port' | 'starboard' } => {
@@ -328,7 +329,7 @@ export default defineRules<GunBag, Gun>({
       const more = moreOf(h.craft);
       const far = (arms[0]?.reach ?? LONG.reach) + more;
       let dx = p.x - h.x, dz = p.z - h.z;
-      const d0 = Math.hypot(dx, dz);
+      const d0 = hyp(dx, dz);
       if (d0 > far) [dx, dz] = [(dx * far) / d0, (dz * far) / d0];
       // (Laid up a wall only where the point is in reach: held back to the reach, it is on the water.)
       const up = p.y !== undefined && d0 <= far && p.y > FALL_Y ? Math.min(p.y, FALL_Y + AIM_CLIMB) : undefined;
@@ -343,9 +344,9 @@ export default defineRules<GunBag, Gun>({
       if (f.long && f.beam && f.heading !== null) {
         const [fx, fz] = directionOf(f.heading);
         const along = Math.max(0, Math.abs(dx * fx + dz * fz) - f.long / 2), across = Math.max(0, Math.abs(dz * fx - dx * fz) - f.beam / 2);
-        return Math.hypot(along, across) <= c.r + 1e-9;
+        return hyp(along, across) <= c.r + 1e-9;
       }
-      return Math.hypot(dx, dz) <= f.r + c.r + 1e-9;
+      return hyp(dx, dz) <= f.r + c.r + 1e-9;
     };
     /** (Fighting 19) A foe struck just now is sunk: gone from the list, or its last hit taken. */
     const sunkNow = (id: string): boolean => {
@@ -507,7 +508,7 @@ export default defineRules<GunBag, Gun>({
             continue;
           }
           const f = foe(b.foe);
-          const hitIt = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
+          const hitIt = !!f && hyp(b.x - f.x, b.z - f.z) <= f.r;
           if (hitIt) hit(kindOf(b.gun ?? LONG.name) ?? LONG, b.foe, b.fx);
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit: hitIt, ...(hitIt && sunkNow(b.foe) ? { sank: true } : {}) });
           changed = true;

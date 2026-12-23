@@ -15,6 +15,7 @@
 //
 // No clock, no chance.
 
+import { hyp } from '@/core/hyp';
 import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
@@ -137,7 +138,7 @@ function nothingIn(solid: Solid, known: Uint8Array, bx: number, bz: number): boo
 export function depthIn(solidIn: Solid, box: HullBox): number {
   const shaped = solidIn as Solid & Partial<Shaped>;
   const solid = shaped.cells ?? solidIn;
-  const r = Math.hypot(box.long, box.beam) / 2;
+  const r = hyp(box.long, box.beam) / 2;
   const x0 = Math.floor(box.x - r), x1 = Math.floor(box.x + r);
   const z0 = Math.floor(box.z - r), z1 = Math.floor(box.z + r);
   let deep = 0;

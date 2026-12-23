@@ -24,6 +24,7 @@
 //      to lie a little off; the mooring lines take it the last stretch. A
 //      departure glides on ahead and turns away to another edge.
 
+import { hyp } from '@/core/hyp';
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan, MAP_DEFAULT, withScanBox } from '@/core/grid';
 import { markColumns } from '@/resolve/layers';
 import type { Kind } from '@/core/kinds';
@@ -194,7 +195,7 @@ export function eagerSeaField(blocked: Uint8Array): SeaField {
         for (let i = i0; i <= i1; i++) {
           const px = i / FINE;
           const ex = px < x ? x - px : px > x + 1 ? px - x - 1 : 0;
-          const d = Math.hypot(ex, ez);
+          const d = hyp(ex, ez);
           if (d < dist[i + j * NX]!) dist[i + j * NX] = d;
         }
       }
@@ -341,7 +342,7 @@ export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
             // hypot: only where the square of this distance is certainly the larger (a margin far above any
             // rounding), so every sample takes the very same least as before. A 256 world's sea: 28 ms → less.
             if (edge && ex * ex + ez2 > cur * cur * (1 + 1e-9)) continue;
-            const d = edge ? Math.hypot(ex, ez) : 0;
+            const d = edge ? hyp(ex, ez) : 0;
             if (d < cur) page[row + i] = d;
           }
         }
@@ -455,9 +456,9 @@ export interface Path {
 }
 
 export function pathOf(points: readonly Pt[]): Path {
-  const pts = points.filter((p, i) => i === 0 || Math.hypot(p[0] - points[i - 1]![0], p[1] - points[i - 1]![1]) > 1e-6);
+  const pts = points.filter((p, i) => i === 0 || hyp(p[0] - points[i - 1]![0], p[1] - points[i - 1]![1]) > 1e-6);
   const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1]! + hyp(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
   return { points: pts as Pt[], cum, length: cum[cum.length - 1]! };
 }
 
@@ -506,7 +507,7 @@ export function pathClear(field: SeaField, h: HullSize, p: Path, margin: number,
 
 /** A straight run from a to b where a disc of radius r (plus margin) fits all the way. */
 function runClear(field: SeaField, a: Pt, b: Pt, r: number): boolean {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const len = hyp(b[0] - a[0], b[1] - a[1]);
   const n = Math.max(1, Math.ceil(len / 0.2));
   for (let i = 0; i <= n; i++) {
     const t = i / n;
@@ -811,7 +812,7 @@ export function mapEdge(x: number, z: number): number {
   // The map's edge, or a district's while one is resolved (the scan box).
   const hx = (SCAN_X1 - SCAN_X0) / 2, hz = (SCAN_Z1 - SCAN_Z0) / 2;
   const qx = Math.abs(x - SCAN_X0 - hx) - (hx - R), qz = Math.abs(z - SCAN_Z0 - hz) - (hz - R);
-  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - R;
+  return hyp(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - R;
 }
 
 export interface Voyage {
@@ -1033,5 +1034,5 @@ export function* departureSteps(field: SeaField, h: HullSize, m: Mooring, inset:
 }
 
 function dedupe(pts: Pt[]): Pt[] {
-  return pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1]![0], p[1] - pts[i - 1]![1]) > 0.05);
+  return pts.filter((p, i) => i === 0 || hyp(p[0] - pts[i - 1]![0], p[1] - pts[i - 1]![1]) > 0.05);
 }

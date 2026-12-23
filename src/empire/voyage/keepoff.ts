@@ -30,6 +30,7 @@
 //
 // Headings are the helm's degrees (0 toward −z); `s` is columns along her lane.
 
+import { hyp } from '@/core/hyp';
 import { directionOf, headingOf, HULL_GAP, overlapOf, turnFrom, type HullBox, type Solid } from './sailing';
 import { depthIn, lasting, nearestClear, SOLID_TOL, squaresWith, type Shaped } from './solid';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
@@ -132,7 +133,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
   // (What is laid anew keeps her LAY_ROOM off everything, so the water between two looks is clear too.)
   const [L, B] = [long + LAY_ROOM * 2, beam + LAY_ROOM * 2];
   const fits = (a: { x: number; z: number }, b: { x: number; z: number }): boolean => {
-    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    const d = hyp(b.x - a.x, b.z - a.z);
     const heading = ((Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI + 360) % 360;
     const k = Math.max(1, Math.ceil(d / 0.4));
     for (let i = 0; i <= k; i++) if (depthIn(solid, { x: a.x + ((b.x - a.x) * i) / k, z: a.z + ((b.z - a.z) * i) / k, heading, long: L, beam: B }) > SOLID_TOL) return false;
@@ -155,7 +156,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
   /** The cell's water reaches into no hull laid over the sea: it is as the sea under them is (a column is within one of a hull's rectangle's reach). */
   const apart = (x: number, z: number): boolean => {
     for (const h of over!.hulls) {
-      const r = (Math.hypot(h.long, h.beam) + Math.SQRT2 * B) / 2 + 2;
+      const r = (hyp(h.long, h.beam) + Math.SQRT2 * B) / 2 + 2;
       if (Math.abs(h.x - x) <= r && Math.abs(h.z - z) <= r) return false;
     }
     return true;
@@ -199,7 +200,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     const cost = new Map<number, number>([[start, 0]]);
     const from = new Map<number, number>([[start, start]]);
     const bx = Math.floor(b.x / G), bz = Math.floor(b.z / G);
-    const toward = (i: number): number => (whole ? Math.hypot((i % W) - bx, Math.floor(i / W) - bz) : 0);
+    const toward = (i: number): number => (whole ? hyp((i % W) - bx, Math.floor(i / W) - bz) : 0);
     const heap = new Heap();
     heap.push(start, toward(start));
     let hit = -1;
@@ -225,7 +226,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
         // hull's width of water.)
         if (!goalAt.has(j) && !wet(j)) {
           const m = mid(j);
-          if (Math.hypot(m.x - a.x, m.z - a.z) > 1.5 && Math.hypot(m.x - b.x, m.z - b.z) > 1.5) continue;
+          if (hyp(m.x - a.x, m.z - a.z) > 1.5 && hyp(m.x - b.x, m.z - b.z) > 1.5) continue;
           if (depthIn(solid, { x: m.x, z: m.z, heading: (Math.atan2(dx, dz) * 180) / Math.PI, long, beam }) > SOLID_TOL) continue;
         }
         cost.set(j, c);
@@ -237,10 +238,10 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     if (hit < 0 && nearest) {
       let best = Infinity;
       for (const i of cost.keys()) {
-        const m = mid(i), d = Math.hypot(m.x - nearest.x, m.z - nearest.z);
+        const m = mid(i), d = hyp(m.x - nearest.x, m.z - nearest.z);
         if (wet(i) && d < best) [best, hit] = [d, i];
       }
-      if (hit < 0 || best >= Math.hypot(a.x - nearest.x, a.z - nearest.z)) return { by: [], k: -1 };
+      if (hit < 0 || best >= hyp(a.x - nearest.x, a.z - nearest.z)) return { by: [], k: -1 };
     }
     if (hit < 0) return null;
     const k = goalAt.get(hit) ?? -1;
@@ -392,7 +393,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     i = (by && j <= n ? at[by.k]! : j) + 1;
   }
   // (No two points the same: a way's piece has a length.)
-  const way1 = out.filter((p, k) => k === 0 || Math.hypot(p.x - out[k - 1]!.x, p.z - out[k - 1]!.z) > 1e-6);
+  const way1 = out.filter((p, k) => k === 0 || hyp(p.x - out[k - 1]!.x, p.z - out[k - 1]!.z) > 1e-6);
   // (Sea 19c) No hairpin: where the way doubles back on itself (turns more than HAIRPIN degrees at a point), the
   // fewest points from there on are left out that let her hull go straight on to the next without a hairpin. A moved
   // berth and its approach are kept (her first and last piece lie as she lies there).
@@ -495,7 +496,7 @@ export class PointWay implements DrawnWay {
   readonly lens: number[] = [0];
   readonly length: number;
   constructor(readonly points: readonly { x: number; z: number }[]) {
-    for (let i = 1; i < points.length; i++) this.lens.push(this.lens[i - 1]! + Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
+    for (let i = 1; i < points.length; i++) this.lens.push(this.lens[i - 1]! + hyp(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
     this.length = this.lens[this.lens.length - 1]!;
   }
   at(s: number): { x: number; z: number; yaw: number } {
@@ -540,7 +541,7 @@ function turnClear(solid: Solid, x: number, z: number, from: number, to: number,
  * craft makes them, then lays her way again.
  */
 export function wayRound(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, held = false): RoundWay {
-  const d = Math.hypot(to.x - from.x, to.z - from.z);
+  const d = hyp(to.x - from.x, to.z - from.z);
   if (d < 1e-6) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
   const yaw = Math.atan2(to.x - from.x, to.z - from.z);
   const herYaw = (from.heading * Math.PI) / 180;
@@ -555,7 +556,7 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
   if (!by) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
   const pts = by.points;
   // (Where she lies in something already, the way still starts where she is: she only comes out of it.)
-  if (Math.hypot(pts[0]!.x - from.x, pts[0]!.z - from.z) > 1e-6) pts.unshift({ x: from.x, z: from.z });
+  if (hyp(pts[0]!.x - from.x, pts[0]!.z - from.z) > 1e-6) pts.unshift({ x: from.x, z: from.z });
   const out: RoundWay = { points: pts, walled: by.walled };
   // Hard against something: the cheapest few moves of her own (ahead or astern a quarter column, her bow brought round
   // ten degrees in place) to a pose that lies on a straight line her hull fits along to a point of her way.
@@ -592,7 +593,7 @@ function comeClear(from: { x: number; z: number; heading: number }, pts: readonl
   const goal = (n: Node): boolean => {
     for (let t = ends.length - 1; t >= 0; t--) {
       const p = ends[t]!;
-      if (Math.hypot(p.x - n.x, p.z - n.z) < 0.5) continue;
+      if (hyp(p.x - n.x, p.z - n.z) < 0.5) continue;
       if (Math.abs(turnFrom(n.h, headingOf(p.x - n.x, p.z - n.z))) <= 10 && turnClear(solid, n.x, n.z, n.h, headingOf(p.x - n.x, p.z - n.z), long, beam) && lineFits(n, p, solid, long, beam, 0)) return true;
     }
     return false;
@@ -626,7 +627,7 @@ function comeClear(from: { x: number; z: number; heading: number }, pts: readonl
       [n.x, n.z, n.h - 10, 0.5, -2],
     ];
     for (const [x, z, h, c, move] of next) {
-      if (Math.hypot(x - from.x, z - from.z) > CLEAR_REACH) continue;
+      if (hyp(x - from.x, z - from.z) > CLEAR_REACH) continue;
       const k = keyOf(x, z, h), cost = n.cost + c;
       if ((best.get(k) ?? Infinity) <= cost + 1e-9) continue;
       if (!clear(x, z, h) || (move === 2 || move === -2 ? !clear(x, z, (n.h + h) / 2) : false)) continue;
@@ -648,7 +649,7 @@ export function withHulls(solid: Solid, hulls: readonly HullBox[]): Solid {
   const cols = new Set<number>();
   const at: [number, number][] = [];
   for (const h of hulls) {
-    const r = Math.hypot(h.long, h.beam) / 2;
+    const r = hyp(h.long, h.beam) / 2;
     for (let cz = Math.floor(h.z - r); cz <= Math.floor(h.z + r); cz++)
       for (let cx = Math.floor(h.x - r); cx <= Math.floor(h.x + r); cx++)
         if (overlapOf(h, { x: cx + 0.5, z: cz + 0.5, heading: 0, long: 1, beam: 1 }) > SOLID_TOL) {
@@ -675,14 +676,14 @@ const overs = new WeakMap<Solid, { under: Solid; hulls: readonly HullBox[] }>();
 export function aimAlong(points: readonly { x: number; z: number }[], i: number, at: { x: number; z: number }, solid: Solid, long: number, beam: number, reach = 1): number {
   const last = points.length - 1;
   let k = Math.max(0, Math.min(last, i));
-  while (k < last && Math.hypot(points[k]!.x - at.x, points[k]!.z - at.z) <= reach) k++;
+  while (k < last && hyp(points[k]!.x - at.x, points[k]!.z - at.z) <= reach) k++;
   for (let t = Math.min(last, k + 6); t > k; t--) if (lineFits(at, points[t]!, solid, long, beam)) return t;
   return k;
 }
 
 /** Her hull (`long` × `beam`, a little room each side) fits all along the line from `a` to `b`. */
 function lineFits(a: { x: number; z: number }, b: { x: number; z: number }, solid: Solid, long: number, beam: number, room = LAY_ROOM): boolean {
-  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const d = hyp(b.x - a.x, b.z - a.z);
   const heading = ((Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI + 360) % 360;
   const n = Math.max(1, Math.ceil(d / 0.4));
   for (let k = 0; k <= n; k++)
@@ -797,8 +798,8 @@ export class Keeper {
       this.backs -= dt;
       want = Math.max(0, Math.min(length, this.s - Math.sign(want - this.s) * KEEP.astern * dt));
     }
-    const reach = Math.hypot(this.long, this.beam) / 2 + KEEP.room + KEEP.look + Math.abs(want - this.s) + KEEP.most;
-    const near = hulls.filter((o) => Math.hypot(o.x - this.x, o.z - this.z) <= reach + Math.hypot(o.long, o.beam) / 2);
+    const reach = hyp(this.long, this.beam) / 2 + KEEP.room + KEEP.look + Math.abs(want - this.s) + KEEP.most;
+    const near = hulls.filter((o) => hyp(o.x - this.x, o.z - this.z) <= reach + hyp(o.long, o.beam) / 2);
     const now: Pose = { x: this.x, z: this.z, heading: this.heading };
     const deep = (pad: number) => near.map((o) => overlapOf(this.box(now, pad), o));
     const deepGap = deep(HULL_GAP);
@@ -824,7 +825,7 @@ export class Keeper {
     const along = (s: number, off: number, heading?: number): Pose => {
       const p = lane(s);
       const a = lane(Math.max(0, s - 0.05)), b = lane(Math.min(length, s + 0.05));
-      const tl = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const tl = hyp(b.x - a.x, b.z - a.z) || 1;
       const k = off * taper(s);
       // Port of the way's own direction (s growing): the tangent turned a quarter to the left.
       const nx = (b.z - a.z) / tl, nz = -(b.x - a.x) / tl;

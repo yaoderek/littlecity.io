@@ -10,6 +10,7 @@
 // head: a ship sunk is no longer pinned. (Fighting 16) The Red Sails' brigs the same, within PAIRS.sight and PIN.near.
 // (World 13) The Iron Fleet's ships the same, within FLEET.sight and PIN.near.
 
+import { hyp } from '@/core/hyp';
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Foe } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -60,7 +61,7 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
     for (const g of guns.standing()) {
       let close = near.get(g.near);
       if (close === undefined) {
-        close = Math.hypot(g.near.x - her.x, g.near.z - her.z) <= g.near.r + PIN.near;
+        close = hyp(g.near.x - her.x, g.near.z - her.z) <= g.near.r + PIN.near;
         near.set(g.near, close);
       }
       if (close) out.push({ id: g.id, x: g.x, y: g.muzzle + PIN.overGun, z: g.z, sight: g.sight });
@@ -68,20 +69,20 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
   }
   const fort = contentOf(e, redFort);
   const home = fort && !fort.beaten() ? fort.site()?.home : null;
-  if (home && Math.hypot(home.x - her.x, home.z - her.z) <= home.r + PIN.near) {
+  if (home && hyp(home.x - her.x, home.z - her.z) <= home.r + PIN.near) {
     for (const f of e.foes()) if (longshipOf(f.id) && f.afloat) out.push({ id: f.id, x: f.x, y: SEA_Y + PIN.overShip, z: f.z });
   }
   const nv = contentOf(e, navy);
   if (nv) {
     for (const sh of nv.ships()) {
-      if (sh.sunk || Math.hypot(sh.x - her.x, sh.z - her.z) > NAVY.sight + PIN.near) continue;
+      if (sh.sunk || hyp(sh.x - her.x, sh.z - her.z) > NAVY.sight + PIN.near) continue;
       out.push({ id: NAVY_PREFIX + sh.id, x: sh.x, y: SEA_Y + PIN.overWarship * NAVY.kinds[sh.kind].scale, z: sh.z });
     }
   }
   const rp = contentOf(e, redPairs);
   if (rp) {
     for (const b of rp.brigs()) {
-      if (b.sunk || Math.hypot(b.x - her.x, b.z - her.z) > PAIRS.sight + PIN.near) continue;
+      if (b.sunk || hyp(b.x - her.x, b.z - her.z) > PAIRS.sight + PIN.near) continue;
       out.push({ id: PAIR_PREFIX + b.id, x: b.x, y: SEA_Y + PIN.overBrig, z: b.z, sight: PAIRS.sight });
     }
   }
@@ -89,7 +90,7 @@ export function pinsOf(e: PinSource, her: { x: number; z: number }): Pinned[] {
   const iron = contentOf(e, ironFleet);
   if (iron) {
     for (const sh of iron.ships()) {
-      if (sh.sunk || Math.hypot(sh.x - her.x, sh.z - her.z) > FLEET.sight + PIN.near) continue;
+      if (sh.sunk || hyp(sh.x - her.x, sh.z - her.z) > FLEET.sight + PIN.near) continue;
       out.push({ id: IRON_PREFIX + sh.id, x: sh.x, y: SEA_Y + PIN.overBrig, z: sh.z, sight: FLEET.sight });
     }
   }
@@ -108,6 +109,6 @@ export interface Pointer {
 /** Pointers closer than PIN.apart to one before them are dropped, and any within PIN.apart of `taken` (the sea's own edge mark). */
 export function spread(ps: readonly Pointer[], taken: readonly { x: number; y: number }[] = []): Pointer[] {
   const out: Pointer[] = [];
-  for (const p of ps) if (![...taken, ...out].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < PIN.apart)) out.push(p);
+  for (const p of ps) if (![...taken, ...out].some((q) => hyp(q.x - p.x, q.y - p.y) < PIN.apart)) out.push(p);
   return out;
 }

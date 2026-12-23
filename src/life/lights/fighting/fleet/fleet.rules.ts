@@ -46,6 +46,7 @@
 // unmoored (the squads set ashore of such a save are read and dropped). Balls in the air, reloads and her target are
 // not saved.
 
+import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
@@ -451,29 +452,29 @@ export default defineRules<FleetBag, Fleet>({
       const o = bag.out[key], foe = o?.order?.kind === 'fire' ? o.order.foe : null;
       if (!o || !foe) return false;
       const f = foeById(ctx, foe);
-      return !!f && Math.hypot(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + FLEET.room;
+      return !!f && hyp(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + FLEET.room;
     };
     const roomIf = (a: string, b: string, h: HullBox): HullBox => (engaged(a) || engaged(b) ? roomy(h) : h);
     /** (Fighting 06c) Every foe afloat near (x, z), its hull with FLEET.room round it. */
     const foeHulls = (x: number, z: number, within: number): HullBox[] =>
       foesOf(ctx)
-        .filter((f) => f.afloat && Math.hypot(f.x - x, f.z - z) <= within)
+        .filter((f) => f.afloat && hyp(f.x - x, f.z - z) <= within)
         .map((f) => roomy({ x: f.x, z: f.z, heading: f.heading ?? 0, long: f.long ?? f.r * 2, beam: f.beam ?? (f.long ?? f.r * 2) / 3 }));
     /** (Fighting 06c) Her hull at (x, z, h) no deeper in any other ship's or foe's room than it lies now. */
     const roomOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean => {
       const now = boxOf(key, o.x, o.z, o.heading), next = boxOf(key, x, z, h);
-      const near = Math.hypot(now.long, now.beam) + 10;
+      const near = hyp(now.long, now.beam) + 10;
       const rooms = foeHulls(o.x, o.z, near);
       for (const k2 of afloat()) {
         const p2 = k2 === key ? null : whereOf(k2);
-        if (p2 && Math.hypot(p2.x - o.x, p2.z - o.z) <= near) rooms.push(roomIf(key, k2, boxOf(k2, p2.x, p2.z, p2.heading)));
+        if (p2 && hyp(p2.x - o.x, p2.z - o.z) <= near) rooms.push(roomIf(key, k2, boxOf(k2, p2.x, p2.z, p2.heading)));
       }
       // (Fighting 27) Nor her hull itself deeper into a foe's or a consort's: how deep two rooms lie says less than it seems of the hulls in them.
       return rooms.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9) && clearOfFoes(key, o, { x, z, heading: h }) && clearOfOurs(key, o, { x, z, heading: h });
     };
     /** (Fighting 27) Her hull at `to` no deeper in any foe's hull than at `o` (no room kept). */
     const clearOfFoes = (key: string, o: { x: number; z: number; heading: number }, to: { x: number; z: number; heading: number }): boolean => {
-      const near = foesOf(ctx).filter((f) => f.afloat && !f.passes && Math.hypot(f.x - to.x, f.z - to.z) < 14);
+      const near = foesOf(ctx).filter((f) => f.afloat && !f.passes && hyp(f.x - to.x, f.z - to.z) < 14);
       if (!near.length) return true;
       const now = drawn(key, o), next = drawn(key, to);
       return near.map((f) => boxOfFoe(f)).every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
@@ -483,7 +484,7 @@ export default defineRules<FleetBag, Fleet>({
       const now = drawn(key, o), next = drawn(key, to);
       return [...afloat()].every((k2) => {
         const p = k2 === key ? null : whereOf(k2);
-        if (!p || Math.hypot(p.x - to.x, p.z - to.z) >= 14) return true;
+        if (!p || hyp(p.x - to.x, p.z - to.z) >= 14) return true;
         const m = drawn(k2, p);
         return overlapOf(next, m) <= overlapOf(now, m) + 1e-9;
       });
@@ -494,10 +495,10 @@ export default defineRules<FleetBag, Fleet>({
       const now = wide(drawn(key, o)), next = wide(drawn(key, { x, z, heading: h }));
       const hulls: HullBox[] = [];
       // (A kraken's arm holds her where it lies.)
-      for (const f of foesOf(ctx)) if (f.afloat && !f.passes && f.owner !== 'kraken' && Math.hypot(f.x - x, f.z - z) < 14) hulls.push(boxOfFoe(f));
+      for (const f of foesOf(ctx)) if (f.afloat && !f.passes && f.owner !== 'kraken' && hyp(f.x - x, f.z - z) < 14) hulls.push(boxOfFoe(f));
       for (const k2 of afloat()) {
         const p = k2 === key ? null : whereOf(k2);
-        if (p && Math.hypot(p.x - x, p.z - z) < 14) hulls.push(drawn(k2, p));
+        if (p && hyp(p.x - x, p.z - z) < 14) hulls.push(drawn(k2, p));
       }
       return hullOk(key, o, x, z, h) && (!solid || hullMay(solid, drawn(key, { x, z, heading: h }), drawn(key, o))) && hulls.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
     };
@@ -557,13 +558,13 @@ export default defineRules<FleetBag, Fleet>({
       for (let dz = -FLEET.mooring; dz <= FLEET.mooring; dz++)
         for (let dx = -FLEET.mooring; dx <= FLEET.mooring; dx++) {
           const x = cx + dx, z = cz + dz;
-          if (N8.every(([a, b]) => water(x + a, z + b)) && water(x, z) && depthIn(solid!, boxOf('cog-0', x + 0.5, z + 0.5, 0)) <= SOLID_TOL) cells.push({ x: x + 0.5, z: z + 0.5, d: Math.hypot(x + 0.5 - home.x, z + 0.5 - home.z) });
+          if (N8.every(([a, b]) => water(x + a, z + b)) && water(x, z) && depthIn(solid!, boxOf('cog-0', x + 0.5, z + 0.5, 0)) <= SOLID_TOL) cells.push({ x: x + 0.5, z: z + 0.5, d: hyp(x + 0.5 - home.x, z + 0.5 - home.z) });
         }
       cells.sort((a, b) => a.d - b.d || a.z - b.z || a.x - b.x);
       const spots: { x: number; z: number }[] = [];
       for (const c of cells) {
         if (spots.length >= n) break;
-        if (spots.every((p) => Math.hypot(p.x - c.x, p.z - c.z) >= apart - 1e-9)) spots.push({ x: c.x, z: c.z });
+        if (spots.every((p) => hyp(p.x - c.x, p.z - c.z) >= apart - 1e-9)) spots.push({ x: c.x, z: c.z });
       }
       moorCache = { key, spots };
       return spots;
@@ -580,7 +581,7 @@ export default defineRules<FleetBag, Fleet>({
       let best: { x: number; z: number; home: boolean } | null = null, bd = r;
       const all = [...(bag.home ? [{ ...bag.home, home: true }] : []), ...bag.piers.map((p) => ({ ...p, home: false }))];
       for (const p of all) {
-        const d = Math.hypot(p.x - x, p.z - z);
+        const d = hyp(p.x - x, p.z - z);
         if (d <= bd) {
           best = p;
           bd = d;
@@ -602,7 +603,7 @@ export default defineRules<FleetBag, Fleet>({
     const fields = new Map<string, Field>();
     /** (Platform 16) With `goals` the way is laid only as far as the nearest of them (`layWay`); not kept for others. */
     function fieldTo(tx: number, tz: number, from: readonly { x: number; z: number }[], goals?: readonly { x: number; z: number }[]): Field {
-      const far = Math.max(0, ...from.map((p) => Math.hypot(p.x - tx, p.z - tz)));
+      const far = Math.max(0, ...from.map((p) => hyp(p.x - tx, p.z - tz)));
       const r = Math.ceil((far + FLEET.box) / 16) * 16;
       const cx = Math.floor(tx), cz = Math.floor(tz);
       const key = `${cx},${cz},${r}`;
@@ -651,7 +652,7 @@ export default defineRules<FleetBag, Fleet>({
         let at: { x: number; z: number; heading: number } | null = o ?? null;
         if (!at && homesHeld().length) {
           const m = mooringOf(key);
-          if (m && homesHeld().some((h) => Math.hypot(m.x - h.x, m.z - h.z) <= h.r)) at = { ...m, heading: 0 };
+          if (m && homesHeld().some((h) => hyp(m.x - h.x, m.z - h.z) <= h.r)) at = { ...m, heading: 0 };
         }
         if (at) out.push({ craft: craftOfKey(key), x: at.x, z: at.z, heading: at.heading });
       }
@@ -724,7 +725,7 @@ export default defineRules<FleetBag, Fleet>({
         let want = (i + 1) * back, at = { x: her.x, z: her.z };
         let found = false;
         for (const p of wake) {
-          const d = Math.hypot(p.x - at.x, p.z - at.z);
+          const d = hyp(p.x - at.x, p.z - at.z);
           if (d >= want) {
             at = { x: at.x + ((p.x - at.x) * want) / d, z: at.z + ((p.z - at.z) * want) / d };
             found = true;
@@ -742,7 +743,7 @@ export default defineRules<FleetBag, Fleet>({
     /** The foe this ship fights now (her target first), or null: no fight near her. */
     function fightFor(key: string, her: { x: number; z: number }, foes: Foe[]): Foe | null {
       if (gunsOf(key) <= 0) return null;
-      const near = (f: Foe, r: number): boolean => f.taken < f.hits && Math.hypot(f.x - her.x, f.z - her.z) <= r;
+      const near = (f: Foe, r: number): boolean => f.taken < f.hits && hyp(f.x - her.x, f.z - her.z) <= r;
       const was = bag.out[key]?.order;
       // (Fighting 17) Her picked target first, while it lies within FOCUS.reach of her.
       const fo = focus ? foes.find((f) => f.id === focus) : undefined;
@@ -756,14 +757,14 @@ export default defineRules<FleetBag, Fleet>({
       const o = whereOf(key)!;
       let best: Foe | null = null, bd = Infinity;
       for (const f of foes) {
-        const d = Math.hypot(f.x - o.x, f.z - o.z);
+        const d = hyp(f.x - o.x, f.z - o.z);
         if (f.armed && near(f, FLEET_FIGHT.engage) && d < bd) [best, bd] = [f, d];
       }
       return best;
     }
     /** Keeps her station: straight to it when near and clear, else by her way over water. */
     function keep(key: string, o: Out, st: { x: number; z: number; heading: number }, dt: number): void {
-      const d = Math.hypot(st.x - o.x, st.z - o.z);
+      const d = hyp(st.x - o.x, st.z - o.z);
       if (d > FLEET.near) {
         sail(key, o, st.x, st.z, dt);
         return;
@@ -799,11 +800,11 @@ export default defineRules<FleetBag, Fleet>({
             if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
             const x = (dx === 0 && dz === 0 ? tx : cx + 0.5 + dx * FLEET.apart), z = (dx === 0 && dz === 0 ? tz : cz + 0.5 + dz * FLEET.apart);
             if (stepsAt(f, x, z) < 0 || !water(x, z)) continue;
-            if (busy.some((p) => Math.hypot(p.x - x, p.z - z) < FLEET.apart)) continue;
-            spots.push({ x, z, d: Math.hypot(x - tx, z - tz) });
+            if (busy.some((p) => hyp(p.x - x, p.z - z) < FLEET.apart)) continue;
+            spots.push({ x, z, d: hyp(x - tx, z - tz) });
           }
       spots.sort((a, b) => a.d - b.d);
-      const ships = keys.map((k, i) => ({ k, d: Math.hypot(from[i]!.x - tx, from[i]!.z - tz) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+      const ships = keys.map((k, i) => ({ k, d: hyp(from[i]!.x - tx, from[i]!.z - tz) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
       const out = new Map<string, { x: number; z: number }>();
       ships.forEach((sh, i) => {
         const p = spots[i];
@@ -815,7 +816,7 @@ export default defineRules<FleetBag, Fleet>({
     // ── moving one ship a step ──
     /** Sails a ship toward (tx, tz) for dt; true: she is there (or as near as her hull lies clear of it). */
     function sail(key: string, o: Out, tx: number, tz: number, dt: number): boolean {
-      if (Math.hypot(tx - o.x, tz - o.z) <= FLEET.arrive) return true;
+      if (hyp(tx - o.x, tz - o.z) <= FLEET.arrive) return true;
       seaNow();
       if (!solid) return false;
       const box = boxOf(key, 0, 0, 0);
@@ -823,8 +824,8 @@ export default defineRules<FleetBag, Fleet>({
       // (Lighthouses 08c) No nearer her point in FLEET.relay * 2 seconds (eased off another of hers each tick, her way
       // laid afresh each tick from there, so never seen held): she is held, and her way is laid round them.
       {
-        const d = Math.hypot(tx - o.x, tz - o.z), p = gaining.get(key);
-        if (!p || Math.hypot(p.tx - tx, p.tz - tz) > 1 || d < p.best - 0.5 || s.played < p.since) gaining.set(key, { tx, tz, best: d, since: s.played });
+        const d = hyp(tx - o.x, tz - o.z), p = gaining.get(key);
+        if (!p || hyp(p.tx - tx, p.tz - tz) > 1 || d < p.best - 0.5 || s.played < p.since) gaining.set(key, { tx, tz, best: d, since: s.played });
         else if (w && s.played - p.since >= FLEET.relay * 2) {
           w.keeper.waited = Math.max(w.keeper.waited, FLEET.relay);
           if (w.astern < 0) w.astern = 0;
@@ -875,14 +876,14 @@ export default defineRules<FleetBag, Fleet>({
         }
         w.astern = -1;
       }
-      const moved = w ? Math.hypot(w.tx - tx, w.tz - tz) : Infinity;
+      const moved = w ? hyp(w.tx - tx, w.tz - tz) : Infinity;
       // (Fighting 27) Eased off a hull by a hair (every tick, two of hers close by), her way is shifted with her, not laid
       // anew: a whole laying a tick for each cost the game its frames. Laid again within a second, or a column off.
       if (w && s.played - w.laid < 1 && w.way.length - w.keeper.s > 2) {
         const nx = w.shift.x + o.x - w.keeper.x, nz = w.shift.z + o.z - w.keeper.z;
-        if (Math.hypot(nx, nz) < 1) [w.shift.x, w.shift.z, w.keeper.x, w.keeper.z, w.keeper.heading] = [nx, nz, o.x, o.z, o.heading];
+        if (hyp(nx, nz) < 1) [w.shift.x, w.shift.z, w.keeper.x, w.keeper.z, w.keeper.heading] = [nx, nz, o.x, o.z, o.heading];
       }
-      if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * Math.hypot(tx - o.x, tz - o.z)) || w.astern < 0 || Math.hypot(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
+      if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * hyp(tx - o.x, tz - o.z)) || w.astern < 0 || hyp(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
         const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
         // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
         // (Order 11) And every foe afloat near, its room round it: a hulk or a longship lying across her way.
@@ -890,12 +891,12 @@ export default defineRules<FleetBag, Fleet>({
         // (Lighthouses 08c) Hers at the helm lying to (as at a landing): her hull as drawn, its room round it, laid
         // round from the first (else a way past her bow is laid again each tick as she is eased off her, for ever).
         const hk = helmKey(), her = atHelmOf(ctx);
-        if (hk && hk !== key && her && herPace < LYING && Math.hypot(her.x - o.x, her.z - o.z) <= 40) lying.push(roomy(drawn(hk, her)));
+        if (hk && hk !== key && her && herPace < LYING && hyp(her.x - o.x, her.z - o.z) <= 40) lying.push(roomy(drawn(hk, her)));
         if (held % 2 === 1)
           for (const k2 of afloat()) {
             if (k2 === key || under.has(k2)) continue;
             const p = whereOf(k2);
-            if (p && Math.hypot(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
+            if (p && hyp(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
           }
         const r = wayRound(o, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam, undefined, false, held > 0);
         const way = new PointWay(r.points), straight = laneOf(way), shift = { x: 0, z: 0 };
@@ -949,7 +950,7 @@ export default defineRules<FleetBag, Fleet>({
       o.heading = at.heading;
       // There: at the way's end (her point, or as near as her hull lies clear of it); or held within two of her
       // lengths of her point by ships of hers lying there.
-      const there = at.s >= length - 1e-6 || (k.waited >= FLEET.relay && Math.hypot(tx - at.x, tz - at.z) <= 2 * box.long);
+      const there = at.s >= length - 1e-6 || (k.waited >= FLEET.relay && hyp(tx - at.x, tz - at.z) <= 2 * box.long);
       if (there) under.delete(key);
       else under.add(key);
       return there;
@@ -1025,7 +1026,7 @@ export default defineRules<FleetBag, Fleet>({
     };
     const reachOf = (at: { x: number; z: number; heading: number }, f: Foe): number => {
       const [dx, dz] = directionOf(at.heading);
-      return Math.min(...[-HALF, 0, HALF].map((k) => Math.hypot(f.x - at.x - dx * k, f.z - at.z - dz * k)));
+      return Math.min(...[-HALF, 0, HALF].map((k) => hyp(f.x - at.x - dx * k, f.z - at.z - dz * k)));
     };
     /** (Sea 29) A ship's key among her upgrades and equipment (`'first'` or her id) from her fleet key (`cog-3`). */
     const gearKey = (key: string): string => (key === 'first' ? 'first' : key.slice(key.lastIndexOf('-') + 1));
@@ -1045,7 +1046,7 @@ export default defineRules<FleetBag, Fleet>({
       if (!foe) {
         let best = Infinity;
         for (const f of foes) {
-          const d = Math.hypot(f.x - at.x, f.z - at.z);
+          const d = hyp(f.x - at.x, f.z - at.z);
           if (d < best && ok(f)) [foe, best] = [f, d];
         }
       }
@@ -1104,7 +1105,7 @@ export default defineRules<FleetBag, Fleet>({
             out: !!o,
             order: o?.order ?? null,
             following,
-            lies: key === hk ? 'helm' : !o ? 'home' : o.moored ? (o.pier && bag.home && Math.hypot(o.pier.x - bag.home.x, o.pier.z - bag.home.z) < FLEET.moor ? 'home' : 'moored') : following ? 'with' : 'sea',
+            lies: key === hk ? 'helm' : !o ? 'home' : o.moored ? (o.pier && bag.home && hyp(o.pier.x - bag.home.x, o.pier.z - bag.home.z) < FLEET.moor ? 'home' : 'moored') : following ? 'with' : 'sea',
             helm: key === hk,
             guns: gunsOf(key),
           };
@@ -1275,9 +1276,9 @@ export default defineRules<FleetBag, Fleet>({
         // Her pace and her wake.
         const her = atHelmOf(ctx);
         if (her) {
-          if (herWas && t > herWas.t) herPace = 0.7 * herPace + 0.3 * Math.min(4, Math.hypot(her.x - herWas.x, her.z - herWas.z) / (t - herWas.t));
+          if (herWas && t > herWas.t) herPace = 0.7 * herPace + 0.3 * Math.min(4, hyp(her.x - herWas.x, her.z - herWas.z) / (t - herWas.t));
           herWas = { x: her.x, z: her.z, t };
-          if (!wake.length || Math.hypot(wake[0]!.x - her.x, wake[0]!.z - her.z) >= 1) wake = [{ x: her.x, z: her.z }, ...wake.slice(0, 80)];
+          if (!wake.length || hyp(wake[0]!.x - her.x, wake[0]!.z - her.z) >= 1) wake = [{ x: her.x, z: her.z }, ...wake.slice(0, 80)];
         } else herPace = 0;
         // Ships gone (sold, sunk, sent on a route) are out no more.
         for (const k of Object.keys(bag.out)) if (!ships.includes(k)) delete bag.out[k];
@@ -1303,7 +1304,7 @@ export default defineRules<FleetBag, Fleet>({
             joined.delete(key);
             continue;
           }
-          const d = Math.hypot(o.x - her.x, o.z - her.z);
+          const d = hyp(o.x - her.x, o.z - her.z);
           if (d <= FLEET.join) joined.add(key);
           else if (d > FLEET.leave) joined.delete(key);
         }
@@ -1360,18 +1361,18 @@ export default defineRules<FleetBag, Fleet>({
             } else if (order?.kind === 'fire') {
               const f = foes.find((x) => x.id === order.foe)!;
               const stand = FLEET_GUN.reach - FLEET_FIGHT.inside;
-              const d = Math.hypot(f.x - o.x, f.z - o.z);
+              const d = hyp(f.x - o.x, f.z - o.z);
               // (Fighting 06c) Out of range, to her own station round it (never all to one point); in range, or
               // there, her side to it. (Never off it again as it closes: it is fought, not run from.)
               const st = stationOn(key, f, stand);
-              if (d > stand + 0.25 && (!st || Math.hypot(st.x - o.x, st.z - o.z) > 1)) sail(key, o, st ? st.x : f.x, st ? st.z : f.z, dt);
+              if (d > stand + 0.25 && (!st || hyp(st.x - o.x, st.z - o.z) > 1)) sail(key, o, st ? st.x : f.x, st ? st.z : f.z, dt);
               else broadside(key, o, f.x, f.z, dt);
             } else {
               // No gun, an armed foe near: out of its reach. Else her station in the line (her not leading: she lies).
               let near: Foe | null = null, nd = Infinity;
               if (gunsOf(key) === 0)
                 for (const f of foes) {
-                  const d = Math.hypot(f.x - o.x, f.z - o.z);
+                  const d = hyp(f.x - o.x, f.z - o.z);
                   if (f.armed && d < f.armed.reach + FLEET.keepOut && d < nd) [near, nd] = [f, d];
                 }
               const st = line.get(key);
@@ -1397,7 +1398,7 @@ export default defineRules<FleetBag, Fleet>({
               if (!p) continue;
               const gap = hullGap(drawn(k, o), drawn(m, p));
               if (gap >= FLEET.clear) continue;
-              const d = Math.hypot(o.x - p.x, o.z - p.z) || 1e-6, ux = (o.x - p.x) / d || 1, uz = (o.z - p.z) / d;
+              const d = hyp(o.x - p.x, o.z - p.z) || 1e-6, ux = (o.x - p.x) / d || 1, uz = (o.z - p.z) / d;
               const step = Math.min(FLEET.clear - gap + 0.01, FLEET.ease * dt);
               let eased = false;
               for (const [vx, vz] of [[ux, uz], [-uz, ux], [uz, -ux]] as const) {
@@ -1432,7 +1433,7 @@ export default defineRules<FleetBag, Fleet>({
             continue;
           }
           const f = foeById(ctx, b.foe);
-          const hit = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
+          const hit = !!f && hyp(b.x - f.x, b.z - f.z) <= f.r;
           falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
           if (hit) {
             // (Sea 29) Her equipment: heavy shot counts more (parts add up), chain shot tears sails, fire shot burns.

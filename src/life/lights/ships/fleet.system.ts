@@ -13,6 +13,7 @@
 // Caps: the player's ships (a handful); two crew each, only at the quay; six crates in the stack. Out of view
 // costs little: a ship lying far from the view is not posed.
 
+import { hyp } from '@/core/hyp';
 import { key, SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { ShipKind } from '@/empire/lights-api';
@@ -270,7 +271,7 @@ export function yardMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, taken:
 function quayMooring(q: Landing, size: number, kind: ShipKind, k: number): Pose {
   const wx = (q.water % size) + 0.5, wz = Math.floor(q.water / size) + 0.5;
   const ox = (q.open % size) + 0.5, oz = Math.floor(q.open / size) + 0.5;
-  const d = Math.hypot(ox - wx, oz - wz) || 1;
+  const d = hyp(ox - wx, oz - wz) || 1;
   const dx = (ox - wx) / d, dz = (oz - wz) / d;
   const out = OFF + k * (lengthOf(kind).half * 2 + 1);
   return { x: wx + dx * out, z: wz + dz * out, yaw: Math.atan2(dx, dz) };
@@ -293,11 +294,11 @@ export function quayLie(shape: ShapePlan, q: Landing, size: number, kind: ShipKi
  */
 function quayApart(shape: ShapePlan, q: Landing, kind: ShipKind, k: number, at: Pose, lit: (x: number, z: number) => boolean): Pose {
   const ax = at.x - q.shore.x, az = at.z - q.shore.z;
-  const l = Math.hypot(ax, az) || 1;
+  const l = hyp(ax, az) || 1;
   const ux = ax / l, uz = az / l;
   const step = (k - 1) * (lengthOf(kind).half * 2 + 1);
   for (const [dx, dz] of [[ux, uz], [-uz, ux], [uz, -ux], [ux - uz, uz + ux], [ux + uz, uz - ux]] as const) {
-    const n = Math.hypot(dx, dz) || 1;
+    const n = hyp(dx, dz) || 1;
     const p = { x: at.x + (dx / n) * step, z: at.z + (dz / n) * step, yaw: at.yaw };
     if (clearAt(shape, p, kind) && lit(p.x, p.z)) return p;
   }
@@ -533,7 +534,7 @@ function othersOf(st: State, d: Drawn, sea: Sea, pier: Pier | null): HullBox[] {
     const wx = (q.water % size) + 0.5, wz = Math.floor(q.water / size) + 0.5;
     const ox = (q.open % size) + 0.5, oz = Math.floor(q.open / size) + 0.5;
     const [dx, dz] = q.open !== q.water ? [ox - wx, oz - wz] : [wx - q.shore.x, wz - q.shore.z];
-    const n = Math.hypot(dx, dz) || 1;
+    const n = hyp(dx, dz) || 1;
     // (From the quay's water column's shore edge outward: never back across the pier.)
     const [long, beam] = hullOf('cog');
     const len = long + OFF + 1;
@@ -835,9 +836,9 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     // A gentle arc out and round, her sail set while she makes her way.
     want = { x: f.x + (d.moor.x - f.x) * e, z: f.z + (d.moor.z - f.z) * e, yaw: f.yaw + angleTo(f.yaw, d.moor.yaw) * easeInOut(Math.min(1, k * 1.25)) };
     sailing = k > 0.08 && k < 0.85;
-    d.speed = Math.hypot(d.moor.x - f.x, d.moor.z - f.z) / GLIDE;
+    d.speed = hyp(d.moor.x - f.x, d.moor.z - f.z) / GLIDE;
     // (Sea 18) Kept off every other hull on her way to her mooring; held, her glide waits (its clock stands).
-    const length = Math.hypot(d.moor.x - f.x, d.moor.z - f.z);
+    const length = hyp(d.moor.x - f.x, d.moor.z - f.z);
     if (length > 0.5) {
       const m = d.moor;
       const lane: Lane = (s) => {
@@ -876,7 +877,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   if (mine) [mine.x, mine.z, mine.heading] = [d.x, d.z, headingOf(d.yaw)];
   const f = lifeFocus();
   const lying = !sailing && d.speed < 0.05;
-  if (lying && f && Math.hypot(f.x - d.x, f.z - d.z) > FAR && d.m[15] === 1) return;
+  if (lying && f && hyp(f.x - d.x, f.z - d.z) > FAR && d.m[15] === 1) return;
   const w = signals.wind(d.x, d.z);
   const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw);
   // (Slice 05b) A sails moment lets her canvas fall where she lies, to show it larger.
@@ -912,7 +913,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const top = mulInto(st.m3, STEADY, place(0, mast ? mast.head + 0.3 : 3, 0, 0, 1, 1, 1, st.m2));
   d.top = { x: top[12]!, y: top[13]!, z: top[14]! };
   // Wake: rings behind her as she makes way.
-  const moved = Math.hypot(d.x - d.lastX, d.z - d.lastZ);
+  const moved = hyp(d.x - d.lastX, d.z - d.lastZ);
   d.lastX = d.x;
   d.lastZ = d.z;
   if (!rough() && d.speed > 0.3) {
@@ -962,7 +963,7 @@ function stackAt(st: State, q: Landing): State['stack'] {
     for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) {
       const x = Math.floor(q.shore.x) + dx, z = Math.floor(q.shore.z) + dz;
       if (!isLand(shape, x + 0.5, z + 0.5) || shape.kinds.has(key(x, Math.round(groundY(shape, x + 0.5, z + 0.5) / 0.8), z))) continue;
-      const dd = Math.hypot(dx, dz);
+      const dd = hyp(dx, dz);
       if (dd < bd) [bd, best] = [dd, { x: x + 0.5, z: z + 0.5 }];
     }
   }
@@ -985,7 +986,7 @@ function poseLink(h: InstanceHandle, a: Pt, b: Pt, k: number, m: Mat4): void {
   const len = Math.max(0.01, Math.hypot(ex, ey, ez));
   const fx = ex / len, fy = ey / len, fz = ez / len;
   let rx = fz, rz = -fx;
-  const rl = Math.hypot(rx, rz) || 1;
+  const rl = hyp(rx, rz) || 1;
   rx /= rl;
   rz /= rl;
   const ux = rz * fy, uy = rx * fz - rz * fx, uz = -rx * fy;
@@ -1081,7 +1082,7 @@ function plankTop(d: Drawn, shore: Pt): Pt {
   const g = d.body.rig.gangway;
   const deck = d.body.rig.hull.deck(0.9);
   const tries = [onHull(d, [g[0], g[1], g[2]]), onHull(d, [-g[0], g[1], g[2]]), onHull(d, [0, deck + 0.05, d.body.rig.bow * 0.82])];
-  return tries.sort((a, b) => Math.hypot(a.x - shore.x, a.z - shore.z) - Math.hypot(b.x - shore.x, b.z - shore.z))[0]!;
+  return tries.sort((a, b) => hyp(a.x - shore.x, a.z - shore.z) - hyp(b.x - shore.x, b.z - shore.z))[0]!;
 }
 
 // ───────────────────────────────────────────────────────────────── system ──
@@ -1143,7 +1144,7 @@ export default defineSystem<State>({
       if (h.what.startsWith('ship:')) continue;
       live.add(h.what);
       const was = st.still.get(h.what);
-      const t = was && Math.hypot(h.x - was.x, h.z - was.z) < 0.02 ? was.t + dt : 0;
+      const t = was && hyp(h.x - was.x, h.z - was.z) < 0.02 ? was.t + dt : 0;
       st.still.set(h.what, { x: h.x, z: h.z, t });
       if (t >= 1) resting.push(h);
     }

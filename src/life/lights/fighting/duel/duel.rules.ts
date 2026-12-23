@@ -48,6 +48,7 @@
 // a ship of hers (`prefer`, the Grey Court's: her weakest) lays its guns on her when she is in its reach.
 // Her ships mend while she is ashore (no hand on a helm): a hit every DUEL.mend seconds of play off each.
 
+import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, foeById, foesOf, herOf, keepHull, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM, shoved, tellHulls, type Bump } from '@/empire/lights/fighting/hulls';
@@ -500,7 +501,7 @@ export default defineRules<DuelBag, Duel>({
       let best: string | null = null, bd: number = DUEL.pass;
       for (const o of seen) {
         if (o.key === key || o.helm || o.craft.kind === 'dinghy' || gone(o.craft)) continue;
-        const d = Math.hypot(o.x - where.x, o.z - where.z);
+        const d = hyp(o.x - where.x, o.z - where.z);
         if (d <= bd) [best, bd] = [o.key, d];
       }
       return best;
@@ -561,7 +562,7 @@ export default defineRules<DuelBag, Duel>({
     };
     /** Its whole hull no deeper in anything built or ashore than it lies now (Sea 19b). */
     const hullOk = (next: HullBox, now: HullBox): boolean => (seaNow(), !solid || hullMay(solid, next, now));
-    const inHome = (f: Foe, x: number, z: number): boolean => !f.home || Math.hypot(x - f.home.x, z - f.home.z) <= f.home.r;
+    const inHome = (f: Foe, x: number, z: number): boolean => !f.home || hyp(x - f.home.x, z - f.home.z) <= f.home.r;
     /** A ship's hard turn in the last second. */
     const hard = (key: string): boolean => {
       const tr = trails.get(key);
@@ -599,7 +600,7 @@ export default defineRules<DuelBag, Duel>({
     /** Her way now (columns a second), from where she was told. */
     const wayOf = (key: string): number => {
       const w = ways.get(key);
-      return w ? Math.hypot(w.vx, w.vz) : 0;
+      return w ? hyp(w.vx, w.vz) : 0;
     };
     /** The spot alongside her on the foe's side: beam to beam, DUEL.alongside of water between the hulls. */
     const beside = (f: Foe, her: Mark): { x: number; z: number } => {
@@ -629,9 +630,9 @@ export default defineRules<DuelBag, Duel>({
       // (Platform 25) Every armed foe afloat (a wonder's every gun too) against each ship of hers, each frame: two hulls
       // whose middles lie farther apart than both their half-diagonals (and a margin) cannot touch, and are passed by
       // before their rectangles are made.
-      const fb = boxOfFoe(f), fr = Math.hypot(fb.long, fb.beam) / 2;
+      const fb = boxOfFoe(f), fr = hyp(fb.long, fb.beam) / 2;
       for (const o of seen) {
-        const [ol, ob] = hullBoxOf(o.craft), far = fr + Math.hypot(ol, ob) / 2 + 0.5;
+        const [ol, ob] = hullBoxOf(o.craft), far = fr + hyp(ol, ob) / 2 + 0.5;
         if (Math.abs(f.x - o.x) > far || Math.abs(f.z - o.z) > far) continue;
         if (hullGap(fb, boxOfShip(o)) >= 0) continue;
         const [hx, hz] = directionOf(o.heading);
@@ -658,7 +659,7 @@ export default defineRules<DuelBag, Duel>({
       const had = fields.get(f.id);
       if (had && had.key === key) return had.step;
       const box = f.home ? { x: f.home.x, z: f.home.z, r: f.home.r + 1 } : { x: her.x, z: her.z, r: DUEL.apart * 2 };
-      const inBox = (x: number, z: number): boolean => Math.hypot(x + 0.5 - box.x, z + 0.5 - box.z) <= box.r && Math.hypot(x + 0.5 - her.x, z + 0.5 - her.z) <= DUEL.apart * 3;
+      const inBox = (x: number, z: number): boolean => hyp(x + 0.5 - box.x, z + 0.5 - box.z) <= box.r && hyp(x + 0.5 - her.x, z + 0.5 - her.z) <= DUEL.apart * 3;
       const wet = (x: number, z: number): boolean => inBox(x, z) && water(x + 0.5, z + 0.5);
       const step = new Map<number, number>([[cell(hx, hz), 0]]);
       const queue: Array<[number, number]> = [[hx, hz]];
@@ -709,7 +710,7 @@ export default defineRules<DuelBag, Duel>({
       if (r.pts.length <= 2) return null;
       r.i = aimAlong(r.pts, r.i, f, solid, b.long, b.beam);
       const p = r.pts[r.i]!;
-      return Math.hypot(p.x - f.x, p.z - f.z) < 1e-6 ? null : headingOf(p.x - f.x, p.z - f.z);
+      return hyp(p.x - f.x, p.z - f.z) < 1e-6 ? null : headingOf(p.x - f.x, p.z - f.z);
     };
     /** Toward her, round land (by the water path), or away: the first heading (straight, then ever wider either way) with three columns of open water ahead. */
     const toward = (f: Foe, her: Mark, away: boolean): number => {
@@ -747,7 +748,7 @@ export default defineRules<DuelBag, Duel>({
     };
     function steer(f: Foe, a: Aim, her: Mark, beaten: boolean, dt: number, t: number): void {
       if (f.moves !== 'hold' && f.moves !== 'hunt') return;
-      const d = Math.hypot(her.x - f.x, her.z - f.z);
+      const d = hyp(her.x - f.x, her.z - f.z);
       const h0 = f.heading ?? 0;
       const off = bag.grapnels?.foe === f.id ? null : shoved(ctx, `foe:${f.id}`, dt);
       if (off) {
@@ -772,7 +773,7 @@ export default defineRules<DuelBag, Duel>({
         // hull never swings across hers.
         const p = beside(f, her);
         const along = Math.abs(turnFrom(h0, her.heading)) <= 25, [hx, hz] = directionOf(her.heading), L = f.long ?? 2 * f.r;
-        const q = along ? p : { x: p.x - hx * L, z: p.z - hz * L }, dq = Math.hypot(q.x - f.x, q.z - f.z);
+        const q = along ? p : { x: p.x - hx * L, z: p.z - hz * L }, dq = hyp(q.x - f.x, q.z - f.z);
         if (!along && dq <= 0.6) {
           want = her.heading;
           pace = Math.min(pace, wayOf(her.key));
@@ -812,7 +813,7 @@ export default defineRules<DuelBag, Duel>({
       // hull, a shore or its own mate in the way): it backs off a second, and stands off to its gun again. Two longships
       // laid side by side at their pier, or a sloop with its bow against her, lay there for good and never fired.
       if (f.moves === 'hunt' && !beaten && t >= a.off && bag.grapnels?.foe !== f.id && (a.closing || (go && pace > 0.3 && a.bore === null))) {
-        if (!a.stood || Math.hypot(f.x - a.stood.x, f.z - a.stood.z) > 0.5) a.stood = { x: f.x, z: f.z, t };
+        if (!a.stood || hyp(f.x - a.stood.x, f.z - a.stood.z) > 0.5) a.stood = { x: f.x, z: f.z, t };
         else if (t - a.stood.t >= DUEL.chase) [a.closing, a.stood, a.astern] = [false, null, t + 1];
       } else a.stood = null;
       if (go && f.moves === 'hunt' && bag.grapnels?.foe !== f.id) want = past(f, a, her, want);
@@ -902,7 +903,7 @@ export default defineRules<DuelBag, Duel>({
       const p = prizesOf(ctx).find((x) => x.id === id);
       if (!p) return false;
       const [fx, fz] = directionOf(her.heading);
-      return Math.min(...[-HALF, 0, HALF].map((k) => Math.hypot(p.x - her.x - fx * k, p.z - her.z - fz * k))) <= DUEL.board;
+      return Math.min(...[-HALF, 0, HALF].map((k) => hyp(p.x - her.x - fx * k, p.z - her.z - fz * k))) <= DUEL.board;
     }
 
     return {
@@ -982,10 +983,10 @@ export default defineRules<DuelBag, Duel>({
           const nearer = (dd: number, o: SeenShip): boolean => dd < d - DUEL.tie || (dd <= d + DUEL.tie && o.helm && !on!.helm) || (Math.abs(dd - d) <= DUEL.tie && o.helm === on!.helm && dd < d);
           // (Fighting 15) The ship it names, when she is whole, in its reach and inside its home water.
           const pick = f.prefer ? whole.find((o) => o.key === f.prefer) : undefined;
-          if (pick && Math.hypot(pick.x - f.x, pick.z - f.z) <= f.armed!.reach && inHome(f, pick.x, pick.z)) [on, d] = [pick, Math.hypot(pick.x - f.x, pick.z - f.z)];
+          if (pick && hyp(pick.x - f.x, pick.z - f.z) <= f.armed!.reach && inHome(f, pick.x, pick.z)) [on, d] = [pick, hyp(pick.x - f.x, pick.z - f.z)];
           for (const pass of on ? [] : [f.armed!.reach, DUEL.apart]) {
             for (const o of whole) {
-              const dd = Math.hypot(o.x - f.x, o.z - f.z);
+              const dd = hyp(o.x - f.x, o.z - f.z);
               if (dd <= pass && inHome(f, o.x, o.z) && (on === null || nearer(dd, o))) [on, d] = [o, dd];
             }
             if (on) break;
@@ -1100,7 +1101,7 @@ export default defineRules<DuelBag, Duel>({
             continue;
           }
           const now = seen.find((o) => o.key === b.craft);
-          const hit = !!now && !gone(now.craft) && (Math.hypot(b.x - now.x, b.z - now.z) <= DUEL.hit || (!!b.volley && onHull(boxOfShip(now), b.x, b.z)));
+          const hit = !!now && !gone(now.craft) && (hyp(b.x - now.x, b.z - now.z) <= DUEL.hit || (!!b.volley && onHull(boxOfShip(now), b.x, b.z)));
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
           if (hit) hurt(now!.craft, b.power ?? 1);
           // A boarder whose ball struck her at the helm closes to lay alongside.

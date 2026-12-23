@@ -23,6 +23,7 @@
 //     above the mist (./horizon.ts): the glow of home's fire and of every lit light within far sight. (The
 //     lighthouses themselves stand over it as they are: ../lighthouses/towers.show.ts, render/mist.ts.)
 
+import { hyp } from '@/core/hyp';
 import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
 import { findPieceYards } from '@/empire/lights/sea/yard';
 import { type CellKey, CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
@@ -329,7 +330,7 @@ export function startSea(host: SeaHost): Sea {
   // fleet has her there too, unmoored, so she is drawn there whichever ship is at the helm. Never lost, never moved.
   {
     const f = contentOf(empire, fleetRules), b = voyage.first;
-    if (f && voyage.repaired && voyage.craft.kind === 'first' && !f.ships().some((s) => s.ship === 'first' && s.out) && Math.hypot(b.x - voyage.berth.x, b.z - voyage.berth.z) > BERTH_REACH) f.lay('first', b.x, b.z, b.heading);
+    if (f && voyage.repaired && voyage.craft.kind === 'first' && !f.ships().some((s) => s.ship === 'first' && s.out) && hyp(b.x - voyage.berth.x, b.z - voyage.berth.z) > BERTH_REACH) f.lay('first', b.x, b.z, b.heading);
   }
   /** (Sea 37) The helm was held on the last frame: let go, her fleet has her from the very next. */
   let wasHelm = false;
@@ -358,7 +359,7 @@ export function startSea(host: SeaHost): Sea {
       for (let dx = -12; dx <= 12; dx++) {
         const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;
         if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) continue;
-        const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz);
+        const d = hyp(x + 0.5 - bx, z + 0.5 - bz);
         if (d < 1.9 || d > 12) continue;
         const h = host.height[x + z * plan.size] ?? 0;
         const dock = h === 0 && w.blocks.has(key(x, 0, z)) && !w.blocks.has(key(x, 1, z)) && !yardCols.has(x + z * plan.size);
@@ -388,7 +389,7 @@ export function startSea(host: SeaHost): Sea {
   let nearHead: { x: number; z: number; cells: (w: World) => readonly CellKey[] } | null = null;
   const layPier = (w: World): void => {
     const kit = crateSpots(w, 3);
-    const near = (p: { x: number; z: number }): number => Math.min(...kit.map((c) => Math.hypot(c.x - p.x, c.z - p.z)));
+    const near = (p: { x: number; z: number }): number => Math.min(...kit.map((c) => hyp(c.x - p.x, c.z - p.z)));
     // (Dry shore before the pier's planks: a column on the planks stands among the berthed hulls.)
     const dry = (p: { x: number; z: number }): number => ((host.height[Math.floor(p.x) + Math.floor(p.z) * plan.size] ?? 0) >= 1 ? 0 : 3);
     const free = byBerth(w, 16).filter((p) => !kit.some((c) => c.x === p.x && c.z === p.z));
@@ -396,7 +397,7 @@ export function startSea(host: SeaHost): Sea {
     const cols = gunAt ? [...kit, gunAt] : kit;
     const at = byBerth(w)[0];
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
-    const d = Math.hypot(dx, dz);
+    const d = hyp(dx, dz);
     // (Sea 16j) The quay: the dry shore nearest the pier's column (not one the crates or the gun's price use),
     // inshore of every berth.
     let quay: { x: number; z: number; y: number } | null = null;
@@ -410,7 +411,7 @@ export function startSea(host: SeaHost): Sea {
           if (h < 1 || w.blocks.has(key(x, h, z))) continue;
           if (cols.some((c) => Math.floor(c.x) === x && Math.floor(c.z) === z)) continue;
           // (Nearest the pier's column, and away from her berth before toward it.)
-          const far = Math.hypot(x + 0.5 - at.x, z + 0.5 - at.z) - 0.3 * Math.hypot(x + 0.5 - voyage.berth.x, z + 0.5 - voyage.berth.z);
+          const far = hyp(x + 0.5 - at.x, z + 0.5 - at.z) - 0.3 * hyp(x + 0.5 - voyage.berth.x, z + 0.5 - voyage.berth.z);
           if (far < best) [best, quay] = [far, { x: x + 0.5, z: z + 0.5, y: h * CELL_H }];
         }
     }
@@ -456,7 +457,7 @@ export function startSea(host: SeaHost): Sea {
           if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) continue;
           const h = host.height[x + z * plan.size] ?? 0;
           if (h < 1 || w.blocks.has(key(x, h, z))) continue;
-          const d = spots.reduce((n, q) => n + Math.hypot(x + 0.5 - q.x, z + 0.5 - q.z), 0);
+          const d = spots.reduce((n, q) => n + hyp(x + 0.5 - q.x, z + 0.5 - q.z), 0);
           if (d < best) [best, foot] = [d, { x: x + 0.5, y: h * CELL_H, z: z + 0.5 }];
         }
     show.mend = foot ? { from: foot, spots } : null;
@@ -488,7 +489,7 @@ export function startSea(host: SeaHost): Sea {
       const cx = Math.floor(lies.x), cz = Math.floor(lies.z);
       for (let z = cz - r; z <= cz + r; z++)
         for (let x = cx - r; x <= cx + r; x++) {
-          const i = x + z * size, d = Math.hypot(x + 0.5 - lies.x, z + 0.5 - lies.z);
+          const i = x + z * size, d = hyp(x + 0.5 - lies.x, z + 0.5 - lies.z);
           if (x >= 0 && z >= 0 && x < size && z < size && mask[i] === 0 && d <= r && d < best) {
             best = d;
             f = { x: x + 0.5, z: z + 0.5 };
@@ -515,7 +516,7 @@ export function startSea(host: SeaHost): Sea {
   const stepTow = (dt: number): void => {
     if (!lies || voyage.repaired) return;
     const b = voyage.berth;
-    if (atPier && laidAt && (Math.hypot(b.x - laidAt.x, b.z - laidAt.z) > 0.05 || b.heading !== laidAt.heading)) [atPier, laidAt] = [false, null];
+    if (atPier && laidAt && (hyp(b.x - laidAt.x, b.z - laidAt.z) > 0.05 || b.heading !== laidAt.heading)) [atPier, laidAt] = [false, null];
     if (atPier) return;
     seaAge += dt;
     if (!(boatNow.length > 0 && boatNow[0]!.done)) return;
@@ -527,14 +528,14 @@ export function startSea(host: SeaHost): Sea {
       const pts = towWay();
       if (!pts) return void layAtBerth();
       // (Never through another hull: she waits while one lies on her way.)
-      if (hullsAfloat().some((o) => pts.some((q) => Math.hypot(o.x - q.x, o.z - q.z) < 3.5))) return;
+      if (hullsAfloat().some((o) => pts.some((q) => hyp(o.x - q.x, o.z - q.z) < 3.5))) return;
       const lens = [0];
-      for (let k = 1; k < pts.length; k++) lens.push(lens[k - 1]! + Math.hypot(pts[k]!.x - pts[k - 1]!.x, pts[k]!.z - pts[k - 1]!.z));
+      for (let k = 1; k < pts.length; k++) lens.push(lens[k - 1]! + hyp(pts[k]!.x - pts[k - 1]!.x, pts[k]!.z - pts[k - 1]!.z));
       tow = { pts, lens, t: 0, seconds: Math.max(3.2, Math.min(5.6, lens[lens.length - 1]! / 1.6)), from: { ...lies } };
       // The view eases (never snaps) to hold her way, if its middle is far from where she is watched.
       const c = view.getCamera();
       const mx = (lies.x + voyage.berth.x) / 2, mz = (lies.z + voyage.berth.z) / 2;
-      if (host.jobs.frame.active === null && !view.getEyeCamera() && Math.hypot(c.target[0] - mx, c.target[2] - mz) > 5) easeView(mx, mz, c.zoom, 1.1);
+      if (host.jobs.frame.active === null && !view.getEyeCamera() && hyp(c.target[0] - mx, c.target[2] - mz) > 5) easeView(mx, mz, c.zoom, 1.1);
       return;
     }
     const { pts, lens, from } = tow;
@@ -558,7 +559,7 @@ export function startSea(host: SeaHost): Sea {
     if (down >= 1) lies.afloat = true;
     // (Her berth moved while she was on her way: on from where she is, to where it is now.)
     const end = pts[pts.length - 1]!;
-    if (tow.t >= 1 && Math.hypot(end.x - voyage.berth.x, end.z - voyage.berth.z) > 0.05) return void (tow = null);
+    if (tow.t >= 1 && hyp(end.x - voyage.berth.x, end.z - voyage.berth.z) > 0.05) return void (tow = null);
     if (tow.t >= 1 && Math.abs(Math.atan2(Math.sin(berthYaw() - lies.yaw), Math.cos(berthYaw() - lies.yaw))) < 0.03) layAtBerth();
   };
 
@@ -669,7 +670,7 @@ export function startSea(host: SeaHost): Sea {
     const f = helpOn === null ? undefined : helpFoes.find((q) => q.id === helpOn);
     let from: readonly [number, number] | null = [W() / 2, H() / 2];
     if (f) {
-      const b = voyage.boat, d = Math.hypot(f.x - b.x, f.z - b.z);
+      const b = voyage.boat, d = hyp(f.x - b.x, f.z - b.z);
       const p = lead.at(f, mortar ? MORTAR.flight + MORTAR.flightPer * d : flightOf(d));
       if (Math.abs(dx) + Math.abs(dy) < 1) return p;
       from = projectEye(eye, [p.x, SEA_Y, p.z], W(), H());
@@ -723,7 +724,7 @@ export function startSea(host: SeaHost): Sea {
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
     const k = d[1]! < -1e-4 ? (0.5 * CELL_H - o[1]!) / d[1]! : -1;
     if (k > 0) return { x: o[0]! + d[0]! * k, z: o[2]! + d[2]! * k };
-    const l = Math.hypot(d[0]!, d[2]!);
+    const l = hyp(d[0]!, d[2]!);
     return l > 1e-6 ? { x: o[0]! + (d[0]! / l) * 400, z: o[2]! + (d[2]! / l) * 400 } : null;
   };
   /**
@@ -777,18 +778,18 @@ export function startSea(host: SeaHost): Sea {
     const fl = fleshOnRay(view.stage, o, d, k);
     const hl = hullOnRay(o, d, k);
     const near = fl && hl ? (fl.t <= hl.t ? fl : hl) : (fl ?? hl);
-    const flesh = near && Math.hypot(near.x - b.x, near.z - b.z) <= reach && Math.hypot(near.x - b.x, near.z - b.z) >= 2 ? { x: near.x, z: near.z, y: near.y, t: near.t } : null;
+    const flesh = near && hyp(near.x - b.x, near.z - b.z) <= reach && hyp(near.x - b.x, near.z - b.z) >= 2 ? { x: near.x, z: near.z, y: near.y, t: near.t } : null;
     for (let t = 0; t < k; t += step) {
       if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
-      if (y > SEA_Y + AIM_CLIMB + CELL_H || Math.hypot(x - b.x, z - b.z) > reach) continue;
+      if (y > SEA_Y + AIM_CLIMB + CELL_H || hyp(x - b.x, z - b.z) > reach) continue;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
       const land = (host.height[cx + cz * plan.size] ?? 0) > cy;
       const bl = land ? null : w.blocks.get(key(cx, cy, cz));
       if (!land && !(bl && ruinStage(bl.ruin) < 3)) continue;
       // (Her own rail and the hull she stands on are never what she aims at.)
-      if (Math.hypot(x - b.x, z - b.z) < 2) continue;
+      if (hyp(x - b.x, z - b.z) < 2) continue;
       return { x, z, y };
     }
     return flesh ? { x: flesh.x, z: flesh.z, y: flesh.y } : sea;
@@ -808,7 +809,7 @@ export function startSea(host: SeaHost): Sea {
     const step = 0.25 / len;
     for (let t = 0; t < k; t += step) {
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
-      if (Math.hypot(x - b.x, z - b.z) > MORTAR.reach + 2 || Math.hypot(x - b.x, z - b.z) < 3) continue;
+      if (hyp(x - b.x, z - b.z) > MORTAR.reach + 2 || hyp(x - b.x, z - b.z) < 3) continue;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
       const bl = w.blocks.get(key(cx, cy, cz));
@@ -875,7 +876,7 @@ export function startSea(host: SeaHost): Sea {
     if (touch) {
       const by = (f: ActTarget): number => {
         const p = eyeToScreen({ x: f.x, y: SEA_Y + 0.6, z: f.z }, eye);
-        return p ? Math.hypot(p[0] - x, p[1] - y) : Infinity;
+        return p ? hyp(p[0] - x, p[1] - y) : Infinity;
       };
       const f = [...helpFoes].sort((p, q) => by(p) - by(q))[0];
       if (f && by(f) < 56) {
@@ -943,8 +944,8 @@ export function startSea(host: SeaHost): Sea {
   show.travel = (id, go) => {
     const l = empire.lightPower('travel') === null ? undefined : empire.lighthouses().find((q) => q.id === id && q.state === 'lit');
     const b = voyage.boat;
-    if (!l || !voyage.repaired || voyage.launching || voyage.craft.kind === 'dinghy' || Math.hypot(l.off.x - b.x, l.off.z - b.z) < TRAVEL.near) return null;
-    const near = (f: { x: number; z: number }): boolean => Math.hypot(f.x - b.x, f.z - b.z) <= TRAVEL.fight;
+    if (!l || !voyage.repaired || voyage.launching || voyage.craft.kind === 'dinghy' || hyp(l.off.x - b.x, l.off.z - b.z) < TRAVEL.near) return null;
+    const near = (f: { x: number; z: number }): boolean => hyp(f.x - b.x, f.z - b.z) <= TRAVEL.fight;
     if ((contentOf(empire, duel)?.rings().length ?? 0) > 0 || empire.foes().some((f) => f.afloat && f.armed && f.taken < f.hits && f.town === undefined && near(f) && host.field.seen(Math.floor(f.x), Math.floor(f.z)))) return 'fight';
     if (!go) return 'ok';
     const fleet = contentOf(empire, fleetRules);
@@ -1032,7 +1033,7 @@ export function startSea(host: SeaHost): Sea {
       // The repair is watched: the view comes to the wreck if it is small or off the middle.
       const w = lies;
       const c = view.getCamera();
-      if (w && (pxPerColumn(c.zoom) * 3.2 < 120 || Math.hypot(c.target[0] - w.x, c.target[2] - w.z) > 6)) easeView(w.x, w.z, Math.max(c.zoom, 120 / 3.2 / (view.canvas.clientHeight / 48)), 0.6);
+      if (w && (pxPerColumn(c.zoom) * 3.2 < 120 || hyp(c.target[0] - w.x, c.target[2] - w.z) > 6)) easeView(w.x, w.z, Math.max(c.zoom, 120 / 3.2 / (view.canvas.clientHeight / 48)), 0.6);
       return;
     }
     // (Sea 16b) A shake, no line: the guide's note and the tag say the price and how much is short already.
@@ -1058,7 +1059,7 @@ export function startSea(host: SeaHost): Sea {
       // Boat and lamp held in view together, about 500 pixels apart.
       if (at) {
         const lamp = { x: at.x + 0.5, z: at.z + 0.5 };
-        const d = Math.max(8, Math.hypot(lamp.x - voyage.boat.x, lamp.z - voyage.boat.z));
+        const d = Math.max(8, hyp(lamp.x - voyage.boat.x, lamp.z - voyage.boat.z));
         // Looking a little up the tower, so its lamp is in the picture with her.
         easeView((lamp.x + voyage.boat.x) / 2, (lamp.z + voyage.boat.z) / 2, Math.max(1, Math.min(1.7, 500 / d / (view.canvas.clientHeight / 48))), 0.8, groundAt(at.x, at.z) / 2 + 3);
       }
@@ -1170,7 +1171,7 @@ export function startSea(host: SeaHost): Sea {
     const part = a.loaded <= 1e-6 ? 1 : Math.max(0, Math.min(1, 1 - a.loaded / Math.max(0.1, whole)));
     const b = voyage.boat;
     const reach = g.reach(voyage.craft as Parameters<Gun['reach']>[0]);
-    const atReach = Math.hypot(want.x - b.x, want.z - b.z) > reach + 1e-3;
+    const atReach = hyp(want.x - b.x, want.z - b.z) > reach + 1e-3;
     // (From the circle's far side as the eye looks, round clockwise as seen from above.)
     const far = Math.atan2(-Math.cos((eye.yaw * Math.PI) / 180), -Math.sin((eye.yaw * Math.PI) / 180));
     // (Laid up a wall, it is drawn at that height.)
@@ -1590,7 +1591,7 @@ export function startSea(host: SeaHost): Sea {
       const met = contentOf(empire, deck);
       if (met) {
         const berth = voyage.berth;
-        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
+        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && hyp(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
         // (In place: the voyage reads its own array.)
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
@@ -1658,7 +1659,7 @@ export function startSea(host: SeaHost): Sea {
       placeWonderTag();
       stepView(dt);
       since += dt;
-      if (since > 2 && (Math.hypot(b.x - savedAt.x, b.z - savedAt.z) > 1 || Math.abs(b.heading - savedAt.h) > 10)) {
+      if (since > 2 && (hyp(b.x - savedAt.x, b.z - savedAt.z) > 1 || Math.abs(b.heading - savedAt.h) > 10)) {
         since = 0;
         keepNow();
       }
@@ -1799,22 +1800,22 @@ export function startSea(host: SeaHost): Sea {
         // (Fighting 10b) The foe held: one in the gun's reach that lies within 60° of the look's way from her,
         // kept till it is 90° off it or out of reach; the nearest such.
         const off = (f: ActTarget): number => Math.abs(((((headingOf(f.x - b.x, f.z - b.z) - helmEye.yaw) % 360) + 540) % 360) - 180);
-        const inReachOf = (f: ActTarget): boolean => Math.hypot(f.x - b.x, f.z - b.z) <= f.reach;
+        const inReachOf = (f: ActTarget): boolean => hyp(f.x - b.x, f.z - b.z) <= f.reach;
         // (Look 04) A phone: the help's foe (tapped, or the nearest as Fire is held) leads.
         if (touch) {
           helpFoes = foes;
           lead.step(dt, foes);
-          if (helpAsked !== null && !foes.some((f) => f.id === helpAsked && Math.hypot(f.x - b.x, f.z - b.z) <= f.reach + HELP.slack)) helpAsked = null;
+          if (helpAsked !== null && !foes.some((f) => f.id === helpAsked && hyp(f.x - b.x, f.z - b.z) <= f.reach + HELP.slack)) helpAsked = null;
           helpOn = helpFoe(foes, b, helpAsked, thumbs?.aiming ? helpOn : null);
           if (thumbs?.aiming && helpOn !== null) fightOn = helpOn;
         }
         const kept = foes.find((f) => f.id === fightOn && inReachOf(f) && (off(f) < 90 || !!thumbs?.aiming));
-        const on = kept ?? foes.filter((f) => inReachOf(f) && off(f) < (thumbs?.aiming ? 181 : 60)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0] ?? null;
+        const on = kept ?? foes.filter((f) => inReachOf(f) && off(f) < (thumbs?.aiming ? 181 : 60)).sort((p, q) => hyp(p.x - b.x, p.z - b.z) - hyp(q.x - b.x, q.z - b.z))[0] ?? null;
         fightOn = on?.id ?? null;
         fightSecond = on ? secondOf(dt, b, foes, on.id, fightSecond) : { id: null, quiet: 0 };
         const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
         fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
-        show.fighting = on !== null || foes.some((f) => Math.hypot(f.x - b.x, f.z - b.z) < (f.firing || f.long !== undefined ? f.reach * 2.5 : f.reach));
+        show.fighting = on !== null || foes.some((f) => hyp(f.x - b.x, f.z - b.z) < (f.firing || f.long !== undefined ? f.reach * 2.5 : f.reach));
         // (Fighting 10d) With a mouse the view is the mouse's alone: the fight view opens round her and the foe on a phone.
         // (Look 04) Fire held, the view never gives way to a look round: she aims.
         const margins = touch ? touchMargins(W(), H()) : undefined;
@@ -1824,7 +1825,7 @@ export function startSea(host: SeaHost): Sea {
         let mark: { id: string; d: number; at: { x: number; y: number; turn: number } } | null = null;
         for (const f of foes) {
           if (!f.firing) continue;
-          const d = Math.hypot(f.x - b.x, f.z - b.z);
+          const d = hyp(f.x - b.x, f.z - b.z);
           if (mark && d >= mark.d) continue;
           const at = edgeOf(eye, [f.x, SEA_Y + 0.6, f.z], W(), H(), margins?.mark);
           if (at) mark = { id: f.id, d, at };
@@ -1925,7 +1926,7 @@ export function startSea(host: SeaHost): Sea {
       // The sea as the mist is told it: the lit lights nearest her, and how heavy the sea is (eased).
       heavyShown += ((voyage.helm ? voyage.heavy : 0) - heavyShown) * Math.min(1, dt * 0.7);
       const lights = [{ x: voyage.berth.x, z: voyage.berth.z, reach: 30 }, ...empire.litWater().map((l) => ({ x: l.x, z: l.z, reach: l.reach ?? 30 }))];
-      lights.sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - p.reach - (Math.hypot(q.x - b.x, q.z - b.z) - q.reach));
+      lights.sort((p, q) => hyp(p.x - b.x, p.z - b.z) - p.reach - (hyp(q.x - b.x, q.z - b.z) - q.reach));
       setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: heavyShown });
       // What glows above the mist, through the helm's eye.
       const sw = W(), sh = H();

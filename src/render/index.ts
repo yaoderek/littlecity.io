@@ -2937,7 +2937,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     pixelsAt(x, y, z) {
       if (!lens) return pixelsPerUnit(shown, height);
-      const d = Math.hypot(x - lens.eye[0], y - lens.eye[1], z - lens.eye[2]);
+      // (Platform 33: asked for a hundred things a frame. Math.hypot of three makes a list each time.)
+      const dx = x - lens.eye[0], dy = y - lens.eye[1], dz = z - lens.eye[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       return lens.focal / Math.max(0.5, d);
     },
     spawn(part: SpawnSpec, at) {

@@ -10,6 +10,7 @@
 //
 // From the shape alone (the terrain and the world's blocks), so a find is laid out the same each time.
 
+import { hyp } from '@/core/hyp';
 import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { structuresOf } from '@/resolve/parts';
@@ -32,7 +33,7 @@ function nearestLand(shape: ShapePlan, x: number, z: number, r: number): { x: nu
   for (let dz = -r; dz <= r; dz++) {
     for (let dx = -r; dx <= r; dx++) {
       if (heightAt(shape, x + dx, z + dz) <= 0) continue;
-      const d = Math.hypot(dx, dz);
+      const d = hyp(dx, dz);
       if (d < bd) [bd, best] = [d, { x: x + dx, z: z + dz }];
     }
   }
@@ -69,7 +70,7 @@ export function wreckLay(shape: ShapePlan, f: Find, seed: number): WreckLay {
       const a = { x: hx + c * -1.6, z: hz - s * -1.6 }, b = { x: hx + c * 1.6, z: hz - s * 1.6 };
       const wet = (p: { x: number; z: number }): boolean => heightAt(shape, Math.floor(p.x), Math.floor(p.z)) <= 0;
       if (wet(a) !== wet(b)) return wet(a) ? a : b;
-      return land && Math.hypot(a.x - land.x, a.z - land.z) < Math.hypot(b.x - land.x, b.z - land.z) ? b : a;
+      return land && hyp(a.x - land.x, a.z - land.z) < hyp(b.x - land.x, b.z - land.z) ? b : a;
     })(),
   };
 }
@@ -98,7 +99,7 @@ function freeGround(shape: ShapePlan, x: number, z: number): boolean {
 }
 
 export function ruinLay(shape: ShapePlan, f: Find, seed: number, hut: boolean): RuinLay {
-  const near = (c: CellKey): boolean => Math.hypot(keyX(c) - f.x, keyZ(c) - f.z) <= RUIN_NEAR;
+  const near = (c: CellKey): boolean => hyp(keyX(c) - f.x, keyZ(c) - f.z) <= RUIN_NEAR;
   const bySid = new Map<StructureId, CellKey[]>();
   for (const cell of damagedCells(shape.world)) {
     if (!near(cell)) continue;
@@ -137,7 +138,7 @@ export function ruinLay(shape: ShapePlan, f: Find, seed: number, hut: boolean): 
   const free: { x: number; z: number; d: number }[] = [];
   for (let dz = -RUIN_NEAR; dz <= RUIN_NEAR; dz++) {
     for (let dx = -RUIN_NEAR; dx <= RUIN_NEAR; dx++) {
-      const x = f.x + dx, z = f.z + dz, d = Math.hypot(dx, dz);
+      const x = f.x + dx, z = f.z + dz, d = hyp(dx, dz);
       if (d > RUIN_NEAR || taken.has(`${x},${z}`) || !freeGround(shape, x, z)) continue;
       free.push({ x, z, d: d + rand(seed, 'free', x, z) * 1.5 });
     }
@@ -145,7 +146,7 @@ export function ruinLay(shape: ShapePlan, f: Find, seed: number, hut: boolean): 
   free.sort((a, b) => a.d - b.d);
   const placed: { x: number; z: number; r: number }[] = [];
   const room = (x: number, z: number, r: number): boolean =>
-    placed.every((p) => Math.hypot(p.x - x, p.z - z) >= p.r + r) && buildings.every((b) => b.cells.every((c) => Math.hypot(keyX(c) + 0.5 - x, keyZ(c) + 0.5 - z) >= r + 0.6));
+    placed.every((p) => hyp(p.x - x, p.z - z) >= p.r + r) && buildings.every((b) => b.cells.every((c) => hyp(keyX(c) + 0.5 - x, keyZ(c) + 0.5 - z) >= r + 0.6));
   const kinds: RuinLay['props'][number]['kind'][] = hut ? ['carved'] : ['steps', 'column', 'carved', 'arch'];
   // A bigger ruin has either the arch or the steps as its great piece, never both crowded in.
   if (!hut && rand(seed, 'great', f.id) < 0.5) kinds.reverse();
@@ -224,7 +225,7 @@ export function timberTrees(shape: ShapePlan, f: Find): CellKey[] {
   const out: CellKey[] = [];
   for (const s of structuresOf(shape, 'tree')) {
     const c = s.cells[0]!;
-    if (Math.hypot(keyX(c) - f.x, keyZ(c) - f.z) <= TIMBER_NEAR) out.push(c);
+    if (hyp(keyX(c) - f.x, keyZ(c) - f.z) <= TIMBER_NEAR) out.push(c);
   }
   return out.sort((a, b) => a - b);
 }

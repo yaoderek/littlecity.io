@@ -8,6 +8,7 @@
 //
 // Pure: an act reads and calls the `ActWorld` it is handed, never the page.
 
+import { hyp } from '@/core/hyp';
 import type { Empire } from '@/empire/lights-api';
 import { directionOf } from '@/empire/voyage/sailing';
 import type { Voyage } from '@/empire/voyage/voyage';
@@ -111,7 +112,7 @@ export interface Offer {
 /** Columns from her (the nearest of bow, middle and stern) to a point. */
 export function fromHer(boat: { x: number; z: number; heading: number }, x: number, z: number): number {
   const [fx, fz] = directionOf(boat.heading);
-  return Math.min(...[-HALF, 0, HALF].map((a) => Math.hypot(x - boat.x - fx * a, z - boat.z - fz * a)));
+  return Math.min(...[-HALF, 0, HALF].map((a) => hyp(x - boat.x - fx * a, z - boat.z - fz * a)));
 }
 
 /**

@@ -23,6 +23,7 @@
 // Positions are world columns (x, z: a column's middle is +0.5); headings are CameraPose.yaw's degrees
 // (0 looks toward −z, 90 toward −x).
 
+import { hyp } from '@/core/hyp';
 import type { ShipKind } from '@/empire/lights-api';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import { rigOf } from '@/parts/actors/ships/rig';
@@ -215,7 +216,7 @@ function depthOf(a: HullBox, b: HullBox, ca: Float64Array, cb: Float64Array): nu
 
 /** (Sea 14) How deep two rectangles lie in each other (columns, the least push that parts them); 0 apart or touching. */
 export function overlapOf(a: HullBox, b: HullBox): number {
-  const reach = (Math.hypot(a.long, a.beam) + Math.hypot(b.long, b.beam)) / 2;
+  const reach = (hyp(a.long, a.beam) + hyp(b.long, b.beam)) / 2;
   if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return 0;
   cornersInto(a, CA);
   cornersInto(b, CB);
@@ -230,7 +231,7 @@ const AT = new Float64Array(3);
 export function askAbout(a: HullBox): void {
   AT[0] = a.x;
   AT[1] = a.z;
-  AT[2] = (Math.hypot(a.long, a.beam) + Math.SQRT2) / 2;
+  AT[2] = (hyp(a.long, a.beam) + Math.SQRT2) / 2;
   cornersInto(a, CA);
   for (let k = 0; k < 4; k++) {
     const r = ((k === 0 ? a.heading : k === 1 ? a.heading + 90 : k === 2 ? 0 : 90) * Math.PI) / 180;
@@ -273,7 +274,7 @@ function cornerGap(p: Float64Array, q: Float64Array, g: number): number {
       const ax = q[2 * i]!, az = q[2 * i + 1]!, bx = q[n]!, bz = q[n + 1]!;
       const vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
       const k = len > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len)) : 0;
-      g = Math.min(g, Math.hypot(px - ax - vx * k, pz - az - vz * k));
+      g = Math.min(g, hyp(px - ax - vx * k, pz - az - vz * k));
     }
   }
   return g;
@@ -292,7 +293,7 @@ export function hullGap(a: HullBox, b: HullBox): number {
  * (the ships of a sea ask it of one another at every frame, and most lie far off).
  */
 export function hullsWithin(a: HullBox, b: HullBox, gap: number): boolean {
-  if (Math.hypot(b.x - a.x, b.z - a.z) - (Math.hypot(a.long, a.beam) + Math.hypot(b.long, b.beam)) / 2 > gap + 1e-6) return false;
+  if (hyp(b.x - a.x, b.z - a.z) - (hyp(a.long, a.beam) + hyp(b.long, b.beam)) / 2 > gap + 1e-6) return false;
   return hullGap(a, b) < gap;
 }
 
@@ -361,7 +362,7 @@ export function turnFrom(from: number, to: number): number {
 /** How far downwind she points: 0 dead into the wind, 0.5 across it, 1 dead before it. */
 export function downwindOf(heading: number, wind: SeaWind): number {
   const [dx, dz] = directionOf(heading);
-  const len = Math.hypot(wind.dirX, wind.dirZ) || 1;
+  const len = hyp(wind.dirX, wind.dirZ) || 1;
   return (1 + (dx * wind.dirX + dz * wind.dirZ) / len) / 2;
 }
 /** The wind never slows her; a following wind adds up to 15% (dead before it), nothing across or against. */
@@ -448,8 +449,8 @@ interface Room {
 
 function roomOf(boat: Boat, solid: Solid, opts: StepOptions): Room {
   const [L, B] = opts.hull ?? HULL;
-  const reach = Math.hypot(L, B) / 2 + HULL_GAP + 6;
-  const near = (opts.hulls ?? []).filter((o) => Math.hypot(o.x - boat.x, o.z - boat.z) <= reach + Math.hypot(o.long, o.beam) / 2);
+  const reach = hyp(L, B) / 2 + HULL_GAP + 6;
+  const near = (opts.hulls ?? []).filter((o) => hyp(o.x - boat.x, o.z - boat.z) <= reach + hyp(o.long, o.beam) / 2);
   // (Sea 19) Her own size given: her whole rectangle, not the first boat's points, keeps out of every solid column (a
   // pier's end, a slip, a span). Lying in one already (an old save), every move that takes her no deeper is free.
   const landFits: (x: number, z: number, h: number) => boolean = opts.hull
@@ -601,7 +602,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   // (How long a held key has had her against a shore, told when this tick is done.)
   const tell = (): void => {
     if (!byKey || carried) return;
-    const made = Math.hypot(boat.x - x0, boat.z - z0) / dt;
+    const made = hyp(boat.x - x0, boat.z - z0) / dt;
     if (made > 1) lean.stuck = 0;
     else if (keep > 0 && (shut || landStop < keep)) lean.stuck += dt;
     if (lean.stuck >= SLIDE.patience) {
@@ -745,8 +746,8 @@ const FEND = 2.5;
 function fendOff(boat: Boat, room: Room, turned: number, dt: number): boolean {
   if (room.near.length === 0) return false;
   const ways: [number, number][] = [];
-  for (const o of [...room.near].sort((a, b) => Math.hypot(a.x - boat.x, a.z - boat.z) - Math.hypot(b.x - boat.x, b.z - boat.z))) {
-    const d = Math.hypot(boat.x - o.x, boat.z - o.z);
+  for (const o of [...room.near].sort((a, b) => hyp(a.x - boat.x, a.z - boat.z) - hyp(b.x - boat.x, b.z - boat.z))) {
+    const d = hyp(boat.x - o.x, boat.z - o.z);
     if (d > 1e-6) ways.push([(boat.x - o.x) / d, (boat.z - o.z) / d]);
   }
   const [fx, fz] = directionOf(boat.heading);
@@ -780,7 +781,7 @@ export function steerToward(boat: Boat, tx: number, tz: number, solid: Solid): n
   const lean = leanOf(boat);
   lean.course = lean.clock + 0.5;
   const want = headingOf(tx - boat.x, tz - boat.z);
-  const far = Math.min(HELM.top * 4 + 6, Math.hypot(tx - boat.x, tz - boat.z));
+  const far = Math.min(HELM.top * 4 + 6, hyp(tx - boat.x, tz - boat.z));
   let best = want, bestScore = -Infinity;
   for (const off of [0, 15, -15, 30, -30, 45, -45, 60, -60, 80, -80, 100, -100, 130, -130]) {
     const h = want + off;

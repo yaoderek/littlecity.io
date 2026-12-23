@@ -10,6 +10,7 @@
 //   rough patch a squall's patch (`{ x, z, radius, adds }`) adds its `adds` to the dark felt inside it; a cog or
 //               a galleon rides it (85% speed, nothing added)
 
+import { hyp } from '@/core/hyp';
 import { CRAFT, HEAVY, LAMP, LIT_WATER, TAKING, type CraftKind } from './tuning';
 
 /** A source of lit water: its middle, and how far its light lies on the sea (LIT_WATER unless said). */
@@ -45,7 +46,7 @@ export interface SeaFelt {
 /** Columns from the nearest lit water at a point: 0 inside it. With no light at all, everything is far. */
 export function darkAt(sources: readonly { x: number; z: number; reach?: number }[], x: number, z: number): number {
   let best = Infinity;
-  for (const l of sources) best = Math.min(best, Math.max(0, Math.hypot(x - l.x, z - l.z) - (l.reach ?? LIT_WATER)));
+  for (const l of sources) best = Math.min(best, Math.max(0, hyp(x - l.x, z - l.z) - (l.reach ?? LIT_WATER)));
   return best;
 }
 
@@ -71,7 +72,7 @@ export function seaAt(kind: CraftKind, dark: number, patches: readonly RoughPatc
   let felt = dark;
   let inPatch = false;
   for (const p of patches) {
-    if (Math.hypot(x - p.x, z - p.z) > p.radius) continue;
+    if (hyp(x - p.x, z - p.z) > p.radius) continue;
     inPatch = true;
     if (!rides) felt += p.adds;
   }

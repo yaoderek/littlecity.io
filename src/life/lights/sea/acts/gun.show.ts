@@ -10,6 +10,7 @@
 // "Gun · 250 gold" on its stalk; bought, it is gone from the pier and stands on her deck.
 // Caps: one gun, two crew, six balls, about twenty puffs and splinters.
 
+import { hyp } from '@/core/hyp';
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import type { Lying } from '@/empire/lights/fighting/pier';
@@ -288,7 +289,7 @@ function laidOn(g: Gun, st: State, her: { x: number; z: number }): { id: string;
   let best: { id: string; x: number; z: number } | null = null, d = Infinity;
   for (const f of g.foes()) {
     // (Platform 33: whether one is in reach is a search of its own; asked only of one that would be taken.)
-    const q = Math.hypot(f.x - her.x, f.z - her.z), last = f.id === st.at;
+    const q = hyp(f.x - her.x, f.z - her.z), last = f.id === st.at;
     if ((!last && q >= d) || g.state(f.id) === 'far') continue;
     if (last) return f;
     [best, d] = [f, q];
@@ -426,7 +427,7 @@ function fallSeen(st: State, g: Gun, f: Fall, voyage: Voyage): void {
 
 /** The point of a hull's side nearest where a ball fell (within its beam of its middle): the hit is drawn on her, not on the water by her. */
 export function hullSide(f: { x: number; z: number }, hull: { x: number; z: number; beam?: number; r?: number }): { x: number; z: number } {
-  const dx = f.x - hull.x, dz = f.z - hull.z, d = Math.hypot(dx, dz);
+  const dx = f.x - hull.x, dz = f.z - hull.z, d = hyp(dx, dz);
   const keep = Math.max(0.2, (hull.beam ?? (hull.r ?? 0.9) * 1.2) / 2);
   if (d <= keep) return f;
   return { x: hull.x + (dx / d) * keep, z: hull.z + (dz / d) * keep };
@@ -505,7 +506,7 @@ export default defineSystem<State>({
       if (b.foe) st.at = b.foe;
       if (!fired) {
         fired = true;
-        const d = Math.hypot(b.x - from.x, b.z - from.z) || 1;
+        const d = hyp(b.x - from.x, b.z - from.z) || 1;
         smoke(st, from, muzzle && aboard ? aim.x : (b.x - from.x) / d, muzzle && aboard ? aim.z : (b.z - from.z) / d, signals);
         st.kick = 1;
         st.since = 0;
@@ -528,7 +529,7 @@ export default defineSystem<State>({
       const b = f.ball;
       // (Slice 02: a ball on blocks comes down where it met them, at their height.)
       const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = (b.y ?? FALL_Y) - f.from.y;
-      const far = Math.hypot(dx, dz);
+      const far = hyp(dx, dz);
       const high = ARC.base + far * ARC.by;
       const x = f.from.x + dx * u, z = f.from.z + dz * u, y = f.from.y + dy * u + arc(u) * high;
       f.h.setMatrix(place(x, y, z, 0, BALL, BALL, BALL, st.m));
