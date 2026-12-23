@@ -32,6 +32,11 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   cannon: { price: 250, growth: 1.25, chapter: 4 },
   // Platform 05, at chapter 5's start (1.26 g/s): a Monument 12 minutes (2,500 was 33). (The Flag is cut, Slice 03b.)
   monument: { price: 900, growth: 1.4, chapter: 5 },
+  // (Home 19) The two works bought with gold, brought by no chapter (0): home/offer.ts says when each is on the bar. A
+  // Brickworks' 1.5 Blocks a minute at the market's 14 gold pay for it in under eight minutes. A Factory is dear: 1,500, by
+  // the middle game's model. Neither grows dearer: a further one makes less instead (home/works.ts shareOf).
+  brickworks: { price: 160, growth: 1, chapter: 0 },
+  factory: { price: 1500, growth: 1, chapter: 0 },
 };
 
 /** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */

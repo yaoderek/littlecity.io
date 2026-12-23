@@ -31,7 +31,7 @@ export const BRICK = {
 const ROPE = '#d9c7a0';
 
 /** A block of bricks laid in courses: nx × ny × nz bricks, each `s` long, with its base's middle at (x, y, z). */
-function brickStack(b: MeshBuilder, x: number, y: number, z: number, nx: number, ny: number, nz: number, color: string): void {
+export function brickStack(b: MeshBuilder, x: number, y: number, z: number, nx: number, ny: number, nz: number, color: string): void {
   const w = 0.052, h = 0.036, d = 0.1;
   b.with({ color, pattern: PATTERN.none, ink: `bricks:${x.toFixed(2)}:${z.toFixed(2)}` }, () => {
     for (let j = 0; j < ny; j++)

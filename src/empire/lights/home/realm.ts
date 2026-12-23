@@ -261,7 +261,7 @@ export function installRealm(ctx: Ctx): Realm {
     charterAt,
     share(kind, town) {
       const c = charterAt(town);
-      const makesBlocks = kind === 'sawpit' || kind === 'quarry' || kind === 'brickworks';
+      const makesBlocks = kind === 'sawpit' || kind === 'quarry' || kind === 'brickworks' || kind === 'factory';
       return makesBlocks ? (c === 'timber' ? CHARTER.timber : 1) : c === 'trade' ? CHARTER.trade : 1;
     },
     harbours,

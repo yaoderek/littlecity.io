@@ -382,7 +382,9 @@
   "Sawpit": "Bıçkı çukuru",
   "Quarry": "Taş ocağı",
   "Brickworks": "Tuğla ocağı",
-  "Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.": "Küçük bir evden düz bir çizgide iki kare Yol döşe, ucuna fırın olarak bir Kule koy. Sana Blok pişirir, su kenarında daha da çok.",
+  "Factory": "Fabrika",
+  "Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "Yapı çubuğundan satın al ve iki karelik düz zemine koy; R döndürür. Sana blok pişirir, su kenarında daha da çok.",
+  "Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "Bir tuğla ocağı çalışmaya başlayınca yapı çubuğundan satın al ve ikiye üç karelik düz zemine koy. Toplu hâlde blok yapar.",
   "Smithy": "Demirhane",
   "Bandstand": "Müzik köşkü",
   "Theatre": "Tiyatro",
@@ -635,6 +637,7 @@
   "a dock or a bridge stands on this water": "bu suyun üstünde bir iskele ya da köprü var",
   "it would push something past the top of the world": "bir şeyi dünyanın tavanından dışarı iterdi",
   "something above is in the way": "yukarıdaki bir şey engel oluyor",
+  "a building stands on this ground": "bu zeminde bir bina duruyor",
   "something beside it is in the way": "yanındaki bir şey engel oluyor",
   "a dock stays on the water": "iskele suyun üstünde kalır",
   "that edit could not be read": "o değişiklik okunamadı",
@@ -663,6 +666,7 @@
   "a {kind} cannot change into a {into}": "{kind} parçası {into} parçasına dönüştürülemez",
   "it is already a {kind}": "bu zaten bir {kind} parçası",
   "only stairs turn": "sadece merdiven döner",
+  "it has one colour": "tek bir rengi var",
   "unknown damage": "bilinmeyen hasar",
   "it is not damaged": "hasarlı değil",
   "unknown edit": "bilinmeyen değişiklik",
@@ -998,5 +1002,6 @@
   "River town": "Nehir kasabası",
   "Farming village": "Çiftçi köyü",
   "Hill town": "Tepe kasabası",
-  "Garden town": "Bahçe kasabası"
+  "Garden town": "Bahçe kasabası",
+  "Turn (R)": "Döndür (R)"
 }

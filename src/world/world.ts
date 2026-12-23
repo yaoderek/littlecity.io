@@ -9,6 +9,7 @@ import { phrase, type Vars } from '@/core/phrase';
 import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X } from '@/core/grid';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
+import { isWhole, wholeAt } from '@/core/whole';
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { isRuin } from './damage';
@@ -300,6 +301,8 @@ function verdict(w: World, t: Terrain, e: Edit): EditResult {
       if (!cellInGrid(e.cell)) return no('outside the map');
       if (!w.blocks.has(e.cell)) return no('nothing there');
       if (!validColor(e.color)) return no('unknown colour');
+      // (Home 19) Its colour says which square of the building it is.
+      if (isWhole(w.blocks.get(e.cell)!.kind)) return no('it has one colour');
       return yes;
     }
     case 'setRuin': {
@@ -368,6 +371,7 @@ export function applyEdit(w: World, t: Terrain, e: Edit): World {
       else color = bareGroundColor(w.seed, e.cell, e.kind);
       let rot: Rot = 0;
       if (e.kind === 'stairs') rot = e.rot ?? stairsUpDirs(w, t, e.cell)[0] ?? 0;
+      else if (isWhole(e.kind)) rot = e.rot ?? 0;
       const blocks = owned(w.blocks);
       // Only a house keeps a style (design section 7: Auto blocks have none); 0 is Random and is not stored.
       const style = e.kind === 'house' && e.style ? e.style : 0;
@@ -387,9 +391,12 @@ export function applyEdit(w: World, t: Terrain, e: Edit): World {
     }
     case 'eraseBlock': {
       const blocks = owned(w.blocks);
-      blocks.delete(e.cell);
-      const next: World = { ...w, blocks };
-      return afterErase(next, t, e.cell);
+      // (Home 19) A building laid whole goes whole.
+      const gone = wholeAt(w.blocks, e.cell);
+      for (const c of gone) blocks.delete(c);
+      let next: World = { ...w, blocks };
+      for (const c of gone) next = afterErase(next, t, c);
+      return next;
     }
     case 'eraseFloor': {
       const floors = owned(w.floors);

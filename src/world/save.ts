@@ -214,7 +214,7 @@ export function encodeRanged(w: World, moreFlags = 0): string {
 }
 
 /**
- * The town with Empire's own blocks (cannons, flags and monuments, design 7) left out: the share code has no
+ * The town with Empire's own blocks (cannons, flags, monuments, brickworks and factories) left out: the share code has no
  * kind for them, and an empire is saved by its own codec (src/empire/codec.ts). They are never meant
  * to reach here; if one does, the town is written without it rather than written damaged. A town
  * with none (every Free build town) is returned as it is: the same object, the same bytes.

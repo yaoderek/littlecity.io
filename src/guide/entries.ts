@@ -12,7 +12,9 @@
 // path, plaza, garden, fence, wall). Read the rule file before writing it:
 // the code is the truth, the catalogue is the plan.
 
+import { keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
+import { wholeCells, type WholeKind } from '@/core/whole';
 import type { ActorType, PropType, Role } from '@/core/vocab';
 import { scenario, type Scenario, type TerrainBuilder, type TownBuilder } from '@/scenario';
 import beachScn from '../../scenarios/life/L63.beach.scenario';
@@ -1840,6 +1842,11 @@ export const ENTRIES: readonly GuideEntry[] = GROUPS.flatMap((g) => LISTED.filte
 /** Empire's almanac adds this group after Free build's. */
 export const EMPIRE_GROUPS: readonly { id: GuideGroup; title: string }[] = [{ id: 'empire', title: 'Your empire' }];
 
+/** A piece laid whole, its first square's column (x, z), running `rot`. */
+function whole(b: TownBuilder, kind: WholeKind, x: number, z: number, rot: Dir4): void {
+  wholeCells(kind, b.cell(x, b.onTerrain(x, z), z), rot)!.forEach((c, part) => b.block(kind, keyX(c), keyY(c), keyZ(c), { color: part, rot }));
+}
+
 /** Empire's own pieces, each with its recipe, proved like every other entry (guide.test.ts). */
 export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
   {
@@ -1897,23 +1904,37 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     view: FRONT,
     frame: [16, 14, 21, 18, 4],
   },
-  // (Home 18) R-K05: the Tower at the yard's end is its kiln.
+  // (Home 19) Laid whole, bought with gold: pieces of their own (R-K06). Home 18's brickworks of a house, a yard and a tower
+  // (R-K05) still works where one stands.
   {
     id: 'brickworks',
     group: 'empire',
     name: 'Brickworks',
-    how: 'Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.',
+    how: 'Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.',
     proof: { role: 'brickworks' },
     seed: 7306,
     ground: seaSouth,
     build(b) {
-      b.house(16, 17, { floors: 1, w: 2, d: 1, color: 1 });
-      b.path(18, 17, 19, 17);
-      b.put('tower', 20, 17);
-      b.put('tree', 15, 14);
+      whole(b, 'brickworks', 18, 17, 1);
+      b.put('tree', 16, 15).put('tree', 21, 15);
     },
     view: FRONT,
-    frame: [16, 15, 21, 19, 4],
+    frame: [17, 16, 20, 18, 3],
+  },
+  {
+    id: 'factory',
+    group: 'empire',
+    name: 'Factory',
+    how: 'Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.',
+    proof: { role: 'factory' },
+    seed: 7307,
+    ground: seaSouth,
+    build(b) {
+      whole(b, 'factory', 19, 16, 2);
+      b.put('tree', 15, 15).put('tree', 22, 15);
+    },
+    view: FRONT,
+    frame: [17, 15, 20, 19, 5],
   },
   {
     id: 'monument',
@@ -1972,7 +1993,7 @@ export const NOT_SPECIAL: Readonly<Partial<Record<Role, string>>> = {
   'garden-wall': 'a wall variant (around a garden)',
   'curtain-wall': 'a wall variant (touching marble or a tower): shown in the castle turret and gatehouse pictures',
   'forge-chimney': 'the smithy’s tower: shown in the smithy picture',
-  'brick-kiln': 'the brickworks’ tower (Empire): shown in the brickworks picture',
+  'brick-kiln': 'the tower of an old brickworks (Empire, Home 18): the Brickworks is a piece of its own now',
 };
 
 /** The recipe as a scenario (`also` picks one of the other ways): what the proof test and the picture tool use. */

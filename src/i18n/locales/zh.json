@@ -375,7 +375,9 @@
   "Sawpit": "锯木坑",
   "Quarry": "采石场",
   "Brickworks": "砖窑",
-  "Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.": "从一座小房子起笔直铺两格小路，尽头放一座塔楼当窑。它为你烧制方块，靠近水边烧得更多。",
+  "Factory": "工厂",
+  "Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "在建造栏购买，放在两格平地上；按 R 旋转。它为你烧制方块，临水时烧得更多。",
+  "Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "有砖窑开工后，就能在建造栏购买，放在两格乘三格的平地上。它成批地制造方块。",
   "Smithy": "铁匠铺",
   "Bandstand": "音乐亭",
   "Theatre": "剧场",
@@ -622,6 +624,7 @@
   "a dock or a bridge stands on this water": "这片水上有码头或桥",
   "it would push something past the top of the world": "这会把某样东西顶出世界的最高处",
   "something above is in the way": "上面有东西挡着",
+  "a building stands on this ground": "这块地上有建筑",
   "something beside it is in the way": "旁边有东西挡着",
   "a dock stays on the water": "码头只能留在水上",
   "that edit could not be read": "读不懂这次修改",
@@ -650,6 +653,7 @@
   "a {kind} cannot change into a {into}": "{kind}不能变成{into}",
   "it is already a {kind}": "它已经是{kind}了",
   "only stairs turn": "只有台阶能转向",
+  "it has one colour": "它只有一种颜色",
   "unknown damage": "未知的损坏",
   "it is not damaged": "它没有损坏",
   "unknown edit": "未知的修改",
@@ -985,5 +989,6 @@
   "River town": "河边小镇",
   "Farming village": "农家小村",
   "Hill town": "山丘小镇",
-  "Garden town": "花园小镇"
+  "Garden town": "花园小镇",
+  "Turn (R)": "旋转 (R)"
 }

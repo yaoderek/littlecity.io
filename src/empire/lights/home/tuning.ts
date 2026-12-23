@@ -47,6 +47,7 @@ export const RATE: Record<ProducerKind, number> = {
   sawpit: 0, // blocks, not gold (BLOCK_WORKS)
   quarry: 0, // blocks, not gold (BLOCK_WORKS)
   brickworks: 0, // blocks, not gold (Home 18)
+  factory: 0, // blocks, not gold (Home 19)
 };
 
 /**
@@ -148,7 +149,7 @@ export const BLOCK_WORKS = { every: 60 } as const;
  */
 export const WORKS = {
   level: [1, 2, 4],
-  size: { sawpit: 1, quarry: 1, brickworks: 1.5 },
+  size: { sawpit: 1, quarry: 1, brickworks: 1.5, factory: 1 },
   ground: 1,
   up: [
     { gold: 120, blocks: 4 },
@@ -156,6 +157,12 @@ export const WORKS = {
   ],
   fall: 0.5,
 } as const;
+
+/**
+ * (Home 19) The Factory: Blocks a minute at its two levels (a brickworks at its third makes 6), whatever ground it stands
+ * on, and what the second costs. The first two in a town make this in full, each further one less (FURTHER).
+ */
+export const FACTORY = { level: [12, 20], up: [{ gold: 1500, blocks: 40 }] } as const;
 
 /**
  * (Home 18) Of each kind of building the first `full` in a town pay in full; each one after pays `fall` of the one
@@ -207,7 +214,7 @@ export const LATER_FROM = { people: 12 } as const;
 // ── (Home 18, part 2) Settlements and their charters, trade routes, great works (./realm.ts) ──
 
 /** A settlement: one of these of hers on another island than her landing's, more than FLAG_TOWN.apart columns from every town of hers, founds one. */
-export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks'] as const;
+export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks', 'factory'] as const;
 /** Columns of land looked over, at the most, to tell whether a building stands on her landing's own island. */
 export const ISLAND_MOST = 9000;
 
