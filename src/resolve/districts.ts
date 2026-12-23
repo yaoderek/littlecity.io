@@ -45,7 +45,7 @@ import { dressingRules, dressingRuleSteps, resolveShape, resolveShapeSteps } fro
 import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Slot, Socket, Structure, StructureId } from './plan';
 import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
-import { joinOf } from './joined';
+import { joinOf, type AsOne } from './joined';
 import { setDressingDelta } from './dressing-delta';
 import { dressedPart, setDressingParts, setShapeParts } from './parts';
 import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
@@ -298,6 +298,9 @@ interface Waiting {
   /** (Platform 31) Whether DressFocus.wanted said it can be seen, and at which wantedVersion it was asked. */
   wanted?: boolean;
   wantedAt?: number;
+  /** (Platform 33) What DressFocus.keep said of it, and at which keepVersion. */
+  kept?: boolean;
+  keptAt?: number;
 }
 
 interface Part {
@@ -323,6 +326,8 @@ interface Part {
   came?: DressingPlan;
   /** (Platform 33) The page itself worked it out: its facts are held until there is nothing else to do (letFactsGo). */
   full?: boolean;
+  /** (Platform 33) A preview's, its shape not worked out yet: the steps left. */
+  rest?: Generator<void, ShapePlan>;
 }
 /** (Platform 33) The last job given to a worker, whoever's (a result of another resolver's is nobody's). */
 let lastJob = 0;
@@ -460,6 +465,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   let dressed = 0;
   /** Districts resolved for the ghost, kept so placing the previewed piece costs nothing more. */
   let previewParts: Part[] = [];
+  /** (Platform 33) Those of the preview being worked out: a click that comes first takes them up where they are. */
+  let begun: Part[] = [];
   /** (Platform 14b) The district being dressed a slice a poll, and its steps. */
   let working: { p: Part; steps: Generator<void, DressingPlan> } | null = null;
   /** (Platform 14c) The dressing handed on last, and the districts' dressings it was joined from. */
@@ -509,6 +516,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     }
   };
   const keptWorld = (w: World, box: readonly [number, number, number, number]): boolean => focusOf()?.keep?.(w, box) ?? false;
+  /** (Platform 33) Of one that waits, asked again only when what is kept may have changed (it was, for each square the pointer crossed). */
+  const keptWaiting = (w: Waiting): boolean => {
+    const v = focusOf()?.keepVersion?.();
+    if (v === undefined) return keptWorld(w.world, w.spec.box);
+    if (w.keptAt !== v) [w.kept, w.keptAt] = [keptWorld(w.world, w.spec.box), v];
+    return w.kept!;
+  };
 
   /** (Platform 33) How the world of `shape` divides into districts, and the island it stands on. */
   let divided: { world: World; island: Terrain; list: DistrictSpec[]; owner: Int32Array } | null = null;
@@ -519,7 +533,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    * out (in the order the world holds them). Null: not known, or a district that waited is wanted now; the whole world
    * is gone through then.
    */
-  const fewParts = (world: World, island: Terrain, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait): { parts: Part[]; list: DistrictSpec[]; owner: () => Int32Array } | null => {
+  const fewParts = (world: World, island: Terrain, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait, later?: Part[]): { parts: Part[]; list: DistrictSpec[]; owner: () => Int32Array } | null => {
     if (!divided || divided.island !== island) return null;
     const { world: was, list, owner } = divided;
     const d = deltaBetween(was, world);
@@ -531,7 +545,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     const touchedCols = new Set([...pieces.blocks, ...pieces.floors, ...pieces.edges.map((e) => e >> 1)].map((c) => columnIndex(keyX(c), keyZ(c))));
     const turned = [...touchedCols].filter((col) => solid(was, col) !== solid(world, col));
     if (turned.length > MOST_TURNED) return null;
-    const shift = turned.length ? shiftDistricts(list, owner, turned, (col) => solid(world, col), DISTRICT_JOIN, DISTRICT_REACH) : null;
+    const shift = turned.length ? shiftDistricts(list, owner, turned, (col) => solid(world, col), DISTRICT_JOIN, DISTRICT_REACH, !!later) : null;
     if (turned.length && !shift) return null;
     /** The district a piece is given to, or taken from (`there`: it stands in the world now). */
     const of = (c: CellKey, there: boolean): PiecesMoved | null => {
@@ -557,6 +571,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       t.edges.push(e);
     }
     const out: Part[] = [], held: [string, Waiting, number][] = [];
+    // (A piece the pointer holds over open water, no shore near: a district of its own, after the others.)
+    const apart: Part[] = [];
+    for (let p = list.length; p < (shift?.list.length ?? 0); p++) {
+      const t = touched.get(p)!, spec = shift!.list[p]!;
+      const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: moved(new Map(), world.blocks, t.blocks), floors: moved(new Map(), world.floors, t.floors), edges: moved(new Map(), world.edges, t.edges), ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
+      apart.push(workedOut(keyOf(spec), spec, sub, ownLand(island, spec.own), island, p, later));
+    }
     for (let p = 0; p < list.length; p++) {
       const old = list[p]!, spec = shift ? shift.list[p]! : old, key = keyOf(spec), prior = keep.get(keyOf(old)), t = touched.get(p) ?? (spec === old ? undefined : NOTHING_MOVED);
       if (prior) {
@@ -573,16 +594,17 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           shown.rank = p;
           shown.from = island;
           out.push(shown);
-        } else out.push(workedOut(key, spec, sub, spec === old ? prior.terrain : ownLand(island, spec.own), island, p));
+        } else out.push(workedOut(key, spec, sub, spec === old ? prior.terrain : ownLand(island, spec.own), island, p, later));
         continue;
       }
       const had = wait?.had.get(key);
       if (!had || t || extra.some((x) => x.key === key)) return null;
-      const far = boxDistance(spec.box, wait!.at.x, wait!.at.z) > (focusOf()?.shapeNear ?? SHAPE_NEAR) && !keptWorld(had.world, spec.box);
+      const far = boxDistance(spec.box, wait!.at.x, wait!.at.z) > (focusOf()?.shapeNear ?? SHAPE_NEAR) && !keptWaiting(had);
       if (far) held.push([key, had, p]);
       else if (had.done) out.push(Object.assign(had.done, { rank: p }));
       else return null;
     }
+    out.push(...apart);
     for (const [key, had, p] of held) {
       had.rank = p;
       wait!.into.set(key, had);
@@ -598,11 +620,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   /**
    * The districts of a world, each with its shape (resolved now when it changed). (Platform 14d) With `wait`, a
    * district far from the focus that is not kept and not worked out already goes there instead (its steps kept
-   * from the waiting list it had, `had`, when its pieces are the same).
+   * from the waiting list it had, `had`, when its pieces are the same). `later` (the ghost's): those that changed are put
+   * there, their shapes still to be worked out.
    */
-  const partsFor = (world: World, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait, ghost = false): Part[] => {
+  const partsFor = (world: World, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait, later?: Part[]): Part[] => {
+    const ghost = !!later;
     const island = islandOf(world, base);
-    const few = fewParts(world, island, keep, extra, wait);
+    const few = fewParts(world, island, keep, extra, wait, later);
     if (few) {
       if (!ghost) divided = { world, island, list: few.list, owner: few.owner() };
       return few.parts;
@@ -652,17 +676,50 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
         return;
       }
       const terrain = prior && sameCols(prior.spec.own, spec.own) && sameLand(prior.from, island, spec.own) ? prior.terrain : ownLand(island, spec.own);
-      out.push(workedOut(key, spec, sub, terrain, island, p));
+      out.push(workedOut(key, spec, sub, terrain, island, p, later));
     });
     return out;
   };
-  /** A district edited: its shape, worked out now. */
-  const workedOut = (key: string, spec: DistrictSpec, world: World, terrain: OwnLand, from: Terrain, rank: number): Part => {
+  /** One step more of a preview's district; true: its shape is there. */
+  const stepOn = (p: Part): boolean => {
+    if (!p.rest) return true;
+    const [x0, z0, x1, z1] = p.spec.box, rest = p.rest;
+    const r = withScanBox(x0, z0, x1, z1, () => rest.next());
+    if (!r.done) return false;
+    p.shape = r.value;
+    p.rest = undefined;
+    shapeCalls++;
+    return true;
+  };
+  /** A district edited: its shape, worked out now, or (`later`) by who takes it from there. */
+  const workedOut = (key: string, spec: DistrictSpec, world: World, terrain: OwnLand, from: Terrain, rank: number, later?: Part[]): Part => {
+    if (later) {
+      const p: Part = { no: nextDistrict(), key, spec, world, terrain, from, shape: null as unknown as ShapePlan, dressing: null, rank, edited: true, full: true, rest: resolveShapeSteps(world, terrain, opts) };
+      later.push(p);
+      return p;
+    }
+    const half = begun.find((x) => x.key === key && samePieces(x.world, world) && sameCols(x.spec.own, spec.own) && sameLand(x.from, from, spec.own));
+    if (half) {
+      while (!stepOn(half));
+      return Object.assign(half, { rank, from });
+    }
     const [x0, z0, x1, z1] = spec.box;
     const s = withScanBox(x0, z0, x1, z1, () => resolveShape(world, terrain, opts));
     shapeCalls++;
     return { no: nextDistrict(), key, spec, world, terrain, from, shape: s, dressing: null, rank, edited: true, full: true };
   };
+
+  /** (Platform 33) A what-if shape a rule at a time: the pointer crosses a square every few frames, and none pays for a whole one. */
+  function* previewSteps(world: World): Generator<void, ShapePlan> {
+    const at = lazyAt(), later: Part[] = [];
+    // (Platform 14d) The far districts still waiting are left out of the ghost's shape too (nothing is placed there).
+    const next = partsFor(world, parts, grown, at ? { into: new Map(), had: waiting, at } : undefined, later);
+    begun = later;
+    yield;
+    for (const p of later) while (!stepOn(p)) yield;
+    previewParts = next;
+    return joinShapes(world, islandOf(world, base), next.map((p) => p.shape), next.map((p) => p.spec.box));
+  }
 
   const commit = (world: World, next: Part[]): ShapePlan => {
     // A structure unchanged keeps its object (./staged.ts keepUnchanged), so the renderer and life skip it.
@@ -968,11 +1025,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       return { shape, dressing };
     },
     preview(world) {
-      const at = lazyAt();
-      // (Platform 14d) The far districts still waiting are left out of the ghost's shape too (nothing is placed there).
-      previewParts = partsFor(world, parts, grown, at ? { into: new Map(), had: waiting, at } : undefined, true);
-      return joinShapes(world, islandOf(world, base), previewParts.map((p) => p.shape), previewParts.map((p) => p.spec.box));
+      const steps = previewSteps(world);
+      for (;;) {
+        const r = steps.next();
+        if (r.done) return r.value;
+      }
     },
+    previewSteps,
     get shape() {
       return shape;
     },
@@ -1045,10 +1104,11 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
   if (boxes && boxes.length === shapes.length) {
     const whole = facts.get.bind(facts);
     const joined = new Map<Fact<unknown>, unknown>();
+    const one: AsOne = { cells: (all) => new CellLayers(all, places), names: (all) => new OwnedLayers(all, homes, homeOf) };
     facts.get = <T>(fact: Fact<T>): T => {
       const join = joinOf(fact as Fact<unknown>);
       if (!join) return whole(fact);
-      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => joinedValue(s, fact)))));
+      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => joinedValue(s, fact))), one));
       return joined.get(fact as Fact<unknown>) as T;
     };
   }

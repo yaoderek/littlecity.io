@@ -25,6 +25,20 @@ export interface GhostHost {
   readonly shape: ShapePlan;
   can(e: Edit): EditResult;
   preview(world: World): ShapePlan;
+  previewSteps?(world: World): Generator<void, ShapePlan>;
+}
+
+/** (Platform 33) A ghost worked out a step at a time. On an island there is one step: it is worked out at once. */
+export type GhostSteps = Generator<void, Ghost | null>;
+function* previewed(host: GhostHost, world: World): Generator<void, ShapePlan> {
+  return host.previewSteps ? yield* host.previewSteps(world) : host.preview(world);
+}
+/** A ghost's steps all at once. */
+export function whole(steps: GhostSteps): Ghost | null {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
 }
 
 const isPlacement = (e: Edit): boolean => e.type === 'placeBlock' || e.type === 'placeFloor' || e.type === 'placeEdge';
@@ -62,7 +76,8 @@ export function joinedCells(world: World, preview: ShapePlan, edits: readonly Ed
 const withShimmer = (cells: CellKey[]): { shimmer?: CellKey[] } => (cells.length > 0 ? { shimmer: cells } : {});
 
 /** The ghost for a planned placement, or null when there is nothing to show. */
-export function ghostFor(plan: Plan, host: GhostHost): Ghost | null {
+export const ghostFor = (plan: Plan, host: GhostHost): Ghost | null => whole(ghostSteps(plan, host));
+export function* ghostSteps(plan: Plan, host: GhostHost): GhostSteps {
   // A piece put on a tree: the tree goes and the piece takes its place (steps), shown as one.
   const steps = plan.steps && plan.steps.length > 1 ? plan.steps : null;
   const placing = (steps ?? plan.tries).some(isPlacement) || plan.refusal !== undefined;
@@ -71,7 +86,7 @@ export function ghostFor(plan: Plan, host: GhostHost): Ghost | null {
   if (!first) return plan.at === NO_CELL ? null : { plan: host.shape, show: [], refuse: plan.at };
   const edit = steps ? steps.findLast(isPlacement)! : first;
 
-  const preview = host.preview(steps ? applyEdits(host.world, host.terrain, steps).world : applyEdit(host.world, host.terrain, edit));
+  const preview = yield* previewed(host, steps ? applyEdits(host.world, host.terrain, steps).world : applyEdit(host.world, host.terrain, edit));
   let id: StructureId | undefined;
   if (edit.type === 'placeBlock') id = preview.structureAt.get(edit.cell);
   else if (edit.type === 'placeFloor') id = preview.floorAt.get(edit.cell);
@@ -99,14 +114,14 @@ export function structuresOf(edits: readonly Edit[], plan: ShapePlan): Structure
  * be, and whatever it carries drawn where it would stand. The view draws the
  * reshaped columns from `plan.terrain`; a refused edit shows the red frame.
  */
-export function ghostForLand(plan: Plan, host: GhostHost): Ghost | null {
+export function* ghostForLand(plan: Plan, host: GhostHost): GhostSteps {
   const edit = plan.tries.find((e) => e.type === 'land');
   if (!edit || edit.type !== 'land') return null;
   if (!host.can(edit).ok) return plan.at === NO_CELL ? null : { plan: host.shape, show: [], refuse: plan.at };
   let after = applyEdit(host.world, host.terrain, edit);
   // Level: every step to the target height, so the ghost shows where the ground ends up.
   for (const e of plan.steps?.slice(1) ?? []) after = applyEdit(after, host.terrain, e);
-  const preview = host.preview(after);
+  const preview = yield* previewed(host, after);
   const moved = new Set([...edit.up, ...edit.down]);
   const show = new Set<StructureId>();
   for (const [cell, id] of preview.structureAt) if (moved.has(columnIndex(keyX(cell), keyZ(cell))) && !host.world.blocks.has(cell)) show.add(id);
@@ -114,9 +129,9 @@ export function ghostForLand(plan: Plan, host: GhostHost): Ghost | null {
 }
 
 /** The ghost for a held-length run (./length.ts): the whole run, or a red outline when its first cell is refused. */
-export function ghostForRun(run: Run, host: GhostHost): Ghost | null {
+export function* ghostForRun(run: Run, host: GhostHost): GhostSteps {
   if (run.edits.length === 0) return run.at === NO_CELL ? null : { plan: host.shape, show: [], refuse: run.at };
-  const preview = host.preview(run.world);
+  const preview = yield* previewed(host, run.world);
   const show = structuresOf(run.edits, preview);
   const shimmer = [...new Set([...changedAutos(host.world, host.shape, preview), ...joinedCells(host.world, preview, run.edits, show)])];
   return { plan: preview, show, ...withShimmer(shimmer) };
@@ -125,18 +140,20 @@ export function ghostForRun(run: Run, host: GhostHost): Ghost | null {
 /**
  * Paces the ghost to once a frame. Each new target cell costs a whole-town
  * resolve, so a stream of pointer moves must not each pay it, and a frame that
- * already carried a dressing gives the ghost up until the next one.
+ * already carried a dressing gives the ghost up until the next one. `on`: goes on with one under way, and
+ * says whether there was one: the next is begun a frame later (Platform 33: a big world's takes a few frames).
  */
-export function createGhostPace(): { want(): void; heavy(): void; frame(run: () => void): void } {
+export function createGhostPace(): { want(): void; heavy(): void; frame(run: () => void, on?: () => boolean): void } {
   let wanted = false;
   let carriedDressing = false;
   return {
     want: () => { wanted = true; },
     heavy: () => { carriedDressing = true; },
-    frame(run) {
-      const go = wanted && !carriedDressing;
+    frame(run, on) {
+      const free = !carriedDressing;
       carriedDressing = false;
-      if (!go) return;
+      if (!free) return;
+      if (on?.() || !wanted) return;
       wanted = false;
       run();
     },

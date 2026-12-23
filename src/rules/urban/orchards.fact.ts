@@ -20,7 +20,7 @@
 import { columnIndex, keyX, keyY, keyZ, type CellKey, key, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { defineFact } from '@/resolve/facts/api';
-import { joinable, mergeMaps } from '@/resolve/joined';
+import { joinable } from '@/resolve/joined';
 
 /** The fewest lattice trees that make an orchard. */
 export const ORCHARD_MIN = 6;
@@ -93,4 +93,4 @@ export const orchards = defineFact<Orchards>('orchards', (f) => {
 });
 
 // A world resolved district by district (Empire): its districts' orchards, joined (src/resolve/joined.ts).
-joinable(orchards, (parts) => ({ list: parts.flatMap((p) => p.list), byTree: mergeMaps(parts.map((p) => p.byTree)) }));
+joinable(orchards, (parts, one) => ({ list: parts.flatMap((p) => p.list), byTree: one.cells(parts.map((p) => p.byTree)) }));

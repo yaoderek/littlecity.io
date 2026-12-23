@@ -42,7 +42,7 @@ import type { Stamp, stampWorks } from './lights/works/stamp';
 import type { noWorksLine } from './lights/works/works-ui';
 import { copyText, download, downloadTown, makePostcard, readTownFile, shareLink } from './files';
 import type { GestureSink } from './gestures';
-import { createGhostPace, ghostFor, ghostForLand, ghostForRun } from './ghost';
+import { createGhostPace, ghostForLand, ghostForRun, ghostSteps, whole, type GhostSteps } from './ghost';
 import { createGuide, type Guide } from './guide';
 import { areaCorner, clampLength, createScrollSteps, growthOf, maxLengthOf, planRun, type Run } from './length';
 import { createMarkers } from './markers';
@@ -1121,8 +1121,45 @@ export function createInterface(host: InterfaceHost): Interface {
   let ghostTimer = 0;
   const GHOST_CHEAP = 12;
   const GHOST_REST = 2;
+  /**
+   * (Platform 33) A big world's preview is worked out over a few frames, GHOST_SLICE ms of each: whole in one, it was
+   * most of what made a frame late while building. One under way is finished before the next is begun, so that something
+   * is always shown while the pointer runs on; the one after it is of the square the pointer is at then.
+   */
+  let making: { steps: GhostSteps; key: string; world: number } | null = null;
+  const GHOST_SLICE = 3;
+  /** Goes on with it; false: there was none. */
+  const makeOn = (): boolean => {
+    if (!making) return false;
+    // (Something was built meanwhile: it would show the world as it was.)
+    if (making.world !== worldVersion) making = null;
+    else {
+      const { steps, key } = making, until = performance.now() + GHOST_SLICE;
+      do {
+        const r = steps.next();
+        if (r.done) {
+          setGhost(r.value, key);
+          break;
+        }
+      } while (performance.now() < until);
+      if (making) return true;
+    }
+    ghostPace.want();
+    return true;
+  };
+  /** What the pointer wants is on show already: nothing is worked out for a square it has left again. */
+  const shownAs = (key: string): boolean => {
+    if (key !== ghostKey) return false;
+    making = null;
+    return true;
+  };
   /** The preview worked out by `make`, now or (a slow device, the last one only just done) soon. */
-  const ghostNow = (make: () => Ghost | null, key: string): void => {
+  const ghostNow = (make: () => GhostSteps, key: string): void => {
+    if (handGame.previewSteps) {
+      if (making && making.world === worldVersion) return;
+      making = { steps: make(), key, world: worldVersion };
+      return void makeOn();
+    }
     const t = performance.now();
     const wait = ghostCost < GHOST_CHEAP ? 0 : ghostDone + ghostCost * GHOST_REST - t;
     window.clearTimeout(ghostTimer);
@@ -1130,7 +1167,7 @@ export function createInterface(host: InterfaceHost): Interface {
       ghostTimer = window.setTimeout(() => ghostPace.want(), wait);
       return;
     }
-    setGhost(make(), key);
+    setGhost(whole(make()), key);
     ghostDone = performance.now();
     const took = ghostDone - t;
     ghostCost = took > ghostCost ? took : ghostCost + (took - ghostCost) * 0.3;
@@ -1141,6 +1178,7 @@ export function createInterface(host: InterfaceHost): Interface {
   let pressing = false;
   const setGhost = (next: Ghost | null, key: string): void => {
     ghostKey = key;
+    making = null;
     // Empire, over the mist (art-1 fix 13): no red wire cube hangs where the pointer rests; while the player
     // presses, a soft red tint on the cell (the pointer's line says why).
     if (lightsUi) {
@@ -1230,14 +1268,14 @@ export function createInterface(host: InterfaceHost): Interface {
         placingSaid = true;
         lightsUi?.works?.placing({ item: s.kind, cell: s.at, stamp: s });
         const key = `${stampKey}|works`;
-        if (key === ghostKey) return;
+        if (shownAs(key)) return;
         return ghostNow(() => ghostForRun(s, handGame), key);
       }
       if (isLandTool(tray.state.item)) {
         // Raise, Dig, Level: the ground as it would be, and what it carries.
         const plan = planUse(tool(), seen.pick, seen.ctx);
         const key = `${worldVersion}|${tray.state.item}|${heldLength()}|${plan.at}|${JSON.stringify(plan.tries[0] ?? null)}`;
-        if (key === ghostKey) return;
+        if (shownAs(key)) return;
         return ghostNow(() => ghostForLand(plan, handGame), key);
       }
       const length = heldLength();
@@ -1254,7 +1292,7 @@ export function createInterface(host: InterfaceHost): Interface {
         if (area) [areaRunKey, areaRun] = [areaKey, run];
         shownRun = run;
         const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${length}|${run.at}|${run.dir}|${corner}|${JSON.stringify(run.edits[0] ?? run.refusal)}`;
-        if (key === ghostKey) return;
+        if (shownAs(key)) return;
         return ghostNow(() => ghostForRun(run, handGame), key);
       }
       const plan = planUse(tool(), seen.pick, seen.ctx);
@@ -1264,8 +1302,8 @@ export function createInterface(host: InterfaceHost): Interface {
       }
       // The same piece on the same target in the same world: nothing to work out again.
       const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${plan.at}|${JSON.stringify(plan.tries[0] ?? plan.refusal ?? null)}`;
-      if (key === ghostKey) return;
-      ghostNow(() => ghostFor(plan, handGame), key);
+      if (shownAs(key)) return;
+      ghostNow(() => ghostSteps(plan, handGame), key);
     };
     shownRun = null;
     placingSaid = false;
@@ -2205,7 +2243,7 @@ export function createInterface(host: InterfaceHost): Interface {
       startRecentre({ ...now, target: [target[0], target[1], target[2]], zoom: Math.max(now.zoom, zoom ?? 0) });
     },
     beforeRender() {
-      ghostPace.frame(updateGhost);
+      ghostPace.frame(updateGhost, makeOn);
     },
     frame() {
       stepRecentre();

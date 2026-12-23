@@ -30,3 +30,15 @@ test('a want during a heavy frame is kept, not lost', () => {
   p.frame(c.run); expect(c.n).toBe(1);
   p.frame(c.run); expect(c.n).toBe(1);
 });
+
+test('one under way goes on first, and the next is begun a frame after it is done', () => {
+  const p = createGhostPace(), c = counter();
+  let left = 2;
+  const on = (): boolean => left > 0 && left-- > 0;
+  p.want();
+  p.frame(c.run, on); expect(c.n).toBe(0);
+  p.frame(c.run, on); expect(c.n).toBe(0);
+  p.frame(c.run, on); expect(c.n).toBe(1);
+  p.want(); p.heavy(); left = 1;
+  p.frame(c.run, on); expect(left).toBe(1);
+});

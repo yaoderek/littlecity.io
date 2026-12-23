@@ -47,3 +47,19 @@ test('column by column, one to three at a time, over islands near and far', () =
   expect(moved).toBeGreaterThan(200);
   expect(joins).toBeGreaterThan(20);
 });
+
+test('for a preview, a column with no shore near is a district of its own after the others, with the water round it', () => {
+  const n = SIZE_X * SIZE_Z, solid = new Uint8Array(n);
+  for (let z = 10; z < 20; z++) for (let x = 10; x < 20; x++) solid[x + z * SIZE_X] = 1;
+  const was = partition(solid), cols = [60 + 60 * SIZE_X, 61 + 60 * SIZE_X];
+  for (const c of cols) solid[c] = 1;
+  const now = partition(solid), at = (c: number): boolean => solid[c] === 1;
+  expect(shiftDistricts(was.list, was.owner, cols, at, DISTRICT_JOIN, DISTRICT_REACH)).toBeNull();
+  const got = shiftDistricts(was.list, was.owner, cols, at, DISTRICT_JOIN, DISTRICT_REACH, true)!;
+  expect(got.list.map((d) => d.box)).toEqual(now.list.map((d) => d.box));
+  expect(got.list.map((d) => [...d.own])).toEqual(now.list.map((d) => [...d.own]));
+  // (Taken away again it is not looked at: nobody previews that.)
+  solid[cols[0]!] = 0;
+  solid[cols[1]!] = 0;
+  expect(shiftDistricts(now.list, now.owner, cols, at, DISTRICT_JOIN, DISTRICT_REACH, true)).toBeNull();
+});

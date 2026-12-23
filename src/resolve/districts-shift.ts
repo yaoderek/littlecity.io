@@ -5,10 +5,13 @@
 // and as many for each square of water the pointer crossed. One column more or less changes only whose the water within
 // REACH steps of it is, as long as it joins no two districts, parts none and does not change their order. That is looked
 // at here, round the column alone, with the same walk out from the shores in the same order: the same districts to the
-// column. Null: it does join, part or renumber; the chart is divided as before.
+// column. Null: it does join, part or renumber; the chart is divided as before. (For the pointer's preview, `apart`: a
+// column with no shore near is a district of its own, put after the others: nobody goes by its number.)
 
 import { SIZE_X, SIZE_Z } from '@/core/grid';
 import type { DistrictSpec } from './districts';
+
+const NONE = new Int32Array(0);
 
 export interface Shift {
   /** The districts, the changed ones new objects. */
@@ -21,7 +24,8 @@ export interface Shift {
  * `list` and `owner` with the columns `cols` turned from solid to not, or the other way (`solidAt` says how they are
  * now; every other column is as it was). `join`, `reach`: the districts' own (DISTRICT_JOIN, DISTRICT_REACH).
  */
-export function shiftDistricts(list: readonly DistrictSpec[], owner: Int32Array, cols: readonly number[], solidAt: (col: number) => boolean, join: number, reach: number): Shift | null {
+export function shiftDistricts(list: readonly DistrictSpec[], owner: Int32Array, cols: readonly number[], solidAt: (col: number) => boolean, join: number, reach: number, apart = false): Shift | null {
+  let count = list.length;
   const now = new Map<number, number>();
   const ownerAt = (c: number): number => now.get(c) ?? owner[c]!;
   // The columns are turned one after another: those still to come are as they were.
@@ -37,13 +41,13 @@ export function shiftDistricts(list: readonly DistrictSpec[], owner: Int32Array,
         const i = xx + zz * SIZE_X;
         if (i !== c && solid(i)) near.push(i);
       }
-    if (near.length === 0) return null;
-    const p = ownerAt(near[0]!);
+    if (near.length === 0 && !(apart && added)) return null;
+    const p = near.length === 0 ? count++ : ownerAt(near[0]!);
     if (near.some((i) => ownerAt(i) !== p)) return null;
     if (!added && !joined(near, join)) return null;
     // Its district's first column is still the one it is numbered by. (Its own columns are in order, water and all.)
-    const own = list[p]!.own;
-    let first = -1;
+    const own = list[p]?.own ?? NONE;
+    let first = p < list.length ? -1 : c;
     for (let k = 0; k < own.length && own[k]! <= c; k++)
       if (own[k] !== c && solid(own[k]!)) {
         first = own[k]!;
@@ -90,7 +94,7 @@ export function shiftDistricts(list: readonly DistrictSpec[], owner: Int32Array,
     const was = owner[i]!;
     if (was >= 0) gone.set(was, (gone.get(was) ?? new Set()).add(i));
   });
-  for (const p of new Set([...come.keys(), ...gone.keys()])) out[p] = specOf(list[p]!.own, come.get(p) ?? [], gone.get(p));
+  for (const p of new Set([...come.keys(), ...gone.keys()])) out[p] = specOf(list[p]?.own ?? NONE, come.get(p) ?? [], gone.get(p));
   return { list: out, owner: now };
 }
 

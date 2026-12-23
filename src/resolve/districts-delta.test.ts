@@ -2,7 +2,7 @@
 // the districts' (./layers.ts): the same districts, pieces (in the same order) and maps as when the whole world is
 // gone through and every map poured into one.
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
-import { setMapSize } from '@/core/grid';
+import { key, keyX, keyZ, setMapSize } from '@/core/grid';
 import type { World } from '@/core/world';
 import { obstacleColumns } from '@/rules/life/ship-routes';
 import { waterMask } from '@/rules/life/waterway';
@@ -11,7 +11,7 @@ import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
 import { packRuin } from '@/world/damage';
 import { deltaBetween } from '@/world/delta';
 import { layerEdits } from '@/world/over';
-import { applyEdit, applyEdits } from '@/world/world';
+import { applyEdit, applyEdits, canApply } from '@/world/world';
 import { createDistrictResolver } from './districts';
 import { shapeParts } from './parts';
 import type { ShapePlan } from './plan';
@@ -92,4 +92,44 @@ test.each([false, true])('edit by edit, undone, in runs and damaged: as when the
   // (Nothing is noted while edits are not laid over: src/world/delta.ts.)
   if (over) expect(known).toBeGreaterThan(60);
   else expect(known).toBe(0);
+});
+
+test('a preview a step at a time, left, or taken up half done by the click: the same shapes as worked out at once', () => {
+  layerEdits(true);
+  const r = createDistrictResolver(ow.terrain), at = createDistrictResolver(ow.terrain);
+  let w: World = ow.world, half = 0;
+  r.update(w);
+  for (let i = 0; i < 40; i++) {
+    const e = randomEdit(w, ow.terrain, 5, i);
+    if (!e) continue;
+    const next = applyEdit(w, ow.terrain, e), steps = r.previewSteps!(next);
+    // Every third is looked at to its end, the others left after a few steps (a click, or the pointer gone on).
+    let n = 0, done = steps.next();
+    while (!done.done && (i % 3 === 0 || n++ < i)) done = steps.next();
+    if (done.done) expect(done.value.hash, `preview ${i}`).toBe(at.preview({ ...next }).hash);
+    else half++;
+    if (i % 4 === 3) continue;
+    w = next;
+    expect(r.update(w).hash, `edit ${i}`).toBe(at.update({ ...w }).hash);
+  }
+  expect(half).toBeGreaterThan(8);
+  // Over open water, no shore near: there, as a district of its own.
+  const { height } = ow.terrain, near = (x: number, z: number): boolean => {
+    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) if ((height[x + dx + (z + dz) * 128] ?? 0) > 0) return true;
+    return false;
+  };
+  let tried = 0;
+  for (let z = 10; z < 118 && tried < 3; z += 9)
+    for (let x = 10; x < 118 && tried < 3; x += 9) {
+      const cell = key(x, 0, z);
+      if (near(x, z) || [...w.blocks.keys()].some((c) => Math.abs(keyX(c) - x) < 12 && Math.abs(keyZ(c) - z) < 12)) continue;
+      const e = { type: 'placeBlock', cell, kind: 'house', color: 1, from: null } as const;
+      if (!canApply(w, ow.terrain, e).ok) continue;
+      const next = applyEdit(w, ow.terrain, e), a = r.preview(next), b = at.preview({ ...next }), id = a.structureAt.get(cell)!;
+      expect(id).toBe(b.structureAt.get(cell));
+      expect(a.structures.get(id)!.hash).toBe(b.structures.get(id)!.hash);
+      expect(a.structures.size).toBe(b.structures.size);
+      tried++;
+    }
+  expect(tried).toBeGreaterThan(0);
 });

@@ -44,7 +44,7 @@
 
 import { keyY, neighbor, NO_CELL, type CellKey, type Dir4, key, keyX, keyZ } from '@/core/grid';
 import { defineFact } from '@/resolve/facts/api';
-import { joinable, mergeMaps } from '@/resolve/joined';
+import { joinable } from '@/resolve/joined';
 import { facades } from '@/resolve/facts/facades.fact';
 import { plazas } from '@/resolve/facts/plazas.fact';
 import { wildGrass } from '@/resolve/facts/grass.fact';
@@ -408,8 +408,8 @@ export const landUse = defineFact<LandUses>('landUse', (f) => {
 
 // A world resolved district by district (Empire): the whole world's land uses are its districts' own, joined
 // (src/resolve/joined.ts): a patch of ground never reaches across the water between two districts.
-joinable(landUse, (parts) => ({
-  byCell: mergeMaps(parts.map((p) => p.byCell)),
+joinable(landUse, (parts, one) => ({
+  byCell: one.cells(parts.map((p) => p.byCell)),
   frontGardens: parts.flatMap((p) => p.frontGardens),
   fields: parts.flatMap((p) => p.fields),
   burgages: parts.flatMap((p) => p.burgages),

@@ -40,6 +40,12 @@ describe('facts joined from districts', () => {
     const rj = roofRegions(shape.facts);
     expect(roofs(rj)).toEqual(roofs(withScanBox(0, 0, 9999, 9999, () => roofRegions(whole))));
     expect(rj.list.length).toBeGreaterThan(20);
+    // (Read through the districts' own maps: each roof by its house and by its cells.)
+    for (const x of rj.list) {
+      expect(rj.byStructure.get(x.structure)).toContain(x);
+      for (const c of x.cells) expect(rj.byCell.get(c)).toBe(x);
+    }
+    for (const o of oj.list) for (const t of o.trees) expect(oj.byTree.get(t)).toBe(o);
     const berths = (b: ReturnType<typeof findBerths>): string[] => b.map((x) => `${x.key}/${x.cells}/${x.level}`);
     expect(berths(findBerths(shape.facts))).toEqual(berths(withScanBox(0, 0, 9999, 9999, () => findBerths(whole))));
     expect(findBerths(shape.facts).length).toBeGreaterThan(0);

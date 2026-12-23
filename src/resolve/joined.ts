@@ -11,26 +11,27 @@
 // kind never reaches across open water): the join is then what the whole world would give, in district order.
 // Free build's island is never joined (one district, the staged resolver): nothing here touches it.
 
+import type { CellKey } from '@/core/grid';
 import type { Fact } from './facts/api';
+import type { StructureId } from './plan';
 
-const joins = new Map<Fact<unknown>, (parts: readonly unknown[]) => unknown>();
+/** (Platform 33) The districts' maps read as one, none of them poured into another (./layers.ts): by cell, or by a structure's id. */
+export interface AsOne {
+  cells<V>(maps: readonly ReadonlyMap<CellKey, V>[]): ReadonlyMap<CellKey, V>;
+  names<V>(maps: readonly ReadonlyMap<StructureId, V>[]): ReadonlyMap<StructureId, V>;
+}
+type Join<T> = (parts: readonly T[], one: AsOne) => T;
+const joins = new Map<Fact<unknown>, Join<unknown>>();
 
 /** Registers how a fact's values of separate districts join into the whole world's. Returns the fact. */
-export function joinable<T>(fact: Fact<T>, join: (parts: readonly T[]) => T): Fact<T> {
-  joins.set(fact as Fact<unknown>, join as (parts: readonly unknown[]) => unknown);
+export function joinable<T>(fact: Fact<T>, join: Join<T>): Fact<T> {
+  joins.set(fact as Fact<unknown>, join as Join<unknown>);
   return fact;
 }
 
 /** The join of a fact, if it has one. */
-export function joinOf(fact: Fact<unknown>): ((parts: readonly unknown[]) => unknown) | undefined {
+export function joinOf(fact: Fact<unknown>): Join<unknown> | undefined {
   return joins.get(fact);
-}
-
-/** Maps merged, in order (a later key would win; districts share none). */
-export function mergeMaps<K, V>(maps: readonly ReadonlyMap<K, V>[]): Map<K, V> {
-  const out = new Map<K, V>();
-  for (const m of maps) for (const [k, v] of m) out.set(k, v);
-  return out;
 }
 
 /** (Platform 33) Every fact that joins, in the order they were registered. */
