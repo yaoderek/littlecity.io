@@ -46,6 +46,7 @@ import type {
 } from './api';
 import { allBehaviours, allSystems } from './discover';
 import { asleepAt } from './focus';
+import { newReading } from './seen';
 
 export interface LifeOptions {
   /** Defaults to every discovered behaviour and system (tests pass their own). */
@@ -296,6 +297,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     },
     syncSteps,
     update(dt) {
+      newReading();
       // (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, each system's
       // update is timed. Nothing is done otherwise.
       const census = (globalThis as { __lcCensus?: { sys(id: string, ms: number): void } }).__lcCensus;
@@ -344,7 +346,11 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
           if (asleepAt(px, pz)) continue;
         } else if (asleepAt(r.x, r.z)) continue;
         try {
-          r.behaviour.hooks.update(r.state, dt, signals, r.ctx);
+          if (census) {
+            const t0 = performance.now();
+            r.behaviour.hooks.update(r.state, dt, signals, r.ctx);
+            census.sys(`each ${r.behaviour.type}`, performance.now() - t0);
+          } else r.behaviour.hooks.update(r.state, dt, signals, r.ctx);
         } catch (error) {
           report(`${r.behaviour.category} '${r.behaviour.type}' (update)`, error);
           for (const [k, v] of running) if (v === r) running.delete(k);

@@ -27,7 +27,7 @@ import { onTwos } from '../motion/twos';
 import { attitude, steer, Wings, type Attitude } from './flight';
 import { scareDistance, scaresOf } from './scare';
 import { drift, tallestNear, wrecked } from './town';
-import { sawIt, seen, type Seen } from '../seen';
+import { sawIt, seen, turnToRead, type Seen } from '../seen';
 
 type Ctx = LifeContext<ActorOf<'swift'>>;
 
@@ -172,7 +172,7 @@ function activity(signals: Signals): number {
 }
 
 export function updateSwift(s: SwiftState, dt: number, signals: Signals, ctx: Ctx): void {
-  if (!sawIt(s.shape, ctx.shape)) survey(s, ctx);
+  if (!sawIt(s.shape, ctx.shape) && turnToRead(s.shape)) survey(s, ctx);
   settleHome(s, dt);
   s.t += dt;
   const q = onTwos(s.t, s.phase);

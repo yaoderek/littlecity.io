@@ -15,7 +15,7 @@ import { angleDelta, arc, easeInOut, glide } from '../motion/ease';
 import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { critterPose } from '../mischief/critters';
-import { sawIt, seen, type Seen } from '../seen';
+import { sawIt, seen, turnToRead, type Seen } from '../seen';
 
 /** Columns a second, ambling. */
 const AMBLE = 0.22;
@@ -71,7 +71,7 @@ export default defineBehaviour({
     };
   },
   update(state, dt, signals, ctx) {
-    if (!sawIt(state.shape, ctx.shape)) {
+    if (!sawIt(state.shape, ctx.shape) && turnToRead(state.shape)) {
       state.shape = seen(ctx.shape);
       const m = meadowFor(ctx.shape);
       state.cells = m.cells;

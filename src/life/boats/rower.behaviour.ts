@@ -20,7 +20,7 @@ import { angleDelta, glide } from '../motion/ease';
 import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { swellAt, wakeRing, type Swell } from './afloat';
-import { sawIt, seen, type Seen } from '../seen';
+import { sawIt, seen, turnToRead, type Seen } from '../seen';
 
 /** Columns a second, on average, under way. */
 export const ROW_SPEED = 0.5;
@@ -78,7 +78,7 @@ export default defineBehaviour({
     state.ends = endsOf(ctx.item.params ?? {});
   },
   update(state, dt, signals, ctx) {
-    if (!sawIt(state.shape, ctx.shape)) {
+    if (!sawIt(state.shape, ctx.shape) && turnToRead(state.shape)) {
       state.shape = seen(ctx.shape);
       state.water = waterMask(ctx.shape.facts);
       // Under way when the town changed: find the way again from here, if there is one.

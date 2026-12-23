@@ -23,7 +23,7 @@ import { onTwos } from '../motion/twos';
 import { attitude, steer, Wings, type Attitude } from './flight';
 import { scareDistance, scaresOf, type Scare } from './scare';
 import { columnTops, drift, topUnder, wrecked } from './town';
-import { sawIt, seen, type Seen } from '../seen';
+import { sawIt, seen, turnToRead, type Seen } from '../seen';
 
 type Mode = 'ground' | 'air' | 'toPerch' | 'perched' | 'fromPerch' | 'hold';
 type Act = 'idle' | 'walk' | 'peck' | 'hop';
@@ -313,9 +313,10 @@ function settleHome(s: PigeonState, dt: number): void {
 }
 
 export function updatePigeon(s: PigeonState, dt: number, signals: Signals, ctx: Ctx): void {
-  if (!sawIt(s.shape, ctx.shape) || !sawIt(s.dressing, ctx.dressing)) {
+  const redrawn = !sawIt(s.shape, ctx.shape) || !sawIt(s.dressing, ctx.dressing);
+  if (redrawn) s.drawn = NaN; // the town was redrawn: every instance is back where the plan has it
+  if (redrawn && turnToRead(s.shape)) {
     survey(s, ctx);
-    s.drawn = NaN; // the town was redrawn: every instance is back where the plan has it
     if (s.mode === 'ground' && !canStand(s, s.x, s.z) && !canStand(s, s.toX, s.toZ)) {
       // Something was built where it stood: back to its own spot.
       s.x = s.fromX = s.toX = s.homeX;

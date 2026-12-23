@@ -24,7 +24,7 @@ import { onTwos } from '../motion/twos';
 import { attitude, steer, Wings, type Attitude } from './flight';
 import { scareDistance, scaresOf } from './scare';
 import { drift, floatSpot, tallestNear, waterCentre, wrecked } from './town';
-import { sawIt, seen, type Seen } from '../seen';
+import { sawIt, seen, turnToRead, type Seen } from '../seen';
 
 type Mode = 'fly' | 'land' | 'sit' | 'rise' | 'hold';
 type Ctx = LifeContext<ActorOf<'gull'>>;
@@ -185,7 +185,7 @@ function wingAt(s: GullState, q: number): number {
 }
 
 export function updateGull(s: GullState, dt: number, signals: Signals, ctx: Ctx): void {
-  if (!sawIt(s.shape, ctx.shape)) {
+  if (!sawIt(s.shape, ctx.shape) && turnToRead(s.shape)) {
     const px = s.px, py = s.py, pz = s.pz;
     survey(s, ctx);
     // Its perch went from under it (or moved): up from where it is.
