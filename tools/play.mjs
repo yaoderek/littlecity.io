@@ -575,6 +575,8 @@ for (const name of wanted) {
   const ctx = await launch(native ? { viewport: null } : { viewport: { width: W, height: H }, deviceScaleFactor: dpr });
   await ctx.addInitScript(install);
   if (flags.cold) await ctx.addInitScript(coldShaders, 1000 + Math.random() * 9000);
+  // (The page takes this browser for a player's: nothing of it may leave the machine. Its analytics never hear of it.)
+  await ctx.route((url) => url.hostname !== '127.0.0.1', (r) => r.abort());
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log(`  page error: ${String(e).slice(0, 200)}`));
   await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&${s.q}${flags.quality !== undefined ? `&quality=${flags.quality}` : ''}`, { waitUntil: 'load' });
