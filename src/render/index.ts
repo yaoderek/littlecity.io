@@ -94,7 +94,7 @@ import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { atEye, ghostPage, INK_PASS, OVER_PASSES, pageDefines, TOWN_PASSES, withStorm, type Defines } from './shaders/variants';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
-import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, warmTerrainChunk } from '@/gen/terrain/terrain.gen';
+import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, terrainRowsHash, warmTerrainChunk, type FlatLand } from '@/gen/terrain/terrain.gen';
 import { coarseTile } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
@@ -113,6 +113,8 @@ import { CHART_WATERS, coverOf, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
 import { isFilming, seaStorm, stormRows } from './sea-storm';
 
+/** (Platform 33) The sea stays cut in quarters in the chunks whose middle is this near the landing's fire, while the opening's storm may lift it: 46 columns round the water's edge she comes in at, and a chunk's reach. */
+const STORM_CUT = 80;
 /** (Home 14) The sea's own ink id (src/gen/terrain: the 'terrain' builder's 'sea'), for the storm's sea in the composite. */
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
@@ -1236,7 +1238,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const full = new Set<string>();
   /** (Platform 21) `terrain`: the terrain layer's hash its strips are built at (null when not built in strips). */
   // (Platform 33) `built`: all of it is in its `pool`, which is on its way to the card.
-  let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[]; terrain: number | null; pool: PoolMesh; built: boolean } | null = null;
+  let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[]; terrain: number | null; rows: readonly number[]; pool: PoolMesh; built: boolean } | null = null;
   /**
    * (Platform 33) Vertices a frame may send for what is out of sight (4.8 MB): a chunk with a wonder in it is a million and
    * more, and sent in the frame it was whole they held that one up for 30 to 60 ms. It is shown once what is left of it fits.
@@ -1861,6 +1863,34 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     pending.delete(id);
   };
 
+  /**
+   * (Platform 33) What of a chunk's land is laid in large pieces (src/gen/terrain/sheets.ts): its level sea and lawn. Where
+   * the opening's storm may lift the sea (46 columns round the landing: shaders/storm.ts) the sea stays cut in quarters.
+   */
+  const flatOf = (c: Chunk): FlatLand => {
+    if (opts.storm === false) return 'all';
+    const at = opts.stormAt;
+    return at && Math.hypot((c.x0 + c.x1 + 1) / 2 - at.x, (c.z0 + c.z1 + 1) / 2 - at.z) > STORM_CUT ? 'all' : 'lawn';
+  };
+  /** (Platform 33) A big world's chunk has its land in strips: those whose ground, or what stands on its steps, changed are drawn again. */
+  const syncLand = (chunk: Chunk, next: ShapePlan): void => {
+    const k = chunkKey(chunk), wholeId = `l:terrain:${k}`, hash = terrainLayer.hash(chunk, next);
+    if (layers.get(wholeId)?.hash === hash) return;
+    const t = performance.now(), pool = chunkPools.get(k)!.pool;
+    for (let n = 0; n < ROW_STRIPS; n++) {
+      const [z0, z1] = stripRows(chunk, n), id = `l:terrain#${n}:${k}`;
+      if (z0 > z1) continue;
+      const now = terrainRowsHash(chunk, next, z0, z1);
+      if (layers.get(id)?.hash === now) continue;
+      const mesh = terrainRows(chunk, next, z0, z1, flatOf(chunk));
+      spent.vertices += mesh.position.length / 3;
+      pool.put(id, now, mesh, 0);
+      layers.set(id, { hash: now, anchors: {} });
+    }
+    layers.set(wholeId, { hash, anchors: {} });
+    spent.layers += performance.now() - t;
+  };
+
   /** Draws whatever changed of one chunk's layers (the land and the sea, the supports). */
   const syncLayers = (chunk: Chunk, next: ShapePlan): void => {
     const { generators, parts } = registries!;
@@ -1871,6 +1901,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const strips = arriving && arriving.chunk === chunk && arriving.terrain !== null && !layers.has(`l:terrain:${k}`) ? arriving.terrain : null;
     for (const layer of generators.layers()) {
       if (strips !== null && layer === terrainLayer && layer.hash(chunk, next) === strips) continue;
+      if (streaming && layer === terrainLayer) {
+        syncLand(chunk, next);
+        continue;
+      }
       const id = `l:${layer.layer}:${k}`;
       const t = performance.now();
       const hash = layer.hash(chunk, next);
@@ -1883,8 +1917,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       pool.put(id, hash, out.mesh, 0);
       setAnchors(old?.anchors, out.anchors);
       layers.set(id, { hash, anchors: out.anchors });
-      // (A big world's chunk that came in a few rows at a time: the rows give way to the whole.)
-      for (let n = 0; n < ROW_STRIPS; n++) if (layers.delete(`l:${layer.layer}#${n}:${k}`)) pool.remove(`l:${layer.layer}#${n}:${k}`);
     }
   };
 
@@ -2418,15 +2450,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const terrain = registries!.generators.layers().find((l) => l === terrainLayer);
     const wholeId = `l:terrain:${k}`;
     let strips: number | null = null;
+    const rows: number[] = [];
     if (terrain && !layers.has(wholeId)) {
       strips = terrain.hash(chunk, next);
       for (let n = 0; n < ROW_STRIPS; n++) {
         const [z0, z1] = stripRows(chunk, n);
+        rows.push(z0 > z1 ? 0 : terrainRowsHash(chunk, next, z0, z1));
         tasks.push(() => {
           if (layers.has(wholeId) || z0 > z1) return;
           const id = `l:terrain#${n}:${k}`;
-          chunkPools.get(k)!.pool.put(id, 0, terrainRows(chunk, next, z0, z1), 0);
-          layers.set(id, { hash: 0, anchors: {} });
+          chunkPools.get(k)!.pool.put(id, 0, terrainRows(chunk, next, z0, z1, flatOf(chunk)), 0);
+          layers.set(id, { hash: rows[n]!, anchors: {} });
         });
       }
       const hash = strips;
@@ -2436,7 +2470,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     // (Platform 21) The rest of its layers as the town is now (one set since it began coming in included).
     tasks.push(() => syncLayers(chunk, shape ?? next));
-    arriving = { chunk, tasks, queue: toBuild(k), terrain: strips, pool: chunkPools.get(k)!, built: false };
+    arriving = { chunk, tasks, queue: toBuild(k), terrain: strips, rows, pool: chunkPools.get(k)!, built: false };
   };
   /**
    * (Platform 33) The land of chunks about to come in, built ahead by the tile workers (tiles/tile-build.ts 'ground'), by
@@ -2458,7 +2492,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     dropLand(i);
     syncBuilders(b, next);
     const id = nextJob++;
-    if (!b.post({ kind: 'ground', id, cx: chunk.cx, cz: chunk.cz, ...builtAt(chunk, next.terrain, next.world), structures: NO_STRUCTURES })) return false;
+    if (!b.post({ kind: 'ground', id, cx: chunk.cx, cz: chunk.cz, flat: flatOf(chunk), ...builtAt(chunk, next.terrain, next.world), structures: NO_STRUCTURES })) return false;
     lands.set(i, { id, hash, r: null });
     return true;
   };
@@ -2501,7 +2535,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (!part || layers.has(`l:terrain:${k}`)) return;
           const id = `l:terrain#${n}:${k}`;
           pool.putPacked(id, 0, packedOf(land.buffer, part), 0);
-          layers.set(id, { hash: 0, anchors: {} });
+          layers.set(id, { hash: a.rows[n]!, anchors: {} });
         });
         lands.delete(ci(a.chunk));
         if (alone) inHeld.push([land, a.pool]);

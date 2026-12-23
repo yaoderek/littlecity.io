@@ -12,7 +12,7 @@ import type { StructureKind } from '@/core/kinds';
 import { allStyles, setStyle, type StyleValue } from '@/core/style';
 import type { Terrain, World } from '@/core/world';
 import type { MeshData } from '@/gen/mesh';
-import { terrainRows } from '@/gen/terrain/terrain.gen';
+import { terrainRows, type FlatLand } from '@/gen/terrain/terrain.gen';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { packRange } from '../pool';
 import { farTerrain, ROW_STRIPS, silhouetteOf } from '../stream';
@@ -83,9 +83,9 @@ export type TileJob =
   | { kind: 'vector'; id: number; key: number; land: number; x0: number; z0: number; side: number; tol: number; step: number; structures: PackedStructures }
   /**
    * (Platform 33) A full chunk's land as it comes in, in its strips (terrainRows). `blocks`, `floors`: the cells built on
-   * at the steps in its ground (builtAt), all it reads of the town.
+   * at the steps in its ground (builtAt), all it reads of the town. `flat`: what of it is laid in large pieces.
    */
-  | { kind: 'ground'; id: number; cx: number; cz: number; blocks: Int32Array; floors: Int32Array; structures: PackedStructures };
+  | { kind: 'ground'; id: number; cx: number; cz: number; flat: FlatLand; blocks: Int32Array; floors: Int32Array; structures: PackedStructures };
 
 /** (Platform 33) The rows of each of a chunk's strips: [z0, z1], z1 below z0 for one past its end. */
 export function stripRows(c: Chunk, n: number): [number, number] {
@@ -166,7 +166,7 @@ export function buildJob(job: TileJob, terrain: Terrain, keep?: LandKeep, style 
     const meshes: (MeshData | null)[] = [];
     for (let n = 0; n < ROW_STRIPS; n++) {
       const [z0, z1] = stripRows(chunk, n);
-      meshes.push(z0 > z1 ? null : terrainRows(chunk, plan, z0, z1));
+      meshes.push(z0 > z1 ? null : terrainRows(chunk, plan, z0, z1, job.flat));
     }
     return { meshes, error: 0 };
   }

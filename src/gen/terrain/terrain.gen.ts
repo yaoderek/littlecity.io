@@ -40,6 +40,7 @@ import { PALETTE } from '@/style/palette';
 import { terraceGrass, TERRAIN } from '@/style/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { defineLayer } from '../api';
+import { Sheets } from './sheets';
 import { EDGE_FAR, mergeMeshes, MeshBuilder, parseColor, PATTERN, type MeshData } from '../mesh';
 
 /** Segments in a quarter-circle of outline. */
@@ -420,7 +421,7 @@ function norm(v: Vec3): Vec3 {
  * east or south one. Local coordinates (u, v) run 0–0.5 from the corner's
  * grid vertex into the cell.
  */
-function emitQuarter(b: MeshBuilder, g: Ground, x: number, z: number, sx: number, sz: number, level: number): void {
+function emitQuarter(b: MeshBuilder, g: Ground, x: number, z: number, sx: number, sz: number, level: number, sheets: Sheets | null = null): void {
   const hA = g.h(x, z), hB = g.h(x + sx, z), hC = g.h(x, z + sz), hD = g.h(x + sx, z + sz);
   const inA = hA >= level, inB = hB >= level, inC = hC >= level, inD = hD >= level;
   const fillet = !inA && inB && inC && inD;
@@ -459,6 +460,11 @@ function emitQuarter(b: MeshBuilder, g: Ground, x: number, z: number, sx: number
     const s = u * 2, t = v * 2;
     return r00 * (1 - s) * (1 - t) + r10 * s * (1 - t) + r01 * (1 - s) * t + r11 * s * t;
   };
+  // (Platform 33) Lawn with ground on both sides of the corner: no outline, no bank, a square of one plane.
+  if (sheets && inA && inB && inC && !rocky && f00 === 1 && f10 === 1 && f01 === 1 && f11 === 1) {
+    sheets.lawn(level, vx * 2 - (sx > 0 ? 1 : 0), vz * 2 - (sz > 0 ? 1 : 0));
+    return;
+  }
   b.setColor(terraceGrass(level)).setPattern(PATTERN.grass).setInk(`ground${level}`);
   // A quarter circle, or (on a river's diagonal staircase) partway to the straight chord between the
   // same two end points; `bend` gives the matching outward normal.
@@ -1112,7 +1118,12 @@ function sampleField(a: Float32Array, px: number, pz: number): number {
   return (v(ix, iz) * (1 - tx) + v(ix + 1, iz) * tx) * (1 - tz) + (v(ix, iz + 1) * (1 - tx) + v(ix + 1, iz + 1) * tx) * tz;
 }
 
-function emitSea(b: MeshBuilder, g: Ground, x: number, z: number, rf: RiverField | null = null): void {
+/** Whether a column lies within the slab's corner radius of a side of the map. */
+const bent = (x: number, size: number): boolean => x < TERRAIN.slabRadius || x + 1 > size - TERRAIN.slabRadius;
+/** One column's distances from the shore (`emitSea`). */
+const corners = new Float64Array((SEA_GRID + 1) * (SEA_GRID + 1));
+
+function emitSea(b: MeshBuilder, g: Ground, x: number, z: number, rf: RiverField | null = null, sheets: Sheets | null = null): void {
   // Water shows wherever this cell or a neighbour is water (rounded corners uncover a little of it).
   let open = false, near = false;
   for (let dz = -2; dz <= 2; dz++) {
@@ -1155,6 +1166,13 @@ function emitSea(b: MeshBuilder, g: Ground, x: number, z: number, rf: RiverField
       }
     }
     b.setPattern(PATTERN.water);
+    return;
+  }
+  // (Platform 33) Where the map's rounded corners do not bend it, the sheet is laid with its neighbours' (./sheets.ts).
+  if (sheets && !sheets.cutSea && !(bent(x, SIZE_X) && bent(z, SIZE_Z))) {
+    const n = SEA_GRID;
+    if (near) for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) corners[j * (n + 1) + i] = shoreDistance(g, x + i / n, z + j / n);
+    sheets.water(x, z, near ? corners : null);
     return;
   }
   if (near) {
@@ -1246,18 +1264,18 @@ export function emitSlab(b: MeshBuilder, chunk: Chunk): void {
 // ──────────────────────────────────────────────────────────── the layer ──
 
 /** Everything the terrain draws in one column: its terraces and banks, the stones at its foot, the sea. */
-function emitColumn(b: MeshBuilder, g: Ground, x: number, z: number, rivers: RiverField | null): void {
+function emitColumn(b: MeshBuilder, g: Ground, x: number, z: number, rivers: RiverField | null, sheets: Sheets | null = null): void {
   let top = 0;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) top = Math.max(top, g.h(x + dx, z + dz));
   for (let level = 1; level <= Math.min(top, MAX_LEVEL); level++) {
-    emitQuarter(b, g, x, z, -1, -1, level);
-    emitQuarter(b, g, x, z, 1, -1, level);
-    emitQuarter(b, g, x, z, -1, 1, level);
-    emitQuarter(b, g, x, z, 1, 1, level);
+    emitQuarter(b, g, x, z, -1, -1, level, sheets);
+    emitQuarter(b, g, x, z, 1, -1, level, sheets);
+    emitQuarter(b, g, x, z, -1, 1, level, sheets);
+    emitQuarter(b, g, x, z, 1, 1, level, sheets);
   }
   emitScree(b, g, x, z);
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setInk('sea');
-  emitSea(b, g, x, z, rivers);
+  emitSea(b, g, x, z, rivers, sheets);
 }
 
 /** The terrain mesh for one chunk, from nothing. Exported for tests. */
@@ -1274,15 +1292,21 @@ export function buildTerrainChunk(chunk: Chunk, plan: ShapePlan): MeshBuilder {
   return b;
 }
 
+/** (Platform 33) What of the land is laid in large pieces (./sheets.ts): its level sea and lawn, or the lawn alone (a storm will lift the sea). */
+export type FlatLand = 'all' | 'lawn';
+
 /**
  * Rows z0–z1 of a chunk's terrain, column for column as buildTerrainChunk draws them (the world's edge with
  * the last rows). A big world builds a chunk coming into view a few rows a frame (render/stream.ts).
+ * (Platform 33) `flat`: its level sea and lawn laid in as few triangles as they take (./sheets.ts), or the lawn alone.
  */
-export function terrainRows(chunk: Chunk, plan: ShapePlan, z0: number, z1: number): MeshData {
+export function terrainRows(chunk: Chunk, plan: ShapePlan, z0: number, z1: number, flat: FlatLand | false = false): MeshData {
   const g = groundOf(plan);
   const rivers = riverField(plan.terrain, riverBox(chunk));
   const b = new MeshBuilder({ ink: 'terrain' });
-  for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers);
+  const sheets = flat ? new Sheets(chunk.x0, z0, chunk.x1, z1, SEA_FAR, flat === 'lawn') : null;
+  for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers, sheets);
+  sheets?.lay(b);
   if (z1 >= chunk.z1) emitSlab(b, chunk);
   return b.build();
 }
@@ -1382,7 +1406,8 @@ export function terrainChunkMesh(chunk: Chunk, plan: ShapePlan, keep = true): Me
  * first run (a tenth of a second in a frame). Nothing is kept: what is drawn after is as it was.
  */
 export function warmTerrainChunk(chunk: Chunk, plan: ShapePlan): void {
-  terrainChunkMesh(chunk, plan, false);
+  // (Platform 33) A strip of it, as an edit of the big world draws it.
+  terrainRows(chunk, plan, chunk.z0, Math.min(chunk.z1, chunk.z0 + 3), 'all');
   // (Platform 22) And one more group of the chart's rivers filled in, at an idle moment: the field is whole well
   // before anyone digs (a dab works out the next field from the last one whole).
   const f = riverFields.get(plan.terrain);
@@ -1508,6 +1533,24 @@ function landHash(chunk: Chunk, t: Terrain): LandHash {
   return out;
 }
 
+/** What stands on the steps of the ground in rows z0 to z1, into a hash (mustSquare). */
+function steppedOn(hsh: number, steps: Int16Array, w: World, z0 = -Infinity, z1 = Infinity): number {
+  for (let i = 0; i < steps.length; i += 4) {
+    const x = steps[i]!, z = steps[i + 1]!, here = steps[i + 2]!, top = steps[i + 3]!;
+    if (z < z0 || z > z1) continue;
+    let mask = w.floors.has(key(x, here, z)) ? 1 : 0;
+    for (let y = here; y <= top; y++) if (w.blocks.has(key(x, y, z))) mask |= 2 << (y - here);
+    if (mask) hsh = hashCombine(hsh, x, z, mask);
+  }
+  return hsh;
+}
+
+/** (Platform 33) The content hash of `terrainRows` of rows z0 to z1: the chunk's land, and what stands on the steps they ask about. */
+export function terrainRowsHash(chunk: Chunk, plan: ShapePlan, z0: number, z1: number): number {
+  const { land, steps } = landHash(chunk, plan.terrain);
+  return steppedOn(land, steps, plan.world, z0 - 4, z1 + 4);
+}
+
 export const terrainLayer = defineLayer({
   layer: 'terrain',
 
@@ -1516,16 +1559,8 @@ export const terrainLayer = defineLayer({
   },
 
   hash(chunk, plan) {
-    const w = plan.world;
     const { land, steps } = landHash(chunk, plan.terrain);
-    let hsh = land;
     // What stands at a step in the ground squares its corner (mustSquare). Flat ground does not care.
-    for (let i = 0; i < steps.length; i += 4) {
-      const x = steps[i]!, z = steps[i + 1]!, here = steps[i + 2]!, top = steps[i + 3]!;
-      let mask = w.floors.has(key(x, here, z)) ? 1 : 0;
-      for (let y = here; y <= top; y++) if (w.blocks.has(key(x, y, z))) mask |= 2 << (y - here);
-      if (mask) hsh = hashCombine(hsh, x, z, mask);
-    }
-    return hsh;
+    return steppedOn(land, steps, plan.world);
   },
 });

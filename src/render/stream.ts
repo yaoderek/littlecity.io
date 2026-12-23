@@ -57,10 +57,11 @@ export function streamBetween(a: readonly [number, number, number], b: readonly 
 }
 
 /**
- * A chunk coming in builds its land in this many strips of rows, one or two a frame. (Platform 21: a row each. A
- * real world's mountains are terraces stacked to level 16, and two rows of them were up to 16 ms.)
+ * A chunk's land is built in this many strips of rows, and one is built again when what stands on its steps changes.
+ * (Platform 21: a row each, for the frame that built them. Platform 33: the workers build them, and the larger a strip the
+ * fewer pieces its level sea and lawn are laid in: src/gen/terrain/sheets.ts.)
  */
-export const ROW_STRIPS = 16;
+export const ROW_STRIPS = 4;
 /** Milliseconds a frame may spend building a chunk that is coming in. */
 export const STREAM_MS = 4;
 /** (Platform 25) Milliseconds a frame the stream may build over a place not built: the map giving way, a view gone far (index.ts). */

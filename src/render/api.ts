@@ -136,6 +136,8 @@ export interface ViewOptions {
   preserveDrawingBuffer?: boolean;
   /** Added by Platform 33 (Empire). False: the opening's storm is not told in this visit, so its code is left out of the sea from the start. */
   storm?: boolean;
+  /** Added by Platform 33 (Empire). Where the opening's storm will come in, if it may be told: round it the sea stays cut small, to be lifted. */
+  stormAt?: { x: number; z: number };
   /** Added by Platform 33 (Empire): smaller steps between the sharp levels (./quality.ts `qualityLevels`). */
   fineLevels?: boolean;
   /**

@@ -109,9 +109,9 @@ describe('a tile built by a worker', () => {
     const plan = { terrain: t, world } as unknown as ShapePlan;
     let squared = 0;
     for (const c of allChunks().filter((c) => (c.cx + 2 * c.cz) % 5 === 0)) {
-      const r = host.handle({ t: 'job', job: { kind: 'ground', id: 1, cx: c.cx, cz: c.cz, ...builtAt(c, t, world), structures: packStructures([]) } })!;
-      const bare = host.handle({ t: 'job', job: { kind: 'ground', id: 2, cx: c.cx, cz: c.cz, blocks: new Int32Array(0), floors: new Int32Array(0), structures: packStructures([]) } })!;
-      r.parts.forEach((_, n) => expectSame(r, n, terrainRows(c, plan, ...stripRows(c, n))));
+      const r = host.handle({ t: 'job', job: { kind: 'ground', id: 1, cx: c.cx, cz: c.cz, flat: c.cx % 2 ? 'all' : 'lawn', ...builtAt(c, t, world), structures: packStructures([]) } })!;
+      const bare = host.handle({ t: 'job', job: { kind: 'ground', id: 2, cx: c.cx, cz: c.cz, flat: c.cx % 2 ? 'all' : 'lawn', blocks: new Int32Array(0), floors: new Int32Array(0), structures: packStructures([]) } })!;
+      r.parts.forEach((_, n) => expectSame(r, n, terrainRows(c, plan, ...stripRows(c, n), c.cx % 2 ? 'all' : 'lawn')));
       if (r.parts.some((p, n) => p!.count !== bare.parts[n]!.count)) squared++;
     }
     // (The town does change the land it stands on: what is sent of it matters.)

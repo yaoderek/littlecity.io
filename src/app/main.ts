@@ -306,7 +306,7 @@ const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
   // (Platform 33) No opening, no storm in the sea's shaders.
-  ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : {}),
+  ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : lightsBoot ? { stormAt: lightsBoot.plan.landing.fire } : {}),
   ...(lightsBoot && !phoneEmpire && autoQuality ? { fineLevels: true } : {}),
 });
 startMark('view');
