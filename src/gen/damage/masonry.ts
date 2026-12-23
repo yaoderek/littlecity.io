@@ -7,7 +7,7 @@
 // the cap (the roof, a belfry, a lantern room) stays one piece.
 
 import { CELL_H, keyY } from '@/core/grid';
-import { rand } from '@/core/rand';
+import { hashCombine, rand } from '@/core/rand';
 import { SHAFT_KINDS } from '@/world/rubble';
 import { STONE_KINDS, type Column, type Profile } from './field';
 import { area, backOf, bounds, centroid, clip, normalOf, vert, type Poly, type Vert } from './poly';
@@ -133,7 +133,7 @@ export function isWall(p: Poly, sh: { cx: number; cz: number }, walls: ReadonlyS
 }
 
 /** What came off a shaft, as the blocks it breaks into. */
-export function breakShaft(removed: readonly Poly[], prof: Profile, sh: Shaft, walls: ReadonlySet<number>, colors: { broken: readonly number[]; inside: readonly number[] }, inkOf: (name: string) => number): Piece[] {
+export function* breakShaft(removed: readonly Poly[], prof: Profile, sh: Shaft, walls: ReadonlySet<number>, colors: { broken: readonly number[]; inside: readonly number[] }, inkOf: (name: string) => number): Generator<void, Piece[]> {
   const seed = prof.s.seed;
   const base = sh.col.base;
   const courses = Math.max(1, Math.ceil((sh.capY - base) / COURSE));
@@ -183,7 +183,9 @@ export function breakShaft(removed: readonly Poly[], prof: Profile, sh: Shaft, w
     } else cut(p);
   }
   const out: Piece[] = [];
+  let n0 = 0;
   for (const [id, polys] of groups) {
+    if (n0++ % 8 === 0) yield;
     const ink = inkOf(`block:${id}`);
     const wall = polys.filter((p) => isWall(p, sh, walls));
     if (wall.length === 0) continue; // a sliver of trim with no stone behind it
@@ -258,7 +260,7 @@ export function faceNormal(p: Poly): [number, number, number] {
  */
 export function openEdges(polys: readonly Poly[]): { a: Vert; b: Vert; poly: Poly }[] {
   interface E { t0: number; t1: number; sign: 1 | -1; a: Vert; b: Vert; poly: Poly }
-  const lines = new Map<string, E[]>();
+  const lines = new Map<number, E[]>();
   for (const poly of polys) {
     const n = poly.v.length;
     for (let i = 0; i < n; i++) {
@@ -272,8 +274,7 @@ export function openEdges(polys: readonly Poly[]): { a: Vert; b: Vert; poly: Pol
       dx *= sign; dy *= sign; dz *= sign;
       const ta = a[0]! * dx + a[1]! * dy + a[2]! * dz;
       const tb = b[0]! * dx + b[1]! * dy + b[2]! * dz;
-      const r = (v: number, k: number): number => Math.round(v * k);
-      const key = `${r(dx, 25)},${r(dy, 25)},${r(dz, 25)}|${r(a[0]! - dx * ta, 150)},${r(a[1]! - dy * ta, 150)},${r(a[2]! - dz * ta, 150)}`;
+      const key = hashCombine(0x5e, Math.round(dx * 25), Math.round(dy * 25), Math.round(dz * 25), Math.round((a[0]! - dx * ta) * 150), Math.round((a[1]! - dy * ta) * 150), Math.round((a[2]! - dz * ta) * 150));
       const e: E = { t0: Math.min(ta, tb), t1: Math.max(ta, tb), sign, a, b, poly };
       const l = lines.get(key);
       if (l) l.push(e);

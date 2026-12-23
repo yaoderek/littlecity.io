@@ -24,8 +24,11 @@
 // column; where a broken column meets a sound one, a partition closes the
 // sound part up to its own roof line. Stone kinds never burn past soot.
 
-import { CELL_H, columnIndex, DIR4, inColumnBounds, keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
-import { hash, rand } from '@/core/rand';
+import { AIRBORNE } from '@/gen/airborne';
+import { SETTLING } from '@/world/damage';
+import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
+import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
+import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
 import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
 import { hashStructure } from '@/resolve/engine/hash';
@@ -36,7 +39,7 @@ import { capRoof, millCap } from '@/gen/windmill/cap';
 import { DAMAGE_COLORS, RUIN, rgb } from '@/style/damage';
 import { WINDMILL } from '@/style/houses';
 import { PALETTE } from '@/style/palette';
-import { afloatTopple, chunkMatrix, debrisOf, restMatrix, shaftColors, WATER_Y, type Chunk, type Look } from './debris';
+import { afloatTopple, chunkMatrix, debrisOf, debrisSteps, restMatrix, shaftColors, WATER_Y, type Chunk, type Look } from './debris';
 import { ashFloor, beam, crackShape, fallenBeams, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
 import { cutField, profileOf, STONE_KINDS, type Column, type Plane, type Profile } from './field';
 import { isWall, mergeQuads, SHAFT_WALL, shaftOf, solidWall } from './masonry';
@@ -362,7 +365,67 @@ export function blastChunks(intact: MeshData, s: Structure, plan: ShapePlan): Ch
   if (s.kind === 'tree') return treeChunks(intact, prof);
   const polys = facesOf(intact, prof);
   const { removed } = breakPolys(polys, field, true);
-  return debrisOf(debrisPart(removed, prof), prof, lookOf(polys, prof, field));
+  return chunksOf(intact, removed, prof, () => lookOf(polys, prof, field));
+}
+
+/** The same, a little at a time (the flight's start is spread over the frames of the crack: src/life/mischief). */
+export function* blastSteps(intact: MeshData, s: Structure, plan: ShapePlan): Generator<void, Chunk[]> {
+  const prof = profileOf(s, plan);
+  if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof)) return blastChunks(intact, s, plan);
+  const field = cutField(prof, 'now');
+  const polys = facesOf(intact, prof);
+  yield;
+  const { removed } = breakPolys(polys, field, true);
+  yield;
+  return yield* chunkSteps(intact, removed, prof, () => lookOf(polys, prof, field));
+}
+
+/** What a blast took off a building, still in one piece: what is seen till its pieces are worked out. */
+export function removedMesh(intact: MeshData, s: Structure, plan: ShapePlan): MeshData | null {
+  const prof = profileOf(s, plan);
+  if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof)) return null;
+  const soup = new Soup();
+  for (const p of debrisPart(breakPolys(facesOf(intact, prof), cutField(prof, 'now'), true).removed, prof)) {
+    const q = clonePoly(p);
+    q.pattern |= AIRBORNE;
+    soup.add(q);
+  }
+  return soup.empty ? null : soup.build();
+}
+
+/** Broken into pieces that settle one on another (a dock's float, a pillar falls whole). */
+const apiece = (prof: Profile): boolean => prof.s.kind !== 'dock' && prof.s.kind !== 'pillar';
+
+/**
+ * The pieces of a broken building, worked out once: they fly (the ruin `settling`) and then are baked where they lie
+ * (the same ruin, settled), a few seconds apart. Kept for the last few buildings that fell.
+ */
+const lately = new Map<number, { sig: number; chunks: readonly Chunk[] }>();
+const LATELY = 24;
+function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, look: () => Look): Generator<void, Chunk[]> {
+  const { s, plan } = prof;
+  if ([...prof.columns.values()].some((c) => c.mending)) return debrisOf(debrisPart(removed, prof), prof, look());
+  let sig = hashCombine(s.seed, intact.position.length, styleVersion());
+  for (const c of s.cells) sig = hashCombine(sig, c, (plan.world.blocks.get(c)?.ruin ?? 0) & ~SETTLING);
+  const r = shaftFall(s, plan.world) >= 0 ? RUBBLE_REACH : 1;
+  for (const col of prof.columns.values())
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) sig = hashCombine(sig, Math.round((prof.openGround(col.x + dx, col.z + dz, Math.max(col.base, SEA_Y)) ?? -1) * 100));
+  let e = lately.get(s.id);
+  if (!e || e.sig !== sig) {
+    e = { sig, chunks: yield* debrisSteps(debrisPart(removed, prof), prof, look()) };
+    lately.delete(s.id);
+    lately.set(s.id, e);
+    if (lately.size > LATELY) lately.delete(lately.keys().next().value!);
+  }
+  // (Copies: a flight may send a piece another way.)
+  return e.chunks.map((c) => ({ ...c }));
+}
+function chunksOf(intact: MeshData, removed: readonly Poly[], prof: Profile, look: () => Look): Chunk[] {
+  const g = chunkSteps(intact, removed, prof, look);
+  for (;;) {
+    const n = g.next();
+    if (n.done) return n.value;
+  }
 }
 
 const yawOf = (dir: Dir4): number => Math.atan2(DIR4[dir]![0], DIR4[dir]![1]);
@@ -627,7 +690,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
   if (!settling && rubble) {
     const mending = [...prof.columns.values()].some((c) => c.mending);
     // (What was thrown out along the ground is cleared first, as the mending begins.)
-    const chunks = debrisOf(debrisPart(broken.removed, prof), prof, { walls, wall: wallColor, field, shaft }).filter((ch) => !ch.gone && !(mending && ch.thrown));
+    const chunks = chunksOf(intact, broken.removed, prof, () => ({ walls, wall: wallColor, field, shaft })).filter((ch) => !ch.gone && !(mending && ch.thrown));
     for (const [i, ch] of chunks.entries()) {
       const col = prof.columnNear(ch.from[0], ch.from[2]);
       // Carried away a piece at a time while the rubble is cleared.

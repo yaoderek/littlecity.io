@@ -396,6 +396,15 @@ function settleChunk(ch: Chunk, ground: Ground, sea: (x: number, z: number) => b
  * the structure's own intact geometry), with their ways down and their resting places.
  */
 export function debrisOf(removed: readonly Poly[], prof: Profile, look: Look): Chunk[] {
+  const g = debrisSteps(removed, prof, look);
+  for (;;) {
+    const n = g.next();
+    if (n.done) return n.value;
+  }
+}
+
+/** debrisOf a little at a time: a yield wherever a frame may end (every few pieces). */
+export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look): Generator<void, Chunk[]> {
   const seed = prof.s.seed;
   if (removed.length === 0) return [];
   // A tree or a pillar blown down falls over in one piece, toward open ground.
@@ -404,11 +413,11 @@ export function debrisOf(removed: readonly Poly[], prof: Profile, look: Look): C
     if (col.stage === 3) return [toppleOf(removed, col, prof)];
   }
   if (prof.s.kind === 'dock') return planksOf(removed, prof);
-  if (look.shaft && look.shaft.col.stage === 3) return shaftDebris(removed, prof, look, look.shaft);
+  if (look.shaft && look.shaft.col.stage === 3) return yield* shaftDebris(removed, prof, look, look.shaft);
   const out: Chunk[] = [];
   const { ground, sea } = groundOf(prof, look, -1);
   const pieces = look.shaft
-    ? breakShaft(removed, prof, look.shaft, look.walls, shaftColors(look.wall), inkOf(prof)).map((p) => ({ k: p.id, polys: p.polys, thin: p.thin as readonly number[] }))
+    ? (yield* breakShaft(removed, prof, look.shaft, look.walls, shaftColors(look.wall), inkOf(prof))).map((p) => ({ k: p.id, polys: p.polys, thin: p.thin as readonly number[] }))
     : [...partsOf(removed, prof)].map(([k, polys]) => {
         const dark = [polys[0]!.v[0]![6]! * 0.8, polys[0]!.v[0]![7]! * 0.8, polys[0]!.v[0]![8]! * 0.8];
         // A real piece has depth: a wall slab its thickness, a roof its boards.
@@ -420,7 +429,9 @@ export function debrisOf(removed: readonly Poly[], prof: Profile, look: Look): C
   });
   // From the bottom up, as they come down.
   made.sort((a, b) => a.ch.from[1] - b.ch.from[1] || a.ch.key - b.ch.key);
-  for (const { ch, thin, col } of made) {
+  yield;
+  for (const [i, { ch, thin, col }] of made.entries()) {
+    if (i % 4 === 3) yield;
     if (!col) continue;
     const r = (n: string): number => rand(ch.key, n);
     const tri = (a: string): number => (r(a) + r(`${a}2`)) / 2;
@@ -487,7 +498,7 @@ function thinOf(polys: readonly Poly[]): [number, number, number] {
 const FOOT = 0.9;
 
 /** A tower brought down: its top goes over as one, and breaks along the ground. */
-function shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: Shaft): Chunk[] {
+function* shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: Shaft): Generator<void, Chunk[]> {
   const seed = prof.s.seed;
   const col = sh.col;
   let dir = shaftFall(prof.s, prof.plan.world) as number;
@@ -525,7 +536,8 @@ function shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: Sh
   });
   const colors = shaftColors(look.wall);
   const ink = inkOf(prof);
-  const pieces = breakShaft(removed, prof, sh, look.walls, colors, ink);
+  yield;
+  const pieces = yield* breakShaft(removed, prof, sh, look.walls, colors, ink);
   // And the small stuff between them.
   const crumbs = Math.min(16, 6 + Math.round(length * 1.5));
   for (let i = 0; i < crumbs; i++) {
@@ -542,7 +554,9 @@ function shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: Sh
   // mending begins and the way is no longer kept), then the big ones, then what fell on them.
   made.sort((a, b) => Number(b.foot) - Number(a.foot) || Number(b.p.kind === 'cap') - Number(a.p.kind === 'cap') || (a.foot ? a.h - b.h : b.ch.size! - a.ch.size!) || a.ch.key - b.ch.key);
   const out: Chunk[] = [];
-  for (const { p, h, foot, ch } of made) {
+  yield;
+  for (const [i, { p, h, foot, ch }] of made.entries()) {
+    if (i % 4 === 3) yield;
     const r = (n: string): number => rand(ch.key, n);
     const loose = body.slid[body.slid.length - 1]! > 0 && h < body.slid[body.slid.length - 1]! ? crumbledAt(body, Math.max(0, h)) : body.strike;
     const at = sectionAt(body, loose, ch.from);

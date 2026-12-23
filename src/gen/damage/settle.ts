@@ -11,6 +11,8 @@ import { about, multiplyRot, tiltTo, type Rot } from './turn';
 const G = 0.1;
 /** A piece settles this far into what it lies on (rubble gives a little). */
 const SINK = 0.02;
+/** The most points a piece is laid by. */
+const MOST = 64;
 
 export class Ground {
   private readonly w: number;
@@ -65,15 +67,19 @@ export class Ground {
 
   /** A piece's points turned, and how high its middle must be to touch (its points off the ground's edge are counted). */
   private rest(pts: Float32Array, turn: Rot, x: number, z: number, q: Float32Array): { y: number; off: number } {
+    const [t0, t1, t2, t3, t4, t5, t6, t7, t8] = turn as unknown as [number, number, number, number, number, number, number, number, number];
+    const { h, w, d, x0, z0 } = this;
     let y = -Infinity, off = 0;
     for (let p = 0; p < pts.length; p += 3) {
       const a = pts[p]!, b = pts[p + 1]!, c = pts[p + 2]!;
-      q[p] = turn[0]! * a + turn[3]! * b + turn[6]! * c;
-      q[p + 1] = turn[1]! * a + turn[4]! * b + turn[7]! * c;
-      q[p + 2] = turn[2]! * a + turn[5]! * b + turn[8]! * c;
-      const g = this.at(x + q[p]!, z + q[p + 2]!);
-      if (Number.isNaN(g)) off++;
-      else if (g - q[p + 1]! > y) y = g - q[p + 1]!;
+      const qx = t0 * a + t3 * b + t6 * c, qy = t1 * a + t4 * b + t7 * c, qz = t2 * a + t5 * b + t8 * c;
+      q[p] = qx;
+      q[p + 1] = qy;
+      q[p + 2] = qz;
+      const i = Math.floor((x + qx - x0) / G), j = Math.floor((z + qz - z0) / G);
+      const g = i < 0 || j < 0 || i >= w || j >= d ? NaN : h[j * w + i]!;
+      if (g !== g) off++;
+      else if (g - qy > y) y = g - qy;
     }
     return { y, off: off / (pts.length / 3) };
   }
@@ -83,10 +89,11 @@ export class Ground {
    * lie closest on. There it tips whichever way lets it down, until nothing lets it lower: a slab on the edge of a heap
    * leans on it. Null if none will take it (all built on, or the pile there is `tall` already).
    */
-  lay(pts: Float32Array, turn: Rot, places: readonly (readonly [number, number])[], tall: number): { at: [number, number, number]; turn: Rot; gap: number } | null {
+  lay(all: Float32Array, turn: Rot, places: readonly (readonly [number, number])[], tall: number): { at: [number, number, number]; turn: Rot; gap: number } | null {
+    const pts = fewOf(all);
     let r = 0;
     for (let i = 0; i < pts.length; i += 3) r = Math.max(r, Math.hypot(pts[i]!, pts[i + 1]!, pts[i + 2]!));
-    const q = new Float32Array(pts.length);
+    const q = new Float32Array(all.length);
     let best: { x: number; z: number; y: number; turn: Rot } | null = null;
     let bestScore = Infinity;
     for (const [i, [x, z]] of places.entries()) {
@@ -106,18 +113,18 @@ export class Ground {
     if (!best) return null;
     // It tips down.
     const { x, z } = best;
-    for (let step = 0.16; step > 0.03; ) {
+    for (let step = 0.2; step > 0.05; ) {
       let to: { y: number; turn: Rot } | null = null;
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
         const t = multiplyRot(about([Math.cos(a), 0, Math.sin(a)], step), best.turn);
         const { y, off } = this.rest(pts, t, x, z, q);
-        if (off <= 0.12 && y < (to?.y ?? best.y) - 0.002) to = { y, turn: t };
+        if (off <= 0.12 && y < (to?.y ?? best.y) - 0.004) to = { y, turn: t };
       }
       if (to) best = { x, z, ...to };
       else step /= 2;
     }
-    this.rest(pts, best.turn, x, z, q);
+    best.y = this.rest(all, best.turn, x, z, q).y;
     // How far its underside stands off what is under it, on the whole; and it is part of the ground now.
     let gap = 0, n = 0;
     for (let p = 0; p < q.length; p += 3) {
@@ -140,7 +147,15 @@ export class Ground {
 /** Points over a piece's faces, about its middle, close enough together that nothing pokes between them. */
 export function pointsOf(polys: readonly Poly[], from: readonly [number, number, number]): Float32Array {
   const out: number[] = [];
-  const push = (x: number, y: number, z: number): void => void out.push(x - from[0], y - from[1], z - from[2]);
+  // (Faces share corners and edges: each spot once.)
+  const seen = new Set<number>();
+  const push = (x: number, y: number, z: number): void => {
+    const a = x - from[0], b = y - from[1], c = z - from[2];
+    const k = (Math.round(a * 14) + 512) * 1048576 + (Math.round(b * 14) + 512) * 1024 + Math.round(c * 14) + 512;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push(a, b, c);
+  };
   for (const p of polys) {
     const n = p.v.length;
     let cx = 0, cy = 0, cz = 0;
@@ -153,6 +168,19 @@ export function pointsOf(polys: readonly Poly[], from: readonly [number, number,
     push(cx / n, cy / n, cz / n);
   }
   return Float32Array.from(out);
+}
+
+/** Some of a big piece's points, evenly taken: enough to try places and turns by (its rest is by all of them). */
+function fewOf(out: Float32Array): Float32Array {
+  const n = out.length / 3, step = Math.ceil(n / MOST);
+  if (step <= 1) return out;
+  const few = new Float32Array(Math.ceil(n / step) * 3);
+  for (let i = 0, k = 0; i < n; i += step, k += 3) {
+    few[k] = out[i * 3]!;
+    few[k + 1] = out[i * 3 + 1]!;
+    few[k + 2] = out[i * 3 + 2]!;
+  }
+  return few;
 }
 
 /** The middle of a piece: the middle of the box round it. */
