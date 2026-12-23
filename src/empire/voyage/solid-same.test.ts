@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { layRound, withHulls, wayRound, type DrawnWay } from './keepoff';
 import { askAbout, columnIn, overlapOf, type HullBox, type Solid } from './sailing';
-import { depthIn, lasting, nearestClear } from './solid';
+import { depthIn, lasting, nearestClear, SOLID_TOL } from './solid';
 
 const rng = (seed: number) => () => ((seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0) >>> 0) / 4294967296;
 
@@ -18,7 +18,40 @@ function seaOf(r: () => number): (x: number, z: number) => boolean {
 }
 const hull = (r: () => number, at = 160): HullBox => ({ x: r() * at, z: r() * at, heading: r() * 360, long: 2 + r() * 9, beam: 1 + r() * 3 });
 
+/** The nearest clear pose as it was first written: every place tried whole, turn by turn. */
+function plainClear(solid: Solid, box: HullBox, reach: number): { x: number; z: number; heading: number } | null {
+  const fits = (x: number, z: number, heading: number): boolean => depthIn(solid, { ...box, x, z, heading }) <= SOLID_TOL;
+  if (fits(box.x, box.z, box.heading)) return { x: box.x, z: box.z, heading: box.heading };
+  for (let r = 0.25; r <= reach + 1e-9; r += 0.25) {
+    const n = Math.max(8, Math.ceil((2 * Math.PI * r) / 0.25));
+    for (const dh of [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, 180]) {
+      const h = (((box.heading + dh) % 360) + 360) % 360;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 2 * Math.PI, x = box.x + Math.cos(a) * r, z = box.z + Math.sin(a) * r;
+        if (fits(x, z, h)) return { x, z, heading: h };
+      }
+    }
+  }
+  return null;
+}
+
 describe('the hull test and the ways, by what is kept of the sea (Platform 33)', () => {
+  it('the nearest clear pose is the one every place tried whole finds, or none', () => {
+    const r = rng(12);
+    let moved = 0, none = 0;
+    for (let k = 0; k < 4; k++) {
+      const kept = lasting(seaOf(r)), over = withHulls(kept, [hull(r), hull(r)]);
+      for (let i = 0; i < 40; i++) {
+        const b = hull(r);
+        const want = plainClear(over, b, 3);
+        expect(nearestClear(over, b, 3)).toEqual(want);
+        if (!want) none++;
+        else if (want.x !== b.x || want.z !== b.z) moved++;
+      }
+    }
+    expect(moved).toBeGreaterThan(15);
+    expect(none).toBeGreaterThan(5);
+  });
   it('every depth is the plain look’s, at the edges and past them too', () => {
     const r = rng(7);
     for (let k = 0; k < 6; k++) {

@@ -137,3 +137,27 @@ test('a building laid whole, erased by any square: every square it stood on is t
   }
   expect(laid).toBeGreaterThan(0);
 });
+
+test('the sea a world was opened with is the sea after a house ashore, and another after a dock', () => {
+  layerEdits(false);
+  const w = { ...ow.world }, height = ow.terrain.height, water = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && height[x + z * SIZE_X] === 0;
+  const built = seaBuilt(height, SIZE_X, true), first = craftSea(water, w), columns = built(w);
+  layerEdits(true, 64);
+  expect(craftSea(water, w)).toBe(first);
+  const put = (from: World, kind: 'house' | 'dock', ashore: boolean): World => {
+    for (let i = 0; i < SIZE_X * SIZE_Z; i++) {
+      const x = i % SIZE_X, z = Math.floor(i / SIZE_X), h = height[i]!;
+      if (h > 0 !== ashore) continue;
+      const e = { type: 'placeBlock' as const, cell: key(x, h, z), kind, color: 'auto' as const, from: null };
+      if (!from.blocks.has(key(x, h, z)) && canApply(from, ow.terrain, e).ok) return applyEdit(from, ow.terrain, e);
+    }
+    throw new Error('nowhere');
+  };
+  const house = put(w, 'house', true);
+  expect(house.blocks.size).toBeGreaterThan(w.blocks.size);
+  expect(craftSea(water, house)).toBe(first);
+  expect(built(house)).toBe(columns);
+  const dock = put(house, 'dock', false);
+  expect(craftSea(water, dock)).not.toBe(first);
+  expect(built(dock)).not.toBe(columns);
+});

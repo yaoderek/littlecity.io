@@ -123,14 +123,20 @@ export function keptCells(test: (b: Block, c: CellKey, w: World) => boolean): (w
 
 /**
  * What `read` makes of a world: the very same thing for as long as no cell an edit touches is one it minds, asked of
- * the world before and of the world after (`w`'s block, floor or the cell under). Edges are not looked at.
+ * the world before and of the world after (`w`'s block, floor or the cell under). Edges are not looked at. `had`: what
+ * the asker read of this very world before anything was kept (behind the loader): it is the one kept from here on, not
+ * another like it, which its readers would take for a change at the first edit.
  */
-export function keptWhile<T>(read: (w: World) => T, minds: (w: World, c: CellKey) => boolean): (w: World) => T {
+export function keptWhile<T>(read: (w: World) => T, minds: (w: World, c: CellKey) => boolean): (w: World, had?: T) => T {
   const known = new WeakMap<World, { v: T }>();
-  return (w) => {
-    if (!layered()) return read(w);
+  return (w, had) => {
+    if (!layered()) return had ?? read(w);
     let k = known.get(w);
     if (k) return k.v;
+    if (had !== undefined) {
+      known.set(w, { v: had });
+      return had;
+    }
     const since = sinceKnown(w, known);
     k = since && !since.cells.some((c) => minds(since.was, c) || minds(w, c)) ? since.v : { v: read(w) };
     known.set(w, k);
@@ -144,6 +150,9 @@ const laid = (w: World, c: CellKey): boolean => {
 };
 /** The squares of Path and Plaza, in the order the world holds them. */
 export const laidCells = keptWhile((w): readonly CellKey[] => [...w.floors.keys()].filter((c) => laid(w, c)), laid);
+
+/** The squares with a floor on them, in the order the world holds them: read once, and again only when one is laid, lifted or changed. */
+export const floorCells = keptWhile((w): readonly CellKey[] => [...w.floors.keys()], (w, c) => w.floors.has(c));
 
 /** How many blocks each column of one world holds, that world's: put right from world to world as they are asked for. */
 let counted: { w: World; n: Uint8Array } | null = null;

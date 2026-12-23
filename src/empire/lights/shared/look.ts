@@ -224,12 +224,13 @@ export function installLook(ctx: Ctx): void {
     // good timber (that is salvage's).
     const timber = [...ctx.findsById.values()].filter((f) => f.kind === 'timber');
     const orchards = all.filter((p) => p.kind === 'orchard');
-    // (Platform 33: by the trees and the light, not by the owner, who is another after every edit.)
+    // (Platform 33: by the trees and the light, not by the owner, who is another after every edit; the light asked first:
+    // nearly all the world's trees stand in the dark.)
     ctx.trees = treesWhile([pieces.trees, mask, mask?.version, orchards.map((p) => `${p.key}:${p.cells.length}`).join(), timber.map((f) => `${f.x},${f.z}`).join()], () => {
       const working = new Set<CellKey>();
       for (const p of all) for (const c of p.cells) working.add(c);
       return pieces.trees.filter((cell) => {
-        if (working.has(cell) || !own.clear(cell)) return false;
+        if (!own.clear(cell) || working.has(cell)) return false;
         return !timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2);
       });
     });

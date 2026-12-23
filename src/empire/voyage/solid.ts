@@ -20,6 +20,7 @@ import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 import { askAbout, columnIn, overlapOf, type HullBox, type Solid } from './sailing';
+import { layered } from '@/world/over';
 import { keptCells, keptWhile } from '@/world/standing';
 
 /** Depth a rectangle may lie in a solid column and still count as clear (columns): rounding, never a hull's width. */
@@ -68,28 +69,55 @@ export function seaBuilt(height: ArrayLike<number>, size: number, sound: boolean
   let last: { cells: readonly CellKey[]; columns: readonly number[] } | null = null;
   return (w) => {
     const cells = standing(w);
-    if (last?.cells !== cells) last = { cells, columns: [...new Set(cells.map((c) => keyX(c) + keyZ(c) * size))] };
+    if (last?.cells !== cells) {
+      const columns = [...new Set(cells.map((c) => keyX(c) + keyZ(c) * size))];
+      // (The very list as before for the same columns: at the first edit the blocks are listed anew, and a new list has the
+      // whole sea's solid made again.)
+      last = { cells, columns: last && last.columns.length === columns.length && columns.every((c, i) => c === last!.columns[i]) ? last.columns : columns };
+    }
     return last.columns;
   };
 }
 
+const TURNS = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, 180];
 /**
  * The nearest pose to this one where the hull lies clear of every solid column (depth within SOLID_TOL): her own
  * heading first, then turned, rings of a quarter column outward to `reach` columns. Null when there is none.
  */
 export function nearestClear(solid: Solid, box: HullBox, reach = 12): { x: number; z: number; heading: number } | null {
-  const fits = (x: number, z: number, heading: number): boolean => depthIn(solid, { ...box, x, z, heading }) <= SOLID_TOL;
+  const at: HullBox = { ...box };
+  const fits = (x: number, z: number, heading: number): boolean => {
+    at.x = x;
+    at.z = z;
+    at.heading = heading;
+    return depthIn(solid, at) <= SOLID_TOL;
+  };
   if (fits(box.x, box.z, box.heading)) return { x: box.x, z: box.z, heading: box.heading };
-  const turns = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, 180];
+  // (Platform 33) A place too near something solid for her beam alone is too near whichever way she lies: asked once a
+  // place, not thirteen times over with her whole hull (20 ms for a ship by a full harbour's piers).
+  const cells = (solid as Solid & Partial<Shaped>).cells ?? solid, round = Math.min(box.long, box.beam) / 2 - SOLID_TOL - 1e-6;
+  const tooNear = (x: number, z: number): boolean => {
+    if (round <= 0) return false;
+    for (let cz = Math.floor(z - round); cz <= Math.floor(z + round); cz++)
+      for (let cx = Math.floor(x - round); cx <= Math.floor(x + round); cx++) {
+        const dx = x < cx ? cx - x : x > cx + 1 ? x - cx - 1 : 0, dz = z < cz ? cz - z : z > cz + 1 ? z - cz - 1 : 0;
+        if (dx * dx + dz * dz < round * round && cells(cx + 0.5, cz + 0.5)) return true;
+      }
+    return false;
+  };
+  const xs: number[] = [], zs: number[] = [];
   for (let r = 0.25; r <= reach + 1e-9; r += 0.25) {
     const n = Math.max(8, Math.ceil((2 * Math.PI * r) / 0.25));
-    for (const dh of turns) {
+    xs.length = zs.length = 0;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI, x = box.x + Math.cos(a) * r, z = box.z + Math.sin(a) * r;
+      if (tooNear(x, z)) continue;
+      xs.push(x);
+      zs.push(z);
+    }
+    for (const dh of TURNS) {
       const h = (((box.heading + dh) % 360) + 360) % 360;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * 2 * Math.PI;
-        const x = box.x + Math.cos(a) * r, z = box.z + Math.sin(a) * r;
-        if (fits(x, z, h)) return { x, z, heading: h };
-      }
+      for (let i = 0; i < xs.length; i++) if (fits(xs[i]!, zs[i]!, h)) return { x: xs[i]!, z: zs[i]!, heading: h };
     }
   }
   return null;
@@ -191,11 +219,30 @@ const NO_WORLD = {};
  */
 export function craftSea(water: Sea | null, world: World | null): Sea | null {
   if (!water) return null;
+  // (Platform 33: asked a thousand times a frame, by every ship for every step she looks at, nearly always of the same two.)
+  if (asked.water === water && asked.world === world && asked.sea && asked.kept === layered()) return asked.sea;
+  const sea = seaOf(water, world);
+  asked.kept = layered();
+  asked.water = water;
+  asked.world = world;
+  asked.sea = sea;
+  return sea;
+}
+const asked: { water: Sea | null; world: World | null; sea: Sea | null; kept: boolean } = { water: null, world: null, sea: null, kept: false };
+function seaOf(water: Sea, world: World | null): Sea {
   const at = world ?? NO_WORLD;
   let byWater = seas.get(at);
   if (!byWater) seas.set(at, (byWater = new WeakMap()));
   const had = byWater.get(water);
-  if (had) return had;
+  if (had) {
+    // (The sea a world was opened with, asked again once edits are kept: else the first house, wherever it stood, made
+    // another of it, and every way at sea was laid anew in that frame.)
+    if (world && !told.has(had) && layered()) {
+      told.add(had);
+      asks.get(water)?.(world, had);
+    }
+    return had;
+  }
   // (Platform 33) And the same function while nothing standing in that water changes: a house on land is no new sea.
   let ask = asks.get(water);
   if (!ask) asks.set(water, (ask = keptWhile((w) => seaOver(water, w), (w, c) => keyY(c) < OVERHEAD && w.blocks.has(c) && !fallen(w.blocks.get(c)) && water(keyX(c), keyZ(c)))));
@@ -203,7 +250,8 @@ export function craftSea(water: Sea | null, world: World | null): Sea | null {
   byWater.set(water, sea);
   return sea;
 }
-const asks = new WeakMap<Sea, (w: World) => Sea>();
+const asks = new WeakMap<Sea, (w: World, had?: Sea) => Sea>();
+const told = new WeakSet<Sea>();
 /** The water with nothing of the world's standing in it. */
 function seaOver(water: Sea, world: World | null): Sea {
   const built = new Set<number>();

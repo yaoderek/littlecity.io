@@ -13,7 +13,7 @@
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { DressingPlan } from '@/resolve/plan';
-import { keptCells } from '@/world/standing';
+import { floorCells, keptCells } from '@/world/standing';
 import type { LightMask } from '../../light';
 import { ALLY_REACH, MEND_NEAR } from '../tuning';
 import { worldsSeq } from '@/world/big/save';
@@ -87,7 +87,7 @@ export function ownerOf(
   // Columns of the player's own pieces, for the dressing's things.
   const cols = new Set<number>();
   for (const c of hersIn(world, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
-  for (const c of world.floors.keys()) if (clear(c) && !worlds(c)) cols.add(keyX(c) | (keyZ(c) << 10));
+  for (const c of floorCells(world)) if (clear(c) && !worlds(c)) cols.add(keyX(c) | (keyZ(c) << 10));
   /** Hers in squares of 16 columns, for `about`. */
   const coarse = new Set<number>();
   for (const c of cols) coarse.add(((c & 1023) >> 4) | ((c >> 14) << 10));
