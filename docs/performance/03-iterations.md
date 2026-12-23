@@ -76,6 +76,9 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 40. `e3b03462c` Everything the Empire first shows in the middle of play is drawn once behind the loader (the helm's eye, the piece in hand, the map, rain, the next step of sharpness): a shader's last half is built by the driver when it is first drawn, and all waited for it. Taking the helm stood still for 1.1 to 2 s with new shaders, now 0.17 s; the freezes of 0.8 to 1.4 s in the first five seconds are gone; the storm's code is left out where no opening is told. The play tool: --cold, --start, --keep.
 41. `75c73204d` The pier's price tag looks for its place nine times quicker, the same place: each ship's outline measured once, not once for each of hundreds of spots tried, every frame.
 42. `30b5b9e57` tools/play.mjs: nothing of a played page leaves the machine (it is taken for a player's, so the game's analytics ran).
+43. `bea937b57` Building: an edit is laid over the world and only the district it touched is worked out, told and drawn. 20 houses made 1,055 walks over 26.0 million entries; now none over the whole world. A click shows its house in 39 and 49 ms, before 106 and 152; frames over 20 ms in the town session 38 and 65, before 125 and 124; the worst 67 and 83 ms, before 217 and 217 (`play.mjs`, before and after in turn, twice).
+44. `53f1cf710` Every frame's repeats: a pool's boxes are gone over as flat numbers, a pier's tags look for their place ten times a second, hulls far apart are known to be. A fight and blowing up after it: p99 50 to 17 ms, frames over 20 ms 26 and 28 to 10 and 11.
+45. The tools measure what is played: `edit-cost` lays its edits over the world as the page does (an edit worked out 22.7 to 4.7 ms, the look after it 24 to 12), and `play.mjs` holds the button down through a drag (Chrome had let go of the page's hold on the pointer, so tags under the hand ate the drag).
 
 ## Tried and dropped
 

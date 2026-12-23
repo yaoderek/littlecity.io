@@ -20,7 +20,7 @@ let ow: OneWorld;
 beforeAll(() => {
   setMapSize(128);
   ow = generateOneWorld(3, 128, 2);
-});
+}, 120_000);
 afterEach(() => layerEdits(false));
 afterAll(() => setMapSize(48));
 

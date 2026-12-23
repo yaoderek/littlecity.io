@@ -96,6 +96,7 @@ test('keptWhile: the same thing until a cell it minds is touched', () => {
 });
 
 test('a building laid whole, erased by any square: every square it stood on is told', () => {
+  const mine = { baseSeq: ow.world.nextSeq, laid: [] };
   let w = ow.world, laid = 0;
   for (let i = 0; i < SIZE_X * SIZE_Z && laid < 3; i += 7) {
     const cells = wholeCells('factory', key(i % SIZE_X, ow.terrain.height[i]!, Math.floor(i / SIZE_X)), 1);
@@ -109,10 +110,10 @@ test('a building laid whole, erased by any square: every square it stood on is t
     laid++;
     w = next;
     expect(cellsOfKind(w, 'factory')).toEqual([...w.blocks].filter(([, b]) => b.kind === 'factory').map(([c]) => c));
-    const low = groundCells(w).length;
+    const hers = hersIn(w, mine).length;
     w = applyEdit(w, ow.terrain, { type: 'eraseBlock', cell: cells[3]! });
     expect(cellsOfKind(w, 'factory')).toEqual([]);
-    expect(groundCells(w).length).toBe(low - 6);
+    expect(hersIn(w, mine).length).toBe(hers - 6);
   }
   expect(laid).toBeGreaterThan(0);
 });
