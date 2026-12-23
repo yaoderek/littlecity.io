@@ -214,7 +214,10 @@
 /* (Platform 08) The row is as wide as the fullest tab's buttons. Not on a phone, whose row fills the screen and scrolls. */
 @media not all and (max-width: 640px) {
   @media not all and (pointer: coarse) {
-    .lc-lights .lc-row { width: calc(var(--lc-slots, 10) * (var(--lc-item) + 2px) - 2px); }
+    /* (Home 20b) With few pieces the tabs are the wider: the bar is as wide as they and the length stepper beside them. */
+    .lc-lights .lc-row { flex: 1 1 auto; width: calc(var(--lc-slots, 10) * (var(--lc-item) + 2px) - 2px); }
+    .lc-lights .lc-tabs { padding-right: 112px; align-self: stretch; }
+    .lc-lights .lc-tray-card { align-self: stretch; box-sizing: border-box; min-width: 100%; }
   }
 }
 /* A special piece's price: under its picture where the name is, coin and number at the name's size, in ink.
