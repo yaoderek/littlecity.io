@@ -61,8 +61,8 @@ export interface Pacer {
   /** A refresh of the screen, at `now`: whether a frame is drawn at it. */
   beat(now: number): boolean;
   /**
-   * The frame begun at the last beat: the page's own work in the one before (ms). `busy`: an edit was worked out in it (it says
-   * nothing of the pace). `judge`: false while the start's load is still coming in. Returns the level to change to, or null.
+   * The frame begun at the last beat: the page's own work in the one before (ms). `busy`: an edit was worked out in it (a long
+   * one says nothing of the pace then). `judge`: false while the start's load is still coming in. Returns the level to change to, or null.
    */
   drawn(work: number, busy: boolean, judge: boolean): number | null;
   /** The card's time for a frame drawn at the level now (ms). */
@@ -179,12 +179,13 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         return null;
       }
       const beat = every * refresh;
-      if (!busy && gap < 250) {
+      const long = ms > PACER.work * beat;
+      if (gap < 250 && !(busy && long)) {
         frames++;
         sum += gap;
         work.push(ms);
         if (gap > beat + 0.5 * refresh) {
-          if (ms > PACER.work * beat) forPage++;
+          if (long) forPage++;
           else forCard++;
         }
       }

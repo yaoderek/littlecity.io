@@ -8,9 +8,12 @@
 // Until a frame has begun (the tests, a view drawn without main.ts's loop) every share is its own whole budget, as
 // before.
 
+import { slice } from '@/core/slices';
+
 /**
  * Milliseconds of a frame's own JS after which the work that may wait, waits. (Platform 33: 8, from 12. What comes
- * after it in the frame, the drawing itself, takes 5 more, and a refresh is 16.7: at 12 a frame with work was always late.)
+ * after it in the frame, the drawing itself, takes 5 more, and a refresh is 16.7: at 12 a frame with work was always late. A shorter
+ * frame's share of it, and of each worker's own: src/core/slices.ts.)
  */
 export const FRAME_WORK_MS = 8;
 /** Frames a worker may be made to wait in a row: on the next it takes its own budget whatever the frame has spent. */
@@ -42,15 +45,16 @@ export class FrameShare {
    * later frame. After `waitMax` frames waited in a row, its whole `ms`.
    */
   budget(now: number = performance.now()): number {
-    if (Number.isNaN(began)) return this.ms;
-    const left = FRAME_WORK_MS - (now - began);
+    const own = slice(this.ms);
+    if (Number.isNaN(began)) return own;
+    const left = slice(FRAME_WORK_MS) - (now - began);
     if (left >= this.need) {
       this.waited = 0;
-      return Math.min(this.ms, left);
+      return Math.min(own, left);
     }
     if (this.waited >= this.waitMax) {
       this.waited = 0;
-      return this.ms;
+      return own;
     }
     this.waited++;
     return 0;

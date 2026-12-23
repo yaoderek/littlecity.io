@@ -69,6 +69,7 @@ import { createCardClock } from './card-clock';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
+import { slice } from '@/core/slices';
 import { FrameShare } from './frame-work';
 import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { ballAt, sidesOf } from './cull';
@@ -2673,7 +2674,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // back all in one frame. The rest stay full a frame or two longer.
     const backFrom = performance.now();
     for (const k of plan.leave) {
-      if (changed.length > 0 && performance.now() - backFrom > LEAVE_MS) break;
+      if (changed.length > 0 && performance.now() - backFrom > slice(LEAVE_MS)) break;
       if (!mayLeave(chunkByKey.get(k)!, next)) continue;
       sendBack(chunkByKey.get(k)!, next);
       changed.push(k);
@@ -2813,7 +2814,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   /** Draws what has come to be seen since it was planned (a big map's first dressing: some of it, see firstBuild). */
   const drawSeen = (): void => {
-    const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : SIZE_X > MAP_DEFAULT ? performance.now() + SEEN_MS : Infinity;
+    const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : SIZE_X > MAP_DEFAULT ? performance.now() + slice(SEEN_MS) : Infinity;
     for (const [id, { item, span }] of unseen) {
       const it = items.get(id);
       if (it && !slots.isVisible(it.slot)) continue;
@@ -4207,7 +4208,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           wm.marked = mistMask;
           markList = marksOfMask(mistMask);
         }
-        wm.pass.stepFor(MAP_PAINT_MS);
+        wm.pass.stepFor(slice(MAP_PAINT_MS));
         // (Sea 26) The helm's small chart, from the same painting, when it was asked for. (Platform 28: drawn in a
         // corner of the page's own buffer when this frame's picture will cover it all after: the 3D view, no map.)
         chartWin?.step(renderer, wm.pass, flatPass === null && (lens !== null || flatFade(mapSw.k) <= 0));

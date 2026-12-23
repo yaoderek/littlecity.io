@@ -14,6 +14,7 @@
 // `pierSearch` runs a slice at a time (SLICE_MS each), one idle callback per slice; `herRuns` runs it whole. Owner: Sea.
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { slice } from '@/core/slices';
 import type { Found } from '@/empire/lights/home/gold';
 import { afloat, homeBerth, liesAt, pierFrame, type PierLie } from '@/empire/lights/sea/steps';
 import { comingOf, stepAlongside, wayAlongside, type Pose } from '@/empire/voyage/alongside';
@@ -620,7 +621,7 @@ export function sliceOf<T>(job: Job<T>, now: () => number = () => performance.no
     const r = job.next();
     if (r.done) return { done: true, value: r.value };
     const t = now();
-    if (t - t0 + (t - s0) > SLICE_MS) return { done: false };
+    if (t - t0 + (t - s0) > slice(SLICE_MS)) return { done: false };
   }
 }
 

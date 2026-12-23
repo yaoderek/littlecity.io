@@ -34,6 +34,7 @@ import { NOTED_IN_EMPIRE, sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash } from '@/core/rand';
+import { framesOf, slice } from '@/core/slices';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
@@ -998,7 +999,7 @@ if (lightsBoot && mineNow) {
     soon: () => view.expecting?.() ?? null,
     ...(phoneEmpire ? { shapeNear: PHONE_SHAPE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
-    slice: { ms: DRESS_SLICE_MS, now: () => performance.now() },
+    slice: { get ms() { return slice(DRESS_SLICE_MS); }, now: () => performance.now() },
     at: () => {
       const f = view.streamFocus?.();
       return f ? { x: f[0], z: f[1] } : null;
@@ -1386,6 +1387,7 @@ function frame(now: number): void {
     // (A screen that became a slow one, a window moved to another: the governor goes on from the level now.)
     if (paced && !pacer.on) governor = governorAt(pacer.level);
     paced = pacer.on;
+    framesOf(paced ? pacer.every * pacer.refresh : undefined);
   }
   frameDrawn(now - last, (paced ? pacer?.level : governor?.level) ?? 0);
   if (governor && !paced && settled) {
@@ -1424,10 +1426,11 @@ function frame(now: number): void {
     // (Home 16) Not while the opening's film plays: the far world's shapes and the dressing of what lies under the mist
     // round her were a quarter of the film's every frame (and most of its garbage); they follow from the hand-over.
     ready = game.poll();
+    census('dress-poll');
     const took = performance.now() - dressFrom;
     // Empire (Perf owner): a dressing that took long to work out is handed to the view, life and the rules
     // in the next frame, so the two halves are never one long frame (a house's dressing frame was 45 ms).
-    if (ready && lightsBoot && took > HAND_ON_MS) {
+    if (ready && lightsBoot && took > slice(HAND_ON_MS)) {
       held = { ready, ms: took };
       ready = null;
       busyFrames = BUSY_FRAMES;
@@ -1474,6 +1477,7 @@ function frame(now: number): void {
       if (idle) idle(prepare, { timeout: 4000 });
       else setTimeout(prepare, 1500);
     }
+    census('dress-view');
   } else if (afterHand) {
     const h = afterHand;
     const t0 = performance.now();
@@ -1493,6 +1497,7 @@ function frame(now: number): void {
       if (h.settled) asSettled(step);
       else step();
       if (h.life === null && !h.tell) afterHand = null;
+      census('dress-life');
     } else {
       afterHand = null;
       // (An edit since: its own dressing follows, and tells them all.)

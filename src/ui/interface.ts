@@ -23,6 +23,7 @@ import type { TimeHold } from '@/life/api';
 import { holdYear, type SeasonHold, type WeatherHold } from '@/life/season';
 import { partPhases } from '@/life/signals';
 import { createSlider, type SliderStop } from './slider';
+import { slice } from '@/core/slices';
 import type { CameraPose, Ghost, TownView } from '@/render/api';
 import { builtByHand, playMode, refused, tally, track, watchGrowth } from '@/app/analytics';
 import type { Game } from '@/app/game';
@@ -1134,7 +1135,7 @@ export function createInterface(host: InterfaceHost): Interface {
     // (Something was built meanwhile: it would show the world as it was.)
     if (making.world !== worldVersion) making = null;
     else {
-      const { steps, key } = making, until = performance.now() + GHOST_SLICE;
+      const { steps, key } = making, until = performance.now() + slice(GHOST_SLICE);
       do {
         const r = steps.next();
         if (r.done) {
