@@ -316,6 +316,8 @@ export interface LightsRun {
   setBoat(at: { x: number; z: number } | null): void;
   /** Clear by a light of the land's own (not only by the boat's lamp): what may be built, mended, worked. */
   landClear(x: number, z: number): boolean;
+  /** (Platform 33) Whether any column of a box may be `landClear` (x0 to x1, z0 to z1, the last not in it): false, none is. */
+  mayClear(x0: number, z0: number, x1: number, z1: number): boolean;
   /** The mask the rules and the build gate read (the field, the boat's lamp left out). */
   readonly landMask: LightMask;
   /**
@@ -563,6 +565,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     },
     setBoat,
     landClear,
+    mayClear: (x0, z0, x1, z1) => field.reaches(x0, z0, x1, z1, 'boat'),
     landMask,
     townsLit,
   };

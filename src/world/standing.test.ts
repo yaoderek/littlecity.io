@@ -80,6 +80,26 @@ test('edit by edit, undone, damaged and mended: the lists a walk makes', () => {
   expect(same).toBeGreaterThan(80);
 });
 
+test('a blast: standing pieces become ruins, each in its place in the world\'s order, and no walk after the first', () => {
+  // The world made in three parts, the last made put first: its numbers run up in stretches.
+  const all = [...ow.world.blocks], third = Math.floor(all.length / 3);
+  const parted: World = { ...ow.world, blocks: new Map([...all.slice(2 * third), ...all.slice(0, third), ...all.slice(third, 2 * third)]) };
+  const mixed: World = { ...ow.world, blocks: new Map(all.sort((a, b) => ((a[0] * 7919) % 1009) - ((b[0] * 7919) % 1009))) };
+  for (const [name, from, most] of [['parted', parted, 0], ['mixed', mixed, 40]] as const) {
+    let w: World = from, walks = 0;
+    ruinedCells(w);
+    for (let i = 0; i < 40; i++) {
+      const cells = [...w.blocks.keys()].filter((_, k) => k % 97 === (i * 31) % 97);
+      w = applyEdits(w, ow.terrain, cells.map((cell, k) => (k % 5 ? { type: 'setRuin' as const, cell, ruin: packRuin({ stage: ((i + k) % 3) as 0 | 1 | 2 }) } : { type: 'repair' as const, cell }))).world;
+      const blocks = w.blocks, each = blocks.forEach.bind(blocks), walked: number[] = [];
+      each((b, c) => void (b.ruin && walked.push(c)));
+      blocks.forEach = ((fn: Parameters<typeof each>[0]) => (walks++, each(fn))) as typeof blocks.forEach;
+      expect(ruinedCells(w), `${name} ${i}`).toEqual(walked);
+    }
+    expect(walks, name).toBeLessThanOrEqual(most);
+  }
+});
+
 test('keptWhile: the same thing until a cell it minds is touched', () => {
   let read = 0;
   const docks = keptWhile((w) => ({ n: ++read, docks: [...w.blocks].filter(([, b]) => b.kind === 'dock').length }), (w, c) => w.blocks.get(c)?.kind === 'dock');

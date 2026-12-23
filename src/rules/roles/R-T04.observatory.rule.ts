@@ -6,6 +6,7 @@
 import { columnIndex, keyX, keyY, keyZ } from '@/core/grid';
 import { defineRule } from '@/resolve/engine/api';
 import { distToWater } from '@/resolve/facts/distance.fact';
+import { OwnLand } from '@/resolve/own-land';
 import { layered } from '@/world/over';
 
 /** The highest ground and the lowest dry ground, kept with the heights (Platform 33: a million columns on the big chart, for every edit near a tall tower; while a world is being made its heights are written to, and nothing is kept). */
@@ -35,7 +36,8 @@ export default defineRule({
     let towers = false;
     for (const s of plan.structures.values()) if (s.kind === 'tower' && s.cells.length >= 4) towers = true;
     if (!towers) return [];
-    const [highest, lowest] = rangeOf(plan.terrain.height);
+    // (A district's own columns: the rest of its table is sea, which counts for nothing here.)
+    const [highest, lowest] = rangeOf(plan.terrain instanceof OwnLand ? plan.terrain.heights : plan.terrain.height);
     if (highest <= lowest) return [];
     const water = distToWater(facts);
     const out = [];

@@ -42,6 +42,7 @@
 
 import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
+import { layered } from '@/world/over';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import type { ShipKind } from '@/empire/lights-api';
 import { craftOf, darkAt, lampOf, seaAt, type RoughPatch, type SeaFelt, type SeaLight } from '@/empire/lights/sea/water';
@@ -344,6 +345,19 @@ export function shareFn(plan: WorldPlan): (x: number, z: number) => number {
 }
 
 /**
+ * (Platform 33) The columns of land (1) of a size × size map, in an array of the caller's own: kept with the heights while
+ * the game is played (a million columns gone through for every blast at the docks).
+ */
+let land: { height: Uint8Array; is: Uint8Array } | null = null;
+function landOf(size: number, height: Uint8Array): Uint8Array {
+  if (land && layered() && land.height === height && land.is.length === size * size) return land.is.slice();
+  const is = new Uint8Array(size * size);
+  for (let i = 0; i < is.length; i++) is[i] = height[i]! > 0 ? 1 : 0;
+  land = layered() ? { height, is: is.slice() } : null;
+  return is;
+}
+
+/**
  * What a hull may not touch: land, a block at the water's level, the world's last columns, and (Sea 25) each wreck as
  * it is drawn (./wreck.ts `wreckBox`, widened by WRECK_PAD): exactly, as a rectangle, so she lies beside the wreck she
  * sees. Before, a ring of whole columns WRECK_KEEP round the wreck's column held her a column and more off its sides,
@@ -351,8 +365,7 @@ export function shareFn(plan: WorldPlan): (x: number, z: number) => number {
  * still holds every column a wreck's rectangle touches.
  */
 export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number>, keepOff: readonly { id?: string; x: number; z: number }[] = [], seed = 0): { solid: Solid; mask: Uint8Array } {
-  const base = new Uint8Array(size * size);
-  for (let i = 0; i < base.length; i++) base[i] = height[i]! > 0 ? 1 : 0;
+  const base = landOf(size, height);
   for (const c of atSea) if (c >= 0 && c < base.length) base[c] = 1;
   const boxes = keepOff.map((k) => {
     const b = wreckBox(height, size, { id: k.id ?? '', x: k.x, z: k.z }, seed);

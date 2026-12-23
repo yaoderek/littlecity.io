@@ -226,6 +226,20 @@ export class LightField implements LightMask {
     const i = this.index(x, z);
     return i >= 0 && this.embers.has(i);
   }
+  /**
+   * (Platform 33) Whether a light of the player's that is on reaches any column of the box (x0 to x1, z0 to z1, the last
+   * not in it): asked of the lights, not of the columns. `but`: the id of one left out (the boat's).
+   */
+  reaches(x0: number, z0: number, x1: number, z1: number, but = ''): boolean {
+    const near = (l: Light): boolean => {
+      if (l.id === but || l.town !== undefined) return false;
+      const dx = l.x - Math.max(x0, Math.min(x1 - 1, l.x)), dz = l.z - Math.max(z0, Math.min(z1 - 1, l.z));
+      return dx * dx + dz * dz <= l.reach * l.reach;
+    };
+    for (const g of this.greats.values()) if (!g.asleep && near(g)) return true;
+    for (const s of this.smalls.values()) if (s.on && near(s.light)) return true;
+    return false;
+  }
 
   private markSeen(i: number): void {
     if (this.seenAt[i] !== 0) return;

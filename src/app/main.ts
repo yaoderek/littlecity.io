@@ -1017,7 +1017,7 @@ if (lightsBoot && mineNow) {
     keep: (w, [x0, z0, x1, z1]) => {
       if (mine(w)) return true;
       const mask = lightsRun?.landMask;
-      if (!mask) return false;
+      if (!mask || !lightsRun!.mayClear(x0, z0, x1, z1)) return false;
       // (Every second column: a light's clear disc is wider than that.)
       for (let z = Math.max(0, z0); z < z1; z += 2) for (let x = Math.max(0, x0); x < x1; x += 2) if (mask.clear(x, z)) return true;
       return false;

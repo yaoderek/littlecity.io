@@ -20,7 +20,7 @@ import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 import { askAbout, columnIn, overlapOf, type HullBox, type Solid } from './sailing';
-import { keptWhile } from '@/world/standing';
+import { keptCells, keptWhile } from '@/world/standing';
 
 /** Depth a rectangle may lie in a solid column and still count as clear (columns): rounding, never a hull's width. */
 export const SOLID_TOL = 0.02;
@@ -58,10 +58,19 @@ export function builtOnWater(blocks: Iterable<CellKey>, height: ArrayLike<number
  * water comes, goes or falls. `sound`: rubble left out.
  */
 export function seaBuilt(height: ArrayLike<number>, size: number, sound: boolean): (w: World) => readonly number[] {
-  return keptWhile(
-    (w) => builtOnWater(w.blocks.keys(), height, size, sound ? w.blocks : undefined),
-    (w, c) => w.blocks.has(c) && (keyY(c) === 0 || height[keyX(c) + keyZ(c) * size] === 0),
-  );
+  // (Its blocks, kept in the world's order as they come, go and fall: what falls is known by the few an edit touches, where
+  // a blast among the docks went through every block of the world.)
+  const standing = keptCells((b, c) => {
+    const x = keyX(c), z = keyZ(c);
+    if (x < 0 || z < 0 || x >= size || z >= size || (sound && fallen(b))) return false;
+    return height[x + z * size] === 0 ? keyY(c) < OVERHEAD : keyY(c) === 0;
+  });
+  let last: { cells: readonly CellKey[]; columns: readonly number[] } | null = null;
+  return (w) => {
+    const cells = standing(w);
+    if (last?.cells !== cells) last = { cells, columns: [...new Set(cells.map((c) => keyX(c) + keyZ(c) * size))] };
+    return last.columns;
+  };
 }
 
 /**

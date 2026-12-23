@@ -20,18 +20,59 @@ import { deltaBetween, sinceKnown } from './delta';
 import { layered } from './over';
 
 /**
+ * The world's order told by its pieces' numbers (`seq`, given as they are placed): it runs up, or up in a few stretches
+ * (one after another as the world's parts were made), none with numbers of another's. Null: it cannot be told so.
+ */
+type Order = { lo: number; hi: number }[] | null;
+/** More stretches than this, and it is not told by numbers. */
+const STRETCHES = 64;
+/** One world's, asked by several lists after the same edit; each keeps it from there on (an edit changes no piece's place). */
+const orders = new WeakMap<World, { order: Order }>();
+function orderOf(w: World): Order {
+  const had = orders.get(w);
+  if (had) return had.order;
+  const order = readOrder(w);
+  orders.set(w, { order });
+  return order;
+}
+function readOrder(w: World): Order {
+  const runs: { lo: number; hi: number }[] = [];
+  let run: { lo: number; hi: number } | null = null;
+  for (const b of w.blocks.values()) {
+    if (run && b.seq > run.hi) run.hi = b.seq;
+    else if (runs.length === STRETCHES) return null;
+    else runs.push((run = { lo: b.seq, hi: b.seq }));
+  }
+  const by = [...runs].sort((a, b) => a.lo - b.lo);
+  return by.every((r, i) => i === 0 || r.lo > by[i - 1]!.hi) ? runs : null;
+}
+/** Which stretch a number is of (after the last: it was placed since), or −1: not known. */
+function stretchOf(order: { lo: number; hi: number }[], seq: number): number {
+  let top = -1;
+  for (let i = 0; i < order.length; i++) {
+    const r = order[i]!;
+    if (seq >= r.lo && seq <= r.hi) return i;
+    top = Math.max(top, r.hi);
+  }
+  return seq > top ? order.length : -1;
+}
+
+/**
  * The cells whose block passes `test`, in the world's order: the same list while none comes or goes. The test may look
  * at the block, its cell, and the cell under it (an edit touches the cell over its own too); at nothing else.
  */
 export function keptCells(test: (b: Block, c: CellKey, w: World) => boolean): (w: World) => readonly CellKey[] {
-  const known = new WeakMap<World, readonly CellKey[]>();
+  /** `order`: asked for with the first piece that stood there and only now passes; undefined till then. */
+  type Kept = { list: readonly CellKey[]; order: Order | undefined };
+  const known = new WeakMap<World, Kept>();
   /** The list of the world before put right for `w`, or null: not to be told from the cells touched. */
-  const follow = (w: World): readonly CellKey[] | null => {
+  const follow = (w: World): Kept | null => {
     const since = sinceKnown(w, known);
     if (!since) return null;
-    const { was, v: list } = since;
+    const { was, v: { list } } = since;
+    let order = since.v.order;
     let gone: Set<CellKey> | null = null;
-    const come: { c: CellKey; seq: number }[] = [];
+    const come: { c: CellKey; seq: number }[] = [], among: { c: CellKey; seq: number }[] = [];
     for (const c of since.cells) {
       const a = was.blocks.get(c), b = w.blocks.get(c);
       const before = a !== undefined && test(a, c, was), now = b !== undefined && test(b, c, w);
@@ -39,28 +80,41 @@ export function keptCells(test: (b: Block, c: CellKey, w: World) => boolean): (w
       // another one in its cell comes last.
       const same = a !== undefined && a.seq === b?.seq;
       if (same && before === now) continue;
-      if (same && now) return null;
+      if (same && now) {
+        among.push({ c, seq: b!.seq });
+        continue;
+      }
       if (before) (gone ??= new Set()).add(c);
       if (now) come.push({ c, seq: b!.seq });
     }
-    if (!gone && come.length === 0) return list;
-    const out = gone ? list.filter((c) => !gone!.has(c)) : list.slice();
+    if (!gone && come.length === 0 && among.length === 0) return since.v;
+    let out = gone ? list.filter((c) => !gone!.has(c)) : list.slice();
+    if (among.length) {
+      // Each to its place in the world's order: a blast's hundred into the list of ruins.
+      if (order === undefined) order = orderOf(was);
+      if (!order) return null;
+      const all: { c: CellKey; seq: number; at: number }[] = [];
+      for (const c of out) all.push({ c, seq: w.blocks.get(c)!.seq, at: 0 });
+      all.push(...among.map((x) => ({ ...x, at: 0 })));
+      for (const x of all) if ((x.at = stretchOf(order, x.seq)) < 0) return null;
+      out = all.sort((x, y) => x.at - y.at || x.seq - y.seq).map((x) => x.c);
+    }
     for (const x of come.sort((x, y) => x.seq - y.seq)) out.push(x.c);
-    return out;
+    return { list: out, order };
   };
   return (w) => {
-    let list = layered() ? known.get(w) : undefined;
-    if (list) return list;
-    list = (layered() ? follow(w) : null) ?? undefined;
-    if (!list) {
-      const all: CellKey[] = [];
+    let kept = layered() ? known.get(w) : undefined;
+    if (kept) return kept.list;
+    kept = (layered() ? follow(w) : null) ?? undefined;
+    if (!kept) {
+      const list: CellKey[] = [];
       w.blocks.forEach((b, c) => {
-        if (test(b, c, w)) all.push(c);
+        if (test(b, c, w)) list.push(c);
       });
-      list = all;
+      kept = { list, order: undefined };
     }
-    if (layered()) known.set(w, list);
-    return list;
+    if (layered()) known.set(w, kept);
+    return kept.list;
   };
 }
 
