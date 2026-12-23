@@ -667,7 +667,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
 
   // ── floors inside open columns ──────────────────────────────────────────
   for (const col of closed ? open : []) {
-    const inset = (dx: number, dz: number): number => (prof.columns.has(prof.colKey(col.x + dx, col.z + dz)) ? 0 : 0.07);
+    const inset = (dx: number, dz: number): number => (prof.columns.has(prof.colKey(col.x + dx, col.z + dz)) ? 0 : hollow ? 0.07 : 0.012);
     const x0 = col.x + inset(-1, 0), x1 = col.x + 1 - inset(1, 0);
     const z0 = col.z + inset(0, -1), z1 = col.z + 1 - inset(0, 1);
     if (col.stage === 3 && (!col.mending || col.phases.clear < 1)) {

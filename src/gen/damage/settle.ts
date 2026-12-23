@@ -94,8 +94,7 @@ export class Ground {
     let r = 0;
     for (let i = 0; i < pts.length; i += 3) r = Math.max(r, Math.hypot(pts[i]!, pts[i + 1]!, pts[i + 2]!));
     const q = new Float32Array(all.length);
-    let best: { x: number; z: number; y: number; turn: Rot } | null = null;
-    let bestScore = Infinity;
+    const tries: { x: number; z: number; y: number; under: number; turn: Rot; score: number }[] = [];
     for (const [i, [x, z]] of places.entries()) {
       const under = this.at(x, z);
       if (Number.isNaN(under)) continue;
@@ -104,27 +103,33 @@ export class Ground {
       // Over the edge of where it may lie (into a house beside it): not here.
       if (off > 0.12 || y === -Infinity || y - this.bareAt(x, z) > tall) continue;
       // Close on what is under it, and low rather than on top of the pile: big pieces slide off it.
-      const score = y - under + (y - this.low) * 0.45 + i * 0.03;
-      if (score < bestScore) {
-        bestScore = score;
-        best = { x, z, y, turn: lean };
+      tries.push({ x, z, y, under, turn: lean, score: y - under + (y - this.low) * 0.45 + i * 0.03 });
+    }
+    tries.sort((a, b) => a.score - b.score);
+    let best: (typeof tries)[number] | null = null;
+    for (const at of tries) {
+      const { x, z } = at;
+      // It tips down.
+      for (let step = 0.2; step > 0.05; ) {
+        let to: { y: number; turn: Rot } | null = null;
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          const t = multiplyRot(about([Math.cos(a), 0, Math.sin(a)], step), at.turn);
+          const { y, off } = this.rest(pts, t, x, z, q);
+          if (off <= 0.12 && y < (to?.y ?? at.y) - 0.004) to = { y, turn: t };
+        }
+        if (to) Object.assign(at, to);
+        else step /= 2;
+      }
+      at.y = this.rest(all, at.turn, x, z, q).y;
+      // Held up by an edge alone, with nothing under its middle (hung on the lip of a broken wall), it would not stay.
+      if (at.y - at.under <= r + 0.1) {
+        best = at;
+        break;
       }
     }
     if (!best) return null;
-    // It tips down.
     const { x, z } = best;
-    for (let step = 0.2; step > 0.05; ) {
-      let to: { y: number; turn: Rot } | null = null;
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2;
-        const t = multiplyRot(about([Math.cos(a), 0, Math.sin(a)], step), best.turn);
-        const { y, off } = this.rest(pts, t, x, z, q);
-        if (off <= 0.12 && y < (to?.y ?? best.y) - 0.004) to = { y, turn: t };
-      }
-      if (to) best = { x, z, ...to };
-      else step /= 2;
-    }
-    best.y = this.rest(all, best.turn, x, z, q).y;
     // How far its underside stands off what is under it, on the whole; and it is part of the ground now.
     let gap = 0, n = 0;
     for (let p = 0; p < q.length; p += 3) {

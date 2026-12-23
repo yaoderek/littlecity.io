@@ -482,7 +482,12 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
     const dx = ch.from[0] - (col.x + 0.5), dz = ch.from[2] - (col.z + 0.5);
     if (bite) {
       // A bite off the top falls to the foot of the wall on its own side.
-      const side = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dz) || 1];
+      let side = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dz) || 1];
+      // (Off a castle's wall outward, not along it onto the edge of the breach.)
+      if (prof.s.kind === 'marble' && prof.columns.has(prof.colKey(col.x + side[0]!, col.z + side[1]!))) {
+        const out = DIR4.filter(([ox, oz]) => !Number.isNaN(ground.bareAt(col.x + 0.5 + ox, col.z + 0.5 + oz)) && !prof.columns.has(prof.colKey(col.x + ox, col.z + oz)));
+        side = [...(out.sort((a, b) => b[0] * dx + b[1] * dz - a[0] * dx - a[1] * dz)[0] ?? side)];
+      }
       for (let i = 0; i < 4; i++) {
         const far = 0.66 + r(`far${i}`) * 0.5, over = (r(`tx${i}`) - 0.5) * 0.7;
         // (A big one needs the width of the ground there.)
@@ -492,17 +497,23 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
     } else {
       // Onto the heap, spilling onto open ground beside it.
       const s = RUIN.spill;
-      for (let i = 0; i < 5; i++) places.push([col.x - s + (1 + 2 * s) * tri(`tx${i}`), col.z - s + (1 + 2 * s) * tri(`tz${i}`)]);
+      for (let i = 0; i < 8; i++) places.push([col.x - s + (1 + 2 * s) * tri(`tx${i}`), col.z - s + (1 + 2 * s) * tri(`tz${i}`)]);
       // A big one slides off, out on its own side, and lies against it.
       const a0 = Math.atan2(dz, dx);
       // High up, over the edge on an open side and down to the foot of the wall.
       const high = DIR4.filter(([ox, oz]) => col.wreckBase - ground.bareAt(col.x + 0.5 + ox, col.z + 0.5 + oz) > 0.7);
       high.sort((a, b) => b[0] * dx + b[1] * dz - a[0] * dx - a[1] * dz);
+      // (What stays up there lies well in from the edge.)
+      const room = Math.max(0, 0.42 - ch.size! / 2);
+      if (high.length > 0) for (const p of places) {
+        p[0] = Math.max(col.x + 0.5 - room, Math.min(col.x + 0.5 + room, p[0]));
+        p[1] = Math.max(col.z + 0.5 - room, Math.min(col.z + 0.5 + room, p[1]));
+      }
       if (high.length > 0 && (ch.size! > 0.45 || r('over') < 0.4)) {
         places.length = 0;
         for (let i = 0; i < 8; i++) {
           const [ox, oz] = high[i < 6 ? 0 : high.length > 1 ? 1 : 0]!;
-          const far = 0.5 + Math.min(0.5, ch.size! * 0.5 + 0.05 + r(`hd${i}`) * 0.4), over = (r(`ht${i}`) - 0.5) * (0.5 + i * 0.2);
+          const far = 0.5 + Math.min(0.62, ch.size! * 0.5 + 0.05 + r(`hd${i}`) * 0.4), over = (r(`ht${i}`) - 0.5) * (1.1 + i * 0.15);
           places.push([col.x + 0.5 + ox * far + (ox === 0 ? over : 0), col.z + 0.5 + oz * far + (oz === 0 ? over : 0)]);
         }
       }

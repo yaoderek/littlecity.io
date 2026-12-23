@@ -1,7 +1,7 @@
 // How a building comes down (Look 06): what its pieces are, how they lie, and that mending gives it back whole.
 
 import { describe, expect, test } from 'vitest';
-import { CELL_H, DIR4, keyY, SEA_Y, setMapSize, type Dir4 } from '@/core/grid';
+import { CELL_H, DIR4, keyX, keyY, keyZ, SEA_Y, setMapSize, type Dir4 } from '@/core/grid';
 import type { PlacedKind } from '@/core/kinds';
 import type { MeshData } from '@/gen/mesh';
 import { allGenerators, allParts } from '@/gen/discover';
@@ -159,4 +159,34 @@ test('a house’s pieces lie on the ground or on each other', () => {
   for (const floors of [1, 2, 4]) {
     supported(fell('house', floors, 0, 0).chunks, CELL_H, `house of ${floors}`);
   }
+});
+
+describe('a castle keep hit high up', () => {
+  const town = (ruined: boolean) => {
+    const b = new TownBuilder(emptyWorld(3), land);
+    b.fill('marble', 20, 20, 22, 22, { floors: 4 });
+    if (ruined) for (const c of [...b.world.blocks.keys()]) {
+      const near = Math.abs(keyX(c) - 21) + Math.abs(keyZ(c) - 22);
+      if (near < 2 && keyY(c) >= 5 - (near === 0 ? 1 : 0)) b.edit({ type: 'setRuin', cell: c, ruin: packRuin({ stage: near === 0 ? 3 : 2, cause: 'blast' }) });
+    }
+    const shape = resolveShape(b.world, land);
+    return { shape, s: [...shape.structures.values()].find((x) => x.kind === 'marble')! };
+  };
+  const intact = town(false), hit = town(true);
+  const whole = allGenerators().build(intact.s, intact.shape, allParts()).mesh;
+  const all = blastChunks(whole, hit.s, hit.shape), chunks = all.filter((c) => !c.gone);
+  const foot = 3 * CELL_H, inside = (x: number, z: number): boolean => x > 20 && x < 23 && z > 20 && z < 23;
+
+  test('its pieces are blocks, on the floor of the breach or at the foot of the wall, none hung over the edge', () => {
+    expect(chunks.length, `${chunks.length} of ${all.length} lie`).toBeGreaterThanOrEqual(Math.max(5, all.length * 0.7));
+    expect(chunks.some((c) => !inside(c.to[0], c.to[2]))).toBe(true);
+    for (const ch of chunks) {
+      const pts = lying(ch);
+      const { thin, long } = sizes(ch.polys);
+      expect(thin / long, `${ch.key}`).toBeGreaterThan(0.08);
+      const low = Math.min(...pts.map((p) => p[1]));
+      if (inside(ch.to[0], ch.to[2])) for (const p of pts) expect(inside(p[0] - Math.sign(p[0] - 21.5) * 0.25, p[2] - Math.sign(p[2] - 21.5) * 0.25), `${ch.key} hangs out`).toBe(true);
+      else expect(low, `${ch.key} at the foot`).toBeLessThan(foot + 1);
+    }
+  });
 });
