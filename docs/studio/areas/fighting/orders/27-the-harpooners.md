@@ -37,3 +37,40 @@ over 25 ms with a pack of three. On a phone the same fight works with the stick 
 ## Scenes and tests
 `ready=harpooner` (one, coming at her), `harpooner-drag` (just lanced), `harpooner-pack` (a big fleet against three),
 `harpooner-won` (one hit from the reward), `harpoon-hers` (her own harpoon and something to use it on).
+
+## Result
+
+**What the game now does.** On open water away from home a black sail shows with one low horn; near enough, the Harpooners turn
+on her. In range the gun swings and a line lies on the water for about two seconds. Hit, a rope hauls her in and she is swung
+alongside; irons go over the rail, a broadside, and boarders eight seconds after the hooks. Sail hard away to slow the winch;
+shoot the winch, the rope or the ship. Boarded, she loses 15% of her gold (120 at most) and about 70% of her hull. An escort left hooked is
+towed to a lair, red on the chart, in the Missions, and is hers again when she beats its keeper and sails up to it. Beaten, they
+sink with their gold and what they stole. The first win gives their harpoon: F (a button on a phone) throws it at the ship she
+points near; it is hauled to her side and boarded for a third of its hits and gold; dragged into another enemy, or aground, it is
+stove in. Sometimes they are met hauling in a merchant: save it for 70 gold.
+
+**Strength.** By `fleetStrength`: to 2 a hunter; 3 to 8 a big one with two harpoons; 9 and more a flagship and two hunters. Hits go by
+the guns that meet them. Tested at six fleets, from her first boat to a galleon with four consorts: standing still loses at each,
+and a careful captain wins, hurt. With the biggest fleet the escorts screen her: standing still may cost ships towed off instead of her own
+boarding, and in one of four probe runs the escorts won it late anyway, after she had been boarded and two ships taken. The careful captain won
+three of four probe runs there.
+
+**Solid.** Every test fight looks at every tick for a hull in another hull or in land: her ships, the pirates, tows, moored boats,
+islands, a mole. Hulls: 0.000. A hauled ship stops at a hull or the shore, and the rope parts. `keepoff.ts` is untouched;
+`helmsman.ts` takes one more argument (more hulls to keep off).
+
+**Scenes.** `harpooner`, `harpooner-drag`, `harpooner-pack`, `harpooner-won`, `harpoon-hers`.
+
+**Checks.** Typecheck and lint clean. Tests of the harpooners, her harpoon, scenes (LC_FULL), ships, bar, fleet, duel, foes, wreckage,
+serpent, kraken, met, touch, chart and words pass. Free digest `78d81893…`, free-graph passes. Not the whole suite.
+
+**Frames** (`frame-stutter --suite --scenes harpooners`, new; 2560 × 1440, the Mac shared): the show itself 0.25 ms a frame, 13 ms at
+its worst. Quieter run: p95 16.8, p99 33.3, max 50.1 ms, 17 of 649 frames over 25 ms; the Grey patrol beside it 26 of 708. Busier run: 61 of
+525 against 24 of 580.
+
+**Not done, or not known.**
+- "No frame over 25 ms" is not met on this Mac as loaded today. It wants a measure on a quiet one. The interface costs 0.5 ms a frame more than in the
+  Grey patrol; not looked into.
+- Nobody has played it by hand: the fights were by scripted captains, the pictures by stepped frames. Sounds were not listened to.
+- Her crew are not seen leaping when she boards with her own harpoon: smoke, a crash and the gold only.
+- The lair itself, with its keeper, is tested in the rules but not pictured.
