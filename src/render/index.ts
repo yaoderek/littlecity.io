@@ -65,6 +65,7 @@ import {
 import { gradeAt } from './grade';
 import { gloom, gloomGrade } from './gloom';
 import { WARM_LIGHTS, warmLights } from './warmlight';
+import { createCardClock } from './card-clock';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
@@ -287,7 +288,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // down: that is what makes the colour edges under the ink smooth. Half-resolution ink skips it.
         return [{ pixelRatio: pr, superSample: half || pr >= 1.5 ? 1 : 2, halfInk: half } as Quality];
       })()
-    : qualityLevels(globalThis.devicePixelRatio ?? 1);
+    : qualityLevels(globalThis.devicePixelRatio ?? 1, opts.fineLevels);
   let level = 0;
   let pixelRatio = levels[0]!.pixelRatio;
   let superSample = levels[0]!.superSample;
@@ -3659,6 +3660,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (to === level) return;
       level = to;
       applyQuality(levels[to]!);
+    },
+    onCardTime(told) {
+      const clock = createCardClock(renderer.getContext() as WebGL2RenderingContext);
+      if (!clock) return false;
+      const draw = view.render;
+      view.render = (signals) => {
+        clock.take(told);
+        // (Not beside the tools' own times: one timer runs at a time.)
+        const timed = !gpuTimes && clock.begin();
+        draw(signals);
+        if (timed) clock.end();
+      };
+      return true;
     },
     getEyeCamera() {
       return eyePose ? { ...eyePose, eye: [eyePose.eye[0], eyePose.eye[1], eyePose.eye[2]] } : null;

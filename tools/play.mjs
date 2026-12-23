@@ -71,13 +71,19 @@ function install() {
     queue = [];
     const t0 = now();
     const f = (rec.cur = { at: t, gap: last ? t - last : 0, js: 0 });
-    last = t;
     for (const [id, cb] of mine) if (id) cb(t);
+    // (A refresh the pacer drew nothing at is not a frame: the next one's gap is from the last drawn.)
+    if (!f.parts && window.__lc?.pacer?.on) {
+      rec.cur = null;
+      return;
+    }
+    last = t;
     f.js = now() - t0;
     rec.done++;
     if (!rec.on && f.gap > 34) rec.slow.push([t, f.gap, f.js]);
     if (rec.on) {
       f.level = window.__lc?.quality?.()?.level ?? 0;
+      f.every = window.__lc?.pacer?.on ? window.__lc.pacer.every : 0;
       rec.frames.push(f);
       rec.after?.(f);
     }
@@ -557,11 +563,11 @@ const SESSIONS = {
       const n = await page.evaluate((till) => {
         const lc = window.__lc, v = lc.sea.voyage, b = v.boat, R = 40, S = 2 * R + 1;
         const x0 = Math.floor(b.x), z0 = Math.floor(b.z), far = new Int16Array(S * S).fill(-1), q = [];
-        for (let i = 0; i < S * S; i++) if (v.solid(x0 - R + (i % S) + 0.5, z0 - R + Math.floor(i / S) + 0.5)) (far[i] = 0), q.push(i);
+        for (let i = 0; i < S * S; i++) if (v.solid(x0 - R + (i % S) + 0.5, z0 - R + Math.floor(i / S) + 0.5)) far[i] = q.push(i) && 0;
         for (let k = 0; k < q.length; k++)
           for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const x = (q[k] % S) + dx, z = Math.floor(q[k] / S) + dz, j = x + z * S;
-            if (x >= 0 && z >= 0 && x < S && z < S && far[j] < 0) (far[j] = far[q[k]] + 1), q.push(j);
+            if (x >= 0 && z >= 0 && x < S && z < S && far[j] < 0) far[j] = far[q[q.push(j) && k]] + 1;
           }
         // The water four columns off anything, the nearest next each time.
         const left = new Set(q.filter((i) => far[i] === 4)), way = [];
@@ -805,7 +811,7 @@ for p in sys.argv[1:]:
 }
 
 function report(name, r, note, got, trace, cpu) {
-  const fr = got.frames.slice(1), gaps = fr.map((f) => f.gap), js = fr.map((f) => f.js), beat = pct(gaps, 0.1);
+  const fr = got.frames.slice(1), gaps = fr.map((f) => f.gap), js = fr.map((f) => f.js), beat = Math.min(...fr.map((f) => (f.every ? 1 / f.every : 1))) * pct(gaps, 0.1);
   const phase = (at) => got.marks.filter((k) => k[0] <= at).at(-1)?.[1] ?? '';
   console.log(`\n[${label}] ${name}${rounds > 1 ? ` round ${r + 1}` : ''}: ${got.screen.join(' x ')}, ${fr.length} frames in ${f1(gaps.reduce((a, b) => a + b, 0) / 1000)} s = ${f1((fr.length * 1000) / gaps.reduce((a, b) => a + b, 0))} a second (the screen's beat ${f1(beat)} ms); ${got.blocks} blocks; ${note}`);
   console.log(`  frame ${spread(gaps)}; over 20 ms ${gaps.filter((g) => g > 20).length}, over 34 ms ${gaps.filter((g) => g > 34).length}; uneven (a beat or more from the last) ${gaps.filter((g, i) => i && Math.abs(g - gaps[i - 1]) > beat * 0.7).length}`);
@@ -834,8 +840,8 @@ function report(name, r, note, got, trace, cpu) {
   for (const d of got.drags) if (Math.max(...d.lag) > 20) console.log(`      from ${Math.round(d.x)}, ${Math.round(d.y)} on ${d.on}: ${d.lag.filter((_, i) => i % 5 === 0).join(' ')}`);
   console.log(`  frames by Chrome: ${JSON.stringify(trace.frames)}`);
   const levels = [];
-  for (const f of fr) if (levels.at(-1)?.[1] !== f.level) levels.push([((f.at - fr[0].at) / 1000).toFixed(1), f.level]);
-  console.log(`  sharpness level: ${levels.map(([t, l]) => `${l} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
+  for (const f of fr) if (levels.at(-1)?.[1] !== f.level || levels.at(-1)?.[2] !== f.every) levels.push([((f.at - fr[0].at) / 1000).toFixed(1), f.level, f.every]);
+  console.log(`  sharpness level: ${levels.map(([t, l, e]) => `${l}${e ? ` every ${e}` : ''} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
   for (const f of [...fr].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.worst ?? 8))) console.log(`    ${f1(f.gap)} ms at ${((f.at - fr[0].at) / 1000).toFixed(1)} s (${phase(f.at)}), js ${f1(f.js)}: ${top(f.parts, 4)} | ${top(f.sys, 4)}`);
   for (const [at, prog, how, where] of got.programs) if (at > got.marks[0][0]) console.log(`    first drawn at ${((at - fr[0].at) / 1000).toFixed(2)} s (${phase(at)}): ${prog}, ${how}, ${where}`);
   out.push({ label, name, round: r, cpu, parts, sys, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events, injected: got.injected });

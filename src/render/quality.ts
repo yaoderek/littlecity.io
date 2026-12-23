@@ -42,9 +42,14 @@ export interface Quality {
   rough?: true;
 }
 
-/** The levels for a screen of this device pixel ratio, sharpest first. */
-export function qualityLevels(devicePixelRatio: number): Quality[] {
+/**
+ * The levels for a screen of this device pixel ratio, sharpest first. `fine` (Platform 33, the Empire): smaller steps
+ * between the sharp ones, and the ink stays whole until they have all been tried (on a 2x screen the second level was the
+ * same picture with its lines at half resolution: the change that shows most, for a third of the drawing).
+ */
+export function qualityLevels(devicePixelRatio: number, fine = false): Quality[] {
   const start = Math.max(1, Math.min(3, devicePixelRatio || 1));
+  if (fine) return fineLevels(start);
   if (start < 1.5) {
     return [
       { pixelRatio: start, superSample: 2, halfInk: false },
@@ -64,6 +69,15 @@ export function qualityLevels(devicePixelRatio: number): Quality[] {
   if (low > 1.5) out.push({ pixelRatio: 1.5, superSample: 1, halfInk: true });
   for (const r of [1, 0.7]) out.push({ pixelRatio: r, superSample: 1, halfInk: false, rough: true });
   return out;
+}
+
+function fineLevels(start: number): Quality[] {
+  const rough = (pixelRatio: number): Quality => ({ pixelRatio, superSample: 1, halfInk: false, rough: true });
+  if (start < 1.5) {
+    return [...[2, 1.5, 1.25, 1].map((superSample) => ({ pixelRatio: start, superSample, halfInk: false })), { pixelRatio: start, superSample: 1, halfInk: true }, rough(start * 0.75), rough(start * 0.5)];
+  }
+  const sharp = [start, ...[2.5, 2, 1.75, 1.5].filter((r) => r < start - 0.2)];
+  return [...sharp.map((pixelRatio) => ({ pixelRatio, superSample: 1, halfInk: false })), { pixelRatio: 1.5, superSample: 1, halfInk: true }, rough(1), rough(0.7)];
 }
 
 /**

@@ -88,6 +88,7 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 51. Where a thing of the page lies is asked when it can have changed: the canvas's own place is kept until the window changes, the guide's hand and rings ask about what they point at ten times a second while it lies still, the hull under the pointer is looked for when the pointer moves. A profile of the town: `getBoundingClientRect` 0.19 to 0.03 ms a frame, at the helm along the docks 0.054 to 0.008.
 52. "Is there a pier here I can sail in to?" was gone through whole, every way in to five moorings, each time she had moved 0.4 columns: up to 5 ms at once and lists made for every step. It is worked out in the same scratch numbers (1,000 plans the same as before) and a part each frame; the word comes at most 0.1 s after a fresh look's. Past five piers at 12 columns a second, the same way in both: 0.47 to 0.09 ms a frame, p99 2.2 to 0.72 ms, 785 to 17 KB of garbage a frame. At 4 columns a second there was little to win (0.013 to 0.011 ms).
 53. `Math.hypot` makes a list at every call in this engine, and the game asked it 12 to 15 thousand times a frame. `hyp` (src/core/hyp.ts) gives the same bits for two numbers (20 million pairs compared) and makes nothing; the 19 files that ask most use it. Garbage a frame, two runs each, the same within 1%: along the docks 4.42 to 3.92 MB, the fight 4.22 to 3.90 (51 to 53 together). The median frame does not show it: JS 4.4 ms at sea and 5.4 in town before and after; the slowed processor (x4) 48 a second before and after.
+54. An even pace on fast screens. The 60 Hz runs could not see it: the maker's laptop is a 120 Hz screen, the ultra-wide 144 Hz, and there the frames came 8, 17, 8, 8, 17 ms while the governor took the sharpness down (to the ink at half resolution) for it, a 45 ms hitch at each step. `src/render/pacer.ts` gives every frame the same whole number of refreshes and the sharpest level that can be drawn in them; late frames are the measure and whose fault they were, the card's clock only says when there is room to go back. New levels between (a pixel ratio of 1.75 and 1.5 with the ink whole; 1.25 times on a 1x screen). Real Chrome window at 120 Hz, frames a beat or more from the last, before and after: laptop size at 2x, town 610 and 593 to 195 and 283, the fight 153 and 175 to 88 and 76 (now an even 60 at full sharpness, was 114 with half the ink), sailing 300 and 258 to 259 and 298 (no better, but the ink whole); 3440 x 1440, town 447 to 34, sailing 667 to 10, the fight 672 to 55 (68 uneven frames a second to an even 60). 60 Hz screens, phones, Safari, Firefox and the Free game: as before.
 
 ## Tried and dropped
 
@@ -96,4 +97,11 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
   City. Nothing left to win once flat inputs are read off the first corner.
 - **Fewer questions that lay the page out** (`getBoundingClientRect`, `offsetWidth`): 43 a frame, but 0.64 ms a frame in all
   on a Mac under heavy load. Nothing to win. (Measured again in play on a quiet Mac: 0.19 ms a frame in town; done as step 51.)
-
+- **Ink only where there is an edge:** two small passes marked the 4 by 4 pixel blocks lying on one flat face, and the ink's
+  search ran on the rest, 15 to 29 % of the page; the picture was the same to the last pixel in six scenes. But the marking
+  reads the whole id and depth pictures once more: held still, at the helm 6.88 to 7.82 ms, at home 6.02 to 7.33, and with a
+  loop of fixed length 6.88 and 6.65. The search it saves is 0.7 to 1.5 ms; `textureGather`, which would halve the marking,
+  is not in WebGL 2.
+- **The card's timer as the measure of the pace:** with frames on each other's heels it reads twice the drawing (it counts
+  the wait for the one before), and a card with little to do slows down until it reads twice again. Step 54 went by it at
+  first and sailed at 40 a second.

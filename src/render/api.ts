@@ -136,6 +136,8 @@ export interface ViewOptions {
   preserveDrawingBuffer?: boolean;
   /** Added by Platform 33 (Empire). False: the opening's storm is not told in this visit, so its code is left out of the sea from the start. */
   storm?: boolean;
+  /** Added by Platform 33 (Empire): smaller steps between the sharp levels (./quality.ts `qualityLevels`). */
+  fineLevels?: boolean;
   /**
    * Added by Look (Stage 1). Where the ink lines are computed: 'full' at the
    * canvas resolution, 'half' at half of it (softer lines, far cheaper; the
@@ -256,6 +258,11 @@ export interface TownView {
   tiled?(): boolean;
   /** Changes to a level (an index into quality().levels). */
   setQuality?(level: number): void;
+  /**
+   * (Platform 33) What drawing a frame took the graphics card (ms), handed over a few frames later for one frame in a few
+   * (./card-clock.ts), from now on. False: this browser does not tell.
+   */
+  onCardTime?(told: (ms: number) => void): boolean;
   /**
    * The Lights (docs/lights/CONTRACTS.md): the mist over what no light reaches, from the Light owner's mask
    * (a byte a column, row-major, size × size: 0 unknown, 1 seen, 2 clear). Redrawn only when `version`

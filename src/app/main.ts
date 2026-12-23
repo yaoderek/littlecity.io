@@ -45,7 +45,8 @@ import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
-import { createGovernor, deviceLevel, phoneLevel, softLevel, startLevel } from '@/render/quality';
+import { createPacer, type Pacer } from '@/render/pacer';
+import { createGovernor, deviceLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
@@ -266,11 +267,17 @@ const tiered = (s: GameStart): GameStart => (density === undefined ? s : { ...s,
 const canvas = document.getElementById('town') as HTMLCanvasElement;
 // ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
 const drawParam = params.get('draw');
+const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/** How sharp the page is drawn is chosen as it goes (a script pins it: its pictures and times are of one level). */
+const qualityParam = params.get('quality');
+const automated = (navigator as { webdriver?: boolean }).webdriver === true;
+const autoQuality = qualityParam === 'auto' || (qualityParam === null && !automated);
 const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
   // (Platform 33) No opening, no storm in the sea's shaders.
   ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : {}),
+  ...(lightsBoot && !phoneEmpire && autoQuality ? { fineLevels: true } : {}),
 });
 startMark('view');
 // (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
@@ -839,8 +846,11 @@ function copyPost(post: PostTown): string | null {
   return null;
 }
 
+/** (Platform 33) The pacer, once made: a frame's cost goes by the page's size. */
+let sizedPacer: Pacer | null = null;
 function resize(): void {
   view.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
+  sizedPacer?.resized(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -967,7 +977,6 @@ const DRESS_SLICE_MS = 4;
  */
 const START_DRESS_NEAR = 24;
 /** (Look 04) The Empire on a phone: a small screen and a finger. Drawn at a pixel ratio of 2 at most, and dressed nearer. */
-const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
 /** (Look 04) How near a phone dresses a district and works out its shape (columns): 150 MB less of the page at sea. */
 const PHONE_DRESS_NEAR = 80, PHONE_SHAPE_NEAR = 120;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
@@ -1253,16 +1262,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ── how sharp ────────────────────────────────────────────────────────────
-const qualityParam = params.get('quality');
 const levelCount = view.quality?.().levels.length ?? 1;
-const automated = (navigator as { webdriver?: boolean }).webdriver === true;
 if (qualityParam !== null && qualityParam !== 'auto') view.setQuality?.(Number(qualityParam) | 0);
-const governed = levelCount > 1 && (qualityParam === 'auto' || (qualityParam === null && !automated));
+const governed = levelCount > 1 && autoQuality;
 // Where it starts: a big screen that would be drawn at four times its pixels starts a step down
 // (startLevel), a device that says it is a weak one lower (deviceLevel), and a browser that has been
 // here before where it ended up last time (the governor tries a step up when frames are fast).
 // ('lc:quality' remembered levels that a frame-rate cap or a passing stall had sent a device to: not read any more.)
-const QUALITY_KEY = 'lc:quality.2';
+// (Platform 33: the Empire keeps its own: its levels are others.)
+const QUALITY_KEY = lightsBoot ? 'lc:quality.empire' : 'lc:quality.2';
 const qualities = view.quality?.().levels ?? [];
 /** Levels differ by screen: a level is remembered for this many of them at this pixel ratio. */
 const qualityScreen = `${levelCount}@${window.devicePixelRatio}`;
@@ -1302,11 +1310,31 @@ const firstLevel = governed
 if (firstLevel > 0) view.setQuality?.(firstLevel);
 if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
-const governor = governed
-  ? lightsBoot
-    ? createGovernor(levelCount, firstLevel, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest })
-    : createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true)
-  : null;
+const governorAt = (at: number): Governor =>
+  lightsBoot
+    ? createGovernor(levelCount, at, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest })
+    : createGovernor(levelCount, at, (i) => qualities[i]?.rough === true);
+let governor = governed ? governorAt(firstLevel) : null;
+/**
+ * (Platform 33) On a screen faster than 60 a second the pace and the sharpness go by the card's own time
+ * (src/render/pacer.ts): while it is on, the governor is not asked. Empire; and where the browser tells that time.
+ */
+const pacer = governed && lightsBoot && !phoneEmpire ? createPacer({ levels: qualities, level: firstLevel, sharpest, width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight }) : null;
+if (pacer) view.onCardTime?.((ms) => pacer.card(ms));
+sizedPacer = pacer;
+/** The page's own work in the frame before (ms), and whether the pacer decided in it. */
+let frameWork = 0, paced = false;
+/** Draws at another level from now on, and remembers it for the next visit. */
+function drawAt(level: number): void {
+  view.setQuality?.(level);
+  if (qualities[level]?.rough) slowDevice();
+  setLifeLow(qualities[level]?.rough === true);
+  try {
+    storage()?.setItem(QUALITY_KEY, `${qualityScreen}:${level}`);
+  } catch {
+    // Storage full or refused: it finds its level again next time.
+  }
+}
 let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
@@ -1338,6 +1366,12 @@ function census(name: string): void {
   censusAt = t;
 }
 function frame(now: number): void {
+  // (Platform 33) Not every refresh of a fast screen has a frame drawn at it (the pacer's even beat).
+  if (pacer && !pacer.beat(now)) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  const frameFrom = performance.now();
   // (Platform 33) An edit since the last frame is part of this one's work: what may wait, waits for the next.
   frameBegins(performance.now() - editWork);
   editWork = 0;
@@ -1345,8 +1379,16 @@ function frame(now: number): void {
   census('');
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
-  frameDrawn(now - last, governor?.level ?? 0);
-  if (governor && (!lightsBoot || (loaderGoneAt > 0 && now - loaderGoneAt > GOVERNOR_GRACE_MS))) {
+  const settled = !lightsBoot || (loaderGoneAt > 0 && now - loaderGoneAt > GOVERNOR_GRACE_MS);
+  if (pacer) {
+    const next = pacer.drawn(frameWork, busyFrames > 0, settled && !isFilming());
+    if (next !== null) drawAt(next);
+    // (A screen that became a slow one, a window moved to another: the governor goes on from the level now.)
+    if (paced && !pacer.on) governor = governorAt(pacer.level);
+    paced = pacer.on;
+  }
+  frameDrawn(now - last, (paced ? pacer?.level : governor?.level) ?? 0);
+  if (governor && !paced && settled) {
     // A change of sharpness waits for the picture to be moving, where it does not show.
     const c = view.getCamera();
     const pose = `${c.yaw}|${c.pitch}|${c.zoom}|${c.target.join(',')}`;
@@ -1357,14 +1399,8 @@ function frame(now: number): void {
     // so a view too sharp to draw all those flames and ruins stayed too sharp until the fire was out.
     const next = governor.frame(now - last - spreadWork, moving, busyFrames > 0, townWork);
     if (next !== null) {
-      view.setQuality?.(next);
-      if (qualities[next]?.rough) slowDevice();
-      setLifeLow(qualities[next]?.rough === true);
-      try {
-        storage()?.setItem(QUALITY_KEY, `${qualityScreen}:${next}`);
-      } catch {
-        // Storage full or refused: it finds its level again next time.
-      }
+      drawAt(next);
+      pacer?.placed(next);
     }
   }
   townWork = 0;
@@ -1610,6 +1646,7 @@ function frame(now: number): void {
   }
   census('notes');
   inFrame = false;
+  frameWork = performance.now() - frameFrom;
   requestAnimationFrame(frame);
 }
 // (Platform 33) The world is made: from here on an edit is laid over it, not written into a copy of it.
@@ -1664,6 +1701,8 @@ window.__lc = {
   music,
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,
+  /** (Platform 33, tools) The pacer: refreshes to a frame, a refresh in ms, whether it decides. */
+  pacer,
   /** Empire on the one world (src/app/lights.ts): the Empire's rules being played; null elsewhere. */
   /** Dev: the light field (what is clear, what is explored). */
   get field() {

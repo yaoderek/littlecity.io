@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import { createPacer, drawCost, type Pacer } from './pacer';
+import { qualityLevels } from './quality';
+
+/**
+ * A screen of `refresh` ms, a card that takes `card()` ms and a page that works `work` ms. As a browser has it: the page is
+ * given a refresh when it is done with the frame before and the card has begun on it. `late`: frames begun later after the
+ * last than the pace has it.
+ */
+function play(p: Pacer, o: { seconds: number; refresh: number; card: () => number; work: (n: number) => number; from?: number }): { late: number; changes: number[] } {
+  /** (The clock counts the wait for the frame before too, and a card with time takes it.) */
+  const clock = (card: number, full: boolean): number => (full ? card * 1.9 : Math.max(card, Math.min(card * 1.9, 0.6 * p.every * o.refresh)));
+  const from = o.from ?? 0, changes: number[] = [];
+  let pageFree = 0, cardFree = 0, began = 0, last = 0, n = 0, late = 0, prev = 0;
+  for (let i = 1; i * o.refresh < o.seconds * 1000; i++) {
+    const now = from + i * o.refresh;
+    if (now < pageFree || now < began) continue;
+    if (!p.beat(now)) continue;
+    const to = p.drawn(prev, false, true);
+    if (to !== null) changes.push(to);
+    prev = o.work(n);
+    const card = o.card();
+    pageFree = now + prev;
+    if (n % 6 === 0) p.card(clock(card, cardFree > pageFree));
+    began = Math.max(pageFree, cardFree);
+    cardFree = began + card;
+    if (n++ && i - last > p.every) late++;
+    last = i;
+  }
+  return { late: late / n, changes };
+}
+const at = (dpr: number, w: number, h: number, level = 0) => {
+  const levels = qualityLevels(dpr, true);
+  const p = createPacer({ levels, level, width: w, height: h });
+  /** A card that takes `ms` at the sharpest level. */
+  const card = (ms: number) => () => (ms * drawCost(levels[p.level]!, w, h)) / drawCost(levels[0]!, w, h);
+  return { p, levels, card };
+};
+
+describe('an even beat on a fast screen', () => {
+  it('leaves a 60 Hz screen, and a card that tells nothing, to the governor', () => {
+    const { p, card } = at(1, 2560, 1440);
+    play(p, { seconds: 5, refresh: 16.67, card: card(14), work: () => 5 });
+    expect(p.on).toBe(false);
+    expect(p.every).toBe(1);
+    const q = at(2, 1512, 862).p;
+    let t = 0;
+    for (let i = 0; i < 900; i++) if (q.beat((t += 8.33))) expect(q.drawn(3, false, true)).toBeNull();
+    expect(q.on).toBe(false);
+  });
+
+  it('a card a little too slow for 120 a second: a sharp step down, then every refresh, evenly', () => {
+    const { p, levels, card } = at(2, 1512, 862);
+    play(p, { seconds: 10, refresh: 8.33, card: card(9), work: () => 4 });
+    expect(p.on).toBe(true);
+    expect(p.every).toBe(1);
+    expect(levels[p.level]!.halfInk).toBe(false);
+    expect(levels[p.level]!.pixelRatio).toBeGreaterThanOrEqual(1.5);
+    const then = play(p, { seconds: 20, refresh: 8.33, card: card(9), work: () => 4, from: 1e6 });
+    expect(then.late).toBe(0);
+    expect(then.changes).toEqual([]);
+  });
+
+  it('too much for every refresh at any sharp level: every second one, at the sharpest that fits, and no half-resolution ink', () => {
+    const { p, levels, card } = at(1, 3440, 1440, 1);
+    play(p, { seconds: 10, refresh: 6.94, card: card(12.5), work: () => 4 });
+    expect(p.every).toBe(2);
+    expect(levels[p.level]).toMatchObject({ superSample: 1.5, halfInk: false });
+    const then = play(p, { seconds: 20, refresh: 6.94, card: card(12.5), work: () => 4, from: 1e6 });
+    expect(then.late).toBe(0);
+  });
+
+  it("the page's own work too long for a refresh one frame in five: an even half, and the sharpness is not touched for it", () => {
+    const { p } = at(2, 1512, 862);
+    play(p, { seconds: 10, refresh: 8.33, card: () => 4, work: (n) => (n % 5 ? 4 : 11) });
+    expect(p.level).toBe(0);
+    expect(p.every).toBe(2);
+    expect(play(p, { seconds: 10, refresh: 8.33, card: () => 4, work: (n) => (n % 5 ? 4 : 11), from: 1e6 }).late).toBe(0);
+  });
+
+  it('takes the ground back once there is room, not at once, and does not go to and fro', () => {
+    const { p, card } = at(2, 1512, 862);
+    let ms = 9, now = 0;
+    const run = (seconds: number) => {
+      const r = play(p, { seconds, refresh: 8.33, card: () => card(ms)(), work: () => 4, from: now });
+      now += seconds * 1000;
+      return r;
+    };
+    run(10);
+    expect(p.level).toBeGreaterThan(0);
+    ms = 4;
+    expect(run(8).changes).toEqual([]);
+    run(25);
+    expect(p.level).toBe(0);
+    // A fight and a calm by turns, ten seconds each, for four minutes: a handful of changes, not one at each.
+    let changes = 0;
+    for (let k = 0; k < 24; k++) {
+      ms = k % 2 ? 4 : 9;
+      changes += run(10).changes.length;
+    }
+    expect(changes).toBeLessThanOrEqual(7);
+  });
+
+  it('a fight that wanted every second refresh is over: back to every one, though a card with time takes it', () => {
+    const { p, card } = at(2, 1512, 862);
+    let ms = 13, now = 0;
+    const run = (seconds: number) => {
+      play(p, { seconds, refresh: 8.33, card: () => card(ms)(), work: () => 4, from: now });
+      now += seconds * 1000;
+    };
+    run(12);
+    expect(p.every).toBe(2);
+    ms = 5;
+    run(60);
+    expect(p.every).toBe(1);
+  });
+
+  it('late for something neither the card nor the page tells of: it draws less until it is not', () => {
+    const { p } = at(2, 1512, 862);
+    // Every fourth frame is shown a refresh late whatever is drawn, until less than half a refresh is.
+    let now = 0, n = 0;
+    const cost = () => (5.6 * drawCost(qualityLevels(2, true)[p.level]!, 1512, 862)) / drawCost(qualityLevels(2, true)[0]!, 1512, 862);
+    for (let i = 0; i < 6000; i++) {
+      now += 8.33 * (n % 4 === 0 && cost() > 5 ? 2 : 1);
+      if (!p.beat(now)) continue;
+      p.drawn(4, false, true);
+      if (n++ % 6 === 0) p.card(cost());
+    }
+    expect(p.level).toBeGreaterThan(0);
+    expect(cost()).toBeLessThanOrEqual(5);
+  });
+
+  it('a window moved to a slower screen, and back', () => {
+    const { p, card } = at(1, 2560, 1440, 1);
+    play(p, { seconds: 6, refresh: 6.94, card: card(12), work: () => 4 });
+    expect(p.on).toBe(true);
+    play(p, { seconds: 12, refresh: 16.67, card: card(12), work: () => 4, from: 1e6 });
+    expect(p.on).toBe(false);
+    expect(p.every).toBe(1);
+    play(p, { seconds: 6, refresh: 6.94, card: card(12), work: () => 4, from: 2e6 });
+    expect(p.on).toBe(true);
+  });
+});
