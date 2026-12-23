@@ -109,6 +109,15 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 72. `094f0abcc` People first seen, or changing what they wear, are made 3 ms' worth a frame; one who waits keeps the old clothes.
 73. `08f2cb89a` A chunk that comes in out of sight went to the card in the frame it was whole. With a wonder in it that was 21 to 26 MB in one frame, after its buffers had been made anew five times on the way (111 MB): 28 to 60 ms as the map closed. Now its buffers are made once, 4.8 MB goes up a frame at most, a big piece in parts, and it is shown when all of it is there. A sharper level's pictures (up to 177 MB) and the room for the map's tiles (45 MB, cleared by the card at first use) are made when nothing has moved for a second, not as the map slides in: that frame 34 to 75 → under 27 ms. A slower pace no longer takes a sharper level with it.
 74. `f41743a93` The play tool ran a 1x page in a browser at the laptop's own 2x: Chrome put the page together at 5120 by 2880, 566 MB of surfaces instead of 220, and stalled 40 to 100 ms once or twice a minute where a 1x screen never does. With the browser at the page's own ratio the cards' minute has 24 to 33 ms at the worst and nothing over 34 in three runs. (So the worst frames of steps 57 to 72 were in part the tool's; each was measured before and after in the same way.)
+75. `ede4ac67e` The screen's own refresh is read from many gaps, not the quickest one, and a few late frames are not held against a card with time to spare: on the laptop's 120 Hz the pace fell to 60 and climbed again after every hitch.
+76. `842721341` A faster pace only after 12 s of calm: going there and back between two clicks was two seconds of uneven frames, worse to the eye than a steady 60.
+77. `6b950fd11` Dressing a district anew wrote out the key of every prop, a string each, to see what had changed: what is as it was is known by itself. Slowed four times, building: frame p95 49.7, 49.0 → 43.4, 43.6 ms, the worst dressing turn 22, 23 → 16, 15.
+78. `2c2e15724` The page was asked for the canvas's size, what lies under the pointer and which screen it is on by each who wanted to know, each asking it to lay itself out: once a change now. Slowed four times, the sea's turn 1.4 → 1.07 ms, 38.5, 38.4 → 40.2, 39.5 frames a second.
+79. `34fd2757a` The level sea and lawn were a quarter of all the card drew in a full harbour: sixteen to thirty-two triangles for every column of open water, eight for every column of lawn, all in one plane. Now cut greedily into rectangles, near a shore wherever the distance from it is one plane (`src/gen/terrain/sheets.ts`). Triangles drawn: water 218,000 → 43,000, land 474,000 → 271,000, the whole harbour 855,000 → 653,000. The town's pass on the card: harbour 4.42, 4.56 → 3.50, 3.50 ms, Iron City 6.90, 6.77 → 6.34, 6.34, voyage 2.14, 2.15 → 1.98, 1.98. Vertices on the card 136 → 115 MB (harbour), 253 → 243 (Iron City); a chunk of empty sea 320 KB → under 1. The opening's storm lifts the sea, so round the landing it stays cut small in a new game.
+80. `161c360fd` A ship setting out had every column's distance from land measured over the whole chart, twice, and 12 MB of tables filled, for a way of a hundred columns: 17 to 24 ms a way → 0 to 5, the trader's turn 24 → 8 ms (one frame of 44 ms in the ten minutes below). The same ways, column for column, on 240 random charts.
+
+**Ten minutes on one page** (eight voyages of a minute and a bit, one after the other): it gets no worse. The page 977 to 1,084 MB, its graphics 1,132 to 1,364 with no climb, the heap 549 → 481 MB, script 4.4 → 4.1 ms, 0 to 4 frames over 20 ms a round.
+**All sessions on `bb7ceaae0`, the Mac quiet, 2560 × 1440 at 1x, 60 Hz:** town 0 and 1 frames over 20 ms in 40 s, voyage 0, fight 1, cards 1 in 45 s each; p99 16.8 ms in all; script p50 4.0 to 5.0 ms.
 
 ## Tried and dropped
 
@@ -133,3 +142,8 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 - **Timing one frame in 60 for the pace, not one in 6**, or none: at 120 a second as many frames are late (15 to 18 %). The
   card needs 8 to 9 ms for this page at 1440p; the clock costs nothing.
 - **Flooding the sea with unbounded searches of the row** (`indexOf` to the array's end): 456 ms on open sea, quadratic.
+- **Triangles sorted by the way they face**, so that whole runs facing away are never sent: 18 % of the harbour's face away, but
+  a box's test can pass over only 2.3 % (voyage 2.5 %, Iron City 19 %), for three times the runs.
+- **Reading a town's rules in idle moments** between clicks: the read fell from 5.1 to 3.6 ms a click, 2 % more instructions
+  in all, and no frame the better for it.
+- **The page's second mottle only in the mist, and its power curve from a table:** 0.0 ms each on the card.
