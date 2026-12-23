@@ -40,6 +40,7 @@ import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { setTinyCull } from '@/life/tiny';
+import { makeInTurns } from '@/life/turns';
 import { columnTops as roofTops } from '@/life/birds/town';
 import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
@@ -1717,6 +1718,7 @@ function frame(now: number): void {
   census('ui');
   // (Platform 33) What the opening (and a long way sailed) made and dropped is looked for once the town has stopped coming in.
   if (leftover && loaderGoneAt) {
+    makeInTurns(!isFilming());
     if (ready || held || afterHand || editLife || spreadWork > 1 || isFilming()) leftover.worked(now);
     else leftover.rest(now);
   }

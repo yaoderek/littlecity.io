@@ -32,6 +32,7 @@ import { place } from '@/life/motion/pose';
 import { onTwos } from '@/life/motion/twos';
 import { Figure } from '@/life/raid/figure';
 import { Vessel } from '@/life/raid/vessel';
+import { Turn } from '@/life/turns';
 import { BEACON, BEACON_WIDTH, beaconBeamMesh, beaconMesh, lampMesh } from '@/parts/lights/finds';
 import { flagBannerMesh } from '@/parts/lights/flag';
 import { BANNER_HOIST, cradleMesh, FIRE_Y, gateLeafMesh, gatePostsMesh, hutMesh, jettyMesh, longhouseMesh, palisadeMesh, POLE_H, rackMesh, rsBannerMesh, rsPoleMesh, TOWER_DECK, WALK_Y, watchfireMesh, watchtowerMesh } from '@/parts/lights/nations';
@@ -120,6 +121,8 @@ interface Drawn {
   hauled: { v: Vessel; cradle: InstanceHandle }[];
   hands: Hand[];
   shown: HarbourShow | null;
+  /** Every ship that lay there at the first look has been put at her berth. */
+  laid: boolean;
   /** Ships in harbour when it was beaten (they lie on as the fisherfolk's). */
   kept: number;
   /** The harbour's people are fisherfolk now. */
@@ -135,6 +138,9 @@ interface State {
   shape: ShapePlan | null;
   show: NationsShow | null;
   drawn: Map<NationId, Drawn>;
+  /** (Platform 33) Places come near and still being made, a few pieces a frame (src/life/turns.ts). */
+  making: Map<NationId, { step: Generator<void, Drawn>; made: InstanceHandle[] }>;
+  turn: Turn;
   fleets: Map<number, FleetShip[]>;
   m: Mat4;
   m2: Mat4;
@@ -199,26 +205,42 @@ function exitWay(n: WorldNation, i: number): Way {
   return new Way(pts);
 }
 
-function make(st: State, n: WorldNation, show: NationsShow): Drawn {
+/** Makes a nation's place, a piece a step (`made`: what of it stands so far, to be let go if it is never finished). */
+function* make(st: State, n: WorldNation, show: NationsShow, made: InstanceHandle[]): Generator<void, Drawn> {
   const stage = st.stage;
   const M = st.m;
   const y = n.level * CELL_H;
   const cx = n.x + 0.5, cz = n.z + 0.5;
   const gateA = Math.atan2(n.gate.z - cz, n.gate.x - cx);
   const statics: InstanceHandle[] = [];
-  const add = (h: InstanceHandle): InstanceHandle => (statics.push(h), h);
+  const add = (h: InstanceHandle): InstanceHandle => (statics.push(h), made.push(h), h);
+  const keep = (h: InstanceHandle): InstanceHandle => (made.push(h), h);
   add(stage.spawnMesh(palisadeMesh(n.radius, gateA), place(cx, y, cz, 0, 1, 1, 1, M)));
+  yield;
   const gy = Math.atan2(n.gate.dx, n.gate.dz);
   add(stage.spawnMesh(gatePostsMesh(), place(n.gate.x, y, n.gate.z, gy, 1, 1, 1, M)));
-  const leaves: [InstanceHandle, InstanceHandle] = [stage.spawnMesh(gateLeafMesh(), HIDDEN), stage.spawnMesh(gateLeafMesh(), HIDDEN)];
-  for (const r of n.racks) add(stage.spawnMesh(rackMesh(), place(r.x, groundAt(st, r.x, r.z), r.z, r.yaw, 1, 1, 1, M)));
+  const leaves: [InstanceHandle, InstanceHandle] = [keep(stage.spawnMesh(gateLeafMesh(), HIDDEN)), keep(stage.spawnMesh(gateLeafMesh(), HIDDEN))];
+  yield;
+  for (const r of n.racks) {
+    add(stage.spawnMesh(rackMesh(), place(r.x, groundAt(st, r.x, r.z), r.z, r.yaw, 1, 1, 1, M)));
+    yield;
+  }
   // Their buildings: the longhouse, the huts, the watchtower; their piers.
   add(stage.spawnMesh(longhouseMesh(), place(n.longhouse.x, y, n.longhouse.z, n.longhouse.yaw, 1, 1, 1, M)));
-  for (const h of n.huts) add(stage.spawnMesh(hutMesh(), place(h.x, groundAt(st, h.x, h.z), h.z, h.yaw, 1, 1, 1, M)));
+  yield;
+  for (const h of n.huts) {
+    add(stage.spawnMesh(hutMesh(), place(h.x, groundAt(st, h.x, h.z), h.z, h.yaw, 1, 1, 1, M)));
+    yield;
+  }
   add(stage.spawnMesh(watchtowerMesh(), place(n.tower.x, y, n.tower.z, n.tower.yaw, 1, 1, 1, M)));
-  for (const p of n.piers) add(stage.spawnMesh(jettyMesh(p.n), place(p.x + 0.5 - p.dx * 0.8, 0, p.z + 0.5 - p.dz * 0.8, Math.atan2(p.dx, p.dz), 1, 1, 1, M)));
+  yield;
+  for (const p of n.piers) {
+    add(stage.spawnMesh(jettyMesh(p.n), place(p.x + 0.5 - p.dx * 0.8, 0, p.z + 0.5 - p.dz * 0.8, Math.atan2(p.dx, p.dz), 1, 1, 1, M)));
+    yield;
+  }
   const beaten = show.state(n.id)?.beaten ?? false;
-  const tower = stage.spawnMesh(beaconMesh(beaten), place(cx, y, cz, gateA, BEACON_WIDTH * GREAT, GREAT, BEACON_WIDTH * GREAT, M));
+  const tower = keep(stage.spawnMesh(beaconMesh(beaten), place(cx, y, cz, gateA, BEACON_WIDTH * GREAT, GREAT, BEACON_WIDTH * GREAT, M)));
+  yield;
   // Watchfires: one on each outpost, one in the yard (across the gate from the watchtower).
   const fires: Fire[] = [];
   const ux = Math.cos(gateA), uz = Math.sin(gateA), vx = -uz, vz = ux;
@@ -227,6 +249,7 @@ function make(st: State, n: WorldNation, show: NationsShow): Drawn {
     const fy = groundAt(st, p.x, p.z);
     add(stage.spawnMesh(watchfireMesh(), place(p.x, fy, p.z, (p.x * 7.3 + p.z) % 6.28, 1, 1, 1, M)));
     fires.push({ x: p.x, y: fy, z: p.z, flames: [], glow: null, bloom: null, outpost: p.outpost });
+    yield;
   }
   // Their banners: on the watchtower (the main one), outside the gate, at the harbour, on the outposts.
   const poles: Pole[] = [];
@@ -243,7 +266,7 @@ function make(st: State, n: WorldNation, show: NationsShow): Drawn {
   }
   for (const f of fires) if (f.outpost) pole(f.x + 0.8, f.y, f.z + 0.3);
   const slots: Slot[] = n.berths.map((_, i) => ({ v: null, state: 'empty', d: 0, exit: exitWay(n, i) }));
-  return { n, y, cx, cz, gateA, statics, leaves, open: beaten ? 1 : 0, beacon: { tower, warm: beaten, lamp: null, flames: [], beam: null, pool: null }, fires, poles, slots, hauled: [], hands: [], shown: null, kept: 2, folk: false, seconds: 0 };
+  return { n, y, cx, cz, gateA, statics, leaves, open: beaten ? 1 : 0, beacon: { tower, warm: beaten, lamp: null, flames: [], beam: null, pool: null }, fires, poles, slots, hauled: [], hands: [], shown: null, laid: false, kept: 2, folk: false, seconds: 0 };
 }
 
 function groundAt(st: State, x: number, z: number): number {
@@ -434,8 +457,10 @@ function wanted(show: NationsShow, d: Drawn, ships: number): boolean[] {
   return lyingAt(d.slots.length, ships, fleetBerths, show.battleOut.get(d.n.id) ?? 0);
 }
 
-function drawHarbour(st: State, d: Drawn, show: NationsShow, dt: number, signals: Signals, stir: number, first: boolean): void {
+function drawHarbour(st: State, d: Drawn, show: NationsShow, dt: number, signals: Signals, stir: number): void {
   const h = d.shown!;
+  const first = !d.laid;
+  let waits = false;
   const want = wanted(show, d, h.ships);
   const seconds = signals.time.seconds;
   d.slots.forEach((s, i) => {
@@ -443,6 +468,10 @@ function drawHarbour(st: State, d: Drawn, show: NationsShow, dt: number, signals
     if (want[i] && (s.state === 'empty' || s.state === 'going')) {
       // Comes home from the mouth (at once on the first look, or when the sea fight gives her back where she lay;
       // at once too where a fleet of theirs has just rowed her home: it drew her to the berth).
+      if (first && !s.v && !st.turn.room()) {
+        waits = true;
+        return;
+      }
       const home = show.landed?.delete(`${d.n.id}:${i}`) ?? false;
       if (!s.v) {
         s.v = vessel(st, d, i);
@@ -492,8 +521,9 @@ function drawHarbour(st: State, d: Drawn, show: NationsShow, dt: number, signals
     const w = signals.wind(v.x, v.z);
     v.draw(seconds, Math.min(1, w.strength) * 0.6);
   });
+  if (!waits) d.laid = true;
   // Hauled out for repair while weakened: on their cradles on the shore.
-  while (d.hauled.length < h.hauled && d.hauled.length < d.n.hauls.length) {
+  while (d.hauled.length < h.hauled && d.hauled.length < d.n.hauls.length && st.turn.room()) {
     const i = d.hauled.length;
     const hp = d.n.hauls[i]!;
     const v = new Vessel(st.stage, 'ship', 1, (i + 2) % 4, 0.5);
@@ -535,18 +565,29 @@ function layHands(st: State, d: Drawn, h: HarbourShow): void {
     const crews = Math.min(h.crews, capFor(3, 2, 1));
     for (let i = 0; i < crews; i++) want.push(i === 1 ? 'carry' : 'hammer');
   }
-  const same = want.length === d.hands.length && want.every((j, i) => d.hands[i]!.job === j);
-  if (same) return;
-  for (const x of d.hands) {
-    x.f?.release();
-    x.w?.release();
+  // (Platform 33) Those already there stay while the rest come, a few a frame.
+  if (d.hands.length > want.length || !d.hands.every((x, i) => x.job === want[i])) {
+    for (const x of d.hands) {
+      x.f?.release();
+      x.w?.release();
+    }
+    d.hands = [];
   }
-  d.hands = [];
+  const have = d.hands.length;
+  if (have === want.length) return;
   const gap = (1.3 / n.radius) / 2 + 0.2;
   const lookouts = want.filter((j) => j === 'lookout').length;
   const gy = Math.atan2(n.gate.dx, n.gate.dz);
   let lk = 0, gk = 0, ck = 0;
-  want.forEach((job, k) => {
+  for (let k = 0; k < want.length; k++) {
+    const job = want[k]!;
+    if (k < have) {
+      if (job === 'lookout') lk++;
+      else if (job === 'guard') gk++;
+      else ck++;
+      continue;
+    }
+    if (!st.turn.room()) return;
     const x = hand(st, d, job, k);
     if (job === 'lookout') {
       // Each walks his own stretch of the walk, the gate left out.
@@ -593,7 +634,7 @@ function layHands(st: State, d: Drawn, h: HarbourShow): void {
       ck++;
     }
     d.hands.push(x);
-  });
+  }
 }
 
 function drawHands(st: State, d: Drawn, dt: number, signals: Signals, beaten: boolean): void {
@@ -722,6 +763,8 @@ function releaseDrawn(d: Drawn): void {
 function release(st: State): void {
   for (const d of st.drawn.values()) releaseDrawn(d);
   st.drawn.clear();
+  for (const x of st.making.values()) for (const h of x.made) h.release();
+  st.making.clear();
   for (const ships of st.fleets.values()) for (const s of ships) s.v.release();
   st.fleets.clear();
 }
@@ -730,7 +773,7 @@ export default defineSystem<State>({
   id: 'lights.nations',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, show: null, drawn: new Map(), fleets: new Map(), m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0) };
+    const st: State = { stage: ctx.stage, shape: null, show: null, drawn: new Map(), making: new Map(), turn: new Turn(3), fleets: new Map(), m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0) };
     states.set(ctx.stage, st);
     return st;
   },
@@ -744,12 +787,23 @@ export default defineSystem<State>({
       st.show = show;
     }
     if (!show) return;
+    st.turn.begin();
     for (const n of show.nations) {
       const asleep = asleepAt(n.x, n.z);
       let d = st.drawn.get(n.id);
       if (!d) {
         if (asleep) continue;
-        d = make(st, n, show);
+        let x = st.making.get(n.id);
+        if (!x) {
+          const made: InstanceHandle[] = [];
+          st.making.set(n.id, (x = { step: make(st, n, show, made), made }));
+        }
+        while (!d && st.turn.room()) {
+          const r = x.step.next();
+          if (r.done) d = r.value;
+        }
+        if (!d) continue;
+        st.making.delete(n.id);
         st.drawn.set(n.id, d);
       }
       if (asleep) {
@@ -764,9 +818,8 @@ export default defineSystem<State>({
         }
         continue;
       }
-      const first = d.shown === null;
       const s = show.state(n.id);
-      if (s?.beaten && first) d.folk = true;
+      if (s?.beaten && d.shown === null) d.folk = true;
       if (s?.beaten && d.shown && d.shown.flying) d.kept = d.slots.filter((x) => x.state !== 'empty').length;
       const out = show.fleets.filter((f) => f.nation === n.id).reduce((a, f) => a + f.from.length, 0);
       d.shown = harbourShow(s, n.berths.length, n.hauls.length, out, d.kept);
@@ -776,7 +829,7 @@ export default defineSystem<State>({
       drawBeacon(st, d, signals, beatenFor);
       drawFires(st, d, signals, stir);
       drawBanners(st, d, dt, signals, d.shown.flying, show.colour());
-      drawHarbour(st, d, show, dt, signals, stir, first);
+      drawHarbour(st, d, show, dt, signals, stir);
       layHands(st, d, d.shown);
       drawHands(st, d, dt, signals, !!s?.beaten);
       d.seconds += dt;
