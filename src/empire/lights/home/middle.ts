@@ -22,8 +22,8 @@ const LAY: Partial<Record<ProducerKind, readonly [blocks: number, seconds: numbe
   pier: [4, 15, 7, 4], inn: [12, 40, 8, 4], paddock: [4, 25, 10, 4], 'herb-garden': [4, 25, 10, 4], smithy: [4, 20, 14, 3], watermill: [8, 30, 14, 2],
   barn: [12, 30, 14, 2], greenhouse: [2, 25, 18, 4], bandstand: [12, 40, 18, 2], theatre: [30, 70, 20, 2], quay: [6, 30, 16, 3], port: [24, 60, 20, 2],
 };
-/** The works: [Blocks to lay, from which second, gold]. (Home 19: the Brickworks and the Factory cost gold and no Blocks.) */
-const LAY_WORK: Readonly<Record<WorkKind, readonly [blocks: number, from: number, gold: number]>> = { sawpit: [3, 360, 0], quarry: [2, 420, 0], brickworks: [0, 540, SPECIAL.brickworks.price], factory: [0, 1200, SPECIAL.factory.price] };
+/** The works: [Blocks to lay, from which second, gold]. (Home 19: they cost gold and no Blocks.) */
+const LAY_WORK: Readonly<Record<WorkKind, readonly [blocks: number, from: number, gold: number]>> = { sawpit: [0, 360, SPECIAL.sawpit.price], quarry: [0, 420, SPECIAL.quarry.price], brickworks: [0, 540, SPECIAL.brickworks.price], factory: [0, 1200, SPECIAL.factory.price] };
 /** The yard's tiers in Blocks, and the fleet of six in the order she buys it. */
 const YARD = [4, 4, 8, 8, 8] as const;
 const FLEET: readonly ShipKind[] = ['skiff', 'cog', 'cog', 'pathfinder', 'frigate', 'galleon'];

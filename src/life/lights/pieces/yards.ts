@@ -21,7 +21,7 @@ export interface YardPlace {
   /** The producer's key, as the rules make it: `kind@anchor` (the anchor the house's smallest cell). */
   key: string;
   kind: 'sawpit' | 'quarry' | 'brickworks' | 'factory';
-  /** (Home 19) A Brickworks or a Factory laid whole: `at` is its first square, +Z the way it runs (@/parts/lights/whole-works.ts). */
+  /** (Home 19) Laid whole: `at` is its first square, +Z the way it runs (@/parts/lights/whole-works.ts). */
   whole?: true;
   structure: StructureId;
   /** The saw shed's square (a sawpit) or the rail's (a quarry), +Z along the yard (to the face, for a quarry). */
@@ -89,9 +89,12 @@ const yardsIn = keptBy((shape: ShapePlan): readonly YardPlace[] => {
     const kind = s.kind;
     if (!isWhole(kind) || shape.roles.get(s.id)?.role !== kind) continue;
     const anchor = Math.min(...s.cells) as CellKey, b = shape.world.blocks.get(anchor);
-    if (b) out.set(s.id, { key: `${kind}@${anchor}`, kind, whole: true, structure: s.id, at: wholeFrame(wholeFirst(kind, anchor, b.color, b.rot as Dir4), b.rot as Dir4), cell: anchor, wood: [] });
+    if (!b) continue;
+    const at = wholeFrame(wholeFirst(kind, anchor, b.color, b.rot as Dir4), b.rot as Dir4);
+    // (A Quarry's second square is the one under the rock.)
+    out.set(s.id, { key: `${kind}@${anchor}`, kind, whole: true, structure: s.id, at, cell: anchor, wood: [], ...(kind === 'quarry' ? { face: { ...onMap(at, 0, 0, 1), yaw: at.yaw } } : {}) });
   }
-  const saws = [...out.values()].filter((y) => y.kind === 'sawpit');
+  const saws = [...out.values()].filter((y) => y.kind === 'sawpit' && !y.whole);
   if (saws.length) {
     for (const t of shape.structures.values()) {
       if (t.kind !== 'tree' || t.cells.length === 0) continue;

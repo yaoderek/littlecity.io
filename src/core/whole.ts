@@ -1,4 +1,5 @@
-// Pieces that stand on several squares and are one thing (Home 19): Empire's Brickworks (1 × 2) and Factory (2 × 3). Pure.
+// Pieces that stand on several squares and are one thing (Home 19): Empire's Brickworks (1 × 2) and Factory (2 × 3), and since
+// Home 19b its Sawpit and Quarry (1 × 2). Pure.
 //
 // Each square holds a block of the kind; its `color` says which part of the footprint it is (0 is the first) and its `rot`
 // the way the whole runs, so any square alone tells where the rest are. They are laid together, make one structure
@@ -7,7 +8,7 @@
 import { DIR4, inBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey, type Dir4 } from './grid';
 import type { PlacedKind } from './kinds';
 
-export type WholeKind = 'brickworks' | 'factory';
+export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry';
 
 /** Each kind's squares, by part: [along the way it runs, to the right of it]. */
 const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, side: number])[]>> = {
@@ -15,9 +16,15 @@ const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, sid
   brickworks: [[0, 0], [1, 0]],
   // The hall's back pair, its front pair, the loading bay.
   factory: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1]],
+  // The saw shed, its log along both.
+  sawpit: [[0, 0], [1, 0]],
+  // The rail and the stones, then the cut face: it runs to the rock.
+  quarry: [[0, 0], [1, 0]],
 };
 
-export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind === 'brickworks' || kind === 'factory';
+export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry';
+/** She turns it as she likes (R); a Quarry runs to its rock, whichever way that is. */
+export const turnsWhole = (kind: PlacedKind | string): kind is WholeKind => isWhole(kind) && kind !== 'quarry';
 /** How many squares a kind stands on. */
 export const wholeSize = (kind: WholeKind): number => SQUARES[kind].length;
 

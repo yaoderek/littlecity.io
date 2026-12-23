@@ -1868,29 +1868,27 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     pad: 0,
     frame: [18, 18, 22, 20, 4],
   },
-  // Stage 4, chapter 5 "The town works" (pieces owner): the working yards, recognised in an Empire's world only
-  // (src/rules/roles/work-yard.lib.ts inEmpire: a map wider than the island). No piece need stand for them, so
-  // the recipes are plain blocks; on Free build's 48 island the same blocks are a cottage.
+  // (Home 19, 19b) The block works, laid whole and bought with gold: pieces of their own (R-K06). Those of Stage 4 and Home 18,
+  // a cottage and its yard (R-K01, R-K02, R-K05), still work where they stand.
   {
     id: 'sawpit',
     group: 'empire',
     name: 'Sawpit',
-    how: 'Lay two squares of Path beside a small house at the edge of the woods, joined to no other path. While someone works there, its sawyers cut you a block every minute.',
+    how: 'Buy it on the Build bar and set it on two squares of level ground with three trees close by; R turns it. It saws you Blocks, and more of them in deep woods.',
     proof: { role: 'sawpit' },
     seed: 7303,
     build(b) {
-      b.house(17, 17, { floors: 1, w: 2, d: 2, color: 2 });
-      b.path(19, 17, 20, 17);
-      b.put('tree', 22, 15).put('tree', 22, 18).put('tree', 20, 20).put('tree', 23, 17);
+      whole(b, 'sawpit', 18, 17, 1);
+      b.put('tree', 16, 15).put('tree', 18, 15).put('tree', 20, 15).put('tree', 21, 16);
     },
     view: FRONT,
-    frame: [17, 15, 23, 20, 3],
+    frame: [17, 16, 20, 18, 3],
   },
   {
     id: 'quarry',
     group: 'empire',
     name: 'Quarry',
-    how: 'Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path. While someone works there, its quarrymen cut you a block every minute.',
+    how: 'Buy it on the Build bar and set it on two squares of level ground at the foot of a rock face two levels high. It cuts you Blocks, and more of them under a higher face.',
     proof: { role: 'quarry' },
     seed: 7304,
     ground: (t) => {
@@ -1898,14 +1896,11 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
       t.rect(4, 4, 43, 15, 3);
     },
     build(b) {
-      b.house(17, 17, { floors: 1, w: 2, d: 1, color: 5 });
-      b.path(19, 16, 19, 17);
+      whole(b, 'quarry', 18, 17, 0);
     },
     view: FRONT,
-    frame: [16, 14, 21, 18, 4],
+    frame: [17, 15, 20, 18, 3],
   },
-  // (Home 19) Laid whole, bought with gold: pieces of their own (R-K06). Home 18's brickworks of a house, a yard and a tower
-  // (R-K05) still works where one stands.
   {
     id: 'brickworks',
     group: 'empire',

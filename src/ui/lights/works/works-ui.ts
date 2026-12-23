@@ -49,6 +49,9 @@ export function makesHtml(m: { gold: number; blocks: number }): string {
   return s && `${m.blocks > 0 ? BLOCK : COIN}<span>${s}</span>`;
 }
 
+/** (Home 19) How tall each works laid whole stands, square by square along it (its hover and its glow). */
+const TALL: Readonly<Record<WorkKind, readonly number[]>> = { brickworks: [1.95, 0.92], factory: [1.8, 1.8, 0.6], sawpit: [1.05, 1.05], quarry: [0.5, 1.5] };
+
 /** The ground a kind is best on; a Factory has none better than another (Home 19). */
 const goodLine = (kind: WorkKind): string | null => (kind === 'factory' ? null : lines.line(`blockworks.good-${kind}`));
 
@@ -57,7 +60,6 @@ const NO: Record<Exclude<NoWorks, 'rule'>, Parameters<typeof lines.line>[0]> = {
   room: 'blockworks.no-room',
   woods: 'blockworks.no-woods',
   rock: 'blockworks.no-rock',
-  'rock-by': 'blockworks.no-rock-by',
 };
 /** Why a works does not go here, in the player's words; null: the game's own reason (`refusal`). */
 export const noWorksLine = (no: NoWorks | null): string | null => (no && no !== 'rule' ? lines.line(NO[no]) : null);
@@ -129,11 +131,11 @@ export function createWorksUi(o: {
       if (!s) continue;
       const list: Box3[] = [];
       if (y.whole) {
-        // (Home 19: the furnace and its shed; the hall, and its low bay.)
+        // (Home 19: the furnace and its shed; the hall, and its low bay. 19b: the saw shed; the rail, and the cut face.)
         const { x, z, yaw } = y.at, dx = Math.sin(yaw), dz = Math.cos(yaw);
         for (const c of s.cells) {
           const along = Math.round((keyX(c) + 0.5 - x) * dx + (keyZ(c) + 0.5 - z) * dz);
-          const tall = y.kind === 'factory' ? (along === 2 ? 0.6 : 1.8) : along === 0 ? 1.95 : 0.92;
+          const tall = TALL[y.kind][along] ?? 0.92;
           list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + tall, z1: keyZ(c) + 1 });
         }
         boxes.set(y.key, list);

@@ -82,8 +82,8 @@ export function drawLog(b: MeshBuilder, x: number, y: number, z0: number, z1: nu
     b.at(compose(translation(x, y, z0), rotationX(Math.PI / 2)), () => b.lathe([[r, 0], [r * 0.97, z1 - z0]], { segments: 9 })),
   );
   b.with({ color: YARD.sawn, pattern: PATTERN.none, ink: 'log-ends' }, () => {
-    b.at(compose(translation(x, y, z0 - 0.004), rotationX(-Math.PI / 2)), () => b.lathe([[0, 0], [r, 0], [r, 0.004]], { segments: 9 }));
-    b.at(compose(translation(x, y, z1 + 0.004), rotationX(Math.PI / 2)), () => b.lathe([[0, 0], [r * 0.97, 0], [r * 0.97, 0.004]], { segments: 9 }));
+    b.at(compose(translation(x, y, z0 - 0.004), rotationX(-Math.PI / 2)), () => b.lathe([[r, 0], [r, 0.004], [0, 0.004]], { segments: 9 }));
+    b.at(compose(translation(x, y, z1 + 0.004), rotationX(Math.PI / 2)), () => b.lathe([[r * 0.97, 0], [r * 0.97, 0.004], [0, 0.004]], { segments: 9 }));
   });
 }
 
@@ -96,8 +96,8 @@ function trestle(b: MeshBuilder, z: number, top: number): void {
   b.box([-0.12, top - 0.04, z - 0.035], [0.12, top, z + 0.035]);
 }
 
-/** The saw shed: pit, trestles, log, the open shed over the far square, the spare saw, sawdust, the axe and stump. */
-export function drawSawShed(b: MeshBuilder, seed: number): void {
+/** The sawing itself: the pit, the sawdust, two trestles and the log across them with its kerf. */
+export function drawSawing(b: MeshBuilder, seed: number): void {
   // The pit: a dark floor between plank kerbs, the length of the log.
   b.with({ color: YARD.pit, pattern: PATTERN.dirt, ink: 'pit' }, () => b.quad([-0.12, 0.006, 1.02], [0.12, 0.006, 1.02], [0.12, 0.006, -0.22], [-0.12, 0.006, -0.22]));
   b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'kerb' }, () => {
@@ -119,6 +119,11 @@ export function drawSawShed(b: MeshBuilder, seed: number): void {
   // The kerf down the sawn stretch: a dark line on the log's top where the saw has been.
   b.with({ color: PALETTE.ink, pattern: PATTERN.none, ink: 'kerf' }, () => b.box([-0.004, SAW.logY + SAW.logR - 0.01, LOG.z0 + 0.02], [0.004, SAW.logY + SAW.logR + 0.002, LOG.cut0 + 0.02]));
 
+}
+
+/** The saw shed: pit, trestles, log, the open shed over the far square, the spare saw, sawdust, the axe and stump. */
+export function drawSawShed(b: MeshBuilder, seed: number): void {
+  drawSawing(b, seed);
   // The open shed over the far square: six posts, plates, tie beams and a shingled roof, gable ends open.
   const E = SAW.eave, R = SAW.ridge, hw = 0.36, z0 = 0.56, z1 = 1.42;
   b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'shed-frame' }, () => {

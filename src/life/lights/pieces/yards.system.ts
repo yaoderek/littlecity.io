@@ -25,7 +25,8 @@
 //
 // (Home 19) A Brickworks laid whole has its stoker, a Factory a hand at the belt and one at the wagon, always out there (no
 // door is seen). The Factory's flywheels turn, bricks ride its belt; at 2 its hoist goes to and fro over the bay. Both
-// smoke from every chimney they have. A broken one stands still, with nothing on it.
+// smoke from every chimney they have. A broken one stands still, with nothing on it. (19b) A Sawpit laid whole has its two
+// sawyers at the log and its planks under the shed, a Quarry its two quarrymen, as theirs have always been.
 //
 // Caps: crews drawn 6 (3 on a phone, none at the rough levels, where only the stock and the saw show).
 
@@ -39,7 +40,7 @@ import { LOG, LOGS, logsMesh, pickMesh, pitSawMesh, planksMesh, RACK, SAW, STACK
 import { bricksMesh, dryingShedMesh, ENGINE_TOP, gantryMesh, greatCraneMesh, kilnTop, sawCraneMesh, STACK_TALL, tallStackMesh, TREAD, treadWheelMesh, windEngineMesh, windWheelMesh } from '@/parts/lights/brick-yard';
 import {
   BELT, beltBrickMesh, brickworksMoreMesh, brickworksStackMesh, FACTORY_AT, FACTORY_TALL, FACTORY_TOPS, FACTORY_X, factoryTallMesh, FLYWHEEL, flywheelMesh, FURNACE_STACK, FURNACE_TOP,
-  HOIST, hoistBridgeMesh, hoistMesh, SHED_VENT, STOKE_AT,
+  HOIST, hoistBridgeMesh, hoistMesh, SAW_ENGINE, SAW_PLANKS, SAWING, sawnPlanksMesh, sawpitCraneMesh, sawpitDeckMesh, SHED_VENT, STOKE_AT,
 } from '@/parts/lights/whole-works';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { WINDY } from '@/style/animation';
@@ -50,7 +51,7 @@ import { Paths } from '../paths';
 import { capFor, MeshPool, rough } from '../view';
 import { Walker } from '../walker';
 import { Figure, restPose } from './figure';
-import { onMap, Stock, yardsOf, type YardPlace } from './yards';
+import { onMap, Stock, yardsOf, type YardFrame, type YardPlace } from './yards';
 
 /** Seconds of play between two readings of the rules' producers. */
 const READ_EVERY = 0.5;
@@ -115,15 +116,18 @@ const cutSeconds = (st: State, key: string): number => Math.max(8, 60 / Math.max
 /** Where the cut is along the log now (z in the shed's frame). */
 const cutZ = (progress: number): number => LOG.cut0 + (LOG.cut1 - LOG.cut0) * progress;
 
+/** (Home 19b) Where the sawing is: the yard's own line, or before the shed of a Sawpit laid whole. */
+const sawAt = (p: YardPlace): YardFrame => (p.whole ? { ...onMap(p.at, SAWING.x, 0.02, SAWING.z), yaw: p.at.yaw } : p.at);
+
 /** Each hand's place in the yard: where he stands, facing which way, and where he walks to before stepping up. */
 function spotOf(c: Crew, role: Role, progress: number): { at: { x: number; y: number; z: number }; heading: number; foot?: { x: number; y: number; z: number } } {
   const p = c.place;
   const z = cutZ(progress);
   switch (role) {
     case 'top':
-      return { at: onMap(p.at, 0, LOG_TOP, z + 0.14), heading: p.at.yaw + Math.PI, foot: onMap(p.at, 0.26, 0, z + 0.14) };
+      return { at: onMap(sawAt(p), 0, LOG_TOP, z + 0.14), heading: p.at.yaw + Math.PI, foot: onMap(sawAt(p), 0.26, 0, z + 0.14) };
     case 'pit':
-      return { at: onMap(p.at, 0, 0.006, z - 0.14), heading: p.at.yaw };
+      return { at: onMap(sawAt(p), 0, 0.006, z - 0.14), heading: p.at.yaw };
     case 'pick': {
       const f = p.face ?? p.at;
       return { at: onMap(f, -0.12, 0, -0.06), heading: f.yaw };
@@ -148,7 +152,7 @@ function crewOf(st: State, place: YardPlace, i: number): Crew {
     const tool = role === 'pick' ? pickMesh() : role === 'split' ? toolMesh('hammer') : role === 'stoke' && place.whole ? toolMesh('spade') : null;
     return { role, fig: new Figure(st.stage, seed, k, tool), walker: new Walker(st.stage, seed, k), phase: 'in', t: 0 };
   });
-  const carrier = place.kind === 'sawpit' ? { walker: new Walker(st.stage, st.seed + 104729 * (i + 1), 2), phase: 'in' as const, t: 20, trips: 0 } : null;
+  const carrier = place.kind === 'sawpit' && !place.whole ? { walker: new Walker(st.stage, st.seed + 104729 * (i + 1), 2), phase: 'in' as const, t: 20, trips: 0 } : null;
   return { place, door: null, hands, staffed: false, carrier, logs: 1 };
 }
 
@@ -429,21 +433,22 @@ function draw(st: State): void {
     const c = st.crews.get(place.key);
     const f = place.at;
     if (place.kind === 'sawpit') {
-      const rack = onMap(f, RACK.x, 0, 0);
-      st.pool.draw(`planks:${n}`, () => planksMesh(n), place3(rack, f.yaw));
-      const logs = c?.logs ?? 1;
+      const g = sawAt(place);
+      if (place.whole) st.pool.draw(`sawn-planks:${n}`, () => sawnPlanksMesh(n), place3(onMap(f, ...SAW_PLANKS), f.yaw));
+      else st.pool.draw(`planks:${n}`, () => planksMesh(n), place3(onMap(f, RACK.x, 0, 0), f.yaw));
+      const logs = place.whole ? 0 : (c?.logs ?? 1);
       if (logs > 0) st.pool.draw(`logs:${logs}`, () => logsMesh(logs), place3(onMap(f, LOGS.x, 0, 0), f.yaw));
       const sawing = !!c && c.hands.some((h) => h.phase === 'work' && h.role === 'top') && c.hands.some((h) => h.phase === 'work' && h.role === 'pit');
       if (sawing) {
         const z = cutZ(st.stock.progress(place.key, st.clock, cutSeconds(st, place.key)));
-        const s = onMap(f, 0, 0.2 + strokeOf(st.clock + f.x * 0.37), z);
+        const s = onMap(g, 0, 0.2 + strokeOf(st.clock + f.x * 0.37), z);
         st.pool.draw('pit-saw', pitSawMesh, place3(s, f.yaw));
       } else {
         // Leant against the near trestle, out of the way.
-        const s = onMap(f, 0.2, 0, -0.3);
+        const s = onMap(g, 0.2, 0, -0.3);
         st.pool.draw('pit-saw', pitSawMesh, compose(translation(s.x, s.y, s.z), rotationY(f.yaw), rotationX(-0.22)));
       }
-    } else if (place.whole) {
+    } else if (place.whole && place.kind !== 'quarry') {
       if (place.kind === 'factory' && st.works.get(place.key)?.on) drawFactoryWork(st, place);
     } else if (place.kind === 'brickworks') {
       st.pool.draw(`bricks:${n}`, () => bricksMesh(n), place3(onMap(f, -0.3, 0, 0.3), f.yaw));
@@ -487,7 +492,14 @@ function drawLevel(st: State, place: YardPlace): void {
     // To and fro over the bay, resting a moment at each end.
     const go = Math.max(-1, Math.min(1, Math.sin(t * 0.45 + f.x) * 1.5));
     put('factory-hoist-bridge', hoistBridgeMesh, FACTORY_X, HOIST.y, (HOIST.z0 + HOIST.z1) / 2 + (go * (HOIST.z1 - HOIST.z0 - 0.24)) / 2, 2);
-  } else if (place.whole) {
+  } else if (place.whole && place.kind === 'sawpit') {
+    const { x, z, yaw } = SAW_ENGINE;
+    put('sawpit-crane', sawpitCraneMesh, 0, 0, 0, 2);
+    if (w.level < 3) return;
+    put('sawpit-deck', sawpitDeckMesh, 0, 0, 0, 3);
+    put('wind-engine', windEngineMesh, x, 0.18, z, 3, 0, null, yaw);
+    put('wind-wheel', windWheelMesh, x - 0.19, ENGINE_TOP + 0.18, z, 3, t * 1.1, 'z', yaw);
+  } else if (place.whole && place.kind === 'brickworks') {
     put('brickworks-more', brickworksMoreMesh, 0, 0, 0, 2);
     if (w.level >= 3) put('brickworks-stack', brickworksStackMesh, 0, 0, 0, 3);
   } else if (place.kind === 'sawpit') {
@@ -528,6 +540,7 @@ function mouths(place: YardPlace, level: number): readonly (readonly [at: readon
     const tops = level >= 2 ? [...FACTORY_TOPS, FACTORY_TALL] : FACTORY_TOPS;
     return tops.map((p, i) => [[p[0] + FACTORY_X, p[1], p[2]], 4 + level, i === 2 ? 1.6 : 1.25] as const);
   }
+  if (place.kind !== 'brickworks') return [];
   return [[FURNACE_TOP, 3, 1.05], ...(level >= 2 ? [[SHED_VENT, 2, 0.75] as const] : []), ...(level >= 3 ? [[FURNACE_STACK, 5, 1.3] as const] : [])];
 }
 
