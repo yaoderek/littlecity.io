@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { Game } from '@/app/game';
+import { keyY } from '@/core/grid';
 import type { Edit, EditResult, World } from '@/core/world';
+import { randomEdit } from '@/scenario/edits';
+import { generateTerrain } from '@/terrain/terrain';
+import { layerEdits } from '@/world/over';
+import { applyEdit, canApply, emptyWorld } from '@/world/world';
 import type { Empire, SpecialPiece } from './api';
 import { editsToReach, lightsGame, LIGHTS_REFUSED, refusedByMist, type LightsRefusal } from './gate';
 
@@ -217,6 +222,34 @@ describe('undo and redo through the Empire', () => {
   test('editsToReach lists what is new or changed', () => {
     expect(editsToReach(world([1]), world([1, 2])).map((e) => e.type)).toEqual(['placeBlock']);
     expect(editsToReach(world([1, 2]), world([1]))).toEqual([]);
+  });
+
+  // (Platform 33) Told from what the edits between touched, or, that not known, from the two worlds whole: the same.
+  test('an undo and a redo, known by their edits, ask for what the whole worlds ask for', () => {
+    const island = generateTerrain(7);
+    layerEdits(true, 0);
+    try {
+      let w = emptyWorld(7), asked = 0;
+      const past: World[] = [w];
+      for (let i = 0; i < 400; i++) {
+        const e = randomEdit(w, island, 33, i);
+        if (!e || !canApply(w, island, e).ok) continue;
+        w = applyEdit(w, island, e);
+        past.push(w);
+        const to = past[Math.max(0, past.length - 1 - (i % 5))]!, bare = (x: World): World => ({ ...x });
+        for (const [a, b] of [[w, to], [to, w]] as const) {
+          const got = editsToReach(a, b), want = editsToReach(bare(a), bare(b));
+          const line = (es: readonly Edit[]): string[] => es.map((x) => JSON.stringify(x)).sort();
+          expect(line(got)).toEqual(line(want));
+          const ys = got.flatMap((x) => (x.type === 'placeBlock' ? [keyY(x.cell)] : []));
+          expect(ys).toEqual([...ys].sort((p, q) => p - q));
+          asked += got.length;
+        }
+      }
+      expect(asked).toBeGreaterThan(200);
+    } finally {
+      layerEdits(false);
+    }
   });
 });
 

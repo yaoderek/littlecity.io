@@ -11,6 +11,7 @@ import { keyX, keyY, keyZ } from '@/core/grid';
 import { isWhole } from '@/core/whole';
 import type { Edit, EditResult, World } from '@/core/world';
 import { MIST_REFUSAL } from '@/empire/light';
+import { deltaBetween } from '@/world/delta';
 import type { Empire, SpecialPiece } from './api';
 import { SPECIAL } from './words';
 
@@ -26,18 +27,23 @@ export type LightsRefusal = { why: 'blocks' } | { why: 'special'; piece: Special
  */
 export function editsToReach(now: World, to: World): Edit[] {
   const out: Edit[] = [];
-  // Lower cells first: a block's price can depend on the one under it.
-  const cells = [...to.blocks.keys()].sort((a, b) => keyY(a) - keyY(b));
+  // (Platform 33) What lies between the two is known (@/world/delta): an undo is a few cells, not 78,000 sorted for it.
+  const d = deltaBetween(now, to);
+  // Lower cells first: a block's price can depend on the one under it. (Of one level, in the order they were placed.)
+  const cells = d ? d.cells.filter((c) => to.blocks.has(c)).sort((a, b) => keyY(a) - keyY(b) || to.blocks.get(a)!.seq - to.blocks.get(b)!.seq) : [...to.blocks.keys()].sort((a, b) => keyY(a) - keyY(b));
   for (const cell of cells) {
     const b = to.blocks.get(cell)!;
     const was = now.blocks.get(cell);
     if (!was) out.push({ type: 'placeBlock', cell, kind: b.kind, color: isWhole(b.kind) ? b.color : 'auto', from: null });
     else if (was.kind !== b.kind) out.push({ type: 'setKind', cell, kind: b.kind });
   }
-  for (const [edge, kind] of to.edges) if (!now.edges.has(edge)) out.push({ type: 'placeEdge', edge, kind });
+  for (const edge of d ? d.edges : to.edges.keys()) {
+    const kind = to.edges.get(edge);
+    if (kind && !now.edges.has(edge)) out.push({ type: 'placeEdge', edge, kind });
+  }
   // (Slice 04e) Garden squares cost Blocks too (four for one: src/life/lights/home/bread/bread.rules.ts): an undo that
   // lays them back asks for them like any.
-  for (const [cell, floor] of to.floors) if (floor === 'garden' && now.floors.get(cell) !== 'garden') out.push({ type: 'placeFloor', cell, floor });
+  for (const cell of d ? d.cells : to.floors.keys()) if (to.floors.get(cell) === 'garden' && now.floors.get(cell) !== 'garden') out.push({ type: 'placeFloor', cell, floor: 'garden' });
   return out;
 }
 
