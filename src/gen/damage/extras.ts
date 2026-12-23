@@ -155,7 +155,7 @@ export function heap(b: MeshBuilder, col: Column, seed: number, color: readonly 
   if (left <= 0.02) return;
   const cx = col.x + 0.5, cz = col.z + 0.5;
   const rings = 3, segs = 9;
-  const R = 0.62;
+  const R = col.heapR;
   const pt = (i: number, j: number): Vec3 => {
     const r = (i / rings) * R * (i === 0 ? 0 : 0.85 + 0.3 * rand(seed, 'hr', i, j % segs));
     const a = ((j % segs) / segs) * Math.PI * 2 + rand(seed, 'ha', i) * 0.4;
