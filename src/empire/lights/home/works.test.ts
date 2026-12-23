@@ -197,6 +197,9 @@ describe('in a town', () => {
     expect(st.e.worksOffered()).not.toContain('factory');
     layWorks(st, lotFor(st, 'brickworks', st.fire.x, st.fire.z)!);
     expect(st.e.worksOffered()).toContain('factory');
+    // Whatever the bar shows has its price: an old town that has a Sawpit and never bought a Block, too (2026-12-22).
+    for (const w of st.e.worksOffered()) expect(st.e.specials().map((x) => x.piece)).toContain(w);
+    expect(st.e.worksOffered()).toContain('quarry');
     const offer = () => st.e.specials().find((s) => s.piece === 'factory')!;
     expect(offer()).toMatchObject({ price: SPECIAL.factory.price, held: 0 });
     const lot = lotFor(st, 'factory', st.fire.x, st.fire.z, { apart: 4 })!, bare = st.b.world, gold = st.e.gold, blocks = st.e.blocks;

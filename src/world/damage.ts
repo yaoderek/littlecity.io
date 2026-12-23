@@ -51,7 +51,8 @@ export const SOUND: Damage = Object.freeze({ stage: 0, cause: 'fire', mending: f
 const STAGE = 3;
 const BLAST = 4;
 const MENDING = 8;
-const SETTLING = 16;
+/** The bit of a ruin whose pieces are still in the air. */
+export const SETTLING = 16;
 const PROGRESS_SHIFT = 5;
 const PROGRESS = 31 << PROGRESS_SHIFT;
 /** Every bit a saved ruin may have (settling is never saved). */

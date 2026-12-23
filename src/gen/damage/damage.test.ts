@@ -79,7 +79,7 @@ describe('the same ruin, the same break', () => {
       verts.add(`${landedMesh.position[i]!.toFixed(2)},${landedMesh.position[i + 1]!.toFixed(2)},${landedMesh.position[i + 2]!.toFixed(2)}`);
     }
     let found = 0;
-    for (const ch of chunks) {
+    for (const ch of chunks.filter((c) => !c.gone)) {
       const m = restMatrix(ch);
       const v = ch.polys[0]!.v[0]!;
       const x = m[0]! * v[0]! + m[4]! * v[1]! + m[8]! * v[2]! + m[12]!;
@@ -87,7 +87,10 @@ describe('the same ruin, the same break', () => {
       const z = m[2]! * v[0]! + m[6]! * v[1]! + m[10]! * v[2]! + m[14]!;
       if (verts.has(`${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`)) found++;
     }
-    expect(found).toBe(chunks.length);
+    // (A piece with no room to lie on went to dust as it came down: only ever a few.)
+    const lie = chunks.filter((ch) => !ch.gone);
+    expect(lie.length).toBeGreaterThan(chunks.length * 0.85);
+    expect(found).toBe(lie.length);
   });
 });
 
