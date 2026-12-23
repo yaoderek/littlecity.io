@@ -4,6 +4,10 @@
 .lc-job {
   cursor: default;
 }
+/* (Sea 39) At the sea's helm the aim is the one mark: the cursor itself is not drawn, held or not yet held. */
+.lc-job.lc-job-aims {
+  cursor: none;
+}
 /* The way out: top left, as fly mode's Land. */
 .lc-job-leave {
   position: absolute;

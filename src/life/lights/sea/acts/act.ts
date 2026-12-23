@@ -25,6 +25,8 @@ export interface ActTarget {
   z: number;
   /** Columns from her within which it is offered. */
   reach: number;
+  /** (Sea 39) Offered from any distance too, while the player points at it (`offered`'s `far`). */
+  point?: boolean;
   /** The ring's radius on the water (columns). Left out: 1.5. */
   r?: number;
   /** A foe (a bandit sloop, a serpent): what the gun is offered on. */
@@ -118,9 +120,10 @@ export function fromHer(boat: { x: number; z: number; heading: number }, x: numb
 /**
  * Everything in reach of her now, the nearest first (a target two acts name is offered by the first of them), and
  * every foe the acts name, in reach of her or not (order 10: the helm's view keeps one that fires at her in sight).
+ * `far`: what is out of reach but may be pointed at from anywhere (Sea 39).
  */
-export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; foes: ActTarget[] } {
-  const offers: Offer[] = [];
+export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; far: Offer[]; foes: ActTarget[] } {
+  const offers: Offer[] = [], far: Offer[] = [];
   const foes: ActTarget[] = [];
   const seen = new Set<string>(), known = new Set<string>();
   for (const act of acts)
@@ -131,12 +134,15 @@ export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; f
       }
       if (seen.has(target.id)) continue;
       const d = fromHer(w.voyage.boat, target.x, target.z);
-      if (d > target.reach) continue;
+      if (d > target.reach) {
+        if (target.point) far.push({ act, target, d });
+        continue;
+      }
       seen.add(target.id);
       offers.push({ act, target, d });
     }
   offers.sort((a, b) => a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
-  return { offers, foes };
+  return { offers, far, foes };
 }
 
 /** Everything in reach of her now, the nearest first. */

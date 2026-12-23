@@ -152,6 +152,25 @@ describe('mooring and fleet command (Sea 35)', () => {
     expect(Math.hypot(view(w, 'cog-2').x - h.her.x, view(w, 'cog-2').z - h.her.z)).toBeLessThan(16);
   });
 
+  test('(Sea 39) pointed at from afar and told to join, moored at home or lying at sea, she comes however far she is', () => {
+    const w = fleetSea();
+    const at = { x: HOME.x + FLEET.join + 26, z: HOME.z };
+    w.f.lay(3, at.x + FLEET.join + 20, at.z, 0);
+    const h = helm(w, COG1, at.x, at.z, 270, 0);
+    w.run(3, h.tell);
+    expect(view(w, 'cog-2').lies).toBe('home');
+    expect(view(w, 'cog-3').lies).toBe('sea');
+    expect(w.f.loose(2)).toBe(true);
+    expect(w.f.loose(3)).toBe(true);
+    w.run(70, h.tell);
+    for (const k of ['cog-2', 'cog-3']) {
+      expect(view(w, k).lies, k).toBe('with');
+      expect(Math.hypot(view(w, k).x - at.x, view(w, k).z - at.z), k).toBeLessThan(16);
+    }
+    // With her already: nothing to do.
+    expect(w.f.loose(2)).toBe(false);
+  });
+
   test('taking the helm of a moored ship unmoors her; moored at home she reads "home"', () => {
     const w = fleetSea();
     w.f.tie(2, HOME.x + 2, HOME.z + 1, 0);

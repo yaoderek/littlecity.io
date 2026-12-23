@@ -149,7 +149,15 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
     const terms = [cost, paysOfRow(r.pays, !!cost)].filter((x): x is HTMLElement => !!x);
     return el(
       'button',
-      { class: `lc-logbook-row${r.done ? ' lc-logbook-done' : ''}`, attrs: { type: 'button', 'data-todo': r.id, 'data-rank': String(rank), ...(r.done ? { 'data-done': '' } : {}) }, on: { click: () => (r.done ? undefined : o.show?.(r.steps, r.id)) } },
+      { class: `lc-logbook-row${r.done ? ' lc-logbook-done' : ''}`, attrs: { type: 'button', 'data-todo': r.id, 'data-rank': String(rank), ...(r.done ? { 'data-done': '' } : {}) }, on: {
+          click: () => (r.done ? undefined : o.show?.(r.steps, r.id)),
+          // Folded away, a ticked line is gone for good: the card hidden and shown again (the map, a card over it) would
+          // play its leaving from the start.
+          animationend: (e) => {
+            const row = e.currentTarget as HTMLElement;
+            if (r.done && e.target === row) row.style.display = 'none';
+          },
+        } },
       [
         el('span', { class: 'lc-logbook-pic', html: picture(r.picture), attrs: { 'aria-hidden': 'true' } }),
         el('span', { class: 'lc-logbook-words' }, [el('b', { text: r.text }), ...(terms.length ? [el('span', { class: 'lc-logbook-terms' }, terms)] : [])]),

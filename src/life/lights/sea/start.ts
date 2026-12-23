@@ -717,7 +717,30 @@ export function startSea(host: SeaHost): Sea {
   /** The ringed thing the player picked by a click, while it stays in reach. */
   let picked: string | null = null;
   let offers: Offer[] = [];
-  const ringedNow = (): Offer | null => ringed(offers, picked);
+  /** (Sea 39) The ship of hers under the aim now, near or far (`pointedAt`). */
+  let pointed: Offer | null = null;
+  const ringedNow = (): Offer | null => pointed ?? ringed(offers, picked);
+  /**
+   * (Sea 39) Of these, the one the view's middle points at: its ring within `POINT.near` pixels of it, or, with nothing
+   * else in reach of her, farther out along the way it looks (a ship far off stands over the middle in the picture).
+   */
+  const POINT = { near: 34, side: 60, over: 0.35, most: 130 } as const;
+  const pointedAt = (all: readonly Offer[], eye: EyePose, others: boolean): Offer | null => {
+    const [ax, ay] = aimPoint();
+    let best: Offer | null = null, least = Infinity;
+    for (const o of all) {
+      const p = eyeToScreen({ x: o.target.x, y: SEA_Y + 0.6, z: o.target.z }, eye);
+      if (!p || p[0] < 0 || p[0] > W() || p[1] < 0 || p[1] > H()) continue;
+      const box = ringBox(o, eye);
+      if (!box) continue;
+      const dx = Math.max(0, box[0] - ax, ax - box[2]), dy = Math.max(0, box[1] - ay, ay - box[3]);
+      const on = dx <= POINT.near && dy <= POINT.near;
+      if (!on && (others || show.fighting || dx > POINT.side || box[3] > ay)) continue;
+      const d = on ? hyp(dx, dy) * 0.1 : 10 + hyp(dx, dy * POINT.over);
+      if (d < least && d < POINT.most) [best, least] = [o, d];
+    }
+    return best;
+  };
   const doOffer = (o: Offer | null): boolean => {
     if (!o) return false;
     const can = o.act.can(actWorld, o.target);
@@ -1119,6 +1142,8 @@ export function startSea(host: SeaHost): Sea {
   layer.appendChild(aimSvg);
   /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. */
   const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55 } as const;
+  /** (Sea 39) An aim this many times past her guns' reach is a look, not a shot. */
+  const LOOKS_FAR = 1.5;
   /** The reticle's clock (seconds), the ticks filled last frame, when the newest filled and when it was last loaded. */
   const reticle = { t: 0, filled: -1, freshAt: -9, readyAt: -9 };
   // (Fighting 17) The helm's crosshair: where the mouse aims (the circle follows it, held inside her reach).
@@ -1183,6 +1208,8 @@ export function startSea(host: SeaHost): Sea {
     const b = voyage.boat;
     const reach = g.reach(voyage.craft as Parameters<Gun['reach']>[0]);
     const atReach = hyp(want.x - b.x, want.z - b.z) > reach + 1e-3;
+    // (Sea 39) Looking far out past her guns: the crosshair alone, on what she points at (one mark, never two apart).
+    if (!touch && hyp(want.x - b.x, want.z - b.z) > reach * LOOKS_FAR) return hide();
     // (From the circle's far side as the eye looks, round clockwise as seen from above.)
     const far = Math.atan2(-Math.cos((eye.yaw * Math.PI) / 180), -Math.sin((eye.yaw * Math.PI) / 180));
     // (Laid up a wall, it is drawn at that height.)
@@ -1806,6 +1833,9 @@ export function startSea(host: SeaHost): Sea {
       // was untied as she was moored); sailing in to moor, nothing else is offered.
       const got = helming && voyage.helm ? offered(acts, actWorld) : null;
       offers = voyage.sailingIn ? [] : (got?.offers ?? []).filter((o) => o.act.name !== 'gun');
+      // (Sea 39) One of hers pointed at from afar is offered as if it were beside her, first of all.
+      pointed = got && helmEye && !voyage.sailingIn && !touch ? pointedAt([...got.far, ...offers.filter((o) => o.target.point)], helmEye, offers.length > 0) : null;
+      if (pointed && !offers.includes(pointed)) offers = [pointed, ...offers];
       if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
       const cur = ringedNow();
       // In a fight the view opens to take in the foe that wears the ring, and her (./fight-view.ts): laid over
@@ -1914,7 +1944,8 @@ export function startSea(host: SeaHost): Sea {
       }
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
-      hide(cross, !cc);
+      // (Sea 39) One mark for the aim: the gun's circle while it shows, the crosshair only without it.
+      hide(cross, !cc || aimDrawn !== null);
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
