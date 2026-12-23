@@ -189,9 +189,11 @@ function draw(st: State, dt: number): void {
   const k0 = zoomScale(1.8, 4.6) * (phoneSized() ? 1.3 : 1);
   // Before the gold count exists (chapter 1: the interface's count is hidden, and a hidden thing's place is
   // the screen's corner), gold flies to where the Blocks count is, never to a corner (art-1 fix 3).
-  const blocksTo = shown(blocksTargetNow());
-  const coinTo = shown(coinTargetNow()) ?? blocksTo;
-  const logbookTo = shown(logbookTargetNow()) ?? coinTo;
+  // (Asked for only while something is on its way: where they are on the page is the page's to work out.)
+  const going = st.flying.some((f) => f.age + dt >= RISE);
+  const blocksTo = going ? shown(blocksTargetNow()) : null;
+  const coinTo = going ? (shown(coinTargetNow()) ?? blocksTo) : null;
+  const logbookTo = going ? (shown(logbookTargetNow()) ?? coinTo) : null;
   let kept = 0;
   let cards = 0;
   let stars = 0;

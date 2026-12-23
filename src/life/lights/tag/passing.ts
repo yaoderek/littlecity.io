@@ -8,6 +8,7 @@
 // waiting dropped), else takes its place. Nothing here remembers what was said once: that is each owner's.
 
 import type { LifeStage } from '@/life/api';
+import { sizeOf } from '../boxes';
 
 export interface PassLine {
   /** One line a key: the same key again while it shows replaces it. */
@@ -128,7 +129,7 @@ export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap =
         const k = Math.min(1, q.age / FADE, (q.life - q.age) / FADE);
         q.el.style.opacity = (k * 0.88).toFixed(2);
         q.el.style.bottom = `${Math.round(at)}px`;
-        at += (q.el.offsetHeight || 26) + gap;
+        at += (sizeOf(q.el).h || 26) + gap;
       }
       // A line waiting takes its turn once the one showing has had its time (stood in place on the next step).
       if (waiting.length && (lines.length < PASS_MOST || lines[0]!.age >= PASS_SEEN)) api.say(waiting.shift()!);

@@ -1,6 +1,6 @@
 // The page's boxes, asked for less often (./boxes.ts): the answer is the element's own, no older than it says.
 import { afterEach, expect, test, vi } from 'vitest';
-import { canvasBox, holds, standing, stillBox, under } from './boxes';
+import { canvasBox, holds, shows, sizeOf, standing, stillBox, under } from './boxes';
 
 const rect = (left: number): DOMRect => ({ left, top: 0, width: 10, height: 10, right: left + 10, bottom: 10, x: left, y: 0 }) as DOMRect;
 function thing(): { el: Element; at: number; asked: number } {
@@ -78,4 +78,64 @@ test("a finger's screen: the query's list is made once, and says what holds now"
   expect(made).toHaveBeenCalledTimes(1);
   vi.unstubAllGlobals();
   expect(holds('(pointer: coarse)')).toBe(false);
+});
+
+test('an element’s size: asked for once, then told by the browser, and what stands by it hears in time', () => {
+  let asked = 0, w = 40, tell: (list: { target: unknown }[]) => void = () => {};
+  const watched = new Set<unknown>();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(fn: typeof tell) {
+      tell = fn;
+    }
+    observe = (el: unknown): void => void watched.add(el);
+    unobserve = (el: unknown): void => void watched.delete(el);
+  });
+  const el = { get offsetWidth() { return asked++, w; }, get offsetHeight() { return w / 2; }, isConnected: true };
+  const it = el as unknown as HTMLElement;
+  let placed = 0;
+  for (let k = 0; k < 60; k++) expect(sizeOf(it, () => placed++).w).toBe(40);
+  expect(asked).toBe(1);
+  w = 60;
+  tell([{ target: el }]);
+  expect(placed).toBe(1);
+  expect(sizeOf(it)).toMatchObject({ w: 60, h: 30 });
+  // Hidden: told so; shown again, it is asked for there and then.
+  w = 0;
+  tell([{ target: el }]);
+  expect(placed).toBe(1);
+  w = 80;
+  expect(sizeOf(it).w).toBe(80);
+  // Gone from the page: let go of.
+  el.isConnected = false;
+  tell([{ target: el }]);
+  expect(watched.size).toBe(0);
+  vi.unstubAllGlobals();
+});
+
+test('whether an element shows: every frame while it may be fading, ten times a second after, at once when it changes', () => {
+  let asked = 0, opacity = 0, hidden = false;
+  vi.stubGlobal('getComputedStyle', () => (asked++, { opacity: String(opacity) }));
+  const el = { className: 'a', closest: () => (hidden ? {} : null), getClientRects: () => [1] };
+  const it = el as unknown as HTMLElement;
+  expect(shows(it)).toBe(false);
+  opacity = 0.5;
+  now += 16;
+  expect(shows(it)).toBe(true);
+  for (let k = 0; k < 60; k++, now += 16) shows(it);
+  const before = asked;
+  for (let k = 0; k < 60; k++, now += 16) expect(shows(it)).toBe(true);
+  expect(asked - before).toBeLessThan(12);
+  // Its class changes: seen in the same frame.
+  opacity = 0;
+  el.className = 'b';
+  expect(shows(it)).toBe(false);
+  // Hidden: no style asked for; shown again: asked for at once.
+  hidden = true;
+  const then = asked;
+  expect(shows(it)).toBe(false);
+  expect(asked).toBe(then);
+  hidden = false;
+  opacity = 1;
+  expect(shows(it)).toBe(true);
+  vi.unstubAllGlobals();
 });

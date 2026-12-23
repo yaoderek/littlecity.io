@@ -28,7 +28,9 @@
 //   own folder, kept from run to run, as a player who was here before has it. --start: how the page opened too: its marks, its slow frames, what it drew first.
 //   --stalls ms: for every longer gap between frames, what each thread of Chrome's was at.
 //   --heap: what was made and thrown away, by who made it (it slows the page: not with timings). --page: what the browser itself does for the
-//   page, by kind. --free: no clock, each
+//   page, by kind. --layouts [n]: which lines of the game make the page be laid out (or its styles worked out) in the
+//   middle of a frame, by asking for a size or a place after something was written: with a build not made small
+//   (vite build --minify false). --free: no clock, each
 //   frame as soon as the last is done: how many a second there would be on a faster screen.)
 
 import { execFileSync, spawn } from 'node:child_process';
@@ -673,6 +675,8 @@ const SESSIONS = {
 };
 
 const PAGE = new Set(['UpdateLayoutTree', 'Layout', 'PrePaint', 'Paint', 'Layerize', 'Commit', 'HitTest', 'IntersectionObserverController::computeIntersections', 'MinorGC', 'MajorGC', 'V8.GC_MC_INCREMENTAL', 'FunctionCall', 'FireAnimationFrame', 'EventDispatch', 'TimerFire', 'RunTask', 'UpdateLayerTree', 'CompositeLayers', 'HandlePostMessage', 'GPUTask', 'RasterTask', 'ImageDecodeTask']);
+/** What only holds another event of the trace. */
+const WRAPS = /^(ThreadController active|WorkerThread active|ThreadControllerImpl::RunTask|ProxyMain|WebFrameWidgetImpl|Blink\.Animate|PageAnimator|FrameRequestCallback|AsyncTask Run|v8\.callFunction|TimerBase::run|ScopedBlockingCall|TimerFire|HandlePostMessage)/;
 /** (--stalls) For every gap between two animation frames over `most` ms: what each thread of Chrome's was at, the longest first. */
 function stalls(beats, long, names, most) {
   beats.sort((a, b) => a[0] - b[0]);
@@ -683,13 +687,13 @@ function stalls(beats, long, names, most) {
     const by = new Map();
     for (const ev of long) {
       const in_ = Math.min(to, ev.ts + ev.dur) - Math.max(from, ev.ts);
-      if (in_ < 3000) continue;
+      if (in_ < 700 || WRAPS.test(ev.name)) continue;
       const t = `${ev.pid}:${ev.tid}`, what = `${ev.name}${ev.args?.src_func ? ` ${ev.args.src_func}` : ''}`;
       if (!by.has(t)) by.set(t, new Map());
       const m = by.get(t), at = `${what} ${(in_ / 1000).toFixed(0)} from ${((ev.ts - from) / 1000).toFixed(0)}`;
       m.set(at, in_);
     }
-    out.push({ at: (from - beats[0][0]) / 1e6, ms: (to - from) / 1000, who: [...by].map(([t, m]) => `${t === who ? 'THE PAGE' : `${names.get(Number(t.split(':')[0])) ?? ''} ${names.get(t) ?? t}`}: ${[...m].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k]) => k).join(', ')}`) });
+    out.push({ at: (from - beats[0][0]) / 1e6, ms: (to - from) / 1000, who: [...by].map(([t, m]) => `${t === who ? 'THE PAGE' : `${names.get(Number(t.split(':')[0])) ?? ''} ${names.get(t) ?? t}`}: ${[...m].sort((a, b) => b[1] - a[1]).slice(0, t === who ? 24 : 5).map(([k]) => k).join(', ')}`) });
   }
   // (And the page's garbage collections, those that held it up: a small one is MinorGC, a full one's end MajorGC.)
   const page = beats[0]?.[1];
@@ -699,13 +703,13 @@ function stalls(beats, long, names, most) {
 }
 /** Chrome's own account of every input (its making to its picture on the glass) and of every frame, from its trace. */
 async function startTrace(cdp) {
-  const live = new Map(), inputs = [], frames = {}, page = {}, long = [], beats = [], names = new Map();
+  const live = new Map(), inputs = [], frames = {}, page = {}, long = [], beats = [], names = new Map(), forced = new Map(), turns = [];
   const take = (e) => {
     for (const ev of e.value) {
       if (flags.stalls) {
         if (ev.name === 'FireAnimationFrame') beats.push([ev.ts, `${ev.pid}:${ev.tid}`]);
         else if (ev.ph === 'M' && (ev.name === 'thread_name' || ev.name === 'process_name')) names.set(ev.name === 'thread_name' ? `${ev.pid}:${ev.tid}` : ev.pid, ev.args.name);
-        if (ev.ph === 'X' && ev.dur > 3000) long.push(ev);
+        if (ev.ph === 'X' && ev.dur > (/^(V8|v8)/.test(ev.name) ? 700 : 3000)) long.push(ev);
       }
       // (--page: what the browser itself does for the page, which no script's time holds.)
       if (ev.ph === 'X' && PAGE.has(ev.name)) {
@@ -713,6 +717,17 @@ async function startTrace(cdp) {
         p[0]++;
         p[1] += (ev.dur ?? 0) / 1000;
         p[2] = Math.max(p[2], (ev.dur ?? 0) / 1000);
+      }
+      if (ev.ph === 'X' && ev.name === 'FireAnimationFrame' && ev.tdur !== undefined) turns.push([ev.ts, ev.dur / 1000, ev.tdur / 1000]);
+      if (flags.layouts && ev.ph === 'X' && (ev.name === 'Layout' || ev.name === 'UpdateLayoutTree')) {
+        const stack = ev.args?.beginData?.stackTrace ?? [];
+        if (stack.length) {
+          const at = stack.slice(0, 3).map((c) => `${c.functionName || '(anon)'} ${String(c.url).split('/').at(-1)}:${c.lineNumber}`).join(' < ');
+          const f = forced.get(at) ?? forced.set(at, [0, 0, 0]).get(at);
+          f[0]++;
+          f[1] += (ev.dur ?? 0) / 1000;
+          f[2] = Math.max(f[2], (ev.dur ?? 0) / 1000);
+        }
       }
       if (ev.name === 'EventLatency') {
         const id = `${ev.pid}:${ev.id ?? ev.id2?.local ?? ev.id2?.global}`;
@@ -730,13 +745,13 @@ async function startTrace(cdp) {
     }
   };
   cdp.on('Tracing.dataCollected', take);
-  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['input', 'cc', 'benchmark', 'latency', ...(flags.page ? ['devtools.timeline'] : []), ...(flags.stalls ? ['devtools.timeline', 'toplevel', 'gpu', 'viz', 'v8', 'blink', 'base', 'disabled-by-default-v8.gc'] : [])], excludedCategories: ['*'], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
+  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['input', 'cc', 'benchmark', 'latency', ...(flags.page ? ['devtools.timeline'] : []), ...(flags.layouts ? ['devtools.timeline', 'disabled-by-default-devtools.timeline.stack'] : []), ...(flags.stalls ? ['devtools.timeline', 'toplevel', 'gpu', 'viz', 'v8', 'blink', 'base', 'disabled-by-default-v8.gc', 'disabled-by-default-v8.compile', 'disabled-by-default-v8.stack_trace'] : [])], excludedCategories: ['*'], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
   return async () => {
     const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
     await cdp.send('Tracing.end');
     await done;
     cdp.off('Tracing.dataCollected', take);
-    return { inputs, frames, page, stalls: flags.stalls ? stalls(beats, long, names, Number(flags.stalls) || 30) : [] };
+    return { inputs, frames, page, forced, turns, stalls: flags.stalls ? stalls(beats, long, names, Number(flags.stalls) || 30) : [] };
   };
 }
 
@@ -825,6 +840,17 @@ for (const name of wanted) {
     }
     for (const g of trace.stalls) console.log(`  a gap of ${g.ms.toFixed(0)} ms at ${g.at.toFixed(1)} s\n      ${g.who.join('\n      ')}`);
     if (flags.page) console.log(`  the browser's own work for the page, a frame: ${Object.entries(trace.page).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, ms, most]]) => `${k} ${(ms / got.frames.length).toFixed(3)} ms (${(n / got.frames.length).toFixed(2)}, worst ${most.toFixed(1)})`).join(', ')}`);
+    // (--page: a frame's script by the clock, and by the processor's own count of this thread: what lies between, it stood
+    // waiting, for another thread or because the Mac had given its place to something else.)
+    if (trace.turns.length) {
+      const off = trace.turns.map(([, d, c]) => d - c), long = trace.turns.filter(([, d]) => d > 14).sort((a, b) => b[1] - a[1]);
+      console.log(`  a frame's script stood still: ${spread(off)} ms, ${f1(off.reduce((a, b) => a + b, 0) / off.length)} on average; of the ${long.length} over 14 ms, ${long.filter(([, , c]) => c < 14).length} were under it by the processor's count; the longest (clock/processor) ${long.slice(0, 12).map(([, d, c]) => `${d.toFixed(0)}/${c.toFixed(0)}`).join(' ')}`);
+    }
+    if (flags.layouts) {
+      const all = [...trace.forced].sort((a, b) => b[1][1] - a[1][1]);
+      console.log(`  laid out in the middle of a frame: ${all.reduce((a, [, f]) => a + f[0], 0)} times in ${got.frames.length} frames, ${f1(all.reduce((a, [, f]) => a + f[1], 0))} ms in all`);
+      for (const [at, [n, ms, most]] of all.slice(0, Number(flags.layouts) || 20)) console.log(`    ${f1(ms).padStart(7)} ms ${String(n).padStart(5)} times, worst ${f1(most).padStart(4)}  ${at}`);
+    }
     if (flags.heap) thrown((await cdp.send('HeapProfiler.stopSampling')).profile, got.frames.length);
     if (flags.shots) {
       fs.mkdirSync(path.resolve(String(flags.shots)), { recursive: true });

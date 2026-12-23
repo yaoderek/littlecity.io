@@ -11,6 +11,7 @@ import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
 import { labelsOn, type TownLabel } from '@/life/lights/discovery.system';
 import { shapeOfEntry } from '@/life/lights/home/first-shape/first-shape.rules';
+import { sizeOf } from '@/life/lights/boxes';
 import { el } from '../dom';
 import { entryOf } from './words';
 import './recipes.css';
@@ -53,9 +54,9 @@ export function createDiscoveryNames(
     const [x] = worldToScreen([l.x, l.y, l.z]);
     let low = -Infinity;
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) low = Math.max(low, worldToScreen([l.x + sx * l.rx, l.y, l.z + sz * l.rz])[1]);
-    const w = node.offsetWidth, h = node.offsetHeight;
-    const W = layer.clientWidth || window.innerWidth;
-    const H = layer.clientHeight || window.innerHeight;
+    const { w, h } = sizeOf(node), room = sizeOf(layer);
+    const W = room.w || window.innerWidth;
+    const H = room.h || window.innerHeight;
     const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8));
     let top = Math.min(Math.max(8, low + 4), Math.max(8, H - h - 8));
     // Two names never lie on each other (Home 05c: two Discoveries side by side): the later is written a line lower.

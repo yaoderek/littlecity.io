@@ -1,3 +1,4 @@
+/* global performance, requestAnimationFrame */
 // The Free game and the Empire (a new one, a kept town, at the helm) started once each through the dev server: any page error is told. node tools/starts.mjs [port]
 import { spawn } from 'node:child_process'; import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs'; import { ROOT } from './lib/vite.mjs';

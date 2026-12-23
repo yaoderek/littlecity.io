@@ -19,6 +19,7 @@ import { eyeToScreen } from '@/life/lights/sea/eye';
 import { edgeOf, FIGHT } from '@/life/lights/sea/fight-view';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView, mapK } from '@/life/lights/view';
+import { canvasBox, stillBox } from '../../boxes';
 import duel from '../duel/duel.rules';
 import { isWonderGun, WGUN } from '../wonder-guns/wonder-guns.rules';
 import { isNavy, NAVY } from '../foes/grey-navy/grey-navy.rules';
@@ -152,13 +153,18 @@ export default defineSystem<State>({
 
     // (2026-12-16) A pin or edge pointer never stands over the helm's bars and cards (the foe's health bar, hers, the
     // Missions), nor the helm's caption (Fighting 25: "Bombs! Sail out from under them"): it would cover their words.
-    const lr = layer.getBoundingClientRect();
-    const caption = theOne('[data-ui="job-show"]');
-    const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]'), ...(caption ? [caption] : [])]
-      .filter((c) => !c.hidden && c.offsetParent !== null)
-      .map((c) => c.getBoundingClientRect());
+    // (Platform 33) Looked for only when there is a pin or a pointer to place, and by the boxes kept (../../boxes.ts).
+    let looked: { lr: DOMRect; cards: DOMRect[] } | null = null;
+    const over = (): { lr: DOMRect; cards: DOMRect[] } => {
+      const caption = theOne('[data-ui="job-show"]');
+      const all = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]'), ...(caption ? [caption] : [])];
+      return { lr: canvasBox(layer), cards: all.filter((c) => !c.closest('[hidden]')).map(stillBox).filter((r) => r.width > 0) };
+    };
     // (It stands up from its point: `tall` the pixels under a card that it needs.)
-    const covered = (x: number, y: number, tall = 14): boolean => cards.some((r) => x >= r.left - lr.left - 14 && x <= r.right - lr.left + 14 && y >= r.top - lr.top - 24 && y <= r.bottom - lr.top + tall);
+    const covered = (x: number, y: number, tall = 14): boolean => {
+      const { lr, cards } = (looked ??= over());
+      return cards.some((r) => x >= r.left - lr.left - 14 && x <= r.right - lr.left + 14 && y >= r.top - lr.top - 24 && y <= r.bottom - lr.top + tall);
+    };
     const off: Pointer[] = [];
     for (const p of pinned) {
       let pin = st.pins.get(p.id);

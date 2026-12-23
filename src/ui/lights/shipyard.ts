@@ -60,6 +60,7 @@ import './shipyard.css';
 import dockLines from './dock.lines';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
 import yardLines from './yard.lines';
+import { sizeOf } from '@/life/lights/boxes';
 
 /** What the shell hands the shipyard's card (src/app/main.ts, from src/life/lights/ships/start.ts). */
 export interface ShipyardSource {
@@ -666,8 +667,9 @@ export function createShipyardUi(o: {
     card.classList.toggle('lc-trade-card-beside', true);
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
     const off = 48;
-    const W = root.clientWidth || window.innerWidth;
-    const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
+    const W = sizeOf(root).w || window.innerWidth;
+    const stands = sizeOf(card, () => open && place());
+    const w = stands.w || 264, h = stands.h || 160;
     // Never over the tray, and at the helm clear of the Leave button and the hint line (./bounds.ts).
     const { ceiling, floor } = cardBandIn(root);
     let left: number, top: number;

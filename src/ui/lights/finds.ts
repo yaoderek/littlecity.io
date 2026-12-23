@@ -38,6 +38,7 @@ import { besideMark, labelChoice, publishLabels, RANK, type Box, type LabelAsk }
 import { soundAt } from '@/life/lights/sound/hooks';
 import { el, iconButton } from '../dom';
 import { MAP_MARK_EVENT } from '../nav';
+import { sizeOf } from '@/life/lights/boxes';
 import type { Empire } from './api';
 import '@/life/lights/sea/sea.css';
 import './finds.css';
@@ -228,8 +229,9 @@ export function createFindsUi(o: {
     const f = byId(w.id)!;
     const top = findTop(o.stage, f.id) ?? { x: f.x + 0.5, y: 1.5, z: f.z + 0.5 };
     let [x, y] = o.worldToScreen([top.x, top.y, top.z]);
-    const W = names.clientWidth || window.innerWidth, H = names.clientHeight || window.innerHeight;
-    const nw = w.node.offsetWidth || 110, nh = w.node.offsetHeight || 40;
+    const layer = sizeOf(names), stands = sizeOf(w.node);
+    const W = layer.w || window.innerWidth, H = layer.h || window.innerHeight;
+    const nw = stands.w || 110, nh = stands.h || 40;
     // Off the screen: on the screen's edge, on the line from the middle toward it; no leader.
     const m = 12, cx = W / 2, cy = H / 2;
     const off = !(x >= m && x <= W - m && y >= m && y <= H - m);

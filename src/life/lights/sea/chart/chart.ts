@@ -216,11 +216,15 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   const lettering = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--lc-font').trim() : '';
   const font = `600 ${touch ? 12 : NAME.px}px ${lettering || 'ui-rounded, system-ui, sans-serif'}`;
   const widths = new Map<string, number>();
+  // (Platform 33) The names are written on a canvas of their own that is never put on the page, and laid over the marks
+  // as a picture: writing on one that is on the page made the browser work out the page's styles first, every frame.
+  const words = document.createElement('canvas');
+  const wg = words.getContext('2d');
   const width = (name: string): number => {
     let w = widths.get(name);
-    if (w === undefined && g) {
-      g.font = font;
-      w = Math.ceil(g.measureText(name).width);
+    if (w === undefined && wg) {
+      wg.font = font;
+      w = Math.ceil(wg.measureText(name).width);
       widths.set(name, w);
     }
     return w ?? name.length * 6;
@@ -355,17 +359,25 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       dot(sx, sy, d.tone === 'gold' ? GOLD : d.tone === 'red' ? RED : INK, DOT);
     }
     // The names, upright, in the map's lettering (ink over a paper edge), small.
-    if (names.length > 0 && (!touch || big)) {
-      g.font = font;
-      g.textBaseline = 'middle';
-      g.lineJoin = 'round';
+    if (wg && names.length > 0 && (!touch || big)) {
+      if (words.width !== marks.width) words.width = words.height = marks.width;
+      wg.setTransform(1, 0, 0, 1, 0, 0);
+      wg.clearRect(0, 0, words.width, words.height);
+      wg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      wg.font = font;
+      wg.textBaseline = 'middle';
+      wg.lineJoin = 'round';
+      wg.lineWidth = NAME.edge;
+      wg.strokeStyle = PAPER;
+      wg.fillStyle = INK;
       for (const l of layChartNames(names, boxes, S, width)) {
-        g.lineWidth = NAME.edge;
-        g.strokeStyle = PAPER;
-        g.strokeText(l.name, l.at.x, l.at.y + l.at.h / 2);
-        g.fillStyle = INK;
-        g.fillText(l.name, l.at.x, l.at.y + l.at.h / 2);
+        wg.strokeText(l.name, l.at.x, l.at.y + l.at.h / 2);
+        wg.fillText(l.name, l.at.x, l.at.y + l.at.h / 2);
       }
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(words, 0, 0);
+      g.restore();
     }
     // Her boat in the middle, pointing her way.
     g.save();

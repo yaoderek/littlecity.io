@@ -82,6 +82,7 @@ import { rightTapAt } from './dock';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { discoveryName } from './names';
+import { canvasBox, shows } from '@/life/lights/boxes';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
@@ -337,7 +338,7 @@ export function createLightsUi(o: {
           leaveJob();
           guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [at.x, 1, at.z] });
         },
-        () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(showing).map((n) => n.getBoundingClientRect()),
+        () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(shows).map((n) => n.getBoundingClientRect()),
       )
     : null;
   const raidFrame = (map: boolean): void => {
@@ -391,7 +392,6 @@ export function createLightsUi(o: {
     return cell === null ? null : mendQuote(view.stage, cell);
   }) : null;
   // (Slice 01b) One thing on screen (ONE_THING): the first group that wants the screen shows, the rest wait.
-  const showing = (n: HTMLElement): boolean => !n.closest('[hidden]') && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0.05;
   const oneThing = (): void => {
     if (!root) return;
     const all: HTMLElement[] = [];
@@ -399,7 +399,7 @@ export function createLightsUi(o: {
     let taken = false;
     for (const g of ONE_THING) {
       let wants = false;
-      for (const n of all) if (!wants && n.matches(g.wants) && showing(n)) wants = true;
+      for (const n of all) if (!wants && n.matches(g.wants) && shows(n)) wants = true;
       for (const n of all) if (n.classList.contains('lc-waits') !== taken && n.matches(g.hide)) n.classList.toggle('lc-waits', taken);
       if (wants) taken = true;
     }
@@ -768,7 +768,7 @@ export function createLightsUi(o: {
     const cam = view?.getCamera?.();
     // (Lighthouses 10) At a helm taken from the map ("Sail there", "Travel here") the eye is hers, whatever the zoom behind it.
     if (!cam || view?.getEyeCamera?.()) return false;
-    const r = view?.canvas?.getBoundingClientRect();
+    const r = view?.canvas && canvasBox(view.canvas);
     const aspect = r && r.height > 0 ? r.width / r.height : window.innerWidth / Math.max(1, window.innerHeight);
     return cam.zoom < Math.max(MAP_ZOOM, flatStart(aspect));
   };
@@ -923,7 +923,7 @@ export function createLightsUi(o: {
       // The opening (design 4, chapter 1): a House in hand, the goal where the count will be.
       if (o.host.opening) t0.select('house');
       const onCanvas = (p: readonly [number, number]): [number, number] => {
-        const c = canvas.getBoundingClientRect();
+        const c = canvasBox(canvas);
         return [p[0] - c.left, p[1] - c.top];
       };
       let almanacButton: HTMLElement | null = null;

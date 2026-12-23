@@ -104,8 +104,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let jobEye: EyePose | null = null;
   let ending: JobId | null = null;
   const builderEye = (from: CameraPose) => (fov: number): EyePose => {
-    const r = view.canvas.getBoundingClientRect();
-    return eyeMatchingOrbit(from, fov, Math.max(1, r.width || window.innerWidth), Math.max(1, r.height || window.innerHeight));
+    // (The size the view was given: kept, where asking for its box laid the page out at every frame of a glide.)
+    return eyeMatchingOrbit(from, fov, Math.max(1, view.canvas.clientWidth || window.innerWidth), Math.max(1, view.canvas.clientHeight || window.innerHeight));
   };
   /** What a running job has earned so far, and since when (performance.now), for analytics. */
   let played = { since: 0, gold: 0, blocks: 0 };

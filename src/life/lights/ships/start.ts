@@ -458,7 +458,7 @@ export function startShips(host: ShipsHost): Ships {
       const ok = pts.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
       if (!ok.length) return null;
       const r = canvasBox(view.canvas);
-      const host0 = host.parent.getBoundingClientRect();
+      const host0 = canvasBox(host.parent);
       const dx = r.left - host0.left, dy = r.top - host0.top;
       return { x0: Math.min(...ok.map((p) => p[0])) + dx, y0: Math.min(...ok.map((p) => p[1])) + dy, x1: Math.max(...ok.map((p) => p[0])) + dx, y1: Math.max(...ok.map((p) => p[1])) + dy };
     },

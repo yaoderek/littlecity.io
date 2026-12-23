@@ -26,6 +26,7 @@ import type { Vec3 } from '@/core/mat4';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { cardBandIn } from './bounds';
+import { sizeOf } from '@/life/lights/boxes';
 import type { Deal, Empire, Town, TownState } from './api';
 import { bannerPicture, goodPicture } from './goods';
 import { dealButton, dealLine, goodName, pipsOf, stanceWord, traderWhen } from './words';
@@ -274,8 +275,8 @@ export function createTownsUi(o: {
       // (Neighbours 04) At the side away from her, still: her side of the screen is taken once, when it opens.
       herX ??= x;
       const { ceiling, floor } = cardBandIn(root);
-      const W = root.clientWidth || window.innerWidth;
-      const at = traderCardAt(herX, W, card.offsetWidth || 264, card.offsetHeight || 160, ceiling, floor);
+      const W = sizeOf(root).w || window.innerWidth, stands = sizeOf(card, () => open && place());
+      const at = traderCardAt(herX, W, stands.w || 264, stands.h || 160, ceiling, floor);
       if (!at) {
         card.classList.remove('lc-trade-card-beside');
         card.style.transform = '';
@@ -288,8 +289,8 @@ export function createTownsUi(o: {
     const town = townOf(open!);
     // (On the map the town's name is written to the right of its mark: clear of that too.)
     const off = town ? Math.max(onMap ? 96 : 28, onScreen(town.x, town.z, 12).r + 8) : 56;
-    const W = root.clientWidth || window.innerWidth;
-    const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
+    const W = sizeOf(root).w || window.innerWidth, stands = sizeOf(card, () => open && place());
+    const w = stands.w || 264, h = stands.h || 160;
     // Beside it on the right, or on its left when the right has no room.
     // Never over the tray, and at the helm clear of the Leave button and the hint line (./bounds.ts).
     const { ceiling, floor } = cardBandIn(root);

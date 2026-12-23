@@ -54,7 +54,7 @@ import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { canvasBox } from '@/life/lights/boxes';
+import { canvasBox, sizeOf } from '@/life/lights/boxes';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
@@ -1748,7 +1748,7 @@ export function startSea(host: SeaHost): Sea {
         if (gunAt && !away) {
           const at = { x: gunAt.x, y: gunAt.y + 0.5, z: gunAt.z };
           const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
-          stood.push({ tag: { el: gunEl, key: 'gun' }, at, sx, sy, wide: gunEl.offsetWidth || 120, tall: gunEl.offsetHeight || 26 });
+          stood.push({ tag: { el: gunEl, key: 'gun' }, at, sx, sy, wide: sizeOf(gunEl).w || 120, tall: sizeOf(gunEl).h || 26 });
         } else hide(gunEl, true);
       }
       if (gunEl && (gunEl.hidden || gunEl.dataset.stand !== 'pier')) drawnSpot.delete(gunEl);
@@ -1919,7 +1919,7 @@ export function startSea(host: SeaHost): Sea {
             void wordB.el.offsetWidth;
             wordB.el.classList.add('lc-act-in');
           }
-          const half = wordB.el.offsetWidth / 2 + 8;
+          const half = sizeOf(wordB.el).w / 2 + 8;
           wordB.el.style.transform = `translate(${Math.round(Math.max(half, Math.min(W() - half, sp[0])))}px, ${Math.round(Math.max(96, sp[1]))}px)`;
         } else hide(wordB.el, true);
       } else {
@@ -1950,7 +1950,7 @@ export function startSea(host: SeaHost): Sea {
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
       if (passing.shown().length) passing.clear((key) => hushed(view.stage, key));
-      passing.step(dt, passBottom() + (keysUp ? keysLine.offsetHeight + 8 : 0) + (frameHint && !frameHint.hidden ? frameHint.offsetHeight + 8 : 0));
+      passing.step(dt, passBottom() + (keysUp ? sizeOf(keysLine).h + 8 : 0) + (frameHint && !frameHint.hidden ? sizeOf(frameHint).h + 8 : 0));
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;

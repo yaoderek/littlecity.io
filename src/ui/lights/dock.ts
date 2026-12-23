@@ -65,6 +65,7 @@ import { touchLook } from './phone/look';
 import { routeRow, routeRows, routesKey, trades, type RoutesFrom } from './works/routes-tab';
 import routeLines from './works/route.lines';
 import yardLines from './yard.lines';
+import { sizeOf } from '@/life/lights/boxes';
 import { herName, shipName, shipPicture } from './shipyard';
 import './shipyard.css';
 import './dock.css';
@@ -326,8 +327,8 @@ export function createDockUi(o: {
     const p = o.source.shipTop(saying.ship);
     if (!p) return void (saying.node.style.visibility = 'hidden');
     const [x, y] = o.worldToScreen([p.x, p.y, p.z]);
-    const W = root.clientWidth || window.innerWidth;
-    const w = saying.node.offsetWidth, h = saying.node.offsetHeight;
+    const W = sizeOf(root).w || window.innerWidth;
+    const { w, h } = sizeOf(saying.node);
     // (Over her masthead, clear of the "Take the helm" tag there.)
     const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8)), top = Math.max(8, y - h - 46);
     saying.node.style.visibility = '';
@@ -812,13 +813,15 @@ export function createDockUi(o: {
     let [x, y] = o.worldToScreen([p.x, p.y, p.z]);
     // (Clear of the tag over her masthead: a little further off than the yard's card.)
     let off = 76;
-    const W = root.clientWidth || window.innerWidth;
-    const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
+    const W = sizeOf(root).w || window.innerWidth;
+    const stands = sizeOf(card, () => stoodH && place());
+    // (As it opens, asked for there and then: that height is kept while it is open.)
+    const w = stands.w || 264, h = (stoodH ? stands.h : card.offsetHeight) || 160, inside = stoodH ? sizeOf(body).h : body.offsetHeight;
     if (!stoodH) stoodH = h;
     const { ceiling, floor } = cardBandIn(root);
     // Its top is the same on every tab: from its height as it was opened, with room under it for the tallest tab
     // (the body's most, ./dock.css `.lc-dock-card .lc-lights-card-body`).
-    const most = Math.max(h, h - body.offsetHeight + Math.min(440, window.innerHeight - 200));
+    const most = Math.max(h, h - inside + Math.min(440, window.innerHeight - 200));
     const topAt = (mid: number): number => Math.max(ceiling, Math.min(mid - stoodH / 2, floor - most));
     // (Slice 05b) On her card it stands clear of her whole: her masthead down to the water and as wide as she stands
     // tall, so her upgrade's moment is seen. Beside her on the side the point it was opened from is.
@@ -908,8 +911,9 @@ export function createDockUi(o: {
     if (!p) return void (setHidden(hoverEl, true));
     const [mx, my] = o.worldToScreen([p.x, p.y, p.z]);
     const [, wy] = o.worldToScreen([p.x, SEA_Y, p.z]);
-    const W = root.clientWidth || window.innerWidth;
-    const w = hoverEl.offsetWidth || 190, h = hoverEl.offsetHeight || 150;
+    const W = sizeOf(root).w || window.innerWidth;
+    const stands = sizeOf(hoverEl, () => hovering !== null && placeHover(hovering));
+    const w = stands.w || 190, h = stands.h || 150;
     const { ceiling, floor } = cardBandIn(root);
     const half = Math.max(36, (wy - my) * 0.9);
     let left = mx + half + 14;
