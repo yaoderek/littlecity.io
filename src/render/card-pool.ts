@@ -5,12 +5,20 @@
 // entry lies from now on: the card copies what it has to there, once, however many of them there were in the frame.
 //
 // If the card loses its context the vertices are gone: the view makes them again from the town (index.ts, on
-// 'webglcontextrestored'). What cannot be made again there (the movers, life's own meshes) stays in a VertexPool.
+// 'webglcontextrestored'). What cannot be made again there (the movers, life's own meshes, and what stands about) is
+// `kept`: packed, once for every ship, person or tree made from the same mesh, and sent from there again.
 
 import type { MeshData } from '@/gen/mesh';
 import { boundsOf, MIN_CAPACITY, packRange, VertexPool, type Packed, type PoolEntry, type Span } from './pool';
 
+/** Vertices from which a pool is a big one (13 MB on the card). */
+const BIG = 500_000;
+/** The packed vertices of a mesh that is kept, for as long as it is: many entries are made from one. */
+const packedOf = new WeakMap<MeshData, Packed>();
+
 export class CardPool extends VertexPool {
+  /** What each entry is made of (`keeps`), to be sent again after a lost context. */
+  private readonly kept: Map<PoolEntry, Packed> | null;
   /** Entries not on the card yet, with their vertices. */
   readonly waiting = new Map<PoolEntry, Packed>();
   /** Where the others lie on the card now (their `offset` once the next sync is done). */
@@ -22,10 +30,18 @@ export class CardPool extends VertexPool {
   /** The entries moved, or the room changed, since the last sync: the card's buffers may have to be made again. */
   moved = false;
 
+  constructor(keeps = false) {
+    super();
+    this.kept = keeps ? new Map() : null;
+  }
+
   override put(key: string, hash: number, mesh: MeshData, slot?: number): PoolEntry {
+    const had = this.kept ? packedOf.get(mesh) : undefined;
+    if (had) return this.putPacked(key, hash, had, slot);
     const n = mesh.position.length / 3, { min, max } = boundsOf(mesh.position);
     const packed: Packed = { count: n, position: mesh.position, normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), ink: new Uint16Array(n * 2), mist: 0, min: [...min], max: [...max] };
     packed.mist = packRange(packed, 0, mesh, 0, n);
+    if (this.kept) packedOf.set(mesh, packed);
     return this.putPacked(key, hash, packed, slot);
   }
 
@@ -34,7 +50,10 @@ export class CardPool extends VertexPool {
     const n = packed.count;
     const [offset, keepSlot] = this.admit(key, n, slot);
     const e = this.enter(key, hash, offset, n, keepSlot, packed.mist, packed.min, packed.max);
-    if (n > 0) this.waiting.set(e, packed);
+    if (n > 0) {
+      this.waiting.set(e, packed);
+      this.kept?.set(e, packed);
+    }
     return e;
   }
 
@@ -58,9 +77,20 @@ export class CardPool extends VertexPool {
     this.takeDirty();
   }
 
+  /** The card has lost everything: what is kept waits to be sent once more; the rest is gone, to be put here again. */
+  again(): void {
+    if (!this.kept) return this.clear();
+    this.lies.clear();
+    this.turned.clear();
+    this.gone = [];
+    for (const [e, packed] of this.kept) this.waiting.set(e, packed);
+    this.moved = true;
+  }
+
   override compact(): void {
     if (this.garbage === 0) return;
     this.flatIs = false;
+    this.holes = [];
     let at = 0;
     for (const e of this.inOrder()) {
       if (e.offset !== at) {
@@ -95,6 +125,7 @@ export class CardPool extends VertexPool {
     this.lies.clear();
     this.turned.clear();
     this.gone = [];
+    this.kept?.clear();
   }
 
   override release(): void {
@@ -105,20 +136,27 @@ export class CardPool extends VertexPool {
   protected override retire(e: PoolEntry): void {
     this.note(e);
     if (e.count > 0) {
-      this.mark(this.gone, e.offset, e.offset + e.count);
+      // (Not `mark`: past so many spans that makes two of them one, with what lies between. Here that would be collapsed too.)
+      const last = this.gone.at(-1);
+      if (last && last[1] === e.offset) last[1] += e.count;
+      else this.gone.push([e.offset, e.offset + e.count]);
       this.garbage += e.count;
+      if (this.reuse) this.addHole(e.offset, e.offset + e.count);
     }
     if (e.beams) this.beamEntries--;
     if (e.solid) this.solidEntries--;
     this.waiting.delete(e);
     this.lies.delete(e);
     this.turned.delete(e);
+    this.kept?.delete(e);
   }
 
   protected override reserve(n: number): void {
     if (this.count + n <= this.capacity) return this.maybeCompact();
-    this.compact();
-    if (this.count + n > this.capacity) this.setRoom(Math.max(MIN_CAPACITY, Math.ceil((this.count + n) * 1.5)));
+    // (With holes: little to be had by squeezing, it is given room at once.)
+    if (!this.reuse || this.garbage > this.count * 0.25) this.compact();
+    // (A big one by a quarter: what it holds is copied on the card, so growing more often costs little, and room for nothing a lot.)
+    if (this.count + n > this.capacity) this.setRoom(Math.max(MIN_CAPACITY, Math.ceil((this.count + n) * (this.count > BIG ? 1.25 : 1.5))));
   }
 
   private setRoom(capacity: number): void {

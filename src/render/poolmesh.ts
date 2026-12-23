@@ -137,8 +137,10 @@ export class PoolMesh {
     private readonly gl: WebGL2RenderingContext | null = null,
     /** (Platform 33) Its vertices are kept on the card alone (./card-pool.ts); only with a context. */
     alone = false,
+    /** (Platform 33) And what it is made of kept packed, for a lost context: nobody else can make it again. */
+    keeps = false,
   ) {
-    this.pool = alone && gl ? new CardPool() : new VertexPool();
+    this.pool = alone && gl ? new CardPool(keeps) : new VertexPool();
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.overlay = new THREE.Mesh(this.geometry, overlayMaterial);
     for (const m of [this.mesh, this.overlay]) {
@@ -323,10 +325,10 @@ export class PoolMesh {
   /**
    * (Platform 25) The context was lost and is back: every buffer of ours is gone with it. The next sync makes them
    * again and sends what the pool holds (three makes its own again by itself). (Platform 33) What a pool kept on the
-   * card alone is gone: it is empty, and its owner fills it again.
+   * card alone is gone: it is empty, and its owner fills it again (or it sends what it kept).
    */
   restored(): void {
-    if (this.pool instanceof CardPool) this.pool.clear();
+    if (this.pool instanceof CardPool) this.pool.again();
     this.cardBufs.fill(null);
     this.cardSlot = null;
     this.cardRoom = 0;

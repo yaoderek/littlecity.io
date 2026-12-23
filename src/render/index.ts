@@ -1141,10 +1141,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // not sent whole again. Given back if the context is lost and restored: each pool sends what it holds once more.
   const poolGl = renderer.getContext() as WebGL2RenderingContext;
   // (Platform 33) A big world's chunks and tiles are kept on the card alone (./card-pool.ts), and made again from the town
-  // if the context is lost (`fillAgain`). What moves (life's own meshes) cannot be: those pools keep theirs in the page.
+  // if the context is lost (`fillAgain`). What moves (life's own meshes) and what stands about cannot be: those pools
+  // keep what they are made of, packed, once for all that are made from the same mesh.
   const alone = SIZE_X > MAP_DEFAULT || SIZE_Z > MAP_DEFAULT;
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
-    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone && cull);
+    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone, !cull);
     if (patch && material !== moverMaterial) p.pool.changes = [];
     let drawn = false;
     p.pool.woke = (): void => {
@@ -1162,6 +1163,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   for (const c of allChunks()) chunkPools.set(`${c.cx}:${c.cz}`, addPool(true));
   const dynamic = addPool(false);
+  // (Platform 33: a district let go left holes for a squeeze of all that stands about, 12 ms: the next one's things go there.)
+  dynamic.pool.reuse = alone;
   // Actors and spawned things (people, birds, boats, smoke) move every frame. They live in a pool of
   // their own that is left out of the grounding picture, so their moving never makes it redraw.
   const movers = addPool(false, moverMaterial);

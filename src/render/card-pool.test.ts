@@ -146,6 +146,50 @@ describe('a pool kept on the card alone', () => {
     expect(gl.sent).toBe(120 * 12 + 15 * 24);
   });
 
+  test('many pieces gone in one frame leave those between them as they were', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true), page = new VertexPool();
+    for (const q of [p.pool, page]) for (let i = 0; i < 300; i++) q.put(`k${i}`, i, tri(i % 50, 3));
+    p.sync();
+    for (const q of [p.pool, page]) for (let i = 0; i < 300; i += 3) q.remove(`k${i}`);
+    expect(p.pool.garbage).toBeGreaterThan(0); // (not squeezed)
+    p.sync();
+    same(p, page);
+  });
+
+  test('kept: what is gone leaves room for the next, and a context given back is given everything again', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    const meshes = Array.from({ length: 24 }, (_, i) => tri(i, 1 + (hash(3, 'kept', i) % 60), i % 5 === 0));
+    const p = new PoolMesh(m, m, false, gl as unknown as WebGL2RenderingContext, true, true), page = new VertexPool();
+    p.pool.reuse = page.reuse = true;
+    const both = (fn: (q: VertexPool) => void): void => [p.pool, page].forEach(fn);
+    const keys: string[] = [];
+    for (let i = 0; i < 4000; i++) {
+      const r = hash(9, 'op', i) % 100;
+      if (r < 48 || keys.length < 5) {
+        both((q) => q.put(`k${i}`, i, meshes[hash(9, 'mesh', i) % 24]!, 1 + (i % 9)));
+        keys.push(`k${i}`);
+      } else if (r < 90) {
+        const k = keys.splice(hash(9, 'rm', i) % keys.length, 1)[0]!;
+        both((q) => q.remove(k));
+      } else if (r < 98) both((q) => q.setSlot(q.entries.get(keys[i % keys.length]!)!, hash(9, 'v', i) % 3));
+      if (hash(9, 'sync', i) % 7 === 0) {
+        p.sync();
+        if (i % 5 === 0) same(p, page);
+      }
+      if (i % 900 === 899) {
+        // (The card forgets everything it had.)
+        for (const b of gl.made) b.deleted = true;
+        p.restored();
+        p.sync();
+        same(p, page);
+      }
+    }
+    // Room is found again: about as much as the page's pool has, not one more for each that ever came.
+    expect(p.pool.count).toBe(page.count);
+    p.dispose();
+  });
+
   test('a context given back finds it empty, to be filled again', () => {
     const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
     const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true), page = new VertexPool();

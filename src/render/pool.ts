@@ -110,7 +110,7 @@ export class VertexPool {
    */
   reuse = false;
   /** With `reuse`: the retired ranges in order, none touching another. */
-  private holes: Span[] = [];
+  protected holes: Span[] = [];
   /** (Platform 33) Told when something is put here: a pool that held nothing is looked at again (render/index.ts). */
   woke: (() => void) | null = null;
   /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
@@ -194,7 +194,7 @@ export class VertexPool {
     if (h[0] === h[1]) this.holes.splice(best, 1);
     return at;
   }
-  private addHole(start: number, end: number): void {
+  protected addHole(start: number, end: number): void {
     const holes = this.holes;
     let i = holes.length;
     while (i > 0 && holes[i - 1]![0] > start) i--;
