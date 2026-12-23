@@ -16,7 +16,7 @@
 //   fence, wall          runs: cell pieces side by side, edge pieces meeting at a
 //                        corner, and an edge piece on a side of a cell piece
 //   tree, fountain, stall  never merge
-//   brickworks, factory  the squares laid as one (src/core/whole.ts), never two that stand side by side
+//   brickworks, factory, sawpit, quarry  the squares laid as one (src/core/whole.ts), never two that stand side by side
 // Floors: connected cells of one floor kind, side by side at one level, or
 // one level apart where both lie on terrain (a path up a terrace is one path;
 // a playing field is the exception: it stays on one level, see R-G03).

@@ -59,6 +59,8 @@ const FLAT: Partial<Record<StructureKind, keyof typeof PALETTE>> = {
   stall: 'red',
   brickworks: 'brick',
   factory: 'brick',
+  sawpit: 'wood',
+  quarry: 'stone',
   fence: 'white',
   path: 'path',
   plaza: 'plaza',

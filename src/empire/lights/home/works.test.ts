@@ -1,12 +1,12 @@
 // The block works, the falling pay and the market post (Home 18, ./works.ts and ./rules.ts).
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { key as cellKey, setMapSize } from '@/core/grid';
+import { key as cellKey, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { Stage } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { BLOCK_EASE } from '@/empire/lights/shared/tuning';
 import { MARKET } from './tuning';
 import { SPECIAL } from '@/empire/lights/shared/tuning';
-import { setBuildGate } from '@/world/world';
+import { applyEdit, setBuildGate } from '@/world/world';
 import { blocksAt, buyPrice, levelPrice, paidAt, readWorks, sellPrice, shareOf } from './works';
 
 beforeAll(async () => {
@@ -36,6 +36,15 @@ describe('the sums', () => {
     const minutes = SPECIAL.brickworks.price / (blocksAt('brickworks', 1, false) * MARKET.home);
     expect(minutes).toBeGreaterThan(7);
     expect(minutes).toBeLessThan(9);
+  });
+  test('(Home 19b) the Sawpit is the cheapest, then the Quarry, both under a Brickworks, in gold, and each pays for itself in 7 to 9 minutes', () => {
+    expect(SPECIAL.sawpit.price).toBeLessThan(SPECIAL.quarry.price);
+    expect(SPECIAL.quarry.price).toBeLessThan(SPECIAL.brickworks.price);
+    for (const kind of ['sawpit', 'quarry'] as const) {
+      const minutes = SPECIAL[kind].price / (blocksAt(kind, 1, false) * MARKET.home);
+      expect(minutes, kind).toBeGreaterThan(7);
+      expect(minutes, kind).toBeLessThan(9);
+    }
   });
   test('(Home 19) a Factory is dear, has two levels, and makes clearly more than a brickworks at its third for the gold and the ground', () => {
     expect(SPECIAL.factory.price).toBeGreaterThanOrEqual(1200);
@@ -209,6 +218,41 @@ describe('in a town', () => {
     const had = st.e.blocks;
     st.tick(120);
     expect(st.e.blocks - had).toBeGreaterThanOrEqual(38);
+  }, 60_000);
+
+  test('(Home 19b) a sawpit and a quarry of an older save, a cottage and two squares of path, work on, keep their level and pay', async () => {
+    const { default: scene } = await import('@/life/lights/home/scenes/quarry.scene');
+    const { town } = await import('@/app/lights-ready');
+    const st = new Stage(7);
+    town(st);
+    scene.make({ st, state: {}, look: { x: 0, z: 0, zoom: 3 } } as unknown as Parameters<typeof scene.make>[0]);
+    // Its rock face, bared of its first two Quarries: a cottage at the foot of the rock and its yard beside it.
+    const [a, b] = st.e.producers().filter((p) => p.kind === 'quarry').map((p) => Number(p.key.split('@')[1])).filter((c) => st.b.world.blocks.get(c as never)?.kind === 'quarry').sort((p, q) => p - q) as [number, number];
+    for (const c of [a, b]) st.b.world = applyEdit(st.b.world, st.g.terrain, { type: 'eraseBlock', cell: c as never });
+    const x = keyX(a as never), y = keyY(a as never), z = keyZ(a as never);
+    st.b.block('house', x, y, z);
+    st.b.path(x + 1, z, x + 2, z);
+    // And one by trees: three set by a yard in the open.
+    const { lotFor } = await import('@/app/ready/works-lots');
+    const open = lotFor(st, 'factory', st.fire.x, st.fire.z, { off: [a, b] as never, apart: 7 })!;
+    const f = open.edits.flatMap((e) => (e.type === 'placeBlock' ? [e.cell] : []));
+    const at = (i: number): [number, number, number] => [keyX(f[i]!), keyY(f[i]!), keyZ(f[i]!)];
+    st.b.block('house', ...at(0));
+    st.b.path(at(2)[0], at(2)[2], at(4)[0], at(4)[2]);
+    for (const i of [1, 3, 5]) st.b.block('tree', ...at(i));
+    st.look();
+    const keys = [`quarry@${cellKey(x, y, z)}`, `sawpit@${f[0]}`];
+    const old = (k: string) => st.e.producers().find((p) => p.key === k);
+    for (const k of keys) {
+      expect(old(k)?.work?.blocks, k).toBeGreaterThan(0);
+      expect(st.e.growWork(k), k).toBe(true);
+    }
+    st.e = st.fresh(JSON.parse(JSON.stringify(st.e.snapshot())));
+    st.look();
+    for (const k of keys) expect(old(k)?.work, k).toMatchObject({ level: 2 });
+    const had = st.e.blocks;
+    st.tick(300);
+    expect(st.e.blocks).toBeGreaterThan(had);
   }, 60_000);
 
   test('(Home 19) a brickworks of an older save, a house, two squares of path and a tower, works on, keeps its level and pays', async () => {

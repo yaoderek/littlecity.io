@@ -17,7 +17,7 @@ export const BEST = { trees: 8, rise: 3, water: 2 } as const;
 export function groundAt(kind: WorkKind, facts: ShapePlan['facts'], yard: readonly CellKey[]): { fits: boolean; good: boolean } {
   if (kind === 'sawpit') {
     const n = treesNear(facts, yard, WOOD_REACH);
-    return { fits: n >= WOOD_TREES && !faceOf(facts, yard), good: n >= BEST.trees };
+    return { fits: n >= WOOD_TREES, good: n >= BEST.trees };
   }
   if (kind === 'quarry') {
     const f = faceOf(facts, yard);

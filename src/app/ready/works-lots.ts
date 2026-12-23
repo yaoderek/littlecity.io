@@ -6,7 +6,6 @@ import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
 import { SPECIAL } from '@/empire/lights/shared/tuning';
 import type { WorkKind } from '@/empire/lights/home/works';
-import { isWhole } from '@/core/whole';
 import { beachKeepOff } from '@/life/lights/home/market/spot';
 import { islandOf } from '@/terrain/land';
 import { stampWorks, type Stamp } from '@/ui/lights/works/stamp';
@@ -34,7 +33,7 @@ export function lotFor(st: Stage, kind: WorkKind, x: number, z: number, o: { goo
       if (cx < 1 || cz < 1 || cx >= EMPIRE_SIZE - 1 || cz >= EMPIRE_SIZE - 1) continue;
       if (o.off?.some((c) => Math.max(Math.abs(keyX(c) - cx), Math.abs(keyZ(c) - cz)) < apart)) continue;
       if (at(cx, cz) <= 0 || o.bar?.(cx, cz) || !st.field.clear(cx, cz) || (kind === 'quarry' && !rock(cx, cz))) continue;
-      const s = stampWorks(kind, key(cx, height[cx + cz * EMPIRE_SIZE]!, cz), st.b.world, st.g.terrain, shape.facts, undefined, null, (c) => keyX(c) === Math.floor(st.fire.x) && keyZ(c) === Math.floor(st.fire.z));
+      const s = stampWorks(kind, key(cx, height[cx + cz * EMPIRE_SIZE]!, cz), st.b.world, st.g.terrain, shape.facts, null, (c) => keyX(c) === Math.floor(st.fire.x) && keyZ(c) === Math.floor(st.fire.z));
       if (s.no === null && (!o.good || s.good)) return s;
     }
   } finally {
@@ -43,9 +42,9 @@ export function lotFor(st: Stage, kind: WorkKind, x: number, z: number, o: { goo
   return null;
 }
 
-/** Lays it (a Brickworks or a Factory bought first, the gold found for it), and gives its producer's key once the rules have seen it. */
+/** Lays it (bought first, the gold found for it), and gives its producer's key once the rules have seen it. */
 export function layWorks(st: Stage, s: Stamp): string {
-  if (isWhole(s.kind) && !st.e.specials().some((x) => x.piece === s.kind && x.held > 0) && !st.e.buySpecial(s.kind)) {
+  if (!st.e.specials().some((x) => x.piece === s.kind && x.held > 0) && !st.e.buySpecial(s.kind)) {
     st.grant({ gold: SPECIAL[s.kind].price });
     if (!st.e.buySpecial(s.kind)) throw new Error(`layWorks: the ${s.kind} was not bought`);
   }

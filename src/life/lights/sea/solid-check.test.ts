@@ -10,6 +10,9 @@
 //                   towns.system.ts step it, with the voyage's solid), along `traderWay` laid before the building
 //   her fleet       three cogs following her first boat through the piers (Fighting 26b)
 //
+// (Sea 37) Every kind of raider through a crowd of ships, no hull ever in another: ./raid-traffic.test.ts (those the rules
+// sail) and ../raid/lanes.test.ts (a raid's own boats, an assault's longships).
+//
 // It fails if any craft's hull rectangle ever lies in a solid column (land, any block standing in the water at any
 // height, the world's edge, a wreck) deeper than SOLID_TOL; and (Sea 19c) if a lane run neither comes to the far end
 // of its lane nor is walled off (built across from shore to shore, her card saying so).

@@ -32,7 +32,8 @@ import { NOTICE_REACH, type WorldNation } from '@/world/big/nations';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { lyingAt, MOMENT } from './nations.system';
 import { harbourShow, smooth, Voyage, Way, withinNotice, type Pt } from './plan';
-import { useNations, type FleetShow, type NationsShow } from './show';
+import { fleetHull, useNations, type FleetShow, type NationsShow } from './show';
+import { seaOf } from '../sea/show';
 import { entryOf, nationIn } from './entries';
 import type { LifeStage } from '@/life/api';
 
@@ -326,6 +327,8 @@ export function startNations(host: NationsHost): Nations {
     for (const [id, tt] of show.beatenAt) if (tt !== Infinity) show.beatenAt.set(id, tt + dt);
     // Their fleets under way; handed to the raid once they lie together at the way's end.
     for (const f of [...show.fleets]) {
+      // (Sea 37) Round every other hull on the water.
+      f.voyage.hulls ??= (k) => (seaOf(stage)?.voyage.afloat() ?? []).filter((h) => h.what !== fleetHull(f, k));
       f.voyage.step(dt);
       const p = pending.get(f.id);
       if (p && !p.handed && f.voyage.arrived) handOver(p);

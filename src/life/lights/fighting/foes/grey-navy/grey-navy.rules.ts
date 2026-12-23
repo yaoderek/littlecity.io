@@ -288,7 +288,7 @@ export default defineRules<NavyBag, Navy>({
     const afloat = (): [string, NavyShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
 
     // ── the water and the helm (../helmsman.ts) ──
-    const helm = helmsman<NavyKind>(ctx, dims, NAVY.room, () => afloat(), (id) => NAVY_PREFIX + id);
+    const helm = helmsman<NavyKind>(ctx, dims, NAVY.room, (id) => NAVY_PREFIX + id);
     const { wet, fits, openNear, ways } = helm;
     /** Lays a patrol and its ships. */
     const layPatrol = (id: string, route: { x: number; z: number }[], harbour: { x: number; z: number }, water: { x: number; z: number; r: number } | null, ships: { kind: NavyKind; x: number; z: number; heading: number; taken?: number; mode?: NavyMode }[]): void => {
@@ -333,8 +333,8 @@ export default defineRules<NavyBag, Navy>({
     // ── a ship's way ──
     /** Its pace now: its kind's, less a share for each mast shot away. */
     const paceOf = (sh: NavyShip): number => NAVY.kinds[sh.kind].speed * (1 - NAVY.mastPace * mastsLost(sh.taken, ofHits(sh)));
-    const steer = (id: string, sh: NavyShip, want: number, pace: number, dt: number, seen: readonly SeenShip[]): void => helm.steer(id, sh, want, pace, NAVY.kinds[sh.kind].turn, dt, seen);
-    const sailTo = (id: string, sh: NavyShip, to: { x: number; z: number }, pace: number, dt: number, seen: readonly SeenShip[]): number => helm.sailTo(id, sh, to, pace, NAVY.kinds[sh.kind].turn, dt, seen);
+    const steer = (id: string, sh: NavyShip, want: number, pace: number, dt: number): void => helm.steer(id, sh, want, pace, NAVY.kinds[sh.kind].turn, dt);
+    const sailTo = (id: string, sh: NavyShip, to: { x: number; z: number }, pace: number, dt: number): number => helm.sailTo(id, sh, to, pace, NAVY.kinds[sh.kind].turn, dt);
 
     /** Her weakest ship it sees within `r` of (x, z): fewest hits left, then nearest. */
     const weakest = (ships: readonly SeenShip[], x: number, z: number, r: number): SeenShip | null => {
@@ -351,7 +351,7 @@ export default defineRules<NavyBag, Navy>({
     const inWater = (p: Patrol, x: number, z: number): boolean => Math.hypot(x - p.water.x, z - p.water.z) <= p.water.r;
 
     /** Its fight: each ship in the line at its station round her weakest, its side to her. */
-    const fightStation = (id: string, sh: NavyShip, target: SeenShip, centre: { x: number; z: number }, n: number, dt: number, seen: readonly SeenShip[]): void => {
+    const fightStation = (id: string, sh: NavyShip, target: SeenShip, centre: { x: number; z: number }, n: number, dt: number): void => {
       const k = NAVY.kinds[sh.kind];
       const stand = k.arms.reach - k.stand;
       const base = headingOf(centre.x - target.x, centre.z - target.z);
@@ -361,7 +361,7 @@ export default defineRules<NavyBag, Navy>({
       const d = Math.hypot(at.x - sh.x, at.z - sh.z);
       const pace = paceOf(sh);
       if (d > NAVY.station) {
-        steer(id, sh, headingOf(at.x - sh.x, at.z - sh.z), pace, dt, seen);
+        steer(id, sh, headingOf(at.x - sh.x, at.z - sh.z), pace, dt);
         return;
       }
       // At its station: its side to her, bent toward her or away to keep its distance, under easy sail.
@@ -370,7 +370,7 @@ export default defineRules<NavyBag, Navy>({
       const side = Math.abs(turnFrom(sh.heading, a)) <= Math.abs(turnFrom(sh.heading, c)) ? a : c;
       const off = Math.hypot(target.x - sh.x, target.z - sh.z) - stand;
       const bend = Math.max(-30, Math.min(30, off * 15));
-      steer(id, sh, (side + Math.sign(turnFrom(side, b)) * bend + 360) % 360, pace * 0.4, dt, seen);
+      steer(id, sh, (side + Math.sign(turnFrom(side, b)) * bend + 360) % 360, pace * 0.4, dt);
     };
 
     /** The Court's gunnery, the first frigate she sinks: every ship of hers near it takes a level of Guns. */
@@ -591,16 +591,16 @@ export default defineRules<NavyBag, Navy>({
               // Its berth in harbour, a little apart from the others'.
               const [hx, hz] = directionOf(sh.slot * 90);
               const berth = { x: p.harbour.x + hx * sh.slot * 4, z: p.harbour.z + hz * sh.slot * 4 };
-              sailTo(id, sh, wet(berth.x, berth.z) ? berth : p.harbour, paceOf(sh), dt, seen);
+              sailTo(id, sh, wet(berth.x, berth.z) ? berth : p.harbour, paceOf(sh), dt);
               continue;
             }
             if (sh.mode === 'rejoin') {
               const l = lead && lead[0] !== id ? lead[1] : null;
-              sailTo(id, sh, l ?? p.route[p.leg]!, paceOf(sh), dt, seen);
+              sailTo(id, sh, l ?? p.route[p.leg]!, paceOf(sh), dt);
               continue;
             }
             if (target) {
-              fightStation(id, sh, target, centre, sh.kind === 'line' ? 0 : escort++, dt, seen);
+              fightStation(id, sh, target, centre, sh.kind === 'line' ? 0 : escort++, dt);
               continue;
             }
             if (lead && lead[0] !== id) {
@@ -608,14 +608,14 @@ export default defineRules<NavyBag, Navy>({
               escort++;
               const at = stationOf(lead[1], lead[1].heading, escort);
               const d = Math.hypot(at.x - sh.x, at.z - sh.z);
-              if (d > NAVY.station) sailTo(id, sh, at, Math.min(paceOf(sh), cruise + d * 0.25), dt, seen);
-              else steer(id, sh, lead[1].heading, Math.min(paceOf(sh), cruise + d * 0.25), dt, seen);
+              if (d > NAVY.station) sailTo(id, sh, at, Math.min(paceOf(sh), cruise + d * 0.25), dt);
+              else steer(id, sh, lead[1].heading, Math.min(paceOf(sh), cruise + d * 0.25), dt);
               continue;
             }
             // The leader: its route, or where a lookout called it.
             if (p.called && (t - p.called.at > NAVY.called || Math.hypot(p.called.x - sh.x, p.called.z - sh.z) <= NAVY.arrive)) p.called = null;
             const goal = p.called ?? p.route[p.leg]!;
-            const d = sailTo(id, sh, goal, p.called ? paceOf(sh) : cruise, dt, seen);
+            const d = sailTo(id, sh, goal, p.called ? paceOf(sh) : cruise, dt);
             if (!p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }

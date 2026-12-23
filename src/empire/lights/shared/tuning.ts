@@ -37,6 +37,9 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // the middle game's model. Neither grows dearer: a further one makes less instead (home/works.ts shareOf).
   brickworks: { price: 160, growth: 1, chapter: 0 },
   factory: { price: 1500, growth: 1, chapter: 0 },
+  // (Home 19b) So are the first two works: a Block a minute each, 7 and 8.6 minutes to pay for themselves.
+  sawpit: { price: 100, growth: 1, chapter: 0 },
+  quarry: { price: 120, growth: 1, chapter: 0 },
 };
 
 /** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */

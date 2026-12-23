@@ -23,13 +23,13 @@ import { CELL_H, columnIndex, edgeOf, key, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE
 import type { Kind } from '@/core/kinds';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 
-const SOLID_KINDS: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'fence', 'wall', 'arch', 'brickworks', 'factory']);
+const SOLID_KINDS: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'fence', 'wall', 'arch', 'brickworks', 'factory', 'sawpit', 'quarry']);
 /**
  * How high a roof may rise over the top of a building's highest storey, world units (the steepest
  * house roof is about 0.95 over a wide house; a spire 1.5; a windmill's cap and a lighthouse's lantern
  * a little over a storey).
  */
-const ROOF_RISE: Partial<Record<Kind, number>> = { house: 1.0, tower: 1.55, lighthouse: 1.3, windmill: 1.1, brickworks: 0.9, factory: 0.9 };
+const ROOF_RISE: Partial<Record<Kind, number>> = { house: 1.0, tower: 1.55, lighthouse: 1.3, windmill: 1.1, brickworks: 0.9, factory: 0.9, sawpit: 0.3, quarry: 0.4 };
 /** Half the thickness of a fence or wall on a cell's side, and how high it stands (a share of a level). */
 const SHEET = 0.07;
 const SHEET_TALL = 0.95;

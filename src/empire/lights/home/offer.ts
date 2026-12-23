@@ -4,7 +4,7 @@
 //   Orchard                                  once `people`, or once a Stall stands (it is what the Stall sells)
 //   Wheat field, Windmill, Bakery            (Slice 04e) also once an Orchard stands: the bread chain is the next
 //                                            thing for her stall to sell (src/life/lights/home/bread/)
-//   Sawpit, Wheat field, Windmill, Bakery,
+//   Sawpit, Quarry, Wheat field, Windmill, Bakery,
 //   Fisher's pier, Inn                       once `buying`
 //   Brickworks                               (Home 18) once a Sawpit or a quarry stands
 //   Factory                                  (Home 19) once a Brickworks stands
@@ -28,6 +28,7 @@ export interface OfferFacts {
 const FIRST: Readonly<Record<string, Idea>> = {
   orchard: 'people',
   sawpit: 'buying',
+  quarry: 'buying',
   'wheat-field': 'buying',
   windmill: 'buying',
   bakery: 'buying',

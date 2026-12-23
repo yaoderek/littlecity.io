@@ -11,8 +11,10 @@
 //                  (land, a pier, a span: Sea 19) than now; back
 //                  onto her way once it is clear. At each end (a berth) she comes back onto it and the water she
 //                  leaves narrows to HULL_GAP: berths are kept, and ships berthed side by side are no hindrance
+//                  (Sea 37) Only to a side she can come across to: never one with a hull between
 //   waiting        when no side is clear she goes on only as far as the water is free, lies there clear of the
 //                  other, and goes on when it moves; nothing holds her for good but a hull that never moves
+//                  (Sea 37) held KEEP.held seconds off her way, she backs off along it and comes on again
 //   never through  no step is taken that lays her rectangle (widened by HULL_GAP) deeper in any hull than it lies
 //                  now: a hull that moved into her (a foe) she only leaves
 //
@@ -721,6 +723,10 @@ export const KEEP = {
   ends: 3,
   /** Looked along her way in steps of this (columns). */
   sample: 0.4,
+  /** (Sea 37) Held this long off her way (seconds), she backs off along it for so long, at so many columns a second, and tries again. */
+  held: 8,
+  back: 3,
+  astern: 0.7,
 } as const;
 
 export interface Kept {
@@ -751,6 +757,8 @@ export class Keeper {
   heading: number;
   /** Seconds she has been held so far (0 once she makes her way again). */
   waited = 0;
+  /** (Sea 37) Seconds she backs off still. */
+  private backs = 0;
 
   constructor(
     public long: number,
@@ -782,6 +790,13 @@ export class Keeper {
    * (1/s; Infinity: at once). Returns where she is now; `s` is what her model should take as made.
    */
   step(lane: Lane, length: number, want: number, dt: number, hulls: readonly HullBox[], solid: Solid | null = null, turn = Infinity): Kept {
+    // (Sea 37) Come up on the wrong side of a hull that lies still (a mate at the next berth), no side is clear from
+    // there, ever: she backs off a little and comes on again.
+    if (this.waited > KEEP.held && Math.abs(this.off) > KEEP.step) [this.waited, this.backs] = [0, KEEP.back];
+    if (this.backs > 0) {
+      this.backs -= dt;
+      want = Math.max(0, Math.min(length, this.s - Math.sign(want - this.s) * KEEP.astern * dt));
+    }
     const reach = Math.hypot(this.long, this.beam) / 2 + KEEP.room + KEEP.look + Math.abs(want - this.s) + KEEP.most;
     const near = hulls.filter((o) => Math.hypot(o.x - this.x, o.z - this.z) <= reach + Math.hypot(o.long, o.beam) / 2);
     const now: Pose = { x: this.x, z: this.z, heading: this.heading };
@@ -829,6 +844,12 @@ export class Keeper {
       }
       return Infinity;
     };
+    /** (Sea 37) She can come across to an offset from where she is: no hull lies between (she pressed against its side for good). */
+    const across = (off: number): boolean => {
+      const d = off - this.off, n = Math.ceil(Math.abs(d) / KEEP.step);
+      for (let i = 1; i <= n; i++) if (!fine(along(this.s, this.off + (d * i) / n, this.heading), HULL_GAP, deepGap)) return false;
+      return true;
+    };
     // ── the side she makes for ──
     let target = this.off;
     if (near.length > 0 || this.off !== 0) {
@@ -841,7 +862,7 @@ export class Keeper {
         const tries = [0, ...OFFS.flatMap((o) => [star * o, -star * o])].sort((a, b) => Math.abs(a - this.off) - Math.abs(b - this.off) || Math.abs(a) - Math.abs(b));
         let best = here;
         for (const o of tries) {
-          if (o === this.off) continue;
+          if (o === this.off || !across(o)) continue;
           const f = freeAt(o);
           if (f === Infinity) {
             target = o;

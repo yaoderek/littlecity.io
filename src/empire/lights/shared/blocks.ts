@@ -12,7 +12,7 @@
 //   - fence and wall squares (cell pieces and edge pieces) cost one block per three, rounded up;
 //   - ground and greenery (Path, Plaza, Garden, Field) are free;
 //   - a special piece (Stall, Fountain, Windmill, Lighthouse, Cannon, Flag) costs one held special; a
-//     (Home 19: a Brickworks or a Factory, bought with gold, counts by its first square: @/core/whole.) A
+//     (Home 19: a works laid whole, bought with gold, counts by its first square: @/core/whole.) A
 //     Lighthouse or Windmill piece stacked on its own kind is a storey of it and costs a block instead.
 
 import { below, type CellKey, type EdgeKey } from '@/core/grid';
@@ -33,6 +33,8 @@ const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
   monument: 'monument',
   brickworks: 'brickworks',
   factory: 'factory',
+  sawpit: 'sawpit',
+  quarry: 'quarry',
 };
 /** Specials whose pieces stack into one building (a storey on its own kind costs a block). */
 const STACKED = new Set<PlacedKind>(['lighthouse', 'windmill']);
