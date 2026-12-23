@@ -94,21 +94,40 @@ export function hAt(h: Uint8Array, x: number, z: number): number {
   return inColumnBounds(x, z) ? h[columnIndex(x, z)]! : 0;
 }
 
+export interface Components {
+  label: Int32Array;
+  sizes: number[];
+}
 /** Labels 4-connected components of columns where `inSet` is true. Returns labels (−1 outside) and sizes. */
-export function components(inSet: (i: number) => boolean): { label: Int32Array; sizes: number[] } {
+export function components(inSet: (i: number) => boolean): Components {
+  const steps = componentsSteps(inSet, 2 ** 30);
+  for (let r = steps.next(); ; r = steps.next()) if (r.done) return r.value;
+}
+
+/** (Platform 33) `components` so many columns a step. */
+export function* componentsSteps(inSet: (i: number) => boolean, most: number): Generator<void, Components> {
   const label = new Int32Array(N).fill(-1);
+  let left = most;
   const sizes: number[] = [];
   // (Platform 19) A typed stack and the four sides written out, for the big chart's million columns: the same labels
   // and sizes (a component's number is its first column's turn, whatever order it is walked in).
   const stack = new Int32Array(N);
   const w = SIZE_X, rows = N / SIZE_X;
   for (let start = 0; start < N; start++) {
+    if (--left <= 0) {
+      left = most;
+      yield;
+    }
     if (label[start] !== -1 || !inSet(start)) continue;
     const id = sizes.length;
     let size = 0, top = 0;
     label[start] = id;
     stack[top++] = start;
     while (top > 0) {
+      if (--left <= 0) {
+        left = most;
+        yield;
+      }
       const i = stack[--top]!;
       size++;
       const x = i % w;

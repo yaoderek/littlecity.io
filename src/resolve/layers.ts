@@ -52,6 +52,9 @@ export abstract class Layers<K, V> implements ReadonlyMap<K, V> {
   }
 }
 
+/** The districts' maps a joined map reads, in order; a map not joined is its own one part. */
+export const partsOfMap = <K, V>(m: ReadonlyMap<K, V>): readonly ReadonlyMap<K, V>[] => (m instanceof Layers ? (m as Layers<K, V>).parts() : [m]);
+
 /** The columns with something at or below a level, of maps asked once (a district's own, which never change). */
 const builtLow = new WeakMap<object, Map<number, Int32Array>>();
 function lowOf(m: ReadonlyMap<CellKey, unknown>, top: number): Int32Array {

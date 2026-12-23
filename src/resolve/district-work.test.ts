@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { key, keyX, keyZ, setMapSize, SIZE_X } from '@/core/grid';
 import { applyEdit, canApply } from '@/world/world';
 import { generateOneWorld } from '@/townmaker/oneworld';
+import { cutResult, ResultInPieces, type DistrictPiece } from './district-pieces';
 import { districtJob, runDistrict, type DistrictResult, type DistrictWorker } from './district-work';
 import { createDistrictResolver, districtsOf, setDressFocus, SHAPE_NEAR, type DressFocus } from './districts';
 import { joinables } from './joined';
@@ -16,7 +17,7 @@ afterEach(() => {
 
 /** Answers a job `late` takes after it was posted, or spoils its answers. */
 function standIn(late = 0, spoil?: (r: DistrictResult) => DistrictResult): DistrictWorker & { ran: number; why: string } {
-  const jobs: { r: DistrictResult; wait: number }[] = [];
+  const jobs: { r: ResultInPieces; pieces: DistrictPiece[]; wait: number }[] = [];
   const w = {
     ran: 0,
     why: '',
@@ -27,9 +28,17 @@ function standIn(late = 0, spoil?: (r: DistrictResult) => DistrictResult): Distr
     post(...[id, dress, d, opts]: Parameters<DistrictWorker['post']>) {
       w.ran++;
       const r = structuredClone(runDistrict(structuredClone(districtJob(id, dress, SIZE_X, d, opts))));
-      jobs.push({ r: spoil ? spoil(r) : r, wait: late });
+      const { head, pieces } = structuredClone(cutResult(spoil ? spoil(r) : r));
+      jobs.push({ r: new ResultInPieces(head), pieces, wait: late });
     },
-    take: () => (jobs[0] && jobs[0].wait-- <= 0 ? jobs.shift()!.r : null),
+    // (A piece a poll.)
+    take(wanted: (id: number) => boolean) {
+      const j = jobs[0];
+      if (!j || j.wait-- > 0) return null;
+      if (!wanted(j.r.head.id)) return jobs.shift(), null;
+      j.r.add(j.pieces.shift()!);
+      return j.r.whole ? jobs.shift()!.r.result() : null;
+    },
     giveUp(why: string) {
       w.why = why;
     },

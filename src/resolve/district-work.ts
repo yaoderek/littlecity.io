@@ -56,8 +56,6 @@ export interface DistrictResult {
   dressing: DressingPlan | null;
   /** The values of the facts that join, by name. */
   facts: readonly (readonly [string, unknown])[];
-  /** What went wrong, if it did. */
-  failed?: string;
 }
 
 /** Works districts out for the page (src/app/town-worker.ts), a few at a time. */
@@ -68,8 +66,11 @@ export interface DistrictWorker {
   free(): number;
   /** Asks for a district's shape, or its dressing. */
   post(id: number, dress: boolean, d: District, opts: ResolveOptions): void;
-  /** The oldest result not yet taken, or null. */
-  take(): DistrictResult | null;
+  /**
+   * Reads on in the oldest result, a piece at least and more while `go` says so: the result once it is whole, or null.
+   * One nobody wants any more (`wanted`, by the job's id) is let go unread.
+   */
+  take(wanted: (id: number) => boolean, go: () => boolean): DistrictResult | null;
   /** Never asked again (a job failed, or its plan was not the page's). */
   giveUp(why: string): void;
 }

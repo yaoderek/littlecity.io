@@ -496,20 +496,29 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     for (const y of sent.values()) if (y === x) return true;
     return false;
   };
-  /** (Platform 33) The oldest result of the worker's, put where it belongs (one a poll: reading it copies it into the page). */
+  /** (Platform 33) Still wanted: not a district gone or built on since, nor one dressed or worked out meanwhile. */
+  const wants = (id: number): boolean => {
+    const x = sent.get(id);
+    if (!x) return false;
+    if (isPart(x) ? parts.get(x.key) === x && !x.dressing : waiting.get(x.key) === x && !x.done) return true;
+    sent.delete(id);
+    return false;
+  };
+  /** (Platform 33) The worker's oldest result read on in, for a slice of the frame (reading copies it into the page), and once whole put where it belongs. */
   const takeOne = (w: DistrictWorker): void => {
-    const r = w.take();
+    const slice = focusOf()?.slice, until = slice ? slice.now() + slice.ms : 0;
+    const r = w.take(wants, () => !slice || slice.now() < until);
     const x = r ? sent.get(r.id) : undefined;
     if (!r || !x) return;
     sent.delete(r.id);
     if (isPart(x)) {
-      if (parts.get(x.key) !== x || x.dressing || !r.dressing) return;
+      if (!r.dressing) return;
       // (The plan is the same wherever it is made; were it ever not, the page's own is the one to go by.)
       if (r.hash !== x.shape.hash) return w.giveUp(`another shape for ${x.key}`);
       giveFacts(x.shape.facts, r.facts);
       x.came = r.dressing;
       dressCalls++;
-    } else if (waiting.get(x.key) === x && !x.done && r.shape) {
+    } else if (r.shape) {
       shapeCalls++;
       x.steps = null;
       x.done = { no: x.no, key: x.key, spec: x.spec, world: x.world, terrain: x.terrain, from: x.from, shape: shapeFrom(r.shape, x.world, x.terrain, r.facts), dressing: null, rank: x.rank };

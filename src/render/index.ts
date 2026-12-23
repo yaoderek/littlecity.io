@@ -99,6 +99,7 @@ import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileV
 import { TILE, TileCache } from './tiles/tile-cache';
 import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
 import { TileWorkers, type Arrived } from './tiles/workers';
+import { planDelta, refreshChunks, structureChunk, structuresByChunk } from './plan-delta';
 import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, BIG_FAR, BIG_NEAR, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
@@ -1227,7 +1228,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   const landHashOf = { terrain: null as Terrain | null, by: new Map<string, number>() };
   /** The plan's structures by chunk, as of the last syncShape (streaming only). */
-  let byChunk = new Map<string, Structure[]>();
+  let byChunk = new Map<string, readonly Structure[]>();
+  /** (Platform 33) The plan last synced to, while what is drawn is as that left it: null, everything is looked at again. */
+  let synced: ShapePlan | null = null;
   let focusAt: [number, number] | null = null;
   /** (Platform 24) Chunks brought in, sent back, and built at once after a jump (the view's stats: `stream:*`). */
   const streamCount = { in: 0, back: 0, snap: 0, jumps: 0 };
@@ -1551,6 +1554,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // ── building geometry ────────────────────────────────────────────────────
   const dropAll = (): void => {
+    synced = null;
     groundMotion.clear();
     for (const p of chunkPools.values()) {
       p.pool.clear();
@@ -1592,6 +1596,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * props keep their slots and handles, so life carries on across a style change.
    */
   const invalidate = (): void => {
+    synced = null;
     for (const d of structures.values()) d.hash = NaN;
     for (const d of layers.values()) d.hash = NaN;
     for (const it of items.values()) it.hash = NaN;
@@ -1619,6 +1624,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const d of structures.values()) d.hash = NaN;
     drawing.clear();
     tileStates++;
+    synced = null;
     if (!shape) return;
     syncShape(shape);
     rebuildLayout();
@@ -1631,11 +1637,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (key === seenStyleKey) return false;
     seenStyleKey = key;
     return true;
-  };
-
-  const structureChunk = (s: { cells: readonly number[]; edges: readonly number[] }): string => {
-    const c = s.cells[0] ?? s.edges[0]! >> 1;
-    return chunkKeyOf(keyX(c), keyZ(c));
   };
 
   /** Draws a structure; true if any of its anchor frames moved (or it is new). */
@@ -1750,28 +1751,37 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       invalidate();
       spread = false;
     }
-    for (const [id, d] of structures) if (!next.structures.has(id)) dropStructure(id, d);
+    // (Platform 33) A big world: only the districts gone and come since the last sync are looked at (./plan-delta.ts).
+    const was = synced, few = streaming && was ? planDelta(was, next) : null;
+    synced = next;
+    if (few) {
+      for (const home of few.gone)
+        home.forEach((_, id) => {
+          const d = structures.get(id);
+          if (d && !next.structures.has(id)) dropStructure(id, d);
+        });
+    } else for (const [id, d] of structures) if (!next.structures.has(id)) dropStructure(id, d);
     if (streaming) {
-      byChunk = new Map();
-      for (const s of next.structures.values()) {
-        const k = structureChunk(s);
-        let list = byChunk.get(k);
-        if (!list) byChunk.set(k, (list = []));
-        list.push(s);
+      if (few) refreshChunks(byChunk, next, few.chunks);
+      else {
+        byChunk = structuresByChunk(next);
+        bigIn.clear();
       }
-      bigIn.clear();
       const [x, z] = streamCentre(), lift = focusLift();
-      for (const [k, list] of byChunk) {
-        const big = list.filter((s) => s.cells.length >= BIG);
-        if (big.length === 0) continue;
+      for (const k of few ? few.chunks : byChunk.keys()) {
+        const big = (byChunk.get(k) ?? []).filter((s) => s.cells.length >= BIG);
+        if (big.length === 0) {
+          bigIn.delete(k);
+          continue;
+        }
         bigIn.set(k, big);
         if (chunkDistance(chunkByKey.get(k)!, x, z, lift) <= BIG_NEAR) holding.add(k);
       }
     }
     const changed = new Map<StructureId, Structure>();
-    for (const s of next.structures.values()) {
+    const look = (s: Structure): void => {
       const old = structures.get(s.id);
-      if (old && old.hash === s.hash) continue;
+      if (old && old.hash === s.hash) return;
       if (streaming) {
         // Far: its chunk's silhouette draws it (and one that moved out to there is taken down). Coming in: the
         // stream builds it a little a frame.
@@ -1779,9 +1789,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const big = s.cells.length >= BIG && holding.has(k);
         if (!full.has(k) && !big) {
           if (old) dropStructure(s.id, old);
-          continue;
+          return;
         }
-        if (!old && !big && arriving && chunkKey(arriving.chunk) === k) continue;
+        if (!old && !big && arriving && chunkKey(arriving.chunk) === k) return;
       }
       // Only what stayed put may wait: a building the land carried down must not float over the crater.
       // The player's own edit ('waiting') leaves waiting only what was already.
@@ -1791,20 +1801,30 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // a few a frame, as mischief's rebuilds are, not all in the frame it came in.
       // (Platform 14e) So is a whole near district that came in after the start (the ready scenes work out only
       // what they read): its pieces come up a few a frame, not a few hundred milliseconds of them in one.
-      else if (spread === true && streaming && !old) changed.set(s.id, s);
+      // (Platform 33) And one still waiting so when the player builds elsewhere goes on waiting: the click does not pay for it.
+      else if (streaming && !old && (spread === true || (may && was?.structures.get(s.id)?.hash === s.hash))) changed.set(s.id, s);
       else buildStructure(s, next);
-    }
+    };
+    if (few) {
+      for (const home of few.come) home.forEach(look);
+      for (const id of [...pending]) {
+        const s = next.structures.get(id);
+        if (s) look(s);
+      }
+    } else next.structures.forEach(look);
     // Spread (mischief): oldest first, and what does not fit in the budget keeps its old drawing;
     // render() gets to it.
     const queue = oldestFirst(pending, [...changed.keys()]);
     // (Platform 23) On a big world, in what is left of the frame (./frame-work.ts): none, render() gets to it.
     const spreadMs = spread === true && budget ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
     pending = new Set(spreadMs > 0 ? stepPieces(queue, (id) => changed.get(id), (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
-    for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
+    if (few?.layers) {
+      for (const i of few.layers) if (full.has(chunkKeyAt[i]!)) syncLayers(chunkList[i]!, next);
+    } else for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     // (Tiles 1) The start and an edit draw the chunks' silhouettes now, as before; a spread sync (a far district worked
     // out while she sails, Platform 23) and the coarse tiles mark what changed stale: each keeps drawing until its
     // rebuild is in, a few a frame (stepTiles). The blocks, the root, are built now if they are not.
-    if (streaming) staleTiles(next, spread !== true);
+    if (streaming) staleTiles(next, spread !== true, few?.chunks ?? null);
   };
   /** Takes a structure's drawing down (gone from the plan, or its chunk gone back to the silhouette). */
   const dropStructure = (id: StructureId, d: DrawnStructure): void => {
@@ -1898,24 +1918,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /**
    * (Tiles 1) Every chunk hashed as the town is now. `now`: the silhouettes drawn again at once (as syncFar always did
    * at the start and after an edit); else those drawn from an old picture are marked stale. The coarse tiles from an
-   * old picture are marked stale; the blocks are built if they are not.
+   * old picture are marked stale; the blocks are built if they are not. (Platform 33) `at`: the only chunks that may have
+   * changed since they were hashed last; those, and the tiles over them, are looked at alone.
    */
-  const staleTiles = (next: ShapePlan, now: boolean): void => {
-    for (const chunk of chunkList) {
-      const i = ci(chunk);
-      if (now && (!wholeAt[i] || arriving?.chunk === chunk)) {
-        syncFar(chunk, next);
-        continue;
+  const staleTiles = (next: ShapePlan, now: boolean, at: ReadonlySet<string> | null): void => {
+    const over = new Set<number>();
+    for (const chunk of at ? [...at].map((k) => chunkByKey.get(k)!) : chunkList) {
+      const i = ci(chunk), before = silNow[i];
+      if (now && (!wholeAt[i] || arriving?.chunk === chunk)) syncFar(chunk, next);
+      else {
+        hashChunk(chunk, next);
+        if (!Number.isNaN(silDrawn[i]!) && (silDrawn[i] !== silNow[i] || landDrawn[i] !== landNow[i])) tiles.stale(tileKey(0, chunk.cx, chunk.cz));
       }
-      hashChunk(chunk, next);
-      if (Number.isNaN(silDrawn[i]!)) continue;
-      if (silDrawn[i] !== silNow[i] || landDrawn[i] !== landNow[i]) tiles.stale(tileKey(0, chunk.cx, chunk.cz));
+      if (at && silNow[i] !== before) for (const L of [PAGE, VEC, BLOCK]) over.add(tileKey(L, chunk.cx >> L, chunk.cz >> L));
     }
-    for (let i = 0; i < tree.total; i++) {
-      const k = tree.keys[i]!;
-      if (tileLevel(k) === 0 || !tiles.ready(k)) continue;
-      if (tiles.hash[i] !== tileHash(k)) tiles.stale(k);
-    }
+    for (const k of at ? over : tree.keys) if (tileLevel(k) !== 0 && tiles.ready(k) && tiles.hash[tree.index(k)] !== tileHash(k)) tiles.stale(k);
     blocksMissing = true;
     // (Tiles 2) With workers, the blocks come from them like any tile (the chunks' silhouettes cover the chart meanwhile).
     if (!canWork) for (let by = 0; by < blocksZ; by++) for (let bx = 0; bx < blocksX; bx++) if (!tiles.ready(tileKey(BLOCK, bx, by))) buildTile(tileKey(BLOCK, bx, by), next);
