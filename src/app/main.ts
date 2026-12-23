@@ -1355,7 +1355,7 @@ function rememberedLevel(): number {
  * view from 1.5 times super-sampled straight to the half-resolution ink, which was then remembered, and only five
  * windows of a perfect 60 a second (never while sailing) brought it back.
  */
-const EMPIRE_GOVERNOR = { roughWindows: 4, climbFromRough: true, climbWindows: 3 } as const;
+const EMPIRE_GOVERNOR = { roughWindows: 4, climbFromRough: true, climbWindows: 3, calmUp: 30_000 } as const;
 /** (Platform 14d) Empire: the governor is not told of frames until this long after the loader went (the start's load). */
 const GOVERNOR_GRACE_MS = 5000;
 /** When the loader went (performance.now()), or 0 while it is up. */
@@ -1385,6 +1385,27 @@ let governor = governed ? governorAt(firstLevel) : null;
 const pacer = governed && lightsBoot && !phoneEmpire ? createPacer({ levels: qualities, level: firstLevel, sharpest, width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight }) : null;
 if (pacer) view.onCardTime?.((ms) => pacer.card(ms));
 sizedPacer = pacer;
+/**
+ * (Platform 33) Empire: whether nothing has moved in the picture and nobody has touched the page for a moment. Larger
+ * pictures for a sharper level are made then: the frame that makes them is late, and only then does nobody see it.
+ */
+const CALM_MS = 1200;
+let stirredAt = 0;
+const standsAt = new Float64Array(6);
+if (lightsBoot) for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const) window.addEventListener(type, () => (stirredAt = performance.now()), { capture: true, passive: true });
+function calmNow(now: number): boolean {
+  const eye = view.getEyeCamera(), c = eye ?? view.getCamera(), at = eye ? eye.eye : view.getCamera().target;
+  const stand = (i: number, v: number): void => {
+    if (standsAt[i] === v) return;
+    standsAt[i] = v;
+    stirredAt = now;
+  };
+  for (let i = 0; i < 3; i++) stand(i, at[i]!);
+  stand(3, c.yaw);
+  stand(4, c.pitch);
+  stand(5, 'zoom' in c ? c.zoom : c.fov);
+  return now - stirredAt > CALM_MS;
+}
 /** The page's own work in the frame before (ms), and whether the pacer decided in it. */
 let frameWork = 0, paced = false;
 /** Draws at another level from now on, and remembers it for the next visit. */
@@ -1445,8 +1466,10 @@ function frame(now: number): void {
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   const settled = !lightsBoot || (loaderGoneAt > 0 && now - loaderGoneAt > GOVERNOR_GRACE_MS);
+  const calm = lightsBoot !== null && calmNow(now);
+  if (calm && settled && governed && !phoneEmpire && !qualities[firstLevel]?.rough && !isFilming()) view.makeAhead?.();
   if (pacer) {
-    const next = pacer.drawn(frameWork, busyFrames > 0, settled && !isFilming());
+    const next = pacer.drawn(frameWork, busyFrames > 0, settled && !isFilming(), calm);
     if (next !== null) drawAt(next);
     // (A screen that became a slow one, a window moved to another: the governor goes on from the level now.)
     if (paced && !pacer.on) governor = governorAt(pacer.level);
@@ -1463,7 +1486,7 @@ function frame(now: number): void {
     // A frame that built some of what mischief left waiting is judged without that work (a few ms, held to a
     // budget): it was left out altogether, and a fire lasts minutes, every frame of it with rebuilds waiting,
     // so a view too sharp to draw all those flames and ruins stayed too sharp until the fire was out.
-    const next = governor.frame(now - last - spreadWork, moving, busyFrames > 0, townWork);
+    const next = governor.frame(now - last - spreadWork, moving, busyFrames > 0, townWork, calm);
     if (next !== null) {
       drawAt(next);
       pacer?.placed(next);

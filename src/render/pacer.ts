@@ -38,6 +38,11 @@ export const PACER = {
   better: 5,
   even: 0.015,
   room: 0.86,
+  /**
+   * A sharper level is new pictures on the card (177 MB of them for a 2560 x 1440 page at its sharpest): the frame they are
+   * made in is 40 to 75 ms late whatever is drawn. It waits for a moment nothing moves, up to this many windows.
+   */
+  patience: 30,
   /** Milliseconds nothing is judged after a change (buffers are made), and after ground was given before any is taken back, doubling each time to the last. */
   settle: 1000,
   hold: 20_000,
@@ -62,9 +67,10 @@ export interface Pacer {
   beat(now: number): boolean;
   /**
    * The frame begun at the last beat: the page's own work in the one before (ms). `busy`: an edit was worked out in it (a long
-   * one says nothing of the pace then). `judge`: false while the start's load is still coming in. Returns the level to change to, or null.
+   * one says nothing of the pace then). `judge`: false while the start's load is still coming in. `calm`: nothing moves, and
+   * nobody is at it. Returns the level to change to, or null.
    */
-  drawn(work: number, busy: boolean, judge: boolean): number | null;
+  drawn(work: number, busy: boolean, judge: boolean, calm?: boolean): number | null;
   /** The card's time for a frame drawn at the level now (ms). */
   card(ms: number): void;
   /** Another's word: the view is drawn at this level now (the governor's, while this is off). */
@@ -173,7 +179,7 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
       card.push(ms);
       if (card.length > 20) card.shift();
     },
-    drawn(ms, busy, judge) {
+    drawn(ms, busy, judge, calm = true) {
       if (!judge || !on() || clock < quietTill) {
         fresh();
         return null;
@@ -205,6 +211,8 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         // (A pace this level should have kept, and did not.)
         if (late > PACER.late) for (let share: number = PACER.fits; !less(to) && share > 0.2; share *= 0.92) to = best(took, share, 1);
         if (!less(to)) return null;
+        // (The slower pace at once. The sharper level it has time for is taken as any other, below: not now, with frames late already.)
+        if (to.level < level) to = { level, every: to.every };
         holdTill = clock + hold;
         hold = Math.min(PACER.longest, hold * 2);
         return change(to, took);
@@ -221,7 +229,9 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
       }
       if (++better < PACER.better || clock < holdTill) return null;
       // (A pace faster at once; a level sharper one at a time.)
-      return change(to.every < every ? to : { level: level - 1, every }, took);
+      const next = to.every < every ? to : { level: level - 1, every };
+      if (next.level !== level && !calm && better < PACER.patience) return null;
+      return change(next, took);
     },
     placed(l) {
       level = l;

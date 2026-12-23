@@ -21,7 +21,10 @@ export class CardPool extends VertexPool {
   private readonly kept: Map<PoolEntry, Packed> | null;
   /** Entries not on the card yet, with their vertices. */
   readonly waiting = new Map<PoolEntry, Packed>();
-  /** Where the others lie on the card now (their `offset` once the next sync is done). */
+  /** The one of them that is part sent (./poolmesh.ts `sync` with a `room`), and how many of its vertices are there. */
+  begun: PoolEntry | null = null;
+  begunTo = 0;
+  /** Where the others, and that one, lie on the card now (their `offset` once the next sync is done). */
   readonly lies = new Map<PoolEntry, number>();
   /** Entries on the card, or on their way, whose slot is another than the card has. */
   readonly turned = new Set<PoolEntry>();
@@ -67,10 +70,31 @@ export class CardPool extends VertexPool {
     return this.moved || this.waiting.size > 0 || this.turned.size > 0 || this.gone.length > 0;
   }
 
-  /** Everything is on the card, where its entry says. */
+  /** Vertices still to be sent. */
+  get toSend(): number {
+    let n = this.begun ? -this.begunTo : 0;
+    for (const e of this.waiting.keys()) n += e.count;
+    return n;
+  }
+
+  /** An entry's first `to` vertices are on the card, where it says: all of them, unless a frame's room ran out in it. */
+  sent(e: PoolEntry, to = e.count): void {
+    this.lies.set(e, e.offset);
+    if (to < e.count) {
+      this.begun = e;
+      this.begunTo = to;
+      return;
+    }
+    this.waiting.delete(e);
+    if (this.begun === e) this.forget();
+  }
+  private forget(): void {
+    this.begun = null;
+    this.begunTo = 0;
+  }
+
+  /** The card is as the entries say, but for what still waits. */
   settled(): void {
-    for (const e of this.waiting.keys()) this.lies.set(e, e.offset);
-    this.waiting.clear();
     this.turned.clear();
     this.gone = [];
     this.moved = false;
@@ -80,6 +104,7 @@ export class CardPool extends VertexPool {
   /** The card has lost everything: what is kept waits to be sent once more; the rest is gone, to be put here again. */
   again(): void {
     if (!this.kept) return this.clear();
+    this.forget();
     this.lies.clear();
     this.turned.clear();
     this.gone = [];
@@ -121,6 +146,7 @@ export class CardPool extends VertexPool {
 
   override clear(): void {
     super.clear();
+    this.forget();
     this.waiting.clear();
     this.lies.clear();
     this.turned.clear();
@@ -145,6 +171,7 @@ export class CardPool extends VertexPool {
     }
     if (e.beams) this.beamEntries--;
     if (e.solid) this.solidEntries--;
+    if (this.begun === e) this.forget();
     this.waiting.delete(e);
     this.lies.delete(e);
     this.turned.delete(e);

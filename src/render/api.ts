@@ -269,6 +269,11 @@ export interface TownView {
    */
   onCardTime?(told: (ms: number) => void): boolean;
   /**
+   * (Platform 33) Called in frames when nothing moves and nobody is at the page: what is made once, at its first use, and
+   * holds that frame up (the room for the map's tiles) may be made in this one.
+   */
+  makeAhead?(): void;
+  /**
    * The Lights (docs/lights/CONTRACTS.md): the mist over what no light reaches, from the Light owner's mask
    * (a byte a column, row-major, size × size: 0 unknown, 1 seen, 2 clear). Redrawn only when `version`
    * changes. Null (Free build, and until a mask is given) draws no mist at all. `lights` (optional): the

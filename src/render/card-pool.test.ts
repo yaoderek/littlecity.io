@@ -132,6 +132,68 @@ describe('a pool kept on the card alone', () => {
     expect(gl.made.filter((b) => !b.deleted).length).toBeLessThanOrEqual(1); // (the shared zero slots)
   });
 
+  test('out of sight it goes up a share a frame, a big piece in parts, whatever comes and goes meanwhile', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    for (let seed = 1; seed <= 6; seed++) {
+      const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true), page = new VertexPool();
+      const both = (fn: (q: VertexPool) => void): void => [p.pool, page].forEach(fn);
+      p.held = true;
+      const keys: string[] = [];
+      for (let i = 0; i < 160; i++) {
+        const r = hash(seed, 'op', i) % 100;
+        if (r < 12) {
+          // (A piece of up to 200,000 vertices among small ones; now and then one there already, drawn again.)
+          const big = hash(seed, 'big', i) % 3 === 0, k = r < 3 && keys.length > 0 ? keys[i % keys.length]! : `k${i}`;
+          const mesh = tri(i % 50, big ? 20000 + (hash(seed, 'n', i) % 45000) : 1 + (hash(seed, 'n', i) % 400), i % 11 === 0);
+          both((q) => q.put(k, i, mesh, hash(seed, 's', i) % 5 === 0 ? 3 : 0));
+          if (!keys.includes(k)) keys.push(k);
+        } else if (r < 16 && keys.length > 0) {
+          const k = keys.splice(hash(seed, 'rm', i) % keys.length, 1)[0]!;
+          both((q) => q.remove(k));
+        } else if (r < 19 && keys.length > 0) both((q) => q.setSlot(q.entries.get(keys[i % keys.length]!)!, hash(seed, 'v', i) % 3));
+        else if (r < 21) both((q) => q.compact());
+        else if (r < 23) both((q) => q.fit());
+        const room = { left: 40000 };
+        gl.sent = 0;
+        p.syncHeld(room, r % 2 === 0 ? 'now' : 'quiet');
+        // (Slots and zeros aside: 24 bytes a vertex, and no more than the room and one lot over it.)
+        expect(40000 - room.left).toBeLessThanOrEqual(40000 + 32768);
+        expect(p.mesh.visible).toBe(false);
+        if ((p.pool as CardPool).toSend === 0 && !p.pool.hasDirty() && p.pool.count > 0) same(p, page);
+      }
+      for (let i = 0; (p.pool as CardPool).toSend > 0; i++) {
+        expect(i).toBeLessThan(200);
+        p.syncHeld({ left: 40000 }, 'now');
+      }
+      p.held = false;
+      p.sync();
+      same(p, page);
+      p.dispose();
+    }
+  });
+
+  test('out of sight, it is given its room once, when nothing more is put there; shown, all of it goes up', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true), page = new VertexPool();
+    p.held = true;
+    for (let i = 0; i < 30; i++) {
+      for (const q of [p.pool, page]) q.put(`k${i}`, i, tri(i, 900));
+      p.syncHeld({ left: 1e6 }, 'quiet');
+    }
+    expect(gl.made.length).toBe(0);
+    for (let i = 0; i < 20; i++) p.syncHeld({ left: 20000 }, 'quiet');
+    expect(gl.made.length).toBe(5); // (four of its own, and the zero slots)
+    expect((p.pool as CardPool).toSend).toBe(0);
+    same(p, page);
+    for (const q of [p.pool, page]) q.put('last', 1, tri(7, 60000));
+    p.syncHeld({ left: 50000 }, 'now');
+    expect((p.pool as CardPool).toSend).toBe(130000);
+    p.held = false;
+    p.sync();
+    expect(p.mesh.visible).toBe(true);
+    same(p, page);
+  });
+
   test('growing many times in a frame sends each vertex once, side by side ones together', () => {
     const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
     const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true);

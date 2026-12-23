@@ -115,6 +115,38 @@ describe('an even beat on a fast screen', () => {
     expect(p.every).toBe(1);
   });
 
+  it('a sharper level waits for a calm moment, but not for ever; a step down does not wait', () => {
+    const run = (calmFrom: number, seconds: number): number[] => {
+      const { p, card } = at(1, 2560, 1440, 1);
+      const changes: number[] = [];
+      let now = 0;
+      for (let i = 0; now < seconds * 1000; i++) {
+        now += 8.33;
+        if (!p.beat(now)) continue;
+        if (p.drawn(3, false, true, now >= calmFrom * 1000) !== null) changes.push(Math.round(now / 1000));
+        if (i % 6 === 0) p.card(card(6)());
+      }
+      return changes;
+    };
+    expect(run(0, 60)[0]).toBeLessThan(10);
+    const later = run(20, 60)[0]!;
+    expect(later).toBeGreaterThanOrEqual(20);
+    expect(later).toBeLessThanOrEqual(22);
+    const never = run(Infinity, 60)[0]!;
+    expect(never).toBeGreaterThan(28);
+    expect(never).toBeLessThan(36);
+    const { p, card } = at(2, 1512, 862);
+    let now = 0, first: number | null = null;
+    for (let i = 0; i < 1200 && first === null; i++) {
+      // (Every third frame a refresh late for the card.)
+      now += i % 3 ? 8.33 : 16.67;
+      if (p.beat(now)) first = p.drawn(3, false, true, false);
+      if (i % 6 === 0) p.card(card(9)());
+    }
+    expect(first).toBeGreaterThan(0);
+    expect(now).toBeLessThan(4000);
+  });
+
   it('late for something neither the card nor the page tells of: it draws less until it is not', () => {
     const { p } = at(2, 1512, 862);
     // Every fourth frame is shown a refresh late whatever is drawn, until less than half a refresh is.

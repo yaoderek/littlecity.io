@@ -75,7 +75,8 @@ import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { ballAt, sidesOf } from './cull';
 import { firstCorner } from './first-corner';
 import { GroundPatch, texelsOf } from './ground-patch';
-import { PoolMesh } from './poolmesh';
+import { CardPool } from './card-pool';
+import { PoolMesh, type SendRoom } from './poolmesh';
 import { createPrecip } from './precip';
 import { createFirstDraws, type FirstDraw, type FirstDraws } from './first-draws';
 import { stillScene } from './still-scene';
@@ -1234,7 +1235,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Chunks built in full, or coming in (that one held out of sight until it is whole). */
   const full = new Set<string>();
   /** (Platform 21) `terrain`: the terrain layer's hash its strips are built at (null when not built in strips). */
-  let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[]; terrain: number | null } | null = null;
+  // (Platform 33) `built`: all of it is in its `pool`, which is on its way to the card.
+  let arriving: { chunk: Chunk; tasks: (() => void)[]; queue: StructureId[]; terrain: number | null; pool: PoolMesh; built: boolean } | null = null;
+  /**
+   * (Platform 33) Vertices a frame may send for what is out of sight (4.8 MB): a chunk with a wonder in it is a million and
+   * more, and sent in the frame it was whole they held that one up for 30 to 60 ms. It is shown once what is left of it fits.
+   */
+  const HELD_A_FRAME = 200_000;
+  const heldRoom: SendRoom = { left: 0 };
+  /** Workers' results whose arrays wait in a pool out of sight, to go back to them after that. */
+  const inHeld: [Arrived, PoolMesh][] = [];
   /**
    * (Platform 21) Each chunk's land hash, kept while the island is the same object (one walk over the chart a land
    * edit, not one every time the town is set).
@@ -2426,7 +2436,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     // (Platform 21) The rest of its layers as the town is now (one set since it began coming in included).
     tasks.push(() => syncLayers(chunk, shape ?? next));
-    arriving = { chunk, tasks, queue: toBuild(k), terrain: strips };
+    arriving = { chunk, tasks, queue: toBuild(k), terrain: strips, pool: chunkPools.get(k)!, built: false };
   };
   /**
    * (Platform 33) The land of chunks about to come in, built ahead by the tile workers (tiles/tile-build.ts 'ground'), by
@@ -2486,14 +2496,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const land = landFor(a.chunk, a.terrain);
       if (land === 'waits' && budgetMs !== Infinity) return false;
       if (land !== 'waits' && land !== null) {
-        const pool = chunkPools.get(k)!.pool;
+        const pool = a.pool.pool;
         land.parts.forEach((part, n) => {
           if (!part || layers.has(`l:terrain:${k}`)) return;
           const id = `l:terrain#${n}:${k}`;
           pool.putPacked(id, 0, packedOf(land.buffer, part), 0);
           layers.set(id, { hash: 0, anchors: {} });
         });
-        dropLand(ci(a.chunk));
+        lands.delete(ci(a.chunk));
+        if (alone) inHeld.push([land, a.pool]);
+        else giveBack(land);
         a.tasks = a.tasks.slice(ROW_STRIPS);
       }
     }
@@ -2515,11 +2527,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (a.queue.length > 0) return false;
     a.queue = toBuild(k);
     if (a.queue.length > 0) return false;
+    // (Platform 21) Built in strips and pieces, its pool grew a half at a time: packed tight once whole.
+    const pool = a.pool.pool;
+    pool.fit();
+    if (pool instanceof CardPool && budgetMs !== Infinity) {
+      const n = pool.toSend;
+      a.built = true;
+      if (n > heldRoom.left) return false;
+      heldRoom.left -= n;
+    }
     arriving = null;
     for (const d of structures.values()) if (d.chunk === k) for (const id in d.anchors) anchorFrames.set(id, d.anchors[id]!);
-    chunkPools.get(k)!.held = false;
-    // (Platform 21) Built in strips and pieces, its pool grew a half at a time: packed tight once whole.
-    chunkPools.get(k)!.pool.fit();
+    a.pool.held = false;
     wholeAt[ci(a.chunk)] = 1;
     tileStates++;
     dropFar(k);
@@ -3682,6 +3701,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       level = to;
       applyQuality(levels[to]!);
     },
+    makeAhead() {
+      if (worldMap?.compiled) worldMap.pass.makeAhead();
+    },
     onCardTime(told) {
       const clock = createCardClock(renderer.getContext() as WebGL2RenderingContext);
       if (!clock) return false;
@@ -3806,6 +3828,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       if (streaming && shape) {
         const t = performance.now();
+        heldRoom.left = slice(HELD_A_FRAME);
         streamStep(shape);
         pieces?.step();
         spreadMs += performance.now() - t;
@@ -4121,13 +4144,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       tilesSwapped = false;
       let still = 0;
       for (const p of inUse) {
-        const changed = p.sync();
+        const changed = p.held && alone && shownYet ? p.syncHeld(heldRoom, arriving?.pool !== p ? 'quiet' : arriving.built ? 'now' : 'later') : p.sync();
         if (p !== movers && p !== haze) rebuilt ||= changed;
         overlay ||= p.overlay.visible;
         p.inUse = !p.idle;
         if (p.inUse) inUse[still++] = p;
       }
       inUse.length = still;
+      for (let i = inHeld.length - 1; i >= 0; i--) if (!(inHeld[i]![1].pool as CardPool).waiting.size) giveBack(inHeld.splice(i, 1)[0]![0]);
       if (spentResults.length > 0) for (const r of spentResults.splice(0)) builders?.recycle(r);
       su.uGround.value = LOOK.ground;
       // A warm tint (dusk) multiplies blue water toward grey. The sea is drawn with less red and green

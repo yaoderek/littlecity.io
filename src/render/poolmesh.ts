@@ -96,6 +96,10 @@ let zeros = new Float32Array(3 * 4096);
 let side = new ArrayBuffer(1 << 18);
 /** (Platform 33) Entries side by side go up together, up to this many vertices (one alone goes as it is, however big). */
 const TOGETHER = 32768;
+/** (Platform 33) How many more vertices may go to the card in this frame for what is out of sight. */
+export type SendRoom = { left: number };
+/** (Platform 33) Frames without a change after which a pool out of sight is taken to be whole for now. */
+const QUIET = 8;
 
 export class PoolMesh {
   readonly pool: VertexPool;
@@ -217,11 +221,35 @@ export class PoolMesh {
     return m;
   }
 
-  /** Brings the GPU buffers up to date with the pool. Call once per frame, before drawing. Returns whether anything changed. */
-  sync(): boolean {
+  /**
+   * (Platform 33) `sync` for a pool out of sight that is kept on the card alone: what waits there goes up as the frame has
+   * `room`, a big piece in parts (a wonder of a million vertices sent in the frame it came made that one 50 ms), and only
+   * `when` nothing has been put here for QUIET frames ('quiet'), so that it is given its room once; 'now': it is whole;
+   * 'later': more is coming.
+   * Returns whether it went out of sight just now.
+   */
+  syncHeld(room: SendRoom, when: 'quiet' | 'now' | 'later'): boolean {
+    const pool = this.pool, seen = this.mesh.visible || this.overlay.visible;
+    if (!(pool instanceof CardPool) || pool.entries.size === 0) return this.sync() || seen;
+    this.mesh.visible = this.overlay.visible = false;
+    if (this.quietAt !== pool.edits) {
+      this.quietAt = pool.edits;
+      this.quiet = 0;
+    } else this.quiet++;
+    if (room.left <= 0 || when === 'later' || (when === 'quiet' && this.quiet < QUIET)) return seen;
+    // (Its first buffers no bigger than what there is.)
+    if (pool.lies.size === 0) pool.fit();
+    this.sync(room);
+    return seen;
+  }
+  private quiet = 0;
+  private quietAt = -1;
+
+  /** Brings the GPU buffers up to date with the pool. Call once per frame, before drawing. Returns whether anything changed. `room`: `syncHeld`. */
+  sync(room: SendRoom | null = null): boolean {
     const pool = this.pool;
     let changed = true;
-    if (this.gl) changed = pool instanceof CardPool ? this.syncAlone(this.gl, pool) : this.syncCard(this.gl);
+    if (this.gl) changed = pool instanceof CardPool ? this.syncAlone(this.gl, pool, room) : this.syncCard(this.gl);
     else if (pool.generation !== this.generation) {
       this.generation = pool.generation;
       if (this.zero) dropZeroSlots(this.geometry, this.zero);
@@ -411,7 +439,7 @@ export class PoolMesh {
   }
 
   /** (Platform 33) sync for a pool kept on the card alone: what lies there moved there, what waits sent. Returns whether anything changed. */
-  private syncAlone(gl: WebGL2RenderingContext, pool: CardPool): boolean {
+  private syncAlone(gl: WebGL2RenderingContext, pool: CardPool, room: SendRoom | null): boolean {
     const fresh = this.cardBufs[0] === null;
     if (!fresh && !pool.hasDirty() && !(this.cardZero && pool.slotted > 0)) return false;
     // Where the card's vertices go, as runs of [from, to, count].
@@ -468,7 +496,6 @@ export class PoolMesh {
         slotsWhole = true;
       }
     }
-    this.sendWaiting(gl, pool);
     if (this.cardSlot) {
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardSlot);
       const fill = (e: PoolEntry): void => {
@@ -484,19 +511,23 @@ export class PoolMesh {
         for (const e of pool.turned) fill(e);
       }
     }
+    this.sendWaiting(gl, pool, room);
     gl.bindBuffer(gl.COPY_READ_BUFFER, null);
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     pool.settled();
     return true;
   }
 
-  /** The vertices of the entries that wait, each to its place: several small ones side by side as one. */
-  private sendWaiting(gl: WebGL2RenderingContext, pool: CardPool): void {
+  /** The vertices of the entries that wait, each to its place: several small ones side by side as one. No more than `room`. */
+  private sendWaiting(gl: WebGL2RenderingContext, pool: CardPool, room: SendRoom | null): void {
     const list = [...pool.waiting];
-    for (let i = 0; i < list.length; ) {
+    for (let i = 0; i < list.length && !(room && room.left <= 0); ) {
       const [first, alone] = list[i]!;
-      let to = i + 1, n = first.count;
-      while (to < list.length && list[to]![0].offset === first.offset + n && n + list[to]![0].count <= TOGETHER) n += list[to++]![0].count;
+      const at0 = pool.begun === first ? pool.begunTo : 0;
+      let to = i + 1, n = first.count - at0;
+      if (room && n > TOGETHER) n = Math.min(n, Math.max(TOGETHER, room.left));
+      else while (at0 === 0 && to < list.length && list[to]![0].offset === first.offset + n && n + list[to]![0].count <= TOGETHER) n += list[to++]![0].count;
+      if (room) room.left -= n;
       for (let a = 0; a < DATA.length; a++) {
         const name = DATA[a]!, l = LAYOUT[name];
         let from: Packed[typeof name] = alone[name];
@@ -506,8 +537,10 @@ export class PoolMesh {
           for (let k = i, at = 0; k < to; at += list[k++]![0].count) from.set(list[k]![1][name], at * l.size);
         }
         gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardBufs[a]!);
-        gl.bufferSubData(gl.COPY_WRITE_BUFFER, first.offset * l.bytes, from, 0, n * l.size);
+        gl.bufferSubData(gl.COPY_WRITE_BUFFER, (first.offset + at0) * l.bytes, from, at0 * l.size, n * l.size);
       }
+      if (to > i + 1) for (let k = i; k < to; k++) pool.sent(list[k]![0]);
+      else pool.sent(first, at0 + n);
       i = to;
     }
   }

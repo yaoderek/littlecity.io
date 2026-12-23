@@ -191,10 +191,10 @@ export interface Governor {
    * One frame: the gap since the last (milliseconds) and whether the picture is moving now. `busy`:
    * the page was working in that gap (an edit resolved, the town rebuilt), so a long gap says nothing
    * of how fast the page is drawn and is left out (while there are other frames to go by; otherwise
-   * it counts less `work`, the milliseconds of it the page's own work is known to have taken). Returns
-   * the level to change to, when it changes, or null.
+   * it counts less `work`, the milliseconds of it the page's own work is known to have taken). `calm`: for
+   * GovernorOptions.calmUp. Returns the level to change to, when it changes, or null.
    */
-  frame(gapMs: number, moving: boolean, busy?: boolean, work?: number): number | null;
+  frame(gapMs: number, moving: boolean, busy?: boolean, work?: number, calm?: boolean): number | null;
 }
 
 /**
@@ -219,6 +219,11 @@ export interface GovernorOptions {
   climbWindows?: number;
   /** (Look 04) The sharpest level it may climb to (0 when not given). */
   sharpest?: number;
+  /**
+   * (Platform 33) A level up waits for a moment nothing moves and nobody is at it (`frame`'s `calm`), up to this long (ms):
+   * the frame its larger pictures are made in is 40 to 75 ms late. Not given: for the picture to move, as a level down.
+   */
+  calmUp?: number;
 }
 
 export function createGovernor(levels: number, start = 0, rough: (level: number) => boolean = () => false, opts: GovernorOptions = {}): Governor {
@@ -293,10 +298,11 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
     get level() {
       return level;
     },
-    frame(gapMs, moving, busy = false, work = 0) {
+    frame(gapMs, moving, busy = false, work = 0, calm = false) {
       clock += Math.min(gapMs, GOVERNOR.window / 2);
       if (pending) {
-        if (moving || pending.now || clock - pending.since >= GOVERNOR.waitForMotion) {
+        const quiet = pending.up && opts.calmUp !== undefined;
+        if (quiet ? calm || clock - pending.since >= opts.calmUp! : moving || pending.now || clock - pending.since >= GOVERNOR.waitForMotion) {
           const { to, up } = pending;
           if (up) trial = { from: level, until: clock + GOVERNOR.settle + GOVERNOR.trial };
           rose = up;

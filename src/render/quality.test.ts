@@ -67,6 +67,18 @@ describe('the governor', () => {
     expect(run(() => 9, 120).changes).toEqual([]);
   });
 
+  test('(Empire) a level up waits for a calm moment, up to calmUp; without it for motion, as ever', () => {
+    const upAt = (opts: { calmUp?: number }, calm: (t: number) => boolean, moving: boolean): number => {
+      const g = createGovernor(5, 1, () => false, opts);
+      for (let t = 0; t < 120_000; t += 16.7) if (g.frame(16.7, moving, false, 0, calm(t)) === 0) return t / 1000;
+      return Infinity;
+    };
+    const plain = upAt({}, () => false, true);
+    expect(plain).toBeLessThan(15);
+    expect(upAt({ calmUp: 30_000 }, (t) => t > 25_000, true)).toBeCloseTo(25, 0);
+    expect(upAt({ calmUp: 30_000 }, () => false, true)).toBeCloseTo(plain + 30, 0);
+  });
+
   test('a slow device steps down a level at a time until frames keep up, and stays there', () => {
     // Levels 0 and 1 too slow (a frame every 33 ms), level 2 keeps up.
     const r = run((l) => (l < 2 ? 30 : 12), 300);

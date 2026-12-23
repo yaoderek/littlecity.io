@@ -152,6 +152,11 @@ export interface MapTileStats {
 export interface WorldMapPass {
   /** (Platform 33) The context was lost and is back: every tile painted is gone with it, and asked for again. */
   restored(): void;
+  /**
+   * (Platform 33) Nothing moves and nobody is at it: the room for the tiles made now, one size of them a call (the card clears
+   * all 128 layers of it, 45 MB, at the first tile put there: 25 to 50 ms, in the frame the map first opened). False: it is there.
+   */
+  makeAhead(): boolean;
   readonly scene: THREE.Scene;
   readonly camera: THREE.Camera;
   readonly uniforms: Record<string, THREE.IUniform>;
@@ -311,23 +316,29 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     if (aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
     arrayTex = new THREE.ExternalTexture(made);
   };
+  /** The array (made, if it is not) bound, and bytes read as they lie. */
+  const bindArray = (gl: WebGL2RenderingContext, renderer: THREE.WebGLRenderer): void => {
+    makeArray();
+    const s = renderer.state;
+    s.bindTexture(gl.TEXTURE_2D_ARRAY, glTex!);
+    s.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    s.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    s.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    s.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    s.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, 0);
+    s.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+    s.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    s.pixelStorei(gl.UNPACK_SKIP_IMAGES, 0);
+  };
+  /** Sizes of tile whose layers `makeAhead` has had cleared. */
+  let cleared = 0;
   const pinned = (k: number): boolean => k === root || wantedSet.has(k);
   /** One painted tile into its layer (its buffer goes back to the painter). */
   const upload = (t: TileOut, dropped: number[]): void => {
     const layer = pyr ? layers.take(t.key, pinned, (k) => dropped.push(k)) : -1;
     if (layer < 0) dropped.push(t.key);
     else if (gl && renderer) {
-      makeArray();
-      const s = renderer.state;
-      s.bindTexture(gl.TEXTURE_2D_ARRAY, glTex!);
-      s.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      s.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      s.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      s.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-      s.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, 0);
-      s.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-      s.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-      s.pixelStorei(gl.UNPACK_SKIP_IMAGES, 0);
+      bindArray(gl, renderer);
       for (let m = 0; m < TILE_MIPS; m++) {
         const n = TILE >> m;
         gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, layer, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(t.buf, mipOffset(m), n * n * 4));
@@ -405,7 +416,15 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     scene,
     camera,
     uniforms,
+    makeAhead() {
+      if (!gl || !renderer || asked || cleared >= TILE_MIPS) return false;
+      bindArray(gl, renderer);
+      // (The smallest first: a pixel put in one layer has the card clear that size in all of them.)
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, TILE_MIPS - 1 - cleared++, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      return true;
+    },
     restored() {
+      cleared = 0;
       glTex = null;
       arrayTex = null;
       uniforms.tTiles!.value = null;
