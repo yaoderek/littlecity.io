@@ -298,6 +298,8 @@ export interface LightsRun {
   update(world: World, shape: ShapePlan, later?: boolean): void;
   /** (Platform 33) The look `update` left for later, if no dressing has come since. */
   look(): void;
+  /** (Platform 33) What that look will ask for, made for `ms` or so (Empire.ahead): true once there is no more to make. */
+  ahead(ms: number): boolean;
   /** (Platform 33) That look is still to come: what the rules say of the town is of the town before. */
   readonly owed: boolean;
   /** Shore (Round A): the landing's fire was built up: its new great light takes the old one's place. */
@@ -480,6 +482,23 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const lookNow = (): void => {
     if (owed) guarded('look after an edit', () => empire.see(current, shapeNow, dressing, landMask));
     owed = false;
+    coming = null;
+  };
+  /** What the look owed will ask for, being made: for which town. */
+  let coming: { w: World; s: ShapePlan; d: DressingPlan | null; steps: Iterator<void> } | null = null;
+  const lookAhead = (ms: number): boolean => {
+    if (!owed || !empire.ahead) return true;
+    if (coming?.w !== current || coming.s !== shapeNow || coming.d !== dressing) coming = { w: current, s: shapeNow, d: dressing, steps: empire.ahead(current, shapeNow, dressing, landMask) };
+    const steps = coming.steps, till = performance.now() + ms;
+    let made = false;
+    // (One that fails is given up: the look makes it all, and says what is wrong.)
+    guarded('ahead of the look', () => {
+      made = true;
+      do if (steps.next().done) return;
+      while (performance.now() < till);
+      made = false;
+    });
+    return made;
   };
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
@@ -551,10 +570,12 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       return owed;
     },
     look: lookNow,
+    ahead: lookAhead,
     dressed(w, s, d) {
       dressing = d;
       shapeNow = s;
       owed = false;
+      coming = null;
       guarded('look at the dressing', () => empire.see(w, s, d, landMask));
     },
     frame(real) {

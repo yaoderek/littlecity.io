@@ -77,7 +77,15 @@ test('a look that keeps what has not changed finds what a look from nothing find
   }
   const held = mask();
   let looks = 0, parts = 0, most = 0;
+  /** (What is made ahead of a look, in main.ts's frames before it: all of it, half, or that of the look before.) */
+  let before: { world: typeof world; shape: typeof shape; dressing: DressingPlan | null } = { world, shape, dressing };
+  const ahead = (n: number): void => {
+    const of = n % 5 === 3 ? before : { world, shape, dressing }, steps = kept.ctx.ahead(of.world, of.shape, of.dressing, held);
+    for (let k = 0; k < (n % 5 === 0 ? 0 : n % 5 === 1 ? 3 : 99) && !steps.next().done; k++);
+    before = { world, shape, dressing };
+  };
   const look = (): void => {
+    ahead(looks);
     kept.see(world, shape, dressing, held);
     // From nothing: plans that say nothing of their districts, a world not walked before, a light not met before.
     const bare = { ...shape, world: { ...world } }, m = mask(), d = dressing && { ...dressing };

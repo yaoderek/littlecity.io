@@ -92,6 +92,8 @@ export interface Ctx {
   fireReach(): number;
   fireLight(): Light | null;
   see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
+  /** (Platform 33) What that look will ask for, made a piece at a time before it (./look.ts). */
+  ahead(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): Generator<void, void>;
   tick(clock: number, play: number): void;
   payAway(): void;
   /** Every content's tick (content.ts), in its order; true: something changed. */

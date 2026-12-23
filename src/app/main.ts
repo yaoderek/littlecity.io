@@ -183,6 +183,10 @@ let lightsRun: LightsRun | null = null;
 let litWorld: World | null = null;
 /** (Platform 33) The last edit was mischief's; since when the rules have a look still to come (0: none), and in how many frames (0: with the dressing). */
 let mischiefs = false, lookOwed = 0, lookIn = 0;
+/** What the look will ask for is made in the frames before it, in what is left of each: so many so far (−1: all of it is there). */
+let lookMade = 0;
+/** Of those frames, the most: then she is looked at whatever is still to make. */
+const LOOK_AHEAD = 4;
 /** The longest that look waits for the town's dressing (ms): blow upon blow, none may come for a while. */
 const LOOK_LATE = 1500;
 /**
@@ -198,7 +202,10 @@ function lookAtEdit(): void {
     litWorld = game.world;
     lightsRun.update(game.world, game.shape, true);
     lookOwed ||= performance.now();
-    if (!mischiefs) lookIn = 2;
+    if (!mischiefs) {
+      lookIn = 2;
+      lookMade = 0;
+    }
   } else if (lookOwed && performance.now() - lookOwed > LOOK_LATE) {
     lookOwed = 0;
     lightsRun.look();
@@ -1437,7 +1444,7 @@ let held: { ready: { shape: ShapePlan; dressing: DressingPlan }; ms: number } | 
 const LIFE_SLICE_MS = 5;
 /** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
 // (The look waits up to 20 frames for one with room: the rules read the town a third of a second later at most.)
-const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20), ghostShare = new FrameShare(3, 2, Infinity);
+const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20), ghostShare = new FrameShare(3, 2, Infinity), aheadShare = new FrameShare(4, 1, 0);
 /** (Platform 33) Empire: bursts of work, and what they leave behind (src/core/rest.ts). */
 const leftover = lightsBoot ? new Rest(3000) : null;
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
@@ -1617,10 +1624,20 @@ function frame(now: number): void {
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
   lookAtEdit();
-  const looks = lookIn > 0 && --lookIn === 0;
-  if (looks) {
-    lookOwed = 0;
-    lightsRun?.look();
+  let looks = false;
+  if (lookIn === 2) lookIn = 1;
+  else if (lookIn === 1 && lightsRun) {
+    if (lookMade < 0) looks = true;
+    else {
+      const from = performance.now(), ms = aheadShare.budget(from);
+      lookMade = lightsRun.ahead(ms) ? -1 : lookMade + 1;
+      // (With what it asks for there, the look itself is 2 or 3 ms: in this frame if so much is left of its share, else the next.)
+      looks = lookMade >= LOOK_AHEAD || (lookMade < 0 && performance.now() - from < ms - 2);
+    }
+    if (looks) {
+      lookIn = lookOwed = 0;
+      lightsRun.look();
+    }
   }
   census('cameras');
   lightsRun?.frame(real * speed);

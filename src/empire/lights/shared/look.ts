@@ -8,8 +8,11 @@ import { walksOf } from '@/resolve/walks';
 import { keptBy, partBox, shapeParts } from '@/resolve/parts';
 import { ruinedStructures } from '@/resolve/ruins';
 import { householdOf } from '@/rules/life/people.lib';
+import { landUse } from '@/rules/urban/land-use.fact';
+import { orchards } from '@/rules/urban/orchards.fact';
 import type { LightMask } from '../../light';
-import { findProducers } from '../home/gold';
+import { playerContents } from '../home/discover';
+import { findProducers, type Found } from '../home/gold';
 import { homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
 import { seeYards, type KeptYard, type SeenYard } from '../sea/yard';
@@ -70,26 +73,13 @@ export function installLook(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
   const spentWhile = whileSame<ReturnType<typeof spentIn>>(), bridgesWhile = whileSame<Set<number>>(), docksWhile = whileSame<number>(), treesWhile = whileSame<CellKey[]>(), overWater = whileSame<CellKey[]>();
+  const producersWhile = whileSame<Found[]>();
   let yardsSeen: { of: readonly unknown[]; kept: KeptYard[]; yards: SeenYard[] } | null = null;
-  function see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
-    if (s.baseSeq === null) {
-      s.baseSeq = w.nextSeq;
-      s.naturalEdges = edgesOf(w);
-      ctx.natural = new Set(s.naturalEdges);
-    }
-    const laid = `${s.baseSeq}|${s.laid.length}|${s.laid[s.laid.length - 1]?.[1] ?? 0}`;
-    const now = spentWhile([w, ctx.natural, laid], () => spentIn(w, s, ctx.natural));
-    // A ruin of the player's that is gone now was erased: its cost is written off, not given back.
-    if (ctx.spent)
-      for (const [cell, c] of ctx.spent.ruins) {
-        if (w.blocks.has(cell)) continue;
-        ctx.writeOff(c);
-      }
-    ctx.spent = now;
-    ctx.world = w;
-    const pieces = piecesOf(w);
-    const parts = shapeParts(shape);
-    const ruined = ruinedStructures(shape);
+  /** An owner made ahead of the look that will ask for it (`ahead`). */
+  let ready: { world: World; mask: LightMask | null; key: string; owner: Owner } | null = null;
+  const laidNow = (): string => `${s.baseSeq}|${s.laid.length}|${s.laid[s.laid.length - 1]?.[1] ?? 0}`;
+  /** Whose things are whose, for this world and light as the rules stand now: the one made last while none of it changes. */
+  function ownerNow(w: World, mask: LightMask | null): { owner: Owner; key: string } {
     // Only the player's own things count (own.ts): the player's pieces, a mended ruin, an ally's town.
     // The same world, light and mends: the same owner (its readings of the dressing are kept).
     const joinedAt = [
@@ -112,16 +102,97 @@ export function installLook(ctx: Ctx): void {
       const x = keyX(c), z = keyZ(c);
       return boxes.some((b) => x >= b[0] && z >= b[1] && x < b[2] && z < b[3]);
     };
-    const ownKey = `${s.baseSeq}|${s.laid.length}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}|${boxes.length}`;
-    if (!ctx.owner || ctx.ownerWorld !== w || ctx.ownerMask !== mask || ctx.ownerKey !== ownKey) {
-      ctx.owner = ownerOf(w, mask, s, s.mended, joinedAt, boxes.length ? wonders : undefined);
-      ctx.ownerWorld = w;
-      ctx.ownerMask = mask;
-      ctx.ownerKey = ownKey;
+    const key = `${s.baseSeq}|${s.laid.length}|${mask?.version ?? -1}|${s.mended.length}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}|${boxes.length}`;
+    if (ctx.owner && ctx.ownerWorld === w && ctx.ownerMask === mask && ctx.ownerKey === key) return { owner: ctx.owner, key };
+    if (ready && ready.world === w && ready.mask === mask && ready.key === key) return ready;
+    return { owner: ownerOf(w, mask, s, s.mended, joinedAt, boxes.length ? wonders : undefined), key };
+  }
+  const producersNow = (shape: ShapePlan, dressing: DressingPlan | null, own: Owner): Found[] => {
+    const ruined = ruinedStructures(shape);
+    return producersWhile([shape, dressing, ruined, own], () => findProducers(shape, dressing, null, ruined, own.owns));
+  };
+  // Bridges: the player's Path, Plaza or Arch over water.
+  const bridgesNow = (w: World, shape: ShapePlan, own: Owner): Set<number> =>
+    bridgesWhile([own, ctx.isWater, laidNow()], () => {
+      const out = new Set<number>(), water = ctx.isWater;
+      if (!water) return out;
+      // (Platform 33: the squares over water, kept while no Path or Plaza is laid or lifted, not every floor of the world at every look.)
+      for (const c of overWater([laidCells(w), water, shape.terrain], () => laidCells(w).filter((c) => water(keyX(c), keyZ(c))))) if (own.mine([c])) out.add(ctx.colOf(c));
+      for (const c of piecesOf(w).arches) if (water(keyX(c), keyZ(c)) && !isWorlds(w.blocks.get(c)!.seq, s)) out.add(ctx.colOf(c));
+      return out;
+    });
+  // Trees she may fell: in the light, not part of a producer (an orchard's trees) and not a find's
+  // good timber (that is salvage's).
+  function treesNow(w: World, mask: LightMask | null, own: Owner, all: readonly Found[]): CellKey[] {
+    const trees = piecesOf(w).trees;
+    const timber = [...ctx.findsById.values()].filter((f) => f.kind === 'timber');
+    const planted = all.filter((p) => p.kind === 'orchard');
+    // (Platform 33: by the trees and the light, not by the owner, who is another after every edit; the light asked first:
+    // nearly all the world's trees stand in the dark.)
+    return treesWhile([trees, mask, mask?.version, planted.map((p) => `${p.key}:${p.cells.length}`).join(), timber.map((f) => `${f.x},${f.z}`).join()], () => {
+      const working = new Set<CellKey>();
+      for (const p of all) for (const c of p.cells) working.add(c);
+      return trees.filter((cell) => {
+        if (!own.clear(cell) || working.has(cell)) return false;
+        return !timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2);
+      });
+    });
+  }
+  /**
+   * (Platform 33) What the look of this town will ask for, worked out a piece at a time before it, in the frames after an
+   * edit: whose is whose, what earns, the trees, what her town contains. Each is kept by all it is made of, so the look
+   * finds it if that is still so and makes it afresh if not; nothing of the rules' state is touched. The look was 8 to 14
+   * ms in one frame on a laptop saving its battery.
+   */
+  function* ahead(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): Generator<void, void> {
+    if (s.baseSeq === null) return;
+    spentWhile([w, ctx.natural, laidNow()], () => spentIn(w, s, ctx.natural));
+    piecesOf(w);
+    yield;
+    const { owner, key } = ownerNow(w, mask);
+    ready = { world: w, mask, key, owner };
+    yield;
+    // (A new district's own facts, one and then the other.)
+    orchards(shape.facts);
+    yield;
+    landUse(shape.facts);
+    yield;
+    const all = producersNow(shape, dressing, owner);
+    yield;
+    shapeParts(shape).forEach(ownHouses(owner));
+    bridgesNow(w, shape, owner);
+    treesNow(w, mask, owner, all);
+    yield;
+    playerContents(shape, dressing, mask, s, owner);
+  }
+  function see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
+    if (s.baseSeq === null) {
+      s.baseSeq = w.nextSeq;
+      s.naturalEdges = edgesOf(w);
+      ctx.natural = new Set(s.naturalEdges);
     }
+    const laid = laidNow();
+    const now = spentWhile([w, ctx.natural, laid], () => spentIn(w, s, ctx.natural));
+    // A ruin of the player's that is gone now was erased: its cost is written off, not given back.
+    if (ctx.spent)
+      for (const [cell, c] of ctx.spent.ruins) {
+        if (w.blocks.has(cell)) continue;
+        ctx.writeOff(c);
+      }
+    ctx.spent = now;
+    ctx.world = w;
+    const pieces = piecesOf(w);
+    const parts = shapeParts(shape);
+    const ruined = ruinedStructures(shape);
+    const mine = ownerNow(w, mask);
+    ready = null;
+    ctx.owner = mine.owner;
+    ctx.ownerWorld = w;
+    ctx.ownerMask = mask;
+    ctx.ownerKey = mine.key;
     const own = ctx.owner;
     // Every producer of the player's, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
-    const all = findProducers(shape, dressing, null, ruined, own.owns);
+    const all = producersNow(shape, dressing, own);
     ctx.found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
     if (dressing) {
       // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
@@ -202,16 +273,8 @@ export function installLook(ctx: Ctx): void {
       } else yards.push(...yardsSeen.yards);
       for (const y of yards) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip, grow: y.grow, pieces: y.pieces });
     }
-    // Bridges: the player's Path, Plaza or Arch over water; a span's squares past six cost gold, taken (or given
-    // back) as they are seen.
-    ctx.bridgeSquares = bridgesWhile([own, ctx.isWater, laid], () => {
-      const out = new Set<number>(), water = ctx.isWater;
-      if (!water) return out;
-      // (Platform 33: the squares over water, kept while no Path or Plaza is laid or lifted, not every floor of the world at every look.)
-      for (const c of overWater([laidCells(w), water, shape.terrain], () => laidCells(w).filter((c) => water(keyX(c), keyZ(c))))) if (own.mine([c])) out.add(ctx.colOf(c));
-      for (const c of pieces.arches) if (water(keyX(c), keyZ(c)) && !isWorlds(w.blocks.get(c)!.seq, s)) out.add(ctx.colOf(c));
-      return out;
-    });
+    // A bridge's squares past six in a span cost gold, taken (or given back) as they are seen.
+    ctx.bridgeSquares = bridgesNow(w, shape, own);
     if (ctx.bridgeSquares.size > 0) s.bridgeBuilt = true;
     const owed = ctx.bridgeGold(ctx.bridgeSquares);
     if (owed !== s.bridgeCharged) {
@@ -220,20 +283,7 @@ export function installLook(ctx: Ctx): void {
     }
     // (Slice 04) Her Docks cost gold besides their Block (sea/rules.ts `dockCharge`).
     if (ctx.isWater) ctx.dockCharge(docksWhile([own, laid], () => pieces.docks.reduce((n, c) => (!isWorlds(w.blocks.get(c)!.seq, s) && own.mine([c]) ? n + 1 : n), 0)));
-    // Trees she may fell: in the light, not part of a producer (an orchard's trees) and not a find's
-    // good timber (that is salvage's).
-    const timber = [...ctx.findsById.values()].filter((f) => f.kind === 'timber');
-    const orchards = all.filter((p) => p.kind === 'orchard');
-    // (Platform 33: by the trees and the light, not by the owner, who is another after every edit; the light asked first:
-    // nearly all the world's trees stand in the dark.)
-    ctx.trees = treesWhile([pieces.trees, mask, mask?.version, orchards.map((p) => `${p.key}:${p.cells.length}`).join(), timber.map((f) => `${f.x},${f.z}`).join()], () => {
-      const working = new Set<CellKey>();
-      for (const p of all) for (const c of p.cells) working.add(c);
-      return pieces.trees.filter((cell) => {
-        if (!own.clear(cell) || working.has(cell)) return false;
-        return !timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2);
-      });
-    });
+    ctx.trees = treesNow(w, mask, own, all);
     ctx.lastMask = mask;
     ctx.halls = 0;
     ctx.warehouses = 0;
@@ -257,5 +307,5 @@ export function installLook(ctx: Ctx): void {
     ctx.checkChapter();
     emit('changed', null);
   }
-  Object.assign(ctx, { see });
+  Object.assign(ctx, { see, ahead });
 }

@@ -652,6 +652,11 @@ export interface Empire {
   /** The sky each tick: its part and how far through it (0–1). The rules only read it (the first night, the fire). */
   sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void;
   see(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
+  /**
+   * (Platform 33) The heavy part of a `see()` to come, a step at a time in the frames before it: what it asks of the town
+   * is worked out and kept, nothing is decided and nothing told. Left out, or given up half way, `see()` does it all.
+   */
+  ahead?(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): Iterator<void>;
   tick(now: number, play: number): void;
   /** Plain data, saved with the world; `createEmpire(seed, snapshot, now)` restores it. */
   snapshot(): unknown;

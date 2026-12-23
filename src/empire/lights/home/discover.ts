@@ -142,8 +142,15 @@ const heldBy = keptBy((own: Owner) => ({
   props: keptBy((p: DressedPart): readonly string[] => provenBy(own, placedOf(p))),
 }));
 
+/** The town told of last, and what it contains: the look asks what was worked out ahead of it (../shared/look.ts). */
+let toldLast: { shape: ShapePlan; dressing: DressingPlan | null; owner: Owner; holds: TownContents } | null = null;
 /** What the player's own town contains, for the almanac's proofs. */
 export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, mine: Mine, owner: Owner | null = null): TownContents {
+  if (!owner) return contentsOf(shape, dressing, mask, mine, null);
+  if (toldLast?.shape !== shape || toldLast.dressing !== dressing || toldLast.owner !== owner) toldLast = { shape, dressing, owner, holds: contentsOf(shape, dressing, mask, mine, owner) };
+  return toldLast.holds;
+}
+function contentsOf(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, mine: Mine, owner: Owner | null): TownContents {
   // Only the player's own (own.ts): without an owner given, the player's pieces on the player's land.
   const own = owner ?? ownerOf(shape.world, mask, mine, []);
   const held = heldBy(own);

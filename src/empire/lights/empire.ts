@@ -101,6 +101,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
       return () => void set.delete(fn as Listener);
     },
     see: ctx.see,
+    ahead: ctx.ahead,
     snapshot: () => structuredClone(s),
     debug: debugHooks(ctx),
   };
