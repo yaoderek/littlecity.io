@@ -36,6 +36,8 @@ export interface ShipsShow {
   helmed(ship: number): HelmBoat | null;
   /** The player's ships lying idle where the shell last saved them ('yard' off its yard, 'quay' at the quay). */
   lying: Record<number, 'yard' | 'quay'>;
+  /** (Home 18) A ship opened under way on her route, this far along it (0 … 1): a scene's, taken once she is drawn there. */
+  under?: Record<number, number>;
   /** Where an idle ship now lies changed: kept with the empire. */
   keep(): void;
   /** The player's shipyards of four pieces (Sea order 06): drawn, built on and launched from by ./yard.system.ts. */

@@ -129,6 +129,8 @@ export interface Ships {
 
 interface Kept {
   lying?: Record<number, 'yard' | 'quay'>;
+  /** (A scene's) Ships opened under way: how far along their routes. */
+  under?: Record<number, number>;
   skiff?: { id: number; x: number; z: number; heading: number };
 }
 
@@ -276,6 +278,7 @@ export function startShips(host: ShipsHost): Ships {
     lit: (x, z) => host.landClear(Math.floor(x), Math.floor(z)),
     helmed: (id) => (skiff && skiff.id === id ? skiff.voyage.boat : null),
     lying: kept.lying,
+    ...(kept.under ? { under: kept.under } : {}),
     keep: () => host.keep(),
     pieceYards: () => pieceYards(director.yards),
   };

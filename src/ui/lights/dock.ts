@@ -106,6 +106,8 @@ export interface DockUi {
   /** (Sea 29) The card on the Shop, for her (or the ship it was on, or none). */
   openShop(ship?: ShipRef | null): boolean;
   /** The card on Fleet (`at`: as above; else where the card was, or under the count). */
+  /** (Home 18) The card on Trade, for this ship (the Missions' trade route). */
+  openTrade(ship: ShipRef): boolean;
   openFleet(at?: { x: number; y: number; z: number } | null): boolean;
   close(): boolean;
   /** (Sea 29) A right click on the town: her card on the ship glowing under the pointer. True: taken. */
@@ -928,6 +930,11 @@ export function createDockUi(o: {
       setHidden(hoverEl, true);
       showShop();
       o.track?.('empire_dock_card', { tab: 'shop', kind: on !== null ? (find(on)?.kind ?? '') : '' });
+      return true;
+    },
+    openTrade(ship) {
+      if (!api.openShip(ship)) return false;
+      showTrade();
       return true;
     },
     openFleet(where = null) {

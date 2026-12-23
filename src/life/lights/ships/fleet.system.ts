@@ -659,6 +659,12 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
         d.guards = guards;
         d.ply = new Ply(r.route.length, d.join?.length ?? 0);
         if (!d.join) d.ply.state = 'idle';
+        const under = show.under?.[d.id];
+        if (under !== undefined) {
+          delete show.under![d.id];
+          d.join = null;
+          [d.ply.state, d.ply.p, d.ply.speed] = ['out', under, CRUISE];
+        }
         d.moor = null;
         d.glide = null;
       } else d.retry = guards === null ? 10 : 0.5;

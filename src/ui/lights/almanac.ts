@@ -14,6 +14,7 @@
 //   To try next  three combinations not yet found (`recipePages`), each drawn as the game draws the finished
 //                building, its name, how to make it (its Blocks where they go, the tray's picture of each kind
 //                with how many), what it makes from then on (Home 18: "0.24 a second"), and what finding it pays: Blocks, and gold once the town knows gold.
+//   Beyond your harbour  (Home 18) a settlement's charter, trade routes, great works: a picture each, a line or two.
 //   Found        everything found, small and in colour; what is offered and not yet found in pencil.
 //
 // A tap on a drawing pencils that building's plot on the ground where it fits (the sheet stays open). A Discovery
@@ -40,6 +41,9 @@ import { discoveryName } from './names';
 import { drawBlocks, drawingUrl, kindsOf, paysOf, recipePages } from './recipes';
 import { makesHtml, makesText } from './works/works-ui';
 import { goldText } from './words';
+import { REALM_ID, realmDone, type RealmAct } from './guide/realm-todo';
+import { REALM_ICON } from './works/realm-icons';
+import realmLines from './works/realm.lines';
 import './almanac.css';
 
 export interface Almanac {
@@ -73,6 +77,7 @@ export interface AlmanacOptions {
   tries?(entries: readonly string[]): void;
 }
 
+const REALM_ACTS: readonly RealmAct[] = ['charter', 'route', 'great'];
 type AlmanacEmpire = Pick<Empire, 'suggestions' | 'knows' | 'teach' | 'snapshot'>;
 
 /** (Home 18) The producer an entry's building is (the bread chain's bakery is found as the mill house); null: it makes nothing. */
@@ -123,8 +128,9 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   // (Free build's almanac button, the same picture: one look per thing.)
   const button = iconButton('guide', label, { class: 'lc-round lc-almanac-open', attrs: { hidden: '', 'data-ui': 'almanac-open', 'aria-expanded': 'false' } });
   const next = el('div', { class: 'lc-recipe-page', attrs: { 'data-ui': 'almanac-next' } });
+  const realm = el('div', { class: 'lc-recipe-page lc-almanac-realm', attrs: { 'data-ui': 'almanac-realm', hidden: '' } });
   const found = el('div', { class: 'lc-recipe-page lc-almanac-found', attrs: { 'data-ui': 'almanac-found' } });
-  const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'almanac' } }, [next, found]);
+  const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'almanac' } }, [next, realm, found]);
   const root = el('div', { class: 'lc-recipe lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground' } }, [el('span', { html: PENCIL }), sheet]);
   let isOpen = false;
 
@@ -150,8 +156,32 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
       [drawing(entry, 56, 42), el('span', { text: name }), ...(makes ? [el('span', { class: 'lc-almanac-makes', html: makesHtml(makes), attrs: { 'aria-label': makesText(makes) } })] : [])],
     );
   };
+  /**
+   * (Home 18) What other islands and the sea open up: a charter, a trade route, a great work, from the chapter she sails
+   * in. Three pictures; the one tapped has its lines under them (at first the first she has not done).
+   */
+  let read: RealmAct | null = null, wrote = '';
+  const fillRealm = (e: Empire): void => {
+    const on = !!e.realm && e.chapter >= 3;
+    if (realm.hidden === on) realm.hidden = !on;
+    if (!on) return;
+    const done = realmDone(e), at = read ?? REALM_ACTS.find((k) => !done.has(`${REALM_ID}${k}`)) ?? 'charter';
+    if (wrote === at) return;
+    wrote = at;
+    realm.replaceChildren(
+      el('h3', { text: realmLines.line('realm.almanac') }),
+      el('div', { class: 'lc-almanac-three' }, REALM_ACTS.map((k) =>
+        el('button', { class: 'lc-almanac-small', attrs: { type: 'button', 'data-realm': k, 'aria-pressed': String(k === at) }, on: { click: () => { read = k; fillRealm(empire()); } } }, [
+          el('span', { class: 'lc-almanac-realm-pic', html: REALM_ICON[k] }),
+          el('span', { text: realmLines.line(`realm.${k}`) }),
+        ]),
+      )),
+      el('p', { attrs: { 'aria-live': 'polite' }, text: realmLines.line(`realm.${at}-what`) }),
+    );
+  };
   const fill = (): void => {
     const e = empire();
+    fillRealm(e);
     const have = shapes();
     const p = recipePages(e, have);
     const tries = p.next.filter((x) => !p.found.includes(x)).slice(0, 3);

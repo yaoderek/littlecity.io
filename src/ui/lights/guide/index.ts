@@ -50,6 +50,7 @@ import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadP
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { townStep } from '@/life/lights/towns/town-step';
 import { addTodos } from '@/life/lights/todo';
+import { realmDone, realmStep } from './realm-todo';
 import { litLights, lightTodo, nextLight } from './next-light';
 import { ruinUninhabitable } from '@/world/damage';
 import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
@@ -644,7 +645,8 @@ export function createGuide(o: {
       afloat: ships.filter((s) => s.state !== 'building').length,
       houses: housesNow(),
       discoveries: shapes(e) + made,
-      cogToSend: ships.some((s) => s.kind === 'cog' && s.state === 'idle') && e.towns().some((tw) => tw.stance === 'friendly' && !tw.route),
+      realm: realmStep(e, o.stage),
+      realmDone: realmDone(e),
       town: townFact(),
       light: nextLight(e),
       lit: litLights(e),

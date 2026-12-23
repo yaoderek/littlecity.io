@@ -15,6 +15,7 @@ import type { Empire } from './api';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { goodPicture } from './goods';
+import { REALM_ICON } from './works/realm-icons';
 import type { TodoCost, TodoPay, TodoPicture, TodoRow } from './guide/todo';
 import lines from './logbook.lines';
 import start from './guide/start.lines';
@@ -69,6 +70,7 @@ function picture(p: TodoPicture): string {
   if ('good' in p) return goodPicture(p.good, 'lc-logbook-good');
   if ('block' in p) return blockIcon('lc-logbook-good');
   if ('boat' in p) return BOAT;
+  if ('realm' in p) return REALM_ICON[p.realm];
   // (Slice 04b) A building's own drawing, small (the Almanac's picture of it).
   if ('entry' in p) return `<img class="lc-logbook-entry" src="${drawingUrl(p.entry)}" alt="" width="30" height="23" decoding="async" draggable="false">`;
   return '';
