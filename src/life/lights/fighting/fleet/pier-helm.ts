@@ -31,6 +31,7 @@ import { hullOf as boatHullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { drawnHull } from '@/life/lights/ships/fleet.system';
 import { rigOf, type ShipRig } from '@/parts/actors/ships/rig';
+import { canvasBox, holds, under as pageUnder } from '../../boxes';
 import type { FleetShipView } from './fleet.rules';
 import './pier-helm.css';
 import { seaLayer } from '@/life/page';
@@ -189,7 +190,7 @@ export function setShipTap(stage: LifeStage, tap: ((ship: 'first' | number) => v
   if (tap) shipTaps.set(stage, tap);
   else shipTaps.delete(stage);
 }
-const finger = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const finger = (): boolean => holds('(pointer: coarse)');
 
 /** (Sea 29) The ship of hers glowing under the pointer now, by stage (the ship's card's hover card and right click). */
 const hoveredBy = new WeakMap<LifeStage, 'first' | number>();
@@ -372,9 +373,9 @@ export class PierHelms {
       return { s, who: l.who, take: take(l.who) };
     });
     // The ship under the pointer (over the page's own buttons, or off the canvas: none).
-    const rect = (view!.canvas as { getBoundingClientRect?(): DOMRect } | undefined)?.getBoundingClientRect?.();
+    const rect = this.pointer && (view!.canvas as { getBoundingClientRect?(): DOMRect } | undefined)?.getBoundingClientRect ? canvasBox(view!.canvas as Element) : null;
     const p = this.pointer && rect ? ([this.pointer.x - rect.left, this.pointer.y - rect.top] as P2) : null;
-    const overPage = p && this.pointer ? document.elementFromPoint(this.pointer.x, this.pointer.y) : null;
+    const overPage = p && this.pointer ? pageUnder(this.pointer.x, this.pointer.y) : null;
     const free = !overPage || overPage === view!.canvas || !!overPage.closest?.('[data-ui="sea"]');
     const ray = p && free ? view!.screenToRay?.(p[0], p[1]) : null;
     const hit = ray ? this.at({ x: ray.origin[0], y: ray.origin[1], z: ray.origin[2] }, { x: ray.dir[0], y: ray.dir[1], z: ray.dir[2] }) : null;

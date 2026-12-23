@@ -49,6 +49,7 @@ import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
+import { keepSize } from './canvas-size';
 import { createPacer, type Pacer } from '@/render/pacer';
 import { createGovernor, deviceLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
 import { createPace } from './pace';
@@ -292,6 +293,8 @@ const tiered = (s: GameStart): GameStart => (density === undefined ? s : { ...s,
 
 // ── the parts ────────────────────────────────────────────────────────────
 const canvas = document.getElementById('town') as HTMLCanvasElement;
+// (Platform 33) Empire: what stands on the screen asks for its size all day; the page is not laid out each time.
+if (lightsBoot) keepSize(canvas);
 // ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
 const drawParam = params.get('draw');
 const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;

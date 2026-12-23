@@ -17,7 +17,7 @@
 //
 // Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and (an old save) the skiff's place.
 
-import { canvasBox } from '@/life/lights/boxes';
+import { canvasBox, under } from '@/life/lights/boxes';
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
@@ -311,18 +311,11 @@ export function startShips(host: ShipsHost): Ships {
   // (Look 04) A finger's tap on a ship of hers: her card.
   if (host.openDock) setShipTap(view.stage, (ship) => host.openDock!(ship, null));
   window.addEventListener('pointermove', onMove, { passive: true });
-  /** What of the page is under the pointer, and the pointer (a new one with every move) and frames it stands for. */
-  let over: Element | null = null, overAt: { x: number; y: number } | null = null, overIn = 0;
   const hoverFrame = (): void => {
     const canvas = view.canvas as HTMLCanvasElement;
     let key: string | null = null;
     let shape: ReturnType<typeof yardOnScreen> = null;
-    // (Platform 33: asked when the pointer moves, else ten times a second. It lays the page out.)
-    if (pointer !== overAt || --overIn <= 0) {
-      over = pointer && typeof document !== 'undefined' ? document.elementFromPoint(pointer.x, pointer.y) : null;
-      [overAt, overIn] = [pointer, 6];
-    }
-    if (pointer && over === canvas && !host.busy() && !onMap && hoveredShip(view.stage) === null) {
+    if (pointer && under(pointer.x, pointer.y) === canvas && !host.busy() && !onMap && hoveredShip(view.stage) === null) {
       const r = canvasBox(canvas);
       const ray = view.screenToRay?.(pointer.x - r.left, pointer.y - r.top);
       if (ray) {

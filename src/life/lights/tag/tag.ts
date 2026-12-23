@@ -14,6 +14,7 @@
 // once it is tapped (`lc-act-told`).
 
 import { COIN_PICTURE } from '../sea/touch/pictures';
+import { holds } from '../boxes';
 import './tag.css';
 
 export type How = 'e' | 'q' | 'click';
@@ -28,10 +29,10 @@ export const CLICK_MARK =
 const howOf = new WeakMap<HTMLElement, { el: HTMLSpanElement; k: string }>();
 
 /** A finger is a click: on a screen with no hover the E key cap is never shown. */
-const noHover = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+const noHover = (): boolean => holds('(hover: none)');
 
 /** (Look 04) A finger's screen: tags are pictures there. */
-const finger = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const finger = (): boolean => holds('(pointer: coarse)');
 /** (Look 04) How long a tapped tag says its words (ms). */
 export const TOLD_MS = 1900;
 const told = new WeakMap<HTMLElement, number>();

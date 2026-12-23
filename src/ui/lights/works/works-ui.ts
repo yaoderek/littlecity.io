@@ -31,6 +31,7 @@ import { blockIcon } from '../block-icon';
 import { cardBandIn } from '../bounds';
 import { COIN } from '../count';
 import { goldText } from '../words';
+import { holds } from '@/life/lights/boxes';
 import lines from './blockworks.lines';
 import type { NoWorks, Stamp } from './stamp';
 import './works.css';
@@ -65,7 +66,7 @@ const NO: Record<Exclude<NoWorks, 'rule'>, Parameters<typeof lines.line>[0]> = {
 export const noWorksLine = (no: NoWorks | null): string | null => (no && no !== 'rule' ? lines.line(NO[no]) : null);
 
 /** A finger's screen: no hover, so what a piece makes is said once it is laid. */
-const finger = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const finger = (): boolean => holds('(pointer: coarse)');
 
 /** The kinds on the build bar that make something. */
 const earns = (id: string): id is ProducerKind => id in RATE || isWork(id);

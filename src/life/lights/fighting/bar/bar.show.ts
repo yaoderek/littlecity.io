@@ -29,6 +29,7 @@ import longshipLines from '../foes/longship/longship.lines';
 import sloopLines from '../foes/sloop/sloop.lines';
 import { chooseFoes, chooseShip, foeBarsOf, ownActOf, PLACE, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
 import lines from './bar.lines';
+import { holds } from '../../boxes';
 import './bar.css';
 import { seaLayer, theOne } from '@/life/page';
 
@@ -229,7 +230,7 @@ function look(st: State, layer: HTMLElement): void {
 }
 
 /** (Look 04) A finger's screen: ./bar.css places her own bar there, and the thumbs' buttons say what she may throw. */
-const onTouch = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const onTouch = (): boolean => holds('(pointer: coarse)');
 
 function place(st: State, layer: HTMLElement): void {
   if (!st.dirty) return;
