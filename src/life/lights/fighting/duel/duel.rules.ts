@@ -50,7 +50,7 @@
 
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, foeById, foesOf, herOf, keepHull, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
-import { bumpsOf, clearHeading, hullsNear, hullsOf, hullWhat, mayLie, ram, ROOM, shoved, tellHulls, type Bump } from '@/empire/lights/fighting/hulls';
+import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM, shoved, tellHulls, type Bump } from '@/empire/lights/fighting/hulls';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -739,7 +739,7 @@ export default defineRules<DuelBag, Duel>({
     };
     /** (Sea 37) `want` turned to the nearest heading whose way ahead is clear of land and every hull but the one it makes for. */
     const past = (f: Foe, a: Aim, her: Mark, want: number): number => {
-      const me = boxOfFoe(f), near = hullsNear(hullsOf(ctx), `foe:${f.id}`, me, 7, (o) => o.what === hullWhat(her.craft));
+      const me = boxOfFoe(f), near = hullsRound(ctx, `foe:${f.id}`, me, 7, (o) => o.what === hullWhat(her.craft));
       if (!near.length) return want;
       const c = clearHeading(me, want, near, (x, z, h) => water(x, z) && inHome(f, x, z) && hullOk({ ...me, x, z, heading: h }, me), ROOM, a.veer);
       if (c.side && c.clear) a.veer = c.side;

@@ -287,10 +287,11 @@ const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 function laidOn(g: Gun, st: State, her: { x: number; z: number }): { id: string; x: number; z: number } | null {
   let best: { id: string; x: number; z: number } | null = null, d = Infinity;
   for (const f of g.foes()) {
-    if (g.state(f.id) === 'far') continue;
-    if (f.id === st.at) return f;
-    const q = Math.hypot(f.x - her.x, f.z - her.z);
-    if (q < d) [best, d] = [f, q];
+    // (Platform 33: whether one is in reach is a search of its own; asked only of one that would be taken.)
+    const q = Math.hypot(f.x - her.x, f.z - her.z), last = f.id === st.at;
+    if ((!last && q >= d) || g.state(f.id) === 'far') continue;
+    if (last) return f;
+    [best, d] = [f, q];
   }
   return best;
 }

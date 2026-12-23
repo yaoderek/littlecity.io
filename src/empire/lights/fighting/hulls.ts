@@ -4,6 +4,7 @@
 //   hullsOf(ctx)     each hull afloat now, as its rectangle: every foe claimed, her ships the foes see, and all the
 //                    shell sees drawn that no rules know (`tellHulls`: her ships moored and on routes, a town's trader,
 //                    callers at the quays, barges, raiders' boats)
+//   hullsRound(…)    those near one that sails, the same as out of `hullsOf`, without listing every hull again
 //   sailClear(…)     THE way a raider sails: toward a heading, round land, piers and hulls; never into one. Whatever
 //                    moves a hull by rules calls this each tick and lies where it says.
 //   mayLie(…)        the last word before a hull is moved some other way: may it lie there?
@@ -16,7 +17,7 @@
 
 import type { Ctx } from '../shared/context';
 import { directionOf, drawnHullOf, hullGap, hullsWithin, turnFrom, type Afloat, type HullBox } from '@/empire/voyage/sailing';
-import { foesOf, FOE_HULL, prizesOf, shipsSeen, type Foe } from './foes';
+import { foesBy, foesOf, FOE_HULL, prizesOf, shipsSeen, type Foe, type SeenShip } from './foes';
 
 /** Water kept between hulls (edge to edge, columns); seconds held before backing off, and backing. */
 export const ROOM = 0.35;
@@ -59,13 +60,17 @@ interface Sea {
   t: number;
   list: Afloat[];
   toldList: readonly Afloat[];
+  /** (Platform 33) Every hull as `hullsRound` first saw them at `roughAt` (seconds of play), and who tells of each. */
+  rough: readonly Afloat[];
+  by: readonly string[];
+  roughAt: number;
   ways: Map<string, Way>;
   bumps: Bump[];
 }
 const seas = new WeakMap<object, Sea>();
 const seaOf = (ctx: Ctx): Sea => {
   let s = seas.get(ctx);
-  if (!s) seas.set(ctx, (s = { told: null, t: NaN, list: [], toldList: [], ways: new Map(), bumps: [] }));
+  if (!s) seas.set(ctx, (s = { told: null, t: NaN, list: [], toldList: [], rough: [], by: [], roughAt: NaN, ways: new Map(), bumps: [] }));
   return s;
 };
 
@@ -83,8 +88,19 @@ const foeBox = (f: Pick<Foe, 'x' | 'z' | 'r' | 'long' | 'beam' | 'heading'>): Hu
 /** Her ship's name among the hulls (`first`, `ship:3`), as the voyage names it. */
 export const hullWhat = (c: { kind: string; ship: number | null }): string => (c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `ship:${c.ship ?? 0}`);
 
+/** Who tells of a hull that is no foe's: her ships the foes see, and what the shell (or a prize's owner) says. */
+const HERS = ' hers', TOLD = ' told';
+/** (A town's own trader is told of by the shell; a merchant the Harpooners run down is a hull like any foe's.) */
+const hullOfFoe = (f: Foe): string => (f.owner === 'town-ships' ? 'trader' : `foe:${f.id}`);
+const shipBox = (o: SeenShip): Afloat => {
+  const [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
+  return { what: hullWhat(o.craft), x: o.x, z: o.z, heading: o.heading, long, beam };
+};
+
 /** Every hull on the water now (read only). A foe is `foe:<id>`; her ships `first`, `ship:<id>`. */
-export function hullsOf(ctx: Ctx): readonly Afloat[] {
+export const hullsOf = (ctx: Ctx): readonly Afloat[] => listHulls(ctx);
+/** `by`: filled with who tells of each (a foe's owner, HERS, TOLD). */
+function listHulls(ctx: Ctx, by: string[] = []): Afloat[] {
   const s = seaOf(ctx), t = ctx.s.played;
   if (s.t !== t) {
     s.t = t;
@@ -99,24 +115,30 @@ export function hullsOf(ctx: Ctx): readonly Afloat[] {
   const had = new Set<string>();
   for (const f of foesOf(ctx)) {
     if (!f.afloat || f.passes) continue;
-    // (A town's own trader is told of by the shell; a merchant the Harpooners run down is a hull like any foe's.)
-    const trades = f.owner === 'town-ships', what = trades ? 'trader' : `foe:${f.id}`;
-    if (trades && s.toldList.some((o) => o.what === 'trader')) continue;
+    const what = hullOfFoe(f);
+    if (what === 'trader' && s.toldList.some((o) => o.what === 'trader')) continue;
     had.add(what);
     out.push({ what, ...foeBox(f) });
+    by.push(f.owner);
   }
   // (A beaten one lying still to be taken.)
   for (const p of prizesOf(ctx)) {
     if (had.has(`foe:${p.id}`)) continue;
     had.add(`foe:${p.id}`);
     out.push({ what: `foe:${p.id}`, ...foeBox({ r: FOE_HULL, ...p }) });
+    by.push(TOLD);
   }
   for (const o of shipsSeen(ctx)) {
-    const what = hullWhat(o.craft), [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
-    had.add(what);
-    out.push({ what, x: o.x, z: o.z, heading: o.heading, long, beam });
+    const box = shipBox(o);
+    had.add(box.what);
+    out.push(box);
+    by.push(HERS);
   }
-  for (const o of s.toldList) if (!had.has(o.what) && !o.what.startsWith('foe:') && Number.isFinite(o.x) && Number.isFinite(o.z)) out.push(o);
+  for (const o of s.toldList)
+    if (!had.has(o.what) && !o.what.startsWith('foe:') && Number.isFinite(o.x) && Number.isFinite(o.z)) {
+      out.push(o);
+      by.push(TOLD);
+    }
   return out;
 }
 
@@ -126,6 +148,39 @@ export const hullsNear = (hulls: readonly Afloat[], what: string, me: HullBox, r
     const far = (me.long + o.long) / 2 + r;
     return o.what !== what && Math.abs(o.x - me.x) < far && Math.abs(o.z - me.z) < far && !but?.(o);
   });
+
+/** Columns no hull moves in one tick, with room to spare. */
+const MOVED = 3;
+/**
+ * (Platform 33) `hullsNear(hullsOf(ctx), …)`, for whatever sails: a score of raiders ask at every tick, and each had every
+ * hull listed anew. The hulls are listed once a tick, to know which could be near; only of those is it asked again where
+ * they lie this moment, of the one that tells of them.
+ */
+export function hullsRound(ctx: Ctx, what: string, me: HullBox, r = 7, but?: (o: Afloat) => boolean): Afloat[] {
+  const s = seaOf(ctx), t = ctx.s.played;
+  if (s.roughAt !== t) {
+    const by: string[] = [];
+    [s.rough, s.by, s.roughAt] = [listHulls(ctx, by), by, t];
+  }
+  const now: Afloat[] = [];
+  let ships: Afloat[] | null = null, foes: Map<string, readonly Foe[]> | null = null;
+  s.rough.forEach((o, i) => {
+    const far = (me.long + o.long) / 2 + r + MOVED;
+    if (o.what === what || Math.abs(o.x - me.x) >= far || Math.abs(o.z - me.z) >= far) return;
+    const by = s.by[i]!;
+    if (by === TOLD) now.push(o);
+    else if (by === HERS) {
+      const q = (ships ??= shipsSeen(ctx).map(shipBox)).find((w) => w.what === o.what);
+      if (q) now.push(q);
+    } else {
+      let list = (foes ??= new Map<string, readonly Foe[]>()).get(by);
+      if (!list) foes.set(by, (list = foesBy(ctx, by)));
+      const f = list.find((w) => hullOfFoe(w) === o.what);
+      if (f?.afloat && !f.passes) now.push({ what: o.what, ...foeBox(f) });
+    }
+  });
+  return hullsNear(now, what, me, r, but);
+}
 
 /** May a hull go from `now` to `next`: `room` clear of every other, or no nearer one than it lies. */
 export function mayLie(now: HullBox, next: HullBox, near: readonly HullBox[], room = ROOM): boolean {
@@ -178,7 +233,7 @@ export function shoved(ctx: Ctx, what: string, dt: number): { x: number; z: numb
 export function ram(ctx: Ctx, what: string, me: HullBox, vx: number, vz: number): void {
   if (Math.hypot(vx, vz) < BUMP) return;
   const t = ctx.s.played;
-  for (const o of hullsNear(hullsOf(ctx), what, me, 1)) {
+  for (const o of hullsRound(ctx, what, me, 1)) {
     if (!o.what.startsWith('foe:') || hullGap(me, o) > 0.2 || (o.x - me.x) * vx + (o.z - me.z) * vz <= 0) continue;
     const w = wayOf(ctx, o.what);
     if (t - w.bumped <= BUMP_EACH) continue;
@@ -244,7 +299,7 @@ export function clearHeading(me: HullBox, want: number, near: readonly HullBox[]
 export function sailClear(ctx: Ctx, a: SailAsk): Sailed {
   const { me, fits, dt } = a, t = ctx.s.played, room = a.room ?? ROOM;
   const w = wayOf(ctx, a.what);
-  const near = hullsNear(hullsOf(ctx), a.what, me, Math.max(7, a.pace * 2.5 + 3), a.but);
+  const near = hullsRound(ctx, a.what, me, Math.max(7, a.pace * 2.5 + 3), a.but);
   const at = (x: number, z: number, heading: number): HullBox => ({ x, z, heading, long: me.long, beam: me.beam });
   const free = (x: number, z: number, h: number): boolean => (fits(x, z, h) || !fits(me.x, me.z, me.heading)) && mayLie(me, at(x, z, h), near, room);
 

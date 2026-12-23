@@ -395,6 +395,14 @@ export function foesOf(ctx: Ctx): Foe[] {
   return out;
 }
 
+/** (Platform 33) One owner's foes, as `foesOf` lists them. */
+export function foesBy(ctx: Ctx, owner: string): Foe[] {
+  const reg = registryOf(ctx), claim = reg.claims.get(owner);
+  if (!claim) return [];
+  const list = listOf(claim), keep = sameList(reg, owner, list), veiled = reg.veils.size > 0 ? veilsOf(ctx) : [], seen = seenOnce(ctx);
+  return list.filter(soundClaim).map((f) => foeKept(owner, f, veiled, seen, keep));
+}
+
 /**
  * (Platform 14d) The foe of this id, as `foesOf(ctx).find((f) => f.id === id)` has it (the first of that id in the
  * owners' order): every owner is asked its list as there, but only that foe is made. (Platform 25) `afloat`: as

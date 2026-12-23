@@ -7,7 +7,7 @@
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
-import { hullsNear, hullsOf, mayLie } from '@/empire/lights/fighting/hulls';
+import { hullsRound, mayLie } from '@/empire/lights/fighting/hulls';
 import { headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { fleetStrength, shipsOwned } from '../../../fighting/kraken/fair';
 import { joinDeck } from '../deck/deck.rules';
@@ -138,7 +138,7 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
             swim(ctx, k, her.x + way.x + Math.sin(place) * GHOST.ring, her.z + way.z + Math.cos(place) * GHOST.ring, v, k.phase === 'gone' ? 4 : GHOST.turns, dt, (x, z, yaw) => {
               // (Sea 37) Round every hull, seen or not: she never fades back into one.
               const me = boxOf(k.x, k.z, k.yaw);
-              return mayLie(me, boxOf(x, z, yaw), hullsNear(hullsOf(ctx), `foe:ghost-ship-${k.n}`, me, 3));
+              return mayLie(me, boxOf(x, z, yaw), hullsRound(ctx, `foe:ghost-ship-${k.n}`, me, 3));
             });
           }
         } else k.v *= Math.exp(-0.8 * dt);

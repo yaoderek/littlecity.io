@@ -14,7 +14,7 @@ import { rand } from '@/core/rand';
 import { ROUTE_RAID } from '@/empire/lights/home/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
-import { hullsNear, hullsOf, mayLie, sailClear } from '@/empire/lights/fighting/hulls';
+import { hullsRound, hullsOf, mayLie, sailClear } from '@/empire/lights/fighting/hulls';
 import { craftSea } from '@/empire/voyage/solid';
 import { leaveWreck } from '../../fighting/wreckage/wreckage.rules';
 
@@ -161,7 +161,7 @@ export default defineRules<RouteRaidBag, RouteRaid>({
       const her = hullsOf(ctx).find((o) => o.what === `ship:${t.ship}`);
       const off = ((her?.beam ?? 1.6) + BEAM) / 2 + TOUCH;
       const x = t.x + Math.cos(t.yaw) * r.side * off, z = t.z - Math.sin(t.yaw) * r.side * off;
-      const near = hullsNear(hullsOf(ctx), WHAT, boxAt(r.x, r.z, r.yaw), 3);
+      const near = hullsRound(ctx, WHAT, boxAt(r.x, r.z, r.yaw), 3);
       const turn = angle(t.yaw - r.yaw), yaw = r.yaw + Math.sign(turn) * Math.min(Math.abs(turn), 1.3 * dt);
       if (mayLie(boxAt(r.x, r.z, r.yaw), boxAt(r.x, r.z, yaw), near, TOUCH * 0.9)) r.yaw = yaw;
       const d = Math.hypot(x - r.x, z - r.z), go = Math.min(d, ROUTE_RAID.speed * 0.6 * dt), k = d > 1e-6 ? go / d : 0;

@@ -626,16 +626,22 @@ export default defineRules<FleetBag, Fleet>({
     const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number; held: number; clear: { moves: { heading: number; by: number }[]; wait: number } | null; quit: boolean }>();
 
     // ── her ships, for the foes to see ──
+    // (Platform 33) The waters armed foes hold, listed once a tick and only for a ship lying moored: every foe was, for
+    // everybody who asks which of her ships are seen, a score of times a frame.
+    let held: { t: number; homes: { x: number; z: number; r: number }[] } = { t: NaN, homes: [] };
+    const homesHeld = (): { x: number; z: number; r: number }[] => {
+      if (held.t !== s.played) held = { t: s.played, homes: foesOf(ctx).flatMap((f) => (f.armed && f.home ? [f.home] : [])) };
+      return held.homes;
+    };
     function seenByFoes(): ShipClaim[] {
       const out: ShipClaim[] = [];
-      const foes = foesOf(ctx).filter((f) => f.armed && f.home);
       for (const key of afloat()) {
         if (gone(key)) continue;
         const o = bag.out[key];
         let at: { x: number; z: number; heading: number } | null = o ?? null;
-        if (!at && foes.length) {
+        if (!at && homesHeld().length) {
           const m = mooringOf(key);
-          if (m && foes.some((f) => Math.hypot(m.x - f.home!.x, m.z - f.home!.z) <= f.home!.r)) at = { ...m, heading: 0 };
+          if (m && homesHeld().some((h) => Math.hypot(m.x - h.x, m.z - h.z) <= h.r)) at = { ...m, heading: 0 };
         }
         if (at) out.push({ craft: craftOfKey(key), x: at.x, z: at.z, heading: at.heading });
       }
