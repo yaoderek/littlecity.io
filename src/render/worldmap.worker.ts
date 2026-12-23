@@ -7,7 +7,8 @@ import { createImageHost, type HostCounts, type TileOut } from './tiles/image-ti
 import type { WorldMapInput } from './worldmap';
 
 export type MapAsk =
-  | { kind: 'world'; input: WorldMapInput }
+  /** (Platform 33) `land`: absent, the land is as it was last sent (its three pictures are 6 MB to copy). */
+  | { kind: 'world'; input: Omit<WorldMapInput, 'height'> & { height?: WorldMapInput['height'] } }
   | { kind: 'want'; keys: number[] }
   | { kind: 'drop'; keys: number[] }
   | { kind: 'back'; buf: ArrayBuffer };
@@ -19,6 +20,7 @@ export interface MapAnswer {
 }
 
 const host = createImageHost();
+let land: Pick<WorldMapInput, 'height' | 'material' | 'shelf'> = { height: [] };
 const post = (self as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage.bind(self);
 let running = false;
 let lastDone = false;
@@ -34,7 +36,11 @@ const run = (): void => {
 };
 self.onmessage = (e: MessageEvent<MapAsk>) => {
   const m = e.data;
-  if (m.kind === 'world') host.setWorld(m.input);
+  if (m.kind === 'world') {
+    const { height, material, shelf } = m.input;
+    if (height) land = { height, material, shelf };
+    host.setWorld({ ...m.input, ...land });
+  }
   else if (m.kind === 'want') host.want(m.keys);
   else if (m.kind === 'drop') for (const k of m.keys) host.drop(k);
   else host.back(m.buf);

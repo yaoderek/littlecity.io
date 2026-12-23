@@ -109,7 +109,8 @@ import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { createChartWindow, type ChartWindow } from './chart-window';
-import { CHART_WATERS, coverOf, waterWarmth } from './worldmap';
+import { createMapCover, type Cover, type MapCover } from './map-cover';
+import { CHART_WATERS, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
 import { isFilming, seaStorm, stormRows } from './sea-storm';
 
@@ -826,7 +827,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const MAP_STILL_PX = 0.25;
   /** Columns a second the cloud's edge drifts (mist.ts mistBillow), and the swell moves (seaSwell), at most. */
   const EDGE_DRIFT = 0.03, SWELL_DRIFT = 1.2;
-  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean; marked?: MistMask | null; due?: ShapePlan | null; dueAt?: number } | null = null;
+  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean; marked?: MistMask | null; due?: ShapePlan | null; dueAt?: number; cover?: MapCover; covering?: { shape: ShapePlan; steps: Generator<void, Cover> } | null } | null = null;
   /** The map's marks (mapmarks.ts): drawn over it, what the mask asks for and the boat. */
   let mapMarks: MapMarksDraw | null = null;
   let markList: MapMark[] = [];
@@ -4269,9 +4270,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // growing district by district began it again from its first row every second, so the first picture was never
         // done and painting was a fifth of the frames' time while she sailed. The next is painted where it changed.
         const paintDue = wm.shape === null ? shownYet : performance.now() - (wm.dueAt ?? 0) > 700 && !wm.pass.busy();
+        // (Platform 33) What stands is read a little a frame (./map-cover.ts), or at once when the map is showing.
+        let covered: Cover | null = null;
         if (wm.shape !== shape && (paintDue || flatFade(mapSw.k) > 0)) {
+          if (wm.covering?.shape !== shape) wm.covering = { shape, steps: (wm.cover ??= createMapCover(mistMask.size)).steps(shape) };
+          const till = flatFade(mapSw.k) > 0 ? Infinity : performance.now() + slice(MAP_PAINT_MS);
+          for (let r = wm.covering.steps.next(); ; r = wm.covering.steps.next()) {
+            if (r.done) covered = r.value;
+            if (r.done || performance.now() >= till) break;
+          }
+        }
+        if (covered) {
           wm.shape = shape;
-          const { cover, tone } = coverOf(mistMask.size, shape.kinds, shape.world.floors, shape.structureAt as ReadonlyMap<number, string | number>);
+          wm.covering = null;
+          const { cover, tone } = covered;
           wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone, shelf: shape.terrain.shelf });
           if (!wm.compiled) {
             wm.compiled = true;

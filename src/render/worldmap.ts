@@ -47,7 +47,7 @@ const mix = (a: RGB, b: RGB, t: number): [number, number, number] => [a[0] + (b[
 export const COVER = { none: 0, tree: 1, roof: 2, path: 3, field: 4 } as const;
 
 /** Kinds drawn as a roof from above (walls, fences, docks and stairs are left to the ground). */
-const ROOFED = new Set(['house', 'tower', 'lighthouse', 'arch', 'marble', 'pillar', 'windmill', 'fountain', 'stall', 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry']);
+export const ROOFED: ReadonlySet<string> = new Set(['house', 'tower', 'lighthouse', 'arch', 'marble', 'pillar', 'windmill', 'fountain', 'stall', 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry']);
 
 /** A string's hash, 0 to 2^32. */
 function strHash(s: string): number {
@@ -55,6 +55,19 @@ function strHash(s: string): number {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
+
+/** (A roof over a tree over a path or a field: the topmost thing seen from above.) */
+const COVER_RANK = [0, 2, 3, 1, 1];
+/** Puts `k` on column `i` if nothing over it is there already; whether it did. */
+export function coverOn(cover: Uint8Array, i: number, k: number): boolean {
+  if (COVER_RANK[k]! < COVER_RANK[cover[i]!]!) return false;
+  cover[i] = k;
+  return true;
+}
+/** What a floor is from above. */
+export const floorCover = (f: string): number => (f === 'path' || f === 'plaza' ? COVER.path : COVER.field);
+/** Which of the roof colours a cell's building has (`sid`: the building; none: by its place). */
+export const roofTone = (cell: number, sid: string | number | undefined): number => (sid === undefined ? strHash(`${keyX(cell)},${keyZ(cell)}`) : strHash(String(sid))) % RAMPS.roof.length;
 
 /**
  * What stands on each column (COVER) and, under a roof, which of the roof colours its building has: from the
@@ -67,25 +80,18 @@ export function coverOf(
   structureAt?: ReadonlyMap<number, string | number>,
 ): { cover: Uint8Array; tone: Uint8Array } {
   const cover = new Uint8Array(size * size), tone = new Uint8Array(size * size);
-  // (A roof over a tree over a path or a field: the topmost thing seen from above.)
-  const rank = [0, 2, 3, 1, 1];
   const put = (cell: number, k: number): number => {
     const x = keyX(cell), z = keyZ(cell);
     if (x < 0 || z < 0 || x >= size || z >= size) return -1;
     const i = x + z * size;
-    if (rank[k]! >= rank[cover[i]!]!) {
-      cover[i] = k;
-      return i;
-    }
-    return -1;
+    return coverOn(cover, i, k) ? i : -1;
   };
-  for (const [cell, f] of floors) put(cell, f === 'path' || f === 'plaza' ? COVER.path : COVER.field);
+  for (const [cell, f] of floors) put(cell, floorCover(f));
   for (const [cell, kind] of kinds) {
     if (kind === 'tree') put(cell, COVER.tree);
     else if (ROOFED.has(kind)) {
       const i = put(cell, COVER.roof);
-      const sid = structureAt?.get(cell);
-      if (i >= 0) tone[i] = (sid === undefined ? strHash(`${keyX(cell)},${keyZ(cell)}`) : strHash(String(sid))) % RAMPS.roof.length;
+      if (i >= 0) tone[i] = roofTone(cell, structureAt?.get(cell));
     }
   }
   return { cover, tone };

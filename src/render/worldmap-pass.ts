@@ -245,7 +245,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
   const send = (m: MapAsk, t?: Transferable[]): void => {
     if (worker) worker.postMessage(m, t ?? []);
     else if (host) {
-      if (m.kind === 'world') host.setWorld(m.input);
+      if (m.kind === 'world') host.setWorld(lastInput!);
       else if (m.kind === 'want') host.want(m.keys);
       else if (m.kind === 'drop') for (const k of m.keys) host.drop(k);
       else host.back(m.buf);
@@ -440,9 +440,10 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     begin(input) {
       start();
       setPyramid(input.size);
+      const was = lastInput, sameLand = was?.size === input.size && was.height === input.height && was.material === input.material && was.shelf === input.shelf;
       lastInput = input;
-      // (Copied, a few MB: the land is the world's own.)
-      send({ kind: 'world', input });
+      // (Copied: the land is the world's own, and goes over only when it is another.)
+      send({ kind: 'world', input: sameLand ? { size: input.size, cover: input.cover, tone: input.tone } : input });
       rewant(performance.now());
       workerDone = false;
     },
