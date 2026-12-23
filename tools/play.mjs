@@ -10,6 +10,7 @@
 //   voyage   from the town to the helm, a long way fast through new districts, and home
 //   fight    her fleet against an outpost and its sloop: turn, fire, ships burning; then its walls and houses blown up
 //   cards    the map and the cards, opened and closed
+//   houses   the director's own check: 24 clicks for houses in the full harbour, one after another, then ten undos
 //   towers, moor, piers   tall towers coming down; sailing in to moor; along the harbour's docks at the helm
 //
 // For each: frames (median, p95, p99, worst, over 20 ms, over two refreshes), what the worst frames held, the delay
@@ -444,6 +445,31 @@ const SESSIONS = {
         await m.to(W * 0.35, H * 0.6, 900);
       };
       await round(ms, [build, hover, remove, pan, zoom, build, turn, pan]);
+    },
+  },
+  // The full harbour as it opens; `ms` is how long the clicks and the undos may take, all told.
+  houses: {
+    q: 'ready=harbour-full&debug=1',
+    async before(page) {
+      await page.evaluate(() => document.querySelector('[data-item="house"], .lc-house')?.click());
+      await wait(3000);
+      return '';
+    },
+    async run(page, m, ms) {
+      const each = ms / 34;
+      await mark(page, 'build');
+      for (let i = 0; i < 24; i++) {
+        const t = performance.now(), p = await page.evaluate((n) => window.__play.spot(n), (i * 7) % 40);
+        if (!p) continue;
+        await m.to(p.x, p.y, each * 0.5);
+        await m.click();
+        await wait(Math.max(0, each - (performance.now() - t)));
+      }
+      await mark(page, 'undo');
+      for (let i = 0; i < 10; i++) {
+        await page.keyboard.press('Meta+z');
+        await wait(each);
+      }
     },
   },
   voyage: {
