@@ -219,6 +219,11 @@ export interface TownView {
    * round (x, z), are built now by the workers, and kept a while, so it stands whole as it is seen.
    */
   expectAt?(x: number, z: number, reach: number): void;
+  /**
+   * Added by the lights (Platform 33). Said each frame while it is so: the view is about to be set down at (x, z) (she wakes
+   * at home after a sinking). What stands near it is built ahead, a little a frame, so it is whole when it is shown.
+   */
+  aheadAt?(x: number, z: number): void;
   /** The place `expectAt` was told of, for that while; null: none (its shapes are worked out first: src/app/main.ts). */
   expecting?(): { x: number; z: number } | null;
   /**

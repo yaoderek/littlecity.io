@@ -1649,6 +1649,8 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 12) Sunk: once the view is dark she leaves the helm and is at her own pier, on foot; what went
       // down with her is said once; with no ship to sail, the shipyard is named.
       const dl = contentOf(empire, duel);
+      // (Platform 33) From the moment she goes down it is known where the view will be when the light comes back.
+      if (dl?.sinking || (dl?.came && !dl.came.laid)) view.aheadAt?.(voyage.berth.x, voyage.berth.z);
       if (dl?.came && !dl.came.laid) {
         // (Laid at her berth first, so that leaving the helm there she lies at it, as she does coming home.)
         const berth = voyage.berth;

@@ -7,7 +7,7 @@ import { rand } from '@/core/rand';
 import { PALETTE } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
 import type { Structure } from '@/resolve/plan';
-import { chunkDistance, chunkKey, drawsFromTiles, FAR, farHash, farTerrain, NEAR, silhouetteOf, STILL_MS, streamPlan, TILE_ZOOM, type StreamPlan, BIG_FAR, BIG_NEAR } from './stream';
+import { chunkDistance, chunkKey, drawsFromTiles, FAR, farHash, farTerrain, NEAR, silhouetteOf, SNAP, STILL_MS, streamPlan, TILE_ZOOM, type StreamPlan, BIG_FAR, BIG_NEAR } from './stream';
 
 const flat = (level: number): Terrain => ({
   seed: 1,
@@ -51,6 +51,22 @@ describe('which chunks stream', () => {
     const p = streamPlan(chunks, full, 8, 8);
     expect(p.leave).toEqual([chunkKey(beyond)]);
     expect(p.enter.some((c) => full.has(chunkKey(c)))).toBe(false);
+  });
+});
+
+describe('a place the view is about to be set down at (Platform 33)', () => {
+  test('what is within SNAP of it comes in after her own, nearest first, and stays', () => {
+    const chunks = Array.from({ length: 60 }, (_, i) => chunkAt(i, 0));
+    const there = { x: 700, z: 8 };
+    const own = streamPlan(chunks, new Set(), 8, 8).enter;
+    const { enter } = streamPlan(chunks, new Set(), 8, 8, 0, Infinity, undefined, there);
+    expect(enter.slice(0, own.length)).toEqual(own);
+    const more = enter.slice(own.length);
+    expect([...more].sort((a, b) => a.cx - b.cx)).toEqual(chunks.filter((c) => chunkDistance(c, there.x, there.z) <= SNAP));
+    expect(more.map((c) => chunkDistance(c, there.x, there.z))).toEqual(more.map((c) => chunkDistance(c, there.x, there.z)).sort((a, b) => a - b));
+    const full = new Set(more.map(chunkKey));
+    expect(streamPlan(chunks, full, 8, 8, 0, Infinity, undefined, there).leave).toEqual([]);
+    expect(new Set(streamPlan(chunks, full, 8, 8).leave)).toEqual(full);
   });
 });
 

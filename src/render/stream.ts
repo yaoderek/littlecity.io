@@ -22,7 +22,7 @@ import { sortIndicesBy } from './tiles/sort';
 export const NEAR = 72;
 /** A full chunk this far from her goes back to its silhouette. (Between the two it stays as it is.) */
 export const FAR = 96;
-/** Within this of her, a chunk that is not full is built at once (a jump: the first frame, a sail-to). */
+/** Within this of her, a chunk that is not full is built at once behind the loader, and in play before all else (LAND_MS a frame). */
 export const SNAP = 40;
 /** A focus that moved further than this in one frame jumped. */
 export const JUMP = 24;
@@ -63,11 +63,11 @@ export function streamBetween(a: readonly [number, number, number], b: readonly 
 export const ROW_STRIPS = 16;
 /** Milliseconds a frame may spend building a chunk that is coming in. */
 export const STREAM_MS = 4;
-/** (Platform 25) Milliseconds a frame the stream may build while the map gives way over a place not built (index.ts). */
+/** (Platform 25) Milliseconds a frame the stream may build over a place not built: the map giving way, a view gone far (index.ts). */
 export const LAND_MS = 10;
 /** (Platform 25) Where the map's change (0 the 3D view, 1 the map) waits for them: still straight overhead, the map mostly showing. */
 export const LAND_HOLD_K = 0.8;
-/** (Platform 25) The longest it waits (seconds): then down, and whatever is still missing near is built at once, as before. */
+/** (Platform 25) The longest it waits (seconds): then down, and whatever is still missing near comes in there. */
 export const LAND_HOLD_S = 1.5;
 
 export const chunkKey = (c: { cx: number; cz: number }): string => `${c.cx}:${c.cz}`;
@@ -116,8 +116,10 @@ export interface StreamPlan {
  * the full ones to send back (beyond FAR). `lift`: the eye's height over LIFT_FROM (liftOf), counted in.
  * `out` (Tiles 5): filled again in place, its arrays reused (a flight high over the chart had thousands of chunks to
  * bring in, an object each and a sort, every frame); without it a new plan is made.
+ * `ahead` (Platform 33): where the view is about to be set down: the chunks within SNAP of it come in too, after its own,
+ * and stay.
  */
-export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity, out?: StreamPlan): StreamPlan {
+export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity, out?: StreamPlan, ahead: { x: number; z: number } | null = null): StreamPlan {
   // Perspective: a one-column feature projects to roughly focalPixels / distance.
   // Keep the landing radius even on small displays. Preserve a wider exit band.
   const near = Math.max(SNAP, Math.min(NEAR, focalPixels / 6));
@@ -141,9 +143,14 @@ export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, 
     const d = lift > 0 ? Math.sqrt(g * g + lift * lift) : g;
     const k = keys[i]!;
     if (full.has(k)) {
-      if (d > far) leave.push(k);
+      if (d > far && !(ahead && chunkDistance(chunks[i]!, ahead.x, ahead.z) <= NEAR)) leave.push(k);
     } else if (d <= near) {
       dist[i] = d;
+      order[m++] = i;
+    } else if (ahead) {
+      const a = chunkDistance(chunks[i]!, ahead.x, ahead.z);
+      if (a > SNAP) continue;
+      dist[i] = near + a;
       order[m++] = i;
     }
   }

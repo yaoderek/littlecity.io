@@ -138,6 +138,8 @@ const TILE_BUDGET = 48 * 1024 * 1024;
 const INK_MIN_PX = 0.8;
 /** (Tiles 2) A frame's uploads of tiles built by the workers: at most this many milliseconds and bytes (at least one tile). */
 const UPLOAD_MS = 1.5, UPLOAD_BYTES = 512 * 1024;
+/** (Platform 33) How long after it was last said the view counts as about to be set down somewhere (`aheadAt`, ms). */
+const AHEAD_MS = 1000;
 /** (Lighthouses 10) Silhouettes built ahead of the eye (`expectAt`) are kept this long (ms). */
 const EXPECT_MS = 12_000;
 /** (Tiles 2) Silhouettes built ahead for chunks about to go back, kept at most this many. */
@@ -2655,7 +2657,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Platform 24) The flat map shows, is coming or is going (the 3D world is not what is looked at). */
   const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
   /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
-  const streamCentre = (): [number, number] => (!chartingNow() ? focusPoint() : mapSw.on ? (focusAt ?? focusPoint()) : [goal.target[0], goal.target[2]]);
+  // (Platform 33) And where the builder's view goes when it eases a long way (home from the helm): nothing is built along the way.
+  const streamCentre = (): [number, number] => {
+    if (chartingNow()) return mapSw.on ? (focusAt ?? focusPoint()) : [goal.target[0], goal.target[2]];
+    if (!eyePose && shownYet && Math.hypot(goal.target[0] - shown.target[0], goal.target[2] - shown.target[2]) > JUMP) return [goal.target[0], goal.target[2]];
+    return focusPoint();
+  };
+  /** (Platform 33) Where the view is about to be set down (`aheadAt`), and until when that is so (ms). */
+  let ahead: { x: number; z: number; till: number } | null = null;
   /** (Tiles 5) The stream's plan, its arrays reused every frame (streamPlan's `out`). */
   const framePlan: StreamPlan = { enter: [], leave: [] };
   const streamStep = (next: ShapePlan): void => {
@@ -2663,7 +2672,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // streamed: the chunks round where the view was stay as they are. (Zooming the map out to the whole chart sent
     // every one of them back, and the way down built them all again, most in one frame.) A chunk already coming in
     // goes on coming in. On the way back down the stream follows the ground it comes down to, a share of each frame,
-    // and what is still missing within SNAP of a new place is built at once only when the 3D view is whole again.
+    // and what is still missing within SNAP of a new place comes in as after any jump.
+    // (Platform 33) A jump (home from the helm, H, a mission's place) built all of it within SNAP in that one frame, a
+    // third of a second, and on the way there again wherever that long frame had let the view get to. Only behind the
+    // loader now: in play the silhouettes stand in while the stream brings the near chunks in, LAND_MS a frame, their land
+    // and pieces from the workers.
     const charting = chartingNow();
     if (charting && mapSw.on) {
       if (arriving) {
@@ -2682,7 +2695,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     stepBig(x, z, lift);
     const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : Infinity;
     // (Tiles 5) Filled again in place: nothing made a frame.
-    const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan);
+    if (ahead && performance.now() > ahead.till) ahead = null;
+    const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan, ahead);
     // (Platform 31) Zoomed out in the builder's view the world is drawn from its tiles (the silhouettes): no chunk is
     // brought in in full for it, those full already stay until they are far; zooming back in brings them in.
     if (tiledNow()) plan.enter.length = 0;
@@ -2696,16 +2710,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       sendBack(chunkByKey.get(k)!, next);
       changed.push(k);
     }
-    if (jumped) {
-      streamCount.jumps++;
+    if (jumped) streamCount.jumps++;
+    if (jumped && !shownYet) {
       if (arriving) {
         const k = chunkKey(arriving.chunk);
         if (stepArrival(next, Infinity)) changed.push(k);
       }
       for (const c of plan.enter) {
         if (Math.hypot(chunkDistance(c, x, z), lift) > SNAP) break;
-        // (Platform 33) A big piece not built yet is not waited for in one frame, once she plays: the stream brings it in.
-        if (shownYet && pieces && bigIn.get(chunkKey(c))?.some((s) => structures.get(s.id)?.hash !== s.hash)) continue;
         bringIn(c, next);
         streamCount.snap++;
         stepArrival(next, Infinity);
@@ -2713,12 +2725,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     }
     const t0 = performance.now();
-    // (Platform 25) The map giving way: whether a chunk near where it comes down is still to be built (or coming in).
+    // (Platform 25) Whether a chunk near where the map comes down (Platform 33: near the view, wherever it went) is still
+    // to be built (or coming in).
     const near = (c: Chunk): boolean => Math.hypot(chunkDistance(c, x, z), lift) <= SNAP;
-    nearMissing = charting && !tiledNow() && ((plan.enter[0] !== undefined && near(plan.enter[0])) || (arriving !== null && near(arriving.chunk)));
+    nearMissing = !tiledNow() && ((plan.enter[0] !== undefined && near(plan.enter[0])) || (arriving !== null && near(arriving.chunk)));
     // (Platform 23) What is left of the frame (./frame-work.ts), at most STREAM_MS; none: the next frame. (Platform 25)
-    // While the map gives way over a place not built, LAND_MS.
-    const landing = charting && nearMissing;
+    // Over a place not built, LAND_MS.
+    const landing = nearMissing;
     askLands(plan.enter, next);
     const streamMs = landing ? landShare.budget(t0) : streamShare.budget(t0);
     let i = 0;
@@ -3675,6 +3688,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           }
       }
       expected = { x, z, keys: [...vecs, ...pages, ...chunks], till: performance.now() + EXPECT_MS };
+    },
+    aheadAt(x, z) {
+      ahead = { x, z, till: performance.now() + AHEAD_MS };
     },
     expecting: () => (expected ? { x: expected.x, z: expected.z } : null),
 
