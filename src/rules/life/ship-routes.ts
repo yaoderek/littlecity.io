@@ -587,7 +587,7 @@ export function* graphSteps(field: SeaField, from: Pt, r: number): Generator<voi
     graphs.unshift(k!);
     return k!.g;
   }
-  const g = yield* searchSteps(field, sx, sz, r);
+  const g = yield* searchSteps(field, sx, sz, r, windowed ? WINDOW_PART : SEARCH_PART);
   // (Another may have searched the same meanwhile: one kept.)
   const again = graphs.findIndex((k) => k.field === field && k.sx === sx && k.sz === sz && k.r === r && k.box === box);
   if (again >= 0) graphs.splice(again, 1);
@@ -604,6 +604,12 @@ const GRAPHS = 8;
 
 /** (Platform 23) Columns a search settles between pauses (searchSteps). */
 const SEARCH_PART = 6000;
+/**
+ * (Platform 33) And in a big map's window, where whoever plans takes as many steps as the frame has time for
+ * (src/life/ships/visit.ts): a pause every so many columns, and every so many straight runs tried along a route (a
+ * search's part was 10 ms and the straightening of a route 30 ms, on a Mac on its battery).
+ */
+const WINDOW_PART = 250, RUNS_PART = 4;
 
 /** The sea searched from a column, in steps (Platform 23: it pauses every `part` columns settled). */
 function* searchSteps(field: SeaField, sx: number, sz: number, r: number, part = SEARCH_PART): Generator<void, Graph> {
@@ -716,6 +722,10 @@ function* searchSteps(field: SeaField, sx: number, sz: number, r: number, part =
 
 /** The column route from a graph's source to the column holding `to`, as points to steer for, source first; null if none. */
 export function routeTo(g: Graph, from: Pt, to: Pt): Pt[] | null {
+  return runToEnd(routeSteps(g, from, to));
+}
+/** (Platform 33) `routeTo` in steps, in a big map's window (elsewhere whole). */
+function* routeSteps(g: Graph, from: Pt, to: Pt): Generator<void, Pt[] | null> {
   const tx = Math.floor(to[0]), tz = Math.floor(to[1]);
   if (!inMap(tx, tz) || costAt(g, tx, tz) === Infinity) return null;
   const goal = tx - g.x0 + (tz - g.z0) * g.w;
@@ -725,9 +735,13 @@ export function routeTo(g: Graph, from: Pt, to: Pt): Pt[] | null {
   const pts: Pt[] = [from, ...cols.slice(1, -1), to];
   // Cut the corners: from each point, straight to the farthest later one that can be reached clear.
   const out: Pt[] = [from];
+  let runs = 0;
   for (let i = 0; i < pts.length - 1; ) {
     let j = pts.length - 1;
-    while (j > i + 1 && !runClear(g.field, pts[i]!, pts[j]!, g.r)) j--;
+    while (j > i + 1 && !runClear(g.field, pts[i]!, pts[j]!, g.r)) {
+      j--;
+      if (windowed && ++runs % RUNS_PART === 0) yield;
+    }
     out.push(pts[j]!);
     i = j;
   }
@@ -879,8 +893,9 @@ export function mooringAt(h: HullSize, face: { ax: number; az: number; dx: numbe
 }
 
 /** Rounds a route's corners where the rounding stays clear for a disc of radius r; else leaves it. */
-function smoothRoute(field: SeaField, pts: Pt[], r: number): Pt[] {
+function* smoothSteps(field: SeaField, pts: Pt[], r: number): Generator<void, Pt[]> {
   for (const rounds of [3, 2, 1]) {
+    if (windowed) yield;
     const c = chaikin(pts, rounds);
     let ok = true;
     for (let i = 0; i + 1 < c.length && ok; i++) ok = runClear(field, c[i]!, c[i + 1]!, r * 0.9);
@@ -938,10 +953,11 @@ export function* arrivalSteps(field: SeaField, h: HullSize, m: Mooring, inset: n
         const outside: Pt = [e.x - Math.sin(e.yaw) * out, e.z - Math.cos(e.yaw) * out];
         const from: Pt = [e.x, e.z];
         const ahead: Pt = [e.x + Math.sin(e.yaw) * 2.5, e.z + Math.cos(e.yaw) * 2.5];
-        const back = routeTo(g, stage, ahead);
+        const back = yield* routeSteps(g, stage, ahead);
         if (!back) continue;
         const route = [...(start ? [] : [outside]), from, ...back.slice().reverse().slice(0, -1), ...tail];
-        const path = pathOf(smoothRoute(field, dedupe(route), r));
+        const path = pathOf(yield* smoothSteps(field, dedupe(route), r));
+        if (windowed) yield;
         const near = Math.max(0, path.length - len * 1.6);
         if (pathClear(field, h, path, margin, start || windowed ? 0 : out, near) && pathClear(field, h, path, NEAR, near, path.length)) {
           return { path, edge: e, swing: -sense * swing, swung: end, tow: 0 };
@@ -999,13 +1015,14 @@ export function* departureSteps(field: SeaField, h: HullSize, m: Mooring, inset:
         ends = first ? [first, ...ends.filter((e) => e !== first)] : ends;
         for (const e of ends.slice(0, 5)) {
           const outward: Pt = [e.x + Math.sin(e.yaw) * 2.5, e.z + Math.cos(e.yaw) * 2.5];
-          const way = routeTo(g, clear, outward);
+          const way = yield* routeSteps(g, clear, outward);
           if (!way) continue;
           // Out through the edge, square to it, and on until all of it is beyond.
           const out = beyond(h);
           const outside: Pt = [e.x - Math.sin(e.yaw) * out, e.z - Math.cos(e.yaw) * out];
           const route = [[s0.x, s0.z] as Pt, ahead, ...way.slice(0, -1), [e.x, e.z] as Pt, outside];
-          const path = pathOf(smoothRoute(field, dedupe(route), r));
+          const path = pathOf(yield* smoothSteps(field, dedupe(route), r));
+          if (windowed) yield;
           const near = Math.min(path.length, len * 1.4);
           if (pathClear(field, h, path, NEAR, 0, near) && pathClear(field, h, path, margin, near, Math.max(near, windowed ? path.length : path.length - out))) {
             return { path, edge: { ...e, yaw: e.yaw + Math.PI }, swing: from ? 0 : sense * swing, swung: s0, tow: 0 };

@@ -66,6 +66,7 @@ import { Escort } from './escort';
 import { clearAhead, floatPoints, hersAt, newsOf } from './news';
 import { removalPuff } from './puff';
 import { asleepAt, lifeSleeps } from '../focus';
+import { Turn } from '../turns';
 import { steamerSmoke, Tug } from './tug';
 import { critterPose } from '../mischief/critters';
 
@@ -450,8 +451,11 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
   const wayOutNow = (ship: Ship, field: SeaField): Voyage | null => runToEnd(wayOutSteps(ship, field));
   /** Her way out, to be worked a step a frame (stepWayOut). */
   const wayOutFor = (ship: Ship, field: SeaField): NonNullable<Ship['wayOut']> => ({ field, m: ship.mooring, visits: ship.visits, cameFrom: ship.cameFrom, steps: wayOutSteps(ship, field), v: null, done: false });
-  const stepWayOut = (w: NonNullable<Ship['wayOut']>): void => {
-    const s = w.steps.next();
+  // (Platform 33) In a big map's window the steps are small, and as many are taken as the frame has time for.
+  const planning = new Turn(2.5);
+  const stepWayOut = (ship: Ship, w: NonNullable<Ship['wayOut']>): void => {
+    let s = w.steps.next();
+    if (windowOf(ship)) while (!s.done && planning.room()) s = w.steps.next();
     if (s.done) {
       w.v = s.value;
       w.done = true;
@@ -923,7 +927,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         if (done) {
           const w = ship.wayOut;
           if (!w || w.m !== m || w.visits !== ship.visits || w.cameFrom !== ship.cameFrom) ship.wayOut = wayOutFor(ship, fieldFor(ship));
-          else if (!w.done) stepWayOut(w);
+          else if (!w.done) stepWayOut(ship, w);
         }
         if (done && ship.crew!.aboard && ship.plankK <= 0) {
           // Its way out, and only once nobody is under way across it: else it holds at its berth.
@@ -1415,6 +1419,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     },
     update(dt, signals) {
       news.tick++;
+      planning.begin();
       small = floatPoints(stage);
       daylight = signals.time.isNight || signals.time.isDusk ? 0 : daylight + dt;
       news.ships.length = 0;
@@ -1448,7 +1453,11 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         if (!shape || !turn || !ships.includes(c.ship) || c.ship.orphan || c.ship.phase !== 'idle') coming = null;
         else {
           started++;
-          const s = planned(c.ship, () => c.steps.next());
+          const s = planned(c.ship, () => {
+            let at = c.steps.next();
+            while (!at.done && planning.room()) at = c.steps.next();
+            return at;
+          });
           if (s.done) {
             coming = null;
             turnDone(c.k, turn, c.ship, c.fits, c.total, beginWith(c.ship, s.value));
