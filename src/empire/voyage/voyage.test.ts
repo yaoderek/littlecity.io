@@ -201,7 +201,7 @@ describe('the boat', () => {
     expect(v.boat.throttle).toBe(0);
     expect(v.reached?.id).toBe('wreck-1');
     v.takeHelm(false);
-    expect(v.mooring).toBeNull();
+    expect(v.sailingIn).toBe(false);
     const at = { x: v.boat.x, z: v.boat.z };
     for (let i = 0; i < 50; i++) v.step(0.1, WIND);
     expect(Math.hypot(v.boat.x - at.x, v.boat.z - at.z)).toBeLessThan(1.5);
@@ -508,7 +508,7 @@ describe('the boat', () => {
     for (let i = 0; i < 30; i++) v.step(0.1, WIND);
     const left = { x: v.boat.x, z: v.boat.z };
     v.takeHelm(false);
-    expect(v.mooring).toBeNull();
+    expect(v.sailingIn).toBe(false);
     expect(v.coming).toBe(false);
     let moored = false;
     v.on('moored', () => (moored = true));
@@ -518,12 +518,12 @@ describe('the boat', () => {
     expect(Math.hypot(still.x - left.x, still.z - left.z)).toBeLessThan(4);
     for (let i = 0; i < 600; i++) v.step(0.1, WIND);
     expect([v.boat.x, v.boat.z, v.boat.heading]).toEqual([still.x, still.z, still.heading]);
-    // E Moor within reach of her berth: she lets go of the helm and comes in to lie at it.
+    // E Moor within reach of her berth: she sails in to lie at it, the helm still held (Sea 37).
     v.takeHelm(true);
     expect(v.dock()?.how).toBe('berth');
     expect(v.moor()).not.toBeNull();
-    expect(v.helm).toBe(false);
-    for (let i = 0; i < 400 && (v.mooring || v.coming); i++) v.step(0.1, WIND);
+    expect(v.helm).toBe(true);
+    for (let i = 0; i < 400 && v.sailingIn; i++) v.step(0.1, WIND);
     expect(moored).toBe(true);
     expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
     // Far out on the seaway, mid-way: left where she is, and nothing to moor at.
@@ -532,7 +532,7 @@ describe('the boat', () => {
     sailTheWay(v2, { ...w2, plan: { ...w2.plan, seaway: w2.plan.seaway.slice(0, Math.floor(w2.plan.seaway.length / 2)) } });
     const at = { x: v2.boat.x, z: v2.boat.z };
     v2.takeHelm(false);
-    expect(v2.mooring).toBeNull();
+    expect(v2.sailingIn).toBe(false);
     for (let i = 0; i < 40; i++) v2.step(0.1, WIND);
     expect(Math.hypot(v2.boat.x - at.x, v2.boat.z - at.z)).toBeLessThan(4);
   });
@@ -613,8 +613,8 @@ describe('she moors at her own berth (Sea 12)', () => {
     v.takeHelm(true);
     const reached = v.reached?.id ?? null;
     if (leave || !v.moor()) v.takeHelm(false);
-    const mooring = v.mooring !== null;
-    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    const mooring = v.sailingIn;
+    for (let i = 0; i < 120; i++) v.step(0.1, WIND);
     return { reached, mooring, atBerth: Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z) < 0.05 };
   }
 
@@ -676,7 +676,7 @@ describe('she moors at her own berth (Sea 12)', () => {
     expect(v.moor()).not.toBeNull();
     let moored = false;
     v.on('moored', () => (moored = true));
-    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    for (let i = 0; i < 120; i++) v.step(0.1, WIND);
     expect(moored).toBe(true);
     expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(0.05);
     expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
@@ -702,11 +702,11 @@ describe('moored, she lies at her berth (Sea 16h; Sea 35: E Moor, not Leave)', (
             // (Only where her berth is the nearest place to lie, beach or dock, as Leave once took her: Moor passes a
             // nearer beach by for her berth, and from there her way round is the next test's ask, not this one's.)
             if (v.landing()?.how !== 'berth') continue;
-            if (!v.moor() || (!v.mooring && !v.coming)) continue;
+            if (v.moor()?.how !== 'berth') continue;
             tried++;
             const deep = (): number => depthIn(v.solid, { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long: HULL[0], beam: HULL[1] });
             let most = deep();
-            for (let i = 0; i < 600 && (v.mooring || v.coming); i++) {
+            for (let i = 0; i < 600 && v.sailingIn; i++) {
               v.step(0.1, WIND);
               const d = deep();
               expect(d, `seed ${seed} from ${x},${z} ${heading}`).toBeLessThanOrEqual(Math.max(SOLID_TOL, most) + 1e-6);
