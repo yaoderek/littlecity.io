@@ -140,6 +140,8 @@ export interface SeaHost {
   /** Where the wreck lies on the beach (the town's beach.ts), or null. */
   wreck: WreckPose | null;
   world(): World;
+  /** (Platform 33) The rules have looked at that world (after a blast they do a moment later). Not given: always. */
+  looked?(): boolean;
   wind(x: number, z: number): SeaWind;
   /** The boat's lamp on the light field (null: none, while she is wrecked). */
   setBoat(at: { x: number; z: number } | null): void;
@@ -338,17 +340,23 @@ export function startSea(host: SeaHost): Sea {
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   useSea(view.stage, show);
-  /** The columns of the slips and what stands at them that a world's blocks show, whosever: found once a world. */
+  /**
+   * The columns of the slips and what stands at them that a world's blocks show, whosever, about her berth: found once a
+   * world. (Platform 33: of the docks a yard's length from there, not of every port in the world after every edit.)
+   */
   let slipsOf: { w: World; cols: number[] } | null = null;
+  const SLIPS_ABOUT = 48;
   const slipCols = (w: World): readonly number[] => {
     if (slipsOf?.w !== w) {
-      const yards = findPieceYards({ blocks: w.blocks, docks: piecesOf(w).docks, built: builtColumns(w) }, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0);
+      const { x: bx, z: bz } = voyage.berth;
+      const docks = piecesOf(w).docks.filter((c) => Math.abs(keyX(c) - bx) <= SLIPS_ABOUT && Math.abs(keyZ(c) - bz) <= SLIPS_ABOUT);
+      const yards = findPieceYards({ blocks: w.blocks, docks, built: builtColumns(w) }, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0);
       slipsOf = { w, cols: yards.flatMap((y) => y.pieces.flatMap((pc) => pc.cols.map((c) => c.x + c.z * plan.size))) };
     }
     return slipsOf.cols;
   };
-  /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
-  const byBerth = (w: World, n = 3): { x: number; y: number; z: number }[] => {
+  /** The free columns about her berth, the pier's own first (a dock over the water), else dry shore, nearest first; never under her hull. */
+  const allByBerth = (w: World): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
     const found: { x: number; y: number; z: number; score: number }[] = [];
     // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
@@ -367,16 +375,16 @@ export function startSea(host: SeaHost): Sea {
         if (!dock && !shore) continue;
         found.push({ x: x + 0.5, y: (dock ? 1 : h) * CELL_H, z: z + 0.5, score: d - (dock ? 5 : 0) });
       }
-    found.sort((p, q) => p.score - q.score);
-    return found.slice(0, n).map((f) => ({ x: f.x, y: f.y, z: f.z }));
+    return found.sort((p, q) => p.score - q.score).map((f) => ({ x: f.x, y: f.y, z: f.z }));
   };
+  const byBerth = (w: World, n = 3): { x: number; y: number; z: number }[] => allByBerth(w).slice(0, n);
   /**
    * Where the three crates stand: the free columns nearest her berth (`byBerth`). Fewer than three such
    * columns: the rest by the wreck's beach.
    */
-  const crateSpots = (w: World, n = 3): { x: number; y: number; z: number }[] => {
+  const crateSpots = (w: World, n = 3, free = allByBerth(w)): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
-    const out = byBerth(w, n);
+    const out = free.slice(0, n);
     const wr = host.wreck;
     while (out.length < n) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
@@ -385,17 +393,20 @@ export function startSea(host: SeaHost): Sea {
   let gunAt: { x: number; y: number; z: number } | null = null;
   /** (Sea 16j) What is built by the pier (houses, beacons, anything over the ground or the planks): its column, from the ground to its top. */
   let builtByPier: { x: number; z: number; y0: number; y1: number }[] = [];
+  /** The pier is laid out for the world as it is. */
+  let pierLaid = true;
   /** What stands round the pier's head, wherever that is. */
   let nearHead: { x: number; z: number; cells: (w: World) => readonly CellKey[] } | null = null;
   const layPier = (w: World): void => {
-    const kit = crateSpots(w, 3);
+    // (Platform 33: looked for once, not four times over.)
+    const about = allByBerth(w), kit = crateSpots(w, 3, about);
     const near = (p: { x: number; z: number }): number => Math.min(...kit.map((c) => hyp(c.x - p.x, c.z - p.z)));
     // (Dry shore before the pier's planks: a column on the planks stands among the berthed hulls.)
     const dry = (p: { x: number; z: number }): number => ((host.height[Math.floor(p.x) + Math.floor(p.z) * plan.size] ?? 0) >= 1 ? 0 : 3);
-    const free = byBerth(w, 16).filter((p) => !kit.some((c) => c.x === p.x && c.z === p.z));
-    gunAt = free.reduce<{ x: number; y: number; z: number } | null>((b, p) => (b && near(b) + dry(b) <= near(p) + dry(p) ? b : p), null) ?? crateSpots(w, 4)[3] ?? null;
+    const free = about.slice(0, 16).filter((p) => !kit.some((c) => c.x === p.x && c.z === p.z));
+    gunAt = free.reduce<{ x: number; y: number; z: number } | null>((b, p) => (b && near(b) + dry(b) <= near(p) + dry(p) ? b : p), null) ?? crateSpots(w, 4, about)[3] ?? null;
     const cols = gunAt ? [...kit, gunAt] : kit;
-    const at = byBerth(w)[0];
+    const at = about[0];
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
     const d = hyp(dx, dz);
     // (Sea 16j) The quay: the dry shore nearest the pier's column (not one the crates or the gun's price use),
@@ -1559,6 +1570,11 @@ export function startSea(host: SeaHost): Sea {
         world = w;
         laid = empire.realm?.laid;
         voyage.world(atSeaOf(w));
+        pierLaid = false;
+      }
+      // (Platform 33) Once the rules have looked: it is laid round her yards, as they keep them.
+      if (!pierLaid && (host.looked?.() ?? true)) {
+        pierLaid = true;
         layPier(w);
       }
       const b = voyage.boat;

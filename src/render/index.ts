@@ -1160,6 +1160,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // Actors and spawned things (people, birds, boats, smoke) move every frame. They live in a pool of
   // their own that is left out of the grounding picture, so their moving never makes it redraw.
   const movers = addPool(false, moverMaterial);
+  movers.pool.reuse = SIZE_X > MAP_DEFAULT;
   // Of those, whatever holds smoke or a beam of light lives apart: the overlay pass, which draws only
   // smoke and beams, then runs over it and not over every person and boat in town as well.
   const haze = addPool(false, moverMaterial);

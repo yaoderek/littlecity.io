@@ -1,11 +1,14 @@
 // Platform 33: on a world of districts the birds (and what else reads a district once and keeps it) find what they would
 // of the whole world's plan, whichever districts come and go.
 import { afterEach, expect, test } from 'vitest';
-import { setMapSize, SIZE_X } from '@/core/grid';
+import { columnIndex, DIR4, inColumnBounds, keyX, keyZ, setMapSize, SIZE_X } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { createDistrictResolver, setDressFocus } from '@/resolve/districts';
 import { partBox, shapeParts } from '@/resolve/parts';
 import { damagedCells } from '@/resolve/ruins';
+import type { Facts } from '@/resolve/facts/api';
+import { planningMask } from '@/rules/life/berths.fact';
+import { obstacleColumns, sameBytes } from '@/rules/life/ship-routes';
 import { generateOneWorld } from '@/townmaker/oneworld';
 import { yardsOf } from '../lights/pieces/yards';
 import { columnTops, tallestNear, wrecked } from './town';
@@ -38,6 +41,14 @@ test('roofs, wrecks and yards are the same, district by district, as the whole w
     }
     expect([...wrecked(shape)]).toEqual([...wrecked(whole)]);
     expect(yardsOf(shape)).toEqual(yardsOf(whole));
+    // (What a ship plans round: every piece's column, and the water off every mooring.)
+    const { terrain, kinds } = shape, mask = obstacleColumns(terrain, new Map(kinds));
+    for (const s of shape.sockets) {
+      if (s.type !== 'mooring' || s.dir === undefined) continue;
+      const x = keyX(s.cell) + DIR4[s.dir]![0], z = keyZ(s.cell) + DIR4[s.dir]![1];
+      if (inColumnBounds(x, z)) mask[columnIndex(x, z)] = 1;
+    }
+    expect(sameBytes(planningMask({ terrain, kinds, shape, shapeReady: true } as unknown as Facts, null), mask)).toBe(true);
     for (const p of shapeParts(shape)) {
       const [x0, z0, x1, z1] = partBox(p);
       expect(x0 <= x1 && z0 <= z1).toBe(true);

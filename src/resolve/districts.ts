@@ -465,6 +465,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   let dressed = 0;
   /** Districts resolved for the ghost, kept so placing the previewed piece costs nothing more. */
   let previewParts: Part[] = [];
+  /** (Platform 33) And those of a world about to be handed over (a blast's), which a preview made meanwhile leaves alone. */
+  let comingParts: Part[] = [];
   /** (Platform 33) Those of the preview being worked out: a click that comes first takes them up where they are. */
   let begun: Part[] = [];
   /** (Platform 14b) The district being dressed a slice a poll, and its steps. */
@@ -719,14 +721,15 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   };
 
   /** (Platform 33) A what-if shape a rule at a time: the pointer crosses a square every few frames, and none pays for a whole one. */
-  function* previewSteps(world: World): Generator<void, ShapePlan> {
+  function* previewSteps(world: World, coming = false): Generator<void, ShapePlan> {
     const at = lazyAt(), later: Part[] = [];
     // (Platform 14d) The far districts still waiting are left out of the ghost's shape too (nothing is placed there).
     const next = partsFor(world, parts, grown, at ? { into: new Map(), had: waiting, at } : undefined, later);
     begun = later;
     yield;
     for (const p of later) while (!stepOn(p)) yield;
-    previewParts = next;
+    if (coming) comingParts = later;
+    else previewParts = next;
     return joinShapes(world, islandOf(world, base), next.map((p) => p.shape), next.map((p) => p.spec.box));
   }
 
@@ -891,10 +894,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       // (Platform 14d) Those worked out but not yet handed on are as good as the shape's own.
       const had = new Map([...(took?.waiting ?? []).map((w): [string, Waiting] => [w.key, w]), ...waiting, ...grown.map((p): [string, Waiting] => [p.key, { ...p, steps: null, done: p, rank: p.rank ?? 0 }])]);
       const into = new Map<string, Waiting>();
-      const next = partsFor(world, parts, took ? [...previewParts, ...took.parts] : previewParts, at ? { into, had, at } : undefined);
+      const next = partsFor(world, parts, [...previewParts, ...comingParts, ...(took?.parts ?? [])], at ? { into, had, at } : undefined);
       waiting = into;
       grown = [];
       previewParts = [];
+      comingParts = [];
       if (lends) lent.set(base, { opts, parts: next, waiting: [...waiting.values()] });
       // (Platform 14e) Asked again only for the keep: nothing new was taken in.
       if (shape && shape.world === world && next.length === order.length && next.every((p, i) => p === order[i])) return shape;

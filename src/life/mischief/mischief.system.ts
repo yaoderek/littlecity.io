@@ -13,6 +13,7 @@ import { lifeLow, phoneSized } from '../quality';
 import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
+import { slice } from '@/core/slices';
 import { blastChunks, blastSteps, heapsOf, removedMesh, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
 import { CRACK, pathOf, sectionAt } from '@/gen/damage/fall';
@@ -31,7 +32,7 @@ import { fxOf } from '../fx/fx';
 import { ownStage, type Owned } from './owned';
 import { mischiefOf, type Director, type MischiefEvent } from './director';
 import { bombMesh, dustMesh, emberMesh, fallenSailsMesh, firelightMesh, flameMesh, FUSE_TIP, smokeMesh, sparkMesh, spoutMesh, windowGlowMesh } from './meshes';
-import { structuresOf } from '@/resolve/parts';
+import { newParts, structuresOf } from '@/resolve/parts';
 
 /** Instances of one mesh, reused: a finished flame is hidden and handed to the next. */
 class Pool {
@@ -175,6 +176,8 @@ interface State {
   soon: Map<StructureId, { h: InstanceHandle; steps: Generator<void, Chunk[]>; age: number; launch: (all: Chunk[]) => void }>;
   /** Structures whose chunks should fly once the town shows them broken. */
   toFly: Set<StructureId>;
+  /** (Platform 33) Pieces worked out before the town they fly off is shown (`piecesAhead`), of a structure as its hash says. */
+  made: Map<StructureId, Made>;
   shakes: Shake[];
   toShake: { id: StructureId; amp: number }[];
   spouts: Spout[];
@@ -316,20 +319,57 @@ function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePl
   const shape = st.shape;
   const s = shape?.structures.get(id);
   if (!shape || !s) return;
-  const reg = allGenerators() as ReturnType<typeof allGenerators> & Partial<Pick<ReturnType<typeof withDamage>, 'intact' | 'peek'>>;
-  const sound = (reg.peek?.(id)?.sound ?? (reg.intact ?? reg).build(s, shape, allParts())).mesh;
+  const got = st.made.get(id), made = got?.hash === s.hash ? got : null;
+  st.made.delete(id);
+  const sound = made?.sound ?? soundOf(s, shape);
   const old = st.flights.get(id);
   // What came off stands there in one piece while its pieces are worked out, a little a frame: a tower's crack.
-  const whole = old || wasDown(prev, id) ? null : removedMesh(sound, s, shape);
+  const whole = old || wasDown(prev, id) ? null : made ? made.whole : removedMesh(sound, s, shape);
   if (whole) {
     st.soon.get(id)?.h.release();
     st.soon.set(id, { h: st.own.stage.spawnMesh(whole, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), steps: readySteps(blastSteps(sound, s, shape)), age: 0, launch: (all) => launch(st, id, all, sound, s, shape) });
     return;
   }
-  const all = blastChunks(sound, s, shape);
+  const all = made?.all ?? blastChunks(sound, s, shape);
   if (all.length === 0) return;
   fromWhereTheyLie(all, old, sound, prev, id);
   launch(st, id, all, sound, s, shape);
+}
+
+/** A building's drawing without its damage: the one it was drawn from, else made. */
+function soundOf(s: Structure, shape: ShapePlan): MeshData {
+  const reg = allGenerators() as ReturnType<typeof allGenerators> & Partial<Pick<ReturnType<typeof withDamage>, 'intact' | 'peek'>>;
+  return (reg.peek?.(s.id)?.sound ?? (reg.intact ?? reg).build(s, shape, allParts())).mesh;
+}
+
+/** (Platform 33) What a building hit will fly with (`piecesAhead`): `whole` stands in while its pieces are cut; without one they are cut here. */
+interface Made {
+  /** The structure's as its town will have it. */
+  hash: number;
+  sound: MeshData;
+  whole: MeshData | null;
+  all: Chunk[] | null;
+}
+/**
+ * (Platform 33) What flies off the town about to be shown, worked out before it is (a slice a frame). For a tree, or a
+ * building hit again, nothing stands in for what came off: the pieces were cut and drawn in the very frame it broke in,
+ * 7 to 20 ms of it.
+ */
+function* piecesAhead(st: State, next: ShapePlan): Generator<void, void> {
+  for (const id of st.toFly) {
+    const s = next.structures.get(id);
+    if (!s || !settlingOf(next, id)) continue;
+    const sound = soundOf(s, next);
+    yield;
+    const whole = st.flights.has(id) || wasDown(st.shape, id) ? null : removedMesh(sound, s, next);
+    yield;
+    const all = whole ? null : yield* blastSteps(sound, s, next);
+    st.made.set(id, { hash: s.hash, sound, whole, all });
+    for (const c of all ? flying(all) : []) {
+      if (!drawnPieces.has(c)) drawnPieces.set(c, chunkMesh([c]));
+      yield;
+    }
+  }
 }
 
 /** The pieces, then the drawing of each, then (in a frame of its own) they are there to fly. */
@@ -343,14 +383,14 @@ function* readySteps(steps: Generator<void, Chunk[]>): Generator<void, Chunk[]> 
 }
 const drawnPieces = new WeakMap<Chunk, MeshData>();
 
-/** Milliseconds a frame spends working out pieces, and the longest a building waits for its own (seconds). */
+/** Milliseconds a frame (of a 60 Hz screen's) spends working out pieces, and the longest a building waits for its own (seconds). */
 const SOON_MS = 4;
 const SOON_MOST = 0.35;
 
 /** Works out the pieces of what has just been hit, a little a frame; each flies as soon as its own are ready. */
 function stepSoon(st: State, dt: number): void {
   if (st.soon.size === 0) return;
-  const till = performance.now() + SOON_MS;
+  const till = performance.now() + slice(SOON_MS);
   let forced: StructureId | null = null;
   for (const [id, p] of st.soon) {
     p.age += dt;
@@ -380,12 +420,15 @@ function wasDown(prev: ShapePlan | null, id: StructureId): boolean {
   return !!prev?.structures.get(id)?.cells.some((c) => ruinStage(prev.world.blocks.get(c)?.ruin) === 3 && ruinCause(prev.world.blocks.get(c)?.ruin) === 'blast');
 }
 
+/** Of a building's pieces the ones that fly one by one: the biggest. What is over the most a flight has (fewer on phones) goes down as one. */
+function flying(all: readonly Chunk[]): Chunk[] {
+  const most = phoneSized() || lifeLow() ? FLY_PHONE : FLY_MAX;
+  return all.some((c) => c.path) ? [...all].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, most) : capChunks(all, most);
+}
+
 function launch(st: State, id: StructureId, all: Chunk[], sound: MeshData, s: Structure, shape: ShapePlan): void {
   const old = st.flights.get(id);
-  // The biggest fly one by one; what is over the most a flight has (fewer on phones) goes down as one.
-  const most = phoneSized() || lifeLow() ? FLY_PHONE : FLY_MAX;
-  const paths = all.some((c) => c.path);
-  const chunks = paths ? [...all].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, most) : capChunks(all, most);
+  const paths = all.some((c) => c.path), chunks = flying(all);
   if (old) endFlight(st, id);
   const heap = paths ? heapsOf(sound, s, shape) : null;
   const flight: Flight = { chunks, handles: [], age: 0, arcs: [], landed: chunks.map(() => false), heap: null, heapAt: Infinity, bulk: null, struck: false, waited: 0, ending: -1, still: chunks.reduce((a, c) => Math.max(a, c.path ? restsAt(c.path) : 0), 0) };
@@ -434,7 +477,7 @@ function fromWhereTheyLie(chunks: readonly Chunk[], old: Flight | undefined, sou
 
 /** What a fallen tower strewed along the ground is no longer drawn once its mending begins: it is carried off, a piece at a time. */
 function clearStrewn(st: State, prev: ShapePlan, next: ShapePlan): void {
-  for (const s of next.structures.values()) {
+  for (const s of newParts(prev, next).flatMap((p) => [...p.structures.values()])) {
     if (!SHAFT_KINDS.has(s.kind) || !s.cells.some((c) => ruinMending(next.world.blocks.get(c)?.ruin))) continue;
     const was = prev.structures.get(s.id);
     if (!was || shaftFall(was, prev.world) < 0 || st.flights.has(s.id)) continue;
@@ -481,6 +524,7 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
     st.shakes = [];
     st.bombs.clear();
     st.toFly.clear();
+    st.made.clear();
     st.toShake = [];
     return;
   }
@@ -652,6 +696,7 @@ export default defineSystem<State>({
       flights: new Map(),
       soon: new Map(),
       toFly: new Set(),
+      made: new Map(),
       shakes: [],
       toShake: [],
       spouts: [],
@@ -669,6 +714,7 @@ export default defineSystem<State>({
       off: () => {},
     };
     st.off = d.on((e) => onEvent(st, ctx.stage, ctx.signals, e));
+    d.piecesAhead = (next) => piecesAhead(st, next);
     return st;
   },
   sync(st, next, _prev, ctx) {

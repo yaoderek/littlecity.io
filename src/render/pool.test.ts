@@ -296,3 +296,49 @@ describe('VertexPool.release', () => {
     expect(pool.position[0]).toBe(1);
   });
 });
+
+test('(Platform 33) with retired ranges reused, every entry holds its own vertices still, and the arrays stay short', () => {
+  const plain = new VertexPool(), pool = new VertexPool();
+  pool.reuse = true;
+  const made = new Map<string, { x: number; tall: number }>();
+  const mesh = (x: number, tall: number) => {
+    const b = new MeshBuilder({ ink: 'a' }).setColor('#ff8040');
+    for (let i = 0; i < tall; i++) b.box([x, i, 0], [x + 1, i + 1, 1]);
+    return b.build();
+  };
+  let seed = 7, most = 0;
+  const chance = (n: number): number => (seed = (seed * 16807) % 2147483647) % n;
+  for (let step = 0; step < 3000; step++) {
+    const key = `m${chance(120)}`;
+    if (made.has(key) && chance(2) === 0) {
+      made.delete(key);
+      for (const p of [plain, pool]) p.remove(key);
+    } else {
+      const m = { x: chance(500), tall: 1 + chance(9) };
+      made.set(key, m);
+      for (const p of [plain, pool]) p.put(key, step, mesh(m.x, m.tall), chance(5));
+    }
+    most = Math.max(most, pool.garbage / Math.max(1, pool.count));
+    if (step % 100 !== 99) continue;
+    if (step === 1499) pool.compact();
+    if (step === 1999) pool.fit(0);
+    const list = pool.inOrder();
+    let at = 0, live = 0;
+    for (const e of list) {
+      expect(e.offset).toBeGreaterThanOrEqual(at);
+      // What lies between is retired: nothing of it is drawn.
+      for (let i = at * 3; i < e.offset * 3; i++) if (pool.position[i] !== 0) throw new Error(`vertex ${i / 3} of a retired range`);
+      at = e.offset + e.count;
+      live += e.count;
+      const m = made.get(e.key)!, want = mesh(m.x, m.tall);
+      expect(e.count).toBe(want.position.length / 3);
+      expect(pool.position.subarray(e.offset * 3, at * 3)).toEqual(Float32Array.from(want.position));
+      expect(pool.slot.subarray(e.offset, at).every((s) => s === e.slot)).toBe(true);
+    }
+    expect(list.length).toBe(made.size);
+    expect(pool.count - pool.garbage).toBe(live);
+    expect(at).toBe(pool.count);
+  }
+  expect(pool.generation).toBeLessThan(plain.generation + 3);
+  expect(most).toBeLessThan(0.6);
+});

@@ -10,7 +10,7 @@ import { emptyWorld } from '@/world/world';
 import type { InstanceHandle, LifeStage } from '../api';
 import { createLife } from '../runtime';
 import { createSignals } from '../signals';
-import { mischiefGap, mischiefOf } from './director';
+import { mischiefGap, mischiefOf, type MischiefHost } from './director';
 import mischiefSystem from './mischief.system';
 import nukeSystem from './nuke.system';
 
@@ -26,21 +26,27 @@ function town() {
   const d = mischiefOf(stage);
   const game = createGame({ world: b.world, terrain }, { show: (shape) => life.sync({ shape, dressing: null }) });
   let edits = 0;
-  d.connect({
+  const host: MischiefHost = {
     begin: () => game.begin(),
     apply: (e) => void (edits += e.length, game.editAll(e)),
     end: () => game.end(),
     abort: () => void game.abort(),
     edit: (e) => void (edits += e.length, game.editAll(e)),
     amend: (e) => void (edits += e.length, game.amend(e)),
-  });
+  };
+  d.connect(host);
+  const steps = (): number => {
+    let n = 0;
+    while (game.undo()) n++;
+    return n;
+  };
   const frame = (held: boolean): void => {
     d.holdEdits = held;
     life.update(signals.advance(0.1));
     d.flush();
     d.holdEdits = false;
   };
-  return { d, game, frame, edits: () => edits };
+  return { d, game, frame, host, steps, edits: () => edits };
 }
 
 describe('holding the mischief edits', () => {
@@ -64,6 +70,44 @@ describe('holding the mischief edits', () => {
     const blocks = (t: ReturnType<typeof town>) => [...t.game.world.blocks].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     expect(blocks(held)).toEqual(blocks(plain));
     expect(blocks(alt)).toEqual(blocks(plain));
+  });
+});
+
+describe('edits whose town is worked out ahead', () => {
+  test('they wait until it is ready, are written once, and the mending amends', () => {
+    const run = (waits: number) => {
+      const t = town();
+      let asked = 0, early = 0, amended = 0, ok = true;
+      const host = { ...t.host };
+      t.d.connect({
+        ...host,
+        ready: () => {
+          ok = asked++ % (waits + 1) === waits;
+          return ok;
+        },
+        apply: (e) => (ok || early++, host.apply(e)),
+        edit: (e) => (ok || early++, host.edit(e)),
+        amend: (e) => (ok || early++, amended++, host.amend(e)),
+      });
+      t.d.ignite(key(14, 1, 20));
+      for (let i = 0; i < 2500; i++) t.frame(false);
+      return { t, asked, early, amended };
+    };
+    const blocks = (t: ReturnType<typeof town>) => [...t.game.world.blocks].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const plain = town();
+    plain.d.ignite(key(14, 1, 20));
+    for (let i = 0; i < 2500; i++) plain.frame(false);
+    const left = blocks(plain), undone = plain.steps();
+    expect(undone).toBe(1);
+    for (const waits of [0, 3]) {
+      const r = run(waits);
+      expect(r.asked).toBeGreaterThan(0);
+      expect(r.early).toBe(0);
+      expect(r.amended).toBeGreaterThan(0);
+      expect(blocks(r.t)).toEqual(left);
+      // (One step of undo for the whole of it, the mending with it, as without.)
+      expect(r.t.steps()).toBe(undone);
+    }
   });
 });
 

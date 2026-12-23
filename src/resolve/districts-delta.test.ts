@@ -12,7 +12,7 @@ import { packRuin } from '@/world/damage';
 import { deltaBetween } from '@/world/delta';
 import { layerEdits } from '@/world/over';
 import { applyEdit, applyEdits, canApply } from '@/world/world';
-import { createDistrictResolver } from './districts';
+import { createDistrictResolver, districtsShaped } from './districts';
 import { shapeParts } from './parts';
 import type { ShapePlan } from './plan';
 
@@ -92,6 +92,29 @@ test.each([false, true])('edit by edit, undone, in runs and damaged: as when the
   // (Nothing is noted while edits are not laid over: src/world/delta.ts.)
   if (over) expect(known).toBeGreaterThan(60);
   else expect(known).toBe(0);
+});
+
+test('a world worked out ahead a step at a time: handed over, the shape is the same and nothing is left to do, whatever the pointer looked at', () => {
+  layerEdits(true);
+  const r = createDistrictResolver(ow.terrain), at = createDistrictResolver(ow.terrain);
+  let w: World = ow.world;
+  r.update(w);
+  let ran = 0;
+  for (let i = 0; i < 12; i++) {
+    const cells = [...w.blocks.keys()].filter((_, k) => k % 211 === i);
+    const edits = cells.map((cell) => ({ type: 'setRuin' as const, cell, ruin: packRuin({ stage: 1 + (i % 3) as 1 | 2 | 3 }) }));
+    const steps = r.previewSteps!(applyEdits(w, ow.terrain, edits).world, true);
+    // (Every third is left after a few steps, as at the end of its time.)
+    for (let n = 0; !steps.next().done && (i % 3 !== 2 || n < 4); n++);
+    const e = randomEdit(w, ow.terrain, 9, i);
+    if (e) r.preview(applyEdit(w, ow.terrain, e));
+    // The world handed over is another one with the same pieces.
+    w = applyEdits(w, ow.terrain, edits).world;
+    const before = districtsShaped(), got = r.update(w);
+    if (i % 3 !== 2) expect(districtsShaped() - before, `run ${i}`).toBe(0);
+    ran += got.hash === at.update({ ...w }).hash ? 1 : 0;
+  }
+  expect(ran).toBe(12);
 });
 
 test('a preview a step at a time, left, or taken up half done by the click: the same shapes as worked out at once', () => {

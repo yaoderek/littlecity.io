@@ -105,6 +105,8 @@ export interface Game {
   preview(world: World): ShapePlan;
   /** (Platform 33) The same a step at a time, on a big world: a frame does as many as it has time for. */
   previewSteps?(world: World): Generator<void, ShapePlan>;
+  /** (Platform 33) What `editAll` or `amend` of these edits will have to work out, a step at a time, on a big world. Changes nothing. */
+  aheadSteps?(edits: readonly Edit[]): Generator<void, ShapePlan>;
   /** Once per frame: the dressing for the newest world when it is ready, else null. */
   poll(): { shape: ShapePlan; dressing: DressingPlan } | null;
   /** (Platform 33) A big world's: the district a structure of the present shape stands in. */
@@ -242,7 +244,7 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     redo: () => batch === null && canRedo(history) && step(redo(history)),
     peek: (way) => (batch !== null ? null : way === 'undo' ? (history.past[history.past.length - 1] ?? null) : (history.future[0] ?? null)),
     preview: (w) => resolver.preview(w),
-    ...(resolver.previewSteps ? { previewSteps: (w: World) => resolver.previewSteps!(w) } : {}),
+    ...(resolver.previewSteps ? { previewSteps: (w: World) => resolver.previewSteps!(w), aheadSteps: (edits: readonly Edit[]) => resolver.previewSteps!(applyEdits(world, terrain, edits).world, true) } : {}),
     districtOf: (id) => resolver.districtOf?.(id) ?? null,
     poll() {
       const r = resolver.poll();

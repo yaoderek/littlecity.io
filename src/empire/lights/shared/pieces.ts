@@ -4,6 +4,7 @@
 
 import { below, keyY, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
+import { layered } from '@/world/over';
 import { cellsOfKind, keptCells } from '@/world/standing';
 
 export interface Pieces {
@@ -17,16 +18,18 @@ export interface Pieces {
   autos: readonly CellKey[];
 }
 
-const kept = new WeakMap<World, Pieces>();
+const kept = new WeakMap<World, { v: Pieces; along: boolean }>();
 // (Kept along the edits, @/world/standing: one house more is one cell more.)
 const docksOf = keptCells((b, c) => b.kind === 'dock' && !b.ruin && keyY(c) === 0);
 const basesOf = keptCells((b, c, w) => b.kind === 'house' && !b.ruin && !w.blocks.has(below(c)));
 const treesOf = keptCells((b) => b.kind === 'tree' && !b.ruin);
 
 export function piecesOf(world: World): Pieces {
-  const had = kept.get(world);
-  if (had) return had;
+  const had = kept.get(world), along = layered();
+  // (Asked again once edits are laid over, behind the loader: the lists are kept along them from then on. Not asked
+  // until the first edit, they were four walks through the whole world in its frame.)
+  if (had && (had.along || !along)) return had.v;
   const out: Pieces = { docks: docksOf(world), bases: basesOf(world), trees: treesOf(world), arches: cellsOfKind(world, 'arch'), autos: cellsOfKind(world, 'auto') };
-  kept.set(world, out);
+  kept.set(world, { v: out, along });
   return out;
 }

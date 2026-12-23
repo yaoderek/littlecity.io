@@ -17,11 +17,11 @@ import { columnIndex, edgeCells, inColumnBounds, keyX, keyZ, NO_CELL, type CellK
 import { KINDS, isFloorKind } from '@/core/kinds';
 import type { Role } from '@/core/vocab';
 import { phrase } from '@/core/phrase';
-import type { Edit, EditResult, World } from '@/core/world';
+import type { Edit, EditResult, Terrain, World } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 import { SLOTS, slotBox } from '@/world/big/chart';
-import { cellsOfKind, laidCells, ruinedCells } from '@/world/standing';
+import { cellsOfKind, keptWhile, laidCells, ruinedCells } from '@/world/standing';
 import { keptBy, shapeParts } from '@/resolve/parts';
 
 /** How far a small light reaches. */
@@ -407,7 +407,7 @@ function inWonder(x: number, z: number): boolean {
 
 /** (Platform 33) A district's buildings that would light, and where: found once for as long as the district is the same. */
 const buildingsOf = keptBy((part: ShapePlan) => {
-  const out: { id: StructureId; x: number; z: number; lighthouse: boolean }[] = [];
+  const out: { id: StructureId; x: number; z: number; lighthouse: boolean; light: Light }[] = [];
   for (const s of part.structures.values()) {
     if (isFloorKind(s.kind) || !KINDS[s.kind].building) continue;
     const role = part.roles.get(s.id)?.role;
@@ -426,7 +426,9 @@ const buildingsOf = keptBy((part: ShapePlan) => {
     if (cols.size === 0) continue;
     const x = sx / cols.size, z = sz / cols.size;
     // (Slice 01c) A wonder's pieces light nothing: it stands dark until its own light is lit (with E, for gold).
-    if (!inWonder(x, z)) out.push({ id: s.id, x, z, lighthouse });
+    if (inWonder(x, z)) continue;
+    // (Its light too, the same one from edit to edit: a thousand were made at each, and at every column she sailed.)
+    out.push({ id: s.id, x, z, lighthouse, light: lighthouse ? { id: `lh:${s.id}`, x, z, great: true, reach: LIGHTHOUSE_REACH } : { id: `s:${s.id}`, x, z, great: false, reach: SMALL_REACH } });
   }
   return out;
 });
@@ -443,10 +445,10 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
     if (s !== undefined) ruined.add(s);
   }
   for (const part of shapeParts(shape))
-    for (const { id, x, z, lighthouse } of buildingsOf(part)) {
+    for (const { id, x, z, lighthouse, light } of buildingsOf(part)) {
       if (towns.length && theirs(x, z)) continue;
-      if (lighthouse) out.push({ id: `lh:${id}`, x, z, great: true, reach: LIGHTHOUSE_REACH, ...(ruined.has(id) ? { asleep: true } : {}) });
-      else if (!ruined.has(id)) out.push({ id: `s:${id}`, x, z, great: false, reach: SMALL_REACH });
+      if (!ruined.has(id)) out.push(light);
+      else if (lighthouse) out.push({ ...light, asleep: true });
     }
   for (const [x, z] of bridgeColumns(world, shape)) if (!(towns.length && theirs(x, z))) out.push({ id: `br:${x},${z}`, x, z, great: false, reach: BRIDGE_REACH });
   return out;
@@ -458,9 +460,17 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
  * an arch's deck or a pier), on a column whose ground is the sea (the terrain as the plans have it, so land
  * raised or lowered counts as it now is). An arch half-destroyed or worse carries nothing. Ascending x | z << 10.
  */
-export function bridgeColumns(world: World, shape: ShapePlan): [number, number][] {
+export function bridgeColumns(world: World, shape: ShapePlan): readonly [number, number][] {
   const t = shape.terrain;
   if (!t) return [];
+  let ask = bridgesOver.get(t);
+  if (!ask) bridgesOver.set(t, (ask = keptWhile((w) => bridgesIn(w, t), (w, c) => w.blocks.get(c)?.kind === 'arch' || isLaid(w.floors.get(c)))));
+  return ask(world);
+}
+/** (Platform 33) By the land they cross: kept along the edits that touch no Arch, Path or Plaza. */
+const bridgesOver = new WeakMap<Terrain, (w: World) => readonly [number, number][]>();
+const isLaid = (f: string | undefined): boolean => f === 'path' || f === 'plaza';
+function bridgesIn(world: World, t: Terrain): readonly [number, number][] {
   const water = (x: number, z: number): boolean => inColumnBounds(x, z) && t.height[columnIndex(x, z)] === 0;
   const cols = new Map<number, [number, number]>();
   for (const c of cellsOfKind(world, 'arch')) {
