@@ -523,6 +523,17 @@ export let TOWER_BOXES: readonly (readonly [number, number, number, number])[] =
 export function setTowerBoxes(boxes: readonly (readonly [number, number, number, number])[]): void {
   TOWER_BOXES = boxes.slice(0, MAX_TOWERS);
 }
+/**
+ * (Platform 33) The boxes any of whose points an eye at (x, z) sees through the cloud (WONDER_SIGHT.reach), written into
+ * `out` from its first; how many. (The shader looked every pixel up in all of them, near or far.)
+ */
+export function wondersNear(x: number, z: number, out: readonly { set(x: number, y: number, z: number, w: number): unknown }[]): number {
+  let n = 0;
+  for (const boxes of [WONDER_BOXES, TOWER_BOXES])
+    for (const [x0, z0, x1, z1] of boxes)
+      if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < WONDER_SIGHT.reach) out[n++]!.set(x0, z0, x1, z1);
+  return n;
+}
 
 /**
  * A change of the light, as the view shows it: the front leaves (x, z) and travels `reach` columns,
@@ -616,7 +627,8 @@ uniform vec2 uMistSize;      // the world's size in columns, and one over it
 uniform vec4 uMistReveal;    // the light's front: its lamp (x, z, columns), its radius, and 1 growing, -1 closing, 0 still
 uniform float uMistTime;     // seconds: the edge's outline drifts, slowly
 uniform vec4 uMistLamps[${MAX_LAMPS}]; // ships parting the cloud: x, z (columns), reach, 1 if there
-uniform vec4 uMistWonders[${WONDER_BOXES.length + MAX_TOWERS}]; // (Slice 01c) the wonders' boxes: x0, z0, x1, z1 (columns)
+uniform vec4 uMistWonders[${WONDER_BOXES.length + MAX_TOWERS}]; // (Slice 01c) the boxes of the wonders in reach of the eye (wondersNear): x0, z0, x1, z1 (columns)
+uniform int uMistWonderN;    // ... and how many
 uniform vec4 uMistSky;       // the weather on it: the wind's carry of the banks (x, z, columns), fog, rain
 uniform vec3 uCloudLit;      // the cloud's sunlit tops, its shaded undersides, its rim (render/cloud.ts)
 uniform vec3 uCloudShade;
@@ -735,7 +747,7 @@ float mistBillow(vec2 xz){
 float mistWonder(vec3 wp, vec2 eye, float fogY){
   if (wp.y < fogY + 0.6) return 0.0;
   float inside = 0.0;
-  for (int i = 0; i < ${WONDER_BOXES.length + MAX_TOWERS}; i++) {
+  for (int i = 0; i < uMistWonderN; i++) {
     vec4 b = uMistWonders[i];
     if (wp.x >= b.x && wp.z >= b.y && wp.x < b.z && wp.z < b.w) inside = 1.0;
   }
@@ -894,6 +906,12 @@ bool mistWhole(vec2 xz){
   if (uMistReveal.w != 0.0 && texture(tMistOld, mu).r < ${((128 + MIST_WHOLE * EDGE_SCALE) / 255).toFixed(4)}) return false;
   return mistLampAway(xz) > 1.4;
 }
+// How clear the light is so far from its border (columns, mistAt's gMistEdge): 1 inside, 0 under the cloud.
+float mistLit(float edge){
+  // (Fog softens the border further, about its middle, so the half-way stays where it was.)
+  float fogW = 0.45 * uMistSky.z;
+  return 1.0 - smoothstep(${EDGE_IN.toFixed(2)} - fogW, ${EDGE_OUT.toFixed(2)} + fogW, edge);
+}
 vec4 mistAt(vec2 xz){
   vec2 mu = xz * uMistSize.y;
   vec2 cuv = clamp(mu, 0.0, 1.0);
@@ -925,9 +943,7 @@ vec4 mistAt(vec2 xz){
   gSeaAt = xz;
   gSeaSeen = m.g;
   gSeaCalm = seaCalm();
-  // (Fog softens the border further, about its middle, so the half-way stays where it was.)
-  float fogW = 0.45 * uMistSky.z;
-  m.r = 1.0 - smoothstep(${EDGE_IN.toFixed(2)} - fogW, ${EDGE_OUT.toFixed(2)} + fogW, gMistEdge);
+  m.r = mistLit(gMistEdge);
   return m;
 }
 `;

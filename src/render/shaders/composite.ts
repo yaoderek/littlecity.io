@@ -26,6 +26,7 @@
 
 import { COLOR, NOISE } from './surface';
 import { MIST_GLSL } from '../mist';
+import { MIST_PAGE } from './mist-page';
 import { PAGE_GROUND_LOOK } from './page-ground';
 
 /** A triangle that covers the screen. */
@@ -145,7 +146,12 @@ precision highp float;
 precision highp sampler2D;
 precision highp sampler3D;
 in vec2 vUv;
+#ifdef MIST_PASS
+layout(location = 0) out vec4 oTone;
+layout(location = 1) out vec4 oField;
+#else
 out vec4 oColor;
+#endif
 
 uniform sampler2D tColor;
 uniform sampler2D tId;
@@ -192,6 +198,7 @@ uniform float uFogY;       // the waterline
 #ifdef LIGHT_MIST
 // The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
 ${MIST_GLSL}
+${MIST_PAGE}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
@@ -356,7 +363,8 @@ float edge(vec2 uv, float thick){
 #endif
 }
 
-#if defined(LIGHT_MIST) && defined(PERSP)
+#ifdef LIGHT_MIST
+#ifdef PERSP
 // (Slice 03c) The cloud's billows over a point of the sea seen from an eye, 0.5 their mean; cpp is how many
 // columns one pixel spans there. Toward the horizon they settle to the mean slowly, over many rows, the small
 // billows before the big ones, so the far cloud has no edge.
@@ -369,31 +377,164 @@ float mistCppEye(float t, float rayY){
   return t / max(uFocal * uPR, 1e-3) / max(-rayY, 1e-3);
 }
 #endif
+// The point of the world under a pixel (where nothing was drawn, where its ray meets the sea; the sky: far off), the
+// ray to it and the ray's rise.
+vec3 pagePoint(vec2 uv, float bg, out vec3 ray, out float up){
+  vec2 ndc = uv * 2.0 - 1.0;
+  float d = texture(tDepth, uv).x;
+#ifdef PERSP
+  ray = uForward + uRight * ndc.x + uUp * ndc.y;
+  up = ray.y / length(ray);
+  if (bg > 0.5) return ray.y < -1e-4 ? uEye + ray * ((uFogY - uEye.y) / ray.y) : vec3(-1e5);
+  return uEye + ray * linZ(d);
+#else
+  vec3 o = uEye + uRight * ndc.x + uUp * ndc.y;
+  ray = uForward;
+  up = -1.0;
+  return bg > 0.5 ? o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4)) : o + uForward * (uNear + d * uDepthRange);
+#endif
+}
+// Where along its ray a point lies, told so that it is level over any flat face of the page, however it slants: from
+// above, its height; at an eye, one over its distance.
+float placeOf(vec3 wp, vec3 ray){
+#ifdef PERSP
+  return wp.x < -1e4 ? MIST_SKY : dot(ray, ray) / max(dot(wp - uEye, ray), 1e-3);
+#else
+  return wp.y;
+#endif
+}
+// A block's place, laid between its neighbours', is this pixel's: the same face of the same thing, within a tenth of a column
+// (and a little more far off).
+bool samePlace(float block, vec3 wp, vec3 ray){
+  float here = placeOf(wp, ray);
+#ifdef PERSP
+  if (wp.x < -1e4 || block < 0.0) return abs(block - here) < 0.01;
+  return abs(block / here - 1.0) < 0.1 * here + 0.003;
+#else
+  return abs(block - here) < 0.05;
+#endif
+}
+// How much a point is the sea's (0 to 1). (Home 14: a swell of the opening's storm stands above the sea's level and is
+// the sea still: known by its ink.)
+float seaHere(vec3 wp, vec4 sid){
+  if (uStormSea.z > 0.5 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002) return 1.0;
+  return (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
+}
+// (Platform 33) The slow part of the mist over a point: its tone, how much of it lies there, what is explored there and
+// how far a ship's clearing opens it. After mistAt(wp.xz), whose edge and field it reads. \`spans\`: how far a pixel of the
+// page reaches over the world there (fwidth of wp.xz).
+struct Cloud { vec3 tone; float cover; float seen; float lamps; float tall; };
+Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, float night, vec2 spans){
+#ifdef PERSP
+    // (Sea 03e: from the water the far cloud is sunlit where the look passes over lit water.)
+    gSeaCalm = seaAcross(uEye.xz, rayM.xz);
+    // (Slice 03d) From an eye in lit water the explored dark water past it is light warm cloud. By where the eye is,
+    // not where it looks: from out in the dark the veil round her must not open and close as the view turns.
+    gSeaFair = seaOn() * (1.0 - smoothstep(-1.0, 3.0, seaEdge(uEye.xz)));
+#endif
+    float lit = m.r, seen = m.g;
+    vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
+    seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
+    // Warm cloud (Derek, 2026-12-09: cosy, never grey; Sky's clouds), its colours following the day
+    // (render/cloud.ts), billows laid on the world (still when the camera is still); the bank at the light's
+    // edge lit from above.
+#ifdef PERSP
+    float cpp = wp.x < -1e4 ? 1e4 : length(spans);   // (the sky: no world point, no mottle)
+    // (Slice 03c) On the water the columns a pixel spans are worked out from the ray, not from fwidth: far out the
+    // depth's steps made fwidth jump from row to row, and the mottle stopped along a hard line across the sea.
+    float atSea = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
+    cpp = mix(cpp, mistCppEye(length(wp - uEye), upM), atSea);
+#else
+    float cpp = 1.0 / max(uCss, 1e-3);
+#endif
+    float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
+    // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
+#ifdef PERSP
+    vec3 mc = mistTone(mistMottEye(wp.xz, cpp, fine));
+#else
+    float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
+    float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
+    vec3 mc = mistTone(0.5 + (mott - 0.5 + 0.35 * fine) * far_);
+#endif
+    float lampSeen = mistLampSeen(wp.xz);
+    float tall = 0.0;
+#ifdef PERSP
+    // Sea 03e, the banks. Land nobody has seen, standing in whole cloud, was the cloud's colour read at its own
+    // place: near lit water that is pale, the bank behind it deep, so each hill stood as a flat pale cut-out
+    // with the terrain's square steps for its outline. It takes the tone of the bank behind it instead (where
+    // its ray would have met the sea), by its height over the water: a hill goes into the bank.
+    {
+      tall = (1.0 - bg) * (1.0 - seen) * (1.0 - lit) * (1.0 - lampSeen) * smoothstep(uFogY + 0.1, uFogY + 0.7, wp.y);
+      if (tall > 0.0) {
+        float tB = rayM.y < -1e-4 ? (uFogY - uEye.y) / rayM.y : -1.0;
+        vec2 behind = tB > 0.0 ? (uEye + rayM * tB).xz : vec2(-1e5);
+        // (Slice 03c: with the billows the water behind it has there, so the hill does not stand as a flat block.)
+        float mB = tB > 0.0 ? mistMottEye(behind, mistCppEye(tB * length(rayM), upM), 0.0) : 0.5;
+        mc = mix(mc, mistToneBehind(behind, mB), tall);
+      }
+    }
+#endif
+    return Cloud(mc, mistCover(wp.xz, seen, night, water, lampSeen), seen, lampSeen, tall);
+}
+#endif
 
+#ifdef MIST_PASS
+// (Platform 33) The cloud worked out once a block of MIST_BLOCK pixels of the page (./mist-page.ts says why): its tone and how
+// much of it lies there; the light's edge, what is explored, the ships' clearings and where along its ray it was read.
+uniform float uBlockPx;
+void main(){
+  vec4 sid = texture(tId, vUv);
+  float bg = 1.0 - step(0.5 / 255.0, sid.z + sid.w);
+  vec3 rayM;
+  float upM;
+  vec3 wp = pagePoint(vUv, bg, rayM, upM);
+  vec2 spans = fwidth(wp.xz) / uBlockPx;
+  vec4 m = mistAt(wp.xz);
+  Cloud c = Cloud(vec3(0.0), 0.0, 1.0, 0.0, 0.0);
+  if (gMistEdge >= MIST_LIT || bg > 0.5) c = cloudAt(wp, bg, rayM, upM, m, seaHere(wp, sid), clamp(uGlow, 0.0, 1.0), spans);
+  oTone = vec4(c.tone, c.cover);
+  oField = vec4(gMistEdge, c.seen, c.lamps, placeOf(wp, rayM));
+}
+#else
 void main(){
   vec2 fc = gl_FragCoord.xy / uPR;     // CSS pixels, so grain and wobble do not depend on the pixel ratio
   vec2 fw = fc - uOrigin;              // ... and these follow the world when the view pans
   float t = uBoil * floor(uTime * 2.0) * 17.31;
   float steady = min(uWobble, 1.0);
 
+#if defined(LIGHT_MIST) && !defined(INK_ONLY) && !defined(GHOST)
+#define CLOUDED
+  // The point of the world under this pixel, for the mist; and the cloud there where its block has it (./mist-page.ts).
+  vec4 sidM = texture(tId, vUv);
+  float bgM = 1.0 - step(0.5 / 255.0, sidM.z + sidM.w);
+  vec3 rayM;
+  float upM;
+  vec3 wpM = pagePoint(vUv, bgM, rayM, upM);
+  bool easy = false;
+  vec4 toneM = vec4(0.0), fieldM = vec4(0.0);
+  float wonderM = -1.0;   // (how much of a wonder shows here through the cloud, once it is asked)
+#ifdef MIST_LOW
+  {
+    ivec2 cells = textureSize(tMistEasy, 0);
+    if (texelFetch(tMistEasy, clamp(ivec2(floor(vUv * vec2(cells) - 0.5)), ivec2(0), cells - 1), 0).r > 0.5) {
+      fieldM = texture(tMistField, vUv);
+      easy = samePlace(fieldM.w, wpM, rayM);
+    }
+  }
+#endif
+#endif
   // (Platform 33) Whole cloud over this pixel: no line of what is under it is looked for, none of its ground shaded.
   bool whole = false;
 #ifdef PAGE_LOOK
-#ifdef LIGHT_MIST
-  {
-    vec2 ndcQ = vUv * 2.0 - 1.0;
-    float dQ = texture(tDepth, vUv).x;
-    vec4 idQ = texture(tId, vUv);
-    bool bare = idQ.z + idQ.w < 0.5 / 255.0;
+#ifdef CLOUDED
+  whole = easy ? fieldM.x >= MIST_OUT && fieldM.y <= 0.02 && fieldM.z <= 0.001 : mistWhole(wpM.xz);
 #ifdef PERSP
-    vec3 rayQ = uForward + uRight * ndcQ.x + uUp * ndcQ.y;
-    vec3 pQ = uEye + rayQ * linZ(dQ);
-    whole = !bare && mistWhole(pQ.xz) && mistWonder(pQ, uEye.xz, uFogY) <= 0.0;
+  whole = whole && bgM < 0.5;
+  if (whole) wonderM = mistWonder(wpM, uEye.xz, uFogY);
+  whole = whole && wonderM <= 0.0;
 #else
-    vec3 pQ = uEye + uRight * ndcQ.x + uUp * ndcQ.y + uForward * (uNear + dQ * uDepthRange);
-    whole = bare || mistWhole(pQ.xz);
+  whole = whole || bgM > 0.5;
 #endif
-  }
 #endif
   vec4 town = pageGround(vUv, whole);
   whole = whole && town.a < 0.996;   // (what is wholly its own light is drawn over the cloud, its lines with it)
@@ -700,82 +841,39 @@ void main(){
   // mist is lit warm, like the edge of lamplight.
   float fogged = 0.0, mistGrain = 0.0;
   {
-    vec2 ndcM = vUv * 2.0 - 1.0;
-    float dd = texture(tDepth, vUv).x;
-#ifdef PERSP
-    vec3 rayM = uForward + uRight * ndcM.x + uUp * ndcM.y;
-    vec3 wp = uEye + rayM * linZ(dd);
-    float upM = rayM.y / length(rayM);
-    if (bg > 0.5) wp = rayM.y < -1e-4 ? uEye + rayM * ((uFogY - uEye.y) / rayM.y) : vec3(-1e5);
-#else
-    vec3 o = uEye + uRight * ndcM.x + uUp * ndcM.y;
-    vec3 wp = o + uForward * (uNear + dd * uDepthRange);
-    if (bg > 0.5) wp = o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4));
-    float upM = -1.0;
-#endif
+    vec3 wp = wpM;
     // (Past the world's edge, mist as deep as it gets: mistAt gives nothing there, and within a few
     // columns of the edge no light clears it, along a bank that wanders: the edge is never seen.)
-    vec4 m = mistAt(wp.xz);
-    float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
-    // (Home 14) A swell of the opening's storm stands above the sea's level and is the sea still: known by its ink.
-    if (uStormSea.z > 0.5 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002) water = 1.0;
+    vec2 spans = fwidth(wp.xz);
+    vec4 m = vec4(0.0);
+    if (easy) gMistEdge = fieldM.x;
+    else m = mistAt(wp.xz);
+    float water = seaHere(wp, sid);
     float night = clamp(uGlow, 0.0, 1.0);
     // (Platform 33) Well inside the light there is no cloud, no bank and no rim: only the moon on the water.
-    if (gMistEdge < -2.0 && bg < 0.5) g += night * water * (g * 0.35 + vec3(0.02, 0.04, 0.09));
+    if (gMistEdge < MIST_LIT && bg < 0.5) g += night * water * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     else {
+    Cloud c;
+#ifdef MIST_LOW
+    if (easy) {
+      toneM = texture(tMistTone, vUv);
+      m.r = mistLit(gMistEdge);
+      c = Cloud(toneM.rgb, toneM.a, fieldM.y, fieldM.z, 0.0);
 #ifdef PERSP
-    // (Sea 03e: from the water the far cloud is sunlit where the look passes over lit water.)
-    gSeaCalm = seaAcross(uEye.xz, rayM.xz);
-    // (Slice 03d) From an eye in lit water the explored dark water past it is light warm cloud. By where the eye is,
-    // not where it looks: from out in the dark the veil round her must not open and close as the view turns.
-    gSeaFair = seaOn() * (1.0 - smoothstep(-1.0, 3.0, seaEdge(uEye.xz)));
+      c.tall = (1.0 - bg) * (1.0 - c.seen) * (1.0 - m.r) * (1.0 - c.lamps) * smoothstep(uFogY + 0.1, uFogY + 0.7, wp.y);
 #endif
-    float lit = m.r, seen = m.g;
-    vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
-    seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
-    // Warm cloud (Derek, 2026-12-09: cosy, never grey; Sky's clouds), its colours following the day
-    // (render/cloud.ts), billows laid on the world (still when the camera is still); the bank at the light's
-    // edge lit from above.
+    }
+    else
+#endif
+    c = cloudAt(wp, bg, rayM, upM, m, water, night, spans);
+    vec3 mc = c.tone;
+    float lit = m.r, seen = c.seen, lampSeen = c.lamps, tall = c.tall;
     vec3 mc0 = uMistCol * uTint + uLift;
     float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
 #ifdef PERSP
-    float cpp = wp.x < -1e4 ? 1e4 : length(fwidth(wp.xz));   // (the sky: no world point, no mottle)
-    // (Slice 03c) On the water the columns a pixel spans are worked out from the ray, not from fwidth: far out the
-    // depth's steps made fwidth jump from row to row, and the mottle stopped along a hard line across the sea.
-    float atSea = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
-    cpp = mix(cpp, mistCppEye(length(wp - uEye), upM), atSea);
-#else
-    float cpp = 1.0 / max(uCss, 1e-3);
-#endif
-    float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
-    // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
-#ifdef PERSP
-    vec3 mc = mistTone(mistMottEye(wp.xz, cpp, fine));
-#else
-    float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
-    float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
-    vec3 mc = mistTone(0.5 + (mott - 0.5 + 0.35 * fine) * far_);
-#endif
-    float lampSeen = mistLampSeen(wp.xz);
-    float tall = 0.0;
-#ifdef PERSP
-    // Sea 03e, the banks. Land nobody has seen, standing in whole cloud, was the cloud's colour read at its own
-    // place: near lit water that is pale, the bank behind it deep, so each hill stood as a flat pale cut-out
-    // with the terrain's square steps for its outline. It takes the tone of the bank behind it instead (where
-    // its ray would have met the sea), by its height over the water: a hill goes into the bank.
-    {
-      tall = (1.0 - bg) * (1.0 - seen) * (1.0 - lit) * (1.0 - lampSeen) * smoothstep(uFogY + 0.1, uFogY + 0.7, wp.y);
-      if (tall > 0.0) {
-        float tB = rayM.y < -1e-4 ? (uFogY - uEye.y) / rayM.y : -1.0;
-        vec2 behind = tB > 0.0 ? (uEye + rayM * tB).xz : vec2(-1e5);
-        // (Slice 03c: with the billows the water behind it has there, so the hill does not stand as a flat block.)
-        float mB = tB > 0.0 ? mistMottEye(behind, mistCppEye(tB * length(rayM), upM), 0.0) : 0.5;
-        mc = mix(mc, mistToneBehind(behind, mB), tall);
-      }
-    }
     // (Slice 01c) The wonders stand over the mist: a wonder's pieces within its sight of the eye show through the
     // cloud, softened by distance but plain as a shape, never gone into the bank.
-    float wonder = (1.0 - bg) * mistWonder(wp, uEye.xz, uFogY);
+    float wonder = bg > 0.5 ? 0.0 : wonderM < 0.0 ? mistWonder(wp, uEye.xz, uFogY) : wonderM;
     tall *= 1.0 - wonder;
 #else
     float wonder = 0.0;
@@ -794,7 +892,7 @@ void main(){
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
-    fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, lampSeen) * low * (1.0 - step(0.996, glow));
+    fogged = (1.0 - lit) * c.cover * low * (1.0 - step(0.996, glow));
     fogged *= 1.0 - wonder;
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and
     // colours "break immersion".) A wonder's piece standing in whole cloud (nothing has seen it, no light or lamp on
@@ -873,4 +971,5 @@ void main(){
   oColor = vec4(g, 1.0);
 #endif
 }
+#endif
 `;

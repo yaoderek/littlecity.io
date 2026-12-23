@@ -80,6 +80,7 @@ import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
+import { canBlockMist, createMistBlocks, type MistBlocks } from './mist-blocks';
 import { withBakedNoise } from './shaders/baked-noise';
 import { PAGE_GROUND_UNIFORMS, withPageGround } from './shaders/page-ground';
 import { createLattice } from './lattice';
@@ -108,7 +109,7 @@ import { isFilming, seaStorm, stormRows } from './sea-storm';
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
-import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, WONDER_BOXES } from './mist';
+import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, WONDER_BOXES, wondersNear } from './mist';
 
 /**
  * (Tiles 1) The far world's quadtree (./tiles/quadtree.ts, docs/performance/05-quadtree-tiles.md): the levels with
@@ -435,7 +436,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistTime: { value: 0 },
     uMistLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
     // (Slice 01c) The wonders' boxes: their pieces stand over the mist (mist.ts WONDER_SIGHT).
-    uMistWonders: { value: [...WONDER_BOXES.map(([x0, z0, x1, z1]) => new THREE.Vector4(x0, z0, x1, z1)), ...Array.from({ length: MAX_TOWERS }, () => new THREE.Vector4())] },
+    uMistWonders: { value: Array.from({ length: WONDER_BOXES.length + MAX_TOWERS }, () => new THREE.Vector4()) },
+    uMistWonderN: { value: 0 },
     // The weather on the cloud: how far the wind has carried its banks (x, z), the fog, the rain.
     uMistSky: { value: new THREE.Vector4() },
     // The cloud's colours through the day (render/cloud.ts), set each frame while a mist is drawn.
@@ -713,6 +715,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // Empire's open sea, from an eye: the haze at the horizon (composite.ts)
     uHaze: { value: new THREE.Vector4() },
     uHazeAt: { value: new THREE.Vector2(500, 1500) },
+    // (Platform 33) the mist worked out once a block (./mist-blocks.ts), and how many pixels one is
+    tMistTone: { value: null as THREE.Texture | null },
+    tMistField: { value: null as THREE.Texture | null },
+    tMistEasy: { value: null as THREE.Texture | null },
+    uBlockPx: { value: 1 },
   };
   if (pageGround) {
     const page = compositeUniforms as Record<string, THREE.IUniform>, town = surfaceUniforms as Record<string, THREE.IUniform>;
@@ -811,7 +818,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let lamp: Lamp | null = null;
   /** (2026-12-15) An Empire-sized world: far ink fades by distance at an eye even with no mist over it (the survey). */
   const bigWorld = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
-  const compositeDefines = (): Defines => pageDefines({ halfInk, fine: superSample > 1, mist: mistTex !== null, big: bigWorld });
+  /** (Platform 33) The mist worked out once a block of the page, made with the first mist; null where the card cannot, or there is none. */
+  let mistBlocks: MistBlocks | null = null;
+  const blocksMist = bigWorld && pageGround && canBlockMist(renderer);
+  const compositeDefines = (): Defines => pageDefines({ halfInk, fine: superSample > 1, mist: mistTex !== null, big: bigWorld, blocks: blocksMist });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
   const inkUniforms = { ...compositeUniforms, uOut: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 } };
@@ -1487,6 +1497,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (t.draw !== t.out) t.draw.setSize(sw, sh);
     }
     if (halfInk) inkTarget().setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    mistBlocks?.resize(w, h, pixelRatio);
   };
   /** Changes how sharp the page is drawn: the targets are resized, the composite recompiled if it must be. */
   const applyQuality = (q: Quality): void => {
@@ -3363,6 +3374,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         renderer.setRenderTarget(inkTarget());
         compiling.push(renderer.compileAsync(inkScene, postCamera));
       }
+      if (mistBlocks) compiling.push(mistBlocks.compile(true).then(() => scene));
       eyeReady = Promise.allSettled(compiling).then(() => undefined);
       renderer.setRenderTarget(was);
       wearing = 'orbit';
@@ -3516,6 +3528,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistUniforms.tMist.value = mistTex;
         mistUniforms.tMistOld.value = mistOldTex;
         mistUniforms.uMistSize.value.set(mask.size, 1 / mask.size);
+      }
+      if (mistTex && blocksMist && !mistBlocks) {
+        mistBlocks = createMistBlocks(renderer, { vertex: screenVertex, fragment: pageFragment, geometry: screenGeometry, uniforms: compositeUniforms, reversed: revz });
+        mistBlocks.resize(Math.max(1, Math.round(width * pixelRatio)), Math.max(1, Math.round(height * pixelRatio)), pixelRatio);
+        void mistBlocks.compile(false).catch(() => undefined);
       }
       if (was !== (mistTex !== null)) {
         compositeMaterial.defines = compositeDefines();
@@ -3848,11 +3865,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistUniforms.uCloudLit.value.set(...c.lit);
         mistUniforms.uCloudShade.value.set(...c.shade);
         mistUniforms.uCloudRim.value.set(...c.rim);
-        for (let i = 0; i < MAX_TOWERS; i++) {
-          const b = TOWER_BOXES[i], v = mistUniforms.uMistWonders.value[WONDER_BOXES.length + i]!;
-          if (b) v.set(b[0], b[1], b[2], b[3]);
-          else v.set(0, 0, 0, 0);
-        }
+        // (Only an eye sees through the cloud to them.)
+        mistUniforms.uMistWonderN.value = lens ? wondersNear(lens.eye[0], lens.eye[2], mistUniforms.uMistWonders.value) : 0;
         const sea = seaLook();
         mistUniforms.uSeaLights.value.forEach((v, i) => {
           const l = sea?.lights[i];
@@ -4133,6 +4147,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         renderer.render(inkScene, postCamera);
         mark('ink');
       }
+      if (mistTex && mistBlocks) {
+        mistBlocks.draw(lens !== null);
+        mark('mist');
+      }
       renderer.setRenderTarget(null);
       renderer.render(postScene, postCamera);
       mark('composite');
@@ -4295,6 +4313,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       windTex.dispose();
       noiseTex.dispose();
       lattice?.dispose();
+      mistBlocks?.dispose();
       screenGeometry.dispose();
       seaDepthTex?.dispose();
       for (const m of [surfaceMaterial, bareMaterial, moverMaterial, capMaterial, overlayMaterial, paperMaterial, compositeMaterial, inkMaterial, heightMaterial, shadeMaterial, ghostMaterial, ghostComposite]) m.dispose();

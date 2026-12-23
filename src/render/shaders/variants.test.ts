@@ -5,7 +5,7 @@ import { compositeFragment } from './composite';
 import { missingIn, preprocess } from './glsl-read';
 import { withPageGround } from './page-ground';
 import { surfaceFragment, surfaceVertex } from './surface';
-import { atEye, ghostPage, INK_PASS, OVER_PASSES, pageDefines, TOWN_PASSES, withStorm, type Defines } from './variants';
+import { atEye, ghostPage, INK_PASS, MIST_PASS, OVER_PASSES, pageDefines, TOWN_PASSES, withStorm, type Defines } from './variants';
 
 const name = (d: Defines): string => Object.keys(d).join(' ') || '(none)';
 /** Each as it is from above, and at an eye on a card that reverses its depth and one that cannot. */
@@ -23,7 +23,8 @@ const town = (sea: boolean): Defines[] =>
 const over = once([OVER_PASSES.ghost, ...everyEye(OVER_PASSES.overlay), ...everyEye({ ...OVER_PASSES.overlay, LIGHT_MIST: 1 })]);
 const page = (big: boolean): Defines[] =>
   once([
-    ...[0, 1, 2].flatMap((ink) => [false, true].flatMap((mist) => everyEye(pageDefines({ halfInk: ink === 1, fine: ink === 2, mist, big })))),
+    ...[0, 1, 2].flatMap((ink) => [false, true].flatMap((mist) => [false, true].flatMap((blocks) => everyEye(pageDefines({ halfInk: ink === 1, fine: ink === 2, mist, big, blocks }))))),
+    ...everyEye(MIST_PASS),
     ...everyEye(INK_PASS),
     ghostPage(false),
     ghostPage(true),
