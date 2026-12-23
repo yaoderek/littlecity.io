@@ -16,6 +16,9 @@ import { sailClear } from '@/empire/lights/fighting/hulls';
 import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 
+/** The places of a hull that must lie on water, in parts of its length and beam. */
+const ALONG = [-0.5, -0.25, 0, 0.25, 0.5] as const, ACROSS = [-0.5, 0, 0.5] as const;
+
 /** A ship the helmsman steers: its kind, where it lies and its bow (moved in place). */
 export interface Steered<K extends string> {
   kind: K;
@@ -50,13 +53,11 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
   };
   const boxOf = (sh: Steered<K>, x = sh.x, z = sh.z, heading = sh.heading): HullBox => ({ x, z, heading, long: dims[sh.kind].long, beam: dims[sh.kind].beam });
   const fits = (kind: K, x: number, z: number, h: number): boolean => {
-    const { long, beam } = dims[kind];
+    const { long, beam } = dims[kind], w = sea();
+    if (!w) return false;
     const [fx, fz] = directionOf(h);
-    for (const a of [-0.5, -0.25, 0, 0.25, 0.5])
-      for (const b of [-0.5, 0, 0.5]) {
-        const px = x + fx * a * long - fz * b * beam, pz = z + fz * a * long + fx * b * beam;
-        if (!wet(px, pz)) return false;
-      }
+    for (const a of ALONG)
+      for (const b of ACROSS) if (!w(Math.floor(x + fx * a * long - fz * b * beam), Math.floor(z + fz * a * long + fx * b * beam))) return false;
     return true;
   };
   const openNear = (x: number, z: number, r = 5): { x: number; z: number } | null => {

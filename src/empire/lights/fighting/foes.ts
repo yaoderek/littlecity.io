@@ -207,8 +207,8 @@ interface Registry {
   gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
   veils: Map<string, () => readonly Veil[]>;
-  /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. */
-  lists: Map<string, readonly FoeClaim[]>;
+  /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. (Platform 33) And what was made of each claim, by its place. */
+  lists: Map<string, { list: readonly FoeClaim[]; made: (Made | undefined)[] }>;
   /** (Sea 29) Foes whose sails chain shot tore: their share of pace, and until when. */
   slow?: Map<string, { share: number; until: number }>;
   /** (Sea 29) Foes fire shot set burning: until when, and when the fire's next hit comes. */
@@ -326,7 +326,6 @@ interface Made {
   armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown;
   home: unknown; hx: unknown; hz: unknown; hr: unknown;
 }
-const made = new WeakMap<FoeClaim, Made>();
 
 /** What a claim says now, as `Made` keeps it (its arms' and home's fields read only when they are objects). */
 function said(f: FoeClaim, foe: Foe, owner: string): Made {
@@ -355,20 +354,24 @@ function same(m: Made, f: FoeClaim, owner: string): boolean {
  * Whether an owner's list now is the very list it gave last time (an owner that makes its claims afresh at each
  * listing never has its foes kept, so nothing more is made for it).
  */
-function sameList(reg: Registry, owner: string, list: readonly FoeClaim[]): boolean {
-  if (list.length > 0 && reg.lists.get(owner) === list) return true;
-  reg.lists.set(owner, list);
-  return false;
+function sameList(reg: Registry, owner: string, list: readonly FoeClaim[]): (Made | undefined)[] | null {
+  const had = reg.lists.get(owner);
+  if (had && list.length > 0 && had.list === list) return had.made;
+  reg.lists.set(owner, { list, made: [] });
+  return null;
 }
 
-/** foeOf, given again while its claim is the same (see `Made`); `keep` false: made as before, nothing kept. */
-function foeKept(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => readonly SeenShip[], keep: boolean): Foe {
-  if (!keep) return foeOf(owner, f, veiled, seen);
-  const m = made.get(f);
+/**
+ * foeOf, given again while its claim is the same (see `Made`); `made` null: made as before, nothing kept. `i`: the
+ * claim's place in its list, where what was made of it is kept (a claim that moved up the list is made again there).
+ */
+function foeKept(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => readonly SeenShip[], made: (Made | undefined)[] | null, i: number): Foe {
+  if (!made) return foeOf(owner, f, veiled, seen);
+  const m = made[i];
   // A veil may change an armed foe's lay from one listing to the next whatever its claim says: made each time.
   if (m && (veiled.length === 0 || !m.foe.armed) && same(m, f, owner)) return m.foe;
   const foe = foeOf(owner, f, veiled, seen);
-  if (veiled.length === 0 || !foe.armed) made.set(f, said(f, foe, owner));
+  if (veiled.length === 0 || !foe.armed) made[i] = said(f, foe, owner);
   return foe;
 }
 
@@ -389,18 +392,19 @@ export function foesOf(ctx: Ctx): Foe[] {
   const seen = seenOnce(ctx);
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
-    const keep = sameList(reg, owner, list);
-    for (const f of list) if (soundClaim(f)) out.push(foeKept(owner, f, veiled, seen, keep));
+    const made = sameList(reg, owner, list);
+    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, list[i]!, veiled, seen, made, i));
   }
   return out;
 }
 
-/** (Platform 33) One owner's foes, as `foesOf` lists them. */
-export function foesBy(ctx: Ctx, owner: string): Foe[] {
+/** (Platform 33) The first of one owner's foes of this id (null: its first, whatever its id), as `foesOf` lists them; only that foe is made. */
+export function foeBy(ctx: Ctx, owner: string, id: string | null): Foe | undefined {
   const reg = registryOf(ctx), claim = reg.claims.get(owner);
-  if (!claim) return [];
-  const list = listOf(claim), keep = sameList(reg, owner, list), veiled = reg.veils.size > 0 ? veilsOf(ctx) : [], seen = seenOnce(ctx);
-  return list.filter(soundClaim).map((f) => foeKept(owner, f, veiled, seen, keep));
+  if (!claim) return undefined;
+  const list = listOf(claim), made = sameList(reg, owner, list);
+  const i = list.findIndex((f) => soundClaim(f) && (id === null || f.id === id));
+  return i < 0 ? undefined : foeKept(owner, list[i]!, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, i);
 }
 
 /**
@@ -410,22 +414,21 @@ export function foesBy(ctx: Ctx, owner: string): Foe[] {
  */
 export function foeById(ctx: Ctx, id: string, afloat = false): Foe | undefined {
   const reg = registryOf(ctx);
-  let fo: string | null = null, ff: FoeClaim | null = null, keep = false;
+  let fo: string | null = null, ff: FoeClaim | null = null, made: (Made | undefined)[] | null = null, at = 0;
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
     const kept = sameList(reg, owner, list);
     if (ff) continue;
-    for (const f of list) {
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i]!;
       if (soundClaim(f) && f.id === id && (!afloat || f.afloat !== false)) {
-        fo = owner;
-        ff = f;
-        keep = kept;
+        [fo, ff, made, at] = [owner, f, kept, i];
         break;
       }
     }
   }
   if (!ff || fo === null) return undefined;
-  return foeKept(fo, ff, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), keep);
+  return foeKept(fo, ff, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, at);
 }
 
 /** (Platform 14d) The claims as their owners list them now, by owner in order: the tests' old foesOf reads them. */

@@ -433,7 +433,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     slotWhole = false;
   };
   slotTex.onUpdate = slotSent;
-  const windData = new Uint8Array(WIND_TEXELS * WIND_TEXELS * 4);
+  const windData = new Uint8Array(WIND_TEXELS * WIND_TEXELS * 4), windAt = new Float64Array(WIND_TEXELS * WIND_TEXELS);
   const windTex = new THREE.DataTexture(windData, WIND_TEXELS, WIND_TEXELS, THREE.RGBAFormat, THREE.UnsignedByteType);
   windTex.minFilter = windTex.magFilter = THREE.LinearFilter;
   windTex.wrapS = windTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -3215,16 +3215,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let colorsAt = -1;
 
   const updateWind = (signals: Signals): void => {
-    const size = SIZE_X + WIND_MARGIN * 2;
-    for (let j = 0; j < WIND_TEXELS; j++) {
-      for (let i = 0; i < WIND_TEXELS; i++) {
-        const w = signals.wind(((i + 0.5) / WIND_TEXELS) * size - WIND_MARGIN, ((j + 0.5) / WIND_TEXELS) * size - WIND_MARGIN);
-        const k = (j * WIND_TEXELS + i) * 4;
-        windData[k] = Math.round(Math.min(1, Math.max(0, (w.dirX * w.strength) / 2.5 + 0.5)) * 255);
-        windData[k + 1] = Math.round(Math.min(1, Math.max(0, (w.dirZ * w.strength) / 2.5 + 0.5)) * 255);
-        windData[k + 3] = 255;
-      }
-    }
+    const size = SIZE_X + WIND_MARGIN * 2, step = size / WIND_TEXELS;
+    // (Platform 33) A thousand places a frame: their strengths as numbers, not a wind made for each.
+    const put = (k: number, dirX: number, dirZ: number, strength: number): void => {
+      windData[k] = Math.round(Math.min(1, Math.max(0, (dirX * strength) / 2.5 + 0.5)) * 255);
+      windData[k + 1] = Math.round(Math.min(1, Math.max(0, (dirZ * strength) / 2.5 + 0.5)) * 255);
+      windData[k + 3] = 255;
+    };
+    const way = signals.winds?.(WIND_TEXELS, step / 2 - WIND_MARGIN, step, windAt);
+    if (way) for (let i = 0; i < windAt.length; i++) put(i * 4, way.dirX, way.dirZ, windAt[i]!);
+    else
+      for (let j = 0; j < WIND_TEXELS; j++)
+        for (let i = 0; i < WIND_TEXELS; i++) {
+          const w = signals.wind((i + 0.5) * step - WIND_MARGIN, (j + 0.5) * step - WIND_MARGIN);
+          put((j * WIND_TEXELS + i) * 4, w.dirX, w.dirZ, w.strength);
+        }
     windTex.needsUpdate = true;
   };
 

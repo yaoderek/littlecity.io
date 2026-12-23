@@ -64,6 +64,8 @@ await new Promise((resolve, reject) => {
   server.on('exit', (c) => reject(new Error(`preview exited ${c}`)));
 });
 
+/** What the fixed work of `install` takes on an M5 on its battery (Low Power Mode), ms: about twice what it takes on the mains. */
+const SAME = 0.7;
 /** In the page, before the game: every animation frame's start, JS and parts; long inputs; the governor's level. */
 function install() {
   const rec = (window.__play = { on: false, done: 0, frames: [], events: [], cur: null, lags: [], drags: [], slow: [], drag: null, marks: [], built: [] });
@@ -90,8 +92,19 @@ function install() {
       f.every = window.__lc?.pacer?.on ? window.__lc.pacer.every : 0;
       rec.frames.push(f);
       rec.after?.(f);
+      if (rec.frames.length % 6 === 0) f.same = same();
     }
     rec.cur = null;
+  };
+  // A fixed piece of work, timed between frames: a Mac on its battery runs at half the speed of one on the mains, and
+  // changes it from one run to the next. What the frames cost is told at one speed as well (`report`).
+  const sheet = new Float64Array(2048).map((_, i) => i * 0.37);
+  const same = () => {
+    const t0 = now();
+    let a = 0;
+    for (let k = 0; k < 24; k++) for (let i = 0; i < 2048; i++) a += sheet[(i * 7 + k) & 2047] * 0.5 + ((a * 3) & 7);
+    sheet[0] = a % 1;
+    return now() - t0;
   };
   let next = 1;
   const live = new Map();
@@ -937,7 +950,9 @@ function report(name, r, note, got, trace, cpu) {
   const phase = (at) => got.marks.filter((k) => k[0] <= at).at(-1)?.[1] ?? '';
   console.log(`\n[${label}] ${name}${rounds > 1 ? ` round ${r + 1}` : ''}: ${got.screen.join(' x ')}, ${fr.length} frames in ${f1(gaps.reduce((a, b) => a + b, 0) / 1000)} s = ${f1((fr.length * 1000) / gaps.reduce((a, b) => a + b, 0))} a second (the screen's beat ${f1(beat)} ms); ${got.blocks} blocks; ${note}`);
   console.log(`  frame ${spread(gaps)}; over 20 ms ${gaps.filter((g) => g > 20).length}, over 34 ms ${gaps.filter((g) => g > 34).length}; uneven (a beat or more from the last) ${gaps.filter((g, i) => i && Math.abs(g - gaps[i - 1]) > beat * 0.7).length}`);
-  console.log(`  js    ${spread(js)}`);
+  // (The mean: the page's clock tells tenths of a millisecond.)
+  const same = fr.flatMap((f) => (f.same === undefined ? [] : [f.same])), pace = same.reduce((a, b) => a + b, 0) / same.length / SAME || 1;
+  console.log(`  js    ${spread(js)}; at one speed of the processor (its fixed work took ${pace.toFixed(2)} of the usual) p50 ${f1(pct(js, 0.5) / pace)} p95 ${f1(pct(js, 0.95) / pace)}`);
   // (The figure another job on this machine moves least: the same build gives it again within three in a hundred, or a little over when badly held up.)
   if (cpu) console.log(`  work a frame (hardly moved by what else runs on this Mac): the page ${(cpu.page / fr.length / 1e6).toFixed(1)} million instructions, Chrome's graphics process ${(cpu.card / fr.length / 1e6).toFixed(1)}`);
   const mean = (k) => {

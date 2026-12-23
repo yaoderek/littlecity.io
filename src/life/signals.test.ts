@@ -134,6 +134,28 @@ describe('wind', () => {
     expect(windFieldAt(4, 33.3).dirX).not.toBe(windFieldAt(5, 33.3).dirX);
   });
 
+  test('the wind at a square of columns is the wind at each of them, in a storm too', () => {
+    const s = createSignals(5), n = 12, from = -7.5, step = 9.25, out = new Float64Array(n * n);
+    let gusts = 0;
+    for (let t = 0; t < 400; t++) {
+      s.advance(3);
+      if (t === 200) {
+        s.holdWeather('storm');
+        s.settleWeather();
+      }
+      if (t % 7) continue;
+      const way = s.winds!(n, from, step, out);
+      if (s.weather.gust > 0) gusts++;
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+          const w = s.wind(from + i * step, from + j * step);
+          expect([way.dirX, way.dirZ]).toEqual([w.dirX, w.dirZ]);
+          expect(out[j * n + i]).toBeCloseTo(w.strength, 12);
+        }
+    }
+    expect(gusts).toBeGreaterThan(0);
+  });
+
   test('wind follows life time, so it keeps blowing while the time of day is held', () => {
     const s = createSignals(2);
     s.hold('night');

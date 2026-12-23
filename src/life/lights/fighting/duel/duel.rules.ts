@@ -432,6 +432,8 @@ export default defineRules<DuelBag, Duel>({
     const ways = new Map<string, { vx: number; vz: number }>();
     /** The ships seen this tick. */
     let seen: SeenShip[] = [];
+    /** (Platform 33) Half the diagonal of each one's hull. */
+    let seenHalf: number[] = [];
     /** (Fighting 06c) Every foe afloat this tick: each keeps DUEL.room off the others. */
     let afloatFoes: Foe[] = [];
     let others: readonly HullBox[] = [];
@@ -631,8 +633,8 @@ export default defineRules<DuelBag, Duel>({
       // whose middles lie farther apart than both their half-diagonals (and a margin) cannot touch, and are passed by
       // before their rectangles are made.
       const fb = boxOfFoe(f), fr = hyp(fb.long, fb.beam) / 2;
-      for (const o of seen) {
-        const [ol, ob] = hullBoxOf(o.craft), far = fr + hyp(ol, ob) / 2 + 0.5;
+      for (let i = 0; i < seen.length; i++) {
+        const o = seen[i]!, far = fr + seenHalf[i]! + 0.5;
         if (Math.abs(f.x - o.x) > far || Math.abs(f.z - o.z) > far) continue;
         if (hullGap(fb, boxOfShip(o)) >= 0) continue;
         const [hx, hz] = directionOf(o.heading);
@@ -964,6 +966,7 @@ export default defineRules<DuelBag, Duel>({
             changed = true;
           }
         }
+        seenHalf = seen.map((o) => hyp(...hullBoxOf(o.craft)) / 2);
         for (const f of foesOf(ctx)) if (f.afloat && f.armed && shoulder(f)) changed = true;
         const foes = foesOf(ctx).filter((f) => f.afloat && f.armed);
         const ids = new Set(foes.map((f) => f.id));

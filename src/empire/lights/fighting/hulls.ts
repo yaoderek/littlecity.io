@@ -17,7 +17,7 @@
 
 import type { Ctx } from '../shared/context';
 import { directionOf, drawnHullOf, hullGap, hullsWithin, turnFrom, type Afloat, type HullBox } from '@/empire/voyage/sailing';
-import { foesBy, foesOf, FOE_HULL, prizesOf, shipsSeen, type Foe, type SeenShip } from './foes';
+import { foeBy, foesOf, FOE_HULL, prizesOf, shipsSeen, type Foe, type SeenShip } from './foes';
 
 /** Water kept between hulls (edge to edge, columns); seconds held before backing off, and backing. */
 export const ROOM = 0.35;
@@ -91,7 +91,8 @@ export const hullWhat = (c: { kind: string; ship: number | null }): string => (c
 /** Who tells of a hull that is no foe's: her ships the foes see, and what the shell (or a prize's owner) says. */
 const HERS = ' hers', TOLD = ' told';
 /** (A town's own trader is told of by the shell; a merchant the Harpooners run down is a hull like any foe's.) */
-const hullOfFoe = (f: Foe): string => (f.owner === 'town-ships' ? 'trader' : `foe:${f.id}`);
+const TRADERS = 'town-ships', FOE = 'foe:';
+const hullOfFoe = (f: Foe): string => (f.owner === TRADERS ? 'trader' : FOE + f.id);
 const shipBox = (o: SeenShip): Afloat => {
   const [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
   return { what: hullWhat(o.craft), x: o.x, z: o.z, heading: o.heading, long, beam };
@@ -163,7 +164,7 @@ export function hullsRound(ctx: Ctx, what: string, me: HullBox, r = 7, but?: (o:
     [s.rough, s.by, s.roughAt] = [listHulls(ctx, by), by, t];
   }
   const now: Afloat[] = [];
-  let ships: Afloat[] | null = null, foes: Map<string, readonly Foe[]> | null = null;
+  let ships: Afloat[] | null = null;
   s.rough.forEach((o, i) => {
     const far = (me.long + o.long) / 2 + r + MOVED;
     if (o.what === what || Math.abs(o.x - me.x) >= far || Math.abs(o.z - me.z) >= far) return;
@@ -173,9 +174,7 @@ export function hullsRound(ctx: Ctx, what: string, me: HullBox, r = 7, but?: (o:
       const q = (ships ??= shipsSeen(ctx).map(shipBox)).find((w) => w.what === o.what);
       if (q) now.push(q);
     } else {
-      let list = (foes ??= new Map<string, readonly Foe[]>()).get(by);
-      if (!list) foes.set(by, (list = foesBy(ctx, by)));
-      const f = list.find((w) => hullOfFoe(w) === o.what);
+      const f = foeBy(ctx, by, by === TRADERS ? null : o.what.slice(FOE.length));
       if (f?.afloat && !f.passes) now.push({ what: o.what, ...foeBox(f) });
     }
   });

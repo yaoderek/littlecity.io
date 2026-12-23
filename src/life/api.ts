@@ -60,6 +60,11 @@ export interface Signals {
   readonly time: TimeSignal;
   /** Wind at a column, now. One town-wide direction that drifts; gusts cross the map as a front. */
   wind(x: number, z: number): Wind;
+  /**
+   * (Platform 33) `wind` at a square of columns, `n` a side, `step` apart from (from, from): each one's strength into
+   * `out`, row by row (z the slow way). Gives the way it blows, the same everywhere.
+   */
+  winds?(n: number, from: number, step: number, out: Float64Array): { dirX: number; dirZ: number };
   /** Subscribes; returns the function that unsubscribes. */
   on<E extends SignalEvent>(event: E, fn: (payload: SignalEvents[E]) => void): () => void;
 }

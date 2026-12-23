@@ -200,6 +200,24 @@ export function createSignals(seed: number, start?: SignalsStart): TownSignals {
       if (gust > 0) w.strength = Math.min(1.2, w.strength * (1 + 1.1 * gust) + 0.12 * gust);
       return w;
     },
+    winds(n, from, step, out) {
+      const f = (field ??= windFieldAt(seed, seconds)), gust = calendar.weather.gust, { fronts } = f;
+      for (let j = 0, k = 0; j < n; j++) {
+        const down = (from + j * step - SIZE_Z / 2) * f.dirZ;
+        for (let i = 0; i < n; i++, k++) {
+          // (As `sampleWind` and `wind` have it, with no object made.)
+          const along = (from + i * step - SIZE_X / 2) * f.dirX + down;
+          let strength = f.base;
+          for (let q = 0; q < fronts.length; q++) {
+            const d = along - fronts[q]!.position, r = d / (d > 0 ? WIND.gustLead : WIND.gustTail);
+            strength += fronts[q]!.peak * Math.exp(-(r * r));
+          }
+          strength = Math.min(1.2, strength);
+          out[k] = gust > 0 ? Math.min(1.2, strength * (1 + 1.1 * gust) + 0.12 * gust) : strength;
+        }
+      }
+      return f;
+    },
     on(event, fn) {
       let set = listeners.get(event);
       if (!set) listeners.set(event, (set = new Set()));

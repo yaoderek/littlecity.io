@@ -645,13 +645,16 @@ export default defineRules<FleetBag, Fleet>({
       return held.homes;
     };
     function seenByFoes(): ShipClaim[] {
-      const out: ShipClaim[] = [];
-      for (const key of afloat()) {
+      const out: ShipClaim[] = [], all = afloat();
+      // (Platform 33: where each lies moored, `mooringOf` of them all at once.)
+      let spots: { x: number; z: number }[] | null = null;
+      for (let i = 0; i < all.length; i++) {
+        const key = all[i]!;
         if (gone(key)) continue;
         const o = bag.out[key];
         let at: { x: number; z: number; heading: number } | null = o ?? null;
         if (!at && homesHeld().length) {
-          const m = mooringOf(key);
+          const m = (spots ??= moorings(all.length))[i];
           if (m && homesHeld().some((h) => hyp(m.x - h.x, m.z - h.z) <= h.r)) at = { ...m, heading: 0 };
         }
         if (at) out.push({ craft: craftOfKey(key), x: at.x, z: at.z, heading: at.heading });
