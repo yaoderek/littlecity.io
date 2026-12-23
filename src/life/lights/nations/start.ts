@@ -27,7 +27,7 @@ import { noiseBuffer } from '@/life/sound/synth';
 import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
 import type { LightsRaids, RaidReport } from '@/life/lights/raid/raid.system';
 import { RAID } from '@/style/raid';
-import { distanceToLand, seaPath } from '@/world/big/finds';
+import { landDistance, seaPath } from '@/world/big/finds';
 import { NOTICE_REACH, type WorldNation } from '@/world/big/nations';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { lyingAt, MOMENT } from './nations.system';
@@ -129,7 +129,7 @@ export function assaultWay(
   to: { x: number; z: number },
   goal: (c: number) => boolean = (c) => Math.hypot((c % size) - to.x, Math.floor(c / size) - to.z) <= HAND_OVER,
 ): { way: Way; opening: (s: number) => number } | null {
-  const dl = distanceToLand(height, size, 16);
+  const dl = landDistance(height, size, 16);
   const edge = (c: number): number => Math.min(c % size, Math.floor(c / size), size - 1 - (c % size), size - 1 - Math.floor(c / size));
   const open = (c: number): boolean => height[c] === 0 && dl[c]! >= WAY_CLEAR && edge(c) >= 6;
   const start = from.x + from.z * size;

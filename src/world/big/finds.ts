@@ -124,6 +124,17 @@ export function distanceToLand(height: Uint8Array, size: number, cap = 40): Uint
   return d;
 }
 
+/**
+ * (Platform 33) `distanceToLand` of a chart in play, kept while its heights are the same array: it reads the whole chart,
+ * 15 ms of the frame a ship set out in. (Not while a world is being made: there the heights are still written to.)
+ */
+export function landDistance(height: Uint8Array, size: number, cap = 40): Uint8Array {
+  let k = distances.get(cap);
+  if (k?.height !== height) distances.set(cap, (k = { height, dl: distanceToLand(height, size, cap) }));
+  return k.dl;
+}
+const distances = new Map<number, { height: Uint8Array; dl: Uint8Array }>();
+
 /** Chebyshev distance from every column to the nearest water, up to `cap` (0 on water). */
 export function distanceToWater(height: Uint8Array, size: number, cap = 40): Uint8Array {
   const wet = new Uint8Array(height.length);
@@ -131,46 +142,50 @@ export function distanceToWater(height: Uint8Array, size: number, cap = 40): Uin
   return distanceToLand(wet, size, cap);
 }
 
-/** A small binary heap of [cost, index]. */
+/** A small binary heap of a cost and an index. (Platform 33: `cost` and `at` are its top, `pop` drops it; no pair made for each.) */
 class Heap {
   private c: number[] = [];
   private i: number[] = [];
   get size(): number {
     return this.c.length;
   }
+  get cost(): number {
+    return this.c[0]!;
+  }
+  get at(): number {
+    return this.i[0]!;
+  }
   push(cost: number, idx: number): void {
     const c = this.c, i = this.i;
+    let k = c.length;
     c.push(cost);
     i.push(idx);
-    let k = c.length - 1;
     while (k > 0) {
       const p = (k - 1) >> 1;
-      if (c[p]! <= c[k]!) break;
-      [c[p], c[k]] = [c[k]!, c[p]!];
-      [i[p], i[k]] = [i[k]!, i[p]!];
+      if (c[p]! <= cost) break;
+      c[k] = c[p]!;
+      i[k] = i[p]!;
       k = p;
     }
+    c[k] = cost;
+    i[k] = idx;
   }
-  pop(): [number, number] {
+  pop(): void {
     const c = this.c, i = this.i;
-    const top: [number, number] = [c[0]!, i[0]!];
-    const lc = c.pop()!, li = i.pop()!;
-    if (c.length) {
-      c[0] = lc;
-      i[0] = li;
-      let k = 0;
-      for (;;) {
-        const l = 2 * k + 1, r = l + 1;
-        let m = k;
-        if (l < c.length && c[l]! < c[m]!) m = l;
-        if (r < c.length && c[r]! < c[m]!) m = r;
-        if (m === k) break;
-        [c[m], c[k]] = [c[k]!, c[m]!];
-        [i[m], i[k]] = [i[k]!, i[m]!];
-        k = m;
-      }
+    const cost = c.pop()!, idx = i.pop()!, n = c.length;
+    if (!n) return;
+    let k = 0;
+    for (;;) {
+      let m = 2 * k + 1;
+      if (m >= n) break;
+      if (m + 1 < n && c[m + 1]! < c[m]!) m++;
+      if (c[m]! >= cost) break;
+      c[k] = c[m]!;
+      i[k] = i[m]!;
+      k = m;
     }
-    return top;
+    c[k] = cost;
+    i[k] = idx;
   }
 }
 
@@ -180,17 +195,20 @@ class Heap {
  * from the start, or null.
  */
 export function seaPath(size: number, dl: Uint8Array, open: (i: number) => boolean, from: number, goal: (i: number) => boolean): number[] | null {
-  const cost = new Float64Array(size * size).fill(Infinity);
-  const prev = new Int32Array(size * size).fill(-1);
+  // (Platform 33) New arrays are all zeros and take no memory where they are not written: `by` is the column before, plus
+  // one (0: not come to, its cost not to be read; −1: the start), so neither need be filled for the whole chart first.
+  const cost = new Float64Array(size * size);
+  const by = new Int32Array(size * size);
   const h = new Heap();
-  cost[from] = 0;
+  by[from] = -1;
   h.push(0, from);
   while (h.size) {
-    const [c0, c] = h.pop();
+    const c0 = h.cost, c = h.at;
+    h.pop();
     if (c0 > cost[c]!) continue;
     if (goal(c)) {
-      const out: number[] = [];
-      for (let k = c; k >= 0; k = prev[k]!) out.push(k);
+      const out = [c];
+      for (let k = by[c]!; k > 0; k = by[k - 1]!) out.push(k - 1);
       return out.reverse();
     }
     const x = c % size, z = (c - x) / size;
@@ -203,9 +221,9 @@ export function seaPath(size: number, dl: Uint8Array, open: (i: number) => boole
       const far = dl[m]!;
       const step = (dx && dz ? Math.SQRT2 : 1) * (far > 8 ? 1 + (far - 8) * 0.12 : 1);
       const nc = c0 + step;
-      if (nc < cost[m]!) {
+      if (by[m] === 0 || nc < cost[m]!) {
         cost[m] = nc;
-        prev[m] = c;
+        by[m] = c + 1;
         h.push(nc, m);
       }
     }

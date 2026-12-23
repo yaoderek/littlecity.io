@@ -27,6 +27,7 @@ import { flatStart } from '@/render/sea/plan';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { TOWN_COLOURS, type BannerBand } from '@/parts/lights/towns';
 import type { WorldPlan } from '@/world/big/empire-world';
+import { landDistance } from '@/world/big/finds';
 import { traderWay, type WorldTown } from '@/world/big/towns';
 import { drawnTrader } from './towns.system';
 import { expectBlockCards, riseTo } from '../gold.system';
@@ -165,12 +166,13 @@ export function startTowns(host: TownsHost): Towns {
     const end = landingFor(plan, host.height, atSea, host.landClear, docksOf(world));
     if (!end) return null;
     const from = first.berth.x + first.berth.z * size;
+    const wayTo = (to: number): number[] | null => traderWay(host.height, size, atSea, from, to, landDistance(host.height, size));
     const at = berthFor(end, atSea);
     if (at) {
       // Her way to where she turns onto her berth's line off the pier's end (else to the quay's open water), then in.
       const [turn] = berthApproach(at.pier, at.lie);
       const tc = Math.floor(turn!.x) + Math.floor(turn!.z) * size;
-      const way = traderWay(host.height, size, atSea, from, tc) ?? traderWay(host.height, size, atSea, from, end.open);
+      const way = wayTo(tc) ?? wayTo(end.open);
       if (way) {
         // Her plank comes down on the pier's deck beside her middle.
         const u = Math.max(0.5, Math.min(at.pier.n - 0.5, at.lie.u));
@@ -180,7 +182,7 @@ export function startTowns(host: TownsHost): Towns {
         return { route: berthRoute(SeaRoute.fromColumns(way, size), at.pier, at.lie), shore: { x: deck.x, y: end.shore.y, z: deck.z }, pier: true, berth: at.lie, pierOf: at.pier, pennant: { x: flag.x, y: end.shore.y, z: flag.z }, landAt: end.shore };
       }
     }
-    const way = traderWay(host.height, size, atSea, from, end.open);
+    const way = wayTo(end.open);
     if (!way) return null;
     return { route: SeaRoute.fromColumns([...way, end.water], size), shore: end.shore, pier: end.pier, berth: null, pierOf: null };
   };

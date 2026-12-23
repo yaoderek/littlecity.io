@@ -3,7 +3,7 @@
 
 import { CELL_H } from '@/core/grid';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { distanceToLand } from '@/world/big/finds';
+import { landDistance } from '@/world/big/finds';
 import { TRADER_CLEAR } from '@/world/big/towns';
 
 /** Where she lies at the player's shore: the last of her way (`approach`, then `water`) and where her plank comes down. */
@@ -29,7 +29,7 @@ let sea: { height: Uint8Array; atSea: ReadonlySet<number>; blocks: number; from:
 /** (Exported for its test.) */
 export function openSea(height: Uint8Array, size: number, from: number, atSea: ReadonlySet<number>): { dl: Uint8Array; reach: Uint8Array } {
   if (far?.height !== height || far.size !== size) {
-    const dl = distanceToLand(height, size), may = new Uint8Array(size * size);
+    const dl = landDistance(height, size), may = new Uint8Array(size * size);
     for (let c = 0; c < may.length; c++) if (height[c] === 0 && dl[c]! >= TRADER_CLEAR) may[c] = 1;
     far = { height, size, dl, may };
     sea = null;

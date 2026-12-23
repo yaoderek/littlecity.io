@@ -31,6 +31,7 @@ import { flatStart } from '@/render/sea/plan';
 import { raidsOf } from '@/life/raid/raids';
 import { anchorOf, launchedOn, onSlip, type ShipyardChain } from '@/life/town/chains/shipyard';
 import type { WorldPlan } from '@/world/big/empire-world';
+import { landDistance } from '@/world/big/finds';
 import { traderWay } from '@/world/big/towns';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { YardHover, yardBoxes, yardHit, yardOnScreen } from './yard-hover';
@@ -257,7 +258,7 @@ export function startShips(host: ShipsHost): Ships {
     director,
     berthOf: (id) => towns.find((t) => t.id === id)?.berth ?? pierEnd(id),
     quay,
-    way: (from, to) => traderWay(host.height, size, seaBlocks(), from, to),
+    way: (from, to) => traderWay(host.height, size, seaBlocks(), from, to, landDistance(host.height, size)),
     open: (x, z) => x >= 0 && z >= 0 && x < size && z < size && host.height[x + z * size]! <= 0,
     size,
     lit: (x, z) => host.landClear(Math.floor(x), Math.floor(z)),

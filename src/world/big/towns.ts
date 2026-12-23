@@ -414,18 +414,35 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
   return { towns, nextSeq: seq };
 }
 
-/** The way over open water a trader's cog sails (columns to the nearest land at least TRADER_CLEAR, docks kept off). */
-export function traderSea(height: Uint8Array, size: number, atSea: ReadonlySet<number>): { dl: Uint8Array; open: (c: number) => boolean } {
-  const dl = distanceToLand(height, size);
+/**
+ * The way over open water a trader's cog sails (columns to the nearest land at least TRADER_CLEAR, docks kept off).
+ * (Platform 33) `dl`: the distances, where they are kept (./finds.ts `landDistance`: a chart in play).
+ */
+export function traderSea(height: Uint8Array, size: number, atSea: ReadonlySet<number>, dl: Uint8Array = distanceToLand(height, size)): { dl: Uint8Array; open: (c: number) => boolean } {
   const edge = (x: number, z: number): number => Math.min(x, z, size - 1 - x, size - 1 - z);
   return { dl, open: (c) => height[c] === 0 && dl[c]! >= TRADER_CLEAR && !atSea.has(c) && edge(c % size, Math.floor(c / size)) >= 6 };
 }
 
 /** The way from one column of open water to another (columns), or null. */
-export function traderWay(height: Uint8Array, size: number, atSea: ReadonlySet<number>, from: number, to: number): number[] | null {
-  const { dl, open } = traderSea(height, size, atSea);
-  return seaPath(size, dl, (c) => c === from || c === to || open(c), from, (c) => c === to);
+export function traderWay(height: Uint8Array, size: number, atSea: ReadonlySet<number>, from: number, to: number, kept?: Uint8Array): number[] | null {
+  const { dl, open } = traderSea(height, size, atSea, kept);
+  const sails = (c: number): boolean => c === from || c === to || open(c);
+  // (Platform 33) No way to a berth in a pool of its own is found out from the berth's side, not by searching the whole sea.
+  const pool = new Set([to]);
+  let shut = from !== to;
+  // (A Set is walked in the order it is added to, what is added on the way too.)
+  for (const c of pool) {
+    if (c === from || pool.size > POOL) {
+      shut = false;
+      break;
+    }
+    const x = c % size, z = (c - x) / size;
+    for (let zz = Math.max(0, z - 1); zz <= Math.min(size - 1, z + 1); zz++) for (let xx = Math.max(0, x - 1); xx <= Math.min(size - 1, x + 1); xx++) if (sails(xx + zz * size)) pool.add(xx + zz * size);
+  }
+  return shut ? null : seaPath(size, dl, sails, from, (c) => c === to);
 }
+/** Open water of more columns than this round a berth is the sea, or as good as. */
+const POOL = 600;
 
 /** The town whose clearing holds a column, or null (a column of a survivor town is theirs, never the player's). */
 export function townAt(towns: readonly Pick<WorldTown, 'x' | 'z'>[], x: number, z: number): number {
