@@ -31,9 +31,22 @@ export const leftovers = defineFact<Leftovers>('leftovers', (f) => {
   const grass = wildGrass(f);
   const list: Leftover[] = [];
   const byCell = new Map<CellKey, Leftover>();
-  const seen = new Set<CellKey>();
+  // (Platform 33) Tables of the scan box's columns, not sets of cells: bare grass lies on the ground, one cell a column.
+  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1, wide = Math.max(0, X1 - X0);
+  const seen = new Uint8Array(wide * Math.max(0, Z1 - Z0));
+  /** The columns with an edge piece on a side: the others need not be asked for theirs. */
+  const lined = new Uint8Array(seen.length);
+  const line = (x: number, z: number): void => {
+    if (x >= X0 && x < X1 && z >= Z0 && z < Z1) lined[x - X0 + (z - Z0) * wide] = 1;
+  };
+  f.world.edges.forEach((_, e) => {
+    const c = e >> 1, x = keyX(c), z = keyZ(c);
+    line(x, z);
+    line(x + 1 - (e & 1), z + (e & 1));
+  });
   for (const start of grass.cells) {
-    if (seen.has(start)) continue;
+    const from = keyX(start) - X0 + (keyZ(start) - Z0) * wide;
+    if (seen[from] === 1) continue;
     const cells: CellKey[] = [];
     const bounds = new Set<LeftoverBound>();
     const streets = new Set<StructureId>();
@@ -41,22 +54,33 @@ export const leftovers = defineFact<Leftovers>('leftovers', (f) => {
     const structures = new Set<StructureId>();
     let open = false;
     const stack = [start];
-    seen.add(start);
+    seen[from] = 1;
     while (stack.length) {
       const c = stack.pop()!;
       cells.push(c);
-      const x = keyX(c), y = keyY(c), z = keyZ(c);
+      const x = keyX(c), y = keyY(c), z = keyZ(c), edges = lined[x - X0 + (z - Z0) * wide] === 1;
       for (const d of DIRS) {
         const nx = x + DIR4[d]![0], nz = z + DIR4[d]![1];
-        if (nx < SCAN_X0 || nx > SCAN_X1 - 1 || nz < SCAN_Z0 || nz > SCAN_Z1 - 1) {
+        if (nx < X0 || nx > X1 - 1 || nz < Z0 || nz > Z1 - 1) {
           open = true;
           continue;
         }
-        const edge = edgeBetween(f, c, d);
+        const edge = edges ? edgeBetween(f, c, d) : undefined;
         if (edge) {
           bounds.add(edge);
           continue;
         }
+        const nh = ground(f, nx, nz), at = nx - X0 + (nz - Z0) * wide, bare = grass.at(nx, nz);
+        // Bare grass at this level: nothing stands there. (Most steps are this one.)
+        if (bare && nh === y) {
+          if (seen[at] === 0) {
+            seen[at] = 1;
+            stack.push(key(nx, nh, nz));
+          }
+          continue;
+        }
+        // What bounds a patch that is not one is not asked for: only how far it goes.
+        if (open && !bare) continue;
         // Something standing at this level beside it.
         const same = key(nx, y, nz);
         const sameKind = f.kinds.get(same);
@@ -65,7 +89,6 @@ export const leftovers = defineFact<Leftovers>('leftovers', (f) => {
           structures.add(f.structureAt.get(same)!);
           continue;
         }
-        const nh = ground(f, nx, nz);
         if (nh === 0) {
           bounds.add('water');
           continue;
@@ -75,9 +98,9 @@ export const leftovers = defineFact<Leftovers>('leftovers', (f) => {
           continue;
         }
         const g = key(nx, nh, nz);
-        if (grass.has(g)) {
-          if (!seen.has(g)) {
-            seen.add(g);
+        if (bare) {
+          if (seen[at] === 0) {
+            seen[at] = 1;
             stack.push(g);
           }
           continue;

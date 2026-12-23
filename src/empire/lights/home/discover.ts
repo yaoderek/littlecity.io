@@ -89,6 +89,16 @@ const byRole = keptBy((part: ShapePlan): ReadonlyMap<string, readonly Structure[
   return out;
 });
 
+/** (Platform 33) Those of them with no piece in them, only ground: all that can be hers in a district nothing of hers lies in or by (`Owner.about`). */
+const bareByRole = keptBy((part: ShapePlan): ReadonlyMap<string, readonly Structure[]> => {
+  const out = new Map<string, readonly Structure[]>();
+  for (const [role, list] of byRole(part)) {
+    const bare = list.filter((s) => !s.cells.some((c) => part.world.blocks.has(c)));
+    if (bare.length > 0) out.set(role, bare);
+  }
+  return out;
+});
+
 /** What a district's dressing proves, and in which columns each thing that proves it stands. */
 interface Placed {
   /** The proofs (one or two: `rule`, `rule|type`) of each kind of thing, and a cell for every column one stands in. */
@@ -128,7 +138,7 @@ function provenBy(own: Owner, placed: Placed): readonly string[] {
 
 /** What each district holds of an owner's, kept with the owner (one look's to the next while neither the world nor her light changes). */
 const heldBy = keptBy((own: Owner) => ({
-  roles: keptBy((part: ShapePlan): readonly string[] => [...byRole(part)].filter(([, list]) => list.some((s) => own.mine(s.cells))).map(([role]) => role)),
+  roles: keptBy((part: ShapePlan): readonly string[] => [...(own.about(...partBox(part)) ? byRole : bareByRole)(part)].filter(([, list]) => list.some((s) => own.mine(s.cells))).map(([role]) => role)),
   props: keptBy((p: DressedPart): readonly string[] => provenBy(own, placedOf(p))),
 }));
 

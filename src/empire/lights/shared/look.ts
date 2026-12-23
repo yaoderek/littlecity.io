@@ -20,7 +20,7 @@ import { piecesOf } from './pieces';
 import { takenOf } from '../places/taken';
 import { wonderSlotOf } from '../lighthouses/goals';
 import { CHART_SIZE, slotBox, slotOf } from '@/world/big/chart';
-import { builtColumns } from '@/world/standing';
+import { builtColumns, laidCells } from '@/world/standing';
 
 const GREAT_SLOT = slotOf('great-lighthouse') ?? null;
 
@@ -69,7 +69,7 @@ function whileSame<T>(): (of: readonly unknown[], make: () => T) => T {
 export function installLook(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
-  const spentWhile = whileSame<ReturnType<typeof spentIn>>(), bridgesWhile = whileSame<Set<number>>(), docksWhile = whileSame<number>(), treesWhile = whileSame<CellKey[]>();
+  const spentWhile = whileSame<ReturnType<typeof spentIn>>(), bridgesWhile = whileSame<Set<number>>(), docksWhile = whileSame<number>(), treesWhile = whileSame<CellKey[]>(), overWater = whileSame<CellKey[]>();
   let yardsSeen: { of: readonly unknown[]; kept: KeptYard[]; yards: SeenYard[] } | null = null;
   function see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
     if (s.baseSeq === null) {
@@ -207,10 +207,8 @@ export function installLook(ctx: Ctx): void {
     ctx.bridgeSquares = bridgesWhile([own, ctx.isWater, laid], () => {
       const out = new Set<number>(), water = ctx.isWater;
       if (!water) return out;
-      // (Platform 18) Walks over the whole world's pieces as forEach: a for-of made a pair for every piece, every look.
-      w.floors.forEach((f, c) => {
-        if ((f === 'path' || f === 'plaza') && water(keyX(c), keyZ(c)) && own.mine([c])) out.add(ctx.colOf(c));
-      });
+      // (Platform 33: the squares over water, kept while no Path or Plaza is laid or lifted, not every floor of the world at every look.)
+      for (const c of overWater([laidCells(w), water, shape.terrain], () => laidCells(w).filter((c) => water(keyX(c), keyZ(c))))) if (own.mine([c])) out.add(ctx.colOf(c));
       for (const c of pieces.arches) if (water(keyX(c), keyZ(c)) && !isWorlds(w.blocks.get(c)!.seq, s)) out.add(ctx.colOf(c));
       return out;
     });
@@ -226,7 +224,8 @@ export function installLook(ctx: Ctx): void {
     // good timber (that is salvage's).
     const timber = [...ctx.findsById.values()].filter((f) => f.kind === 'timber');
     const orchards = all.filter((p) => p.kind === 'orchard');
-    ctx.trees = treesWhile([own, orchards.map((p) => `${p.key}:${p.cells.length}`).join(), timber.map((f) => `${f.x},${f.z}`).join()], () => {
+    // (Platform 33: by the trees and the light, not by the owner, who is another after every edit.)
+    ctx.trees = treesWhile([pieces.trees, mask, mask?.version, orchards.map((p) => `${p.key}:${p.cells.length}`).join(), timber.map((f) => `${f.x},${f.z}`).join()], () => {
       const working = new Set<CellKey>();
       for (const p of all) for (const c of p.cells) working.add(c);
       return pieces.trees.filter((cell) => {
