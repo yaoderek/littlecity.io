@@ -13,7 +13,7 @@
 import { hyp } from '@/core/hyp';
 import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { structuresOf } from '@/resolve/parts';
+import { partBox, shapeParts, structuresOf } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { damagedCells } from '@/resolve/ruins';
 import type { Find } from './finds';
@@ -223,9 +223,14 @@ export const TIMBER_NEAR = 2.6;
 /** The cells of the trees of the good timber's stand still standing. */
 export function timberTrees(shape: ShapePlan, f: Find): CellKey[] {
   const out: CellKey[] = [];
-  for (const s of structuresOf(shape, 'tree')) {
-    const c = s.cells[0]!;
-    if (hyp(keyX(c) - f.x, keyZ(c) - f.z) <= TIMBER_NEAR) out.push(c);
+  // (Platform 33: in the districts by the find, not every tree of the world for each find after every edit.)
+  for (const part of shapeParts(shape)) {
+    const [x0, z0, x1, z1] = partBox(part);
+    if (f.x < x0 - TIMBER_NEAR || f.x > x1 + TIMBER_NEAR || f.z < z0 - TIMBER_NEAR || f.z > z1 + TIMBER_NEAR) continue;
+    for (const s of structuresOf(part, 'tree')) {
+      const c = s.cells[0]!;
+      if (hyp(keyX(c) - f.x, keyZ(c) - f.z) <= TIMBER_NEAR) out.push(c);
+    }
   }
   return out.sort((a, b) => a - b);
 }

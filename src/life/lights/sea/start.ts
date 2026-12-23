@@ -26,7 +26,7 @@
 import { hyp } from '@/core/hyp';
 import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
 import { findPieceYards } from '@/empire/lights/sea/yard';
-import { type CellKey, CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { CELL_H, key, keyX, keyZ, SEA_Y, SIZE_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
@@ -114,7 +114,7 @@ import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls'
 import { touchPicture } from './touch/pictures';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 import { onPage } from '@/life/page';
-import { builtColumns, keptCells } from '@/world/standing';
+import { builtColumns } from '@/world/standing';
 import { piecesOf } from '@/empire/lights/shared/pieces';
 
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
@@ -395,8 +395,6 @@ export function startSea(host: SeaHost): Sea {
   let builtByPier: { x: number; z: number; y0: number; y1: number }[] = [];
   /** The pier is laid out for the world as it is. */
   let pierLaid = true;
-  /** What stands round the pier's head, wherever that is. */
-  let nearHead: { x: number; z: number; cells: (w: World) => readonly CellKey[] } | null = null;
   const layPier = (w: World): void => {
     // (Platform 33: looked for once, not four times over.)
     const about = allByBerth(w), kit = crateSpots(w, 3, about);
@@ -427,20 +425,23 @@ export function startSea(host: SeaHost): Sea {
         }
     }
     const builtCols = new Map<number, { x: number; z: number; y0: number; y1: number }>();
-    if (at && (nearHead?.x !== at.x || nearHead.z !== at.z)) {
-      const { x: ax, z: az } = at;
-      nearHead = { x: ax, z: az, cells: keptCells((_b, k) => Math.abs(keyX(k) + 0.5 - ax) <= 10 && Math.abs(keyZ(k) + 0.5 - az) <= 10) };
+    if (at) {
+      // (Platform 33: the columns round it read, not every block of the world: the pier's head moves as she builds by it.)
+      const up = builtColumns(w), ax = Math.floor(at.x), az = Math.floor(at.z);
+      for (let z = Math.max(0, az - 10); z <= Math.min(plan.size - 1, az + 10); z++)
+        for (let x = Math.max(0, ax - 10); x <= Math.min(plan.size - 1, ax + 10); x++) {
+          const c = x + z * plan.size, h = host.height[c] ?? 0;
+          for (let y = 0, n = up.count(c); n > 0 && y < SIZE_Y; y++) {
+            if (!w.blocks.has(key(x, y, z))) continue;
+            n--;
+            // (The pier's own planks and the ground are not in the way: only what stands on them.)
+            if (y < Math.max(h, 1)) continue;
+            const was = builtCols.get(c);
+            if (was) was.y1 = y;
+            else builtCols.set(c, { x, z, y0: y, y1: y });
+          }
+        }
     }
-    if (at)
-      for (const k of nearHead!.cells(w)) {
-        const x = keyX(k), y = keyY(k), z = keyZ(k);
-        const h = host.height[x + z * plan.size] ?? 0;
-        // (The pier's own planks and the ground are not in the way: only what stands on them.)
-        if (y < Math.max(h, 1)) continue;
-        const c = x + z * plan.size, was = builtCols.get(c);
-        if (was) [was.y0, was.y1] = [Math.min(was.y0, y), Math.max(was.y1, y)];
-        else builtCols.set(c, { x, z, y0: y, y1: y });
-      }
     builtByPier = [...builtCols.values()];
     show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d }, quay: quay ? { x: quay.x, z: quay.z } : null } : null;
   };

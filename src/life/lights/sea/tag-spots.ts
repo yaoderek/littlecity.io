@@ -118,13 +118,17 @@ export function overAt(sx: number, sy: number, tall: number, s: Spot, above: num
 /** What a spot costs with nothing in its way: no spot costs less. */
 const bareCost = (s: Spot): number => s.lift + Math.abs(s.fly) * 0.35 + Math.abs(s.lean) * 0.5;
 
-/** How bad a spot is: anything under it counts far more than a longer stalk or a step aside. */
-export function costOf(sx: number, sy: number, wide: number, tall: number, s: Spot, way: InTheWay, above = 0): number {
+/**
+ * How bad a spot is: anything under it counts far more than a longer stalk or a step aside. (Platform 33) `most`: as bad
+ * as that or worse, it need not be told how bad (Infinity): by a full pier hundreds of spots are, at the first hull.
+ */
+export function costOf(sx: number, sy: number, wide: number, tall: number, s: Spot, way: InTheWay, above = 0, most = Infinity): number {
   let over = 0;
+  const enough = (most + 1e-6 - bareCost(s)) / 100;
   for (const b of [boxAt(sx, sy, wide, tall, s), overAt(sx, sy, tall, s, above)]) {
     if (!b) continue;
-    for (const h of way.hulls) over += depthIn(b, h);
-    for (const o of way.boxes) over += depthOf(b, o);
+    for (const h of way.hulls) if ((over += depthIn(b, h)) > enough) return Infinity;
+    for (const o of way.boxes) if ((over += depthOf(b, o)) > enough) return Infinity;
   }
   // (The stalk's top half over a hull reads as pointing at the ship: a little worse.)
   let stalk = 0;
@@ -178,7 +182,7 @@ export function spotFor(sx: number, sy: number, wide: number, tall: number, all:
   for (const s of spotsFor(wide)) {
     // (Platform 33) One that would cost as much with nothing in its way is not looked at.
     if (bareCost(s) >= cost) continue;
-    const c = costOf(sx, sy, wide, tall, s, way, above);
+    const c = costOf(sx, sy, wide, tall, s, way, above, cost);
     if (c < cost) {
       cost = c;
       best = s;
@@ -188,7 +192,7 @@ export function spotFor(sx: number, sy: number, wide: number, tall: number, all:
   if (cost >= 100)
     for (const s of spotsFor(wide, STALK_FAR)) {
       if (bareCost(s) >= cost || Math.hypot(s.lean, s.lift) <= STALK + 0.5) continue;
-      const c = costOf(sx, sy, wide, tall, s, way, above);
+      const c = costOf(sx, sy, wide, tall, s, way, above, cost);
       if (c < cost) {
         cost = c;
         best = s;
