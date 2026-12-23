@@ -364,7 +364,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     t.out.dispose();
     if (t.draw !== t.out) t.draw.dispose();
   };
-  const town = townTarget(4, 4, THREE.UnsignedIntType);
+  // Fly mode draws into a target of its own (on a big world the town's: `oneTarget`) with a floating-point depth buffer, reversed (1 at the
+  // near plane, 0 at the far one) through EXT_clip_control: depth is then as fine, relatively, at arm's
+  // length as across the island, and the early depth test still works (writing depth from the fragment
+  // shader, the fallback where the extension is missing, made a flying frame cost twice a builder's).
+  const revz = renderer.extensions.has('EXT_clip_control');
+  /**
+   * (Platform 33) On a big world the helm's view draws into the town's own target: never both in a frame. Two whole sets of
+   * pictures lay on the card, 177 MB each at the sharpest level, and when the sharpness had changed at sea the town's was
+   * made again the moment she came home: 50 to 70 ms with nothing on the screen. (Its depth is then the kind the helm's
+   * needs, as fine as the town's own everywhere.)
+   */
+  const oneTarget = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
+  const eyeDepth = revz ? THREE.FloatType : THREE.UnsignedIntType, townDepth = oneTarget ? eyeDepth : THREE.UnsignedIntType;
+  const town = townTarget(4, 4, townDepth);
   const sceneRT = town.out;
   const colorTex = sceneRT.textures[0]!;
   const idTex = sceneRT.textures[1]!;
@@ -919,15 +932,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     ink: THREE.RawShaderMaterial | null;
   };
   let persp: Persp | null = null;
-  // Fly mode draws into a target of its own with a floating-point depth buffer, reversed (1 at the
-  // near plane, 0 at the far one) through EXT_clip_control: depth is then as fine, relatively, at arm's
-  // length as across the island, and the early depth test still works (writing depth from the fragment
-  // shader, the fallback where the extension is missing, made a flying frame cost twice a builder's).
-  const revz = renderer.extensions.has('EXT_clip_control');
   /** The fly mode's coplanar tie-break: float steps nearer per level of the ink id, relative. */
   const EYE_Z_STEP = revz ? 3 * 2 ** -23 : Z_STEP;
   let eye: TownTarget | null = null;
-  const eyeTarget = (): TownTarget => (eye ??= townTarget(sceneRT.width, sceneRT.height, revz ? THREE.FloatType : THREE.UnsignedIntType));
+  const eyeTarget = (): TownTarget => (oneTarget ? town : (eye ??= townTarget(sceneRT.width, sceneRT.height, eyeDepth)));
   const perspMaterials = (): Persp => {
     if (persp) return persp;
     const twin = (m: THREE.RawShaderMaterial, uniforms?: Record<string, THREE.IUniform>, near = false): THREE.RawShaderMaterial => {
@@ -3271,7 +3279,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       speck.pool.put('speck', 0, new MeshBuilder({ ink: 'ghost' }).box([0, 0, 0], [0.01, 0.01, 0.01]).build(), 0);
       speck.sync();
     }
-    const small = townTarget(4, 4, THREE.UnsignedIntType).draw, eyed = townTarget(4, 4, revz ? THREE.FloatType : THREE.UnsignedIntType).draw;
+    const small = townTarget(4, 4, townDepth).draw, eyed = townTarget(4, 4, eyeDepth).draw;
     const town = (m: THREE.Material): THREE.Scene => stillScene().add(speck!.addView(m));
     const out: FirstDraw[] = [];
     const add = (name: string, drawn: THREE.Scene, target: THREE.WebGLRenderTarget | null, atEyeToo = false): void => void out.push({ name, scene: drawn, camera: atEyeToo ? perspCamera : camera, target, ...(atEyeToo && revz ? { reversed: true } : {}) });
@@ -3526,6 +3534,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       renderer.setRenderTarget(was);
       wearing = 'orbit';
       dress();
+      if (oneTarget) return eyeReady;
       // The target's storage is made by drawing into it once (a clear).
       renderer.setRenderTarget(eyeTarget().draw);
       renderer.clear(true, true, false);
