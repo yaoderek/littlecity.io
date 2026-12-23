@@ -60,6 +60,7 @@ import { phoneHint } from '../phone/hint';
 import { touchLook } from '../phone/look';
 import { createAway } from '../phone/away';
 import { shownInRow } from '../phone/tray-row';
+import { attr } from '@/life/page';
 import './guide.css';
 import { builtColumns, cellsOfKind, keptCells, ruinedCells } from '@/world/standing';
 
@@ -197,7 +198,7 @@ export function createGuide(o: {
   const square = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
   // (Home 05: the second Block's other square, the first roof's top.)
   const square2 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-  square2.setAttribute('data-square', 'top');
+  attr(square2, 'data-square', 'top');
   // (Sea 16: a first pier's three squares in the water; the second and third.)
   const square3 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
   ghost.append(square, square2, square3);
@@ -1140,20 +1141,20 @@ export function createGuide(o: {
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
       // (Both squares for the second Block: beside the house, and its top.)
       if (target.world === 'second' && beside && onTop) {
-        square2.setAttribute('data-square', 'top');
-        square2.setAttribute('points', corners(onTop));
+        attr(square2, 'data-square', 'top');
+        attr(square2, 'points', corners(onTop));
         topOn = true;
       }
       // (Sea 16: the pier's other squares still to build.)
       if (target.world === 'pier' && pierInSight()) {
         const [, b, c] = pierLeft();
         if (b) {
-          square2.setAttribute('data-square', 'pier');
-          square2.setAttribute('points', corners(b));
+          attr(square2, 'data-square', 'pier');
+          attr(square2, 'points', corners(b));
           topOn = true;
         }
         if (c) {
-          square3.setAttribute('points', corners(c));
+          attr(square3, 'points', corners(c));
           thirdOn = true;
         }
       }
@@ -1167,8 +1168,8 @@ export function createGuide(o: {
           if (i >= partSquares.length) break;
           if (o.game.world.blocks.has(key(c.x, dockish ? 0 : yp.y, c.z)) && !(part === 'loft' && !o.game.world.blocks.has(key(c.x, yp.y + 1, c.z)))) continue;
           const lift = part === 'loft' && o.game.world.blocks.has(key(c.x, yp.y, c.z)) ? CELL_H : 0;
-          partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: top + lift }));
-          partSquares[i]!.setAttribute('data-square', 'part');
+          attr(partSquares[i]!, 'points', corners({ x: c.x, z: c.z, y: top + lift }));
+          attr(partSquares[i]!, 'data-square', 'part');
           marks.push({ x: c.x, z: c.z, top: top + lift, cell: key(c.x, dockish ? 0 : yp.y + (lift > 0 ? 1 : 0), c.z), piece: PART_PIECE[part], yard: true });
           partSquares[i]!.style.display = '';
           i++;
@@ -1185,8 +1186,8 @@ export function createGuide(o: {
         let i = 0;
         for (const c of colsOf(breadPlan, part)) {
           if (i >= partSquares.length || breadHas(c.x, c.z) === BREAD_PIECE[part]) continue;
-          partSquares[i]!.setAttribute('points', corners({ x: c.x, z: c.z, y: breadPlan.y * CELL_H }));
-          partSquares[i]!.setAttribute('data-square', 'part');
+          attr(partSquares[i]!, 'points', corners({ x: c.x, z: c.z, y: breadPlan.y * CELL_H }));
+          attr(partSquares[i]!, 'data-square', 'part');
           marks.push({ x: c.x, z: c.z, top: breadPlan.y * CELL_H, cell: key(c.x, breadPlan.y, c.z), piece: BREAD_PIECE[part] });
           partSquares[i]!.style.display = '';
           i++;
@@ -1204,8 +1205,8 @@ export function createGuide(o: {
         for (const q of [plot, ...plotLeft]) {
           marks.push({ x: q.x, z: q.z, top: q.y, cell: key(q.x, Math.round(q.y / CELL_H), q.z), piece: 'tree' });
           if (q === plot || i >= partSquares.length) continue;
-          partSquares[i]!.setAttribute('points', corners(q));
-          partSquares[i]!.setAttribute('data-square', 'plot');
+          attr(partSquares[i]!, 'points', corners(q));
+          attr(partSquares[i]!, 'data-square', 'plot');
           partSquares[i]!.style.display = '';
           i++;
         }
@@ -1214,7 +1215,7 @@ export function createGuide(o: {
       }
       if (sq) {
         const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
-        square.setAttribute('points', c.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' '));
+        attr(square, 'points', c.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' '));
         ghostOn = true;
         // (The arrow stands a little above the square, clear of the house that will rise there.)
         place(arrow, x, y - 10);
@@ -1236,7 +1237,7 @@ export function createGuide(o: {
     away.show(arrowOn || handOn ? null : past, r0.width, r0.height);
     // (Look 04: a tag over the squares she is to fill takes no tap from them: ../phone/phone.css.)
     host.classList.toggle('lc-guide-marks', ghostOn || partOn > 0);
-    ring.dataset.kind = look ? 'look' : 'tap';
+    attr(ring, 'data-kind', look ? 'look' : 'tap');
     if (!ringOn) hide(ring);
     if (!arrowOn) hide(arrow);
     if (!handOn) {
@@ -1258,8 +1259,8 @@ export function createGuide(o: {
     // (Look 04) On a phone the step is one line of five words at most (../phone/hint.ts).
     const words = (touchLook() ? phoneHint(s, f) : null) ?? s.text(f);
     if (text.textContent !== words) text.textContent = words;
-    next.hidden = s.kind !== 'read';
-    note.dataset.step = s.id;
+    if (next.hidden !== (s.kind !== 'read')) next.hidden = s.kind !== 'read';
+    attr(note, 'data-step', s.id);
     targets = s.point?.(f) ?? [];
     looking = typeof s.look === 'function' ? s.look(f) : (s.look ?? null);
   };

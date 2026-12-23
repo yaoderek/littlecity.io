@@ -55,6 +55,7 @@ import { el, iconButton } from '../dom';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
 import { LOCK } from './gear-icons';
+import { attr } from '@/life/page';
 import type { Empire, Ship, ShipKind, TownState, Yard } from './api';
 import './shipyard.css';
 import dockLines from './dock.lines';
@@ -390,7 +391,7 @@ export function createShipyardUi(o: {
       if (!c) return void (q.style.display = 'none');
       const pts = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([c.x + ax, top, c.z + az]));
       sum += o.worldToScreen([c.x + 0.5, top, c.z + 0.5])[0];
-      q.setAttribute('points', pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' '));
+      attr(q, 'points', pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' '));
       q.style.display = '';
     });
     ghostMid = sum / g.cols.length;

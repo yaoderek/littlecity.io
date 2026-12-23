@@ -109,7 +109,9 @@
   stroke-dasharray: 6 4;
   stroke-linejoin: round;
   filter: drop-shadow(0 0 1.5px #fffdf4) drop-shadow(0 0 1px #fffdf4);
-  animation: lc-tutor-mark 2.2s ease-in-out infinite;
+  /* (Platform 33: it breathes in ten steps of four hundredths, which nobody sees; smoothly, a browser painted the whole
+     screen again every frame for it, as a square inside a drawing has no layer of its own.) */
+  animation: lc-tutor-mark 2.2s steps(5) infinite;
 }
 @keyframes lc-tutor-mark {
   0%, 100% { opacity: 0.8; }

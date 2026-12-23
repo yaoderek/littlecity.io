@@ -17,6 +17,7 @@ import { t } from '@/i18n';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { EyePose } from '@/render/api';
 import type { WorldPlace } from '@/world/big/places';
+import { Drawn, STEP } from '../../drawn';
 import { empireOf } from '../../empire';
 import { findsOf } from '../../finds/finds';
 import { placeName } from '../../sea/acts/place.act';
@@ -70,7 +71,19 @@ interface State {
   stacks: Shown[] | null;
   readIn: number;
   canvas: HTMLCanvasElement | null;
+  /** (Platform 33) What lies on the canvas, and from what it was drawn (../../drawn.ts): drawn again only when a stack moved on the picture. */
+  held: Drawn;
   drew: boolean;
+}
+
+/** A stack's far shape on the picture: its outline, and its foot's and head's heights (CSS pixels). */
+interface Shape {
+  a: number;
+  pts: readonly (readonly [number, number])[];
+  foot: number;
+  head: number;
+  /** Its box: left, top, right, bottom, with its line. */
+  box: readonly [number, number, number, number];
 }
 
 const live = new Set<State>();
@@ -110,6 +123,7 @@ function canvasOf(st: State): HTMLCanvasElement | null {
   c.dataset.ui = 'stack-far';
   layer.prepend(c);
   st.canvas = c;
+  st.held.forget();
   return c;
 }
 
@@ -123,31 +137,36 @@ export function stackShows(d: number): number {
   return far * near;
 }
 
-function draw(g: CanvasRenderingContext2D, s: Shown, project: (p: readonly [number, number, number]) => [number, number] | null): void {
+function shapeOf(s: Shown, project: (p: readonly [number, number, number]) => [number, number] | null): Shape | null {
   const pts: [number, number][] = [];
   for (const [k, y] of s.outline) {
     const q = project([s.mid.x + s.u.x * k, Math.max(CLOUD_TOP - 0.6, y), s.mid.z + s.u.z * k]);
-    if (!q) return;
+    if (!q) return null;
     pts.push(q);
   }
   const foot = project([s.mid.x, CLOUD_TOP, s.mid.z]);
   const head = project([s.mid.x, L(16), s.mid.z]);
-  if (!foot || !head) return;
+  if (!foot || !head) return null;
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  return { a: s.a, pts, foot: foot[1], head: head[1], box: [Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1] };
+}
+
+function draw(g: CanvasRenderingContext2D, { a, pts, foot, head }: Shape): void {
   const path = (): void => {
     g.beginPath();
     pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
     g.closePath();
   };
-  const body = g.createLinearGradient(0, head[1], 0, foot[1]);
-  body.addColorStop(0, `rgba(${WASH}, ${0.82 * s.a})`);
-  body.addColorStop(0.7, `rgba(${WASH}, ${0.66 * s.a})`);
+  const body = g.createLinearGradient(0, head, 0, foot);
+  body.addColorStop(0, `rgba(${WASH}, ${0.82 * a})`);
+  body.addColorStop(0.7, `rgba(${WASH}, ${0.66 * a})`);
   body.addColorStop(1, `rgba(${WASH}, 0)`);
   path();
   g.fillStyle = body;
   g.fill('evenodd');
-  const line = g.createLinearGradient(0, head[1], 0, foot[1]);
-  line.addColorStop(0, `rgba(${LEAD}, ${0.9 * s.a})`);
-  line.addColorStop(0.8, `rgba(${LEAD}, ${0.55 * s.a})`);
+  const line = g.createLinearGradient(0, head, 0, foot);
+  line.addColorStop(0, `rgba(${LEAD}, ${0.9 * a})`);
+  line.addColorStop(0.8, `rgba(${LEAD}, ${0.55 * a})`);
   line.addColorStop(1, `rgba(${LEAD}, 0)`);
   g.strokeStyle = line;
   g.lineJoin = 'round';
@@ -159,7 +178,7 @@ function draw(g: CanvasRenderingContext2D, s: Shown, project: (p: readonly [numb
 export default defineSystem<State>({
   id: 'lights.place-stack',
   create: (ctx) => {
-    const st: State = { stage: ctx.stage, stacks: null, readIn: 0, canvas: null, drew: false };
+    const st: State = { stage: ctx.stage, stacks: null, readIn: 0, canvas: null, held: new Drawn(), drew: false };
     live.add(st);
     return st;
   },
@@ -199,15 +218,23 @@ export default defineSystem<State>({
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
     }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    st.drew = false;
-    if (!eye || !any) return;
-    const project = (p: readonly [number, number, number]): [number, number] | null => eyeToScreen(eye, p, w, h);
+    const project = (p: readonly [number, number, number]): [number, number] | null => (eye ? eyeToScreen(eye, p, w, h) : null);
+    const shapes: Shape[] = [];
+    st.held.begin().of(c.width).of(c.height);
     for (const s of st.stacks) {
-      if (s.a <= 0.01) continue;
-      draw(g, s, project);
-      st.drew = true;
+      const shape = s.a > 0.01 ? shapeOf(s, project) : null;
+      if (!shape || shape.box[0] > w || shape.box[1] > h || shape.box[2] < 0 || shape.box[3] < 0) continue;
+      shapes.push(shape);
+      st.held.of(shape.a, 1 / 256).of(shape.foot, STEP).of(shape.head, STEP);
+      for (const [x, y] of shape.pts) st.held.of(x, STEP).of(y, STEP);
+    }
+    st.drew = shapes.length > 0;
+    if (st.held.same()) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    st.held.wipe(g);
+    for (const shape of shapes) {
+      draw(g, shape);
+      st.held.covers(...shape.box);
     }
   },
   dispose(st) {

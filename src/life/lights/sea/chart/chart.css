@@ -32,6 +32,9 @@
   background: #efe6d8;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc-ink) 55%, transparent);
   isolation: isolate;
+  /* (Platform 33) A layer of its own: the map turns under the rim all the time, and drawn into the
+     interface's layer it had that whole screen painted again each time. (will-change does not give it one in Safari.) */
+  transform: translateZ(0);
 }
 .lc-helm-chart-map {
   position: absolute;

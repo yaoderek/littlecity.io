@@ -193,7 +193,7 @@ export function createLightsTray(
       return;
     }
     if (offer === null) {
-      button.classList.remove('lc-priced');
+      button.classList.toggle('lc-priced', false);
       // (Fighting 03b) Mend is greyed while raiders are here, as a tool she cannot afford is.
       button.classList.toggle('lc-price-short', id === 'mend' && empire().raiding !== null);
       return void pill?.remove();
@@ -205,7 +205,7 @@ export function createLightsTray(
     if (pill.innerHTML !== html) pill.innerHTML = html;
     pill.dataset.in = inBlocks !== null && offer.held === 0 ? 'blocks' : 'gold';
     const short = offer.held === 0 && (inBlocks !== null ? empire().blocks < inBlocks : empire().gold < offer.price);
-    button.classList.add('lc-priced');
+    button.classList.toggle('lc-priced', true);
     button.classList.toggle('lc-price-short', short);
   };
   /**

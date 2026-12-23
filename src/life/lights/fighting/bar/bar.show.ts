@@ -279,7 +279,7 @@ function hide(st: State): void {
   st.hold = 0;
   st.ships.clear();
   st.mates.clear();
-  if (typeof document !== 'undefined') document.documentElement.classList.remove('lc-foe-bar-up', 'lc-foe-bar-push', 'lc-own-bar-up');
+  if (typeof document !== 'undefined') for (const c of ['lc-foe-bar-up', 'lc-foe-bar-push', 'lc-own-bar-up']) document.documentElement.classList.toggle(c, false);
 }
 
 /** Her own bar and her fleet's pips. */
@@ -405,7 +405,7 @@ export default defineSystem<State>({
     if (!holding) {
       if (!first) {
         show(st.el, false, st);
-        document.documentElement.classList.remove('lc-foe-bar-push');
+        document.documentElement.classList.toggle('lc-foe-bar-push', false);
         st.had = null;
         st.ships.clear();
       } else {

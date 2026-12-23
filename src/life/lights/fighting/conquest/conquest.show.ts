@@ -17,6 +17,7 @@ import { SEA_Y } from '@/core/grid';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
+import { Drawn, STEP } from '@/life/lights/drawn';
 import { empireOf } from '@/life/lights/empire';
 import { lighthouseName, nameOf } from '@/life/lights/lighthouses/chain';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -68,6 +69,8 @@ interface State {
   /** Conquests said (`id@at`). */
   said: Set<string>;
   wash: HTMLCanvasElement | null;
+  /** (Platform 33) What the wash was drawn from (../../drawn.ts): a map held still is not washed again every frame. */
+  held: Drawn;
   drew: boolean;
 }
 
@@ -159,6 +162,7 @@ function drawWash(st: State, e: Empire, ids: readonly string[], k: number): void
     c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
     layer.prepend(c);
     st.wash = c;
+    st.held.forget();
   }
   const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
@@ -167,8 +171,8 @@ function drawWash(st: State, e: Empire, ids: readonly string[], k: number): void
   }
   const g = c.getContext('2d');
   if (!g) return;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
+  const rings: { id: string; cx: number; cy: number; r: number; sq: boolean; far: number }[] = [];
+  st.held.begin().of(c.width).of(c.height).of(k, 1 / 256);
   for (const id of ids) {
     const rg = regionOf(e, id);
     if (!rg) continue;
@@ -178,6 +182,14 @@ function drawWash(st: State, e: Empire, ids: readonly string[], k: number): void
     const r = (Math.hypot(ex - cx, ey - cy) + Math.hypot(sx - cx, sy - cy)) / 2;
     const sq = rg.square === true, far = sq ? r * 1.42 : r;
     if (!(r > 2) || cx < -far || cy < -far || cx > w + far || cy > h + far) continue;
+    rings.push({ id, cx, cy, r, sq, far });
+    st.held.of(hash(id), 1e-9).of(cx, STEP).of(cy, STEP).of(r, STEP);
+  }
+  st.drew = true;
+  if (st.held.same()) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  for (const { id, cx, cy, r, sq, far } of rings) {
     const seed = hash(id);
     // A pale wash, hatched across in her gold as a claimed land is on a chart, inside a gold rim and its pencil line.
     g.save();
@@ -204,12 +216,12 @@ function drawWash(st: State, e: Empire, ids: readonly string[], k: number): void
     g.strokeStyle = `rgba(${WASH.ink}, ${WASH.pencil * k})`;
     g.stroke();
   }
-  st.drew = true;
 }
 
 function clearWash(st: State): void {
   if (!st.drew || !st.wash) return;
   st.wash.getContext('2d')?.clearRect(0, 0, st.wash.width, st.wash.height);
+  st.held.forget();
   st.drew = false;
 }
 
@@ -222,7 +234,7 @@ function say(stage: LifeStage, title: string): void {
 export default defineSystem<State>({
   id: 'lights.fighting.conquest',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, said: new Set(), wash: null, drew: false }),
+  create: (ctx) => ({ stage: ctx.stage, said: new Set(), wash: null, held: new Drawn(), drew: false }),
   update(st) {
     const e = empireOf(st.stage) as unknown as Empire | null;
     const c = e ? contentOf(e, conquest) : null;

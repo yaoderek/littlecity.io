@@ -26,6 +26,7 @@
 // chart; the picture's slide and turn) are tested in Node; the rest needs a document.
 
 import { anchorOf, artBox, drawArt, homeNameNow, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
+import { Drawn, STEP } from '../../drawn';
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import type { ChartAsk, ChartPicture } from '@/render/chart-window';
 import lines from './chart.lines';
@@ -232,6 +233,12 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
 
   /** Where the painting shown was painted round, or null: none yet. */
   let painted: { x: number; z: number } | null = null;
+  /**
+   * (Platform 33) What the marks were drawn from (../../drawn.ts): drawn again only when something moved by a quarter of
+   * a pixel, here or at the rim, and once a second whatever it was (a name changed, its lettering come at last).
+   */
+  const held = new Drawn();
+  let anywayIn = 0;
   let paintIn = 0;
   let lightsIn = 0;
   let still: ReturnType<ChartSource['still']> = { lights: [], places: [] };
@@ -280,7 +287,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       mg.transferFromImageBitmap(p.bitmap);
       flipped = p.flipped;
       painted = { x: p.x, z: p.z };
-      map.classList.add('lc-helm-chart-on');
+      if (!map.classList.contains('lc-helm-chart-on')) map.classList.add('lc-helm-chart-on');
     });
   };
 
@@ -296,10 +303,22 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     g.fill();
   };
 
-  const draw = (): void => {
+  const draw = (dt: number): void => {
     if (!g) return;
-    const her = src.her(), yaw = src.yaw();
+    const her = src.her(), yaw = src.yaw(), dots = src.dots();
     const R = S / 2;
+    // (Columns, and degrees, to a step on the chart.)
+    const step = STEP / k, turn = (STEP / R) * (180 / Math.PI);
+    held.begin().of(S).of(k, 1e-3).of(her.x, step).of(her.z, step).of(her.heading, turn).of(yaw, turn);
+    held.of(painted ? painted.x : -1, 1e-3).of(painted ? painted.z : -1, 1e-3).of(flipped ? 1 : 0);
+    held.of(still.lights.length).of(still.places.length);
+    for (const l of still.lights) held.of(l.lit ? 1 : 0);
+    for (const d of dots) held.of(d.x, step).of(d.z, step).of(d.tone.charCodeAt(0)).of(d.ringed ? 1 : 0);
+    if ((anywayIn -= dt) <= 0) {
+      anywayIn = 1;
+      held.forget();
+    }
+    if (held.same()) return;
     // (Look 04) A phone's: the marks a little smaller on the half-size round, a little bigger on the map.
     const m1 = !touch ? 1 : big ? TOUCH.marks : 0.8;
     const ART = SIZE.art * m1, BOAT = SIZE.boat * m1, DOT = SIZE.dot * m1;
@@ -336,7 +355,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       boxes.push(box);
       if (d.name) names.push({ id: `place@${d.x},${d.z}`, name: d.name, box, rank: d.rank ?? 9 });
     }
-    for (const d of [...still.places, ...src.dots()]) {
+    for (const d of [...still.places, ...dots]) {
       const [sx, sy] = at(d.x, d.z);
       if (!inside(sx, sy, 5)) {
         if (d.rim) {
@@ -415,7 +434,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         paintIn = big ? TOUCH.every : CHART.every;
         ask();
       }
-      draw();
+      draw(dt);
     },
     dispose() {
       open(false);

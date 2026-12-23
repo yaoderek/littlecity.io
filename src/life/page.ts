@@ -25,3 +25,12 @@ export const seaLayer = (): HTMLElement | null => theOne('[data-ui="sea"]');
 
 /** Whether anything of this class is on the page now. */
 export const onPage = (cls: string): boolean => typeof document !== 'undefined' && document.getElementsByClassName(cls).length > 0;
+
+/**
+ * `n`'s attribute `name` is `v`: written only when it is another. A browser takes the same one written again for a
+ * change: the guide's squares, written every frame with the camera held still, had the whole screen laid out and painted
+ * again sixty times a second. (A class likewise: `classList.toggle(c, on)` leaves what is so already, `add` and `remove` do not.)
+ */
+export function attr(n: Element, name: string, v: string): void {
+  if (n.getAttribute(name) !== v) n.setAttribute(name, v);
+}

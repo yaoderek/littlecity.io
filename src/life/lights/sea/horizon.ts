@@ -8,6 +8,9 @@
 // over the world's own shapes, so a glow that must stand clear of it is drawn after it. A glow shrinks with distance as
 // the eye sees it and is never under 14 pixels tall; at the end of far sight it thins away rather than stopping, and it
 // thins as she comes up to the thing itself. Nothing here is saved or read by the rules.
+// (Platform 33) Drawn again only when a glow moved or changed, and only the part they lay on is wiped (../drawn.ts).
+
+import { Drawn, STEP } from '../drawn';
 
 /** A glow is never under this many pixels tall. */
 export const MIN_TALL = 14;
@@ -62,14 +65,14 @@ export function createHorizon(layer: HTMLElement): Horizon {
   layer.prepend(canvas);
   const g = canvas.getContext('2d');
   let time = 0;
-  let empty = true;
+  const held = new Drawn();
   let last: { id: string; x: number; y: number; tall: number; alpha: number }[] = [];
   // Each glow's own presence, eased (so far sight widening brings them up, never a pop).
   const presence = new Map<string, number>();
 
   const glow = (x: number, y: number, r: number, a: number): void => {
     if (!g || a <= 0.01) return;
-    empty = false;
+    held.covers(x - r, y - r, x + r, y + r);
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
     grad.addColorStop(0, `rgba(255, 240, 205, ${a})`);
     grad.addColorStop(0.25, `rgba(255, 205, 128, ${a * 0.75})`);
@@ -79,7 +82,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
   };
   const halo = (x: number, y: number, rx: number, ry: number, a: number): void => {
     if (!g || a <= 0.01) return;
-    empty = false;
+    held.covers(x - rx, y - ry, x + rx, y + ry);
     g.save();
     g.translate(x, y);
     g.scale(1, ry / rx);
@@ -100,11 +103,8 @@ export function createHorizon(layer: HTMLElement): Horizon {
         canvas.width = Math.round(v.w * dpr);
         canvas.height = Math.round(v.h * dpr);
       }
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // (Platform 31) Cleared only when something was drawn the frame before; each glow drawn marks it.
-      if (!empty) g.clearRect(0, 0, v.w, v.h);
-      empty = true;
       time += v.dt;
+      held.begin().of(canvas.width).of(canvas.height);
       last = [];
       const seenNow = new Set<string>();
       // Far ones first, so a near glow stands over a far one's halo.
@@ -126,17 +126,21 @@ export function createHorizon(layer: HTMLElement): Horizon {
         if (foot[0] < -200 || foot[0] > v.w + 200 || foot[1] < -50 || foot[1] - hpx > v.h + 50) continue;
         const x = foot[0], footY = foot[1];
         last.push({ id: s.id, x, y: footY - hpx, tall: hpx, alpha: a });
-        const r = Math.max(22, Math.min(90, hpx * 2.2));
-        halo(x, footY, r * 3.4, r * 0.6, 0.5 * a);
-        glow(x, footY - hpx * 0.5, r, 0.95 * a);
+        held.of(x, STEP).of(footY, STEP).of(hpx, STEP).of(a, 1 / 256);
       }
       for (const id of presence.keys()) if (!seenNow.has(id)) presence.delete(id);
+      if (held.same()) return;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      held.wipe(g);
+      for (const { x, y, tall: hpx, alpha: a } of last) {
+        const r = Math.max(22, Math.min(90, hpx * 2.2));
+        halo(x, y + hpx, r * 3.4, r * 0.6, 0.5 * a);
+        glow(x, y + hpx * 0.5, r, 0.95 * a);
+      }
     },
     clear() {
-      if (empty || !g) return;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, canvas.width, canvas.height);
-      empty = true;
+      if (g) held.wipe(g);
+      held.forget();
       last = [];
       presence.clear();
       time = 0;
