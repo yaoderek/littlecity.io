@@ -504,11 +504,12 @@ ${STORM_UNDER}
 #endif
 #if defined(LIGHT_MIST) && defined(PERSP)
   // (Lighthouses 10) A lit lighthouse's beam and its lamp's glow leave no depth either: the glow's round would cut the
-  // beam off behind it, and the shaft's near wall hide its far one in patches.
+  // beam off behind it, and the shaft's near wall hide its far one in patches. (Fighting 27b: nor do the black fog
+  // the Harpooners bring and their lanterns' red in it, a mist wash with param c -4 and -5: each roll lies over the last.)
 #if defined(REVZ)
-  gl_FragDepth = pat != 28 && vParams.z < -0.5 ? 0.0 : gl_FragCoord.z;
+  gl_FragDepth = (pat != 28 && vParams.z < -0.5) || vParams.z < -3.5 ? 0.0 : gl_FragCoord.z;
 #else
-  gl_FragDepth = pat != 28 && vParams.z < -0.5 ? 1.0 : gl_FragCoord.z;
+  gl_FragDepth = (pat != 28 && vParams.z < -0.5) || vParams.z < -3.5 ? 1.0 : gl_FragCoord.z;
 #endif
 #endif
   vec3 vn = normalize(vVN);
@@ -648,11 +649,18 @@ ${STORM_UNDER}
   else
   // The Lights: what is drawn over the finished page (smoke, beams, spray) is gone into the mist with the rest,
   // but for a survivor town's smoke told of over the mist (Towns, Stage 3: a mist wash with param c < -0.5).
-  if (pat == 28 && vParams.z < -1.5) {
+  if (pat == 28 && vParams.z < -4.5) {
+    // (Fighting 27b) A lantern's light in black fog: its own colour whatever the hour, brightest in its middle.
+    float e = abs(vn.z);
+    float a = clamp(vParams.x, 0.0, 1.0) * e * e * e * e * e;
+    oColor = vec4(toSrgb(base) * a, a * 0.25);
+  }
+  else if (pat == 28 && vParams.z < -1.5) {
     // (Lighthouses 05b: a mist wash with param c < -1.5) The watch smoke at a contested lighthouse's foot is told
     // of over the mist too, but as it is: its own warm colour, half graded so it shows by night, and thinning from
     // each puff's middle all the way out, so a column of them runs together and no puff has a rim.
     float soft = oColor.a * smoothstep(0.05, 0.95, abs(vn.z));
+    if (vParams.z < -3.5) soft *= vn.z * vn.z;
     oColor = vec4(toSrgb(base) * mix(vec3(1.0), uTint, 0.55) * soft, soft);
   }
   else if (!(pat == 28 && vParams.z < -0.5)) {
