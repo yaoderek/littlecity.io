@@ -26,7 +26,7 @@
 //   question needs counted; what its `__inject()` returns is in --out. --keep dir: the browser's
 //   own folder, kept from run to run, as a player who was here before has it. --start: how the page opened too: its marks, its slow frames, what it drew first.)
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -239,6 +239,21 @@ function hands() {
     }
     if (best) lc.mischief.blastNow([best[0] + 0.5, (best[1] + 0.5) * 0.8, best[2] + 0.5], 1.4);
     return !!best;
+  };
+  /** A blast at the foot of the tallest tower still whole within 70 columns of her. */
+  rec.fell = () => {
+    const b = lc.sea?.voyage?.boat, at = (k) => [(k & 63) | ((k >> 12) & 0xc0) | ((k >> 14) & 0x100) | ((k >> 15) & 0x200), (k >> 12) & 63, ((k >> 6) & 63) | ((k >> 14) & 0xc0) | ((k >> 15) & 0x100) | ((k >> 16) & 0x200)];
+    const cols = new Map();
+    for (const [k, v] of lc.world().blocks) {
+      if (v.kind !== 'tower' && v.kind !== 'lighthouse') continue;
+      const [x, y, z] = at(k);
+      if (Math.hypot(x - (b?.x ?? x), z - (b?.z ?? z)) > 70) continue;
+      const c = cols.get(x + z * 1024) ?? { x, z, y, n: 0, ruin: false };
+      cols.set(x + z * 1024, { ...c, y: Math.min(c.y, y), n: c.n + 1, ruin: c.ruin || !!v.ruin });
+    }
+    const best = [...cols.values()].filter((c) => !c.ruin).sort((p, q) => q.n - p.n)[0];
+    if (best) lc.mischief.blastNow([best.x + 0.5, (best.y + 0.5) * 0.8, best.z + 0.5], 1.4);
+    return best ? best.n : 0;
   };
   /** A drag begins: what is under the hand, and the ground there. */
   rec.grab = (x, y) => {
@@ -491,6 +506,40 @@ const SESSIONS = {
       }
     },
   },
+  // Tall towers coming down whole, one after another.
+  towers: {
+    q: 'ready=tower-falls&debug=1',
+    async before(page) {
+      await page.evaluate(() => window.__lc.sea?.takeHelm());
+      await wait(2000);
+      return '';
+    },
+    async run(page, m, ms) {
+      const till = performance.now() + ms;
+      while (performance.now() < till) {
+        await mark(page, `falls ${await page.evaluate(() => window.__play.fell())}`);
+        await m.steady(160, 0, 1500);
+        await m.steady(-160, 0, 1500);
+        await wait(800);
+      }
+    },
+  },
+  // At the helm off a dock of hers: E, and she sails in and ties up.
+  moor: {
+    q: 'ready=moor-in&debug=1',
+    async before(page) {
+      await page.evaluate(() => window.__lc.sea?.takeHelm());
+      await wait(2000);
+      return '';
+    },
+    async run(page, m, ms) {
+      await mark(page, 'before');
+      await wait(ms * 0.1);
+      await mark(page, 'moors');
+      await page.keyboard.press('e');
+      await wait(ms * 0.9);
+    },
+  },
   cards: {
     q: 'ready=harbour-full&debug=1',
     async before(page) {
@@ -566,6 +615,7 @@ const pct = (a, p) => {
 const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '-');
 const spread = (a) => `p50 ${f1(pct(a, 0.5))} p95 ${f1(pct(a, 0.95))} p99 ${f1(pct(a, 0.99))} worst ${f1(Math.max(0, ...a))}`;
 const top = (o, n) => Object.entries(o ?? {}).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(' ');
+const listed = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ');
 
 // (Chrome's Energy Saver holds every page to 30 frames a second once the battery is at 20 percent: off here, unless
 // --saver asks for it as a player on a low battery has it. 0 off, 1 below the threshold, 2 on battery.)
@@ -616,6 +666,7 @@ for (const name of wanted) {
       await cdp.send('Profiler.start');
     }
     const stop = await startTrace(cdp);
+    const before = await worked(ctx);
     await page.evaluate(() => {
       const p = window.__play;
       for (const k of ['frames', 'events', 'lags', 'drags', 'marks', 'built']) p[k].length = 0;
@@ -628,6 +679,7 @@ for (const name of wanted) {
       const g = window.__lc.view.stats?.();
       return { frames: p.frames, events: p.events, lags: p.lags, drags: p.drags, marks: p.marks, built: p.built, programs: p.programs ?? [], injected: window.__inject?.() ?? null, heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
     });
+    const after = await worked(ctx);
     const trace = await stop();
     if (flags.profile) {
       const { profile } = await cdp.send('Profiler.stop');
@@ -638,19 +690,53 @@ for (const name of wanted) {
       fs.mkdirSync(path.resolve(String(flags.shots)), { recursive: true });
       await page.screenshot({ path: path.join(path.resolve(String(flags.shots)), `${label}-${name}${r || ''}.png`) });
     }
-    report(name, r, note, got, trace);
+    report(name, r, note, got, trace, after && before && { page: after.renderer - before.renderer, card: after.GPU - before.GPU });
   }
   await ctx.close();
 }
 if (flags.out) fs.writeFileSync(path.resolve(String(flags.out)), JSON.stringify(out));
 process.exit(0);
 
-function report(name, r, note, got, trace) {
+/**
+ * What the page's processes and Chrome's graphics process have done so far: instructions carried out, as macOS
+ * counts them for each process (`proc_pid_rusage`). Unlike any time, a count of instructions is the same whatever
+ * else loads the machine. Null elsewhere.
+ */
+async function worked(ctx) {
+  try {
+    const { processInfo } = await (await ctx.browser().newBrowserCDPSession()).send('SystemInfo.getProcessInfo');
+    const read = `import ctypes,struct,sys
+lib=ctypes.CDLL('/usr/lib/libproc.dylib')
+for p in sys.argv[1:]:
+  b=ctypes.create_string_buffer(512)
+  lib.proc_pid_rusage(int(p),4,b)
+  print(struct.unpack_from('<34Q',b.raw,16)[29])`;
+    return Object.fromEntries(
+      ['renderer', 'GPU'].map((type) => {
+        const ids = processInfo.filter((p) => p.type === type).map((p) => String(p.id));
+        return [type, execFileSync('python3', ['-c', read, ...ids], { encoding: 'utf8' }).trim().split('\n').reduce((a, l) => a + Number(l), 0)];
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function report(name, r, note, got, trace, cpu) {
   const fr = got.frames.slice(1), gaps = fr.map((f) => f.gap), js = fr.map((f) => f.js), beat = pct(gaps, 0.1);
   const phase = (at) => got.marks.filter((k) => k[0] <= at).at(-1)?.[1] ?? '';
   console.log(`\n[${label}] ${name}${rounds > 1 ? ` round ${r + 1}` : ''}: ${got.screen.join(' x ')}, ${fr.length} frames in ${f1(gaps.reduce((a, b) => a + b, 0) / 1000)} s = ${f1((fr.length * 1000) / gaps.reduce((a, b) => a + b, 0))} a second (the screen's beat ${f1(beat)} ms); ${got.blocks} blocks; ${note}`);
   console.log(`  frame ${spread(gaps)}; over 20 ms ${gaps.filter((g) => g > 20).length}, over 34 ms ${gaps.filter((g) => g > 34).length}; uneven (a beat or more from the last) ${gaps.filter((g, i) => i && Math.abs(g - gaps[i - 1]) > beat * 0.7).length}`);
   console.log(`  js    ${spread(js)}`);
+  // (The figure another job on this machine moves least: the same build gives it again within three in a hundred, or a little over when badly held up.)
+  if (cpu) console.log(`  work a frame (hardly moved by what else runs on this Mac): the page ${(cpu.page / fr.length / 1e6).toFixed(1)} million instructions, Chrome's graphics process ${(cpu.card / fr.length / 1e6).toFixed(1)}`);
+  const mean = (k) => {
+    const sum = {};
+    for (const f of fr) for (const [n, ms] of Object.entries(f[k] ?? {})) sum[n] = (sum[n] ?? 0) + ms / fr.length;
+    return sum;
+  };
+  const parts = mean('parts'), sys = mean('sys');
+  console.log(`  mean a frame by the clock: ${listed(parts, 8)} | ${listed(sys, 8)}`);
   const by = new Map();
   for (const f of fr) (by.get(phase(f.at)) ?? by.set(phase(f.at), []).get(phase(f.at))).push(f);
   for (const [k, list] of by) console.log(`    ${k.padEnd(14)} ${String(list.length).padStart(5)} frames, ${spread(list.map((f) => f.gap))}, over 20 ms ${list.filter((f) => f.gap > 20).length}; js ${spread(list.map((f) => f.js))}`);
@@ -670,5 +756,5 @@ function report(name, r, note, got, trace) {
   console.log(`  sharpness level: ${levels.map(([t, l]) => `${l} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
   for (const f of [...fr].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.worst ?? 8))) console.log(`    ${f1(f.gap)} ms at ${((f.at - fr[0].at) / 1000).toFixed(1)} s (${phase(f.at)}), js ${f1(f.js)}: ${top(f.parts, 4)} | ${top(f.sys, 4)}`);
   for (const [at, prog, how, where] of got.programs) if (at > got.marks[0][0]) console.log(`    first drawn at ${((at - fr[0].at) / 1000).toFixed(2)} s (${phase(at)}): ${prog}, ${how}, ${where}`);
-  out.push({ label, name, round: r, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events, injected: got.injected });
+  out.push({ label, name, round: r, cpu, parts, sys, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events, injected: got.injected });
 }
