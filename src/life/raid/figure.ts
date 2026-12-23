@@ -78,7 +78,7 @@ export class Figure {
    * `tweak` adjusts the pose before it is drawn (a rower's arms, a swimmer's reach). `gear` shows the
    * raider's own tool; `load` what they carry.
    */
-  pose(x: number, y: number, z: number, heading: number, name: PoseName, phase: number, opts: { seat?: number; tweak?: (p: Pose) => void; gear?: boolean; load?: Load | null; tilt?: number; grow?: boolean; rigid?: boolean } = {}): void {
+  pose(x: number, y: number, z: number, heading: number, name: PoseName, phase: number, opts: { seat?: number; tweak?: (p: Pose) => void; gear?: boolean; load?: Load | null; tilt?: number; grow?: boolean; rigid?: boolean; /** Times its own size (1): men meant to be seen across the water. */ size?: number } = {}): void {
     if (this.released) return;
     this.setVisible(true);
     // Off the vessel, drawn on twos as the crowd is; aboard (`rigid`), every frame, so it never lags its hull.
@@ -93,7 +93,7 @@ export class Figure {
     const seat = opts.seat ?? -1;
     rigMatrices(look, pose, local, seat >= 0 ? sitDrop(rig, seat / look.scale) : 0, rig);
     // Aboard they sit at their oars at their own size; out of the boat they are drawn bigger from afar.
-    const scale = look.scale * (opts.grow === false ? 1 : raiderScale());
+    const scale = look.scale * (opts.grow === false ? 1 : raiderScale()) * (opts.size ?? 1);
     const c = Math.cos(heading) * scale, s = Math.sin(heading) * scale;
     const tilt = opts.tilt ?? 0;
     const ct = Math.cos(tilt), st = Math.sin(tilt);

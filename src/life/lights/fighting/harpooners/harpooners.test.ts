@@ -213,6 +213,20 @@ describe('what they take', () => {
     expect(back.sea.up[String(c.ship)]).toEqual(UP);
     expect(t.h.captives).toHaveLength(0);
   }, 30000);
+  it('shot at as it tows her ship away, it casts the prize loose and turns on her', () => {
+    const s = harpoonSea({ kind: 'frigate', consorts: ['cog', 'cog'], up: UP, bag: {}, seed: 1 }), w = watch(s);
+    s.run(60, w.look, () => w.has('towed'));
+    s.run(1, w.look);
+    const p = s.h.hunt!.pirates.find((q) => q.tow)!, id = p.tow!.ship;
+    for (let i = 0; i < Math.ceil(p.of * TAKE.turns) && p.tow; i++) strikeFoe(s.ctx(), p.id);
+    s.run(0.2, w.look);
+    expect(p.phase).toBe('chase');
+    expect(p.tow).toBeNull();
+    expect(w.has('freed')).toBe(true);
+    expect(s.h.captives.find((c) => c.ship === id)?.free).toBe(true);
+    s.run(10, w.look);
+    expect(s.deep).toMatchObject({ hulls: 0, land: 0 });
+  }, 30000);
   it('the helm left while they have her: they board her where she lies', () => {
     const s = harpoonSea({ prep: 'drag', bag: {} });
     s.run(1);

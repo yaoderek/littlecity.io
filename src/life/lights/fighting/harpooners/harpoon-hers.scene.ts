@@ -10,7 +10,7 @@ import { headingOf } from '@/empire/voyage/sailing';
 export default defineScene({
   id: 'harpoon-hers',
   name: 'Her own harpoon',
-  sees: 'At the helm of her frigate, the Harpooners’ gun on her bow turning to where she points, two Grey Court frigates off her bow. Point at one and press F: the harpoon flies, bites, and hauls it in. Drag it into the other and both are stove in; bring it alongside and her crew board it for gold.',
+  sees: 'At the helm of her frigate, the Harpooners’ gun on her bow turning to where she points, two Grey Court frigates off her bow. Point at one and press F: the harpoon flies, bites, and hauls it in. Drag it into the other and both are stove in; bring it alongside and her crew swing over, fight on its deck and carry the gold back.',
   from: 'voyage',
   make(kit) {
     const look = atSea(kit, null, ['frigate'], { hull: 2, guns: 2, sails: 1 });

@@ -86,6 +86,7 @@ import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { hushed, mountPassing, passLine, setPassing } from '../tag/passing';
+import { viewShake } from '../fighting/blast/shake';
 import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
@@ -578,6 +579,7 @@ export function startSea(host: SeaHost): Sea {
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
     rush: () => contentOf(empire, dolphins)?.rush ?? 0,
+    shake: (dt: number) => viewShake(view.stage, dt),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,
     // (Lighthouses 08b) Her first boat lost: the ship the duel names next (an idle ship of hers); else the helm job's own

@@ -19,6 +19,7 @@
 //              many balls as a full click of hers (with her fleet by, half as many again) strike the ship that holds her
 //   boarded    a share of her gold goes (at most TAKE.gold) and most of her hull, never her last hit; they run with it.
 //              A ship of her fleet is towed off as their prize: it lies at a lair on the chart, and is won back there
+//              (shot as it tows her, it casts her loose and turns)
 //   sunk       it leaves its gold and all it took
 //
 // With its winch broken a pirate has no lance: it makes for her side to hook her by hand.
@@ -168,6 +169,8 @@ export const TAKE = {
   saved: 70,
   /** Ships of hers they hold at once. */
   ships: 2,
+  /** Shot as it tows a ship of hers off, for this share of what it takes, it casts her loose and turns on her again. */
+  turns: 0.14,
   /** Columns from where she was taken to the lair, and how near it wakes. */
   lair: [70, 125] as readonly [number, number],
   wakes: 42,
@@ -193,7 +196,7 @@ export interface Lance {
   /** The harpoon in the air. */
   bolt: { x: number; z: number; run: number } | null;
   /** The rope: its length now, hits it has taken, how hard it strains (0 to 1), seconds held fast. */
-  rope: { len: number; taken: number; of: number; strain: number; stuck: number; /** Columns it has to wind in, from the bite to alongside; how much of them is wound (0 to 1, and a little over). */ all: number; wound: number } | null;
+  rope: { len: number; taken: number; of: number; strain: number; stuck: number; /** Columns it has to wind in, from the bite to alongside; how much of them is wound (0 to 1, and a quarter over: the last of it against her whole pace). */ all: number; wound: number } | null;
 }
 export interface Pirate extends Steered<PirateKind> {
   id: string;
@@ -399,7 +402,7 @@ export default defineRules<Bag, Harpooners>({
     const effect = { set: { x: 0, z: 0 }, turn: 0 };
 
     const afloat = (): Pirate[] => (now ? now.pirates.filter((p) => p.phase !== 'sunk') : []);
-    /** Theirs as they lie now, but `id`'s own: pirates, what they tow, the merchant. */
+    /** Theirs as they lie now, but `id`'s own: pirates, what they tow, the merchant, and hers they have cast loose. */
     const ours = (id: string): HullBox[] => {
       const out: HullBox[] = [];
       if (!now) return out;
@@ -409,6 +412,8 @@ export default defineRules<Bag, Harpooners>({
       }
       const m = now.merchant;
       if (m && m.state !== 'gone' && id !== MERCHANT_ID) out.push(helm.boxOf(m));
+      // (A ship of hers cast loose lies where it was left.)
+      for (const c of bag.prizes) if (c.free) out.push(towBox(c));
       return out;
     };
     const towBox = (t: { kind: CraftKind; x: number; z: number; heading: number }): HullBox => {
@@ -837,6 +842,14 @@ export default defineRules<Bag, Harpooners>({
         const was = { x: p.x, z: p.z, heading: p.heading };
         p.way = steer(p.id, p, headingOf(goal.x - p.x, goal.z - p.z), Math.max(HUNT.least, herTop) * (p.tow ? HUNT.tows : HUNT.runs) * paceOf(ctx, p.id), k.turn, dt);
         if (p.tow) tows(p, was, dt);
+        // (Never a long chase of its stern while it has her ship: hurt enough, it lets her go and fights it out. One with her gold runs.)
+        if (p.pt <= dt || !ranAt.has(p.id)) ranAt.set(p.id, p.taken);
+        if (p.tow && !h.paid && h.ending !== 'won' && p.taken - ranAt.get(p.id)! >= p.of * TAKE.turns) {
+          loose(p);
+          h.ending = null;
+          h.cold = 0;
+          set(p, 'chase');
+        }
         return;
       }
       if (p.phase === 'hook') {
@@ -898,7 +911,7 @@ export default defineRules<Bag, Harpooners>({
           // (By the water left between the hulls: so much of it is wound in by now. Held off by something, the winch waits.)
           const over = (): number => gap - HOOK.at - r.all * (1 - r.wound);
           const gap = hullGap(helm.boxOf(p), m.box);
-          if (over() < ROPE.slack) r.wound = Math.min(1.1, r.wound + dt / secs);
+          if (over() < ROPE.slack) r.wound = Math.min(1.25, r.wound + dt / secs);
           r.len = D - Math.max(-0.2, Math.min(ROPE.slack, over()));
           r.strain = toward(r.strain, clamp01(0.3 + away * 0.55 + (D - r.len > ROPE.slack - 0.02 ? 0.3 : 0)), 4, dt);
           fastest = Math.max(fastest, rate);
@@ -1059,6 +1072,16 @@ export default defineRules<Bag, Harpooners>({
 
     // ── the hunt ──
 
+    /** What each had taken as it began to run. */
+    const ranAt = new Map<string, number>();
+    /** The ship it tows lies free where the line parted. */
+    const loose = (p: Pirate): void => {
+      if (!p.tow) return;
+      const c = bag.prizes.find((q) => q.ship === p.tow!.ship);
+      if (c) Object.assign(c, { x: p.tow.x, z: p.tow.z, heading: p.tow.heading, free: true });
+      tell('freed', p.tow, { id: p.id });
+      p.tow = null;
+    };
     const sunk = (p: Pirate): void => {
       const h = now!, over = h.pirates.every((q) => q === p || q.phase === 'sunk');
       letGo(p, LANCE.load);
@@ -1076,13 +1099,7 @@ export default defineRules<Bag, Harpooners>({
         leaveWreck(ctx, x, z, { gold: Math.floor(n / piles) + (i === 0 ? n % piles : 0), blocks: p.kind === 'hunter' ? 3 : 5 });
       }
       tell('sunk', p, { id: p.id, n });
-      if (p.tow) {
-        // Her ship lies free where the line parted.
-        const c = bag.prizes.find((q) => q.ship === p.tow!.ship);
-        if (c) Object.assign(c, { x: p.tow.x, z: p.tow.z, heading: p.tow.heading, free: true });
-        tell('freed', p.tow, { id: p.id });
-        p.tow = null;
-      }
+      loose(p);
       if (!over) {
         ctx.emit('changed', null);
         return;

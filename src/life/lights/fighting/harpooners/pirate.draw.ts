@@ -1,7 +1,7 @@
 // One Harpooner as it is seen (Fighting 27), from what the rules say of it (./harpooners.rules.ts): its hull and sails
 // riding the swell, its bow guns swinging to what they are laid on (loaded or empty), its winch turning as fast as it
-// winds, and its crew: a gunner behind the gun, two at the winch's wheels, the chief at the tiller, and, hooked on, a
-// gang at the rail who leap across as their time runs out. Owner: Fighting. ./harpooners.show.ts calls it.
+// winds, and its crew: a gunner behind the gun, two at the winch's wheels, the chief at the tiller. (Its boarders:
+// ./boarders.draw.ts.) Owner: Fighting. ./harpooners.show.ts calls it.
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
@@ -13,11 +13,12 @@ import { fly, mulInto } from '@/life/motion/pose';
 import { Figure } from '@/life/raid/figure';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import { harpoonGunMesh, winchMesh } from '@/parts/actors/ships/harpooner';
+import { flagshipMesh, HARPOONER_SKULL, harpoonGunMesh, winchMesh } from '@/parts/actors/ships/harpooner';
 import { HARPOONER_PLAN } from '@/parts/actors/ships/rig';
 import { BARBARIANS } from '@/parts/people/barbarian';
 import { joltOf } from '../blast/hit';
 import { HARPOONER_LOOK, hullOfKind, KINDS, type PirateKind } from './band';
+import { deckOfHull, type Deck } from './boarders.draw';
 import type { Point } from './ropes.draw';
 
 export const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -25,8 +26,10 @@ export const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 export const DOWN = 4.2;
 const TAU = Math.PI * 2;
 /** Its two guns stand this far either side of its middle (its own frame); a gun's muzzle from its pivot; its drum's round. */
-const TWIN = 0.17;
+const TWIN = 0.23;
 const MUZZLE = 0.5;
+/** Its size (27b: read from her helm): one great gun, or two a little less. The foot of its post under its pivot. */
+const GUN = { one: 1.6, two: 1.25, foot: 0.44 } as const;
 const DRUM = 0.17;
 /** Within this of the eye's ship its crew are drawn. */
 const CREW_NEAR = 34;
@@ -48,8 +51,8 @@ export interface PirateLook {
   winds: number;
   /** Each gun: where it points (world yaw, null: ahead) and whether its harpoon is in it. */
   guns: readonly { yaw: number | null; loaded: boolean }[];
-  /** Hooked on: the hull it holds, and how much of the time to the boarding is gone (0 to 1). */
-  hook: { x: number; z: number; gone: number } | null;
+  /** Hooked on: the hull it holds. */
+  hook: { x: number; z: number } | null;
   /** Columns from where she looks. */
   far: number;
 }
@@ -61,11 +64,12 @@ export class PirateDrawing {
   private readonly body: ShipBody;
   private readonly guns: { full: InstanceHandle; bare: InstanceHandle; yaw: number; kick: number }[];
   private winch: InstanceHandle;
+  private readonly crown: InstanceHandle | null;
+  private readonly gunK: number;
   private broken = false;
   private turned = 0;
   private yaw: number;
   private crew: Figure[] = [];
-  private gang: Figure[] = [];
   private readonly swell: Swell = { heave: 0, roll: 0, pitch: 0 };
   private wake = 0;
   sink = 0;
@@ -80,6 +84,8 @@ export class PirateDrawing {
     const n = KINDS[p.kind].lances;
     this.guns = Array.from({ length: n }, () => ({ full: stage.spawnMesh(harpoonGunMesh(true), HIDDEN), bare: stage.spawnMesh(harpoonGunMesh(false), HIDDEN), yaw: 0, kick: 0 }));
     this.winch = stage.spawnMesh(winchMesh(false), HIDDEN);
+    this.gunK = n > 1 ? GUN.two : GUN.one;
+    this.crown = p.kind === 'flagship' ? stage.spawnMesh(flagshipMesh(this.body.rig.hull), HIDDEN) : null;
     const [fx, fz] = directionOf(p.heading);
     this.yaw = Math.atan2(fx, fz);
     this.x = p.x;
@@ -95,15 +101,15 @@ export class PirateDrawing {
   }
   private gunAt(i: number): [number, number, number] {
     const rig = this.body.rig, side = this.guns.length > 1 ? (i ? -TWIN : TWIN) : 0;
-    return [side, HARPOONER_PLAN.gunY, rig.hull.z(HARPOONER_PLAN.gun, 0.68)];
+    return [side, HARPOONER_PLAN.gunBed + GUN.foot * this.gunK, rig.hull.z(HARPOONER_PLAN.gun, HARPOONER_PLAN.fore)];
   }
   private winchAt(): [number, number, number] {
-    return [0, HARPOONER_PLAN.winchY, this.body.rig.hull.z(HARPOONER_PLAN.winch, 0.4)];
+    return [0, HARPOONER_PLAN.winchY, this.body.rig.hull.z(HARPOONER_PLAN.winch, HARPOONER_PLAN.waist)];
   }
   /** Where a gun's rope leaves it: its muzzle. */
   muzzle(i: number): Point {
     const g = this.guns[i] ?? this.guns[0]!, [x, y, z] = this.gunAt(i), a = g.yaw;
-    return this.at(x + Math.sin(a) * MUZZLE, y + 0.03, z + Math.cos(a) * MUZZLE);
+    return this.at(x + Math.sin(a) * MUZZLE * this.gunK, y + 0.03, z + Math.cos(a) * MUZZLE * this.gunK);
   }
   /** The top of its winch's drum, and the lead at the foot of a gun its rope runs through. */
   drum(): Point {
@@ -112,13 +118,21 @@ export class PirateDrawing {
   }
   lead(i: number): Point {
     const [x, , z] = this.gunAt(i);
-    return this.at(x, 0.82, z - 0.12);
+    return this.at(x, HARPOONER_PLAN.gunBed + 0.09, z - 0.12);
   }
   /** A place on its rail: `along` −1 (stern) to 1 (bow), on the side of a world point. */
   rail(along: number, to: { x: number; z: number }): Point {
     const hull = this.body.rig.hull, t = 0.47 + along * 0.27, y = hull.rail(t);
     const side = Math.sign((to.x - this.x) * Math.cos(this.yaw) - (to.z - this.z) * Math.sin(this.yaw)) || 1;
     return this.at(side * hull.outer(t, y), y, hull.z(t, y));
+  }
+  /** Its deck, for men to stand on; and where its red lanterns burn: in the skull's jaws, at its stern. */
+  deck(): Deck {
+    return deckOfHull(this.body.rig.hull, this.m, this.yaw);
+  }
+  lamps(): Point[] {
+    const hull = this.body.rig.hull;
+    return [this.at(0, HARPOONER_SKULL.y - 0.24, hull.z(1, HARPOONER_SKULL.y) + 0.26), this.at(0, hull.rail(0) + 0.81, hull.z(0, hull.rail(0)) - 0.02)];
   }
   /** A gun has just thrown: it kicks. */
   kicked(i: number): void {
@@ -150,6 +164,7 @@ export class PirateDrawing {
     const haul = Math.min(1, p.winds) * 0.03;
     fly(p.x - sin * this.dims.mid, SEA_Y + this.swell.heave * 0.5 - s * s * 3.4, p.z - cos * this.dims.mid, this.yaw, this.swell.pitch * 0.5 - haul + s * 0.42, this.swell.roll * 0.5 + way * 0.05 - s * 0.5, k, this.m);
     this.body.pose(this.m, Math.atan2(w.dirX, w.dirZ), k);
+    this.crown?.setMatrix(this.m);
     billowSails(this.body, this.m, 1, along, w.strength, way, dt, t, 71 + p.i);
 
     // Its guns: swung to what they are laid on, kicking back as they throw.
@@ -158,8 +173,8 @@ export class PirateDrawing {
       const local = to?.yaw === null || !to ? 0 : wrap(to.yaw - this.yaw);
       g.yaw += wrap(local - g.yaw) * Math.min(1, dt * (to?.yaw === null ? 1.5 : 7));
       g.kick = Math.max(0, g.kick - dt * 2.6);
-      const back = 0.22 * g.kick * g.kick;
-      mulInto(this.t2, this.m, fly(x - Math.sin(g.yaw) * back, y, z - Math.cos(g.yaw) * back, g.yaw, 0.06 + 0.25 * g.kick, 0, 1, this.t1));
+      const back = 0.3 * g.kick * g.kick;
+      mulInto(this.t2, this.m, fly(x - Math.sin(g.yaw) * back, y, z - Math.cos(g.yaw) * back, g.yaw, 0.06 + 0.25 * g.kick, 0, this.gunK, this.t1));
       g.full.setMatrix(to?.loaded ? this.t2 : HIDDEN);
       g.bare.setMatrix(to?.loaded ? HIDDEN : this.t2);
     });
@@ -179,9 +194,8 @@ export class PirateDrawing {
     const near = p.far < CREW_NEAR && this.sink < 0.3;
     if (!near) {
       if (p.far > CREW_NEAR * 1.3 || this.sink >= 0.3) {
-        for (const f of [...this.crew, ...this.gang]) f.release();
+        for (const f of this.crew) f.release();
         this.crew = [];
-        this.gang = [];
       }
       return;
     }
@@ -189,39 +203,24 @@ export class PirateDrawing {
     const hull = this.body.rig.hull, head = this.yaw, g = this.guns[0]!;
     const gx = this.gunAt(0)[2];
     // The gunner behind the gun, at its bar; two at the winch's wheels, heaving round as it turns; the chief at the tiller.
-    const gunner = this.at(-Math.sin(g.yaw) * 0.72, 0.68, gx - Math.cos(g.yaw) * 0.72);
-    this.crew[0]!.pose(gunner.x, gunner.y, gunner.z, head + g.yaw, 'stand', t, { rigid: true, grow: false, gear: false, tweak: (q) => void ((q.armL = 1.2), (q.armR = 1.2)) });
+    const behind = 0.52 * this.gunK;
+    const gunner = this.at(-Math.sin(g.yaw) * behind, HARPOONER_PLAN.fore, gx - Math.cos(g.yaw) * behind);
+    this.crew[0]!.pose(gunner.x, gunner.y, gunner.z, head + g.yaw, 'stand', t, { rigid: true, grow: false, size: 1.3, gear: false, tweak: (q) => void ((q.armL = 1.2), (q.armR = 1.2)) });
     const wz = this.winchAt()[2];
     for (const side of [1, -1]) {
       const f = this.crew[side > 0 ? 1 : 2]!;
       if (this.broken) {
-        const s = this.at(side * 0.42, 0.4, wz - 0.5);
-        f.pose(s.x, s.y, s.z, head, 'cheer', t + side, { rigid: true, grow: false, gear: true });
+        const s = this.at(side * 0.42, HARPOONER_PLAN.waist, wz - 0.5);
+        f.pose(s.x, s.y, s.z, head, 'cheer', t + side, { rigid: true, grow: false, size: 1.3, gear: true });
         continue;
       }
-      const s = this.at(side * 0.45, 0.4, wz - 0.36);
+      const s = this.at(side * 0.45, HARPOONER_PLAN.waist, wz - 0.36);
       const u = this.turned + (side > 0 ? 0 : 1.6), work = Math.min(1, p.winds * 2);
-      f.pose(s.x, s.y, s.z, head, 'stand', t, { rigid: true, grow: false, gear: false, tweak: (q) => void ((q.armL = 1.25 + 0.5 * work * Math.sin(u)), (q.armR = 1.25 + 0.5 * work * Math.sin(u + 0.6))) });
+      f.pose(s.x, s.y, s.z, head, 'stand', t, { rigid: true, grow: false, size: 1.3, gear: false, tweak: (q) => void ((q.armL = 1.25 + 0.5 * work * Math.sin(u)), (q.armR = 1.25 + 0.5 * work * Math.sin(u + 0.6))) });
     }
-    const c = this.at(0, 0.68, hull.z(0.1, 0.68));
-    this.crew[3]!.pose(c.x, c.y, c.z, head, 'stand', t, { rigid: true, grow: false, gear: true });
+    const c = this.at(0, HARPOONER_PLAN.poop, hull.z(0.1, HARPOONER_PLAN.poop));
+    this.crew[3]!.pose(c.x, c.y, c.z, head, 'stand', t, { rigid: true, grow: false, size: 1.3, gear: true });
 
-    // Hooked on: a gang at the rail, arms up; as their time runs out they leap across, one after another.
-    if (!p.hook) {
-      for (const f of this.gang) f.setVisible(false);
-      return;
-    }
-    if (!this.gang.length) this.gang = [0, 1, 2].map((i) => new Figure(this.stage, 520 + p.i * 7 + i, BARBARIANS[(p.i + i * 2 + 3) % 8]!, `harpooner-gang-${p.id}-${i}`));
-    const to = p.hook, face = Math.atan2(to.x - p.x, to.z - p.z);
-    this.gang.forEach((f, i) => {
-      const r = this.rail(-0.55 + i * 0.5, to);
-      const leap = Math.max(0, Math.min(1, (to.gone - 0.72 - i * 0.07) / 0.14));
-      // (Her deck: toward her middle from the rail, a little abaft or ahead as they stand.)
-      const d = Math.hypot(to.x - r.x, to.z - r.z) || 1, reach = Math.min(d, 1.5);
-      const x = r.x + ((to.x - r.x) / d) * reach * leap, z = r.z + ((to.z - r.z) / d) * reach * leap;
-      const y = r.y - 0.02 + (leap > 0 ? Math.sin(leap * Math.PI) * 0.75 + leap * 0.05 : 0);
-      f.pose(x, y, z, face, leap > 0 && leap < 1 ? 'cheer' : 'cheer', t * 1.3 + i * 0.4, { rigid: true, grow: false, gear: true });
-    });
   }
 
   release(): void {
@@ -231,9 +230,9 @@ export class PirateDrawing {
       g.bare.release();
     }
     this.winch.release();
-    for (const f of [...this.crew, ...this.gang]) f.release();
+    this.crown?.release();
+    for (const f of this.crew) f.release();
     this.crew = [];
-    this.gang = [];
   }
 }
 

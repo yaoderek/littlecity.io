@@ -81,6 +81,11 @@ function burst(fx: Fx, x: number, y: number, z: number, size: number, life: numb
   }, delay);
 }
 
+/** A small star of light by itself: steel on steel (Fighting 27b). */
+export function starAt(fx: Fx, x: number, y: number, z: number, size: number): void {
+  burst(fx, x, y, z, size, HIT.burstLife * 0.6, spread(x, z, 5) * Math.PI);
+}
+
 /** Splinters of planking thrown up and out, tumbling, falling into the sea. */
 function splinters(fx: Fx, x: number, y: number, z: number, n: number, power: number): void {
   for (let i = 0; i < n; i++) {
@@ -223,9 +228,11 @@ export function joltShip(stage: object, x: number, z: number, amp = 1): void {
 
 /**
  * Adds the shake of any hit near (x, z) to a ship's swell, at the drawings' clock `seconds` (signals.time.seconds):
- * a quick roll, a nod and a dip, dying away over JOLT.life. Nothing near: `out` as it was.
+ * a quick roll, a nod and a dip, dying away over JOLT.life. And how far
+ * a rope holds it over (`leanShips`). Nothing near: `out` as it was.
  */
 export function joltOf(stage: object, x: number, z: number, seconds: number, out: Swell): Swell {
+  leanOf(stage, x, z, out);
   const list = jolts.get(stage);
   if (!list || list.length === 0) return out;
   for (let i = 0; i < list.length; i++) {
@@ -243,6 +250,35 @@ export function joltOf(stage: object, x: number, z: number, seconds: number, out
   // (Old ones let go as they pass, so the list stays short.)
   while (list.length && !Number.isNaN(list[0]!.t) && seconds - list[0]!.t > JOLT.life) list.shift();
   return out;
+}
+
+// ── a ship dragged over (Fighting 27b) ──
+
+/** A ship held over by something that pulls at it: told every frame while it is, by where it lies. */
+export interface Lean {
+  x: number;
+  z: number;
+  /** Radians, as a ship's drawing takes them (its own bow is +z). */
+  roll: number;
+  pitch: number;
+  heave: number;
+}
+const leans = new WeakMap<object, readonly Lean[]>();
+export function leanShips(stage: object, list: readonly Lean[]): void {
+  leans.set(stage, list);
+}
+/** Within this of where it was said to lie, it is that ship (columns). */
+const LEAN_NEAR = 1.2;
+function leanOf(stage: object, x: number, z: number, out: Swell): void {
+  const list = leans.get(stage);
+  if (!list) return;
+  for (const l of list) {
+    if (Math.abs(l.x - x) > LEAN_NEAR || Math.abs(l.z - z) > LEAN_NEAR) continue;
+    out.roll += l.roll;
+    out.pitch += l.pitch;
+    out.heave += l.heave;
+    return;
+  }
 }
 
 /** (Tests) The shakes told on a stage now. */

@@ -74,3 +74,29 @@ its worst. Quieter run: p95 16.8, p99 33.3, max 50.1 ms, 17 of 649 frames over 2
 - Nobody has played it by hand: the fights were by scripted captains, the pictures by stepped frames. Sounds were not listened to.
 - Her crew are not seen leaping when she boards with her own harpoon: smoke, a crash and the gold only.
 - The lair itself, with its keeper, is tested in the rules but not pictured.
+
+## 27b, "actually scary" (Derek, 2026-12-22): Result
+
+**The dark.** As they close the day goes down round them over two seconds or so: purple sky, dark sea, town windows lit. A bank of
+black cloud stands behind each ship and travels with it, black fog lies about its hull, its lanterns burn red. The calm music falls
+silent and a low drum beats like a heart, quicker as they near and as she is wound in. When they sink or run it lifts, over three
+or four. It reaches from 52 columns to whole at 20 (`dread.ts`, `src/render/gloom.ts`). Only the Empire's picture is touched.
+
+**The ships.** Every hunter is longer than the longest ship of hers it is after (1.45 times, the big one 1.6, the flagship 1.9) and
+taller: black sails, a bow of blades and tusks with a skull lantern, a much larger harpoon gun.
+
+**The bite and the haul.** Planks fly, the view shakes once, the rope snaps taut with a crack. Held, she heels to the rope and drags
+white water; the winch clanks quicker as she nears. From the bite to alongside: about 9 seconds left alone, 12 to 15 sailed hard
+away.
+
+**The boarding.** Hooks fly, planks drop, men swing over, a fight by torchlight on her deck, her gold carried back; then they cast
+off. Cut loose, her boarders leap for their own ship. Her crew do the same with her own harpoon.
+
+**Strength.** One against one at the first is as it was. The hits grow a little slower with her guns, since the longer hauls had made
+the fights drag: the flagship's 4 a gun, from 4.6 (150 at most still); the hunter's 3.2, from 3.6 (56 at most, from 62). New: a pirate towing one of her ships off, shot for a seventh of its hits, casts her
+loose and turns on her. One with her gold runs. Standing still loses at each of the six fleets tested. A careful scripted captain
+won all but one of the last runs (a galleon and two frigates: five of six, the sixth got away); that fight is the longest, 77 to
+203 seconds.
+
+**Solid.** The tests found her own fleet's ships could be eased into each other, or into hers, after a fight: fixed in
+`fleet.rules.ts` (`clearOfOurs`). Ships of hers cast loose are hulls to the pirates too.

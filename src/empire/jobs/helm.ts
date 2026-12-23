@@ -89,6 +89,8 @@ export interface HelmTarget {
   pick?(x: number, y: number): void;
   /** (Sea 36) 0 to 1: how far she is carried along by dolphins: the view widens a touch. */
   rush?(): number;
+  /** (Fighting 27b) A blow felt in the view: degrees off its rest now (yaw, pitch), over in half a second; null: at rest. */
+  shake?(dt: number): readonly [number, number] | null;
   /** What is in reach to do now (for the hint), or null. */
   inReach?(): string | null;
   /**
@@ -551,7 +553,8 @@ export function helmJob(): HelmJob {
         if (carry.t >= 1) carry = null;
       }
       shown = lastEye;
-      ctx.eye(lastEye);
+      const jolt = target.shake?.(dt) ?? null;
+      ctx.eye(jolt ? { ...lastEye, yaw: lastEye.yaw + jolt[0], pitch: lastEye.pitch + jolt[1] } : lastEye);
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.
       if (look) hint(null);
