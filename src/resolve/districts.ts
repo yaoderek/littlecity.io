@@ -46,7 +46,6 @@ import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Slot, Socket, 
 import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf, type AsOne } from './joined';
-import { setDressingDelta } from './dressing-delta';
 import { dressedPart, setDressingParts, setPartValues, setShapeParts } from './parts';
 import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
 import { ownLand, type OwnLand } from './own-land';
@@ -882,9 +881,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       return { shape: shape!, dressing: joined.dressing };
     }
     const dressing = joinDressings(ds);
-    if (ds.length > 1) setDressingParts(dressing, order.flatMap((p) => (p.dressing ? [dressedPart(p.dressing, p.shape)] : [])));
+    setDressingParts(dressing, order.flatMap((p) => (p.dressing ? [dressedPart(p.dressing, p.shape)] : [])));
     byDistance.add(dressing);
-    if (joined) setDressingDelta(dressing, { from: joined.dressing, added, dropped: [] });
     joined = { dressing, from: ds };
     return { shape: shape!, dressing };
   };
@@ -1038,15 +1036,10 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       const ds: DressingPlan[] = [];
       for (const p of order) if (p.dressing) ds.push(p.dressing);
       const dressing = joinDressings(ds);
-      if (ds.length > 1) setDressingParts(dressing, order.flatMap((p) => (p.dressing ? [dressedPart(p.dressing, p.shape)] : [])));
+      setDressingParts(dressing, order.flatMap((p) => (p.dressing ? [dressedPart(p.dressing, p.shape)] : [])));
       if (!fresh) {
         handedOn(helper);
         byDistance.add(dressing);
-      }
-      // (Platform 33) An edit's too: the districts it did not touch keep their dressings, and what stands there stands on.
-      if (joined && dressing !== joined.dressing) {
-        const now = new Set(ds), before = new Set(joined.from);
-        setDressingDelta(dressing, { from: joined.dressing, added: ds.filter((d) => !before.has(d)), dropped: joined.from.filter((d) => !now.has(d)) });
       }
       joined = { dressing, from: ds };
       return { shape, dressing };

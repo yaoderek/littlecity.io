@@ -40,6 +40,24 @@ export const dressingParts = (dressing: DressingPlan, shape: ShapePlan): readonl
 /** The districts' dressings alone, in the dressing's order. */
 export const dressingsOf = (dressing: DressingPlan): readonly DressingPlan[] => dressings.get(dressing)?.map((p) => p.dressing) ?? [dressing];
 
+export interface DressingChange {
+  /** Districts' dressings that come, each whole as the district was dressed. */
+  added: readonly DressingPlan[];
+  /** Districts' dressings that go. */
+  dropped: readonly DressingPlan[];
+}
+/**
+ * (Platform 14c) What comes and goes from one joined dressing to another (a big map dressed by distance; an edit, whose
+ * district alone is dressed anew): a view that shows the one adds and takes away only these. (Platform 33) Of any two:
+ * it was kept with each dressing, from the one before it, and one passed over on the way (a newer edit's was there
+ * already) had everything gone through again, 20 ms. Null: neither is joined of districts, all may differ.
+ */
+export function dressingChange(from: DressingPlan, to: DressingPlan): DressingChange | null {
+  if (from !== to && !dressings.has(from) && !dressings.has(to)) return null;
+  const was = dressingsOf(from), is = dressingsOf(to), before = new Set(was), now = new Set(is);
+  return { added: is.filter((d) => !before.has(d)), dropped: was.filter((d) => !now.has(d)) };
+}
+
 const pairs = new WeakMap<DressingPlan, DressedPart>();
 /** A dressing with the shape it dressed: the same object every time, so what is made of it can be kept by it. */
 export function dressedPart(dressing: DressingPlan, shape: ShapePlan): DressedPart {

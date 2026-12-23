@@ -1,5 +1,5 @@
-// Platform 14c: a dressing handed on only because districts came near (or were let go) says what it changed
-// from the one before (./dressing-delta.ts), so the view adds just the new district's items, not the whole
+// Platform 14c: a dressing handed on only because districts came near (or were let go) differs from the one before
+// by those alone (`dressingChange`, ./parts.ts), so the view adds just the new district's items, not the whole
 // world's again. Sailing across a big map: every such dressing follows the one before it, the one before less
 // what it let go and with what it added is exactly it, and a layout changed by those (gen/layout.ts change)
 // places every item where a layout made afresh for it does.
@@ -7,8 +7,8 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { createLayout } from '@/gen/layout';
 import { generateOneWorld } from '@/townmaker/oneworld';
-import { dressingDelta } from './dressing-delta';
 import { createDistrictResolver, districtsOf, setDressFocus } from './districts';
+import { dressingChange } from './parts';
 import type { DressingPlan } from './plan';
 
 afterEach(() => {
@@ -32,8 +32,6 @@ describe('a dressing by distance says what it changed (Platform 14c)', () => {
     const r = createDistrictResolver(ow.terrain);
     const shape = r.update(ow.world);
     let shown: DressingPlan = r.poll()!.dressing;
-    // The first dressing is a whole one.
-    expect(dressingDelta(shown)).toBeUndefined();
     const layout = createLayout({ shape, dressing: shown, anchors: new Map() });
     for (const id of idsOf(shown)) layout.item(id);
     let changes = 0, added = 0, dropped = 0;
@@ -43,9 +41,8 @@ describe('a dressing by distance says what it changed (Platform 14c)', () => {
       for (let polls = 0; polls < list.length * 2; polls++) {
         const got = r.poll();
         if (!got) break;
-        const delta = dressingDelta(got.dressing);
-        expect(delta).toBeDefined();
-        expect(delta!.from).toBe(shown);
+        const delta = dressingChange(shown, got.dressing);
+        expect(delta).not.toBeNull();
         const gone = new Set(delta!.dropped.flatMap(idsOf));
         const after = [...idsOf(shown).filter((id) => !gone.has(id)), ...delta!.added.flatMap(idsOf)].sort();
         expect(after).toEqual(idsOf(got.dressing).sort());

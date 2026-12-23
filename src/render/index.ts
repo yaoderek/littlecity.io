@@ -34,8 +34,7 @@ import { createLayout, type Layout } from '@/gen/layout';
 import { MeshBuilder, parseColor, transformMesh, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage, Signals, SpawnSpec } from '@/life/api';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, StructureId } from '@/resolve/plan';
-import { dressingDelta, type DressingDelta } from '@/resolve/dressing-delta';
-import { dressingParts, keptBy, shapeParts, type DressedPart } from '@/resolve/parts';
+import { dressingChange, dressingParts, keptBy, shapeParts, type DressedPart, type DressingChange } from '@/resolve/parts';
 import { seasonOf, weatherOf } from '@/life/season';
 import { GRADE, LOOK } from '@/style/look';
 import { WINDMILL } from '@/style/houses';
@@ -2997,7 +2996,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * (Platform 14c) A dressing that only adds districts' dressings to the one shown and lets others go (a big map
    * dressed as she sails): the items of those come and go, the rest stand as they were, where life put them.
    */
-  const changeDressing = (next: DressingPlan, delta: DressingDelta): void => {
+  const changeDressing = (next: DressingPlan, delta: DressingChange): void => {
     const added = new Set<string>();
     const props: Prop[] = [], actors: Actor[] = [];
     for (const d of delta.added) {
@@ -3408,10 +3407,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       busy = true;
       if (firstBuild === 'waiting') firstBuild = SIZE_X > MAP_DEFAULT && !shownYet ? 'building' : 'done';
       const t0 = beginRebuild();
-      const delta = dressingDelta(nextDressing);
-      // (Platform 33) The one shown already, for a shape that grew far off: nothing comes or goes.
-      if (nextDressing === dressing && SIZE_X > MAP_DEFAULT) changeDressing(nextDressing, { from: dressing, added: [], dropped: [] });
-      else if (delta && dressing && delta.from === dressing) changeDressing(nextDressing, delta);
+      const change = SIZE_X > MAP_DEFAULT && dressing ? dressingChange(dressing, nextDressing) : null;
+      if (change) changeDressing(nextDressing, change);
       else {
         dressing = nextDressing;
         rebuildLayout();

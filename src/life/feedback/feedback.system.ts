@@ -25,6 +25,7 @@ import { cellFloorCenter, CELL_H, SEA_Y, type CellKey, keyX, keyZ, SIZE_X, SIZE_
 import { identity, positionOf, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { registriesFor } from '@/render/registries';
+import { dressingChange } from '@/resolve/parts';
 import { EDGE_ID_BASE, type DressingPlan, type ShapePlan, type Structure, type StructureId } from '@/resolve/plan';
 import { FEEDBACK } from '@/style/animation';
 import { defineSystem, type InstanceHandle, type LifeStage, type SpawnSpec, type SystemContext } from '../api';
@@ -565,8 +566,10 @@ function dressingChanged(state: State, ctx: SystemContext, next: DressingPlan): 
   const stage = ctx.stage;
   const at = state.editAt;
   const fresh: { id: string; dist: number }[] = [];
+  // (Platform 33) On a big map, only the districts dressed anew, or let go: the others' props stand as they were.
+  const change = prev && dressingChange(prev, next);
   const seen = new Set<string>();
-  for (const p of next.props) {
+  for (const p of change ? change.added.flatMap((d) => d.props) : next.props) {
     seen.add(p.id);
     const h = stage.instance(p.id);
     if (!h) continue;
@@ -576,18 +579,20 @@ function dressingChanged(state: State, ctx: SystemContext, next: DressingPlan): 
     state.where.set(p.id, pos);
   }
   // F04: props that lost their slot pop, nearest the edit first.
+  const lost = (change ? change.dropped.flatMap((d) => d.props.map((p) => p.id)) : [...state.where.keys()]).filter((id) => !seen.has(id) && state.where.has(id));
   if (prev && at) {
-    const gone: { pos: [number, number, number]; dist: number }[] = [];
-    for (const [id, pos] of state.where) {
-      if (!seen.has(id)) gone.push({ pos, dist: Math.hypot(pos[0] - at[0], pos[2] - at[2]) });
-    }
+    const gone = lost.map((id) => {
+      const pos = state.where.get(id)!;
+      return { pos, dist: Math.hypot(pos[0] - at[0], pos[2] - at[2]) };
+    });
     gone.sort((a, b) => a.dist - b.dist);
     for (const g of gone.slice(0, FEEDBACK.popOutMax)) burst(state, ctx, g.pos[0], g.pos[1] + 0.12, g.pos[2], 3, 0.45);
   }
-  for (const id of state.where.keys()) if (!seen.has(id)) state.where.delete(id);
+  for (const id of lost) state.where.delete(id);
 
   // Pop-ins still waiting from an earlier edit: the renderer has just shown every prop again.
-  state.pops = state.pops.filter((p) => seen.has(p.id));
+  const out = new Set(lost);
+  state.pops = state.pops.filter((p) => (change ? !out.has(p.id) : seen.has(p.id)));
   for (const p of state.pops) {
     p.handle = stage.instance(p.id);
     if (p.age < 0) p.handle?.setVisible(false);

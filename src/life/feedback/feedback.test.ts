@@ -6,6 +6,8 @@ import { describe, expect, test } from 'vitest';
 import { CELL_H, key } from '@/core/grid';
 import { positionOf } from '@/core/mat4';
 import { resolveTown } from '@/resolve/index';
+import { dressedPart, setDressingParts } from '@/resolve/parts';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { FEEDBACK } from '@/style/animation';
 import { emptyWorld } from '@/world/world';
@@ -253,5 +255,44 @@ describe('what an edit does', () => {
     const puffsBefore = rec.spawned.length;
     deliver();
     expect(rec.spawned.length).toBeGreaterThan(puffsBefore);
+  });
+
+  test('F04, F05: a dressing joined of districts pops and pops in just as one worked out whole (only the districts dressed anew are looked at)', () => {
+    const row: Build = (b) => {
+      for (let i = 0; i < 12; i++) b.house(8 + i * 2, 10);
+    };
+    // The row less three of its houses, and a second row.
+    const other: Build = (b) => {
+      for (let i = 0; i < 9; i++) b.house(8 + i * 2, 10);
+      for (let i = 0; i < 12; i++) b.house(8 + i * 2, 20);
+    };
+    const play = (joined: boolean) => {
+      const { rec, life, signals, edit, first } = setup(row, true);
+      const quiet = FEEDBACK.quietAbove;
+      FEEDBACK.quietAbove = 100;
+      const { next, deliver } = edit(other);
+      FEEDBACK.quietAbove = quiet;
+      if (joined) {
+        // One district untouched by the edit (the very same dressing in both), one dressed anew.
+        const had = new Set(first.dressing.props.map((p) => p.id)), has = new Set(next.dressing.props.map((p) => p.id));
+        const some = (d: DressingPlan, keep: (id: string) => boolean): DressingPlan => ({ ...d, props: d.props.filter((p) => keep(p.id)), actors: [] });
+        const stands = some(first.dressing, (id) => has.has(id));
+        const parts = (d: DressingPlan, shape: ShapePlan, keep: (id: string) => boolean) => setDressingParts(d, [dressedPart(stands, first.shape), dressedPart(some(d, keep), shape)]);
+        parts(first.dressing, first.shape, (id) => !has.has(id));
+        parts(next.dressing, next.shape, (id) => !had.has(id));
+        expect(stands.props.length).toBeGreaterThan(0);
+      }
+      const puffs = rec.spawned.length;
+      deliver();
+      const log: string[] = [`${rec.spawned.length - puffs} puffs`];
+      for (let f = 0; f < 200; f++) {
+        life.update(signals.advance(1 / 60));
+        if (f % 5 === 0) log.push(next.dressing.props.map((p) => `${rec.of(p.id).visible ? 1 : 0}${rec.of(p.id).matrix.map((v) => v.toFixed(3)).join()}`).join(';'));
+      }
+      return { log, fresh: next.dressing.props.length };
+    };
+    const whole = play(false), parts = play(true);
+    expect(whole.log[0]).not.toBe('0 puffs');
+    expect(parts).toEqual(whole);
   });
 });
