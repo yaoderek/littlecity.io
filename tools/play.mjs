@@ -756,11 +756,13 @@ const profileDir = flags.keep ? path.resolve(String(flags.keep)) : fs.mkdtempSyn
 fs.mkdirSync(profileDir, { recursive: true });
 fs.writeFileSync(path.join(profileDir, 'Local State'), JSON.stringify({ performance_tuning: { battery_saver_mode: { state: flags.saver ? 2 : 0 } } }));
 if (!flags.keep) process.on('exit', () => fs.rmSync(profileDir, { recursive: true, force: true }));
+// (The browser itself at the page's pixel ratio too: on a 2x laptop a 2560 x 1440 page at 1x was put together at 5120 x 2880,
+// 350 MB of pictures and eleven million pixels a frame that a 1x screen never sees.)
 const launch = (view) => chromium.launchPersistentContext(profileDir, {
   ...view,
   channel: 'chrome',
   headless: Boolean(flags.headless),
-  args: ['--disable-blink-features=AutomationControlled', '--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion', '--no-first-run', '--enable-precise-memory-info', ...(native ? ['--start-maximized'] : []), ...(flags.free ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])],
+  args: ['--disable-blink-features=AutomationControlled', '--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion', '--no-first-run', '--enable-precise-memory-info', ...(native ? ['--start-maximized'] : [`--force-device-scale-factor=${dpr}`]), ...(flags.free ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])],
 });
 const out = [];
 for (const name of wanted) {
