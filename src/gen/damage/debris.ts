@@ -111,7 +111,7 @@ export { landsAt, restsAt };
  * corner; each slope of the roof as one piece; whatever stood on top (a chimney, a ridge) as one. A dock
  * (planks) is still broken into small pieces.
  */
-function partsOf(polys: readonly Poly[], prof: Profile): Map<string, Poly[]> {
+function* partsOf(polys: readonly Poly[], prof: Profile): Generator<void, Map<string, Poly[]>> {
   const out = new Map<string, Poly[]>();
   const seed = prof.s.seed;
   const add = (k: string, p: Poly): void => {
@@ -119,7 +119,9 @@ function partsOf(polys: readonly Poly[], prof: Profile): Map<string, Poly[]> {
     if (!l) out.set(k, (l = []));
     l.push(p);
   };
-  for (const p of polys.flatMap((q) => byStorey(q, prof))) {
+  let n = 0;
+  for (const q of polys) for (const p of byStorey(q, prof)) {
+    if (++n % FACES_PART === 0) yield;
     const c = centroid(p);
     const col = prof.columnNear(c[0], c[2]);
     if (!col) continue;
@@ -144,10 +146,18 @@ function partsOf(polys: readonly Poly[], prof: Profile): Map<string, Poly[]> {
   return out;
 }
 
+/** Faces worked on between two places a frame may end (Platform 33). */
+const FACES_PART = 300;
+
 /** A castle's parts are wide: its flat top breaks across both ways, most wall slabs down the middle. What stands on them (a merlon, a sill) goes whole with the side it is on. */
-function broken(parts: Map<string, Poly[]>, prof: Profile): Map<string, Poly[]> {
+function* broken(parts: Map<string, Poly[]>, prof: Profile): Generator<void, Map<string, Poly[]>> {
   const out = new Map<string, Poly[]>();
+  let n = 0;
   for (const [k, polys] of parts) {
+    if ((n += polys.length) > FACES_PART / 2) {
+      n = 0;
+      yield;
+    }
     const c = middleOf(polys);
     const col = prof.columnNear(c[0], c[2]);
     const r = (n: string): number => rand(prof.s.seed, 'break', k, n);
@@ -163,7 +173,11 @@ function broken(parts: Map<string, Poly[]>, prof: Profile): Map<string, Poly[]> 
       return [nx, nz, -(nx * (col.x + 0.5) + nz * (col.z + 0.5) + off)] as const;
     });
     const groups = new Map<number, Poly[]>();
-    for (const p of polys) groups.set(p.ink, [...(groups.get(p.ink) ?? []), p]);
+    for (const p of polys) {
+      const g = groups.get(p.ink);
+      if (g) g.push(p);
+      else groups.set(p.ink, [p]);
+    }
     const add = (at: string, p: Poly): void => {
       const l = out.get(`${k}:${at}`);
       if (l) l.push(p);
@@ -458,13 +472,23 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
   if (look.shaft && look.shaft.col.stage === 3) return yield* shaftDebris(removed, prof, look, look.shaft);
   const out: Chunk[] = [];
   const { ground, sea } = groundOf(prof, look, -1);
-  const pieces = look.shaft
-    ? (yield* breakShaft(removed, prof, look.shaft, look.walls, shaftColors(look.wall), inkOf(prof))).map((p) => ({ k: p.id, polys: p.polys, thin: p.thin as readonly number[] }))
-    : [...(prof.s.kind === 'marble' ? broken(partsOf(removed, prof), prof) : partsOf(removed, prof))].map(([k, polys]) => {
-        const dark = [polys[0]!.v[0]![6]! * 0.8, polys[0]!.v[0]![7]! * 0.8, polys[0]!.v[0]![8]! * 0.8];
-        // A real piece has depth: a wall slab its thickness, a roof its boards.
-        return { k, polys: thicken(polys, k.startsWith('roof') ? 0.05 : prof.s.kind === 'marble' ? 0.16 : STONE_KINDS.has(prof.s.kind) ? 0.12 : 0.08, dark, !ROUND.has(prof.s.kind)), thin: thinOf(polys) };
-      });
+  yield;
+  const pieces: { k: string; polys: Poly[]; thin: readonly number[] }[] = [];
+  if (look.shaft) for (const p of yield* breakShaft(removed, prof, look.shaft, look.walls, shaftColors(look.wall), inkOf(prof))) pieces.push({ k: p.id, polys: p.polys, thin: p.thin });
+  else {
+    const parts = yield* partsOf(removed, prof);
+    let n = 0;
+    for (const [k, polys] of prof.s.kind === 'marble' ? yield* broken(parts, prof) : parts) {
+      if ((n += polys.length) > FACES_PART / 2) {
+        n = 0;
+        yield;
+      }
+      const dark = [polys[0]!.v[0]![6]! * 0.8, polys[0]!.v[0]![7]! * 0.8, polys[0]!.v[0]![8]! * 0.8];
+      // A real piece has depth: a wall slab its thickness, a roof its boards.
+      pieces.push({ k, polys: thicken(polys, k.startsWith('roof') ? 0.05 : prof.s.kind === 'marble' ? 0.16 : STONE_KINDS.has(prof.s.kind) ? 0.12 : 0.08, dark, !ROUND.has(prof.s.kind)), thin: thinOf(polys) });
+    }
+    yield;
+  }
   const made = pieces.map(({ k, polys, thin }) => {
     const from = middleOf(polys);
     return { ch: { ...NO_CHUNK, polys, from, to: from, key: hash(seed, 'chunk', k), size: sizeOf(polys) } as Chunk, thin, col: prof.columnNear(from[0], from[2]) };

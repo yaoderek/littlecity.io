@@ -14,6 +14,7 @@ import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y
 import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
 import { slice } from '@/core/slices';
+import { frameLeft } from '@/render/frame-work';
 import { blastChunks, blastSteps, heapsOf, removedMesh, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
 import { CRACK, pathOf, sectionAt } from '@/gen/damage/fall';
@@ -268,17 +269,29 @@ function settlingOf(shape: ShapePlan, id: StructureId): boolean {
 }
 
 /** Chunks as one mesh, dusty as the pieces of the heap they become are. */
-function chunkMesh(chunks: readonly Chunk[]): MeshData {
+function* chunkSteps(chunks: readonly Chunk[]): Generator<void, MeshData> {
   const soup = new Soup();
   const dust = rgb(DAMAGE_COLORS.dust);
+  let n = 0;
   for (const ch of chunks) for (const p of ch.polys) {
     const q = clonePoly(p);
     tint(q, dust, 0.12);
     q.pattern |= AIRBORNE;
     soup.add(q);
+    if (++n % POLYS_PART === 0) yield;
   }
+  if (n > POLYS_PART) yield;
   return soup.build();
 }
+/** Of a piece as big as a tower's top, so many of its faces at a time. */
+const POLYS_PART = 400;
+const runSteps = <T>(steps: Generator<void, T>): T => {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+};
+const chunkMesh = (chunks: readonly Chunk[]): MeshData => runSteps(chunkSteps(chunks));
 
 /** The middle of a chunk where it was (its polygons' mean). */
 function centreOf(ch: Chunk): [number, number, number] {
@@ -327,7 +340,7 @@ function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePl
   const whole = old || wasDown(prev, id) ? null : made ? made.whole : removedMesh(sound, s, shape);
   if (whole) {
     st.soon.get(id)?.h.release();
-    st.soon.set(id, { h: st.own.stage.spawnMesh(whole, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), steps: readySteps(blastSteps(sound, s, shape)), age: 0, launch: (all) => launch(st, id, all, sound, s, shape) });
+    st.soon.set(id, { h: st.own.stage.spawnMesh(whole, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), steps: readySteps(blastSteps(sound, s, shape), sound, s, shape), age: 0, launch: (all) => launch(st, id, all, sound, s, shape) });
     return;
   }
   const all = made?.all ?? blastChunks(sound, s, shape);
@@ -364,24 +377,38 @@ function* piecesAhead(st: State, next: ShapePlan): Generator<void, void> {
     const whole = st.flights.has(id) || wasDown(st.shape, id) ? null : removedMesh(sound, s, next);
     yield;
     const all = whole ? null : yield* blastSteps(sound, s, next);
+    if (all) yield* drawPieces(all, sound, s, next);
     st.made.set(id, { hash: s.hash, sound, whole, all });
-    for (const c of all ? flying(all) : []) {
-      if (!drawnPieces.has(c)) drawnPieces.set(c, chunkMesh([c]));
-      yield;
-    }
   }
 }
 
 /** The pieces, then the drawing of each, then (in a frame of its own) they are there to fly. */
-function* readySteps(steps: Generator<void, Chunk[]>): Generator<void, Chunk[]> {
+function* readySteps(steps: Generator<void, Chunk[]>, sound: MeshData, s: Structure, shape: ShapePlan): Generator<void, Chunk[]> {
   const all = yield* steps;
-  for (const c of all) {
-    drawnPieces.set(c, chunkMesh([c]));
-    yield;
-  }
+  yield* drawPieces(all, sound, s, shape);
   return all;
 }
+/** The drawing of each piece that flies by itself, of the rest in one, and of the heap they come to lie in. */
+function* drawPieces(all: readonly Chunk[], sound: MeshData, s: Structure, shape: ShapePlan): Generator<void, void> {
+  const one = flying(all);
+  for (const c of one) {
+    if (!drawnPieces.has(c)) drawnPieces.set(c, yield* chunkSteps([c]));
+    yield;
+  }
+  if (all.length === 0) return;
+  const heap = all.some((c) => c.path) ? heapsOf(sound, s, shape) : null;
+  yield;
+  drawnRest.set(all, { heap, bulk: yield* bulkSteps(all, one) });
+  yield;
+}
+/** What is over the most that fly one by one goes down as one (null: nothing is). */
+function* bulkSteps(all: readonly Chunk[], one: readonly Chunk[]): Generator<void, MeshData | null> {
+  if (one.length === all.length || !one[0]!.body || !all.some((c) => c.path)) return null;
+  const alone = new Set(one);
+  return yield* chunkSteps(all.filter((c) => !alone.has(c)));
+}
 const drawnPieces = new WeakMap<Chunk, MeshData>();
+const drawnRest = new WeakMap<readonly Chunk[], { heap: MeshData | null; bulk: MeshData | null }>();
 
 /** Milliseconds a frame (of a 60 Hz screen's) spends working out pieces, and the longest a building waits for its own (seconds). */
 const SOON_MS = 4;
@@ -390,7 +417,8 @@ const SOON_MOST = 0.35;
 /** Works out the pieces of what has just been hit, a little a frame; each flies as soon as its own are ready. */
 function stepSoon(st: State, dt: number): void {
   if (st.soon.size === 0) return;
-  const till = performance.now() + slice(SOON_MS);
+  // (And no longer than the frame has left: a second blow's pieces, on a slow machine, on top of all else.)
+  const from = performance.now(), till = from + Math.min(slice(SOON_MS), Math.max(1, frameLeft(from)));
   let forced: StructureId | null = null;
   for (const [id, p] of st.soon) {
     p.age += dt;
@@ -430,7 +458,9 @@ function launch(st: State, id: StructureId, all: Chunk[], sound: MeshData, s: St
   const old = st.flights.get(id);
   const paths = all.some((c) => c.path), chunks = flying(all);
   if (old) endFlight(st, id);
-  const heap = paths ? heapsOf(sound, s, shape) : null;
+  const rest = drawnRest.get(all);
+  drawnRest.delete(all);
+  const heap = rest ? rest.heap : paths ? heapsOf(sound, s, shape) : null;
   const flight: Flight = { chunks, handles: [], age: 0, arcs: [], landed: chunks.map(() => false), heap: null, heapAt: Infinity, bulk: null, struck: false, waited: 0, ending: -1, still: chunks.reduce((a, c) => Math.max(a, c.path ? restsAt(c.path) : 0), 0) };
   if (heap) {
     for (let i = 0; i < heap.pattern.length; i++) heap.pattern[i]! |= AIRBORNE;
@@ -438,7 +468,8 @@ function launch(st: State, id: StructureId, all: Chunk[], sound: MeshData, s: St
     const lands = all.filter((c) => c.path).map((c) => landsAt(c.path!)).sort((a, b) => a - b);
     flight.heapAt = lands[Math.floor(lands.length * 0.2)] ?? 0;
   }
-  if (paths && chunks.length < all.length && chunks[0]!.body) flight.bulk = st.own.stage.spawnMesh(chunkMesh(all.filter((c) => !chunks.includes(c))), HIDDEN);
+  const bulk = rest ? rest.bulk : runSteps(bulkSteps(all, chunks));
+  if (bulk) flight.bulk = st.own.stage.spawnMesh(bulk, HIDDEN);
   for (const ch of chunks) {
     const h = st.own.stage.spawnMesh(drawnPieces.get(ch) ?? chunkMesh([ch]), ch.path ? flightMatrix(ch, 0) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     flight.handles.push(h);
