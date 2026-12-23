@@ -1,0 +1,585 @@
+#!/usr/bin/env node
+/* global performance, PerformanceObserver, setTimeout, clearTimeout */
+// (Platform 33) What a player feels: the BUILT game played for about a minute without a stop, in real Google Chrome
+// with a window on the screen, with a real mouse's events (125 a second, not waiting for the page) and keys. The
+// suite (tools/frame-stutter.mjs --suite) plays six seconds of one thing and calls the page's own functions; this
+// clicks, drags, hovers and turns the wheel, so the preview under the pointer, the buttons' work and a click's delay
+// are in it, and the sharpness governor is on as in play.
+//
+//   town     a grown town and a big fleet: build and remove quickly, pan, zoom, turn
+//   voyage   from the town to the helm, a long way fast through new districts, and home
+//   fight    her fleet against an outpost and its sloop: turn, fire, ships burning; then its walls and houses blown up
+//   cards    the map and the cards, opened and closed
+//
+// For each: frames (median, p95, p99, worst, over 20 ms, over two refreshes), what the worst frames held, the delay
+// from an input to the first picture after it as Chrome itself counts it (EventLatency: the event's making to the
+// picture on the glass), how far the ground trails the hand in a drag, the governor's levels, and memory.
+//
+//   VITE_FORUM_URL= VITE_POSTHOG_KEY= npx vite build --outDir <dir>
+//   tools/turn.sh gpu node tools/play.mjs --dist <dir> [--port 5433] [--sessions town,voyage,fight,cards]
+//        [--width 2560 --height 1440 --dpr 1 | --native] [--headless] [--seconds 60] [--rounds 1] [--label l]
+//        [--quality n] [--profile dir] [--shots dir] [--out file.json]
+//   (--native: the window as it is on this screen, at its own pixel ratio. --headless: the same Chrome with no
+//   window: a clock of 60 a second whatever the screen. --rounds: the sessions again and again on the same page.
+//   --quality: pins the level, the governor off.)
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { parseArgs, ROOT } from './lib/vite.mjs';
+
+const { flags } = parseArgs(process.argv.slice(2));
+const dist = path.resolve(ROOT, String(flags.dist ?? 'dist'));
+const port = Number(flags.port ?? 5433);
+const native = Boolean(flags.native), dpr = Number(flags.dpr ?? 1);
+let W = Number(flags.width ?? 2560), H = Number(flags.height ?? 1440);
+const seconds = Number(flags.seconds ?? 60), rounds = Number(flags.rounds ?? 1);
+const wanted = String(flags.sessions ?? 'town,voyage,fight,cards').split(',');
+const label = String(flags.label ?? 'now');
+if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`no build at ${dist}`);
+
+const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+process.on('exit', () => server.kill());
+for (const bad of ['uncaughtException', 'unhandledRejection'])
+  process.on(bad, (e) => {
+    console.error(e);
+    process.exit(1);
+  });
+await new Promise((resolve, reject) => {
+  const t = setTimeout(() => reject(new Error('preview did not start')), 30000);
+  server.stdout.on('data', (d) => String(d).includes(String(port)) && (clearTimeout(t), resolve()));
+  server.on('exit', (c) => reject(new Error(`preview exited ${c}`)));
+});
+
+/** In the page, before the game: every animation frame's start, JS and parts; long inputs; the governor's level. */
+function install() {
+  const rec = (window.__play = { on: false, done: 0, frames: [], events: [], cur: null, lags: [], drag: null, marks: [], built: [] });
+  const raf = window.requestAnimationFrame.bind(window), now = () => performance.now();
+  let queue = [], asked = false, last = 0;
+  const run = (t) => {
+    asked = false;
+    const mine = queue;
+    queue = [];
+    const t0 = now();
+    const f = (rec.cur = { at: t, gap: last ? t - last : 0, js: 0 });
+    last = t;
+    for (const [id, cb] of mine) if (id) cb(t);
+    f.js = now() - t0;
+    rec.done++;
+    if (rec.on) {
+      f.level = window.__lc?.quality?.()?.level ?? 0;
+      rec.frames.push(f);
+      rec.after?.(f);
+    }
+    rec.cur = null;
+  };
+  let next = 1;
+  const live = new Map();
+  window.requestAnimationFrame = (cb) => {
+    const e = [next++, cb];
+    live.set(e[0], e);
+    queue.push(e);
+    if (!asked) {
+      asked = true;
+      raf(run);
+    }
+    return e[0];
+  };
+  window.cancelAnimationFrame = (id) => {
+    const e = live.get(id);
+    if (e) e[0] = 0;
+    live.delete(id);
+  };
+  window.setInterval(() => live.clear(), 5000);
+  const add = (k) => (name, ms) => rec.cur && (((rec.cur[k] ??= {})[name] = (rec.cur[k][name] ?? 0) + ms));
+  window.__lcCensus = { part: add('parts'), sys: add('sys') };
+  new PerformanceObserver((l) => {
+    if (rec.on) for (const e of l.getEntries()) rec.events.push({ name: e.name, at: e.startTime, wait: e.processingStart - e.startTime, work: e.processingEnd - e.processingStart, shown: e.duration });
+  }).observe({ type: 'event', durationThreshold: 16, buffered: false });
+}
+
+/** In the page, after it: what the hands need to know (where there is room, where a cell is on the screen). */
+function hands() {
+  const lc = window.__lc, rec = window.__play;
+  const key = (x, y, z) => (x & 63) | ((z & 63) << 6) | (y << 12) | ((x & 0xc0) << 12) | ((z & 0xc0) << 14) | ((x & 0x100) << 14) | ((z & 0x100) << 15) | ((x & 0x200) << 15) | ((z & 0x200) << 16);
+  const home = () => lc.nations.home;
+  const size = Math.round(Math.sqrt(lc.terrain().height.length));
+  const open = (x, z) => {
+    const h = lc.terrain().height[x + z * size];
+    return h && !lc.world().blocks.has(key(x, h, z)) ? h : 0;
+  };
+  /** A town grown by `n` houses round the fire, some of them two and three high, gaps left between. */
+  rec.grow = async (n) => {
+    let put = 0;
+    for (let r = 3; r < 40 && put < n; r++)
+      for (let dz = -r; dz <= r && put < n; dz++)
+        for (let dx = -r; dx <= r && put < n; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || (dx + dz * 2) % 5 === 0 || dx % 4 === 0) continue;
+          const x = Math.round(home().x) + dx, z = Math.round(home().z) + dz, h = open(x, z);
+          if (!h) continue;
+          for (let up = 0; up < 1 + ((x * 7 + z * 3) % 3); up++) {
+            if (!lc.edit({ type: 'placeBlock', cell: key(x, h + up, z), kind: 'house', color: 'auto', from: null })) break;
+            put++;
+          }
+          if (put % 8 === 0) await new Promise((r) => setTimeout(r, 30));
+        }
+    return put;
+  };
+  const bare = (x, y) => document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+  /** The nth free square of land near the middle of the picture, and where it is on the screen. */
+  rec.spot = (n) => {
+    const w = window.innerWidth, hh = window.innerHeight, seen = [];
+    const hx = Math.round(home().x), hz = Math.round(home().z);
+    for (let dz = -26; dz <= 26; dz++)
+      for (let dx = -26; dx <= 26; dx++) {
+        const h = open(hx + dx, hz + dz);
+        if (!h) continue;
+        const [x, y] = lc.view.worldToScreen([hx + dx + 0.5, h * 0.8, hz + dz + 0.5]);
+        if (!(x > w * 0.15 && x < w * 0.85 && y > hh * 0.15 && y < hh * 0.75)) continue;
+        seen.push({ x, y, d: Math.hypot(x - w / 2, y - hh / 2) });
+      }
+    seen.sort((a, b) => a.d - b.d);
+    const from = seen.slice(n);
+    return from.find((p) => bare(p.x, p.y)) ?? null;
+  };
+  // A drag: the ground under the hand as it went down, and at every frame how far from the hand it is drawn.
+  window.addEventListener('pointermove', (e) => (rec.hand = { x: e.clientX, y: e.clientY, at: e.timeStamp }), true);
+  let world = lc.world(), press = 0;
+  window.addEventListener('pointerup', (e) => (press = e.timeStamp), true);
+  window.addEventListener('pointerdown', (e) => (rec.down = e.timeStamp), true);
+  rec.after = (f) => {
+    // The first frame that draws a changed town: from the finger's going up to that frame's own end.
+    if (lc.world() !== world) {
+      world = lc.world();
+      if (press) rec.built.push(performance.now() - press);
+      press = 0;
+    }
+    f.hand = rec.hand ? f.at - rec.hand.at : 0;
+    if (rec.drag?.ground && rec.hand) {
+      const [x, y] = lc.view.worldToScreen(rec.drag.ground);
+      rec.lags.push(Math.hypot(x - rec.hand.x, y - rec.hand.y));
+    }
+  };
+  /** A mortar's blast on the nearest thing still standing within 70 columns of her (an outpost's walls and houses). */
+  rec.blast = () => {
+    const b = lc.sea?.voyage?.boat, at = (k) => [(k & 63) | ((k >> 12) & 0xc0) | ((k >> 14) & 0x100) | ((k >> 15) & 0x200), (k >> 12) & 63, ((k >> 6) & 63) | ((k >> 14) & 0xc0) | ((k >> 15) & 0x100) | ((k >> 16) & 0x200)];
+    let best = null, near = 70;
+    for (const [k, v] of lc.world().blocks) {
+      if (v.ruin) continue;
+      const [x, y, z] = at(k), d = Math.hypot(x - b.x, z - b.z);
+      if (d < near) {
+        near = d;
+        best = [x, y, z];
+      }
+    }
+    if (best) lc.mischief.blastNow([best[0] + 0.5, (best[1] + 0.5) * 0.8, best[2] + 0.5], 1.4);
+    return !!best;
+  };
+  /** The ground at a place on the screen (the water's height or the land's, near enough: the view's own ray at y). */
+  rec.ground = (x, y) => {
+    const { origin: o, dir: d } = lc.view.screenToRay(x, y), t = (0.8 - o[1]) / d[1];
+    return [o[0] + d[0] * t, 0.8, o[2] + d[2] * t];
+  };
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+
+/** The mouse and keys, as the machine's own: moves go off on the clock, whether or not the page has answered. */
+function driver(page, cdp) {
+  let x = W / 2, y = H / 2, buttons = 0;
+  const send = (type, more = {}) => cdp.send('Input.dispatchMouseEvent', { type, x, y, buttons, ...more }).catch(() => {});
+  const names = { left: 1, right: 2 };
+  const d = {
+    get at() {
+      return { x, y };
+    },
+    async to(tx, ty, ms) {
+      const sx = x, sy = y, t0 = performance.now();
+      for (;;) {
+        const k = Math.min(1, (performance.now() - t0) / Math.max(1, ms)), e = k * k * (3 - 2 * k);
+        x = sx + (tx - sx) * e;
+        y = sy + (ty - sy) * e;
+        void send('mouseMoved', { button: 'none' });
+        if (k >= 1) return;
+        await wait(8);
+      }
+    },
+    /** Evenly, as a hand in the middle of a drag. */
+    async steady(vx, vy, ms) {
+      const sx = x, sy = y, t0 = performance.now();
+      for (;;) {
+        const t = Math.min(ms, performance.now() - t0);
+        x = sx + (vx * t) / 1000;
+        y = sy + (vy * t) / 1000;
+        void send('mouseMoved', { button: 'none' });
+        if (t >= ms) return;
+        await wait(8);
+      }
+    },
+    async down(button = 'left') {
+      buttons |= names[button];
+      await send('mousePressed', { button, clickCount: 1 });
+    },
+    async up(button = 'left') {
+      buttons &= ~names[button];
+      await send('mouseReleased', { button, clickCount: 1 });
+    },
+    async click(button = 'left') {
+      void d.down(button);
+      await wait(60);
+      void d.up(button);
+    },
+    async wheel(dy, n, every) {
+      for (let i = 0; i < n; i++) {
+        void send('mouseWheel', { deltaX: 0, deltaY: dy });
+        await wait(every);
+      }
+    },
+  };
+  return d;
+}
+
+const mark = (page, name) => page.evaluate((name) => window.__play.marks.push([performance.now(), name]), name);
+/** Runs `steps` round and round until `ms` have gone. */
+async function round(ms, steps) {
+  const t0 = performance.now();
+  for (let i = 0; performance.now() - t0 < ms; i++) await steps[i % steps.length](i);
+}
+async function button(page, m, ui) {
+  const box = await page.evaluate((ui) => {
+    const b = [...document.querySelectorAll(`[data-ui="${ui}"]`)].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0);
+    return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null;
+  }, ui);
+  if (!box) return false;
+  await m.to(box.x, box.y, 180);
+  await m.click();
+  return true;
+}
+
+const SESSIONS = {
+  town: {
+    q: 'ready=harbour-full&debug=1',
+    async before(page) {
+      const n = await page.evaluate(() => window.__play.grow(180));
+      await page.evaluate(() => document.querySelector('[data-item="house"], .lc-house')?.click());
+      await wait(3000);
+      return `${n} houses put before`;
+    },
+    async run(page, m, ms) {
+      const spots = [];
+      const build = async (k) => {
+        await mark(page, 'build');
+        for (let i = 0; i < 9; i++) {
+          const p = await page.evaluate((n) => window.__play.spot(n), (k * 5 + i * 3) % 40);
+          if (!p) return;
+          await m.to(p.x, p.y, 170);
+          await m.click();
+          spots.push(p);
+          await wait(40);
+        }
+      };
+      const remove = async () => {
+        await mark(page, 'remove');
+        for (const p of spots.splice(0).slice(-5)) {
+          await m.to(p.x, p.y - 8, 170);
+          await m.click('right');
+          await wait(60);
+        }
+      };
+      const pan = async (k) => {
+        await mark(page, 'pan');
+        for (const [vx, vy] of k % 2 ? [[1100, 200], [-1100, -200]] : [[-900, -350], [900, 350]]) {
+          await m.to(W / 2 - vx * 0.35, H / 2 - vy * 0.35, 200);
+          await m.down();
+          await page.evaluate(({ x, y }) => (window.__play.drag = { ground: window.__play.ground(x, y) }), m.at);
+          await m.steady(vx, vy, 700);
+          await page.evaluate(() => (window.__play.drag = null));
+          await m.up();
+          await wait(350);
+        }
+      };
+      const zoom = async () => {
+        await mark(page, 'zoom');
+        await m.to(W / 2, H / 2, 150);
+        await m.wheel(-120, 8, 45);
+        await wait(300);
+        await m.wheel(120, 16, 45);
+        await wait(300);
+        await m.wheel(-120, 8, 45);
+        await wait(300);
+      };
+      const turn = async (k) => {
+        await mark(page, 'turn');
+        const s = k % 2 ? 1 : -1;
+        await m.to(W / 2 - s * 300, H / 2, 150);
+        await m.down('right');
+        await m.steady(s * 700, 0, 900);
+        await m.steady(-s * 700, 60, 900);
+        await m.up('right');
+        await wait(250);
+      };
+      const hover = async () => {
+        await mark(page, 'hover');
+        await m.to(W * 0.3, H * 0.4, 200);
+        await m.to(W * 0.7, H * 0.6, 1200);
+        await m.to(W * 0.35, H * 0.6, 900);
+      };
+      await round(ms, [build, hover, remove, pan, zoom, build, turn, pan]);
+    },
+  },
+  voyage: {
+    q: 'ready=harbour-full&debug=1',
+    async before(page) {
+      const n = await page.evaluate(() => window.__play.grow(120));
+      await wait(3000);
+      return `${n} houses put before`;
+    },
+    async run(page, m, ms) {
+      await mark(page, 'helm');
+      await page.evaluate(() => window.__lc.sea.takeHelm());
+      await wait(ms * 0.05);
+      await mark(page, 'sail');
+      await page.keyboard.down('w');
+      // Her own speed first; then on at 12 columns a second toward the far corner, as a fast ship with the wind.
+      await page.evaluate(
+        ({ from, till }) => {
+          const lc = window.__lc, v = lc.sea.voyage, t0 = performance.now(), size = Math.round(Math.sqrt(lc.terrain().height.length));
+          const goal = { x: v.boat.x < size / 2 ? size * 0.8 : size * 0.2, z: v.boat.z < size / 2 ? size * 0.8 : size * 0.2 };
+          let last = t0;
+          const push = (t) => {
+            const dt = Math.min(0.05, (t - last) / 1000), b = v.boat;
+            last = t;
+            if (t - t0 > till) return;
+            if (t - t0 > from) {
+              const tx = goal.x - b.x, tz = goal.z - b.z, tl = Math.hypot(tx, tz) || 1;
+              const open = (dx, dz) => [1, 2, 3, 4, 5].every((k) => !v.solid?.(b.x + dx * k, b.z + dz * k));
+              for (const deg of [0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 130, -130]) {
+                const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+                const dx = (tx / tl) * c - (tz / tl) * s, dz = (tx / tl) * s + (tz / tl) * c;
+                if (!open(dx, dz)) continue;
+                b.x += dx * 12 * dt;
+                b.z += dz * 12 * dt;
+                b.heading = ((((Math.atan2(-dx, -dz) * 180) / Math.PI) % 360) + 360) % 360;
+                break;
+              }
+            }
+            window.requestAnimationFrame(push);
+          };
+          window.requestAnimationFrame(push);
+        },
+        { from: ms * 0.15, till: ms * 0.7 },
+      );
+      await round(ms * 0.65, [
+        () => m.steady(300, 20, 1500),
+        () => m.steady(-300, -20, 1500),
+      ]);
+      await page.keyboard.up('w');
+      await mark(page, 'home');
+      await page.keyboard.press('Escape');
+      await wait(ms * 0.05);
+      await page.keyboard.press('h');
+      await wait(ms * 0.1);
+      await m.to(W / 2, H / 2, 200);
+      await m.wheel(-120, 6, 60);
+      await wait(ms * 0.08);
+    },
+  },
+  fight: {
+    q: 'ready=place-outpost&debug=1',
+    async before(page) {
+      await page.evaluate(() => window.__lc.sea?.takeHelm());
+      await wait(2000);
+      return '';
+    },
+    async run(page, m, ms) {
+      await mark(page, 'close');
+      await page.keyboard.down('w');
+      await wait(ms * 0.12);
+      await page.keyboard.up('w');
+      await mark(page, 'fight');
+      const until = performance.now() + ms * 0.5;
+      let k = 0;
+      while (performance.now() < until) {
+        const s = k++ % 2 ? -1 : 1;
+        await m.steady(s * 420, 0, 900);
+        await m.click();
+        await wait(100);
+      }
+      // The place's walls and houses: a mortar's blast a second and a half apart, each where the last left some standing.
+      await mark(page, 'blow up');
+      const till = performance.now() + ms * 0.3;
+      while (performance.now() < till) {
+        await page.evaluate(() => window.__play.blast?.());
+        await m.steady(200, 0, 400);
+        await m.click();
+        await m.steady(-200, 0, 400);
+        await wait(200);
+      }
+    },
+  },
+  cards: {
+    q: 'ready=harbour-full&debug=1',
+    async before(page) {
+      const n = await page.evaluate(() => window.__play.grow(120));
+      await wait(3000);
+      return `${n} houses put before`;
+    },
+    async run(page, m, ms) {
+      const card = (ui) => async () => {
+        await mark(page, ui);
+        if (await button(page, m, ui)) {
+          await wait(900);
+          await page.keyboard.press('Escape');
+          await wait(400);
+        }
+      };
+      const map = async () => {
+        await mark(page, 'map');
+        await page.keyboard.press('m');
+        await wait(1800);
+        await m.to(W / 2, H / 2, 150);
+        await m.wheel(-120, 6, 50);
+        await m.down();
+        await m.steady(-900, 200, 700);
+        await m.up();
+        await wait(300);
+        await m.wheel(120, 8, 50);
+        await wait(300);
+        await page.keyboard.press('m');
+        await wait(1500);
+      };
+      await round(ms, [map, card('almanac-open'), card('missions-open'), card('gold-open'), card('asks-open'), card('blocks-open')]);
+    },
+  },
+};
+
+/** Chrome's own account of every input (its making to its picture on the glass) and of every frame, from its trace. */
+async function startTrace(cdp) {
+  const live = new Map(), inputs = [], frames = {};
+  const take = (e) => {
+    for (const ev of e.value) {
+      if (ev.name === 'EventLatency') {
+        const id = `${ev.pid}:${ev.id ?? ev.id2?.local ?? ev.id2?.global}`;
+        if (ev.ph === 'b') live.set(id, ev);
+        else if (ev.ph === 'e') {
+          const b = live.get(id);
+          live.delete(id);
+          const type = b?.args?.event_latency?.event_type ?? ev.args?.event_latency?.event_type;
+          if (b && type) inputs.push([type, (ev.ts - b.ts) / 1000]);
+        }
+      } else if (ev.name === 'PipelineReporter' && (ev.ph === 'b' || ev.ph === 'e')) {
+        const s = ev.args?.chrome_frame_reporter?.state ?? ev.args?.frame_reporter?.state;
+        if (s) frames[s] = (frames[s] ?? 0) + 1;
+      }
+    }
+  };
+  cdp.on('Tracing.dataCollected', take);
+  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['input', 'cc', 'benchmark', 'latency'], excludedCategories: ['*'], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
+  return async () => {
+    const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
+    await cdp.send('Tracing.end');
+    await done;
+    cdp.off('Tracing.dataCollected', take);
+    return { inputs, frames };
+  };
+}
+
+const pct = (a, p) => {
+  if (!a.length) return NaN;
+  const s = [...a].sort((x, y) => x - y);
+  return s[Math.min(s.length - 1, Math.floor(s.length * p))];
+};
+const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '-');
+const spread = (a) => `p50 ${f1(pct(a, 0.5))} p95 ${f1(pct(a, 0.95))} p99 ${f1(pct(a, 0.99))} worst ${f1(Math.max(0, ...a))}`;
+const top = (o, n) => Object.entries(o ?? {}).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(' ');
+
+// (Chrome's Energy Saver holds every page to 30 frames a second once the battery is at 20 percent: off here, unless
+// --saver asks for it as a player on a low battery has it. 0 off, 1 below the threshold, 2 on battery.)
+const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-play-'));
+fs.writeFileSync(path.join(profileDir, 'Local State'), JSON.stringify({ performance_tuning: { battery_saver_mode: { state: flags.saver ? 2 : 0 } } }));
+process.on('exit', () => fs.rmSync(profileDir, { recursive: true, force: true }));
+const launch = (view) => chromium.launchPersistentContext(profileDir, {
+  ...view,
+  channel: 'chrome',
+  headless: Boolean(flags.headless),
+  args: ['--disable-blink-features=AutomationControlled', '--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion', '--no-first-run', '--enable-precise-memory-info', ...(native ? ['--start-maximized'] : [])],
+});
+const out = [];
+for (const name of wanted) {
+  const s = SESSIONS[name];
+  if (!s) throw new Error(`no session ${name} (${Object.keys(SESSIONS).join(', ')})`);
+  const ctx = await launch(native ? { viewport: null } : { viewport: { width: W, height: H }, deviceScaleFactor: dpr });
+  await ctx.addInitScript(install);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log(`  page error: ${String(e).slice(0, 200)}`));
+  await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&${s.q}${flags.quality !== undefined ? `&quality=${flags.quality}` : ''}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__play.done > 0 && window.__lc?.view, null, { timeout: 60000, polling: 100 });
+  if (native) [W, H] = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  await page.evaluate(hands);
+  const note = await s.before(page);
+  const cdp = await ctx.newCDPSession(page);
+  const m = driver(page, cdp);
+  await wait(3000);
+  for (let r = 0; r < rounds; r++) {
+    if (flags.profile) {
+      await cdp.send('Profiler.enable');
+      await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+      await cdp.send('Profiler.start');
+    }
+    const stop = await startTrace(cdp);
+    await page.evaluate(() => {
+      const p = window.__play;
+      for (const k of ['frames', 'events', 'lags', 'marks', 'built']) p[k].length = 0;
+      p.on = true;
+    });
+    await s.run(page, m, seconds * 1000);
+    const got = await page.evaluate(() => {
+      const p = window.__play;
+      p.on = false;
+      const g = window.__lc.view.stats?.();
+      return { frames: p.frames, events: p.events, lags: p.lags, marks: p.marks, built: p.built, heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
+    });
+    const trace = await stop();
+    if (flags.profile) {
+      const { profile } = await cdp.send('Profiler.stop');
+      fs.mkdirSync(path.resolve(String(flags.profile)), { recursive: true });
+      fs.writeFileSync(path.join(path.resolve(String(flags.profile)), `${label}-${name}${r || ''}.cpuprofile`), JSON.stringify(profile));
+    }
+    if (flags.shots) {
+      fs.mkdirSync(path.resolve(String(flags.shots)), { recursive: true });
+      await page.screenshot({ path: path.join(path.resolve(String(flags.shots)), `${label}-${name}${r || ''}.png`) });
+    }
+    report(name, r, note, got, trace);
+  }
+  await ctx.close();
+}
+if (flags.out) fs.writeFileSync(path.resolve(String(flags.out)), JSON.stringify(out));
+process.exit(0);
+
+function report(name, r, note, got, trace) {
+  const fr = got.frames.slice(1), gaps = fr.map((f) => f.gap), js = fr.map((f) => f.js), beat = pct(gaps, 0.1);
+  const phase = (at) => got.marks.filter((k) => k[0] <= at).at(-1)?.[1] ?? '';
+  console.log(`\n[${label}] ${name}${rounds > 1 ? ` round ${r + 1}` : ''}: ${got.screen.join(' x ')}, ${fr.length} frames in ${f1(gaps.reduce((a, b) => a + b, 0) / 1000)} s = ${f1((fr.length * 1000) / gaps.reduce((a, b) => a + b, 0))} a second (the screen's beat ${f1(beat)} ms); ${got.blocks} blocks; ${note}`);
+  console.log(`  frame ${spread(gaps)}; over 20 ms ${gaps.filter((g) => g > 20).length}, over 34 ms ${gaps.filter((g) => g > 34).length}; uneven (a beat or more from the last) ${gaps.filter((g, i) => i && Math.abs(g - gaps[i - 1]) > beat * 0.7).length}`);
+  console.log(`  js    ${spread(js)}`);
+  const by = new Map();
+  for (const f of fr) (by.get(phase(f.at)) ?? by.set(phase(f.at), []).get(phase(f.at))).push(f);
+  for (const [k, list] of by) console.log(`    ${k.padEnd(14)} ${String(list.length).padStart(5)} frames, ${spread(list.map((f) => f.gap))}, over 20 ms ${list.filter((f) => f.gap > 20).length}; js ${spread(list.map((f) => f.js))}`);
+  const kinds = new Map();
+  for (const [t, ms] of trace.inputs) (kinds.get(t) ?? kinds.set(t, []).get(t)).push(ms);
+  console.log(`  input to picture (Chrome's count): ${[...kinds].map(([k, a]) => `\n    ${k.padEnd(24)} ${String(a.length).padStart(5)}, ${spread(a)}`).join('') || 'none'}`);
+  const press = got.events.filter((e) => /pointerdown|pointerup|contextmenu|^click$/.test(e.name));
+  const kindsE = new Map();
+  for (const e of press) (kindsE.get(e.name) ?? kindsE.set(e.name, []).get(e.name)).push(e);
+  for (const [k, a] of kindsE) console.log(`    ${k.padEnd(14)} waited ${spread(a.map((e) => e.wait))}; its work ${spread(a.map((e) => e.work))}; shown ${spread(a.map((e) => e.shown))}`);
+  if (got.built.length) console.log(`    a click to the end of the frame that draws the changed town: ${got.built.length}, ${spread(got.built)}`);
+  if (got.lags.length) console.log(`    the ground trails the hand in a drag: ${spread(got.lags)} px`);
+  console.log(`  frames by Chrome: ${JSON.stringify(trace.frames)}`);
+  const levels = [];
+  for (const f of fr) if (levels.at(-1)?.[1] !== f.level) levels.push([((f.at - fr[0].at) / 1000).toFixed(1), f.level]);
+  console.log(`  sharpness level: ${levels.map(([t, l]) => `${l} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
+  for (const f of [...fr].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.worst ?? 8))) console.log(`    ${f1(f.gap)} ms at ${((f.at - fr[0].at) / 1000).toFixed(1)} s (${phase(f.at)}), js ${f1(f.js)}: ${top(f.parts, 4)} | ${top(f.sys, 4)}`);
+  out.push({ label, name, round: r, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events });
+}
