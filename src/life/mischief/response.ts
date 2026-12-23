@@ -680,10 +680,22 @@ export interface RebuildChain extends Chain {
   readonly sites: ReadonlyMap<StructureId, Person[]>;
 }
 
-/** Walkable cells round a structure's ground storey, facing it (as the builders of L54 stand). */
 /** How far (cells) from the shore a crew will work on something out over the water. */
 const SHORE_REACH = 4;
 
+/** Cells from (x, z) to the nearest of those columns, a step any way counting one; more than SHORE_REACH: Infinity. */
+function away(x: number, z: number, cols: ReadonlySet<number>): number {
+  for (let r = 0; r <= SHORE_REACH; r++) {
+    for (let dz = -r; dz <= r; dz++) {
+      // (The ring of that distance: its first and last rows whole, only the ends of the others.)
+      const step = Math.abs(dz) === r ? 1 : Math.max(1, 2 * r);
+      for (let dx = -r; dx <= r; dx += step) if (inColumnBounds(x + dx, z + dz) && cols.has(columnIndex(x + dx, z + dz))) return r;
+    }
+  }
+  return Infinity;
+}
+
+/** Walkable cells round a structure's ground storey, facing it (as the builders of L54 stand). */
 export function standsOf(board: Board, sid: StructureId): { cell: CellKey; face: number }[] {
   const st = board.shape?.structures.get(sid);
   const nav = board.nav;
@@ -707,15 +719,35 @@ export function standsOf(board: Board, sid: StructureId): { cell: CellKey; face:
     if (out.length > 0) return out.sort((a, b) => a.cell - b.cell);
   }
   // Out over the water with nowhere to stand: the nearest place on the shore within a few cells, facing it.
-  const cx = st.cells.reduce((s, c) => s + keyX(c), 0) / st.cells.length + 0.5;
-  const cz = st.cells.reduce((s, c) => s + keyZ(c), 0) / st.cells.length + 0.5;
+  // (Platform 33) Only the cells that near are asked for. Every walkable cell of the world was measured against every cell
+  // of the wreck, for each wreck with no footing, once a second: 10 to 28 ms a time in Empire while anything lay in ruins.
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, sx = 0, sz = 0;
+  const cols = new Set<number>();
+  for (const c of st.cells) {
+    const x = keyX(c), z = keyZ(c);
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+    sx += x;
+    sz += z;
+    cols.add(columnIndex(x, z));
+  }
+  const cx = sx / st.cells.length + 0.5, cz = sz / st.cells.length + 0.5;
   const near: { cell: CellKey; d: number; face: number }[] = [];
-  nav.each(({ cell: n }) => {
-    const dx = cx - (keyX(n) + 0.5), dz = cz - (keyZ(n) + 0.5);
-    const d = Math.min(...st.cells.map((c) => Math.max(Math.abs(keyX(c) - keyX(n)), Math.abs(keyZ(c) - keyZ(n)))));
-    if (d > SHORE_REACH || Math.abs(keyY(n) - low) > 2) return;
-    near.push({ cell: n, d: d * 100 + Math.hypot(dx, dz), face: Math.atan2(dx, dz) });
-  });
+  for (let y = low - 2; y <= low + 2; y++) {
+    for (let z = z0 - SHORE_REACH; z <= z1 + SHORE_REACH; z++) {
+      for (let x = x0 - SHORE_REACH; x <= x1 + SHORE_REACH; x++) {
+        if (!inBounds(x, y, z)) continue;
+        const n = key(x, y, z);
+        if (!nav.nodeAt.has(n)) continue;
+        const d = away(x, z, cols);
+        if (d > SHORE_REACH) continue;
+        const dx = cx - (x + 0.5), dz = cz - (z + 0.5);
+        near.push({ cell: n, d: d * 100 + Math.hypot(dx, dz), face: Math.atan2(dx, dz) });
+      }
+    }
+  }
   near.sort((a, b) => a.d - b.d || a.cell - b.cell);
   return near.slice(0, 4).map(({ cell, face }) => ({ cell, face }));
 }

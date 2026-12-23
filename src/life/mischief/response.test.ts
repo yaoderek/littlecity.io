@@ -2,7 +2,7 @@
 // steps with the living town and the mischief director, no drawing.
 
 import { describe, expect, test } from 'vitest';
-import { columnIndex, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { columnIndex, inColumnBounds, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { StructureId } from '@/resolve/plan';
 import { findScenario } from '@/scenario/discover';
 import { packRuin } from '@/world/damage';
@@ -157,5 +157,38 @@ describe('the town rebuilds', () => {
     expect([...mending].filter(([sid, kind]) => kind === 'dock' && standsOf(town.board, sid).length > 0).length).toBeGreaterThan(0);
     // And crews go out to them.
     expect([...rebuild.sites.keys()].some((sid) => mending.has(sid))).toBe(true);
+  });
+
+  test('where a crew stands for a wreck with no footing: as every walkable cell of the world measured against it says', () => {
+    const where = scenarioTown(findScenario('grown-harbour')!);
+    const nav = where.nav;
+    /** The nearest four on the shore, the long way round. */
+    const longWay = (cells: readonly CellKey[]): { cell: CellKey; face: number }[] => {
+      const low = Math.min(...cells.map(keyY));
+      const cx = cells.reduce((s, c) => s + keyX(c), 0) / cells.length + 0.5, cz = cells.reduce((s, c) => s + keyZ(c), 0) / cells.length + 0.5;
+      const near: { cell: CellKey; d: number; face: number }[] = [];
+      nav.each(({ cell: n }) => {
+        const dx = cx - (keyX(n) + 0.5), dz = cz - (keyZ(n) + 0.5);
+        const d = Math.min(...cells.map((c) => Math.max(Math.abs(keyX(c) - keyX(n)), Math.abs(keyZ(c) - keyZ(n)))));
+        if (d <= 4 && Math.abs(keyY(n) - low) <= 2) near.push({ cell: n, d: d * 100 + Math.hypot(dx, dz), face: Math.atan2(dx, dz) });
+      });
+      return near.sort((a, b) => a.d - b.d || a.cell - b.cell).slice(0, 4).map(({ cell, face }) => ({ cell, face }));
+    };
+    let alone = 0, found = 0;
+    for (let z = 0; z < 48; z += 3) {
+      for (let x = 0; x < 48; x += 3) {
+        // An L of three columns, two storeys of it, a level up.
+        const cells = [[0, 1, 0], [1, 1, 0], [1, 1, 1], [1, 2, 1]].map(([dx, y, dz]) => key(Math.min(47, x + dx!), y!, Math.min(47, z + dz!)));
+        const board = { nav, shape: { structures: new Map([[1, { id: 1, cells }]]) } } as unknown as Parameters<typeof standsOf>[0];
+        const beside = cells.some((c) => keyY(c) === 1 && [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].some(([dx, dz]) => [1, 2].some((y) => inColumnBounds(keyX(c) + dx!, keyZ(c) + dz!) && nav.nodeAt.has(key(keyX(c) + dx!, y, keyZ(c) + dz!)))));
+        if (beside) continue;
+        alone++;
+        const got = standsOf(board, 1 as StructureId);
+        expect(got).toEqual(longWay(cells));
+        if (got.length > 0) found++;
+      }
+    }
+    expect(alone).toBeGreaterThan(20);
+    expect(found).toBeGreaterThan(5);
   });
 });
