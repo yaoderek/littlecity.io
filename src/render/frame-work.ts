@@ -8,8 +8,11 @@
 // Until a frame has begun (the tests, a view drawn without main.ts's loop) every share is its own whole budget, as
 // before.
 
-/** Milliseconds of a frame's own JS after which the work that may wait, waits. */
-export const FRAME_WORK_MS = 12;
+/**
+ * Milliseconds of a frame's own JS after which the work that may wait, waits. (Platform 33: 8, from 12. What comes
+ * after it in the frame, the drawing itself, takes 5 more, and a refresh is 16.7: at 12 a frame with work was always late.)
+ */
+export const FRAME_WORK_MS = 8;
 /** Frames a worker may be made to wait in a row: on the next it takes its own budget whatever the frame has spent. */
 export const WAIT_MAX = 2;
 
@@ -25,7 +28,7 @@ export class FrameShare {
   private waited = 0;
   /**
    * `ms`: the most it takes in a frame (its own budget, as before). `need`: the least left of the frame worth starting
-   * in (one piece that cannot stop part way, such as the rules' look of 10 to 15 ms, needs its length). `waitMax`:
+   * in (one piece that cannot stop part way, such as the rules' look of 3 to 5 ms, needs its length). `waitMax`:
    * frames it may be made to wait in a row (WAIT_MAX unless said).
    */
   constructor(

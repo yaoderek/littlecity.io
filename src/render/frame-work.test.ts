@@ -19,18 +19,18 @@ test('(Platform 23) a share takes what is left of the frame, waits when nothing 
   }
   expect(waits).toEqual([...Array(WAIT_MAX).fill(0), 5, ...Array(WAIT_MAX).fill(0), 5]);
   // A piece that cannot stop part way starts only with room for it.
-  const look = new FrameShare(10, 10);
+  const look = new FrameShare(5, 5);
   frameBegins(5000);
-  expect(look.budget(5000 + FRAME_WORK_MS - 9)).toBe(0);
-  expect(look.budget(5000 + 1)).toBe(10);
+  expect(look.budget(5000 + FRAME_WORK_MS - 4)).toBe(0);
+  expect(look.budget(5000 + 1)).toBe(5);
 });
 
 test('(Platform 23) a share may be let wait longer', () => {
-  const share = new FrameShare(10, 10, 5);
+  const share = new FrameShare(5, 5, 5);
   const got: number[] = [];
   for (let f = 0; f < 7; f++) {
     frameBegins(f * 17);
     got.push(share.budget(f * 17 + FRAME_WORK_MS));
   }
-  expect(got).toEqual([0, 0, 0, 0, 0, 10, 0]);
+  expect(got).toEqual([0, 0, 0, 0, 0, 5, 0]);
 });

@@ -1292,7 +1292,7 @@ let afterHand: {
 const LIFE_SLICE_MS = 5;
 /** (Platform 23) Life's share of a frame's spare time, and the rules' look's (a dressing handed on). */
 // (The look waits up to 20 frames for one with room: the rules read the town a third of a second later at most.)
-const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(10, 10, 20);
+const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20);
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
 /**

@@ -613,7 +613,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     dressed = version;
     const ds: DressingPlan[] = [];
     for (const p of order) if (p.dressing) ds.push(p.dressing);
+    // (Platform 33) And the very same object: joined again, everyone who reads it took it for another.
+    if (joined && added.length === 0 && ds.length === joined.from.length && ds.every((d, i) => d === joined!.from[i])) {
+      byDistance.add(joined.dressing);
+      return { shape: shape!, dressing: joined.dressing };
+    }
     const dressing = joinDressings(ds);
+    if (ds.length > 1) setDressingParts(dressing, order.flatMap((p) => (p.dressing ? [dressedPart(p.dressing, p.shape)] : [])));
     byDistance.add(dressing);
     if (joined) setDressingDelta(dressing, { from: joined.dressing, added, dropped: [] });
     joined = { dressing, from: ds };

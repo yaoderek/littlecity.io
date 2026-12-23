@@ -3177,7 +3177,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (firstBuild === 'waiting') firstBuild = SIZE_X > MAP_DEFAULT && !shownYet ? 'building' : 'done';
       const t0 = beginRebuild();
       const delta = dressingDelta(nextDressing);
-      if (delta && dressing && delta.from === dressing) changeDressing(nextDressing, delta);
+      // (Platform 33) The one shown already, for a shape that grew far off: nothing comes or goes.
+      if (nextDressing === dressing && SIZE_X > MAP_DEFAULT) changeDressing(nextDressing, { from: dressing, added: [], dropped: [] });
+      else if (delta && dressing && delta.from === dressing) changeDressing(nextDressing, delta);
       else {
         dressing = nextDressing;
         rebuildLayout();

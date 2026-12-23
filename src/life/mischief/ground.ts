@@ -9,7 +9,7 @@
 // a slope, and slides off it). A building flattened by a blast is a low
 // heap; trees and flower beds are flown through. Off the map is the sea.
 
-import { CELL_H, columnIndex, key, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
+import { CELL_H, key, SEA_Y, SIZE_X, SIZE_Y, SIZE_Z } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { NavGraph, ShapePlan } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
@@ -40,6 +40,7 @@ export interface Ground {
 
 /** One solid span of a column: [bottom, top) and the roof's rise over the top (0: flat). */
 type Span = [number, number, number];
+const NONE: readonly Span[] = [];
 
 export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
   // (Platform 18) The land's height is read from the terrain when asked (rounded as the Float32Array table it was
@@ -47,28 +48,35 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
   // the two whole-map tables were 12 MB, made again whenever the town changed.
   const height = shape.terrain.height;
   const landAt = (i: number): number => Math.fround(height[i]! * CELL_H);
-  const spans = new Map<number, Span[]>();
-  for (const [c, k] of shape.kinds) {
-    if (!SOLID.has(k)) continue;
-    // Somewhere people walk (stairs, a stall's or a fountain's cell): its floor is what the walking graph says.
-    if (nav?.nodeAt.has(c)) continue;
-    const x = keyX(c), y = keyY(c), z = keyZ(c);
-    if (x < 0 || z < 0 || x >= SIZE_X || z >= SIZE_Z) continue;
-    const stage = ruinStage(shape.world.blocks.get(c)?.ruin);
-    const bottom = y * CELL_H;
-    let top = bottom + CELL_H;
-    if (stage >= 3) top = bottom + 0.2;
-    else if (k === 'stairs') top = bottom + CELL_H * 0.5;
-    else if (k === 'stall' || k === 'fountain') top = bottom + 0.45;
-    let rise = 0;
-    const r = ROOF[k];
-    if (r !== undefined && stage < 2 && shape.kinds.get(key(x, y + 1, z)) !== k && !nav?.nodeAt.has(key(x, y + 1, z))) rise = r;
-    const i = columnIndex(x, z);
+  // (Platform 33) …and those only when somebody comes to them: a town is asked about a handful of its columns, and it was
+  // read whole each time it changed (five milliseconds a district under sail, with nobody thrown at all).
+  const spans = new Map<number, readonly Span[]>();
+  const spansAt = (i: number): readonly Span[] => {
     let list = spans.get(i);
-    if (!list) spans.set(i, (list = []));
-    list.push([bottom, top, rise]);
-  }
-  for (const l of spans.values()) l.sort((a, b) => a[0] - b[0]);
+    if (!list) spans.set(i, (list = readColumn(i % SIZE_X, Math.floor(i / SIZE_X))));
+    return list;
+  };
+  const readColumn = (x: number, z: number): readonly Span[] => {
+    let list: Span[] = NONE as Span[];
+    for (let y = 0; y < SIZE_Y; y++) {
+      const c = key(x, y, z), k = shape.kinds.get(c);
+      if (k === undefined || !SOLID.has(k)) continue;
+      // Somewhere people walk (stairs, a stall's or a fountain's cell): its floor is what the walking graph says.
+      if (nav?.nodeAt.has(c)) continue;
+      const stage = ruinStage(shape.world.blocks.get(c)?.ruin);
+      const bottom = y * CELL_H;
+      let top = bottom + CELL_H;
+      if (stage >= 3) top = bottom + 0.2;
+      else if (k === 'stairs') top = bottom + CELL_H * 0.5;
+      else if (k === 'stall' || k === 'fountain') top = bottom + 0.45;
+      let rise = 0;
+      const r = ROOF[k];
+      if (r !== undefined && stage < 2 && shape.kinds.get(key(x, y + 1, z)) !== k && !nav?.nodeAt.has(key(x, y + 1, z))) rise = r;
+      if (list === NONE) list = [];
+      list.push([bottom, top, rise]);
+    }
+    return list;
+  };
 
   const roofAt = (x: number, z: number, rise: number): number => {
     if (rise === 0) return 0;
@@ -94,15 +102,12 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
         out.h = t;
         out.water = false;
       }
-      const list = spans.get(i);
-      if (list) {
-        for (const s of list) {
-          const top = s[1] + roofAt(x, z, s[2]);
-          if (top > below + 1e-3 || top < out.h) continue;
-          out.h = top;
-          out.water = false;
-          out.roof = s[2] > 0;
-        }
+      for (const s of spansAt(i)) {
+        const top = s[1] + roofAt(x, z, s[2]);
+        if (top > below + 1e-3 || top < out.h) continue;
+        out.h = top;
+        out.water = false;
+        out.roof = s[2] > 0;
       }
       return out;
     },
@@ -111,9 +116,7 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
       if (!inMap(cx, cz)) return false;
       const i = cx + cz * SIZE_X;
       if (y < landAt(i)) return true;
-      const list = spans.get(i);
-      if (!list) return false;
-      for (const s of list) if (y >= s[0] && y < s[1] + roofAt(x, z, s[2])) return true;
+      for (const s of spansAt(i)) if (y >= s[0] && y < s[1] + roofAt(x, z, s[2])) return true;
       return false;
     },
     freeAbove(x, y, z) {
@@ -121,15 +124,14 @@ export function createGround(shape: ShapePlan, nav: NavGraph | null): Ground {
       if (!inMap(cx, cz)) return y;
       const i = cx + cz * SIZE_X;
       let h = Math.max(y, landAt(i));
-      const list = spans.get(i);
-      if (list) for (const s of list) if (h >= s[0] && h < s[1] + roofAt(x, z, s[2])) h = s[1] + roofAt(x, z, s[2]);
+      for (const s of spansAt(i)) if (h >= s[0] && h < s[1] + roofAt(x, z, s[2])) h = s[1] + roofAt(x, z, s[2]);
       return h;
     },
     wet(x, z) {
       const cx = Math.floor(x), cz = Math.floor(z);
       if (!inMap(cx, cz)) return true;
       const i = cx + cz * SIZE_X;
-      return landAt(i) <= 0 && !(spans.get(i)?.some((s) => s[0] <= SEA_Y + 0.05) ?? false);
+      return landAt(i) <= 0 && !spansAt(i).some((s) => s[0] <= SEA_Y + 0.05);
     },
   };
   return ground;
