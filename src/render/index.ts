@@ -94,7 +94,7 @@ import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileV
 import { TILE, TileCache } from './tiles/tile-cache';
 import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
 import { TileWorkers, type Arrived } from './tiles/workers';
-import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, type StreamPlan } from './stream';
+import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, BIG_FAR, BIG_NEAR, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -1198,6 +1198,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const streaming = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT && (globalThis as { __lcWhole?: boolean }).__lcWhole !== true;
   /** Structures kept built when their chunk goes back to its silhouette: the big ones, and any that took long to build. */
   const kept = new Set<StructureId>();
+  /**
+   * (Platform 33) The big structures of each chunk that has any, and the chunks whose pieces may stay built while the
+   * chunk itself is a silhouette: those with a big one within BIG_NEAR, and those gone back with something kept, until
+   * she is BIG_FAR from them.
+   */
+  const bigIn = new Map<string, Structure[]>();
+  const holding = new Set<string>();
   const chunkList = allChunks();
   /** (Platform 24) The chunks by key (a chunk sent back was found by making all 4096 keys). */
   const chunkByKey = new Map(chunkList.map((c) => [chunkKey(c), c] as const));
@@ -1549,6 +1556,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     landDrawn.fill(NaN);
     arriving = null;
     focusAt = null;
+    holding.clear();
     for (const d of structures.values()) {
       d.alive = false;
       slots.release(d.slot);
@@ -1740,6 +1748,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (!list) byChunk.set(k, (list = []));
         list.push(s);
       }
+      bigIn.clear();
+      const [x, z] = streamCentre(), lift = focusLift();
+      for (const [k, list] of byChunk) {
+        const big = list.filter((s) => s.cells.length >= BIG);
+        if (big.length === 0) continue;
+        bigIn.set(k, big);
+        if (chunkDistance(chunkByKey.get(k)!, x, z, lift) <= BIG_NEAR) holding.add(k);
+      }
     }
     const changed = new Map<StructureId, Structure>();
     for (const s of next.structures.values()) {
@@ -1749,7 +1765,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // Far: its chunk's silhouette draws it (and one that moved out to there is taken down). Coming in: the
         // stream builds it a little a frame.
         const k = structureChunk(s);
-        const big = s.cells.length >= BIG;
+        const big = s.cells.length >= BIG && holding.has(k);
         if (!full.has(k) && !big) {
           if (old) dropStructure(s.id, old);
           continue;
@@ -2282,8 +2298,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     streamCount.back++;
     for (const [id, d] of structures) {
       if (d.chunk !== k) continue;
-      if (kept.has(id) || d.cells.length >= BIG) hideAnchors(d);
-      else dropStructure(id, d);
+      if (kept.has(id) || d.cells.length >= BIG) {
+        hideAnchors(d);
+        holding.add(k);
+      } else dropStructure(id, d);
     }
     const tail = `:${k}`;
     for (const [id, l] of layers) {
@@ -2308,6 +2326,26 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     syncFar(chunk, next);
     fitFar();
+  };
+  /** (Platform 33) Big pieces coming near are asked for ahead of their chunks; those far from her again are let go. */
+  const stepBig = (x: number, z: number, lift: number): void => {
+    // (From where she is, or from a far place the eye is about to be shown.)
+    const off = (k: string): number => {
+      const c = chunkByKey.get(k)!, d = chunkDistance(c, x, z, lift);
+      return expected ? Math.min(d, chunkDistance(c, expected.x, expected.z)) : d;
+    };
+    for (const [k, list] of bigIn) {
+      if (holding.has(k) || off(k) > BIG_NEAR) continue;
+      holding.add(k);
+      for (const s of list) if (structures.get(s.id)?.hash !== s.hash) pending.add(s.id);
+    }
+    for (const k of holding) {
+      if (full.has(k) || off(k) <= BIG_FAR) continue;
+      holding.delete(k);
+      for (const [id, d] of structures) if (d.chunk === k) dropStructure(id, d);
+      const p = chunkPools.get(k)!;
+      if (p.pool.entries.size === 0) p.pool.release();
+    }
   };
   /** What of an arriving chunk is still to build. */
   const toBuild = (k: string): StructureId[] =>
@@ -2585,8 +2623,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (now - stillAt < 250) return;
     stillAt = now;
     stillRuns++;
-    // Every chunk's pool: a full one's, and one held out of sight that keeps big pieces built (`kept`: a wonder far
-    // off, two million vertices in the page with a million more of room).
+    // Every chunk's pool: a full one's, and one held out of sight that keeps big pieces built (`holding`: a wonder coming near).
     for (const p of chunkPools.values()) {
       const pool = p.pool;
       if (pool.capacity === 0) continue;
@@ -2639,6 +2676,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!charting) focusAt = [x, z];
     const lift = focusLift();
     if (!eyePose) noteMove(x, z);
+    stepBig(x, z, lift);
     const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : Infinity;
     // (Tiles 5) Filled again in place: nothing made a frame.
     const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan);
@@ -2663,6 +2701,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       for (const c of plan.enter) {
         if (Math.hypot(chunkDistance(c, x, z), lift) > SNAP) break;
+        // (Platform 33) A big piece not built yet is not waited for in one frame, once she plays: the stream brings it in.
+        if (shownYet && pieces && bigIn.get(chunkKey(c))?.some((s) => structures.get(s.id)?.hash !== s.hash)) continue;
         bringIn(c, next);
         streamCount.snap++;
         stepArrival(next, Infinity);
@@ -3640,7 +3680,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const movedIn = new Set<string>();
         const toDraw = (id: StructureId): Structure | undefined => {
           const s = plan.structures.get(id), d = structures.get(id);
-          return s && (d ? d.hash !== s.hash : streaming && (s.cells.length >= BIG || full.has(structureChunk(s)))) ? s : undefined;
+          const k = s && !d && streaming ? structureChunk(s) : '';
+          return s && (d ? d.hash !== s.hash : streaming && (full.has(k) || (s.cells.length >= BIG && holding.has(k)))) ? s : undefined;
         };
         pending = new Set(
           stepPieces(
@@ -4660,7 +4701,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return got;
   };
   /** (Platform 33, tools) The pools of the scene by kind, to see what is drawn and what it weighs. */
-  (view as TownView & { debugPools(): [string, PoolMesh][] }).debugPools = () => [['dynamic', dynamic], ['movers', movers], ['haze', haze], ...[...chunkPools].map(([k, p]): [string, PoolMesh] => [`chunk ${k}`, p])];
+  (view as TownView & { debugPools(): [string, PoolMesh][] }).debugPools = () => [['dynamic', dynamic], ['movers', movers], ['haze', haze], ...[...chunkPools].map(([k, p]): [string, PoolMesh] => [`chunk ${k}`, p]), ...([['page', coarsePools], ['block', blockPools], ['vec', vecPools]] as const).flatMap(([n, l]) => l.flatMap((p, i): [string, PoolMesh][] => (p ? [[`${n} ${i}`, p]] : [])))];
   /** (Platform 33, tools) The grounding picture drawn again now, whole or where it is out of date; its shade's texels. */
   (view as TownView & { debugGround(whole: boolean, read?: boolean): Uint8Array | null }).debugGround = (whole, read = true) => {
     if (whole && patch) patch.all = true;

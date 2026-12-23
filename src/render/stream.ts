@@ -26,8 +26,15 @@ export const FAR = 96;
 export const SNAP = 40;
 /** A focus that moved further than this in one frame jumped. */
 export const JUMP = 24;
-/** A structure of this many cells or more is built once and kept (one generator call can take 100 ms). */
+/** A structure of this many cells or more is built ahead of its chunk and kept (one generator call can take 100 ms). */
 export const BIG = 150;
+/**
+ * (Platform 33) How near (columns, to its chunk) a big structure is built ahead, and how far it is let go again. Every
+ * wonder of the chart was built at the start and kept: eleven of them, five million vertices, 120 MB on the card, the
+ * biggest (two million) a thousand columns from her. This near it is still there long before its chunk comes in (NEAR).
+ */
+export const BIG_NEAR = 160;
+export const BIG_FAR = 208;
 /** A structure that took this long (ms) to build is kept too, once built. */
 export const HEAVY_MS = 12;
 /**
@@ -82,14 +89,14 @@ export function drawsFromTiles(o: { eye: boolean; streaming: boolean; zoom: numb
 }
 
 /**
- * Distance (columns) from the point (x, z) to the nearest point of the chunk's square. (Tiles 5) A square root, not
+ * Distance (columns) from the point (x, z), `lift` over the ground, to the nearest point of the chunk's square. (Tiles 5) A square root, not
  * Math.hypot: the builtin hands back a fresh heap number each call, and streamPlan called it twice for each of the
  * 4096 chunks every frame (36 MB of garbage in a 15 s flight here).
  */
-export function chunkDistance(c: Chunk, x: number, z: number): number {
+export function chunkDistance(c: Chunk, x: number, z: number, lift = 0): number {
   const dx = Math.max(c.x0 - x, 0, x - (c.x1 + 1));
   const dz = Math.max(c.z0 - z, 0, z - (c.z1 + 1));
-  return Math.sqrt(dx * dx + dz * dz);
+  return Math.sqrt(dx * dx + dz * dz + lift * lift);
 }
 
 const keysOf = new WeakMap<readonly Chunk[], string[]>();

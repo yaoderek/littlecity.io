@@ -7,7 +7,7 @@ import { rand } from '@/core/rand';
 import { PALETTE } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
 import type { Structure } from '@/resolve/plan';
-import { chunkDistance, chunkKey, drawsFromTiles, FAR, farHash, farTerrain, NEAR, silhouetteOf, STILL_MS, streamPlan, TILE_ZOOM, type StreamPlan } from './stream';
+import { chunkDistance, chunkKey, drawsFromTiles, FAR, farHash, farTerrain, NEAR, silhouetteOf, STILL_MS, streamPlan, TILE_ZOOM, type StreamPlan, BIG_FAR, BIG_NEAR } from './stream';
 
 const flat = (level: number): Terrain => ({
   seed: 1,
@@ -236,4 +236,14 @@ describe('the far builds share their builders (Tiles 5)', () => {
     expect(Array.from(landAfter.position)).toEqual(Array.from(landAlone.position));
     expect(Array.from(landAfter.color)).toEqual(Array.from(landAlone.color));
   });
+});
+
+test('(Platform 33) a big piece is built well before its chunk comes in, and let go well after it has gone back', () => {
+  // (A chunk comes in at NEAR and goes back at FAR: a wonder let go before that would be built again at once.)
+  expect(BIG_NEAR).toBeGreaterThan(FAR + 32);
+  expect(BIG_NEAR).toBeGreaterThan(2 * NEAR);
+  expect(BIG_FAR).toBeGreaterThan(BIG_NEAR + 32);
+  const c = { cx: 1, cz: 1, x0: 16, z0: 16, x1: 31, z1: 31 };
+  expect(chunkDistance(c, 20, 12)).toBe(4);
+  expect(chunkDistance(c, 20, 12, 3)).toBe(5);
 });
