@@ -368,6 +368,15 @@ function laneFrom(kind: 'loop' | 'shuttle', points: [number, number][], width: n
  * The lane for a terrain and the blocks standing on it. Pure.
  */
 export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>, keep = true): SeaLane {
+  const steps = laneSteps(terrain, kinds, keep);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** (Platform 33) `computeLane` a millisecond or so at a time: on the big chart it is 12 ms and more, in the frame after a house by the water. */
+export function* laneSteps(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>, keep = true): Generator<void, SeaLane> {
   const shore = shoreOf(terrain, keep);
   let { cx, cz } = shore;
   if (shore.land === 0) {
@@ -391,6 +400,7 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>,
     if (shore.obstacle[i] !== 1) over.push(i);
     if (x >= wx0 && x < wx1 && z >= wz0 && z < wz1) window[x - wx0 + (z - wz0) * ww] = 1;
   });
+  yield;
   const salt = `${reverse}|${cx}|${cz}|${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}|${BOATS.laneClear}|${BOATS.laneEdge}|${BOATS.laneMin}`;
   const hash = maskHash(window);
   const hit = keep ? lanes.findIndex((l) => l.hash === hash && l.salt === salt && sameBytes(l.obstacle, window)) : -1;
@@ -400,10 +410,11 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>,
     lanes.unshift(l!);
     return l!.lane;
   }
+  yield;
   const obstacle = shore.obstacle.slice();
   for (const i of over) obstacle[i] = 1;
   shore.over = over;
-  const lane = laneOf(obstacle, cx, cz, reverse, shore);
+  const lane = yield* laneOf(obstacle, cx, cz, reverse, shore);
   if (!keep) return lane;
   lanes.unshift({ hash, salt, obstacle: window, lane });
   if (lanes.length > LANES_KEPT) lanes.pop();
@@ -417,9 +428,10 @@ const LANES_KEPT = 64;
 /** (Platform 19b) Lanes kept (sea-lanes-kept.test.ts). */
 export const laneWays = { kept: 0 };
 
-function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean, shore: Shore): SeaLane {
+function* laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean, shore: Shore): Generator<void, SeaLane> {
   const need = BOATS.laneClear + MARGIN;
   const field = lazyField(obstacle, need + 1, shore);
+  yield;
   const edge = BOATS.laneEdge;
   // (Platform 33: outside the field's box it reads `reach`, which is clear: most of a ray in from the big chart's edge.)
   const bx0 = (field.i0 - 1) / FINE, bz0 = (field.j0 - 1) / FINE, bx1 = (field.i0 + field.w) / FINE, bz1 = (field.j0 + field.h) / FINE;
@@ -447,6 +459,7 @@ function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean, 
     while (r - 0.2 > 0 && clearAt(cx + ux * (r - 0.2), cz + uz * (r - 0.2))) r -= 0.2;
     lo.push(r);
     hi.push(out);
+    if (k % 8 === 7) yield;
   }
   const open = (k: number): boolean => lo[k]! <= hi[k]!;
 

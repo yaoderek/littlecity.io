@@ -26,5 +26,7 @@ export const sawIt = <T extends object>(s: Seen<T>, x: T | null): boolean => !!s
 const reading = new Turn(1.5);
 /** A new frame of life. */
 export const newReading = (): void => reading.begin();
+/** There is time left in this frame's turn, for one who reads in steps. */
+export const moreToRead = (): boolean => reading.room();
 /** It is this one's turn to read the new town (`s`: the one it knows; with none, now). */
 export const turnToRead = <T extends object>(s: Seen<T>): boolean => s === null || reading.room();

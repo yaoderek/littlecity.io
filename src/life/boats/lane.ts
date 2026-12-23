@@ -8,7 +8,8 @@ import { hyp } from '@/core/hyp';
 import { BOATS } from '@/style/boats';
 import type { Facts } from '@/resolve/facts/api';
 import { eachColumn } from '@/resolve/layers';
-import { seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
+import { laneSteps, seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
+import { moreToRead } from '../seen';
 
 let last: { terrain: object; water: readonly number[]; lane: SeaLane; at: number } | null = null;
 
@@ -46,9 +47,13 @@ function standsClear(lane: SeaLane, was: readonly number[], now: readonly number
 }
 const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** The town's sea lane: the last one again when neither the land nor the blocks over water changed. */
-export function laneOf(f: Facts): SeaLane {
+/**
+ * The town's sea lane: the last one again when neither the land nor the blocks over water changed. `fresh`: asked by a
+ * boat that knows none yet (Platform 33: on a big world she takes the one the others sail, and reads on with them).
+ */
+export function laneOf(f: Facts, fresh = false): SeaLane {
   const now = performance.now();
+  if (fresh && last && SIZE_X >= BIG && last.terrain === f.terrain) return last.lane;
   if (last && SIZE_X >= BIG && last.terrain === f.terrain && now - last.at < BIG_LANE_STALE_MS) return last.lane;
   const water = waterBlocks(f);
   if (last && last.terrain === f.terrain && (same(last.water, water) || (SIZE_X >= BIG && standsClear(last.lane, last.water, water)))) {
@@ -58,4 +63,35 @@ export function laneOf(f: Facts): SeaLane {
   const lane = seaLane(f);
   last = { terrain: f.terrain, water, lane, at: now };
   return lane;
+}
+
+/** A big world's lane being worked out for what stands on the water now. */
+let coming: { terrain: object; water: readonly number[]; steps: Generator<void, SeaLane> } | null = null;
+
+/**
+ * (Platform 33) `laneOf` would answer at once. On a big world a lane that must be made again is made here, a little a
+ * frame (./seen.ts, the turn it is asked in), and false said until it is there: the boats sail the one they know, and
+ * read the town once it is. With none to sail by yet it is made in one piece, as it was.
+ */
+export function laneReady(f: Facts): boolean {
+  if (SIZE_X < BIG || !last || last.terrain !== f.terrain) return true;
+  if (coming?.terrain !== f.terrain) {
+    coming = null;
+    const now = performance.now();
+    if (now - last.at < BIG_LANE_STALE_MS) return true;
+    const water = waterBlocks(f);
+    if (same(last.water, water) || standsClear(last.lane, last.water, water)) {
+      last = { ...last, water, at: now };
+      return true;
+    }
+    coming = { terrain: f.terrain, water, steps: laneSteps(f.terrain, f.kinds) };
+  }
+  do {
+    const r = coming.steps.next();
+    if (!r.done) continue;
+    last = { terrain: coming.terrain, water: coming.water, lane: r.value, at: performance.now() };
+    coming = null;
+    return true;
+  } while (moreToRead());
+  return false;
 }

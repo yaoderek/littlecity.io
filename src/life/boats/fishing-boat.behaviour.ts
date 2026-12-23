@@ -15,7 +15,7 @@ import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { ShapePlan } from '@/resolve/plan';
 import type { SeaLane } from '@/rules/life/sea-lanes.fact';
-import { laneOf } from './lane'; // Lights: fix 11
+import { laneOf, laneReady } from './lane'; // Lights: fix 11
 import { alongRoute, routeLength, waterMask, waterRoute, type Pt } from '@/rules/life/waterway';
 import { BOATS } from '@/style/boats';
 import { defineBehaviour, type LifeStage, type TimeSignal } from '../api';
@@ -113,10 +113,10 @@ export default defineBehaviour({
       poseFloating(state.moored, signals, ctx.instance, ctx.stage, ctx.dressing, 0, { id: ctx.item.id, type: 'fishing-boat' });
       return;
     }
-    if (!sawIt(state.shape, ctx.shape) && turnToRead(state.shape)) {
+    if (!sawIt(state.shape, ctx.shape) && turnToRead(state.shape) && (state.shape === null || laneReady(ctx.shape.facts))) {
+      const lane = laneOf(ctx.shape.facts, state.shape === null);
       state.shape = seen(ctx.shape);
       state.water = waterMask(ctx.shape.facts);
-      const lane = laneOf(ctx.shape.facts);
       state.lane = lane.kind === 'none' ? null : lane;
       if (state.lane && state.mode === 'lane') state.s = state.lane.nearest(state.x, state.z);
     }
