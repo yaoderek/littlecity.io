@@ -734,12 +734,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Where the picture's explored channel is still easing to the field's (columns, end exclusive). */
   let mistEase: [number, number, number, number] | null = null;
   /** The mask changed in what is explored only (nothing became clear or stopped being), and no light is spreading. */
-  const seenOnly = (mask: MistMask): boolean => {
+  const seenOnly = (mask: MistMask): [number, number, number, number] | null => {
     // (Also while a light spreads: what is explored never waits for a front. It once did, and the boat's whole
     // track stayed under cloud on the map and behind her while a light spread somewhere.)
-    if (!mistNow || mistNow.bytes.length !== mask.bytes.length) return false;
+    if (!mistNow || mistNow.bytes.length !== mask.bytes.length) return null;
     const ch = maskChange(mask.size, mistNow.bytes, mask.bytes);
-    return ch !== null && !ch.clear;
+    return ch !== null && !ch.clear ? ch.rect : null;
   };
   /** (Platform 33) The mist's texture must go whole at its next upload: the card lost it (three sends only the rows marked). */
   let mistWhole = false;
@@ -3438,6 +3438,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     setMist(mask) {
       const was = mistTex !== null;
       mistMask = mask;
+      const seen = mask && mistTex && mistNow && mistTex.image.width === mask.size && mask.version !== mistVersion ? seenOnly(mask) : null;
       if (!mask) {
         mistTex?.dispose();
         mistOldTex?.dispose();
@@ -3447,19 +3448,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistVersion = -1;
         mistUniforms.tMist.value = mistUniforms.tMistOld.value = null;
         mistUniforms.uMistReveal.value.set(0, 0, 0, 0);
-      } else if (mistTex && mistNow && mistTex.image.width === mask.size && mask.version !== mistVersion && seenOnly(mask)) {
+      } else if (seen && mistNow) {
         // Only what is explored changed (the boat sailing on): the field's g is worked out again where it
         // changed, and the picture eases to it there over SEEN_EASE (mistEase, each frame), uploading only
         // those rows.
-        const ch = maskChange(mask.size, mistNow.bytes, mask.bytes)!;
-        const field = mistNow.field;
-        const rect = seenPatch(mask.size, mask.bytes, field, ch.rect);
-        if (mistOld && mistOld !== field) seenPatch(mask.size, mask.bytes, mistOld, ch.rect);
+        const { field, bytes } = mistNow;
+        const rect = seenPatch(mask.size, mask.bytes, field, seen);
+        if (mistOld && mistOld !== field) seenPatch(mask.size, mask.bytes, mistOld, seen);
         if (mistOld && mistOld !== field && mistOldTex) {
           (mistOldTex.image.data as Uint8Array).set(mistOld);
           mistOldTex.needsUpdate = true;
         }
-        mistNow = { field, bytes: mask.bytes.slice(), lights: (mask.lights ?? []).map((l) => ({ ...l })) };
+        // (Platform 33) Our own copy of the mask, brought up to date where it changed: a copy of the whole chart was a megabyte thrown away each time.
+        for (let z = seen[1]; z < seen[3]; z++) bytes.set(mask.bytes.subarray(z * mask.size + seen[0], z * mask.size + seen[2]), z * mask.size + seen[0]);
+        mistNow = { field, bytes, lights: (mask.lights ?? []).map((l) => ({ ...l })) };
         mistEase = mistEase ? [Math.min(mistEase[0], rect[0]), Math.min(mistEase[1], rect[1]), Math.max(mistEase[2], rect[2]), Math.max(mistEase[3], rect[3])] : rect;
         mistVersion = mask.version;
       } else if (!mistTex || mistTex.image.width !== mask.size || mask.version !== mistVersion) {

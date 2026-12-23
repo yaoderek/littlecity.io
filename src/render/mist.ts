@@ -301,15 +301,22 @@ export function exploredInto(into: Uint8Array, from: Uint8Array): void {
 /** The columns where two masks differ (end exclusive), and whether any of them changed being clear; null if none. */
 export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: [number, number, number, number]; clear: boolean } | null {
   let x0 = size, z0 = size, x1 = -1, z1 = -1, clear = false;
-  for (let i = 0; i < size * size; i++) {
-    if (a[i] === b[i]) continue;
-    const x = i % size, z = (i - x) / size;
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (z < z0) z0 = z;
-    if (z > z1) z1 = z;
-    if ((a[i] === 2) !== (b[i] === 2)) clear = true;
-  }
+  const columns = (from: number, to: number): void => {
+    for (let i = from; i < to; i++) {
+      if (a[i] === b[i]) continue;
+      const x = i % size, z = (i - x) / size;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+      if ((a[i] === 2) !== (b[i] === 2)) clear = true;
+    }
+  };
+  // (Platform 33) Four columns at a time: nearly all of the chart is the same, and it is asked at every stretch of sea explored.
+  const n = size * size, fours = a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0 ? n >> 2 : 0;
+  const a4 = new Uint32Array(a.buffer, fours ? a.byteOffset : 0, fours), b4 = new Uint32Array(b.buffer, fours ? b.byteOffset : 0, fours);
+  for (let i = 0; i < fours; i++) if (a4[i] !== b4[i]) columns(i * 4, i * 4 + 4);
+  columns(fours * 4, n);
   return x1 < 0 ? null : { rect: [x0, z0, x1 + 1, z1 + 1], clear };
 }
 

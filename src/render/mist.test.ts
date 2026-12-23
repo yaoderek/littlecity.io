@@ -262,6 +262,27 @@ describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats s
     expect(edgeClear(edgeAt(f, size, 38.2, 48.5))).toBe(1);
   });
 
+  test('(Platform 33) what changed between two masks is found wherever it is, whatever lies beside it', () => {
+    const n = 37, plain = (a: Uint8Array, b: Uint8Array) => {
+      const at = [...a.keys()].filter((i) => a[i] !== b[i]);
+      if (at.length === 0) return null;
+      const xs = at.map((i) => i % n), zs = at.map((i) => Math.floor(i / n));
+      return { rect: [Math.min(...xs), Math.min(...zs), Math.max(...xs) + 1, Math.max(...zs) + 1], clear: at.some((i) => (a[i] === 2) !== (b[i] === 2)) };
+    };
+    const was = Uint8Array.from({ length: n * n }, (_, i) => (i * 7919) % 3);
+    expect(maskChange(n, was, was.slice())).toBeNull();
+    for (let k = 0; k < 200; k++) {
+      const now = was.slice();
+      for (let j = 0; j <= k % 3; j++) now[(k * 6841 + j * 977) % now.length] = (k + j) % 3;
+      if (k % 9 === 0) now[now.length - 1] = 1;
+      expect(maskChange(n, was, now)).toEqual(plain(was, now));
+      // (A mask that lies askew in a bigger array.)
+      const askew = new Uint8Array(now.length + 1);
+      askew.set(now, 1);
+      expect(maskChange(n, was, askew.subarray(1))).toEqual(plain(was, now));
+    }
+  });
+
   test('a change of what is explored only is worked out where it changed, the same as the whole field', () => {
     const more = bytes.slice();
     for (let z = 40; z < 57; z++) for (let x = 85; x < 92; x++) more[z * size + x] = 1;
