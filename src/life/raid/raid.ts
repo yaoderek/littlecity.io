@@ -44,7 +44,7 @@ import { rand } from '@/core/rand';
 import type { Barbarian } from '@/parts/people/barbarian';
 import { restingMesh, type Load } from '@/parts/people/loads';
 import type { StructureId } from '@/resolve/plan';
-import { pathAt } from '@/rules/life/ship-routes';
+import { pathAt, type Path } from '@/rules/life/ship-routes';
 import { RAID } from '@/style/raid';
 import { PEOPLE, PERSON } from '@/style/people';
 import type { LifeStage, TimeSignal } from '../api';
@@ -64,6 +64,8 @@ import { raiderScale } from './far';
 import { place } from '../motion/pose';
 import type { InstanceHandle } from '../api';
 
+/** Empire: seconds a vessel waits for a ship lying where it would turn or land, before it does without. */
+const HELD = 6;
 const HIDDEN_M = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 import type { Owned } from '../mischief/owned';
 import type { RaidGold } from './gold';
@@ -157,6 +159,14 @@ const LOOT_HOME: readonly Load[] = ['sack', 'ham', 'hen', 'cheese', 'pig', 'ches
 
 const facing = (from: { x: number; z: number }, to: { x: number; z: number }): number => Math.atan2(to.x - from.x, to.z - from.z);
 
+/** Empire only (Sea 37): how a vessel on its way keeps off every other ship on the water. */
+export interface SeaKeep {
+  /** On its way `at` (`length` long) from `s` toward `want`: how far along it comes and where it lies, round whatever is in its way. */
+  along(v: Vessel, at: (s: number) => { x: number; z: number; yaw: number }, length: number, s: number, want: number, dt: number): { s: number; x: number; z: number; yaw: number };
+  /** It may lie there (clear of every other ship, or no nearer one than now). */
+  may(v: Vessel, x: number, z: number, yaw: number): boolean;
+}
+
 export interface RaidHost {
   /** Draws through this (owned: everything goes back at once). */
   own: Owned;
@@ -170,6 +180,8 @@ export interface RaidHost {
   others?: () => { n: number; v: Vessel }[];
   claimed?: Map<StructureId, number>;
   looted?: Set<StructureId>;
+  /** Empire only (Sea 37): its vessels keep off every other ship on the water. Left out: they give way to older raids alone (`others`). */
+  keep?: SeaKeep | null;
   /** The most raiders this party may bring (a ceiling on raiders alive at once); at least a token crew. */
   most?: number;
 }
@@ -366,6 +378,12 @@ export class Raid {
     return this.ship ?? this.boats.find((_, i) => this.boatState[i] !== 'sunk') ?? this.boats[0]!;
   }
 
+  /** (Empire) A vessel out on the water: not sunk, nor gone over the edge, nor still beyond it. */
+  atSea(v: Vessel): boolean {
+    const k = v === this.ship ? 0 : this.boats.indexOf(v) + 1;
+    return !this.over(k) && (k === 0 || this.boatS[k - 1]! > 0 || this.boatState[k - 1] !== 'row-in');
+  }
+
   /** Vessel `k` is out of it: sunk, or gone over the edge. */
   private over(k: number): boolean {
     if (k === 0) return this.shipState === 'gone' || this.shipState === 'sunk';
@@ -442,6 +460,7 @@ export class Raid {
    * one of theirs is close ahead of it (never for long: after 12 s it goes on regardless). The speed to go at, 0–1.
    */
   private giveWay(v: Vessel, dt: number): number {
+    if (this.host.keep) return 1;
     const others = this.host.others?.() ?? [];
     const sx = Math.sin(v.yaw), cz = Math.cos(v.yaw);
     let k = 1;
@@ -459,6 +478,25 @@ export class Raid {
     return w > 12 ? 1 : k;
   }
   private waited = new Map<Vessel, number>();
+
+  /** Where a vessel comes to on a way of its own: as far as it would be, or (Empire) round what is in its way. */
+  private sailed(v: Vessel, p: Path, s: number, want: number, dt: number): { s: number; x: number; z: number; yaw: number } {
+    const k = this.host.keep;
+    return k ? k.along(v, (q) => pathAt(p, q), p.length, s, want, dt) : { s: want, ...pathAt(p, want) };
+  }
+  /** Empire: a turn or a stretch it may not make now, another ship lying there; for HELD seconds together, and it does without. */
+  private stopped(v: Vessel, x: number, z: number, yaw: number, dt: number): 'no' | 'waits' | 'enough' {
+    if (!this.host.keep || this.host.keep.may(v, x, z, yaw)) {
+      this.waited.delete(v);
+      return 'no';
+    }
+    const w = (this.waited.get(v) ?? 0) + dt;
+    this.waited.set(v, w);
+    v.rowing = Math.min(v.rowing, 0.15);
+    return w > HELD ? 'enough' : 'waits';
+  }
+  /** Empire: how far short of its place on the sand the ship lies (another ship in the way), cells. */
+  private short = 0;
 
   private moveShip(dtIn: number): void {
     const v = this.ship!, site = this.site;
@@ -481,8 +519,8 @@ export class Raid {
         // coming in the whole way from the bell, at the pace that brings her keel to the sand at her time.)
         const sc = this.script;
         const speed = sc ? Math.max(0.12, Math.min(RAID.sail * 2, left / Math.max(0.3, sc.touches() - sc.tail - sc.now()))) : RAID.sail * (0.35 + 0.65 * clamp01(left / 6));
-        this.s = Math.min(p.length, this.s + speed * dt);
-        const q = pathAt(p, this.s);
+        const q = this.sailed(v, p, this.s, Math.min(p.length, this.s + speed * dt), dt);
+        this.s = q.s;
         v.x = q.x;
         v.z = q.z;
         v.yaw = q.yaw;
@@ -495,9 +533,16 @@ export class Raid {
         const want = site.beached!.yaw;
         const d = angleDelta(v.yaw, want);
         const step = RAID.spin * dt;
-        v.yaw += Math.abs(d) <= step ? d : Math.sign(d) * step;
+        const to = v.yaw + (Math.abs(d) <= step ? d : Math.sign(d) * step);
         v.sail = 0;
         v.rowing = 1;
+        // (Empire: the other way about, where that is clear.)
+        const stop = this.stopped(v, v.x, v.z, to, dt);
+        if (stop !== 'no') {
+          if (stop === 'enough' && this.host.keep!.may(v, v.x, v.z, v.yaw - Math.sign(d) * step)) v.yaw -= Math.sign(d) * step;
+          break;
+        }
+        v.yaw = to;
         if (Math.abs(d) <= step) {
           this.shipState = 'in';
           this.s = 0;
@@ -509,15 +554,19 @@ export class Raid {
         const b = site.beached!;
         const len = Math.hypot(b.x - turn.x, b.z - turn.z);
         const left = len - this.s;
-        this.s = Math.min(len, this.s + RAID.row * (0.45 + 0.55 * clamp01(left / 1.5)) * dt);
-        const u = len > 0 ? this.s / len : 1;
-        v.x = turn.x + (b.x - turn.x) * u;
-        v.z = turn.z + (b.z - turn.z) * u;
+        const s = Math.min(len, this.s + RAID.row * (0.45 + 0.55 * clamp01(left / 1.5)) * dt);
+        const u = len > 0 ? s / len : 1;
+        const x = turn.x + (b.x - turn.x) * u, z = turn.z + (b.z - turn.z) * u;
+        const stop = this.stopped(v, x, z, b.yaw, dt);
+        if (stop === 'waits') break;
+        if (stop === 'no') [this.s, v.x, v.z] = [s, x, z];
         v.yaw = b.yaw;
         v.rowing = 1;
         // The last of the way the bow runs up the sand.
         v.beach = clamp01(1 - left / 0.9);
-        if (this.s >= len) {
+        // (Empire: a ship lying in her way for good, she lands her band from where she is.)
+        if (this.s >= len || stop === 'enough') {
+          this.short = len - this.s;
           this.shipState = 'beached';
           v.rowing = 0;
           v.beach = 1;
@@ -533,10 +582,11 @@ export class Raid {
       case 'out': {
         const b = site.beached!;
         const len = Math.hypot(b.x - turn.x, b.z - turn.z);
-        this.s = Math.min(len, this.s + RAID.row * 0.85 * dt);
-        const u = len > 0 ? this.s / len : 1;
-        v.x = b.x + (turn.x - b.x) * u;
-        v.z = b.z + (turn.z - b.z) * u;
+        const s = Math.min(len, this.s + RAID.row * 0.85 * dt);
+        const u = len > 0 ? s / len : 1;
+        const x = b.x + (turn.x - b.x) * u, z = b.z + (turn.z - b.z) * u;
+        if (this.stopped(v, x, z, v.yaw, dt) !== 'no') break;
+        [this.s, v.x, v.z] = [s, x, z];
         v.astern = true;
         v.rowing = 1;
         v.beach = clamp01(1 - this.s / 0.9);
@@ -550,9 +600,15 @@ export class Raid {
         const want = pathAt(site.voyage.leave, 0.6).yaw;
         const d = angleDelta(v.yaw, want);
         const step = RAID.spin * dt;
-        v.yaw += Math.abs(d) <= step ? d : Math.sign(d) * step;
+        const to = v.yaw + (Math.abs(d) <= step ? d : Math.sign(d) * step);
         v.rowing = 1;
         v.sail = 0;
+        const stop = this.stopped(v, v.x, v.z, to, dt);
+        if (stop !== 'no') {
+          if (stop === 'enough' && this.host.keep!.may(v, v.x, v.z, v.yaw - Math.sign(d) * step)) v.yaw -= Math.sign(d) * step;
+          break;
+        }
+        v.yaw = to;
         if (Math.abs(d) <= step) {
           this.shipState = 'leave';
           this.s = 0;
@@ -561,8 +617,8 @@ export class Raid {
       }
       case 'leave': {
         const p = site.voyage.leave;
-        this.s = Math.min(p.length, this.s + RAID.sail * clamp01(0.4 + this.s / 4) * (v.hurt >= 1 ? 0.6 : 1) * dt);
-        const q = pathAt(p, this.s);
+        const q = this.sailed(v, p, this.s, Math.min(p.length, this.s + RAID.sail * clamp01(0.4 + this.s / 4) * (v.hurt >= 1 ? 0.6 : 1) * dt), dt);
+        this.s = q.s;
         v.x = q.x;
         v.z = q.z;
         v.yaw = q.yaw;
@@ -651,8 +707,8 @@ export class Raid {
         const path = ways.arrive;
         const left = path.length - this.boatS[i]!;
         // Pulling hard over the open water, easing in over the last few cells.
-        this.boatS[i] = Math.min(path.length, this.boatS[i]! + RAID.boatRow * (0.4 + 0.95 * clamp01(left / 6)) * dt * way);
-        const q = pathAt(path, Math.max(0, this.boatS[i]!));
+        const q = this.sailed(b, path, this.boatS[i]!, Math.min(path.length, this.boatS[i]! + RAID.boatRow * (0.4 + 0.95 * clamp01(left / 6)) * dt * way), dt);
+        this.boatS[i] = q.s;
         b.x = q.x;
         b.z = q.z;
         b.yaw += angleDelta(b.yaw, q.yaw) * Math.min(1, dt * 3);
@@ -671,8 +727,8 @@ export class Raid {
       } else if (st === 'row-out') {
         const path = ways.leave;
         // Backed off the sand, brought round, then away: slow at first, laden.
-        this.boatS[i] = Math.min(path.length, this.boatS[i]! + RAID.boatRow * (0.35 + 0.75 * clamp01(this.boatS[i]! / 2)) * dt * way);
-        const q = pathAt(path, this.boatS[i]!);
+        const q = this.sailed(b, path, this.boatS[i]!, Math.min(path.length, this.boatS[i]! + RAID.boatRow * (0.35 + 0.75 * clamp01(this.boatS[i]! / 2)) * dt * way), dt);
+        this.boatS[i] = q.s;
         b.x = q.x;
         b.z = q.z;
         b.yaw += angleDelta(b.yaw, q.yaw) * Math.min(1, dt * 1.8);
@@ -693,7 +749,7 @@ export class Raid {
     if (this.shipState === 'beached') {
       if (this.script) this.pushedAt = this.script.now();
       this.shipState = 'out';
-      this.s = 0;
+      this.s = this.short;
     }
     this.setBeat('away');
   }

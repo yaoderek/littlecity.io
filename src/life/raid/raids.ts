@@ -18,7 +18,7 @@ import type { Board } from '../town/board';
 import { scenesOf, type Scene } from '../town/scenes';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { StructureId } from '@/resolve/plan';
-import type { Raid, RaidSound } from './raid';
+import type { Raid, RaidSound, SeaKeep } from './raid';
 import type { RaidKind, RaidSite } from './site';
 
 export interface Summon {
@@ -73,6 +73,8 @@ export interface Raids {
    * and those already looted (nothing is looted twice while raids go on). Cleared when the last raid is over.
    */
   claimed: Map<StructureId, number>;
+  /** Empire only (Sea 37): how the raids' vessels keep off every other ship on the water (set by the shell; Free build has none). */
+  keep?: SeaKeep | null;
   looted: Set<StructureId>;
   /** The note and the register: one while any raid is on (the chain begins it; it ends with the last raid). */
   scene: Scene | null;

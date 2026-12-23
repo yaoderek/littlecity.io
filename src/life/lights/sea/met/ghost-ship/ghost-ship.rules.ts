@@ -7,7 +7,8 @@
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
-import { headingOf } from '@/empire/voyage/sailing';
+import { hullsNear, hullsOf, mayLie } from '@/empire/lights/fighting/hulls';
+import { headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { fleetStrength, shipsOwned } from '../../../fighting/kraken/fair';
 import { joinDeck } from '../deck/deck.rules';
 import { inRound, lobAt, swim, Teller, type Lob, type Swimmer, type Told } from '../kit/acts';
@@ -68,6 +69,9 @@ export interface Ghost {
   aimed(p: { x: number; z: number } | null): void;
 }
 
+/** Her hull (columns). */
+const LONG = 4.6, BEAM = 1.3;
+
 export default defineRules<{ met: number; beaten: number }, Ghost>({
   name: 'ghost-ship',
   read: (v) => ({ met: whole(bagOf(v).met), beaten: whole(bagOf(v).beaten) }),
@@ -78,10 +82,11 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
       k.phase = p;
       k.pt = 0;
     };
+    const boxOf = (x: number, z: number, yaw: number): HullBox => ({ x, z, heading: headingOf(Math.sin(yaw), Math.cos(yaw)), long: LONG, beam: BEAM });
     const there = (k: GhostNow): boolean => k.phase === 'sail' || k.phase === 'flare' || k.phase === 'stand';
     const reclaim = (): void => {
       const k = now;
-      claims = k && there(k) ? [{ id: `ghost-ship-${k.n}`, x: k.x, z: k.z, r: GHOST.r, hits: k.hits, taken: k.taken, afloat: true, heading: headingOf(Math.sin(k.yaw), Math.cos(k.yaw)), long: 4.6, passes: true }] : [];
+      claims = k && there(k) ? [{ id: `ghost-ship-${k.n}`, x: k.x, z: k.z, r: GHOST.r, hits: k.hits, taken: k.taken, afloat: true, heading: headingOf(Math.sin(k.yaw), Math.cos(k.yaw)), long: LONG, passes: true }] : [];
     };
     ctx.claimFoes('ghost-ship', () => claims, (id) => {
       const k = now;
@@ -130,7 +135,11 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
           else {
             const place = Math.atan2(k.x - her.x, k.z - her.z) + k.dir * 0.6, far = d > GHOST.ring + 4;
             const v = k.phase === 'gone' ? 9 : k.phase === 'stand' || k.phase === 'flare' ? GHOST.sails * 0.5 + way.speed * 0.8 : (far ? GHOST.sails * 1.7 : GHOST.sails) + way.speed * 0.7;
-            swim(ctx, k, her.x + way.x + Math.sin(place) * GHOST.ring, her.z + way.z + Math.cos(place) * GHOST.ring, v, k.phase === 'gone' ? 4 : GHOST.turns, dt);
+            swim(ctx, k, her.x + way.x + Math.sin(place) * GHOST.ring, her.z + way.z + Math.cos(place) * GHOST.ring, v, k.phase === 'gone' ? 4 : GHOST.turns, dt, (x, z, yaw) => {
+              // (Sea 37) Round every hull, seen or not: she never fades back into one.
+              const me = boxOf(k.x, k.z, k.yaw);
+              return mayLie(me, boxOf(x, z, yaw), hullsNear(hullsOf(ctx), `foe:ghost-ship-${k.n}`, me, 3));
+            });
           }
         } else k.v *= Math.exp(-0.8 * dt);
         const on = !!aim && Math.hypot(aim.x - k.x, aim.z - k.z) < GHOST.under;

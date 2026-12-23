@@ -288,18 +288,18 @@ export default defineRules<PairBag, RedPairs>({
     };
     const dims = hullOfBrig();
     const afloat = (): [string, Brig][] => Object.entries(bag.brigs).filter(([, b]) => !b.sunk);
-    const helm = helmsman<'brig'>(ctx, { brig: dims }, PAIRS.room, () => afloat().map(([id, b]) => [id, { kind: 'brig' as const, x: b.x, z: b.z, heading: b.heading }] as const), (id) => PAIR_PREFIX + id);
+    const helm = helmsman<'brig'>(ctx, { brig: dims }, PAIRS.room, (id) => PAIR_PREFIX + id);
     const { wet, fits, openNear, ways } = helm;
     const steered = (b: Brig): { kind: 'brig'; x: number; z: number; heading: number } => ({ kind: 'brig', x: b.x, z: b.z, heading: b.heading });
     /** Steers a brig (through a copy the helmsman moves, then kept). */
-    const steer = (id: string, b: Brig, want: number, pace: number, dt: number, seen: readonly SeenShip[]): void => {
+    const steer = (id: string, b: Brig, want: number, pace: number, dt: number): void => {
       const c = steered(b);
-      helm.steer(id, c, want, pace, BRIG.turn, dt, seen);
+      helm.steer(id, c, want, pace, BRIG.turn, dt);
       Object.assign(b, { x: c.x, z: c.z, heading: c.heading });
     };
-    const sailTo = (id: string, b: Brig, to: { x: number; z: number }, pace: number, dt: number, seen: readonly SeenShip[]): number => {
+    const sailTo = (id: string, b: Brig, to: { x: number; z: number }, pace: number, dt: number): number => {
       const c = steered(b);
-      const d = helm.sailTo(id, c, to, pace, BRIG.turn, dt, seen);
+      const d = helm.sailTo(id, c, to, pace, BRIG.turn, dt);
       Object.assign(b, { x: c.x, z: c.z, heading: c.heading });
       return d;
     };
@@ -359,7 +359,7 @@ export default defineRules<PairBag, RedPairs>({
     };
 
     /** In the hunt: its station off her quarter (its slot's side), its side to her, running along with her. */
-    const rake = (id: string, b: Brig, target: SeenShip, side: number, dt: number, seen: readonly SeenShip[]): void => {
+    const rake = (id: string, b: Brig, target: SeenShip, side: number, dt: number): void => {
       const stand = BRIG.arms.reach - PAIRS.stand;
       const [dx, dz] = directionOf(target.heading + 180 + side * PAIRS.quarter);
       const at = { x: target.x + dx * stand, z: target.z + dz * stand };
@@ -367,7 +367,7 @@ export default defineRules<PairBag, RedPairs>({
       const pace = paceOf(b);
       const herWay = lastAt.get(target.key)?.way ?? 0;
       if (d > PAIRS.station) {
-        steer(id, b, headingOf(at.x - b.x, at.z - b.z), Math.min(pace, herWay + 0.6 + d * 0.5), dt, seen);
+        steer(id, b, headingOf(at.x - b.x, at.z - b.z), Math.min(pace, herWay + 0.6 + d * 0.5), dt);
         return;
       }
       // At its station: her 60° off its bow on the side toward her, the way nearer her own course (it runs along with
@@ -377,7 +377,7 @@ export default defineRules<PairBag, RedPairs>({
       const along = Math.abs(turnFrom(target.heading, a)) <= Math.abs(turnFrom(target.heading, c)) ? a : c;
       const off = Math.hypot(target.x - b.x, target.z - b.z) - stand;
       const bend = Math.max(-25, Math.min(25, off * 12));
-      steer(id, b, (along + Math.sign(turnFrom(along, bear)) * bend + 360) % 360, Math.max(0.4, Math.min(pace, herWay * 1.2 + 0.2)), dt, seen);
+      steer(id, b, (along + Math.sign(turnFrom(along, bear)) * bend + 360) % 360, Math.max(0.4, Math.min(pace, herWay * 1.2 + 0.2)), dt);
     };
 
     /** The Red Sails' canvas, the first pair beaten: every ship of hers near it takes a level of Sails. */
@@ -623,18 +623,18 @@ export default defineRules<PairBag, RedPairs>({
             if (b.mode === 'home') {
               const [hx, hz] = directionOf(b.slot * 120);
               const berth = { x: p.cove.x + hx * b.slot * 4, z: p.cove.z + hz * b.slot * 4 };
-              sailTo(id, b, wet(berth.x, berth.z) ? berth : p.cove, paceOf(b), dt, seen);
+              sailTo(id, b, wet(berth.x, berth.z) ? berth : p.cove, paceOf(b), dt);
               continue;
             }
             if (b.mode === 'run') {
               const from = target ?? quarry(seen, b.x, b.z, PAIRS.lose);
-              if (from) steer(id, b, headingOf(b.x - from.x, b.z - from.z), paceOf(b), dt, seen);
-              else sailTo(id, b, p.cove, paceOf(b), dt, seen);
+              if (from) steer(id, b, headingOf(b.x - from.x, b.z - from.z), paceOf(b), dt);
+              else sailTo(id, b, p.cove, paceOf(b), dt);
               continue;
             }
             if (b.mode === 'rejoin') {
               const l = mine.find(([oid, o]) => oid !== id && o.mode === 'hunt')?.[1];
-              sailTo(id, b, l ?? p.route[p.leg]!, paceOf(b), dt, seen);
+              sailTo(id, b, l ?? p.route[p.leg]!, paceOf(b), dt);
               continue;
             }
             if (target) {
@@ -642,7 +642,7 @@ export default defineRules<PairBag, RedPairs>({
               const first = side++ === 0;
               const own = first ? target : (quarry(near(PAIRS.lose).filter((o) => o.key !== target.key && !o.helm), b.x, b.z, PAIRS.lose) ?? target);
               targets.set(id, own.key);
-              rake(id, b, own, first ? 1 : -1, dt, seen);
+              rake(id, b, own, first ? 1 : -1, dt);
               continue;
             }
             const leader = mine.find(([, o]) => o.mode === 'hunt');
@@ -651,14 +651,14 @@ export default defineRules<PairBag, RedPairs>({
               const at = mateOf(leader[1]);
               const d = Math.hypot(at.x - b.x, at.z - b.z);
               const cruise = paceOf(leader[1]) * PAIRS.cruise;
-              if (d > PAIRS.station) sailTo(id, b, at, Math.min(paceOf(b), cruise + d * 0.3), dt, seen);
-              else steer(id, b, leader[1].heading, Math.min(paceOf(b), cruise + d * 0.3), dt, seen);
+              if (d > PAIRS.station) sailTo(id, b, at, Math.min(paceOf(b), cruise + d * 0.3), dt);
+              else steer(id, b, leader[1].heading, Math.min(paceOf(b), cruise + d * 0.3), dt);
               continue;
             }
             // The leader: its route, or where a lookout called it.
             if (p.called && (t - p.called.at > PAIRS.called || Math.hypot(p.called.x - b.x, p.called.z - b.z) <= PAIRS.arrive)) p.called = null;
             const goal = p.called ?? p.route[p.leg]!;
-            const d = sailTo(id, b, goal, p.called ? paceOf(b) : paceOf(b) * PAIRS.cruise, dt, seen);
+            const d = sailTo(id, b, goal, p.called ? paceOf(b) : paceOf(b) * PAIRS.cruise, dt);
             if (!p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }
