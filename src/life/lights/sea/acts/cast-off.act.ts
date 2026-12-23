@@ -1,4 +1,4 @@
-// (Sea 38, Derek 2026-12-23: "it should just be on hover so you can select anything in fleet without having to move close
+// (Sea 39, Derek 2026-12-23: "it should just be on hover so you can select anything in fleet without having to move close
 // to it") Pointed at from the helm at any distance, a ship of hers that is not with her offers it too, and comes.
 // (Sea 35) At the helm beside a moored ship of hers (at home, or at another pier of hers), the word over her is "Join
 // fleet": E unmoors her where she lies (her fleet's `loose`, src/life/lights/fighting/fleet/fleet.rules.ts), and, within

@@ -152,7 +152,7 @@ describe('mooring and fleet command (Sea 35)', () => {
     expect(Math.hypot(view(w, 'cog-2').x - h.her.x, view(w, 'cog-2').z - h.her.z)).toBeLessThan(16);
   });
 
-  test('(Sea 38) pointed at from afar and told to join, moored at home or lying at sea, she comes however far she is', () => {
+  test('(Sea 39) pointed at from afar and told to join, moored at home or lying at sea, she comes however far she is', () => {
     const w = fleetSea();
     const at = { x: HOME.x + FLEET.join + 26, z: HOME.z };
     w.f.lay(3, at.x + FLEET.join + 20, at.z, 0);

@@ -271,7 +271,7 @@ export interface Fleet {
    * nearest of hers, else none named). She never moves by herself till her helm is taken or she is cast off.
    */
   tie(ship: FleetShip, x: number, z: number, heading: number, pier?: { x: number; z: number }): boolean;
-  /** (Sea 35) Casts a moored ship off (at home: from where she is drawn); (Sea 38) moored or lying anywhere, she comes to the ship at the helm. False: she is with her already. */
+  /** (Sea 35) Casts a moored ship off (at home: from where she is drawn); (Sea 39) moored or lying anywhere, she comes to the ship at the helm. False: she is with her already. */
   loose(ship: FleetShip): boolean;
   /**
    * (Sea 35) The ship the sea last had in hand lies at (x, z, heading) now (gliding to a stop after the helm is left,
@@ -678,7 +678,7 @@ export default defineRules<FleetBag, Fleet>({
     let drawnAt: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null = null;
     /** (Sea 35) The unmoored ships with her (keys): joined within FLEET.join of her, kept till FLEET.leave behind. Not saved. */
     const joined = new Set<string>();
-    /** (Sea 38) Ships told to join from afar: with her however far they are, till they have come within FLEET.join. Not saved. */
+    /** (Sea 39) Ships told to join from afar: with her however far they are, till they have come within FLEET.join. Not saved. */
     const called = new Set<string>();
     /** She is at a helm: the unmoored ships near her are hers to lead (Sea 35: wherever she is, home too). */
     const leading = (): boolean => !!atHelmOf(ctx);

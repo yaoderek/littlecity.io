@@ -25,7 +25,7 @@ export interface ActTarget {
   z: number;
   /** Columns from her within which it is offered. */
   reach: number;
-  /** (Sea 38) Offered from any distance too, while the player points at it (`offered`'s `far`). */
+  /** (Sea 39) Offered from any distance too, while the player points at it (`offered`'s `far`). */
   point?: boolean;
   /** The ring's radius on the water (columns). Left out: 1.5. */
   r?: number;
@@ -120,7 +120,7 @@ export function fromHer(boat: { x: number; z: number; heading: number }, x: numb
 /**
  * Everything in reach of her now, the nearest first (a target two acts name is offered by the first of them), and
  * every foe the acts name, in reach of her or not (order 10: the helm's view keeps one that fires at her in sight).
- * `far`: what is out of reach but may be pointed at from anywhere (Sea 38).
+ * `far`: what is out of reach but may be pointed at from anywhere (Sea 39).
  */
 export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; far: Offer[]; foes: ActTarget[] } {
   const offers: Offer[] = [], far: Offer[] = [];

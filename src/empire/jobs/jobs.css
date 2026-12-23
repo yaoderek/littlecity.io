@@ -4,7 +4,7 @@
 .lc-job {
   cursor: default;
 }
-/* (Sea 38) At the sea's helm the aim is the one mark: the cursor itself is not drawn, held or not yet held. */
+/* (Sea 39) At the sea's helm the aim is the one mark: the cursor itself is not drawn, held or not yet held. */
 .lc-job.lc-job-aims {
   cursor: none;
 }

@@ -76,7 +76,7 @@ export interface JobFrame {
   dispose(): void;
 }
 
-/** (Sea 38) The keys that sail her. */
+/** (Sea 39) The keys that sail her. */
 const SAIL_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /** A press that moves less than this (CSS pixels) is a click (a job with a free pointer). */
@@ -339,7 +339,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     }
     if (JOB_KEYS.has(e.code)) {
       e.preventDefault();
-      // (Sea 38) A sailing key takes the cursor too, not only a click: she sails where the view points, so it never
+      // (Sea 39) A sailing key takes the cursor too, not only a click: she sails where the view points, so it never
       // wanders over the picture by itself.
       if (!e.repeat && !locked && holds() && SAIL_KEYS.has(e.code)) lock();
       if (!e.repeat) gather.key(e.code, true);

@@ -78,7 +78,7 @@ describe('the helm', () => {
     expect(eyes[eyes.length - 1]!.yaw).toBeCloseTo(y0, 3);
   });
 
-  test('(Sea 38) with a mouse she sails where the view points; A and D to its left and right; S backs her', () => {
+  test('(Sea 39) with a mouse she sails where the view points; A and D to its left and right; S backs her', () => {
     const { job, voyage } = rig(0, false);
     // The view turned 90 degrees right of her bow: W brings her round to the right, at full way.
     job.step(0.05, { ...none, dx: 90 / HELM_VIEW.look, moveY: 1 });
@@ -366,7 +366,7 @@ describe('(Sea 27) the helm\'s view', () => {
     expect(y / H).toBeGreaterThan(0.6);
     expect(y / H).toBeLessThan(0.76);
     expect(y / H).toBeCloseTo(0.5 + FRAME.low / 2, 1);
-    // (Sea 38) From above: the eye over 45 degrees up round her, and she stands in the middle across.
+    // (Sea 39) From above: the eye over 45 degrees up round her, and she stands in the middle across.
     const [x] = eyeProject(f, [100, SEA_Y + 0.2, 100], W, H);
     expect(x / W).toBeCloseTo(0.5, 2);
     expect((Math.atan2(e.eye[1] - SEA_Y, Math.hypot(e.eye[0] - 100, e.eye[2] - 100)) * 180) / Math.PI).toBeGreaterThan(45);

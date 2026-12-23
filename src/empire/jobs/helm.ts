@@ -1,7 +1,7 @@
 // The helm (design 8, 9; CONTRACTS Stage 2): sailing the mended boat yourself, a Job for the shared frame
 // (./frame.ts). Owner: Voyage. Re-pointed at one world from the lattice build's helm (feat/empire).
 //
-//   steer       on a phone the stick sideways. With a mouse (Sea 38, Derek 2026-12-23: "the cursor still can deviate from
+//   steer       on a phone the stick sideways. With a mouse (Sea 39, Derek 2026-12-23: "the cursor still can deviate from
 //               the onscreen sailing part") she sails where the view points: W held, she comes round to the way it looks
 //               and goes; A and D sail her to the left and right of it (W with either: half way), so a foe held in the
 //               middle is circled. No key held: she glides and the view is free. S backs her, A/D then turn her
@@ -192,7 +192,7 @@ export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
 export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZoom: 2.8 };
 
 /**
- * (Fighting 10d; Sea 38) The mouse up and down swings the eye lower or higher round her, at most `up` degrees lower (the
+ * (Fighting 10d; Sea 39) The mouse up and down swings the eye lower or higher round her, at most `up` degrees lower (the
  * middle, where the gun aims, then lies farther out over the water) and `down` higher (the middle by her bow); she keeps
  * her place in the picture. All the way up the middle is far out near the horizon, on any ship of hers in sight. `per`: the swing for a degree of the turn, so the aim moves gently.
  */
@@ -207,7 +207,7 @@ export const TILT = { up: 34, down: 14, per: 0.5 } as const;
  */
 // (Fighting 23, Derek 2026-12-19: the ship sat too high on his screen, near its middle; the eye a little higher, not
 // lower. So the eye 30 degrees up, not 27, and her middle half way down the lower half, not a third.)
-// (Sea 38, Derek 2026-12-23: "pov is still too low want to be more top down".) The eye 52 degrees up, `far` times as far
+// (Sea 39, Derek 2026-12-23: "pov is still too low want to be more top down".) The eye 52 degrees up, `far` times as far
 // off, so the sea all round her is seen as from above.
 export const FRAME = { elev: 52, rise: 2, far: 1.35, low: 0.5, clear: 2 } as const;
 
@@ -436,7 +436,7 @@ export function helmJob(): HelmJob {
       v.steer = Math.max(-1, Math.min(1, input.moveX));
       // W forward, S or the down arrow back (the stick up and down): held, not notched. (Sea 31: Escape leaves.)
       v.throttle = Math.max(-1, Math.min(1, input.moveY));
-      // (Sea 38) With a mouse the keys sail her by the view: see `steer` in the head of this file.
+      // (Sea 39) With a mouse the keys sail her by the view: see `steer` in the head of this file.
       const push = Math.hypot(input.moveX, input.moveY);
       if (ml && push > 0.1 && input.moveY > -0.1) {
         // (A course set for her is the player's to end: any sailing key takes her.)
@@ -504,7 +504,7 @@ export function helmJob(): HelmJob {
       const lx = -Math.sin(yr), lz = -Math.cos(yr);
       const eyeElev = elev;
       const hd = D * Math.cos((eyeElev * Math.PI) / 180);
-      // (Sea 38: with a mouse straight behind her, so she sails up the middle of the picture, at the crosshair.)
+      // (Sea 39: with a mouse straight behind her, so she sails up the middle of the picture, at the crosshair.)
       const port = ml ? 0 : CHASE.port * auto * size;
       const ex = boat.x - lx * hd + lz * port;
       const ez = boat.z - lz * hd - lx * port;
