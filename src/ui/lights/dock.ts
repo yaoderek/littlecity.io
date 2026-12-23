@@ -289,6 +289,12 @@ export function createDockUi(o: {
   let on: ShipRef | null = null;
   /** Where the card stands: the point it was opened from, or null (beside her, or under the count). */
   let at: { x: number; y: number; z: number } | null = null;
+  /**
+   * The ship the card stands beside, and its height as it was opened. Both are the opening's alone: a tab, or a row's
+   * button in the card, changes what it shows and never where it stands (Derek: "clicking fleet from shop moves the card").
+   */
+  let by: ShipRef | null = null;
+  let stoodH = 0;
   let key = '';
   /** (Fighting 23) The slot whose choices are open under her slots: its ship, its index, what is in it (null: empty). */
   let picking: { ship: ShipRef; i: number; slot: GearId | null } | null = null;
@@ -793,7 +799,7 @@ export function createDockUi(o: {
   });
 
   // ── where the card stands (the yard's card's placing) ────────────────
-  const anchor = (): { x: number; y: number; z: number } | null => at ?? (on !== null && tabNow() !== 'fleet' ? o.source.shipTop(on) : null);
+  const anchor = (): { x: number; y: number; z: number } | null => at ?? (by !== null ? o.source.shipTop(by) : null);
   const place = (): void => {
     const p = anchor();
     if (!p) {
@@ -808,10 +814,15 @@ export function createDockUi(o: {
     let off = 76;
     const W = root.clientWidth || window.innerWidth;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
+    if (!stoodH) stoodH = h;
     const { ceiling, floor } = cardBandIn(root);
+    // Its top is the same on every tab: from its height as it was opened, with room under it for the tallest tab
+    // (the body's most, ./dock.css `.lc-dock-card .lc-lights-card-body`).
+    const most = Math.max(h, h - body.offsetHeight + Math.min(440, window.innerHeight - 200));
+    const topAt = (mid: number): number => Math.max(ceiling, Math.min(mid - stoodH / 2, floor - most));
     // (Slice 05b) On her card it stands clear of her whole: her masthead down to the water and as wide as she stands
     // tall, so her upgrade's moment is seen. Beside her on the side the point it was opened from is.
-    const top0 = tabNow() !== 'fleet' && on !== null ? o.source.shipTop(on) : null;
+    const top0 = by !== null ? o.source.shipTop(by) : null;
     if (top0) {
       const [mx, my] = o.worldToScreen([top0.x, top0.y, top0.z]);
       const [, wy] = o.worldToScreen([top0.x, SEA_Y, top0.z]);
@@ -821,17 +832,17 @@ export function createDockUi(o: {
       y = (my + wy) / 2;
       off = half + 18;
       if (!right && x - off - w >= 10) {
-        card.style.transform = `translate(${(x - off - w).toFixed(0)}px, ${Math.min(Math.max(ceiling, y - h / 2), floor - h).toFixed(0)}px)`;
+        card.style.transform = `translate(${(x - off - w).toFixed(0)}px, ${topAt(y).toFixed(0)}px)`;
         return;
       }
     }
     let left: number, top: number;
     if (x + off + w <= W - 10 || x - off - w >= 10) {
       left = x + off + w <= W - 10 ? x + off : x - off - w;
-      top = Math.min(Math.max(ceiling, y - h / 2), floor - h);
+      top = topAt(y);
     } else {
       left = Math.min(Math.max(10, x - w / 2), W - w - 10);
-      top = y + off + h <= floor ? y + off : Math.max(ceiling, y - off - h);
+      top = y + off + most <= floor ? y + off : Math.max(ceiling, y - off - most);
     }
     card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
@@ -916,6 +927,8 @@ export function createDockUi(o: {
     openShip(ship, where = null) {
       if (!find(ship)) return false;
       at = where;
+      by = ship;
+      stoodH = 0;
       setHidden(card, false);
       setHidden(hoverEl, true);
       showShip(ship);
@@ -926,6 +939,8 @@ export function createDockUi(o: {
       if (ship !== null && find(ship)) on = ship;
       if (on !== null && !find(on)) on = null;
       at = null;
+      by = on;
+      stoodH = 0;
       setHidden(card, false);
       setHidden(hoverEl, true);
       showShop();
@@ -939,6 +954,8 @@ export function createDockUi(o: {
     },
     openFleet(where = null) {
       at = where;
+      by = null;
+      stoodH = 0;
       setHidden(card, false);
       setHidden(hoverEl, true);
       if (on !== null && !find(on)) on = null;
