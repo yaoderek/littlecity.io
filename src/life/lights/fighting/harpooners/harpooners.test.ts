@@ -222,6 +222,20 @@ describe('the winch and the rope', () => {
     s.run(0.5);
     return s;
   };
+  it('she is known to be held from the bite till the rope parts, and in their hooks (no mooring then: sea/start.ts)', () => {
+    const s = harpoonSea({ prep: 'near', bag: {} }), saw: boolean[] = [];
+    let wrong = 0;
+    s.run(60, () => {
+      const p = s.h.hunt?.pirates[0];
+      const has = !!p && (!!p.hook || p.lances.some((l) => l.phase === 'held'));
+      if (has !== s.h.holdsHer) wrong++;
+      if (saw[saw.length - 1] !== has) saw.push(has);
+    }, () => !!s.h.hunt?.pirates[0]?.hook?.fired);
+    expect(saw).toEqual([false, true]);
+    expect(wrong).toBe(0);
+    s.run(30, undefined, () => !s.h.holdsHer);
+    expect(s.h.holdsHer).toBe(false);
+  });
   it('a ball on the rope parts it', () => {
     const s = held(), f = foesOf(s.ctx()).find((q) => q.id.includes('-rope'))!;
     const l = s.h.hunt!.pirates[0]!.lances[0]!;

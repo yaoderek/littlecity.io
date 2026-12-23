@@ -1,9 +1,12 @@
 // The block works, the falling pay and the market post (Home 18, ./works.ts and ./rules.ts).
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { setMapSize } from '@/core/grid';
+import { key as cellKey, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { Stage } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
-import { setBuildGate } from '@/world/world';
+import { BLOCK_EASE } from '@/empire/lights/shared/tuning';
+import { MARKET } from './tuning';
+import { SPECIAL } from '@/empire/lights/shared/tuning';
+import { applyEdit, setBuildGate } from '@/world/world';
 import { blocksAt, buyPrice, levelPrice, paidAt, readWorks, sellPrice, shareOf } from './works';
 
 beforeAll(async () => {
@@ -28,6 +31,45 @@ describe('the sums', () => {
     expect([0, 1, 2].map((n) => shareOf('quarry', n))).toEqual([1, 0.5, 0.25]);
     expect(paidAt(0.38, 0.65)).toBe(0.25);
     expect(paidAt(0.04, 0.05)).toBe(0.01);
+  });
+  test('(Home 19) a Brickworks costs gold and pays for itself in Blocks at the market’s price in about 8 minutes', () => {
+    const minutes = SPECIAL.brickworks.price / (blocksAt('brickworks', 1, false) * MARKET.home);
+    expect(minutes).toBeGreaterThan(7);
+    expect(minutes).toBeLessThan(9);
+  });
+  test('(Home 19b) the Sawpit is the cheapest, then the Quarry, both under a Brickworks, in gold, and each pays for itself in 7 to 9 minutes', () => {
+    expect(SPECIAL.sawpit.price).toBeLessThan(SPECIAL.quarry.price);
+    expect(SPECIAL.quarry.price).toBeLessThan(SPECIAL.brickworks.price);
+    for (const kind of ['sawpit', 'quarry'] as const) {
+      const minutes = SPECIAL[kind].price / (blocksAt(kind, 1, false) * MARKET.home);
+      expect(minutes, kind).toBeGreaterThan(7);
+      expect(minutes, kind).toBeLessThan(9);
+    }
+  });
+  test('(Home 19) a Factory is dear, has two levels, and makes clearly more than a brickworks at its third for the gold and the ground', () => {
+    expect(SPECIAL.factory.price).toBeGreaterThanOrEqual(1200);
+    expect(SPECIAL.factory.price).toBeLessThanOrEqual(1800);
+    expect([1, 2].map((l) => blocksAt('factory', l as 1, false))).toEqual([12, 20]);
+    expect(blocksAt('factory', 1, true)).toBe(12);
+    expect(levelPrice('factory', 1)).toEqual({ gold: 1500, blocks: 40 });
+    expect(levelPrice('factory', 2)).toBeNull();
+    // Beside brickworks: the first at its third level, and what as much gold and ground (six squares) gives in three of them.
+    const kiln = (n: number): number => blocksAt('brickworks', 3, false, shareOf('brickworks', n));
+    expect(blocksAt('factory', 1, false)).toBeGreaterThan(kiln(0) + kiln(1) + kiln(2));
+    // Two pay in full, the third less.
+    expect([0, 1, 2, 3].map((n) => shareOf('factory', n))).toEqual([1, 1, 0.65, 0.65 ** 2]);
+  });
+  test('(Home 19) no gold machine: a Factory whose every Block is sold for four hours does not earn back its price', () => {
+    for (const [level, price] of [[1, SPECIAL.factory.price], [2, SPECIAL.factory.price + levelPrice('factory', 1)!.gold]] as const) {
+      let sold = 0, gold = 0;
+      for (let m = 0; m < 240; m++) {
+        const n = blocksAt('factory', level, false);
+        gold += sellPrice(n, 0, sold);
+        // (The count sold eases back one a step.)
+        sold = Math.max(0, sold + n - 60 / BLOCK_EASE);
+      }
+      expect(gold, `level ${level}`).toBeLessThan(price);
+    }
   });
   test('the market makes no gold, whatever is traded, in what order, with whatever waiting between', () => {
     // Every trade up to 14 long of: buy 1, buy 7, sell 1, sell 7, wait three minutes; by a fixed row of chances.
@@ -142,6 +184,115 @@ describe('in a town', () => {
       expect(e.blocks).toBe(b0);
       expect(e.gold).toBeLessThan(g0);
     }
+  }, 60_000);
+
+  test('(Home 19) the Factory is bought as it is laid, once: taken up it is held, never gold; its Blocks come by the clock', async () => {
+    const { town } = await import('@/app/lights-ready');
+    const { lotFor, layWorks } = await import('@/app/ready/works-lots');
+    const st = new Stage(7);
+    town(st);
+    st.grant({ gold: 9000, blocks: 100 });
+    while (st.feedFire());
+    st.look();
+    expect(st.e.worksOffered()).not.toContain('factory');
+    layWorks(st, lotFor(st, 'brickworks', st.fire.x, st.fire.z)!);
+    expect(st.e.worksOffered()).toContain('factory');
+    const offer = () => st.e.specials().find((s) => s.piece === 'factory')!;
+    expect(offer()).toMatchObject({ price: SPECIAL.factory.price, held: 0 });
+    const lot = lotFor(st, 'factory', st.fire.x, st.fire.z, { apart: 4 })!, bare = st.b.world, gold = st.e.gold, blocks = st.e.blocks;
+    expect(st.e.allows(lot.edits)).toEqual({ ok: false, why: 'special' });
+    const key = layWorks(st, lot);
+    expect([gold - st.e.gold, blocks - st.e.blocks, offer().held]).toEqual([SPECIAL.factory.price, 0, 0]);
+    expect(st.e.producers().find((p) => p.key === key)!.work).toMatchObject({ blocks: 12, level: 1 });
+    // Taken up: in hand again, no gold back. Laid again: nothing to pay.
+    const stands = st.b.world, left = st.e.gold;
+    st.b.world = bare;
+    st.look();
+    expect([st.e.gold - left, offer().held]).toEqual([0, 1]);
+    st.b.world = stands;
+    st.look();
+    expect([st.e.gold - left, offer().held]).toEqual([0, 0]);
+    expect(st.e.growWork(key)).toBe(true);
+    expect(st.e.producers().find((p) => p.key === key)!.work).toMatchObject({ blocks: 20, level: 2, next: null });
+    expect(st.e.growWork(key)).toBe(false);
+    const had = st.e.blocks;
+    st.tick(120);
+    expect(st.e.blocks - had).toBeGreaterThanOrEqual(38);
+  }, 60_000);
+
+  test('(Home 19b) a sawpit and a quarry of an older save, a cottage and two squares of path, work on, keep their level and pay', async () => {
+    const { default: scene } = await import('@/life/lights/home/scenes/quarry.scene');
+    const { town } = await import('@/app/lights-ready');
+    const st = new Stage(7);
+    town(st);
+    scene.make({ st, state: {}, look: { x: 0, z: 0, zoom: 3 } } as unknown as Parameters<typeof scene.make>[0]);
+    // Its rock face, bared of its first two Quarries: a cottage at the foot of the rock and its yard beside it.
+    const [a, b] = st.e.producers().filter((p) => p.kind === 'quarry').map((p) => Number(p.key.split('@')[1])).filter((c) => st.b.world.blocks.get(c as never)?.kind === 'quarry').sort((p, q) => p - q) as [number, number];
+    for (const c of [a, b]) st.b.world = applyEdit(st.b.world, st.g.terrain, { type: 'eraseBlock', cell: c as never });
+    const x = keyX(a as never), y = keyY(a as never), z = keyZ(a as never);
+    st.b.block('house', x, y, z);
+    st.b.path(x + 1, z, x + 2, z);
+    // And one by trees: three set by a yard in the open.
+    const { lotFor } = await import('@/app/ready/works-lots');
+    const open = lotFor(st, 'factory', st.fire.x, st.fire.z, { off: [a, b] as never, apart: 7 })!;
+    const f = open.edits.flatMap((e) => (e.type === 'placeBlock' ? [e.cell] : []));
+    const at = (i: number): [number, number, number] => [keyX(f[i]!), keyY(f[i]!), keyZ(f[i]!)];
+    st.b.block('house', ...at(0));
+    st.b.path(at(2)[0], at(2)[2], at(4)[0], at(4)[2]);
+    for (const i of [1, 3, 5]) st.b.block('tree', ...at(i));
+    st.look();
+    const keys = [`quarry@${cellKey(x, y, z)}`, `sawpit@${f[0]}`];
+    const old = (k: string) => st.e.producers().find((p) => p.key === k);
+    for (const k of keys) {
+      expect(old(k)?.work?.blocks, k).toBeGreaterThan(0);
+      expect(st.e.growWork(k), k).toBe(true);
+    }
+    st.e = st.fresh(JSON.parse(JSON.stringify(st.e.snapshot())));
+    st.look();
+    for (const k of keys) expect(old(k)?.work, k).toMatchObject({ level: 2 });
+    const had = st.e.blocks;
+    st.tick(300);
+    expect(st.e.blocks).toBeGreaterThan(had);
+  }, 60_000);
+
+  test('(Home 19) a brickworks of an older save, a house, two squares of path and a tower, works on, keeps its level and pays', async () => {
+    const { town } = await import('@/app/lights-ready');
+    const { lotFor } = await import('@/app/ready/works-lots');
+    const st = new Stage(7);
+    town(st);
+    st.grant({ gold: 9000, blocks: 100 });
+    while (st.feedFire());
+    st.look();
+    // Four bare squares in a line, with room round them: along a Factory's lot and one beyond.
+    const { x, y, z } = (() => {
+      for (let r = 0; r < 24; r++)
+        for (let dx = -r; dx <= r; dx++)
+          for (const dz of [-r, r]) {
+            const x = Math.floor(st.fire.x) + dx, z = Math.floor(st.fire.z) + dz, h = st.b.ground(x, z);
+            if (h <= 0 || !st.field.clear(x, z)) continue;
+            let bare = true;
+            for (let i = -1; i <= 4 && bare; i++) for (let k = -1; k <= 1 && bare; k++) bare = st.b.ground(x + i, z + k) === h && st.b.onTerrain(x + i, z + k) === h && !st.b.world.floors.has(cellKey(x + i, h, z + k));
+            if (bare) return { x, y: h, z };
+          }
+      throw new Error('no room');
+    })();
+    expect(lotFor(st, 'brickworks', x, z)).not.toBeNull();
+    st.b.block('house', x, y, z);
+    st.b.path(x + 1, z, x + 2, z);
+    st.b.block('tower', x + 3, y, z);
+    st.look();
+    const key = `brickworks@${cellKey(x, y, z)}`;
+    const old = () => st.e.producers().find((p) => p.key === key);
+    expect(old()?.work?.blocks).toBeGreaterThanOrEqual(1.5);
+    expect(st.e.growWork(key)).toBe(true);
+    st.e = st.fresh(JSON.parse(JSON.stringify(st.e.snapshot())));
+    st.look();
+    expect(old()?.work).toMatchObject({ level: 2 });
+    const had = st.e.blocks;
+    st.tick(120);
+    expect(st.e.blocks - had).toBeGreaterThanOrEqual(5);
+    // It counts as her working Brickworks: the Factory is on the bar.
+    expect(st.e.worksOffered()).toContain('factory');
   }, 60_000);
 
   test('a further Stall says it will make less, and does; an older save keeps what it earned', async () => {

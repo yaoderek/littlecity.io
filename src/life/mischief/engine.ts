@@ -52,9 +52,15 @@ const CATCH: Record<Kind, number> = {
   flag: 0,
   // EMPIRE-REQUEST(pieces, Stage 4): the Monument is marble: it scorches, it never catches.
   monument: 0,
+  // (Home 19) Brick, slate and glass: they scorch.
+  brickworks: 0.06,
+  factory: 0.06,
+  // (Home 19b) A timber shed full of logs burns; cut stone does not.
+  sawpit: 0.9,
+  quarry: 0.04,
 };
 /** Kinds that only ever scorch. */
-const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument']);
+const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'brickworks', 'factory', 'quarry']);
 /** House styles (style.houses) built of timber and thatch burn like kindling; stone-faced ones less. */
 const STYLE_CATCH: Record<number, number> = { 1: 0.65, 2: 1, 3: 1, 4: 0.55, 5: 0.95, 6: 0.5 };
 

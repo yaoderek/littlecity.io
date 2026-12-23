@@ -6,11 +6,13 @@ import '@/core/vocab';
 declare module '@/core/vocab' {
   interface RoleVocab {
     // R-K01: a small house with a yard of path at the foot of a rock face: it cuts stone.
-    'quarry': 'house';
+    'quarry': 'house' | 'quarry';
     // R-K02: a small house with a yard of path at the edge of the woods: it saws timber.
-    'sawpit': 'house';
+    'sawpit': 'house' | 'sawpit';
     // R-K05 (Home 18): a small house with a yard of path and a tower beside the yard: it bakes bricks, and its kiln.
-    'brickworks': 'house';
+    // R-K06 (Home 19): or the Brickworks laid whole, a piece of its own; and the Factory.
+    'brickworks': 'house' | 'brickworks';
+    'factory': 'factory';
     'brick-kiln': 'tower';
     // R-K03: every Monument (the Empire's special piece) is a monument.
     'monument': 'monument';

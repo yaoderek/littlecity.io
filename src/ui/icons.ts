@@ -196,11 +196,21 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M33.2 4.4 Q42.4 5.4 45.4 15.4 Q40.2 11.6 38.4 10.4 Q36.4 8.4 33.2 4.4 Z" fill="${C.metal}"/>`,
 
   brickworks:
-    `<path d="M20.6 6.2 Q18.4 2.6 22.4 1.8 Q24.6 -0.4 27.4 2 Q31.4 2.2 29.6 5.4 Q26.6 7.6 24 6.2 Z" fill="${C.white}" stroke-width="1.5"/>` +
-    `<path d="M20.2 9.4 L27.8 9.2 Q28 17.4 32.4 23.2 Q36 28.6 35.8 41 L12 41.2 Q11.8 28.8 15.6 23.4 Q20 17.6 20.2 9.4 Z" fill="${C.brick}"/>` +
-    `<path d="M19 8.2 L29 8 L29 11.2 L19 11.4 Z" fill="${C.redDark}"/><path ${thin} d="M18.8 19.2 L29.6 19 M15.4 25 L33 24.8 M13.2 31 L18.4 30.9 M29.4 30.8 L35 30.7"/>` +
-    `<path d="M18.8 41 L18.8 35 Q19.2 30.2 24 30.2 Q28.8 30.2 29 35 L29.2 41 Z" fill="${C.ink}"/><path d="M21.4 41 Q20.8 37.4 23.6 34 Q24.4 36 25.6 36 Q27.6 38.4 26.6 41 Z" fill="${C.orange}" stroke-width="1.2"/>` +
-    `<g stroke-width="1.5" fill="${C.orange}"><path d="M33 36.8 L39.6 36.7 L39.6 41 L33 41.1 Z"/><path d="M39.6 36.7 L46 36.6 L46 40.9 L39.6 41 Z"/><path d="M36.2 32.4 L42.8 32.3 L42.8 36.6 L36.2 36.7 Z"/></g>`,
+    `<path d="M11.4 6 Q9.2 2.8 13 1.8 Q15.4 -0.4 18.2 2 Q22 2.2 20.2 5.4 Q17.4 7.4 14.8 6 Z" fill="${C.white}" stroke-width="1.5"/>` +
+    `<path d="M26.6 30.6 L44 30.2 L44.2 41 L26.8 41.2 Z" fill="${C.ink}"/><path d="M22.8 30.8 L27.6 21.6 L42.2 21.4 L46.6 30.4 Z" fill="${C.roof}"/><path ${thin} d="M25.8 26.6 L44 26.3"/>` +
+    `<path d="M11.8 9.6 L19.4 9.4 Q19.6 17.4 23.6 23 Q27 28.4 26.8 41 L4 41.2 Q3.8 28.8 7.4 23.4 Q11.6 17.6 11.8 9.6 Z" fill="${C.brick}"/>` +
+    `<path d="M10.6 8.4 L20.6 8.2 L20.6 11.2 L10.6 11.4 Z" fill="${C.redDark}"/><path ${thin} d="M10.6 19.2 L21 19 M7.2 25 L24.2 24.8"/>` +
+    `<path d="M10.4 41 L10.4 35.6 Q10.8 30.6 15.4 30.6 Q20 30.6 20.2 35.6 L20.4 41 Z" fill="${C.ink}"/><path d="M12.8 41 Q12.2 37.4 15 34.2 Q15.8 36.2 17 36.2 Q19 38.4 18 41 Z" fill="${C.orange}" stroke-width="1.2"/>` +
+    `<g stroke-width="1.4" fill="${C.orange}"><path d="M30.4 37 L36.4 36.9 L36.4 41 L30.4 41.1 Z"/><path d="M36.4 36.9 L42.4 36.8 L42.4 40.9 L36.4 41 Z"/><path d="M33.4 33 L39.4 32.9 L39.4 36.8 L33.4 36.9 Z"/></g>`,
+
+  // (Home 19) The Factory: a brick hall under a saw-tooth roof, two tall chimneys smoking behind it, its big doors.
+  factory:
+    `<path d="M9 5.6 Q7 2.6 10.6 1.6 Q13 -0.2 15.6 2 Q19 2.4 17.2 5.2 Q14.4 7 12 5.6 Z M20.8 8.6 Q18.8 5.8 22.2 4.8 Q24.8 3 27.2 5.2 Q30.4 5.4 28.8 8.2 Q26 10 23.6 8.6 Z" fill="${C.white}" stroke-width="1.5"/>` +
+    `<path d="M8.6 26 L9.8 8.4 L15.4 8.3 L16.4 26 Z" fill="${C.brick}"/><path d="M20.4 26 L21.6 11.2 L27.2 11.1 L28.2 26 Z" fill="${C.brick}"/><path d="M8.8 7.6 L16.2 7.4 L16.2 10.4 L8.8 10.6 Z M20.6 10.4 L28 10.2 L28 13.2 L20.6 13.4 Z" fill="${C.redDark}"/>` +
+    `<path d="M4.4 41.2 L4.6 25.6 L43.8 25.2 L44 41 Z" fill="${C.brick}"/>` +
+    `<g stroke-width="1.8"><path d="M4.6 25.6 L16.4 17.4 L16.6 25.5 Z M17.6 25.5 L29.4 17.3 L29.6 25.4 Z M30.6 25.4 L42.6 17.2 L43.8 25.2 Z" fill="${C.roofBlue}"/></g>` +
+    `<path d="M8 41 L8 34 Q8.2 30 12.6 30 Q17 30 17.2 34 L17.2 41 Z" fill="${C.ink}"/><path d="M8 41 L8 34 Q8.2 30 12.6 30 L12.6 41 Z" fill="${C.leaf}"/>` +
+    `<g fill="${C.yellow}" stroke-width="1.4"><path d="M22 36.6 L22 31.6 Q24.4 28.8 26.8 31.6 L26.8 36.5 Z"/><path d="M29.8 36.5 L29.8 31.5 Q32.2 28.7 34.6 31.5 L34.6 36.4 Z"/><path d="M37 36.4 L37 31.4 Q39.2 28.6 41.4 31.4 L41.4 36.3 Z"/></g>`,
 
   // Empire's two pieces (pieces owner): a bronze gun on a red carriage, and the flagstaff.
   cannon:
@@ -387,6 +397,8 @@ const DRAWINGS: Record<string, string> = {
   // ── top bar ──────────────────────────────────────────────────────────
   menu: `<path stroke-width="3" d="M10 15 Q24 13.2 38 15.4 M10 24.6 Q24 23.2 38 24 M10 33 Q24 34.6 38 33.2"/>`,
   undo: `<path stroke-width="2.6" d="M17.4 13.4 L8.8 21 L17.8 28.4"/><path stroke-width="2.6" d="M9.6 21 L28 20.8 Q38.6 21.4 38.6 29.6 Q38.4 37.2 29 37.2 L21.6 37.2"/>`,
+  // (Home 19) A quarter turn.
+  turn: `<path stroke-width="2.8" d="M37.6 27.4 Q35.4 37.6 24.4 37.8 Q11.8 37 11.4 24.6 Q12 12.4 24 11.4 Q31 11.4 35.4 16.6"/><path stroke-width="2.8" d="M36.6 7.6 L36.2 17.4 L26.6 17.2"/>`,
   redo: `<path stroke-width="2.6" d="M30.6 13.4 L39.2 21 L30.2 28.4"/><path stroke-width="2.6" d="M38.4 21 L20 20.8 Q9.4 21.4 9.4 29.6 Q9.6 37.2 19 37.2 L26.4 37.2"/>`,
   // Fly mode: a pair of wings, spread, three feathers each.
   wings:

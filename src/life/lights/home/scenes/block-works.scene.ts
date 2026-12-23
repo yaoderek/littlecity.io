@@ -1,6 +1,6 @@
 // The block works at every size (Home 18): `?empire=new&ready=block-works`. The chapter 2 town, then, laid as the build bar
 // lays them: a sawpit in the woods built up to its third level (the wind engine), a quarry or a second sawpit at its second,
-// a brickworks as it is first built. Gold and Blocks in hand for the next levels, so every card can be tried.
+// a brickworks as it is first built (its own scene: brickworks.scene.ts). Gold and Blocks in hand for the next levels, so every card can be tried.
 
 import { defineScene } from '@/app/ready/scene';
 import { keyX, keyZ, type CellKey } from '@/core/grid';
@@ -15,7 +15,7 @@ let laid: [number, number, number][] = [];
 export default defineScene({
   id: 'block-works',
   name: 'The block works',
-  sees: 'By the town: a sawpit in deep woods built up twice (its wind engine turning), a quarry built up once (its gantry), a brickworks as first built (its kiln smoking). Point at one and click it for its card; the three are on the build bar.',
+  sees: 'By the town: a sawpit in deep woods built up twice (its wind engine turning), a quarry built up once (its gantry), a brickworks as first built (its furnace smoking). Point at one and click it for its card; they are on the build bar.',
   from: 'town',
   make({ st }) {
     st.grant({ gold: 9000, blocks: 260 });
@@ -35,9 +35,10 @@ export default defineScene({
     // WRITTEN: where the lit land has no rock face, two columns are raised for one (the land tools do it in play).
     let rock = lotFor(st, 'quarry', at.x, at.z, { off, reach: 11 });
     if (!rock) {
-      const flat = lotFor(st, 'brickworks', at.x, at.z, { off, apart: 6 });
+      const flat = lotFor(st, 'factory', at.x, at.z, { off, apart: 6 });
       if (flat) {
-        const [first, end] = flat.yard as [CellKey, CellKey];
+        // (A factory's room is a quarry's: from its bay back to its middle, the rock where its back would be: the usual view sees the quarry before it.)
+        const [first, end] = [4, 2].map((part) => flat.edits.flatMap((e) => (e.type === 'placeBlock' && e.color === part ? [e.cell] : []))[0]!) as [CellKey, CellKey];
         const dx = keyX(end) - keyX(first), dz = keyZ(end) - keyZ(first);
         const up = [0, 1, -1].flatMap((side) => [1, 2].map((deep) => keyX(end) + dx * deep + dz * side + (keyZ(end) + dz * deep + dx * side) * EMPIRE_SIZE));
         for (let i = 0; i < 3; i++) {

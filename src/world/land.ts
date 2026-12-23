@@ -25,6 +25,7 @@ import { COLUMNS as N } from '@/core/grid';
 import { phrase } from '@/core/phrase';
 import { columnIndex, edgeCells, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SIZE_X, SIZE_Y, type CellKey, type EdgeKey } from '@/core/grid';
 import { KINDS, placedInfo, type EdgeKind, type FloorKind } from '@/core/kinds';
+import { isWhole } from '@/core/whole';
 import type { Block, Edit, Terrain, World } from '@/core/world';
 import { baseOf, editsWith, islandOf, LAND_MAX, landEditable } from '@/terrain/land';
 
@@ -75,6 +76,8 @@ function columnVerdict(w: World, t: Terrain, col: number, dy: 1 | -1): Column | 
   const h = t.height[col]!;
   let top = h;
   while (top < SIZE_Y && blockIn(w, x, top, z)) top++;
+  // (Home 19) A building on several squares keeps its ground level.
+  if (isWhole(blockIn(w, x, h, z)?.kind ?? '')) return phrase('a building stands on this ground');
   if (dy < 0) {
     if (h === 0) return phrase('this is water already');
     return { col, x, z, dy, h, top };

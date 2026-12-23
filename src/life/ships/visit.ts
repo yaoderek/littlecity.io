@@ -63,7 +63,7 @@ import { Barge } from './barge';
 import { ShipBody, type ShipWind } from './body';
 import { Crew, type Gangway, type Pile, type Spot } from './crew';
 import { Escort } from './escort';
-import { clearAhead, floatPoints, newsOf } from './news';
+import { clearAhead, floatPoints, hersAt, newsOf } from './news';
 import { removalPuff } from './puff';
 import { asleepAt, lifeSleeps } from '../focus';
 import { steamerSmoke, Tug } from './tug';
@@ -721,6 +721,8 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
   const beginWith = (ship: Ship, v: Voyage | null): boolean => {
     // No way in, or another ship is under way across it: it waits offshore, out of sight beyond the edge.
     if (!v || lanesCross(ship, v, 0)) return false;
+    // (Empire: nor while a ship of the player's lies at its berth.)
+    if (hersAt(stage, { ...ship.mooring, stern: ship.hull.stern, bow: ship.hull.bow, halfBeam: ship.hull.halfBeam })) return false;
     // In a window on a big map, its way starts out at sea, not beyond the map's wall: it waits while that is in view.
     const p0 = pathAt(v.path, 0);
     if (windowOf(ship) && !outOfSight(p0.x, p0.z)) return false;

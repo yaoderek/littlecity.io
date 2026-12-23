@@ -576,6 +576,12 @@ export function tellHer(ctx: Ctx, her: { x: number; z: number; heading: number; 
   registryOf(ctx).her = { x: her.x, z: her.z, heading: her.heading, at: ctx.s.played, ...(c && typeof c.kind === 'string' ? { craft: { kind: c.kind, ship: c.ship ?? null } } : {}) };
 }
 
+/** (Sea 37) Her helm is let go this moment: nobody is at one from now (not `HER_STALE` seconds on), till she is told again. */
+export function letHerGo(ctx: Ctx): void {
+  const h = registryOf(ctx).her;
+  if (h) registryOf(ctx).her = { ...h, at: -Infinity };
+}
+
 /** Where she was last told to be, or null. */
 export function herOf(ctx: Ctx): FoeHer | null {
   return registryOf(ctx).her;

@@ -4,7 +4,7 @@
 //
 //   leave-far   at the helm of her cog 200 columns from home, two cogs in her line: Escape, and over a minute she, her
 //               two and her first boat at home lie where they are; reopened from the save, the same
-//   moor-fleet  her cog off a dock of hers: "Moor" is offered; E: she comes alongside, clear of the planks, and is
+//   moor-fleet  her cog off a dock of hers: "Moor" is offered; E: she sails in alongside, clear of the planks, and is
 //               moored; her moored cog never moves, her unmoored one within reach joins her line
 import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -52,7 +52,7 @@ function open(scene: typeof leaveFar, saved?: { empire: unknown; voyage: unknown
       v.step(DT, WIND);
       const b = v.boat, ship = v.craft.ship ?? 'first';
       if (v.helm) tellHer(ctx!, { x: b.x, z: b.z, heading: b.heading, craft: { kind: v.craft.kind, ship: v.craft.ship } });
-      else if (Math.abs(b.speed) > 1e-3 || v.coming || v.mooring) f.lies(ship, b.x, b.z, b.heading);
+      else if (Math.abs(b.speed) > 1e-3 || v.coming) f.lies(ship, b.x, b.z, b.heading);
       play = Math.round((play + DT) * 1000) / 1000;
       e.tick(NOW + play * 1000, play);
     }
@@ -76,7 +76,7 @@ describe('Sea 35 scenes', () => {
     v.throttle = 1;
     run(4);
     v.takeHelm(false);
-    expect(v.mooring).toBeNull();
+    expect(v.sailingIn).toBe(false);
     expect(v.coming).toBe(false);
     run(6);
     const at = where(f);
@@ -109,16 +109,18 @@ describe('Sea 35 scenes', () => {
     expect(f.ships().find((s) => s.key === loose!.key)!.following).toBe(true);
     const d = v.dock();
     expect(d?.how).toBe('dock');
-    expect(v.moor()).not.toBeNull();
-    expect(v.helm).toBe(false);
+    const to = v.moor();
+    expect(to).not.toBeNull();
+    expect(v.helm).toBe(true);
     const [long, beam] = hullOf('cog');
-    for (let k = 0; k < 100 && (v.mooring || v.coming); k++) {
+    for (let k = 0; k < 150 && v.sailingIn; k++) {
       run(DT);
       expect(depthIn(v.solid, { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long, beam })).toBeLessThanOrEqual(SOLID_TOL + 1e-6);
     }
-    expect(Math.hypot(v.boat.x - d!.x, v.boat.z - d!.z)).toBeLessThan(0.5);
+    expect(Math.hypot(v.boat.x - to!.x, v.boat.z - to!.z)).toBeLessThan(1e-6);
     // (The shell ties her where she lies alongside: ./../start.ts.)
     f.tie(ship, v.boat.x, v.boat.z, v.boat.heading);
+    v.takeHelm(false);
     const tied = where(f)[`cog-${ship}`];
     expect(tied).not.toContain('sea');
     run(30);

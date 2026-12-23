@@ -14,7 +14,7 @@
 import { CELL_H, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { yardAt } from '@/empire/lights/home/ground';
-import { isWork, type WorkKind } from '@/empire/lights/home/works';
+import { isWork, topLevel, type WorkKind } from '@/empire/lights/home/works';
 import { RATE } from '@/empire/lights/home/tuning';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
@@ -49,12 +49,17 @@ export function makesHtml(m: { gold: number; blocks: number }): string {
   return s && `${m.blocks > 0 ? BLOCK : COIN}<span>${s}</span>`;
 }
 
+/** (Home 19) How tall each works laid whole stands, square by square along it (its hover and its glow). */
+const TALL: Readonly<Record<WorkKind, readonly number[]>> = { brickworks: [1.95, 0.92], factory: [1.8, 1.8, 0.6], sawpit: [1.05, 1.05], quarry: [0.5, 1.5] };
+
+/** The ground a kind is best on; a Factory has none better than another (Home 19). */
+const goodLine = (kind: WorkKind): string | null => (kind === 'factory' ? null : lines.line(`blockworks.good-${kind}`));
+
 const NO: Record<Exclude<NoWorks, 'rule'>, Parameters<typeof lines.line>[0]> = {
   flat: 'blockworks.no-flat',
   room: 'blockworks.no-room',
   woods: 'blockworks.no-woods',
   rock: 'blockworks.no-rock',
-  'rock-by': 'blockworks.no-rock-by',
 };
 /** Why a works does not go here, in the player's words; null: the game's own reason (`refusal`). */
 export const noWorksLine = (no: NoWorks | null): string | null => (no && no !== 'rule' ? lines.line(NO[no]) : null);
@@ -125,6 +130,17 @@ export function createWorksUi(o: {
       const s = shape.structures.get(y.structure);
       if (!s) continue;
       const list: Box3[] = [];
+      if (y.whole) {
+        // (Home 19: the furnace and its shed; the hall, and its low bay. 19b: the saw shed; the rail, and the cut face.)
+        const { x, z, yaw } = y.at, dx = Math.sin(yaw), dz = Math.cos(yaw);
+        for (const c of s.cells) {
+          const along = Math.round((keyX(c) + 0.5 - x) * dx + (keyZ(c) + 0.5 - z) * dz);
+          const tall = TALL[y.kind][along] ?? 0.92;
+          list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + tall, z1: keyZ(c) + 1 });
+        }
+        boxes.set(y.key, list);
+        continue;
+      }
       const top = Math.max(...s.cells.map((c) => keyY(c)));
       for (const c of s.cells) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: (keyY(c) + 1) * CELL_H + (keyY(c) === top ? 0.6 : 0), z1: keyZ(c) + 1 });
       const yard = yardAt(shape, s, y.cell);
@@ -194,7 +210,7 @@ export function createWorksUi(o: {
     const m = e.paysNext(item, at, good);
     let html = makesHtml(m);
     if (!html) return '';
-    if (good && isWork(item)) html += `<i>${lines.line(`blockworks.good-${item as WorkKind}`)}</i>`;
+    if (good && isWork(item) && goodLine(item)) html += `<i>${goodLine(item)}</i>`;
     if (m.share < 1 && at) html += `<i>${lines.line('blockworks.already', { n: hereAlready(item, at) })}</i>`;
     return html;
   };
@@ -236,13 +252,13 @@ export function createWorksUi(o: {
     const k = `${key}|${w.level}|${w.blocks}|${w.good}|${p.share}|${next?.gold}|${next?.blocks}|${next?.makes}|${short ? short.gold > 0 : ''}|${short ? short.blocks > 0 : ''}`;
     if (k === drawn) return;
     drawn = k;
-    title.replaceChildren(el('span', { class: 'lc-works-pic', html: icon(kind), attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('blockworks.level', { name: trayItem(kind, true).label, n: w.level }) }));
+    title.replaceChildren(el('span', { class: 'lc-works-pic', html: icon(kind), attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('blockworks.level', { name: trayItem(kind, true).label, n: w.level, of: topLevel(kind) }) }));
     const rows: HTMLElement[] = [
       el('p', { class: 'lc-works-makes', html: makesHtml({ gold: 0, blocks: w.blocks }) }),
-      el('div', { class: 'lc-works-pips', attrs: { 'aria-hidden': 'true' } }, [1, 2, 3].map((n) => el('i', { class: n <= w.level ? 'lc-pip-on' : '' }))),
+      el('div', { class: 'lc-works-pips', attrs: { 'aria-hidden': 'true' } }, Array.from({ length: topLevel(kind) }, (_, i) => i + 1).map((n) => el('i', { class: n <= w.level ? 'lc-pip-on' : '' }))),
     ];
-    const why = w.good ? lines.line(`blockworks.good-${kind}`) : lines.line(`blockworks.more-${kind}`);
-    rows.push(el('p', { class: `lc-works-ground${w.good ? ' lc-works-good' : ''}`, text: why }));
+    const why = kind === 'factory' ? null : w.good ? goodLine(kind) : lines.line(`blockworks.more-${kind}`);
+    if (why) rows.push(el('p', { class: `lc-works-ground${w.good ? ' lc-works-good' : ''}`, text: why }));
     if ((p.share ?? 1) < 1) rows.push(el('p', { class: 'lc-works-ground', text: lines.line(`blockworks.fewer-${kind}`) }));
     if (next) {
       const lacks = short!.gold > 0 || short!.blocks > 0;
@@ -332,7 +348,7 @@ export function createWorksUi(o: {
       const p = [...e.producers()].reverse().find((q) => q.kind === item && Math.abs(keyX(q.at) - keyX(cell)) <= 2 && Math.abs(keyZ(q.at) - keyZ(cell)) <= 2);
       const html = makesHtml(p?.work ? { gold: 0, blocks: p.work.blocks } : p ? { gold: p.rate, blocks: 0 } : { gold: 0, blocks: 0 }) || '';
       if (!html) return;
-      put(said, html + (good && isWork(item) ? `<i>${lines.line(`blockworks.good-${item}`)}</i>` : ''), false);
+      put(said, html + (good && isWork(item) && goodLine(item) ? `<i>${goodLine(item)}</i>` : ''), false);
       saidAt = { p: [keyX(cell) + 0.5, (keyY(cell) + 1) * CELL_H + 0.7, keyZ(cell) + 0.5], until: performance.now() + 2600 };
     },
     at(x, y) {

@@ -23,6 +23,7 @@
 //     above the mist (./horizon.ts): the glow of home's fire and of every lit light within far sight. (The
 //     lighthouses themselves stand over it as they are: ../lighthouses/towers.show.ts, render/mist.ts.)
 
+import { bigShipsOf, tellHers } from '@/life/ships/news';
 import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
@@ -32,7 +33,8 @@ import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
-import { momentOf } from '@/life/lights/sound/hooks';
+import { momentOf, soundAt } from '@/life/lights/sound/hooks';
+import { joltShip } from '@/life/lights/fighting/blast/hit';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -85,6 +87,7 @@ import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
+import harpooners from '../fighting/harpooners/harpooners.rules';
 import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
 import shopRules from './shop/shop.rules';
 import { lampShare, turnShare } from '@/empire/lights/sea/gear';
@@ -223,6 +226,7 @@ export function startSea(host: SeaHost): Sea {
   // helm meets as a shore. A prize is the size it says (its foe's last size, then the duel's hull if it says none);
   // the trader's cog lies the way the towns draw it (Sea 18).
   const foeSize = new Map<string, { long?: number; beam?: number; r: number }>();
+  let afloatNow: ReturnType<typeof createVoyage> | null = null;
   const hullsAfloat = (): Afloat[] => {
     const out: Afloat[] = [];
     const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
@@ -241,13 +245,30 @@ export function startSea(host: SeaHost): Sea {
       const [long, beam] = craftHull(s.kind);
       out.push({ what: `ship:${s.id}`, x: s.x, z: s.z, heading: (s.yaw * 180) / Math.PI - 180, long, beam });
     }
+    // (Sea 37) Her first boat while she sails another ship: where she lies, or sails in the line.
+    if (afloatNow?.repaired && !afloatNow.launching && afloatNow.craft.ship !== null) {
+      const rec = contentOf(empire, fleetRules)?.ships().find((s) => s.ship === 'first');
+      const at = rec?.out ? rec : afloatNow.first;
+      if (rec && Number.isFinite(at.x)) out.push({ what: 'first', x: at.x, z: at.z, heading: at.heading, long: craftHull('first')[0], beam: craftHull('first')[1] });
+    }
     const tb = townsLife(view.stage)?.boat;
     if (tb) {
       const [long, beam] = craftHull('cog');
       out.push({ what: 'trader', x: tb.x, z: tb.z, heading: tb.heading, long, beam });
     }
+    // (Sea 37) The ships that call at the town's quays, those passing far out, and the barges.
+    bigShipsOf(view.stage).forEach((s, i) => {
+      const mid = (s.stern + s.bow) / 2;
+      out.push({ what: `caller:${i}`, x: s.x + Math.sin(s.yaw) * mid, z: s.z + Math.cos(s.yaw) * mid, heading: (s.yaw * 180) / Math.PI - 180, long: s.bow - s.stern, beam: 2 * s.halfBeam });
+    });
     return out;
   };
+  // (Sea 37) And they keep off hers: small boats stand aside, callers slow, and none comes in to a berth she lies at.
+  tellHers(view.stage, () =>
+    (afloatNow?.afloat() ?? hullsAfloat())
+      .filter((h) => !h.what.startsWith('caller:'))
+      .map((h) => ({ x: h.x, z: h.z, yaw: (h.heading * Math.PI) / 180 + Math.PI, stern: -h.long / 2, bow: h.long / 2, halfBeam: h.beam / 2, speed: 0 })),
+  );
   // (Sea 16) The wreck as it is drawn: the beach's pose, floated round to her berth once her pier stands. The
   // voyage floats the mended boat from where it is told the wreck lay: that is moved to her berth with it.
   const lies: WreckPose | null = host.wreck ? { ...host.wreck } : null;
@@ -273,17 +294,18 @@ export function startSea(host: SeaHost): Sea {
       if (!f || (c === true && !f.ships().some((s) => s.ship === 'first' && s.out))) return null;
       return f.where(ship);
     },
+    // (Fighting 27) On the Harpooners' rope, or their hooks in her, she cannot moor.
+    gripped: () => contentOf(empire, harpooners)?.holdsHer ?? false,
   });
+  afloatNow = voyage;
   // (Sea 35) An older save whose first boat was left lying far from home (the voyage's craft, never at her berth): her
   // fleet has her there too, unmoored, so she is drawn there whichever ship is at the helm. Never lost, never moved.
   {
     const f = contentOf(empire, fleetRules), b = voyage.first;
     if (f && voyage.repaired && voyage.craft.kind === 'first' && !f.ships().some((s) => s.ship === 'first' && s.out) && Math.hypot(b.x - voyage.berth.x, b.z - voyage.berth.z) > BERTH_REACH) f.lay('first', b.x, b.z, b.heading);
   }
-  /** (Sea 35) The ship she asked to moor (E "Moor"), until she lies alongside: then her fleet ties her there. */
-  let moorAsk: 'first' | number | null = null;
-  /** (Sea 35) Moored at the helm: the helm is left on the next frame. */
-  let leaveSoon = false;
+  /** (Sea 37) The helm was held on the last frame: let go, her fleet has her from the very next. */
+  let wasHelm = false;
   const craftShip = (): 'first' | number | null => (voyage.craft.kind === 'dinghy' ? null : (voyage.craft.ship ?? 'first'));
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
@@ -568,15 +590,10 @@ export function startSea(host: SeaHost): Sea {
       told = true;
       sayLack(line);
     },
-    // (Sea 35) Mooring: E at a dock of hers lets go of the helm, and she comes alongside it and is tied there.
+    // (Sea 37) Mooring: E at a dock of hers, and she sails in to it, the view still behind her, and is tied there.
     dock: () => (voyage.helm && craftShip() !== null ? voyage.dock() : null),
     moor: () => {
-      const ship = craftShip();
-      if (ship === null || !voyage.moor()) return false;
-      moorAsk = ship;
-      // (Left on the sea's next frame: E is done inside the helm's own step, which must finish first.)
-      leaveSoon = true;
-      return true;
+      return craftShip() !== null && voyage.moor() !== null;
     },
   };
   /** (Platform 13) What is lacking, said as it is tried: a passing line (at the helm above the keys line, else the toast). */
@@ -1462,7 +1479,24 @@ export function startSea(host: SeaHost): Sea {
   let since = 0;
   let wildClock = 0;
   let seaAtHer: SeaAtHer = { rough: 0, pull: 0 };
-  const offMoored = voyage.on('moored', () => keepNow());
+  const offMoored = voyage.on('moored', () => {
+    const ship = craftShip();
+    // (Sea 37) Alongside, her ropes over: tied exactly where she lies, and the view eases out to the town.
+    if (voyage.helm && ship !== null) {
+      const b = voyage.boat;
+      contentOf(empire, fleetRules)?.tie(ship, b.x, b.z, b.heading);
+      if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+      else voyage.takeHelm(false);
+      wasHelm = false;
+    }
+    keepNow();
+  });
+  // Her side on the pier: a soft knock, and the ropes.
+  const offTouch = voyage.on('alongside', (p) => {
+    soundAt(view.stage, 'hit-wood', { x: p.x, z: p.z }, { gain: 0.22, rate: 0.7 });
+    soundAt(view.stage, 'rope', { x: p.x, z: p.z }, { gain: 0.8, wait: 0.15 });
+    joltShip(view.stage, p.x, p.z, 0.35);
+  });
   const offJob = host.jobs.frame.onChange((a) => {
     if (a === null) keepNow();
     // (Sea 26) A job's passing lines go with it: left, the builder's view has its toast (one said at the helm stood
@@ -1513,7 +1547,7 @@ export function startSea(host: SeaHost): Sea {
       const met = contentOf(empire, deck);
       if (met) {
         const berth = voyage.berth;
-        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && !voyage.mooring && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z), hulls: () => voyage.afloat() });
+        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z), hulls: () => voyage.afloat() });
         // (In place: the voyage reads its own array.)
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
@@ -1523,26 +1557,14 @@ export function startSea(host: SeaHost): Sea {
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
-      if (leaveSoon) {
-        leaveSoon = false;
-        if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
-      }
       voyage.step(dt, wind);
-      // (Sea 35) Let go of the helm, she glides to a stop (or comes alongside to moor): her fleet's record follows her,
-      // so she is drawn where she lies and is taken there again. Alongside, the ship she asked to moor is tied there.
+      // (Sea 35) Let go of the helm, she glides to a stop: her fleet's record follows her, so she is drawn where she
+      // lies and is taken there again.
       const fl = contentOf(empire, fleetRules), ship = craftShip();
-      if (fl && ship !== null && !voyage.helm && (Math.abs(b.speed) > 1e-3 || voyage.coming || voyage.mooring)) fl.lies(ship, b.x, b.z, b.heading);
-      if (fl && moorAsk !== null) {
-        if (ship === moorAsk && voyage.helm) moorAsk = null;
-        else if (ship !== moorAsk || (!voyage.coming && !voyage.mooring)) {
-          const p = ship === moorAsk ? b : fl.where(moorAsk);
-          if (p) fl.tie(moorAsk, p.x, p.z, p.heading);
-          moorAsk = null;
-          keepNow();
-        }
-      }
+      if (fl && ship !== null && !voyage.helm && (wasHelm || Math.abs(b.speed) > 1e-3 || voyage.coming)) fl.lies(ship, b.x, b.z, b.heading);
+      wasHelm = voyage.helm;
       const set = met?.effect.set, swing = met?.effect.turn ?? 0;
-      if (set && (set.x !== 0 || set.z !== 0 || swing !== 0) && voyage.helm && !voyage.course && !voyage.mooring) {
+      if (set && (set.x !== 0 || set.z !== 0 || swing !== 0) && voyage.helm && !voyage.course && !voyage.sailingIn) {
         const nx = b.x + set.x * dt, nz = b.z + set.z * dt;
         // (Sea 14: the set carries her no deeper into another hull than she lies.)
         const [hl, hb] = craftHull(voyage.craft.kind);
@@ -1624,7 +1646,7 @@ export function startSea(host: SeaHost): Sea {
       place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked === 'mend', 100, 16);
       show.lit = empire.boat.repaired;
       const top = drawnBoat(view.stage);
-      const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.launching && repairing(view.stage) === null;
+      const lying = voyage.repaired && !voyage.helm && !voyage.launching && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
       // (Sea 16i) The pier's tags each stand just over their own column on a short stalk, stepped aside along the
       // pier when a ship, another bubble or another tag is there (tag-spots.ts).
@@ -1710,8 +1732,10 @@ export function startSea(host: SeaHost): Sea {
       // At the helm: the one ring and the one word, as the helm's eye sees them. (Fighting 10b: never on a foe for
       // the gun; it is aimed by the circle at the view's middle and fired by a click, and E fires no gun.)
       const helming = host.jobs.frame.active === 'helm' && !!helmEye;
-      const got = helming ? offered(acts, actWorld) : null;
-      offers = (got?.offers ?? []).filter((o) => o.act.name !== 'gun');
+      // (Sea 37) Asked while her helm is held (the acts tell the rules where she is: once let go, never again, or she
+      // was untied as she was moored); sailing in to moor, nothing else is offered.
+      const got = helming && voyage.helm ? offered(acts, actWorld) : null;
+      offers = voyage.sailingIn ? [] : (got?.offers ?? []).filter((o) => o.act.name !== 'gun');
       if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
       const cur = ringedNow();
       // In a fight the view opens to take in the foe that wears the ring, and her (./fight-view.ts): laid over
@@ -1907,6 +1931,8 @@ export function startSea(host: SeaHost): Sea {
       setLampReach(null);
       offLit();
       offMoored();
+      offTouch();
+      tellHers(view.stage, null);
       offJob();
       if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       useSea(view.stage, null);

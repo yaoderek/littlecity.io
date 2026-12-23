@@ -47,7 +47,7 @@
 // not saved.
 
 import { rand } from '@/core/rand';
-import { atHelmOf, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
@@ -274,7 +274,8 @@ export interface Fleet {
   loose(ship: FleetShip): boolean;
   /**
    * (Sea 35) The ship the sea last had in hand lies at (x, z, heading) now (gliding to a stop after the helm is left,
-   * or coming alongside to moor): her record follows. Nothing if she has no record (at home) or is at a helm.
+   * or coming into her berth): nobody is at her helm any more, and her record follows. Nothing if she has no record (at
+   * home).
    */
   lies(ship: FleetShip, x: number, z: number, heading: number): void;
   /** (Sea 35) Where a ship lies now (her record; at home, where she is drawn, else her mooring), or null. */
@@ -1139,6 +1140,8 @@ export default defineRules<FleetBag, Fleet>({
       tie(ship, x, z, heading, pier) {
         const key = keyOf(ship);
         if (!key || !fin(x, z, heading)) return false;
+        // (Sea 37) Her helm is let go as she is tied: not unmoored again by a word of her that is a moment old.
+        if (key === helmKey()) letHerGo(ctx);
         const p = pier && fin(pier.x, pier.z) ? { x: pier.x, z: pier.z } : pierNear(x, z, FLEET.mooring);
         bag.out[key] = { x, z, heading, order: null, moored: true, ...(p ? { pier: { x: p.x, z: p.z } } : {}) };
         joined.delete(key);
@@ -1160,8 +1163,12 @@ export default defineRules<FleetBag, Fleet>({
       },
       lies(ship, x, z, heading) {
         const key = keyOf(ship);
-        const o = key ? bag.out[key] : undefined;
-        if (!key || !o || key === helmKey() || !fin(x, z, heading)) return;
+        if (!key || !fin(x, z, heading)) return;
+        // (Sea 37) The voyage has let her go: her record is hers at once, not when the last word of her at the helm is
+        // stale (she was drawn standing still till then, and then jumped to where she had got to).
+        if (key === helmKey()) letHerGo(ctx);
+        const o = bag.out[key];
+        if (!o) return;
         [o.x, o.z, o.heading] = [x, z, heading];
       },
       where(ship) {

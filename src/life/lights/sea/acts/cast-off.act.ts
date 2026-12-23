@@ -1,5 +1,5 @@
-// (Sea 35) At the helm beside a moored ship of hers (at home, or at another pier of hers), the word over her is "Cast
-// off": E unmoors her where she lies (her fleet's `loose`, src/life/lights/fighting/fleet/fleet.rules.ts), and, within
+// (Sea 35) At the helm beside a moored ship of hers (at home, or at another pier of hers), the word over her is "Join
+// fleet": E unmoors her where she lies (her fleet's `loose`, src/life/lights/fighting/fleet/fleet.rules.ts), and, within
 // FLEET.join of the ship at the helm, she comes to her and sails with her fleet. (Taking her helm unmoors her too.)
 
 import { contentOf } from '@/empire/lights/shared/content';
@@ -9,7 +9,7 @@ import lines from '../moor/moor.lines';
 import { defineAct, type ActTarget } from './act';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 
-/** Columns from her (bow, middle or stern) to a moored ship's middle within which "Cast off" is offered. */
+/** Columns from her (bow, middle or stern) to a moored ship's middle within which "Join fleet" is offered. */
 export const CAST_REACH = 9;
 
 export default defineAct({

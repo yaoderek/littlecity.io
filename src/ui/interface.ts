@@ -13,7 +13,8 @@
 
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
-import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SEA_Y, type CellKey } from '@/core/grid';
+import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SEA_Y, type CellKey, type Dir4 } from '@/core/grid';
+import { turnsWhole } from '@/core/whole';
 import type { Vec3 } from '@/core/mat4';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -360,7 +361,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const canvas = view.canvas;
   installTheme();
   // The core names a piece by its kind ('windmill'); the player knows it by its name on the tray ('Mill').
-  setKindNames((kind) => ((allPieceIds(true) as string[]).includes(kind) ? trayItem(kind as ItemId).label : kind));
+  setKindNames((kind) => ((allPieceIds(true) as string[]).includes(kind) || isWorkItem(kind as ItemId) ? trayItem(kind as ItemId).label : kind));
 
   // ── the pieces of the interface ────────────────────────────────────────
   const root = el('div', { class: 'lc-ui', attrs: { 'data-ui': 'root' } });
@@ -1184,17 +1185,24 @@ export function createInterface(host: InterfaceHost): Interface {
   // (Home 18) Empire's block works, laid whole (./lights/works/stamp.ts): worked out again only for another square or world.
   let stampKey = '';
   let stampWas: Stamp | null = null;
+  /** (Home 19) The way she has turned a Brickworks or a Factory (R); none: it stands whichever way there is room. */
+  const turned = new Map<ItemId, Dir4>();
+  /** Turns the works in hand a quarter; false: nothing in hand that turns. */
+  const turnWorks = (): boolean => {
+    const item = tray.state.item;
+    if (tray.state.idle || !turnsWhole(item)) return false;
+    turned.set(item, (((turned.get(item) ?? stampWas?.turn ?? 1) + 1) & 3) as Dir4);
+    ghostPace.want();
+    return true;
+  };
   /** The works the last click laid. */
   let laidWorks: Stamp | null = null;
   const stampAt = (item: WorkItemId, seen: { pick: Pick; ctx: ActionContext }): Stamp | null => {
     if (!kit) return null;
-    const key = `${worldVersion}|${item}|${seen.pick.target}`;
+    const key = `${worldVersion}|${item}|${seen.pick.target}|${turned.get(item) ?? ''}`;
     if (key !== stampKey) {
       stampKey = key;
-      stampWas = kit.stampWorks(item, seen.pick.target, game.world, game.terrain, game.shape.facts, (after, house) => {
-        const plan = handGame.preview(after), id = plan.structureAt.get(house);
-        return id !== undefined && plan.roles.get(id)?.role === item;
-      });
+      stampWas = kit.stampWorks(item, seen.pick.target, game.world, game.terrain, game.shape.facts, turned.get(item) ?? null, (c) => lightsUi?.kept?.(c) ?? false);
     }
     return stampWas;
   };
@@ -1275,6 +1283,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const heldLength = (): number | null =>
     tray.state.idle || growthOf(tray.state.item) === null ? null : (lengths.get(lengthKey(tray.state.item)) ?? lightsUi?.startLength?.(tray.state.item) ?? 1);
   const showStepper = (): void => {
+    turner?.toggleAttribute('hidden', tray.state.idle || !turnsWhole(tray.state.item));
     stepper.show(heldLength(), maxLengthOf(tray.state.item), isLandTool(tray.state.item) ? 'Brush' : !tray.state.idle && growthOf(tray.state.item) === 'area' ? 'Size' : 'Length');
     // Empire: the wheel only zooms (./nav.ts), so the stepper says what sets the size there.
     if (nav) stepper.el.title = t('Shift + scroll, [ and ], or − and +');
@@ -1282,6 +1291,14 @@ export function createInterface(host: InterfaceHost): Interface {
   const stepper = createStepper((by) => changeLength(by));
   tray.el.append(stepper.el);
   tray.avoid(stepper.el);
+  // (Home 19) Beside the bar while a Brickworks or a Factory is in hand, in the stepper's place: turns it, as R does.
+  const turner = lightsUi ? el('div', { class: 'lc-card lc-stepper lc-turner', attrs: { 'data-ui': 'turn', hidden: '' } }, [
+    iconButton('turn', t('Turn (R)'), { class: 'lc-step', attrs: { 'data-ui': 'turn-works' }, on: { click: () => void turnWorks() } }),
+  ]) : null;
+  if (turner) {
+    tray.el.append(turner);
+    tray.avoid(turner);
+  }
   const scrollSteps = createScrollSteps();
   /** True while a run is being placed: the ghost waits until it is all down. */
   let placingRun = false;
@@ -1882,6 +1899,8 @@ export function createInterface(host: InterfaceHost): Interface {
       return;
     }
     if (e.altKey) return;
+    // (Home 19) R turns the Brickworks or the Factory in hand.
+    if (key === 'r' && !e.repeat && turnWorks()) return;
     if (/^[0-9]$/.test(e.key)) tray.pickNumber(Number(e.key));
   };
   window.addEventListener('keydown', onKey);

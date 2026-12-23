@@ -282,6 +282,8 @@ export interface Harpooners {
   /** Gold of hers they still have. */
   readonly hold: number;
   readonly captives: readonly Readonly<Captive>[];
+  /** Her ship at the helm is on their rope, or their hooks are over her rail. */
+  readonly holdsHer: boolean;
   /** The pirates lying by her ships at their lairs till she comes (one woken is the hunt's). */
   guards(): { x: number; z: number; heading: number; kind: PirateKind; ship: number }[];
   readonly told: readonly HarpoonersTold[];
@@ -1392,6 +1394,10 @@ export default defineRules<Bag, Harpooners>({
       },
       get captives() {
         return bag.prizes;
+      },
+      get holdsHer() {
+        const m = now ? herMark() : undefined;
+        return !!m && !!heldBy(m.key);
       },
       guards: () => bag.prizes.filter((c) => !c.free && !now?.pirates.some((p) => p.tow?.ship === c.ship)).map((c) => ({ ...guardOf(c), kind: keeperOf(c), ship: c.ship })),
       get told() {

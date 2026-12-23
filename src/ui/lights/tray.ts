@@ -61,8 +61,6 @@ export interface LightsTray extends TrayOptions {
   debug(): { blocks: string; prices: Record<string, string>; tag: boolean };
 }
 
-/** (Home 18) The Blocks a works takes, laid whole: its house, and a brickworks' kiln. */
-export const WORK_BLOCKS = { sawpit: 1, quarry: 1, brickworks: 2 } as const;
 
 /** (Slice 04c) The block kinds' rules (none in a fake's empire: every kind shows, as before). */
 const kindsOf = (e: Empire): BlockKinds | null => {
@@ -192,17 +190,6 @@ export function createLightsTray(
       pill.dataset.in = 'gold';
       button.classList.add('lc-priced');
       button.classList.toggle('lc-price-short', empire().gold < dockGold);
-      return;
-    }
-    // (Home 18) A works' tile: what its Blocks cost, laid whole (./works/stamp.ts).
-    if (isWorkItem(id)) {
-      const n = WORK_BLOCKS[id];
-      if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
-      const html = `${BLOCK}<span>${n}</span>`;
-      if (pill.innerHTML !== html) pill.innerHTML = html;
-      pill.dataset.in = 'blocks';
-      button.classList.add('lc-priced');
-      button.classList.toggle('lc-price-short', empire().blocks < n);
       return;
     }
     if (offer === null) {

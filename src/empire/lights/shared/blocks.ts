@@ -12,10 +12,12 @@
 //   - fence and wall squares (cell pieces and edge pieces) cost one block per three, rounded up;
 //   - ground and greenery (Path, Plaza, Garden, Field) are free;
 //   - a special piece (Stall, Fountain, Windmill, Lighthouse, Cannon, Flag) costs one held special; a
+//     (Home 19: a works laid whole, bought with gold, counts by its first square: @/core/whole.) A
 //     Lighthouse or Windmill piece stacked on its own kind is a storey of it and costs a block instead.
 
 import { below, type CellKey, type EdgeKey } from '@/core/grid';
 import type { Kind, PlacedKind } from '@/core/kinds';
+import { isWhole, wholeFirst } from '@/core/whole';
 import type { Block, Edit, World } from '@/core/world';
 import type { SpecialPiece } from '../../lights-api';
 import { FENCE_SQUARES_PER_BLOCK } from '../tuning';
@@ -29,6 +31,10 @@ const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
   lighthouse: 'lighthouse',
   cannon: 'cannon',
   monument: 'monument',
+  brickworks: 'brickworks',
+  factory: 'factory',
+  sawpit: 'sawpit',
+  quarry: 'quarry',
 };
 /** Specials whose pieces stack into one building (a storey on its own kind costs a block). */
 const STACKED = new Set<PlacedKind>(['lighthouse', 'windmill']);
@@ -44,12 +50,13 @@ export interface Cost {
 }
 const FREE: Cost = { blocks: 0, squares: 0, special: null };
 
-/** The cost of a block of `kind` at `cell`, with `under` the block below it (if any). */
-export function blockCost(kind: PlacedKind, under: Block | undefined): Cost {
+/** The cost of a block of `kind` at `cell`, with `under` the block below it (if any); `part`: its colour, which square of a building laid whole it is. */
+export function blockCost(kind: PlacedKind, under: Block | undefined, part: number | 'auto' = 0): Cost {
   if (STRUCTURAL.has(kind)) return { blocks: 1, squares: 0, special: null };
   if (kind === 'fence' || kind === 'wall') return { blocks: 0, squares: 1, special: null };
   const sp = specialOfKind(kind);
   if (sp) {
+    if (isWhole(kind) && part !== 0) return FREE;
     if (STACKED.has(kind) && under?.kind === kind) return { blocks: 1, squares: 0, special: null };
     return { blocks: 0, squares: 0, special: sp };
   }
@@ -74,11 +81,14 @@ export function spentIn(world: World, mine: Mine, naturalEdges: ReadonlySet<Edge
   // (Platform 18) forEach: a for-of made a pair for every piece of the whole world, on every look.
   world.blocks.forEach((b, cell) => {
     if (isWorlds(b.seq, mine)) return;
-    const c = blockCost(b.kind, world.blocks.get(below(cell)));
+    const c = blockCost(b.kind, world.blocks.get(below(cell)), b.color);
     out.blocks += c.blocks;
     out.squares += c.squares;
     if (c.special) out.specials[c.special] = (out.specials[c.special] ?? 0) + 1;
-    if (b.ruin) out.ruins.set(cell, c);
+    if (!b.ruin) return;
+    // (A building laid whole with any square of it broken is a ruin: counted once, at its first square.)
+    if (isWhole(b.kind)) out.ruins.set(wholeFirst(b.kind, cell, b.color, b.rot), { ...FREE, special: b.kind });
+    else out.ruins.set(cell, c);
   });
   for (const e of world.edges.keys()) if (!naturalEdges.has(e)) out.squares++;
   return out;
@@ -91,7 +101,7 @@ export const edgesOf = (world: World): EdgeKey[] => [...world.edges.keys()].sort
 export function editCost(world: World | null, e: Edit): Cost {
   switch (e.type) {
     case 'placeBlock':
-      return blockCost(e.kind, world?.blocks.get(below(e.cell)));
+      return blockCost(e.kind, world?.blocks.get(below(e.cell)), e.color);
     case 'placeEdge':
       return world?.edges.has(e.edge) ? FREE : { blocks: 0, squares: 1, special: null };
     case 'setKind': {

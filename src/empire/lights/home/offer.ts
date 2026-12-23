@@ -4,9 +4,10 @@
 //   Orchard                                  once `people`, or once a Stall stands (it is what the Stall sells)
 //   Wheat field, Windmill, Bakery            (Slice 04e) also once an Orchard stands: the bread chain is the next
 //                                            thing for her stall to sell (src/life/lights/home/bread/)
-//   Sawpit, Wheat field, Windmill, Bakery,
+//   Sawpit, Quarry, Wheat field, Windmill, Bakery,
 //   Fisher's pier, Inn                       once `buying`
 //   Brickworks                               (Home 18) once a Sawpit or a quarry stands
+//   Factory                                  (Home 19) once a Brickworks stands
 //   then three at a time (LATER), from LATER_FROM people: the next three once two of the last three are built.
 //
 // Anything already built (or bought, or held) stays offered: an old save never loses what it had. (Slice 03b:
@@ -27,6 +28,7 @@ export interface OfferFacts {
 const FIRST: Readonly<Record<string, Idea>> = {
   orchard: 'people',
   sawpit: 'buying',
+  quarry: 'buying',
   'wheat-field': 'buying',
   windmill: 'buying',
   bakery: 'buying',
@@ -49,6 +51,7 @@ export function offered(thing: string, f: OfferFacts): boolean | undefined {
   if (thing === 'stall') return true;
   if (thing === 'orchard' && f.built.has('stall')) return true;
   if (thing === 'brickworks') return f.built.has(thing) || f.built.has('sawpit') || f.built.has('quarry');
+  if (thing === 'factory') return f.built.has(thing) || f.built.has('brickworks');
   if (BREAD.has(thing) && f.built.has('orchard')) return true;
   const first = FIRST[thing];
   const group = LATER.findIndex((g) => g.includes(thing));

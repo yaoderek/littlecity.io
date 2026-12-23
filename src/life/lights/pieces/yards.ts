@@ -3,7 +3,9 @@
 // plank or a stone each time the rules say a block was cut there and goes down as the player spends blocks.
 // Drawn by ./yards.system.ts.
 
-import { CELL_H, DIR4, keyX, keyY, keyZ, neighbor, type CellKey } from '@/core/grid';
+import { CELL_H, DIR4, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
+import { isWhole, wholeFirst } from '@/core/whole';
+import { wholeFrame } from '@/parts/lights/whole-works';
 import { keptBy, shapeParts } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 
@@ -18,7 +20,9 @@ export interface YardFrame {
 export interface YardPlace {
   /** The producer's key, as the rules make it: `kind@anchor` (the anchor the house's smallest cell). */
   key: string;
-  kind: 'sawpit' | 'quarry' | 'brickworks';
+  kind: 'sawpit' | 'quarry' | 'brickworks' | 'factory';
+  /** (Home 19) Laid whole: `at` is its first square, +Z the way it runs (@/parts/lights/whole-works.ts). */
+  whole?: true;
   structure: StructureId;
   /** The saw shed's square (a sawpit) or the rail's (a quarry), +Z along the yard (to the face, for a quarry). */
   at: YardFrame;
@@ -80,7 +84,17 @@ const yardsIn = keptBy((shape: ShapePlan): readonly YardPlace[] => {
     const y = out.get(id);
     if (y) y.face = f;
   }
-  const saws = [...out.values()].filter((y) => y.kind === 'sawpit');
+  // (Home 19) Those laid whole, by their role: they have no yard and no socket.
+  for (const s of shape.structures.values()) {
+    const kind = s.kind;
+    if (!isWhole(kind) || shape.roles.get(s.id)?.role !== kind) continue;
+    const anchor = Math.min(...s.cells) as CellKey, b = shape.world.blocks.get(anchor);
+    if (!b) continue;
+    const at = wholeFrame(wholeFirst(kind, anchor, b.color, b.rot as Dir4), b.rot as Dir4);
+    // (A Quarry's second square is the one under the rock.)
+    out.set(s.id, { key: `${kind}@${anchor}`, kind, whole: true, structure: s.id, at, cell: anchor, wood: [], ...(kind === 'quarry' ? { face: { ...onMap(at, 0, 0, 1), yaw: at.yaw } } : {}) });
+  }
+  const saws = [...out.values()].filter((y) => y.kind === 'sawpit' && !y.whole);
   if (saws.length) {
     for (const t of shape.structures.values()) {
       if (t.kind !== 'tree' || t.cells.length === 0) continue;

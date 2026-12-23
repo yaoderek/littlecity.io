@@ -301,7 +301,12 @@ export default defineSystem<State>({
     if (st.hooked !== f) {
       st.hooked = f;
       f.drawn((ship: FleetShip) => {
-        const d = ship === 'first' ? null : fleetOf(st.stage).find((x) => x.id === ship);
+        // (Sea 37: the first boat too, at her berth: she cast off from a spot round the pier, a jump.)
+        if (ship === 'first') {
+          const v = seaOf(st.stage)?.voyage;
+          return v?.repaired ? { x: v.first.x, z: v.first.z, heading: v.first.heading } : null;
+        }
+        const d = fleetOf(st.stage).find((x) => x.id === ship);
         return d ? { x: d.x, z: d.z, heading: headingOfYaw(d.yaw) } : null;
       });
     }
@@ -311,13 +316,14 @@ export default defineSystem<State>({
     const going = contentOf(empire, duel);
     for (const s of st.ships) {
       // (Lighthouses 08b) The ship she has at the helm is where her voyage has her (the first boat is not drawn).
-      if (yardShip(s) && s.helm && show.voyage.helm && show.voyage.craft.ship === s.ship) {
+      if (yardShip(s) && show.voyage.helm && show.voyage.craft.ship === s.ship) {
         const helm = show.voyage.boat;
         seen.add(s.ship);
-        st.poses.set(s.ship, { x: helm.x, z: helm.z, heading: helm.heading, speed: helm.speed, throttle: helm.throttle, sink: 0, list: 0 });
+        st.poses.set(s.ship, { x: helm.x, z: helm.z, heading: helm.heading, speed: helm.speed, throttle: helm.throttle, sink: 0, list: 0, furl: show.voyage.sailingIn });
         continue;
       }
-      if (!yardShip(s) || s.helm || !s.out || !Number.isFinite(s.x)) continue;
+      // (Sea 37: the rules may think her at the helm half a second more: drawn where they have her, never let go of.)
+      if (!yardShip(s) || !s.out || !Number.isFinite(s.x)) continue;
       seen.add(s.ship);
       const was = st.poses.get(s.ship);
       const speed = was && dt > 0 ? Math.hypot(s.x - was.x, s.z - was.z) / dt : 0;
