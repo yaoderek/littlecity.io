@@ -2684,9 +2684,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (charting && mapSw.on) {
       if (arriving) {
         const k = chunkKey(arriving.chunk);
-        if (stepArrival(next, streamShare.budget(performance.now()))) followChunks([k]);
+        if (stepArrival(next, streamShare.budget(performance.now()))) toFollow.add(k);
       }
       stepTiles();
+      followNext();
       return;
     }
     // (Coming down from the map the view eases back to the ground it left: the stream goes there, not along the way.)
@@ -2750,23 +2751,39 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     stepTiles();
     if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
-    followChunks(changed);
+    for (const k of changed) toFollow.add(k);
+    followNext();
   };
   /** What stands in the chunks that changed follows them. */
-  const followChunks = (changed: readonly string[]): void => {
-    if (changed.length > 0 && dressing) {
-      // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
-      // items (worked out again from scratch, every socket life asks for costs a long frame).
-      if (changed.length > 8 || !layout) {
-        rebuildLayout();
-        syncDressing(dressing, true);
-      } else {
-        for (const k of changed) {
-          const only = itemsIn(k);
-          if (!only) continue;
-          layout.forget(only.sockets, [...only.props, ...only.actors].map((it) => it.id));
-          syncDressing(dressing, true, only);
-        }
+  const followChunks = (changed: Iterable<string>): void => {
+    if (!dressing) return;
+    // Only what stands in the chunks that changed follows them: the layout forgets just their sockets and
+    // items (worked out again from scratch, every socket life asks for costs a long frame).
+    for (const k of changed) {
+      toFollow.delete(k);
+      const only = itemsIn(k);
+      if (!only) continue;
+      getLayout()?.forget(only.sockets, [...only.props, ...only.actors].map((it) => it.id));
+      syncDressing(dressing, true, only);
+    }
+  };
+  /**
+   * (Platform 33) Chunks that came in or went back whose things have yet to follow them. After a jump more than eight
+   * change in a frame, and then every thing in the world was looked at again (20 ms); now a few chunks a frame, those
+   * come in before those gone back (far off, a silhouette in their place).
+   */
+  const toFollow = new Set<string>();
+  const followShare = new FrameShare(3);
+  const followNext = (): void => {
+    if (!dressing) toFollow.clear();
+    if (toFollow.size === 0) return;
+    const from = performance.now(), ms = shownYet ? followShare.budget(from) : Infinity;
+    if (ms === 0) return;
+    for (const here of [true, false]) {
+      for (const k of toFollow) {
+        if (full.has(k) !== here) continue;
+        followChunks([k]);
+        if (performance.now() - from > ms) return;
       }
     }
   };
@@ -3771,7 +3788,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // Output that leans on its neighbours can move an anchor with the cells unchanged: the props follow.
         // (Platform 33) On a big world, those in the pieces' own chunks: every socket and prop of the world was gone
         // through again each frame a piece came up (10 to 40 ms, most frames of sailing).
-        if (streaming) followChunks([...movedIn]);
+        if (streaming) followChunks(movedIn);
         else {
           rebuildLayout();
           if (moved && dressing) syncDressing(dressing, true);
