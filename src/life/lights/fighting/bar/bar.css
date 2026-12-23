@@ -51,6 +51,9 @@
 }
 /* The kraken's head, last: a little longer than an arm. */
 .lc-bar-seg[data-seg='head'] { flex-grow: 1.5; }
+/* (Fighting 27) A Harpooner's winch, beside its hull: small, in its rope's colour. */
+.lc-bar-seg[data-seg='winch'] { flex: 0 0 15%; }
+.lc-bar-seg[data-seg='winch'] > .lc-bar-fill { background: #d9a94f; }
 /* The hit just taken: white, held a moment, then drawn in. */
 .lc-bar-seg > .lc-bar-chip { background: #fff; transition: transform 0.35s ease-in 0.4s; }
 .lc-bar-seg > .lc-bar-fill { background: #c8362f; }

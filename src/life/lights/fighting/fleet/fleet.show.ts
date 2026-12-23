@@ -222,6 +222,9 @@ function markHers(st: State, empire: Town, f: Fleet): void {
   }
 }
 
+/** (Fighting 27) A Harpooner's winch and its rope can be hit, but the ring lies under the ship they are of. */
+const PARTS = /^harpooners-.*-(winch|rope\d)$/;
+
 /** A red ring under every foe in reach of a ship of hers; a bright one, breathing, under hers. */
 function drawReach(st: State, empire: Town, f: Fleet): void {
   const near = f.inReach();
@@ -229,7 +232,7 @@ function drawReach(st: State, empire: Town, f: Fleet): void {
   let ri = 0, hers = false;
   for (const r of near) {
     // (Fighting 18) Not under the kraken's arms and head: it has its own look and its own card. (Sea 36) Nor any beast of the sea, nor (Fighting 25) a wonder's own fight.
-    if (BEASTS.test(r.foe) || r.foe.startsWith('fight-')) continue;
+    if (BEASTS.test(r.foe) || r.foe.startsWith('fight-') || PARTS.test(r.foe)) continue;
     const half = Math.max(r.r, (longOf.get(r.foe) ?? 3) / 2) + 0.8;
     if (r.hers) {
       hers = true;

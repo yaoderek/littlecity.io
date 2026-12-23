@@ -33,6 +33,7 @@ Each language's row below has the words chapter 5's objective uses.
 | Flag / plant the Flag | 旗帜 / 插旗 |
 | Cannon / man the cannon | 大炮 / 亲自开炮 |
 | Raiders / longship | 海盗 / 长船 |
+| Harpooners (the hunting pirates) / harpoon | 鱼叉海盗 / 鱼叉 |
 | Gift ship | 礼物船 |
 | Settlers / crates | 移民 / 箱子 |
 | Purse | （一袋）钱 |
@@ -80,6 +81,7 @@ game. Animals, birds and fish in katakana.
 | Flag / plant the Flag | 旗 / 旗を立てる |
 | Cannon / man the cannon | 大砲 / 自分で大砲をうつ |
 | Raiders / longship | 海賊 / 海賊船 |
+| Harpooners (the hunting pirates) / harpoon | 銛の海賊 / 銛 |
 | Gift ship | 贈り物の船 |
 | Settlers / crates | 入植者 / 箱 |
 | Harbour chest | 港の金庫 |
@@ -126,6 +128,7 @@ Every kind of isle is 섬, rocks are 바위.
 | Flag / plant the Flag | 깃발 / 깃발을 꽂다 |
 | Cannon / man the cannon | 대포 / 직접 대포 쏘기 |
 | Raiders / longship | 약탈자 / 롱십 |
+| Harpooners (the hunting pirates) / harpoon | 작살 해적 / 작살 |
 | Gift ship | 선물 배 |
 | Settlers / crates | 정착민 / 상자 |
 | Purse | 돈주머니 |
@@ -176,6 +179,7 @@ earner's own article stays right.
 | Flag / plant the Flag | Bandera / plantar la Bandera |
 | Cannon / man the cannon | Cañón / dispara el cañón tú mismo |
 | Raiders / longship / raid | saqueadores / barco vikingo / saqueo |
+| Harpooners (the hunting pirates) / harpoon | Arponero(s) / arpón |
 | Gift ship | barco de regalos |
 | Settlers / crates | colonos / cajas |
 | Purse | bolsa |
@@ -223,6 +227,7 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Flag / plant the Flag | Bandeira / fincar a Bandeira |
 | Cannon / man the cannon | Canhão / dispare o canhão você mesmo |
 | Raiders / longship / raid | invasores / barco viking / invasão |
+| Harpooners (the hunting pirates) / harpoon | Arpoador(es) / arpão |
 | Gift ship | navio de presentes |
 | Settlers / crates | colonos / caixotes |
 | Purse | bolsa |
@@ -271,6 +276,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Flag / plant the Flag | Drapeau / planter le Drapeau |
 | Cannon / man the cannon | Canon / tire au canon toi-même |
 | Raiders / longship / raid | pillards / drakkar / raid |
+| Harpooners (the hunting pirates) / harpoon | Harponneur(s) / harpon |
 | Gift ship | navire de cadeaux |
 | Settlers / crates | colons / caisses |
 | Purse | bourse |
@@ -319,6 +325,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Flag / plant the Flag | Flagge / die Flagge setzen |
 | Cannon / man the cannon | Kanone / bedien die Kanone selbst |
 | Raiders / longship / raid | Plünderer / Drachenboot / Überfall |
+| Harpooners (the hunting pirates) / harpoon | Harpunier(e) / Harpune |
 | Gift ship | Geschenkschiff |
 | Settlers / crates | Siedler / Kisten |
 | Purse | Geldbeutel |
@@ -366,6 +373,7 @@ Coins are altın, as Turkish games call them.
 | Flag / plant the Flag | Bayrak / bayrak dikmek |
 | Cannon / man the cannon | Top / topu kendin ateşle |
 | Raiders / longship / raid | yağmacılar / uzun gemi / baskın |
+| Harpooners (the hunting pirates) / harpoon | Zıpkıncı / zıpkın |
 | Gift ship | hediye gemisi |
 | Settlers / crates | yerleşimciler / sandıklar |
 | Purse | kese |

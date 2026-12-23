@@ -14,6 +14,8 @@ import type { TownView } from '@/render/api';
 import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
 import towers from '@/life/lights/fighting/towers/towers.rules';
 import { isArmedTower } from '@/life/lights/places/guarded.rules';
+import harpoonerRules from '../../fighting/harpooners/harpooners.rules';
+import harpoonerLines from '../../fighting/harpooners/harpooners.lines';
 import { fleetOf } from '../../ships/fleet.system';
 import { CHART, type ChartDot, type ChartSource } from './chart';
 import { placeFound, RANK } from '@/render/maplabels';
@@ -72,6 +74,8 @@ export function chartSource(h: ChartHost): ChartSource {
         const name = lookout ? towerLines.line(`towers.${towerSite(p.id)?.people ?? 'red-sails'}`) : placeName(p);
         dots.push({ x: p.x + 0.5, z: p.z + 0.5, tone: lookout || guarded(p) ? (over ? 'gold' : 'red') : 'ink', name: name.charAt(0).toLocaleUpperCase() + name.slice(1), rank: p.signature ? RANK.town : RANK.place });
       }
+      // (Fighting 27) A ship of hers the Harpooners hold, where it lies: hers once its guard is beaten.
+      for (const c of contentOf(empire, harpoonerRules)?.captives ?? []) dots.push({ x: c.x, z: c.z, tone: c.free ? 'gold' : 'red', name: harpoonerLines.line('harpooners.captive-mark'), rank: RANK.town });
       return { lights, places: dots };
     },
   };
