@@ -41,7 +41,8 @@ export default defineAct({
   name: 'gun',
   targets(w) {
     const g = contentOf(w.empire, gun);
-    if (!g) return [];
+    // (Sea 37) Nobody at the helm (the view gliding back up from it): she is told no more, so her fleet has her at once.
+    if (!g || w.voyage.helm === false) return [];
     const b = w.voyage.boat;
     g.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
     const reach = g.reach(craftOf(w));

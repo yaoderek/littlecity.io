@@ -37,7 +37,7 @@ export function roughPace(empire: Empire, x: number, z: number): number {
 export function carryHer(empire: Empire, voyage: Voyage, dt: number, clock: number): SeaAtHer {
   const b = voyage.boat as Boat;
   const out: SeaAtHer = { rough: 0, pull: 0 };
-  if (!voyage.helm || voyage.course || voyage.mooring || !(dt > 0)) return out;
+  if (!voyage.helm || voyage.course || voyage.sailingIn || !(dt > 0)) return out;
   // (Lighthouses 10) With the Upside-Down City's light lit, both take her with a share of their strength.
   const calm = empire.lightPower('calm') ?? 1;
   const rough = (contentOf(empire, roughSea)?.roughAt(b.x, b.z) ?? 0) * calm;

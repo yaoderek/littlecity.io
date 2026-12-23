@@ -32,8 +32,6 @@ export interface ShipsShow {
   size: number;
   /** In the player's light (a ship lies where she is seen, never out in the mist). */
   lit(x: number, z: number): boolean;
-  /** A skiff the player has taken the helm of (or left lying where the helm left her): where she is, or null. */
-  helmed(ship: number): HelmBoat | null;
   /** The player's ships lying idle where the shell last saved them ('yard' off its yard, 'quay' at the quay). */
   lying: Record<number, 'yard' | 'quay'>;
   /** (Home 18) A ship opened under way on her route, this far along it (0 … 1): a scene's, taken once she is drawn there. */

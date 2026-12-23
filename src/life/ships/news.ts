@@ -57,6 +57,10 @@ interface News {
   small: { x: number; z: number }[];
   inPort: Set<string>;
   sounds: ShipSound[];
+  /** Empire: the player's own ships and the towns' (`tellHers`). Never set in Free build. */
+  hers?: () => readonly BigShipNews[];
+  /** Those ships as asked on this tick. */
+  hersNow?: { tick: number; list: readonly BigShipNews[] };
 }
 
 const all = new WeakMap<LifeStage, News>();
@@ -69,6 +73,34 @@ export function newsOf(stage: LifeStage): News {
 
 export function bigShipsOf(stage: LifeStage): readonly BigShipNews[] {
   return all.get(stage)?.ships ?? [];
+}
+
+/**
+ * Empire: other ships on the water that the harbour does not keep (the player's, a town's trader): small boats stand
+ * aside for them, big ships slow for them, and none comes in to a berth one lies at. Never called in Free build.
+ */
+export function tellHers(stage: LifeStage, fn: (() => readonly BigShipNews[]) | null): void {
+  const n = newsOf(stage);
+  if (fn) n.hers = fn;
+  else delete n.hers;
+  delete n.hersNow;
+}
+
+/** Those ships now (asked once a tick). */
+function hersOf(n: News | undefined): readonly BigShipNews[] {
+  if (!n?.hers) return [];
+  if (n.hersNow?.tick !== n.tick) n.hersNow = { tick: n.tick, list: n.hers() };
+  return n.hersNow!.list;
+}
+
+/** One of those ships lies where a hull would (`room` clear round it). */
+export function hersAt(stage: LifeStage, h: { x: number; z: number; yaw: number; stern: number; bow: number; halfBeam: number }, room = 0.4): boolean {
+  for (const s of hersOf(all.get(stage))) {
+    const sx = Math.sin(s.yaw), cz = Math.cos(s.yaw);
+    for (let a = s.stern; a <= s.bow + 1e-9; a += (s.bow - s.stern) / 8)
+      if (fromHull({ ...h, speed: 0 }, s.x + sx * a, s.z + cz * a).gap < s.halfBeam + room) return true;
+  }
+  return false;
 }
 
 export function shipInFor(stage: LifeStage, callId: string): boolean {
@@ -123,6 +155,13 @@ export function floatPoints(stage: LifeStage): { x: number; z: number }[] {
     const sx = Math.sin(f.yaw), cz = Math.cos(f.yaw);
     for (const a of [f.stern, 0, f.bow]) out.push({ x: f.x + sx * a, z: f.z + cz * a });
   }
+  for (const s of hersOf(all.get(stage))) {
+    const sx = Math.sin(s.yaw), cz = Math.cos(s.yaw);
+    for (let k = 0; k <= 4; k++) {
+      const a = s.stern + ((s.bow - s.stern) * k) / 4;
+      out.push({ x: s.x + sx * a, z: s.z + cz * a });
+    }
+  }
   return out;
 }
 
@@ -155,7 +194,7 @@ export function giveWay(stage: LifeStage, x: number, z: number, yaw: number, rea
       out.pz -= (nz / d) * k;
     }
   }
-  const ships = n.ships;
+  const ships = n.hers ? [...n.ships, ...hersOf(n)] : n.ships;
   if (!ships.length) return out;
   for (const s of ships) {
     const near = fromHull(s, x, z);

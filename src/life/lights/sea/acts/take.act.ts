@@ -17,7 +17,7 @@ export default defineAct({
     if (!d) return [];
     // (Where she is, as the gun's act tells it: the duel reads her from there.)
     const b = w.voyage.boat;
-    contentOf(w.empire, gun)?.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
+    if (w.voyage.helm !== false) contentOf(w.empire, gun)?.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
     return d.prizes().map((p) => ({ id: p.id, x: p.x, z: p.z, reach: DUEL.board, r: 1.6 }));
   },
   word: () => lines.line('duel.take'),

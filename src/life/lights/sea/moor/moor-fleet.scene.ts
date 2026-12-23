@@ -3,7 +3,7 @@
 // boat's aid and join your fleet"). Chapter 6, the fleet scene's town and cogs, by day: at the helm of her first cog a
 // few columns off a dock of hers, the ring and the word "Moor" on the water beside it; her second cog moored at
 // another of her docks (she stays); her third lying unmoored out on the water (she comes and joins her line). E: she
-// lets go of the helm, comes alongside and is moored there.
+// sails in alongside by herself and is moored there, and the view eases out to the town.
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { keyX, keyY, keyZ } from '@/core/grid';
