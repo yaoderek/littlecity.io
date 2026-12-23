@@ -40,7 +40,7 @@
 
 import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/finds';
+import { FIND_REACH, type Find } from '@/world/big/finds';
 import type { ShipKind } from '@/empire/lights-api';
 import { craftOf, darkAt, lampOf, seaAt, type RoughPatch, type SeaFelt, type SeaLight } from '@/empire/lights/sea/water';
 import type { Sunk } from '@/empire/lights/sea/state';
@@ -48,6 +48,7 @@ import { DINGHY, type CraftKind } from '@/empire/lights/sea/tuning';
 import { depthIn, lasting, nearestClear, SOLID_TOL, withShapes } from './solid';
 import { wreckBox } from './wreck';
 import { comingOf, stepAlongside, wayInTo, type Coming } from './alongside';
+import { seaWay, underHulls } from './sea-way';
 import { clearAhead, deepestIn, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
@@ -95,6 +96,8 @@ export const MOOR = 2.2;
 export const LAUNCH_WAIT = 5.4;
 /** (Sea 16d) Water a course keeps between her and another hull she steers round (columns, each side of it). */
 export const COURSE_HULL_PAD = 0.6;
+/** Seconds with no point of her way passed before it is laid again from where she is, round the hulls (they lie three columns apart). */
+export const STUCK = 5;
 
 /**
  * (Sea 16d) What a course steers round: `solid`, and every hull within reach of her (their rectangles, widened by
@@ -576,6 +579,8 @@ export function createVoyage(host: VoyageHost): Voyage {
   /** "Sail there"'s way over the water (points every few columns), and the next one aimed at. */
   let way: { x: number; z: number }[] = [];
   let wayAt = 0;
+  /** Seconds since she last passed a point of her way. */
+  let stuck = 0;
   let launching: { path: { x: number; z: number }[]; lens: number[]; s: number; wait: number } | null = null;
   /** (Sea 21) Coming alongside a pier, and the other hulls she keeps clear of on her way (as they lay when asked). */
   let coming: { c: Coming; others: Afloat[]; boat: Boat; moor?: Mooring } | null = null;
@@ -605,6 +610,25 @@ export function createVoyage(host: VoyageHost): Voyage {
     coming = { c: comingOf(lie), others, boat, moor: m };
     return true;
   };
+  /** Her way to a place over open water (round the land, not at it, and round `hulls`), to within reach of it. */
+  const layWay = (c: { x: number; z: number }, hulls: readonly Afloat[] = []): void => {
+    const a = Math.floor(boat.x) + Math.floor(boat.z) * size;
+    const under = hulls.length ? underHulls(hulls, hullOf(craft.kind)[1] / 2 + COURSE_HULL_PAD, size) : null;
+    const shut = (i: number): boolean => {
+      const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5;
+      return under?.has(i) || edgeAt(x, z) >= 1 || feelAt(x, z, craft.kind).taking >= 0.5;
+    };
+    for (const clear of [3, 2]) {
+      const p = seaWay(size, mask, clear, a, { x: c.x, z: c.z, reach: FIND_REACH - 1.5 }, shut);
+      if (!p) continue;
+      way = [];
+      wayAt = 0;
+      for (let k = 3; k < p.length; k += 3) way.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
+      const last = p[p.length - 1]!;
+      way.push({ x: (last % size) + 0.5, z: Math.floor(last / size) + 0.5 });
+      return;
+    }
+  };
   /** Afloat beside where the wreck lay: the nearest place her hull fits. */
   const floatSpot = (): { x: number; z: number; heading: number } => {
     const w = host.wreck ?? berth;
@@ -630,10 +654,9 @@ export function createVoyage(host: VoyageHost): Voyage {
   };
   /** Her way out over the water from where she floated to her berth (points, columns' middles). */
   const launchPath = (from: { x: number; z: number }): { x: number; z: number }[] => {
-    const dl = distanceToLand(mask, size, 4);
-    const a = Math.floor(from.x) + Math.floor(from.z) * size, goal = Math.floor(berth.x) + Math.floor(berth.z) * size;
+    const a = Math.floor(from.x) + Math.floor(from.z) * size;
     for (const clear of [2, 1]) {
-      const p = seaPath(size, dl, (i) => dl[i]! >= clear || i === a || i === goal, a, (i) => i === goal);
+      const p = seaWay(size, mask, clear, a, berth);
       if (!p) continue;
       const pts = [{ x: from.x, z: from.z }];
       for (let k = 2; k < p.length - 2; k += 2) pts.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
@@ -962,19 +985,8 @@ export function createVoyage(host: VoyageHost): Voyage {
       course = c;
       way = [];
       wayAt = 0;
-      if (!c) return;
-      // Her way there over open water (round the land, not at it), to within reach of it.
-      const dl = distanceToLand(mask, size, 4);
-      const a = Math.floor(boat.x) + Math.floor(boat.z) * size;
-      const near = (i: number): boolean => Math.hypot((i % size) + 0.5 - c.x - 0.5, Math.floor(i / size) + 0.5 - c.z - 0.5) <= FIND_REACH - 1.5;
-      for (const clear of [3, 2]) {
-        const p = seaPath(size, dl, (i) => (dl[i]! >= clear && edgeAt((i % size) + 0.5, Math.floor(i / size) + 0.5) < 1 && feelAt((i % size) + 0.5, Math.floor(i / size) + 0.5, craft.kind).taking < 0.5) || i === a, a, near);
-        if (!p) continue;
-        for (let k = 3; k < p.length; k += 3) way.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
-        const last = p[p.length - 1]!;
-        way.push({ x: (last % size) + 0.5, z: Math.floor(last / size) + 0.5 });
-        break;
-      }
+      stuck = 0;
+      if (c) layWay(c);
     },
     steer: 0,
     throttle: 0,
@@ -1162,7 +1174,16 @@ export function createVoyage(host: VoyageHost): Voyage {
               emit('arrived', { id });
             }
             else {
-              while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) wayAt++;
+              // (Platform 33) Not getting on (a hulk moored across a strait, no room by it, and she circles before it): her
+              // way is laid again from here, round the hulls as they lie now.
+              if ((stuck += t) > STUCK) {
+                stuck = 0;
+                layWay(course, v.hulls());
+              }
+              while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) {
+                wayAt++;
+                stuck = 0;
+              }
               const aim = way[wayAt] ?? { x: course.x + 0.5, z: course.z + 0.5 };
               // (Sea 16d) Steered round the other hulls near her too (a hulk lying on her way, a cog at a pier): her
               // way is laid round the land only, and a hull met head on would hold her there for ever.

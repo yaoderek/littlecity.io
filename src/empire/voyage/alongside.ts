@@ -5,9 +5,9 @@
 //   the place    beside one of its columns' open sides (water there), along the pier, a hand's width off, her whole
 //                hull clear of land, docks and every other hull; the place where most of the pier runs along her side
 //                first, then the nearest by water (`placesBy`)
-//   the way      over the water (the sea's own path search, `seaPath`, as "Sail there" and the launch use it) from
-//                where she lies to a point abreast of the place, out from the pier; round its corners if the open side
-//                is the far one (`wayAlongside`)
+//   the way      over the water (./sea-way.ts, as "Sail there" and the launch use it) from where she lies to a point
+//                abreast of the place, out from the pier; round its corners if the open side is the far one
+//                (`wayAlongside`)
 //   coming in    at a walking pace along that way, her bow along it and round to the pier's line over the last
 //                columns, then in sideways from abreast to the place (`stepAlongside`). A step that would lay her
 //                deeper in what is solid or in another hull is tried holding her heading, then turning where she is;
@@ -15,7 +15,7 @@
 //
 // No clock and no chance: time comes in through `stepAlongside(…, dt)`.
 
-import { distanceToLand, seaPath } from '@/world/big/finds';
+import { seaWay, underHulls } from './sea-way';
 import { depthIn, SOLID_TOL } from './solid';
 import { deepestIn, directionOf, headingOf, turnFrom, type HullBox, type Solid } from './sailing';
 
@@ -199,26 +199,16 @@ export function wayAlongside(cells: readonly Cell[], her: Pose, hull: readonly [
  * gone round where the water allows.
  */
 function seaOf(her: Pose, beam: number, mask: Uint8Array, size: number, others: readonly HullBox[]): (abreast: Pose) => { way: { x: number; z: number }[]; cost: number } | null {
-  const dl = distanceToLand(mask, size, 4);
   const cell = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size;
   const from = cell(her.x, her.z);
-  const hulled = new Set<number>();
-  for (const o of others) {
-    const r = Math.hypot(o.long, o.beam) / 2 + beam / 2 + 0.3;
-    const [fx, fz] = directionOf(o.heading);
-    for (let z = Math.floor(o.z - r); z <= Math.floor(o.z + r); z++)
-      for (let x = Math.floor(o.x - r); x <= Math.floor(o.x + r); x++) {
-        const dx = x + 0.5 - o.x, dz = z + 0.5 - o.z;
-        if (Math.abs(dx * fx + dz * fz) <= o.long / 2 + beam / 2 + 0.3 && Math.abs(-dx * fz + dz * fx) <= o.beam / 2 + beam / 2 + 0.3) hulled.add(cell(x + 0.5, z + 0.5));
-      }
-  }
+  const hulled = underHulls(others, beam / 2 + 0.3, size);
   return (abreast) => {
     const goal = cell(abreast.x, abreast.z);
     let way: { x: number; z: number }[] | null = null;
     if (from === goal || Math.hypot(abreast.x - her.x, abreast.z - her.z) < 1.5) way = [{ x: her.x, z: her.z }, { x: abreast.x, z: abreast.z }];
     else
       for (const [clear, round] of [[2, true], [1, true], [1, false]] as const) {
-        const p = seaPath(size, dl, (i) => (dl[i]! >= clear && !(round && hulled.has(i))) || i === from || i === goal, from, (i) => i === goal);
+        const p = seaWay(size, mask, clear, from, abreast, round ? (i) => hulled.has(i) : undefined);
         if (!p) continue;
         way = [{ x: her.x, z: her.z }];
         for (let k = 2; k < p.length - 2; k += 2) way.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });

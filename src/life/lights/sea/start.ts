@@ -36,6 +36,7 @@ import { momentOf } from '@/life/lights/sound/hooks';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
+import { seaWay } from '@/empire/voyage/sea-way';
 import { builtOnWater, nearestClear } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
@@ -47,7 +48,7 @@ import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/finds';
+import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
@@ -418,7 +419,6 @@ export function startSea(host: SeaHost): Sea {
     for (let d = 0.5; d <= 9 && !f; d += 0.25) if (hullFits(voyage.solid, lies.x - fx * d, lies.z - fz * d, h)) f = { x: lies.x - fx * d, z: lies.z - fz * d };
     const size = plan.size, b = voyage.berth;
     const { mask } = solidOf(size, host.height, atSeaOf(world), plan.finds.filter((q) => q.kind === 'wreck'));
-    const dl = distanceToLand(mask, size, 4);
     // (A wreck in a narrow inlet, no room for her hull on her own line: down the sand to the nearest open water.)
     for (let r = 1; r <= 9 && !f; r++) {
       let best = Infinity;
@@ -426,16 +426,16 @@ export function startSea(host: SeaHost): Sea {
       for (let z = cz - r; z <= cz + r; z++)
         for (let x = cx - r; x <= cx + r; x++) {
           const i = x + z * size, d = Math.hypot(x + 0.5 - lies.x, z + 0.5 - lies.z);
-          if (x >= 0 && z >= 0 && x < size && z < size && dl[i]! >= 1 && d <= r && d < best) {
+          if (x >= 0 && z >= 0 && x < size && z < size && mask[i] === 0 && d <= r && d < best) {
             best = d;
             f = { x: x + 0.5, z: z + 0.5 };
           }
         }
     }
     if (!f) return null;
-    const a = Math.floor(f.x) + Math.floor(f.z) * size, goal = Math.floor(b.x) + Math.floor(b.z) * size;
+    const a = Math.floor(f.x) + Math.floor(f.z) * size;
     for (const clear of [2, 1]) {
-      const p = seaPath(size, dl, (i) => dl[i]! >= clear || i === a || i === goal, a, (i) => i === goal);
+      const p = seaWay(size, mask, clear, a, b);
       if (!p) continue;
       const pts = [{ x: lies.x, z: lies.z }, f];
       for (let k = 2; k < p.length - 2; k += 2) pts.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
