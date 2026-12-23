@@ -984,12 +984,13 @@ export default defineSystem<State>({
       if (body && !f.struck && f.age >= body.strike) {
         // It strikes along its whole length: dust all down it.
         f.struck = true;
-        const top = f.chunks.reduce((a, c) => Math.max(a, c.from[1]), 0);
+        const top = f.chunks.reduce((a, c) => Math.max(a, c.from[1]), 0), low = f.chunks.reduce((a, c) => Math.min(a, c.to[1]), Infinity);
         const n = Math.min(LIGHT ? 4 : 9, 2 + Math.ceil(top - body.hinge[1]));
         for (let k = 0; k < n; k++) {
           const h = body.slid[body.slid.length - 1]! + ((top - body.hinge[1] - body.slid[body.slid.length - 1]!) * (k + 0.5)) / n;
           const { at } = sectionAt(body, body.strike, [body.hinge[0], body.hinge[1] + h, body.hinge[2]]);
-          addDust(st, stage, at[0], Math.max(SEA_Y, at[1] - 0.2), at[2], LIGHT ? 1 : 2, 0.55, f.chunks[0]!.key + k);
+          if (at[1] > low + 1) continue; // still up in the air there: it drops
+          addDust(st, stage, at[0], Math.max(SEA_Y, at[1] - 0.2), at[2], 1, 0.4, f.chunks[0]!.key + k);
         }
       }
       if (f.bulk) {
@@ -1014,7 +1015,7 @@ export default defineSystem<State>({
             const [x, y, z] = ch.path.p1;
             if (ch.gone === 'sunk') {
               if ((ch.size ?? 0) > 0.6 && st.spouts.length < 8) st.spouts.push({ h: st.own.stage.spawnMesh(spoutMesh(), HIDDEN), age: 0, x, z });
-            } else if ((ch.size ?? 0) > 0.3 && i % (LIGHT ? 4 : 2) === 0) addDust(st, stage, x, y - 0.1, z, 1, 0.15, ch.key);
+            } else if ((ch.size ?? 0) > 0.3 && i % (LIGHT || body ? 5 : 2) === 0) addDust(st, stage, x, y - 0.1, z, 1, 0.15, ch.key);
           }
           if (ch.gone && f.age >= (ch.gone === 'dust' ? land + 0.06 : restsAt(ch.path))) h.setVisible(false);
           else if (f.age - dt < restsAt(ch.path) || ch.path.held) {

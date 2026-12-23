@@ -62,7 +62,7 @@ export function sectionOf(i: SectionInput): Section {
     const cos = Math.cos(th), sin = Math.sin(th);
     for (let k = 0; k <= 8; k++) {
       const v = (length * k) / 8 - c;
-      if (v < 0.25) continue;
+      if (v < Math.min(0.25, (length - c) * 0.6)) continue;
       for (const a of k === 8 ? [HALF - e, -HALF - e] : [HALF - e]) {
         const px = e + u + a * cos + v * sin;
         const py = i.break + y - a * sin + v * cos;

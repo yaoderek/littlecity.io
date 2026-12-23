@@ -6,7 +6,7 @@
 
 import type { Mat4 } from '@/core/mat4';
 import { bounds, type Poly } from './poly';
-import { multiplyRot, tiltTo, type Rot } from './turn';
+import { about, multiplyRot, tiltTo, type Rot } from './turn';
 
 const G = 0.1;
 /** A piece settles this far into what it lies on (rubble gives a little). */
@@ -19,6 +19,8 @@ export class Ground {
   private readonly h: Float32Array;
   /** The same before any piece was laid. */
   private readonly bare: Float32Array;
+  /** The lowest open ground here. */
+  private low = Infinity;
   constructor(private readonly x0: number, private readonly z0: number, x1: number, z1: number) {
     this.w = Math.round((x1 - x0) / G);
     this.d = Math.round((z1 - z0) / G);
@@ -32,6 +34,7 @@ export class Ground {
     for (let j = j0; j < j0 + n; j++) for (let i = i0; i < i0 + n; i++) {
       if (i < 0 || j < 0 || i >= this.w || j >= this.d) continue;
       this.h[j * this.w + i] = this.bare[j * this.w + i] = y(this.x0 + (i + 0.5) * G, this.z0 + (j + 0.5) * G);
+      this.low = Math.min(this.low, this.h[j * this.w + i]!);
     }
   }
   private cell(x: number, z: number): number {
@@ -60,60 +63,77 @@ export class Ground {
     return [-gx / l, 1 / l, -gz / l];
   }
 
+  /** A piece's points turned, and how high its middle must be to touch (its points off the ground's edge are counted). */
+  private rest(pts: Float32Array, turn: Rot, x: number, z: number, q: Float32Array): { y: number; off: number } {
+    let y = -Infinity, off = 0;
+    for (let p = 0; p < pts.length; p += 3) {
+      const a = pts[p]!, b = pts[p + 1]!, c = pts[p + 2]!;
+      q[p] = turn[0]! * a + turn[3]! * b + turn[6]! * c;
+      q[p + 1] = turn[1]! * a + turn[4]! * b + turn[7]! * c;
+      q[p + 2] = turn[2]! * a + turn[5]! * b + turn[8]! * c;
+      const g = this.at(x + q[p]!, z + q[p + 2]!);
+      if (Number.isNaN(g)) off++;
+      else if (g - q[p + 1]! > y) y = g - q[p + 1]!;
+    }
+    return { y, off: off / (pts.length / 3) };
+  }
+
   /**
-   * Lays a piece (its points about its middle) turned `turn`, at the best of the places offered: the one it sits
-   * closest on. Null if none will take it (all built on, or the pile there is `tall` already).
+   * Lays a piece (its points about its middle) turned `turn`, at the best of the places offered: the one it comes to
+   * lie closest on. There it tips whichever way lets it down, until nothing lets it lower: a slab on the edge of a heap
+   * leans on it. Null if none will take it (all built on, or the pile there is `tall` already).
    */
   lay(pts: Float32Array, turn: Rot, places: readonly (readonly [number, number])[], tall: number): { at: [number, number, number]; turn: Rot; gap: number } | null {
     let r = 0;
     for (let i = 0; i < pts.length; i += 3) r = Math.max(r, Math.hypot(pts[i]!, pts[i + 1]!, pts[i + 2]!));
-    let best: { at: [number, number, number]; turn: Rot; gap: number } | null = null;
+    const q = new Float32Array(pts.length);
+    let best: { x: number; z: number; y: number; turn: Rot } | null = null;
     let bestScore = Infinity;
-    let bestPts: Float32Array | null = null;
     for (const [i, [x, z]] of places.entries()) {
-      if (Number.isNaN(this.at(x, z))) continue;
+      const under = this.at(x, z);
+      if (Number.isNaN(under)) continue;
       const lean = multiplyRot(tiltTo(this.slope(x, z, Math.max(0.12, r * 0.6))), turn);
-      const q = new Float32Array(pts.length);
-      let y = -Infinity;
-      let off = 0;
-      for (let p = 0; p < pts.length; p += 3) {
-        const a = pts[p]!, b = pts[p + 1]!, c = pts[p + 2]!;
-        q[p] = lean[0]! * a + lean[3]! * b + lean[6]! * c;
-        q[p + 1] = lean[1]! * a + lean[4]! * b + lean[7]! * c;
-        q[p + 2] = lean[2]! * a + lean[5]! * b + lean[8]! * c;
-        const g = this.at(x + q[p]!, z + q[p + 2]!);
-        if (Number.isNaN(g)) off++;
-        else if (g - q[p + 1]! > y) y = g - q[p + 1]!;
-      }
+      const { y, off } = this.rest(pts, lean, x, z, q);
       // Over the edge of where it may lie (into a house beside it): not here.
-      if (off > pts.length / 3 / 8 || y === -Infinity) continue;
-      // How far its underside stands off what is under it, on the whole.
-      let gap = 0, n = 0, top = -Infinity;
-      for (let p = 0; p < q.length; p += 3) {
-        top = Math.max(top, q[p + 1]!);
-        if (q[p + 1]! > 0) continue;
-        const g = this.at(x + q[p]!, z + q[p + 2]!);
-        if (Number.isNaN(g)) continue;
-        gap += y + q[p + 1]! - g;
-        n++;
-      }
-      gap /= Math.max(1, n);
-      if (y + top - this.bareAt(x, z) > tall) continue;
-      const score = gap + i * 0.03;
+      if (off > 0.12 || y === -Infinity || y - this.bareAt(x, z) > tall) continue;
+      // Close on what is under it, and low rather than on top of the pile: big pieces slide off it.
+      const score = y - under + (y - this.low) * 0.45 + i * 0.03;
       if (score < bestScore) {
         bestScore = score;
-        best = { at: [x, y - SINK, z], turn: lean, gap };
-        bestPts = q;
+        best = { x, z, y, turn: lean };
       }
     }
-    if (best && bestPts) {
-      for (let p = 0; p < bestPts.length; p += 3) {
-        const c = this.cell(best.at[0] + bestPts[p]!, best.at[2] + bestPts[p + 2]!);
-        if (c < 0 || Number.isNaN(this.h[c]!)) continue;
-        this.h[c] = Math.max(this.h[c]!, best.at[1] + bestPts[p + 1]!);
+    if (!best) return null;
+    // It tips down.
+    const { x, z } = best;
+    for (let step = 0.16; step > 0.03; ) {
+      let to: { y: number; turn: Rot } | null = null;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const t = multiplyRot(about([Math.cos(a), 0, Math.sin(a)], step), best.turn);
+        const { y, off } = this.rest(pts, t, x, z, q);
+        if (off <= 0.12 && y < (to?.y ?? best.y) - 0.002) to = { y, turn: t };
+      }
+      if (to) best = { x, z, ...to };
+      else step /= 2;
+    }
+    this.rest(pts, best.turn, x, z, q);
+    // How far its underside stands off what is under it, on the whole; and it is part of the ground now.
+    let gap = 0, n = 0;
+    for (let p = 0; p < q.length; p += 3) {
+      const c = this.cell(x + q[p]!, z + q[p + 2]!);
+      if (c < 0 || Number.isNaN(this.h[c]!)) continue;
+      if (q[p + 1]! <= 0) {
+        gap += best.y + q[p + 1]! - this.h[c]!;
+        n++;
       }
     }
-    return best;
+    for (let p = 0; p < q.length; p += 3) {
+      const c = this.cell(x + q[p]!, z + q[p + 2]!);
+      if (c < 0 || Number.isNaN(this.h[c]!)) continue;
+      this.h[c] = Math.max(this.h[c]!, best.y - SINK + q[p + 1]!);
+    }
+    return { at: [x, best.y - SINK, z], turn: best.turn, gap: gap / Math.max(1, n) };
   }
 }
 

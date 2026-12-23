@@ -40,7 +40,7 @@ const SHOTS = {
   house: { blast: at(20, 1, 13, SOUTH), power: 1, target: [21, 2, 13], zoom: 4.6 },
   block: { blast: at(27, 3, 13, SOUTH), power: 1.5, target: [27.5, 5, 12.5], zoom: 2.4 },
   pillar: { blast: at(33, 0, 13, SOUTH), power: 1, target: [33.5, 2, 13.5], zoom: 5 },
-  sea: { blast: at(45, 1, 20, SOUTH).map((v, i) => (i === 1 ? v - C : v)), power: 1.5, target: [45.5, 2, 20.5], zoom: 4 },
+  sea: { blast: at(45, 1, 20, SOUTH).map((v, i) => v - (i === 1 ? C : i === 2 ? 0.05 : 0)), power: 1.5, target: [45.5, 2, 20.5], zoom: 4 },
 };
 const moments = String(flags.at ?? '0,0.2,0.4,0.6,0.8,1,1.2,1.4,1.6,1.8,2.2,3.5').split(',').map(Number);
 const want = flags.shots ? String(flags.shots).split(',') : Object.keys(SHOTS);

@@ -31,7 +31,10 @@ import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
 import { hashStructure } from '@/resolve/engine/hash';
 import { mergeMeshes, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
+import { compose, rotationY, translation } from '@/core/mat4';
+import { capRoof, millCap } from '@/gen/windmill/cap';
 import { DAMAGE_COLORS, RUIN, rgb } from '@/style/damage';
+import { WINDMILL } from '@/style/houses';
 import { PALETTE } from '@/style/palette';
 import { afloatTopple, chunkMatrix, debrisOf, restMatrix, shaftColors, WATER_Y, type Chunk, type Look } from './debris';
 import { ashFloor, beam, crackShape, fallenBeams, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
@@ -362,8 +365,22 @@ export function blastChunks(intact: MeshData, s: Structure, plan: ShapePlan): Ch
   return debrisOf(debrisPart(removed, prof), prof, lookOf(polys, prof, field));
 }
 
+const yawOf = (dir: Dir4): number => Math.atan2(DIR4[dir]![0], DIR4[dir]![1]);
+
 /** The building's faces to break: a tower's put back together as the four-sided faces they were drawn as. */
-const facesOf = (intact: MeshData, prof: Profile): Poly[] => (shaftOf(prof) ? mergeQuads(polysOfMesh(intact)) : polysOfMesh(intact));
+const facesOf = (intact: MeshData, prof: Profile): Poly[] => {
+  const sh = shaftOf(prof);
+  if (!sh) return polysOfMesh(intact);
+  const polys = mergeQuads(polysOfMesh(intact));
+  // A mill's hood is a moving part of its own while the mill stands; blown down, it goes with the rest.
+  const hood = prof.s.kind === 'windmill' && sh.col.stage >= 2 && sh.col.cause === 'blast' && !sh.col.mending ? prof.plan.featuresByStructure.get(prof.s.id)?.find((f) => f.type === 'cap') : undefined;
+  if (hood && !polys.some((p) => bounds(p)[4] > sh.col.top + 0.2)) {
+    const b = new MeshBuilder({ ink: prof.s.id });
+    b.at(compose(translation(sh.cx, sh.col.top, sh.cz), rotationY(yawOf((hood.dir ?? 2) as Dir4))), () => millCap(b, WINDMILL.neckR, capRoof(prof.s.seed)));
+    polys.push(...mergeQuads(polysOfMesh(b.build())));
+  }
+  return polys;
+};
 
 function lookOf(polys: readonly Poly[], prof: Profile, field: Field): Look {
   const walls = wallInks(polys);

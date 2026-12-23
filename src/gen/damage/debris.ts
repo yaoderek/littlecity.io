@@ -318,7 +318,7 @@ function groundOf(prof: Profile, look: Look, along: Dir4 | -1): { ground: Ground
   const T = RUIN.tile;
   const beside = (x: number, z: number, level: number): boolean => {
     if (prof.columns.has(prof.colKey(x, z))) return false;
-    const g = prof.openGround(x, z, level);
+    const g = prof.openGround(x, z, Math.max(level, SEA_Y));
     if (g === null) return false;
     const sea = prof.plan.terrain.height[columnIndex(x, z)] === 0;
     if (sea) water.add(prof.colKey(x, z));
@@ -438,6 +438,12 @@ export function debrisOf(removed: readonly Poly[], prof: Profile, look: Look): C
       // Onto the heap, spilling onto open ground beside it.
       const s = RUIN.spill;
       for (let i = 0; i < 5; i++) places.push([col.x - s + (1 + 2 * s) * tri(`tx${i}`), col.z - s + (1 + 2 * s) * tri(`tz${i}`)]);
+      // A big one slides off, out on its own side, and lies against it.
+      const a0 = Math.atan2(dz, dx);
+      if (ch.size! > 0.45) for (let i = 0; i < 6; i++) {
+        const a = a0 + (r(`oa${i}`) - 0.5) * (0.8 + i * 0.6), d = 0.62 + r(`od${i}`) * 0.4;
+        places.push([col.x + 0.5 + Math.cos(a) * d, col.z + 0.5 + Math.sin(a) * d]);
+      }
     }
     const l = Math.hypot(dx, dz) || 1;
     dx /= l;
@@ -525,7 +531,6 @@ function shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: Sh
   for (let i = 0; i < crumbs; i++) {
     const k = hash(seed, 'crumb', i);
     const a = rand(k, 'a') * Math.PI * 2, y = brk + 0.1 + rand(k, 'y') * Math.max(0.1, Math.min(length, sh.capY - brk) - 0.2);
-    if (y > sh.capY) continue;
     pieces.push({ id: `crumb:${i}`, kind: 'crumb', thin: [0, 1, 0], polys: crumb(k, [sh.cx + Math.cos(a) * 0.32, y, sh.cz + Math.sin(a) * 0.32], 0.09 + rand(k, 'size') * 0.1, rand(k, 'c') < 0.5 ? look.wall : colors.broken, ink(`crumb:${i}`)) });
   }
   const made = pieces.map((p) => {
@@ -535,7 +540,7 @@ function shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: Sh
   });
   // The foot's own blocks lie down first (they lie the same whichever way the rest went, so they stay put when
   // mending begins and the way is no longer kept), then the big ones, then what fell on them.
-  made.sort((a, b) => Number(b.foot) - Number(a.foot) || (a.foot ? a.h - b.h : b.ch.size! - a.ch.size!) || a.ch.key - b.ch.key);
+  made.sort((a, b) => Number(b.foot) - Number(a.foot) || Number(b.p.kind === 'cap') - Number(a.p.kind === 'cap') || (a.foot ? a.h - b.h : b.ch.size! - a.ch.size!) || a.ch.key - b.ch.key);
   const out: Chunk[] = [];
   for (const { p, h, foot, ch } of made) {
     const r = (n: string): number => rand(ch.key, n);
@@ -576,7 +581,7 @@ function shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: Sh
       up: p.kind === 'crumb' ? 1.2 + r('up') * 1.6 : p.kind === 'cap' ? 0.5 : 0.35 + r('up') * 0.9,
       hop: (p.kind === 'cap' ? 0.05 : 0.03) + r('hop') * 0.05,
       spin: p.kind === 'crumb' ? (r('spin') < 0.5 ? -1 : 1) : 0,
-    });
+    }, p.kind === 'cap' ? Infinity : PILE);
     ch.thrown = !foot;
     out.push(ch);
   }
