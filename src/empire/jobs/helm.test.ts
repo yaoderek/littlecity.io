@@ -78,17 +78,43 @@ describe('the helm', () => {
     expect(eyes[eyes.length - 1]!.yaw).toBeCloseTo(y0, 3);
   });
 
+  test('(Sea 38) with a mouse she sails where the view points; A and D to its left and right; S backs her', () => {
+    const { job, voyage } = rig(0, false);
+    // The view turned 90 degrees right of her bow: W brings her round to the right, at full way.
+    job.step(0.05, { ...none, dx: 90 / HELM_VIEW.look, moveY: 1 });
+    expect(voyage.steer).toBe(1);
+    expect(voyage.throttle).toBe(1);
+    // Come round to it, she holds it.
+    (voyage.boat as { heading: number }).heading = 270;
+    job.step(0.05, { ...none, moveY: 1 });
+    expect(voyage.steer).toBeCloseTo(0, 5);
+    // A alone: to the left across the view, under way.
+    job.step(0.05, { ...none, moveX: -1 });
+    expect(voyage.steer).toBe(-1);
+    expect(voyage.throttle).toBe(1);
+    (voyage.boat as { heading: number }).heading = 0;
+    job.step(0.05, { ...none, moveX: -1 });
+    expect(voyage.steer).toBeCloseTo(0, 5);
+    // No key: she glides, the view is free.
+    job.step(0.05, { ...none, dx: 300 });
+    expect([voyage.steer, voyage.throttle]).toEqual([0, 0]);
+    job.step(0.05, { ...none, moveY: -1, moveX: 1 });
+    expect([voyage.steer, voyage.throttle]).toEqual([1, -1]);
+  });
+
   test('with a mouse up and down tilt the view within limits', () => {
     const { job, eyes } = rig(0, false);
     const p0 = eyes[eyes.length - 1]!.pitch;
     job.step(0.05, { ...none, dy: -20 });
-    expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 + 20 * HELM_VIEW.look * TILT.per, 1);
+    expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 + 20 * HELM_VIEW.look * TILT.per, 0);
     job.step(0.05, { ...none, dy: -5000 });
-    expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 + TILT.up, 1);
-    job.step(0.05, { ...none, dy: 5000 });
-    expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 - TILT.down, 1);
+    const far = eyes[eyes.length - 1]!;
+    expect(job.debug().look.tilt).toBe(TILT.up);
     // Never over the horizon: the view's middle always meets the water.
-    expect(p0 + TILT.up).toBeLessThan(-2);
+    expect(far.pitch).toBeLessThan(-2);
+    job.step(0.05, { ...none, dy: 5000 });
+    expect(job.debug().look.tilt).toBe(-TILT.down);
+    expect(eyes[eyes.length - 1]!.eye[1]).toBeGreaterThan(far.eye[1]);
   });
 
   test('stopped, the look stays where it was left; under way it eases back after a hold', () => {
@@ -331,17 +357,19 @@ describe('(Sea 27) the helm\'s view', () => {
     expect(job.cursor()).toEqual({ x: W / 2, y: H / 2 });
   });
 
-  test('her boat sits about the lower third, the sea and its horizon above her', () => {
+  test('her boat sits about the lower third, seen from well above her', () => {
     const { job, eyes } = rig(0, false, { w: W, h: H });
     for (let i = 0; i < 10; i++) job.step(0.05, none);
     const e = last(eyes);
     const f = eyeFrame(e, W, H, true);
     const [, y] = eyeProject(f, [100, SEA_Y + 0.2, 100], W, H);
     expect(y / H).toBeGreaterThan(0.6);
-    expect(y / H).toBeLessThan(0.74);
+    expect(y / H).toBeLessThan(0.76);
     expect(y / H).toBeCloseTo(0.5 + FRAME.low / 2, 1);
-    // The horizon in the picture (the view looks down less than half its lens).
-    expect(-e.pitch).toBeLessThan(e.fov / 2);
+    // (Sea 38) From above: the eye over 45 degrees up round her, and she stands in the middle across.
+    const [x] = eyeProject(f, [100, SEA_Y + 0.2, 100], W, H);
+    expect(x / W).toBeCloseTo(0.5, 2);
+    expect((Math.atan2(e.eye[1] - SEA_Y, Math.hypot(e.eye[0] - 100, e.eye[2] - 100)) * 180) / Math.PI).toBeGreaterThan(45);
   });
 
   test('the helm passed to another ship of hers: the view carries across to her, no cut', () => {

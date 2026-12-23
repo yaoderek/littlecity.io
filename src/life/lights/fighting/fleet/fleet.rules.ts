@@ -271,7 +271,7 @@ export interface Fleet {
    * nearest of hers, else none named). She never moves by herself till her helm is taken or she is cast off.
    */
   tie(ship: FleetShip, x: number, z: number, heading: number, pier?: { x: number; z: number }): boolean;
-  /** (Sea 35) Casts a moored ship off (at home: from where she is drawn): unmoored, she joins the ship at the helm within FLEET.join. */
+  /** (Sea 35) Casts a moored ship off (at home: from where she is drawn); (Sea 38) moored or lying anywhere, she comes to the ship at the helm. False: she is with her already. */
   loose(ship: FleetShip): boolean;
   /**
    * (Sea 35) The ship the sea last had in hand lies at (x, z, heading) now (gliding to a stop after the helm is left,
@@ -678,6 +678,8 @@ export default defineRules<FleetBag, Fleet>({
     let drawnAt: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null = null;
     /** (Sea 35) The unmoored ships with her (keys): joined within FLEET.join of her, kept till FLEET.leave behind. Not saved. */
     const joined = new Set<string>();
+    /** (Sea 38) Ships told to join from afar: with her however far they are, till they have come within FLEET.join. Not saved. */
+    const called = new Set<string>();
     /** She is at a helm: the unmoored ships near her are hers to lead (Sea 35: wherever she is, home too). */
     const leading = (): boolean => !!atHelmOf(ctx);
     /** Gives each of these ships her order from where she lies: how many. */
@@ -1172,6 +1174,7 @@ export default defineRules<FleetBag, Fleet>({
         const p = pier && fin(pier.x, pier.z) ? { x: pier.x, z: pier.z } : pierNear(x, z, FLEET.mooring);
         bag.out[key] = { x, z, heading, order: null, moored: true, ...(p ? { pier: { x: p.x, z: p.z } } : {}) };
         joined.delete(key);
+        called.delete(key);
         ways.delete(key);
         ctx.emit('changed', null);
         return true;
@@ -1180,7 +1183,8 @@ export default defineRules<FleetBag, Fleet>({
         const key = keyOf(ship);
         if (!key || gone(key) || !afloat().includes(key)) return false;
         const o = bag.out[key];
-        if (o && !o.moored) return false;
+        if (key === helmKey() || (o && !o.moored && joined.has(key))) return false;
+        called.add(key);
         if (o) {
           delete o.moored;
           delete o.pier;
@@ -1305,7 +1309,8 @@ export default defineRules<FleetBag, Fleet>({
             continue;
           }
           const d = hyp(o.x - her.x, o.z - her.z);
-          if (d <= FLEET.join) joined.add(key);
+          if (d <= FLEET.join) called.delete(key);
+          if (d <= FLEET.join || called.has(key)) joined.add(key);
           else if (d > FLEET.leave) joined.delete(key);
         }
         const line = lead && her ? stations(withHer().filter((k) => bag.out[k]!.order?.kind !== 'sail'), her) : new Map<string, { x: number; z: number; heading: number }>();

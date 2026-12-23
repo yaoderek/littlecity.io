@@ -1,3 +1,5 @@
+// (Sea 38, Derek 2026-12-23: "it should just be on hover so you can select anything in fleet without having to move close
+// to it") Pointed at from the helm at any distance, a ship of hers that is not with her offers it too, and comes.
 // (Sea 35) At the helm beside a moored ship of hers (at home, or at another pier of hers), the word over her is "Join
 // fleet": E unmoors her where she lies (her fleet's `loose`, src/life/lights/fighting/fleet/fleet.rules.ts), and, within
 // FLEET.join of the ship at the helm, she comes to her and sails with her fleet. (Taking her helm unmoors her too.)
@@ -17,13 +19,12 @@ export default defineAct({
   targets(w) {
     const f = contentOf(w.empire, fleet);
     if (!f) return [];
-    const b = w.voyage.boat;
     const out: ActTarget[] = [];
     for (const s of f.ships()) {
-      if (s.helm || (s.lies !== 'home' && s.lies !== 'moored')) continue;
+      if (s.helm || s.lies === 'with') continue;
       const at = f.where(s.ship);
-      if (!at || Math.hypot(at.x - b.x, at.z - b.z) > CAST_REACH + 4) continue;
-      out.push({ id: `cast-off:${s.ship}`, x: at.x, z: at.z, reach: CAST_REACH, long: hullOf(s.kind as CraftKind)[0], heading: at.heading });
+      if (!at) continue;
+      out.push({ id: `cast-off:${s.ship}`, x: at.x, z: at.z, reach: CAST_REACH, point: true, long: hullOf(s.kind as CraftKind)[0], heading: at.heading });
     }
     return out;
   },

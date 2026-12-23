@@ -76,6 +76,9 @@ export interface JobFrame {
   dispose(): void;
 }
 
+/** (Sea 38) The keys that sail her. */
+const SAIL_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
 /** A press that moves less than this (CSS pixels) is a click (a job with a free pointer). */
 const CLICK_SLOP = 8;
 /** A job's caption stays up this long at the least (seconds), so a quick catch can still be read. */
@@ -336,6 +339,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     }
     if (JOB_KEYS.has(e.code)) {
       e.preventDefault();
+      // (Sea 38) A sailing key takes the cursor too, not only a click: she sails where the view points, so it never
+      // wanders over the picture by itself.
+      if (!e.repeat && !locked && holds() && SAIL_KEYS.has(e.code)) lock();
       if (!e.repeat) gather.key(e.code, true);
     }
     // Nothing reaches the builder while a job runs (no tools by number, no undo).
@@ -426,6 +432,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
 
   const frame = (dt: number, real: number): void => {
     if (lostAt !== null) settleLoss();
+    layer.classList.toggle('lc-job-aims', !touch && !!running && holds() && mouse !== 'freed');
     if (!running) return stepGlide(real);
     const input = gather.take();
     input.click = click;
