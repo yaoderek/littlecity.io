@@ -151,6 +151,14 @@ Of 96 to 98 together, four pairs in the order old, new, new, old: worst script i
 
 A fault found on the way, `8ab991f07`: several rules numbered a column x + z × 64, which on the Empire's 1024 chart is another column: no cobbles or net racks along a quay, no braces under a dock, a ford's stones laid elsewhere. A column has a number of its own now.
 
+### The phone's memory, the second half: Safari
+
+Measured in Safari's own engine (Playwright's WebKit, a phone's page 390 by 844 at 3x), the page's process and the graphics process each with `footprint`. Not on a real iPhone: under pressure iOS also looks for what is not used by itself.
+
+99. `aca9129e2` The wild grass kept each district's height table (1 MB each) to ask a few columns of it: a small table of what it asked. About 35 MB of arrays less held; the page's process weighs the same (887 to 895 MB), as most of those tables was never touched.
+100. `48ff9517a` **The Empire opened again in the same tab (a reload, or from the Free game) was made on top of the last one**, which nobody held: Safari looks for that only once as much again has been asked for. 1,327 to 1,589 MB at rest and 1,750 to 2,270 at the most → 580 to 900 MB, and never more than the first page took. There is one thing that engine does look for at once and at everything, a program's memory (WebAssembly), and one more reason it kept the old page, addresses left lying on the stack: `src/app/room.ts`. Behind the loader, in the time the game's code takes to come: the loader goes when it did. Thirty reloads of one tab: the last world kept in none; of fifteen first reloads, in one. Chrome does it by itself and is not asked.
+101. `bf5319a54` **The interface's own full-screen layer was painted again sixty times a second** with nothing on it moving: the guide's square was written every frame with the same numbers (and breathed smoothly), the helm's chart turned inside that layer, the far lights and stacks and the map's wash were wiped whole and drawn again. Now each is drawn when it would come out another (`src/life/lights/drawn.ts`), only its own part is wiped, and the chart has a layer of its own. Full-screen paints a second: a new game 61 → 5, open sea 60 → 0, a fight 60 → 1, the map 60 → 2; the graphics process 686 → 510, 763 → 638, 689 → 620, 753 → 670 MB. In Chrome on the Mac it is not to be measured: this one is a phone's memory and battery.
+
 ## Tried and dropped
 
 - **Lean vertex inputs:** 24 numbers a vertex down to 12 (pattern, cut and ink in one tag; the slot's numbers, the normal and
@@ -179,3 +187,8 @@ A fault found on the way, `8ab991f07`: several rules numbered a column x + z × 
 - **Reading a town's rules in idle moments** between clicks: the read fell from 5.1 to 3.6 ms a click, 2 % more instructions
   in all, and no frame the better for it.
 - **The page's second mottle only in the mist, and its power curve from a table:** 0.0 ms each on the card.
+- **The layers' column tables used again, or one shared by all quays**, while a world opens: 367 MB of arrays fewer made in
+  Safari's opening, and neither its peak (1,232 to 1,290 against 1,256 to 1,362 MB) nor its time moved.
+- **Asking Safari for room with large arrays** before a second world: it looked in 4 runs of 17. With programs' memories of
+  4 GB each it looked every time and then not again for the rest of the visit (1,616 MB after a first opening): one page each.
+- **`will-change: transform`** for the helm's chart: no layer of its own in Safari; `translateZ(0)` gives one.
