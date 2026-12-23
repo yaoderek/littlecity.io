@@ -13,7 +13,7 @@
 
 import { CELL_H, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { yardCells } from '@/empire/lights/home/ground';
+import { yardAt } from '@/empire/lights/home/ground';
 import { isWork, type WorkKind } from '@/empire/lights/home/works';
 import { RATE } from '@/empire/lights/home/tuning';
 import { t } from '@/i18n';
@@ -127,12 +127,13 @@ export function createWorksUi(o: {
       const list: Box3[] = [];
       const top = Math.max(...s.cells.map((c) => keyY(c)));
       for (const c of s.cells) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: (keyY(c) + 1) * CELL_H + (keyY(c) === top ? 0.6 : 0), z1: keyZ(c) + 1 });
-      for (const c of yardCells(shape, s)) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + 0.85, z1: keyZ(c) + 1 });
+      const yard = yardAt(shape, s, y.cell);
+      for (const c of yard) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + 0.85, z1: keyZ(c) + 1 });
       // (A brickworks' kiln: the tower beside its yard.)
-      const by = new Set(yardCells(shape, s).flatMap((c) => ([0, 1, 2, 3] as Dir4[]).map((d) => neighbor(c, d))));
-      for (const [id, r] of shape.roles) {
-        const kiln = r.role === 'brick-kiln' ? shape.structures.get(id) : undefined;
-        if (!kiln?.cells.some((c) => by.has(c))) continue;
+      const beside = new Set(yard.flatMap((c) => ([0, 1, 2, 3] as Dir4[]).map((d) => shape.structureAt.get(neighbor(c, d)))));
+      for (const id of beside) {
+        const kiln = id !== undefined && shape.roles.get(id)?.role === 'brick-kiln' ? shape.structures.get(id) : undefined;
+        if (!kiln) continue;
         const up = Math.max(...kiln.cells.map(keyY));
         for (const c of kiln.cells) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: (keyY(c) + 1) * CELL_H + (keyY(c) === up ? 0.9 : 0), z1: keyZ(c) + 1 });
       }

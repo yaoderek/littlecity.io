@@ -22,6 +22,8 @@ export interface YardPlace {
   structure: StructureId;
   /** The saw shed's square (a sawpit) or the rail's (a quarry), +Z along the yard (to the face, for a quarry). */
   at: YardFrame;
+  /** The square its 'work-yard' socket stands in. */
+  cell: CellKey;
   /** A quarry: the square under the rock, +Z toward it. */
   face?: YardFrame;
   /** A brickworks: how many storeys its kiln has. */
@@ -66,7 +68,7 @@ const yardsIn = keptBy((shape: ShapePlan): readonly YardPlace[] => {
       if (!st || st.cells.length === 0) continue;
       let anchor = Infinity;
       for (const c of st.cells) if (c < anchor) anchor = c;
-      const y: YardPlace = { key: `${role}@${anchor}`, kind: role, structure: s.structure, at: frameOf(s.cell, s.dir), wood: [] };
+      const y: YardPlace = { key: `${role}@${anchor}`, kind: role, structure: s.structure, at: frameOf(s.cell, s.dir), cell: out.get(s.structure)?.cell ?? s.cell, wood: [] };
       if (role === 'brickworks') {
         const kiln = shape.structureAt.get(neighbor(neighbor(s.cell, s.dir), s.dir));
         y.storeys = Math.max(1, (kiln !== undefined ? shape.structures.get(kiln)?.cells.length : undefined) ?? 1);

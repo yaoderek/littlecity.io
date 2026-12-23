@@ -37,12 +37,7 @@ function byWater(facts: ShapePlan['facts'], yard: readonly CellKey[]): boolean {
   return false;
 }
 
-/** The yard's squares of a works' house: the path region its 'work-yard' socket lies in. */
-export function yardCells(shape: ShapePlan, house: Structure): readonly CellKey[] {
-  return yardAt(shape, house, shape.sockets.find((s) => s.type === 'work-yard' && s.structure === house.id)?.cell);
-}
-
-/** …with that socket's cell known already (undefined: it has none, and the house's own squares stand in). */
+/** The yard's squares of a works' house: the path region its 'work-yard' socket's square lies in (no such square: the house's own stand in). */
 export function yardAt(shape: ShapePlan, house: Structure, socket: CellKey | undefined): readonly CellKey[] {
   if (socket === undefined) return house.cells;
   const id = shape.facts.floorAt.get(socket);
