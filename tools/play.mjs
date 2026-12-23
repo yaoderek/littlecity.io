@@ -10,6 +10,7 @@
 //   voyage   from the town to the helm, a long way fast through new districts, and home
 //   fight    her fleet against an outpost and its sloop: turn, fire, ships burning; then its walls and houses blown up
 //   cards    the map and the cards, opened and closed
+//   towers, moor, piers   tall towers coming down; sailing in to moor; along the harbour's docks at the helm
 //
 // For each: frames (median, p95, p99, worst, over 20 ms, over two refreshes), what the worst frames held, the delay
 // from an input to the first picture after it as Chrome itself counts it (EventLatency: the event's making to the
@@ -18,13 +19,16 @@
 //   VITE_FORUM_URL= VITE_POSTHOG_KEY= npx vite build --outDir <dir>
 //   tools/turn.sh gpu node tools/play.mjs --dist <dir> [--port 5433] [--sessions town,voyage,fight,cards]
 //        [--width 2560 --height 1440 --dpr 1 | --native] [--headless] [--seconds 60] [--rounds 1] [--label l]
-//        [--quality n] [--profile dir] [--shots dir] [--out file.json]
+//        [--quality n] [--cpu 4] [--profile dir] [--shots dir] [--out file.json]
 //   (--native: the window as it is on this screen, at its own pixel ratio. --headless: the same Chrome with no
 //   window: a clock of 60 a second whatever the screen. --rounds: the sessions again and again on the same page.
 //   --quality: pins the level, the governor off. --cold: every shader new to this Mac, as after a publish that changed
 //   them, and when each is first drawn. --inject file: a script put into the page before the game, to count what a
 //   question needs counted; what its `__inject()` returns is in --out. --keep dir: the browser's
-//   own folder, kept from run to run, as a player who was here before has it. --start: how the page opened too: its marks, its slow frames, what it drew first.)
+//   own folder, kept from run to run, as a player who was here before has it. --start: how the page opened too: its marks, its slow frames, what it drew first.
+//   --heap: what was made and thrown away, by who made it (it slows the page: not with timings). --page: what the browser itself does for the
+//   page, by kind. --free: no clock, each
+//   frame as soon as the last is done: how many a second there would be on a faster screen.)
 
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -540,6 +544,54 @@ const SESSIONS = {
       await wait(ms * 0.9);
     },
   },
+  // At the helm along the harbour's own docks, four columns off them, at a harbour's pace: the piers are always near.
+  piers: {
+    q: 'ready=harbour-full&debug=1',
+    async before(page) {
+      await page.evaluate(() => window.__lc.sea?.takeHelm());
+      await wait(2000);
+      return '';
+    },
+    async run(page, m, ms) {
+      await mark(page, 'along the docks');
+      const n = await page.evaluate((till) => {
+        const lc = window.__lc, v = lc.sea.voyage, b = v.boat, R = 40, S = 2 * R + 1;
+        const x0 = Math.floor(b.x), z0 = Math.floor(b.z), far = new Int16Array(S * S).fill(-1), q = [];
+        for (let i = 0; i < S * S; i++) if (v.solid(x0 - R + (i % S) + 0.5, z0 - R + Math.floor(i / S) + 0.5)) (far[i] = 0), q.push(i);
+        for (let k = 0; k < q.length; k++)
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const x = (q[k] % S) + dx, z = Math.floor(q[k] / S) + dz, j = x + z * S;
+            if (x >= 0 && z >= 0 && x < S && z < S && far[j] < 0) (far[j] = far[q[k]] + 1), q.push(j);
+          }
+        // The water four columns off anything, the nearest next each time.
+        const left = new Set(q.filter((i) => far[i] === 4)), way = [];
+        let at = R + R * S;
+        while (left.size && way.length < 140) {
+          let best = -1, bd = 1e9;
+          for (const i of left) {
+            const d = Math.hypot((i % S) - (at % S), Math.floor(i / S) - Math.floor(at / S));
+            if (d < bd) [best, bd] = [i, d];
+          }
+          left.delete(best);
+          way.push([x0 - R + (best % S) + 0.5, z0 - R + Math.floor(best / S) + 0.5]);
+          at = best;
+        }
+        const t0 = performance.now();
+        const sail = (t) => {
+          if (t - t0 > till) return;
+          const along = Math.max(0, ((t - t0) / 1000) * 4) % (way.length - 1), i = Math.floor(along), [p, r] = [way[i], way[i + 1]];
+          b.x = p[0] + (r[0] - p[0]) * (along - i);
+          b.z = p[1] + (r[1] - p[1]) * (along - i);
+          b.heading = ((((Math.atan2(-(r[0] - p[0]), -(r[1] - p[1])) * 180) / Math.PI) % 360) + 360) % 360;
+          window.requestAnimationFrame(sail);
+        };
+        window.requestAnimationFrame(sail);
+        return way.length;
+      }, ms);
+      await mark(page, `along the docks, ${n} columns of them`);
+      await wait(ms);
+    },
+  },
   cards: {
     q: 'ready=harbour-full&debug=1',
     async before(page) {
@@ -576,11 +628,19 @@ const SESSIONS = {
   },
 };
 
+const PAGE = new Set(['UpdateLayoutTree', 'Layout', 'PrePaint', 'Paint', 'Layerize', 'Commit', 'HitTest', 'IntersectionObserverController::computeIntersections', 'MinorGC', 'MajorGC', 'V8.GC_MC_INCREMENTAL', 'FunctionCall', 'FireAnimationFrame', 'EventDispatch', 'TimerFire', 'RunTask', 'UpdateLayerTree', 'CompositeLayers', 'HandlePostMessage', 'GPUTask', 'RasterTask', 'ImageDecodeTask']);
 /** Chrome's own account of every input (its making to its picture on the glass) and of every frame, from its trace. */
 async function startTrace(cdp) {
-  const live = new Map(), inputs = [], frames = {};
+  const live = new Map(), inputs = [], frames = {}, page = {};
   const take = (e) => {
     for (const ev of e.value) {
+      // (--page: what the browser itself does for the page, which no script's time holds.)
+      if (ev.ph === 'X' && PAGE.has(ev.name)) {
+        const p = (page[ev.name] ??= [0, 0, 0]);
+        p[0]++;
+        p[1] += (ev.dur ?? 0) / 1000;
+        p[2] = Math.max(p[2], (ev.dur ?? 0) / 1000);
+      }
       if (ev.name === 'EventLatency') {
         const id = `${ev.pid}:${ev.id ?? ev.id2?.local ?? ev.id2?.global}`;
         if (ev.ph === 'b') live.set(id, ev);
@@ -597,13 +657,13 @@ async function startTrace(cdp) {
     }
   };
   cdp.on('Tracing.dataCollected', take);
-  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['input', 'cc', 'benchmark', 'latency'], excludedCategories: ['*'], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
+  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['input', 'cc', 'benchmark', 'latency', ...(flags.page ? ['devtools.timeline'] : [])], excludedCategories: ['*'], recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
   return async () => {
     const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
     await cdp.send('Tracing.end');
     await done;
     cdp.off('Tracing.dataCollected', take);
-    return { inputs, frames };
+    return { inputs, frames, page };
   };
 }
 
@@ -627,7 +687,7 @@ const launch = (view) => chromium.launchPersistentContext(profileDir, {
   ...view,
   channel: 'chrome',
   headless: Boolean(flags.headless),
-  args: ['--disable-blink-features=AutomationControlled', '--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion', '--no-first-run', '--enable-precise-memory-info', ...(native ? ['--start-maximized'] : [])],
+  args: ['--disable-blink-features=AutomationControlled', '--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion', '--no-first-run', '--enable-precise-memory-info', ...(native ? ['--start-maximized'] : []), ...(flags.free ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])],
 });
 const out = [];
 for (const name of wanted) {
@@ -658,6 +718,7 @@ for (const name of wanted) {
   const note = await s.before(page);
   const cdp = await ctx.newCDPSession(page);
   const m = driver(page, cdp);
+  if (flags.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flags.cpu) });
   await wait(3000);
   for (let r = 0; r < rounds; r++) {
     if (flags.profile) {
@@ -665,6 +726,7 @@ for (const name of wanted) {
       await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
       await cdp.send('Profiler.start');
     }
+    if (flags.heap) await cdp.send('HeapProfiler.startSampling', { samplingInterval: 32768, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
     const stop = await startTrace(cdp);
     const before = await worked(ctx);
     await page.evaluate(() => {
@@ -686,6 +748,8 @@ for (const name of wanted) {
       fs.mkdirSync(path.resolve(String(flags.profile)), { recursive: true });
       fs.writeFileSync(path.join(path.resolve(String(flags.profile)), `${label}-${name}${r || ''}.cpuprofile`), JSON.stringify(profile));
     }
+    if (flags.page) console.log(`  the browser's own work for the page, a frame: ${Object.entries(trace.page).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, ms, most]]) => `${k} ${(ms / got.frames.length).toFixed(3)} ms (${(n / got.frames.length).toFixed(2)}, worst ${most.toFixed(1)})`).join(', ')}`);
+    if (flags.heap) thrown((await cdp.send('HeapProfiler.stopSampling')).profile, got.frames.length);
     if (flags.shots) {
       fs.mkdirSync(path.resolve(String(flags.shots)), { recursive: true });
       await page.screenshot({ path: path.join(path.resolve(String(flags.shots)), `${label}-${name}${r || ''}.png`) });
@@ -696,6 +760,24 @@ for (const name of wanted) {
 }
 if (flags.out) fs.writeFileSync(path.resolve(String(flags.out)), JSON.stringify(out));
 process.exit(0);
+
+/** The bytes a frame a heap profile saw made, whether kept or not: by the function that made them, and the one that asked it. */
+function thrown(profile, frames) {
+  const own = new Map(), all = new Map();
+  const walk = (n, path) => {
+    const f = n.callFrame, name = `${f.functionName || '(anon)'}:${f.lineNumber + 1}`;
+    if (n.selfSize) {
+      const who = [name, ...path.slice(0, 3)].join(' < ');
+      own.set(who, (own.get(who) ?? 0) + n.selfSize);
+      for (const p of new Set([name, ...path])) all.set(p, (all.get(p) ?? 0) + n.selfSize);
+    }
+    for (const c of n.children) walk(c, [name, ...path]);
+  };
+  walk(profile.head, []);
+  const kb = (x) => (x / 1024 / frames).toFixed(2);
+  const list = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `    ${kb(v)} KB a frame  ${k}`).join('\n');
+  console.log(`  made a frame: ${kb([...own.values()].reduce((a, b) => a + b, 0))} KB; by who made it:\n${list(own, 45)}\n  and under whom:\n${list(all, 60)}`);
+}
 
 /**
  * What the page's processes and Chrome's graphics process have done so far: instructions carried out, as macOS
