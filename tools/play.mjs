@@ -894,7 +894,7 @@ function report(name, r, note, got, trace, cpu) {
     return sum;
   };
   const parts = mean('parts'), sys = mean('sys');
-  console.log(`  mean a frame by the clock: ${listed(parts, 8)} | ${listed(sys, 8)}`);
+  console.log(`  mean a frame by the clock: ${listed(parts, 8)} | ${listed(sys, Number(flags.sys ?? 8))}`);
   const by = new Map();
   for (const f of fr) (by.get(phase(f.at)) ?? by.set(phase(f.at), []).get(phase(f.at))).push(f);
   for (const [k, list] of by) console.log(`    ${k.padEnd(14)} ${String(list.length).padStart(5)} frames, ${spread(list.map((f) => f.gap))}, over 20 ms ${list.filter((f) => f.gap > 20).length}; js ${spread(list.map((f) => f.js))}`);
