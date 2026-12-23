@@ -211,6 +211,8 @@ export interface LightsUi {
   canLay(edits: readonly Edit[]): boolean;
   /** (Home 19) A square nothing is laid on (./gate.ts `keptSquare`): a works laid whole keeps clear of it. */
   kept?(cell: CellKey): boolean;
+  /** An undo, a redo or an erase is done in `act`: the Blocks it gives back are on the bar's count at once. */
+  givingBack<T>(act: () => T): T;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
   startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
@@ -981,6 +983,16 @@ export function createLightsUi(o: {
       if (!guide || !tray || tray.state.idle || !view?.screenToRay) return null;
       const r = view.screenToRay(x, y);
       return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
+    },
+    givingBack(act) {
+      const before = empire().blocks;
+      const done = act();
+      const now = empire().blocks;
+      if (now > before) {
+        shownBlocks.back(now - before, now);
+        dirty = true;
+      }
+      return done;
     },
     chop(x, y, pick) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;

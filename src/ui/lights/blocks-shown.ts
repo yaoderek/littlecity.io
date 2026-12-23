@@ -3,7 +3,8 @@
 // once, the trader's as her crew sets each crate down). The tile used to jump at the count and then stand
 // still while the cards landed. Now it rises as they land: each landing brings it its share of what is still
 // owed; with nothing flying and nothing to come, it catches up within CATCH_UP_MS of the last change; a card
-// that never comes holds it back at most WAIT_MOST_MS. Spending shows at once. Pure. Owner: Interface.
+// that never comes holds it back at most WAIT_MOST_MS. Spending shows at once, and so does what an undo, a redo or
+// an erase gives back (no card flies for it: the tile stood still for two seconds, as if an undo ate the blocks). Pure. Owner: Interface.
 
 /** With no card flying and none to come, the tile equals the rules' count this long after the last change. */
 export const CATCH_UP_MS = 2000;
@@ -23,6 +24,8 @@ export interface ShownBlocks {
   landed(n: number, rules: number, now: number, cards: Cards): boolean;
   /** Blocks bought at the tile's own tag (no card flies): the tile shows the count at once. */
   catchUp(rules: number): void;
+  /** `n` blocks given back by an undo, a redo or an erase: on the tile at once; what cards still owe waits for them. */
+  back(n: number, rules: number): void;
 }
 
 export function createShownBlocks(start: number, now = 0): ShownBlocks {
@@ -56,6 +59,10 @@ export function createShownBlocks(start: number, now = 0): ShownBlocks {
     },
     catchUp(rules) {
       shown = rules;
+      was = rules;
+    },
+    back(n, rules) {
+      shown = Math.min(rules, shown + Math.max(0, n));
       was = rules;
     },
   };

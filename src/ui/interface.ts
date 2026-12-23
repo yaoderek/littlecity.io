@@ -422,11 +422,13 @@ export function createInterface(host: InterfaceHost): Interface {
   /** A press the Hand took: the run that follows is the Hand's, whatever happens to what it holds. */
   let handRun = false;
   const handHeld = (): boolean => !tray.state.idle && tray.state.item === 'hand' && !growth.active;
+  /** Empire: the Blocks an undo, a redo or an erase gives back show at once. */
+  const givingBack = <T>(act: () => T): T => (lightsUi ? lightsUi.givingBack(act) : act());
   const undoNow = (): void => {
     tally('undo');
     // In Empire what is done is done: undo reaches the player's own building only (design 6.6).
     if (mischief.undo()) return;
-    if (handGame.undo()) tutorial.undone();
+    if (givingBack(() => handGame.undo())) tutorial.undone();
     else refusedTravel();
   };
   /** Empire on the one world: an undo or redo the Blocks no longer pay for was refused; say so by the tray. */
@@ -436,7 +438,7 @@ export function createInterface(host: InterfaceHost): Interface {
     lightsUi.showRefusal(r.width / 2, r.height - 140);
   };
   const redoNow = (): void => {
-    if (!handGame.redo()) refusedTravel();
+    if (!givingBack(() => handGame.redo())) refusedTravel();
   };
 
   // ── grow a town (design section 15a) ───────────────────────────────────
@@ -1641,7 +1643,7 @@ export function createInterface(host: InterfaceHost): Interface {
       // Empire: X held, a click erases (what a right click did in Free build), whatever is in hand.
       if (nav?.erasing) {
         const seen = look(x, y, game.world, false);
-        if (seen && collector.hand(() => perform(planErase(seen.pick, seen.ctx), x, y))) {
+        if (seen && collector.hand(() => givingBack(() => perform(planErase(seen.pick, seen.ctx), x, y)))) {
           navigator.vibrate?.(12);
           tally('erased');
         }
@@ -1695,7 +1697,8 @@ export function createInterface(host: InterfaceHost): Interface {
           placeRun(x, y, seen, length);
           return true;
         }
-        return perform(planUse(tool(), seen.pick, seen.ctx), x, y);
+        const use = (): boolean => perform(planUse(tool(), seen.pick, seen.ctx), x, y);
+        return item === 'erase' ? givingBack(use) : use();
       });
       if (!done) return;
       lightsUi?.works?.laid(item, laidWorks?.house ?? seen.pick.target, laidWorks?.good);
@@ -1719,7 +1722,7 @@ export function createInterface(host: InterfaceHost): Interface {
       const seen = look(x, y, game.world, false);
       if (lightsUi?.fell?.(seen?.pick.hit === 'block' ? seen.pick.cell : null, x, y)) return;
       if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
-      if (seen && collector.hand(() => perform(planErase(seen.pick, seen.ctx), x, y))) {
+      if (seen && collector.hand(() => givingBack(() => perform(planErase(seen.pick, seen.ctx), x, y)))) {
         navigator.vibrate?.(12);
         tally('erased');
         tutorial.undone();

@@ -21,6 +21,17 @@ describe('the Blocks tile', () => {
     expect(b.shown).toBe(30);
   });
 
+  test('an undo gives its block back on the tile at once; what the cards still owe waits for them', () => {
+    const b = createShownBlocks(5, 0);
+    b.update(9, 0, { flying: 0, expected: 4 });
+    b.back(1, 10);
+    expect(b.shown).toBe(6);
+    b.update(10, 100, { flying: 0, expected: 4 });
+    expect(b.shown).toBe(6);
+    b.back(50, 10);
+    expect(b.shown).toBe(10);
+  });
+
   test('a discovery: its cards fly at once and the tile equals the count when the last lands', () => {
     const b = createShownBlocks(5, 0);
     b.update(9, 0, { flying: 3, expected: 0 });
