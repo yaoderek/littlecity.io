@@ -24,7 +24,7 @@
 //     lighthouses themselves stand over it as they are: ../lighthouses/towers.show.ts, render/mist.ts.)
 
 import { findPieceYards } from '@/empire/lights/sea/yard';
-import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { type CellKey, CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
@@ -37,7 +37,7 @@ import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { seaWay } from '@/empire/voyage/sea-way';
-import { builtOnWater, nearestClear } from '@/empire/voyage/solid';
+import { nearestClear, seaBuilt } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -104,6 +104,8 @@ import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls'
 import { touchPicture } from './touch/pictures';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 import { onPage } from '@/life/page';
+import { keptCells } from '@/world/standing';
+import { piecesOf } from '@/empire/lights/shared/pieces';
 
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
 function hide(el: HTMLElement, hidden: boolean): void {
@@ -215,7 +217,14 @@ export function startSea(host: SeaHost): Sea {
   const { view, empire, plan } = host;
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
   // (Home 18) And her great works (the sea fort, the dry dock, the great market), which are drawn, not blocks.
-  const atSeaOf = (w: World): number[] => [...builtOnWater(w.blocks.keys(), host.height, plan.size, w.blocks), ...(empire.realm?.stood(plan.size) ?? [])];
+  // (Platform 33) The same list while none of it changes, so a house on land lays no new sea.
+  const builtNow = seaBuilt(host.height, plan.size, true);
+  let seaWas: { from: readonly number[]; laid: number | undefined; all: number[] } | null = null;
+  const atSeaOf = (w: World): number[] => {
+    const from = builtNow(w), laid = empire.realm?.laid;
+    if (seaWas?.from !== from || seaWas.laid !== laid) seaWas = { from, laid, all: [...from, ...(empire.realm?.stood(plan.size) ?? [])] };
+    return seaWas.all;
+  };
   let laid = empire.realm?.laid;
   let world = host.world();
   // (Sea 14) Every other craft on the water as it is drawn now, each its rectangle (the duel's for a foe): what her
@@ -287,15 +296,23 @@ export function startSea(host: SeaHost): Sea {
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   useSea(view.stage, show);
+  /** The columns of the slips and what stands at them that a world's blocks show, whosever: found once a world. */
+  let slipsOf: { w: World; cols: number[] } | null = null;
+  const slipCols = (w: World): readonly number[] => {
+    if (slipsOf?.w !== w) {
+      const yards = findPieceYards({ blocks: w.blocks, docks: piecesOf(w).docks }, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0);
+      slipsOf = { w, cols: yards.flatMap((y) => y.pieces.flatMap((pc) => pc.cols.map((c) => c.x + c.z * plan.size))) };
+    }
+    return slipsOf.cols;
+  };
   /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
   const byBerth = (w: World, n = 3): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
     const found: { x: number; y: number; z: number; score: number }[] = [];
     // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
-    const yardCols = new Set<number>();
+    const yardCols = new Set(slipCols(w));
     // (Sea 28) Her yards as the rules keep them, every piece of each; and any slip the blocks show besides.
     for (const y of empire.yards()) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
-    for (const y of findPieceYards(w, (x, z) => (host.height[x + z * plan.size] ?? 0) === 0)) for (const pc of y.pieces) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (let dz = -12; dz <= 12; dz++)
       for (let dx = -12; dx <= 12; dx++) {
         const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;
@@ -326,6 +343,8 @@ export function startSea(host: SeaHost): Sea {
   let gunAt: { x: number; y: number; z: number } | null = null;
   /** (Sea 16j) What is built by the pier (houses, beacons, anything over the ground or the planks): its column, from the ground to its top. */
   let builtByPier: { x: number; z: number; y0: number; y1: number }[] = [];
+  /** What stands round the pier's head, wherever that is. */
+  let nearHead: { x: number; z: number; cells: (w: World) => readonly CellKey[] } | null = null;
   const layPier = (w: World): void => {
     const kit = crateSpots(w, 3);
     const near = (p: { x: number; z: number }): number => Math.min(...kit.map((c) => Math.hypot(c.x - p.x, c.z - p.z)));
@@ -355,10 +374,13 @@ export function startSea(host: SeaHost): Sea {
         }
     }
     const builtCols = new Map<number, { x: number; z: number; y0: number; y1: number }>();
+    if (at && (nearHead?.x !== at.x || nearHead.z !== at.z)) {
+      const { x: ax, z: az } = at;
+      nearHead = { x: ax, z: az, cells: keptCells((_b, k) => Math.abs(keyX(k) + 0.5 - ax) <= 10 && Math.abs(keyZ(k) + 0.5 - az) <= 10) };
+    }
     if (at)
-      for (const k of w.blocks.keys()) {
+      for (const k of nearHead!.cells(w)) {
         const x = keyX(k), y = keyY(k), z = keyZ(k);
-        if (Math.abs(x + 0.5 - at.x) > 10 || Math.abs(z + 0.5 - at.z) > 10) continue;
         const h = host.height[x + z * plan.size] ?? 0;
         // (The pier's own planks and the ground are not in the way: only what stands on them.)
         if (y < Math.max(h, 1)) continue;

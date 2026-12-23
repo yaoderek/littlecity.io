@@ -253,9 +253,10 @@ export interface LifeRuntime {
   sync(town: Town): void;
   /**
    * (Platform 14b) The same as sync, a system at a time: each next() does one system's part (the last, the
-   * props and actors), so a big world's sync can be spread over frames. Nothing else syncs meanwhile.
+   * props and actors), so a big world's sync can be spread over frames. Nothing else syncs meanwhile. (Platform 33)
+   * Each gives the milliseconds that system's next update is likely to take because of it (it reads the town again).
    */
-  syncSteps(town: Town): Generator<void, void>;
+  syncSteps(town: Town): Generator<number, void>;
   /** Advance every system and behaviour. Call once per frame after signals.advance(). */
   update(dt: number): void;
   dispose(): void;

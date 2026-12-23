@@ -45,6 +45,7 @@ import { hitBox } from './shore/ground';
 import { appView, capFor, rough } from './view';
 import { PACE, Walker, type Pt } from './walker';
 import { seaOf } from './sea/show';
+import { structuresOf } from '@/resolve/parts';
 
 export { PILE, type Beach } from './beach';
 
@@ -178,8 +179,7 @@ const M = new Array<number>(16).fill(0);
 export function firstHouse(shape: ShapePlan, nav: NavGraph | null, fire: P2): { id: StructureId; outside: Pt; door: Pt } | null {
   if (!nav) return null;
   let best: { id: StructureId; outside: Pt; door: Pt } | null = null, bd = 30;
-  for (const s of shape.structures.values()) {
-    if (s.kind !== 'house') continue;
+  for (const s of structuresOf(shape, 'house')) {
     for (const di of nav.doorsOf.get(s.id) ?? []) {
       const door = nav.doors[di]!;
       if (door.node < 0 || door.hatch) continue;

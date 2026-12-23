@@ -55,6 +55,11 @@ export interface LifeOptions {
   onError?(what: string, error: unknown): void;
 }
 
+/** What a system's first update after a sync is taken to cost before one was seen, milliseconds. */
+const AFTER_SYNC = 0.3;
+/** Systems up to this order (the landing's, src/life/feedback) are told of a town in the first step of a sync. */
+const AT_ONCE = 10;
+
 /** The runtime, with a few numbers for the benchmark and for tests. */
 export interface Life extends LifeRuntime {
   /** How many behaviours and systems are running now. */
@@ -156,8 +161,19 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
   const running = new Map<string, Running>();
   /** The live ones as a flat list, rebuilt on sync: the per-frame loop touches no Map. */
   let active: Running[] = [];
-  let town: Town | null = null;
   let systemCtx: SystemContext | null = null;
+  /**
+   * (Platform 33) What a system's first update after a sync takes, milliseconds: many only mark there that the town is
+   * new and read it again in their next update, so the steps of a sync spread over frames say what they leave to it.
+   */
+  const after = new Map<System, number>();
+  /** Synced since their last update. */
+  const synced = new Set<System>();
+  /**
+   * (Platform 33) The town each system was last told of: what it compares the next with. A sync under way may be left
+   * for a newer one; each system then goes from the town it knows to the newest, whoever had got how far.
+   */
+  const told = new Map<System, Town>();
 
   const reported = new Set<string>();
   const report = (what: string, error: unknown): void => {
@@ -236,7 +252,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
   };
 
   /** One system's sync a step (see LifeRuntime.syncSteps). */
-  function* syncSteps(next: Town): Generator<void, void> {
+  function* syncSteps(next: Town): Generator<number, void> {
     if (!systemCtx) {
       systemCtx = { stage, signals, seed: next.shape.world.seed };
       const ok: System[] = [];
@@ -250,16 +266,25 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       }
       systems = ok;
     }
+    // (Platform 33) What stands was put back at its resting frame by the renderer where the dressing drew it anew: its
+    // pose is given back now, not when the items' own turn comes, frames later.
+    if (next.dressing) for (const r of active) (r.ctx.instance as Posed).rebind((r.ctx.instance as Posed).real);
+    let owed = 0;
     for (const s of systems) {
       try {
-        s.sync?.(systemState.get(s), next, town, systemCtx);
+        s.sync?.(systemState.get(s), next, told.get(s) ?? null, systemCtx);
       } catch (error) {
         report(`system '${s.id}' (sync)`, error);
       }
-      yield;
+      told.set(s, next);
+      synced.add(s);
+      owed += after.get(s) ?? AFTER_SYNC;
+      // (The landing and what comes before it in the first step: a piece placed falls from its first frame on.)
+      if ((s.order ?? 0) <= AT_ONCE) continue;
+      yield owed;
+      owed = 0;
     }
     syncItems(next);
-    town = next;
   }
   return {
     get counts() {
@@ -278,10 +303,12 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
         for (let i = 0; i < systems.length; i++) {
           const s = systems[i]!;
           try {
-            if (census) {
+            if (census || synced.delete(s)) {
               const t0 = performance.now();
               s.update(systemState.get(s), dt, signals, systemCtx);
-              census.sys(s.id, performance.now() - t0);
+              const ms = performance.now() - t0;
+              if (census) census.sys(s.id, ms);
+              else after.set(s, ((after.get(s) ?? ms) + ms) / 2);
             } else s.update(systemState.get(s), dt, signals, systemCtx);
           } catch (error) {
             report(`system '${s.id}' (update)`, error);
@@ -341,7 +368,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       }
       systemState.clear();
       systemCtx = null;
-      town = null;
+      told.clear();
     },
   };
 }

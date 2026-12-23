@@ -22,7 +22,8 @@
 //   (--native: the window as it is on this screen, at its own pixel ratio. --headless: the same Chrome with no
 //   window: a clock of 60 a second whatever the screen. --rounds: the sessions again and again on the same page.
 //   --quality: pins the level, the governor off. --cold: every shader new to this Mac, as after a publish that changed
-//   them, and when each is first drawn. --keep dir: the browser's
+//   them, and when each is first drawn. --inject file: a script put into the page before the game, to count what a
+//   question needs counted; what its `__inject()` returns is in --out. --keep dir: the browser's
 //   own folder, kept from run to run, as a player who was here before has it. --start: how the page opened too: its marks, its slow frames, what it drew first.)
 
 import { spawn } from 'node:child_process';
@@ -574,6 +575,7 @@ for (const name of wanted) {
   if (!s) throw new Error(`no session ${name} (${Object.keys(SESSIONS).join(', ')})`);
   const ctx = await launch(native ? { viewport: null } : { viewport: { width: W, height: H }, deviceScaleFactor: dpr });
   await ctx.addInitScript(install);
+  if (flags.inject) await ctx.addInitScript({ path: path.resolve(String(flags.inject)) });
   if (flags.cold) await ctx.addInitScript(coldShaders, 1000 + Math.random() * 9000);
   // (The page takes this browser for a player's: nothing of it may leave the machine. Its analytics never hear of it.)
   await ctx.route((url) => url.hostname !== '127.0.0.1', (r) => r.abort());
@@ -614,7 +616,7 @@ for (const name of wanted) {
       const p = window.__play;
       p.on = false;
       const g = window.__lc.view.stats?.();
-      return { frames: p.frames, events: p.events, lags: p.lags, marks: p.marks, built: p.built, programs: p.programs ?? [], heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
+      return { frames: p.frames, events: p.events, lags: p.lags, marks: p.marks, built: p.built, programs: p.programs ?? [], injected: window.__inject?.() ?? null, heap: performance.memory?.usedJSHeapSize ?? 0, blocks: window.__lc.world().blocks.size, card: g?.bytes ?? null, screen: [window.innerWidth, window.innerHeight, window.devicePixelRatio] };
     });
     const trace = await stop();
     if (flags.profile) {
@@ -657,5 +659,5 @@ function report(name, r, note, got, trace) {
   console.log(`  sharpness level: ${levels.map(([t, l]) => `${l} from ${t} s`).join(', ')}; heap ${(got.heap / 1048576).toFixed(0)} MB`);
   for (const f of [...fr].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.worst ?? 8))) console.log(`    ${f1(f.gap)} ms at ${((f.at - fr[0].at) / 1000).toFixed(1)} s (${phase(f.at)}), js ${f1(f.js)}: ${top(f.parts, 4)} | ${top(f.sys, 4)}`);
   for (const [at, prog, how, where] of got.programs) if (at > got.marks[0][0]) console.log(`    first drawn at ${((at - fr[0].at) / 1000).toFixed(2)} s (${phase(at)}): ${prog}, ${how}, ${where}`);
-  out.push({ label, name, round: r, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events });
+  out.push({ label, name, round: r, screen: got.screen, gaps, js, inputs: trace.inputs, chrome: trace.frames, built: got.built, lags: got.lags, levels, heap: got.heap, marks: got.marks, events: got.events, injected: got.injected });
 }

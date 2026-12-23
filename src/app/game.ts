@@ -46,6 +46,8 @@ export interface GameEvents {
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]): void;
   /** The world or the history changed: refresh buttons, schedule a save. */
   changed?(): void;
+  /** (Platform 33) A change of the town is done with, resolved, shown and told: milliseconds, all of it. */
+  took?(ms: number): void;
   /**
    * (Platform 14d) The same world's shape grew: far districts worked out after the start (src/resolve/districts.ts,
    * lazyShapes) are in it now. Draw it; its dressing is the one poll() hands on with it.
@@ -128,11 +130,13 @@ export function createGame(start: GameStart, events: GameEvents): Game {
   let sealed = false;
 
   const show = (next: World, landed: Edit | null, more?: readonly Edit[]): void => {
+    const t = events.took ? performance.now() : 0;
     world = next;
     shape = resolver.update(world);
     if (more) events.show(shape, landed, more);
     else events.show(shape, landed);
     events.changed?.();
+    events.took?.(performance.now() - t);
   };
 
   const closeBatch = (): void => {

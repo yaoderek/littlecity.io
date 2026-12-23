@@ -25,7 +25,7 @@ import type { EmpireJobs } from '@/empire/jobs';
 import { askHelm, type HelmTarget } from '@/empire/jobs/helm';
 import { headingOf, type SeaWind } from '@/empire/voyage/sailing';
 import { createVoyage, sweep, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
-import { builtOnWater } from '@/empire/voyage/solid';
+import { seaBuilt } from '@/empire/voyage/solid';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { raidsOf } from '@/life/raid/raids';
@@ -45,6 +45,7 @@ import { pieceYardsOf } from './piece-geo';
 import { useShips, type ShipsShow } from './show';
 import wayLines from './way.lines';
 import { rdp } from '@/render/tiles/rdp';
+import { cellsOfKind } from '@/world/standing';
 
 /** Below this zoom (or once the flat map takes over) the view is a map. */
 const MAP_ZOOM = 0.5;
@@ -144,24 +145,29 @@ export function startShips(host: ShipsHost): Ships {
 
   // ── the sea: what stands at the water's level, the quay ──
   let world = host.world();
-  let atSea: Set<number> | null = null;
+  let atSea: Set<number> | null = null, atSeaFrom: readonly number[] | null = null;
+  const builtNow = seaBuilt(host.height, size, false);
   let laid = empire.realm?.laid;
   let quayAt: { world: World; q: Landing | null } | null = null;
   const seaBlocks = (): Set<number> => {
     const w = host.world();
     if (atSea && w === world && empire.realm?.laid === laid) return atSea;
     world = w;
-    laid = empire.realm?.laid;
     quayAt = null;
+    // (Platform 33) The same set while nothing on the water changed: her skiff's sea is not worked out again for a house.
+    const from = builtNow(w);
+    if (atSea && from === atSeaFrom && empire.realm?.laid === laid) return atSea;
+    atSeaFrom = from;
+    laid = empire.realm?.laid;
     // (Sea 19) Everything built on the water, at any height: solid to the skiff, and kept off by the ways.
     // (Home 18) Her great works with it.
-    atSea = new Set([...builtOnWater(w.blocks.keys(), host.height, size), ...(empire.realm?.stood(size) ?? [])]);
+    atSea = new Set([...from, ...(empire.realm?.stood(size) ?? [])]);
     return atSea;
   };
   const towns = plan.towns ?? [];
   const docks = (): Set<number> => {
     const out = new Set<number>();
-    for (const [c, b] of host.world().blocks) if (b.kind === 'dock' && keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
+    for (const c of cellsOfKind(host.world(), 'dock')) if (keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
     return out;
   };
   // (Worked out only when a ship sets out on a route: it reads the whole sea, never on an edit.)

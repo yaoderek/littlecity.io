@@ -4,6 +4,7 @@
 import type { ShapePlan } from '@/resolve/plan';
 // The count lives in people.lib.ts now, shared with Empire's people (design 6.2).
 import { housedPeople } from '@/rules/life/people.lib';
+import { keptBy, shapeParts } from '@/resolve/parts';
 
 export interface StatsView {
   population: number | null;
@@ -11,6 +12,8 @@ export interface StatsView {
 
 /** How often a new view is made (ms). */
 const EVERY = 250;
+
+const peopleIn = keptBy((part: ShapePlan) => housedPeople(part.structures.values()));
 
 export interface StatsWatchOptions {
   /** The town's shape, read at call time (it changes with every edit). */
@@ -29,7 +32,8 @@ export function createStatsWatch(opts: StatsWatchOptions = {}) {
     if (!shape) return null;
     if (shape.structures !== censusOf) {
       censusOf = shape.structures;
-      total = housedPeople(shape.structures.values());
+      // (Platform 33: a district's people counted once; only one that is new is counted again.)
+      total = shapeParts(shape as ShapePlan).reduce((n, part) => n + peopleIn(part), 0);
     }
     return total;
   }

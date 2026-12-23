@@ -55,6 +55,8 @@ import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
 import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
+import { layerEdits } from '@/world/over';
+import { cellsOfKind } from '@/world/standing';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { createDebugClock, debugAsked, keepTopped, saveKeyOf, sceneLink, surveyAsked } from './debug';
@@ -317,6 +319,10 @@ let loaderDue = false;
 const BUSY_FRAMES = 3;
 /** Milliseconds of the page's own work on the town since the last frame began. */
 let townWork = 0;
+/** (Platform 33) What the edits since the last frame took, all of it (ms). */
+let editWork = 0;
+/** A frame is being worked out (an edit made in it is in its own time already). */
+let inFrame = false;
 /** Milliseconds the last frame's drawing spent building mischief's waiting rebuilds. */
 let spreadWork = 0;
 /** When the dressing is worked out: at once, or on a slow device a little after the edit is drawn. */
@@ -365,11 +371,19 @@ if (lightsBoot && mineNow) {
 }
 
 /** (Platform 31) Life's sync after an edit, a few systems a frame (Empire). */
-let editLife: Generator<void, void> | null = null;
-function finishEditLife(): void {
-  if (!editLife) return;
-  while (!editLife.next().done);
+let editLife: Generator<number, void> | null = null;
+/**
+ * (Platform 33) A newer town to follow: what was still following the last one is left where it is. Life's systems each
+ * know the town they were last told of (src/life/runtime.ts), so nobody misses what came between. Only districts she
+ * came near (settled: they were always there) are told of to the end first, as such: nothing in them has just been built.
+ */
+function leaveFollowing(): void {
   editLife = null;
+  const h = afterHand;
+  afterHand = null;
+  if (h?.life && h.settled) asSettled(() => {
+    while (!h.life!.next().done);
+  });
 }
 
 const game = createGame(tiered(start), {
@@ -383,9 +397,9 @@ const game = createGame(tiered(start), {
     view.setTown(shape, null, { spread: fromMischief || (landed !== null ? 'waiting' : false) });
     // (Platform 31) Empire: a piece placed is drawn at once and life follows it over the next frames, a few systems a
     // frame (as a district handed on does), not all in the click (its whole sync was a fifth of an edit's freeze).
-    // A sync still under way when another comes is finished first.
-    finishEditLife();
-    if (lightsBoot && landed !== null) editLife = life.syncSteps({ shape, dressing: null });
+    leaveFollowing();
+    // (The landing is told now, in the first step: the piece falls from its first frame on.)
+    if (lightsBoot && landed !== null) (editLife = life.syncSteps({ shape, dressing: null })).next();
     else life.sync({ shape, dressing: null });
     townShown(shape, landed !== null);
     for (const e of landed ? [landed, ...(more ?? [])] : []) {
@@ -400,6 +414,9 @@ const game = createGame(tiered(start), {
     const t = performance.now();
     view.setTown(shape, null, { spread: true });
     townWork += performance.now() - t;
+  },
+  took(ms) {
+    if (!inFrame) editWork += ms;
   },
   changed() {
     // Empire on the one world: the Empire is shown every edit at once (it reads what was spent from the
@@ -525,8 +542,8 @@ function syncJobs(): void {
       return { x, z };
     },
     colour: () => {
-      for (const b of game.world.blocks.values()) if (b.kind === 'flag') return b.color;
-      return 0;
+      const flag = cellsOfKind(game.world, 'flag')[0];
+      return flag === undefined ? 0 : game.world.blocks.get(flag)!.color;
     },
   });
   // ── end Nations ──
@@ -1285,7 +1302,7 @@ let held: { ready: { shape: ShapePlan; dressing: DressingPlan }; ms: number } | 
  */
 let afterHand: {
   ready: { shape: ShapePlan; dressing: DressingPlan };
-  life: Generator<void, void> | null;
+  life: Generator<number, void> | null;
   /** Her boats were always there (Platform 14): a dressing that came of her sailing near. */
   settled: boolean;
   /** The rules and the interface are told too (not for life following the view). */
@@ -1311,7 +1328,10 @@ function census(name: string): void {
   censusAt = t;
 }
 function frame(now: number): void {
-  frameBegins();
+  // (Platform 33) An edit since the last frame is part of this one's work: what may wait, waits for the next.
+  frameBegins(performance.now() - editWork);
+  editWork = 0;
+  inFrame = true;
   census('');
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -1371,19 +1391,24 @@ function frame(now: number): void {
   if (ready) {
     lastDressed = now;
     busyFrames = BUSY_FRAMES;
-    // (An edit's dressing does not wait for one handed on a part a frame: this one follows, whole.)
-    afterHand = null;
+    leaveFollowing();
     view.setDressing(ready.dressing);
     // (Platform 14.) Districts dressed as she came near: their boats were always there.
     const byDistance = dressedByDistance(ready.dressing);
+    const dressedOnce = lastReady !== null;
     lastReady = ready;
     if (oneWorld || lightsBoot) syncedAt = view.getCamera().target;
     // (Platform 14b) Empire: districts that only came near (or were let go) reach life, the rules and the
     // interface over the next frames, so no one frame carries it all; their meshes are built a few
     // milliseconds a frame too (the view's drawSeen).
-    finishEditLife();
-    if (byDistance && lightsBoot) afterHand = { ready, life: life.syncSteps(ready), settled: true, tell: true };
-    else {
+    // (Platform 33) And an edit's own dressing, once the world has been dressed: it was the longest frame of a house
+    // placed, 40 ms after the click's.
+    if (lightsBoot && (byDistance || dressedOnce)) {
+      const steps = life.syncSteps(ready);
+      afterHand = { ready, life: steps, settled: byDistance, tell: true };
+      // (An edit's props pop up one by one from this frame: hidden before it is drawn.)
+      if (!byDistance) steps.next();
+    } else {
       if (byDistance) asSettled(() => life.sync(ready!));
       else life.sync(ready);
       lightsRun?.dressed(game.world, ready.shape, ready.dressing);
@@ -1413,9 +1438,9 @@ function frame(now: number): void {
       // waits
     } else if (h.life) {
       const steps = h.life;
-      const until = t0 + ms;
+      let owed = 0;
       const step = (): void => {
-        while (!steps.next().done) if (performance.now() >= until) return;
+        for (let r = steps.next(); !r.done; r = steps.next()) if (performance.now() - t0 + (owed += r.value) >= ms) return;
         h.life = null;
       };
       if (h.settled) asSettled(step);
@@ -1513,15 +1538,22 @@ function frame(now: number): void {
       syncedAt = [fx, 0, fz];
       const town = { shape: game.shape, dressing: lastReady.dressing };
       // (Platform 14b) Empire: a few systems a frame too (a whole sync was a 30 ms frame as she sailed).
-      finishEditLife();
+      leaveFollowing();
       if (lightsBoot) afterHand = { ready: town, life: life.syncSteps(town), settled: false, tell: false };
       else life.sync(town);
     }
   }
   // (Platform 31) Life following the last edit, in what is left of the frame (all of it after a few frames at most).
   if (editLife) {
-    const until = performance.now() + Math.max(1, lifeShare.budget(performance.now()));
-    while (editLife && performance.now() < until) if (editLife.next().done) editLife = null;
+    // (Platform 33) And with what the systems told of it will take in this frame's update to read the town again: they
+    // were told in no time, all in one frame, and then read it all in that one (20 to 25 ms after a house).
+    const from = performance.now(), ms = lifeShare.budget(from);
+    let owed = 0;
+    while (editLife && performance.now() - from + owed < ms) {
+      const step = editLife.next();
+      if (step.done) editLife = null;
+      else owed += step.value;
+    }
   }
   census('focus');
   const lifeAt = performance.now();
@@ -1563,8 +1595,11 @@ function frame(now: number): void {
     if (v) (statsStrip ??= createStatsStrip(ui.el)).show(v);
   }
   census('notes');
+  inFrame = false;
   requestAnimationFrame(frame);
 }
+// (Platform 33) The world is made: from here on an edit is laid over it, not written into a copy of it.
+layerEdits(true);
 // (Platform 33) Empire: the helm, the piece in hand, the map, the rain are drawn once behind the loader.
 if (lightsBoot) view.drawAhead?.({ hover: matchMedia('(hover: hover)').matches });
 requestAnimationFrame(frame);

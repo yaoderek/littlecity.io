@@ -35,6 +35,7 @@ import type { Load } from '../people/errand';
 import type { Board, Chain, Plan, PlanStep } from '../town/board';
 import { canWork, reaches } from '../town/hands';
 import { mischiefOf, type Director, type MischiefEvent } from './director';
+import { damagedCells } from '@/resolve/ruins';
 
 /** Numbers of the town's answer. */
 export const RESPONSE = {
@@ -756,12 +757,11 @@ export function rebuildChain(given?: Director): RebuildChain {
       if (!mendingOf || mendingOf.shape !== shape || mendingOf.blocks !== shape.world.blocks || mendingOf.rebuild !== d.rebuild) {
         const set = new Set<StructureId>();
         if (d.rebuild) {
-          // (Platform 17b: a walk over every piece of the world, the Empire's whole chart, made no garbage.)
-          shape.world.blocks.forEach((b, cell) => {
-            if (!b.ruin || !ruinMending(b.ruin)) return;
+          for (const cell of damagedCells(shape.world)) {
+            if (!ruinMending(shape.world.blocks.get(cell)!.ruin)) continue;
             const sid = shape.structureAt.get(cell);
             if (sid !== undefined) set.add(sid);
-          });
+          }
         }
         mendingOf = { shape, blocks: shape.world.blocks, rebuild: d.rebuild, set };
       }

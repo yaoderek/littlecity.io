@@ -62,7 +62,8 @@ export interface SeaField {
 /** The obstacle columns of a town: land, and every column with anything built in it. */
 export function obstacleColumns(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind> | Iterable<CellKey>): Uint8Array {
   const m = landMask(terrain.height, SIZE_X * SIZE_Z);
-  const keys = kinds instanceof Map ? kinds.keys() : (kinds as Iterable<CellKey>);
+  // (A joined plan's kinds are a map, and no `Map`: src/resolve/layers.ts.)
+  const keys = 'get' in kinds ? kinds.keys() : kinds;
   for (const k of keys) m[columnIndex(keyX(k), keyZ(k))] = 1;
   return m;
 }

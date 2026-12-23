@@ -2,13 +2,14 @@
 # Takes a turn before running something heavy on Derek's Mac, which many agents share.
 #
 #   tools/turn.sh gpu   <command…>   a headless browser (shots, e2e, a dev-server check): 2 at a time
-#   tools/turn.sh heavy <command…>   typecheck, lint, vitest: 3 at a time
+#   tools/turn.sh heavy <command…>   typecheck, lint, digest, vitest: 2 at a time, vitest with 3 workers (2026-12-22: at 3
+#                                and with typechecks outside the queue, 16 GB swapped and every job ran twenty times slower)
 #
 # Waits for a free slot (up to 30 minutes), runs the command, frees the slot. A slot whose holder
 # has died is taken over. Slots are shared by every worktree: /tmp/lc-turn/<pool>/<n>.
 set -u
 pool="${1:?pool: gpu or heavy}"; shift
-case "$pool" in gpu) slots=2 ;; heavy) slots=3 ;; *) echo "turn.sh: unknown pool '$pool'" >&2; exit 2 ;; esac
+case "$pool" in gpu) slots=2 ;; heavy) slots=2; export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-3}" ;; *) echo "turn.sh: unknown pool '$pool'" >&2; exit 2 ;; esac
 dir="/tmp/lc-turn/$pool"; mkdir -p "$dir"
 mine=""
 release() { [ -n "$mine" ] && rm -rf "$mine"; }

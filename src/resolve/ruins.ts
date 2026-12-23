@@ -11,6 +11,7 @@
 
 import { neighbor, NO_CELL, opposite, type CellKey } from '@/core/grid';
 import { ruinUninhabitable } from '@/world/damage';
+import { ruinedCells } from '@/world/standing';
 import type { World } from '@/core/world';
 import { hashDressing, hashItem, hashShape, hashStructure } from './engine/hash';
 import { createFacts, type FactsBase } from './facts/api';
@@ -24,11 +25,7 @@ const damaged = new WeakMap<World, readonly CellKey[]>();
 export function damagedCells(world: World): readonly CellKey[] {
   let out = damaged.get(world);
   if (!out) {
-    const list: CellKey[] = [];
-    world.blocks.forEach((b, cell) => {
-      if (b.ruin) list.push(cell);
-    });
-    damaged.set(world, (out = list));
+    damaged.set(world, (out = ruinedCells(world)));
   }
   return out;
 }

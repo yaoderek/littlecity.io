@@ -12,6 +12,7 @@ import type { World } from '@/core/world';
 import type { Empire, Ship } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import fleet from '../fighting/fleet/fleet.rules';
+import { cellsOfKind } from '@/world/standing';
 
 export const DOCK = {
   /** A ship lies at a dock within this many columns of one of its squares (her middle to the square's). */
@@ -41,7 +42,7 @@ export function dockSquares(w: World): { x: number; z: number }[] {
   let out = squaresBy.get(w);
   if (out) return out;
   out = [];
-  for (const [c, b] of w.blocks) if (b.kind === 'dock' && keyY(c) === 0) out.push({ x: keyX(c) + 0.5, z: keyZ(c) + 0.5 });
+  for (const c of cellsOfKind(w, 'dock')) if (keyY(c) === 0) out.push({ x: keyX(c) + 0.5, z: keyZ(c) + 0.5 });
   squaresBy.set(w, out);
   return out;
 }

@@ -7,7 +7,7 @@
 // Where each stands is found here once (src/empire/lights/home/great-sites.ts, off the ways of every pier and slip) and
 // kept by the rules from the first stage on. The tags and the card: src/ui/lights/works/great-ui.ts. Owner: Home.
 
-import { CELL_H, columnIndex, keyX, keyY, keyZ, key } from '@/core/grid';
+import { CELL_H, columnIndex, keyX, keyZ, key } from '@/core/grid';
 import { compose, rotationY, scaling, translation, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { Empire } from '@/empire/lights-api';
@@ -37,6 +37,7 @@ import { seaOf } from '../../sea/show';
 import { stageOf } from '../../ships/yard.system';
 import { MeshPool } from '../../view';
 import { marketAt } from '../market/market.show';
+import { builtColumns } from '@/world/standing';
 
 /** Where each work stands, or would (null: no room now): the same for the drawing and the interface. */
 const spots = new WeakMap<LifeStage, Map<GreatKind, Site | null>>();
@@ -150,15 +151,10 @@ function findSpots(st: State, e: Pick<Empire, 'realm'>, greats: readonly GreatSt
   const shape = st.shape!, show = shipsOf(st.stage), landing = landingOf(st.stage);
   let map = spots.get(st.stage);
   if (!map) spots.set(st.stage, (map = new Map()));
-  let built: Set<number> | null = null;
   const size = show?.size ?? 0;
-  const columns = (): Set<number> => {
-    if (built) return built;
-    built = new Set();
-    for (const c of shape.world.blocks.keys()) built.add(keyX(c) + keyZ(c) * size);
-    for (const c of shape.world.floors.keys()) if (keyY(c) === 0) built.add(keyX(c) + keyZ(c) * size);
-    return built;
-  };
+  // (Platform 33) Asked of the columns that are wanted, twice a second: it listed every column of the world built on.
+  const { floors } = shape.world, columns = builtColumns(shape.world);
+  const built = (x: number, z: number): boolean => columns.has(columnIndex(x, z)) || floors.has(key(x, 0, z));
   for (const g of greats) {
     if (g.site) {
       map.set(g.kind, g.site);
@@ -169,7 +165,7 @@ function findSpots(st: State, e: Pick<Empire, 'realm'>, greats: readonly GreatSt
       continue;
     }
     const was = map.get(g.kind);
-    if (was && !siteColumns(g.kind, was).some(([x, z]) => columns().has(x + z * size))) continue;
+    if (was && !siteColumns(g.kind, was).some(([x, z]) => built(x, z))) continue;
     if (!was && (st.wait.get(g.kind) ?? 0) > st.clock) continue;
     const height = islandOf(shape.world, shape.facts.terrain).height;
     const at = (x: number, z: number): number => (x < 2 || z < 2 || x >= size - 2 || z >= size - 2 ? -1 : (height[x + z * size] ?? -1));
@@ -189,7 +185,7 @@ function findSpots(st: State, e: Pick<Empire, 'realm'>, greats: readonly GreatSt
     const hulls = [...fleetOf(st.stage), ...(seaOf(st.stage)?.voyage ? [seaOf(st.stage)!.voyage.boat] : [])];
     const moored = floatsOf(st.stage).filter(([, f]) => f.speed < 0.05);
     const lies = (x: number, z: number): boolean => moored.some(([, f]) => Math.hypot(f.x - x - 0.5, f.z - z - 0.5) < 1.6) || hulls.some((h) => Math.hypot(h.x - x - 0.5, h.z - z - 0.5) < 3.2);
-    const site = findSite(g.kind, { water: (x, z) => at(x, z) === 0, land: (x, z) => at(x, z) > 0, free: (x, z) => !columns().has(x + z * size) && show.lit(x, z) && !lies(x, z), ways }, near, taken);
+    const site = findSite(g.kind, { water: (x, z) => at(x, z) === 0, land: (x, z) => at(x, z) > 0, free: (x, z) => !built(x, z) && show.lit(x, z) && !lies(x, z), ways }, near, taken);
     map.set(g.kind, site);
     if (!site) st.wait.set(g.kind, st.clock + 6);
     // (A save whose place was lost: it is given one, and kept.)

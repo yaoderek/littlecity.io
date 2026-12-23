@@ -23,7 +23,7 @@
 
 import { key, keyX, keyY, keyZ } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
-import { isWorlds } from '@/empire/lights/shared/own';
+import { isWorlds, hersIn } from '@/empire/lights/shared/own';
 
 // (Slice 04b) The first pays four: with trees costing a Block each, the first orchard's six trees are hers after
 // the second house and the stall (6 - 1 - 1 + 4 - 2 = 6).
@@ -82,7 +82,8 @@ export default defineRules<ShapeBag, FirstShape>({
       // Only Blocks the player set down count (the rules' own test, shared/look.ts): never the houses the
       // world came with (the towns in the mist, a ruin).
       const own = (b: { kind: string; seq: number; ruin?: unknown } | undefined): boolean => !!b && b.kind === 'house' && !b.ruin && !isWorlds(b.seq, s);
-      for (const [k, b] of w.blocks) {
+      for (const k of hersIn(w, s)) {
+        const b = w.blocks.get(k)!;
         if (!own(b)) continue;
         const x = keyX(k), y = keyY(k), z = keyZ(k);
         for (const [dx, dy, dz, shape] of [[1, 0, 0, 'beside'], [0, 0, 1, 'beside'], [0, 1, 0, 'top']] as const) {

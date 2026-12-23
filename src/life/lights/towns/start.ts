@@ -41,6 +41,7 @@ import { useTowns, type TownsShow } from './show';
 import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
 import { forgetJoins, joined, tickJoin } from './join';
 import '../sea/sea.css';
+import { cellsOfKind, groundCells } from '@/world/standing';
 
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
 function setHidden(el: HTMLElement, hidden: boolean): void {
@@ -98,7 +99,7 @@ const flagOf = new WeakMap<World, number | null>();
 function flagColour(w: World): number | null {
   if (!flagOf.has(w)) {
     let c: number | null = null;
-    for (const b of w.blocks.values()) if (b.kind === 'flag') c = b.color;
+    for (const cell of cellsOfKind(w, 'flag')) c = w.blocks.get(cell)!.color;
     flagOf.set(w, c);
   }
   return flagOf.get(w)!;
@@ -112,7 +113,7 @@ export function startTowns(host: TownsHost): Towns {
   /** Columns where a piece stands at the sea's level (docks): no way for her there. */
   const seaBlocks = (w: World): Set<number> => {
     const out = new Set<number>();
-    for (const c of w.blocks.keys()) if (keyY(c) === 0) out.add(keyX(c) + keyZ(c) * size);
+    for (const c of groundCells(w)) out.add(keyX(c) + keyZ(c) * size);
     for (const c of empire.realm?.stood(size) ?? []) out.add(c); // (Home 18) her great works
     return out;
   };
@@ -129,7 +130,7 @@ export function startTowns(host: TownsHost): Towns {
   /** The player's docks at the sea's level (column indices), not a survivor town's. */
   const docksOf = (w: World): Set<number> => {
     const out = new Set<number>();
-    for (const [c, b] of w.blocks) if (b.kind === 'dock' && keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
+    for (const c of cellsOfKind(w, 'dock')) if (keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
     return out;
   };
   /** Every hull lying at the player's shore but hers: the first boat at her berth (wherever she is now), the craft afloat. */

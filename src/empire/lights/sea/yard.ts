@@ -27,7 +27,7 @@
 // (a three-wide dock and a warehouse, recognised in ../shared/look.ts) is keyed by its dock's. Cells already in an
 // old yard are left to it.
 
-import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
+import { below, type CellKey, inColumnBounds, key, keyX, keyY, keyZ, SIZE_Y } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 
 export type PieceKind = 'slip' | 'quay' | 'shed' | 'loft';
@@ -90,6 +90,45 @@ export interface YardWorld {
   bases?: readonly CellKey[];
 }
 
+/** A world's sound house blocks with nothing under them, as given or found. */
+function basesIn(w: YardWorld): Iterable<CellKey> {
+  if (w.bases) return w.bases;
+  const out: CellKey[] = [];
+  w.blocks.forEach((b, c) => void (b.kind === 'house' && !b.ruin && !w.blocks.has(below(c)) && out.push(c)));
+  return out;
+}
+
+/**
+ * (Platform 33) `seen` told of the houses that can be of a yard, and no others: a yard's pieces touch, so its sheds and
+ * lofts stand in houses that go on, side by side, to a dock. From the docks' columns outward, house to house: a few
+ * dozen, where every house of the world was looked at after every edit. False: a column with two houses in it, one over
+ * the other (which is meant goes by the world's order): then all are to be told.
+ */
+function housesBy(blocks: World['blocks'], docks: ReadonlySet<number>, seen: (b: Block, c: CellKey) => void): boolean {
+  const col = (x: number, z: number): number => x + z * 4096;
+  const told = new Set<number>(), next: number[] = [...docks], found: CellKey[] = [];
+  while (next.length) {
+    const c = next.pop()!, x0 = c % 4096, z0 = Math.floor(c / 4096);
+    for (const [dx, dz] of DIRS) {
+      const x = x0 + dx, z = z0 + dz;
+      if (told.has(col(x, z)) || !inColumnBounds(x, z)) continue;
+      told.add(col(x, z));
+      let at: CellKey | null = null;
+      for (let y = 0; y < SIZE_Y; y++) {
+        const k = key(x, y, z), b = blocks.get(k);
+        if (b?.kind !== 'house' || b.ruin || (y > 0 && blocks.has(key(x, y - 1, z)))) continue;
+        if (at !== null) return false;
+        at = k;
+      }
+      if (at === null) continue;
+      found.push(at);
+      next.push(col(x, z));
+    }
+  }
+  for (const c of found) seen(blocks.get(c)!, c);
+  return true;
+}
+
 /**
  * The yards standing in a world. `water(x, z)`: open water there (no land); `mine(cells)`: the
  * player's (their pieces only count); `taken`: cells already in another yard (an old save's), left to it.
@@ -110,8 +149,10 @@ export function findPieceYards(w: YardWorld, water: (x: number, z: number) => bo
     }
   };
   // (Platform 18) forEach: a for-of made a pair for every piece of the whole world, on every look.
-  if (w.docks && w.bases) for (const list of [w.docks, w.bases]) for (const c of list) seen(w.blocks.get(c)!, c);
-  else w.blocks.forEach(seen);
+  if (w.docks) {
+    for (const c of w.docks) seen(w.blocks.get(c)!, c);
+    if (!housesBy(w.blocks, docks, seen)) for (const c of basesIn(w)) seen(w.blocks.get(c)!, c);
+  } else w.blocks.forEach(seen);
   const dock = (x: number, z: number): boolean => docks.has(col(x, z));
   const land = (x: number, z: number): boolean => !water(x, z) && !dock(x, z);
   // (Cells taken by another yard are left to it, but stand there: a dock of theirs beside a short slip is a dock.)

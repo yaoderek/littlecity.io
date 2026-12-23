@@ -26,7 +26,7 @@
 
 import { above, columnIndex, DIR4_NAMES, inColumnBounds, key, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
-import { dressingParts, keptBy, shapeParts } from '@/resolve/parts';
+import { dressingParts, keptBy, shapeParts, structuresOf } from '@/resolve/parts';
 import { ruinedStructures } from '@/resolve/ruins';
 import { housedPeople } from '@/rules/life/people.lib';
 import { landUse } from '@/rules/urban/land-use.fact';
@@ -267,12 +267,13 @@ export function findProducers(
 
 /** How many the town's sound houses on clear land hold (design 7.3: one person per two house blocks). */
 export function homesOf(shape: ShapePlan, mask: LightMask | null, ruined: ReadonlySet<StructureId> = ruinedStructures(shape)): number {
-  if (!mask) return housedPeople(shape.structures.values(), ruined);
+  const houses = structuresOf(shape, 'house');
+  if (!mask) return housedPeople(houses, ruined);
   const dark = new Set<StructureId>(ruined);
-  for (const s of shape.structures.values()) {
-    if (s.kind !== 'house' || s.cells.length === 0) continue;
+  for (const s of houses) {
+    if (s.cells.length === 0) continue;
     const c = s.cells[0]!;
     if (!mask.clear(keyX(c), keyZ(c))) dark.add(s.id);
   }
-  return housedPeople(shape.structures.values(), dark);
+  return housedPeople(houses, dark);
 }

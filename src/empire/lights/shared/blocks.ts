@@ -19,7 +19,7 @@ import type { Kind, PlacedKind } from '@/core/kinds';
 import type { Block, Edit, World } from '@/core/world';
 import type { SpecialPiece } from '../../lights-api';
 import { FENCE_SQUARES_PER_BLOCK } from '../tuning';
-import { isWorlds, type Mine } from './own';
+import { hersIn, type Mine } from './own';
 
 const STRUCTURAL = new Set<PlacedKind>(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar', 'tree']);
 const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
@@ -71,15 +71,14 @@ export interface Spent {
 /** The cost of every piece the player placed (not the world's own, ./own.ts `isWorlds`; edges not in `naturalEdges`). */
 export function spentIn(world: World, mine: Mine, naturalEdges: ReadonlySet<EdgeKey>): Spent {
   const out: Spent = { blocks: 0, squares: 0, specials: {}, ruins: new Map() };
-  // (Platform 18) forEach: a for-of made a pair for every piece of the whole world, on every look.
-  world.blocks.forEach((b, cell) => {
-    if (isWorlds(b.seq, mine)) return;
+  for (const cell of hersIn(world, mine)) {
+    const b = world.blocks.get(cell)!;
     const c = blockCost(b.kind, world.blocks.get(below(cell)));
     out.blocks += c.blocks;
     out.squares += c.squares;
     if (c.special) out.specials[c.special] = (out.specials[c.special] ?? 0) + 1;
     if (b.ruin) out.ruins.set(cell, c);
-  });
+  }
   for (const e of world.edges.keys()) if (!naturalEdges.has(e)) out.squares++;
   return out;
 }

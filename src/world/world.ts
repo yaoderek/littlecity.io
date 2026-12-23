@@ -12,6 +12,8 @@ import { hash } from '@/core/rand';
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { isRuin } from './damage';
+import { noteEdit } from './delta';
+import { OverMap } from './over';
 import { islandOf } from '@/terrain/land';
 import { canShapeLand, shapeLand } from './land';
 
@@ -344,7 +346,8 @@ function edgesAround(cell: CellKey): EdgeKey[] {
  * wonder on its own map): any World taken before an edit inside it sees the edit too.
  */
 let inPlace = false;
-const owned = <K, V>(m: ReadonlyMap<K, V>): Map<K, V> => (inPlace ? (m as Map<K, V>) : new Map(m));
+/** A map to write this edit into: the world's own in place, else one laid over it (./over.ts). */
+const owned = <V>(m: ReadonlyMap<number, V>): Map<number, V> => (inPlace ? (m as Map<number, V>) : OverMap.of(m));
 export function withEditsInPlace<T>(fn: () => T): T {
   const was = inPlace;
   inPlace = true;
@@ -357,6 +360,17 @@ export function withEditsInPlace<T>(fn: () => T): T {
 
 /** Applies a legal edit and returns a new World; the input is untouched. Throws if canApply says no. */
 export function applyEdit(w: World, t: Terrain, e: Edit): World {
+  const next = applied(w, t, e);
+  // (Platform 33) What it touched, for who follows the world edit by edit (./delta.ts). A dab of land is not noted.
+  if (!inPlace && e.type !== 'land') {
+    const cell = 'cell' in e ? e.cell : -1, up = cell >= 0 ? above(cell) : NO_CELL;
+    if (cell < 0) noteEdit(w, next, [], 'edge' in e ? [e.edge] : []);
+    else noteEdit(w, next, up === NO_CELL ? [cell] : [cell, up], up === NO_CELL ? edgesAround(cell) : [...edgesAround(cell), ...edgesAround(up)]);
+  }
+  return next;
+}
+
+function applied(w: World, t: Terrain, e: Edit): World {
   const v = canApply(w, t, e);
   if (!v.ok) throw new Error(`applyEdit(${e?.type}): ${v.reason}`);
   t = islandOf(w, t);
@@ -440,19 +454,31 @@ export function applyEdit(w: World, t: Terrain, e: Edit): World {
 export function applyEdits(w: World, t: Terrain, edits: readonly Edit[]): { world: World; applied: number } {
   let cur = w;
   let mine: Map<CellKey, Block> | null = null; // our private copy of blocks, once made
+  /** (Platform 33) The run under way: the world before it, and the cells written so far (./delta.ts). */
+  let before = w, wrote: CellKey[] = [];
+  const noted = (): void => {
+    if (wrote.length) noteEdit(before, cur, wrote, []);
+    wrote = [];
+  };
   let applied = 0;
   for (const e of edits) {
     if (!canApply(cur, t, e).ok) continue;
     if (e.type === 'setRuin' || e.type === 'repair') {
-      if (!mine || cur.blocks !== mine) cur = { ...cur, blocks: (mine = new Map(cur.blocks)) };
+      if (!mine || cur.blocks !== mine) {
+        before = cur;
+        cur = { ...cur, blocks: (mine = OverMap.of(cur.blocks)) };
+      }
       const { ruin: _old, ...rest } = mine.get(e.cell)!;
       const ruin = e.type === 'setRuin' ? e.ruin : 0;
       mine.set(e.cell, ruin ? { ...rest, ruin } : rest);
+      wrote.push(e.cell);
     } else {
+      noted();
       cur = applyEdit(cur, t, e);
     }
     applied++;
   }
+  noted();
   return { world: applied === 0 ? w : cur, applied };
 }
 

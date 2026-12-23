@@ -490,6 +490,8 @@ export function createVoyage(host: VoyageHost): Voyage {
   let { solid, mask } = solidOf(size, host.height, host.atSea, wrecks);
   /** (Sea 23) The columns built on the water (docks, piers, quays): what her launch's way may never carry her into. */
   let built = new Set<number>(host.atSea);
+  /** The list it was last told is built on the water. */
+  let toldSea: Iterable<number> | null = null;
   const inDocks = (q: { x: number; z: number; heading: number }): number => {
     const [long, beam] = hullOf('first');
     return built.size ? depthIn((x, z) => built.has(Math.floor(x) + Math.floor(z) * size), { ...q, long, beam }) : 0;
@@ -1079,10 +1081,14 @@ export function createVoyage(host: VoyageHost): Voyage {
       return null;
     },
     world(atSea) {
-      host.atSea = [...atSea];
-      ({ solid, mask } = solidOf(size, host.height, host.atSea, wrecks));
-      built = new Set(host.atSea);
-      v.solid = solid;
+      // (Platform 33) The very same list (./solid.ts seaBuilt): nothing on the water changed, nor the land.
+      if (atSea !== toldSea) {
+        host.atSea = [...atSea];
+        ({ solid, mask } = solidOf(size, host.height, host.atSea, wrecks));
+        built = new Set(host.atSea);
+        v.solid = solid;
+        toldSea = atSea;
+      }
       // (Sea 23) A dock built across her launch's way (the guide asks for her pier as she sails out to her berth): out
       // of it first if she lies in it, and her way laid again from where she is, round it. Before, she was carried on
       // through it, drawn in its planks.
