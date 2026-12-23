@@ -4,6 +4,7 @@
 //   a sawpit      by the woods (3 trees within 3 columns); best in deep woods (8 or more)
 //   a quarry      at the foot of rock 2 levels high; best under a high face (3 levels or more)
 //   a brickworks  anywhere on land; best by the water, where the clay is (within 2 columns)
+//   a factory     anywhere on land, no ground better than another (Home 19)
 
 import { columnIndex, inColumnBounds, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { ShapePlan, Structure } from '@/resolve/plan';
@@ -22,6 +23,7 @@ export function groundAt(kind: WorkKind, facts: ShapePlan['facts'], yard: readon
     const f = faceOf(facts, yard);
     return { fits: !!f, good: !!f && f.rise >= BEST.rise };
   }
+  if (kind === 'factory') return { fits: true, good: false };
   return { fits: true, good: byWater(facts, yard) };
 }
 

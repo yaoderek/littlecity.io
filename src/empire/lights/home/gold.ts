@@ -18,7 +18,7 @@
 //   Herb garden    role 'herb-garden'
 //   Hives          a beehive (D18, U18), one producer each
 //   Quay           each berth a big ship calls at (L38, L39, L40's 'ship-call' actors), three at most
-//   Sawpit, quarry, brickworks  the roles of those names (Stage 4, Home 18: recognised in an Empire only)
+//   Sawpit, quarry, brickworks, factory  the roles of those names (Stage 4, Home 18: recognised in an Empire only)
 //   Smithy …       roles 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port'
 //
 // A producer stands on clear land and is sound, or it is not a producer now (a ruin earns nothing; land
@@ -69,6 +69,7 @@ const BY_ROLE: Partial<Record<string, ProducerKind>> = {
   sawpit: 'sawpit',
   quarry: 'quarry',
   brickworks: 'brickworks',
+  factory: 'factory',
 };
 
 /** The big ships' call rules (not L38-F, the freighter: that is the container port's). */

@@ -6,6 +6,7 @@
 // (./cards.ts), the Blocks count and the special pieces' prices on the tray (./tray.ts). The player's hand
 // goes through the Empire (./gate.ts); a click is first the town's (./town.ts).
 
+import { isWhole } from '@/core/whole';
 import type { Game } from '@/app/game';
 import { track } from '@/app/analytics';
 // Voyage (Stage 2, marked): the finds' pills and names placed through the helm's eye while it draws.
@@ -18,7 +19,7 @@ import { plotPaysOf } from './recipes';
 import { createAwayTag, createGoldCard, type Card } from './cards';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
-import { lightsGame, type LightsRefusal } from './gate';
+import { keptSquare, lightsGame, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
 import { NAME_FOR } from '@/life/lights/discovery.system';
 import { createFindsUi, type FindsSource, type FindsUi } from './finds';
@@ -208,6 +209,8 @@ export interface LightsUi {
   noPreview(x: number, y: number): boolean;
   /** (Home 18) The Blocks for all of these edits are there; if not, the next `showRefusal` says so. */
   canLay(edits: readonly Edit[]): boolean;
+  /** (Home 19) A square nothing is laid on (./gate.ts `keptSquare`): a works laid whole keeps clear of it. */
+  kept?(cell: CellKey): boolean;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
   startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
@@ -819,12 +822,24 @@ export function createLightsUi(o: {
       const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y)))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
+    kept: (c) => keptSquare(empire(), o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
     canLay(edits) {
       const r = empire().allows(edits);
       if (r.ok && r.edits.length === edits.length) {
         // (Nothing hangs over what was just laid until the pointer moves on.)
         hush = pointer;
         return true;
+      }
+      // (Home 19) A Brickworks or a Factory is bought as it is laid (gate.ts), if its price is there.
+      if (!r.ok && r.why === 'special') {
+        const piece = edits.flatMap((e) => (e.type === 'placeBlock' && isWhole(e.kind) ? [e.kind] : []))[0] ?? null;
+        const offer = empire().specials().find((s) => s.piece === piece);
+        if (offer && empire().gold >= offer.price) {
+          hush = pointer;
+          return true;
+        }
+        refusal = { why: 'special', piece };
+        return false;
       }
       refusal = { why: 'blocks' };
       return false;

@@ -12,7 +12,7 @@ import { SHIP_ROUTE, SHIPS } from '../sea/tuning';
 import { UPGRADE_PRICE } from '../sea/upgrades';
 import { GREATS, routePay } from './realm';
 import { buyOne, blocksAt, levelPrice, paidAt, sellOne, shareOf, WORK_KINDS, type WorkKind } from './works';
-import { BLOCK_PRICE } from '../shared/tuning';
+import { BLOCK_PRICE, SPECIAL } from '../shared/tuning';
 import { GREAT, GREAT_STAGES, RATE, ROUTE, STALL_BREAD } from './tuning';
 import type { ProducerKind, ShipKind } from '../../lights-api';
 
@@ -22,8 +22,8 @@ const LAY: Partial<Record<ProducerKind, readonly [blocks: number, seconds: numbe
   pier: [4, 15, 7, 4], inn: [12, 40, 8, 4], paddock: [4, 25, 10, 4], 'herb-garden': [4, 25, 10, 4], smithy: [4, 20, 14, 3], watermill: [8, 30, 14, 2],
   barn: [12, 30, 14, 2], greenhouse: [2, 25, 18, 4], bandstand: [12, 40, 18, 2], theatre: [30, 70, 20, 2], quay: [6, 30, 16, 3], port: [24, 60, 20, 2],
 };
-/** The works: [Blocks to lay, from which second]. */
-const LAY_WORK: Readonly<Record<WorkKind, readonly [number, number]>> = { sawpit: [3, 360], quarry: [2, 420], brickworks: [4, 900] };
+/** The works: [Blocks to lay, from which second, gold]. (Home 19: the Brickworks and the Factory cost gold and no Blocks.) */
+const LAY_WORK: Readonly<Record<WorkKind, readonly [blocks: number, from: number, gold: number]>> = { sawpit: [3, 360, 0], quarry: [2, 420, 0], brickworks: [0, 540, SPECIAL.brickworks.price], factory: [0, 1200, SPECIAL.factory.price] };
 /** The yard's tiers in Blocks, and the fleet of six in the order she buys it. */
 const YARD = [4, 4, 8, 8, 8] as const;
 const FLEET: readonly ShipKind[] = ['skiff', 'cog', 'cog', 'pathfinder', 'frigate', 'galleon'];
@@ -131,10 +131,10 @@ export function playMiddle(e: Economy, minutes = 80, patience = 14): Played {
       grow.push({ id: k, gold: 0, blocks: b, seconds, g: pays(k, n) * 60, b: 0, fresh: n === 0, done: () => void (has[k] = n + 1) });
     }
     for (const kind of WORK_KINDS) {
-      const [b, from] = LAY_WORK[kind], nth = works.filter((w) => w.kind === kind).length;
-      if (t > from && nth < 5 && works.length < (e.works ?? 99) && !(old && kind === 'brickworks')) {
+      const [b, from, price] = LAY_WORK[kind], nth = works.filter((w) => w.kind === kind).length;
+      if (t > from && nth < 5 && works.length < (e.works ?? 99) && !(old && (kind === 'brickworks' || kind === 'factory'))) {
         const w = { kind, level: 1 as const, good: nth === 0, nth };
-        grow.push({ id: 'works', gold: 0, blocks: b, seconds: 20, g: 0, b: makes(w), done: () => void works.push(w) });
+        grow.push({ id: kind === 'factory' ? 'factory' : 'works', gold: price, blocks: b, seconds: 20, g: 0, b: makes(w), done: () => void works.push(w) });
       }
     }
     if (!old)

@@ -383,7 +383,9 @@
   "Sawpit": "Sägegrube",
   "Quarry": "Steinbruch",
   "Brickworks": "Ziegelei",
-  "Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.": "Lege zwei Felder Weg in einer Linie von einem kleinen Haus weg, mit einem Turm am Ende als Brennofen. Sie brennt dir Blöcke, am Wasser noch mehr davon.",
+  "Factory": "Fabrik",
+  "Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "Kauf sie in der Bauleiste und setz sie auf zwei Felder ebenen Boden; R dreht sie. Sie brennt dir Blöcke, am Wasser noch mehr davon.",
+  "Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "Kauf sie in der Bauleiste, sobald eine Ziegelei arbeitet, und setz sie auf ebenen Boden, zwei mal drei Felder. Sie macht Blöcke in Mengen.",
   "Smithy": "Schmiede",
   "Bandstand": "Musikpavillon",
   "Theatre": "Theater",
@@ -638,6 +640,7 @@
   "a dock or a bridge stands on this water": "auf diesem Wasser steht ein Steg oder eine Brücke",
   "it would push something past the top of the world": "es würde etwas über den oberen Rand der Welt hinausschieben",
   "something above is in the way": "etwas darüber ist im Weg",
+  "a building stands on this ground": "auf diesem Boden steht ein Gebäude",
   "something beside it is in the way": "etwas daneben ist im Weg",
   "a dock stays on the water": "ein Steg bleibt auf dem Wasser",
   "that edit could not be read": "diese Änderung ließ sich nicht lesen",
@@ -666,6 +669,7 @@
   "a {kind} cannot change into a {into}": "„{kind}“ lässt sich nicht in „{into}“ ändern",
   "it is already a {kind}": "das ist schon: {kind}",
   "only stairs turn": "nur Treppen lassen sich drehen",
+  "it has one colour": "es hat nur eine Farbe",
   "unknown damage": "unbekannter Schaden",
   "it is not damaged": "es ist nicht beschädigt",
   "unknown edit": "unbekannte Änderung",
@@ -1001,5 +1005,6 @@
   "River town": "Flussstadt",
   "Farming village": "Bauerndorf",
   "Hill town": "Bergstadt",
-  "Garden town": "Gartenstadt"
+  "Garden town": "Gartenstadt",
+  "Turn (R)": "Drehen (R)"
 }

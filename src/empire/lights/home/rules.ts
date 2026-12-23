@@ -472,7 +472,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     worksOffered() {
       const stands = (k: ProducerKind): boolean => ctx.found.some((p) => p.kind === k) || s.discovered.includes(k);
       const first = home.offered('sawpit') !== false;
-      return WORK_KINDS.filter((k) => stands(k) || (k === 'brickworks' ? stands('sawpit') || stands('quarry') : first));
+      return WORK_KINDS.filter((k) => (ctx.s.owned[k as 'factory'] ?? 0) > 0 || stands(k) || (k === 'factory' ? stands('brickworks') : k === 'brickworks' ? stands('sawpit') || stands('quarry') : first));
     },
     growWork(key) {
       const p = ctx.byKey.get(key);

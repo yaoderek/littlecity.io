@@ -23,6 +23,10 @@
 // landmark, moving while it works: the wind engine over the saw shed, the quarry's treadwheel crane, the kiln's tall
 // stack and its thicker smoke. A level just bought drops into place with a puff of dust.
 //
+// (Home 19) A Brickworks laid whole has its stoker, a Factory a hand at the belt and one at the wagon, always out there (no
+// door is seen). The Factory's flywheels turn, bricks ride its belt; at 2 its hoist goes to and fro over the bay. Both
+// smoke from every chimney they have. A broken one stands still, with nothing on it.
+//
 // Caps: crews drawn 6 (3 on a phone, none at the rough levels, where only the stock and the saw show).
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
@@ -33,6 +37,10 @@ import { toolMesh } from '@/parts/people/extras';
 import { poseOf, type Pose } from '@/parts/people/pose';
 import { LOG, LOGS, logsMesh, pickMesh, pitSawMesh, planksMesh, RACK, SAW, STACK, stonesMesh } from '@/parts/lights/work-yard';
 import { bricksMesh, dryingShedMesh, ENGINE_TOP, gantryMesh, greatCraneMesh, kilnTop, sawCraneMesh, STACK_TALL, tallStackMesh, TREAD, treadWheelMesh, windEngineMesh, windWheelMesh } from '@/parts/lights/brick-yard';
+import {
+  BELT, beltBrickMesh, brickworksMoreMesh, brickworksStackMesh, FACTORY_AT, FACTORY_TALL, FACTORY_TOPS, FACTORY_X, factoryTallMesh, FLYWHEEL, flywheelMesh, FURNACE_STACK, FURNACE_TOP,
+  HOIST, hoistBridgeMesh, hoistMesh, SHED_VENT, STOKE_AT,
+} from '@/parts/lights/whole-works';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { WINDY } from '@/style/animation';
 import { place } from '../../motion/pose';
@@ -51,7 +59,7 @@ const LOG_TOP = SAW.logY + SAW.logR;
 /** Seconds the step up onto the log (or down off it) takes. */
 const STEP = 0.5;
 
-type Role = 'top' | 'pit' | 'pick' | 'split' | 'mould' | 'stoke';
+type Role = 'top' | 'pit' | 'pick' | 'split' | 'mould' | 'stoke' | 'load';
 interface Hand {
   role: Role;
   fig: Figure;
@@ -88,7 +96,7 @@ interface State {
   crews: Map<string, Crew>;
   stock: Stock;
   /** (Home 18) Each yard's level and Blocks a minute as last read, and when its level was last raised (clock; for the drop). */
-  works: Map<string, { level: number; blocks: number; raised: number }>;
+  works: Map<string, { level: number; blocks: number; raised: number; on: boolean }>;
   blocks: number | null;
   clock: number;
   again: number;
@@ -120,9 +128,13 @@ function spotOf(c: Crew, role: Role, progress: number): { at: { x: number; y: nu
       const f = p.face ?? p.at;
       return { at: onMap(f, -0.12, 0, -0.06), heading: f.yaw };
     }
+    case 'load':
+      return { at: onMap(p.at, FACTORY_X + FACTORY_AT[1]![0], 0.025, FACTORY_AT[1]![2]), heading: p.at.yaw + Math.PI };
     case 'mould':
+      if (p.kind === 'factory') return { at: onMap(p.at, FACTORY_X + FACTORY_AT[0]![0], 0.025, FACTORY_AT[0]![2]), heading: p.at.yaw + Math.PI / 2 };
       return { at: onMap(p.at, 0.02, 0, -0.12), heading: p.at.yaw + Math.PI / 2 };
     case 'stoke':
+      if (p.whole) return { at: onMap(p.at, STOKE_AT[0], 0.025, STOKE_AT[2]), heading: p.at.yaw + Math.PI / 2 };
       return { at: onMap(p.at, 0.02, 0, 1.22), heading: p.at.yaw };
     case 'split':
       return { at: onMap(p.at, STACK.x + 0.02, 0, STACK.z + 0.25), heading: p.at.yaw + Math.PI };
@@ -130,10 +142,10 @@ function spotOf(c: Crew, role: Role, progress: number): { at: { x: number; y: nu
 }
 
 function crewOf(st: State, place: YardPlace, i: number): Crew {
-  const roles: Role[] = place.kind === 'sawpit' ? ['top', 'pit'] : place.kind === 'quarry' ? ['pick', 'split'] : ['mould', 'stoke'];
+  const roles: Role[] = place.kind === 'sawpit' ? ['top', 'pit'] : place.kind === 'quarry' ? ['pick', 'split'] : place.kind === 'factory' ? ['mould', 'load'] : place.whole ? ['stoke'] : ['mould', 'stoke'];
   const hands = roles.map((role, k): Hand => {
     const seed = st.seed + 104729 * (i + 1);
-    const tool = role === 'pick' ? pickMesh() : role === 'split' ? toolMesh('hammer') : null;
+    const tool = role === 'pick' ? pickMesh() : role === 'split' ? toolMesh('hammer') : role === 'stoke' && place.whole ? toolMesh('spade') : null;
     return { role, fig: new Figure(st.stage, seed, k, tool), walker: new Walker(st.stage, seed, k), phase: 'in', t: 0 };
   });
   const carrier = place.kind === 'sawpit' ? { walker: new Walker(st.stage, st.seed + 104729 * (i + 1), 2), phase: 'in' as const, t: 20, trips: 0 } : null;
@@ -236,7 +248,7 @@ function read(st: State): void {
     const p = byKey.get(place.key);
     const staffed = !!p && p.staffed;
     const w = st.works.get(place.key), level = p?.work?.level ?? w?.level ?? 1;
-    st.works.set(place.key, { level, blocks: p?.work?.blocks ?? 1, raised: w && level > w.level ? st.clock : (w?.raised ?? -99) });
+    st.works.set(place.key, { level, blocks: p?.work?.blocks ?? 1, raised: w && level > w.level ? st.clock : (w?.raised ?? -99), on: staffed });
     let c = st.crews.get(place.key);
     if (!c) {
       if (crews >= most) return;
@@ -246,7 +258,7 @@ function read(st: State): void {
     }
     crews++;
     c.place = place;
-    c.door = p ? centre(p.at) : null;
+    c.door = p && !place.whole ? centre(p.at) : null;
     if (staffed !== c.staffed) {
       c.staffed = staffed;
       for (const h of c.hands) {
@@ -319,6 +331,7 @@ function workPose(h: Hand, t: number, saw: number): Pose {
       p.lean = up ? -0.06 : 0.34;
       break;
     }
+    case 'load':
     case 'mould': {
       // Both hands on the mould, pressing the clay down and lifting off.
       const down = Math.floor(t * 1.6) % 2 === 0;
@@ -423,6 +436,8 @@ function draw(st: State): void {
         const s = onMap(f, 0.2, 0, -0.3);
         st.pool.draw('pit-saw', pitSawMesh, compose(translation(s.x, s.y, s.z), rotationY(f.yaw), rotationX(-0.22)));
       }
+    } else if (place.whole) {
+      if (place.kind === 'factory' && st.works.get(place.key)?.on) drawFactoryWork(st, place);
     } else if (place.kind === 'brickworks') {
       st.pool.draw(`bricks:${n}`, () => bricksMesh(n), place3(onMap(f, -0.3, 0, 0.3), f.yaw));
     } else {
@@ -448,7 +463,7 @@ function settle(t: number): { up: number; sy: number } {
 /** (Home 18) What the yard has grown: level 2's gear, level 3's landmark, turning while it is worked. */
 function drawLevel(st: State, place: YardPlace): void {
   const w = st.works.get(place.key);
-  if (!w || w.level < 2) return;
+  if (!w || w.level < 2 || (place.whole && !w.on)) return;
   const f = place.at;
   const fresh = settle(st.clock - w.raised);
   const put = (key: string, mesh: () => MeshData, x: number, y: number, z: number, of: number, turn = 0, axis: 'x' | 'z' | null = null, yaw = 0): void => {
@@ -459,7 +474,16 @@ function drawLevel(st: State, place: YardPlace): void {
   };
   // Held drawings, eight a second, as everything here.
   const t = Math.floor(st.clock * 8) / 8;
-  if (place.kind === 'sawpit') {
+  if (place.kind === 'factory') {
+    put('factory-tall', factoryTallMesh, FACTORY_X, 0, 0, 2);
+    put('factory-hoist', hoistMesh, FACTORY_X, 0, 0, 2);
+    // To and fro over the bay, resting a moment at each end.
+    const go = Math.max(-1, Math.min(1, Math.sin(t * 0.45 + f.x) * 1.5));
+    put('factory-hoist-bridge', hoistBridgeMesh, FACTORY_X, HOIST.y, (HOIST.z0 + HOIST.z1) / 2 + (go * (HOIST.z1 - HOIST.z0 - 0.24)) / 2, 2);
+  } else if (place.whole) {
+    put('brickworks-more', brickworksMoreMesh, 0, 0, 0, 2);
+    if (w.level >= 3) put('brickworks-stack', brickworksStackMesh, 0, 0, 0, 3);
+  } else if (place.kind === 'sawpit') {
     put('saw-crane', sawCraneMesh, -0.42, 0, 0.42, 2);
     if (w.level < 3) return;
     put('wind-engine', windEngineMesh, 0, 0, 0.99, 3);
@@ -476,24 +500,60 @@ function drawLevel(st: State, place: YardPlace): void {
   }
 }
 
+/** (Home 19) The Factory at work: a flywheel on each side wall, bricks riding down the belt. */
+function drawFactoryWork(st: State, place: YardPlace): void {
+  const f = place.at, t = Math.floor(st.clock * 12) / 12;
+  for (const s of [1, -1]) {
+    const p = onMap(f, FACTORY_X + s * FLYWHEEL.x, FLYWHEEL.y, FLYWHEEL.z);
+    st.pool.draw('factory-flywheel', flywheelMesh, compose(translation(p.x, p.y, p.z), rotationY(f.yaw), rotationX(t * 1.5)));
+  }
+  const n = 5, tilt = Math.atan2(BELT.y0 - BELT.y1, BELT.z1 - BELT.z0);
+  for (let i = 0; i < n; i++) {
+    const k = (i + ((t * 0.32) % 1)) / n;
+    const p = onMap(f, FACTORY_X + BELT.x, BELT.y0 + (BELT.y1 - BELT.y0) * k + 0.004, BELT.z0 + (BELT.z1 - BELT.z0) * k);
+    st.pool.draw('factory-belt-brick', beltBrickMesh, compose(translation(p.x, p.y, p.z), rotationY(f.yaw), rotationX(tilt)));
+  }
+}
+
+/** (Home 19) Where a building laid whole smokes from at its level: the mouth, and how many puffs hang over it. */
+function mouths(place: YardPlace, level: number): readonly (readonly [at: readonly [number, number, number], puffs: number, size: number])[] {
+  if (place.kind === 'factory') {
+    const tops = level >= 2 ? [...FACTORY_TOPS, FACTORY_TALL] : FACTORY_TOPS;
+    return tops.map((p, i) => [[p[0] + FACTORY_X, p[1], p[2]], 4 + level, i === 2 ? 1.6 : 1.25] as const);
+  }
+  return [[FURNACE_TOP, 3, 1.05], ...(level >= 2 ? [[SHED_VENT, 2, 0.75] as const] : []), ...(level >= 3 ? [[FURNACE_STACK, 5, 1.3] as const] : [])];
+}
+
 /** (Home 18) Puffs of the kilns' smoke, a slow plume each: fuller at each level. */
 function drawSmoke(st: State): void {
   const t = Math.floor(st.clock * 8) / 8;
   let i = 0;
+  const puff = (x: number, y0: number, z: number, a: number, size: number, spread: number): void => {
+    const h = (st.smoke[i] ??= st.stage.spawn({ actor: 'puff', variant: 'mist', params: { look: i % 4 } }, translation(x, y0, z)));
+    const s = WINDY.smokeSize * (1 + a * 1.6) * size;
+    h.setMatrix(place(x + a * a * 0.7 * spread, y0 + 0.05 + a * 1.3 * spread, z - a * a * 0.25 * spread, i * 1.7, s, s, s, M));
+    h.setParams(0.8 * puffOpacity(a), i);
+    h.setVisible(true);
+    i++;
+  };
   for (const y of st.places) {
+    if (y.whole) {
+      const w = st.works.get(y.key);
+      if (!w?.on || rough()) continue;
+      mouths(y, w.level).forEach(([m, most, size], j) => {
+        const p = onMap(y.at, m[0], m[1], m[2]), n = capFor(most, Math.ceil(most / 2), 0);
+        for (let k = 0; k < n; k++) puff(p.x, p.y, p.z, (t * 0.14 + k / n + j * 0.37 + y.at.x * 0.13) % 1, size, size);
+      });
+      continue;
+    }
     if (y.kind !== 'brickworks') continue;
     const level = st.works.get(y.key)?.level ?? 1;
     const top = kilnTop(y.storeys ?? 1) + (level === 3 ? STACK_TALL : 0);
     const n = rough() ? 0 : 2 + level;
     for (let k = 0; k < n; k++) {
       const a = (t * 0.16 + k / n + y.at.x * 0.13) % 1;
-      const p = onMap(y.at, 0, top + 0.05 + a * 1.3, 2);
-      const h = (st.smoke[i] ??= st.stage.spawn({ actor: 'puff', variant: 'mist', params: { look: i % 4 } }, translation(p.x, p.y, p.z)));
-      const s = WINDY.smokeSize * (1 + a * 1.6) * (0.9 + level * 0.25);
-      h.setMatrix(place(p.x + a * a * 0.7, p.y, p.z - a * a * 0.25, i * 1.7, s, s, s, M));
-      h.setParams(0.8 * puffOpacity(a), i);
-      h.setVisible(true);
-      i++;
+      const p = onMap(y.at, 0, top, 2);
+      puff(p.x, p.y, p.z, a, 0.9 + level * 0.25, 1);
     }
   }
   for (; i < st.smoke.length; i++) st.smoke[i]!.setVisible(false);
@@ -512,7 +572,7 @@ function attach(st: State, e: TownEmpire | null): void {
   if (!e) return;
   st.offs.push(
     e.on('blocks', (b) => {
-      if (b.why !== 'sawpit' && b.why !== 'quarry' && b.why !== 'brickworks') return;
+      if (b.why !== 'sawpit' && b.why !== 'quarry' && b.why !== 'brickworks' && b.why !== 'factory') return;
       // The yard whose producer is at that door (its gold's place), or the nearest of its kind.
       const p = e.producers().find((x) => x.kind === b.why && x.at === b.at);
       const key = p?.key ?? st.places.find((y) => y.kind === b.why)?.key;

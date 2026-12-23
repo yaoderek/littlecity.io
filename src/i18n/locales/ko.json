@@ -375,7 +375,9 @@
   "Sawpit": "톱질 구덩이",
   "Quarry": "채석장",
   "Brickworks": "벽돌 공장",
-  "Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.": "작은 집에서 한 줄로 길 두 칸을 깔고, 끝에 가마가 될 탑을 세우세요. 블록을 구워 주며, 물가에서는 더 많이 구워요.",
+  "Factory": "공장",
+  "Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "‘건물’에서 사서 평평한 땅 두 칸에 놓으세요. R로 돌려요. 블록을 구워 주며, 물가에서는 더 많이 구워요.",
+  "Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "벽돌 공장이 돌아가면 ‘건물’에서 살 수 있어요. 평평한 땅에 두 칸 × 세 칸으로 놓으세요. 블록을 대량으로 만들어요.",
   "Smithy": "대장간",
   "Bandstand": "야외 음악당",
   "Theatre": "야외극장",
@@ -622,6 +624,7 @@
   "a dock or a bridge stands on this water": "이 물 위에는 부두나 다리가 있어요",
   "it would push something past the top of the world": "그러면 무언가가 세상 꼭대기를 넘어가요",
   "something above is in the way": "위에 있는 것이 방해돼요",
+  "a building stands on this ground": "이 땅에는 건물이 서 있어요",
   "something beside it is in the way": "옆에 있는 것이 방해돼요",
   "a dock stays on the water": "부두는 물 위에 있어야 해요",
   "that edit could not be read": "그 편집을 읽을 수 없었어요",
@@ -650,6 +653,7 @@
   "a {kind} cannot change into a {into}": "{kind} 블록은 {into} 블록으로 바꿀 수 없어요",
   "it is already a {kind}": "이미 {kind} 블록이에요",
   "only stairs turn": "돌릴 수 있는 건 계단뿐이에요",
+  "it has one colour": "색이 하나뿐이에요",
   "unknown damage": "알 수 없는 손상",
   "it is not damaged": "망가지지 않았어요",
   "unknown edit": "알 수 없는 편집",
@@ -985,5 +989,6 @@
   "River town": "강변 마을",
   "Farming village": "농촌 마을",
   "Hill town": "언덕 마을",
-  "Garden town": "정원 마을"
+  "Garden town": "정원 마을",
+  "Turn (R)": "돌리기 (R)"
 }

@@ -8,6 +8,7 @@
 
 import type { Game } from '@/app/game';
 import { keyX, keyY, keyZ } from '@/core/grid';
+import { isWhole } from '@/core/whole';
 import type { Edit, EditResult, World } from '@/core/world';
 import { MIST_REFUSAL } from '@/empire/light';
 import type { Empire, SpecialPiece } from './api';
@@ -30,7 +31,7 @@ export function editsToReach(now: World, to: World): Edit[] {
   for (const cell of cells) {
     const b = to.blocks.get(cell)!;
     const was = now.blocks.get(cell);
-    if (!was) out.push({ type: 'placeBlock', cell, kind: b.kind, color: 'auto', from: null });
+    if (!was) out.push({ type: 'placeBlock', cell, kind: b.kind, color: isWhole(b.kind) ? b.color : 'auto', from: null });
     else if (was.kind !== b.kind) out.push({ type: 'setKind', cell, kind: b.kind });
   }
   for (const [edge, kind] of to.edges) if (!now.edges.has(edge)) out.push({ type: 'placeEdge', edge, kind });
@@ -48,6 +49,11 @@ let lastRule: string | null = null;
 /** Whether the preview just asked about was refused by the mist (the ghost then shows no wire cube: art-1 fix 13). */
 export const refusedByMist = (): boolean => lastRule === MIST_REFUSAL;
 
+/** (Home 18) The squares nothing is ever laid on: the landing's fire, a great work's own square of the harbour. */
+export function keptSquare(empire: Empire, fire: { x: number; z: number } | null, x: number, z: number): boolean {
+  return !!empire.realm?.stands(x, z) || (!!fire && x === Math.floor(fire.x) && z === Math.floor(fire.z));
+}
+
 /**
  * (Home 06b5) `fire`: the landing's fire (columns). Nothing is ever laid on its square: a tap there is the fire's
  * (guide/index.ts), and a run or a drag over it leaves that square out. Before, a House in hand laid on the fire
@@ -57,10 +63,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
   const onFire = (e: Edit): boolean => {
     if (e.type !== 'placeBlock' && e.type !== 'placeFloor' && e.type !== 'setKind') return false;
-    // (Home 18) Nor on a great work's own square of the harbour.
-    if (empire().realm?.stands(keyX(e.cell), keyZ(e.cell))) return true;
-    const f = fire();
-    return !!f && keyX(e.cell) === Math.floor(f.x) && keyZ(e.cell) === Math.floor(f.z);
+    return keptSquare(empire(), fire(), keyX(e.cell), keyZ(e.cell));
   };
   /** (Sea 31) Is the next one of this special piece's price there: its Blocks if it is priced in Blocks, else its gold. */
   const affords = (piece: SpecialPiece | null): boolean => {

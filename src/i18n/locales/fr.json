@@ -383,7 +383,9 @@
   "Sawpit": "Fosse de sciage",
   "Quarry": "Carrière",
   "Brickworks": "Briqueterie",
-  "Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.": "Pose deux cases de Chemin en ligne depuis une petite maison, avec une Tour au bout en guise de four. Elle te cuit des Blocs, et davantage au bord de l’eau.",
+  "Factory": "Usine",
+  "Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "Achète-la dans la barre de construction et pose-la sur deux cases de sol plat ; R la fait tourner. Elle te cuit des blocs, et davantage au bord de l’eau.",
+  "Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "Achète-la dans la barre de construction dès qu’une briqueterie travaille, et pose-la sur un sol plat, deux cases sur trois. Elle fait des blocs en quantité.",
   "Smithy": "Forge",
   "Bandstand": "Kiosque à musique",
   "Theatre": "Théâtre",
@@ -638,6 +640,7 @@
   "a dock or a bridge stands on this water": "un ponton ou un pont se trouve sur cette eau",
   "it would push something past the top of the world": "ça pousserait quelque chose au-delà du haut du monde",
   "something above is in the way": "quelque chose au-dessus gêne",
+  "a building stands on this ground": "un bâtiment se dresse sur ce sol",
   "something beside it is in the way": "quelque chose à côté gêne",
   "a dock stays on the water": "un ponton reste sur l’eau",
   "that edit could not be read": "cette modification n’a pas pu être lue",
@@ -666,6 +669,7 @@
   "a {kind} cannot change into a {into}": "impossible de changer {kind} en {into}",
   "it is already a {kind}": "c’est déjà : {kind}",
   "only stairs turn": "seul l’escalier pivote",
+  "it has one colour": "il n’a qu’une couleur",
   "unknown damage": "dégât inconnu",
   "it is not damaged": "ce n’est pas abîmé",
   "unknown edit": "modification inconnue",
@@ -1001,5 +1005,6 @@
   "River town": "Ville fluviale",
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
-  "Garden town": "Ville-jardin"
+  "Garden town": "Ville-jardin",
+  "Turn (R)": "Tourner (R)"
 }

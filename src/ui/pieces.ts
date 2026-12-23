@@ -7,6 +7,7 @@
 // to give it a picture, add an icon of the same id in ./icons.ts. Without
 // either it lands in the Build drawer with a plain box icon.
 
+import { isWhole } from '@/core/whole';
 import { ALL_KINDS, EMPIRE_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import { t } from '@/i18n';
 
@@ -17,14 +18,14 @@ export type ToolId = 'change' | 'paint' | 'erase' | MischiefToolId;
 /** Shaping the land (design section 6): the Land group at the start of the Nature drawer. */
 export type LandId = 'raise' | 'dig' | 'level';
 /** (Home 18) Empire's block works, each laid whole by one click (./lights/works/stamp.ts). */
-export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks';
+export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
 export type ItemId = PieceId | ToolId | LandId | WorkItemId;
 export type DrawerId = 'build' | 'ground' | 'nature' | 'tools' | 'mischief';
 
 export const TOOL_IDS: readonly ToolId[] = ['change', 'paint', 'erase'];
 export const MISCHIEF_TOOL_IDS: readonly MischiefToolId[] = ['torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'];
 export const LAND_IDS: readonly LandId[] = ['raise', 'dig', 'level'];
-export const WORK_IDS: readonly WorkItemId[] = ['sawpit', 'quarry', 'brickworks'];
+export const WORK_IDS: readonly WorkItemId[] = ['sawpit', 'quarry', 'brickworks', 'factory'];
 
 export interface TrayItem {
   id: ItemId;
@@ -114,6 +115,7 @@ const workInfo = (): Record<WorkItemId, { label: string; hint: string }> => ({
   sawpit: { label: t('Sawpit'), hint: t('Sawpit') },
   quarry: { label: t('Quarry'), hint: t('Quarry') },
   brickworks: { label: t('Brickworks'), hint: t('Brickworks') },
+  factory: { label: t('Factory'), hint: t('Factory') },
 });
 
 export const drawerLabels = (): Record<DrawerId, string> => ({ build: t('Build'), ground: t('Ground'), nature: t('Nature'), tools: t('Tools'), mischief: t('Mischief') });
@@ -121,9 +123,9 @@ export const DRAWER_IDS: readonly DrawerId[] = ['build', 'ground', 'nature', 'to
 
 const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Every piece the kind table knows, Auto first; with `empire`, Empire's own kinds too (Cannon, Flag: never on Free build's tray). */
+/** Every piece the kind table knows, Auto first; with `empire`, Empire's own kinds too (Cannon, Flag: never on Free build's tray; not those laid whole, which are works: WORK_IDS). */
 export function allPieceIds(empire = false): PieceId[] {
-  return empire ? ['auto', ...ALL_KINDS, ...EMPIRE_KINDS, ...FLOOR_KINDS] : ['auto', ...ALL_KINDS, ...FLOOR_KINDS];
+  return empire ? ['auto', ...ALL_KINDS, ...EMPIRE_KINDS.filter((k) => !isWhole(k)), ...FLOOR_KINDS] : ['auto', ...ALL_KINDS, ...FLOOR_KINDS];
 }
 
 export function isToolId(id: ItemId): id is ToolId {

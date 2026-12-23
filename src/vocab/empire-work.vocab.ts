@@ -10,7 +10,9 @@ declare module '@/core/vocab' {
     // R-K02: a small house with a yard of path at the edge of the woods: it saws timber.
     'sawpit': 'house';
     // R-K05 (Home 18): a small house with a yard of path and a tower beside the yard: it bakes bricks, and its kiln.
-    'brickworks': 'house';
+    // R-K06 (Home 19): or the Brickworks laid whole, a piece of its own; and the Factory.
+    'brickworks': 'house' | 'brickworks';
+    'factory': 'factory';
     'brick-kiln': 'tower';
     // R-K03: every Monument (the Empire's special piece) is a monument.
     'monument': 'monument';
