@@ -10,6 +10,7 @@ import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import type { EyePose } from '@/render/api';
 import './small-bar.css';
+import { seaLayer } from '@/life/page';
 
 /** Whose foes, and how high over the water it hangs. */
 const OVER: Readonly<Record<string, number>> = { sharks: 1.1, crab: 2.9, manta: 1.3, 'ghost-ship': 5.6 };
@@ -23,7 +24,7 @@ export default defineSystem<State>({
   create: (ctx) => ({ stage: ctx.stage, bars: new Map() }),
   update(st) {
     const e = empireOf(st.stage), g = e ? contentOf(e, gun) : null, view = appView(), eye = (view?.getEyeCamera?.() as EyePose | null | undefined) ?? null;
-    const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
+    const layer = seaLayer();
     const on = new Set<string>();
     if (g && eye && layer && view?.canvas && seaOf(st.stage)?.voyage.helm) {
       const w = view.canvas.clientWidth, h = view.canvas.clientHeight;

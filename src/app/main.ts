@@ -1468,7 +1468,7 @@ function frame(now: number): void {
   dockUi?.frame(ships?.onMap ?? false, !!lightsRun && L!.atHelm());
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
-  if (lightsRun && L!.atHelm() && ui?.el.querySelector('.lc-lights-card:not([hidden])')) closeCards();
+  if (lightsRun && L!.atHelm() && ui && [...ui.el.getElementsByClassName('lc-lights-card')].some((c) => !(c as HTMLElement).hidden)) closeCards();
   defence?.frame();
   census('cards+defence');
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);

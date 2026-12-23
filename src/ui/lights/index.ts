@@ -115,15 +115,19 @@ const STAR_PX = 24;
  * A line answering her own press (a toast) comes first, then a find or a Discovery told once, the passing line
  * under the count, the guide's note, and last the goal line peeking out under the count.
  */
-const ONE_THING: readonly { wants: string; hide: string }[] = [
+export const ONE_THING: readonly { wants: string; hide: string }[] = [
   { wants: '.lc-toast', hide: '.lc-toasts' },
   { wants: '.lc-unlock', hide: '.lc-unlock' },
   { wants: '[data-ui="count-line"]', hide: '[data-ui="count-line"]' },
   { wants: '[data-ui="tutor-note"].lc-tutor-in', hide: '[data-ui="tutor"]' },
   { wants: '[data-ui="goal-line"]', hide: '[data-ui="goal-line"]' },
 ];
-/** (Platform 33) All of them in one search of the page (ten a frame, one after another, before). */
-const ONE_THING_ALL = [...new Set(ONE_THING.flatMap((g) => [g.wants, g.hide]))].join(',');
+/**
+ * (Platform 33) A class each of them bears: the browser keeps its own lists of these, up to date and free to ask (all ten
+ * selectors, looked for through the whole page every frame, were a fifth of a millisecond). A new line of ONE_THING
+ * adds its class here (one-thing.test.ts).
+ */
+export const ONE_THING_CLASSES: readonly string[] = ['lc-toast', 'lc-toasts', 'lc-unlock', 'lc-lights-line', 'lc-tutor-note', 'lc-tutor', 'lc-lights-goal'];
 /**
  * (Slice 04d) Derek, 2026-12-16: "your default size is a batch of four [squares] for the field": Garden, which grows
  * wheat by a Mill, is picked up two by two (four squares); scrolling sizes it as before.
@@ -381,7 +385,8 @@ export function createLightsUi(o: {
   const showing = (n: HTMLElement): boolean => !n.closest('[hidden]') && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0.05;
   const oneThing = (): void => {
     if (!root) return;
-    const all = root.querySelectorAll<HTMLElement>(ONE_THING_ALL);
+    const all: HTMLElement[] = [];
+    for (const c of ONE_THING_CLASSES) for (const n of root.getElementsByClassName(c)) all.push(n as HTMLElement);
     let taken = false;
     for (const g of ONE_THING) {
       let wants = false;
@@ -881,6 +886,7 @@ export function createLightsUi(o: {
         const c = canvas.getBoundingClientRect();
         return [p[0] - c.left, p[1] - c.top];
       };
+      let almanacButton: HTMLElement | null = null;
       flyTargets(
         () => onCanvas(count.coinTarget()),
         () => {
@@ -888,8 +894,9 @@ export function createLightsUi(o: {
           return onCanvas([r.left + r.width / 2, r.top + r.height / 2]);
         },
         () => {
-          const b = r.querySelector<HTMLElement>('[data-ui="almanac-open"]:not([hidden])');
-          const q = b?.getBoundingClientRect();
+          // (Asked every frame, coin or no coin: ../../life/page.ts.)
+          if (!almanacButton?.isConnected || almanacButton.hidden) almanacButton = r.querySelector<HTMLElement>('[data-ui="almanac-open"]:not([hidden])');
+          const q = almanacButton?.getBoundingClientRect();
           return q && q.width > 0 ? onCanvas([q.left + q.width / 2, q.top + q.height / 2]) : null;
         },
       );

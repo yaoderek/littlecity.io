@@ -24,6 +24,7 @@ import { eyeToScreen } from '../../sea/eye';
 import { seaOf } from '../../sea/show';
 import { passLine } from '../../tag/passing';
 import { appView } from '../../view';
+import { seaLayer } from '@/life/page';
 
 /** Columns: how far off it is seen (thinning over the last `fade`), and the near span over which it gives way to the rock. */
 export const STACK_SIGHT = { reach: 240, fade: 40, nearFrom: 30, nearTo: 46 } as const;
@@ -102,7 +103,7 @@ function read(st: State): void {
 
 function canvasOf(st: State): HTMLCanvasElement | null {
   if (st.canvas?.isConnected) return st.canvas;
-  const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
+  const layer = seaLayer();
   if (!layer) return null;
   const c = document.createElement('canvas');
   c.className = 'lc-sea-horizon';

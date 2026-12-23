@@ -22,6 +22,7 @@ import { appView, mapK } from '@/life/lights/view';
 import fleet from '../fleet/fleet.rules';
 import lines from './target.lines';
 import './target.css';
+import { seaLayer } from '@/life/page';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** The ring's water round the hull (columns), its points; the flag's height over the water (world units), and seconds the line stands. */
@@ -39,7 +40,7 @@ interface State {
   on: string | null;
 }
 
-const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
+const layerOf = seaLayer;
 
 function make(st: State, layer: HTMLElement): void {
   if (st.ring?.isConnected && st.flag?.isConnected) return;

@@ -2202,7 +2202,8 @@ export function createInterface(host: InterfaceHost): Interface {
       tutorial.frame(Math.min(0.25, (now - lastFrame) / 1000));
       lastFrame = now;
       dots.frame();
-      root.classList.toggle('lc-visiting', host.visiting?.() ?? false);
+      const visiting = host.visiting?.() ?? false;
+      if (root.classList.contains('lc-visiting') !== visiting) root.classList.toggle('lc-visiting', visiting);
       forum?.frame();
       unlockNotes.frame();
       lightsUi?.frame();

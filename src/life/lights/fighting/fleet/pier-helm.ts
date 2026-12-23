@@ -33,6 +33,7 @@ import { drawnHull } from '@/life/lights/ships/fleet.system';
 import { rigOf, type ShipRig } from '@/parts/actors/ships/rig';
 import type { FleetShipView } from './fleet.rules';
 import './pier-helm.css';
+import { seaLayer } from '@/life/page';
 
 /** Ships looked at, at most; a pointer this many CSS pixels beside a mast or a yard is on it. */
 export const PIER_HELM = { cap: 12, pad: 6 } as const;
@@ -322,7 +323,7 @@ export class PierHelms {
         })),
       );
     }
-    const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
+    const layer = seaLayer();
     if (stage) hoveredBy.delete(stage);
     if (off || !voyage || !layer || !stage) {
       this.drawn = [];

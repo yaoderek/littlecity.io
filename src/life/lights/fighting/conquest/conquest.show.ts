@@ -31,6 +31,7 @@ import redFort from '../../lighthouses/red-fort/red-fort.rules';
 import lines from './conquest.lines';
 import wonderFights from '../wonder-fights/wonder-fights.rules';
 import conquest, { isFort, isPlace, isRegion } from './conquest.rules';
+import { seaLayer } from '@/life/page';
 
 export const WASH = {
   /** Her colour (the ally band's gold, src/parts/lights/towns.ts) and its wash's alpha over the map. */
@@ -147,7 +148,7 @@ function handRing(g: CanvasRenderingContext2D, cx: number, cy: number, r: number
 
 function drawWash(st: State, e: Empire, ids: readonly string[], k: number): void {
   const view = appView();
-  const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
+  const layer = seaLayer();
   if (!view?.worldToScreen || !view.canvas || !layer) return;
   const w = view.canvas.clientWidth, h = view.canvas.clientHeight;
   let c = st.wash;

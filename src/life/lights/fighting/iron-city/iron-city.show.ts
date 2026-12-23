@@ -34,6 +34,7 @@ import { appView } from '../../view';
 import { lookingFrom } from '../sight';
 import lines from './iron-city.lines';
 import siege, { SIEGE, type Siege, type SiegeTold } from './iron-city.rules';
+import { seaLayer } from '@/life/page';
 
 /** Seconds between the boom's timbers going up; the blast's power (her cannonball's). */
 const BOOM_GAP = 0.28, BOOM_POWER = 1.5;
@@ -151,7 +152,7 @@ function smoke(st: State, api: Siege, dt: number, wind: (x: number, z: number) =
 }
 
 function drawHand(st: State, api: Siege, dt: number): void {
-  const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
+  const layer = seaLayer();
   const voyage = seaOf(st.stage)?.voyage;
   const view = appView();
   const eye = (view?.getEyeCamera?.() as EyePose | null | undefined) ?? null;

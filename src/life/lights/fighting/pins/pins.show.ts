@@ -24,6 +24,7 @@ import { isWonderGun, WGUN } from '../wonder-guns/wonder-guns.rules';
 import { isNavy, NAVY } from '../foes/grey-navy/grey-navy.rules';
 import { pinsOf, spread, type PinSource, type Pointer } from './pins';
 import './pins.css';
+import { onPage, seaLayer, theOne } from '@/life/page';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** Seconds a lost gun's pin takes to fade (as pins.css). */
@@ -45,9 +46,9 @@ interface State {
   spotted: Set<string>;
 }
 
-const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
+const layerOf = seaLayer;
 /** The loading drawing (index.html, ../../../../app/loader.ts) still over the world: a "!" there would never be seen. */
-const curtained = (): boolean => !!document.querySelector('.lc-loading');
+const curtained = (): boolean => onPage('lc-loading');
 
 function svg(view: string, draw: (s: SVGSVGElement) => void): SVGSVGElement {
   const s = document.createElementNS(NS, 'svg');
@@ -152,7 +153,7 @@ export default defineSystem<State>({
     // (2026-12-16) A pin or edge pointer never stands over the helm's bars and cards (the foe's health bar, hers, the
     // Missions), nor the helm's caption (Fighting 25: "Bombs! Sail out from under them"): it would cover their words.
     const lr = layer.getBoundingClientRect();
-    const caption = document.querySelector<HTMLElement>('[data-ui="job-show"]');
+    const caption = theOne('[data-ui="job-show"]');
     const cards = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]'), ...(caption ? [caption] : [])]
       .filter((c) => !c.hidden && c.offsetParent !== null)
       .map((c) => c.getBoundingClientRect());

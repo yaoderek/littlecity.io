@@ -20,6 +20,7 @@ import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 import lines from './driftwood.lines';
 import driftwood, { DRIFT } from './driftwood.rules';
+import { seaLayer } from '@/life/page';
 
 /** Seconds: the log going aboard, and the pill shown (fading over its last quarter second). */
 const UP = 1.1;
@@ -51,7 +52,7 @@ interface State {
 
 function showPill(st: State, x: number, z: number): void {
   if (typeof document === 'undefined') return;
-  const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
+  const layer = seaLayer();
   if (!layer) return;
   st.pill?.el.remove();
   const el = document.createElement('div');

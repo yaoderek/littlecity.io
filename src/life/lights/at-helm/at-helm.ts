@@ -30,7 +30,7 @@ export function onAtHelm(fn: Listener): () => void {
 export function setAtHelm(v: boolean): void {
   if (v === on) return;
   on = v;
-  if (typeof document !== 'undefined') document.documentElement.classList.toggle('lc-at-helm', v);
+  if (typeof document !== 'undefined' && document.documentElement.classList.contains('lc-at-helm') !== v) document.documentElement.classList.toggle('lc-at-helm', v);
   for (const fn of [...listeners]) {
     try {
       fn(v);

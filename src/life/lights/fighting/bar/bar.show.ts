@@ -30,6 +30,7 @@ import sloopLines from '../foes/sloop/sloop.lines';
 import { chooseFoes, chooseShip, foeBarsOf, PLACE, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
 import lines from './bar.lines';
 import './bar.css';
+import { seaLayer, theOne } from '@/life/page';
 
 /** Times a second what it shows is worked out. */
 const PER = 12;
@@ -100,7 +101,7 @@ const make = (cls: string, parent?: HTMLElement): HTMLElement => {
   parent?.appendChild(e);
   return e;
 };
-const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
+const layerOf = seaLayer;
 const mapK = (): number => (appView() as { nav?: { map(): { k: number } } } | undefined)?.nav?.map().k ?? 0;
 
 function makeBar(parent: HTMLElement, cls: string): Bar {
@@ -210,7 +211,7 @@ const boxOf = (el: Element | null | undefined): Box | null => {
 /** Watches what it stands clear of; measures only when one of them came, went or changed its size. */
 function look(st: State, layer: HTMLElement): void {
   const find = [
-    document.querySelector<HTMLElement>('[data-ui="job-leave"]'),
+    theOne('[data-ui="job-leave"]'),
     layer.querySelector<HTMLElement>('[data-ui="helm-missions"]'),
     layer.querySelector<HTMLElement>('[data-ui="helm-chart"]'),
     st.el,

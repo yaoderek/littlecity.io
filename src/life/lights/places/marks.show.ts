@@ -40,6 +40,7 @@ import { seaOf } from '@/life/lights/sea/show';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
 import { nameHome } from '@/render/mapmarks';
 import { besideMark, labelChoice, placeFound, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
+import { onPage } from '@/life/page';
 
 /** Seconds between two reads of which places are marked. */
 const READ = 0.3;
@@ -171,7 +172,7 @@ export default defineSystem<State>({
   create: (ctx) => ({ stage: ctx.stage, layer: null, marks: [], key: '', readIn: 0, regions: new Set() }),
   update(st, dt) {
     if (typeof document === 'undefined') return;
-    const map = !!document.querySelector('.lc-lights-map');
+    const map = onPage('lc-lights-map');
     if (!map) {
       if (st.layer && !st.layer.hidden) {
         st.layer.hidden = true;

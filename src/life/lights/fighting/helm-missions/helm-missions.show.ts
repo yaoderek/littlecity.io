@@ -15,6 +15,7 @@ import { townStepDone, townTodo } from '@/life/lights/towns/town-step';
 import { mapK } from '@/life/lights/view';
 import lines from './helm-missions.lines';
 import './helm-missions.css';
+import { seaLayer } from '@/life/page';
 
 interface State {
   stage: LifeStage;
@@ -35,7 +36,7 @@ const TICKED_MS = 1800;
 /** (Look 04) A phone: one line, and nothing in a fight. */
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-const layerOf = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]'));
+const layerOf = seaLayer;
 
 function make(st: State, layer: HTMLElement): void {
   const el = document.createElement('div');

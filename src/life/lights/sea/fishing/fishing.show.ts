@@ -40,6 +40,7 @@ import lines from './fishing.lines';
 import fishing, { CATCHES, type Catch } from './fishing.rules';
 import { hasNet } from './net';
 import { catchOf, SPOTS, spotsOf } from './spots';
+import { seaLayer } from '@/life/page';
 
 /**
  * The first shoal's Missions row ("Fish here: sail slowly through the shoal") till the first catch. (Neighbours 09) Only
@@ -185,7 +186,7 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean, boa
 
 function showPill(st: State, text: string, x: number, z: number): void {
   if (typeof document === 'undefined') return;
-  const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
+  const layer = seaLayer();
   if (!layer) return;
   st.pill?.el.remove();
   const el = document.createElement('div');

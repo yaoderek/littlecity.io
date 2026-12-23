@@ -50,6 +50,7 @@ import { lookingFrom } from '../sight';
 import { appView, rough } from '../../view';
 import lines from './towers.lines';
 import towers, { TOWER, type Towers } from './towers.rules';
+import { seaLayer } from '@/life/page';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Columns from the middle of the view within which a tower's beacon and banner are drawn. */
@@ -287,7 +288,7 @@ const GLOVE =
   `<path stroke-width="1.2" d="M26.4 24.6 Q30.6 25.8 35 23.6 M26.8 19.4 Q31 20.8 35.8 18.6 M16.4 16.8 Q16.8 20.6 19.6 22.6 M19.6 29.6 L19.6 25.6"/></svg>`;
 
 function drawHand(st: State, api: Towers, dt: number): void {
-  const layer = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-ui="sea"]');
+  const layer = seaLayer();
   const voyage = seaOf(st.stage)?.voyage;
   const view = appView();
   const eye = (view?.getEyeCamera?.() as EyePose | null | undefined) ?? null;

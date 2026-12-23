@@ -41,6 +41,7 @@ import { ARC, FALL_Y } from '@/life/lights/fighting/blast/arc';
 import { fleshAt } from '@/life/lights/fighting/kraken/flesh';
 import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
+import { seaLayer } from '@/life/page';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The gun on her deck: its size, its barrel's height over the post's foot and its length (the swivel gun's own, scaled). */
@@ -218,7 +219,7 @@ export class PriceTag {
   private fill(text: string): HTMLButtonElement | null {
     if (typeof document === 'undefined') return null;
     if (!this.el) {
-      const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
+      const layer = seaLayer();
       if (!layer) return null;
       // (Platform 13) A clickable tag (../../tag/tag.ts): the click mark at its right end, the lift and the hand.
       const el: HTMLButtonElement = actTag({ ui: this.ui, how: 'click', act: () => this.press(el) });

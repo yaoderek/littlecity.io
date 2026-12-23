@@ -102,6 +102,7 @@ import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
 import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
 import { touchPicture } from './touch/pictures';
 import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
+import { onPage } from '@/life/page';
 
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
 function hide(el: HTMLElement, hidden: boolean): void {
@@ -515,7 +516,7 @@ export function startSea(host: SeaHost): Sea {
     // One not yet seen, or the one whose look round shows now, comes before the rest: so a nearer wonder seen before (the
     // Sea Wall beside the Iron City) never cuts a first look round short.)
     wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => id !== helm.showing() && wondersSeen(host.state.seaWondersSeen).includes(id)),
-    drawn: () => !document.querySelector('.lc-loading'),
+    drawn: () => !onPage('lc-loading'),
     // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
     firstVisit: (id: string) => {
       const seen = wondersSeen(host.state.seaWondersSeen);
