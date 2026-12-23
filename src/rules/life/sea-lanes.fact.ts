@@ -95,8 +95,9 @@ const BLOCK = 8;
  *
  * Why the same: the whole field starts at float32(reach) and, obstacle column by column in row order, sets the
  * samples inside a column with no sea beside it to 0 and lowers each sample in an edge column's stamp to float32(d)
- * when d is below what it holds. Here a point looks at the obstacle columns whose stamp or square covers it, in the
- * same order, with the same comparisons. A square of BLOCK columns with no obstacle in it is passed over at once.
+ * when d is below what it holds: in the end, float32 of the least d. Here a point looks for the least among the
+ * obstacle columns whose stamp or square can cover it. A point with no obstacle in its square of BLOCK columns nor in
+ * the squares beside it is passed over at once.
  */
 export function lazyField(obstacle: Uint8Array, reach: number): Field {
   fine();
@@ -111,61 +112,64 @@ export function lazyField(obstacle: Uint8Array, reach: number): Field {
     const row = Math.floor((z - SCAN_Z0) / BLOCK) * bw;
     for (let x = SCAN_X0; x < SCAN_X1; x++) if (obstacle[columnIndex(x, z)] === 1) blocks[row + Math.floor((x - SCAN_X0) / BLOCK)] = 1;
   }
-  const edges = new Map<number, boolean>();
+  // ... and which have one in themselves or a square beside them (no point reads further off: reach is under a square).
+  const near = new Uint8Array(bw * bh);
+  for (let bz = 0; bz < bh; bz++)
+    for (let bx = 0; bx < bw; bx++)
+      if (blocks[bx + bz * bw] === 1)
+        for (let z = Math.max(0, bz - 1); z <= Math.min(bh - 1, bz + 1); z++) for (let x = Math.max(0, bx - 1); x <= Math.min(bw - 1, bx + 1); x++) near[x + z * bw] = 1;
+  /** An obstacle column has sea beside it. */
   const edgeAt = (x: number, z: number): boolean => {
-    const k = columnIndex(x, z);
-    let e = edges.get(k);
-    if (e === undefined) {
-      e = false;
-      for (let dz = -1; dz <= 1 && !e; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const ax = x + dx, az = z + dz;
-          if (ax < 0 || az < 0 || ax >= SIZE_X || az >= SIZE_Z) continue;
-          if (!is(ax, az)) {
-            e = true;
-            break;
-          }
-        }
-      }
-      edges.set(k, e);
-    }
-    return e;
+    for (let az = Math.max(0, z - 1); az <= Math.min(SIZE_Z - 1, z + 1); az++) for (let ax = Math.max(0, x - 1); ax <= Math.min(SIZE_X - 1, x + 1); ax++) if (!is(ax, az)) return true;
+    return false;
+  };
+  const sx0 = SCAN_X0, sz0 = SCAN_Z0, sx1 = SCAN_X1, sz1 = SCAN_Z1, wide = SIZE_X;
+  // A row of columns, once asked: from each grid point across it, how many half columns to its nearest edge column (NONE:
+  // further than any point reads).
+  const NONE = 255, rows: (Uint8Array | undefined)[] = [];
+  const rowOf = (z: number): Uint8Array => {
+    const had = rows[z - sz0];
+    if (had) return had;
+    const row = new Uint8Array(fw).fill(NONE);
+    for (let x = sx0; x < sx1; x++) if (obstacle[columnIndex(x, z)] === 1 && edgeAt(x, z)) for (let i = Math.max(fi0, x * FINE); i <= Math.min(fi1, (x + 1) * FINE); i++) row[i - fi0] = 0;
+    for (let i = 1; i < fw; i++) if (row[i]! > row[i - 1]! + 1) row[i] = row[i - 1]! + 1;
+    for (let i = fw - 2; i >= 0; i--) if (row[i]! > row[i + 1]! + 1) row[i] = row[i + 1]! + 1;
+    rows[z - sz0] = row;
+    return row;
   };
   const far = Math.fround(reach);
-  const known = new Map<number, number>();
+  const known = new Float32Array(fw * fh).fill(-1);
   const at = (a: number, b: number): number => {
     const key = a + b * fw;
-    const had = known.get(key);
-    if (had !== undefined) return had;
-    const i = a + fi0, j = b + fj0;
-    const px = i / FINE, pz = j / FINE;
-    // The columns whose stamp (or own square) can hold this point, inside the scan box.
-    const x0 = Math.max(SCAN_X0, Math.floor(px - reach) - 2), x1 = Math.min(SCAN_X1 - 1, Math.ceil(px + reach) + 1);
-    const z0 = Math.max(SCAN_Z0, Math.floor(pz - reach) - 2), z1 = Math.min(SCAN_Z1 - 1, Math.ceil(pz + reach) + 1);
+    const had = known[key]!;
+    if (had >= 0) return had;
+    const px = (a + fi0) / FINE, pz = (b + fj0) / FINE;
+    const cx = Math.min(sx1 - 1, Math.max(sx0, Math.floor(px))), cz = Math.min(sz1 - 1, Math.max(sz0, Math.floor(pz)));
     let v = far;
-    let any = false;
-    if (x0 <= x1 && z0 <= z1) {
-      const ba0 = Math.floor((x0 - SCAN_X0) / BLOCK), ba1 = Math.floor((x1 - SCAN_X0) / BLOCK);
-      for (let bz = Math.floor((z0 - SCAN_Z0) / BLOCK); bz <= Math.floor((z1 - SCAN_Z0) / BLOCK) && !any; bz++) for (let bx = ba0; bx <= ba1; bx++) if (blocks[bx + bz * bw] === 1) any = true;
-    }
-    if (any) {
-      for (let z = z0; z <= z1; z++) {
-        for (let x = x0; x <= x1; x++) {
-          if (!is(x, z)) continue;
-          if (!edgeAt(x, z)) {
-            if (i >= x * FINE && i <= (x + 1) * FINE && j >= z * FINE && j <= (z + 1) * FINE) v = 0;
-            continue;
+    if (bw * bh > 0 && near[Math.floor((cx - sx0) / BLOCK) + Math.floor((cz - sz0) / BLOCK) * bw] === 1) {
+      // On an obstacle column's own square, edge or not: nothing sails here.
+      for (let z = Math.max(sz0, Math.ceil(pz) - 1); z <= Math.min(sz1 - 1, Math.floor(pz)); z++) for (let x = Math.max(sx0, Math.ceil(px) - 1); x <= Math.min(sx1 - 1, Math.floor(px)); x++) if (obstacle[x + z * wide] === 1) v = 0;
+      if (v > 0) {
+        // The nearest edge column, by the square of its distance in half columns (whole numbers, so told apart exactly).
+        let best = Infinity, ex = 0, ez = 0;
+        for (let z = Math.max(sz0, Math.ceil(pz - reach) - 1); z <= Math.min(sz1 - 1, Math.floor(pz + reach)); z++) {
+          const e = rowOf(z)[a]!;
+          if (e === NONE) continue;
+          const dz = FINE * (pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0);
+          const d = e * e + dz * dz;
+          if (d < best) {
+            best = d;
+            ex = e;
+            ez = dz;
           }
-          if (i < Math.floor((x - reach) * FINE) || i > Math.ceil((x + 1 + reach) * FINE)) continue;
-          if (j < Math.floor((z - reach) * FINE) || j > Math.ceil((z + 1 + reach) * FINE)) continue;
-          const ez = pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0;
-          const ex = px < x ? x - px : px > x + 1 ? px - x - 1 : 0;
-          const d = Math.hypot(ex, ez);
+        }
+        if (best < Infinity) {
+          const d = Math.hypot(ex / FINE, ez / FINE);
           if (d < v) v = Math.fround(d);
         }
       }
     }
-    known.set(key, v);
+    known[key] = v;
     return v;
   };
   return { i0: fi0, j0: fj0, w: fw, h: fh, reach, at };
@@ -357,7 +361,11 @@ function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean):
   const need = BOATS.laneClear + MARGIN;
   const field = lazyField(obstacle, need + 1);
   const edge = BOATS.laneEdge;
-  const clearAt = (x: number, z: number): boolean => x >= edge && z >= edge && x <= SIZE_X - edge && z <= SIZE_Z - edge && sample(field, x, z) >= need;
+  // (Platform 33: outside the field's box it reads `reach`, which is clear: most of a ray in from the big chart's edge.)
+  const bx0 = (field.i0 - 1) / FINE, bz0 = (field.j0 - 1) / FINE, bx1 = (field.i0 + field.w) / FINE, bz1 = (field.j0 + field.h) / FINE;
+  const ex1 = SIZE_X - edge, ez1 = SIZE_Z - edge;
+  const clearAt = (x: number, z: number): boolean =>
+    x >= edge && z >= edge && x <= ex1 && z <= ez1 && (x < bx0 || z < bz0 || x > bx1 || z > bz1 || sample(field, x, z) >= need);
 
   // ── each bearing: the clear stretch [lo, hi] of its ray, measured from the middle ──
   const cos: number[] = [], sin: number[] = [], lo: number[] = [], hi: number[] = [];
