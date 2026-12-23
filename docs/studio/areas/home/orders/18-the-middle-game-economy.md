@@ -172,6 +172,13 @@ suite was not run here (the rule): it wants the gate before anything goes live.
 
 **Not done**
 - Nobody has played it. The raid's pace and the prices come from the model and from watching the scenes.
-- The Almanac and Missions do not mention charters, routes or great works yet; they are found by their tags and the Trade tab.
 - The eight languages beside English are my own translations, not read by a native speaker.
-- `block-works` still opens partly off the screen on a phone.
+
+### Follow-up: found without being told (2026-12-22)
+- *Missions*: "Choose a charter", "Choose a trade route", "Start a great work", one at a time in that order, each only while
+  it can be done (a standard up; a free cog or galleon and two harbours; the first stage's gold and Blocks in hand). It keeps
+  a place in the three lines, over the town in sight's. A tap glides the view there and opens the card. The old hint that sent a cog from
+  the shipyard is gone: that is not where it is done any more.
+- *Almanac*: "Beyond your harbour", three pictures with a line or two each, from chapter 3 on, in nine languages.
+- *`block-works`*: the three works stand close together, and on a phone all three show above an open card.
+- *`route-raided`*: opens on the cog out at sea; the raider is in sight about 2 seconds later and alongside at about 6.

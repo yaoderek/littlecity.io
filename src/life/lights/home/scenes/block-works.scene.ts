@@ -6,7 +6,11 @@ import { defineScene } from '@/app/ready/scene';
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import { applyEdit, canApply } from '@/world/world';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import { fitView, isTall } from '@/app/ready/fit';
 import { layWorks, lotFor } from '@/app/ready/works-lots';
+
+/** The works as they are drawn, round their columns and up to their tops, for the page's framing (one scene to a page). */
+let laid: [number, number, number][] = [];
 
 export default defineScene({
   id: 'block-works',
@@ -29,7 +33,7 @@ export default defineScene({
       st.e.growWork(k);
     }
     // WRITTEN: where the lit land has no rock face, two columns are raised for one (the land tools do it in play).
-    let rock = lotFor(st, 'quarry', at.x, at.z, { off, reach: 30 });
+    let rock = lotFor(st, 'quarry', at.x, at.z, { off, reach: 11 });
     if (!rock) {
       const flat = lotFor(st, 'brickworks', at.x, at.z, { off, apart: 6 });
       if (flat) {
@@ -55,8 +59,13 @@ export default defineScene({
     }
     st.tick(65);
     st.grant({ setGold: 2600, setBlocks: 60 });
+    laid = off.flatMap((c) => [[keyX(c) - 1, 0.6, keyZ(c) - 1], [keyX(c) + 2, 0.6, keyZ(c) + 2], [keyX(c) - 1, 0.6, keyZ(c) + 2], [keyX(c) + 2, 0.6, keyZ(c) - 1], [keyX(c) + 0.5, 4, keyZ(c) + 0.5]] as [number, number, number][]);
     const xs = off.map(keyX), zs = off.map(keyZ);
     const mid = (v: number[]): number => (Math.min(...v) + Math.max(...v)) / 2 + 0.5;
     return { x: mid(xs), z: mid(zs), zoom: 2.6 };
+  },
+  up({ view }) {
+    // A phone: all three works in the part above an open card's sheet, and clear of the buttons at the right.
+    if (view && isTall()) fitView(view, laid, { left: 14, right: 62, top: 76, bottom: 230 });
   },
 });

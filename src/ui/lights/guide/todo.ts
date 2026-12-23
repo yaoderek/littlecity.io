@@ -22,6 +22,7 @@ import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
 import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
+import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import { LIGHT_ID, lightDone } from './next-light';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
@@ -31,7 +32,7 @@ import yardLines from '../yard.lines';
 import sail from './setsail.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
-export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true };
+export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true } | { realm: RealmAct };
 /** What it costs: Blocks, or gold; `free`: nothing. */
 export interface TodoCost {
   blocks?: number;
@@ -273,6 +274,26 @@ export function townStops(): TodoStop[] {
 }
 
 /**
+ * (Home 18) Her first charter, first trade route and first great work, one at a time and only while it can be done
+ * (./realm-todo.ts). A tap on it goes there and opens its card (../index.ts).
+ */
+export function realmStops(f: Facts): TodoStop[] {
+  const r = f.realm;
+  if (!r) return [];
+  return [
+    {
+      id: r.id,
+      steps: [],
+      done: (q) => q.realmDone?.has(r.id) === true,
+      text: () => realmText(r.act),
+      picture: () => ({ realm: r.act }),
+      ...(r.gold ? { cost: () => ({ gold: r.gold! }) } : {}),
+      ...(r.act === 'route' ? { pays: () => ({ gold: true as const }) } : {}),
+    },
+  ];
+}
+
+/**
  * The goal's one stop (./next-light.ts): "Light Wreckers' Rock". Done the moment that light is lit (its id
  * names its number), so it is ticked as it leaves and the next comes. A tap on it is the guide's `light` step: what holds
  * it or how, the hand on its tower.
@@ -301,9 +322,9 @@ export function showStops(): TodoStop[] {
   return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
 }
 
-/** The whole story now: the stops in order, `more` after them, the next lighthouse's, the town in sight's, then the shows' own. */
+/** The whole story now: the stops in order, `more` after them, her first charter, route or great work, the next lighthouse's, the town in sight's, then the shows' own. */
 export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
-  return [...STOPS, ...more, ...lightStops(f), ...townStops(), ...showStops()];
+  return [...STOPS, ...more, ...realmStops(f), ...lightStops(f), ...townStops(), ...showStops()];
 }
 
 const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
@@ -358,14 +379,16 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
 
 /** The first line and the `n - 1` after it (the town in sight's and a show's own kept in the fold; a fight in sight first). */
 function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: readonly TodoStop[], n: number): TodoRow[] {
-  let shown = rest.slice(0, n - 1);
-  // (Neighbours 03b) The town in sight's stop keeps the last line of the first fold, not behind the story's.
-  const town = rest.find((s) => s.id.startsWith('town-'));
-  if (town && n > 1 && !shown.includes(town)) shown = [...shown.slice(0, n - 2), town];
-  // (World 11) So does a show's own mission (a lookout tower that has seen her: src/life/lights/fighting/towers),
-  // the town in sight's then on the line above it.
-  const show = rest.find((s) => s.id.startsWith('show-'));
-  if (show && n > 1 && !shown.includes(show)) shown = [...shown.filter((s) => s !== town).slice(0, n - 2 - (town && n > 2 ? 1 : 0)), ...(town && n > 2 ? [town] : []), show];
+  // Three kinds of line keep a place in the first fold, not behind the story's, the last named the surest of it: the town in
+  // sight's stop (Neighbours 03b), a show's own mission (World 11: a lookout tower that has seen her), and (Home 18) her
+  // first charter, route or great work, which is done in a moment, once.
+  const room = n - 1;
+  const kept = ['town-', 'show-', REALM_ID].map((p) => rest.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s);
+  let shown = rest.slice(0, room);
+  if (room > 0 && kept.some((s) => !shown.includes(s))) {
+    const keep = kept.slice(-room);
+    shown = [...rest.filter((s) => !keep.includes(s)).slice(0, room - keep.length), ...keep];
+  }
   // (Fighting 16) A fight in sight (a show's row that says `lead`) is the first line; what the card says comes after it.
   const fight = story.find((s) => s.lead && !s.done(f));
   if (fight && fight.id !== first.id) return [rowOf(fight, f), first, ...shown.filter((s) => s !== fight).map((s) => rowOf(s, f))].slice(0, Math.max(n, 1));
@@ -379,6 +402,7 @@ export function todoDone(f: Facts, id: string, o: { steps?: readonly Step[]; sto
   // (Neighbours 09b) The next lighthouse's line gone from the list (lit, and the next one comes): its light's word.
   const light = lightDone(id, f.lit);
   if (light !== null) return light;
+  if (id.startsWith(REALM_ID)) return f.realmDone?.has(id) === true;
   // (Neighbours 09) A town's stop gone from the list (she was hailed, or joined, and the next is asked): the rules' word.
   const town = townStepDone(id);
   if (town !== null) return town;

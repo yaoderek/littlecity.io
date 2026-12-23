@@ -13,6 +13,7 @@
 import { num, t } from '@/i18n';
 import townStep from '@/life/lights/towns/town-step.lines';
 import type { NextLight } from './next-light';
+import type { RealmStep } from './realm-todo';
 import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
 import { HALF_HOUR } from './half-hour';
 import type { YardPart } from './yard-plan';
@@ -76,8 +77,9 @@ export interface Facts {
   ships: number;
   /** (Sea 34) Her ships afloat: launched, not on a slip (absent: as `ships`). "Take the helm" waits for one. */
   afloat?: number;
-  /** A cog lies idle and a friendly town has no route. */
-  cogToSend: boolean;
+  /** (Home 18) Her first charter, trade route or great work, whichever can be done now, and which are done (./realm-todo.ts). */
+  realm?: RealmStep | null;
+  realmDone?: ReadonlySet<string>;
   /** (Sea 16) The first boat's four steps as the rules give them (`Empire.boatSteps()`): empty before chapter 3 and once she has cast off. */
   boatSteps?: readonly BoatStep[];
   /** (Slice 04) What one Dock costs in gold besides its Block. */
@@ -292,14 +294,6 @@ export const STEPS: readonly Step[] = [
 
   // ── 5. The town works ──
   {
-    id: 'cog',
-    chapter: 5,
-    kind: 'do',
-    when: (f) => f.chapter >= 5 && f.cogToSend,
-    text: () => t('Tap the shipyard and send your cog to a friendly town: steady gold.'),
-    point: () => [{ world: 'yard' }],
-  },
-  {
     id: 'grow',
     chapter: 5,
     kind: 'read',
@@ -467,7 +461,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     gun: false,
     yards: 0,
     ships: 0,
-    cogToSend: false,
     seen: new Set(),
     taught: new Set(),
     ...over,

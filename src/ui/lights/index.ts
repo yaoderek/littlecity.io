@@ -62,6 +62,10 @@ import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rules';
 import { createNewBlocks } from './new-block';
 import { createMarketUi, type MarketUi } from './works/market-ui';
+import { standardAt } from '@/life/lights/home/charter/charter.show';
+import { greatAt } from '@/life/lights/home/great/great.show';
+import { fleetOf } from '@/life/lights/ships/fleet.system';
+import { REALM_ID, realmStep } from './guide/realm-todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
@@ -188,6 +192,8 @@ export interface LightsUi {
   placeAt?(x: number, y: number): CellKey | null;
   /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the yard's next part, the view brought to it. */
   showYard?(): boolean;
+  /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
+  openTrade?: (ship: number) => boolean;
   /** (Sea 28) A click at (x, y) on a pale square of the shipyard's part, the piece in hand: every cell of the part to lay (../guide). */
   partRun?(x: number, y: number): CellKey[] | null;
   /**
@@ -421,6 +427,11 @@ export function createLightsUi(o: {
           },
         }
       : undefined;
+  /** (Home 18) The view glides to a place, as near as `zoom`; a view turned meanwhile is the player's. */
+  const glide = (x: number, z: number, zoom: number): void => {
+    const from = getCam?.();
+    if (from) turning = { from, to: { ...from, zoom, target: [x, 1, z] }, t: 0, at: performance.now(), set: null };
+  };
   const stepTurn = (): void => {
     if (!turning || !getCam || !setCam) return;
     const now = getCam();
@@ -433,7 +444,7 @@ export function createLightsUi(o: {
     turning.at = at;
     const { from, to } = turning, k = turning.t * turning.t * (3 - 2 * turning.t);
     const mix = (a: number, b: number): number => a + (b - a) * k;
-    setCam({ yaw: mix(from.yaw, to.yaw), pitch: mix(from.pitch, to.pitch), target: [mix(from.target[0], to.target[0]), mix(from.target[1], to.target[1]), mix(from.target[2], to.target[2])] });
+    setCam({ ...(from.zoom !== to.zoom ? { zoom: mix(from.zoom, to.zoom) } : {}), yaw: mix(from.yaw, to.yaw), pitch: mix(from.pitch, to.pitch), target: [mix(from.target[0], to.target[0]), mix(from.target[1], to.target[1]), mix(from.target[2], to.target[2])] });
     turning.set = getCam();
     if (turning.t >= 1) turning = null;
   };
@@ -453,10 +464,30 @@ export function createLightsUi(o: {
           camera: guideCamera,
         })
       : null;
+  /** (Home 18) Her first charter, trade route or great work tapped in the Missions: the view goes there, its card opens. */
+  const realmGo = (id: string): boolean => {
+    const go = view && id.startsWith(REALM_ID) ? realmStep(empire(), view.stage) : null;
+    if (!view || go?.id !== id) return false;
+    if (go.act === 'charter') {
+      const c = standardAt(view.stage, go.town!);
+      if (c === null) return false;
+      glide(keyX(c) + 0.5, keyZ(c) + 0.5, 3.2);
+      return charter?.openTown(go.town!) ?? false;
+    }
+    if (go.act === 'great') {
+      const s = greatAt(view.stage, go.work!);
+      if (!s) return false;
+      glide(s.x, s.z, 2.4);
+      return great?.openWork(go.work!) ?? false;
+    }
+    const ship = fleetOf(view.stage).find((s) => s.id === go.ship);
+    if (ship) glide(ship.x, ship.z, 2.8);
+    return api.openTrade?.(go.ship!) ?? false;
+  };
   // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
-    show: (steps, id) => guide?.show(steps, id) ?? false,
+    show: (steps, id) => realmGo(id) || (guide?.show(steps, id) ?? false),
     done: (id) => guide?.isDone(id) ?? false,
     finished: () => view && momentOf(view.stage, 'mission'),
     shown: () => empire().chapter > 1 || empire().homes > 0,
@@ -632,7 +663,7 @@ export function createLightsUi(o: {
       })
     : null;
   // (Home 18) Word of a raider on her routes (./works/route-alert.ts).
-  const alert: RouteAlert | null = view?.setCamera ? createRouteAlert({ empire, look: (x, z) => view.setCamera!({ target: [x, 0.5, z], zoom: 3 }) }) : null;
+  const alert: RouteAlert | null = view?.setCamera ? createRouteAlert({ empire, look: (x, z) => glide(x, z, 3) }) : null;
   const toggle = (c: Card): void => {
     if (c.isOpen) return void c.close();
     only(c);

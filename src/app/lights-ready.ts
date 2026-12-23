@@ -1041,7 +1041,7 @@ function whenUp(r: Ready): void {
           else lc.view.setCamera({ zoom: a.camera.zoom, target: [a.camera.x, 1, a.camera.z] });
         }, a.at * 1000);
       }
-      r.up?.(lc as SceneHandle);
+      r.up?.(lc as unknown as SceneHandle);
       return;
     }
   };

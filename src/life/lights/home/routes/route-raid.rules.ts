@@ -69,9 +69,11 @@ export interface RouteRaid {
   /** The last raid's end and whose it was, and how many have ended (the interface says each once). */
   readonly last: { end: RaidEnd; ship: number; guard: number | null } | null;
   readonly ended: number;
+  /** A ship of hers has been out on a route (kept, called home or not). */
+  readonly traded: boolean;
   step(dt: number, traders: readonly Trader[]): RaidStep;
-  /** A raider now, at this ship (scenes, tests). False: no open water, or one is out already. */
-  come(t: Trader): boolean;
+  /** A raider now, at this ship (scenes, tests), `from` columns off, first looked for on that `bearing`. False: no open water, or one is out already. */
+  come(t: Trader, from?: number, bearing?: number): boolean;
 }
 
 export const RAIDER_ID = 'route-raider';
@@ -118,13 +120,13 @@ export default defineRules<RouteRaidBag, RouteRaid>({
       for (let k = 1; k <= n; k++) for (const o of [0, 0.9, -0.9]) if (!w(Math.floor(a.x + ((b.x - a.x) * k) / n + px * o), Math.floor(a.z + ((b.z - a.z) * k) / n + pz * o))) return false;
       return true;
     };
-    function come(t: Trader): boolean {
+    function come(t: Trader, from: number = ROUTE_RAID.from, bearing?: number): boolean {
       if (bag.raider) return false;
-      const w = sea(), start = rand(seed, 'route-raid-from', bag.n) * Math.PI * 2;
+      const w = sea(), start = bearing ?? rand(seed, 'route-raid-from', bag.n) * Math.PI * 2;
       for (let i = 0; i < 24; i++) {
         // From all round, the way she is not heading last; clear water between them.
         const a = start + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * ((Math.PI * 2) / 24);
-        const x = t.x + Math.sin(a) * ROUTE_RAID.from, z = t.z + Math.cos(a) * ROUTE_RAID.from;
+        const x = t.x + Math.sin(a) * from, z = t.z + Math.cos(a) * from;
         if (!ctx.realm.open(x, z) || !roomy(w, x, z, 2)) continue;
         let clear = true;
         for (let k = 1; k < 10 && clear; k++) clear = roomy(w, x + ((t.x - x) * k) / 10, z + ((t.z - z) * k) / 10, 0);
@@ -186,6 +188,9 @@ export default defineRules<RouteRaidBag, RouteRaid>({
       },
       get ended() {
         return ended;
+      },
+      get traded() {
+        return bag.next !== null || bag.n > 0;
       },
       come,
       step(dt, traders) {

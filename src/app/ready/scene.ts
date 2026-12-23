@@ -12,6 +12,8 @@
 //
 // A scene file is shell code by its name: it may import what src/app may (eslint.config.js).
 
+import type { Empire } from '@/empire/lights-api';
+import type { TownView } from '@/render/api';
 import type { Ready, SceneId, Stage } from '../lights-ready';
 
 /** What a scene's `make` is handed. */
@@ -28,6 +30,10 @@ export interface SceneKit {
 /** The debug handle (`window.__lc`) as a scene's `up` sees it, once the page is up. */
 export interface SceneHandle {
   sea: { takeHelm(): boolean; boat(): { x: number; z: number } | null } | null;
+  /** (Absent in the tests of scenes that only take the helm.) */
+  view?: TownView;
+  /** The rules, as the page has them. */
+  lights?: Empire | null;
 }
 
 export interface FoundSceneDef {

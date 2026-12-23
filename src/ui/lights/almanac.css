@@ -72,3 +72,11 @@
 .lc-recipe.lc-almanac[data-at='under'] .lc-recipe-page { padding: 8px 10px; }
 .lc-recipe.lc-almanac[data-at='under'] .lc-recipe-try b { font-size: 12px; }
 .lc-recipe.lc-almanac[data-at='under'] .lc-recipe-three { gap: 4px; }
+
+/* (Home 18) Beyond her harbour: three pictures side by side, the lines of the one tapped under them. */
+.lc-almanac-realm { border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
+.lc-almanac-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.lc-almanac-realm-pic .lc-icon { width: 34px; height: 34px; display: block; }
+.lc-almanac-realm .lc-almanac-small[aria-pressed='true'] { background: color-mix(in srgb, var(--lc-pick) 45%, transparent); }
+.lc-almanac-realm p { margin: 6px 2px 0; font-size: 12px; line-height: 1.35; }
+.lc-touch .lc-almanac-realm p { font-size: 14px; }
