@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global document, performance */
 // A building coming down, frame by frame (Look 06). The page's clock is held and stepped, so every picture is at its
 // own exact moment however slow the machine, and before and after are the same moments.
 //
@@ -36,6 +35,7 @@ const SHOTS = {
   'light-high': { blast: at(32, 5, 25, SOUTH), power: 1, target: [32.5, 2.6, 25.5], zoom: 4 },
   mill: { blast: at(37, 0, 25, SOUTH), power: 1, target: [37.5, 2, 25.5], zoom: 5 },
   castle: { blast: at(5, 2, 15, SOUTH), power: 1.5, target: [7.5, 2.6, 13.5], zoom: 3.4 },
+  keep: { blast: at(7, 3, 14, SOUTH), power: 1.5, target: [7.5, 2.6, 13.5], zoom: 3.8 },
   cottage: { blast: at(15, 0, 12, SOUTH), power: 1, target: [15.5, 1.4, 12.5], zoom: 7 },
   house: { blast: at(20, 1, 13, SOUTH), power: 1, target: [21, 2, 13], zoom: 4.6 },
   block: { blast: at(27, 3, 13, SOUTH), power: 1.5, target: [27.5, 5, 12.5], zoom: 2.4 },

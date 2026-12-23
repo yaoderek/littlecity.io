@@ -510,6 +510,8 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
     return prof.columnNear(c[0], c[2]);
   };
   const hollow = HOLLOW_KINDS.has(s.kind);
+  /** Seen into where it is broken open: a castle's halls too, closed in with its own stone. */
+  const closed = hollow || s.kind === 'marble';
   const open = new Set<Column>();
   for (const col of prof.columns.values()) if (col.damaged && isOpen(col, field)) open.add(col);
   const solidInside = mix3(wallColor, C.broken, 0.5);
@@ -611,7 +613,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
   const sample = roofSampler(polys);
   const partitionInk = extras.inkOf('partition');
   const T = RUIN.tile;
-  for (const a of hollow ? open : []) {
+  for (const a of closed ? open : []) {
     for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
       const [dx, dz] = DIR4[d]!;
       const b = prof.columns.get(prof.colKey(a.x + dx, a.z + dz));
@@ -664,7 +666,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
   }
 
   // ── floors inside open columns ──────────────────────────────────────────
-  for (const col of hollow ? open : []) {
+  for (const col of closed ? open : []) {
     const inset = (dx: number, dz: number): number => (prof.columns.has(prof.colKey(col.x + dx, col.z + dz)) ? 0 : 0.07);
     const x0 = col.x + inset(-1, 0), x1 = col.x + 1 - inset(1, 0);
     const z0 = col.z + inset(0, -1), z1 = col.z + 1 - inset(0, 1);
@@ -674,8 +676,8 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
       ashFloor(extras, x0, z0, x1, z1, col.wreckBase + 0.02, color);
     } else if (col.top - col.base > CELL_H + 1e-6 || col.stage === 3) {
       const y = col.stage === 3 ? col.wreckBase + 0.02 : col.top - CELL_H + 0.02;
-      const color = col.cause === 'fire' && !col.mending ? mix3(rgb(PALETTE.wood), C.char, 0.6) : rgb(PALETTE.wood);
-      extras.setColor(color).setPattern(PATTERN.planks).setInk('floor');
+      const color = stone && !shaft ? solidInside : col.cause === 'fire' && !col.mending ? mix3(rgb(PALETTE.wood), C.char, 0.6) : rgb(PALETTE.wood);
+      extras.setColor(color).setPattern(stone && !shaft ? PATTERN.none : PATTERN.planks).setInk('floor');
       extras.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]);
       extras.quad([x0, y - 0.03, z0], [x1, y - 0.03, z0], [x1, y - 0.03, z1], [x0, y - 0.03, z1]);
     }

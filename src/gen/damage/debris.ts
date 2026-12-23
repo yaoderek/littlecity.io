@@ -144,6 +144,48 @@ function partsOf(polys: readonly Poly[], prof: Profile): Map<string, Poly[]> {
   return out;
 }
 
+/** A castle's parts are wide: its flat top breaks across both ways, most wall slabs down the middle. What stands on them (a merlon, a sill) goes whole with the side it is on. */
+function broken(parts: Map<string, Poly[]>, prof: Profile): Map<string, Poly[]> {
+  const out = new Map<string, Poly[]>();
+  for (const [k, polys] of parts) {
+    const c = middleOf(polys);
+    const col = prof.columnNear(c[0], c[2]);
+    const r = (n: string): number => rand(prof.s.seed, 'break', k, n);
+    const top = k.startsWith('top');
+    if (!col || (!top && r('whole') < 0.3)) {
+      out.set(k, polys);
+      continue;
+    }
+    // Two rough lines, not quite square to the walls.
+    const lines = [0, 1].map((i) => {
+      const a = (i * Math.PI) / 2 + (r(`a${i}`) - 0.5) * 0.5;
+      const nx = Math.cos(a), nz = Math.sin(a), off = (r(`o${i}`) - 0.5) * 0.24;
+      return [nx, nz, -(nx * (col.x + 0.5) + nz * (col.z + 0.5) + off)] as const;
+    });
+    const groups = new Map<number, Poly[]>();
+    for (const p of polys) groups.set(p.ink, [...(groups.get(p.ink) ?? []), p]);
+    const add = (at: string, p: Poly): void => {
+      const l = out.get(`${k}:${at}`);
+      if (l) l.push(p);
+      else out.set(`${k}:${at}`, [p]);
+    };
+    for (const g of groups.values()) {
+      const m = middleOf(g);
+      if (sizeOf(g) < 0.45) {
+        const at = lines.map(([a, b, d]) => (a * m[0] + b * m[2] + d <= 0 ? 0 : 1)).join('');
+        for (const p of g) add(at, p);
+        continue;
+      }
+      for (const p of g) for (let i = 0; i < 4; i++) {
+        let q: Poly | null = p;
+        for (const [j, [a, b, d]] of lines.entries()) if (q) q = (i >> j) & 1 ? clip(q, -a, 0, -b, -d) : clip(q, a, 0, b, d);
+        if (q) add(`${i & 1}${i >> 1}`, q);
+      }
+    }
+  }
+  return out;
+}
+
 /** A wall face taller than a storey, cut at the floors: no piece is taller than the storey it came from. */
 function byStorey(p: Poly, prof: Profile): Poly[] {
   const b = bounds(p);
@@ -418,10 +460,10 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
   const { ground, sea } = groundOf(prof, look, -1);
   const pieces = look.shaft
     ? (yield* breakShaft(removed, prof, look.shaft, look.walls, shaftColors(look.wall), inkOf(prof))).map((p) => ({ k: p.id, polys: p.polys, thin: p.thin as readonly number[] }))
-    : [...partsOf(removed, prof)].map(([k, polys]) => {
+    : [...(prof.s.kind === 'marble' ? broken(partsOf(removed, prof), prof) : partsOf(removed, prof))].map(([k, polys]) => {
         const dark = [polys[0]!.v[0]![6]! * 0.8, polys[0]!.v[0]![7]! * 0.8, polys[0]!.v[0]![8]! * 0.8];
         // A real piece has depth: a wall slab its thickness, a roof its boards.
-        return { k, polys: thicken(polys, k.startsWith('roof') ? 0.05 : STONE_KINDS.has(prof.s.kind) ? 0.12 : 0.08, dark, !ROUND.has(prof.s.kind)), thin: thinOf(polys) };
+        return { k, polys: thicken(polys, k.startsWith('roof') ? 0.05 : prof.s.kind === 'marble' ? 0.16 : STONE_KINDS.has(prof.s.kind) ? 0.12 : 0.08, dark, !ROUND.has(prof.s.kind)), thin: thinOf(polys) };
       });
   const made = pieces.map(({ k, polys, thin }) => {
     const from = middleOf(polys);
@@ -437,12 +479,14 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
     const tri = (a: string): number => (r(a) + r(`${a}2`)) / 2;
     const places: [number, number][] = [];
     const bite = col.stage < 3;
-    let dx = ch.from[0] - (col.x + 0.5), dz = ch.from[2] - (col.z + 0.5);
+    const dx = ch.from[0] - (col.x + 0.5), dz = ch.from[2] - (col.z + 0.5);
     if (bite) {
       // A bite off the top falls to the foot of the wall on its own side.
       const side = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dz) || 1];
       for (let i = 0; i < 4; i++) {
         const far = 0.66 + r(`far${i}`) * 0.5, over = (r(`tx${i}`) - 0.5) * 0.7;
+        // (A big one needs the width of the ground there.)
+        if (i === 0 && ch.size! > 0.6) places.push([col.x + 0.5 + side[0]!, col.z + 0.5 + side[1]!]);
         places.push([col.x + 0.5 + side[0]! * far + (side[0] === 0 ? over : 0), col.z + 0.5 + side[1]! * far + (side[1] === 0 ? over : 0)]);
       }
     } else {
@@ -451,14 +495,22 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
       for (let i = 0; i < 5; i++) places.push([col.x - s + (1 + 2 * s) * tri(`tx${i}`), col.z - s + (1 + 2 * s) * tri(`tz${i}`)]);
       // A big one slides off, out on its own side, and lies against it.
       const a0 = Math.atan2(dz, dx);
-      if (ch.size! > 0.45) for (let i = 0; i < 9; i++) {
+      // High up, over the edge on an open side and down to the foot of the wall.
+      const high = DIR4.filter(([ox, oz]) => col.wreckBase - ground.bareAt(col.x + 0.5 + ox, col.z + 0.5 + oz) > 0.7);
+      high.sort((a, b) => b[0] * dx + b[1] * dz - a[0] * dx - a[1] * dz);
+      if (high.length > 0 && (ch.size! > 0.45 || r('over') < 0.4)) {
+        places.length = 0;
+        for (let i = 0; i < 8; i++) {
+          const [ox, oz] = high[i < 6 ? 0 : high.length > 1 ? 1 : 0]!;
+          const far = 0.5 + Math.min(0.5, ch.size! * 0.5 + 0.05 + r(`hd${i}`) * 0.4), over = (r(`ht${i}`) - 0.5) * (0.5 + i * 0.2);
+          places.push([col.x + 0.5 + ox * far + (ox === 0 ? over : 0), col.z + 0.5 + oz * far + (oz === 0 ? over : 0)]);
+        }
+      }
+      if (high.length === 0 && ch.size! > 0.45) for (let i = 0; i < 9; i++) {
         const a = a0 + (r(`oa${i}`) - 0.5) * (0.8 + i * 0.7), d = 0.62 + r(`od${i}`) * 0.4;
         places.push([col.x + 0.5 + Math.cos(a) * d, col.z + 0.5 + Math.sin(a) * d]);
       }
     }
-    const l = Math.hypot(dx, dz) || 1;
-    dx /= l;
-    dz /= l;
     // What is near the break is thrown; what stood on it only drops.
     const above = ch.from[1] - (bite ? col.top - CELL_H : col.wreckBase);
     const thrown = bite || above < CELL_H;
